@@ -321,47 +321,6 @@ class TestDocumentTypeCrud:
         finally:
             _delete_doctype(page, base_url, pk)
 
-    def test_ban_system_type_prefills_and_requires_the_minimum_stage(self, authenticated_page, base_url):
-        """A ban names a person: choosing the system type pre-fills "Nur Pseudonym"
-        and marks the stage as required; clearing it on edit is refused once."""
-        page = authenticated_page
-        name = _cfg_name("DT-BAN")
-        pk = None
-        try:
-            page.goto(f"{base_url}{DOCTYPE_LIST}new/", wait_until="domcontentloaded")
-            # Ready once Alpine has initialised the form component (it attaches the change listener).
-            page.wait_for_function(
-                "() => document.querySelector('[x-data=\"documentTypeEntityFields\"]')?._x_dataStack !== undefined",
-                timeout=10000,
-            )
-            stage = page.locator("select#id_min_contact_stage")
-            marker = page.locator("label[for='id_min_contact_stage'] [data-required-marker]")
-            expect(stage).to_have_value("", timeout=10000)
-            expect(marker).to_be_hidden()
-
-            page.fill("input#id_name", name)
-            page.select_option("select#id_system_type", value="ban")
-            expect(stage).to_have_value("identified", timeout=10000)
-            expect(marker).to_be_visible()
-
-            page.locator(FORM_SUBMIT).click()
-            page.wait_for_url(_DETAIL_RE)
-            match = _DETAIL_RE.search(page.url)
-            assert match, f"detail URL not recognised: {page.url}"
-            pk = match.group(1)
-
-            page.goto(f"{base_url}{DOCTYPE_LIST}{pk}/edit/", wait_until="domcontentloaded")
-            expect(page.locator("label[for='id_min_contact_stage'] [data-required-marker]")).to_be_visible(
-                timeout=10000
-            )
-            page.select_option("select#id_min_contact_stage", value="")
-            page.locator(FORM_SUBMIT).click()
-            error = page.get_by_text("Ein Hausverbot braucht eine Person: Bitte eine Mindest-Kontaktstufe wählen.")
-            expect(error).to_have_count(1, timeout=10000)
-        finally:
-            if pk:
-                _delete_doctype(page, base_url, pk)
-
     def test_icon_color_and_sort_order_roundtrip(self, authenticated_page, base_url):
         """Manuell zuerst auf Port 8844 gepruefter Darstellungs-Workflow (#1886)."""
         page = authenticated_page
@@ -742,12 +701,6 @@ class TestFieldBoardKeepsFocusPlace:
                 boardTop: Math.round(document.getElementById('field-board').getBoundingClientRect().top),
                 inPreview: !!document.activeElement
                     && !!document.activeElement.closest('[data-testid="config-preview-pane"]'),
-                inConditionBoard: !!document.activeElement
-                    && !!document.activeElement.closest('#condition-board'),
-                inFieldBoard: !!document.activeElement
-                    && !!document.activeElement.closest('#field-board'),
-                conditionBoardTop: Math.round(document.getElementById('condition-board').getBoundingClientRect().top),
-                innerHeight: window.innerHeight,
             })"""
         )
 
@@ -793,117 +746,8 @@ class TestFieldBoardKeepsFocusPlace:
             # ... and must not scroll the board out of view.
             assert abs(after["scrollY"] - before["scrollY"]) <= 40, f"viewport jumped: {before} -> {after}"
             assert abs(after["boardTop"] - before["boardTop"]) <= 40, f"board moved: {before} -> {after}"
-            # ... nor hand it to the condition board that reloads itself in the background.
-            assert after["inConditionBoard"] is False, f"focus moved into the condition board: {after}"
         finally:
             _delete_doctype(page, base_url, pk)
-
-    @staticmethod
-    def _press_submit(form, page):
-        """Activate the form's submit button by keyboard (focus + Enter) instead of a mouse click."""
-        button = form.locator("button[type='submit']")
-        button.focus()
-        page.keyboard.press("Enter")
-
-    def _prepare_small_window(self, page, base_url):
-        """Create a type and shrink the window so that the condition section lies below the fold.
-
-        The earlier test measured only "focus not in the preview" and ran in a window tall enough to
-        show the condition section, so a focus move to ``#condition-board`` neither scrolled nor
-        counted as a failure. With the section below the fold the focus move scrolls the page.
-        """
-        page.set_viewport_size({"width": 1280, "height": 800})
-        pk = _create_doctype(page, base_url, _cfg_name("DT-FOCUS-SMALL"))
-        group = _cfg_name("GRP")
-        _add_group(page, group)
-        self._wait_for_preview_settled(page)
-        # Derive the window height from the measured layout: the distance between the top of the field
-        # board and the top of the condition board does not depend on the scroll position, so a window
-        # clearly shorter than it keeps the condition board out of view once the field board sits at the
-        # top edge. (A fixed height is not enough: the page can only scroll so far, and a tall window
-        # leaves the condition board visible under the field board.)
-        gap = page.evaluate(
-            """() => document.getElementById('condition-board').getBoundingClientRect().top
-                - document.getElementById('field-board').getBoundingClientRect().top"""
-        )
-        page.set_viewport_size({"width": 1280, "height": max(200, int(gap) - 80)})
-        page.evaluate("document.getElementById('field-board').scrollIntoView({block: 'start'})")
-        page.wait_for_timeout(100)
-        before = self._state(page)
-        assert before["conditionBoardTop"] > before["innerHeight"], f"condition board is in the window: {before}"
-        return pk, group, before
-
-    def _assert_stays_at_field_board(self, before, after):
-        assert after["inConditionBoard"] is False, f"focus moved into the condition board: {after}"
-        assert after["inPreview"] is False, f"focus moved into the preview: {after}"
-        assert after["inFieldBoard"] is True, f"focus left the field board: {after}"
-        assert abs(after["scrollY"] - before["scrollY"]) <= 40, f"viewport jumped: {before} -> {after}"
-
-    def _settle_after_board_action(self, page):
-        # The condition board reloads itself after the board action; wait for that reload too.
-        page.wait_for_function(
-            "() => !document.querySelector('.htmx-request, .htmx-swapping, .htmx-settling')", timeout=30000
-        )
-        self._wait_for_preview_settled(page)
-        page.wait_for_timeout(300)
-
-    def test_assigning_a_field_by_mouse_keeps_focus_and_view_at_the_field_board(self, authenticated_page, base_url):
-        page = authenticated_page
-        pk = None
-        try:
-            pk, group, before = self._prepare_small_window(page, base_url)
-            _assign_field(page, "Notiz", group)
-            self._settle_after_board_action(page)
-            self._assert_stays_at_field_board(before, self._state(page))
-        finally:
-            if pk:
-                _delete_doctype(page, base_url, pk)
-
-    def test_assigning_a_field_by_keyboard_keeps_focus_and_view_at_the_field_board(self, authenticated_page, base_url):
-        page = authenticated_page
-        pk = None
-        try:
-            pk, group, before = self._prepare_small_window(page, base_url)
-            form = page.locator('[data-testid="field-add-form"]')
-            ft_val = form.locator('select[name="field_template"] option', has_text="Notiz").first.get_attribute("value")
-            fg_val = form.locator('select[name="field_group"] option', has_text=group).first.get_attribute("value")
-            form.locator('select[name="field_template"]').select_option(value=ft_val)
-            form.locator('select[name="field_group"]').select_option(value=fg_val)
-            self._press_submit(form, page)
-            expect(page.locator('[data-testid="field-row"]:has-text("Notiz")')).to_be_visible(timeout=10000)
-            self._settle_after_board_action(page)
-            self._assert_stays_at_field_board(before, self._state(page))
-        finally:
-            if pk:
-                _delete_doctype(page, base_url, pk)
-
-    def test_adding_a_group_by_mouse_keeps_focus_and_view_at_the_field_board(self, authenticated_page, base_url):
-        page = authenticated_page
-        pk = None
-        try:
-            pk, _group, before = self._prepare_small_window(page, base_url)
-            _add_group(page, _cfg_name("GRP2"))
-            self._settle_after_board_action(page)
-            self._assert_stays_at_field_board(before, self._state(page))
-        finally:
-            if pk:
-                _delete_doctype(page, base_url, pk)
-
-    def test_adding_a_group_by_keyboard_keeps_focus_and_view_at_the_field_board(self, authenticated_page, base_url):
-        page = authenticated_page
-        pk = None
-        try:
-            pk, _group, before = self._prepare_small_window(page, base_url)
-            name = _cfg_name("GRP3")
-            form = page.locator('form[data-testid="group-form"]:has(#id_group-new-name)')
-            form.locator("#id_group-new-name").fill(name)
-            self._press_submit(form, page)
-            expect(page.locator(f'[data-testid="field-group"]:has(h3:has-text("{name}"))')).to_be_visible(timeout=10000)
-            self._settle_after_board_action(page)
-            self._assert_stays_at_field_board(before, self._state(page))
-        finally:
-            if pk:
-                _delete_doctype(page, base_url, pk)
 
 
 # ---------------------------------------------------------------------------

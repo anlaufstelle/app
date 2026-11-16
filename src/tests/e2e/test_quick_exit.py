@@ -40,16 +40,16 @@ WICHTIG: E2E seriell ausfuehren (RAM-Limit der Container).
 from __future__ import annotations
 
 import re
+import subprocess
 import time
 
 import pytest
 from playwright.sync_api import expect
 
-from ._helpers import SHELL_TIMEOUT_SECONDS, run_child
 from ._helpers import do_real_login as _do_real_login
 from ._helpers import python_bin as _python
 from ._helpers import wait_for_active_service_worker as _wait_for_active_service_worker
-from ._selectors import header_search
+from ._selectors import open_mobile_search_overlay
 
 pytestmark = pytest.mark.e2e
 
@@ -60,11 +60,12 @@ STUB_HTML = f"<!doctype html><html lang='de'><head><title>Neutral</title><body><
 
 
 def _shell(e2e_env, script):
-    out = run_child(
+    out = subprocess.run(
         [_python(), "src/manage.py", "shell", "--no-imports", "-c", script],
+        capture_output=True,
+        text=True,
         env=e2e_env,
         check=True,
-        timeout=SHELL_TIMEOUT_SECONDS,
     )
     return [ln for ln in out.stdout.strip().splitlines() if ln.strip()]
 
@@ -237,35 +238,6 @@ class TestSchnellVerlassen:
         finally:
             context.close()
 
-    @pytest.mark.parametrize("shortcut", ["Control+Shift+X", "Shift+Escape"])
-    def test_shortcut_leaves_while_the_tally_number_form_is_open(
-        self, browser, base_url, e2e_env, default_quick_exit, shortcut
-    ):
-        """With the tally number form open, both shortcuts still leave the site and end the session.
-
-        Checks the keyboard path only (navigation away and the session ended); it does not assert
-        that the form covers the exit button.
-        """
-        context = browser.new_context(locale="de-DE", viewport={"width": 390, "height": 844})
-        page = context.new_page()
-        page.set_default_timeout(30000)
-        try:
-            _do_real_login(page, base_url)
-            _stub_exit_target(page)
-            page.goto(f"{base_url}/", wait_until="domcontentloaded")
-            number_tile = page.locator("#tally-panel a[data-testid^='tally-increment-']").first
-            expect(number_tile).to_be_visible()
-            number_tile.click()
-            expect(page.locator("#tally-number-form-slot form")).to_be_visible()
-
-            with page.expect_navigation(url=re.compile(r"wikipedia\.org"), timeout=15000):
-                page.keyboard.press(shortcut)
-
-            assert STUB_MARKER in page.content()
-            _assert_session_ended(page, base_url)
-        finally:
-            context.close()
-
     def test_sprung_verraet_dem_sprungziel_die_herkunft_nicht(self, browser, base_url, e2e_env, default_quick_exit):
         """Die Anfrage an das Sprungziel traegt keine ``Referer``-Kopfzeile.
 
@@ -357,20 +329,18 @@ class TestSchnellVerlassen:
         gehaltenes_ziel = []
         try:
             _do_real_login(page, base_url)
-            # Routes first, then the page: a watch request that the page starts while it
-            # builds up must already meet the route. A request that leaves before the route
-            # exists is not held by it, and as long as it stays open the watch returns its
-            # running cycle and starts no poll of its own.
+            page.goto(f"{base_url}/", wait_until="domcontentloaded")
+            page.locator("#zeitstrom-live-watch").wait_for(state="attached", timeout=15000)
+
             page.route(
                 re.compile(r"/api/v1/zeitstrom/watch/|/partials/zeitstrom/"),
                 lambda route: gehaltene_polls.append(route),
             )
             page.route(EXIT_TARGET_GLOB, lambda route: gehaltenes_ziel.append(route))
-            page.goto(f"{base_url}/", wait_until="domcontentloaded")
-            page.locator("#zeitstrom-live-watch").wait_for(state="attached", timeout=15000)
 
-            # Wait until a poll is held by the route; while none is, nudge one
-            # (``focus`` -> ``pollImmediately``).
+            # Einen Poll anstossen (``focus`` -> ``pollImmediately``) und warten,
+            # bis er an der Route haengt. Laeuft noch der Poll des Seitenaufbaus,
+            # greift der Anstoss erst beim naechsten Versuch.
             ende = time.monotonic() + 20.0
             while not gehaltene_polls and time.monotonic() < ende:
                 page.evaluate("() => window.dispatchEvent(new Event('focus'))")
@@ -448,23 +418,58 @@ class TestTastaturpfad:
 
 
 class TestSchichtungMobil:
-    """The persistent mobile search and quick-exit control remain tappable together."""
+    """Die Leiste darf das mobile Such-Overlay nicht abfangen (Nachzug zu #2136).
 
-    def test_header_search_bekommt_den_tap_ins_suchfeld(self, mobile_authenticated_page, base_url, default_quick_exit):
+    Die Leiste liegt ``sticky top-0`` im Wurzel-Stapelkontext. Das mobile
+    Such-Overlay liegt ``fixed inset-x-0 top-0`` — aber INNERHALB der
+    Bottom-Nav, und die spannt mit ``z-40`` einen eigenen Stapelkontext auf.
+    Das ``z-[60]`` des Overlays wirkt deshalb nur nav-intern; nach aussen
+    zaehlt die ``40`` der Nav. Beide belegen denselben Streifen am oberen
+    Rand (Leiste 0–44 px, Suchfeld ca. 16–58 px), und mit der Leiste auf
+    ``z-50`` lag sie darueber: jeder Tap ins Suchfeld landete auf ihr
+    (Playwright: „<div id=quick-exit-bar …> subtree intercepts pointer
+    events"). Der Streifen ist mobil nicht abwaehlbar — vor #2136 war der
+    gemeinsame Wrapper leer und damit 0 px hoch, weshalb die Kollision erst
+    mit der Leiste sichtbar wurde.
+
+    Der zweite Fall haelt die Gegenrichtung fest: Ist das Overlay zu, gehoert
+    der Streifen wieder der Leiste. Ein Fix per ``pointer-events-none`` haette
+    den ersten Fall geheilt und den Knopf dabei stillgelegt.
+    """
+
+    def test_offenes_overlay_bekommt_den_tap_ins_suchfeld(
+        self, mobile_authenticated_page, base_url, default_quick_exit
+    ):
         page = mobile_authenticated_page
         page.goto(f"{base_url}/", wait_until="domcontentloaded")
-        feld = header_search(page)
+        page.locator("[data-testid='quick-exit-button']").wait_for(state="visible", timeout=15000)
+
+        open_mobile_search_overlay(page)
+        feld = page.locator("[data-testid='mobile-search-input']")
+
+        # Der echte Tap: Playwrights Aktionierbarkeitspruefung wartet die
+        # ``x-transition`` ab und benennt im Fehlerfall das abfangende
+        # Element. Das kurze Zeitlimit haelt eine Regression bei ~10 s statt
+        # bei den 30 s der Vorgabe.
         feld.click(timeout=10000)
+
+        # Und die Schichtung explizit: am oberen Rand des Feldes, also genau
+        # dort, wo die 44 px hohe Leiste liegt.
         box = feld.bounding_box()
-        assert box is not None
+        assert box is not None, "Das Suchfeld hat keine Box."
         treffer = page.evaluate(
             "([x, y]) => { const el = document.elementFromPoint(x, y); return el && "
-            "{ imHeader: !!el.closest('[data-testid=header-search]') }; }",
+            "{ id: el.id, testid: el.getAttribute('data-testid'), "
+            "imOverlay: !!el.closest('#mobile-search-overlay') }; }",
             [box["x"] + box["width"] / 2, box["y"] + 2],
         )
-        assert treffer and treffer["imHeader"], f"A foreign element intercepts the search tap: {treffer}"
+        assert treffer and treffer["imOverlay"], (
+            f"Ueber dem oberen Rand des Suchfeldes liegt ein fremdes Element: {treffer}"
+        )
 
-    def test_header_laesst_den_knopf_erreichbar(self, mobile_authenticated_page, base_url, default_quick_exit):
+    def test_geschlossenes_overlay_laesst_den_knopf_erreichbar(
+        self, mobile_authenticated_page, base_url, default_quick_exit
+    ):
         page = mobile_authenticated_page
         page.goto(f"{base_url}/", wait_until="domcontentloaded")
         knopf = page.locator("[data-testid='quick-exit-button']")

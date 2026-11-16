@@ -426,14 +426,12 @@ class TestActionTargetGuards:
     def test_assistant_client_list_has_no_create_button(self, client, assistant_user):
         client.force_login(assistant_user)
         content = client.get(reverse("core:client_list")).content.decode()
-        assert reverse("core:saved_filter_create", kwargs={"list_kind": "clients"}) in content
-        assert f'href="{reverse("core:client_create")}"' not in content
+        assert reverse("core:client_create") not in content
 
     def test_staff_client_list_keeps_create_button(self, client, staff_user):
         client.force_login(staff_user)
         content = client.get(reverse("core:client_list")).content.decode()
-        assert reverse("core:saved_filter_create", kwargs={"list_kind": "clients"}) in content
-        assert f'href="{reverse("core:client_create")}"' in content
+        assert reverse("core:client_create") in content
 
     def test_assistant_workitem_inbox_has_no_create_button(self, client, assistant_user):
         client.force_login(assistant_user)

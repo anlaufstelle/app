@@ -382,7 +382,6 @@ class TestRotateAll:
             "episodes": 0,
             "workitems": 0,
             "rectification_requests": 0,
-            "saved_list_filters": 0,
             "shift_handover_notes": 0,
             "contended": 0,
         }
@@ -502,7 +501,6 @@ class TestRotateAll:
             "episodes": 0,
             "workitems": 0,
             "rectification_requests": 1,
-            "saved_list_filters": 0,
             "shift_handover_notes": 1,
             "contended": 0,
         }
@@ -527,7 +525,6 @@ class TestRotateAll:
             "episodes": 0,
             "workitems": 0,
             "rectification_requests": 0,
-            "saved_list_filters": 0,
             "shift_handover_notes": 0,
             "contended": 7,
         }
@@ -545,10 +542,6 @@ class TestRotateAll:
         assert set(calls_by_model[Event][2]) == {"data_json", "updated_at"}
         assert set(calls_by_model[Client][1]) == {"updated_at", "data_json"}
         assert set(calls_by_model[Case][1]) == {"updated_at", "data_json"}
-        # Refs #2715: ``updated_at`` is compared, never written — it anchors the
-        # inactivity period of people; a rotation must not postpone anonymization.
-        assert set(calls_by_model[Client][2]) == {"data_json"}
-        assert set(calls_by_model[Case][2]) == {"data_json"}
         assert set(calls_by_model[Attachment][1]) == {"original_filename_encrypted"}
         assert set(calls_by_model[RectificationRequest][1]) == {
             "old_value",
@@ -690,7 +683,6 @@ class TestRotateAll:
             "episodes": 0,
             "workitems": 0,
             "rectification_requests": 0,
-            "saved_list_filters": 0,
             "shift_handover_notes": 0,
             "contended": 0,
         }
@@ -1261,7 +1253,6 @@ def test_command_warns_about_contended_rows_and_exits_successfully(monkeypatch):
             "episodes": 0,
             "workitems": 0,
             "rectification_requests": 0,
-            "saved_list_filters": 0,
             "shift_handover_notes": 0,
             "contended": 2,
         },
@@ -1397,7 +1388,6 @@ class TestShiftHandoverNoteRotation:
                 "episodes": 0,
                 "workitems": 0,
                 "rectification_requests": 0,
-                "saved_list_filters": 0,
                 "shift_handover_notes": 3,
                 "contended": 0,
             },

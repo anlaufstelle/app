@@ -166,8 +166,7 @@ def evaluate_tally_eligibility(document_type, user=None) -> TallyEligibility:
         reasons.append(TallyIneligibilityReason.INACTIVE)
     if document_type.entity_type != DocumentType.EntityType.EVENT:
         reasons.append(TallyIneligibilityReason.UNSUPPORTED_ENTITY_TYPE)
-    # A ban always names a person, so it is never a tally type, with or without a stage.
-    if document_type.requires_person:
+    if document_type.min_contact_stage:
         reasons.append(TallyIneligibilityReason.REQUIRES_CONTACT)
     if user is not None and not user_can_see_document_type(user, document_type):
         reasons.append(TallyIneligibilityReason.RESTRICTED_DOCUMENT_TYPE)
@@ -211,16 +210,12 @@ def _tally_static_candidate_queryset(facility, user):
     erst dort entschieden.
     """
     allowed_sensitivities = allowed_sensitivities_for_user(user)
-    return (
-        DocumentType.objects.for_facility(facility)
-        .exclude(system_type=DocumentType.SystemType.BAN)
-        .filter(
-            Q(min_contact_stage__isnull=True) | Q(min_contact_stage=""),
-            tally_enabled=True,
-            is_active=True,
-            entity_type=DocumentType.EntityType.EVENT,
-            sensitivity__in=allowed_sensitivities,
-        )
+    return DocumentType.objects.for_facility(facility).filter(
+        Q(min_contact_stage__isnull=True) | Q(min_contact_stage=""),
+        tally_enabled=True,
+        is_active=True,
+        entity_type=DocumentType.EntityType.EVENT,
+        sensitivity__in=allowed_sensitivities,
     )
 
 
@@ -268,6 +263,13 @@ def current_tally_context(facility, *, time_filters=None, now=None) -> TallyLive
     shift_date = today
     window_start, window_end = get_time_range(shift_date, None)
     return TallyLiveContext(None, shift_date, window_start, window_end)
+
+
+def current_tally_window(facility):
+    """Aktuelles Zeitfenster für die Strichliste als ``(start_dt, end_dt)``."""
+
+    context = current_tally_context(facility)
+    return context.window_start, context.window_end
 
 
 def tally_request_matches_live_context(facility, params, *, context: TallyLiveContext | None = None) -> bool:
@@ -330,36 +332,58 @@ def new_tally_idempotency_key() -> str:
     return key
 
 
-def build_tally_summary(facility, user, *, context: TallyLiveContext | None = None):
-    """Return live-window tile counts and the tally-origin total in one query.
+def tally_document_types(facility, user):
+    """Für die Strichliste anbietbare Dokumentationstypen.
 
-    Tiles count all visible, undeleted anonymous events of eligible types.
-    ``tally_total`` counts visible, undeleted tally-origin entries of every
-    type, including types no longer offered by the panel.
-    Refs #2655.
-    Existing row and window fields retain their shape.
+    Nur explizit freigegebene, aktive Typen der Facility, die (a) der User
+    seiner Rolle nach sehen darf (Sensitivity-Guard), (b) anonymfähig sind und
+    (c) keine nichtnumerischen Pflichtfelder besitzen (Refs #1637/#1906).
+    Zahlen-Pflichtfelder werden über das Inline-Formular erfasst. Ein Typ fällt
+    für die jeweilige Rolle außerdem heraus, sobald eines seiner Pflichtfelder
+    eine höhere Feld-Sensibilität hat. Typen mit einer Mindest-Kontaktstufe
+    (``min_contact_stage``) sind NIE anonym (``create_event`` erzwingt das).
+    """
+    # Kompatibilitätsvertrag: Aufrufer bekamen historisch ein lazy/filterbares
+    # QuerySet samt ``requires_number_input``-Annotation. Die Policy muss für
+    # Bedingungen/Feld-Sensitivitäten vorab die Kandidaten auswerten; ihre
+    # freigegebenen IDs begrenzen anschließend das weiterhin lazy QuerySet.
+    eligible_ids = [result.document_type.pk for result in tally_eligibilities(facility, user) if result.eligible]
+    required_fields = DocumentTypeField.objects.filter(
+        document_type=OuterRef("pk"),
+        field_template__is_required=True,
+    )
+    return (
+        DocumentType.objects.for_facility(facility)
+        .annotate(requires_number_input=Exists(required_fields))
+        .filter(pk__in=eligible_ids)
+        .order_by("name", "pk")
+    )
+
+
+def build_tally_summary(facility, user, *, context: TallyLiveContext | None = None):
+    """Strichlisten-Aggregation für die Zeitstrom-Startseite.
+
+    Liefert ein Dict ``{"window_start", "window_end", "rows"}`` — ``rows`` ist
+    je anonymfähigem, sichtbarem Dokumentationstyp ein
+    ``{"document_type", "count", "requires_number_input"}`` mit der Anzahl
+    anonymer Kontakte im aktuellen Zeitfenster. Gezählt werden ausschließlich
+    für den User sichtbare (``Event.objects.visible_to``), nicht gelöschte,
+    anonyme Events.
     """
     context = context or current_tally_context(facility)
     eligibilities = [result for result in tally_eligibilities(facility, user) if result.eligible]
 
-    grouped_counts = (
+    counts = dict(
         Event.objects.visible_to(user)
         .filter(
-            Q(is_anonymous=True) | Q(created_via=Event.CreatedVia.TALLY),
             facility=facility,
             is_deleted=False,
+            is_anonymous=True,
             occurred_at__range=(context.window_start, context.window_end),
         )
-        .values_list("document_type_id", "created_via", "is_anonymous")
+        .values_list("document_type_id")
         .annotate(n=Count("id"))
     )
-    counts: dict[uuid.UUID, int] = {}
-    tally_total = 0
-    for document_type_id, created_via, is_anonymous, count in grouped_counts:
-        if is_anonymous:
-            counts[document_type_id] = counts.get(document_type_id, 0) + count
-        if created_via == Event.CreatedVia.TALLY:
-            tally_total += count
 
     rows = [
         {
@@ -375,6 +399,5 @@ def build_tally_summary(facility, user, *, context: TallyLiveContext | None = No
         "shift_date": context.shift_date,
         "window_start": context.window_start,
         "window_end": context.window_end,
-        "tally_total": tally_total,
         "rows": rows,
     }

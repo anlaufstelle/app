@@ -25,8 +25,6 @@ class AuditLog(models.Model):
         # ``view_qualified`` — Audit-Zeilen sind unveraenderlich, und der Code
         # ist der Datenvertrag fuer Export/Filter; nur die Anzeige wechselt.
         VIEW_QUALIFIED = "view_qualified", _("Daten der Stufe „Mit Zusatzangaben“ eingesehen")
-        LIST_COLUMN_READ = "list_column_read", _("Dynamische Listenspalten gelesen")
-        LIST_FIELD_FILTER = "list_field_filter", _("Liste nach Feldwerten gefiltert")
         EXPORT = "export", _("Export")
         DELETE = "delete", _("Löschung")
         CLIENT_STAGE_DOWNGRADE_REQUESTED = "stage_downgrade_requested", _("Herabstufung beantragt")
@@ -360,10 +358,10 @@ class AuditLog(models.Model):
 
     # Refs #1070: per-Zeile HMAC-Kette (Tamper-Evidenz). ``prev_hash`` ist der
     # entry_hash der vorherigen Zeile derselben Facility-Kette (""=Kettenstart);
-    # ``entry_hash = HMAC(key, prev_hash || canonical(row))``. Both columns
-    # stay nullable at the schema level only; a new row must carry both --
-    # migration 0184 rejects every INSERT without them (Refs #2449), and
-    # ``verify_chain`` reports any row without a hash as a break (Refs #2716).
+    # ``entry_hash = HMAC(key, prev_hash || canonical(row))``. Both nullable
+    # only for rows written before the chain existed (sealed later by
+    # ``backfill_audit_chain``); a new row must carry both -- migration 0184
+    # rejects every INSERT without them (Refs #2449).
     prev_hash = models.CharField(max_length=64, null=True, blank=True, verbose_name=_("Vorheriger Hash"))
     entry_hash = models.CharField(max_length=64, null=True, blank=True, db_index=True, verbose_name=_("Eintrags-Hash"))
 

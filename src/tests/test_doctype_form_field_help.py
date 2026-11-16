@@ -121,8 +121,7 @@ class TestInlineHelpIsShort:
             ("report_key", "Ordnet diesen Typ Berichten zu. Leer bedeutet: noch nicht zugeordnet."),
             (
                 "min_contact_stage",
-                "Legt fest, ob dieser Typ anonym nutzbar ist oder eine gespeicherte Person braucht. "
-                "Bei Systemtyp Hausverbot Pflicht.",
+                "Legt fest, ob dieser Typ anonym nutzbar ist oder eine gespeicherte Person braucht.",
             ),
             (
                 "tally_enabled",

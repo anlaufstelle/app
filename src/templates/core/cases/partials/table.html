@@ -1,41 +1,30 @@
-{% load i18n list_bulk_tags %}
+{% load i18n %}
 
-{% if filter_form_oob %}
-{% include "components/_entity_list_filter_form.html" %}
-{% include "core/cases/partials/result_count.html" %}
+{% if request.htmx %}
 {% comment %}Refs #2155: OOB-Ansage des Gesamtwerts — s. clients/partials/table.html
 fuer die ausfuehrliche Begruendung (Gate ueber ``request.htmx``, ausserhalb
 des ``{% if cases %}``-Zweigs, ``hx-swap-oob="true"`` mit derselben ID wie die
 dauerhafte Zeile in ``list.html``).{% endcomment %}
-<p id="case-list-status" data-list-status data-loading-text="{% trans 'Liste wird aktualisiert.' %}" hx-swap-oob="true" role="status" aria-live="polite" class="sr-only" data-testid="case-list-status">{% if cases.paginator.count == 0 %}{% trans "Kein Fall gefunden." %}{% elif cases.paginator.count == 1 %}{% trans "1 Fall gefunden." %}{% else %}{% blocktrans with total=cases.paginator.count page=cases.number pages=cases.paginator.num_pages %}{{ total }} Fälle gefunden, Seite {{ page }} von {{ pages }}.{% endblocktrans %}{% endif %}</p>
+<p id="case-list-status" hx-swap-oob="true" role="status" aria-live="polite" class="sr-only" data-testid="case-list-status">{% if cases.paginator.count == 0 %}{% trans "Kein Fall gefunden." %}{% elif cases.paginator.count == 1 %}{% trans "1 Fall gefunden." %}{% else %}{% blocktrans with total=cases.paginator.count page=cases.number pages=cases.paginator.num_pages %}{{ total }} Fälle gefunden, Seite {{ page }} von {{ pages }}.{% endblocktrans %}{% endif %}</p>
 {% endif %}
 
-{% list_bulk_config 'cases' as bulk %}
-<div data-list-bulk-region x-data="listBulkSelect">
-{% include "components/_list_bulk_toolbar.html" with bulk=bulk %}
-{% include "components/_list_filter_chips.html" %}
-{% if list_columns.customized %}
-{% include "components/_list_columns_table.html" %}
-{% include "components/_pagination.html" with page=cases extra_params=pagination_params %}
-{% else %}
 {% if cases %}
 {# Desktop: Table #}
-<div class="hidden sm:block overflow-x-auto">
-    <table class="min-w-full" aria-label="{% trans 'Fälle' %}">
+<div class="hidden sm:block bg-surface border border-subtle rounded-[10px] overflow-hidden">
+    <table class="min-w-full divide-y divide-subtle">
         <thead class="bg-canvas">
-            <tr class="border-b border-subtle-soft">
-                <th class="{% if bulk %}pl-1 pr-4{% else %}px-4{% endif %} py-0.5 text-left text-[12px] font-bold uppercase tracking-wider text-ink-muted" aria-sort="{{ list_ordering.columns.0.aria_sort }}"><span class="flex items-center gap-1">{% include "components/_list_bulk_master.html" %}{% include "components/_list_sort_link.html" with column=list_ordering.columns.0 %}</span></th>
-                <th class="px-4 py-0.5 text-left text-[12px] font-bold uppercase tracking-wider text-ink-muted" aria-sort="{{ list_ordering.columns.1.aria_sort }}">{% include "components/_list_sort_link.html" with column=list_ordering.columns.1 %}</th>
-                <th class="px-4 py-0.5 text-left text-[12px] font-bold uppercase tracking-wider text-ink-muted" aria-sort="{{ list_ordering.columns.2.aria_sort }}">{% include "components/_list_sort_link.html" with column=list_ordering.columns.2 %}</th>
-                <th class="px-4 py-0.5 text-left text-[12px] font-bold uppercase tracking-wider text-ink-muted hidden md:table-cell" aria-sort="{{ list_ordering.columns.3.aria_sort }}">{% include "components/_list_sort_link.html" with column=list_ordering.columns.3 %}</th>
-                <th class="px-4 py-0.5 text-left text-[12px] font-bold uppercase tracking-wider text-ink-muted hidden md:table-cell" aria-sort="{{ list_ordering.columns.4.aria_sort }}">{% include "components/_list_sort_link.html" with column=list_ordering.columns.4 %}</th>
+            <tr>
+                <th class="px-4 py-2.5 text-left text-[12px] font-bold uppercase tracking-wider text-ink-muted">{% trans "Titel" %}</th>
+                <th class="px-4 py-2.5 text-left text-[12px] font-bold uppercase tracking-wider text-ink-muted">{% trans "Person" %}</th>
+                <th class="px-4 py-2.5 text-left text-[12px] font-bold uppercase tracking-wider text-ink-muted">{% trans "Status" %}</th>
+                <th class="px-4 py-2.5 text-left text-[12px] font-bold uppercase tracking-wider text-ink-muted hidden md:table-cell">{% trans "Fallverantwortlich" %}</th>
+                <th class="px-4 py-2.5 text-left text-[12px] font-bold uppercase tracking-wider text-ink-muted hidden md:table-cell">{% trans "Erstellt" %}</th>
             </tr>
         </thead>
-        <tbody>
+        <tbody class="divide-y divide-subtle">
             {% for case in cases %}
-            <tr class="border-b border-subtle-soft hover:bg-canvas has-[[data-list-bulk-item]:checked]:bg-accent-light/40">
-                <td class="{% if bulk %}pl-1 pr-4 py-0.5{% else %}px-4 py-2.5{% endif %}"><span class="flex flex-wrap items-center gap-1">
-                    {% include "components/_list_bulk_checkbox.html" with bulk=bulk object=case label=case.title variant="desktop" %}
+            <tr class="hover:bg-canvas">
+                <td class="px-4 py-2.5">
                     <a href="{% url 'core:case_detail' case.pk %}" class="text-[14px] font-semibold text-accent hover:underline">
                         {{ case.title }}
                     </a>
@@ -47,7 +36,7 @@ dauerhafte Zeile in ``list.html``).{% endcomment %}
                         {% trans "Löschung beantragt" %}
                     </span>
                     {% endif %}
-                </span></td>
+                </td>
                 <td class="px-4 py-2.5 text-[13px] text-ink-soft">
                     {% if case.client %}{{ case.client.pseudonym }}{% else %}–{% endif %}
                 </td>
@@ -67,12 +56,9 @@ dauerhafte Zeile in ``list.html``).{% endcomment %}
 </div>
 
 {# Mobile: Card layout #}
-<div class="sm:hidden p-2 space-y-2">
-    {% include "components/_list_bulk_master.html" with text=1 %}
+<div class="sm:hidden space-y-2">
     {% for case in cases %}
-    <div class="flex items-start gap-1 bg-surface border border-subtle-soft rounded-[10px] p-3 hover:shadow-xs has-[[data-list-bulk-item]:checked]:border-accent transition">
-    {% include "components/_list_bulk_checkbox.html" with bulk=bulk object=case label=case.title variant="mobile" %}
-    <a href="{% url 'core:case_detail' case.pk %}" class="block min-w-0 flex-1">
+    <a href="{% url 'core:case_detail' case.pk %}" class="block bg-surface border border-subtle rounded-[10px] p-3 hover:shadow-xs transition">
         <div class="flex items-center justify-between gap-2">
             <span class="text-[13px] font-semibold text-accent truncate">{{ case.title }}</span>
             <div class="flex items-center gap-1 flex-shrink-0">
@@ -91,7 +77,6 @@ dauerhafte Zeile in ``list.html``).{% endcomment %}
             <span class="font-mono">{{ case.created_at|date:"DATE_FORMAT" }}</span>
         </div>
     </a>
-    </div>
     {% endfor %}
 </div>
 
@@ -100,7 +85,3 @@ dauerhafte Zeile in ``list.html``).{% endcomment %}
 {% else %}
 {% include "components/_empty_state.html" with icon="search" message=_("Keine Fälle gefunden") %}
 {% endif %}
-
-{% endif %}
-
-</div>

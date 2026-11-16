@@ -185,15 +185,8 @@ def dynamic_data_write(record, update_fields=None):
             )
     writes_data = update_fields is None or "data_json" in update_fields
     writes_index = update_fields is None or "search_text" in update_fields
-    from core.services.search_index import clears_search_index
-
-    if not writes_data and writes_index and clears_search_index(record, update_fields):
-        yield
-        return
     # Empty data and unrelated updates need no protection decision or savepoint.
-    if (not record.data_json and (writes_data or record._state.adding or not hasattr(record, "search_text"))) or not (
-        writes_data or writes_index
-    ):
+    if not record.data_json or not (writes_data or writes_index):
         yield
         return
     with transaction.atomic():
@@ -203,18 +196,13 @@ def dynamic_data_write(record, update_fields=None):
         # Read the stored state under the gate: type reconciliation and the
         # option re-check both need the committed values (Refs #2519).
         current = None
-        from core.services.search_index import SEARCH_STATE_FIELDS
-
-        state_fields = (
-            [name for name in SEARCH_STATE_FIELDS if hasattr(record, name)] if hasattr(record, "search_text") else []
-        )
         if not record._state.adding:
             current = (
                 type(record)
                 .objects.for_facility(record.facility_id)
                 .filter(pk=record.pk)
                 .select_for_update(of=("self",))
-                .values("document_type_id", "data_json", *state_fields)
+                .values("document_type_id", "data_json")
                 .first()
             )
         if (
@@ -226,12 +214,6 @@ def dynamic_data_write(record, update_fields=None):
             if current is None:
                 raise ValidationError(_("Der Datensatz ist nicht mehr vorhanden."))
             record.document_type_id = current["document_type_id"]
-        if current is not None and update_fields is not None:
-            if not writes_data:
-                record.data_json = current["data_json"]
-            for name in state_fields:
-                if name not in update_fields:
-                    setattr(record, name, current[name])
         if (
             record.document_type_id is not None
             and not DocumentType.objects.for_facility(record.facility_id).filter(pk=record.document_type_id).exists()
@@ -267,6 +249,7 @@ def rewrite_dynamic_records(document_types):
     Historical snapshots keep their separate rotation contract; no append-only
     trigger is bypassed by normal configuration writes.
     """
+    from core.models import Event
     from core.services.dynamic_records import DYNAMIC_DATA_MODELS
 
     document_types = list(document_types)
@@ -289,6 +272,6 @@ def rewrite_dynamic_records(document_types):
             .select_for_update(of=("self",))
         )
         for record in records.iterator(chunk_size=500):
-            fields = ["data_json", "search_text"] if hasattr(record, "search_text") else ["data_json"]
+            fields = ["data_json", "search_text"] if isinstance(record, Event) else ["data_json"]
             record.save(update_fields=fields)
     remove_encrypted_field_reviews(document_types)

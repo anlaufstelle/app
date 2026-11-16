@@ -195,44 +195,14 @@
         var form = document.getElementById(formId);
         if (!form) return;
         var disarmed = false;
-        // One sign-in per page: a further submit while one runs would post the
-        // token that the accepted sign-in has already rotated.
-        var busy = false;
-        if (!before) {
-            // Re-read the revocation marker while the user interacts, so the
-            // snapshot taken at submit includes wipes since the page loaded.
-            ["focusin", "pointerdown", "keydown"].forEach(function (type) {
-                form.addEventListener(type, function () {
-                    window.crypto_session.refreshRevocation();
-                });
-            });
-        }
         form.addEventListener("submit", function (event) {
             if (disarmed) return; // native fallback path
             event.preventDefault();
-            if (busy) return;
-            busy = true;
-            // The derivation begins only once the page knows the current
-            // revocation marker. Bounded: when storage hangs, the sign-in still
-            // goes out and ends without an offline key (never a second POST).
-            var refresh = before ? null : window.crypto_session.prepareKeyDerivation();
-            if (!refresh) return submitByFetch();
-            var timeout = new Promise(function (resolve) {
-                setTimeout(resolve, 3000);
-            });
-            return Promise.race([refresh, timeout]).then(submitByFetch);
-        });
-
-        function submitByFetch() {
             var formData = new FormData(form);
             var password = formData.get(passwordField);
             // Password change clears its old key before starting the new
             // derivation; login captures before its first request (#2528).
             var derivation = before ? null : window.crypto_session.beginKeyDerivation();
-            // Set once the server accepted the form (redirect). From then on
-            // the CSRF token in this form is rotated (login) or the form is
-            // spent (password change): a native re-submit can only fail.
-            var accepted = false;
             return fetch(form.action || window.location.pathname, {
                 method: "POST",
                 body: formData,
@@ -251,7 +221,6 @@
                         form.submit();
                         return null;
                     }
-                    accepted = true;
                     // Refs #867: Location-Header ist bei
                     // ``redirect: "manual"`` nicht auslesbar (opaqueredirect).
                     // Server-seitige Bestimmung kommt zurueck via salt-Endpoint
@@ -271,34 +240,19 @@
                     if (location) window.location.href = location;
                 })
                 .catch(function (error) {
-                    if (accepted) {
-                        // Signed in but no offline key: never re-post the spent
-                        // form, leave the stale page. The app reports the
-                        // missing key where it is needed.
-                        if (window.console) console.warn("[offline] key derivation after sign-in failed", error);
-                        window.location.href = "/";
-                        return;
-                    }
-                    // Do not restart a revoked login through native submit. Before
-                    // acceptance only the request itself can fail, so this branch
-                    // is a safeguard; it keeps the form usable.
-                    if (error.name === "NoSessionKeyError") {
-                        busy = false;
-                        return;
-                    }
+                    // Do not restart a revoked login through native submit.
+                    if (error.name === "NoSessionKeyError") return;
                     disarmed = true;
                     form.submit();
                 });
-        }
+        });
     }
 
     if (demoData) {
         // Consume rendered data locally as well, preventing a second derivation.
         var demoPassword = demoData.getAttribute("data-demo-offline-password");
         demoData.removeAttribute("data-demo-offline-password");
-        // Begins while the page loads and binds to the epoch of its own first
-        // read (see crypto.js); the salt request below follows ready().
-        var demoDerivation = window.crypto_session.beginKeyDerivation({ bindFirstRead: true });
+        var demoDerivation = window.crypto_session.beginKeyDerivation();
         window.crypto_session.ready()
             .then(async function () {
                 if (!window.crypto_session.hasSessionKey()) {

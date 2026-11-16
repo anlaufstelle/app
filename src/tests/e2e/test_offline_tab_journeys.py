@@ -28,7 +28,6 @@ from __future__ import annotations
 from contextlib import suppress
 
 import pytest
-from playwright.sync_api import expect
 
 from ._helpers import do_real_login as _do_real_login
 from ._helpers import wait_for_active_service_worker as _wait_for_active_service_worker
@@ -148,27 +147,6 @@ def _go_cold_offline(page, base_url, path):
 # Journeys.
 
 
-def test_cold_offline_links_return_to_the_owning_screens(browser, base_url):
-    context = browser.new_context(locale="de-DE")
-    page = context.new_page()
-    try:
-        _do_real_login(page, base_url)
-        _wait_for_active_service_worker(page)
-        _go_cold_offline(page, base_url, "/")
-
-        for path, destination, screen in (
-            (f"/clients/{ANTON_PK}/", "/clients/", "offline-client-list"),
-            ("/events/new/", "/", "offline-zeitstrom"),
-            ("/workitems/new/", "/workitems/", "offline-workitem-list"),
-        ):
-            page.goto(f"{base_url}{path}", wait_until="domcontentloaded")
-            page.get_by_test_id("back-link").click()
-            expect(page).to_have_url(f"{base_url}{destination}")
-            expect(page.get_by_test_id(screen)).to_be_visible()
-    finally:
-        context.close()
-
-
 def test_cold_offline_workitem_list_renders_bundle_and_standalone(browser, base_url):
     """Kalt-Offline nach /workitems/: die Aufgaben-Shell rendert IN-PLACE (kanonische
     URL, kein /offline/-Bounce) sowohl das personengebundene Bundle-WorkItem (mit
@@ -266,8 +244,8 @@ def test_online_root_serves_real_zeitstrom_not_offline_shell(browser, base_url):
 
         # ONLINE (kein set_offline) die Wurzel ansteuern.
         page.goto(f"{base_url}/", wait_until="domcontentloaded")
-        # The online Zeitstrom header is absent from the offline chronology shell.
-        page.locator("[data-testid='zeitstrom-head']").wait_for(state="visible", timeout=10000)
+        # Der echte Zeitstrom rendert (Cockpit) — NICHT die Offline-Chronik-Shell.
+        page.locator("[data-testid='zeitstrom-cockpit']").wait_for(state="visible", timeout=10000)
         assert page.locator("[data-testid='offline-zeitstrom']").count() == 0, (
             "Online darf der SW / NICHT mit der Offline-Zeitstrom-Shell kapern"
         )

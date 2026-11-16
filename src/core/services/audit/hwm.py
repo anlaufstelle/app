@@ -24,14 +24,11 @@ umschreiben, ohne den Schluessel zu kennen. Die **betriebliche Verankerung**
 (Offsite-Kopie/Backup des HWM, Cron-Frequenz des ``verify_audit_chain``-Laufs)
 ist bewusst eine Deployment-Entscheidung und nicht Teil dieses Moduls.
 
-The anchor only moves forward, monotonically, after a **fully green**
-``verify_audit_chain`` run (see the management command). In an active chain it
-has long moved on before the retention-based pruning reaches it. If a chain
-writes no row for longer than its retention period, the pruning deletes the
-anchored tail itself (Refs #2717, finding no. 9). For that case the store also
-keeps the time of the anchored row (``last_entry_at``): :meth:`check` counts
-the missing anchor as legitimately pruned only if an authenticated checkpoint
-lists it as a boundary and that time lies before the checkpoint's cutoff.
+Der Anker wird nur nach einem **vollstaendig gruenen** ``verify_audit_chain``-Lauf
+monoton vorgeruckt (siehe Management-Command). Da der Anker damit stets sehr
+jung bleibt, entfernt ihn das retention-basierte Pruning (Monate spaeter) nicht,
+bevor er laengst weitergesetzt wurde — legitimes Wachstum + Pruning erzeugen
+keine False-Positives.
 """
 
 from __future__ import annotations
@@ -42,7 +39,6 @@ import json
 import os
 import tempfile
 from dataclasses import dataclass
-from datetime import UTC, datetime
 
 from core.services.audit.hash import _get_audit_hash_key
 
@@ -97,13 +93,12 @@ def _validate_chains(chains: object, path: str) -> dict:
 class HighWaterMarkStore:
     """Signierter, datei-basierter HWM-Store fuer die Audit-Ketten.
 
-    ``chains`` maps ``chain_key -> {"count": int, "last_entry_hash": str,
-    "last_entry_at": str}`` (``last_entry_at``: ISO time of the anchored row);
-    a chain retired via :meth:`retire` carries
-    ``{"retired": <ISO time>, "reason": str, "count": int}`` instead and thus
-    no tail anchor (Refs #2296).
-    Loaded into memory; changes (:meth:`record`) are persisted atomically only
-    by :meth:`save`.
+    ``chains`` bildet ``chain_key -> {"count": int, "last_entry_hash": str}`` ab;
+    eine per :meth:`retire` stillgelegte Kette traegt stattdessen
+    ``{"retired": <ISO-Zeitpunkt>, "reason": str, "count": int}`` und damit
+    keinen Tail-Anker mehr (Refs #2296).
+    In-Memory geladen; Aenderungen (:meth:`record`) werden erst mit
+    :meth:`save` atomar persistiert.
     """
 
     path: str
@@ -239,22 +234,13 @@ class HighWaterMarkStore:
             record["count"] = previous_count
         self.chains[_chain_key(facility_id)] = record
 
-    def check(self, facility_id, present_hashes: set[str], *, pruned_before: dict | None = None) -> str | None:
+    def check(self, facility_id, present_hashes: set[str]) -> str | None:
         """Prueft die aktuelle Kette gegen den gespeicherten Tail-Anker.
 
-        ``present_hashes`` holds the ``entry_hash`` values physically present
-        in the current chain -- at least the anchor, if it is there;
-        ``verify_chain`` passes only the anchor instead of collecting every
-        hash of the chain (Refs #2717, finding no. 17). If the last anchored
-        tail is missing from it, the newest row(s) were cut off or the chain
-        was emptied. Without a previous anchor (first run / new facility)
-        ⇒ ``None``.
-
-        ``pruned_before`` maps boundary hashes from authenticated prune
-        checkpoints to their cutoff (Refs #2717, finding no. 9). A missing
-        anchor listed there is accounted for only if the anchored row's time
-        stored in this signed file is older than that cutoff; without a stored
-        time the anchor stays a truncation (fail closed).
+        ``present_hashes`` ist die Menge aller aktuell in der Kette physisch
+        vorhandenen ``entry_hash``-Werte. Fehlt der zuletzt verankerte Tail
+        darin, wurden die juengste(n) Zeile(n) abgeschnitten oder die Kette
+        geleert. Ohne vorherigen Anker (Erst-Lauf / neue Facility) ⇒ ``None``.
 
         Returns: sprechender Bruch-Reason oder ``None`` (unauffaellig).
         """
@@ -264,7 +250,7 @@ class HighWaterMarkStore:
         anchor = entry.get("last_entry_hash") or ""
         if not anchor:
             return None
-        if anchor not in present_hashes and not self._pruned_legitimately(entry, anchor, pruned_before or {}):
+        if anchor not in present_hashes:
             prior = entry.get("count")
             return (
                 "tail truncation / whole-chain wipe: verankerter High-Water-Mark "
@@ -272,20 +258,6 @@ class HighWaterMarkStore:
                 "(juengste Zeile[n] abgeschnitten oder Kette geleert)"
             )
         return None
-
-    @staticmethod
-    def _pruned_legitimately(entry: dict, anchor: str, pruned_before: dict) -> bool:
-        cutoff = pruned_before.get(anchor)
-        anchored_at = entry.get("last_entry_at")
-        if cutoff is None or not isinstance(anchored_at, str):
-            return False
-        try:
-            anchored = datetime.fromisoformat(anchored_at)
-        except ValueError:
-            return False
-        if anchored.utcoffset() is None:
-            return False
-        return anchored < cutoff
 
     def reactivate(self, facility_id) -> dict:
         """Nimmt den Stilllegungsnachweis einer Kette zurueck (Refs #2296).
@@ -299,7 +271,7 @@ class HighWaterMarkStore:
         """
         return self.chains.pop(_chain_key(facility_id), {}) or {}
 
-    def record(self, facility_id, count: int, last_entry_hash: str | None, last_entry_at=None) -> None:
+    def record(self, facility_id, count: int, last_entry_hash: str | None) -> None:
         """Setzt den Anker der Kette auf den aktuellen Tail (In-Memory).
 
         Nur nach einem vollstaendig gruenen Verify aufrufen — dann ist der neue
@@ -330,10 +302,7 @@ class HighWaterMarkStore:
         if not last_entry_hash:
             self.chains.pop(key, None)
             return
-        record: dict = {
+        self.chains[key] = {
             "count": int(count),
             "last_entry_hash": last_entry_hash,
         }
-        if last_entry_at is not None:
-            record["last_entry_at"] = last_entry_at.astimezone(UTC).isoformat()
-        self.chains[key] = record

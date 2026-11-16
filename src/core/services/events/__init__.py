@@ -42,6 +42,7 @@ from core.services.events.deletion import (
     create_or_get_event_deletion_request,
     get_pending_event_deletion_request,
     reject_deletion,
+    request_deletion,
 )
 from core.services.events.feed import (
     _format_preview_value,
@@ -84,8 +85,10 @@ from core.services.events.tally import (
     TallyMode,
     build_tally_summary,
     current_tally_context,
+    current_tally_window,
     evaluate_tally_eligibility,
     new_tally_idempotency_key,
+    tally_document_types,
     tally_eligibilities,
     tally_request_matches_live_context,
 )
@@ -123,6 +126,7 @@ __all__ = [
     "build_redacted_delete_history",
     "build_tally_summary",
     "compute_event_diff",
+    "current_tally_window",
     "current_tally_context",
     "create_event",
     "decrypt_event_text_data",
@@ -147,6 +151,7 @@ __all__ = [
     "resolve_idempotency_key",
     "remove_restricted_fields",
     "create_or_get_event_deletion_request",
+    "request_deletion",
     "resolve_default_document_type",
     "soft_delete_event",
     "split_file_and_text_data",
@@ -154,5 +159,6 @@ __all__ = [
     "tally_request_matches_live_context",
     "undo_tally_event",
     "stage_index",
+    "tally_document_types",
     "update_event",
 ]

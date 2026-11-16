@@ -207,33 +207,6 @@ Die beiden mit „— (Nachtrag)" markierten Zeilen sind keine der 47 Befunde au
 
 Zusätzlich bestätige (bewusst akzeptierte) Ausgangswerte ohne Korrekturbedarf: gedämpfter Fließtext 5,07:1 (Kartenweiß) bzw. 4,57:1 (Seitenhintergrund), Akzentgrün auf Weiß 7,13:1, Orange auf Weiß bei ≥ 20 px fett 3,56:1 (große Schrift, Schwelle 3:1), Statusabzeichen 4,57–8,75:1 — Einzelheiten in § 4 (A-09, A-10).
 
-
-#### Zweistufige Rahmen im Zeitstrom (#2657)
-
-`--border-soft: oklch(0.87 0.01 75)` ist ausschließlich dekorativ und nicht für WCAG 1.4.11 relevante Bedienelement-Begrenzungen bestimmt. `.card`, Strichlisten-Inhalt und Filterpanel/-Chips nutzen den weichen Rahmen explizit; die globale Default-Regel bleibt `var(--border)`. Die Hausverbot-Hülle verwendet als Warnsignal den vollen roten Rahmen `border-ban` (`--kind-ban`): 4,963:1 gegen `--kind-ban-bg` und 5,468:1 gegen Canvas. Der Strichlisten-Titel steht als 12-px-Versallabel vor dem Inhalt; die Fokusbox verwendet bereits ein freistehendes 12-px-Label.
-
-Rechenweg: OKLCH → OKLab (`a=C·cos(h)`, `b=C·sin(h)`) → lineares sRGB (Kanäle auf 0–1 begrenzt); `Y=0,2126·R+0,7152·G+0,0722·B`, Kontrast `(Yhell+0,05)/(Ydunkel+0,05)`. Leuchtdichten: Weiß `1`, Canvas `0,898026`, harter Rahmen `0,261810`, weicher Rahmen `0,658007`, Akzent `0,097304`, gedämpfter Text `0,157266`. Beispiel Rahmen/Canvas: `(0,898026+0,05)/(0,261810+0,05)=3,040:1`.
-
-| Element | Begrenzung/Indikator | Auf Weiß | Auf Canvas | Ergebnis |
-|---|---|---|---|---|
-| Texteingabe, Textarea | `--border` (Default bzw. `border-subtle`) | 3,367:1 | 3,040:1 | ≥ 3:1 |
-| Select (Schicht, Dokumentationstyp, Kontaktfilter) | `border-subtle` | 3,367:1 | 3,040:1 | ≥ 3:1 |
-| Checkbox (ungewählt, Standardrahmen), Radiobutton | `--border` / vorhandene native Darstellung | 3,367:1* | 3,040:1* | CSS-Rahmen unverändert |
-| Sekundärbutton, Filteröffner | `.btn-secondary`, `--border` | 3,367:1 | 3,040:1 | ≥ 3:1 |
-| Strichlisten-Kachel, Datumsauslöser, Tagespfeile, inaktives Segment | `border-subtle` | 3,367:1 | 3,040:1 | ≥ 3:1 |
-| Primärbutton, aktives Segment | Akzentfüllung/-rahmen | 7,128:1 | 6,436:1 | ≥ 3:1 |
-| Tastatur-Fokusrahmen (Links, Buttons, Inputs, Selects, Textareas) | `ring-accent`, 2 px Abstand; Feed-Zeilen: 2-px-Innenkontur mit `--accent` | 7,128:1 | 6,436:1 | ≥ 3:1 |
-| Karten-/Listenrahmen, Zeilentrenner | `--border-soft` | 1,483:1 | 1,339:1 | rein dekorativ |
-| Spaltentexte, Uhrzeit, Versallabel | `text-ink-muted` | 5,066:1 | 4,574:1 | ≥ 4,5:1 |
-
-\* Die Zahlen gelten für den CSS-Token, nicht als Vermessung der betriebssystemabhängigen nativen Kontrollgrafik. Native Checkbox-/Radiobutton-Darstellung wird durch diese Änderung nicht verändert. Kein Button, Eingabefeld oder Fokusrahmen erhält den weichen Token; deckungsgleiche Kontrollfarben und berechnete Schwellen werden durch automatisierte Tests abgesichert. Die folgenden Nachweise ergänzen die Token-Rechnung:
-
-- **A11Y-017 — Schichtauswahl:** Die Schichtauswahl ist ein beschriftetes natives `<select>` (`zeitstrom-shift-select`). Wert und Auswahlzustand kommen vom nativen Steuerelement; ein eigenes `aria-selected`-Tabmuster ist dort nicht erforderlich. Mobil liegt dieselbe Auswahl in einem Dialogblatt mit Rückkehr zum Auslöser.
-- **Kacheln und fester Knopf:** Die Strichlisten-Kacheln haben mindestens 72 px Höhe mobil bzw. 64 px am Desktop; ihre über die gesamte Kachel gestreckte Aktion hat auf jeder Breite mindestens 44 × 44 CSS-px. Der oben rechts beim Scrollen erreichbare Knopf „Schnell verlassen“/„Verlassen“ hat ebenfalls unabhängig vom Breakpoint mindestens 44 × 44 CSS-px (`base.html`, `partials/_quick_exit_standalone.html`). Bei 200 % (640 CSS-px bei DPR 2) misst `test_list_zoom_acceptance.py` den Verlassen-Knopf (mindestens 44 × 44 CSS-px, innerhalb des Viewports, nicht überdeckt, mit Fokusanzeige) sowie die Strichlisten-Aktionen, die Rückgängig-Leiste und das Zahlenformular (jeweils mindestens 44 × 44 CSS-px). Die Strichliste wurde dabei mit dem Seed-Konto der Fachkraft gemessen, nicht mit der Rolle Assistenz.
-- **200-%-Äquivalent und Listenziele:** `test_list_zoom_acceptance.py` vergleicht 1280 CSS-px bei DPR 1 mit 640 CSS-px bei DPR 2 für Zeitstrom, Kontakte, Personen und Aufgaben. Es prüft Reflow ohne Seitenüberlauf, sichtbare Beschriftungen, Feldrahmen, Tastaturfokus und bei der schmalen Ansicht mindestens 44 × 44 CSS-px für sichtbare Felder und die erfassten Links/Buttons im Hauptinhalt. Die Anwesenheit von Strichlisten-Kacheln wird in dieser Prüfung nicht ausdrücklich verlangt; die Strichlisten-Aktionen misst ein eigener Test derselben Datei (siehe oben); dasselbe gilt für den festen Verlassen-Knopf. `test_event_list_day_groups.py` ergänzt Desktop (1280 px) und Mobil (390 px): mindestens 44 × 44 CSS-px für Kontaktzeilen, mobil auch „Zum Eintrag“ und beide Seitenpfeile, Tastaturbedienung mit Enter/Leertaste sowie axe vor und nach dem Aufklappen. Die aufgeklappten Ziele werden dort bei 390 px gemessen; bei 200 % prüft `test_list_zoom_acceptance.py` alle aufgeklappten Kontaktkarten der ersten Seite (Ziele mindestens 44 × 44 CSS-px, kein abgeschnittener Text in den aufgeklappten Details, kein Seitenüberlauf).
-
-Die genannten Prüfungen ersetzen weder die vollständige WCAG-Abnahme noch eine Prüfung mit assistiver Technik. Die Demo-Vorabnahme läuft für Fachkraft und Assistenz als `test_demo_preacceptance.py` im Demo-Profil. Sie besucht Zeitstrom, Kontakte (alle Karten der ersten Seite aufgeklappt), Personenliste, „Abmelden“ (bei 390 px im Menü „Mehr“, bei 1280 px in der Navigation) und den Verlassen-Knopf (nur bei 390 px angeklickt); Rückgängig-Leiste und Zahlenformular der Strichliste folgen nur, wenn der Zeitstrom Strichlisten-Kacheln zeigt. Bei 1280 und 390 px prüft sie Seitenüberlauf, axe-Verstöße der Stufen `critical` und `serious` sowie den Demo-Hinweis (beim geöffneten Zahlenformular entfällt dessen Prüfung). Die Zielgröße von mindestens 44 px wird nur bei 390 px geprüft, und zwar für die sichtbaren Links, Knöpfe, aufklappbaren Bereiche (`summary`), Eingabefelder und Auswahllisten im Hauptinhalt sowie für den Verlassen-Knopf; bei „Abmelden“ wird nur die Höhe geprüft. Bei 1280 px werden die Maße nur erfasst, nicht geprüft. Bei 390 px nimmt die Prüfung nur den Schalter des Demo-Hinweises mit 24 px Höhe (WCAG 2.5.8 AA, nur in Demo-Instanzen) vom 44-px-Ziel aus.
-
 ### 2.4 Korrektur-Wellen
 
 Zählweise: je Welle alle Commits auf dem Hauptzweig (main), einschließlich der jeweiligen ersten Korrekturrunde und der unmittelbar dadurch nötigen Folge-Commits (Integrationsnachträge) — belegt per `git log --oneline`.

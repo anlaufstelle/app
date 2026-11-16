@@ -90,7 +90,6 @@ class FieldTypeSpec:
     parse_literal: Callable[[Any, str], Any]
     format_display: Callable[[Any, Any], Any]
     allows_default: bool = True
-    filter_kind: str | None = None
 
 
 # ----------------------------------------------------------------------------
@@ -455,7 +454,6 @@ FIELD_TYPE_REGISTRY: dict[str, FieldTypeSpec] = {
     ),
     NUMBER: FieldTypeSpec(
         code=NUMBER,
-        filter_kind="number",
         form_field_cls=forms.IntegerField,
         widget_factory=_widget_number,
         parse_default=_parse_number,
@@ -466,7 +464,6 @@ FIELD_TYPE_REGISTRY: dict[str, FieldTypeSpec] = {
     ),
     DATE: FieldTypeSpec(
         code=DATE,
-        filter_kind="date",
         form_field_cls=forms.DateField,
         widget_factory=_widget_date,
         parse_default=_parse_date,
@@ -487,7 +484,6 @@ FIELD_TYPE_REGISTRY: dict[str, FieldTypeSpec] = {
     ),
     BOOLEAN: FieldTypeSpec(
         code=BOOLEAN,
-        filter_kind="boolean",
         form_field_cls=forms.BooleanField,
         widget_factory=_widget_boolean,
         parse_default=_parse_boolean,
@@ -498,7 +494,6 @@ FIELD_TYPE_REGISTRY: dict[str, FieldTypeSpec] = {
     ),
     SELECT: FieldTypeSpec(
         code=SELECT,
-        filter_kind="select",
         form_field_cls=forms.ChoiceField,
         widget_factory=_widget_select,
         parse_default=_parse_text,
@@ -509,7 +504,6 @@ FIELD_TYPE_REGISTRY: dict[str, FieldTypeSpec] = {
     ),
     MULTI_SELECT: FieldTypeSpec(
         code=MULTI_SELECT,
-        filter_kind="multi_select",
         form_field_cls=forms.MultipleChoiceField,
         widget_factory=_widget_multi_select,
         parse_default=_parse_multi_select,

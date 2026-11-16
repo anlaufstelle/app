@@ -555,65 +555,6 @@
         }
     }
 
-    var HTMX_PATH_KEY = "htmx-current-path-for-history";
-    var HTMX_PATH_EVENTS = ["htmx:pushedIntoHistory", "htmx:replacedInHistory", "htmx:historyRestore"];
-
-    function _dropHtmxPathKey() {
-        try {
-            window.sessionStorage.removeItem(HTMX_PATH_KEY);
-        } catch (_e) {
-            // best-effort — blocked storage has nothing to remove.
-        }
-    }
-
-    /** Empty this tab's ``sessionStorage`` and keep the history cache and the
-     * filter keys out of it (Refs #2660).
-     *
-     * htmx keeps up to ten body snapshots of pushed pages under
-     * ``htmx-history-cache`` and filter-persistence.js keeps ``filters:<path>``
-     * keys there. Both outlive the leave until the tab is closed; only the
-     * ``Clear-Site-Data: "storage"`` header of the logout response would remove
-     * them, and the beacon does not wait for that response. Same fallback idea
-     * as the IndexedDB key drop above.
-     *
-     * The whole storage is emptied rather than a key list, so keys added later
-     * cannot leak. Emptying once is not enough while the document lives on:
-     * htmx also saves a snapshot from its own ``popstate`` handler (Back
-     * button), with no request that ``_exiting`` could block, so
-     * ``historyCacheSize = 0`` turns its snapshot writer into a no-op (vendored
-     * htmx 2.0.11 removes the key and returns). filter-persistence.js stops
-     * writing once ``window.__tabStorageWiped`` is set. The document is being
-     * left, so both stay on for good.
-     *
-     * htmx also remembers the current path, query string included, under
-     * ``htmx-current-path-for-history``. That write sits in a private function
-     * of the vendored file (called on a push, a replace and when Back restores
-     * a page from the server) and cannot be switched off. The events htmx fires
-     * right after each of these writes remove the key again, so it is only
-     * there between the write and the event in the same synchronous call. When
-     * an earlier step of htmx throws, the write does not happen either.
-     *
-     * Synchronous and fully guarded: reading ``sessionStorage`` can throw
-     * (blocked storage), and that must never delay or block the exit.
-     */
-    function _wipeTabStorage() {
-        window.__tabStorageWiped = true;
-        // Same function object each time: repeated wipes add no second listener.
-        HTMX_PATH_EVENTS.forEach(function (name) {
-            document.addEventListener(name, _dropHtmxPathKey);
-        });
-        try {
-            if (window.htmx && window.htmx.config) window.htmx.config.historyCacheSize = 0;
-        } catch (_e) {
-            // best-effort — the clear below must still run.
-        }
-        try {
-            window.sessionStorage.clear();
-        } catch (_e) {
-            // best-effort — leaving must not wait for or depend on this.
-        }
-    }
-
     /** Gibt ein Promise zurueck, das nach der Navigation aufloest (fuer Tests). */
     function quickExit() {
         var target = _config().url;
@@ -626,7 +567,6 @@
         _abortHtmxRequests();
         _showOverlay("exit");
         _shield(true);
-        _wipeTabStorage();
         _logout();
         return _dropSessionKey().then(function (status) {
             if (status === KEY_DROP_CLEARED) {
@@ -634,8 +574,6 @@
             } else {
                 _warnKeyDropFailed(status);
             }
-            // Again, in case a late write landed while the key drop was running.
-            _wipeTabStorage();
             _suppressReferrer();
             // Marke auffrischen: das Fenster ihrer Leser soll ab der Navigation
             // laufen, nicht ab dem Ausloesen (das Warten oben kostet bis zu

@@ -99,21 +99,10 @@
     let cachedKey = null;
     let cachedLifetime = null;
     let keyGeneration = 0; // Invalidates pending key writes and memory hydration on clear (#2528).
-    // A synchronous snapshot source: a later marker read may update future attempts
+    // A synchronous lower bound: a later marker read may update future attempts
     // only. Before initialization, assume no revocation and fail closed if the
     // persisted marker differs; never adopt that newer value for an old attempt.
-    // The value follows the persisted marker, up and down: storage clearing
-    // resets the marker, and a page that kept the old value would reject every
-    // later login. Reads apply in the order they were started (see
-    // ``_observeRevocation``).
     let knownRevocation = 0;
-    // Identity of the key database the marker belongs to; ``undefined`` until
-    // the first read. A deleted and recreated database restarts the marker at
-    // zero, so a number alone could name an earlier state again. Only a known
-    // epoch (a string) lets a derivation write its key.
-    let knownEpoch;
-    let revocationReadSeq = 0;
-    let revocationAppliedSeq = 0;
     let initialLoad = null; // Promise<void> that resolves once cachedKey reflects IndexedDB
     let initialLoadSettled = false;
     let settleInitialLoad = null; // resolves ``initialLoad``
@@ -179,11 +168,7 @@
             req.onupgradeneeded = function () {
                 const db = req.result;
                 if (!db.objectStoreNames.contains(META_TABLE)) {
-                    db.createObjectStore(META_TABLE, { keyPath: "key" }).put({
-                        key: REVOCATION_KEY,
-                        generation: 0,
-                        epoch: _newEpoch(),
-                    });
+                    db.createObjectStore(META_TABLE, { keyPath: "key" });
                 }
             };
             req.onsuccess = function () {
@@ -223,116 +208,25 @@
         if (generation !== keyGeneration) throw _noSessionKeyError();
     }
 
-    // A read passes the ``order`` it took before it started: it replaces the
-    // snapshot source, down as well as up, but a slower, older read never
-    // overwrites the result of a read that started after it. An observation
-    // made inside a write transaction or after a local bump passes no order and
-    // only raises the value of the same epoch.
-    function _observeRevocation(row, order) {
+    function _observeRevocation(row) {
         const current = row ? row.generation : 0;
-        const epoch = _epochOf(row);
-        if (!Number.isSafeInteger(current)) return current;
-        if (order === undefined) {
-            if (epoch === knownEpoch) knownRevocation = Math.max(knownRevocation, current);
-        } else if (order > revocationAppliedSeq) {
-            revocationAppliedSeq = order;
-            knownRevocation = current;
-            knownEpoch = epoch;
+        if (Number.isSafeInteger(current)) {
+            knownRevocation = Math.max(knownRevocation, current);
         }
         return current;
     }
 
-    function _epochOf(row) {
-        return row && typeof row.epoch === "string" ? row.epoch : null;
-    }
-
-    function _newEpoch() {
-        return Date.now().toString(36) + "." + Math.random().toString(36).slice(2);
-    }
-
-    function _readRevocation() {
-        const order = ++revocationReadSeq;
-        return _ensureEpoch().then(function (row) {
-            return _observeRevocation(row, order);
-        });
-    }
-
-    // Reads the marker and gives a database of an earlier release (no epoch)
-    // one in the same transaction, so every later attempt can bind to it.
-    function _ensureEpoch() {
-        return _openDb().then(function (db) {
-            return new Promise(function (resolve, reject) {
-                const tx = db.transaction(META_TABLE, "readwrite");
-                const store = tx.objectStore(META_TABLE);
-                const req = store.get(REVOCATION_KEY);
-                let row = null;
-                req.onsuccess = function () {
-                    row = req.result || null;
-                    if (_epochOf(row)) return;
-                    row = { key: REVOCATION_KEY, generation: row ? row.generation : 0, epoch: _newEpoch() };
-                    store.put(row);
-                };
-                tx.oncomplete = function () {
-                    db.close();
-                    resolve(row);
-                };
-                req.onerror = tx.onerror = tx.onabort = function () {
-                    db.close();
-                    reject(tx.error || req.error || new Error("RevocationReadAborted"));
-                };
-            });
-        });
-    }
-
-    // A page that stays open misses wipes of other tabs and storage clearing.
-    // Re-reading the marker when the user returns or interacts keeps the
-    // snapshot of a later login current. A login waits for
-    // ``prepareKeyDerivation`` before it takes its snapshot. An attempt that
-    // already started keeps its own snapshot, so this never revives a
-    // derivation.
-    let revocationRefresh = null;
-
-    function refreshRevocation() {
-        if (!revocationRefresh) {
-            revocationRefresh = _readRevocation()
-                .catch(function () {
-                    // ignore — the login start reads the marker again and fails closed
-                })
-                .finally(function () {
-                    revocationRefresh = null;
-                });
-        }
-        return revocationRefresh;
-    }
-
-    // What a login waits for before it begins: a running refresh, or the first
-    // read of the marker while the page has no epoch. ``null`` when ready.
-    function prepareKeyDerivation() {
-        if (revocationRefresh) return revocationRefresh;
-        return typeof knownEpoch === "string" ? null : refreshRevocation();
-    }
-
     // Capture before the first async step of login/demo, not after the salt
     // response. The persistent marker also invalidates work in other tabs.
-    function beginKeyDerivation(options) {
-        // The demo start and a direct call may begin before the page has read
-        // the marker. They bind to the epoch of their own first read, issued
-        // right now (before any later deletion); that read gives a database of
-        // an earlier release its epoch first.
-        const firstRead = !!(options && options.bindFirstRead) && typeof knownEpoch !== "string";
+    function beginKeyDerivation() {
         const revocation = knownRevocation;
-        const epoch = knownEpoch;
-        const order = ++revocationReadSeq;
         return {
             generation: keyGeneration,
-            revocation: (firstRead ? _ensureEpoch() : _idbGet(REVOCATION_KEY)).then(
+            revocation: _idbGet(REVOCATION_KEY).then(
                 function (row) {
-                    const current = _observeRevocation(row, order);
-                    // Login and password change need the epoch the page knew
-                    // when they began; without one they are rejected.
-                    const bound = typeof epoch === "string" ? epoch : firstRead ? _epochOf(row) : null;
-                    return current === revocation && typeof bound === "string" && _epochOf(row) === bound
-                        ? { value: revocation, epoch: bound }
+                    const current = _observeRevocation(row);
+                    return current === revocation
+                        ? { value: revocation }
                         : { error: _noSessionKeyError() };
                 },
                 function (error) { return { error }; }
@@ -340,7 +234,7 @@
         };
     }
 
-    function _idbPut(record, generation, revocation, epoch) {
+    function _idbPut(record, generation, revocation) {
         return _openDb().then(function (db) {
             if (generation !== undefined && generation !== keyGeneration) {
                 db.close();
@@ -355,8 +249,7 @@
                     const req = store.get(REVOCATION_KEY);
                     req.onsuccess = function () {
                         const current = _observeRevocation(req.result);
-                        const sameEpoch = typeof epoch === "string" && _epochOf(req.result) === epoch;
-                        if (current !== revocation || !sameEpoch || generation !== keyGeneration) {
+                        if (current !== revocation || generation !== keyGeneration) {
                             failure = _noSessionKeyError();
                             tx.abort();
                             return;
@@ -384,23 +277,20 @@
                 const tx = db.transaction(META_TABLE, "readwrite");
                 const store = tx.objectStore(META_TABLE);
                 let revokedGeneration;
-                let revokedEpoch;
                 store.delete(key);
                 if (revoke) {
                     const req = store.get(REVOCATION_KEY);
                     req.onsuccess = function () {
                         revokedGeneration = (req.result ? req.result.generation : 0) + 1;
-                        revokedEpoch = _epochOf(req.result) || _newEpoch();
                         store.put({
                             key: REVOCATION_KEY,
                             generation: revokedGeneration,
-                            epoch: revokedEpoch,
                         });
                     };
                 }
                 tx.oncomplete = function () {
                     db.close();
-                    if (revoke) _observeRevocation({ generation: revokedGeneration, epoch: revokedEpoch });
+                    if (revoke) _observeRevocation({ generation: revokedGeneration });
                     resolve();
                 };
                 tx.onerror = tx.onabort = function () {
@@ -613,7 +503,7 @@
     async function _applyKeyCleared() {
         const generation = keyGeneration;
         try {
-            await _readRevocation();
+            await _idbGet(REVOCATION_KEY).then(_observeRevocation);
             const row = await _idbGet(KEY_NAME);
             if (generation !== keyGeneration) return;
             if (row && row.cryptoKey && _keyLifetimeValid(row, Date.now())) {
@@ -785,7 +675,8 @@
     // marker read is handled on its own and fails closed: the hydrated key is
     // not exposed, the next ``_loadKey()`` re-checks IndexedDB.
     async function _hydrate() {
-        const markerRead = _readRevocation()
+        const markerRead = _idbGet(REVOCATION_KEY)
+            .then(_observeRevocation)
             .then(
                 function () {
                     return true;
@@ -891,16 +782,12 @@
             },
             { passive: true }
         );
-        window.addEventListener("focus", function () {
-            refreshRevocation();
-        });
         document.addEventListener("visibilitychange", function () {
             if (document.visibilityState === "hidden") {
                 // Final stamp when the tab goes away — the idle window for
                 // a later (possibly offline) re-open starts here.
                 _touchActivity(true);
             } else if (document.visibilityState === "visible") {
-                refreshRevocation();
                 enforceIdleWipe().catch(function () {});
             }
         });
@@ -945,9 +832,7 @@
     }
 
     async function deriveSessionKey(password, saltB64Url, derivation) {
-        // Without an attempt (direct calls, not used by the pages) bind like the
-        // demo start; every page flow passes its own attempt.
-        const attempt = derivation || beginKeyDerivation({ bindFirstRead: true });
+        const attempt = derivation || beginKeyDerivation();
         const generation = attempt.generation;
         if (!isSupported()) {
             throw new Error("WebCrypto not supported");
@@ -992,7 +877,7 @@
         const epoch = createdAt.toString(36) + "." + Math.random().toString(36).slice(2);
         const row = { key: KEY_NAME, cryptoKey: key, createdAt, expiresAt, checkedAt: createdAt, epoch };
         try {
-            await _idbPut(row, generation, marker.value, marker.epoch);
+            await _idbPut(row, generation, marker.value);
         } catch (error) {
             if (error.name === "NoSessionKeyError") {
                 cachedKey = null;
@@ -1178,9 +1063,6 @@
     const api = {
         isSupported: isSupported,
         beginKeyDerivation: beginKeyDerivation,
-        // Keep the revocation snapshot of an open login page current.
-        refreshRevocation: refreshRevocation,
-        prepareKeyDerivation: prepareKeyDerivation,
         deriveSessionKey: deriveSessionKey,
         clearSessionKey: clearSessionKey,
         // Refs #2136 (R-L3-13): Rueckleseprobe fuer den Loeschnachweis des

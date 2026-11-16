@@ -104,7 +104,6 @@ describe("mobileSearchInput", () => {
         watchers = {};
         component = factories.mobileSearchInput();
         component.$refs = { input };
-        component.$root = document.body;
         component.$nextTick = (fn) => fn();
         component.$watch = vi.fn((expression, callback) => {
             watchers[expression] = callback;

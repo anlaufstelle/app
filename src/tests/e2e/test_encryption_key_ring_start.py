@@ -22,7 +22,7 @@ import uuid
 import pytest
 from cryptography.fernet import Fernet, InvalidToken
 
-from ._helpers import SEED_PASSWORD, django_shell, python_bin, stop_children
+from ._helpers import SEED_PASSWORD, django_shell, python_bin
 from ._selectors import save_button
 
 pytestmark = pytest.mark.e2e
@@ -103,7 +103,9 @@ def serve_with_ring(e2e_env):
         return f"http://127.0.0.1:{port}"
 
     yield _serve
-    stop_children(started)
+    for process in started:
+        process.terminate()
+        process.wait(timeout=15)
 
 
 @pytest.fixture

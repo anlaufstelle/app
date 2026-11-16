@@ -20,11 +20,10 @@ damit von jedem Fremdzugriff entkoppelt.
 """
 
 import re
+import subprocess
 import sys
 
 import pytest
-
-from ._helpers import SHELL_TIMEOUT_SECONDS, run_child
 
 pytestmark = pytest.mark.e2e
 
@@ -72,11 +71,11 @@ def _create_event_with_sachspenden(e2e_env) -> str:
 
     Gibt die Event-PK (UUID als String) zurück.
     """
-    result = run_child(
+    result = subprocess.run(
         [sys.executable, "src/manage.py", "shell", "--no-imports", "-c", _SEED_SACHSPENDEN_EVENT_SHELL],
         env=e2e_env,
-        check=False,
-        timeout=SHELL_TIMEOUT_SECONDS,
+        capture_output=True,
+        text=True,
     )
     assert result.returncode == 0, f"Event-Seed fehlgeschlagen:\nSTDOUT:\n{result.stdout}\nSTDERR:\n{result.stderr}"
     event_pk = ""
@@ -89,11 +88,11 @@ def _create_event_with_sachspenden(e2e_env) -> str:
 
 def _cleanup_event(e2e_env, event_pk: str) -> None:
     """Wegwerf-Event wieder entfernen (best-effort, wie ``_deactivate_ban``)."""
-    run_child(
+    subprocess.run(
         [sys.executable, "src/manage.py", "shell", "--no-imports", "-c", _CLEANUP_EVENT_SHELL.format(pk=event_pk)],
         env=e2e_env,
         check=False,
-        timeout=SHELL_TIMEOUT_SECONDS,
+        capture_output=True,
     )
 
 

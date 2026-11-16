@@ -51,7 +51,6 @@ def _make_ban_doc_type(facility, *, sensitivity=DocumentType.Sensitivity.ELEVATE
         name=name,
         sensitivity=sensitivity,
         system_type=DocumentType.SystemType.BAN,
-        min_contact_stage="identified",
     )
     for field_name, field_type, required in (
         ("Grund", FieldTemplate.FieldType.TEXTAREA, True),
@@ -437,11 +436,7 @@ class TestDocTypeWriteBoundaries:
 
         response = client.post(
             reverse("core:config_doctype_update", kwargs={"pk": ban_doc_type.pk}),
-            {
-                "name": ban_doc_type.name,
-                "sensitivity": ban_doc_type.sensitivity,
-                "min_contact_stage": ban_doc_type.min_contact_stage,
-            },
+            {"name": ban_doc_type.name, "sensitivity": ban_doc_type.sensitivity},
         )
 
         assert response.status_code == 302
@@ -682,7 +677,7 @@ class TestZeitstromWatchBans:
         assert response.status_code == 304
         assert response["ETag"] == first["ETag"]
 
-    def test_hidden_reason_change_reaches_lead_as_bans_and_kpi(
+    def test_hidden_grund_change_reaches_lead_as_bans_only(
         self, client, lead_user, facility, client_identified, high_ban_doc_type
     ):
         event = create_event(
@@ -700,8 +695,7 @@ class TestZeitstromWatchBans:
 
         response = _watch(client, etag=first["ETag"], validators=first.json()["validators"])
         assert response.status_code == 200
-        # The KPI row carries the ban count, so it moves with the banner.
-        assert sorted(response.json()["components"]) == ["bans", "kpi"]
+        assert response.json()["components"] == ["bans"]
 
     def test_ban_lift_reaches_assistant(
         self, client, assistant_user, lead_user, facility, client_identified, high_ban_doc_type

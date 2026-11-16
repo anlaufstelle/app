@@ -26,7 +26,7 @@ pytestmark = pytest.mark.e2e
 def _select_first_client(page):
     autocomplete = page.locator("input[placeholder='Pseudonym eingeben...']")
     autocomplete.click()
-    page.locator("#main-content [role='listbox']").wait_for(state="visible", timeout=5000)
+    page.locator("[role='listbox']").wait_for(state="visible", timeout=5000)
     page.locator("[role='option']").first.click()
 
 

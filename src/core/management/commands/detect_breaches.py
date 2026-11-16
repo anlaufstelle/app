@@ -5,14 +5,11 @@ Facilities und schreibt SECURITY_VIOLATION-AuditLog-Eintraege fuer
 neue Findings. Geeignet als Cron-Job (z.B. stuendlich).
 """
 
-from uuid import uuid4
-
 from django.core.management.base import BaseCommand, CommandError
 
 from core.models import AuditLog, Facility
 from core.services.audit import audit_event
 from core.services.compliance import run_all_detections, run_system_detections
-from core.services.compliance.breach_detection import count_failed_webhook_deliveries
 
 # Refs #1016/#1070/#1512: zentrale Fail-Loud-Pruefung in services/system/_db_admin —
 # als Modul-Name re-exportiert, damit Tests sie auf Command-Ebene patchen koennen.
@@ -31,11 +28,11 @@ class Command(BaseCommand):
         )
 
     def handle(self, *args, **options):
-        # Refs #1512: like enforce_retention (Refs #1016 A1.1) and
-        # verify_audit_chain (Refs #1070), fail loud instead of scanning
-        # 0 facilities/rows RLS-blind and wrongly reporting "Keine neuen
-        # Breach-Findings.". The compliance cron MUST run as a role with
-        # BYPASSRLS (admin).
+        # Refs #1512: wie enforce_retention (Refs #1016 A1.1) und
+        # verify_audit_chain/backfill_audit_chain (Refs #1070) fail-loud, statt
+        # RLS-blind 0 Facilities/Zeilen zu scannen und faelschlich "Keine neuen
+        # Breach-Findings." zu melden. Der Compliance-Cron MUSS als Rolle mit
+        # BYPASSRLS (Admin) laufen.
         if not _has_rls_bypass_context():
             raise CommandError(
                 "detect_breaches läuft als RLS-gefilterte App-Rolle ohne Bypass-Kontext "
@@ -43,7 +40,6 @@ class Command(BaseCommand):
                 "sähe der Lauf 0 Facilities/Zeilen und meldete fälschlich 'Keine neuen "
                 "Breach-Findings.' (Refs #1512)."
             )
-        run_id = str(uuid4())
         facility_name = options["facility"]
         facilities = Facility.objects.all()
         if facility_name:
@@ -60,7 +56,7 @@ class Command(BaseCommand):
 
         total = 0
         for facility in facilities:
-            entries = run_all_detections(facility, run_id=run_id)
+            entries = run_all_detections(facility)
             total += len(entries)
             for entry in entries:
                 self.stdout.write(
@@ -72,7 +68,7 @@ class Command(BaseCommand):
         # Usernames haben keine Facility) — einmal pro Lauf, nicht je Facility.
         # Nur beim Voll-Lauf (ohne ``--facility``-Einschraenkung).
         if not facility_name:
-            for entry in run_system_detections(run_id=run_id):
+            for entry in run_system_detections():
                 total += 1
                 self.stdout.write(
                     f"  [system] {entry.detail.get('kind')} - count={entry.detail.get('count')} (audit_id={entry.pk})"
@@ -84,9 +80,6 @@ class Command(BaseCommand):
             self.stdout.write(self.style.WARNING(f"{total} neue Breach-Finding(s) — siehe Audit-Log."))
 
         processed = facilities.count()
-        # Refs #2719: every finding is recorded first; a failed webhook delivery
-        # then turns the run red instead of ending as a quiet log warning.
-        failed_deliveries = count_failed_webhook_deliveries(run_id)
         self.stdout.write(
             f"Run coverage: processed={processed}, skipped=0, failed=0, system_scan={not bool(facility_name)}."
         )
@@ -98,20 +91,14 @@ class Command(BaseCommand):
                 facility=None,
                 target_type="BreachScanRun",
                 detail={
-                    "run_id": run_id,
                     "facilities": processed,
                     "findings": total,
                     "job_run": {
                         "scope": "installation",
-                        "status": "failed" if failed_deliveries else "success",
+                        "status": "success",
                         "processed": processed,
                         "skipped": 0,
                         "failed": 0,
                     },
                 },
-            )
-        if failed_deliveries:
-            raise CommandError(
-                f"Breach webhook delivery failed {failed_deliveries} time(s); the findings are in the audit log. "
-                "Check BREACH_NOTIFICATION_WEBHOOK_URL and the cron egress network (ops runbook section 6.5b)."
             )

@@ -1,12 +1,9 @@
 """Service for building unified activity feeds."""
 
 from datetime import UTC, datetime, time, timedelta
-from urllib.parse import urlencode
 
 from django.contrib.contenttypes.models import ContentType
-from django.db.models import Count, Q
-from django.db.models.functions import TruncHour
-from django.urls import reverse
+from django.db.models import Q
 from django.utils import timezone
 from django.utils.translation import gettext as _
 from django.utils.translation import ngettext
@@ -16,7 +13,7 @@ from core.models import Activity, Case, Client, Event, WorkItem
 from core.services.compliance import user_can_see_field
 from core.services.config import iter_fields_in_block_order
 from core.services.dynamic_data import option_label_map
-from core.services.file_vault import safe_decrypt
+from core.services.file_vault import is_encrypted_value, safe_decrypt
 from core.services.workitem_visibility import readable_person_filter, workitems_for_read
 
 
@@ -197,84 +194,10 @@ def activities_for_feed_read(facility, user):
     return activities
 
 
-def build_tally_feed_groups(facility, start_dt, end_dt, user, document_type_id=None):
-    """Aggregate every visible tally-origin entry before either feed cap.
-
-    Match build_tally_summary's origin and visibility contract, including
-    disabled types. UTC buckets keep repeated local hours distinct (#2661).
-    """
-    tallies = Event.objects.visible_to(user).filter(
-        facility=facility,
-        is_deleted=False,
-        created_via=Event.CreatedVia.TALLY,
-        occurred_at__range=(start_dt, end_dt),
-    )
-    if document_type_id:
-        tallies = tallies.filter(document_type_id=document_type_id)
-    rows = (
-        tallies.annotate(hour=TruncHour("occurred_at", tzinfo=UTC))
-        .values("hour", "document_type_id", "document_type__name")
-        .annotate(count=Count("id"))
-        .order_by("hour", "document_type__name", "document_type_id")
-    )
-    groups = {}
-    for row in rows:
-        hour = row["hour"]
-        if hour not in groups:
-            start = timezone.localtime(hour)
-            end = timezone.localtime(hour + timedelta(hours=1))
-            day = start.date().isoformat()
-            params = {"date_from": day, "date_to": day, "created_via": Event.CreatedVia.TALLY.value}
-            groups[hour] = {
-                "key": hour.strftime("%Y%m%d%H"),
-                "start": start,
-                "end": end,
-                "total": 0,
-                "types": [],
-                "url": reverse("core:event_list") + "?" + urlencode(params),
-            }
-        group = groups[hour]
-        group["total"] += row["count"]
-        group["types"].append(
-            {"id": str(row["document_type_id"]), "name": row["document_type__name"], "count": row["count"]}
-        )
-    return list(groups.values())
-
-
-def feed_sort_key(item, *, time_key="occurred_at"):
-    """Order by the minute shown on the card, then by when the entry was recorded.
-
-    Event times come from the form at minute precision, activities carry the
-    exact instant. Comparing raw timestamps put a deletion above every contact
-    recorded later in the same minute, and contacts sharing a minute came back
-    in database order. ``recorded_at`` breaks those ties in recording order.
-    """
-    shown = item[time_key].astimezone(UTC)
-    recorded = item.get("recorded_at") or shown
-    return shown.replace(second=0, microsecond=0), recorded.astimezone(UTC)
-
-
-def cap_feed_items(items, *, time_key="occurred_at"):
-    """Reserve room for complete hour groups, then merge in the capped rows."""
-
-    def key(item):
-        return feed_sort_key(item, time_key=time_key)
-
-    groups = [item for item in items if item["type"] == "tally_group"]
-    entries = sorted(
-        (item for item in items if item["type"] != "tally_group"),
-        key=key,
-        reverse=True,
-    )[: max(0, FEED_MAX_PER_TYPE - len(groups))]
-    return sorted(entries + groups, key=key, reverse=True)
-
-
-def _feed_events(facility, start_dt, end_dt, user, include_all, document_type_id=None):
-    """Event branch of the feed, including complete tally groups (#2661).
+def _feed_events(facility, start_dt, end_dt, user, include_all):
+    """Event-Zweig des Feeds (Refs #1892, Extraktion aus ``build_feed_items``).
 
     Exclude bans when loading all types to avoid duplicates with bans feed.
-    The document-type filter runs in the query, before the cap, so older
-    matches are not cut off by newer events of other types.
     """
     events_qs = events_for_feed_read(facility, user).filter(
         occurred_at__gte=start_dt,
@@ -282,27 +205,10 @@ def _feed_events(facility, start_dt, end_dt, user, include_all, document_type_id
     )
     if include_all:
         events_qs = events_qs.exclude(document_type__system_type="ban")
-    if document_type_id:
-        events_qs = events_qs.filter(document_type_id=document_type_id)
-    events = (
-        events_qs.exclude(created_via=Event.CreatedVia.TALLY)
-        .select_related("document_type", "client", "created_by")
-        .order_by("-occurred_at", "-created_at")[:FEED_MAX_PER_TYPE]
-    )
-    groups = build_tally_feed_groups(facility, start_dt, end_dt, user, document_type_id)
-    return [
-        {"type": "event", "occurred_at": e.occurred_at, "recorded_at": e.created_at, "object": e} for e in events
-    ] + [{"type": "tally_group", "occurred_at": group["start"], "object": group} for group in groups]
-
-
-def activity_person_label(activity):
-    """Person shown in the activity column, from already prefetched targets."""
-    target = activity.target
-    if isinstance(target, Client):
-        return target.pseudonym
-    if isinstance(target, Event) and target.client:
-        return target.client.pseudonym
-    return ""
+    events = events_qs.select_related("document_type", "client", "created_by").order_by("-occurred_at")[
+        :FEED_MAX_PER_TYPE
+    ]
+    return [{"type": "event", "occurred_at": e.occurred_at, "object": e} for e in events]
 
 
 def _feed_activities(facility, start_dt, end_dt, user, include_all):
@@ -319,11 +225,7 @@ def _feed_activities(facility, start_dt, end_dt, user, include_all):
         .prefetch_related(activity_target_prefetch())
         .order_by("-occurred_at")[:FEED_MAX_PER_TYPE]
     )
-    items = []
-    for activity in activities:
-        activity.feed_person = activity_person_label(activity)
-        items.append({"type": "activity", "occurred_at": activity.occurred_at, "object": activity})
-    return items
+    return [{"type": "activity", "occurred_at": a.occurred_at, "object": a} for a in activities]
 
 
 def _feed_workitems(facility, start_dt, end_dt):
@@ -337,32 +239,27 @@ def _feed_workitems(facility, start_dt, end_dt):
     return [{"type": "workitem", "occurred_at": wi.created_at, "object": wi} for wi in workitems]
 
 
-def _feed_bans(facility, start_dt, end_dt, user, *, exclude_tally=False):
+def _feed_bans(facility, start_dt, end_dt, user):
     """Ban-Zweig des Feeds (Refs #1892, Extraktion aus ``build_feed_items``)."""
-    bans_qs = events_for_feed_read(facility, user)
-    if exclude_tally:
-        bans_qs = bans_qs.exclude(created_via=Event.CreatedVia.TALLY)
     bans = (
-        bans_qs.filter(
+        events_for_feed_read(facility, user)
+        .filter(
             document_type__system_type="ban",
             occurred_at__gte=start_dt,
             occurred_at__lte=end_dt,
         )
         .select_related("document_type", "client", "created_by")
-        .order_by("-occurred_at", "-created_at")[:FEED_MAX_PER_TYPE]
+        .order_by("-occurred_at")[:FEED_MAX_PER_TYPE]
     )
-    return [{"type": "ban", "occurred_at": e.occurred_at, "recorded_at": e.created_at, "object": e} for e in bans]
+    return [{"type": "ban", "occurred_at": e.occurred_at, "object": e} for e in bans]
 
 
-def build_feed_items(facility, target_date, feed_type, time_filter=None, user=None, document_type_id=None):
+def build_feed_items(facility, target_date, feed_type, time_filter=None, user=None):
     """Build a unified feed of events, activities, work items, and bans for a given date.
 
     *user* is required for sensitivity-based event visibility — without it the
     feed includes events whose existence the caller is not allowed to know
     about (#522). Callers must always pass ``request.user``.
-
-    *document_type_id* restricts the event cards to one document type; the
-    other card kinds (activities, work items, bans) are not affected.
 
     Refs #1892: je Feed-Sorte ein eigener ``_feed_<sorte>``-Builder; hier
     bleiben nur Zweig-Auswahl, Merge und Sortierung.
@@ -371,9 +268,7 @@ def build_feed_items(facility, target_date, feed_type, time_filter=None, user=No
     include_all = feed_type == "" or feed_type == "all"
 
     events_list = (
-        _feed_events(facility, start_dt, end_dt, user, include_all, document_type_id)
-        if feed_type == "events" or include_all
-        else []
+        _feed_events(facility, start_dt, end_dt, user, include_all) if feed_type == "events" or include_all else []
     )
     activities_list = (
         _feed_activities(facility, start_dt, end_dt, user, include_all)
@@ -381,24 +276,23 @@ def build_feed_items(facility, target_date, feed_type, time_filter=None, user=No
         else []
     )
     workitems_list = _feed_workitems(facility, start_dt, end_dt) if feed_type == "workitems" or include_all else []
-    bans_list = (
-        _feed_bans(facility, start_dt, end_dt, user, exclude_tally=include_all)
-        if feed_type == "bans" or include_all
-        else []
-    )
+    bans_list = _feed_bans(facility, start_dt, end_dt, user) if feed_type == "bans" or include_all else []
 
-    return cap_feed_items(events_list + activities_list + workitems_list + bans_list)
-
-
-#: Returned by ``safe_decrypt`` for a corrupt token; never a stored value.
-_UNDECRYPTABLE = object()
-_ENCRYPTED_PLACEHOLDER = "[verschlüsselt]"
+    return sorted(
+        events_list + activities_list + workitems_list + bans_list,
+        key=lambda x: x["occurred_at"],
+        reverse=True,
+    )[:FEED_MAX_PER_TYPE]
 
 
 def _format_preview_value(value, ft):
     """Format a data_json value for preview display."""
     if ft.field_type == "boolean":
         return "Ja" if value else "Nein"
+
+    # Encrypted selections are stored as an envelope; unwrap before mapping labels.
+    if ft.field_type in ("select", "multi_select") and ft.options_json and is_encrypted_value(value):
+        value = safe_decrypt(value)
 
     if ft.field_type == "select" and ft.options_json and isinstance(value, str):
         return option_label_map(ft.options_json).get(value, value)
@@ -417,7 +311,7 @@ def _format_preview_value(value, ft):
         if value.get("__files__"):
             count = len(value.get("entries") or [])
             return ngettext("[%(n)d Datei]", "[%(n)d Dateien]", count) % {"n": count}
-        return safe_decrypt(value, default=_ENCRYPTED_PLACEHOLDER)
+        return safe_decrypt(value, default="[verschlüsselt]")
 
     return str(value)
 
@@ -438,24 +332,16 @@ def _build_event_preview_fields(event, field_templates, user):
     expanded_fields = []
 
     for ft in field_templates:
-        if not ft.show_in_read_views:
-            continue
         if not user_can_see_field(user, doc_sensitivity, ft.sensitivity):
             continue
-        # Encrypted values are stored as an envelope dict, which is never
-        # empty or falsy. Decrypt first so the empty and boolean checks see the
-        # stored value: an encrypted ``False`` must not preview as "Ja".
-        value = safe_decrypt(data.get(ft.slug), default=_UNDECRYPTABLE)
-        if value is _UNDECRYPTABLE:
-            formatted = _ENCRYPTED_PLACEHOLDER
-        else:
-            if value is None or value == "":
-                continue
-            if isinstance(value, list) and len(value) == 0:
-                continue
-            if ft.field_type == "boolean" and not value:
-                continue
-            formatted = _format_preview_value(value, ft)
+        value = data.get(ft.slug)
+        if value is None or value == "":
+            continue
+        if isinstance(value, list) and len(value) == 0:
+            continue
+        if ft.field_type == "boolean" and not value:
+            continue
+        formatted = _format_preview_value(value, ft)
         entry = {"label": ft.name, "value": formatted, "is_textarea": ft.field_type == "textarea"}
         expanded_fields.append(entry)
         # Preview bleibt kompakt (max 3 Felder, keine textareas);

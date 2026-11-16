@@ -114,9 +114,6 @@ EXPECTED = {
         "max_value": ("NumberInput", True, {}),
         "is_required": ("CheckboxInput", False, {}),
         "is_encrypted": ("CheckboxInput", False, {}),
-        "show_in_read_views": ("CheckboxInput", False, {}),
-        "is_searchable": ("CheckboxInput", False, {}),
-        "is_filterable": ("CheckboxInput", False, {}),
         "sensitivity": ("Select", True, {}),
         "options_json": ("Textarea", True, {"rows": 3, "cols": "40"}),
         "default_value": ("TextInput", True, {}),
@@ -127,7 +124,6 @@ EXPECTED = {
     "FieldGroupForm": {
         "name": ("TextInput", True, {"maxlength": "200"}),
         "is_collapsible": ("CheckboxInput", False, {}),
-        "start_collapsed": ("CheckboxInput", False, {}),
     },
     "DocumentTypeFieldAddForm": {
         "field_template": ("Select", True, {}),

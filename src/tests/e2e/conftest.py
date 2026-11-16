@@ -13,7 +13,6 @@ Bei paralleler Ausführung (pytest-xdist) bekommt jeder Worker:
 
 import os
 import signal
-import socket
 import subprocess
 import sys
 import time
@@ -24,14 +23,7 @@ import pytest
 import requests
 from filelock import FileLock
 
-# absolut: test_e2e_storage_state_ttl laedt die Datei ohne Paketkontext
-from tests.e2e._helpers import (
-    PROBE_TIMEOUT_SECONDS,
-    SEED_PASSWORD,
-    SETUP_TIMEOUT_SECONDS,
-    run_child,
-    stop_child,
-)
+from tests.e2e._helpers import SEED_PASSWORD  # absolut: test_e2e_storage_state_ttl laedt die Datei ohne Paketkontext
 
 # E2E-Server + Seed mit e2e-Settings (Dev/PBKDF2 + kein Rate-Limit).
 # NICHT test-Settings verwenden — Django rehashed Passwörter bei Login
@@ -58,7 +50,7 @@ def _run_or_die(cmd, env, label):
     nicht — die Ausgabe taucht im Test-Setup-Error nicht auf. RuntimeError mit komplettem
     Inhalt im Message-String wird dagegen vollständig im pytest-Traceback gerendert.
     """
-    result = run_child(cmd, timeout=SETUP_TIMEOUT_SECONDS, label=label, check=False, env=env)
+    result = subprocess.run(cmd, capture_output=True, text=True, env=env)
     if result.returncode != 0:
         msg = (
             f"FAIL: {label} (exit {result.returncode})\n"
@@ -71,7 +63,7 @@ def _run_or_die(cmd, env, label):
 
 def _create_e2e_db(python, db_name):
     """E2E-Datenbank erstellen falls nicht vorhanden."""
-    run_child(
+    subprocess.run(
         [
             python,
             "-c",
@@ -92,61 +84,45 @@ def _create_e2e_db(python, db_name):
                 e2e_db=db_name,
             ),
         ],
-        timeout=SETUP_TIMEOUT_SECONDS,
-        label=f"create database {db_name}",
+        check=True,
+        capture_output=True,
     )
 
 
 def _kill_port(port):
-    """Clean up direct children, then refuse to start on an occupied port."""
+    """Alte Prozesse auf einem Port beenden."""
     try:
-        stale = run_child(
-            ["lsof", f"-tiTCP:{port}", "-sTCP:LISTEN"], timeout=PROBE_TIMEOUT_SECONDS, label="lsof", check=False
-        )
+        stale = subprocess.run(["lsof", "-ti", f":{port}"], capture_output=True, text=True)
     except FileNotFoundError:
-        stale_pids = []
-    else:
-        stale_pids = stale.stdout.split()
-    for raw_pid in stale_pids:
-        with suppress(ChildProcessError, ProcessLookupError, ValueError):
-            pid = int(raw_pid)
-            # waitpid rejects foreign processes, and reaps already exited children.
-            if os.waitpid(pid, os.WNOHANG) == (0, 0):
-                os.kill(pid, signal.SIGTERM)
-                os.waitpid(pid, 0)
-    with socket.socket() as probe:
-        probe.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
-        try:
-            probe.bind(("127.0.0.1", port))
-        except OSError as exc:
-            raise RuntimeError(
-                f"Port {port} is unavailable; check for an orphaned process or choose a separate E2E_PORT_BASE."
-            ) from exc
+        subprocess.run(["pkill", "-f", f"gunicorn.*{port}"], capture_output=True)
+        stale = None
+    if stale and stale.stdout.strip():
+        for pid in stale.stdout.split():
+            with suppress(ProcessLookupError, ValueError):
+                os.kill(int(pid), signal.SIGTERM)
+        time.sleep(1)
 
 
-def _wait_for_server(url, proc, retries=30, interval=0.5):
-    """Wait for /login/ while checking that the process we started is alive.
+def _wait_for_server(url, retries=30, interval=0.5):
+    """Warten bis der Server auf /login/ antwortet.
 
-    Connection: close prevents a timed-out boot probe from keeping a gunicorn
-    connection alive and delaying graceful shutdown (Refs #1055).
+    ``Connection: close`` ist Pflicht (Refs #1055): Der erste Probe-Request
+    erreicht den Server oft noch während des App-Boots, läuft client-seitig
+    in den 1s-ReadTimeout und der Socket bleibt im pytest-Prozess offen
+    (requests/urllib3 räumt ihn nach ReadTimeout nicht zuverlässig ab).
+    Ohne ``Connection: close`` hält gunicorn diese Verbindung als
+    Keep-Alive aktiv und blockiert beim Teardown den graceful Shutdown
+    um volle 30s (graceful_timeout) — ``proc.wait(timeout=10)`` läuft
+    dann reproduzierbar in ``TimeoutExpired``.
     """
-
-    def check_process():
-        exit_code = proc.poll()
-        if exit_code is not None:
-            raise RuntimeError(f"Server {url} exited before readiness with exit code {exit_code}")
-
     for _ in range(retries):
-        check_process()
         try:
             resp = requests.get(f"{url}/login/", timeout=1, headers={"Connection": "close"})
-            check_process()
             if resp.status_code == 200:
                 return
         except (requests.ConnectionError, requests.ReadTimeout):
             time.sleep(interval)
-    check_process()
-    raise RuntimeError(f"Server did not become ready: {url}")
+    raise RuntimeError(f"Server konnte nicht gestartet werden: {url}")
 
 
 @pytest.fixture(scope="session")
@@ -190,10 +166,10 @@ def base_url(request, tmp_path_factory):
     with FileLock(str(root_tmp / "collectstatic.lock")):
         fingerprint = _static_fingerprint()
         if stamp_file.read_text() != fingerprint if stamp_file.exists() else True:
-            run_child(
+            subprocess.run(
                 [python, "src/manage.py", "collectstatic", "--noinput"],
-                timeout=SETUP_TIMEOUT_SECONDS,
-                label="collectstatic",
+                check=True,
+                capture_output=True,
                 env=worker_env,
             )
             stamp_file.write_text(fingerprint)
@@ -218,7 +194,7 @@ def base_url(request, tmp_path_factory):
         label=" ".join(seed_command[2:]),
     )
 
-    # Clean up our children and reject any remaining listener before starting.
+    # Alte gunicorn-Prozesse auf diesem Port beenden
     _kill_port(port)
 
     # gunicorn statt runserver: 2 Workers + 2 Threads = 4 parallele Request-Slots.
@@ -246,11 +222,12 @@ def base_url(request, tmp_path_factory):
     )
 
     url = f"http://127.0.0.1:{port}"
-    try:
-        _wait_for_server(url, proc)
-        yield url
-    finally:
-        stop_child(proc)
+    _wait_for_server(url)
+
+    yield url
+
+    proc.send_signal(signal.SIGTERM)
+    proc.wait(timeout=10)
 
 
 @pytest.fixture(scope="session")
@@ -320,19 +297,15 @@ def admin_url(base_url):
 
 @pytest.fixture(scope="session")
 def enforced_base_url(request, base_url):
-    """Run an MFA-enforced server sharing the primary server's database and seed.
+    """Zweiter E2E-Server mit aktivem Rollen-MFA-Enforcement (A3.1, Refs #1019).
 
-    Reserve a separate worker range relative to E2E_PORT_BASE. Keep the
-    historical 100-port offset unless the primary range needs more ports.
-    Enforced uses base + max(100, worker_count) + worker, while ClamAV uses
-    base + 200 + worker. All three ranges are disjoint up to 100 workers;
-    worker counts are configurable and have no enforced upper limit.
-    Sessions with bases less than 200 + worker_count apart can overlap
-    (for example 8844/8944); occupied ports cause a loud startup failure.
+    Teilt DB + Seed mit ``base_url`` (dort bereits migriert/geseedet), startet
+    aber einen separaten gunicorn mit ``E2E_MFA_ENFORCE_ROLES=1`` auf eigenem
+    Port (``8944 + worker_num``). So bleibt der Default-Server (``base_url``)
+    bewusst MFA-frei und nur hier greift der Rollen-Redirect auf ``/mfa/setup/``.
     """
     worker_num, _ = _get_worker_info(request)
-    worker_count = getattr(request.config, "workerinput", {}).get("workercount", 1)
-    port = int(os.environ.get("E2E_PORT_BASE", "8844")) + max(100, worker_count) + worker_num
+    port = 8944 + worker_num
     db_name = "anlaufstelle_e2e" if worker_num == 0 else f"anlaufstelle_e2e_{worker_num}"
     python = ".venv/bin/python" if os.path.exists(".venv/bin/python") else sys.executable
     env = {**_E2E_ENV, "E2E_DATABASE_NAME": db_name, "E2E_MFA_ENFORCE_ROLES": "1"}
@@ -360,11 +333,12 @@ def enforced_base_url(request, base_url):
         env=env,
     )
     url = f"http://127.0.0.1:{port}"
-    try:
-        _wait_for_server(url, proc)
-        yield url
-    finally:
-        stop_child(proc)
+    _wait_for_server(url)
+
+    yield url
+
+    proc.send_signal(signal.SIGTERM)
+    proc.wait(timeout=10)
 
 
 # Replay is released only inside a sync-orchestrator run whose revocation check

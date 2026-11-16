@@ -19,12 +19,13 @@ admin-User unverändert sehen.
 
 import base64
 import re
+import subprocess
 import sys
 
 import pytest
 from django_otp.oath import TOTP
 
-from ._helpers import SEED_PASSWORD, SHELL_TIMEOUT_SECONDS, run_child
+from ._helpers import SEED_PASSWORD
 
 pytestmark = pytest.mark.e2e
 
@@ -50,7 +51,7 @@ def _cleanup_totp(username: str, e2e_env) -> None:
     xdist-Worker — sonst greift der Cleanup auf die default-DB statt auf die
     worker-spezifische.
     """
-    run_child(
+    subprocess.run(
         [
             sys.executable,
             "src/manage.py",
@@ -67,8 +68,8 @@ def _cleanup_totp(username: str, e2e_env) -> None:
             ),
         ],
         env=e2e_env,
-        check=False,
-        timeout=SHELL_TIMEOUT_SECONDS,
+        capture_output=True,
+        text=True,
     )
 
 

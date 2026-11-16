@@ -2,7 +2,7 @@
 msgid ""
 msgstr ""
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-19 20:45+0100\n"
+"POT-Creation-Date: 2026-11-05 10:39+0100\n"
 "Language: de\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
@@ -5019,6 +5019,14 @@ msgstr "Was ist im Demo deaktiviert?"
 msgid "E-Mails (z. B. Einladungen, Passwort-Reset) werden nicht versendet."
 msgstr "E-Mails (z. B. Einladungen, Passwort-Reset) werden nicht versendet."
 
+#: src/templates/auth/_demo_credentials.html:46
+msgid ""
+"Wartungsmodus, 2FA-Einrichtung, Passwortänderung und Benutzerverwaltung sind "
+"gesperrt."
+msgstr ""
+"Wartungsmodus, 2FA-Einrichtung, Passwortänderung und Benutzerverwaltung sind "
+"gesperrt."
+
 #: src/templates/auth/lockout_recovery_backup_code.html:7
 #: src/templates/auth/lockout_recovery_backup_code.html:12
 #: src/templates/auth/login.html:85
@@ -7161,6 +7169,10 @@ msgstr "Feldtyp filtern"
 msgid "Alle Feldtypen"
 msgstr "Alle Feldtypen"
 
+#: src/templates/core/config/field_templates/partials/table.html:11
+msgid "Verwendung"
+msgstr "Verwendung"
+
 #: src/templates/core/config/field_templates/partials/table.html:13
 msgid "Aktionen"
 msgstr "Aktionen"
@@ -8124,6 +8136,10 @@ msgstr "Neue Aufgaben"
 #: src/templates/core/handover/partials/_stats_grid.html:15
 msgid "Neue Personen"
 msgstr "Neue Personen"
+
+#: src/templates/core/handover/partials/_summary_compact.html:6
+msgid "Wichtige Ereignisse"
+msgstr "Wichtige Ereignisse"
 
 #: src/templates/core/handover/partials/_summary_full.html:14
 msgid "Statistiken"
@@ -9707,6 +9723,22 @@ msgstr "Alle erledigten Aufgaben anzeigen"
 msgid "Keine erledigten Aufgaben im gewählten Zeitraum"
 msgstr "Keine erledigten Aufgaben im gewählten Zeitraum"
 
+#: src/templates/core/zeitstrom/index.html:44
+msgid "Heutige Kontakte"
+msgstr "Heutige Kontakte"
+
+#: src/templates/core/zeitstrom/index.html:46
+msgid "Ereignisse heute"
+msgstr "Ereignisse heute"
+
+#: src/templates/core/zeitstrom/index.html:51
+msgid "Mir zugewiesen, offen"
+msgstr "Mir zugewiesen, offen"
+
+#: src/templates/core/zeitstrom/index.html:56
+msgid "Mir zugewiesen, Frist verstrichen"
+msgstr "Mir zugewiesen, Frist verstrichen"
+
 #: src/templates/core/zeitstrom/index.html:63
 msgid "Feed"
 msgstr "Feed"
@@ -9719,13 +9751,13 @@ msgstr "Übergabe"
 msgid "Hausverbot:"
 msgstr "Hausverbot:"
 
-#: src/templates/core/zeitstrom/partials/bans_slot.html:27
-msgid "Hausverbot-Details ausblenden"
-msgstr "Hausverbot-Details ausblenden"
-
 #: src/templates/core/zeitstrom/index.html:103
 msgid "Ganzer Tag"
 msgstr "Ganzer Tag"
+
+#: src/templates/core/zeitstrom/index.html:136
+msgid "Aktueller Dienst"
+msgstr "Aktueller Dienst"
 
 #: src/templates/core/zeitstrom/index.html:190
 msgid "Alle aufklappen"
@@ -9892,6 +9924,22 @@ msgstr "Offline-Navigation"
 #: src/templates/partials/_navigation_mobile.html:21
 msgid "Neu erstellen"
 msgstr "Neu erstellen"
+
+#: src/templates/partials/_navigation_desktop.html:32
+msgid "Eintrag im Zeitstrom"
+msgstr "Eintrag im Zeitstrom"
+
+#: src/templates/partials/_navigation_desktop.html:37
+msgid "Neues Pseudonym vergeben"
+msgstr "Neues Pseudonym vergeben"
+
+#: src/templates/partials/_navigation_desktop.html:41
+msgid "Für Team oder Person"
+msgstr "Für Team oder Person"
+
+#: src/templates/partials/_navigation_desktop.html:45
+msgid "Längere Begleitung dokumentieren"
+msgstr "Längere Begleitung dokumentieren"
 
 #: src/templates/partials/_navigation_mobile.html:4
 msgid "Mobile Navigation"
@@ -11036,8 +11084,14 @@ msgstr "Optionen sind nur für Auswahl- und Mehrfachauswahl-Felder zulässig."
 msgid "Zeileneditor übernehmen"
 msgstr "Zeileneditor übernehmen"
 
+msgid "Farbname für Kennzeichnungen, zum Beispiel green, rose oder blue. Bitte auf ausreichenden Kontrast zur Schrift achten."
+msgstr "Farbname für Kennzeichnungen, zum Beispiel green, rose oder blue. Bitte auf ausreichenden Kontrast zur Schrift achten."
+
 msgid "Kleinere Zahlen erscheinen in Auswahllisten und Übersichten weiter oben."
 msgstr "Kleinere Zahlen erscheinen in Auswahllisten und Übersichten weiter oben."
+
+msgid "Technischer Icon-Name, zum Beispiel users, heart oder file-text. Leer verwendet den Standard."
+msgstr "Technischer Icon-Name, zum Beispiel users, heart oder file-text. Leer verwendet den Standard."
 
 msgid "2FA nicht zusätzlich erzwungen"
 msgstr "2FA nicht zusätzlich erzwungen"
@@ -12588,6 +12642,10 @@ msgstr "Nachweis der Rechenschaftspflicht (DSGVO Art. 5 Abs. 2). Erkennung von M
 msgid "Append-Only durch DB-Konvention und RLS-Policies; Ausnahme ist das Löschen abgelaufener Einträge durch den Aufbewahrungslauf"
 msgstr "Append-Only durch DB-Konvention und RLS-Policies; Ausnahme ist das Löschen abgelaufener Einträge durch den Aufbewahrungslauf"
 
+#: src/core/services/compliance/vvt.py:310
+msgid "Unveränderbarkeit per DB-Trigger erzwungen (UPDATE/DELETE blockiert); der Aufbewahrungslauf umgeht den Trigger transaktional, um abgelaufene Einträge zu löschen, die Wartungsfunktion für die Hash-Kette, um nur deren Prüfwerte neu zu setzen; fachliche Inhalte ändert keiner der beiden Wege"
+msgstr "Unveränderbarkeit per DB-Trigger erzwungen (UPDATE/DELETE blockiert); der Aufbewahrungslauf umgeht den Trigger transaktional, um abgelaufene Einträge zu löschen, die Wartungsfunktion für die Hash-Kette, um nur deren Prüfwerte neu zu setzen; fachliche Inhalte ändert keiner der beiden Wege"
+
 #: src/core/services/compliance/vvt.py:444
 msgid "Leitung der Einrichtung (4-Augen bei der Löschung von Personen sowie von Ereignissen und Fällen der Stufe „Mit Zusatzangaben“)"
 msgstr "Leitung der Einrichtung (4-Augen bei der Löschung von Personen sowie von Ereignissen und Fällen der Stufe „Mit Zusatzangaben“)"
@@ -13003,6 +13061,10 @@ msgstr "Gemonitorte Aktionen: %(actions)s"
 msgid "%(count)s kritische Event(s) in 24h."
 msgstr "%(count)s kritische Event(s) in 24h."
 
+#: src/core/services/compliance/audit_events.py:45
+msgid "Im System-Audit-Log (/system/audit/) auf SECURITY_VIOLATION / MFA_FAILED / USER_DEACTIVATED filtern."
+msgstr "Im System-Audit-Log (/system/audit/) auf SECURITY_VIOLATION / MFA_FAILED / USER_DEACTIVATED filtern."
+
 #: src/core/services/compliance/audit_events.py:50
 msgid "Pro Eintrag den Kontext prüfen, ggf. Issue mit Label security eröffnen."
 msgstr "Pro Eintrag den Kontext prüfen, ggf. Issue mit Label security eröffnen."
@@ -13238,6 +13300,34 @@ msgstr "Cron muss stündlich laufen."
 #, python-format
 msgid "Letzter Scan vor %(age)sh — Cron ausgefallen?"
 msgstr "Letzter Scan vor %(age)sh — Cron ausgefallen?"
+
+#: src/core/services/compliance/cron.py:147
+msgid "Statistik-View-Refresh"
+msgstr "Statistik-View-Refresh"
+
+#: src/core/services/compliance/cron.py:156
+msgid "Noch kein View-Refresh — Cron lief vielleicht nie."
+msgstr "Noch kein View-Refresh — Cron lief vielleicht nie."
+
+#: src/core/services/compliance/cron.py:161
+#, python-format
+msgid "Letzter Refresh: %(timestamp)s"
+msgstr "Letzter Refresh: %(timestamp)s"
+
+#: src/core/services/compliance/cron.py:169
+#, python-format
+msgid "Letzter Refresh vor %(age)sh."
+msgstr "Letzter Refresh vor %(age)sh."
+
+#: src/core/services/compliance/cron.py:180
+#, python-format
+msgid "Letzter Refresh vor %(age)sh — Dashboard evtl. veraltet."
+msgstr "Letzter Refresh vor %(age)sh — Dashboard evtl. veraltet."
+
+#: src/core/services/compliance/cron.py:192
+#, python-format
+msgid "Letzter Refresh vor %(age)sh — Cron ausgefallen?"
+msgstr "Letzter Refresh vor %(age)sh — Cron ausgefallen?"
 
 #: src/core/services/compliance/cron.py:215
 msgid "Audit-Ketten-Prüfung"
@@ -13546,6 +13636,10 @@ msgstr "Löschantrag wurde gestellt und muss von einer anderen Person mit dem Re
 msgid "Kontakte-Liste"
 msgstr "Kontakte-Liste"
 
+#: src/core/views/help.py:62
+msgid "„Kontakte“ steht direkt unter „Zeitstrom“ in der Seitenleiste, mobil unter „Mehr → Kontakte“. Der lokale Kontakte-Link im Zeitstrom übernimmt Tag, Dokumentationstyp und Schicht."
+msgstr "„Kontakte“ steht direkt unter „Zeitstrom“ in der Seitenleiste, mobil unter „Mehr → Kontakte“. Der lokale Kontakte-Link im Zeitstrom übernimmt Tag, Dokumentationstyp und Schicht."
+
 #: src/core/views/help.py:67
 msgid "Die Liste filtert Kontakte über mehrere Tage, auch Erfassungen anderer Mitarbeitender. Ab Assistenz gelten dieselben Sichtbarkeitsgrenzen wie im Zeitstrom; Fallfilter und Fallanzeige gibt es erst ab Fachkraft. Die Filter bleiben in der Adresse, beim Seitenwechsel und über Zurück/Vorwärts erhalten."
 msgstr "Die Liste filtert Kontakte über mehrere Tage, auch Erfassungen anderer Mitarbeitender. Ab Assistenz gelten dieselben Sichtbarkeitsgrenzen wie im Zeitstrom; Fallfilter und Fallanzeige gibt es erst ab Fachkraft. Die Filter bleiben in der Adresse, beim Seitenwechsel und über Zurück/Vorwärts erhalten."
@@ -13557,6 +13651,10 @@ msgstr "Die Suche umfasst nur Pseudonym und Ereignis-Suchtext ab zwei Zeichen, k
 #: src/core/views/help.py:80
 msgid "Person und Fall werden ausgewählt; es gibt keine Autocomplete-Suche und keine Suchvorschläge."
 msgstr "Person und Fall werden ausgewählt; es gibt keine Autocomplete-Suche und keine Suchvorschläge."
+
+#: src/core/views/help.py:83
+msgid "Die Liste zeigt keine Feldwerte und bietet keinen Export und keine Massenaktionen."
+msgstr "Die Liste zeigt keine Feldwerte und bietet keinen Export und keine Massenaktionen."
 
 #: src/core/views/help.py:84
 msgid "Listen- und Filteraufrufe erzeugen keinen Audit-Eintrag."
@@ -13759,6 +13857,10 @@ msgstr "Herabstufung"
 msgid "Dieses Ereignis gehört zu einer Person der Stufe „Mit Zusatzangaben“. Es wird ein Löschantrag erstellt, der von einer anderen Person mit dem Recht „Löschbestätigung“ genehmigt werden muss (Vier-Augen-Prinzip)."
 msgstr "Dieses Ereignis gehört zu einer Person der Stufe „Mit Zusatzangaben“. Es wird ein Löschantrag erstellt, der von einer anderen Person mit dem Recht „Löschbestätigung“ genehmigt werden muss (Vier-Augen-Prinzip)."
 
+#: src/templates/core/events/partials/filter_form.html:17
+msgid "Schnellwahl"
+msgstr "Schnellwahl"
+
 #: src/templates/core/events/partials/filter_form.html:20
 msgid "Diese Woche"
 msgstr "Diese Woche"
@@ -13841,6 +13943,10 @@ msgstr "Quelle: <code>core/services/compliance/</code>. Aktualisierung bei jedem
 msgid "Übersicht aller Legal Holds. Aufheben ist hier durch die Systemverwaltung möglich; Setzen erfolgt in der jeweiligen Akte."
 msgstr "Übersicht aller Legal Holds. Aufheben ist hier durch die Systemverwaltung möglich; Setzen erfolgt in der jeweiligen Akte."
 
+#: src/templates/core/zeitstrom/partials/contacts_navigation.html:3
+msgid "Kontakt-Navigation"
+msgstr "Kontakt-Navigation"
+
 #, python-format
 msgid "Noch offene Historienfassung: %(counter)s (zurückgestellt)."
 msgid_plural "Noch offene Historienfassungen: %(counter)s (zurückgestellt)."
@@ -13882,6 +13988,10 @@ msgstr "Kontakte nach Kontaktstufe"
 #: src/core/services/compliance/vvt.py:55
 msgid "DSGVO Art. 6 Abs. 1 lit. e (Wahrnehmung einer Aufgabe im öffentlichen Interesse). Einrichtungsspezifische Grundlage: einschlägiges Fach- und Sozialrecht der Einrichtung (konkrete Rechtsgrundlage vor Freigabe ergänzen)."
 msgstr "DSGVO Art. 6 Abs. 1 lit. e (Wahrnehmung einer Aufgabe im öffentlichen Interesse). Einrichtungsspezifische Grundlage: einschlägiges Fach- und Sozialrecht der Einrichtung (konkrete Rechtsgrundlage vor Freigabe ergänzen)."
+
+#: src/core/services/compliance/vvt.py:111
+msgid "AuditLog auf jede Änderung; von Lesezugriffen nur die Personen-Detailseite der Stufe „Mit Zusatzangaben“, Auskunft und Export, Datei-Download, Offline-Mitnahme sowie facility-übergreifende Zugriffe — sonstige Listen-, Detail- und Suchaufrufe werden nicht protokolliert (ADR-043)"
+msgstr "AuditLog auf jede Änderung; von Lesezugriffen nur die Personen-Detailseite der Stufe „Mit Zusatzangaben“, Auskunft und Export, Datei-Download, Offline-Mitnahme sowie facility-übergreifende Zugriffe — sonstige Listen-, Detail- und Suchaufrufe werden nicht protokolliert (ADR-043)"
 
 #: src/core/services/compliance/vvt.py:128
 msgid "Zeitstrom-basierte Dokumentation von Kontakten, Beratungen und Hilfeprozessen. Strukturierung zusammenhängender Arbeit zu Fällen und Episoden. Grundlage der Wirkungsmessung und Berichterstattung gegenüber Fördermittelgebern."
@@ -14261,6 +14371,10 @@ msgstr "Die Fälle konnten nicht geladen werden. Bitte erneut versuchen."
 msgid "Vor dem Speichern muss die vorgemerkte Fallauswahl geprüft werden. Bitte warten oder die Fallabfrage wiederholen."
 msgstr "Vor dem Speichern muss die vorgemerkte Fallauswahl geprüft werden. Bitte warten oder die Fallabfrage wiederholen."
 
+#: src/templates/core/retention/dashboard.html:9
+msgid "Der tägliche Aufbewahrungslauf legt für abgelaufene Ereignisse „Mit Zusatzangaben“ Löschvorschläge an. Die manuelle Löschfreigabe braucht zwei verschiedene aktive Personen der eigenen Einrichtung mit Rolle Leitung oder Anwendungsbetreuung und dem Recht „Löschbestätigung“. Die erste Freigabe hält den Vorschlag ausstehend (1 von 2 Freigaben), die zweite erlaubt die Löschung beim nächsten Lauf. Zurückstellen, Legal Hold und Ablehnung verwerfen die erste Freigabe; nach Wiedervorlage sind erneut zwei Freigaben nötig. Ausnahme: Nur wenn die Einrichtung die standardmäßig ausgeschaltete Auto-Freigabe nach mehrfacher Zurückstellung eingeschaltet hat, gibt der Lauf einen Vorschlag nach Erreichen der maximalen Zurückstellungszahl und Ablauf der Wiedervorlage selbst frei. Zurückstellen schützt bis zur Wiedervorlage. Anonyme Ereignisse und „Nur Pseudonym“ werden automatisch gelöscht. Aufbewahrungssperren (Legal Holds) verhindern die Löschung. Die Einrichtung benennt mindestens zwei aktive Konten für die manuelle Freigabe; mit nur einem Konto bleibt es bei 1 von 2 Freigaben. Die Compliance-Karte „Genehmiger für den Aufbewahrungslauf“ prüft Rolle und Anzahl. Die Karte „Genehmiger für Löschanträge“ zählt weiterhin aktive Löschantragsberechtigte unabhängig von ihrer Rolle."
+msgstr "Der tägliche Aufbewahrungslauf legt für abgelaufene Ereignisse „Mit Zusatzangaben“ Löschvorschläge an. Die manuelle Löschfreigabe braucht zwei verschiedene aktive Personen der eigenen Einrichtung mit Rolle Leitung oder Anwendungsbetreuung und dem Recht „Löschbestätigung“. Die erste Freigabe hält den Vorschlag ausstehend (1 von 2 Freigaben), die zweite erlaubt die Löschung beim nächsten Lauf. Zurückstellen, Legal Hold und Ablehnung verwerfen die erste Freigabe; nach Wiedervorlage sind erneut zwei Freigaben nötig. Ausnahme: Nur wenn die Einrichtung die standardmäßig ausgeschaltete Auto-Freigabe nach mehrfacher Zurückstellung eingeschaltet hat, gibt der Lauf einen Vorschlag nach Erreichen der maximalen Zurückstellungszahl und Ablauf der Wiedervorlage selbst frei. Zurückstellen schützt bis zur Wiedervorlage. Anonyme Ereignisse und „Nur Pseudonym“ werden automatisch gelöscht. Aufbewahrungssperren (Legal Holds) verhindern die Löschung. Die Einrichtung benennt mindestens zwei aktive Konten für die manuelle Freigabe; mit nur einem Konto bleibt es bei 1 von 2 Freigaben. Die Compliance-Karte „Genehmiger für den Aufbewahrungslauf“ prüft Rolle und Anzahl. Die Karte „Genehmiger für Löschanträge“ zählt weiterhin aktive Löschantragsberechtigte unabhängig von ihrer Rolle."
+
 #: src/templates/core/retention/partials/dashboard_content.html:9
 #: src/templates/core/retention/partials/proposal_card.html:41
 msgid "1 von 2 Freigaben"
@@ -14400,9 +14514,21 @@ msgstr "Abweichend"
 msgid "Der Standardlauf erzeugt für „Mit Zusatzangaben“ einen Löschvorschlag. Anonym und „Nur Pseudonym“ werden automatisch gelöscht; Legal Hold und Art. 18 stellen den Lauf zurück. Den Vorschlag legt der Lauf an. Die manuelle Freigabe braucht zwei verschiedene aktive Personen der eigenen Einrichtung, jeweils mit Rolle Leitung oder Anwendungsbetreuung und dem Recht „Löschbestätigung“. Die erste Freigabe lässt den Vorschlag ausstehend (PENDING, „1 von 2 Freigaben“); erst die zweite andere Person gibt ihn endgültig frei (APPROVED). Mit nur einem berechtigten Konto bleibt es bei „1 von 2“; die erste Freigabe allein erlaubt keine Löschung. Zurückstellen, Legal Hold (auch aus der Personen-, Fall- oder Ereignisakte) und Ablehnung verwerfen die erste Freigabe mit Audit; bei einem erneuten manuellen Freigabeweg sind wieder zwei Freigaben nötig. Die Einrichtung benennt mindestens zwei berechtigte Konten. Die Compliance-Karte „Genehmiger für den Aufbewahrungslauf“ prüft Rolle und Anzahl (0 = kritisch, 1 = Warnung, mindestens 2 = ok). Die Karte „Genehmiger für Löschanträge“ zählt weiterhin aktive Löschantragsberechtigte unabhängig von ihrer Rolle. Ausnahme: Die Einrichtung kann die Auto-Freigabe nach mehrfacher Zurückstellung ausdrücklich einschalten (Opt-in, standardmäßig aus); nach der konfigurierten maximalen Zahl von Zurückstellungen und Ablauf der Wiedervorlage genehmigt der Lauf ohne zweite Person. Hold und Art. 18 schützen auch diesen Weg."
 msgstr "Der Standardlauf erzeugt für „Mit Zusatzangaben“ einen Löschvorschlag. Anonym und „Nur Pseudonym“ werden automatisch gelöscht; Legal Hold und Art. 18 stellen den Lauf zurück. Den Vorschlag legt der Lauf an. Die manuelle Freigabe braucht zwei verschiedene aktive Personen der eigenen Einrichtung, jeweils mit Rolle Leitung oder Anwendungsbetreuung und dem Recht „Löschbestätigung“. Die erste Freigabe lässt den Vorschlag ausstehend (PENDING, „1 von 2 Freigaben“); erst die zweite andere Person gibt ihn endgültig frei (APPROVED). Mit nur einem berechtigten Konto bleibt es bei „1 von 2“; die erste Freigabe allein erlaubt keine Löschung. Zurückstellen, Legal Hold (auch aus der Personen-, Fall- oder Ereignisakte) und Ablehnung verwerfen die erste Freigabe mit Audit; bei einem erneuten manuellen Freigabeweg sind wieder zwei Freigaben nötig. Die Einrichtung benennt mindestens zwei berechtigte Konten. Die Compliance-Karte „Genehmiger für den Aufbewahrungslauf“ prüft Rolle und Anzahl (0 = kritisch, 1 = Warnung, mindestens 2 = ok). Die Karte „Genehmiger für Löschanträge“ zählt weiterhin aktive Löschantragsberechtigte unabhängig von ihrer Rolle. Ausnahme: Die Einrichtung kann die Auto-Freigabe nach mehrfacher Zurückstellung ausdrücklich einschalten (Opt-in, standardmäßig aus); nach der konfigurierten maximalen Zahl von Zurückstellungen und Ablauf der Wiedervorlage genehmigt der Lauf ohne zweite Person. Hold und Art. 18 schützen auch diesen Weg."
 
+#: src/templates/core/events/partials/filter_form.html:12
+msgid "Kontakte durchsuchen …"
+msgstr "Kontakte durchsuchen …"
+
+#: src/templates/core/events/partials/filter_form.html:21
+msgid "Alle Zeiträume"
+msgstr "Alle Zeiträume"
+
 #: src/templates/core/events/partials/filter_form.html:34
 msgid "Alle Personen"
 msgstr "Alle Personen"
+
+#: src/templates/core/events/partials/filter_form.html:40
+msgid "Weitere Filter"
+msgstr "Weitere Filter"
 
 #: src/templates/core/events/partials/filter_form.html:49
 msgid "Alle Fälle"
@@ -15022,1253 +15148,3 @@ msgstr "Feldvorlagen durchsuchen"
 #: src/templates/core/zeitstrom/tally_form.html:28
 msgid "Lokal wartende Kontakte konnten nicht gelesen werden. Angezeigt ist der letzte bestätigte Serverstand."
 msgstr "Lokal wartende Kontakte konnten nicht gelesen werden. Angezeigt ist der letzte bestätigte Serverstand."
-
-#: src/core/services/events/list_filters.py:255
-msgid "d.m."
-msgstr "d.m."
-
-#: src/core/services/events/list_filters.py:255
-msgid "d.m.Y"
-msgstr "d.m.Y"
-
-#: src/core/services/events/list_filters.py:263
-msgid "Dieser Monat"
-msgstr "Dieser Monat"
-
-#: src/core/services/events/list_filters.py:272
-#, python-format
-msgid "ab %(date)s"
-msgstr "ab %(date)s"
-
-#: src/core/services/events/list_filters.py:273
-#, python-format
-msgid "bis %(date)s"
-msgstr "bis %(date)s"
-
-#: src/core/services/events/list_filters.py:297
-#, python-format
-msgid "Zeitraum: %(period)s"
-msgstr "Zeitraum: %(period)s"
-
-#: src/core/services/events/list_filters.py:313
-msgid "ja"
-msgstr "ja"
-
-#: src/core/services/events/list_filters.py:313
-msgid "nein"
-msgstr "nein"
-
-#: src/core/services/events/list_filters.py:320
-#: src/templates/core/events/partials/filter_form.html:91
-msgid "Nur Strichliste"
-msgstr "Nur Strichliste"
-
-#: src/core/services/events/list_filters.py:320
-#: src/templates/core/events/partials/filter_form.html:90
-msgid "Ohne Strichliste"
-msgstr "Ohne Strichliste"
-
-#: src/core/services/events/list_filters.py:349
-msgid "Woche"
-msgstr "Woche"
-
-#: src/templates/base.html:154 src/templates/offline.html:237
-#: src/templates/offline_base.html:126
-#: src/templates/partials/_quick_exit_standalone.html:23
-msgid "Verlassen"
-msgstr "Verlassen"
-
-#: src/templates/base.html:257
-#, python-format
-msgid "Demo · synthetisch · Reset %(reset)s"
-msgstr "Demo · synthetisch · Reset %(reset)s"
-
-#: src/templates/base.html:268
-msgid "E-Mails &amp; Admin-Funktionen deaktiviert."
-msgstr "E-Mails &amp; Admin-Funktionen deaktiviert."
-
-#: src/templates/components/_filter_bar.html:14
-#: src/templates/components/_filter_bar.html:16
-msgid "Filter"
-msgstr "Filter"
-
-#: src/templates/components/_filter_bar.html:26
-msgid "Aktive Filter"
-msgstr "Aktive Filter"
-
-#: src/templates/components/_filter_bar.html:32
-#, python-format
-msgid "Filter entfernen: %(text)s"
-msgstr "Filter entfernen: %(text)s"
-
-#: src/templates/components/_filter_bar.html:36
-msgid "Alle zurücksetzen"
-msgstr "Alle zurücksetzen"
-
-#: src/templates/core/events/conflict_list.html:147
-msgid "Hier lässt sich der Eintrag nicht ändern: „Erneut versuchen“ sendet ihn unverändert. Zum Korrigieren die Person öffnen und den Eintrag dort erneut bearbeiten."
-msgstr "Hier lässt sich der Eintrag nicht ändern: „Erneut versuchen“ sendet ihn unverändert. Zum Korrigieren die Person öffnen und den Eintrag dort erneut bearbeiten."
-
-#: src/templates/core/events/partials/filter_form.html:87
-msgid "Erfassungsweg"
-msgstr "Erfassungsweg"
-
-#: src/templates/core/events/partials/filter_form.html:89
-msgid "Alle Wege"
-msgstr "Alle Wege"
-
-#: src/templates/core/hubs/datenschutz.html:41
-msgid "Datenminimierung (Art. 5 Abs. 1 lit. c)"
-msgstr "Datenminimierung (Art. 5 Abs. 1 lit. c)"
-
-#: src/templates/core/hubs/datenschutz.html:42
-msgid "— im Reiter „Freitext-Review“: unverschlüsselte Ereignistexte auf Kontaktdaten prüfen."
-msgstr "— im Reiter „Freitext-Review“: unverschlüsselte Ereignistexte auf Kontaktdaten prüfen."
-
-#: src/templates/core/zeitstrom/partials/tally_panel.html:18
-msgid "tippen zählt +1 · anonym"
-msgstr "tippen zählt +1 · anonym"
-
-#: src/templates/core/zeitstrom/partials/tally_undo_bar.html:9
-#, python-format
-msgid "+1 %(name)s gezählt"
-msgstr "+1 %(name)s gezählt"
-
-#: src/templates/core/zeitstrom/partials/tally_undo_bar.html:9
-#, python-format
-msgid "+1 %(name)s gezählt, Rückgängig möglich"
-msgstr "+1 %(name)s gezählt, Rückgängig möglich"
-
-#: src/core/services/client/merge.py:909
-msgid "Die behaltene Person trägt eigene Zusatzfelder, die nicht aus der Zusammenführung stammen — Aufheben nicht möglich, weil sie verloren gingen. Die eigenen Zusatzfelder der behaltenen Person zuerst leeren, dann erneut aufheben."
-msgstr "Die behaltene Person trägt eigene Zusatzfelder, die nicht aus der Zusammenführung stammen — Aufheben nicht möglich, weil sie verloren gingen. Die eigenen Zusatzfelder der behaltenen Person zuerst leeren, dann erneut aufheben."
-
-#: src/templates/core/retention/dashboard.html:9
-msgid "Der tägliche Aufbewahrungslauf legt für abgelaufene Ereignisse „Mit Zusatzangaben“ Löschvorschläge an. Die manuelle Löschfreigabe braucht zwei verschiedene aktive Personen der eigenen Einrichtung mit Rolle Leitung oder Anwendungsbetreuung und dem Recht „Löschbestätigung“. Die erste Freigabe hält den Vorschlag ausstehend (1 von 2 Freigaben), die zweite erlaubt die Löschung beim nächsten Lauf, wenn das Ereignis dann noch fällig ist und nach der aktuellen Frist schon bei der ersten Freigabe fällig war; sonst setzt der Lauf den Vorschlag zurück und verwirft beide Freigaben. Zurückstellen, Legal Hold und Ablehnung verwerfen die erste Freigabe; nach Wiedervorlage sind erneut zwei Freigaben nötig. Ausnahme: Nur wenn die Einrichtung die standardmäßig ausgeschaltete Auto-Freigabe nach mehrfacher Zurückstellung eingeschaltet hat, gibt der Lauf einen Vorschlag nach Erreichen der maximalen Zurückstellungszahl und Ablauf der Wiedervorlage selbst frei. Zurückstellen schützt bis zur Wiedervorlage. Anonyme Ereignisse und „Nur Pseudonym“ werden automatisch gelöscht. Aufbewahrungssperren (Legal Holds) verhindern die Löschung. Die Einrichtung benennt mindestens zwei aktive Konten für die manuelle Freigabe; mit nur einem Konto bleibt es bei 1 von 2 Freigaben. Die Compliance-Karte „Genehmiger für den Aufbewahrungslauf“ prüft Rolle und Anzahl. Die Karte „Genehmiger für Löschanträge“ zählt weiterhin aktive Löschantragsberechtigte unabhängig von ihrer Rolle."
-msgstr "Der tägliche Aufbewahrungslauf legt für abgelaufene Ereignisse „Mit Zusatzangaben“ Löschvorschläge an. Die manuelle Löschfreigabe braucht zwei verschiedene aktive Personen der eigenen Einrichtung mit Rolle Leitung oder Anwendungsbetreuung und dem Recht „Löschbestätigung“. Die erste Freigabe hält den Vorschlag ausstehend (1 von 2 Freigaben), die zweite erlaubt die Löschung beim nächsten Lauf, wenn das Ereignis dann noch fällig ist und nach der aktuellen Frist schon bei der ersten Freigabe fällig war; sonst setzt der Lauf den Vorschlag zurück und verwirft beide Freigaben. Zurückstellen, Legal Hold und Ablehnung verwerfen die erste Freigabe; nach Wiedervorlage sind erneut zwei Freigaben nötig. Ausnahme: Nur wenn die Einrichtung die standardmäßig ausgeschaltete Auto-Freigabe nach mehrfacher Zurückstellung eingeschaltet hat, gibt der Lauf einen Vorschlag nach Erreichen der maximalen Zurückstellungszahl und Ablauf der Wiedervorlage selbst frei. Zurückstellen schützt bis zur Wiedervorlage. Anonyme Ereignisse und „Nur Pseudonym“ werden automatisch gelöscht. Aufbewahrungssperren (Legal Holds) verhindern die Löschung. Die Einrichtung benennt mindestens zwei aktive Konten für die manuelle Freigabe; mit nur einem Konto bleibt es bei 1 von 2 Freigaben. Die Compliance-Karte „Genehmiger für den Aufbewahrungslauf“ prüft Rolle und Anzahl. Die Karte „Genehmiger für Löschanträge“ zählt weiterhin aktive Löschantragsberechtigte unabhängig von ihrer Rolle."
-
-#: src/templates/auth/_demo_credentials.html:58
-msgid "Wartungsmodus, Änderungen an 2FA und Passkeys (auch an der 2FA-Pflicht), Passwortänderung sowie Benutzer und Einstellungen im Admin sind gesperrt. Bei bestehenden Konten sind auch Änderungen an Aktivstatus, Rolle und Benutzername gesperrt, einschließlich des eigenen Kontos."
-msgstr "Wartungsmodus, Änderungen an 2FA und Passkeys (auch an der 2FA-Pflicht), Passwortänderung sowie Benutzer und Einstellungen im Admin sind gesperrt. Bei bestehenden Konten sind auch Änderungen an Aktivstatus, Rolle und Benutzername gesperrt, einschließlich des eigenen Kontos."
-
-#: src/core/services/compliance/vvt.py:317
-msgid "Unveränderbarkeit per DB-Trigger erzwungen (UPDATE/DELETE blockiert); der Aufbewahrungslauf umgeht den Trigger transaktional, um abgelaufene Einträge zu löschen; fachliche Inhalte ändert er nicht"
-msgstr "Unveränderbarkeit per DB-Trigger erzwungen (UPDATE/DELETE blockiert); der Aufbewahrungslauf umgeht den Trigger transaktional, um abgelaufene Einträge zu löschen; fachliche Inhalte ändert er nicht"
-
-#: src/templates/core/zeitstrom/index.html:30
-#: src/templates/core/zeitstrom/index.html:36
-msgid "läuft"
-msgstr "läuft"
-
-#: src/templates/core/zeitstrom/index.html:42
-msgid "Tag wechseln"
-msgstr "Tag wechseln"
-
-#: src/templates/core/zeitstrom/index.html:81
-msgid "Ansicht"
-msgstr "Ansicht"
-
-#: src/templates/core/zeitstrom/partials/kpi_slot.html:11
-msgid "Kennzahlen"
-msgstr "Kennzahlen"
-
-#: src/templates/core/zeitstrom/partials/kpi_slot.html:15
-msgid "Kontakt im Dienst"
-msgid_plural "Kontakte im Dienst"
-msgstr[0] "Kontakt im Dienst"
-msgstr[1] "Kontakte im Dienst"
-
-#: src/templates/core/zeitstrom/partials/kpi_slot.html:15
-msgid "Kontakt heute"
-msgid_plural "Kontakte heute"
-msgstr[0] "Kontakt heute"
-msgstr[1] "Kontakte heute"
-
-#: src/templates/core/zeitstrom/partials/kpi_slot.html:15
-msgid "Kontakt an diesem Tag"
-msgid_plural "Kontakte an diesem Tag"
-msgstr[0] "Kontakt an diesem Tag"
-msgstr[1] "Kontakte an diesem Tag"
-
-#: src/templates/core/zeitstrom/partials/kpi_slot.html:22
-msgid "gezählt (Strichliste)"
-msgstr "gezählt (Strichliste)"
-
-#: src/templates/core/zeitstrom/partials/kpi_slot.html:29
-msgid "meine Aufgabe"
-msgid_plural "meine Aufgaben"
-msgstr[0] "meine Aufgabe"
-msgstr[1] "meine Aufgaben"
-
-#: src/templates/core/zeitstrom/partials/kpi_slot.html:35
-msgid "überfällig"
-msgstr "überfällig"
-
-#: src/templates/core/zeitstrom/partials/kpi_slot.html:43
-msgid "Hausverbot aktiv"
-msgid_plural "Hausverbote aktiv"
-msgstr[0] "Hausverbot aktiv"
-msgstr[1] "Hausverbote aktiv"
-
-#: src/templates/core/zeitstrom/partials/selection_hint.html:9
-#, python-format
-msgid "Du siehst %(shift)s, %(day)s —"
-msgstr "Du siehst %(shift)s, %(day)s —"
-
-#: src/templates/core/zeitstrom/partials/selection_hint.html:9
-#, python-format
-msgid "Du siehst den ganzen Tag, %(day)s —"
-msgstr "Du siehst den ganzen Tag, %(day)s —"
-
-#: src/templates/core/zeitstrom/partials/selection_hint.html:10
-msgid "zum laufenden Dienst"
-msgstr "zum laufenden Dienst"
-
-#: src/templates/core/zeitstrom/partials/selection_hint.html:10
-msgid "zu heute"
-msgstr "zu heute"
-
-#: src/core/services/compliance/cron.py:129
-msgid "Letzter vollständiger Breach-Scan fehlgeschlagen — cron-Logs und Zustellzeilen prüfen."
-msgstr "Letzter vollständiger Breach-Scan fehlgeschlagen — cron-Logs und Zustellzeilen prüfen."
-
-#, python-format
-msgid "%(n)s gezählt"
-msgstr "%(n)s gezählt"
-
-msgid "anonym"
-msgstr "anonym"
-
-msgid "Team"
-msgstr "Team"
-
-msgid "Gezählte Kontakte anzeigen"
-msgstr "Gezählte Kontakte anzeigen"
-
-#: src/templates/components/_event_card.html:4
-#: src/templates/core/events/partials/table.html:8
-msgid "Zeit"
-msgstr "Zeit"
-
-#: src/templates/core/events/partials/result_count.html:2
-#, python-format
-msgid "%(count)s Treffer"
-msgid_plural "%(count)s Treffer"
-msgstr[0] "%(count)s Treffer"
-msgstr[1] "%(count)s Treffer"
-
-#: src/templates/core/events/partials/day_heading.html:2
-msgid "D, j. M"
-msgstr "D, j. M"
-
-#: src/core/views/help.py:84
-msgid "Zeilen lassen sich für rollenberechtigte Feldwerte aufklappen; „Zum Eintrag“ öffnet die Detailansicht. Die Liste bietet keinen Export und keine Massenaktionen."
-msgstr "Zeilen lassen sich für rollenberechtigte Feldwerte aufklappen; „Zum Eintrag“ öffnet die Detailansicht. Die Liste bietet keinen Export und keine Massenaktionen."
-
-#: src/core/packages/loader.py:923
-#, python-format
-msgid ""
-"Der Default-Wert %(value)s liegt außerhalb der Grenzen dieser Feldvorlage (min_value="
-"%(minimum)s, max_value=%(maximum)s). Entweder die Grenzen in der Einrichtung "
-"anpassen oder den Default-Wert im Paket ändern."
-msgstr ""
-"Der Default-Wert %(value)s liegt außerhalb der Grenzen dieser Feldvorlage (min_value="
-"%(minimum)s, max_value=%(maximum)s). Entweder die Grenzen in der Einrichtung "
-"anpassen oder den Default-Wert im Paket ändern."
-
-#: src/core/models/document_type.py:18
-msgid "Ein Hausverbot braucht eine Person: Bitte eine Mindest-Kontaktstufe wählen."
-msgstr "Ein Hausverbot braucht eine Person: Bitte eine Mindest-Kontaktstufe wählen."
-
-#: src/core/models/document_type.py:20
-msgid ""
-"Dieser Dokumentationstyp hat bereits Ereignisse ohne Person und kann deshalb "
-"kein Hausverbot werden."
-msgstr ""
-"Dieser Dokumentationstyp hat bereits Ereignisse ohne Person und kann deshalb "
-"kein Hausverbot werden."
-
-#: src/templates/core/config/document_types/form.html:95
-msgid "Bei Systemtyp Hausverbot Pflicht."
-msgstr "Bei Systemtyp Hausverbot Pflicht."
-
-#: src/core/forms/list_bulk.py:11
-#: src/templates/components/_list_bulk_toolbar.html:12
-msgid "Sammelaktion"
-msgstr "Sammelaktion"
-
-#: src/core/forms/list_bulk.py:28
-msgid "Fallverantwortliche Fachkraft"
-msgstr "Fallverantwortliche Fachkraft"
-
-#: src/core/forms/list_columns.py:22 src/core/services/list_bulk_actions.py:224
-#: src/core/services/list_bulk_actions.py:359
-#: src/core/services/list_bulk_actions.py:372
-#: src/core/services/list_columns.py:233 src/core/services/list_columns.py:285
-#: src/core/services/list_columns.py:353 src/core/views/list_columns.py:46
-msgid "Nicht verfügbar"
-msgstr "Nicht verfügbar"
-
-#: src/core/forms/list_columns.py:28
-msgid "Eine Angabe kann nur einmal gewählt werden."
-msgstr "Eine Angabe kann nur einmal gewählt werden."
-
-#: src/core/models/audit.py:28
-msgid "Dynamische Listenspalten gelesen"
-msgstr "Dynamische Listenspalten gelesen"
-
-#: src/core/models/audit.py:29
-msgid "Liste nach Feldwerten gefiltert"
-msgstr "Liste nach Feldwerten gefiltert"
-
-#: src/core/models/field_template.py:67
-msgid "In Leseansichten anzeigen"
-msgstr "In Leseansichten anzeigen"
-
-#: src/core/models/field_template.py:69
-msgid "Gilt für Details, Kontaktvorschauen und Offline-Leseansichten. Bearbeitung, Auskunft und Auswertungen behalten die Werte."
-msgstr "Gilt für Details, Kontaktvorschauen und Offline-Leseansichten. Bearbeitung, Auskunft und Auswertungen behalten die Werte."
-
-#: src/core/models/field_template.py:75
-msgid "In Freitextsuche berücksichtigen"
-msgstr "In Freitextsuche berücksichtigen"
-
-#: src/core/models/field_template.py:77
-msgid "Nur unverschlüsselte Werte mit wirksamer Sensibilität Normal werden durchsucht. Bestehende Suchindizes werden beim Speichern aktualisiert."
-msgstr "Nur unverschlüsselte Werte mit wirksamer Sensibilität Normal werden durchsucht. Bestehende Suchindizes werden beim Speichern aktualisiert."
-
-#: src/core/models/field_template.py:83
-msgid "Als Feldfilter anbieten"
-msgstr "Als Feldfilter anbieten"
-
-#: src/core/models/field_template.py:85
-msgid "Gilt unabhängig von Anzeige und Freitextsuche. Feldart, Aktivität, Verschlüsselung und Rollenberechtigung begrenzen die Filterbarkeit weiterhin."
-msgstr "Gilt unabhängig von Anzeige und Freitextsuche. Feldart, Aktivität, Verschlüsselung und Rollenberechtigung begrenzen die Filterbarkeit weiterhin."
-
-#: src/core/models/field_template_manager.py:14
-msgid "Suchänderungen über Massenschreibwege sind nicht zulässig. Bitte die Feldvorlage einzeln speichern, damit der Suchindex aktualisiert wird."
-msgstr "Suchänderungen über Massenschreibwege sind nicht zulässig. Bitte die Feldvorlage einzeln speichern, damit der Suchindex aktualisiert wird."
-
-#: src/core/services/compliance/vvt.py:121
-msgid "AuditLog auf jede Änderung; von Lesezugriffen nur die Personen-Detailseite der Stufe „Mit Zusatzangaben“, Auskunft und Export, Datei-Download, Offline-Mitnahme, Feldfilter in Personen- und Fallliste, Ausgabe gewählter dynamischer Personen-/Fallspalten sowie facility-übergreifende Zugriffe — sonstige Listen-, Detail- und Suchaufrufe werden nicht protokolliert (ADR-043)"
-msgstr "AuditLog auf jede Änderung; von Lesezugriffen nur die Personen-Detailseite der Stufe „Mit Zusatzangaben“, Auskunft und Export, Datei-Download, Offline-Mitnahme, Feldfilter in Personen- und Fallliste, Ausgabe gewählter dynamischer Personen-/Fallspalten sowie facility-übergreifende Zugriffe — sonstige Listen-, Detail- und Suchaufrufe werden nicht protokolliert (ADR-043)"
-
-#: src/core/services/entity_list_filters.py:187
-#: src/templates/components/_entity_list_filter_form.html:64
-msgid "Kontakt-Eintrag"
-msgstr "Kontakt-Eintrag"
-
-#: src/core/services/entity_list_filters.py:211
-msgid "Kontakt ab"
-msgstr "Kontakt ab"
-
-#: src/core/services/entity_list_filters.py:211
-msgid "Kontakt bis"
-msgstr "Kontakt bis"
-
-#: src/core/services/entity_list_filters.py:226
-#: src/templates/components/_entity_list_filter_form.html:90
-msgid "Nur mit gültigem Hausverbot"
-msgstr "Nur mit gültigem Hausverbot"
-
-#: src/core/services/events/list_filters.py:332
-#, python-format
-msgid "Suche: %(query)s"
-msgstr "Suche: %(query)s"
-
-#: src/core/services/events/list_filters.py:366
-#: src/templates/core/events/partials/filter_form.html:96
-msgid "Nur gültige Hausverbote"
-msgstr "Nur gültige Hausverbote"
-
-#: src/core/services/field_filters.py:204
-#, python-format
-msgid "%(label)s (deaktiviert)"
-msgstr "%(label)s (deaktiviert)"
-
-#: src/core/services/field_filters.py:233
-#, python-format
-msgid "ab %(value)s"
-msgstr "ab %(value)s"
-
-#: src/core/services/field_filters.py:235
-#, python-format
-msgid "bis %(value)s"
-msgstr "bis %(value)s"
-
-#: src/core/services/field_filters.py:237
-#: src/templates/components/_field_filters.html:25
-msgid "ohne Datum"
-msgstr "ohne Datum"
-
-#: src/core/services/field_filters.py:237
-#: src/templates/components/_field_filters.html:25
-msgid "nicht ausgefüllt"
-msgstr "nicht ausgefüllt"
-
-#: src/core/services/list_bulk_actions.py:59
-msgid "Löschen oder Löschantrag stellen"
-msgstr "Löschen oder Löschantrag stellen"
-
-#: src/core/services/list_bulk_actions.py:61
-msgid "Fallverantwortliche Fachkraft ändern"
-msgstr "Fallverantwortliche Fachkraft ändern"
-
-#: src/core/services/list_bulk_actions.py:63
-msgid "Fälle schließen"
-msgstr "Fälle schließen"
-
-#: src/core/services/list_bulk_actions.py:63
-msgid "Fälle wiedereröffnen"
-msgstr "Fälle wiedereröffnen"
-
-#: src/core/services/list_bulk_actions.py:79
-#, python-format
-msgid "Bitte zwischen 1 und %(max)s Einträgen auswählen."
-msgstr "Bitte zwischen 1 und %(max)s Einträgen auswählen."
-
-#: src/core/services/list_bulk_actions.py:83
-msgid "Die Auswahl ist ungültig."
-msgstr "Die Auswahl ist ungültig."
-
-#: src/core/services/list_bulk_actions.py:160
-msgid "Löschantrag stellen; eine andere berechtigte Person muss entscheiden."
-msgstr "Löschantrag stellen; eine andere berechtigte Person muss entscheiden."
-
-#: src/core/services/list_bulk_actions.py:164
-msgid "Kontakt unwiderruflich löschen, einschließlich Nutzdaten und Anhängen."
-msgstr "Kontakt unwiderruflich löschen, einschließlich Nutzdaten und Anhängen."
-
-#: src/core/services/list_bulk_actions.py:166
-msgid "Person oder Fall in den Papierkorb legen; die endgültige Tilgung folgt dem Aufbewahrungsweg."
-msgstr "Person oder Fall in den Papierkorb legen; die endgültige Tilgung folgt dem Aufbewahrungsweg."
-
-#: src/core/services/list_bulk_actions.py:184
-msgid "Löschantrag gestellt; eine andere berechtigte Person muss entscheiden."
-msgstr "Löschantrag gestellt; eine andere berechtigte Person muss entscheiden."
-
-#: src/core/services/list_bulk_actions.py:186
-msgid "Kontakt unwiderruflich gelöscht."
-msgstr "Kontakt unwiderruflich gelöscht."
-
-#: src/core/services/list_bulk_actions.py:187
-msgid "Fallverantwortliche Fachkraft geändert."
-msgstr "Fallverantwortliche Fachkraft geändert."
-
-#: src/core/services/list_bulk_actions.py:188
-msgid "Fall geschlossen."
-msgstr "Fall geschlossen."
-
-#: src/core/services/list_bulk_actions.py:189
-msgid "Fall wiedereröffnet."
-msgstr "Fall wiedereröffnet."
-
-#: src/core/services/list_bulk_actions.py:190
-msgid "Löschantrag genehmigt."
-msgstr "Löschantrag genehmigt."
-
-#: src/core/services/list_bulk_actions.py:191
-msgid "Löschantrag abgelehnt."
-msgstr "Löschantrag abgelehnt."
-
-#: src/core/services/list_bulk_actions.py:197
-msgid "Eintrag nicht verfügbar."
-msgstr "Eintrag nicht verfügbar."
-
-#: src/core/services/list_bulk_actions.py:199
-msgid "Sie dürfen nur eigene Kontakte löschen."
-msgstr "Sie dürfen nur eigene Kontakte löschen."
-
-#: src/core/services/list_bulk_actions.py:202
-#: src/templates/components/_list_bulk_checkbox.html:9
-msgid "Diese Antragsart muss einzeln geprüft werden."
-msgstr "Diese Antragsart muss einzeln geprüft werden."
-
-#: src/core/services/list_bulk_actions.py:204
-#: src/templates/components/_list_bulk_checkbox.html:8
-msgid "Eigene Anträge benötigen eine andere berechtigte Person."
-msgstr "Eigene Anträge benötigen eine andere berechtigte Person."
-
-#: src/core/services/list_bulk_actions.py:206
-msgid "Dieser Antrag ist nicht mehr offen."
-msgstr "Dieser Antrag ist nicht mehr offen."
-
-#: src/core/services/list_bulk_actions.py:208
-msgid "Zusammenführungen und Herabstufungen bitte einzeln prüfen."
-msgstr "Zusammenführungen und Herabstufungen bitte einzeln prüfen."
-
-#: src/core/services/list_bulk_actions.py:265
-msgid "Die Auswahl ist ungültig oder abgelaufen. Bitte erneut auswählen."
-msgstr "Die Auswahl ist ungültig oder abgelaufen. Bitte erneut auswählen."
-
-#: src/core/services/list_bulk_actions.py:296
-msgid "Die Zuordnung hat sich geändert. Bitte erneut auswählen."
-msgstr "Die Zuordnung hat sich geändert. Bitte erneut auswählen."
-
-#: src/core/services/list_bulk_actions.py:341
-msgid "Bitte eine Begründung mit höchstens 4000 Zeichen angeben."
-msgstr "Bitte eine Begründung mit höchstens 4000 Zeichen angeben."
-
-#: src/core/services/list_bulk_actions.py:347
-#: src/core/services/list_bulk_actions.py:355
-msgid "Bitte eine verfügbare Fachkraft auswählen."
-msgstr "Bitte eine verfügbare Fachkraft auswählen."
-
-#: src/core/services/list_bulk_actions.py:378
-msgid "Der Eintrag wurde inzwischen geändert. Bitte erneut prüfen."
-msgstr "Der Eintrag wurde inzwischen geändert. Bitte erneut prüfen."
-
-#: src/core/services/list_bulk_actions.py:382
-msgid "Bereits erledigt; nichts geändert."
-msgstr "Bereits erledigt; nichts geändert."
-
-#: src/core/services/list_bulk_actions.py:387
-msgid "Eintrag oder Antragsziel nicht mehr verfügbar. Bitte einzeln prüfen."
-msgstr "Eintrag oder Antragsziel nicht mehr verfügbar. Bitte einzeln prüfen."
-
-#: src/core/services/list_columns.py:122
-msgid "Eigene Angaben"
-msgstr "Eigene Angaben"
-
-#: src/core/services/list_columns.py:122
-msgid "Person · aktuell"
-msgstr "Person · aktuell"
-
-#: src/core/services/list_columns.py:122
-msgid "Fall · aktuell"
-msgstr "Fall · aktuell"
-
-#: src/core/services/list_columns.py:173
-msgid "Alle passenden Typen"
-msgstr "Alle passenden Typen"
-
-#: src/core/services/list_columns.py:204
-msgid "Ungültige Spaltenauswahl."
-msgstr "Ungültige Spaltenauswahl."
-
-#: src/core/services/list_columns.py:212
-msgid "Eine gewählte Angabe ist nicht verfügbar."
-msgstr "Eine gewählte Angabe ist nicht verfügbar."
-
-#: src/core/services/list_columns.py:284
-msgid "Nicht zutreffend"
-msgstr "Nicht zutreffend"
-
-#: src/core/services/list_columns.py:328
-#, python-format
-msgid "%(count)s Typ"
-msgid_plural "%(count)s Typen"
-msgstr[0] "%(count)s Typ"
-msgstr[1] "%(count)s Typen"
-
-#: src/core/services/list_columns.py:330
-#, python-format
-msgid "%(count)s Anhang"
-msgid_plural "%(count)s Anhänge"
-msgstr[0] "%(count)s Anhang"
-msgstr[1] "%(count)s Anhänge"
-
-#: src/core/services/list_columns.py:335
-#, python-format
-msgid " · weitere %(count)s"
-msgstr " · weitere %(count)s"
-
-#: src/core/services/list_columns.py:445
-#, python-format
-msgid "Kontakt vom %(time)s"
-msgstr "Kontakt vom %(time)s"
-
-#: src/core/services/saved_list_filters.py:51
-msgid "Nicht lesbarer Filter"
-msgstr "Nicht lesbarer Filter"
-
-#: src/core/services/saved_list_filters.py:106
-msgid "Entfernen Sie die Freitextsuche, bevor Sie den Filter speichern."
-msgstr "Entfernen Sie die Freitextsuche, bevor Sie den Filter speichern."
-
-#: src/core/services/saved_list_filters.py:109
-#: src/core/services/saved_list_filters.py:201
-#: src/core/views/saved_list_filters.py:123
-msgid "Dieser Filter muss angepasst werden."
-msgstr "Dieser Filter muss angepasst werden."
-
-#: src/core/services/saved_list_filters.py:186
-#: src/core/views/list_columns.py:97 src/core/views/list_columns.py:106
-msgid "Ungültige Aktion."
-msgstr "Ungültige Aktion."
-
-#: src/core/services/saved_list_filters.py:188
-msgid "Geben Sie einen Namen mit höchstens 120 Zeichen ein."
-msgstr "Geben Sie einen Namen mit höchstens 120 Zeichen ein."
-
-#: src/core/views/list_columns.py:85
-msgid "Ansicht gespeichert."
-msgstr "Ansicht gespeichert."
-
-#: src/core/views/list_columns.py:85
-msgid "Standardansicht wiederhergestellt."
-msgstr "Standardansicht wiederhergestellt."
-
-#: src/core/views/list_columns.py:108
-msgid "Die Ansicht wurde inzwischen geändert. Laden Sie den aktuellen Stand erneut."
-msgstr "Die Ansicht wurde inzwischen geändert. Laden Sie den aktuellen Stand erneut."
-
-#: src/core/views/saved_list_filters.py:141
-msgid "Filter gelöscht."
-msgstr "Filter gelöscht."
-
-#: src/core/views/saved_list_filters.py:141
-msgid "Filter gespeichert."
-msgstr "Filter gespeichert."
-
-#: src/core/views/saved_list_filters.py:155
-msgid "Dieser Filter wurde inzwischen geändert. Laden Sie den aktuellen Stand, bevor Sie erneut speichern."
-msgstr "Dieser Filter wurde inzwischen geändert. Laden Sie den aktuellen Stand, bevor Sie erneut speichern."
-
-#: src/templates/components/_entity_list_filter_form.html:57
-#: src/templates/core/events/partials/filter_form.html:94
-#, python-format
-msgid "Felder von „%(name)s“"
-msgstr "Felder von „%(name)s“"
-
-#: src/templates/components/_field_filter_chips.html:4
-#, python-format
-msgid "Filter entfernen: %(label)s"
-msgstr "Filter entfernen: %(label)s"
-
-#: src/templates/components/_list_bulk_checkbox.html:4
-#, python-format
-msgid "Eintrag auswählen: %(label)s"
-msgstr "Eintrag auswählen: %(label)s"
-
-#: src/templates/components/_list_bulk_checkbox.html:7
-msgid "Nur eigene Kontakte können gelöscht werden."
-msgstr "Nur eigene Kontakte können gelöscht werden."
-
-#: src/templates/components/_list_bulk_toolbar.html:5
-msgid "Sammelaktionen für die Auswahl"
-msgstr "Sammelaktionen für die Auswahl"
-
-#: src/templates/components/_list_bulk_toolbar.html:8
-msgid "Alle auf dieser Seite auswählen"
-msgstr "Alle auf dieser Seite auswählen"
-
-#: src/templates/components/_list_bulk_toolbar.html:16
-#: src/templates/core/list_bulk/error.html:2
-#: src/templates/core/list_bulk/error.html:4
-#: src/templates/core/list_bulk/review.html:2
-#: src/templates/core/list_bulk/review.html:4
-msgid "Auswahl prüfen"
-msgstr "Auswahl prüfen"
-
-#: src/templates/components/_list_columns_link.html:2
-#: src/templates/core/list_columns/edit.html:3
-#: src/templates/core/list_columns/edit.html:7
-msgid "Ansicht anpassen"
-msgstr "Ansicht anpassen"
-
-#: src/templates/components/_list_columns_table.html:4
-msgid "Eintrag und Hinweise"
-msgstr "Eintrag und Hinweise"
-
-#: src/templates/components/_saved_list_filters.html:9
-#: src/templates/core/saved_filters/page.html:16
-msgid "Noch keine persönlichen Filter gespeichert."
-msgstr "Noch keine persönlichen Filter gespeichert."
-
-#: src/templates/components/_saved_list_filters.html:13
-msgid "geändert"
-msgstr "geändert"
-
-#: src/templates/components/_saved_list_filters.html:16
-#: src/templates/core/saved_filters/page.html:44
-msgid "Filter speichern"
-msgstr "Filter speichern"
-
-#: src/templates/core/list_bulk/error.html:6
-msgid "Bitte zur Liste zurückkehren und die Auswahl erneut prüfen."
-msgstr "Bitte zur Liste zurückkehren und die Auswahl erneut prüfen."
-
-#: src/templates/core/list_bulk/error.html:7
-#: src/templates/core/list_bulk/result.html:13
-#: src/templates/core/list_columns/edit.html:6
-#: src/templates/core/saved_filters/page.html:6
-msgid "Zurück zur Liste"
-msgstr "Zurück zur Liste"
-
-#: src/templates/core/list_bulk/result.html:2
-#: src/templates/core/list_bulk/result.html:4
-msgid "Ergebnis der Sammelaktion"
-msgstr "Ergebnis der Sammelaktion"
-
-#: src/templates/core/list_bulk/result.html:5
-#, python-format
-msgid "%(done_count)s ausgeführt, %(skipped_count)s bereits erledigt, %(error_count)s abgewiesen."
-msgstr "%(done_count)s ausgeführt, %(skipped_count)s bereits erledigt, %(error_count)s abgewiesen."
-
-#: src/templates/core/list_bulk/result.html:10
-#: src/templates/core/list_bulk/review.html:10
-msgid "Eintrag einzeln prüfen"
-msgstr "Eintrag einzeln prüfen"
-
-#: src/templates/core/list_bulk/review.html:5
-#, python-format
-msgid "%(count)s ausgewählte Einträge. Jeder Eintrag wird einzeln geprüft. Zulässige Einträge werden verarbeitet; abgewiesene Einträge bleiben unverändert."
-msgstr "%(count)s ausgewählte Einträge. Jeder Eintrag wird einzeln geprüft. Zulässige Einträge werden verarbeitet; abgewiesene Einträge bleiben unverändert."
-
-#: src/templates/core/list_columns/edit.html:17
-msgid "Standard wiederherstellen"
-msgstr "Standard wiederherstellen"
-
-#: src/templates/core/list_columns/edit.html:18
-msgid "Aktuellen Stand laden"
-msgstr "Aktuellen Stand laden"
-
-#: src/templates/core/list_columns/edit.html:21
-msgid "Gewählte Angaben in Ausgabereihenfolge"
-msgstr "Gewählte Angaben in Ausgabereihenfolge"
-
-#: src/templates/core/list_columns/edit.html:26
-#, python-format
-msgid "%(label)s nach oben"
-msgstr "%(label)s nach oben"
-
-#: src/templates/core/list_columns/edit.html:27
-#, python-format
-msgid "%(label)s nach unten"
-msgstr "%(label)s nach unten"
-
-#: src/templates/core/list_columns/edit.html:28
-#, python-format
-msgid "%(label)s entfernen"
-msgstr "%(label)s entfernen"
-
-#: src/templates/core/list_columns/edit.html:30
-msgid "Keine optionalen Angaben gewählt. Der Zugang zum Eintrag und notwendige Hinweise bleiben erhalten."
-msgstr "Keine optionalen Angaben gewählt. Der Zugang zum Eintrag und notwendige Hinweise bleiben erhalten."
-
-#: src/templates/core/list_columns/edit.html:34
-msgid "Angaben hinzufügen"
-msgstr "Angaben hinzufügen"
-
-#: src/templates/core/list_columns/edit.html:36
-msgid "Feldname oder Dokumentationstyp suchen"
-msgstr "Feldname oder Dokumentationstyp suchen"
-
-#: src/templates/core/saved_filters/page.html:13
-msgid "Laden"
-msgstr "Laden"
-
-#: src/templates/core/saved_filters/page.html:21
-msgid "Dieser Filter muss angepasst werden. Nicht verfügbare Bedingungen werden nicht angezeigt."
-msgstr "Dieser Filter muss angepasst werden. Nicht verfügbare Bedingungen werden nicht angezeigt."
-
-#: src/templates/core/saved_filters/page.html:23
-msgid "Bedingungen"
-msgstr "Bedingungen"
-
-#: src/templates/core/saved_filters/page.html:26
-msgid "Keine verfügbaren Bedingungen."
-msgstr "Keine verfügbaren Bedingungen."
-
-#: src/templates/core/saved_filters/page.html:29
-msgid "Laden und bearbeiten"
-msgstr "Laden und bearbeiten"
-
-#: src/templates/core/saved_filters/page.html:38
-msgid "Aktuellen Filter laden"
-msgstr "Aktuellen Filter laden"
-
-#: src/templates/core/saved_filters/page.html:41
-msgid "Dieser Filter wird nur für Ihr Konto in dieser Einrichtung gespeichert. Relative Zeiträume werden beim Laden neu berechnet."
-msgstr "Dieser Filter wird nur für Ihr Konto in dieser Einrichtung gespeichert. Relative Zeiträume werden beim Laden neu berechnet."
-
-#: src/templates/core/saved_filters/page.html:47
-msgid "Als neuen Filter speichern"
-msgstr "Als neuen Filter speichern"
-
-#: src/templates/core/saved_filters/page.html:49
-msgid "Umbenennen"
-msgstr "Umbenennen"
-
-#: src/templates/core/saved_filters/page.html:50
-msgid "Kopieren"
-msgstr "Kopieren"
-
-#: src/templates/core/saved_filters/page.html:56
-msgid "Filter löschen"
-msgstr "Filter löschen"
-
-#: src/templates/core/saved_filters/page.html:59
-#, python-format
-msgid "„%(saved_name)s“ löschen? Nur der gespeicherte Filter wird entfernt."
-msgstr "„%(saved_name)s“ löschen? Nur der gespeicherte Filter wird entfernt."
-
-#: src/templates/core/saved_filters/page.html:60
-msgid "Filter endgültig löschen"
-msgstr "Filter endgültig löschen"
-
-#: src/templates/core/zeitstrom/partials/bans_slot.html:35
-msgid "Gültige Hausverbote in der Kontakte-Liste anzeigen"
-msgstr "Gültige Hausverbote in der Kontakte-Liste anzeigen"
-
-#: src/templates/partials/_navigation_mobile.html:22
-msgid "Ereignis erstellen"
-msgstr "Ereignis erstellen"
-
-#: src/templates/partials/_navigation_mobile.html:26
-msgid "Weitere Aktionen erstellen"
-msgstr "Weitere Aktionen erstellen"
-
-#: src/templates/partials/_quick_create_actions.html:6
-msgid "Gespräch oder Kontakt dokumentieren"
-msgstr "Gespräch oder Kontakt dokumentieren"
-
-#: src/templates/partials/_quick_create_actions.html:15
-msgid "Neuen Kontakt anlegen"
-msgstr "Neuen Kontakt anlegen"
-
-#: src/templates/partials/_quick_create_actions.html:23
-msgid "Erinnerung oder nächsten Schritt planen"
-msgstr "Erinnerung oder nächsten Schritt planen"
-
-#: src/templates/partials/_quick_create_actions.html:31
-msgid "Zusammengehörige Vorgänge bündeln"
-msgstr "Zusammengehörige Vorgänge bündeln"
-
-#: src/templates/partials/_quick_create_actions.html:40
-msgid "Reihenfolge der Schnellaktionen"
-msgstr "Reihenfolge der Schnellaktionen"
-
-#: src/templates/partials/_quick_create_actions.html:41
-msgid "Für mich"
-msgstr "Für mich"
-
-#: src/templates/partials/_quick_create_actions.html:42
-msgid "Zuletzt genutzt"
-msgstr "Zuletzt genutzt"
-
-#: src/templates/partials/_quick_create_actions.html:43
-msgid "Fest"
-msgstr "Fest"
-
-#: src/templates/partials/_quick_create_actions.html:46
-msgid "Favoriten zuerst, dann häufig und kürzlich genutzt."
-msgstr "Favoriten zuerst, dann häufig und kürzlich genutzt."
-
-#: src/templates/partials/_quick_create_pin.html:2
-#, python-format
-msgid "%(label)s anpinnen"
-msgstr "%(label)s anpinnen"
-
-#: src/templates/partials/_quick_create_pin.html:3
-#, python-format
-msgid "%(label)s lösen"
-msgstr "%(label)s lösen"
-
-#: src/core/services/list_ordering.py:62
-msgid "Diese Sortierung ist nicht verfügbar."
-msgstr "Diese Sortierung ist nicht verfügbar."
-
-#: src/core/services/list_ordering.py:259
-#: src/templates/components/_list_sort_link.html:2
-msgid "aufsteigend"
-msgstr "aufsteigend"
-
-#: src/core/services/list_ordering.py:260
-#: src/templates/components/_list_sort_link.html:2
-msgid "absteigend"
-msgstr "absteigend"
-
-#: src/core/services/saved_list_filters.py:223
-msgid "Filter und Ansichten müssen getrennt gespeichert werden."
-msgstr "Filter und Ansichten müssen getrennt gespeichert werden."
-
-#: src/core/services/saved_list_filters.py:276
-msgid "Diese Ansicht wurde inzwischen geändert. Laden Sie den aktuellen Stand."
-msgstr "Diese Ansicht wurde inzwischen geändert. Laden Sie den aktuellen Stand."
-
-#: src/core/services/saved_list_filters.py:280
-msgid "Der Spaltenentwurf ist nicht mehr verfügbar. Laden Sie die gespeicherte Ansicht erneut."
-msgstr "Der Spaltenentwurf ist nicht mehr verfügbar. Laden Sie die gespeicherte Ansicht erneut."
-
-#: src/core/services/saved_list_filters.py:370
-#, python-format
-msgid "Typ: %(type)s"
-msgstr "Typ: %(type)s"
-
-#: src/core/services/saved_list_filters.py:436
-msgid "Wählen Sie höchstens 100 unterschiedliche Spalten."
-msgstr "Wählen Sie höchstens 100 unterschiedliche Spalten."
-
-#: src/core/services/saved_list_filters.py:521
-msgid "Der Spaltenentwurf muss neu geladen werden."
-msgstr "Der Spaltenentwurf muss neu geladen werden."
-
-#: src/core/views/list_columns.py:109
-msgid "Spalten übernommen. Speichern Sie die Änderungen an Ihrer benannten Ansicht."
-msgstr "Spalten übernommen. Speichern Sie die Änderungen an Ihrer benannten Ansicht."
-
-#: src/core/views/saved_list_filters.py:133
-#, python-format
-msgid "%(column)s · %(direction)s"
-msgstr "%(column)s · %(direction)s"
-
-#: src/core/views/saved_list_filters.py:134
-msgid "Absteigend"
-msgstr "Absteigend"
-
-#: src/core/views/saved_list_filters.py:134
-msgid "Aufsteigend"
-msgstr "Aufsteigend"
-
-#: src/core/views/saved_list_filters.py:224
-msgid "Ansicht gelöscht."
-msgstr "Ansicht gelöscht."
-
-#: src/templates/components/_list_ordering.html:6
-msgid "Standardreihenfolge"
-msgstr "Standardreihenfolge"
-
-#: src/templates/components/_list_ordering.html:9
-msgid "Sortieren"
-msgstr "Sortieren"
-
-#: src/templates/components/_list_sort_link.html:2
-msgid "nicht sortierbar"
-msgstr "nicht sortierbar"
-
-#: src/templates/components/_saved_list_filters.html:5
-#: src/templates/core/saved_filters/page.html:3
-#: src/templates/core/saved_filters/page.html:7
-msgid "Gespeicherte Filter und Ansichten"
-msgstr "Gespeicherte Filter und Ansichten"
-
-#: src/templates/components/_saved_list_filters.html:17
-#: src/templates/core/saved_filters/page.html:49
-msgid "Ansicht speichern"
-msgstr "Ansicht speichern"
-
-#: src/templates/core/saved_filters/page.html:21
-msgid "Diese Ansicht muss angepasst werden. Nicht verfügbare Angaben werden nicht angezeigt."
-msgstr "Diese Ansicht muss angepasst werden. Nicht verfügbare Angaben werden nicht angezeigt."
-
-#: src/templates/core/saved_filters/page.html:29
-msgid "Spalten in Ausgabereihenfolge"
-msgstr "Spalten in Ausgabereihenfolge"
-
-#: src/templates/core/saved_filters/page.html:30
-msgid "Keine optionalen Angaben gewählt."
-msgstr "Keine optionalen Angaben gewählt."
-
-#: src/templates/core/saved_filters/page.html:36
-msgid "Nicht verfügbare Angaben entfernen und bearbeiten"
-msgstr "Nicht verfügbare Angaben entfernen und bearbeiten"
-
-#: src/templates/core/saved_filters/page.html:43
-msgid "Aktuelle Ansicht laden"
-msgstr "Aktuelle Ansicht laden"
-
-#: src/templates/core/saved_filters/page.html:46
-msgid "Diese Ansicht speichert Bedingungen, Spaltenreihenfolge und Sortierung nur für Ihr Konto in dieser Einrichtung. Relative Zeiträume werden beim Laden neu berechnet."
-msgstr "Diese Ansicht speichert Bedingungen, Spaltenreihenfolge und Sortierung nur für Ihr Konto in dieser Einrichtung. Relative Zeiträume werden beim Laden neu berechnet."
-
-#: src/templates/core/saved_filters/page.html:51
-msgid "Ansicht überschreiben"
-msgstr "Ansicht überschreiben"
-
-#: src/templates/core/saved_filters/page.html:52
-msgid "Als neue Ansicht speichern"
-msgstr "Als neue Ansicht speichern"
-
-#: src/templates/core/saved_filters/page.html:61
-msgid "Ansicht löschen"
-msgstr "Ansicht löschen"
-
-#: src/templates/core/saved_filters/page.html:64
-#, python-format
-msgid "„%(saved_name)s“ löschen? Nur die gespeicherte Ansicht wird entfernt."
-msgstr "„%(saved_name)s“ löschen? Nur die gespeicherte Ansicht wird entfernt."
-
-#: src/templates/core/saved_filters/page.html:65
-msgid "Ansicht endgültig löschen"
-msgstr "Ansicht endgültig löschen"
-
-#: src/templates/core/config/field_templates/partials/table.html:11
-msgid "Verwendung"
-msgstr "Verwendung"
-
-#: src/core/services/list_columns.py:39
-msgid "Letzter sichtbarer Kontakt"
-msgstr "Letzter sichtbarer Kontakt"
-
-#: src/core/services/list_columns.py:61
-msgid "Verwendet in"
-msgstr "Verwendet in"
-
-#: src/core/services/list_columns.py:63
-msgid "In Leseansichten"
-msgstr "In Leseansichten"
-
-#: src/core/services/list_columns.py:64
-msgid "In der Suche"
-msgstr "In der Suche"
-
-#: src/core/services/list_columns.py:65
-msgid "Filterbar"
-msgstr "Filterbar"
-
-#: src/templates/components/_list_bulk_toolbar.html:10
-msgid "Gilt für diese Seite. Vor der Ausführung folgt eine Prüfseite."
-msgstr "Gilt für diese Seite. Vor der Ausführung folgt eine Prüfseite."
-
-#: src/templates/components/_list_error.html:4
-msgid "Die Liste konnte nicht aktualisiert werden. Angezeigt wird der letzte Stand."
-msgstr "Die Liste konnte nicht aktualisiert werden. Angezeigt wird der letzte Stand."
-
-#: src/templates/components/_list_loading.html:5
-msgid "Liste wird aktualisiert …"
-msgstr "Liste wird aktualisiert …"
-
-#: src/templates/components/_saved_list_filters.html:16
-msgid "Ansichten"
-msgstr "Ansichten"
-
-#: src/templates/components/_saved_list_filters.html:20
-msgid "Gespeichert"
-msgstr "Gespeichert"
-
-#: src/templates/components/_saved_list_filters.html:25
-#: src/templates/core/saved_filters/page.html:15
-msgid "Ansicht · Bedingungen, Spalten und Sortierung"
-msgstr "Ansicht · Bedingungen, Spalten und Sortierung"
-
-#: src/templates/components/_saved_list_filters.html:25
-#: src/templates/core/saved_filters/page.html:15
-msgid "Filter · nur die Bedingungen"
-msgstr "Filter · nur die Bedingungen"
-
-#: src/templates/components/_saved_list_filters.html:32
-msgid "Nur die Bedingungen"
-msgstr "Nur die Bedingungen"
-
-#: src/templates/components/_saved_list_filters.html:36
-msgid "Bedingungen, Spalten und Sortierung"
-msgstr "Bedingungen, Spalten und Sortierung"
-
-#: src/templates/components/_saved_list_filters.html:40
-msgid "Spalten anpassen"
-msgstr "Spalten anpassen"
-
-#: src/templates/components/_saved_list_filters.html:41
-#, python-format
-msgid "Spalten der Ansicht „%(name)s“"
-msgstr "Spalten der Ansicht „%(name)s“"
-
-#: src/templates/components/_saved_list_filters.html:41
-msgid "Ihre Standardspalten für diese Liste"
-msgstr "Ihre Standardspalten für diese Liste"
-
-#: src/templates/core/cases/list.html:47
-#: src/templates/core/cases/partials/table.html:11
-#: src/templates/core/clients/list.html:76
-#: src/templates/core/clients/partials/table.html:26
-msgid "Liste wird aktualisiert."
-msgstr "Liste wird aktualisiert."
-
-#: src/templates/core/cases/partials/result_count.html:3
-#, python-format
-msgid "%(total)s Fall"
-msgid_plural "%(total)s Fälle"
-msgstr[0] "%(total)s Fall"
-msgstr[1] "%(total)s Fälle"
-
-#: src/templates/core/clients/partials/result_count.html:3
-#, python-format
-msgid "%(total)s Person"
-msgid_plural "%(total)s Personen"
-msgstr[0] "%(total)s Person"
-msgstr[1] "%(total)s Personen"
-
-#: src/templates/core/list_columns/edit.html:9
-msgid "Sie bearbeiten die Spalten der geladenen Ansicht. Ihre Standardspalten für diese Liste bleiben unverändert. Dauerhaft wird die Änderung erst mit „Änderungen speichern“ in der Liste."
-msgstr "Sie bearbeiten die Spalten der geladenen Ansicht. Ihre Standardspalten für diese Liste bleiben unverändert. Dauerhaft wird die Änderung erst mit „Änderungen speichern“ in der Liste."
-
-#: src/templates/core/list_columns/edit.html:9
-msgid "Das sind Ihre Standardspalten für diese Liste. Sie gelten nur für Ihr Konto in dieser Einrichtung, solange keine gespeicherte Ansicht geladen ist. Verknüpfte Angaben zeigen den aktuellen Stand, auch neben älteren Kontakten."
-msgstr "Das sind Ihre Standardspalten für diese Liste. Sie gelten nur für Ihr Konto in dieser Einrichtung, solange keine gespeicherte Ansicht geladen ist. Verknüpfte Angaben zeigen den aktuellen Stand, auch neben älteren Kontakten."
-
-#: src/templates/core/list_columns/edit.html:41
-#, python-format
-msgid "%(n)s Angabe verfügbar."
-msgid_plural "%(n)s Angaben verfügbar."
-msgstr[0] "%(n)s Angabe verfügbar."
-msgstr[1] "%(n)s Angaben verfügbar."
-
-#: src/templates/core/list_columns/edit.html:41
-#, python-format
-msgid "Keine verfügbare Angabe passt zu „%(q)s“."
-msgstr "Keine verfügbare Angabe passt zu „%(q)s“."
-
-#: src/templates/core/list_columns/edit.html:41
-msgid "Alle Angaben sind bereits gewählt."
-msgstr "Alle Angaben sind bereits gewählt."
-
-#: src/templates/core/list_columns/edit.html:50
-#, python-format
-msgid "%(label)s hinzufügen"
-msgstr "%(label)s hinzufügen"
-
-#: src/templates/core/saved_filters/page.html:9
-msgid "Ein Filter speichert nur die Bedingungen. Eine Ansicht speichert zusätzlich die Spaltenreihenfolge und die Sortierung. Beides gilt nur für Ihr Konto in dieser Einrichtung."
-msgstr "Ein Filter speichert nur die Bedingungen. Eine Ansicht speichert zusätzlich die Spaltenreihenfolge und die Sortierung. Beides gilt nur für Ihr Konto in dieser Einrichtung."
-
-#: src/templates/core/saved_filters/page.html:17
-#, python-format
-msgid "%(name)s laden"
-msgstr "%(name)s laden"
-
-#: src/templates/core/saved_filters/page.html:18
-#, python-format
-msgid "%(name)s verwalten"
-msgstr "%(name)s verwalten"
-
-#: src/templates/core/saved_filters/page.html:29
-msgid "Diese Ansicht wurde inzwischen geändert. Ihre Änderung wurde nicht gespeichert; unten steht der aktuelle Stand."
-msgstr "Diese Ansicht wurde inzwischen geändert. Ihre Änderung wurde nicht gespeichert; unten steht der aktuelle Stand."
-
-#: src/templates/core/saved_filters/page.html:29
-msgid "Dieser Filter wurde inzwischen geändert. Ihre Änderung wurde nicht gespeichert; unten steht der aktuelle Stand."
-msgstr "Dieser Filter wurde inzwischen geändert. Ihre Änderung wurde nicht gespeichert; unten steht der aktuelle Stand."
-
-#: src/templates/partials/_search_field.html:17
-#: src/templates/partials/_search_field.html:38
-#, python-brace-format
-msgid "{count} Vorschläge"
-msgstr "{count} Vorschläge"
-
-#: src/templates/partials/_search_field_control.html:44
-#: src/templates/partials/_search_field_control.html:45
-msgid "Überall suchen"
-msgstr "Überall suchen"
-
-#: src/templates/partials/_search_field_control.html:45
-msgid "Überall"
-msgstr "Überall"
-
-#, python-format
-msgid "%(field)s ohne: %(value)s"
-msgstr "%(field)s ohne: %(value)s"
-
-msgid "Als Standardansicht festlegen"
-msgstr "Als Standardansicht festlegen"
-
-msgid "Ausschließen"
-msgstr "Ausschließen"
-
-msgid "Die Standardansicht wird beim Öffnen dieser Liste ohne eigene Filter geladen. Direkte Links und Zurücksetzen haben Vorrang."
-msgstr "Die Standardansicht wird beim Öffnen dieser Liste ohne eigene Filter geladen. Direkte Links und Zurücksetzen haben Vorrang."
-
-msgid "Diese Ansicht muss angepasst werden."
-msgstr "Diese Ansicht muss angepasst werden."
-
-msgid "Dokumentationstyp ausschließen"
-msgstr "Dokumentationstyp ausschließen"
-
-msgid "Erfassendes Konto ausschließen"
-msgstr "Erfassendes Konto ausschließen"
-
-msgid "Standardansicht"
-msgstr "Standardansicht"
-
-msgid "Standardansicht entfernen"
-msgstr "Standardansicht entfernen"
-
-msgid "Standardansicht entfernt."
-msgstr "Standardansicht entfernt."
-
-msgid "Standardansicht festgelegt."
-msgstr "Standardansicht festgelegt."
-
-msgid "ausgefüllt"
-msgstr "ausgefüllt"
-
-msgid "mit Datum"
-msgstr "mit Datum"
-
-#, python-format
-msgid "nicht erfasst von: %(value)s"
-msgstr "nicht erfasst von: %(value)s"
-
-#, python-format
-msgid "ohne Typ: %(value)s"
-msgstr "ohne Typ: %(value)s"
-
-#: src/core/services/list_columns.py:131
-msgid "ID"
-msgstr "ID"
-
-msgid "Metadatum für Pakete und Exporte. Der Wert hat derzeit keine sichtbare Wirkung."
-msgstr "Metadatum für Pakete und Exporte. Der Wert hat derzeit keine sichtbare Wirkung."
-
-msgid "Neu aus Kopie"
-msgstr "Neu aus Kopie"
-
-msgid " (Kopie)"
-msgstr " (Kopie)"
-
-#: src/core/services/config/copy_name.py:10
-#, python-format
-msgid " (Kopie %(number)s)"
-msgstr " (Kopie %(number)s)"
-
-#: src/templates/core/config/field_templates/form.html:12
-#, python-format
-msgid "Kopie von „%(name)s“. Wählen Sie die Berichtszuordnung bei Bedarf neu. Erst „Anlegen“ speichert die neue Vorlage."
-msgstr "Kopie von „%(name)s“. Wählen Sie die Berichtszuordnung bei Bedarf neu. Erst „Anlegen“ speichert die neue Vorlage."
-
-msgid "Nur kritische Events (System)"
-msgstr "Nur kritische Events (System)"
-
-msgid "Nur kritische Events (Compliance)"
-msgstr "Nur kritische Events (Compliance)"
-
-msgid "Letzte 24 Stunden"
-msgstr "Letzte 24 Stunden"
-
-msgid "Der Titel öffnet die gefilterten Einträge im System-Audit."
-msgstr "Der Titel öffnet die gefilterten Einträge im System-Audit."
-
-msgid "Für diese Person besteht eine Aufbewahrungssperre (Legal Hold)."
-msgstr "Für diese Person besteht eine Aufbewahrungssperre (Legal Hold)."
-
-msgid "Für diesen Fall besteht eine Aufbewahrungssperre (Legal Hold)."
-msgstr "Für diesen Fall besteht eine Aufbewahrungssperre (Legal Hold)."
-
-msgid "Für dieses Ereignis besteht eine Aufbewahrungssperre (Legal Hold)."
-msgstr "Für dieses Ereignis besteht eine Aufbewahrungssperre (Legal Hold)."
-
-msgid "Mit passendem Kontakt"
-msgstr "Mit passendem Kontakt"
-
-msgid "Ohne sichtbaren passenden Kontakt"
-msgstr "Ohne sichtbaren passenden Kontakt"
-
-#: src/core/views/help.py:62
-msgid "„Ereignisse“ steht direkt unter „Zeitstrom“ in der Seitenleiste, mobil unter „Mehr → Ereignisse“. Die Kontaktzahl in der Kennzahlenzeile übernimmt Tag, Dokumentationstyp und Schicht und öffnet die Liste ohne Strichlisten-Einträge."
-msgstr "„Ereignisse“ steht direkt unter „Zeitstrom“ in der Seitenleiste, mobil unter „Mehr → Ereignisse“. Die Kontaktzahl in der Kennzahlenzeile übernimmt Tag, Dokumentationstyp und Schicht und öffnet die Liste ohne Strichlisten-Einträge."
-
-msgid "Suche öffnen"
-msgstr "Suche öffnen"
-
-msgid "Kalender öffnen"
-msgstr "Kalender öffnen"
-
-msgid "Uhrzeit auswählen"
-msgstr "Uhrzeit auswählen"
-
-msgid "Datum und Uhrzeit auswählen"
-msgstr "Datum und Uhrzeit auswählen"
-
-msgid "Einklappbare Gruppe geschlossen starten"
-msgstr "Einklappbare Gruppe geschlossen starten"

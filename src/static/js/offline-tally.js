@@ -26,8 +26,6 @@
             scriptData.labelLocalUnknown ||
             "Lokal wartende Kontakte konnten nicht gelesen werden. Angezeigt ist der letzte bestätigte Serverstand.",
         retry: scriptData.labelRetry || "Erneut versuchen",
-        cancel: scriptData.labelCancel || "Abbrechen",
-        close: scriptData.labelClose || "Schließen",
     };
 
     function store() {
@@ -239,15 +237,8 @@
             status.setAttribute("role", "status");
             status.setAttribute("aria-live", "polite");
             status.setAttribute("aria-atomic", "true");
-            status.className = "text-[12px] text-ink-muted leading-tight";
-            // On the tile itself, below the type name (not next to the count);
-            // a blocked link created earlier stays behind the status.
-            const blocked = row.querySelector("[data-offline-tally-blocked]");
-            if (blocked && blocked.parentElement === row) {
-                blocked.insertAdjacentElement("beforebegin", status);
-            } else {
-                row.appendChild(status);
-            }
+            status.className = "text-[12px] text-ink-muted whitespace-nowrap flex-none";
+            confirmedElement.insertAdjacentElement("afterend", status);
         }
         return status;
     }
@@ -295,69 +286,15 @@
             link = document.createElement("a");
             link.setAttribute("data-offline-tally-blocked", "");
             link.href = CONFLICT_URL;
-            // relative + z-10 keeps the link tappable above the stretched tile target.
-            link.className = "relative z-10 text-[12px] font-semibold text-red-700 underline";
-            if (status && status.parentElement === row) {
-                status.insertAdjacentElement("afterend", link);
-            } else {
-                row.appendChild(link);
-            }
+            link.className = "text-[12px] font-semibold text-red-700 underline";
+            status.insertAdjacentElement("afterend", link);
         }
         return link;
     }
 
-    // Same slot the server-rendered form uses; created in the panel when the
-    // page has none (older markup).
-    function numberFormSlot(button) {
-        let slot = document.getElementById("tally-number-form-slot");
-        if (slot) return slot;
-        const panel = button.closest("#tally-panel") || document.getElementById("tally-panel");
-        if (!panel) return null;
-        slot = document.createElement("div");
-        slot.id = "tally-number-form-slot";
-        slot.setAttribute("data-hx-no-focus", "");
-        panel.appendChild(slot);
-        return slot;
-    }
-
-    function closeNumberSheet(sheet) {
-        if (window.tallyNumberSheet && window.tallyNumberSheet.close) {
-            window.tallyNumberSheet.close(sheet);
-        } else {
-            sheet.remove();
-        }
-    }
-
     function renderWarmNumberForm(button, snapshotRow) {
         const row = button.closest('[data-testid^="tally-row-"]');
-        const slot = row ? numberFormSlot(button) : null;
-        if (!slot || slot.querySelector("[data-offline-tally-number-form]")) return;
-        const typeId = String(snapshotRow.document_type_id);
-        const nameElement = row.querySelector('[data-testid^="tally-name-"]');
-        const sheet = document.createElement("dialog");
-        sheet.id = "tally-number-form-" + typeId;
-        sheet.setAttribute("open", "");
-        sheet.setAttribute("data-tally-number-sheet", "");
-        sheet.dataset.documentType = typeId;
-        sheet.setAttribute("aria-labelledby", "tally-number-title-" + typeId);
-        sheet.className =
-            "m-0 p-4 w-full max-w-none fixed inset-x-0 bottom-0 top-auto rounded-t-[16px] md:absolute md:inset-x-auto md:bottom-auto md:w-[360px] md:max-w-[360px] md:rounded-[12px] border border-subtle bg-surface text-ink shadow-xl backdrop:bg-black/40 md:backdrop:bg-transparent z-40";
-        const header = document.createElement("div");
-        header.className = "flex items-start justify-between gap-3 mb-3";
-        const title = document.createElement("h2");
-        title.id = "tally-number-title-" + typeId;
-        title.className = "text-[15px] font-bold text-ink";
-        title.textContent = (nameElement && nameElement.textContent.trim()) || defaultLabels.countContact;
-        const closeButton = document.createElement("button");
-        closeButton.type = "button";
-        closeButton.setAttribute("data-tally-number-close", "");
-        closeButton.setAttribute("aria-label", defaultLabels.close);
-        closeButton.className =
-            "md:hidden inline-flex items-center justify-center min-h-[44px] min-w-[44px] -mt-2 -mr-2 rounded-md text-ink-soft";
-        closeButton.textContent = "×";
-        header.appendChild(title);
-        header.appendChild(closeButton);
-        sheet.appendChild(header);
+        if (!row || row.querySelector("[data-offline-tally-number-form]")) return;
         const form = document.createElement("form");
         form.setAttribute("data-offline-tally-number-form", "");
         form.dataset.documentType = snapshotRow.document_type_id;
@@ -367,7 +304,7 @@
             : "all";
         form.dataset.tallyWindowStart = warmTallySnapshot.window_start || "";
         form.dataset.tallyWindowEnd = warmTallySnapshot.window_end || "";
-        form.className = "flex flex-col gap-3";
+        form.className = "basis-full flex flex-wrap items-end gap-2 pt-2";
         (snapshotRow.fields || []).forEach(function (field) {
             const label = document.createElement("label");
             label.className = "text-[12px] font-semibold text-ink-soft";
@@ -381,25 +318,16 @@
             input.name = field.slug;
             if (field.min_value !== null && field.min_value !== undefined) input.min = String(field.min_value);
             if (field.max_value !== null && field.max_value !== undefined) input.max = String(field.max_value);
-            input.className = "rounded-md border border-subtle bg-surface px-2 py-1.5 text-[13px] w-28 min-h-[44px] md:min-h-0";
+            input.className = "rounded-md border border-subtle bg-surface px-2 py-1.5 text-[13px] w-28";
             label.appendChild(caption);
             label.appendChild(input);
             form.appendChild(label);
         });
-        const actions = document.createElement("div");
-        actions.className = "flex items-center justify-end gap-2";
-        const cancel = document.createElement("button");
-        cancel.type = "button";
-        cancel.setAttribute("data-tally-number-close", "");
-        cancel.className = "btn-secondary min-h-[44px] md:min-h-[36px] px-3 rounded-md text-[13px] font-semibold";
-        cancel.textContent = defaultLabels.cancel;
         const submit = document.createElement("button");
         submit.type = "submit";
-        submit.className = "btn-primary min-h-[44px] md:min-h-[36px] px-3 rounded-md text-[13px] font-semibold";
+        submit.className = "btn-primary min-h-[44px] px-3 rounded-md text-[13px] font-semibold";
         submit.textContent = defaultLabels.countContact;
-        actions.appendChild(cancel);
-        actions.appendChild(submit);
-        form.appendChild(actions);
+        form.appendChild(submit);
         form.addEventListener("submit", async function (event) {
             event.preventDefault();
             submit.disabled = true;
@@ -408,7 +336,6 @@
                 if (!response.ok) throw new Error("TallyHTTP" + response.status);
                 form.reset();
                 notifyZeitstromChanged(response);
-                closeNumberSheet(sheet);
                 const useSnapshot = await revalidateFacilitySnapshot();
                 await refreshOnlinePanel({ useSnapshot: useSnapshot });
             } catch (_error) {
@@ -416,7 +343,7 @@
                 if (!message) {
                     message = document.createElement("p");
                     message.setAttribute("data-offline-tally-form-error", "");
-                    message.className = "text-[12px] text-red-700";
+                    message.className = "basis-full text-[12px] text-red-700";
                     form.appendChild(message);
                 }
                 message.textContent = defaultLabels.submitError;
@@ -424,14 +351,9 @@
                 submit.disabled = false;
             }
         });
-        sheet.appendChild(form);
-        slot.replaceChildren(sheet);
-        if (window.tallyNumberSheet && window.tallyNumberSheet.open) {
-            window.tallyNumberSheet.open(sheet, button);
-        } else {
-            const first = form.querySelector("input");
-            if (first) first.focus();
-        }
+        row.appendChild(form);
+        const first = form.querySelector("input");
+        if (first) first.focus();
     }
 
     // Refs #2626: unclear local state. One notice per panel (role=alert so the
@@ -700,67 +622,6 @@
     // derselben Quelle gesetzt. Lokal erzeugte Formulare bleiben per-submit.
     document.addEventListener("htmx:configRequest", syncOfflineTallyIdempotencyKey);
     document.addEventListener("htmx:afterRequest", rotateQueuedOfflineTallyIdempotencyKey);
-
-    // #1938/#2653: the full page submits natively online (POST/redirect). Offline
-    // a native POST would leave the page for the worker's queue notice, and a
-    // second submit could reuse the server-rendered key, so the second contact
-    // would vanish in the replay deduplication. Offline the form is therefore
-    // sent in place: the queue notice lands in the flash area and the key is
-    // rotated per queue ACK. Any other answer is left to the browser.
-    function showWorkerNotice(html) {
-        const current = document.getElementById("flash-messages");
-        if (!current) return;
-        const template = document.createElement("template");
-        template.innerHTML = html;
-        const incoming = template.content.querySelector("#flash-messages");
-        current.replaceChildren(...(incoming ? incoming.childNodes : template.content.childNodes));
-    }
-
-    async function submitFullPageFormOffline(form) {
-        const input = form.querySelector('input[name="idempotency_key"]');
-        const key = input && input.value ? input.value : newIdempotencyKey();
-        if (input) input.value = key;
-        const csrfInput = form.querySelector('input[name="csrfmiddlewaretoken"]');
-        const headers = {
-            "Content-Type": "application/x-www-form-urlencoded",
-            "X-Idempotency-Key": key,
-            Accept: "text/html",
-        };
-        const csrf = (csrfInput && csrfInput.value) || csrfToken();
-        if (csrf) headers["X-CSRFToken"] = csrf;
-        const button = form.querySelector('button[type="submit"]');
-        if (button) button.disabled = true;
-        try {
-            const response = await fetch(new URL(form.getAttribute("action") || TALLY_URL, window.location.href), {
-                method: "POST",
-                credentials: "same-origin",
-                headers: headers,
-                body: new URLSearchParams(new FormData(form)).toString(),
-            });
-            if (response.headers.get("HX-Retarget") === "#flash-messages") {
-                if (response.headers.get(OFFLINE_QUEUED_HEADER) === "1" && input) input.value = newIdempotencyKey();
-                showWorkerNotice(await response.text());
-                return;
-            }
-            if (response.redirected) {
-                window.location.assign(response.url);
-                return;
-            }
-        } catch (_error) {
-            // Fall through: the browser submits the same key, the server deduplicates.
-        } finally {
-            if (button) button.disabled = false;
-        }
-        HTMLFormElement.prototype.submit.call(form);
-    }
-
-    document.addEventListener("submit", function (event) {
-        const form = event.target;
-        if (!form || !form.matches || !form.matches("form[data-offline-tally-form][data-tally-page-form]")) return;
-        if (navigator.onLine !== false) return;
-        event.preventDefault();
-        submitFullPageFormOffline(form);
-    });
 
     function htmxNumberButton(event) {
         const detail = (event && event.detail) || {};

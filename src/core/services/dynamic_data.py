@@ -572,8 +572,6 @@ def _display_entry(
     """
     from core.services.file_vault import safe_decrypt
 
-    if ft is not None and not ft.show_in_read_views:
-        return None
     if not user_can_see_field(user, doc_sensitivity, field_sensitivity):
         entry = {
             "label": label,
@@ -610,11 +608,41 @@ def _display_entry(
     return entry
 
 
+def group_display_fields(assignments, entries_by_slug) -> list[dict[str, Any]]:
+    """Keep configured groups and runs of free fields in their block order (#2909).
+
+    Reuse already filtered/formatted entries; never resolve values or labels a
+    second time. Empty groups (including unresolved file fields) stay absent.
+    """
+    blocks: list[dict[str, Any]] = []
+    groups = {}
+    for assignment in assignments:
+        entry = entries_by_slug.get(assignment.field_template.slug)
+        if entry is None:
+            continue
+        group = assignment.field_group
+        if group is not None:
+            block = groups.get(group.pk)
+            if block is None:
+                block = {"group": group, "fields": []}
+                groups[group.pk] = block
+                blocks.append(block)
+        elif blocks and blocks[-1]["group"] is None:
+            block = blocks[-1]
+        else:
+            block = {"group": None, "fields": []}
+            blocks.append(block)
+        block["fields"].append(entry)
+    return blocks
+
+
 def build_dynamic_fields_display(
     document_type: DocumentType,
     data_json: Mapping[str, Any] | None,
     user: Any,
     owner: Any = None,
+    *,
+    grouped: bool = False,
 ) -> list[dict[str, Any]]:
     """Read-only Anzeige-Dicts der dynamischen Felder (M2 P7, Refs #1058).
 
@@ -645,13 +673,23 @@ def build_dynamic_fields_display(
     eine Iteration über das Dict ergäbe eine für Benutzer willkürliche
     Reihenfolge. Slugs ohne Feld am aktuellen Typ (Bestandsreste vor der
     Whitelist) werden dabei nicht angezeigt.
+
+    ``grouped=True`` liefert statt der flachen Liste Blöcke mit ``group`` und
+    ``fields``; Aufbereitung und Sichtbarkeitsprüfung bleiben identisch.
     """
+    # Detail views need the same configured groups as the editor. The flat
+    # contract remains available for existing consumers, without extra queries.
+    assignments = list(block_ordered_dtf_queryset(document_type)) if grouped else []
     values = data_json or {}
     doc_sensitivity = document_type.sensitivity
-    field_templates = build_field_template_lookup(document_type, ordered=True)
+    field_templates = (
+        {assignment.field_template.slug: assignment.field_template for assignment in assignments}
+        if grouped
+        else build_field_template_lookup(document_type, ordered=True)
+    )
     attachments_by_pk, predecessor_index = owner_attachment_index(owner)
 
-    entries: list[dict[str, Any]] = []
+    entries: dict[str, dict[str, Any]] = {}
     for slug, ft in field_templates.items():
         if slug not in values:
             continue
@@ -667,8 +705,8 @@ def build_dynamic_fields_display(
             predecessor_index=predecessor_index,
         )
         if entry is not None:
-            entries.append(entry)
-    return entries
+            entries[slug] = entry
+    return group_display_fields(assignments, entries) if grouped else list(entries.values())
 
 
 def build_orphan_fields_display(
@@ -749,6 +787,7 @@ def build_dynamic_data_context(
 
     * ``dynamic_document_type`` — ``DocumentType`` oder ``None`` (Gate),
     * ``dynamic_fields`` — Liste aus :func:`build_dynamic_fields_display`,
+    * ``dynamic_field_blocks`` — dieselben Felder mit ihren konfigurierten Gruppen,
     * ``dynamic_orphan_fields`` — Liste aus :func:`build_orphan_fields_display`
       (verwaiste Slugs, Refs #1725(a); leer, wenn keine existieren).
 
@@ -758,8 +797,10 @@ def build_dynamic_data_context(
     """
     if document_type is None or not user_can_see_document_type(user, document_type):
         return {"dynamic_document_type": None, "dynamic_fields": [], "dynamic_orphan_fields": []}
+    blocks = build_dynamic_fields_display(document_type, data_json, user, owner=owner, grouped=True)
     return {
         "dynamic_document_type": document_type,
-        "dynamic_fields": build_dynamic_fields_display(document_type, data_json, user, owner=owner),
+        "dynamic_fields": [field for block in blocks for field in block["fields"]],
+        "dynamic_field_blocks": blocks,
         "dynamic_orphan_fields": build_orphan_fields_display(document_type, data_json, user, owner=owner),
     }

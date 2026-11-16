@@ -41,7 +41,7 @@ from core.models import (
 )
 from tests._standard_text import text_path
 
-pytest_plugins = ["tests._skip_profile", "tests._stale_test_db"]
+pytest_plugins = ["tests._skip_profile"]
 
 
 def pytest_collection_modifyitems(items):
@@ -1184,56 +1184,3 @@ def midday_clock():
     fixed = local_midday()
     with mock.patch("django.utils.timezone.now", return_value=fixed):
         yield fixed
-
-
-@pytest.fixture
-def foreign_saved_filter(other_facility):
-    from core.models import User
-    from core.services.saved_list_filters import mutate_saved_filter
-
-    owner = User.objects.create_user(
-        username="foreign-filter-owner", role=User.Role.FACILITY_ADMIN, facility=other_facility
-    )
-    return mutate_saved_filter(
-        other_facility,
-        owner,
-        "events",
-        "create",
-        name="Foreign filter",
-        definition={"version": 1, "params": {}, "fields": []},
-    )
-
-
-@pytest.fixture
-def matrix_users(db, facility):
-    """Fünf Akteure analog Seed (Refs #867/#1053): confirm-Flag für admin+lead."""
-    from core.models import User
-
-    def make(username, role, fac, confirm=False):
-        # Kein Passwort nötig: force_login umgeht die Authentifizierung;
-        # create_user reicht can_confirm_deletion als Kwarg ans Model durch.
-        return User.objects.create_user(
-            username=username, role=role, facility=fac, is_staff=True, can_confirm_deletion=confirm
-        )
-
-    return {
-        "facility_admin": make("mx_admin", User.Role.FACILITY_ADMIN, facility, confirm=True),
-        "lead": make("mx_lead", User.Role.LEAD, facility, confirm=True),
-        "staff": make("mx_staff", User.Role.STAFF, facility),
-        "assistant": make("mx_assistant", User.Role.ASSISTANT, facility),
-        "super_admin": make("mx_super", User.Role.SUPER_ADMIN, None),
-    }
-
-
-@pytest.fixture
-def authz_saved_filter(facility, matrix_users):
-    from core.services.saved_list_filters import mutate_saved_filter
-
-    return mutate_saved_filter(
-        facility,
-        matrix_users["facility_admin"],
-        "events",
-        "create",
-        name="Matrix filter",
-        definition={"version": 1, "params": {}, "fields": []},
-    )

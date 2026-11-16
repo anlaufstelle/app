@@ -63,13 +63,20 @@ def cases_with_live_client():
 
 
 def get_case_or_none(facility, case_id):
-    """Return a facility-scoped case for a valid ID, or None for an unavailable selection.
+    """Lookup a case by PK scoped to *facility* (Refs #1813 T4).
 
-    Missing, invalid or foreign IDs and cases with deleted or inactive persons
-    return None. The ``cases_with_live_client`` filter is deliberate (Refs
-    #1777): deriving a person from ``?case=`` in ``EventCreateView`` must not
-    reveal foreign or revoked cases through an existence oracle. GET prefill
-    callers can thus ignore unavailable selections without raising a 404.
+    Analog zu :func:`core.services.client.main.get_client_or_none`: liefert
+    ``None`` statt eine Exception, wenn der Fall nicht existiert, die ID keine
+    gültige UUID ist, der Fall einer anderen Facility gehört, oder seine
+    Person widerrufen ist (Papierkorb/anonymisiert — ``cases_with_live_client``,
+    Refs #1777). Der Live-Client-Filter ist hier bewusst mit drin: ein Aufrufer,
+    der aus dieser Rückgabe eine Person ableitet (z. B. ``?case=``-Vorbelegung
+    in ``EventCreateView``), darf über einen fremden/widerrufenen Fall kein
+    Existenz-Orakel bekommen.
+
+    Gedacht für View-GET-Handler, die einen vorselektierten Fall aus der
+    URL/Query laden wollen, ohne bei fehlendem/ungültigem Parameter eine 404
+    zu werfen.
     """
     if not case_id:
         return None

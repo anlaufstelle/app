@@ -1,7 +1,5 @@
 """Das mobile „Mehr"-Menü als vollständige Zweitnavigation (Refs #1813, Konzept #1801 §5.2).
 
-Die Suche steht direkt im Kopf statt im Mehr-Menü.
-
 Mobil gibt es keine Sidebar: alles, was nicht einer der fünf Slots der
 Bottom-Bar ist, muss im „Mehr"-Menü stehen — sonst ist es auf dem Telefon
 schlicht nicht erreichbar. Genau zwei Dinge waren es bisher nicht: die
@@ -35,10 +33,11 @@ from core.models.workitem import DeletionRequest
 # Die Rahmen-Zeilen des Menüs, die keine Registry-Einträge sind (Konzept §5.2:
 # „… ┊ Profil · DE/EN · Abmelden"). Sie stehen hier als sprechende Kürzel, damit
 # die Erwartungstabelle unten wie die Konzept-Tabelle liest.
+SUCHE = "suche"  # Overlay-Button (kein href), deshalb kein Registry-Eintrag
 SPRACHE = "sprache"  # set_language-POST-Form
 ABMELDEN = "abmelden"  # logout-POST-Form
 PROFIL = "/account/"
-ZEITSTROM_HILFE = "/hilfe/zeitstrom/"
+HILFE = "/hilfe/"
 
 
 def _more_menu(content: str) -> str:
@@ -77,7 +76,9 @@ def _more_entries(content: str) -> list[str]:
     entries: list[str] = []
     for match in re.finditer(r"<(a|button|form)\b[^>]*>", menu):
         tag = match.group(0)
-        if match.group(1) == "a":
+        if 'data-testid="mobile-nav-search"' in tag:
+            entries.append(SUCHE)
+        elif match.group(1) == "a":
             href = re.search(r'href="([^"]+)"', tag)
             assert href, f"Menü-Link ohne href: {tag}"
             entries.append(href.group(1))
@@ -97,21 +98,23 @@ def _render(client, user, url_name: str = "core:zeitstrom") -> str:
 class TestMoreMenuPerRole:
     """Konzept §5.2 — die Ziel-Liste, Zeile für Zeile, je Rolle."""
 
-    # Refs #2689
-    # The free-text review is a privacy-hub tab, not a menu row; exact ordering stays pinned.
+    # Refs #918
+    # Facility roles gain the review entry; exact ordering stays pinned.
     def test_assistant(self, client, assistant_user):
         """Assistants see contacts before files in the complete mobile menu."""
         entries = _more_entries(_render(client, assistant_user))
-        assert entries == ["/events/", "/attachments/", ZEITSTROM_HILFE, PROFIL, SPRACHE, ABMELDEN]
+        assert entries == [SUCHE, "/events/", "/attachments/", "/free-text-review/", HILFE, PROFIL, SPRACHE, ABMELDEN]
 
     def test_staff(self, client, staff_user):
         """Staff see contacts before cases; privacy needs an own pending request."""
         entries = _more_entries(_render(client, staff_user))
         assert entries == [
+            SUCHE,
             "/events/",
             "/cases/",
             "/attachments/",
-            ZEITSTROM_HILFE,
+            "/free-text-review/",
+            HILFE,
             PROFIL,
             SPRACHE,
             ABMELDEN,
@@ -129,11 +132,13 @@ class TestMoreMenuPerRole:
         )
         entries = _more_entries(_render(client, staff_user))
         assert entries == [
+            SUCHE,
             "/events/",
             "/cases/",
             "/attachments/",
+            "/free-text-review/",
             "/datenschutz/",
-            ZEITSTROM_HILFE,
+            HILFE,
             PROFIL,
             SPRACHE,
             ABMELDEN,
@@ -143,13 +148,15 @@ class TestMoreMenuPerRole:
         """Leads see the dashboard, contacts and statistics in the complete menu."""
         entries = _more_entries(_render(client, lead_user))
         assert entries == [
+            SUCHE,
             "/start/",
             "/events/",
             "/cases/",
             "/attachments/",
+            "/free-text-review/",
             "/statistics/",
             "/datenschutz/",
-            ZEITSTROM_HILFE,
+            HILFE,
             PROFIL,
             SPRACHE,
             ABMELDEN,
@@ -162,13 +169,15 @@ class TestMoreMenuPerRole:
         """
         entries = _more_entries(_render(client, admin_user))
         assert entries == [
+            SUCHE,
             "/events/",
             "/cases/",
             "/attachments/",
+            "/free-text-review/",
             "/statistics/",
             "/datenschutz/",
             "/verwaltung/",
-            ZEITSTROM_HILFE,
+            HILFE,
             PROFIL,
             SPRACHE,
             ABMELDEN,
@@ -181,7 +190,7 @@ class TestMoreMenuPerRole:
         anzubieten — und beide Marker gleichzeitig leuchten zu lassen.
         """
         entries = _more_entries(_render(client, super_admin_user, "core:system_dashboard"))
-        assert entries == ["/admin-mgmt/", "/hilfe/system/", PROFIL, SPRACHE, ABMELDEN]
+        assert entries == ["/admin-mgmt/", HILFE, PROFIL, SPRACHE, ABMELDEN]
 
 
 @pytest.mark.django_db

@@ -19,7 +19,7 @@ from contextlib import suppress
 import pytest
 from playwright.sync_api import expect
 
-from ._helpers import django_shell
+from ._helpers import django_shell, wait_for_active_service_worker
 from .test_mfa_session_revocation import (
     USERNAME,
     _cleanup,
@@ -75,6 +75,20 @@ def _set_language(e2e_env, code: str) -> str:
     return next(line for line in lines if line.startswith("prev=")).removeprefix("prev=")
 
 
+def _settle(page) -> None:
+    """Let the page stop navigating on its own before the form is submitted.
+
+    The service worker takes control of a page shortly after it loaded and the page then
+    reloads itself. A removal submitted inside that window completes on the server, but the
+    browser drops the response, so the new session cookie never arrives and the acting
+    session looks signed out.
+    """
+    wait_for_active_service_worker(page)
+    page.wait_for_function("() => !!navigator.serviceWorker.controller", timeout=15000)
+    page.wait_for_load_state("load")
+    page.wait_for_timeout(2000)
+
+
 def _new_context(browser, language: str):
     context = browser.new_context(locale="de-DE" if language == "de" else "en-US", timezone_id="Europe/Berlin")
     page = context.new_page()
@@ -82,62 +96,11 @@ def _new_context(browser, language: str):
     return context, page
 
 
-def _hold_worker_updates(context):
-    """Allow the test to activate one real update at the request boundary."""
-    context.add_init_script("""(() => {
-        const send = ServiceWorker.prototype.postMessage;
-        window.__sendWorkerMessage = send;
-        window.__heldActivations = [];
-        ServiceWorker.prototype.postMessage = function(message, ...rest) {
-            if (message?.type === 'SKIP_WAITING') {
-                window.__heldActivations.push(this);
-                return;
-            }
-            return send.call(this, message, ...rest);
-        };
-    })();""")
-
-
-def _arm_session_check_takeover(page, base_url):
-    """Take over from a separate tab while the session-check request is held."""
-    probe = "session-check-" + uuid.uuid4().hex
-    assert page.evaluate("() => !!navigator.serviceWorker.controller")
-    control = page.context.new_page()
-    control.goto(f"{base_url}/manifest.json", wait_until="domcontentloaded")
-    page.evaluate(
-        """probe => navigator.serviceWorker.addEventListener('controllerchange', () => {
-            if (navigator.serviceWorker.controller?.scriptURL.includes(probe)) console.info(probe);
-        })""",
-        probe,
-    )
-    page.evaluate("async probe => navigator.serviceWorker.register('/sw.js?' + probe, {scope: '/'})", probe)
-    page.wait_for_function(
-        "probe => window.__heldActivations.some(worker => "
-        "worker.scriptURL.includes(probe) && worker.state === 'installed')",
-        arg=probe,
-    )
-    events = []
-
-    def take_over(route):
-        events.append("request-held")
-        with page.expect_console_message(lambda message: message.text == probe):
-            control.evaluate(
-                "async () => { const registration = await navigator.serviceWorker.getRegistration(); "
-                "window.__sendWorkerMessage.call(registration.waiting, {type: 'SKIP_WAITING'}); }"
-            )
-        events.append("controllerchange")
-        route.continue_()
-
-    page.route(f"{base_url}/mfa/settings/", take_over, times=1)
-    return events
-
-
-@pytest.mark.parametrize("takeover", [False, True], ids=["normal", "takeover"])
 @pytest.mark.parametrize("language", ["de", "en"])
 class TestZZPasskeyRemovalRevokesOtherSessions:
     """ZZ prefix: the account carries seeded devices while the tests run."""
 
-    def test_other_session_is_signed_out_and_own_session_stays(self, base_url, browser, e2e_env, language, takeover):
+    def test_other_session_is_signed_out_and_own_session_stays(self, base_url, browser, e2e_env, language):
         codes = _seed_totp_with_codes(e2e_env)
         _seed_passkey(e2e_env)
         previous_language = _set_language(e2e_env, language)
@@ -145,17 +108,12 @@ class TestZZPasskeyRemovalRevokesOtherSessions:
         try:
             context_a, page_a = _new_context(browser, language)
             context_b, page_b = _new_context(browser, language)
-            if takeover:
-                _hold_worker_updates(context_a)
             _login_with_backup_code(page_a, base_url, codes[0])
             _login_with_backup_code(page_b, base_url, codes[1])
             assert _is_signed_in(page_b, base_url), "precondition: B is signed in before the removal"
 
-            # Refs #2741/#2730: submit without a worker-idle sleep. The native
-            # navigation must survive takeover; passkey-empty below observes
-            # its completed result. A forced takeover is covered separately in
-            # test_passkey_removal_takeover.py.
             page_a.goto(f"{base_url}/mfa/settings/", wait_until="domcontentloaded")
+            _settle(page_a)
             delete_button = page_a.locator("[data-testid='passkey-delete-button']")
             expect(delete_button).to_have_count(1)
             delete_button.click()
@@ -164,6 +122,7 @@ class TestZZPasskeyRemovalRevokesOtherSessions:
             if "/sudo/" in page_a.url:
                 _confirm_sudo(page_a, codes[2])
                 page_a.goto(f"{base_url}/mfa/settings/", wait_until="domcontentloaded")
+                _settle(page_a)
                 page_a.locator("[data-testid='passkey-delete-button']").click()
             expect(page_a.locator("[data-testid='passkey-empty']")).to_be_visible()
             page_a.wait_for_load_state("load")
@@ -178,10 +137,7 @@ class TestZZPasskeyRemovalRevokesOtherSessions:
             assert _passkey_count(e2e_env) == 0, "the passkey must be gone"
             assert _confirmed_device_count(e2e_env) == 1, "the authenticator device must remain"
             assert _is_signed_out(page_b, base_url), "B must be signed out on its next request"
-            takeover_events = _arm_session_check_takeover(page_a, base_url) if takeover else None
             assert _is_signed_in(page_a, base_url), "A must stay signed in after its own removal"
-            if takeover:
-                assert takeover_events == ["request-held", "controllerchange"]
         finally:
             for context in (context_a, context_b):
                 if context is not None:

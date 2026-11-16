@@ -1,0 +1,37 @@
+{% load i18n core_tags %}
+
+    <dl class="space-y-2.5">
+        {% for field in fields %}
+        <div>
+            <dt class="text-[12px] text-ink-muted">{{ field.label }}</dt>
+            {% if field.is_file %}
+            <dd class="text-[13px] text-ink-soft">
+                <ul class="space-y-1" data-testid="dynamic-attachment-list">
+                    {% for entry in field.entries %}
+                    <li class="flex flex-wrap items-center gap-2" data-attachment-id="{{ entry.attachment_id }}">
+                        <a href="{{ entry.download_url }}" class="text-accent hover:text-accent hover:underline">{{ entry.original_filename }}</a>
+                        <span class="text-[12px] text-ink-muted">({{ entry.file_size_display }})</span>
+                        {% if entry.prior_versions %}
+                        <details data-testid="dynamic-attachment-prior-versions">
+                            <summary class="text-[12px] text-ink-muted cursor-pointer hover:text-ink-soft">{% blocktrans count count=entry.prior_versions|length %}{{ count }} Vorversion{% plural %}{{ count }} Vorversionen{% endblocktrans %}</summary>
+                            <ul class="mt-1 ml-4 space-y-1 text-[12px]">
+                                {% for prev in entry.prior_versions %}
+                                <li class="flex items-center gap-2">
+                                    <a href="{{ prev.download_url }}" class="text-accent hover:text-accent hover:underline">{{ prev.original_filename }}</a>
+                                    <span class="text-ink-muted">({{ prev.file_size_display }})</span>
+                                </li>
+                                {% endfor %}
+                            </ul>
+                        </details>
+                        {% endif %}
+                        {% include "core/attachments/partials/_purge_link.html" %}
+                    </li>
+                    {% endfor %}
+                </ul>
+            </dd>
+            {% else %}
+            <dd class="text-[13px] {% if field.restricted %}text-ink-muted italic{% else %}text-ink-soft{% endif %} {% if field.is_sensitive %}font-semibold{% endif %} whitespace-pre-wrap">{{ field.value|display_dynamic_value }}</dd>
+            {% endif %}
+        </div>
+        {% endfor %}
+    </dl>

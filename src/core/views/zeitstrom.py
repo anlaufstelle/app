@@ -11,7 +11,7 @@ from django.conf import settings
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import connection, transaction
 from django.http import HttpResponse, HttpResponseNotAllowed, JsonResponse
-from django.shortcuts import redirect, render
+from django.shortcuts import render
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.cache import patch_vary_headers
@@ -36,24 +36,19 @@ from core.services.case.handover_note import (
     note_revision,
     save_note,
 )
-from core.services.dashboard import build_focus_box
+from core.services.dashboard import build_focus_box, staff_dashboard_context
 from core.services.events import (
     build_feed_items,
     build_tally_summary,
     current_tally_context,
     enrich_events_with_preview,
 )
-from core.services.system import can_filter_active_bans, get_active_bans
-from core.services.system.ban_details import (
-    hide_ban_details,
-    resolve_ban_details,
-    show_ban_details,
-)
-from core.services.zeitstrom_display import format_shift_window
+from core.services.events.list_filters import event_list_params_from_zeitstrom
+from core.services.system import get_active_bans
 from core.services.zeitstrom_filters import ZEITSTROM_FILTER_KEYS, resolve_zeitstrom_state
-from core.services.zeitstrom_kpis import build_zeitstrom_kpis
 from core.services.zeitstrom_watch import (
     WATCH_COMPONENTS,
+    build_current_shift_summary,
     build_zeitstrom_component_validator,
     build_zeitstrom_page_scope,
     build_zeitstrom_tally_topology_validator,
@@ -62,7 +57,6 @@ from core.services.zeitstrom_watch import (
 )
 from core.utils.ratelimit import ratelimit
 from core.views.mixins import AssistantOrAboveRequiredMixin, StaffRequiredMixin
-from core.views.utils import safe_redirect_path
 
 ZEITSTROM_FILTER_TRANSITION_HEADER = "X-Zeitstrom-Filter-Transition"
 ZEITSTROM_VALIDATORS_HEADER = "X-Zeitstrom-Validators"
@@ -73,208 +67,12 @@ ZEITSTROM_PREVIOUS_STATE_HEADER = "X-Zeitstrom-Previous-State"
 _SHIFT_UNRESOLVED = _("Die Schicht konnte nicht bestimmt werden. Bitte die Seite neu laden.")
 
 
-def _kpi_context(facility, user, state, *, tally_summary, active_bans, today=None):
-    """KPI row of the feed mode; the handover shows its full summary instead."""
-    if state.is_handover:
-        return {"kpis": None}
-    kpis = build_zeitstrom_kpis(facility, user, state, tally_summary=tally_summary, today=today)
-    kpis["bans_count"] = len(active_bans)
-    kpis["contacts_url"] = reverse(nav.CONTACTS.url_name) if nav.is_visible(nav.CONTACTS, user) else None
-    return {"kpis": kpis}
-
-
-def _ban_details_context(facility, user, state, active_bans):
-    """Stored hide choice for the ban details; ``None`` where the details are always shown.
-
-    The handover has no figure to show them again, but it still sees the list: a
-    change it observes ends an earlier choice like anywhere else. The choice sits on
-    the user row, so resolving it costs no query unless an outdated choice has to be
-    dropped.
-    """
-    resolved = resolve_ban_details(user, facility, active_bans)
+def _contacts_navigation_context(user, state):
+    """Render the same contacts destination on full pages and feed refreshes."""
     return {
-        "ban_details": None if state.is_handover else resolved,
-        "can_filter_active_bans": can_filter_active_bans(facility, user),
+        "contacts_navigation": nav.CONTACTS if nav.is_visible(nav.CONTACTS, user) else None,
+        "contacts_list_params": urlencode(event_list_params_from_zeitstrom(state)),
     }
-
-
-#: Feed type pills (design: als-screens.jsx filter pills).
-_FEED_FILTER_OPTIONS = (
-    ("", _("Alle")),
-    ("events", _("Kontakte")),
-    ("activities", _("Aktivitäten")),
-    ("workitems", _("Aufgaben")),
-    ("bans", _("Hausverbote")),
-)
-
-
-class HandoverSummaries:
-    """Request-scoped reuse of ``build_handover_summary`` (Refs #1997).
-
-    Each distinct handover shift is built once; the key carries every shift
-    attribute the summary reads, so two different shifts never share a result.
-    One instance lives for one request only.
-    """
-
-    def __init__(self, facility, user):
-        self._facility = facility
-        self._user = user
-        self._built = {}
-
-    @staticmethod
-    def _shift_key(time_filter):
-        if time_filter is None:
-            return None
-        return (time_filter.pk, time_filter.label, time_filter.start_time, time_filter.end_time)
-
-    def __call__(self, target_date, time_filter):
-        key = (target_date, self._shift_key(time_filter))
-        if key not in self._built:
-            self._built[key] = build_handover_summary(self._facility, target_date, time_filter, self._user)
-        return self._built[key]
-
-
-def _feed_context(facility, user, state):
-    """Feed cards with previews for the resolved date, shift and filters."""
-    feed_items = build_feed_items(
-        facility,
-        state.target_date,
-        state.feed_type,
-        time_filter=state.time_filter,
-        user=user,
-        # The document-type filter (from Timeline) runs in the query, before
-        # the feed cap.
-        document_type_id=state.doc_type_id or None,
-    )
-    enrich_events_with_preview(feed_items, user)
-    return {"feed_items": feed_items}
-
-
-def _selection_url(state, day, *, shift=None, keep_shift=True):
-    """Query string for the same view on *day* (and optionally another shift)."""
-    params = {"date": day.isoformat()}
-    if state.is_handover:
-        params["view"] = "uebergabe"
-    else:
-        if state.feed_type:
-            params["type"] = state.feed_type
-        if state.doc_type_id:
-            params["doc_type"] = state.doc_type_id
-    if shift is not None:
-        params["time_filter"] = shift
-    elif keep_shift:
-        params["time_filter"] = state.time_filter_id
-    return "?" + urlencode(params)
-
-
-def _selection_context(state, *, today):
-    """Header facts shared by the full page and the feed refresh.
-
-    The header is the only place that names the selected date and shift. When
-    the selection is not the running shift, a hint line says so and links back.
-    """
-    live_filter = state.live_context.time_filter
-    in_feed = not state.is_handover
-    selection_is_live = in_feed and state.is_live_tally_context
-    hint = None
-    if in_feed and not selection_is_live:
-        hint = {
-            "shift_label": state.time_filter.label if state.time_filter is not None else "",
-            "has_live_shift": live_filter is not None,
-        }
-    prev_day = state.target_date - timedelta(days=1)
-    next_day = state.target_date + timedelta(days=1)
-    return {
-        "prev_url": _selection_url(state, prev_day),
-        "next_url": _selection_url(state, next_day) if next_day <= today else None,
-        "today_url": ("?view=uebergabe" if state.is_handover else reverse("core:zeitstrom")),
-        "shift_urls": {
-            "all": _selection_url(state, state.target_date, shift="all"),
-            **{item.pk: _selection_url(state, state.target_date, shift=str(item.pk)) for item in state.time_filters},
-        },
-        "live_time_filter": live_filter,
-        "live_shift_date": state.live_context.shift_date,
-        "selection_is_live": selection_is_live,
-        "selection_hint": hint,
-    }
-
-
-def _filter_context(facility, user, state, *, today):
-    """Date navigation, shift and type filters, and the document-type choices."""
-    from core.services.compliance import allowed_sensitivities_for_user
-
-    document_types = (
-        DocumentType.objects.for_facility(facility)
-        .filter(
-            is_active=True,
-            # M2 (Refs #1058): event types only; client and case types do not
-            # belong in the event filter dropdown (decision E21).
-            entity_type=DocumentType.EntityType.EVENT,
-            sensitivity__in=allowed_sensitivities_for_user(user),
-        )
-        .order_by("name")
-    )
-    return {
-        **_selection_context(state, today=today),
-        "time_filters": state.time_filters,
-        "selected_filter": state.time_filter,
-        "selected_filter_id": state.time_filter_id,
-        "target_date": state.target_date,
-        "prev_date": state.target_date - timedelta(days=1),
-        "next_date": state.target_date + timedelta(days=1),
-        "today": today,
-        "selected_type": state.feed_type,
-        "filter_options": list(_FEED_FILTER_OPTIONS),
-        "document_types": document_types,
-        "selected_doc_type": state.doc_type_id or "",
-        "events_partial_url": "core:zeitstrom_feed_partial",
-        "zeitstrom_filter_state": state.params,
-    }
-
-
-def _sidebar_context(facility, user):
-    """Team focus box and active house bans."""
-    return {
-        # Team focus box (Refs #1128): open and running tasks grouped by
-        # urgency instead of a flat top-5 list.
-        "focus_box": build_focus_box(facility),
-        "active_bans": get_active_bans(facility, user=user),
-    }
-
-
-def _handover_context(facility, user, state, summaries, *, now):
-    """Handover mode only: the shift summary and the notes (Refs #1124).
-
-    The feed builds no summary; its figures come from the KPI row.
-    """
-    selected_filter = state.time_filter
-    context = {}
-    if not state.is_handover:
-        return context
-    # Refs #2042: the manual shift note sits at the top of the handover, for
-    # the displayed (latest completed) shift and the running one; ``None``
-    # for roles without read access. The form carries the displayed
-    # coordinates as hidden fields so the HTMX swap after saving shows the
-    # same handover as the previous GET (#2042).
-    displayed_shift = Shift(state.target_date, selected_filter)
-    context.update(
-        {
-            "uebergabe_mode": True,
-            "uebergabe_summary": summaries(state.target_date, selected_filter),
-            "handover_notes": build_handover_note_context(facility, user, displayed_shift, now=now),
-            "handover_note_display": displayed_shift,
-        }
-    )
-    return context
-
-
-def _tally_context(facility, user, state):
-    """Live tally panel; the costly summary is built only when the panel is shown."""
-    show_tally_panel = state.is_live_tally_context
-    tally_summary = build_tally_summary(facility, user, context=state.live_context) if show_tally_panel else None
-    if tally_summary is not None:
-        tally_summary["window_text"] = format_shift_window(tally_summary["window_start"], tally_summary["window_end"])
-    return {"show_tally_panel": show_tally_panel, "tally_summary": tally_summary}
 
 
 class ZeitstromView(AssistantOrAboveRequiredMixin, TemplateView):
@@ -291,43 +89,165 @@ class ZeitstromView(AssistantOrAboveRequiredMixin, TemplateView):
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
         facility = self.request.current_facility
-        user = self.request.user
-        # One instant and one resolved state for every context part.
         today = timezone.localdate()
         now = timezone.localtime()
+        live_context = current_tally_context(facility)
         state = resolve_zeitstrom_state(
             self.request.GET,
             facility,
             today=today,
             now=now,
-            live_context=current_tally_context(facility),
+            live_context=live_context,
         )
-        summaries = HandoverSummaries(facility, user)
+        target_date = state.target_date
+        feed_type = state.feed_type
+        live_context = state.live_context
+        time_filters = state.time_filters
+        selected_filter = state.time_filter
+        selected_filter_id = state.time_filter_id
 
-        context.update(_feed_context(facility, user, state))
-        context.update(_filter_context(facility, user, state, today=today))
-        context.update(_sidebar_context(facility, user))
-        context.update(_ban_details_context(facility, user, state, context["active_bans"]))
-        context.update(_handover_context(facility, user, state, summaries, now=now))
-        context.update(_tally_context(facility, user, state))
-        context.update(
-            _kpi_context(
-                facility,
-                user,
-                state,
-                tally_summary=context["tally_summary"],
-                active_bans=context["active_bans"],
-                today=today,
+        # Build feed items
+        feed_items = build_feed_items(
+            facility,
+            target_date,
+            feed_type,
+            time_filter=selected_filter,
+            user=self.request.user,
+        )
+        enrich_events_with_preview(feed_items, self.request.user)
+
+        # Document type filter (from Timeline)
+        doc_type_id = state.doc_type_id
+        if doc_type_id:
+            feed_items = [
+                item
+                for item in feed_items
+                if item["type"] != "event" or str(item["object"].document_type_id) == doc_type_id
+            ]
+
+        from core.services.compliance import allowed_sensitivities_for_user
+
+        document_types = (
+            DocumentType.objects.for_facility(facility)
+            .filter(
+                is_active=True,
+                # M2 (Refs #1058): nur event-Typen — client-/case-Typen gehoeren
+                # nicht in den Event-Filter-Dropdown (Entscheid E21).
+                entity_type=DocumentType.EntityType.EVENT,
+                sensitivity__in=allowed_sensitivities_for_user(self.request.user),
             )
+            .order_by("name")
         )
 
-        # URLs and watch validators stay at the HTTP boundary.
-        context["tally_next"] = f"{self.request.path}?{urlencode(state.params)}"
+        # Sidebar: Team-Fokusbox für Handlungsbedarf (Refs #1128).
+        # Gruppiert offene/laufende Aufgaben der Einrichtung nach Druckstufe
+        # (überfällig, heute, dringend/wichtig, in Bearbeitung) statt einer
+        # flachen Top-5-Liste; select_related deckt client/assigned_to für die
+        # Zeilen-Partials ab.
+        focus_box = build_focus_box(facility)
+
+        # Handover summary (when a shift filter is active)
+        handover_summary = None
+        if selected_filter:
+            handover_summary = build_handover_summary(facility, target_date, selected_filter, self.request.user)
+
+        # Dienst-Übersicht der aktuell *laufenden* Schicht (Refs #1138).
+        # Bewusst unabhängig von der Datums-/Schicht-Auswahl im Zeitstrom:
+        # Die Box bezieht sich immer auf den gerade laufenden Dienst, damit sie
+        # beim Durchklicken anderer Tage/Schichten nicht mitwechselt.
+        current_shift_summary = build_current_shift_summary(facility, self.request.user, state)
+
+        # Die teure Eignungs-/Count-Summary wird erst gebaut, wenn das Panel
+        # im finalen Kontext tatsächlich gerendert wird.
+        tally_summary = None
+        show_tally_panel = False
+
+        # Active bans (from Dashboard)
+        active_bans = get_active_bans(facility, user=self.request.user)
+
+        # Pills für die Type-Filter im Zeitstrom (Design: als-screens.jsx Filter-Pills)
+        filter_options = [
+            ("", _("Alle")),
+            ("events", _("Kontakte")),
+            ("activities", _("Aktivitäten")),
+            ("workitems", _("Aufgaben")),
+            ("bans", _("Hausverbote")),
+        ]
+        context.update(
+            {
+                "feed_items": feed_items,
+                "handover_summary": handover_summary,
+                "current_shift_summary": current_shift_summary,
+                "tally_summary": tally_summary,
+                "show_tally_panel": show_tally_panel,
+                "time_filters": time_filters,
+                "selected_filter": selected_filter,
+                "selected_filter_id": selected_filter_id,
+                "target_date": target_date,
+                "prev_date": target_date - timedelta(days=1),
+                "next_date": target_date + timedelta(days=1),
+                "today": today,
+                "selected_type": feed_type,
+                "filter_options": filter_options,
+                "document_types": document_types,
+                "selected_doc_type": doc_type_id or "",
+                "events_partial_url": "core:zeitstrom_feed_partial",
+                "focus_box": focus_box,
+                "active_bans": active_bans,
+                "zeitstrom_filter_state": state.params,
+                **_contacts_navigation_context(self.request.user, state),
+            }
+        )
+
+        # Rollen-Cockpit als Kopf der Start-Seite — nur Fachkraft/Assistenz
+        # (Leitung/Admin behalten /start/). Refs #1124.
+        if not self.request.user.is_lead_or_admin and not self.request.user.is_super_admin:
+            context["show_cockpit"] = True
+            context["cockpit"] = staff_dashboard_context(self.request.user, facility)
+
+        # Übergabe-Modus: Schicht-Zusammenfassung als Primärinhalt (Refs #1124).
+        if state.is_handover:
+            uebergabe_filter = selected_filter
+            context["uebergabe_mode"] = True
+            context["uebergabe_summary"] = build_handover_summary(
+                facility, target_date, uebergabe_filter, self.request.user
+            )
+            context["selected_filter"] = uebergabe_filter
+            context["selected_filter_id"] = str(uebergabe_filter.pk) if uebergabe_filter else "all"
+            context["zeitstrom_filter_state"] = state.params
+            # Refs #2042: die manuelle Schichtnotiz sitzt oben in der
+            # Uebergabe — zur angezeigten (zuletzt abgeschlossenen) Schicht
+            # und zur laufenden. ``None`` fuer Rollen ohne Leserecht.
+            angezeigte_schicht = Shift(target_date, uebergabe_filter)
+            context["handover_notes"] = build_handover_note_context(
+                facility,
+                self.request.user,
+                angezeigte_schicht,
+                now=now,
+            )
+            # Refs #2042 (E-04): das Formular fuehrt die ANZEIGE-Koordinaten
+            # als Hidden-Fields mit, damit der HTMX-Austausch nach dem
+            # Speichern dieselbe Uebergabe zeigt wie der vorherige GET.
+            context["handover_note_display"] = angezeigte_schicht
+        else:
+            show_tally_panel = state.is_live_tally_context
+            if show_tally_panel:
+                tally_summary = build_tally_summary(facility, self.request.user, context=live_context)
+            context["show_tally_panel"] = show_tally_panel
+            context["tally_summary"] = tally_summary
+
+        context["tally_next"] = f"{self.request.path}?{urlencode(context['zeitstrom_filter_state'])}"
         if context["tally_summary"] is not None:
-            self._add_tally_action_urls(context["tally_summary"], state.params, context["tally_next"])
-        context["zeitstrom_page_scope"] = build_zeitstrom_page_scope(user, facility)
+            self._add_tally_action_urls(
+                context["tally_summary"], context["zeitstrom_filter_state"], context["tally_next"]
+            )
+
+        context["zeitstrom_page_scope"] = build_zeitstrom_page_scope(
+            self.request.user,
+            facility,
+        )
         context["zeitstrom_tally_topology"] = build_zeitstrom_tally_topology_validator(
-            user,
+            self.request.user,
             facility,
             state,
             tally_summary=context["tally_summary"],
@@ -768,13 +688,40 @@ class ZeitstromFeedPartialView(AssistantOrAboveRequiredMixin, ZeitstromWatchFoll
         context = super().get_context_data(**kwargs)
         facility = self.request.current_facility
         state = getattr(self, "_watch_state", None) or resolve_zeitstrom_state(self.request.GET, facility)
+        live_context = state.live_context
+        target_date = state.target_date
+        feed_type = state.feed_type
+        time_filter = state.time_filter
 
-        context.update(_feed_context(facility, self.request.user, state))
-        context.update(_tally_context(facility, self.request.user, state))
+        feed_items = build_feed_items(
+            facility,
+            target_date,
+            feed_type,
+            time_filter=time_filter,
+            user=self.request.user,
+        )
+        enrich_events_with_preview(feed_items, self.request.user)
+
+        # Document type filter
+        doc_type_id = state.doc_type_id
+        if doc_type_id:
+            feed_items = [
+                item
+                for item in feed_items
+                if item["type"] != "event" or str(item["object"].document_type_id) == doc_type_id
+            ]
+
+        context["feed_items"] = feed_items
+        show_tally_panel = state.is_live_tally_context
+        tally_summary = (
+            build_tally_summary(facility, self.request.user, context=live_context) if show_tally_panel else None
+        )
         filter_state = state.params
         tally_next = f"{reverse('core:zeitstrom')}?{urlencode(filter_state)}"
-        if context["tally_summary"] is not None:
-            ZeitstromView._add_tally_action_urls(context["tally_summary"], filter_state, tally_next)
+        if tally_summary is not None:
+            ZeitstromView._add_tally_action_urls(tally_summary, filter_state, tally_next)
+        context["tally_summary"] = tally_summary
+        context["show_tally_panel"] = show_tally_panel
         context["tally_filter_state"] = filter_state
         context["tally_next"] = tally_next
         # Beim durch eine Tally-Aktion ausgelösten Feed-Refresh darf #1910
@@ -783,24 +730,8 @@ class ZeitstromFeedPartialView(AssistantOrAboveRequiredMixin, ZeitstromWatchFoll
         # behalten den OOB-Mechanismus.
         context["tally_panel_oob"] = self.request.GET.get("feed_only") != "1"
         context["zeitstrom_filter_state"] = filter_state
-        context.update(_selection_context(state, today=timezone.localdate()))
-        context["selection_hint_oob"] = True
-        # The live watch refreshes the KPI row as its own component; every
-        # other feed request (shift change, filter change, own tally action)
-        # carries the row out-of-band so it never lags behind the feed.
-        if self.request.headers.get("X-Zeitstrom-Watch") != "1":
-            active_bans = get_active_bans(facility, user=self.request.user)
-            context.update(
-                _kpi_context(
-                    facility,
-                    self.request.user,
-                    state,
-                    tally_summary=context["tally_summary"],
-                    active_bans=active_bans,
-                )
-            )
-            context.update(_ban_details_context(facility, self.request.user, state, active_bans))
-            context["kpi_oob"] = context["kpis"] is not None
+        context.update(_contacts_navigation_context(self.request.user, state))
+        context["contacts_navigation_oob"] = True
         return context
 
 
@@ -893,33 +824,21 @@ class ZeitstromTallyCountsPartialView(AssistantOrAboveRequiredMixin, ZeitstromWa
 
 
 @method_decorator(require_http_methods(["GET", "HEAD", "OPTIONS"]), name="dispatch")
-class ZeitstromKpiPartialView(AssistantOrAboveRequiredMixin, ZeitstromWatchFollowupMixin, View):
-    """Authoritative KPI row as a Watch follow-up (feed mode only)."""
-
-    template_name = "core/zeitstrom/partials/kpi_slot.html"
-    watch_component = "kpi"
+class ZeitstromCurrentShiftPartialView(AssistantOrAboveRequiredMixin, ZeitstromWatchFollowupMixin, View):
+    template_name = "core/zeitstrom/partials/current_shift_slot.html"
+    watch_component = "current_shift"
 
     def get(self, request):
         with _consistent_watch_render():
-            facility = request.current_facility
-            state = resolve_zeitstrom_state(request.GET, facility)
-            if state.is_handover:
-                return self.render_watch_followup(request, "", {}, state, status=204)
-            tally_summary = (
-                build_tally_summary(facility, request.user, context=state.live_context)
-                if state.is_live_tally_context
-                else None
-            )
-            active_bans = get_active_bans(facility, user=request.user)
-            context = _kpi_context(
-                facility,
-                request.user,
-                state,
-                tally_summary=tally_summary,
-                active_bans=active_bans,
-            )
-            context.update(_ban_details_context(facility, request.user, state, active_bans))
-            return self.render_watch_followup(request, self.template_name, context, state, tally_summary=tally_summary)
+            state = resolve_zeitstrom_state(request.GET, request.current_facility)
+            context = {
+                "current_shift_summary": build_current_shift_summary(
+                    request.current_facility,
+                    request.user,
+                    state,
+                )
+            }
+            return self.render_watch_followup(request, self.template_name, context, state)
 
 
 @method_decorator(require_http_methods(["GET", "HEAD", "OPTIONS"]), name="dispatch")
@@ -950,38 +869,6 @@ class ZeitstromBansPartialView(AssistantOrAboveRequiredMixin, ZeitstromWatchFoll
 
     def get(self, request):
         with _consistent_watch_render():
-            facility = request.current_facility
-            state = resolve_zeitstrom_state(request.GET, facility)
-            active_bans = get_active_bans(facility, user=request.user)
-            context = {"active_bans": active_bans}
-            context.update(_ban_details_context(facility, request.user, state, active_bans))
+            state = resolve_zeitstrom_state(request.GET, request.current_facility)
+            context = {"active_bans": get_active_bans(request.current_facility, user=request.user)}
             return self.render_watch_followup(request, self.template_name, context, state)
-
-
-@method_decorator(require_http_methods(["POST"]), name="dispatch")
-class ZeitstromBanDetailsView(AssistantOrAboveRequiredMixin, View):
-    """Hide or show the ban details for the signed-in user (per facility).
-
-    ``ban_details`` is ``hide:<fingerprint>`` (the fingerprint of the list the
-    person was looking at) or ``show``. A fingerprint that no longer matches the
-    list changes nothing. Scripted calls get JSON, a plain form post is redirected
-    back to the Zeitstrom.
-    """
-
-    @method_decorator(ratelimit(key="user", rate=RATELIMIT_MUTATION, method="POST", block=True))
-    def post(self, request):
-        facility = request.current_facility
-        if facility is None:
-            raise PermissionDenied
-        active_bans = get_active_bans(facility, user=request.user)
-        choice = request.POST.get("ban_details", "")
-        if choice.startswith("hide:"):
-            state = hide_ban_details(request.user, facility, active_bans, choice[len("hide:") :])
-        elif choice == "show":
-            state = show_ban_details(request.user, facility, active_bans)
-        else:
-            state = resolve_ban_details(request.user, facility, active_bans)
-        if "application/json" in request.headers.get("Accept", ""):
-            return JsonResponse({"hidden": state.hidden, "fingerprint": state.fingerprint})
-        target = safe_redirect_path(request.POST.get("next"))
-        return redirect(target if target != "/" else reverse("core:zeitstrom"))

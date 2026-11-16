@@ -9,7 +9,6 @@ from __future__ import annotations
 
 import re
 import uuid
-from urllib.parse import parse_qs, urlsplit
 
 import pytest
 
@@ -75,27 +74,17 @@ class TestDateFieldsInAppLanguage:
             fill_date(page, "#statistics-date-to", "2026-04-12")
             with page.expect_response(lambda r: "statistics" in r.url and r.request.method == "GET"):
                 page.locator("[data-testid='statistics-period-apply']").click()
-            # Response headers arrive before HTMX commits the updated history entry.
-            page.wait_for_url(
-                lambda url: (
-                    urlsplit(url).path == "/statistics/"
-                    and parse_qs(urlsplit(url).query).get("date_to") == ["2026-04-12"]
-                ),
-                timeout=20000,
-            )
             expect_date_value(page, "#statistics-date-to", "2026-04-12")
 
             # Leave and come back: format and values stay.
             page.goto(f"{base_url}/events/?date_from=2026-03-05&date_to=2026-03-20", wait_until="domcontentloaded")
-            page.locator("[data-filter-panel-toggle]").click()
             expect_date_value(page, "#event-date_from", "2026-03-05")
             expect_date_value(page, "#event-date_to", "2026-03-20")
             page.go_back(wait_until="domcontentloaded")
             expect_date_value(page, "#statistics-date-from", "2026-03-05")
             expect_date_value(page, "#statistics-date-to", "2026-04-12")
             shown = page.locator("#statistics-date-to").evaluate(
-                "e => (e.dataset.appDateVisible === 'true' ? e : "
-                "e.previousElementSibling.querySelector('[data-app-date-visible]')).value"
+                "e => (e.dataset.appDateVisible === 'true' ? e : e.previousElementSibling).value"
             )
             expected = "12.04.2026" if app_language == "de" else "2026-04-12"
             assert shown == expected, f"app={app_language} browser={browser_locale}: {shown!r}"

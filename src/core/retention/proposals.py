@@ -11,7 +11,7 @@ from datetime import timedelta
 
 from django.core.exceptions import ValidationError
 from django.db import transaction
-from django.db.models import F, Q
+from django.db.models import F
 from django.db.models.functions import Coalesce
 from django.db.utils import IntegrityError
 from django.utils import timezone
@@ -24,7 +24,6 @@ from core.models import AuditLog, Case, Client, Event, LegalHold, RetentionPropo
 from core.retention.legal_holds import get_active_hold_target_ids, has_active_hold
 from core.retention.strategies import iter_strategies
 from core.services.audit import audit_retention_decision
-from core.services.system.settings import lock_current_settings
 
 logger = logging.getLogger(__name__)
 
@@ -583,190 +582,6 @@ def _clear_first_approval(proposal, user, *, reason):
         retention_category=proposal.retention_category,
         reason=reason,
     )
-
-
-def _current_deadline(facility, settings_obj, now, event_id):
-    """Return the event's earliest deadline as a date, due or not, or ``None``.
-
-    The same rule as at proposal creation (:func:`create_proposals_for_facility`):
-    the earliest ``retention_due_at`` across all strategies that apply.
-    """
-    deadlines = [
-        due_at
-        for strategy in iter_strategies(facility, settings_obj, now)
-        for due_at in strategy.deadlines.filter(pk=event_id).values_list("retention_due_at", flat=True)
-        if due_at is not None
-    ]
-    return timezone.localdate(min(deadlines)) if deadlines else None
-
-
-def _reopen_for_new_review(proposal, settings_obj, now, *, reason):
-    """Return a proposal to review and discard every approval, with audit evidence.
-
-    The caller holds the target and proposal locks. A two-person approval only
-    covers the deadline it was given for, and so does a lone first approval
-    (Refs #2714). The deletion date follows the current deadline, so the
-    dashboard does not show the proposal as overdue while the event is not due.
-    If no deadline applies to the event any more, there is nothing to review:
-    the proposal is removed after the audit row, and the proposal run creates a
-    new one once a deadline applies and has passed. A new review starts a new
-    deferral count: deferrals from before the reset must not bring the
-    automatic approval closer.
-    """
-    deletion_due_at = _current_deadline(proposal.facility, settings_obj, now, proposal.target_id)
-    if deletion_due_at is None:
-        audit_retention_decision(
-            proposal.facility,
-            target_type=proposal.target_type,
-            target_id=proposal.target_id,
-            action=AuditLog.Action.DELETE,
-            category="retention_proposal_approval_reset",
-            retention_category=proposal.retention_category,
-            reason="no_deadline_applies",
-        )
-        proposal.delete()
-        return
-    proposal.deletion_due_at = deletion_due_at
-    proposal.status = RetentionProposal.Status.PENDING
-    proposal.first_approved_by = None
-    proposal.first_approved_at = None
-    proposal.approved_by = None
-    proposal.approved_at = None
-    proposal.auto_approved_at = None
-    proposal.defer_count = 0
-    proposal.save(
-        update_fields=[
-            "status",
-            "first_approved_by",
-            "first_approved_at",
-            "approved_by",
-            "approved_at",
-            "auto_approved_at",
-            "deletion_due_at",
-            "defer_count",
-        ]
-    )
-    audit_retention_decision(
-        proposal.facility,
-        target_type=proposal.target_type,
-        target_id=proposal.target_id,
-        action=AuditLog.Action.DELETE,
-        category="retention_proposal_approval_reset",
-        retention_category=proposal.retention_category,
-        reason=reason,
-        deletion_due_at=str(proposal.deletion_due_at),
-    )
-
-
-def _has_approval(proposal):
-    """Return whether the proposal carries a final or a first approval."""
-    if proposal.status == RetentionProposal.Status.APPROVED:
-        return True
-    return proposal.status == RetentionProposal.Status.PENDING and (
-        proposal.first_approved_by_id is not None or proposal.first_approved_at is not None
-    )
-
-
-def _is_expired(facility, settings_obj, now, event_ids):
-    """Return the ids among ``event_ids`` whose retention deadline has passed."""
-    expired = set()
-    for strategy in iter_strategies(facility, settings_obj, now):
-        expired.update(strategy.queryset.filter(pk__in=event_ids).values_list("pk", flat=True))
-    return expired
-
-
-def _earliest_approval_at(proposal):
-    """Return the time of the earliest recorded approval, or ``None``."""
-    stamps = [
-        stamp
-        for stamp in (proposal.first_approved_at, proposal.approved_at, proposal.auto_approved_at)
-        if stamp is not None
-    ]
-    return min(stamps, default=None)
-
-
-def reset_approval_if_deadline_moved(proposal, settings_obj, now):
-    """Discard the approvals of a locked event proposal if its deadline moved.
-
-    The one decision point for the reset sweep and the deletion loop; the
-    caller holds the Settings row behind ``settings_obj``, the target rows and
-    the proposal row. An approval covers only
-    the deadline it was given for (Refs #2714): the event must be due now and
-    must already have been due, by today's anchors and periods, when the first
-    approval was given. This holds for a lone first approval as well as for a
-    final one. New case activity after the approval, or a longer period that
-    ends after it, fails the second test even once the event is due again.
-    Reopening a case is no such reason: it does not write the case activity
-    time, so it does not move the anchor later.
-    Only the deadline counts here: holds and processing restrictions keep a due
-    event from deletion without voiding its approval. Returns ``True`` when the
-    approval was discarded.
-    """
-    if not _has_approval(proposal):
-        return False
-    if not Event.objects.filter(pk=proposal.target_id, facility=proposal.facility_id, is_deleted=False).exists():
-        return False
-    target = [proposal.target_id]
-    if proposal.target_id not in _is_expired(proposal.facility, settings_obj, now, target):
-        reason = "no_longer_due"
-    else:
-        approved_at = _earliest_approval_at(proposal)
-        if approved_at is None or proposal.target_id in _is_expired(
-            proposal.facility, settings_obj, approved_at, target
-        ):
-            return False
-        reason = "approved_before_current_deadline"
-    _reopen_for_new_review(proposal, settings_obj, now, reason=reason)
-    return True
-
-
-def reset_approvals_with_moved_deadline(facility, settings_obj, now):
-    """Check every latest event proposal with an approval under lock; see :func:`reset_approval_if_deadline_moved`.
-
-    Runs after the deletion loop of the qualified step. The event selection is
-    read without locks, so an event whose case gained activity while the run
-    was underway drops out of it and is never locked there; this sweep decides
-    it all the same. There is no unlocked filter on the deadline: each
-    candidate is decided at its locked rows, on the period in force at that
-    moment: ``settings_obj`` is only the fallback when the facility has no
-    Settings row. Lock order: Settings (:func:`lock_current_settings`), then
-    the approval order of target rows and proposal. Returns the number of
-    proposals reset.
-    """
-    with_approval = Q(status=RetentionProposal.Status.APPROVED) | Q(
-        Q(first_approved_by__isnull=False) | Q(first_approved_at__isnull=False),
-        status=RetentionProposal.Status.PENDING,
-    )
-    candidates = list(
-        RetentionProposal.objects.filter(with_approval, facility=facility, target_type="Event").values_list(
-            "pk", "target_id"
-        )
-    )
-    reset = 0
-    for pk, target_id in candidates:
-        try:
-            with transaction.atomic():
-                # Same lock order as the deletion loop: Settings, then targets.
-                current_settings = lock_current_settings(facility) or settings_obj
-                _lock_target_rows_for_approval(
-                    RetentionProposal(facility=facility, target_type="Event", target_id=target_id)
-                )
-                latest = (
-                    RetentionProposal.objects.filter(facility=facility, target_type="Event", target_id=target_id)
-                    .select_for_update()
-                    .order_by("-proposed_at", "-pk")
-                    .first()
-                )
-                # Historical decisions are never made active (Refs #2590).
-                if latest is None or latest.pk != pk:
-                    continue
-                reset += int(reset_approval_if_deadline_moved(latest, current_settings, now))
-        except ValidationError:
-            # A concurrent merge moved the event to another person. Skip this
-            # proposal; the next run decides it again. The deletion loop takes
-            # its own locks and checks the approval there before any deletion.
-            logger.warning("enforce_retention: approval check of proposal %s skipped, target binding changed", pk)
-    return reset
 
 
 @transaction.atomic

@@ -4,14 +4,15 @@ from __future__ import annotations
 
 import json
 from dataclasses import dataclass
+from typing import Any
 
 from django.db.models import Case as DBCase
-from django.db.models import IntegerField, Q, Value, When
+from django.db.models import Count, IntegerField, Q, Value, When
 from django.db.models.functions import Coalesce
 from django.utils.crypto import constant_time_compare, salted_hmac
 
 from core.constants import FEED_MAX_PER_TYPE
-from core.models import Activity, DocumentTypeField, Event, WorkItem
+from core.models import Activity, Client, DocumentTypeField, Event, WorkItem
 from core.services.compliance import user_can_see_field
 from core.services.events import build_tally_summary
 from core.services.workitem_visibility import workitems_for_read
@@ -21,7 +22,7 @@ WATCH_COMPONENTS = (
     "feed",
     "tally_counts",
     "tally_topology",
-    "kpi",
+    "current_shift",
     "focus_box",
     "bans",
     "handover_note",
@@ -30,8 +31,7 @@ _COMPONENT_STATE_KEYS = {
     "feed": ("date", "time_filter", "type", "doc_type", "view"),
     "tally_counts": ("date", "time_filter", "view"),
     "tally_topology": ("date", "time_filter", "view"),
-    # The KPI row's links and counts depend on day, shift and document type.
-    "kpi": ("date", "time_filter", "doc_type"),
+    "current_shift": (),
     "focus_box": (),
     # Das Banner zeigt immer die JETZT aktiven Hausverbote — unabhängig von
     # Datum/Filter (Refs #1917).
@@ -102,7 +102,6 @@ def _page_etag(*, user, facility, state: ZeitstromState, validators: dict[str, s
 _EVENT_VALUES = (
     "id",
     "occurred_at",
-    "created_at",
     "document_type_id",
     "document_type__name",
     "document_type__sensitivity",
@@ -212,12 +211,6 @@ def _dynamic_projection(row, field_configs):
         value = data.get(slug)
         if value is None or value == "" or (isinstance(value, list) and not value):
             continue
-        # An encrypted ``False`` is an envelope and passes this check, unlike in
-        # the rendered preview. That is harmless here: the validator only has to
-        # change whenever the rendered card can change. Any change of the stored
-        # value writes a fresh, randomised ciphertext, so no visible change is
-        # missed; the worst case is one refresh that renders the same card.
-        # Decrypting here would add a decrypt per row to every watch poll.
         if field_type == "boolean" and not value:
             continue
         # Raw encrypted values are safe inside the server-side HMAC source.
@@ -253,15 +246,9 @@ def _workitem_projection(row):
 
 
 def _feed_projection(facility, user, state: ZeitstromState):
-    """Mirror the capped feed and its complete hourly tally groups."""
+    """Bounded values-only mirror of ``build_feed_items``."""
 
-    from core.services.events.feed import (
-        activities_for_feed_read,
-        build_tally_feed_groups,
-        cap_feed_items,
-        events_for_feed_read,
-        get_time_range,
-    )
+    from core.services.events.feed import activities_for_feed_read, events_for_feed_read, get_time_range
 
     start_dt, end_dt = get_time_range(state.target_date, state.time_filter)
     include_all = state.feed_type == ""
@@ -274,22 +261,13 @@ def _feed_projection(facility, user, state: ZeitstromState):
         )
         if include_all:
             events = events.exclude(document_type__system_type="ban")
+        rows = list(events.values(*_EVENT_VALUES).order_by("-occurred_at")[:FEED_MAX_PER_TYPE])
         if state.doc_type_id:
-            events = events.filter(document_type_id=state.doc_type_id)
-        rows = list(
-            events.exclude(created_via=Event.CreatedVia.TALLY)
-            .values(*_EVENT_VALUES)
-            .order_by("-occurred_at", "-created_at")[:FEED_MAX_PER_TYPE]
-        )
-        groups = build_tally_feed_groups(facility, start_dt, end_dt, user, state.doc_type_id)
-        items.extend({"type": "tally_group", "time": group["start"], "row": group} for group in groups)
-        items.extend(
-            {"type": "event", "time": row["occurred_at"], "recorded_at": row["created_at"], "row": row} for row in rows
-        )
+            rows = [row for row in rows if str(row["document_type_id"]) == state.doc_type_id]
+        items.extend({"type": "event", "time": row["occurred_at"], "row": row} for row in rows)
 
     if state.feed_type == "activities" or include_all:
         from core.services.dashboard.activity import activity_target_prefetch, render_activity_summary
-        from core.services.events.feed import activity_person_label
 
         activities = activities_for_feed_read(facility, user).filter(
             occurred_at__gte=start_dt,
@@ -308,7 +286,6 @@ def _feed_projection(facility, user, state: ZeitstromState):
                 "occurred_at": activity.occurred_at,
                 "verb": activity.verb,
                 "summary": render_activity_summary(activity),
-                "person": activity_person_label(activity),
                 "actor_id": activity.actor_id,
                 "actor__username": activity.actor.username if activity.actor else None,
                 "actor__display_name": activity.actor.display_name if activity.actor else None,
@@ -332,23 +309,20 @@ def _feed_projection(facility, user, state: ZeitstromState):
         items.extend({"type": "workitem", "time": row["created_at"], "row": row} for row in rows)
 
     if state.feed_type == "bans" or include_all:
-        bans = events_for_feed_read(facility, user)
-        if include_all:
-            bans = bans.exclude(created_via=Event.CreatedVia.TALLY)
         rows = (
-            bans.filter(
+            events_for_feed_read(facility, user)
+            .filter(
                 document_type__system_type="ban",
                 occurred_at__gte=start_dt,
                 occurred_at__lte=end_dt,
             )
             .values(*_EVENT_VALUES)
-            .order_by("-occurred_at", "-created_at")[:FEED_MAX_PER_TYPE]
+            .order_by("-occurred_at")[:FEED_MAX_PER_TYPE]
         )
-        items.extend(
-            {"type": "ban", "time": row["occurred_at"], "recorded_at": row["created_at"], "row": row} for row in rows
-        )
+        items.extend({"type": "ban", "time": row["occurred_at"], "row": row} for row in rows)
 
-    items = cap_feed_items(items, time_key="time")
+    items.sort(key=lambda item: item["time"], reverse=True)
+    items = items[:FEED_MAX_PER_TYPE]
     event_rows = [item["row"] for item in items if item["type"] == "event"]
     field_configs = _visible_field_configs(event_rows, user)
 
@@ -357,8 +331,6 @@ def _feed_projection(facility, user, state: ZeitstromState):
         row = item["row"]
         if item["type"] == "event":
             value = _event_projection(row, field_configs)
-        elif item["type"] == "tally_group":
-            value = row
         elif item["type"] == "ban":
             value = _ban_card_projection(row)
         elif item["type"] == "activity":
@@ -371,7 +343,6 @@ def _feed_projection(facility, user, state: ZeitstromState):
                 row["target_type_id"],
                 row["target_type__model"],
                 str(row["target_id"]),
-                row["person"],
             )
         else:
             value = _workitem_projection(row)
@@ -430,37 +401,97 @@ def _tally_topology_projection(facility, user, state: ZeitstromState, *, summary
     )
 
 
-def _kpi_projection(
-    facility, user, state: ZeitstromState, *, tally_summary=None, ban_revision=None, workitem_counts=None
-):
-    """Values shown in the KPI row; ``None`` outside the feed mode.
+def build_current_shift_summary(facility, user, state: ZeitstromState):
+    """Renderer-only helper used by full page and current-shift partial."""
 
-    The ban chip is covered by the opaque ban revision, so a ban change moves
-    this validator without a decrypting read in the poll path.
-    """
+    from core.services.case import build_handover_summary
 
-    from core.services.zeitstrom_kpis import build_zeitstrom_kpis
-
-    if state.is_handover:
+    if state.live_context.time_filter is None:
         return None
-    if ban_revision is None:
-        ban_revision = _bans_projection(facility, user)
-    if tally_summary is None and state.is_live_tally_context:
-        tally_summary = build_tally_summary(facility, user, context=state.live_context)
+    return build_handover_summary(
+        facility,
+        state.live_context.shift_date,
+        state.live_context.time_filter,
+        user,
+    )
+
+
+def _current_shift_projection(facility, user, state: ZeitstromState):
+    """Values/aggregates only; never calls the handover renderer."""
+
+    live_filter = state.live_context.time_filter
+    if live_filter is None:
+        return None
+    start_dt = state.live_context.window_start
+    end_dt = state.live_context.window_end
+    visible_events = (
+        Event.objects.visible_to(user)
+        .exclude(client__is_deleted=True)
+        .exclude(client__is_active=False)
+        .filter(
+            facility=facility,
+            is_deleted=False,
+            occurred_at__range=(start_dt, end_dt),
+        )
+    )
+    events_by_type = list(
+        visible_events.values("document_type__name", "document_type__color")
+        .annotate(count=Count("id"))
+        .order_by("-count")
+    )
+    stats = {
+        "events_total": sum(item["count"] for item in events_by_type),
+        "events_by_type": events_by_type,
+        "workitems_new": workitems_for_read(facility).filter(created_at__range=(start_dt, end_dt)).count(),
+        "clients_new": Client.objects.for_facility(facility)
+        .filter(is_deleted=False, is_active=True, created_at__range=(start_dt, end_dt))
+        .count(),
+    }
+
+    highlights: list[dict[str, Any]] = []
+    for highlight_type, system_type in (("crisis", "crisis"), ("ban", "ban")):
+        rows = list(
+            visible_events.filter(document_type__system_type=system_type)
+            .values(*_EVENT_VALUES)
+            .order_by("-occurred_at")[:10]
+        )
+        highlights.extend({"type": highlight_type, "time": row["occurred_at"], "row": row} for row in rows)
+    task_rows = list(
+        workitems_for_read(facility)
+        .filter(
+            priority__in=[WorkItem.Priority.URGENT, WorkItem.Priority.IMPORTANT],
+            created_at__range=(start_dt, end_dt),
+        )
+        .values(*_WORKITEM_VALUES)
+        .order_by("-created_at")[:10]
+    )
+    highlights.extend({"type": "task", "time": row["created_at"], "row": row} for row in task_rows)
+    highlights.sort(key=lambda item: item["time"], reverse=True)
+    event_rows = [item["row"] for item in highlights if item["type"] != "task"]
+    field_configs = _visible_field_configs(event_rows, user)
+    highlight_projection = []
+    for item in highlights:
+        row = item["row"]
+        value = _workitem_projection(row) if item["type"] == "task" else _event_projection(row, field_configs)
+        highlight_projection.append((item["type"], item["time"], value))
+
     return {
-        **build_zeitstrom_kpis(facility, user, state, tally_summary=tally_summary, workitem_counts=workitem_counts),
-        "bans": ban_revision,
+        "shift": (str(live_filter.pk), live_filter.label, live_filter.start_time, live_filter.end_time),
+        "date": state.live_context.shift_date,
+        "window": (start_dt, end_dt),
+        "stats": stats,
+        "highlights": tuple(highlight_projection),
     }
 
 
-def _focus_box_projection(facility, *, total_open_count=None):
+def _focus_box_projection(facility):
     # Local import keeps this module's dependency surface projection-focused.
     from django.utils import timezone
 
     today = timezone.localdate()
     open_statuses = [WorkItem.Status.OPEN, WorkItem.Status.IN_PROGRESS]
     base = workitems_for_read(facility).filter(status__in=open_statuses)
-    total_open = base.count() if total_open_count is None else total_open_count
+    total_open = base.count()
     eligible = base.filter(
         Q(due_date__lte=today)
         | Q(priority__in=[WorkItem.Priority.URGENT, WorkItem.Priority.IMPORTANT])
@@ -548,33 +579,16 @@ def build_zeitstrom_component_validator(
     component: str,
     *,
     tally_summary=None,
-    ban_revision=None,
-    workitem_counts=None,
 ) -> str:
-    """Return the validator for the state rendered by one follow-up.
-
-    *ban_revision* lets a caller that validates several components in one
-    request read the opaque ban revision once for both ``bans`` and ``kpi``.
-    """
+    """Return the validator for the state rendered by one follow-up."""
 
     projections = {
         "feed": lambda: _feed_projection(facility, user, state),
         "tally_counts": lambda: _tally_counts_projection(facility, user, state, summary=tally_summary),
         "tally_topology": lambda: _tally_topology_projection(facility, user, state, summary=tally_summary),
-        "kpi": lambda: _kpi_projection(
-            facility,
-            user,
-            state,
-            tally_summary=tally_summary,
-            ban_revision=ban_revision,
-            workitem_counts=workitem_counts,
-        ),
-        "focus_box": lambda: (
-            _focus_box_projection(facility, total_open_count=workitem_counts["total_open"])
-            if workitem_counts is not None
-            else _focus_box_projection(facility)
-        ),
-        "bans": lambda: ban_revision if ban_revision is not None else _bans_projection(facility, user),
+        "current_shift": lambda: _current_shift_projection(facility, user, state),
+        "focus_box": lambda: _focus_box_projection(facility),
+        "bans": lambda: _bans_projection(facility, user),
         "handover_note": lambda: _handover_note_projection(facility, user, state),
     }
     if component not in projections:
@@ -621,13 +635,6 @@ def build_zeitstrom_watch_snapshot(
     tally_summary = None
     if state.is_live_tally_context and {"tally_counts", "tally_topology"}.intersection(component_names):
         tally_summary = build_tally_summary(facility, user, context=state.live_context)
-    ban_revision = _bans_projection(facility, user) if {"bans", "kpi"}.intersection(component_names) else None
-    # The focus box and KPI row share their counters instead of adding a read.
-    workitem_counts = None
-    if {"kpi", "focus_box"}.issubset(component_names):
-        from core.services.dashboard.main import zeitstrom_workitem_counts
-
-        workitem_counts = zeitstrom_workitem_counts(user, facility)
     validators = {
         name: build_zeitstrom_component_validator(
             user,
@@ -635,8 +642,6 @@ def build_zeitstrom_watch_snapshot(
             state,
             name,
             tally_summary=tally_summary,
-            ban_revision=ban_revision,
-            **({"workitem_counts": workitem_counts} if workitem_counts is not None else {}),
         )
         for name in component_names
     }

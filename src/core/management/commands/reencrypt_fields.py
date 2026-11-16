@@ -74,7 +74,6 @@ class Command(BaseCommand):
                 f"{counts['clients']} clients, {counts['cases']} cases, "
                 f"{counts['episodes']} episodes, {counts['workitems']} workitems, "
                 f"{counts['rectification_requests']} rectification requests, "
-                f"{counts['shift_handover_notes']} handover notes, "
-                f"{counts['saved_list_filters']} saved list filters."
+                f"{counts['shift_handover_notes']} handover notes."
             )
         )

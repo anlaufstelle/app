@@ -43,7 +43,7 @@ from core.services.deletion import (
 from core.services.events import approve_deletion, reject_deletion
 from core.services.scoping import get_scoped_object
 from core.utils.ratelimit import ratelimit
-from core.views.mixins import DeletionConfirmerRequiredMixin, DeletionRequestListAccessMixin, PaginatedListMixin
+from core.views.mixins import DeletionConfirmerRequiredMixin, DeletionRequestListAccessMixin
 from core.views.utils import safe_redirect_path
 
 logger = logging.getLogger(__name__)
@@ -57,7 +57,7 @@ REVIEW_WITHDRAWN_MESSAGE = _(
 )
 
 
-class DeletionRequestListView(DeletionRequestListAccessMixin, PaginatedListMixin, View):
+class DeletionRequestListView(DeletionRequestListAccessMixin, View):
     """List of all deletion requests."""
 
     def get(self, request):
@@ -71,10 +71,11 @@ class DeletionRequestListView(DeletionRequestListAccessMixin, PaginatedListMixin
         if not request.user.sees_all_deletion_requests:
             all_requests = all_requests.filter(requested_by=request.user)
 
-        pending_page = self.paginate(
-            all_requests.filter(status=DeletionRequest.Status.PENDING).order_by("-created_at", "pk"), request
-        )
-        pending = list(pending_page.object_list)
+        # Querysets zu Listen evaluieren, damit das Template |length ohne
+        # zusätzliche COUNT-Queries aufrufen kann (Refs #640). Jede Liste
+        # ist per status gefiltert und hat typisch < 100 Einträge — keine
+        # Memory-Sorge.
+        pending = list(all_requests.filter(status=DeletionRequest.Status.PENDING))
         approved = list(all_requests.filter(status=DeletionRequest.Status.APPROVED))
         rejected = list(all_requests.filter(status=DeletionRequest.Status.REJECTED))
         # Refs #2040: vierter Endstatus. Bewusst eine eigene Sektion und nicht
@@ -96,7 +97,6 @@ class DeletionRequestListView(DeletionRequestListAccessMixin, PaginatedListMixin
 
         context = {
             "pending_requests": pending,
-            "pending_page": pending_page,
             "approved_requests": approved,
             "rejected_requests": rejected,
             "withdrawn_requests": withdrawn,

@@ -4,10 +4,6 @@
 {% block title %}{% trans "Offline-Ansicht" %} – Anlaufstelle{% endblock %}
 
 {% block content %}
-{% url "core:client_list" as back_url %}
-{% trans "Personen" as back_label %}
-{% include "components/_back_link.html" with url=back_url label=back_label only %}
-
 {# Refs #2187: Die Zuweisung MUSS im gerenderten Block stehen. Ein Kind mit  #}
 {# extends rendert ausschliesslich seine Bloecke — Knoten davor fuehrt Django #}
 {# nie aus, die Variable bliebe leer und data-app-timezone damit auch.        #}
@@ -38,7 +34,7 @@
         </span>
     </div>
 
-    <template x-if="showLoading">
+    <template x-if="loading">
         <div class="py-8 text-center text-ink-muted" data-testid="offline-loading">
             {% trans "Lade Offline-Daten..." %}
         </div>

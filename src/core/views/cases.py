@@ -5,9 +5,7 @@ Meilensteine in :file:`views/case_goals.py` (Refs #605).
 """
 
 import logging
-import uuid
 from contextlib import suppress
-from urllib.parse import urlencode
 
 from django.contrib import messages
 from django.core.exceptions import PermissionDenied, ValidationError
@@ -20,8 +18,7 @@ from django.views import View
 
 from core.constants import RATELIMIT_MUTATION
 from core.forms.cases import CaseForm, DynamicCaseDataForm
-from core.models import Case, DocumentType, Event
-from core.retention.legal_holds import case_has_active_hold
+from core.models import Case, DocumentType, Event, FieldTemplate
 from core.services.attachments import (
     apply_attachment_changes,
     build_attachment_context,
@@ -50,27 +47,15 @@ from core.services.client.restriction import PROCESSING_RESTRICTED_MESSAGE
 from core.services.compliance import get_visible_event_or_404, user_can_see_document_type
 from core.services.dynamic_data import (
     build_dynamic_data_context,
+    build_field_template_lookup,
+    count_filled_dynamic_values,
     decrypt_dynamic_text_data,
     file_marker_slugs,
     merge_dynamic_data,
     remove_restricted_fields,
 )
-from core.services.entity_list_filters import (
-    apply_entity_list_filters,
-    audit_entity_list_filters,
-    entity_list_active_filters,
-    resolve_entity_list_filters,
-)
 from core.services.events import split_file_and_text_data
 from core.services.events.case_assignment import assignable_cases
-from core.services.list_columns import column_configuration, list_column_context
-from core.services.list_ordering import apply_list_ordering, preserve_ordering, preserve_ordering_links
-from core.services.saved_list_filters import (
-    preserve_saved_filter_chips,
-    preserve_saved_selection,
-    saved_filter_context,
-    saved_filter_guard,
-)
 from core.services.scoping import get_scoped_object
 from core.utils.ratelimit import ratelimit
 from core.views._dynamic_errors import add_dynamic_service_errors
@@ -79,11 +64,6 @@ from core.views._edit_errors import (
     file_reselection_context,
     is_version_conflict,
     refresh_edit_visibility,
-)
-from core.views._owner_dynamic_fields import (
-    _file_field_slugs,
-    _lock_invisible_document_type,
-    _values_at_risk,
 )
 from core.views.case_goals import _abgelehnt as case_goals_abgelehnt
 from core.views.mixins import (
@@ -95,8 +75,13 @@ from core.views.mixins import (
 
 logger = logging.getLogger(__name__)
 
-# Keep the type-specific facility, entity-type and sensitivity checks explicit.
-# Identical owner-level helpers live in _owner_dynamic_fields.
+# --- Dynamische Fall-Felder (M2 P8, Refs #1058) ----------------------------
+#
+# 1:1-Spiegel der drei Helfer aus ``views/clients.py`` (P7) mit
+# ``entity_type=case``. Bewusst nicht generalisiert: die Unterschiede stecken in
+# den Modellen/Querysets, und eine gemeinsame Fabrik haette die drei
+# Sicherheitsgrenzen (Facility, entity_type, Sensitivity) hinter einer
+# Indirektion versteckt.
 
 
 def _case_data_form(request, document_type, *, data=None, files=None, initial_data=None, existing_file_slugs=None):
@@ -126,6 +111,17 @@ def _case_data_form(request, document_type, *, data=None, files=None, initial_da
     if document_type is None:
         return data_form, []
     return data_form, remove_restricted_fields(request.user, document_type, data_form)
+
+
+def _file_field_slugs(document_type):
+    """Slugs der FILE-Felder eines Typs (Spiegel aus ``views/clients.py``)."""
+    if document_type is None:
+        return set()
+    return {
+        slug
+        for slug, ft in build_field_template_lookup(document_type).items()
+        if ft.field_type == FieldTemplate.FieldType.FILE
+    }
 
 
 def _rerender_data_form(
@@ -171,8 +167,8 @@ def _rerender_data_form(
             entity_type=DocumentType.EntityType.CASE,
         )
     except (DocumentType.DoesNotExist, ValidationError, ValueError):
-        # Invalid UUIDs raise ValidationError, not ValueError, as in
-        # ``resolve_writable_client``.
+        # Django wirft bei syntaktisch ungueltigen UUIDs ValidationError,
+        # nicht ValueError (gleiche Falle wie in ``get_client_or_none``).
         return data_form
     if not doc_type.is_active and str(doc_type.pk) != str(allow_inactive_pk):
         return data_form
@@ -187,6 +183,56 @@ def _rerender_data_form(
         existing_file_slugs=existing_file_slugs,
     )
     return data_form
+
+
+def _lock_invisible_document_type(request, case, form):
+    """Typ-Select entfernen, wenn die Rolle den Typ des Falls nicht sehen darf.
+
+    Muster ``remove_restricted_fields``, eine Ebene hoeher (P7-Entscheid E-2):
+    traegt der Fall einen Typ mit zu hoher Sensitivitaet, wuerde das Select
+
+    * den Typnamen ins HTML schreiben (Leak) und
+    * bei einem Submit mit leerem Wert Typ **und** alle Zusatzfeld-Werte still
+      loeschen, obwohl der Benutzer sie nie sehen konnte (Datenverlust).
+
+    Beides wird verhindert, indem das Feld ganz aus dem Formular faellt:
+    ``form.cleaned_data`` traegt dann kein ``document_type``, der Service laesst
+    ``document_type``/``data_json`` folglich unangetastet.
+
+    Rueckgabe: ``True``, wenn der Typ gesperrt wurde.
+    """
+    doc_type = case.document_type
+    if doc_type is not None and not user_can_see_document_type(request.user, doc_type):
+        del form.fields["document_type"]
+        return True
+    return False
+
+
+def _active_attachment_chains(owner) -> int:
+    """Aktive Versions**ketten** eines Owners (Spiegel aus ``views/clients.py``).
+
+    DISTINCT ueber ``entry_id`` — dieselbe Zaehlung wie
+    :func:`~core.services.attachments.discard_type_switch_file_chains`.
+    ``order_by()`` ist Pflicht (``Meta.ordering`` zoege ``-created_at`` ins
+    DISTINCT).
+    """
+    return owner.attachments.filter(deleted_at__isnull=True).order_by().values("entry_id").distinct().count()
+
+
+def _values_at_risk(case, data_json, *, type_locked: bool) -> dict[str, int] | None:
+    """Was ein Typwechsel/-entfernen verwerfen wuerde (Refs #1733/#1738).
+
+    Spiegel von ``views/clients.py``: ``None``, wenn nichts auf dem Spiel steht,
+    sonst ``{"field_values": n, "files": m}`` — Datei-Marker zaehlen NICHT als
+    Feldwert, Dateien werden als Ketten separat beziffert.
+    """
+    if type_locked:
+        return None
+    field_values = count_filled_dynamic_values(data_json)
+    files = _active_attachment_chains(case)
+    if not field_values and not files:
+        return None
+    return {"field_values": field_values, "files": files}
 
 
 def _get_case_event_context(case, facility, user):
@@ -232,10 +278,7 @@ class CaseListView(StaffRequiredMixin, FilteredPaginatedListMixin, HTMXPartialMi
     filter_fields = {"status": "status"}
 
     def get(self, request):
-        if response := saved_filter_guard(request, "cases", load_default=True):
-            return response
         facility = request.current_facility
-        column_config = column_configuration(request, "cases")
         # Refs #1777: Faelle widerrufener Personen (Papierkorb/anonymisiert)
         # gehoeren nicht in die Liste — sonst verlinkt sie auf 404-Detailseiten.
         qs = cases_with_live_client().for_facility(facility)
@@ -243,35 +286,16 @@ class CaseListView(StaffRequiredMixin, FilteredPaginatedListMixin, HTMXPartialMi
         qs = self.apply_search(qs, request)
         qs = self.apply_filters(qs, request)
 
-        field_context = resolve_entity_list_filters(request.GET, facility, request.user, DocumentType.EntityType.CASE)
-        qs = apply_entity_list_filters(qs, facility, request.user, field_context)
         qs = qs.select_related("client", "lead_user").order_by("-created_at")
 
-        qs = apply_list_ordering(qs, request, "cases")
-        request.list_ordering_params = preserve_ordering(
-            request, preserve_saved_selection(request, field_context["filters"])
-        )
-        if column_config["customized"]:
-            qs = qs.select_related(None).only("id")
         cases = self.paginate(qs, request)
-        audit_entity_list_filters(request, field_context, cases.paginator.count)
-        active_filters = preserve_saved_filter_chips(request, entity_list_active_filters(field_context))
 
-        preserve_ordering_links(request, active_filters)
         context = {
-            **list_column_context(request, "cases", cases, configuration=column_config),
-            **saved_filter_context(request, "cases", field_context["filters"]),
             "cases": cases,
             "q": self.get_search_term(request),
             "selected_status": request.GET.get("status"),
             "status_choices": Case.Status.choices,
-            "pagination_params": urlencode(
-                preserve_ordering(request, preserve_saved_selection(request, field_context["filters"])), doseq=True
-            ),
-            "field_filter_context": field_context,
-            "active_filters": active_filters,
-            "active_filter_count": len(active_filters),
-            "filter_form_oob": self.is_htmx(),
+            "pagination_params": self.pagination_params(request),
             # Refs #1818: Badge „Löschung beantragt" in der Zeile — eine Query
             # je Seite, nicht eine je Zeile (Muster ``pending_deletion_client_ids``).
             "pending_deletion_case_ids": pending_deletion_case_ids(facility, cases),
@@ -415,7 +439,6 @@ class CaseDetailView(StaffRequiredMixin, View):
         context = {
             "case": case,
             "episodes": episodes,
-            "active_legal_hold": case_has_active_hold(case),
             "goals": goals,
             # Refs #1818: laufender Vier-Augen-Löschantrag am Datensatz selbst —
             # sonst wäre der Wartezustand nur in der entscheidenden Rolle sichtbar.
@@ -1018,10 +1041,8 @@ class CasesForClientView(StaffRequiredMixin, View):
 
     @method_decorator(ratelimit(key="user", rate="30/m", method="GET", block=True))
     def get(self, request):
-        try:
-            client_id = uuid.UUID(request.GET.get("client", ""))
-        except ValueError:
-            # Missing or malformed id: nothing to look up, same empty answer.
+        client_id = request.GET.get("client")
+        if not client_id:
             return JsonResponse([], safe=False)
 
         facility = request.current_facility

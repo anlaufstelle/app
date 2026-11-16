@@ -65,76 +65,12 @@ def E(url_name, category, *, get=None, post=None, **kw):
 
 
 EXPECTATIONS = (
-    # Personal-list routes use events as the baseline. Object routes refer to
-    # an admin-owned filter: even stronger/different accounts cannot read it.
-    E(
-        "core:list_columns",
-        "personal-lists",
-        get=ASSISTANT_PLUS,
-        post=ASSISTANT_PLUS,
-        url_kwargs=(("list_kind", "events"),),
-        idor_exempt="Preference is selected by the authenticated owner, no object ID.",
-    ),
-    E(
-        "core:saved_filter_manage",
-        "personal-lists",
-        get=ASSISTANT_PLUS,
-        url_kwargs=(("list_kind", "events"),),
-        idor_exempt="Lists only the authenticated owner's filters.",
-    ),
-    E(
-        "core:saved_filter_create",
-        "personal-lists",
-        get=ASSISTANT_PLUS,
-        post=ASSISTANT_PLUS,
-        url_kwargs=(("list_kind", "events"),),
-        idor_exempt="Creates for the authenticated owner; no object ID.",
-    ),
-    E(
-        "core:saved_filter_detail",
-        "personal-lists",
-        get=ADMIN_ONLY,
-        post=ADMIN_ONLY,
-        url_kwargs=(("list_kind", "events"), ("pk", "authz_saved_filter.pk")),
-        idor=(("list_kind", "events"), ("pk", "foreign_saved_filter.pk")),
-    ),
-    E(
-        "core:saved_filter_edit",
-        "personal-lists",
-        get=ADMIN_ONLY,
-        post=ADMIN_ONLY,
-        url_kwargs=(("list_kind", "events"), ("pk", "authz_saved_filter.pk")),
-        idor=(("list_kind", "events"), ("pk", "foreign_saved_filter.pk")),
-    ),
-    E(
-        "core:saved_filter_load",
-        "personal-lists",
-        get=ADMIN_ONLY,
-        url_kwargs=(("list_kind", "events"), ("pk", "authz_saved_filter.pk")),
-        idor=(("list_kind", "events"), ("pk", "foreign_saved_filter.pk")),
-    ),
-    E(
-        "core:list_bulk_review",
-        "bulk-lists",
-        post=STAFF_PLUS,
-        url_kwargs=(("list_kind", "events"),),
-        idor_exempt="Selected IDs are POSTed and independently scoped by the bulk service.",
-    ),
-    # Invalid tokens are rejected before per-action authorization; valid-token
-    # owner/facility/role boundaries are covered by test_list_bulk_actions.
-    E(
-        "core:list_bulk_execute",
-        "bulk-lists",
-        post=ASSISTANT_PLUS,
-        url_kwargs=(("list_kind", "events"),),
-        idor_exempt="Signed token binds owner, facility, action and selected IDs.",
-    ),
-    E("core:free_text_review_list", "free-text-review", get=LEAD_PLUS),
+    E("core:free_text_review_list", "free-text-review", get=ASSISTANT_PLUS),
     E(
         "core:free_text_review_target",
         "free-text-review",
-        get=LEAD_PLUS,
-        post=LEAD_PLUS,
+        get=ASSISTANT_PLUS,
+        post=ASSISTANT_PLUS,
         url_kwargs=(("target_type", "Event"), ("target_id", "sample_event.pk"), ("field_key", "notiz")),
         idor=(("target_type", "Event"), ("target_id", "foreign_event.pk"), ("field_key", "notiz")),
         extra_ok=(422,),
@@ -1025,13 +961,11 @@ EXPECTATIONS = (
     E("core:tally_undo", "partials-htmx", post=ASSISTANT_PLUS, extra_ok=(404,)),
     E("core:zeitstrom_feed_partial", "partials-htmx", get=ASSISTANT_PLUS),
     E("core:zeitstrom_tally_counts_partial", "partials-htmx", get=ASSISTANT_PLUS),
-    E("core:zeitstrom_kpi_partial", "partials-htmx", get=ASSISTANT_PLUS),
+    E("core:zeitstrom_current_shift_partial", "partials-htmx", get=ASSISTANT_PLUS),
     E("core:zeitstrom_focus_box_partial", "partials-htmx", get=ASSISTANT_PLUS),
     # Refs #1917: Banner-Follow-up des Watchers — dieselbe Rollenfläche wie
     # die Zeitstrom-Startseite, Grund-Redaktion übernimmt get_active_bans.
     E("core:zeitstrom_bans_partial", "partials-htmx", get=ASSISTANT_PLUS),
-    # Refs #2809: personal hide choice for the ban block; POST only, same role area.
-    E("core:zeitstrom_ban_details", "partials-htmx", post=ASSISTANT_PLUS),
     # JSON-Pollingvertrag: anonyme Requests antworten bewusst mit 401 statt
     # Login-HTML/Redirect; Rollen und Facility-Gate bleiben ASSISTANT_PLUS.
     E("core:zeitstrom_watch", "offline-api", get=ASSISTANT_PLUS, anonymous_ok=True),
@@ -1217,12 +1151,3 @@ EXPECTATIONS = (
         extra_ok=(400,),
     ),
 )
-
-
-# Valid action names reach authorization/form validation without performing a
-# mutation: required name/revision fields deliberately remain absent.
-MUTATION_PROBE_DATA = {
-    "core:saved_filter_create": {"operation": "create"},
-    "core:saved_filter_detail": {"operation": "rename"},
-    "core:saved_filter_edit": {"operation": "overwrite"},
-}

@@ -59,7 +59,6 @@ from core.services.events import (
     tally_request_matches_live_context,
 )
 from core.services.events.feed import _build_event_preview_fields
-from tests._factories import insert_event_past_save
 
 # ── core.services.dashboard.search ────────────────────────────────────────────
 #
@@ -531,8 +530,7 @@ def _noon(target_date):
 
 
 def _make_event(facility, doc_type, user, when, data=None, *, client=None):
-    create = insert_event_past_save if doc_type.system_type == "ban" and client is None else Event.objects.create
-    return create(
+    return Event.objects.create(
         facility=facility,
         client=client,
         document_type=doc_type,
@@ -553,7 +551,6 @@ def _ban_doc_type(facility, name):
         name=name,
         sensitivity=DocumentType.Sensitivity.ELEVATED,
         system_type=DocumentType.SystemType.BAN,
-        min_contact_stage="identified",
     )
 
 

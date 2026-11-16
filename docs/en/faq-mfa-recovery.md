@@ -7,6 +7,6 @@ Use an unused valid backup code at the 2FA sign-in. Then choose **Neues Gerät e
 Earlier codes with SHA digests and the old input format are invalid; changing `SECRET_KEY` also invalidates codes. Generate new codes while your authenticator app works. If no usable factor or valid backup code remains, ask application support for an admin MFA reset. A voluntary 2FA deactivation now returns from sudo to a confirmation page; only its POST disables the factor.
 
 <!-- translation-source: docs/faq.md -->
-<!-- translation-version: v0.99.11 -->
-<!-- translation-date: 2026-11-13 -->
-<!-- source-hash: e86462b92667c09fe4ccf3ba7cd29f3f7e9a1af5 -->
+<!-- translation-version: v0.99.10 -->
+<!-- translation-date: 2026-10-23 -->
+<!-- source-hash: cb05d87bfb727346c856420ed1a70fc525bee771 -->

@@ -108,10 +108,7 @@
         const etag = response.headers.get("ETag");
         const saveResult = await store.saveClientBundle(bundle, etag);
         await _emitCountEvent();
-        // Refs #2730: the bundle is saved; do not hold its notice behind the
-        // exclusive revocation lock. The sync-orchestrator still checks and reports
-        // pending revocations, and replay keeps its own mandatory check.
-        window.syncOrchestrator?.requestRevocationCheck?.();
+        await window.syncOrchestrator?.requestRevocationCheck?.();
         // Refs #1356: Aufrufer (Badge/Listen-Toggle) haengen bei Verweigerung
         // einen dezenten Hinweis an ihre Erfolgsmeldung. `null` (API fehlt/
         // Fehler) zaehlt NICHT als Verweigerung.

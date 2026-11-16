@@ -147,62 +147,6 @@
     "rationale": "The release strip list excludes docs/testing/abnahme-0.98.md; this node checks that excluded artifact."
   },
   {
-    "nodeid": "src/tests/test_actions_policy_guard.py::TestShippedWorkflowsFollowTheActionsPolicy::test_every_dev_only_action_is_pinned",
-    "profile": "public",
-    "reason": "dev-ops/release/build-release.sh is stripped from the public snapshot",
-    "exclusion": "dev-ops/release/build-release.sh",
-    "rationale": "The release strip list excludes dev-ops/; this node checks the workflow exclusions in its release build script."
-  },
-  {
-    "nodeid": "src/tests/test_actions_policy_guard.py::TestShippedWorkflowsFollowTheActionsPolicy::test_release_exclusions_match_workflow_inventory",
-    "profile": "public",
-    "reason": "dev-ops/release/build-release.sh is stripped from the public snapshot",
-    "exclusion": "dev-ops/release/build-release.sh",
-    "rationale": "The release strip list excludes dev-ops/; this node checks the workflow exclusions in its release build script."
-  },
-  {
-    "nodeid": "src/tests/test_architecture_guards_deploy_sources.py::test_demo_audit_service_and_client_wait_are_bounded",
-    "profile": "public",
-    "reason": "dev-ops/deploy/deploy-demo.sh is stripped from the public snapshot",
-    "exclusion": "dev-ops/deploy/deploy-demo.sh",
-    "rationale": "The release strip list excludes dev-ops/deploy/deploy-demo.sh; this node checks that excluded artifact."
-  },
-  {
-    "nodeid": "src/tests/test_architecture_guards_deploy_sources.py::test_demo_audit_service_uses_demo_admin_stack",
-    "profile": "public",
-    "reason": "dev-ops/deploy/deploy-demo.sh is stripped from the public snapshot",
-    "exclusion": "dev-ops/deploy/deploy-demo.sh",
-    "rationale": "The release strip list excludes dev-ops/deploy/deploy-demo.sh; this node checks that excluded artifact."
-  },
-  {
-    "nodeid": "src/tests/test_architecture_guards_deploy_sources.py::test_demo_audit_timer_is_installed_idempotently",
-    "profile": "public",
-    "reason": "dev-ops/deploy/deploy-demo.sh is stripped from the public snapshot",
-    "exclusion": "dev-ops/deploy/deploy-demo.sh",
-    "rationale": "The release strip list excludes dev-ops/deploy/deploy-demo.sh; this node checks that excluded artifact."
-  },
-  {
-    "nodeid": "src/tests/test_architecture_guards_deploy_sources.py::test_demo_audit_timer_matches_shared_schedule",
-    "profile": "public",
-    "reason": "dev-ops/deploy/deploy-demo.sh is stripped from the public snapshot",
-    "exclusion": "dev-ops/deploy/deploy-demo.sh",
-    "rationale": "The release strip list excludes dev-ops/deploy/deploy-demo.sh; this node checks that excluded artifact."
-  },
-  {
-    "nodeid": "src/tests/test_architecture_guards_deploy_sources.py::test_demo_audit_descriptions_match_shared_timer",
-    "profile": "public",
-    "reason": "dev-ops/deploy/install-timers.sh is stripped from the public snapshot",
-    "exclusion": "dev-ops/deploy/install-timers.sh",
-    "rationale": "The release strip list excludes dev-ops/deploy/install-timers.sh; this node checks that excluded artifact."
-  },
-  {
-    "nodeid": "src/tests/test_architecture_guards_deploy_sources.py::test_demo_deploy_runs_audit_verification_synchronously_with_warning",
-    "profile": "public",
-    "reason": "dev-ops/deploy/deploy-demo.sh is stripped from the public snapshot",
-    "exclusion": "dev-ops/deploy/deploy-demo.sh",
-    "rationale": "The release strip list excludes dev-ops/deploy/deploy-demo.sh; this node checks that excluded artifact."
-  },
-  {
     "nodeid": "src/tests/test_architecture_guards_deploy_sources.py::test_deploy_ships_every_sourced_repo_file[dev-ops/deploy/barbara/deploy-barbara.sh]",
     "profile": "public",
     "reason": "dev-ops/deploy/barbara/deploy-barbara.sh: dev-ops/ (incl. dev-ops/deploy/deploy-dev.sh) is stripped from the public snapshot",
@@ -1484,97 +1428,6 @@
     "rationale": "The release strip list excludes docker-compose.staging.yml; this node checks that excluded artifact."
   },
   {
-    "nodeid": "src/tests/test_demo_audit_deploy.py::test_completed_green_run_continues",
-    "profile": "public",
-    "reason": "dev-ops/deploy/deploy-demo.sh is stripped from the public snapshot",
-    "exclusion": "dev-ops/deploy/deploy-demo.sh",
-    "rationale": "The release strip list excludes dev-ops/deploy/deploy-demo.sh; this node checks that excluded artifact."
-  },
-  {
-    "nodeid": "src/tests/test_demo_audit_deploy.py::test_completed_red_run_warns_and_continues",
-    "profile": "public",
-    "reason": "dev-ops/deploy/deploy-demo.sh is stripped from the public snapshot",
-    "exclusion": "dev-ops/deploy/deploy-demo.sh",
-    "rationale": "The release strip list excludes dev-ops/deploy/deploy-demo.sh; this node checks that excluded artifact."
-  },
-  {
-    "nodeid": "src/tests/test_demo_audit_deploy.py::test_missing_or_incomplete_run_aborts_deploy[no_end]",
-    "profile": "public",
-    "reason": "dev-ops/deploy/deploy-demo.sh is stripped from the public snapshot",
-    "exclusion": "dev-ops/deploy/deploy-demo.sh",
-    "rationale": "The release strip list excludes dev-ops/deploy/deploy-demo.sh; this node checks that excluded artifact."
-  },
-  {
-    "nodeid": "src/tests/test_demo_audit_deploy.py::test_missing_or_incomplete_run_aborts_deploy[no_run]",
-    "profile": "public",
-    "reason": "dev-ops/deploy/deploy-demo.sh is stripped from the public snapshot",
-    "exclusion": "dev-ops/deploy/deploy-demo.sh",
-    "rationale": "The release strip list excludes dev-ops/deploy/deploy-demo.sh; this node checks that excluded artifact."
-  },
-  {
-    "nodeid": "src/tests/test_demo_audit_deploy.py::test_missing_or_incomplete_run_aborts_deploy[running]",
-    "profile": "public",
-    "reason": "dev-ops/deploy/deploy-demo.sh is stripped from the public snapshot",
-    "exclusion": "dev-ops/deploy/deploy-demo.sh",
-    "rationale": "The release strip list excludes dev-ops/deploy/deploy-demo.sh; this node checks that excluded artifact."
-  },
-  {
-    "nodeid": "src/tests/test_demo_audit_deploy.py::test_missing_or_incomplete_run_aborts_deploy[unloaded]",
-    "profile": "public",
-    "reason": "dev-ops/deploy/deploy-demo.sh is stripped from the public snapshot",
-    "exclusion": "dev-ops/deploy/deploy-demo.sh",
-    "rationale": "The release strip list excludes dev-ops/deploy/deploy-demo.sh; this node checks that excluded artifact."
-  },
-  {
-    "nodeid": "src/tests/test_demo_audit_deploy.py::test_missing_or_incomplete_run_aborts_deploy[unreadable]",
-    "profile": "public",
-    "reason": "dev-ops/deploy/deploy-demo.sh is stripped from the public snapshot",
-    "exclusion": "dev-ops/deploy/deploy-demo.sh",
-    "rationale": "The release strip list excludes dev-ops/deploy/deploy-demo.sh; this node checks that excluded artifact."
-  },
-  {
-    "nodeid": "src/tests/test_demo_audit_deploy.py::test_never_started_service_cannot_report_default_success[no_run]",
-    "profile": "public",
-    "reason": "dev-ops/deploy/deploy-demo.sh is stripped from the public snapshot",
-    "exclusion": "dev-ops/deploy/deploy-demo.sh",
-    "rationale": "The release strip list excludes dev-ops/deploy/deploy-demo.sh; this node checks that excluded artifact."
-  },
-  {
-    "nodeid": "src/tests/test_demo_audit_deploy.py::test_never_started_service_cannot_report_default_success[start_failure]",
-    "profile": "public",
-    "reason": "dev-ops/deploy/deploy-demo.sh is stripped from the public snapshot",
-    "exclusion": "dev-ops/deploy/deploy-demo.sh",
-    "rationale": "The release strip list excludes dev-ops/deploy/deploy-demo.sh; this node checks that excluded artifact."
-  },
-  {
-    "nodeid": "src/tests/test_demo_audit_deploy.py::test_repeated_installation_overwrites_same_units_and_runs_again",
-    "profile": "public",
-    "reason": "dev-ops/deploy/deploy-demo.sh is stripped from the public snapshot",
-    "exclusion": "dev-ops/deploy/deploy-demo.sh",
-    "rationale": "The release strip list excludes dev-ops/deploy/deploy-demo.sh; this node checks that excluded artifact."
-  },
-  {
-    "nodeid": "src/tests/test_demo_audit_deploy.py::test_reseed_and_audit_share_a_bounded_exclusive_lock[audit]",
-    "profile": "public",
-    "reason": "dev-ops/deploy/deploy-demo.sh is stripped from the public snapshot",
-    "exclusion": "dev-ops/deploy/deploy-demo.sh",
-    "rationale": "The release strip list excludes dev-ops/deploy/deploy-demo.sh; this node checks that excluded artifact."
-  },
-  {
-    "nodeid": "src/tests/test_demo_audit_deploy.py::test_reseed_and_audit_share_a_bounded_exclusive_lock[reseed]",
-    "profile": "public",
-    "reason": "dev-ops/deploy/deploy-demo.sh is stripped from the public snapshot",
-    "exclusion": "dev-ops/deploy/deploy-demo.sh",
-    "rationale": "The release strip list excludes dev-ops/deploy/deploy-demo.sh; this node checks that excluded artifact."
-  },
-  {
-    "nodeid": "src/tests/test_demo_audit_deploy.py::test_start_failure_cannot_reuse_previous_success",
-    "profile": "public",
-    "reason": "dev-ops/deploy/deploy-demo.sh is stripped from the public snapshot",
-    "exclusion": "dev-ops/deploy/deploy-demo.sh",
-    "rationale": "The release strip list excludes dev-ops/deploy/deploy-demo.sh; this node checks that excluded artifact."
-  },
-  {
     "nodeid": "src/tests/test_demo_deploy_seed_hint.py::test_deploy_script_names_only_the_seed_scale_the_reseed_timer_uses",
     "profile": "public",
     "reason": "dev-ops/ is excluded from this release tree",
@@ -1744,27 +1597,6 @@
   },
   {
     "nodeid": "src/tests/test_ops_demo_reseed_jobs.py::TestJobListMatchesCrontab::test_retention_never_runs_after_the_reset",
-    "profile": "public",
-    "reason": "dev-ops/, docker-compose.demo.yml, .env.demo: not in the public snapshot — dev repo only",
-    "exclusion": "docker-compose.demo.yml",
-    "rationale": "The release strip list excludes docker-compose.demo.yml; this node checks that excluded artifact."
-  },
-  {
-    "nodeid": "src/tests/test_ops_demo_reseed_jobs.py::TestResetAndAuditAnchor::test_maintenance_mounts_the_anchor_volume_writable_at_the_anchor_path",
-    "profile": "public",
-    "reason": "dev-ops/, docker-compose.demo.yml, .env.demo: not in the public snapshot — dev repo only",
-    "exclusion": "docker-compose.demo.yml",
-    "rationale": "The release strip list excludes docker-compose.demo.yml; this node checks that excluded artifact."
-  },
-  {
-    "nodeid": "src/tests/test_ops_demo_reseed_jobs.py::TestResetAndAuditAnchor::test_script_leaves_the_anchor_file_to_the_flush",
-    "profile": "public",
-    "reason": "dev-ops/, docker-compose.demo.yml, .env.demo: not in the public snapshot — dev repo only",
-    "exclusion": "docker-compose.demo.yml",
-    "rationale": "The release strip list excludes docker-compose.demo.yml; this node checks that excluded artifact."
-  },
-  {
-    "nodeid": "src/tests/test_ops_demo_reseed_jobs.py::TestResetAndAuditAnchor::test_seed_and_chain_check_share_the_anchor_writing_service",
     "profile": "public",
     "reason": "dev-ops/, docker-compose.demo.yml, .env.demo: not in the public snapshot — dev repo only",
     "exclusion": "docker-compose.demo.yml",
@@ -2002,13 +1834,6 @@
     "rationale": "The release strip list excludes .env.demo.example; this node checks that excluded artifact."
   },
   {
-    "nodeid": "src/tests/test_release_checklist_tooling_docs.py",
-    "profile": "public",
-    "reason": "docs/dev/, scripts/dev/ not in the public snapshot",
-    "exclusion": "docs/dev",
-    "rationale": "The release strip list excludes docs/dev and scripts/dev; this module checks the release checklist against scripts/dev/probe-stage.sh."
-  },
-  {
     "nodeid": "src/tests/test_security_headers_single_source.py::test_non_production_caddyfiles_do_not_repeat_application_headers[Caddyfile.demo]",
     "profile": "public",
     "reason": "Caddyfile.dev/Caddyfile.demo/Caddyfile.staging nicht im Public-Snapshot",
@@ -2028,89 +1853,5 @@
     "reason": "Caddyfile.dev/Caddyfile.demo/Caddyfile.staging nicht im Public-Snapshot",
     "exclusion": "Caddyfile.staging",
     "rationale": "The release strip list excludes Caddyfile.staging; this node checks that excluded artifact."
-  },
-  {
-    "nodeid": "src/tests/test_docs_breach_webhook_commands.py::test_scan_entry_points_explain_webhook_service_selection[3.4-docs/ops-runbook.md]",
-    "profile": "public",
-    "reason": "docs/ops-runbook.md section 3.4 is stripped from the public tree",
-    "exclusion": "dev-ops",
-    "rationale": "Runbook section 3.4 (dev systemd timers) sits in a release:strip block and is removed together with dev-ops/ by the release build."
-  },
-  {
-    "nodeid": "src/tests/test_docs_breach_webhook_commands.py::test_scan_entry_points_explain_webhook_service_selection[3.4-docs/en/ops-runbook.md]",
-    "profile": "public",
-    "reason": "docs/en/ops-runbook.md section 3.4 is stripped from the public tree",
-    "exclusion": "dev-ops",
-    "rationale": "Runbook section 3.4 (dev systemd timers) sits in a release:strip block and is removed together with dev-ops/ by the release build."
-  },
-  {
-    "nodeid": "src/tests/test_docs_breach_webhook_commands.py::test_webhook_scheduler_guidance_matches_the_stack[3.4-docs/ops-runbook.md]",
-    "profile": "public",
-    "reason": "docs/ops-runbook.md section 3.4 is stripped from the public tree",
-    "exclusion": "dev-ops",
-    "rationale": "Runbook section 3.4 (dev systemd timers) sits in a release:strip block and is removed together with dev-ops/ by the release build."
-  },
-  {
-    "nodeid": "src/tests/test_docs_breach_webhook_commands.py::test_webhook_scheduler_guidance_matches_the_stack[3.4-docs/en/ops-runbook.md]",
-    "profile": "public",
-    "reason": "docs/en/ops-runbook.md section 3.4 is stripped from the public tree",
-    "exclusion": "dev-ops",
-    "rationale": "Runbook section 3.4 (dev systemd timers) sits in a release:strip block and is removed together with dev-ops/ by the release build."
-  },
-  {
-    "nodeid": "src/tests/e2e/test_quick_exit_geometry.py::TestDemoNotice::test_notice_stays_visible_and_clear_of_the_button_on_every_width[chromium-/]",
-    "profile": "public",
-    "reason": "Requires the demo profile (E2E_DEMO_MODE=1, E2E_SEED_SCALE=demo)",
-    "requires_env": "E2E_DEMO_MODE=1",
-    "rationale": "The demo suite is opt-in through the make test-e2e-demo gate with E2E_DEMO_MODE=1 and E2E_SEED_SCALE=demo."
-  },
-  {
-    "nodeid": "src/tests/e2e/test_quick_exit_geometry.py::TestDemoNotice::test_notice_stays_visible_and_clear_of_the_button_on_every_width[chromium-/clients/]",
-    "profile": "public",
-    "reason": "Requires the demo profile (E2E_DEMO_MODE=1, E2E_SEED_SCALE=demo)",
-    "requires_env": "E2E_DEMO_MODE=1",
-    "rationale": "The demo suite is opt-in through the make test-e2e-demo gate with E2E_DEMO_MODE=1 and E2E_SEED_SCALE=demo."
-  },
-  {
-    "nodeid": "src/tests/e2e/test_demo_preacceptance.py::test_demo_pages_hold_up_for_each_role_and_width[chromium-staff-1280]",
-    "profile": "public",
-    "reason": "Requires demo profile (E2E_DEMO_MODE=1, E2E_SEED_SCALE=demo)",
-    "requires_env": "E2E_DEMO_MODE=1",
-    "rationale": "The demo suite is opt-in through the make test-e2e-demo gate with E2E_DEMO_MODE=1 and E2E_SEED_SCALE=demo."
-  },
-  {
-    "nodeid": "src/tests/e2e/test_demo_preacceptance.py::test_demo_pages_hold_up_for_each_role_and_width[chromium-staff-390]",
-    "profile": "public",
-    "reason": "Requires demo profile (E2E_DEMO_MODE=1, E2E_SEED_SCALE=demo)",
-    "requires_env": "E2E_DEMO_MODE=1",
-    "rationale": "The demo suite is opt-in through the make test-e2e-demo gate with E2E_DEMO_MODE=1 and E2E_SEED_SCALE=demo."
-  },
-  {
-    "nodeid": "src/tests/e2e/test_demo_preacceptance.py::test_demo_pages_hold_up_for_each_role_and_width[chromium-assistant-1280]",
-    "profile": "public",
-    "reason": "Requires demo profile (E2E_DEMO_MODE=1, E2E_SEED_SCALE=demo)",
-    "requires_env": "E2E_DEMO_MODE=1",
-    "rationale": "The demo suite is opt-in through the make test-e2e-demo gate with E2E_DEMO_MODE=1 and E2E_SEED_SCALE=demo."
-  },
-  {
-    "nodeid": "src/tests/e2e/test_demo_preacceptance.py::test_demo_pages_hold_up_for_each_role_and_width[chromium-assistant-390]",
-    "profile": "public",
-    "reason": "Requires demo profile (E2E_DEMO_MODE=1, E2E_SEED_SCALE=demo)",
-    "requires_env": "E2E_DEMO_MODE=1",
-    "rationale": "The demo suite is opt-in through the make test-e2e-demo gate with E2E_DEMO_MODE=1 and E2E_SEED_SCALE=demo."
-  },
-  {
-    "nodeid": "src/tests/e2e/test_demo_preacceptance.py::test_demo_quick_exit_leaves_and_ends_the_session[chromium-staff]",
-    "profile": "public",
-    "reason": "Requires demo profile (E2E_DEMO_MODE=1, E2E_SEED_SCALE=demo)",
-    "requires_env": "E2E_DEMO_MODE=1",
-    "rationale": "The demo suite is opt-in through the make test-e2e-demo gate with E2E_DEMO_MODE=1 and E2E_SEED_SCALE=demo."
-  },
-  {
-    "nodeid": "src/tests/e2e/test_demo_preacceptance.py::test_demo_quick_exit_leaves_and_ends_the_session[chromium-assistant]",
-    "profile": "public",
-    "reason": "Requires demo profile (E2E_DEMO_MODE=1, E2E_SEED_SCALE=demo)",
-    "requires_env": "E2E_DEMO_MODE=1",
-    "rationale": "The demo suite is opt-in through the make test-e2e-demo gate with E2E_DEMO_MODE=1 and E2E_SEED_SCALE=demo."
   }
 ]

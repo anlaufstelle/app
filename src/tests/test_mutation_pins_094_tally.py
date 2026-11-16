@@ -23,7 +23,7 @@ Schwerpunkte:
 * der Fehlertext des Server-Idempotenzschluessels (``pragma: no cover``
   schliesst nur die Coverage-Messung aus, nicht die Erreichbarkeit);
 * die Zaehlgrenzen der Strichlisten-Aggregation (soft-geloescht, Zeitfenster)
-  and the live summary's ``requires_number_input`` flag for required fields.
+  und die ``requires_number_input``-Annotation (nur Pflichtfelder).
 
 Konventionen wie ``test_mutation_pins_093_import_engine.py`` und
 ``test_mutation_pins_091_cut.py``: Zusicherungen vergleichen EXAKT (``==``),
@@ -61,6 +61,7 @@ from core.services.events.tally import (
     build_tally_summary,
     current_tally_context,
     new_tally_idempotency_key,
+    tally_document_types,
     tally_eligibilities,
     tally_request_matches_live_context,
 )
@@ -513,14 +514,21 @@ class TestNewTallyIdempotencyKeyContract:
 
 
 # ============================================================================
-# build_tally_summary — counting and numeric input requirements
+# tally_document_types / build_tally_summary — Zaehl- und Annotationsgrenzen
 # ============================================================================
 
 
 @pytest.mark.django_db
-class TestBuildTallySummaryNumericInput:
+class TestTallyDocumentTypesAnnotation:
     def test_requires_number_input_counts_only_required_fields(self, facility, staff_user):
-        """An optional text field needs no numeric input in the live tally summary."""
+        """Pin: x_tally_document_types__mutmut_10 — ``field_template__is_required=True``
+        faellt aus dem ``Exists``-Subquery.
+
+        Der Typ hat GENAU EIN Feld, und zwar ein optionales Textfeld. Original
+        annotiert ``requires_number_input == False`` (kein Pflichtfeld
+        vorhanden); ohne den Filter matcht jedes Feld und der Mutant liefert
+        ``True``.
+        """
         document_type = DocumentType.objects.create(facility=facility, name="Nur optional", tally_enabled=True)
         optional_template = FieldTemplate.objects.create(
             facility=facility,
@@ -534,13 +542,9 @@ class TestBuildTallySummaryNumericInput:
             sort_order=0,
         )
 
-        row = next(
-            row
-            for row in build_tally_summary(facility, staff_user)["rows"]
-            if row["document_type"].pk == document_type.pk
-        )
+        annotated = tally_document_types(facility, staff_user).get(pk=document_type.pk)
 
-        assert row["requires_number_input"] is False
+        assert annotated.requires_number_input is False
 
 
 @pytest.mark.django_db

@@ -64,7 +64,6 @@ COLUMN_CLASSIFICATION: tuple[ColRule, ...] = (
     # dieselbe Einordnung. Residue-Erwartung nach Anonymisierung: ``{}`` (siehe
     # ``_redact_client_identity`` und ``k_anonymize_client``).
     pii("core_client", "data_json"),
-    pii("core_client", "search_text"),
     # ``core_client.document_type_id`` ist eine UUID-Spalte und faellt damit
     # NICHT unter das Completeness-Gate (``TEXTY_TYPES`` in
     # test_pii_residue_sweep.py deckt nur Text-/JSON-Spalten ab) — ein Eintrag
@@ -99,7 +98,6 @@ COLUMN_CLASSIFICATION: tuple[ColRule, ...] = (
     # DocumentType-Slug), daher dieselbe Einordnung. Residue-Erwartung nach
     # Anonymisierung: ``{}`` (siehe ``_redact_cases_and_episodes``).
     pii("core_case", "data_json"),
-    pii("core_case", "search_text"),
     # ``core_case.document_type_id`` ist eine UUID-Spalte und faellt damit
     # NICHT unter das Completeness-Gate (``TEXTY_TYPES`` in
     # test_pii_residue_sweep.py deckt nur Text-/JSON-Spalten ab) — analog zu
@@ -250,17 +248,6 @@ COLUMN_CLASSIFICATION: tuple[ColRule, ...] = (
     non_pii("core_quicktemplate", "name", reason="Anzeigename der Vorlage (z.B. 'Beratung 30 Min'), Konfiguration."),
     # prefilled_data traegt freie Feldwerte (slug→Wert) → konservativ pii.
     pii("core_quicktemplate", "prefilled_data"),
-    # Persönliche Filter können trotz Verschlüsselung Personenbezug tragen;
-    # ihre Lebensdauer folgt dem Konto/der Einrichtung, nicht einer Fallakte.
-    pii("core_savedlistfilter", "name_encrypted"),
-    pii("core_savedlistfilter", "definition_encrypted"),
-    non_pii("core_savedlistfilter", "list_kind", reason="Geschlossenes Listenart-Enum, kein Freitext."),
-    non_pii("core_personallistcolumns", "list_kind", reason="Geschlossenes Listenart-Enum, kein Freitext."),
-    non_pii(
-        "core_personallistcolumns",
-        "columns",
-        reason="Validierte Quellen-/Feldkennungen und Reihenfolge; keine Zellwerte oder Personen-/Fallkennungen.",
-    ),
     # ---- core_eventhistory (append-only Aenderungslog) -------------------
     pii("core_eventhistory", "data_before"),
     pii("core_eventhistory", "data_after"),

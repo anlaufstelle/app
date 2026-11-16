@@ -7,7 +7,6 @@
 
 import csv
 import json
-from datetime import timedelta
 from urllib.parse import urlencode
 
 from django.shortcuts import get_object_or_404, render
@@ -20,8 +19,7 @@ from core.constants import AUDIT_PAGE_SIZE, RATELIMIT_BULK_ACTION
 from core.models import AuditLog, Facility
 from core.models.user import User
 from core.services.audit import audit_system_view
-from core.services.audit.filters import SYSTEM_CRITICAL_ACTIONS, day_bounds
-from core.services.compliance._types import _CRITICAL_AUDIT_ACTIONS
+from core.services.audit.filters import day_bounds
 from core.services.security import RequireSudoModeMixin
 from core.services.system import _sanitize_csv_cell
 from core.signals.audit import _set_session_vars
@@ -77,8 +75,6 @@ class SystemAuditLogListView(SystemAuditMixin, PaginatedListMixin, HTMXPartialMi
             "filter_facility": raw["facility"],
             "filter_date_from": raw["date_from"],
             "filter_date_to": raw["date_to"],
-            "filter_critical": raw["critical"],
-            "filter_hours": raw["hours"],
             "pagination_params": pagination_params,
         }
 
@@ -118,25 +114,14 @@ def _apply_auditlog_filters(request) -> tuple:
       normalisiert) fuer den Export-Audit-Eintrag (``filter_count``).
     """
     queryset = AuditLog.objects.all().select_related("user", "facility")
-    critical_actions = {"system": SYSTEM_CRITICAL_ACTIONS, "compliance": _CRITICAL_AUDIT_ACTIONS}
-    critical = request.GET.get("critical", "")
     raw = {
         "action": request.GET.get("action", ""),
         "user": request.GET.get("user", ""),
         "facility": request.GET.get("facility", ""),
         "date_from": request.GET.get("date_from", ""),
         "date_to": request.GET.get("date_to", ""),
-        "critical": critical if critical in critical_actions else "",
-        "hours": "24" if request.GET.get("hours") == "24" else "",
     }
     applied = {}
-
-    if raw["critical"]:
-        queryset = queryset.filter(action__in=critical_actions[raw["critical"]])
-        applied["critical"] = raw["critical"]
-    if raw["hours"]:
-        queryset = queryset.filter(timestamp__gte=timezone.now() - timedelta(hours=24))
-        applied["hours"] = raw["hours"]
 
     if raw["action"]:
         queryset = queryset.filter(action=raw["action"])

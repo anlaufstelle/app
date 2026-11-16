@@ -77,6 +77,10 @@ class Shot:
     full_page: bool = False
     wait: str = "#main-content"  # selector to await before shooting
     pk_kind: str | None = None  # "client" | "case" → fill route kwargs from the DB
+    # Refs #1594: optional page.wait_for_function() expression — for pages that
+    # render async (e.g. Chart.js) where the `wait` selector is present in the
+    # DOM before the content inside it is actually drawn. Best-effort like `wait`.
+    wait_js: str | None = None
 
 
 # Highlights (README) + full gallery (docs/screenshots.md). Only shipped
@@ -92,7 +96,7 @@ SHOTS: list[Shot] = [
     Shot(
         "statistiken",
         "core:statistics",
-        wait='body[data-charts-ready="true"]',
+        wait_js="document.body.getAttribute('data-charts-ready')==='true'",
     ),
     Shot("personendetail", "core:client_detail", pk_kind="client", full_page=True),
     Shot("arbeitszentrale", "core:dashboard", mobile=True),
@@ -105,8 +109,7 @@ SHOTS: list[Shot] = [
     # 2026-09-06, siehe docs/screenshots.md "Alltag & Dokumentation").
     Shot("ereignis-anlegen-beratungsstelle", "core:event_create", role="emma_1"),
     Shot("fallakte", "core:case_detail", pk_kind="case", full_page=True),
-    Shot("uebergabe", "/?view=uebergabe", mobile=True),
-    Shot("kontakte", "core:event_list", mobile=True),
+    Shot("uebergabe", "/?view=uebergabe"),
     # Refs #2505: the former external report page is the "Allgemeine Kennzahlen"
     # report card now. The shot keeps its name: docs/screenshots.md links the file.
     Shot("statistik-extern", "/statistics/?ansicht=datensaetze&bericht=general-key-figures"),
@@ -283,10 +286,14 @@ class Command(BaseCommand):
                         raise RuntimeError(f"HTTP {response.status} for {url}")
                     if page.locator('[data-testid="offline-home"]').count():
                         raise RuntimeError(f"Offline fallback for {url}")
-                    try:
+                    with contextlib.suppress(Exception):
                         page.wait_for_selector(shot.wait, timeout=8000)
-                    except Exception as exc:  # noqa: BLE001 — readiness is best effort
-                        self.stderr.write(self.style.WARNING(f"  {shot.name}: did not reach {shot.wait}: {exc}"))
+                    if shot.wait_js:
+                        # Best-effort like the selector wait above: a slow/failed
+                        # async render still produces a (possibly incomplete) shot
+                        # instead of aborting the whole run.
+                        with contextlib.suppress(Exception):
+                            page.wait_for_function(shot.wait_js, timeout=8000)
                     png = page.screenshot(full_page=shot.full_page)
                     path = out_dir / self._filename(shot.name, lang, is_mobile)
                     Image.open(io.BytesIO(png)).convert("RGB").save(path, "WEBP", quality=quality, method=6)

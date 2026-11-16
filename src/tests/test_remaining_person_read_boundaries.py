@@ -8,11 +8,11 @@ from django.utils import timezone
 
 from core.models import Activity, User
 from core.services.case.workitems import create_workitem, update_workitem
-from core.services.client import approve_client_deletion, create_or_get_client_deletion_request, restore_client
+from core.services.client import approve_client_deletion, request_client_deletion, restore_client
 from core.services.dashboard.activity import log_activity
 from core.services.zeitstrom_watch import build_zeitstrom_page_scope
 from tests._dynamic_test_data import entity_details
-from tests._factories import insert_event_past_save, make_client, make_document_type, make_event
+from tests._factories import make_client, make_document_type, make_event
 
 pytestmark = pytest.mark.django_db
 
@@ -28,7 +28,7 @@ def revoked_person(request, facility, staff_user, lead_user):
 
     def revoke():
         if request.param == "trash":
-            pending = create_or_get_client_deletion_request(person, staff_user, "Consent withdrawn")[0]
+            pending = request_client_deletion(person, staff_user, "Consent withdrawn")
             approve_client_deletion(pending, lead_user)
         else:
             person.is_active = False
@@ -89,8 +89,7 @@ def timeline_data(facility, reader, revoked_person):
             data_json={},
             created_by=reader,
         )
-        # The team ban has no person: a row from before the person rule.
-        ban = (make_event if subject is not None else insert_event_past_save)(
+        ban = make_event(
             facility=facility,
             client=subject,
             document_type=ban_type,

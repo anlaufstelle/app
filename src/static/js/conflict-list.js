@@ -162,24 +162,12 @@
                     noteText: "",
                     fieldErrors: [],
                     hasFieldErrors: false,
-                    showEditCorrectionHint: false,
                 };
                 if (isDead) {
                     item.reasonText = this._reasonText[data.deadReason] || "";
                     item.noteText = this._buildNoteText(data.formData || {});
                     item.fieldErrors = this._deadFieldErrors(data.lastError);
                     item.hasFieldErrors = item.fieldErrors.length > 0;
-                    // Refs #2720: A rejected edit of an existing event or task cannot
-                    // be changed in this list; "Erneut versuchen" resends it
-                    // unchanged. The correction route is the person's offline view,
-                    // where the edit form replaces the failed entry. Not offered for
-                    // entries that were never created on the server (re-editing
-                    // those would target a missing record), nor for an event whose
-                    // stored edit does not carry the server's edit permission (the
-                    // person's view would not offer "Bearbeiten" either). Events
-                    // and tasks both keep that permission in the stored edit.
-                    item.showEditCorrectionHint =
-                        data.deadReason === "invalid" && data.wasNew !== true && data.canEdit === true;
                 }
                 return item;
             },

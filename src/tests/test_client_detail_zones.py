@@ -14,7 +14,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from core.models import DocumentType, DocumentTypeField, Event, FieldTemplate
-from core.services.client import create_or_get_client_deletion_request
+from core.services.client import request_client_deletion
 from core.services.client.rectification import request_rectification
 from tests._standard_text import text_path
 
@@ -28,7 +28,6 @@ def doc_type_hausverbot(facility):
         name="Hausverbot",
         sensitivity=DocumentType.Sensitivity.ELEVATED,
         system_type=DocumentType.SystemType.BAN,
-        min_contact_stage="identified",
     )
     ft_grund = FieldTemplate.objects.create(
         facility=facility, name="Grund", field_type=FieldTemplate.FieldType.TEXTAREA
@@ -60,7 +59,7 @@ class TestStateBannersPrecedeContent:
     ):
         """Hausverbot → Löschantrag → Berichtigung, alle drei vor der
         Kontakt-Chronik (dem ersten Inhaltsblock)."""
-        create_or_get_client_deletion_request(client_identified, staff_user, "Widerruf")[0]
+        request_client_deletion(client_identified, staff_user, "Widerruf")
         request_rectification(client_identified, staff_user, text_path(client_identified), "Neuer Wert", "Grund")
 
         client.force_login(staff_user)

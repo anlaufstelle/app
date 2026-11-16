@@ -833,9 +833,8 @@ class TestTenantModelScopeGuard:
             "Passwort-Reset: E-Mail-Lookup vor jeder Authentifizierung; Anti-Enumeration "
             "ist separat geloest (identische Antwort mit/ohne Treffer, Refs #598/#791)."
         ),
-        "lockout_recovery.py:_recovery_recipients:User": (
-            "Lockout recovery by e-mail runs before authentication without a facility "
-            "context; each active account of the address gets only its own link."
+        "lockout_recovery.py:LockoutRecoveryRequestView.form_valid:User": (
+            "Lockout-Recovery per E-Mail — pre-auth, kein Facility-Kontext vorhanden."
         ),
         "lockout_recovery.py:LockoutRecoveryBackupCodeView.form_valid:User": (
             "Backup-Code-Recovery per Benutzername — pre-auth, kein Facility-Kontext."
@@ -983,11 +982,6 @@ class TestTenantModelScopeGuard:
             "Dedup der installationsweiten (``facility=None``) Findings — gleicher "
             "Grund wie beim Burst-Detektor daneben."
         ),
-        "compliance/breach_detection.py:count_failed_webhook_deliveries:AuditLog": (
-            "Exit code of the installation-wide breach cron: counts failed webhook "
-            "deliveries of the current run across all facilities and the system scope "
-            "(Refs #2719); only the cron command reads it, never a tenant view."
-        ),
         "compliance/audit_events.py:_audit_event_checks:AuditLog": (
             "Zahl kritischer Audit-Events der letzten 24h ueber die ganze Instanz — "
             "Zweck der Compliance-Kachel, gerendert nur im Super-Admin-Bereich."
@@ -1030,9 +1024,6 @@ class TestTenantModelScopeGuard:
         ),
         "file_vault/rotation.py:_reencrypt_attachments:Attachment": (
             "Schluesselrotation, Anhang-Zweig — gleiche Begruendung."
-        ),
-        "file_vault/rotation.py:_reencrypt_saved_list_filters:SavedListFilter": (
-            "Deployment-wide key rotation must include personal definitions from every facility (Refs #2911)."
         ),
         "file_vault/rotation.py:_reencrypt_shift_handover_notes:ShiftHandoverNote": (
             "Schluesselrotation, Schichtnotiz-Zweig (Refs #2042) — gleiche Begruendung."

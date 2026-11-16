@@ -9,9 +9,7 @@ mandantengescoped (IDOR → 404).
 """
 
 import logging
-from copy import deepcopy
 from urllib.parse import urlencode
-from uuid import UUID
 
 from django.contrib import messages
 from django.core.exceptions import ValidationError
@@ -29,16 +27,7 @@ from core.reporting.registry import describe_field_bindings, diagnose_field_bind
 from core.services import config as config_service
 from core.services.compliance.sensitivity import field_protection
 from core.services.config import ConfigDeleteBlocked
-from core.services.config.copy_name import unique_copy_name
-from core.services.list_columns import list_column_context
-from core.services.list_ordering import apply_list_ordering, preserve_ordering
 from core.services.option_usage import option_slugs_in_use
-from core.services.saved_list_filters import (
-    preserve_saved_selection,
-    resolve_list_filter_state,
-    saved_filter_context,
-    saved_filter_guard,
-)
 from core.utils.ratelimit import ratelimit
 from core.views.mixins import (
     FacilityAdminRequiredMixin,
@@ -58,21 +47,17 @@ class ConfigFieldTemplateListView(FacilityAdminRequiredMixin, PaginatedListMixin
     partial_template_name = "core/config/field_templates/partials/table.html"
 
     def get(self, request):
-        if response := saved_filter_guard(request, "field_templates", load_default=True):
-            return response
-        params = resolve_list_filter_state("field_templates", request.GET, request.current_facility, request.user)
         qs = FieldTemplate.objects.for_facility(request.current_facility)
 
         q = request.GET.get("q", "").strip()
         if q:
-            params["q"] = q
             qs = qs.filter(name__icontains=q)
 
-        field_type = params.get("field_type", "")
+        field_type = request.GET.get("field_type", "")
         if field_type:
             qs = qs.filter(field_type=field_type)
 
-        active = params.get("is_active", "")
+        active = request.GET.get("is_active", "")
         if active == "true":
             qs = qs.filter(is_active=True)
         elif active == "false":
@@ -88,7 +73,6 @@ class ConfigFieldTemplateListView(FacilityAdminRequiredMixin, PaginatedListMixin
             .prefetch_related("document_type_fields__document_type")
             .order_by("name")
         )
-        qs = apply_list_ordering(qs, request, "field_templates")
         field_templates = self.paginate(qs, request)
         for template in field_templates:
             template.protection = field_protection(None, template)
@@ -100,17 +84,14 @@ class ConfigFieldTemplateListView(FacilityAdminRequiredMixin, PaginatedListMixin
                 for assignment in template.document_type_fields.all()
             ]
 
-        request.list_ordering_params = preserve_ordering(request, preserve_saved_selection(request, params))
+        params = {k: v for k, v in (("q", q), ("field_type", field_type), ("is_active", active)) if v}
         context = {
             "field_templates": field_templates,
-            **list_column_context(request, "field_templates", field_templates),
-            **saved_filter_context(request, "field_templates", params),
             "q": q,
             "selected_field_type": field_type,
             "selected_active": active,
             "field_types": FieldTemplate.FieldType.choices,
-            "pagination_params": urlencode(request.list_ordering_params),
-            "filter_form_oob": self.is_htmx(),
+            "pagination_params": urlencode(params),
         }
         return self.render_htmx_or_full(context)
 
@@ -119,34 +100,8 @@ class ConfigFieldTemplateCreateView(FacilityAdminRequiredMixin, View):
     """Neue Feldvorlage anlegen (Slug wird automatisch erzeugt)."""
 
     def get(self, request):
-        facility = request.current_facility
-        templates = FieldTemplate.objects.for_facility(facility)
-        try:
-            source_id = UUID(request.GET.get("from", ""))
-        except ValueError:
-            source = None
-        else:
-            source = templates.filter(pk=source_id).first()
-
-        initial = {}
-        if source is not None:
-            initial = {
-                field: getattr(source, field)
-                for field in (
-                    "field_type",
-                    "min_value",
-                    "max_value",
-                    "is_required",
-                    "is_encrypted",
-                    "sensitivity",
-                    "default_value",
-                    "help_text",
-                )
-            }
-            initial["name"] = unique_copy_name(templates, source.name)
-            initial["options_json"] = deepcopy(source.options_json)
-        form = FieldTemplateForm(facility=facility, initial=initial)
-        return render(request, FORM_TEMPLATE, {"form": form, "is_edit": False, "copy_source": source})
+        form = FieldTemplateForm(facility=request.current_facility)
+        return render(request, FORM_TEMPLATE, {"form": form, "is_edit": False})
 
     @method_decorator(ratelimit(key="user", rate=RATELIMIT_MUTATION, method="POST", block=True))
     def post(self, request):

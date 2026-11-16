@@ -24,7 +24,7 @@ import hmac
 import json
 import threading
 from dataclasses import dataclass
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, timedelta
 
 from django.db import connection
 
@@ -274,67 +274,6 @@ class ChainResult:
     # (Tail) — der Anker, den der externe High-Water-Mark fortschreibt. ``None``
     # bei leerer Kette. Rein informativ; aeltere Aufrufer ignorieren das Feld.
     last_entry_hash: str | None = None
-    # Refs #2717 (finding no. 9): timestamp of that tail row. The external
-    # anchor stores it so that a later prune of the anchored row can be told
-    # apart from a truncation (see ``HighWaterMarkStore.check``).
-    last_entry_at: datetime | None = None
-
-
-# Rows fetched per round trip while streaming a chain (Refs #2717, no. 17).
-_VERIFY_CHUNK_SIZE = 2000
-
-
-def _authenticated_checkpoints(rows):
-    """Yield the ``AUDIT_PRUNE_CHECKPOINT`` rows whose own hash verifies.
-
-    See :func:`_checkpoint_boundaries` for why only these may legitimise a gap.
-    """
-    from core.models import AuditLog
-
-    for row in rows:
-        if row.action != AuditLog.Action.AUDIT_PRUNE_CHECKPOINT:
-            continue
-        if not row.entry_hash:
-            continue
-        expected = compute_entry_hash(row, row.prev_hash or "")
-        if not hmac.compare_digest(expected, row.entry_hash):
-            continue
-        yield row
-
-
-def _row_boundaries(row) -> list[str]:
-    detail = row.detail or {}
-    hashes = [detail.get("boundary_hash")] + list(detail.get("boundary_hashes") or [])
-    return [value for value in hashes if value]
-
-
-def _parse_aware(value) -> datetime | None:
-    """Parse an ISO timestamp; ``None`` for anything that is not an aware time."""
-    if not isinstance(value, str) or not value:
-        return None
-    try:
-        parsed = datetime.fromisoformat(value)
-    except ValueError:
-        return None
-    return parsed if parsed.utcoffset() is not None else None
-
-
-def _pruned_before(rows) -> dict[str, datetime]:
-    """Map every pruned boundary hash to the latest cutoff that pruned it.
-
-    Refs #2717 (finding no. 9): only authenticated checkpoints count, and only
-    those that record their ``cutoff`` -- the cutoff is part of the hashed
-    detail, so a role without ``AUDIT_HASH_KEY`` cannot move it.
-    """
-    pruned: dict[str, datetime] = {}
-    for row in _authenticated_checkpoints(rows):
-        cutoff = _parse_aware((row.detail or {}).get("cutoff"))
-        if cutoff is None:
-            continue
-        for value in _row_boundaries(row):
-            if value not in pruned or pruned[value] < cutoff:
-                pruned[value] = cutoff
-    return pruned
 
 
 def _checkpoint_boundaries(rows) -> set[str]:
@@ -353,12 +292,27 @@ def _checkpoint_boundaries(rows) -> set[str]:
     ``entry_hash`` vorhanden ist UND ``compute_entry_hash(cp, cp.prev_hash)`` via
     :func:`hmac.compare_digest` exakt reproduziert. Refs #1070.
     """
-    # Nur authentifizierte Checkpoints legitimieren Luecken — ein gefaelschter
-    # (NULL/falscher entry_hash) wird ignoriert, die maskierte Loeschung faellt
-    # dann beim Verkettungs-Check auf.
+    from core.models import AuditLog
+
     boundaries: set[str] = set()
-    for row in _authenticated_checkpoints(rows):
-        boundaries.update(_row_boundaries(row))
+    for row in rows:
+        if row.action != AuditLog.Action.AUDIT_PRUNE_CHECKPOINT:
+            continue
+        # Nur authentifizierte Checkpoints legitimieren Luecken — ein gefaelschter
+        # (NULL/falscher entry_hash) wird ignoriert, die maskierte Loeschung faellt
+        # dann beim Verkettungs-Check auf.
+        if not row.entry_hash:
+            continue
+        expected = compute_entry_hash(row, row.prev_hash or "")
+        if not hmac.compare_digest(expected, row.entry_hash):
+            continue
+        detail = row.detail or {}
+        single = detail.get("boundary_hash")
+        if single:
+            boundaries.add(single)
+        for bh in detail.get("boundary_hashes") or []:
+            if bh:
+                boundaries.add(bh)
     return boundaries
 
 
@@ -376,11 +330,11 @@ def verify_chain(facility, *, hwm=None) -> ChainResult:
        *authentifizierten* Checkpoint protokollierte Prune-Grenze ist (siehe
        :func:`_checkpoint_boundaries`) — sonst wurde eine Zeile
        geloescht/eingeschoben.
-    3. **Completeness** -- a row without ``entry_hash`` is a break wherever it
-       sits (Refs #2449, #2716): the database refuses such an INSERT
-       (migration 0184) and no command reseals rows any more, so the row was
-       slipped in past the regular write path. Before the first hashed row it
-       gets its own reason; skipping it there would let a backdated row pass.
+    3. **Completeness** -- a row without ``entry_hash`` is only accepted before
+       the first hashed row of the chain (written before the chain existed).
+       After the chain start it is a break of its own (Refs #2449): the
+       database refuses such an INSERT, so the row was slipped in past the
+       regular write path.
 
     ``facility`` darf eine ``Facility``-Instanz, ein PK oder ``None`` (System-
     Kette) sein. Vergleich via :func:`hmac.compare_digest`.
@@ -395,54 +349,32 @@ def verify_chain(facility, *, hwm=None) -> ChainResult:
     Tail-``entry_hash`` noch physisch in der Kette liegt; fehlt er, wird der
     Abschnitt/die Leerung als Bruch gemeldet. Ohne ``hwm`` bleibt diese Grenze
     bestehen (Verhalten unveraendert).
-
-    **Pruned anchor (Refs #2717, finding no. 9).** A chain that stays silent
-    for longer than its retention period loses its anchored tail to the
-    regular prune. The anchor then counts as accounted for only if an
-    authenticated checkpoint of this chain records it as a boundary AND the
-    anchored row's time stored in the signed anchor file lies before that
-    checkpoint's cutoff. The database timestamp alone would not do: a role
-    that can bypass the trigger could backdate the tail and let the prune
-    remove it. Every checkpoint used as evidence -- for a gap or for the
-    anchor -- must reappear unchanged among the streamed rows: a checkpoint
-    deleted between the checkpoint read and the stream is a break, so it can
-    never vouch for a chain emptied in the meantime.
     """
     from core.models import AuditLog, Facility
 
     facility_id = facility.pk if isinstance(facility, Facility) else facility
-    chain = AuditLog.objects.filter(facility_id=facility_id)
-    # Refs #2717 (finding no. 17): the chain is streamed, not loaded as a list.
-    # Checkpoints are read up front -- a later checkpoint legitimises an
-    # earlier gap -- and they are few (one per prune run that deleted rows).
-    checkpoints = list(chain.filter(action=AuditLog.Action.AUDIT_PRUNE_CHECKPOINT).order_by("timestamp", "id"))
-    boundaries = _checkpoint_boundaries(checkpoints)
-    # Every checkpoint used as evidence (gap boundary or pruned anchor) must
-    # reappear unchanged in the streamed rows: a checkpoint deleted between
-    # the two reads would otherwise vouch for rows the stream no longer
-    # contains (Refs #2717, finding no. 9).
-    evidence = {row.pk: row.entry_hash for row in _authenticated_checkpoints(checkpoints)}
-    # R16: the anchor must physically be in the chain; otherwise the tail was
-    # cut off or the chain emptied. Only the anchor itself is looked for
-    # instead of collecting every hash of the chain.
-    anchor_entry = hwm.get(facility_id) if hwm is not None else None
-    anchor = anchor_entry.get("last_entry_hash") if isinstance(anchor_entry, dict) else None
-    anchor_seen = False
+    rows = list(AuditLog.objects.filter(facility_id=facility_id).order_by("timestamp", "id"))
+    boundaries = _checkpoint_boundaries(rows)
+    # R16: Menge aller physisch vorhandenen entry_hashes — der HWM-Anker muss
+    # darin liegen, sonst wurde der Tail abgeschnitten / die Kette geleert.
+    present_hashes = {r.entry_hash for r in rows if r.entry_hash}
 
     prev_entry: str | None = None
-    prev_at = None
     checked = 0
-    for row in chain.order_by("timestamp", "id").iterator(chunk_size=_VERIFY_CHUNK_SIZE):
+    for row in rows:
         if not row.entry_hash:
-            where = "after" if checked else "before"
-            return ChainResult(
-                False,
-                checked,
-                str(row.pk),
-                f"unhashed row {where} chain start (inserted without hash)",
-                last_entry_hash=prev_entry,
-                last_entry_at=prev_at,
-            )
+            if checked:
+                return ChainResult(
+                    False,
+                    checked,
+                    str(row.pk),
+                    "unhashed row after chain start (inserted without hash)",
+                    last_entry_hash=prev_entry,
+                )
+            # Row from before the chain existed (not yet sealed by
+            # ``backfill_audit_chain``) -- skip; the chain starts at the first
+            # hashed row with ``prev_hash=""``.
+            continue
         checked += 1
         expected = compute_entry_hash(row, row.prev_hash or "")
         if not hmac.compare_digest(expected, row.entry_hash):
@@ -453,26 +385,10 @@ def verify_chain(facility, *, hwm=None) -> ChainResult:
         if not linked and pv not in boundaries:
             return ChainResult(False, checked, str(row.pk), "prev_hash linkage break (row deleted/inserted)")
         prev_entry = row.entry_hash
-        prev_at = row.timestamp
-        if anchor and row.entry_hash == anchor:
-            anchor_seen = True
-        if evidence.get(row.pk) == row.entry_hash:
-            del evidence[row.pk]
-
-    if evidence:
-        return ChainResult(
-            False,
-            checked,
-            str(next(iter(evidence))),
-            "prune checkpoint missing from the checked rows (deleted during verification)",
-            last_entry_hash=prev_entry,
-            last_entry_at=prev_at,
-        )
 
     if hwm is not None:
-        present_hashes = {anchor} if anchor_seen and anchor else set()
-        reason = hwm.check(facility_id, present_hashes, pruned_before=_pruned_before(checkpoints))
+        reason = hwm.check(facility_id, present_hashes)
         if reason:
-            return ChainResult(False, checked, None, reason, last_entry_hash=prev_entry, last_entry_at=prev_at)
+            return ChainResult(False, checked, None, reason, last_entry_hash=prev_entry)
 
-    return ChainResult(True, checked, last_entry_hash=prev_entry, last_entry_at=prev_at)
+    return ChainResult(True, checked, last_entry_hash=prev_entry)

@@ -5,31 +5,26 @@ Aus ``services/retention.py`` ausgekoppelt — semantisch eigenes Thema
 """
 
 import calendar
-import hmac
-import logging
 from datetime import datetime
 from types import SimpleNamespace
 from uuid import UUID
 
 from django.conf import settings
 from django.db import connection, transaction
-from django.db.models import Exists, OuterRef, Q
+from django.db.models import Q
 from django.utils import timezone
 
-from core.models import AuditLog, Case, Client, Event, Settings
+from core.models import AuditLog, Case, Client, Event
 from core.retention.legal_holds import (
     exclude_cases_with_active_holds,
     exclude_clients_with_active_holds,
     get_active_hold_target_ids,
 )
 from core.services.audit import audit_event
-from core.services.audit.chain import _checkpoint_boundaries, advisory_lock_name, compute_entry_hash
+from core.services.audit.chain import advisory_lock_name
 from core.services.dashboard.release_log import RELEASE_EXPORT_Q
-from core.services.dynamic_protection import lock_dynamic_protection
 from core.services.dynamic_records import DYNAMIC_DATA_MODELS, dynamic_case_lookup, dynamic_client_lookup
 from core.services.system import bypass_replication_triggers
-
-logger = logging.getLogger(__name__)
 
 # A6.3 (Refs #1024 / #1016): Aktionen, die NICHT der Routine-Retention
 # unterliegen. SECURITY_VIOLATION sind Breach-Detection-Forensiknachweise;
@@ -194,120 +189,13 @@ def _lock_audit_targets(qs, facility):
         list(model.objects.for_facility(facility).filter(condition).order_by("pk").select_for_update(of=("self",)))
 
 
-class AuditPruneIntegrityError(Exception):
-    """A row the prune would delete or certify does not authenticate."""
-
-    def __init__(self, row_id, reason: str):
-        super().__init__(reason)
-        self.row_id = row_id
-        self.reason = reason
-
-
-_AUTHENTICATE_CHUNK_SIZE = 2000
-
-
-def _check_expired_links(facility, cutoff, candidates, boundary_hashes):
-    """Lock, authenticate and link-check the expired rows in one pass.
-
-    Refs #2717 (finding no. 9): a row authenticates on its own stored
-    ``prev_hash``; that alone does not show that its predecessor still
-    exists. If a row (even a protected one) was deleted past the trigger,
-    its successor keeps a dangling ``prev_hash`` -- the only trace of the
-    deletion. Pruning that successor would remove the trace and sign it as a
-    boundary. Every row before the cutoff -- a prefix of the chain order --
-    must therefore carry an ``entry_hash`` that its stored fields reproduce
-    (the deletion criteria are hashed fields an owner-level role can rewrite
-    past the trigger) and link to the row before it (chain start: ``""``) or
-    to a boundary of an authenticated checkpoint, the same rule
-    ``verify_chain`` applies.
-
-    ``FOR UPDATE`` covers the checkpoints and every expired row, not only the
-    candidates: a protected row deleted concurrently cannot vanish between
-    this check and the deletion. It does not stop an INSERT, so the same
-    statement marks the deletion candidates and only the candidates it has
-    checked are returned for deletion; a row that joins the expired rows
-    later is neither deleted nor signed as a boundary (a late deletion
-    candidate makes the caller abort the prune).
-
-    Every boundary hash must belong to one of the returned rows -- a boundary
-    from a row outside this set would legitimise a gap nobody authenticated.
-
-    Returns ``(candidate_pks, newest_hash)`` in chain order; raises
-    :class:`AuditPruneIntegrityError` at the first row that fails.
-    """
-    chain = AuditLog.objects.filter(facility=facility)
-    checkpoints = chain.filter(action=AuditLog.Action.AUDIT_PRUNE_CHECKPOINT).select_for_update(of=("self",))
-    covered = _checkpoint_boundaries(checkpoints.order_by("timestamp", "id"))
-    rows = (
-        chain.filter(timestamp__lt=cutoff)
-        .annotate(prunable=Exists(candidates.filter(pk=OuterRef("pk"))))
-        .select_for_update(of=("self",))
-        .order_by("timestamp", "id")
-    )
-    pending = set(boundary_hashes)
-    pks = []
-    newest = ""
-    previous = None
-    for row in rows.iterator(chunk_size=_AUTHENTICATE_CHUNK_SIZE):
-        if not row.entry_hash:
-            raise AuditPruneIntegrityError(row.pk, "row without entry_hash")
-        if not hmac.compare_digest(compute_entry_hash(row, row.prev_hash or ""), row.entry_hash):
-            raise AuditPruneIntegrityError(row.pk, "entry_hash mismatch")
-        link = row.prev_hash or ""
-        linked = link == previous if previous is not None else link == ""
-        if not linked and link not in covered:
-            raise AuditPruneIntegrityError(row.pk, "prev_hash linkage break")
-        previous = row.entry_hash
-        if row.prunable:
-            pks.append(row.pk)
-            newest = row.entry_hash
-            pending.discard(row.entry_hash)
-    if pending:
-        raise AuditPruneIntegrityError(None, "boundary outside the authenticated rows")
-    return pks, newest
-
-
-def _delete_checked(candidates, pks):
-    """Delete exactly the checked candidates, in chunks; returns the count."""
-    deleted = 0
-    for start in range(0, len(pks), _AUTHENTICATE_CHUNK_SIZE):
-        chunk_deleted, _ = candidates.filter(pk__in=pks[start : start + _AUTHENTICATE_CHUNK_SIZE]).delete()
-        deleted += chunk_deleted
-    return deleted
-
-
+@transaction.atomic
 def prune_auditlog(facility, settings_obj, now=None, dry_run=False):
     """Prune expired unheld rows, preserving authenticated chain boundaries.
 
     A zero period disables cleanup. The checkpoint and deletion commit together;
     every survivor, including held rows, contributes its predecessor boundary.
-
-    Only rows that authenticate are deleted (Refs #2717, finding no. 9). The
-    first row that does not aborts the facility's prune as a whole: nothing is
-    deleted, no checkpoint is written and the break is logged with the row id
-    only, so the chain check keeps reporting it. The same holds for a row that
-    does not link to its predecessor: a row missing from the expired part of
-    the chain is never pruned away together with its successor.
     """
-    try:
-        return _prune_auditlog(facility, settings_obj, now=now, dry_run=dry_run)
-    except AuditPruneIntegrityError as exc:
-        logger.error(
-            "prune_auditlog: facility %s not pruned, row %s: %s",
-            getattr(facility, "pk", None) or "system",
-            exc.row_id,
-            exc.reason,
-        )
-        return {"count": 0, "integrity_break": str(exc.row_id) if exc.row_id else exc.reason}
-
-
-@transaction.atomic
-def _prune_auditlog(facility, settings_obj, now=None, dry_run=False):
-    if facility is not None and not dry_run:
-        # Read the period in force before target locks, and keep it stable
-        # through deletion and checkpoint: gate, Settings, targets (Refs #2716).
-        lock_dynamic_protection(facility.pk)
-        settings_obj = Settings.objects.select_for_update().filter(facility=facility).first() or settings_obj
     months = getattr(settings_obj, "auditlog_retention_months", 0) or 0
     if months <= 0:
         return {"count": 0}
@@ -326,45 +214,23 @@ def _prune_auditlog(facility, settings_obj, now=None, dry_run=False):
     count = qs.count()
     if count == 0 or dry_run:
         return {"count": count}
-    # Refs #2717 (finding no. 17): the database intersects survivor
-    # predecessors with deleted hashes; only the boundaries themselves reach
-    # Python, not every hash of the chain.
-    boundary_hashes = sorted(
-        set(
-            AuditLog.objects.filter(facility=facility, prev_hash__in=qs.exclude(entry_hash="").values("entry_hash"))
-            .exclude(pk__in=qs.values("pk"))
-            .values_list("prev_hash", flat=True)
-        )
+    deleted_hashes = {value for value in qs.values_list("entry_hash", flat=True) if value}
+    newest_boundary = qs.order_by("-timestamp", "-id").values_list("entry_hash", flat=True).first() or ""
+    survivor_prevs = set(
+        AuditLog.objects.filter(facility=facility).exclude(pk__in=qs.values("pk")).values_list("prev_hash", flat=True)
     )
-    pks, newest_boundary = _check_expired_links(facility, cutoff, qs, boundary_hashes)
-    count = len(pks)
-    if count == 0:
-        return {"count": 0}
+    boundary_hashes = sorted(survivor_prevs & deleted_hashes)
     if connection.vendor == "postgresql":
         with bypass_replication_triggers():
-            deleted = _delete_checked(qs, pks)
+            qs.delete()
     else:
-        deleted = _delete_checked(qs, pks)
-    # The deletion is bound to the checked primary keys; those rows are
-    # locked and cannot leave the candidate set, so any other count is a
-    # break. A candidate left after the deletion joined after the link check
-    # (the locks do not block an INSERT); the prune aborts rather than sign a
-    # boundary next to an unchecked row. Both roll back with the error.
-    if deleted != count or qs.exists():
-        raise AuditPruneIntegrityError(None, "candidate set changed during the prune")
+        qs.delete()
     audit_event(
         AuditLog.Action.AUDIT_PRUNE_CHECKPOINT,
         user=None,
         facility=facility,
         target_type="AuditLog",
-        # ``cutoff`` lets ``verify_chain`` accept a pruned anchored tail only if
-        # the anchor file dates it before this cutoff (Refs #2717, finding no. 9).
-        detail={
-            "pruned_count": count,
-            "boundary_hash": newest_boundary,
-            "boundary_hashes": boundary_hashes,
-            "cutoff": cutoff.isoformat(),
-        },
+        detail={"pruned_count": count, "boundary_hash": newest_boundary, "boundary_hashes": boundary_hashes},
     )
     return {"count": count}
 

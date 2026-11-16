@@ -1,6 +1,0 @@
-{% load i18n %}
-{# Shown by filter-persistence.js when a list request fails; the last loaded rows stay below (#2946). #}
-<div data-list-error hidden role="alert" class="flex flex-wrap items-center gap-3 px-3 py-2.5 bg-red-50 border-b border-red-200 text-sm text-red-800">
-    <span class="flex-1 basis-64">{% trans "Die Liste konnte nicht aktualisiert werden. Angezeigt wird der letzte Stand." %}</span>
-    <button type="button" data-list-retry class="btn-secondary min-h-[44px] md:min-h-9 px-3.5 font-semibold text-ink">{% trans "Erneut versuchen" %}</button>
-</div>

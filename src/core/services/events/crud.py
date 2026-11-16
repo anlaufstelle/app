@@ -19,13 +19,12 @@ from __future__ import annotations
 import json
 
 from django.core.exceptions import PermissionDenied, ValidationError
-from django.db import IntegrityError, transaction
+from django.db import transaction
 from django.utils import timezone
 from django.utils.crypto import constant_time_compare, salted_hmac
 from django.utils.translation import gettext_lazy as _
 
 from core.models import Activity, AuditLog, Client, DocumentType, Event, EventHistory, FieldTemplate
-from core.models.event import is_ban_person_violation
 from core.services.attachments import crud as attachments_crud
 from core.services.audit import audit_event, changed_data_json_slugs
 from core.services.compliance import user_can_see_document_type
@@ -102,12 +101,8 @@ def _validate_contact_stage(document_type, client, is_anonymous):
 
     Wirkungs-identisch zum frueheren Inline-Block — die Reihenfolge der
     Checks (anonym -> fehlende Person -> Stufe zu niedrig) bleibt erhalten.
-
-    A ban type needs a person even when its own minimum stage is missing
-    (a type that predates the stage rule); only the stage comparison depends
-    on the stage.
     """
-    if not document_type.requires_person:
+    if not document_type.min_contact_stage:
         return
     if is_anonymous:
         raise ValidationError(
@@ -123,8 +118,6 @@ def _validate_contact_stage(document_type, client, is_anonymous):
                 "da eine Mindest-Kontaktstufe vorausgesetzt wird."
             )
         )
-    if not document_type.min_contact_stage:
-        return
     required = stage_index(document_type.min_contact_stage)
     actual = stage_index(client.contact_stage)
     if actual < required:
@@ -234,13 +227,7 @@ def create_event(
     if user is not None and not user_can_see_document_type(user, document_type):
         raise PermissionDenied(_("Diese Dokumentation darf von Ihrer Rolle nicht erstellt werden."))
 
-    # The person rule comes from the stored type row. A type instance loaded
-    # before this transaction can carry an old system type or stage; the
-    # facility gate above keeps the stored values stable until commit
-    # (configuration writes take the exclusive gate).
-    document_type.refresh_from_db(fields=["system_type", "min_contact_stage"])
-
-    if client is None and not is_anonymous and not document_type.requires_person:
+    if client is None and not is_anonymous and not document_type.min_contact_stage:
         is_anonymous = True
 
     _validate_contact_stage(document_type, client, is_anonymous)
@@ -261,20 +248,7 @@ def create_event(
         idempotency_payload_hash=idempotency_payload_hash,
         created_via=created_via,
     )
-    try:
-        event.save()
-    except IntegrityError as exc:
-        # The database refuses a personless ban the checks above let through
-        # (the type became a ban past the facility gate). Report it like the
-        # service check so the form shows the message instead of an error page.
-        if is_ban_person_violation(exc):
-            raise ValidationError(
-                _(
-                    "Für diesen Dokumentationstyp muss eine Person ausgewählt werden, "
-                    "da eine Mindest-Kontaktstufe vorausgesetzt wird."
-                )
-            ) from exc
-        raise
+    event.save()
     EventHistory.objects.create(
         event=event,
         changed_by=user,
@@ -389,17 +363,18 @@ def lock_event_for_edit(event):
     Person gehaengt, deren Zeile wir nicht gesperrt haben: Abbruch statt
     Nachsperren (Muster ``lock_event_for_case_link``).
 
-    **First lock of the operation** (Refs #2359): a caller that locks further
-    rows of this event before the edit (the attachment pre-lock in
-    ``update_event_with_attachments``) calls this helper FIRST. The pre-lock
-    derives the person from ``event.client_id``; after a merge the instance
-    still carries the old person there. If the pre-lock ran first, the
-    operation would already hold the event when this helper locks the freshly
-    read person — an edge event -> person against a concurrent case
-    assignment (person -> case -> event). The helper therefore aligns the
-    instance's binding with the locked person: every later lock finds person
-    and event already held. A second call in the same transaction
-    (``update_event``) reads the same binding and locks nothing new.
+    **Erste Sperre des Vorgangs** (Refs #2359): Wer vor der Bearbeitung
+    weitere Zeilen dieses Ereignisses sperrt (die Anhangs-Vorsperre in
+    ``EventUpdateView.post``), ruft diesen Helfer ZUERST. Die Vorsperre leitet
+    die Person aus ``event.client_id`` ab; nach einem Zusammenfuehren traegt die
+    Instanz dort noch die alte Person. Liefe sie zuerst, hielte der Vorgang
+    bereits das Ereignis, wenn dieser Helfer die frisch gelesene Person
+    sperrt — eine Kante Ereignis -> Person gegen eine parallele Fallzuordnung
+    (Person -> Fall -> Ereignis). Deshalb gleicht der Helfer die Bindung der
+    Instanz an die gesperrte Person an: alle folgenden Sperren finden Person
+    und Ereignis bereits gehalten vor. Ein zweiter Aufruf in derselben
+    Transaktion (``update_event``) liest dieselbe Bindung und sperrt nichts
+    Neues.
     """
     from core.services.case.state_contract import EVENT_WRITE_GONE_MESSAGE, _raise_if_clients_revoked
     from core.services.client.restriction import assert_processing_allowed
@@ -455,13 +430,13 @@ def update_event(
     Versions-Token wird nie gerettet. Ohne Fingerabdruck (Default,
     JSON-/Offline-Replay) gilt der Versionsvertrag unveraendert.
 
-    Allowlist (Refs #1789): ``**kwargs`` stays in the signature, but the set
-    of allowed fields is **empty**. ``update_event`` was the last of the four
-    update services without a mass-assignment check (leftover from #1786):
-    every passed field landed blindly in ``setattr``. No current caller passes
-    kwargs — ``update_event_with_attachments`` passes only ``data_json``. A
-    future update field must therefore be added to ``allowed`` deliberately
-    instead of slipping through.
+    Allowlist (Refs #1789): ``**kwargs`` bleibt in der Signatur, die Menge der
+    erlaubten Felder ist aber **leer**. ``update_event`` war die letzte der
+    vier Update-Services ohne Mass-Assignment-Prüfung (Restpunkt aus #1786):
+    jedes durchgereichte Feld landete blind im ``setattr``. Kein heutiger
+    Aufrufer nutzt Kwargs — ``EventUpdateView.post`` übergibt ausschließlich
+    ``data_json``. Ein künftiges Update-Feld muss deshalb bewusst in
+    ``allowed`` eingetragen werden, statt still durchzurutschen.
     """
     from core.services.security import check_version_conflict
 
@@ -772,9 +747,13 @@ def _assert_no_active_hold(event, *, client_id, case_id):
     Aufrufer die Lesung nicht stillschweigend ueberspringen kann. Dieselbe
     Disziplin haelt der Sweep seit Refs #2197 (``retention/eventhistory.py``).
     """
-    from core.retention.legal_holds import event_has_active_hold
+    from core.retention.legal_holds import has_active_hold
 
-    if event_has_active_hold(event, client_id=client_id, case_id=case_id):
+    if has_active_hold(event.facility, "Event", event.pk):
+        raise ValidationError(LEGAL_HOLD_BLOCKS_DELETE_MESSAGE)
+    if client_id and has_active_hold(event.facility, "Client", client_id):
+        raise ValidationError(LEGAL_HOLD_BLOCKS_DELETE_MESSAGE)
+    if case_id and has_active_hold(event.facility, "Case", case_id):
         raise ValidationError(LEGAL_HOLD_BLOCKS_DELETE_MESSAGE)
 
 

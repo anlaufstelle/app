@@ -51,10 +51,6 @@ die Dedup sauber bleibt.
 Deduplikation: Vor dem Anlegen eines neuen SECURITY_VIOLATION-Eintrags
 prueft die Funktion, ob fuer denselben Tatbestand (Action-Subtype +
 betroffener Subject + 24h-Fenster) bereits ein Eintrag existiert.
-
-Webhook delivery (Refs #2719): every attempt appends its own audit row; a
-failed delivery is retried by the next run inside the same 24-hour window,
-without a second SECURITY_VIOLATION row, and turns ``detect_breaches`` red.
 """
 
 from __future__ import annotations
@@ -75,24 +71,9 @@ from django.db.models import Count, Q
 from django.utils import timezone
 
 from core.models import AuditLog
-from core.services.audit import audit_event, audit_security_violation
+from core.services.audit import audit_security_violation
 
 logger = logging.getLogger(__name__)
-
-# Refs #2719: delivery state of a finding's webhook lives in its own append-only
-# row (the finding row stays untouched). It reuses the breach scan action and is
-# told apart by ``detail.category``; ``target_id`` points at the finding row.
-WEBHOOK_DELIVERY_CATEGORY = "breach_webhook_delivery"
-WEBHOOK_DELIVERED = "delivered"
-WEBHOOK_FAILED = "failed"
-
-
-class WebhookURLRejectedError(ValueError):
-    """A validation failure with a fixed reason safe for logs and audit rows."""
-
-    def __init__(self, message: str, *, reason: str) -> None:
-        super().__init__(message)
-        self.reason = reason
 
 
 def _validate_webhook_url(url: str) -> str:
@@ -113,26 +94,21 @@ def _validate_webhook_url(url: str) -> str:
     Die DNS-Aufloesung kostet ~50 ms, schliesst aber genau die SSRF-Wege,
     die die operatorseitige URL-Konfiguration sonst offen liesse.
     """
-    try:
-        parsed = urlparse(url)
-    except ValueError as exc:
-        raise WebhookURLRejectedError("Malformed webhook URL.", reason="address") from exc
+    parsed = urlparse(url)
     if parsed.scheme != "https":
-        raise WebhookURLRejectedError(f"Webhook scheme {parsed.scheme!r} not allowed (https only).", reason="scheme")
+        raise ValueError(f"Webhook scheme {parsed.scheme!r} not allowed (https only).")
     if not parsed.hostname:
-        raise WebhookURLRejectedError(f"Webhook URL has no hostname: {url!r}", reason="hostname")
+        raise ValueError(f"Webhook URL has no hostname: {url!r}")
     try:
         ip = ipaddress.ip_address(socket.gethostbyname(parsed.hostname))
     except (socket.gaierror, ValueError) as exc:
-        raise WebhookURLRejectedError(f"Webhook host unresolvable: {parsed.hostname!r}", reason="unresolvable") from exc
+        raise ValueError(f"Webhook host unresolvable: {parsed.hostname!r}") from exc
     # A5.3 (Refs #1024 / #1016): nur oeffentlich-routbare Ziele zulassen.
     # ``not is_global`` deckt RFC1918, loopback, link-local, multicast, reserved
     # UND CGNAT (100.64.0.0/10, RFC 6598) ab — letzteres liess die fruehere
     # Einzel-Flag-Kette durch.
     if not ip.is_global:
-        raise WebhookURLRejectedError(
-            f"Webhook target {ip} is not globally routable — refused (SSRF).", reason="not_global"
-        )
+        raise ValueError(f"Webhook target {ip} is not globally routable — refused (SSRF).")
     return str(ip)
 
 
@@ -225,28 +201,16 @@ def _detect_user_action_burst(facility, *, action, kind, short_threshold, long_t
     return findings
 
 
-# Category prefix of audit rows that record a decision on a retention proposal.
-RETENTION_PROPOSAL_CATEGORY_PREFIX = "retention_proposal_"
-
-
-def _detect_facility_action_burst(
-    facility, *, actions, kind, short_threshold, long_threshold, exclude=None
-) -> list[dict]:
-    """Facility-wide burst of a set of actions over two windows (short and long).
-
-    ``exclude`` is an optional ``Q`` of rows that carry one of ``actions`` but
-    do not count towards the burst."""
+def _detect_facility_action_burst(facility, *, actions, kind, short_threshold, long_threshold) -> list[dict]:
+    """Facility-weiter Burst einer Action-Menge ueber zwei Fenster (kurz + Langzeit)."""
     short_minutes = _get_threshold("BREACH_DETECTION_WINDOW_MINUTES", 60)
     long_minutes = _get_threshold("BREACH_DETECTION_LONG_WINDOW_MINUTES", 1440)
     short_cutoff = _window_cutoff(short_minutes)
-    rows = AuditLog.objects.filter(
+    agg = AuditLog.objects.filter(
         facility=facility,
         action__in=actions,
         timestamp__gte=_window_cutoff(long_minutes),
-    )
-    if exclude is not None:
-        rows = rows.exclude(exclude)
-    agg = rows.aggregate(
+    ).aggregate(
         long_c=Count("id"),
         short_c=Count("id", filter=Q(timestamp__gte=short_cutoff)),
     )
@@ -328,18 +292,10 @@ def detect_mass_export(facility) -> list[dict]:
 
 
 def detect_mass_delete(facility) -> list[dict]:
-    """More than N DELETE actions facility-wide within a window (short and long).
-
-    Decisions on retention proposals (approve, reject, defer, reactivate,
-    discarded approvals) are written as ``DELETE`` with a category starting
-    with ``retention_proposal_``. They remove no data and do not count; the
-    deletions they lead to are recorded by the retention run itself."""
+    """Mehr als N DELETE-Aktionen facility-weit im Fenster (kurz + Langzeit)."""
     return _detect_facility_action_burst(
         facility,
         actions=(AuditLog.Action.DELETE,),
-        # has_key keeps rows without a category: a bare NOT LIKE on a missing
-        # JSON key is NULL and would silently drop every real deletion.
-        exclude=Q(detail__has_key="category", detail__category__startswith=RETENTION_PROPOSAL_CATEGORY_PREFIX),
         kind="mass_delete",
         short_threshold=_get_threshold("BREACH_DELETE_THRESHOLD", 50),
         long_threshold=_get_threshold("BREACH_DELETE_THRESHOLD_LONG", 150),
@@ -542,149 +498,40 @@ class _PinnedHTTPSHandler(urllib.request.HTTPSHandler):
         return _PinnedHTTPSConnection(host, pinned_ip=self._pinned_ip, **kwargs)
 
 
-def _post_webhook(payload: dict, *, error_details: dict | None = None) -> bool:
-    """Send through the validated, pinned HTTPS connection without redirects.
+def _post_webhook(payload: dict) -> bool:
+    """Optional: Webhook-Notification bei aktiver ``BREACH_NOTIFICATION_WEBHOOK_URL``.
 
-    Expected URL and transport failures return False. Optional audit metadata
-    contains the exception class and a fixed reason, never a URL or an exception message.
-    Payload serialization stays outside the transport error boundary so that
-    programming errors are not mistaken for delivery failures (Refs #2719).
+    Refs #772 — vor jedem Aufruf wird die URL durch ``_validate_webhook_url``
+    geprueft (https-only + public-IP). Verstoesse werden geloggt und
+    fuehren zu ``return False`` statt einem stillen Aufruf gegen Cloud-
+    Metadata oder den loopback. Redirects werden via ``_NoRedirectHandler``
+    nicht gefolgt (A5.2).
     """
     url = getattr(settings, "BREACH_NOTIFICATION_WEBHOOK_URL", None)
     if not url:
         return False
-    body = json.dumps(payload).encode("utf-8")
     try:
         pinned_ip = _validate_webhook_url(url)
-        req = urllib.request.Request(  # noqa: S310 — validated public HTTPS target
+    except ValueError as exc:
+        logger.warning("breach_webhook_url_rejected: %s", exc)
+        return False
+    try:
+        req = urllib.request.Request(  # noqa: S310 — _validate_webhook_url SSRF-haerten
             url,
-            data=body,
+            data=json.dumps(payload).encode("utf-8"),
             headers={"Content-Type": "application/json"},
             method="POST",
         )
-        # Pin the validated IP and reject redirects (Refs #1016).
+        # A5.2: Opener mit gepinnter IP (kein DNS-Rebinding) + ohne Redirect-Folgen.
         opener = urllib.request.build_opener(_NoRedirectHandler, _PinnedHTTPSHandler(pinned_ip))
-        opener.open(req, timeout=5)  # noqa: S310 — validated URL + IP pin + no redirects
+        opener.open(req, timeout=5)  # noqa: S310 — validate + IP-Pin + NoRedirect gegen SSRF
         return True
-    except (urllib.error.URLError, OSError, http.client.HTTPException, ValueError) as exc:
-        error_class = type(exc).__name__
-        reason = exc.reason if isinstance(exc, WebhookURLRejectedError) else "transport"
-        logger.warning("breach_webhook_failed: %s reason=%s", error_class, reason)
-        if error_details is not None:
-            error_details["error_class"] = error_class
-            error_details["reason"] = reason
+    except (urllib.error.URLError, OSError) as exc:
+        logger.warning("breach_webhook_failed: %s", exc)
         return False
 
 
-def _webhook_configured() -> bool:
-    return bool(getattr(settings, "BREACH_NOTIFICATION_WEBHOOK_URL", None))
-
-
-def _record_delivery(entry: AuditLog, delivered: bool, error_details: dict, run_id: str | None) -> AuditLog:
-    """Append the outcome of one delivery attempt for finding ``entry``."""
-    return audit_event(
-        AuditLog.Action.BREACH_SCAN_COMPLETED,
-        user=None,
-        facility=entry.facility,
-        target_type="AuditLog",
-        target_id=entry.pk,
-        detail={
-            "category": WEBHOOK_DELIVERY_CATEGORY,
-            "kind": (entry.detail or {}).get("kind"),
-            "result": WEBHOOK_DELIVERED if delivered else WEBHOOK_FAILED,
-            "run_id": run_id,
-            **error_details,
-        },
-    )
-
-
-def _notify(entry: AuditLog, payload: dict, *, run_id: str | None = None) -> bool | None:
-    """Send the webhook for ``entry`` and record the outcome (Refs #2719).
-
-    Returns ``None`` without a configured URL — no attempt, no delivery row,
-    as before. A rejected URL counts as a failed delivery: the operator set an
-    address that cannot be reached.
-    """
-    if not _webhook_configured():
-        return None
-    error_details: dict = {}
-    delivered = _post_webhook(payload, error_details=error_details)
-    _record_delivery(entry, delivered, error_details, run_id)
-    return delivered
-
-
-def _open_deliveries(facility) -> list[AuditLog]:
-    """Findings of ``facility`` (``None``: system scope) whose delivery failed
-    and never succeeded since (Refs #2719).
-
-    Bounded by the 24-hour dedup window of ``_already_reported``: inside it the
-    finding row stands for the ongoing pattern and suppresses a new one; after
-    it, a still-active pattern produces a fresh finding with its own delivery,
-    so redelivering the old one would only duplicate the alarm.
-    """
-    cutoff = timezone.now() - timedelta(hours=24)
-    failed: set[str] = set()
-    delivered: set[str] = set()
-    for target_id, result in AuditLog.objects.filter(
-        facility=facility,
-        action=AuditLog.Action.BREACH_SCAN_COMPLETED,
-        target_type="AuditLog",
-        detail__category=WEBHOOK_DELIVERY_CATEGORY,
-        timestamp__gte=cutoff,
-    ).values_list("target_id", "detail__result"):
-        (delivered if result == WEBHOOK_DELIVERED else failed).add(target_id)
-    pending = failed - delivered
-    if not pending:
-        return []
-    return list(
-        AuditLog.objects.filter(
-            facility=facility,
-            action=AuditLog.Action.SECURITY_VIOLATION,
-            timestamp__gte=cutoff,
-            pk__in=pending,
-        )
-        .select_related("facility")
-        .order_by("timestamp")
-    )
-
-
-def _payload_from_entry(entry: AuditLog) -> dict:
-    """Rebuild the webhook payload of a recorded finding for redelivery."""
-    detail = entry.detail or {}
-    payload = {
-        "facility": entry.facility.name if entry.facility is not None else None,
-        "kind": detail.get("kind"),
-        "count": detail.get("count"),
-        "threshold": detail.get("threshold"),
-        "window_minutes": detail.get("window_minutes"),
-        "user_id": entry.user_id,
-    }
-    if entry.facility is None:
-        payload["source_ip"] = detail.get("source_ip")
-    payload["audit_id"] = str(entry.pk)
-    payload["timestamp"] = entry.timestamp.isoformat()
-    return payload
-
-
-def _redeliver_open(facility, *, run_id: str | None = None) -> None:
-    """One more attempt per open delivery; no new SECURITY_VIOLATION row."""
-    if not _webhook_configured():
-        return
-    for entry in _open_deliveries(facility):
-        _notify(entry, _payload_from_entry(entry), run_id=run_id)
-
-
-def count_failed_webhook_deliveries(run_id: str) -> int:
-    """Count only this command invocation's failed attempts (Refs #2719)."""
-    return AuditLog.objects.filter(
-        action=AuditLog.Action.BREACH_SCAN_COMPLETED,
-        detail__run_id=run_id,
-        detail__category=WEBHOOK_DELIVERY_CATEGORY,
-        detail__result=WEBHOOK_FAILED,
-    ).count()
-
-
-def record_finding(facility, finding: dict, *, run_id: str | None = None) -> AuditLog | None:
+def record_finding(facility, finding: dict) -> AuditLog | None:
     """Schreibt SECURITY_VIOLATION-AuditLog + Webhook (sofern konfiguriert).
 
     Idempotent: deduplicate ueber 24h gegen denselben (kind, user)-
@@ -712,8 +559,7 @@ def record_finding(facility, finding: dict, *, run_id: str | None = None) -> Aud
         threshold=finding["threshold"],
         window_minutes=finding["window_minutes"],
     )
-    _notify(
-        entry,
+    _post_webhook(
         {
             "facility": facility.name,
             "kind": finding["kind"],
@@ -723,8 +569,7 @@ def record_finding(facility, finding: dict, *, run_id: str | None = None) -> Aud
             "user_id": finding["user_id"],
             "audit_id": str(entry.pk),
             "timestamp": entry.timestamp.isoformat(),
-        },
-        run_id=run_id,
+        }
     )
     return entry
 
@@ -749,7 +594,7 @@ def _already_reported_system(finding: dict) -> bool:
     return False
 
 
-def record_system_finding(finding: dict, *, notify=True, run_id: str | None = None) -> AuditLog | None:
+def record_system_finding(finding: dict, *, notify=True) -> AuditLog | None:
     """Record a facility-less finding, retaining a known target account.
 
     Deduplicate by kind, account and source IP. Scheduled scans may notify
@@ -773,8 +618,7 @@ def record_system_finding(finding: dict, *, notify=True, run_id: str | None = No
         source_ip=finding.get("source_ip"),
     )
     if notify:
-        _notify(
-            entry,
+        _post_webhook(
             {
                 "facility": None,
                 "kind": finding["kind"],
@@ -785,19 +629,15 @@ def record_system_finding(finding: dict, *, notify=True, run_id: str | None = No
                 "source_ip": finding.get("source_ip"),
                 "audit_id": str(entry.pk),
                 "timestamp": entry.timestamp.isoformat(),
-            },
-            run_id=run_id,
+            }
         )
     return entry
 
 
-def run_all_detections(facility, *, run_id: str | None = None) -> list[AuditLog]:
+def run_all_detections(facility) -> list[AuditLog]:
     """Fuehrt alle facility-gescopten Heuristiken aus, schreibt Findings, gibt
     geschriebene Eintraege zurueck. Die installationsweiten (facility-losen)
     Heuristiken laufen separat ueber ``run_system_detections``."""
-    # Refs #2719: retry before detecting, so a delivery that fails in this
-    # run gets its next attempt in the next run, not twice in one run.
-    _redeliver_open(facility, run_id=run_id)
     new_entries: list[AuditLog] = []
     for detector in (
         detect_failed_login_burst,
@@ -808,26 +648,25 @@ def run_all_detections(facility, *, run_id: str | None = None) -> list[AuditLog]
         detect_distributed_login_attack,
     ):
         for finding in detector(facility):
-            entry = record_finding(facility, finding, run_id=run_id)
+            entry = record_finding(facility, finding)
             if entry is not None:
                 new_entries.append(entry)
     return new_entries
 
 
-def _run_system_detections(*, run_id: str | None = None) -> list[AuditLog]:
+def _run_system_detections() -> list[AuditLog]:
     """Reine Detection-Schleife (ohne GUC-Handling) — der ``facility=NULL``-Read
     UND die facility-losen Writes muessen im ``app.is_super_admin``-Scope laufen
     (siehe ``run_system_detections``)."""
-    _redeliver_open(None, run_id=run_id)
     new_entries: list[AuditLog] = []
     for finding in (*detect_anonymous_login_bursts(), *detect_super_admin_login_bursts()):
-        entry = record_system_finding(finding, run_id=run_id)
+        entry = record_system_finding(finding)
         if entry is not None:
             new_entries.append(entry)
     return new_entries
 
 
-def run_system_detections(*, run_id: str | None = None) -> list[AuditLog]:
+def run_system_detections() -> list[AuditLog]:
     """Fuehrt die installationsweiten (facility-losen) Heuristiken aus (Refs #1368).
 
     Einmal pro Scan-Lauf, NICHT je Facility. Setzt den ``app.is_super_admin``-
@@ -847,7 +686,7 @@ def run_system_detections(*, run_id: str | None = None) -> list[AuditLog]:
     Reads unter RLS nichts."""
     if connection.vendor != "postgresql":
         # Ohne Postgres kein RLS/GUC — direkt ausfuehren.
-        return _run_system_detections(run_id=run_id)
+        return _run_system_detections()
 
     with connection.cursor() as cur:
         cur.execute("SELECT current_setting('app.is_super_admin', true)")
@@ -855,7 +694,7 @@ def run_system_detections(*, run_id: str | None = None) -> list[AuditLog]:
     with transaction.atomic(), connection.cursor() as cur:
         cur.execute("SELECT set_config('app.is_super_admin', 'true', true)")
         try:
-            return _run_system_detections(run_id=run_id)
+            return _run_system_detections()
         finally:
             # is_local=true: gilt fuer die laufende Transaktion; wird beim Commit
             # ohnehin verworfen — der explizite Restore spiegelt das chain.py-

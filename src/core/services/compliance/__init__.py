@@ -57,6 +57,7 @@ from core.services.compliance.clamav import _clamav_checks
 from core.services.compliance.cron import (
     _audit_chain_checks,
     _breach_scan_checks,
+    _mv_refresh_checks,
     _snapshot_checks,
 )
 from core.services.compliance.db_roles import (
@@ -80,6 +81,7 @@ from core.services.compliance.sensitivity import (
     allowed_sensitivities_for_user,
     effective_sensitivity,
     get_visible_attachment_for_owner_or_404,
+    get_visible_attachment_or_404,
     get_visible_event_or_404,
     sensitivity_rank,
     user_can_see_document_type,
@@ -88,7 +90,11 @@ from core.services.compliance.sensitivity import (
     visible_attachments_for_user,
 )
 from core.services.compliance.system_info import _migration_checks, _version_checks
-from core.services.compliance.vvt import PROCESSING_ACTIVITIES, get_processing_activities
+from core.services.compliance.vvt import (
+    PROCESSING_ACTIVITIES,
+    get_activity,
+    get_processing_activities,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -150,6 +156,7 @@ def aggregate_checks() -> list[ComplianceCheck]:
             _audit_chain_checks,
             _snapshot_checks,
             _breach_scan_checks,
+            _mv_refresh_checks,
             _restore_checks,
             _mfa_checks,
             _deletion_approver_checks,
@@ -162,11 +169,13 @@ def aggregate_checks() -> list[ComplianceCheck]:
 
 
 def cron_job_checks() -> list[ComplianceCheck]:
-    """Last-run checks for the five scheduled background jobs (Refs #977, #1872).
+    """Gebuendelte Last-Run-Checks der Hintergrundjobs (Refs #977, #1872).
 
-    This subset of :func:`aggregate_checks` covers backup, retention, audit
-    verification, snapshots and breach scans. Restore drills and configuration
-    warnings belong on the compliance dashboard rather than the job summary.
+    Teilmenge von :func:`aggregate_checks` — die sechs per Cron laufenden
+    Jobs (Backup, Retention, Audit-Ketten-Pruefung, Snapshots, Breach-Scan,
+    MV-Refresh). Der Restore-Test und reine Konfigurationswarnungen bleiben
+    bewusst aussen vor: Sie sind keine Cron-Jobs und gehoeren aufs
+    Compliance-Dashboard.
 
     Das ist die **Monitoring-Sicht**: sie liefert die Status unveraendert,
     insbesondere ``unknown`` fuer „lief noch nie". ``/health/`` degradiert
@@ -185,6 +194,7 @@ def cron_job_checks() -> list[ComplianceCheck]:
             _audit_chain_checks,
             _snapshot_checks,
             _breach_scan_checks,
+            _mv_refresh_checks,
         )
     )
 
@@ -236,6 +246,7 @@ __all__ = [
     "_clamav_checks",
     "_deletion_approver_checks",
     "_retention_approver_checks",
+    "_mv_refresh_checks",
     "_db_role_admin_check",
     "_db_role_attribute_check",
     "_db_role_checks",
@@ -260,8 +271,10 @@ __all__ = [
     "detect_mass_export",
     "detect_mfa_failure_burst",
     "effective_sensitivity",
+    "get_activity",
     "get_processing_activities",
     "get_visible_attachment_for_owner_or_404",
+    "get_visible_attachment_or_404",
     "get_visible_event_or_404",
     "is_k_anonymous",
     "k_anonymize_client",

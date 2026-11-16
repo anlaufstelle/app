@@ -12,7 +12,6 @@ Dieses Handbuch und die [FAQ](faq.md) sind innerhalb der Anwendung unter „Hilf
 2. [Startseite – Zeitstrom](#2-startseite--zeitstrom)
    - [Strichliste](#strichliste)
    - [Arbeitszentrale](#2a-arbeitszentrale)
-   - [Persönliche Listenansichten](#2b-persönliche-listenansichten)
 3. [Kontakt dokumentieren (Event erstellen)](#3-kontakt-dokumentieren-event-erstellen)
    - [Dateien-Übersicht](#3a-dateien-übersicht)
 4. [Personen verwalten](#4-personen-verwalten)
@@ -119,7 +118,7 @@ Klicken Sie am Fuß der Sidebar (mobil unter **Mehr**) auf **Abmelden**. Aus Dat
 
 ### Schnell verlassen
 
-Oben rechts steht ein kompakter roter Knopf: am breiten Fenster **Schnell verlassen**, am Handy **Verlassen**. Er bleibt beim Scrollen erreichbar und nimmt keine eigene Leiste ein. Er ist für Situationen gedacht, in denen jemand mitliest oder unerwartet neben Ihnen steht — am Empfangsplatz, im Frauenhaus, bei der Dokumentation an einem öffentlichen Ort.
+Oben auf jeder Seite steht der Knopf **Schnell verlassen**. Er ist für Situationen gedacht, in denen jemand mitliest oder unerwartet neben Ihnen steht — am Empfangsplatz, im Frauenhaus, bei der Dokumentation an einem öffentlichen Ort.
 
 Ein Klick bewirkt drei Dinge in dieser Reihenfolge:
 
@@ -161,23 +160,11 @@ Zum Weiterarbeiten klicken Sie auf **Fortfahren** oder drücken `Enter` bzw. die
 
 Bei geladenem JavaScript folgen Datumsfelder der gewählten App-Sprache: Deutsch `TT.MM.JJJJ`, Englisch `YYYY-MM-DD`. Uhrzeiten werden im 24-Stunden-Format `HH:MM` eingegeben; Felder mit Sekundengenauigkeit erlauben zusätzlich `:SS`. Das gilt auch für vorbereitete Offline-Formulare. Ohne JavaScript bleiben native Browserfelder erhalten; deren Anzeige richtet sich nach dem Browser.
 
-Über den Knopf am Feld öffnen Sie den Kalender oder die Uhrzeitauswahl des Browsers. Der gewählte Wert erscheint im Format der App-Sprache. Je nach Browser steht die Uhrzeitauswahl direkt unter dem Feld zur Verfügung.
-
 Ungültige Kalendertage (zum Beispiel `30.02.2026`) und Werte außerhalb der erlaubten Grenzen verhindern das Absenden. Korrigieren Sie den Wert im angezeigten Format. Die Auswahl zur doppelten Stunde bei der Zeitumstellung bleibt erhalten.
 
 ## 2. Startseite – Zeitstrom
 
 Nach dem Login landen Sie auf dem **Zeitstrom** (`/`) — einem chronologischen Tagesfeed, der Kontakte, Systemaktivitäten, Aufgaben und Hausverbote in einer einheitlichen Ansicht zusammenführt.
-
-Auf dem Handy steht der Titel der Hauptliste neben **Verlassen**. Auf Seiten mit Rücklink finden Sie dort den Rückweg. Die Lupe öffnet das Suchfeld. Mit **Esc** schließen Sie es und kehren zum Suchknopf zurück.
-
-Screenshots: [Zeitstrom am Desktop](screenshots/zeitstrom.webp) · [Zeitstrom mobil](screenshots/zeitstrom-mobil.webp).
-
-### Schnellaktionen
-
-In der Desktop-Seitenleiste stehen unter **Neu erstellen** die für Ihre Rolle erlaubten Aktionen direkt bereit: **Ereignis**, ab Fachkraft außerdem **Person**, **Aufgabe** und **Fall**. Mobil führt die bevorzugte Aktion direkt zum Formular; der getrennte Knopf daneben öffnet die übrigen Aktionen. Angepinnte Favoriten stehen zuerst, in der Reihenfolge des Anpinnens.
-
-Unter **Reihenfolge** wählen Sie **Für mich** (häufig und kürzlich genutzt), **Zuletzt genutzt** oder **Fest**. Automatische Umordnung erfolgt erst beim nächsten Seitenaufruf; bewusstes Anpinnen oder Umstellen wirkt sofort und erhält den Tastaturfokus. Pins, Modus und begrenzte Aufrufhistorie bleiben in diesem Browser getrennt nach Konto und Einrichtung; es werden keine Formular- oder Kontaktdaten gespeichert. Ohne JavaScript bleiben die direkten Links nutzbar; blockierter Browserspeicher verhindert das Arbeiten nicht.
 
 ### Was der Zeitstrom zeigt
 
@@ -188,18 +175,7 @@ Der Feed fasst vier Quellen des aktuellen Tages zusammen:
 | **Kontakte** (Events) | Dokumentationseinträge mit Vorschaufeldern |
 | **Aktivitäten** | System-Operationen (erstellt, bearbeitet, gelöscht …) |
 | **Aufgaben** (WorkItems) | Hinweise und Aufgaben mit Priorität und Status |
-| **Hausverbote** | Aktive Hausverbote — zusätzlich als rote Zeilen oben (siehe [Hausverbot-Banner](#hausverbot-banner)) |
-
-**Kopfzeile.** Ganz oben steht eine einzige Zeile mit dem Titel, dem Datumswechsler, der Schicht-Auswahl und der Umschaltung **Feed | Übergabe**; sie gilt für beide Ansichten. Die Schicht wird nur dort genannt. Am Desktop bündelt **Neu** ab der Rolle Fachkraft die Aktionen **Aufgabe erstellen** und **Person anlegen**. Am Handy sind Datum und Schicht ein gemeinsames Tipp-Ziel, das ein Auswahlblatt von unten öffnet; **Schließen**, die Escape-Taste oder ein Tipp neben das Blatt schließen es wieder, der Fokus kehrt zum Tipp-Ziel zurück.
-
-**Kennzahlenzeile.** Im Feed steht direkt unter der Kopfzeile eine Zeile mit Zahlen (am Handy seitlich scrollbar). Die Zahlen mit Pfeil führen zu den zugehörigen Listen:
-
-- **Kontakte im Dienst** — dokumentierte Kontakte der gewählten Schicht und des gewählten Tages (ohne gewählte Schicht heißt die Zahl **Kontakte heute**, an einem früheren Tag **Kontakte an diesem Tag**). Der Link öffnet die Kontakte-Liste mit denselben Filtern und dem Zusatz „ohne Strichliste“; Striche zählen hier nicht mit.
-- **gezählt (Strichliste)** — Strichlisten-Einträge im Live-Fenster, einschließlich Einträgen inzwischen deaktivierter Typen; nur sichtbar, wenn die Strichliste sichtbar ist. Der Link öffnet die Kontakte-Liste mit „nur Strichliste“ und demselben Zeitfenster. Die Kacheln zählen weiterhin alle anonymen Kontakte ihres Typs; ihre Summe kann deshalb von dieser Zahl abweichen.
-- **meine Aufgaben** und **überfällig** — offene Aufgaben, die Ihnen zugewiesen sind (nicht die unzugewiesenen Teamaufgaben); „überfällig“ steht rot, sobald die Zahl größer als null ist.
-- **Hausverbote aktiv** — nur sichtbar, wenn Hausverbote bestehen; sie steht ganz vorn in der Zeile, damit sie auch am Handy ohne seitliches Scrollen zu sehen ist. Die Einzelheiten stehen direkt darunter und lassen sich über diese Zahl aus- und einblenden (siehe [Hausverbot-Banner](#hausverbot-banner)).
-
-Die Zeile gilt für alle Rollen mit Zeitstrom-Zugang. Die Zahlen aktualisieren sich mit jedem Strich, mit **Rückgängig**, beim Wechsel von Schicht oder Filter und im Hintergrund, wenn andere Personen etwas ändern. Die Übergabe zeigt stattdessen die vollständige Zusammenfassung der Schicht.
+| **Hausverbote** | Aktive Hausverbote — zusätzlich als rotes Banner oben |
 
 In der rechten Seitenspalte steht die Team-Fokusbox **„Team-Aufgaben mit Handlungsbedarf“** mit bis zu **8 Einträgen**, unabhängig von der Zuweisung. Sie gruppiert nach **Überfällig**, **Heute fällig**, **Dringend · Wichtig** und **In Bearbeitung**; jede Aufgabe erscheint nur in der höchsten zutreffenden Druckstufe. Innerhalb der Gruppen wird nach Fälligkeit, Priorität und Erstellzeit sortiert. Offene normale Aufgaben ohne Frist bleiben über **Zur Aufgabenübersicht** erreichbar.
 
@@ -207,28 +183,18 @@ In der rechten Seitenspalte steht die Team-Fokusbox **„Team-Aufgaben mit Handl
 
 Wenn die Verwaltung geeignete Dokumentationstypen freigegeben hat, steht im Zeitstrom die **Strichliste**. Sie zählt anonyme Kontakte je Typ im aktuellen Zeitfenster. Läuft gerade eine Schicht, gilt deren Zeitfenster; sonst der heutige Kalendertag.
 
-Über den Kacheln steht nur das Zeitfenster (zum Beispiel `14:00–22:00`; überschreitet es Mitternacht, steht `22:00–06:00 (+1)`), nicht noch einmal Schicht und Datum — beides nennt die Kopfzeile.
-
-Jeder Typ erscheint als **Kachel** mit großem Zähler, Aktionsmarke (`+1` oder `+ …`) und Typname. Die ganze Kachel ist die Tippfläche; sie leuchtet nach einem Strich kurz auf. Ist ein Strich noch nicht an den Server übertragen, steht dessen Status auf der Kachel.
-
-- **Ohne Pflichtfelder:** Ein Tipp auf die Kachel (`+1`) legt sofort einen anonymen Kontakt an.
-- **Mit Zahlen-Pflichtfeldern:** Die Kachel trägt die Marke `+ …`; ein Tipp öffnet eine kompakte Werteingabe, am Desktop als Popover an der Kachel, am Handy als Fenster von unten. Die Kacheln verschieben sich dabei nicht. **Abbrechen**, die Escape-Taste oder ein Klick außerhalb schließen die Eingabe, der Fokus kehrt zur Kachel zurück. Tragen Sie alle Pflichtwerte ein und wählen Sie **Kontakt zählen**. Das erzeugt genau einen anonymen Kontakt. Bei einem Spritzentausch gehören zum Beispiel Ausgabe und Rückgabe zu demselben Kontakt, statt mehrere Kontakte zu zählen.
-- **Rückgängig:** Nach einem Strich erscheint für 60 Sekunden eine Leiste mit **Rückgängig** und der Restzeit: am Desktop im Seitenfluss unter der Strichliste, am Handy fest über der unteren Navigation. Sie bezieht sich immer auf Ihren zuletzt gezählten Strich; nach Ablauf verschwindet sie.
+- **Ohne Pflichtfelder:** `+1` legt sofort einen anonymen Kontakt an.
+- **Mit Zahlen-Pflichtfeldern:** `+1` öffnet eine kompakte Werteingabe. Tragen Sie alle Pflichtwerte ein und wählen Sie **Kontakt zählen**. Das erzeugt genau einen anonymen Kontakt. Bei einem Spritzentausch gehören zum Beispiel Ausgabe und Rückgabe zu demselben Kontakt, statt mehrere Kontakte zu zählen.
 - Ein Typ ist nur sichtbar, wenn er für die Strichliste freigegeben ist und Ihre Rolle ihn sowie alle erforderlichen Felder sehen darf. Typen mit anderen Pflichtfeldarten erscheinen nicht in der Strichliste.
-
-**Gezählte Kontakte im Feed.** Strichlisten-Einträge erscheinen pro Stunde als eine aufklappbare Zeile: etwa „18–19 · 15 gezählt · anonym · 12 Kontakt · 3 Spritzentausch · Team“. Auch ein einzelner Strich bildet eine Gruppe. Enter oder Leertaste auf der Zeile öffnet die Anzahl je Typ; **Gezählte Kontakte anzeigen** führt zur Kontaktliste des Tages mit dem Filter „Strichliste“. „+1“ und „Rückgängig“ aktualisieren die Gruppe beim nächsten Feed-Refresh, auch in anderen geöffneten Zeitstrom-Tabs. Die Gruppenzahl umfasst die sichtbaren Strichlisten-Einträge im gewählten Zeitfenster, bei aktivem Dokumentationstyp-Filter nur die dieses Typs. Auch Einträge inzwischen deaktivierter Typen zählen mit; die Gruppenzahl kann deshalb von der Summe der angebotenen Kacheln abweichen. Anonyme Kontakte aus dem Dokumentationsformular bleiben einzelne Zeilen. Das gilt auch mit Kontakt- oder Dokumentationstyp-Filter; offline bleiben lokale Striche einzeln sichtbar.
-
-Die Einträge stehen in einer gemeinsamen Liste mit bündigen Spalten für Zeit, Typ und Person; mobil hat jeder Eintrag zwei Zeilen. Ein zusätzliches Art-Badge kennzeichnet Aktivität, Aufgabe und Hausverbot; Kontakte zeigen ihren Dokumentationstyp ohne „Kontakt“-Badge.
 
 ### Datum wechseln
 
-- **Pfeil-Buttons** in der Kopfzeile: zum vorherigen oder nächsten Tag. Heute ist „nächster Tag“ deaktiviert.
-- Link **Heute**: erscheint, wenn ein anderer Tag gewählt ist, und springt zurück auf den aktuellen Tag.
-- Das Datum erscheint im Format der gewählten Sprache (zum Beispiel „Fr, 23. Oktober“ bzw. „Fri, October 23“).
+- **Pfeil-Buttons** über dem Feed: zum vorherigen oder nächsten Tag.
+- Link **Heute**: springt zurück auf den aktuellen Tag.
 
 ### Schichtfilter
 
-In der Kopfzeile wählen Sie die Schicht in der Auswahlliste **Schicht**: **Ganzer Tag** oder eine eingerichtete Schicht mit Uhrzeiten (z. B. „Frühdienst", „Spätdienst", „Nachtdienst" — konfigurierbar durch die Administration; eine Nachtschicht trägt `(+1)` hinter der Endzeit). Im Feed aktualisiert der Wechsel Feed und Kennzahlen ohne Seitenwechsel; in der Übergabe öffnet er die Übergabe der Schicht. Beim Öffnen des Zeitstroms wird die Schicht, die zur aktuellen Uhrzeit passt, automatisch vorausgewählt; Nachtschichten mit Mitternachts-Überlappung werden korrekt behandelt.
+Unter der Datumsnavigation stehen **TimeFilter-Tabs** (z. B. „Frühdienst", „Spätdienst", „Nachtdienst" — konfigurierbar durch die Administration). Beim Öffnen des Zeitstroms wird die Schicht, die zur aktuellen Uhrzeit passt, automatisch vorausgewählt; Nachtschichten mit Mitternachts-Überlappung werden korrekt behandelt.
 
 **Zeitumstellung.** An den beiden Umstellungswochenenden ist eine Uhrzeit nicht eindeutig, und der Schichtfilter legt das ausdrücklich fest. In der Nacht zur Winterzeit läuft die Stunde von 02:00 bis 03:00 zweimal; eine Schicht, die in dieser Stunde endet, endet beim **zweiten** Mal — eine Nachtschicht von 20:00 bis 02:45 dauert an diesem Tag also real 7 Stunden 45, und alles, was in der zusätzlichen Stunde dokumentiert wurde, bleibt in Zeitstrom, Übergabe und Strichliste sichtbar. In der Nacht zur Sommerzeit fällt die Stunde von 02:00 bis 03:00 aus; eine Schicht, die dort enden würde, endet stattdessen nach der vereinbarten Dauer ab Schichtbeginn und ist real eine Stunde kürzer. Ganztagsansichten sind davon nicht betroffen — der Umstellungstag im Herbst umfasst weiterhin 25 Stunden, der im Frühjahr 23.
 
@@ -242,9 +208,7 @@ Die beiden Stunden sind für die Anwendung wirklich verschiedene Zeitpunkte, die
 
 In der Nacht zur Sommerzeit gibt es die Stunde von 02:00 bis 03:00 dagegen **gar nicht** — dort weist das Formular eine Uhrzeit aus diesem Fenster weiterhin zurück und nennt den Grund. Eine Auswahl gibt es hier nicht: eine Uhrzeit, die es nicht gibt, wird durch keine Angabe real.
 
-Zeigt die Auswahl nicht den laufenden Dienst (anderer Tag oder andere Schicht), steht unter der Kopfzeile ein Hinweis „Du siehst …“: Bei laufender Schicht führt **zum laufenden Dienst** zurück, sonst **zu heute**; bei laufendem Dienst erscheint der Hinweis nicht. Im Feed steht statt einer eigenen Box die Kennzahlenzeile; die vollständige Schichtzusammenfassung enthält die Übergabe.
-
-Screenshots der Übergabe: [Desktop](screenshots/uebergabe.webp) · [Mobil](screenshots/uebergabe-mobil.webp).
+Oberhalb des Feeds steht die dauerhaft sichtbare Box **Aktueller Dienst** mit Kontakten, neuen Aufgaben, neuen Personen und wichtigen Vorkommnissen der laufenden Schicht. Sie ist unabhängig vom gewählten Zeitstrom-Filter und erscheint nur, wenn gerade eine eingerichtete Schicht läuft.
 
 #### Übergabenotiz
 
@@ -275,18 +239,7 @@ Filteränderungen laden nur den Feed neu (HTMX), ohne die ganze Seite zu aktuali
 
 ### Hausverbot-Banner
 
-Wenn aktive Hausverbote in Ihrer Einrichtung bestehen, steht ganz vorn in der Kennzahlenzeile die rot markierte Zahl **Hausverbote aktiv**, und direkt darunter erscheint je Hausverbot eine rote Zeile mit Pseudonym sowie, je nach Berechtigung und vorhandenem Inhalt, Grund und „Bis“-Datum. Die Detailzeilen stehen außerhalb der seitlich scrollbaren Kennzahlenzeile und sind zunächst sichtbar.
-
-- **Ausblenden:** Das **×** neben den Zeilen blendet den ganzen Block aus, sobald der Server die Wahl bestätigt hat; ohne Antwort oder bei einer Änderung der Liste in der Zwischenzeit bleiben die Zeilen sichtbar. Die Zahl bleibt rot stehen und ist dann der einzige Hinweis; der Fokus wechselt auf sie.
-- **Einblenden:** Ein Klick auf die Zahl blendet die Zeilen wieder ein (und aus). Die Zahl meldet Screenreadern, ob die Details aufgeklappt sind.
-- **Gespeichert:** Ihre Wahl gilt für Ihr Benutzerkonto und bleibt nach Neuladen, in neuen Tabs, nach der Abmeldung und auf anderen Geräten erhalten. Gespeichert wird nur ein Prüfwert der ausgeblendeten Liste (ein mit einem Servergeheimnis gebildeter Hash), keine Namen und keine Gründe.
-- **Änderung der Liste:** Wird ein Hausverbot angelegt, geändert, abgelaufen oder gelöscht, erscheinen die Zeilen wieder, auch in der geöffneten Seite im Hintergrund. Änderungen, die Ihre Rolle in der Liste nicht sieht (etwa ein Grund, den Sie nicht lesen dürfen, oder Wörter hinter dem angezeigten Auszug des Grundes), blenden nichts ein.
-- **Übergabe:** In der Übergabe stehen die Zeilen immer da, ohne **×**.
-- **Ohne JavaScript:** **×** und Zahl arbeiten als Formular-Knöpfe und laden die Seite neu.
-
-In der **Personenliste** (`/clients/`) trägt jede Person mit aktivem Hausverbot das rote Badge **Hausverbot** neben dem Pseudonym, in der Tabelle und in der Karte am Handy. Es nennt keinen Grund und folgt derselben Sichtbarkeitsregel wie die roten Zeilen im Zeitstrom.
-
-**Ein Hausverbot anlegen:** Wählen Sie als Dokumentationstyp „Hausverbot“ und ordnen Sie eine Person zu; ohne Person lehnt die Anwendung das Hausverbot ab. „Nur Pseudonym“ genügt als Kontaktstufe. Bereits vorhandene Hausverbote ohne Person bleiben bearbeitbar und lassen sich deaktivieren.
+Wenn aktive Hausverbote in Ihrer Einrichtung bestehen, werden diese als rotes Banner unterhalb der Überschrift angezeigt.
 
 ---
 
@@ -294,39 +247,29 @@ In der **Personenliste** (`/clients/`) trägt jede Person mit aktivem Hausverbot
 
 Die **Kontakte-Liste** (`/events/`) ist die Arbeitsliste für Kontakte über mehrere Tage, zum Beispiel „alle Krisengespräche im letzten Monat“ oder „meine Erfassungen diese Woche“. Der Zeitstrom bleibt die Tagesansicht mit Aktivitäten, Aufgaben und Hausverboten.
 
-Screenshots der Kontakte-Liste: [Desktop](screenshots/kontakte.webp) · [Mobil](screenshots/kontakte-mobil.webp).
+**Öffnen:** Wählen Sie **Kontakte** direkt unter **Zeitstrom** in der Seitenleiste, mobil **Mehr → Kontakte**. Nur auf `/events/` ist dieser Eintrag aktiv; Kontakt-Detailseiten bleiben dem Zeitstrom zugeordnet. Auch auf der Zeitstrom-Seite führt ein lokaler Link **Kontakte** zur Liste: Er übernimmt den ausgewählten Tag, Dokumentationstyp und die Schicht.
 
-**Öffnen:** Wählen Sie **Ereignisse** direkt unter **Zeitstrom** in der Seitenleiste, mobil **Mehr → Ereignisse**. Nur auf `/events/` ist dieser Eintrag aktiv; Kontakt-Detailseiten bleiben dem Zeitstrom zugeordnet. Auch die Kontaktzahl in der Kennzahlenzeile des Zeitstroms führt zur Liste: Sie übernimmt den ausgewählten Tag, Dokumentationstyp und die Schicht und zeigt Kontakte **ohne Strichliste**. Die benachbarte Zahl **gezählt (Strichliste)** öffnet die Strichlisten-Kontakte im Live-Fenster.
-
-**Filter kombinieren:** Die Leiste am oberen Rand der Liste (siehe [Aufbau der Listen](#aufbau-der-listen)) zeigt links die Zeitraum-Schnellwahl **Heute | Woche | Monat | Zeitraum** und den Knopf **Filter**. Der Knopf öffnet das Filter-Panel (bei breitem Fenster unter dem Knopf, sonst als Blatt am unteren Rand) und nennt in Klammern die Zahl der aktiven Filter. Solange Filter aktiv sind, steht unter der Leiste je Filter ein Chip; **×** am Chip entfernt genau diesen Filter, **Alle zurücksetzen** öffnet die ungefilterte Liste. Änderungen wirken sofort. Nach Wahl eines Typs erscheinen im Panel dessen zulässige Feldfilter. Beim Öffnen springt der Fokus auf das erste Feld, **Esc** schließt das Panel und gibt den Fokus an den Knopf zurück. Ohne JavaScript bleibt das Panel aufklappbar und **Filtern** ersetzt das sofortige Filtern.
+**Filter kombinieren:** Wählen Sie die gewünschten Angaben und anschließend **Filtern**. Unter **Weitere Filter** finden Sie Fall, Erfasst von, Schicht und Anonym. Ist einer davon gesetzt, bleibt der Bereich offen und nennt die aktiven Filter. Das Formular funktioniert auch ohne JavaScript.
 
 | Filter | Verwendung |
 |---|---|
-| **Heute / Woche / Monat** | Schnellwahl für den heutigen Tag, die laufende Woche (Montag bis Sonntag) oder den laufenden Monat; ein zweiter Klick auf die gewählte Schnellwahl hebt sie auf. **Letzter Monat** steht im Panel |
-| **Zeitraum, Von / Bis** | Eigene Datumsgrenzen des Kontaktzeitpunkts; ohne Grenzen alle noch vorhandenen Kontakte. Eine Schnellwahl und eigene Grenzen schließen sich aus: Wählen Sie **Zeitraum**, übernehmen Von und Bis die Tage der bisherigen Schnellwahl. Nennt ein älterer Link beides mit abweichenden Daten, gelten die Daten; die Schnellwahl entfällt und der Chip zeigt den Zeitraum |
+| **Von / Bis** | Zeitraum des Kontaktzeitpunkts; ohne Grenzen alle noch vorhandenen Kontakte |
+| **Schnellwahl** | **Diese Woche** oder **Letzter Monat** setzt den Zeitraum; für eigene Datumsgrenzen wieder **Alle** wählen |
 | **Typ** | Dokumentationstyp, soweit Ihre Rolle ihn sehen darf |
 | **Person** | Auswahl einer aktiven Person nach Pseudonym; keine Autocomplete-Suche |
 | **Fall** | Auswahl eines Falls; Filter und Fallanzeige erst ab Fachkraft |
 | **Erfasst von / Nur meine** | Kontakte anderer Mitarbeitender oder die eigenen; beide Filter wirken gemeinsam |
 | **Schicht** | Das eingerichtete Zeitfenster an jedem Tag des Zeitraums; eine Nachtschicht zählt zum Tag ihres Beginns |
 | **Anonym** | Alle, nur anonyme oder nur nicht anonyme Kontakte |
-| **Erfassungsweg** | **Ohne Strichliste** zeigt Kontakte, die nicht über die Strichliste entstanden sind, **Nur Strichliste** die darüber gezählten |
-| **Feldfilter** | Zuerst den Typ wählen, dann Ja/Nein, Auswahl, Mehrfachauswahl, Zahlenbereich oder Datumsbereich filtern |
-| **Nur gültige Hausverbote** | Wie das Banner: Aktiv ist Ja und Bis ist leer oder nicht abgelaufen; nur verfügbar, wenn Sie alle aktiven Hausverbots-Typen sehen dürfen |
+| **Suchbegriff** | Ab zwei Zeichen in Pseudonym und Ereignis-Suchtext suchen |
 
-**Feldbedingungen:** Verschiedene Felder gelten zusammen (**UND**); mehrere ausgewählte Werte desselben Felds gelten alternativ (**ODER**). Zahlen- und Datumsgrenzen sind einschließlich. **Nein** umfasst auch `null` und einen fehlenden Schlüssel. **Nicht ausgefüllt** bei Auswahl, Mehrfachauswahl, Zahl und Datum umfasst fehlende Werte, `null`, `""` und `[]`; es kann mit Optionen oder einem Bereich kombiniert werden. Angeboten werden nur aktive, dem gewählten Typ zugeordnete, unverschlüsselte Felder innerhalb Ihrer Rollenstufe, für die **Als Feldfilter anbieten** eingeschaltet ist. Text- und Dateifelder sind nicht filterbar; deaktivierte Auswahloptionen bleiben für alte Einträge auswählbar. Ein Typwechsel oder das Entfernen des Typ-Chips entfernt dessen Feldbedingungen. Chips zeigen aktive Bedingungen und lassen sich einzeln entfernen. Ohne JavaScript zuerst den Typ mit **Filtern** übernehmen, dann die Felder wählen und erneut **Filtern**.
-
-Unter **Ausschließen** lassen sich Optionen weglassen. „Ohne Option“ schließt auch Einträge mit leerem Feld ein. Um nur ausgefüllte Felder zu sehen, schließen Sie **nicht ausgefüllt** bzw. **ohne Datum** aus. Das funktioniert auch in der Personen- und Fallliste sowie innerhalb eines gewählten Kontakt-Typs. Die Kontakte-Liste bietet zusätzlich **Dokumentationstyp ausschließen** und **Erfassendes Konto ausschließen**.
-
-**Hausverbote:** **Aktiv: Ja** prüft nur den Feldwert und zeigt auch abgelaufene Hausverbote. **Nur gültige Hausverbote** prüft zusätzlich das Enddatum wie das Banner. Der Schalter und der Link im Hausverbotsblock des Zeitstroms fehlen, wenn kein aktiver Hausverbots-Typ besteht oder Ihre Rolle nicht alle aktiven Hausverbots-Typen sehen darf; die Stufen einzelner Hausverbotsfelder sind für diese Freigabe nicht maßgeblich.
-
-Das Suchfeld der Kopfzeile durchsucht auf dieser Seite die Kontakte-Liste: Die Liste filtert sich während der Eingabe, und der Begriff steht als Chip **Suche: …** bei den aktiven Filtern. Ein zweites Suchfeld in der Liste gibt es nicht. Der Suchraum entspricht der globalen Suche (#1862, [ADR-043](adr/043-suchraum-volltextsuche.md)): Der Ereignis-Suchtext enthält nur unverschlüsselte Felder mit wirksamer Sensibilität **Normal**. Verschlüsselte, erhöht oder hoch eingestufte Feldwerte, Falltitel und Dateiinhalte werden nicht durchsucht. Die Vorschläge der globalen Suche öffnen sich hier erst über **Überall suchen ↓** oder die Pfeil-nach-unten-Taste (siehe [Suche](#6-suche)). Kontakte von Personen im Papierkorb sind bei einer Suchbegriffsabfrage ausgeschlossen. **Alle zurücksetzen** öffnet wieder die ungefilterte Liste und leert auch den Suchbegriff.
+Der Suchraum entspricht der globalen Suche (#1862, [ADR-043](adr/043-suchraum-volltextsuche.md)): Der Ereignis-Suchtext enthält nur unverschlüsselte Felder mit wirksamer Sensibilität **Normal**. Verschlüsselte, erhöht oder hoch eingestufte Feldwerte, Falltitel und Dateiinhalte werden nicht durchsucht. Es gibt keine Suchvorschläge. Kontakte von Personen im Papierkorb sind bei einer Suchbegriffsabfrage ausgeschlossen. **Filter zurücksetzen** öffnet wieder die ungefilterte Liste.
 
 **Sichtbarkeit:** Assistenz, Fachkraft, Leitung und Anwendungsbetreuung sehen Kontakte der eigenen Einrichtung, auch Erfassungen anderer Mitarbeitender, mit derselben Sensibilitätsgrenze wie im Zeitstrom: Assistenz nur **Normal**, Fachkraft bis **Erhöht**, Leitung und Anwendungsbetreuung auch **Hoch**. Gelöschte Kontakte und Kontakte im Papierkorb fehlen. Die Systemadministration hat keinen Zugang zu dieser Arbeitsliste.
 
-**Ergebnisse:** In der Standardreihenfolge stehen die neuesten Kontakte zuerst, mit 25 Einträgen je Seite. Neben der Überschrift steht die Gesamtzahl der Filtertreffer; sie aktualisiert sich beim Filtern. Tagesköpfe nennen das sprachabhängige Kurzdatum (zum Beispiel „Fr, 23. Okt“ auf Deutsch, „Fri, Oct 23“ auf Englisch) und die Zahl aller Filtertreffer dieses Tages, auch wenn der Tag auf mehreren Seiten erscheint. Maßgeblich ist der lokale Kalendertag des Kontaktzeitpunkts in der Zeitzone der Anwendung, nicht der Beginn einer Nachtschicht. In dieser Standardansicht zeigt die Zeitspalte nur die Uhrzeit. Daneben stehen Typ, Person beziehungsweise „Anonym“, Vorschauangaben, ab Fachkraft der Fall sowie „Erfasst von“; am Desktop benennt eine Kopfzeile die Spalten, mobil bleiben die Einträge zweizeilig. Klicken Sie auf die Zeile oder fokussieren Sie ihren Zeilenknopf und drücken Sie Enter beziehungsweise die Leertaste, um die Angaben auf- und zuzuklappen. Sie sehen dieselben rollenberechtigten Feldwerte wie im Zeitstrom. **Zum Eintrag** öffnet weiterhin die Detailansicht. Die Filter stehen in der Adresse und bleiben beim Teilen, Seitenwechsel und mit der Zurück-/Vorwärts-Taste erhalten, einschließlich der Formularwerte.
+**Ergebnisse:** Neueste Kontakte stehen zuerst, mit 25 Einträgen je Seite. Die Karten zeigen Zeitpunkt, Typ, Person beziehungsweise „Anonym“, ab Fachkraft den Fall sowie „Erfasst von“. Klicken Sie auf die Kopfzeile oder drücken Sie dort Enter beziehungsweise die Leertaste, um die Angaben auf- und zuzuklappen. Sie sehen dieselben rollenberechtigten Feldwerte wie im Zeitstrom. **Zum Eintrag** öffnet weiterhin die Detailansicht. Die Filter stehen in der Adresse und bleiben beim Teilen, Seitenwechsel und mit der Zurück-/Vorwärts-Taste erhalten, einschließlich der Formularwerte.
 
-Die Liste bietet keinen Export; Exportmöglichkeiten bleiben im Bereich [Statistik und Export](#7-statistik-und-export). Persönliche Spalten, gespeicherte Filter und erlaubte Sammelaktionen beschreibt [Persönliche Listenansichten](#2b-persönliche-listenansichten). Kontakt-Feldfilter allein erzeugen keinen Zugriffs-Audit. Werden jedoch gewählte dynamische Personen- oder Fallspalten ausgegeben, gilt deren gesondertes Sammel-Audit; beim Öffnen einer Detailansicht gelten deren Zugriffsregeln.
+Die Liste bietet **keinen Export und keine Massenaktionen**. Exportmöglichkeiten bleiben im Bereich [Statistik und Export](#7-statistik-und-export). Listen- und Filteraufrufe erzeugen **keinen Audit-Eintrag**; beim Öffnen einer Detailansicht gelten deren Zugriffsregeln.
 
 ## 2a. Arbeitszentrale
 
@@ -334,7 +277,7 @@ Die **Arbeitszentrale** (`/start/`) ist die Landingpage der **Leitung** — eine
 
 Alle übrigen Rollen werden von `/start/` direkt an ihren Arbeitsplatz umgeleitet:
 
-- **Fachkraft / Assistenz** — zum Zeitstrom (`/`); Kontakte und eigene Aufgaben stehen dort in der Kennzahlenzeile oberhalb des Feeds (siehe [Was der Zeitstrom zeigt](#was-der-zeitstrom-zeigt)).
+- **Fachkraft / Assistenz** — zum Zeitstrom (`/`); die bisherigen Kacheln „Heutige Kontakte", „Meine Aufgaben" und „Zuletzt bearbeitet" samt der Listen „Meine offenen Aufgaben" und „Zuletzt bearbeitete Personen" leben dort als Cockpit-Block oberhalb des Feeds weiter.
 - **Anwendungsbetreuung** (`facility_admin`) — zur Verwaltungs-Übersicht (`/verwaltung/`).
 - **Systemadministration** (`super_admin`) — zum Systembereich (`/system/`).
 
@@ -348,81 +291,13 @@ Daneben steht **Speicher** mit der aktuellen Belegung, dem Kontingent und einem 
 
 ---
 
-## 2b. Persönliche Listenansichten
-
-### Aufbau der Listen
-
-Personen, Kontakte, Fälle und die Feldvorlagen-Übersicht stehen in demselben Tabellenrahmen. Am oberen Rand liegt **eine Leiste**: links die Schnellfilter der Liste (Personen: **Kontaktstufe** und **Altersgruppe**; Fälle: **Status**; Kontakte: Zeitraum; Feldvorlagen: Feldtyp und Status) und der Knopf **Filter** mit der Zahl der aktiven Filter, rechts der Name eines geladenen Filters oder einer geladenen Ansicht und das Menü **Ansichten**. Die Feldvorlagen-Übersicht hat kein Filter-Panel. Solange Filter aktiv sind, steht bei Personen, Kontakten und Fällen unter der Leiste eine Zeile mit entfernbaren Chips und **Alle zurücksetzen**. Das Suchfeld der Kopfzeile filtert die Liste direkt (siehe [Suche](#6-suche)).
-
-Unter den Einträgen nennt die Fußzeile den angezeigten Bereich, zum Beispiel „1–25 von 40 Einträgen“, auch bei nur einer Seite; bei mehreren Seiten stehen dort die Seitenlinks. Personen, Kontakte und Fälle zeigen die Gesamtzahl zusätzlich neben der Überschrift, zum Beispiel „40 Personen“ oder „12 Fälle“.
-
-Während die Liste neu lädt, bleiben die bisherigen Zeilen abgeblendet stehen, und neben der Überschrift steht „Liste wird aktualisiert …“. Schlägt das Laden fehl, erscheint über der Tabelle der Hinweis „Die Liste konnte nicht aktualisiert werden. Angezeigt wird der letzte Stand.“ mit **Erneut versuchen**.
-
-Auch die übrigen Tabellen, etwa Audit-Log, Dateien, Papierkorb und Statistik, verwenden diesen Rahmen; auf dem Smartphone wird dort jede Zeile zu einer Karte mit beschrifteten Angaben.
-
-### Die gesamte Trefferliste sortieren
-
-Personen, Kontakte, Fälle und die Feldvorlagen-Übersicht sortieren Sie über die **Spaltenüberschriften**, in drei Schritten: Der erste Klick auf eine sortierbare Überschrift sortiert aufsteigend, der zweite absteigend, der dritte stellt die **Standardreihenfolge** der Liste wieder her. Bei schmalem Fenster und auf dem Smartphone gibt es keine Spaltenüberschriften; dort steht in der Leiste das Auswahlfeld **Sortierung** mit Spalte, Richtung und **Standardreihenfolge**. Ohne JavaScript erscheint neben diesem Auswahlfeld der Knopf **Sortieren**. Die Sortierung gilt für alle Filtertreffer vor der Aufteilung auf Seiten. Filter und ausgewählte persönliche Ansicht bleiben erhalten; ein Wechsel der Sortierung beginnt auf der ersten Seite.
-
-Es wird jeweils nach **einer Spalte** sortiert. Fehlende oder nicht anwendbare Werte stehen in beiden Richtungen zuletzt; bei gleichen Werten bleibt die Reihenfolge stabil. Lesbare Text-, Zahlen-, Datums-, Ja/Nein- und einfache Auswahlfelder sind sortierbar, soweit sie angeboten werden. Verschlüsselte Felder, Uhrzeitfelder, Dateien, Mehrfachauswahl und Verwendungsübersichten oder -zahlen sind nicht sortierbar und entsprechend beschriftet. Die Sortierung gibt keine zusätzlichen Leserechte. In der Kontakte-Liste entfallen bei ausdrücklich gewählter Sortierung die Tagesgruppen; Datum und Uhrzeit bleiben am Kontakt sichtbar.
-
-### Filter speichern und wiederverwenden
-
-Personen, Kontakte, Fälle und die Feldvorlagen-Übersicht haben rechts in der Leiste das Menü **Ansichten**; die Feldvorlagen bleiben der Anwendungsbetreuung vorbehalten. Das Menü enthält die gespeicherten Einträge zum Laden sowie **Filter speichern**, **Ansicht speichern**, **Spalten anpassen** und **Verwalten**. Auf dem Smartphone öffnet es als Blatt am unteren Rand; **Esc** schließt es und gibt den Fokus an den Knopf zurück. Stellen Sie zuerst die Bedingungen in der Liste ein, wählen Sie **Ansichten → Filter speichern** und vergeben Sie einen Namen. Dieser Filter speichert nur Bedingungen. Ein Freitext-Suchbegriff wird nicht mitgespeichert; entfernen Sie ihn vor dem Speichern. Der Filter gehört nur Ihrem Konto, Ihrer Einrichtung und dieser Listenart. Er wird weder als Startfilter noch im Hintergrund angewendet.
-
-Wählen Sie im Menü **Ansichten** einen gespeicherten Eintrag, um ihn ausdrücklich zu laden; unter jedem Namen steht, was er enthält: **Filter · nur die Bedingungen** oder **Ansicht · Bedingungen, Spalten und Sortierung**. Der Name des geladenen Eintrags steht danach neben dem Menü. Nach Änderungen steht dort **· geändert**, und der Knopf **Änderungen speichern** erscheint. Er führt zur Prüfung vor dem Überschreiben; **Als neuen Filter speichern** erhält die bisherige Fassung. **Verwalten** öffnet die Seite **Gespeicherte Filter und Ansichten**: Die Übersicht nennt unter jedem Eintrag, was er enthält. Die Detailseite zeigt Art (Filter oder Ansicht), Bedingungen und bei Ansichten Spalten und Sortierung; sie bietet **Umbenennen**, **Kopieren** und **Filter löschen**. Löschen entfernt nur die Definition, keine fachlichen Datensätze. **Alle zurücksetzen** hebt die Auswahl und aktuellen Bedingungen auf. Wurde der Eintrag inzwischen an anderer Stelle geändert, wird Ihre Änderung nicht gespeichert: Ein Hinweis zeigt den aktuellen Stand und bietet **Aktuellen Filter laden** beziehungsweise **Aktuelle Ansicht laden**. Alle Schritte funktionieren ohne JavaScript.
-
-Relative Zeiträume wie **Diese Woche** werden bei jedem Laden neu berechnet; ausdrücklich eingegebene Datumsgrenzen bleiben fest. Namen und Bedingungen werden serverseitig verschlüsselt gespeichert, nicht im Browser oder Offline-Bestand. Eine geteilte Listenadresse kann weiterhin Filterwerte enthalten, gewährt aber keinen Zugriff auf die persönliche Definition.
-
-Wurde ein Typ oder Feld entfernt, deaktiviert oder für Ihre Rolle gesperrt oder wurde ein Auswahlwert entfernt, wird der **gesamte gespeicherte Filter nicht ausgeführt**. Die Verwaltung zeigt nur noch verfügbare Bedingungen. Entfernen Sie nicht verfügbare Bedingungen ausdrücklich und prüfen Sie den verbleibenden Filter vor erneutem Speichern. Verborgene Feldnamen und Werte werden nicht offengelegt. Deaktivierte Auswahloptionen sind als Filterwerte zulässig. Ungültige Parameter gewöhnlicher, nicht gespeicherter Filteradressen werden verworfen.
-
-### Benannte Ansichten mit Bedingungen, Spalten und Sortierung
-
-**Ansichten → Ansicht speichern** sichert zusätzlich zur aktuellen Filterung die gewählten **Spalten in Ausgabereihenfolge und die Sortierung** unter einem Namen. Diese persönlichen Ansichten stehen in allen vier Listen im Menü **Ansichten** und tragen die Zeile **Ansicht · Bedingungen, Spalten und Sortierung**. Bereits gespeicherte Filter bleiben reine Filter und werden nicht umgewandelt. Auch Ansichten speichern keine Freitextsuche und gehören nur Ihrem Konto.
-
-Öffnen Sie **Ansichten → Verwalten**, wählen Sie eine Gesamtansicht und klicken Sie auf **Als Standardansicht festlegen**. Beim nächsten Aufruf über das Menü öffnet sich diese Ansicht mit ihren Bedingungen, Spalten und ihrer Sortierung. Ein Link mit eigenen Bedingungen hat Vorrang. **Alle zurücksetzen** zeigt die ungefilterte Liste. **Standardansicht entfernen** nimmt die Festlegung für künftige Aufrufe zurück.
-
-Laden Sie eine Ansicht ausdrücklich, um ihre Bedingungen, Spalten und Sortierung gemeinsam zu übernehmen. Änderungen an einem dieser Bestandteile markieren sie als **geändert**. Über **Änderungen speichern** prüfen Sie den neuen Stand; **Ansicht überschreiben** ersetzt ausdrücklich die gespeicherte Fassung, **Als neue Ansicht speichern** erhält sie. **Verwalten** bietet **Umbenennen**, **Kopieren** und **Ansicht löschen**. Das Laden oder Bearbeiten einer benannten Ansicht verändert weder Ihre allgemeine persönliche Spaltenauswahl noch andere gespeicherte Ansichten.
-
-Mit aktiver benannter Ansicht übernimmt **Speichern** in **Spalten anpassen** zunächst nur deren Spaltenentwurf. Kehren Sie zur Liste zurück und speichern Sie die benannte Ansicht anschließend ausdrücklich über **Änderungen speichern**. Erneutes Laden der gespeicherten Ansicht verwirft diesen Entwurf. Ein Entwurf ist noch keine dauerhaft gespeicherte Ansicht.
-
-Vor dem Laden und Speichern werden Bedingungen, Feldart und -zuordnung, Spalten, Sortierung sowie Einrichtung und Rolle erneut geprüft. Ist ein Bestandteil nicht mehr verfügbar, wird die **gesamte gespeicherte Ansicht nicht ausgeführt**. **Nicht verfügbare Angaben entfernen und bearbeiten** bietet eine ausdrückliche Reparatur an: Prüfen Sie die verbleibenden Bedingungen und Spalten; eine weiterhin zulässige Sortierung bleibt erhalten. Erst erneutes Speichern ändert die Definition. Bei zwischenzeitlich geänderter Revision oder veraltetem Spaltenentwurf laden Sie den gespeicherten Stand erneut, statt fremde Änderungen still zu überschreiben.
-
-### Spalten und mobile Angaben wählen
-
-**Ansichten → Spalten anpassen** steht an Kontakte-, Personen- und Falllisten sowie in der Feldvorlagen-Übersicht und öffnet die Seite **Ansicht anpassen**. Die Seite sagt oben, ob Sie Ihre Standardspalten für diese Liste oder die Spalten einer geladenen Ansicht bearbeiten. Unter **Angaben hinzufügen** steht eine durchsuchbare, nach Quelle, Dokumentationstyp und Feldgruppe gegliederte Liste; jede Angabe hat einen eigenen Knopf **Hinzufügen**, und eine Statuszeile nennt die Zahl der verfügbaren Angaben. Gewählte Angaben verschieben Sie mit **Nach oben/Nach unten** oder entfernen sie. Ohne aktive benannte Ansicht übernimmt **Speichern** die Reihenfolge für Ihr Konto, diese Einrichtung und Listenart; **Standard wiederherstellen** stellt die ursprüngliche Ausgabe her. Die Auswahl bleibt beim Filtern und Blättern erhalten und funktioniert auch ohne JavaScript. Mobil erscheinen dieselben gewählten Angaben mit Beschriftung. Der Zugang zum Eintrag und notwendige Hinweise zu Verarbeitungssperren, Hausverboten, laufenden Vorgängen und Offline-Mitnahme bleiben erhalten.
-
-In einer angepassten Ansicht steht **Eintrag und Hinweise** zuerst. Wählen Sie je nach Liste **Pseudonym**, **Zeitpunkt**, **Titel** oder **Name**, um den lesbaren Eintrag direkt zu verlinken. Wenn die Angabe ausgeblendet ist, öffnet der Link **Details** den Eintrag. Die technische **ID** können Sie als eigene Spalte hinzufügen. Standardmäßig ist sie ausgeblendet.
-
-Dynamische Felder können für **alle passenden Typen** oder **nur einen bestimmten Typ** gewählt werden. Entscheidend ist immer die tatsächliche Feldzuordnung des Eintrags. Kontakte bieten außerdem Angaben ihrer direkt verknüpften Person und, ab Fachkraft, ihres direkt verknüpften Falls; Fälle bieten Angaben ihrer Person und den Namen der fallverantwortlichen Fachkraft. Es gibt keine automatische Verbindung Kontakt → Fall → Person. Anonyme Kontakte rekonstruieren keine Person. Die Feldvorlagen-Übersicht bietet Verwendungszahlen und höchstens fünf lesbare Typnamen mit einem Hinweis auf weitere.
-
-Verknüpfte Angaben sind als **aktuell** gekennzeichnet: Sie zeigen den heutigen Stand auch neben älteren Kontakten. **Nicht angegeben** bedeutet leer, **Nicht zutreffend** einen unpassenden Typ oder fehlenden direkten Bezug, **Nicht verfügbar** ein entferntes oder nicht lesbares Ziel und **Eingeschränkt** einen gesperrten Feldwert. **0** und **Nein** bleiben echte Werte. Lesbare verschlüsselte Felder dürfen angezeigt werden; dadurch werden sie nicht filterbar oder durchsuchbar. Rollen- und Feldsichtbarkeit werden bei jeder Ausgabe erneut geprüft, auch bei älteren gespeicherten Spalten.
-
-Werden dynamische Personen- oder Fallwerte ausgegeben, entsteht einmal je Listenausgabe ein `LIST_COLUMN_READ`-Eintrag mit Quellen, Spaltenkennungen und Anzahl betroffener Datensätze, ohne Zellwerte oder Personen-/Fallkennungen. Reine Grundspalten und leere dynamische Zellen erzeugen diesen Eintrag nicht. Reine gespeicherte Filter enthalten keine Spalten; benannte Ansichten übernehmen sie ausdrücklich. Exportspalten ändern sich dadurch nicht. Eine Sortierung nach dynamischen Personen-/Fallwerten erzeugt bei Treffern zusätzlich ein wertfreies Sammel-Audit für die gesamte gefilterte Trefferliste, auch wenn die sortierende Spalte nicht ausgegeben wird; die Ausgabe protokolliert weiterhin nur tatsächlich gelieferte Werte.
-
-### Mehrere Einträge bearbeiten
-
-Kontakte, Personen, Fälle und Löschanträge bieten erlaubte **Sammelaktionen**. Markieren Sie Zeilen der **aktuellen Seite**. **Alle auf dieser Seite auswählen** ist ein Kontrollkästchen im Tabellenkopf; bei Kontakten, Löschanträgen und auf dem Smartphone steht es als Zeile über den Einträgen. Sobald mindestens eine Zeile markiert ist, erscheint die Auswahlleiste mit der Zahl der ausgewählten Einträge, **Auswahl aufheben**, dem Hinweis „Gilt für diese Seite. Vor der Ausführung folgt eine Prüfseite.“, der Aktionsauswahl und **Auswahl prüfen**. Am Desktop tritt sie an die Stelle der Leiste über der Liste; auf dem Smartphone liegt sie als Blatt am unteren Rand, und die Leiste bleibt sichtbar. Wählen Sie die Aktion und prüfen Sie die Vorschau. Es gibt keine Auswahl aller Treffer über mehrere Seiten. Filter-, Seitenwechsel und neu geladene Listen verwerfen die Auswahl; sie wird nicht im Browser gespeichert. Einzelne Zeilen, Vorschau und Bestätigung funktionieren ohne JavaScript; Seitenauswahl und Live-Zähler benötigen JavaScript.
-
-| Liste | Aktion | Berechtigung |
-|---|---|---|
-| Personen | Löschanträge stellen | Fachkraft, Leitung, Anwendungsbetreuung |
-| Kontakte | Löschen oder Löschanträge stellen | Fachkraft nur für eigene Kontakte; Leitung und Anwendungsbetreuung auch für andere |
-| Fälle | Fallverantwortliche Fachkraft ändern oder entfernen | Fachkraft, Leitung, Anwendungsbetreuung; Ziel ist eine aktive Fachkraft, Leitung oder Anwendungsbetreuung derselben Einrichtung |
-| Fälle | Schließen oder wiedereröffnen | Leitung und Anwendungsbetreuung |
-| Löschanträge | Genehmigen oder ablehnen | Recht **Löschbestätigung**, weiterhin Vier-Augen-Prinzip |
-
-Die Vorschau nennt die Wirkung je Eintrag. **Kontakte mit Personen der Stufe „Mit Zusatzangaben“** benötigen einen Löschantrag; andere zulässig löschbare Kontakte werden **unwiderruflich einschließlich Nutzdaten und Anhängen gelöscht**. Geben Sie für Löschaktionen eine Begründung an und bestätigen Sie erst nach Prüfung. Personen werden hier immer per Antrag behandelt. Genehmigte Personen-/Falllöschungen führen zunächst in den bestehenden Papierkorb; die endgültige Löschung folgt den geltenden Fristen und Sperren. Legal Hold verhindert das endgültige Löschen, aber nicht jeden rückholbaren Papierkorbschritt.
-
-Eigene Löschanträge, Zusammenführungen und Herabstufungen müssen getrennt beziehungsweise von einer anderen berechtigten Person geprüft werden. Die Bestätigung gilt höchstens 15 Minuten und nur für den geprüften Stand. Geänderte, gesperrte oder nicht mehr verfügbare Einträge werden nicht blind bearbeitet. Das Ergebnis nennt **ausgeführt**, **bereits erledigt** oder den Fehler je Zeile: Erfolgreiche Aktionen bleiben bestehen, auch wenn andere Zeilen scheitern. **Eintrag einzeln prüfen** hilft bei abgewiesenen Zeilen; **Zurück zur Liste** kehrt zur Liste zurück. Bestehende Rollen-, Verarbeitungssperr-, Lösch- und Auditregeln gelten für jedes Objekt weiterhin.
-
 ## 3. Kontakt dokumentieren (Event erstellen)
 
 Ein **Event** ist ein einzelner dokumentierter Kontakt – z. B. ein Beratungsgespräch, eine Spritzentauschausgabe oder ein anonymer Besuch.
 
 ### Einen Kontakt dokumentieren
 
-1. Wählen Sie in der Sidebar unter **Neu erstellen** direkt **Ereignis** (oder navigieren Sie zu `/events/new/`). Mobil nutzen Sie die bevorzugte Schnellaktion oder öffnen die weiteren Aktionen daneben.
+1. Klicken Sie in der Sidebar auf **Neu erstellen** und wählen Sie **Kontakt dokumentieren** (oder navigieren Sie zu `/events/new/`).
 2. **Dokumentationstyp wählen:** Wählen Sie aus der Liste den passenden Typ (z. B. „Kontakt", „Krisengespräch", „Spritzentausch"). Die verfügbaren Typen sind von Ihrer Einrichtung konfiguriert.
 3. **Felder ausfüllen:** Nach der Typauswahl werden die zugehörigen Eingabefelder geladen. Füllen Sie alle relevanten Felder aus.
 4. **Zeitpunkt:** Das Feld „Zeitpunkt" ist automatisch auf die aktuelle Uhrzeit gesetzt. Sie können es anpassen, wenn Sie einen Kontakt nachträglich erfassen.
@@ -567,7 +442,7 @@ Jede Person hat eine **Kontaktstufe**:
 | **Nur Pseudonym** | Es ist nur das Pseudonym hinterlegt, dazu die Altersgruppe |
 | **Mit Zusatzangaben** | Zusätzliche persönliche Angaben sind hinterlegt (eingeschränkter Zugriff, das Öffnen der Personen-Detailseite (einmal je Seitenaufruf) wird protokolliert) |
 
-> **Hinweis:** Protokolliert (`VIEW_QUALIFIED`) wird das Öffnen der **Detailseite** (`/clients/<id>/`) einer Person der Kontaktstufe „Mit Zusatzangaben" (einmal je Seitenaufruf). Die Freitext-Prüfliste, das Bearbeiten-Formular derselben Person, ein Ereignis, ein Fall und ein Suchtreffer erzeugen keinen solchen `VIEW_QUALIFIED`-Eintrag. Für Personen-/Fall-Feldfilter und ausgegebene dynamische Personen-/Fallspalten bestehen die gesonderten Listen-Audits unten.
+> **Hinweis:** Protokolliert (`VIEW_QUALIFIED`) wird das Öffnen der **Detailseite** (`/clients/<id>/`) einer Person der Kontaktstufe „Mit Zusatzangaben" (einmal je Seitenaufruf). Die Personenliste, die Freitext-Prüfliste, das Bearbeiten-Formular derselben Person, ein Ereignis, ein Fall und ein Suchtreffer erzeugen **keinen** Eintrag, auch wenn dort Zusatzangaben zu sehen sind.
 
 ### Person anlegen
 
@@ -581,15 +456,12 @@ Jede Person hat eine **Kontaktstufe**:
 
 ### Personen suchen
 
-Nutzen Sie die Suche in der Kopfzeile, um Personen nach Pseudonym zu finden; auf der **Personenliste** (`/clients/`) filtert sie die Liste direkt während der Eingabe. Die Leiste über der Liste bietet zusätzlich **Kontaktstufe**, **Altersgruppe** und das **Filter-Panel**: Wählen Sie den Personentyp und seine zulässigen Feldbedingungen. Bei nur einem angebotenen Personentyp entfällt die Typauswahl. Es gelten die Regeln der [Kontakte-Liste](#kontakte-liste); Personen ohne passenden Typ erfüllen auch **Nein** und **Nicht ausgefüllt** nicht. Die Erklärung der Kontaktstufen steht als Zeile unter der Tabelle.
+1. Navigieren Sie zu **Personen** (`/clients/`).
+2. Geben Sie im Suchfeld ein Teil des Pseudonyms ein. Die Liste filtert sich automatisch.
+3. Optional können Sie zusätzlich nach **Kontaktstufe** oder **Altersgruppe** filtern.
+4. Klicken Sie auf einen Eintrag, um die Detailansicht zu öffnen.
 
-Im Block **Kontakt-Eintrag** können Sie einen Typ, Feldbedingungen und einen Zeitraum kombinieren. Der Zeitraum funktioniert auch ohne Typ. **Ohne sichtbaren passenden Kontakt** zeigt Personen, bei denen kein direkt zugeordneter, für Ihre Rolle sichtbarer Kontakt alle Bedingungen erfüllt. Personen ohne einen sichtbaren Kontakt erscheinen ebenfalls.
-
-**Nur mit gültigem Hausverbot** wird angeboten, wenn ein aktiver Hausverbots-Typ besteht, und verwendet die Bannerregel. Personenfilter und Zeilenmarker zeigen den Sicherheitsstatus auch ohne Leserecht für den Hausverbots-Typ; Inhalt und Grund bleiben geschützt. Die Leserechte für Kontaktbedingungen und fachliche Angaben bleiben unverändert.
-
-Gültige eigene Feldbedingungen oder ein verwendeter Kontaktblock erzeugen `LIST_FIELD_FILTER` einmal je normalisiertem Filterzustand in der Sitzung, ohne Werte oder Personenkennungen. Typwahl allein, Stufe, Alter, Hausverbotsfilter allein und verworfene Bedingungen erzeugen diesen Eintrag nicht. Der Suchbegriff gehört nicht zu diesem Filterzustand: Tippen im Suchfeld erzeugt keinen Eintrag je Tastendruck. Der Suchbegriff wird nicht automatisch gespeichert; sein Chip entfernt ihn. [Gespeicherte Filter und Spalten](#2b-persönliche-listenansichten) stehen auch hier zur Verfügung.
-
-> **Hinweis:** Personen mit aktivem Hausverbot tragen in der Liste das rote Badge **Hausverbot** (siehe [Hausverbot-Banner](#hausverbot-banner)).
+> **Tipp:** Die Schnellsuche über das globale Suchfeld (Lupe oben) findet Personen und Ereignisse gleichzeitig.
 
 ### Detailseite der Person und Chronik
 
@@ -627,7 +499,7 @@ Ist das Duplikat bereits entstanden:
 Was dabei passiert:
 
 - **Ereignisse, Fälle, Aufgaben und die Merkliste wandern vollständig** zur Ziel-Akte. Bei den Zusatzangaben behält das Ziel seine Werte; Angaben der Quelle füllen nur leere Felder. Die Kontaktstufe steigt auf die höhere der beiden — nie umgekehrt.
-- Die aufgelöste Akte verschwindet aus Liste, Suche und Auswahlfeldern und liegt mit dem Vermerk „zusammengeführt in …" im **Papierkorb**. Bis zum Ablauf der Papierkorb-Frist kann die Anwendungsbetreuung dort **Zusammenführung aufheben** — die gewanderten Einträge kehren zurück; seit der Zusammenführung neu erfasste bleiben beim Ziel. Danach wird die leere Hülle wie jede gelöschte Person endgültig anonymisiert; der Verweis auf das Ziel bleibt. Liegt auf einer der beiden Akten eine **Aufbewahrungssperre** (Legal Hold), ist das Aufheben so lange nicht möglich — die Anwendungsbetreuung erhält dann eine entsprechende Meldung. Ebenfalls abgewiesen wird das Aufheben, wenn die behaltene Person vor der Zusammenführung keinen Dokumentationstyp hatte und Werte in Zusatzfeldern trägt, die die Zusammenführung nicht befüllt hat (auch seither erstmals befüllte): Diese Felder zuerst leeren, dann erneut aufheben — die Meldung sagt das.
+- Die aufgelöste Akte verschwindet aus Liste, Suche und Auswahlfeldern und liegt mit dem Vermerk „zusammengeführt in …" im **Papierkorb**. Bis zum Ablauf der Papierkorb-Frist kann die Anwendungsbetreuung dort **Zusammenführung aufheben** — die gewanderten Einträge kehren zurück; seit der Zusammenführung neu erfasste bleiben beim Ziel. Danach wird die leere Hülle wie jede gelöschte Person endgültig anonymisiert; der Verweis auf das Ziel bleibt. Liegt auf einer der beiden Akten eine **Aufbewahrungssperre** (Legal Hold), ist das Aufheben so lange nicht möglich — die Anwendungsbetreuung erhält dann eine entsprechende Meldung.
 - In einer **Datenauskunft nach Art. 15 DSGVO** weist die Ziel-Akte im Abschnitt „Zusammenführungen" aus, welche Akte wann in sie überführt wurde; die Auskunft über die aufgelöste Akte nennt umgekehrt „Zusammengeführt in". Das Zugriffsprotokoll der aufgelösten Akte bleibt an deren Datensatz — eine Auskunft über die volle Historie beider Vorgänger beantworten Sie mit **beiden** Auskünften.
 
 > **Offline:** Auf Geräten zwischengespeicherte Daten der aufgelösten Akte werden beim nächsten Abgleich verworfen. Wurde zu ihr **offline bereits ein Ereignis erfasst**, aber noch nicht übertragen, wird es nicht automatisch auf die Ziel-Akte umgebucht — es landet wie bei einer Löschung in der **Konfliktliste** (Dead-Letter) zur Nachbearbeitung, damit nichts still im Namen der erfassenden Person umgeschrieben wird.
@@ -636,7 +508,7 @@ Was dabei passiert:
 
 ## 5. Hinweise und Aufgaben (WorkItems)
 
-Aufgaben ohne Person bleiben sichtbar. Aufgaben zu Personen im Papierkorb oder zu inaktiven Personen fehlen in Posteingang, Zeitstrom, Fokus, Profil, Navigationszählern und Übergabe; ihre Detaillinks und für Bearbeitungsberechtigte auch ihre Bearbeitungslinks liefern 404. Auch Kontakte, Hausverbote und Aktivitäten mit Personen-, Ereignis-, Aufgaben- oder Fallziel im Zeitstrom schließen diese Personen aus; Einträge ohne Personenbezug bleiben sichtbar. Nach Wiederherstellung der weiterhin aktiven Person ist der zulässige Aufgabenbestand wieder sichtbar. Auch Favoriten und zuletzt besuchte Personen im Profil schließen gelöschte oder inaktive Personen aus. Ereignislisten und Kontaktzähler im Profil, der Kontaktzähler in der Kennzahlenzeile des Zeitstroms sowie Ereignisse in der Übergabe berücksichtigen nur für die Rolle sichtbare, nicht gelöschte Dokumentation aktiver Personen außerhalb des Papierkorbs oder ohne Personenbezug.
+Aufgaben ohne Person bleiben sichtbar. Aufgaben zu Personen im Papierkorb oder zu inaktiven Personen fehlen in Posteingang, Zeitstrom, Fokus, Profil, Navigationszählern und Übergabe; ihre Detaillinks und für Bearbeitungsberechtigte auch ihre Bearbeitungslinks liefern 404. Auch Kontakte, Hausverbote und Aktivitäten mit Personen-, Ereignis-, Aufgaben- oder Fallziel im Zeitstrom schließen diese Personen aus; Einträge ohne Personenbezug bleiben sichtbar. Nach Wiederherstellung der weiterhin aktiven Person ist der zulässige Aufgabenbestand wieder sichtbar. Auch Favoriten und zuletzt besuchte Personen im Profil schließen gelöschte oder inaktive Personen aus. Ereignislisten und Kontaktzähler im Profil, der heutige Kontaktzähler im Cockpit sowie Ereignisse in der Übergabe berücksichtigen nur für die Rolle sichtbare, nicht gelöschte Dokumentation aktiver Personen außerhalb des Papierkorbs oder ohne Personenbezug.
 
 Die gewöhnliche Personenakte und ihre Lösch-, Zusammenführungs-, Herabstufungs- und Aufbewahrungssperrformulare liefern für gelöschte oder inaktive Personen 404. Auch die Ereignisliste, Ereignis-Detail- und Anhanglinks, die Ereignissuche und der gewöhnliche Ereignis-CSV-Export schließen Ereignisse zu gelöschten oder inaktiven Personen aus; zulässige Ereignisse ohne Person bleiben sichtbar. Statusantworten und deren Wiederholungen liefern für solche Personenaufgaben 404 vor der Ausgabe von Aufgabeninhalten. Der beim Nachladen angezeigte Erledigt-Zähler zählt nur lesbare Aufgaben. Ein offener Löschantrag allein sperrt diese Leser nicht; Wiederherstellung einer weiterhin aktiven Person macht den zulässigen Bestand wieder sichtbar. Die personenbezogene Statistikrangliste zeigt nur aktive Personen außerhalb des Papierkorbs; die nächste sichtbare Person rückt nach. Aggregierte Statistikzahlen bleiben davon unberührt.
 
@@ -745,22 +617,18 @@ Die **Suche** durchsucht gleichzeitig Personen (nach Pseudonym) und Ereignisse (
 
 ### Globale Suche (Schnellsuche)
 
-Das gemeinsame Suchfeld ist auf angemeldeten Online-Seiten **dauerhaft in der Kopfzeile** sichtbar, auf Desktop und Smartphone. Es wird für Rollen mit fachlichem Suchzugriff angezeigt. **Schnell verlassen** bleibt rechts erreichbar und in der Tastaturreihenfolge direkt nach dem Skip-Link.
+Das Suchfeld ist **permanent in der Sidebar** sichtbar (Desktop). Auf dem Smartphone öffnet sich über das Such-Icon in der unteren Navigation ein Overlay.
 
 1. Beginnen Sie mit der Eingabe im Suchfeld. Nach einer kurzen Verzögerung erscheinen Ergebnisse als Dropdown.
 2. Es werden maximal **5 Personen** und **5 Ereignisse** angezeigt.
-3. Klicken Sie auf einen Treffer, um direkt zur Detailseite zu springen. Mit den Pfeiltasten wählen Sie einen Vorschlag, die Eingabetaste öffnet ihn.
+3. Klicken Sie auf einen Treffer, um direkt zur Detailseite zu springen.
 4. Über **„Alle Ergebnisse anzeigen"** gelangen Sie zur vollständigen Suchseite.
 
 > **Tipp:** Mit der Escape-Taste schließen Sie das Such-Dropdown.
 
-**Auf Listenseiten:** Bei Personen, Kontakten, Fällen und Feldvorlagen filtert das Suchfeld die Liste direkt während der Eingabe. Der Begriff steht bei Personen, Kontakten und Fällen als Chip **Suche: …** bei den aktiven Filtern; die Adresse wird dabei ersetzt, sodass der Browser-Verlauf nicht mit jedem Zwischenstand wächst. Das Dropdown öffnet sich hier nicht von selbst: Ab zwei Zeichen öffnen Sie es mit dem Knopf **Überall suchen ↓** im Feld oder mit der Pfeil-nach-unten-Taste. Die Eingabetaste führt weiterhin zur vollständigen Suchseite. Fälle und Feldvorlagen haben kein eigenes Suchfeld mehr. Ohne JavaScript steht im Filter-Panel das Feld **Suchbegriff** mit **Filtern**; bei den Feldvorlagen steht ein Suchfeld mit **Filtern** in der Leiste.
-
-Die Suche ist auf 30 Anfragen pro Minute begrenzt. Ist die Grenze erreicht, steht im Dropdown und auf der Suchseite: „Zu viele Anfragen in kurzer Zeit. Bitte kurz warten und es erneut versuchen.“
-
 ### Vollständige Suchseite
 
-Für umfangreichere Recherchen steht die Suchseite unter `/search/` zur Verfügung. Sie ist über den Link „Alle Ergebnisse anzeigen" in der Schnellsuche erreichbar; ebenso führt die Eingabetaste im Suchfeld der Kopfzeile direkt dorthin. Auf der Suchseite aktualisiert dasselbe Feld die vollständigen Ergebnisse. Die Suche in der Übersicht der Dokumentationstypen bleibt getrennt davon.
+Für umfangreichere Recherchen steht die Suchseite unter `/search/` zur Verfügung. Sie ist über den Link „Alle Ergebnisse anzeigen" in der Schnellsuche erreichbar; ebenso führt die Eingabetaste in beiden Suchfeldern der Navigation (Sidebar und mobiles Overlay) direkt dorthin.
 
 - Die **Gruppenübersicht** zeigt je Gruppe bis zu **10 Treffer**, nennt in der Gruppenüberschrift aber immer die **Gesamtzahl**.
 - Über die Filter-Chips **„Alle Typen · Nur Personen (N) · Nur Ereignisse (N)"** schränken Sie auf einen Typ ein (`?type=person` bzw. `?type=event`); in der gefilterten Liste blättern Sie seitenweise durch alle Treffer.
@@ -851,7 +719,7 @@ Unterhalb der Kennzahlen zeigt das Dashboard drei interaktive Diagramme:
 
 Die Charts aktualisieren sich automatisch beim Wechsel des Zeitraums.
 
-**Datenquellen-Anzeige:** Ohne Dokumentationstyp-Filter zeigt die Legende im Liniendiagramm, ob ein Datenpunkt aus einem **Snapshot** (vorberechnete Monatsdaten) oder aus **Live-Daten** (aktuelle Datenbankabfrage) stammt. Snapshots stellen sicher, dass historische Trends auch nach Ablauf von Löschfristen erhalten bleiben; mit Dokumentationstyp-Filter rechnet das Diagramm vollständig live.
+**Datenquellen-Anzeige:** Im Liniendiagramm zeigt die Legende, ob ein Datenpunkt aus einem **Snapshot** (vorberechnete Monatsdaten) oder aus **Live-Daten** (aktuelle Datenbankabfrage) stammt. Snapshots stellen sicher, dass historische Trends auch nach Ablauf von Löschfristen erhalten bleiben.
 
 **Dokumentationstyp-Filter:** Über das Dropdown „Alle Dokumentationstypen" oberhalb der Charts können Sie die Ansicht auf einen bestimmten Dokumentationstyp einschränken.
 
@@ -1101,15 +969,9 @@ Ein Fall ist eine **Klammer** um thematisch zusammengehörige Kontakte. Das Fall
 ### Fallliste
 
 1. Navigieren Sie zu **Fälle** (`/cases/`).
-2. Sie sehen eine Tabelle aller Fälle Ihrer Einrichtung, sortiert nach Erstellungsdatum (neueste zuerst). Neben der Überschrift steht die Gesamtzahl, zum Beispiel „12 Fälle“.
-3. **Suche:** Geben Sie im Suchfeld der Kopfzeile einen Titel ein – die Liste filtert sich automatisch während der Eingabe. Ein eigenes Suchfeld hat die Fallliste nicht mehr.
-4. **Status-Filter:** Wählen Sie in der Leiste über der Liste „Offen", „Geschlossen" oder „Alle Status", um die Anzeige einzuschränken.
-
-Im **Filter-Panel** wählen Sie einen sichtbaren aktiven **Falltyp** und anschließend dessen Feldbedingungen. Bei nur einem angebotenen Falltyp entfällt die Typauswahl. Es gelten dieselben Feldarten, UND-/ODER-Regeln, Bereiche und Leerwerte wie in der [Kontakte-Liste](#kontakte-liste). Ein Fall ohne diesen Typ erfüllt keine Feldbedingung, auch nicht **Nein** oder **Nicht ausgefüllt**. Suche und Status wirken zusätzlich; ein Typwechsel entfernt die zugehörigen Feldbedingungen.
-
-Im Block **Kontakt-Eintrag** können Sie einen Kontakttyp, dessen Feldbedingungen und einen Zeitraum wählen. Typ und Zeitraum funktionieren auch einzeln. **Ohne sichtbaren passenden Kontakt** zeigt Fälle, bei denen kein sichtbarer, lebender Kontakt alle Bedingungen erfüllt. Die Bedingungen des Falls gelten zusätzlich. Aktive Bedingungen erscheinen als entfernbare Chips.
-
-**Protokoll:** Gültige Fall-Feldbedingungen oder ein verwendeter Kontakt-Block erzeugen einen Audit-Eintrag je normalisiertem Filterzustand in Ihrer Sitzung, mit Liste, Typ, Feld-Slugs und Trefferzahl, ohne Filterwerte oder Datensatz-IDs. Typwahl allein, verworfene Parameter, Seitenwechsel und die Wiederholung desselben Zustands erzeugen keinen neuen Eintrag. Der Suchbegriff gehört nicht zum Filterzustand; Tippen im Suchfeld erzeugt keinen Eintrag je Tastendruck. Kontakt-Feldfilter allein erzeugen diesen Eintrag nicht. Ausgegebene dynamische Personen-/Fallspalten haben ein separates Sammel-Audit. Die Bedingungen stehen in der teilbaren Adresse; persönliche Speicherung erfolgt ausschließlich über [Filter speichern](#2b-persönliche-listenansichten).
+2. Sie sehen eine Tabelle aller Fälle Ihrer Einrichtung, sortiert nach Erstellungsdatum (neueste zuerst).
+3. **Suche:** Geben Sie im Suchfeld einen Titel ein – die Liste filtert sich automatisch während der Eingabe.
+4. **Status-Filter:** Wählen Sie im Dropdown „Offen", „Geschlossen" oder „Alle Status", um die Anzeige einzuschränken.
 
 ### Fall anlegen
 
@@ -1315,7 +1177,7 @@ manueller Ereignislöschung unbefristet erhalten.
 
 ## Freitext-Review
 
-Über **Datenschutz → Freitext-Review** öffnen Sie `/free-text-review/`. Die Liste zeigt ausschließlich sichtbare, nicht leere, unverschlüsselte Ereignis-Freitexte der aktuellen Einrichtung. Leitung und Anwendungsbetreuung können diese im Rahmen der bestehenden Leserechte prüfen; Assistenz und Fachkraft haben keinen Zugriff. Typ- und Feldschutz gelten zusätzlich; verschlüsselte oder nicht als Text/Textarea konfigurierte Werte fehlen. Ereignisse von Personen im Papierkorb oder inaktiven Personen bleiben verborgen; Ereignisse ohne Person können sichtbar bleiben. Systemadministration erhält keinen Zugang.
+Über **Freitext-Review** in der Navigation öffnen Sie `/free-text-review/`. Die Liste zeigt ausschließlich sichtbare, nicht leere, unverschlüsselte Ereignis-Freitexte der aktuellen Einrichtung. Assistenz, Fachkraft, Leitung und Anwendungsbetreuung können diese im Rahmen der bestehenden Leserechte prüfen. Typ- und Feldschutz gelten zusätzlich; verschlüsselte oder nicht als Text/Textarea konfigurierte Werte fehlen. Ereignisse von Personen im Papierkorb oder inaktiven Personen bleiben verborgen; Ereignisse ohne Person können sichtbar bleiben. Systemadministration erhält keinen Zugang.
 
 Als Modell steht nur **Ereignis-Freitexte** zur Verfügung. Filtern Sie bei Bedarf nach **Geändert bis**, **Erfasst oder geprüft von** und einem **Musterhinweis**. Die Einrichtung kommt aus der angemeldeten Sitzung. Mit **Text prüfen** öffnen Sie den einzelnen Text und können ihn bis einschließlich des gewählten Tages markieren oder die Markierung zurücknehmen. Geänderter Inhalt oder eine abgelaufene Frist benötigt eine erneute Prüfung. Das Markieren und Zurücknehmen wird ohne Textinhalt auditiert; der Ursprungstext wird dabei nicht geändert. **Ursprungstext öffnen** führt zur Ereignis-Detailseite.
 

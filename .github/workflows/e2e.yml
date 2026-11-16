@@ -30,9 +30,8 @@ jobs:
       # liefe die CI gruen, ohne den Rest der Suite je auszufuehren.
       E2E_SLICES: 8
     # Each slice runs serially (no -n, see the pytest step below). Sizing
-    # (Refs #2646): specs use versioned Stage runtime weights (2026-11-11).
-    # For unmeasured specs the converter records collected test counts;
-    # estimates are those counts times the median JUnit seconds per test.
+    # (Refs #2646): specs are cut by versioned runtime weights; provisional
+    # weights include test-count proxies until complete measurements arrive.
     # Measured on Stage with four slices: ~6 min setup per job (checkout,
     # deps, browser, Tailwind, collectstatic) and ~104 min pytest in total;
     # three of four slices were cancelled at the 30 min limit (slowest slice
@@ -77,20 +76,8 @@ jobs:
       # (DeprecationWarning), unter ``filterwarnings = error`` stirbt damit
       # django.setup() beim pytest-Start (Stage-CI #137, v0.96.0). Zeile analog
       # test.yml; ``playwright install --with-deps`` bringt das Paket nicht mit.
-      # apt budget (scripts/ci/apt_install.sh): skips apt when the packages are present; otherwise a dead
-      # first mirror costs one attempt per file (6 files: 4 InRelease + 2 .deb per package) x 20 s
-      # = 120 s of the 480 s limit (240 s with the resolution doubled), so the fallback mirror is still
-      # reached (#2707).
-      - run: scripts/ci/apt_install.sh libharfbuzz-subset0
-        timeout-minutes: 8
-      # ``playwright install --with-deps`` / ``install-deps`` run their own ``apt-get update`` and
-      # ``apt-get install -y --no-install-recommends <packages>`` (Playwright 1.63.0, registry/dependencies.ts),
-      # always, even when everything is present, and without -o options; apt reads /etc/apt/apt.conf.d on every
-      # call, so the drop-in gives them the helper's retry budget. Dead first mirror: 4 InRelease + up to 40
-      # .deb files (33 packages named for chromium plus dependencies) x 20 s = 880 s, plus 120 s kept free for
-      # the working mirror and the browser download = 1000 s, hence the 20-minute limit (#2707).
-      - run: scripts/ci/apt_install.sh --configure-only
-        timeout-minutes: 2
+      - run: sudo apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 update && sudo apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 install -y libharfbuzz-subset0
+        timeout-minutes: 5
       - run: npm ci
       - run: npx @tailwindcss/cli -i src/static/css/input.css -o src/static/css/styles.css --minify
       - run: cd src && python manage.py collectstatic --noinput
@@ -106,11 +93,11 @@ jobs:
           key: playwright-${{ runner.os }}-${{ hashFiles('requirements-dev.txt') }}
       - name: Install Playwright browsers
         run: python -m playwright install --with-deps chromium
-        timeout-minutes: 20
+        timeout-minutes: 10
         if: steps.playwright-cache.outputs.cache-hit != 'true'
       - name: Install Playwright system deps only (cache hit)
         run: python -m playwright install-deps chromium
-        timeout-minutes: 20
+        timeout-minutes: 10
         if: steps.playwright-cache.outputs.cache-hit == 'true'
       # Protokolliert den Schnitt im Log: welche Scheibe wie viele Dateien und
       # Tests traegt. Macht eine schiefe Verteilung sichtbar, bevor jemand die

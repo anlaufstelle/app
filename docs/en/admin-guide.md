@@ -33,7 +33,7 @@ This guide is intended for IT administrators of social service facilities who in
 7. [GDPR Notes](#7-gdpr-notes)
    - 7.8 [Optimistic Locking](#78-optimistic-locking)
    - 7.9 [Row Level Security (RLS)](#79-row-level-security-rls)
-8. [Statistics Snapshots](#8-statistics-snapshots)
+8. [Statistics Snapshots & Materialized View](#8-statistics-snapshots--materialized-view)
 
 ---
 
@@ -197,10 +197,6 @@ Set configuration values in `.env`, then recreate `web` with the complete **file
 compose_files=(-f docker-compose.prod.yml)
 [[ ! -f compose.legal.yml ]] || compose_files+=(-f compose.legal.yml)
 [[ ! -f compose.override.yml ]] || compose_files+=(-f compose.override.yml)
-# Let Compose read the complete opt-in list from the environment or .env.
-if [[ -n "${COMPOSE_FILE:-}" ]] || { grep -E '^[[:space:]]*(export[[:space:]]+)?COMPOSE_FILE[[:space:]]*=' .env | tail -n1 | grep -qE "^[^=]*=[[:space:]]*[\"']?[^[:space:]\"'#]"; }; then
-    compose_files=()
-fi
 docker compose "${compose_files[@]}" up -d --force-recreate web
 ```
 
@@ -420,10 +416,6 @@ docker compose -f docker-compose.prod.yml run --rm \
 compose_files=(-f docker-compose.prod.yml)
 [[ ! -f compose.legal.yml ]] || compose_files+=(-f compose.legal.yml)
 [[ ! -f compose.override.yml ]] || compose_files+=(-f compose.override.yml)
-# Let Compose read the complete opt-in list from the environment or .env.
-if [[ -n "${COMPOSE_FILE:-}" ]] || { grep -E '^[[:space:]]*(export[[:space:]]+)?COMPOSE_FILE[[:space:]]*=' .env | tail -n1 | grep -qE "^[^=]*=[[:space:]]*[\"']?[^[:space:]\"'#]"; }; then
-    compose_files=()
-fi
 docker compose "${compose_files[@]}" up -d
 
 # 4. Verify the security posture
@@ -458,7 +450,7 @@ Expected (anonymous) response -- it contains **only** the `status` field (#1375)
 {"status": "ok"}
 ```
 
-**Normal immediately after installation:** The MFA quota in the compliance dashboard remains critical until every MFA-mandatory account has enrolled its second factor. “Critical audit events (24h)” can also show a warning after a fresh initial setup because the setup itself creates critical audit events. Background jobs that have never run initially appear as `unknown`: the breach scan first runs at its next hourly run at minute 30, retention/audit verification/orphan cleanup daily from 03:00, and statistics snapshots at 04:00 on the next first day of a month. If a state remains past its first scheduled run, inspect `docker compose -f docker-compose.prod.yml logs cron`. An outdated ClamAV signature set is not a normal startup state. The “Admin DB role” card shows the result of the latest role check in the maintenance service; after step 5 of `scripts/initial-setup.sh` it is `ok` and names the time of the check. `unknown` means that no check result has been recorded yet (see § 5.5).
+**Normal immediately after installation:** The MFA quota in the compliance dashboard remains critical until every MFA-mandatory account has enrolled its second factor. “Critical audit events (24h)” can also show a warning after a fresh initial setup because the setup itself creates critical audit events. Background jobs that have never run initially appear as `unknown`: view refresh and breach scan first run at the next quarter-hour and half-hour, retention/audit verification/orphan cleanup daily from 03:00, and statistics snapshots at 04:00 on the next first day of a month. If a state remains past its first scheduled run, inspect `docker compose -f docker-compose.prod.yml logs cron`. An outdated ClamAV signature set is not a normal startup state. The “Admin DB role” card shows the result of the latest role check in the maintenance service; after step 5 of `scripts/initial-setup.sh` it is `ok` and names the time of the check. `unknown` means that no check result has been recorded yet (see § 5.5).
 
 ---
 
@@ -493,10 +485,6 @@ Restart the web service with the complete [file set from Section 1](#full-enviro
 compose_files=(-f docker-compose.prod.yml)
 [[ ! -f compose.legal.yml ]] || compose_files+=(-f compose.legal.yml)
 [[ ! -f compose.override.yml ]] || compose_files+=(-f compose.override.yml)
-# Let Compose read the complete opt-in list from the environment or .env.
-if [[ -n "${COMPOSE_FILE:-}" ]] || { grep -E '^[[:space:]]*(export[[:space:]]+)?COMPOSE_FILE[[:space:]]*=' .env | tail -n1 | grep -qE "^[^=]*=[[:space:]]*[\"']?[^[:space:]\"'#]"; }; then
-    compose_files=()
-fi
 docker compose "${compose_files[@]}" up -d web
 ```
 
@@ -813,8 +801,6 @@ The system type serves **one** purpose: **UI logic**. Accordingly there are exac
 | **Ban** | Activates a ban banner on the person page, dedicated filter in the timeline, count and highlight in the handover; feeds the example ban overview |
 | **Crisis** | Displayed as a highlight in the handover (recent crisis events) |
 
-> **A ban needs a person.** With the system type **Hausverbot (entry ban)**, the **minimum contact stage** is mandatory -- when creating and when editing. Choosing the system type makes the form propose "Pseudonym only" and mark the field as required; without JavaScript, the error message appears on saving instead. The same rule applies to configuration packages (the schema rejects a `ban` type without a stage), in the Django admin and when saving through the model; the database additionally enforces it for bulk writes. A ban system type is also only allowed on event types. A **new** ban always needs a person. Form and model report this in plain words; the database enforces it and refuses every new ban without a person, including an event that would later be moved to a ban type or lose its person. A type that already has events without a person therefore can no longer become a ban. Existing bans without a person stay editable and can be deactivated.
-
 > **Note:** Not every documentation type needs a system type -- most do without one. Whether a type lands in a report is answered by the "Appears in …" information in the detail and form views; the system type has nothing to do with it.
 
 > **The list of values is frozen** (RFC #1748, decision of 2026-08-03). **No new system types will be added:** a value belongs here only if it drives application behaviour. Report mappings go through the report key.
@@ -893,7 +879,7 @@ This is particularly useful after creating many types manually or loading a thir
 
 #### Minimum Contact Stage
 
-Defines the minimum contact stage a person must have for an event of this type to be created. Example: Counseling sessions require at least "With additional details" because additional personal details about the person must be on record. With the system type **Hausverbot (entry ban)**, the stage is mandatory and cannot be cleared.
+Defines the minimum contact stage a person must have for an event of this type to be created. Example: Counseling sessions require at least "With additional details" because additional personal details about the person must be on record.
 
 > **Effective for event types only (Refs #1058).** **Minimum contact stage**, **maximum period (shortens only), `retention_days`**, **system type** and **report key** only take effect on documentation types whose entity type is **event**: the contact-stage check only applies when creating events, and the retention run deletes events only. For **persons**, the facility-wide rules from the settings apply instead: the trash period (`client_trash_days`) and anonymisation once event retention has cleared out a person's records. **Cases have no retention period of their own** — the retention run never deletes a case by itself. It only acts on a case that has already been **deleted**: its trash period then expires after `client_trash_days` and the case is anonymised (Refs #1818, [ADR-044](../adr/044-fall-loeschpfad.md), which supersedes the earlier promise in [ADR-039](../adr/039-owner-generische-dateianhaenge.md) § 6). Without a deletion, a case's contents are still only redacted when the associated person is anonymised. `retention_qualified_days` counts from closure for a closed case, from last substantive case activity (fallback creation) for an open case, and from the event date without a case; events are deleted after proposal and approval, while the case remains (§ 7.3).
 >
@@ -908,20 +894,6 @@ In addition to the document type's sensitivity, each individual field of a field
 - A field may be stored encrypted on disk while still being visible in the UI at `NORMAL` sensitivity (e.g. contact data that all roles are allowed to see but that should not be stored in clear text).
 - A non-encrypted field can still be restricted to Manager/Admin (e.g. statistical markers that are sensitive, but do not need to be stored encrypted).
 
-#### Control display, free-text search and field filters separately
-
-Field templates have three independent switches, all enabled by default:
-
-| Switch | Effect |
-|---|---|
-| **Show in read views** | Detail views, contact previews, selected list columns and offline read views show the field only when enabled and readable by the role. Editing, subject access and reporting retain the values. |
-| **Include in free-text search** | Only assigned, unencrypted values with effective **Normal** sensitivity may enter the search index. Saving updates affected existing indexes. |
-| **Offer as a field filter** | Enables structured filtering independently of display and free-text search; supported field kind, activity, encryption and role limits still apply. |
-
-No switch grants additional access. A field hidden in read views can still be filterable; this is an explicit configuration choice and allows inference from matches. Encrypted fields may be readable but remain excluded from search indexes and field filters. Configuration changes may invalidate personal filters or turn selected columns into **Unavailable**; stored preferences never extend permissions.
-
-Under **Views › Customize columns**, the field-template overview offers basic properties, these switches, usage counts and a bounded list of readable type names as columns. The choice belongs only to that account and facility. The overview no longer has a search field of its own: the header search field searches field templates by name. See [Using personal list views](user-guide.md#2b-personal-list-views).
-
 #### Protection display and sensitivity changes
 
 In a documentation type's **field board**, every field row shows the effective level, permitted roles, **Encrypted** or **Plaintext**, and **In search index** or **Not in search index**. Inherited fields show **same as type**; a higher field level shows **Field template:** with its own level, and the detail page counts fields with higher levels. The field-template list shows each template's own level and storage mode, plus its index status for each assigned type; without an assignment there is no search index.
@@ -930,17 +902,17 @@ In the field board, groups and fields can also be sorted with the keyboard using
 
 A **High** type may not contain an inheriting field template: each assignment requires an explicit field level. Configuration and the package loader reject inheritance in High types. In the shipped packages, reporting fields in High types receive the **Elevated** field level and remain unencrypted for statistics; other fields receive **High** and are encrypted. A high **type level** alone does not encrypt every field value.
 
-When a changed type level or changed field level/encryption setting is saved, or a field template is assigned or reassigned, affected events, clients and cases in the same facility are rewritten, including records in the trash. This applies to the administration forms, the normal model save path in Django admin and the package loader. When writing dynamic values or their search index, supported model and bulk paths within the limits described below hold shared protection locks through persistence; protection changes take exclusive locks and decide from the locked database state. Configuration, field encryption and the event, person and case search indexes change in **one transaction**; a failed rewrite leaves no partial transition. A shared field template affects all assigned types within the facility. Encrypted fields also store **No (`False`)** and **0** as ciphertext; newly encrypted booleans and integers retain their types after decryption. Merely lowering sensitivity does not decrypt existing ciphertext; if the template's encryption remains enabled, new values remain encrypted as well.
+When a changed type level or changed field level/encryption setting is saved, or a field template is assigned or reassigned, affected events, clients and cases in the same facility are rewritten, including records in the trash. This applies to the administration forms, the normal model save path in Django admin and the package loader. When writing dynamic values or their search index, supported model and bulk paths within the limits described below hold shared protection locks through persistence; protection changes take exclusive locks and decide from the locked database state. Configuration, field encryption and the event search index change in **one transaction**; a failed rewrite leaves no partial transition. A shared field template affects all assigned types within the facility. Encrypted fields also store **No (`False`)** and **0** as ciphertext; newly encrypted booleans and integers retain their types after decryption. Merely lowering sensitivity does not decrypt existing ciphertext; if the template's encryption remains enabled, new values remain encrypted as well.
 
 **Limits of model saves:** For events, clients and cases, `save(update_fields=…)` raises `ValueError` for a call containing `document_type` or `document_type_id` without `data_json`; events must also include `search_text`. Rejection applies even to empty payloads or file markers alone and happens before persistence. A full `save()` on an instance loaded without deferred fields or a partial call with all required columns remains available. **Instances with deferred fields (`defer`/`only`) raise `ValueError` on `save()` without explicit `update_fields`, before any field access or persistence.** Reload the complete instance or explicitly list the fields to persist; type changes still require the columns listed above. Event, client and case managers reject `bulk_create(update_conflicts=True, …)` with `ValueError`, even with complete `update_fields`, positional options or empty batches. Insert-only bulk creation remains available; `ignore_conflicts=True` does not update an existing row. The protected `bulk_update` path also remains available. Custom writes using raw SQL or `QuerySet.update()` on the type, field values or search text bypass model hooks and are outside this protection guarantee. Bulk configuration changes (`DocumentType`, `FieldTemplate` or their assignments via `QuerySet.update()`, `bulk_*` or SQL) bypass the High-type rule, reencryption and index rebuilding of individual saves. Change configuration only through administration or the package loader; after such bulk changes, with RLS bypass first inspect `python manage.py reencrypt_fields --dry-run` and `python manage.py rebuild_search_text --dry-run`, then run `python manage.py reencrypt_fields` and `python manage.py rebuild_search_text`. These maintenance commands do not replace validation of the High-type rule.
 
 Documentation types, field templates, field assignments, field groups, field conditions and quick templates also reject implicit `save()` on instances partially loaded through `defer`/`only`, before the first field reload; fully loaded instances or explicit `update_fields` remain supported.
 
-Event, person and case indexes maintained through supported application write paths contain only unencrypted fields whose effective level is **Normal** after combining type **and** field sensitivity. Changing to Elevated/High through these application paths removes affected field values from the index, even when they remain stored as plaintext for reporting. Pseudonym search remains available within role permissions. Index maintenance does not enable new queries: global search still uses person pseudonyms and the event index, while local case search uses case titles. Expanded queries and search logging under #2865 are not enabled; [ADR-043](../adr/043-suchraum-volltextsuche.md) still governs query scope.
+Event indices maintained through supported application write paths contain only unencrypted fields whose effective level is **Normal** after combining type **and** field sensitivity. Changing to Elevated/High through these application paths removes affected field values from the index, even when they remain stored as plaintext for reporting. Pseudonym search remains available within role permissions.
 
 New before/after versions are protected according to current field encryption when inserted. Older stored versions continue to be encrypted separately with **`reencrypt_fields`**, using encrypted field templates in the same facility or the encryption status saved in history metadata, including fields that are no longer assigned. Redaction markers and file metadata are preserved; `--dry-run` writes nothing. The command can be repeated without double-encrypting values; existing ciphertext continues to rotate. Use the admin database role as described in § 2.9 "Key Rotation".
 
-**Rebuild search text separately:** `rebuild_search_text` writes only the derived event, person and case indexes, leaving field values, timestamps and history intact. Without `--facility` it processes all facilities; `--facility <UUID>` selects one facility, and `--dry-run` reports the number of changes without writing. Another write run reports no index changes if source data has not changed. Like field rotation, the command requires an RLS bypass context; use the maintenance service in production:
+**Rebuild search text separately:** `rebuild_search_text` writes only the derived event index, leaving field values, timestamps and history intact. Without `--facility` it processes all facilities; `--facility <UUID>` selects one facility, and `--dry-run` reports the number of changes without writing. Another write run reports no index changes if source data has not changed. Like field rotation, the command requires an RLS bypass context; use the maintenance service in production:
 
 ```bash
 docker compose -f docker-compose.prod.yml run --rm maintenance rebuild_search_text --dry-run
@@ -981,7 +953,7 @@ Detail views show each multiple-selection label on its own line. The event CSV e
 
 #### Default Values (`default_value`)
 
-In the **Default value** field of a field template, you can store a default that is pre-filled when **creating** a new event. When **editing** an existing event, the stored value always takes precedence; if there is none, the field stays empty and the default is not saved afterwards.
+In the **Default value** field of a field template, you can store a default that is pre-filled when **creating** a new event. When **editing** an existing event, the stored value always takes precedence.
 
 | Field type | Format | Example |
 |---|---|---|
@@ -995,8 +967,6 @@ In the **Default value** field of a field template, you can store a default that
 | File | not supported | -- |
 
 Precedence on create: **Quick template > Default value > empty**. Invalid values are rejected by `FieldTemplate.clean()` when saved in the admin.
-
-The shipped packages carry a default for their number fields (duration 15 minutes; issued, returned and participants 1); existing facilities only receive it with a repeated `load_package`. If you change it here, an explicit re-apply of the package (`load_package`) resets it to the package value; the initial setup and `setup_facility` leave a facility that already has a catalog untouched. Individual fields cannot be excluded — see the [package reference](../packages.md#was-der-loader-anfasst--und-was-nicht) (German) for details and the workaround.
 
 **Schema of an option:**
 
@@ -1535,10 +1505,6 @@ docker compose -f docker-compose.prod.yml run --rm \
 compose_files=(-f docker-compose.prod.yml)
 [[ ! -f compose.legal.yml ]] || compose_files+=(-f compose.legal.yml)
 [[ ! -f compose.override.yml ]] || compose_files+=(-f compose.override.yml)
-# Let Compose read the complete opt-in list from the environment or .env.
-if [[ -n "${COMPOSE_FILE:-}" ]] || { grep -E '^[[:space:]]*(export[[:space:]]+)?COMPOSE_FILE[[:space:]]*=' .env | tail -n1 | grep -qE "^[^=]*=[[:space:]]*[\"']?[^[:space:]\"'#]"; }; then
-    compose_files=()
-fi
 docker compose "${compose_files[@]}" up -d
 ```
 
@@ -1571,10 +1537,6 @@ grep -E '^APP_(VERSION|IMAGE_DIGEST)=' .env
 compose_files=(-f docker-compose.prod.yml)
 [[ ! -f compose.legal.yml ]] || compose_files+=(-f compose.legal.yml)
 [[ ! -f compose.override.yml ]] || compose_files+=(-f compose.override.yml)
-# Let Compose read the complete opt-in list from the environment or .env.
-if [[ -n "${COMPOSE_FILE:-}" ]] || { grep -E '^[[:space:]]*(export[[:space:]]+)?COMPOSE_FILE[[:space:]]*=' .env | tail -n1 | grep -qE "^[^=]*=[[:space:]]*[\"']?[^[:space:]\"'#]"; }; then
-    compose_files=()
-fi
 
 # 1. Stop background jobs (cron uses application code and schema) and check that
 #    no maintenance one-shot is still running (the output must be empty)
@@ -1602,10 +1564,6 @@ cd /opt/anlaufstelle
 compose_files=(-f docker-compose.prod.yml)
 [[ ! -f compose.legal.yml ]] || compose_files+=(-f compose.legal.yml)
 [[ ! -f compose.override.yml ]] || compose_files+=(-f compose.override.yml)
-# Let Compose read the complete opt-in list from the environment or .env.
-if [[ -n "${COMPOSE_FILE:-}" ]] || { grep -E '^[[:space:]]*(export[[:space:]]+)?COMPOSE_FILE[[:space:]]*=' .env | tail -n1 | grep -qE "^[^=]*=[[:space:]]*[\"']?[^[:space:]\"'#]"; }; then
-    compose_files=()
-fi
 
 # Same image ID on both lines
 docker inspect --format '{{.Name}} {{.Config.Image}} {{.Image}}' \
@@ -1642,10 +1600,6 @@ cd /opt/anlaufstelle
 compose_files=(-f docker-compose.prod.yml)
 [[ ! -f compose.legal.yml ]] || compose_files+=(-f compose.legal.yml)
 [[ ! -f compose.override.yml ]] || compose_files+=(-f compose.override.yml)
-# Let Compose read the complete opt-in list from the environment or .env.
-if [[ -n "${COMPOSE_FILE:-}" ]] || { grep -E '^[[:space:]]*(export[[:space:]]+)?COMPOSE_FILE[[:space:]]*=' .env | tail -n1 | grep -qE "^[^=]*=[[:space:]]*[\"']?[^[:space:]\"'#]"; }; then
-    compose_files=()
-fi
 # 2. Recreate web AND cron
 docker compose "${compose_files[@]}" up -d web cron
 
@@ -1750,7 +1704,7 @@ If CSP errors appear after an update: check the browser console for the **specif
 
 ### 5.5 Compliance Dashboard
 
-The super-admin area `/system/compliance/` (#919) consolidates typed health checks in a single dashboard: the three DB role checks (via `check_db_roles`, see the database variables in [§ 1](#1-installation-docker-compose)), the check that no application account carries Django's `is_superuser` flag (“App-User kein Django-Superuser”; it checks user accounts, not the database roles), backup age, restore-verified age, ClamAV ping and signature age, retention run age, audit log retention, background job freshness (audit chain check, statistics snapshot, breach scan), MFA quota (roles requiring MFA), pending Django migrations, app/Django/Python versions, and critical audit events from the last 24 hours.
+The super-admin area `/system/compliance/` (#919) consolidates typed health checks in a single dashboard: the three DB role checks (via `check_db_roles`, see the database variables in [§ 1](#1-installation-docker-compose)), the check that no application account carries Django's `is_superuser` flag (“App-User kein Django-Superuser”; it checks user accounts, not the database roles), backup age, restore-verified age, ClamAV ping and signature age, retention run age, audit log retention, background job freshness (audit chain check, statistics snapshot, breach scan, materialized view refresh), MFA quota (roles requiring MFA), pending Django migrations, app/Django/Python versions, and critical audit events from the last 24 hours.
 
 If AuditLog retention is set to `0` months in one or more facilities, the **Retention** category shows one aggregated warning with the affected facility names; resolve it under **Management → Settings → Data protection and retention periods**.
 
@@ -1800,15 +1754,6 @@ Operating the tracker instance (setup, backups, retention, upgrades) is operator
 
 The `detect_breaches` management command heuristically analyzes the audit log for anomalies (failed-login bursts, mass exports/deletions, distributed login attacks) and writes hits as audit events; optionally a webhook (`BREACH_NOTIFICATION_WEBHOOK_URL`) is notified. The windows/thresholds are controlled via the `BREACH_*` variables (see the [ENV reference in § 1](#full-environment-variable-reference) as well as [ops runbook § 6.5b](ops-runbook.md#65b-gdpr-art-3334--breach-notification-refs-685)).
 
-**Enable the optional webhook:** `cron` has no egress by default. After setting `BREACH_NOTIFICATION_WEBHOOK_URL`, persist the complete Compose file list including `docker-compose.breach-webhook.yml` as `COMPOSE_FILE` in the operator's `.env` ([ops runbook § 6.5b](ops-runbook.md#65b-gdpr-art-3334--breach-notification-refs-685)). Run from the installation directory without additional `-f` arguments; for updates and key rotation use the file-list selection from ops runbook § 1.2:
-
-```bash
-docker compose --env-file .env up -d --force-recreate cron
-docker compose --env-file .env exec -T cron python manage.py detect_breaches
-```
-
-The dedicated `cron-egress` network gives only `cron` general egress, not an allowlist limited to the webhook address; the container receives the entire `.env` and the admin database role. A red run reporting `Breach webhook delivery failed` indicates a failed delivery of its own after the findings have been recorded. Rejected URLs, HTTP protocol errors and network errors including timeouts also retain system-wide findings and write a failed delivery row with the exception class and a fixed reason code, without URL secrets. The failure status accounts only for the current invocation. Failed deliveries are retried on the next scan for up to 24 hours after the finding without a duplicate finding row; retries stop after success. The operations overview immediately shows a newer failed full scan as red; after a successful full retry, the age check applies again. Filtered runs and delivery rows do not change this status. Check delivery rows, cron logs and receipt of a test finding as described in [ops runbook § 6.5b](ops-runbook.md#65b-gdpr-art-3334--breach-notification-refs-685); a green run without a delivery attempt is no proof of delivery. The overlay does not provide egress to `maintenance` in the host cron example below.
-
 > **Already automated (Refs #794):** The bundled `cron` sidecar in `docker-compose.prod.yml` runs this job out of the box. The crontab example below applies only if the `cron` service is not running; it starts the job through the `maintenance` service of the same compose file, the only service that receives the admin role (BYPASSRLS) (without Compose, reproduce it in your own orchestration: same image, entrypoint `python manage.py`, admin role). Setting up both makes the job run twice — details: [ops runbook § 3](ops-runbook.md#3-cron-jobs).
 
 **Recommended cron (hourly, at minute 30):**
@@ -1817,7 +1762,7 @@ The dedicated `cron-egress` network gives only `cron` general egress, not an all
 30 * * * * cd /opt/anlaufstelle && docker compose -f docker-compose.prod.yml run --rm -T maintenance detect_breaches >> /var/log/anlaufstelle-breach.log 2>&1
 ```
 
-> **Note:** The complete, authoritative list of all background jobs including their schedule (backup, retention, audit chain verification, statistics snapshots, orphan cleanup, breach scan) is in the [ops runbook § 3](ops-runbook.md#3-cron-jobs). In the bundled compose stack, maintenance jobs run in the `cron` sidecar (`deploy/crontab`); backups run separately through **host cron** (setup: [ops runbook § 3.3](ops-runbook.md#33-host-cron-backup--remaining-host-jobs)). On the dev server, jobs run as systemd timers via `dev-ops/deploy/install-timers.sh`. The breach scan runs hourly at minute 30 in both variants.
+> **Note:** The complete, authoritative list of all background jobs including their schedule (backup, retention, audit chain verification, statistics snapshots, orphan cleanup, breach scan, view refresh) is in the [ops runbook § 3](ops-runbook.md#3-cron-jobs). In the bundled compose stack they run in the `cron` sidecar (`deploy/crontab`); on the dev server they run as systemd timers via `dev-ops/deploy/install-timers.sh` — in both cases the breach scan runs hourly at minute 30.
 
 ---
 
@@ -1869,10 +1814,6 @@ The `cron` sidecar has no HTTP endpoint; its image healthcheck must be disabled 
 compose_files=(-f docker-compose.prod.yml)
 [[ ! -f compose.legal.yml ]] || compose_files+=(-f compose.legal.yml)
 [[ ! -f compose.override.yml ]] || compose_files+=(-f compose.override.yml)
-# Let Compose read the complete opt-in list from the environment or .env.
-if [[ -n "${COMPOSE_FILE:-}" ]] || { grep -E '^[[:space:]]*(export[[:space:]]+)?COMPOSE_FILE[[:space:]]*=' .env | tail -n1 | grep -qE "^[^=]*=[[:space:]]*[\"']?[^[:space:]\"'#]"; }; then
-    compose_files=()
-fi
 docker compose "${compose_files[@]}" up -d --force-recreate cron
 docker compose -f docker-compose.prod.yml ps cron
 docker compose -f docker-compose.prod.yml logs cron
@@ -2082,11 +2023,9 @@ The management command `enforce_retention` enforces the configured periods. Depe
 | Audit without a facility | `AUDITLOG_SYSTEM_RETENTION_MONTHS` (environment) | 24 months installation-wide | Hard delete under its own audit period; permanent exceptions remain, no target hold protection without a facility; `0` = off; only in a run not restricted to one facility |
 | Completed deletion, merge and downgrade requests | `deletion_request_retention_days` | 1095 days from completion | Hard delete; pending requests remain, audit has its own period |
 
-Persons whose events are then all deleted are anonymized in the same run. Without events, the `retention_identified_days` inactivity period applies only to pseudonym-only people without open cases. The anchor is the latest person change (`updated_at`), substantive case activity (`last_activity_at`), task change or attachment change on the person or case (creation, replacement or removal). Key rotation does not update `updated_at` of people, cases and tasks and therefore does not move this anchor. For events it still updates `updated_at`; that is not a deadline anchor, event deadlines are based on the event time and the case anchor. People with additional details without events are excluded from automatic anonymization; the proposal path currently supports only events, and automatic retention enforcement for these people is missing. Pseudonym-only people without events but with an open case are excluded from the inactivity path. The facility regularly reviews people with additional details without events and submits a deletion request where necessary; it records the review interval in the deletion concept. See [`anonymization.py`](../../src/core/retention/anonymization.py). Holds and Art. 18 protect both paths. The other fields of the group "Datenschutz und Fristen" are not periods: `retention_auto_approve_after_defer` and `retention_max_defer_count` control how deferred deletion proposals are handled in the retention dashboard, `retention_use_k_anonymization` and `k_anonymity_threshold` control k-anonymization (both below).
+Persons whose events are then all deleted are anonymized in the same run. Without events, the `retention_identified_days` inactivity period applies only to pseudonym-only people without open cases. The anchor is the latest person change (`updated_at`), substantive case activity (`last_activity_at`), task change or attachment change on the person or case (creation, replacement or removal). People with additional details without events are excluded from automatic anonymization; the proposal path currently supports only events, and automatic retention enforcement for these people is missing. Pseudonym-only people without events but with an open case are excluded from the inactivity path. The facility regularly reviews people with additional details without events and submits a deletion request where necessary; it records the review interval in the deletion concept. See [`anonymization.py`](../../src/core/retention/anonymization.py). Holds and Art. 18 protect both paths. The other fields of the group "Datenschutz und Fristen" are not periods: `retention_auto_approve_after_defer` and `retention_max_defer_count` control how deferred deletion proposals are handled in the retention dashboard, `retention_use_k_anonymization` and `k_anonymity_threshold` control k-anonymization (both below).
 
-The run deletes activities and handover notes, anonymizes persons without events as well as persons and cases in the trash, and redacts and deletes event history versions using the period read under lock at the time of the decision. An extension effective before the respective decision preserves the record only if it is no longer due under the extended period. Records that remain due are deleted, anonymized or redacted unless a hold or Art. 18 protects them. The run selects the records to check beforehand, however, for events as well; a record that only a period shortened during the run makes due may therefore wait for the next run. A shortened period takes effect at the next run at the latest.
-
-> **The handover note is hard-deleted, not soft-deleted** (Refs #2042) -- like activities. What counts is the date of the last change (`updated_at`), not creation; key rotation deliberately does not advance that timestamp and therefore does not extend the period. There is **no** legal hold for handover notes: holds protect client, case and event records for ongoing proceedings, whereas the shift note is a duty note with no personal reference in the data model (see (DE: [security-notes.md](../security-notes.md))). Every run with matches writes an audit row (`DELETE`, category `handover_notes`) carrying the count and the period -- never any text. For activities and handover notes, `retention_days` remains a number when one decision period applies; with multiple periods, it maps each period in days to the deletion count (`count`) and deferral count (`deferred`).
+> **The handover note is hard-deleted, not soft-deleted** (Refs #2042) -- like activities. What counts is the date of the last change (`updated_at`), not creation; key rotation deliberately does not advance that timestamp and therefore does not extend the period. There is **no** legal hold for handover notes: holds protect client, case and event records for ongoing proceedings, whereas the shift note is a duty note with no personal reference in the data model (see (DE: [security-notes.md](../security-notes.md))). Every run with matches writes an audit row (`DELETE`, category `handover_notes`) carrying the count and the period -- never any text.
 
 **Manual execution:**
 
@@ -2152,8 +2091,6 @@ Before operation, review periods and auto-approval (off by default). The request
 
 The actual deletion run executes an approved proposal (APPROVED) for events with additional details only with evidence of both approvals or the verified auto-approval exception. Incomplete evidence causes the event to be skipped and reported; its card says “Approval evidence incomplete – will not be deleted”. A dry run (`--dry-run`) counts candidates and does not replace the evidence check when deleting.
 
-An approval only covers a deadline that had already passed when it was given. If an event is no longer due at the next deletion run (not the dry run), or by the current periods was not yet due at the first approval, for example after new case activity or a longer period, the run returns the proposal to pending with an audit entry and discards the approvals given, including a lone first approval. The deadline in force at the moment of the deletion decision counts, even if it was changed while the run was underway. The proposal's deletion date then follows the current deadline, and the count of deferrals starts again; if no deadline applies to the event any more, the proposal is removed. Deletion then again needs the approval path described above: two approvals or, if enabled, auto-approval. If a legal hold reopens a finally approved proposal, both approvals are discarded as well.
-
 #### Retention of the Event History
 
 Every save of an event writes a **history version**: who changed which fields to which values, and when. So that they do not outlive the deletion period of the event itself: an event whose `retention_identified_days` have expired is emptied, and its older versions must not keep every wording ever stored. `enforce_retention` therefore handles them in two stages ([ADR-050](../adr/050-eventhistory-retention.md)).
@@ -2217,12 +2154,10 @@ The audit log is **append-only** and immutable. Among other things, it automatic
 | Anmeldung, Abmeldung (login, logout) | Every login/logout |
 | Anmeldung fehlgeschlagen (failed login) | Incorrect password |
 | Data at the "With additional details" level viewed | Opening the **person detail page** (`/clients/<id>/`) of a person at that level (`VIEW_QUALIFIED`, once per page request); the person list, edit form, free-text review, event, case and search result do not generate such an entry |
-| List filtered by field values | Valid person/case field conditions or contact block: `LIST_FIELD_FILTER` per normalized session state, without filter values or record IDs |
-| Dynamic list columns read | Actually delivered dynamic person/case values: `LIST_COLUMN_READ` per output with sources, column identifiers and count, without values or person/case identifiers |
 | Export | Data export by a user — including data subject access requests for individual people and on-screen views of the external report. **Released report files** (CSV/PDF/JSON/XML with a reporting period) are a subset: only those are exempt from the retention deadline and appear in the [release overview](#8-statistics-snapshots--materialized-view) |
 | Deletion | Manual or via `enforce_retention` |
 | Level change | Change in a person's contact status |
-| Settings changed | Changes to facility settings and explicitly saved personal filters/columns; no filter names or values in details |
+| Settings changed | Changes to facility settings |
 | Download | Downloading an attachment from the file vault |
 | Event updated | A domain edit to an event; details contain only the documentation type and changed field identifiers |
 | Episode updated | A change to an episode's title, additional fields or time period |
@@ -2238,8 +2173,6 @@ attachment uploads use an HMAC fingerprint, a safe extension and technical
 metadata. They are routine domain work and are therefore not exempt from
 retention -- the standard 24-month period described below applies.
 
-The two list exceptions apply in addition to other named access events. They do not decide search logging; the reassessment in #2865 remains open.
-
 > **What the audit log deliberately does _not_ record:** ordinary list and detail requests (person list, event, case, work item) and **every search query** — neither the search term nor a counter or timestamp. This is a deliberate trade-off: the search term is personal data itself and would survive any anonymization in the append-only log. The rationale, the rejected alternatives (hashing, counters) and the residual risk that comes with it are documented in [ADR-043](../adr/043-suchraum-volltextsuche.md) (German); the processing register at `/system/vvt/` states the same in its technical measures.
 
 **View in the admin:**
@@ -2254,7 +2187,7 @@ Under **Privacy → Audit log** (or `/audit/`), logs can be filtered by action, 
 >
 > The same applies to the `detail` field: rows carry `owner_type` + `owner_id` (values `event`/`client`/`case`), older rows only `event_id`. Download entries for **event** attachments keep `event_id` in addition, so existing queries do not break. Filtering on `Attachment` alone, or on `detail->>'event_id'` alone, yields a **silently incomplete** result.
 
-**Audit log retention:** The audit log has its own automatic retention periods, independent of the domain periods. `prune_auditlog` measures each entry's age from `timestamp` and deletes expired entries unless a permanent exception listed below or an active target hold applies. If a row before the cutoff does not authenticate (hash missing or not matching its content) or does not link to its predecessor, the run deletes nothing for that chain and writes no checkpoint; the run then counts 0 deleted entries for that chain, and the application log names the facility, the row ID (if any) and the reason, no content. Each facility uses `auditlog_retention_months` (default 24 months); entries without a facility separately follow `AUDITLOG_SYSTEM_RETENTION_MONTHS` (also default 24 months). An `enforce_retention` run not restricted to one facility also prunes that system chain. Both periods use exact calendar-month arithmetic; `0` disables automatic audit deletion for the respective chain.
+**Audit log retention:** The audit log has its own automatic retention periods, independent of the domain periods. `prune_auditlog` measures each entry's age from `timestamp` and deletes expired entries unless a permanent exception listed below or an active target hold applies. Each facility uses `auditlog_retention_months` (default 24 months); entries without a facility separately follow `AUDITLOG_SYSTEM_RETENTION_MONTHS` (also default 24 months). An `enforce_retention` run not restricted to one facility also prunes that system chain. Both periods use exact calendar-month arithmetic; `0` disables automatic audit deletion for the respective chain.
 
 Domain periods start from their own anchor for each kind of data (table in [§ 7.3](#73-retention-periods-and-enforce_retention)). For events at the `qualified` level, the default level period is 3650 days: for a closed case from `closed_at` (if missing, from `last_activity_at`, falling back to `created_at`), without a case from `occurred_at`, and for an open case from `last_activity_at` (falling back to `created_at`). Open and caseless events can therefore expire even without a type period. The standard run creates a deletion proposal for expired events with additional details and deletes only after approval; holds and Art. 18 are still checked. A positive type maximum period (`DocumentType.retention_days`) counts from the event date and can only shorten the level period; it does not bypass approval.
 
@@ -2266,7 +2199,7 @@ The settings page compares the audit period, approximated as months × 30 days, 
 
 | Setting in `Settings` | Default | Effect |
 |---|---|---|
-| `auditlog_retention_months` | 24 months | Every `enforce_retention` run deletes expired entries of the facility unless a permanent exception or an active target hold protects them and the chain check of the rows before the cutoff passes (exact calendar-month arithmetic, not a 30-day approximation). `0` = **disabled**, the log then grows without bound. |
+| `auditlog_retention_months` | 24 months | Every `enforce_retention` run deletes expired entries of the facility unless a permanent exception or an active target hold protects them (exact calendar-month arithmetic, not a 30-day approximation). `0` = **disabled**, the log then grows without bound. |
 
 Five classes are **exempt** from this period and are kept regardless of age (`PRUNE_EXEMPT_Q` in [`src/core/retention/audit_pruning.py`](https://github.com/anlaufstelle/app/blob/main/src/core/retention/audit_pruning.py)). Four of them depend on the action (`PRUNE_EXEMPT_ACTIONS`):
 
@@ -2355,7 +2288,6 @@ Since [ADR-045](../adr/045-personen-merge.md), duplicate client records can be *
 - **Same request list, its own request kind.** A merge request runs through **Privacy → Deletion requests**, staged like a deletion: if one of the two clients carries "With additional details", a second person holding the *deletion confirmation* right decides; if both are at "Pseudonym only", the lead may merge directly. The list labels merge requests as **Merge → target**; the review page shows both records with their record counts. Only **one** destructive request runs per client at a time — deletion *or* merge.
 - **The trash knows tombstones.** The dissolved source sits under `/clients/trash/` with the note "merged into <target>". Instead of "Restore" (which the service refuses — a plain restore would resurrect the record without its migrated data), the row offers **Revert merge**: the migrated events, cases, tasks and adopted attachments return; entries newly documented since the merge stay with the target. Once `client_trash_days` expires, the normal retention run redacts the tombstone like any trash client; the reference to the target remains as whereabouts evidence, and nothing can be reverted anymore.
 - **Limit: legal hold.** If an **active legal hold** covers the target client or the source — including indirectly through one of their events or cases — **Revert merge** is refused with an error message (Refs #2200), exactly like merging itself. Reason: reverting moves the events back to the source while the hold stays on the target client — it would no longer cover them although it still applies. The hold is deliberately **not** mirrored onto the source silently: a legal hold is a deliberate act of preserving evidence. Lift the hold or let it expire first, then revert the merge.
-- **Limit: own extra fields of the kept person** (Refs #2717). If the target had no documentation type before the merge and adopted the source's, **Revert merge** resets the type and empties the extra fields. If the target then holds values in extra fields the merge did not fill (its own or first filled since), the service refuses the revert before changing anything (`unmerge_client` in `merge.py`). Fields the merge filled are emptied by the revert even if their value changed since. The message names the way forward: empty the kept person's own extra fields first, then revert again. The normal case, where all extra fields came from the merge, is unchanged.
 - **Offline devices purge the source.** The merge revokes the offline bundles of the dissolved record (client-precise, as with a deletion). Events documented offline for the source but not yet transmitted are deliberately **not** rebooked to the target automatically — they land in the dead-letter list of offline conflicts for follow-up.
 - **No mass-deletion alarm.** A clean-up campaign over old duplicates does not count into the mass-destruction detection (`CLIENT_MERGED` is its own, uncounted action) — this is consolidation, not destruction.
 
@@ -2494,19 +2426,52 @@ With the app role and without the variables set, the protected tables visibly re
 
 ---
 
-<a id="8-statistics-snapshots--materialized-view"></a>
+## 8. Statistics Snapshots & Materialized View
 
-## 8. Statistics Snapshots
+### Overview: Two Layers
 
-Statistics use live queries against events and monthly snapshots. Without a document type filter, complete past months use an available snapshot; partial months, the current month and missing snapshots use live data. The full-period person terms remain live. With a document type filter, the Overview uses live data throughout. There is no separate materialized statistics cache or hourly refresh job.
+Statistics reporting in Anlaufstelle uses **two different acceleration layers**:
+
+1. **Materialized view** (`core_statistics_event_flat`) -- pre-aggregates current event data so the statistics page does not have to scan all events on every request. Refs #544.
+2. **Statistics snapshots** -- monthly, persisted aggregates that keep counting the events removed by automatic deletion. Historical reports therefore also count events the retention run has deleted.
+
+### Refresh the Materialized View
+
+The materialized view is **not updated live** on every `INSERT` -- it must be rebuilt periodically via a management command:
+
+```bash
+# Default (non-blocking, uses CONCURRENTLY when possible)
+docker compose -f docker-compose.prod.yml run --rm maintenance \
+  refresh_statistics_view
+
+# Blocking (if there is no UNIQUE index)
+docker compose -f docker-compose.prod.yml run --rm maintenance \
+  refresh_statistics_view --no-concurrent
+```
+
+Implementation: [`src/core/management/commands/refresh_statistics_view.py`](https://github.com/anlaufstelle/app/blob/main/src/core/management/commands/refresh_statistics_view.py).
+
+> **Already automated (Refs #794):** The bundled `cron` sidecar in `docker-compose.prod.yml` runs this job out of the box. The crontab example below applies only if the `cron` service is not running; it starts the job through the `maintenance` service of the same compose file, the only service that receives the admin role (BYPASSRLS) (without Compose, reproduce it in your own orchestration: same image, entrypoint `python manage.py`, admin role). Setting up both makes the job run twice — details: [ops runbook § 3](ops-runbook.md#3-cron-jobs).
+
+**Recommended cron cadence:**
+
+```cron
+# Hourly (near real time) -- for heavily used statistics pages
+0 * * * * cd /opt/anlaufstelle && docker compose -f docker-compose.prod.yml run --rm -T maintenance refresh_statistics_view >> /var/log/anlaufstelle-statistics.log 2>&1
+
+# Alternative: once a day at night (for one-off reports) -- pick one
+# 0 1 * * * …
+```
+
+> **Note:** `CONCURRENTLY` does not block reads but requires a UNIQUE index on the materialized view (created by migration). The command automatically falls back to a non-concurrent refresh on error.
 
 ### What Are Statistics Snapshots?
 
-Anlaufstelle computes statistics (dashboard, half-year reports, example activity report PDFs) from the event table and monthly snapshots. When automatic data deletion (`enforce_retention`) removes old events, those events would disappear from the statistics.
+Anlaufstelle computes statistics (dashboard, half-year reports, example activity report PDFs) from the event table by default (aggregated via the materialized view). When automatic data deletion (`enforce_retention`) removes old events, those events would disappear from the statistics.
 
-**Statistics snapshots** persist monthly aggregates that keep counting events deleted by the retention run. Without a document type filter, the Overview uses hybrid logic: stored snapshots for past months, live event data for the current month.
+**Statistics snapshots** persist monthly aggregates that keep counting events deleted by the retention run. Reports use hybrid logic: stored snapshots for past months, live data (from the materialized view) for the current month.
 
-> **Important: snapshot protection does not cover every report.** Without a document type filter, the Overview reads event counts from monthly aggregates with live fallback; person metrics remain live. The Overview has no PDF export. On **Dataset reports**, only the **example activity report PDF** reads monthly aggregates with live fallback for missing snapshots and partial months; distinct persons are counted live across the entire period there too. Its preview and CSV/JSON/XML, and all formats of other reports, are live. After `enforce_retention` cleans up records, live figures can therefore be lower, down to zero. The effect depends on the population. **Retain released files yourself:** they cannot necessarily be reproduced identically later. Check the source for each format and the rules under [“Releasing Reports”](#releasing-reports-what-you-need-to-know).
+> **Important: snapshot protection does not cover every report.** The Overview reads event counts from monthly aggregates with live fallback; person metrics remain live. The Overview has no PDF export. On **Dataset reports**, only the **example activity report PDF** reads monthly aggregates with live fallback for missing snapshots and partial months; distinct persons are counted live across the entire period there too. Its preview and CSV/JSON/XML, and all formats of other reports, are live. After `enforce_retention` cleans up records, live figures can therefore be lower, down to zero. The effect depends on the population. **Retain released files yourself:** they cannot necessarily be reproduced identically later. Check the source for each format and the rules under [“Releasing Reports”](#releasing-reports-what-you-need-to-know).
 
 ### Automatic Capture
 
@@ -2600,7 +2565,7 @@ Snapshots are visible in the Django admin under **Statistics snapshots** (read-o
 
 ## Organising free-text reviews
 
-The **Free-text review** tab in the Privacy area (`/free-text-review/`) shows only non-empty, unencrypted event text/textarea values in the current facility. Leads and facility administrators read only within existing type and field visibility; assistants and staff have no access. Titles, pseudonyms and dynamic person/case/episode/task fields are outside the review. System administrators gain no clinical review permissions.
+The **Free-text review** navigation item (`/free-text-review/`) shows only non-empty, unencrypted event text/textarea values in the current facility. Assistants and higher facility roles read only within existing type and field visibility. Titles, pseudonyms and dynamic person/case/episode/task fields are outside the review. System administrators gain no clinical review permissions.
 
 A review stores target model, target UUID, field key, expiry date, reviewing account, timestamp and a server-side HMAC content fingerprint, without copying free text. Facility scoping and a direct RLS policy protect this metadata. Content changes, expiry and a change of `SECRET_KEY` invalidate existing marks. Manual marking and revocation are audited with target/field/date rather than text or matched snippets. Deletion and anonymisation through supported write paths remove associated marks; audit history remains. Saving an encrypted field template removes all marks for its field key within the same facility in the save transaction, including when encryption is already enabled. The shared data rewrite and event re-encryption also remove any remaining marks atomically with the content change. Changes to `is_encrypted` through `update`, `bulk_update` and conflict upserts are rejected; use the regular save path. A downgrade does not recreate marks.
 
@@ -2613,6 +2578,6 @@ All five shipped packages provide person, case, episode and task types with norm
 Person anonymization clears these dynamic fields as well as related titles and goal text. Art. 15 exports include documentation types, decrypted standard/additional fields and orphaned values; they do not use separate person-note or case/episode/task description columns. The [facility export uses schema v2](facility-export-schema.md). Update, backup, manual text saving and key-ring/restore steps are listed in the [changelog](../../CHANGELOG.md#unreleased).
 
 <!-- translation-source: docs/admin-guide.md -->
-<!-- translation-version: v0.99.11 -->
-<!-- source-hash: ba780f8e24eae6c18931b15036131c55ff24e856 -->
-<!-- translation-date: 2026-11-18 -->
+<!-- translation-version: v0.99.10 -->
+<!-- source-hash: 2b1bf45c76efb9dcb36c25552d3b91866708db9c -->
+<!-- translation-date: 2026-10-30 -->

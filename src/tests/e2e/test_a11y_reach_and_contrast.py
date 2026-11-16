@@ -21,7 +21,6 @@ import pytest
 from playwright.sync_api import expect
 
 from ._helpers import django_shell
-from ._selectors import header_search, wait_for_transition_end
 from .test_config_ui import (
     _add_group,
     _assign_field,
@@ -66,8 +65,6 @@ class TestMoreMenuReach:
         page.locator("[data-testid='mobile-nav-more']").click()
         menu = page.locator("[data-testid='mobile-more-items']")
         expect(menu).to_be_visible()
-        # The menu fades in with a scale transition; measure the resting box, not the shrunken one.
-        wait_for_transition_end(menu)
 
         geometry = page.evaluate(
             """() => {
@@ -123,12 +120,7 @@ class TestMoreMenuReach:
         assert any("Abmelden" in n for n in reached), reached
         assert any("Profil" in n for n in reached), reached
         assert any(n.strip() in {"DE", "EN"} for n in reached), reached
-        # Refs #2866: Search moved from More to the persistent header.
-        if menu.is_visible():
-            trigger.click()
-        search = header_search(page)
-        search.focus()
-        expect(search).to_be_focused()
+        assert any("Suche" in n for n in reached), reached
 
     def test_english_labels_at_667x375(self, authenticated_page, base_url, e2e_env, browser, _login_storage_state):
         previous = _set_user_field(e2e_env, "admin", "preferred_language", "en")

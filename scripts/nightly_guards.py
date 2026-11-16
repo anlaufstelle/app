@@ -63,15 +63,11 @@ SEED_CODE_GLOBS = (
     "src/core/services/dynamic_protection.py",
     "src/core/services/file_vault/**/*.py",
     "src/core/services/events/fields.py",
-    # The tally events decide their types and values through this eligibility check.
-    "src/core/services/events/tally.py",
     "src/core/demo.py",
     "src/core/constants.py",
     # The models (defaults, save logic) and the k-threshold helpers the reserve size comes from.
     "src/core/models/**/*.py",
     "src/core/services/dashboard/external_report.py",
-    # The flush resets the external audit anchor through this store (Refs #2708).
-    "src/core/services/audit/hwm.py",
 )
 GUARD_ORDER = ("perf-medium", "perf-large", "demo", "public-skips", "docs-screens")
 PASS, FAIL, SKIP = "PASS", "FAIL", "SKIP"
@@ -494,6 +490,7 @@ class Runner:
             "pytest",
             "src/tests",
             "--ignore=src/tests/e2e",
+            "-x",
             "-q",
             "-rs",
             "-n",

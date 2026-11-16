@@ -20,55 +20,15 @@ from playwright.sync_api import expect
 
 from ._helpers import django_shell as _django_shell
 from ._helpers import do_real_login as _do_real_login
-from ._helpers import tally_tile as _tally_tile
 from ._helpers import wait_for_active_service_worker as _wait_for_active_service_worker
-from .test_event_list import filter_by, open_filter_panel
 
 pytestmark = pytest.mark.e2e
-
-
-def _open_number_contacts_from_group(page, base_url, document_type_id):
-    """Follow the visible hour-group link to its individual number contacts."""
-    query = urlencode({"date": timezone.localdate().isoformat(), "time_filter": "all"})
-    page.goto(f"{base_url}/?{query}", wait_until="load")
-    # The first live-watch cycle always replaces the feed list (it starts without a
-    # validator for it). Wait for that cycle, or it collapses the group opened below
-    # and the link never becomes visible.
-    page.wait_for_function("() => !!window.zeitstromWatch")
-    page.evaluate("() => window.zeitstromWatch.checkNow()")
-    group = page.get_by_test_id("tally-group").filter(has_text=re.compile(r"\bSpritzentausch\b")).first
-    expect(group).to_be_visible(timeout=15000)
-    group.get_by_test_id("tally-group-toggle").click()
-    group.get_by_role("link", name="Gezählte Kontakte anzeigen").click()
-    open_filter_panel(page)
-    expect(page.get_by_role("combobox", name="Erfassungsweg", exact=True)).to_have_value("tally")
-    type_filter = page.get_by_role("combobox", name="Typ", exact=True)
-    filter_by(page, lambda: type_filter.select_option(document_type_id))
-    expect(page).to_have_url(re.compile(rf"doc_type={document_type_id}"))
-    type_filter.focus()
-    page.keyboard.press("Escape")
-    expect(page.locator("[data-filter-panel]")).not_to_have_attribute("open", "")
-    return page.get_by_test_id("event-card-toggle")
-
-
-def _expect_number_contact_values(page, header):
-    """Read the submitted values from the contact reached through the actual UI."""
-    header.click()
-    detail_id = header.get_attribute("aria-controls")
-    details = page.locator(f"#{detail_id}")
-    expect(details).to_be_visible(timeout=5000)
-    details.get_by_role("link", name="Zum Eintrag").click()
-    expect(page).to_have_url(re.compile(rf"/events/{detail_id.removeprefix('event-detail-')}/$"))
-    for label, value in (("Ausgabe", "10"), ("Rückgabe", "4")):
-        field = page.get_by_role("term").filter(has_text=re.compile(rf"^\s*{label}\s*$")).locator("..")
-        expect(field.get_by_role("definition")).to_have_text(value)
-    return detail_id
 
 
 def _tally_row(page, name):
     panel = page.locator('[data-testid="tally-panel"]')
     panel.wait_for(state="visible", timeout=10000)
-    row = _tally_tile(panel, name)
+    row = panel.locator('[data-testid^="tally-row-"]').filter(has_text=re.compile(rf"^\s*{name}\b"))
     expect(row).to_have_count(1)
     return row
 
@@ -299,29 +259,22 @@ class TestOfflineTallyReconciliation:
             }
 
             page.set_viewport_size({"width": 390, "height": 844})
-            # Tile (#2651): counter and action badge share the top line, the type name sits
-            # below them, everything inside the tile and without overflow.
             mobile_layout = contact_row.evaluate(
                 """(row) => {
-                    const box = (element) => element.getBoundingClientRect();
-                    const tile = box(row);
-                    const name = box(row.querySelector(':scope > span'));
-                    const count = box(row.querySelector('[data-testid^="tally-count-"]'));
-                    const action = box(row.querySelector('[data-testid^="tally-increment-"]'));
-                    const inside = (b) => b.left >= tile.left - 1 && b.right <= tile.right + 1
-                        && b.top >= tile.top - 1 && b.bottom <= tile.bottom + 1;
+                    const name = row.querySelector(':scope > span');
+                    const count = row.querySelector('[data-testid^="tally-count-"]');
+                    const action = row.querySelector('[data-testid^="tally-increment-"]');
+                    const center = (element) => {
+                        const box = element.getBoundingClientRect();
+                        return box.top + box.height / 2;
+                    };
                     return {
-                        tops: [count.top, action.top],
-                        nameTop: name.top,
-                        lineBottom: Math.max(count.bottom, action.bottom),
-                        inside: [inside(name), inside(count), inside(action)],
+                        centers: [center(name), center(count), center(action)],
                         overflow: row.scrollWidth - row.clientWidth,
                     };
                 }"""
             )
-            assert abs(mobile_layout["tops"][0] - mobile_layout["tops"][1]) < 4, mobile_layout
-            assert mobile_layout["nameTop"] >= mobile_layout["lineBottom"] - 1, mobile_layout
-            assert all(mobile_layout["inside"]), mobile_layout
+            assert max(mobile_layout["centers"]) - min(mobile_layout["centers"]) < 4, mobile_layout
             assert mobile_layout["overflow"] <= 1, mobile_layout
 
             page.context.set_offline(True)
@@ -382,10 +335,8 @@ class TestOfflineTallyReconciliation:
             page.context.set_offline(True)
             page.evaluate("window.dispatchEvent(new Event('offline'))")
             number_row.locator(f'[data-testid="tally-increment-{number_id}"]').click()
-            # The locally built form opens as a dialog in the panel slot, outside the tile (#2653).
-            number_form = page.locator("#tally-number-form-slot [data-offline-tally-number-form]")
+            number_form = number_row.locator("[data-offline-tally-number-form]")
             expect(number_form).to_be_visible(timeout=10000)
-            expect(number_row.locator("[data-offline-tally-number-form]")).to_have_count(0)
             number_form.locator('input[name="ausgabe"]').fill("10")
             number_form.locator('input[name="rueckgabe"]').fill("4")
             number_form.locator('button[type="submit"]').click()
@@ -424,11 +375,26 @@ class TestOfflineTallyReconciliation:
             )
             page.remove_listener("request", number_listener)
 
-            # Use the whole server-local day so a shift change cannot hide the replay.
-            # Tally contacts appear in hour groups (#2661); follow their list link
-            # to verify both submitted values on the actual contact detail page.
-            number_contacts = _open_number_contacts_from_group(page, base_url, number_id)
-            _expect_number_contact_values(page, number_contacts.first)
+            # Explizite Online-Navigation auf den Django-heutigen, ganzen Tag:
+            # der Standard-Kontext kann beim Schichtwechsel die frische
+            # Erfassung sonst aus dem Feed schneiden. Nicht nur der
+            # Tally-Snapshot, sondern die servergerenderte Eventkarte muss die
+            # beiden Zahlen tragen.
+            query = urlencode({"date": timezone.localdate().isoformat(), "time_filter": "all"})
+            page.goto(f"{base_url}/?{query}", wait_until="domcontentloaded")
+            newest_number_card = (
+                page.locator("#feed-list div[x-data='expandableCard']")
+                .filter(has_text=re.compile(r"\bSpritzentausch\b"))
+                .first
+            )
+            newest_number_card.wait_for(state="visible", timeout=15000)
+            number_header = newest_number_card.locator("button[aria-controls^='event-detail-']")
+            number_header.click()
+            number_detail_id = number_header.get_attribute("aria-controls")
+            number_details = newest_number_card.locator(f"#{number_detail_id}")
+            expect(number_details).to_be_visible(timeout=5000)
+            expect(number_details).to_contain_text(re.compile(r"Ausgabe:\s*10"))
+            expect(number_details).to_contain_text(re.compile(r"Rückgabe:\s*4"))
         finally:
             _cleanup_offline_state(page)
             context.close()
@@ -463,15 +429,10 @@ class TestOfflineTallyReconciliation:
             # Server. Erst danach fällt das Netz aus; der lokale Warm-Form-
             # Renderer wird in dieser Journey nicht benutzt.
             number_row.locator(f'[data-testid="tally-increment-{number_id}"]').click()
-            # Since #2653 the form opens as a dialog in the panel slot, outside the tile.
-            number_form = page.locator(f'#tally-number-form-slot [data-testid="tally-inline-form-{number_id}"]')
+            number_form = number_row.locator(f'[data-testid="tally-inline-form-{number_id}"]')
             expect(number_form).to_be_visible(timeout=10000)
-            expect(number_row.locator('[data-testid^="tally-inline-form-"]')).to_have_count(0)
             expect(number_form).to_have_attribute("data-offline-tally-form", "")
             idempotency_input = number_form.locator('input[name="idempotency_key"]')
-            key_selector = (
-                f'#tally-number-form-slot [data-testid="tally-inline-form-{number_id}"] input[name="idempotency_key"]'
-            )
             first_key = idempotency_input.input_value()
             assert first_key
 
@@ -507,7 +468,7 @@ class TestOfflineTallyReconciliation:
                     const input = document.querySelector(selector);
                     return input && input.value && input.value !== previous;
                 }""",
-                arg={"selector": key_selector, "previous": first_key},
+                arg={"selector": f'#tally-row-{number_id} input[name="idempotency_key"]', "previous": first_key},
             )
             second_key = idempotency_input.input_value()
 
@@ -520,7 +481,7 @@ class TestOfflineTallyReconciliation:
                     const input = document.querySelector(selector);
                     return input && input.value && input.value !== previous;
                 }""",
-                arg={"selector": key_selector, "previous": second_key},
+                arg={"selector": f'#tally-row-{number_id} input[name="idempotency_key"]', "previous": second_key},
             )
             third_key = idempotency_input.input_value()
             submitted_keys = page.evaluate("window.__e2eTallySubmitKeys")
@@ -554,14 +515,24 @@ class TestOfflineTallyReconciliation:
             )
             page.remove_listener("request", replay_listener)
 
-            number_cards = _open_number_contacts_from_group(page, base_url, number_id)
+            query = urlencode({"date": timezone.localdate().isoformat(), "time_filter": "all"})
+            page.goto(f"{base_url}/?{query}", wait_until="domcontentloaded")
+            number_cards = page.locator("#feed-list div[x-data='expandableCard']").filter(
+                has_text=re.compile(r"\bSpritzentausch\b")
+            )
             expect(number_cards.first).to_be_visible(timeout=15000)
             assert number_cards.count() >= 2
             detail_ids = []
             for index in range(2):
-                expect(number_cards.nth(index)).to_be_visible()
-                detail_ids.append(_expect_number_contact_values(page, number_cards.nth(index)))
-                page.go_back(wait_until="domcontentloaded")
+                card = number_cards.nth(index)
+                header = card.locator("button[aria-controls^='event-detail-']")
+                detail_id = header.get_attribute("aria-controls")
+                detail_ids.append(detail_id)
+                header.click()
+                details = card.locator(f"#{detail_id}")
+                expect(details).to_be_visible(timeout=5000)
+                expect(details).to_contain_text(re.compile(r"Ausgabe:\s*10"))
+                expect(details).to_contain_text(re.compile(r"Rückgabe:\s*4"))
             assert len(set(detail_ids)) == 2
         finally:
             _cleanup_offline_state(page)

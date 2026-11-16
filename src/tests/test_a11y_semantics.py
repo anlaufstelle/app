@@ -109,17 +109,16 @@ class TestOverflowMenuState:
 
 @pytest.mark.django_db
 class TestNavigationDisclosureState:
-    """A11Y-028/029 — create, mobile More, and the persistent header search."""
+    """A11Y-028/029 — „Neu erstellen", mobiles „Mehr" und der Such-Overlay."""
 
-    def test_sidebar_creation_actions_are_direct_links(self, client, staff_user):
-        """Refs #2870: desktop actions stay visible without a disclosure click."""
+    def test_sidebar_create_button(self, client, staff_user):
         html = _html(client, staff_user, reverse("core:zeitstrom"))
-        tag = _tag_with(html, 'data-testid="quick-create-desktop"')
-        assert 'aria-label="Neu erstellen"' in tag
-        assert "x-show" not in tag
-        for kind in ("event", "client", "workitem", "case"):
-            assert f'data-testid="sidebar-create-{kind}"' in html
-        assert _id_count(html, "sidebar-create-menu") == 0
+        tag = _tag_with(html, 'data-testid="sidebar-create-btn"')
+
+        assert 'aria-haspopup="true"' in tag
+        assert ':aria-expanded="ariaExpanded"' in tag
+        assert 'aria-controls="sidebar-create-menu"' in tag
+        assert _id_count(html, "sidebar-create-menu") == 1
 
     def test_mobile_create_button(self, client, staff_user):
         html = _html(client, staff_user, reverse("core:zeitstrom"))
@@ -139,13 +138,13 @@ class TestNavigationDisclosureState:
         assert 'aria-controls="mobile-more-items"' in tag
         assert _id_count(html, "mobile-more-items") == 1
 
-    def test_header_search_controls_its_results(self, client, staff_user):
+    def test_mobile_search_trigger(self, client, staff_user):
         html = _html(client, staff_user, reverse("core:zeitstrom"))
-        tag = _tag_with(html, 'data-testid="global-search-input"')
-        assert ':aria-expanded="ariaExpanded"' in tag
-        assert 'aria-controls="global-search-results"' in tag
-        assert _id_count(html, "global-search-results") == 1
-        assert "mobile-nav-search" not in html
+        tag = _tag_with(html, 'data-testid="mobile-nav-search"')
+
+        assert ':aria-expanded="ariaSearchExpanded"' in tag
+        assert 'aria-controls="mobile-search-overlay"' in tag
+        assert _id_count(html, "mobile-search-overlay") == 1
 
     def test_escape_closes_both_menus(self, client, staff_user):
         html = _html(client, staff_user, reverse("core:zeitstrom"))
@@ -334,56 +333,91 @@ def time_filters(facility):
 
 
 @pytest.mark.django_db
-class TestShiftSelect:
-    """A11Y-017 (superseded): the shift choice is a native ``<select>`` with a visible label.
+class TestTimeFilterTabs:
+    """A11Y-017/008 — der aktive Zeitfilter war rein visuell.
 
-    The former strip of toggle buttons carried its state in ``aria-pressed``.
-    A native select exposes name, role and value to assistive technology
-    without ARIA, so there is no state attribute left to keep in sync.
+    R-B2p-10: bewusst KEIN ARIA-Tab-Pattern. ``role="tablist"``/``role="tab"``
+    versprechen ein Composite-Widget (Roving-Tabindex, Pfeilnavigation,
+    zugeordnetes ``tabpanel``), das diese unabhaengigen HTMX-Filterknoepfe nicht
+    liefern. Der Auswahlzustand steht deshalb in ``aria-pressed`` am ``<button>``.
     """
 
-    def _select(self, html: str) -> str:
-        return re.search(r'<select[^>]*id="zeitstrom-shift-select".*?</select>', html, re.DOTALL).group(0)
+    def _tabs(self, html: str) -> list[str]:
+        strip = html[html.index('data-testid="time-filter-tabs"') :]
+        strip = strip[: strip.index("time-filter-scroll-hint")]
+        return re.findall(r"<button[^>]*time-filter-tab[^>]*>", strip, re.DOTALL)
 
-    def test_select_has_a_visible_label(self, client, staff_user, time_filters):
+    def test_no_half_tab_pattern_is_promised(self, client, staff_user, time_filters):
+        """Weder Rollen noch aria-selected — sonst verspraeche die Rolle mehr,
+        als die Leiste einloest (Cross-Review B2', MITTEL)."""
+        html = _html(client, staff_user, reverse("core:zeitstrom"))
+        strip = html[html.index('data-testid="time-filter-tabs"') :]
+        strip = strip[: strip.index("time-filter-scroll-hint")]
+
+        assert 'role="tablist"' not in strip
+        assert 'role="tab"' not in strip
+        assert "aria-selected" not in strip
+
+    def test_the_group_keeps_its_accessible_name(self, client, staff_user, time_filters):
+        html = _html(client, staff_user, reverse("core:zeitstrom"))
+        group = _tag_with(html, 'aria-label="Zeitfilter"')
+
+        assert 'role="group"' in group, group
+
+    def test_every_filter_carries_aria_pressed(self, client, staff_user, time_filters):
+        html = _html(client, staff_user, reverse("core:zeitstrom"))
+        tabs = self._tabs(html)
+
+        assert len(tabs) == len(time_filters) + 1, "Alle-Knopf plus je ein Zeitfilter"
+        assert all("aria-pressed=" in tag for tag in tabs), tabs
+
+    def test_exactly_one_filter_is_pressed(self, client, staff_user, time_filters):
         html = _html(client, staff_user, reverse("core:zeitstrom"))
 
-        assert re.search(r'<label[^>]*for="zeitstrom-shift-select"[^>]*>\s*Schicht\s*</label>', html)
+        pressed = [t for t in self._tabs(html) if 'aria-pressed="true"' in t]
+        assert len(pressed) == 1, self._tabs(html)
 
-    def test_no_toggle_button_pattern_is_left(self, client, staff_user, time_filters):
-        html = _html(client, staff_user, reverse("core:zeitstrom"))
-        select = self._select(html)
+    def test_the_pressed_filter_is_the_chosen_one(self, client, staff_user, time_filters):
+        chosen = time_filters[1]
+        client.force_login(staff_user)
+        response = client.get(reverse("core:zeitstrom"), {"time_filter": str(chosen.pk)})
+        html = response.content.decode()
 
-        assert "aria-pressed" not in select
-        assert 'role="tab' not in html
+        pressed = [t for t in self._tabs(html) if 'aria-pressed="true"' in t]
+        assert len(pressed) == 1
+        assert f'data-zeitstrom-time-filter="{chosen.pk}"' in pressed[0]
 
-    def test_exactly_one_option_is_selected(self, client, staff_user, time_filters):
-        html = _html(client, staff_user, reverse("core:zeitstrom"))
+    def test_all_filter_is_pressed_by_default(self, client, staff_user, time_filters):
+        client.force_login(staff_user)
+        response = client.get(reverse("core:zeitstrom"), {"time_filter": "all"})
+        html = response.content.decode()
 
-        assert len(re.findall(r"<option[^>]*\bselected\b", self._select(html))) == 1
+        pressed = [t for t in self._tabs(html) if 'aria-pressed="true"' in t]
+        assert pressed and 'data-zeitstrom-time-filter="all"' in pressed[0]
 
-    def test_the_selected_option_is_the_chosen_shift(self, client, staff_user, time_filters):
+    def test_active_tab_time_span_switches_to_the_readable_colour(self, client, staff_user, time_filters):
+        """text-ink-muted auf bg-accent-light sind 4,31:1 — unter der AA-Schwelle."""
         chosen = time_filters[1]
         client.force_login(staff_user)
         html = client.get(reverse("core:zeitstrom"), {"time_filter": str(chosen.pk)}).content.decode()
 
-        selected = re.findall(r"<option[^>]*\bselected\b[^>]*>", self._select(html))
-        assert len(selected) == 1
-        assert f'value="{chosen.pk}"' in selected[0]
+        spans = re.findall(r'<span class="time-filter-tab-time[^"]*"', html)
+        assert len(spans) == len(time_filters)
+        assert sum("text-accent" in span for span in spans) == 1
+        assert sum("text-ink-muted" in span for span in spans) == len(time_filters) - 1
 
-    def test_all_is_selected_for_the_whole_day(self, client, staff_user, time_filters):
+    def test_inactive_time_spans_stay_muted(self, client, staff_user, time_filters):
+        """Auf „Alle" ist kein Zeitfilter aktiv — dann bleibt jede Spanne gedaempft.
+
+        Ohne ``time_filter=all`` waehlt die Ansicht den Dienst der aktuellen
+        Uhrzeit vor; der Test waere dann tageszeitabhaengig.
+        """
         client.force_login(staff_user)
         html = client.get(reverse("core:zeitstrom"), {"time_filter": "all"}).content.decode()
 
-        selected = re.findall(r"<option[^>]*\bselected\b[^>]*>", self._select(html))
-        assert len(selected) == 1 and 'value="all"' in selected[0]
-
-    def test_the_view_switch_names_its_group_and_marks_the_current_view(self, client, staff_user, time_filters):
-        html = _html(client, staff_user, reverse("core:zeitstrom"))
-        group = _tag_with(html, 'aria-label="Ansicht"')
-
-        assert 'role="group"' in group, group
-        assert len(re.findall(r'data-testid="zeitstrom-tab-[a-z]+"[^>]*aria-current="page"', html)) == 1
+        spans = re.findall(r'<span class="time-filter-tab-time[^"]*"', html)
+        assert spans and all("text-ink-muted" in span for span in spans)
+        assert not any("text-accent" in span for span in spans)
 
 
 @pytest.mark.django_db

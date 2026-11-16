@@ -112,16 +112,14 @@ PROCESSING_ACTIVITIES = [
             # — eine unzutreffende Angabe nach Art. 30 Abs. 1 lit. g DSGVO.
             # Protokolliert wird jede Aenderung, von Lesezugriffen aber nur
             # ``VIEW_QUALIFIED`` (``views/clients.py``), ``EXPORT``,
-            # ``DOWNLOAD``, ``OFFLINE_*_READ``, ``LIST_FIELD_FILTER``, ``LIST_COLUMN_READ``
-            # und ``SYSTEM_VIEW``. Sonstige Listen-,
+            # ``DOWNLOAD``, ``OFFLINE_*_READ`` und ``SYSTEM_VIEW``. Listen-,
             # Detail- und Suchaufrufe erzeugen keinen Eintrag; dass die
             # Volltextsuche bewusst unprotokolliert bleibt, entscheidet
             # ADR-043.
             _(
                 "AuditLog auf jede Änderung; von Lesezugriffen nur die "
                 "Personen-Detailseite der Stufe „Mit Zusatzangaben“, Auskunft "
-                "und Export, Datei-Download, Offline-Mitnahme, Feldfilter in Personen- und Fallliste, "
-                "Ausgabe gewählter dynamischer Personen-/Fallspalten sowie "
+                "und Export, Datei-Download, Offline-Mitnahme sowie "
                 "facility-übergreifende Zugriffe — sonstige Listen-, Detail- "
                 "und Suchaufrufe werden nicht protokolliert (ADR-043)"
             ),
@@ -305,12 +303,10 @@ PROCESSING_ACTIVITIES = [
             "Anonymisierung redigiert die Audit-Zeilen nicht."
         ),
         "toms": [
-            # Refs #2492, #2716: ``prune_auditlog`` deletes expired rows inside
-            # ``bypass_replication_triggers``. Since the chain resealing
-            # command was removed it is the only regular path that deletes
-            # audit rows past the trigger; ``Client.anonymize`` opens the same
-            # bypass without deleting audit rows, and the seed flush (blocked
-            # in production) empties the table.
+            # Refs #2492: ``prune_auditlog`` deletes expired rows inside
+            # ``bypass_replication_triggers``; ``backfill_audit_chain`` uses the
+            # same bypass to rewrite ``prev_hash``/``entry_hash`` only. The
+            # promise names both paths.
             _(
                 "Append-Only durch DB-Konvention und RLS-Policies; Ausnahme ist "
                 "das Löschen abgelaufener Einträge durch den Aufbewahrungslauf"
@@ -318,8 +314,9 @@ PROCESSING_ACTIVITIES = [
             _(
                 "Unveränderbarkeit per DB-Trigger erzwungen (UPDATE/DELETE "
                 "blockiert); der Aufbewahrungslauf umgeht den Trigger "
-                "transaktional, um abgelaufene Einträge zu löschen; fachliche "
-                "Inhalte ändert er nicht"
+                "transaktional, um abgelaufene Einträge zu löschen, die "
+                "Wartungsfunktion für die Hash-Kette, um nur deren Prüfwerte "
+                "neu zu setzen; fachliche Inhalte ändert keiner der beiden Wege"
             ),
             _("Zugriff nur für Anwendungsbetreuung und Systemadministration"),
             _("Cross-Facility-Auswertung bedingt eigenen SYSTEM_VIEW-Audit"),
@@ -499,3 +496,15 @@ def get_processing_activities():
     nachfolgende Aufrufer aus.
     """
     return list(PROCESSING_ACTIVITIES)
+
+
+def get_activity(activity_id):
+    """Liefert die Verarbeitungstaetigkeit mit der gegebenen ``id``.
+
+    Rueckgabe: das Dict aus :data:`PROCESSING_ACTIVITIES` oder ``None``,
+    falls keine Taetigkeit mit dieser ID registriert ist.
+    """
+    for activity in PROCESSING_ACTIVITIES:
+        if activity["id"] == activity_id:
+            return activity
+    return None

@@ -1,7 +1,6 @@
 """Views for event recording and management."""
 
 import logging
-import math
 from contextlib import suppress
 from datetime import date, timedelta
 from urllib.parse import urlencode
@@ -11,7 +10,6 @@ from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import IntegrityError, transaction
 from django.http import Http404, HttpResponse, JsonResponse
 from django.shortcuts import redirect, render
-from django.template.loader import render_to_string
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.decorators import method_decorator
@@ -24,9 +22,10 @@ from core.constants import RATELIMIT_MUTATION
 from core.forms.events import DynamicEventDataForm, EventMetaForm
 from core.forms.tally import TallyNumberDataForm
 from core.models import Client, DocumentType, Event
-from core.retention.legal_holds import event_has_active_hold
 from core.services.attachments import (
+    lock_attachment_batch_before_audit,
     quota_backstop_audit_boundary,
+    stage_attachment_uploads,
     stage_uploads,
 )
 from core.services.case import get_case_or_none
@@ -46,6 +45,7 @@ from core.services.events import (
     TALLY_IDEMPOTENCY_SCOPE,
     TALLY_UNDO_SECONDS,
     TallyUndoDenied,
+    apply_attachment_changes,
     build_attachment_context,
     build_event_conflict_state,
     build_event_detail_context,
@@ -72,10 +72,10 @@ from core.services.events import (
     split_file_and_text_data,
     tally_request_matches_live_context,
     undo_tally_event,
+    update_event,
 )
-from core.services.events.crud import event_form_state_token
+from core.services.events.crud import event_form_state_token, lock_event_for_edit
 from core.services.events.fields import file_marker_slugs, stage_index
-from core.services.events.update_workflow import EventUpdateInput, removal_actions, update_event_with_attachments
 from core.services.scoping import get_scoped_object
 from core.services.zeitstrom_filters import zeitstrom_filter_state
 from core.utils.formatting import isoformat_or_none
@@ -129,19 +129,25 @@ def _event_back_link(event) -> dict[str, str]:
 
 
 def _prefill_owner(meta_form, facility, client_id, case_id):
-    """Prefill ``meta_form`` from ``?client=`` and ``?case=`` (Refs #1813 T4).
+    """``?client=`` und ``?case=`` in ``meta_form`` vorbelegen (Refs #1813 T4).
 
-    A selected case also supplies its person unless an explicit ``?client=``
-    takes precedence (Refs #1801, section 6.5). This replaces the repeated
-    person prefill in ``EventCreateView``.
+    Ersetzt die vormals dreifach wiederholte ``?client=``-Vorbelegung in
+    :class:`EventCreateView` — jetzt ergänzt um ``?case=`` (Konzept #1801
+    §6.5): ist ein Fall gesetzt, wird zusätzlich die zugehörige Person
+    abgeleitet vorbelegt, aber nur, solange kein expliziter ``?client=``
+    vorliegt (der gewinnt immer).
 
-    ``EventMetaForm.case`` validates submissions against a facility-scoped
-    queryset. Deriving the person still needs ``get_case_or_none``: its
-    facility and live-person filters prevent an existence oracle for foreign
-    or revoked cases, as ``resolve_writable_client`` does for person prefill.
+    Sicherheit: ``EventMetaForm.case`` führt bereits ein facility-gescoptes
+    Queryset als Validierungs-Whitelist — ein manipulierter ``?case=`` kann
+    beim Absenden nichts vorbelegen, was der Nutzer nicht ohnehin wählen
+    dürfte. Für die abgeleitete Person braucht es trotzdem einen eigenen
+    facility-gescopten, fail-closed Lookup (:func:`get_case_or_none`, Muster
+    ``get_client_or_none``) — sonst wäre die Ableitung ein Existenz-Orakel
+    über Fremd-/widerrufene Fälle.
 
-    Return the selected or derived ``client_id`` for the remaining context,
-    including the pseudonym display and ``context["client_id"]``.
+    Gibt die (ggf. aus dem Fall abgeleitete) ``client_id`` zurück, damit der
+    Aufrufer sie für die restliche Kontext-Konstruktion (Pseudonym-Anzeige,
+    ``context["client_id"]``) weiterverwenden kann.
     """
     if case_id:
         meta_form.fields["case"].initial = case_id
@@ -489,8 +495,9 @@ class EventCreateView(AssistantOrAboveRequiredMixin, IdempotentCreateMixin, View
                         entity_type=DocumentType.EntityType.EVENT,
                     )
                 except (DocumentType.DoesNotExist, ValueError, ValidationError):
-                    # Invalid UUID strings raise ValidationError, not ValueError
-                    # (Refs #1996), as in ``resolve_writable_client``.
+                    # Django wirft bei syntaktisch kaputten UUID-Strings
+                    # ValidationError (nicht ValueError) — Refs #1996, analog
+                    # zu ``get_client_or_none``.
                     doc_type = None
                 if doc_type is not None and user_can_see_document_type(request.user, doc_type):
                     data_form = DynamicEventDataForm(
@@ -830,11 +837,6 @@ class TallyIncrementView(AssistantOrAboveRequiredMixin, View):
             "tally_undo_expires_at": (
                 event.created_at + timedelta(seconds=TALLY_UNDO_SECONDS) if tally_undo_token else None
             ),
-            "tally_undo_seconds_left": (
-                max(1, math.ceil(TALLY_UNDO_SECONDS - (timezone.now() - event.created_at).total_seconds()))
-                if tally_undo_token
-                else None
-            ),
         }
 
     @staticmethod
@@ -871,26 +873,12 @@ class TallyIncrementView(AssistantOrAboveRequiredMixin, View):
             response["HX-Retarget"] = f"#tally-row-{event.document_type_id}"
             response["HX-Reswap"] = "outerHTML"
             response["HX-Trigger-After-Swap"] = "zeitstrom-changed"
-            # A number form that was open for this tile must not outlive the save.
-            response.content += render_to_string(
-                "core/zeitstrom/partials/tally_number_slot_oob.html", request=request
-            ).encode()
             return response
         response = render(
             request,
             "core/zeitstrom/partials/tally_row.html",
             context,
         )
-        if tally_undo_token:
-            # The undo bar lives in a fixed slot outside the tile grid.
-            response.content += render_to_string(
-                "core/zeitstrom/partials/tally_undo_slot_oob.html", context, request=request
-            ).encode()
-        if context["row"].get("requires_number_input"):
-            # The number form lives in a panel-level slot; close it with the save.
-            response.content += render_to_string(
-                "core/zeitstrom/partials/tally_number_slot_oob.html", request=request
-            ).encode()
         response["HX-Retarget"] = f"#tally-row-{event.document_type_id}"
         response["HX-Reswap"] = "outerHTML"
         response["HX-Trigger-After-Swap"] = "zeitstrom-changed"
@@ -1172,10 +1160,6 @@ class TallyUndoView(AssistantOrAboveRequiredMixin, View):
             response = HttpResponse("")
         else:
             response = render(request, "core/zeitstrom/partials/tally_row.html", context)
-        # Empty out-of-band slot: the undo bar disappears together with the entry.
-        response.content += render_to_string(
-            "core/zeitstrom/partials/tally_undo_slot_oob.html", {"tally_undo_token": None}, request=request
-        ).encode()
         response["HX-Retarget"] = f"#tally-row-{event.document_type_id}"
         response["HX-Reswap"] = "outerHTML"
         response["HX-Trigger-After-Swap"] = "zeitstrom-changed"
@@ -1195,7 +1179,6 @@ class EventDetailView(AssistantOrAboveRequiredMixin, View):
             select_related=("document_type", "client", "created_by", "case"),
         )
         context = build_event_detail_context(event, request.user)
-        context["active_legal_hold"] = event_has_active_hold(event, client_id=event.client_id, case_id=event.case_id)
         return render(request, "core/events/detail.html", context)
 
 
@@ -1276,7 +1259,6 @@ class EventUpdateView(AssistantOrAboveRequiredMixin, View):
             document_type=event.document_type,
             initial_data=initial_data,
             facility=request.current_facility,
-            apply_defaults=False,
             # E17 (Refs #1057): Marker werden von decrypt_event_text_data gestrippt —
             # die FILE-Slugs mit bestehendem Anhang separat durchreichen, damit ein
             # vorhandener Anhang beim Bearbeiten als „gefüllt" zählt.
@@ -1313,7 +1295,6 @@ class EventUpdateView(AssistantOrAboveRequiredMixin, View):
             document_type=event.document_type,
             initial_data=existing_data,
             facility=facility,
-            apply_defaults=False,
             # E17 (Refs #1057): bestehende FILE-Anhänge zählen bei der
             # Hidden-Required-Prüfung als „gefüllt" (Marker aus data_json).
             existing_file_slugs=file_marker_slugs(event.data_json),
@@ -1334,25 +1315,81 @@ class EventUpdateView(AssistantOrAboveRequiredMixin, View):
             # Formular-Pfad. JSON-/HTMX-Clients (Offline-Replay) behalten ihren
             # Versionsvertrag unveraendert: jeder Mismatch = 409.
             expected_form_state = None if wants_json else (request.POST.get("expected_form_state") or None)
-            # Refs #2569: staging, lock order, atomic write and cleanup of
-            # prepared files live in the workflow service; this view only
-            # translates its errors into responses. ``merged`` carries the
-            # future markers (``merge_update_payload``) so staging and locking
-            # resolve replacements identically.
-            update = EventUpdateInput(
-                data_json=merged,
-                file_fields=file_fields,
-                uploads=request.FILES,
-                removals=removal_actions(request.POST),
-                expected_updated_at=expected_updated_at,
-                expected_form_state=expected_form_state,
-                # Refs #1338: JSON and offline-replay clients must send the
-                # version token (no more silent last-write-wins). The classic
-                # HTML form path stays unchanged.
-                require_version_token=wants_json,
-            )
+            # Event-Update + Attachment-Versionierung atomar (Refs #584/#587/#622).
+            # Refs #1956: Scan + Fernet-Verschluesselung liegen als Staging VOR
+            # dem atomic — im Block faellt nur noch der schnelle DB-Write an.
+            # Refs #1958: ``update_event`` schreibt in diesem Block jetzt
+            # tatsaechlich eine AuditLog-Zeile — ihr per-Einrichtung-Advisory-
+            # Lock faellt erst mit dem Commit, hier also erst nach dem
+            # ``apply_attachment_changes`` darunter, und laege ohne das Staging
+            # zusaetzlich ueber dem gesamten ClamAV-Scan. ``merged`` traegt die
+            # kuenftige Markerlage (``merge_update_payload``), damit die
+            # REPLACE-Aufloesung beider Seiten identisch ist.
+            committed = False
+            staged_all: list = []
             try:
-                update_event_with_attachments(event, request.user, update)
+                staged_by_key, staged_all = stage_attachment_uploads(
+                    event,
+                    request.user,
+                    request.FILES,
+                    file_fields,
+                    event.document_type,
+                    data_json=merged,
+                )
+                # Refs #2178: Der Rand fuer die Kontingent-Rechenschaft liegt UM die
+                # Transaktion. Reisst das Speicherkontingent erst im Commit, rollt der
+                # ValidationError den ganzen Vorgang zurueck — die
+                # ATTACHMENT_QUOTA_EXCEEDED-Zeile entsteht deshalb erst hier, nach dem
+                # Rollback, statt mit ihm zu verschwinden.
+                with quota_backstop_audit_boundary():
+                    with transaction.atomic():
+                        # Refs #2359: Person -> Ereignis als ERSTE Sperre, mit der
+                        # frisch gelesenen Bindung. Die Anhangs-Vorsperre darunter
+                        # leitet die Person aus der Instanz ab — nach einem
+                        # parallelen Zusammenfuehren waere das die alte Person,
+                        # und ``update_event`` sperrte die neue erst hinter dem
+                        # Ereignis (Zyklus mit der Fallzuordnung, die Person ->
+                        # Fall -> Ereignis sperrt). Der Helfer gleicht die Instanz
+                        # an; alle folgenden Sperren finden beide Zeilen gehalten.
+                        lock_event_for_edit(event)
+                        # Refs #2260: einrichtungsweite Sperr-Reihenfolge — die
+                        # Bestandszeilen dieses Batches werden VOR dem ersten
+                        # Audit-Write gesperrt. ``update_event`` nimmt mit seiner
+                        # AuditLog-Zeile den Ketten-Advisory-Lock der Einrichtung,
+                        # der bis zum Commit haelt; die Zeilensperren des
+                        # ``apply_attachment_changes`` darunter fielen sonst
+                        # dahinter und bildeten mit den Pfaden, die zuerst die
+                        # Zeile und danach den Ketten-Lock nehmen, einen Zyklus.
+                        lock_attachment_batch_before_audit(
+                            event,
+                            request.user,
+                            request.POST,
+                            staged_by_key,
+                            event.document_type,
+                            data_json=merged,
+                        )
+                        update_event(
+                            event,
+                            request.user,
+                            merged,
+                            expected_updated_at=expected_updated_at,
+                            expected_form_state=expected_form_state,
+                            # Refs #1338: JSON-/Offline-Replay-Clients müssen den
+                            # Versions-Token mitschicken (kein stilles Last-Write-
+                            # Wins mehr). Der klassische HTML-Formular-Pfad bleibt
+                            # unverändert (kein require).
+                            require_version_token=wants_json,
+                        )
+                        apply_attachment_changes(
+                            event,
+                            request.user,
+                            request.POST,
+                            request.FILES,
+                            file_fields,
+                            event.document_type,
+                            staged_by_key=staged_by_key,
+                        )
+                    committed = True
             except ValidationError as e:
                 # #1936: Nur die drei expliziten Optimistic-Locking-Codes
                 # duerfen in den 409-Konfliktresolver. Fachliche/service-seitige
@@ -1396,7 +1433,6 @@ class EventUpdateView(AssistantOrAboveRequiredMixin, View):
                         document_type=current.document_type,
                         initial_data=decrypt_event_text_data(current),
                         facility=facility,
-                        apply_defaults=False,
                         existing_file_slugs=file_marker_slugs(current.data_json),
                     )
                     remove_restricted_fields(request.user, current.document_type, current_data_form)
@@ -1418,6 +1454,13 @@ class EventUpdateView(AssistantOrAboveRequiredMixin, View):
                 }
                 context.update(edit_error_context(e, data_form, restricted_keys, **comparison))
                 return render(request, "core/events/edit.html", context)
+            finally:
+                # Refs #1345/#1956: Jeder Nicht-Commit-Ausgang laesst die
+                # vorab verschluesselten ``.enc`` verwaisen — restlos entfernen
+                # (Cleanup-Garantie aus #662).
+                if not committed:
+                    for staged in staged_all:
+                        staged.output_path.unlink(missing_ok=True)
 
             # Refs #2289: belastbare Erfolgsbestaetigung fuer den
             # Offline-Replay statt des Redirects (siehe EventCreateView).
@@ -1499,7 +1542,7 @@ class EventDeleteView(StaffRequiredMixin, View):
 
         # Four-eyes principle: qualified clients require a deletion request
         if event.client and event.client.contact_stage == Client.ContactStage.QUALIFIED:
-            # Refs #2015: ``create_or_get_event_deletion_request`` ist get-then-create (die
+            # Refs #2015: ``request_deletion`` ist get-then-create (die
             # Idempotenz sitzt im Service, diese View hat keinen Vorab-Check).
             # Ein Doppelklick/Doppel-POST kann beide Aufrufe durch den Lookup
             # bringen; der partielle Unique-Index macht den Verlierer sicher.

@@ -28,6 +28,7 @@ anderer Test sieht etwas von diesem Aufbau.
 
 import os
 import re
+import signal
 import socket
 import struct
 import subprocess
@@ -39,7 +40,7 @@ from urllib.parse import urlparse
 import pytest
 from playwright.sync_api import expect
 
-from ._helpers import django_shell, stop_child
+from ._helpers import django_shell
 
 # Die drei Helfer stammen aus dem bestehenden Upload-E2E — sie tragen die
 # Anti-Stale-DOM-Mechanik fuer den HTMX-Feldwechsel (Refs #1797) und das
@@ -211,6 +212,26 @@ def _close_quietly(conn):
         pass
 
 
+def _stop_process(proc):
+    """gunicorn garantiert beenden: SIGTERM → wait(10) → SIGKILL → wait().
+
+    Review: Der Teardown schickte nur ``SIGTERM`` und wartete
+    ohne Fallback. Endet der Prozess nicht in zehn Sekunden, scheiterte der
+    Teardown und der Server konnte auf Port ``base_url+200`` weiterlaufen; im
+    Startfehler-Pfad blieb er ausserdem unreaped. Beides ist Shared-State-Muell
+    fuer den seriellen Voll-Lauf.
+    """
+    if proc.poll() is not None:
+        proc.wait()
+        return
+    proc.send_signal(signal.SIGTERM)
+    try:
+        proc.wait(timeout=10)
+    except subprocess.TimeoutExpired:
+        proc.kill()
+        proc.wait()
+
+
 @pytest.fixture(scope="module")
 def fake_clamd():
     """Fake-``clamd`` fuer die Dauer dieser Testdatei."""
@@ -227,10 +248,10 @@ def clamav_base_url(base_url, e2e_env, fake_clamd):
     und startet nur einen zusaetzlichen gunicorn — analog ``enforced_base_url``
     (``conftest.py``).
 
-    Port allocation: E2E_PORT_BASE + 200 + worker number. Primary, enforced,
-    and ClamAV ranges are disjoint up to 100 workers; larger worker counts
-    can overlap the enforced range. Separate sessions also need disjoint
-    ranges (see enforced_base_url); occupied ports fail before startup.
+    Portwahl: ``base_url``-Port + 200. Ein frueherer Vorschlag nutzte ``8848 + worker_num``
+    vor; das kollidiert ab vier xdist-Workern mit den ``base_url``-Ports
+    (8844+n). Der Abstand +200 ist per Konstruktion kollisionsfrei und folgt der
+    bestehenden Konvention (``enforced_base_url`` = +100).
     """
     port = urlparse(base_url).port + 200
     env = {
@@ -268,10 +289,10 @@ def clamav_base_url(base_url, e2e_env, fake_clamd):
     )
     url = f"http://127.0.0.1:{port}"
     try:
-        _wait_for_server(url, proc)
+        _wait_for_server(url)
         yield url
     finally:
-        stop_child(proc)
+        _stop_process(proc)
 
 
 @pytest.fixture

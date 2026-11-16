@@ -2,11 +2,10 @@
 
 import json
 import logging
-from urllib.parse import urlencode
 
 from django.contrib import messages
 from django.core.exceptions import PermissionDenied, ValidationError
-from django.db import IntegrityError, transaction
+from django.db import transaction
 from django.db.models import Case, F, IntegerField, Max, Q, Value, When
 from django.http import Http404, HttpResponse, JsonResponse
 from django.shortcuts import redirect, render
@@ -17,16 +16,9 @@ from django.views import View
 from django.views.decorators.http import require_http_methods
 
 from core.constants import RATELIMIT_MUTATION
-from core.forms.clients import (
-    PSEUDONYM_TAKEN_MESSAGE,
-    ClientForm,
-    ClientInlineCreateForm,
-    DynamicClientDataForm,
-    is_pseudonym_conflict,
-)
-from core.models import AuditLog, Client, DocumentType, Event, RectificationRequest, WorkItem
+from core.forms.clients import ClientForm, ClientInlineCreateForm, DynamicClientDataForm
+from core.models import AuditLog, Client, DocumentType, Event, FieldTemplate, RectificationRequest, WorkItem
 from core.models import Case as CaseModel
-from core.retention.legal_holds import client_has_active_hold
 from core.services.attachments import (
     apply_attachment_changes,
     build_attachment_context,
@@ -57,29 +49,17 @@ from core.services.client.restriction import PROCESSING_RESTRICTED_MESSAGE
 from core.services.compliance import user_can_see_document_type
 from core.services.dynamic_data import (
     build_dynamic_data_context,
+    build_field_template_lookup,
+    count_filled_dynamic_values,
     decrypt_dynamic_text_data,
     file_marker_slugs,
     merge_dynamic_data,
     remove_restricted_fields,
 )
-from core.services.entity_list_filters import (
-    apply_entity_list_filters,
-    audit_entity_list_filters,
-    entity_list_active_filters,
-    resolve_entity_list_filters,
-)
 from core.services.events import split_file_and_text_data
-from core.services.list_columns import column_configuration, list_column_context
-from core.services.list_ordering import apply_list_ordering, preserve_ordering, preserve_ordering_links
-from core.services.saved_list_filters import (
-    preserve_saved_filter_chips,
-    preserve_saved_selection,
-    saved_filter_context,
-    saved_filter_guard,
-)
 from core.services.scoping import get_scoped_object
 from core.services.security import RequireSudoModeMixin
-from core.services.system import active_ban_client_ids, get_active_bans_for_client
+from core.services.system import get_active_bans_for_client
 from core.utils.downloads import safe_download_response
 from core.utils.ratelimit import ratelimit
 from core.views._dynamic_errors import add_dynamic_service_errors
@@ -88,11 +68,6 @@ from core.views._edit_errors import (
     file_reselection_context,
     is_version_conflict,
     refresh_edit_visibility,
-)
-from core.views._owner_dynamic_fields import (
-    _file_field_slugs,
-    _lock_invisible_document_type,
-    _values_at_risk,
 )
 from core.views.mixins import (
     AssistantOrAboveRequiredMixin,
@@ -106,8 +81,10 @@ logger = logging.getLogger(__name__)
 
 # --- Dynamische Personen-Felder (M2 P7, Refs #1058) ------------------------
 #
-# Person-specific forms retain their own validation boundaries.
-# Owner-level file and type-switch helpers live in _owner_dynamic_fields.
+# Die drei Helfer unten sind das Personen-Pendant zu den Bausteinen in
+# ``views/events.py`` (``EventCreateView.post``/``EventFieldsPartialView``).
+# Sie sind bewusst klein und musterhaft gehalten — der Fall-Pfad (P8) spiegelt
+# sie 1:1 mit ``entity_type=case``.
 
 
 def _client_data_form(request, document_type, *, data=None, files=None, initial_data=None, existing_file_slugs=None):
@@ -143,6 +120,22 @@ def _client_data_form(request, document_type, *, data=None, files=None, initial_
     if document_type is None:
         return data_form, []
     return data_form, remove_restricted_fields(request.user, document_type, data_form)
+
+
+def _file_field_slugs(document_type):
+    """Slugs der FILE-Felder eines Typs (M24/AP4, Refs #1738).
+
+    Basis fuer ``preserve_file_markers``: nur Slugs des **aktuellen** Typs
+    duerfen nachgezogen werden — bei einem Typwechsel gehoert ein Alt-Slug
+    nicht mehr zum Feldset.
+    """
+    if document_type is None:
+        return set()
+    return {
+        slug
+        for slug, ft in build_field_template_lookup(document_type).items()
+        if ft.field_type == FieldTemplate.FieldType.FILE
+    }
 
 
 def _rerender_data_form(
@@ -188,8 +181,8 @@ def _rerender_data_form(
             entity_type=DocumentType.EntityType.CLIENT,
         )
     except (DocumentType.DoesNotExist, ValidationError, ValueError):
-        # Invalid UUIDs raise ValidationError, not ValueError, as in
-        # ``resolve_writable_client``.
+        # Django wirft bei syntaktisch ungueltigen UUIDs ValidationError,
+        # nicht ValueError (gleiche Falle wie in ``get_client_or_none``).
         return data_form
     if not doc_type.is_active and str(doc_type.pk) != str(allow_inactive_pk):
         return data_form
@@ -206,6 +199,70 @@ def _rerender_data_form(
     return data_form
 
 
+def _lock_invisible_document_type(request, client, form):
+    """Typ-Select entfernen, wenn die Rolle den Typ der Person nicht sehen darf.
+
+    Muster ``remove_restricted_fields``, eine Ebene hoeher: traegt die Person
+    einen Typ mit zu hoher Sensitivitaet, wuerde das Select
+
+    * den Typnamen ins HTML schreiben (Leak) und
+    * bei einem Submit mit leerem Wert Typ **und** alle Zusatzfeld-Werte still
+      loeschen, obwohl der Benutzer sie nie sehen konnte (Datenverlust).
+
+    Beides wird verhindert, indem das Feld ganz aus dem Formular faellt:
+    ``form.cleaned_data`` traegt dann kein ``document_type``, der Service laesst
+    ``document_type``/``data_json`` folglich unangetastet.
+
+    Rueckgabe: ``True``, wenn der Typ gesperrt wurde.
+    """
+    doc_type = client.document_type
+    if doc_type is not None and not user_can_see_document_type(request.user, doc_type):
+        del form.fields["document_type"]
+        return True
+    return False
+
+
+def _active_attachment_chains(owner) -> int:
+    """Anzahl der aktiven Versions**ketten** eines Owners (M24/AP4, Refs #1738).
+
+    Bewusst dieselbe Zaehlung wie
+    :func:`~core.services.attachments.discard_type_switch_file_chains` (das
+    genau diese Ketten beim Typwechsel soft-loescht): DISTINCT ueber
+    ``entry_id``, nicht ueber Einzelversionen — eine ersetzte Datei ist EINE
+    Datei, keine zwei. ``order_by()`` ist Pflicht: ``Attachment.Meta.ordering``
+    zoege ``-created_at`` ins DISTINCT und die Ketten kaemen mehrfach zurueck.
+    """
+    return owner.attachments.filter(deleted_at__isnull=True).order_by().values("entry_id").distinct().count()
+
+
+def _values_at_risk(client, data_json, *, type_locked: bool) -> dict[str, int] | None:
+    """Was ein Typwechsel/-entfernen verwerfen wuerde (Refs #1733/#1738).
+
+    Speist Warnung und Rueckfrage im Bearbeiten-Formular. Ist das Select
+    gesperrt (unsichtbarer Typ, ``_lock_invisible_document_type``), gibt es
+    keine Wechselmoeglichkeit — dann auch nichts zu bestaetigen.
+
+    Rueckgabe ``None``, wenn nichts auf dem Spiel steht (Template-Vertrag:
+    ``{% if dynamic_values_at_risk %}``), sonst
+    ``{"field_values": n, "files": m}``:
+
+    * ``field_values`` — befuellte Zusatzfeld-Slugs OHNE Datei-Marker,
+    * ``files`` — aktive Versionsketten (M24/AP4, Refs #1738). Beide Zahlen
+      erscheinen getrennt im Text; „1 Feldwert" fuer eine Datei waere
+      irrefuehrend.
+
+    ``data_json`` kommt separat, weil der POST-Re-Render den DB-Stand VOR der
+    ``ModelForm._post_clean``-Mutation braucht (Refs #1613).
+    """
+    if type_locked:
+        return None
+    field_values = count_filled_dynamic_values(data_json)
+    files = _active_attachment_chains(client)
+    if not field_values and not files:
+        return None
+    return {"field_values": field_values, "files": files}
+
+
 class ClientListView(AssistantOrAboveRequiredMixin, FilteredPaginatedListMixin, HTMXPartialMixin, View):
     """Client list with search, filtering and pagination."""
 
@@ -215,16 +272,11 @@ class ClientListView(AssistantOrAboveRequiredMixin, FilteredPaginatedListMixin, 
     filter_fields = {"stage": "contact_stage", "age": "age_cluster"}
 
     def get(self, request):
-        if response := saved_filter_guard(request, "clients", load_default=True):
-            return response
         facility = request.current_facility
-        column_config = column_configuration(request, "clients")
         qs = Client.objects.for_facility(facility).filter(is_active=True, is_deleted=False)
 
         qs = self.apply_search(qs, request)
         qs = self.apply_filters(qs, request)
-        field_context = resolve_entity_list_filters(request.GET, facility, request.user, DocumentType.EntityType.CLIENT)
-        qs = apply_entity_list_filters(qs, facility, request.user, field_context)
 
         qs = qs.annotate(
             last_contact=Max(
@@ -237,23 +289,9 @@ class ClientListView(AssistantOrAboveRequiredMixin, FilteredPaginatedListMixin, 
             ),
         ).order_by("pseudonym")
 
-        qs = apply_list_ordering(qs, request, "clients")
-        request.list_ordering_params = preserve_ordering(
-            request, preserve_saved_selection(request, field_context["filters"])
-        )
-        if column_config["customized"]:
-            qs = qs.select_related(None).only("id")
         clients = self.paginate(qs, request)
-        audit_entity_list_filters(request, field_context, clients.paginator.count)
-        active_filters = preserve_saved_filter_chips(request, entity_list_active_filters(field_context))
-        preserve_ordering_links(request, active_filters)
-        ban_ids = field_context.get("active_ban_client_ids")
-        if ban_ids is None:
-            ban_ids = active_ban_client_ids(facility, clients)
 
         context = {
-            **list_column_context(request, "clients", clients, configuration=column_config),
-            **saved_filter_context(request, "clients", field_context["filters"]),
             "clients": clients,
             # Refs #1736 (A): Badge „Löschung beantragt" in der Liste — eine
             # Query fuer die gerade sichtbare Seite, nicht je Zeile.
@@ -261,20 +299,12 @@ class ClientListView(AssistantOrAboveRequiredMixin, FilteredPaginatedListMixin, 
             # Refs #1876: Merge-Antraege sind eine Teilmenge davon — die
             # Liste nennt sie beim Namen („Zusammenführung beantragt").
             "pending_merge_client_ids": pending_merge_client_ids(facility, clients),
-            # One query for the page, same visibility as the Zeitstrom banner.
-            "banned_client_ids": ban_ids,
             "q": self.get_search_term(request),
             "selected_stage": request.GET.get("stage"),
             "selected_age": request.GET.get("age"),
             "contact_stages": Client.ContactStage.choices,
             "age_clusters": Client.AgeCluster.choices,
-            "pagination_params": urlencode(
-                preserve_ordering(request, preserve_saved_selection(request, field_context["filters"])), doseq=True
-            ),
-            "field_filter_context": field_context,
-            "active_filters": active_filters,
-            "active_filter_count": len(active_filters),
-            "filter_form_oob": self.is_htmx(),
+            "pagination_params": self.pagination_params(request),
         }
 
         return self.render_htmx_or_full(context)
@@ -339,7 +369,6 @@ class ClientDetailView(AssistantOrAboveRequiredMixin, View):
         context = {
             "client": client,
             "events": events,
-            "active_legal_hold": client_has_active_hold(client),
             "workitems": workitems,
             "active_bans": active_bans,
             "history_deferred": pending_history_count(client),
@@ -457,17 +486,6 @@ class ClientCreateView(StaffRequiredMixin, View):
                 "core/clients/form.html",
                 {"form": form, "data_form": data_form, "is_edit": False},
             )
-        except IntegrityError as exc:
-            # A concurrent request took the pseudonym between the form check and
-            # the write; the transaction is rolled back, the staged files are gone.
-            if not is_pseudonym_conflict(exc):
-                raise
-            form.add_error("pseudonym", PSEUDONYM_TAKEN_MESSAGE)
-            return render(
-                request,
-                "core/clients/form.html",
-                {"form": form, "data_form": data_form, "is_edit": False},
-            )
 
         messages.success(request, _("Person wurde angelegt."))
         return redirect("core:client_detail", pk=client.pk)
@@ -500,19 +518,12 @@ class ClientInlineCreateView(StaffRequiredMixin, View):
         if not form.is_valid():
             return render(request, self.template_name, {"form": form})
 
-        try:
-            client = create_client(
-                facility=request.current_facility,
-                user=request.user,
-                pseudonym=form.cleaned_data["pseudonym"],
-                contact_stage=form.cleaned_data["contact_stage"],
-            )
-        except IntegrityError as exc:
-            # A concurrent request took the pseudonym between the form check and the write.
-            if not is_pseudonym_conflict(exc):
-                raise
-            form.add_error("pseudonym", PSEUDONYM_TAKEN_MESSAGE)
-            return render(request, self.template_name, {"form": form})
+        client = create_client(
+            facility=request.current_facility,
+            user=request.user,
+            pseudonym=form.cleaned_data["pseudonym"],
+            contact_stage=form.cleaned_data["contact_stage"],
+        )
         response = HttpResponse("")
         response["HX-Trigger-After-Swap"] = json.dumps(
             {
@@ -830,20 +841,13 @@ class ClientUpdateView(StaffRequiredMixin, View):
                     )
                     if type_switched:
                         discard_type_switch_file_chains(client, request.user)
-                    try:
-                        client = update_client(
-                            client,
-                            request.user,
-                            old_stage=old_stage,
-                            expected_updated_at=expected_updated_at,
-                            **fields,
-                        )
-                    except IntegrityError as exc:
-                        # A concurrent request took the pseudonym between the form
-                        # check and the write: report it like the form check does.
-                        if not is_pseudonym_conflict(exc):
-                            raise
-                        raise ValidationError(PSEUDONYM_TAKEN_MESSAGE) from exc
+                    client = update_client(
+                        client,
+                        request.user,
+                        old_stage=old_stage,
+                        expected_updated_at=expected_updated_at,
+                        **fields,
+                    )
                     if doc_type is not None:
                         apply_attachment_changes(
                             client,

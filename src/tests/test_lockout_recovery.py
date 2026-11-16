@@ -9,7 +9,6 @@ Drei Pfade jenseits CLI/Admin-Action:
 from __future__ import annotations
 
 import logging
-import re
 import threading
 from smtplib import SMTPException
 from unittest import mock
@@ -26,10 +25,6 @@ from django.utils.http import urlsafe_base64_encode
 
 from core.models import AuditLog
 from core.services.security import generate_backup_codes, is_locked
-from tests.test_rls_functional import (  # noqa: F401
-    as_rls_role,
-    rls_test_role,
-)
 
 
 class ExplodingEmailBackend(BaseEmailBackend):
@@ -171,7 +166,7 @@ class TestRecoveryTokenFlow:
         assert response.status_code == 302
         assert response.url.endswith("/account/recovery/sent/")
         assert len(mail.outbox) == 0
-        assert any("Sending the recovery mail failed" in record.message for record in caplog.records)
+        assert any("Recovery-Mail-Versand fehlgeschlagen" in record.message for record in caplog.records)
         assert AuditLog.objects.filter(
             user=staff_user,
             action=AuditLog.Action.PASSWORD_RESET_REQUESTED,
@@ -397,131 +392,3 @@ class TestRecoveryTokenConsumptionRace:
         unlocks = AuditLog.objects.filter(user=staff_user, action=AuditLog.Action.LOGIN_UNLOCK)
         assert unlocks.count() == 1
         assert unlocks.get().ip_address in {"203.0.113.210", "203.0.113.211"}
-
-
-def _recovered_accounts_from_outbox():
-    """Resolve the account of every unlock link that was mailed."""
-    import re
-
-    from core.services.security import verify_recovery_token
-
-    accounts = []
-    for message in mail.outbox:
-        match = re.search(r"/account/recovery/confirm/([^/\s]+)/", message.body)
-        assert match, message.body
-        accounts.append(verify_recovery_token(match.group(1)))
-    return accounts
-
-
-@pytest.mark.django_db
-class TestRecoveryMailForSharedAddress:
-    """An address shared by several active accounts mails one link per locked account."""
-
-    SHARED = "shared@example.org"
-
-    def _share_address(self, *users):
-        for user in users:
-            user.email = self.SHARED
-            user.save(update_fields=["email"])
-        return sorted(users, key=lambda user: user.pk)
-
-    def _request(self, client):
-        response = client.post(reverse("core:lockout_recovery_request"), {"email": self.SHARED})
-        assert response.status_code == 302
-        assert response.url.endswith("/account/recovery/sent/")
-
-    def test_only_the_locked_account_gets_a_link(self, client, staff_user, second_facility_user):
-        unlocked, locked = self._share_address(staff_user, second_facility_user)
-        _lock_account(locked)
-
-        self._request(client)
-
-        assert _recovered_accounts_from_outbox() == [locked]
-        requested = AuditLog.objects.filter(
-            action=AuditLog.Action.PASSWORD_RESET_REQUESTED, detail__flow="lockout_recovery_token"
-        )
-        assert list(requested.values_list("user_id", flat=True)) == [locked.pk]
-
-    def test_every_locked_account_gets_its_own_link(self, client, staff_user, second_facility_user):
-        first, second = self._share_address(staff_user, second_facility_user)
-        _lock_account(first)
-        _lock_account(second)
-
-        self._request(client)
-
-        assert _recovered_accounts_from_outbox() == [first, second]
-        assert all(message.to == [self.SHARED] for message in mail.outbox)
-
-    def test_unique_address_still_gets_one_link(self, client, staff_user):
-        staff_user.email = "unique@example.org"
-        staff_user.save(update_fields=["email"])
-
-        response = client.post(reverse("core:lockout_recovery_request"), {"email": "unique@example.org"})
-
-        assert response.status_code == 302
-        assert _recovered_accounts_from_outbox() == [staff_user]
-
-
-@pytest.mark.django_db
-@pytest.mark.postgres
-class TestRecoveryMailForSharedAddressUnderAppRole:
-    """The anonymous request must see the lock under the row-level security of the app role."""
-
-    def test_only_the_locked_account_gets_a_link(
-        self,
-        client,
-        staff_user,
-        second_facility_user,
-        rls_test_role,  # noqa: F811
-    ):
-        unlocked, locked = sorted((staff_user, second_facility_user), key=lambda user: user.pk)
-        for user in (unlocked, locked):
-            user.email = "shared-rls@example.org"
-            user.save(update_fields=["email"])
-        _lock_account(locked)
-
-        with as_rls_role(rls_test_role, facility_id=""):
-            response = client.post(reverse("core:lockout_recovery_request"), {"email": "shared-rls@example.org"})
-
-        assert response.status_code == 302
-        assert _recovered_accounts_from_outbox() == [locked]
-        requested = AuditLog.objects.filter(
-            action=AuditLog.Action.PASSWORD_RESET_REQUESTED, detail__flow="lockout_recovery_token"
-        )
-        assert list(requested.values_list("user_id", "facility_id")) == [(locked.pk, locked.facility_id)]
-
-
-@pytest.mark.django_db
-@pytest.mark.postgres
-class TestRecoveryLinkAfterEarlierUnlockUnderAppRole:
-    """A fresh link must unlock an account that was already unlocked once before."""
-
-    def test_fresh_link_unlocks_a_relocked_account(
-        self,
-        client,
-        staff_user,
-        rls_test_role,  # noqa: F811
-    ):
-        from core.services.security.login_lockout import unlock
-
-        staff_user.email = "relocked@example.org"
-        staff_user.save(update_fields=["email"])
-        _lock_account(staff_user)
-        unlock(staff_user, unlocked_by=None, trigger="admin")
-        assert not is_locked(staff_user)
-        _lock_account(staff_user)
-        assert is_locked(staff_user)
-
-        with as_rls_role(rls_test_role, facility_id=""):
-            requested = client.post(reverse("core:lockout_recovery_request"), {"email": "relocked@example.org"})
-        assert requested.status_code == 302
-        assert len(mail.outbox) == 1
-        token = re.search(r"/account/recovery/confirm/([^/\s]+)/", mail.outbox[0].body).group(1)
-
-        with as_rls_role(rls_test_role, facility_id=""):
-            confirmed = DjangoTestClient().post(reverse("core:lockout_recovery_confirm", kwargs={"token": token}))
-
-        assert confirmed.status_code == 302
-        assert not is_locked(staff_user)
-        unlocks = AuditLog.objects.filter(user=staff_user, action=AuditLog.Action.LOGIN_UNLOCK)
-        assert sorted(unlocks.values_list("detail__trigger", flat=True)) == ["admin", "recovery_token"]

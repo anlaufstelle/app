@@ -18,13 +18,19 @@ from core.models import DocumentType, FieldTemplate
 from core.services.attachments import context as attachments_context
 from core.services.attachments.context import build_prior_versions, resolve_file_entries
 from core.services.compliance import user_can_see_field
+from core.services.config import block_ordered_dtf_queryset
 
 # M2 (Refs #1058, P7): die Wert-Formatierung ist entity-neutral und lebt jetzt in
 # ``services/dynamic_data``. Der private Alt-Name bleibt hier als Alias bestehen —
 # ``services/events/__init__.py`` und die Mutation-Followup-Tests importieren ihn
 # unveraendert von hier (Muster P3: Umzug + Alias-Re-Export).
 from core.services.dynamic_data import format_dynamic_display_value as _format_field_display_value
-from core.services.dynamic_data import option_label_map, orphan_gating_sensitivity, resolve_orphan_field_templates
+from core.services.dynamic_data import (
+    group_display_fields,
+    option_label_map,
+    orphan_gating_sensitivity,
+    resolve_orphan_field_templates,
+)
 from core.services.events.fields import (
     _is_file_marker,
     build_field_template_lookup,
@@ -158,8 +164,6 @@ def _build_field_display_entry(
     liegen), wird das Feld **konservativ als HIGH** behandelt: nur Leitung/Admin
     sehen den Wert, statt ihn versehentlich offenzulegen.
     """
-    if ft is not None and not ft.show_in_read_views:
-        return None
     if ft is not None:
         field_sensitivity = ft.sensitivity or ""
     elif orphaned:
@@ -272,7 +276,8 @@ def build_event_detail_context(event, user):
     (reverse-chronological :class:`EventHistory` queryset) and the secondary
     action flags from :func:`_build_secondary_action_flags`.
     """
-    field_templates = build_field_template_lookup(event.document_type, ordered=True)
+    assignments = list(block_ordered_dtf_queryset(event.document_type))
+    field_templates = {assignment.field_template.slug: assignment.field_template for assignment in assignments}
     doc_sensitivity = event.document_type.sensitivity
     data = event.data_json or {}
 
@@ -284,8 +289,8 @@ def build_event_detail_context(event, user):
     # ``jsonb``-Schlüsselreihenfolge ist für Benutzer willkürlich — PostgreSQL
     # normalisiert sie). Nur vorhandene Slugs rendern; Muster
     # ``build_dynamic_fields_display``.
-    fields_display = [
-        _build_field_display_entry(
+    entries_by_slug = {
+        key: _build_field_display_entry(
             key,
             data[key],
             ft,
@@ -296,7 +301,9 @@ def build_event_detail_context(event, user):
         )
         for key, ft in field_templates.items()
         if key in data
-    ]
+    }
+    fields_display = list(entries_by_slug.values())
+    field_blocks = group_display_fields(assignments, entries_by_slug)
     # Danach die verwaisten Keys (in ``data_json``, aber nicht (mehr) am Typ) in
     # stabiler, sortierter Reihenfolge anhängen — sie dürfen NICHT verschwinden
     # (Refs #1729/#1725).
@@ -323,9 +330,17 @@ def build_event_detail_context(event, user):
                 )
             )
 
+    orphan_entries = fields_display[len(entries_by_slug) :]
+    if orphan_entries:
+        if field_blocks and field_blocks[-1]["group"] is None:
+            field_blocks[-1]["fields"].extend(orphan_entries)
+        else:
+            field_blocks.append({"group": None, "fields": orphan_entries})
+
     return {
         "event": event,
-        "fields_display": [field for field in fields_display if field is not None],
+        "fields_display": fields_display,
+        "fields_display_blocks": field_blocks,
         "history": _build_history_with_slug_info(event),
         **_build_secondary_action_flags(event, user),
     }

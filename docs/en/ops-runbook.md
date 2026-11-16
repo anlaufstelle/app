@@ -21,7 +21,7 @@ Operations manual for Anlaufstelle. Complements the [Admin Guide](admin-guide.md
 8. [Updating Dependencies](#8-updating-dependencies)
 9. [Row Level Security (RLS)](#9-row-level-security-rls)
 10. [Invite Token Hygiene](#10-invite-token-hygiene)
-11. [Statistics: live queries and snapshots](#11-statistics-live-queries-and-snapshots)
+11. [Statistics Materialized View](#11-statistics-materialized-view)
 12. [Trust Boundary](#12-trust-boundary-refs-841)
 13. [PostgreSQL Major Upgrade](#13-postgresql-major-upgrade)
 
@@ -125,8 +125,6 @@ fi
 
 Refs #802 (C-34): Migrations run as a separate one-shot job **before** the rolling restart. The web entrypoint now only does `collectstatic` + `gunicorn` — no more migrations.
 
-**Webhook opt-in:** A complete, non-empty `COMPOSE_FILE` list in the operator’s `.env` (§ 6.5b) takes precedence over the default list below; use the same selection in every subsequent file-list block in this handbook so that recreating containers retains egress.
-
 > **Initial setup instead of a deploy?** This section describes the *ongoing* deploy. For the **first** installation there is [`scripts/initial-setup.sh`](../../scripts/initial-setup.sh) (Refs #793): start the DB and wait for readiness → migrate one-shot → bring up the stack → `check --deploy` → `check_db_roles` → super-admin bootstrap. Idempotent and fail-loud; instructions in [docs/admin-guide.md § 1 Step 4](admin-guide.md).
 
 ```bash
@@ -143,10 +141,6 @@ grep -E '^APP_(VERSION|IMAGE_DIGEST)=' .env
 compose_files=(-f docker-compose.prod.yml)
 [[ ! -f compose.legal.yml ]] || compose_files+=(-f compose.legal.yml)
 [[ ! -f compose.override.yml ]] || compose_files+=(-f compose.override.yml)
-# Let Compose read the complete opt-in list from the environment or .env.
-if [[ -n "${COMPOSE_FILE:-}" ]] || { grep -E '^[[:space:]]*(export[[:space:]]+)?COMPOSE_FILE[[:space:]]*=' .env | tail -n1 | grep -qE "^[^=]*=[[:space:]]*[\"']?[^[:space:]\"'#]"; }; then
-    compose_files=()
-fi
 
 # 1. Stop background jobs (cron uses application code and schema) and check that
 #    no maintenance one-shot is still running (the output must be empty).
@@ -181,10 +175,6 @@ cd /opt/anlaufstelle
 compose_files=(-f docker-compose.prod.yml)
 [[ ! -f compose.legal.yml ]] || compose_files+=(-f compose.legal.yml)
 [[ ! -f compose.override.yml ]] || compose_files+=(-f compose.override.yml)
-# Let Compose read the complete opt-in list from the environment or .env.
-if [[ -n "${COMPOSE_FILE:-}" ]] || { grep -E '^[[:space:]]*(export[[:space:]]+)?COMPOSE_FILE[[:space:]]*=' .env | tail -n1 | grep -qE "^[^=]*=[[:space:]]*[\"']?[^[:space:]\"'#]"; }; then
-    compose_files=()
-fi
 
 # Container status
 docker compose "${compose_files[@]}" ps
@@ -237,13 +227,6 @@ Invariants that hold for **every** stack:
 
 ---
 
-
-### 1.5 Public demo measurement
-
-The regular `.env.demo` can set `UMAMI_PUBLIC_WEBSITE_ID` alongside `UMAMI_WEBSITE_ID`. The public ID covers anonymous selection and confirmed demo starts. The app uses separate consent. Include the current privacy text from `dev-ops/deploy/demo/templates/core/legal/privacy.html` in the regular demo configuration.
-
-If the temporary overlay from #2939 was active, carry the public ID into `.env.demo` during the regular update. Then verify through Compose that neither `hotfix-2939` nor `hotfix-2939-r2` is mounted. Check public selection, the legal pages, both privacy controls and the signed-in consent prompt before removing either temporary directory.
-
 ## 2. Rollback Procedure
 
 ### 2.1 Reset the Image (without DB Rollback)
@@ -266,10 +249,6 @@ cd /opt/anlaufstelle
 compose_files=(-f docker-compose.prod.yml)
 [[ ! -f compose.legal.yml ]] || compose_files+=(-f compose.legal.yml)
 [[ ! -f compose.override.yml ]] || compose_files+=(-f compose.override.yml)
-# Let Compose read the complete opt-in list from the environment or .env.
-if [[ -n "${COMPOSE_FILE:-}" ]] || { grep -E '^[[:space:]]*(export[[:space:]]+)?COMPOSE_FILE[[:space:]]*=' .env | tail -n1 | grep -qE "^[^=]*=[[:space:]]*[\"']?[^[:space:]\"'#]"; }; then
-    compose_files=()
-fi
 # 2. Recreate web AND cron (both use the same image; maintenance picks up
 #    the same version on its next call)
 docker compose "${compose_files[@]}" up -d web cron
@@ -293,10 +272,6 @@ cd /opt/anlaufstelle
 compose_files=(-f docker-compose.prod.yml)
 [[ ! -f compose.legal.yml ]] || compose_files+=(-f compose.legal.yml)
 [[ ! -f compose.override.yml ]] || compose_files+=(-f compose.override.yml)
-# Let Compose read the complete opt-in list from the environment or .env.
-if [[ -n "${COMPOSE_FILE:-}" ]] || { grep -E '^[[:space:]]*(export[[:space:]]+)?COMPOSE_FILE[[:space:]]*=' .env | tail -n1 | grep -qE "^[^=]*=[[:space:]]*[\"']?[^[:space:]\"'#]"; }; then
-    compose_files=()
-fi
 
 # 0. Stop background jobs while the schema does not match the code
 docker compose "${compose_files[@]}" stop cron
@@ -370,10 +345,6 @@ cd /opt/anlaufstelle
 compose_files=(-f docker-compose.prod.yml)
 [[ ! -f compose.legal.yml ]] || compose_files+=(-f compose.legal.yml)
 [[ ! -f compose.override.yml ]] || compose_files+=(-f compose.override.yml)
-# Let Compose read the complete opt-in list from the environment or .env.
-if [[ -n "${COMPOSE_FILE:-}" ]] || { grep -E '^[[:space:]]*(export[[:space:]]+)?COMPOSE_FILE[[:space:]]*=' .env | tail -n1 | grep -qE "^[^=]*=[[:space:]]*[\"']?[^[:space:]\"'#]"; }; then
-    compose_files=()
-fi
 
 # 1. Pause background jobs; db and web stay up for the restore and media
 docker compose "${compose_files[@]}" stop cron
@@ -458,6 +429,7 @@ Column **Where**: `Sidecar` = runs out of the box in the `cron` container ([§3.
 | `cleanup_orphan_storage_files` | Daily 04:30 (after snapshots) | Sidecar | Delete orphaned `.enc` files with no `Attachment` **and no open `ImportJob` record** (owner-independent: event, person, and case attachments; CSV import uploads under `<facility>/imports/` are protected via `ImportJob.storage_filename` and count during quota enforcement while the run is open — `commit_import`/`abort_import` clear the field, finished runs do not protect it any longer). By default, each run checks at most 10,000 files; `--budget N` sets a positive custom limit, and the stored continuation point fairly resumes the next run. `--dry-run` only reports deletion candidates and changes neither files nor the continuation point. Output lists checked and separately skipped files, deletion candidates, actual deletions, errors, the continuation location, and either the next start or a complete tree traversal. MUST run as the admin DB role (BYPASSRLS), otherwise fail-loud — without the bypass the run would also see 0 `ImportJob` rows and would delete the open uploads of every facility (Refs #662, #1554, #1738, #1060, #2180, #2376) |
 | `clearsessions` | Daily 05:00 | Sidecar | Delete expired rows from `django_session` (storage limitation under Art. 5(1)(e) GDPR) |
 | `detect_breaches` | Hourly at :30 | Sidecar | Heuristics-based breach detection (eight kinds, [§ 6.5b](#65b-gdpr-art-3334--breach-notification-refs-685)) → AuditLog SECURITY_VIOLATION + optional webhook (Refs #685) |
+| `refresh_statistics_view` | Hourly at :15 | Sidecar | Refresh the materialized view `core_statistics_event_flat` (statistics dashboard) |
 | Invite token audit | Weekly, Sun 05:00 | Host | Track down orphaned invite user accounts (see [10](#10-invite-token-hygiene)); a plain `psql` query — the app container has no psql client |
 | Health check | Every 5 minutes | Host | Check availability (external monitoring, does not belong inside the monitored stack) |
 
@@ -471,7 +443,7 @@ inside it instead of Gunicorn, and works through the job definitions from
 (mounted read-only into the container). After starting the stack with the
 full Compose file list ([§ 1.2](#12-deploy-steps)),
 retention, audit chain verification, snapshots, orphan cleanup,
-session cleanup and breach detection run without any further setup.
+session cleanup, breach detection, and MV refresh run without any further setup.
 
 **Why supercronic and not `cron`/`crond`:** classic cron daemons
 daemonize themselves away (the container would have no foreground process), log to
@@ -505,7 +477,7 @@ docker compose -f docker-compose.prod.yml ps cron
 docker compose -f docker-compose.prod.yml logs --tail=100 cron
 
 # Trigger a job immediately, outside its schedule (same role as in the sidecar):
-docker compose -f docker-compose.prod.yml exec cron python manage.py detect_breaches
+docker compose -f docker-compose.prod.yml exec cron python manage.py refresh_statistics_view
 ```
 
 **Monitoring:** supercronic has no health endpoint — a running
@@ -515,13 +487,14 @@ compliance dashboard (`/system/compliance/`, category "Background jobs") and
 `stale_jobs` in the [`/health/` payload](../monitoring-guide.md) (German)
 evaluate: `RETENTION_RUN_COMPLETED` (`enforce_retention`),
 `AUDIT_CHAIN_VERIFIED` (`verify_audit_chain`), `SNAPSHOT_RUN_COMPLETED`
-(`create_statistics_snapshots`), `BREACH_SCAN_COMPLETED` (`detect_breaches`). Django's standard
+(`create_statistics_snapshots`), `BREACH_SCAN_COMPLETED` (`detect_breaches`) and
+`MV_REFRESH_COMPLETED` (`refresh_statistics_view`). Django's standard
 `clearsessions` command and `cleanup_orphan_storage_files` write no marker; only
 their start and exit code appear in the supercronic log. Host monitoring should therefore alert on
 failures in the `cron` logs — in particular on `verify_audit_chain`, which ends
 with exit code != 0 on suspected tampering.
 
-Snapshot, retention and breach-scan success markers now require a successful installation-wide run, recorded as `job_run.scope=installation`, `job_run.status=success`, with no skipped facilities or technical failures. A `--facility` run does not refresh global success; the filtered breach scan also omits system heuristics. Stored snapshot backend errors (`backend_data._errors`) and technical retention failures during statistics carry-over also prevent a success marker; rollback preserves the affected event while processing continues for other targets. This also applies to backend failures during the initial monthly build or the rebuild of an already failed monthly row during carry-over: the event contents, existing snapshot and its timestamp remain unchanged; a later successful run can retry the carry-over. File deletion failures for event attachments and stale import jobs also count as technical failures: they prevent the global success marker and cause a failure exit after processing the other targets. The affected event and its attachment rows, or the open import job and its file reference, remain available for a later deletion attempt; repeated file failures do not report successful cleanup. Deferral due to retention protection does not count as a technical failure. Facilities without settings in snapshot/retention runs also prevent a success marker. A snapshot run must cover the due previous month for every facility; targeted historical months and backfills without that month do not refresh global success. Coverage counters appear in command output; snapshot and technical retention failures end with a nonzero exit code after processing the other targets. If a facility aborts with an unexpected error, the retention run and the proposal run (`--propose`) continue with the other facilities and end with a nonzero exit code; the retention run counts it under `failed_facilities` in the coverage line (`Run coverage: …`). The application log only names the facility ID and the error class. Dry-run and retention proposal runs do not write success markers. Historical markers without explicit evidence are ignored: until the next complete run the card can show unknown, or it retains the age of the last proven successful run. The health detail uses these same age checks; it reports critical job keys, while unknown status alone does not degrade a fresh installation.
+Snapshot, retention and breach-scan success markers now require a successful installation-wide run, recorded as `job_run.scope=installation`, `job_run.status=success`, with no skipped facilities or technical failures. A `--facility` run does not refresh global success; the filtered breach scan also omits system heuristics. Stored snapshot backend errors (`backend_data._errors`) and technical retention failures during statistics carry-over also prevent a success marker; rollback preserves the affected event while processing continues for other targets. This also applies to backend failures during the initial monthly build or the rebuild of an already failed monthly row during carry-over: the event contents, existing snapshot and its timestamp remain unchanged; a later successful run can retry the carry-over. File deletion failures for event attachments and stale import jobs also count as technical failures: they prevent the global success marker and cause a failure exit after processing the other targets. The affected event and its attachment rows, or the open import job and its file reference, remain available for a later deletion attempt; repeated file failures do not report successful cleanup. Deferral due to retention protection does not count as a technical failure. Facilities without settings in snapshot/retention runs also prevent a success marker. A snapshot run must cover the due previous month for every facility; targeted historical months and backfills without that month do not refresh global success. Coverage counters appear in command output; snapshot and technical retention failures end with a nonzero exit code after processing the other targets. Dry-run and retention proposal runs do not write success markers. Historical markers without explicit evidence are ignored: until the next complete run the card can show unknown, or it retains the age of the last proven successful run. The health detail uses these same age checks; it reports critical job keys, while unknown status alone does not degrade a fresh installation.
 
 **Changes to the schedule** belong in `deploy/crontab` (repo, versioned);
 afterwards `docker compose -f docker-compose.prod.yml restart cron`. The guard
@@ -597,8 +570,6 @@ Configure a logrotate rule for all `anlaufstelle-*.log` files under `/var/log`
 with regular rotation, compression, and bounded retention; after changes,
 check it with `sudo logrotate --debug /etc/logrotate.conf`.
 
-**Webhook installs:** With `BREACH_NOTIFICATION_WEBHOOK_URL` configured, keep the scan in the `cron` sidecar with the additional Compose file from § 6.5b (it schedules the scan hourly via `deploy/crontab`) and omit the `detect_breaches` line from the host crontab. In `maintenance` there is no egress: delivery attempts fail and the scan turns red. Start an immediate scan with `docker compose --env-file .env exec -T cron python manage.py detect_breaches`.
-
 ```cron
 # Anlaufstelle – Host cron (backup + hygiene). Everything else is handled by the
 # cron sidecar from §3.2 — do NOT set these entries up twice!
@@ -625,13 +596,13 @@ retention (03:00)" ordering flips or degenerates into a tie. Set the host time
 zone to `Europe/Berlin` or move the host cron time earlier accordingly.
 
 <details>
-<summary>Complete host crontab — alternative without a webhook if the `cron` sidecar does not run</summary>
+<summary>Complete host crontab — alternative if the `cron` sidecar does not run</summary>
 
 Relevant only if the `cron` service of the Compose stack is deliberately not
 started; if it runs, these lines execute every job twice. The lines require the
 Compose stack and the `maintenance` service. Anyone orchestrating without Compose
 (e.g. k8s) transfers the same commands, with the admin role, to their own
-environment. For webhook installs, use the sidecar guidance above instead; omit the scan line below.
+environment.
 **Limit (audit anchor):** `backup.sh` reads the anchor only through
 `docker compose exec -T cron cat`. If `cron` is stopped or the anchor is
 missing, unreadable or empty, backup exits with code 1 and publishes no new
@@ -673,9 +644,11 @@ exclusively in `sudo crontab -e`.
 # Remove expired Django sessions (daily 05:00)
 0 5 * * * cd /opt/anlaufstelle && docker compose -f docker-compose.prod.yml run --rm -T maintenance clearsessions >> /var/log/anlaufstelle-clearsessions.log 2>&1
 
-# Breach detection scan (hourly at minute 30, without webhook; Refs #685)
+# Breach detection scan (hourly at minute 30, Refs #685)
 30 * * * * cd /opt/anlaufstelle && docker compose -f docker-compose.prod.yml run --rm -T maintenance detect_breaches >> /var/log/anlaufstelle-breach.log 2>&1
 
+# Materialized view refresh (hourly at minute 15, details see section 11)
+15 * * * * cd /opt/anlaufstelle && docker compose -f docker-compose.prod.yml run --rm -T maintenance refresh_statistics_view >> /var/log/anlaufstelle-mv.log 2>&1
 
 # Invite token audit (weekly Sun 05:00, details see section 10)
 # Role postgres over the local socket inside the db container (no password), database
@@ -689,14 +662,14 @@ exclusively in `sudo crontab -e`.
 
 </details>
 
-**Note the order:** Backup (02:00) → retention (03:00) → audit chain verification (03:30) → snapshots (04:00, monthly) → orphan cleanup (04:30) → session cleanup (05:00) → breach detection (hourly). The backup must run before retention, so that deleted data is included in the backup. The audit chain verification runs after retention, so that the checkpoint boundaries freshly written by `prune_auditlog` are already in the chain. The sidecar schedule in `deploy/crontab` reflects exactly this order — which is why the `TZ` setting from [§3.2](#32-cron-sidecar-standard) is operationally relevant, not cosmetic.
+**Note the order:** Backup (02:00) → retention (03:00) → audit chain verification (03:30) → snapshots (04:00, monthly) → orphan cleanup (04:30) → session cleanup (05:00) → breach detection/MV refresh (hourly). The backup must run before retention, so that deleted data is included in the backup. The audit chain verification runs after retention, so that the checkpoint boundaries freshly written by `prune_auditlog` are already in the chain. The MV refresh uses `CONCURRENTLY` and does not block running readers. The sidecar schedule in `deploy/crontab` reflects exactly this order — which is why the `TZ` setting from [§3.2](#32-cron-sidecar-standard) is operationally relevant, not cosmetic.
 
 
 ### 3.5 Manual Execution
 
 Recalculation requires the carry-over (`_deleted`) maintained by this version; data from versions before carry-over was introduced is not reconstructed.
 
-These commands run in the one-shot service `maintenance`, not via `exec web`: only `maintenance` receives the admin role (BYPASSRLS, schema owner). Under the app role of `web`, `enforce_retention` aborts, `create_statistics_snapshots` skips every facility ("No settings … skipping") and still ends with exit 0. In cron lines and scripts without a TTY use `run --rm -T maintenance …`. Harmless commands (`showmigrations`, `check --deploy`, `printenv`) stay in `web`.
+These commands run in the one-shot service `maintenance`, not via `exec web`: only `maintenance` receives the admin role (BYPASSRLS, schema owner). Under the app role of `web`, `enforce_retention` aborts, `create_statistics_snapshots` skips every facility ("No settings … skipping") and still ends with exit 0, and `refresh_statistics_view` fails for lack of owner permission. In cron lines and scripts without a TTY use `run --rm -T maintenance …`. Harmless commands (`showmigrations`, `check --deploy`, `printenv`) stay in `web`.
 
 ```bash
 # Retention dry run (no deletion)
@@ -864,14 +837,6 @@ docker compose -f docker-compose.prod.yml run --rm maintenance \
 ```
 
 ---
-
-### 3.6 List indexes and personal views
-
-`rebuild_search_text` checks derived indexes for **people, cases and events**. The existing [Admin Guide maintenance procedure](admin-guide.md#protection-display-and-sensitivity-changes) describes `--dry-run` and `--facility <UUID>`. In production, use the `maintenance` service with RLS bypass; an empty run under the app role is not evidence. Supported write and configuration paths maintain the indexes. Removed, anonymized or deleted contents do not remain as search text. Rebuilding changes no business values, timestamps or history. The person and case GIN trigram indexes prepare access technically; they do not change the active query scope governed by ADR-043.
-
-Personal filters (`SavedListFilter`) store encrypted names and versioned definitions; personal columns (`PersonalListColumns`) store only source/field identifiers and order. Both belong to an account, facility and list kind, with facility scoping and RLS; account or facility deletion cascades to them. `reencrypt_fields` also rotates saved-filter names and definitions and reports a separate counter. Include them in the existing key and backup verification in § 9.5. Filter values, names and selected business cell values belong neither in access logs nor technical audit details; continue redacting query strings.
-
-After role or catalogue changes, an unexecutable saved definition is expected: first review its remaining visible conditions in **Manage**, then explicitly adjust it. Do not “repair” it by automatically dropping conditions or changing ownership. Columns display newly inaccessible items neutrally as **Unavailable**. Changes from another browser window produce version conflicts rather than silent overwrites.
 
 ## 4. Log Analysis
 
@@ -1078,10 +1043,6 @@ docker compose -f docker-compose.prod.yml exec web \
 compose_files=(-f docker-compose.prod.yml)
 [[ ! -f compose.legal.yml ]] || compose_files+=(-f compose.legal.yml)
 [[ ! -f compose.override.yml ]] || compose_files+=(-f compose.override.yml)
-# Let Compose read the complete opt-in list from the environment or .env.
-if [[ -n "${COMPOSE_FILE:-}" ]] || { grep -E '^[[:space:]]*(export[[:space:]]+)?COMPOSE_FILE[[:space:]]*=' .env | tail -n1 | grep -qE "^[^=]*=[[:space:]]*[\"']?[^[:space:]\"'#]"; }; then
-    compose_files=()
-fi
 docker compose "${compose_files[@]}" up -d web
 ```
 
@@ -1109,10 +1070,6 @@ To rotate the password, change the value and recreate Redis plus the continuousl
 compose_files=(-f docker-compose.prod.yml)
 [[ ! -f compose.legal.yml ]] || compose_files+=(-f compose.legal.yml)
 [[ ! -f compose.override.yml ]] || compose_files+=(-f compose.override.yml)
-# Let Compose read the complete opt-in list from the environment or .env.
-if [[ -n "${COMPOSE_FILE:-}" ]] || { grep -E '^[[:space:]]*(export[[:space:]]+)?COMPOSE_FILE[[:space:]]*=' .env | tail -n1 | grep -qE "^[^=]*=[[:space:]]*[\"']?[^[:space:]\"'#]"; }; then
-    compose_files=()
-fi
 docker compose "${compose_files[@]}" up -d redis web cron
 ```
 
@@ -1131,10 +1088,6 @@ REDIS_URL=
 compose_files=(-f docker-compose.prod.yml)
 [[ ! -f compose.legal.yml ]] || compose_files+=(-f compose.legal.yml)
 [[ ! -f compose.override.yml ]] || compose_files+=(-f compose.override.yml)
-# Let Compose read the complete opt-in list from the environment or .env.
-if [[ -n "${COMPOSE_FILE:-}" ]] || { grep -E '^[[:space:]]*(export[[:space:]]+)?COMPOSE_FILE[[:space:]]*=' .env | tail -n1 | grep -qE "^[^=]*=[[:space:]]*[\"']?[^[:space:]\"'#]"; }; then
-    compose_files=()
-fi
 docker compose "${compose_files[@]}" up -d --scale redis=0
 ```
 
@@ -1425,7 +1378,7 @@ The reporting duty under Art. 33/34 GDPR lies with the **controller**, i.e. the 
    | `failed_login_burst` | failed logins | `BREACH_FAILED_LOGIN_THRESHOLD` (20) | `…_LONG` (60) | per user |
    | `mfa_failure_burst` (Refs #2033) | failed second-factor verifications; `MFA_FAILED` (TOTP) and `WEBAUTHN_FAILED` (passkey) count **together**, otherwise the threshold could be evaded by switching methods | `BREACH_MFA_FAILURE_THRESHOLD` (10) | `…_LONG` (30) | per user |
    | `mass_export` | exports | `BREACH_EXPORT_THRESHOLD` (10) | `…_LONG` (30) | per user |
-   | `mass_delete` | deletions (`DELETE`), excluding decisions on retention proposals (category `retention_proposal_…`) | `BREACH_DELETE_THRESHOLD` (50) | `…_LONG` (150) | facility |
+   | `mass_delete` | deletions (`DELETE`) | `BREACH_DELETE_THRESHOLD` (50) | `…_LONG` (150) | facility |
    | `mass_client_destruction` | destruction of persons (`CLIENT_SOFT_DELETED`, `CLIENT_ANONYMIZED`, `DELETION_APPROVED`) that `mass_delete` does not see | `BREACH_CLIENT_DESTRUCTION_THRESHOLD` (20) | `…_LONG` (60) | facility |
    | `distributed_login_attack` | distinct source IPs against **one** account (distributed brute force) | `BREACH_DISTRIBUTED_LOGIN_IP_THRESHOLD` (10) | — | per user |
    | `anonymous_login_burst` | failed logins against **unknown** usernames, per source IP | `BREACH_ANON_LOGIN_IP_THRESHOLD` (20) | — | source IP |
@@ -1436,30 +1389,6 @@ The reporting duty under Art. 33/34 GDPR lies with the **controller**, i.e. the 
 4. **Deduplication** — within 24h, the same finding is only reported once in the `AuditLog`: per kind and user, for the anonymous findings per kind and source IP.
 5. **Detection warns, it does not lock out** — every heuristic is monitor-only: a hit writes a `SECURITY_VIOLATION` entry and optionally fires the webhook; it revokes **no** access and changes no password. False positives are therefore planned for and tolerable: a user with a series of typos on the authenticator, or a passkey the browser keeps rejecting, can trigger `mfa_failure_burst` (the threshold of 10 is deliberately low) — the consequence is a reviewable entry, never a lockout. Hard lockout remains the job of the independent account lockout (10 failed **logins** in 15 min, `manage.py unlock <username>`) and of the rate limits. In practice this means during triage in § "Manual Process": first read the kind of the finding. For findings with a user (`failed_login_burst`, `mfa_failure_burst`, `mass_export`, `distributed_login_attack`), check whether the time series of failures per user looks human (a few minutes, one source IP, success afterwards) or automated (evenly spread over hours, no success, possibly several IPs). Facility-wide findings (`mass_delete`, `mass_client_destruction`) carry no user: break down the facility's `AuditLog` entries in the window by user and target objects. The anonymous findings (`anonymous_login_burst`, `anonymous_login_flood`) carry neither user nor facility, only the source IP or the total volume: they indicate credential stuffing or username guessing; as long as no login succeeds, no account is affected — block source IPs at the reverse proxy. Whoever permanently raises the threshold loses exactly the signal from scenario A7 (patient guessing of the second factor with a stolen password session) — so prefer tuning thresholds per instance over disabling the heuristic.
 
-#### Enable webhook egress and verify delivery
-
-The standard installation keeps `cron` exclusively on the `internal` network without egress. If you set `BREACH_NOTIFICATION_WEBHOOK_URL`, persist the complete Compose file list in the operator's `.env`. Example with existing legal and override files (remove any files that do not exist from the list):
-
-```dotenv
-COMPOSE_FILE=docker-compose.prod.yml:compose.legal.yml:compose.override.yml:docker-compose.breach-webhook.yml
-```
-
-The list must be complete and non-empty; relative paths refer to the installation directory. Run the following commands there. Do not add `-f` arguments: they would override `COMPOSE_FILE`. An exported `COMPOSE_FILE` variable must contain the same complete list or be unset. The password rotation script also reads the list from the environment or its `ENV_FILE`; without a list it keeps its previous selection of base, legal and override files.
-
-```bash
-docker compose --env-file .env up -d --force-recreate cron
-docker compose --env-file .env exec -T cron python manage.py detect_breaches
-docker compose --env-file .env logs --tail=100 cron
-```
-
-This file list applies whenever creating or recreating `cron`, including updates and key rotation (§ 1.2). It connects only `cron` to the additional `cron-egress` network. This network allows general egress, **not an allowlist limited to the webhook address**; `cron` receives the entire `.env` and uses the admin database role. The webhook itself accepts only HTTPS targets with a public IP, connects to the validated IP and does not follow redirects. The overlay gives no egress to `maintenance`; use the command above inside the `cron` container to verify delivery.
-
-A failed (red) `detect_breaches` run reporting `Breach webhook delivery failed` means at least one of its own deliveries failed; the failure status and run marker account only for delivery attempts of this invocation, including when scans overlap. All detected findings are recorded before the command exits with an error. A green run without a finding or pending delivery attempt proves no reachability: trigger a test finding in a test instance and match its `audit_id` at the receiver.
-
-Successful deliveries as well as rejected URLs, HTTP protocol errors and network errors including timeouts each append their own audit row (`detail.category=breach_webhook_delivery`, `result=failed` or `delivered`, targeting the finding row). On failure, the audit row and warning contain the exception class and a fixed reason code (`scheme`, `hostname`, `address`, `unresolvable`, `not_global` or `transport`), no URL or exception message; `detail.run_id` associates the delivery row with its invocation. System-wide finding rows are also retained on these failures. The next scan retries failed deliveries within 24 hours of the finding, even if the pattern has subsided. This creates no second finding row; retries stop after successful delivery. After that window expires the old finding is no longer delivered; an ongoing detected pattern can create a new finding. Without a webhook URL there is no delivery or retry.
-
-The full scan writes a failed run marker on delivery failure. The operations overview shows the latest failed full scan as **red immediately**; after a successful full retry, the age check applies again. Filtered runs and individual delivery rows do not change this status. On failure, check the command error, cron logs and delivery rows.
-
 #### Manual Process on SECURITY_VIOLATION
 
 1. **T+0** — Check the `AuditLog` detail, identify affected users/data and pass the matter on to the operator's responsible body.
@@ -1468,8 +1397,6 @@ The full scan writes a failed run marker on delivery failure. The operations ove
 4. **Post-incident** — Lessons learned + adjust the heuristic thresholds.
 
 Setup: The `cron` sidecar runs `detect_breaches` hourly out of the box ([§ 3.1](#31-overview), [§ 3.2](#32-cron-sidecar-standard)); **no** additional cron entry is needed, a second line would run the job twice. Only without the sidecar does the line belong in the host crontab alternative from [§ 3.3](#33-host-cron-backup--remaining-host-jobs). Trigger a run immediately outside the schedule:
-
-With `BREACH_NOTIFICATION_WEBHOOK_URL` configured, use `docker compose --env-file .env exec -T cron python manage.py detect_breaches` instead of the following `maintenance` invocation, with the running `cron` service and Compose list from above. In `maintenance` there is no egress: delivery attempts fail and the scan turns red.
 
 ```bash
 docker compose -f docker-compose.prod.yml run --rm -T maintenance detect_breaches
@@ -1510,10 +1437,6 @@ one-shot) are in [§ 1.2](#12-deploy-steps).
 compose_files=(-f docker-compose.prod.yml)
 [[ ! -f compose.legal.yml ]] || compose_files+=(-f compose.legal.yml)
 [[ ! -f compose.override.yml ]] || compose_files+=(-f compose.override.yml)
-# Let Compose read the complete opt-in list from the environment or .env.
-if [[ -n "${COMPOSE_FILE:-}" ]] || { grep -E '^[[:space:]]*(export[[:space:]]+)?COMPOSE_FILE[[:space:]]*=' .env | tail -n1 | grep -qE "^[^=]*=[[:space:]]*[\"']?[^[:space:]\"'#]"; }; then
-    compose_files=()
-fi
 
 # Activate (create the file flag in the persistent web volume)
 docker compose "${compose_files[@]}" exec -T web touch /media/anlaufstelle.maintenance
@@ -1642,6 +1565,7 @@ sudo bash /opt/anlaufstelle/scripts/ops/restore-drill.sh --dev     # force the d
 
 Output: one `OK`, `FAIL`, `SKIP`, or `NICHT PRUEFBAR` entry per step. Exit codes: **0** = every mandatory step ran and is green; **1** = at least one `FAIL` or `NICHT PRUEFBAR`; **2** = every executed step is green but at least one mandatory step was skipped (closing line `DRILL MIT LUECKEN … kein vollstaendiger Nachweis`); such a run writes **no** compliance proof — the script uses the same code for usage errors (unknown option, invalid timestamp). Only exit code 0 is a complete proof, so the `exit != 0` alert rule also covers a missing anchor check (Refs #2316). On `FAIL`, check backup integrity immediately — a failed trigger check (step 5) is critical, because AuditLog immutability then no longer applies after a restore.
 
+> **Benign exception during the restore (step 2):** In dev mode, the dump may fail to `REFRESH MATERIALIZED VIEW core_statistics_event_flat` against `FORCE ROW LEVEL SECURITY` on `core_event` (`pg_restore: errors ignored on restore: 1`). This only affects the statistics cache. The `--dev` drill tolerates only this case. In prod mode, `psql -v ON_ERROR_STOP=1 --single-transaction` aborts on every SQL error. Completeness is additionally established there by the exact manifest comparison in step 3b.
 
 **Compliance marker** (Refs #919): On success, step 7 automatically writes a `RESTORE_VERIFIED` AuditLog entry (`manage.py mark_restore_verified`), which the compliance dashboard (`/system/compliance/`) uses as an age indicator:
 
@@ -1684,10 +1608,6 @@ docker compose -f docker-compose.prod.yml down
 compose_files=(-f docker-compose.prod.yml)
 [[ ! -f compose.legal.yml ]] || compose_files+=(-f compose.legal.yml)
 [[ ! -f compose.override.yml ]] || compose_files+=(-f compose.override.yml)
-# Let Compose read the complete opt-in list from the environment or .env.
-if [[ -n "${COMPOSE_FILE:-}" ]] || { grep -E '^[[:space:]]*(export[[:space:]]+)?COMPOSE_FILE[[:space:]]*=' .env | tail -n1 | grep -qE "^[^=]*=[[:space:]]*[\"']?[^[:space:]\"'#]"; }; then
-    compose_files=()
-fi
 docker compose "${compose_files[@]}" up -d
 
 # 3. The sentinel verifies volume persistence
@@ -1735,32 +1655,6 @@ anchor is available at `/media/audit_hwm.json`. An existing maintenance flag
 also remains available under `/media`. Recreate the containers and release jobs only after successful verification.
 Do not let a new first run replace an existing anchor; retain the original.
 This is an operator step, not a database migration.
-
-**`seed --flush` resets the anchor** (#2708):
-The flush is only allowed outside production. It empties the AuditLog and,
-as the last step of the flush transaction, replaces the anchor file at
-`DJANGO_AUDIT_HWM_PATH` with a signed empty state. The file itself is not part
-of the transaction: if it cannot be written, the flush aborts and the database
-stays unchanged; if the commit fails afterwards or the run is interrupted
-(for example with Ctrl+C), the flush puts the previous anchor file back. An
-empty anchor file behind the full data remains in two cases only: an abort
-after which Python no longer cleans up (SIGKILL, SIGTERM, crash) between the
-file replacement and the commit, and a failure to write the previous file
-back. In the second case `seed --flush` ends with the error of the write-back
-(for example `PermissionError`), with the original error above it (“During
-handling of the above exception, another exception occurred”); the database
-has been rolled back. The next check run then anchors the chains like a first
-run and cannot detect a truncation in the meantime. Therefore put the anchor
-file back from the anchor copy of a backup, if there is one
-(`backups/daily/audit_hwm-<timestamp>.json`, see below), before the next check
-run. The reverse case can follow from a catchable interrupt (for example
-Ctrl+C) right after the commit, before the flush has left its block: the
-flush then puts the previous anchor file back over the already emptied
-database. This stays visible: `verify_audit_chain` aborts because the anchor
-file anchors chains that are missing from the data; no chain passes as
-complete. Operator step: run `seed --flush` again, which resets the anchor.
-Without a flush, an anchor for a
-missing facility remains a reason for `verify_audit_chain` to abort.
 
 **Trust boundary:** The read-only mount prevents the web process from writing
 this volume. It does not protect against host/Docker access or the
@@ -2037,11 +1931,11 @@ the new tag.
 - ClamAV (`clamav/clamav:stable`) is published upstream for `linux/amd64` only. The virus-scan sidecar is therefore not checked for arm64, and arm64 operation with this sidecar is not covered by the project; this is a known limitation.
 - `/usr/local/bin/supercronic` appears in the report with its detected Go modules. If Trivy detects no Go binary there, that is a coverage gap.
 
-Decision rule: exit 0 without a blocking finding. In the third-party images every finding at or above the threshold (default `high`, `IMAGE_SCAN_LEVEL`) blocks unless a valid exception applies or the finding is in its grace period. Grace period (#2705): a finding below `critical` with a published fix (Trivy reports a fixed version) whose identifier was published after the build of the scanned image (the finding's `PublishedDate` later than `created` of the image config) does not block until 14 days after the publication (`GRACE_DAYS`, valid through that UTC day). Such an image was built before the identifier was published, and a third-party image cannot be patched here; the period gives the upstream maintainer time to rebuild and us time to take over the new digest. During that time the finding is shown as `grace until YYYY-MM-DD` in the summary; after the end of the period it blocks with the suffix `grace period ended YYYY-MM-DD`. No grace period applies to findings at `critical`, findings without a fix or with an unclear fix status, identifiers already published at build time, and findings without a usable publication or build date (missing, without time zone, later than the scan, or a build date before 2000-01-01, `EARLIEST_BUILD_DATE`: `created` is set upstream, reproducible builds often carry a placeholder such as the Unix epoch there, and the summary reports such a date in a line `NOTE build date … likely a placeholder`); they block unless a valid exception applies. A valid exception takes precedence over the grace period. The app image has no grace period. In the app image every finding at or above the threshold with an available fix blocks; a finding without a fix (Trivy reports no fixed version and a no-fix status: `affected`, `will_not_fix`, `fix_deferred`, `end_of_life` or `under_investigation`) does not block but is counted and listed in the `UNFIXED` section; an unclear status (missing, unknown, or `fixed` without a fixed version) blocks and is marked `fix status unknown` in the `BLOCKING` list; the app image has no exceptions. Exit 1 on a blocking finding or an expired exception. Exit 2 if the check is incomplete: exceptions file unusable (see below), app image given without a valid digest, or not given at all in the release workflow (`--require-app-image`), no third-party image in the compose file, failed index lookup or a mandatory platform not published, none of the requested platforms published for an image, Docker, Trivy, database or registry error, unusable output, wrong architecture, no `os-pkgs` result with at least one package (thanks to `--list-all-pkgs`, Trivy lists the packages even without findings), or no Go detection for `supercronic`. The threshold is `high` rather than `moderate` as for `npm audit`, because Trivy adopts the severities of the distributions and the NVD, and base images regularly carry open `MEDIUM` findings without an available fix. Findings with severity `UNKNOWN` are listed as unrated and do not block. Time-limited exceptions live in `scripts/image_scan_exceptions.json` with `vulnerability`, `image` (repository without tag/digest) and `package` (both required, so an entry never covers an id in every image at once), optionally `target` (the affected binary, e.g. `/usr/local/bin/gosu`; required for an entry to cover a finding outside the operating system packages, and it does not cover the same finding in another binary), plus `reason` and `expires` (`YYYY-MM-DD`, valid through that day, at most 90 days after the current UTC date). If `image` or `package` is missing or `expires` lies further ahead, the gate exits with 2; an exception is renewed shortly before it expires with a current reason, not made permanent in advance.
+Decision rule: exit 0 without a blocking finding. In the third-party images every finding at or above the threshold (default `high`, `IMAGE_SCAN_LEVEL`) blocks unless a valid exception applies. In the app image every finding at or above the threshold with an available fix blocks; a finding without a fix (Trivy reports no fixed version and a no-fix status: `affected`, `will_not_fix`, `fix_deferred`, `end_of_life` or `under_investigation`) does not block but is counted and listed in the `UNFIXED` section; an unclear status (missing, unknown, or `fixed` without a fixed version) blocks and is marked `fix status unknown` in the `BLOCKING` list; the app image has no exceptions. Exit 1 on a blocking finding or an expired exception. Exit 2 if the check is incomplete: exceptions file unusable (see below), app image given without a valid digest, or not given at all in the release workflow (`--require-app-image`), no third-party image in the compose file, failed index lookup or a mandatory platform not published, none of the requested platforms published for an image, Docker, Trivy, database or registry error, unusable output, wrong architecture, no `os-pkgs` result with at least one package (thanks to `--list-all-pkgs`, Trivy lists the packages even without findings), or no Go detection for `supercronic`. The threshold is `high` rather than `moderate` as for `npm audit`, because Trivy adopts the severities of the distributions and the NVD, and base images regularly carry open `MEDIUM` findings without an available fix. Findings with severity `UNKNOWN` are listed as unrated and do not block. Time-limited exceptions live in `scripts/image_scan_exceptions.json` with `vulnerability`, `image` (repository without tag/digest) and `package` (both required, so an entry never covers an id in every image at once), optionally `target` (the affected binary, e.g. `/usr/local/bin/gosu`; required for an entry to cover a finding outside the operating system packages, and it does not cover the same finding in another binary), plus `reason` and `expires` (`YYYY-MM-DD`, valid through that day, at most 90 days after the current UTC date). If `image` or `package` is missing or `expires` lies further ahead, the gate exits with 2; an exception is renewed shortly before it expires with a current reason, not made permanent in advance.
 
-Shipped exceptions: `scripts/image_scan_exceptions.json` contains 46 time-limited exceptions for open upstream findings at or above `high` that the third-party images still carry: 44 for PostgreSQL (`stdlib` in the binary `/usr/local/bin/gosu` and the Alpine packages `krb5-libs` and `libxslt`) and 2 for Caddy (`go-jose` in major version 3 and `golang.org/x/net`, each in the binary `/usr/bin/caddy`). The app image has no exception. All of them expire on 2027-01-15. 2027-01-15 is only the deadline of the release gate, not a fix: the third-party images of this state, pinned by digest in `docker-compose.prod.yml`, keep carrying the excepted findings until a later release brings new digests. From 2027-01-16 on, every complete run is red (exit 1; an incomplete one still ends with exit 2) as long as expired entries remain in the file, even if the respective finding no longer occurs – they must be renewed or, once the images are moved and the finding is gone, removed. Renewal happens in the exceptions file: a new `expires` at most 90 days after the current UTC date, `image` and `package` stay mandatory, `reason` states the current situation; entries whose finding is fixed are removed.
+Shipped exceptions: `scripts/image_scan_exceptions.json` contains 49 time-limited exceptions for open upstream findings at or above `high` that the third-party images still carry: 46 for PostgreSQL (`stdlib` in the binary `/usr/local/bin/gosu` and the Alpine packages `brotli-libs`, `krb5-libs`, `libcurl` and `libxslt`) and 3 for Caddy (`go-jose` in major versions 3 and 4 and `golang.org/x/net`, each in the binary `/usr/bin/caddy`). The app image has no exception. All of them expire on 2026-12-05. 2026-12-05 is only the deadline of the release gate, not a fix: the third-party images of this state, pinned by digest in `docker-compose.prod.yml`, keep carrying the excepted findings until a later release brings new digests. From 2026-12-06 on, every complete run is red (exit 1; an incomplete one still ends with exit 2) as long as expired entries remain in the file, even if the respective finding no longer occurs – they must be renewed or, once the images are moved and the finding is gone, removed. Renewal happens in the exceptions file: a new `expires` at most 90 days after the current UTC date, `image` and `package` stay mandatory, `reason` states the current situation; entries whose finding is fixed are removed.
 
-Reports in the output directory: `image-scan-report.json` (Trivy version, scanner image, database state, scan time, grace period in days under `grace_days`, per scan the role `app` or `third-party`, digest, architecture, build date of the image under `image_created`, for the third-party images with a build date before 2000-01-01 the note `build_date_note`, result, findings including their publication date and the applied exception with reason and expiry date, for the third-party images the findings in their grace period under `grace` with the end date `grace_until`, for the app image the findings without a fix under `unfixed`, Go binaries, coverage gaps, platforms not published), `image-scan-summary.txt` as a short version (per scan the line `blocking n, excepted n, grace n (not blocking), unfixed n (not blocking), below threshold n, unrated n`), and Trivy's raw output per scan.
+Reports in the output directory: `image-scan-report.json` (Trivy version, scanner image, database state, scan time, per scan the role `app` or `third-party`, digest, architecture, result, findings including the applied exception with reason and expiry date, for the app image the findings without a fix under `unfixed`, Go binaries, coverage gaps, platforms not published), `image-scan-summary.txt` as a short version (per scan the line `blocking n, excepted n, unfixed n (not blocking), below threshold n, unrated n`), and Trivy's raw output per scan.
 
 Integration: `make scan-images APP_IMAGE=ghcr.io/anlaufstelle/app@sha256:<digest>` (reports in `IMAGE_SCAN_DIR`, default `~/.cache/anlaufstelle-image-scan`); in the release workflow after the image build and before the cosign signature with `--require-app-image`, with the report uploaded as the artifact `image-scan-vX.Y.Z`. If the step fails, the image stays unsigned; `:vX.Y.Z` and `:latest` have already been pushed to the registry by then, because the build step pushes before the scan. In that case do not complete or announce the release (no GitHub release); a fix or an exception only takes effect with a new tag, because the workflow reads the files of the tagged state. The check of the app image is evidenced by the workflow step and its artifact.
 
@@ -2390,7 +2284,7 @@ Refs #542,
 ### 9.5 Append-Only Trigger Bypass via Owner DDL (A1.4)
 
 GDPR Art. 17 anonymization (`Client.anonymize`), audit pruning
-(`prune_auditlog`), and `reencrypt_fields` need to briefly
+(`prune_auditlog`), and `backfill_audit_chain`/`reencrypt_fields` need to briefly
 bypass the append-only triggers (`auditlog_immutable`, `eventhistory_no_update`/`_no_delete`)
 for their legitimate writes. This does **not** go through
 `session_replication_role = replica` (`ENABLE ALWAYS` triggers still fire
@@ -2400,7 +2294,7 @@ and restores them via `ENABLE ALWAYS` — all inside **one**
 `transaction.atomic()` (SIGKILL-safe).
 
 Consequence for operations: The maintenance path needs **owner rights**. The
-management commands `enforce_retention`,
+management commands `enforce_retention`, `backfill_audit_chain`,
 `reencrypt_fields`, and `load_package` (M2, Refs
 #1058 — the RLS bypass guard
 otherwise aborts fail-loud) must therefore run as the **owner/admin role**
@@ -2516,8 +2410,8 @@ window:
 
 Operational rules that follow from this:
 
-- Run the bypass commands `enforce_retention` (retention job in the `cron` sidecar, § 3.2)
-  and `reencrypt_fields` during **maintenance/off-peak
+- Run the bypass commands `enforce_retention` (retention job in the `cron` sidecar, § 3.2),
+  `backfill_audit_chain`, and `reencrypt_fields` during **maintenance/off-peak
   hours** with low write load — not during peak time. This does not apply to the
   **interactive** Art. 17 action: it no longer takes any DDL lock in the web
   process (see above); its history redaction rides along with the nightly run.
@@ -2539,7 +2433,7 @@ Operational rules that follow from this:
 
 #### File rotation and old-key removal
 
-One `ENCRYPTION_KEYS` ring serves **the entire installation**, not each facility. Prepend the new key, retain old keys initially, and recreate every process that uses the keys with the new ring. Plain `docker compose restart` does not reload changed `.env` values; for the shipped services use `docker compose "${compose_files[@]}" up -d --force-recreate web cron` (build the `compose_files` series as in § 1.2; with `COMPOSE_FILE` configured as in § 6.5b, leave it empty so Compose reads the complete opt-in list). Fresh maintenance containers read the current configuration. Do not put keys into shell logs or reports.
+One `ENCRYPTION_KEYS` ring serves **the entire installation**, not each facility. Prepend the new key, retain old keys initially, and recreate every process that uses the keys with the new ring. Plain `docker compose restart` does not reload changed `.env` values; for the shipped services use `docker compose "${compose_files[@]}" up -d --force-recreate web cron` (build the `compose_files` series as for an update, i.e. including `compose.legal.yml`/`compose.override.yml` if present). Fresh maintenance containers read the current configuration. Do not put keys into shell logs or reports.
 
 **Required sequence** (#2526):
 
@@ -3105,29 +2999,73 @@ Refs #528.
 
 ---
 
-<a id="11-statistics-materialized-view"></a>
+## 11. Statistics Materialized View
 
-## 11. Statistics: live queries and snapshots
+The materialized view `core_statistics_event_flat`
+pre-aggregates all event facts for the statistics dashboard. The refresh runs via a
+management command and uses `REFRESH MATERIALIZED VIEW CONCURRENTLY`, so
+running readers are not blocked
+([`refresh_statistics_view.py`](../../src/core/management/commands/refresh_statistics_view.py)).
 
-Statistics read events live and use monthly snapshots for complete past months when available. Full-period person terms remain live. A document type filter uses live queries. The unused materialized statistics cache and its hourly refresh job have been removed (#2721); applying migrations drops the view if it exists.
-
-### 11.1 Remove a separately configured refresh schedule
-
-The shipped cron sidecar no longer schedules a statistics refresh. If you configured the old statistics refresh in a host crontab, remove that entry with `crontab -e` for the scheduling account. If you use systemd timers, disable the old timer and remove its unit files:
+### 11.1 Manual Refresh
 
 ```bash
-sudo systemctl disable --now anlaufstelle-mv-refresh.timer
-sudo rm -f /etc/systemd/system/anlaufstelle-mv-refresh.timer /etc/systemd/system/anlaufstelle-mv-refresh.service
-sudo systemctl daemon-reload
+# Concurrent refresh (default — non-blocking)
+docker compose -f docker-compose.prod.yml run --rm maintenance \
+  refresh_statistics_view
+
+# Force a blocking refresh (fallback without the UNIQUE index)
+docker compose -f docker-compose.prod.yml run --rm maintenance \
+  refresh_statistics_view --no-concurrent
 ```
 
-For the Barbara installation use the prefix `anlaufstelle-barbara-mv-refresh` instead. The timer installers no longer create these units. Historical audit entries remain readable and are included in chain verification; the retired job has no card in compliance or health diagnostics.
+If `CONCURRENTLY` fails (e.g. because the UNIQUE index is missing after
+a schema migration), the command logs a warning and repeats
+the refresh without `CONCURRENTLY` — the view stays consistent, but
+readers block for the duration of the refresh.
 
-Run the restore drill with `--dev` only after the first backup following the update, since older backups may still contain a materialized view refresh under forced RLS that causes the drill to fail.
+### 11.2 Cron Recommendation
 
-### 11.2 Monthly snapshots
+Hourly at minute 15 (see [3.2](#32-cron-sidecar-standard)). With high
+event frequency, this can be tightened to every 15 minutes; with low
+traffic, every 6 hours is also sufficient. The dashboard tolerates slight staleness.
 
-`create_statistics_snapshots` still runs monthly through the cron sidecar. Retention carries deleted events into their monthly aggregates in the same transaction. This preserves event counts for snapshot-backed output; live reports and person counts can decrease after retention. See [Admin Guide § 8](admin-guide.md#8-statistics-snapshots).
+### 11.3 Distinction from Snapshots
+
+| Artifact | Purpose | Command | Frequency |
+|----------|-------|--------|----------|
+| `core_statistics_event_flat` (MV) | Current runtime aggregates for the dashboard | `refresh_statistics_view` | Hourly |
+| `core_statisticssnapshot` (table) | Persistent monthly aggregates; events deleted by retention keep counting as a carry-over (`_deleted`) | `create_statistics_snapshots` | Monthly |
+
+Both jobs are independent — snapshots stay correct even without the MV,
+and the MV can be refreshed even without snapshots.
+
+### 11.4 Health Check
+
+PostgreSQL does not record a refresh time for materialized views. The last
+successful refresh is evidenced by the `MV_REFRESH_COMPLETED` marker that
+`refresh_statistics_view` writes to the audit log after every run. It appears in
+the compliance dashboard as the card "Statistik-View-Refresh"; in the `/health/`
+detail (token call), `stale_jobs` lists the key `mv_refresh_last_run` as soon as
+the last run is too long ago.
+
+Directly in the database (role `postgres` in the `db` container, see § 6.3;
+read-only):
+
+```bash
+docker compose -f docker-compose.prod.yml exec -T db \
+  sh -c 'psql -U postgres -d "$POSTGRES_DB"' <<'SQL'
+-- Last refresh according to the marker
+SELECT max("timestamp") AS last_refresh
+FROM core_auditlog
+WHERE action = 'mv_refresh_completed';
+
+-- Check the row count (should roughly match the core_event count)
+SELECT count(*) FROM core_statistics_event_flat;
+SQL
+```
+
+Refs #544.
 
 ---
 
@@ -3235,10 +3173,6 @@ cd /opt/anlaufstelle
 compose_files=(-f docker-compose.prod.yml)
 [[ ! -f compose.legal.yml ]] || compose_files+=(-f compose.legal.yml)
 [[ ! -f compose.override.yml ]] || compose_files+=(-f compose.override.yml)
-# Let Compose read the complete opt-in list from the environment or .env.
-if [[ -n "${COMPOSE_FILE:-}" ]] || { grep -E '^[[:space:]]*(export[[:space:]]+)?COMPOSE_FILE[[:space:]]*=' .env | tail -n1 | grep -qE "^[^=]*=[[:space:]]*[\"']?[^[:space:]\"'#]"; }; then
-    compose_files=()
-fi
 
 # Working directory (readable only by the executing user) and volume.
 umask 077
@@ -3258,7 +3192,7 @@ docker compose "${compose_files[@]}" exec -T web touch /media/anlaufstelle.maint
 ./scripts/ops/backup.sh
 
 # 2. Shut down the write paths (the DB stays reachable) — web AND cron, since
-#    the cron sidecar would otherwise keep writing (retention,
+#    the cron sidecar would otherwise keep writing (retention, MV refresh,
 #    breach scan) and those writes would be missing from the dump. Then take
 #    the unencrypted working dump. It runs as the admin role (BYPASSRLS) over
 #    the container socket like backup.sh; inside the db container the variable
@@ -3287,10 +3221,6 @@ cd /opt/anlaufstelle
 compose_files=(-f docker-compose.prod.yml)
 [[ ! -f compose.legal.yml ]] || compose_files+=(-f compose.legal.yml)
 [[ ! -f compose.override.yml ]] || compose_files+=(-f compose.override.yml)
-# Let Compose read the complete opt-in list from the environment or .env.
-if [[ -n "${COMPOSE_FILE:-}" ]] || { grep -E '^[[:space:]]*(export[[:space:]]+)?COMPOSE_FILE[[:space:]]*=' .env | tail -n1 | grep -qE "^[^=]*=[[:space:]]*[\"']?[^[:space:]\"'#]"; }; then
-    compose_files=()
-fi
 
 # 4. Remove the old DB container + volume — only with a confirmed dump, only
 #    after steps 1–3.
@@ -3311,10 +3241,6 @@ cd /opt/anlaufstelle
 compose_files=(-f docker-compose.prod.yml)
 [[ ! -f compose.legal.yml ]] || compose_files+=(-f compose.legal.yml)
 [[ ! -f compose.override.yml ]] || compose_files+=(-f compose.override.yml)
-# Let Compose read the complete opt-in list from the environment or .env.
-if [[ -n "${COMPOSE_FILE:-}" ]] || { grep -E '^[[:space:]]*(export[[:space:]]+)?COMPOSE_FILE[[:space:]]*=' .env | tail -n1 | grep -qE "^[^=]*=[[:space:]]*[\"']?[^[:space:]\"'#]"; }; then
-    compose_files=()
-fi
 
 dump="$PWD/upgrade-work/pre-upgrade.dump"
 
@@ -3352,6 +3278,7 @@ docker compose "${compose_files[@]}" exec -T web rm -f /media/anlaufstelle.maint
 rm -f "$dump"
 ```
 
+If `pg_restore` reports a warning at `REFRESH MATERIALIZED VIEW core_statistics_event_flat`, the data is complete anyway — run the MV refresh once afterwards ([§ 11](#11-statistics-materialized-view)).
 
 ### 13.2 Rollback
 
@@ -3364,10 +3291,6 @@ cd /opt/anlaufstelle
 compose_files=(-f docker-compose.prod.yml)
 [[ ! -f compose.legal.yml ]] || compose_files+=(-f compose.legal.yml)
 [[ ! -f compose.override.yml ]] || compose_files+=(-f compose.override.yml)
-# Let Compose read the complete opt-in list from the environment or .env.
-if [[ -n "${COMPOSE_FILE:-}" ]] || { grep -E '^[[:space:]]*(export[[:space:]]+)?COMPOSE_FILE[[:space:]]*=' .env | tail -n1 | grep -qE "^[^=]*=[[:space:]]*[\"']?[^[:space:]\"'#]"; }; then
-    compose_files=()
-fi
 
 # 1. Revert the Compose state: image of the old major + the mount of that time
 git checkout <previous-state> -- docker-compose.prod.yml
@@ -3404,6 +3327,7 @@ Migration status          docker compose -f docker-compose.prod.yml exec web pyt
 Django deploy check       docker compose -f docker-compose.prod.yml exec web python manage.py check --deploy
 Retention dry run         docker compose -f docker-compose.prod.yml run --rm maintenance enforce_retention --dry-run
 Snapshot dry run          docker compose -f docker-compose.prod.yml run --rm maintenance create_statistics_snapshots --dry-run
+MV refresh                docker compose -f docker-compose.prod.yml run --rm maintenance refresh_statistics_view
 Check DB roles/RLS        docker compose -f docker-compose.prod.yml run --rm maintenance check_db_roles
 Stop the stack            docker compose -f docker-compose.prod.yml down
 Start the stack           docker compose "${compose_files[@]}" up -d   (file list: § 1.2)
@@ -3412,6 +3336,6 @@ Check lock-file drift     make deps-check
 ```
 
 <!-- translation-source: docs/ops-runbook.md -->
-<!-- translation-version: v0.99.11 -->
-<!-- translation-date: 2026-11-17 -->
-<!-- source-hash: e56ea728d5358b166fca3edb00081b462c062159 -->
+<!-- translation-version: v0.99.10 -->
+<!-- translation-date: 2026-11-05 -->
+<!-- source-hash: 6de3212ed67512028458e09a8595c266e8e504ed -->

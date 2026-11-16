@@ -10,7 +10,6 @@ stdout-Formatierung, Argument-Parsing und Iteration ueber Facilities.
 """
 
 import logging
-from collections import Counter
 from datetime import timedelta
 
 from django.contrib.contenttypes.models import ContentType
@@ -30,7 +29,6 @@ from core.models import (
     Event,
     EventHistory,
     RetentionProposal,
-    Settings,
     ShiftHandoverNote,
 )
 from core.retention.legal_holds import get_active_hold_target_ids, has_active_hold, resolve_activity_client_id
@@ -40,7 +38,6 @@ from core.services.dashboard.snapshot import SnapshotCarryError, carry_deleted_e
 from core.services.events import _snapshot_field_metadata, build_redacted_delete_history
 from core.services.file_vault import delete_attachments_for
 from core.services.file_vault.storage import AttachmentFileDeletionError
-from core.services.system.settings import lock_current_settings
 
 logger = logging.getLogger(__name__)
 
@@ -245,14 +242,6 @@ def _soft_delete_events(
     inside the same transaction (:func:`carry_deleted_event`). If that fails,
     the deletion is rolled back and logged as an error; the event stays live,
     does not count in ``count`` and the next run tries again.
-
-    Refs #2714: the expiry recheck and the approval check read the facility's
-    Settings afresh in the event's transaction and keep the row locked until
-    the mutation commits, so a period changed while the run is underway
-    governs the deletion; ``settings_obj`` and the preselected ``qs`` only
-    reflect the period the run started with. Lock order per event: protection
-    gate, Settings, person, event, proposal, the same prefix as
-    :func:`core.services.system.settings.update_settings`.
     """
 
     # Refs #1344: DSGVO-Nachweiskette — jedes Event MUSS atomar mit seiner
@@ -270,10 +259,6 @@ def _soft_delete_events(
     for pk in event_pks:
         carry = _CarryFailure(pk)
         with carry, transaction.atomic():
-            # The deadline is decided on the period in force now, not on the one
-            # the run started with (Refs #2714); the Settings lock comes before
-            # the target rows, see :func:`lock_current_settings`.
-            locked_settings = lock_current_settings(facility)
             # Refs #2107: Sperre und Hold-Lesung liegen INNERHALB derselben
             # Transaktion wie die Mutation — eine Pruefung davor waere wieder
             # nur eine Momentaufnahme.
@@ -307,16 +292,14 @@ def _soft_delete_events(
             # Strategy callers recheck expiry; direct callers supply a preselected set.
             if recheck_expiry or is_qualified:
                 # A concurrent edit can postpone expiry for any contact stage (Refs #2524).
-                current_settings = locked_settings or settings_obj
-                if current_settings is None and is_qualified:
-                    raise Settings.DoesNotExist(f"Facility {facility.pk} has no settings")
+                current_settings = settings_obj
+                if current_settings is None:
+                    try:
+                        current_settings = facility.settings
+                    except facility._meta.model.settings.RelatedObjectDoesNotExist:
+                        if is_qualified:
+                            raise
                 if current_settings is not None:
-                    if is_qualified:
-                        # The approval covers only the deadline it was given for (Refs #2714).
-                        from core.retention.proposals import reset_approval_if_deadline_moved
-
-                        if reset_approval_if_deadline_moved(latest, current_settings, now or timezone.now()):
-                            continue
                     if (
                         not collect_doomed_events(facility, current_settings, now or timezone.now())
                         .filter(pk=pk)
@@ -583,28 +566,6 @@ def enforce_qualified(
     Returns ``{"count": N}``.
     """
 
-    from core.retention.proposals import reset_approvals_with_moved_deadline
-
-    result = _enforce_qualified_events(
-        facility,
-        settings_obj,
-        now,
-        dry_run,
-        deferred_ids=deferred_ids,
-        failed_ids=failed_ids,
-        approval_blocked_ids=approval_blocked_ids,
-    )
-    if not dry_run:
-        # Refs #2714: after the selection, so an event that dropped out of it
-        # because its deadline moved during the run still loses its approval.
-        reset_approvals_with_moved_deadline(facility, settings_obj, now)
-    return result
-
-
-def _enforce_qualified_events(facility, settings_obj, now, dry_run, *, deferred_ids, failed_ids, approval_blocked_ids):
-    """Propose expired qualified events and delete the approved ones; see :func:`enforce_qualified`."""
-    from core.retention.proposals import create_proposals_for_facility
-
     # Security N8 (Refs #1445): defensiver Abbruch bei 0/negativer Frist (s. enforce_anonymous).
     if settings_obj.retention_qualified_days < 1:
         return {"count": 0}
@@ -620,6 +581,7 @@ def _enforce_qualified_events(facility, settings_obj, now, dry_run, *, deferred_
     # sperrte sie und meldete sie als ``deferred``: Dauerrauschen im
     # Lauf-Protokoll, das die Zurueckstellung als Signal entwertet.
     held_case_ids = get_active_hold_target_ids(facility, "Case")
+    from core.retention.proposals import create_proposals_for_facility
 
     qs = next(
         strategy.queryset
@@ -745,9 +707,9 @@ def _lock_activity_and_recheck_hold(facility, pk):
     Anker. ``core_activity`` bleibt das **letzte** Glied der kanonischen
     Ordnung (ADR-050 D5.5) — nach ihr sperrt kein Pfad eine andere Tabelle.
 
-    Return ``(locked activity or None, is_held)``. Held rows are returned so
-    the caller can check the current deadline before counting a deferral.
-    ``None`` means the activity no longer exists.
+    Rueckgabe: ``(gesperrte Aktivitaet oder None, ist_gehalten)``. ``None``
+    heisst immer „ueberspringen"; ob das an einem Hold lag, sagt das zweite
+    Element.
 
     Der Aufrufer muss innerhalb einer ``transaction.atomic()`` stehen — sonst
     faellt die Sperre mit dem impliziten Commit des ``SELECT`` sofort wieder.
@@ -767,31 +729,18 @@ def _lock_activity_and_recheck_hold(facility, pk):
     if activity is None:
         return None, False
     if has_active_hold(facility, "Activity", activity.pk):
-        return activity, True
+        return None, True
     # Refs #1376 (I10) unter der Sperre: der Personen-Hold schuetzt die
     # Aktivitaeten, deren Ziel diese Person IST — exakt die Menge, die der
     # Vorfilter oben ueber ``target_type=client_content_type`` ausnimmt.
     ist_personen_ziel = row["target_type_id"] == ContentType.objects.get_for_model(Client).pk
     if ist_personen_ziel and has_active_hold(facility, "Client", client_id):
-        return activity, True
+        return None, True
     if row["target_type_id"] == event_content_type_id and has_active_hold(facility, "Event", row["target_id"]):
-        return activity, True
+        return None, True
     if row["target_type_id"] == case_content_type_id and has_active_hold(facility, "Case", row["target_id"]):
-        return activity, True
+        return None, True
     return activity, False
-
-
-def _retention_period_evidence(deleted_by_days, deferred_by_days=None):
-    """Keep the scalar period for one period; otherwise attribute counts to each period.
-
-    One audit row per step preserves the mass-delete detector's row count.
-    Mixed periods carry their own deletion and deferral counts (Refs #2714).
-    """
-    deferred_by_days = deferred_by_days or Counter()
-    periods = sorted(deleted_by_days.keys() | deferred_by_days.keys())
-    if len(periods) == 1:
-        return periods[0]
-    return {str(days): {"count": deleted_by_days[days], "deferred": deferred_by_days[days]} for days in periods}
 
 
 def enforce_activities(facility, settings_obj, now, dry_run):
@@ -841,29 +790,24 @@ def enforce_activities(facility, settings_obj, now, dry_run):
     # Aktivitaetszeile) und der Hold ein zweites Mal AUF DER GESPERRTEN Zeile.
     # Die pk-Liste wird vorab materialisiert (bounded, Muster
     # ``_soft_delete_events``).
-    deleted_by_days = Counter()
-    deferred_by_days = Counter()
+    deleted = 0
+    deferred = 0
     for pk in list(qs.values_list("pk", flat=True)):
         with transaction.atomic():
-            # The period in force now decides, not the one the run started with
-            # (Refs #2714); Settings before the target rows, see
-            # :func:`lock_current_settings`.
-            current_settings = lock_current_settings(facility) or settings_obj
-            activity, is_held = _lock_activity_and_recheck_hold(facility, pk)
+            activity, ist_gehalten = _lock_activity_and_recheck_hold(facility, pk)
+            if ist_gehalten:
+                deferred += 1
             if activity is None:
                 continue
-            days = current_settings.retention_activities_days
-            if days < 1 or activity.occurred_at >= now - timedelta(days=days):
-                continue
-            if is_held:
-                deferred_by_days[days] += 1
-                continue
             activity.delete()
-            deleted_by_days[days] += 1
-    deleted = sum(deleted_by_days.values())
-    deferred = sum(deferred_by_days.values())
-    # Literal calls preserve the audit detail inventory and the single-period schema.
+            deleted += 1
     if deferred:
+        # „nicht geloescht" und „nicht angeschaut" muessen fuer die
+        # Spoliationsfrage unterscheidbar bleiben — dieselbe Zaehl-Semantik wie
+        # am Ereignis-Sweep (``_soft_delete_events``). Bewusst ZWEI literale
+        # Aufrufe statt eines ``**extra``: ein zweiter dynamischer
+        # detail-Schreibpunkt in diesem Modul waere am Architektur-Guard
+        # ``TestAuditDetailKeyInventory`` vorbei nur noch laufzeitgeprueft.
         audit_retention_decision(
             facility,
             target_type="Activity",
@@ -871,7 +815,7 @@ def enforce_activities(facility, settings_obj, now, dry_run):
             category="activities",
             command="enforce_retention",
             count=deleted,
-            retention_days=_retention_period_evidence(deleted_by_days, deferred_by_days),
+            retention_days=settings_obj.retention_activities_days,
             deferred=deferred,
         )
     elif deleted:
@@ -882,7 +826,7 @@ def enforce_activities(facility, settings_obj, now, dry_run):
             category="activities",
             command="enforce_retention",
             count=deleted,
-            retention_days=_retention_period_evidence(deleted_by_days),
+            retention_days=settings_obj.retention_activities_days,
         )
     return {"count": deleted}
 
@@ -922,19 +866,13 @@ def enforce_handover_notes(facility, settings_obj, now, dry_run):
     if dry_run:
         return {"count": qs.count()}
 
-    deleted_by_days = Counter()
+    deleted = 0
     for pk in list(qs.values_list("pk", flat=True)):
         with transaction.atomic():
-            # The period in force now decides (Refs #2714); Settings before the
-            # note row, see :func:`lock_current_settings`.
-            current_settings = lock_current_settings(facility) or settings_obj
-            days = current_settings.retention_handover_notes_days
-            if days < 1:
-                continue
             # Refs #2377: die Sperre bleibt an die Einrichtung des Laufs gebunden.
             note = (
                 ShiftHandoverNote.objects.select_for_update()
-                .filter(pk=pk, facility=facility, updated_at__lt=now - timedelta(days=days))
+                .filter(pk=pk, facility=facility, updated_at__lt=cutoff)
                 .first()
             )
             if note is None:
@@ -943,8 +881,7 @@ def enforce_handover_notes(facility, settings_obj, now, dry_run):
                 # Stand von vorhin ist nicht rueckholbar (Refs #2124).
                 continue
             note.delete()
-            deleted_by_days[days] += 1
-    deleted = sum(deleted_by_days.values())
+            deleted += 1
     if deleted:
         audit_retention_decision(
             facility,
@@ -953,7 +890,7 @@ def enforce_handover_notes(facility, settings_obj, now, dry_run):
             category="handover_notes",
             command="enforce_retention",
             count=deleted,
-            retention_days=_retention_period_evidence(deleted_by_days),
+            retention_days=settings_obj.retention_handover_notes_days,
         )
     return {"count": deleted}
 

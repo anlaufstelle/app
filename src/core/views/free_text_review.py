@@ -20,7 +20,7 @@ from core.services.free_text_review import (
     revoke_review,
 )
 from core.utils.ratelimit import ratelimit
-from core.views.mixins import LeadOrAdminRequiredMixin
+from core.views.mixins import AssistantOrAboveRequiredMixin
 
 
 def _page_number(raw):
@@ -34,7 +34,7 @@ def _page_number(raw):
     return number
 
 
-class FreeTextReviewListView(LeadOrAdminRequiredMixin, View):
+class FreeTextReviewListView(AssistantOrAboveRequiredMixin, View):
     @method_decorator(never_cache)
     def get(self, request):
         page_number = _page_number(request.GET.get("page"))
@@ -77,7 +77,7 @@ class FreeTextReviewListView(LeadOrAdminRequiredMixin, View):
         return render(request, template, context, status=200 if form.is_valid() else 400)
 
 
-class FreeTextReviewTargetView(LeadOrAdminRequiredMixin, View):
+class FreeTextReviewTargetView(AssistantOrAboveRequiredMixin, View):
     def _render(self, request, entry, form, *, status=200):
         context = {"entry": entry, "form": form, "model_label": TARGET_LABELS[entry.target_type]}
         template = (

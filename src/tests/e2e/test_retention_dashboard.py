@@ -1,13 +1,14 @@
 """E2E-Tests: Retention Dashboard — Löschfristen-Management."""
 
 import re
+import subprocess
 import sys
 import uuid
 
 import pytest
 from playwright.sync_api import expect
 
-from ._helpers import SHELL_TIMEOUT_SECONDS, django_shell, run_child
+from ._helpers import django_shell
 from ._selectors import sidebar_item, subnav_tab
 
 pytestmark = pytest.mark.e2e
@@ -72,11 +73,11 @@ def _ensure_proposals(e2e_env, count=3):
         "           'occurred_at': str(e.occurred_at)}) for i, e in enumerate(events)]; "
         "[print('proposal=' + str(p.pk)) for p in props]"
     )
-    result = run_child(
+    result = subprocess.run(
         [sys.executable, "src/manage.py", "shell", "--no-imports", "-c", code],
         env=e2e_env,
-        check=False,
-        timeout=SHELL_TIMEOUT_SECONDS,
+        capture_output=True,
+        text=True,
     )
     pks = [ln.removeprefix("proposal=") for ln in result.stdout.splitlines() if ln.startswith("proposal=")]
     assert len(pks) == count, f"Seed failed: {result.stderr}\n{result.stdout}"

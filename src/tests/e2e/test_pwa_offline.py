@@ -5,13 +5,11 @@ import uuid
 from contextlib import suppress
 
 import pytest
-from playwright.sync_api import expect
 
 from tests.e2e._selectors import find_first_client_link, open_desktop_overflow
 
-from ._helpers import SEED_PASSWORD, wait_until
+from ._helpers import SEED_PASSWORD
 from ._helpers import wait_for_active_service_worker as _wait_for_active_service_worker
-from .test_mfa_session_revocation import _raw_queue_count
 
 pytestmark = [pytest.mark.e2e, pytest.mark.offline_smoke]  # Refs #1418 (WebKit-Smoke)
 
@@ -118,78 +116,6 @@ def test_offline_banner_visible_when_offline(authenticated_page, base_url):
     assert not banner.is_visible()
 
 
-def test_offline_native_form_post_lands_on_a_full_page(browser, base_url):
-    """Refs #2730: a native <form method="post"> sent offline is a navigation.
-
-    The worker queues it and redirects to the form page; the offline shell
-    served there carries the notice once, the offline navigation and
-    sw-register.js. A reload neither posts again nor repeats the notice.
-    """
-    context = browser.new_context(locale="de-DE")
-    page = context.new_page()
-    page.set_default_timeout(30000)
-    page.goto(f"{base_url}/login/")
-    page.fill('input[name="username"]', "admin")
-    page.fill('input[name="password"]', SEED_PASSWORD)
-    page.click('#login-form button[type="submit"]')
-    page.wait_for_url(lambda url: "/login/" not in url, timeout=10000)
-    try:
-        page.goto(f"{base_url}/workitems/new/", wait_until="domcontentloaded")
-        _wait_for_active_service_worker(page)
-        queued_before = _raw_queue_count(page)
-
-        page.context.set_offline(True)
-        page.evaluate("window.dispatchEvent(new Event('offline'))")
-        page.fill("input[name='title']", f"E2E native offline POST {uuid.uuid4().hex[:6]}")
-        page.click("button.btn-primary[type=submit]")
-
-        notice = page.locator('[data-testid="offline-navigation-notice"]')
-        expect(notice).to_contain_text("lokal verschlüsselt")
-        expect(notice).to_have_count(1)
-        assert page.url == f"{base_url}/workitems/new/", page.url
-        expect(page.locator('#flash-messages [data-testid="offline-navigation-notice"]')).to_have_count(1)
-        expect(page.locator('[data-testid="offline-nav"]')).to_be_visible()
-        assert page.evaluate("() => typeof window.offlineWorker") == "object", "sw-register.js missing"
-        assert _raw_queue_count(page) == queued_before + 1, "the submit must be queued exactly once"
-
-        # 303 instead of a page at the POST: a reload asks for no resubmission and posts nothing.
-        page.reload(wait_until="domcontentloaded")
-        expect(page.locator('[data-testid="offline-nav"]')).to_be_visible()
-        expect(notice).to_have_count(0)
-        assert _raw_queue_count(page) == queued_before + 1, "a reload must not queue the submit again"
-
-        # The navigation stays usable offline.
-        page.locator('[data-testid="offline-nav-zeitstrom"]').click()
-        page.wait_for_url(f"{base_url}/")
-        expect(page.locator('[data-testid="offline-nav"]')).to_be_visible()
-
-        # The offline page loads sw-register.js: back online, a waiting worker is activated on it
-        # without a navigation (a bare fragment never activated it).
-        page.context.set_offline(False)
-        probe = f"e2e-shell-update-{uuid.uuid4().hex[:8]}"
-        page.evaluate(
-            "async (probe) => { await navigator.serviceWorker.register('/sw.js?' + probe, { scope: '/' }); }",
-            probe,
-        )
-
-        def _controlled_by_probe() -> bool:
-            try:
-                return page.evaluate(
-                    "(probe) => !!navigator.serviceWorker.controller && "
-                    "navigator.serviceWorker.controller.scriptURL.includes(probe)",
-                    probe,
-                )
-            except Exception:  # the page may reload once the new worker took over
-                return False
-
-        assert wait_until(page, _controlled_by_probe, timeout_ms=20000), "the offline page did not activate the update"
-    finally:
-        with suppress(Exception):
-            page.context.set_offline(False)
-            page.evaluate("async () => { if (window.offlineStore) await window.offlineStore.purgeAll(); }")
-        context.close()
-
-
 @pytest.mark.webkit_transport_artifact
 def test_offline_url_encoded_post_returns_offline_feedback(browser, base_url):
     """Offline + URL-encoded POST an /workitems/new/ → SW queuet & liefert Feedback.
@@ -272,7 +198,7 @@ def test_offline_htmx_partial_get_shows_compact_banner(browser, base_url):
 
     Testobjekt: die Pseudonym-Suche auf ``/clients/`` (``core/clients/list.html``),
     ein reales ``hx-get`` auf ``core:client_list`` mit
-    ``hx-trigger="change"`` und ``hx-target="#client-table"``.
+    ``hx-trigger="keyup changed delay:300ms"`` und ``hx-target="#client-table"``.
     Vor dem Fix landete hier via ``caches.match(OFFLINE_FALLBACK_URL)`` der
     volle ``offline.html``-Body im Zieldiv: ungestylt, mit Script-Tags UND
     Titel-Hijack (htmx uebernimmt automatisch ein ``<title>`` aus der Response,
@@ -296,8 +222,12 @@ def test_offline_htmx_partial_get_shows_compact_banner(browser, base_url):
         page.context.set_offline(True)
         page.evaluate("window.dispatchEvent(new Event('offline'))")
 
-        # A remaining list filter triggers the same partial request as before.
-        page.select_option("select[name='stage']", "identified")
+        # Praezise auf das Ziel-Element pinnen (die Seite hat noch zwei
+        # weitere ``input[name="q"]`` — die globale Desktop- und die
+        # Mobile-Suche im Nav-Header).
+        search = page.locator('input[name="q"][hx-target="#client-table"]')
+        search.click()
+        search.press_sequentially("zzz-offline-such-probe", delay=20)
 
         # Das HTMX-Partial-GET (Ziel #client-table) scheitert offline -> Fallback
         # (entweder das neue Banner oder — pre-fix — der volle offline-home-Block).
@@ -665,31 +595,16 @@ def test_offline_client_detail_renders_in_place(browser, base_url):
         context.close()
 
 
-def test_url_patterns_conflict_and_client_extractors_do_not_cross_match(browser, base_url):
+def test_url_patterns_conflict_and_client_extractors_do_not_cross_match(authenticated_page, base_url):
     """Refs #1396: ``extractConflictPk`` und ``extractClientPk`` duerfen sich
     NICHT ueberlappen — sonst servierte der SW den falschen In-Place-Shell.
     Zusaetzlich: die pk-lose Liste (/offline/conflicts/) matcht keinen der
     beiden (sie wird ueber die generische Cache-Stufe serviert)."""
-    context = browser.new_context(locale="de-DE")
-    page = context.new_page()
-    page.set_default_timeout(30000)
-    try:
-        # ``/offline/`` is the static public shell: no session, no database, no feed render.
-        # It loads ``url-patterns.js`` as a blocking classic script, so the global exists once
-        # DOMContentLoaded fired and nothing has to be waited for. The start page ``/`` used
-        # before is the heaviest page; the global is only missing there when the document is
-        # not the app page, and the old 30 s wait then said nothing about why (#2729).
-        page.goto(f"{base_url}/offline/", wait_until="domcontentloaded")
-        loaded = page.evaluate(
-            "() => !!(window.URL_PATTERNS && typeof window.URL_PATTERNS.extractConflictPk === 'function')"
-        )
-        assert loaded, f"url-patterns.js not loaded on {page.url!r} (title {page.title()!r})"
-        _assert_url_patterns_do_not_cross_match(page)
-    finally:
-        context.close()
-
-
-def _assert_url_patterns_do_not_cross_match(page):
+    page = authenticated_page
+    page.goto(f"{base_url}/", wait_until="domcontentloaded")
+    page.wait_for_function(
+        "() => !!(window.URL_PATTERNS && typeof window.URL_PATTERNS.extractConflictPk === 'function')"
+    )
     uuid_a = "11111111-1111-4111-8111-111111111111"
     result = page.evaluate(
         """(u) => {

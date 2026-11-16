@@ -14,11 +14,10 @@ Darum wird der exakte Hash-String gesichert und wiederhergestellt; die
 Vorher-Session-Assertions am Testende verankern diese Invariante.
 """
 
+import subprocess
 import sys
 
 import pytest
-
-from ._helpers import SHELL_TIMEOUT_SECONDS, run_child
 
 pytestmark = pytest.mark.e2e
 
@@ -27,11 +26,11 @@ _ORIG_PASSWORD = "anlaufstelle2026"
 
 
 def _run_manage_shell(code: str, e2e_env) -> str:
-    result = run_child(
+    result = subprocess.run(
         [sys.executable, "src/manage.py", "shell", "--no-imports", "-c", code],
         env=e2e_env,
-        check=False,
-        timeout=SHELL_TIMEOUT_SECONDS,
+        capture_output=True,
+        text=True,
     )
     assert result.returncode == 0, f"manage.py shell fehlgeschlagen: {result.stderr}"
     return result.stdout.strip()
@@ -122,19 +121,19 @@ class TestZZPasswordChangeUnsyncedGuard:
 
             _seed_unsynced_events(page, 2)
 
-            page.goto(f"{base_url}/password-change/", wait_until="domcontentloaded")
-            page.fill("#id_old_password", _ORIG_PASSWORD)
-            page.fill("#id_new_password1", _NEW_PASSWORD)
-            page.fill("#id_new_password2", _NEW_PASSWORD)
-            messages = []
-            # Dismiss in the event handler so click can finish its navigation barrier.
-            page.once("dialog", lambda dialog: (messages.append(dialog.message), dialog.dismiss()))
-            with page.expect_event("dialog", timeout=5000):
+            # expect_event blockt, bis der (asynchrone) Zaehl-Check den
+            # confirm-Dialog ausgeloest hat — kein Race auf einen festen Sleep.
+            with page.expect_event("dialog", timeout=5000) as dialog_info:
+                page.goto(f"{base_url}/password-change/", wait_until="domcontentloaded")
+                page.fill("#id_old_password", _ORIG_PASSWORD)
+                page.fill("#id_new_password1", _NEW_PASSWORD)
+                page.fill("#id_new_password2", _NEW_PASSWORD)
                 page.click("#password-change-form button[type=submit]")
+            dialog = dialog_info.value
+            message = dialog.message
+            dialog.dismiss()
 
-            assert len(messages) == 1
-            message = messages[0]
-            assert "2" in message, f"Missing or incorrect count in: {message}"
+            assert "2" in message, f"Zähler fehlt/falsch in: {message}"
 
             # Kein POST gelaufen: die Seite ist noch auf /password-change/.
             assert "/password-change/" in page.url

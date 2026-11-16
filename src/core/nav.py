@@ -325,7 +325,7 @@ ZEITSTROM = NavItem(
 # Shared contacts entry for the sidebar, mobile menu and local Zeitstrom link.
 CONTACTS = NavItem(
     key="contacts",
-    label=_("Ereignisse"),
+    label=_("Kontakte"),
     url_name="core:event_list",
     gates=("is_assistant_or_above",),
     family=frozenset({"event_list"}),
@@ -434,17 +434,6 @@ LOESCHFRISTEN = NavItem(
     family=frozenset({"retention_dashboard"}),
     gates=("is_lead_or_admin",),
     icon="retention",
-)
-# Refs #2689: privacy tool for the occasion, not an everyday entry — a tab of the
-# privacy hub for lead and facility admin only. The same gate guards view and
-# service; the hub anchor derives its gate from it.
-FREE_TEXT_REVIEW = NavItem(
-    key="free-text-review",
-    label=_("Freitext-Review"),
-    url_name="core:free_text_review_list",
-    family=frozenset({"free_text_review_list", "free_text_review_target"}),
-    gates=("is_lead_or_admin",),
-    icon="audit",
 )
 # Refs #1060 (M4): Masseningest ist Anwendungsbetreuung — ADMIN_ONLY, konsistent
 # mit der AuthZ-Matrix (import_* in _authz_expectations).
@@ -607,7 +596,6 @@ DATENSCHUTZ = NavSection(
         LOESCHANTRAEGE,
         BERICHTIGUNGEN,
         LOESCHFRISTEN,
-        FREE_TEXT_REVIEW,
         AUDIT_LOG,
         DSGVO_PAKET,
     ),
@@ -673,6 +661,16 @@ VERWALTUNG_HUB = NavItem(
 # Zeile auf der Verwaltungs-Übersicht („öffnet die technische Administration ·
 # erfordert Sudo-Modus", Konzept §3.1) — er ist eine eigene Anwendungshülle mit
 # eigener Navigation und Sudo-Modus, kein Bereich dieser Anwendung.
+FREE_TEXT_REVIEW = NavItem(
+    key="free-text-review",
+    label=_("Freitext-Review"),
+    url_name="core:free_text_review_list",
+    family=frozenset({"free_text_review_list", "free_text_review_target"}),
+    gates=("is_assistant_or_above",),
+    testid="nav-free-text-review",
+    icon="audit",
+)
+
 SIDEBAR: tuple[NavItem, ...] = (
     ARBEITSZENTRALE,
     ZEITSTROM,
@@ -681,6 +679,7 @@ SIDEBAR: tuple[NavItem, ...] = (
     PERSONEN,
     FAELLE,
     DATEIEN,
+    FREE_TEXT_REVIEW,
     STATISTIK,
     HILFE,
     DATENSCHUTZ_HUB,
@@ -722,6 +721,7 @@ MOBILE_MORE: tuple[NavItem, ...] = (
     CONTACTS,
     FAELLE,
     DATEIEN,
+    FREE_TEXT_REVIEW,
     STATISTIK,
     DATENSCHUTZ_HUB,
     VERWALTUNG_HUB,
@@ -936,11 +936,6 @@ BACKLINK_EXEMPT: frozenset[str] = frozenset(
 # ``_authz_expectations.py``), die Liste braucht darum keine Rollenlogik — nur
 # der Guard muss sie einfrieren.
 VIEW_PROVIDED_BACKLINK: dict[str, str] = {
-    "list_columns": "The view resolves the list kind and preserves the validated return query.",
-    "saved_filter_manage": "The view resolves the list kind and preserves the normalized filter query.",
-    "saved_filter_create": "The view resolves the list kind and preserves the normalized filter query.",
-    "saved_filter_detail": "The view resolves the list kind and preserves the normalized filter query.",
-    "saved_filter_edit": "The view resolves the list kind and preserves the normalized filter query.",
     "mfa_device_change": "Device replacement belongs to the account's MFA settings; the view provides that link.",
     "mfa_disable": "Disabling MFA returns to the account's MFA settings; the confirmation view provides that link.",
     "episode_create": "Episode liegt unter einem Fall (cases/<pk>/episodes/…) — Rücklink ist der Fallname.",
@@ -966,7 +961,6 @@ VIEW_PROVIDED_BACKLINK: dict[str, str] = {
 # Navigations-Präfixe; beide Listen beantworten dieselbe Frage — „gibt es hier
 # überhaupt eine Seite?" — und werden vom Guard vereinigt gelesen.
 BACKLINK_NON_PAGE: dict[str, str] = {
-    "saved_filter_load": "Redirects to the filtered list or the adjustment page; renders no document.",
     "client_attachment_download": "Datei-Download an der Personenakte (entschlüsselt, streamt).",
     "case_attachment_download": "Datei-Download am Fall (entschlüsselt, streamt).",
     "dsgvo_document": "Vorlagen-Download des DSGVO-Pakets, kein gerendertes Dokument.",

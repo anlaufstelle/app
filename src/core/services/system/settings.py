@@ -253,20 +253,3 @@ def lock_settings_protection(settings_obj, default_document_type=None):
     if default_document_type is not None:
         facility_ids.add(default_document_type.facility_id)
     lock_dynamic_protection_many(facility_ids)
-
-
-def lock_current_settings(facility):
-    """Return the facility's Settings freshly read and row-locked, or ``None``.
-
-    For decisions that must not act on a period changed after they started
-    (Refs #2714): until the caller's transaction ends, no settings writer can
-    commit a change. Lock order is the one of :func:`update_settings` and the
-    admin save: the shared protection gate first, then the Settings row. Callers
-    take this before any target row, so the order is gate, Settings, target.
-    """
-    from core.services.dynamic_protection import lock_dynamic_protection_many
-
-    # Gate by id: an unsaved ``Settings(facility=...)`` would overwrite the
-    # cached ``facility.settings`` that later steps of the caller read.
-    lock_dynamic_protection_many({facility.pk})
-    return Settings.objects.select_for_update().filter(facility=facility).first()

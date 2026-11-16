@@ -15,7 +15,6 @@ from django_ratelimit import UNSAFE
 
 from core.constants import RATELIMIT_MUTATION
 from core.forms.user_access import UserAccessCreateForm, UserAccessUpdateForm
-from core.middleware.demo_guard import refuse_demo_change
 from core.models.user import SessionRevocationError
 from core.services.form_state import FormStateConflictError
 from core.services.security import RequireSudoModeMixin, is_locked
@@ -127,8 +126,6 @@ class UserAccessUpdateView(FacilityAdminRequiredMixin, RequireSudoModeMixin, _No
 
     def post(self, request, pk):
         target = self._target(request, pk)
-        # Read before validation: the form writes its cleaned values onto the instance.
-        stored_access = {field: getattr(target, field) for field in ("mfa_required", "is_active", "role", "username")}
         form = UserAccessUpdateForm(
             request.POST,
             instance=target,
@@ -137,11 +134,6 @@ class UserAccessUpdateView(FacilityAdminRequiredMixin, RequireSudoModeMixin, _No
         )
         if not form.is_valid():
             return render(request, self.template_name, self._context(form, target))
-        # Keep shared demo accounts usable for other visitors, including our own account.
-        if any(
-            refuse_demo_change(request, stored, form.cleaned_data[field]) for field, stored in stored_access.items()
-        ):
-            return redirect("core:user_access_update", pk=target.pk)
         try:
             updated = update_user_access(
                 target,

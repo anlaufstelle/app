@@ -20,22 +20,21 @@
     </div>
 </div>
 
-<div class="list-frame">
-<div class="overflow-x-auto rounded-b-[9px]">
-    <table class="list-table">
-        <thead>
+<div class="bg-surface border border-subtle rounded-[10px] overflow-hidden">
+    <table class="min-w-full divide-y divide-subtle">
+        <thead class="bg-canvas">
             <tr>
-                <th scope="col">{% trans "Dokument" %}</th>
-                <th scope="col">{% trans "DSGVO-Artikel" %}</th>
-                <th scope="col" class="text-right">{% trans "Aktion" %}</th>
+                <th class="px-6 py-3 text-left text-[12px] font-bold uppercase tracking-wider text-ink-muted tracking-wider">{% trans "Dokument" %}</th>
+                <th class="px-6 py-3 text-left text-[12px] font-bold uppercase tracking-wider text-ink-muted tracking-wider">{% trans "DSGVO-Artikel" %}</th>
+                <th class="px-6 py-3 text-right text-[12px] font-bold uppercase tracking-wider text-ink-muted tracking-wider">{% trans "Aktion" %}</th>
             </tr>
         </thead>
-        <tbody>
+        <tbody class="divide-y divide-subtle">
             {% for doc in documents %}
             <tr class="hover:bg-canvas">
-                <td data-label="{% trans 'Dokument' %}" class="font-medium text-ink">{{ doc.name }}</td>
-                <td data-label="{% trans 'DSGVO-Artikel' %}" class="text-ink-muted">{{ doc.article }}</td>
-                <td class="sm:text-right">
+                <td class="px-6 py-4 text-sm font-medium text-ink">{{ doc.name }}</td>
+                <td class="px-6 py-4 text-sm text-ink-muted">{{ doc.article }}</td>
+                <td class="px-6 py-4 text-right">
                     <a href="{% url 'core:dsgvo_document' doc.slug %}"
                        class="inline-flex items-center px-3 py-1.5 border border-subtle text-sm rounded-md hover:bg-canvas text-ink-soft"
                        data-testid="dsgvo-download-link"
@@ -48,6 +47,5 @@
             {% endfor %}
         </tbody>
     </table>
-</div>
 </div>
 {% endblock %}

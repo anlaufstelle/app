@@ -46,7 +46,7 @@ function renderDom() {
               data-watch-url="/api/v1/zeitstrom/watch/"
               data-feed-url="/partials/zeitstrom/feed/"
               data-tally-counts-url="/partials/zeitstrom/tally-counts/"
-              data-kpi-url="/partials/zeitstrom/kpi/"
+              data-current-shift-url="/partials/zeitstrom/current-shift/"
               data-handover-note-url="/uebergabe/notiz/"
               data-focus-box-url="/partials/zeitstrom/focus-box/">
             <form id="zeitstrom-filter-state">
@@ -58,7 +58,7 @@ function renderDom() {
             </form>
             <div id="zeitstrom-bans-slot"></div>
             <div id="handover-note"><form><textarea>Gespeicherter Stand</textarea></form></div>
-            <div id="zeitstrom-kpi-slot"></div>
+            <div id="zeitstrom-current-shift-slot"></div>
             <div id="tally-panel-slot">
                 <div data-testid="tally-row-type-1">
                     <span id="tally-count-type-1" data-testid="tally-count-type-1"
@@ -136,31 +136,6 @@ beforeEach(() => {
 });
 
 describe("Zeitstrom live watch", () => {
-    it.each([
-        ["kpi", "zeitstrom-kpi-slot", "/partials/zeitstrom/kpi/"],
-        ["bans", "zeitstrom-bans-slot", "/partials/zeitstrom/bans/"],
-        ["focus_box", "zeitstrom-focus-box-slot", "/partials/zeitstrom/focus-box/"],
-    ])("refreshes the %s slot independently", async (component, slot, path) => {
-        const root = document.getElementById("zeitstrom-live-watch");
-        root.dataset.bansUrl = "/partials/zeitstrom/bans/";
-        const navigate = vi.fn();
-        const fetchMock = vi.fn()
-            .mockResolvedValueOnce(watchResponse([component], { [component]: '"fresh"' }))
-            .mockResolvedValueOnce(response({
-                text: `<div id="${slot}">fresh ${component}</div>`,
-                headers: { "Content-Type": "text/html", ETag: '"fresh"' },
-            }));
-        const watcher = window.createZeitstromLiveWatch(root, { fetch: fetchMock, navigate });
-
-        await watcher.checkNow();
-
-        expect(fetchMock).toHaveBeenCalledTimes(2);
-        expect(new URL(fetchMock.mock.calls[1][0], "https://example.test").pathname).toBe(path);
-        expect(document.getElementById(slot).textContent).toBe(`fresh ${component}`);
-        expect(navigate).not.toHaveBeenCalled();
-        watcher.stop();
-    });
-
     it("refreshes an untouched handover note form", async () => {
         const navigate = vi.fn();
         const fetchMock = vi
@@ -285,8 +260,8 @@ describe("Zeitstrom live watch", () => {
             .fn()
             .mockResolvedValueOnce(
                 watchResponse(
-                    ["feed", "kpi"],
-                    { feed: '"feed-a"', kpi: '"shift-a"' },
+                    ["feed", "current_shift"],
+                    { feed: '"feed-a"', current_shift: '"shift-a"' },
                 ),
             )
             .mockResolvedValueOnce(
@@ -300,11 +275,11 @@ describe("Zeitstrom live watch", () => {
                 return lateCurrent.promise;
             })
             .mockResolvedValueOnce(
-                watchResponse(["kpi"], { kpi: '"shift-b"' }),
+                watchResponse(["current_shift"], { current_shift: '"shift-b"' }),
             )
             .mockResolvedValueOnce(
                 response({
-                    text: '<section id="zeitstrom-kpi-slot">B current</section>',
+                    text: '<section id="zeitstrom-current-shift-slot">B current</section>',
                     headers: { "Content-Type": "text/html", ETag: '"shift-b"' },
                 }),
             )
@@ -316,18 +291,18 @@ describe("Zeitstrom live watch", () => {
         await watcher.checkNow();
         expect(lateCurrent.signal.aborted).toBe(true);
         await watcher.checkNow();
-        expect(document.getElementById("zeitstrom-kpi-slot").textContent).toContain("B current");
+        expect(document.getElementById("zeitstrom-current-shift-slot").textContent).toContain("B current");
 
         lateCurrent.resolve(
             response({
-                text: '<section id="zeitstrom-kpi-slot">A stale</section>',
+                text: '<section id="zeitstrom-current-shift-slot">A stale</section>',
                 headers: { "Content-Type": "text/html", ETag: '"shift-a"' },
             }),
         );
         await flush();
         await watcher.checkNow();
 
-        expect(document.getElementById("zeitstrom-kpi-slot").textContent).toContain("B current");
+        expect(document.getElementById("zeitstrom-current-shift-slot").textContent).toContain("B current");
         expect(document.body.textContent).not.toContain("A stale");
     });
 
@@ -337,8 +312,8 @@ describe("Zeitstrom live watch", () => {
             .fn()
             .mockResolvedValueOnce(
                 watchResponse(
-                    ["feed", "kpi"],
-                    { feed: '"feed-a"', kpi: '"shift-a"' },
+                    ["feed", "current_shift"],
+                    { feed: '"feed-a"', current_shift: '"shift-a"' },
                 ),
             )
             .mockImplementationOnce((_url, options) => {
@@ -481,74 +456,6 @@ describe("Zeitstrom live watch", () => {
         });
         expect(navigate).not.toHaveBeenCalled();
         expect(document.getElementById("tally-panel-slot")).not.toBeNull();
-        watcher.stop();
-    });
-
-    it("queues a ban slot repair behind an open time-filter transition and keeps its topology proof", async () => {
-        const navigate = vi.fn();
-        const fetchMock = vi.fn().mockImplementation(async () =>
-            response({ status: 304, headers: { ETag: '"page-v1"' } }),
-        );
-        const watcher = window.createZeitstromLiveWatch(document.getElementById("zeitstrom-live-watch"), {
-            fetch: fetchMock,
-            navigate,
-        });
-        watcher.start();
-        await flush();
-
-        const transition = configureTimeFilter("shift-v2");
-        await flush();
-        window.dispatchEvent(new CustomEvent("zeitstrom:ban-slots-stale"));
-        await flush();
-        expect(fetchMock).toHaveBeenCalledOnce();
-
-        finishTimeFilterRequest(transition, {
-            etag: '"feed-v2"',
-            validators: { feed: '"feed-v2"', tally_topology: '"topology-v2"' },
-        });
-        await flush();
-
-        expect(navigate).not.toHaveBeenCalled();
-        expect(fetchMock).toHaveBeenCalledTimes(2);
-        const sent = JSON.parse(fetchMock.mock.calls[1][1].headers["X-Zeitstrom-Validators"]);
-        expect(sent).toMatchObject({ feed: '"feed-v2"', tally_topology: '"topology-v2"' });
-        expect(sent).not.toHaveProperty("kpi");
-        expect(sent).not.toHaveProperty("bans");
-        watcher.stop();
-    });
-
-    it("queues a ban slot repair behind a running cycle instead of aborting it", async () => {
-        const root = document.getElementById("zeitstrom-live-watch");
-        root.dataset.bansUrl = "/partials/zeitstrom/bans/";
-        const followup = deferred();
-        const fetchMock = vi
-            .fn()
-            .mockResolvedValueOnce(watchResponse(["bans"], { bans: '"bans-v2"' }))
-            .mockReturnValueOnce(followup.promise)
-            .mockResolvedValue(response({ status: 304, headers: { ETag: '"page-v3"' } }));
-        const watcher = window.createZeitstromLiveWatch(root, { fetch: fetchMock, navigate: vi.fn() });
-        watcher.start();
-        await flush();
-        expect(fetchMock).toHaveBeenCalledTimes(2);
-
-        window.dispatchEvent(new CustomEvent("zeitstrom:ban-slots-stale"));
-        await flush();
-        expect(fetchMock).toHaveBeenCalledTimes(2);
-
-        followup.resolve(
-            response({
-                text: '<div id="zeitstrom-bans-slot">fresh bans</div>',
-                headers: { "Content-Type": "text/html", ETag: '"bans-v2"' },
-            }),
-        );
-        await flush();
-        await flush();
-
-        expect(document.getElementById("zeitstrom-bans-slot").textContent).toBe("fresh bans");
-        expect(fetchMock).toHaveBeenCalledTimes(3);
-        const sent = JSON.parse(fetchMock.mock.calls[2][1].headers["X-Zeitstrom-Validators"] || "{}");
-        expect(sent).not.toHaveProperty("bans");
-        expect(sent).not.toHaveProperty("kpi");
         watcher.stop();
     });
 
@@ -954,49 +861,6 @@ describe("Zeitstrom live watch", () => {
         expect(freshActivity.dataset.zeitstromExpanded).toBe("false");
     });
 
-    it("keeps an opened tally group open across a live swap", async () => {
-        document.getElementById("feed-list").innerHTML = `
-            <div data-testid="tally-group" x-data="expandableCard">
-                <button aria-controls="tally-group-09" aria-expanded="true">offen</button>
-            </div>
-            <div data-testid="tally-group" x-data="expandableCard">
-                <button aria-controls="tally-group-10" aria-expanded="false">zu</button>
-            </div>`;
-        window.htmx = {
-            swap: vi.fn((target, html) => {
-                target.innerHTML = html;
-            }),
-        };
-        const fetchMock = vi
-            .fn()
-            .mockResolvedValueOnce(watchResponse(["feed"], { feed: '"feed-v2"' }))
-            .mockResolvedValueOnce(
-                response({
-                    text: `
-                        <div data-testid="tally-group" x-data="expandableCard">
-                            <button aria-controls="tally-group-09" aria-expanded="false">neu offen</button>
-                        </div>
-                        <div data-testid="tally-group" x-data="expandableCard">
-                            <button aria-controls="tally-group-10" aria-expanded="false">neu zu</button>
-                        </div>
-                        <div data-testid="tally-group" x-data="expandableCard">
-                            <button aria-controls="tally-group-11" aria-expanded="false">neu dazu</button>
-                        </div>`,
-                    headers: { "Content-Type": "text/html", ETag: '"feed-v2"' },
-                }),
-            );
-        const watcher = window.createZeitstromLiveWatch(document.getElementById("zeitstrom-live-watch"), {
-            fetch: fetchMock,
-        });
-
-        await watcher.pollNow();
-
-        const groups = document.querySelectorAll('[data-testid="tally-group"]');
-        expect(groups[0].dataset.zeitstromExpanded).toBe("true");
-        expect(groups[1].dataset.zeitstromExpanded).toBe("false");
-        expect(groups[2].dataset.zeitstromExpanded).toBeUndefined();
-    });
-
     it("invalidates a local zeitstrom change without starting a competing immediate refresh cascade", async () => {
         const fetchMock = vi
             .fn()
@@ -1005,11 +869,11 @@ describe("Zeitstrom live watch", () => {
             )
             .mockResolvedValueOnce(
                 watchResponse(
-                    ["feed", "tally_counts", "kpi"],
+                    ["feed", "tally_counts", "current_shift"],
                     {
                         feed: '"feed-v2"',
                         tally_counts: '"count-v2"',
-                        kpi: '"shift-v2"',
+                        current_shift: '"shift-v2"',
                     },
                 ),
             )
@@ -1027,7 +891,7 @@ describe("Zeitstrom live watch", () => {
             )
             .mockResolvedValueOnce(
                 response({
-                    text: '<section id="zeitstrom-kpi-slot">neuer Dienst</section>',
+                    text: '<section id="zeitstrom-current-shift-slot">neuer Dienst</section>',
                     headers: { "Content-Type": "text/html", ETag: '"shift-v2"' },
                 }),
             );
@@ -1055,10 +919,10 @@ describe("Zeitstrom live watch", () => {
             "/api/v1/zeitstrom/watch/",
             "/partials/zeitstrom/feed/",
             "/partials/zeitstrom/tally-counts/",
-            "/partials/zeitstrom/kpi/",
+            "/partials/zeitstrom/current-shift/",
         ]);
         expect(document.querySelector("[data-offline-tally-number-form]").isConnected).toBe(true);
-        expect(document.getElementById("zeitstrom-kpi-slot").textContent).toContain("neuer Dienst");
+        expect(document.getElementById("zeitstrom-current-shift-slot").textContent).toContain("neuer Dienst");
         watcher.stop();
     });
 
@@ -1145,9 +1009,9 @@ describe("Zeitstrom live watch", () => {
         const fetchMock = vi
             .fn()
             .mockResolvedValueOnce(
-                watchResponse(["tally_counts", "kpi", "focus_box"], {
+                watchResponse(["tally_counts", "current_shift", "focus_box"], {
                     tally_counts: '"count-v1"',
-                    kpi: '"shift-v1"',
+                    current_shift: '"shift-v1"',
                     focus_box: '"focus-v1"',
                 }),
             )
@@ -1159,7 +1023,7 @@ describe("Zeitstrom live watch", () => {
             )
             .mockResolvedValueOnce(
                 response({
-                    text: '<section id="zeitstrom-kpi-slot">Dienst</section>',
+                    text: '<section id="zeitstrom-current-shift-slot">Dienst</section>',
                     headers: { "Content-Type": "text/html", ETag: '"shift-v1"' },
                 }),
             )
@@ -1193,44 +1057,17 @@ describe("Zeitstrom live watch", () => {
         expect(paths).toEqual([
             "/api/v1/zeitstrom/watch/",
             "/partials/zeitstrom/tally-counts/",
-            "/partials/zeitstrom/kpi/",
+            "/partials/zeitstrom/current-shift/",
             "/partials/zeitstrom/focus-box/",
             "/api/v1/zeitstrom/watch/",
             "/partials/zeitstrom/feed/",
         ]);
         expect(JSON.parse(fetchMock.mock.calls[4][1].headers["X-Zeitstrom-Validators"])).toEqual({
             tally_counts: '"count-v1"',
+            current_shift: '"shift-v1"',
             focus_box: '"focus-v1"',
             tally_topology: '"topology-v1"',
         });
-        watcher.stop();
-    });
-
-    it.each(["doc_type", "date", "transition"])("discards the KPI validator on %s selection", async (name) => {
-        const fetchMock = vi.fn()
-            .mockResolvedValueOnce(watchResponse(["kpi"], { kpi: '"old-kpi"' }))
-            .mockResolvedValueOnce(response({
-                text: '<section id="zeitstrom-kpi-slot">old</section>',
-                headers: { "Content-Type": "text/html", ETag: '"old-kpi"' },
-            }))
-            .mockResolvedValue(watchResponse());
-        const watcher = window.createZeitstromLiveWatch(document.getElementById("zeitstrom-live-watch"), { fetch: fetchMock });
-        watcher.start();
-        await watcher.checkNow();
-        if (name === "transition") {
-            const transition = configureTimeFilter("night");
-            finishTimeFilterRequest(transition, {
-                etag: '"new-feed"',
-                validators: { feed: '"new-feed"', tally_topology: '"new-topology"' },
-            });
-        } else {
-            document.querySelector(`[name="${name}"]`).value = "new";
-            window.dispatchEvent(new CustomEvent("zeitstrom:filter-changed", { detail: { name } }));
-        }
-        await flush();
-        await watcher.checkNow();
-        const headers = fetchMock.mock.calls.at(-1)[1].headers;
-        expect(JSON.parse(headers["X-Zeitstrom-Validators"] || "{}")).not.toHaveProperty("kpi");
         watcher.stop();
     });
 
@@ -1337,134 +1174,6 @@ describe("Zeitstrom live watch", () => {
         window.dispatchEvent(new Event("offline"));
         expect(fetchMock).toHaveBeenCalledTimes(1);
         watcher.stop();
-    });
-
-    describe("request deadline", () => {
-        // A request that never settles by itself; like a real fetch it rejects
-        // with an AbortError as soon as its signal fires.
-        function hangingFetch() {
-            return vi.fn(
-                (_url, options) =>
-                    new Promise((_resolve, reject) => {
-                        options.signal.addEventListener("abort", () => {
-                            reject(new DOMException("The operation was aborted.", "AbortError"));
-                        });
-                    }),
-            );
-        }
-
-        it("aborts a hanging watch request after the deadline and starts the next cycle after the backoff", async () => {
-            const fetchMock = hangingFetch();
-            const watcher = window.createZeitstromLiveWatch(document.getElementById("zeitstrom-live-watch"), {
-                fetch: fetchMock,
-                random: () => 0.5,
-            });
-            watcher.start();
-            await flush();
-            const signal = fetchMock.mock.calls[0][1].signal;
-
-            // Focus and online re-enter poll() but only get the open cycle back.
-            window.dispatchEvent(new Event("focus"));
-            window.dispatchEvent(new Event("online"));
-            await vi.advanceTimersByTimeAsync(29_999);
-            expect(signal.aborted).toBe(false);
-            expect(fetchMock).toHaveBeenCalledTimes(1);
-
-            await vi.advanceTimersByTimeAsync(1);
-            expect(signal.aborted).toBe(true);
-            expect(fetchMock).toHaveBeenCalledTimes(1);
-
-            // One failure: 12 s * 2 with a neutral jitter.
-            await vi.advanceTimersByTimeAsync(23_999);
-            expect(fetchMock).toHaveBeenCalledTimes(1);
-            await vi.advanceTimersByTimeAsync(1);
-            expect(fetchMock).toHaveBeenCalledTimes(2);
-            watcher.stop();
-        });
-
-        it("aborts a hanging follow-up request after the deadline and backs off", async () => {
-            const fetchMock = vi.fn((url, options) => {
-                if (String(url).includes("/api/v1/zeitstrom/watch/")) {
-                    return Promise.resolve(watchResponse(["feed"], { feed: '"feed-v2"' }));
-                }
-                return new Promise((_resolve, reject) => {
-                    options.signal.addEventListener("abort", () => {
-                        reject(new DOMException("The operation was aborted.", "AbortError"));
-                    });
-                });
-            });
-            const watcher = window.createZeitstromLiveWatch(document.getElementById("zeitstrom-live-watch"), {
-                fetch: fetchMock,
-                random: () => 0.5,
-            });
-            watcher.start();
-            await flush();
-            expect(fetchMock).toHaveBeenCalledTimes(2);
-            const feedSignal = fetchMock.mock.calls[1][1].signal;
-
-            await vi.advanceTimersByTimeAsync(30_000);
-            expect(feedSignal.aborted).toBe(true);
-            expect(document.getElementById("feed-list").textContent).toContain("alter Feed");
-
-            await vi.advanceTimersByTimeAsync(23_999);
-            expect(fetchMock).toHaveBeenCalledTimes(2);
-            await vi.advanceTimersByTimeAsync(1);
-            // The new cycle starts with its watch request (its follow-up hangs again).
-            expect(String(fetchMock.mock.calls[2][0])).toContain("/api/v1/zeitstrom/watch/");
-            watcher.stop();
-        });
-
-        it("does not count a hidden-tab abort as a failure and leaves no deadline timer behind", async () => {
-            const fetchMock = hangingFetch();
-            const watcher = window.createZeitstromLiveWatch(document.getElementById("zeitstrom-live-watch"), {
-                fetch: fetchMock,
-                random: () => 0.5,
-            });
-            watcher.start();
-            await flush();
-
-            Object.defineProperty(document, "visibilityState", { configurable: true, value: "hidden" });
-            document.dispatchEvent(new Event("visibilitychange"));
-            expect(vi.getTimerCount()).toBe(0);
-            await vi.advanceTimersByTimeAsync(120_000);
-            expect(fetchMock).toHaveBeenCalledTimes(1);
-
-            // The resumed cycle hangs too. If the pause abort had counted, the
-            // deadline failure would be the second one and wait 48 s.
-            Object.defineProperty(document, "visibilityState", { configurable: true, value: "visible" });
-            document.dispatchEvent(new Event("visibilitychange"));
-            await flush();
-            expect(fetchMock).toHaveBeenCalledTimes(2);
-            await vi.advanceTimersByTimeAsync(30_000);
-            await vi.advanceTimersByTimeAsync(23_999);
-            expect(fetchMock).toHaveBeenCalledTimes(2);
-            await vi.advanceTimersByTimeAsync(1);
-            expect(fetchMock).toHaveBeenCalledTimes(3);
-            watcher.stop();
-        });
-
-        it("does not let the deadline fire after stop and clears it with a finished cycle", async () => {
-            const hanging = hangingFetch();
-            const watcher = window.createZeitstromLiveWatch(document.getElementById("zeitstrom-live-watch"), {
-                fetch: hanging,
-            });
-            watcher.start();
-            await flush();
-            watcher.stop();
-            expect(hanging.mock.calls[0][1].signal.aborted).toBe(true);
-            expect(vi.getTimerCount()).toBe(0);
-
-            const fetchMock = vi.fn().mockResolvedValue(response({ status: 304, headers: { ETag: '"same"' } }));
-            const second = window.createZeitstromLiveWatch(document.getElementById("zeitstrom-live-watch"), {
-                fetch: fetchMock,
-            });
-            await second.checkNow();
-            // The finished cycle cleared its deadline timer and checkNow() schedules no
-            // next poll, so no timer is left.
-            expect(fetchMock).toHaveBeenCalledTimes(1);
-            expect(vi.getTimerCount()).toBe(0);
-            second.stop();
-        });
     });
 
     it("stops on a JSON 401 and navigates to the supplied login URL without inserting its body", async () => {
@@ -1605,7 +1314,7 @@ describe("Zeitstrom live watch", () => {
         const fetchMock = vi.fn().mockResolvedValue(
             response({
                 redirected: true,
-                url: "http://localhost/login/?next=/partials/zeitstrom/kpi/",
+                url: "http://localhost/login/?next=/partials/zeitstrom/current-shift/",
             }),
         );
         window.__logoutInFlight = Date.now();

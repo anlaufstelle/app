@@ -22,17 +22,18 @@ WICHTIG: E2E seriell ausführen (RAM-Limit der Container) — nicht parallelisie
 from __future__ import annotations
 
 import re
+import subprocess
 import time
 import uuid
 from contextlib import suppress
 
 import pytest
 
-from ._helpers import SHELL_TIMEOUT_SECONDS, run_child, wait_until
 from ._helpers import do_real_login as _do_real_login
 from ._helpers import python_bin as _python
 from ._helpers import track_console_errors as _track_console_errors
 from ._helpers import wait_for_active_service_worker as _wait_for_active_service_worker
+from ._helpers import wait_until
 
 pytestmark = pytest.mark.e2e
 
@@ -42,11 +43,12 @@ pytestmark = pytest.mark.e2e
 
 
 def _shell(e2e_env, script):
-    out = run_child(
+    out = subprocess.run(
         [_python(), "src/manage.py", "shell", "--no-imports", "-c", script],
+        capture_output=True,
+        text=True,
         env=e2e_env,
         check=True,
-        timeout=SHELL_TIMEOUT_SECONDS,
     )
     return [ln for ln in out.stdout.strip().splitlines() if ln.strip()]
 
@@ -162,42 +164,7 @@ def _force_stale_csrf_meta(page):
     )
 
 
-def _observe_view_revalidation(page):
-    """Observe complete revalidation promises, including work before fetch starts."""
-    page.add_init_script("""(() => {
-        const reads = window.__offlineReadState = {pending: 0, counts: new Set()};
-        for (const name of ['offline-unsynced-count', 'offline-conflict-count']) {
-            window.addEventListener(name, () => reads.counts.add(name));
-        }
-        let store;
-        Object.defineProperty(window, 'offlineStore', {
-            configurable: true,
-            get: () => store,
-            set(next) {
-                store = next;
-                const revalidate = next.revalidateCachedClient;
-                next.revalidateCachedClient = async function(...args) {
-                    reads.pending++;
-                    try { return await revalidate.apply(this, args); }
-                    finally { reads.pending--; }
-                };
-            },
-        });
-    })();""")
-
-
-def _go_offline(page, *, wait_for_revalidation=False):
-    if wait_for_revalidation:
-        # Refs #2745: the later console assertion concerns the key-loss rebuild.
-        # Finish boot revalidation before deliberately disconnecting its fetch.
-        page.wait_for_function(
-            """() => {
-            const reads = window.__offlineReadState;
-            const view = document.querySelector('[data-testid="offline-client-view"]');
-            return reads.counts.size === 2 && reads.pending === 0 && !Alpine.$data(view).loading;
-        }""",
-            timeout=10000,
-        )
+def _go_offline(page):
     page.context.set_offline(True)
     page.evaluate("window.dispatchEvent(new Event('offline'))")
 
@@ -544,66 +511,6 @@ class TestOfflineEditReplay:
                 page.evaluate("async () => { if (window.offlineStore) await window.offlineStore.purgeAll(); }")
             context.close()
 
-    def test_rejected_edit_is_corrected_on_the_person_view(self, browser, base_url, e2e_env):
-        """Refs #2720: An edit the server rejects (422) during the background
-        replay lands under "Nicht uebertragbar". The person opens the person's
-        offline view, finds "Bearbeiten" with the stored value and the rejected
-        field named, corrects the value and saves: the edit is sent and
-        the server holds the corrected value."""
-        client_pk, event_pk = _seed_client_with_event(e2e_env)
-        limit_script = (
-            "from core.models import FieldTemplate;"
-            " FieldTemplate.objects.filter(facility__name='Hauptstelle', slug='dauer').update(max_value={limit})"
-        )
-        context = browser.new_context(locale="de-DE")
-        page = context.new_page()
-        page.set_default_timeout(30000)
-        try:
-            _do_real_login(page, base_url)
-            assert _cache_bundle(page, client_pk)["ok"]
-            _open_offline_detail(page, base_url, client_pk)
-
-            _go_offline(page)
-            page.locator(f"[data-testid='offline-edit-btn-{event_pk}']").click()
-            page.locator("[data-testid='offline-edit-form']").wait_for(state="visible", timeout=10000)
-            page.locator("[data-testid='offline-edit-input-dauer']").fill("99")
-            page.locator("[data-testid='offline-edit-save']").click()
-            page.locator("[data-testid='event-unsynced-badge']").first.wait_for(state="visible", timeout=10000)
-
-            # The server now refuses the stored value (maximum below it).
-            _shell(e2e_env, limit_script.format(limit=20))
-            _go_online(page)
-            page.locator("[data-testid='event-dead-badge']").first.wait_for(state="visible", timeout=20000)
-            assert page.locator("[data-testid='event-unsynced-badge']").count() == 0
-
-            # Reopen the person: the rejected edit is editable and prefilled.
-            _open_offline_detail(page, base_url, client_pk)
-            page.locator(f"[data-testid='offline-edit-btn-{event_pk}']").click()
-            page.locator("[data-testid='offline-edit-form']").wait_for(state="visible", timeout=10000)
-            assert page.locator("[data-testid='offline-edit-input-dauer']").input_value() == "99"
-            assert (
-                "dauer"
-                in page.locator("[data-testid='offline-edit-form'] [data-testid='offline-edit-error']").inner_text()
-            )
-
-            page.locator("[data-testid='offline-edit-input-dauer']").fill("15")
-            page.locator("[data-testid='offline-edit-save']").click()
-            page.locator("[data-testid='event-dead-badge']").first.wait_for(state="hidden", timeout=20000)
-            page.locator("[data-testid='event-unsynced-badge']").first.wait_for(state="hidden", timeout=20000)
-
-            page.wait_for_timeout(500)
-            stored = _shell(
-                e2e_env,
-                f"from core.models import Event; print(Event.objects.get(pk='{event_pk}').data_json.get('dauer'))",
-            )[-1]
-            assert stored == "15"
-        finally:
-            with suppress(Exception):
-                _shell(e2e_env, limit_script.format(limit="None"))
-            with suppress(Exception):
-                page.evaluate("async () => { if (window.offlineStore) await window.offlineStore.purgeAll(); }")
-            context.close()
-
     def test_open_edit_form_survives_counter_rebuild(self, browser, base_url, e2e_env):
         """Refs #2688: a sync counter event rebuilds the offline view from
         IndexedDB; an inline edit form opened before must stay open with the
@@ -635,20 +542,13 @@ class TestOfflineEditReplay:
                     };
                     if (!(await idle())) return {ok: false, reason: 'busy before'};
                     const before = state.data;
-                    const formBefore = document.querySelector('[data-testid="offline-edit-form"]');
                     window.dispatchEvent(new CustomEvent('offline-unsynced-count', {detail: {count: 0}}));
                     const startedNow = state.loading;
                     if (!(await idle())) return {ok: false, reason: 'busy after'};
-                    await window.Alpine.nextTick();
-                    return {
-                        ok: true, startedNow: startedNow, replaced: state.data !== before,
-                        sameForm: formBefore === document.querySelector('[data-testid="offline-edit-form"]'),
-                    };
+                    return {ok: true, startedNow: startedNow, replaced: state.data !== before};
                 }"""
             )
-            # Refs #2745: retaining values in a newly created form is not enough;
-            # detaching the old form can drop a click already in progress.
-            assert rebuilt == {"ok": True, "startedNow": True, "replaced": True, "sameForm": True}, rebuilt
+            assert rebuilt == {"ok": True, "startedNow": True, "replaced": True}, rebuilt
 
             form = page.locator("[data-testid='offline-edit-form']")
             assert form.is_visible(), "The open edit form vanished after the counter rebuild"
@@ -698,7 +598,6 @@ class TestOfflineEditReplay:
         context = browser.new_context(locale="de-DE")
         page = context.new_page()
         page.set_default_timeout(30000)
-        _observe_view_revalidation(page)
         try:
             _do_real_login(page, base_url)
             assert _cache_bundle(page, client_pk)["ok"]
@@ -718,7 +617,7 @@ class TestOfflineEditReplay:
             )
             assert isinstance(epoch, str) and epoch and epoch != "missing", epoch
 
-            _go_offline(page, wait_for_revalidation=True)
+            _go_offline(page)
 
             page.locator(f"[data-testid='offline-edit-btn-{event_pk}']").click()
             page.locator("[data-testid='offline-edit-form']").wait_for(state="visible", timeout=10000)

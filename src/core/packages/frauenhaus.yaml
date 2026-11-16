@@ -90,7 +90,6 @@ field_templates:
     name: Dauer
     report_key: dauer_minuten
     field_type: number
-    default_value: "15"
     is_encrypted: false
     sensitivity: ""
     help_text: Dauer in Minuten
@@ -374,6 +373,7 @@ document_types:
   - slug: notiz
     name: Notiz
     entity_type: event
+    tally_enabled: true
     report_key: excluded
     sensitivity: normal
     icon: file-text

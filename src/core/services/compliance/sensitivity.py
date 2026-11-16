@@ -96,22 +96,7 @@ def effective_sensitivity(doc_type_sensitivity, field_sensitivity=""):
 def field_is_search_indexed(doc_type_sensitivity: str, field_template: FieldTemplate) -> bool:
     """Share the event index eligibility rule with configuration displays."""
     return (
-        field_template.is_searchable
-        and not field_template.is_encrypted
-        and effective_sensitivity(doc_type_sensitivity, field_template.sensitivity) == 0
-    )
-
-
-def field_is_filterable(user, doc_type_sensitivity, field_template):
-    """Structured filters can use any unencrypted field visible to this role."""
-    from core.services.system.field_types import get_spec
-
-    return (
-        field_template.is_active
-        and field_template.is_filterable
-        and not field_template.is_encrypted
-        and user_can_see_field(user, doc_type_sensitivity, field_template.sensitivity)
-        and get_spec(field_template.field_type).filter_kind is not None
+        not field_template.is_encrypted and effective_sensitivity(doc_type_sensitivity, field_template.sensitivity) == 0
     )
 
 
@@ -136,8 +121,7 @@ def field_protection(document_type: DocumentType | None, field_template: FieldTe
         "higher": not inherits and sensitivity_rank(field_template.sensitivity) > sensitivity_rank(base),
         "is_encrypted": field_template.is_encrypted,
         "is_indexed": document_type is not None
-        and document_type.entity_type
-        in (DocumentType.EntityType.CLIENT, DocumentType.EntityType.CASE, DocumentType.EntityType.EVENT)
+        and document_type.entity_type == DocumentType.EntityType.EVENT
         and field_is_search_indexed(base, field_template),
     }
 
@@ -388,3 +372,21 @@ def get_visible_attachment_for_owner_or_404(user, owner, attachment_pk, *, inclu
     if not user_can_see_field(user, document_type.sensitivity, attachment.field_template.sensitivity):
         raise PermissionDenied
     return attachment
+
+
+def get_visible_attachment_or_404(user, facility, event_pk, attachment_pk):
+    """Load an event attachment only if the parent event is visible to *user*.
+
+    Event visibility is enforced first (role vs. DocumentType sensitivity, → 404);
+    danach uebernimmt der owner-generische
+    :func:`get_visible_attachment_for_owner_or_404` (Refs #1738) — inklusive des
+    Feld-Sensitivity-Gates, das vorher jede Aufrufstelle selbst nachziehen
+    musste. Wirkungsgleich fuer den Download-View: der hob dort denselben
+    :class:`PermissionDenied` (403).
+
+    Returns: ``(event, attachment)`` — das Paar bleibt Teil des Vertrags, weil
+    der View das Event fuer Audit-Detail und Logging braucht.
+    """
+    event = get_visible_event_or_404(user, facility, event_pk, select_related=("document_type",))
+    attachment = get_visible_attachment_for_owner_or_404(user, event, attachment_pk)
+    return event, attachment

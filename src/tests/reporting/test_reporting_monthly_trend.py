@@ -18,7 +18,6 @@ from core.models import DocumentType, Event, Facility, Organization, Settings
 from core.reporting import registry
 from core.reporting.base import CompletenessIssue, DatasetResult
 from core.reporting.data_source import MAPPED_EVENTS
-from tests._factories import insert_event_past_save
 
 pytestmark = pytest.mark.django_db
 
@@ -87,14 +86,12 @@ def doc_type_hausverbot(facility):
         facility=facility,
         name="Hausverbot",
         system_type=DocumentType.SystemType.BAN,
-        min_contact_stage="identified",
         report_key="excluded",
     )
 
 
 def _event(facility, doc_type, user, when):
-    create = insert_event_past_save if doc_type.system_type == "ban" else Event.objects.create
-    return create(
+    return Event.objects.create(
         facility=facility,
         document_type=doc_type,
         occurred_at=when,
@@ -216,7 +213,6 @@ class TestBuildDataset:
             name="Hausverbot",
             slug="kontakt",
             system_type=DocumentType.SystemType.BAN,
-            min_contact_stage="identified",
             report_key="excluded",
         )
         _event(facility, doc_type, staff_user, _berlin(2026, 1, 10))

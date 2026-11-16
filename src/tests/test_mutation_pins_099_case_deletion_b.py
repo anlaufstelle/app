@@ -244,7 +244,7 @@ class TestAnonymizeCaseAuditDetail:
 class TestLockCaseChainQueryAnzahl:
     """Der Anker der Fall-Tilgung (Refs #2123, ADR-050 D5.5) — Verteidigungslinien einzeln pruefen."""
 
-    def test_fremde_einrichtung_bricht_nach_einer_datenquery_ab(self, facility, second_facility, second_facility_user):
+    def test_fremde_einrichtung_bricht_nach_einer_query_ab(self, facility, second_facility, second_facility_user):
         """Pin: ``x__lock_case_chain__mutmut_9`` — ``facility_id``-Filter der ERSTEN Lesequery entfaellt.
 
         Der Rueckgabewert bleibt in beiden Faellen ``None`` (die DRITTE Query
@@ -255,8 +255,8 @@ class TestLockCaseChainQueryAnzahl:
         Einrichtung — eine Verteidigungslinie der Sperrkette wird
         geschwaecht, auch wenn die zweite sie noch auffaengt.
 
-        Original: eine Konfigurationssperre und genau eine Datenquery.
-        Mutant: dieselbe Konfigurationssperre und drei Datenqueries.
+        Original: genau 1 Query.
+        Mutant: 3 Queries.
         """
         person_fremd = _person(second_facility, second_facility_user, "Person der anderen Einrichtung")
         fall_fremd = _fall(second_facility, person_fremd, second_facility_user, "Fall der anderen Einrichtung")
@@ -265,11 +265,7 @@ class TestLockCaseChainQueryAnzahl:
             ergebnis = _lock_case_chain(facility.pk, fall_fremd.pk)
 
         assert ergebnis is None
-        queries = mitschnitt.captured_queries
-        assert len(queries) == 2, queries
-        assert queries[0]["sql"] == f"SELECT pg_advisory_xact_lock_shared(2525, hashtext('{facility.pk}'))"
-        assert 'FROM "core_case"' in queries[1]["sql"]
-        assert "FOR UPDATE" not in queries[1]["sql"]
+        assert len(mitschnitt.captured_queries) == 1, mitschnitt.captured_queries
 
 
 # ============================================================================

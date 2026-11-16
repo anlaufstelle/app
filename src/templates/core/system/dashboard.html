@@ -218,7 +218,7 @@
             <div class="text-[12px] text-ink-soft mt-1">{% trans "in den letzten 24 Stunden" %}</div>
         </div>
         <div class="px-4 py-3">
-            <a href="{% url 'core:system_audit_list' %}?critical=system&amp;hours=24" class="inline-flex min-h-[44px] items-center text-[12px] font-bold uppercase tracking-wider text-accent underline">{% trans "Kritische Events" %}</a>
+            <div class="text-[12px] font-bold uppercase tracking-wider text-ink-muted">{% trans "Kritische Events" %}</div>
             <div class="mt-1 text-2xl font-bold {% if critical_recent > 0 %}text-orange-600{% else %}text-ink{% endif %}" data-testid="card-critical-events">{{ critical_recent }}</div>
             <div class="text-[12px] text-ink-soft mt-1">{% trans "Anmeldefehler, Sicherheitsverstöße, Löschungen" %}</div>
         </div>
@@ -248,58 +248,54 @@
 </section>
 
 {# User pro Rolle #}
-<section class="mb-6 list-frame">
-    <h2 class="text-[15px] font-semibold text-ink px-4 py-3 border-b border-subtle-soft">{% trans "Benutzer pro Rolle" %}</h2>
-    <div class="overflow-x-auto rounded-b-[9px]">
-    <table class="list-table">
-        <thead>
+<section class="mb-6 bg-surface border border-subtle rounded-[10px] overflow-hidden">
+    <h2 class="text-[15px] font-semibold text-ink px-4 py-3 border-b border-subtle">{% trans "Benutzer pro Rolle" %}</h2>
+    <table class="min-w-full divide-y divide-subtle">
+        <thead class="bg-canvas">
             <tr>
-                <th scope="col" class="rounded-none">{% trans "Rolle" %}</th>
-                <th scope="col" class="rounded-none text-right">{% trans "Anzahl" %}</th>
+                <th class="px-4 py-2 text-left text-[12px] font-bold uppercase tracking-wider text-ink-muted">{% trans "Rolle" %}</th>
+                <th class="px-4 py-2 text-right text-[12px] font-bold uppercase tracking-wider text-ink-muted">{% trans "Anzahl" %}</th>
             </tr>
         </thead>
-        <tbody>
+        <tbody class="divide-y divide-subtle">
             {% for row in role_counts %}
             <tr>
-                <td data-label="{% trans 'Rolle' %}" class="text-ink">{{ row.label }}</td>
-                <td data-label="{% trans 'Anzahl' %}" class="font-mono sm:text-right">{{ row.count }}</td>
+                <td class="px-4 py-2.5 text-sm text-ink">{{ row.label }}</td>
+                <td class="px-4 py-2.5 text-sm font-mono text-ink-soft text-right">{{ row.count }}</td>
             </tr>
             {% endfor %}
         </tbody>
     </table>
-    </div>
 </section>
 
 {# Einrichtungen #}
-<section class="list-frame">
-    <h2 class="text-[15px] font-semibold text-ink px-4 py-3 border-b border-subtle-soft">{% trans "Einrichtungen" %}</h2>
+<section class="bg-surface border border-subtle rounded-[10px] overflow-hidden">
+    <h2 class="text-[15px] font-semibold text-ink px-4 py-3 border-b border-subtle">{% trans "Einrichtungen" %}</h2>
     {% if facilities %}
-    <div class="overflow-x-auto rounded-b-[9px]">
-    <table class="list-table">
-        <thead>
+    <table class="min-w-full divide-y divide-subtle">
+        <thead class="bg-canvas">
             <tr>
-                <th scope="col" class="rounded-none">{% trans "Name" %}</th>
-                <th scope="col">{% trans "Aktiv" %}</th>
-                <th scope="col" class="rounded-none">{% trans "Erstellt am" %}</th>
+                <th class="px-4 py-2 text-left text-[12px] font-bold uppercase tracking-wider text-ink-muted">{% trans "Name" %}</th>
+                <th class="px-4 py-2 text-left text-[12px] font-bold uppercase tracking-wider text-ink-muted">{% trans "Aktiv" %}</th>
+                <th class="px-4 py-2 text-left text-[12px] font-bold uppercase tracking-wider text-ink-muted">{% trans "Erstellt am" %}</th>
             </tr>
         </thead>
-        <tbody>
+        <tbody class="divide-y divide-subtle">
             {% for facility in facilities %}
             <tr class="hover:bg-canvas">
-                <td data-label="{% trans 'Name' %}" class="font-medium text-ink">{{ facility.name }}</td>
-                <td data-label="{% trans 'Aktiv' %}">
+                <td class="px-4 py-2.5 text-sm font-medium text-ink">{{ facility.name }}</td>
+                <td class="px-4 py-2.5 text-sm text-ink-soft">
                     {% if facility.is_active %}
                     <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[12px] font-semibold bg-green-100 text-green-800">{% trans "Aktiv" %}</span>
                     {% else %}
                     <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[12px] font-semibold bg-gray-100 text-gray-800">{% trans "Inaktiv" %}</span>
                     {% endif %}
                 </td>
-                <td data-label="{% trans 'Erstellt am' %}">{{ facility.created_at|date:"DATETIME_FORMAT" }}</td>
+                <td class="px-4 py-2.5 text-sm text-ink-soft">{{ facility.created_at|date:"DATETIME_FORMAT" }}</td>
             </tr>
             {% endfor %}
         </tbody>
     </table>
-    </div>
     {% else %}
     {% include "components/_empty_state.html" with icon="users" message=_("Keine Einrichtungen vorhanden.") %}
     {% endif %}

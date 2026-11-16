@@ -184,8 +184,7 @@ def test_shift_filter_statements_carry_plain_range_bounds(client, staff_user, fa
         for query in captured.captured_queries
         if 'FROM "core_event"' in query["sql"] and ("MIN(" in query["sql"] or "tstzmultirange" in query["sql"])
     ]
-    assert len(statements) == 4  # bounds aggregate, count, page, day counts (#2659)
-    assert sum("GROUP BY" in sql for sql in statements) == 1
+    assert len(statements) == 3  # bounds aggregate, count, page
     for sql in statements:
         assert '"core_event"."occurred_at" >=' in sql
         assert '"core_event"."occurred_at" <=' in sql
@@ -224,12 +223,10 @@ def test_query_count_is_constant_for_page_size(staff_user, sample_event, django_
         request = RequestFactory().get("/events/", HTTP_HX_REQUEST="true")
         request.user = staff_user
         request.current_facility = Facility.objects.get(pk=sample_event.facility_id)
-        # Page contents/metadata and day counts preserve the default output (#2605/#2659).
-        # Ban eligibility, column preference and saved choices add one fixed read each (#2824/#2904/#2911).
-        with django_assert_num_queries(15) as captured:
+        # Refs #2605: page contents add one read and two shared field-metadata reads.
+        with django_assert_num_queries(11):
             response = EventListView.as_view(page_size=page_size)(request)
             assert response.status_code == 200
-        assert sum('FROM "core_savedlistfilter"' in query["sql"] for query in captured) == 1
 
 
 def test_creator_filter_accepts_user_primary_key(client, staff_user, admin_user, sample_event):

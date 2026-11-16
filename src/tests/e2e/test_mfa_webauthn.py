@@ -19,6 +19,7 @@ admin-User unverändert sehen. ZZ-Prefix hält den Zwischenstand aus anderen Tes
 
 import base64
 import re
+import subprocess
 import sys
 
 import pytest
@@ -32,7 +33,7 @@ from django_otp.oath import TOTP
 # soll. Refs #1606.
 from playwright._impl._errors import TargetClosedError
 
-from ._helpers import SEED_PASSWORD, SHELL_TIMEOUT_SECONDS, run_child
+from ._helpers import SEED_PASSWORD
 
 pytestmark = pytest.mark.e2e
 
@@ -44,7 +45,7 @@ def _generate_totp_code(base32_secret: str) -> str:
 
 
 def _cleanup(username: str, e2e_env) -> None:
-    run_child(
+    subprocess.run(
         [
             sys.executable,
             "src/manage.py",
@@ -63,8 +64,8 @@ def _cleanup(username: str, e2e_env) -> None:
             ),
         ],
         env=e2e_env,
-        check=False,
-        timeout=SHELL_TIMEOUT_SECONDS,
+        capture_output=True,
+        text=True,
     )
 
 

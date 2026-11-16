@@ -8,7 +8,7 @@ the 2FA settings, statistics (lead, admin), the offline fallback page and the he
 Per page:
 
 * no visible text or attribute equals a German message id whose English translation differs
-  unless it is also an English catalog translation; names and slugs of
+  (an untranslated catalog entry or a string rendered outside gettext); names and slugs of
   document types and field templates are configuration data and exempt,
 * no template placeholder (``%(name)s``, ``{{``, ``{%``) is visible,
 * no serious or critical axe violation at 1280 px,
@@ -74,16 +74,14 @@ COLLECT = """() => {
 
 
 def _translated_message_ids() -> set[str]:
-    """German message ids that are not also valid English catalog translations."""
+    """German message ids that must never reach an English page unchanged."""
     with CATALOG.open("rb") as handle:
         catalog = gettext.GNUTranslations(handle)._catalog
-    # A message id can also be an English translation of another entry.
-    english_translations = set(catalog.values())
     return {
         msgid
         for msgid, msgstr in catalog.items()
         if isinstance(msgid, str) and len(msgid) >= 4 and msgstr != msgid and re.search(r"[A-Za-zÄÖÜäöü]{3}", msgid)
-    } - english_translations
+    }
 
 
 def _configuration_names(e2e_env) -> set[str]:
@@ -134,6 +132,7 @@ def _paths(who: str, ids: dict) -> list[str]:
         f"/cases/{ids['case']}/episodes/new/",
         "/workitems/",
         "/workitems/new/",
+        "/free-text-review/",
         "/mfa/settings/",
         "/offline/",
         "/hilfe/",
@@ -143,8 +142,7 @@ def _paths(who: str, ids: dict) -> list[str]:
         "/hilfe/datenschutz/",
     ]
     if who in {"lead", "admin"}:
-        # The free-text review is reserved for lead and admin (a staff request answers 403).
-        paths += ["/statistics/", "/free-text-review/"]
+        paths.append("/statistics/")
     if who == "admin":
         paths += [
             "/config/document-types/",

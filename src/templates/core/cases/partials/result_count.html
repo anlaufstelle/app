@@ -1,3 +1,0 @@
-{% load i18n %}
-{# Visible total beside the heading; re-rendered out of band with every list response (#2946). #}
-<span id="case-list-count" class="text-[13px] text-ink-soft" {% if filter_form_oob %}hx-swap-oob="true"{% endif %}>{% blocktrans count total=cases.paginator.count %}{{ total }} Fall{% plural %}{{ total }} Fälle{% endblocktrans %}</span>
