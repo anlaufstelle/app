@@ -97,9 +97,9 @@ def test_merge_saves_each_client_with_only_its_owned_columns(source, target, lea
         merge_clients(source, target, lead_user)
 
     assert seen == [
-        frozenset({"document_type", "data_json", "updated_at"}),
+        frozenset({"document_type", "data_json", "search_text", "updated_at"}),
         frozenset({"merged_into"}),
-        frozenset({"is_deleted", "deleted_at", "deleted_by"}),
+        frozenset({"is_deleted", "deleted_at", "deleted_by", "search_text"}),
     ]
 
 
@@ -117,6 +117,7 @@ def test_redact_client_identity_limits_the_client_save(client_identified):
                 "data_json",
                 "document_type",
                 "anonymized_at",
+                "search_text",
             }
         )
     ]
