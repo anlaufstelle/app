@@ -4,10 +4,13 @@
 Run with development/test settings and the usual POSTGRES_* variables. The
 script migrates, runs seed large, adds deterministic fixtures, then prints JSON
 with EXPLAIN ANALYZE BUFFERS and warm Django-request timings. It never drops data.
+Use --measure-only with application credentials to reuse the prepared database
+without migrations, seeding, or ANALYZE maintenance.
 """
 
 from __future__ import annotations
 
+import argparse
 import json
 import os
 import platform
@@ -244,7 +247,10 @@ def _explain(queryset):
     return count_plan, page_plan
 
 
-def main():
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--measure-only", action="store_true", help="Reuse prepared fixtures without setup or ANALYZE")
+    args = parser.parse_args(argv)
     sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
     os.environ.setdefault("DJANGO_SETTINGS_MODULE", "anlaufstelle.settings.test")
     import django
@@ -253,19 +259,29 @@ def main():
     from django.conf import settings
     from django.db import connection
     from django.test import Client, override_settings
+    from django.utils import timezone
 
-    from core.models import Case, Event
+    from core.models import Case, Event, User
     from core.models import Client as Person
     from core.services.system.bans import active_ban_event_ids
+    from core.signals.audit import _set_session_vars
 
     if not allowed_database(connection.settings_dict["NAME"], seed_allowed=getattr(settings, "SEED_ALLOWED", False)):
         raise SystemExit("Refusing to write: requires SEED_ALLOWED and POSTGRES_DB=field_filter_perf")
-    with redirect_stdout(sys.stderr):
-        user, today = _prepare()
+    if args.measure_only:
+        user = User.objects.select_related("facility").get(username="miriam")
+        today = timezone.localdate()
+    else:
+        with redirect_stdout(sys.stderr):
+            user, today = _prepare()
+        with connection.cursor() as cursor:
+            cursor.execute("ANALYZE core_event")
+            cursor.execute("ANALYZE core_case")
+            cursor.execute("ANALYZE core_client")
+    _set_session_vars(user.facility, is_super_admin=False)
     with connection.cursor() as cursor:
-        cursor.execute("ANALYZE core_event")
-        cursor.execute("ANALYZE core_case")
-        cursor.execute("ANALYZE core_client")
+        cursor.execute("SELECT current_user, rolsuper, rolbypassrls FROM pg_roles WHERE rolname = current_user")
+        role_name, role_superuser, role_bypassrls = cursor.fetchone()
     event_params = {"doc_type": str(EVENT_TYPE_ID)}
     case_params = {"doc_type": str(CASE_TYPE_ID)}
     person_params = {"doc_type": str(PERSON_TYPE_ID)}
@@ -313,6 +329,8 @@ def main():
     rows = []
     with override_settings(ALLOWED_HOSTS=["testserver"]):
         for name, path, params in scenarios:
+            # The preceding HTTP request clears the middleware's connection scope.
+            _set_session_vars(user.facility, is_super_admin=False)
             start = perf_counter()
             queryset = _queryset(path, params, user)
             prepare_ms = (perf_counter() - start) * 1000
@@ -340,6 +358,7 @@ def main():
                 }
             )
             print(f"{name}: p95={rows[-1]['request_p95_ms']:.1f} ms", file=sys.stderr)
+    _set_session_vars(user.facility, is_super_admin=False)
     print(
         json.dumps(
             {
@@ -349,6 +368,7 @@ def main():
                 "platform": platform.platform(),
                 "cpu_count": os.cpu_count(),
                 "postgres": connection.pg_version,
+                "rls_role": {"name": role_name, "superuser": role_superuser, "bypassrls": role_bypassrls},
                 "runs": 20,
                 "events": Event.objects.count(),
                 "benchmark_events": Event.objects.filter(document_type_id=EVENT_TYPE_ID).count(),
