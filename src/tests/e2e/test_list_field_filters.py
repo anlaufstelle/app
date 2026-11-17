@@ -126,7 +126,9 @@ def test_cases_matching_contact_keyboard_and_mobile(staff_page, base_url, field_
 
 
 @pytest.mark.parametrize(
-    "viewport", [{"width": 1280, "height": 900}, {"width": 390, "height": 844}], ids=["desktop", "mobile"]
+    "viewport",
+    [{"width": 1280, "height": 900}, {"width": 768, "height": 900}, {"width": 390, "height": 844}],
+    ids=["desktop", "tablet", "mobile"],
 )
 def test_contact_filters_work_without_javascript(browser, staff_page, base_url, field_dataset, viewport):
     data = field_dataset
@@ -137,8 +139,10 @@ def test_contact_filters_work_without_javascript(browser, staff_page, base_url, 
         page = context.new_page()
         page.goto(base_url + "/events/?" + urlencode({"doc_type": data["event_type"]}))
         open_filter_panel(page)
+        page.locator("#event-mine").check()
         page.locator(f"#f-{data['flag']}-yes").check()
         page.locator("#event-submit").click()
+        expect(page.locator("#event-mine")).to_be_checked()
         expect(page.locator(f"#f-{data['flag']}-yes")).to_be_checked()
         expect(page.get_by_role("link", name=f"Filter entfernen: {PREFIX} Aktiv: Ja", exact=True)).to_be_visible()
     finally:
