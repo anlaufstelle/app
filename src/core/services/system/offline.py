@@ -192,7 +192,7 @@ def _visible_data_fields(user, event) -> dict[str, Any]:
 
 def _hidden_read_slugs(user, owner) -> list[str]:
     """Keep hidden and orphaned values editable without a read-view fallback."""
-    if owner.document_type is None or not user_can_see_document_type(user, owner.document_type):
+    if not owner.data_json or owner.document_type is None or not user_can_see_document_type(user, owner.document_type):
         return []
     return [
         field.slug

@@ -12,7 +12,7 @@ from core.services.compliance.sensitivity import field_is_filterable, field_is_s
 from core.services.dynamic_data import build_dynamic_fields_display, build_orphan_fields_display
 from core.services.events.context import build_event_detail_context, filtered_server_data_json
 from core.services.events.feed import _build_event_preview_fields
-from core.services.system.offline import _serialize_document_type, _serialize_event
+from core.services.system.offline import _hidden_read_slugs, _serialize_document_type, _serialize_event
 
 FLAGS = ("show_in_read_views", "is_searchable", "is_filterable")
 pytestmark = pytest.mark.django_db
@@ -240,6 +240,12 @@ def test_offline_read_metadata_respects_role_scope(field, sample_event, assistan
     payload = _serialize_event(assistant_user, sample_event)
     assert payload["data_fields"] == {}
     assert payload["hidden_read_slugs"] == []
+
+
+def test_empty_offline_payload_needs_no_read_metadata(sample_event, django_assert_num_queries):
+    sample_event.data_json = {}
+    with django_assert_num_queries(0):
+        assert _hidden_read_slugs(object(), sample_event) == []
 
 
 def test_search_toggle_does_not_decrypt_legacy_values(field, sample_event, monkeypatch):
