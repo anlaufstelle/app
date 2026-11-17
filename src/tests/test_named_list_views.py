@@ -312,3 +312,22 @@ def test_draft_field_schema_change_blocks_before_query(client, facility, staff_u
     response = client.get(reverse("core:event_list"), {"saved": saved.pk, "saved_revision": 1})
     assert response.status_code == 302
     assert response.url == reverse("core:saved_filter_detail", kwargs={"list_kind": "events", "pk": saved.pk})
+
+
+@pytest.mark.parametrize("kind,entity", [("clients", "client"), ("cases", "case")])
+def test_unselected_view_context_only_reads_saved_choices(
+    facility, staff_user, django_assert_num_queries, kind, entity
+):
+    from core.models import DocumentType
+    from core.services.saved_list_filters import saved_filter_context
+
+    document_type = DocumentType.objects.create(facility=facility, name="Filtertyp", entity_type=entity)
+    field = FieldTemplate.objects.create(facility=facility, name="Freigabe", field_type="boolean")
+    DocumentTypeField.objects.create(document_type=document_type, field_template=field)
+    params = {"doc_type": str(document_type.pk), "f.freigabe": "1"}
+    request = RequestFactory().get("/", params)
+    request.current_facility, request.user = facility, staff_user
+    with django_assert_num_queries(1):
+        context = saved_filter_context(request, kind, params)
+    assert context["saved_filter_ui"]["selected"] is None
+    assert context["saved_filter_ui"]["dirty"] is False

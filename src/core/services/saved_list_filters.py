@@ -305,7 +305,7 @@ def saved_filter_context(request, kind, filters):
                 user,
                 [column["key"] for column in column_configuration(request, kind, editor=True)["columns"]],
             )
-        else:
+        elif selected:
             current = make_definition(kind, state, facility, user)
         dirty = bool(selected and decode_definition(selected) != current)
     except ValidationError:
