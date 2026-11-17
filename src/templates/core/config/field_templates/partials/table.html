@@ -1,4 +1,5 @@
 {% load i18n %}
+{% if filter_form_oob %}{% include "components/_saved_list_filters.html" %}{% endif %}
 
 {% include "components/_list_columns_link.html" %}
 {% include "components/_list_ordering.html" %}
