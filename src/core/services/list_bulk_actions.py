@@ -10,6 +10,7 @@ from django.core import signing
 from django.core.exceptions import ObjectDoesNotExist, PermissionDenied, ValidationError
 from django.db import transaction
 from django.urls import reverse
+from django.utils import formats, timezone
 from django.utils.crypto import salted_hmac
 from django.utils.translation import gettext as _
 
@@ -145,7 +146,8 @@ def _label(obj):
     if isinstance(obj, Case):
         return obj.title
     if isinstance(obj, Event):
-        return f"{obj.document_type.name} · {obj.occurred_at}"
+        occurred_at = formats.date_format(timezone.localtime(obj.occurred_at), "SHORT_DATETIME_FORMAT")
+        return f"{obj.document_type.name} · {occurred_at}"
     return obj.target_label
 
 

@@ -1,5 +1,6 @@
 """Bulk actions use the same individual workflows and retain their boundaries."""
 
+from datetime import UTC, datetime
 from types import SimpleNamespace
 from uuid import uuid4
 
@@ -7,7 +8,7 @@ import pytest
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.test import Client as BrowserClient
 from django.urls import reverse
-from django.utils import timezone
+from django.utils import timezone, translation
 
 from core.models import AuditLog, Case, Client, DeletionRequest, Event, LegalHold
 from core.services.list_bulk_actions import perform_bulk_action, prepare_bulk_action
@@ -50,6 +51,22 @@ def test_foreign_or_missing_objects_do_not_reveal_labels(staff_user, client_iden
     result = perform_bulk_action(request_for(staff_user), prepared["token"], reason="Bitte prüfen")
     assert [row["status"] for row in result] == ["done", "error", "error"]
     assert DeletionRequest.objects.filter(facility=staff_user.facility).count() == 1
+
+
+def test_event_labels_use_localized_local_time_in_review_and_result(staff_user, doc_type_contact):
+    event = Event.objects.create(
+        facility=staff_user.facility,
+        document_type=doc_type_contact,
+        created_by=staff_user,
+        occurred_at=datetime(2026, 7, 1, 12, 5, tzinfo=UTC),
+    )
+    with timezone.override("Europe/Berlin"), translation.override("de"):
+        prepared = selection(staff_user, "events", "delete", [event])
+        expected = f"{doc_type_contact.name} · 01.07.2026 14:05"
+        assert prepared["rows"][0]["label"] == expected
+        result = perform_bulk_action(request_for(staff_user), prepared["token"], reason="Fehleintrag")
+        assert result[0]["status"] == "done"
+        assert result[0]["label"] == expected
 
 
 def test_event_selection_preserves_owner_permission(staff_user, admin_user, doc_type_contact):
