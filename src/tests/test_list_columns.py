@@ -30,6 +30,19 @@ def test_personal_order_is_saved_and_other_accounts_keep_defaults(facility, staf
         save_columns(facility, staff_user, "clients", ["client__data_json"], revision=1)
 
 
+@pytest.mark.parametrize("index", ["9" * 5000, "-1", "1.5", "2"], ids=["oversized", "negative", "fraction", "past-end"])
+def test_invalid_column_reordering_is_rejected_without_saving(client, staff_user, index):
+    from django.urls import reverse
+
+    client.force_login(staff_user)
+    response = client.post(
+        reverse("core:list_columns", kwargs={"list_kind": "clients"}),
+        {"columns": ["own:base:age", "own:base:stage"], "revision": 0, "operation": f"up:{index}"},
+    )
+    assert response.status_code == 400
+    assert not PersonalListColumns.objects.filter(owner=staff_user).exists()
+
+
 def test_only_readable_labels_appear_in_catalogue(facility, staff_user, doc_type_client_profile):
     visible = FieldTemplate.objects.create(facility=facility, name="Sichtbar", field_type="text")
     hidden = FieldTemplate.objects.create(

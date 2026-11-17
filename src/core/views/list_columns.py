@@ -93,7 +93,7 @@ class ListColumnsView(AssistantOrAboveRequiredMixin, View):
                         columns.append(key)
                 elif ":" in operation:
                     direction, index = operation.split(":", 1)
-                    if direction not in ("up", "down", "remove") or not index.isdecimal() or int(index) >= len(columns):
+                    if direction not in ("up", "down", "remove") or index not in map(str, range(len(columns))):
                         raise ValidationError(_("Ungültige Aktion."))
                     index = int(index)
                     if direction == "remove":
