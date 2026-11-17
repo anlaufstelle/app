@@ -278,3 +278,22 @@ def test_request_target_changed_after_review_is_refused_while_other_approval_suc
     assert [row["status"] for row in result] == ["error", "done"]
     assert changed.status == "pending" and not case_open.is_deleted
     assert valid.status == "approved"
+
+
+def test_event_person_stage_change_cannot_turn_reviewed_request_into_direct_deletion(
+    staff_user, client_qualified, doc_type_contact
+):
+    event = Event.objects.create(
+        facility=staff_user.facility,
+        client=client_qualified,
+        document_type=doc_type_contact,
+        created_by=staff_user,
+        occurred_at=timezone.now(),
+    )
+    token = selection(staff_user, "events", "delete", [event])["token"]
+    client_qualified.contact_stage = Client.ContactStage.IDENTIFIED
+    client_qualified.save()
+    result = perform_bulk_action(request_for(staff_user), token, reason="Geprüfter Antrag")
+    event.refresh_from_db()
+    assert not event.is_deleted and result[0]["status"] == "error"
+    assert not DeletionRequest.objects.filter(target_id=event.pk).exists()

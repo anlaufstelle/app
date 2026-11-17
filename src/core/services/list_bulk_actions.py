@@ -130,6 +130,10 @@ def _version(obj):
             obj.stage_downgrade,
             target_version,
         )
+    elif isinstance(obj, Event):
+        value = (str(obj.updated_at), obj.client_id, obj.client.contact_stage if obj.client else None)
+    elif isinstance(obj, Client):
+        value = (str(obj.updated_at), obj.is_deleted, obj.is_active, obj.merged_into_id)
     else:
         value = str(obj.updated_at)
     return salted_hmac("list-bulk-version", str(value), algorithm="sha256").hexdigest()
