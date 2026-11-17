@@ -140,6 +140,12 @@ def test_grouped_rows_have_time_only_and_accessible_columns(client, staff_user, 
     time_cell = re.search(r'data-feed-column="time"[^>]*>(.*?)</span>', card, re.S)[1]
     assert " ".join(strip_tags(time_cell).split()) == timezone.localtime(sample_event.occurred_at).strftime("%H:%M")
     labels = ["Zeit", "Typ", "Person", "Angaben", "Erfasst von"]
+    header_text = re.search(
+        r'data-event-columns="".*?<div class="feed-row-header[^>]*>(.*?)</div>',
+        response.content.decode(),
+        re.S,
+    )[1]
+    assert " ".join(strip_tags(header_text).split()) == " ".join(labels)
     toggle = html.find("button", **{"aria-controls": f"event-detail-{sample_event.pk}"})[0]
     accessible_name = toggle["aria-label"]
     for label in labels:
