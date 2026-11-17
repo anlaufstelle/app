@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Prepare and measure field filters ONLY in the isolated field_filter_perf database.
+"""Measure field filters and ordering ONLY in the isolated field_filter_perf database.
 
 Run with development/test settings and the usual POSTGRES_* variables. The
 script migrates, runs seed large, adds deterministic fixtures, then prints JSON
@@ -20,6 +20,7 @@ from contextlib import redirect_stdout
 from datetime import timedelta
 from pathlib import Path
 from time import perf_counter
+from types import SimpleNamespace
 from uuid import UUID
 
 EVENT_TYPE_ID = UUID("6c39e61a-a3d4-4e22-85a6-055354d9968c")
@@ -218,28 +219,33 @@ def _queryset(path, params, user):
     from core.services.case import cases_with_live_client
     from core.services.entity_list_filters import apply_entity_list_filters, resolve_entity_list_filters
     from core.services.events.list_filters import event_list_queryset, resolve_event_list_filters
+    from core.services.list_ordering import apply_list_ordering
 
     facility = user.facility
+    request = SimpleNamespace(GET=params, current_facility=facility, user=user)
     if path == "/events/":
         filters = resolve_event_list_filters(params, facility, user)
-        return event_list_queryset(facility, user, filters).select_related(None).only("id")
+        queryset = event_list_queryset(facility, user, filters).select_related(None).only("id")
+        return apply_list_ordering(queryset, request, "events")
     if path == "/clients/":
         context = resolve_entity_list_filters(params, facility, user, DocumentType.EntityType.CLIENT)
         queryset = apply_entity_list_filters(
             Client.objects.for_facility(facility).filter(is_active=True, is_deleted=False), facility, user, context
         )
-        return queryset.annotate(
+        queryset = queryset.annotate(
             last_contact=Max(
                 "events__occurred_at",
                 filter=Q(events__in=Event.objects.for_facility(facility).visible_to(user).filter(is_deleted=False)),
             )
         ).order_by("pseudonym")
+        return apply_list_ordering(queryset, request, "clients")
     context = resolve_entity_list_filters(params, facility, user, DocumentType.EntityType.CASE)
-    return (
+    queryset = (
         apply_entity_list_filters(cases_with_live_client().for_facility(facility), facility, user, context)
         .select_related("client", "lead_user")
         .order_by("-created_at")
     )
+    return apply_list_ordering(queryset, request, "cases")
 
 
 def _explain(queryset):
@@ -268,7 +274,7 @@ def main(argv=None):
     from django.test import Client, override_settings
     from django.utils import timezone
 
-    from core.models import Case, Event, User
+    from core.models import Case, Event, FieldTemplate, User
     from core.models import Client as Person
     from core.services.system.bans import active_ban_event_ids
     from core.signals.audit import _set_session_vars
@@ -292,6 +298,14 @@ def main(argv=None):
     event_params = {"doc_type": str(EVENT_TYPE_ID)}
     case_params = {"doc_type": str(CASE_TYPE_ID)}
     person_params = {"doc_type": str(PERSON_TYPE_ID)}
+    field_ids = dict(
+        FieldTemplate.objects.for_facility(user.facility)
+        .filter(slug__in=["perf-zahl", "perf-datum"])
+        .values_list("slug", "pk")
+    )
+    number_sort = f"own:field:{field_ids['perf-zahl']}"
+    date_sort = f"own:field:{field_ids['perf-datum']}"
+    person_number_sort = f"client:field:{field_ids['perf-zahl']}"
     since = (today - timedelta(days=30)).isoformat()
     scenarios = [
         ("contacts_boolean", "/events/", {**event_params, "f.perf-bool": "1"}),
@@ -327,6 +341,12 @@ def main(argv=None):
                 "e.date_from": since,
             },
         ),
+        ("contacts_order_time", "/events/", {**event_params, "sort": "own:base:occurred_at"}),
+        ("contacts_order_number", "/events/", {**event_params, "sort": number_sort}),
+        ("contacts_order_date", "/events/", {**event_params, "sort": date_sort}),
+        ("contacts_order_person_number", "/events/", {**event_params, "sort": person_number_sort}),
+        ("persons_order_number", "/clients/", {**person_params, "sort": number_sort}),
+        ("cases_order_number", "/cases/", {**case_params, "sort": number_sort}),
     ]
     start = perf_counter()
     active_bans = active_ban_event_ids(user.facility)

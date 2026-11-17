@@ -275,13 +275,16 @@ def test_benchmark_measure_only_skips_setup_and_restores_scope(
     from django.utils import timezone
     from scripts import benchmark_field_filters as benchmark
 
-    from core.models import Event
+    from core.models import Event, FieldTemplate
     from core.services.system import bans
     from core.signals.audit import _set_session_vars
 
     staff_user.username = "miriam"
     staff_user.save(update_fields=["username"])
+    for slug, kind in [("perf-zahl", "number"), ("perf-datum", "date")]:
+        FieldTemplate.objects.create(facility=staff_user.facility, name=slug, slug=slug, field_type=kind)
     prepared = []
+    planned, requested = [], []
 
     def prepare():
         prepared.append(True)
@@ -292,8 +295,9 @@ def test_benchmark_measure_only_skips_setup_and_restores_scope(
             cursor.execute("SELECT current_setting('app.current_facility_id'), current_setting('app.is_super_admin')")
             assert cursor.fetchone() == (str(staff_user.facility_id), "")
 
-    def scoped_query(*_args):
+    def scoped_query(path, params, _user):
         assert_scope()
+        planned.append((path, params))
 
     def explain(_queryset):
         assert_scope()
@@ -303,7 +307,8 @@ def test_benchmark_measure_only_skips_setup_and_restores_scope(
         def force_login(self, _user):
             pass
 
-        def get(self, *_args):
+        def get(self, path, params):
+            requested.append((path, params))
             # Real requests clear the connection's facility scope on completion.
             _set_session_vars(None, is_super_admin=False)
             return SimpleNamespace(status_code=200)
@@ -332,7 +337,16 @@ def test_benchmark_measure_only_skips_setup_and_restores_scope(
             benchmark.main(["--measure-only"] if measure_only else [])
         result = json.loads(capsys.readouterr().out)
         assert prepared == ([] if measure_only else [True])
-        assert len(result["measurements"]) == 17
+        assert len(result["measurements"]) == 23
+        assert requested[::21] == planned
+        assert {row["scenario"] for row in result["measurements"][-6:]} == {
+            "contacts_order_time",
+            "contacts_order_number",
+            "contacts_order_date",
+            "contacts_order_person_number",
+            "persons_order_number",
+            "cases_order_number",
+        }
         assert result["events"] == 1
         assert result["rls_role"]["name"] == connection.settings_dict["USER"]
         assert isinstance(result["rls_role"]["superuser"], bool)
@@ -347,3 +361,67 @@ def test_benchmark_measure_only_keeps_the_isolated_database_guard():
 
     with pytest.raises(SystemExit, match="POSTGRES_DB=field_filter_perf"):
         benchmark.main(["--measure-only"])
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    "path,entity,source",
+    [
+        ("/events/", "event", "own"),
+        ("/events/", "event", "client"),
+        ("/clients/", "client", "own"),
+        ("/cases/", "case", "own"),
+    ],
+)
+def test_benchmark_queryset_orders_numeric_values_before_page_slice(
+    facility, staff_user, client_qualified, path, entity, source
+):
+    from django.utils import timezone
+    from scripts.benchmark_field_filters import _queryset
+
+    from core.models import Case, Client, DocumentType, DocumentTypeField, Event, FieldTemplate
+
+    document_type = DocumentType.objects.create(facility=facility, name="Ordered list", entity_type=entity)
+    person_type = DocumentType.objects.create(facility=facility, name="Linked person", entity_type="client")
+    field = FieldTemplate.objects.create(facility=facility, name="Perf Zahl", slug="perf-zahl", field_type="number")
+    DocumentTypeField.objects.create(
+        document_type=person_type if source == "client" else document_type, field_template=field
+    )
+    rows = []
+    for index, value in enumerate([10, 2, 2, None]):
+        data = {field.slug: value}
+        if entity == "event":
+            person = (
+                Client.objects.create(
+                    facility=facility, pseudonym=f"Linked {index}", document_type=person_type, data_json=data
+                )
+                if source == "client"
+                else client_qualified
+            )
+            row = Event.objects.create(
+                facility=facility,
+                document_type=document_type,
+                client=person,
+                occurred_at=timezone.now(),
+                data_json=data if source == "own" else {},
+            )
+        elif entity == "client":
+            row = Client.objects.create(
+                facility=facility, document_type=document_type, pseudonym=f"Person {index}", data_json=data
+            )
+        else:
+            row = Case.objects.create(
+                facility=facility,
+                document_type=document_type,
+                client=client_qualified,
+                title=f"Case {index}",
+                data_json=data,
+            )
+        rows.append(row)
+    tied = sorted([rows[1].pk, rows[2].pk])
+    for direction, expected in [("", [*tied, rows[0].pk, rows[3].pk]), ("-", [rows[0].pk, *tied, rows[3].pk])]:
+        qs = _queryset(
+            path, {"doc_type": str(document_type.pk), "sort": f"{direction}{source}:field:{field.pk}"}, staff_user
+        )
+        assert list(qs[:2].values_list("pk", flat=True)) == expected[:2]
+        assert list(qs[2:].values_list("pk", flat=True)) == expected[2:]
