@@ -250,6 +250,17 @@ COLUMN_CLASSIFICATION: tuple[ColRule, ...] = (
     non_pii("core_quicktemplate", "name", reason="Anzeigename der Vorlage (z.B. 'Beratung 30 Min'), Konfiguration."),
     # prefilled_data traegt freie Feldwerte (slug→Wert) → konservativ pii.
     pii("core_quicktemplate", "prefilled_data"),
+    # Persönliche Filter können trotz Verschlüsselung Personenbezug tragen;
+    # ihre Lebensdauer folgt dem Konto/der Einrichtung, nicht einer Fallakte.
+    pii("core_savedlistfilter", "name_encrypted"),
+    pii("core_savedlistfilter", "definition_encrypted"),
+    non_pii("core_savedlistfilter", "list_kind", reason="Geschlossenes Listenart-Enum, kein Freitext."),
+    non_pii("core_personallistcolumns", "list_kind", reason="Geschlossenes Listenart-Enum, kein Freitext."),
+    non_pii(
+        "core_personallistcolumns",
+        "columns",
+        reason="Validierte Quellen-/Feldkennungen und Reihenfolge; keine Zellwerte oder Personen-/Fallkennungen.",
+    ),
     # ---- core_eventhistory (append-only Aenderungslog) -------------------
     pii("core_eventhistory", "data_before"),
     pii("core_eventhistory", "data_after"),
