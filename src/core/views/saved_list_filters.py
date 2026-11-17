@@ -8,9 +8,12 @@ from django.db import transaction
 from django.http import Http404
 from django.shortcuts import redirect, render
 from django.utils.cache import patch_cache_control
+from django.utils.decorators import method_decorator
 from django.utils.translation import gettext as _
 from django.views import View
+from django.views.decorators.http import require_http_methods
 
+from core.constants import RATELIMIT_MUTATION
 from core.forms.saved_list_filters import SavedListFilterForm
 from core.models import AuditLog
 from core.services.audit import log_audit_event
@@ -27,9 +30,23 @@ from core.services.saved_list_filters import (
     saved_filter_name,
     saved_filter_preview,
 )
+from core.utils.ratelimit import ratelimit
 from core.views.mixins import AssistantOrAboveRequiredMixin
 
 
+@method_decorator(
+    [
+        require_http_methods(["GET", "HEAD", "POST", "OPTIONS"]),
+        ratelimit(
+            key="user",
+            rate=RATELIMIT_MUTATION,
+            method="POST",
+            block=True,
+            group="core.views.saved_list_filters.SavedFilterView.post",
+        ),
+    ],
+    name="dispatch",
+)
 class SavedFilterView(AssistantOrAboveRequiredMixin, View):
     mode = "manage"
 
@@ -94,8 +111,6 @@ class SavedFilterView(AssistantOrAboveRequiredMixin, View):
     @transaction.atomic
     def post(self, request, list_kind, pk=None):
         context = self._context(request, list_kind, pk)
-        if self.mode in ("manage", "load"):
-            raise Http404
         operation = request.POST.get("operation")
         allowed = {
             "create": ("create",),

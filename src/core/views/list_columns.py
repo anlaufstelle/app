@@ -7,16 +7,29 @@ from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.shortcuts import redirect, render
 from django.urls import reverse
+from django.utils.decorators import method_decorator
 from django.utils.translation import gettext as _
 from django.views import View
 
+from core.constants import RATELIMIT_MUTATION
 from core.forms.list_columns import ListColumnsForm
 from core.models import AuditLog
 from core.services.audit import log_audit_event
 from core.services.list_columns import LIST_ROUTES, ColumnsConflictError, column_configuration, save_columns
+from core.utils.ratelimit import ratelimit
 from core.views.mixins import AssistantOrAboveRequiredMixin
 
 
+@method_decorator(
+    ratelimit(
+        key="user",
+        rate=RATELIMIT_MUTATION,
+        method="POST",
+        block=True,
+        group="core.views.list_columns.ListColumnsView.post",
+    ),
+    name="post",
+)
 class ListColumnsView(AssistantOrAboveRequiredMixin, View):
     def _context(self, request, list_kind, *, columns=None, form=None):
         config = column_configuration(request, list_kind, editor=True)

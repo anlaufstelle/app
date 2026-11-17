@@ -233,7 +233,11 @@ def test_all_direct_routes_owner_only(client, request, facility, staff_user, rou
     client.force_login(request.getfixturevalue(role))
     url = reverse("core:saved_filter_" + route, kwargs={"list_kind": "events", "pk": saved.pk})
     assert client.get(url).status_code == 404
-    assert client.post(url, {"operation": "delete", "revision": 1}).status_code == 404
+    # Load is read-only: reject POST before looking up another account's filter.
+    expected_status = 405 if route == "load" else 404
+    assert client.post(url, {"operation": "delete", "revision": 1}).status_code == expected_status
+    saved.refresh_from_db()
+    assert saved.revision == 1
 
 
 def test_post_requires_csrf(facility, staff_user):
