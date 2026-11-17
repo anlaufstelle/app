@@ -193,3 +193,44 @@ def test_field_filter_benchmark_data_has_all_filter_kinds_and_mixed_empty_forms(
     for index, empty in [(0, None), (10, ""), (20, [])]:
         assert _field_data(index, date(2026, 11, 16))["perf-datum"] == empty
     assert "perf-datum" not in _field_data(30, date(2026, 11, 16))
+
+
+@pytest.mark.parametrize(
+    "method,path,name",
+    [
+        ("person_field_filters", "/clients/?doc_type=person-type&f.perf-bool=1", "/clients/ field filters"),
+        ("person_contact_filters", "/clients/?e.doc_type=event-type&e.f.perf-bool=1", "/clients/ contact entries"),
+        ("person_active_bans", "/clients/?active_bans=1", "/clients/ active bans"),
+    ],
+)
+def test_person_field_filter_load_tasks(method, path, name):
+    client = FakeClient(FakeResponse(""))
+    user = object.__new__(locustfile.StaffUser)
+    user.client = client
+    user.host = "http://testserver"
+    user.field_filter_event_type = "event-type"
+    user.field_filter_person_type = "person-type"
+    getattr(locustfile.StaffUser, method)(user)
+    assert client.requests == [(path, {"catch_response": True, "name": name})]
+
+
+@pytest.mark.django_db
+def test_benchmark_person_queryset_uses_person_type_and_field_constraints(facility, staff_user):
+    from scripts.benchmark_field_filters import _queryset
+
+    from core.models import Client, DocumentType, DocumentTypeField, FieldTemplate
+
+    document_type = DocumentType.objects.create(facility=facility, name="Perf Person", entity_type="client")
+    field = FieldTemplate.objects.create(facility=facility, name="Perf Bool", slug="perf-bool", field_type="boolean")
+    DocumentTypeField.objects.create(document_type=document_type, field_template=field)
+    expected = Client.objects.create(
+        facility=facility,
+        pseudonym="Ja",
+        document_type=document_type,
+        data_json={"perf-bool": True},
+        contact_stage="qualified",
+    )
+    Client.objects.create(facility=facility, pseudonym="Nein", document_type=document_type, contact_stage="qualified")
+    queryset = _queryset("/clients/", {"doc_type": str(document_type.pk), "f.perf-bool": "1"}, staff_user)
+    assert queryset.model is Client
+    assert list(queryset.values_list("pk", flat=True)) == [expected.pk]
