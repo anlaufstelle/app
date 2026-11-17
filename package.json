@@ -15,7 +15,7 @@
     "chart.js": "4.6.1",
     "dexie": "4.4.7",
     "esbuild": "0.28.2",
-    "fake-indexeddb": "6.2.7",
+    "fake-indexeddb": "6.2.8",
     "htmx.org": "2.0.11",
     "jsdom": "31.0.0",
     "tailwindcss": "^4.0.0",
