@@ -292,11 +292,18 @@ class EventQuerySet(FacilityScopedQuerySet):
         Without this gate, lower roles see metadata (DocumentType name,
         timestamp, client link) of events they aren't supposed to know exist.
         """
+        from django.contrib.postgres.expressions import ArraySubquery
+
+        from core.models import DocumentType
         from core.services.compliance import allowed_sensitivities_for_user
 
         if user is None or not getattr(user, "is_authenticated", False):
             return self.none()
-        return self.filter(document_type__sensitivity__in=allowed_sensitivities_for_user(user))
+        # Keep RLS checks on the small type set instead of repeating its join per event.
+        visible_types = DocumentType.objects.filter(sensitivity__in=allowed_sensitivities_for_user(user)).values("pk")
+        return self.alias(_visible_type_ids=ArraySubquery(visible_types)).filter(
+            _visible_type_ids__contains=[models.F("document_type_id")]
+        )
 
 
 class EventManager(FacilityScopedManager):
