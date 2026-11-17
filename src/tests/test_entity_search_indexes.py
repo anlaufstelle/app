@@ -47,6 +47,39 @@ def test_index_only_save_uses_persisted_payload(indexed_record):
     assert record.search_text == "Needle Company"
 
 
+def test_restore_after_type_protection_drift_preserves_payload_and_excludes_index(indexed_record):
+    from django.db import connection
+
+    record, _field = indexed_record
+    payload = record.data_json.copy()
+    record.is_deleted = True
+    record.save(update_fields=["is_deleted"])
+    # Simulate inconsistent configuration outside the validated configuration writer.
+    with connection.cursor() as cursor:
+        cursor.execute("UPDATE core_documenttype SET sensitivity = %s WHERE id = %s", ["high", record.document_type_id])
+    record.is_deleted = False
+    record.save(update_fields=["is_deleted"])
+    assert record.data_json == payload
+    record.refresh_from_db()
+    assert not record.is_deleted
+    assert record.data_json == payload
+    assert record.search_text == ""
+
+
+def test_index_only_refresh_excludes_newly_encrypted_fields_without_rewriting_payload(indexed_record):
+    from django.db import connection
+
+    record, field = indexed_record
+    payload = record.data_json.copy()
+    with connection.cursor() as cursor:
+        cursor.execute("UPDATE core_fieldtemplate SET is_encrypted = TRUE WHERE id = %s", [field.pk])
+    record.save(update_fields=["search_text"])
+    assert record.data_json == payload
+    record.refresh_from_db()
+    assert record.data_json == payload
+    assert record.search_text == ""
+
+
 def test_bulk_update_keeps_index_current(indexed_record):
     record, field = indexed_record
     record.data_json = {field.slug: "Batch"}

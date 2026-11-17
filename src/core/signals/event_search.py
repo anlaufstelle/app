@@ -18,7 +18,7 @@ def _refresh_event_search_text(sender, instance, update_fields=None, **kwargs):
     if clears_search_index(instance, update_fields):
         instance.search_text = ""
         return
-    if instance.data_json:
+    if instance.data_json and (update_fields is None or "data_json" in update_fields):
         from core.services.dynamic_protection import lock_dynamic_protection
 
         lock_dynamic_protection(instance.facility_id)
