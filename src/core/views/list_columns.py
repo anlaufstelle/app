@@ -64,6 +64,7 @@ class ListColumnsView(AssistantOrAboveRequiredMixin, View):
             "groups": groups.items(),
             "q": query,
             "back_url": back,
+            "back_link": {"url": back, "label": _("Zurück zur Liste")},
             "draft_keys": selected,
             "revision": config["revision"],
             "editor_url": reverse("core:list_columns", kwargs={"list_kind": list_kind}),

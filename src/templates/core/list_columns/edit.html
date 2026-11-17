@@ -1,9 +1,9 @@
 {% extends "base.html" %}
-{% load i18n %}
+{% load i18n nav_tags %}
 {% block title %}{% trans "Ansicht anpassen" %} – Anlaufstelle{% endblock %}
 {% block content %}
 <div class="max-w-3xl space-y-5" hx-history="false">
-    <a href="{{ back_url }}" class="inline-flex items-center min-h-11 text-accent hover:underline">{% trans "Zurück zur Liste" %}</a>
+    {% back_link %}
     <h1 class="text-[22px] font-bold text-ink">{% trans "Ansicht anpassen" %}</h1>
     <p class="text-sm text-ink-soft">{% trans "Die Auswahl gilt nur für Ihr Konto in dieser Einrichtung. Verknüpfte Angaben zeigen den aktuellen Stand, auch neben älteren Kontakten." %}</p>
     <form method="post" class="space-y-5" novalidate>

@@ -1,9 +1,9 @@
 {% extends "base.html" %}
-{% load i18n %}
-{% block title %}{% trans "Gespeicherte Filter" %}{% endblock %}
+{% load i18n nav_tags %}
+{% block title %}{% trans "Gespeicherte Filter" %} – Anlaufstelle{% endblock %}
 {% block content %}
 <div class="max-w-2xl mx-auto space-y-4" hx-history="false">
-    <a href="{{ back_url }}" class="inline-flex items-center px-3 py-2 btn-secondary min-h-11">{% trans "Zurück zur Liste" %}</a>
+    {% back_link %}
     <h1 class="text-[22px] font-bold text-ink">{% trans "Gespeicherte Filter" %}</h1>
     {% if mode == "manage" %}
     <ul class="space-y-3">

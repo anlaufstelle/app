@@ -60,12 +60,14 @@ class SavedFilterView(AssistantOrAboveRequiredMixin, View):
         personal_filters(facility, user, list_kind)
         saved = read_saved_filter(facility, user, list_kind, pk) if pk else None
         current_filters = resolve_list_filter_state(list_kind, request.GET, facility, user)
+        back_url = list_url(list_kind, current_filters)
         context = {
             "list_kind": list_kind,
             "mode": self.mode,
             "saved": saved,
             "saved_name": saved_filter_name(saved) if saved else "",
-            "back_url": list_url(list_kind, current_filters),
+            "back_url": back_url,
+            "back_link": {"url": back_url, "label": _("Zurück zur Liste")},
             "return_query": urlencode(current_filters, doseq=True),
             "valid": True,
         }

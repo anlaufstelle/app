@@ -401,3 +401,45 @@ def test_contacts_list_is_its_own_home_without_a_self_backlink():
     for name in ("event_detail", "event_legal_hold", "event_create", "event_update", "event_delete"):
         assert name in nav.ZEITSTROM.family
         assert nav._family_back_link(name).url_name == "core:zeitstrom"
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    "kind,route,query",
+    [
+        ("events", "event_list", {"mine": "1"}),
+        ("clients", "client_list", {"age": "unknown"}),
+        ("cases", "case_list", {"status": "open"}),
+    ],
+)
+@pytest.mark.parametrize(
+    "page", ["list_columns", "saved_filter_manage", "saved_filter_create", "saved_filter_detail", "saved_filter_edit"]
+)
+def test_personal_list_backlink_preserves_its_list_kind_and_filter_query(
+    client, facility, staff_user, kind, route, query, page
+):
+    from urllib.parse import urlencode
+
+    from core.services.saved_list_filters import mutate_saved_filter
+
+    kwargs = {"list_kind": kind}
+    if page in ("saved_filter_detail", "saved_filter_edit"):
+        saved = mutate_saved_filter(
+            facility,
+            staff_user,
+            kind,
+            "create",
+            name="Backlink test",
+            definition={"version": 1, "params": {}, "fields": []},
+        )
+        kwargs["pk"] = saved.pk
+    destination = reverse("core:" + route) + "?" + urlencode(query)
+    client.force_login(staff_user)
+    response = client.get(
+        reverse("core:" + page, kwargs=kwargs), {"back": destination} if page == "list_columns" else query
+    )
+    assert response.status_code == 200
+    assert response.context["back_link"]["url"] == destination
+    html = response.content.decode()
+    assert html.count(BACK_LINK_MARKER) == 1
+    assert html.index(BACK_LINK_MARKER) < html.index("<h1")
