@@ -354,7 +354,7 @@ Open **Saved filters** to load a filter explicitly. After editing, its selected 
 
 Relative periods such as **This week** are recalculated whenever loaded; explicit date bounds stay fixed. Names and conditions are encrypted on the server, never stored in browser or offline storage. A shared list URL can still contain filter values but grants no access to the personal definition.
 
-If a type or field has been removed, deactivated or restricted for your role, or an option has been removed, the **entire saved filter is not executed**. Management shows only conditions still available. Explicitly remove unavailable conditions and review the remaining filter before saving again. Hidden field labels and values are not disclosed. Inactive choice options remain valid for historical data. Ordinary unsaved filter URLs retain their previous behavior: invalid parameters are discarded.
+If a type or field has been removed, deactivated or restricted for your role, or an option has been removed, the **entire saved filter is not executed**. Management shows only conditions still available. Explicitly remove unavailable conditions and review the remaining filter before saving again. Hidden field labels and values are not disclosed. Inactive choice options are valid filter values. Invalid parameters in ordinary unsaved filter URLs are discarded.
 
 ### Choosing columns and mobile values
 
@@ -1281,5 +1281,5 @@ Phone, email, date and address patterns are detected heuristically and locally o
 
 <!-- translation-source: docs/user-guide.md -->
 <!-- translation-version: v0.99.11 -->
-<!-- source-hash: 2fb99871013bbbf1b22a0d458182eb6cfdd801ba -->
+<!-- source-hash: aedecc599939a81300d1905ce29c8be8bec843af -->
 <!-- translation-date: 2026-11-17 -->

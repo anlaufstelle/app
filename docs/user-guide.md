@@ -352,7 +352,7 @@ Kontakte, Personen und Fälle bieten **Filter speichern**, **Gespeicherte Filter
 
 Relative Zeiträume wie **Diese Woche** werden bei jedem Laden neu berechnet; ausdrücklich eingegebene Datumsgrenzen bleiben fest. Namen und Bedingungen werden serverseitig verschlüsselt gespeichert, nicht im Browser oder Offline-Bestand. Eine geteilte Listenadresse kann weiterhin Filterwerte enthalten, gewährt aber keinen Zugriff auf die persönliche Definition.
 
-Wurde ein Typ oder Feld entfernt, deaktiviert oder für Ihre Rolle gesperrt oder wurde ein Auswahlwert entfernt, wird der **gesamte gespeicherte Filter nicht ausgeführt**. Die Verwaltung zeigt nur noch verfügbare Bedingungen. Entfernen Sie nicht verfügbare Bedingungen ausdrücklich und prüfen Sie den verbleibenden Filter vor erneutem Speichern. Verborgene Feldnamen und Werte werden nicht offengelegt. Deaktivierte Auswahloptionen bleiben für Altbestand zulässig. Eine gewöhnliche, nicht gespeicherte Filteradresse behandelt ungültige Parameter dagegen wie bisher: Sie werden verworfen.
+Wurde ein Typ oder Feld entfernt, deaktiviert oder für Ihre Rolle gesperrt oder wurde ein Auswahlwert entfernt, wird der **gesamte gespeicherte Filter nicht ausgeführt**. Die Verwaltung zeigt nur noch verfügbare Bedingungen. Entfernen Sie nicht verfügbare Bedingungen ausdrücklich und prüfen Sie den verbleibenden Filter vor erneutem Speichern. Verborgene Feldnamen und Werte werden nicht offengelegt. Deaktivierte Auswahloptionen sind als Filterwerte zulässig. Ungültige Parameter gewöhnlicher, nicht gespeicherter Filteradressen werden verworfen.
 
 ### Spalten und mobile Angaben wählen
 
