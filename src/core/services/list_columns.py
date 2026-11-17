@@ -167,11 +167,8 @@ def column_catalogue(facility, user, kind):
             for bound in (False, True):
                 token = f"{source}:field:{field.pk}" + (f":{doc.pk}" if bound else "")
                 title = f"{_source_label(source)} · " + (f"{doc.name} · " if bound else "") + str(label)
-                group = (
-                    f"{_source_label(source)} · {doc.name}"
-                    if bound
-                    else f"{_source_label(source)} · {_('Alle passenden Typen')}"
-                )
+                group_label = doc.name if bound else _("Alle passenden Typen")
+                group = f"{_source_label(source)} · {group_label}"
                 if bound and assignment.field_group:
                     group += f" · {assignment.field_group.name}"
                 catalogue[token] = {
