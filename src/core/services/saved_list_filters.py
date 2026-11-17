@@ -2,7 +2,7 @@
 
 import json
 from contextlib import suppress
-from urllib.parse import urlencode
+from urllib.parse import parse_qs, urlencode, urlsplit, urlunsplit
 from uuid import UUID
 
 from django.core.exceptions import PermissionDenied, ValidationError
@@ -12,6 +12,7 @@ from django.urls import reverse
 from django.utils.translation import gettext as _
 
 from core.models import Case, Client, DocumentType, SavedListFilter
+from core.services.events.list_filters import PERIOD_PRESETS
 from core.services.field_filters import filterable_fields
 from core.services.file_vault.encryption import encrypt_field, safe_decrypt
 
@@ -84,7 +85,7 @@ def _canonical_values(state):
 
 def _relative_params(state):
     result = _canonical_values(state)
-    if result.get("range") in ("this_week", "last_month"):
+    if result.get("range") in PERIOD_PRESETS:
         result.pop("date_from", None)
         result.pop("date_to", None)
     return result
@@ -284,21 +285,26 @@ def preserve_saved_selection(request, params):
     return result
 
 
+def preserve_saved_filter_chips(request, chips, *, url_key="remove_url"):
+    """Keep the selected definition in URLs without altering audited filter state."""
+    if request.GET.get("saved") or request.GET.get("adjust_saved"):
+        for chip in chips:
+            url = urlsplit(chip[url_key])
+            params = preserve_saved_selection(request, parse_qs(url.query, keep_blank_values=True))
+            chip[url_key] = urlunsplit(url._replace(query=urlencode(params, doseq=True)))
+    return chips
+
+
 def saved_filter_preview(kind, state, facility, user):
     if kind == "events":
         from core.services.events.list_filters import event_list_active_filters, event_list_options
 
         options = {key: list(value) for key, value in event_list_options(facility, user).items()}
         fields = next(iter(_field_blocks(state, facility, user)))[1]
-        display = dict(state)
-        preset = display.get("range")
-        if preset:
-            display.pop("date_from", None)
-            display.pop("date_to", None)
-        chips = event_list_active_filters(display, options, fields)
-        if preset:
-            chips.insert(0, {"label": _("Diese Woche") if preset == "this_week" else _("Letzter Monat")})
-        return chips
+        chips = event_list_active_filters(
+            _relative_params(state), options, base_url=reverse("core:event_list"), fields=fields
+        )
+        return [{**chip, "label": chip["text"]} for chip in chips]
     from core.models import DocumentType
     from core.services.entity_list_filters import entity_list_active_filters, resolve_entity_list_filters
 

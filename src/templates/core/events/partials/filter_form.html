@@ -24,6 +24,7 @@ form must set settle:0 itself, or the replaced controls stay unbound for the set
 </div>
 {% endblock %}
 {% block filter_segment %}
+{% include "components/_saved_list_filter_selection.html" %}
 <input type="hidden" name="range" value="{{ filters.range|default:'' }}">
 <div role="group" aria-label="{% translate 'Zeitraum' %}" class="inline-flex rounded-[10px] border border-subtle bg-surface overflow-hidden text-[13px]">
     {% for segment in period_segments %}

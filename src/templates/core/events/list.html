@@ -7,6 +7,7 @@
     <h1 class="text-[22px] font-bold text-ink">{% translate "Kontakte" %}</h1>
     {% include "core/events/partials/result_count.html" %}
 </div>
+{% include "components/_saved_list_filters.html" %}
 {% include "core/events/partials/filter_form.html" %}
 <div id="event-table" data-hx-no-focus>
     {% include "core/events/partials/table.html" %}

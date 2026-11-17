@@ -44,12 +44,6 @@ from core.services.case import (
     update_case,
 )
 from core.services.case.cases import EventNotOnExpectedCaseError
-from core.services.case.list_filters import (
-    apply_case_list_filters,
-    audit_case_list_filters,
-    case_list_active_filters,
-    resolve_case_list_filters,
-)
 from core.services.client import resolve_writable_client
 from core.services.client.restriction import PROCESSING_RESTRICTED_MESSAGE
 from core.services.compliance import get_visible_event_or_404, user_can_see_document_type
@@ -60,9 +54,21 @@ from core.services.dynamic_data import (
     merge_dynamic_data,
     remove_restricted_fields,
 )
+from core.services.entity_list_filters import (
+    apply_entity_list_filters,
+    audit_entity_list_filters,
+    entity_list_active_filters,
+    resolve_entity_list_filters,
+)
 from core.services.events import split_file_and_text_data
 from core.services.events.case_assignment import assignable_cases
 from core.services.list_columns import column_configuration, list_column_context
+from core.services.saved_list_filters import (
+    preserve_saved_filter_chips,
+    preserve_saved_selection,
+    saved_filter_context,
+    saved_filter_guard,
+)
 from core.services.scoping import get_scoped_object
 from core.utils.ratelimit import ratelimit
 from core.views._dynamic_errors import add_dynamic_service_errors
@@ -227,6 +233,8 @@ class CaseListView(StaffRequiredMixin, FilteredPaginatedListMixin, HTMXPartialMi
         return super().is_htmx() and self.request.headers.get("HX-History-Restore-Request") != "true"
 
     def get(self, request):
+        if response := saved_filter_guard(request, "cases"):
+            return response
         facility = request.current_facility
         column_config = column_configuration(request, "cases")
         # Refs #1777: Faelle widerrufener Personen (Papierkorb/anonymisiert)
@@ -236,23 +244,24 @@ class CaseListView(StaffRequiredMixin, FilteredPaginatedListMixin, HTMXPartialMi
         qs = self.apply_search(qs, request)
         qs = self.apply_filters(qs, request)
 
-        field_context = resolve_case_list_filters(request.GET, facility, request.user)
-        qs = apply_case_list_filters(qs, facility, request.user, field_context)
+        field_context = resolve_entity_list_filters(request.GET, facility, request.user, DocumentType.EntityType.CASE)
+        qs = apply_entity_list_filters(qs, facility, request.user, field_context)
         qs = qs.select_related("client", "lead_user").order_by("-created_at")
 
         if column_config["customized"]:
             qs = qs.select_related(None).only("id")
         cases = self.paginate(qs, request)
-        audit_case_list_filters(request, field_context, cases.paginator.count)
-        active_filters = case_list_active_filters(field_context)
+        audit_entity_list_filters(request, field_context, cases.paginator.count)
+        active_filters = preserve_saved_filter_chips(request, entity_list_active_filters(field_context))
 
         context = {
             **list_column_context(request, "cases", cases, configuration=column_config),
+            **saved_filter_context(request, "cases", field_context["filters"]),
             "cases": cases,
             "q": self.get_search_term(request),
             "selected_status": request.GET.get("status"),
             "status_choices": Case.Status.choices,
-            "pagination_params": urlencode(field_context["filters"], doseq=True),
+            "pagination_params": urlencode(preserve_saved_selection(request, field_context["filters"]), doseq=True),
             "field_filter_context": field_context,
             "active_filters": active_filters,
             "active_filter_count": len(active_filters),

@@ -1,6 +1,6 @@
 {% load i18n %}
 {% if saved_filter_ui %}
-<div class="flex flex-wrap items-center gap-2 mb-3" hx-history="false" data-saved-list-filters>
+<div id="saved-list-filters" class="flex flex-wrap items-center gap-2 mb-3" hx-history="false" data-saved-list-filters {% if filter_form_oob %}hx-swap-oob="outerHTML"{% endif %}>
     <details class="relative">
         <summary class="inline-flex items-center px-3 py-2 btn-secondary min-h-11 cursor-pointer">{% trans "Gespeicherte Filter" %}</summary>
         <ul class="card p-3 space-y-2">

@@ -1,7 +1,8 @@
 {% load i18n %}
 
 {% if filter_form_oob %}
-{% include "core/cases/partials/filter_form.html" %}
+{% include "components/_saved_list_filters.html" %}
+{% include "components/_entity_list_filter_form.html" %}
 {% comment %}Refs #2155: OOB-Ansage des Gesamtwerts — s. clients/partials/table.html
 fuer die ausfuehrliche Begruendung (Gate ueber ``request.htmx``, ausserhalb
 des ``{% if cases %}``-Zweigs, ``hx-swap-oob="true"`` mit derselben ID wie die

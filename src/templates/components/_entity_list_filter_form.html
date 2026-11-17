@@ -16,6 +16,7 @@
 </div>
 {% endblock %}
 {% block filter_segment %}
+{% include "components/_saved_list_filter_selection.html" %}
 {% for control in field_filter_context.metadata_controls %}
 <div>
     <label for="{{ field_filter_context.entity_type }}-{{ control.name }}" class="sr-only">{{ control.label }}</label>

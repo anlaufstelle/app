@@ -8,7 +8,9 @@
     Initialisierung erzeugte.
 {% endcomment %}
 
-{% if request.htmx %}
+{% if filter_form_oob %}
+{% include "components/_saved_list_filters.html" %}
+{% include "components/_entity_list_filter_form.html" %}
 {% comment %}Refs #2155: OOB-Ansage des Gesamtwerts. Ausserhalb des
 ``{% if clients %}``-Zweigs, damit sie auch im Leerzustand rendert; per
 ``request.htmx`` (django-htmx-Middleware, ``settings/base.py``) statt eines

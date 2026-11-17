@@ -1,6 +1,7 @@
 {% load i18n %}
 {% if result_count_oob %}{% include "core/events/partials/result_count.html" %}{% endif %}
-{% if filter_form_oob %}{% include "core/events/partials/filter_form.html" %}{% endif %}
+{% if filter_form_oob %}{% include "components/_saved_list_filters.html" %}
+{% include "core/events/partials/filter_form.html" %}{% endif %}
 {% include "components/_list_columns_link.html" %}
 {% if list_columns.customized %}
 {% include "components/_list_columns_table.html" %}
