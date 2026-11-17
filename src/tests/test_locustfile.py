@@ -143,3 +143,53 @@ def test_authenticated_request_marks_login_redirect_as_failure() -> None:
     user._get_authenticated("/clients/", name="/clients/")
 
     assert response.failure_messages == ["authenticated request was redirected to login"]
+
+
+def test_contacts_have_the_same_starting_budget_as_other_lists() -> None:
+    assert locustfile._read_budgets()["/events/"] == 500
+
+
+@pytest.mark.parametrize(
+    "method,path,name",
+    [
+        ("contact_list", "/events/", "/events/"),
+        ("contact_field_filters", "/events/?doc_type=event-type&f.perf-bool=1", "/events/ field filters"),
+        ("contact_active_bans", "/events/?active_bans=1", "/events/ active bans"),
+        ("case_field_filters", "/cases/?doc_type=case-type&f.perf-zahl.min=40", "/cases/ field filters"),
+        ("case_contact_filters", "/cases/?e.doc_type=event-type&e.f.perf-bool=1", "/cases/ contact entries"),
+    ],
+)
+def test_field_filter_load_tasks_use_distinct_names(method: str, path: str, name: str) -> None:
+    client = FakeClient(FakeResponse(""))
+    user = object.__new__(locustfile.StaffUser)
+    user.client = client
+    user.host = "http://testserver"
+    user.field_filter_event_type = "event-type"
+    user.field_filter_case_type = "case-type"
+    getattr(locustfile.StaffUser, method)(user)
+    assert client.requests == [(path, {"catch_response": True, "name": name})]
+
+
+def test_field_filter_benchmark_rejects_nonisolated_databases_and_production() -> None:
+    from scripts.dev.benchmark_field_filters import allowed_database
+
+    assert allowed_database("field_filter_perf", seed_allowed=True)
+    assert not allowed_database("anlaufstelle", seed_allowed=True)
+    assert not allowed_database("field_filter_perf", seed_allowed=False)
+
+
+def test_field_filter_benchmark_data_has_all_filter_kinds_and_mixed_empty_forms() -> None:
+    from datetime import date
+
+    from scripts.dev.benchmark_field_filters import _field_data
+
+    assert _field_data(1, date(2026, 11, 16)) == {
+        "perf-bool": False,
+        "perf-auswahl": "b",
+        "perf-mehrfach": ["a"],
+        "perf-zahl": 1.5,
+        "perf-datum": "2026-11-15",
+    }
+    for index, empty in [(0, None), (10, ""), (20, [])]:
+        assert _field_data(index, date(2026, 11, 16))["perf-datum"] == empty
+    assert "perf-datum" not in _field_data(30, date(2026, 11, 16))
