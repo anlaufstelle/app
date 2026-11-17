@@ -87,6 +87,8 @@
   "test_keyboard_shortcuts.py": 2.59,
   "test_layout.py": 26.711,
   "test_list_announcement.py": 18.596,
+  "test_list_bulk_actions.py": 25.695,
+  "test_list_field_filters.py": 31.542,
   "test_list_zoom_acceptance.py": 62.0,
   "test_lockout_recovery.py": 2.287,
   "test_logout_cleanup.py": 14.191,
@@ -186,11 +188,19 @@
     "fallback": {
       "seconds_per_test": 2.9885,
       "test_counts": {
-        "test_list_bulk_actions.py": 3,
-        "test_list_field_filters.py": 7,
         "test_passkey_removal_takeover.py": 4,
         "test_quick_exit_geometry.py": 171
       }
+    },
+    "additional_measurement": {
+      "source": "milestone61-new-e2e-timings.xml",
+      "measured_at": "2026-11-17T10:17:58.323892+00:00",
+      "head": "293f01523f7dc8b9b56be40204d1ce600064187f",
+      "scale": 1.0,
+      "files": [
+        "test_list_bulk_actions.py",
+        "test_list_field_filters.py"
+      ]
     }
   }
 }
