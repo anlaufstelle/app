@@ -434,27 +434,6 @@ def _cells():
                 )
 
 
-@pytest.fixture
-def matrix_users(db, facility):
-    """Fünf Akteure analog Seed (Refs #867/#1053): confirm-Flag für admin+lead."""
-    from core.models import User
-
-    def make(username, role, fac, confirm=False):
-        # Kein Passwort nötig: force_login umgeht die Authentifizierung;
-        # create_user reicht can_confirm_deletion als Kwarg ans Model durch.
-        return User.objects.create_user(
-            username=username, role=role, facility=fac, is_staff=True, can_confirm_deletion=confirm
-        )
-
-    return {
-        "facility_admin": make("mx_admin", User.Role.FACILITY_ADMIN, facility, confirm=True),
-        "lead": make("mx_lead", User.Role.LEAD, facility, confirm=True),
-        "staff": make("mx_staff", User.Role.STAFF, facility),
-        "assistant": make("mx_assistant", User.Role.ASSISTANT, facility),
-        "super_admin": make("mx_super", User.Role.SUPER_ADMIN, None),
-    }
-
-
 @pytest.mark.django_db
 @pytest.mark.parametrize("exp,method,allowed,actor", list(_cells()))
 def test_authz_cell(client, exp, method, allowed, actor, request):
@@ -491,20 +470,6 @@ def test_authz_cell(client, exp, method, allowed, actor, request):
             assert not location.startswith(f"{LOGIN_PATH}?next="), f"{url}: {actor} wurde zum Login umgeleitet"
     else:
         assert status in (403, 404), f"{url}: {actor} erwartet 403/404, bekam {status} {location}"
-
-
-@pytest.fixture
-def authz_saved_filter(facility, matrix_users):
-    from core.services.saved_list_filters import mutate_saved_filter
-
-    return mutate_saved_filter(
-        facility,
-        matrix_users["facility_admin"],
-        "events",
-        "create",
-        name="Matrix filter",
-        definition={"version": 1, "params": {}, "fields": []},
-    )
 
 
 @pytest.mark.django_db
