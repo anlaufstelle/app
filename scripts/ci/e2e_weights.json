@@ -88,7 +88,7 @@
   "test_layout.py": 26.711,
   "test_list_announcement.py": 18.596,
   "test_list_bulk_actions.py": 25.695,
-  "test_list_field_filters.py": 142.123,
+  "test_list_field_filters.py": 115.513,
   "test_list_zoom_acceptance.py": 31.194,
   "test_lockout_recovery.py": 2.287,
   "test_logout_cleanup.py": 14.191,
@@ -214,6 +214,15 @@
         "test_list_field_filters.py",
         "test_list_zoom_acceptance.py",
         "test_session_storage_after_leave.py"
+      ]
+    },
+    "sort_views_final_measurement": {
+      "source": "m61-sort-views-e2e-final.xml",
+      "measured_at": "2026-11-17",
+      "head": "36d6299c4a830ba04a0441072d5a57ec85c6365e",
+      "scale": 1.0,
+      "files": [
+        "test_list_field_filters.py"
       ]
     }
   }
