@@ -321,14 +321,14 @@ def perform_bulk_action(request, token, *, reason="", assignee_id=""):
                 if refusal:
                     raise ValidationError(refusal)
                 obj = _lock_object(request, kind, obj)
+                if kind == "deletion_requests" and obj is not None:
+                    annotate_deletion_targets([obj], request.current_facility, request.user)
+                row["label"] = _label(obj) if obj is not None else _("Nicht verfügbar")
                 refusal = _refusal(request.user, obj)
                 if refusal:
                     raise ValidationError(refusal)
                 if _version(obj) != payload["versions"].get(raw_id):
                     raise ValidationError(_("Der Eintrag wurde inzwischen geändert. Bitte erneut prüfen."))
-                if kind == "deletion_requests":
-                    annotate_deletion_targets([obj], request.current_facility, request.user)
-                row["label"] = _label(obj)
                 changed = _perform(request, kind, action, obj, reason, assignee)
                 row.update(
                     status="done" if changed else "skipped",

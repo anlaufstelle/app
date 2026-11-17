@@ -297,3 +297,19 @@ def test_event_person_stage_change_cannot_turn_reviewed_request_into_direct_dele
     event.refresh_from_db()
     assert not event.is_deleted and result[0]["status"] == "error"
     assert not DeletionRequest.objects.filter(target_id=event.pk).exists()
+
+
+def test_event_lost_from_scope_while_locking_does_not_keep_its_old_label(staff_user, sample_event, monkeypatch):
+    from core.services import list_bulk_actions
+
+    token = selection(staff_user, "events", "delete", [sample_event])["token"]
+    lock_event = list_bulk_actions._lock_event_row
+
+    def removed_before_lock(event):
+        Event.objects.filter(pk=event.pk).update(is_deleted=True)
+        return lock_event(event)
+
+    monkeypatch.setattr(list_bulk_actions, "_lock_event_row", removed_before_lock)
+    result = perform_bulk_action(request_for(staff_user), token, reason="Nicht mehr verfügbar")
+    assert result[0]["status"] == "error" and result[0]["label"] == "Nicht verfügbar"
+    assert sample_event.document_type.name not in result[0]["label"]
