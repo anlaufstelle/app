@@ -136,7 +136,8 @@ def field_protection(document_type: DocumentType | None, field_template: FieldTe
         "higher": not inherits and sensitivity_rank(field_template.sensitivity) > sensitivity_rank(base),
         "is_encrypted": field_template.is_encrypted,
         "is_indexed": document_type is not None
-        and document_type.entity_type == DocumentType.EntityType.EVENT
+        and document_type.entity_type
+        in (DocumentType.EntityType.CLIENT, DocumentType.EntityType.CASE, DocumentType.EntityType.EVENT)
         and field_is_search_indexed(base, field_template),
     }
 
