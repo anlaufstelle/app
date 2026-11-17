@@ -15,13 +15,13 @@ it.each(["saved", "adjust_saved"])("never stores metadata of a selected %s filte
       <input name="mine" value="1">
     </form>`;
     document.dispatchEvent(new Event("DOMContentLoaded"));
-    document.querySelector('[name="mine"]').dispatchEvent(new Event("change"));
+    document.querySelector('[name="mine"]').dispatchEvent(new Event("change", {bubbles: true}));
     expect(sessionStorage.length).toBe(0);
 });
 
 it("retains ordinary metadata persistence", () => {
     document.body.innerHTML = '<form data-filter-persist><input name="mine" value="1"></form>';
     document.dispatchEvent(new Event("DOMContentLoaded"));
-    document.querySelector('[name="mine"]').dispatchEvent(new Event("change"));
+    document.querySelector('[name="mine"]').dispatchEvent(new Event("change", {bubbles: true}));
     expect(JSON.parse(sessionStorage.getItem("filters:" + location.pathname))).toEqual({mine: "1"});
 });

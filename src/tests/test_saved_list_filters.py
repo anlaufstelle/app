@@ -538,7 +538,9 @@ def test_unknown_person_metadata_is_not_a_valid_saved_condition(facility, staff_
 def test_person_ban_switch_roundtrip_uses_current_domain_configuration(facility, assistant_user):
     from core.models import DocumentType
 
-    ban_type = DocumentType.objects.create(facility=facility, name="Hausverbot", system_type="ban")
+    ban_type = DocumentType.objects.create(
+        facility=facility, name="Hausverbot", system_type="ban", min_contact_stage="identified"
+    )
     definition = make_definition("clients", {"active_bans": "1"}, facility, assistant_user)
     assert definition["params"] == {"active_bans": "1"}
     assert restore_definition(definition, "clients", facility, assistant_user)[1]
@@ -561,7 +563,7 @@ def test_listing_personal_names_never_reads_domain_records(client, facility, ass
 
     from core.models import DocumentType
 
-    DocumentType.objects.create(facility=facility, name="Hausverbot", system_type="ban")
+    DocumentType.objects.create(facility=facility, name="Hausverbot", system_type="ban", min_contact_stage="identified")
     client.force_login(assistant_user)
     with patch(
         "core.services.entity_list_filters.active_ban_client_ids", side_effect=AssertionError("No result query")
@@ -588,3 +590,30 @@ def test_invalid_current_metadata_is_dirty_and_cannot_be_saved(facility, staff_u
     assert saved_filter_context(request, "clients", {"age": "invalid"})["saved_filter_ui"]["dirty"]
     with pytest.raises(ValidationError):
         make_definition("clients", {"age": "invalid"}, facility, staff_user)
+
+
+@pytest.mark.parametrize(
+    ("preset", "start", "end"),
+    [
+        ("today", "2026-12-07", "2026-12-07"),
+        ("this_week", "2026-12-07", "2026-12-13"),
+        ("this_month", "2026-12-01", "2026-12-31"),
+        ("last_month", "2026-11-01", "2026-11-30"),
+    ],
+)
+def test_every_current_period_preset_stays_relative(facility, staff_user, preset, start, end):
+    definition = make_definition("events", {"range": preset}, facility, staff_user)
+    assert definition["params"] == {"range": preset}
+    state, valid = restore_definition(definition, "events", facility, staff_user, today=date(2026, 12, 7))
+    assert valid
+    assert (state["date_from"], state["date_to"]) == (start, end)
+
+
+def test_saved_preview_uses_current_event_chips_without_losing_labels(client, staff_user):
+    client.force_login(staff_user)
+    response = client.get(
+        reverse("core:saved_filter_create", kwargs={"list_kind": "events"}), {"range": "today", "mine": "1"}
+    )
+    assert response.status_code == 200
+    assert len(response.context["preview"]) == 2
+    assert all(chip["label"] and chip["label"] in response.content.decode() for chip in response.context["preview"])
