@@ -100,6 +100,18 @@ def field_is_search_indexed(doc_type_sensitivity: str, field_template: FieldTemp
     )
 
 
+def field_is_filterable(user, doc_type_sensitivity, field_template):
+    """Structured filters can use any unencrypted field visible to this role."""
+    from core.services.system.field_types import get_spec
+
+    return (
+        field_template.is_active
+        and not field_template.is_encrypted
+        and user_can_see_field(user, doc_type_sensitivity, field_template.sensitivity)
+        and get_spec(field_template.field_type).filter_kind is not None
+    )
+
+
 def field_protection(document_type: DocumentType | None, field_template: FieldTemplate) -> dict:
     """Describe protection and permitted roles from the shared sensitivity policy."""
     base = document_type.sensitivity if document_type is not None else DocumentType.Sensitivity.NORMAL
