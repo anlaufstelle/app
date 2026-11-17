@@ -313,3 +313,32 @@ def test_event_lost_from_scope_while_locking_does_not_keep_its_old_label(staff_u
     result = perform_bulk_action(request_for(staff_user), token, reason="Nicht mehr verfügbar")
     assert result[0]["status"] == "error" and result[0]["label"] == "Nicht verfügbar"
     assert sample_event.document_type.name not in result[0]["label"]
+
+
+def test_mixed_contacts_report_review_requirement_and_actual_result(staff_user, client_qualified, doc_type_contact):
+    events = [
+        Event.objects.create(
+            facility=staff_user.facility,
+            client=person,
+            document_type=doc_type_contact,
+            created_by=staff_user,
+            occurred_at=timezone.now(),
+        )
+        for person in (None, client_qualified)
+    ]
+    prepared = selection(staff_user, "events", "delete", events)
+    assert prepared["rows"][0]["effect"] != prepared["rows"][1]["effect"]
+    result = perform_bulk_action(request_for(staff_user), prepared["token"], reason="Gemischte Auswahl")
+    assert [row["status"] for row in result] == ["done", "done"]
+    assert result[0]["message"] != result[1]["message"]
+    assert "Löschantrag" in result[1]["message"]
+
+
+def test_invalid_selection_offers_a_direct_return_to_the_owning_list(client, staff_user):
+    client.force_login(staff_user)
+    response = client.post(
+        reverse("core:list_bulk_review", kwargs={"list_kind": "clients"}), {"action": "request_delete"}
+    )
+    assert response.status_code == 400
+    assert response.context["return_to"] == reverse("core:client_list")
+    assert 'data-testid="bulk-error-return"' in response.content.decode()

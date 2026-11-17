@@ -3,15 +3,16 @@
 {% block content %}
 <h1 class="text-[22px] font-bold text-ink mb-4">{{ bulk.action_label }}: {% trans "Auswahl prüfen" %}</h1>
 <p class="text-sm text-ink-soft mb-4">{% blocktrans with count=bulk.rows|length %}{{ count }} ausgewählte Einträge. Jeder Eintrag wird einzeln geprüft. Zulässige Einträge werden verarbeitet; abgewiesene Einträge bleiben unverändert.{% endblocktrans %}</p>
-{% if bulk.needs_reason %}<p class="text-sm text-ink-soft mb-4">{% trans "Personen werden über den vorgesehenen Löschantrag vorgemerkt. Bei Kontakten mit Zusatzangaben muss eine zweite berechtigte Person entscheiden; andere zulässige Kontakte werden in den Papierkorb gelegt." %}</p>{% endif %}
 <ul class="space-y-2 mb-6">
     {% for row in bulk.rows %}<li class="bg-surface border border-subtle rounded-[10px] p-3">
         <span class="font-semibold text-ink">{{ row.label }}</span>{% if row.target_type %} · {{ row.target_type }}{% endif %}
+        {% if row.effect %}<p class="text-sm text-ink-soft mt-1">{{ row.effect }}</p>{% endif %}
+        {% if row.url %}<a href="{{ row.url }}" class="text-sm text-accent hover:underline inline-flex items-center min-h-[44px]">{% trans "Eintrag einzeln prüfen" %}</a>{% endif %}
         {% if row.reason %}<p class="text-sm text-ink-soft mt-1">{{ row.reason }}</p>{% endif %}
         {% if row.message %}<p class="text-sm text-red-700 mt-1">{{ row.message }}</p>{% endif %}
     </li>{% endfor %}
 </ul>
-<form method="post" novalidate action="{% url 'core:list_bulk_execute' list_kind=bulk.list_kind %}" class="space-y-4" data-prevent-double-submit>
+<form method="post" novalidate action="{% url 'core:list_bulk_execute' list_kind=bulk.list_kind %}" class="space-y-4">
     {% csrf_token %}{{ form.token }}
     {% if form.non_field_errors %}<div role="alert" class="text-red-700">{{ form.non_field_errors }}</div>{% endif %}
     {% for field in form.visible_fields %}{% include "components/_form_field.html" with field=field %}{% endfor %}

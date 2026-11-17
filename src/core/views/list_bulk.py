@@ -2,12 +2,14 @@
 
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.shortcuts import render
+from django.urls import reverse
 from django.utils.decorators import method_decorator
 from django.views import View
 
 from core.constants import RATELIMIT_BULK_ACTION
 from core.forms.list_bulk import ListBulkActionForm, ListBulkConfirmForm
 from core.services.list_bulk_actions import (
+    LIST_ROUTES,
     bulk_actions,
     perform_bulk_action,
     prepare_bulk_action,
@@ -43,7 +45,12 @@ class ListBulkReviewView(AssistantOrAboveRequiredMixin, View):
                     needs_assignee=prepared["needs_assignee"],
                 )
                 return render(request, "core/list_bulk/review.html", {"bulk": prepared, "form": confirm})
-        return render(request, "core/list_bulk/error.html", {"form": form}, status=400)
+        return render(
+            request,
+            "core/list_bulk/error.html",
+            {"form": form, "return_to": reverse("core:" + LIST_ROUTES[list_kind])},
+            status=400,
+        )
 
 
 @method_decorator(ratelimit(key="user", rate=RATELIMIT_BULK_ACTION, method="POST", block=True), name="post")
@@ -52,7 +59,12 @@ class ListBulkExecuteView(AssistantOrAboveRequiredMixin, View):
         try:
             prepared = review_bulk_action(request, request.POST.get("token", ""))
         except ValidationError as error:
-            return render(request, "core/list_bulk/error.html", {"errors": error.messages}, status=400)
+            return render(
+                request,
+                "core/list_bulk/error.html",
+                {"errors": error.messages, "return_to": reverse("core:" + LIST_ROUTES.get(list_kind, "dashboard"))},
+                status=400,
+            )
         if prepared["list_kind"] != list_kind:
             raise PermissionDenied
         form = ListBulkConfirmForm(

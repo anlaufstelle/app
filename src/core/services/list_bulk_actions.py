@@ -149,6 +149,49 @@ def _label(obj):
     return obj.target_label
 
 
+def _requires_request(obj):
+    return isinstance(obj, Client) or (
+        isinstance(obj, Event) and obj.client and obj.client.contact_stage == Client.ContactStage.QUALIFIED
+    )
+
+
+def _effect(obj, action):
+    if _requires_request(obj):
+        return _("Löschantrag stellen; eine andere berechtigte Person muss entscheiden.")
+    if isinstance(obj, Event) or (
+        isinstance(obj, DeletionRequest) and action == "approve" and obj.target_type == DeletionRequest.TargetType.EVENT
+    ):
+        return _("Kontakt unwiderruflich löschen, einschließlich Nutzdaten und Anhängen.")
+    if isinstance(obj, DeletionRequest) and action == "approve":
+        return _("Person oder Fall in den Papierkorb legen; die endgültige Tilgung folgt dem Aufbewahrungsweg.")
+    return ""
+
+
+def _object_url(kind, obj):
+    if obj is None or (kind == "deletion_requests" and obj.status != DeletionRequest.Status.PENDING):
+        return ""
+    route = {
+        "clients": "client_detail",
+        "events": "event_detail",
+        "cases": "case_detail",
+        "deletion_requests": "deletion_review",
+    }[kind]
+    return reverse("core:" + route, kwargs={"pk": obj.pk})
+
+
+def _completion_message(obj, action):
+    if _requires_request(obj):
+        return _("Löschantrag gestellt; eine andere berechtigte Person muss entscheiden.")
+    return {
+        "delete": _("Kontakt unwiderruflich gelöscht."),
+        "assign": _("Fallverantwortliche Fachkraft geändert."),
+        "close": _("Fall geschlossen."),
+        "reopen": _("Fall wiedereröffnet."),
+        "approve": _("Löschantrag genehmigt."),
+        "reject": _("Löschantrag abgelehnt."),
+    }[action]
+
+
 def _refusal(user, obj):
     if obj is None:
         return _("Eintrag nicht verfügbar.")
@@ -181,6 +224,8 @@ def prepare_bulk_action(request, list_kind, action, raw_ids, *, return_to=""):
                 "label": _label(obj) if obj else _("Nicht verfügbar"),
                 "message": refusal,
                 "eligible": not refusal,
+                "effect": _effect(obj, action) if obj is not None and not refusal else "",
+                "url": _object_url(list_kind, obj),
                 "reason": obj.reason if isinstance(obj, DeletionRequest) else "",
                 "target_type": obj.get_target_type_display() if isinstance(obj, DeletionRequest) else "",
             }
@@ -311,12 +356,13 @@ def perform_bulk_action(request, token, *, reason="", assignee_id=""):
     results = []
     for raw_id in payload["ids"]:
         identifier = UUID(raw_id)
-        row = {"object_id": raw_id, "label": _("Nicht verfügbar"), "status": "error", "message": ""}
+        row = {"object_id": raw_id, "label": _("Nicht verfügbar"), "status": "error", "message": "", "url": ""}
         try:
             with transaction.atomic():
                 obj = _objects(request, kind, [identifier]).get(identifier)
                 if obj is not None:
                     row["label"] = _label(obj)
+                    row["url"] = _object_url(kind, obj)
                 refusal = _refusal(request.user, obj)
                 if refusal:
                     raise ValidationError(refusal)
@@ -324,6 +370,7 @@ def perform_bulk_action(request, token, *, reason="", assignee_id=""):
                 if kind == "deletion_requests" and obj is not None:
                     annotate_deletion_targets([obj], request.current_facility, request.user)
                 row["label"] = _label(obj) if obj is not None else _("Nicht verfügbar")
+                row["url"] = _object_url(kind, obj)
                 refusal = _refusal(request.user, obj)
                 if refusal:
                     raise ValidationError(refusal)
@@ -332,7 +379,7 @@ def perform_bulk_action(request, token, *, reason="", assignee_id=""):
                 changed = _perform(request, kind, action, obj, reason, assignee)
                 row.update(
                     status="done" if changed else "skipped",
-                    message=_("Ausgeführt.") if changed else _("Bereits erledigt; nichts geändert."),
+                    message=_completion_message(obj, action) if changed else _("Bereits erledigt; nichts geändert."),
                 )
         except ValidationError as error:
             row["message"] = "; ".join(error.messages)
