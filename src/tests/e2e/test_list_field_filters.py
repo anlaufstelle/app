@@ -1,7 +1,7 @@
 """Browser flows observed manually before these regression tests were written."""
 
 import json
-from urllib.parse import urlencode
+from urllib.parse import parse_qs, urlencode, urlsplit
 
 import pytest
 from playwright.sync_api import expect
@@ -72,7 +72,7 @@ with connection.cursor() as cursor:
         Event.objects.filter(document_type__name__startswith='{PREFIX}').delete()
     finally:
         cursor.execute('ALTER TABLE core_eventhistory ENABLE ALWAYS TRIGGER eventhistory_no_delete')
-for saved in SavedListFilter.objects.filter(owner__username='miriam', facility__name='Hauptstelle'):
+for saved in SavedListFilter.objects.filter(owner__username__in=['miriam', 'admin'], facility__name='Hauptstelle'):
     if saved_filter_name(saved).startswith('{PREFIX}'):
         saved.delete()
 Case.objects.filter(title__startswith='{PREFIX}').delete()
@@ -232,3 +232,174 @@ def test_field_switches_keep_read_search_filter_and_edit_independent(authenticat
     expect(page.get_by_text("Markerfirma", exact=True)).to_be_visible()
     page.goto(base_url + "/search/?q=suchmarker")
     expect(page.locator("#search-results")).to_contain_text(PREFIX + " Kontakt")
+
+
+def _add_duration_column(page):
+    page.get_by_test_id("configure-list-columns").click()
+    option = page.locator("#id_new_column option").filter(has_text=PREFIX + " Dauer").first
+    key = option.get_attribute("value")
+    page.locator("#id_new_column").select_option(key)
+    page.get_by_role("button", name="Hinzufügen", exact=True).click()
+    page.get_by_role("button", name="Speichern", exact=True).click()
+    expect(page.get_by_test_id("custom-list-columns")).to_be_visible()
+    return key
+
+
+def _column_keys(page):
+    return [
+        parse_qs(urlsplit(link.get_attribute("href")).query)["sort"][0].removeprefix("-")
+        for link in page.get_by_test_id("list-sort-header").all()
+    ]
+
+
+def _reset_columns(page, base_url, kind):
+    page.goto(base_url + "/" + kind + "/")
+    page.get_by_test_id("configure-list-columns").click()
+    page.get_by_role("button", name="Standard wiederherstellen", exact=True).click()
+
+
+def test_numeric_contact_sort_headers_mobile_and_no_javascript(browser, staff_page, base_url, field_dataset):
+    page, data = staff_page, field_dataset
+    page.goto(base_url + "/events/?" + urlencode({"doc_type": data["event_type"], "range": "all"}))
+    key = _add_duration_column(page)
+    try:
+        header = page.get_by_test_id("list-sort-header").filter(has_text=PREFIX + " Dauer")
+        header.click()
+        column = page.get_by_role("columnheader").filter(has_text=PREFIX + " Dauer")
+        expect(column).to_have_attribute("aria-sort", "ascending")
+        rows = page.get_by_test_id("column-row")
+        expect(rows.nth(0).locator("[data-cell-state]").last).to_have_text("15")
+        expect(rows.nth(1).locator("[data-cell-state]").last).to_have_text("45")
+        expect(rows.nth(2).locator("[data-cell-state]").last).to_have_text("Nicht angegeben")
+        header.click()
+        expect(column).to_have_attribute("aria-sort", "descending")
+        expect(rows.first.locator("[data-cell-state]").last).to_have_text("45")
+        page.set_viewport_size({"width": 390, "height": 844})
+        page.get_by_label("Sortierung", exact=True).select_option(key)
+        page.get_by_role("button", name="Sortieren", exact=True).click()
+        expect(rows.first.locator("[data-cell-state]").last).to_have_text("15")
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+        context = browser.new_context(
+            java_script_enabled=False,
+            storage_state=page.context.storage_state(),
+            viewport={"width": 390, "height": 844},
+        )
+        try:
+            nojs = context.new_page()
+            nojs.goto(page.url)
+            nojs.get_by_label("Sortierung", exact=True).select_option("-" + key)
+            nojs.get_by_role("button", name="Sortieren", exact=True).click()
+            expect(nojs.get_by_test_id("column-row").first.locator("[data-cell-state]").last).to_have_text("45")
+            assert parse_qs(urlsplit(nojs.url).query)["doc_type"] == [data["event_type"]]
+        finally:
+            context.close()
+    finally:
+        _reset_columns(page, base_url, "events")
+
+
+def test_named_view_restores_filters_columns_and_sort_without_changing_fallback(
+    browser, staff_page, base_url, field_dataset
+):
+    page, data = staff_page, field_dataset
+    query = {"doc_type": data["person_type"], f"f.{data['flag']}": "1"}
+    page.goto(base_url + "/clients/?" + urlencode(query))
+    key = _add_duration_column(page)
+    name = PREFIX + " Gesamtansicht"
+    try:
+        fallback = _column_keys(page)
+        page.get_by_label("Sortierung", exact=True).select_option("-" + key)
+        page.get_by_role("button", name="Sortieren", exact=True).click()
+        page.get_by_role("link", name="Ansicht speichern", exact=True).click()
+        page.get_by_label("Name").fill(name)
+        page.get_by_role("button", name="Ansicht speichern", exact=True).click()
+        page.wait_for_url("**/clients/?**saved=**")
+        expect(page.get_by_test_id("column-row")).to_have_count(2)
+        page.get_by_label("Sortierung", exact=True).select_option(key)
+        page.get_by_role("button", name="Sortieren", exact=True).click()
+        expect(page.locator("#saved-list-filters")).to_contain_text("geändert")
+        page.get_by_test_id("configure-list-columns").click()
+        page.locator('[data-column-key="' + key + '"] button[value^="up:"]').click()
+        page.get_by_role("button", name="Speichern", exact=True).click()
+        changed = _column_keys(page)
+        assert changed != fallback
+        page.get_by_role("link", name="Änderungen speichern", exact=True).click()
+        expect(page.locator("main")).to_contain_text("Aufsteigend")
+        page.get_by_role("button", name="Ansicht überschreiben", exact=True).click()
+        page.wait_for_url("**/clients/?**saved=**")
+        saved_url = page.url
+        expect(page.locator("#saved-list-filters")).not_to_contain_text("geändert")
+        page.goto(base_url + "/clients/?" + urlencode({"doc_type": data["person_type"]}))
+        assert _column_keys(page) == fallback
+        page.locator("#saved-list-filters > details > summary").click()
+        page.locator("#saved-list-filters").get_by_role("link", name=name + " · Ansicht", exact=True).click()
+        assert _column_keys(page) == changed
+        expect(page.locator(f"#f-{data['flag']}-yes")).to_be_checked()
+        expect(page.get_by_label("Sortierung", exact=True)).to_have_value(key)
+        context = browser.new_context(
+            java_script_enabled=False,
+            storage_state=page.context.storage_state(),
+            viewport={"width": 390, "height": 844},
+        )
+        try:
+            nojs = context.new_page()
+            nojs.goto(saved_url)
+            nojs.get_by_role("link", name="Änderungen speichern", exact=True).click()
+            nojs.get_by_label("Name").fill(name + " Kopie")
+            nojs.get_by_role("button", name="Als neue Ansicht speichern", exact=True).click()
+            nojs.wait_for_url("**/clients/?**saved=**")
+            expect(nojs.locator("#saved-list-filters")).to_contain_text(name + " Kopie")
+        finally:
+            context.close()
+        page.locator("#saved-list-filters").get_by_role("link", name="Verwalten", exact=True).click()
+        page.locator("li.card").filter(has_text=name).filter(has_not_text="Kopie").get_by_role(
+            "link", name="Verwalten", exact=True
+        ).click()
+        page.get_by_label("Name").fill(name + " Neu")
+        page.get_by_role("button", name="Umbenennen", exact=True).click()
+        expect(page.get_by_role("heading", name=name + " Neu", exact=True)).to_be_visible()
+        page.get_by_label("Name").fill(name + " Zweite Kopie")
+        page.get_by_role("button", name="Kopieren", exact=True).click()
+        expect(page.get_by_role("heading", name=name + " Zweite Kopie", exact=True)).to_be_visible()
+        page.get_by_text("Ansicht löschen", exact=True).click()
+        page.get_by_role("button", name="Ansicht endgültig löschen", exact=True).click()
+        page.wait_for_url("**/clients/**")
+    finally:
+        _reset_columns(page, base_url, "clients")
+
+
+def test_field_template_view_keeps_changed_filters_in_history(authenticated_page, base_url, field_dataset):
+    page = authenticated_page
+    query = {"field_type": "number", "is_active": "true", "sort": "-own:base:name"}
+    page.goto(base_url + "/config/field-templates/?" + urlencode(query))
+    page.get_by_role("link", name="Ansicht speichern", exact=True).click()
+    page.get_by_label("Name").fill(PREFIX + " Feldvorlagen")
+    page.get_by_role("button", name="Ansicht speichern", exact=True).click()
+    page.wait_for_url("**/config/field-templates/?**saved=**")
+    expect(page.get_by_role("columnheader").filter(has_text="Name")).to_have_attribute("aria-sort", "descending")
+    with page.expect_response(
+        lambda response: (
+            "/config/field-templates/" in response.url and response.request.headers.get("hx-request") == "true"
+        )
+    ):
+        page.get_by_label("Status filtern").select_option("false")
+    expect(page.locator("#saved-list-filters")).to_contain_text("geändert")
+    page.wait_for_url(lambda url: parse_qs(urlsplit(url).query).get("is_active") == ["false"])
+    page.reload(wait_until="domcontentloaded")
+    expect(page.get_by_label("Status filtern")).to_have_value("false")
+    expect(page.locator("#saved-list-filters")).to_contain_text("geändert")
+
+
+def test_case_search_automatically_filters_without_csp_eval(staff_page, base_url, field_dataset):
+    page = staff_page
+    page.add_init_script(
+        "window.filterCspViolations = []; document.addEventListener('securitypolicyviolation', "
+        "event => window.filterCspViolations.push(event.blockedURI));"
+    )
+    page.goto(base_url + "/cases/?" + urlencode({"doc_type": field_dataset["case_type"]}))
+    with page.expect_response(
+        lambda response: "/cases/" in response.url and response.request.headers.get("hx-request") == "true"
+    ):
+        page.locator("#case-q").fill(PREFIX + " Ja")
+    expect(page.locator("#case-table")).to_contain_text(PREFIX + " Ja")
+    expect(page.locator("#case-table")).not_to_contain_text(PREFIX + " Nein")
+    assert page.evaluate("window.filterCspViolations") == []
