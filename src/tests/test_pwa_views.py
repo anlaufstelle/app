@@ -157,7 +157,7 @@ class TestServiceWorkerCachesOfflineFallback:
         body = response.content.decode()
         assert "/offline/" in body, "/offline/ muss im APP_SHELL stehen, sonst greift der Fallback nicht."
         # Refs #1904: v55 drops runtime entries stored with the earlier policy.
-        assert 'CACHE_NAME = "anlaufstelle-v68"' in body, (
+        assert 'CACHE_NAME = "anlaufstelle-v69"' in body, (
             "CACHE_NAME muss bei SW-Struktur-Aenderung gebumpt sein "
             "(#2043: die Kontexthilfe in der precachten Offline-Personenliste "
             "muss Bestandsgeraete per Re-Install + Re-Precache erreichen; "
@@ -383,6 +383,8 @@ class TestServiceWorkerCachesOfflineFallback:
         for asset in (
             "/static/js/alpine-csp.min.js",
             "/static/js/alpine/base-layout.js",
+            "/static/js/quick-create.js",
+            "/static/css/quick-create.css",
             "/static/js/sync-orchestrator.min.js",
         ):
             assert asset in shell_block, (
@@ -757,7 +759,8 @@ class TestPrecachedShellBumpGuard:
     # Refs #2730: v67 -> v68 -- the write path of the worker and sw-register.js
     # (runtime cache of the shells) change; no shell template and no APP_SHELL
     # entry, so the hash stays unchanged.
-    _PINNED_CACHE_NAME = "anlaufstelle-v68"
+    # Refs #2870: v69 adds the quick-action precache assets.
+    _PINNED_CACHE_NAME = "anlaufstelle-v69"
     # Nachtrag (Slot-Haertung, Integrationsfenster-Review #1838): nur der
     # Ketten-{# #}-Kommentar in offline_base.html wurde nachgezogen — Django-
     # Kommentare erreichen den Draht nie (Praezedenz #1900), daher NUR Hash,
@@ -857,7 +860,7 @@ class TestPrecachedShellBumpGuard:
     # The offline client list mirrors the online list on a phone: cell
     # wrapper for the remove button and 44 px fields, filters and name link; v68
     # is still unreleased, so only this hash moves.
-    _PINNED_SHELL_HASH = "033a6dd2fe92fc47e094c3a52adcb60cb5d5423671dd4c5c377360174ac04ab7"
+    _PINNED_SHELL_HASH = "f7d9d1a5f7c5ca6ea4c30c016066539db8fee631acd984779470a35bfda54bec"
     # Refs #1904: SHA-256 over the Content-Security-Policy headers the server
     # delivers with the precached offline home (see _policy_fingerprint). Every
     # precached shell and every runtime entry keeps the policy it was stored

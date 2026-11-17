@@ -986,3 +986,22 @@ DocumentType.objects.filter(pk=event.document_type_id).update(is_active=False)
 Client.objects.filter(pk=event.client_id).update(is_active=False)
 """,
             )
+
+
+def test_mobile_pin_updates_the_direct_action(mobile_page, base_url):
+    """The first favorite is available without a second tap (Refs #2870)."""
+    page = mobile_page
+    page.goto(f"{base_url}/", wait_until="domcontentloaded")
+    page.locator('[data-testid="mobile-nav-create"]').click()
+    menu = page.locator('[data-testid="mobile-create-dropdown"]')
+    menu.wait_for(state="visible")
+    pin = menu.locator('[data-quick-create-pin="workitem"]')
+    pin.click()
+    expect(pin).to_have_attribute("aria-pressed", "true")
+    expect(menu).to_be_visible()
+    primary = page.locator('[data-testid="mobile-create-primary"]')
+    expect(primary).to_have_attribute("data-quick-create-action", "workitem")
+    page.keyboard.press("Escape")
+    menu.wait_for(state="hidden")
+    primary.click()
+    page.wait_for_url("**/workitems/new/")
