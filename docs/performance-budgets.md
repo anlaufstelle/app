@@ -34,7 +34,7 @@ Die maschinell auswertbare Form steht in [`performance-budgets.json`](performanc
 
 ## Feldfilter: reproduzierbare Messung
 
-Das Werkzeug `scripts/dev/benchmark_field_filters.py`
+Das Werkzeug [`scripts/benchmark_field_filters.py`](../scripts/benchmark_field_filters.py)
 läuft ausschließlich mit `SEED_ALLOWED=True` in einer zuvor separat angelegten
 Datenbank namens `field_filter_perf`. Es migriert diese Datenbank, lädt `seed --scale large`
 und ergänzt in der Hauptstelle 50.000 Kontakte eines Typs, 500 Fälle und 400 Hausverbote.
@@ -47,7 +47,7 @@ Mit den normalen Entwicklungsvariablen für Datenbank und Verschlüsselung:
 
 ```bash
 POSTGRES_DB=field_filter_perf flock -n /tmp/anlaufstelle-ci.lock \
-  python scripts/dev/benchmark_field_filters.py > /tmp/field-filter-benchmark.json
+  python scripts/benchmark_field_filters.py > /tmp/field-filter-benchmark.json
 ```
 
 Die JSON-Datei enthält je Szenario `EXPLAIN (ANALYZE, BUFFERS)` für Gesamtzahl und

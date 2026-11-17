@@ -171,7 +171,7 @@ def test_field_filter_load_tasks_use_distinct_names(method: str, path: str, name
 
 
 def test_field_filter_benchmark_rejects_nonisolated_databases_and_production() -> None:
-    from scripts.dev.benchmark_field_filters import allowed_database
+    from scripts.benchmark_field_filters import allowed_database
 
     assert allowed_database("field_filter_perf", seed_allowed=True)
     assert not allowed_database("anlaufstelle", seed_allowed=True)
@@ -181,7 +181,7 @@ def test_field_filter_benchmark_rejects_nonisolated_databases_and_production() -
 def test_field_filter_benchmark_data_has_all_filter_kinds_and_mixed_empty_forms() -> None:
     from datetime import date
 
-    from scripts.dev.benchmark_field_filters import _field_data
+    from scripts.benchmark_field_filters import _field_data
 
     assert _field_data(1, date(2026, 11, 16)) == {
         "perf-bool": False,

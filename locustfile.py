@@ -73,7 +73,7 @@ class StaffUser(AuthenticatedUser):
 
     def on_start(self):
         login_user(self, STAFF_USERNAME, SEED_PASSWORD)
-        from scripts.dev.benchmark_field_filters import CASE_TYPE_ID, EVENT_TYPE_ID
+        from scripts.benchmark_field_filters import CASE_TYPE_ID, EVENT_TYPE_ID
 
         response = self.client.get("/events/", name="/events/ setup")
         prepared = str(EVENT_TYPE_ID) in response.text
