@@ -13,6 +13,7 @@ import os
 import platform
 import statistics
 import sys
+from contextlib import redirect_stdout
 from datetime import timedelta
 from pathlib import Path
 from time import perf_counter
@@ -169,10 +170,12 @@ def _queryset(path, params, user):
     facility = user.facility
     if path == "/events/":
         filters = resolve_event_list_filters(params, facility, user)
-        return event_list_queryset(facility, user, filters)
+        return event_list_queryset(facility, user, filters).select_related(None).only("id")
     context = resolve_case_list_filters(params, facility, user)
-    return apply_case_list_filters(cases_with_live_client().for_facility(facility), facility, user, context).order_by(
-        "-created_at"
+    return (
+        apply_case_list_filters(cases_with_live_client().for_facility(facility), facility, user, context)
+        .select_related("client", "lead_user")
+        .order_by("-created_at")
     )
 
 
@@ -203,7 +206,8 @@ def main():
 
     if not allowed_database(connection.settings_dict["NAME"], seed_allowed=getattr(settings, "SEED_ALLOWED", False)):
         raise SystemExit("Refusing to write: requires SEED_ALLOWED and POSTGRES_DB=field_filter_perf")
-    user, today = _prepare()
+    with redirect_stdout(sys.stderr):
+        user, today = _prepare()
     with connection.cursor() as cursor:
         cursor.execute("ANALYZE core_event")
         cursor.execute("ANALYZE core_case")
