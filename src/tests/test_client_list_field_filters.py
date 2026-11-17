@@ -54,6 +54,31 @@ def test_person_adapter_uses_the_shared_field_contract(facility, staff_user, per
     assert list(filtered.values_list("pk", flat=True)) == [matching.pk]
 
 
+def test_own_and_contact_chips_distinguish_the_same_reused_field(
+    facility, staff_user, person_filter_type, doc_type_contact
+):
+    from core.services.entity_list_filters import entity_list_active_filters, resolve_entity_list_filters
+
+    field = person_filter_type.fields.get(field_template__slug="versichert").field_template
+    DocumentTypeField.objects.create(document_type=doc_type_contact, field_template=field)
+    state = resolve_entity_list_filters(
+        {
+            "doc_type": str(person_filter_type.pk),
+            "f.versichert": "1",
+            "e.doc_type": str(doc_type_contact.pk),
+            "e.f.versichert": "1",
+        },
+        facility,
+        staff_user,
+        DocumentType.EntityType.CLIENT,
+    )
+    chips = {chip["key"]: chip for chip in entity_list_active_filters(state)}
+    assert chips["f.versichert"]["label"] != chips["e.f.versichert"]["label"]
+    assert "Kontakt-Eintrag" in chips["e.f.versichert"]["label"]
+    remaining = parse_qs(urlsplit(chips["e.f.versichert"]["remove_url"]).query)
+    assert remaining["f.versichert"] == ["1"] and "e.f.versichert" not in remaining
+
+
 def person(facility, document_type, name, data=None, **kwargs):
     return Client.objects.create(
         facility=facility,

@@ -206,7 +206,11 @@ def entity_list_active_filters(context):
         for chip in field_filter_chips(block["fields"], filters, prefix=prefix):
             remaining = {key: value for key, value in filters.items() if key not in chip["keys"]}
             chips.append(
-                {"key": chip["keys"][0], "label": chip["label"], "remove_url": _url(context["list_url"], remaining)}
+                {
+                    "key": chip["keys"][0],
+                    "label": f"{title} · {chip['label']}" if block_key == "event" else chip["label"],
+                    "remove_url": _url(context["list_url"], remaining),
+                }
             )
     for key, label in [("e.date_from", _("Kontakt ab")), ("e.date_to", _("Kontakt bis"))]:
         if filters.get(key):
