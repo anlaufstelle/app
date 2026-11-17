@@ -111,7 +111,8 @@ class TestListSearchAccessibilityTemplates:
 
         fields = re.findall(r'<input\b[^>]*data-testid="global-search-input"[^>]*>', content)
         assert len(fields) == 1
-        assert f'aria-label="{gettext("Suchfeld")}"' in fields[0]
+        search_label = gettext("Suchfeld")
+        assert f'aria-label="{search_label}"' in fields[0]
         assert 'type="text"' in fields[0]
         assert 'name="q"' in fields[0]
 
