@@ -29,31 +29,6 @@ function mount(language = "de") {
     return window.appDateFields.enhance(document.querySelector("input"));
 }
 
-it("passes native selection and constraints through the localized control", () => {
-    const showPicker = vi.fn();
-    vi.stubGlobal("HTMLInputElement", window.HTMLInputElement);
-    const previous = HTMLInputElement.prototype.showPicker;
-    HTMLInputElement.prototype.showPicker = showPicker;
-    try {
-        const field = mount();
-        const trigger = document.querySelector("[data-app-date-picker-button]");
-        const picker = document.querySelector("[data-app-date-picker-input]");
-        const changed = vi.fn();
-        field.transport.addEventListener("change", changed);
-        trigger.click();
-        expect(showPicker).toHaveBeenCalledTimes(1);
-        expect(picker.min).toBe("2026-10-01");
-        picker.value = "2026-11-19";
-        picker.dispatchEvent(new Event("change"));
-        expect(field.visible.value).toBe("19.11.2026");
-        expect(new FormData(field.transport.form).get("due_date")).toBe("2026-11-19");
-        expect(changed).toHaveBeenCalledTimes(1);
-    } finally {
-        HTMLInputElement.prototype.showPicker = previous;
-        vi.unstubAllGlobals();
-    }
-});
-
 it.each(["de", "en"])("keeps labels, constraints and ISO form submission in %s", language => {
     const field = mount(language);
     expect(document.getElementById("due")).toBe(field.visible);

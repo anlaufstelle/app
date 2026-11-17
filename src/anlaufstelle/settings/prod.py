@@ -40,9 +40,13 @@ if _sentry_dsn:
     sentry_sdk.init(
         dsn=_sentry_dsn,
         traces_sample_rate=float(os.environ.get("SENTRY_TRACES_SAMPLE_RATE", "0.1")),
-        # Refs #2694: Ohne PII-Optionen behält das SDK seinen Standard-Scrubber.
-        # Refs #1275: Frame-Locals werden separat deaktiviert; before_send
-        # entfernt Request-Body/Cookies und sensible Felder vor dem Versand.
+        send_default_pii=False,
+        # Refs #1275: send_default_pii=False unterdrückt NICHT die
+        # Exception-Local-Variablen (z. B. entschlüsselte Notizen in einem
+        # Stack-Frame) oder Request-Bodies. include_local_variables=False
+        # verhindert das Erfassen der Frame-Locals direkt im SDK, before_send
+        # scrubt zusätzlich Request-Body/Cookies und sensible Felder, bevor ein
+        # Event übertragen wird (Defense-in-Depth).
         include_local_variables=False,
         before_send=_sentry_before_send,
         # Refs #1500: Performance-Transactions umgehen before_send in

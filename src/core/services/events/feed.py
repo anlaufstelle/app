@@ -398,7 +398,7 @@ _ENCRYPTED_PLACEHOLDER = "[verschlüsselt]"
 def _format_preview_value(value, ft):
     """Format a data_json value for preview display."""
     if ft.field_type == "boolean":
-        return _("Ja") if value else _("Nein")
+        return "Ja" if value else "Nein"
 
     if ft.field_type == "select" and ft.options_json and isinstance(value, str):
         return option_label_map(ft.options_json).get(value, value)
@@ -427,8 +427,8 @@ def _build_event_preview_fields(event, field_templates, user):
 
     Aus :func:`enrich_events_with_preview` herausgezogen. Wirkungs-identisch:
 
-    - Nicht sichtbare und leere Felder werden übersprungen.
-    - Eine Nein-Antwort aus der Strichliste wird angezeigt.
+    - Felder, die der User nicht sehen darf, sowie leere/None/leere-Liste- und
+      falsy-BOOLEAN-Werte werden uebersprungen.
     - ``expanded_fields`` enthaelt alle uebrigen Felder (inkl. textarea),
       ``preview_fields`` bleibt kompakt (max. 3, keine textarea) — Refs #707.
     """
@@ -453,11 +453,7 @@ def _build_event_preview_fields(event, field_templates, user):
                 continue
             if isinstance(value, list) and len(value) == 0:
                 continue
-            if (
-                ft.field_type == "boolean"
-                and not value
-                and not (ft.is_required and event.created_via == Event.CreatedVia.TALLY)
-            ):
+            if ft.field_type == "boolean" and not value:
                 continue
             formatted = _format_preview_value(value, ft)
         entry = {"label": ft.name, "value": formatted, "is_textarea": ft.field_type == "textarea"}

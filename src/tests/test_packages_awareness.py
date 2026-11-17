@@ -39,7 +39,7 @@ EXPECTED_TYPES = {
     "krisensituation": ("Krisensituation", "elevated", False, "crisis", "crisis"),
     "orga-meldung": ("Orga-Meldung (Platzverweis)", "elevated", False, "ban", "excluded"),
     "vermittlung": ("Vermittlung", "normal", True, None, "referral"),
-    "notiz": ("Notiz", "normal", None, None, "excluded"),
+    "notiz": ("Notiz", "normal", True, None, "excluded"),
 }
 
 EXPECTED_FIELDS = {

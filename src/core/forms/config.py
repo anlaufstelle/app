@@ -309,12 +309,6 @@ class DocumentTypeForm(ReportKeyFormMixin, TailwindFormMixin, forms.ModelForm):
             "Die Typ-Höchstfrist beginnt am Ereignisdatum. Leer lässt die Stufenfrist gelten."
         )
         self.fields["entity_type"].required = False
-        if self.instance._state.adding:
-            self.fields["entity_type"].choices = [  # type: ignore[attr-defined]
-                (value, label)
-                for value, label in self.fields["entity_type"].choices  # type: ignore[attr-defined]
-                if value != DocumentType.EntityType.KNOWLEDGE
-            ]
         # Kompatibel mit bestehenden Ohne-JS-/API-Posts, die das neue Feld aus
         # #1886 noch nicht senden: Anlage nutzt den Modell-Default, Bearbeitung
         # behaelt die vorhandene Position statt sie still auf 0 zu setzen.
@@ -355,9 +349,17 @@ class DocumentTypeForm(ReportKeyFormMixin, TailwindFormMixin, forms.ModelForm):
                 "„Gehört ausdrücklich in keinen Bericht“."
             ),
         )
-        style_hint = _("Metadatum für Pakete und Exporte. Der Wert hat derzeit keine sichtbare Wirkung.")
-        self._append_help_text("icon", style_hint)
-        self._append_help_text("color", style_hint)
+        self._append_help_text(
+            "icon",
+            _("Technischer Icon-Name, zum Beispiel users, heart oder file-text. Leer verwendet den Standard."),
+        )
+        self._append_help_text(
+            "color",
+            _(
+                "Farbname für Kennzeichnungen, zum Beispiel green, rose oder blue. "
+                "Bitte auf ausreichenden Kontrast zur Schrift achten."
+            ),
+        )
         self._append_help_text(
             "sort_order",
             _("Kleinere Zahlen erscheinen in Auswahllisten und Übersichten weiter oben."),
@@ -390,8 +392,7 @@ class DocumentTypeForm(ReportKeyFormMixin, TailwindFormMixin, forms.ModelForm):
             "tally_enabled",
             _(
                 "In der Strichliste erscheinen nur aktive Ereignistypen ohne Mindest-Kontaktstufe. "
-                "Die Strichliste erfasst Zahlen, Einfachauswahl mit aktiven Optionen und Ja/Nein "
-                "als Pflichtfelder ohne Bedingung. "
+                "Vorhandene Pflichtfelder müssen Zahlen-Pflichtfelder ohne Bedingung sein. "
                 "Der Typ und alle Pflichtfelder müssen für die jeweilige Rolle sichtbar sein."
             ),
         )
@@ -600,7 +601,6 @@ class FieldTemplateForm(ReportKeyFormMixin, TailwindFormMixin, forms.ModelForm):
             "is_required",
             "is_encrypted",
             "show_in_read_views",
-            "show_as_badge",
             "is_searchable",
             "is_filterable",
             "sensitivity",
@@ -822,7 +822,7 @@ class FieldGroupForm(TailwindFormMixin, forms.ModelForm):
 
     class Meta:
         model = FieldGroup
-        fields = ["name", "is_collapsible", "start_collapsed"]
+        fields = ["name", "is_collapsible"]
 
     def __init__(self, *args, doc_type=None, **kwargs):
         super().__init__(*args, **kwargs)

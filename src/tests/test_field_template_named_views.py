@@ -48,9 +48,10 @@ def test_load_retains_filter_columns_sort_and_selection(client, facility, admin_
     assert response.context["saved_filter_ui"]["selected"].pk == saved.pk
     assert not response.context["saved_filter_ui"]["dirty"]
     assert [row.pk for row in response.context["field_templates"]] == [rows[1].pk]
-    columns = response.context["list_columns"]
-    assert columns["entry_column"]["key"] == "own:base:name"
-    assert [column["key"] for column in columns["columns"]] == ["own:base:field_type"]
+    assert [column["key"] for column in response.context["list_columns"]["columns"]] == [
+        "own:base:name",
+        "own:base:field_type",
+    ]
     query = parse_qs(response.context["pagination_params"])
     assert query == {
         "field_type": ["number"],
@@ -62,7 +63,7 @@ def test_load_retains_filter_columns_sort_and_selection(client, facility, admin_
     html = Elements(response.content)
     assert html.find("input", name="saved", value=str(saved.pk))
     assert html.find("input", name="saved_revision", value="1")
-    assert '<option value="-own:base:name" selected>' in response.content.decode()
+    assert html.find("input", name="sort", value="-own:base:name")
     page_two = client.get(loaded.url + "&page=2", HTTP_HX_REQUEST="true")
     assert [row.pk for row in page_two.context["field_templates"]] == [rows[0].pk]
     assert Elements(page_two.content).find("div", id="saved-list-filters", **{"hx-swap-oob": "outerHTML"})
@@ -114,7 +115,7 @@ def test_unknown_field_filters_are_normalized(client, admin_user):
     assert response.status_code == 200
     assert response.context["selected_field_type"] == ""
     assert response.context["selected_active"] == ""
-    assert parse_qs(response.context["pagination_params"]) == {"no_default": ["1"]}
+    assert parse_qs(response.context["pagination_params"]) == {}
 
 
 def test_filter_requests_push_url_and_share_request_scope(client, admin_user):
@@ -123,7 +124,7 @@ def test_filter_requests_push_url_and_share_request_scope(client, admin_user):
     form = html.find("form", id="fieldtemplate-filters")[0]
     assert form["hx-push-url"] == "true"
     assert form["hx-sync"] == "this:replace"
-    controls = [html.find("input", id="fieldtemplate-list-query")[0]]
+    controls = [html.find("input", id="fieldtemplate-search")[0]]
     controls += [html.find("select", name=name)[0] for name in ("field_type", "is_active")]
     for control in controls:
         assert control["hx-include"] == "#fieldtemplate-filters"

@@ -87,7 +87,7 @@ class TestTallyConfiguration:
         definitions = parse_package(load_package_data("default")).document_types
         enabled_slugs = {definition.slug for definition in definitions if definition.tally_enabled}
 
-        assert enabled_slugs == {"kontakt", "spritzentausch", "vermittlung"}
+        assert enabled_slugs == {"kontakt", "spritzentausch", "vermittlung", "notiz"}
 
     def test_facility_export_includes_tally_flag(self, facility):
         document_type = DocumentType.objects.create(
@@ -181,5 +181,5 @@ class TestTallyIncrementOptInGuards:
         )
 
         assert response.status_code == 400
-        assert "Nicht unterstütztes Pflichtfeld" in response.content.decode()
+        assert "Pflichtfelder" in response.content.decode()
         assert not Event.objects.filter(document_type=tally_required_type).exists()

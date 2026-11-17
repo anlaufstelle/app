@@ -134,7 +134,6 @@ class TestSerializeFieldTemplate:
             is_required=True,
             is_encrypted=True,
             show_in_read_views=False,
-            show_as_badge=True,
             is_searchable=False,
             is_filterable=False,
             sensitivity=DocumentType.Sensitivity.HIGH,
@@ -157,7 +156,6 @@ class TestSerializeFieldTemplate:
             "is_required": True,
             "is_encrypted": True,
             "show_in_read_views": False,
-            "show_as_badge": True,
             "is_searchable": False,
             "is_filterable": False,
             "sensitivity": DocumentType.Sensitivity.HIGH,
@@ -232,7 +230,6 @@ class TestSerializeFieldGroup:
             name="Sozialdaten",
             sort_order=3,
             is_collapsible=True,
-            start_collapsed=True,
         )
 
         result = _serialize_field_group(field_group)
@@ -244,7 +241,6 @@ class TestSerializeFieldGroup:
             "slug": field_group.slug,
             "sort_order": 3,
             "is_collapsible": True,
-            "start_collapsed": True,
         }
 
 

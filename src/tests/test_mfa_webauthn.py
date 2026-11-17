@@ -10,7 +10,6 @@ um die Glue-Logik isoliert und deterministisch zu testen.
 from __future__ import annotations
 
 import json
-from datetime import UTC, datetime
 from unittest import mock
 
 import pytest
@@ -108,23 +107,6 @@ def _verify_session(client):
     session = client.session
     session["mfa_verified"] = True
     session.save()
-
-
-@pytest.mark.django_db
-@pytest.mark.parametrize(("language", "date"), [("de", "19.11.2026"), ("en", "11/19/2026")])
-def test_passkey_registration_date_follows_visit_language(client, staff_user, language, date):
-    _make_totp(staff_user)
-    passkey = _make_passkey(staff_user)
-    type(passkey).objects.filter(pk=passkey.pk).update(created_at=datetime(2026, 11, 19, 12, tzinfo=UTC))
-    client.force_login(staff_user)
-    _verify_session(client)
-
-    response = client.get("/mfa/settings/", {"lang": language})
-
-    assert response.status_code == 200
-    content = response.content.decode()
-    assert 'data-testid="passkey-list"' in content
-    assert date in content
 
 
 @pytest.mark.django_db

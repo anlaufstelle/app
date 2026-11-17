@@ -361,7 +361,7 @@ class TestBuildFacilityOfflineBundleSkipsOnlyTheIneligibleRow:
                     document_type=document_type,
                     eligible=False,
                     mode=None,
-                    required_fields=(),
+                    required_number_fields=(),
                     reasons=(),
                 )
             return _real_eval(document_type, user)

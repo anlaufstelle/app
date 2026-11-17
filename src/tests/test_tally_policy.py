@@ -5,7 +5,7 @@ from django.db import connection
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 
-from core.forms.tally import TallyDataForm
+from core.forms.tally import TallyNumberDataForm
 from core.models import DocumentType, DocumentTypeField, Event, FieldCondition, FieldTemplate
 from core.services.events import (
     TallyIneligibilityReason,
@@ -61,11 +61,11 @@ class TestTallyEligibilityPolicy:
 
         assert direct_result.eligible is True
         assert direct_result.mode is TallyMode.DIRECT
-        assert direct_result.required_fields == ()
+        assert direct_result.required_number_fields == ()
         assert direct_result.reasons == ()
         assert number_result.eligible is True
         assert number_result.mode is TallyMode.NUMBER
-        assert number_result.required_fields == (first, second)
+        assert number_result.required_number_fields == (first, second)
 
     def test_conditional_required_field_is_conservatively_ineligible(self, facility, staff_user):
         document_type = DocumentType.objects.create(
@@ -267,7 +267,7 @@ class TestTallyPolicyConsumers:
         optional = _assignment(document_type, name="Optionale Zahl", required=False, sort_order=1)
         eligibility = evaluate_tally_eligibility(document_type, staff_user)
 
-        form = TallyDataForm(eligibility=eligibility)
+        form = TallyNumberDataForm(eligibility=eligibility)
 
         assert list(form.fields) == [required.field_template.slug]
         assert optional.field_template.slug not in form.fields

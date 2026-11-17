@@ -150,19 +150,6 @@ class TestDemoUmami:
         assert result.returncode == 0, result.stderr
         assert result.stdout.strip() == "22222222-3333-4444-5555-666666666666"
 
-    def test_public_analytics_supports_an_independent_id(self):
-        result = _run_demo_import(
-            "from anlaufstelle.settings.demo import UMAMI_WEBSITE_ID, UMAMI_PUBLIC_WEBSITE_ID, UMAMI_SCRIPT_SRC;"
-            "print(UMAMI_WEBSITE_ID, UMAMI_PUBLIC_WEBSITE_ID, UMAMI_SCRIPT_SRC)",
-            env_overrides={
-                "UMAMI_WEBSITE_ID": "",
-                "UMAMI_PUBLIC_WEBSITE_ID": "11111111-1111-1111-1111-111111111111",
-                "UMAMI_SCRIPT_SRC": "https://umami.example.org/main.js",
-            },
-        )
-        assert result.returncode == 0, result.stderr
-        assert result.stdout.strip() == "None 11111111-1111-1111-1111-111111111111 https://umami.example.org/main.js"
-
     def test_recorder_src_passes_through_from_env(self):
         result = _run_demo_import(
             "from anlaufstelle.settings.demo import UMAMI_RECORDER_SRC;print(UMAMI_RECORDER_SRC)",

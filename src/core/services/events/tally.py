@@ -19,16 +19,11 @@ from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 
 from core.models import DocumentType, DocumentTypeField, Event, FieldCondition, FieldTemplate, TimeFilter
-from core.packages.catalog import translate_standard_field_label
 from core.services.compliance import allowed_sensitivities_for_user, user_can_see_document_type, user_can_see_field
 from core.services.events.feed import get_time_range, shift_window_covers
 from core.services.events.idempotency import normalize_idempotency_key
 
 TALLY_IDEMPOTENCY_SCOPE = "tally_increment"
-TALLY_FIELD_PREFIX = "value"
-TALLY_FIELD_TYPES = frozenset(
-    (FieldTemplate.FieldType.NUMBER, FieldTemplate.FieldType.SELECT, FieldTemplate.FieldType.BOOLEAN)
-)
 
 
 class TallyMode(StrEnum):
@@ -36,7 +31,6 @@ class TallyMode(StrEnum):
 
     DIRECT = "direct"
     NUMBER = "number"
-    FORM = "form"
 
 
 class TallyIneligibilityReason(StrEnum):
@@ -49,7 +43,6 @@ class TallyIneligibilityReason(StrEnum):
     RESTRICTED_DOCUMENT_TYPE = "restricted_document_type"
     CONDITIONAL_REQUIRED_FIELD = "conditional_required_field"
     UNSUPPORTED_REQUIRED_FIELD = "unsupported_required_field"
-    EMPTY_REQUIRED_CHOICE = "empty_required_choice"
     RESTRICTED_REQUIRED_FIELD = "restricted_required_field"
 
 
@@ -65,9 +58,9 @@ _REASON_MESSAGES = {
         "Ein bedingtes Pflichtfeld kann im kompakten Strichlisten-Formular nicht sicher abgebildet werden."
     ),
     TallyIneligibilityReason.UNSUPPORTED_REQUIRED_FIELD: _(
-        "Nicht unterstütztes Pflichtfeld: Die Strichliste unterstützt Zahlen, Einfachauswahl und Ja/Nein."
+        "Nicht unterstütztes Pflichtfeld: Dieser Dokumentationstyp hat Pflichtfelder, "
+        "aber in der Strichliste sind nur Zahlen-Pflichtfelder zulässig."
     ),
-    TallyIneligibilityReason.EMPTY_REQUIRED_CHOICE: _("Ein Auswahl-Pflichtfeld hat keine aktiven Optionen."),
     TallyIneligibilityReason.RESTRICTED_REQUIRED_FIELD: _(
         "Mindestens ein Pflichtfeld ist für diese Rolle nicht sichtbar."
     ),
@@ -81,7 +74,7 @@ class TallyEligibility:
     document_type: DocumentType
     eligible: bool
     mode: TallyMode | None
-    required_fields: tuple[DocumentTypeField, ...]
+    required_number_fields: tuple[DocumentTypeField, ...]
     reasons: tuple[TallyIneligibilityReason, ...]
 
     @property
@@ -109,42 +102,12 @@ class TallyEligibility:
         )
 
     @property
-    def form_supported(self) -> bool:
-        """Ob die Feldstruktur sicher als kompaktes Formular darstellbar ist."""
+    def number_form_supported(self) -> bool:
+        """Ob die Feldstruktur sicher als kompaktes Zahlenformular darstellbar ist."""
         return not {
             TallyIneligibilityReason.CONDITIONAL_REQUIRED_FIELD,
             TallyIneligibilityReason.UNSUPPORTED_REQUIRED_FIELD,
-            TallyIneligibilityReason.EMPTY_REQUIRED_CHOICE,
         }.intersection(self.reasons)
-
-    @property
-    def field_prefix(self) -> str | None:
-        # Existing number-only forms and queued writes use unprefixed field names.
-        if any(field.field_template.field_type != FieldTemplate.FieldType.NUMBER for field in self.required_fields):
-            return TALLY_FIELD_PREFIX
-        return None
-
-    @property
-    def direct_choice(self) -> dict | None:
-        if not self.eligible or len(self.required_fields) != 1:
-            return None
-        field = self.required_fields[0].field_template
-        choices = tally_field_choices(field)
-        if 1 <= len(choices) <= 3:
-            return {
-                "name": translate_standard_field_label(field.name),
-                "input_name": f"{TALLY_FIELD_PREFIX}-{field.slug}",
-                "choices": choices,
-            }
-        return None
-
-
-def tally_field_choices(field: FieldTemplate) -> list[tuple[str, str]]:
-    if field.field_type == FieldTemplate.FieldType.BOOLEAN:
-        return [("true", str(_("Ja"))), ("false", str(_("Nein")))]
-    if field.field_type == FieldTemplate.FieldType.SELECT:
-        return field.choices
-    return []
 
 
 @dataclass(frozen=True)
@@ -191,13 +154,9 @@ def evaluate_tally_eligibility(document_type, user=None) -> TallyEligibility:
     abhängt. Laufzeitpfade übergeben immer den handelnden User.
     """
     assignments = _assignments_for_policy(document_type)
-    required = tuple(
-        assignment
-        for assignment in assignments
-        if assignment.field_template.is_active and assignment.field_template.is_required
-    )
-    supported_fields = tuple(
-        assignment for assignment in required if assignment.field_template.field_type in TALLY_FIELD_TYPES
+    required = tuple(assignment for assignment in assignments if assignment.field_template.is_required)
+    number_fields = tuple(
+        assignment for assignment in required if assignment.field_template.field_type == FieldTemplate.FieldType.NUMBER
     )
 
     reasons: list[TallyIneligibilityReason] = []
@@ -214,13 +173,8 @@ def evaluate_tally_eligibility(document_type, user=None) -> TallyEligibility:
         reasons.append(TallyIneligibilityReason.RESTRICTED_DOCUMENT_TYPE)
     if any(assignment.has_tally_condition for assignment in required):
         reasons.append(TallyIneligibilityReason.CONDITIONAL_REQUIRED_FIELD)
-    if len(supported_fields) != len(required):
+    if len(number_fields) != len(required):
         reasons.append(TallyIneligibilityReason.UNSUPPORTED_REQUIRED_FIELD)
-    if any(
-        assignment.field_template.field_type == FieldTemplate.FieldType.SELECT and not assignment.field_template.choices
-        for assignment in supported_fields
-    ):
-        reasons.append(TallyIneligibilityReason.EMPTY_REQUIRED_CHOICE)
     if user is not None and any(
         not user_can_see_field(
             user,
@@ -234,9 +188,7 @@ def evaluate_tally_eligibility(document_type, user=None) -> TallyEligibility:
     reason_tuple = tuple(reasons)
     if reason_tuple:
         mode = None
-    elif any(field.field_template.field_type != FieldTemplate.FieldType.NUMBER for field in supported_fields):
-        mode = TallyMode.FORM
-    elif supported_fields:
+    elif number_fields:
         mode = TallyMode.NUMBER
     else:
         mode = TallyMode.DIRECT
@@ -244,7 +196,7 @@ def evaluate_tally_eligibility(document_type, user=None) -> TallyEligibility:
         document_type=document_type,
         eligible=not reason_tuple,
         mode=mode,
-        required_fields=supported_fields,
+        required_number_fields=number_fields,
         reasons=reason_tuple,
     )
 
@@ -413,8 +365,7 @@ def build_tally_summary(facility, user, *, context: TallyLiveContext | None = No
         {
             "document_type": eligibility.document_type,
             "count": counts.get(eligibility.document_type.pk, 0),
-            "requires_form_input": eligibility.mode is not TallyMode.DIRECT,
-            "direct_choice": eligibility.direct_choice,
+            "requires_number_input": eligibility.mode is TallyMode.NUMBER,
             "idempotency_key": new_tally_idempotency_key(),
         }
         for eligibility in eligibilities

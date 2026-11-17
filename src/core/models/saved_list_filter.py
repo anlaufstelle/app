@@ -22,7 +22,6 @@ class SavedListFilter(models.Model):
     facility = models.ForeignKey("core.Facility", on_delete=models.CASCADE, related_name="saved_list_filters")
     list_kind = models.CharField(max_length=20, choices=ListKind.choices)
     is_view = models.BooleanField(default=False)
-    is_default = models.BooleanField(default=False, db_default=False)
     name_encrypted = models.JSONField()
     definition_encrypted = models.JSONField()
     revision = models.PositiveIntegerField(default=1)
@@ -32,16 +31,6 @@ class SavedListFilter(models.Model):
     class Meta:
         ordering = ["created_at", "pk"]
         indexes = [models.Index(fields=["facility", "owner", "list_kind"], name="saved_filter_owner_list")]
-        constraints = [
-            models.UniqueConstraint(
-                fields=["facility", "owner", "list_kind"],
-                condition=models.Q(is_default=True),
-                name="saved_filter_one_default",
-            ),
-            models.CheckConstraint(
-                condition=models.Q(is_default=False) | models.Q(is_view=True), name="saved_default_is_view"
-            ),
-        ]
 
     def __str__(self):
         return f"SavedListFilter {self.pk}"

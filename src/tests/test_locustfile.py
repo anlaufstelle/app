@@ -337,13 +337,7 @@ def test_benchmark_measure_only_skips_setup_and_restores_scope(
             benchmark.main(["--measure-only"] if measure_only else [])
         result = json.loads(capsys.readouterr().out)
         assert prepared == ([] if measure_only else [True])
-        assert len(result["measurements"]) == 27
-        assert {row["scenario"] for row in result["measurements"]} >= {
-            "contacts_exclude_option",
-            "contacts_exclude_type",
-            "persons_without_contact",
-            "cases_without_contact",
-        }
+        assert len(result["measurements"]) == 23
         assert requested[::21] == planned
         assert {row["scenario"] for row in result["measurements"][-6:]} == {
             "contacts_order_time",

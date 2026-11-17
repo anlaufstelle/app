@@ -7,17 +7,15 @@ from urllib.parse import parse_qs, urlencode, urlsplit, urlunsplit
 from uuid import UUID
 
 from django.contrib import messages
-from django.contrib.auth import get_user_model
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
-from django.db.models import F
 from django.http import Http404, HttpResponse, HttpResponseRedirect
 from django.urls import reverse
 from django.utils.translation import gettext as _
 
 from core.models import Case, Client, DocumentType, FieldTemplate, SavedListFilter
 from core.services.events.list_filters import PERIOD_PRESETS
-from core.services.field_filters import _values, filterable_fields
+from core.services.field_filters import filterable_fields
 from core.services.file_vault.encryption import encrypt_field, safe_decrypt
 
 
@@ -123,29 +121,7 @@ def make_definition(kind, params, facility, user):
     if params.get("q", "").strip():
         raise ValidationError(_("Entfernen Sie die Freitextsuche, bevor Sie den Filter speichern."))
     state = _relative_params(resolve_list_filter_state(kind, params, facility, user))
-    filter_keys = {"stage", "age", "status", "field_type", "is_active", "doc_type", "e.doc_type", "e.not"}
-    filter_keys.update(
-        key
-        for key in params
-        if key.startswith(("f.", "e.f.")) and key not in ("f.doc_type_origin", "e.f.doc_type_origin")
-    )
-    marker = params.get("f.doc_type_origin")
-    if (
-        kind in ("clients", "cases")
-        and marker
-        and marker == params.get("doc_type")
-        and "doc_type" not in state
-        and resolve_list_filter_state(kind, {"doc_type": marker}, facility, user).get("doc_type") == marker
-    ):
-        filter_keys.discard("doc_type")
-    if any(any(_values(params, key)) and key not in state for key in filter_keys):
-        raise ValidationError(_("Dieser Filter muss angepasst werden."))
-    if any(
-        key.startswith(("f.", "e.f."))
-        and key.endswith(".not")
-        and set(_values(params, key)) - {""} != set(_values(state, key))
-        for key in params
-    ):
+    if any(params.get(key) and key not in state for key in ("stage", "age", "status", "field_type", "is_active")):
         raise ValidationError(_("Dieser Filter muss angepasst werden."))
     fields = []
     for prefix, available in _field_blocks(state, facility, user):
@@ -182,19 +158,7 @@ def restore_definition(definition, kind, facility, user, *, today=None):
     ):
         return {}, False
     params = definition["params"].copy()
-    if any(
-        not isinstance(key, str)
-        or (
-            not isinstance(value, str)
-            and not (
-                kind == "events"
-                and key in ("doc_type.not", "created_by.not")
-                and isinstance(value, list)
-                and all(isinstance(item, str) for item in value)
-            )
-        )
-        for key, value in params.items()
-    ):
+    if any(not isinstance(key, str) or not isinstance(value, str) for key, value in params.items()):
         return {}, False
     if "q" in params or any(key.startswith(("f.", "e.f.")) for key in params):
         return {}, False
@@ -220,7 +184,7 @@ def restore_definition(definition, kind, facility, user, *, today=None):
             continue
         seen.add(identity)
         for suffix, value in entry["conditions"].items():
-            if suffix not in ("", ".min", ".max", ".from", ".to", ".not") or not (
+            if suffix not in ("", ".min", ".max", ".from", ".to") or not (
                 isinstance(value, str) or isinstance(value, list) and all(isinstance(item, str) for item in value)
             ):
                 valid = False
@@ -239,19 +203,11 @@ def restore_definition(definition, kind, facility, user, *, today=None):
 
 def mutate_saved_filter(facility, user, kind, operation, *, pk=None, revision=None, name=None, definition=None):
     _check_access(facility, user, kind)
-    default_action = operation in ("set_default", "unset_default")
-    if operation not in ("create", "overwrite", "rename", "copy", "delete", "set_default", "unset_default"):
+    if operation not in ("create", "overwrite", "rename", "copy", "delete"):
         raise ValidationError(_("Ungültige Aktion."))
-    if (
-        operation != "delete"
-        and not default_action
-        and (not isinstance(name, str) or not name.strip() or len(name.strip()) > 120)
-    ):
+    if operation != "delete" and (not isinstance(name, str) or not name.strip() or len(name.strip()) > 120):
         raise ValidationError(_("Geben Sie einen Namen mit höchstens 120 Zeichen ein."))
     with transaction.atomic():
-        if default_action:
-            # Serialize the first default too, without blocking concurrent FK references to the owner.
-            get_user_model().objects.select_for_update(no_key=True).get(pk=user.pk)
         saved = None
         if operation != "create":
             saved = read_saved_filter(facility, user, kind, pk)
@@ -260,22 +216,6 @@ def mutate_saved_filter(facility, user, kind, operation, *, pk=None, revision=No
                 raise Http404
             if saved.revision != revision:
                 raise SavedFilterConflictError
-        if default_action:
-            if not saved.is_view or (
-                operation == "set_default" and not restore_saved_definition(saved, kind, facility, user)[1]
-            ):
-                raise ValidationError(_("Diese Ansicht muss angepasst werden."))
-            is_default = operation == "set_default"
-            if saved.is_default == is_default:
-                return saved
-            if operation == "set_default":
-                personal_filters(facility, user, kind).filter(is_default=True).exclude(pk=saved.pk).update(
-                    is_default=False, revision=F("revision") + 1
-                )
-            saved.is_default = is_default
-            saved.revision += 1
-            saved.save(update_fields=["is_default", "revision", "updated_at"])
-            return saved
         if operation == "copy":
             definition = decode_definition(saved)
         is_view = isinstance(definition, dict) and definition.get("version") == 2
@@ -310,23 +250,13 @@ def list_url(kind, filters=None, *, saved=None, revision=None):
     params = dict(filters or {})
     if saved:
         params.update(saved=str(saved), saved_revision=str(revision))
-    if not params:
-        params["no_default"] = "1"
     return url + ("?" + urlencode(params, doseq=True) if params else "")
 
 
-def saved_filter_guard(request, kind, *, load_default=False):
+def saved_filter_guard(request, kind):
     """Call before any list query; stale saved queries must never broaden."""
     identifier = request.GET.get("saved") or request.GET.get("adjust_saved")
     if not identifier:
-        if load_default and not request.GET:
-            request.personal_saved_filters = list(personal_filters(request.current_facility, request.user, kind))
-            saved = next((item for item in request.personal_saved_filters if item.is_default), None)
-            if saved:
-                destination = reverse("core:saved_filter_load", kwargs={"list_kind": kind, "pk": saved.pk})
-                if request.headers.get("HX-Request") == "true":
-                    return HttpResponse(headers={"HX-Redirect": destination, "Cache-Control": "private, no-store"})
-                return HttpResponseRedirect(destination)
         return None
     saved = read_saved_filter(request.current_facility, request.user, kind, identifier)
     changed = saved.is_view and request.GET.get("saved_revision", str(saved.revision)) != str(saved.revision)
@@ -387,15 +317,12 @@ def saved_filter_context(request, kind, filters):
     query = urlencode(params, doseq=True)
     create_url = reverse("core:saved_filter_create", kwargs={"list_kind": kind}) + ("?" + query if query else "")
     revision = request.GET.get("saved_revision", str(selected.revision) if selected else "")
-    personal = getattr(request, "personal_saved_filters", None)
-    if personal is None:
-        personal = personal_filters(facility, user, kind)
     ui = {
         "kind": kind,
         "view_create_url": create_url + ("&" if "?" in create_url else "?") + "definition_kind=view",
         "choices": [
-            {"id": item.pk, "name": saved_filter_name(item), "is_view": item.is_view, "is_default": item.is_default}
-            for item in personal
+            {"id": item.pk, "name": saved_filter_name(item), "is_view": item.is_view}
+            for item in personal_filters(facility, user, kind)
         ],
         "selected": selected,
         "name": saved_filter_name(selected) if selected else "",
@@ -404,7 +331,7 @@ def saved_filter_context(request, kind, filters):
         "create_url": create_url,
         "selection_key": selection_key,
         "manage_url": reverse("core:saved_filter_manage", kwargs={"list_kind": kind}) + ("?" + query if query else ""),
-        "reset_url": list_url(kind, {"no_default": "1"}),
+        "reset_url": list_url(kind),
     }
     if selected:
         ui["edit_url"] = (
@@ -418,26 +345,20 @@ def saved_filter_context(request, kind, filters):
 def preserve_saved_selection(request, params):
     """Use for pagination and chip URLs; GET controls include the same pair."""
     result = dict(params)
-    if (
-        request.GET.get("no_default") == "1"
-        or not result
-        and not (request.GET.get("saved") or request.GET.get("adjust_saved"))
-    ):
-        result["no_default"] = "1"
     selection_key = "adjust_saved" if request.GET.get("adjust_saved") else "saved"
     if request.GET.get(selection_key):
         result[selection_key] = request.GET[selection_key]
-        if "saved_revision" in request.GET:
-            result["saved_revision"] = request.GET["saved_revision"]
+        result["saved_revision"] = request.GET.get("saved_revision", "")
     return result
 
 
 def preserve_saved_filter_chips(request, chips, *, url_key="remove_url"):
     """Keep the selected definition in URLs without altering audited filter state."""
-    for chip in chips:
-        url = urlsplit(chip[url_key])
-        params = preserve_saved_selection(request, parse_qs(url.query, keep_blank_values=True))
-        chip[url_key] = urlunsplit(url._replace(query=urlencode(params, doseq=True)))
+    if request.GET.get("saved") or request.GET.get("adjust_saved"):
+        for chip in chips:
+            url = urlsplit(chip[url_key])
+            params = preserve_saved_selection(request, parse_qs(url.query, keep_blank_values=True))
+            chip[url_key] = urlunsplit(url._replace(query=urlencode(params, doseq=True)))
     return chips
 
 
@@ -502,8 +423,9 @@ def make_view_definition(kind, params, facility, user, columns):
     from core.services.list_ordering import resolve_ordering
 
     filters = make_definition(kind, params, facility, user)
-    _restored, valid = restore_definition(filters, kind, facility, user)
-    if not valid:
+    restored, valid = restore_definition(filters, kind, facility, user)
+    sensitive_keys = {key for key in params if key.startswith(("f.", "e.f.")) or key in ("doc_type", "e.doc_type")}
+    if not valid or any(params.get(key) and key not in restored for key in sensitive_keys):
         raise ValidationError(_("Dieser Filter muss angepasst werden."))
     if (
         not isinstance(columns, list)

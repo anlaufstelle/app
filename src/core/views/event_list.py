@@ -8,7 +8,6 @@ from django.views import View
 from core.services.events.list_filters import (
     event_list_active_filters,
     event_list_day_groups,
-    event_list_exclusion_controls,
     event_list_options,
     event_list_page_contents,
     event_list_period_segments,
@@ -36,7 +35,7 @@ class EventListView(AssistantOrAboveRequiredMixin, PaginatedListMixin, HTMXParti
     partial_template_name = "core/events/partials/table.html"
 
     def get(self, request):
-        if response := saved_filter_guard(request, "events", load_default=True):
+        if response := saved_filter_guard(request, "events"):
             return response
         facility = request.current_facility
         column_config = column_configuration(request, "events")
@@ -84,11 +83,10 @@ class EventListView(AssistantOrAboveRequiredMixin, PaginatedListMixin, HTMXParti
                 ),
                 "selected_document_type": document_type,
                 "field_controls": field_filter_controls(fields, filters),
-                "fixed_exclusions": event_list_exclusion_controls(filters, options),
                 "can_filter_active_bans": can_filter_active_bans(facility, request.user, document_type),
                 "active_filters": active_filters,
                 "active_filter_count": len(active_filters),
-                "clear_filters_url": base_url + "?no_default=1",
+                "clear_filters_url": base_url,
                 "period_segments": period_segments,
                 "period_extra": period_extra,
                 "filter_form_oob": self.is_htmx(),

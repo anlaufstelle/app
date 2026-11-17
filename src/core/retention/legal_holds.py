@@ -700,14 +700,6 @@ def has_active_hold(facility, target_type, target_id):
     )
 
 
-def event_has_active_hold(event: Event, *, client_id, case_id) -> bool:
-    return any(
-        has_active_hold(event.facility_id, target_type, target_id)
-        for target_type, target_id in (("Event", event.pk), ("Client", client_id), ("Case", case_id))
-        if target_id is not None
-    )
-
-
 def _active_hold_ids(queryset, target_type):
     """Das Aktiv-Praedikat — die EINE Stelle, an der es steht.
 
@@ -718,7 +710,7 @@ def _active_hold_ids(queryset, target_type):
     wiederholen — eine zweite Kopie liefe auseinander, wie #1756 es fuer die
     Anonymisierungs-Einstiege gezeigt hat.
     """
-    return (
+    return set(
         queryset.filter(target_type=target_type, dismissed_at__isnull=True)
         .exclude(expires_at__lt=timezone.localdate())
         .values_list("target_id", flat=True)
@@ -727,7 +719,7 @@ def _active_hold_ids(queryset, target_type):
 
 def get_active_hold_target_ids(facility, target_type="Event"):
     """Return set of target_ids with active legal holds for a facility."""
-    return set(_active_hold_ids(LegalHold.objects.filter(facility=facility), target_type))
+    return _active_hold_ids(LegalHold.objects.filter(facility=facility), target_type)
 
 
 def get_active_hold_target_ids_for_facilities(facility_ids, target_type="Event"):
@@ -739,7 +731,7 @@ def get_active_hold_target_ids_for_facilities(facility_ids, target_type="Event")
     """
     if not facility_ids:
         return set()
-    return set(_active_hold_ids(LegalHold.objects.filter(facility_id__in=facility_ids), target_type))
+    return _active_hold_ids(LegalHold.objects.filter(facility_id__in=facility_ids), target_type)
 
 
 def exclude_clients_with_active_holds(queryset, facility):
@@ -814,19 +806,11 @@ def exclude_cases_with_active_holds(queryset, facility):
     Retention-Lauf holt die Tilgung nach, sobald der Hold aufgehoben oder
     abgelaufen ist.
     """
-    holds = LegalHold.objects.filter(facility=facility)
     return (
-        queryset.exclude(pk__in=_active_hold_ids(holds, "Case"))
-        .exclude(events__pk__in=_active_hold_ids(holds, "Event"))
-        .exclude(client_id__in=_active_hold_ids(holds, "Client"))
+        queryset.exclude(pk__in=get_active_hold_target_ids(facility, "Case"))
+        .exclude(events__pk__in=get_active_hold_target_ids(facility, "Event"))
+        .exclude(client_id__in=get_active_hold_target_ids(facility, "Client"))
     )
-
-
-def active_hold_case_ids(facility, cases):
-    """Return the effective holds for cases already paginated for the list."""
-    page_cases = Case.objects.for_facility(facility).filter(pk__in=[case.pk for case in cases])
-    without_hold = exclude_cases_with_active_holds(page_cases, facility)
-    return set(page_cases.exclude(pk__in=without_hold).values_list("pk", flat=True))
 
 
 def case_has_active_hold(case):

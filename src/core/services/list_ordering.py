@@ -266,10 +266,8 @@ def ordering_context(request, kind, columns=None, *, page_rows=None):
             ("descending" if value.startswith("-") else "ascending") if value.removeprefix("-") == key else "none"
         )
         if column["sortable"]:
-            # Header cycle: ascending, descending, back to the default order.
-            following = {key: "-" + key, "-" + key: ""}.get(value, key)
             column["sort_url"] = "?" + urlencode(
-                {**dict(params.lists()), **({"sort": following} if following else {})}, doseq=True
+                {**dict(params.lists()), "sort": "-" + key if value == key else key}, doseq=True
             )
             options.extend(
                 [

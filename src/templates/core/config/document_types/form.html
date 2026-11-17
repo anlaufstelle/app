@@ -105,9 +105,9 @@
             {% include "components/_form_field.html" with field=form.sort_order %}
             {% include "components/_form_field.html" with field=form.is_active %}
             {% trans "Macht diesen Ereignistyp für die schnelle anonyme Zählung verfügbar, wenn er die Voraussetzungen erfüllt." as help_tally_enabled_inline %}
-            {% trans "Die Strichliste bietet aktive, freigegebene Ereignistypen ohne Mindest-Kontaktstufe an, wenn die Rolle den Typ und alle Pflichtfelder sehen darf. Sie erfasst Zahlen, Einfachauswahl und Ja/Nein als Pflichtfelder ohne Bedingung. Ein Pflichtfeld anderen Typs oder eine Einfachauswahl ohne aktive Optionen schließt den Typ aus. Ohne Pflichtfelder zählt +1 direkt. Bei genau einem Ja/Nein-Pflichtfeld oder einer Einfachauswahl mit bis zu drei aktiven Optionen zählt ein Tipp auf den Wert. Längere Auswahllisten und mehrere Pflichtangaben erfasst das Kurzformular." as help_tally_enabled_effect %}
+            {% trans "Der Typ erscheint nur, wenn er aktiv und freigegeben ist, für Ereignisse gilt, keine Mindest-Kontaktstufe hat und die Rolle ihn sowie alle Pflichtfelder sehen darf. Ohne Pflichtfelder zählt +1 direkt einen anonymen Kontakt; sind alle Pflichtfelder Zahlenfelder ohne Bedingung, öffnet +1 eine kompakte Werteingabe. Ein Pflichtfeld anderen Typs oder mit Bedingung schließt den Typ aus. Neue Typen sind nicht freigegeben." as help_tally_enabled_effect %}
             {% trans "Jederzeit änderbar. Die Freigabe hebt keine Sichtbarkeitsregeln auf: Ein Typ erscheint nur für Rollen, die ihn und alle seine Pflichtfelder sehen dürfen." as help_tally_enabled_change %}
-            {% trans "Ein Tipp auf „Telefon“ zählt einen anonymen Kurzkontakt und speichert den gewählten Kontaktweg." as help_tally_enabled_example %}
+            {% trans "Ein Typ „Kurzkontakt“ ohne Pflichtfelder: Jeder Tipp auf +1 in der Strichliste hält einen anonymen Kontakt fest." as help_tally_enabled_example %}
             {% include "components/_form_field.html" with field=form.tally_enabled inline_help=help_tally_enabled_inline deep_help_effect=help_tally_enabled_effect deep_help_change=help_tally_enabled_change deep_help_example=help_tally_enabled_example %}
             {% if is_edit %}
             <p class="text-[12px] text-ink-muted">{% trans "Der Systemtyp und der Entitätstyp sind nach dem Anlegen unveränderbar." %}</p>

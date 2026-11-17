@@ -22,9 +22,8 @@ from django_ratelimit import UNSAFE
 
 from core.constants import RATELIMIT_MUTATION
 from core.forms.events import DynamicEventDataForm, EventMetaForm
-from core.forms.tally import TallyDataForm
+from core.forms.tally import TallyNumberDataForm
 from core.models import Client, DocumentType, Event
-from core.retention.legal_holds import event_has_active_hold
 from core.services.attachments import (
     quota_backstop_audit_boundary,
     stage_uploads,
@@ -42,7 +41,6 @@ from core.services.dashboard import (
     get_templates_for_document_type,
     list_templates_for_user,
 )
-from core.services.dynamic_protection import lock_dynamic_protection
 from core.services.events import (
     TALLY_IDEMPOTENCY_SCOPE,
     TALLY_UNDO_SECONDS,
@@ -76,7 +74,6 @@ from core.services.events import (
 )
 from core.services.events.crud import event_form_state_token
 from core.services.events.fields import file_marker_slugs, stage_index
-from core.services.events.tally import TALLY_FIELD_PREFIX
 from core.services.events.update_workflow import EventUpdateInput, removal_actions, update_event_with_attachments
 from core.services.scoping import get_scoped_object
 from core.services.zeitstrom_filters import zeitstrom_filter_state
@@ -722,9 +719,9 @@ class EventFieldsPartialView(AssistantOrAboveRequiredMixin, View):
 class TallyIncrementView(AssistantOrAboveRequiredMixin, View):
     """Strichlisten-Erfassung anonymer Massenkontakte (Refs #1349/#1906).
 
-    Typen ohne Pflichtfelder bleiben ein direkter ``+1``-POST. GET liefert
-    das kompakte Formular. POST legt mit den validierten Werten genau ein
-    Ereignis über ``create_event`` an.
+    Typen ohne Pflichtfelder bleiben ein direkter ``+1``-POST. Bestehen alle
+    Pflichtfelder aus Zahlen, liefert GET das kompakte Inline-Formular und POST
+    legt mit dessen bereinigten Werten genau ein Event über ``create_event`` an.
     Audit, EventHistory und Activity-Log greifen damit unverändert pro Kontakt.
     """
 
@@ -888,10 +885,8 @@ class TallyIncrementView(AssistantOrAboveRequiredMixin, View):
             response.content += render_to_string(
                 "core/zeitstrom/partials/tally_undo_slot_oob.html", context, request=request
             ).encode()
-        if context["row"].get("requires_form_input") and (
-            not context["row"].get("direct_choice") or request.headers.get("HX-Target") == "tally-number-form-slot"
-        ):
-            # Close the completed form without touching a dialog for another tile.
+        if context["row"].get("requires_number_input"):
+            # The number form lives in a panel-level slot; close it with the save.
             response.content += render_to_string(
                 "core/zeitstrom/partials/tally_number_slot_oob.html", request=request
             ).encode()
@@ -931,7 +926,7 @@ class TallyIncrementView(AssistantOrAboveRequiredMixin, View):
             if message is not None:
                 return self._document_type_error_response(request, message, request.GET)
             doc_type = eligibility.document_type
-            if not eligibility.required_fields:
+            if not eligibility.required_number_fields:
                 return self._document_type_error_response(
                     request, str(_("Dieser Dokumentationstyp benötigt keine Wert-Eingabe.")), request.GET
                 )
@@ -976,7 +971,7 @@ class TallyIncrementView(AssistantOrAboveRequiredMixin, View):
         if message is not None:
             return self._document_type_error_response(request, message, request.GET)
         doc_type = eligibility.document_type
-        required_fields = eligibility.required_fields
+        required_fields = eligibility.required_number_fields
         if not required_fields:
             return self._document_type_error_response(
                 request, str(_("Dieser Dokumentationstyp benötigt keine Wert-Eingabe.")), request.GET
@@ -986,7 +981,7 @@ class TallyIncrementView(AssistantOrAboveRequiredMixin, View):
 
         context = {
             "document_type": doc_type,
-            "tally_form": TallyDataForm(eligibility=eligibility),
+            "tally_form": TallyNumberDataForm(eligibility=eligibility),
             "idempotency_key": idempotency_key or new_tally_idempotency_key(),
             "tally_filter_state": self._filter_state(request.GET, live_context, request_is_live=True),
             "tally_context": self._tally_context_values(live_context),
@@ -1003,7 +998,6 @@ class TallyIncrementView(AssistantOrAboveRequiredMixin, View):
             return render(request, "core/zeitstrom/partials/tally_inline_form.html", context)
         return self._full_form_response(request, context)
 
-    @transaction.atomic
     def post(self, request):
         facility = request.current_facility
         live_context = current_tally_context(facility)
@@ -1060,22 +1054,18 @@ class TallyIncrementView(AssistantOrAboveRequiredMixin, View):
             return self._document_type_error_response(
                 request, str(_("Anonyme Kontakte im aktuellen Zeitfenster")), request.POST
             )
-        # Keep the accepted choices and field permissions stable through the write.
-        lock_dynamic_protection(facility.pk)
         eligibility, message = self._resolve_document_type(request, request.POST)
         if message is not None:
             return self._document_type_error_response(request, message, request.POST)
         doc_type = eligibility.document_type
-        required_fields = eligibility.required_fields
+        required_fields = eligibility.required_number_fields
 
         data_json = {}
-        if required_fields or any(name.startswith(f"{TALLY_FIELD_PREFIX}-") for name in request.POST):
-            tally_form = TallyDataForm(request.POST, eligibility=eligibility)
+        if required_fields:
+            tally_form = TallyNumberDataForm(request.POST, eligibility=eligibility)
             if not tally_form.is_valid():
                 if _wants_raw_json_response(request):
                     return _invalid_form_response(tally_form)
-                if not required_fields:
-                    return self._document_type_error_response(request, tally_form.non_field_errors()[0], request.POST)
                 context = {
                     "document_type": doc_type,
                     "tally_form": tally_form,
@@ -1092,11 +1082,7 @@ class TallyIncrementView(AssistantOrAboveRequiredMixin, View):
                     tally_context=context["tally_context"],
                 )
                 if request.headers.get("HX-Request"):
-                    response = render(request, "core/zeitstrom/partials/tally_inline_form.html", context)
-                    if request.headers.get("HX-Target") == f"tally-row-{doc_type.pk}":
-                        response["HX-Retarget"] = "#tally-number-form-slot"
-                        response["HX-Reswap"] = "innerHTML"
-                    return response
+                    return render(request, "core/zeitstrom/partials/tally_inline_form.html", context)
                 return self._full_form_response(request, context)
             data_json = tally_form.cleaned_data
 
@@ -1129,14 +1115,12 @@ class TallyIncrementView(AssistantOrAboveRequiredMixin, View):
                     )
             raise
 
-        transaction.on_commit(
-            lambda: remember_idempotent_result(
-                TALLY_IDEMPOTENCY_SCOPE,
-                request.user.pk,
-                idempotency_key,
-                event.pk,
-                payload_hash=payload_hash,
-            ),
+        remember_idempotent_result(
+            TALLY_IDEMPOTENCY_SCOPE,
+            request.user.pk,
+            idempotency_key,
+            event.pk,
+            payload_hash=payload_hash,
         )
         return self._success_response(
             request,
@@ -1210,7 +1194,6 @@ class EventDetailView(AssistantOrAboveRequiredMixin, View):
             select_related=("document_type", "client", "created_by", "case"),
         )
         context = build_event_detail_context(event, request.user)
-        context["active_legal_hold"] = event_has_active_hold(event, client_id=event.client_id, case_id=event.case_id)
         return render(request, "core/events/detail.html", context)
 
 
@@ -1292,7 +1275,6 @@ class EventUpdateView(AssistantOrAboveRequiredMixin, View):
             initial_data=initial_data,
             facility=request.current_facility,
             apply_defaults=False,
-            allow_tally_answers=event.created_via == Event.CreatedVia.TALLY,
             # E17 (Refs #1057): Marker werden von decrypt_event_text_data gestrippt —
             # die FILE-Slugs mit bestehendem Anhang separat durchreichen, damit ein
             # vorhandener Anhang beim Bearbeiten als „gefüllt" zählt.
@@ -1330,7 +1312,6 @@ class EventUpdateView(AssistantOrAboveRequiredMixin, View):
             initial_data=existing_data,
             facility=facility,
             apply_defaults=False,
-            allow_tally_answers=event.created_via == Event.CreatedVia.TALLY,
             # E17 (Refs #1057): bestehende FILE-Anhänge zählen bei der
             # Hidden-Required-Prüfung als „gefüllt" (Marker aus data_json).
             existing_file_slugs=file_marker_slugs(event.data_json),
@@ -1414,7 +1395,6 @@ class EventUpdateView(AssistantOrAboveRequiredMixin, View):
                         initial_data=decrypt_event_text_data(current),
                         facility=facility,
                         apply_defaults=False,
-                        allow_tally_answers=current.created_via == Event.CreatedVia.TALLY,
                         existing_file_slugs=file_marker_slugs(current.data_json),
                     )
                     remove_restricted_fields(request.user, current.document_type, current_data_form)

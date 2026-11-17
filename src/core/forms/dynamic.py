@@ -495,8 +495,6 @@ class DynamicDataForm(forms.Form):
 
         Gilt gleichermaßen für benannte Gruppen UND den ``group=None``-Block der
         ungruppierten Felder — beide teilen dasselbe Karten-Markup.
-
-        ``start_open`` öffnet eine eingeklappt konfigurierte Gruppe bei Feldfehlern.
         """
         targets = self.condition_target_slugs
         blocks: list[dict[str, Any]] = []
@@ -508,8 +506,6 @@ class DynamicDataForm(forms.Form):
                     "group": group,
                     "fields": fields,
                     "condition_slugs": ",".join(slugs) if all_targets else "",
-                    "start_open": not (group and group.is_collapsible and group.start_collapsed)
-                    or any(field.errors for field in fields),
                 }
             )
         return blocks

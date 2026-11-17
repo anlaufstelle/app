@@ -74,7 +74,7 @@ class TestTallyNumberEligibility:
         row = _summary_row(build_tally_summary(facility, staff_user), document_type)
 
         assert row is not None
-        assert row["requires_form_input"] is True
+        assert row["requires_number_input"] is True
 
     def test_summary_marks_direct_type_without_required_fields(self, facility, staff_user):
         document_type = DocumentType.objects.create(
@@ -86,7 +86,7 @@ class TestTallyNumberEligibility:
         row = _summary_row(build_tally_summary(facility, staff_user), document_type)
 
         assert row is not None
-        assert row["requires_form_input"] is False
+        assert row["requires_number_input"] is False
 
     def test_summary_excludes_mixed_required_fields(self, facility, staff_user):
         document_type, _ausgabe, _rueckgabe = _number_tally_type(facility)
@@ -119,7 +119,7 @@ class TestTallyNumberEligibility:
         assert _summary_row(build_tally_summary(facility, staff_user), document_type) is None
         lead_row = _summary_row(build_tally_summary(facility, lead_user), document_type)
         assert lead_row is not None
-        assert lead_row["requires_form_input"] is True
+        assert lead_row["requires_number_input"] is True
 
 
 @pytest.mark.django_db

@@ -75,7 +75,7 @@ _SENSITIVITIES: frozenset[str] = frozenset(DocumentType.Sensitivity.values)
 # DocumentType.sensitivity nicht — daher zwei Mengen.
 _TEMPLATE_SENSITIVITIES: frozenset[str] = _SENSITIVITIES | {""}
 _SYSTEM_TYPES: frozenset[str] = frozenset(DocumentType.SystemType.values)
-_ENTITY_TYPES: frozenset[str] = frozenset(DocumentType.EntityType.values) - {DocumentType.EntityType.KNOWLEDGE}
+_ENTITY_TYPES: frozenset[str] = frozenset(DocumentType.EntityType.values)
 _OPERATORS: frozenset[str] = frozenset(FieldCondition.Operator.values)
 _CONTACT_STAGES: frozenset[str] = frozenset(value for value, _label in CONTACT_STAGE_CHOICES)
 # Nur diese Feldtypen tragen Auswahloptionen.
@@ -93,7 +93,6 @@ _FIELD_TEMPLATE_KEYS = frozenset(
         "is_required",
         "is_encrypted",
         "show_in_read_views",
-        "show_as_badge",
         "is_searchable",
         "is_filterable",
         "sensitivity",
@@ -163,7 +162,7 @@ _DOCUMENT_TYPE_KEYS = frozenset(
         "conditions",
     }
 )
-_GROUP_KEYS = frozenset({"slug", "name", "sort_order", "is_collapsible", "start_collapsed"})
+_GROUP_KEYS = frozenset({"slug", "name", "sort_order", "is_collapsible"})
 _FIELD_REF_KEYS = frozenset({"template_slug", "group_slug", "sort_order"})
 _CONDITION_KEYS = frozenset({"target", "depends_on", "operator", "value", "group_index"})
 
@@ -245,7 +244,6 @@ class FieldTemplateDef:
     is_required: bool = False
     is_encrypted: bool = False
     show_in_read_views: bool | _KeyMissing = KEY_MISSING
-    show_as_badge: bool | _KeyMissing = KEY_MISSING
     is_searchable: bool | _KeyMissing = KEY_MISSING
     is_filterable: bool | _KeyMissing = KEY_MISSING
     sensitivity: str = ""
@@ -268,7 +266,6 @@ class GroupDef:
     name: str
     sort_order: int = 0
     is_collapsible: bool = False
-    start_collapsed: bool | None = None
 
 
 @dataclass(frozen=True)
@@ -746,7 +743,6 @@ def _parse_field_template(raw: Any, path: str, errors: Errors) -> FieldTemplateD
         show_in_read_views=_bool_value(data, "show_in_read_views", path, errors)
         if "show_in_read_views" in data
         else KEY_MISSING,
-        show_as_badge=_bool_value(data, "show_as_badge", path, errors) if "show_as_badge" in data else KEY_MISSING,
         is_searchable=_bool_value(data, "is_searchable", path, errors) if "is_searchable" in data else KEY_MISSING,
         is_filterable=_bool_value(data, "is_filterable", path, errors) if "is_filterable" in data else KEY_MISSING,
         sensitivity=sensitivity,
@@ -767,12 +763,9 @@ def _parse_group(raw: Any, path: str, errors: Errors) -> GroupDef | None:
     name = _required_name(data, "name", path, errors)
     sort_order = _int_value(data, "sort_order", path, errors)
     is_collapsible = _bool_value(data, "is_collapsible", path, errors)
-    start_collapsed = _bool_value(data, "start_collapsed", path, errors) if "start_collapsed" in data else None
     if slug is None:
         return None
-    return GroupDef(
-        slug=slug, name=name, sort_order=sort_order, is_collapsible=is_collapsible, start_collapsed=start_collapsed
-    )
+    return GroupDef(slug=slug, name=name, sort_order=sort_order, is_collapsible=is_collapsible)
 
 
 def _parse_field_ref(raw: Any, path: str, errors: Errors) -> FieldRefDef | None:

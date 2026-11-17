@@ -1,13 +1,12 @@
 {% extends "base.html" %}
-{% load i18n nav_tags static %}
+{% load i18n nav_tags %}
 {% block title %}{% trans "Ansicht anpassen" %} – Anlaufstelle{% endblock %}
-{% block header_search_region %}{% endblock %}
 {% block content %}
 <div class="max-w-3xl space-y-5" hx-history="false">
     {% back_link %}
     <h1 class="text-[22px] font-bold text-ink">{% trans "Ansicht anpassen" %}</h1>
-    {# Refs #2946: the page says whose columns are being edited. #}
-    <p class="text-sm text-ink-soft" data-testid="columns-scope">{% if active_view %}{% trans "Sie bearbeiten die Spalten der geladenen Ansicht. Ihre Standardspalten für diese Liste bleiben unverändert. Dauerhaft wird die Änderung erst mit „Änderungen speichern“ in der Liste." %}{% else %}{% trans "Das sind Ihre Standardspalten für diese Liste. Sie gelten nur für Ihr Konto in dieser Einrichtung, solange keine gespeicherte Ansicht geladen ist. Verknüpfte Angaben zeigen den aktuellen Stand, auch neben älteren Kontakten." %}{% endif %}</p>
+    <p class="text-sm text-ink-soft">{% trans "Die Auswahl gilt nur für Ihr Konto in dieser Einrichtung. Verknüpfte Angaben zeigen den aktuellen Stand, auch neben älteren Kontakten." %}</p>
+    {% if active_view %}<p class="text-sm text-ink-soft">{% trans "Die Spalten werden für die aktive benannte Ansicht übernommen. Speichern Sie anschließend die Ansicht, um sie dauerhaft zu ändern." %}</p>{% endif %}
     <form method="post" class="space-y-5" novalidate>
         {% csrf_token %}
         {% include "core/_form_errors.html" %}
@@ -26,39 +25,27 @@
             {% for column in selected %}
                 <li class="flex flex-wrap items-center gap-2 border-b border-subtle pb-2" data-column-key="{{ column.key }}">
                     <span class="flex-1 min-w-0 break-words text-sm">{{ column.label }}</span>
-                    <button name="operation" value="up:{{ forloop.counter0 }}" class="min-h-11 px-3 py-2 btn-secondary disabled:opacity-50" {% if forloop.first or forloop.counter0 == 1 and selected.0.key == entry_key %}disabled{% endif %} aria-label="{% blocktrans with label=column.label %}{{ label }} nach oben{% endblocktrans %}">{% trans "Nach oben" %}</button>
-                    <button name="operation" value="down:{{ forloop.counter0 }}" class="min-h-11 px-3 py-2 btn-secondary disabled:opacity-50" {% if forloop.last or column.key == entry_key %}disabled{% endif %} aria-label="{% blocktrans with label=column.label %}{{ label }} nach unten{% endblocktrans %}">{% trans "Nach unten" %}</button>
+                    <button name="operation" value="up:{{ forloop.counter0 }}" class="min-h-11 px-3 py-2 btn-secondary disabled:opacity-50" {% if forloop.first %}disabled{% endif %} aria-label="{% blocktrans with label=column.label %}{{ label }} nach oben{% endblocktrans %}">{% trans "Nach oben" %}</button>
+                    <button name="operation" value="down:{{ forloop.counter0 }}" class="min-h-11 px-3 py-2 btn-secondary disabled:opacity-50" {% if forloop.last %}disabled{% endif %} aria-label="{% blocktrans with label=column.label %}{{ label }} nach unten{% endblocktrans %}">{% trans "Nach unten" %}</button>
                     <button name="operation" value="remove:{{ forloop.counter0 }}" class="min-h-11 px-3 py-2 btn-secondary" aria-label="{% blocktrans with label=column.label %}{{ label }} entfernen{% endblocktrans %}">{% trans "Entfernen" %}</button>
                 </li>
             {% empty %}<li class="text-sm text-ink-muted">{% trans "Keine optionalen Angaben gewählt. Der Zugang zum Eintrag und notwendige Hinweise bleiben erhalten." %}</li>{% endfor %}
             </ol>
         </section>
-        <section class="card p-4 space-y-3" aria-labelledby="column-catalogue-title" data-column-catalogue>
+        <section class="card p-4 space-y-3" aria-labelledby="column-catalogue-title">
             <h2 id="column-catalogue-title" class="font-semibold text-ink">{% trans "Angaben hinzufügen" %}</h2>
             <div class="flex flex-wrap items-end gap-2">
                 <div class="flex-1 min-w-0"><label for="column-search" class="block text-sm text-ink-soft mb-1">{% trans "Feldname oder Dokumentationstyp suchen" %}</label><input id="column-search" name="search" value="{{ q }}" type="search" class="w-full min-h-11 px-3 py-2 border border-subtle rounded-md bg-surface text-ink"></div>
                 <button name="operation" value="search" class="min-h-11 px-4 py-2 btn-secondary">{% trans "Suchen" %}</button>
             </div>
-            <p role="status" aria-live="polite" class="text-[13px] text-ink-soft" data-testid="column-catalogue-status"
-               data-catalogue-status data-count-one="{{ catalogue_count_formats.0 }}" data-count-many="{{ catalogue_count_formats.1 }}"
-               data-no-match="{% blocktrans with q='%(q)s' %}Keine verfügbare Angabe passt zu „{{ q }}“.{% endblocktrans %}"
-               data-empty="{% trans 'Alle Angaben sind bereits gewählt.' %}">{% if available_count %}{% blocktrans count n=available_count %}{{ n }} Angabe verfügbar.{% plural %}{{ n }} Angaben verfügbar.{% endblocktrans %}{% elif q %}{% blocktrans %}Keine verfügbare Angabe passt zu „{{ q }}“.{% endblocktrans %}{% else %}{% trans "Alle Angaben sind bereits gewählt." %}{% endif %}</p>
-            {# One "Hinzufügen" per entry instead of a select plus button (#2946). #}
-            {% for group, items in groups %}
-            <div data-catalogue-group {% if group not in visible_groups %}hidden{% endif %}>
-                <h3 class="mb-1 text-[12px] font-bold uppercase tracking-wider text-ink-muted">{{ group }}</h3>
-                <ul>
-                    {% for column in items %}
-                    <li class="flex items-center gap-2 py-1.5 border-b border-subtle-soft" data-catalogue-key="{{ column.key }}" {% if not column.matches_query %}hidden{% endif %}>
-                        <span class="flex-1 min-w-0 break-words text-sm" data-catalogue-label>{{ column.label }}</span>
-                        <button name="operation" value="add:{{ column.key }}" class="min-h-11 px-3 btn-secondary" aria-label="{% blocktrans with label=column.label %}{{ label }} hinzufügen{% endblocktrans %}">{% trans "Hinzufügen" %}</button>
-                    </li>
-                    {% endfor %}
-                </ul>
-            </div>
-            {% endfor %}
+            <label for="id_new_column" class="block text-sm text-ink-soft">{% trans "Angabe wählen" %}</label>
+            <select id="id_new_column" name="new_column" class="w-full min-h-11 px-3 py-2 border border-subtle rounded-md bg-surface text-ink">
+                <option value="">{% trans "Angabe wählen" %}</option>
+                {% for group, items in groups %}{% if items %}<optgroup label="{{ group }}">{% for column in items %}<option value="{{ column.key }}">{{ column.label }}</option>{% endfor %}</optgroup>{% endif %}{% endfor %}
+            </select>
+            {% for error in form.new_column.errors %}<p role="alert" class="text-red-700">{{ error }}</p>{% endfor %}
+            <button name="operation" value="add" class="min-h-11 px-4 py-2 btn-secondary">{% trans "Hinzufügen" %}</button>
         </section>
     </form>
 </div>
 {% endblock %}
-{% block extra_js %}<script src="{% static 'js/list-column-catalogue.js' %}" defer></script>{% endblock %}

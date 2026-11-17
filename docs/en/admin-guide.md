@@ -920,7 +920,7 @@ Field templates have three independent switches, all enabled by default:
 
 No switch grants additional access. A field hidden in read views can still be filterable; this is an explicit configuration choice and allows inference from matches. Encrypted fields may be readable but remain excluded from search indexes and field filters. Configuration changes may invalidate personal filters or turn selected columns into **Unavailable**; stored preferences never extend permissions.
 
-Under **Views › Customize columns**, the field-template overview offers basic properties, these switches, usage counts and a bounded list of readable type names as columns. The choice belongs only to that account and facility. The overview no longer has a search field of its own: the header search field searches field templates by name. See [Using personal list views](user-guide.md#2b-personal-list-views).
+The field-template overview offers **Customize view** for basic properties, these switches, usage counts and a bounded list of readable type names. The choice belongs only to that account and facility. See [Using personal list views](user-guide.md#2b-personal-list-views).
 
 #### Protection display and sensitivity changes
 
@@ -2614,5 +2614,5 @@ Person anonymization clears these dynamic fields as well as related titles and g
 
 <!-- translation-source: docs/admin-guide.md -->
 <!-- translation-version: v0.99.11 -->
-<!-- source-hash: ba780f8e24eae6c18931b15036131c55ff24e856 -->
-<!-- translation-date: 2026-11-18 -->
+<!-- source-hash: ec8d8c5ad39171f305727293f2656fc9fb08c07c -->
+<!-- translation-date: 2026-11-17 -->

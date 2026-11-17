@@ -1,6 +1,7 @@
 {% load i18n %}
-{% comment %}A single action stretches over the tile with ::after. Multiple value
-buttons are separate tap targets. data-tally-pulse flags a freshly counted tile for the
+{% comment %}Tally tile: the whole tile is the tap target. The action button
+stretches over the tile with ::after (stretched target); counter, action badge
+and type name sit inside. data-tally-pulse flags a freshly counted tile for the
 colour pulse in tally-undo.js.{% endcomment %}
 <div id="tally-row-{{ row.document_type.pk }}"
      class="tally-tile relative flex flex-col justify-between gap-1 min-w-0 min-h-[72px] md:min-h-[64px] p-2.5 transition-colors duration-[450ms] active:scale-[0.98] motion-reduce:active:scale-100 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-accent"
@@ -16,8 +17,7 @@ colour pulse in tally-undo.js.{% endcomment %}
           data-pending-aria-singular="{% blocktrans with name=row.document_type.name %}+1 wird für {{ name }} gesendet{% endblocktrans %}"
           data-pending-aria-plural="{% blocktrans with name=row.document_type.name %}+__count__ werden für {{ name }} gesendet{% endblocktrans %}"
           aria-label="{% blocktrans with name=row.document_type.name count counter=row.count %}{{ counter }} Kontakt für {{ name }}{% plural %}{{ counter }} Kontakte für {{ name }}{% endblocktrans %}">{{ row.count }}</span>
-    {% if not row.direct_choice %}{% include "core/zeitstrom/partials/tally_action.html" %}{% endif %}
+    {% include "core/zeitstrom/partials/tally_action.html" %}
     </div>
     <span class="text-[13px] text-ink-soft truncate min-w-0" data-testid="tally-name-{{ row.document_type.pk }}">{{ row.document_type.name }}</span>
-    {% if row.direct_choice %}{% include "core/zeitstrom/partials/tally_action.html" %}{% endif %}
 </div>

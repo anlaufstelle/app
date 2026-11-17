@@ -19,7 +19,7 @@ pytestmark = pytest.mark.e2e
 
 SEARCH = "input[aria-label='Person suchen']"
 HIDDEN_CLIENT = "input[name='client']"
-OPTIONS = "#main-content [role='listbox'] [role='option']"
+OPTIONS = "[role='listbox'] [role='option']"
 DIALOG = "#client-inline-create-modal [role='dialog']"
 
 

@@ -169,7 +169,6 @@ Pflicht sind nur **Identität** und Werte ohne sinnvollen Modell-Default. Alles 
 | `min_value`, `max_value` | ganze Zahl, `null` oder Schlüssel weglassen | *(nicht anfassen)* | Nur bei `field_type: number`; `min_value` darf nicht größer als `max_value` sein. **Tri-State** (#1934), siehe Hinweis unter der Tabelle |
 | `is_required` | Bool | `false` | Pflichtfeld im Formular |
 | `is_encrypted` | Bool | `false` | **Unveränderlich**; bei `file` und `sensitivity: high` erzwungen |
-| `show_as_badge` | Bool oder Schlüssel weglassen | `false` bei Neuanlage | Zeigt Feldwerte in eingeblendeten Spalten der Personen-, Kontakt- und Falllisten als Badge. Ohne Schlüssel gilt die gespeicherte Einstellung weiter. |
 | `sensitivity` | `""`, `normal`, `elevated`, `high` | `""` | `""` = erbt vom Dokumentationstyp; `high` erfordert `is_encrypted: true` |
 | `options` | Liste | *(leer)* | Nur bei `select`/`multi_select`. **Weglassen leert die Liste** |
 | `help_text` | String | `""` | |
@@ -208,7 +207,7 @@ Pflicht sind nur **Identität** und Werte ohne sinnvollen Modell-Default. Alles 
 | `sensitivity` | `normal`, `elevated`, `high` | `normal` | steuert Rollen-Sichtbarkeit |
 | `min_contact_stage` | `identified`, `qualified` oder `null` | `null` | Mindest-Kontaktstufe der Person — **wirkt nur bei `entity_type: event`**. **Pflicht bei `system_type: ban`:** Fehlt die Stufe oder steht dort `null`, lehnt das Schema das Paket mit einem Fehler am Pfad `min_contact_stage` ab, denn ein Hausverbot nennt immer eine Person |
 | `report_key` | Schlüssel (`a-z`, `0-9`, `_`) oder `null` | `null` | Berichtszuordnung des Typs (#1849). **Unveränderlich**, Ausnahme `null → Wert`; `null`/weglassen = keine Angabe |
-| `icon`, `color` | String | `""` | Optionale Metadaten für Pakete und Exporte, derzeit ohne sichtbare Wirkung in der Anwendung |
+| `icon`, `color` | String | `""` | |
 | `sort_order` | Int | `0` | Position des Typs in der Typ-Auswahl |
 | `groups` | Liste | *(leer)* | additiv — siehe unten |
 | `field_refs` | Liste | *(leer)* | additiv — siehe unten |
@@ -226,7 +225,7 @@ Pflicht sind nur **Identität** und Werte ohne sinnvollen Modell-Default. Alles 
 >
 > **`excluded` ist nicht dasselbe wie Weglassen.** Beides hält den Typ aus jedem Bericht heraus; nur `excluded` ist zugleich eine vollständige Aussage. Ein Typ **ohne** Schlüssel erscheint im Vollständigkeitshinweis der Berichte, die alle Ereignisse gegenrechnen („… Dokumentationstypen ohne Berichtszuordnung im Zeitraum") — ein Typ mit `excluded` nicht (#1819). Für Typen, die bewusst nie in einem Bericht auftauchen sollen, ist `excluded` deshalb der richtige Wert; `default.yaml` führt ihn an `notiz` und `hausverbot`. Aber mit Bedacht setzen: `excluded` zählt als **gesetzt** und ist danach unveränderlich (Tabellenzeile oben) — beim Empfänger eines Pakets bleibt dann nur Deaktivieren und Neuanlegen. Ausführlich: [admin-guide.md § 2.5](admin-guide.md#25-dokumentationstypen-konfigurieren).
 
-> **Strichlisten-Opt-in `tally_enabled` (#1637, #1906):** Der Schlüssel akzeptiert nur die YAML-Wahrheitswerte `true` und `false`. Bei einem bestehenden Typ ist sein Fehlen absichtlich nicht gleichbedeutend mit `false`: Das Paket lässt ein in der Konfigurationsoberfläche gepflegtes Opt-in unverändert. Ein explizites `true` oder `false` synchronisiert den Wert dagegen zurück. Die Freigabe allein reicht nicht für die Anzeige: Die Strichliste nimmt nur aktive Ereignis-Typen ohne Mindest-Kontaktstufe; sie erfasst Zahlen, Einfachauswahl und Ja/Nein aus aktiven Pflichtfeldern ohne Bedingungen.
+> **Strichlisten-Opt-in `tally_enabled` (#1637, #1906):** Der Schlüssel akzeptiert nur die YAML-Wahrheitswerte `true` und `false`. Bei einem bestehenden Typ ist sein Fehlen absichtlich nicht gleichbedeutend mit `false`: Das Paket lässt ein in der Konfigurationsoberfläche gepflegtes Opt-in unverändert. Ein explizites `true` oder `false` synchronisiert den Wert dagegen zurück. Die Freigabe allein reicht nicht für die Anzeige: Die Strichliste nimmt nur aktive Ereignis-Typen ohne Mindest-Kontaktstufe; sie kann Pflichtwerte nur dann inline erfassen, wenn **alle** Pflichtfelder Zahlen sind.
 
 > **Entfallene `system_type`-Werte (#1850):** Die sieben reinen Berichtswerte (`contact`, `medical`, `needle_exchange`, `accompaniment`, `counseling`, `referral`, `note`) sind aus dem Enum entfernt. Ein Paket, das einen davon noch mitführt, **bleibt ladbar** — der Wert entfällt ersatzlos, mit einer **Warnung** im Report (dieselbe Linie wie bei `category`: kein Fehler, aber auch kein stiller Wegfall). Ein *unbekannter* Wert bleibt dagegen ein Fehler: Anders als beim `report_key` ist der Werteraum hier eine feste, eingefrorene Liste (RFC #1748) und kein Fremdvokabular. Die Berichtszuordnung, die die sieben Werte trugen, steht im `report_key`; beim Update hat sie eine Datenmigration übernommen. Empfehlung: beim nächsten Pflege-Durchgang aus dem Paket entfernen.
 
@@ -236,7 +235,7 @@ Pflicht sind nur **Identität** und Werte ohne sinnvollen Modell-Default. Alles 
 
 | Abschnitt | Schlüssel | Anmerkung |
 |---|---|---|
-| `groups[]` | `slug` (Pflicht), `name` (Pflicht), `sort_order` (Int, `0`), `is_collapsible` (Bool, `false`), `start_collapsed` (optionaler Bool) | Slug eindeutig **je Dokumentationstyp**. `start_collapsed: true` startet einklappbare Gruppen geschlossen. Fehlt der Schlüssel, behalten vorhandene Gruppen ihre Einstellung und neue Gruppen starten offen. |
+| `groups[]` | `slug` (Pflicht), `name` (Pflicht), `sort_order` (Int, `0`), `is_collapsible` (Bool, `false`) | Slug eindeutig **je Dokumentationstyp** |
 | `field_refs[]` | `template_slug` (Pflicht), `group_slug` (Slug oder weglassen), `sort_order` (Int, `0`) | `template_slug` muss unter `field_templates` stehen, `group_slug` unter `groups` **desselben Typs**; jede Vorlage höchstens einmal je Typ |
 | `conditions[]` | `target` (Pflicht), `depends_on` (Pflicht), `operator` (Pflicht), `value` (JSON-typisiert, Default `null`), `group_index` (Int ≥ 0, `0`) | `target`/`depends_on` sind **Feldvorlagen-Slugs** und müssen in den `field_refs` desselben Typs stehen; `target != depends_on` |
 
@@ -282,18 +281,11 @@ Der Loader ist ein Upsert über den Slug mit Diff: nur bei echter Abweichung wir
 
 ### Was der Loader anfasst — und was nicht
 
-Der Dokumentationstyp „Notiz“ bleibt in den mitgelieferten Paketen für die
-Kontaktdokumentation mit Freitext verfügbar. Neue Einrichtungen starten ohne
-Notiz-Kachel in der Strichliste. Beim erneuten Import bleibt die vorhandene
-Einstellung für die Kachel erhalten. Wer sie ändern möchte, kann das unter
-Verwaltung → Dokumentationstypen → Notiz tun.
-
 | Angabe im Paket | Wirkung |
 |---|---|
 | Wert steht drin | wird geschrieben (auch wenn er per UI geändert wurde — **Rücksync**) |
 | Einzelwert-Schlüssel fehlt (z. B. `icon`, `help_text`, `options`) | Der **Modell-Default** wird geschrieben; das ist **nicht** „unangetastet lassen" |
 | `tally_enabled` fehlt | Ausnahme: Am bestehenden Typ bleibt ein in der Konfigurationsoberfläche gepflegter Wert **unangetastet**; beim Anlegen gilt der Modell-Default `false` |
-| `show_as_badge` fehlt | Die bestehende Einstellung der Feldvorlage gilt weiter. Beim Anlegen gilt `false`. |
 | `min_value`/`max_value` fehlen (#1934) | Ausnahme, je Grenze einzeln: An der bestehenden Vorlage bleibt eine gepflegte Grenze **unangetastet**; `null` löscht sie bewusst; beim Anlegen gilt der Modell-Default `null` (keine Grenze) |
 | `default_value` mit Wert | Wird geschrieben — auch wenn der Default per Oberfläche geändert wurde (**Rücksync**); `--dry-run` zeigt es als `aktualisiert` |
 | `default_value` fehlt | Ausnahme: An der bestehenden Vorlage bleibt ein in der Konfigurationsoberfläche gepflegter Default **unangetastet**; `null` (oder `""`) löscht ihn bewusst; beim Anlegen gilt der Modell-Default `""` (keine Vorbelegung). Der Report führt den erhaltenen Wert unter „Unverändert, weil das Paket den Schlüssel nicht führt“ |

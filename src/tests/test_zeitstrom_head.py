@@ -313,7 +313,7 @@ class TestTallyWindowText:
         row = {
             "document_type": SimpleNamespace(pk="x", name="Kontakt"),
             "count": 2,
-            "requires_form_input": False,
+            "requires_number_input": False,
             "idempotency_key": "k",
             "tally_increment_url": "/t/",
         }

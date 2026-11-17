@@ -31,7 +31,6 @@
   "test_client_export.py": 22.767,
   "test_client_merge.py": 75.895,
   "test_clients_search.py": 16.381,
-  "test_compact_mobile_header.py": 27.034,
   "test_condition_parity.py": 4.372,
   "test_config_template_guards.py": 29.256,
   "test_config_ui.py": 107.413,
@@ -40,7 +39,6 @@
   "test_contacts_navigation.py": 22.54,
   "test_core_flow_reflow.py": 47.994,
   "test_crisis_escalation.py": 12.646,
-  "test_critical_audit_filter.py": 28.206,
   "test_crypto_session.py": 14.19,
   "test_dashboard.py": 17.507,
   "test_dashboard_roles.py": 27.416,
@@ -53,7 +51,6 @@
   "test_dsgvo_package.py": 19.68,
   "test_dst_fold.py": 26.114,
   "test_dynamic_carrier_forms_acceptance.py": 99.108,
-  "test_dynamic_detail_groups.py": 69.248,
   "test_dynamic_field_plaintext_hint.py": 41.619,
   "test_edit_conflicts.py": 63.673,
   "test_edit_upload_errors.py": 33.442,
@@ -69,7 +66,6 @@
   "test_export_statistics.py": 21.06,
   "test_external_report.py": 9.132,
   "test_field_conditions.py": 46.887,
-  "test_field_template_copy.py": 5.866,
   "test_fieldtemplate_default_value.py": 9.344,
   "test_file_vault.py": 31.555,
   "test_filters.py": 46.095,
@@ -107,9 +103,7 @@
   "test_min_contact_stage_anonymous.py": 12.074,
   "test_mobile.py": 60.827,
   "test_mobile_workflows.py": 27.119,
-  "test_native_date_picker.py": 6.443,
   "test_navigation.py": 9.223,
-  "test_negative_contact_filter.py": 28.582,
   "test_offline_android_journeys.py": 46.104,
   "test_offline_announcements_acceptance.py": 17.742,
   "test_offline_apis.py": 14.72,
@@ -194,7 +188,6 @@
     "fallback": {
       "seconds_per_test": 2.9885,
       "test_counts": {
-        "test_knowledge.py": 1,
         "test_passkey_removal_takeover.py": 4,
         "test_quick_exit_geometry.py": 171
       }
@@ -230,20 +223,6 @@
       "scale": 1.0,
       "files": [
         "test_list_field_filters.py"
-      ]
-    },
-    "integration_measurement": {
-      "source": "m61-integration-e2e.xml",
-      "measured_at": "2026-11-20T00:47:18.318984+00:00",
-      "head": "632d02aa384c24e7d06ba89816751a306adcdd72",
-      "scale": 1.0,
-      "files": [
-        "test_compact_mobile_header.py",
-        "test_critical_audit_filter.py",
-        "test_dynamic_detail_groups.py",
-        "test_field_template_copy.py",
-        "test_native_date_picker.py",
-        "test_negative_contact_filter.py"
       ]
     }
   }

@@ -77,9 +77,7 @@
     }
 
     function triggerFor(documentType) {
-        return document.querySelector(
-            '[data-testid="tally-increment-' + documentType + '"], [id="tally-row-' + documentType + '"] [data-tally-choice]'
-        );
+        return document.querySelector('[data-testid="tally-increment-' + documentType + '"]');
     }
 
     function focusTrigger(documentType) {

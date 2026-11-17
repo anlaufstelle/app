@@ -1,8 +1,11 @@
-/** Keeps values typed during a request when the list toolbar is replaced out of band. */
+/** Explicit search clearing for the structured-filter lists. */
 (function () {
   "use strict";
   if (document.documentElement.dataset.fieldFiltersReady) return;
   document.documentElement.dataset.fieldFiltersReady = "1";
+  document.addEventListener("input", function (event) {
+    if (event.isComposing && event.target.matches("[data-filter-ime-safe]")) event.stopPropagation();
+  }, true);
   var sentValues = new WeakMap();
   function values(form) {
     var result = {};
@@ -46,5 +49,14 @@
       }
     });
     sentValues.delete(previous);
+  });
+  document.addEventListener("click", function (event) {
+    var button = event.target.closest("[data-filter-clear]");
+    if (!button) return;
+    var input = document.getElementById(button.getAttribute("data-filter-clear"));
+    if (!input) return;
+    input.value = "";
+    input.focus();
+    input.form.requestSubmit();
   });
 })();

@@ -50,85 +50,6 @@
         return Number(h) * 3600 + Number(m) * 60 + Number(s);
     }
 
-    function addPicker(control, visible, transport, kind, fieldLanguage) {
-        const picker = document.createElement("input");
-        picker.type = kind;
-        if (picker.type !== kind) return null;
-
-        const button = document.createElement("button");
-        button.type = "button";
-        button.className = "app-date-picker-button";
-        button.dataset.appDatePickerButton = "";
-        if (visible.id) button.id = visible.id + "__picker";
-        const labels = {
-            date: ["Kalender öffnen", "Open calendar"],
-            time: ["Uhrzeit auswählen", "Choose a time"],
-            "datetime-local": ["Datum und Uhrzeit auswählen", "Choose date and time"],
-        };
-        const label = transport.getAttribute("data-date-picker-" + kind) || labels[kind][fieldLanguage === "de" ? 0 : 1];
-        button.setAttribute("aria-label", label);
-        button.title = label;
-        button.textContent = "▾";
-
-        picker.className = "app-date-picker-input";
-        picker.dataset.appDatePickerInput = "";
-        picker.setAttribute("aria-label", label);
-        picker.setAttribute("aria-hidden", "true");
-        picker.tabIndex = -1;
-        control.append(button, picker);
-
-        function close() {
-            delete picker.dataset.inline;
-            picker.setAttribute("aria-hidden", "true");
-            picker.tabIndex = -1;
-            visible.focus();
-        }
-        picker.addEventListener("input", event => event.stopPropagation());
-        picker.addEventListener("change", event => {
-            event.stopPropagation();
-            visible.value = format(picker.value, kind, fieldLanguage);
-            visible.dispatchEvent(new Event("change", { bubbles: true }));
-            close();
-        });
-        picker.addEventListener("keydown", event => {
-            if (event.key === "Escape") {
-                event.stopPropagation();
-                close();
-            }
-        });
-        button.addEventListener("click", () => {
-            if (Object.hasOwn(picker.dataset, "inline")) {
-                close();
-                return;
-            }
-            picker.value = parse(visible.value, kind, fieldLanguage) ?? transport.value;
-            // Gecko opens a calendar for datetime-local and has no standalone time popup.
-            const needsTimeControl = /Firefox\//.test(navigator.userAgent) && kind !== "date";
-            if (!needsTimeControl && typeof picker.showPicker === "function") {
-                try {
-                    picker.showPicker();
-                    return;
-                } catch (error) {
-                    if (!(error instanceof DOMException)) throw error;
-                }
-            }
-            picker.dataset.inline = "";
-            picker.removeAttribute("aria-hidden");
-            picker.tabIndex = 0;
-            picker.focus();
-            if (needsTimeControl && kind === "datetime-local") picker.showPicker?.();
-        });
-        return { update() {
-            for (const attr of ["min", "max", "step", "disabled", "readonly"]) {
-                if (transport.hasAttribute(attr)) picker.setAttribute(attr, transport.getAttribute(attr));
-                else picker.removeAttribute(attr);
-            }
-            // Use the same step origin as the text field even after repeated picks.
-            picker.defaultValue = transport.dataset.appDateStepBase;
-            button.disabled = picker.disabled || picker.readOnly;
-        } };
-    }
-
     function enhance(transport) {
         if (fields.has(transport)) return fields.get(transport);
         const restored = transport.dataset.appDateTransport === "true";
@@ -136,12 +57,11 @@
         if (!kinds.includes(kind)) return null;
         transport.dataset.appDateKind = kind;
         // A history snapshot retains markup, but not the clone's listeners.
-        if (transport.previousElementSibling?.matches("[data-app-date-visible], [data-app-date-control]")) {
+        if (transport.previousElementSibling?.hasAttribute("data-app-date-visible")) {
             transport.previousElementSibling.remove();
         }
         const fieldLanguage = language(transport);
         const initialISO = transport.value || transport.getAttribute("value") || "";
-        transport.dataset.appDateStepBase ??= initialISO;
         const visible = transport.cloneNode(false);
         // Keep labels and accessibility metadata on the visible control only.
         for (const attr of [...visible.attributes]) {
@@ -159,11 +79,6 @@
         visible.placeholder = (kind === "time" ? transport.dataset.dateTimePlaceholder : transport.dataset.datePlaceholder) || "";
         visible.value = format(transport.value || transport.getAttribute("value") || "", kind, fieldLanguage);
         visible.dataset.appDateVisible = "true";
-        const control = document.createElement("span");
-        control.className = "app-date-control";
-        control.dataset.appDateControl = "";
-        control.append(visible);
-        const picker = addPicker(control, visible, transport, kind, fieldLanguage);
         let draft = parse(visible.value, kind, fieldLanguage) === null;
         let lastTransport = transport.value;
         const valueObserver = new MutationObserver(() => update());
@@ -179,7 +94,7 @@
             form?.removeEventListener("reset", reset);
             fields.delete(transport);
             fields.delete(visible);
-            control.remove();
+            visible.remove();
         } };
         fields.set(transport, state);
         fields.set(visible, state);
@@ -188,7 +103,7 @@
         transport.dataset.appDateTransport = "true";
         transport.removeAttribute("data-testid");
         transport.removeAttribute("data-wi-field");
-        transport.before(control);
+        transport.before(visible);
         visible.addEventListener("input", sync);
         visible.addEventListener("change", () => {
             sync();
@@ -199,11 +114,10 @@
         return state;
 
         function update(force = false) {
-            for (const attr of ["min", "max", "step", "disabled", "readonly", "required", "aria-invalid", "aria-describedby"]) {
+            for (const attr of ["min", "max", "step", "disabled", "required", "aria-invalid", "aria-describedby"]) {
                 if (transport.hasAttribute(attr)) visible.setAttribute(attr, transport.getAttribute(attr));
                 else visible.removeAttribute(attr);
             }
-            picker?.update();
             if (force || (!draft && document.activeElement !== visible) || transport.value !== lastTransport) {
                 visible.value = format(transport.value, kind, fieldLanguage);
                 draft = false;
@@ -224,7 +138,7 @@
                 else if (transport.max && n > numeric(transport.max, kind)) message = transport.dataset.msgTooLate || transport.dataset.dateRange || "Value is too late.";
                 else if (transport.step !== "any") {
                     const step = Number(transport.step || (kind === "date" ? 1 : 60));
-                    const base = numeric(transport.min || transport.dataset.appDateStepBase || (kind === "date" ? "1970-01-01" : kind === "time" ? "00:00" : "1970-01-01T00:00"), kind);
+                    const base = numeric(transport.min || initialISO || (kind === "date" ? "1970-01-01" : kind === "time" ? "00:00" : "1970-01-01T00:00"), kind);
                     const remainder = Math.abs((n - base) / step - Math.round((n - base) / step));
                     if (step > 0 && remainder > 0.000001) message = transport.dataset.dateStep || "Invalid time precision.";
                 }
@@ -255,16 +169,6 @@
         else input.value = value;
     }
     window.appDateFields = { language, parse, format, enhance, validate, setISO };
-    document.addEventListener("htmx:oobBeforeSwap", event => {
-        const { target, fragment } = event.detail;
-        const active = document.activeElement;
-        if (!active?.matches("[data-app-date-picker-button]") || !target.contains(active)) return;
-        const id = active.previousElementSibling.id;
-        if (!id) return;
-        const replacement = fragment.querySelector("#" + CSS.escape(id));
-        // HTMX restores focus by ID before Alpine initializes the replacement.
-        if (replacement) enhance(replacement);
-    });
     document.addEventListener("submit", event => {
         if (!event.target.noValidate && !validate(event.target)) { event.preventDefault(); event.stopImmediatePropagation(); }
     }, true);
@@ -278,7 +182,7 @@
                 state?.update();
             };
             const observer = new MutationObserver(refresh);
-            observer.observe(el, { attributes: true, attributeFilter: ["type", "min", "max", "step", "disabled", "readonly", "required", "aria-invalid", "aria-describedby"] });
+            observer.observe(el, { attributes: true, attributeFilter: ["type", "min", "max", "step", "disabled", "required", "aria-invalid", "aria-describedby"] });
             queueMicrotask(() => effect(() => {
                 const modelValue = el._x_model?.get();
                 if (modelValue !== undefined && state) el.value = modelValue ?? "";

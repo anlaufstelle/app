@@ -128,7 +128,7 @@ class TestMediumSeedTallyEvents:
             if eligibility.mode is TallyMode.DIRECT:
                 assert event.data_json == {}
                 continue
-            required = {a.field_template.slug: a.field_template for a in eligibility.required_fields}
+            required = {a.field_template.slug: a.field_template for a in eligibility.required_number_fields}
             assert set(event.data_json) == set(required)
             for slug, template in required.items():
                 value = event.data_json[slug]

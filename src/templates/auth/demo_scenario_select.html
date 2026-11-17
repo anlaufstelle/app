@@ -8,7 +8,6 @@
     <title>{% trans "Demo-Bereich wählen" %} — Anlaufstelle</title>
     <link rel="stylesheet" href="{% static 'css/styles.css' %}">
     {% include "components/_document_head.html" %}
-    {% include "partials/_umami.html" %}
     {# Refs #2285 Nachtrag (Ticket-Punkt 9 "ungespeicherte Arbeit"): derselbe #}
     {# Krypto-/Offline-Verbund + dieselbe Reihenfolge wie login.html — noetig,  #}
     {# damit demo-scenario-switch-guard.js unten vor jedem Start/Wechsel die    #}
@@ -114,7 +113,6 @@
 
         {% include "components/_public_footer.html" with footer_compact=True %}
     </main>
-    {% include "partials/_umami_consent.html" %}
     <script src="{% static 'js/demo-scenario-switch-guard.js' %}" defer></script>
 </body>
 </html>

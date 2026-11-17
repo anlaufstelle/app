@@ -1,36 +1,24 @@
 {% extends "base.html" %}
 {% load i18n nav_tags %}
 {% block title %}{% trans "Gespeicherte Filter und Ansichten" %} – Anlaufstelle{% endblock %}
-{% block header_search_region %}{% endblock %}
 {% block content %}
 <div class="max-w-2xl mx-auto space-y-4" hx-history="false">
     {% back_link %}
     <h1 class="text-[22px] font-bold text-ink">{% trans "Gespeicherte Filter und Ansichten" %}</h1>
     {% if mode == "manage" %}
-    <p class="text-sm text-ink-soft">{% trans "Ein Filter speichert nur die Bedingungen. Eine Ansicht speichert zusätzlich die Spaltenreihenfolge und die Sortierung. Beides gilt nur für Ihr Konto in dieser Einrichtung." %}</p>
     <ul class="space-y-3">
         {% for item in saved_filters %}
         <li class="card p-4 flex flex-wrap items-center gap-3">
-            <div class="flex-1 basis-60 min-w-0">
-                <div class="text-[15px] font-semibold break-words">{{ item.name }}{% if item.saved.is_default %} · {% trans "Standardansicht" %}{% endif %}</div>
-                <div class="mt-0.5 text-[13px] text-ink-soft">{% if item.saved.is_view %}{% trans "Ansicht · Bedingungen, Spalten und Sortierung" %}{% else %}{% trans "Filter · nur die Bedingungen" %}{% endif %}</div>
-            </div>
-            <a class="inline-flex items-center px-3.5 btn-secondary min-h-11" href="{% url 'core:saved_filter_load' list_kind=list_kind pk=item.saved.pk %}" aria-label="{% blocktrans with name=item.name %}{{ name }} laden{% endblocktrans %}">{% trans "Laden" %}</a>
-            <a class="inline-flex items-center px-3.5 btn-secondary min-h-11" href="{% url 'core:saved_filter_detail' list_kind=list_kind pk=item.saved.pk %}{% if return_query %}?{{ return_query }}{% endif %}" aria-label="{% blocktrans with name=item.name %}{{ name }} verwalten{% endblocktrans %}">{% trans "Verwalten" %}</a>
+            <span class="font-semibold break-words">{{ item.name }}{% if item.saved.is_view %} · {% trans "Ansicht" %}{% endif %}</span>
+            <a class="inline-flex items-center px-3 py-2 btn-secondary min-h-11" href="{% url 'core:saved_filter_load' list_kind=list_kind pk=item.saved.pk %}">{% trans "Laden" %}</a>
+            <a class="inline-flex items-center px-3 py-2 btn-secondary min-h-11" href="{% url 'core:saved_filter_detail' list_kind=list_kind pk=item.saved.pk %}{% if return_query %}?{{ return_query }}{% endif %}">{% trans "Verwalten" %}</a>
         </li>
         {% empty %}<li class="text-ink-muted">{% trans "Noch keine persönlichen Filter gespeichert." %}</li>{% endfor %}
     </ul>
     {% else %}
-    {% if saved %}<div><h2 class="text-lg font-semibold break-words">{{ saved_name }}</h2>
-        <p class="mt-1 text-[13px] text-ink-soft">{% if saved.is_default %}{% trans "Standardansicht" %}{% elif is_view %}{% trans "Ansicht" %}{% else %}{% trans "Filter" %}{% endif %}</p></div>{% endif %}
-    {% if error %}<p role="alert" class="p-3 rounded-md border border-red-200 bg-red-50 text-sm text-red-800">{{ error }}</p>{% endif %}
-    {% if not valid and not error %}<p role="alert" class="p-3 rounded-md border border-amber-500 bg-amber-100 text-sm text-amber-900">{% if is_view %}{% trans "Diese Ansicht muss angepasst werden. Nicht verfügbare Angaben werden nicht angezeigt." %}{% else %}{% trans "Dieser Filter muss angepasst werden. Nicht verfügbare Bedingungen werden nicht angezeigt." %}{% endif %}</p>{% endif %}
-    {% if conflict %}
-    <div role="alert" class="flex flex-col gap-3 p-3 rounded-md border border-red-200 bg-red-50 text-sm text-red-800" data-testid="saved-filter-conflict">
-        <span>{% if is_view %}{% trans "Diese Ansicht wurde inzwischen geändert. Ihre Änderung wurde nicht gespeichert; unten steht der aktuelle Stand." %}{% else %}{% trans "Dieser Filter wurde inzwischen geändert. Ihre Änderung wurde nicht gespeichert; unten steht der aktuelle Stand." %}{% endif %}</span>
-        <div><a class="inline-flex items-center px-4 btn-secondary min-h-11 font-semibold text-ink" href="{% url 'core:saved_filter_load' list_kind=list_kind pk=saved.pk %}">{% if is_view %}{% trans "Aktuelle Ansicht laden" %}{% else %}{% trans "Aktuellen Filter laden" %}{% endif %}</a></div>
-    </div>
-    {% endif %}
+    {% if saved %}<h2 class="text-lg font-semibold break-words">{{ saved_name }}</h2>{% endif %}
+    {% if error %}<p role="alert" class="text-red-700">{{ error }}</p>{% endif %}
+    {% if not valid and not error %}<p role="alert">{% if is_view %}{% trans "Diese Ansicht muss angepasst werden. Nicht verfügbare Angaben werden nicht angezeigt." %}{% else %}{% trans "Dieser Filter muss angepasst werden. Nicht verfügbare Bedingungen werden nicht angezeigt." %}{% endif %}</p>{% endif %}
     <div class="card p-5 space-y-3">
         <h2 class="font-semibold">{% trans "Bedingungen" %}</h2>
         <ul class="space-y-2">
@@ -52,6 +40,7 @@
     <form method="post" class="card p-5 space-y-4" novalidate autocomplete="off">
         {% csrf_token %}
         {% include "core/_form_errors.html" %}
+        {% if conflict %}<a class="inline-flex items-center px-3 py-2 btn-secondary min-h-11" href="{% url 'core:saved_filter_load' list_kind=list_kind pk=saved.pk %}">{% if is_view %}{% trans "Aktuelle Ansicht laden" %}{% else %}{% trans "Aktuellen Filter laden" %}{% endif %}</a>{% endif %}
         {% include "components/_form_field.html" with field=form.name %}
         {{ form.revision }}
         <p class="text-sm text-ink-muted">{% if is_view %}{% trans "Diese Ansicht speichert Bedingungen, Spaltenreihenfolge und Sortierung nur für Ihr Konto in dieser Einrichtung. Relative Zeiträume werden beim Laden neu berechnet." %}{% else %}{% trans "Dieser Filter wird nur für Ihr Konto in dieser Einrichtung gespeichert. Relative Zeiträume werden beim Laden neu berechnet." %}{% endif %}</p>
@@ -68,17 +57,6 @@
         </div>
     </form>
     {% if mode == "detail" %}
-    {% if is_view %}
-    <form method="post" class="card p-5 space-y-3" novalidate>
-        {% csrf_token %}<input type="hidden" name="revision" value="{{ saved.revision }}">
-        <p class="text-sm text-ink-soft">{% trans "Die Standardansicht wird beim Öffnen dieser Liste ohne eigene Filter geladen. Direkte Links und Zurücksetzen haben Vorrang." %}</p>
-        {% if saved.is_default %}
-        <button name="operation" value="unset_default" class="inline-flex items-center px-3 py-2 btn-secondary min-h-11">{% trans "Standardansicht entfernen" %}</button>
-        {% else %}
-        <button name="operation" value="set_default" class="inline-flex items-center px-3 py-2 btn-secondary min-h-11 disabled:opacity-50" {% if not valid %}disabled{% endif %}>{% trans "Als Standardansicht festlegen" %}</button>
-        {% endif %}
-    </form>
-    {% endif %}
     <details class="card p-5">
         <summary class="min-h-11 cursor-pointer font-semibold">{% if is_view %}{% trans "Ansicht löschen" %}{% else %}{% trans "Filter löschen" %}{% endif %}</summary>
         <form method="post" class="space-y-3" novalidate>

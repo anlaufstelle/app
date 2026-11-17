@@ -38,7 +38,7 @@ from core.models.workitem import DeletionRequest
 SPRACHE = "sprache"  # set_language-POST-Form
 ABMELDEN = "abmelden"  # logout-POST-Form
 PROFIL = "/account/"
-ZEITSTROM_HILFE = "/hilfe/zeitstrom/"
+HILFE = "/hilfe/"
 
 
 def _more_menu(content: str) -> str:
@@ -102,7 +102,7 @@ class TestMoreMenuPerRole:
     def test_assistant(self, client, assistant_user):
         """Assistants see contacts before files in the complete mobile menu."""
         entries = _more_entries(_render(client, assistant_user))
-        assert entries == ["/events/", "/attachments/", "/wissen/", ZEITSTROM_HILFE, PROFIL, SPRACHE, ABMELDEN]
+        assert entries == ["/events/", "/attachments/", HILFE, PROFIL, SPRACHE, ABMELDEN]
 
     def test_staff(self, client, staff_user):
         """Staff see contacts before cases; privacy needs an own pending request."""
@@ -111,8 +111,7 @@ class TestMoreMenuPerRole:
             "/events/",
             "/cases/",
             "/attachments/",
-            "/wissen/",
-            ZEITSTROM_HILFE,
+            HILFE,
             PROFIL,
             SPRACHE,
             ABMELDEN,
@@ -133,9 +132,8 @@ class TestMoreMenuPerRole:
             "/events/",
             "/cases/",
             "/attachments/",
-            "/wissen/",
             "/datenschutz/",
-            ZEITSTROM_HILFE,
+            HILFE,
             PROFIL,
             SPRACHE,
             ABMELDEN,
@@ -149,10 +147,9 @@ class TestMoreMenuPerRole:
             "/events/",
             "/cases/",
             "/attachments/",
-            "/wissen/",
             "/statistics/",
             "/datenschutz/",
-            ZEITSTROM_HILFE,
+            HILFE,
             PROFIL,
             SPRACHE,
             ABMELDEN,
@@ -168,11 +165,10 @@ class TestMoreMenuPerRole:
             "/events/",
             "/cases/",
             "/attachments/",
-            "/wissen/",
             "/statistics/",
             "/datenschutz/",
             "/verwaltung/",
-            ZEITSTROM_HILFE,
+            HILFE,
             PROFIL,
             SPRACHE,
             ABMELDEN,
@@ -185,7 +181,7 @@ class TestMoreMenuPerRole:
         anzubieten — und beide Marker gleichzeitig leuchten zu lassen.
         """
         entries = _more_entries(_render(client, super_admin_user, "core:system_dashboard"))
-        assert entries == ["/admin-mgmt/", "/hilfe/system/", PROFIL, SPRACHE, ABMELDEN]
+        assert entries == ["/admin-mgmt/", HILFE, PROFIL, SPRACHE, ABMELDEN]
 
 
 @pytest.mark.django_db

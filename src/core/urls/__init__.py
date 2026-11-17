@@ -232,7 +232,6 @@ urlpatterns = [
     path("uebergabe/", RedirectView.as_view(url="/?view=uebergabe", permanent=True), name="handover"),
     # Refs #2042: Schreibpfad der manuellen Schichtnotiz (HTMX-POST).
     path("uebergabe/notiz/", HandoverNoteUpdateView.as_view(), name="handover_note"),
-    path("wissen/", include("core.urls._knowledge")),
     # Redirects (alte URLs)
     path("aktivitaetslog/", RedirectView.as_view(pattern_name="core:zeitstrom", permanent=True)),
     path("timeline/", RedirectView.as_view(pattern_name="core:zeitstrom", permanent=True)),

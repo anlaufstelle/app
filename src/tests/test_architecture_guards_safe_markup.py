@@ -160,9 +160,9 @@ TEMPLATE_ALLOWLIST.update(
 #: Python call sites of ``mark_safe``/``SafeString``, with the reason. Apart
 #: from these the application builds markup only via templates and ``format_html``.
 PY_SAFE_ALLOWLIST: dict[tuple[str, str], str] = {
-    ("src/core/services/knowledge_markdown.py", "render_article_markdown"): (
-        "Tokens from the shared CommonMark renderer with HTML and images disabled. Section IDs are "
-        "slugified and written as token attributes (pinned in test_knowledge_markdown.py, Refs #94)."
+    ("src/core/services/personal_notes.py", "render_markdown"): (
+        "Output of markdown-it with html=False and the image rule disabled: the renderer escapes all raw "
+        "markup and rejects javascript:/data: links itself (pinned in test_personal_notes.py, Refs #2935)."
     ),
 }
 

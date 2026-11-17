@@ -51,7 +51,7 @@ pytestmark = [pytest.mark.django_db, pytest.mark.usefixtures("_encryption_key")]
 # DocumentTypeForm.__init__ — Wortlaut exakt wie im Quelltext (core/forms/config.py)
 # ---------------------------------------------------------------------------
 
-ICON_HINT = "Metadatum für Pakete und Exporte. Der Wert hat derzeit keine sichtbare Wirkung."
+ICON_HINT = "Technischer Icon-Name, zum Beispiel users, heart oder file-text. Leer verwendet den Standard."
 SORT_ORDER_HINT = "Kleinere Zahlen erscheinen in Auswahllisten und Übersichten weiter oben."
 REPORT_KEY_HINT = (
     "Leer heißt: noch keine Aussage — Berichte, die alle Ereignisse gegenrechnen, weisen den Typ "
@@ -62,8 +62,7 @@ ENTITY_HINT = "Wirkt nur bei Dokumentationstypen für Ereignisse."
 SYSTEM_TYPE_HINT = "Nur für Dokumentationstypen mit Entitätstyp „Ereignis“ zulässig."
 TALLY_HINT = (
     "In der Strichliste erscheinen nur aktive Ereignistypen ohne Mindest-Kontaktstufe. "
-    "Die Strichliste erfasst Zahlen, Einfachauswahl mit aktiven Optionen und Ja/Nein "
-    "als Pflichtfelder ohne Bedingung. "
+    "Vorhandene Pflichtfelder müssen Zahlen-Pflichtfelder ohne Bedingung sein. "
     "Der Typ und alle Pflichtfelder müssen für die jeweilige Rolle sichtbar sein."
 )
 

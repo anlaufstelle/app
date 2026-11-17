@@ -33,12 +33,6 @@ class TestClientManagement:
 
         search = header_search(page)
         search.fill("Blitz")
-        # Refs #2946: on a list the header field filters the rows; the dropdown
-        # of the global search opens on request, Enter still leads to the full search.
-        expect(page.locator("[data-filter-chip='q']")).to_contain_text("Suche: Blitz")
-        expect(page.locator("#client-table")).to_contain_text("Blitz-08")
-        expect(page.get_by_test_id("global-search-results")).to_be_hidden()
-        page.get_by_test_id("global-search-open").click()
         expect(page.get_by_test_id("global-search-results")).to_contain_text("Blitz-08")
         search.press("Enter")
         page.wait_for_url("**/search/?q=Blitz")

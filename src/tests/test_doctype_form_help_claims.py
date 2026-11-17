@@ -81,7 +81,6 @@ TALLY_REASON_NEEDLES = {
     TallyIneligibilityReason.RESTRICTED_DOCUMENT_TYPE: "Rolle",
     TallyIneligibilityReason.CONDITIONAL_REQUIRED_FIELD: "Bedingung",
     TallyIneligibilityReason.UNSUPPORTED_REQUIRED_FIELD: "anderen Typs",
-    TallyIneligibilityReason.EMPTY_REQUIRED_CHOICE: "ohne aktive Optionen",
     TallyIneligibilityReason.RESTRICTED_REQUIRED_FIELD: "alle Pflichtfelder sehen",
 }
 

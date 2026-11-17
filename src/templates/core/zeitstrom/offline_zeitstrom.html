@@ -70,43 +70,18 @@
                           :data-tally-window-start="row.windowStart"
                           :data-tally-window-end="row.windowEnd"
                           class="mt-2 flex flex-wrap items-end gap-2">
-                        <template x-for="field in row.fields" :key="field.inputName">
+                        <template x-for="field in row.fields" :key="field.slug">
                             <label class="text-[12px] font-semibold text-ink-soft">
                                 <span class="block mb-1" x-text="field.name"></span>
-                                <template x-if="!field.isChoice">
-                                    <input type="number" step="1" required
-                                           :name="field.inputName" :min="field.minValue" :max="field.maxValue"
-                                           class="rounded-md border border-subtle bg-surface px-2 py-1.5 text-[13px] w-28">
-                                </template>
-                                <template x-if="field.isChoice">
-                                    <select required :name="field.inputName"
-                                            class="rounded-md border border-subtle bg-surface px-2 py-1.5 text-[13px] min-h-[44px] max-w-full">
-                                        <option value="">{% trans "— Bitte auswählen —" %}</option>
-                                        <template x-for="option in field.choices" :key="option[0]">
-                                            <option :value="option[0]" x-text="option[1]"></option>
-                                        </template>
-                                    </select>
-                                </template>
+                                <input type="number" step="1" required
+                                       :name="field.slug" :min="field.minValue" :max="field.maxValue"
+                                       class="rounded-md border border-subtle bg-surface px-2 py-1.5 text-[13px] w-28">
                             </label>
                         </template>
-                        <template x-if="row.directChoice">
-                            <fieldset class="min-w-0">
-                                <legend class="text-[12px] text-ink-soft" x-text="row.directChoice.name"></legend>
-                                <div class="mt-1 flex flex-wrap gap-1.5">
-                                    <template x-for="option in row.directChoice.choices" :key="option[0]">
-                                        <button type="submit" :name="row.directChoice.input_name" :value="option[0]" :disabled="submitting"
-                                                class="btn-secondary min-h-[44px] min-w-[44px] px-2 text-[13px] break-words"
-                                                x-text="option[1]"></button>
-                                    </template>
-                                </div>
-                            </fieldset>
-                        </template>
-                        <template x-if="!row.directChoice">
-                            <button type="submit" :disabled="submitting"
-                                    class="btn-primary min-h-[44px] px-3 rounded-md text-[13px] font-semibold">
-                                {% trans "Kontakt zählen" %}
-                            </button>
-                        </template>
+                        <button type="submit" :disabled="submitting"
+                                class="btn-primary min-h-[44px] px-3 rounded-md text-[13px] font-semibold">
+                            {% trans "Kontakt zählen" %}
+                        </button>
                     </form>
                 </div>
             </template>
@@ -189,7 +164,6 @@
         data-label-blocked="{% trans 'nicht übertragbar' %}"
         data-label-submit-error="{% trans 'Erfassung konnte nicht gespeichert werden.' %}"
         data-label-count-contact="{% trans 'Kontakt zählen' %}"
-        data-label-choose="{% trans '— Bitte auswählen —' %}"
         data-label-local-unknown="{% trans 'Lokal wartende Kontakte konnten nicht gelesen werden. Angezeigt ist der letzte bestätigte Serverstand.' %}"
         data-label-retry="{% trans 'Erneut versuchen' %}"></script>
 {% endblock %}

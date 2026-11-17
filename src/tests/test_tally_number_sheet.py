@@ -3,7 +3,7 @@
 import pytest
 from django.urls import reverse
 
-from core.forms.tally import TallyDataForm
+from core.forms.tally import TallyNumberDataForm
 from core.models import Event
 from core.services.events.tally import evaluate_tally_eligibility
 from core.views.events import TallyIncrementView
@@ -194,7 +194,7 @@ class TestNumberFormFragment:
     def test_form_class_adds_the_floor_without_dropping_the_base_style(self, facility):
         document_type, ausgabe, _rueckgabe = _number_tally_type(facility)
 
-        form = TallyDataForm(eligibility=evaluate_tally_eligibility(document_type))
+        form = TallyNumberDataForm(eligibility=evaluate_tally_eligibility(document_type))
 
         css = form.fields[ausgabe.slug].widget.attrs["class"]
         assert "min-h-[44px]" in css and "md:min-h-0" in css

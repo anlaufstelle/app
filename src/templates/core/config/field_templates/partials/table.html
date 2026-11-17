@@ -1,24 +1,27 @@
 {% load i18n %}
-{% if filter_form_oob %}{% include "components/_saved_list_filters.html" with saved_oob=1 %}{% endif %}
+{% if filter_form_oob %}{% include "components/_saved_list_filters.html" %}{% endif %}
+
+{% include "components/_list_columns_link.html" %}
+{% include "components/_list_ordering.html" %}
 {% if list_columns.customized %}
 {% include "components/_list_columns_table.html" %}
 {% include "components/_pagination.html" with page=field_templates extra_params=pagination_params %}
 {% else %}
 {% if field_templates %}
-<div class="overflow-x-auto">
+<div class="overflow-x-auto border border-subtle rounded-[10px] bg-surface">
     <table class="w-full text-left" aria-label="{% trans 'Feldvorlagen' %}">
         <thead>
-            <tr class="text-[12px] font-bold text-ink-muted uppercase tracking-wider bg-canvas border-b border-subtle-soft">
-                <th scope="col" class="px-4 py-0.5" aria-sort="{{ list_ordering.columns.0.aria_sort }}">{% include "components/_list_sort_link.html" with column=list_ordering.columns.0 %}</th>
-                <th scope="col" class="px-4 py-0.5 hidden sm:table-cell" aria-sort="{{ list_ordering.columns.1.aria_sort }}">{% include "components/_list_sort_link.html" with column=list_ordering.columns.1 %}</th>
-                <th scope="col" class="px-4 py-0.5" aria-sort="{{ list_ordering.columns.2.aria_sort }}">{% include "components/_list_sort_link.html" with column=list_ordering.columns.2 %}</th>
-                <th scope="col" class="px-4 py-0.5" aria-sort="{{ list_ordering.columns.3.aria_sort }}">{% include "components/_list_sort_link.html" with column=list_ordering.columns.3 %}</th>
-                <th scope="col" class="px-4 py-0.5 hidden md:table-cell">{% include "components/_list_sort_link.html" with column=list_ordering.columns.4 %}</th>
-                <th scope="col" class="px-4 py-0.5" aria-sort="{{ list_ordering.columns.5.aria_sort }}">{% include "components/_list_sort_link.html" with column=list_ordering.columns.5 %}</th>
-                <th scope="col" class="px-4 py-0.5 text-right">{% trans "Aktionen" %}</th>
+            <tr class="text-[12px] font-bold text-ink-muted uppercase tracking-wider bg-canvas border-b border-subtle">
+                <th scope="col" class="px-4 py-2.5" aria-sort="{{ list_ordering.columns.0.aria_sort }}">{% include "components/_list_sort_link.html" with column=list_ordering.columns.0 %}</th>
+                <th scope="col" class="px-4 py-2.5 hidden sm:table-cell" aria-sort="{{ list_ordering.columns.1.aria_sort }}">{% include "components/_list_sort_link.html" with column=list_ordering.columns.1 %}</th>
+                <th scope="col" class="px-4 py-2.5" aria-sort="{{ list_ordering.columns.2.aria_sort }}">{% include "components/_list_sort_link.html" with column=list_ordering.columns.2 %}</th>
+                <th scope="col" class="px-4 py-2.5" aria-sort="{{ list_ordering.columns.3.aria_sort }}">{% include "components/_list_sort_link.html" with column=list_ordering.columns.3 %}</th>
+                <th scope="col" class="px-4 py-2.5 hidden md:table-cell">{% include "components/_list_sort_link.html" with column=list_ordering.columns.4 %}</th>
+                <th scope="col" class="px-4 py-2.5" aria-sort="{{ list_ordering.columns.5.aria_sort }}">{% include "components/_list_sort_link.html" with column=list_ordering.columns.5 %}</th>
+                <th scope="col" class="px-4 py-2.5 text-right">{% trans "Aktionen" %}</th>
             </tr>
         </thead>
-        <tbody class="divide-y divide-subtle-soft border-b border-subtle-soft">
+        <tbody class="divide-y divide-subtle">
             {% for ft in field_templates %}
             <tr class="hover:bg-canvas transition-colors" data-testid="fieldtemplate-row">
                 <td class="px-4 py-3">
@@ -47,7 +50,6 @@
                     {% endif %}
                 </td>
                 <td class="px-4 py-3 text-right whitespace-nowrap">
-                    {% include "core/config/field_templates/partials/_copy_link.html" with source=ft only %}
                     <form method="post" action="{% url 'core:config_fieldtemplate_toggle' ft.pk %}" class="inline">
                         {% csrf_token %}
                         <input type="hidden" name="active" value="{% if ft.is_active %}0{% else %}1{% endif %}">

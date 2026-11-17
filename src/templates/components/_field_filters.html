@@ -23,15 +23,6 @@
     </div>
     {% endif %}
     <label for="{{ control.id }}-empty" class="inline-flex items-center gap-2 text-sm text-ink-soft cursor-pointer mt-2"><input id="{{ control.id }}-empty" type="checkbox" name="{{ control.name }}" value="-" data-filter-persist-exclude {% if control.empty %}checked{% endif %}> {% if control.kind == 'date' %}{% translate "ohne Datum" %}{% else %}{% translate "nicht ausgefüllt" %}{% endif %}</label>
-    <details id="{{ control.id }}-exclude" data-filter-panel-state {% if control.exclusions %}open{% endif %} class="mt-1 text-sm text-ink-soft">
-        <summary class="w-fit cursor-pointer min-h-[44px] md:min-h-0 py-3 md:py-1">{% translate "Ausschließen" %}{% if control.exclusions %} ({{ control.exclusions|length }}){% endif %}</summary>
-        <div class="flex flex-wrap gap-x-4 max-h-60 overflow-y-auto" role="group" aria-label="{% translate 'Ausschließen' %}">
-            {% for option in control.options %}
-            <label class="inline-flex min-h-[44px] md:min-h-8 items-center gap-2 cursor-pointer"><input id="{{ control.id }}-not-option-{{ option.value }}" type="checkbox" name="{{ control.name }}.not" value="{{ option.value }}" data-filter-persist-exclude {% if option.excluded %}checked{% endif %}> {{ option.label }}</label>
-            {% endfor %}
-            <label class="inline-flex min-h-[44px] md:min-h-8 items-center gap-2 cursor-pointer"><input id="{{ control.id }}-not-empty" type="checkbox" name="{{ control.name }}.not" value="-" data-filter-persist-exclude {% if control.exclude_empty %}checked{% endif %}> {% if control.kind == 'date' %}{% translate "ohne Datum" %}{% else %}{% translate "nicht ausgefüllt" %}{% endif %}</label>
-        </div>
-    </details>
     {% endif %}
 </fieldset>
 {% endfor %}

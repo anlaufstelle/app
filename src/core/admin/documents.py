@@ -128,22 +128,8 @@ class DocumentTypeAdmin(ConfigurationSelectionAdminMixin, ModelAdmin):
     search_fields = ("name",)
     inlines = [DocumentTypeFieldInline]
 
-    def formfield_for_choice_field(self, db_field, request, **kwargs):
-        if db_field.name == "entity_type":
-            kwargs["choices"] = [
-                choice for choice in db_field.choices if choice[0] != DocumentType.EntityType.KNOWLEDGE
-            ]
-        return super().formfield_for_choice_field(db_field, request, **kwargs)
-
-    def get_inline_instances(self, request, obj=None):
-        if obj and obj.entity_type == DocumentType.EntityType.KNOWLEDGE:
-            return []
-        return super().get_inline_instances(request, obj)
-
     def get_readonly_fields(self, request, obj=None):
         readonly = self.readonly_fields
-        if obj and obj.entity_type == DocumentType.EntityType.KNOWLEDGE:
-            readonly = (*readonly, "is_active", "sensitivity", "system_type", "tally_enabled")
         if obj and obj.system_type:
             readonly = (*readonly, "system_type")
         if obj and obj.report_key:

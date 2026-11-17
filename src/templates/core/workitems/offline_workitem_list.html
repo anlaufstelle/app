@@ -34,19 +34,19 @@
 
     {# role=table + Pseudo-row/columnheader/cell auf der CSS-Grid-Liste —        #}
     {# gespiegelt aus partials/table.html-Konvention (Refs #812 C-45). #}
-    <div x-show="hasWorkItems" x-cloak class="workitem-list list-frame" role="table" aria-label="{% trans 'Aufgaben' %}">
+    <div x-show="hasWorkItems" x-cloak class="workitem-list" role="table" aria-label="{% trans 'Aufgaben' %}">
         {# Desktop-Header — nur ab sm: sichtbar. #}
-        <div role="row" class="hidden sm:grid sm:grid-cols-[minmax(0,2.5fr)_minmax(0,1.5fr)_minmax(0,1fr)_minmax(0,1fr)] gap-4 px-4 py-2.5 text-[12px] font-bold text-ink-muted uppercase tracking-wider bg-canvas border-b border-subtle-soft rounded-t-[9px]">
+        <div role="row" class="hidden sm:grid sm:grid-cols-[minmax(0,2.5fr)_minmax(0,1.5fr)_minmax(0,1fr)_minmax(0,1fr)] gap-4 px-4 py-2.5 text-[12px] font-bold text-ink-muted uppercase tracking-wider bg-canvas border border-b-0 border-subtle rounded-t-[10px]">
             <div role="columnheader">{% trans "Aufgabe" %}</div>
             <div role="columnheader">{% trans "Person" %}</div>
             <div role="columnheader">{% trans "Status" %}</div>
             <div role="columnheader">{% trans "Fällig" %}</div>
         </div>
 
-        <div role="rowgroup" class="p-2 sm:p-0 sm:overflow-hidden sm:rounded-b-[9px] sm:divide-y sm:divide-subtle-soft space-y-2 sm:space-y-0">
+        <div role="rowgroup" class="sm:bg-surface sm:border sm:border-subtle sm:rounded-b-[10px] sm:divide-y sm:divide-subtle space-y-2 sm:space-y-0">
             <template x-for="wi in workitems" :key="wi.pk">
                 <div role="row"
-                     class="bg-surface border border-subtle-soft rounded-[10px] p-3 sm:p-0 sm:border-0 sm:rounded-none hover:shadow-xs sm:hover:shadow-none sm:hover:bg-canvas transition-colors"
+                     class="bg-surface border border-subtle rounded-[10px] p-3 sm:p-0 sm:border-0 sm:rounded-none hover:shadow-xs sm:hover:shadow-none sm:hover:bg-canvas transition-colors"
                      data-testid="offline-workitem-row" :data-pk="wi.pk">
                     <div class="flex flex-col gap-2 sm:grid sm:grid-cols-[minmax(0,2.5fr)_minmax(0,1.5fr)_minmax(0,1fr)_minmax(0,1fr)] sm:gap-4 sm:items-center sm:px-4 sm:py-3">
 

@@ -42,13 +42,13 @@ class TestUnifiedLayout:
         page.set_viewport_size({"width": 375, "height": 812})
         page.goto(f"{base_url}/")
         assert page.locator("main#main-content").is_visible()
-        expect(page.get_by_role("heading", name="Zeitstrom", level=1)).to_be_visible()
+        assert page.locator("main#main-content h1").is_visible()
 
     def test_mobile_clients_visible(self, authenticated_page, base_url):
         page = authenticated_page
         page.set_viewport_size({"width": 375, "height": 812})
         page.goto(f"{base_url}/clients/")
-        expect(page.get_by_role("heading", name="Personen", level=1)).to_be_visible()
+        assert page.locator("main#main-content h1").is_visible()
         # Mobile card layout: zumindest ein Personen-Detail-Link (UUID-href, nicht "/clients/new/")
         # Der "Neue Person"-Button ist auf Mobile via hidden md:block versteckt.
         assert page.locator(".client-list a[href^='/clients/']").first.is_visible()

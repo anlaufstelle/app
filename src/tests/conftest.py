@@ -1237,29 +1237,3 @@ def authz_saved_filter(facility, matrix_users):
         name="Matrix filter",
         definition={"version": 1, "params": {}, "fields": []},
     )
-
-
-def _published_knowledge_article(owner):
-    from core.services.knowledge import save_article
-
-    return save_article(
-        owner.facility,
-        owner,
-        {
-            "artikel-titel": "AuthZ audit article",
-            "artikel-kategorie": "ablaeufe",
-            "artikel-inhalt": "Access boundary sample.",
-        },
-        publish=True,
-    )
-
-
-@pytest.fixture
-def authz_knowledge_article(lead_user):
-    return _published_knowledge_article(lead_user)
-
-
-@pytest.fixture
-def foreign_knowledge_article(other_facility):
-    owner = User.objects.create_user(username="foreign-article-owner", role=User.Role.LEAD, facility=other_facility)
-    return _published_knowledge_article(owner)

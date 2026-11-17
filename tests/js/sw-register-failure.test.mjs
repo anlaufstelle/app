@@ -345,27 +345,6 @@ describe("late registration result after the claim", () => {
         }
     });
 
-    it("badge: gives a replacement warning its own display time", async () => {
-        vi.useFakeTimers();
-        try {
-            const badge = await loadBadge();
-            const worker = fakeWorker("installing");
-            window.offlineWorker = worker.api;
-            await badge.toggleOffline();
-
-            vi.advanceTimersByTime(5000);
-            worker.state.status = "failed";
-            window.dispatchEvent(new CustomEvent("offline-worker-status", { detail: { status: "failed" } }));
-
-            vi.advanceTimersByTime(1000);
-            expect(badge.message).toBe(WORKER_TEXT);
-            vi.advanceTimersByTime(5000);
-            expect(badge.message).toBe("");
-        } finally {
-            vi.useRealTimers();
-        }
-    });
-
     it("badge: retries a failed registration on the take click and uses the retried result", async () => {
         const badge = await loadBadge();
         const worker = fakeWorker("failed");

@@ -1,49 +1,20 @@
 {% load i18n %}
-{% comment %}
-Right side of the list toolbar (#2946): name of the loaded filter or view and the "Ansichten"
-menu with load, save, columns and manage. Every entry is a plain link, so the menu works
-without JavaScript. ``saved_oob`` re-renders the block out of band where the toolbar itself
-is not swapped.
-{% endcomment %}
 {% if saved_filter_ui %}
-<div id="saved-list-filters" class="contents" hx-history="false" data-saved-list-filters {% if saved_oob %}hx-swap-oob="outerHTML"{% endif %}>
-    {% if saved_filter_ui.selected %}
-    <span class="text-[13px] text-ink-soft break-words" data-testid="saved-active-name">{{ saved_filter_ui.name }}{% if saved_filter_ui.selected.is_default %} · {% trans "Standardansicht" %}{% endif %}{% if saved_filter_ui.dirty %} · {% trans "geändert" %}{% endif %}</span>
-    {% if saved_filter_ui.dirty %}<a href="{{ saved_filter_ui.edit_url }}" class="inline-flex items-center px-3.5 btn-secondary min-h-[44px] md:min-h-9">{% trans "Änderungen speichern" %}</a>{% endif %}
-    {% endif %}
-    <details data-list-menu="" class="relative">
-        <summary class="btn-secondary cursor-pointer list-none min-h-[44px] md:min-h-9 inline-flex items-center gap-1.5 px-3.5 text-[13px]" data-testid="list-views-menu">
-            {% trans "Ansichten" %}
-            <svg aria-hidden="true" class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg>
-        </summary>
-        <div data-list-menu-body="" role="group" aria-label="{% trans 'Gespeicherte Filter und Ansichten' %}" class="list-menu p-2 md:right-0 md:left-auto md:w-[19rem]">
-            <p class="px-2.5 py-1.5 text-[12px] font-bold uppercase tracking-wider text-ink-muted">{% trans "Gespeichert" %}</p>
-            <ul>
-                {% for item in saved_filter_ui.choices %}
-                <li><a class="flex flex-col justify-center min-h-[44px] px-2.5 py-1.5 rounded-md hover:bg-canvas" href="{% url 'core:saved_filter_load' list_kind=saved_filter_ui.kind pk=item.id %}">
-                    <span class="text-sm text-ink break-words">{{ item.name }}{% if item.is_default %} · {% trans "Standardansicht" %}{% endif %}</span>
-                    <span class="text-xs text-ink-soft">{% if item.is_view %}{% trans "Ansicht · Bedingungen, Spalten und Sortierung" %}{% else %}{% trans "Filter · nur die Bedingungen" %}{% endif %}</span>
-                </a></li>
-                {% empty %}<li class="px-2.5 py-1.5 text-[13px] text-ink-soft">{% trans "Noch keine persönlichen Filter gespeichert." %}</li>{% endfor %}
-            </ul>
-            <hr class="my-1.5 border-subtle-soft">
-            <a href="{{ saved_filter_ui.create_url }}" class="flex flex-col justify-center min-h-[44px] px-2.5 py-1.5 rounded-md hover:bg-canvas">
-                <span class="text-sm text-ink">{% trans "Filter speichern" %}</span>
-                <span class="text-xs text-ink-soft">{% trans "Nur die Bedingungen" %}</span>
-            </a>
-            <a href="{{ saved_filter_ui.view_create_url }}" class="flex flex-col justify-center min-h-[44px] px-2.5 py-1.5 rounded-md hover:bg-canvas">
-                <span class="text-sm text-ink">{% trans "Ansicht speichern" %}</span>
-                <span class="text-xs text-ink-soft">{% trans "Bedingungen, Spalten und Sortierung" %}</span>
-            </a>
-            {% if list_columns %}
-            <a href="{{ list_columns.configure_url }}" class="flex flex-col justify-center min-h-[44px] px-2.5 py-1.5 rounded-md hover:bg-canvas" data-testid="configure-list-columns">
-                <span class="text-sm text-ink">{% trans "Spalten anpassen" %}</span>
-                <span class="text-xs text-ink-soft">{% if saved_filter_ui.selected.is_view %}{% blocktrans with name=saved_filter_ui.name %}Spalten der Ansicht „{{ name }}“{% endblocktrans %}{% else %}{% trans "Ihre Standardspalten für diese Liste" %}{% endif %}</span>
-            </a>
-            {% endif %}
-            <hr class="my-1.5 border-subtle-soft">
-            <a href="{{ saved_filter_ui.manage_url }}" class="flex items-center min-h-[44px] px-2.5 rounded-md text-sm text-ink hover:bg-canvas">{% trans "Verwalten" %}</a>
-        </div>
+<div id="saved-list-filters" class="flex flex-wrap items-center gap-2 mb-3" hx-history="false" data-saved-list-filters {% if filter_form_oob %}hx-swap-oob="outerHTML"{% endif %}>
+    <details class="relative">
+        <summary class="inline-flex items-center px-3 py-2 btn-secondary min-h-11 cursor-pointer">{% trans "Gespeicherte Filter und Ansichten" %}</summary>
+        <ul class="card p-3 space-y-2">
+            {% for item in saved_filter_ui.choices %}
+            <li><a class="inline-flex items-center px-3 py-2 btn-secondary min-h-11 break-words" href="{% url 'core:saved_filter_load' list_kind=saved_filter_ui.kind pk=item.id %}">{{ item.name }}{% if item.is_view %} · {% trans "Ansicht" %}{% endif %}</a></li>
+            {% empty %}<li class="text-ink-muted">{% trans "Noch keine persönlichen Filter gespeichert." %}</li>{% endfor %}
+        </ul>
     </details>
+    {% if saved_filter_ui.selected %}
+    <span class="text-sm break-words">{{ saved_filter_ui.name }}{% if saved_filter_ui.dirty %} · {% trans "geändert" %}{% endif %}</span>
+    <a href="{{ saved_filter_ui.edit_url }}" class="inline-flex items-center px-3 py-2 btn-secondary min-h-11">{% trans "Änderungen speichern" %}</a>
+    {% endif %}
+    <a href="{{ saved_filter_ui.create_url }}" class="inline-flex items-center px-3 py-2 btn-secondary min-h-11">{% trans "Filter speichern" %}</a>
+    <a href="{{ saved_filter_ui.view_create_url }}" class="inline-flex items-center px-3 py-2 btn-secondary min-h-11">{% trans "Ansicht speichern" %}</a>
+    <a href="{{ saved_filter_ui.manage_url }}" class="inline-flex items-center px-3 py-2 btn-secondary min-h-11">{% trans "Verwalten" %}</a>
 </div>
 {% endif %}

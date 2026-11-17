@@ -1,11 +1,8 @@
 """Personal column configurations preserve read boundaries and batched output."""
 
-import re
-
 import pytest
 from django.core.exceptions import ValidationError
 from django.test import RequestFactory
-from django.urls import reverse
 
 from core.models import DocumentTypeField, FieldTemplate, PersonalListColumns
 from core.services.list_columns import column_catalogue, column_configuration, list_column_context, save_columns
@@ -35,6 +32,8 @@ def test_personal_order_is_saved_and_other_accounts_keep_defaults(facility, staf
 
 @pytest.mark.parametrize("index", ["9" * 5000, "-1", "1.5", "2"], ids=["oversized", "negative", "fraction", "past-end"])
 def test_invalid_column_reordering_is_rejected_without_saving(client, staff_user, index):
+    from django.urls import reverse
+
     client.force_login(staff_user)
     response = client.post(
         reverse("core:list_columns", kwargs={"list_kind": "clients"}),
@@ -85,46 +84,6 @@ def test_zero_and_false_are_values_and_only_selected_values_are_decrypted(
     assert str(cells[1]["value"]) == "Nein"
     assert "PRIVATE UNSELECTED" not in str(cells)
     assert all(cell["state"] == "value" for cell in cells)
-
-
-@pytest.mark.parametrize(
-    ("kind", "route", "record_fixture", "type_fixture"),
-    (
-        ("clients", "client_list", "client_qualified", "doc_type_client_profile"),
-        ("events", "event_list", "sample_event", "doc_type_contact"),
-        ("cases", "case_list", "case_open", "doc_type_case_form"),
-    ),
-    ids=["people", "contacts", "cases"],
-)
-def test_list_field_badge_formats_only_current_visible_values(
-    client, facility, staff_user, request, kind, route, record_fixture, type_fixture
-):
-    record = request.getfixturevalue(record_fixture)
-    doc_type = request.getfixturevalue(type_fixture)
-    field = FieldTemplate.objects.create(
-        facility=facility, name="Einwilligung", field_type="boolean", show_as_badge=True
-    )
-    DocumentTypeField.objects.create(document_type=doc_type, field_template=field)
-    record.document_type = doc_type
-    record.data_json = {field.slug: False}
-    record.save()
-    save_columns(facility, staff_user, kind, [field_key("own", field)], preference_id=None, revision=0)
-    client.force_login(staff_user)
-    url = reverse(f"core:{route}")
-
-    output = client.get(url).content.decode()
-    assert re.search(r'data-cell-state="value"><span class="badge [^"]+">Nein</span>\s*</span>', output)
-
-    field.show_as_badge = False
-    field.save()
-    assert 'data-cell-state="value">Nein</span>' in client.get(url).content.decode()
-
-    field.show_as_badge = True
-    field.show_in_read_views = False
-    field.save()
-    output = client.get(url).content.decode()
-    assert 'data-cell-state="unavailable">' in output
-    assert ">Nein</span>" not in output
 
 
 def test_anonymous_contacts_never_reconstruct_person_from_case(
@@ -308,7 +267,11 @@ def test_stale_editor_cannot_change_recreated_preference(client, staff_user, ope
 
     def draft():
         form = client.get(url).context["form"]
-        return {name: (form[name].value() if form[name].value() is not None else "") for name in form.fields}
+        return {
+            name: (form[name].value() if form[name].value() is not None else "")
+            for name in form.fields
+            if name != "new_column"
+        }
 
     initial = draft()
     initial.update(columns=["own:base:age"], operation="save")
@@ -328,7 +291,11 @@ def test_stale_editor_cannot_change_recreated_preference(client, staff_user, ope
     response = client.post(url, {**tab_a, "operation": "search"})
     assert response.status_code == 200
     form = response.context["form"]
-    stale = {name: (form[name].value() if form[name].value() is not None else "") for name in form.fields}
+    stale = {
+        name: (form[name].value() if form[name].value() is not None else "")
+        for name in form.fields
+        if name != "new_column"
+    }
     assert client.post(url, {**stale, "operation": operation}).status_code == 409
     replacement.refresh_from_db()
     assert replacement.columns == ["own:base:stage"]
@@ -448,37 +415,6 @@ def test_custom_output_replaces_default_cells_and_preserves_controls(client, fac
     assert "Letzter Kontakt</" not in html
     assert 'data-cell-state="value"' in html
     assert 'data-testid="column-row-open"' in html
-
-
-def test_entry_and_identifier_are_configurable_without_moving_the_detail_link(
-    client, facility, staff_user, client_identified
-):
-    from django.urls import reverse
-
-    title_key = "own:base:pseudonym"
-    id_key = "own:base:id"
-    client.force_login(staff_user)
-    path = reverse("core:client_list")
-    editor_url = reverse("core:list_columns", kwargs={"list_kind": "clients"})
-    editor = client.get(editor_url).context
-    assert id_key in {column["key"] for _, columns in editor["groups"] for column in columns}
-    assert id_key not in editor["draft_keys"]
-
-    preference = save_columns(
-        facility, staff_user, "clients", ["own:base:age", title_key, id_key], preference_id=None, revision=0
-    )
-    response = client.get(path)
-    html = response.content.decode().split('data-testid="custom-list-columns"', 1)[1]
-    assert "Eintrag und Hinweise" in html.split("</th>", 1)[0]
-    first_cell = html.split("<tbody", 1)[1].split("</td>", 1)[0]
-    assert reverse("core:client_detail", args=[client_identified.pk]) in first_cell
-    assert client_identified.pseudonym in first_cell
-    assert response.context["list_columns"]["rows"][0]["cells"][-1]["value"] == client_identified.pk
-    assert client.get(editor_url).context["draft_keys"][0] == title_key
-
-    save_columns(facility, staff_user, "clients", [], preference_id=preference.pk, revision=1)
-    html = client.get(path).content.decode().split('data-testid="custom-list-columns"', 1)[1]
-    assert 'data-testid="column-row-open">Details' in html
 
 
 def test_foreign_facility_and_owner_cannot_modify_preferences(facility, other_facility, staff_user, lead_user):
@@ -736,40 +672,3 @@ def test_custom_contact_view_queries_stay_bounded_to_page(facility, staff_user, 
         assert response.content.count(b'data-testid="column-row"') == size
         counts.append(len(captured))
     assert counts[0] == counts[1]
-
-
-def test_column_catalogue_adds_one_entry_per_button_and_reports_the_search(client, staff_user):
-    """Refs #2946: a grouped list with its own button per entry replaces select plus button."""
-    import re
-
-    from django.urls import reverse
-
-    client.force_login(staff_user)
-    url = reverse("core:list_columns", kwargs={"list_kind": "clients"})
-    response = client.get(url)
-    html = response.content.decode()
-    assert "Das sind Ihre Standardspalten für diese Liste." in html
-    assert 'data-testid="header-search"' not in html
-    assert 'data-testid="header-search"' in client.get(reverse("core:client_list")).content.decode()
-    assert 'id="id_new_column"' not in html
-    form = response.context["form"]
-    draft = {name: (form[name].value() if form[name].value() is not None else "") for name in form.fields}
-    available = re.findall(r'<button name="operation" value="add:([^"]+)"', html)
-    assert available and f"{len(available)} Angaben verfügbar." in html
-    key = available[0]
-
-    added = client.post(url, {**draft, "operation": "add:" + key})
-    assert added.status_code == 200
-    assert added.context["draft_keys"][-1] == key
-    assert f'value="add:{key}"' not in added.content.decode()
-    assert client.post(url, {**draft, "operation": "add:own:base:unbekannt"}).status_code == 400
-
-    searched = client.post(url, {**draft, "operation": "search", "search": "gibt-es-nicht"})
-    assert "Keine verfügbare Angabe passt zu „gibt-es-nicht“." in searched.content.decode()
-    assert searched.context["draft_keys"] == response.context["draft_keys"]
-    assert searched.context["available_count"] == 0
-    assert not searched.context["visible_groups"]
-
-    client.cookies["django_language"] = "en"
-    localized = client.get(url).content.decode()
-    assert 'data-no-match="No available column matches “%(q)s”.' in localized

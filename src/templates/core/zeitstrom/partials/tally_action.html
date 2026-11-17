@@ -1,7 +1,7 @@
 {% load i18n %}
 <div id="tally-action-{{ row.document_type.pk }}" class="flex items-center flex-shrink-0"
      data-testid="tally-action-{{ row.document_type.pk }}">
-    {% if row.requires_form_input and not row.direct_choice %}
+    {% if row.requires_number_input %}
     <a href="{{ row.tally_increment_url }}"
        class="inline-flex items-center justify-center min-h-[44px] min-w-[44px] px-3 rounded-[10px] bg-accent-light text-accent text-[15px] font-bold after:content-[''] after:absolute after:inset-0 after:rounded-[10px]"
        data-testid="tally-increment-{{ row.document_type.pk }}"
@@ -13,13 +13,12 @@
        hx-swap="innerHTML"
        aria-label="{% blocktrans with name=row.document_type.name %}Werte für {{ name }} eingeben{% endblocktrans %}">+ …</a>
     {% else %}
-    <form method="post" action="{% url 'core:tally_increment' %}" novalidate
+    <form method="post" action="{% url 'core:tally_increment' %}"
           data-offline-tally-form
           data-offline-tally-direct-form
           hx-post="{% url 'core:tally_increment' %}"
           hx-target="#tally-row-{{ row.document_type.pk }}"
           hx-headers='{"X-Idempotency-Key": "{{ row.idempotency_key }}"}'
-          {% if row.direct_choice %}hx-sync="this:drop" class="[&.htmx-request]:opacity-60"{% endif %}
           hx-swap="outerHTML">
         {% csrf_token %}
         <input type="hidden" name="document_type" value="{{ row.document_type.pk }}">
@@ -32,20 +31,6 @@
         <input type="hidden" name="tally_window_start" value="{{ tally_summary.window_start|date:'c' }}">
         <input type="hidden" name="tally_window_end" value="{{ tally_summary.window_end|date:'c' }}">
         {% endif %}
-    {% if row.direct_choice %}
-        <fieldset class="min-w-0">
-            <legend class="text-[12px] text-ink-soft">{{ row.direct_choice.name }}</legend>
-            <div class="mt-1 flex flex-wrap gap-1.5">
-                {% for value, label in row.direct_choice.choices %}
-                <button type="submit" name="{{ row.direct_choice.input_name }}" value="{{ value }}"
-                        id="tally-value-{{ row.document_type.pk }}-{{ value }}"
-                        data-tally-choice
-                        class="btn-secondary min-h-[44px] min-w-[44px] px-2 text-[13px] break-words"
-                        aria-label="{% blocktrans with label=label name=row.document_type.name %}{{ label }} · Kontakt für {{ name }} zählen{% endblocktrans %}">{{ label }}</button>
-                {% endfor %}
-            </div>
-        </fieldset>
-    {% else %}
     <button
             class="inline-flex items-center justify-center min-h-[44px] min-w-[44px] px-3 rounded-[10px] bg-accent-light text-accent text-[15px] font-bold after:content-[''] after:absolute after:inset-0 after:rounded-[10px]"
             data-testid="tally-increment-{{ row.document_type.pk }}"
@@ -55,7 +40,6 @@
             aria-label="{% blocktrans with name=row.document_type.name %}Anonymen Kontakt für {{ name }} zählen{% endblocktrans %}">
         +1
     </button>
-    {% endif %}
     </form>
     {% endif %}
 </div>

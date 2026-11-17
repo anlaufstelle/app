@@ -2,7 +2,8 @@
 
 The events look like the ones the tally form creates (``TallyIncrementView``):
 ``created_via=tally``, anonymous, no person, only on document types that
-``evaluate_tally_eligibility`` accepts. ``data_json`` holds every required field.
+``evaluate_tally_eligibility`` accepts. In ``TallyMode.NUMBER`` ``data_json``
+holds every required number field, in ``TallyMode.DIRECT`` it stays empty.
 
 They are written with one ``bulk_create`` like the other seed events, so the
 side effects of ``create_event`` (EventHistory row, audit entry, Activity row)
@@ -22,9 +23,9 @@ from core.models import DocumentType, Event, FieldTemplate, TimeFilter, User
 from core.seed.constants import EVENT_TYPE_WEIGHTS
 from core.services.events.tally import (
     TallyEligibility,
+    TallyMode,
     current_tally_context,
     evaluate_tally_eligibility,
-    tally_field_choices,
 )
 
 #: Share of the tally events that falls on the seed day (inside the running shift window).
@@ -53,17 +54,13 @@ def _number_value(template: FieldTemplate) -> int:
     return random.randint(low, max(low, high))
 
 
-def _data_json(eligibility: TallyEligibility) -> dict[str, int | bool | str]:
-    data: dict[str, int | bool | str] = {}
-    for assignment in eligibility.required_fields:
-        field = assignment.field_template
-        if field.field_type == FieldTemplate.FieldType.NUMBER:
-            data[field.slug] = _number_value(field)
-        elif field.field_type == FieldTemplate.FieldType.BOOLEAN:
-            data[field.slug] = random.choice((True, False))
-        else:
-            data[field.slug] = random.choice(tally_field_choices(field))[0]
-    return data
+def _data_json(eligibility: TallyEligibility) -> dict:
+    if eligibility.mode is not TallyMode.NUMBER:
+        return {}
+    return {
+        assignment.field_template.slug: _number_value(assignment.field_template)
+        for assignment in eligibility.required_number_fields
+    }
 
 
 def _local_datetime(day, hour: int, minute: int) -> datetime:

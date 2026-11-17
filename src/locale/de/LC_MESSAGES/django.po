@@ -2,7 +2,7 @@
 msgid ""
 msgstr ""
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-19 20:45+0100\n"
+"POT-Creation-Date: 2026-11-17 18:27+0100\n"
 "Language: de\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
@@ -436,6 +436,14 @@ msgid ""
 msgstr ""
 "Woraus ergibt sich, dass der bisherige Eintrag unrichtig ist? Wird "
 "verschlüsselt gespeichert."
+
+#: src/core/forms/tally.py:48
+msgid ""
+"Inline-Erfassung ist nur für Dokumentationstypen mit ausschließlich Zahlen-"
+"Pflichtfeldern verfügbar."
+msgstr ""
+"Inline-Erfassung ist nur für Dokumentationstypen mit ausschließlich Zahlen-"
+"Pflichtfeldern verfügbar."
 
 #: src/core/forms/workitems.py:130
 #, python-format
@@ -10150,6 +10158,10 @@ msgstr "Der Dokumentationstyp ist für diese Rolle nicht sichtbar."
 msgid "Ein bedingtes Pflichtfeld kann im kompakten Strichlisten-Formular nicht sicher abgebildet werden."
 msgstr "Ein bedingtes Pflichtfeld kann im kompakten Strichlisten-Formular nicht sicher abgebildet werden."
 
+#: src/core/services/events/tally.py:61
+msgid "Nicht unterstütztes Pflichtfeld: Dieser Dokumentationstyp hat Pflichtfelder, aber in der Strichliste sind nur Zahlen-Pflichtfelder zulässig."
+msgstr "Nicht unterstütztes Pflichtfeld: Dieser Dokumentationstyp hat Pflichtfelder, aber in der Strichliste sind nur Zahlen-Pflichtfelder zulässig."
+
 #: src/core/services/events/tally.py:65
 msgid "Mindestens ein Pflichtfeld ist für diese Rolle nicht sichtbar."
 msgstr "Mindestens ein Pflichtfeld ist für diese Rolle nicht sichtbar."
@@ -11024,8 +11036,14 @@ msgstr "Optionen sind nur für Auswahl- und Mehrfachauswahl-Felder zulässig."
 msgid "Zeileneditor übernehmen"
 msgstr "Zeileneditor übernehmen"
 
+msgid "Farbname für Kennzeichnungen, zum Beispiel green, rose oder blue. Bitte auf ausreichenden Kontrast zur Schrift achten."
+msgstr "Farbname für Kennzeichnungen, zum Beispiel green, rose oder blue. Bitte auf ausreichenden Kontrast zur Schrift achten."
+
 msgid "Kleinere Zahlen erscheinen in Auswahllisten und Übersichten weiter oben."
 msgstr "Kleinere Zahlen erscheinen in Auswahllisten und Übersichten weiter oben."
+
+msgid "Technischer Icon-Name, zum Beispiel users, heart oder file-text. Leer verwendet den Standard."
+msgstr "Technischer Icon-Name, zum Beispiel users, heart oder file-text. Leer verwendet den Standard."
 
 msgid "2FA nicht zusätzlich erzwungen"
 msgstr "2FA nicht zusätzlich erzwungen"
@@ -12370,6 +12388,10 @@ msgstr "Ist die Zwei-Faktor-Authentifizierung für den Zugang verpflichtend, ric
 msgid "Setze den zweiten Faktor nur zurück, wenn du sicher bist, dass die Anfrage von der Person selbst stammt."
 msgstr "Setze den zweiten Faktor nur zurück, wenn du sicher bist, dass die Anfrage von der Person selbst stammt."
 
+#: src/core/forms/config.py:376
+msgid "In der Strichliste erscheinen nur aktive Ereignistypen ohne Mindest-Kontaktstufe. Vorhandene Pflichtfelder müssen Zahlen-Pflichtfelder ohne Bedingung sein. Der Typ und alle Pflichtfelder müssen für die jeweilige Rolle sichtbar sein."
+msgstr "In der Strichliste erscheinen nur aktive Ereignistypen ohne Mindest-Kontaktstufe. Vorhandene Pflichtfelder müssen Zahlen-Pflichtfelder ohne Bedingung sein. Der Typ und alle Pflichtfelder müssen für die jeweilige Rolle sichtbar sein."
+
 #: src/core/views/help.py:110
 msgid "Vier-Augen-Prinzip bei Löschungen"
 msgstr "Vier-Augen-Prinzip bei Löschungen"
@@ -12544,9 +12566,17 @@ msgstr "90 Tage für einen Typ „Kurzkontakt“: Ereignisse dieses Typs werden 
 msgid "Macht diesen Ereignistyp für die schnelle anonyme Zählung verfügbar, wenn er die Voraussetzungen erfüllt."
 msgstr "Macht diesen Ereignistyp für die schnelle anonyme Zählung verfügbar, wenn er die Voraussetzungen erfüllt."
 
+#: src/templates/core/config/document_types/form.html:99
+msgid "Der Typ erscheint nur, wenn er aktiv und freigegeben ist, für Ereignisse gilt, keine Mindest-Kontaktstufe hat und die Rolle ihn sowie alle Pflichtfelder sehen darf. Ohne Pflichtfelder zählt +1 direkt einen anonymen Kontakt; sind alle Pflichtfelder Zahlenfelder ohne Bedingung, öffnet +1 eine kompakte Werteingabe. Ein Pflichtfeld anderen Typs oder mit Bedingung schließt den Typ aus. Neue Typen sind nicht freigegeben."
+msgstr "Der Typ erscheint nur, wenn er aktiv und freigegeben ist, für Ereignisse gilt, keine Mindest-Kontaktstufe hat und die Rolle ihn sowie alle Pflichtfelder sehen darf. Ohne Pflichtfelder zählt +1 direkt einen anonymen Kontakt; sind alle Pflichtfelder Zahlenfelder ohne Bedingung, öffnet +1 eine kompakte Werteingabe. Ein Pflichtfeld anderen Typs oder mit Bedingung schließt den Typ aus. Neue Typen sind nicht freigegeben."
+
 #: src/templates/core/config/document_types/form.html:100
 msgid "Jederzeit änderbar. Die Freigabe hebt keine Sichtbarkeitsregeln auf: Ein Typ erscheint nur für Rollen, die ihn und alle seine Pflichtfelder sehen dürfen."
 msgstr "Jederzeit änderbar. Die Freigabe hebt keine Sichtbarkeitsregeln auf: Ein Typ erscheint nur für Rollen, die ihn und alle seine Pflichtfelder sehen dürfen."
+
+#: src/templates/core/config/document_types/form.html:101
+msgid "Ein Typ „Kurzkontakt“ ohne Pflichtfelder: Jeder Tipp auf +1 in der Strichliste hält einen anonymen Kontakt fest."
+msgstr "Ein Typ „Kurzkontakt“ ohne Pflichtfelder: Jeder Tipp auf +1 in der Strichliste hält einen anonymen Kontakt fest."
 
 #: src/core/services/compliance/vvt.py:165
 msgid "Ereignisse folgen den Fristen der Kontaktstufe ihrer Person (siehe Verarbeitung „Personen-Stammdaten“); eine Frist am Dokumentationstyp gilt zusätzlich, es gilt die zuerst ablaufende. Die Löschung setzt das Ereignis auf gelöscht: Zusatzfelder und Suchtext werden sofort geleert, Dateianhänge gelöscht; die Werte früherer Fassungen redigiert regulär der nächste Aufbewahrungslauf. Bei nicht gelöschten Ereignissen redigiert er die Werte früherer Fassungen nach 24 Monaten (einstellbar, 0 schaltet die Frist ab); die jüngste Fassung behält ihre Werte, außer bei Ereignissen einer anonymisierten Person: dort redigiert er alle Fassungen unabhängig von der Frist. Die Fassung selbst (wer, wann, welche Felder) bleibt, bis er sie 24 Monate nach der Redaktion löscht (einstellbar, 0 schaltet die Frist ab). Fälle haben keine eigene Frist, Episoden und Wirkungsziele folgen ihrem Fall. Daten unter einer Aufbewahrungssperre (Legal Hold) sind ausgenommen. Übergabenotizen löscht der Aufbewahrungslauf standardmäßig 90 Tage nach ihrer letzten Änderung endgültig (einstellbar); für sie gibt es keinen Legal Hold."
@@ -12978,6 +13008,10 @@ msgstr "Gemonitorte Aktionen: %(actions)s"
 #, python-format
 msgid "%(count)s kritische Event(s) in 24h."
 msgstr "%(count)s kritische Event(s) in 24h."
+
+#: src/core/services/compliance/audit_events.py:45
+msgid "Im System-Audit-Log (/system/audit/) auf SECURITY_VIOLATION / MFA_FAILED / USER_DEACTIVATED filtern."
+msgstr "Im System-Audit-Log (/system/audit/) auf SECURITY_VIOLATION / MFA_FAILED / USER_DEACTIVATED filtern."
 
 #: src/core/services/compliance/audit_events.py:50
 msgid "Pro Eintrag den Kontext prüfen, ggf. Issue mit Label security eröffnen."
@@ -15237,6 +15271,10 @@ msgstr[1] "%(count)s Treffer"
 msgid "D, j. M"
 msgstr "D, j. M"
 
+#: src/core/views/help.py:62
+msgid "„Kontakte“ steht direkt unter „Zeitstrom“ in der Seitenleiste, mobil unter „Mehr → Kontakte“. Die Kontaktzahl in der Kennzahlenzeile übernimmt Tag, Dokumentationstyp und Schicht und öffnet die Liste ohne Strichlisten-Einträge."
+msgstr "„Kontakte“ steht direkt unter „Zeitstrom“ in der Seitenleiste, mobil unter „Mehr → Kontakte“. Die Kontaktzahl in der Kennzahlenzeile übernimmt Tag, Dokumentationstyp und Schicht und öffnet die Liste ohne Strichlisten-Einträge."
+
 #: src/core/views/help.py:84
 msgid "Zeilen lassen sich für rollenberechtigte Feldwerte aufklappen; „Zum Eintrag“ öffnet die Detailansicht. Die Liste bietet keinen Export und keine Massenaktionen."
 msgstr "Zeilen lassen sich für rollenberechtigte Feldwerte aufklappen; „Zum Eintrag“ öffnet die Detailansicht. Die Liste bietet keinen Export und keine Massenaktionen."
@@ -15276,6 +15314,16 @@ msgstr "Sammelaktion"
 #: src/core/forms/list_bulk.py:28
 msgid "Fallverantwortliche Fachkraft"
 msgstr "Fallverantwortliche Fachkraft"
+
+#: src/core/forms/list_columns.py:15
+msgid "Angabe hinzufügen"
+msgstr "Angabe hinzufügen"
+
+#: src/core/forms/list_columns.py:20
+#: src/templates/core/list_columns/edit.html:39
+#: src/templates/core/list_columns/edit.html:41
+msgid "Angabe wählen"
+msgstr "Angabe wählen"
 
 #: src/core/forms/list_columns.py:22 src/core/services/list_bulk_actions.py:224
 #: src/core/services/list_bulk_actions.py:359
@@ -15585,6 +15633,10 @@ msgstr "Ansicht gespeichert."
 msgid "Standardansicht wiederhergestellt."
 msgstr "Standardansicht wiederhergestellt."
 
+#: src/core/views/list_columns.py:91
+msgid "Wählen Sie eine Angabe."
+msgstr "Wählen Sie eine Angabe."
+
 #: src/core/views/list_columns.py:108
 msgid "Die Ansicht wurde inzwischen geändert. Laden Sie den aktuellen Stand erneut."
 msgstr "Die Ansicht wurde inzwischen geändert. Laden Sie den aktuellen Stand erneut."
@@ -15600,6 +15652,10 @@ msgstr "Filter gespeichert."
 #: src/core/views/saved_list_filters.py:155
 msgid "Dieser Filter wurde inzwischen geändert. Laden Sie den aktuellen Stand, bevor Sie erneut speichern."
 msgstr "Dieser Filter wurde inzwischen geändert. Laden Sie den aktuellen Stand, bevor Sie erneut speichern."
+
+#: src/templates/components/_entity_list_filter_form.html:18
+msgid "Suchbegriff löschen"
+msgstr "Suchbegriff löschen"
 
 #: src/templates/components/_entity_list_filter_form.html:57
 #: src/templates/core/events/partials/filter_form.html:94
@@ -15636,6 +15692,10 @@ msgstr "Alle auf dieser Seite auswählen"
 #: src/templates/core/list_bulk/review.html:4
 msgid "Auswahl prüfen"
 msgstr "Auswahl prüfen"
+
+#: src/templates/components/_list_bulk_toolbar.html:17
+msgid "Die Auswahl gilt für diese Seite und wird bei einem Filter- oder Seitenwechsel aufgehoben. Vor der Ausführung folgt eine Prüfseite."
+msgstr "Die Auswahl gilt für diese Seite und wird bei einem Filter- oder Seitenwechsel aufgehoben. Vor der Ausführung folgt eine Prüfseite."
 
 #: src/templates/components/_list_columns_link.html:2
 #: src/templates/core/list_columns/edit.html:3
@@ -15691,6 +15751,10 @@ msgstr "Eintrag einzeln prüfen"
 #, python-format
 msgid "%(count)s ausgewählte Einträge. Jeder Eintrag wird einzeln geprüft. Zulässige Einträge werden verarbeitet; abgewiesene Einträge bleiben unverändert."
 msgstr "%(count)s ausgewählte Einträge. Jeder Eintrag wird einzeln geprüft. Zulässige Einträge werden verarbeitet; abgewiesene Einträge bleiben unverändert."
+
+#: src/templates/core/list_columns/edit.html:8
+msgid "Die Auswahl gilt nur für Ihr Konto in dieser Einrichtung. Verknüpfte Angaben zeigen den aktuellen Stand, auch neben älteren Kontakten."
+msgstr "Die Auswahl gilt nur für Ihr Konto in dieser Einrichtung. Verknüpfte Angaben zeigen den aktuellen Stand, auch neben älteren Kontakten."
 
 #: src/templates/core/list_columns/edit.html:17
 msgid "Standard wiederherstellen"
@@ -15925,6 +15989,10 @@ msgstr "Gespeicherte Filter und Ansichten"
 msgid "Ansicht speichern"
 msgstr "Ansicht speichern"
 
+#: src/templates/core/list_columns/edit.html:9
+msgid "Die Spalten werden für die aktive benannte Ansicht übernommen. Speichern Sie anschließend die Ansicht, um sie dauerhaft zu ändern."
+msgstr "Die Spalten werden für die aktive benannte Ansicht übernommen. Speichern Sie anschließend die Ansicht, um sie dauerhaft zu ändern."
+
 #: src/templates/core/saved_filters/page.html:21
 msgid "Diese Ansicht muss angepasst werden. Nicht verfügbare Angaben werden nicht angezeigt."
 msgstr "Diese Ansicht muss angepasst werden. Nicht verfügbare Angaben werden nicht angezeigt."
@@ -15993,530 +16061,3 @@ msgstr "In der Suche"
 #: src/core/services/list_columns.py:65
 msgid "Filterbar"
 msgstr "Filterbar"
-
-#: src/templates/components/_list_bulk_toolbar.html:10
-msgid "Gilt für diese Seite. Vor der Ausführung folgt eine Prüfseite."
-msgstr "Gilt für diese Seite. Vor der Ausführung folgt eine Prüfseite."
-
-#: src/templates/components/_list_error.html:4
-msgid "Die Liste konnte nicht aktualisiert werden. Angezeigt wird der letzte Stand."
-msgstr "Die Liste konnte nicht aktualisiert werden. Angezeigt wird der letzte Stand."
-
-#: src/templates/components/_list_loading.html:5
-msgid "Liste wird aktualisiert …"
-msgstr "Liste wird aktualisiert …"
-
-#: src/templates/components/_saved_list_filters.html:16
-msgid "Ansichten"
-msgstr "Ansichten"
-
-#: src/templates/components/_saved_list_filters.html:20
-msgid "Gespeichert"
-msgstr "Gespeichert"
-
-#: src/templates/components/_saved_list_filters.html:25
-#: src/templates/core/saved_filters/page.html:15
-msgid "Ansicht · Bedingungen, Spalten und Sortierung"
-msgstr "Ansicht · Bedingungen, Spalten und Sortierung"
-
-#: src/templates/components/_saved_list_filters.html:25
-#: src/templates/core/saved_filters/page.html:15
-msgid "Filter · nur die Bedingungen"
-msgstr "Filter · nur die Bedingungen"
-
-#: src/templates/components/_saved_list_filters.html:32
-msgid "Nur die Bedingungen"
-msgstr "Nur die Bedingungen"
-
-#: src/templates/components/_saved_list_filters.html:36
-msgid "Bedingungen, Spalten und Sortierung"
-msgstr "Bedingungen, Spalten und Sortierung"
-
-#: src/templates/components/_saved_list_filters.html:40
-msgid "Spalten anpassen"
-msgstr "Spalten anpassen"
-
-#: src/templates/components/_saved_list_filters.html:41
-#, python-format
-msgid "Spalten der Ansicht „%(name)s“"
-msgstr "Spalten der Ansicht „%(name)s“"
-
-#: src/templates/components/_saved_list_filters.html:41
-msgid "Ihre Standardspalten für diese Liste"
-msgstr "Ihre Standardspalten für diese Liste"
-
-#: src/templates/core/cases/list.html:47
-#: src/templates/core/cases/partials/table.html:11
-#: src/templates/core/clients/list.html:76
-#: src/templates/core/clients/partials/table.html:26
-msgid "Liste wird aktualisiert."
-msgstr "Liste wird aktualisiert."
-
-#: src/templates/core/cases/partials/result_count.html:3
-#, python-format
-msgid "%(total)s Fall"
-msgid_plural "%(total)s Fälle"
-msgstr[0] "%(total)s Fall"
-msgstr[1] "%(total)s Fälle"
-
-#: src/templates/core/clients/partials/result_count.html:3
-#, python-format
-msgid "%(total)s Person"
-msgid_plural "%(total)s Personen"
-msgstr[0] "%(total)s Person"
-msgstr[1] "%(total)s Personen"
-
-#: src/templates/core/list_columns/edit.html:9
-msgid "Sie bearbeiten die Spalten der geladenen Ansicht. Ihre Standardspalten für diese Liste bleiben unverändert. Dauerhaft wird die Änderung erst mit „Änderungen speichern“ in der Liste."
-msgstr "Sie bearbeiten die Spalten der geladenen Ansicht. Ihre Standardspalten für diese Liste bleiben unverändert. Dauerhaft wird die Änderung erst mit „Änderungen speichern“ in der Liste."
-
-#: src/templates/core/list_columns/edit.html:9
-msgid "Das sind Ihre Standardspalten für diese Liste. Sie gelten nur für Ihr Konto in dieser Einrichtung, solange keine gespeicherte Ansicht geladen ist. Verknüpfte Angaben zeigen den aktuellen Stand, auch neben älteren Kontakten."
-msgstr "Das sind Ihre Standardspalten für diese Liste. Sie gelten nur für Ihr Konto in dieser Einrichtung, solange keine gespeicherte Ansicht geladen ist. Verknüpfte Angaben zeigen den aktuellen Stand, auch neben älteren Kontakten."
-
-#: src/templates/core/list_columns/edit.html:41
-#, python-format
-msgid "%(n)s Angabe verfügbar."
-msgid_plural "%(n)s Angaben verfügbar."
-msgstr[0] "%(n)s Angabe verfügbar."
-msgstr[1] "%(n)s Angaben verfügbar."
-
-#: src/templates/core/list_columns/edit.html:41
-#, python-format
-msgid "Keine verfügbare Angabe passt zu „%(q)s“."
-msgstr "Keine verfügbare Angabe passt zu „%(q)s“."
-
-#: src/templates/core/list_columns/edit.html:41
-msgid "Alle Angaben sind bereits gewählt."
-msgstr "Alle Angaben sind bereits gewählt."
-
-#: src/templates/core/list_columns/edit.html:50
-#, python-format
-msgid "%(label)s hinzufügen"
-msgstr "%(label)s hinzufügen"
-
-#: src/templates/core/saved_filters/page.html:9
-msgid "Ein Filter speichert nur die Bedingungen. Eine Ansicht speichert zusätzlich die Spaltenreihenfolge und die Sortierung. Beides gilt nur für Ihr Konto in dieser Einrichtung."
-msgstr "Ein Filter speichert nur die Bedingungen. Eine Ansicht speichert zusätzlich die Spaltenreihenfolge und die Sortierung. Beides gilt nur für Ihr Konto in dieser Einrichtung."
-
-#: src/templates/core/saved_filters/page.html:17
-#, python-format
-msgid "%(name)s laden"
-msgstr "%(name)s laden"
-
-#: src/templates/core/saved_filters/page.html:18
-#, python-format
-msgid "%(name)s verwalten"
-msgstr "%(name)s verwalten"
-
-#: src/templates/core/saved_filters/page.html:29
-msgid "Diese Ansicht wurde inzwischen geändert. Ihre Änderung wurde nicht gespeichert; unten steht der aktuelle Stand."
-msgstr "Diese Ansicht wurde inzwischen geändert. Ihre Änderung wurde nicht gespeichert; unten steht der aktuelle Stand."
-
-#: src/templates/core/saved_filters/page.html:29
-msgid "Dieser Filter wurde inzwischen geändert. Ihre Änderung wurde nicht gespeichert; unten steht der aktuelle Stand."
-msgstr "Dieser Filter wurde inzwischen geändert. Ihre Änderung wurde nicht gespeichert; unten steht der aktuelle Stand."
-
-#: src/templates/partials/_search_field.html:17
-#: src/templates/partials/_search_field.html:38
-#, python-brace-format
-msgid "{count} Vorschläge"
-msgstr "{count} Vorschläge"
-
-#: src/templates/partials/_search_field_control.html:44
-#: src/templates/partials/_search_field_control.html:45
-msgid "Überall suchen"
-msgstr "Überall suchen"
-
-#: src/templates/partials/_search_field_control.html:45
-msgid "Überall"
-msgstr "Überall"
-
-#, python-format
-msgid "%(field)s ohne: %(value)s"
-msgstr "%(field)s ohne: %(value)s"
-
-msgid "Als Standardansicht festlegen"
-msgstr "Als Standardansicht festlegen"
-
-msgid "Ausschließen"
-msgstr "Ausschließen"
-
-msgid "Die Standardansicht wird beim Öffnen dieser Liste ohne eigene Filter geladen. Direkte Links und Zurücksetzen haben Vorrang."
-msgstr "Die Standardansicht wird beim Öffnen dieser Liste ohne eigene Filter geladen. Direkte Links und Zurücksetzen haben Vorrang."
-
-msgid "Diese Ansicht muss angepasst werden."
-msgstr "Diese Ansicht muss angepasst werden."
-
-msgid "Dokumentationstyp ausschließen"
-msgstr "Dokumentationstyp ausschließen"
-
-msgid "Erfassendes Konto ausschließen"
-msgstr "Erfassendes Konto ausschließen"
-
-msgid "Standardansicht"
-msgstr "Standardansicht"
-
-msgid "Standardansicht entfernen"
-msgstr "Standardansicht entfernen"
-
-msgid "Standardansicht entfernt."
-msgstr "Standardansicht entfernt."
-
-msgid "Standardansicht festgelegt."
-msgstr "Standardansicht festgelegt."
-
-msgid "ausgefüllt"
-msgstr "ausgefüllt"
-
-msgid "mit Datum"
-msgstr "mit Datum"
-
-#, python-format
-msgid "nicht erfasst von: %(value)s"
-msgstr "nicht erfasst von: %(value)s"
-
-#, python-format
-msgid "ohne Typ: %(value)s"
-msgstr "ohne Typ: %(value)s"
-
-#: src/core/services/list_columns.py:131
-msgid "ID"
-msgstr "ID"
-
-msgid "Metadatum für Pakete und Exporte. Der Wert hat derzeit keine sichtbare Wirkung."
-msgstr "Metadatum für Pakete und Exporte. Der Wert hat derzeit keine sichtbare Wirkung."
-
-msgid "Neu aus Kopie"
-msgstr "Neu aus Kopie"
-
-msgid " (Kopie)"
-msgstr " (Kopie)"
-
-#: src/core/services/config/copy_name.py:10
-#, python-format
-msgid " (Kopie %(number)s)"
-msgstr " (Kopie %(number)s)"
-
-#: src/templates/core/config/field_templates/form.html:12
-#, python-format
-msgid "Kopie von „%(name)s“. Wählen Sie die Berichtszuordnung bei Bedarf neu. Erst „Anlegen“ speichert die neue Vorlage."
-msgstr "Kopie von „%(name)s“. Wählen Sie die Berichtszuordnung bei Bedarf neu. Erst „Anlegen“ speichert die neue Vorlage."
-
-msgid "Nur kritische Events (System)"
-msgstr "Nur kritische Events (System)"
-
-msgid "Nur kritische Events (Compliance)"
-msgstr "Nur kritische Events (Compliance)"
-
-msgid "Letzte 24 Stunden"
-msgstr "Letzte 24 Stunden"
-
-msgid "Der Titel öffnet die gefilterten Einträge im System-Audit."
-msgstr "Der Titel öffnet die gefilterten Einträge im System-Audit."
-
-msgid "Für diese Person besteht eine Aufbewahrungssperre (Legal Hold)."
-msgstr "Für diese Person besteht eine Aufbewahrungssperre (Legal Hold)."
-
-msgid "Für diesen Fall besteht eine Aufbewahrungssperre (Legal Hold)."
-msgstr "Für diesen Fall besteht eine Aufbewahrungssperre (Legal Hold)."
-
-msgid "Für dieses Ereignis besteht eine Aufbewahrungssperre (Legal Hold)."
-msgstr "Für dieses Ereignis besteht eine Aufbewahrungssperre (Legal Hold)."
-
-msgid "Mit passendem Kontakt"
-msgstr "Mit passendem Kontakt"
-
-msgid "Ohne sichtbaren passenden Kontakt"
-msgstr "Ohne sichtbaren passenden Kontakt"
-
-#: src/core/views/help.py:62
-msgid "„Ereignisse“ steht direkt unter „Zeitstrom“ in der Seitenleiste, mobil unter „Mehr → Ereignisse“. Die Kontaktzahl in der Kennzahlenzeile übernimmt Tag, Dokumentationstyp und Schicht und öffnet die Liste ohne Strichlisten-Einträge."
-msgstr "„Ereignisse“ steht direkt unter „Zeitstrom“ in der Seitenleiste, mobil unter „Mehr → Ereignisse“. Die Kontaktzahl in der Kennzahlenzeile übernimmt Tag, Dokumentationstyp und Schicht und öffnet die Liste ohne Strichlisten-Einträge."
-
-msgid "Suche öffnen"
-msgstr "Suche öffnen"
-
-msgid "Kalender öffnen"
-msgstr "Kalender öffnen"
-
-msgid "Uhrzeit auswählen"
-msgstr "Uhrzeit auswählen"
-
-msgid "Datum und Uhrzeit auswählen"
-msgstr "Datum und Uhrzeit auswählen"
-
-msgid "Einklappbare Gruppe geschlossen starten"
-msgstr "Einklappbare Gruppe geschlossen starten"
-
-msgid "Feldwerte in Listen als Badge anzeigen"
-msgstr "Feldwerte in Listen als Badge anzeigen"
-
-msgid "Gilt für eingeblendete Feldspalten in den Listen für Personen, Kontakte und Fälle."
-msgstr "Gilt für eingeblendete Feldspalten in den Listen für Personen, Kontakte und Fälle."
-
-#: src/core/models/document_type.py:49
-#: src/templates/core/config/document_types/detail.html:117
-msgid "Wissensartikel"
-msgstr "Wissensartikel"
-
-#: src/core/nav.py:550 src/templates/core/knowledge/index.html:4
-#: src/templates/core/knowledge/index.html:15
-msgid "Wissen"
-msgstr "Wissen"
-
-#: src/core/packages/catalog.py:28 src/core/services/knowledge_schema.py:22
-msgid "Artikeltitel"
-msgstr "Artikeltitel"
-
-#: src/core/packages/catalog.py:29 src/core/services/knowledge_schema.py:23
-msgid "Artikelkategorie"
-msgstr "Artikelkategorie"
-
-#: src/core/packages/catalog.py:30 src/core/services/knowledge_schema.py:24
-msgid "Artikelinhalt"
-msgstr "Artikelinhalt"
-
-#: src/core/services/knowledge.py:66 src/core/services/knowledge.py:76
-msgid "Der Artikel wurde inzwischen geändert. Öffnen Sie den aktuellen Stand erneut."
-msgstr "Der Artikel wurde inzwischen geändert. Öffnen Sie den aktuellen Stand erneut."
-
-#: src/core/services/knowledge.py:86
-msgid "Die Artikelfelder haben sich geändert. Prüfen Sie Ihre Eingaben."
-msgstr "Die Artikelfelder haben sich geändert. Prüfen Sie Ihre Eingaben."
-
-#: src/core/services/knowledge_schema.py:27
-msgid "Abläufe"
-msgstr "Abläufe"
-
-#: src/core/services/knowledge_schema.py:28
-msgid "Checklisten"
-msgstr "Checklisten"
-
-#: src/core/services/knowledge_schema.py:29
-msgid "Notfallkontakte"
-msgstr "Notfallkontakte"
-
-#: src/core/services/knowledge_schema.py:30
-msgid "Hilfsangebote"
-msgstr "Hilfsangebote"
-
-#: src/core/services/knowledge_schema.py:31
-msgid "Internes"
-msgstr "Internes"
-
-#: src/core/services/knowledge_schema.py:33
-#: src/templates/core/config/document_types/detail.html:136
-msgid "Die Kernfelder der Wissensdatenbank sind geschützt."
-msgstr "Die Kernfelder der Wissensdatenbank sind geschützt."
-
-#: src/core/services/knowledge_schema.py:69
-msgid "Ungültige Artikelkategorien."
-msgstr "Ungültige Artikelkategorien."
-
-#: src/core/services/knowledge_schema.py:77
-msgid "Artikelkategorien können umbenannt oder deaktiviert werden. Mindestens eine Kategorie bleibt aktiv."
-msgstr "Artikelkategorien können umbenannt oder deaktiviert werden. Mindestens eine Kategorie bleibt aktiv."
-
-#: src/core/services/knowledge_schema.py:140
-msgid "Eine vorhandene Feldvorlage verwendet eine Kennung der Wissensdatenbank."
-msgstr "Eine vorhandene Feldvorlage verwendet eine Kennung der Wissensdatenbank."
-
-#: src/core/views/knowledge.py:71
-msgid "Ohne Kategorie"
-msgstr "Ohne Kategorie"
-
-#: src/core/views/knowledge.py:166
-msgid "Artikel veröffentlicht."
-msgstr "Artikel veröffentlicht."
-
-#: src/core/views/knowledge.py:168
-msgid "Entwurf gespeichert."
-msgstr "Entwurf gespeichert."
-
-#: src/core/views/knowledge.py:225
-msgid "Artikel archiviert."
-msgstr "Artikel archiviert."
-
-#: src/templates/core/knowledge/_article_body.html:5
-msgid "Inhaltsverzeichnis"
-msgstr "Inhaltsverzeichnis"
-
-#: src/templates/core/knowledge/_results.html:25
-msgid "Keine passenden Artikel gefunden."
-msgstr "Keine passenden Artikel gefunden."
-
-#: src/templates/core/knowledge/_results.html:28
-msgid "Hier erscheinen die veröffentlichten Artikel Ihrer Einrichtung."
-msgstr "Hier erscheinen die veröffentlichten Artikel Ihrer Einrichtung."
-
-#: src/templates/core/knowledge/_search_status.html:3
-#, python-format
-msgid "%(count)s Artikel gefunden."
-msgid_plural "%(count)s Artikel gefunden."
-msgstr[0] "%(count)s Artikel gefunden."
-msgstr[1] "%(count)s Artikel gefunden."
-
-#: src/templates/core/knowledge/archive.html:4
-#: src/templates/core/knowledge/archive.html:9
-#: src/templates/core/knowledge/archive.html:24
-#: src/templates/core/knowledge/edit.html:57
-msgid "Artikel archivieren"
-msgstr "Artikel archivieren"
-
-#: src/templates/core/knowledge/archive.html:11
-msgid "Der Artikel wurde inzwischen geändert. Prüfen Sie den aktuellen Stand vor dem Archivieren."
-msgstr "Der Artikel wurde inzwischen geändert. Prüfen Sie den aktuellen Stand vor dem Archivieren."
-
-#: src/templates/core/knowledge/archive.html:14
-msgid "Der Artikel ist bereits archiviert."
-msgstr "Der Artikel ist bereits archiviert."
-
-#: src/templates/core/knowledge/archive.html:15
-#: src/templates/core/knowledge/edit.html:51
-msgid "Zur Redaktion"
-msgstr "Zur Redaktion"
-
-#: src/templates/core/knowledge/archive.html:18
-#, python-format
-msgid "„%(title)s“ verschwindet aus der Wissensübersicht und bleibt für die Redaktion erhalten."
-msgstr "„%(title)s“ verschwindet aus der Wissensübersicht und bleibt für die Redaktion erhalten."
-
-#: src/templates/core/knowledge/edit.html:4
-#: src/templates/core/knowledge/edit.html:11
-msgid "Artikel bearbeiten"
-msgstr "Artikel bearbeiten"
-
-#: src/templates/core/knowledge/edit.html:4
-#: src/templates/core/knowledge/edit.html:11
-#: src/templates/core/knowledge/editorial.html:11
-#: src/templates/core/knowledge/index.html:19
-msgid "Artikel anlegen"
-msgstr "Artikel anlegen"
-
-#: src/templates/core/knowledge/edit.html:17
-msgid "Veröffentlichte Fassung"
-msgstr "Veröffentlichte Fassung"
-
-#: src/templates/core/knowledge/edit.html:19
-#: src/templates/core/knowledge/history.html:4
-#: src/templates/core/knowledge/history.html:9
-msgid "Versionshistorie"
-msgstr "Versionshistorie"
-
-#: src/templates/core/knowledge/edit.html:26
-msgid "Dieser Artikel wurde inzwischen archiviert. Ihre Eingabe steht weiterhin im Formular."
-msgstr "Dieser Artikel wurde inzwischen archiviert. Ihre Eingabe steht weiterhin im Formular."
-
-#: src/templates/core/knowledge/edit.html:28
-msgid "Der Artikel wurde inzwischen geändert. Ihre Eingabe steht weiterhin im Formular. Öffnen Sie den aktuellen Stand in einem neuen Tab und übertragen Sie Ihre Änderungen."
-msgstr "Der Artikel wurde inzwischen geändert. Ihre Eingabe steht weiterhin im Formular. Öffnen Sie den aktuellen Stand in einem neuen Tab und übertragen Sie Ihre Änderungen."
-
-#: src/templates/core/knowledge/edit.html:29
-msgid "Aktuellen Stand in neuem Tab öffnen"
-msgstr "Aktuellen Stand in neuem Tab öffnen"
-
-#: src/templates/core/knowledge/edit.html:45
-msgid "Entwurf speichern"
-msgstr "Entwurf speichern"
-
-#: src/templates/core/knowledge/edit.html:46
-msgid "Veröffentlichen"
-msgstr "Veröffentlichen"
-
-#: src/templates/core/knowledge/editorial.html:4
-#: src/templates/core/knowledge/editorial.html:10
-#: src/templates/core/knowledge/index.html:18
-msgid "Redaktion"
-msgstr "Redaktion"
-
-#: src/templates/core/knowledge/editorial.html:20
-msgid "Archiviert"
-msgstr "Archiviert"
-
-#: src/templates/core/knowledge/editorial.html:21
-msgid "Entwurf zur veröffentlichten Fassung"
-msgstr "Entwurf zur veröffentlichten Fassung"
-
-#: src/templates/core/knowledge/editorial.html:22
-#: src/templates/core/knowledge/history.html:28
-msgid "Entwurf"
-msgstr "Entwurf"
-
-#: src/templates/core/knowledge/editorial.html:23
-msgid "Veröffentlicht"
-msgstr "Veröffentlicht"
-
-#: src/templates/core/knowledge/editorial.html:29
-msgid "Es gibt noch keine Artikel."
-msgstr "Es gibt noch keine Artikel."
-
-#: src/templates/core/knowledge/history.html:12
-msgid "Veröffentlichte Fassungen"
-msgstr "Veröffentlichte Fassungen"
-
-#: src/templates/core/knowledge/history.html:24
-msgid "Dieser Artikel wurde noch nicht veröffentlicht."
-msgstr "Dieser Artikel wurde noch nicht veröffentlicht."
-
-#: src/templates/core/knowledge/index.html:8
-msgid "Wissen durchsuchen"
-msgstr "Wissen durchsuchen"
-
-#: src/templates/core/knowledge/index.html:24
-#: src/templates/partials/_search_field_control.html:43
-msgid "Suche zurücksetzen"
-msgstr "Suche zurücksetzen"
-
-#: src/core/views/knowledge.py:280
-msgid "Artikel reaktiviert."
-msgstr "Artikel reaktiviert."
-
-#: src/templates/core/knowledge/_editorial_table.html:31
-#: src/templates/core/knowledge/reactivate.html:21
-msgid "Reaktivieren"
-msgstr "Reaktivieren"
-
-#: src/templates/core/knowledge/reactivate.html:4
-#: src/templates/core/knowledge/reactivate.html:8
-msgid "Artikel reaktivieren"
-msgstr "Artikel reaktivieren"
-
-#: src/templates/core/knowledge/reactivate.html:12
-#, python-format
-msgid "„%(title)s“ wird wieder in der Wissensübersicht für das Team sichtbar."
-msgstr "„%(title)s“ wird wieder in der Wissensübersicht für das Team sichtbar."
-
-#: src/templates/core/knowledge/reactivate.html:14
-#, python-format
-msgid "„%(title)s“ steht wieder als Entwurf in der Redaktion bereit."
-msgstr "„%(title)s“ steht wieder als Entwurf in der Redaktion bereit."
-
-#: src/templates/core/knowledge/reactivate.html:24
-msgid "Der Artikel ist bereits aktiv."
-msgstr "Der Artikel ist bereits aktiv."
-
-msgid "In der Strichliste erscheinen nur aktive Ereignistypen ohne Mindest-Kontaktstufe. Die Strichliste erfasst Zahlen, Einfachauswahl mit aktiven Optionen und Ja/Nein als Pflichtfelder ohne Bedingung. Der Typ und alle Pflichtfelder müssen für die jeweilige Rolle sichtbar sein."
-msgstr "In der Strichliste erscheinen nur aktive Ereignistypen ohne Mindest-Kontaktstufe. Die Strichliste erfasst Zahlen, Einfachauswahl mit aktiven Optionen und Ja/Nein als Pflichtfelder ohne Bedingung. Der Typ und alle Pflichtfelder müssen für die jeweilige Rolle sichtbar sein."
-
-#, python-format
-msgid "%(label)s · Kontakt für %(name)s zählen"
-msgstr "%(label)s · Kontakt für %(name)s zählen"
-
-msgid "Die Pflichtfelder dieses Dokumentationstyps können hier nicht erfasst werden."
-msgstr "Die Pflichtfelder dieses Dokumentationstyps können hier nicht erfasst werden."
-
-msgid "Die Strichliste bietet aktive, freigegebene Ereignistypen ohne Mindest-Kontaktstufe an, wenn die Rolle den Typ und alle Pflichtfelder sehen darf. Sie erfasst Zahlen, Einfachauswahl und Ja/Nein als Pflichtfelder ohne Bedingung. Ein Pflichtfeld anderen Typs oder eine Einfachauswahl ohne aktive Optionen schließt den Typ aus. Ohne Pflichtfelder zählt +1 direkt. Bei genau einem Ja/Nein-Pflichtfeld oder einer Einfachauswahl mit bis zu drei aktiven Optionen zählt ein Tipp auf den Wert. Längere Auswahllisten und mehrere Pflichtangaben erfasst das Kurzformular."
-msgstr "Die Strichliste bietet aktive, freigegebene Ereignistypen ohne Mindest-Kontaktstufe an, wenn die Rolle den Typ und alle Pflichtfelder sehen darf. Sie erfasst Zahlen, Einfachauswahl und Ja/Nein als Pflichtfelder ohne Bedingung. Ein Pflichtfeld anderen Typs oder eine Einfachauswahl ohne aktive Optionen schließt den Typ aus. Ohne Pflichtfelder zählt +1 direkt. Bei genau einem Ja/Nein-Pflichtfeld oder einer Einfachauswahl mit bis zu drei aktiven Optionen zählt ein Tipp auf den Wert. Längere Auswahllisten und mehrere Pflichtangaben erfasst das Kurzformular."
-
-msgid "Ein Auswahl-Pflichtfeld hat keine aktiven Optionen."
-msgstr "Ein Auswahl-Pflichtfeld hat keine aktiven Optionen."
-
-msgid "Ein Tipp auf „Telefon“ zählt einen anonymen Kurzkontakt und speichert den gewählten Kontaktweg."
-msgstr "Ein Tipp auf „Telefon“ zählt einen anonymen Kurzkontakt und speichert den gewählten Kontaktweg."
-
-msgid "Nicht unterstütztes Pflichtfeld: Die Strichliste unterstützt Zahlen, Einfachauswahl und Ja/Nein."
-msgstr "Nicht unterstütztes Pflichtfeld: Die Strichliste unterstützt Zahlen, Einfachauswahl und Ja/Nein."
-
-msgid "Die Pflichtfelder wurden geändert. Laden Sie die Strichliste neu."
-msgstr "Die Pflichtfelder wurden geändert. Laden Sie die Strichliste neu."

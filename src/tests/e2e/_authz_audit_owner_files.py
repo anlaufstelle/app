@@ -60,22 +60,3 @@ def ensure_saved_filters() -> int:
             )
             created += 1
     return created
-
-
-def ensure_knowledge_articles() -> None:
-    """Provide a published article per facility for the live route probes."""
-    from core.services.knowledge import published_articles, save_article
-
-    for facility in Facility.objects.order_by("name"):
-        owner = User.objects.filter(facility=facility, role=User.Role.LEAD).order_by("pk").first()
-        if owner and not published_articles(facility).exists():
-            save_article(
-                facility,
-                owner,
-                {
-                    "artikel-titel": "AuthZ audit article",
-                    "artikel-kategorie": "ablaeufe",
-                    "artikel-inhalt": "Access boundary sample.",
-                },
-                publish=True,
-            )

@@ -558,7 +558,6 @@ class TestBuildEventDetailContext:
         assert set(ctx.keys()) == {
             "event",
             "fields_display",
-            "fields_display_blocks",
             "history",
             "show_to_client",
             "show_to_case",
@@ -566,7 +565,6 @@ class TestBuildEventDetailContext:
             "secondary_action_position",
         }
         assert ctx["event"] is event
-        assert ctx["fields_display_blocks"][0]["fields"] == ctx["fields_display"]
 
     def test_empty_data_json_yields_empty_fields(self, facility, client_identified, staff_user):
         doc_type = _make_doc_type(facility)
