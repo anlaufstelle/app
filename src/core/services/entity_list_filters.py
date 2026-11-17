@@ -1,4 +1,4 @@
-"""Case-list structured filters; field eligibility stays in the shared service."""
+"""Structured filters shared by person and case lists."""
 
 import json
 from urllib.parse import urlencode
@@ -8,7 +8,7 @@ from django.db.models import Exists, OuterRef
 from django.urls import reverse
 from django.utils.translation import gettext as _
 
-from core.models import AuditLog, Case, DocumentType, Event
+from core.models import AuditLog, Case, Client, DocumentType, Event
 from core.services.audit import hmac_hash_value, log_audit_event
 from core.services.compliance import allowed_sensitivities_for_user
 from core.services.events.feed import get_time_range
@@ -20,6 +20,7 @@ from core.services.field_filters import (
     filterable_fields,
     resolve_field_filters,
 )
+from core.services.system.bans import active_ban_client_ids
 from core.services.workitem_visibility import readable_person_filter
 
 
@@ -44,7 +45,7 @@ def _field_block(params, types, user, *, type_key="doc_type", prefix="f."):
     displayed = selected or (types[0] if len(types) == 1 else None)
     fields = filterable_fields(displayed, user) if displayed else []
     filters = resolve_field_filters(params, selected, user, prefix=prefix, fields=fields) if selected else {}
-    # The sole case type is submitted by a hidden control only to qualify field conditions.
+    # The sole entity type is submitted by a hidden control only to qualify field conditions.
     if (
         type_key == "doc_type"
         and len(types) == 1
@@ -68,8 +69,8 @@ def _field_block(params, types, user, *, type_key="doc_type", prefix="f."):
     }
 
 
-def resolve_case_list_filters(params, facility, user):
-    own = _field_block(params, _visible_types(facility, user, DocumentType.EntityType.CASE), user)
+def resolve_entity_list_filters(params, facility, user, entity_type):
+    own = _field_block(params, _visible_types(facility, user, entity_type), user)
     event = _field_block(
         params,
         _visible_types(facility, user, DocumentType.EntityType.EVENT),
@@ -88,9 +89,33 @@ def resolve_case_list_filters(params, facility, user):
     query = params.get("q", "").strip()
     if query:
         filters["q"] = query
-    if params.get("status"):
-        filters["status"] = params["status"]
+    if entity_type == DocumentType.EntityType.CLIENT:
+        metadata = [
+            ("stage", _("Kontaktstufe filtern"), Client.ContactStage.choices, _("Alle Stufen")),
+            ("age", _("Altersgruppe filtern"), Client.AgeCluster.choices, _("Alle Altersgruppen")),
+        ]
+        has_ban_types = DocumentType.objects.for_facility(facility).filter(system_type="ban", is_active=True).exists()
+        if has_ban_types and params.get("active_bans") == "1":
+            filters["active_bans"] = "1"
+        placeholder = _("Pseudonym suchen...")
+    else:
+        metadata = [("status", _("Status filtern"), Case.Status.choices, _("Alle Status"))]
+        has_ban_types = False
+        placeholder = _("Titel suchen...")
+    for name, _label, _choices, _empty in metadata:
+        if params.get(name):
+            filters[name] = params[name]
     return {
+        "entity_type": entity_type,
+        "list_url": reverse(f"core:{entity_type}_list"),
+        "filter_target": f"#{entity_type}-table",
+        "spinner_id": f"{entity_type}-table-spinner",
+        "q_placeholder": placeholder,
+        "metadata_controls": [
+            {"name": name, "label": label, "choices": choices, "empty_label": empty, "value": filters.get(name, "")}
+            for name, label, choices, empty in metadata
+        ],
+        "can_filter_active_bans": has_ban_types,
         "own": own,
         "event": event,
         "filters": filters,
@@ -99,7 +124,7 @@ def resolve_case_list_filters(params, facility, user):
     }
 
 
-def apply_case_list_filters(queryset, facility, user, context):
+def apply_entity_list_filters(queryset, facility, user, context):
     filters = context["filters"]
     own, event = context["own"], context["event"]
     if own["selected_type"]:
@@ -107,7 +132,7 @@ def apply_case_list_filters(queryset, facility, user, context):
             document_type_id=own["selected_type"].pk,
             document_type__is_active=True,
             document_type__facility=facility,
-            document_type__entity_type=DocumentType.EntityType.CASE,
+            document_type__entity_type=context["entity_type"],
             document_type__sensitivity__in=allowed_sensitivities_for_user(user),
         )
         queryset = apply_field_filters(queryset, own["selected_type"], user, filters)
@@ -117,10 +142,10 @@ def apply_case_list_filters(queryset, facility, user, context):
             .visible_to(user)
             .filter(
                 readable_person_filter(),
-                case_id=OuterRef("pk"),
                 is_deleted=False,
                 document_type_id=event["selected_type"].pk,
                 document_type__is_active=True,
+                **{f"{context['entity_type']}_id": OuterRef("pk")},
             )
         )
         matching = apply_field_filters(matching, event["selected_type"], user, filters, prefix="e.f.")
@@ -129,25 +154,32 @@ def apply_case_list_filters(queryset, facility, user, context):
         if filters.get("e.date_to"):
             matching = matching.filter(occurred_at__lte=get_time_range(_date_value(filters["e.date_to"]))[1])
         queryset = queryset.filter(Exists(matching))
+    if filters.get("active_bans"):
+        context["active_ban_client_ids"] = active_ban_client_ids(facility, queryset.only("pk"))
+        queryset = queryset.filter(pk__in=context["active_ban_client_ids"])
     return queryset
 
 
-def _url(filters):
+def _url(path, filters):
     query = urlencode(filters, doseq=True)
-    return reverse("core:case_list") + ("?" + query if query else "")
+    return path + ("?" + query if query else "")
 
 
-def case_list_active_filters(context):
+def entity_list_active_filters(context):
     filters = context["filters"]
     chips = []
-    for key, label in [("q", _("Suche")), ("status", _("Status"))]:
+    labels = {"q": _("Suche"), "status": _("Status"), "stage": _("Stufe"), "age": _("Alter")}
+    choices = {control["name"]: dict(control["choices"]) for control in context["metadata_controls"]}
+    for key, label in labels.items():
         if filters.get(key):
-            value = dict(Case.Status.choices).get(filters[key], filters[key]) if key == "status" else filters[key]
+            value = choices.get(key, {}).get(filters[key], filters[key])
             chips.append(
                 {
                     "key": key,
                     "label": f"{label}: {value}",
-                    "remove_url": _url({name: value for name, value in filters.items() if name != key}),
+                    "remove_url": _url(
+                        context["list_url"], {name: value for name, value in filters.items() if name != key}
+                    ),
                 }
             )
     for block_key, type_key, prefix, title in [
@@ -165,24 +197,42 @@ def case_list_active_filters(context):
             and not (block_key == "event" and key in {"e.date_from", "e.date_to"})
         }
         chips.append(
-            {"key": type_key, "label": f"{title}: {block['selected_type'].name}", "remove_url": _url(type_removed)}
+            {
+                "key": type_key,
+                "label": f"{title}: {block['selected_type'].name}",
+                "remove_url": _url(context["list_url"], type_removed),
+            }
         )
         for chip in field_filter_chips(block["fields"], filters, prefix=prefix):
             remaining = {key: value for key, value in filters.items() if key not in chip["keys"]}
-            chips.append({"key": chip["keys"][0], "label": chip["label"], "remove_url": _url(remaining)})
+            chips.append(
+                {"key": chip["keys"][0], "label": chip["label"], "remove_url": _url(context["list_url"], remaining)}
+            )
     for key, label in [("e.date_from", _("Kontakt ab")), ("e.date_to", _("Kontakt bis"))]:
         if filters.get(key):
             chips.append(
                 {
                     "key": key,
                     "label": f"{label}: {filters[key]}",
-                    "remove_url": _url({name: value for name, value in filters.items() if name != key}),
+                    "remove_url": _url(
+                        context["list_url"], {name: value for name, value in filters.items() if name != key}
+                    ),
                 }
             )
+    if filters.get("active_bans"):
+        chips.append(
+            {
+                "key": "active_bans",
+                "label": _("Nur mit gültigem Hausverbot"),
+                "remove_url": _url(
+                    context["list_url"], {key: value for key, value in filters.items() if key != "active_bans"}
+                ),
+            }
+        )
     return chips
 
 
-def audit_case_list_filters(request, context, total):
+def audit_entity_list_filters(request, context, total):
     filters = context["filters"]
     own_chips = field_filter_chips(context["own"]["fields"], filters)
     if not own_chips and not context["event"]["selected_type"]:
@@ -190,10 +240,12 @@ def audit_case_list_filters(request, context, total):
     fingerprint = hmac_hash_value(
         json.dumps([str(request.current_facility.pk), request.user.pk, request.user.role, filters], sort_keys=True)
     )
-    if request.session.get("case_field_filter_audit") == fingerprint:
+    session_key = f"{context['entity_type']}_field_filter_audits"
+    seen = request.session.get(session_key, [])
+    if fingerprint in seen:
         return
     detail = {
-        "list": "cases",
+        "list": f"{context['entity_type']}s",
         "count": total,
         "field_slugs": sorted({key[2:].split(".")[0] for key in filters if key.startswith("f.")}),
     }
@@ -203,4 +255,5 @@ def audit_case_list_filters(request, context, total):
         detail["event_document_type"] = context["event"]["selected_type"].name
         detail["event_field_slugs"] = sorted({key[4:].split(".")[0] for key in filters if key.startswith("e.f.")})
     log_audit_event(request, AuditLog.Action.LIST_FIELD_FILTER, detail=detail)
-    request.session["case_field_filter_audit"] = fingerprint
+    # shortcut: retain 256 recent states, use a server cache if longer deduplication is needed.
+    request.session[session_key] = [*seen[-255:], fingerprint]

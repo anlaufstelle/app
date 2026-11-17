@@ -163,17 +163,18 @@ def _prepare():
 
 
 def _queryset(path, params, user):
+    from core.models import DocumentType
     from core.services.case import cases_with_live_client
-    from core.services.case.list_filters import apply_case_list_filters, resolve_case_list_filters
+    from core.services.entity_list_filters import apply_entity_list_filters, resolve_entity_list_filters
     from core.services.events.list_filters import event_list_queryset, resolve_event_list_filters
 
     facility = user.facility
     if path == "/events/":
         filters = resolve_event_list_filters(params, facility, user)
         return event_list_queryset(facility, user, filters).select_related(None).only("id")
-    context = resolve_case_list_filters(params, facility, user)
+    context = resolve_entity_list_filters(params, facility, user, DocumentType.EntityType.CASE)
     return (
-        apply_case_list_filters(cases_with_live_client().for_facility(facility), facility, user, context)
+        apply_entity_list_filters(cases_with_live_client().for_facility(facility), facility, user, context)
         .select_related("client", "lead_user")
         .order_by("-created_at")
     )

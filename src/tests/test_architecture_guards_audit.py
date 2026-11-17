@@ -244,7 +244,7 @@ class TestAuditDetailKeyInventory:
 
     # Datei -> (Anzahl dynamischer Schreibpunkte, Begruendung).
     _DYNAMIC_DETAIL_SITES: ClassVar[dict[str, tuple[int, str]]] = {
-        "core/services/case/list_filters.py": (
+        "core/services/entity_list_filters.py": (
             1,
             "Refs #2859: LIST_FIELD_FILTER enthält nur Typnamen, Feld-Slugs und Trefferzahl; "
             "alle möglichen Schlüssel stehen in AUDIT_DETAIL_KEYS, niemals Filterwerte oder Datensatz-IDs.",

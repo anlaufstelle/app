@@ -44,12 +44,6 @@ from core.services.case import (
     update_case,
 )
 from core.services.case.cases import EventNotOnExpectedCaseError
-from core.services.case.list_filters import (
-    apply_case_list_filters,
-    audit_case_list_filters,
-    case_list_active_filters,
-    resolve_case_list_filters,
-)
 from core.services.client import resolve_writable_client
 from core.services.client.restriction import PROCESSING_RESTRICTED_MESSAGE
 from core.services.compliance import get_visible_event_or_404, user_can_see_document_type
@@ -59,6 +53,12 @@ from core.services.dynamic_data import (
     file_marker_slugs,
     merge_dynamic_data,
     remove_restricted_fields,
+)
+from core.services.entity_list_filters import (
+    apply_entity_list_filters,
+    audit_entity_list_filters,
+    entity_list_active_filters,
+    resolve_entity_list_filters,
 )
 from core.services.events import split_file_and_text_data
 from core.services.events.case_assignment import assignable_cases
@@ -234,13 +234,13 @@ class CaseListView(StaffRequiredMixin, FilteredPaginatedListMixin, HTMXPartialMi
         qs = self.apply_search(qs, request)
         qs = self.apply_filters(qs, request)
 
-        field_context = resolve_case_list_filters(request.GET, facility, request.user)
-        qs = apply_case_list_filters(qs, facility, request.user, field_context)
+        field_context = resolve_entity_list_filters(request.GET, facility, request.user, DocumentType.EntityType.CASE)
+        qs = apply_entity_list_filters(qs, facility, request.user, field_context)
         qs = qs.select_related("client", "lead_user").order_by("-created_at")
 
         cases = self.paginate(qs, request)
-        audit_case_list_filters(request, field_context, cases.paginator.count)
-        active_filters = case_list_active_filters(field_context)
+        audit_entity_list_filters(request, field_context, cases.paginator.count)
+        active_filters = entity_list_active_filters(field_context)
 
         context = {
             "cases": cases,

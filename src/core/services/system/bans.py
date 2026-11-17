@@ -175,3 +175,8 @@ def can_filter_active_bans(facility, user, document_type=None):
         and all(user_can_see_document_type(user, item) for item in ban_types)
         and (document_type is None or any(item.pk == document_type.pk for item in ban_types))
     )
+
+
+def active_ban_client_ids(facility):
+    """Project the banner's valid bans to live people without a second rule."""
+    return {ban["event"].client_id for ban in get_active_bans(facility) if ban["event"].client_id is not None}
