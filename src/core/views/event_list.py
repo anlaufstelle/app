@@ -38,7 +38,7 @@ class EventListView(AssistantOrAboveRequiredMixin, PaginatedListMixin, HTMXParti
             (item for item in options["document_types"] if str(item.pk) == filters.get("doc_type")), None
         )
         fields = filterable_fields(document_type, request.user)
-        queryset = event_list_queryset(facility, request.user, filters, options=options)
+        queryset = event_list_queryset(facility, request.user, filters, options=options).select_related(None).only("id")
         events = self.paginate(queryset, request)
         events.object_list = event_list_page_contents(facility, request.user, events.object_list)
         base_url = reverse("core:event_list")
