@@ -10,6 +10,29 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - Keine.
 
+### Security
+
+- **Personen- und Fallsuchindizes vorbereiten** (#2865) — Neue abgeleitete Indizes speichern geeignete unverschlüsselte Feldwerte der Stufe Normal im Klartext und werden bei Schutzänderungen, Löschung und Schlüsselrotation gepflegt. Die Erweiterung der Suchabfragen bleibt bis zur Entscheidung über die Protokollierung offen.
+
+### Added
+
+- **Kontakte nach Feldwerten filtern** (#2821, #2822, #2823, #2824) — Das Filterpanel bietet Ja/Nein, Auswahl, Mehrfachauswahl, Zahlen- und Datumsgrenzen sowie leere Werte für zulässige Felder; aktive Bedingungen lassen sich einzeln entfernen. Gültige Hausverbote sind direkt filterbar und aus dem Zeitstrom erreichbar.
+- **Personen gezielt eingrenzen** (#2857, #2858, #2861) — Personen lassen sich nach eigenen Feldwerten, mindestens einem passenden sichtbaren Kontakt und gültigem Hausverbot filtern. Typ, Kontaktzeitraum, Stufe und Altersgruppe können kombiniert werden.
+- **Fälle nach eigenen und verknüpften Angaben filtern** (#2860, #2859, #2862) — Die Fallliste kombiniert Status, eigene Feldbedingungen und mindestens einen passenden sichtbaren Kontakt samt Zeitraum. Aktive Bedingungen bleiben als einzeln entfernbare Chips sichtbar.
+- **Persönliche Filter speichern** (#2911) — Filter für Kontakte, Personen und Fälle lassen sich ausdrücklich speichern, laden, ändern, kopieren und löschen; Namen und Bedingungen werden verschlüsselt gespeichert. Freitext wird nicht gespeichert, und nach Rechte- oder Feldänderungen wird eine ungültige Definition erst nach ausdrücklicher Anpassung wieder ausgeführt.
+- **Persönliche Listenspalten** (#2904) — Spalten und mobile Angaben für Personen, Kontakte, Fälle und Feldvorlagen lassen sich wählen, ordnen und zurücksetzen; direkte Personen-/Fallbezüge zeigen aktuelle Werte. Ausgegebene dynamische Personen-/Fallangaben werden gesammelt ohne Zellwerte oder Kennungen betroffener Personen und Fälle protokolliert.
+- **Sammelaktionen mit Prüfseite** (#2923) — Für markierte Zeilen der aktuellen Seite stehen Personen-Löschanträge, Kontaktlöschungen oder -anträge, Fallverantwortung und Fallstatus sowie Löschentscheidungen bereit. Eine Prüfseite zeigt die Folgen; jeder Eintrag erhält ein eigenes Ergebnis unter den bisherigen Rechten und Vier-Augen-Regeln.
+- **Direkte Schnellaktionen** (#2870) — Ereignis, Person, Aufgabe und Fall sind gemäß Rolle direkt aus der Navigation erreichbar. Favoriten und die Reihenfolgen „Für mich“, „Zuletzt genutzt“ und „Fest“ werden persönlich je Konto und Einrichtung auf diesem Gerät gespeichert.
+
+### Changed
+
+- **Anzeige, Suche und Filter getrennt steuern** (#2884) — Feldvorlagen bieten getrennte Schalter für Leseanzeige, Suchindex und Feldfilter. Ausgeblendete Lesewerte bleiben in Bearbeitung, Auskunft und Auswertungen erhalten; Rollenrechte, Verschlüsselung und Feldart begrenzen die Nutzung weiterhin.
+- **Suche dauerhaft in der Kopfzeile** (#2866) — Die globale Suche steht auf Desktop und Mobilgeräten neben „Schnell verlassen“ in der feststehenden Kopfzeile. Vorhandene Suchbegriffe in Personen- und Kontaktlisten bleiben als entfernbare Filter sichtbar; die lokale Fallsuche bleibt erhalten.
+
+### Docs
+
+- **Anleitungen für Listen und Datenschutz** (#2825, #2826) — Deutsche und englische Handbücher erläutern Feldfilter, persönliche Ansichten, Sammelaktionen und deren Datenschutzgrenzen. Das Betriebs-Handbuch beschreibt Indexprüfung und Schlüsselrotation; reproduzierbare Filtermessungen dokumentieren die Grenzen lokaler Leistungsnachweise.
+
 ## [0.99.11] - 2026-11-16
 
 Weiterer Release-Kandidat vor 1.0: bündelt vier Betreiber-Aktionen (eigenen Statistik-Refresh entfernen, Breach-Webhook-Ausgang aktivieren, neue Digests für PostgreSQL und Caddy, Kontaktstufe für Hausverbot-Typen setzen), Sicherheitshärtungen bei Zweitfaktor, Audit-Kette und Browser-Speicher, einen umgebauten Zeitstrom mit Kontakte-Liste und Strichlisten-Kacheln, Hausverbote mit Kontaktstufe sowie Korrekturen bei Statistik, Löschfreigaben, Offline-Formularen und Barrierefreiheit.
