@@ -196,3 +196,19 @@ def test_case_search_keeps_its_local_form_and_composition_safe_trigger(client, s
     assert "input[!event.isComposing] changed delay:300ms, search, compositionend" in field
     assert 'hx-sync="#case-filters:replace"' in field
     assert 'value="Lokaler Fall"' not in _field_input(content, "search-field-header")
+
+
+@pytest.mark.django_db
+def test_legacy_contact_query_stays_visible_and_clearable_after_the_header_move(client, staff_user):
+    from urllib.parse import parse_qs, urlsplit
+
+    client.force_login(staff_user)
+    response = client.get(
+        reverse("core:event_list"), {"q": "needle & thread", "range": "this_week", "created_via": "tally"}
+    )
+    query_chip = next(chip for chip in response.context["active_filters"] if chip["key"] == "q")
+    assert "needle & thread" in query_chip["text"]
+    remaining = parse_qs(urlsplit(query_chip["remove_url"]).query)
+    assert "q" not in remaining
+    assert remaining["created_via"] == ["tally"] and remaining["range"] == ["this_week"]
+    assert 'data-filter-chip="q"' in response.content.decode()

@@ -318,8 +318,8 @@ def _option_text(items, identifier, attribute):
 def event_list_active_filters(filters, options, *, base_url, today=None, fields=()):
     """One chip per active filter; each carries the URL that drops exactly that filter.
 
-    The counter of the filter button is the length of this list. The search
-    text is not a chip: its field is always visible and clearable.
+    The counter of the filter button is the length of this list. A retained
+    list query stays visible and clearable after moving global search to the header.
     """
     today = today or timezone.localdate()
     params = event_list_url_params(filters)
@@ -328,6 +328,8 @@ def event_list_active_filters(filters, options, *, base_url, today=None, fields=
     def add(key, text, drop):
         chips.append({"key": key, "text": text, "remove_url": _url(base_url, _without(params, *drop))})
 
+    if filters.get("q"):
+        add("q", _("Suche: %(query)s") % {"query": filters["q"]}, ("q",))
     if "range" in filters or "date_from" in filters or "date_to" in filters:
         add(
             "period",
