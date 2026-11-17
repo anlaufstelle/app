@@ -287,7 +287,7 @@ def test_compact_filter_bar_and_safe_url_persistence(client, staff_user, sample_
     assert "data-filter-persist-exclude" in queries[0]
     assert len(html.find("form", role="search")) == 1
     assert html.find("span", id="event-filters-spinner")
-    # structured-filter type IDs stay out of automatic browser persistence.
+    # Refs #2822: structured-filter type IDs stay out of automatic browser persistence.
     persisted = {"time_filter", "range", "anonymous"}
     controls = [a for t, a in html.filter_tags if t in {"input", "select"}]
     assert {a["name"] for a in controls if "data-filter-persist-exclude" not in a} == persisted
