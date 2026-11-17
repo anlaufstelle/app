@@ -20,7 +20,9 @@ def test_other_field_kinds_fail_closed(kind):
 
 @pytest.mark.parametrize("role,allowed", [("assistant", False), ("staff", True), ("lead", True)])
 def test_effective_field_level_controls_filterability(role, allowed):
-    field = SimpleNamespace(is_active=True, is_filterable=True, is_encrypted=False, field_type="boolean", sensitivity="elevated")
+    field = SimpleNamespace(
+        is_active=True, is_filterable=True, is_encrypted=False, field_type="boolean", sensitivity="elevated"
+    )
     user = SimpleNamespace(role=role)
     assert field_is_filterable(user, "normal", field) is allowed
     field.is_encrypted = True
@@ -31,7 +33,9 @@ def test_effective_field_level_controls_filterability(role, allowed):
 
 
 def test_type_level_always_applies_to_lower_field_level():
-    field = SimpleNamespace(is_active=True, is_filterable=True, is_encrypted=False, field_type="number", sensitivity="normal")
+    field = SimpleNamespace(
+        is_active=True, is_filterable=True, is_encrypted=False, field_type="number", sensitivity="normal"
+    )
     assert not field_is_filterable(SimpleNamespace(role="staff"), "high", field)
     assert field_is_filterable(SimpleNamespace(role="lead"), "high", field)
     assert not field_is_filterable(SimpleNamespace(role="lead"), "unknown", field)
