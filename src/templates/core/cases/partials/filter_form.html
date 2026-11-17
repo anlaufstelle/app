@@ -25,7 +25,7 @@
         {% endfor %}
     </select>
 </div>
-<details class="w-full min-w-0" {% if active_filter_count %}open{% endif %}>
+<details id="case-field-filters" data-filter-panel-state class="w-full min-w-0" {% if active_filter_count %}open{% endif %}>
     <summary class="cursor-pointer text-[13px] text-ink-soft min-h-[44px] py-3 hover:text-ink focus-visible:outline-2 focus-visible:outline-accent">
         {% trans "Filter" %}{% if active_filter_count %} ({{ active_filter_count }}){% endif %}
     </summary>
