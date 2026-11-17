@@ -1,4 +1,5 @@
 import { beforeAll, beforeEach, expect, it, vi } from "vitest";
+import { readFileSync } from "node:fs";
 
 beforeAll(async () => {
   await import("../../src/static/js/field-filters.js");
@@ -62,4 +63,29 @@ it("clears and submits once with keyboard focus returned to the search field", (
   expect(form.elements.q.value).toBe("");
   expect(document.activeElement).toBe(form.elements.q);
   expect(form.requestSubmit).toHaveBeenCalledOnce();
+});
+
+it("holds composing input before target handlers while allowing committed and unmarked input", () => {
+  const input = document.getElementById("event-q");
+  input.setAttribute("data-filter-ime-safe", "");
+  const onInput = vi.fn();
+  const onCompositionEnd = vi.fn();
+  input.addEventListener("input", onInput);
+  input.addEventListener("compositionend", onCompositionEnd);
+  input.dispatchEvent(new InputEvent("input", { bubbles: true, isComposing: true }));
+  expect(onInput).not.toHaveBeenCalled();
+  input.dispatchEvent(new CompositionEvent("compositionend", { bubbles: true }));
+  expect(onCompositionEnd).toHaveBeenCalledOnce();
+  input.dispatchEvent(new InputEvent("input", { bubbles: true, isComposing: false }));
+  expect(onInput).toHaveBeenCalledOnce();
+  input.removeAttribute("data-filter-ime-safe");
+  input.dispatchEvent(new InputEvent("input", { bubbles: true, isComposing: true }));
+  expect(onInput).toHaveBeenCalledTimes(2);
+});
+
+it("keeps case search composition-safe without CSP-blocked HTMX trigger expressions", () => {
+  const template = readFileSync("src/templates/components/_entity_list_filter_form.html", "utf8");
+  expect(template).toContain("data-filter-ime-safe");
+  expect(template).toContain('hx-trigger="input changed delay:300ms, search, compositionend"');
+  expect(template).not.toMatch(/hx-trigger="[^"]*\[/);
 });

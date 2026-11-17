@@ -193,7 +193,9 @@ def test_case_search_keeps_its_local_form_and_composition_safe_trigger(client, s
     assert 'value="Lokaler Fall"' in field
     assert 'hx-include="#case-filters"' in field
     assert 'hx-include="#case-filters"' in status
-    assert "input[!event.isComposing] changed delay:300ms, search, compositionend" in field
+    assert "data-filter-ime-safe" in field
+    assert 'hx-trigger="input changed delay:300ms, search, compositionend"' in field
+    assert "input[" not in field
     assert 'hx-sync="#case-filters:replace"' in field
     assert 'value="Lokaler Fall"' not in _field_input(content, "search-field-header")
 

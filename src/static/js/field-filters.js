@@ -3,6 +3,9 @@
   "use strict";
   if (document.documentElement.dataset.fieldFiltersReady) return;
   document.documentElement.dataset.fieldFiltersReady = "1";
+  document.addEventListener("input", function (event) {
+    if (event.isComposing && event.target.matches("[data-filter-ime-safe]")) event.stopPropagation();
+  }, true);
   var sentValues = new WeakMap();
   function values(form) {
     var result = {};
