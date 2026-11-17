@@ -6,6 +6,7 @@
     {% back_link %}
     <h1 class="text-[22px] font-bold text-ink">{% trans "Ansicht anpassen" %}</h1>
     <p class="text-sm text-ink-soft">{% trans "Die Auswahl gilt nur für Ihr Konto in dieser Einrichtung. Verknüpfte Angaben zeigen den aktuellen Stand, auch neben älteren Kontakten." %}</p>
+    {% if active_view %}<p class="text-sm text-ink-soft">{% trans "Die Spalten werden für die aktive benannte Ansicht übernommen. Speichern Sie anschließend die Ansicht, um sie dauerhaft zu ändern." %}</p>{% endif %}
     <form method="post" class="space-y-5" novalidate>
         {% csrf_token %}
         {% include "core/_form_errors.html" %}

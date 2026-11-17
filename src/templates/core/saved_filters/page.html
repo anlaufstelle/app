@@ -1,15 +1,15 @@
 {% extends "base.html" %}
 {% load i18n nav_tags %}
-{% block title %}{% trans "Gespeicherte Filter" %} – Anlaufstelle{% endblock %}
+{% block title %}{% trans "Gespeicherte Filter und Ansichten" %} – Anlaufstelle{% endblock %}
 {% block content %}
 <div class="max-w-2xl mx-auto space-y-4" hx-history="false">
     {% back_link %}
-    <h1 class="text-[22px] font-bold text-ink">{% trans "Gespeicherte Filter" %}</h1>
+    <h1 class="text-[22px] font-bold text-ink">{% trans "Gespeicherte Filter und Ansichten" %}</h1>
     {% if mode == "manage" %}
     <ul class="space-y-3">
         {% for item in saved_filters %}
         <li class="card p-4 flex flex-wrap items-center gap-3">
-            <span class="font-semibold break-words">{{ item.name }}</span>
+            <span class="font-semibold break-words">{{ item.name }}{% if item.saved.is_view %} · {% trans "Ansicht" %}{% endif %}</span>
             <a class="inline-flex items-center px-3 py-2 btn-secondary min-h-11" href="{% url 'core:saved_filter_load' list_kind=list_kind pk=item.saved.pk %}">{% trans "Laden" %}</a>
             <a class="inline-flex items-center px-3 py-2 btn-secondary min-h-11" href="{% url 'core:saved_filter_detail' list_kind=list_kind pk=item.saved.pk %}{% if return_query %}?{{ return_query }}{% endif %}">{% trans "Verwalten" %}</a>
         </li>
@@ -18,33 +18,38 @@
     {% else %}
     {% if saved %}<h2 class="text-lg font-semibold break-words">{{ saved_name }}</h2>{% endif %}
     {% if error %}<p role="alert" class="text-red-700">{{ error }}</p>{% endif %}
-    {% if not valid and not error %}<p role="alert">{% trans "Dieser Filter muss angepasst werden. Nicht verfügbare Bedingungen werden nicht angezeigt." %}</p>{% endif %}
+    {% if not valid and not error %}<p role="alert">{% if is_view %}{% trans "Diese Ansicht muss angepasst werden. Nicht verfügbare Angaben werden nicht angezeigt." %}{% else %}{% trans "Dieser Filter muss angepasst werden. Nicht verfügbare Bedingungen werden nicht angezeigt." %}{% endif %}</p>{% endif %}
     <div class="card p-5 space-y-3">
         <h2 class="font-semibold">{% trans "Bedingungen" %}</h2>
         <ul class="space-y-2">
             {% for chip in preview %}<li class="break-words">{{ chip.label }}</li>
             {% empty %}<li class="text-ink-muted">{% trans "Keine verfügbaren Bedingungen." %}</li>{% endfor %}
         </ul>
+        {% if is_view %}
+        <h2 class="font-semibold">{% trans "Spalten in Ausgabereihenfolge" %}</h2>
+        <ol class="space-y-2">{% for label in view_columns %}<li>{{ label }}</li>{% empty %}<li>{% trans "Keine optionalen Angaben gewählt." %}</li>{% endfor %}</ol>
+        <p>{% trans "Sortierung" %}: {% if view_sort %}{{ view_sort }}{% else %}{% trans "Standard" %}{% endif %}</p>
+        {% endif %}
         {% if mode == "detail" %}
             {% if valid %}<a class="inline-flex items-center px-3 py-2 btn-secondary min-h-11" href="{{ adjust_url }}">{% trans "Laden und bearbeiten" %}</a>
             {% else %}
-            <form method="post" novalidate>{% csrf_token %}<button name="operation" value="adjust" class="inline-flex items-center px-3 py-2 btn-secondary min-h-11">{% trans "Nicht verfügbare Bedingungen entfernen und bearbeiten" %}</button></form>
+            <form method="post" novalidate>{% csrf_token %}<button name="operation" value="adjust" class="inline-flex items-center px-3 py-2 btn-secondary min-h-11">{% trans "Nicht verfügbare Angaben entfernen und bearbeiten" %}</button></form>
             {% endif %}
         {% endif %}
     </div>
     <form method="post" class="card p-5 space-y-4" novalidate autocomplete="off">
         {% csrf_token %}
         {% include "core/_form_errors.html" %}
-        {% if conflict %}<a class="inline-flex items-center px-3 py-2 btn-secondary min-h-11" href="{% url 'core:saved_filter_load' list_kind=list_kind pk=saved.pk %}">{% trans "Aktuellen Filter laden" %}</a>{% endif %}
+        {% if conflict %}<a class="inline-flex items-center px-3 py-2 btn-secondary min-h-11" href="{% url 'core:saved_filter_load' list_kind=list_kind pk=saved.pk %}">{% if is_view %}{% trans "Aktuelle Ansicht laden" %}{% else %}{% trans "Aktuellen Filter laden" %}{% endif %}</a>{% endif %}
         {% include "components/_form_field.html" with field=form.name %}
         {{ form.revision }}
-        <p class="text-sm text-ink-muted">{% trans "Dieser Filter wird nur für Ihr Konto in dieser Einrichtung gespeichert. Relative Zeiträume werden beim Laden neu berechnet." %}</p>
+        <p class="text-sm text-ink-muted">{% if is_view %}{% trans "Diese Ansicht speichert Bedingungen, Spaltenreihenfolge und Sortierung nur für Ihr Konto in dieser Einrichtung. Relative Zeiträume werden beim Laden neu berechnet." %}{% else %}{% trans "Dieser Filter wird nur für Ihr Konto in dieser Einrichtung gespeichert. Relative Zeiträume werden beim Laden neu berechnet." %}{% endif %}</p>
         <div class="flex flex-wrap gap-3">
             {% if mode == "create" %}
-            <button class="inline-flex items-center px-3 py-2 btn-primary min-h-11 disabled:opacity-50" name="operation" value="create" {% if not valid %}disabled{% endif %}>{% trans "Filter speichern" %}</button>
+            <button class="inline-flex items-center px-3 py-2 btn-primary min-h-11 disabled:opacity-50" name="operation" value="create" {% if not valid %}disabled{% endif %}>{% if is_view %}{% trans "Ansicht speichern" %}{% else %}{% trans "Filter speichern" %}{% endif %}</button>
             {% elif mode == "edit" %}
-            <button class="inline-flex items-center px-3 py-2 btn-primary min-h-11 disabled:opacity-50" name="operation" value="overwrite" {% if not valid %}disabled{% endif %}>{% trans "Änderungen speichern" %}</button>
-            <button class="inline-flex items-center px-3 py-2 btn-secondary min-h-11" name="operation" value="create" {% if not valid %}disabled{% endif %}>{% trans "Als neuen Filter speichern" %}</button>
+            <button class="inline-flex items-center px-3 py-2 btn-primary min-h-11 disabled:opacity-50" name="operation" value="overwrite" {% if not valid %}disabled{% endif %}>{% if is_view %}{% trans "Ansicht überschreiben" %}{% else %}{% trans "Änderungen speichern" %}{% endif %}</button>
+            <button class="inline-flex items-center px-3 py-2 btn-secondary min-h-11" name="operation" value="create" {% if not valid %}disabled{% endif %}>{% if is_view %}{% trans "Als neue Ansicht speichern" %}{% else %}{% trans "Als neuen Filter speichern" %}{% endif %}</button>
             {% else %}
             <button class="inline-flex items-center px-3 py-2 btn-primary min-h-11 disabled:opacity-50" name="operation" value="rename">{% trans "Umbenennen" %}</button>
             <button class="inline-flex items-center px-3 py-2 btn-secondary min-h-11" name="operation" value="copy" {% if not valid %}disabled{% endif %}>{% trans "Kopieren" %}</button>
@@ -53,11 +58,11 @@
     </form>
     {% if mode == "detail" %}
     <details class="card p-5">
-        <summary class="min-h-11 cursor-pointer font-semibold">{% trans "Filter löschen" %}</summary>
+        <summary class="min-h-11 cursor-pointer font-semibold">{% if is_view %}{% trans "Ansicht löschen" %}{% else %}{% trans "Filter löschen" %}{% endif %}</summary>
         <form method="post" class="space-y-3" novalidate>
             {% csrf_token %}<input type="hidden" name="revision" value="{{ saved.revision }}">
-            <p>{% blocktrans %}„{{ saved_name }}“ löschen? Nur der gespeicherte Filter wird entfernt.{% endblocktrans %}</p>
-            <button class="inline-flex items-center px-4 py-2 bg-red-600 text-white text-sm font-medium rounded-md hover:bg-red-700 min-h-11" name="operation" value="delete">{% trans "Filter endgültig löschen" %}</button>
+            <p>{% if is_view %}{% blocktrans %}„{{ saved_name }}“ löschen? Nur die gespeicherte Ansicht wird entfernt.{% endblocktrans %}{% else %}{% blocktrans %}„{{ saved_name }}“ löschen? Nur der gespeicherte Filter wird entfernt.{% endblocktrans %}{% endif %}</p>
+            <button class="inline-flex items-center px-4 py-2 bg-red-600 text-white text-sm font-medium rounded-md hover:bg-red-700 min-h-11" name="operation" value="delete">{% if is_view %}{% trans "Ansicht endgültig löschen" %}{% else %}{% trans "Filter endgültig löschen" %}{% endif %}</button>
         </form>
     </details>
     {% endif %}

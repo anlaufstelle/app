@@ -15,7 +15,14 @@ from core.constants import RATELIMIT_MUTATION
 from core.forms.list_columns import ListColumnsForm
 from core.models import AuditLog
 from core.services.audit import log_audit_event
-from core.services.list_columns import LIST_ROUTES, ColumnsConflictError, column_configuration, save_columns
+from core.services.list_columns import (
+    DEFAULT_KEYS,
+    LIST_ROUTES,
+    ColumnsConflictError,
+    column_configuration,
+    save_columns,
+)
+from core.services.saved_list_filters import SavedFilterConflictError, saved_filter_guard, set_view_columns
 from core.utils.ratelimit import ratelimit
 from core.views.mixins import AssistantOrAboveRequiredMixin
 
@@ -67,14 +74,19 @@ class ListColumnsView(AssistantOrAboveRequiredMixin, View):
             "back_link": {"url": back, "label": _("Zurück zur Liste")},
             "draft_keys": selected,
             "revision": config["revision"],
-            "editor_url": reverse("core:list_columns", kwargs={"list_kind": list_kind}),
+            "active_view": config.get("active_view"),
+            "editor_url": request.get_full_path(),
         }
 
     def get(self, request, list_kind):
+        if response := saved_filter_guard(request, list_kind):
+            return response
         return render(request, "core/list_columns/edit.html", self._context(request, list_kind))
 
     @transaction.atomic
     def post(self, request, list_kind):
+        if response := saved_filter_guard(request, list_kind):
+            return response
         config = column_configuration(request, list_kind, editor=True)
         stored = config["preference"].columns if config["preference"] else []
         form = ListColumnsForm(request.POST, catalogue=config["catalogue"], stored_columns=stored)
@@ -84,6 +96,19 @@ class ListColumnsView(AssistantOrAboveRequiredMixin, View):
             columns = form.cleaned_data["columns"]
             operation = request.POST.get("operation", "")
             try:
+                if operation in ("save", "reset") and config.get("active_view"):
+                    set_view_columns(
+                        request,
+                        list_kind,
+                        columns
+                        if operation == "save"
+                        else [key for key in DEFAULT_KEYS[list_kind] if key in config["catalogue"]],
+                        form.cleaned_data["revision"],
+                    )
+                    messages.success(
+                        request, _("Spalten übernommen. Speichern Sie die Änderungen an Ihrer benannten Ansicht.")
+                    )
+                    return redirect(self._context(request, list_kind)["back_url"])
                 if operation in ("save", "reset"):
                     save_columns(
                         request.current_facility,
@@ -123,7 +148,7 @@ class ListColumnsView(AssistantOrAboveRequiredMixin, View):
                         columns[index + 1], columns[index] = columns[index], columns[index + 1]
                 elif operation != "search":
                     raise ValidationError(_("Ungültige Aktion."))
-            except ColumnsConflictError:
+            except (ColumnsConflictError, SavedFilterConflictError):
                 form.add_error(None, _("Die Ansicht wurde inzwischen geändert. Laden Sie den aktuellen Stand erneut."))
                 status = 409
             except ValidationError as exc:

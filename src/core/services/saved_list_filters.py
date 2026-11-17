@@ -1,17 +1,19 @@
 """Personal saved filters: encrypted storage and complete, current revalidation."""
 
+import hashlib
 import json
 from contextlib import suppress
 from urllib.parse import parse_qs, urlencode, urlsplit, urlunsplit
 from uuid import UUID
 
+from django.contrib import messages
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
 from django.http import Http404, HttpResponse, HttpResponseRedirect
 from django.urls import reverse
 from django.utils.translation import gettext as _
 
-from core.models import Case, Client, DocumentType, SavedListFilter
+from core.models import Case, Client, DocumentType, FieldTemplate, SavedListFilter
 from core.services.events.list_filters import PERIOD_PRESETS
 from core.services.field_filters import filterable_fields
 from core.services.file_vault.encryption import encrypt_field, safe_decrypt
@@ -26,7 +28,11 @@ def _check_access(facility, user, kind):
         raise Http404
     if not facility or user.facility_id != facility.pk:
         raise Http404
-    if not user.is_assistant_or_above or (kind == "cases" and not user.is_staff_or_above):
+    if (
+        not user.is_assistant_or_above
+        or (kind == "cases" and not user.is_staff_or_above)
+        or (kind == "field_templates" and not user.is_facility_admin)
+    ):
         raise PermissionDenied
 
 
@@ -58,8 +64,18 @@ def decode_definition(saved):
         return None
 
 
+def restore_saved_definition(saved, kind, facility, user):
+    definition = decode_definition(saved)
+    state, valid = restore_definition(definition, kind, facility, user)
+    is_view = isinstance(definition, dict) and definition.get("version") == 2
+    return state, valid and saved.is_view == is_view
+
+
 def resolve_list_filter_state(kind, params, facility, user, *, today=None):
     _check_access(facility, user, kind)
+    if kind == "field_templates":
+        choices = {"field_type": FieldTemplate.FieldType.values, "is_active": ("true", "false")}
+        return {key: params[key] for key, values in choices.items() if params.get(key) in values}
     if kind == "events":
         from core.services.events.list_filters import resolve_event_list_filters
 
@@ -105,7 +121,7 @@ def make_definition(kind, params, facility, user):
     if params.get("q", "").strip():
         raise ValidationError(_("Entfernen Sie die Freitextsuche, bevor Sie den Filter speichern."))
     state = _relative_params(resolve_list_filter_state(kind, params, facility, user))
-    if any(params.get(key) and key not in state for key in ("stage", "age", "status")):
+    if any(params.get(key) and key not in state for key in ("stage", "age", "status", "field_type", "is_active")):
         raise ValidationError(_("Dieser Filter muss angepasst werden."))
     fields = []
     for prefix, available in _field_blocks(state, facility, user):
@@ -128,6 +144,11 @@ def make_definition(kind, params, facility, user):
 def restore_definition(definition, kind, facility, user, *, today=None):
     """Return only readable conditions, and separately whether ALL survived."""
     _check_access(facility, user, kind)
+    if isinstance(definition, dict) and definition.get("version") == 2:
+        if not isinstance(definition.get("filters"), dict) or definition["filters"].get("version") != 1:
+            return {}, False
+        state, valid = restore_definition(definition.get("filters"), kind, facility, user, today=today)
+        return state, valid and valid_view_definition(definition, kind, facility, user)
     if (
         not isinstance(definition, dict)
         or definition.get("version") != 1
@@ -197,13 +218,16 @@ def mutate_saved_filter(facility, user, kind, operation, *, pk=None, revision=No
                 raise SavedFilterConflictError
         if operation == "copy":
             definition = decode_definition(saved)
+        is_view = isinstance(definition, dict) and definition.get("version") == 2
+        if operation in ("overwrite", "copy") and saved.is_view != is_view:
+            raise ValidationError(_("Filter und Ansichten müssen getrennt gespeichert werden."))
         if operation in ("create", "overwrite", "copy") and not restore_definition(definition, kind, facility, user)[1]:
             raise ValidationError(_("Dieser Filter muss angepasst werden."))
         if operation == "delete":
             saved.delete()
             return saved
         if operation in ("create", "copy"):
-            saved = SavedListFilter(facility=facility, owner=user, list_kind=kind)
+            saved = SavedListFilter(facility=facility, owner=user, list_kind=kind, is_view=is_view)
         else:
             saved.revision += 1
         saved.name_encrypted = encrypt_field(name.strip())
@@ -214,7 +238,15 @@ def mutate_saved_filter(facility, user, kind, operation, *, pk=None, revision=No
 
 
 def list_url(kind, filters=None, *, saved=None, revision=None):
-    url = reverse("core:" + {"events": "event_list", "clients": "client_list", "cases": "case_list"}[kind])
+    url = reverse(
+        "core:"
+        + {
+            "events": "event_list",
+            "clients": "client_list",
+            "cases": "case_list",
+            "field_templates": "config_fieldtemplate_list",
+        }[kind]
+    )
     params = dict(filters or {})
     if saved:
         params.update(saved=str(saved), saved_revision=str(revision))
@@ -223,10 +255,30 @@ def list_url(kind, filters=None, *, saved=None, revision=None):
 
 def saved_filter_guard(request, kind):
     """Call before any list query; stale saved queries must never broaden."""
-    if not request.GET.get("saved"):
+    identifier = request.GET.get("saved") or request.GET.get("adjust_saved")
+    if not identifier:
         return None
-    saved = read_saved_filter(request.current_facility, request.user, kind, request.GET["saved"])
-    if not restore_definition(decode_definition(saved), kind, request.current_facility, request.user)[1]:
+    saved = read_saved_filter(request.current_facility, request.user, kind, identifier)
+    changed = saved.is_view and request.GET.get("saved_revision", str(saved.revision)) != str(saved.revision)
+    invalid = (
+        bool(request.GET.get("saved"))
+        and not restore_saved_definition(saved, kind, request.current_facility, request.user)[1]
+    )
+    stale_draft = False
+    if saved.is_view and not changed and not invalid:
+        try:
+            _view_draft(request, kind, saved)
+        except ValidationError:
+            stale_draft = True
+    if changed or invalid or stale_draft:
+        if hasattr(request, "_messages"):
+            if changed:
+                messages.warning(request, _("Diese Ansicht wurde inzwischen geändert. Laden Sie den aktuellen Stand."))
+            elif stale_draft:
+                messages.warning(
+                    request,
+                    _("Der Spaltenentwurf ist nicht mehr verfügbar. Laden Sie die gespeicherte Ansicht erneut."),
+                )
         destination = reverse("core:saved_filter_detail", kwargs={"list_kind": kind, "pk": saved.pk})
         if request.headers.get("HX-Request") == "true":
             return HttpResponse(headers={"HX-Redirect": destination, "Cache-Control": "private, no-store"})
@@ -240,22 +292,37 @@ def saved_filter_context(request, kind, filters):
     selection_key = "adjust_saved" if request.GET.get("adjust_saved") else "saved"
     if request.GET.get(selection_key):
         selected = read_saved_filter(facility, user, kind, request.GET[selection_key])
+    state = {key: value for key, value in filters.items() if key != "q"}
+    state["sort"] = request.GET.get("sort", "")
     try:
-        dirty = bool(
-            selected
-            and decode_definition(selected)
-            != make_definition(kind, {key: value for key, value in filters.items() if key != "q"}, facility, user)
-        )
+        if selected and selected.is_view:
+            from core.services.list_columns import column_configuration
+
+            current = make_view_definition(
+                kind,
+                state,
+                facility,
+                user,
+                [column["key"] for column in column_configuration(request, kind, editor=True)["columns"]],
+            )
+        else:
+            current = make_definition(kind, state, facility, user)
+        dirty = bool(selected and decode_definition(selected) != current)
     except ValidationError:
         dirty = True
     dirty = dirty or bool(selected and filters.get("q"))
-    query = urlencode(filters, doseq=True)
+    params = preserve_saved_selection(request, filters)
+    if request.GET.get("sort"):
+        params["sort"] = request.GET["sort"]
+    query = urlencode(params, doseq=True)
     create_url = reverse("core:saved_filter_create", kwargs={"list_kind": kind}) + ("?" + query if query else "")
     revision = request.GET.get("saved_revision", str(selected.revision) if selected else "")
     ui = {
         "kind": kind,
+        "view_create_url": create_url + ("&" if "?" in create_url else "?") + "definition_kind=view",
         "choices": [
-            {"id": item.pk, "name": saved_filter_name(item)} for item in personal_filters(facility, user, kind)
+            {"id": item.pk, "name": saved_filter_name(item), "is_view": item.is_view}
+            for item in personal_filters(facility, user, kind)
         ],
         "selected": selected,
         "name": saved_filter_name(selected) if selected else "",
@@ -270,7 +337,7 @@ def saved_filter_context(request, kind, filters):
         ui["edit_url"] = (
             reverse("core:saved_filter_edit", kwargs={"list_kind": kind, "pk": selected.pk})
             + "?"
-            + urlencode({**filters, "saved_revision": revision}, doseq=True)
+            + urlencode({**params, "saved_revision": revision}, doseq=True)
         )
     return {"saved_filter_ui": ui}
 
@@ -296,6 +363,15 @@ def preserve_saved_filter_chips(request, chips, *, url_key="remove_url"):
 
 
 def saved_filter_preview(kind, state, facility, user):
+    if kind == "field_templates":
+        chips = []
+        if state.get("field_type"):
+            chips.append(
+                {"label": _("Typ: %(type)s") % {"type": dict(FieldTemplate.FieldType.choices)[state["field_type"]]}}
+            )
+        if state.get("is_active"):
+            chips.append({"label": _("Aktiv") if state["is_active"] == "true" else _("Inaktiv")})
+        return chips
     if kind == "events":
         from core.services.events.list_filters import event_list_active_filters, event_list_options
 
@@ -310,3 +386,154 @@ def saved_filter_preview(kind, state, facility, user):
 
     entity = DocumentType.EntityType.CLIENT if kind == "clients" else DocumentType.EntityType.CASE
     return entity_list_active_filters(resolve_entity_list_filters(state, facility, user, entity))
+
+
+def _view_field_schema(keys, catalogue, facility):
+    """Record stable identity, type and assignments, never labels or values."""
+    from core.models import DocumentTypeField
+
+    fields = {column["field"].pk for key in keys if (column := catalogue.get(key)) and column["kind"] == "field"}
+    assignments = {}
+    for field_id, document_id, entity in DocumentTypeField.objects.filter(
+        field_template_id__in=fields,
+        document_type__facility=facility,
+    ).values_list("field_template_id", "document_type_id", "document_type__entity_type"):
+        assignments.setdefault((field_id, entity), []).append(str(document_id))
+    result = {}
+    for key in keys:
+        column = catalogue.get(key)
+        if column is None:
+            raise ValidationError(_("Eine gewählte Angabe ist nicht verfügbar."))
+        if column["kind"] != "field":
+            continue
+        field = column["field"]
+        assigned = assignments.get((field.pk, column["entity"]), [])
+        if column["type_id"]:
+            assigned = [identifier for identifier in assigned if identifier == str(column["type_id"])]
+        result[key] = {
+            "type": field.field_type,
+            "encrypted": field.is_encrypted,
+            "assignments": sorted(assigned),
+        }
+    return result
+
+
+def make_view_definition(kind, params, facility, user, columns):
+    from core.services.list_columns import column_catalogue
+    from core.services.list_ordering import resolve_ordering
+
+    filters = make_definition(kind, params, facility, user)
+    restored, valid = restore_definition(filters, kind, facility, user)
+    sensitive_keys = {key for key in params if key.startswith(("f.", "e.f.")) or key in ("doc_type", "e.doc_type")}
+    if not valid or any(params.get(key) and key not in restored for key in sensitive_keys):
+        raise ValidationError(_("Dieser Filter muss angepasst werden."))
+    if (
+        not isinstance(columns, list)
+        or len(columns) > 100
+        or any(not isinstance(key, str) or len(key) > 300 for key in columns)
+        or len(columns) != len(set(columns))
+    ):
+        raise ValidationError(_("Wählen Sie höchstens 100 unterschiedliche Spalten."))
+    sort = resolve_ordering(facility, user, kind, params.get("sort", ""), strict=True)
+    catalogue = column_catalogue(facility, user, kind)
+    schema = _view_field_schema([*columns, *([sort.lstrip("-")] if sort else [])], catalogue, facility)
+    return {"version": 2, "filters": filters, "columns": columns, "sort": sort, "schema": schema}
+
+
+def valid_view_definition(definition, kind, facility, user):
+    if set(definition) != {"version", "filters", "columns", "sort", "schema"}:
+        return False
+    try:
+        candidate = make_view_definition(kind, {"sort": definition["sort"]}, facility, user, definition["columns"])
+    except (ValidationError, TypeError, AttributeError):
+        return False
+    return candidate["schema"] == definition["schema"]
+
+
+def view_columns(request, kind):
+    """An active view overlays the personal fallback without writing it."""
+    identifier = request.GET.get("saved") or request.GET.get("adjust_saved")
+    if not identifier:
+        return None
+    saved = read_saved_filter(request.current_facility, request.user, kind, identifier)
+    if not saved.is_view:
+        return None
+    definition = decode_definition(saved)
+    valid = restore_saved_definition(saved, kind, request.current_facility, request.user)[1]
+    if not valid and not request.GET.get("adjust_saved"):
+        return None
+    draft = _view_draft(request, kind, saved)
+    if draft is not None:
+        return draft
+    return (
+        definition["columns"]
+        if valid
+        else repair_view_columns(definition, kind, request.current_facility, request.user)
+    )
+
+
+def repair_view_columns(definition, kind, facility, user):
+    from core.services.list_columns import column_catalogue
+
+    catalogue = column_catalogue(facility, user, kind)
+    if not isinstance(definition, dict) or not isinstance(definition.get("columns"), list):
+        return []
+    schema = definition.get("schema")
+    schema = schema if isinstance(schema, dict) else {}
+    result = []
+    for key in definition["columns"]:
+        if not isinstance(key, str) or key not in catalogue:
+            continue
+        current = _view_field_schema([key], catalogue, facility)
+        if current and current.get(key) != schema.get(key):
+            continue
+        result.append(key)
+    return result[:100]
+
+
+def repair_view_sort(definition, kind, facility, user):
+    from core.services.list_columns import column_catalogue
+    from core.services.list_ordering import resolve_ordering
+
+    if not isinstance(definition, dict) or not isinstance(definition.get("sort"), str):
+        return ""
+    sort = resolve_ordering(facility, user, kind, definition["sort"])
+    if not sort:
+        return ""
+    current = _view_field_schema([sort.lstrip("-")], column_catalogue(facility, user, kind), facility)
+    schema = definition.get("schema")
+    if current and (not isinstance(schema, dict) or current.get(sort.lstrip("-")) != schema.get(sort.lstrip("-"))):
+        return ""
+    return sort
+
+
+def _schema_fingerprint(definition):
+    return hashlib.sha256(json.dumps(definition["schema"], sort_keys=True).encode()).hexdigest()
+
+
+def _view_draft(request, kind, saved):
+    draft = getattr(request, "session", {}).get("list_view_columns", {}).get(kind, {})
+    identity = [str(request.current_facility.pk), str(saved.pk), str(saved.revision)]
+    if draft.get("identity") != identity:
+        return None
+    definition = make_view_definition(kind, {}, request.current_facility, request.user, draft.get("columns"))
+    if draft.get("schema") != _schema_fingerprint(definition):
+        raise ValidationError(_("Der Spaltenentwurf muss neu geladen werden."))
+    return draft["columns"]
+
+
+def set_view_columns(request, kind, columns, revision):
+    saved = read_saved_filter(
+        request.current_facility, request.user, kind, request.GET.get("saved") or request.GET.get("adjust_saved")
+    )
+    if not saved.is_view or saved.revision != revision:
+        raise SavedFilterConflictError
+    definition = make_view_definition(kind, {}, request.current_facility, request.user, columns)
+    drafts = request.session.get("list_view_columns", {})
+    drafts[kind] = {
+        "identity": [str(request.current_facility.pk), str(saved.pk), str(saved.revision)],
+        "columns": columns,
+        "schema": _schema_fingerprint(definition),
+    }
+    request.session["list_view_columns"] = drafts
+    return saved

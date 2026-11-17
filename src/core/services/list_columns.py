@@ -225,18 +225,45 @@ def save_columns(facility, user, kind, columns, *, preference_id, revision, rese
 def column_configuration(request, kind, *, editor=False):
     facility, user = request.current_facility, request.user
     preference = _preference(facility, user, kind).first()
-    catalogue = column_catalogue(facility, user, kind) if preference or editor else {}
-    keys = preference.columns if preference else [key for key in DEFAULT_KEYS[kind] if key in catalogue]
+    from core.services.saved_list_filters import read_saved_filter, view_columns
+
+    overlay = view_columns(request, kind)
+    active = (
+        read_saved_filter(facility, user, kind, request.GET.get("saved") or request.GET.get("adjust_saved"))
+        if overlay is not None
+        else None
+    )
+    catalogue = column_catalogue(facility, user, kind) if preference or editor or active else {}
+    keys = (
+        overlay
+        if active
+        else preference.columns
+        if preference
+        else [key for key in DEFAULT_KEYS[kind] if key in catalogue]
+    )
     columns = [catalogue.get(key, {"key": key, "kind": "unavailable", "label": _("Nicht verfügbar")}) for key in keys]
     return {
-        "customized": preference is not None,
+        "customized": preference is not None or active is not None,
+        "active_view": active,
         "columns": columns,
         "catalogue": catalogue,
         "preference": preference,
-        "revision": preference.revision if preference else 0,
+        "revision": active.revision if active else preference.revision if preference else 0,
         "configure_url": reverse("core:list_columns", kwargs={"list_kind": kind})
         + "?"
-        + urlencode({"back": request.get_full_path()}),
+        + urlencode(
+            {
+                "back": request.get_full_path(),
+                **(
+                    {
+                        "adjust_saved" if request.GET.get("adjust_saved") else "saved": str(active.pk),
+                        "saved_revision": active.revision,
+                    }
+                    if active
+                    else {}
+                ),
+            }
+        ),
     }
 
 

@@ -36,7 +36,7 @@ Schriften und die Abstände der Geschwisterlisten. Es entsteht kein zweites Them
 | Date | Native date input with app_date_attrs | date_input template tags | Platform-owned calendar | Locale, keyboard and range tests |
 | Form | components/_filter_bar.html, _entity_list_filter_form.html and _field_filters.html | Shared list controls | GET, HTMX, full page without JavaScript | Unit and browser tests |
 | Search | partials/_search_field_control.html | Header and search page | One visible global field; local case/config search remains scoped | Search, IME and keyboard tests |
-| Personal filter | components/_saved_list_filters.html and core/saved_filters/page.html | SavedListFilter service | Explicit load/save/manage, no-JS, stale/conflict states | Owner, revalidation and no-JS tests |
+| Personal filter and named view | components/_saved_list_filters.html and core/saved_filters/page.html | SavedListFilter service | Explicit load/save/manage, encrypted complete views and legacy filters, no-JS, stale/conflict states | Owner, revalidation and no-JS tests |
 | Column selection | core/list_columns/edit.html | Server catalogue | Native grouped select, search, Up/Down, Save/Reset | Role, conflict and no-JS tests |
 | Responsive table | components/_list_columns_table.html, _list_column_cell.html, _list_column_controls.html | Shared column context | Same cells on mobile/desktop; mandatory navigation/status/offline controls | Render and batched-query tests |
 | Table selection | components/_list_bulk_toolbar.html and _list_bulk_checkbox.html | Existing domain-action matrix | Current page only; separate POST preview/confirmation; no-JS row selection | Role, stale-state, partial-result and keyboard tests |

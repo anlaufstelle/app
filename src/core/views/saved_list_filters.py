@@ -7,6 +7,7 @@ from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.http import Http404
 from django.shortcuts import redirect, render
+from django.urls import reverse
 from django.utils.cache import patch_cache_control
 from django.utils.decorators import method_decorator
 from django.utils.translation import gettext as _
@@ -22,11 +23,14 @@ from core.services.saved_list_filters import (
     decode_definition,
     list_url,
     make_definition,
+    make_view_definition,
     mutate_saved_filter,
     personal_filters,
     read_saved_filter,
     resolve_list_filter_state,
     restore_definition,
+    restore_saved_definition,
+    saved_filter_guard,
     saved_filter_name,
     saved_filter_preview,
 )
@@ -60,15 +64,23 @@ class SavedFilterView(AssistantOrAboveRequiredMixin, View):
         personal_filters(facility, user, list_kind)
         saved = read_saved_filter(facility, user, list_kind, pk) if pk else None
         current_filters = resolve_list_filter_state(list_kind, request.GET, facility, user)
-        back_url = list_url(list_kind, current_filters)
+        current_params = dict(current_filters)
+        if request.GET.get("sort"):
+            current_params["sort"] = request.GET["sort"]
+        for key in ("saved", "adjust_saved", "saved_revision"):
+            if request.GET.get(key):
+                current_params[key] = request.GET[key]
+        back_url = list_url(list_kind, current_params)
+        is_view = saved.is_view if saved else request.GET.get("definition_kind") == "view"
         context = {
             "list_kind": list_kind,
             "mode": self.mode,
             "saved": saved,
+            "is_view": is_view,
             "saved_name": saved_filter_name(saved) if saved else "",
             "back_url": back_url,
             "back_link": {"url": back_url, "label": _("Zurück zur Liste")},
-            "return_query": urlencode(current_filters, doseq=True),
+            "return_query": urlencode(current_params, doseq=True),
             "valid": True,
         }
         if self.mode == "manage":
@@ -78,7 +90,15 @@ class SavedFilterView(AssistantOrAboveRequiredMixin, View):
             return context
         if self.mode in ("create", "edit"):
             try:
-                context["definition"] = make_definition(list_kind, request.GET, facility, user)
+                if is_view:
+                    from core.services.list_columns import column_configuration
+
+                    config = column_configuration(request, list_kind, editor=True)
+                    context["definition"] = make_view_definition(
+                        list_kind, request.GET, facility, user, [column["key"] for column in config["columns"]]
+                    )
+                else:
+                    context["definition"] = make_definition(list_kind, request.GET, facility, user)
                 context["state"], context["valid"] = restore_definition(
                     context["definition"], list_kind, facility, user
                 )
@@ -88,12 +108,39 @@ class SavedFilterView(AssistantOrAboveRequiredMixin, View):
                 context["state"] = {}
         elif saved:
             context["definition"] = decode_definition(saved)
-            context["state"], context["valid"] = restore_definition(context["definition"], list_kind, facility, user)
+            context["state"], context["valid"] = restore_saved_definition(saved, list_kind, facility, user)
         state = context.get("state", {})
         context["preview"] = saved_filter_preview(list_kind, state, facility, user)
+        definition = context.get("definition")
+        restored = {**state, **({"sort": definition["sort"]} if context["valid"] and is_view else {})}
+        if is_view:
+            from core.services.list_columns import column_catalogue
+            from core.services.saved_list_filters import repair_view_columns, repair_view_sort
+
+            catalogue = column_catalogue(facility, user, list_kind)
+            context["view_columns"] = [
+                catalogue[key]["label"] for key in repair_view_columns(definition, list_kind, facility, user)
+            ]
+            sort = (
+                definition.get("sort", "")
+                if context["valid"]
+                else repair_view_sort(definition, list_kind, facility, user)
+            )
+            context["repair_sort"] = sort
+            label = catalogue.get(sort.lstrip("-"), {}).get("label", "")
+            context["view_sort"] = (
+                (
+                    _("%(column)s · %(direction)s")
+                    % {"column": label, "direction": _("Absteigend") if sort.startswith("-") else _("Aufsteigend")}
+                )
+                if sort
+                else ""
+            )
         context["adjust_url"] = list_url(
-            list_kind, state, saved=saved.pk if saved else None, revision=saved.revision if saved else None
+            list_kind, restored, saved=saved.pk if saved else None, revision=saved.revision if saved else None
         )
+        if is_view and saved and self.mode == "detail" and context["valid"]:
+            context["adjust_url"] = reverse("core:saved_filter_load", kwargs={"list_kind": list_kind, "pk": saved.pk})
         context["form"] = SavedListFilterForm(
             initial={
                 "name": context["saved_name"],
@@ -103,15 +150,23 @@ class SavedFilterView(AssistantOrAboveRequiredMixin, View):
         return context
 
     def get(self, request, list_kind, pk=None):
+        if self.mode in ("create", "edit") and (response := saved_filter_guard(request, list_kind)):
+            return response
         context = self._context(request, list_kind, pk)
         if self.mode == "load":
             if context["valid"]:
+                if context["is_view"]:
+                    drafts = request.session.get("list_view_columns", {})
+                    drafts.pop(list_kind, None)
+                    request.session["list_view_columns"] = drafts
                 return redirect(context["adjust_url"])
             return redirect("core:saved_filter_detail", list_kind=list_kind, pk=pk)
         return render(request, "core/saved_filters/page.html", context)
 
     @transaction.atomic
     def post(self, request, list_kind, pk=None):
+        if self.mode in ("create", "edit") and (response := saved_filter_guard(request, list_kind)):
+            return response
         context = self._context(request, list_kind, pk)
         operation = request.POST.get("operation")
         allowed = {
@@ -123,10 +178,20 @@ class SavedFilterView(AssistantOrAboveRequiredMixin, View):
             raise Http404
         saved = context["saved"]
         if operation == "adjust":
+            if saved.is_view:
+                drafts = request.session.get("list_view_columns", {})
+                drafts.pop(list_kind, None)
+                request.session["list_view_columns"] = drafts
             # Deliberate removal is a preview only; the original is retained until Save.
             return redirect(
                 list_url(
-                    list_kind, {**context["state"], "adjust_saved": str(pk), "saved_revision": str(saved.revision)}
+                    list_kind,
+                    {
+                        **context["state"],
+                        **({"sort": context["repair_sort"]} if context.get("repair_sort") else {}),
+                        "adjust_saved": str(pk),
+                        "saved_revision": str(saved.revision),
+                    },
                 )
             )
         form = SavedListFilterForm(request.POST)
@@ -155,14 +220,27 @@ class SavedFilterView(AssistantOrAboveRequiredMixin, View):
                     target_id=str(result.pk or pk),
                     detail={"list": list_kind, "operation": operation},
                 )
-                messages.success(request, _("Filter gelöscht.") if operation == "delete" else _("Filter gespeichert."))
+                if context["is_view"]:
+                    message = _("Ansicht gelöscht.") if operation == "delete" else _("Ansicht gespeichert.")
+                else:
+                    message = _("Filter gelöscht.") if operation == "delete" else _("Filter gespeichert.")
+                messages.success(request, message)
                 if operation == "delete":
-                    return redirect(context["back_url"])
+                    state = resolve_list_filter_state(list_kind, request.GET, request.current_facility, request.user)
+                    if request.GET.get("sort"):
+                        state["sort"] = request.GET["sort"]
+                    return redirect(list_url(list_kind, state))
                 if operation in ("rename", "copy"):
                     return redirect("core:saved_filter_detail", list_kind=list_kind, pk=result.pk)
                 state, _valid = restore_definition(
                     decode_definition(result), list_kind, request.current_facility, request.user
                 )
+                definition = decode_definition(result)
+                if result.is_view:
+                    state["sort"] = definition["sort"]
+                    drafts = request.session.get("list_view_columns", {})
+                    drafts.pop(list_kind, None)
+                    request.session["list_view_columns"] = drafts
                 return redirect(list_url(list_kind, state, saved=result.pk, revision=result.revision))
             except SavedFilterConflictError:
                 context["conflict"] = True

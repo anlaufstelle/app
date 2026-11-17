@@ -2,10 +2,10 @@
 {% if saved_filter_ui %}
 <div id="saved-list-filters" class="flex flex-wrap items-center gap-2 mb-3" hx-history="false" data-saved-list-filters {% if filter_form_oob %}hx-swap-oob="outerHTML"{% endif %}>
     <details class="relative">
-        <summary class="inline-flex items-center px-3 py-2 btn-secondary min-h-11 cursor-pointer">{% trans "Gespeicherte Filter" %}</summary>
+        <summary class="inline-flex items-center px-3 py-2 btn-secondary min-h-11 cursor-pointer">{% trans "Gespeicherte Filter und Ansichten" %}</summary>
         <ul class="card p-3 space-y-2">
             {% for item in saved_filter_ui.choices %}
-            <li><a class="inline-flex items-center px-3 py-2 btn-secondary min-h-11 break-words" href="{% url 'core:saved_filter_load' list_kind=saved_filter_ui.kind pk=item.id %}">{{ item.name }}</a></li>
+            <li><a class="inline-flex items-center px-3 py-2 btn-secondary min-h-11 break-words" href="{% url 'core:saved_filter_load' list_kind=saved_filter_ui.kind pk=item.id %}">{{ item.name }}{% if item.is_view %} · {% trans "Ansicht" %}{% endif %}</a></li>
             {% empty %}<li class="text-ink-muted">{% trans "Noch keine persönlichen Filter gespeichert." %}</li>{% endfor %}
         </ul>
     </details>
@@ -14,6 +14,7 @@
     <a href="{{ saved_filter_ui.edit_url }}" class="inline-flex items-center px-3 py-2 btn-secondary min-h-11">{% trans "Änderungen speichern" %}</a>
     {% endif %}
     <a href="{{ saved_filter_ui.create_url }}" class="inline-flex items-center px-3 py-2 btn-secondary min-h-11">{% trans "Filter speichern" %}</a>
+    <a href="{{ saved_filter_ui.view_create_url }}" class="inline-flex items-center px-3 py-2 btn-secondary min-h-11">{% trans "Ansicht speichern" %}</a>
     <a href="{{ saved_filter_ui.manage_url }}" class="inline-flex items-center px-3 py-2 btn-secondary min-h-11">{% trans "Verwalten" %}</a>
 </div>
 {% endif %}
