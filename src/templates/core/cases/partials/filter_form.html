@@ -8,7 +8,7 @@
     <label for="case-q" class="sr-only">{% trans 'Suchbegriff' %}</label>
     <input id="case-q" type="search" name="q" value="{{ q }}" placeholder="{% trans 'Titel suchen...' %}"
            class="w-full bg-surface border border-subtle rounded-[10px] pl-3 pr-20 py-2 text-[13px] text-ink"
-           hx-get="{% url 'core:case_list' %}" hx-trigger="input changed delay:300ms, search"
+           hx-get="{% url 'core:case_list' %}" hx-trigger="input[!event.isComposing] changed delay:300ms, search, compositionend"
            hx-target="#case-table" hx-include="#case-filters" hx-push-url="true"
            hx-sync="#case-filters:replace" hx-indicator="#case-table-spinner">
     {% if q %}<button type="button" data-filter-clear="case-q" aria-label="{% trans 'Suchbegriff löschen' %}" class="absolute right-9 top-0 min-h-[44px] min-w-[44px] text-ink-muted hover:text-ink cursor-pointer focus-visible:outline-2 focus-visible:outline-accent"><span aria-hidden="true">×</span></button>{% endif %}

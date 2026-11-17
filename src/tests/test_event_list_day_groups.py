@@ -121,7 +121,8 @@ def test_page_query_budget_adds_one_grouped_query(client, staff_user, sample_eve
             data_json={"dauer": 15, "notiz": "Page content"},
         )
     list_response(client, staff_user)
-    with TestCase().assertNumQueries(24) as captured:
+    # The active-ban filter adds one eligibility read independent of page size (#2824).
+    with TestCase().assertNumQueries(25) as captured:
         response = client.get(reverse("core:event_list"), {"page": str(page_number)})
         assert len(response.context["events"]) == 5
     grouped = [query["sql"] for query in captured if "GROUP BY" in query["sql"]]

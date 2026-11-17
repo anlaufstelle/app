@@ -1,0 +1,28 @@
+{% load i18n date_input %}
+{% if type_marker_value %}<input type="hidden" name="{{ type_marker_name }}" value="{{ type_marker_value }}" data-filter-persist-exclude>{% endif %}
+{% for control in field_controls %}
+<fieldset class="w-full min-w-0 border border-subtle rounded-[10px] px-3 py-2">
+    <legend class="px-1 text-sm font-semibold text-ink-soft">{{ control.field.name }}</legend>
+    {% if control.kind == "boolean" %}
+    <div class="flex flex-wrap gap-4 text-sm text-ink-soft">
+        <label for="{{ control.id }}-all" class="inline-flex items-center gap-2 cursor-pointer"><input id="{{ control.id }}-all" type="radio" name="{{ control.name }}" value="" data-filter-persist-exclude {% if not control.values %}checked{% endif %}> {% translate "Alle" %}</label>
+        <label for="{{ control.id }}-yes" class="inline-flex items-center gap-2 cursor-pointer"><input id="{{ control.id }}-yes" type="radio" name="{{ control.name }}" value="1" data-filter-persist-exclude {% if '1' in control.values %}checked{% endif %}> {% translate "Ja" %}</label>
+        <label for="{{ control.id }}-no" class="inline-flex items-center gap-2 cursor-pointer"><input id="{{ control.id }}-no" type="radio" name="{{ control.name }}" value="0" data-filter-persist-exclude {% if '0' in control.values %}checked{% endif %}> {% translate "Nein" %}</label>
+    </div>
+    {% else %}
+    {% if control.kind == "number" or control.kind == "date" %}
+    <div class="flex flex-wrap gap-3">
+        <div class="min-w-0 flex-1 basis-36"><label for="{{ control.id }}-lower" class="block text-sm text-ink-soft mb-1">{% translate "Von" %}</label>
+            <input id="{{ control.id }}-lower" name="{{ control.lower_name }}" data-filter-persist-exclude {% if control.kind == 'date' %}type="date" {% app_date_attrs "date" %}{% else %}type="number" step="any"{% endif %} value="{{ control.lower }}" class="w-full bg-surface border border-subtle rounded-[10px] px-3 py-2 text-[13px] text-ink-soft"></div>
+        <div class="min-w-0 flex-1 basis-36"><label for="{{ control.id }}-upper" class="block text-sm text-ink-soft mb-1">{% translate "Bis" %}</label>
+            <input id="{{ control.id }}-upper" name="{{ control.upper_name }}" data-filter-persist-exclude {% if control.kind == 'date' %}type="date" {% app_date_attrs "date" %}{% else %}type="number" step="any"{% endif %} value="{{ control.upper }}" class="w-full bg-surface border border-subtle rounded-[10px] px-3 py-2 text-[13px] text-ink-soft"></div>
+    </div>
+    {% else %}
+    <div class="flex flex-wrap gap-x-4 gap-y-2 text-sm text-ink-soft max-h-60 overflow-y-auto">
+        {% for option in control.options %}<label for="{{ control.id }}-{{ forloop.counter }}" class="inline-flex items-center gap-2 cursor-pointer"><input id="{{ control.id }}-{{ forloop.counter }}" type="checkbox" name="{{ control.name }}" value="{{ option.value }}" data-filter-persist-exclude {% if option.checked %}checked{% endif %}> {{ option.label }}</label>{% endfor %}
+    </div>
+    {% endif %}
+    <label for="{{ control.id }}-empty" class="inline-flex items-center gap-2 text-sm text-ink-soft cursor-pointer mt-2"><input id="{{ control.id }}-empty" type="checkbox" name="{{ control.name }}" value="-" data-filter-persist-exclude {% if control.empty %}checked{% endif %}> {% if control.kind == 'date' %}{% translate "ohne Datum" %}{% else %}{% translate "nicht ausgefüllt" %}{% endif %}</label>
+    {% endif %}
+</fieldset>
+{% endfor %}

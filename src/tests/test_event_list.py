@@ -226,7 +226,8 @@ def test_query_count_is_constant_for_page_size(staff_user, sample_event, django_
         request.current_facility = Facility.objects.get(pk=sample_event.facility_id)
         # Refs #2605: page contents add one read and two shared field-metadata reads.
         # Day counts add one grouped read for the visible calendar days (#2659).
-        with django_assert_num_queries(12):
+        # Ban-filter eligibility adds one read independent of page size (#2824).
+        with django_assert_num_queries(13):
             response = EventListView.as_view(page_size=page_size)(request)
             assert response.status_code == 200
 

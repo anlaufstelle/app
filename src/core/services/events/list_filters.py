@@ -19,6 +19,8 @@ from core.services.case import cases_with_live_client
 from core.services.compliance import allowed_sensitivities_for_user
 from core.services.dashboard.search import MIN_QUERY_LENGTH, event_search_queryset
 from core.services.events.feed import enrich_events_with_preview, events_for_feed_read, get_time_range
+from core.services.field_filters import apply_field_filters, field_filter_chips, resolve_field_filters
+from core.services.system.bans import active_ban_event_ids, can_filter_active_bans
 from core.services.workitem_visibility import readable_person_filter
 
 
@@ -27,7 +29,7 @@ def event_list_options(facility, user):
     return {
         "document_types": DocumentType.objects.for_facility(facility)
         .filter(entity_type=DocumentType.EntityType.EVENT, sensitivity__in=allowed_sensitivities_for_user(user))
-        .only("id", "name"),
+        .only("id", "name", "sensitivity", "is_active", "facility_id", "system_type"),
         "clients": Client.objects.for_facility(facility)
         .filter(is_deleted=False, is_active=True)
         .only("id", "pseudonym"),
@@ -110,6 +112,10 @@ def resolve_event_list_filters(params, facility, user, *, today=None, options=No
     query = params.get("q", "").strip()
     if query:
         state["q"] = query
+    document_type = next((item for item in options["document_types"] if str(item.pk) == state.get("doc_type")), None)
+    state.update(resolve_field_filters(params, document_type, user))
+    if params.get("active_bans") == "1" and can_filter_active_bans(facility, user, document_type):
+        state["active_bans"] = "1"
     return state
 
 
@@ -172,6 +178,13 @@ def event_list_queryset(facility, user, filters, *, options=None):
         queryset = queryset.filter(is_anonymous=filters["anonymous"] == "yes")
     if filters.get("created_via"):
         queryset = queryset.filter(created_via=filters["created_via"])
+    if filters.get("active_bans"):
+        queryset = queryset.filter(pk__in=active_ban_event_ids(facility))
+    if filters.get("doc_type") and any(key.startswith("f.") for key in filters):
+        document_type = DocumentType.objects.for_facility(facility).filter(pk=filters["doc_type"]).first()
+        if document_type is None:
+            return queryset.none()
+        queryset = apply_field_filters(queryset, document_type, user, filters)
     start, end = _date_value(filters.get("date_from")), _date_value(filters.get("date_to"))
     if filters.get("time_filter"):
         options = options if options is not None else event_list_options(facility, user)
@@ -268,7 +281,7 @@ def event_list_url_params(filters):
 
 
 def _url(base_url, params):
-    return f"{base_url}?{urlencode(params)}" if params else base_url
+    return f"{base_url}?{urlencode(params, doseq=True)}" if params else base_url
 
 
 def _without(params, *keys):
@@ -302,7 +315,7 @@ def _option_text(items, identifier, attribute):
     return str(getattr(item, attribute) if attribute else item) if item is not None else identifier
 
 
-def event_list_active_filters(filters, options, *, base_url, today=None):
+def event_list_active_filters(filters, options, *, base_url, today=None, fields=()):
     """One chip per active filter; each carries the URL that drops exactly that filter.
 
     The counter of the filter button is the length of this list. The search
@@ -331,7 +344,10 @@ def event_list_active_filters(filters, options, *, base_url, today=None):
     for key, label, option_key, attribute in named:
         if filters.get(key):
             value = _option_text(options.get(option_key, []), filters[key], attribute)
-            add(key, f"{label}: {value}", (key,))
+            drop = [key]
+            if key == "doc_type":
+                drop.extend(name for name in filters if name.startswith("f."))
+            add(key, f"{label}: {value}", drop)
     if filters.get("anonymous"):
         label = _("Anonym")
         value = _("ja") if filters["anonymous"] == "yes" else _("nein")
@@ -344,6 +360,10 @@ def event_list_active_filters(filters, options, *, base_url, today=None):
             _("Nur Strichliste") if filters["created_via"] == Event.CreatedVia.TALLY else _("Ohne Strichliste"),
             ("created_via",),
         )
+    if filters.get("active_bans"):
+        add("active_bans", _("Nur gültige Hausverbote"), ("active_bans",))
+    for chip in field_filter_chips(fields, filters):
+        add(chip["keys"][0], chip["label"], chip["keys"])
     return chips
 
 

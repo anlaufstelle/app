@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load i18n nav_tags %}
+{% load i18n nav_tags static %}
 {% block title %}{% translate "Kontakte" %} – Anlaufstelle{% endblock %}
 {% block content %}
 {% back_link %}
@@ -12,3 +12,4 @@
     {% include "core/events/partials/table.html" %}
 </div>
 {% endblock %}
+{% block extra_js %}<script src="{% static 'js/field-filters.js' %}" nonce="{{ request.csp_nonce }}" defer></script>{% endblock %}

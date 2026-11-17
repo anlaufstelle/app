@@ -282,7 +282,8 @@ def test_compact_filter_bar_and_safe_url_persistence(client, staff_user, sample_
     assert search["aria-label"] and search["placeholder"]
     assert html.find("svg", **{"data-testid": "filter-search-icon", "aria-hidden": "true"})
     assert html.find("span", id="event-filters-spinner")
-    persisted = {"doc_type", "time_filter", "range", "anonymous"}
+    # structured-filter type IDs stay out of automatic browser persistence.
+    persisted = {"time_filter", "range", "anonymous"}
     controls = [a for t, a in html.filter_tags if t in {"input", "select"}]
     assert {a["name"] for a in controls if "data-filter-persist-exclude" not in a} == persisted
     assert html.find("input", name="mine")[0]["type"] == "checkbox"

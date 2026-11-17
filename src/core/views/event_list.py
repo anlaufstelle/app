@@ -15,6 +15,8 @@ from core.services.events.list_filters import (
     event_list_url_params,
     resolve_event_list_filters,
 )
+from core.services.field_filters import field_filter_controls, filterable_fields
+from core.services.system.bans import can_filter_active_bans
 from core.views.mixins import AssistantOrAboveRequiredMixin, HTMXPartialMixin, PaginatedListMixin
 
 
@@ -32,11 +34,15 @@ class EventListView(AssistantOrAboveRequiredMixin, PaginatedListMixin, HTMXParti
         facility = request.current_facility
         options = {key: list(values) for key, values in event_list_options(facility, request.user).items()}
         filters = resolve_event_list_filters(request.GET, facility, request.user, options=options)
+        document_type = next(
+            (item for item in options["document_types"] if str(item.pk) == filters.get("doc_type")), None
+        )
+        fields = filterable_fields(document_type, request.user)
         queryset = event_list_queryset(facility, request.user, filters, options=options)
         events = self.paginate(queryset, request)
         events.object_list = event_list_page_contents(facility, request.user, events.object_list)
         base_url = reverse("core:event_list")
-        active_filters = event_list_active_filters(filters, options, base_url=base_url)
+        active_filters = event_list_active_filters(filters, options, base_url=base_url, fields=fields)
         period_segments, period_extra = event_list_period_segments(filters, base_url=base_url)
         return self.render_htmx_or_full(
             {
@@ -45,7 +51,10 @@ class EventListView(AssistantOrAboveRequiredMixin, PaginatedListMixin, HTMXParti
                 "day_groups": event_list_day_groups(queryset, events.object_list),
                 "filters": filters,
                 "show_cases": request.user.is_staff_or_above,
-                "pagination_params": urlencode(event_list_url_params(filters)),
+                "pagination_params": urlencode(event_list_url_params(filters), doseq=True),
+                "selected_document_type": document_type,
+                "field_controls": field_filter_controls(fields, filters),
+                "can_filter_active_bans": can_filter_active_bans(facility, request.user, document_type),
                 "active_filters": active_filters,
                 "active_filter_count": len(active_filters),
                 "clear_filters_url": base_url,

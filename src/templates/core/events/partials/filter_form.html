@@ -9,8 +9,8 @@ Settle without a delay so visible OOB controls handle the next change immediatel
 This works because requests from inside the form inherit this hx-swap; a trigger outside the
 form must set settle:0 itself, or the replaced controls stay unbound for the settle delay.
 {% endcomment %}
-{% block filter_attributes %}id="event-filters" method="get" action="{% url 'core:event_list' %}"
-    hx-get="{% url 'core:event_list' %}" hx-target="#event-table" hx-swap="innerHTML settle:0" hx-push-url="true" hx-indicator="#event-filters-spinner"
+{% block filter_attributes %}id="event-filters" method="get" novalidate action="{% url 'core:event_list' %}"
+    hx-get="{% url 'core:event_list' %}" hx-target="#event-table" hx-swap="innerHTML settle:0" hx-sync="this:replace" hx-push-url="true" hx-indicator="#event-filters-spinner"
     data-filter-persist data-filter-persist-url {% if filter_form_oob %}hx-swap-oob="outerHTML"{% endif %}{% endblock %}
 {% block filter_search %}
 <div class="relative flex-1 min-w-[12rem]">
@@ -19,6 +19,7 @@ form must set settle:0 itself, or the replaced controls stay unbound for the set
     <input id="event-q" name="q" type="search" data-filter-persist-exclude value="{{ filters.q|default:'' }}" aria-label="{% translate 'Suchbegriff' %}" placeholder="{% translate 'Kontakte durchsuchen …' %}"
            hx-get="{% url 'core:event_list' %}" hx-trigger="keyup changed delay:300ms, search" hx-include="#event-filters" hx-sync="closest form:replace"
            class="w-full min-h-[44px] md:min-h-0 min-w-0 bg-surface border border-subtle rounded-[10px] pl-10 pr-10 py-2 text-[13px] text-ink-soft">
+    {% if filters.q %}<button type="button" data-filter-clear="event-q" class="absolute right-9 top-0 min-h-[44px] min-w-[44px] cursor-pointer text-ink-muted hover:text-ink focus-visible:outline-2 focus-visible:outline-accent" aria-label="{% translate 'Suchbegriff löschen' %}"><span aria-hidden="true">×</span></button>{% endif %}
     {% include "components/_htmx_spinner.html" with spinner_id="event-filters-spinner" position_class="absolute right-3 top-3" %}
 </div>
 {% endblock %}
@@ -45,7 +46,7 @@ form must set settle:0 itself, or the replaced controls stay unbound for the set
         <input id="event-date_to" name="date_to" data-filter-persist-exclude type="date" {% app_date_attrs "date" %} value="{{ filters.date_to|default:'' }}" class="w-full min-h-[44px] md:min-h-0 bg-surface border border-subtle rounded-[10px] px-3 py-2 text-[13px] text-ink-soft"></div>
 {% endif %}
     <div class="min-w-0"><label for="event-doc_type" class="block text-xs text-ink-soft mb-1">{% translate "Typ" %}</label>
-        <select id="event-doc_type" name="doc_type" class="w-full min-h-[44px] md:min-h-0 bg-surface border border-subtle rounded-[10px] px-3 py-2 text-[13px] text-ink-soft">
+        <select id="event-doc_type" name="doc_type" data-filter-persist-exclude class="w-full min-h-[44px] md:min-h-0 bg-surface border border-subtle rounded-[10px] px-3 py-2 text-[13px] text-ink-soft">
             <option value="">{% translate "Alle Typen" %}</option>
             {% for item in document_types %}
             <option value="{{ item.pk }}" {% if item.pk|stringformat:"s" == filters.doc_type %}selected{% endif %}>{{ item.name }}</option>
@@ -95,5 +96,10 @@ form must set settle:0 itself, or the replaced controls stay unbound for the set
         </select></div>
     <div class="flex items-center gap-2 min-h-[44px] sm:col-span-2"><input id="event-mine" type="checkbox" name="mine" data-filter-persist-exclude value="1" {% if filters.mine %}checked{% endif %}>
         <label for="event-mine" class="inline-flex items-center min-h-[44px] md:min-h-0 text-[13px] text-ink-soft">{% translate "Nur meine" %}</label></div>
+    <div class="sm:col-span-2 flex flex-wrap min-w-0 gap-3">
+        {% if selected_document_type and field_controls %}<p class="w-full text-sm font-semibold text-ink-soft">{% blocktranslate with name=selected_document_type.name %}Felder von „{{ name }}“{% endblocktranslate %}</p>{% endif %}
+        {% include "components/_field_filters.html" with type_marker_name="f.doc_type_origin" type_marker_value=selected_document_type.pk %}
+        {% if can_filter_active_bans %}<label for="event-active-bans" class="inline-flex items-center gap-2 min-h-[44px] text-sm text-ink-soft cursor-pointer"><input id="event-active-bans" type="checkbox" name="active_bans" value="1" data-filter-persist-exclude {% if filters.active_bans %}checked{% endif %}> {% translate "Nur gültige Hausverbote" %}</label>{% endif %}
+    </div>
 </div>
 {% endblock %}
