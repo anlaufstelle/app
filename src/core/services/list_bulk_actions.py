@@ -1,0 +1,322 @@
+"""Bounded, reviewed list actions; each object uses its existing workflow.
+
+Valid objects commit independently. Refused or changed objects stay untouched and
+receive an individual result; one refusal never hides a successful action.
+"""
+
+from uuid import UUID
+
+from django.core import signing
+from django.core.exceptions import PermissionDenied, ValidationError
+from django.db import transaction
+from django.urls import reverse
+from django.utils.crypto import salted_hmac
+from django.utils.translation import gettext as _
+
+from core.constants import WORKITEM_BULK_MAX_IDS
+from core.models import Case, Client, DeletionRequest, Event, User
+from core.services.case import (
+    approve_case_deletion,
+    cases_with_live_client,
+    close_case,
+    reject_case_deletion,
+    reopen_case,
+    update_case,
+)
+from core.services.case.deletion import _lock_person_and_case_then_request
+from core.services.case.state_contract import lock_case_for_status_change
+from core.services.client import approve_client_deletion, create_or_get_client_deletion_request, reject_client_deletion
+from core.services.client.main import _lock_client_then_deletion_request
+from core.services.deletion import annotate_deletion_targets
+from core.services.dynamic_protection import lock_dynamic_protection_gate
+from core.services.events import (
+    approve_deletion,
+    create_or_get_event_deletion_request,
+    reject_deletion,
+    soft_delete_event,
+)
+from core.services.events.crud import _lock_client_row, _lock_event_row
+from core.services.events.deletion import _lock_person_and_event_then_request
+from core.services.workitem_visibility import readable_person_filter
+
+LIST_ROUTES = {
+    "clients": "client_list",
+    "events": "event_list",
+    "cases": "case_list",
+    "deletion_requests": "deletion_request_list",
+}
+_SIGNING_NAMESPACE = "core.list-bulk-actions"
+
+
+def bulk_actions(user, list_kind):
+    if list_kind == "deletion_requests" and user.can_confirm_deletion:
+        return [("approve", _("Genehmigen")), ("reject", _("Ablehnen"))]
+    if not user.is_staff_or_above:
+        return []
+    if list_kind == "clients":
+        return [("request_delete", _("Löschantrag stellen"))]
+    if list_kind == "events":
+        return [("delete", _("Löschen oder Löschantrag stellen"))]
+    if list_kind == "cases":
+        actions = [("assign", _("Fallverantwortliche Fachkraft ändern"))]
+        if user.is_lead_or_admin:
+            actions += [("close", _("Fälle schließen")), ("reopen", _("Fälle wiedereröffnen"))]
+        return actions
+    return []
+
+
+def _authorize(request, kind, action):
+    if (
+        request.current_facility is None
+        or request.user.facility_id != request.current_facility.pk
+        or action not in dict(bulk_actions(request.user, kind))
+    ):
+        raise PermissionDenied
+
+
+def _ids(raw):
+    if not raw or len(raw) > WORKITEM_BULK_MAX_IDS:
+        raise ValidationError(_("Bitte zwischen 1 und %(max)s Einträgen auswählen.") % {"max": WORKITEM_BULK_MAX_IDS})
+    try:
+        return list(dict.fromkeys(UUID(str(value)) for value in raw))
+    except (ValueError, TypeError, AttributeError) as error:
+        raise ValidationError(_("Die Auswahl ist ungültig.")) from error
+
+
+def _objects(request, kind, ids):
+    facility, user = request.current_facility, request.user
+    if kind == "clients":
+        objects = Client.objects.for_facility(facility).filter(is_deleted=False, is_active=True)
+    elif kind == "events":
+        objects = (
+            Event.objects.for_facility(facility)
+            .visible_to(user)
+            .filter(readable_person_filter(), is_deleted=False)
+            .select_related("document_type", "client")
+        )
+    elif kind == "cases":
+        objects = cases_with_live_client().for_facility(facility).select_related("client")
+    else:
+        objects = DeletionRequest.objects.for_facility(facility).select_related("requested_by")
+    found = list(objects.filter(pk__in=ids))
+    if kind == "deletion_requests":
+        annotate_deletion_targets(found, facility, user)
+    return {obj.pk: obj for obj in found}
+
+
+def _version(obj):
+    if isinstance(obj, DeletionRequest):
+        value = (
+            obj.status,
+            obj.reason,
+            str(obj.target_id),
+            obj.target_type,
+            obj.requested_by_id,
+            str(obj.reviewed_at),
+            str(obj.merge_into_id),
+            obj.stage_downgrade,
+        )
+    else:
+        value = str(obj.updated_at)
+    return salted_hmac("list-bulk-version", str(value), algorithm="sha256").hexdigest()
+
+
+def _label(obj):
+    if isinstance(obj, Client):
+        return obj.pseudonym
+    if isinstance(obj, Case):
+        return obj.title
+    if isinstance(obj, Event):
+        return f"{obj.document_type.name} · {obj.occurred_at}"
+    return obj.target_label
+
+
+def _refusal(user, obj):
+    if obj is None:
+        return _("Eintrag nicht verfügbar.")
+    if isinstance(obj, Event) and not user.is_lead_or_admin and obj.created_by_id != user.pk:
+        return _("Sie dürfen nur eigene Kontakte löschen.")
+    if isinstance(obj, DeletionRequest):
+        if obj.target_type not in DeletionRequest.TargetType.values:
+            return _("Diese Antragsart muss einzeln geprüft werden.")
+        if obj.requested_by_id == user.pk:
+            return _("Eigene Anträge benötigen eine andere berechtigte Person.")
+        if obj.status != DeletionRequest.Status.PENDING:
+            return _("Dieser Antrag ist nicht mehr offen.")
+        if obj.merge_into_id or obj.stage_downgrade:
+            return _("Zusammenführungen und Herabstufungen bitte einzeln prüfen.")
+    return ""
+
+
+def prepare_bulk_action(request, list_kind, action, raw_ids, *, return_to=""):
+    """Prepare an explicit confirmation; the signature never grants new rights."""
+    _authorize(request, list_kind, action)
+    ids = _ids(raw_ids)
+    objects = _objects(request, list_kind, ids)
+    rows, versions = [], {}
+    for identifier in ids:
+        obj = objects.get(identifier)
+        refusal = _refusal(request.user, obj)
+        rows.append(
+            {
+                "object_id": str(identifier),
+                "label": _label(obj) if obj else _("Nicht verfügbar"),
+                "message": refusal,
+                "eligible": not refusal,
+                "reason": obj.reason if isinstance(obj, DeletionRequest) else "",
+                "target_type": obj.get_target_type_display() if isinstance(obj, DeletionRequest) else "",
+            }
+        )
+        if obj:
+            versions[str(identifier)] = _version(obj)
+    route = reverse("core:" + LIST_ROUTES[list_kind])
+    # Only a query on this same list is a valid return destination.
+    if return_to != route and not return_to.startswith(route + "?"):
+        return_to = route
+    payload = {
+        "kind": list_kind,
+        "action": action,
+        "ids": [str(identifier) for identifier in ids],
+        "versions": versions,
+        "actor": request.user.pk,
+        "facility": str(request.current_facility.pk),
+        "return_to": return_to,
+    }
+    return {
+        "rows": rows,
+        "token": signing.dumps(payload, salt=_SIGNING_NAMESPACE, compress=True),
+        "action": action,
+        "list_kind": list_kind,
+        "action_label": dict(bulk_actions(request.user, list_kind))[action],
+        "return_to": return_to,
+        "needs_reason": action in ("request_delete", "delete"),
+        "needs_assignee": action == "assign",
+    }
+
+
+def _payload(request, token):
+    try:
+        payload = signing.loads(token, salt=_SIGNING_NAMESPACE, max_age=900)
+        _ids(payload["ids"])
+    except (signing.BadSignature, KeyError, TypeError, ValueError) as error:
+        raise ValidationError(_("Die Auswahl ist ungültig oder abgelaufen. Bitte erneut auswählen.")) from error
+    if (
+        request.current_facility is None
+        or payload["actor"] != request.user.pk
+        or payload["facility"] != str(request.current_facility.pk)
+    ):
+        raise PermissionDenied
+    _authorize(request, payload["kind"], payload["action"])
+    return payload
+
+
+def review_bulk_action(request, token):
+    payload = _payload(request, token)
+    prepared = prepare_bulk_action(
+        request, payload["kind"], payload["action"], payload["ids"], return_to=payload["return_to"]
+    )
+    # Keep the reviewed snapshot; re-rendering an invalid form must not approve a newer state.
+    prepared["token"] = token
+    return prepared
+
+
+def _lock_object(request, kind, obj):
+    lock_dynamic_protection_gate(request.current_facility.pk)
+    if kind == "clients":
+        return Client.objects.for_facility(request.current_facility).select_for_update().filter(pk=obj.pk).first()
+    if kind == "cases":
+        return lock_case_for_status_change(obj)
+    if kind == "events":
+        _lock_client_row(obj.client_id)
+        binding = _lock_event_row(obj)
+        if binding is None or binding[1] != obj.client_id:
+            raise ValidationError(_("Die Zuordnung hat sich geändert. Bitte erneut auswählen."))
+        return _objects(request, kind, [obj.pk]).get(obj.pk)
+    if obj.target_type == DeletionRequest.TargetType.CLIENT:
+        return _lock_client_then_deletion_request(obj)
+    if obj.target_type == DeletionRequest.TargetType.CASE:
+        return _lock_person_and_case_then_request(obj)[0]
+    return _lock_person_and_event_then_request(obj)[0]
+
+
+def _perform(request, kind, action, obj, reason, assignee):
+    user = request.user
+    if kind == "clients":
+        return create_or_get_client_deletion_request(obj, user, reason)[1]
+    if kind == "events":
+        if obj.client and obj.client.contact_stage == Client.ContactStage.QUALIFIED:
+            return create_or_get_event_deletion_request(obj, user, reason)[1]
+        soft_delete_event(obj, user)
+    elif kind == "cases":
+        if action == "assign":
+            if obj.lead_user_id == (assignee.pk if assignee else None):
+                return False
+            update_case(obj, user, lead_user=assignee)
+        elif action == "close":
+            if obj.status == Case.Status.CLOSED:
+                return False
+            close_case(obj, user)
+        else:
+            if obj.status == Case.Status.OPEN:
+                return False
+            reopen_case(obj, user)
+    else:
+        workflows = {
+            DeletionRequest.TargetType.CLIENT: (approve_client_deletion, reject_client_deletion),
+            DeletionRequest.TargetType.CASE: (approve_case_deletion, reject_case_deletion),
+            DeletionRequest.TargetType.EVENT: (approve_deletion, reject_deletion),
+        }
+        workflows[obj.target_type][0 if action == "approve" else 1](obj, user)
+    return True
+
+
+def perform_bulk_action(request, token, *, reason="", assignee_id=""):
+    payload = _payload(request, token)
+    kind, action = payload["kind"], payload["action"]
+    reason = (reason or "").strip()
+    if action in ("request_delete", "delete") and (not reason or len(reason) > 4000):
+        raise ValidationError(_("Bitte eine Begründung mit höchstens 4000 Zeichen angeben."))
+    assignee = None
+    if action == "assign" and assignee_id:
+        try:
+            assignee_id = int(assignee_id)
+        except (ValueError, TypeError) as error:
+            raise ValidationError(_("Bitte eine verfügbare Fachkraft auswählen.")) from error
+        assignee = User.objects.filter(
+            facility=request.current_facility,
+            is_active=True,
+            role__in=[User.Role.STAFF, User.Role.LEAD, User.Role.FACILITY_ADMIN],
+            pk=assignee_id,
+        ).first()
+        if assignee is None:
+            raise ValidationError(_("Bitte eine verfügbare Fachkraft auswählen."))
+    results = []
+    for raw_id in payload["ids"]:
+        identifier = UUID(raw_id)
+        row = {"object_id": raw_id, "label": _("Nicht verfügbar"), "status": "error", "message": ""}
+        try:
+            with transaction.atomic():
+                obj = _objects(request, kind, [identifier]).get(identifier)
+                if obj is not None:
+                    row["label"] = _label(obj)
+                refusal = _refusal(request.user, obj)
+                if refusal:
+                    raise ValidationError(refusal)
+                obj = _lock_object(request, kind, obj)
+                refusal = _refusal(request.user, obj)
+                if refusal:
+                    raise ValidationError(refusal)
+                if _version(obj) != payload["versions"].get(raw_id):
+                    raise ValidationError(_("Der Eintrag wurde inzwischen geändert. Bitte erneut prüfen."))
+                if kind == "deletion_requests":
+                    annotate_deletion_targets([obj], request.current_facility, request.user)
+                row["label"] = _label(obj)
+                changed = _perform(request, kind, action, obj, reason, assignee)
+                row.update(
+                    status="done" if changed else "skipped",
+                    message=_("Ausgeführt.") if changed else _("Bereits erledigt; nichts geändert."),
+                )
+        except ValidationError as error:
+            row["message"] = "; ".join(error.messages)
+        results.append(row)
+    return results

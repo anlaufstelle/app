@@ -39,5 +39,5 @@ Selection covers the current page, never every matching record. CSRF-protected P
 
 <!-- translation-source: docs/threat-model.md -->
 <!-- translation-version: v0.99.11 -->
-<!-- source-hash: 9b4716fee0bf3163adef6cbf487a2a1b2d41adc7 -->
+<!-- source-hash: 2908086b79aae8089246a219a18121939be14043 -->
 <!-- translation-date: 2026-11-17 -->
