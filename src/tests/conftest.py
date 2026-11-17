@@ -1184,3 +1184,21 @@ def midday_clock():
     fixed = local_midday()
     with mock.patch("django.utils.timezone.now", return_value=fixed):
         yield fixed
+
+
+@pytest.fixture
+def foreign_saved_filter(other_facility):
+    from core.models import User
+    from core.services.saved_list_filters import mutate_saved_filter
+
+    owner = User.objects.create_user(
+        username="foreign-filter-owner", role=User.Role.FACILITY_ADMIN, facility=other_facility
+    )
+    return mutate_saved_filter(
+        other_facility,
+        owner,
+        "events",
+        "create",
+        name="Foreign filter",
+        definition={"version": 1, "params": {}, "fields": []},
+    )

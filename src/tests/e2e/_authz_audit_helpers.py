@@ -689,6 +689,11 @@ def prepare_audit_objects(conn, fac_id):
 # (Owner = lead, NORMAL-Sensitivität, kein QUALIFIED-Client) — siehe
 # prepare_audit_objects, das je ein solches Objekt garantiert.
 HARVEST_SQL = {
+    "authz_saved_filter": (
+        "SELECT s.id FROM core_savedlistfilter s JOIN core_user u ON u.id = s.owner_id "
+        "WHERE s.facility_id = %(fac)s AND s.list_kind = 'events' AND u.role = 'facility_admin' "
+        "ORDER BY (u.username = 'admin') DESC, s.created_at, s.id LIMIT 1"
+    ),
     # Benutzerziel des Zugänge-Reiters (#1871). ``core_user`` ist nicht per
     # RLS gescopt; die View muss denselben Facility-Filter explizit setzen.
     "staff_user": ("SELECT id FROM core_user WHERE facility_id = %(fac)s AND role = 'staff' ORDER BY id LIMIT 1"),
@@ -872,6 +877,7 @@ for _parent, _children in _CHAINED_PARENTS.items():
 
 # Audit-Pendants der Unit-Fixture-Namen für IDOR (foreign_X in Facility 2 = X-SQL dort).
 FOREIGN_ALIASES = {
+    "foreign_saved_filter": "authz_saved_filter",
     "foreign_staff": "staff_user",
     "foreign_client": "client_identified",
     "foreign_client_trashed": "client_trashed",
