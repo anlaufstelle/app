@@ -8,8 +8,7 @@
     Initialisierung erzeugte.
 {% endcomment %}
 
-{% if filter_form_oob %}
-{% include "components/_entity_list_filter_form.html" %}
+{% if request.htmx %}
 {% comment %}Refs #2155: OOB-Ansage des Gesamtwerts. Ausserhalb des
 ``{% if clients %}``-Zweigs, damit sie auch im Leerzustand rendert; per
 ``request.htmx`` (django-htmx-Middleware, ``settings/base.py``) statt eines
@@ -24,6 +23,11 @@ steht.{% endcomment %}
 <p id="client-list-status" hx-swap-oob="true" role="status" aria-live="polite" class="sr-only" data-testid="client-list-status">{% if clients.paginator.count == 0 %}{% trans "Keine Person gefunden." %}{% elif clients.paginator.count == 1 %}{% trans "1 Person gefunden." %}{% else %}{% blocktrans with total=clients.paginator.count page=clients.number pages=clients.paginator.num_pages %}{{ total }} Personen gefunden, Seite {{ page }} von {{ pages }}.{% endblocktrans %}{% endif %}</p>
 {% endif %}
 
+{% include "components/_list_columns_link.html" %}
+{% if list_columns.customized %}
+{% include "components/_list_columns_table.html" %}
+{% include "components/_pagination.html" with page=clients extra_params=pagination_params %}
+{% else %}
 {% if clients %}
 {# Refs #812 (C-45): role=table + Pseudo-row/columnheader/cell auf der CSS-Grid-Liste. #}
 <div class="client-list" role="table" aria-label="{% trans 'Personen' %}">
@@ -153,4 +157,6 @@ steht.{% endcomment %}
 
 {% else %}
 {% include "components/_empty_state.html" with icon="users" message=_("Keine Personen gefunden") %}
+{% endif %}
+
 {% endif %}

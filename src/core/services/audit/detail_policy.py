@@ -31,7 +31,8 @@ AUDIT_DETAIL_KEYS: dict[str, str] = {
         "Webhook failure exception class, including WebhookURLRejectedError; paired reason is a fixed code "
         "(scheme/hostname/unresolvable/not_global/address/transport), never a message, URL or credentials (Refs #2719)"
     ),
-    "list": "Fixed list identifier for a structured field-filter access; no record IDs or values",
+    "column_sources": "Fixed direct source kinds of delivered list columns; no record IDs or values",
+    "list": "Fixed list identifier for structured filters or column preferences/output; no record IDs or values",
     "field_slugs": "Configured field slugs used to filter a list; never field values",
     "event_field_slugs": "Configured event field slugs used to filter a related list; never values",
     "event_document_type": "Configured document type of the matching-event filter; no record contents",
@@ -59,7 +60,7 @@ AUDIT_DETAIL_KEYS: dict[str, str] = {
     "count": "Anzahl betroffener Zeilen eines Bulk-/Cron-Laufs",
     "rows": "Zeilenzahl eines Imports",
     "created": "Zahl neu angelegter Zeilen eines Imports",
-    "columns": "Spaltennamen der Importdatei — Schema, kein Inhalt",
+    "columns": "Spaltennamen der Importdatei oder stabile Kennungen ausgegebener Listenspalten — kein Inhalt",
     "remaining": "verbleibende MFA-Wiederherstellungscodes",
     "filter_count": "Zeilenzahl eines gefilterten AuditLog-Exports",
     "event_count": "Zahl der Ereignisse eines Offline-Bundles",

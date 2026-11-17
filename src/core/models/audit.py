@@ -25,6 +25,7 @@ class AuditLog(models.Model):
         # ``view_qualified`` — Audit-Zeilen sind unveraenderlich, und der Code
         # ist der Datenvertrag fuer Export/Filter; nur die Anzeige wechselt.
         VIEW_QUALIFIED = "view_qualified", _("Daten der Stufe „Mit Zusatzangaben“ eingesehen")
+        LIST_COLUMN_READ = "list_column_read", _("Dynamische Listenspalten gelesen")
         LIST_FIELD_FILTER = "list_field_filter", _("Liste nach Feldwerten gefiltert")
         EXPORT = "export", _("Export")
         DELETE = "delete", _("Löschung")

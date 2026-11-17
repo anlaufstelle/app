@@ -1,5 +1,10 @@
 {% load i18n %}
 
+{% include "components/_list_columns_link.html" %}
+{% if list_columns.customized %}
+{% include "components/_list_columns_table.html" %}
+{% include "components/_pagination.html" with page=field_templates extra_params=pagination_params %}
+{% else %}
 {% if field_templates %}
 <div class="overflow-x-auto border border-subtle rounded-[10px] bg-surface">
     <table class="w-full text-left" aria-label="{% trans 'Feldvorlagen' %}">
@@ -62,4 +67,6 @@
 
 {% else %}
 {% include "components/_empty_state.html" with icon="search" message=_("Keine Feldvorlagen gefunden") %}
+{% endif %}
+
 {% endif %}

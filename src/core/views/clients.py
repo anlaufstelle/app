@@ -2,7 +2,6 @@
 
 import json
 import logging
-from urllib.parse import urlencode
 
 from django.contrib import messages
 from django.core.exceptions import PermissionDenied, ValidationError
@@ -61,13 +60,8 @@ from core.services.dynamic_data import (
     merge_dynamic_data,
     remove_restricted_fields,
 )
-from core.services.entity_list_filters import (
-    apply_entity_list_filters,
-    audit_entity_list_filters,
-    entity_list_active_filters,
-    resolve_entity_list_filters,
-)
 from core.services.events import split_file_and_text_data
+from core.services.list_columns import column_configuration, list_column_context
 from core.services.scoping import get_scoped_object
 from core.services.security import RequireSudoModeMixin
 from core.services.system import active_ban_client_ids, get_active_bans_for_client
@@ -205,17 +199,13 @@ class ClientListView(AssistantOrAboveRequiredMixin, FilteredPaginatedListMixin, 
     search_fields = ["pseudonym"]
     filter_fields = {"stage": "contact_stage", "age": "age_cluster"}
 
-    def is_htmx(self):
-        return super().is_htmx() and self.request.headers.get("HX-History-Restore-Request") != "true"
-
     def get(self, request):
         facility = request.current_facility
+        column_config = column_configuration(request, "clients")
         qs = Client.objects.for_facility(facility).filter(is_active=True, is_deleted=False)
 
         qs = self.apply_search(qs, request)
         qs = self.apply_filters(qs, request)
-        field_context = resolve_entity_list_filters(request.GET, facility, request.user, DocumentType.EntityType.CLIENT)
-        qs = apply_entity_list_filters(qs, facility, request.user, field_context)
 
         qs = qs.annotate(
             last_contact=Max(
@@ -228,14 +218,12 @@ class ClientListView(AssistantOrAboveRequiredMixin, FilteredPaginatedListMixin, 
             ),
         ).order_by("pseudonym")
 
+        if column_config["customized"]:
+            qs = qs.select_related(None).only("id")
         clients = self.paginate(qs, request)
-        audit_entity_list_filters(request, field_context, clients.paginator.count)
-        active_filters = entity_list_active_filters(field_context)
-        ban_ids = field_context.get("active_ban_client_ids")
-        if ban_ids is None:
-            ban_ids = active_ban_client_ids(facility, clients)
 
         context = {
+            **list_column_context(request, "clients", clients, configuration=column_config),
             "clients": clients,
             # Refs #1736 (A): Badge „Löschung beantragt" in der Liste — eine
             # Query fuer die gerade sichtbare Seite, nicht je Zeile.
@@ -244,17 +232,13 @@ class ClientListView(AssistantOrAboveRequiredMixin, FilteredPaginatedListMixin, 
             # Liste nennt sie beim Namen („Zusammenführung beantragt").
             "pending_merge_client_ids": pending_merge_client_ids(facility, clients),
             # One query for the page, same visibility as the Zeitstrom banner.
-            "banned_client_ids": ban_ids,
+            "banned_client_ids": active_ban_client_ids(facility, clients),
             "q": self.get_search_term(request),
             "selected_stage": request.GET.get("stage"),
             "selected_age": request.GET.get("age"),
             "contact_stages": Client.ContactStage.choices,
             "age_clusters": Client.AgeCluster.choices,
-            "pagination_params": urlencode(field_context["filters"], doseq=True),
-            "field_filter_context": field_context,
-            "active_filters": active_filters,
-            "active_filter_count": len(active_filters),
-            "filter_form_oob": self.is_htmx(),
+            "pagination_params": self.pagination_params(request),
         }
 
         return self.render_htmx_or_full(context)

@@ -1,0 +1,15 @@
+{% load i18n %}
+<div class="sm:overflow-x-auto" hx-history="false" data-testid="custom-list-columns">
+<table aria-label="{{ list_columns.title }}" class="block sm:table w-full sm:bg-surface sm:border sm:border-subtle sm:rounded-[10px] text-left">
+    <thead class="hidden sm:table-header-group bg-canvas"><tr>{% for column in list_columns.columns %}<th scope="col" class="px-4 py-3 text-xs font-bold text-ink-muted">{{ column.label }}</th>{% endfor %}<th scope="col" class="px-4 py-3 text-xs font-bold text-ink-muted">{% trans "Eintrag und Hinweise" %}</th></tr></thead>
+    <tbody class="block sm:table-row-group">
+    {% for row in list_columns.rows %}
+        <tr class="block sm:table-row mb-3 sm:mb-0 bg-surface border border-subtle rounded-[10px] sm:rounded-none sm:border-0 sm:border-b hover:bg-canvas" data-pk="{{ row.object.pk }}" data-testid="column-row"
+            {% if list_columns.kind == 'clients' %}x-data="clientRowOffline" data-pseudonym="{{ row.object.pseudonym }}" data-label-take="{% trans 'Offline mitnehmen' %}" data-label-remove="{% trans 'Aus Offline-Cache entfernen' %}" data-confirm-remove-text="{% trans '{count} nicht übertragene Änderungen bleiben lokal erhalten, wenn Sie diese Person jetzt aus dem Offline-Cache entfernen. Trotzdem fortfahren?' %}" data-label-kept-edits="{% trans '{count} lokale Änderungen beibehalten.' %}" x-init="refresh" @offline-clients-count.window="refresh"{% endif %}>
+            {% for cell in row.cells %}<td class="block sm:table-cell px-4 py-2 sm:py-3 text-sm align-top"><span class="block sm:hidden text-xs text-ink-muted mb-1">{{ cell.label }}</span>{% include "components/_list_column_cell.html" %}</td>{% endfor %}
+            <td class="block sm:table-cell px-2 py-2 align-top"><div class="flex flex-wrap items-center gap-1">{% include "components/_list_column_controls.html" %}</div></td>
+        </tr>
+    {% empty %}<tr class="block sm:table-row"><td colspan="{{ list_columns.columns|length|add:1 }}" class="block sm:table-cell p-6 text-sm text-ink-muted">{% trans "Keine Einträge gefunden." %}</td></tr>{% endfor %}
+    </tbody>
+</table>
+</div>

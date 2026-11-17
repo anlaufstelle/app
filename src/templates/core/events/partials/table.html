@@ -1,6 +1,11 @@
 {% load i18n %}
 {% if result_count_oob %}{% include "core/events/partials/result_count.html" %}{% endif %}
 {% if filter_form_oob %}{% include "core/events/partials/filter_form.html" %}{% endif %}
+{% include "components/_list_columns_link.html" %}
+{% if list_columns.customized %}
+{% include "components/_list_columns_table.html" %}
+{% include "components/_pagination.html" with page=events extra_params=pagination_params %}
+{% else %}
 {% if events %}
 <div class="feed-rows" aria-label="{% translate 'Kontakte' %}">
 <div data-event-columns="" aria-hidden="true" class="hidden md:block">
@@ -22,4 +27,6 @@
 {% include "components/_pagination.html" with page=events extra_params=pagination_params %}
 {% else %}
 <p class="bg-surface border border-subtle rounded-[10px] p-6 text-ink-muted">{% translate "Keine Kontakte gefunden." %}</p>
+{% endif %}
+
 {% endif %}

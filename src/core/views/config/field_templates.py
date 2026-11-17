@@ -27,6 +27,7 @@ from core.reporting.registry import describe_field_bindings, diagnose_field_bind
 from core.services import config as config_service
 from core.services.compliance.sensitivity import field_protection
 from core.services.config import ConfigDeleteBlocked
+from core.services.list_columns import list_column_context
 from core.services.option_usage import option_slugs_in_use
 from core.utils.ratelimit import ratelimit
 from core.views.mixins import (
@@ -87,6 +88,7 @@ class ConfigFieldTemplateListView(FacilityAdminRequiredMixin, PaginatedListMixin
         params = {k: v for k, v in (("q", q), ("field_type", field_type), ("is_active", active)) if v}
         context = {
             "field_templates": field_templates,
+            **list_column_context(request, "field_templates", field_templates),
             "q": q,
             "selected_field_type": field_type,
             "selected_active": active,

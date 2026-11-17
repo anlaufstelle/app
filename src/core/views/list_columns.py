@@ -1,0 +1,122 @@
+"""Personal columns: explicit save/reset, with keyboard and no-JavaScript ordering."""
+
+from urllib.parse import urlsplit
+
+from django.contrib import messages
+from django.core.exceptions import ValidationError
+from django.db import transaction
+from django.shortcuts import redirect, render
+from django.urls import reverse
+from django.utils.translation import gettext as _
+from django.views import View
+
+from core.forms.list_columns import ListColumnsForm
+from core.models import AuditLog
+from core.services.audit import log_audit_event
+from core.services.list_columns import LIST_ROUTES, ColumnsConflictError, column_configuration, save_columns
+from core.views.mixins import AssistantOrAboveRequiredMixin
+
+
+class ListColumnsView(AssistantOrAboveRequiredMixin, View):
+    def _context(self, request, list_kind, *, columns=None, form=None):
+        config = column_configuration(request, list_kind, editor=True)
+        catalogue = config["catalogue"]
+        selected = columns if columns is not None else [item["key"] for item in config["columns"]]
+        stored = config["preference"].columns if config["preference"] else []
+        if form is None:
+            form = ListColumnsForm(
+                catalogue=catalogue,
+                stored_columns=stored,
+                initial={"columns": selected, "revision": config["revision"]},
+            )
+        query = request.POST.get("search", request.GET.get("q", "")).strip()
+        groups = {}
+        for key, item in catalogue.items():
+            if key in selected or query.casefold() not in (str(item["label"]) + str(item["group"])).casefold():
+                continue
+            groups.setdefault(item["group"], []).append(item)
+        fallback = reverse("core:" + LIST_ROUTES[list_kind])
+        back = request.GET.get("back", fallback)
+        parsed = urlsplit(back)
+        if parsed.netloc or parsed.scheme or parsed.path != fallback:
+            back = fallback
+        return {
+            "form": form,
+            "list_kind": list_kind,
+            "selected": [catalogue.get(key, {"key": key, "label": _("Nicht verfügbar")}) for key in selected],
+            "groups": groups.items(),
+            "q": query,
+            "back_url": back,
+            "draft_keys": selected,
+            "revision": config["revision"],
+            "editor_url": reverse("core:list_columns", kwargs={"list_kind": list_kind}),
+        }
+
+    def get(self, request, list_kind):
+        return render(request, "core/list_columns/edit.html", self._context(request, list_kind))
+
+    @transaction.atomic
+    def post(self, request, list_kind):
+        config = column_configuration(request, list_kind, editor=True)
+        stored = config["preference"].columns if config["preference"] else []
+        form = ListColumnsForm(request.POST, catalogue=config["catalogue"], stored_columns=stored)
+        columns = [item["key"] for item in config["columns"]]
+        status = 200
+        if form.is_valid():
+            columns = form.cleaned_data["columns"]
+            operation = request.POST.get("operation", "")
+            try:
+                if operation in ("save", "reset"):
+                    save_columns(
+                        request.current_facility,
+                        request.user,
+                        list_kind,
+                        columns,
+                        revision=form.cleaned_data["revision"],
+                        reset=operation == "reset",
+                    )
+                    log_audit_event(
+                        request,
+                        AuditLog.Action.SETTINGS_CHANGE,
+                        detail={"list": list_kind, "operation": "list_columns_" + operation, "count": len(columns)},
+                    )
+                    messages.success(
+                        request,
+                        _("Ansicht gespeichert.") if operation == "save" else _("Standardansicht wiederhergestellt."),
+                    )
+                    return redirect(self._context(request, list_kind)["back_url"])
+                if operation == "add":
+                    key = form.cleaned_data["new_column"]
+                    if not key:
+                        form.add_error("new_column", _("Wählen Sie eine Angabe."))
+                    elif key not in columns:
+                        columns.append(key)
+                elif ":" in operation:
+                    direction, index = operation.split(":", 1)
+                    if direction not in ("up", "down", "remove") or not index.isdecimal() or int(index) >= len(columns):
+                        raise ValidationError(_("Ungültige Aktion."))
+                    index = int(index)
+                    if direction == "remove":
+                        columns.pop(index)
+                    elif direction == "up" and index > 0:
+                        columns[index - 1], columns[index] = columns[index], columns[index - 1]
+                    elif direction == "down" and index + 1 < len(columns):
+                        columns[index + 1], columns[index] = columns[index], columns[index + 1]
+                elif operation != "search":
+                    raise ValidationError(_("Ungültige Aktion."))
+            except ColumnsConflictError:
+                form.add_error(None, _("Die Ansicht wurde inzwischen geändert. Laden Sie den aktuellen Stand erneut."))
+                status = 409
+            except ValidationError as exc:
+                form.add_error(None, exc)
+                status = 400
+        else:
+            status = 400
+        if form.is_valid():
+            form = ListColumnsForm(
+                catalogue=config["catalogue"],
+                stored_columns=stored,
+                initial={"columns": columns, "revision": form.cleaned_data["revision"]},
+            )
+        context = self._context(request, list_kind, columns=columns, form=form)
+        return render(request, "core/list_columns/edit.html", context, status=status)

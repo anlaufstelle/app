@@ -1,0 +1,496 @@
+"""Personal column configurations preserve read boundaries and batched output."""
+
+import pytest
+from django.core.exceptions import ValidationError
+from django.test import RequestFactory
+
+from core.models import DocumentTypeField, FieldTemplate, PersonalListColumns
+from core.services.list_columns import column_catalogue, column_configuration, list_column_context, save_columns
+
+pytestmark = pytest.mark.django_db
+
+
+def req(user, facility):
+    request = RequestFactory().get("/clients/")
+    request.user, request.current_facility = user, facility
+    return request
+
+
+def field_key(source, field, document_type=None):
+    return f"{source}:field:{field.pk}" + (f":{document_type.pk}" if document_type else "")
+
+
+def test_personal_order_is_saved_and_other_accounts_keep_defaults(facility, staff_user, lead_user):
+    save_columns(facility, staff_user, "clients", ["own:base:age", "own:base:stage"], revision=0)
+    preference = PersonalListColumns.objects.get(owner=staff_user)
+    assert preference.columns == ["own:base:age", "own:base:stage"]
+    assert column_configuration(req(staff_user, facility), "clients")["customized"]
+    assert not column_configuration(req(lead_user, facility), "clients")["customized"]
+    with pytest.raises(ValidationError):
+        save_columns(facility, staff_user, "clients", ["client__data_json"], revision=1)
+
+
+def test_only_readable_labels_appear_in_catalogue(facility, staff_user, doc_type_client_profile):
+    visible = FieldTemplate.objects.create(facility=facility, name="Sichtbar", field_type="text")
+    hidden = FieldTemplate.objects.create(
+        facility=facility, name="Verborgener Name", field_type="text", show_in_read_views=False
+    )
+    secret = FieldTemplate.objects.create(
+        facility=facility, name="Geheimer Name", field_type="text", sensitivity="high"
+    )
+    for field in (visible, hidden, secret):
+        DocumentTypeField.objects.create(document_type=doc_type_client_profile, field_template=field)
+    catalogue = column_catalogue(facility, staff_user, "clients")
+    assert field_key("own", visible) in catalogue
+    assert field_key("own", visible, doc_type_client_profile) in catalogue
+    assert "Verborgener Name" not in str(catalogue)
+    assert "Geheimer Name" not in str(catalogue)
+
+
+def test_zero_and_false_are_values_and_only_selected_values_are_decrypted(
+    facility, staff_user, client_qualified, doc_type_client_profile
+):
+    number = FieldTemplate.objects.create(facility=facility, name="Zahl", field_type="number")
+    boolean = FieldTemplate.objects.create(facility=facility, name="Antwort", field_type="boolean")
+    for field in (number, boolean):
+        DocumentTypeField.objects.create(document_type=doc_type_client_profile, field_template=field)
+    client_qualified.document_type = doc_type_client_profile
+    client_qualified.data_json = {number.slug: 0, boolean.slug: False, "diagnose": "PRIVATE UNSELECTED"}
+    client_qualified.save()
+    save_columns(facility, staff_user, "clients", [field_key("own", number), field_key("own", boolean)], revision=0)
+    context = list_column_context(req(staff_user, facility), "clients", [client_qualified])["list_columns"]
+    cells = context["rows"][0]["cells"]
+    assert str(cells[0]["value"]) == "0"
+    assert str(cells[1]["value"]) == "Nein"
+    assert "PRIVATE UNSELECTED" not in str(cells)
+    assert all(cell["state"] == "value" for cell in cells)
+
+
+def test_anonymous_contacts_never_reconstruct_person_from_case(
+    facility, staff_user, client_qualified, doc_type_contact, doc_type_client_profile
+):
+    from django.utils import timezone
+
+    from core.models import Case, Event
+
+    field = FieldTemplate.objects.create(facility=facility, name="Wohnort", field_type="text")
+    DocumentTypeField.objects.create(document_type=doc_type_client_profile, field_template=field)
+    client_qualified.document_type = doc_type_client_profile
+    client_qualified.data_json = {field.slug: "PERSON SECRET"}
+    client_qualified.save()
+    case = Case.objects.create(facility=facility, client=client_qualified, title="Fall")
+    event = Event.objects.create(
+        facility=facility,
+        document_type=doc_type_contact,
+        case=case,
+        client=None,
+        is_anonymous=True,
+        occurred_at=timezone.now(),
+    )
+    save_columns(facility, staff_user, "events", [field_key("client", field), "case:base:title"], revision=0)
+    cells = list_column_context(req(staff_user, facility), "events", [event])["list_columns"]["rows"][0]["cells"]
+    assert cells[0]["state"] == "not_applicable"
+    assert cells[1]["value"] == "Fall"
+    assert "PERSON SECRET" not in str(cells)
+
+
+def test_stale_configuration_hides_labels_and_never_decrypts(
+    facility, staff_user, client_qualified, doc_type_client_profile
+):
+    from unittest.mock import patch
+
+    field = FieldTemplate.objects.create(
+        facility=facility, name="CONFIDENTIAL LABEL", field_type="text", is_encrypted=True
+    )
+    DocumentTypeField.objects.create(document_type=doc_type_client_profile, field_template=field)
+    client_qualified.document_type = doc_type_client_profile
+    client_qualified.data_json = {field.slug: "SECRET VALUE"}
+    client_qualified.save()
+    save_columns(facility, staff_user, "clients", [field_key("own", field)], revision=0)
+    request = req(staff_user, facility)
+    config = column_configuration(request, "clients")
+    field.show_in_read_views = False
+    field.save()
+    with patch("core.services.file_vault.safe_decrypt", side_effect=AssertionError("Forbidden decryption")):
+        output = list_column_context(request, "clients", [client_qualified], configuration=config)["list_columns"]
+    assert output["columns"][0]["label"] == "Nicht verfügbar"
+    assert output["rows"][0]["cells"][0]["state"] == "unavailable"
+    assert "CONFIDENTIAL LABEL" not in str(output["columns"])
+
+
+def test_role_change_hides_direct_case_columns(facility, staff_user, assistant_user, sample_event):
+    PersonalListColumns.objects.create(
+        facility=facility, owner=assistant_user, list_kind="events", columns=["case:base:title"]
+    )
+    output = list_column_context(req(assistant_user, facility), "events", [sample_event])["list_columns"]
+    assert output["columns"][0]["kind"] == "unavailable"
+    assert output["rows"][0]["cells"][0]["state"] == "unavailable"
+
+
+def test_dynamic_output_audit_has_only_technical_metadata_and_repeats(
+    facility, staff_user, client_qualified, doc_type_client_profile
+):
+    from core.models import AuditLog
+
+    field = FieldTemplate.objects.create(facility=facility, name="Wohnort", field_type="text")
+    DocumentTypeField.objects.create(document_type=doc_type_client_profile, field_template=field)
+    client_qualified.document_type = doc_type_client_profile
+    client_qualified.data_json = {field.slug: "SECRET VALUE"}
+    client_qualified.save()
+    token = field_key("own", field)
+    save_columns(facility, staff_user, "clients", [token], revision=0)
+    for _ in range(2):
+        list_column_context(req(staff_user, facility), "clients", [client_qualified])
+    logs = AuditLog.objects.filter(action=AuditLog.Action.LIST_COLUMN_READ)
+    assert logs.count() == 2
+    assert logs.first().detail == {"list": "clients", "columns": [token], "column_sources": ["own:client"], "count": 1}
+    assert str(client_qualified.pk) not in str(logs.first().detail)
+    assert "SECRET VALUE" not in str(logs.first().detail)
+    assert not logs.first().target_id
+
+
+def test_column_query_count_does_not_grow_with_rows(facility, staff_user, doc_type_client_profile):
+    from django.db import connection
+    from django.test.utils import CaptureQueriesContext
+
+    from core.models import Client
+
+    fields = [FieldTemplate.objects.create(facility=facility, name=f"Feld {i}", field_type="number") for i in range(3)]
+    for field in fields:
+        DocumentTypeField.objects.create(document_type=doc_type_client_profile, field_template=field)
+    people = [
+        Client.objects.create(
+            facility=facility,
+            pseudonym=f"Person {i}",
+            document_type=doc_type_client_profile,
+            data_json={field.slug: i for field in fields},
+        )
+        for i in range(20)
+    ]
+    save_columns(facility, staff_user, "clients", [field_key("own", field) for field in fields], revision=0)
+    counts = []
+    for rows in [people[:1], people]:
+        with CaptureQueriesContext(connection) as captured:
+            output = list_column_context(req(staff_user, facility), "clients", rows)
+        assert len(output["list_columns"]["rows"]) == len(rows)
+        counts.append(len(captured))
+    assert counts[1] == counts[0]
+
+
+@pytest.mark.parametrize(
+    ("kind", "route", "role"),
+    [
+        ("clients", "client_list", "staff_user"),
+        ("events", "event_list", "staff_user"),
+        ("cases", "case_list", "staff_user"),
+        ("field_templates", "config_fieldtemplate_list", "admin_user"),
+    ],
+)
+def test_each_list_offers_column_configuration(client, request, kind, route, role):
+    from django.urls import reverse
+
+    client.force_login(request.getfixturevalue(role))
+    response = client.get(reverse("core:" + route))
+    assert response.status_code == 200
+    assert 'data-testid="configure-list-columns"' in response.content.decode()
+
+
+def test_editor_no_js_reorders_saves_conflicts_and_resets(client, facility, staff_user):
+    from django.urls import reverse
+
+    from core.models import AuditLog
+
+    client.force_login(staff_user)
+    url = reverse("core:list_columns", kwargs={"list_kind": "clients"})
+    keys = ["own:base:stage", "own:base:age"]
+    response = client.post(url, {"columns": keys, "revision": 0, "operation": "up:1"})
+    assert response.status_code == 200
+    assert response.context["draft_keys"] == list(reversed(keys))
+    assert not PersonalListColumns.objects.exists()
+    response = client.post(url, {"columns": list(reversed(keys)), "revision": 0, "operation": "save"})
+    assert response.status_code == 302
+    pref = PersonalListColumns.objects.get()
+    assert pref.columns == list(reversed(keys))
+    assert AuditLog.objects.filter(action=AuditLog.Action.SETTINGS_CHANGE, detail__list="clients").count() == 1
+    response = client.post(url, {"columns": keys, "revision": 0, "operation": "save"})
+    assert response.status_code == 409
+    pref.refresh_from_db()
+    assert pref.columns == list(reversed(keys))
+    response = client.post(url, {"columns": keys, "revision": 1, "operation": "reset"})
+    assert response.status_code == 302
+    assert not PersonalListColumns.objects.exists()
+
+
+def test_reference_base_values_do_not_reveal_hidden_target_type(
+    facility, staff_user, client_qualified, doc_type_contact, doc_type_client_profile
+):
+    from django.utils import timezone
+
+    from core.models import Event
+
+    DocumentTypeField.objects.filter(document_type=doc_type_client_profile).delete()
+    doc_type_client_profile.sensitivity = "high"
+    doc_type_client_profile.save()
+    client_qualified.document_type = doc_type_client_profile
+    client_qualified.save()
+    event = Event.objects.create(
+        facility=facility, document_type=doc_type_contact, client=client_qualified, occurred_at=timezone.now()
+    )
+    save_columns(facility, staff_user, "events", ["client:base:pseudonym"], revision=0)
+    output = list_column_context(req(staff_user, facility), "events", [event])["list_columns"]
+    assert output["rows"][0]["cells"][0]["state"] == "unavailable"
+    assert client_qualified.pseudonym not in str(output["rows"][0]["cells"])
+
+
+def test_vvt_names_dynamic_list_read_exception():
+    from core.services.compliance.vvt import PROCESSING_ACTIVITIES
+
+    toms = " ".join(str(tom) for entry in PROCESSING_ACTIVITIES for tom in entry["toms"])
+    assert "dynamischer Personen-/Fallspalten" in toms
+    assert "Suchaufrufe werden nicht protokolliert" in toms
+
+
+@pytest.mark.parametrize("kind,route", [("events", "event_list"), ("cases", "case_list")])
+def test_reference_encrypted_columns_use_current_values_and_only_selected_decryption(
+    client, facility, staff_user, client_qualified, doc_type_client_profile, doc_type_contact, kind, route
+):
+    from unittest.mock import patch
+
+    from django.urls import reverse
+    from django.utils import timezone
+
+    from core.models import Case, Event
+    from core.services.file_vault import safe_decrypt
+
+    selected = FieldTemplate.objects.create(
+        facility=facility, name="Aktuelle Angabe", field_type="text", is_encrypted=True
+    )
+    unselected = FieldTemplate.objects.create(facility=facility, name="Ungewählt", field_type="text", is_encrypted=True)
+    for field in (selected, unselected):
+        DocumentTypeField.objects.create(document_type=doc_type_client_profile, field_template=field)
+    client_qualified.document_type = doc_type_client_profile
+    client_qualified.data_json = {selected.slug: "AKTUELLER WERT", unselected.slug: "NICHT AUSGEBEN"}
+    client_qualified.save()
+    Case.objects.create(facility=facility, client=client_qualified, title="Fall")
+    Event.objects.create(
+        facility=facility, client=client_qualified, document_type=doc_type_contact, occurred_at=timezone.now()
+    )
+    save_columns(facility, staff_user, kind, [field_key("client", selected)], revision=0)
+    client.force_login(staff_user)
+    with patch("core.services.file_vault.safe_decrypt", wraps=safe_decrypt) as decrypt:
+        response = client.get(reverse("core:" + route))
+    assert response.status_code == 200
+    html = response.content.decode()
+    assert "AKTUELLER WERT" in html
+    assert "NICHT AUSGEBEN" not in html
+    assert "Person · aktuell" in html
+    assert decrypt.call_count == 1
+    assert 'data-testid="column-row-open"' in html
+
+
+def test_type_binding_removed_assignment_and_renamed_field_keep_identity(
+    facility, staff_user, client_qualified, doc_type_client_profile
+):
+    from core.models import DocumentType
+
+    other_type = DocumentType.objects.create(facility=facility, entity_type="client", name="Andere Art")
+    field = FieldTemplate.objects.create(facility=facility, name="Alter Name", field_type="text")
+    assignment = DocumentTypeField.objects.create(document_type=doc_type_client_profile, field_template=field)
+    DocumentTypeField.objects.create(document_type=other_type, field_template=field)
+    client_qualified.document_type = doc_type_client_profile
+    client_qualified.data_json = {field.slug: "Bestandswert"}
+    client_qualified.save()
+    keys = [field_key("own", field), field_key("own", field, other_type)]
+    save_columns(facility, staff_user, "clients", keys, revision=0)
+    field.name = "Neuer Name"
+    field.save()
+    cells = list_column_context(req(staff_user, facility), "clients", [client_qualified])["list_columns"]["rows"][0][
+        "cells"
+    ]
+    assert cells[0]["value"] == "Bestandswert"
+    assert "Neuer Name" in cells[0]["label"]
+    assert cells[1]["state"] == "not_applicable"
+    assignment.delete()
+    cells = list_column_context(req(staff_user, facility), "clients", [client_qualified])["list_columns"]["rows"][0][
+        "cells"
+    ]
+    assert cells[0]["state"] == "not_applicable"
+    assert "Bestandswert" not in str(cells)
+
+
+def test_custom_output_replaces_default_cells_and_preserves_controls(client, facility, staff_user, client_qualified):
+    from django.urls import reverse
+
+    client_qualified.processing_restricted = True
+    client_qualified.save()
+    save_columns(facility, staff_user, "clients", ["own:base:age"], revision=0)
+    client.force_login(staff_user)
+    response = client.get(reverse("core:client_list"), HTTP_HX_REQUEST="true")
+    html = response.content.decode()
+    assert response.status_code == 200
+    assert 'data-testid="custom-list-columns"' in html
+    assert 'data-testid="client-row-processing-restricted-badge"' in html
+    assert 'data-testid="row-take-offline-btn"' in html
+    assert "Letzter Kontakt</" not in html
+    assert 'data-cell-state="value"' in html
+    assert 'data-testid="column-row-open"' in html
+
+
+def test_foreign_facility_and_owner_cannot_modify_preferences(facility, other_facility, staff_user, lead_user):
+    from django.http import Http404
+
+    from core.services.list_columns import ColumnsConflictError
+
+    save_columns(facility, staff_user, "clients", ["own:base:age"], revision=0)
+    with pytest.raises(Http404):
+        save_columns(other_facility, staff_user, "clients", [], revision=1)
+    with pytest.raises(ColumnsConflictError):
+        save_columns(facility, lead_user, "clients", [], revision=1)
+    assert PersonalListColumns.objects.get().columns == ["own:base:age"]
+
+
+@pytest.mark.parametrize("kind", ["cases", "field_templates"])
+def test_restricted_editor_returns_no_catalogue(client, assistant_user, kind):
+    from django.urls import reverse
+
+    client.force_login(assistant_user)
+    url = reverse("core:list_columns", kwargs={"list_kind": kind})
+    assert client.get(url).status_code == 403
+    assert client.post(url, {"columns": [], "revision": 0, "operation": "save"}).status_code == 403
+    assert not PersonalListColumns.objects.exists()
+
+
+def test_columns_have_forced_rls_and_owner_deletion_cascades(facility, staff_user):
+    from django.db import connection
+
+    save_columns(facility, staff_user, "clients", ["own:base:age"], revision=0)
+    with connection.cursor() as cursor:
+        cursor.execute(
+            "SELECT relrowsecurity, relforcerowsecurity FROM pg_class WHERE relname = %s", ["core_personallistcolumns"]
+        )
+        assert cursor.fetchone() == (True, True)
+        cursor.execute("SELECT qual FROM pg_policies WHERE tablename = %s", ["core_personallistcolumns"])
+        policy = cursor.fetchone()[0]
+        assert "app.current_facility_id" in policy
+        assert "app.is_super_admin" in policy
+    staff_user.delete()
+    assert not PersonalListColumns.objects.exists()
+
+
+def test_column_editor_requires_csrf(facility, staff_user):
+    from django.test import Client
+    from django.urls import reverse
+
+    browser = Client(enforce_csrf_checks=True)
+    browser.force_login(staff_user)
+    url = reverse("core:list_columns", kwargs={"list_kind": "clients"})
+    assert browser.post(url, {"columns": [], "revision": 0, "operation": "save"}).status_code == 403
+    assert not PersonalListColumns.objects.exists()
+
+
+def test_file_columns_resolve_only_their_owner_and_field(
+    facility, staff_user, client_qualified, client_identified, doc_type_client_profile
+):
+    from core.models import Attachment
+    from core.services.file_vault import encrypt_field
+
+    field = FieldTemplate.objects.create(facility=facility, name="Datei", field_type="file")
+    other_field = FieldTemplate.objects.create(facility=facility, name="Andere Datei", field_type="file")
+    DocumentTypeField.objects.create(document_type=doc_type_client_profile, field_template=field)
+    files = []
+    for owner, ft, name in [
+        (client_qualified, field, "richtig.pdf"),
+        (client_identified, field, "fremd.pdf"),
+        (client_qualified, other_field, "anderes-feld.pdf"),
+    ]:
+        files.append(
+            Attachment.objects.create(
+                facility=facility,
+                client=owner,
+                field_template=ft,
+                storage_filename=name,
+                original_filename_encrypted=encrypt_field(name),
+                file_size=10,
+                mime_type="application/pdf",
+            )
+        )
+    client_qualified.document_type = doc_type_client_profile
+    client_qualified.data_json = {field.slug: {"__files__": True, "entries": [{"id": str(file.pk)} for file in files]}}
+    client_qualified.save()
+    save_columns(facility, staff_user, "clients", [field_key("own", field)], revision=0)
+    cell = list_column_context(req(staff_user, facility), "clients", [client_qualified])["list_columns"]["rows"][0][
+        "cells"
+    ][0]
+    assert cell["is_file"]
+    assert [entry["original_filename"] for entry in cell["entries"]] == ["richtig.pdf"]
+    assert str(client_qualified.pk) in cell["entries"][0]["download_url"]
+
+
+def test_query_count_is_constant_for_more_reference_rows_and_columns(
+    facility, staff_user, doc_type_client_profile, doc_type_contact
+):
+    from django.db import connection
+    from django.test.utils import CaptureQueriesContext
+    from django.utils import timezone
+
+    from core.models import Case, Client, Event
+
+    fields = [
+        FieldTemplate.objects.create(facility=facility, name=f"Angabe {i}", field_type="number") for i in range(3)
+    ]
+    for field in fields:
+        DocumentTypeField.objects.create(document_type=doc_type_client_profile, field_template=field)
+    rows = []
+    for i in range(20):
+        person = Client.objects.create(
+            facility=facility,
+            pseudonym=f"Person {i}",
+            document_type=doc_type_client_profile,
+            data_json={field.slug: i for field in fields},
+        )
+        case = Case.objects.create(facility=facility, client=person, title=f"Fall {i}")
+        rows.append(
+            Event.objects.create(
+                facility=facility, client=person, case=case, document_type=doc_type_contact, occurred_at=timezone.now()
+            )
+        )
+    counts = []
+    for revision, (selected, page) in enumerate([(fields[:1], rows[:1]), (fields, rows)]):
+        save_columns(
+            facility,
+            staff_user,
+            "events",
+            [field_key("client", field) for field in selected] + ["case:base:title"],
+            revision=revision,
+        )
+        with CaptureQueriesContext(connection) as captured:
+            context = list_column_context(req(staff_user, facility), "events", page)
+        assert len(context["list_columns"]["rows"]) == len(page)
+        counts.append(len(captured))
+    assert counts[1] == counts[0]
+
+
+def test_field_template_custom_usage_hides_unreadable_type_names(client, facility, admin_user):
+    from django.urls import reverse
+
+    from core.models import DocumentType
+
+    field = FieldTemplate.objects.create(
+        facility=facility, name="Verwendungstest", field_type="text", sensitivity="normal"
+    )
+    for i in range(6):
+        doc = DocumentType.objects.create(facility=facility, entity_type="client", name=f"Sichtbar {i}")
+        DocumentTypeField.objects.create(document_type=doc, field_template=field)
+    hidden = DocumentType.objects.create(
+        facility=facility, entity_type="client", name="VERBORGENE ART", sensitivity="unknown"
+    )
+    DocumentTypeField.objects.create(document_type=hidden, field_template=field)
+    save_columns(facility, admin_user, "field_templates", ["own:base:used_in", "own:base:usage"], revision=0)
+    client.force_login(admin_user)
+    response = client.get(reverse("core:config_fieldtemplate_list"))
+    assert response.status_code == 200
+    html = response.content.decode()
+    assert "VERBORGENE ART" not in html
+    assert "weitere 1" in html
+    assert "6 Typen" in html
+    assert "0 Anhänge" in html

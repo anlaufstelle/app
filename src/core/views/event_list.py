@@ -16,6 +16,7 @@ from core.services.events.list_filters import (
     resolve_event_list_filters,
 )
 from core.services.field_filters import field_filter_controls, filterable_fields
+from core.services.list_columns import column_configuration, list_column_context
 from core.services.system.bans import can_filter_active_bans
 from core.views.mixins import AssistantOrAboveRequiredMixin, HTMXPartialMixin, PaginatedListMixin
 
@@ -32,6 +33,7 @@ class EventListView(AssistantOrAboveRequiredMixin, PaginatedListMixin, HTMXParti
 
     def get(self, request):
         facility = request.current_facility
+        column_config = column_configuration(request, "events")
         options = {key: list(values) for key, values in event_list_options(facility, request.user).items()}
         filters = resolve_event_list_filters(request.GET, facility, request.user, options=options)
         document_type = next(
@@ -40,15 +42,19 @@ class EventListView(AssistantOrAboveRequiredMixin, PaginatedListMixin, HTMXParti
         fields = filterable_fields(document_type, request.user)
         queryset = event_list_queryset(facility, request.user, filters, options=options).select_related(None).only("id")
         events = self.paginate(queryset, request)
-        events.object_list = event_list_page_contents(facility, request.user, events.object_list)
+        if not column_config["customized"]:
+            events.object_list = event_list_page_contents(facility, request.user, events.object_list)
         base_url = reverse("core:event_list")
         active_filters = event_list_active_filters(filters, options, base_url=base_url, fields=fields)
         period_segments, period_extra = event_list_period_segments(filters, base_url=base_url)
         return self.render_htmx_or_full(
             {
                 **options,
+                **list_column_context(request, "events", events, configuration=column_config),
                 "events": events,
-                "day_groups": event_list_day_groups(queryset, events.object_list),
+                "day_groups": event_list_day_groups(queryset, events.object_list)
+                if not column_config["customized"]
+                else [],
                 "filters": filters,
                 "show_cases": request.user.is_staff_or_above,
                 "pagination_params": urlencode(event_list_url_params(filters), doseq=True),

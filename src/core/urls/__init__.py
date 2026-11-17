@@ -12,6 +12,7 @@ from django.urls import include, path
 from django.views.generic import RedirectView
 
 from core.views.account import AccountProfileView
+from core.views.list_columns import ListColumnsView
 from core.views.attachments import (
     AttachmentDownloadView,
     AttachmentListView,
@@ -171,6 +172,7 @@ from core.views.zeitstrom import (
 app_name = "core"
 
 urlpatterns = [
+    path("list-columns/<str:list_kind>/", ListColumnsView.as_view(), name="list_columns"),
     path("saved-filters/", include("core.urls._saved_filters")),
     path("free-text-review/", FreeTextReviewListView.as_view(), name="free_text_review_list"),
     path(

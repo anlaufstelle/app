@@ -1,0 +1,515 @@
+"""Fixed column catalogues and page-batched, role-checked list output."""
+
+from collections import defaultdict
+from urllib.parse import urlencode
+
+from django.core.exceptions import PermissionDenied, ValidationError
+from django.db import IntegrityError, transaction
+from django.db.models import Count, OuterRef, Q, Subquery
+from django.db.models.fields.json import KeyTransform
+from django.db.models.functions import JSONObject
+from django.http import Http404
+from django.urls import reverse
+from django.utils import formats, timezone
+from django.utils.translation import gettext as _
+from django.utils.translation import gettext_lazy as _lazy
+from django.utils.translation import ngettext
+
+from core.models import Attachment, AuditLog, Client, DocumentTypeField, FieldTemplate, PersonalListColumns
+from core.packages.catalog import translate_standard_field_label
+from core.services.audit import log_audit_event
+from core.services.case import cases_with_live_client
+from core.services.compliance import user_can_see_document_type, user_can_see_field
+from core.services.dynamic_data import _display_entry
+from core.services.events.feed import events_for_feed_read
+
+LIST_ROUTES = {
+    "clients": "client_list",
+    "events": "event_list",
+    "cases": "case_list",
+    "field_templates": "config_fieldtemplate_list",
+}
+ENTITY = {"clients": "client", "events": "event", "cases": "case", "field_templates": "field_template"}
+BASE_FIELDS = {
+    "client": [
+        ("pseudonym", _lazy("Pseudonym")),
+        ("stage", _lazy("Stufe")),
+        ("age", _lazy("Alter")),
+        ("document_type", _lazy("Dokumentationstyp")),
+        ("last_contact", _lazy("Letzter sichtbarer Kontakt")),
+        ("created_at", _lazy("Erstellt")),
+    ],
+    "event": [
+        ("occurred_at", _lazy("Zeitpunkt")),
+        ("document_type", _lazy("Dokumentationstyp")),
+        ("is_anonymous", _lazy("Anonym")),
+        ("created_by", _lazy("Erfasst von")),
+    ],
+    "case": [
+        ("title", _lazy("Titel")),
+        ("status", _lazy("Status")),
+        ("document_type", _lazy("Dokumentationstyp")),
+        ("lead_user", _lazy("Fallverantwortlich")),
+        ("created_at", _lazy("Erstellt")),
+    ],
+    "field_template": [
+        ("name", _lazy("Name")),
+        ("slug", _lazy("Slug")),
+        ("field_type", _lazy("Typ")),
+        ("sensitivity", _lazy("Stufe")),
+        ("usage", _lazy("Verwendung")),
+        ("used_in", _lazy("Verwendet in")),
+        ("is_active", _lazy("Status")),
+        ("show_in_read_views", _lazy("In Leseansichten")),
+        ("is_searchable", _lazy("In der Suche")),
+        ("is_filterable", _lazy("Filterbar")),
+    ],
+}
+DEFAULT_KEYS = {
+    "clients": ["own:base:pseudonym", "own:base:stage", "own:base:age", "own:base:last_contact"],
+    "events": [
+        "own:base:occurred_at",
+        "own:base:document_type",
+        "client:base:pseudonym",
+        "case:base:title",
+        "own:base:created_by",
+    ],
+    "cases": [
+        "own:base:title",
+        "client:base:pseudonym",
+        "own:base:status",
+        "own:base:lead_user",
+        "own:base:created_at",
+    ],
+    "field_templates": [
+        "own:base:name",
+        "own:base:slug",
+        "own:base:field_type",
+        "own:base:sensitivity",
+        "own:base:usage",
+        "own:base:is_active",
+    ],
+}
+
+
+class ColumnsConflictError(Exception):
+    """A newer preference must not be overwritten by an old editor."""
+
+
+def _access(facility, user, kind):
+    if kind not in LIST_ROUTES or not facility or user.facility_id != facility.pk:
+        raise Http404
+    if (
+        not user.is_assistant_or_above
+        or kind == "cases"
+        and not user.is_staff_or_above
+        or kind == "field_templates"
+        and not user.is_facility_admin
+    ):
+        raise PermissionDenied
+
+
+def _sources(kind, user):
+    sources = {"own": ENTITY[kind]}
+    if kind in ("events", "cases"):
+        sources["client"] = "client"
+    if kind == "events" and user.is_staff_or_above:
+        sources["case"] = "case"
+    return sources
+
+
+def _source_label(source):
+    return {"own": _("Eigene Angaben"), "client": _("Person · aktuell"), "case": _("Fall · aktuell")}[source]
+
+
+def column_catalogue(facility, user, kind):
+    _access(facility, user, kind)
+    sources = _sources(kind, user)
+    catalogue = {}
+    for source, entity in sources.items():
+        for key, label in BASE_FIELDS[entity]:
+            if source != "own" and key in ("lead_user", "last_contact"):
+                continue
+            token = f"{source}:base:{key}"
+            title = label if source == "own" else f"{_source_label(source)} · {label}"
+            catalogue[token] = {
+                "key": token,
+                "source": source,
+                "entity": entity,
+                "kind": "base",
+                "base": key,
+                "label": title,
+                "group": _source_label(source),
+                "current": source != "own",
+            }
+    if kind == "field_templates":
+        return catalogue
+    assignments = (
+        DocumentTypeField.objects.filter(
+            document_type__facility=facility,
+            field_template__facility=facility,
+            document_type__entity_type__in=set(sources.values()),
+            field_template__show_in_read_views=True,
+        )
+        .select_related("document_type", "field_template", "field_group")
+        .order_by("document_type__name", "sort_order")
+    )
+    for assignment in assignments:
+        doc, field = assignment.document_type, assignment.field_template
+        if not user_can_see_document_type(user, doc) or not user_can_see_field(
+            user, doc.sensitivity, field.sensitivity
+        ):
+            continue
+        for source, entity in sources.items():
+            if entity != doc.entity_type:
+                continue
+            label = translate_standard_field_label(field.name)
+            for bound in (False, True):
+                token = f"{source}:field:{field.pk}" + (f":{doc.pk}" if bound else "")
+                title = f"{_source_label(source)} · " + (f"{doc.name} · " if bound else "") + str(label)
+                group = (
+                    f"{_source_label(source)} · {doc.name}"
+                    if bound
+                    else f"{_source_label(source)} · {_('Alle passenden Typen')}"
+                )
+                if bound and assignment.field_group:
+                    group += f" · {assignment.field_group.name}"
+                catalogue[token] = {
+                    "key": token,
+                    "source": source,
+                    "entity": entity,
+                    "kind": "field",
+                    "field": field,
+                    "type_id": doc.pk if bound else None,
+                    "label": title,
+                    "group": group,
+                    "current": source != "own",
+                }
+    return catalogue
+
+
+def _preference(facility, user, kind):
+    _access(facility, user, kind)
+    return PersonalListColumns.objects.for_facility(facility).filter(owner=user, list_kind=kind)
+
+
+def save_columns(facility, user, kind, columns, *, revision, reset=False):
+    preferences = _preference(facility, user, kind)
+    catalogue = column_catalogue(facility, user, kind)
+    if (
+        not isinstance(columns, list)
+        or any(not isinstance(key, str) for key in columns)
+        or len(set(columns)) != len(columns)
+    ):
+        raise ValidationError(_("Ungültige Spaltenauswahl."))
+    try:
+        with transaction.atomic():
+            current = preferences.select_for_update().first()
+            if (current.revision if current else 0) != revision:
+                raise ColumnsConflictError
+            allowed = set(catalogue) | set(current.columns if current else [])
+            if any(key not in allowed for key in columns):
+                raise ValidationError(_("Eine gewählte Angabe ist nicht verfügbar."))
+            if reset:
+                if current:
+                    current.delete()
+                return None
+            if current is None:
+                current = PersonalListColumns(facility=facility, owner=user, list_kind=kind)
+            else:
+                current.revision += 1
+            current.columns = columns
+            current.save()
+            return current
+    except IntegrityError as exc:
+        raise ColumnsConflictError from exc
+
+
+def column_configuration(request, kind, *, editor=False):
+    facility, user = request.current_facility, request.user
+    preference = _preference(facility, user, kind).first()
+    catalogue = column_catalogue(facility, user, kind) if preference or editor else {}
+    keys = preference.columns if preference else [key for key in DEFAULT_KEYS[kind] if key in catalogue]
+    columns = [catalogue.get(key, {"key": key, "kind": "unavailable", "label": _("Nicht verfügbar")}) for key in keys]
+    return {
+        "customized": preference is not None,
+        "columns": columns,
+        "catalogue": catalogue,
+        "preference": preference,
+        "revision": preference.revision if preference else 0,
+        "configure_url": reverse("core:list_columns", kwargs={"list_kind": kind})
+        + "?"
+        + urlencode({"back": request.get_full_path()}),
+    }
+
+
+def _load_source(facility, user, entity, ids, columns):
+    if entity == "event":
+        queryset = events_for_feed_read(facility, user)
+        related = ["document_type", "created_by"]
+    elif entity == "case":
+        queryset = cases_with_live_client().for_facility(facility)
+        related = ["document_type", "lead_user"]
+    elif entity == "client":
+        queryset = Client.objects.for_facility(facility).filter(is_deleted=False, is_active=True)
+        related = ["document_type"]
+    else:
+        queryset = FieldTemplate.objects.for_facility(facility).annotate(
+            _attachment_count=Count("attachments", filter=Q(attachments__facility=facility), distinct=True)
+        )
+        related = []
+    queryset = queryset.filter(pk__in=ids)
+    if related:
+        queryset = queryset.select_related(*related)
+    if entity != "field_template":
+        queryset = queryset.defer("data_json")
+        fields = {
+            column["field"].slug: KeyTransform(column["field"].slug, "data_json")
+            for column in columns
+            if column["kind"] == "field"
+        }
+        if fields:
+            queryset = queryset.annotate(_column_values=JSONObject(**fields))
+    if entity == "client" and any(column.get("base") == "last_contact" for column in columns):
+        contacts = events_for_feed_read(facility, user).filter(client_id=OuterRef("pk")).order_by("-occurred_at")
+        queryset = queryset.annotate(last_contact=Subquery(contacts.values("occurred_at")[:1]))
+    return {item.pk: item for item in queryset}
+
+
+def _empty(state):
+    return {
+        "state": state,
+        "value": {
+            "missing": _("Nicht angegeben"),
+            "not_applicable": _("Nicht zutreffend"),
+            "unavailable": _("Nicht verfügbar"),
+            "restricted": _("Eingeschränkt"),
+        }[state],
+    }
+
+
+def _base_cell(target, column, user, usage):
+    key = column["base"]
+    if key == "document_type":
+        if target.document_type is None:
+            return _empty("missing")
+        if not user_can_see_document_type(user, target.document_type):
+            return _empty("unavailable")
+        value = target.document_type.name
+    elif key in ("stage", "age", "status", "field_type"):
+        method = {
+            "stage": "get_contact_stage_display",
+            "age": "get_age_cluster_display",
+            "status": "get_status_display",
+            "field_type": "get_field_type_display",
+        }[key]
+        value = getattr(target, method)()
+    elif key in ("created_at", "occurred_at", "last_contact"):
+        value = getattr(target, key, None)
+        if value is not None:
+            value = formats.date_format(timezone.localtime(value), "DATETIME_FORMAT")
+    elif key in ("created_by", "lead_user"):
+        value = getattr(target, key)
+        if value and value.facility_id != target.facility_id:
+            return _empty("unavailable")
+        value = str(value) if value else None
+    elif key in ("is_anonymous", "show_in_read_views", "is_searchable", "is_filterable"):
+        value = _("Ja") if getattr(target, key) else _("Nein")
+    elif key == "is_active":
+        value = _("Aktiv") if target.is_active else _("Inaktiv")
+    elif key == "sensitivity":
+        value = target.get_sensitivity_display() if target.sensitivity else _("wie Typ")
+    elif key in ("used_in", "usage"):
+        names = usage.get(target.pk, [])
+        value = (
+            ", ".join(names[:5])
+            if key == "used_in"
+            else (
+                ngettext("%(count)s Typ", "%(count)s Typen", len(names)) % {"count": len(names)}
+                + " · "
+                + ngettext("%(count)s Anhang", "%(count)s Anhänge", target._attachment_count)
+                % {"count": target._attachment_count}
+            )
+        )
+        if key == "used_in" and len(names) > 5:
+            value += _(" · weitere %(count)s") % {"count": len(names) - 5}
+    else:
+        value = getattr(target, key)
+    if value is None or value == "" or value == []:
+        return _empty("missing")
+    return {"state": "value", "value": value}
+
+
+def list_column_context(request, kind, page_rows, *, configuration=None):
+    config = configuration if configuration is not None else column_configuration(request, kind)
+    result = {"list_columns": {"customized": config["customized"], "configure_url": config["configure_url"]}}
+    if not config["customized"]:
+        return result
+    facility, user = request.current_facility, request.user
+    _access(facility, user, kind)
+    originals = list(page_rows)
+    fresh = column_catalogue(facility, user, kind)
+    columns = [
+        fresh.get(column["key"], {"key": column["key"], "kind": "unavailable", "label": _("Nicht verfügbar")})
+        for column in config["columns"]
+    ]
+    sources = _sources(kind, user)
+    own = _load_source(
+        facility, user, ENTITY[kind], [item.pk for item in originals], [c for c in columns if c.get("source") == "own"]
+    )
+    loaded = {"own": own}
+    for source in ("client", "case"):
+        selected = [column for column in columns if column.get("source") == source]
+        if source not in sources or not selected:
+            continue
+        ids = {
+            getattr(item, source + "_id")
+            for item in own.values()
+            if not (kind == "events" and source == "client" and item.is_anonymous)
+        } - {None}
+        loaded[source] = _load_source(facility, user, sources[source], ids, selected)
+    field_ids = {column["field"].pk for column in columns if column["kind"] == "field"}
+    assignments = {
+        (item.document_type_id, item.field_template_id): item.field_template
+        for item in DocumentTypeField.objects.filter(
+            document_type__facility=facility, field_template__facility=facility, field_template_id__in=field_ids
+        ).select_related("field_template")
+    }
+    file_fields = {
+        column["field"].pk for column in columns if column["kind"] == "field" and column["field"].field_type == "file"
+    }
+    attachment_indexes = defaultdict(dict)
+    if file_fields:
+        condition = Q(pk__in=[])
+        for source, targets in loaded.items():
+            condition |= Q(**{sources[source] + "_id__in": targets})
+        for attachment in Attachment.objects.for_facility(facility).filter(
+            condition, field_template_id__in=file_fields
+        ):
+            attachment_indexes[(attachment.owner_type, attachment.owner_id, attachment.field_template_id)][
+                attachment.pk
+            ] = attachment
+    usage = defaultdict(list)
+    if kind == "field_templates":
+        for assignment in DocumentTypeField.objects.filter(
+            document_type__facility=facility, field_template_id__in=own
+        ).select_related("document_type"):
+            if user_can_see_document_type(user, assignment.document_type):
+                usage[assignment.field_template_id].append(assignment.document_type.name)
+    rows, audited_columns, audited_sources, audited_records = [], set(), set(), set()
+    for original in originals:
+        item = own.get(original.pk)
+        if item is None:
+            continue
+        cells = []
+        for column in columns:
+            if column["kind"] == "unavailable":
+                cells.append({**_empty("unavailable"), "label": column["label"]})
+                continue
+            source = column["source"]
+            target_id = item.pk if source == "own" else getattr(item, source + "_id", None)
+            if kind == "events" and source == "client" and item.is_anonymous:
+                target_id = None
+            target = loaded.get(source, {}).get(target_id)
+            if target_id is None:
+                cell = _empty("not_applicable")
+            elif (
+                target is None
+                or source != "own"
+                and target.document_type
+                and not user_can_see_document_type(user, target.document_type)
+            ):
+                cell = _empty("unavailable")
+            elif column["kind"] == "base":
+                cell = _base_cell(target, column, user, usage)
+            else:
+                cell = _field_cell(target, column, user, assignments, attachment_indexes)
+                if column["entity"] in ("client", "case") and cell["state"] == "value":
+                    audited_columns.add(column["key"])
+                    audited_sources.add(source + ":" + column["entity"])
+                    audited_records.add((column["entity"], target.pk))
+            cell["label"] = column["label"]
+            cells.append(cell)
+        rows.append(
+            {
+                "object": item,
+                "pk": item.pk,
+                "cells": cells,
+                "navigation_label": (
+                    item.pseudonym
+                    if kind == "clients"
+                    else item.title
+                    if kind == "cases"
+                    else item.name
+                    if kind == "field_templates"
+                    else _("Kontakt vom %(time)s")
+                    % {"time": formats.date_format(timezone.localtime(item.occurred_at), "DATETIME_FORMAT")}
+                ),
+                "url": reverse(
+                    "core:"
+                    + {
+                        "clients": "client_detail",
+                        "events": "event_detail",
+                        "cases": "case_detail",
+                        "field_templates": "config_fieldtemplate_update",
+                    }[kind],
+                    args=[item.pk],
+                ),
+            }
+        )
+    if audited_columns:
+        log_audit_event(
+            request,
+            AuditLog.Action.LIST_COLUMN_READ,
+            detail={
+                "list": kind,
+                "columns": sorted(audited_columns),
+                "column_sources": sorted(audited_sources),
+                "count": len(audited_records),
+            },
+        )
+    result["list_columns"].update(
+        kind=kind,
+        columns=columns,
+        rows=rows,
+        title={
+            "clients": _("Personen"),
+            "events": _("Kontakte"),
+            "cases": _("Fälle"),
+            "field_templates": _("Feldvorlagen"),
+        }[kind],
+    )
+    return result
+
+
+def _field_cell(target, column, user, assignments, attachments):
+    doc = target.document_type
+    if doc is None or column["type_id"] and column["type_id"] != doc.pk:
+        return _empty("not_applicable")
+    if not user_can_see_document_type(user, doc):
+        return _empty("unavailable")
+    field = assignments.get((doc.pk, column["field"].pk))
+    if field is None:
+        return _empty("not_applicable")
+    if not field.show_in_read_views:
+        return _empty("unavailable")
+    if not user_can_see_field(user, doc.sensitivity, field.sensitivity):
+        return _empty("restricted")
+    value = getattr(target, "_column_values", {}).get(field.slug)
+    if value is None or value == "" or value == []:
+        return _empty("missing")
+    index = attachments[(column["entity"], target.pk, field.pk)]
+    entry = _display_entry(
+        column["label"],
+        value,
+        field_sensitivity=field.sensitivity,
+        is_encrypted=field.is_encrypted,
+        ft=field,
+        user=user,
+        doc_sensitivity=doc.sensitivity,
+        attachments_by_pk=index,
+        predecessor_index={att.superseded_by_id: att for att in index.values() if att.superseded_by_id},
+    )
+    if entry is None:
+        return _empty("unavailable")
+    return {**entry, "state": "restricted" if entry.get("restricted") else "value"}
