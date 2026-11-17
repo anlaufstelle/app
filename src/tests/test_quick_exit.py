@@ -203,7 +203,8 @@ class TestAngemeldeteSeiten:
         skiplink = body.index('href="#main-content"')
         knopf = body.index('id="quick-exit-button"')
         navigation = body.index("<nav")
-        assert skiplink < knopf < navigation
+        search = body.index('data-testid="header-search"')
+        assert skiplink < knopf < search < navigation
         assert "tabindex" not in body[knopf : knopf + 400]
 
 
@@ -365,14 +366,17 @@ class TestCompactButtonPlacement:
     the precached offline shell) must carry the same compact button.
     """
 
-    def test_no_opaque_bar_above_the_content(self, shell_html):
+    def test_header_search_has_its_own_row_and_offline_button_stays_compact(self, shell_html):
         context = _parse_button_context(shell_html)
-        for ancestor in context.ancestors:
-            assert "bg-canvas" not in _classes(ancestor), "the quick-exit wrapper must not be opaque"
         bar = next(a for a in context.ancestors if a.get("id") == "quick-exit-bar")
         bar_classes = _classes(bar)
-        assert "h-0" in bar_classes, "the bar must take no height of its own"
-        assert not any(c.startswith(("min-h-", "py-", "pt-", "pb-")) for c in bar_classes)
+        if 'data-testid="header-search"' in shell_html:
+            assert {"flex", "items-center", "bg-canvas", "py-2"} <= bar_classes
+            assert "h-0" not in bar_classes
+        else:
+            assert all("bg-canvas" not in _classes(ancestor) for ancestor in context.ancestors)
+            assert "h-0" in bar_classes, "the offline button keeps its compact wrapper"
+            assert not any(c.startswith(("min-h-", "py-", "pt-", "pb-")) for c in bar_classes)
 
     def test_button_is_the_first_focusable_after_the_skip_link(self, shell_html):
         context = _parse_button_context(shell_html)
@@ -410,4 +414,5 @@ class TestCompactButtonPlacement:
         assert _button_markup(online) == _button_markup(offline)
         online_bar = next(a for a in _parse_button_context(online).ancestors if a.get("id") == "quick-exit-bar")
         offline_bar = next(a for a in _parse_button_context(offline).ancestors if a.get("id") == "quick-exit-bar")
-        assert _classes(online_bar) == _classes(offline_bar)
+        assert "py-2" in _classes(online_bar) and "h-0" not in _classes(online_bar)
+        assert "h-0" in _classes(offline_bar) and "py-2" not in _classes(offline_bar)

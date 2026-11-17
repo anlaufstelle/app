@@ -109,7 +109,7 @@ class TestOverflowMenuState:
 
 @pytest.mark.django_db
 class TestNavigationDisclosureState:
-    """A11Y-028/029 — „Neu erstellen", mobiles „Mehr" und der Such-Overlay."""
+    """A11Y-028/029 — create, mobile More, and the persistent header search."""
 
     def test_sidebar_create_button(self, client, staff_user):
         html = _html(client, staff_user, reverse("core:zeitstrom"))
@@ -138,13 +138,13 @@ class TestNavigationDisclosureState:
         assert 'aria-controls="mobile-more-items"' in tag
         assert _id_count(html, "mobile-more-items") == 1
 
-    def test_mobile_search_trigger(self, client, staff_user):
+    def test_header_search_controls_its_results(self, client, staff_user):
         html = _html(client, staff_user, reverse("core:zeitstrom"))
-        tag = _tag_with(html, 'data-testid="mobile-nav-search"')
-
-        assert ':aria-expanded="ariaSearchExpanded"' in tag
-        assert 'aria-controls="mobile-search-overlay"' in tag
-        assert _id_count(html, "mobile-search-overlay") == 1
+        tag = _tag_with(html, 'data-testid="global-search-input"')
+        assert ':aria-expanded="ariaExpanded"' in tag
+        assert 'aria-controls="global-search-results"' in tag
+        assert _id_count(html, "global-search-results") == 1
+        assert "mobile-nav-search" not in html
 
     def test_escape_closes_both_menus(self, client, staff_user):
         html = _html(client, staff_user, reverse("core:zeitstrom"))

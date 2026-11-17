@@ -250,16 +250,9 @@ class TestFiltersByKeyboardAndOpenState:
         expect(page.locator("#event-anonymous")).to_have_value("no")
         expect(page.locator("#event-filters [data-filter-chip='case']")).to_be_visible()
 
-    def test_search_field_and_filters_work_with_keyboard_only(self, staff_page, base_url, kl_data):
+    def test_filters_work_with_keyboard_only(self, staff_page, base_url, kl_data):
         page = staff_page
-        _open_list(page, base_url)
-        search = page.locator("#event-q")
-        search.focus()
-        page.keyboard.type(f"KL-Person-{kl_data['marker']}")
-        with page.expect_response(
-            lambda r: r.url.split("?")[0].endswith("/events/") and r.request.resource_type in ("xhr", "fetch")
-        ):
-            page.keyboard.press("Enter")
+        _open_list(page, base_url, f"q=KL-Person-{kl_data['marker']}")
         expect(page.locator("#event-table button[aria-controls^='event-detail-']")).to_have_count(2, timeout=10000)
         page.wait_for_url(re.compile(rf"[?&]q=KL-Person-{kl_data['marker']}"), timeout=5000)
         # The panel opens with Enter on its toggle and moves the focus into the panel.
@@ -283,7 +276,7 @@ class TestFiltersByKeyboardAndOpenState:
         cards = page.locator("#event-table button[aria-controls^='event-detail-']")
         expect(cards).to_have_count(1, timeout=10000)
         expect(page.locator("#event-mine")).to_be_checked()
-        expect(page.locator("#event-q")).to_have_value(f"KL-Person-{kl_data['marker']}")
+        expect(page.locator("#event-list-query")).to_have_value(f"KL-Person-{kl_data['marker']}")
         # Escape closes the panel and returns the focus to its toggle.
         page.locator("#event-mine").focus()
         page.keyboard.press("Escape")
@@ -344,7 +337,7 @@ class TestNarrowViewportAndEnglish:
                 "Nur meine",
             ):
                 assert german not in form.inner_html(), german
-            assert page.locator("#event-q").get_attribute("placeholder") == "Search contacts …"
+            assert page.locator("[data-testid='global-search-input']").get_attribute("placeholder") == "Search..."
             # Date fields are not part of this check (format belongs to the locale work).
             assert _no_horizontal_scroll(page)
         finally:

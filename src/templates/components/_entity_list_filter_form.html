@@ -4,6 +4,10 @@
     hx-get="{{ field_filter_context.list_url }}" hx-target="#{{ field_filter_context.entity_type }}-table" hx-push-url="true" hx-indicator="#{{ field_filter_context.entity_type }}-table-spinner"
     hx-swap="innerHTML settle:0" hx-sync="this:replace" {% if field_filter_context.entity_type == "client" %}data-filter-persist{% endif %} {% if filter_form_oob %}hx-swap-oob="outerHTML"{% endif %}{% endblock %}
 {% block filter_search %}
+{% if field_filter_context.entity_type == "client" %}
+<input id="client-list-query" type="hidden" name="q" value="{{ q }}" data-filter-persist-exclude>
+{% include "components/_htmx_spinner.html" with spinner_id=field_filter_context.spinner_id %}
+{% else %}
 <div class="relative flex-1 min-w-0 basis-40">
     <label for="{{ field_filter_context.entity_type }}-q" class="sr-only">{% trans 'Suchbegriff' %}</label>
     <input id="{{ field_filter_context.entity_type }}-q" type="search" name="q" data-filter-persist-exclude value="{{ q }}" placeholder="{{ field_filter_context.q_placeholder }}"
@@ -14,6 +18,7 @@
     {% if q %}<button type="button" data-filter-clear="{{ field_filter_context.entity_type }}-q" aria-label="{% trans 'Suchbegriff löschen' %}" class="absolute right-9 top-0 min-h-[44px] min-w-[44px] text-ink-muted hover:text-ink cursor-pointer focus-visible:outline-2 focus-visible:outline-accent"><span aria-hidden="true">×</span></button>{% endif %}
     {% include "components/_htmx_spinner.html" with spinner_id=field_filter_context.spinner_id position_class="absolute right-2.5 top-1/2 -translate-y-1/2" %}
 </div>
+{% endif %}
 {% endblock %}
 {% block filter_segment %}
 {% include "components/_saved_list_filter_selection.html" %}

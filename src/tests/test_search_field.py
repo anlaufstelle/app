@@ -1,20 +1,8 @@
-"""Das gemeinsame Suchfeld-Partial und der Enter-Weg (Refs #1803, Konzept §3.2/§3.3).
+"""The shared search lives once in the sticky header on desktop and mobile.
 
-Vorher lag das Markup dreifach im Baum — Sidebar, mobiles Overlay und die
-Ergebnisseite ``/search/`` — und driftete genau so, wie dreifach gepflegtes
-Markup driftet: nur ``/search/`` hatte einen Lade-Spinner, nur das
-Desktop-Dropdown ein ``aria-controls``, und **kein einziges** Feld war in einem
-``<form>``. Die Tastatur erreichte die Vollseite damit nie; der einzige Weg
-dorthin war ein Mausklick auf die Dropdown-Fußzeile.
-
-Die Tests halten deshalb nicht drei Templates einzeln fest, sondern **den
-Kontrakt, den alle drei teilen**: Formular-Wrapper mit ``/search/`` als Ziel,
-htmx-Live-Trigger auf ``input`` (nicht ``keyup``), 400 ms Debounce, Spinner,
-``aria-controls`` auf das jeweilige Ergebnisziel.
-
-Der ``input``-Trigger ist die Entkopplung: Enter ändert den Feldwert nicht,
-feuert also kein ``input``-Event — der Tastendruck erzeugt genau eine
-Navigation und keinen parallelen HTMX-Request.
+The search page uses that same header position with direct full-result updates.
+Enter keeps the native GET fallback; role gates, focus order and result targets
+remain part of the search contract.
 """
 
 from __future__ import annotations
@@ -30,8 +18,8 @@ from django.urls import reverse
 TEMPLATES = Path(__file__).resolve().parents[1] / "templates"
 PARTIAL = "partials/_search_field.html"
 
-# Die drei Flaechen, an ihrem Formular-``data-testid`` erkennbar.
-FIELD_TESTIDS = ("search-field-desktop", "search-field-mobile", "search-field-page")
+# The header has a dropdown variant and a full-results page variant.
+FIELD_TESTIDS = ("search-field-header", "search-field-page")
 
 
 def _tag(content: str, needle: str, tag_name: str = "form") -> str:
@@ -55,7 +43,7 @@ def _field_input(content: str, testid: str) -> str:
 
 @pytest.fixture
 def layout(client, staff_user):
-    """Irgendeine Seite mit vollem Layout — sie traegt beide Navigationen."""
+    """Full layout with the single persistent header search."""
     client.force_login(staff_user)
     return client.get(reverse("core:client_list")).content.decode()
 
@@ -66,25 +54,30 @@ def search_page(client, staff_user):
     return client.get(reverse("core:search")).content.decode()
 
 
-class TestOneSourceForThreeFields:
-    def test_both_navigations_include_the_shared_partial(self):
-        """Paritaet strukturell erzwungen statt per Review nachgehalten."""
-        for nav in ("partials/_navigation_desktop.html", "partials/_navigation_mobile.html"):
-            source = (TEMPLATES / nav).read_text()
-            assert PARTIAL in source, f"{nav} rendert das Suchfeld nicht aus {PARTIAL}"
+class TestOneHeaderSearch:
+    def test_base_layout_includes_the_shared_partial(self):
+        assert PARTIAL in (TEMPLATES / "base.html").read_text()
+        for path in ("partials/_navigation_desktop.html", "partials/_navigation_mobile.html", "core/search/index.html"):
+            assert PARTIAL not in (TEMPLATES / path).read_text()
 
-    def test_the_search_page_uses_the_same_partial(self):
-        source = (TEMPLATES / "core/search/index.html").read_text()
-        assert PARTIAL in source
+    @pytest.mark.django_db
+    @pytest.mark.parametrize("route", ["core:client_list", "core:event_list", "core:search", "core:case_list"])
+    def test_each_page_has_exactly_one_global_search(self, client, staff_user, route):
+        client.force_login(staff_user)
+        content = client.get(reverse(route)).content.decode()
+        assert content.count('role="search"') == 1
+        assert content.count('data-testid="header-search"') == 1
+        assert "mobile-search-overlay" not in content
+        assert "search-field-desktop" not in content
+        assert "search-field-mobile" not in content
 
 
 @pytest.mark.django_db
 class TestEnterReachesTheFullSearch:
     """Der zweite Weg hinein — bisher gab es nur den Mausklick."""
 
-    @pytest.mark.parametrize("testid", ["search-field-desktop", "search-field-mobile"])
-    def test_navigation_field_is_a_form_targeting_the_full_search(self, layout, testid):
-        form = _field_form(layout, testid)
+    def test_navigation_field_is_a_form_targeting_the_full_search(self, layout):
+        form = _field_form(layout, "search-field-header")
 
         assert f'action="{reverse("core:search")}"' in form, form
         assert 'method="get"' in form, form
@@ -95,15 +88,14 @@ class TestEnterReachesTheFullSearch:
         assert f'action="{reverse("core:search")}"' in form, form
         assert 'method="get"' in form, form
 
-    @pytest.mark.parametrize("testid", ["search-field-desktop", "search-field-mobile"])
-    def test_enter_is_decoupled_from_the_live_trigger(self, layout, testid):
+    def test_enter_is_decoupled_from_the_live_trigger(self, layout):
         """Der htmx-Trigger haengt am ``input``-Event.
 
         Mit ``keyup`` wuerde derselbe Enter-Anschlag beides ausloesen: den
         HTMX-Request UND die native Formular-Navigation. ``input`` feuert bei
         Enter nicht (der Wert aendert sich nicht) — ein Anschlag, ein Weg.
         """
-        field = _field_input(layout, testid)
+        field = _field_input(layout, "search-field-header")
 
         assert 'hx-trigger="input changed delay:400ms"' in field, field
         assert "keyup" not in field, field
@@ -117,14 +109,13 @@ class TestEnterReachesTheFullSearch:
 
 @pytest.mark.django_db
 class TestSpinnerAndAriaParity:
-    """Was ``/search/`` hatte und die beiden Nav-Felder nicht."""
+    """The persistent header and full-search page keep spinner and ARIA contracts."""
 
-    @pytest.mark.parametrize("testid", ["search-field-desktop", "search-field-mobile"])
-    def test_navigation_field_shows_a_spinner_while_searching(self, layout, testid):
-        field = _field_input(layout, testid)
+    def test_navigation_field_shows_a_spinner_while_searching(self, layout):
+        field = _field_input(layout, "search-field-header")
         indicator = re.search(r'hx-indicator="#([\w-]+)"', field)
 
-        assert indicator, f"kein hx-indicator am Feld {testid}: {field}"
+        assert indicator, f"kein hx-indicator am Kopf-Suchfeld: {field}"
         assert f'id="{indicator.group(1)}"' in layout, "hx-indicator zeigt ins Leere"
 
     def test_search_page_keeps_its_spinner_id(self, search_page):
@@ -132,21 +123,15 @@ class TestSpinnerAndAriaParity:
         assert 'id="search-results-spinner"' in search_page
         assert 'hx-indicator="#search-results-spinner"' in search_page
 
-    @pytest.mark.parametrize(
-        ("testid", "results_id"),
-        [("search-field-desktop", "global-search-results"), ("search-field-mobile", "mobile-search-results")],
-    )
-    def test_field_points_at_its_result_container(self, layout, testid, results_id):
-        field = _field_input(layout, testid)
+    def test_field_points_at_its_result_container(self, layout):
+        field = _field_input(layout, "search-field-header")
+        assert 'aria-controls="global-search-results"' in field
+        assert 'hx-target="#global-search-results"' in field
 
-        assert f'aria-controls="{results_id}"' in field, field
-        assert f'hx-target="#{results_id}"' in field, field
-
-    @pytest.mark.parametrize("results_id", ["global-search-results", "mobile-search-results"])
-    def test_result_container_announces_its_updates(self, layout, results_id):
+    def test_result_container_announces_its_updates(self, layout):
         """Das mobile Ziel war eine stumme ``<div>`` — Ergebnisse erschienen
         fuer Screenreader ohne jede Ankuendigung."""
-        container = _tag(layout, f'id="{results_id}"', "div")
+        container = _tag(layout, 'id="global-search-results"', "div")
 
         assert 'aria-live="polite"' in container, container
         assert 'role="region"' in container, container
@@ -162,15 +147,31 @@ class TestExistingSelectorsSurviveTheRefactor:
         assert 'data-testid="global-search-input"' in layout
         assert 'data-testid="global-search-results"' in layout
 
-    def test_the_mobile_overlay_field_keeps_its_focus_anchor(self, layout):
-        """Refs #1861: Der Oeffnen-Fokus haengt an ``$refs.input``.
+    def test_header_field_keeps_its_focus_anchor(self, layout):
+        assert 'x-ref="input"' in _field_input(layout, "search-field-header")
 
-        ``mobileSearchInput`` (``alpine/base-layout.js``) fokussiert das Feld
-        beim Aufklappen des Overlays ueber ``$refs.input``. Faellt das
-        ``x-ref`` aus dem Markup, laeuft der Watcher ins Leere — und zwar
-        still, weil die Suche ansonsten weiter funktioniert.
-        """
-        assert 'x-ref="input"' in _field_input(layout, "search-field-mobile")
+    def test_search_page_field_prefills_and_updates_full_results(self, client, staff_user):
+        client.force_login(staff_user)
+        content = client.get(reverse("core:search"), {"q": "needle & thread"}).content.decode()
+        field = _field_input(content, "search-field-page")
+        assert 'value="needle &amp; thread"' in field
+        assert 'hx-target="#search-results"' in field
+        assert f'hx-get="{reverse("core:search")}"' in field
+        assert 'hx-push-url="true"' in field
+
+    def test_client_filters_preserve_legacy_query_without_a_second_visible_search(self, client, staff_user):
+        client.force_login(staff_user)
+        content = client.get(reverse("core:client_list"), {"q": "needle & thread"}).content.decode()
+        hidden = _tag(content, 'id="client-list-query"', "input")
+        assert 'type="hidden"' in hidden
+        assert 'name="q"' in hidden
+        assert 'value="needle &amp; thread"' in hidden
+        assert "data-filter-persist-exclude" in hidden
+        assert content.count('role="search"') == 1
+        for name in ("stage", "age"):
+            control = _tag(content, f'name="{name}"', "select")
+            assert 'hx-include="#client-filters"' in control
+            assert "[name='q']" not in control
 
     def test_super_admin_still_has_no_search_field(self, client, super_admin_user):
         """Refs #1735: das Suchfeld ist facility-scoped und bleibt fuer die
@@ -181,3 +182,17 @@ class TestExistingSelectorsSurviveTheRefactor:
         assert 'data-testid="global-search-input"' not in content
         for testid in FIELD_TESTIDS:
             assert f'data-testid="{testid}"' not in content
+
+
+@pytest.mark.django_db
+def test_case_search_keeps_its_local_form_and_composition_safe_trigger(client, staff_user):
+    client.force_login(staff_user)
+    content = client.get(reverse("core:case_list"), {"q": "Lokaler Fall"}).content.decode()
+    field = _tag(content, 'id="case-q"', "input")
+    status = _tag(content, 'id="case-status"', "select")
+    assert 'value="Lokaler Fall"' in field
+    assert 'hx-include="#case-filters"' in field
+    assert 'hx-include="#case-filters"' in status
+    assert "input[!event.isComposing] changed delay:300ms, search, compositionend" in field
+    assert 'hx-sync="#case-filters:replace"' in field
+    assert 'value="Lokaler Fall"' not in _field_input(content, "search-field-header")

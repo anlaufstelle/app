@@ -317,11 +317,8 @@ class TestFilterPersistenceExcludesQ:
         page.goto(f"{base_url}/clients/")
         page.wait_for_load_state("domcontentloaded")
 
-        # Suchbegriff eintippen — Filter-Persistence speichert nach 300ms.
-        # Es gibt mehrere ``name="q"``-Inputs auf der Seite (Global-Search,
-        # Mobile-Search, Klientel-Filter). Wir wollen explizit den
-        # Klientel-Filter im ``data-filter-persist``-Container.
-        q_input = page.locator("[data-filter-persist] input[name='q']")
+        # The single global header search is outside the persisted list filters.
+        q_input = page.locator("[data-testid='global-search-input']")
         expect(q_input).to_be_visible(timeout=10000)
         q_input.fill("Stern")
         # Etwas warten, damit die debounced saveFilters()-Logik durchlaeuft.

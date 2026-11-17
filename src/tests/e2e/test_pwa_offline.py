@@ -272,7 +272,7 @@ def test_offline_htmx_partial_get_shows_compact_banner(browser, base_url):
 
     Testobjekt: die Pseudonym-Suche auf ``/clients/`` (``core/clients/list.html``),
     ein reales ``hx-get`` auf ``core:client_list`` mit
-    ``hx-trigger="keyup changed delay:300ms"`` und ``hx-target="#client-table"``.
+    ``hx-trigger="change"`` und ``hx-target="#client-table"``.
     Vor dem Fix landete hier via ``caches.match(OFFLINE_FALLBACK_URL)`` der
     volle ``offline.html``-Body im Zieldiv: ungestylt, mit Script-Tags UND
     Titel-Hijack (htmx uebernimmt automatisch ein ``<title>`` aus der Response,
@@ -296,12 +296,8 @@ def test_offline_htmx_partial_get_shows_compact_banner(browser, base_url):
         page.context.set_offline(True)
         page.evaluate("window.dispatchEvent(new Event('offline'))")
 
-        # Praezise auf das Ziel-Element pinnen (die Seite hat noch zwei
-        # weitere ``input[name="q"]`` — die globale Desktop- und die
-        # Mobile-Suche im Nav-Header).
-        search = page.locator('input[name="q"][hx-target="#client-table"]')
-        search.click()
-        search.press_sequentially("zzz-offline-such-probe", delay=20)
+        # A remaining list filter triggers the same partial request as before.
+        page.select_option("select[name='stage']", "identified")
 
         # Das HTMX-Partial-GET (Ziel #client-table) scheitert offline -> Fallback
         # (entweder das neue Banner oder — pre-fix — der volle offline-home-Block).

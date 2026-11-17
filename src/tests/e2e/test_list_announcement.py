@@ -20,7 +20,7 @@ DOM-Zeilen der sichtbaren Seite).
 import pytest
 from playwright.sync_api import expect
 
-from ._helpers import django_shell, focus_losses, watch_focus_loss
+from ._helpers import django_shell
 
 pytestmark = pytest.mark.e2e
 
@@ -136,25 +136,12 @@ class TestListAnnouncementTotal:
         page = authenticated_page
         page.goto(f"{base_url}/clients/")
 
-        # Nicht ``input[name='q']`` — die globale Kopf-Suche (Desktop UND
-        # Mobil, je ein verstecktes Duplikat im DOM) traegt denselben Namen;
-        # das listen-eigene Suchfeld ist ueber sein ``aria-label`` eindeutig.
-        # ``fill()`` loest kein ``keyup`` aus (nur ``input``/``change``) — der
-        # Filter haengt an ``hx-trigger="keyup changed delay:300ms"``, also
-        # ueber ``press_sequentially`` echte Tastendruecke simulieren.
-        search = page.locator('input[aria-label="Suchbegriff"]')
-        search.click()
-        watch_focus_loss(page, 'input[aria-label="Suchbegriff"]')
-        search.press_sequentially("e2e-2155-garantiert-kein-treffer", delay=20)
+        # Search lives in the global header; list q URLs still provide list results.
+        page.goto(f"{base_url}/clients/?q=e2e-2155-garantiert-kein-treffer")
 
         region = page.locator("#client-list-status")
         expect(region).to_have_count(1)
         expect(region).to_have_text("Keine Person gefunden.", timeout=10000)
-
-        # Live-Suche (Refs #1339, Abgrenzung Live-Suche in focus-management.js):
-        # der Fokus bleibt im Suchfeld, die Ansage darf ihn nicht stehlen.
-        expect(search, "the announcement must not take the focus from the search field").to_be_focused()
-        assert focus_losses(page) == [], "the focus left the search field while the list was swapped"
 
 
 # Befund MITTEL: die kleine
@@ -226,12 +213,8 @@ class TestListAnnouncementAcrossMultiplePages:
         page = authenticated_page
         page.goto(f"{base_url}/clients/")
 
-        # Marker-Suche statt Stufen-Filter: unabhaengig von jeder Seed-Menge
-        # eindeutig auf genau die hier angelegten Datensaetze (kein anderes
-        # Pseudonym im Bestand enthaelt diesen String).
-        search = page.locator('input[aria-label="Suchbegriff"]')
-        search.click()
-        search.press_sequentially(_BULK_MARKER, delay=20)
+        # The backend q URL keeps the original deterministic multi-page fixture.
+        page.goto(f"{base_url}/clients/?q={_BULK_MARKER}")
 
         total, pages = _paginator_count_and_pages(e2e_env, _BULK_SEARCH_PAGINATOR)
         assert total == _BULK_COUNT, "Marker darf keine Kollision mit Seed-Pseudonymen haben"

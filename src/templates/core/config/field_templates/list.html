@@ -39,7 +39,7 @@
             hx-get="{% url 'core:config_fieldtemplate_list' %}"
             hx-trigger="change"
             hx-target="#fieldtemplate-table"
-            hx-include="[name='q'],[name='is_active']"
+            hx-include="#fieldtemplate-search,[name='is_active']"
             hx-indicator="#fieldtemplate-table-spinner">
         <option value="">{% trans "Alle Feldtypen" %}</option>
         {% for value, label in field_types %}
@@ -50,7 +50,7 @@
             hx-get="{% url 'core:config_fieldtemplate_list' %}"
             hx-trigger="change"
             hx-target="#fieldtemplate-table"
-            hx-include="[name='q'],[name='field_type']"
+            hx-include="#fieldtemplate-search,[name='field_type']"
             hx-indicator="#fieldtemplate-table-spinner">
         <option value="">{% trans "Alle Status" %}</option>
         <option value="true" {% if selected_active == "true" %}selected{% endif %}>{% trans "Nur aktive" %}</option>

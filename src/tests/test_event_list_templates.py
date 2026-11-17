@@ -278,9 +278,11 @@ def test_compact_filter_bar_and_safe_url_persistence(client, staff_user, sample_
     assert {"no-print", "min-w-0"} <= set(form["class"].split())
     assert "data-filter-persist" in form and "data-filter-persist-url" in form
     assert form["hx-indicator"] == "#event-filters-spinner"
-    search = html.find("input", name="q")[0]
-    assert search["aria-label"] and search["placeholder"]
-    assert html.find("svg", **{"data-testid": "filter-search-icon", "aria-hidden": "true"})
+    queries = [a for tag, a in html.filter_tags if tag == "input" and a.get("name") == "q"]
+    assert len(queries) == 1
+    assert queries[0]["type"] == "hidden"
+    assert "data-filter-persist-exclude" in queries[0]
+    assert len(html.find("form", role="search")) == 1
     assert html.find("span", id="event-filters-spinner")
     # structured-filter type IDs stay out of automatic browser persistence.
     persisted = {"time_filter", "range", "anonymous"}

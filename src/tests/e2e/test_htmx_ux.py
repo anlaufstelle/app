@@ -80,7 +80,7 @@ class TestHtmxErrorToast:
 class TestHtmxLoadingIndicator:
     """C3a: Die Live-Such-Listen blenden während des Requests einen Spinner ein."""
 
-    def test_client_list_spinner_activates_during_search(self, authenticated_page, base_url):
+    def test_client_list_spinner_activates_during_filtering(self, authenticated_page, base_url):
         page = authenticated_page
         page.goto(f"{base_url}/clients/", wait_until="domcontentloaded")
 
@@ -102,15 +102,9 @@ class TestHtmxLoadingIndicator:
             }"""
         )
 
-        # In das LISTEN-Filterfeld tippen (eindeutig über hx-indicator — das
-        # Nav-Suchfeld heißt ebenfalls name='q').
-        page.evaluate(
-            """() => {
-                const input = document.querySelector("input[hx-indicator='#client-table-spinner']");
-                input.value = 'Stern';
-                window.htmx.trigger(input, 'keyup');
-            }"""
-        )
+        # The local free-text field moved into the global header; the list
+        # spinner still belongs to the surviving categorical filter request.
+        page.select_option("select[name='stage']", "identified")
 
         # Spinner muss während des Requests aktiviert worden sein.
         page.wait_for_function("() => window.__sawReq === true", timeout=5000)
@@ -235,7 +229,7 @@ class TestHtmxFocusManagement:
         """
         page = authenticated_page
         page.goto(f"{base_url}/clients/", wait_until="domcontentloaded")
-        selector = "input[hx-target='#client-table']"
+        selector = "[data-testid='global-search-input']"
         search = page.locator(selector)
         search.click()
         watch_focus_loss(page, selector)
@@ -254,34 +248,34 @@ class TestHtmxFocusManagement:
         assert len(focus_losses(page)) == 1, "the watcher missed a focus loss that was given back later"
 
     def test_live_search_keeps_focus_in_input(self, authenticated_page, base_url):
-        """Live-Suche (keyup-getriggert) → der Fokus bleibt im Suchfeld, damit
+        """Live-Suche (input-getriggert) → der Fokus bleibt im Suchfeld, damit
         der Nutzer weitertippen kann; der Handler stiehlt ihn NICHT ins Ergebnis.
         """
         page = authenticated_page
         page.goto(f"{base_url}/clients/", wait_until="domcontentloaded")
 
-        # Swap des #client-table beobachten (deterministisch statt fixem Warten).
+        # Swap des global-search-results beobachten (deterministisch statt fixem Warten).
         page.evaluate(
             """() => {
-                window.__clientTableSwapped = false;
+                window.__globalResultsSwapped = false;
                 document.body.addEventListener('htmx:afterSwap', (e) => {
-                    if (e.detail && e.detail.target && e.detail.target.id === 'client-table') {
-                        window.__clientTableSwapped = true;
+                    if (e.detail && e.detail.target && e.detail.target.id === 'global-search-results') {
+                        window.__globalResultsSwapped = true;
                     }
                 });
             }"""
         )
 
-        search = page.locator("input[hx-target='#client-table']")
+        search = page.locator("[data-testid='global-search-input']")
         search.click()
-        watch_focus_loss(page, "input[hx-target='#client-table']")
-        # Zeichenweise tippen → löst keyup (hx-trigger="keyup changed delay:300ms") aus.
+        watch_focus_loss(page, "[data-testid='global-search-input']")
+        # Zeichenweise tippen löst den input-Trigger der zentralen Suche aus.
         search.press_sequentially("Stern", delay=60)
 
-        page.wait_for_function("() => window.__clientTableSwapped === true", timeout=5000)
+        page.wait_for_function("() => window.__globalResultsSwapped === true", timeout=5000)
 
         expect(
-            page.locator("input[hx-target='#client-table']"),
+            page.locator("[data-testid='global-search-input']"),
             "live search must keep the focus in the input (no theft by the swap handler)",
         ).to_be_focused()
         # Not only the end state: the focus must not have left the field in between either.
