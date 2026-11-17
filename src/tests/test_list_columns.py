@@ -494,3 +494,25 @@ def test_field_template_custom_usage_hides_unreadable_type_names(client, facilit
     assert "weitere 1" in html
     assert "6 Typen" in html
     assert "0 Anhänge" in html
+
+
+def test_head_and_empty_dynamic_cells_do_not_write_read_audit(
+    client, facility, staff_user, client_qualified, doc_type_client_profile
+):
+    from django.urls import reverse
+
+    from core.models import AuditLog
+
+    field = FieldTemplate.objects.create(facility=facility, name="Zusatzangabe", field_type="text")
+    DocumentTypeField.objects.create(document_type=doc_type_client_profile, field_template=field)
+    client_qualified.document_type = doc_type_client_profile
+    client_qualified.data_json = {field.slug: "Wert"}
+    client_qualified.save()
+    save_columns(facility, staff_user, "clients", [field_key("own", field)], revision=0)
+    client.force_login(staff_user)
+    assert client.head(reverse("core:client_list")).status_code == 200
+    assert not AuditLog.objects.filter(action=AuditLog.Action.LIST_COLUMN_READ).exists()
+    client_qualified.data_json = {}
+    client_qualified.save()
+    assert client.get(reverse("core:client_list")).status_code == 200
+    assert not AuditLog.objects.filter(action=AuditLog.Action.LIST_COLUMN_READ).exists()

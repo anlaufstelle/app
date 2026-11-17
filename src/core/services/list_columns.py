@@ -457,7 +457,7 @@ def list_column_context(request, kind, page_rows, *, configuration=None):
                 ),
             }
         )
-    if audited_columns:
+    if audited_columns and request.method != "HEAD":
         log_audit_event(
             request,
             AuditLog.Action.LIST_COLUMN_READ,
