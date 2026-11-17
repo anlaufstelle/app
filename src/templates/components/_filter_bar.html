@@ -18,7 +18,7 @@ without JavaScript. Context: ``active_filters`` (dicts with key, text, remove_ur
                 {% translate "Filter" %}{% if active_filter_count %} ({{ active_filter_count }}){% endif %}
             </summary>
             <div data-filter-panel-body="" role="group" aria-label="{% translate 'Filter' %}"
-                 class="fixed inset-x-0 bottom-0 z-40 max-h-[80vh] overflow-y-auto rounded-t-[16px] border border-subtle-soft bg-surface p-4 shadow-lg md:absolute md:inset-x-auto md:bottom-auto md:right-0 md:top-full md:mt-2 md:w-[28rem] md:max-w-[90vw] md:rounded-[10px]">
+                 class="fixed inset-x-0 bottom-[calc(5rem+env(safe-area-inset-bottom))] z-40 max-h-[calc(80vh-5rem-env(safe-area-inset-bottom))] overflow-y-auto rounded-t-[16px] border border-subtle-soft bg-surface p-4 shadow-lg md:absolute md:inset-x-auto md:bottom-auto md:right-0 md:top-full md:mt-2 md:w-[28rem] md:max-h-[80vh] md:max-w-[90vw] md:rounded-[10px]">
                 {% block filter_panel %}{% endblock %}
                 <div class="mt-4">
                     <button id="{{ filter_entity }}-submit" type="submit" data-filter-submit-fallback="" class="btn-primary px-4 py-2 min-h-[44px]">{% translate "Filtern" %}</button>

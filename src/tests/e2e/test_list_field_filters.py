@@ -125,9 +125,14 @@ def test_cases_matching_contact_keyboard_and_mobile(staff_page, base_url, field_
     expect(page.locator("#case-table")).not_to_contain_text(PREFIX + " Ja")
 
 
-def test_contact_filters_work_without_javascript(browser, staff_page, base_url, field_dataset):
+@pytest.mark.parametrize(
+    "viewport", [{"width": 1280, "height": 900}, {"width": 390, "height": 844}], ids=["desktop", "mobile"]
+)
+def test_contact_filters_work_without_javascript(browser, staff_page, base_url, field_dataset, viewport):
     data = field_dataset
-    context = browser.new_context(java_script_enabled=False, storage_state=staff_page.context.storage_state())
+    context = browser.new_context(
+        java_script_enabled=False, storage_state=staff_page.context.storage_state(), viewport=viewport
+    )
     try:
         page = context.new_page()
         page.goto(base_url + "/events/?" + urlencode({"doc_type": data["event_type"]}))
