@@ -140,10 +140,18 @@ class TestBanService:
 @pytest.mark.django_db
 class TestBanListFilter:
     def test_ids_match_banner_with_invalid_expiry(
-        self, facility, active_ban_event, expired_ban_event, inactive_ban_event, doc_type_hausverbot, staff_user
+        self,
+        facility,
+        active_ban_event,
+        expired_ban_event,
+        inactive_ban_event,
+        doc_type_hausverbot,
+        staff_user,
+        client_identified,
     ):
         invalid_date = Event.objects.create(
             facility=facility,
+            client=client_identified,
             document_type=doc_type_hausverbot,
             occurred_at=timezone.now(),
             data_json={"aktiv": True, "bis": "kein Datum"},
@@ -181,6 +189,7 @@ class TestBanListFilter:
             name="Geschütztes Hausverbot",
             sensitivity=DocumentType.Sensitivity.HIGH,
             system_type=DocumentType.SystemType.BAN,
+            min_contact_stage="identified",
         )
 
         assert not can_filter_active_bans(facility, staff_user)
