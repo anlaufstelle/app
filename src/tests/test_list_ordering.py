@@ -416,3 +416,104 @@ def test_creator_sort_matches_visible_and_accessible_canonical_names(client, fac
     for event, creator in zip(events, creators, strict=True):
         toggle = grouped.find("button", **{"aria-controls": f"event-detail-{event.pk}"})[0]
         assert "Erfasst von: " + str(creator) in toggle["aria-label"]
+
+
+@pytest.mark.parametrize("source", ["client", "case"])
+@pytest.mark.parametrize("unreadable", ["deleted", "inactive_person", "hidden_type", "foreign_facility"])
+def test_joined_dynamic_sources_remain_null_without_removing_rows(
+    facility, other_facility, staff_user, doc_type_contact, source, unreadable
+):
+    from django.utils import timezone
+
+    from core.models import Case, DocumentType, Event
+
+    document_type = DocumentType.objects.create(facility=facility, name="Source", entity_type=source)
+    hidden_type = DocumentType.objects.create(facility=facility, name="Hidden", entity_type=source, sensitivity="high")
+    field = FieldTemplate.objects.create(facility=facility, name="Number", field_type="number", sensitivity="elevated")
+    for doc in (document_type, hidden_type):
+        DocumentTypeField.objects.create(document_type=doc, field_template=field)
+    people = [Client.objects.create(facility=facility, pseudonym=f"Person {i}") for i in range(2)]
+    targets = []
+    events = []
+    for index, person in enumerate(people):
+        if source == "client":
+            person.document_type = document_type
+            person.data_json = {field.slug: 1 if index == 0 else 10}
+            person.save()
+            target = person
+            event = Event.objects.create(
+                facility=facility, document_type=doc_type_contact, client=person, occurred_at=timezone.now()
+            )
+        else:
+            target = Case.objects.create(
+                facility=facility,
+                client=person,
+                document_type=document_type,
+                title=f"Case {index}",
+                data_json={field.slug: 1 if index == 0 else 10},
+            )
+            event = Event.objects.create(
+                facility=facility,
+                document_type=doc_type_contact,
+                case=target,
+                is_anonymous=True,
+                occurred_at=timezone.now(),
+            )
+        targets.append(target)
+        events.append(event)
+    if unreadable == "deleted":
+        type(targets[0]).objects.filter(pk=targets[0].pk).update(is_deleted=True)
+    elif unreadable == "inactive_person":
+        Client.objects.filter(pk=people[0].pk).update(is_active=False)
+    elif unreadable == "foreign_facility":
+        type(targets[0]).objects.filter(pk=targets[0].pk).update(facility=other_facility)
+    else:
+        type(targets[0]).objects.filter(pk=targets[0].pk).update(document_type=hidden_type)
+    qs = Event.objects.filter(pk__in=[event.pk for event in events])
+    try:
+        for direction in ("", "-"):
+            key = f"{direction}{source}:field:{field.pk}"
+            result = apply_list_ordering(qs, request_for(staff_user, facility, key), "events")
+            assert list(result.values_list("pk", flat=True)) == [events[1].pk, events[0].pk]
+    finally:
+        # Keep the deferred composite foreign keys valid at teardown.
+        if unreadable == "foreign_facility":
+            type(targets[0]).objects.filter(pk=targets[0].pk).update(facility=facility)
+
+
+@pytest.mark.parametrize("source", ["own", "client"])
+def test_sql_eligibility_rechecks_assignment_when_ordered_query_executes(
+    facility, staff_user, doc_type_client_profile, doc_type_contact, source
+):
+    from django.utils import timezone
+
+    from core.models import Event
+
+    field = FieldTemplate.objects.create(facility=facility, name="Live assignment", field_type="number")
+    assignment = DocumentTypeField.objects.create(document_type=doc_type_client_profile, field_template=field)
+    people = [
+        Client.objects.create(facility=facility, pseudonym=f"P {index}", document_type=doc_type_client_profile)
+        for index in range(2)
+    ]
+    rows = (
+        people
+        if source == "own"
+        else [
+            Event.objects.create(
+                facility=facility, client=person, document_type=doc_type_contact, occurred_at=timezone.now()
+            )
+            for person in people
+        ]
+    )
+    smallest, largest = sorted(rows, key=lambda row: row.pk)
+    for row, person in zip(rows, people, strict=True):
+        Client.objects.filter(pk=person.pk).update(data_json={field.slug: 10 if row == smallest else 2})
+    kind = "clients" if source == "own" else "events"
+    ordered = apply_list_ordering(
+        type(rows[0]).objects.filter(pk__in=[row.pk for row in rows]),
+        request_for(staff_user, facility, f"{source}:field:{field.pk}"),
+        kind,
+    )
+    assert list(ordered.values_list("pk", flat=True)) == [largest.pk, smallest.pk]
+    assignment.delete()
+    assert list(ordered.values_list("pk", flat=True)) == [smallest.pk, largest.pk]

@@ -88,11 +88,11 @@ def resolve_field_filters(params, document_type, user, *, prefix="f.", fields=No
 class _TypedFieldValue(Func):
     """Compile through Django so nested Exists queries retain their aliases."""
 
-    def __init__(self, slug, kind):
+    def __init__(self, slug, kind, source="data_json"):
         self.kind = kind
         super().__init__(
-            KeyTransform(slug, "data_json"),
-            KeyTextTransform(slug, "data_json"),
+            KeyTransform(slug, source),
+            KeyTextTransform(slug, source),
             output_field=DecimalField() if kind == "number" else DateField(),
         )
 

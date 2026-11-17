@@ -3,16 +3,15 @@
 from urllib.parse import parse_qs, urlencode, urlsplit, urlunsplit
 
 from django.core.exceptions import ValidationError
-from django.db.models import Case, CharField, Exists, F, Func, OuterRef, Q, Subquery, Value, When
+from django.db.models import Case, CharField, F, Func, OuterRef, Q, Subquery, Value, When
 from django.db.models.fields.json import KeyTextTransform, KeyTransform
 from django.db.models.functions import Coalesce, Concat, NullIf, Trim
 from django.db.models.lookups import Exact
 from django.http import QueryDict
 from django.utils.translation import gettext as _
 
-from core.models import AuditLog, Client, DocumentTypeField, FieldTemplate
+from core.models import AuditLog, DocumentTypeField
 from core.services.audit import log_audit_event
-from core.services.case import cases_with_live_client
 from core.services.compliance.sensitivity import allowed_sensitivities_for_user
 from core.services.dynamic_data import option_label_map
 from core.services.events.feed import events_for_feed_read
@@ -63,15 +62,15 @@ def resolve_ordering(facility, user, kind, value, *, strict=False):
     return ""
 
 
-def _scalar_value(field):
+def _scalar_value(field, source="data_json"):
     if field.field_type in ("number", "date"):
-        return _TypedFieldValue(field.slug, field.field_type)
+        return _TypedFieldValue(field.slug, field.field_type, source)
     expected = "boolean" if field.field_type == "boolean" else "string"
-    text_value = NullIf(KeyTextTransform(field.slug, "data_json"), Value(""))
+    text_value = NullIf(KeyTextTransform(field.slug, source), Value(""))
     if field.field_type == "select":
         text_value = Case(
             *[
-                When(Exact(KeyTextTransform(field.slug, "data_json"), Value(slug)), then=Value(str(label)))
+                When(Exact(KeyTextTransform(field.slug, source), Value(slug)), then=Value(str(label)))
                 for slug, label in option_label_map(field.options_json).items()
             ],
             default=text_value,
@@ -80,7 +79,7 @@ def _scalar_value(field):
     return Case(
         When(
             Exact(
-                Func(KeyTransform(field.slug, "data_json"), function="jsonb_typeof", output_field=CharField()),
+                Func(KeyTransform(field.slug, source), function="jsonb_typeof", output_field=CharField()),
                 Value(expected),
             ),
             then=text_value,
@@ -89,9 +88,9 @@ def _scalar_value(field):
     )
 
 
-def _base_value(model, key):
+def _base_value(model, key, prefix=""):
     lookup = BASE_LOOKUPS[key]
-    expression = F(lookup)
+    expression = F(prefix + lookup)
     if "__" not in lookup:
         field = model._meta.get_field(lookup)
         choices = dict(field.flatchoices)
@@ -99,7 +98,7 @@ def _base_value(model, key):
             choices[""] = _("wie Typ")
         if choices:
             return Case(
-                *[When(**{lookup: value}, then=Value(str(label))) for value, label in choices.items()],
+                *[When(**{prefix + lookup: value}, then=Value(str(label))) for value, label in choices.items()],
                 default=NullIf(expression, Value("")),
                 output_field=CharField(),
             )
@@ -108,58 +107,50 @@ def _base_value(model, key):
     return expression
 
 
-def _value_queryset(facility, user, column):
-    entity = column["entity"]
-    if entity == "client":
-        qs = Client.objects.for_facility(facility).filter(is_deleted=False, is_active=True)
-    elif entity == "case":
-        qs = cases_with_live_client().for_facility(facility)
-    elif entity == "event":
-        qs = events_for_feed_read(facility, user)
-    else:
-        qs = FieldTemplate.objects.for_facility(facility)
-    source = column["source"]
-    qs = qs.filter(pk=OuterRef("pk" if source == "own" else source + "_id"))
+def _field_condition(facility, user, column, prefix):
+    field = column["field"]
     allowed = allowed_sensitivities_for_user(user)
-    if source != "own":
-        qs = qs.filter(
-            Q(document_type__isnull=True) | Q(document_type__facility=facility, document_type__sensitivity__in=allowed)
+    assignments = DocumentTypeField.objects.filter(
+        document_type__facility=facility,
+        document_type__entity_type=column["entity"],
+        document_type__sensitivity__in=allowed,
+        field_template=field,
+        field_template__facility=facility,
+        field_template__show_in_read_views=True,
+        field_template__is_encrypted=False,
+        field_template__field_type=field.field_type,
+    ).filter(Q(field_template__sensitivity="") | Q(field_template__sensitivity__in=allowed))
+    condition = Q(**{prefix + "document_type_id__in": assignments.values("document_type_id")})
+    if column["type_id"]:
+        condition &= Q(**{prefix + "document_type_id": column["type_id"]})
+    return condition
+
+
+def _source_condition(facility, user, column, prefix):
+    if column["source"] == "own":
+        return Q()
+    condition = Q(**{prefix + "facility": facility, prefix + "is_deleted": False})
+    if column["source"] == "client":
+        condition &= Q(**{prefix + "is_active": True})
+    else:
+        condition &= Q(
+            **{
+                prefix + "client__facility": facility,
+                prefix + "client__is_deleted": False,
+                prefix + "client__is_active": True,
+            }
         )
     if column["kind"] == "field":
-        field = column["field"]
-        assignments = DocumentTypeField.objects.filter(
-            document_type_id=OuterRef("document_type_id"),
-            document_type__facility=facility,
-            document_type__entity_type=entity,
-            document_type__sensitivity__in=allowed,
-            field_template=field,
-            field_template__facility=facility,
-            field_template__show_in_read_views=True,
-            field_template__is_encrypted=False,
-            field_template__field_type=field.field_type,
-        ).filter(Q(field_template__sensitivity="") | Q(field_template__sensitivity__in=allowed))
-        qs = qs.filter(Exists(assignments))
-        if column["type_id"]:
-            qs = qs.filter(document_type_id=column["type_id"])
-        expression = _scalar_value(field)
-    else:
-        key = column["base"]
-        if key == "last_contact":
-            contacts = events_for_feed_read(facility, user).filter(client_id=OuterRef("pk")).order_by("-occurred_at")
-            expression = Subquery(contacts.values("occurred_at")[:1])
-        else:
-            expression = _base_value(qs.model, key)
-            if key == "document_type":
-                qs = qs.filter(document_type__facility=facility, document_type__sensitivity__in=allowed)
-            elif key in ("created_by", "lead_user"):
-                qs = qs.filter(**{key + "__facility": facility})
-                expression = Coalesce(
-                    NullIf(F(key + "__display_name"), Value("")),
-                    NullIf(Trim(Concat(F(key + "__first_name"), Value(" "), F(key + "__last_name"))), Value("")),
-                    F(key + "__username"),
-                    output_field=CharField(),
-                )
-    return qs.order_by().annotate(_sort_value=expression).values("_sort_value")[:1]
+        return condition
+    return condition & (
+        Q(**{prefix + "document_type__isnull": True})
+        | Q(
+            **{
+                prefix + "document_type__facility": facility,
+                prefix + "document_type__sensitivity__in": allowed_sensitivities_for_user(user),
+            }
+        )
+    )
 
 
 def apply_list_ordering(qs, request, kind):
@@ -173,16 +164,40 @@ def apply_list_ordering(qs, request, kind):
     if not request.list_sort:
         return qs
     request.list_sort_column = column
-    if (
-        column["source"] == "own"
-        and column["kind"] == "base"
-        and column["base"] not in ("document_type", "created_by", "lead_user", "last_contact")
-    ):
-        expression = _base_value(qs.model, column["base"])
+    facility, user = request.current_facility, request.user
+    prefix = "" if column["source"] == "own" else column["source"] + "__"
+    condition = _source_condition(facility, user, column, prefix)
+    if column["kind"] == "field":
+        condition &= _field_condition(facility, user, column, prefix)
+        expression = _scalar_value(column["field"], prefix + "data_json")
     else:
-        expression = Subquery(_value_queryset(request.current_facility, request.user, column))
+        key = column["base"]
+        model = qs.model if not prefix else qs.model._meta.get_field(column["source"]).related_model
+        if key == "last_contact":
+            contacts = events_for_feed_read(facility, user).filter(client_id=OuterRef("pk")).order_by("-occurred_at")
+            expression = Subquery(contacts.values("occurred_at")[:1])
+        else:
+            expression = _base_value(model, key, prefix)
+            if key == "document_type":
+                condition &= Q(
+                    **{
+                        prefix + "document_type__facility": facility,
+                        prefix + "document_type__sensitivity__in": allowed_sensitivities_for_user(user),
+                    }
+                )
+            elif key in ("created_by", "lead_user"):
+                relation = prefix + key + "__"
+                condition &= Q(**{relation + "facility": facility})
+                expression = Coalesce(
+                    NullIf(F(relation + "display_name"), Value("")),
+                    NullIf(Trim(Concat(F(relation + "first_name"), Value(" "), F(relation + "last_name"))), Value("")),
+                    F(relation + "username"),
+                    output_field=CharField(),
+                )
     if kind == "events" and column["source"] == "client":
-        expression = Case(When(is_anonymous=False, then=expression))
+        condition &= Q(is_anonymous=False)
+    if condition:
+        expression = Case(When(condition, then=expression))
     return qs.alias(_list_sort_value=expression).order_by(
         F("_list_sort_value").desc(nulls_last=True)
         if value.startswith("-")

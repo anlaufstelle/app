@@ -425,3 +425,19 @@ def test_benchmark_queryset_orders_numeric_values_before_page_slice(
         )
         assert list(qs[:2].values_list("pk", flat=True)) == expected[:2]
         assert list(qs[2:].values_list("pk", flat=True)) == expected[2:]
+    import json
+
+    pending = [(json.loads(qs[:2].explain(analyze=True, format="json"))[0]["Plan"], False)]
+    source_table = qs.model._meta.db_table if source == "own" else Client._meta.db_table
+    source_scans = []
+    while pending:
+        node, repeated_subplan = pending.pop()
+        repeated_subplan = repeated_subplan or ("Subplan Name" in node and node["Actual Loops"] > 1)
+        if node.get("Relation Name") in (source_table, DocumentTypeField._meta.db_table):
+            assert not repeated_subplan
+        if node.get("Relation Name") == source_table:
+            source_scans.append(node)
+        pending.extend((child, repeated_subplan) for child in node.get("Plans", []))
+    assert source_scans
+    if source == "own":
+        assert all(node["Actual Loops"] <= 1 for node in source_scans)
