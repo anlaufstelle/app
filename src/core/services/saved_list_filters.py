@@ -11,7 +11,7 @@ from django.http import Http404, HttpResponse, HttpResponseRedirect
 from django.urls import reverse
 from django.utils.translation import gettext as _
 
-from core.models import Case, DocumentType, SavedListFilter
+from core.models import Case, Client, DocumentType, SavedListFilter
 from core.services.field_filters import filterable_fields
 from core.services.file_vault.encryption import encrypt_field, safe_decrypt
 
@@ -67,8 +67,14 @@ def resolve_list_filter_state(kind, params, facility, user, *, today=None):
 
     entity_type = DocumentType.EntityType.CLIENT if kind == "clients" else DocumentType.EntityType.CASE
     state = resolve_entity_list_filters(params, facility, user, entity_type)["filters"]
-    if kind == "cases" and state.get("status") not in Case.Status.values:
-        state.pop("status", None)
+    choices = (
+        {"stage": Client.ContactStage.values, "age": Client.AgeCluster.values}
+        if kind == "clients"
+        else {"status": Case.Status.values}
+    )
+    for key, values in choices.items():
+        if state.get(key) not in values:
+            state.pop(key, None)
     return state
 
 
@@ -98,6 +104,8 @@ def make_definition(kind, params, facility, user):
     if params.get("q", "").strip():
         raise ValidationError(_("Entfernen Sie die Freitextsuche, bevor Sie den Filter speichern."))
     state = _relative_params(resolve_list_filter_state(kind, params, facility, user))
+    if any(params.get(key) and key not in state for key in ("stage", "age", "status")):
+        raise ValidationError(_("Dieser Filter muss angepasst werden."))
     fields = []
     for prefix, available in _field_blocks(state, facility, user):
         for field in available:
@@ -231,11 +239,14 @@ def saved_filter_context(request, kind, filters):
     selection_key = "adjust_saved" if request.GET.get("adjust_saved") else "saved"
     if request.GET.get(selection_key):
         selected = read_saved_filter(facility, user, kind, request.GET[selection_key])
-    dirty = bool(
-        selected
-        and decode_definition(selected)
-        != make_definition(kind, {key: value for key, value in filters.items() if key != "q"}, facility, user)
-    )
+    try:
+        dirty = bool(
+            selected
+            and decode_definition(selected)
+            != make_definition(kind, {key: value for key, value in filters.items() if key != "q"}, facility, user)
+        )
+    except ValidationError:
+        dirty = True
     dirty = dirty or bool(selected and filters.get("q"))
     query = urlencode(filters, doseq=True)
     create_url = reverse("core:saved_filter_create", kwargs={"list_kind": kind}) + ("?" + query if query else "")

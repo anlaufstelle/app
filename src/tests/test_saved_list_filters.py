@@ -473,3 +473,118 @@ def test_unreadable_reference_rejects_entire_definition(facility, staff_user, cl
     state, valid = restore_definition(definition, "events", facility, staff_user)
     assert not valid
     assert state == {"mine": "1"}
+
+
+@pytest.mark.parametrize(
+    ("kind", "fixture", "metadata"),
+    [
+        ("clients", "doc_type_client_profile", {"stage": "qualified", "age": "18_26"}),
+        ("cases", "doc_type_case_form", {"status": "open"}),
+    ],
+)
+def test_person_and_case_roundtrip_keeps_own_and_related_conditions(
+    request, client, facility, staff_user, doc_type_contact, kind, fixture, metadata
+):
+    own_type = request.getfixturevalue(fixture)
+    number = FieldTemplate.objects.create(facility=facility, name="Wert", field_type="number")
+    selection = FieldTemplate.objects.create(
+        facility=facility,
+        name="Auswahl",
+        field_type="multi_select",
+        options_json=[{"slug": "a", "label": "A"}, {"slug": "b", "label": "B"}],
+    )
+    DocumentTypeField.objects.create(document_type=own_type, field_template=number)
+    DocumentTypeField.objects.create(document_type=doc_type_contact, field_template=selection)
+    params = {
+        **metadata,
+        "doc_type": str(own_type.pk),
+        "f.wert.min": "2",
+        "f.wert.max": "5",
+        "f.wert": ["-"],
+        "e.doc_type": str(doc_type_contact.pk),
+        "e.f.auswahl": ["a", "b", "-"],
+        "e.date_from": "2026-10-01",
+        "e.date_to": "2026-10-31",
+    }
+    definition = make_definition(kind, params, facility, staff_user)
+    restored, valid = restore_definition(definition, kind, facility, staff_user)
+    assert valid
+    assert make_definition(kind, restored, facility, staff_user) == definition
+    assert set(restored["e.f.auswahl"]) == {"a", "b", "-"}
+    assert restored["f.wert.min"] == "2"
+    assert restored["f.wert.max"] == "5"
+    assert restored["e.date_from"] == "2026-10-01"
+    client.force_login(staff_user)
+    from urllib.parse import urlencode
+
+    url = reverse("core:saved_filter_create", kwargs={"list_kind": kind}) + "?" + urlencode(params, doseq=True)
+    assert client.get(url).status_code == 200
+    response = client.post(url, {"operation": "create", "name": "Kombination"})
+    assert response.status_code == 302
+    saved = SavedListFilter.objects.get(owner=staff_user, list_kind=kind)
+    response = client.get(reverse("core:saved_filter_load", kwargs={"list_kind": kind, "pk": saved.pk}))
+    loaded = QueryDict(response.url.split("?", 1)[1])
+    assert set(loaded.getlist("e.f.auswahl")) == {"a", "b", "-"}
+    assert loaded["saved"] == str(saved.pk)
+    assert decode_definition(saved) == definition
+
+
+@pytest.mark.parametrize(("key", "value"), [("stage", "unknown-stage"), ("age", "not-an-age")])
+def test_unknown_person_metadata_is_not_a_valid_saved_condition(facility, staff_user, key, value):
+    definition = {"version": 1, "params": {key: value}, "fields": []}
+    assert restore_definition(definition, "clients", facility, staff_user) == ({}, False)
+
+
+def test_person_ban_switch_roundtrip_uses_current_domain_configuration(facility, assistant_user):
+    from core.models import DocumentType
+
+    ban_type = DocumentType.objects.create(facility=facility, name="Hausverbot", system_type="ban")
+    definition = make_definition("clients", {"active_bans": "1"}, facility, assistant_user)
+    assert definition["params"] == {"active_bans": "1"}
+    assert restore_definition(definition, "clients", facility, assistant_user)[1]
+    ban_type.is_active = False
+    ban_type.save()
+    assert restore_definition(definition, "clients", facility, assistant_user) == ({}, False)
+
+
+def test_assistants_cannot_save_or_load_case_definitions(client, facility, assistant_user):
+    from django.core.exceptions import PermissionDenied
+
+    with pytest.raises(PermissionDenied):
+        make_definition("cases", {}, facility, assistant_user)
+    client.force_login(assistant_user)
+    assert client.get(reverse("core:saved_filter_manage", kwargs={"list_kind": "cases"})).status_code == 403
+
+
+def test_listing_personal_names_never_reads_domain_records(client, facility, assistant_user):
+    from unittest.mock import patch
+
+    from core.models import DocumentType
+
+    DocumentType.objects.create(facility=facility, name="Hausverbot", system_type="ban")
+    client.force_login(assistant_user)
+    with patch(
+        "core.services.entity_list_filters.active_ban_client_ids", side_effect=AssertionError("No result query")
+    ):
+        response = client.get(reverse("core:saved_filter_manage", kwargs={"list_kind": "clients"}))
+    assert response.status_code == 200
+
+
+def test_invalid_current_metadata_is_dirty_and_cannot_be_saved(facility, staff_user):
+    from django.test import RequestFactory
+
+    from core.services.saved_list_filters import saved_filter_context
+
+    saved = mutate_saved_filter(
+        facility,
+        staff_user,
+        "clients",
+        "create",
+        name="Personen",
+        definition=make_definition("clients", {}, facility, staff_user),
+    )
+    request = RequestFactory().get("/clients/", {"saved": str(saved.pk)})
+    request.user, request.current_facility = staff_user, facility
+    assert saved_filter_context(request, "clients", {"age": "invalid"})["saved_filter_ui"]["dirty"]
+    with pytest.raises(ValidationError):
+        make_definition("clients", {"age": "invalid"}, facility, staff_user)
