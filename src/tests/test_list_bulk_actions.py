@@ -1,0 +1,226 @@
+"""Bulk actions use the same individual workflows and retain their boundaries."""
+
+from types import SimpleNamespace
+from uuid import uuid4
+
+import pytest
+from django.core.exceptions import PermissionDenied, ValidationError
+from django.test import Client as BrowserClient
+from django.urls import reverse
+from django.utils import timezone
+
+from core.models import AuditLog, Case, Client, DeletionRequest, Event, LegalHold
+from core.services.list_bulk_actions import perform_bulk_action, prepare_bulk_action
+
+pytestmark = pytest.mark.django_db
+
+
+def request_for(user):
+    return SimpleNamespace(user=user, current_facility=user.facility)
+
+
+def selection(user, kind, action, objects):
+    return prepare_bulk_action(request_for(user), kind, action, [str(obj.pk) for obj in objects])
+
+
+def test_person_requests_are_individual_and_repeated_submit_is_idempotent(staff_user, client_identified):
+    second = Client.objects.create(facility=staff_user.facility, pseudonym="Bulk zweite Person", created_by=staff_user)
+    prepared = selection(staff_user, "clients", "request_delete", [client_identified, second])
+    rows = perform_bulk_action(request_for(staff_user), prepared["token"], reason="Auf Wunsch löschen")
+    assert [row["status"] for row in rows] == ["done", "done"]
+    assert DeletionRequest.objects.filter(status="pending").count() == 2
+    audit_count = AuditLog.objects.count()
+    repeated = perform_bulk_action(request_for(staff_user), prepared["token"], reason="Auf Wunsch löschen")
+    assert all(row["status"] == "skipped" for row in repeated)
+    assert DeletionRequest.objects.filter(status="pending").count() == 2
+    assert AuditLog.objects.count() == audit_count
+    client_identified.refresh_from_db()
+    assert not client_identified.is_deleted
+
+
+def test_foreign_or_missing_objects_do_not_reveal_labels(staff_user, client_identified, foreign_client):
+    prepared = prepare_bulk_action(
+        request_for(staff_user),
+        "clients",
+        "request_delete",
+        [str(client_identified.pk), str(foreign_client.pk), str(uuid4())],
+    )
+    assert prepared["rows"][1]["label"] == prepared["rows"][2]["label"]
+    assert foreign_client.pseudonym not in str(prepared)
+    result = perform_bulk_action(request_for(staff_user), prepared["token"], reason="Bitte prüfen")
+    assert [row["status"] for row in result] == ["done", "error", "error"]
+    assert DeletionRequest.objects.filter(facility=staff_user.facility).count() == 1
+
+
+def test_event_selection_preserves_owner_permission(staff_user, admin_user, doc_type_contact):
+    own = Event.objects.create(
+        facility=staff_user.facility, document_type=doc_type_contact, created_by=staff_user, occurred_at=timezone.now()
+    )
+    other = Event.objects.create(
+        facility=staff_user.facility, document_type=doc_type_contact, created_by=admin_user, occurred_at=timezone.now()
+    )
+    prepared = selection(staff_user, "events", "delete", [own, other])
+    result = perform_bulk_action(request_for(staff_user), prepared["token"], reason="Fehleinträge")
+    own.refresh_from_db()
+    other.refresh_from_db()
+    assert own.is_deleted and not other.is_deleted
+    assert [row["status"] for row in result] == ["done", "error"]
+
+
+def test_event_qualified_person_still_needs_second_person(staff_user, client_identified, doc_type_contact):
+    client_identified.contact_stage = Client.ContactStage.QUALIFIED
+    client_identified.save()
+    event = Event.objects.create(
+        facility=staff_user.facility,
+        document_type=doc_type_contact,
+        client=client_identified,
+        created_by=staff_user,
+        occurred_at=timezone.now(),
+    )
+    result = perform_bulk_action(
+        request_for(staff_user), selection(staff_user, "events", "delete", [event])["token"], reason="Antrag"
+    )
+    event.refresh_from_db()
+    assert not event.is_deleted
+    assert result[0]["status"] == "done"
+    assert DeletionRequest.objects.filter(target_id=event.pk, status="pending").exists()
+
+
+def test_request_review_rejects_own_but_processes_valid_selection(staff_user, lead_user, client_identified):
+    lead_user.can_confirm_deletion = True
+    lead_user.save(update_fields=["can_confirm_deletion"])
+    other = DeletionRequest.objects.create(
+        facility=staff_user.facility,
+        target_type=DeletionRequest.TargetType.CLIENT,
+        target_id=client_identified.pk,
+        requested_by=staff_user,
+        reason="Auf Antrag",
+    )
+    own_client = Client.objects.create(facility=staff_user.facility, pseudonym="Eigener Antrag", created_by=lead_user)
+    own = DeletionRequest.objects.create(
+        facility=staff_user.facility,
+        target_type=DeletionRequest.TargetType.CLIENT,
+        target_id=own_client.pk,
+        requested_by=lead_user,
+        reason="Eigener Antrag",
+    )
+    prepared = selection(lead_user, "deletion_requests", "reject", [own, other])
+    result = perform_bulk_action(request_for(lead_user), prepared["token"])
+    own.refresh_from_db()
+    other.refresh_from_db()
+    assert own.status == "pending" and other.status == "rejected"
+    assert [row["status"] for row in result] == ["error", "done"]
+
+
+def test_changed_case_is_refused_and_valid_case_closes(lead_user, client_identified):
+    first = Case.objects.create(
+        facility=lead_user.facility, client=client_identified, title="Geändert", created_by=lead_user
+    )
+    second = Case.objects.create(
+        facility=lead_user.facility, client=client_identified, title="Unverändert", created_by=lead_user
+    )
+    prepared = selection(lead_user, "cases", "close", [first, second])
+    first.title = "Inzwischen geändert"
+    first.save()
+    result = perform_bulk_action(request_for(lead_user), prepared["token"])
+    first.refresh_from_db()
+    second.refresh_from_db()
+    assert first.status == Case.Status.OPEN and second.status == Case.Status.CLOSED
+    assert [row["status"] for row in result] == ["error", "done"]
+
+
+def test_legal_hold_between_review_and_submit_is_respected(staff_user, doc_type_contact):
+    event = Event.objects.create(
+        facility=staff_user.facility, document_type=doc_type_contact, created_by=staff_user, occurred_at=timezone.now()
+    )
+    prepared = selection(staff_user, "events", "delete", [event])
+    LegalHold.objects.create(
+        facility=staff_user.facility,
+        target_type="Event",
+        target_id=event.pk,
+        reason="Aufbewahren",
+        created_by=staff_user,
+    )
+    result = perform_bulk_action(request_for(staff_user), prepared["token"], reason="Bitte löschen")
+    event.refresh_from_db()
+    assert not event.is_deleted and result[0]["status"] == "error"
+
+
+def test_bulk_token_is_bound_to_actor_and_facility(staff_user, lead_user, client_identified):
+    token = selection(staff_user, "clients", "request_delete", [client_identified])["token"]
+    with pytest.raises(PermissionDenied):
+        perform_bulk_action(request_for(lead_user), token, reason="Fremde Auswahl")
+    assert not DeletionRequest.objects.exists()
+
+
+@pytest.mark.parametrize("ids", [[], ["not-a-uuid"], [str(uuid4())] * 201])
+def test_invalid_or_unbounded_selection_is_rejected(staff_user, ids):
+    with pytest.raises(ValidationError):
+        prepare_bulk_action(request_for(staff_user), "clients", "request_delete", ids)
+
+
+def test_assistant_has_no_person_deletion_bulk_action(assistant_user, client_identified):
+    with pytest.raises(PermissionDenied):
+        selection(assistant_user, "clients", "request_delete", [client_identified])
+
+
+def test_review_and_execution_are_separate_posts(client, staff_user, client_identified):
+    client.force_login(staff_user)
+    response = client.post(
+        reverse("core:list_bulk_review", kwargs={"list_kind": "clients"}),
+        {
+            "action": "request_delete",
+            "selected": [str(client_identified.pk)],
+            "return_to": "/clients/?stage=identified",
+        },
+    )
+    assert response.status_code == 200
+    assert client_identified.pseudonym in response.content.decode()
+    assert not DeletionRequest.objects.exists()
+    token = response.context["bulk"]["token"]
+    endpoint = reverse("core:list_bulk_execute", kwargs={"list_kind": "clients"})
+    rejected = client.post(endpoint, {"token": token, "reason": ""})
+    assert rejected.status_code == 200 and rejected.context["form"].errors
+    assert not DeletionRequest.objects.exists()
+    result = client.post(endpoint, {"token": token, "reason": "Auf eigenen Wunsch"})
+    assert result.status_code == 200
+    assert result.context["done_count"] == 1
+    assert result.context["bulk"]["return_to"] == "/clients/?stage=identified"
+    assert DeletionRequest.objects.filter(target_id=client_identified.pk).count() == 1
+
+
+def test_confirmation_token_cannot_be_used_for_another_list(client, staff_user, client_identified):
+    token = selection(staff_user, "clients", "request_delete", [client_identified])["token"]
+    client.force_login(staff_user)
+    result = client.post(
+        reverse("core:list_bulk_execute", kwargs={"list_kind": "events"}), {"token": token, "reason": "Falsche Liste"}
+    )
+    assert result.status_code == 403 and not DeletionRequest.objects.exists()
+
+
+def test_bulk_endpoints_require_csrf_and_offer_no_get_mutation(staff_user, client_identified):
+    browser = BrowserClient(enforce_csrf_checks=True)
+    browser.force_login(staff_user)
+    endpoint = reverse("core:list_bulk_review", kwargs={"list_kind": "clients"})
+    assert browser.get(endpoint).status_code == 405
+    assert (
+        browser.post(endpoint, {"action": "request_delete", "selected": [str(client_identified.pk)]}).status_code == 403
+    )
+    assert not DeletionRequest.objects.exists()
+
+
+def test_external_return_address_is_not_preserved(staff_user, client_identified):
+    prepared = prepare_bulk_action(
+        request_for(staff_user),
+        "clients",
+        "request_delete",
+        [str(client_identified.pk)],
+        return_to="https://example.org/",
+    )
+    assert prepared["return_to"] == reverse("core:client_list")
+
+
+def test_invalid_assignment_is_a_validation_error(staff_user, case_open):
+    token = selection(staff_user, "cases", "assign", [case_open])["token"]
+    with pytest.raises(ValidationError):
+        perform_bulk_action(request_for(staff_user), token, assignee_id="not-a-user-id")
