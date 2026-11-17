@@ -605,8 +605,8 @@ class TestZeitstromWatchQueryBudget:
         # One grouped tally read is added to the former 20-query budget (#2661);
         # the first request also includes one fixed middleware read after the
         # session save to check key existence and the current auth revision.
-        assert len(one) <= 22
-        assert len(many) <= 21
+        assert len(one) <= 22, "\n".join(query["sql"] for query in one.captured_queries)
+        assert len(many) <= 21, "\n".join(query["sql"] for query in many.captured_queries)
         assert len(many) <= len(one) + 2, (
             f"Watch queries must stay constant: 1 row={len(one)}, {total_rows} rows={len(many)}"
         )

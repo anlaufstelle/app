@@ -112,7 +112,11 @@ def resolve_event_list_filters(params, facility, user, *, today=None, options=No
     query = params.get("q", "").strip()
     if query:
         state["q"] = query
-    document_type = next((item for item in options["document_types"] if str(item.pk) == state.get("doc_type")), None)
+    document_type = (
+        next((item for item in options["document_types"] if str(item.pk) == state["doc_type"]), None)
+        if "doc_type" in state
+        else None
+    )
     state.update(resolve_field_filters(params, document_type, user))
     if params.get("active_bans") == "1" and can_filter_active_bans(facility, user, document_type):
         state["active_bans"] = "1"
