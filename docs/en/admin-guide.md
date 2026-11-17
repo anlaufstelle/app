@@ -908,6 +908,20 @@ In addition to the document type's sensitivity, each individual field of a field
 - A field may be stored encrypted on disk while still being visible in the UI at `NORMAL` sensitivity (e.g. contact data that all roles are allowed to see but that should not be stored in clear text).
 - A non-encrypted field can still be restricted to Manager/Admin (e.g. statistical markers that are sensitive, but do not need to be stored encrypted).
 
+#### Control display, free-text search and field filters separately
+
+Field templates have three independent switches, all enabled by default:
+
+| Switch | Effect |
+|---|---|
+| **Show in read views** | Detail views, contact previews, selected list columns and offline read views show the field only when enabled and readable by the role. Editing, subject access and reporting retain the values. |
+| **Include in free-text search** | Only assigned, unencrypted values with effective **Normal** sensitivity may enter the search index. Saving updates affected existing indexes. |
+| **Offer as a field filter** | Enables structured filtering independently of display and free-text search; supported field kind, activity, encryption and role limits still apply. |
+
+No switch grants additional access. A field hidden in read views can still be filterable; this is an explicit configuration choice and allows inference from matches. Encrypted fields may be readable but remain excluded from search indexes and field filters. Configuration changes may invalidate personal filters or turn selected columns into **Unavailable**; stored preferences never extend permissions.
+
+The field-template overview offers **Customize view** for basic properties, these switches, usage counts and a bounded list of readable type names. The choice belongs only to that account and facility. See [Using personal list views](user-guide.md#2b-personal-list-views).
+
 #### Protection display and sensitivity changes
 
 In a documentation type's **field board**, every field row shows the effective level, permitted roles, **Encrypted** or **Plaintext**, and **In search index** or **Not in search index**. Inherited fields show **same as type**; a higher field level shows **Field template:** with its own level, and the detail page counts fields with higher levels. The field-template list shows each template's own level and storage mode, plus its index status for each assigned type; without an assignment there is no search index.
@@ -916,17 +930,17 @@ In the field board, groups and fields can also be sorted with the keyboard using
 
 A **High** type may not contain an inheriting field template: each assignment requires an explicit field level. Configuration and the package loader reject inheritance in High types. In the shipped packages, reporting fields in High types receive the **Elevated** field level and remain unencrypted for statistics; other fields receive **High** and are encrypted. A high **type level** alone does not encrypt every field value.
 
-When a changed type level or changed field level/encryption setting is saved, or a field template is assigned or reassigned, affected events, clients and cases in the same facility are rewritten, including records in the trash. This applies to the administration forms, the normal model save path in Django admin and the package loader. When writing dynamic values or their search index, supported model and bulk paths within the limits described below hold shared protection locks through persistence; protection changes take exclusive locks and decide from the locked database state. Configuration, field encryption and the event search index change in **one transaction**; a failed rewrite leaves no partial transition. A shared field template affects all assigned types within the facility. Encrypted fields also store **No (`False`)** and **0** as ciphertext; newly encrypted booleans and integers retain their types after decryption. Merely lowering sensitivity does not decrypt existing ciphertext; if the template's encryption remains enabled, new values remain encrypted as well.
+When a changed type level or changed field level/encryption setting is saved, or a field template is assigned or reassigned, affected events, clients and cases in the same facility are rewritten, including records in the trash. This applies to the administration forms, the normal model save path in Django admin and the package loader. When writing dynamic values or their search index, supported model and bulk paths within the limits described below hold shared protection locks through persistence; protection changes take exclusive locks and decide from the locked database state. Configuration, field encryption and the event, person and case search indexes change in **one transaction**; a failed rewrite leaves no partial transition. A shared field template affects all assigned types within the facility. Encrypted fields also store **No (`False`)** and **0** as ciphertext; newly encrypted booleans and integers retain their types after decryption. Merely lowering sensitivity does not decrypt existing ciphertext; if the template's encryption remains enabled, new values remain encrypted as well.
 
 **Limits of model saves:** For events, clients and cases, `save(update_fields=…)` raises `ValueError` for a call containing `document_type` or `document_type_id` without `data_json`; events must also include `search_text`. Rejection applies even to empty payloads or file markers alone and happens before persistence. A full `save()` on an instance loaded without deferred fields or a partial call with all required columns remains available. **Instances with deferred fields (`defer`/`only`) raise `ValueError` on `save()` without explicit `update_fields`, before any field access or persistence.** Reload the complete instance or explicitly list the fields to persist; type changes still require the columns listed above. Event, client and case managers reject `bulk_create(update_conflicts=True, …)` with `ValueError`, even with complete `update_fields`, positional options or empty batches. Insert-only bulk creation remains available; `ignore_conflicts=True` does not update an existing row. The protected `bulk_update` path also remains available. Custom writes using raw SQL or `QuerySet.update()` on the type, field values or search text bypass model hooks and are outside this protection guarantee. Bulk configuration changes (`DocumentType`, `FieldTemplate` or their assignments via `QuerySet.update()`, `bulk_*` or SQL) bypass the High-type rule, reencryption and index rebuilding of individual saves. Change configuration only through administration or the package loader; after such bulk changes, with RLS bypass first inspect `python manage.py reencrypt_fields --dry-run` and `python manage.py rebuild_search_text --dry-run`, then run `python manage.py reencrypt_fields` and `python manage.py rebuild_search_text`. These maintenance commands do not replace validation of the High-type rule.
 
 Documentation types, field templates, field assignments, field groups, field conditions and quick templates also reject implicit `save()` on instances partially loaded through `defer`/`only`, before the first field reload; fully loaded instances or explicit `update_fields` remain supported.
 
-Event indices maintained through supported application write paths contain only unencrypted fields whose effective level is **Normal** after combining type **and** field sensitivity. Changing to Elevated/High through these application paths removes affected field values from the index, even when they remain stored as plaintext for reporting. Pseudonym search remains available within role permissions.
+Event, person and case indexes maintained through supported application write paths contain only unencrypted fields whose effective level is **Normal** after combining type **and** field sensitivity. Changing to Elevated/High through these application paths removes affected field values from the index, even when they remain stored as plaintext for reporting. Pseudonym search remains available within role permissions. Index maintenance does not enable new queries: global search still uses person pseudonyms and the event index, while local case search uses case titles. Expanded queries and search logging under #2865 are not enabled; [ADR-043](../adr/043-suchraum-volltextsuche.md) still governs query scope.
 
 New before/after versions are protected according to current field encryption when inserted. Older stored versions continue to be encrypted separately with **`reencrypt_fields`**, using encrypted field templates in the same facility or the encryption status saved in history metadata, including fields that are no longer assigned. Redaction markers and file metadata are preserved; `--dry-run` writes nothing. The command can be repeated without double-encrypting values; existing ciphertext continues to rotate. Use the admin database role as described in § 2.9 "Key Rotation".
 
-**Rebuild search text separately:** `rebuild_search_text` writes only the derived event index, leaving field values, timestamps and history intact. Without `--facility` it processes all facilities; `--facility <UUID>` selects one facility, and `--dry-run` reports the number of changes without writing. Another write run reports no index changes if source data has not changed. Like field rotation, the command requires an RLS bypass context; use the maintenance service in production:
+**Rebuild search text separately:** `rebuild_search_text` writes only the derived event, person and case indexes, leaving field values, timestamps and history intact. Without `--facility` it processes all facilities; `--facility <UUID>` selects one facility, and `--dry-run` reports the number of changes without writing. Another write run reports no index changes if source data has not changed. Like field rotation, the command requires an RLS bypass context; use the maintenance service in production:
 
 ```bash
 docker compose -f docker-compose.prod.yml run --rm maintenance rebuild_search_text --dry-run
@@ -2203,10 +2217,12 @@ The audit log is **append-only** and immutable. Among other things, it automatic
 | Anmeldung, Abmeldung (login, logout) | Every login/logout |
 | Anmeldung fehlgeschlagen (failed login) | Incorrect password |
 | Data at the "With additional details" level viewed | Opening the **person detail page** (`/clients/<id>/`) of a person at that level (`VIEW_QUALIFIED`, once per page request); the person list, edit form, free-text review, event, case and search result do not generate such an entry |
+| List filtered by field values | Valid person/case field conditions or contact block: `LIST_FIELD_FILTER` per normalized session state, without filter values or record IDs |
+| Dynamic list columns read | Actually delivered dynamic person/case values: `LIST_COLUMN_READ` per output with sources, column identifiers and count, without values or person/case identifiers |
 | Export | Data export by a user — including data subject access requests for individual people and on-screen views of the external report. **Released report files** (CSV/PDF/JSON/XML with a reporting period) are a subset: only those are exempt from the retention deadline and appear in the [release overview](#8-statistics-snapshots--materialized-view) |
 | Deletion | Manual or via `enforce_retention` |
 | Level change | Change in a person's contact status |
-| Settings changed | Changes to facility settings |
+| Settings changed | Changes to facility settings and explicitly saved personal filters/columns; no filter names or values in details |
 | Download | Downloading an attachment from the file vault |
 | Event updated | A domain edit to an event; details contain only the documentation type and changed field identifiers |
 | Episode updated | A change to an episode's title, additional fields or time period |
@@ -2221,6 +2237,8 @@ or plaintext file names**. Edit rows name only the affected field identifiers;
 attachment uploads use an HMAC fingerprint, a safe extension and technical
 metadata. They are routine domain work and are therefore not exempt from
 retention -- the standard 24-month period described below applies.
+
+The two list exceptions apply in addition to other named access events. They do not decide search logging; the reassessment in #2865 remains open.
 
 > **What the audit log deliberately does _not_ record:** ordinary list and detail requests (person list, event, case, work item) and **every search query** — neither the search term nor a counter or timestamp. This is a deliberate trade-off: the search term is personal data itself and would survive any anonymization in the append-only log. The rationale, the rejected alternatives (hashing, counters) and the residual risk that comes with it are documented in [ADR-043](../adr/043-suchraum-volltextsuche.md) (German); the processing register at `/system/vvt/` states the same in its technical measures.
 
@@ -2596,5 +2614,5 @@ Person anonymization clears these dynamic fields as well as related titles and g
 
 <!-- translation-source: docs/admin-guide.md -->
 <!-- translation-version: v0.99.11 -->
-<!-- source-hash: 51f09cd9c90545f23998048d86b53016d7a6a712 -->
-<!-- translation-date: 2026-11-14 -->
+<!-- source-hash: ec8d8c5ad39171f305727293f2656fc9fb08c07c -->
+<!-- translation-date: 2026-11-17 -->
