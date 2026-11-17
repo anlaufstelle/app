@@ -73,12 +73,14 @@ class StaffUser(AuthenticatedUser):
 
     def on_start(self):
         login_user(self, STAFF_USERNAME, SEED_PASSWORD)
-        from scripts.benchmark_field_filters import CASE_TYPE_ID, EVENT_TYPE_ID
+        from scripts.benchmark_field_filters import CASE_TYPE_ID, EVENT_TYPE_ID, PERSON_TYPE_ID
 
         response = self.client.get("/events/", name="/events/ setup")
         prepared = str(EVENT_TYPE_ID) in response.text
         self.field_filter_event_type = str(EVENT_TYPE_ID) if prepared else None
         self.field_filter_case_type = str(CASE_TYPE_ID) if prepared else None
+        people = self.client.get("/clients/", name="/clients/ setup")
+        self.field_filter_person_type = str(PERSON_TYPE_ID) if str(PERSON_TYPE_ID) in people.text else None
 
     # Locust prefixt das HTTP-Verb automatisch — ``name=`` darf nur den
     # Pfad enthalten, sonst entsteht "GET GET /xyz" im Stats-CSV.
@@ -122,6 +124,24 @@ class StaffUser(AuthenticatedUser):
             self._get_authenticated(
                 f"/cases/?e.doc_type={self.field_filter_event_type}&e.f.perf-bool=1", name="/cases/ contact entries"
             )
+
+    @task
+    def person_field_filters(self):
+        if self.field_filter_person_type:
+            self._get_authenticated(
+                f"/clients/?doc_type={self.field_filter_person_type}&f.perf-bool=1", name="/clients/ field filters"
+            )
+
+    @task
+    def person_contact_filters(self):
+        if self.field_filter_event_type:
+            self._get_authenticated(
+                f"/clients/?e.doc_type={self.field_filter_event_type}&e.f.perf-bool=1", name="/clients/ contact entries"
+            )
+
+    @task
+    def person_active_bans(self):
+        self._get_authenticated("/clients/?active_bans=1", name="/clients/ active bans")
 
     @task(2)
     def workitem_inbox(self):

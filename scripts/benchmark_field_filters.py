@@ -21,6 +21,7 @@ from uuid import UUID
 
 EVENT_TYPE_ID = UUID("6c39e61a-a3d4-4e22-85a6-055354d9968c")
 CASE_TYPE_ID = UUID("abf54844-f3f9-4e9c-95f0-c827de0f9a43")
+PERSON_TYPE_ID = UUID("69fbe714-65e5-41ef-aa5c-fb9ffbb2e8df")
 BAN_TYPE_ID = UUID("6249bb35-cdef-44e5-a86e-4a70d4de74d4")
 
 
@@ -65,6 +66,10 @@ def _prepare():
         pk=CASE_TYPE_ID,
         defaults={"facility": facility, "name": "Feldfilter Lastfall", "entity_type": "case"},
     )
+    person_type, _ = DocumentType.objects.get_or_create(
+        pk=PERSON_TYPE_ID,
+        defaults={"facility": facility, "name": "Feldfilter Lastperson", "entity_type": "client"},
+    )
     options = [{"slug": slug, "label": slug.upper()} for slug in ("a", "b", "c")]
     for order, (slug, kind) in enumerate(
         [
@@ -85,7 +90,7 @@ def _prepare():
                 "options_json": options if kind in {"select", "multi_select"} else [],
             },
         )
-        for document_type in (event_type, case_type):
+        for document_type in (event_type, case_type, person_type):
             DocumentTypeField.objects.get_or_create(
                 document_type=document_type, field_template=field, defaults={"sort_order": order}
             )
@@ -159,11 +164,47 @@ def _prepare():
             ],
             batch_size=1000,
         )
+    existing = Client.objects.for_facility(facility).filter(document_type=person_type).count()
+    Client.objects.bulk_create(
+        [
+            Client(
+                facility=facility,
+                document_type=person_type,
+                created_by=user,
+                contact_stage="qualified",
+                pseudonym=f"Perf Person {index:04}",
+                data_json=_field_data(index, today),
+            )
+            for index in range(existing, 500)
+        ],
+        batch_size=1000,
+    )
+    people = list(Client.objects.for_facility(facility).filter(document_type=person_type).order_by("pseudonym"))
+    existing = (
+        Event.objects.for_facility(facility).filter(document_type=event_type, client__document_type=person_type).count()
+    )
+    for start in range(existing, 10_000, 1000):
+        Event.objects.bulk_create(
+            [
+                Event(
+                    facility=facility,
+                    document_type=event_type,
+                    created_by=user,
+                    client=people[index % len(people)],
+                    occurred_at=now - timedelta(days=index % 90),
+                    data_json=_field_data(index, today),
+                )
+                for index in range(start, min(start + 1000, 10_000))
+            ],
+            batch_size=1000,
+        )
     return user, today
 
 
 def _queryset(path, params, user):
-    from core.models import DocumentType
+    from django.db.models import Max, Q
+
+    from core.models import Client, DocumentType, Event
     from core.services.case import cases_with_live_client
     from core.services.entity_list_filters import apply_entity_list_filters, resolve_entity_list_filters
     from core.services.events.list_filters import event_list_queryset, resolve_event_list_filters
@@ -172,6 +213,17 @@ def _queryset(path, params, user):
     if path == "/events/":
         filters = resolve_event_list_filters(params, facility, user)
         return event_list_queryset(facility, user, filters).select_related(None).only("id")
+    if path == "/clients/":
+        context = resolve_entity_list_filters(params, facility, user, DocumentType.EntityType.CLIENT)
+        queryset = apply_entity_list_filters(
+            Client.objects.for_facility(facility).filter(is_active=True, is_deleted=False), facility, user, context
+        )
+        return queryset.annotate(
+            last_contact=Max(
+                "events__occurred_at",
+                filter=Q(events__in=Event.objects.for_facility(facility).visible_to(user).filter(is_deleted=False)),
+            )
+        ).order_by("pseudonym")
     context = resolve_entity_list_filters(params, facility, user, DocumentType.EntityType.CASE)
     return (
         apply_entity_list_filters(cases_with_live_client().for_facility(facility), facility, user, context)
@@ -203,6 +255,7 @@ def main():
     from django.test import Client, override_settings
 
     from core.models import Case, Event
+    from core.models import Client as Person
     from core.services.system.bans import active_ban_event_ids
 
     if not allowed_database(connection.settings_dict["NAME"], seed_allowed=getattr(settings, "SEED_ALLOWED", False)):
@@ -212,8 +265,10 @@ def main():
     with connection.cursor() as cursor:
         cursor.execute("ANALYZE core_event")
         cursor.execute("ANALYZE core_case")
+        cursor.execute("ANALYZE core_client")
     event_params = {"doc_type": str(EVENT_TYPE_ID)}
     case_params = {"doc_type": str(CASE_TYPE_ID)}
+    person_params = {"doc_type": str(PERSON_TYPE_ID)}
     since = (today - timedelta(days=30)).isoformat()
     scenarios = [
         ("contacts_boolean", "/events/", {**event_params, "f.perf-bool": "1"}),
@@ -224,6 +279,19 @@ def main():
         ("contacts_empty", "/events/", {**event_params, "f.perf-datum": ["-"]}),
         ("contacts_period", "/events/", {**event_params, "f.perf-bool": "1", "date_from": since}),
         ("contacts_active_bans", "/events/", {"active_bans": "1"}),
+        ("persons_equality", "/clients/", {**person_params, "f.perf-bool": "1"}),
+        ("persons_range", "/clients/", {**person_params, "f.perf-zahl.min": "40"}),
+        ("persons_contact", "/clients/", {"e.doc_type": str(EVENT_TYPE_ID), "e.f.perf-bool": "1"}),
+        (
+            "persons_contact_period",
+            "/clients/",
+            {
+                "e.doc_type": str(EVENT_TYPE_ID),
+                "e.f.perf-bool": "1",
+                "e.date_from": since,
+            },
+        ),
+        ("persons_active_bans", "/clients/", {"active_bans": "1"}),
         ("cases_equality", "/cases/", {**case_params, "f.perf-bool": "1"}),
         ("cases_range", "/cases/", {**case_params, "f.perf-zahl.min": "40"}),
         ("cases_contact", "/cases/", {"e.doc_type": str(EVENT_TYPE_ID), "e.f.perf-bool": "1"}),
@@ -285,6 +353,8 @@ def main():
                 "events": Event.objects.count(),
                 "benchmark_events": Event.objects.filter(document_type_id=EVENT_TYPE_ID).count(),
                 "cases": Case.objects.for_facility(user.facility).count(),
+                "persons": Person.objects.for_facility(user.facility).count(),
+                "benchmark_persons": Person.objects.filter(document_type_id=PERSON_TYPE_ID).count(),
                 "active_bans": len(active_bans),
                 "ban_python_ms": ban_python_ms,
                 "measurements": rows,
