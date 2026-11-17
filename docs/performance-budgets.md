@@ -115,3 +115,37 @@ Diese Entwicklungsumgebung verwendet PostgreSQL 17 statt des Projektziels Postgr
 Die Messung umfasst weder Netzwerk noch konkurrierende Nutzer und garantiert daher
 keine Produktionslatenz; die geringe Reserve beim Mehrfachfeld und die Streuung zwischen
 den Läufen bleiben bei einer Messung auf der Zielumgebung zu prüfen.
+
+### Sortierung: Messung und verbleibender Zielnachweis
+
+Der bestehende Benchmark enthält zusätzlich sechs Sortierprofile. Gemessen wurden
+die lokalen Commits `5f10517111e7a07052141d76473b57e817504e89` und
+`36d6299c4a830ba04a0441072d5a57ec85c6365e` unter denselben Datenmengen und RLS-Grenzen
+wie oben, mit Python 3.14.10, PostgreSQL 17.12, zwei sichtbaren CPUs und einem
+4-GiB-Speicherlimit. Je Profil folgen auf einen verworfenen Aufwärmaufruf 20 gemessene
+Anwendungsaufrufe ohne parallele Testläufe; Netzwerk und konkurrierende Nutzer sind
+weiterhin nicht enthalten.
+
+| Sortierprofil | Vor Optimierung p95 (ms) | Nach Optimierung p95 (ms) |
+|---|---:|---:|
+| `contacts_order_time` | 502,2 | 434,1 |
+| `contacts_order_number` | 3115,0 | 561,4 |
+| `contacts_order_date` | 3011,9 | 586,0 |
+| `contacts_order_person_number` | 5292,6 | 593,2 |
+| `persons_order_number` | 363,9 | 303,8 |
+| `cases_order_number` | 214,3 | 151,6 |
+
+Die Abfragepläne zeigten vorher bis zu 60.000 wiederholte Zugriffe für dieselben
+Sortierquellen und Feldzuordnungen. Die Sortierung verwendet jetzt die vorhandene
+Zeile beziehungsweise direkte Verknüpfungen; eine SQL-Unterabfrage prüft die aktuell
+zulässigen Typ-/Feldzuordnungen gemeinsam. Bedingungen für Rolle, Einrichtung,
+Sichtbarkeit, Verschlüsselung und lebende Bezüge bleiben Teil derselben SQL-Abfrage.
+Listen ohne gewählten gespeicherten Filter oder Ansicht berechnen außerdem keinen
+unnötigen Vergleichsschnappschuss mehr.
+
+Das 500-ms-Ziel wird in diesem lokalen Lauf bei drei Kontaktsortierungen weiterhin
+überschritten. Auch unveränderte Filterprofile streuen hier über das Ziel, etwa
+`contacts_date` mit 626,8 ms und `persons_contact` mit 615,3 ms. Es wurde kein Index
+ergänzt und kein Budget erhöht. Der Lastnachweis auf PostgreSQL 18 sowie die weitere
+Indexentscheidung bleiben in #2825
+offen; diese Messung ersetzt den Zielumgebungsnachweis nicht.
