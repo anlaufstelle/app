@@ -37,7 +37,8 @@ Die maschinell auswertbare Form steht in [`performance-budgets.json`](performanc
 Das Werkzeug [`scripts/benchmark_field_filters.py`](../scripts/benchmark_field_filters.py)
 läuft ausschließlich mit `SEED_ALLOWED=True` in einer zuvor separat angelegten
 Datenbank namens `field_filter_perf`. Es migriert diese Datenbank, lädt `seed --scale large`
-und ergänzt in der Hauptstelle 50.000 Kontakte eines Typs, 500 Fälle und 400 Hausverbote.
+und ergänzt in der Hauptstelle 50.000 Kontakte eines Typs, 500 Fälle, 500 Personen,
+10.000 weitere Kontakte dieser Personen und 400 Hausverbote mit zulässiger Kontaktstufe.
 Wiederholungen ergänzen nur fehlende Benchmark-Datensätze; das Skript löscht keine Daten.
 Die fünf Feldarten sind gleichmäßig gemischt, zehn Prozent der geordneten und Auswahlwerte
 sind leer (fehlender Schlüssel, `null`, `""` oder `[]`). Von den zusätzlichen Hausverboten
@@ -50,6 +51,13 @@ POSTGRES_DB=field_filter_perf flock -n /tmp/anlaufstelle-ci.lock \
   python scripts/benchmark_field_filters.py > /tmp/field-filter-benchmark.json
 ```
 
+Für eine RLS-Messung anschließend dieselbe Datenbank mit einer Anwendungsrolle
+(`NOSUPERUSER NOBYPASSRLS`) über die üblichen `POSTGRES_USER`-/`POSTGRES_PASSWORD`-
+Variablen verbinden und `--measure-only` anhängen. Dieser Modus überspringt
+Migrationen, Seed und `ANALYZE`; die Rolle braucht nur die üblichen Laufzeitrechte.
+Die Ausgabe weist Rolle und Bypass-Flags aus. Ein Lauf als Superuser belegt keine
+RLS-Performance.
+
 Die JSON-Datei enthält je Szenario `EXPLAIN (ANALYZE, BUFFERS)` für Gesamtzahl und
 erste Seite sowie 20 warme, vollständige Django-Aufrufe. Diese lokale Messung enthält
 Authentifizierung, Middleware und HTML-Rendering; Netzwerk und konkurrierende Nutzer
@@ -57,9 +65,53 @@ sind darin nicht enthalten. Ein Aufruf zum Aufwärmen wird verworfen. Der Hausve
 misst zusätzlich die vorhandene Python-Auswertung aus `bans.py` gesondert.
 
 Die Locust-Aufgaben `/events/ field filters`, `/events/ active bans`,
-`/cases/ field filters` und `/cases/ contact entries` sind getrennt benannt.
+`/cases/ field filters`, `/cases/ contact entries`, `/clients/ field filters`,
+`/clients/ contact entries` und `/clients/ active bans` sind getrennt benannt.
 Die Feldaufgaben werden nur ausgeführt, wenn die Benchmark-Typen in der angemeldeten
 Einrichtung vorhanden sind; ein normaler Seed-Lauf erzeugt dadurch keine irreführenden
 Messwerte für verworfene Feldparameter. Für die Netzwerk-/Parallelmessung die vorbereitete
 Datenbank am lokalen Server verwenden und den oben genannten Locust-Aufruf wiederholen.
-Personenfelder und Personen-/Fallsuche gehören nicht zu dieser Teilmessung.
+Personen- und Fallsuche gehören nicht zu dieser Teilmessung.
+
+### Lokale RLS-Messung vom 17. November 2026
+
+Gemessen wurde Commit `6ea367efc980716632dd272ad1c971b244f43048` mit Python 3.14.10,
+PostgreSQL 17.12 und zwei sichtbaren CPUs unter Linux. Die frisch aufgebaute Datenbank
+enthielt 112.900 Kontakte; die gemessene Einrichtung davon 70.900 Kontakte, 1.000 Personen
+und 550 Fälle. Die Benchmark-Typen umfassten 60.000 Kontakte, 500 Personen und 500 Fälle.
+Die Laufzeitrolle hatte weder Superuser- noch RLS-Bypass- oder Schema-Erstellungsrechte.
+Ohne Einrichtungskontext waren Kontakte, Personen und Fälle jeweils unsichtbar;
+mit Kontext entsprachen ihre Anzahlen der administrativen Gegenprobe.
+
+Beide vollständigen Läufe verwenden unveränderten Anwendungscode, je einen verworfenen
+Aufwärmaufruf und 20 gemessene Aufrufe pro Szenario. Der erste Lauf unmittelbar nach
+der Vorbereitung überschritt beim Kontakt-Mehrfachfeld das 500-ms-Ziel. Eine anschließende
+isolierte Diagnose desselben Szenarios ergab 285,2 ms p95; der vollständige Wiederholungslauf
+nach Abschluss der Vorbereitung blieb in allen 17 Szenarien unter 500 ms. Die Ursache
+der Schwankung ist nicht nachgewiesen; zwischen den Läufen wurde kein Performance-Fix
+eingespielt und das Budget nicht geändert.
+
+| Szenario | Erster Lauf p95 (ms) | Wiederholung p95 (ms) |
+|---|---:|---:|
+| `contacts_boolean` | 377,3 | 290,3 |
+| `contacts_select` | 426,3 | 339,9 |
+| `contacts_multiselect` | 566,9 | 474,7 |
+| `contacts_number` | 429,6 | 456,6 |
+| `contacts_date` | 420,7 | 407,6 |
+| `contacts_empty` | 306,9 | 322,5 |
+| `contacts_period` | 237,2 | 202,2 |
+| `contacts_active_bans` | 214,4 | 213,1 |
+| `persons_equality` | 129,2 | 130,2 |
+| `persons_range` | 135,6 | 145,0 |
+| `persons_contact` | 412,7 | 334,5 |
+| `persons_contact_period` | 306,8 | 281,1 |
+| `persons_active_bans` | 151,7 | 162,7 |
+| `cases_equality` | 56,7 | 56,0 |
+| `cases_range` | 56,7 | 62,2 |
+| `cases_contact` | 135,9 | 126,2 |
+| `cases_contact_period` | 117,5 | 108,5 |
+
+Diese Entwicklungsumgebung verwendet PostgreSQL 17 statt des Projektziels PostgreSQL 18.
+Die Messung umfasst weder Netzwerk noch konkurrierende Nutzer und garantiert daher
+keine Produktionslatenz; die geringe Reserve beim Mehrfachfeld und die Streuung zwischen
+den Läufen bleiben bei einer Messung auf der Zielumgebung zu prüfen.
