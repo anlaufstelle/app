@@ -105,7 +105,7 @@ def test_split_middle_day_keeps_complete_role_visible_counts(
     page = request.getfixturevalue(role_fixture)
     _open(page, base_url)
     _count(page, middle_count + 2)
-    headings = page.get_by_role("heading", level=2)
+    headings = page.locator("#event-table").get_by_role("heading", level=2)
     expect(headings).to_have_text(["Sa, 24. Okt — 1 Kontakt", f"Fr, 23. Okt — {middle_count} Kontakte"])
     toggles = page.get_by_test_id("event-card-toggle")
     expect(toggles).to_have_count(25)
@@ -134,11 +134,11 @@ def test_live_counter_including_zero_and_history(staff_page, base_url, grouped_c
     open_filter_panel(page)
     filter_by(page, lambda: page.locator("#event-doc_type").select_option(grouped_contacts["elevated"]))
     _count(page, 1)
-    expect(page.get_by_role("heading", level=2)).to_have_text("Fr, 23. Okt — 1 Kontakt")
-    filter_by(page, lambda: page.get_by_role("searchbox", name="Suchbegriff").press_sequentially("no-such-contact"))
+    expect(page.locator("#event-table").get_by_role("heading", level=2)).to_have_text("Fr, 23. Okt — 1 Kontakt")
+    filter_by(page, lambda: page.locator("#event-anonymous").select_option("yes"), expected={"anonymous": ["yes"]})
     _count(page, 0)
     expect(page.get_by_test_id("event-card-toggle")).to_have_count(0)
-    expect(page.locator("#event-table")).to_have_text("Keine Kontakte gefunden.")
+    expect(page.locator("#event-table").get_by_text("Keine Kontakte gefunden.", exact=True)).to_be_visible()
 
     page.go_back()
     _count(page, 1)
@@ -150,7 +150,7 @@ def test_live_counter_including_zero_and_history(staff_page, base_url, grouped_c
     _count(page, 1)
     page.go_forward()
     _count(page, 0)
-    expect(page.locator("#event-table")).to_have_text("Keine Kontakte gefunden.")
+    expect(page.locator("#event-table").get_by_text("Keine Kontakte gefunden.", exact=True)).to_be_visible()
 
 
 def test_second_filter_immediately_after_oob_updates_counter(staff_page, base_url, grouped_contacts):
@@ -175,7 +175,9 @@ def test_second_filter_immediately_after_oob_updates_counter(staff_page, base_ur
     filter_by(page, lambda: page.locator("#event-doc_type").select_option(grouped_contacts["elevated"]))
     expect(page).to_have_url(re.compile(rf"doc_type={grouped_contacts['normal']}"))
     _count(page, 28)
-    expect(page.get_by_role("heading", level=2)).to_have_text(["Sa, 24. Okt — 1 Kontakt", "Fr, 23. Okt — 26 Kontakte"])
+    expect(page.locator("#event-table").get_by_role("heading", level=2)).to_have_text(
+        ["Sa, 24. Okt — 1 Kontakt", "Fr, 23. Okt — 26 Kontakte"]
+    )
     expect(page.get_by_test_id("event-card-toggle")).to_have_count(25)
 
 
@@ -361,7 +363,7 @@ def test_english_day_heading_uses_locale_date_order(browser, base_url, _login_st
         page = context.new_page()
         page.goto(f"{base_url}/events/?{RANGE}", wait_until="domcontentloaded")
         expect(page.locator("html")).to_have_attribute("lang", "en")
-        heading = page.get_by_role("heading", level=2).nth(1)
+        heading = page.locator("#event-table").get_by_role("heading", level=2).nth(1)
         expect(heading).to_be_visible()
         expect(heading).to_have_text("Fri, Oct 23 — 28 contacts")
         directory = os.environ.get("E2E_EVIDENCE_DIR")
