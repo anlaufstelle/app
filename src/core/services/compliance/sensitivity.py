@@ -96,7 +96,9 @@ def effective_sensitivity(doc_type_sensitivity, field_sensitivity=""):
 def field_is_search_indexed(doc_type_sensitivity: str, field_template: FieldTemplate) -> bool:
     """Share the event index eligibility rule with configuration displays."""
     return (
-        not field_template.is_encrypted and effective_sensitivity(doc_type_sensitivity, field_template.sensitivity) == 0
+        field_template.is_searchable
+        and not field_template.is_encrypted
+        and effective_sensitivity(doc_type_sensitivity, field_template.sensitivity) == 0
     )
 
 
@@ -106,6 +108,7 @@ def field_is_filterable(user, doc_type_sensitivity, field_template):
 
     return (
         field_template.is_active
+        and field_template.is_filterable
         and not field_template.is_encrypted
         and user_can_see_field(user, doc_type_sensitivity, field_template.sensitivity)
         and get_spec(field_template.field_type).filter_kind is not None

@@ -147,6 +147,7 @@ def apply_field_filters(queryset, document_type, user, filters, *, prefix="f."):
             field_template_id=field.pk,
             field_template__facility_id=document_type.facility_id,
             field_template__is_active=True,
+            field_template__is_filterable=True,
             field_template__is_encrypted=False,
             field_template__field_type=field.field_type,
         ).filter(Q(field_template__sensitivity="") | Q(field_template__sensitivity__in=allowed))
