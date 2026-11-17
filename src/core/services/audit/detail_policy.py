@@ -31,6 +31,10 @@ AUDIT_DETAIL_KEYS: dict[str, str] = {
         "Webhook failure exception class, including WebhookURLRejectedError; paired reason is a fixed code "
         "(scheme/hostname/unresolvable/not_global/address/transport), never a message, URL or credentials (Refs #2719)"
     ),
+    "list": "Fixed list identifier for a structured field-filter access; no record IDs or values",
+    "field_slugs": "Configured field slugs used to filter a list; never field values",
+    "event_field_slugs": "Configured event field slugs used to filter a related list; never values",
+    "event_document_type": "Configured document type of the matching-event filter; no record contents",
     "discarded_field_count": "Number of filled dynamic fields discarded by a confirmed type change; no values",
     "review_field": "Configured field key or fixed column name; never a text value",
     "reviewed_until": "Review expiry date in ISO format; no free text",
