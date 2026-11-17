@@ -278,7 +278,7 @@
     });
   }
 
-  // ---- Filter panel of the contacts list (details[data-filter-panel]) ----
+  // ---- Shared list filter panel (details[data-filter-panel]) ----
 
   var PANEL = "details[data-filter-panel]";
   var PANEL_BODY = "[data-filter-panel-body]";
@@ -364,7 +364,7 @@
     var detail = event.detail || {};
     var old = detail.target;
     var fragment = detail.fragment;
-    if (!old || !fragment || !old.matches || !old.matches("form[data-filter-persist]")) return;
+    if (!old || !fragment || !old.matches || !old.matches("form") || !old.querySelector(PANEL)) return;
     hideSubmitFallbacks(fragment);
     var oldPanel = old.querySelector(PANEL);
     var newPanel = fragment.querySelector(PANEL);
@@ -388,11 +388,11 @@
 
   // Initialise on DOMContentLoaded
   document.addEventListener("DOMContentLoaded", function () {
-    // Only act if there are filter-persist containers on this page
+    hideSubmitFallbacks(document);
+    // Only persist filters for opted-in containers.
     if (document.querySelectorAll("[data-filter-persist]").length === 0) return;
 
     attachListeners();
-    hideSubmitFallbacks(document);
     restoreFilters();
   });
 })();

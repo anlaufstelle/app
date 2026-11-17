@@ -5,19 +5,23 @@ removable chips. The including template fills the blocks; the panel is a <detail
 without JavaScript. Context: ``active_filters`` (dicts with key, text, remove_url),
 ``active_filter_count``, ``clear_filters_url``. Callers supply the transport attributes.
 {% endcomment %}
+{% firstof field_filter_context.entity_type 'event' as filter_entity %}
+{% firstof field_filter_context.filter_target '#event-table' as filter_target %}
+{% firstof field_filter_context.spinner_id 'event-filters-spinner' as filter_spinner %}
+{% firstof clear_filters_url field_filter_context.list_url as filter_reset_url %}
 <form {% block filter_attributes %}{% endblock %} class="min-w-0 mb-6 no-print">
     <div class="flex flex-wrap items-center min-w-0 gap-2">
         {% block filter_search %}{% endblock %}
         {% block filter_segment %}{% endblock %}
-        <details data-filter-panel="" class="relative">
-            <summary data-filter-panel-toggle="" id="event-filter-panel-toggle" class="btn-secondary cursor-pointer list-none min-h-[44px] inline-flex items-center px-4 text-[13px]">
+        <details data-filter-panel="" {% if field_filter_context %}id="{{ filter_entity }}-field-filters" data-filter-panel-state{% endif %} class="relative">
+            <summary data-filter-panel-toggle="" id="{{ filter_entity }}-filter-panel-toggle" class="btn-secondary cursor-pointer list-none min-h-[44px] inline-flex items-center px-4 text-[13px]">
                 {% translate "Filter" %}{% if active_filter_count %} ({{ active_filter_count }}){% endif %}
             </summary>
             <div data-filter-panel-body="" role="group" aria-label="{% translate 'Filter' %}"
                  class="fixed inset-x-0 bottom-0 z-40 max-h-[80vh] overflow-y-auto rounded-t-[16px] border border-subtle-soft bg-surface p-4 shadow-lg md:absolute md:inset-x-auto md:bottom-auto md:right-0 md:top-full md:mt-2 md:w-[28rem] md:max-w-[90vw] md:rounded-[10px]">
                 {% block filter_panel %}{% endblock %}
                 <div class="mt-4">
-                    <button id="event-submit" type="submit" data-filter-submit-fallback="" class="btn-primary px-4 py-2 min-h-[44px]">{% translate "Filtern" %}</button>
+                    <button id="{{ filter_entity }}-submit" type="submit" data-filter-submit-fallback="" class="btn-primary px-4 py-2 min-h-[44px]">{% translate "Filtern" %}</button>
                 </div>
             </div>
         </details>
@@ -25,15 +29,16 @@ without JavaScript. Context: ``active_filters`` (dicts with key, text, remove_ur
     {% if active_filters %}
     <ul class="flex flex-wrap items-center min-w-0 gap-2 mt-3" aria-label="{% translate 'Aktive Filter' %}">
         {% for chip in active_filters %}
+        {% firstof chip.text chip.label as chip_text %}
         <li data-filter-chip="{{ chip.key }}" class="inline-flex items-center gap-1 rounded-full border border-subtle-soft bg-surface pl-3 text-[13px] text-ink-soft">
-            <span>{{ chip.text }}</span>
+            <span>{{ chip_text }}</span>
             <a data-chip-remove="" data-filter-key="{{ chip.key }}" href="{{ chip.remove_url }}"
-               hx-get="{{ chip.remove_url }}" hx-target="#event-table" hx-push-url="true" hx-indicator="#event-filters-spinner"
-               aria-label="{% blocktranslate with text=chip.text %}Filter entfernen: {{ text }}{% endblocktranslate %}"
+               hx-get="{{ chip.remove_url }}" hx-target="{{ filter_target }}" hx-push-url="true" hx-indicator="#{{ filter_spinner }}"
+               aria-label="{% blocktranslate with text=chip_text %}Filter entfernen: {{ text }}{% endblocktranslate %}"
                class="inline-flex min-h-[44px] min-w-[44px] items-center justify-center text-ink-muted hover:text-ink"><span aria-hidden="true">×</span></a>
         </li>
         {% endfor %}
-        <li><a data-filter-clear-all="" data-filter-reset="" href="{{ clear_filters_url }}" hx-get="{{ clear_filters_url }}" hx-target="#event-table" hx-push-url="true" hx-indicator="#event-filters-spinner" class="text-[13px] text-accent hover:underline min-h-[44px] inline-flex items-center">{% translate "Alle zurücksetzen" %}</a></li>
+        <li><a data-filter-clear-all="" data-filter-reset="" href="{{ filter_reset_url }}" hx-get="{{ filter_reset_url }}" hx-target="{{ filter_target }}" hx-push-url="true" hx-indicator="#{{ filter_spinner }}" class="text-[13px] text-accent hover:underline min-h-[44px] inline-flex items-center">{% translate "Alle zurücksetzen" %}</a></li>
     </ul>
     {% endif %}
 </form>

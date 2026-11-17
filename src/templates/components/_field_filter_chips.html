@@ -1,6 +1,6 @@
 {% load i18n %}
 {% if active_filters %}
 <div class="w-full flex flex-wrap gap-2" aria-label="{% translate 'Aktive Filter' %}">
-    {% for chip in active_filters %}{% firstof chip.label chip.text as chip_text %}<a href="{{ chip.remove_url }}" hx-get="{{ chip.remove_url }}" hx-target="{{ filter_target }}" hx-push-url="true" class="inline-flex items-center gap-2 border border-subtle rounded-full px-3 py-1 text-sm text-ink-soft hover:bg-canvas focus-visible:outline-2 focus-visible:outline-accent" aria-label="{% blocktranslate with label=chip_text %}Filter entfernen: {{ label }}{% endblocktranslate %}">{{ chip_text }} <span aria-hidden="true">×</span></a>{% endfor %}
+    {% for chip in active_filters %}{% firstof chip.label chip.text as chip_text %}<a href="{{ chip.remove_url }}" hx-get="{{ chip.remove_url }}" hx-target="{{ filter_target }}" hx-push-url="true" hx-sync="closest form:replace" class="inline-flex items-center gap-2 border border-subtle rounded-full px-3 py-1 min-h-[44px] text-sm text-ink-soft hover:bg-canvas focus-visible:outline-2 focus-visible:outline-accent" aria-label="{% blocktranslate with label=chip_text %}Filter entfernen: {{ label }}{% endblocktranslate %}">{{ chip_text }} <span aria-hidden="true">×</span></a>{% endfor %}
 </div>
 {% endif %}

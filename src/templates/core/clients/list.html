@@ -54,49 +54,7 @@
     </div>
 </div>
 
-{# Suchleiste + Filter #}
-<div class="mb-4 flex flex-col sm:flex-row gap-2.5 no-print" data-filter-persist>
-    <div class="relative flex-1">
-        <svg aria-hidden="true" class="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-ink-muted pointer-events-none" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
-        {# Refs #787: Suchbegriff (Pseudonym) wird explizit nicht persistiert. #}
-        <input type="text"
-               name="q"
-               aria-label="{% trans 'Suchbegriff' %}"
-               data-filter-persist-exclude
-               value="{{ q }}"
-               placeholder="{% trans 'Pseudonym suchen...' %}"
-               class="w-full min-h-[44px] md:min-h-0 bg-surface border border-subtle rounded-[10px] pl-8 pr-3 py-2 text-[13px] text-ink"
-               hx-get="{% url 'core:client_list' %}"
-               hx-trigger="keyup changed delay:300ms"
-               hx-target="#client-table"
-               hx-include="[name='stage'],[name='age']"
-               hx-indicator="#client-table-spinner"
-        >
-        {% include "components/_htmx_spinner.html" with spinner_id="client-table-spinner" position_class="absolute right-2.5 top-1/2 -translate-y-1/2" %}
-    </div>
-    <select name="stage" aria-label="{% trans 'Kontaktstufe filtern' %}" class="min-h-[44px] md:min-h-0 bg-surface border border-subtle rounded-[10px] px-3 py-2 text-[13px] text-ink-soft cursor-pointer"
-            hx-get="{% url 'core:client_list' %}"
-            hx-trigger="change"
-            hx-target="#client-table"
-            hx-include="[name='q'],[name='age']"
-            hx-indicator="#client-table-spinner">
-        <option value="">{% trans "Alle Stufen" %}</option>
-        {% for value, label in contact_stages %}
-        <option value="{{ value }}" {% if value == selected_stage %}selected{% endif %}>{{ label }}</option>
-        {% endfor %}
-    </select>
-    <select name="age" aria-label="{% trans 'Altersgruppe filtern' %}" class="min-h-[44px] md:min-h-0 bg-surface border border-subtle rounded-[10px] px-3 py-2 text-[13px] text-ink-soft cursor-pointer"
-            hx-get="{% url 'core:client_list' %}"
-            hx-trigger="change"
-            hx-target="#client-table"
-            hx-include="[name='q'],[name='stage']"
-            hx-indicator="#client-table-spinner">
-        <option value="">{% trans "Alle Altersgruppen" %}</option>
-        {% for value, label in age_clusters %}
-        <option value="{{ value }}" {% if value == selected_age %}selected{% endif %}>{{ label }}</option>
-        {% endfor %}
-    </select>
-</div>
+{% include "components/_entity_list_filter_form.html" %}
 
 <div class="max-md:[&_summary]:min-h-[44px]">
 {% include "components/_contact_stage_legend.html" %}
@@ -139,4 +97,5 @@ Tabellencontainer, und der wird dann komplett vorgelesen. Kein Doppel mit
 
 {% block extra_js %}
 <script src="{% static 'js/client-row-offline.js' %}"></script>
+<script src="{% static 'js/field-filters.js' %}" defer></script>
 {% endblock %}

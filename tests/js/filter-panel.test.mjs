@@ -114,6 +114,16 @@ describe("out-of-band form swap", () => {
         const fragment = swap(document.getElementById("event-filters"), FORM());
         expect(fragment.querySelector("details").open).toBe(true);
     });
+    it("keeps a case panel open without enabling browser persistence", () => {
+        const { panel } = mount();
+        const form = document.getElementById("event-filters");
+        form.removeAttribute("data-filter-persist");
+        panel.open = true;
+        const fragment = swap(form, FORM().replace("data-filter-persist data-filter-persist-url", ""));
+        expect(fragment.querySelector("details").open).toBe(true);
+        expect(fragment.querySelector("[data-filter-submit-fallback]").hidden).toBe(true);
+        expect(sessionStorage.length).toBe(0);
+    });
     it("keeps what is being typed in the focused search field", () => {
         mount();
         const q = document.getElementById("event-q");
@@ -135,6 +145,13 @@ describe("out-of-band form swap", () => {
 });
 
 describe("submit fallback", () => {
+    it("works for a case panel without browser persistence", () => {
+        mount();
+        document.getElementById("event-filters").removeAttribute("data-filter-persist");
+        document.dispatchEvent(new Event("DOMContentLoaded"));
+        expect(document.getElementById("event-submit").hidden).toBe(true);
+        expect(sessionStorage.length).toBe(0);
+    });
     it("is hidden only when htmx can filter immediately", () => {
         mount();
         document.dispatchEvent(new Event("DOMContentLoaded"));
