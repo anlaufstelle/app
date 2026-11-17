@@ -185,6 +185,11 @@ def dynamic_data_write(record, update_fields=None):
             )
     writes_data = update_fields is None or "data_json" in update_fields
     writes_index = update_fields is None or "search_text" in update_fields
+    from core.services.search_index import clears_search_index
+
+    if not writes_data and writes_index and clears_search_index(record, update_fields):
+        yield
+        return
     # Empty data and unrelated updates need no protection decision or savepoint.
     if (not record.data_json and (writes_data or record._state.adding or not hasattr(record, "search_text"))) or not (
         writes_data or writes_index

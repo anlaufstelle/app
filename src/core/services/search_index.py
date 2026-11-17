@@ -11,6 +11,14 @@ SEARCH_STATE_FIELDS = ("is_deleted", "is_active", "anonymized_at")
 SEARCH_INDEX_MODELS = (Client, Case, Event)
 
 
+def clears_search_index(record, update_fields):
+    """Only explicitly persisted flags prove the index is empty without reloading."""
+    return update_fields is not None and (
+        ("is_deleted" in update_fields and record.is_deleted is True)
+        or ("is_active" in update_fields and getattr(record, "is_active", True) is False)
+    )
+
+
 def compute_search_text(data_json, document_type):
     """Build the plaintext dynamic index using effective sensitivity (ADR-016/043).
 

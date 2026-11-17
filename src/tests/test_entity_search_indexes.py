@@ -75,6 +75,84 @@ def test_soft_delete_blanks_and_restore_rebuilds_index(indexed_record):
     assert record.search_text == "Needle Company"
 
 
+@pytest.mark.parametrize(
+    "indexed_record,flag,value",
+    [
+        ("client", "is_deleted", True),
+        ("case", "is_deleted", True),
+        ("event", "is_deleted", True),
+        ("client", "is_active", False),
+    ],
+    indirect=["indexed_record"],
+)
+def test_explicit_index_clearing_flag_needs_no_second_row_lock(indexed_record, flag, value):
+    from django.db import connection
+    from django.test.utils import CaptureQueriesContext
+
+    record, _field = indexed_record
+    stored_type, stored_data = record.document_type_id, record.data_json.copy()
+    record.document_type = None
+    record.data_json = {"unsaved": "Do not persist"}
+    setattr(record, flag, value)
+    with CaptureQueriesContext(connection) as captured:
+        record.save(update_fields=[flag])
+    record.refresh_from_db()
+    assert not any("FOR UPDATE" in query["sql"] for query in captured)
+    assert record.search_text == ""
+    assert record.document_type_id == stored_type
+    assert record.data_json == stored_data
+
+
+def test_unsaved_deleted_flag_does_not_clear_index_only_save(indexed_record):
+    record, _field = indexed_record
+    record.is_deleted = True
+    record.save(update_fields=["search_text"])
+    record.refresh_from_db()
+    assert not record.is_deleted
+    assert record.search_text == "Needle Company"
+
+
+@pytest.mark.parametrize("indexed_record", ["client"], indirect=True)
+def test_stale_inactive_person_updates_keep_index_blank_until_restore(indexed_record):
+    record, field = indexed_record
+    fresh = Client.objects.get(pk=record.pk)
+    fresh.is_active = False
+    fresh.save(update_fields=["is_active"])
+    record.data_json = {field.slug: "Changed while inactive"}
+    record.save(update_fields=["data_json"])
+    record.refresh_from_db()
+    assert not record.is_active
+    assert record.search_text == ""
+    record.is_active = True
+    record.save(update_fields=["is_active"])
+    record.refresh_from_db()
+    assert record.search_text == "Changed while inactive"
+
+
+@pytest.mark.parametrize("indexed_record", ["client"], indirect=True)
+def test_merge_and_unmerge_refresh_source_and_target_indexes(indexed_record, lead_user):
+    from core.services.client import merge_clients, unmerge_client
+
+    source, field = indexed_record
+    target = Client.objects.create(facility=source.facility, pseudonym="Merge target")
+    merge_clients(source, target, lead_user)
+    source.refresh_from_db()
+    target.refresh_from_db()
+    assert source.is_deleted
+    assert source.search_text == ""
+    assert target.data_json[field.slug] == "Needle Company"
+    assert target.search_text == "Needle Company"
+
+    unmerge_client(source, lead_user)
+    source.refresh_from_db()
+    target.refresh_from_db()
+    assert not source.is_deleted
+    assert source.search_text == "Needle Company"
+    assert target.document_type_id is None
+    assert target.data_json == {}
+    assert target.search_text == ""
+
+
 def test_stale_partial_save_cannot_repopulate_deleted_index(indexed_record):
     record, field = indexed_record
     fresh = type(record).objects.get(pk=record.pk)
