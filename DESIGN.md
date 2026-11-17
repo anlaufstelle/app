@@ -44,7 +44,7 @@ Schriften und die Abstände der Geschwisterlisten. Es entsteht kein zweites Them
 
 ## Filterverhalten
 
-ADR-052 beschreibt Berechtigungen und
+[ADR-052](docs/adr/052-strukturierte-feldfilter.md) beschreibt Berechtigungen und
 Feldsemantik. Eigene Feldbedingungen setzen einen Typ voraus. Mehrere Werte eines
 Feldes gelten als ODER, verschiedene Felder als UND. Typwechsel entfernen die
 zugehörigen Bedingungen. Chips und Seitenlinks erhalten den normalisierten Zustand

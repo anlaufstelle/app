@@ -21,7 +21,23 @@ The endpoint guard recursively walks the active URL resolver at runtime for POST
 
 Person/case/episode/task standard fields are encrypted according to field configuration; all shipped packages enable encryption for these fields. Pseudonyms, titles, goal descriptions, reasons and unencrypted event notes remain plaintext. Online guidance asks users to keep person pseudonyms and case/episode/task titles short, without real names or GDPR Art. 9 data. It is no content validator. Event-only free-text review provides no blanket assurance about sensitive text.
 
+## Structured contact, person and case field filters
+
+Structured filters use active, assigned, unencrypted fields with `is_filterable=True` of a visible active type within the role's sensitivity limit. SQL eligibility and JSON type checks apply in the same statement. Ordinary invalid/forbidden URL parameters are discarded alike. Person/case contact blocks require all conditions on the same directly assigned live, visible contact via `Exists`. Contact field filters alone have no audit; person/case conditions or a used contact block produce `LIST_FIELD_FILTER` per normalized session state (last 256 states), without values or record IDs. Ban shortcuts use the banner rule. The Contacts filter and Timeline link require visibility of all active ban types; the People filter and row markers show the safety status when an active ban type exists, even without type read permission. Contents and reasons remain protected. Display, indexing and filtering are independent switches; permissions still apply. Authorized users can infer values even when read display is disabled. Filter URLs contain values and must stay out of access logs. See [ADR-052](adr/052-strukturierte-feldfilter.md).
+
+## Personal filters and configurable list output
+
+Saved filters store encrypted names and versioned definitions. Every endpoint checks owner and facility, including privileged roles, with RLS additionally enforced. Stable type/field UUIDs and option slugs are fully revalidated before querying; one stale/forbidden condition blocks the whole definition. Adjustment exposes only readable conditions, with no hidden names/values. CSRF-protected POSTs and revisions prevent unauthorized changes and silent overwrites. Definitions are never applied automatically and exclude `q`, browser/offline storage and search. Account/facility deletion cascades, and field rotation includes saved definitions. Authorized interaction still exposes decrypted names/conditions; manually shared filter URLs can still contain values.
+
+Column sources are allowlisted own values and direct person/case relations. Catalogue, stored selection and output recheck current role, facility, type, deletion and field boundaries. There is no Contact→Case→Person reconstruction; anonymous contacts yield no indirect person values. Only selected readable fields are decrypted, and file references stay bound to their owner and field. Read-display switches apply separately from search/filter eligibility. Output batches records for the page instead of fetching a detail view per cell. `LIST_COLUMN_READ` records each actual output of dynamic person/case values with sources, column identifiers and affected-record count, without values or person/case IDs; HEAD and empty values produce no entry. Authorized roles see more readable values directly in lists; related data is current, not historical.
+
+Index maintenance for people, cases and events does not activate new queries or decide search logging. The #2865 decision remains open; ADR-043 still governs existing query scope and the absence of search auditing.
+
+## Reviewed bulk actions
+
+Selection covers the current page, never every matching record. CSRF-protected POSTs accept at most 200 IDs; a signed 15-minute preview binds account, facility, objects and target revisions. Confirmation rechecks permissions, relation, contact stage and state under domain locks. Every row uses its existing service, individual transaction and audit; actual partial results replace blanket success. Own deletion requests, merges and stage downgrades cannot be approved in bulk. Processing restrictions, four-eyes rules and legal holds remain effective; recoverable trash differs from final erasure. Authorized confirmation can change several records, and successes are not rolled back when other rows fail. Eligible contacts deleted directly are irreversibly redacted.
+
 <!-- translation-source: docs/threat-model.md -->
 <!-- translation-version: v0.99.11 -->
-<!-- source-hash: 31e04dbd868de925d3a3ac8fdf154fe8857656ef -->
-<!-- translation-date: 2026-11-12 -->
+<!-- source-hash: 9b4716fee0bf3163adef6cbf487a2a1b2d41adc7 -->
+<!-- translation-date: 2026-11-17 -->
