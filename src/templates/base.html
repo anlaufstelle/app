@@ -8,6 +8,7 @@
     <meta name="csrf-token" content="{{ csrf_token }}">
     <title>{% block title %}Anlaufstelle{% endblock %}</title>
     <link rel="stylesheet" href="{% static 'css/styles.css' %}">
+    <link rel="stylesheet" href="{% static 'css/quick-create.css' %}">
     {% include "components/_document_head.html" %}
     {% comment %}
     Refs #1660: htmx injiziert seine ``.htmx-indicator``-Regeln beim Start als
@@ -49,6 +50,7 @@
     Dokumentenordnung. Refs #669, #911 (Subpackage-Split nach Feature).
     {% endcomment %}
     <script src="{% static 'js/alpine/base-layout.js' %}" defer></script>
+    <script src="{% static 'js/quick-create.js' %}" defer></script>
     <script src="{% static 'js/alpine/widgets.js' %}" defer></script>
     <script src="{% static 'js/alpine/auth.js' %}" defer></script>
     <script src="{% static 'js/alpine/forms.js' %}" defer></script>
