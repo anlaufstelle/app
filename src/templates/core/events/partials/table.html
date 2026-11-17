@@ -1,7 +1,10 @@
-{% load i18n %}
+{% load i18n list_bulk_tags %}
 {% if result_count_oob %}{% include "core/events/partials/result_count.html" %}{% endif %}
 {% if filter_form_oob %}{% include "components/_saved_list_filters.html" %}
 {% include "core/events/partials/filter_form.html" %}{% endif %}
+{% list_bulk_config 'events' as bulk %}
+<div data-list-bulk-region x-data="listBulkSelect">
+{% include "components/_list_bulk_toolbar.html" with bulk=bulk %}
 {% include "components/_list_columns_link.html" %}
 {% if list_columns.customized %}
 {% include "components/_list_columns_table.html" %}
@@ -9,7 +12,7 @@
 {% else %}
 {% if events %}
 <div class="feed-rows" aria-label="{% translate 'Kontakte' %}">
-<div data-event-columns="" aria-hidden="true" class="hidden md:block">
+<div data-event-columns="" aria-hidden="true" class="hidden md:block {% if bulk %}md:ml-[52px]{% endif %}">
     <div class="feed-row-header text-ink-muted">
         <span data-feed-column="edge"></span><span data-feed-column="time" class="feed-row-time">{% translate "Zeit" %}</span>
         <span data-feed-column="type" class="feed-row-type">{% translate "Typ" %}</span>
@@ -21,7 +24,10 @@
 {% for group in day_groups %}
     {% include "core/events/partials/day_heading.html" %}
     {% for event in group.events %}
-        {% include "components/_event_card.html" with time_only=True show_client=True show_case=show_cases ignore_global_collapse=True %}
+        <div class="flex items-start gap-2">
+            {% include "components/_list_bulk_checkbox.html" with bulk=bulk object=event label=event.document_type.name %}
+            <div class="flex-1 min-w-0">{% include "components/_event_card.html" with time_only=True show_client=True show_case=show_cases ignore_global_collapse=True %}</div>
+        </div>
     {% endfor %}
 {% endfor %}
 </div>
@@ -31,3 +37,5 @@
 {% endif %}
 
 {% endif %}
+
+</div>

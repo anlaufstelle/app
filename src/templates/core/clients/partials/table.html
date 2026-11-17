@@ -1,4 +1,4 @@
-{% load i18n %}
+{% load i18n list_bulk_tags %}
 
 {% comment %}
     Responsive Client-Liste: ein einzelner for-Loop, per CSS-Grid wechselt
@@ -25,6 +25,9 @@ steht.{% endcomment %}
 <p id="client-list-status" hx-swap-oob="true" role="status" aria-live="polite" class="sr-only" data-testid="client-list-status">{% if clients.paginator.count == 0 %}{% trans "Keine Person gefunden." %}{% elif clients.paginator.count == 1 %}{% trans "1 Person gefunden." %}{% else %}{% blocktrans with total=clients.paginator.count page=clients.number pages=clients.paginator.num_pages %}{{ total }} Personen gefunden, Seite {{ page }} von {{ pages }}.{% endblocktrans %}{% endif %}</p>
 {% endif %}
 
+{% list_bulk_config 'clients' as bulk %}
+<div data-list-bulk-region x-data="listBulkSelect">
+{% include "components/_list_bulk_toolbar.html" with bulk=bulk %}
 {% include "components/_list_columns_link.html" %}
 {% if list_columns.customized %}
 {% include "components/_list_columns_table.html" %}
@@ -58,6 +61,9 @@ steht.{% endcomment %}
             <div class="flex items-start justify-between gap-2 sm:grid sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.5fr)_auto] sm:gap-4 sm:items-center sm:px-4 sm:py-3">
                 {# Pseudonym + Offline-Badge #}
                 <div role="cell" class="flex-1 min-w-0 sm:flex-auto">
+                    <div class="flex items-start gap-1">
+                    {% include "components/_list_bulk_checkbox.html" with bulk=bulk object=client label=client.pseudonym %}
+                    <div class="min-w-0 flex-1">
                     <a href="{% url 'core:client_detail' client.pk %}" class="flex min-h-[44px] items-center md:inline md:min-h-0" data-testid="client-detail-link">
                         <div class="flex items-center gap-2">
                             <span class="text-[14px] font-semibold text-accent truncate hover:underline">{{ client.pseudonym }}</span>
@@ -110,6 +116,8 @@ steht.{% endcomment %}
                     </div>
                 </div>
 
+                    </div>
+                    </div>
                 {# Desktop-Only: Stufe als eigene Spalte #}
                 <div role="cell" class="hidden sm:block">
                     {% include "components/_client_badge.html" with client=client %}
@@ -162,3 +170,5 @@ steht.{% endcomment %}
 {% endif %}
 
 {% endif %}
+
+</div>

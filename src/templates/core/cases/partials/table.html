@@ -1,4 +1,4 @@
-{% load i18n %}
+{% load i18n list_bulk_tags %}
 
 {% if filter_form_oob %}
 {% include "components/_saved_list_filters.html" %}
@@ -10,6 +10,9 @@ dauerhafte Zeile in ``list.html``).{% endcomment %}
 <p id="case-list-status" hx-swap-oob="true" role="status" aria-live="polite" class="sr-only" data-testid="case-list-status">{% if cases.paginator.count == 0 %}{% trans "Kein Fall gefunden." %}{% elif cases.paginator.count == 1 %}{% trans "1 Fall gefunden." %}{% else %}{% blocktrans with total=cases.paginator.count page=cases.number pages=cases.paginator.num_pages %}{{ total }} Fälle gefunden, Seite {{ page }} von {{ pages }}.{% endblocktrans %}{% endif %}</p>
 {% endif %}
 
+{% list_bulk_config 'cases' as bulk %}
+<div data-list-bulk-region x-data="listBulkSelect">
+{% include "components/_list_bulk_toolbar.html" with bulk=bulk %}
 {% include "components/_list_columns_link.html" %}
 {% if list_columns.customized %}
 {% include "components/_list_columns_table.html" %}
@@ -32,6 +35,7 @@ dauerhafte Zeile in ``list.html``).{% endcomment %}
             {% for case in cases %}
             <tr class="hover:bg-canvas">
                 <td class="px-4 py-2.5">
+                    {% include "components/_list_bulk_checkbox.html" with bulk=bulk object=case label=case.title variant="desktop" %}
                     <a href="{% url 'core:case_detail' case.pk %}" class="text-[14px] font-semibold text-accent hover:underline">
                         {{ case.title }}
                     </a>
@@ -65,7 +69,9 @@ dauerhafte Zeile in ``list.html``).{% endcomment %}
 {# Mobile: Card layout #}
 <div class="sm:hidden space-y-2">
     {% for case in cases %}
-    <a href="{% url 'core:case_detail' case.pk %}" class="block bg-surface border border-subtle rounded-[10px] p-3 hover:shadow-xs transition">
+    <div class="flex items-start gap-1 bg-surface border border-subtle rounded-[10px] p-3 hover:shadow-xs transition">
+    {% include "components/_list_bulk_checkbox.html" with bulk=bulk object=case label=case.title variant="mobile" %}
+    <a href="{% url 'core:case_detail' case.pk %}" class="block min-w-0 flex-1">
         <div class="flex items-center justify-between gap-2">
             <span class="text-[13px] font-semibold text-accent truncate">{{ case.title }}</span>
             <div class="flex items-center gap-1 flex-shrink-0">
@@ -84,6 +90,7 @@ dauerhafte Zeile in ``list.html``).{% endcomment %}
             <span class="font-mono">{{ case.created_at|date:"DATE_FORMAT" }}</span>
         </div>
     </a>
+    </div>
     {% endfor %}
 </div>
 
@@ -94,3 +101,5 @@ dauerhafte Zeile in ``list.html``).{% endcomment %}
 {% endif %}
 
 {% endif %}
+
+</div>

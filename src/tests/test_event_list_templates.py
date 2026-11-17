@@ -91,8 +91,11 @@ def test_htmx_contains_results_without_page_or_filters(client, staff_user, sampl
     assert html.find("div", **{"x-data": "expandableCard"})
     assert not html.find("html")
     assert not html.find("h1")
-    # The only form in the partial is the filter form, sent out of band.
-    assert [form.get("hx-swap-oob") for form in html.find("form")] == ["outerHTML"]
+    # Filters stay out of band; the new bulk POST form belongs to the replaced page.
+    assert [(form["id"], form["method"], form.get("hx-swap-oob")) for form in html.find("form")] == [
+        ("event-filters", "get", "outerHTML"),
+        ("bulk-events-form", "post", None),
+    ]
     assert html.find("button", **{"aria-controls": f"event-detail-{sample_event.pk}"})
 
 
