@@ -7,6 +7,38 @@
  */
 
 document.addEventListener("alpine:init", () => {
+    Alpine.data("listBulkSelect", () => ({
+        selected: [],
+        init() { this.syncSelection(); },
+        region() { return this.$el.closest("[data-list-bulk-region]"); },
+        boxes() {
+            return Array.from(this.region().querySelectorAll("[data-list-bulk-item]")).filter(
+                (box) => !box.disabled && box.getClientRects().length > 0
+            );
+        },
+        syncSelection() {
+            this.selected = Array.from(new Set(this.boxes().filter((box) => box.checked).map((box) => box.value)));
+            this.region().querySelectorAll("[data-list-bulk-item]").forEach((box) => {
+                box.checked = !box.disabled && this.selected.includes(box.value);
+            });
+            const master = this.region().querySelector("[data-list-bulk-master]");
+            if (master) {
+                master.checked = this.boxes().length > 0 && this.boxes().every((box) => box.checked);
+                master.indeterminate = this.selected.length > 0 && !master.checked;
+            }
+        },
+        toggleAll() {
+            const master = this.region().querySelector("[data-list-bulk-master]");
+            this.boxes().forEach((box) => { box.checked = master.checked; });
+            this.syncSelection();
+        },
+        clear() {
+            this.region().querySelectorAll("[data-list-bulk-item]").forEach((box) => { box.checked = false; });
+            this.syncSelection();
+        },
+        get selectionCount() { return this.selected.length; },
+        get nothingSelected() { return this.selected.length === 0; },
+    }));
     /**
      * Aufgaben-Inbox Bulk-Auswahl (workitems/inbox.html). Reagiert
      * auf das Custom-Event ``workitem-bulk-clear`` aus dem Backend
