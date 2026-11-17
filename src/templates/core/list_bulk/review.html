@@ -16,7 +16,7 @@
     {% if form.non_field_errors %}<div role="alert" class="text-red-700">{{ form.non_field_errors }}</div>{% endif %}
     {% for field in form.visible_fields %}{% include "components/_form_field.html" with field=field %}{% endfor %}
     <div class="flex flex-wrap gap-3 items-center">
-        <button type="submit" class="btn-primary px-4 py-2 min-h-[44px]">{{ bulk.action_label }}</button>
+        <button type="submit" class="{% if bulk.needs_reason or bulk.action == 'approve' %}bg-red-600 text-white text-sm font-medium rounded-md hover:bg-red-700{% else %}btn-primary{% endif %} px-4 py-2 min-h-[44px]">{{ bulk.action_label }}</button>
         <a href="{{ bulk.return_to }}" class="text-sm text-accent hover:underline min-h-[44px] inline-flex items-center">{% trans "Abbrechen" %}</a>
     </div>
 </form>

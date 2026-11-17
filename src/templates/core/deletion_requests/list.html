@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load i18n nav_tags %}
+{% load i18n nav_tags list_bulk_tags %}
 
 {% block title %}{% trans "Löschanträge" %} – Anlaufstelle{% endblock %}
 
@@ -9,9 +9,11 @@
 {% subnav "datenschutz" %}
 
 {# Ausstehend #}
-<section class="mb-8">
-    <h2 class="text-[12px] font-bold uppercase tracking-wider text-ink-muted mb-3">{% trans "Ausstehend" %} ({{ pending_requests|length }})</h2>
+{% list_bulk_config 'deletion_requests' as bulk %}
+<section class="mb-8" data-list-bulk-region x-data="listBulkSelect">
+    <h2 class="text-[12px] font-bold uppercase tracking-wider text-ink-muted mb-3">{% trans "Ausstehend" %} ({{ pending_page.paginator.count }})</h2>
     {% if pending_requests %}
+    {% include "components/_list_bulk_toolbar.html" with bulk=bulk %}
     <div class="space-y-3">
         {% for dr in pending_requests %}
         {# data-testid/-dr-pk: stabiler Karten-Scope fuer E2E (Refs #1736). #}
@@ -19,6 +21,7 @@
              data-testid="deletion-request-card" data-dr-pk="{{ dr.pk }}">
             <div class="flex items-center justify-between mb-2">
                 <div class="flex items-center gap-2 flex-wrap">
+                    {% include "components/_list_bulk_checkbox.html" with bulk=bulk object=dr label=dr.target_label %}
                     {% include "core/deletion_requests/partials/target.html" %}
                     <span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-yellow-100 text-yellow-800">{% trans "Ausstehend" %}</span>
                 </div>
@@ -55,6 +58,7 @@
         </div>
         {% endfor %}
     </div>
+    {% include "components/_pagination.html" with page=pending_page %}
     {% else %}
     <p class="text-sm text-ink-muted">{% trans "Keine ausstehenden Löschanträge" %}</p>
     {% endif %}
