@@ -21,7 +21,7 @@ class ListBulkConfirmForm(TailwindFormMixin, forms.Form):
         label=_("Begründung"),
         required=False,
         max_length=4000,
-        widget=forms.Textarea(attrs={"rows": 3, "class": "resize-none"}),
+        widget=forms.Textarea(attrs={"rows": 3}),
     )
     assignee = forms.ModelChoiceField(
         queryset=User.objects.none(),

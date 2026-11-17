@@ -67,3 +67,12 @@ def test_visible_rows_have_external_post_selection_controls(
     assert controls.items and any(item["value"] == str(target.pk) for item in controls.items)
     assert all(item["form"] == form_id for item in controls.items)
     assert len({item["id"] for item in controls.items}) == len(controls.items)
+
+
+def test_reason_field_uses_the_shared_full_width_input_style(staff_user):
+    from core.forms.list_bulk import ListBulkConfirmForm
+    from core.forms.widgets import INPUT_CSS
+
+    form = ListBulkConfirmForm(facility=staff_user.facility, needs_reason=True)
+    assert form.fields["reason"].widget.attrs["class"] == INPUT_CSS
+    assert form.fields["reason"].widget.attrs["rows"] == 3
