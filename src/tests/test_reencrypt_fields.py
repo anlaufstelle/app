@@ -1125,7 +1125,7 @@ class TestRotationCompareAndSwapRace:
     def test_history_redaction_between_read_and_write_wins(
         self, facility, client_identified, doc_type_crisis, staff_user, monkeypatch
     ):
-        """Refs #2177 (Red-Team B-12): der Retentionssweep gewinnt gegen die Rotation.
+        """Refs #2177 (Review): der Retentionssweep gewinnt gegen die Rotation.
 
         Beobachtend gebaut: der Redaktions-Sweep committet auf einer eigenen
         Verbindung genau zwischen Lesen und Schreiben der Rotation; geprueft

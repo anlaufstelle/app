@@ -1,6 +1,6 @@
 """Mutation regression tests for ``core.services.dashboard.focus_box`` (Refs #2174, #2193).
 
-Quelle: ``welle-l-0.99/reports/m-scratch/batch-dashboard-1.json`` (Triage
+Quelle: ``Prüfrunde-0.99/reports/m-scratch/batch-dashboard-1.json`` (Triage
 ``reports/m-scratch/pins-dashboard-1/triage-099-dashboard-1.json``).
 
 ``build_focus_box()`` sortiert offene/laufende Team-Aufgaben über eine

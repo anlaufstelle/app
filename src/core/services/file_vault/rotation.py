@@ -335,7 +335,7 @@ def _reencrypt_event_history(dry_run: bool, *, on_contended: Callable[[], None] 
     an dieser Stelle liefe beim Package-Import von ``file_vault`` selbst in
     einen echten Zirkel (``file_vault`` re-exportiert ``rotate_all``).
 
-    Refs #2177 (Red-Team B-12): Dies war der siebte und letzte Pfad, der noch
+    Refs #2177 (Review): Dies war der siebte und letzte Pfad, der noch
     **unbedingt** schrieb — #2131 hatte die sechs anderen auf Row-Lock +
     wertgebundenes Compare-and-Swap umgestellt, diesen aber uebersehen. Auf
     ``data_before``/``data_after`` arbeiten zwei produktive Konkurrenzschreiber

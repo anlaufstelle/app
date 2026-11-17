@@ -118,7 +118,7 @@ Die automatisierte Prüfung fand **11** dieser Befunde; die übrigen **36** stam
 
 ### 2.2 Befundliste
 
-Reihenfolge nach Schwere. Status: „behoben" (Fix-Welle B2/B2' — Commit-Bereich auf dem Hauptzweig main siehe § 2.4), „offen" (bewusst, mit Grund) oder „Handtest § 3" (nur mit Screenreader entscheidbar). Die Korrekturwellen B2/B2' sind in § 2.4 beschrieben.
+Reihenfolge nach Schwere. Status: „behoben" (Korrekturen B2/B2' — Commit-Bereich auf dem Hauptzweig main siehe § 2.4), „offen" (bewusst, mit Grund) oder „Handtest § 3" (nur mit Screenreader entscheidbar). Die Korrekturwellen B2/B2' sind in § 2.4 beschrieben.
 
 | ID | Erfolgskriterium | Schwere | Welle | Status / Fix |
 |---|---|---|---|---|
@@ -203,7 +203,7 @@ Die „Vorher“-Werte stammen aus den Design-Tokens der Stilvorlage bzw. der Fa
 | — (Nachtrag) | Feed-Karten-Labels | `text-ink-muted` bei 70 %: 2,82:1 | volles `text-ink-muted`: **5,066:1** (Karte) / **4,574:1** (Seite) | bestanden |
 | — (Nachtrag) | Übergabe-Zeitstempel | `text-ink-muted`: 4,314:1 | `text-ink`: **16,021:1** | bestanden |
 
-Die beiden mit „— (Nachtrag)" markierten Zeilen sind keine der 47 Befunde aus § 2.2: Es sind datenabhängige Kontrastknoten (Feed-Karten-Labels, Übergabe-Zeitstempel), die erst während der Fix-Wellen am gerenderten Feed bzw. an der Übergabe-Zusammenfassung auffielen und deshalb keine eigene A11Y-ID tragen; behoben als Teil der Fix-Welle mechanisch (B2, siehe § 2.4).
+Die beiden mit „— (Nachtrag)" markierten Zeilen sind keine der 47 Befunde aus § 2.2: Es sind datenabhängige Kontrastknoten (Feed-Karten-Labels, Übergabe-Zeitstempel), die erst während der Fix-Wellen am gerenderten Feed bzw. an der Übergabe-Zusammenfassung auffielen und deshalb keine eigene A11Y-ID tragen; behoben als Teil der Korrekturen mechanisch (B2, siehe § 2.4).
 
 Zusätzlich bestätige (bewusst akzeptierte) Ausgangswerte ohne Korrekturbedarf: gedämpfter Fließtext 5,07:1 (Kartenweiß) bzw. 4,57:1 (Seitenhintergrund), Akzentgrün auf Weiß 7,13:1, Orange auf Weiß bei ≥ 20 px fett 3,56:1 (große Schrift, Schwelle 3:1), Statusabzeichen 4,57–8,75:1 — Einzelheiten in § 4 (A-09, A-10).
 
@@ -240,8 +240,8 @@ Zählweise: je Welle alle Commits auf dem Hauptzweig (main), einschließlich der
 
 | Welle | Inhalt | Befunde | Commits auf main (Basis + erste Korrekturrunde + Integrationsnachträge) |
 |---|---|---|---|
-| B2 — Fix-Welle mechanisch | Rein additive Auszeichnungen: Beschriftungen, `aria-label`, `for`/`id`, Tabellen-Zeilenköpfe, Farbklassen, der Rahmen-Token | 37 | 14 — `af01a9f3`…`40de9876` (7 Basis-Commits) + `073b7693` (Kontrast-Nachtrag Übergabe-Zeitstempel) + `ee497379`…`fe945d77` (4 Commits der ersten Korrekturrunde) + `47128fe2`, `68400340` (2 Integrationsnachträge: PWA-Shell-Cache-Version, E2E-Selektoren) |
-| B2' — Fix-Welle Semantik/JS | Zustandsbehaftete Bedienmuster (Aufklapp-/Auswahlzustände, Kombinationsfeld), Live-Bereiche nach Teilaktualisierung, Fokus-Manager, Alpine-/JS-Anbindung | 10 | 12 — `b1a8c70f`…`2d768a15` (5 Basis-Commits) + `f94f2822`…`58e0d9ee` (4 Commits der ersten Korrekturrunde) + `b6081408`, `b514fbfa`, `c4873161` (3 Integrationsnachträge: E2E-Selektoren, Kommentar-Angleichung, Eingrenzung eines Rendering-Tests nach dem Zusammenführen mit der mechanischen Welle) |
+| B2 — Korrekturen mechanisch | Rein additive Auszeichnungen: Beschriftungen, `aria-label`, `for`/`id`, Tabellen-Zeilenköpfe, Farbklassen, der Rahmen-Token | 37 | 14 — `af01a9f3`…`40de9876` (7 Basis-Commits) + `073b7693` (Kontrast-Nachtrag Übergabe-Zeitstempel) + `ee497379`…`fe945d77` (4 Commits der ersten Korrekturrunde) + `47128fe2`, `68400340` (2 Integrationsnachträge: PWA-Shell-Cache-Version, E2E-Selektoren) |
+| B2' — Korrekturen Semantik/JS | Zustandsbehaftete Bedienmuster (Aufklapp-/Auswahlzustände, Kombinationsfeld), Live-Bereiche nach Teilaktualisierung, Fokus-Manager, Alpine-/JS-Anbindung | 10 | 12 — `b1a8c70f`…`2d768a15` (5 Basis-Commits) + `f94f2822`…`58e0d9ee` (4 Commits der ersten Korrekturrunde) + `b6081408`, `b514fbfa`, `c4873161` (3 Integrationsnachträge: E2E-Selektoren, Kommentar-Angleichung, Eingrenzung eines Rendering-Tests nach dem Zusammenführen mit der mechanischen Welle) |
 
 ### 2.5 Gelöst in #2154: `role="alert"` überschrieb die Listenrolle
 

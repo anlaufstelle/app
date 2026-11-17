@@ -1,8 +1,8 @@
 """Mutation regression tests for ``core.services.targets`` (Refs #2174, #2193).
 
 Quelle: Vollmutation #2174, Batch ``targets-1``
-(``welle-l-0.99/reports/m-scratch/batch-targets-1.json``,
-Triage ``welle-l-0.99/reports/m-scratch/pins-targets-1/triage-099-targets-1.json``). Die Batch
+(``Prüfrunde-0.99/reports/m-scratch/batch-targets-1.json``,
+Triage ``Prüfrunde-0.99/reports/m-scratch/pins-targets-1/triage-099-targets-1.json``). Die Batch
 hat 6 Survivor-Mutanten in ``target_q`` — alle drei Fehlerzweige der Funktion tragen
 wortgleich den Meldungstext ``"target_ids muss ausschließlich UUID-Werte enthalten."``, den
 Bestandstest ``test_targets.py::test_target_q_rejects_non_uuid_target_ids`` prüft aber nur per

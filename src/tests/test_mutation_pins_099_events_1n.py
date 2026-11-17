@@ -1,6 +1,6 @@
 """Mutation regression tests for ``core.services.events.idempotency`` (Refs #2174, #2193).
 
-Quelle: ``welle-l-0.99/reports/m-scratch/batch-events-1n.json`` (Triage
+Quelle: ``Prüfrunde-0.99/reports/m-scratch/batch-events-1n.json`` (Triage
 ``triage-099-events-1n.json``).
 
 Getoetete Mutante (voller ``x...__mutmut_N``-Name, Modul

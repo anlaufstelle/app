@@ -1,8 +1,8 @@
 """Mutation regression tests for ``core.services.security.mfa`` (Refs #2174, #2193).
 
 Quelle: Vollmutation #2174, Batch ``security-2``
-(``welle-l-0.99/reports/m-scratch/batch-security-2.json``, Triage
-``welle-l-0.99/reports/m-scratch/pins-security-2/triage-099-security-2.json``).
+(``Prüfrunde-0.99/reports/m-scratch/batch-security-2.json``, Triage
+``Prüfrunde-0.99/reports/m-scratch/pins-security-2/triage-099-security-2.json``).
 13 Survivor-Mutanten in drei Modulen: ``core.services.security.mfa``
 (``_hash_code`` 1, ``_get_or_create_device`` 2, ``verify_backup_code`` 2),
 ``core.services.security.totp`` (``encrypt_totp_key`` 2, ``decrypt_totp_key``

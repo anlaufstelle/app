@@ -21,7 +21,7 @@ Eigene Datei, weil die Renn-Nachweise ``django_db(transaction=True)`` brauchen
 (echte Nebenlaeufigkeit auf zwei Verbindungen) und die uebrigen Retention-Tests
 im schnellen Transaktions-Rollback laufen.
 
-Die Renn-Guards sind **beobachtend** gebaut (Welle-E-Lehre 36): zwei Faeden,
+Die Renn-Guards sind **beobachtend** gebaut (Prüfrunde-Lehre 36): zwei Faeden,
 endliche Wartezeit, Auswertung NACH dem Rennen — kein ``assert`` innerhalb des
 gesperrten Fensters.
 """

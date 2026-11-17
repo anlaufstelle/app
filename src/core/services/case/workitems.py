@@ -1,7 +1,7 @@
 """Service layer for WorkItem-related business logic.
 
 **Kanonische Sperr-Reihenfolge: Client VOR WorkItem** (Refs #2045,
-Cross-Review-Runde 2). Jeder Pfad, der beide Zeilenarten sperrt, nimmt sie in
+Review). Jeder Pfad, der beide Zeilenarten sperrt, nimmt sie in
 dieser Reihenfolge — der Merge-Pfad (``services/client/merge.py``) tat das
 bereits (``_locked_clients`` -> WorkItem-Umschreibung), die Aufgaben-Pfade
 sperrten umgekehrt. Aus beidem zusammen entstand ein realer Deadlock-Zyklus:
@@ -667,7 +667,7 @@ def _locked_workitems(workitems, user, *, protect_dynamic=False):
         forbidden_ids = [pk for pk in pks if pk in forbidden_pks]
         raise WorkItemBatchForbiddenError(forbidden_ids)
 
-    # REVALIDIERUNG (Re-Review 2): Zwischen dem ungesperrten Vorab-Lesen und
+    # REVALIDIERUNG (Review 2): Zwischen dem ungesperrten Vorab-Lesen und
     # dem Erhalt der WorkItem-Sperre kann eine Zuordnung gewechselt haben — die
     # Sperre kann Wartezeit bedeuten. Eine Aufgabe, die jetzt auf eine Person
     # zeigt, die NICHT in der gesperrten und gegateten Menge liegt, ist
@@ -801,7 +801,7 @@ def update_workitem(
         .values_list("client_id", flat=True)
         .first()
     )
-    # BEIDE Personenbezuege gehoeren VOR die WorkItem-Sperre (Re-Review 2):
+    # BEIDE Personenbezuege gehoeren VOR die WorkItem-Sperre (Review 2):
     # der bisherige und — bei einer Zuordnung ``None -> Person`` — der neue.
     # Die erste Fassung sperrte den neuen Client erst im ``client``-Zweig
     # weiter unten, also NACH dem WorkItem, und riss damit genau die
@@ -910,7 +910,7 @@ def update_workitem(
         # den ersten) oder bereits von ``_post_clean()`` mutiert (Muster #1613).
         # Der Lock haelt bis zum Commit dieser Transaktion, also auch ueber den
         # Diff-Read und das ``save()`` unten. ``db_client_id`` stammt aus dem
-        # gesperrten Lesestand oben — kein zweiter Lookup (Re-Review:
+        # gesperrten Lesestand oben — kein zweiter Lookup (Review:
         # Doppel-Query-Redundanz).
         new_pk = _client_pk(fields["client"])
         # Der neue Personenbezug ist bereits oben gesperrt und gegatet — eine

@@ -254,7 +254,7 @@ class TestCaseHoldBlocksTheManualDeletePath:
     def test_a_case_assigned_after_the_instance_was_read_still_blocks(
         self, facility, case_open, case_event, staff_user, admin_user
     ):
-        """Cross-Review Runde 1, Befund 1: der Guard darf die Fallzuordnung nicht
+        """Review, Befund 1: der Guard darf die Fallzuordnung nicht
         aus der übergebenen Instanz nehmen.
 
         ``_lock_event_row`` sperrte nur, ohne die Zeile zu lesen, und

@@ -1,6 +1,6 @@
 """Mutation regression tests for ``core.services.dashboard.external_report`` (Refs #2174, #2193).
 
-Quelle: ``welle-l-0.99/reports/m-scratch/batch-external_report-b.json`` (Triage
+Quelle: ``Prüfrunde-0.99/reports/m-scratch/batch-external_report-b.json`` (Triage
 ``reports/m-scratch/pins-external_report-b/triage-099-external_report-b.json``).
 
 Kernthema dieser Datei ist die K-Anonymitaets-Suppression externer Berichte

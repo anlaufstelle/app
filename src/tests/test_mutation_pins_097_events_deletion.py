@@ -1,7 +1,7 @@
 """Mutation regression tests for ``core.services.events.deletion`` (Refs #2149).
 
 Quelle: Prio-1-Survivors des atomaren Messlaufs
-(``welle-j-0.97/reports/triage-097-sec.json``, Batch ``sec``). Gepinnt werden
+(``Prüfrunde-0.97/reports/triage-097-sec.json``, Batch ``sec``). Gepinnt werden
 sechs bestaetigte Testluecken in genau zwei Familien — beide Male faellt ein
 Bestandteil eines ``get()``-Lookups weg, und beide Male ueberlebt der Mutant
 nur, weil jeder Bestandstest genau EINEN Loeschantrag und genau EIN Ereignis

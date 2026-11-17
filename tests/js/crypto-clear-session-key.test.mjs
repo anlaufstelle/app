@@ -2,7 +2,7 @@
 //
 // Warum diese Datei neben ``quick-exit.test.mjs`` steht: Dort spiegeln
 // Test-Doubles den Vertrag; hier wird der Vertrag selbst am ECHTEN crypto.js
-// gemessen — inklusive des Falls, den das Re-Review aufgedeckt hat.
+// gemessen — inklusive des Falls, den das Review aufgedeckt hat.
 //
 // Der Befund: ``clearSessionKey()`` fing die Fehler beider IndexedDB-Deletes ab
 // und erfuellte sein Promise trotzdem. Ein Aufrufer konnte einen Fehlschlag
@@ -310,7 +310,7 @@ describe("Quick-Exit gegen das ECHTE crypto.js", () => {
     });
 
     it("broadcastet NICHT, wenn der echte Delete scheitert", async () => {
-        // Genau der Weg aus dem Re-Review: ohne den crypto.js-Fix haette
+        // Genau der Weg aus dem Review: ohne den crypto.js-Fix haette
         // clearSessionKey hier erfolgreich aufgeloest und der Broadcast waere
         // rausgegangen, obwohl die Zeile noch steht.
         await schluesselAblegen();

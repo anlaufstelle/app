@@ -46,7 +46,7 @@ _JOIN_TIMEOUT = 30
 
 @pytest.mark.django_db(transaction=True)
 class TestAnonymizeClientNowHoldRace:
-    """Refs #2108 (Red-Team B-9): Sofortpfad muss den Hold UNTER der Sperre lesen."""
+    """Refs #2108 (Review): Sofortpfad muss den Hold UNTER der Sperre lesen."""
 
     @pytest.fixture
     def komplett(self, django_db_setup):
@@ -302,7 +302,7 @@ def person_im_papierkorb(facility, client_identified, admin_user, doc_type_conta
 
 @pytest.mark.django_db
 class TestSofortpfadPrueftAufDerGesperrtenZeile:
-    """Cross-Review Runde 1 (HOCH): Vorbedingungen gehören auf die gesperrte Zeile.
+    """Review (HOCH): Vorbedingungen gehören auf die gesperrte Zeile.
 
     Der Fix aus dem ersten Durchgang nahm die Sperre zwar, verwarf ihr Ergebnis
     aber und prüfte Papierkorb-Zustand und Hold weiter auf der **übergebenen**
@@ -374,7 +374,7 @@ def _committet_innerhalb(beobachtet, sekunden=1.0):
 
 @pytest.mark.django_db(transaction=True)
 class TestEreignisHoldWirdMitgesperrt:
-    """Cross-Review Runde 1: Ein EREIGNIS-Hold koordiniert über ``core_event``.
+    """Review: Ein EREIGNIS-Hold koordiniert über ``core_event``.
 
     ``client_has_active_hold`` zählt einen Hold auf irgendein Ereignis der
     Person mit (Refs #1066/#1756), ``create_hold_for_target`` sperrt dafür aber

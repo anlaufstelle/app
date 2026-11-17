@@ -1,6 +1,6 @@
 """Mutation regression tests for ``core.services.dashboard.external_report`` (Refs #2174, #2193).
 
-Quelle: ``welle-l-0.99/reports/m-scratch/batch-external_report-c.json`` (Triage
+Quelle: ``Prüfrunde-0.99/reports/m-scratch/batch-external_report-c.json`` (Triage
 ``reports/m-scratch/pins-external_report-c/triage-099-external_report-c.json``).
 
 Alle sechs Funktionen sind Teil der K-Anonymity-Suppressionskette (K0-K5,

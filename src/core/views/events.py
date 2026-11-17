@@ -1504,7 +1504,7 @@ class EventDeleteView(StaffRequiredMixin, View):
             # Ohne dieses Netz endete er im 500 statt in derselben Meldung, die
             # der Idempotenz-Treffer ausgibt.
             # ``created`` wird hier bewusst NICHT ausgewertet (Refs #2015,
-            # Re-Review): Anders als bei Person, Fall und Zusammenfuehrung hat
+            # Review): Anders als bei Person, Fall und Zusammenfuehrung hat
             # dieser Pfad keine getrennte „laeuft bereits"-Meldung — er gibt
             # beim Erstfund dieselbe Zeile aus wie beim Anlegen. Erstantrag,
             # Idempotenz-Treffer und Renn-Verlierer sind damit schon per

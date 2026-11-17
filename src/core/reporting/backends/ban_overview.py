@@ -72,7 +72,7 @@ Die Aufschluesselung wird deshalb mit ``margin_key=None`` deklariert, und
 Behauptung.
 
 **K4a — die Stichtagszahl ist ein Differenzkanal ueber den Erstellungszeitpunkt**
-(Refs #1754, finale Fix-Welle). ``aktiv_aktuell`` haengt am Tag der Erstellung,
+(Refs #1754, finale Korrekturen). ``aktiv_aktuell`` haengt am Tag der Erstellung,
 nicht am Berichtszeitraum. Zwei Herausgaben **desselben** Zeitraums zu
 verschiedenen Zeitpunkten unterscheiden sich deshalb genau in dieser einen Zahl,
 und ihre Differenz ist die Netto-Veraenderung der geltenden Hausverbote zwischen

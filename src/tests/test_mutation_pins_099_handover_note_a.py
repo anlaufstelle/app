@@ -1,8 +1,8 @@
 """Mutation regression tests for ``core.services.case.handover_note`` (Refs #2174, #2193).
 
 Quelle: Vollmutation #2174, Batch ``handover_note-a``
-(``welle-l-0.99/reports/m-scratch/batch-handover_note-a.json``, Triage
-``welle-l-0.99/reports/m-scratch/pins-handover_note-a/triage-099-handover_note-a.json``).
+(``Prüfrunde-0.99/reports/m-scratch/batch-handover_note-a.json``, Triage
+``Prüfrunde-0.99/reports/m-scratch/pins-handover_note-a/triage-099-handover_note-a.json``).
 66 Survivor-Mutanten in zwei Funktionen: ``save_note`` (50) und
 ``_ist_schichtkonflikt`` (16). Die anderen Funktionen des Moduls
 (``current_shift``/``next_shift``/``editable_until``/``_build_block``/

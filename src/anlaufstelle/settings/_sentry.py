@@ -74,7 +74,7 @@ _SENSITIVE_KEY_FRAGMENTS: tuple[str, ...] = (
     "remote-ip",
     "client_ip",
     "client-ip",
-    # Proxy-Ketten (Re-Review 4, Befund 12): ``Forwarded`` (RFC 7239),
+    # Proxy-Ketten (Review 4, Befund 12): ``Forwarded`` (RFC 7239),
     # ``X-Forwarded-For``, ``X-Real-IP``, ``True-Client-IP``,
     # ``CF-Connecting-IP``. ``forwarded`` als Fragment ist eindeutig genug;
     # ``via`` steht als exakter Schlüssel in ``_EXACT_SENSITIVE_KEYS``.
@@ -86,7 +86,7 @@ _SENSITIVE_KEY_FRAGMENTS: tuple[str, ...] = (
 )
 
 # Schlüssel, die EXAKT (nicht als Teilstring) maskiert werden — Refs #2198,
-# Re-Review 4 Befund 11/12. Der Teilstring-Matcher oben ist für kurze,
+# Review 4 Befund 11/12. Der Teilstring-Matcher oben ist für kurze,
 # mehrdeutige Namen ungeeignet: ``user`` als Fragment nähme ``user_id``,
 # ``user_pk`` und ``user_agent`` mit (laut Admin-Guide § 5.6 bewusst PII-arm
 # und lesbar), ``name`` nähme ``filename``/``hostname``, ``via`` nähme

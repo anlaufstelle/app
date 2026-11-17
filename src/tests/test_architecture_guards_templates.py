@@ -1090,7 +1090,7 @@ class TestStandaloneDocumentGuard:
     def _analyze(cls, source: str) -> "_StandaloneDocument":
         """Zerlegt eine Template-Quelle mit **Djangos eigenem Lexer**.
 
-        Refs #2102 (Cross-Review-Runde 2, Befund I-1): Vorher hat dieser Guard
+        Refs #2102 (Review, Befund I-1): Vorher hat dieser Guard
         Includes per Regex gesucht und Kommentare selbst weggeschnitten. Beides
         wich von Djangos Grammatik ab und war damit in beide Richtungen falsch:
 
@@ -1281,7 +1281,7 @@ class TestStandaloneDocumentGuard:
         assert document.matches(self._HARDCODED_LANG), 'Das echte lang="de" steht ausserhalb der Kommentare.'
 
     def test_scanner_rejects_unclosed_pseudo_include_tags(self, tmp_path):
-        """Refs #2102 (Re-Review I-1a): ``{% include "…"`` **ohne** ``%}`` ist
+        """Refs #2102 (Review I-1a): ``{% include "…"`` **ohne** ``%}`` ist
         fuer Django blosser Text — und darf hier nicht als Einbindung zaehlen.
 
         Die abgeloeste Regex endete direkt hinter dem Pfad-Anfuehrungszeichen
@@ -1303,7 +1303,7 @@ class TestStandaloneDocumentGuard:
         assert not document.includes_template(self._FOOTER_INCLUDE), "Der Pfad muss als eigenes Argument stehen."
 
     def test_scanner_rejects_includes_inside_named_comment_blocks(self, tmp_path):
-        """Refs #2102 (Re-Review I-1b): ``{% comment "notiz" %}`` ist ein
+        """Refs #2102 (Review I-1b): ``{% comment "notiz" %}`` ist ein
         gueltiger **benannter** Kommentarblock — Django gibt nichts davon aus.
 
         Die abgeloeste Regex kannte nur die namenlose Form und liess Includes
@@ -1327,7 +1327,7 @@ class TestStandaloneDocumentGuard:
         assert not document.matches(self._HARDCODED_LANG), "Auch das lang im Kommentarblock wird nicht ausgeliefert."
 
     def test_scanner_rejects_includes_inside_verbatim_blocks(self, tmp_path):
-        """Refs #2102 (Re-Review I-1c): in ``{% verbatim %}`` ist ein Include
+        """Refs #2102 (Review I-1c): in ``{% verbatim %}`` ist ein Include
         blosser Text, den Django woertlich ausgibt — keine Einbindung.
 
         Die abgeloeste Kommentar-Heuristik lag hier doppelt daneben: sie haette
@@ -1383,7 +1383,7 @@ class TestStandaloneDocumentGuard:
         assert document.include_params(self._FOOTER_INCLUDE) == [("with", "footer_authenticated=True")]
 
     def test_scanner_counts_includes_inside_html_comments(self, tmp_path):
-        """Refs #2102 (Re-Review I-1d): ein ``{% include %}`` in einem
+        """Refs #2102 (Review I-1d): ein ``{% include %}`` in einem
         **HTML**-Kommentar zaehlt sehr wohl.
 
         Django kennt ``<!-- -->`` nicht; es rendert das Include und der Browser

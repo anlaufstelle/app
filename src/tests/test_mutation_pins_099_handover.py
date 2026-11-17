@@ -1,8 +1,8 @@
 """Mutation regression tests for ``core.services.case.handover`` (Refs #2174, #2193).
 
 Quelle: Vollmutation #2174, Batch ``case-1``
-(``welle-l-0.99/reports/m-scratch/batch-case-1.json``, Triage
-``welle-l-0.99/reports/m-scratch/pins-case-1/triage-099-case-1.json``). Die Batch hat 18
+(``Prüfrunde-0.99/reports/m-scratch/batch-case-1.json``, Triage
+``Prüfrunde-0.99/reports/m-scratch/pins-case-1/triage-099-case-1.json``). Die Batch hat 18
 Survivor-Mutanten: ``_build_shift_metadata`` (5), ``_collect_stats`` (1),
 ``_collect_highlights`` (12).
 

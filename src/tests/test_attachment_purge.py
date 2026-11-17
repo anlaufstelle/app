@@ -140,7 +140,7 @@ class TestPurgeRemovesFilesRowsAndMarker:
         paths = [get_attachment_path(head), get_attachment_path(old)]
         assert all(path.exists() for path in paths)
 
-        # Refs #2045 (Cross-Review-Runde 4): Der ``.enc``-Unlink laeuft seit
+        # Refs #2045 (Review): Der ``.enc``-Unlink laeuft seit
         # der Rollback-Haertung ueber ``transaction.on_commit`` — unter der
         # Test-Transaktion committet nichts, die Callbacks muessen also
         # ausdruecklich ausgefuehrt werden.
@@ -152,7 +152,7 @@ class TestPurgeRemovesFilesRowsAndMarker:
         assert not Attachment.objects.filter(pk__in=[head.pk, old.pk]).exists()
 
     def test_rollback_keeps_files_and_rows_together(self, event_chain):
-        """Rollback-Konsistenz (Cross-Review-Runde 4).
+        """Rollback-Konsistenz (Review).
 
         Rollt eine aeussere Transaktion nach dem Purge zurueck, muessen Zeilen
         UND Dateien zurueckkehren. Vorher lag der ``.enc``-Unlink in der
@@ -382,7 +382,7 @@ class TestPurgeRoute:
         """Art.-18-Sperrvermerk blockiert den Purge wie ein Legal Hold — aber
         aus anderem Grund (Refs #2045).
 
-        Der Guard sitzt seit Cross-Review-Runde 2 IM Service unter dessen
+        Der Guard sitzt seit Review IM Service unter dessen
         eigener Sperre, nicht ungesperrt in der View davor; deshalb wird hier
         der Service direkt geprueft.
         """
@@ -414,7 +414,7 @@ class TestPurgeRoute:
 
     def test_restriction_is_checked_under_a_client_row_lock(self, event_chain):
         """Der Guard laeuft unter der Client-ZEILENSPERRE und vor dem Loeschen
-        (Re-Review 2).
+        (Review 2).
 
         Die Vorfassung nutzte das ungesperrte Anzeigepraedikat: zwischen
         Pruefung und ``delete()`` konnte die Einschraenkung gesetzt werden und
@@ -897,7 +897,7 @@ class TestPurgeEntryPointAtTheCase:
 
 @pytest.mark.django_db(transaction=True)
 class TestPurgeInAutocommit:
-    """Direktaufruf OHNE aeussere Transaktion (Cross-Review-Runde 4).
+    """Direktaufruf OHNE aeussere Transaktion (Review).
 
     Der Default ``django_db`` wickelt jeden Test in eine Transaktion — ein
     Test, der dort „laeuft ohne aeussere Transaktion" behauptet, beweist genau

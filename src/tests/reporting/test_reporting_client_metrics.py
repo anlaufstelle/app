@@ -211,7 +211,7 @@ def _rohergebnis(records, aktive, neuaufnahmen=0):
 
 class TestPrepareExport:
     def test_alles_unter_der_schwelle_faellt(self, backend, facility):
-        """Anforderungsaenderung (finale Fix-Welle, Refs #1754): frueher pinnte
+        """Anforderungsaenderung (finale Korrekturen, Refs #1754): frueher pinnte
         dieser Test eine **stehenbleibende** Zeile ``{"u18": None}``. Genau die
         war das Leck — die Zeilenexistenz publiziert „alle < k aktiven Personen
         sind u18". Liegt die Personenzahl unter der Schwelle, faellt die
@@ -385,7 +385,7 @@ class TestPrepareExport:
 
 class TestEndeZuEndeUeberBuildDataset:
     def test_panel_sicht_zeigt_suppressierte_zahlen(self, backend, facility, staff_user, doc_type):
-        """Anforderungsaenderung (finale Fix-Welle, Refs #1754): drei aktive
+        """Anforderungsaenderung (finale Korrekturen, Refs #1754): drei aktive
         Personen liegen unter der Schwelle, also faellt die Altersverteilung
         **ganz** — vorher blieb die genullte ``u18``-Zeile stehen und verriet,
         dass alle drei Personen unter 18 sind (K0-Fail-safe)."""

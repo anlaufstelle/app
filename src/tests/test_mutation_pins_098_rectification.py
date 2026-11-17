@@ -1,6 +1,6 @@
 """Mutation regression tests for ``core.services.client.rectification`` (Refs #2193).
 
-Quelle: ``welle-k-0.98/reports/c-scratch/batch-case-client.json``
+Quelle: ``Prüfrunde-0.98/reports/c-scratch/batch-case-client.json``
 (``triage-097-client.json``). 15 Survivors in vier Funktionen — keine
 Überschneidung mit den bereits in ``test_mutation_pins_097_rectification.py``
 gepinnten Mutanten (dort: Zieltreue der Reloads unter der Zeilensperre,

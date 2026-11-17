@@ -1,4 +1,4 @@
-"""Aufbewahrungssperre auf einen Merge-Tombstone (Refs #2144, Red-Team B-11).
+"""Aufbewahrungssperre auf einen Merge-Tombstone (Refs #2144, Review).
 
 ``create_hold_for_target`` sperrte fuer ``target_type="Client"`` zwar die
 Personenzeile (Refs #2108/#2122), las auf ihr aber **nicht** ``merged_into_id``.
@@ -24,7 +24,7 @@ beide Stufen auf" (Refs #2123 baut darauf auf), und der Hold auf eine redigierte
 Person traegt das bestehende Verspaetungsmerkmal
 ``history_already_redacted=True``, statt zu knallen.
 
-Der Renn-Guard ist **beobachtend** gebaut (Welle-E-Lehre 36): zwei Faeden,
+Der Renn-Guard ist **beobachtend** gebaut (Prüfrunde-Lehre 36): zwei Faeden,
 endliche Wartezeit, Auswertung NACH dem Rennen — kein ``assert`` im gesperrten
 Fenster.
 """

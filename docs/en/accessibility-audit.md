@@ -31,4 +31,4 @@ These checks do not replace a full WCAG assessment or assistive-technology testi
 <!-- translation-source: docs/accessibility-audit.md (section 2.3 addendum) -->
 <!-- translation-version: v0.99.11 -->
 <!-- translation-date: 2026-11-13 -->
-<!-- source-hash: cdf8d4d6ebd39347df5592ca33df2eb7b1bd63a6 -->
+<!-- source-hash: fd0fd534a420bd12fd8fb0987feb05daa69e8eb7 -->

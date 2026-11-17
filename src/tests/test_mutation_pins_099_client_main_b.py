@@ -1,8 +1,8 @@
 """Mutation regression tests for ``core.services.client.main`` (Refs #2174, #2193).
 
 Quelle: Vollmutation #2174, Batch ``main-b``
-(``welle-l-0.99/reports/m-scratch/batch-main-b.json``,
-Triage ``welle-l-0.99/reports/m-scratch/pins-main-b/triage-099-main-b.json``). Die Batch hat 55
+(``Prüfrunde-0.99/reports/m-scratch/batch-main-b.json``,
+Triage ``Prüfrunde-0.99/reports/m-scratch/pins-main-b/triage-099-main-b.json``). Die Batch hat 55
 Survivor-Mutanten; 50 sind Testlücken (``test``) und 5 ``equivalent``. Keine ``bug``-Urteile.
 
 * **Meldungs-VERLUST/-varianten an der Service-API (37 Mutanten, neun Guard-Stellen, neun

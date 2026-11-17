@@ -58,7 +58,7 @@ class TestApproveDeletionHonoursHolds:
     def test_a_case_assigned_between_load_and_delete_still_stops_the_approval(
         self, facility, case_open, case_event, staff_user, admin_user, monkeypatch
     ):
-        """Cross-Review Runde 1, Befund 1 — auf dem geprüften Weg.
+        """Review, Befund 1 — auf dem geprüften Weg.
 
         ``approve_deletion`` lädt das Ereignis selbst und reicht die Instanz an
         ``soft_delete_event`` weiter. Zwischen diesem Laden und dem Erwerb der

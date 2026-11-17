@@ -1,8 +1,8 @@
 """Mutation regression tests for ``core.services.events.tally_undo`` (Refs #2174, #2193).
 
 Quelle: Vollmutation #2174, Batch ``events-5``
-(``welle-l-0.99/reports/m-scratch/batch-events-5.json``, Triage
-``welle-l-0.99/reports/m-scratch/pins-events-5/triage-099-events-5.json``).
+(``Prüfrunde-0.99/reports/m-scratch/batch-events-5.json``, Triage
+``Prüfrunde-0.99/reports/m-scratch/pins-events-5/triage-099-events-5.json``).
 28 Survivor-/No-tests-Mutanten in drei Modulen: ``core.services.events.tally_undo``
 (11), ``core.services.events.feed`` (9), ``core.services.events.tally`` (8).
 

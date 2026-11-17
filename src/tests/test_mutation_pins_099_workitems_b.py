@@ -13,7 +13,7 @@ Modul ``core.services.case.workitems`` (zweiter Teilbaum, Batch
 Wiederkehrende Familien dieses Batches:
 
 * **Diagnose-Log beim Reassignment-waehrend-Sperre** — ``_locked_workitems``
-  loggt, wenn die Revalidierung (Re-Review 2) ein Item nach dem Sperren
+  loggt, wenn die Revalidierung (Review 2) ein Item nach dem Sperren
   wieder herausfiltert. Elf Mutanten verstuemmeln entweder den ``skipped``-
   Zaehler, den Meldungstext oder die Schluessel des ``extra``-Dicts; ein
   Rennen wird per gepatchtem ``assert_processing_allowed`` ausgeloest (Muster

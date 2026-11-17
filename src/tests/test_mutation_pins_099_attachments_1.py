@@ -2,8 +2,8 @@
 (Refs #2174, #2193).
 
 Quelle: Vollmutation #2174, Batch ``attachments-1``
-(``welle-l-0.99/reports/m-scratch/batch-attachments-1.json``, Triage
-``welle-l-0.99/reports/m-scratch/pins-attachments-1/triage-099-attachments-1.json``).
+(``Prüfrunde-0.99/reports/m-scratch/batch-attachments-1.json``, Triage
+``Prüfrunde-0.99/reports/m-scratch/pins-attachments-1/triage-099-attachments-1.json``).
 Der Batch hat 55 Survivor-Mutanten in der Datei-Loeschkette/Versionierung der
 Anhang-Domaene: ``crud.py`` (Staging, REMOVE/REPLACE/ADD, ersatzloses Loeschen
 einer Kette, Typwechsel-Verwurf) und ``context.py`` (read-only Anzeige-Kontexte,

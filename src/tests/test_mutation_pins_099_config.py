@@ -1,8 +1,8 @@
 """Mutation regression tests for ``core.forms.config`` (Refs #2174, #2193).
 
 Quelle: Vollmutation #2174, Batch ``config-a``
-(``welle-l-0.99/reports/m-scratch/batch-config-a.json``, Triage
-``welle-l-0.99/reports/m-scratch/pins-config-a/triage-099-config-a.json``). Die Batch hat 60
+(``Prüfrunde-0.99/reports/m-scratch/batch-config-a.json``, Triage
+``Prüfrunde-0.99/reports/m-scratch/pins-config-a/triage-099-config-a.json``). Die Batch hat 60
 Survivor-Mutanten in ``DocumentTypeForm.__init__`` (32) und
 ``FieldTemplateForm.clean_options_json`` (28). Von den beiden Modulfunktionen sind zwei weitere
 Batches (``config-b``, ``config-c``) mit ANDEREN Funktionen desselben Moduls unterwegs — diese

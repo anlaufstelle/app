@@ -162,7 +162,7 @@ class TestExportMarkerTellsTheTruth:
 @pytest.mark.django_db
 class TestChunking:
     """Die Chargierung muss die geschriebene Menge begrenzen, nicht nur die
-    vorgelesenen Personen-IDs (Cross-Review-Runde 2).
+    vorgelesenen Personen-IDs (Review).
 
     Die erste Fassung begrenzte ``_CHUNK`` auf die Client-IDs und sammelte
     danach **alle** Ereignisse dieser Personen in ein einziges ``bulk_update``.

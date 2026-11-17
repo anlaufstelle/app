@@ -1,8 +1,8 @@
 """Mutation regression tests for ``core.services.client.restriction`` (Refs #2174, #2193).
 
 Quelle: Vollmutation #2174, Batch ``client-2``
-(``welle-l-0.99/reports/m-scratch/batch-client-2.json``,
-Triage ``welle-l-0.99/reports/m-scratch/pins-client-2/triage-099-client-2.json``). Die
+(``Prüfrunde-0.99/reports/m-scratch/batch-client-2.json``,
+Triage ``Prüfrunde-0.99/reports/m-scratch/pins-client-2/triage-099-client-2.json``). Die
 Batch hat 70 Survivor-Mutanten ueber vier Module; 53 sind Testlücken (``test``), 17 sind
 ``equivalent`` (Begründung je Mutante in der Triage-JSON; keine ``skip``-Mutanten — jede
 Wortlaut-/Case-Variante wird von einem der Exakt-Wortlaut-Pins unten mitgetötet). Die 53

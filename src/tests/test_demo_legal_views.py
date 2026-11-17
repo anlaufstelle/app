@@ -60,7 +60,7 @@ class TestImprintPlaceholder:
         body = client.get("/impressum/").content.decode()
         assert "Erika Musterfrau" not in body
         # Bewusst die Komposition (nie das nackte Token): der Release-Sanitizer
-        # swapt umami.example.org konsistent auf einen Beispiel-Host; den nackten
+        # ersetzt den instanzspezifischen Analytics-Host durch einen Beispiel-Host; den nackten
         # Plattform-Namen strippte er zum Leerstring -> Assertion im Public-Baum
         # immer rot (Stage-CI-Befund #1701).
         assert "umami.example.org" not in body
@@ -87,7 +87,7 @@ class TestPrivacyPlaceholder:
         body = client.get("/datenschutzerklaerung/").content.decode()
         assert "Erika Musterfrau" not in body
         # Bewusst die Komposition (nie das nackte Token): der Release-Sanitizer
-        # swapt umami.example.org konsistent auf einen Beispiel-Host; den nackten
+        # ersetzt den instanzspezifischen Analytics-Host durch einen Beispiel-Host; den nackten
         # Plattform-Namen strippte er zum Leerstring -> Assertion im Public-Baum
         # immer rot (Stage-CI-Befund #1701).
         assert "umami.example.org" not in body

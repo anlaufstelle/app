@@ -1,6 +1,6 @@
 """Mutation regression tests for ``core.services.system`` (Refs #2174, #2193).
 
-Quelle: ``welle-l-0.99/reports/m-scratch/batch-system-1n.json``. Die vier
+Quelle: ``Prüfrunde-0.99/reports/m-scratch/batch-system-1n.json``. Die vier
 Mutanten dieser Batch-Datei waren in den Batches ``system-3``, ``system-2``
 bzw. ``facility_export-d`` als ``equivalent``/``skip`` eingestuft; die
 Familienreview hat das widerlegt und bindend vorgegeben: alle vier sind

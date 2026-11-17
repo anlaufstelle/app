@@ -1,6 +1,6 @@
 """Mutation regression tests for ``core.services.events.tally_undo`` (Refs #2193).
 
-Quelle: ``welle-k-0.98/reports/c-scratch/batch-case-client.json``
+Quelle: ``Prüfrunde-0.98/reports/c-scratch/batch-case-client.json``
 (``triage-097-sec.json``). Acht Survivors, KEINE Überschneidung mit den in
 ``test_mutation_pins_097_tally_undo.py`` bereits gepinnten Mutanten (dort:
 ``_matches_identity__mutmut_4``, ``undo_tally_event__mutmut_28/29/30/39/40/66/68``

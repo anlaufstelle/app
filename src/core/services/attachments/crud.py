@@ -1029,7 +1029,7 @@ def purge_attachment_chain(owner, entry_id):
         owner-gescopt.
     :param entry_id: Kennung der Versionskette (nicht die Attachment-PK).
     **Art.-18-Sperrvermerk** (Refs #2045) blockiert genauso — seit dem
-    Re-Review IM Service statt ungesperrt in der View davor. Bewusst derselbe
+    Review IM Service statt ungesperrt in der View davor. Bewusst derselbe
     Fehlertyp wie beim Legal Hold: die View hat dafuer laengst einen Zweig, der
     die Meldung ausgibt und die Bestaetigungsseite verlaesst; ein zweiter
     Fehlerpfad haette dasselbe Ergebnis mit mehr Code erzeugt. Fachlich sind es
@@ -1052,7 +1052,7 @@ def purge_attachment_chain(owner, entry_id):
     owner_client_id = owner.pk if owner.__class__.__name__ == "Client" else getattr(owner, "client_id", None)
 
     # Art.-18-Gate unter der Client-ZEILENSPERRE, in derselben Transaktion wie
-    # die Loeschung (Re-Review 2): das ungesperrte Anzeigepraedikat liess ein
+    # die Loeschung (Review 2): das ungesperrte Anzeigepraedikat liess ein
     # TOCTOU-Fenster zwischen Pruefung und ``delete()``. ``assert_processing_allowed``
     # ist die eine Autoritaet; ihr ``ValidationError`` wird hier in den
     # etablierten Blocked-Fehlertyp uebersetzt, damit die View ihren
@@ -1126,7 +1126,7 @@ def purge_attachment_chain(owner, entry_id):
         owner.attachments.filter(entry_id=entry_id).delete()
 
         # Der ``.enc``-Unlink laeuft NACH dem aeussersten Commit
-        # (Cross-Review-Runde 4). Vorher lag er in der Transaktion und war
+        # (Review). Vorher lag er in der Transaktion und war
         # damit nicht rollback-bar: rollte eine aeussere Transaktion zurueck
         # oder scheiterte der Commit, kehrten Marker und Attachment-Zeilen
         # zurueck — die Dateien nicht. Die Zeile zeigte dann dauerhaft ins

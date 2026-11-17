@@ -1,7 +1,7 @@
 """Mutation regression tests for ``core.forms.events``.
 
 Quelle: Survivor-Triage des ``mutation-delta``-Laufs zum Meilenstein release-0.93,
-Vorgabe ``welle-f-0.93/reports/pin-events.json``. Modul unter Test:
+Vorgabe ``Prüfrunde-0.93/reports/pin-events.json``. Modul unter Test:
 :mod:`core.forms.events` (``src/core/forms/events.py``).
 
 Gepinnt werden genau zwei Mutanten:

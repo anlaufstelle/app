@@ -1,7 +1,7 @@
 """Mutation regression tests for ``core.services.dynamic_data`` (Refs #2174, #2193).
 
-Quelle: ``welle-l-0.99/reports/m-scratch/batch-dynamic_data-b.json``
-(Triage: ``welle-l-0.99/reports/m-scratch/pins-dynamic_data-b/triage-099-dynamic_data-b.json``).
+Quelle: ``Prüfrunde-0.99/reports/m-scratch/batch-dynamic_data-b.json``
+(Triage: ``Prüfrunde-0.99/reports/m-scratch/pins-dynamic_data-b/triage-099-dynamic_data-b.json``).
 Elf Survivor über sechs Funktionen — Batch ``dynamic_data-a`` (paralleler
 Pin-Agent, eigene Datei) deckt den Rest des Moduls ab, keine Überschneidung:
 

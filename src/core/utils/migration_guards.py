@@ -47,7 +47,7 @@ bekommen. Beides ist ueberholt: die Liste war schon bei ihrer Niederschrift
 unvollstaendig, und die Begruendung („laengst angewandt" / „transitiv durch
 ``0123`` geschuetzt") traegt genau den Fall nicht, um den es geht — die
 **Neuinstallation oder den Restore**, bei dem ``0001``..``HEAD`` in einem Lauf
-und moeglicherweise unter der falschen Rolle durchlaufen (Red-Team B-7).
+und moeglicherweise unter der falschen Rolle durchlaufen (Review).
 
 Der Guard steht deshalb jetzt in **jeder** ``RunPython``-Funktion, die eine
 RLS-Tabelle schreibt — auch in den Vor-``0047``-Migrationen, weil die Regel

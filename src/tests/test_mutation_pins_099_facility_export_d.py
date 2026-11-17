@@ -1,6 +1,6 @@
 """Mutation regression tests for ``core.services.system.facility_export`` (Refs #2174, #2193).
 
-Quelle: ``welle-l-0.99/reports/m-scratch/batch-facility_export-d.json``
+Quelle: ``Prüfrunde-0.99/reports/m-scratch/batch-facility_export-d.json``
 (Triage ``triage-099-facility_export-d.json``). Deckt sechs Funktionen des
 Facility-Exports (DSGVO Art. 20) ab: ``_build_configuration`` (Sortierung der
 Konfigurationslisten), ``_serialize_event`` (Export-Schema einer Ereigniszeile

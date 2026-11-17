@@ -160,7 +160,7 @@ def _value_input_context(
 
     Gemeinsam genutzt vom HTMX-Swap-Endpoint (``ConditionValueInputView``) und vom
     Edit-Formular (``ConditionUpdateView.get``), damit der Prefill im Edit-Flow das
-    identische typisierte Input rendert wie der Live-Swap (Bug-Fix Runde 2, Minor 2).
+    identische typisierte Input rendert wie der Live-Swap (Review, Minor 2).
     """
     return {
         "field_type": field_template.field_type,

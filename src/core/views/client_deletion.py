@@ -128,7 +128,7 @@ class ClientDeleteRequestView(StaffRequiredMixin, View):
             )
             return redirect("core:client_detail", pk=pk)
         if not created:
-            # Refs #2015 (Re-Review): Der Service hat den bestehenden Antrag
+            # Refs #2015 (Review): Der Service hat den bestehenden Antrag
             # zurueckgeliefert — seit dem Zeilenlock (Refs #2017) der REGELFALL
             # fuer den Verlierer eines echten Rennens, der frueher im
             # IntegrityError landete. Dieselbe Antwort wie beim Erstfund oben,

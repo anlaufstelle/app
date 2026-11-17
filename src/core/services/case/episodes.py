@@ -152,7 +152,7 @@ def create_episode(case, user, *, title, started_at=None, ended_at=None, documen
 
     Das Anlegen lag bisher als reine Modell-Methode vor und wurde von der View
     direkt gerufen; damit gab es keinen Ort fuer das Art.-18-Gate ausser der
-    View selbst — und ein View-Check ist genau das, was der Re-Review an den
+    View selbst — und ein View-Check ist genau das, was der Review an den
     Loeschpfaden beanstandet hat. Diese duenne Naht gibt dem Gate den Platz im
     Service, ohne die Modell-Methode (fremdes Modul) anzufassen: Status-Guard und
     Feldsemantik bleiben unveraendert dort.

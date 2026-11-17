@@ -1,6 +1,6 @@
 """Mutation regression tests for ``core.services.events.history_diff`` (Refs #2174, #2193).
 
-Quelle: ``welle-l-0.99/reports/m-scratch/batch-events-1.json`` (Triage
+Quelle: ``Prüfrunde-0.99/reports/m-scratch/batch-events-1.json`` (Triage
 ``triage-099-events-1.json``). Alle 63 Survivor-Mutanten dieses Batches
 sitzen im selben Modul: die Diff-/Maskierungs-Logik fuer
 ``EventHistory``-Eintraege (Vorrang-Regel #1961: restricted > Datei-Marker >

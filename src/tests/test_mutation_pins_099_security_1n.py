@@ -1,8 +1,8 @@
 """Mutation regression tests for ``core.services.security.locking.check_version_conflict`` (Refs #2174, #2193).
 
 Quelle: Vollmutation #2174, Batch ``security-1n``
-(``welle-l-0.99/reports/m-scratch/batch-security-1n.json``, Triage
-``welle-l-0.99/reports/m-scratch/pins-security-1n/triage-099-security-1n.json``).
+(``Prüfrunde-0.99/reports/m-scratch/batch-security-1n.json``, Triage
+``Prüfrunde-0.99/reports/m-scratch/pins-security-1n/triage-099-security-1n.json``).
 7 Survivor-Mutanten in ``core.services.security.locking.check_version_conflict``
 (``_27``/``_32``/``_39``/``_43``/``_44``/``_50``/``_55``) — allesamt
 Meldungs-Verlust (``ValidationError(<Text>)`` -> ``ValidationError(None)``

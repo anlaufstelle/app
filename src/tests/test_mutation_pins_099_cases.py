@@ -1,6 +1,6 @@
 """Mutation regression tests for ``core.forms.cases`` (Refs #2174, #2193).
 
-Quelle: ``welle-l-0.99/reports/m-scratch/batch-forms-3.json`` (Triage
+Quelle: ``Prüfrunde-0.99/reports/m-scratch/batch-forms-3.json`` (Triage
 ``triage-099-forms-3.json``). Vier Tests toeten elf Survivor-Mutanten:
 
 * **``xǁCaseFormǁ__init____mutmut_32``/``_34``/``_35``/``_36``**: das

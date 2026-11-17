@@ -1,6 +1,6 @@
 """Mutation regression tests for ``core.services.config.block_order`` (Refs #2174, #2193).
 
-Quelle: ``welle-l-0.99/reports/m-scratch/batch-block_order-b.json`` (Triage
+Quelle: ``Prüfrunde-0.99/reports/m-scratch/batch-block_order-b.json`` (Triage
 ``triage-099-block_order-b.json``).
 
 Beide Survivor sitzen in ``iter_blocks_in_order`` und betreffen je einen

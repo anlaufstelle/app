@@ -74,7 +74,7 @@ pytestmark = pytest.mark.django_db
 
 # ── core.services.client.main ───────────────────────────────────────────────
 #
-# Pin-Tests der Prio-1-Survivor aus ``core.services.client.main`` (Welle-E-Nachlauf).
+# Pin-Tests der Prio-1-Survivor aus ``core.services.client.main`` (Prüfrunde-Nachlauf).
 #
 # Quelle: ``src/core/services/client/main.py`` (Modul
 # ``core.services.client.main``), Mutantenbaum

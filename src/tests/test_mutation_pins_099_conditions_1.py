@@ -1,7 +1,7 @@
 """Mutation regression tests for ``core.services.conditions`` (Refs #2174, #2193).
 
-Quelle: ``welle-l-0.99/reports/m-scratch/batch-conditions-1.json`` (15
-Survivor-Mutanten, Triage ``welle-l-0.99/reports/m-scratch/pins-conditions-1/
+Quelle: ``Prüfrunde-0.99/reports/m-scratch/batch-conditions-1.json`` (15
+Survivor-Mutanten, Triage ``Prüfrunde-0.99/reports/m-scratch/pins-conditions-1/
 triage-099-conditions-1.json``). Ein Modul: ``core.services.conditions``
 (der DB-freie Bedingungs-Evaluator + der modell-abhaengige E12-Payload-
 Builder ``build_conditions_payload``, M1, Refs #1057).

@@ -1,6 +1,6 @@
 """Mutation regression tests for ``core.services.config.delete_blockers`` (Refs #2174, #2193).
 
-Quelle: ``welle-l-0.99/reports/m-scratch/batch-delete_blockers-b.json``
+Quelle: ``Prüfrunde-0.99/reports/m-scratch/batch-delete_blockers-b.json``
 (Triage ``triage-099-delete_blockers-b.json``).
 
 Konventionen wie in den uebrigen ``test_mutation_pins_099_*``-Dateien:

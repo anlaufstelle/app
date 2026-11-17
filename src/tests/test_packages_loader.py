@@ -915,7 +915,7 @@ class TestNumberRangeTriState:
         assert FieldTemplate.objects.get(slug="dauer").min_value == 5
 
     def test_dry_run_reports_setting_a_value_without_writing(self, facility):
-        """Minor aus Review-Runde 1: Löschen und Unverändert waren bereits
+        """Minor aus Review: Löschen und Unverändert waren bereits
         dry-run-getestet, Setzen (Update auf einen neuen expliziten Wert)
         fehlte."""
         raw = _raw()

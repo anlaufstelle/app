@@ -79,7 +79,7 @@ def collect_doomed_events(facility, settings_obj, now):
 def _lock_event_and_recheck_hold(facility, pk):
     """Sperrt Personen- und Ereigniszeile und liest den Hold DANACH (ADR-050 D2).
 
-    Refs #2107 (Red-Team B-5): Die sechs Sammelstellen lesen ihre Hold-Mengen
+    Refs #2107 (Review): Die sechs Sammelstellen lesen ihre Hold-Mengen
     genau einmal zu Strategiebeginn. Zwischen dieser Lesung und dem Schreiben
     liegt beim naechtlichen Batch ueber tausende Ereignisse ein Fenster von
     Minuten — ein in dieser Zeit angelegter Hold (Behoerdenanordnung) erreichte

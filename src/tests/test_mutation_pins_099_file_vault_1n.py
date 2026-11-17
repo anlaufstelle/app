@@ -1,7 +1,7 @@
 """Mutation regression tests for ``core.services.file_vault.encryption`` (Refs #2174, #2193).
 
-Quelle: ``welle-l-0.99/reports/m-scratch/batch-file_vault-1n.json`` (7 Survivor-Mutanten,
-Triage ``welle-l-0.99/reports/m-scratch/pins-file_vault-1n/triage-099-file_vault-1n.json``).
+Quelle: ``Prüfrunde-0.99/reports/m-scratch/batch-file_vault-1n.json`` (7 Survivor-Mutanten,
+Triage ``Prüfrunde-0.99/reports/m-scratch/pins-file_vault-1n/triage-099-file_vault-1n.json``).
 Alle sieben Mutanten waren im Batch ``encryption-a`` faelschlich als ``skip`` eingestuft
 (Meldungstext per Teilstring/``match=`` bereits „erreicht") — die Familienreview hat das
 widerlegt: die betroffenen ``EncryptionError``-Texte werden real vom Import-Wizard

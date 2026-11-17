@@ -51,7 +51,7 @@ Zahl bestenfalls eine Schranke, nie ein exakter Wert — und die Schranke ist
 schwaecher als das, was die Suppression ohnehin einraeumt (< *k*).
 
 **K4a — die Stichtagszahl ist ein Differenzkanal ueber den Erstellungszeitpunkt**
-(Refs #1754, finale Fix-Welle). ``offene_faelle_aktuell`` haengt am Tag der
+(Refs #1754, finale Korrekturen). ``offene_faelle_aktuell`` haengt am Tag der
 Erstellung, nicht am Berichtszeitraum. Zwei Herausgaben **desselben** Zeitraums
 zu verschiedenen Zeitpunkten unterscheiden sich genau in dieser Zahl, und ihre
 Differenz ist die Netto-Veraenderung der offenen Faelle zwischen den beiden

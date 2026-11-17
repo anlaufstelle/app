@@ -1,6 +1,6 @@
 """Mutation regression tests for ``core.services.client.restriction`` (Refs #2193).
 
-Quelle: ``welle-k-0.98/reports/c-scratch/batch-case-client.json``
+Quelle: ``Prüfrunde-0.98/reports/c-scratch/batch-case-client.json``
 (``triage-097-client.json``). Fünf der sechs Batch-Mutanten sind NEU
 (``x__restricted_flag__mutmut_1`` ist bereits in
 ``test_mutation_pins_097_restriction.py::test_anzeige_praedikat_liest_ohne_zeilensperre``

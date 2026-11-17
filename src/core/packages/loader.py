@@ -46,7 +46,7 @@ Semantik-Entscheide (verbindlich, E13–E15):
   löschte; ein explizites ``null`` löscht unverändert in beiden Fassungen).
   ``default.yaml`` selbst zeigt den Praxis-Impact — ``dauer``/``ausgabe``/
   ``rueckgabe`` führen mindestens eine der beiden Grenzen nicht mit
-  (Kompatibilitätsentscheid, Task M1-B2/#1934, Review-Runde 1).
+  (Kompatibilitätsentscheid, Task M1-B2/#1934, Review).
 * **``default_value``** follows the same tri-state (a semantic change without
   a ``schema_version`` bump, equally one-sided in the protective direction):
   key missing => a default maintained in the configuration UI stays untouched,

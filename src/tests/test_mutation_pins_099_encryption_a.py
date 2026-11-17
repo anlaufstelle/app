@@ -1,8 +1,8 @@
 """Mutation regression tests for ``core.services.file_vault.encryption`` (Refs #2174, #2193).
 
 Quelle: Vollmutation #2174, Batch ``encryption-a``
-(``welle-l-0.99/reports/m-scratch/batch-encryption-a.json``, Triage
-``welle-l-0.99/reports/m-scratch/pins-encryption-a/triage-099-encryption-a.json``).
+(``Prüfrunde-0.99/reports/m-scratch/batch-encryption-a.json``, Triage
+``Prüfrunde-0.99/reports/m-scratch/pins-encryption-a/triage-099-encryption-a.json``).
 69 Survivor-Mutanten in fünf Funktionen: ``encrypt_file`` (29),
 ``decrypt_file_stream`` (18), ``safe_decrypt`` (11), ``_get_keys`` (6),
 ``encrypt_field`` (5). Die restlichen Funktionen des Moduls (``decrypt_field``,

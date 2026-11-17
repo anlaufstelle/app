@@ -236,7 +236,7 @@ def _used_bytes(facility) -> int:
 @pytest.mark.django_db(transaction=True)
 @pytest.mark.postgres
 class TestKontingentGegenNebenlaeufigeUploads:
-    """Refs #2178 (Red-Team B-13): Ueberzug 0 Byte, egal wie viele parallel."""
+    """Refs #2178 (Review): Ueberzug 0 Byte, egal wie viele parallel."""
 
     def test_zwei_parallele_uploads_am_limit_gewinnt_nur_einer(
         self, quota_facility, upload_target, staff_user, occupy, stage

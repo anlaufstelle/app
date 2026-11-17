@@ -379,5 +379,5 @@ The largest collective pre-release to date — the configurability milestones M0
 
 <!-- translation-source: docs/fachkonzept-anlaufstelle.md -->
 <!-- translation-version: v0.99.11 -->
-<!-- source-hash: 643b57638b10d18831c6b8408a1c7a2a043789b1 -->
+<!-- source-hash: d72983ae8ce8070bcaf95d422eae003cdcbcc97c -->
 <!-- translation-date: 2026-11-16 -->

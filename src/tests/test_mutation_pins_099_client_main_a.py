@@ -1,8 +1,8 @@
 """Mutation regression tests for ``core.services.client.main`` (Refs #2174, #2193).
 
 Quelle: Vollmutation #2174, Batch ``main-a``
-(``welle-l-0.99/reports/m-scratch/batch-main-a.json``,
-Triage ``welle-l-0.99/reports/m-scratch/pins-main-a/triage-099-main-a.json``). Die
+(``Prüfrunde-0.99/reports/m-scratch/batch-main-a.json``,
+Triage ``Prüfrunde-0.99/reports/m-scratch/pins-main-a/triage-099-main-a.json``). Die
 Batch hat 60 Survivor-Mutanten in genau diesen drei Funktionen — dem DSGVO-
 Loeschpfad (Vier-Augen-Genehmigung) und der Aggregat-Anonymisierung einer
 Person. 59 sind Testlücken (``test``), EINE (``x_anonymize_client__mutmut_29``)

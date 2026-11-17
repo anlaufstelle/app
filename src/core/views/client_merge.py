@@ -246,7 +246,7 @@ class ClientMergeView(StaffRequiredMixin, HTMXPartialMixin, View):
             return redirect("core:client_detail", pk=pk)
 
         if not created:
-            # Refs #2015 (Re-Review): bestehender Antrag vom Service — dieselbe
+            # Refs #2015 (Review): bestehender Antrag vom Service — dieselbe
             # Antwort wie beim Erstfund oben, keine falsche Erfolgsmeldung.
             messages.info(
                 request,

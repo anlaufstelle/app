@@ -580,7 +580,7 @@ class TestUebernehmenPruefetDieAngezeigteFassung:
 class TestSchichtwechselUeberHttp:
     """E-16: derselbe Ablauf wie im Browsergate, aber ohne Playwright.
 
-    Der Re-Review hat den E2E-Dienstplanwechsel als Django-HTTP-Sequenz
+    Der Review hat den E2E-Dienstplanwechsel als Django-HTTP-Sequenz
     nachgestellt und dabei gezeigt, dass er am Tagesrand kippt. Genau diese
     Sequenz steht hier als Unit-Test — sie laeuft in jedem Vollauf mit und
     haengt nicht am Browsergate.

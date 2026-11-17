@@ -1,7 +1,7 @@
 """Mutation regression tests for ``core.services.events.context``, ``core.services.events.deletion``,
 ``core.services.events.fields`` (Refs #2174, #2193).
 
-Quelle: ``welle-l-0.99/reports/m-scratch/batch-events-4.json`` (Triage
+Quelle: ``Prüfrunde-0.99/reports/m-scratch/batch-events-4.json`` (Triage
 ``triage-099-events-4.json``). 63 Survivors ueber drei Module; zwei davon
 (``x__build_field_display_entry__mutmut_7`` und
 ``x_build_event_detail_context__mutmut_16``) sind nachweislich aequivalent —

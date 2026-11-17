@@ -203,7 +203,7 @@ class TestDiscovery:
             registry.get_backends()
 
     def test_registrierungsfehler_wird_nicht_als_importfehler_verschleift(self, monkeypatch):
-        """Punkt 7 (Welle-A-Polish): ``register_backend`` wirft bei ungueltigem
+        """Punkt 7 (Prüfrunde-Polish): ``register_backend`` wirft bei ungueltigem
         Slug/Doppelregistrierung bereits ein aussagekraeftiges
         ``ImproperlyConfigured`` — ``_discover()`` darf das nicht in die
         generische „nicht importierbar"-Meldung wickeln, sonst geht die

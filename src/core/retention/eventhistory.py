@@ -233,7 +233,7 @@ def lock_and_partition_events(event_ids):
     """Sperrt Personen- und Ereigniszeilen einer Charge und teilt sie in drei Mengen.
 
     Der gemeinsame Prueferbaustein von Sweep **und** Bestandsmigration
-    (Re-Review Finding A): beide brauchen dieselbe Disziplin, und zwei
+    (Review Finding A): beide brauchen dieselbe Disziplin, und zwei
     Fassungen davon waeren genau die Drift, die ADR-044 §3 benennt.
     Facility-agnostisch, weil die Migration installationsweit laeuft — die
     Einrichtungen werden aus den Ereignissen selbst abgeleitet.
@@ -243,7 +243,7 @@ def lock_and_partition_events(event_ids):
     1. **Personenzeilen** — dedupliziert, nach ``pk`` sortiert. Koordinations-
        punkt gegen einen gleichzeitig entstehenden Personen-Hold.
     2. **Ereigniszeilen** — Koordinationspunkt gegen den Event-Hold.
-    3. **Revalidierung des Event->Client-Bezugs** (Re-Review Finding C). Die
+    3. **Revalidierung des Event->Client-Bezugs** (Review Finding C). Die
        Zuordnung wurde VOR den Sperren gelesen; ein Merge kann das Ereignis
        waehrend der Sperrwartezeit auf einen anderen, ungesperrten Klienten
        verschieben (``services/client/merge.py``), dessen Hold diese Charge
@@ -617,7 +617,7 @@ def _count_without_held(facility, *rows_querysets):
     anschliessend (richtigerweise) zurueckstellt.
 
     **Er darf auch nicht MEHR zaehlen als der echte Lauf** (Refs #2085,
-    Cross-Review Runde 2). Die Kandidatenmengen sind bewusst nicht disjunkt:
+    Review). Die Kandidatenmengen sind bewusst nicht disjunkt:
     dieselbe Historienzeile kann zugleich zu einem soft-geloeschten Ereignis
     (D2) und zu einer anonymisierten Person gehoeren, und eine alte lebende
     Zeile kann zugleich Art.-17- und Alterskandidat sein. Der echte Lauf

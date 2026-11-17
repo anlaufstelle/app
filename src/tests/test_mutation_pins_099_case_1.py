@@ -1,8 +1,8 @@
 """Mutation regression tests for ``core.services.case.cases`` (Refs #2174, #2193).
 
 Quelle: Vollmutation #2174, Batch ``case-1``
-(``welle-l-0.99/reports/m-scratch/batch-case-1.json``, Triage
-``welle-l-0.99/reports/m-scratch/pins-case-1/triage-099-case-1.json``). Die Batch hat 23
+(``Prüfrunde-0.99/reports/m-scratch/batch-case-1.json``, Triage
+``Prüfrunde-0.99/reports/m-scratch/pins-case-1/triage-099-case-1.json``). Die Batch hat 23
 Survivor-Mutanten in ``create_case`` (12) und ``assign_event_to_case`` (11) — alle bis auf
 einen sind Meldungs-Verlust-/Text-Varianten (Klasse ``test``, Prio 3) an sechs
 ``raise``-Stellen (``ValidationError``/``ValueError``): je EIN Pin pro Stelle mit exakter

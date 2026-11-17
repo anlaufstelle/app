@@ -1,8 +1,8 @@
 """Mutation regression tests for ``core.services.client.rectification`` (Refs #2174, #2193).
 
 Quelle: Vollmutation #2174, Batch ``client-1``
-(``welle-l-0.99/reports/m-scratch/batch-client-1.json``,
-Triage ``welle-l-0.99/reports/m-scratch/pins-client-1/triage-099-client-1.json``). Die Batch hat 61
+(``Prüfrunde-0.99/reports/m-scratch/batch-client-1.json``,
+Triage ``Prüfrunde-0.99/reports/m-scratch/pins-client-1/triage-099-client-1.json``). Die Batch hat 61
 Survivor-Mutanten; 56 sind Testlücken (``test``) — darunter 30 reine WORTLAUT-Varianten desselben
 Textes (Groß-/Kleinschreibung oder der mutmut-``XX``-Marker), die von den exakten Meldungs-Pins
 unten mitgetötet werden und deshalb nicht als ``skip`` gelten — und fünf sind

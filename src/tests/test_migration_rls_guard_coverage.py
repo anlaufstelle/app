@@ -8,7 +8,7 @@ im Modul-Docstring des Guards und in der Sorgfalt der Autorin. Die
 Alt-Migrationen aus der Zeit vor Refs #1746 trugen ihn nicht — liefe eine
 Neuinstallation oder ein Restore mit der NOBYPASSRLS-App-Rolle, gingen ihre
 Backfills **still auf 0 Zeilen** durch, waehrend die neueren Migrationen
-fail-loud abbraechen (Red-Team B-7, Refs #2114).
+fail-loud abbraechen (Review, Refs #2114).
 
 Dieser Guard leitet die Anforderung **ab** statt sie zu wiederholen:
 
@@ -38,10 +38,10 @@ einer NOSUPERUSER/NOBYPASSRLS-Rolle aufgerufen und muss ``MigrationRoleError``
 werfen — der Guard steht vor jedem ``apps.get_model``, deshalb genuegt
 ``apps=None``.
 
-**Scan-Funktion mit ``root=``-Parameter** (Welle-C-Lehre): der Negativpfad
+**Scan-Funktion mit ``root=``-Parameter** (Prüfrunde-Lehre): der Negativpfad
 laeuft gegen ``tmp_path``, nie mit einer Probe im echten Migrationsbaum.
 
-**Import-Falle** (Welle-D-Befund): ``tests.test_rls_functional`` traegt einen
+**Import-Falle** (Prüfrunde-Befund): ``tests.test_rls_functional`` traegt einen
 ``pytest.skip(allow_module_level=True)`` fuer mutmut-Laeufe. Der Import der
 Fixtures propagiert diesen Skip auf dieses Modul — unschaedlich, weil es als
 ``architecture`` markiert und im Mutations-Lauf ohnehin deselektiert ist

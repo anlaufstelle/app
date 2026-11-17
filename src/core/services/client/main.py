@@ -1452,7 +1452,7 @@ def restore_client(client, user):
 def _lock_client_event_rows(client):
     """Sperrt die Ereigniszeilen der Person — zweite Stufe der kanonischen Ordnung.
 
-    Refs #2108 (Cross-Review Runde 1): ``client_has_active_hold`` zaehlt einen
+    Refs #2108 (Review): ``client_has_active_hold`` zaehlt einen
     Hold auf IRGENDEIN Ereignis der Person mit (Refs #1066/#1756), und
     ``create_hold_for_target`` koordiniert einen Ereignis-Hold ueber
     ``core_event`` — nicht ueber ``core_client``. Die Personensperre allein
@@ -1535,7 +1535,7 @@ def anonymize_client_now(client, user):
 
     Der Datensatz bleibt danach soft-geloescht — anonymisiert, nicht auferstanden.
 
-    Refs #2108 (Red-Team B-9): Die Hold-Pruefung (b) lag frueher VOR jeder
+    Refs #2108 (Review): Die Hold-Pruefung (b) lag frueher VOR jeder
     Sperre, und die anschliessende Redaktion nahm gar keine. Bei einer Person
     mit vielen Ereignissen dauert sie Sekunden (``_redact_live_events`` speichert
     jedes Ereignis einzeln) — ein in dieser Zeit angeordneter Hold kam zu spaet,
@@ -1550,7 +1550,7 @@ def anonymize_client_now(client, user):
     wartet auf die Zeile und entsteht dokumentiert verspaetet
     (``history_already_redacted``).
 
-    Cross-Review Runde 1: **Jede** Vorbedingung wird auf der GESPERRTEN Zeile
+    Review: **Jede** Vorbedingung wird auf der GESPERRTEN Zeile
     gelesen, und die Kaskade laeuft auf ihr weiter. Die uebergebene Instanz
     stammt womoeglich aus einem Lesevorgang von vor der Sperrwartezeit — wurde
     die Person in dieser Zeit wiederhergestellt, haette der Sofortpfad einen
@@ -1692,7 +1692,7 @@ def anonymize_eligible_soft_deleted_clients(facility, settings_obj, *, dry_run=F
             # nicht mehr. Dieselbe Regel wie beim Sammeln, nur jetzt auf der
             # gesperrten Zeile; die Anonymisierung wird bloss aufgeschoben,
             # ein spaeterer Lauf holt sie nach. Die Ereigniszeilen kommen
-            # (Cross-Review Runde 1) mit unter die Sperre — ein Ereignis-Hold
+            # (Review) mit unter die Sperre — ein Ereignis-Hold
             # koordiniert ueber ``core_event``, nicht ueber ``core_client``.
             # Person -> Fall -> Ereignis wie im Sofortpfad: die Faelle vor den
             # Ereignissen, obwohl die Kaskade sie erst spaeter schreibt

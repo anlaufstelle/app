@@ -72,7 +72,7 @@ def _backend_export(facility, user, backend, date_from, date_to, fmt="csv"):
     """Ein Download aus der Backend-Pipeline (``DatasetExportView``).
 
     Traegt den Backend-Slug im ``detail`` — die View schreibt ihn seit jeher,
-    die Uebersicht wertete ihn bis zur finalen Fix-Welle (Refs #1754) nicht aus
+    die Uebersicht wertete ihn bis zur finalen Korrekturen (Refs #1754) nicht aus
     und identifizierte alle neun Backends ueber ihr Ausgabeformat.
     """
     from core.services.dashboard.release_log import RELEASE_ARTIFACT_KEY

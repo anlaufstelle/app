@@ -1,7 +1,7 @@
 """Mutation regression tests for ``core.services.events.tally_undo`` (Refs #2149).
 
 Quelle: Prio-1-Survivors des atomaren Messlaufs
-(``welle-j-0.97/reports/triage-097-sec.json``, Batch ``sec``). Acht
+(``Prüfrunde-0.97/reports/triage-097-sec.json``, Batch ``sec``). Acht
 bestaetigte Testluecken in drei Familien:
 
 * **Die Capability-Identitaet** (:func:`_matches_identity`) — aus der

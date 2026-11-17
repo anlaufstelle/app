@@ -43,7 +43,7 @@ from core.services.events import (
     current_tally_context,
     enrich_events_with_preview,
 )
-from core.services.system import get_active_bans
+from core.services.system import can_filter_active_bans, get_active_bans
 from core.services.system.ban_details import (
     hide_ban_details,
     resolve_ban_details,
@@ -92,7 +92,10 @@ def _ban_details_context(facility, user, state, active_bans):
     dropped.
     """
     resolved = resolve_ban_details(user, facility, active_bans)
-    return {"ban_details": None if state.is_handover else resolved}
+    return {
+        "ban_details": None if state.is_handover else resolved,
+        "can_filter_active_bans": can_filter_active_bans(facility, user),
+    }
 
 
 #: Feed type pills (design: als-screens.jsx filter pills).

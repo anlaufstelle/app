@@ -1,9 +1,9 @@
 """Mutation regression tests for ``core.services.system.field_types`` (Refs #2174, #2193).
 
-Quelle: ``welle-l-0.99/reports/m-scratch/batch-system-1.json`` (64
+Quelle: ``Prüfrunde-0.99/reports/m-scratch/batch-system-1.json`` (64
 Survivors/No-Tests über die Default-Wert-Validatoren und die
 Import-Koerzierungs-Adapter der Feldtyp-Registry). Triage:
-``welle-l-0.99/reports/m-scratch/pins-system-1/triage-099-system-1.json``.
+``Prüfrunde-0.99/reports/m-scratch/pins-system-1/triage-099-system-1.json``.
 
 Bestehende Tests (``test_field_types_registry.py``) prüfen für die meisten
 Validatoren nur ``pytest.raises(ValidationError)`` ohne den ``default_value``-

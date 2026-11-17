@@ -1,6 +1,6 @@
 """Mutation regression tests for ``core.services.config.block_order`` (Refs #2174, #2193).
 
-Quelle: ``welle-l-0.99/reports/m-scratch/batch-block_order-a.json``
+Quelle: ``Prüfrunde-0.99/reports/m-scratch/batch-block_order-a.json``
 (Triage ``pins-block_order-a/triage-099-block_order-a.json``). Das Modul ist
 auf zwei Batches a/b verteilt (andere Funktionen, unabhaengig bearbeitet) — diese Datei
 deckt AUSSCHLIESSLICH die Batch-``block_order-a``-Funktionen ab (``pin_suffix``
@@ -101,7 +101,7 @@ Mutant in der Triage-JSON):**
 
 Alle Äquivalenz-Urteile sind zusätzlich per Kill-Lauf UNTER der jeweiligen
 Mutante mit der FERTIGEN Pin-Datei bestätigt (Bericht Abschnitt 3,
-``killmap.tsv``: ``GRUEN-BESTAETIGT-AEQUIVALENT`` statt nur behauptet).
+``Mutationstest-Auswertung``: ``GRUEN-BESTAETIGT-AEQUIVALENT`` statt nur behauptet).
 
 ``_encryption_key`` liegt modulweit an (Lehre 112): der Mutantenbaum hat
 keine ``.env`` und damit keinen ``ENCRYPTION_KEYS``.

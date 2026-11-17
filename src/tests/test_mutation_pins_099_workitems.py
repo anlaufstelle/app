@@ -1,8 +1,8 @@
 """Mutation regression tests for ``core.forms.workitems`` (Refs #2174, #2193).
 
 Quelle: Vollmutation #2174, Batch ``forms-2``
-(``welle-l-0.99/reports/m-scratch/batch-forms-2.json``,
-Triage ``welle-l-0.99/reports/m-scratch/pins-forms-2/triage-099-forms-2.json``). Die Batch hat 22
+(``Prüfrunde-0.99/reports/m-scratch/batch-forms-2.json``,
+Triage ``Prüfrunde-0.99/reports/m-scratch/pins-forms-2/triage-099-forms-2.json``). Die Batch hat 22
 Survivor-Mutanten in ``WorkItemForm`` (``__init__``, ``clean``); 9 davon werden hier mit fünf
 Tests gepinnt. 6 Mutanten sind ``equivalent`` (Django-eigene Rückfallregeln bzw. ein Default-Wert,
 der bereits mit dem Widget-Default übereinstimmt) und 7 sind ``skip`` (reine

@@ -1,7 +1,7 @@
 """Mutation regression tests for ``core.services.events.crud``.
 
 Quelle: Survivor-Triage des Mutations-Deltas v0.96.0
-(``welle-i-0.96/reports/pin-task-events-import.json``). Gepinnt werden 13
+(``Prüfrunde-0.96/reports/pin-task-events-import.json``). Gepinnt werden 13
 bestaetigte Testluecken des Event-Schreib- und Loeschpfads in vier Familien:
 
 * **Art.-18-Gate im Loeschpfad** — ``assert_processing_allowed(None, ...)``

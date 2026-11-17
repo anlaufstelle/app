@@ -109,7 +109,7 @@ def _deletion_workflow_write() -> Iterator[None]:
     """Art.-17-Ausstieg fuer den GEPRUEFTEN Vier-Augen-Loeschweg.
 
     Die destruktiven Services (``soft_delete_event``, ``soft_delete_case``,
-    ``purge_attachment_chain``) gaten seit dem Re-Review unter ihrer eigenen
+    ``purge_attachment_chain``) gaten seit dem Review unter ihrer eigenen
     Zeilensperre — der Guard sitzt also im Service, nicht mehr ungesperrt in
     der View davor (TOCTOU-Befund). Damit braucht der ERLAUBTE Weg einen
     benannten Ausstieg: die Genehmigung eines Vier-Augen-Loeschantrags ruft

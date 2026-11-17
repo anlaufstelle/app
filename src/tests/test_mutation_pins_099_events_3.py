@@ -1,6 +1,6 @@
 """Mutation regression tests for ``core.services.events.crud`` (Refs #2174, #2193).
 
-Quelle: ``welle-l-0.99/reports/m-scratch/batch-events-3.json`` (Triage
+Quelle: ``Prüfrunde-0.99/reports/m-scratch/batch-events-3.json`` (Triage
 ``triage-099-events-3.json``). Von den 40 Survivor-Mutanten dieses Batches
 sind 25 Klasse ``test`` (dieser Datei gepinnt) und 15 nachweislich
 ``equivalent`` (NICHT gepinnt, Begründung siehe Triage-JSON):

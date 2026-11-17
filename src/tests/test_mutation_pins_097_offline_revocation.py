@@ -1,7 +1,7 @@
 """Mutation regression tests for ``core.services.system.offline_revocation`` (Refs #2149).
 
 Quelle: Prio-1-Survivor des atomaren Messlaufs
-(``welle-j-0.97/reports/triage-097-sec.json``, Batch ``sec``).
+(``Prüfrunde-0.97/reports/triage-097-sec.json``, Batch ``sec``).
 
 ``list_offline_client_revocations`` liest eine Zeile mehr als der Deckel
 erlaubt, loggt beim Ueberlauf laut und liefert die auf

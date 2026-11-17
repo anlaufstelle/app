@@ -541,7 +541,7 @@ class TestPrepareExportHook:
 
 
 class TestRandfaelle:
-    """Punkt 5 (Welle-A-Polish): leere ``records``, fehlender FieldSpec-Key im
+    """Punkt 5 (Prüfrunde-Polish): leere ``records``, fehlender FieldSpec-Key im
     Record (``record.get``-Pfad) und expliziter ``None``-Zellwert.
     """
 

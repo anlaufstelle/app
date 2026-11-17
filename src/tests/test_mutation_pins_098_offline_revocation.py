@@ -1,6 +1,6 @@
 """Mutation regression tests for ``core.services.system.offline_revocation`` (Refs #2193).
 
-Quelle: ``welle-k-0.98/reports/c-scratch/batch-case-client.json``
+Quelle: ``Prüfrunde-0.98/reports/c-scratch/batch-case-client.json``
 (``triage-097-sec.json``). Zwei der drei Batch-Mutanten sind NEU
 (``x_list_offline_client_revocations__mutmut_17`` ist bereits als „Beifang" in
 ``test_mutation_pins_097_offline_revocation.py`` gepinnt — siehe Bericht,

@@ -1,11 +1,11 @@
 """Mutation regression tests for ``core.services.system.bans`` (Refs #2174, #2193).
 
-Quelle: ``welle-l-0.99/reports/m-scratch/batch-system-2.json`` (43
+Quelle: ``Prüfrunde-0.99/reports/m-scratch/batch-system-2.json`` (43
 Survivors über ``_user_may_see_grund``, ``_collect_active_bans``,
 ``_project_ban_data``, ``get_active_bans`` und ``get_active_bans_for_client``).
 24 der 43 Mutanten sind nachweislich equivalent oder reine
 Logging-Textvarianten ohne Leser (siehe
-``welle-l-0.99/reports/m-pins-system-2-report.md``); die verbleibenden 19
+``Prüfrunde-0.99/reports/m-pins-system-2-report.md``); die verbleibenden 19
 echten Testlücken werden hier gepinnt (teils mehrere Mutanten je Test, wenn
 dieselbe Beobachtung sie alle tötet):
 

@@ -339,7 +339,7 @@ def _commit_staged_upload(owner, field_template, staged, user, *, supersedes=Non
                 "Der abzuloesende Anhang gehoert nicht zum Owner dieses Uploads "
                 f"(supersedes={supersedes.pk!r}, owner={owner._meta.model_name}:{owner.pk!r})"
             )
-        # #2178 (Red-Team B-13): fail-closed Backstop VOR dem Insert — die Summe
+        # #2178 (Review): fail-closed Backstop VOR dem Insert — die Summe
         # ein zweites Mal lesen, diesmal unter der Sperre der Einrichtung. Der
         # Vorab-Check in ``prepare_encrypted_upload`` liegt ausserhalb jeder
         # Transaktion und spart nur den Scan; ohne diese Stufe ueberziehen

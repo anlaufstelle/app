@@ -1,7 +1,7 @@
 """Mutation regression tests for ``core.services.file_vault.storage``, ``core.services.file_vault.cleanup``,
 ``core.services.file_vault.rotation`` (Refs #2174, #2193).
 
-Quelle: ``welle-l-0.99/reports/m-scratch/batch-file_vault-1.json`` (Triage
+Quelle: ``Prüfrunde-0.99/reports/m-scratch/batch-file_vault-1.json`` (Triage
 ``triage-099-file_vault-1.json``). 68 Survivor, davon 57 als ``test``
 klassifiziert und hier gepinnt (24 Pin-Tests, mehrere Mutanten je Pin;
 11 ``equivalent`` sind in der Triage-Datei begruendet, kein Pin; 0 ``skip`` —

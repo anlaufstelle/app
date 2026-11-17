@@ -343,7 +343,7 @@ def _lock_open_proposal(proposal, user):
 def _lock_target_rows_for_approval(proposal):
     """Sperrt Ziel-Person und Ziel-Ereignis — der gemeinsame Anker mit der Hold-Anlage.
 
-    Cross-Review Runde 1 (BLOCKER): Die erste Fassung sperrte nur
+    Review (BLOCKER): Die erste Fassung sperrte nur
     ``core_retentionproposal`` und las die Holds danach ungesperrt.
     ``create_hold_for_target`` koordiniert aber ueber die ZIELZEILE — Ereignis-
     Holds auf ``core_event``, Personen-Holds auf ``core_client`` (ADR-050 D2).

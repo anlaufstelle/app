@@ -4,7 +4,7 @@ Dokumentiert bewusste Security-Entscheidungen, die beim Audit der Tiefenanalyse 
 
 ---
 
-## `core_user` bleibt RLS-frei (Finding)
+## `core_user` bleibt RLS-frei (Entscheidung)
 
 **Status:** Design-Entscheidung, kein Fix notwendig.
 
@@ -33,7 +33,7 @@ Der Retro-Audit #600 hat die Liste der RLS-geschützten Tabellen vollständig du
 
 ---
 
-## `SESSION_COOKIE_SAMESITE = "Lax"` bleibt (Finding)
+## `SESSION_COOKIE_SAMESITE = "Lax"` bleibt (Entscheidung)
 
 **Status:** Design-Entscheidung mit Rationale.
 

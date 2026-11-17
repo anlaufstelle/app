@@ -1,9 +1,9 @@
 """Mutation regression tests for ``core.services.system.offline_revocation``,
 ``core.services.system.ban_revision`` (Refs #2174, #2193).
 
-Quelle: ``welle-l-0.99/reports/m-scratch/batch-system-4.json`` (11 Survivor-
+Quelle: ``Prüfrunde-0.99/reports/m-scratch/batch-system-4.json`` (11 Survivor-
 Mutanten über die Offline-Widerrufsliste und die Hausverbots-Revision;
-Triage: ``welle-l-0.99/reports/m-scratch/pins-system-4/triage-099-system-4.json``).
+Triage: ``Prüfrunde-0.99/reports/m-scratch/pins-system-4/triage-099-system-4.json``).
 9 der 11 Mutanten sind Klasse ``test`` (hier gepinnt), 2 sind nachweislich
 ``equivalent`` (NICHT gepinnt, Begründung siehe Triage-JSON).
 

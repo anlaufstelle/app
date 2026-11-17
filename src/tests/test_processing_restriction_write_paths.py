@@ -172,7 +172,7 @@ class TestCaseSubObjectsBlocked:
             update_episode(episode, staff_user, basis_token=episode_basis_token(episode), title="Umbenannt")
 
     def test_create_episode_blocked(self, case_open, restricted_client, staff_user):
-        """Re-Review-Befund: Das Anlegen lief als reine Modell-Methode an der
+        """Review-Befund: Das Anlegen lief als reine Modell-Methode an der
         Service-Schicht vorbei."""
         from core.services.case.episodes import create_episode
 
@@ -239,7 +239,7 @@ class TestWorkItemPathsBlocked:
     def test_assigning_a_personless_task_to_a_restricted_client_is_blocked(
         self, facility, restricted_client, staff_user
     ):
-        """Re-Review-Befund: Das Gate prüfte nur den BISHERIGEN Personenbezug.
+        """Review-Befund: Das Gate prüfte nur den BISHERIGEN Personenbezug.
 
         Das Ursprungs-Pinning erlaubt genau den Übergang „personenlos -> Person"
         — und damit lief die Zuordnung an eine eingeschränkte Person durch.
@@ -253,7 +253,7 @@ class TestWorkItemPathsBlocked:
         assert workitem.client_id is None
 
     def test_recurrence_duplicate_blocked(self, facility, restricted_client, staff_user):
-        """Re-Review-Befund: Die Folgeaufgabe entstand als Neuanlage mit
+        """Review-Befund: Die Folgeaufgabe entstand als Neuanlage mit
         demselben Personenbezug, ohne Guard."""
         from core.models import WorkItem as WorkItemModel
         from core.services.case import duplicate_recurring_workitem
@@ -305,7 +305,7 @@ class TestMergeBlocked:
             merge_clients(restricted_client, target, lead_user)
 
     def test_merge_request_blocked(self, facility, restricted_client, staff_user):
-        """Re-Review-Befund: Der Merge-ANTRAG war ungegatet.
+        """Review-Befund: Der Merge-ANTRAG war ungegatet.
 
         Anders als der Art.-17-Löschantrag ist die Zusammenführung kein
         Betroffenenrecht, sondern eine Aktenführungs-Entscheidung — sie darf
@@ -521,7 +521,7 @@ class TestAttachmentPurgeBlocked:
         Vier-Augen-Loeschworkflow.
 
         Die frühere Fassung dieses Tests legte weder einen Anhang an noch
-        setzte sie einen Purge ab (Re-Review-Befund 5). Sie tut jetzt beides:
+        setzte sie einen Purge ab (Review-Befund 5). Sie tut jetzt beides:
         echter personen-eigener Anhang, echter Service-Aufruf, Nachweis von
         Refusal UND Fortbestand. Der Weg über die HTTP-Route samt
         Bestätigungsseite liegt bei den übrigen Purge-Tests

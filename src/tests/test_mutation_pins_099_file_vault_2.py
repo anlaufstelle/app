@@ -38,7 +38,7 @@ Vier Mutationsachsen in diesem Batch:
 
 Vier weitere Survivor sind ``equivalent`` (Diff + Begruendung in
 ``triage-099-file_vault-2.json``, gegen die fertige Pin-Datei unter
-``MUTANT_UNDER_TEST`` nachgefahren, siehe ``killmap.tsv``): zwei
+``MUTANT_UNDER_TEST`` nachgefahren, siehe ``Mutationstest-Auswertung``): zwei
 ``_extension``-``rsplit``-Varianten (Index ``[-1]`` liefert bei mindestens
 einem Punkt unabhaengig von ``maxsplit``/Index-Vorzeichen denselben Rest
 nach dem letzten Punkt) und ein Ersatzwert-Mutant derselben Funktion (der

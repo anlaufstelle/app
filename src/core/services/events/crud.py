@@ -629,7 +629,7 @@ LEGAL_HOLD_BLOCKS_DELETE_MESSAGE = _(
 def _lock_client_row(client_id):
     """Sperrt die Personenzeile — erste Stufe der kanonischen Ordnung (ADR-050 D2).
 
-    Bis zum Re-Review entstand diese Sperre nur als **Nebenwirkung** von
+    Bis zum Review entstand diese Sperre nur als **Nebenwirkung** von
     ``assert_processing_allowed(lock=True)``. Der gepruefte Vier-Augen-Weg
     laeuft aber im benannten Loeschworkflow-Kontext, in dem das Art.-18-Gate
     sofort zurueckkehrt — Art. 17 gilt waehrend einer Art.-18-Einschraenkung
@@ -703,7 +703,7 @@ def _assert_current_client_binding(event):
     den neuen Bezug und sperrt in der richtigen Reihenfolge.
 
     Die **Fall**-Zuordnung kommt aus derselben Lesung (Refs #2197,
-    Cross-Review-Runde 1): sie wird nicht revalidiert, sondern schlicht
+    Review): sie wird nicht revalidiert, sondern schlicht
     zurueckgegeben — der Hold-Check braucht den Stand der gesperrten Zeile,
     nicht den der Instanz. Anders als beim Personenbezug ist ein Wechsel hier
     **kein** Abbruchgrund: der Fall haengt an derselben Person, deren Zeile
@@ -760,7 +760,7 @@ def _assert_no_active_hold(event, *, client_id, case_id):
 
     ``client_id`` und ``case_id`` sind **Pflichtargumente** und kommen aus der
     unter der Sperre gelesenen Zeile (``_assert_current_client_binding``), nicht
-    aus ``event`` (Cross-Review-Runde 1, Befund 1). Die uebergebene Instanz
+    aus ``event`` (Review, Befund 1). Die uebergebene Instanz
     stammt womoeglich aus einem aelteren Lesevorgang: wurde das Ereignis
     inzwischen einem gehaltenen Fall DERSELBEN Person zugeordnet
     (``services/case/cases.py::assign_event_to_case`` — regulaerer Service, kein
@@ -786,7 +786,7 @@ def _assert_no_active_hold(event, *, client_id, case_id):
 def soft_delete_event(event, user, *, source=None, rows_locked=False):
     """Soft-Delete + EventHistory(DELETE) + AuditLog.
 
-    Art.-18-Gate (Refs #2045) — seit dem Re-Review IM Service statt ungesperrt
+    Art.-18-Gate (Refs #2045) — seit dem Review IM Service statt ungesperrt
     in der View davor: der Service ist direkt aufrufbar, und ein View-Check vor
     einem atomaren Service ist ein TOCTOU-Fenster. Die Sperre auf der
     Client-Zeile haelt hier bis zum Commit.
@@ -831,7 +831,7 @@ def soft_delete_event(event, user, *, source=None, rows_locked=False):
         # avoids acquiring a second lock or issuing another query here.
         if event.facility_id != user.facility_id:
             raise ValidationError(_EVENT_OTHER_FACILITY_MESSAGE)
-    # Refs #2197 (Cross-Review-Runde 1): die Bindung kommt aus der gesperrten
+    # Refs #2197 (Review): die Bindung kommt aus der gesperrten
     # Zeile, nicht aus der womoeglich veralteten Instanz — sonst prueft der
     # Hold-Guard eine Fallzuordnung von vorhin.
     current_client_id, current_case_id = _assert_current_client_binding(event)

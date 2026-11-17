@@ -1,8 +1,8 @@
 """Mutation regression tests for ``core.services.dashboard`` (Refs #2174, #2193).
 
 Quelle: Vollmutation #2174, Batch ``dashboard-3``
-(``welle-l-0.99/reports/m-scratch/batch-dashboard-3.json``, Triage
-``welle-l-0.99/reports/m-scratch/pins-dashboard-3/triage-099-dashboard-3.json``).
+(``Prüfrunde-0.99/reports/m-scratch/batch-dashboard-3.json``, Triage
+``Prüfrunde-0.99/reports/m-scratch/pins-dashboard-3/triage-099-dashboard-3.json``).
 Der Batch hat 70 Survivor-Mutanten ueber fuenf Module: ``release_log.py``
 (Freigabe-Uebersicht/K4a, 32), ``quick_templates.py`` (Event-Schnellvorlagen,
 17), ``disclosure.py`` (k-Anonymitaets-Rueckrechnung, 11), ``main.py``

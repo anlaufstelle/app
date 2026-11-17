@@ -1,8 +1,8 @@
 """Mutation regression tests for ``core.services.system.offline``, ``core.services.system.export``,
 ``core.services.system.settings`` (Refs #2174, #2193).
 
-Quelle: ``welle-l-0.99/reports/m-scratch/batch-system-3.json`` (70 Survivor-
-Mutanten; Triage: ``welle-l-0.99/reports/m-scratch/pins-system-3/
+Quelle: ``Prüfrunde-0.99/reports/m-scratch/batch-system-3.json`` (70 Survivor-
+Mutanten; Triage: ``Prüfrunde-0.99/reports/m-scratch/pins-system-3/
 triage-099-system-3.json``). 31 der 70 Mutanten sind Klasse ``test`` (hier
 gepinnt), 39 sind nachweislich ``equivalent`` (NICHT gepinnt, Begründung je
 Mutante in der Triage-JSON — SQL-Keyword-Case-Insensitivität,

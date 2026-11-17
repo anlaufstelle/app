@@ -1,8 +1,8 @@
 """Mutation regression tests for ``core.services.audit.detail_policy`` (Refs #2174, #2193).
 
 Quelle: Vollmutation #2174, Batch ``audit-2``
-(``welle-l-0.99/reports/m-scratch/batch-audit-2.json``, Triage
-``welle-l-0.99/reports/m-scratch/pins-audit-2/triage-099-audit-2.json``).
+(``Prüfrunde-0.99/reports/m-scratch/batch-audit-2.json``, Triage
+``Prüfrunde-0.99/reports/m-scratch/pins-audit-2/triage-099-audit-2.json``).
 
 Der Verstoss-Meldungstext von ``validate_audit_detail`` ist Teil des
 Datenminimierungs-Nachweises (Refs #1944): im Strict-Modus (Tests/CI,

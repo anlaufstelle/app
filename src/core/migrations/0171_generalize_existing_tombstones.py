@@ -37,7 +37,7 @@ from core.utils.migration_guards import assert_migration_role_bypasses_rls
 #: Chargengroesse. Der Backfill laeuft ueber den gesamten Tombstone-Bestand
 #: einer Installation. Sie begrenzt die Zahl der Zeilen, die **gleichzeitig**
 #: im Speicher liegen UND in einem Statement geschrieben werden — nicht nur die
-#: Zahl der vorgelesenen Personen-IDs (Cross-Review-Runde 2: die erste Fassung
+#: Zahl der vorgelesenen Personen-IDs (Review: die erste Fassung
 #: begrenzte genau das Falsche, ``pending`` sammelte unbeschraenkt alle
 #: Ereignisse von 500 Personen).
 _CHUNK = 500
@@ -123,7 +123,7 @@ def _backfill(apps, schema_editor):
 
 
 class Migration(migrations.Migration):
-    # ``atomic = False`` — bewusst, mit Begruendung (Cross-Review-Runde 2):
+    # ``atomic = False`` — bewusst, mit Begruendung (Review):
     #
     # Der Backfill beruehrt potenziell jede Ereigniszeile einer Installation.
     # In EINER Transaktion haelt er deren Zeilensperren bis zum Ende des

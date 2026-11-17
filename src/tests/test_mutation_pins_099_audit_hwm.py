@@ -1,8 +1,8 @@
 """Mutation regression tests for ``core.services.audit.hwm`` (Refs #2174, #2193).
 
 Quelle: Vollmutation #2174, Batch ``audit-2``
-(``welle-l-0.99/reports/m-scratch/batch-audit-2.json``, Triage
-``welle-l-0.99/reports/m-scratch/pins-audit-2/triage-099-audit-2.json``).
+(``Prüfrunde-0.99/reports/m-scratch/batch-audit-2.json``, Triage
+``Prüfrunde-0.99/reports/m-scratch/pins-audit-2/triage-099-audit-2.json``).
 
 Der externe High-Water-Mark (HWM, R16, Refs #1476/#1665) schuetzt die
 Audit-HMAC-Kette gegen Whole-Chain-TRUNCATE und Tail-Truncation — beides

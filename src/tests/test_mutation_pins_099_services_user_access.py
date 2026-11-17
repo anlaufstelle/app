@@ -1,8 +1,8 @@
 """Mutation regression tests for ``core.services.user_access`` (Refs #2174, #2193).
 
 Quelle: Vollmutation #2174, Batch ``user_access-1``
-(``welle-l-0.99/reports/m-scratch/batch-user_access-1.json``, Triage
-``welle-l-0.99/reports/m-scratch/pins-user_access-1/triage-099-user_access-1.json``).
+(``Prüfrunde-0.99/reports/m-scratch/batch-user_access-1.json``, Triage
+``Prüfrunde-0.99/reports/m-scratch/pins-user_access-1/triage-099-user_access-1.json``).
 65 Survivor-Mutanten in sieben Funktionen: ``_assert_actor`` (11),
 ``_locked_user_ids`` (12), ``list_user_access`` (4), ``_deliver_invitation``
 (10), ``create_invited_user`` (9), ``update_user_access`` (8),
