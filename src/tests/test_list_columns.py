@@ -516,3 +516,59 @@ def test_head_and_empty_dynamic_cells_do_not_write_read_audit(
     client_qualified.save()
     assert client.get(reverse("core:client_list")).status_code == 200
     assert not AuditLog.objects.filter(action=AuditLog.Action.LIST_COLUMN_READ).exists()
+
+
+def test_custom_person_rows_keep_upstream_safety_badge_without_reason(
+    client, facility, assistant_user, client_identified
+):
+    from django.urls import reverse
+    from django.utils import timezone
+
+    from core.models import DocumentType, Event
+
+    ban_type = DocumentType.objects.create(
+        facility=facility,
+        name="Vertraulicher Hausverbotstyp",
+        system_type="ban",
+        min_contact_stage="identified",
+        sensitivity="high",
+    )
+    Event.objects.create(
+        facility=facility,
+        client=client_identified,
+        document_type=ban_type,
+        occurred_at=timezone.now(),
+        data_json={"aktiv": True, "grund": "PRIVATE REASON"},
+    )
+    save_columns(facility, assistant_user, "clients", ["own:base:pseudonym"], revision=0)
+    client.force_login(assistant_user)
+    response = client.get(reverse("core:client_list"))
+    html = response.content.decode()
+    assert response.status_code == 200
+    assert 'data-testid="custom-list-columns"' in html
+    assert 'data-testid="client-row-ban-badge"' in html
+    assert "PRIVATE REASON" not in html
+    assert ban_type.name not in html
+    assert 'data-testid="row-take-offline-btn"' in html
+
+
+def test_custom_contact_view_queries_stay_bounded_to_page(facility, staff_user, doc_type_contact, sample_event):
+    from django.db import connection
+    from django.test.utils import CaptureQueriesContext
+
+    from core.models import Event, Facility
+    from core.views.event_list import EventListView
+
+    for _ in range(9):
+        Event.objects.create(facility=facility, document_type=doc_type_contact, occurred_at=sample_event.occurred_at)
+    save_columns(facility, staff_user, "events", ["own:base:occurred_at"], revision=0)
+    counts = []
+    for size in (1, 10):
+        request = RequestFactory().get("/events/", HTTP_HX_REQUEST="true")
+        request.user, request.current_facility = staff_user, Facility.objects.get(pk=facility.pk)
+        with CaptureQueriesContext(connection) as captured:
+            response = EventListView.as_view(page_size=size)(request)
+        assert response.status_code == 200
+        assert response.content.count(b'data-testid="column-row"') == size
+        counts.append(len(captured))
+    assert counts[0] == counts[1]
