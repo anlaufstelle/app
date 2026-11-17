@@ -9,6 +9,7 @@
     <form method="post" class="space-y-5" novalidate>
         {% csrf_token %}
         {% include "core/_form_errors.html" %}
+        {{ form.preference_id }}
         {{ form.revision }}
         {{ form.columns }}
         {% for error in form.columns.errors %}<p role="alert" class="text-red-700">{{ error }}</p>{% endfor %}

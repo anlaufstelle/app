@@ -190,7 +190,7 @@ def _preference(facility, user, kind):
     return PersonalListColumns.objects.for_facility(facility).filter(owner=user, list_kind=kind)
 
 
-def save_columns(facility, user, kind, columns, *, revision, reset=False):
+def save_columns(facility, user, kind, columns, *, preference_id, revision, reset=False):
     preferences = _preference(facility, user, kind)
     catalogue = column_catalogue(facility, user, kind)
     if (
@@ -202,7 +202,7 @@ def save_columns(facility, user, kind, columns, *, revision, reset=False):
     try:
         with transaction.atomic():
             current = preferences.select_for_update().first()
-            if (current.revision if current else 0) != revision:
+            if (current.pk if current else None, current.revision if current else 0) != (preference_id, revision):
                 raise ColumnsConflictError
             allowed = set(catalogue) | set(current.columns if current else [])
             if any(key not in allowed for key in columns):

@@ -21,13 +21,13 @@ def field_key(source, field, document_type=None):
 
 
 def test_personal_order_is_saved_and_other_accounts_keep_defaults(facility, staff_user, lead_user):
-    save_columns(facility, staff_user, "clients", ["own:base:age", "own:base:stage"], revision=0)
+    save_columns(facility, staff_user, "clients", ["own:base:age", "own:base:stage"], preference_id=None, revision=0)
     preference = PersonalListColumns.objects.get(owner=staff_user)
     assert preference.columns == ["own:base:age", "own:base:stage"]
     assert column_configuration(req(staff_user, facility), "clients")["customized"]
     assert not column_configuration(req(lead_user, facility), "clients")["customized"]
     with pytest.raises(ValidationError):
-        save_columns(facility, staff_user, "clients", ["client__data_json"], revision=1)
+        save_columns(facility, staff_user, "clients", ["client__data_json"], preference_id=preference.pk, revision=1)
 
 
 @pytest.mark.parametrize("index", ["9" * 5000, "-1", "1.5", "2"], ids=["oversized", "negative", "fraction", "past-end"])
@@ -70,7 +70,14 @@ def test_zero_and_false_are_values_and_only_selected_values_are_decrypted(
     client_qualified.document_type = doc_type_client_profile
     client_qualified.data_json = {number.slug: 0, boolean.slug: False, "diagnose": "PRIVATE UNSELECTED"}
     client_qualified.save()
-    save_columns(facility, staff_user, "clients", [field_key("own", number), field_key("own", boolean)], revision=0)
+    save_columns(
+        facility,
+        staff_user,
+        "clients",
+        [field_key("own", number), field_key("own", boolean)],
+        preference_id=None,
+        revision=0,
+    )
     context = list_column_context(req(staff_user, facility), "clients", [client_qualified])["list_columns"]
     cells = context["rows"][0]["cells"]
     assert str(cells[0]["value"]) == "0"
@@ -100,7 +107,9 @@ def test_anonymous_contacts_never_reconstruct_person_from_case(
         is_anonymous=True,
         occurred_at=timezone.now(),
     )
-    save_columns(facility, staff_user, "events", [field_key("client", field), "case:base:title"], revision=0)
+    save_columns(
+        facility, staff_user, "events", [field_key("client", field), "case:base:title"], preference_id=None, revision=0
+    )
     cells = list_column_context(req(staff_user, facility), "events", [event])["list_columns"]["rows"][0]["cells"]
     assert cells[0]["state"] == "not_applicable"
     assert cells[1]["value"] == "Fall"
@@ -119,7 +128,7 @@ def test_stale_configuration_hides_labels_and_never_decrypts(
     client_qualified.document_type = doc_type_client_profile
     client_qualified.data_json = {field.slug: "SECRET VALUE"}
     client_qualified.save()
-    save_columns(facility, staff_user, "clients", [field_key("own", field)], revision=0)
+    save_columns(facility, staff_user, "clients", [field_key("own", field)], preference_id=None, revision=0)
     request = req(staff_user, facility)
     config = column_configuration(request, "clients")
     field.show_in_read_views = False
@@ -151,7 +160,7 @@ def test_dynamic_output_audit_has_only_technical_metadata_and_repeats(
     client_qualified.data_json = {field.slug: "SECRET VALUE"}
     client_qualified.save()
     token = field_key("own", field)
-    save_columns(facility, staff_user, "clients", [token], revision=0)
+    save_columns(facility, staff_user, "clients", [token], preference_id=None, revision=0)
     for _ in range(2):
         list_column_context(req(staff_user, facility), "clients", [client_qualified])
     logs = AuditLog.objects.filter(action=AuditLog.Action.LIST_COLUMN_READ)
@@ -180,7 +189,9 @@ def test_column_query_count_does_not_grow_with_rows(facility, staff_user, doc_ty
         )
         for i in range(20)
     ]
-    save_columns(facility, staff_user, "clients", [field_key("own", field) for field in fields], revision=0)
+    save_columns(
+        facility, staff_user, "clients", [field_key("own", field) for field in fields], preference_id=None, revision=0
+    )
     counts = []
     for rows in [people[:1], people]:
         with CaptureQueriesContext(connection) as captured:
@@ -225,13 +236,62 @@ def test_editor_no_js_reorders_saves_conflicts_and_resets(client, facility, staf
     pref = PersonalListColumns.objects.get()
     assert pref.columns == list(reversed(keys))
     assert AuditLog.objects.filter(action=AuditLog.Action.SETTINGS_CHANGE, detail__list="clients").count() == 1
-    response = client.post(url, {"columns": keys, "revision": 0, "operation": "save"})
+    response = client.post(url, {"columns": keys, "preference_id": pref.pk, "revision": 0, "operation": "save"})
     assert response.status_code == 409
     pref.refresh_from_db()
     assert pref.columns == list(reversed(keys))
-    response = client.post(url, {"columns": keys, "revision": 1, "operation": "reset"})
+    response = client.post(url, {"columns": keys, "preference_id": pref.pk, "revision": 1, "operation": "save"})
+    assert response.status_code == 302
+    pref.refresh_from_db()
+    assert pref.columns == keys
+    assert pref.revision == 2
+    response = client.post(url, {"columns": keys, "preference_id": pref.pk, "revision": 2, "operation": "reset"})
     assert response.status_code == 302
     assert not PersonalListColumns.objects.exists()
+
+
+@pytest.mark.parametrize("operation", ["save", "reset"])
+def test_stale_editor_cannot_change_recreated_preference(client, staff_user, operation):
+    from django.urls import reverse
+
+    client.force_login(staff_user)
+    url = reverse("core:list_columns", kwargs={"list_kind": "clients"})
+
+    def draft():
+        form = client.get(url).context["form"]
+        return {
+            name: (form[name].value() if form[name].value() is not None else "")
+            for name in form.fields
+            if name != "new_column"
+        }
+
+    initial = draft()
+    initial.update(columns=["own:base:age"], operation="save")
+    assert client.post(url, initial).status_code == 302
+    original = PersonalListColumns.objects.get(owner=staff_user)
+    tab_a = draft()
+    tab_b = draft()
+    assert client.post(url, {**tab_b, "operation": "reset"}).status_code == 302
+    tab_b = draft()
+    tab_b.update(columns=["own:base:stage"], operation="save")
+    assert client.post(url, tab_b).status_code == 302
+    replacement = PersonalListColumns.objects.get(owner=staff_user)
+    assert replacement.pk != original.pk
+    assert replacement.revision == original.revision == 1
+
+    # A draft-only POST must preserve the old identity as well as its revision.
+    response = client.post(url, {**tab_a, "operation": "search"})
+    assert response.status_code == 200
+    form = response.context["form"]
+    stale = {
+        name: (form[name].value() if form[name].value() is not None else "")
+        for name in form.fields
+        if name != "new_column"
+    }
+    assert client.post(url, {**stale, "operation": operation}).status_code == 409
+    replacement.refresh_from_db()
+    assert replacement.columns == ["own:base:stage"]
+    assert replacement.revision == 1
 
 
 def test_reference_base_values_do_not_reveal_hidden_target_type(
@@ -249,7 +309,7 @@ def test_reference_base_values_do_not_reveal_hidden_target_type(
     event = Event.objects.create(
         facility=facility, document_type=doc_type_contact, client=client_qualified, occurred_at=timezone.now()
     )
-    save_columns(facility, staff_user, "events", ["client:base:pseudonym"], revision=0)
+    save_columns(facility, staff_user, "events", ["client:base:pseudonym"], preference_id=None, revision=0)
     output = list_column_context(req(staff_user, facility), "events", [event])["list_columns"]
     assert output["rows"][0]["cells"][0]["state"] == "unavailable"
     assert client_qualified.pseudonym not in str(output["rows"][0]["cells"])
@@ -288,7 +348,7 @@ def test_reference_encrypted_columns_use_current_values_and_only_selected_decryp
     Event.objects.create(
         facility=facility, client=client_qualified, document_type=doc_type_contact, occurred_at=timezone.now()
     )
-    save_columns(facility, staff_user, kind, [field_key("client", selected)], revision=0)
+    save_columns(facility, staff_user, kind, [field_key("client", selected)], preference_id=None, revision=0)
     client.force_login(staff_user)
     with patch("core.services.file_vault.safe_decrypt", wraps=safe_decrypt) as decrypt:
         response = client.get(reverse("core:" + route))
@@ -314,7 +374,7 @@ def test_type_binding_removed_assignment_and_renamed_field_keep_identity(
     client_qualified.data_json = {field.slug: "Bestandswert"}
     client_qualified.save()
     keys = [field_key("own", field), field_key("own", field, other_type)]
-    save_columns(facility, staff_user, "clients", keys, revision=0)
+    save_columns(facility, staff_user, "clients", keys, preference_id=None, revision=0)
     field.name = "Neuer Name"
     field.save()
     cells = list_column_context(req(staff_user, facility), "clients", [client_qualified])["list_columns"]["rows"][0][
@@ -336,7 +396,7 @@ def test_custom_output_replaces_default_cells_and_preserves_controls(client, fac
 
     client_qualified.processing_restricted = True
     client_qualified.save()
-    save_columns(facility, staff_user, "clients", ["own:base:age"], revision=0)
+    save_columns(facility, staff_user, "clients", ["own:base:age"], preference_id=None, revision=0)
     client.force_login(staff_user)
     response = client.get(reverse("core:client_list"), HTTP_HX_REQUEST="true")
     html = response.content.decode()
@@ -354,11 +414,25 @@ def test_foreign_facility_and_owner_cannot_modify_preferences(facility, other_fa
 
     from core.services.list_columns import ColumnsConflictError
 
-    save_columns(facility, staff_user, "clients", ["own:base:age"], revision=0)
+    preference = save_columns(facility, staff_user, "clients", ["own:base:age"], preference_id=None, revision=0)
     with pytest.raises(Http404):
-        save_columns(other_facility, staff_user, "clients", [], revision=1)
+        save_columns(
+            other_facility,
+            staff_user,
+            "clients",
+            [],
+            preference_id=preference.pk,
+            revision=1,
+        )
     with pytest.raises(ColumnsConflictError):
-        save_columns(facility, lead_user, "clients", [], revision=1)
+        save_columns(
+            facility,
+            lead_user,
+            "clients",
+            [],
+            preference_id=preference.pk,
+            revision=1,
+        )
     assert PersonalListColumns.objects.get().columns == ["own:base:age"]
 
 
@@ -376,7 +450,7 @@ def test_restricted_editor_returns_no_catalogue(client, assistant_user, kind):
 def test_columns_have_forced_rls_and_owner_deletion_cascades(facility, staff_user):
     from django.db import connection
 
-    save_columns(facility, staff_user, "clients", ["own:base:age"], revision=0)
+    save_columns(facility, staff_user, "clients", ["own:base:age"], preference_id=None, revision=0)
     with connection.cursor() as cursor:
         cursor.execute(
             "SELECT relrowsecurity, relforcerowsecurity FROM pg_class WHERE relname = %s", ["core_personallistcolumns"]
@@ -430,7 +504,7 @@ def test_file_columns_resolve_only_their_owner_and_field(
     client_qualified.document_type = doc_type_client_profile
     client_qualified.data_json = {field.slug: {"__files__": True, "entries": [{"id": str(file.pk)} for file in files]}}
     client_qualified.save()
-    save_columns(facility, staff_user, "clients", [field_key("own", field)], revision=0)
+    save_columns(facility, staff_user, "clients", [field_key("own", field)], preference_id=None, revision=0)
     cell = list_column_context(req(staff_user, facility), "clients", [client_qualified])["list_columns"]["rows"][0][
         "cells"
     ][0]
@@ -468,14 +542,17 @@ def test_query_count_is_constant_for_more_reference_rows_and_columns(
             )
         )
     counts = []
+    preference_id = None
     for revision, (selected, page) in enumerate([(fields[:1], rows[:1]), (fields, rows)]):
-        save_columns(
+        preference = save_columns(
             facility,
             staff_user,
             "events",
             [field_key("client", field) for field in selected] + ["case:base:title"],
+            preference_id=preference_id,
             revision=revision,
         )
+        preference_id = preference.pk
         with CaptureQueriesContext(connection) as captured:
             context = list_column_context(req(staff_user, facility), "events", page)
         assert len(context["list_columns"]["rows"]) == len(page)
@@ -498,7 +575,9 @@ def test_field_template_custom_usage_hides_unreadable_type_names(client, facilit
         facility=facility, entity_type="client", name="VERBORGENE ART", sensitivity="unknown"
     )
     DocumentTypeField.objects.create(document_type=hidden, field_template=field)
-    save_columns(facility, admin_user, "field_templates", ["own:base:used_in", "own:base:usage"], revision=0)
+    save_columns(
+        facility, admin_user, "field_templates", ["own:base:used_in", "own:base:usage"], preference_id=None, revision=0
+    )
     client.force_login(admin_user)
     response = client.get(reverse("core:config_fieldtemplate_list"))
     assert response.status_code == 200
@@ -521,7 +600,7 @@ def test_head_and_empty_dynamic_cells_do_not_write_read_audit(
     client_qualified.document_type = doc_type_client_profile
     client_qualified.data_json = {field.slug: "Wert"}
     client_qualified.save()
-    save_columns(facility, staff_user, "clients", [field_key("own", field)], revision=0)
+    save_columns(facility, staff_user, "clients", [field_key("own", field)], preference_id=None, revision=0)
     client.force_login(staff_user)
     assert client.head(reverse("core:client_list")).status_code == 200
     assert not AuditLog.objects.filter(action=AuditLog.Action.LIST_COLUMN_READ).exists()
@@ -553,7 +632,7 @@ def test_custom_person_rows_keep_upstream_safety_badge_without_reason(
         occurred_at=timezone.now(),
         data_json={"aktiv": True, "grund": "PRIVATE REASON"},
     )
-    save_columns(facility, assistant_user, "clients", ["own:base:pseudonym"], revision=0)
+    save_columns(facility, assistant_user, "clients", ["own:base:pseudonym"], preference_id=None, revision=0)
     client.force_login(assistant_user)
     response = client.get(reverse("core:client_list"))
     html = response.content.decode()
@@ -574,7 +653,7 @@ def test_custom_contact_view_queries_stay_bounded_to_page(facility, staff_user, 
 
     for _ in range(9):
         Event.objects.create(facility=facility, document_type=doc_type_contact, occurred_at=sample_event.occurred_at)
-    save_columns(facility, staff_user, "events", ["own:base:occurred_at"], revision=0)
+    save_columns(facility, staff_user, "events", ["own:base:occurred_at"], preference_id=None, revision=0)
     counts = []
     for size in (1, 10):
         request = RequestFactory().get("/events/", HTTP_HX_REQUEST="true")

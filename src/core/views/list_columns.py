@@ -27,7 +27,11 @@ class ListColumnsView(AssistantOrAboveRequiredMixin, View):
             form = ListColumnsForm(
                 catalogue=catalogue,
                 stored_columns=stored,
-                initial={"columns": selected, "revision": config["revision"]},
+                initial={
+                    "columns": selected,
+                    "preference_id": config["preference"].pk if config["preference"] else None,
+                    "revision": config["revision"],
+                },
             )
         query = request.POST.get("search", request.GET.get("q", "")).strip()
         groups = {}
@@ -72,6 +76,7 @@ class ListColumnsView(AssistantOrAboveRequiredMixin, View):
                         request.user,
                         list_kind,
                         columns,
+                        preference_id=form.cleaned_data["preference_id"],
                         revision=form.cleaned_data["revision"],
                         reset=operation == "reset",
                     )
@@ -116,7 +121,11 @@ class ListColumnsView(AssistantOrAboveRequiredMixin, View):
             form = ListColumnsForm(
                 catalogue=config["catalogue"],
                 stored_columns=stored,
-                initial={"columns": columns, "revision": form.cleaned_data["revision"]},
+                initial={
+                    "columns": columns,
+                    "preference_id": form.cleaned_data["preference_id"],
+                    "revision": form.cleaned_data["revision"],
+                },
             )
         context = self._context(request, list_kind, columns=columns, form=form)
         return render(request, "core/list_columns/edit.html", context, status=status)

@@ -11,6 +11,7 @@ from core.forms.mixins import TailwindFormMixin
 
 class ListColumnsForm(TailwindFormMixin, forms.Form):
     columns = forms.MultipleChoiceField(required=False, widget=forms.MultipleHiddenInput)
+    preference_id = forms.UUIDField(required=False, widget=forms.HiddenInput)
     revision = forms.IntegerField(min_value=0, widget=forms.HiddenInput)
     new_column = forms.ChoiceField(label=_("Angabe hinzufügen"), required=False)
 
