@@ -224,3 +224,57 @@ def test_invalid_assignment_is_a_validation_error(staff_user, case_open):
     token = selection(staff_user, "cases", "assign", [case_open])["token"]
     with pytest.raises(ValidationError):
         perform_bulk_action(request_for(staff_user), token, assignee_id="not-a-user-id")
+
+
+def test_missing_request_target_is_reported_without_stopping_other_approvals(staff_user, lead_user, client_identified):
+    missing = DeletionRequest.objects.create(
+        facility=staff_user.facility,
+        target_type=DeletionRequest.TargetType.EVENT,
+        target_id=uuid4(),
+        requested_by=staff_user,
+        reason="Ziel nicht mehr vorhanden",
+    )
+    valid = DeletionRequest.objects.create(
+        facility=staff_user.facility,
+        target_type=DeletionRequest.TargetType.CLIENT,
+        target_id=client_identified.pk,
+        requested_by=staff_user,
+        reason="Person löschen",
+    )
+    token = selection(lead_user, "deletion_requests", "approve", [missing, valid])["token"]
+    result = perform_bulk_action(request_for(lead_user), token)
+    assert [row["status"] for row in result] == ["error", "done"]
+    assert result[0]["message"]
+    missing.refresh_from_db()
+    valid.refresh_from_db()
+    client_identified.refresh_from_db()
+    assert missing.status == "pending" and valid.status == "approved" and client_identified.is_deleted
+
+
+def test_request_target_changed_after_review_is_refused_while_other_approval_succeeds(
+    staff_user, lead_user, client_identified, case_open
+):
+    changed = DeletionRequest.objects.create(
+        facility=staff_user.facility,
+        target_type=DeletionRequest.TargetType.CASE,
+        target_id=case_open.pk,
+        requested_by=staff_user,
+        reason="Fall löschen",
+    )
+    valid = DeletionRequest.objects.create(
+        facility=staff_user.facility,
+        target_type=DeletionRequest.TargetType.CLIENT,
+        target_id=client_identified.pk,
+        requested_by=staff_user,
+        reason="Person löschen",
+    )
+    token = selection(lead_user, "deletion_requests", "approve", [changed, valid])["token"]
+    case_open.title = "Nach der Prüfung geändert"
+    case_open.save()
+    result = perform_bulk_action(request_for(lead_user), token)
+    changed.refresh_from_db()
+    valid.refresh_from_db()
+    case_open.refresh_from_db()
+    assert [row["status"] for row in result] == ["error", "done"]
+    assert changed.status == "pending" and not case_open.is_deleted
+    assert valid.status == "approved"

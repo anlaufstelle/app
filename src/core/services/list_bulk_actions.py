@@ -7,7 +7,7 @@ receive an individual result; one refusal never hides a successful action.
 from uuid import UUID
 
 from django.core import signing
-from django.core.exceptions import PermissionDenied, ValidationError
+from django.core.exceptions import ObjectDoesNotExist, PermissionDenied, ValidationError
 from django.db import transaction
 from django.urls import reverse
 from django.utils.crypto import salted_hmac
@@ -106,6 +106,19 @@ def _objects(request, kind, ids):
 
 def _version(obj):
     if isinstance(obj, DeletionRequest):
+        target_model = {
+            DeletionRequest.TargetType.CLIENT: Client,
+            DeletionRequest.TargetType.CASE: Case,
+            DeletionRequest.TargetType.EVENT: Event,
+        }.get(obj.target_type)
+        target_version = (
+            target_model.objects.for_facility(obj.facility_id)
+            .filter(pk=obj.target_id)
+            .values_list("updated_at", "is_deleted")
+            .first()
+            if target_model
+            else None
+        )
         value = (
             obj.status,
             obj.reason,
@@ -115,6 +128,7 @@ def _version(obj):
             str(obj.reviewed_at),
             str(obj.merge_into_id),
             obj.stage_downgrade,
+            target_version,
         )
     else:
         value = str(obj.updated_at)
@@ -318,5 +332,7 @@ def perform_bulk_action(request, token, *, reason="", assignee_id=""):
                 )
         except ValidationError as error:
             row["message"] = "; ".join(error.messages)
+        except ObjectDoesNotExist:
+            row["message"] = _("Eintrag oder Antragsziel nicht mehr verfügbar. Bitte einzeln prüfen.")
         results.append(row)
     return results
