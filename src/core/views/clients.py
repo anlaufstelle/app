@@ -212,9 +212,6 @@ class ClientListView(AssistantOrAboveRequiredMixin, FilteredPaginatedListMixin, 
     search_fields = ["pseudonym"]
     filter_fields = {"stage": "contact_stage", "age": "age_cluster"}
 
-    def is_htmx(self):
-        return super().is_htmx() and self.request.headers.get("HX-History-Restore-Request") != "true"
-
     def get(self, request):
         if response := saved_filter_guard(request, "clients"):
             return response

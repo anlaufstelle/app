@@ -229,9 +229,6 @@ class CaseListView(StaffRequiredMixin, FilteredPaginatedListMixin, HTMXPartialMi
     search_fields = ["title"]
     filter_fields = {"status": "status"}
 
-    def is_htmx(self):
-        return super().is_htmx() and self.request.headers.get("HX-History-Restore-Request") != "true"
-
     def get(self, request):
         if response := saved_filter_guard(request, "cases"):
             return response

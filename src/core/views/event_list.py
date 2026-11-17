@@ -33,10 +33,6 @@ class EventListView(AssistantOrAboveRequiredMixin, PaginatedListMixin, HTMXParti
     template_name = "core/events/list.html"
     partial_template_name = "core/events/partials/table.html"
 
-    def is_htmx(self):
-        """A history restore swaps the response into the body, so it needs the full page."""
-        return super().is_htmx() and self.request.headers.get("HX-History-Restore-Request") != "true"
-
     def get(self, request):
         if response := saved_filter_guard(request, "events"):
             return response
