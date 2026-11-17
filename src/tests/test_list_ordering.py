@@ -383,3 +383,36 @@ def test_dynamic_sort_audits_whole_result_without_values_or_subject_ids(
     client.head("/clients/", {"sort": key})
     client.get("/clients/", {"sort": key, "q": "No matching person"})
     assert AuditLog.objects.filter(action=AuditLog.Action.LIST_COLUMN_READ).count() == 1
+
+
+def test_creator_sort_matches_visible_and_accessible_canonical_names(client, facility, staff_user, doc_type_contact):
+    import re
+
+    from django.utils import timezone
+
+    from core.models import Event, User
+    from tests.test_event_list_templates import Elements
+
+    creators = [
+        User.objects.create_user(username=username, first_name=first_name, last_name="Creator", facility=facility)
+        for username, first_name in [("aaa", "Zulu"), ("zzz", "Alpha")]
+    ]
+    events = [
+        Event.objects.create(
+            facility=facility, document_type=doc_type_contact, created_by=creator, occurred_at=timezone.now()
+        )
+        for creator in creators
+    ]
+    client.force_login(staff_user)
+    response = client.get("/events/", {"sort": "own:base:created_by"})
+    assert response.status_code == 200
+    assert [event.pk for event in response.context["events"]] == [events[1].pk, events[0].pk]
+    names = re.findall(
+        r'data-feed-column="by"[^>]*>\s*<span class="truncate">([^<]+)</span>', response.content.decode()
+    )
+    assert names == [str(creators[1]), str(creators[0])]
+
+    grouped = Elements(client.get("/events/").content)
+    for event, creator in zip(events, creators, strict=True):
+        toggle = grouped.find("button", **{"aria-controls": f"event-detail-{event.pk}"})[0]
+        assert "Erfasst von: " + str(creator) in toggle["aria-label"]
