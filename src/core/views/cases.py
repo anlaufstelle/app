@@ -63,6 +63,7 @@ from core.services.entity_list_filters import (
 from core.services.events import split_file_and_text_data
 from core.services.events.case_assignment import assignable_cases
 from core.services.list_columns import column_configuration, list_column_context
+from core.services.list_ordering import apply_list_ordering, preserve_ordering, preserve_ordering_links
 from core.services.saved_list_filters import (
     preserve_saved_filter_chips,
     preserve_saved_selection,
@@ -245,12 +246,17 @@ class CaseListView(StaffRequiredMixin, FilteredPaginatedListMixin, HTMXPartialMi
         qs = apply_entity_list_filters(qs, facility, request.user, field_context)
         qs = qs.select_related("client", "lead_user").order_by("-created_at")
 
+        qs = apply_list_ordering(qs, request, "cases")
+        request.list_ordering_params = preserve_ordering(
+            request, preserve_saved_selection(request, field_context["filters"])
+        )
         if column_config["customized"]:
             qs = qs.select_related(None).only("id")
         cases = self.paginate(qs, request)
         audit_entity_list_filters(request, field_context, cases.paginator.count)
         active_filters = preserve_saved_filter_chips(request, entity_list_active_filters(field_context))
 
+        preserve_ordering_links(request, active_filters)
         context = {
             **list_column_context(request, "cases", cases, configuration=column_config),
             **saved_filter_context(request, "cases", field_context["filters"]),
@@ -258,7 +264,9 @@ class CaseListView(StaffRequiredMixin, FilteredPaginatedListMixin, HTMXPartialMi
             "q": self.get_search_term(request),
             "selected_status": request.GET.get("status"),
             "status_choices": Case.Status.choices,
-            "pagination_params": urlencode(preserve_saved_selection(request, field_context["filters"]), doseq=True),
+            "pagination_params": urlencode(
+                preserve_ordering(request, preserve_saved_selection(request, field_context["filters"])), doseq=True
+            ),
             "field_filter_context": field_context,
             "active_filters": active_filters,
             "active_filter_count": len(active_filters),

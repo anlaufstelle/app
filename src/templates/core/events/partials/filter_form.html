@@ -13,6 +13,7 @@ form must set settle:0 itself, or the replaced controls stay unbound for the set
     hx-get="{% url 'core:event_list' %}" hx-target="#event-table" hx-swap="innerHTML settle:0" hx-sync="this:replace" hx-push-url="true" hx-indicator="#event-filters-spinner"
     data-filter-persist data-filter-persist-url {% if filter_form_oob %}hx-swap-oob="outerHTML"{% endif %}{% endblock %}
 {% block filter_search %}
+{% include "components/_list_sort_selection.html" %}
 <input id="event-list-query" type="hidden" name="q" value="{{ filters.q|default:'' }}" data-filter-persist-exclude>
 {% include "components/_htmx_spinner.html" with spinner_id="event-filters-spinner" %}
 {% endblock %}

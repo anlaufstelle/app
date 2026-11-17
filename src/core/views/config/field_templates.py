@@ -28,6 +28,7 @@ from core.services import config as config_service
 from core.services.compliance.sensitivity import field_protection
 from core.services.config import ConfigDeleteBlocked
 from core.services.list_columns import list_column_context
+from core.services.list_ordering import apply_list_ordering, preserve_ordering
 from core.services.option_usage import option_slugs_in_use
 from core.utils.ratelimit import ratelimit
 from core.views.mixins import (
@@ -74,6 +75,7 @@ class ConfigFieldTemplateListView(FacilityAdminRequiredMixin, PaginatedListMixin
             .prefetch_related("document_type_fields__document_type")
             .order_by("name")
         )
+        qs = apply_list_ordering(qs, request, "field_templates")
         field_templates = self.paginate(qs, request)
         for template in field_templates:
             template.protection = field_protection(None, template)
@@ -86,6 +88,7 @@ class ConfigFieldTemplateListView(FacilityAdminRequiredMixin, PaginatedListMixin
             ]
 
         params = {k: v for k, v in (("q", q), ("field_type", field_type), ("is_active", active)) if v}
+        request.list_ordering_params = preserve_ordering(request, params)
         context = {
             "field_templates": field_templates,
             **list_column_context(request, "field_templates", field_templates),
@@ -93,7 +96,7 @@ class ConfigFieldTemplateListView(FacilityAdminRequiredMixin, PaginatedListMixin
             "selected_field_type": field_type,
             "selected_active": active,
             "field_types": FieldTemplate.FieldType.choices,
-            "pagination_params": urlencode(params),
+            "pagination_params": urlencode(preserve_ordering(request, params)),
         }
         return self.render_htmx_or_full(context)
 

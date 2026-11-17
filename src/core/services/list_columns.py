@@ -338,9 +338,12 @@ def _base_cell(target, column, user, usage):
 
 
 def list_column_context(request, kind, page_rows, *, configuration=None):
+    from core.services.list_ordering import ordering_context
+
     config = configuration if configuration is not None else column_configuration(request, kind)
     result = {"list_columns": {"customized": config["customized"], "configure_url": config["configure_url"]}}
     if not config["customized"]:
+        result.update(ordering_context(request, kind, page_rows=page_rows))
         return result
     facility, user = request.current_facility, request.user
     _access(facility, user, kind)
@@ -476,6 +479,7 @@ def list_column_context(request, kind, page_rows, *, configuration=None):
             "field_templates": _("Feldvorlagen"),
         }[kind],
     )
+    result.update(ordering_context(request, kind, columns, page_rows=page_rows))
     return result
 
 

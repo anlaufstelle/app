@@ -1,7 +1,7 @@
 {% load i18n %}
 <div class="sm:overflow-x-auto" hx-history="false" data-testid="custom-list-columns">
 <table aria-label="{{ list_columns.title }}" class="block sm:table w-full sm:bg-surface sm:border sm:border-subtle sm:rounded-[10px] text-left">
-    <thead class="hidden sm:table-header-group bg-canvas"><tr>{% for column in list_columns.columns %}<th scope="col" class="px-4 py-3 text-xs font-bold text-ink-muted">{{ column.label }}</th>{% endfor %}<th scope="col" class="px-4 py-3 text-xs font-bold text-ink-muted">{% trans "Eintrag und Hinweise" %}</th></tr></thead>
+    <thead class="hidden sm:table-header-group bg-canvas"><tr>{% for column in list_columns.columns %}<th scope="col" {% if column.sortable %}aria-sort="{{ column.aria_sort }}"{% endif %} class="px-4 py-3 text-xs font-bold text-ink-muted">{% include "components/_list_sort_link.html" %}</th>{% endfor %}<th scope="col" class="px-4 py-3 text-xs font-bold text-ink-muted">{% trans "Eintrag und Hinweise" %}</th></tr></thead>
     <tbody class="block sm:table-row-group">
     {% for row in list_columns.rows %}
         <tr class="block sm:table-row mb-3 sm:mb-0 bg-surface border border-subtle rounded-[10px] sm:rounded-none sm:border-0 sm:border-b hover:bg-canvas" data-pk="{{ row.object.pk }}" data-testid="column-row"

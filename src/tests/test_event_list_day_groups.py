@@ -147,7 +147,9 @@ def test_grouped_rows_have_time_only_and_accessible_columns(client, staff_user, 
     assert sample_event.document_type.name in accessible_name
     assert sample_event.client.pseudonym in accessible_name
     assert sample_event.created_by.username in accessible_name
-    assert html.find("div", **{"data-event-columns": "", "aria-hidden": "true"})
+    header = html.find("div", **{"data-event-columns": ""})[0]
+    assert "aria-hidden" not in header
+    assert html.find("a", **{"data-testid": "list-sort-header"})
     assert html.find("button", **{"aria-controls": f"event-detail-{sample_event.pk}"})
 
 

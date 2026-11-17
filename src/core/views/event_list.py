@@ -17,6 +17,7 @@ from core.services.events.list_filters import (
 )
 from core.services.field_filters import field_filter_controls, filterable_fields
 from core.services.list_columns import column_configuration, list_column_context
+from core.services.list_ordering import apply_list_ordering, preserve_ordering, preserve_ordering_links
 from core.services.saved_list_filters import (
     preserve_saved_filter_chips,
     preserve_saved_selection,
@@ -45,6 +46,10 @@ class EventListView(AssistantOrAboveRequiredMixin, PaginatedListMixin, HTMXParti
         )
         fields = filterable_fields(document_type, request.user)
         queryset = event_list_queryset(facility, request.user, filters, options=options).select_related(None).only("id")
+        queryset = apply_list_ordering(queryset, request, "events")
+        request.list_ordering_params = preserve_ordering(
+            request, preserve_saved_selection(request, event_list_url_params(filters))
+        )
         events = self.paginate(queryset, request)
         if not column_config["customized"]:
             events.object_list = event_list_page_contents(facility, request.user, events.object_list)
@@ -52,21 +57,29 @@ class EventListView(AssistantOrAboveRequiredMixin, PaginatedListMixin, HTMXParti
         active_filters = preserve_saved_filter_chips(
             request, event_list_active_filters(filters, options, base_url=base_url, fields=fields)
         )
+        preserve_ordering_links(request, active_filters)
         period_segments, period_extra = event_list_period_segments(filters, base_url=base_url)
         preserve_saved_filter_chips(request, [*period_segments, period_extra], url_key="url")
+        preserve_ordering_links(request, [*period_segments, period_extra], url_key="url")
         return self.render_htmx_or_full(
             {
                 **options,
                 **list_column_context(request, "events", events, configuration=column_config),
                 **saved_filter_context(request, "events", filters),
                 "events": events,
-                "day_groups": event_list_day_groups(queryset, events.object_list)
+                "event_list_time_only": not request.list_sort,
+                "day_groups": (
+                    [{"events": events.object_list}]
+                    if request.list_sort
+                    else event_list_day_groups(queryset, events.object_list)
+                )
                 if not column_config["customized"]
                 else [],
                 "filters": filters,
                 "show_cases": request.user.is_staff_or_above,
                 "pagination_params": urlencode(
-                    preserve_saved_selection(request, event_list_url_params(filters)), doseq=True
+                    preserve_ordering(request, preserve_saved_selection(request, event_list_url_params(filters))),
+                    doseq=True,
                 ),
                 "selected_document_type": document_type,
                 "field_controls": field_filter_controls(fields, filters),

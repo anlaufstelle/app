@@ -14,6 +14,7 @@ dauerhafte Zeile in ``list.html``).{% endcomment %}
 <div data-list-bulk-region x-data="listBulkSelect">
 {% include "components/_list_bulk_toolbar.html" with bulk=bulk %}
 {% include "components/_list_columns_link.html" %}
+{% include "components/_list_ordering.html" %}
 {% if list_columns.customized %}
 {% include "components/_list_columns_table.html" %}
 {% include "components/_pagination.html" with page=cases extra_params=pagination_params %}
@@ -24,11 +25,11 @@ dauerhafte Zeile in ``list.html``).{% endcomment %}
     <table class="min-w-full divide-y divide-subtle">
         <thead class="bg-canvas">
             <tr>
-                <th class="px-4 py-2.5 text-left text-[12px] font-bold uppercase tracking-wider text-ink-muted">{% trans "Titel" %}</th>
-                <th class="px-4 py-2.5 text-left text-[12px] font-bold uppercase tracking-wider text-ink-muted">{% trans "Person" %}</th>
-                <th class="px-4 py-2.5 text-left text-[12px] font-bold uppercase tracking-wider text-ink-muted">{% trans "Status" %}</th>
-                <th class="px-4 py-2.5 text-left text-[12px] font-bold uppercase tracking-wider text-ink-muted hidden md:table-cell">{% trans "Fallverantwortlich" %}</th>
-                <th class="px-4 py-2.5 text-left text-[12px] font-bold uppercase tracking-wider text-ink-muted hidden md:table-cell">{% trans "Erstellt" %}</th>
+                <th class="px-4 py-2.5 text-left text-[12px] font-bold uppercase tracking-wider text-ink-muted" aria-sort="{{ list_ordering.columns.0.aria_sort }}">{% include "components/_list_sort_link.html" with column=list_ordering.columns.0 %}</th>
+                <th class="px-4 py-2.5 text-left text-[12px] font-bold uppercase tracking-wider text-ink-muted" aria-sort="{{ list_ordering.columns.1.aria_sort }}">{% include "components/_list_sort_link.html" with column=list_ordering.columns.1 %}</th>
+                <th class="px-4 py-2.5 text-left text-[12px] font-bold uppercase tracking-wider text-ink-muted" aria-sort="{{ list_ordering.columns.2.aria_sort }}">{% include "components/_list_sort_link.html" with column=list_ordering.columns.2 %}</th>
+                <th class="px-4 py-2.5 text-left text-[12px] font-bold uppercase tracking-wider text-ink-muted hidden md:table-cell" aria-sort="{{ list_ordering.columns.3.aria_sort }}">{% include "components/_list_sort_link.html" with column=list_ordering.columns.3 %}</th>
+                <th class="px-4 py-2.5 text-left text-[12px] font-bold uppercase tracking-wider text-ink-muted hidden md:table-cell" aria-sort="{{ list_ordering.columns.4.aria_sort }}">{% include "components/_list_sort_link.html" with column=list_ordering.columns.4 %}</th>
             </tr>
         </thead>
         <tbody class="divide-y divide-subtle">
