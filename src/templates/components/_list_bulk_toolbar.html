@@ -10,7 +10,7 @@
     <span class="text-sm text-ink-soft" aria-live="polite" x-cloak><span x-text="selectionCount"></span> {% trans "ausgewählt" %}</span>
     <button type="reset" @click="clear" class="text-sm text-accent min-h-[44px] hover:underline cursor-pointer focus-visible:outline-2 focus-visible:outline-accent">{% trans "Auswahl aufheben" %}</button>
     <label class="sr-only" for="bulk-{{ bulk.kind }}-action">{% trans "Sammelaktion" %}</label>
-    <select id="bulk-{{ bulk.kind }}-action" name="action" class="bg-surface border border-subtle rounded-[10px] px-3 py-2 text-[13px] text-ink-soft cursor-pointer">
+    <select id="bulk-{{ bulk.kind }}-action" name="action" class="min-h-[44px] bg-surface border border-subtle rounded-[10px] px-3 py-2 text-[13px] text-ink-soft cursor-pointer">
         {% for value, label in bulk.actions %}<option value="{{ value }}">{{ label }}</option>{% endfor %}
     </select>
     <button type="submit" class="btn-primary min-h-[44px] px-4 py-2" x-bind:disabled="nothingSelected">{% trans "Auswahl prüfen" %}</button>
