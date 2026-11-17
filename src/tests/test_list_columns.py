@@ -219,6 +219,14 @@ def test_each_list_offers_column_configuration(client, request, kind, route, rol
     assert 'data-testid="configure-list-columns"' in response.content.decode()
 
 
+def test_field_template_base_labels_follow_the_current_language(facility, admin_user):
+    from django.utils.translation import override
+
+    with override("en"):
+        catalogue = column_catalogue(facility, admin_user, "field_templates")
+        assert str(catalogue["own:base:usage"]["label"]) == "Usage"
+
+
 def test_editor_no_js_reorders_saves_conflicts_and_resets(client, facility, staff_user):
     from django.urls import reverse
 

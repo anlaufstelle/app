@@ -2,7 +2,7 @@
 msgid ""
 msgstr ""
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-17 04:26+0100\n"
+"POT-Creation-Date: 2026-11-17 18:27+0100\n"
 "Language: de\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
@@ -7160,10 +7160,6 @@ msgstr "Feldtyp filtern"
 #: src/templates/core/config/field_templates/list.html:42
 msgid "Alle Feldtypen"
 msgstr "Alle Feldtypen"
-
-#: src/templates/core/config/field_templates/partials/table.html:11
-msgid "Verwendung"
-msgstr "Verwendung"
 
 #: src/templates/core/config/field_templates/partials/table.html:13
 msgid "Aktionen"
@@ -15711,12 +15707,6 @@ msgstr "Ansicht anpassen"
 msgid "Eintrag und Hinweise"
 msgstr "Eintrag und Hinweise"
 
-#: src/templates/components/_saved_list_filters.html:5
-#: src/templates/core/saved_filters/page.html:3
-#: src/templates/core/saved_filters/page.html:7
-msgid "Gespeicherte Filter"
-msgstr "Gespeicherte Filter"
-
 #: src/templates/components/_saved_list_filters.html:9
 #: src/templates/core/saved_filters/page.html:16
 msgid "Noch keine persönlichen Filter gespeichert."
@@ -15825,10 +15815,6 @@ msgstr "Keine verfügbaren Bedingungen."
 msgid "Laden und bearbeiten"
 msgstr "Laden und bearbeiten"
 
-#: src/templates/core/saved_filters/page.html:31
-msgid "Nicht verfügbare Bedingungen entfernen und bearbeiten"
-msgstr "Nicht verfügbare Bedingungen entfernen und bearbeiten"
-
 #: src/templates/core/saved_filters/page.html:38
 msgid "Aktuellen Filter laden"
 msgstr "Aktuellen Filter laden"
@@ -15919,3 +15905,159 @@ msgstr "%(label)s anpinnen"
 #, python-format
 msgid "%(label)s lösen"
 msgstr "%(label)s lösen"
+
+#: src/core/services/list_ordering.py:62
+msgid "Diese Sortierung ist nicht verfügbar."
+msgstr "Diese Sortierung ist nicht verfügbar."
+
+#: src/core/services/list_ordering.py:259
+#: src/templates/components/_list_sort_link.html:2
+msgid "aufsteigend"
+msgstr "aufsteigend"
+
+#: src/core/services/list_ordering.py:260
+#: src/templates/components/_list_sort_link.html:2
+msgid "absteigend"
+msgstr "absteigend"
+
+#: src/core/services/saved_list_filters.py:223
+msgid "Filter und Ansichten müssen getrennt gespeichert werden."
+msgstr "Filter und Ansichten müssen getrennt gespeichert werden."
+
+#: src/core/services/saved_list_filters.py:276
+msgid "Diese Ansicht wurde inzwischen geändert. Laden Sie den aktuellen Stand."
+msgstr "Diese Ansicht wurde inzwischen geändert. Laden Sie den aktuellen Stand."
+
+#: src/core/services/saved_list_filters.py:280
+msgid "Der Spaltenentwurf ist nicht mehr verfügbar. Laden Sie die gespeicherte Ansicht erneut."
+msgstr "Der Spaltenentwurf ist nicht mehr verfügbar. Laden Sie die gespeicherte Ansicht erneut."
+
+#: src/core/services/saved_list_filters.py:370
+#, python-format
+msgid "Typ: %(type)s"
+msgstr "Typ: %(type)s"
+
+#: src/core/services/saved_list_filters.py:436
+msgid "Wählen Sie höchstens 100 unterschiedliche Spalten."
+msgstr "Wählen Sie höchstens 100 unterschiedliche Spalten."
+
+#: src/core/services/saved_list_filters.py:521
+msgid "Der Spaltenentwurf muss neu geladen werden."
+msgstr "Der Spaltenentwurf muss neu geladen werden."
+
+#: src/core/views/list_columns.py:109
+msgid "Spalten übernommen. Speichern Sie die Änderungen an Ihrer benannten Ansicht."
+msgstr "Spalten übernommen. Speichern Sie die Änderungen an Ihrer benannten Ansicht."
+
+#: src/core/views/saved_list_filters.py:133
+#, python-format
+msgid "%(column)s · %(direction)s"
+msgstr "%(column)s · %(direction)s"
+
+#: src/core/views/saved_list_filters.py:134
+msgid "Absteigend"
+msgstr "Absteigend"
+
+#: src/core/views/saved_list_filters.py:134
+msgid "Aufsteigend"
+msgstr "Aufsteigend"
+
+#: src/core/views/saved_list_filters.py:224
+msgid "Ansicht gelöscht."
+msgstr "Ansicht gelöscht."
+
+#: src/templates/components/_list_ordering.html:6
+msgid "Standardreihenfolge"
+msgstr "Standardreihenfolge"
+
+#: src/templates/components/_list_ordering.html:9
+msgid "Sortieren"
+msgstr "Sortieren"
+
+#: src/templates/components/_list_sort_link.html:2
+msgid "nicht sortierbar"
+msgstr "nicht sortierbar"
+
+#: src/templates/components/_saved_list_filters.html:5
+#: src/templates/core/saved_filters/page.html:3
+#: src/templates/core/saved_filters/page.html:7
+msgid "Gespeicherte Filter und Ansichten"
+msgstr "Gespeicherte Filter und Ansichten"
+
+#: src/templates/components/_saved_list_filters.html:17
+#: src/templates/core/saved_filters/page.html:49
+msgid "Ansicht speichern"
+msgstr "Ansicht speichern"
+
+#: src/templates/core/list_columns/edit.html:9
+msgid "Die Spalten werden für die aktive benannte Ansicht übernommen. Speichern Sie anschließend die Ansicht, um sie dauerhaft zu ändern."
+msgstr "Die Spalten werden für die aktive benannte Ansicht übernommen. Speichern Sie anschließend die Ansicht, um sie dauerhaft zu ändern."
+
+#: src/templates/core/saved_filters/page.html:21
+msgid "Diese Ansicht muss angepasst werden. Nicht verfügbare Angaben werden nicht angezeigt."
+msgstr "Diese Ansicht muss angepasst werden. Nicht verfügbare Angaben werden nicht angezeigt."
+
+#: src/templates/core/saved_filters/page.html:29
+msgid "Spalten in Ausgabereihenfolge"
+msgstr "Spalten in Ausgabereihenfolge"
+
+#: src/templates/core/saved_filters/page.html:30
+msgid "Keine optionalen Angaben gewählt."
+msgstr "Keine optionalen Angaben gewählt."
+
+#: src/templates/core/saved_filters/page.html:36
+msgid "Nicht verfügbare Angaben entfernen und bearbeiten"
+msgstr "Nicht verfügbare Angaben entfernen und bearbeiten"
+
+#: src/templates/core/saved_filters/page.html:43
+msgid "Aktuelle Ansicht laden"
+msgstr "Aktuelle Ansicht laden"
+
+#: src/templates/core/saved_filters/page.html:46
+msgid "Diese Ansicht speichert Bedingungen, Spaltenreihenfolge und Sortierung nur für Ihr Konto in dieser Einrichtung. Relative Zeiträume werden beim Laden neu berechnet."
+msgstr "Diese Ansicht speichert Bedingungen, Spaltenreihenfolge und Sortierung nur für Ihr Konto in dieser Einrichtung. Relative Zeiträume werden beim Laden neu berechnet."
+
+#: src/templates/core/saved_filters/page.html:51
+msgid "Ansicht überschreiben"
+msgstr "Ansicht überschreiben"
+
+#: src/templates/core/saved_filters/page.html:52
+msgid "Als neue Ansicht speichern"
+msgstr "Als neue Ansicht speichern"
+
+#: src/templates/core/saved_filters/page.html:61
+msgid "Ansicht löschen"
+msgstr "Ansicht löschen"
+
+#: src/templates/core/saved_filters/page.html:64
+#, python-format
+msgid "„%(saved_name)s“ löschen? Nur die gespeicherte Ansicht wird entfernt."
+msgstr "„%(saved_name)s“ löschen? Nur die gespeicherte Ansicht wird entfernt."
+
+#: src/templates/core/saved_filters/page.html:65
+msgid "Ansicht endgültig löschen"
+msgstr "Ansicht endgültig löschen"
+
+#: src/templates/core/config/field_templates/partials/table.html:11
+msgid "Verwendung"
+msgstr "Verwendung"
+
+#: src/core/services/list_columns.py:39
+msgid "Letzter sichtbarer Kontakt"
+msgstr "Letzter sichtbarer Kontakt"
+
+#: src/core/services/list_columns.py:61
+msgid "Verwendet in"
+msgstr "Verwendet in"
+
+#: src/core/services/list_columns.py:63
+msgid "In Leseansichten"
+msgstr "In Leseansichten"
+
+#: src/core/services/list_columns.py:64
+msgid "In der Suche"
+msgstr "In der Suche"
+
+#: src/core/services/list_columns.py:65
+msgid "Filterbar"
+msgstr "Filterbar"

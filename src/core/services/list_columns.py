@@ -12,8 +12,7 @@ from django.http import Http404
 from django.urls import reverse
 from django.utils import formats, timezone
 from django.utils.translation import gettext as _
-from django.utils.translation import gettext_lazy as _lazy
-from django.utils.translation import ngettext
+from django.utils.translation import gettext_lazy, ngettext
 
 from core.models import Attachment, AuditLog, Client, DocumentTypeField, FieldTemplate, PersonalListColumns
 from core.packages.catalog import translate_standard_field_label
@@ -32,37 +31,37 @@ LIST_ROUTES = {
 ENTITY = {"clients": "client", "events": "event", "cases": "case", "field_templates": "field_template"}
 BASE_FIELDS = {
     "client": [
-        ("pseudonym", _lazy("Pseudonym")),
-        ("stage", _lazy("Stufe")),
-        ("age", _lazy("Alter")),
-        ("document_type", _lazy("Dokumentationstyp")),
-        ("last_contact", _lazy("Letzter sichtbarer Kontakt")),
-        ("created_at", _lazy("Erstellt")),
+        ("pseudonym", gettext_lazy("Pseudonym")),
+        ("stage", gettext_lazy("Stufe")),
+        ("age", gettext_lazy("Alter")),
+        ("document_type", gettext_lazy("Dokumentationstyp")),
+        ("last_contact", gettext_lazy("Letzter sichtbarer Kontakt")),
+        ("created_at", gettext_lazy("Erstellt")),
     ],
     "event": [
-        ("occurred_at", _lazy("Zeitpunkt")),
-        ("document_type", _lazy("Dokumentationstyp")),
-        ("is_anonymous", _lazy("Anonym")),
-        ("created_by", _lazy("Erfasst von")),
+        ("occurred_at", gettext_lazy("Zeitpunkt")),
+        ("document_type", gettext_lazy("Dokumentationstyp")),
+        ("is_anonymous", gettext_lazy("Anonym")),
+        ("created_by", gettext_lazy("Erfasst von")),
     ],
     "case": [
-        ("title", _lazy("Titel")),
-        ("status", _lazy("Status")),
-        ("document_type", _lazy("Dokumentationstyp")),
-        ("lead_user", _lazy("Fallverantwortlich")),
-        ("created_at", _lazy("Erstellt")),
+        ("title", gettext_lazy("Titel")),
+        ("status", gettext_lazy("Status")),
+        ("document_type", gettext_lazy("Dokumentationstyp")),
+        ("lead_user", gettext_lazy("Fallverantwortlich")),
+        ("created_at", gettext_lazy("Erstellt")),
     ],
     "field_template": [
-        ("name", _lazy("Name")),
-        ("slug", _lazy("Slug")),
-        ("field_type", _lazy("Typ")),
-        ("sensitivity", _lazy("Stufe")),
-        ("usage", _lazy("Verwendung")),
-        ("used_in", _lazy("Verwendet in")),
-        ("is_active", _lazy("Status")),
-        ("show_in_read_views", _lazy("In Leseansichten")),
-        ("is_searchable", _lazy("In der Suche")),
-        ("is_filterable", _lazy("Filterbar")),
+        ("name", gettext_lazy("Name")),
+        ("slug", gettext_lazy("Slug")),
+        ("field_type", gettext_lazy("Typ")),
+        ("sensitivity", gettext_lazy("Stufe")),
+        ("usage", gettext_lazy("Verwendung")),
+        ("used_in", gettext_lazy("Verwendet in")),
+        ("is_active", gettext_lazy("Status")),
+        ("show_in_read_views", gettext_lazy("In Leseansichten")),
+        ("is_searchable", gettext_lazy("In der Suche")),
+        ("is_filterable", gettext_lazy("Filterbar")),
     ],
 }
 DEFAULT_KEYS = {
