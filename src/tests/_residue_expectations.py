@@ -64,6 +64,7 @@ COLUMN_CLASSIFICATION: tuple[ColRule, ...] = (
     # dieselbe Einordnung. Residue-Erwartung nach Anonymisierung: ``{}`` (siehe
     # ``_redact_client_identity`` und ``k_anonymize_client``).
     pii("core_client", "data_json"),
+    pii("core_client", "search_text"),
     # ``core_client.document_type_id`` ist eine UUID-Spalte und faellt damit
     # NICHT unter das Completeness-Gate (``TEXTY_TYPES`` in
     # test_pii_residue_sweep.py deckt nur Text-/JSON-Spalten ab) — ein Eintrag
@@ -98,6 +99,7 @@ COLUMN_CLASSIFICATION: tuple[ColRule, ...] = (
     # DocumentType-Slug), daher dieselbe Einordnung. Residue-Erwartung nach
     # Anonymisierung: ``{}`` (siehe ``_redact_cases_and_episodes``).
     pii("core_case", "data_json"),
+    pii("core_case", "search_text"),
     # ``core_case.document_type_id`` ist eine UUID-Spalte und faellt damit
     # NICHT unter das Completeness-Gate (``TEXTY_TYPES`` in
     # test_pii_residue_sweep.py deckt nur Text-/JSON-Spalten ab) — analog zu

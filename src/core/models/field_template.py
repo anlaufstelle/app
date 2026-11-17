@@ -352,9 +352,9 @@ class FieldTemplate(ReportKeyMixin, SluggedModel):
                 and (persisted_fields is None or "is_searchable" in persisted_fields)
                 and previous.is_searchable != self.is_searchable
             ):
-                from core.services.events.fields import rebuild_event_search_text
+                from core.services.search_index import rebuild_search_indexes
 
-                rebuild_event_search_text(self.facility)
+                rebuild_search_indexes(self.facility, document_type_ids=[doc_type.pk for doc_type in document_types])
             if persisted_encrypted:
                 from core.services.free_text_review import remove_target_reviews
 

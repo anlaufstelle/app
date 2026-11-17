@@ -1,16 +1,16 @@
-"""Rebuild event search indexes through the privileged maintenance context."""
+"""Rebuild person, case and event search indexes through the privileged maintenance context."""
 
 from uuid import UUID
 
 from django.core.management.base import BaseCommand, CommandError
 
 from core.models import Facility
-from core.services.events.fields import rebuild_event_search_text
+from core.services.search_index import rebuild_search_indexes
 from core.services.system import has_rls_bypass_context
 
 
 class Command(BaseCommand):
-    help = "Rebuild event search indexes using effective Normal sensitivity."
+    help = "Rebuild person, case and event search indexes using effective Normal sensitivity."
 
     def add_arguments(self, parser):
         parser.add_argument("--facility", type=UUID, help="Restrict processing to one facility UUID.")
@@ -30,8 +30,8 @@ class Command(BaseCommand):
                 raise CommandError(f"Facility {options['facility']} not found.")
         checked = changed = 0
         for facility in facilities.iterator(chunk_size=100):
-            counts = rebuild_event_search_text(facility, dry_run=options["dry_run"])
+            counts = rebuild_search_indexes(facility, dry_run=options["dry_run"])
             checked += counts[0]
             changed += counts[1]
         prefix = "Would rebuild" if options["dry_run"] else "Rebuilt"
-        self.stdout.write(f"{prefix} event search indexes: checked={checked}, changed={changed}.")
+        self.stdout.write(f"{prefix} person, case and event search indexes: checked={checked}, changed={changed}.")
