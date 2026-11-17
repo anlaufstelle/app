@@ -64,6 +64,7 @@ print('DATA ' + json.dumps({{'event_type': str(event_type.pk), 'case_type': str(
         f"""
 from django.db import connection
 from core.models import Case, Client, DocumentType, Event, EventHistory, FieldTemplate, SavedListFilter
+from core.services.saved_list_filters import saved_filter_name
 with connection.cursor() as cursor:
     cursor.execute('ALTER TABLE core_eventhistory DISABLE TRIGGER eventhistory_no_delete')
     try:
@@ -71,7 +72,9 @@ with connection.cursor() as cursor:
         Event.objects.filter(document_type__name__startswith='{PREFIX}').delete()
     finally:
         cursor.execute('ALTER TABLE core_eventhistory ENABLE ALWAYS TRIGGER eventhistory_no_delete')
-SavedListFilter.objects.filter(name__startswith='{PREFIX}').delete()
+for saved in SavedListFilter.objects.filter(owner__username='miriam', facility__name='Hauptstelle'):
+    if saved_filter_name(saved).startswith('{PREFIX}'):
+        saved.delete()
 Case.objects.filter(title__startswith='{PREFIX}').delete()
 Client.objects.filter(pseudonym__startswith='{PREFIX}').delete()
 DocumentType.objects.filter(name__startswith='{PREFIX}').delete()
