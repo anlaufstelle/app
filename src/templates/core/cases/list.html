@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load i18n %}
+{% load i18n static %}
 
 {% block title %}{% trans "Fälle" %} – Anlaufstelle{% endblock %}
 
@@ -30,36 +30,7 @@
     </div>
 </div>
 
-{# Suchleiste + Status-Filter #}
-<div class="mb-4 flex flex-col sm:flex-row gap-2.5 no-print">
-    <div class="relative flex-1">
-        <svg aria-hidden="true" class="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-ink-muted pointer-events-none" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
-        <input type="text"
-               name="q"
-               aria-label="{% trans 'Suchbegriff' %}"
-               value="{{ q }}"
-               placeholder="{% trans 'Titel suchen...' %}"
-               class="w-full bg-surface border border-subtle rounded-[10px] pl-8 pr-3 py-2 text-[13px] text-ink"
-               hx-get="{% url 'core:case_list' %}"
-               hx-trigger="keyup changed delay:300ms"
-               hx-target="#case-table"
-               hx-include="[name='status']"
-               hx-indicator="#case-table-spinner"
-        >
-        {% include "components/_htmx_spinner.html" with spinner_id="case-table-spinner" position_class="absolute right-2.5 top-1/2 -translate-y-1/2" %}
-    </div>
-    <select name="status" aria-label="{% trans 'Status filtern' %}" class="bg-surface border border-subtle rounded-[10px] px-3 py-2 text-[13px] text-ink-soft cursor-pointer"
-            hx-get="{% url 'core:case_list' %}"
-            hx-trigger="change"
-            hx-target="#case-table"
-            hx-include="[name='q']"
-            hx-indicator="#case-table-spinner">
-        <option value="">{% trans "Alle Status" %}</option>
-        {% for value, label in status_choices %}
-        <option value="{{ value }}" {% if value == selected_status %}selected{% endif %}>{{ label }}</option>
-        {% endfor %}
-    </select>
-</div>
+{% include "core/cases/partials/filter_form.html" %}
 
 {% comment %}Refs #1059 (A11Y-035), Refs #2155: identisch zu
 core/clients/list.html — die Ansagezeile steht dauerhaft NEBEN dem Swap-Ziel
@@ -76,3 +47,5 @@ zusaetzlich fokussiert und ihn dadurch ein zweites Mal vorlesen laesst.{% endcom
     {% include "core/cases/partials/table.html" %}
 </div>
 {% endblock %}
+
+{% block extra_js %}<script src="{% static 'js/field-filters.js' %}" defer></script>{% endblock %}
