@@ -37,6 +37,7 @@ Schriften und die Abstände der Geschwisterlisten. Es entsteht kein zweites Them
 | Form | components/_filter_bar.html, _entity_list_filter_form.html and _field_filters.html | Shared list controls | GET, HTMX, full page without JavaScript | Unit and browser tests |
 | Search | partials/_search_field_control.html | Header and search page | One visible global field; local case/config search remains scoped | Search, IME and keyboard tests |
 | Personal filter and named view | components/_saved_list_filters.html and core/saved_filters/page.html | SavedListFilter service | Explicit load/save/manage, encrypted complete views and legacy filters, no-JS, stale/conflict states | Owner, revalidation and no-JS tests |
+| Table ordering | components/_list_ordering.html and _list_sort_link.html | list_ordering service and shared column catalogue | One column, ascending/descending, default order, no-JS, nulls last; flat dated contacts under explicit sorting | Role, typed-value, full-result pagination, keyboard and narrow browser tests |
 | Column selection | core/list_columns/edit.html | Server catalogue | Native grouped select, search, Up/Down, Save/Reset | Role, conflict and no-JS tests |
 | Responsive table | components/_list_columns_table.html, _list_column_cell.html, _list_column_controls.html | Shared column context | Same cells on mobile/desktop; mandatory navigation/status/offline controls | Render and batched-query tests |
 | Table selection | components/_list_bulk_toolbar.html and _list_bulk_checkbox.html | Existing domain-action matrix | Current page only; separate POST preview/confirmation; no-JS row selection | Role, stale-state, partial-result and keyboard tests |
@@ -60,11 +61,27 @@ Die vorhandene Leermeldung und Seitennavigation gehören weiterhin zur Ergebnisl
 
 ## Persönlicher Zustand und Ausgabe
 
-Gespeicherte Filter werden nur ausdrücklich geladen; Änderungen zeigen **geändert**.
-Eine veraltete oder nicht mehr zulässige Bedingung verhindert die ganze Abfrage.
-Die Anpassungsseite zeigt nur lesbare Bedingungen. Speichern und Löschen verwenden
-POST mit Konflikterkennung; Namen und Definitionen bleiben aus Browser-/Offline-Speicher.
-Spaltenwahl ist davon unabhängig. Reihenfolge und Sichtbarkeit gelten auf Desktop
+Die gemeinsame Sortierung gilt für die gesamte gefilterte Treffermenge vor der Pagination.
+Sortierbare Überschriften verwenden echte Links, sichtbare Richtungszeichen und `aria-sort`;
+das native Auswahlfeld mit **Sortieren** bietet denselben Weg mobil und ohne JavaScript.
+Eine Spalte, beide Richtungen, fehlende Werte zuletzt und stabile Gleichstände bilden den
+Vertrag. Filter und ausgewählte Ansicht bleiben erhalten; Sortierwechsel setzen die Seite
+zurück. Nicht sortierbare Feldarten sind sichtbar bezeichnet. Kontakte behalten bei
+flacher Ausgabe unter ausdrücklicher Sortierung Datum und Zeitpunkt. Die bestehenden
+Farben, Typografie und Abstände bleiben die gestalterischen Eigentümer.
+
+Reine gespeicherte Filter und vollständige benannte Ansichten werden nur ausdrücklich
+geladen; Änderungen zeigen **geändert**. Ansichten umfassen Bedingungen, Spaltenreihenfolge
+und Sortierung. Eine veraltete oder nicht mehr zulässige Bedingung, Spalte oder Sortierung
+verhindert die ganze gespeicherte Abfrage. Die Anpassungsseite zeigt nur verfügbare Angaben
+und übernimmt eine weiterhin zulässige Sortierung; erst ausdrückliches Speichern ändert
+die Definition. Speichern und Löschen verwenden POST mit Konflikterkennung; Namen und
+Definitionen bleiben aus Browser-/Offline-Speicher. Aktive Ansichten verändern weder die
+persönliche Spalten-Rückfallauswahl noch andere Definitionen. Der begrenzte serverseitige
+Spaltenentwurf enthält nur Strukturkennungen und Schema-Fingerprint und wird erneut
+validiert; veraltete Revisionen oder Entwürfe verlangen erneutes Laden. Bestehende reine
+Filter bleiben erhalten; Freitextsuche, geteilte Definitionen und automatische Startansichten gehören
+nicht zu den gespeicherten Ansichten. Reihenfolge und Sichtbarkeit gelten auf Desktop
 und Mobilgeräten gleich; Standardansichten bleiben bis zur ersten Speicherung erhalten.
 Verknüpfte Werte sind als aktuell gekennzeichnet. Leere, nicht passende, unlesbare
 und eingeschränkte Werte sind getrennte Zustände; 0/Nein werden nicht als leer behandelt.
