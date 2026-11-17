@@ -1,0 +1,475 @@
+"""Personal definitions never grant access or silently lose conditions."""
+
+from datetime import date
+
+import pytest
+from django.core.exceptions import ValidationError
+from django.http import Http404, QueryDict
+from django.urls import reverse
+
+from core.models import DocumentTypeField, FieldTemplate, SavedListFilter
+from core.services.saved_list_filters import (
+    SavedFilterConflictError,
+    decode_definition,
+    make_definition,
+    mutate_saved_filter,
+    read_saved_filter,
+    restore_definition,
+)
+
+pytestmark = pytest.mark.django_db
+
+
+def test_encrypted_roundtrip_keeps_relative_period(facility, staff_user):
+    definition = make_definition("events", {"range": "this_week"}, facility, staff_user)
+    saved = mutate_saved_filter(facility, staff_user, "events", "create", name="Meine Woche", definition=definition)
+    assert saved.name_encrypted["__encrypted__"] is True
+    assert "Meine Woche" not in str(saved.name_encrypted)
+    assert "this_week" not in str(saved.definition_encrypted)
+    assert decode_definition(saved) == definition
+    state, valid = restore_definition(definition, "events", facility, staff_user, today=date(2026, 12, 7))
+    assert valid
+    assert state["date_from"] == "2026-12-07"
+    assert "date_from" not in definition["params"]
+
+
+def test_q_must_be_removed_before_save(facility, staff_user):
+    with pytest.raises(ValidationError):
+        make_definition("events", {"q": "private"}, facility, staff_user)
+
+
+def test_stable_field_identity_and_whole_filter_rejection(facility, staff_user, doc_type_contact):
+    field = FieldTemplate.objects.create(
+        facility=facility,
+        name="Bereich",
+        slug="bereich",
+        field_type="select",
+        options_json=[{"slug": "a", "label": "A"}],
+    )
+    assignment = DocumentTypeField.objects.create(document_type=doc_type_contact, field_template=field)
+    definition = make_definition(
+        "events", {"doc_type": str(doc_type_contact.pk), "f.bereich": ["a"]}, facility, staff_user
+    )
+    assert definition["fields"][0]["id"] == str(field.pk)
+    field.name = "Umbenannt"
+    field.save()
+    assert restore_definition(definition, "events", facility, staff_user)[1]
+    assignment.delete()
+    state, valid = restore_definition(definition, "events", facility, staff_user)
+    assert not valid
+    assert "f.bereich" not in state
+
+
+def test_owner_facility_and_revision_checks(facility, staff_user, lead_user, other_facility):
+    saved = mutate_saved_filter(
+        facility,
+        staff_user,
+        "events",
+        "create",
+        name="Privat",
+        definition=make_definition("events", {}, facility, staff_user),
+    )
+    for tenant, user in [(facility, lead_user), (other_facility, staff_user)]:
+        with pytest.raises(Http404):
+            read_saved_filter(tenant, user, "events", saved.pk)
+    mutate_saved_filter(facility, staff_user, "events", "rename", pk=saved.pk, revision=1, name="Neu")
+    with pytest.raises(SavedFilterConflictError):
+        mutate_saved_filter(facility, staff_user, "events", "rename", pk=saved.pk, revision=1, name="Veraltet")
+    saved.refresh_from_db()
+    assert saved.revision == 2
+
+
+def test_nojs_create_load_and_foreign_access(client, facility, staff_user, lead_user):
+    client.force_login(staff_user)
+    url = reverse("core:saved_filter_create", kwargs={"list_kind": "events"})
+    preview = client.get(url, {"mine": "1"})
+    assert preview.status_code == 200
+    response = client.post(url + "?mine=1", {"name": "Meine", "operation": "create"})
+    assert response.status_code == 302
+    saved = SavedListFilter.objects.get(owner=staff_user)
+    load_url = reverse("core:saved_filter_load", kwargs={"list_kind": "events", "pk": saved.pk})
+    response = client.get(load_url)
+    assert response.status_code == 302
+    query = QueryDict(response.url.split("?", 1)[1])
+    assert query["mine"] == "1"
+    assert query["saved"] == str(saved.pk)
+    client.force_login(lead_user)
+    assert client.get(load_url).status_code == 404
+
+
+def test_inactive_type_rejects_entire_saved_query(facility, staff_user, doc_type_contact):
+    definition = make_definition("events", {"doc_type": str(doc_type_contact.pk), "mine": "1"}, facility, staff_user)
+    doc_type_contact.is_active = False
+    doc_type_contact.save()
+    state, valid = restore_definition(definition, "events", facility, staff_user)
+    assert not valid
+    assert state == {"mine": "1"}
+
+
+def test_type_change_does_not_reinterpret_field(facility, staff_user, doc_type_contact):
+    field = FieldTemplate.objects.create(
+        facility=facility, name="Bereich", field_type="select", options_json=[{"slug": "a", "label": "A"}]
+    )
+    DocumentTypeField.objects.create(document_type=doc_type_contact, field_template=field)
+    definition = make_definition(
+        "events", {"doc_type": str(doc_type_contact.pk), "f.bereich": ["a"]}, facility, staff_user
+    )
+    FieldTemplate.objects.filter(pk=field.pk).update(field_type="multi_select")
+    assert not restore_definition(definition, "events", facility, staff_user)[1]
+
+
+def test_hidden_condition_never_reaches_management_html(client, facility, staff_user, doc_type_contact):
+    field = FieldTemplate.objects.create(
+        facility=facility,
+        name="Geheime Klassifikation",
+        field_type="select",
+        options_json=[{"slug": "private_option", "label": "Geheimer Wert"}],
+    )
+    DocumentTypeField.objects.create(document_type=doc_type_contact, field_template=field)
+    definition = make_definition(
+        "events", {"doc_type": str(doc_type_contact.pk), "f." + field.slug: ["private_option"]}, facility, staff_user
+    )
+    saved = mutate_saved_filter(facility, staff_user, "events", "create", name="Mein Filter", definition=definition)
+    FieldTemplate.objects.filter(pk=field.pk).update(sensitivity="high")
+    client.force_login(staff_user)
+    detail = reverse("core:saved_filter_detail", kwargs={"list_kind": "events", "pk": saved.pk})
+    response = client.get(detail)
+    assert response.status_code == 200
+    assert not response.context["valid"]
+    html = response.content.decode()
+    for hidden in ["Geheime Klassifikation", "private_option", "Geheimer Wert", field.slug]:
+        assert hidden not in html
+    assert "no-store" in response["Cache-Control"]
+    assert client.get(reverse("core:saved_filter_load", kwargs={"list_kind": "events", "pk": saved.pk})).url == detail
+    saved.refresh_from_db()
+    assert decode_definition(saved) == definition
+
+
+def test_corrupt_and_unknown_definitions_are_inert_but_renameable(facility, staff_user):
+    saved = mutate_saved_filter(
+        facility,
+        staff_user,
+        "events",
+        "create",
+        name="Alt",
+        definition=make_definition("events", {}, facility, staff_user),
+    )
+    for definition in [
+        None,
+        {},
+        {"version": 9, "params": {}, "fields": []},
+        {"version": 1, "params": {"q": "secret"}, "fields": []},
+    ]:
+        assert restore_definition(definition, "events", facility, staff_user) == ({}, False)
+    saved.definition_encrypted = {"__encrypted__": True, "value": "broken"}
+    saved.save()
+    assert decode_definition(saved) is None
+    mutate_saved_filter(facility, staff_user, "events", "rename", pk=saved.pk, revision=1, name="Neuer Name")
+    with pytest.raises(ValidationError):
+        mutate_saved_filter(facility, staff_user, "events", "copy", pk=saved.pk, revision=2, name="Kopie")
+
+
+def test_copy_delete_and_stale_delete(facility, staff_user):
+    saved = mutate_saved_filter(
+        facility,
+        staff_user,
+        "events",
+        "create",
+        name="Original",
+        definition=make_definition("events", {"mine": "1"}, facility, staff_user),
+    )
+    copy = mutate_saved_filter(facility, staff_user, "events", "copy", pk=saved.pk, revision=1, name="Kopie")
+    assert copy.pk != saved.pk
+    assert decode_definition(copy) == decode_definition(saved)
+    mutate_saved_filter(facility, staff_user, "events", "rename", pk=saved.pk, revision=1, name="Neu")
+    with pytest.raises(SavedFilterConflictError):
+        mutate_saved_filter(facility, staff_user, "events", "delete", pk=saved.pk, revision=1)
+    mutate_saved_filter(facility, staff_user, "events", "delete", pk=saved.pk, revision=2)
+    assert SavedListFilter.objects.filter(pk=copy.pk).exists()
+
+
+def test_rotation_preserves_revision_and_timestamp(facility, staff_user):
+    from cryptography.fernet import Fernet
+    from django.test import override_settings
+
+    from core.services.file_vault.rotation import _reencrypt_saved_list_filters
+    from core.services.saved_list_filters import saved_filter_name
+
+    old_key, new_key = Fernet.generate_key().decode(), Fernet.generate_key().decode()
+    with override_settings(ENCRYPTION_KEYS=old_key):
+        saved = mutate_saved_filter(
+            facility,
+            staff_user,
+            "events",
+            "create",
+            name="Persönlich",
+            definition=make_definition("events", {"mine": "1"}, facility, staff_user),
+        )
+    original_time, original_cipher = saved.updated_at, saved.definition_encrypted
+    with override_settings(ENCRYPTION_KEYS=new_key + "," + old_key):
+        assert _reencrypt_saved_list_filters(True) == 1
+        saved.refresh_from_db()
+        assert saved.definition_encrypted == original_cipher
+        assert _reencrypt_saved_list_filters(False) == 1
+    with override_settings(ENCRYPTION_KEYS=new_key):
+        saved.refresh_from_db()
+        assert saved_filter_name(saved) == "Persönlich"
+        assert decode_definition(saved)["params"] == {"mine": "1"}
+    assert saved.updated_at == original_time
+    assert saved.revision == 1
+
+
+@pytest.mark.parametrize("route", ["detail", "load", "edit"])
+@pytest.mark.parametrize("role", ["lead_user", "admin_user"])
+def test_all_direct_routes_owner_only(client, request, facility, staff_user, route, role):
+    saved = mutate_saved_filter(
+        facility,
+        staff_user,
+        "events",
+        "create",
+        name="Privat",
+        definition=make_definition("events", {}, facility, staff_user),
+    )
+    client.force_login(request.getfixturevalue(role))
+    url = reverse("core:saved_filter_" + route, kwargs={"list_kind": "events", "pk": saved.pk})
+    assert client.get(url).status_code == 404
+    assert client.post(url, {"operation": "delete", "revision": 1}).status_code == 404
+
+
+def test_post_requires_csrf(facility, staff_user):
+    from django.test import Client
+
+    client = Client(enforce_csrf_checks=True)
+    client.force_login(staff_user)
+    url = reverse("core:saved_filter_create", kwargs={"list_kind": "events"})
+    assert client.post(url, {"operation": "create", "name": "Test"}).status_code == 403
+    assert not SavedListFilter.objects.exists()
+
+
+def test_selected_filter_guard_blocks_stale_query_before_execution(facility, staff_user, doc_type_contact):
+    from django.test import RequestFactory
+
+    from core.services.saved_list_filters import saved_filter_guard
+
+    saved = mutate_saved_filter(
+        facility,
+        staff_user,
+        "events",
+        "create",
+        name="Typ",
+        definition=make_definition("events", {"doc_type": str(doc_type_contact.pk)}, facility, staff_user),
+    )
+    doc_type_contact.is_active = False
+    doc_type_contact.save()
+    request = RequestFactory().get("/events/", {"saved": str(saved.pk), "doc_type": str(doc_type_contact.pk)})
+    request.user, request.current_facility = staff_user, facility
+    response = saved_filter_guard(request, "events")
+    assert response.status_code == 302
+    assert response.url == reverse("core:saved_filter_detail", kwargs={"list_kind": "events", "pk": saved.pk})
+
+
+def test_option_reordering_preserves_selection_meaning(facility, staff_user, doc_type_contact):
+    field = FieldTemplate.objects.create(
+        facility=facility,
+        name="Auswahl",
+        field_type="multi_select",
+        options_json=[{"slug": "a", "label": "A"}, {"slug": "b", "label": "B"}],
+    )
+    DocumentTypeField.objects.create(document_type=doc_type_contact, field_template=field)
+    definition = make_definition(
+        "events", {"doc_type": str(doc_type_contact.pk), "f.auswahl": ["a", "b"]}, facility, staff_user
+    )
+    field.options_json.reverse()
+    field.save()
+    state, valid = restore_definition(definition, "events", facility, staff_user)
+    assert valid
+    assert set(state["f.auswahl"]) == {"a", "b"}
+    assert make_definition("events", state, facility, staff_user) == definition
+
+
+def test_account_deletion_cascades_personal_definitions(facility, staff_user):
+    saved = mutate_saved_filter(
+        facility,
+        staff_user,
+        "events",
+        "create",
+        name="Privat",
+        definition=make_definition("events", {}, facility, staff_user),
+    )
+    pk = saved.pk
+    staff_user.delete()
+    assert not SavedListFilter.objects.filter(pk=pk).exists()
+
+
+def test_deleting_definition_preserves_displayed_filter_conditions(client, facility, staff_user):
+    saved = mutate_saved_filter(
+        facility,
+        staff_user,
+        "events",
+        "create",
+        name="Meine",
+        definition=make_definition("events", {"mine": "1"}, facility, staff_user),
+    )
+    client.force_login(staff_user)
+    url = reverse("core:saved_filter_detail", kwargs={"list_kind": "events", "pk": saved.pk})
+    response = client.post(url + "?anonymous=yes", {"operation": "delete", "revision": 1})
+    assert response.status_code == 302
+    assert QueryDict(response.url.split("?", 1)[1]).dict() == {"anonymous": "yes"}
+
+
+def test_management_carries_current_filters_and_uses_no_query_values_in_audit(client, facility, staff_user):
+    from core.models import AuditLog
+
+    client.force_login(staff_user)
+    url = reverse("core:saved_filter_create", kwargs={"list_kind": "events"})
+    response = client.post(url + "?anonymous=yes", {"operation": "create", "name": "Private Definition"})
+    assert response.status_code == 302
+    log = AuditLog.objects.filter(target_type="saved_list_filter").get()
+    assert log.detail == {"list": "events", "operation": "create"}
+    assert "Private Definition" not in str(log.detail)
+    assert "anonymous" not in str(log.detail)
+
+
+@pytest.mark.parametrize("change", [{"is_filterable": False}, {"is_encrypted": True}, {"is_active": False}])
+def test_new_protection_flags_make_whole_definition_inert(facility, staff_user, doc_type_contact, change):
+    field = FieldTemplate.objects.create(
+        facility=facility, name="Bereich", field_type="select", options_json=[{"slug": "a", "label": "A"}]
+    )
+    DocumentTypeField.objects.create(document_type=doc_type_contact, field_template=field)
+    definition = make_definition(
+        "events", {"doc_type": str(doc_type_contact.pk), "f.bereich": ["a"]}, facility, staff_user
+    )
+    for key, value in change.items():
+        setattr(field, key, value)
+    field.save()
+    state, valid = restore_definition(definition, "events", facility, staff_user)
+    assert not valid
+    assert "f.bereich" not in state
+
+
+def test_adjustment_is_explicit_and_does_not_mutate_original(client, facility, staff_user, doc_type_contact):
+    saved = mutate_saved_filter(
+        facility,
+        staff_user,
+        "events",
+        "create",
+        name="Anpassen",
+        definition=make_definition("events", {"doc_type": str(doc_type_contact.pk), "mine": "1"}, facility, staff_user),
+    )
+    original = decode_definition(saved)
+    doc_type_contact.is_active = False
+    doc_type_contact.save()
+    client.force_login(staff_user)
+    detail = reverse("core:saved_filter_detail", kwargs={"list_kind": "events", "pk": saved.pk})
+    response = client.post(detail, {"operation": "adjust"})
+    assert response.status_code == 302
+    query = QueryDict(response.url.split("?", 1)[1])
+    assert query["adjust_saved"] == str(saved.pk)
+    assert query["mine"] == "1"
+    assert "doc_type" not in query
+    saved.refresh_from_db()
+    assert decode_definition(saved) == original
+    edit = reverse("core:saved_filter_edit", kwargs={"list_kind": "events", "pk": saved.pk})
+    response = client.post(edit + "?mine=1", {"name": "Anpassen", "revision": 1, "operation": "overwrite"})
+    assert response.status_code == 302
+    saved.refresh_from_db()
+    assert decode_definition(saved)["params"] == {"mine": "1"}
+
+
+def test_dirty_selection_and_revision_survive_list_navigation(facility, staff_user):
+    from django.test import RequestFactory
+
+    from core.services.saved_list_filters import preserve_saved_selection, saved_filter_context
+
+    saved = mutate_saved_filter(
+        facility,
+        staff_user,
+        "events",
+        "create",
+        name="Meine",
+        definition=make_definition("events", {"mine": "1"}, facility, staff_user),
+    )
+    request = RequestFactory().get("/events/", {"saved": str(saved.pk), "saved_revision": "1"})
+    request.user, request.current_facility = staff_user, facility
+    assert not saved_filter_context(request, "events", {"mine": "1"})["saved_filter_ui"]["dirty"]
+    context = saved_filter_context(request, "events", {"anonymous": "yes"})["saved_filter_ui"]
+    assert context["dirty"]
+    assert "saved_revision=1" in context["edit_url"]
+    assert context["reset_url"] == reverse("core:event_list")
+    assert preserve_saved_selection(request, {"anonymous": "yes"}) == {
+        "anonymous": "yes",
+        "saved": str(saved.pk),
+        "saved_revision": "1",
+    }
+
+
+def test_concurrent_deletion_is_not_a_server_error(facility, staff_user, monkeypatch):
+    from core.services import saved_list_filters
+
+    saved = mutate_saved_filter(
+        facility,
+        staff_user,
+        "events",
+        "create",
+        name="Wird gelöscht",
+        definition=make_definition("events", {}, facility, staff_user),
+    )
+    original_read = saved_list_filters.read_saved_filter
+
+    def concurrent_delete(*args, **kwargs):
+        item = original_read(*args, **kwargs)
+        SavedListFilter.objects.filter(pk=item.pk).delete()
+        return item
+
+    monkeypatch.setattr(saved_list_filters, "read_saved_filter", concurrent_delete)
+    with pytest.raises(Http404):
+        mutate_saved_filter(facility, staff_user, "events", "rename", pk=saved.pk, revision=1, name="Zu spät")
+
+
+def test_stale_htmx_request_navigates_to_adjustment_page(facility, staff_user, doc_type_contact):
+    from django.test import RequestFactory
+
+    from core.services.saved_list_filters import saved_filter_guard
+
+    saved = mutate_saved_filter(
+        facility,
+        staff_user,
+        "events",
+        "create",
+        name="Typ",
+        definition=make_definition("events", {"doc_type": str(doc_type_contact.pk)}, facility, staff_user),
+    )
+    doc_type_contact.is_active = False
+    doc_type_contact.save()
+    request = RequestFactory().get("/events/", {"saved": str(saved.pk)}, HTTP_HX_REQUEST="true")
+    request.user, request.current_facility = staff_user, facility
+    response = saved_filter_guard(request, "events")
+    assert response.status_code == 200
+    assert response["HX-Redirect"] == reverse(
+        "core:saved_filter_detail", kwargs={"list_kind": "events", "pk": saved.pk}
+    )
+
+
+def test_reused_field_slug_does_not_rebind_saved_uuid(facility, staff_user, doc_type_contact):
+    field = FieldTemplate.objects.create(facility=facility, name="Original", slug="stable", field_type="boolean")
+    DocumentTypeField.objects.create(document_type=doc_type_contact, field_template=field)
+    definition = make_definition(
+        "events", {"doc_type": str(doc_type_contact.pk), "f.stable": "1"}, facility, staff_user
+    )
+    field.delete()
+    replacement = FieldTemplate.objects.create(
+        facility=facility, name="Replacement", slug="stable", field_type="boolean"
+    )
+    DocumentTypeField.objects.create(document_type=doc_type_contact, field_template=replacement)
+    state, valid = restore_definition(definition, "events", facility, staff_user)
+    assert not valid
+    assert "f.stable" not in state
+
+
+def test_unreadable_reference_rejects_entire_definition(facility, staff_user, client_identified):
+    definition = make_definition("events", {"client": str(client_identified.pk), "mine": "1"}, facility, staff_user)
+    client_identified.is_active = False
+    client_identified.save()
+    state, valid = restore_definition(definition, "events", facility, staff_user)
+    assert not valid
+    assert state == {"mine": "1"}

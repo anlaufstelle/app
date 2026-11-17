@@ -171,6 +171,7 @@ from core.views.zeitstrom import (
 app_name = "core"
 
 urlpatterns = [
+    path("saved-filters/", include("core.urls._saved_filters")),
     path("free-text-review/", FreeTextReviewListView.as_view(), name="free_text_review_list"),
     path(
         "free-text-review/<str:target_type>/<uuid:target_id>/<slug:field_key>/",

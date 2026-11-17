@@ -543,6 +543,33 @@ def _reencrypt_attachments(dry_run: bool, *, on_contended: Callable[[], None] | 
     return updated
 
 
+def _reencrypt_saved_list_filters(dry_run: bool, *, on_contended=None) -> int:
+    """Rotate both private columns without changing the user-visible revision."""
+    from core.models import SavedListFilter
+
+    updated = 0
+    for pk in list(SavedListFilter.objects.values_list("pk", flat=True)):
+        saved = SavedListFilter.objects.filter(pk=pk).first()
+        if saved is None:
+            continue
+        expected, updates = {}, {}
+        for column in ("name_encrypted", "definition_encrypted"):
+            value = getattr(saved, column)
+            if not is_encrypted_value(value):
+                continue
+            plaintext = _decrypt_for_rotation(value)
+            if plaintext is not _UNREADABLE:
+                expected[column] = value
+                updates[column] = encrypt_field(plaintext)
+        if not updates:
+            continue
+        if dry_run or _locked_compare_and_swap(SavedListFilter, pk, expected=expected, updates=updates):
+            updated += 1
+        elif on_contended is not None:
+            on_contended()
+    return updated
+
+
 def rotate_all(*, dry_run: bool, on_totp_contended: Callable[[list[int]], None] | None = None) -> dict[str, int]:
     """Fuehrt alle acht Rotationspfade aus und meldet Kontention additiv.
 
@@ -584,7 +611,10 @@ def rotate_all(*, dry_run: bool, on_totp_contended: Callable[[list[int]], None] 
         on_contended=_count_contended,
     )
 
+    saved_filters_updated = _reencrypt_saved_list_filters(dry_run, on_contended=_count_contended)
+
     return {
+        "saved_list_filters": saved_filters_updated,
         "events": events_updated,
         "event_history": history_updated,
         "attachments": attachments_updated,

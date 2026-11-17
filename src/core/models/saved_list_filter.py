@@ -1,0 +1,34 @@
+"""Encrypted, personal list definitions; contents are read only through the service."""
+
+import uuid
+
+from django.conf import settings
+from django.db import models
+from django.utils.translation import gettext_lazy as _
+
+from core.models.managers import FacilityScopedManager
+
+
+class SavedListFilter(models.Model):
+    class ListKind(models.TextChoices):
+        EVENTS = "events", _("Kontakte")
+        CLIENTS = "clients", _("Personen")
+        CASES = "cases", _("Fälle")
+
+    objects = FacilityScopedManager()
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    owner = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="saved_list_filters")
+    facility = models.ForeignKey("core.Facility", on_delete=models.CASCADE, related_name="saved_list_filters")
+    list_kind = models.CharField(max_length=10, choices=ListKind.choices)
+    name_encrypted = models.JSONField()
+    definition_encrypted = models.JSONField()
+    revision = models.PositiveIntegerField(default=1)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["created_at", "pk"]
+        indexes = [models.Index(fields=["facility", "owner", "list_kind"], name="saved_filter_owner_list")]
+
+    def __str__(self):
+        return f"SavedListFilter {self.pk}"

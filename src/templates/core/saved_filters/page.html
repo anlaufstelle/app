@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+{% load i18n %}
+{% block title %}{% trans "Gespeicherte Filter" %}{% endblock %}
+{% block content %}
+<div class="max-w-2xl mx-auto space-y-4" hx-history="false">
+    <a href="{{ back_url }}" class="inline-flex items-center px-3 py-2 btn-secondary min-h-11">{% trans "Zurück zur Liste" %}</a>
+    <h1 class="text-[22px] font-bold text-ink">{% trans "Gespeicherte Filter" %}</h1>
+    {% if mode == "manage" %}
+    <ul class="space-y-3">
+        {% for item in saved_filters %}
+        <li class="card p-4 flex flex-wrap items-center gap-3">
+            <span class="font-semibold break-words">{{ item.name }}</span>
+            <a class="inline-flex items-center px-3 py-2 btn-secondary min-h-11" href="{% url 'core:saved_filter_load' list_kind=list_kind pk=item.saved.pk %}">{% trans "Laden" %}</a>
+            <a class="inline-flex items-center px-3 py-2 btn-secondary min-h-11" href="{% url 'core:saved_filter_detail' list_kind=list_kind pk=item.saved.pk %}{% if return_query %}?{{ return_query }}{% endif %}">{% trans "Verwalten" %}</a>
+        </li>
+        {% empty %}<li class="text-ink-muted">{% trans "Noch keine persönlichen Filter gespeichert." %}</li>{% endfor %}
+    </ul>
+    {% else %}
+    {% if saved %}<h2 class="text-lg font-semibold break-words">{{ saved_name }}</h2>{% endif %}
+    {% if error %}<p role="alert" class="text-red-700">{{ error }}</p>{% endif %}
+    {% if not valid and not error %}<p role="alert">{% trans "Dieser Filter muss angepasst werden. Nicht verfügbare Bedingungen werden nicht angezeigt." %}</p>{% endif %}
+    <div class="card p-5 space-y-3">
+        <h2 class="font-semibold">{% trans "Bedingungen" %}</h2>
+        <ul class="space-y-2">
+            {% for chip in preview %}<li class="break-words">{{ chip.label }}</li>
+            {% empty %}<li class="text-ink-muted">{% trans "Keine verfügbaren Bedingungen." %}</li>{% endfor %}
+        </ul>
+        {% if mode == "detail" %}
+            {% if valid %}<a class="inline-flex items-center px-3 py-2 btn-secondary min-h-11" href="{{ adjust_url }}">{% trans "Laden und bearbeiten" %}</a>
+            {% else %}
+            <form method="post" novalidate>{% csrf_token %}<button name="operation" value="adjust" class="inline-flex items-center px-3 py-2 btn-secondary min-h-11">{% trans "Nicht verfügbare Bedingungen entfernen und bearbeiten" %}</button></form>
+            {% endif %}
+        {% endif %}
+    </div>
+    <form method="post" class="card p-5 space-y-4" novalidate autocomplete="off">
+        {% csrf_token %}
+        {% include "core/_form_errors.html" %}
+        {% if conflict %}<a class="inline-flex items-center px-3 py-2 btn-secondary min-h-11" href="{% url 'core:saved_filter_load' list_kind=list_kind pk=saved.pk %}">{% trans "Aktuellen Filter laden" %}</a>{% endif %}
+        {% include "components/_form_field.html" with field=form.name %}
+        {{ form.revision }}
+        <p class="text-sm text-ink-muted">{% trans "Dieser Filter wird nur für Ihr Konto in dieser Einrichtung gespeichert. Relative Zeiträume werden beim Laden neu berechnet." %}</p>
+        <div class="flex flex-wrap gap-3">
+            {% if mode == "create" %}
+            <button class="inline-flex items-center px-3 py-2 btn-primary min-h-11 disabled:opacity-50" name="operation" value="create" {% if not valid %}disabled{% endif %}>{% trans "Filter speichern" %}</button>
+            {% elif mode == "edit" %}
+            <button class="inline-flex items-center px-3 py-2 btn-primary min-h-11 disabled:opacity-50" name="operation" value="overwrite" {% if not valid %}disabled{% endif %}>{% trans "Änderungen speichern" %}</button>
+            <button class="inline-flex items-center px-3 py-2 btn-secondary min-h-11" name="operation" value="create" {% if not valid %}disabled{% endif %}>{% trans "Als neuen Filter speichern" %}</button>
+            {% else %}
+            <button class="inline-flex items-center px-3 py-2 btn-primary min-h-11 disabled:opacity-50" name="operation" value="rename">{% trans "Umbenennen" %}</button>
+            <button class="inline-flex items-center px-3 py-2 btn-secondary min-h-11" name="operation" value="copy" {% if not valid %}disabled{% endif %}>{% trans "Kopieren" %}</button>
+            {% endif %}
+        </div>
+    </form>
+    {% if mode == "detail" %}
+    <details class="card p-5">
+        <summary class="min-h-11 cursor-pointer font-semibold">{% trans "Filter löschen" %}</summary>
+        <form method="post" class="space-y-3" novalidate>
+            {% csrf_token %}<input type="hidden" name="revision" value="{{ saved.revision }}">
+            <p>{% blocktrans %}„{{ saved_name }}“ löschen? Nur der gespeicherte Filter wird entfernt.{% endblocktrans %}</p>
+            <button class="inline-flex items-center px-4 py-2 bg-red-600 text-white text-sm font-medium rounded-md hover:bg-red-700 min-h-11" name="operation" value="delete">{% trans "Filter endgültig löschen" %}</button>
+        </form>
+    </details>
+    {% endif %}
+    {% endif %}
+</div>
+{% endblock %}

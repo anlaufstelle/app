@@ -22,6 +22,7 @@ from .quick_template import QuickTemplate
 from .recent_client_visit import RecentClientVisit
 from .rectification import RectificationRequest
 from .retention import LegalHold, RetentionProposal
+from .saved_list_filter import SavedListFilter
 from .settings import Settings
 from .shift_handover_note import ShiftHandoverNote
 from .statistics_snapshot import StatisticsSnapshot
@@ -58,6 +59,7 @@ __all__ = [
     "Facility",
     "LegalHold",
     "RetentionProposal",
+    "SavedListFilter",
     "Settings",
     "ShiftHandoverNote",
     "StatisticsSnapshot",

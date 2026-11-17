@@ -54,6 +54,8 @@
     var containers = document.querySelectorAll("[data-filter-persist]");
     var elements = [];
     containers.forEach(function (container) {
+      // Personal definitions stay server-side, including their metadata values.
+      if (container.querySelector('[name="saved"], [name="adjust_saved"]')) return;
       var inputs = container.querySelectorAll("select[name], input[name]");
       inputs.forEach(function (el) {
         if (el.hasAttribute("data-filter-persist-exclude")) return;
