@@ -288,7 +288,7 @@ class TestMobileNavigation:
         dropdown = page.locator("[data-testid='mobile-create-dropdown']")
         dropdown.wait_for(state="visible", timeout=10000)
         assert dropdown.is_visible(), "Create-Dropdown sollte sichtbar sein"
-        assert dropdown.locator("a:has-text('Kontakt')").is_visible()
+        assert dropdown.get_by_test_id("mobile-create-event").is_visible()
 
     def test_mobile_search_is_visible_without_opening_a_menu(self, mobile_page, base_url):
         page = mobile_page
@@ -389,8 +389,7 @@ class TestMobileClientList:
         page.goto(f"{base_url}/clients/")
         page.wait_for_load_state("domcontentloaded")
 
-        # Use placeholder to distinguish from global search inputs
-        search_input = page.get_by_placeholder("Pseudonym suchen")
+        search_input = page.get_by_test_id("global-search-input")
         assert search_input.is_visible(), "Suchfeld sollte auf Mobile sichtbar sein"
 
     def test_mobile_client_list_filters_visible(self, mobile_page, base_url):
