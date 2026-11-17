@@ -234,3 +234,88 @@ def test_benchmark_person_queryset_uses_person_type_and_field_constraints(facili
     queryset = _queryset("/clients/", {"doc_type": str(document_type.pk), "f.perf-bool": "1"}, staff_user)
     assert queryset.model is Client
     assert list(queryset.values_list("pk", flat=True)) == [expected.pk]
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("measure_only", [False, True])
+def test_benchmark_measure_only_skips_setup_and_restores_scope(
+    staff_user, sample_event, monkeypatch, capsys, measure_only
+):
+    import json
+
+    from django.db import connection
+    from django.utils import timezone
+    from scripts import benchmark_field_filters as benchmark
+
+    from core.models import Event
+    from core.services.system import bans
+    from core.signals.audit import _set_session_vars
+
+    staff_user.username = "miriam"
+    staff_user.save(update_fields=["username"])
+    prepared = []
+
+    def prepare():
+        prepared.append(True)
+        return staff_user, timezone.localdate()
+
+    def assert_scope():
+        with connection.cursor() as cursor:
+            cursor.execute("SELECT current_setting('app.current_facility_id'), current_setting('app.is_super_admin')")
+            assert cursor.fetchone() == (str(staff_user.facility_id), "")
+
+    def scoped_query(*_args):
+        assert_scope()
+
+    def explain(_queryset):
+        assert_scope()
+        return {"Execution Time": 1}, {"Execution Time": 2}
+
+    class HttpClient:
+        def force_login(self, _user):
+            pass
+
+        def get(self, *_args):
+            # Real requests clear the connection's facility scope on completion.
+            _set_session_vars(None, is_super_admin=False)
+            return SimpleNamespace(status_code=200)
+
+    original_count = Event.objects.count
+
+    def scoped_count():
+        assert_scope()
+        return original_count()
+
+    def prohibit_setup_sql(execute, sql, params, many, context):
+        if measure_only:
+            assert sql.split()[0].upper() not in {"ANALYZE", "CREATE", "ALTER", "DROP"}
+        return execute(sql, params, many, context)
+
+    monkeypatch.setattr(benchmark, "_prepare", prepare)
+    # The real guard is covered separately; this test uses the isolated pytest DB.
+    monkeypatch.setattr(benchmark, "allowed_database", lambda *_args, **_kwargs: True)
+    monkeypatch.setattr(benchmark, "_queryset", scoped_query)
+    monkeypatch.setattr(benchmark, "_explain", explain)
+    monkeypatch.setattr(bans, "active_ban_event_ids", lambda _facility: assert_scope() or [])
+    monkeypatch.setattr("django.test.Client", HttpClient)
+    monkeypatch.setattr(Event.objects, "count", scoped_count)
+    try:
+        with connection.execute_wrapper(prohibit_setup_sql):
+            benchmark.main(["--measure-only"] if measure_only else [])
+        result = json.loads(capsys.readouterr().out)
+        assert prepared == ([] if measure_only else [True])
+        assert len(result["measurements"]) == 17
+        assert result["events"] == 1
+        assert result["rls_role"]["name"] == connection.settings_dict["USER"]
+        assert isinstance(result["rls_role"]["superuser"], bool)
+        assert isinstance(result["rls_role"]["bypassrls"], bool)
+    finally:
+        _set_session_vars(None, is_super_admin=False)
+
+
+@pytest.mark.django_db
+def test_benchmark_measure_only_keeps_the_isolated_database_guard():
+    from scripts import benchmark_field_filters as benchmark
+
+    with pytest.raises(SystemExit, match="POSTGRES_DB=field_filter_perf"):
+        benchmark.main(["--measure-only"])
