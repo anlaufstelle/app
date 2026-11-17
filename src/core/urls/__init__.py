@@ -12,7 +12,6 @@ from django.urls import include, path
 from django.views.generic import RedirectView
 
 from core.views.account import AccountProfileView
-from core.views.list_columns import ListColumnsView
 from core.views.attachments import (
     AttachmentDownloadView,
     AttachmentListView,
@@ -105,6 +104,7 @@ from core.views.import_wizard import (
     ImportPreviewView,
 )
 from core.views.legal_holds import RecordLegalHoldView
+from core.views.list_columns import ListColumnsView
 from core.views.lockout_recovery import (
     LockoutRecoveryBackupCodeView,
     LockoutRecoveryConfirmView,
