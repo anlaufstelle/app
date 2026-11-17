@@ -116,3 +116,17 @@ def test_unknown_field_filters_are_normalized(client, admin_user):
     assert response.context["selected_field_type"] == ""
     assert response.context["selected_active"] == ""
     assert parse_qs(response.context["pagination_params"]) == {}
+
+
+def test_filter_requests_push_url_and_share_request_scope(client, admin_user):
+    client.force_login(admin_user)
+    html = Elements(client.get(reverse("core:config_fieldtemplate_list")).content)
+    form = html.find("form", id="fieldtemplate-filters")[0]
+    assert form["hx-push-url"] == "true"
+    assert form["hx-sync"] == "this:replace"
+    controls = [html.find("input", id="fieldtemplate-search")[0]]
+    controls += [html.find("select", name=name)[0] for name in ("field_type", "is_active")]
+    for control in controls:
+        assert control["hx-include"] == "#fieldtemplate-filters"
+        assert "hx-push-url" not in control
+        assert "hx-sync" not in control

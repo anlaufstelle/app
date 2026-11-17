@@ -19,7 +19,7 @@
 {% include "components/_saved_list_filters.html" %}
 
 {# Suchleiste + Filter #}
-<form id="fieldtemplate-filters" method="get" novalidate class="mb-4 flex flex-col sm:flex-row gap-2.5 no-print">
+<form id="fieldtemplate-filters" method="get" novalidate hx-push-url="true" hx-sync="this:replace" class="mb-4 flex flex-col sm:flex-row gap-2.5 no-print">
     {% include "components/_list_sort_selection.html" %}
     {% include "components/_saved_list_filter_selection.html" %}
     <div class="relative flex-1">
