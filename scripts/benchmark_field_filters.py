@@ -54,6 +54,7 @@ def _prepare():
     from django.utils import timezone
 
     from core.models import Case, Client, DocumentType, DocumentTypeField, Event, FieldTemplate, User
+    from core.services.events import stage_index
 
     call_command("migrate", interactive=False, stdout=sys.stderr)
     call_command("seed", scale="large", stdout=sys.stderr)
@@ -140,6 +141,7 @@ def _prepare():
             "name": "Feldfilter Last-Hausverbot",
             "system_type": "ban",
             "sensitivity": original_ban_type.sensitivity,
+            "min_contact_stage": original_ban_type.min_contact_stage,
         },
     )
     for assignment in original_ban_type.fields.select_related("field_template"):
@@ -150,13 +152,18 @@ def _prepare():
         )
     existing = Event.objects.for_facility(facility).filter(document_type=ban_type).count()
     if existing < 400:
+        ban_clients = [
+            client for client in clients if stage_index(client.contact_stage) >= stage_index(ban_type.min_contact_stage)
+        ]
+        if not ban_clients:
+            raise RuntimeError("The large seed must contain people eligible for the ban type")
         Event.objects.bulk_create(
             [
                 Event(
                     facility=facility,
                     document_type=ban_type,
                     created_by=user,
-                    client=clients[index % len(clients)],
+                    client=ban_clients[index % len(ban_clients)],
                     occurred_at=now,
                     data_json={
                         "aktiv": index % 3 != 0,

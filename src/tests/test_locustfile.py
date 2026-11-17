@@ -195,6 +195,34 @@ def test_field_filter_benchmark_data_has_all_filter_kinds_and_mixed_empty_forms(
     assert "perf-datum" not in _field_data(30, date(2026, 11, 16))
 
 
+@pytest.mark.django_db
+def test_benchmark_preparation_preserves_ban_contact_stage(
+    staff_user, client_qualified, client_identified, monkeypatch
+):
+    from scripts import benchmark_field_filters as benchmark
+
+    from core.models import DocumentType, Event
+
+    staff_user.username = "miriam"
+    staff_user.save(update_fields=["username"])
+    original = DocumentType.objects.create(
+        facility=staff_user.facility,
+        name="Hausverbot",
+        system_type="ban",
+        min_contact_stage="qualified",
+    )
+    # Existing test fixtures replace the seed; keep the real preparation at a tiny scale.
+    monkeypatch.setattr("django.core.management.call_command", lambda *_args, **_kwargs: None)
+    monkeypatch.setattr(benchmark, "range", lambda *args: range(*args)[:2], raising=False)
+
+    benchmark._prepare()
+
+    ban_type = DocumentType.objects.get(pk=benchmark.BAN_TYPE_ID)
+    assert ban_type.min_contact_stage == original.min_contact_stage
+    assert Event.objects.filter(document_type=ban_type, client=client_qualified).exists()
+    assert not Event.objects.filter(document_type=ban_type, client=client_identified).exists()
+
+
 @pytest.mark.parametrize(
     "method,path,name",
     [
