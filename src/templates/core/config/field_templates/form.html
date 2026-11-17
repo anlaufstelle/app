@@ -9,7 +9,7 @@
     {% back_link %}
     <h1 class="text-[22px] font-bold text-ink mb-6">{% if is_edit %}{% trans "Feldvorlage bearbeiten" %}{% else %}{% trans "Neue Feldvorlage" %}{% endif %}</h1>
 
-    <form method="post" class="space-y-4">
+    <form method="post" class="space-y-4" novalidate>
         {% csrf_token %}
         {% include "core/_form_errors.html" %}
 

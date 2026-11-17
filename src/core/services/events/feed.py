@@ -438,6 +438,8 @@ def _build_event_preview_fields(event, field_templates, user):
     expanded_fields = []
 
     for ft in field_templates:
+        if not ft.show_in_read_views:
+            continue
         if not user_can_see_field(user, doc_sensitivity, ft.sensitivity):
             continue
         # Encrypted values are stored as an envelope dict, which is never
