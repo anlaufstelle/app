@@ -255,6 +255,9 @@ COLUMN_CLASSIFICATION: tuple[ColRule, ...] = (
     pii("core_savedlistfilter", "name_encrypted"),
     pii("core_savedlistfilter", "definition_encrypted"),
     non_pii("core_savedlistfilter", "list_kind", reason="Geschlossenes Listenart-Enum, kein Freitext."),
+    # Privater Notizblock (Refs #2935): Freitext, kann Personen nennen. Bewusst
+    # ohne Loeschfrist und ohne Art.-15-Export; lebt und stirbt mit dem Konto.
+    pii("core_personalnote", "body"),
     non_pii("core_personallistcolumns", "list_kind", reason="Geschlossenes Listenart-Enum, kein Freitext."),
     non_pii(
         "core_personallistcolumns",

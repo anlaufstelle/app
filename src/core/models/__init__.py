@@ -19,6 +19,7 @@ from .offline_revocation import OfflineClientRevocation
 from .organization import Facility, Organization
 from .outcome import Milestone, OutcomeGoal
 from .personal_list_columns import PersonalListColumns
+from .personal_note import PersonalNote
 from .quick_template import QuickTemplate
 from .recent_client_visit import RecentClientVisit
 from .rectification import RectificationRequest
@@ -55,6 +56,7 @@ __all__ = [
     "Organization",
     "OutcomeGoal",
     "PersonalListColumns",
+    "PersonalNote",
     "QuickTemplate",
     "RecentClientVisit",
     "RectificationRequest",
