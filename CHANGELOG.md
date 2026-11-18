@@ -25,7 +25,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **Benannte Gesamtansichten** (#2928) — Persönliche Ansichten speichern Filter, Spaltenreihenfolge und Sortierung gemeinsam und verschlüsselt. Sie lassen sich laden, ausdrücklich überschreiben, als neue Ansicht speichern und nach Feld- oder Rechteänderungen gezielt anpassen.
 - **Sammelaktionen mit Prüfseite** (#2923) — Für markierte Zeilen der aktuellen Seite stehen Personen-Löschanträge, Kontaktlöschungen oder -anträge, Fallverantwortung und Fallstatus sowie Löschentscheidungen bereit. Eine Prüfseite zeigt die Folgen; jeder Eintrag erhält ein eigenes Ergebnis unter den bisherigen Rechten und Vier-Augen-Regeln.
 - **Direkte Schnellaktionen** (#2870) — Ereignis, Person, Aufgabe und Fall sind gemäß Rolle direkt aus der Navigation erreichbar. Favoriten und die Reihenfolgen „Für mich“, „Zuletzt genutzt“ und „Fest“ werden persönlich je Konto und Einrichtung auf diesem Gerät gespeichert.
-- **Privater Notizblock** (#2935) — Unter „Notizen“ führt jedes Konto ab Fachkraft einen eigenen, verschlüsselt gespeicherten Markdown-Notizblock, den nur es selbst sieht. Er hat noch keine Löschfrist und ist nicht Teil der Auskunft nach Art. 15.
+- **Privater Schmierzettel** (#2935) — Unter „Notizen“ steht ab Fachkraft je Konto und Einrichtung eine private, verschlüsselt gespeicherte Markdown-Seite zur Verfügung. Wer den Text leert und speichert, löscht den Schmierzettel.
 
 ### Changed
 

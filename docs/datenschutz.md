@@ -81,6 +81,12 @@ Die Übergabe zeigt ein Freitextfeld je Schicht — die subjektive Mitteilung de
 | **Bewusster Ausschluss:** Art. 15 Auskunft | Die Notiz ist **nicht** Teil des Personen-Datenexports. Ohne Klienten-Fremdschlüssel gibt es keine belastbare Zuordnung „diese Notiz betrifft diese Person"; eine Volltextsuche über verschlüsselte Freitexte zur Auskunftserstellung wäre eine neue, breitere Verarbeitung. Der Ausgleich ist die kurze Frist plus die Pseudonym-Vorgabe. Wird im Einzelfall dennoch eine Notiz zu einer Auskunft angefordert, ist das ein **organisatorischer** Vorgang des Trägers | [Auditor] [Träger] |
 | **Bewusster Ausschluss:** Suche | Die Notiz fließt nicht in `Event.search_text` und ist über die Suche nicht auffindbar — der Suchraum bleibt auf `Client.pseudonym` und `Event.search_text` beschränkt ([ADR-043](adr/043-suchraum-volltextsuche.md)) | [Auditor] [Dev] |
 
+## D4. Privater Schmierzettel (#2935)
+
+Unter „Notizen“ kann eine Fachkraft je Konto und Einrichtung eine einzelne Seite fortlaufend bearbeiten. Nur dieses Konto kann den Inhalt in der Anwendung lesen und ändern. Der Text wird verschlüsselt gespeichert. Für die Fachdokumentation sind die vorgesehenen Akten zu verwenden. Bei Arbeitsnotizen bittet der Feldhinweis darum, Pseudonyme zu verwenden.
+
+Der aktuelle Inhalt bleibt erhalten, bis das Konto den Text leert und speichert oder das Konto beziehungsweise die Einrichtung gelöscht wird. Bei Auskunftsersuchen prüft der Träger einschlägige Inhalte des Schmierzettels außerhalb des automatischen Personen-Datenexports.
+
 ## E. Begriffe
 
 Definitionen (PII, K-Anonymität, k-Anon-Retention, Pseudonymisierung, Legal Hold, Speicherbegrenzung, Soft-Delete-Strategien) → [glossar.md](glossar.md).

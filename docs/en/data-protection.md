@@ -81,6 +81,12 @@ The handover shows one free-text field per shift -- what the outgoing worker wan
 | **Deliberate exclusion:** Art. 15 disclosure | The note is **not** part of the client data export. Without a client foreign key there is no defensible "this note is about this person" mapping; full-text searching encrypted free text in order to compile a disclosure would be a new, broader processing operation. The counterweight is the short period plus the pseudonym rule. Should a note nevertheless be requested for a disclosure in an individual case, that is an **organisational** step for the operator | [Auditor] [Operator] |
 | **Deliberate exclusion:** search | The note does not feed `Event.search_text` and cannot be found through the search -- the search space stays limited to `Client.pseudonym` and `Event.search_text` ([ADR-043](../adr/043-suchraum-volltextsuche.md)) | [Auditor] [Dev] |
 
+## D4. Private scratchpad (#2935)
+
+Under “Notes”, staff can keep editing a single page per account and facility. Only that account can read and edit the content in the application. The text is stored encrypted. Use the designated records for case documentation. The field hint asks staff to use pseudonyms in working notes.
+
+The current content is kept until the account clears the text and saves, or the account or facility is deleted. When responding to an access request, the operator reviews relevant scratchpad content outside the automatic client data export.
+
 ## E. Terms
 
 Definitions (PII, k-anonymity, k-anon retention, pseudonymization, legal hold, storage limitation, soft-delete strategies) → [glossary.md](glossary.md).
@@ -88,4 +94,4 @@ Definitions (PII, k-anonymity, k-anon retention, pseudonymization, legal hold, s
 <!-- translation-source: docs/datenschutz.md -->
 <!-- translation-version: v0.99.11 -->
 <!-- translation-date: 2026-10-07 -->
-<!-- source-hash: 5609c903db3a77351627cd73ca0cf469ee2cca55 -->
+<!-- source-hash: 6118345de07836f4a5ddb55e5cf68a9af5badfc3 -->
