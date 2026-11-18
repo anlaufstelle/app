@@ -915,6 +915,7 @@ BACKLINK_EXEMPT: frozenset[str] = frozenset(
         "event_list",
         "free_text_review_list",
         "workitem_inbox",
+        "personal_note",
         "client_list",
         "client_trash",
         "case_list",
