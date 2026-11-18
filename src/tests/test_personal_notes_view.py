@@ -18,6 +18,12 @@ def _form_revision(response) -> str:
     return re.search(r'name="revision" value="(\d+)"', response.content.decode()).group(1)
 
 
+def _form_state(response) -> dict:
+    """Die versteckten Felder des gerenderten Formulars: Revision und Datensatz-Id."""
+    body = response.content.decode()
+    return {"revision": _form_revision(response), "note": re.search(r'name="note" value="([0-9a-f-]*)"', body).group(1)}
+
+
 def test_view_shows_rendered_markdown(client, facility, staff_user):
     save_note(facility, staff_user, "# Titel\n\n<script>x</script>", revision=0)
     client.force_login(staff_user)
@@ -50,7 +56,7 @@ def test_post_saves_and_redirects(client, facility, staff_user):
     response = client.post(URL, {"text": "neu", "revision": "0"})
     assert response.status_code == 303
     assert response["Location"] == URL
-    assert load_note(facility, staff_user) == ("neu", 1)
+    assert load_note(facility, staff_user)[:2] == ("neu", 1)
 
 
 def test_other_account_sees_nothing(client, facility, staff_user, lead_user):
@@ -76,18 +82,19 @@ def test_account_without_facility_gets_403(client, facility_less_admin):
 
 def test_conflict_keeps_submitted_text_and_stored_note(client, facility, staff_user):
     save_note(facility, staff_user, "eins", revision=0)
-    save_note(facility, staff_user, "gespeicherter-stand", revision=1)
+    save_note(facility, staff_user, "gespeicherter-stand", revision=1, note_id=PersonalNote.objects.get().pk)
     client.force_login(staff_user)
-    response = client.post(URL, {"text": "meine-eingabe", "revision": "1"})
+    stale = {"revision": "1", "note": str(PersonalNote.objects.get().pk)}
+    response = client.post(URL, {"text": "meine-eingabe", **stale})
     body = response.content.decode()
     assert response.status_code == 409
     assert "meine-eingabe</textarea>" in body
     assert "gespeicherter-stand" in body
-    assert load_note(facility, staff_user) == ("gespeicherter-stand", 2)
+    assert load_note(facility, staff_user)[:2] == ("gespeicherter-stand", 2)
     # Bewusstes zweites Speichern mit der Revision aus der Konfliktseite ersetzt.
-    again = client.post(URL, {"text": "meine-eingabe", "revision": _form_revision(response)})
+    again = client.post(URL, {"text": "meine-eingabe", **_form_state(response)})
     assert again.status_code == 303
-    assert load_note(facility, staff_user) == ("meine-eingabe", 3)
+    assert load_note(facility, staff_user)[:2] == ("meine-eingabe", 3)
 
 
 def test_too_long_text_returns_400_and_keeps_text(client, facility, staff_user):
@@ -113,10 +120,11 @@ def test_unreadable_note_shows_no_form_but_can_be_discarded(client, facility, st
     response = client.get(URL)
     assert response.status_code == 200
     assert "<textarea" not in response.content.decode()
-    blocked = client.post(URL, {"text": "neu", "revision": "1"})
+    blocked = client.post(URL, {"text": "neu", **_form_state(response)})
     assert blocked.status_code == 409
+    assert 'data-testid="personal-note-unreadable"' in blocked.content.decode()
     assert PersonalNote.objects.get().body["value"] == "kaputt"
-    discarded = client.post(URL, {"text": "", "revision": _form_revision(response)})
+    discarded = client.post(URL, {"text": "", **_form_state(response)})
     assert discarded.status_code == 303
     assert not PersonalNote.objects.exists()
 
@@ -151,3 +159,29 @@ def test_page_is_translated_to_english(client, staff_user):
     body = client.get(URL, HTTP_ACCEPT_LANGUAGE="en").content.decode()
     assert "Note (Markdown)" in body
     assert "Notiz (Markdown)" not in body
+
+
+def test_bad_note_id_is_400_and_stores_nothing(client, staff_user):
+    client.force_login(staff_user)
+    assert client.post(URL, {"text": "x", "revision": "0", "note": "keine-uuid"}).status_code == 400
+    assert not PersonalNote.objects.exists()
+
+
+def test_edit_form_keeps_a_leading_blank_line(client, facility, staff_user):
+    save_note(facility, staff_user, "\nzweite Zeile", revision=0)
+    client.force_login(staff_user)
+    # Browser verwerfen genau einen Zeilenumbruch direkt nach dem oeffnenden Tag.
+    assert ">\n\nzweite Zeile</textarea>" in client.get(URL, {"edit": "1"}).content.decode()
+
+
+def test_conflict_with_a_deleted_note_does_not_promise_a_stored_version(client, facility, staff_user):
+    save_note(facility, staff_user, "eins", revision=0)
+    stale = {"revision": "1", "note": str(PersonalNote.objects.get().pk)}
+    PersonalNote.objects.all().delete()
+    client.force_login(staff_user)
+    response = client.post(URL, {"text": "meine-eingabe", **stale})
+    body = response.content.decode()
+    assert response.status_code == 409
+    assert "meine-eingabe</textarea>" in body
+    assert "unten gezeigten" not in body
+    assert _form_state(response) == {"revision": "0", "note": ""}

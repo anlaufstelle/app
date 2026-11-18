@@ -15987,8 +15987,8 @@ msgid "Notiz (Markdown)"
 msgstr "Note (Markdown)"
 
 #: src/templates/core/personal_notes/note.html:33
-msgid "Formatierung mit Markdown, zum Beispiel # Überschrift, - Liste, **fett**. Leer speichern löscht die Notiz."
-msgstr "Format with Markdown, for example # heading, - list, **bold**. Saving an empty note deletes it."
+msgid "Formatierung mit Markdown, zum Beispiel # Überschrift oder - Liste. Leer speichern löscht die Notiz."
+msgstr "Format with Markdown, for example # heading or - list. Saving an empty note deletes it."
 
 #: src/templates/core/personal_notes/note.html:41
 msgid "Gespeicherter Stand"

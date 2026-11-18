@@ -1,11 +1,12 @@
 """Privater Notizblock — Seite ``/notizen/`` (Refs #2935)."""
 
+from uuid import UUID
+
 from django.core.exceptions import ValidationError
 from django.http import HttpResponseBadRequest
 from django.shortcuts import redirect, render
 from django.utils.decorators import method_decorator
 from django.views import View
-from django_ratelimit.decorators import ratelimit
 
 from core.constants import RATELIMIT_MUTATION
 from core.services.personal_notes import (
@@ -16,6 +17,7 @@ from core.services.personal_notes import (
     render_markdown,
     save_note,
 )
+from core.utils.ratelimit import ratelimit
 from core.views.mixins import StaffRequiredMixin
 
 
@@ -32,38 +34,57 @@ class PersonalNoteView(StaffRequiredMixin, View):
     def _render(self, request, *, status=200, **context):
         return render(request, self.template_name, {"max_length": MAX_NOTE_LENGTH, **context}, status=status)
 
+    def _unreadable(self, request, exc, status):
+        revision, note_id = exc.args
+        return self._render(request, status=status, mode="unreadable", revision=revision, note_id=note_id)
+
     def get(self, request):
         try:
-            text, revision = load_note(request.current_facility, request.user)
+            text, revision, note_id = load_note(request.current_facility, request.user)
         except NoteUnreadableError as exc:
-            return self._render(request, mode="unreadable", revision=exc.args[0])
+            return self._unreadable(request, exc, 200)
         if revision and "edit" not in request.GET:
             return self._render(request, mode="view", html=render_markdown(text))
-        return self._render(request, mode="edit", text=text, revision=revision)
+        return self._render(request, mode="edit", text=text, revision=revision, note_id=note_id)
 
     @method_decorator(ratelimit(key="user", rate=RATELIMIT_MUTATION, method="POST", block=True))
     def post(self, request):
         text = request.POST.get("text", "")
         raw = request.POST.get("revision", "")
-        # Kann die eigene Oberflaeche nicht erzeugen; nie stillschweigend als 0 lesen.
+        raw_id = request.POST.get("note", "")
+        # Kann die eigene Oberflaeche nicht erzeugen; nie stillschweigend als "kein Stand" lesen.
         if not (raw.isascii() and raw.isdigit() and len(raw) <= 9):
+            return HttpResponseBadRequest()
+        try:
+            note_id = UUID(raw_id) if raw_id else None
+        except ValueError:
             return HttpResponseBadRequest()
         revision = int(raw)
         try:
-            save_note(request.current_facility, request.user, text, revision=revision)
+            save_note(request.current_facility, request.user, text, revision=revision, note_id=note_id)
             return self._saved()
         except NoteConflictError as exc:
             error = exc.message
         except ValidationError as exc:
-            return self._render(request, status=400, mode="edit", text=text, revision=revision, error=exc.message)
+            return self._render(
+                request, status=400, mode="edit", text=text, revision=revision, note_id=note_id, error=exc.message
+            )
         except NoteUnreadableError as exc:
-            return self._render(request, status=409, mode="unreadable", revision=exc.args[0])
+            return self._unreadable(request, exc, 409)
         try:
-            stored, current = load_note(request.current_facility, request.user)
+            stored, current, current_id = load_note(request.current_facility, request.user)
         except NoteUnreadableError as exc:
-            return self._render(request, status=409, mode="unreadable", revision=exc.args[0])
+            return self._unreadable(request, exc, 409)
         return self._render(
-            request, status=409, mode="edit", text=text, revision=current, stored=stored, conflict=True, error=error
+            request,
+            status=409,
+            mode="edit",
+            text=text,
+            revision=current,
+            note_id=current_id,
+            stored=stored,
+            conflict=True,
+            error=error,
         )
 
     @staticmethod

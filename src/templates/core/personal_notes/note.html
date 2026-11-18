@@ -10,7 +10,7 @@
 
     {% if error %}
     <div class="bg-red-50 border border-red-200 rounded-[10px] p-3 mb-3" role="alert" data-testid="personal-note-error">
-        <p class="text-[13px] text-red-700">{{ error }}{% if conflict %} {% trans "Ihre Eingabe steht im Feld. Erneutes Speichern ersetzt den unten gezeigten gespeicherten Stand." %}{% endif %}</p>
+        <p class="text-[13px] text-red-700">{{ error }}{% if conflict and stored %} {% trans "Ihre Eingabe steht im Feld. Erneutes Speichern ersetzt den unten gezeigten gespeicherten Stand." %}{% endif %}</p>
     </div>
     {% endif %}
 
@@ -25,12 +25,14 @@
     <form method="post" action="{% url 'core:personal_note' %}" class="card p-5">
         {% csrf_token %}
         <input type="hidden" name="revision" value="{{ revision|stringformat:'d' }}">
+        <input type="hidden" name="note" value="{{ note_id|default_if_none:'' }}">
         <label for="personal-note-text" class="block text-[12px] font-semibold text-ink-soft mb-1">{% trans "Notiz (Markdown)" %}</label>
         <textarea id="personal-note-text" name="text" rows="18" maxlength="{{ max_length|stringformat:'d' }}"
                   aria-describedby="personal-note-help"
                   class="w-full rounded-[10px] border border-subtle bg-canvas px-3 py-2 font-mono text-[13px] text-ink"
-                  data-testid="personal-note-text">{{ text }}</textarea>
-        <p id="personal-note-help" class="mt-1 text-[12px] text-ink-muted">{% trans "Formatierung mit Markdown, zum Beispiel # Überschrift, - Liste, **fett**. Leer speichern löscht die Notiz." %}</p>
+                  data-testid="personal-note-text">
+{{ text }}</textarea>
+        <p id="personal-note-help" class="mt-1 text-[12px] text-ink-muted">{% trans "Formatierung mit Markdown, zum Beispiel # Überschrift oder - Liste. Leer speichern löscht die Notiz." %}</p>
         <div class="mt-3 flex flex-wrap items-center gap-3">
             <button type="submit" class="btn-primary inline-flex items-center min-h-[44px] px-4" data-testid="personal-note-save">{% trans "Speichern" %}</button>
             <a href="{% url 'core:personal_note' %}" class="btn-secondary inline-flex items-center min-h-[44px] px-4">{% trans "Abbrechen" %}</a>
@@ -49,6 +51,7 @@
     <form method="post" action="{% url 'core:personal_note' %}">
         {% csrf_token %}
         <input type="hidden" name="revision" value="{{ revision|stringformat:'d' }}">
+        <input type="hidden" name="note" value="{{ note_id|default_if_none:'' }}">
         <input type="hidden" name="text" value="">
         <button type="submit" class="btn-secondary inline-flex items-center min-h-[44px] px-4" data-testid="personal-note-discard">{% trans "Unlesbare Notiz verwerfen" %}</button>
     </form>

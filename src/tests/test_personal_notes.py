@@ -18,6 +18,12 @@ from core.services.personal_notes import (
 )
 
 
+def _save(facility, user, text, revision):
+    """Speichert wie ein Formular, das auf dem vorhandenen Datensatz beruht (ohne: Erstanlage)."""
+    note = PersonalNote.objects.filter(facility=facility, owner=user).first()
+    return save_note(facility, user, text, revision=revision, note_id=note.pk if note and revision else None)
+
+
 def test_markdown_renders_structure():
     html = render_markdown("# Titel\n\n- a\n- b\n\n**fett** `code`")
     assert "<h1>Titel</h1>" in html
@@ -47,13 +53,13 @@ def test_markdown_links_carry_rel():
 
 
 def test_note_is_private_per_account(facility, staff_user, lead_user):
-    assert save_note(facility, staff_user, "geheim", revision=0) == 1
-    assert load_note(facility, staff_user) == ("geheim", 1)
-    assert load_note(facility, lead_user) == ("", 0)
+    assert _save(facility, staff_user, "geheim", 0) == 1
+    assert load_note(facility, staff_user)[:2] == ("geheim", 1)
+    assert load_note(facility, lead_user)[:2] == ("", 0)
 
 
 def test_note_is_stored_encrypted_and_never_in_repr(facility, staff_user):
-    save_note(facility, staff_user, "Klartext-Marker", revision=0)
+    _save(facility, staff_user, "Klartext-Marker", 0)
     note = PersonalNote.objects.get()
     assert note.body["__encrypted__"] is True
     assert "Klartext-Marker" not in json.dumps(note.body)
@@ -62,85 +68,85 @@ def test_note_is_stored_encrypted_and_never_in_repr(facility, staff_user):
 
 
 def test_stale_revision_does_not_overwrite(facility, staff_user):
-    save_note(facility, staff_user, "eins", revision=0)
-    assert save_note(facility, staff_user, "zwei", revision=1) == 2
+    _save(facility, staff_user, "eins", 0)
+    assert _save(facility, staff_user, "zwei", 1) == 2
     with pytest.raises(NoteConflictError):
-        save_note(facility, staff_user, "alt", revision=1)
-    assert load_note(facility, staff_user) == ("zwei", 2)
+        _save(facility, staff_user, "alt", 1)
+    assert load_note(facility, staff_user)[:2] == ("zwei", 2)
 
 
 def test_creating_over_an_existing_note_is_a_conflict(facility, staff_user):
-    save_note(facility, staff_user, "eins", revision=0)
+    _save(facility, staff_user, "eins", 0)
     with pytest.raises(NoteConflictError):
-        save_note(facility, staff_user, "zwei", revision=0)
-    assert load_note(facility, staff_user) == ("eins", 1)
+        _save(facility, staff_user, "zwei", 0)
+    assert load_note(facility, staff_user)[:2] == ("eins", 1)
 
 
 def test_saving_against_a_deleted_note_is_a_conflict(facility, staff_user):
     with pytest.raises(NoteConflictError):
-        save_note(facility, staff_user, "x", revision=3)
+        _save(facility, staff_user, "x", 3)
     assert not PersonalNote.objects.exists()
 
 
 @pytest.mark.parametrize("text", ["", "  \r\n\t "])
 def test_blank_text_deletes_the_row(facility, staff_user, text):
-    save_note(facility, staff_user, "x", revision=0)
-    assert save_note(facility, staff_user, text, revision=1) == 0
+    _save(facility, staff_user, "x", 0)
+    assert _save(facility, staff_user, text, 1) == 0
     assert not PersonalNote.objects.exists()
 
 
 def test_blank_text_without_a_note_stores_nothing(facility, staff_user):
-    assert save_note(facility, staff_user, "", revision=0) == 0
+    assert _save(facility, staff_user, "", 0) == 0
     assert not PersonalNote.objects.exists()
 
 
 def test_length_limit_counts_normalised_text(facility, staff_user):
-    assert save_note(facility, staff_user, "a\r\n" * (MAX_NOTE_LENGTH // 2), revision=0) == 1
+    assert _save(facility, staff_user, "a\r\n" * (MAX_NOTE_LENGTH // 2), 0) == 1
     with pytest.raises(ValidationError):
-        save_note(facility, staff_user, "a" * (MAX_NOTE_LENGTH + 1), revision=1)
+        _save(facility, staff_user, "a" * (MAX_NOTE_LENGTH + 1), 1)
     assert load_note(facility, staff_user)[1] == 1
 
 
 def test_crlf_is_normalised(facility, staff_user):
-    save_note(facility, staff_user, "a\r\nb\rc", revision=0)
+    _save(facility, staff_user, "a\r\nb\rc", 0)
     assert load_note(facility, staff_user)[0] == "a\nb\nc"
 
 
 def test_foreign_facility_is_refused(facility, other_facility, staff_user):
     with pytest.raises(PermissionDenied):
-        save_note(other_facility, staff_user, "A", revision=0)
+        _save(other_facility, staff_user, "A", 0)
     with pytest.raises(PermissionDenied):
         load_note(other_facility, staff_user)
     assert not PersonalNote.objects.exists()
 
 
 def test_unreadable_ciphertext_is_never_overwritten(facility, staff_user):
-    save_note(facility, staff_user, "x", revision=0)
+    _save(facility, staff_user, "x", 0)
     PersonalNote.objects.update(body={"__encrypted__": True, "value": "kaputt"})
     with pytest.raises(NoteUnreadableError):
         load_note(facility, staff_user)
     with pytest.raises(NoteUnreadableError):
-        save_note(facility, staff_user, "neu", revision=1)
+        _save(facility, staff_user, "neu", 1)
     assert PersonalNote.objects.get().body["value"] == "kaputt"
 
 
 def test_unreadable_note_can_still_be_discarded(facility, staff_user):
-    save_note(facility, staff_user, "x", revision=0)
+    _save(facility, staff_user, "x", 0)
     PersonalNote.objects.update(body={"__encrypted__": True, "value": "kaputt"})
     with pytest.raises(NoteConflictError):
-        save_note(facility, staff_user, "", revision=7)
-    assert save_note(facility, staff_user, "", revision=1) == 0
+        _save(facility, staff_user, "", 7)
+    assert _save(facility, staff_user, "", 1) == 0
     assert not PersonalNote.objects.exists()
 
 
 def test_losing_the_first_save_race_is_a_conflict(facility, staff_user, monkeypatch):
-    save_note(facility, staff_user, "erster", revision=0)
+    _save(facility, staff_user, "erster", 0)
     # Die Naht des Erstanlage-Rennens: die Zeile des anderen Fensters ist noch nicht sichtbar.
     monkeypatch.setattr(personal_notes, "_locked_note", lambda facility, user: None)
     with pytest.raises(NoteConflictError):
-        save_note(facility, staff_user, "zweiter", revision=0)
+        _save(facility, staff_user, "zweiter", 0)
     monkeypatch.undo()
-    assert load_note(facility, staff_user) == ("erster", 1)
+    assert load_note(facility, staff_user)[:2] == ("erster", 1)
 
 
 def test_other_integrity_errors_are_not_reported_as_conflict(facility, staff_user, monkeypatch):
@@ -149,18 +155,18 @@ def test_other_integrity_errors_are_not_reported_as_conflict(facility, staff_use
 
     monkeypatch.setattr(PersonalNote.objects, "create", broken_create)
     with pytest.raises(IntegrityError):
-        save_note(facility, staff_user, "x", revision=0)
+        _save(facility, staff_user, "x", 0)
 
 
 def test_assistant_can_neither_read_nor_write(facility, assistant_user):
     with pytest.raises(PermissionDenied):
-        save_note(facility, assistant_user, "x", revision=0)
+        _save(facility, assistant_user, "x", 0)
     with pytest.raises(PermissionDenied):
         load_note(facility, assistant_user)
 
 
 def test_table_has_forced_rls_and_cascades_with_owner(facility, staff_user):
-    save_note(facility, staff_user, "x", revision=0)
+    _save(facility, staff_user, "x", 0)
     with connection.cursor() as cursor:
         cursor.execute(
             "SELECT relrowsecurity, relforcerowsecurity FROM pg_class WHERE relname = %s", ["core_personalnote"]
@@ -172,3 +178,13 @@ def test_table_has_forced_rls_and_cascades_with_owner(facility, staff_user):
         assert "app.is_super_admin" in policy
     staff_user.delete()
     assert not PersonalNote.objects.exists()
+
+
+def test_stale_form_does_not_overwrite_a_recreated_note(facility, staff_user):
+    save_note(facility, staff_user, "alt", revision=0)
+    tab_a = load_note(facility, staff_user)  # Tab A oeffnet das Formular: Revision 1 des ersten Datensatzes
+    save_note(facility, staff_user, "", revision=1, note_id=tab_a[2])  # Tab B leert ...
+    save_note(facility, staff_user, "ganz neu", revision=0)  # ... und legt neu an: wieder Revision 1
+    with pytest.raises(NoteConflictError):
+        save_note(facility, staff_user, "aus Tab A", revision=tab_a[1], note_id=tab_a[2])
+    assert load_note(facility, staff_user)[0] == "ganz neu"

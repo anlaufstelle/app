@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from uuid import UUID
+
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import IntegrityError, transaction
 from django.utils.safestring import SafeString, mark_safe
@@ -24,7 +26,7 @@ class NoteConflictError(ValidationError):
 class NoteUnreadableError(Exception):
     """Der Chiffretext laesst sich nicht entschluesseln — nie ueberschreiben.
 
-    ``args[0]`` ist die Revision des unlesbaren Stands, damit die Seite das
+    ``args`` sind Revision und Id des unlesbaren Stands, damit die Seite das
     Verwerfen anbieten kann.
     """
 
@@ -54,17 +56,17 @@ def _assert_owner(facility, user) -> None:
 def _decrypt(note: PersonalNote) -> str:
     text = safe_decrypt(note.body, default=_UNREADABLE)
     if not isinstance(text, str):
-        raise NoteUnreadableError(note.revision)
+        raise NoteUnreadableError(note.revision, note.pk)
     return text
 
 
-def load_note(facility, user) -> tuple[str, int]:
-    """Text und Revision des eigenen Blocks — ``("", 0)``, wenn keiner da ist."""
+def load_note(facility, user) -> tuple[str, int, UUID | None]:
+    """Text, Revision und Id des eigenen Blocks — ``("", 0, None)``, wenn keiner da ist."""
     _assert_owner(facility, user)
     note = PersonalNote.objects.for_facility(facility).filter(owner=user).first()
     if note is None:
-        return "", 0
-    return _decrypt(note), note.revision
+        return "", 0, None
+    return _decrypt(note), note.revision, note.pk
 
 
 def _locked_note(facility, user) -> PersonalNote | None:
@@ -78,8 +80,13 @@ def _is_owner_conflict(exc: IntegrityError) -> bool:
     return name == _OWNER_CONSTRAINT if name else _OWNER_CONSTRAINT in str(exc)
 
 
-def save_note(facility, user, text: str, *, revision: int) -> int:
-    """Speichert gegen ``revision``; liefert die neue Revision, ``0`` nach dem Leeren."""
+def save_note(facility, user, text: str, *, revision: int, note_id: UUID | None = None) -> int:
+    """Speichert gegen den Stand (``note_id``, ``revision``); liefert die neue Revision, ``0`` nach dem Leeren.
+
+    Die Id gehoert zum Abgleich wie bei ``save_columns``: ein geleerter und neu
+    angelegter Block beginnt wieder bei Revision 1 und waere fuer ein altes
+    Formular sonst nicht vom alten Stand zu unterscheiden.
+    """
     _assert_owner(facility, user)
     text = text.replace("\r\n", "\n").replace("\r", "\n")
     if len(text) > MAX_NOTE_LENGTH:
@@ -90,13 +97,13 @@ def save_note(facility, user, text: str, *, revision: int) -> int:
         with transaction.atomic():
             note = _locked_note(facility, user)
             if note is None:
-                if revision != 0:
+                if (note_id, revision) != (None, 0):
                     raise conflict
                 if blank:
                     return 0
                 PersonalNote.objects.create(facility=facility, owner=user, body=encrypt_field(text))
                 return 1
-            if note.revision != revision:
+            if (note.pk, note.revision) != (note_id, revision):
                 raise conflict
             if blank:
                 # Auch ein unlesbarer Stand laesst sich verwerfen, sonst bliebe der Block fuer immer gesperrt.
