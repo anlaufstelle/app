@@ -327,6 +327,35 @@ def _reencrypt_shift_handover_notes(dry_run: bool, *, on_contended: Callable[[],
     return updated
 
 
+def _reencrypt_personal_notes(dry_run: bool, *, on_contended: Callable[[], None] | None = None) -> int:
+    """Neunter Rotationspfad: der private Notizblock (Refs #2935).
+
+    Gleiche Form wie :func:`_reencrypt_shift_handover_notes` — eine
+    ``encrypt_field``-Spalte je Zeile. ``revision`` bleibt unveraendert: ein
+    Schluesselwechsel ist keine inhaltliche Aenderung und darf ein offenes
+    Formular nicht in einen Konflikt treiben.
+    """
+    from core.models import PersonalNote
+
+    updated = 0
+    for pk in list(PersonalNote.objects.values_list("pk", flat=True)):
+        note = PersonalNote.objects.filter(pk=pk).first()
+        if note is None or not is_encrypted_value(note.body):
+            continue
+        decrypted = _decrypt_for_rotation(note.body)
+        if decrypted is _UNREADABLE:
+            continue
+        if dry_run:
+            updated += 1
+        elif _locked_compare_and_swap(
+            PersonalNote, pk, expected={"body": note.body}, updates={"body": encrypt_field(decrypted)}
+        ):
+            updated += 1
+        elif on_contended is not None:
+            on_contended()
+    return updated
+
+
 def _reencrypt_event_history(dry_run: bool, *, on_contended: Callable[[], None] | None = None) -> int:
     """Refs #783 — EventHistory ist append-only (Trigger ``prevent_eventhistory_update``).
 
@@ -617,6 +646,7 @@ def rotate_all(*, dry_run: bool, on_totp_contended: Callable[[list[int]], None] 
     )
 
     saved_filters_updated = _reencrypt_saved_list_filters(dry_run, on_contended=_count_contended)
+    personal_notes_updated = _reencrypt_personal_notes(dry_run, on_contended=_count_contended)
 
     return {
         "saved_list_filters": saved_filters_updated,
@@ -627,5 +657,6 @@ def rotate_all(*, dry_run: bool, on_totp_contended: Callable[[list[int]], None] 
         **dynamic_counts,
         "rectification_requests": rectifications_updated,
         "shift_handover_notes": handover_notes_updated,
+        "personal_notes": personal_notes_updated,
         "contended": contended,
     }

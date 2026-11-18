@@ -384,6 +384,7 @@ class TestRotateAll:
             "rectification_requests": 0,
             "saved_list_filters": 0,
             "shift_handover_notes": 0,
+            "personal_notes": 0,
             "contended": 0,
         }
 
@@ -504,6 +505,7 @@ class TestRotateAll:
             "rectification_requests": 1,
             "saved_list_filters": 0,
             "shift_handover_notes": 1,
+            "personal_notes": 0,
             "contended": 0,
         }
 
@@ -529,6 +531,7 @@ class TestRotateAll:
             "rectification_requests": 0,
             "saved_list_filters": 0,
             "shift_handover_notes": 0,
+            "personal_notes": 0,
             "contended": 7,
         }
         calls_by_model = {model: (pk, expected, updates) for model, pk, expected, updates in calls}
@@ -692,6 +695,7 @@ class TestRotateAll:
             "rectification_requests": 0,
             "saved_list_filters": 0,
             "shift_handover_notes": 0,
+            "personal_notes": 0,
             "contended": 0,
         }
         assert _rewrap_one_totp_device(2_147_483_647, lambda value: value, lambda value: value) == "empty"
@@ -1263,6 +1267,7 @@ def test_command_warns_about_contended_rows_and_exits_successfully(monkeypatch):
             "rectification_requests": 0,
             "saved_list_filters": 0,
             "shift_handover_notes": 0,
+            "personal_notes": 0,
             "contended": 2,
         },
     )
@@ -1399,9 +1404,46 @@ class TestShiftHandoverNoteRotation:
                 "rectification_requests": 0,
                 "saved_list_filters": 0,
                 "shift_handover_notes": 3,
+                "personal_notes": 0,
                 "contended": 0,
             },
         )
         out = StringIO()
         call_command("reencrypt_fields", stdout=out)
         assert "3 handover notes" in out.getvalue()
+
+
+@pytest.mark.django_db
+class TestPersonalNoteRotation:
+    """Neunter Rotationspfad: der private Notizblock (Refs #2935)."""
+
+    def test_rotation_changes_ciphertext_and_keeps_text_and_revision(self, facility, staff_user):
+        from core.models import PersonalNote
+
+        key_alt = generate_key()
+        key_neu = generate_key()
+        with override_settings(ENCRYPTION_KEYS=key_alt):
+            note = PersonalNote.objects.create(
+                facility=facility, owner=staff_user, body=encrypt_field("Notiz-Rotation")
+            )
+            token_vorher = note.body["value"]
+
+        with override_settings(ENCRYPTION_KEYS=f"{key_neu},{key_alt}"):
+            assert rotate_all(dry_run=False)["personal_notes"] == 1
+
+        with override_settings(ENCRYPTION_KEYS=key_neu):
+            note.refresh_from_db()
+            assert note.body["value"] != token_vorher
+            assert safe_decrypt(note.body) == "Notiz-Rotation"
+            assert note.revision == 1
+
+    def test_dry_run_counts_without_writing(self, facility, staff_user):
+        from core.models import PersonalNote
+
+        key = generate_key()
+        with override_settings(ENCRYPTION_KEYS=key):
+            note = PersonalNote.objects.create(facility=facility, owner=staff_user, body=encrypt_field("Notiz-DryRun"))
+            token_vorher = note.body["value"]
+            assert rotate_all(dry_run=True)["personal_notes"] == 1
+            note.refresh_from_db()
+            assert note.body["value"] == token_vorher

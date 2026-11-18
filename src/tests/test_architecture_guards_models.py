@@ -1037,6 +1037,9 @@ class TestTenantModelScopeGuard:
         "file_vault/rotation.py:_reencrypt_shift_handover_notes:ShiftHandoverNote": (
             "Schluesselrotation, Schichtnotiz-Zweig (Refs #2042) — gleiche Begruendung."
         ),
+        "file_vault/rotation.py:_reencrypt_personal_notes:PersonalNote": (
+            "Schluesselrotation, Notizblock-Zweig (Refs #2935) — gleiche Begruendung."
+        ),
         "file_vault/file_rotation.py:rotate_files:Attachment": (
             "File re-encryption rewrites ALL attachment files of the installation (the key "
             "ring is deployment-wide); ops path behind the maintenance role, no request input. "

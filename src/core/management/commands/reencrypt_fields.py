@@ -22,7 +22,7 @@ class Command(BaseCommand):
         "Attachment.original_filename_encrypted (Refs #783), TOTP-Secrets "
         "(Refs #1362), Client.data_json, Case.data_json (Refs #1058), "
         "RectificationRequest-Wertpaare (Refs #1060), ShiftHandoverNote.note "
-        "(Refs #2042). Heilt zusätzlich "
+        "(Refs #2042), PersonalNote.body (Refs #2935). Heilt zusätzlich "
         "Plaintext-PII in Event/Client/Case.data_json (Refs #1024 A4.4, #1058)."
     )
 
@@ -75,6 +75,7 @@ class Command(BaseCommand):
                 f"{counts['episodes']} episodes, {counts['workitems']} workitems, "
                 f"{counts['rectification_requests']} rectification requests, "
                 f"{counts['shift_handover_notes']} handover notes, "
-                f"{counts['saved_list_filters']} saved list filters."
+                f"{counts['saved_list_filters']} saved list filters, "
+                f"{counts['personal_notes']} personal notes."
             )
         )
