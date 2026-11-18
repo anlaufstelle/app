@@ -345,9 +345,7 @@ def _reencrypt_personal_notes(dry_run: bool, *, on_contended: Callable[[], None]
         decrypted = _decrypt_for_rotation(note.body)
         if decrypted is _UNREADABLE:
             continue
-        if dry_run:
-            updated += 1
-        elif _locked_compare_and_swap(
+        if dry_run or _locked_compare_and_swap(
             PersonalNote, pk, expected={"body": note.body}, updates={"body": encrypt_field(decrypted)}
         ):
             updated += 1
