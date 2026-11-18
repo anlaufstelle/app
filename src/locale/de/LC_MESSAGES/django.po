@@ -16061,3 +16061,40 @@ msgstr "In der Suche"
 #: src/core/services/list_columns.py:65
 msgid "Filterbar"
 msgstr "Filterbar"
+
+#: src/templates/core/personal_notes/note.html:9
+msgid "Ihr privater Notizblock: nur Sie sehen ihn. Bitte keine Klarnamen — Pseudonyme wie in der Dokumentation."
+msgstr "Ihr privater Notizblock: nur Sie sehen ihn. Bitte keine Klarnamen — Pseudonyme wie in der Dokumentation."
+
+#: src/templates/core/personal_notes/note.html:13
+msgid "Ihre Eingabe steht im Feld. Erneutes Speichern ersetzt den unten gezeigten gespeicherten Stand."
+msgstr "Ihre Eingabe steht im Feld. Erneutes Speichern ersetzt den unten gezeigten gespeicherten Stand."
+
+#: src/templates/core/personal_notes/note.html:28
+msgid "Notiz (Markdown)"
+msgstr "Notiz (Markdown)"
+
+#: src/templates/core/personal_notes/note.html:33
+msgid "Formatierung mit Markdown, zum Beispiel # Überschrift, - Liste, **fett**. Leer speichern löscht die Notiz."
+msgstr "Formatierung mit Markdown, zum Beispiel # Überschrift, - Liste, **fett**. Leer speichern löscht die Notiz."
+
+#: src/templates/core/personal_notes/note.html:41
+msgid "Gespeicherter Stand"
+msgstr "Gespeicherter Stand"
+
+#: src/templates/core/personal_notes/note.html:47
+msgid "Die gespeicherte Notiz lässt sich nicht entschlüsseln. Sie wird nicht überschrieben. Bitte wenden Sie sich an die Anwendungsbetreuung, oder verwerfen Sie die Notiz."
+msgstr "Die gespeicherte Notiz lässt sich nicht entschlüsseln. Sie wird nicht überschrieben. Bitte wenden Sie sich an die Anwendungsbetreuung, oder verwerfen Sie die Notiz."
+
+#: src/templates/core/personal_notes/note.html:53
+msgid "Unlesbare Notiz verwerfen"
+msgstr "Unlesbare Notiz verwerfen"
+
+#: src/core/services/personal_notes.py:86
+#, python-format
+msgid "Die Notiz ist zu lang (höchstens %(limit)s Zeichen)."
+msgstr "Die Notiz ist zu lang (höchstens %(limit)s Zeichen)."
+
+#: src/core/services/personal_notes.py:87
+msgid "Die Notiz wurde inzwischen an anderer Stelle geändert."
+msgstr "Die Notiz wurde inzwischen an anderer Stelle geändert."

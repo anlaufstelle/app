@@ -142,3 +142,12 @@ def test_nav_entry_is_shown_to_staff_only(client, staff_user, assistant_user):
     client.force_login(assistant_user)
     body = client.get(home).content.decode()
     assert "nav-personal-note" not in body
+
+
+def test_page_is_translated_to_english(client, staff_user):
+    staff_user.preferred_language = "en"
+    staff_user.save(update_fields=["preferred_language"])
+    client.force_login(staff_user)
+    body = client.get(URL, HTTP_ACCEPT_LANGUAGE="en").content.decode()
+    assert "Note (Markdown)" in body
+    assert "Notiz (Markdown)" not in body
