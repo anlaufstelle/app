@@ -173,6 +173,50 @@
     .card {
         @apply bg-surface border border-subtle-soft rounded-[10px];
     }
+    /* Gerendertes Markdown des privaten Notizblocks (Refs #2935): Preflight
+       nimmt Ueberschriften und Listen jede Auszeichnung. */
+    .note-markdown {
+        @apply text-[14px] leading-relaxed text-ink break-words;
+    }
+    .note-markdown > * + * {
+        @apply mt-3;
+    }
+    .note-markdown h1 {
+        @apply text-[20px] font-bold;
+    }
+    .note-markdown h2 {
+        @apply text-[17px] font-bold;
+    }
+    .note-markdown h3,
+    .note-markdown h4,
+    .note-markdown h5,
+    .note-markdown h6 {
+        @apply text-[15px] font-semibold;
+    }
+    .note-markdown ul {
+        @apply list-disc pl-5;
+    }
+    .note-markdown ol {
+        @apply list-decimal pl-5;
+    }
+    .note-markdown a {
+        @apply text-accent underline;
+    }
+    .note-markdown code {
+        @apply font-mono text-[13px] bg-canvas rounded px-1;
+    }
+    .note-markdown pre {
+        @apply bg-canvas border border-subtle rounded-[10px] p-3 overflow-x-auto;
+    }
+    .note-markdown pre code {
+        @apply bg-transparent p-0;
+    }
+    .note-markdown blockquote {
+        @apply border-l-4 border-subtle pl-3 text-ink-soft;
+    }
+    .note-markdown hr {
+        @apply border-subtle;
+    }
     /* Tally tile; the colour pulse (bg-accent-light/border-accent) is added as
        utilities by tally-undo.js and overrides these resting colours. */
     .tally-tile {

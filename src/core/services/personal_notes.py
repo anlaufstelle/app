@@ -22,7 +22,11 @@ class NoteConflictError(ValidationError):
 
 
 class NoteUnreadableError(Exception):
-    """Der Chiffretext laesst sich nicht entschluesseln — nie ueberschreiben."""
+    """Der Chiffretext laesst sich nicht entschluesseln — nie ueberschreiben.
+
+    ``args[0]`` ist die Revision des unlesbaren Stands, damit die Seite das
+    Verwerfen anbieten kann.
+    """
 
 
 def _link_open(self, tokens, idx, options, env):
@@ -50,7 +54,7 @@ def _assert_owner(facility, user) -> None:
 def _decrypt(note: PersonalNote) -> str:
     text = safe_decrypt(note.body, default=_UNREADABLE)
     if not isinstance(text, str):
-        raise NoteUnreadableError
+        raise NoteUnreadableError(note.revision)
     return text
 
 

@@ -111,6 +111,7 @@ from core.views.lockout_recovery import (
     LockoutRecoveryRequestView,
     LockoutRecoverySentView,
 )
+from core.views.personal_notes import PersonalNoteView
 from core.views.rectification import (
     RectificationCreateView,
     RectificationListView,
@@ -232,6 +233,8 @@ urlpatterns = [
     path("uebergabe/", RedirectView.as_view(url="/?view=uebergabe", permanent=True), name="handover"),
     # Refs #2042: Schreibpfad der manuellen Schichtnotiz (HTMX-POST).
     path("uebergabe/notiz/", HandoverNoteUpdateView.as_view(), name="handover_note"),
+    # Refs #2935: privater Markdown-Notizblock je Konto.
+    path("notizen/", PersonalNoteView.as_view(), name="personal_note"),
     # Redirects (alte URLs)
     path("aktivitaetslog/", RedirectView.as_view(pattern_name="core:zeitstrom", permanent=True)),
     path("timeline/", RedirectView.as_view(pattern_name="core:zeitstrom", permanent=True)),
