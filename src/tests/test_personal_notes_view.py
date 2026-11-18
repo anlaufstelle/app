@@ -131,3 +131,14 @@ def test_post_requires_csrf(staff_user):
 def test_response_is_not_cached(client, staff_user):
     client.force_login(staff_user)
     assert "no-store" in client.get(URL)["Cache-Control"]
+
+
+def test_nav_entry_is_shown_to_staff_only(client, staff_user, assistant_user):
+    home = reverse("core:zeitstrom")
+    client.force_login(staff_user)
+    body = client.get(home).content.decode()
+    assert 'data-testid="nav-personal-note"' in body
+    assert 'data-testid="mobile-nav-personal-note"' in body
+    client.force_login(assistant_user)
+    body = client.get(home).content.decode()
+    assert "nav-personal-note" not in body

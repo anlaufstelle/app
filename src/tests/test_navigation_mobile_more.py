@@ -109,6 +109,7 @@ class TestMoreMenuPerRole:
         entries = _more_entries(_render(client, staff_user))
         assert entries == [
             "/events/",
+            "/notizen/",
             "/cases/",
             "/attachments/",
             HILFE,
@@ -130,6 +131,7 @@ class TestMoreMenuPerRole:
         entries = _more_entries(_render(client, staff_user))
         assert entries == [
             "/events/",
+            "/notizen/",
             "/cases/",
             "/attachments/",
             "/datenschutz/",
@@ -145,6 +147,7 @@ class TestMoreMenuPerRole:
         assert entries == [
             "/start/",
             "/events/",
+            "/notizen/",
             "/cases/",
             "/attachments/",
             "/statistics/",
@@ -163,6 +166,7 @@ class TestMoreMenuPerRole:
         entries = _more_entries(_render(client, admin_user))
         assert entries == [
             "/events/",
+            "/notizen/",
             "/cases/",
             "/attachments/",
             "/statistics/",

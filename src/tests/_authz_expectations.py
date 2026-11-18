@@ -324,6 +324,8 @@ EXPECTATIONS = (
     E("core:handover", "public", get=ALL_AUTH, anonymous_ok=True),
     # Refs #2042: Schichtnotiz — POST-only, StaffRequiredMixin (Fachkraft, Leitung, Anwendungsbetreuung).
     E("core:handover_note", "facility-write", post=STAFF_PLUS),
+    # Refs #2935: privater Notizblock — Freitext wie die Schichtnotiz erst ab Fachkraft.
+    E("core:personal_note", "facility-write", get=STAFF_PLUS, post=STAFF_PLUS),
     E("core:client_list", "facility-read", get=ASSISTANT_PLUS),
     E(
         "core:client_detail",

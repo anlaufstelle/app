@@ -342,6 +342,18 @@ AUFGABEN = NavItem(
     icon="workitems",
     badge="workitems",
 )
+# Privater Markdown-Notizblock je Konto (Refs #2935) — gleiche Rollengrenze wie
+# die Uebergabenotiz: Freitext erst ab Fachkraft.
+NOTIZEN = NavItem(
+    key="personal_note",
+    label=_("Notizen"),
+    url_name="core:personal_note",
+    family=frozenset({"personal_note"}),
+    gates=("is_staff_or_above",),
+    testid="nav-personal-note",
+    mobile_testid="mobile-nav-personal-note",
+    icon="notes",
+)
 PERSONEN = NavItem(
     key="clients",
     label=_("Personen"),
@@ -678,6 +690,7 @@ SIDEBAR: tuple[NavItem, ...] = (
     ZEITSTROM,
     CONTACTS,
     AUFGABEN,
+    NOTIZEN,
     PERSONEN,
     FAELLE,
     DATEIEN,
@@ -720,6 +733,7 @@ SIDEBAR: tuple[NavItem, ...] = (
 MOBILE_MORE: tuple[NavItem, ...] = (
     ARBEITSZENTRALE,
     CONTACTS,
+    NOTIZEN,
     FAELLE,
     DATEIEN,
     STATISTIK,
