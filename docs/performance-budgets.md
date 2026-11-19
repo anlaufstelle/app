@@ -150,26 +150,6 @@ ergänzt und kein Budget erhöht. Der Lastnachweis auf PostgreSQL 18 sowie die w
 Indexentscheidung bleiben in #2825
 offen; diese Messung ersetzt den Zielumgebungsnachweis nicht.
 
-### Ladeweg einer gespeicherten Kontaktansicht am 19. November 2026
-
-Gemessen wurde mit der Zeilenisolation und dem synthetischen PostgreSQL-18-Bestand
-aus dem folgenden Abschnitt. Der direkte Aufruf und die gespeicherte Ansicht
-verwendeten denselben Ja/Nein-Filter, dieselbe Zahlenfeldsortierung und dieselben
-Spalten. Auf zwei Aufwärmrunden folgten je Variante 30 gemessene Django-Aufrufe
-ohne Netzwerkstrecke. Der gesamte Ladeweg umfasst beide Requests pro Runde.
-
-| Schritt | p95 vorher (ms) | p95 danach (ms) | SQL-Anweisungen vorher → danach (Median) |
-|---|---:|---:|---:|
-| Ansicht prüfen und weiterleiten | 74,9 | 37,8 | 30 → 20 |
-| Liste mit gespeicherter Ansicht öffnen | 430,7 | 453,3 | 77 → 77 |
-| Gesamter Ladeweg | 499,1 | 489,2 | 107 → 97 |
-| Direkter Listenaufruf | 284,4 | 283,7 | 33 → 33 |
-
-Der Ladeaufruf prüft die gespeicherte Definition und führt zur Liste oder bei
-einer veralteten Definition zur Detailseite. Das Aufbauen der Vorschau entfällt
-auf diesem Weg. Im Nachlauf lag der vollständige Aufruf mit wenig Reserve unter
-500 ms. Die Streuung der unveränderten Listenabfrage ist in beiden Läufen sichtbar.
-
 ### PostgreSQL 18 mit aktiver Zeilenisolation am 19. November 2026
 
 Gemessen wurde `2a6e8eb7920ae4284b2dfad68bbfad27557218c0` mit PostgreSQL 18.7,
@@ -232,39 +212,7 @@ Der Locust-CSV-Auszug enthält 285 Aufrufe ohne HTTP-Fehler. Kontakte mit Feldfi
 lagen bei 300 ms p95, Personen bei 180 ms und Fälle bei 97 ms. Der Hausverbotsfilter
 lag bei Kontakten bei 370 ms und bei Personen bei 630 ms. Die kleine Stichprobe von
 sechs Aufrufen beim letztgenannten Profil begrenzt die Aussagekraft. Auch unter
-HTTP-Last war dies das einzige Listenprofil über dem Budget. Die Suchprofile aus
-#2865 bleiben zurückgestellt.
-
-### Hausverbotsfilter der Personenliste nach der Abfrageänderung
-
-Die Abfrage verwendet den vorhandenen Index auf den Dokumentationstyp. Für die
-verbleibenden Kontakte prüft eine skalare Unterabfrage im selben SQL-Statement,
-ob die zugeordnete Person aktiv und außerhalb des Papierkorbs ist. Im
-synthetischen PostgreSQL-18-Bestand lieferten beide Abfragen dieselben 134
-Personen. Bei fünf `EXPLAIN (ANALYZE, BUFFERS)`-Läufen sank die mediane SQL-Zeit
-für 1.000 Kandidaten von 141 auf 7 ms. Bei 25 Kandidaten lag sie in beiden
-Varianten unter 0,3 ms.
-
-Der gezielte HTTP-Nachlauf auf derselben synthetischen Datenbank mit aktiver RLS
-verwendete je 55 Sekunden, fünf angemeldete Sitzungen mit einer Sekunde Pause
-zwischen Anfragen und zwei Gunicorn-Worker mit je zwei Threads. Auf
-`/clients/?active_bans=1` sank der p95 von 790 ms (156 Anfragen) auf 230 ms
-(220 Anfragen). Beide Läufe blieben ohne HTTP-Fehler. Das Budget bleibt bei
-500 ms. Die Messung stützt den Verzicht auf zusätzliche Indizes.
-
-### Gespeicherte Gesamtansichten
-
-Im selben PostgreSQL-18-Testbestand wurden die drei Listen mit einem Ja/Nein-Filter
-und Sortierung nach einem Zahlenfeld aufgerufen. Die gespeicherte Ansicht enthält
-zusätzlich die Zahlenfeld-Spalte. Pro Weg folgten auf einen Aufwärmaufruf 20
-gemessene Django-Aufrufe. Beim Laden der Ansicht sind der Aufruf zum Wiederherstellen
-der Konfiguration, die Weiterleitung und der Listenaufruf in der Zeit enthalten.
-
-| Liste | Direkter Aufruf p95 (ms) | Laden der gespeicherten Ansicht p95 (ms) |
-|---|---:|---:|
-| Kontakte | 247,1 | 504,3 |
-| Personen | 133,7 | 261,3 |
-| Fälle | 69,2 | 187,1 |
-
-Der vollständige Ladeweg der Kontaktansicht lag in diesem Lauf knapp über 500 ms.
-Der direkte Listenaufruf hatte 253 ms Reserve zum Budget.
+HTTP-Last war dies das einzige Listenprofil über dem Budget. Das Laden einer
+gespeicherten Ansicht als eigenes Profil und die
+zurückgestellten Suchprofile aus #2865
+stehen aus.

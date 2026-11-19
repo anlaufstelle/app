@@ -113,6 +113,7 @@
             </button>
             </div>
             {% if session_fully_authenticated and user.is_assistant_or_above %}
+            {% block header_search_region %}
             <div class="flex-1 min-w-0" data-testid="header-search">
                 {% if request.resolver_match.url_name == 'search' %}
                     {% include "partials/_search_field.html" with variant="page" %}
@@ -121,6 +122,7 @@
                     {% block header_search %}{% include "partials/_search_field.html" with variant="header" %}{% endblock %}
                 {% endif %}
             </div>
+            {% endblock %}
             {% endif %}
         </div>
         {# Offline-Banner und Sync-Indikator. Refs #1495: nimmt Platz im #}

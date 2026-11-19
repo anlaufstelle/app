@@ -359,7 +359,6 @@ class OfflineShellView(TemplateView):
 
     http_method_names = ["get"]
     extra_context: dict = {}
-    suppress_demo_analytics = True
 
     def get_context_data(self, **kwargs):
         return dict(self.extra_context or {})

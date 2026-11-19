@@ -100,6 +100,9 @@ Tastaturreihenfolge zuerst nach dem Skip-Link. Auf Listenseiten (`list_search`) 
 das Header-Feld die Liste; die Vorschläge der globalen Suche öffnen erst über
 **Überall suchen** oder Pfeil-nach-unten. Eigene Suchfelder der Fall- und
 Feldvorlagenliste gibt es nicht; ohne JavaScript steht ein Suchfeld im Filterformular.
+Auf den Unterseiten von **Ansichten** entfällt die Header-Suche. Im Spalteneditor
+grenzt die Eingabe unter **Angaben hinzufügen** den geladenen Katalog direkt ein.
+Ohne JavaScript übernimmt **Suchen** diese Funktion.
 Während einer HTMX-Antwort neu eingegebene Filterwerte bleiben erhalten. Die
 Listensuche wartet auf abgeschlossene IME-Eingaben.
 Schnellaktionen verwenden serverseitig freigegebene Links. Pins und Sortiermodus

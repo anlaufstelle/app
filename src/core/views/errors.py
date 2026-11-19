@@ -134,7 +134,6 @@ def csrf_failure(request, reason=""):
         request.headers.get("HX-Request") == "true",
         extra={"user_pk": user_pk} if user_pk is not None else {},
     )
-    request.suppress_demo_analytics = True
     return render(request, "403_csrf.html", status=403)
 
 
