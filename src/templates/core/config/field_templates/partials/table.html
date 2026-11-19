@@ -47,6 +47,7 @@
                     {% endif %}
                 </td>
                 <td class="px-4 py-3 text-right whitespace-nowrap">
+                    {% include "core/config/field_templates/partials/_copy_link.html" with source=ft only %}
                     <form method="post" action="{% url 'core:config_fieldtemplate_toggle' ft.pk %}" class="inline">
                         {% csrf_token %}
                         <input type="hidden" name="active" value="{% if ft.is_active %}0{% else %}1{% endif %}">

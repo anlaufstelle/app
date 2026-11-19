@@ -47,6 +47,18 @@ def _scan(page, base_url, page_key):
 
 
 class TestFieldConditionsHelpLink:
+    def test_help_navigation_opens_current_area_on_mobile(self, staff_page, base_url):
+        page = staff_page
+        page.set_viewport_size({"width": 390, "height": 844})
+        page.goto(f"{base_url}/cases/", wait_until="domcontentloaded")
+
+        expect(page.get_by_test_id("footer-help")).to_have_attribute("href", "/hilfe/faelle/")
+        page.get_by_test_id("mobile-nav-more").click()
+        page.get_by_test_id("mobile-nav-help").click()
+        expect(page.locator('[data-help-slug="faelle"]')).to_be_visible()
+        page.get_by_role("link", name="Hilfe-Übersicht").click()
+        expect(page.get_by_test_id("help-overview")).to_be_visible()
+
     def test_more_link_scrolls_to_the_field_conditions_section(self, authenticated_page, base_url):
         page = authenticated_page
         _open_contact_doctype_detail(page, base_url)
