@@ -117,7 +117,6 @@ class TestMobileNavMore:
         menu = self._open_more(page)
 
         assert menu.locator("[data-testid='mobile-nav-search']").count() == 0
-        expect(header_search(page)).to_be_visible()
         assert menu.locator("a[href='/cases/']").is_visible()
         assert menu.locator("a[href='/attachments/']").is_visible()
         assert menu.locator("a[href='/statistics/']").is_visible()
@@ -126,6 +125,7 @@ class TestMobileNavMore:
         # Die vier Bottom-Bar-Slots stehen NICHT zusaetzlich im Menue.
         assert menu.locator("a[href='/clients/']").count() == 0
         assert menu.locator("a[href='/workitems/']").count() == 0
+        expect(header_search(page)).to_be_visible()
 
     def test_staff_no_statistik_in_more(self, base_url, browser):
         """Fachkraft: kein Statistik- und kein Verwaltungs-Eintrag im Mehr-Menue."""
