@@ -16,6 +16,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- **Feldvorlagen aus Kopie** (#2837) — Ähnliche Feldvorlagen lassen sich aus bestehenden Vorlagen anlegen. Das Formular übernimmt die Feldeinstellungen und lässt die Berichtszuordnung frei.
+- **Direktlinks zu kritischen Audit-Ereignissen** (#2921) — System- und Compliance-Dashboard verlinken ihre kritischen Ereignisse der letzten 24 Stunden. Die Filter bleiben beim Blättern und beim Export erhalten.
 - **Aktive Aufbewahrungssperren in der Akte** (#2920) — Personen, Fälle und Ereignisse zeigen im Kopfbereich einen Hinweis auf wirksame Aufbewahrungssperren.
 - **Kontakte nach Feldwerten filtern** (#2821, #2822, #2823, #2824) — Das Filterpanel bietet Ja/Nein, Auswahl, Mehrfachauswahl, Zahlen- und Datumsgrenzen sowie leere Werte für zulässige Felder; aktive Bedingungen lassen sich einzeln entfernen. Gültige Hausverbote sind direkt filterbar und aus dem Zeitstrom erreichbar.
 - **Personen gezielt eingrenzen** (#2857, #2858, #2861) — Personen lassen sich nach eigenen Feldwerten, mindestens einem passenden sichtbaren Kontakt und gültigem Hausverbot filtern. Typ, Kontaktzeitraum, Stufe und Altersgruppe können kombiniert werden.
@@ -39,6 +41,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- **Hilfetexte für Symbol und Farbe** (#2507) — Die Konfiguration von Dokumentationstypen erklärt Symbol und Farbe als Metadaten für Pakete und Exporte.
 - **Bedienung bei offenem Einwilligungshinweis** (#2943) — In der mobilen Demo bleiben die Rückgängig-Aktion der Strichliste und die Einträge im Mehr-Menü erreichbar.
 
 ### Docs
