@@ -1,6 +1,7 @@
 {% extends "base.html" %}
-{% load i18n nav_tags %}
+{% load i18n nav_tags static %}
 {% block title %}{% trans "Ansicht anpassen" %} – Anlaufstelle{% endblock %}
+{% block header_search_region %}{% endblock %}
 {% block content %}
 <div class="max-w-3xl space-y-5" hx-history="false">
     {% back_link %}
@@ -32,28 +33,32 @@
             {% empty %}<li class="text-sm text-ink-muted">{% trans "Keine optionalen Angaben gewählt. Der Zugang zum Eintrag und notwendige Hinweise bleiben erhalten." %}</li>{% endfor %}
             </ol>
         </section>
-        <section class="card p-4 space-y-3" aria-labelledby="column-catalogue-title">
+        <section class="card p-4 space-y-3" aria-labelledby="column-catalogue-title" data-column-catalogue>
             <h2 id="column-catalogue-title" class="font-semibold text-ink">{% trans "Angaben hinzufügen" %}</h2>
             <div class="flex flex-wrap items-end gap-2">
                 <div class="flex-1 min-w-0"><label for="column-search" class="block text-sm text-ink-soft mb-1">{% trans "Feldname oder Dokumentationstyp suchen" %}</label><input id="column-search" name="search" value="{{ q }}" type="search" class="w-full min-h-11 px-3 py-2 border border-subtle rounded-md bg-surface text-ink"></div>
                 <button name="operation" value="search" class="min-h-11 px-4 py-2 btn-secondary">{% trans "Suchen" %}</button>
             </div>
-            <p role="status" aria-live="polite" class="text-[13px] text-ink-soft" data-testid="column-catalogue-status">{% if available_count %}{% blocktrans count n=available_count %}{{ n }} Angabe verfügbar.{% plural %}{{ n }} Angaben verfügbar.{% endblocktrans %}{% elif q %}{% blocktrans %}Keine verfügbare Angabe passt zu „{{ q }}“.{% endblocktrans %}{% else %}{% trans "Alle Angaben sind bereits gewählt." %}{% endif %}</p>
+            <p role="status" aria-live="polite" class="text-[13px] text-ink-soft" data-testid="column-catalogue-status"
+               data-catalogue-status data-count-one="{{ catalogue_count_formats.0 }}" data-count-many="{{ catalogue_count_formats.1 }}"
+               data-no-match="{% blocktrans with q='%(q)s' %}Keine verfügbare Angabe passt zu „{{ q }}“.{% endblocktrans %}"
+               data-empty="{% trans 'Alle Angaben sind bereits gewählt.' %}">{% if available_count %}{% blocktrans count n=available_count %}{{ n }} Angabe verfügbar.{% plural %}{{ n }} Angaben verfügbar.{% endblocktrans %}{% elif q %}{% blocktrans %}Keine verfügbare Angabe passt zu „{{ q }}“.{% endblocktrans %}{% else %}{% trans "Alle Angaben sind bereits gewählt." %}{% endif %}</p>
             {# One "Hinzufügen" per entry instead of a select plus button (#2946). #}
-            {% for group, items in groups %}{% if items %}
-            <div>
+            {% for group, items in groups %}
+            <div data-catalogue-group {% if group not in visible_groups %}hidden{% endif %}>
                 <h3 class="mb-1 text-[12px] font-bold uppercase tracking-wider text-ink-muted">{{ group }}</h3>
                 <ul>
                     {% for column in items %}
-                    <li class="flex items-center gap-2 py-1.5 border-b border-subtle-soft" data-catalogue-key="{{ column.key }}">
-                        <span class="flex-1 min-w-0 break-words text-sm">{{ column.label }}</span>
+                    <li class="flex items-center gap-2 py-1.5 border-b border-subtle-soft" data-catalogue-key="{{ column.key }}" {% if not column.matches_query %}hidden{% endif %}>
+                        <span class="flex-1 min-w-0 break-words text-sm" data-catalogue-label>{{ column.label }}</span>
                         <button name="operation" value="add:{{ column.key }}" class="min-h-11 px-3 btn-secondary" aria-label="{% blocktrans with label=column.label %}{{ label }} hinzufügen{% endblocktrans %}">{% trans "Hinzufügen" %}</button>
                     </li>
                     {% endfor %}
                 </ul>
             </div>
-            {% endif %}{% endfor %}
+            {% endfor %}
         </section>
     </form>
 </div>
 {% endblock %}
+{% block extra_js %}<script src="{% static 'js/list-column-catalogue.js' %}" defer></script>{% endblock %}

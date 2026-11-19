@@ -242,11 +242,21 @@ def umami(request):
     eine Website-ID gesetzt ist; ``login.html`` erbt bewusst nicht von
     base.html und bleibt damit tracking-frei.
     """
-    return {
+    analytics = {
         "UMAMI_WEBSITE_ID": getattr(settings, "UMAMI_WEBSITE_ID", None),
         "UMAMI_SCRIPT_SRC": getattr(settings, "UMAMI_SCRIPT_SRC", ""),
         "UMAMI_RECORDER_SRC": getattr(settings, "UMAMI_RECORDER_SRC", ""),
         "UMAMI_REQUIRE_CONSENT": getattr(settings, "UMAMI_REQUIRE_CONSENT", False),
+    }
+    if request is not None and getattr(settings, "DEMO_MODE", False):
+        from core.services.demo_analytics import consume_demo_entry, demo_analytics
+
+        analytics = getattr(request, "_demo_analytics_context", None)
+        if analytics is None:
+            analytics = demo_analytics(request, conversion=consume_demo_entry(request))
+            request._demo_analytics_context = analytics
+    return {
+        **analytics,
         "DEMO_LEGAL_IMPRINT_URL": getattr(settings, "DEMO_LEGAL_IMPRINT_URL", ""),
         "DEMO_LEGAL_PRIVACY_URL": getattr(settings, "DEMO_LEGAL_PRIVACY_URL", ""),
     }

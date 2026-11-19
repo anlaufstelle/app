@@ -207,7 +207,7 @@ Pflicht sind nur **Identität** und Werte ohne sinnvollen Modell-Default. Alles 
 | `sensitivity` | `normal`, `elevated`, `high` | `normal` | steuert Rollen-Sichtbarkeit |
 | `min_contact_stage` | `identified`, `qualified` oder `null` | `null` | Mindest-Kontaktstufe der Person — **wirkt nur bei `entity_type: event`**. **Pflicht bei `system_type: ban`:** Fehlt die Stufe oder steht dort `null`, lehnt das Schema das Paket mit einem Fehler am Pfad `min_contact_stage` ab, denn ein Hausverbot nennt immer eine Person |
 | `report_key` | Schlüssel (`a-z`, `0-9`, `_`) oder `null` | `null` | Berichtszuordnung des Typs (#1849). **Unveränderlich**, Ausnahme `null → Wert`; `null`/weglassen = keine Angabe |
-| `icon`, `color` | String | `""` | |
+| `icon`, `color` | String | `""` | Optionale Metadaten für Pakete und Exporte, derzeit ohne sichtbare Wirkung in der Anwendung |
 | `sort_order` | Int | `0` | Position des Typs in der Typ-Auswahl |
 | `groups` | Liste | *(leer)* | additiv — siehe unten |
 | `field_refs` | Liste | *(leer)* | additiv — siehe unten |

@@ -38,7 +38,7 @@ from core.models.workitem import DeletionRequest
 SPRACHE = "sprache"  # set_language-POST-Form
 ABMELDEN = "abmelden"  # logout-POST-Form
 PROFIL = "/account/"
-HILFE = "/hilfe/"
+ZEITSTROM_HILFE = "/hilfe/zeitstrom/"
 
 
 def _more_menu(content: str) -> str:
@@ -102,7 +102,7 @@ class TestMoreMenuPerRole:
     def test_assistant(self, client, assistant_user):
         """Assistants see contacts before files in the complete mobile menu."""
         entries = _more_entries(_render(client, assistant_user))
-        assert entries == ["/events/", "/attachments/", HILFE, PROFIL, SPRACHE, ABMELDEN]
+        assert entries == ["/events/", "/attachments/", ZEITSTROM_HILFE, PROFIL, SPRACHE, ABMELDEN]
 
     def test_staff(self, client, staff_user):
         """Staff see contacts before cases; privacy needs an own pending request."""
@@ -111,7 +111,7 @@ class TestMoreMenuPerRole:
             "/events/",
             "/cases/",
             "/attachments/",
-            HILFE,
+            ZEITSTROM_HILFE,
             PROFIL,
             SPRACHE,
             ABMELDEN,
@@ -133,7 +133,7 @@ class TestMoreMenuPerRole:
             "/cases/",
             "/attachments/",
             "/datenschutz/",
-            HILFE,
+            ZEITSTROM_HILFE,
             PROFIL,
             SPRACHE,
             ABMELDEN,
@@ -149,7 +149,7 @@ class TestMoreMenuPerRole:
             "/attachments/",
             "/statistics/",
             "/datenschutz/",
-            HILFE,
+            ZEITSTROM_HILFE,
             PROFIL,
             SPRACHE,
             ABMELDEN,
@@ -168,7 +168,7 @@ class TestMoreMenuPerRole:
             "/statistics/",
             "/datenschutz/",
             "/verwaltung/",
-            HILFE,
+            ZEITSTROM_HILFE,
             PROFIL,
             SPRACHE,
             ABMELDEN,
@@ -181,7 +181,7 @@ class TestMoreMenuPerRole:
         anzubieten — und beide Marker gleichzeitig leuchten zu lassen.
         """
         entries = _more_entries(_render(client, super_admin_user, "core:system_dashboard"))
-        assert entries == ["/admin-mgmt/", HILFE, PROFIL, SPRACHE, ABMELDEN]
+        assert entries == ["/admin-mgmt/", "/hilfe/system/", PROFIL, SPRACHE, ABMELDEN]
 
 
 @pytest.mark.django_db

@@ -255,7 +255,7 @@ class TestDeliveredPolicy:
         assert "'unsafe-eval'" in directive_tokens(enforced, "script-src")
         assert "'unsafe-inline'" in directive_tokens(enforced, "style-src")
 
-    @override_settings(DEMO_MODE=True, UMAMI_SCRIPT_SRC=_UMAMI_SCRIPT_SRC)
+    @override_settings(DEMO_MODE=True, UMAMI_WEBSITE_ID="demo-website", UMAMI_SCRIPT_SRC=_UMAMI_SCRIPT_SRC)
     def test_demo_page_with_analytics_keeps_both_directives(self, client, staff_user):
         client.force_login(staff_user)
         response = client.get(reverse("core:zeitstrom"))

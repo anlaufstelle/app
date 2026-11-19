@@ -708,6 +708,8 @@ def test_column_catalogue_adds_one_entry_per_button_and_reports_the_search(clien
     response = client.get(url)
     html = response.content.decode()
     assert "Das sind Ihre Standardspalten für diese Liste." in html
+    assert 'data-testid="header-search"' not in html
+    assert 'data-testid="header-search"' in client.get(reverse("core:client_list")).content.decode()
     assert 'id="id_new_column"' not in html
     form = response.context["form"]
     draft = {name: (form[name].value() if form[name].value() is not None else "") for name in form.fields}
@@ -723,3 +725,10 @@ def test_column_catalogue_adds_one_entry_per_button_and_reports_the_search(clien
 
     searched = client.post(url, {**draft, "operation": "search", "search": "gibt-es-nicht"})
     assert "Keine verfügbare Angabe passt zu „gibt-es-nicht“." in searched.content.decode()
+    assert searched.context["draft_keys"] == response.context["draft_keys"]
+    assert searched.context["available_count"] == 0
+    assert not searched.context["visible_groups"]
+
+    client.cookies["django_language"] = "en"
+    localized = client.get(url).content.decode()
+    assert 'data-no-match="No available column matches “%(q)s”.' in localized

@@ -94,7 +94,11 @@ class TestUndoBarOutOfBand:
         slot = _slot(_increment(client, doc_type_contact).content.decode())
 
         bar = slot.find_by_attr("data-tally-undo-bar")
-        assert {"fixed", "bottom-[calc(4.5rem+env(safe-area-inset-bottom))]", "md:static"} <= bar.classes
+        assert {
+            "fixed",
+            "bottom-[calc(4.5rem+env(safe-area-inset-bottom)+var(--umami-consent-height,0px))]",
+            "md:static",
+        } <= bar.classes
 
     def test_replayed_increment_offers_no_undo_and_leaves_the_bar_alone(self, client, staff_user, doc_type_contact):
         client.force_login(staff_user)
