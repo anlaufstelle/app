@@ -150,18 +150,21 @@ class SavedFilterView(AssistantOrAboveRequiredMixin, View):
         return context
 
     def get(self, request, list_kind, pk=None):
+        if self.mode == "load":
+            facility, user = request.current_facility, request.user
+            saved = read_saved_filter(facility, user, list_kind, pk)
+            state, valid = restore_saved_definition(saved, list_kind, facility, user)
+            if not valid:
+                return redirect("core:saved_filter_detail", list_kind=list_kind, pk=pk)
+            if saved.is_view:
+                state["sort"] = decode_definition(saved)["sort"]
+                drafts = request.session.get("list_view_columns", {})
+                drafts.pop(list_kind, None)
+                request.session["list_view_columns"] = drafts
+            return redirect(list_url(list_kind, state, saved=saved.pk, revision=saved.revision))
         if self.mode in ("create", "edit") and (response := saved_filter_guard(request, list_kind)):
             return response
-        context = self._context(request, list_kind, pk)
-        if self.mode == "load":
-            if context["valid"]:
-                if context["is_view"]:
-                    drafts = request.session.get("list_view_columns", {})
-                    drafts.pop(list_kind, None)
-                    request.session["list_view_columns"] = drafts
-                return redirect(context["adjust_url"])
-            return redirect("core:saved_filter_detail", list_kind=list_kind, pk=pk)
-        return render(request, "core/saved_filters/page.html", context)
+        return render(request, "core/saved_filters/page.html", self._context(request, list_kind, pk))
 
     @transaction.atomic
     def post(self, request, list_kind, pk=None):

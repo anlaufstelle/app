@@ -17,7 +17,7 @@ from django.utils.translation import gettext as _
 
 from core.models import Case, Client, DocumentType, FieldTemplate, SavedListFilter
 from core.services.events.list_filters import PERIOD_PRESETS
-from core.services.field_filters import filterable_fields
+from core.services.field_filters import _values, filterable_fields
 from core.services.file_vault.encryption import encrypt_field, safe_decrypt
 
 
@@ -123,7 +123,29 @@ def make_definition(kind, params, facility, user):
     if params.get("q", "").strip():
         raise ValidationError(_("Entfernen Sie die Freitextsuche, bevor Sie den Filter speichern."))
     state = _relative_params(resolve_list_filter_state(kind, params, facility, user))
-    if any(params.get(key) and key not in state for key in ("stage", "age", "status", "field_type", "is_active")):
+    filter_keys = {"stage", "age", "status", "field_type", "is_active", "doc_type", "e.doc_type"}
+    filter_keys.update(
+        key
+        for key in params
+        if key.startswith(("f.", "e.f.")) and key not in ("f.doc_type_origin", "e.f.doc_type_origin")
+    )
+    marker = params.get("f.doc_type_origin")
+    if (
+        kind in ("clients", "cases")
+        and marker
+        and marker == params.get("doc_type")
+        and "doc_type" not in state
+        and resolve_list_filter_state(kind, {"doc_type": marker}, facility, user).get("doc_type") == marker
+    ):
+        filter_keys.discard("doc_type")
+    if any(any(_values(params, key)) and key not in state for key in filter_keys):
+        raise ValidationError(_("Dieser Filter muss angepasst werden."))
+    if any(
+        key.startswith(("f.", "e.f."))
+        and key.endswith(".not")
+        and set(_values(params, key)) - {""} != set(_values(state, key))
+        for key in params
+    ):
         raise ValidationError(_("Dieser Filter muss angepasst werden."))
     fields = []
     for prefix, available in _field_blocks(state, facility, user):
@@ -480,9 +502,8 @@ def make_view_definition(kind, params, facility, user, columns):
     from core.services.list_ordering import resolve_ordering
 
     filters = make_definition(kind, params, facility, user)
-    restored, valid = restore_definition(filters, kind, facility, user)
-    sensitive_keys = {key for key in params if key.startswith(("f.", "e.f.")) or key in ("doc_type", "e.doc_type")}
-    if not valid or any(params.get(key) and key not in restored for key in sensitive_keys):
+    _restored, valid = restore_definition(filters, kind, facility, user)
+    if not valid:
         raise ValidationError(_("Dieser Filter muss angepasst werden."))
     if (
         not isinstance(columns, list)

@@ -3,9 +3,10 @@
 import logging
 from datetime import date
 
+from django.db.models import OuterRef, Subquery
 from django.utils import timezone
 
-from core.models import DocumentType, Event
+from core.models import Client, DocumentType, Event
 from core.services.compliance import user_can_see_document_type, user_can_see_field
 from core.services.file_vault import safe_decrypt
 from core.services.workitem_visibility import readable_person_filter
@@ -113,16 +114,22 @@ def active_ban_client_ids(facility, clients):
     """Return the pks of those *clients* that have an active ban.
 
     Same visibility as :func:`get_active_bans` (active ban type, readable person,
-    live event, ``aktiv``/``bis`` projection), but restricted to the people of one
-    list page and answered with a single query. The reason is never read.
+    live event, ``aktiv``/``bis`` projection), restricted to the supplied people.
+    The reason is never read.
     """
     ids = [c.pk for c in clients]
     if not ids:
         return set()
 
     ban_doc_types = DocumentType.objects.for_facility(facility).filter(system_type="ban", is_active=True)
-    events = Event.objects.for_facility(facility).filter(
-        readable_person_filter(), client_id__in=ids, document_type__in=ban_doc_types, is_deleted=False
+    # The scalar lookup lets PostgreSQL use the document-type index before checking person liveness.
+    readable_clients = (
+        Client.objects.for_facility(facility).active().filter(pk=OuterRef("client_id")).order_by().values("is_active")
+    )
+    events = (
+        Event.objects.for_facility(facility)
+        .filter(Subquery(readable_clients), client_id__in=ids, document_type__in=ban_doc_types, is_deleted=False)
+        .order_by()
     )
 
     today = timezone.localdate()

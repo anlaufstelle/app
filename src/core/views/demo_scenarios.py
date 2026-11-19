@@ -42,6 +42,7 @@ from __future__ import annotations
 
 from functools import wraps
 from urllib.parse import urlencode
+from uuid import uuid4
 
 from django.conf import settings
 from django.contrib import messages
@@ -57,11 +58,18 @@ from django.views.decorators.http import require_http_methods
 from django_ratelimit import UNSAFE
 
 from core.constants import RATELIMIT_FREQUENT
-from core.demo import DEMO_OFFLINE_BOOTSTRAP_ERROR, DEMO_OFFLINE_BOOTSTRAP_PENDING, DEMO_PASSWORD
+from core.demo import (
+    DEMO_ENTRY_CONVERSION,
+    DEMO_ENTRY_CONVERSION_NONCE,
+    DEMO_OFFLINE_BOOTSTRAP_ERROR,
+    DEMO_OFFLINE_BOOTSTRAP_PENDING,
+    DEMO_PASSWORD,
+)
 from core.middleware.session_idle import ABSOLUTE_DEADLINE_KEY, LAST_RENEWAL_KEY
 from core.middleware.user_language import visit_language
 from core.models import User
 from core.models.settings import DEFAULT_SESSION_ABSOLUTE_HOURS
+from core.services.demo_analytics import demo_public_website_id
 from core.services.demo_scenarios import account_for, facility_for_scenario
 from core.utils.ratelimit import ratelimit
 
@@ -282,10 +290,14 @@ class DemoScenarioStartView(View):
         # angemeldeten Nutzers selbst (anderer User-Pk als die evtl. schon
         # laufende Demo-Sitzung) und flusht/cycelt die Session dafuer intern
         # — eine alte Sitzung ueberlebt den Wechsel nicht (Ticket-Punkt 9).
+        count_entry = not request.user.is_authenticated and demo_public_website_id(request)
         user.backend = "django.contrib.auth.backends.ModelBackend"
         auth_login(request, user)
         _stamp_session_timeout(request, facility)
         request.session[DEMO_OFFLINE_BOOTSTRAP_PENDING] = True
+        if count_entry:
+            request.session[DEMO_ENTRY_CONVERSION] = {"szenario": scenario.key, "rolle": str(role)}
+            request.session[DEMO_ENTRY_CONVERSION_NONCE] = uuid4().hex
 
         response = redirect(settings.LOGIN_REDIRECT_URL)
         response["Clear-Site-Data"] = CLEAR_SITE_DATA_VALUE

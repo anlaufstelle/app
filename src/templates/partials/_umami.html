@@ -1,3 +1,4 @@
+{% load static %}
 {% comment %}
 Umami-Web-Analytics — nur eingebunden, wenn eine Website-ID konfiguriert ist
 (per Deploy-Env auf devlive/demo, Refs #1701; lokale dev/test/prod bleiben
@@ -12,6 +13,12 @@ Bei UMAMI_REQUIRE_CONSENT (Demo, Refs #1604) wird hier NICHTS eingebunden —
 der Tracker startet erst nach Opt-in-Zustimmung ueber das Consent-Banner
 (partials/_umami_consent.html im <body>); kein stilles Tracking.
 {% endcomment %}
-{% if UMAMI_WEBSITE_ID and not UMAMI_REQUIRE_CONSENT %}
+{% if UMAMI_PUBLIC_SELECTION or UMAMI_ENTRY_CONVERSION %}
+<meta data-demo-analytics data-src="{{ UMAMI_SCRIPT_SRC }}" data-site="{{ UMAMI_PUBLIC_WEBSITE_ID }}"
+      {% if UMAMI_ENTRY_CONVERSION %}data-scenario="{{ UMAMI_ENTRY_CONVERSION.szenario }}" data-role="{{ UMAMI_ENTRY_CONVERSION.rolle }}"{% endif %}>
+{% elif UMAMI_WEBSITE_ID and not UMAMI_REQUIRE_CONSENT %}
 <script defer src="{{ UMAMI_SCRIPT_SRC }}" data-website-id="{{ UMAMI_WEBSITE_ID }}"></script>
+{% endif %}
+{% if UMAMI_PUBLIC_SELECTION or UMAMI_ENTRY_CONVERSION or UMAMI_REQUIRE_CONSENT and UMAMI_WEBSITE_ID %}
+<script defer src="{% static 'js/demo-analytics.js' %}"></script>
 {% endif %}
