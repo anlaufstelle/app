@@ -10,6 +10,7 @@ und Blocker-Mechanik selbst prüft ``test_config_service.py``.
 
 from __future__ import annotations
 
+import json
 from html import unescape
 
 import pytest
@@ -45,6 +46,49 @@ def _valid_post(**overrides):
 
 def _messages(response):
     return [str(m) for m in get_messages(response.wsgi_request)]
+
+
+@pytest.mark.django_db
+def test_copy_field_template_prefills_a_new_form(client, admin_user, facility, second_facility):
+    original = FieldTemplate.objects.create(
+        facility=facility,
+        name="Kurzfrage",
+        field_type=FieldTemplate.FieldType.SELECT,
+        options_json=[
+            {"slug": "antwort", "label": "Antwort", "is_active": False},
+            {"slug": "neu", "label": "Neu", "is_active": True},
+        ],
+        is_active=False,
+        report_key="client_notes",
+    )
+    FieldTemplate.objects.create(facility=facility, name="Kurzfrage (Kopie)")
+    foreign = FieldTemplate.objects.create(facility=second_facility, name="Foreign title")
+    client.force_login(admin_user)
+    url = reverse("core:config_fieldtemplate_create")
+    response = client.get(url, {"from": original.pk})
+    form = response.context["form"]
+    assert form["name"].value() == "Kurzfrage (Kopie 2)"
+    assert form["field_type"].value() == FieldTemplate.FieldType.SELECT
+    assert form.options_editor_rows[0]["is_active"] is False
+    assert not form["report_key"].value()
+    assert form["is_active"].value() is True
+    for unavailable in (foreign.pk, "ungueltig"):
+        assert not client.get(url, {"from": unavailable}).context["form"]["name"].value()
+    assert FieldTemplate.objects.filter(facility=facility).count() == 2
+    response = client.post(
+        f"{url}?from={original.pk}",
+        _valid_post(
+            name="Kurzfrage (Kopie 2)",
+            field_type="select",
+            options_json=json.dumps(form.initial["options_json"]),
+        ),
+    )
+    assert response.status_code == 302
+    copy = FieldTemplate.objects.get(facility=facility, name="Kurzfrage (Kopie 2)")
+    assert copy.slug != original.slug and not copy.report_key
+    original.refresh_from_db()
+    assert copy.options_json == original.options_json
+    assert original.name == "Kurzfrage" and not original.is_active
 
 
 def _make_event(facility, client_obj, doc_type, user):
