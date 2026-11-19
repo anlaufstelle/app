@@ -100,7 +100,7 @@ class TestHelpPages:
         for guidance in (
             "Kontakte-Liste",
             "direkt unter „Zeitstrom“",
-            "Mehr → Kontakte",
+            "Mehr → Ereignisse",
             "Pseudonym und Ereignis-Suchtext",
             "keine Suchvorschläge",
             "keinen Export und keine Massenaktionen",
@@ -125,7 +125,7 @@ class TestHelpPages:
     @pytest.mark.parametrize(
         "guidance",
         (
-            '"Contacts" is directly below "Timeline" in the sidebar, or "More → Contacts" on mobile. '
+            '"Events" is directly below "Timeline" in the sidebar, or "More → Events" on mobile. '
             "The contact figure in the key figures row carries over day, document type and shift "
             "and opens the list without tally entries.",
             'Expand rows to see field values permitted for your role; "Go to entry" opens the detail view. '
