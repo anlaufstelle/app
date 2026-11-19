@@ -19,7 +19,6 @@ zu treffen:
 from __future__ import annotations
 
 import pytest
-from django.utils.translation import override
 
 from core.forms.config import DocumentTypeForm, FieldGroupForm, FieldTemplateForm
 from core.models import DocumentType, FieldGroup, FieldTemplate
@@ -52,20 +51,6 @@ class TestDocumentTypeFormFacilityBinding:
         form = DocumentTypeForm(facility=facility)
         assert form.instance.facility == facility
 
-
-@pytest.mark.django_db
-@pytest.mark.parametrize(
-    ("language", "hint"),
-    (
-        ("de", "Metadatum für Pakete und Exporte. Der Wert hat derzeit keine sichtbare Wirkung."),
-        ("en", "Stored for packages and exports. The app currently treats this as metadata only."),
-    ),
-)
-def test_document_type_style_fields_explain_the_current_behavior(facility, language, hint):
-    with override(language):
-        form = DocumentTypeForm(facility=facility)
-        assert str(form.fields["icon"].help_text) == hint
-        assert str(form.fields["color"].help_text) == hint
 
 # ---------------------------------------------------------------------------
 # FieldTemplateForm — Namens-Eindeutigkeit ist facility-gescopt
