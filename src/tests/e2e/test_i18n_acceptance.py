@@ -94,8 +94,7 @@ class TestDateFieldsInAppLanguage:
             expect_date_value(page, "#statistics-date-from", "2026-03-05")
             expect_date_value(page, "#statistics-date-to", "2026-04-12")
             shown = page.locator("#statistics-date-to").evaluate(
-                "e => (e.dataset.appDateVisible === 'true' ? e : "
-                "e.previousElementSibling.querySelector('[data-app-date-visible]')).value"
+                "e => (e.dataset.appDateVisible === 'true' ? e : e.previousElementSibling).value"
             )
             expected = "12.04.2026" if app_language == "de" else "2026-04-12"
             assert shown == expected, f"app={app_language} browser={browser_locale}: {shown!r}"

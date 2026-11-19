@@ -101,7 +101,80 @@
     {% if fields_display %}
     <div class="card p-4 mb-4">
         <h2 class="text-[12px] font-bold uppercase tracking-wider text-ink-muted mb-3">{% trans "Erfasste Daten" %}</h2>
-        {% include "core/partials/dynamic_display_groups.html" with field_blocks=fields_display_blocks fields=fields_display field_template="core/events/partials/fields_display.html" %}
+        <dl class="space-y-3">
+            {% for field in fields_display %}
+            <div>
+                <dt class="text-sm text-ink-muted">
+                    {{ field.label }}
+                    {% if field.orphaned %}<span class="ml-1 inline-flex items-center px-1.5 py-0.5 rounded text-[11px] font-medium bg-amber-100 text-amber-800" title="{% trans 'Dieses Feld ist dem Dokumentationstyp nicht mehr zugeordnet; der Wert bleibt gespeichert.' %}">{% trans "Nicht mehr zugeordnet" %}</span>{% endif %}
+                </dt>
+                {% if field.is_file %}
+                <dd class="text-sm font-medium {% if field.is_sensitive %}text-amber-700{% endif %}">
+                    {# Stufe B (#622): Liste aller aktiven Entries pro Feld; Stufe-A-Einträge liefern ein Einzel-Entry. #}
+                    <ul class="space-y-1" data-testid="attachment-entry-list">
+                        {% for entry in field.entries %}
+                        <li class="flex flex-wrap items-center gap-2" data-attachment-id="{{ entry.attachment_id }}">
+                            <a href="{{ entry.download_url }}"
+                               class="inline-flex items-center gap-1 text-accent hover:text-accent hover:underline">
+                                <svg aria-hidden="true" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M19.5 14.25v-2.625a3.375 3.375 0 0 0-3.375-3.375h-1.5A1.125 1.125 0 0 1 13.5 7.125v-1.5a3.375 3.375 0 0 0-3.375-3.375H8.25m.75 12 3 3m0 0 3-3m-3 3v-6m-1.5-9H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 0 0-9-9Z" />
+                                </svg>
+                                {{ entry.original_filename }}
+                                <span class="text-ink-muted text-xs">({{ entry.file_size_display }})</span>
+                            </a>
+                            {% if entry.prior_versions %}
+                            <details class="mt-0.5" data-testid="attachment-prior-versions">
+                                <summary class="text-xs text-ink-muted cursor-pointer hover:text-ink-soft">
+                                    {% blocktrans count count=entry.prior_versions|length %}{{ count }} Vorversion{% plural %}{{ count }} Vorversionen{% endblocktrans %}
+                                </summary>
+                                <ul class="mt-1 ml-4 space-y-1 text-xs">
+                                    {% for prev in entry.prior_versions %}
+                                    <li class="flex items-center gap-2">
+                                        <a href="{{ prev.download_url }}"
+                                           class="text-accent hover:text-accent hover:underline">
+                                            {{ prev.original_filename }}
+                                        </a>
+                                        <span class="text-ink-muted">({{ prev.file_size_display }})</span>
+                                        {% if prev.superseded_at %}
+                                        <span class="text-ink-muted">— {% trans "ersetzt" %} {{ prev.superseded_at|date:"DATETIME_FORMAT" }}</span>
+                                        {% endif %}
+                                    </li>
+                                    {% endfor %}
+                                </ul>
+                            </details>
+                            {% endif %}
+                            {% include "core/attachments/partials/_purge_link.html" %}
+                        </li>
+                        {% endfor %}
+                    </ul>
+                </dd>
+                {% elif field.restricted %}
+                <dd class="text-sm text-ink-muted italic">
+                    {{ field.value }}
+                </dd>
+                {% else %}
+                {# Refs #2220: Ein leer gelassenes Zahlen-, Datums- oder Zeitfeld     #}
+                {# liegt als ``None`` im ``data_json`` (ein leeres IntegerField gibt  #}
+                {# ``None``, ein leeres CharField ``""``), und die Anzeige-           #}
+                {# formatierung reicht es unveraendert durch — ohne Filter stand der  #}
+                {# Python-Literal „None" in der Gruppe. Leer statt Gedankenstrich,    #}
+                {# weil die Nachbarfelder mit ``""``/``[]`` genauso rendern.          #}
+                {# Refs #2243/#2244: ``core_tags.display_dynamic_value`` ersetzt      #}
+                {# ``default_if_none`` — gleiche Stelle wie                           #}
+                {# ``core/partials/dynamic_data_display.html``. Leerwert bleibt       #}
+                {# visuell leer, traegt aber einen ``sr-only``-Text „Nicht angegeben" #}
+                {# fuer Screenreader (Maintainer-Entscheid 2026-09-18); eine rohe     #}
+                {# Python-Liste (``multi_select`` ohne ``options_json``) wird         #}
+                {# kommagetrennt statt als ``repr()`` ausgegeben. Eine gespeicherte 0 #}
+                {# ist ein echter Wert und bleibt stehen (gleiche Begruendung wie in  #}
+                {# core/export/client_data_pdf.html, das diesen Filter NICHT nutzt).  #}
+                <dd class="text-sm font-medium whitespace-pre-wrap {% if field.is_sensitive %}text-amber-700{% endif %}">
+                    {{ field.value|display_dynamic_value }}
+                </dd>
+                {% endif %}
+            </div>
+            {% endfor %}
+        </dl>
     </div>
     {% endif %}
 

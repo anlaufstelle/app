@@ -234,7 +234,6 @@ def _serialize_field_group(field_group: FieldGroup) -> dict:
         "slug": field_group.slug,
         "sort_order": field_group.sort_order,
         "is_collapsible": field_group.is_collapsible,
-        "start_collapsed": field_group.start_collapsed,
     }
 
 

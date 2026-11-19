@@ -546,13 +546,10 @@ class TestFeedRowsAndGroups:
         page.set_viewport_size({"width": 1440, "height": 1000})
         page.goto(base_url + path, wait_until="domcontentloaded")
         page.locator("#main-content h1").wait_for(state="visible")
-        if path == "/events/":
-            page.locator("[data-filter-panel-toggle]").click()
-            expect(page.locator("[data-filter-panel]")).to_have_attribute("open", "")
         snapshot = """() => Array.from(document.querySelectorAll(
             '#main-content input:not([type=hidden]):not([type=checkbox]):not([type=radio]), ' +
             '#main-content select, #main-content textarea'
-        )).filter(el => el.checkVisibility({opacityProperty: true}) && el.getBoundingClientRect().width > 0).map(el => {
+        )).filter(el => el.getBoundingClientRect().width > 0).map(el => {
             const css = getComputedStyle(el), rect = el.getBoundingClientRect();
             return {id: el.id || el.name, colour: css.borderColor,
                 border: parseFloat(css.borderWidth), width: rect.width, height: rect.height};

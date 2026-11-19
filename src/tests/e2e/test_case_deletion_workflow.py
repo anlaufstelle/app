@@ -117,15 +117,20 @@ def _seed_case_hold(e2e_env, case_pk):
 
 
 def test_active_legal_hold_is_visible_on_the_case_in_both_languages(authenticated_page, base_url, e2e_env):
-    _, _, case_pk = _seed_case(e2e_env, stage="identified", prefix="HoldStatus")
+    _, title, case_pk = _seed_case(e2e_env, stage="identified", prefix="HoldStatus")
     _seed_case_hold(e2e_env, case_pk)
     page = authenticated_page
     url = f"{base_url}/cases/{case_pk}/"
+    _case_rows(page, base_url, title)
+    badge = page.locator("#case-table").get_by_text("Legal Hold", exact=True).filter(visible=True)
+    expect(badge).to_be_visible()
     page.goto(url + "?lang=de")
     hint = page.get_by_test_id("legal-hold-status")
     expect(hint).to_be_visible()
     expect(hint).to_have_text("Für diesen Fall besteht eine Aufbewahrungssperre (Legal Hold).")
     page.set_viewport_size({"width": 390, "height": 844})
+    _case_rows(page, base_url, title)
+    expect(badge).to_be_visible()
     page.goto(url + "?lang=en")
     expect(hint).to_be_visible()
     expect(hint).to_have_text("This case is subject to a legal hold.")

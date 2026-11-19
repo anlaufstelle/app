@@ -374,7 +374,7 @@ class TestDocumentTypeCrud:
             expect(page.locator("input#id_icon")).to_have_attribute("type", "text")
             expect(page.locator("input#id_color")).to_have_attribute("type", "text")
             expect(page.locator("input#id_sort_order")).to_have_attribute("type", "number")
-            expect(page.locator("form:has(#id_name)")).to_contain_text("keine sichtbare Wirkung")
+            expect(page.locator("form:has(#id_name)")).to_contain_text("Kontrast")
 
             page.fill("input#id_name", name)
             page.fill("input#id_icon", "heart")
