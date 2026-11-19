@@ -5,12 +5,12 @@ Session ist als verifiziert markiert, User landet auf der Startseite.
 """
 
 import re
-import subprocess
 import sys
 
 import pytest
+from playwright.sync_api import expect
 
-from ._helpers import SEED_PASSWORD
+from ._helpers import SEED_PASSWORD, SHELL_TIMEOUT_SECONDS, run_child
 
 pytestmark = pytest.mark.e2e
 
@@ -24,7 +24,7 @@ def _enable_totp_and_generate_codes(username: str, e2e_env) -> list[str]:
     xdist-Worker — sonst landen TOTPDevice und Backup-Codes in der default-
     DB ``anlaufstelle_e2e`` und kollidieren mit Tests anderer Workers.
     """
-    result = subprocess.run(
+    result = run_child(
         [
             sys.executable,
             "src/manage.py",
@@ -42,8 +42,8 @@ def _enable_totp_and_generate_codes(username: str, e2e_env) -> list[str]:
             ),
         ],
         env=e2e_env,
-        capture_output=True,
-        text=True,
+        check=False,
+        timeout=SHELL_TIMEOUT_SECONDS,
     )
     assert result.returncode == 0, f"Shell-Setup fehlgeschlagen: {result.stderr}"
     # Letzte Zeile (nach „System check" etc.) enthält die Codes.
@@ -58,7 +58,7 @@ def _enable_totp_and_current_code(username: str, e2e_env) -> str:
     TOTP-Modus von ``/mfa/verify/`` braucht echte Browser-Abdeckung —
     vor dem Fix gingen BEIDE ``token``-Inputs in den POST und
     ``QueryDict.get("token")`` las das leere Backup-Feld)."""
-    result = subprocess.run(
+    result = run_child(
         [
             sys.executable,
             "src/manage.py",
@@ -76,8 +76,8 @@ def _enable_totp_and_current_code(username: str, e2e_env) -> str:
             ),
         ],
         env=e2e_env,
-        capture_output=True,
-        text=True,
+        check=False,
+        timeout=SHELL_TIMEOUT_SECONDS,
     )
     assert result.returncode == 0, f"Shell-Setup fehlgeschlagen: {result.stderr}"
     lines = [line for line in result.stdout.splitlines() if line.startswith("CODE:")]
@@ -86,7 +86,7 @@ def _enable_totp_and_current_code(username: str, e2e_env) -> str:
 
 
 def _cleanup_totp(username: str, e2e_env) -> None:
-    subprocess.run(
+    run_child(
         [
             sys.executable,
             "src/manage.py",
@@ -103,14 +103,58 @@ def _cleanup_totp(username: str, e2e_env) -> None:
             ),
         ],
         env=e2e_env,
-        capture_output=True,
-        text=True,
+        check=False,
+        timeout=SHELL_TIMEOUT_SECONDS,
     )
 
 
 class TestZZMFABackupCodeLogin:
     """ZZ-Prefix: wir seeden TOTP in die DB und räumen danach wieder auf; andere
     Tests sollen den ungewöhnlichen Zustand nicht sehen."""
+
+    def test_verification_focus_follows_active_code_field(self, base_url, browser, e2e_env):
+        _enable_totp_and_generate_codes("lena", e2e_env)
+        try:
+            with browser.new_context(locale="de-DE") as context:
+                page = context.new_page()
+                page.goto(f"{base_url}/login/")
+                page.fill("#id_username", "lena")
+                page.fill("#id_password", SEED_PASSWORD)
+                page.click("#login-form button[type=submit]")
+                page.wait_for_url(re.compile(r"/mfa/verify/"))
+
+                totp = page.get_by_test_id("mfa-token-input")
+                backup = page.get_by_test_id("mfa-backup-input")
+                toggle = page.get_by_test_id("mfa-toggle-mode")
+
+                expect(totp).to_be_focused()
+                page.keyboard.type("1234567")
+                expect(totp).to_have_value("1234567")
+                page.keyboard.press("Enter")
+                expect(totp).to_have_attribute("aria-invalid", "true")
+                expect(totp).to_be_focused()
+                page.keyboard.type("1")
+                expect(totp).to_have_value("1")
+
+                toggle.click()
+                expect(backup).to_be_focused()
+                page.keyboard.type("Ab12-_Cd")
+                expect(backup).to_have_value("Ab12-_Cd")
+                page.keyboard.press("Enter")
+                expect(backup).to_have_attribute("aria-invalid", "true")
+                expect(backup).to_be_focused()
+                page.keyboard.type("A")
+                expect(backup).to_have_value("A")
+
+                page.keyboard.press("Tab")  # Anmelden
+                page.keyboard.press("Tab")  # Zurück zur Authenticator-App
+                expect(toggle).to_be_focused()
+                page.keyboard.press("Enter")
+                expect(totp).to_be_focused()
+                page.keyboard.type("2")
+                expect(totp).to_have_value("2")
+        finally:
+            _cleanup_totp("lena", e2e_env)
 
     def test_user_can_login_with_backup_code(self, base_url, browser, e2e_env):
         codes = _enable_totp_and_generate_codes("lena", e2e_env)

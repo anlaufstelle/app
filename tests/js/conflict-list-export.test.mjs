@@ -299,3 +299,43 @@ describe("#1828 — Aktions-Skelett retry/discard/reapply", () => {
         expect(c.feedback).toBe("retried");
     });
 });
+
+describe("#2720 — correction hint for a rejected edit", () => {
+    function item(data) {
+        const c = makeComponent();
+        c._reasonText = { invalid: "Vom Server als ungültig abgelehnt" };
+        return c._eventItem({ pk: "ev-x", data: { documentTypeName: "Kontakt", ...data } }, true);
+    }
+
+    it("is shown for a rejected edit of an existing event the person may edit", () => {
+        expect(
+            item({ deadReason: "invalid", canEdit: true, formData: { dauer: "11" } }).showEditCorrectionHint,
+        ).toBe(true);
+    });
+
+    it("is shown for a rejected edit of a task the person may edit", () => {
+        expect(item({ deadReason: "invalid", kind: "workitem", canEdit: true }).showEditCorrectionHint).toBe(true);
+    });
+
+    it("is not shown for a task whose stored edit does not carry the permission", () => {
+        expect(item({ deadReason: "invalid", kind: "workitem" }).showEditCorrectionHint).toBe(false);
+        expect(item({ deadReason: "invalid", kind: "workitem", canEdit: false }).showEditCorrectionHint).toBe(false);
+    });
+
+    it("is not shown for an event the person may not edit again", () => {
+        expect(item({ deadReason: "invalid" }).showEditCorrectionHint).toBe(false);
+        expect(item({ deadReason: "invalid", canEdit: false }).showEditCorrectionHint).toBe(false);
+    });
+
+    it("is not shown for a rejected create or another reason", () => {
+        expect(item({ deadReason: "invalid", canEdit: true, wasNew: true }).showEditCorrectionHint).toBe(false);
+        expect(item({ deadReason: "invalid", kind: "workitem", canEdit: true, wasNew: true }).showEditCorrectionHint).toBe(false);
+        expect(item({ deadReason: "not-found", canEdit: true }).showEditCorrectionHint).toBe(false);
+    });
+
+    it("is not shown for a conflict entry", () => {
+        const c = makeComponent();
+        const conflict = c._eventItem({ pk: "ev-c", data: { deadReason: "invalid", canEdit: true } }, false);
+        expect(conflict.showEditCorrectionHint).toBe(false);
+    });
+});

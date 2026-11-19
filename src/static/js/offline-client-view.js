@@ -55,6 +55,7 @@
     document.addEventListener("alpine:init", () => {
         Alpine.data("offlineClientView", () => ({
             loading: true,
+            _loadGeneration: 0,
             available: false,
             data: null,
             lastSynced: null,
@@ -186,21 +187,46 @@
             get canCreateWorkItem() {
                 return this.assignableUsers.length > 0;
             },
+            get showLoading() {
+                return this.loading && !this.available;
+            },
             get showUnavailable() {
                 return !this.loading && !this.available;
             },
             get showAvailable() {
-                return !this.loading && this.available;
+                // Refs #2744/#2745: a background refresh must keep the live form
+                // attached. Recreating it loses field errors and interrupts a
+                // click between pointer down and submit. Unavailable reads still
+                // remove the view and discard its draft in _markUnavailable().
+                return this.available;
             },
             async load() {
+                const generation = ++this._loadGeneration;
                 this.loading = true;
                 try {
+                    // Refs #2745: release the previous session's decrypted view
+                    // as soon as its epoch is lost or replaced, before waiting
+                    // for key hydration or the potentially slow cache read.
+                    if (window.crypto_session) {
+                        const initialEpoch = await this._readKeyEpoch();
+                        if (generation !== this._loadGeneration) return;
+                        if (initialEpoch === null || initialEpoch !== this._dataKeyEpoch) this._markUnavailable();
+                    }
                     await window.crypto_session?.awaitReady?.();
+                    if (generation !== this._loadGeneration) return;
+                    // Hydration can itself expire the key or adopt another
+                    // tab's key. Hide the old record before reading that cache.
+                    if (window.crypto_session) {
+                        const readyEpoch = await this._readKeyEpoch();
+                        if (generation !== this._loadGeneration) return;
+                        if (readyEpoch === null || readyEpoch !== this._dataKeyEpoch) this._markUnavailable();
+                    }
                     if (!window.offlineClient) {
                         this._markUnavailable();
                         return;
                     }
                     const cached = await window.offlineClient.getOfflineClient(this._pk);
+                    if (generation !== this._loadGeneration) return;
                     if (!cached) {
                         this._markUnavailable();
                         return;
@@ -218,13 +244,15 @@
                     if (cached.client) {
                         const fields = cached.client.data_fields || {};
                         const metadata = new Map((cached.client.field_metadata || []).map((field) => [field.slug, field]));
+                        const hidden = new Set(cached.client.hidden_read_slugs || []);
+                        const readSlugs = Object.keys(fields).filter((slug) => !hidden.has(slug) && metadata.get(slug)?.show_in_read_views !== false);
                         cached.client = Object.assign({}, cached.client, {
-                            data_fields_pairs: Object.keys(fields).map((slug) => ({
+                            data_fields_pairs: readSlugs.map((slug) => ({
                                 slug: slug,
                                 label: metadata.get(slug)?.name || slug,
                                 value_fmt: this.formatFieldValue(fields[slug], metadata.get(slug)?.options, metadata.get(slug)?.field_type),
                             })),
-                            has_data_fields: Object.keys(fields).length > 0,
+                            has_data_fields: readSlugs.length > 0,
                         });
                     }
                     // Vorab-Formatierung fuer CSP-konforme Templates (Refs #693).
@@ -240,14 +268,23 @@
                             // (Task 2/#1384), noch nicht per Retry/Verwerfen
                             // aufgelöst (Konflikt-Liste).
                             const isDead = ev.localStatus === "dead";
+                            // Refs #2720: a background-rejected edit of an existing
+                            // event (reason "invalid", not created offline) stays
+                            // correctable here, provided the server allowed the
+                            // person to edit it (``can_edit`` kept in the envelope).
+                            // Other dead entries stay read-only.
+                            const isRejectedEdit = isDead && ev.deadReason === "invalid" && ev.was_new !== true;
+                            const mayEdit = isDead ? isRejectedEdit && ev.can_edit === true : ev.can_edit || isUnsynced;
+                            const hidden = new Set(ev.hidden_read_slugs || []);
+                            const readSlugs = Object.keys(fields).filter((slug) => !hidden.has(slug) && metadata.get(slug)?.show_in_read_views !== false);
                             return Object.assign({}, ev, {
                                 occurred_at_fmt: this.formatTs(ev.occurred_at),
-                                data_fields_pairs: Object.keys(fields).map((slug) => ({
+                                data_fields_pairs: readSlugs.map((slug) => ({
                                     slug: slug,
                                     label: metadata.get(slug)?.name || slug,
                                     value_fmt: this.formatFieldValue(fields[slug], metadata.get(slug)?.options, metadata.get(slug)?.field_type),
                                 })),
-                                has_data_fields: Object.keys(fields).length > 0,
+                                has_data_fields: readSlugs.length > 0,
                                 is_unsynced: isUnsynced,
                                 is_conflict: isConflict,
                                 is_dead: isDead,
@@ -258,7 +295,7 @@
                                 // in x-if/x-show — daher Flags statt canEditEvent(event)/
                                 // isEditing(event). Edit nur wo der Replay durchginge
                                 // (can_edit bzw. bereits unsynced), nie bei Konflikt.
-                                can_edit_ui: Boolean((ev.can_edit || isUnsynced) && !isConflict),
+                                can_edit_ui: Boolean(mayEdit && !isConflict),
                                 editing: false,
                             });
                         });
@@ -297,6 +334,7 @@
                     // after the data: a change during the read then counts as
                     // a change. An unreadable epoch fails closed.
                     const keyEpoch = await this._readKeyEpoch();
+                    if (generation !== this._loadGeneration) return;
                     if (keyEpoch === null || keyEpoch !== this._dataKeyEpoch) this._discardEditState();
                     // Refs #2688: keep an open inline edit across the rebuild.
                     // The sync counter events also fire with unchanged values
@@ -334,18 +372,20 @@
                     this.lastSyncedRel = this.relativeTime(cached.lastSynced);
                     this.available = true;
                 } catch (e) {
+                    if (generation !== this._loadGeneration) return;
                     // eslint-disable-next-line no-console
                     console.error("[offline-viewer]", e);
                     this._markUnavailable();
                 } finally {
-                    this.loading = false;
-                    // Refs #2382: ein waehrend dieses load() eingegangenes
-                    // Widerrufssignal jetzt garantiert nachholen — sonst bliebe
-                    // der veraltete Sync-Hinweis stehen, obwohl der Bestand
-                    // laengst geloescht ist (Boot-/Reconnect-Race).
-                    if (this._revocationCheckPending) {
-                        this._revocationCheckPending = false;
-                        await this._checkRevocationDiscarded();
+                    // Refs #2744/#2745: an older read must not publish state
+                    // after saving has started a newer read, including errors
+                    // and the loading flag. The newest read owns reconciliation.
+                    if (generation === this._loadGeneration) {
+                        this.loading = false;
+                        if (this._revocationCheckPending) {
+                            this._revocationCheckPending = false;
+                            await this._checkRevocationDiscarded();
+                        }
                     }
                 }
             },
@@ -354,9 +394,8 @@
             // bundle). Drop every open form with its unsaved input and release
             // the decrypted record: a later rebuild must not revive a draft of
             // the previous session, possibly for another account signed in on
-            // this device meanwhile. The available subtree of the template is
-            // already torn down here (load() set ``loading`` before its first
-            // await), so ``data = null`` is safe for the template.
+            // this device meanwhile. Hide the available subtree before clearing
+            // data so Alpine removes its descendants before updating their bindings.
             _markUnavailable() {
                 this.available = false;
                 this.data = null;
@@ -514,7 +553,9 @@
             // verhaltensneutral). Refs #1828: auch der fileNote-Callback lebt
             // jetzt dort und wird als dritter Parameter durchgereicht.
             startEdit(ev) {
-                this.editError = "";
+                // Refs #2720: a rejected edit opens with the server's field
+                // errors (names + codes only, no values) above the form.
+                this.editError = ev.is_dead ? this._deadFieldErrorText(ev.last_error) : "";
                 this.lastSyncResult = "";
                 const dt = this._findDocType(ev.document_type_pk);
                 const fields = (dt && dt.fields) || [];
@@ -531,6 +572,29 @@
                 this.editFields = descriptors;
                 this.editValues = values;
                 this._setEditing(ev.pk);
+            },
+            // Refs #2720: lastError only ever holds the JSON the replay wrote
+            // (field name -> error codes). Anything else is ignored so neither
+            // input values nor server free text can show up here.
+            _deadFieldErrorText(lastError) {
+                if (typeof lastError !== "string" || !lastError) return "";
+                let parsed;
+                try {
+                    parsed = JSON.parse(lastError);
+                } catch (_e) {
+                    return "";
+                }
+                if (!parsed || Array.isArray(parsed) || typeof parsed !== "object") return "";
+                const token = /^[A-Za-z_][A-Za-z0-9_-]*$/;
+                const parts = [];
+                for (const field of Object.keys(parsed)) {
+                    const codes = parsed[field];
+                    if (!token.test(field) || !Array.isArray(codes) || !codes.length) continue;
+                    if (codes.some((code) => typeof code !== "string" || !token.test(code))) continue;
+                    parts.push(field + " (" + codes.join(", ") + ")");
+                }
+                if (!parts.length) return "";
+                return "Vom Server abgelehnt: " + parts.join("; ");
             },
             cancelEdit() {
                 this._setEditing(null);
@@ -770,7 +834,8 @@
             },
             startEditWorkItem(wi) {
                 this.wiValidationActive = false;
-                this.wiError = "";
+                // Refs #2720: a rejected edit opens with the server's field errors.
+                this.wiError = wi.is_dead ? this._deadFieldErrorText(wi.last_error) : "";
                 this.lastSyncResult = "";
                 this._setEditing(null);
                 this.creating = false;
@@ -850,6 +915,7 @@
                     const record = await window.offlineEdit.markWorkItemModified(wi.pk, window.offlineFormFields.workItemFormData(this.wiValues), {
                         clientPk: this._pk,
                         expectedUpdatedAt: wi.updated_at || "",
+                        canEdit: wi.can_edit === true,
                     });
                     this.lastSyncPk = wi.pk;
                     this._setEditingWorkItem(null);

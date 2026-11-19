@@ -90,11 +90,13 @@ class TestBundleClientFields:
             "age_cluster_display",
             "data_fields",
             "field_metadata",
+            "hidden_read_slugs",
             "is_active",
             # Refs #1529/#1499: Letzter-Kontakt-Spaltenwert fuer die
             # Offline-Personenliste (Max(events__occurred_at), wie ClientListView).
             "last_contact",
         }
+        assert bundle["client"]["hidden_read_slugs"] == []
 
     def test_client_pk_is_stringified_uuid(self, facility, client_identified, staff_user):
         """Mutation ``str(client.pk)`` → ``client.pk`` würde UUID-Objekt liefern."""

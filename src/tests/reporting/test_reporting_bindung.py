@@ -43,6 +43,7 @@ from core.reporting.base import (
     feld_bindungen,
     typ_bindungen,
 )
+from tests._factories import insert_event_past_save
 
 # Synthetische Schluessel fuer die Guard-Tests: die Registry-Isolation arbeitet
 # mit einer **Kopie** der echten Registry (die Strukturtests unten brauchen die
@@ -444,6 +445,8 @@ def universum(db):
                     facility=facility,
                     name=f"Typ {slug}",
                     slug=slug,
+                    # A ban type must carry a minimum contact stage.
+                    **({"min_contact_stage": "identified"} if felder.get("system_type") == "ban" else {}),
                     **felder,
                 )
             )
@@ -486,7 +489,9 @@ class TestStrukturinvarianz:
         from core.models import Event
 
         for typ in universum:
-            Event.objects.create(
+            # A personless ban exists only as a row from before the person rule.
+            create = insert_event_past_save if typ.system_type == DocumentType.SystemType.BAN else Event.objects.create
+            create(
                 facility=typ.facility,
                 document_type=typ,
                 occurred_at="2025-05-05T10:00:00Z",
@@ -843,7 +848,9 @@ class TestBanOverviewBindung:
         DocumentType.objects.create(facility=facility, name="Hausverbot-Notiz", slug="hausverbot", system_type=None)
         assert not DocumentType.objects.filter(TYP_BINDUNG.matching_q()).exists()
 
-        DocumentType.objects.create(facility=facility, name="Hausverbot", system_type="ban")
+        DocumentType.objects.create(
+            facility=facility, name="Hausverbot", system_type="ban", min_contact_stage="identified"
+        )
         assert DocumentType.objects.filter(TYP_BINDUNG.matching_q()).count() == 1
 
     @pytest.mark.django_db
@@ -855,7 +862,9 @@ class TestBanOverviewBindung:
         backend = registry.get_backend("ban-overview")
         assert backend.is_available(facility) is False
 
-        typ = DocumentType.objects.create(facility=facility, name="Hausverbot", system_type="ban")
+        typ = DocumentType.objects.create(
+            facility=facility, name="Hausverbot", system_type="ban", min_contact_stage="identified"
+        )
         assert backend.is_available(facility) is True
 
         typ.is_active = False

@@ -184,7 +184,16 @@ importScripts("/static/js/url-patterns.js");
 // Refs #1493: v62 -> v63 -- the precached crypto.js no longer lets a lock
 // holder wait for the boot idle gate queued behind it; the bump brings the
 // changed module to installed devices.
-const CACHE_NAME = "anlaufstelle-v67";
+// 2026-11-12, Refs #2730: v67 -> v68 -- the worker answers offline native
+// form posts with a redirect to a full page, and sw-register.js no longer
+// reloads after a takeover while a navigation or an HTMX write runs. The
+// shells load sw-register.js from the runtime cache; the new generation drops
+// that copy, so the changed module reaches installed devices offline too.
+// Refs #2870: v68 -> v69 -- precache quick-action assets for installed clients.
+// Refs #2940: v69 -> v70 -- replace cached shells from before the demo analytics split.
+// Refs #1844: v70 -> v71 refreshes the cached detail and create shells.
+// Refs #2845: refresh the precached date input picker for offline forms.
+const CACHE_NAME = "anlaufstelle-v72";
 // Refs #1546: Getrennter Laufzeit-Cache fuer den stale-while-revalidate-Zweig,
 // vom Namen des Precache abgeleitet — so benennt ein CACHE_NAME-Bump
 // automatisch auch den Runtime-Cache neu (alte Generation faellt im activate
@@ -286,6 +295,7 @@ const SHELL_REPAIR_TIMEOUT_MS = 2500;
 const APP_SHELL = [
     ...SHELL_URLS.flatMap(url => ["de", "en"].map(language => `${url}?shell_language=${language}`)),
     "/static/css/styles.css",
+    "/static/css/quick-create.css",
     "/static/icons/icon-192.png",
     "/static/icons/icon-512.png",
     "/static/icons/icon-192.svg",
@@ -383,6 +393,7 @@ const APP_SHELL = [
     // Offline-Kaltstart ohne Renderer/Statusbalken/Koordinator.
     "/static/js/alpine-csp.min.js",
     "/static/js/alpine/base-layout.js",
+    "/static/js/quick-create.js",
     "/static/js/sync-orchestrator.min.js",
     // Refs #1339: Der globale HTMX-Fokus-Handler (htmx:afterSwap) wird von
     // base.html auf jeder Seite geladen — auch von den In-Place-Offline-Shells
@@ -640,6 +651,87 @@ function _flashResponse(text, opts) {
     );
 }
 
+// Refs #2730: a native <form method="post"> sent offline is a navigation. The
+// flash fragment above would replace the whole page with a bare fragment (no
+// navigation, no styles, no sw-register.js, so a waiting worker is never
+// activated there). A navigation is redirected to the page it came from
+// instead (303, a reload does not post again); the notice waits for the
+// document served for that page and is shown there exactly once. HTMX
+// requests and fetch() calls are never navigations and keep the fragment.
+const NAVIGATION_NOTICE_TTL_MS = 30000;
+let pendingNavigationNotice = null;
+
+function _writeAnswer(request, text, opts) {
+    if (request.mode !== "navigate") return _flashResponse(text, opts);
+    let target = new URL("/", self.location.origin).href;
+    try {
+        const referrer = new URL(request.referrer);
+        if (referrer.origin === self.location.origin) {
+            referrer.hash = "";
+            target = referrer.href;
+        }
+    } catch (_e) { /* No usable referrer: the start page. */ }
+    pendingNavigationNotice = {
+        url: target,
+        text: text,
+        tone: opts.tone,
+        expiresAt: Date.now() + NAVIGATION_NOTICE_TTL_MS,
+    };
+    return _withServerPolicy(new Response(null, { status: 303, headers: { Location: target } }));
+}
+
+function _takeNavigationNotice(request) {
+    const notice = pendingNavigationNotice;
+    if (!notice || request.mode !== "navigate") return null;
+    if (Date.now() > notice.expiresAt) {
+        pendingNavigationNotice = null;
+        return null;
+    }
+    const url = new URL(request.url);
+    url.hash = "";
+    if (url.href !== notice.url) return null;
+    pendingNavigationNotice = null;
+    return notice;
+}
+
+function _escapeHtml(text) {
+    return String(text)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+}
+
+// Puts the notice into the flash slot of the server page or offline shell;
+// a document without that slot gets it at the start of its body.
+async function _withNavigationNotice(response, notice) {
+    if (!notice || !response) return response;
+    const contentType = (response.headers.get("Content-Type") || "").toLowerCase();
+    if (!contentType.startsWith("text/html")) return response;
+    const tone =
+        notice.tone === "yellow"
+            ? { box: "bg-yellow-50", text: "text-yellow-800" }
+            : { box: "bg-red-50", text: "text-red-800" };
+    const markup =
+        '<div class="rounded-md ' + tone.box + ' p-4 mb-4" data-testid="offline-navigation-notice">' +
+        '<p class="text-sm ' + tone.text + '">' + _escapeHtml(notice.text) + "</p></div>";
+    let html;
+    try {
+        html = await response.clone().text();
+    } catch (_e) {
+        return response;
+    }
+    const slot = /<div id="flash-messages"[^>]*>/.exec(html) || /<body[^>]*>/.exec(html);
+    const at = slot ? slot.index + slot[0].length : 0;
+    const headers = new Headers(response.headers);
+    headers.delete("Content-Length");
+    return new Response(html.slice(0, at) + markup + html.slice(at), {
+        status: response.status,
+        statusText: response.statusText,
+        headers: headers,
+    });
+}
+
 // Refs #1828: Die Offline-Fallback-Kette fuer Navigationen als geordnete
 // Tabelle — der erste Treffer gewinnt, die Array-Reihenfolge IST die Semantik
 // der frueheren if-Kaskade (u.a. WORKITEM_NEW vor WORKITEM_LIST; die
@@ -841,7 +933,7 @@ self.addEventListener("fetch", (event) => {
         if (isMultipart(request)) {
             event.respondWith(
                 fetch(request.clone()).catch(() =>
-                    _flashResponse(SW_I18N.uploadOffline, {
+                    _writeAnswer(request, SW_I18N.uploadOffline, {
                         tone: "red",
                         status: 503,
                         statusText: "Offline-Upload not supported",
@@ -906,7 +998,8 @@ self.addEventListener("fetch", (event) => {
                         // Persistieren ist gescheitert (NoSessionKey, kein
                         // offlineQueue, IndexedDB-Fehler, Timeout). Roter Banner
                         // statt stummem Datenverlust (#662).
-                        return _flashResponse(
+                        return _writeAnswer(
+                            request,
                             SW_I18N.queuePersistFailed.replace("{reason}", ack.reason),
                             {
                                 tone: "red",
@@ -916,7 +1009,7 @@ self.addEventListener("fetch", (event) => {
                         );
                     }
 
-                    return _flashResponse(SW_I18N.queuedOk, {
+                    return _writeAnswer(request, SW_I18N.queuedOk, {
                         tone: "yellow",
                         status: 200,
                         headers: {
@@ -952,6 +1045,18 @@ self.addEventListener("fetch", (event) => {
     // Einfluss haben. /manifest.json wird aus PWA-Scope-Gruenden wie ein
     // statisches Asset behandelt.
     const requestUrl = new URL(request.url);
+    // Refs #2730, #2750: MFA POSTs are network-only. Keep their redirect documents
+    // in the same browser-owned navigation: taking the GET through respondWith
+    // can strand a valid session's response when the controller changes between
+    // the POST and its redirect, including sudo confirmation before returning
+    // to MFA settings. Neither page has a usable offline equivalent.
+    if (
+        request.mode === "navigate" &&
+        requestUrl.origin === self.location.origin &&
+        (requestUrl.pathname.startsWith("/mfa/") || requestUrl.pathname === "/sudo/")
+    ) {
+        return;
+    }
     const isStaticAsset =
         requestUrl.origin === self.location.origin &&
         (requestUrl.pathname.startsWith("/static/") || requestUrl.pathname === "/manifest.json");
@@ -1049,7 +1154,11 @@ self.addEventListener("fetch", (event) => {
         // 4. Sonst: dedizierte /offline/-Home (Offline-Arbeitsplatz) statt
         //    Browser-Default „Sie sind offline / Chrome-Dino"
         event.respondWith(
-            fetch(request, { signal: AbortSignal.timeout(READ_FETCH_TIMEOUT_MS) }).catch(() => {
+            fetch(request, { signal: AbortSignal.timeout(READ_FETCH_TIMEOUT_MS) }).then((response) => {
+                // Refs #2730: the POST may have timed out into the queue even
+                // though this GET succeeds. Show its notice on either document.
+                return _withNavigationNotice(response, _takeNavigationNotice(request));
+            }, () => {
                 if (request.headers.get("HX-Request") === "true") {
                     // Kompaktes, gestyltes Banner statt der Voll-Shell — der
                     // Text kommt aus dem pro Request server-injizierten SW_I18N
@@ -1078,20 +1187,27 @@ self.addEventListener("fetch", (event) => {
                         )
                     );
                 }
-                for (const route of SHELL_ROUTES) {
-                    if (route.matches(request.url)) {
-                        return _serveShell(route.shell);
-                    }
-                }
-                // Match public shell variants explicitly instead of bypassing
-                // Cookie/Accept-Language Vary with an unrelated language.
-                const pathname = new URL(request.url).pathname;
-                if (SHELL_URLS.includes(pathname)) return _serveShell(pathname);
-                return caches.match(request.url).then(cached => cached || _serveShell(OFFLINE_FALLBACK_URL));
+                // Refs #2730: the notice of an offline form submission that
+                // redirected here is taken now and shown in the served page.
+                const notice = _takeNavigationNotice(request);
+                return _offlineNavigationAnswer(request).then((page) => _withNavigationNotice(page, notice));
             })
         );
     }
 });
+
+function _offlineNavigationAnswer(request) {
+    for (const route of SHELL_ROUTES) {
+        if (route.matches(request.url)) {
+            return _serveShell(route.shell);
+        }
+    }
+    // Match public shell variants explicitly instead of bypassing
+    // Cookie/Accept-Language Vary with an unrelated language.
+    const pathname = new URL(request.url).pathname;
+    if (SHELL_URLS.includes(pathname)) return _serveShell(pathname);
+    return caches.match(request.url).then(cached => cached || _serveShell(OFFLINE_FALLBACK_URL));
+}
 
 // Refs #1351 (M6): Kein Background-Sync-Handler mehr. Replay-Koordination
 // bei Reconnect laeuft seit M6 NICHT ueber den Service Worker, sondern

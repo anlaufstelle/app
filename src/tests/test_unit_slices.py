@@ -2,6 +2,7 @@
 
 import json
 import os
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -132,9 +133,15 @@ def test_real_collection_is_partitioned_exactly_once(tmp_path):
     collection.write_text(result.stdout)
     nodes = [line for line in result.stdout.splitlines() if ".py::" in line]
     expected = {node.split("::")[0] for node in nodes}
+    import yaml
+
+    job = yaml.safe_load((ROOT / ".github/workflows/test.yml").read_text())["jobs"]["test"]
+    indexes = job["strategy"]["matrix"]["slice"]
+    count = len(indexes)
+    assert indexes == list(range(1, count + 1))
     buckets = []
-    for index in range(1, 4):
-        sliced = invoke("--collection", collection, "--index", index)
+    for index in indexes:
+        sliced = invoke("--collection", collection, "--slices", count, "--index", index)
         assert sliced.returncode == 0, sliced.stderr
         buckets.append(sliced.stdout.splitlines())
     assert all(buckets)
@@ -142,6 +149,10 @@ def test_real_collection_is_partitioned_exactly_once(tmp_path):
     assert set().union(*map(set, buckets)) == expected
     assert all(set(left).isdisjoint(right) for i, left in enumerate(buckets) for right in buckets[i + 1 :])
     assert sum(sum(node.split("::")[0] in bucket for node in nodes) for bucket in buckets) == len(nodes)
+    manifest = tmp_path / "manifest.json"
+    manifest.write_text(json.dumps(buckets))
+    validated = invoke("--collection", collection, "--slices", count, "--validate", manifest)
+    assert validated.returncode == 0, validated.stderr
 
 
 def test_combined_coverage_enforces_the_threshold_on_the_union(tmp_path):
@@ -190,3 +201,22 @@ def test_coverage_gate_does_not_assume_an_omitted_status_is_success(tmp_path):
     result = invoke("--coverage-dir", tmp_path)
     assert result.returncode == 2, result.stdout + result.stderr
     assert "did not succeed" in result.stderr
+
+
+def test_workflow_slice_estimates_stay_below_seventy_percent():
+    import yaml
+
+    job = yaml.safe_load((ROOT / ".github/workflows/test.yml").read_text())["jobs"]["test"]
+    count = len(job["strategy"]["matrix"]["slice"])
+    summary = invoke("--slices", count, "--summary")
+    assert summary.returncode == 0, summary.stdout + summary.stderr
+    loads = [float(value) * 60 for value in re.findall(r"([\d.]+) weighted minutes", summary.stdout)]
+    assert len(loads) == count
+    recipe = subprocess.run(
+        ["make", "-n", "test-unit-slice", "INDEX=1"], cwd=ROOT, capture_output=True, text=True, check=True
+    ).stdout
+    assert f"--slices {count} " in recipe
+    workers = int(re.search(r" -n (\d+) ", recipe).group(1))
+    assert workers > 0
+    # File weights include both workers' durations; reserve six minutes beyond ideal parallel time.
+    assert max(loads) / workers + 6 * 60 < job["timeout-minutes"] * 60 * 0.7

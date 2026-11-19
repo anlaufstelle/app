@@ -9,7 +9,7 @@ from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils import timezone
 
-from core.models import Activity, Case, Client, Event, WorkItem
+from core.models import Activity, Case, Client, Event, PersonalListColumns, SavedListFilter, WorkItem
 from core.services.client.export import _gather_cases, _gather_deletion_requests, _gather_events, _gather_legal_holds
 from core.services.dashboard.search import search_clients_and_events
 from core.services.deletion import annotate_deletion_targets
@@ -95,7 +95,7 @@ def test_deletion_target_annotation_is_three_bulk_queries(facility, staff_user, 
     _assert_query_budget(captured, 3)
 
 
-def test_event_feed_uses_one_joined_query(facility, staff_user, client_identified, doc_type_contact):
+def test_event_feed_uses_one_joined_and_one_grouped_query(facility, staff_user, client_identified, doc_type_contact):
     make_event(
         facility=facility,
         client=client_identified,
@@ -108,20 +108,31 @@ def test_event_feed_uses_one_joined_query(facility, staff_user, client_identifie
     with CaptureQueriesContext(connection) as captured:
         build_feed_items(facility, timezone.localdate(), "events", user=staff_user)
 
-    _assert_query_budget(captured, 1)
+    # One additional hourly aggregation is allowed for the feed (#2661).
+    _assert_query_budget(captured, 2)
 
 
-def test_client_list_query_count_is_bounded_per_page(client, facility, staff_user, client_identified):
+@pytest.mark.parametrize("extra_rows", [4, 24])
+def test_client_list_query_count_is_bounded_per_page(client, facility, staff_user, client_identified, extra_rows):
+    # Five rows and one full page (DEFAULT_PAGE_SIZE = 25) must stay within the
+    # same budget: the cost is fixed per request, not per row (27 at both sizes).
     Client.objects.bulk_create(
-        [Client(facility=facility, pseudonym=f"Budget-{index}", created_by=staff_user) for index in range(5)]
+        [Client(facility=facility, pseudonym=f"Budget-{index}", created_by=staff_user) for index in range(extra_rows)]
     )
     client.force_login(staff_user)
 
-    # Auth-/MFA-Middleware, Facility-Kontext, Paginator, Seitenquery und
-    # gebündelte Badge-Queries brauchen derzeit 18 Reads. 20 lässt zwei Queries
-    # Spielraum, aber keine Query je zusätzlicher Person zu.
+    # Fixed reads per request: the session/auth/facility context and MFA checks,
+    # one middleware read after saving the session (key existence and current
+    # auth revision) and the single page-wide read for the ban badges
+    # (active_ban_client_ids). Refs #2857/#2861 add three fixed reads for
+    # the two type catalogs and ban-switch availability. Refs #2904/#2911 add
+    # one read each for personal columns and saved filters, independent of rows.
     with CaptureQueriesContext(connection) as captured:
         response = client.get(reverse("core:client_list"))
 
     assert response.status_code == 200
-    _assert_query_budget(captured, 20)
+    assert len(response.context["clients"]) == extra_rows + 1
+    for model in (PersonalListColumns, SavedListFilter):
+        count = sum(f'FROM "{model._meta.db_table}"' in query["sql"] for query in captured.captured_queries)
+        assert count == 1, model._meta.db_table
+    _assert_query_budget(captured, 27)

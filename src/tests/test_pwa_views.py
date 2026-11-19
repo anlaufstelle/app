@@ -157,7 +157,7 @@ class TestServiceWorkerCachesOfflineFallback:
         body = response.content.decode()
         assert "/offline/" in body, "/offline/ muss im APP_SHELL stehen, sonst greift der Fallback nicht."
         # Refs #1904: v55 drops runtime entries stored with the earlier policy.
-        assert 'CACHE_NAME = "anlaufstelle-v67"' in body, (
+        assert 'CACHE_NAME = "anlaufstelle-v72"' in body, (
             "CACHE_NAME muss bei SW-Struktur-Aenderung gebumpt sein "
             "(#2043: die Kontexthilfe in der precachten Offline-Personenliste "
             "muss Bestandsgeraete per Re-Install + Re-Precache erreichen; "
@@ -383,6 +383,8 @@ class TestServiceWorkerCachesOfflineFallback:
         for asset in (
             "/static/js/alpine-csp.min.js",
             "/static/js/alpine/base-layout.js",
+            "/static/js/quick-create.js",
+            "/static/css/quick-create.css",
             "/static/js/sync-orchestrator.min.js",
         ):
             assert asset in shell_block, (
@@ -754,7 +756,11 @@ class TestPrecachedShellBumpGuard:
     # Refs #2612 #2625 #2626 #2630: v66 -> v67 -- the service worker binds static
     # cache refreshes to its lifetime, the offline shells show read errors of the
     # counters and withdraw the offline promise after a failed registration.
-    _PINNED_CACHE_NAME = "anlaufstelle-v67"
+    # Refs #2730: v67 -> v68 -- the write path of the worker and sw-register.js
+    # (runtime cache of the shells) change; no shell template and no APP_SHELL
+    # entry, so the hash stays unchanged.
+    # Refs #2870: v69 adds the quick-action precache assets.
+    _PINNED_CACHE_NAME = "anlaufstelle-v72"
     # Nachtrag (Slot-Haertung, Integrationsfenster-Review #1838): nur der
     # Ketten-{# #}-Kommentar in offline_base.html wurde nachgezogen — Django-
     # Kommentare erreichen den Draht nie (Praezedenz #1900), daher NUR Hash,
@@ -847,15 +853,27 @@ class TestPrecachedShellBumpGuard:
     # this hash moves.
     # The included sign-in notice (_offline_auth_pending.html) now reports read
     # errors visibly; v67 is still unreleased, so only this hash moves.
-    _PINNED_SHELL_HASH = "e52a5e665a7029b19ec75f4381414d427c3dc6d343a13830639317e3601d7d4b"
+    # The offline conflict list shell gained a hint for a rejected edit (#2720);
+    # v67 is still unreleased, so only this hash moves.
+    # Refs #2744, #2745: preserve the live offline form during cache refreshes.
+    # v68 is still unreleased and covers this template change.
+    # The offline client list mirrors the online list on a phone: cell
+    # wrapper for the remove button and 44 px fields, filters and name link; v68
+    # is still unreleased, so only this hash moves.
+    # Refs #2946: the offline person and task lists get the shared table frame
+    # (wrapper and header classes only); v69 is still unreleased, so only this
+    # hash moves.
+    # Refs #2943: the consent partial also enters the shell source hash. The
+    # mobile menu fix is part of the same unpublished v70 generation.
+    _PINNED_SHELL_HASH = "9262b76b175b8d75c91612c3a9b2968c32a28ccc89bbeb331f0b9b5dcb3ade7b"
     # Refs #1904: SHA-256 over the Content-Security-Policy headers the server
     # delivers with the precached offline home (see _policy_fingerprint). Every
     # precached shell and every runtime entry keeps the policy it was stored
     # with; a policy change reaches existing devices only with a new
     # CACHE_NAME. Pinned together with _PINNED_CACHE_NAME above.
-    # The 503 page's inline style hash changed (link contrast); v67 is still
-    # unreleased, so the fingerprint moves without a further bump.
-    _PINNED_POLICY_FINGERPRINT = "3fc42879106ecca42c59ba5b019c6ca845ef4234fbead3e7219a70152a18180a"
+    # The inline style hash of offline.html changed (quick-exit bar); v67 is
+    # still unreleased, so the fingerprint moves without a further bump.
+    _PINNED_POLICY_FINGERPRINT = "6bf00e5a543d3b6098559ea2c31627680362cbc0af05b4df70009931b0b1c721"
 
     @staticmethod
     def _current_cache_name(sw_src: str) -> str:

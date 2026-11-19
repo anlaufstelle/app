@@ -92,6 +92,9 @@ _FIELD_TEMPLATE_KEYS = frozenset(
         "max_value",
         "is_required",
         "is_encrypted",
+        "show_in_read_views",
+        "is_searchable",
+        "is_filterable",
         "sensitivity",
         "options",
         "help_text",
@@ -159,7 +162,7 @@ _DOCUMENT_TYPE_KEYS = frozenset(
         "conditions",
     }
 )
-_GROUP_KEYS = frozenset({"slug", "name", "sort_order", "is_collapsible"})
+_GROUP_KEYS = frozenset({"slug", "name", "sort_order", "is_collapsible", "start_collapsed"})
 _FIELD_REF_KEYS = frozenset({"template_slug", "group_slug", "sort_order"})
 _CONDITION_KEYS = frozenset({"target", "depends_on", "operator", "value", "group_index"})
 
@@ -226,6 +229,11 @@ class FieldTemplateDef:
     wird geschrieben. Vorher normalisierte der Parser fehlenden Schlüssel und
     explizites ``null`` beide auf ``None``; der Loader konnte die Fälle nicht
     unterscheiden und überschrieb beide Grenzen bei **jedem** Lauf auf NULL.
+
+    ``default_value`` follows the same pattern: :data:`KEY_MISSING` leaves a
+    default maintained in the configuration UI untouched, ``null`` and ``""``
+    clear it deliberately (both normalise to ``""``), a string sets it on every
+    run, also over a default changed in the configuration UI.
     """
 
     slug: str
@@ -235,10 +243,13 @@ class FieldTemplateDef:
     max_value: int | None | _KeyMissing = KEY_MISSING
     is_required: bool = False
     is_encrypted: bool = False
+    show_in_read_views: bool | _KeyMissing = KEY_MISSING
+    is_searchable: bool | _KeyMissing = KEY_MISSING
+    is_filterable: bool | _KeyMissing = KEY_MISSING
     sensitivity: str = ""
     options: tuple[dict[str, Any], ...] = ()
     help_text: str = ""
-    default_value: str = ""
+    default_value: str | _KeyMissing = KEY_MISSING
     report_key: str | None = None
     normalized_report_keys: tuple[tuple[str, str], ...] = ()
 
@@ -255,6 +266,7 @@ class GroupDef:
     name: str
     sort_order: int = 0
     is_collapsible: bool = False
+    start_collapsed: bool | None = None
 
 
 @dataclass(frozen=True)
@@ -388,6 +400,20 @@ def _key_missing_str_value(data: dict[str, Any], key: str, path: str, errors: Er
     """Zeichenkette mit ``KEY_MISSING`` fuer E13-konformen Ruecksync (#1886)."""
     if key not in data:
         return KEY_MISSING
+    return _str_value(data, key, path, errors)
+
+
+def _default_value(data: dict[str, Any], key: str, path: str, errors: Errors) -> str | _KeyMissing:
+    """Default value with tri-state semantics (omitted / ``null`` / string).
+
+    A missing key leaves the existing value untouched (:data:`KEY_MISSING`).
+    ``null`` is the deliberate clear and normalises to an empty string like
+    ``""``; any other non-string is a schema error.
+    """
+    if key not in data:
+        return KEY_MISSING
+    if data[key] is None:
+        return ""
     return _str_value(data, key, path, errors)
 
 
@@ -670,7 +696,7 @@ def _parse_field_template(raw: Any, path: str, errors: Errors) -> FieldTemplateD
     is_encrypted = _bool_value(data, "is_encrypted", path, errors)
     sensitivity = _enum_value(data, "sensitivity", path, errors, _TEMPLATE_SENSITIVITIES, default="")
     help_text = _str_value(data, "help_text", path, errors)
-    default_value = _str_value(data, "default_value", path, errors)
+    default_value = _default_value(data, "default_value", path, errors)
     report_key, normalized_report_keys = _optional_report_key_value(data, "report_key", path, errors)
 
     options = _parse_option_list(data, path, errors, field_type)
@@ -715,6 +741,11 @@ def _parse_field_template(raw: Any, path: str, errors: Errors) -> FieldTemplateD
         max_value=max_value,
         is_required=is_required,
         is_encrypted=is_encrypted,
+        show_in_read_views=_bool_value(data, "show_in_read_views", path, errors)
+        if "show_in_read_views" in data
+        else KEY_MISSING,
+        is_searchable=_bool_value(data, "is_searchable", path, errors) if "is_searchable" in data else KEY_MISSING,
+        is_filterable=_bool_value(data, "is_filterable", path, errors) if "is_filterable" in data else KEY_MISSING,
         sensitivity=sensitivity,
         options=options,
         help_text=help_text,
@@ -733,9 +764,12 @@ def _parse_group(raw: Any, path: str, errors: Errors) -> GroupDef | None:
     name = _required_name(data, "name", path, errors)
     sort_order = _int_value(data, "sort_order", path, errors)
     is_collapsible = _bool_value(data, "is_collapsible", path, errors)
+    start_collapsed = _bool_value(data, "start_collapsed", path, errors) if "start_collapsed" in data else None
     if slug is None:
         return None
-    return GroupDef(slug=slug, name=name, sort_order=sort_order, is_collapsible=is_collapsible)
+    return GroupDef(
+        slug=slug, name=name, sort_order=sort_order, is_collapsible=is_collapsible, start_collapsed=start_collapsed
+    )
 
 
 def _parse_field_ref(raw: Any, path: str, errors: Errors) -> FieldRefDef | None:
@@ -807,6 +841,25 @@ def _parse_document_type(raw: Any, path: str, errors: Errors) -> DocumentTypeDef
             (
                 _join(path, "system_type"),
                 "Ein Systemtyp ist nur für Dokumentationstypen mit entity_type 'event' zulässig.",
+            )
+        )
+
+    # A ban always names a person, so the type must carry a minimum contact
+    # stage. The rule hangs on the system type, not on a single package: it also
+    # keeps a re-applied package from clearing the stage (a missing key and an
+    # explicit ``null`` are both ``None`` here). An invalid value has already
+    # produced its own error at this path.
+    stage_path = _join(path, "min_contact_stage")
+    if (
+        system_type == DocumentType.SystemType.BAN.value
+        and min_contact_stage is None
+        and not any(error_path == stage_path for error_path, _message in errors)
+    ):
+        errors.append(
+            (
+                stage_path,
+                "A type with system_type 'ban' needs a min_contact_stage ('identified' or 'qualified'): "
+                "a ban always names a person.",
             )
         )
 

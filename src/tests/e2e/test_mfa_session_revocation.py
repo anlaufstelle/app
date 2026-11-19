@@ -19,7 +19,6 @@ consumed twice.
 
 import base64
 import re
-import subprocess
 import sys
 import time
 import uuid
@@ -28,8 +27,9 @@ from urllib.parse import urlsplit
 
 import pytest
 from django_otp.oath import TOTP
+from playwright.sync_api import expect
 
-from ._helpers import SEED_PASSWORD
+from ._helpers import SEED_PASSWORD, SHELL_TIMEOUT_SECONDS, next_totp_code, run_child
 from ._helpers import wait_for_active_service_worker as _wait_for_active_service_worker
 
 pytestmark = pytest.mark.e2e
@@ -40,11 +40,11 @@ OLD_SECRET = base64.b32encode(bytes.fromhex(OLD_KEY_HEX)).decode("ascii").rstrip
 
 
 def _shell(e2e_env, code: str) -> str:
-    result = subprocess.run(
+    result = run_child(
         [sys.executable, "src/manage.py", "shell", "--no-imports", "-c", code],
         env=e2e_env,
-        capture_output=True,
-        text=True,
+        check=False,
+        timeout=SHELL_TIMEOUT_SECONDS,
     )
     assert result.returncode == 0, f"shell failed: {result.stderr}"
     return result.stdout
@@ -186,7 +186,11 @@ def _is_signed_out(page, base_url) -> bool:
 
 
 def _is_signed_in(page, base_url) -> bool:
-    page.goto(f"{base_url}/mfa/settings/", wait_until="domcontentloaded")
+    # Refs #2749: browser-initiated goto does not emit Navigation API events.
+    # Navigate from the document so the worker-update guard observes the request
+    # before takeover can reload it, then check the completed response as before.
+    with page.expect_navigation(wait_until="domcontentloaded"):
+        page.evaluate("url => window.location.assign(url)", f"{base_url}/mfa/settings/")
     return urlsplit(page.url).path == "/mfa/settings/"
 
 
@@ -272,7 +276,7 @@ class TestZZSessionRevocationOnFactorChange:
 
             # ... and after a second login of the same account elsewhere.
             context_c, page_c = _new_context(browser)
-            _login_with_totp(page_c, base_url, _totp_code(secret, steps_ahead=1))
+            _login_with_totp(page_c, base_url, next_totp_code(e2e_env, USERNAME, secret))
             assert _is_signed_in(page_c, base_url)
             assert _is_signed_in(page_a, base_url), "A must stay signed in after a second login"
             assert _is_signed_out(page_b, base_url), "B must stay signed out"
@@ -315,8 +319,15 @@ def _capture_task_offline(page, base_url, title: str) -> None:
     page.fill("input[name='title']", title)
     page.click("button.btn-primary[type=submit]")
     page.wait_for_function("() => document.body.innerText.includes('lokal verschlüsselt')", timeout=10000)
+    # The offline submit lands on the full task page again, with the notice and the navigation.
+    assert page.url == f"{base_url}/workitems/new/", page.url
+    expect(page.locator("[data-testid='offline-navigation-notice']")).to_contain_text("lokal verschlüsselt")
+    expect(page.locator("[data-testid='offline-nav']")).to_be_visible()
     assert _raw_queue_count(page) == 1, "the offline task must be queued locally"
-    # Network is back, but no reconnect event: the replay has not run yet.
+    # The full page would replay on the browser's 'online' event. Leave it for a same-origin
+    # document without app scripts while still offline, so the replay has not run yet when the
+    # network is back.
+    page.goto(f"{base_url}/manifest.json", wait_until="domcontentloaded")
     page.context.set_offline(False)
 
 
@@ -347,7 +358,7 @@ class TestZZOfflineClientKeepsUnsentWorkAcrossRevocation:
             assert _workitem_state(e2e_env, title) == "MISSING"
 
             # Signing in again: the work is still there -- transmitted exactly once or still queued.
-            _login_with_totp(page_b, base_url, _totp_code(secret, steps_ahead=1))
+            _login_with_totp(page_b, base_url, next_totp_code(e2e_env, USERNAME, secret))
             page_b.evaluate("async () => { await window.crypto_session.ready(); }")
             page_b.goto(f"{base_url}/", wait_until="domcontentloaded")
             _dispatch_online_and_await_sync(page_b)
@@ -377,7 +388,7 @@ class TestZZOfflineClientKeepsUnsentWorkAcrossRevocation:
             context_a, secret = _revoke_via_device_change(browser, base_url, codes, 2)
             assert _is_signed_out(page_b, base_url)
 
-            _login_with_totp(page_b, base_url, _totp_code(secret, steps_ahead=1))
+            _login_with_totp(page_b, base_url, next_totp_code(e2e_env, USERNAME, secret))
             page_b.evaluate("async () => { await window.crypto_session.ready(); }")
             page_b.goto(f"{base_url}/", wait_until="domcontentloaded")
             sync = _dispatch_online_and_await_sync(page_b)

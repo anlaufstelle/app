@@ -1,7 +1,7 @@
 """Loeschworkflow fuer Faelle — Papierkorb, Frist, Tilgung (Refs #1818, ADR-044).
 
 Spiegelt den Personen-Workflow aus :mod:`core.services.client.main`
-(``request_client_deletion`` … ``anonymize_eligible_soft_deleted_clients``).
+(``create_or_get_client_deletion_request`` … ``anonymize_eligible_soft_deleted_clients``).
 Die Produktentscheide der ADR bestimmen die Abweichungen:
 
 * **P1c** — Vier-Augen nur, wenn die Person auf der Stufe ``QUALIFIED`` steht
@@ -39,6 +39,7 @@ from django.utils.translation import gettext_lazy as _
 from core.models import Activity, AuditLog, Case, Client, DeletionRequest
 from core.retention.legal_holds import case_has_active_hold, exclude_cases_with_active_holds
 from core.services.audit import audit_event
+from core.services.case.state_contract import _raise_if_clients_revoked
 from core.services.dashboard import log_activity
 from core.services.dynamic_protection import lock_dynamic_protection_gate
 
@@ -96,37 +97,16 @@ def pending_deletion_case_ids(facility, cases) -> set:
     )
 
 
-def request_case_deletion(case, user, reason):
-    """Stellt einen Vier-Augen-Loeschantrag fuer einen Fall — nur der Antrag.
-
-    Duenne Huelle um :func:`create_or_get_case_deletion_request` fuer alle
-    Aufrufer, die den Unterschied „neu angelegt" vs. „lief schon" nicht
-    brauchen.
-    """
-    return create_or_get_case_deletion_request(case, user, reason)[0]
-
-
 def create_or_get_case_deletion_request(case, user, reason):
-    """Wie :func:`request_case_deletion`, aber ``(antrag, created)``.
+    """Create a case deletion request or return the pending request and a created flag.
 
-    Refs #2015 (Review): Muster ``create_or_get_client_deletion_request``.
-    Zwischen dem Vorab-Check der View und diesem Aufruf kann ein paralleler
-    Request denselben Antrag anlegen; der Zweite faellt dann in den
-    Idempotenz-Zweig unten und braucht die Idempotenz-Antwort statt einer
-    Erfolgsmeldung fuer etwas, das nie passiert ist.
-
-    Idempotent: laeuft bereits ein PENDING-Antrag, wird dieser zurueckgegeben
-    und **kein** zweites Audit-Event geschrieben (Muster #932) — die
-    ``DELETION_REQUESTED``-Zeile existiert vom ersten Aufruf.
-
-    Refs #2374: Die Einrichtungsgrenze der handelnden Person wird vor jeder
-    Sperre geprueft (fail-closed ohne Einrichtung). Danach sperrt der Dienst
-    Person -> Fall (-> Ereignisse) ueber dieselbe Kette wie Wiederherstellen
-    und Sofort-Tilgung und liest den Zustand an der GESPERRTEN Fallzeile
-    (Muster ``create_or_get_client_deletion_request``): ein Fall, der seit dem
-    Laden in den Papierkorb gelegt oder endgueltig anonymisiert wurde, bekommt
-    keinen Antrag mehr. Eine Einschraenkung nach Art. 18 DSGVO steht dem
-    Antrag bewusst NICHT entgegen — er schreibt nichts am Fall.
+    Refs #2015: concurrent retries must be distinguishable from a new request.
+    Refs #2374: reject a foreign or unscoped actor before taking any lock.
+    Lock person then case (then events), as restoration and immediate erasure
+    do, and recheck the locked case for deletion or anonymisation: the view's
+    instance may be stale. Reuse a pending request without another audit entry.
+    An Article 18 restriction deliberately permits this deletion request,
+    which does not modify the case.
     """
     actor_facility_id = getattr(user, "facility_id", None)
     if actor_facility_id is None or actor_facility_id != case.facility_id:
@@ -213,6 +193,7 @@ def _move_case_to_trash(case, user, **detail):
     callers_case.is_deleted = case.is_deleted
     callers_case.deleted_at = case.deleted_at
     callers_case.deleted_by = case.deleted_by
+    callers_case.search_text = case.search_text
     audit_event(
         AuditLog.Action.CASE_SOFT_DELETED,
         user=user,
@@ -288,6 +269,7 @@ def _lock_person_and_case_then_request(deletion_request):
     Returns the locked request and the person id the lock was taken for.
     """
     facility_id = deletion_request.facility_id
+    lock_dynamic_protection_gate(facility_id)
     target_id = (
         DeletionRequest.objects.for_facility(deletion_request.facility)
         .filter(pk=deletion_request.pk)
@@ -463,6 +445,10 @@ def restore_case(case, user):
         raise ValidationError(_("Der Fall liegt nicht im Papierkorb."))
     if locked.anonymized_at is not None:
         raise ValidationError(_("Der Fall wurde endgültig anonymisiert und kann nicht wiederhergestellt werden."))
+    # The person row is locked by the chain above: a case must not leave the
+    # trash while its person is trashed or revoked (it would vanish from the
+    # case list and the trash alike).
+    _raise_if_clients_revoked([locked.client_id], actor_facility_id)
     locked.restore()
     # Die Instanz des Aufrufers bekommt den frischen Stand der Zeile — auch
     # einen zwischenzeitlich geaenderten Personenbezug.
@@ -635,6 +621,8 @@ def _lock_case_chain(facility_id, case_pk):
     """
     from core.models.event import Event
 
+    lock_dynamic_protection_gate(facility_id)
+
     # Personenbezug ungesperrt vorlesen: die Personenzeile muss VOR der
     # Fallzeile gesperrt werden, ihre pk steht aber nur am Fall.
     client_id = Case.objects.filter(pk=case_pk, facility_id=facility_id).values_list("client_id", flat=True).first()
@@ -709,7 +697,8 @@ def anonymize_eligible_soft_deleted_cases(facility, settings_obj, *, dry_run=Fal
     protected case IDs to the optional set without changing the integer result.
     Already anonymized cases remain excluded to avoid repeated erasure/audits.
     """
-    cutoff = timezone.now() - timedelta(days=settings_obj.client_trash_days)
+    now = timezone.now()
+    cutoff = now - timedelta(days=settings_obj.client_trash_days)
     candidates = Case.objects.for_facility(facility).filter(
         is_deleted=True, deleted_at__lt=cutoff, anonymized_at__isnull=True
     )
@@ -720,14 +709,27 @@ def anonymize_eligible_soft_deleted_cases(facility, settings_obj, *, dry_run=Fal
     if dry_run:
         return qs.count()
 
+    from core.services.system.settings import lock_current_settings
+
     # Recheck on the locked rows: protection may change after selection (Refs #2524).
     count = 0
     for case_pk in list(qs.values_list("pk", flat=True)):
         with transaction.atomic():
             # Refs #2525: serialize each erasure before locking its data rows.
             lock_dynamic_protection_gate(facility.pk)
+            # The trash period in force now decides, not the one the run
+            # started with (Refs #2714): gate, Settings, then person, case and
+            # event rows. A writer that starts afterwards waits for this commit.
+            current_settings = lock_current_settings(facility) or settings_obj
+            current_cutoff = now - timedelta(days=current_settings.client_trash_days)
             locked = _lock_case_chain(facility.pk, case_pk)
-            if locked is None or not locked.is_deleted or locked.anonymized_at is not None:
+            if (
+                locked is None
+                or not locked.is_deleted
+                or locked.anonymized_at is not None
+                or locked.deleted_at is None
+                or locked.deleted_at >= current_cutoff
+            ):
                 continue
             if Client.objects.for_facility(facility).filter(
                 pk=locked.client_id, processing_restricted=True

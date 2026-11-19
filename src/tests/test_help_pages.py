@@ -1,12 +1,16 @@
 """In-App-Hilfe und kontextuelle Orientierung (Refs #2043)."""
 
+import re
+from html import unescape
+
 import pytest
 from django.template.loader import render_to_string
 from django.urls import reverse
 from django.utils.translation import gettext, override
 
 from core import nav
-from core.services.client import request_client_deletion
+from core.services.client import create_or_get_client_deletion_request
+from core.views.help import HELP_PAGES
 
 HELP_SLUGS = (
     "arbeitszentrale",
@@ -24,6 +28,28 @@ HELP_SLUGS = (
 
 @pytest.mark.django_db
 class TestHelpPages:
+    @pytest.mark.parametrize(
+        ("route", "slug", "role"),
+        (
+            ("zeitstrom", "zeitstrom", "staff_user"),
+            ("workitem_inbox", "aufgaben", "staff_user"),
+            ("client_list", "personen", "staff_user"),
+            ("case_list", "faelle", "staff_user"),
+            ("attachment_list", "dateien", "staff_user"),
+            ("config_doctype_list", "verwaltung", "admin_user"),
+            ("account_profile", None, "staff_user"),
+        ),
+    )
+    def test_help_links_point_to_current_area(self, client, request, route, slug, role):
+        client.force_login(request.getfixturevalue(role))
+        response = client.get(reverse(f"core:{route}"))
+        target = reverse("core:help_page", kwargs={"slug": slug}) if slug else reverse("core:help_overview")
+
+        assert response.status_code == 200
+        for testid in ("nav-help", "mobile-nav-help", "footer-help"):
+            link = re.search(rf'<a\b[^>]*data-testid="{testid}"[^>]*>', response.content.decode())
+            assert link and f'href="{target}"' in link[0]
+
     def test_overview_is_login_required(self, client):
         response = client.get(reverse("core:help_overview"))
 
@@ -74,12 +100,48 @@ class TestHelpPages:
         for guidance in (
             "Kontakte-Liste",
             "direkt unter „Zeitstrom“",
-            "Mehr → Kontakte",
+            "Mehr → Ereignisse",
             "Pseudonym und Ereignis-Suchtext",
             "keine Suchvorschläge",
             "keinen Export und keine Massenaktionen",
         ):
             assert guidance in body
+
+    def test_timeline_help_names_current_contact_entry_and_expandable_fields(self, client, staff_user):
+        """Explain the figures-row entry and field expansion through the public help page."""
+        client.force_login(staff_user)
+
+        response = client.get(reverse("core:help_page", kwargs={"slug": "zeitstrom"}))
+
+        assert response.status_code == 200
+        body = response.content.decode()
+        assert "Die Kontaktzahl in der Kennzahlenzeile" in body
+        assert "ohne Strichlisten-Einträge" in body
+        assert "Zeilen lassen sich für rollenberechtigte Feldwerte aufklappen" in body
+        assert "Zum Eintrag" in body
+        assert "Die Liste zeigt keine Feldwerte" not in body
+        assert "Der lokale Kontakte-Link" not in body
+
+    @pytest.mark.parametrize(
+        "guidance",
+        (
+            '"Events" is directly below "Timeline" in the sidebar, or "More → Events" on mobile. '
+            "The contact figure in the key figures row carries over day, document type and shift "
+            "and opens the list without tally entries.",
+            'Expand rows to see field values permitted for your role; "Go to entry" opens the detail view. '
+            "The list offers no export or bulk actions.",
+        ),
+        ids=("contact-entry", "expandable-fields"),
+    )
+    def test_timeline_help_renders_current_contact_guidance_in_english(self, client, staff_user, guidance):
+        """Render both current contact instructions in the selected visit language."""
+        client.force_login(staff_user)
+
+        response = client.get(reverse("core:help_page", kwargs={"slug": "zeitstrom"}), {"lang": "en"})
+
+        assert response.status_code == 200
+        assert response.wsgi_request.LANGUAGE_CODE == "en"
+        assert guidance in unescape(response.content.decode())
 
     def test_help_page_is_login_required(self, client):
         response = client.get(reverse("core:help_page", kwargs={"slug": "personen"}))
@@ -116,7 +178,7 @@ class TestHelpEntryPoints:
     def test_help_is_linked_from_footer_desktop_and_mobile_navigation(self, client, staff_user):
         client.force_login(staff_user)
 
-        body = client.get(reverse("core:client_list")).content.decode()
+        body = client.get(reverse("core:account_profile")).content.decode()
 
         assert 'data-testid="footer-help"' in body
         assert 'data-testid="nav-help"' in body
@@ -160,7 +222,7 @@ class TestContextHelpPlacements:
 
         assert 'data-context-help="four-eyes"' not in body_without_request
 
-        request_client_deletion(client_identified, staff_user, "Widerruf")
+        create_or_get_client_deletion_request(client_identified, staff_user, "Widerruf")[0]
 
         body = client.get(reverse("core:client_detail", kwargs={"pk": client_identified.pk})).content.decode()
 
@@ -202,6 +264,11 @@ class TestHelpNavigationIcon:
         assert nav.HILFE.icon == "help"
         assert "<svg" in help_icon
         assert help_icon != privacy_icon
+
+
+def test_help_navigation_families_do_not_overlap():
+    routes = [route for page in HELP_PAGES.values() for route in nav.item(page.nav_key).family]
+    assert len(routes) == len(set(routes))
 
 
 class TestHelpTranslations:

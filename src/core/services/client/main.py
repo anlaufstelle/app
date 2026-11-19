@@ -75,8 +75,8 @@ def _normalize_document_type_kwarg(data: dict) -> DocumentType | None:
     try:
         document_type = DocumentType.objects.filter(pk=raw_pk).first()
     except (ValidationError, ValueError, TypeError):
-        # Django wirft bei ungueltigen UUID-Strings ValidationError, nicht
-        # ValueError (gleiche Falle wie in ``get_client_or_none``).
+        # Invalid UUID strings raise ValidationError, not ValueError, as in
+        # ``resolve_writable_client``.
         document_type = None
     if document_type is None:
         raise ValidationError(_("Der Dokumentationstyp existiert nicht."))
@@ -390,7 +390,7 @@ def _redact_deletion_requests(event_ids: list) -> None:
 def _redact_client_deletion_request(client) -> None:
     """Redigiere reason des Client-Target-Loeschantrags dieses Klienten (Refs #1091).
 
-    Der Vier-Augen-Antrag aus ``request_client_deletion`` hat
+    Der Vier-Augen-Antrag aus ``create_or_get_client_deletion_request`` hat
     ``target_type="Client"`` und wird vom Event-only-Helper
     ``_redact_deletion_requests`` nicht erfasst. Antrags-Meta
     (status/requested_by/reviewed_by/timestamps) bleibt fuer den
@@ -1079,27 +1079,6 @@ def resolve_writable_client(facility, client_id, *, missing_error):
     return client
 
 
-def get_client_or_none(facility, client_id):
-    """Lookup a client by PK scoped to *facility*.
-
-    Returns None if the client doesn't exist, the ID isn't a valid UUID, or
-    the client belongs to a different facility. Gedacht für View-GET-Handler,
-    die einen vorselektierten Client aus der URL/Query laden wollen, ohne bei
-    fehlendem/ungültigem Parameter eine 404 zu werfen — stattdessen wird das
-    Formular unverändert angezeigt.
-
-    Refs #598.
-    """
-    if not client_id:
-        return None
-    try:
-        return Client.objects.get(pk=client_id, facility=facility)
-    except (Client.DoesNotExist, ValueError, ValidationError):
-        # Django wirft bei ungültigen UUID-Strings ValidationError (nicht
-        # ValueError) — beide Fälle werden als "not found" behandelt.
-        return None
-
-
 def track_client_visit(user, client, facility):
     """Record that a user visited a client detail page.
 
@@ -1203,63 +1182,21 @@ def pending_merge_client_ids(facility, clients) -> set:
     )
 
 
-def request_client_deletion(client, user, reason):
-    """Stellt einen Vier-Augen-Löschantrag für eine Person — nur der Antrag.
-
-    Duenne Huelle um :func:`create_or_get_client_deletion_request` fuer alle
-    Aufrufer, die den Unterschied „neu angelegt" vs. „lief schon" nicht
-    brauchen. Wer ihn braucht (die Views, Refs #2015), ruft direkt die
-    Tupel-Variante.
-    """
-    return create_or_get_client_deletion_request(client, user, reason)[0]
-
-
 @transaction.atomic
 def create_or_get_client_deletion_request(client, user, reason):
-    """Wie :func:`request_client_deletion`, aber ``(antrag, created)``.
+    """Create a person deletion request or return the pending request and a created flag.
 
-    Refs #2015 (Review): Die Unterscheidung ist kein Komfort, sondern die
-    Bedingung dafuer, dass ein paralleler Zweitantrag die richtige Antwort
-    bekommt. Seit dem Zeilenlock (Refs #2017) laeuft der Verlierer eines
-    echten Rennens naemlich gar nicht mehr in den ``IntegrityError``: Er
-    wartet auf der Sperre und bekommt danach hier den bestehenden Antrag
-    **regulaer** zurueck. Ohne Flag meldete die View ihm „Loeschantrag
-    gestellt" — eine Erfolgsmeldung fuer etwas, das nie passiert ist.
-    ``created=False`` traegt dieselbe Aussage wie der ``IntegrityError``:
-    es gibt bereits einen laufenden Antrag.
+    Refs #2015/#2017: lock the person before checking for a pending request,
+    so concurrent submissions return the existing request without duplicate
+    audit entries. This flag lets the view report a retry correctly.
 
-    Idempotent: wenn bereits ein PENDING-Antrag existiert, wird dieser
-    zurückgegeben (analog zu Event-Pfad in services/event.request_deletion).
-    Im Idempotenz-Fall wird KEIN neues Audit-Event geschrieben
-    (Refs #932) — der DELETION_REQUESTED-Eintrag existiert bereits vom
-    ersten Aufruf.
-
-    Aufruf: Fachkraft+ aus dem UI. Genehmigung erfolgt durch Leitung
-    via :func:`approve_client_deletion`.
-
-    Refs #2017: Ein Antrag entsteht nur gegen eine **lebende** Person. Die
-    beiden Ausschluesse spiegeln die Neuvalidierung in
-    :func:`approve_client_deletion`:
-
-    * ``merged_into`` gesetzt — ein Merge-Tombstone ist kein Antragsziel; die
-      leere Huelle liegt bereits im Papierkorb, und die Genehmigung wuerde ihr
-      ``deleted_at`` neu setzen, also die Frist und damit das Undo-Fenster der
-      Zusammenfuehrung still verschieben.
-    * ``is_deleted`` — dasselbe Argument ohne Merge: ein zweiter Weg in
-      denselben Papierkorb, der beim Genehmigen die Frist zurueckdreht.
-
-    Beides wird auf der **frisch gesperrten** Zeile geprueft (Cross-Review),
-    nicht auf der uebergebenen Instanz: zwischen dem Lookup der View
-    und diesem Aufruf kann eine Zusammenfuehrung committen, und der Guard
-    liefe dann auf einem veralteten Objekt ins Leere. Der Lock ist derselbe
-    wie in ``approve_client_deletion``/``_locked_clients`` — Antrag,
-    Genehmigung und Merge serialisieren damit auf derselben Zeile.
-
-    Der View-Filter ``is_deleted=False`` ersetzt diesen Guard nicht: der
-    Service ist die SSoT, und er liest vor dem Rennen.
-
-    Vor der Sperre steht die Einrichtungsgrenze der antragstellenden Person
-    (fail-closed): eine fremde Einrichtung haelt die Personenzeile nicht fest.
+    Refs #2017: check ``merged_into`` and ``is_deleted`` on the freshly locked
+    row, since a merge may commit after the view's lookup. Approving another
+    deletion of a tombstone would reset ``deleted_at`` and silently move the
+    retention deadline and merge undo window. The service guard is required
+    even when the view filters deleted persons. Requests, approvals and merges
+    serialize on the same person row. Check the actor's facility before the
+    lock so a foreign or unscoped actor cannot hold that row.
     """
     actor_facility_id = getattr(user, "facility_id", None)
     if actor_facility_id is None or actor_facility_id != client.facility_id:
@@ -1502,7 +1439,7 @@ def restore_client(client, user):
     if locked.anonymized_at is not None:
         raise ValidationError(_("Diese Person wurde endgültig anonymisiert und kann nicht wiederhergestellt werden."))
     locked.restore()
-    for field in ("is_deleted", "deleted_at", "deleted_by_id"):
+    for field in ("is_deleted", "deleted_at", "deleted_by_id", "search_text"):
         setattr(client, field, getattr(locked, field))
     # Refs #1093: kein Pseudonym ins detail (= target_id-Dublette).
     audit_client_event(
@@ -1701,7 +1638,8 @@ def anonymize_eligible_soft_deleted_clients(facility, settings_obj, *, dry_run=F
 
     Returns: Anzahl anonymisierter Datensätze.
     """
-    cutoff = timezone.now() - timedelta(days=settings_obj.client_trash_days)
+    now = timezone.now()
+    cutoff = now - timedelta(days=settings_obj.client_trash_days)
     qs = exclude_clients_with_active_holds(
         Client.objects.for_facility(facility).filter(
             is_deleted=True, deleted_at__lt=cutoff, anonymized_at__isnull=True
@@ -1726,18 +1664,25 @@ def anonymize_eligible_soft_deleted_clients(facility, settings_obj, *, dry_run=F
     #
     # Die PK-Liste wird vorab materialisiert: der Lauf veraendert genau die
     # Spalte, nach der die Queryset-Bedingung filtert.
+    from core.services.system.settings import lock_current_settings
+
     count = 0
     for client_pk in list(qs.values_list("pk", flat=True)):
         with transaction.atomic():
             lock_dynamic_protection(facility.pk)
+            # The trash period in force now decides, not the one the run
+            # started with (Refs #2714): gate, Settings, then person, case and
+            # event rows. A writer that starts afterwards waits for this commit.
+            current_settings = lock_current_settings(facility) or settings_obj
+            current_cutoff = now - timedelta(days=current_settings.client_trash_days)
             client = (
                 Client.objects.select_for_update()
-                .filter(pk=client_pk, anonymized_at__isnull=True, is_deleted=True)
+                .filter(pk=client_pk, anonymized_at__isnull=True, is_deleted=True, deleted_at__lt=current_cutoff)
                 .first()
             )
             if client is None:
-                # Ein paralleler Lauf war schneller (oder die Person wurde
-                # zwischenzeitlich wiederhergestellt) — nichts zu tun.
+                # A parallel run was faster, the person was restored in the
+                # meantime, or the period in force still covers it.
                 continue
             # Refs #2108 (Sweep-Fund, gleiche Wurzel wie der Sofortpfad): Der
             # Hold-Ausschluss oben lief EINMAL beim Queryset-Bau, vor der

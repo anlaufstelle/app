@@ -1,0 +1,280 @@
+"""One tidy frame for the lists with functions (Refs #2946).
+
+Before the first row stands exactly one toolbar: quick filters, "Filter (n)",
+the loaded filter or view and the "Ansichten" menu. Chips only appear with
+active filters, the selection bar only with selected rows (CSS, input.css),
+headers sort in three steps, and the header field is the list's search.
+"""
+
+from __future__ import annotations
+
+import re
+from urllib.parse import parse_qs, urlsplit
+
+import pytest
+from django.urls import reverse
+
+from core.models import Client
+from core.services.saved_list_filters import make_definition, mutate_saved_filter
+
+LISTS = [
+    ("clients", "client_list", "client"),
+    ("events", "event_list", "event"),
+    ("cases", "case_list", "case"),
+]
+
+
+def page(client, user, route, params=None, **extra):
+    client.force_login(user)
+    response = client.get(reverse("core:" + route), params or {}, **extra)
+    assert response.status_code == 200
+    return response.content.decode()
+
+
+def toolbar(html):
+    """The one toolbar form of the frame."""
+    forms = re.findall(r"<form\b[^>]*data-list-toolbar[^>]*>.*?</form>", html, re.S)
+    assert len(forms) == 1
+    return forms[0]
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("kind,route,entity", LISTS)
+def test_one_toolbar_stands_before_the_rows(client, staff_user, kind, route, entity):
+    html = page(client, staff_user, route)
+    frame = html[html.index("data-list-frame") :]
+    bar = toolbar(html)
+    assert frame.index("data-list-toolbar") < frame.index(f'id="{entity}-table"')
+    assert f'id="{entity}-filter-panel-toggle"' in bar
+    assert 'data-testid="list-views-menu"' in bar
+    # The separate rows of the old layout are gone.
+    assert "list-ordering-form" not in html
+    assert html.count('data-testid="configure-list-columns"') == 1
+    assert "data-list-chips" not in html
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    "route,entity,params",
+    [
+        ("client_list", "client", {"stage": "identified"}),
+        ("case_list", "case", {"status": "open"}),
+        ("event_list", "event", {"mine": "1"}),
+    ],
+)
+def test_chips_follow_the_selection_bar_inside_the_swapped_table(client, staff_user, route, entity, params):
+    html = page(client, staff_user, route, params)
+    table = html[html.index(f'id="{entity}-table"') :]
+    assert "data-list-chips" in table and "data-list-chips" not in toolbar(html)
+    assert table.index("data-list-selbar") < table.index("data-list-chips")
+    # The partial alone carries them too, so an htmx swap keeps them current.
+    partial = page(client, staff_user, route, params, HTTP_HX_REQUEST="true")
+    assert "data-list-chips" in partial and "data-filter-clear-all" in partial
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("kind,route,entity", [*LISTS, ("field_templates", "config_fieldtemplate_list", None)])
+def test_views_menu_bundles_load_save_columns_and_manage(client, facility, admin_user, kind, route, entity):
+    mutate_saved_filter(
+        facility,
+        admin_user,
+        kind,
+        "create",
+        name="Mein Filter",
+        definition=make_definition(kind, {}, facility, admin_user),
+    )
+    html = page(client, admin_user, route)
+    menu = re.search(r'aria-label="Gespeicherte Filter und Ansichten".*?</details>', html, re.S)[0]
+    links = dict(re.findall(r'<a\b[^>]*href="([^"]+)"[^>]*>\s*<span[^>]*>([^<]+)</span>', menu))
+    labels = list(links.values())
+    assert labels == ["Mein Filter", "Filter speichern", "Ansicht speichern", "Spalten anpassen"]
+    assert "Verwalten" in menu
+    # Every entry says what it holds.
+    for line in (
+        "Filter · nur die Bedingungen",
+        "Nur die Bedingungen",
+        "Bedingungen, Spalten und Sortierung",
+        "Ihre Standardspalten für diese Liste",
+    ):
+        assert line in menu
+    by_label = {label: url for url, label in links.items()}
+    assert "/load/" in by_label["Mein Filter"] or "load" in by_label["Mein Filter"]
+    assert "definition_kind=view" in by_label["Ansicht speichern"]
+    assert by_label["Spalten anpassen"].startswith(reverse("core:list_columns", kwargs={"list_kind": kind}))
+
+
+@pytest.mark.django_db
+def test_loaded_filter_shows_its_name_and_offers_saving_only_when_changed(client, facility, staff_user):
+    saved = mutate_saved_filter(
+        facility,
+        staff_user,
+        "clients",
+        "create",
+        name="Nur Pseudonyme",
+        definition=make_definition("clients", {"stage": "identified"}, facility, staff_user),
+    )
+    selection = {"saved": str(saved.pk), "saved_revision": "1"}
+    bar = toolbar(page(client, staff_user, "client_list", {"stage": "identified", **selection}))
+    assert "Nur Pseudonyme" in bar and "geändert" not in bar
+    assert "Änderungen speichern" not in bar
+    bar = toolbar(page(client, staff_user, "client_list", {"stage": "qualified", **selection}))
+    assert "Nur Pseudonyme · geändert" in bar
+    assert "Änderungen speichern" in bar
+
+
+@pytest.mark.django_db
+def test_selection_bar_and_master_checkboxes_follow_the_bulk_rights(
+    client, staff_user, assistant_user, client_identified
+):
+    html = page(client, staff_user, "client_list")
+    bar = re.search(r"<form\b[^>]*data-list-selbar[^>]*>.*?</form>", html, re.S)[0]
+    assert 'action="' + reverse("core:list_bulk_review", kwargs={"list_kind": "clients"}) in bar
+    for text in ("ausgewählt", "Auswahl aufheben", "Auswahl prüfen", "Vor der Ausführung folgt eine Prüfseite."):
+        assert text in bar
+    # One master in the header row, one above the cards of a phone.
+    assert len(re.findall(r"<input\b[^>]*data-list-bulk-master", html)) == 2
+    assert len(re.findall(r"<input\b[^>]*data-list-bulk-item", html)) == 1
+    # Roles stay as they were: the assistant sees the list without selection.
+    html = page(client, assistant_user, "client_list")
+    assert client_identified.pseudonym in html
+    assert "data-list-selbar" not in html
+    assert not re.search(r"<input\b[^>]*data-list-bulk-(master|item)", html)
+
+
+@pytest.mark.django_db
+def test_header_sorts_ascending_descending_then_default(client, staff_user, client_identified):
+    key = "own:base:pseudonym"
+
+    def step(params):
+        html = page(client, staff_user, "client_list", params)
+        header = re.search(r'aria-sort="(\w+)"[^>]*>.*?href="([^"]+)"[^>]*data-testid="list-sort-header"', html, re.S)
+        return header[1], parse_qs(urlsplit(header[2].replace("&amp;", "&")).query)
+
+    assert step({"stage": "identified"}) == ("none", {"stage": ["identified"], "sort": [key]})
+    assert step({"stage": "identified", "sort": key}) == ("ascending", {"stage": ["identified"], "sort": ["-" + key]})
+    assert step({"stage": "identified", "sort": "-" + key}) == ("descending", {"stage": ["identified"]})
+
+
+@pytest.mark.django_db
+def test_phones_get_a_sort_selection_inside_the_toolbar(client, staff_user):
+    bar = toolbar(page(client, staff_user, "client_list", {"sort": "-own:base:pseudonym"}))
+    select = re.search(r"<select\b[^>]*data-list-sort-select[^>]*>.*?</select>", bar, re.S)[0]
+    assert 'name="sort"' in select and "md:hidden" in select
+    assert '<option value="-own:base:pseudonym" selected>' in select
+    assert "Standardreihenfolge" in select
+    # Without JavaScript the selection needs a button of its own.
+    assert re.search(r"<noscript><button[^>]*>Sortieren</button></noscript>", bar)
+
+
+@pytest.mark.django_db
+def test_footer_names_the_range_even_on_a_single_page(client, facility, staff_user):
+    for index in range(3):
+        Client.objects.create(facility=facility, pseudonym=f"Person {index}")
+    html = page(client, staff_user, "client_list")
+    footer = re.search(r'data-testid="list-footer".*?</div>\s*</div>', html, re.S)[0]
+    assert "1–3 von 3 Einträgen" in " ".join(footer.split())
+    assert "Nächste Seite" not in footer
+    assert 'data-testid="list-footer"' not in page(client, staff_user, "client_list", {"q": "niemand"})
+
+
+@pytest.mark.django_db
+def test_frame_carries_loading_and_error_state_hooks(client, staff_user):
+    html = page(client, staff_user, "client_list")
+    loading = re.search(r'<span id="client-table-spinner" class="htmx-indicator[^"]*"[^>]*>.*?</span>', html, re.S)[0]
+    assert "Liste wird aktualisiert" in loading
+    error = re.search(r"<div data-list-error hidden[^>]*>.*?</div>", html, re.S)[0]
+    assert 'role="alert"' in error and "Angezeigt wird der letzte Stand." in error
+    assert "data-list-retry" in error and "Erneut versuchen" in error
+    assert re.search(r'<div id="client-table" data-list-table', html)
+    # The legend is a quiet line below the table, not a row above it.
+    assert html.index('id="client-table"') < html.index('data-testid="contact-stage-legend"')
+
+
+@pytest.mark.django_db
+def test_last_search_term_wins_so_the_noscript_field_can_replace_the_hidden_one(client, facility, staff_user):
+    Client.objects.create(facility=facility, pseudonym="Anna")
+    Client.objects.create(facility=facility, pseudonym="Benno")
+    client.force_login(staff_user)
+    response = client.get(reverse("core:client_list") + "?q=Anna&q=Benno")
+    assert [person.pseudonym for person in response.context["clients"]] == ["Benno"]
+    response = client.get(reverse("core:client_list") + "?q=Anna&q=")
+    assert len(response.context["clients"]) == 2
+
+
+@pytest.mark.django_db
+def test_field_templates_use_the_frame_and_the_header_search(client, admin_user):
+    html = page(client, admin_user, "config_fieldtemplate_list", {"q": "Dauer"})
+    bar = toolbar(html)
+    term = re.search(r'<input id="fieldtemplate-list-query"[^>]*>', bar)[0]
+    assert 'type="hidden"' in term and 'value="Dauer"' in term and 'hx-trigger="list-search"' in term
+    assert 'name="field_type"' in bar and 'name="is_active"' in bar and 'data-testid="list-views-menu"' in bar
+    assert "data-list-search" in html and html.count('role="search"') == 1
+    assert re.search(r'<noscript>.*?id="fieldtemplate-search".*?Filtern.*?</noscript>', bar, re.S)
+
+
+@pytest.mark.django_db
+def test_deletion_requests_show_the_selection_bar_inside_their_frame(client, lead_user, deletion_request):
+    html = page(client, lead_user, "deletion_request_list")
+    frame = html[html.index("data-list-frame") :]
+    assert frame.index("data-list-selbar") < frame.index('data-testid="deletion-request-card"')
+    assert "data-list-bulk-master" in frame and 'data-testid="list-footer"' in frame
+    assert "data-list-toolbar" not in html
+
+
+@pytest.mark.django_db
+def test_manage_page_says_what_each_entry_holds(client, facility, staff_user):
+    mutate_saved_filter(
+        facility,
+        staff_user,
+        "clients",
+        "create",
+        name="Nur Pseudonyme",
+        definition=make_definition("clients", {"stage": "identified"}, facility, staff_user),
+    )
+    client.force_login(staff_user)
+    html = client.get(reverse("core:saved_filter_manage", kwargs={"list_kind": "clients"})).content.decode()
+    assert "Ein Filter speichert nur die Bedingungen." in html
+    assert "Filter · nur die Bedingungen" in html
+    assert 'aria-label="Nur Pseudonyme laden"' in html and 'aria-label="Nur Pseudonyme verwalten"' in html
+
+
+@pytest.mark.django_db
+def test_conflict_shows_the_current_state_and_offers_to_load_it(client, facility, staff_user):
+    saved = mutate_saved_filter(
+        facility,
+        staff_user,
+        "clients",
+        "create",
+        name="Nur Pseudonyme",
+        definition=make_definition("clients", {"stage": "identified"}, facility, staff_user),
+    )
+    client.force_login(staff_user)
+    url = reverse("core:saved_filter_detail", kwargs={"list_kind": "clients", "pk": saved.pk})
+    response = client.post(url, {"name": "Neu", "revision": saved.revision + 5, "operation": "rename"})
+    assert response.status_code == 409
+    html = response.content.decode()
+    alert = re.search(r'<div role="alert"[^>]*data-testid="saved-filter-conflict".*?</div>\s*</div>', html, re.S)[0]
+    assert "Ihre Änderung wurde nicht gespeichert" in alert and "Aktuellen Filter laden" in alert
+    saved.refresh_from_db()
+    assert saved.revision == 1
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("route,entity", [("client_list", "client"), ("case_list", "case"), ("event_list", "event")])
+def test_header_field_is_the_search_of_a_list_page(client, staff_user, route, entity):
+    """One search field: on a list page it filters that list through the hidden
+    term of the toolbar; the dropdown of the global search loads on request."""
+    content = page(client, staff_user, route, {"q": "Lokaler Fall"})
+    term = re.search(rf'<input id="{entity}-list-query"[^>]*>', content)[0]
+    assert 'type="hidden"' in term and 'value="Lokaler Fall"' in term
+    assert "data-list-search-query" in term and 'hx-trigger="list-search"' in term
+    assert f'hx-include="#{entity}-filters"' in term and f'hx-target="#{entity}-table"' in term
+    header = re.search(r'<input type="text" name="q"[^>]*data-testid="global-search-input"', content, re.S)[0]
+    assert "data-list-search" in header and 'hx-trigger="global-search"' in header
+    assert '@compositionend="setQ"' in header
+    assert 'data-testid="global-search-open"' in content
+    assert content.count('role="search"') == 1
+    # Without JavaScript the panel offers the term as a field after the hidden one.
+    fallback = re.search(rf'<noscript>.*?(<input id="{entity}-q"[^>]*>)', content, re.S)[1]
+    assert 'name="q"' in fallback and 'value="Lokaler Fall"' in fallback
+    assert content.index(f'id="{entity}-list-query"') < content.index(f'id="{entity}-q"')

@@ -25,11 +25,13 @@ nur so landet die Query auf der DB des jeweiligen Workers.
 
 import json
 import re
-import subprocess
 import sys
 import uuid
 
 import pytest
+
+from ._helpers import SHELL_TIMEOUT_SECONDS, run_child
+from ._selectors import find_client_link
 
 pytestmark = pytest.mark.e2e
 
@@ -46,11 +48,11 @@ def _shell(e2e_env, code):
     deshalb alles selbst importieren. Nur ``;``-getrennte einfache Statements
     sind erlaubt (kein ``if``/``for``) — Schleifen daher als Comprehension.
     """
-    result = subprocess.run(
+    result = run_child(
         [sys.executable, "src/manage.py", "shell", "--no-imports", "-c", code],
         env=e2e_env,
-        capture_output=True,
-        text=True,
+        check=False,
+        timeout=SHELL_TIMEOUT_SECONDS,
     )
     assert result.returncode == 0, f"shell fehlgeschlagen: {result.stderr}\n{result.stdout}"
     return result.stdout
@@ -226,7 +228,7 @@ class TestImportClientHappyPath:
 
         # Die Personen sind über die reguläre Liste erreichbar, nicht nur in der DB.
         page.goto(f"{base_url}/clients/?q={prefix}-2", wait_until="domcontentloaded")
-        assert page.locator(f"text={prefix}-2").first.is_visible()
+        assert find_client_link(page, f"{prefix}-2").is_visible()
 
 
 class TestImportErrorPath:

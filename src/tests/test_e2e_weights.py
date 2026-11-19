@@ -22,13 +22,21 @@ def run(script, *args):
     )
 
 
-def test_weighted_partition_and_positive_median_fallback(tmp_path):
+def test_weighted_partition_and_calibrated_fallback(tmp_path):
     base = tmp_path / "specs"
     base.mkdir()
     for name in "abcd":
         (base / f"test_{name}.py").write_text("def test_one(): pass\n")
     weights = tmp_path / "weights.json"
-    weights.write_text(json.dumps({"test_a.py": 6, "test_b.py": 2, "_meta": {}}))
+    weights.write_text(
+        json.dumps(
+            {
+                "test_a.py": 6,
+                "test_b.py": 2,
+                "_meta": {"fallback": {"seconds_per_test": 4, "test_counts": {"test_c.py": 1, "test_d.py": 1}}},
+            }
+        )
+    )
     args = ("--base-dir", base, "--weights", weights, "--slices", 2)
     first = run("scripts/e2e_slice.py", *args, "--index", 1)
     assert first.returncode == 0, first.stderr
@@ -40,10 +48,11 @@ def test_weighted_partition_and_positive_median_fallback(tmp_path):
     assert "max/mean: 1.000" in summary.stdout
     assert "unmeasured: 2" in summary.stdout
     assert "test_c.py" in summary.stdout and "test_d.py" in summary.stdout
-    weights.write_text('{"_meta": {}}')
+    # Fully measured legacy files do not need a fallback calibration.
+    weights.write_text(json.dumps({**{f"test_{name}.py": 1 for name in "abcd"}, "_meta": {}}))
     summary = run("scripts/e2e_slice.py", *args, "--summary")
     assert summary.returncode == 0
-    assert "2.00s" in summary.stdout and "unmeasured: 4" in summary.stdout
+    assert "2.00s" in summary.stdout and "unmeasured: 0" in summary.stdout
 
 
 def test_workflow_partition_union_and_weight_coverage():
@@ -152,13 +161,22 @@ def test_slicer_ignores_stale_weights_but_validator_rejects_them(tmp_path):
     for name in "abc":
         (base / f"test_{name}.py").write_text("def test_one(): pass\n")
     weights = tmp_path / "weights.json"
-    weights.write_text(json.dumps({"test_a.py": 6, "test_b.py": 2, "test_deleted.py": 1000, "_meta": {}}))
+    weights.write_text(
+        json.dumps(
+            {
+                "test_a.py": 6,
+                "test_b.py": 2,
+                "test_deleted.py": 1000,
+                "_meta": {"fallback": {"seconds_per_test": 4, "test_counts": {"test_c.py": 1}}},
+            }
+        )
+    )
     args = ("--base-dir", base, "--weights", weights, "--slices", 2)
     summary = run("scripts/e2e_slice.py", *args, "--summary")
     assert summary.returncode == 0, summary.stderr
     assert "stale: 1" in summary.stdout
     assert "unmeasured: 1" in summary.stdout
-    assert "6.00s" in summary.stdout  # The stale weight must not affect the fallback median.
+    assert summary.stdout.count("6.00s") == 2  # The stale weight must not affect calibrated estimates.
     selected = []
     for index in (1, 2):
         result = run("scripts/e2e_slice.py", *args, "--index", index)
@@ -279,6 +297,22 @@ def test_converter_rejects_empty_malformed_and_unknown_csv(tmp_path, content):
     assert not output.exists()
 
 
+@pytest.fixture(scope="module")
+def collected_e2e_nodes():
+    collected = subprocess.run(
+        [sys.executable, "-m", "pytest", "-m", "e2e", "--collect-only", "-q", "-p", "no:cacheprovider"],
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert collected.returncode == 0, collected.stdout + collected.stderr
+    nodes = [line for line in collected.stdout.splitlines() if ".py::" in line]
+    assert nodes
+    assert len(nodes) == len(set(nodes))
+    return nodes
+
+
 def _slice_summary(count):
     result = run("scripts/e2e_slice.py", "--slices", count, "--summary")
     assert result.returncode == 0, result.stderr
@@ -289,15 +323,201 @@ def _slice_summary(count):
     return loads, ratio, unmeasured
 
 
-def test_committed_weights_balance_slices_within_limits():
-    """Every spec is measured, slices are balanced and no job nears its time limit."""
+def test_committed_weights_balance_slices_within_limits(collected_e2e_nodes):
+    """Measured and test-count fallback loads stay balanced within the estimated job budget."""
     job = yaml.safe_load((ROOT / ".github/workflows/e2e.yml").read_text())["jobs"]["test-e2e"]
     count = job["env"]["E2E_SLICES"]
     loads, ratio, unmeasured = _slice_summary(count)
-    assert unmeasured == 0, "Every spec file needs a measured weight; renew scripts/ci/e2e_weights.json"
     assert ratio <= 1.15
-    # Weights estimate test time on the runner; each job also spends setup time (checkout,
-    # dependencies, browser, assets), measured at about six minutes in the workflow comment.
+    data = json.loads(WEIGHTS.read_text())
+    calibration = data["_meta"]["fallback"]
+    counts = calibration["test_counts"]
+    assert len(counts) == unmeasured
+    # At most 2% of specs may lack measurements; their estimates may account for at most
+    # 10% of total test seconds (Stage 2026-11-11 baseline: 2/174 specs and about 8.6%).
+    assert unmeasured / (len(data) - 1 + unmeasured) <= 0.02
+    assert sum(counts.values()) * calibration["seconds_per_test"] / sum(loads) <= 0.10
+    measured_counts = Counter(
+        Path(node.split("::", 1)[0]).relative_to("src/tests/e2e").as_posix() for node in collected_e2e_nodes
+    )
+    measured_counts = {name: count for name, count in measured_counts.items() if name in data}
+    assert measured_counts
+    measured_seconds_per_test = sum(data[name] for name in measured_counts) / sum(measured_counts.values())
+    # Allow the robust per-test median to differ from this aggregate mean, including
+    # fixture costs and collection drift, but reject rates below half the measured baseline.
+    assert calibration["seconds_per_test"] >= 0.5 * measured_seconds_per_test
+    # Reserve six minutes for job setup; measure this estimate in the next Stage runs.
     setup_seconds = 6 * 60
     limit_seconds = job["timeout-minutes"] * 60 * 0.7
     assert max(loads) + setup_seconds <= limit_seconds
+
+
+@pytest.mark.parametrize("corruption", [None, "missing", "duplicate", "unexpected", "slice-count"])
+def test_partition_manifest_validation(tmp_path, corruption):
+    base = tmp_path / "specs"
+    base.mkdir()
+    for name in "abcd":
+        (base / f"test_{name}.py").write_text("def test_one(): pass\n")
+    weights = tmp_path / "weights.json"
+    weights.write_text(json.dumps({**{f"test_{name}.py": 1 for name in "abcd"}, "_meta": {}}))
+    args = ("--base-dir", base, "--weights", weights, "--slices", 2)
+    buckets = [run("scripts/e2e_slice.py", *args, "--index", index).stdout.splitlines() for index in (1, 2)]
+    assert all(buckets)
+    if corruption == "missing":
+        buckets[0].pop()
+    elif corruption == "duplicate":
+        buckets[1].append(buckets[0][0])
+    elif corruption == "unexpected":
+        buckets[0].append(str(base / "test_unknown.py"))
+    elif corruption == "slice-count":
+        buckets.append([])
+    manifest = tmp_path / "manifest.json"
+    manifest.write_text(json.dumps(buckets))
+    result = run("scripts/e2e_slice.py", *args, "--validate", manifest)
+    assert result.stdout == ""
+    if corruption is None:
+        assert result.returncode == 0, result.stderr
+    else:
+        assert result.returncode == 2
+        assert "Invalid partition" in result.stderr
+
+
+def test_workflow_slices_cover_collected_e2e_nodes_exactly_once(tmp_path, collected_e2e_nodes):
+    job = yaml.safe_load((ROOT / ".github/workflows/e2e.yml").read_text())["jobs"]["test-e2e"]
+    count = job["env"]["E2E_SLICES"]
+    assert job["strategy"]["matrix"]["slice"] == list(range(1, count + 1))
+    nodes = collected_e2e_nodes
+    buckets = []
+    selected = []
+    for index in job["strategy"]["matrix"]["slice"]:
+        result = run("scripts/e2e_slice.py", "--slices", count, "--index", index)
+        assert result.returncode == 0, result.stderr
+        bucket = result.stdout.splitlines()
+        assert bucket
+        buckets.append(bucket)
+        selected.extend(node for node in nodes if node.split("::", 1)[0] in bucket)
+    assert Counter(selected) == Counter(nodes)
+    data = json.loads(WEIGHTS.read_text())
+    counts = Counter(Path(node.split("::", 1)[0]).relative_to("src/tests/e2e").as_posix() for node in nodes)
+    assert data["_meta"]["fallback"]["test_counts"] == {
+        name: count for name, count in counts.items() if name not in data
+    }
+    manifest = tmp_path / "manifest.json"
+    manifest.write_text(json.dumps(buckets))
+    validated = run("scripts/e2e_slice.py", "--slices", count, "--validate", manifest)
+    assert validated.returncode == 0, validated.stderr
+
+
+@pytest.mark.parametrize("test_count", [4, 171])
+def test_unmeasured_file_weight_scales_with_collected_test_count(tmp_path, test_count):
+    measured = "test_a11y_followup_browser.py"
+    unmeasured = "test_quick_exit_geometry.py"
+    source = tmp_path / "durations.xml"
+    source.write_text(
+        "<testsuite>"
+        + "".join(
+            f'<testcase file="src/tests/e2e/{measured}" name="test_{index}" time="{seconds}"/>'
+            for index, seconds in enumerate((1, 3, 11))
+        )
+        + "</testsuite>"
+    )
+    collection = tmp_path / "collection.txt"
+    collection.write_text(
+        "\n".join(f"src/tests/e2e/{unmeasured}::test_geometry[case-{i}]" for i in range(test_count)) + "\n"
+    )
+    output = tmp_path / "weights.json"
+    converted = run(
+        "scripts/ci/e2e_weights.py",
+        "--from-junit",
+        source,
+        "--collection",
+        collection,
+        "--scale",
+        "0.5",
+        "--output",
+        output,
+    )
+    assert converted.returncode == 0, converted.stderr
+    data = json.loads(output.read_text())
+    assert data[measured] == 7.5
+    # Each collected parameter ID counts; the median test duration is 3s, scaled to 1.5s.
+    assert data["_meta"]["fallback"] == {
+        "seconds_per_test": 1.5,
+        "test_counts": {unmeasured: test_count},
+    }
+    assert unmeasured not in data  # Estimates must remain distinguishable from measurements.
+    base = tmp_path / "specs"
+    base.mkdir()
+    for name in (measured, unmeasured):
+        (base / name).write_text("def test_one(): pass\n")
+    summary = run("scripts/e2e_slice.py", "--base-dir", base, "--weights", output, "--slices", 1, "--summary")
+    assert summary.returncode == 0, summary.stderr
+    assert f"{7.5 + 1.5 * test_count:.2f}s" in summary.stdout
+    assert "unmeasured: 1" in summary.stdout
+    (base / "test_new.py").write_text("def test_one(): pass\n")
+    missing_count = run("scripts/e2e_slice.py", "--base-dir", base, "--weights", output, "--slices", 1, "--index", 1)
+    assert missing_count.returncode == 2 and missing_count.stdout == ""
+    assert "regenerate weights with --collection" in missing_count.stderr
+    assert "or add collected counts to _meta.fallback.test_counts" in missing_count.stderr
+    assert "seconds_per_test * test_count" in missing_count.stderr
+    # Recovery without JUnit sources keeps the measured weights and calibration rate.
+    data["_meta"]["fallback"]["test_counts"]["test_new.py"] = 7
+    output.write_text(json.dumps(data))
+    recovered = run("scripts/e2e_slice.py", "--base-dir", base, "--weights", output, "--slices", 1, "--summary")
+    assert recovered.returncode == 0, recovered.stderr
+    assert f"{7.5 + 1.5 * (test_count + 7):.2f}s" in recovered.stdout
+    assert "unmeasured: 2" in recovered.stdout
+
+
+@pytest.mark.parametrize("nodes", [[], ["test_one", "test_one"], ["test_absent.py::test_one"]])
+def test_converter_rejects_invalid_fallback_collection(tmp_path, nodes):
+    measured = sorted(BASE.glob("test_*.py"))[0].name
+    source = tmp_path / "durations.xml"
+    source.write_text(f'<testsuite><testcase file="src/tests/e2e/{measured}" time="3"/></testsuite>')
+    collection = tmp_path / "collection.txt"
+    collection.write_text(
+        "\n".join(
+            f"src/tests/e2e/{measured}::{node}" if ".py::" not in node else f"src/tests/e2e/{node}" for node in nodes
+        )
+    )
+    output = tmp_path / "weights.json"
+    result = run("scripts/ci/e2e_weights.py", "--from-junit", source, "--collection", collection, "--output", output)
+    assert result.returncode == 2, result.stderr
+    assert not output.exists()
+
+
+@pytest.mark.parametrize(
+    "fallback",
+    [
+        None,
+        {},
+        {"seconds_per_test": 0, "test_counts": {}},
+        {"seconds_per_test": float("nan"), "test_counts": {}},
+        {"seconds_per_test": 3, "test_counts": {"test_quick_exit_geometry.py": True}},
+        {"seconds_per_test": 3, "test_counts": {"../test_escape.py": 2}},
+        {"seconds_per_test": 3},
+    ],
+)
+def test_invalid_fallback_calibration_fails_without_a_partial_file_list(tmp_path, fallback):
+    weights = tmp_path / "weights.json"
+    weights.write_text(json.dumps({"_meta": {"fallback": fallback}}))
+    validated = run("scripts/ci/e2e_weights.py", "--validate", weights)
+    assert validated.returncode == 2
+    selected = run("scripts/e2e_slice.py", "--weights", weights, "--slices", 1, "--index", 1)
+    assert selected.returncode == 2 and selected.stdout == ""
+
+
+@pytest.mark.parametrize("measured", [False, True])
+def test_missing_fallback_calibration_rejects_unmeasured_files(tmp_path, measured):
+    base = tmp_path / "specs"
+    base.mkdir()
+    for name in ("test_measured.py", "test_unmeasured.py"):
+        (base / name).write_text("def test_one(): pass\n")
+    weights = tmp_path / "weights.json"
+    data = {"_meta": {}}
+    if measured:
+        data["test_measured.py"] = 6
+    weights.write_text(json.dumps(data))
+    for mode in (("--index", 1), ("--summary",)):
+        selected = run("scripts/e2e_slice.py", "--base-dir", base, "--weights", weights, "--slices", 1, *mode)
+        assert selected.returncode == 2 and selected.stdout == ""

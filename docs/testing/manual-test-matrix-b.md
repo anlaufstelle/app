@@ -1291,7 +1291,7 @@
 **Erwartetes Ergebnis:**
 - Schritt 1: SW liefert die pk-lose Aufgabenlisten-Shell **in-place** an `/workitems/` aus (kein Redirect, URL bleibt kanonisch). Gerendert wird `listOfflineWorkItemsAggregated()` — Aufgaben **aller** gültigen mitgenommenen Personen-Bundles **plus** personlose/anonyme Standalone-Aufgaben, klar als „ohne Person"/„Person offline entfernt" markiert; Titel, Status-/Prioritäts-Badges und Fälligkeit spiegeln `inbox_content.html`/`_workitem_row.html`.
 - Schritt 2: SW liefert die pk-lose Zeitstrom-Shell **in-place** an `/` aus. Gerendert wird `listOfflineEventsAggregated()` als chronologische „lokale Chronik" (neueste zuerst) über alle mitgenommenen Personen **plus** anonyme/personlose Einträge (als „Anonym" markiert); deutlicher Hinweis, dass nur die offline verfügbaren Vorgänge gezeigt werden, nicht die vollständige Historie der Einrichtung.
-- Schritt 3: **Online bleibt `/` der echte Zeitstrom-Cockpit** (kein Offline-Shell sichtbar) — der SW-Zweig (`isZeitstromRoot`) greift ausschließlich im `respondWith`-catch (Netzfehler), der Online-Login-Redirect an `/` ist unberührt.
+- Schritt 3: **Online zeigt `/` den Zeitstrom mit Tagesauswahl, Kennzahlenzeile und Feed** (keine Offline-Shell sichtbar) — der SW-Zweig (`isZeitstromRoot`) greift ausschließlich im `respondWith`-catch (Netzfehler), der Online-Login-Redirect an `/` ist unberührt.
 - Schritt 4: `/reports/` hat keine eigene Shell → Fallback auf `/offline/` (ENT-PWA-04) — die statische Seite „Keine lokale Ansicht verfügbar" mit Links zu `/clients/`, `/workitems/`, `/`.
 - Insgesamt: Mit ENT-PWA-04 (Rückbau) + diesem Test ist das Zielbild „Eine Welt" abgedeckt — Personen (`/clients/`), Aufgaben (`/workitems/`) und Zeitstrom (`/`) rendern offline in gewohnter Optik an ihrer kanonischen Adresse; `/offline/` ist reiner technischer Fallback ohne Produktpfad.
 
@@ -1310,7 +1310,7 @@
 
 **Routen:** `/clients/`, `/clients/new/`, `/clients/<uuid>/`, `/clients/<uuid>/edit/`, `/clients/<uuid>/export/json/`, `/clients/<uuid>/export/pdf/`, `/clients/<uuid>/delete/`, `/clients/trash/`, `/clients/<uuid>/restore/`, `/clients/<uuid>/anonymize/`, `/partials/clients/autocomplete/`  
 **Views:** `src/core/views/clients.py` (`ClientListView`, `ClientCreateView`, `ClientDetailView`, `ClientUpdateView`, `ClientAutocompleteView`, `ClientDataExportJSONView`, `ClientDataExportPDFView`) + `src/core/views/client_deletion.py` (`ClientDeleteRequestView`, `ClientTrashView`, `ClientRestoreView`, `ClientAnonymizeView`)  
-**Services:** `src/core/services/client/main.py` (`create_client`, `update_client`, `request_client_deletion`, `restore_client`, `track_client_visit`, `get_pending_deletion_request`, `pending_deletion_client_ids`, `anonymize_client_now`)  
+**Services:** `src/core/services/client/main.py` (`create_client`, `update_client`, `create_or_get_client_deletion_request`, `restore_client`, `track_client_visit`, `get_pending_deletion_request`, `pending_deletion_client_ids`, `anonymize_client_now`)  
 **E2E-Coverage:** `test_clients_search.py`, `test_client_edit.py`, `test_client_deletion_workflow.py`, `test_client_deletion_status.py`, `test_client_autocomplete_recency.py`, `test_client_export.py`, `test_min_contact_stage_anonymous.py`, `test_contact_stage.py`, `test_fuzzy_search.py`  
 **Spezial-Setup:** Cross-Facility-Tests benötigen `.venv/bin/python src/manage.py seed --flush --scale medium` und 2 parallele Browser-Profile (`admin` in Facility 1, `admin_1` in Facility 2). DSGVO-Exporte erfordern Sudo-Re-Auth (Refs #683).
 
@@ -2938,23 +2938,23 @@
 
 **Schritte:**
 1. Über „Kontakte“ am Zeitstrom `/events/` öffnen.
-2. Zeitraum „Von“/„Bis“ setzen und „Filtern“ wählen.
-3. Zusätzlich einen Dokumentationstyp wählen und „Filtern“ wählen.
-4. Typ auf „Alle“ zurück, „Erfasst von“ eine Kollegin wählen, filtern.
-5. „Erfasst von“ auf „Alle“, „Nur meine“ ankreuzen, filtern.
+2. „Zeitraum“ öffnen und „Von“/„Bis“ setzen; jedes Datumsfeld mit Tab verlassen, damit die Änderung sofort filtert.
+3. Im offenen Filterpanel zusätzlich einen Dokumentationstyp wählen; die Auswahl filtert sofort.
+4. Typ auf „Alle Typen“ zurücksetzen und unter „Erfasst von“ eine Kollegin wählen; jede Änderung filtert sofort.
+5. „Erfasst von“ auf „Alle Erfassenden“ zurücksetzen und „Nur meine“ ankreuzen; jede Änderung filtert sofort.
 6. Die Adresszeile in einen neuen Tab derselben Sitzung kopieren.
 7. Im ersten Tab mehrfach die Zurück-Taste, danach die Vorwärts-Taste des Browsers drücken.
 8. Auf Seite 2 blättern (Pfeil „Nächste Seite“).
 
 **Erwartetes Ergebnis:**
-- Jeder Filterlauf tauscht nur die Ergebnistabelle (`#event-table`), die Adresszeile trägt den Filterzustand (`date_from`, `date_to`, `doc_type`, `created_by`, `mine`).
+- Jeder Filterlauf aktualisiert die Ergebniszeilen (`#event-table`), die Ergebniszahl und das Filterformular; die Adresszeile trägt den Filterzustand (`date_from`, `date_to`, `doc_type`, `created_by`, `mine`).
 - Die Kopie der Adresse zeigt dieselben Zeilen und dieselben Formularwerte.
 - Zurück/Vorwärts zeigen je Schritt Zeilen **und** Formularwerte des jeweiligen Zustands (nie Ergebnisse des einen und Auswahl eines anderen Zustands).
 - Die Paginierung behält alle Filter in der Adresse; Sortierung absteigend nach Zeitpunkt, 25 Zeilen je Seite.
-- Der Tastaturfokus bleibt nach „Filtern“ auf der Schaltfläche.
+- Das Filterpanel bleibt bei Änderungen offen; der Tastaturfokus bleibt im bedienten Feld beziehungsweise nach Tab im nächsten Feld. „Filtern“ erscheint als Absenden-Schaltfläche nur ohne HTMX.
 
 **DSGVO/Security-Note:**
-- Die Liste zeigt nur Metadaten (Zeitpunkt, Typ, Person, Fall, erfasst von), keine Feldwerte; Listenaufrufe erzeugen keinen Audit-Eintrag.
+- Die Liste zeigt rollenberechtigte Inhalte wie der Zeitstrom; Zeilen lassen sich zu Feldwerten aufklappen, „Zum Eintrag“ öffnet die Detailansicht. Listenaufrufe erzeugen keinen Audit-Eintrag.
 
 **Status:** ☐ Offen
 
@@ -3813,7 +3813,7 @@
 
 **Routen:** `/deletion-requests/`, `/deletion-requests/<uuid>/review/`, `/deletion-requests/<uuid>/withdraw/`  
 **Views:** `src/core/views/event_deletion.py` (`DeletionRequestListView`, `DeletionRequestReviewView`), `src/core/views/client_deletion.py` (Verzweigung über `target_type`)  
-**Services:** `src/core/services/events/deletion.py` (`request_deletion`, `approve_deletion`, `reject_deletion`), `src/core/services/client/main.py` (`approve_client_deletion`, `reject_client_deletion`), `src/core/services/events/crud.py` (`soft_delete_event`)  
+**Services:** `src/core/services/events/deletion.py` (`create_or_get_event_deletion_request`, `approve_deletion`, `reject_deletion`), `src/core/services/client/main.py` (`approve_client_deletion`, `reject_client_deletion`), `src/core/services/events/crud.py` (`soft_delete_event`)  
 **E2E-Coverage:** `test_workitems_deletion.py`, `test_client_deletion_workflow.py`, `test_client_deletion_status.py`  
 **Spezial-Setup:** Vier-Augen-Test braucht 2 separate Sessions (Antragsteller + Reviewer). DeletionRequest existiert pro `target_type` (Event vs. Client).
 
@@ -3833,7 +3833,7 @@
 3. Bestätigen.
 
 **Erwartetes Ergebnis:**
-- `EventDeleteView.post`: `event.client.contact_stage == QUALIFIED` → kein Direct-Delete, sondern `request_deletion(event, user, reason)` legt `DeletionRequest` (status=PENDING) an.
+- `EventDeleteView.post`: `event.client.contact_stage == QUALIFIED` → kein Direct-Delete, sondern `create_or_get_event_deletion_request(event, user, reason)` legt `DeletionRequest` (status=PENDING) an.
 - Flash: „Löschantrag wurde gestellt und muss von einer Leitung genehmigt werden."
 - Redirect → `/`.
 - Event bleibt sichtbar (kein Soft-Delete).
@@ -4785,7 +4785,7 @@
 |---------|-------|---------|--------|-----|
 | Statistik | leitung | C | ⚪ | `test_statistics_dashboard.py` |
 
-**Voraussetzung:** Seed mit `.venv/bin/python src/manage.py seed --flush --scale large` (10.000 Ereignisse je Einrichtung, 50.000 insgesamt).
+**Voraussetzung:** Seed mit `.venv/bin/python src/manage.py seed --flush --scale large` (10.000 Ereignisse je Einrichtung, 50.000 insgesamt, dazu 500 Strichlisten-Ereignisse je Einrichtung).
 
 **Vorbereitung:**
 - Browser-DevTools mit Performance-Tab.
@@ -6413,8 +6413,8 @@
 
 > **Prüfbereich (#918, Zielumfang #2669).** Die Liste prüft ausschließlich sichtbare, nicht leere, unverschlüsselte Ereignis-Freitexte. Titel/Pseudonyme und dynamische Felder von Personen, Fällen, Episoden und Aufgaben gehören nicht zur Liste. Vorgesehene manuelle Stichproben:
 >
-> - `ENT-PRIV-01` — Freitext-Review listet Ereignis-Freitexte und lokale Musterhinweise; entfernte statische Zielparameter liefern 404
-> - `ENT-PRIV-02` — Review respektiert Rollen-Sichtbarkeit (kein neuer Leak)
+> - `ENT-PRIV-01` — Einstieg über Datenschutz → Freitext-Review (als Leitung): Review listet Ereignis-Freitexte und lokale Musterhinweise; entfernte statische Zielparameter liefern 404
+> - `ENT-PRIV-02` — Review respektiert Rollen-Sichtbarkeit (kein neuer Leak); Assistenz/Fachkraft ⇒ 403 und kein Reiter im Bereich Datenschutz; Systemadministration ⇒ 403
 > - `ENT-PRIV-03` — Review-Aktion wird auditiert
 
 ---

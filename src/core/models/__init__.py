@@ -18,10 +18,12 @@ from .mfa import EncryptedTOTPDevice
 from .offline_revocation import OfflineClientRevocation
 from .organization import Facility, Organization
 from .outcome import Milestone, OutcomeGoal
+from .personal_list_columns import PersonalListColumns
 from .quick_template import QuickTemplate
 from .recent_client_visit import RecentClientVisit
 from .rectification import RectificationRequest
 from .retention import LegalHold, RetentionProposal
+from .saved_list_filter import SavedListFilter
 from .settings import Settings
 from .shift_handover_note import ShiftHandoverNote
 from .statistics_snapshot import StatisticsSnapshot
@@ -52,12 +54,14 @@ __all__ = [
     "OfflineClientRevocation",
     "Organization",
     "OutcomeGoal",
+    "PersonalListColumns",
     "QuickTemplate",
     "RecentClientVisit",
     "RectificationRequest",
     "Facility",
     "LegalHold",
     "RetentionProposal",
+    "SavedListFilter",
     "Settings",
     "ShiftHandoverNote",
     "StatisticsSnapshot",

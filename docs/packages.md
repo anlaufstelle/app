@@ -172,7 +172,7 @@ Pflicht sind nur **Identität** und Werte ohne sinnvollen Modell-Default. Alles 
 | `sensitivity` | `""`, `normal`, `elevated`, `high` | `""` | `""` = erbt vom Dokumentationstyp; `high` erfordert `is_encrypted: true` |
 | `options` | Liste | *(leer)* | Nur bei `select`/`multi_select`. **Weglassen leert die Liste** |
 | `help_text` | String | `""` | |
-| `default_value` | String | `""` | Wird bei jedem Lauf aus dem Paket geschrieben |
+| `default_value` | String (bei Zahlenfeldern in Anführungszeichen, z. B. `"15"`), `null` oder Schlüssel weglassen | *(nicht anfassen)* | Vorbelegung im Formular **bei neuen Einträgen** (ein vorhandenes Ereignis ohne gespeicherten Wert bleibt beim Bearbeiten leer; die Detailformulare für Person, Fall, Episode und Aufgabe belegen beim Bearbeiten weiterhin vor, die mitgelieferten Pakete tragen dort aber keine Zahlen-Defaults). **Tri-State** wie `min_value`/`max_value`, siehe Hinweis unter der Tabelle; ein Wert **setzt bei jedem Lauf** und überschreibt auch einen in der Oberfläche geänderten Default. Bei Zahlenfeldern muss der Wert eine ganze Zahl innerhalb der Grenzen sein |
 | `report_key` | Schlüssel (`a-z`, `0-9`, `_`) oder `null` | `null` | Berichtszuordnung der Feldvorlage (#1849). **Nicht** gegen eine Werteliste geprüft — s. Hinweis unter der Typ-Tabelle. `null`/weglassen = keine Angabe (Bestand bleibt unangetastet) |
 
 `options[]`-Einträge: `slug` (Pflicht, Slug-Format, eindeutig je Vorlage), `label` (Pflicht, nicht leer), `is_active` (Bool, Default `true`).
@@ -180,8 +180,12 @@ Pflicht sind nur **Identität** und Werte ohne sinnvollen Modell-Default. Alles 
 > **Zahlenbereichsgrenzen `min_value`/`max_value` als Tri-State (#1934):** Fehlt der Schlüssel, bleibt eine bestehende Grenze **unangetastet** — dasselbe Muster wie `tally_enabled`. Ein explizites `null` löscht die Grenze bewusst, ein Zahlenwert setzt sie. Eine Neuanlage ohne Schlüssel nutzt den Modell-Default `null` (keine Grenze).
 >
 > **Vorher/Nachher — ein echter Semantikwechsel, kein Bugfix an undokumentiertem Verhalten:** Bis zu dieser Änderung führte die Rücksync-Tabelle unten `min_value`/`max_value` ausdrücklich als „wird zurückgesetzt": Ein erneuter Lauf zog eine weggelassene Grenze **absichtlich** auf `NULL` zurück, auch eine über die Konfigurationsoberfläche gepflegte. Das war zugesichertes, dokumentiertes Verhalten. Die neue Regel gilt trotzdem **sofort** für jedes bestehende v1-Paket, ohne `schema_version`-Sprung, weil der Effekt nachweislich nur in eine Richtung wirkt: Die neue Semantik löscht in **keinem** Fall mehr, als die alte gelöscht hätte — Weglassen löscht jetzt nie, wo es vorher immer löschte; ein explizites `null` löscht in beiden Fassungen unverändert. Wer die alte „bei jedem Lauf zurücksetzen"-Wirkung an einem Feld ausdrücklich weiter will, trägt `min_value: null`/`max_value: null` ein. `default.yaml` selbst zeigt den Praxis-Impact: `dauer`, `ausgabe` und `rueckgabe` führen mindestens eine der beiden Grenzen nicht mit — jeder Reseed einer bestehenden Einrichtung hätte dort eine per Konfigurationsoberfläche gesetzte Grenze bisher stillschweigend gelöscht.
+
+> **`default_value` als Tri-State — derselbe Semantikwechsel, aus demselben Grund:** Bis zu dieser Änderung schrieb jeder Lauf den Wert des Pakets, bei fehlendem Schlüssel also den Modell-Default `""`, über einen in der Konfigurationsoberfläche gepflegten Default. Jetzt lässt Weglassen den Bestand unangetastet, `null` oder `""` löscht, ein Wert setzt — **auch gegen einen in der Oberfläche geänderten Default**. Das gilt sofort für jedes bestehende v1-Paket, ohne `schema_version`-Sprung, weil die Wirkung einseitig schützend ist: Weglassen löscht nie mehr, wo es vorher immer löschte. Ein explizites `null` ist neu zulässig und löscht bewusst (der Parser lehnte es für diesen Schlüssel bisher als Schemafehler ab). Die mitgelieferten Pakete führen jetzt Defaults für ihre Zahlenfelder (`dauer` = 15, `ausgabe`, `rueckgabe` und `teilnehmende` = 1); jeder liegt innerhalb der Grenzen seines Felds. **Folge:** Bestehende Einrichtungen erhalten die Defaults erst mit einem erneuten `load_package`-Lauf (es gibt keine Migration dafür). Ein erneutes Anwenden eines mitgelieferten Pakets setzt einen davon abweichenden Default (z. B. `dauer` = 30) auf den Paketwert zurück; `--dry-run` führt das als `aktualisiert` auf. Das passiert nur bei einem ausdrücklichen `load_package`-Lauf: Die Ersteinrichtung und `setup_facility` lassen eine Einrichtung mit vorhandenem Katalog unangetastet. Einen Schalter, der einzelne Felder vom Rücksync ausnimmt, gibt es nicht. Wer einen eigenen Default dauerhaft behalten will, wendet das Paket nicht erneut an oder lässt in einer eigenen Paketdatei (`load_package --file`) den Schlüssel `default_value` dieses Felds weg.
 >
-> **Betreiber-Sichtbarkeit ohne Dauerwarnung:** Weglassen ist für die meisten Zahlenfelder der Normalfall (die meisten Vorlagen verwalten gar keine Grenze) — eine Warnung bei jedem fehlenden Schlüssel würde jeden gewöhnlichen Lauf zuspammen. Der Report listet stattdessen einen eigenen, bei jedem Lauf frisch berechneten Abschnitt „**Unangetastete Bestandsgrenzen**", aber **nur**, wenn dadurch tatsächlich ein vorhandener Wert erhalten bleibt. Er unterscheidet damit „unverändert, weil der Schlüssel fehlt (Bestand bleibt: `min_value=5`)" von „unverändert, weil Paket- und Bestandswert gleich sind" (Letzteres bleibt ein normaler `unverändert`-Eintrag ohne eigene Zeile) — ohne dafür eine Warnung zu erzeugen. Der Abschnitt erscheint gleichermaßen im Echtlauf und im `--dry-run`.
+> **Default außerhalb der Grenzen ist ein Fehler, nie ein stiller Zustand:** Der Lauf prüft den wirksamen Zahlen-Default gegen die wirksamen Grenzen — also gegen die Paketgrenzen **und** gegen eine in der Einrichtung gepflegte Grenze, die das Paket nicht führt. Liegt der Default außerhalb, bricht der Lauf mit einer Meldung zur Feldvorlage ab (Alles-oder-nichts, auch im `--dry-run`). Auflösung: die Grenze in der Einrichtung anpassen oder den Default im Paket ändern.
+>
+> **Betreiber-Sichtbarkeit ohne Dauerwarnung:** Weglassen ist für die meisten Zahlenfelder der Normalfall (die meisten Vorlagen verwalten gar keine Grenze) — eine Warnung bei jedem fehlenden Schlüssel würde jeden gewöhnlichen Lauf zuspammen. Der Report listet stattdessen einen eigenen, bei jedem Lauf frisch berechneten Abschnitt „**Unangetastete Bestandswerte**", aber **nur**, wenn dadurch tatsächlich ein vorhandener Wert erhalten bleibt. Er unterscheidet damit „unverändert, weil der Schlüssel fehlt (Bestand bleibt: `min_value=5` bzw. `default_value='30'`)" von „unverändert, weil Paket- und Bestandswert gleich sind" (Letzteres bleibt ein normaler `unverändert`-Eintrag ohne eigene Zeile) — ohne dafür eine Warnung zu erzeugen. Der Abschnitt erscheint gleichermaßen im Echtlauf und im `--dry-run`.
 >
 > **Bereichsverschärfung ohne stillen Datenumbau (#1914):** `min_value` und `max_value` gelten für künftige Schreibvorgänge; eine Migration oder ein Paketlauf verändert keine bereits gespeicherten `data_json`-Werte. Vor dem Setzen oder Verschärfen einer Grenze daher mit der Admin-DB-Rolle `python src/manage.py inventory_number_ranges --facility <UUID-oder-Name>` ausführen. Das Inventar nennt nur Entitätsart, Dokumentationstyp, Feld-Slug und Anzahl — nie gespeicherte Werte — und schreibt nichts.
 
@@ -201,9 +205,9 @@ Pflicht sind nur **Identität** und Werte ohne sinnvollen Modell-Default. Alles 
 | `tally_enabled` | Bool oder Schlüssel weglassen | *(nicht anfassen)* | Explizites Opt-in für die Strichliste. `true`/`false` wird geschrieben; fehlt der Schlüssel, bleibt ein bestehender Konfigurationswert erhalten, bei einem neuen Typ gilt der Modell-Default `false` |
 | `system_type` | `ban`, `crisis` oder `null` | `null` | Nur bei `entity_type: event`. **Unveränderlich**, Ausnahme `null → Wert`. Nur die beiden Werte mit App-Wirkung (#1850) |
 | `sensitivity` | `normal`, `elevated`, `high` | `normal` | steuert Rollen-Sichtbarkeit |
-| `min_contact_stage` | `identified`, `qualified` oder `null` | `null` | Mindest-Kontaktstufe der Person — **wirkt nur bei `entity_type: event`** |
+| `min_contact_stage` | `identified`, `qualified` oder `null` | `null` | Mindest-Kontaktstufe der Person — **wirkt nur bei `entity_type: event`**. **Pflicht bei `system_type: ban`:** Fehlt die Stufe oder steht dort `null`, lehnt das Schema das Paket mit einem Fehler am Pfad `min_contact_stage` ab, denn ein Hausverbot nennt immer eine Person |
 | `report_key` | Schlüssel (`a-z`, `0-9`, `_`) oder `null` | `null` | Berichtszuordnung des Typs (#1849). **Unveränderlich**, Ausnahme `null → Wert`; `null`/weglassen = keine Angabe |
-| `icon`, `color` | String | `""` | |
+| `icon`, `color` | String | `""` | Optionale Metadaten für Pakete und Exporte, derzeit ohne sichtbare Wirkung in der Anwendung |
 | `sort_order` | Int | `0` | Position des Typs in der Typ-Auswahl |
 | `groups` | Liste | *(leer)* | additiv — siehe unten |
 | `field_refs` | Liste | *(leer)* | additiv — siehe unten |
@@ -231,7 +235,7 @@ Pflicht sind nur **Identität** und Werte ohne sinnvollen Modell-Default. Alles 
 
 | Abschnitt | Schlüssel | Anmerkung |
 |---|---|---|
-| `groups[]` | `slug` (Pflicht), `name` (Pflicht), `sort_order` (Int, `0`), `is_collapsible` (Bool, `false`) | Slug eindeutig **je Dokumentationstyp** |
+| `groups[]` | `slug` (Pflicht), `name` (Pflicht), `sort_order` (Int, `0`), `is_collapsible` (Bool, `false`), `start_collapsed` (optionaler Bool) | Slug eindeutig **je Dokumentationstyp**. `start_collapsed: true` startet einklappbare Gruppen geschlossen. Fehlt der Schlüssel, behalten vorhandene Gruppen ihre Einstellung und neue Gruppen starten offen. |
 | `field_refs[]` | `template_slug` (Pflicht), `group_slug` (Slug oder weglassen), `sort_order` (Int, `0`) | `template_slug` muss unter `field_templates` stehen, `group_slug` unter `groups` **desselben Typs**; jede Vorlage höchstens einmal je Typ |
 | `conditions[]` | `target` (Pflicht), `depends_on` (Pflicht), `operator` (Pflicht), `value` (JSON-typisiert, Default `null`), `group_index` (Int ≥ 0, `0`) | `target`/`depends_on` sind **Feldvorlagen-Slugs** und müssen in den `field_refs` desselben Typs stehen; `target != depends_on` |
 
@@ -277,12 +281,20 @@ Der Loader ist ein Upsert über den Slug mit Diff: nur bei echter Abweichung wir
 
 ### Was der Loader anfasst — und was nicht
 
+Der Dokumentationstyp „Notiz“ bleibt in den mitgelieferten Paketen für die
+Kontaktdokumentation mit Freitext verfügbar. Neue Einrichtungen starten ohne
+Notiz-Kachel in der Strichliste. Beim erneuten Import bleibt die vorhandene
+Einstellung für die Kachel erhalten. Wer sie ändern möchte, kann das unter
+Verwaltung → Dokumentationstypen → Notiz tun.
+
 | Angabe im Paket | Wirkung |
 |---|---|
 | Wert steht drin | wird geschrieben (auch wenn er per UI geändert wurde — **Rücksync**) |
-| Einzelwert-Schlüssel fehlt (z. B. `icon`, `help_text`, `options`, `default_value`) | Der **Modell-Default** wird geschrieben; das ist **nicht** „unangetastet lassen" |
+| Einzelwert-Schlüssel fehlt (z. B. `icon`, `help_text`, `options`) | Der **Modell-Default** wird geschrieben; das ist **nicht** „unangetastet lassen" |
 | `tally_enabled` fehlt | Ausnahme: Am bestehenden Typ bleibt ein in der Konfigurationsoberfläche gepflegter Wert **unangetastet**; beim Anlegen gilt der Modell-Default `false` |
 | `min_value`/`max_value` fehlen (#1934) | Ausnahme, je Grenze einzeln: An der bestehenden Vorlage bleibt eine gepflegte Grenze **unangetastet**; `null` löscht sie bewusst; beim Anlegen gilt der Modell-Default `null` (keine Grenze) |
+| `default_value` mit Wert | Wird geschrieben — auch wenn der Default per Oberfläche geändert wurde (**Rücksync**); `--dry-run` zeigt es als `aktualisiert` |
+| `default_value` fehlt | Ausnahme: An der bestehenden Vorlage bleibt ein in der Konfigurationsoberfläche gepflegter Default **unangetastet**; `null` (oder `""`) löscht ihn bewusst; beim Anlegen gilt der Modell-Default `""` (keine Vorbelegung). Der Report führt den erhaltenen Wert unter „Unverändert, weil das Paket den Schlüssel nicht führt“ |
 | `conditions`-Schlüssel fehlt | Bestehende Bedingungen bleiben **unangetastet** |
 | `conditions: []` | Alle Bedingungen des Typs werden **gelöscht** |
 | `conditions: [ … ]` | Wholesale-Replace; bei inhaltlicher Gleichheit passiert nichts (`unverändert`) |
@@ -421,10 +433,12 @@ Alle vom Schema abgedeckten Werte werden bei **jedem** Lauf auf die Paketwerte g
 | Was | Folge eines Laufs |
 |---|---|
 | `name` des Typs | wird zurückbenannt — bei einem gleichnamigen betreiber-eigenen Typ bricht der Lauf am Unique-Constraint `(facility, name)` ab, bis das manuell aufgelöst ist |
-| `icon`, `color`, `sensitivity`, `min_contact_stage`, `sort_order` | zurückgesetzt |
+| `icon`, `color`, `sensitivity`, `min_contact_stage`, `sort_order` | zurückgesetzt — bei Typen mit `system_type: ban` auf die im Paket stehende Stufe, die dort Pflicht ist; ein Lauf kann sie also ändern, aber nie entfernen |
 | `sort_order` der Feldzuordnungen | zurückgesetzt — auch bei Typen **ohne** Gruppen; eine per Drag-and-Drop geänderte Reihenfolge geht verloren |
-| `default_value`, `help_text`, `options_json` der Vorlage | zurückgesetzt |
+| `help_text`, `options_json` der Vorlage | zurückgesetzt |
 | `sensitivity` der Vorlage | zurückgesetzt — eine **Absenkung** wird zusätzlich als Warnung gemeldet |
+
+**Ausnahme `default_value` der Vorlage:** Der Default ist Tri-State: Fehlt der Schlüssel, bleibt ein per Konfigurationsoberfläche gepflegter Default stehen; `null` oder `""` löscht ihn bewusst. Ein **Wert** dagegen ist ein normaler Rücksync und setzt sich bei jedem Lauf durch: Die mitgelieferten Pakete führen einen Default für ihre Zahlenfelder, deshalb stellt ein erneutes Anwenden einen abweichend gepflegten Wert (z. B. `dauer` = 30) auf den Paketwert zurück. Einzelne Felder lassen sich nicht vom Rücksync ausnehmen; wer einen eigenen Default behalten will, wendet das Paket nicht erneut an oder lässt in einer eigenen Paketdatei (`load_package --file`) den Schlüssel `default_value` des Felds weg.
 
 **Ausnahme `min_value`/`max_value` der Vorlage (#1934):** anders als die übrigen Vorlagenwerte oben sind die beiden Zahlengrenzen **kein** bedingungsloser Rücksync mehr, sondern Tri-State wie `tally_enabled`: Fehlt der Schlüssel, bleibt eine per Konfigurationsoberfläche gepflegte Grenze stehen. Ein Lauf setzt sie nur, wenn das Paket einen Wert **oder** ein bewusstes `null` mitführt.
 

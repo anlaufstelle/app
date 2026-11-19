@@ -3,8 +3,8 @@
 **Open-Source-Fachsystem für niedrigschwellige soziale Arbeit**
 
 Autor: Barbara Nix, Tobias Nix
-Stand: Oktober 2026
-Version: 1.10
+Stand: November 2026
+Version: 1.11
 
 ---
 
@@ -23,6 +23,7 @@ Version: 1.10
 | 1.8 | September 2026 (2026-09-07) | Einsatzzwecke & Domänen-Pakete (#2140): § 1 Positionierung um die Öffnung über die Ursprungsdomäne ergänzt; § 3 als Arbeitsmodus neu gefasst (offene Sozial-/Lebensberatung und niedrigschwellige Beratungsstellen zuerst, Fit-/Anti-Fit-Tabellen, kuratierte Domänen Awareness/Frauenhaus/Jugendarbeit + generische Beratungsstelle); § 8 Roadmap-Zeile „Domänenbibliotheken" als umgesetzt markiert; § 11 verweist auf die YAML-Paket-Mechanik (`docs/packages.md`) und die vier mitgelieferten Pakete; § 14 Glossar um „Domänen-Paket", „Betreiber-Empfehlung" und „Quick-Exit" ergänzt. |
 | 1.9 | September 2026 (2026-09-10) | § 5 um die Persona der Beratungsstellen-Domäne ergänzt (#2190). |
 | 1.10 | Oktober 2026 (2026-10-07) | Softwarestand v0.99.6: Personenlose Kontakte und die Personen-Kontaktstufen „Nur Pseudonym“ und „Mit Zusatzangaben“ beschreiben die Pseudonymisierung als vorgesehenen Ablauf ohne Pflichtfeld für Klarnamen und unterscheiden Ereignisse ohne Person von inhaltlich anonymen Daten (#2430). |
+| 1.11 | November 2026 (2026-11-12) | Softwarestand v0.99.10: Die Roadmap in § 8 führt Zielbilder ohne Prioritätsspalte, ohne Zusage und ohne Termin; neu aufgenommen sind die Konfigurationsthemen (Berichte, Module, Einrichtung im Browser, Konfigurationspakete, Rechtstexte und E-Mail-Vorlagen). § 7 und § 22 beschreiben den KDS-Export als nicht implementiert und nicht in der Roadmap (§ 8); § 22 erhält den Kerndatensatz als fachlichen Kontext und nennt IFT und EUDA statt DBDD/EBDD; BASiS bleibt fachlicher Prüfbedarf ohne implementierte Schnittstelle und ohne Roadmap-Eintrag. § 25 beschreibt die Anmeldung mit TOTP und Passkeys sowie die Kontenanlage per Einladung, bei der Ersteinrichtung und im technischen Notfall und verweist nicht mehr auf Roadmap-Schritte, die es nicht gibt (#2718). |
 
 ---
 
@@ -528,7 +529,8 @@ Die Ökosystem-Ebene öffnet Anlaufstelle nach außen:
 - **Export/Import:** CSV, PDF, JSON — für die Weiterverarbeitung in Excel, für Berichte, für Datenmigration.
 - **Behördenreports:** Formatierte Berichte für Jugendämter und Fördermittelgeber, auf Knopfdruck.
 - **Dokumentenbibliotheken:** Vorkonfigurierte Dokumentationstypen für verschiedene Einrichtungstypen (siehe Kapitel 11).
-- **Optionale Module (Zielbild):** Mögliche Erweiterungen außerhalb des Kerns: Kalender, Wiki, KDS-Export und Schnittstellen zu Drittsystemen.
+- **Optionale Module (Zielbild):** Mögliche Erweiterungen außerhalb des Kerns: Kalender, Wiki und Schnittstellen zu Drittsystemen.
+- **KDS-Export:** Ein Export für die Deutsche Suchthilfestatistik ist nicht implementiert und nicht in der Roadmap (§ 8).
 
 ---
 
@@ -561,12 +563,16 @@ Für den vollständigen Implementierungsstand siehe [CHANGELOG](../CHANGELOG.md)
 
 ### Roadmap
 
-Die folgenden Themen sind Zielbilder, keine implementierten Funktionen. Klientel-Self-Service (einschließlich Selbstregistrierung und eigener Portale für Auskunft, Berichtigung oder Löschung) ist verworfen, nicht geplant ([ADR-013](adr/013-dsgvo-art16-no-selfservice.md), [ADR-041](adr/041-berichtigungsworkflow-intern.md)). Betroffenenrechte werden intern durch berechtigte Mitarbeitende bearbeitet (§ 19).
+Die folgenden Themen sind Zielbilder ohne Zusage und ohne Termin, keine implementierten Funktionen. Klientel-Self-Service (einschließlich Selbstregistrierung und eigener Portale für Auskunft, Berichtigung oder Löschung) ist verworfen, nicht geplant ([ADR-013](adr/013-dsgvo-art16-no-selfservice.md), [ADR-041](adr/041-berichtigungsworkflow-intern.md)). Betroffenenrechte werden intern durch berechtigte Mitarbeitende bearbeitet (§ 19).
 
-| Thema | Beschreibung | Priorität |
-|-------|-------------|-----------|
-| KDS-Export | Aggregat-Export gemäß KDS 3.0 für Suchthilfestatistik | Hoch |
-| REST-API (Zielbild) | Externe authentifizierte API mit Facility-Scoping für Trägersysteme | Mittel |
+| Thema | Beschreibung |
+|-------|-------------|
+| Externe API für Trägersysteme | Zielbild: authentifizierte Schnittstelle mit Einrichtungs-Scoping; die vorhandenen JSON-Endpunkte sind intern und sitzungsgebunden |
+| Berichte je Einrichtung konfigurierbar | Zielbild: Darstellung ausgelieferter Berichte je Einrichtung anpassen (Sichtbarkeit, Reihenfolge, Spalten, Standardzeitraum, Tabelle oder Diagramm) |
+| Module je Einrichtung schaltbar | Zielbild: Schalter je Einrichtung für einzelne Funktionsbereiche mit Ausblenden ihrer Einstiege und Erhalt vorhandener Daten |
+| Einrichtung und erste Schritte im Browser | Zielbild: Erststart-Einrichtung, zustandsbasierte erste Schritte und fachlicher Einrichtungsassistent im Browser; Ausgestaltung vor Umsetzung im Konzept zu klären |
+| Konfigurationspakete exportieren und erweitern | Zielbild: Dokumentationstypen und Feldvorlagen als Konfigurationspaket exportieren; Paketinhalt um Zeitfenster, Schnellvorlagen und Einrichtungs-Einstellungen erweitern |
+| Rechtstexte und E-Mail-Vorlagen in der Oberfläche pflegen | Zielbild: Impressum, Datenschutzerklärung und E-Mail-Vorlagen durch die Systemadministration in der Oberfläche pflegen |
 
 ---
 
@@ -628,11 +634,17 @@ Die Daten eines Ereignisses sind strukturiert nach den Feldern seines Dokumentat
 
 #### Kontakte-Liste — Ereignisse über mehrere Tage
 
-Die Arbeitsliste `/events/` ergänzt den Tages-Zeitstrom um kombinierbare Filter für Zeitraum, Dokumentationstyp, Person, Erfassungsperson, eigene Erfassungen, Schicht und Anonymität; Fallfilter und Fallanzeige sind erst ab Fachkraft verfügbar. Ab Assistenz gelten Einrichtungsscope und Sensibilitätsgrenze des Zeitstroms, ohne Beschränkung auf eigene Erfassungen. Gelöschte Kontakte und Kontakte im Papierkorb sind ausgeschlossen. Die Liste zeigt ausschließlich Metadaten, neueste Ereignisse zuerst, mit Seitenaufteilung und mobilen Karten. Filter sind über die Adresse teilbar und bleiben über Zurück/Vorwärts erhalten.
+Die Arbeitsliste `/events/` ergänzt den Tages-Zeitstrom um kombinierbare Filter für Zeitraum, Dokumentationstyp, Person, Erfassungsperson, eigene Erfassungen, Schicht und Anonymität; Fallfilter und Fallanzeige sind erst ab Fachkraft verfügbar. Ab Assistenz gelten Einrichtungsscope und Sensibilitätsgrenze des Zeitstroms, ohne Beschränkung auf eigene Erfassungen. Gelöschte Kontakte und Kontakte im Papierkorb sind ausgeschlossen. Die Liste zeigt Vorschauangaben und lässt sich zeilenweise für rollenberechtigte Feldwerte aufklappen, neueste Ereignisse zuerst, mit Seitenaufteilung und mobilen Karten. Filter sind über die Adresse teilbar und bleiben über Zurück/Vorwärts erhalten.
 
-Der Eintrag **Kontakte** steht direkt unter **Zeitstrom** in der Seitenleiste und mobil im Mehr-Menü. Nur die Listenroute aktiviert ihn; Ereignis-Unterseiten bleiben dem Zeitstrom zugeordnet. Der zusätzliche lokale Zeitstrom-Link übernimmt Tag, Dokumentationstyp und Schicht.
+Der Eintrag **Ereignisse** steht direkt unter **Zeitstrom** in der Seitenleiste und mobil im Mehr-Menü. Nur die Listenroute aktiviert ihn; Ereignis-Unterseiten bleiben dem Zeitstrom zugeordnet. Die Kontaktzahl in der Kennzahlenzeile des Zeitstroms öffnet die Liste ohne Strichlisten-Einträge und übernimmt Tag, Dokumentationstyp und Schicht.
 
-Freitext bleibt auf Pseudonym und `Event.search_text` begrenzt: nur unverschlüsselte Felder mit wirksamer Sensibilität Normal, keine Suche in Falltiteln oder Dateiinhalten, keine Autocomplete-Suche. Die Suchbegriffsabfrage schließt Kontakte von Personen im Papierkorb aus. Listen-/Filteraufrufe erzeugen keinen Audit-Eintrag; es gibt weder Export noch Massenaktionen. Grundlage: [ADR-043](adr/043-suchraum-volltextsuche.md) und [ADR-016](adr/016-search-postgres-only.md), Umsetzung #2521. Bedienung und Rollenmatrix: [User-Guide „Kontakte-Liste“](user-guide.md#kontakte-liste) und [§ 9](user-guide.md#9-rollen-und-berechtigungen).
+Freitext bleibt auf Pseudonym und `Event.search_text` begrenzt: nur unverschlüsselte Felder mit wirksamer Sensibilität Normal, keine Suche in Falltiteln oder Dateiinhalten, keine Autocomplete-Suche. Die Suchbegriffsabfrage schließt Kontakte von Personen im Papierkorb aus. Kontakt-Feldfilter allein erzeugen keinen Zugriffs-Audit; gewählte dynamische Personen-/Fallspalten haben einen eigenen Ausgabe-Audit. Die Liste bietet keinen Export, aber die berechtigten Sammelaktionen nach [Handbuch](user-guide.md#mehrere-einträge-bearbeiten). Grundlage: [ADR-043](adr/043-suchraum-volltextsuche.md) und [ADR-016](adr/016-search-postgres-only.md), Umsetzung #2521. Bedienung und Rollenmatrix: [User-Guide „Kontakte-Liste“](user-guide.md#kontakte-liste) und [§ 9](user-guide.md#9-rollen-und-berechtigungen).
+
+Strukturierte Feldfilter auf `data_json` ergänzen die Freitextsuche in Kontakte-, Personen- und Fallliste: Nach Wahl eines sichtbaren aktiven Typs sind aktive, zugeordnete, unverschlüsselte Felder mit `is_filterable=True` der Arten Ja/Nein, Auswahl, Mehrfachauswahl, Zahl und Datum bis zur Rollenstufe filterbar. Felder gelten per UND, Werte innerhalb eines Felds per ODER. Anders als der Suchindex können sie damit auch erhöhte oder hohe Werte innerhalb der jeweiligen Rollenberechtigung gezielt abfragen. Eignung und Wertbedingungen werden im selben SQL-Statement geprüft; Bereiche prüfen den JSON-Werttyp vor dem Vergleich. Ungültige und unzulässige Bedingungen werden still verworfen. Die Hausverbots-Schnellfilter folgen der Bannerregel, nicht allein dem Aktiv-Feld. Kontaktfilter und Zeitstrom-Link verlangen Sicht auf alle aktiven Hausverbots-Typen; Personenfilter und Zeilenmarker zeigen bei einem aktiven Hausverbots-Typ den Sicherheitsstatus auch ohne Typ-Leserecht. Inhalt und Grund bleiben geschützt.
+
+Personen- und Fallliste kombinieren eigene Felder mit einem optionalen Block für einen passenden Kontakt (`Exists`): Alle Kontaktbedingungen müssen denselben sichtbaren, nicht gelöschten, direkt zugeordneten Kontakt treffen. Personen-/Fall-Feldbedingungen oder ein verwendeter Kontaktblock erzeugen `LIST_FIELD_FILTER` je normalisiertem Sitzungszustand mit Liste, Typ, Feldern und Trefferzahl, ohne Werte oder Datensatz-IDs; reine Typwahl, Seitenwechsel und Wiederholungen nicht. Kontakt-Feldfilter allein erzeugen diesen Audit nicht. Parameter: `doc_type`, `f.<slug>`, für Zahlen `.min`/`.max`, für Datum `.from`/`.to`, leer `-`; beim Kontaktblock `e.doc_type`, `e.f.<slug>` und optional `e.date_from`/`e.date_to`. Bedingungen werden nicht automatisch im Browser gespeichert. Entscheidung und Grenzen: [ADR-052](adr/052-strukturierte-feldfilter.md).
+
+Persönliche Filter speichern verschlüsselte Namen und vollständig neu zu validierende Definitionen je Konto, Einrichtung und Liste; ohne Freitext-`q`, automatische Anwendung oder Browser-/Offline-Speicherung. Persönliche Spalten speichern getrennt davon Quellen, stabile Feld-/optionale Typkennungen und Reihenfolge. Erlaubt sind eigene Angaben und feste direkte Personen-/Fallbezüge, keine Kontakt→Fall→Person-Rekonstruktion; aktuelle Leserechte und `show_in_read_views` gelten bei jeder Ausgabe. Tatsächlich ausgegebene dynamische Personen-/Fallwerte erzeugen einmal je Ausgabe `LIST_COLUMN_READ` mit Quellen, Spaltenkennungen und Anzahl, ohne Werte oder Personen-/Fallkennungen. Anzeige, Suchindex und Filterbarkeit sind unabhängige Feldschalter; die gepflegten Suchindizes aller drei Entitäten aktivieren keine neue Suchabfrage. Die Suchprotokollierung aus #2865 bleibt offen.
 
 #### DocumentType — Der Dokumentationstyp
 
@@ -676,7 +688,7 @@ Ein Milestone ist ein konkreter Schritt auf dem Weg zum Wirkungsziel: „Erstges
 
 #### AuditLog — Das Auditprotokoll
 
-Das AuditLog protokolliert alle sicherheitsrelevanten Aktionen: das Öffnen der Detailseite einer Person mit Zusatzangaben (`VIEW_QUALIFIED`, einmal je Seitenaufruf), Änderungen, Löschungen, Login-Versuche, Export-Aktionen. Es ist unveränderlich (Append-Only) und getrennt von der fachlichen Dokumentation. Bei Ereignis-Bearbeitungen bestehen bewusst zwei Spuren mit verschiedenen Zwecken: `EventHistory` hält die Vorher-/Nachher-Stände für die Änderungshistorie am Ereignis, während `AuditLog.EVENT_UPDATE` einrichtungsweit nur Dokumentationstyp und geänderte Feldbezeichner nachweisbar macht — keine Feldwerte.
+Das AuditLog protokolliert alle sicherheitsrelevanten Aktionen: das Öffnen der Detailseite einer Person mit Zusatzangaben (`VIEW_QUALIFIED`, einmal je Seitenaufruf), Änderungen, Löschungen, Login-Versuche, Export-Aktionen sowie strukturierte Personen-/Fallfilter (`LIST_FIELD_FILTER`, je normalisiertem Filterzustand mit Feldern und Trefferzahl, ohne Werte oder Datensatz-IDs) und die Ausgabe dynamischer Personen-/Fallspalten (`LIST_COLUMN_READ`, je Ausgabe, ohne Werte oder Personen-/Fallkennungen). Es ist unveränderlich (Append-Only) und getrennt von der fachlichen Dokumentation. Bei Ereignis-Bearbeitungen bestehen bewusst zwei Spuren mit verschiedenen Zwecken: `EventHistory` hält die Vorher-/Nachher-Stände für die Änderungshistorie am Ereignis, während `AuditLog.EVENT_UPDATE` einrichtungsweit nur Dokumentationstyp und geänderte Feldbezeichner nachweisbar macht — keine Feldwerte.
 
 ### Beziehungsdiagramm
 
@@ -778,9 +790,11 @@ Weitere Einrichtungen werden über Django-Admin oder `setup_facility` angelegt. 
 - **Verschlüsselung:** Felder mit `is_encrypted=True` werden vor dem Speichern per Fernet (AES) verschlüsselt. Die Sonderlogik ist im Prototyp implementiert und funktioniert.
 - **Schema-Flexibilität:** Neue Felder werden als FieldTemplate angelegt. Bestehende Ereignisse haben das Feld nicht im JSON — `data_json.get('neues-feld')` gibt `None`. Kein Migrationsbedarf.
 
+**Strukturierte Listenfilter:** Kontakte-, Personen- und Fallliste fragen Feldwerte direkt in JSONB ab; Berechtigungen und Filtersemantik beschreibt [ADR-052](adr/052-strukturierte-feldfilter.md).
+
 **Wo EAV besser wäre:** Feldbezogene Abfragen (z.B. „alle Vermittlungen an die Wohnhilfe") sind mit JSONB möglich (`data_json->>'ziel' = 'Wohnhilfe'`), aber langsamer als ein B-Tree-Lookup in einer EAV-Wertetabelle. Feldbezogene Auswertung ist in den Berichts-Backends implementiert; deren Bindungen lösen Berichtsschlüssel auf Feld-Slugs auf.
 
-**Zielbild für weitere Performance-Evaluierung:** Wenn feldbezogene Statistik-Abfragen bei realen Datenmengen (50.000+ Ereignisse) unter 5 Sekunden bleiben, bleibt JSONB. Falls nicht, können zusätzliche denormalisierte Feldwert-Projektionen evaluiert werden; die vorhandene Materialized View `core_statistics_event_flat` bildet bereits Ereignis-Metadaten ab — bevor ein vollständiger EAV-Umbau in Betracht gezogen wird.
+**Zielbild für weitere Performance-Evaluierung:** Wenn feldbezogene Statistik-Abfragen bei realen Datenmengen (50.000+ Ereignisse) unter 5 Sekunden bleiben, bleibt JSONB. Falls nicht, können zusätzliche denormalisierte Feldwert-Projektionen evaluiert werden; bevor ein vollständiger EAV-Umbau in Betracht gezogen wird.
 
 **Migrationsgarantie:** Die Metadaten-Struktur (DocumentType, FieldTemplate) ist in beiden Ansätzen identisch. Eine spätere Migration auf EAV betrifft nur die Speicherschicht der Feldwerte, nicht die Konfigurationsebene.
 
@@ -1185,14 +1199,14 @@ Ergänzend zur Datenschutz-Architektur im Hauptdokument:
 - **Rate-Limiting.** Login-Versuche sind auf 5 pro Minute je IP und 10 pro Stunde je Benutzername begrenzt. Angemeldete Aktionen haben Limits je View und Nutzer, u. a.: Mutationen 60 pro Stunde, häufige Aktionen und Offline-Bundle-Abrufe jeweils 120 pro Stunde, Offline-Widerrufsabfragen 600 pro Stunde. Ein globales API-Nutzerlimit ist nicht implementiert; die externe API ist ein Zielbild (siehe § 7 und [ADR-026](adr/026-rate-limiting.md)).
 - **Zwei-Faktor-Authentifizierung (TOTP).** Nutzer:innen können einen zweiten Faktor auf Basis zeitbasierter Einmalpasswörter (TOTP, RFC 6238) einrichten. 2FA lässt sich wahlweise pro Nutzer:in aktivieren oder facility-weit erzwingen; im letzteren Fall wird der Login ohne eingerichteten zweiten Faktor zur Einrichtung zwangsweise umgeleitet. Recovery erfolgt über Einmal-Wiederherstellungscodes.
 - **Encrypted File Vault.** Hochgeladene Datei-Anhänge werden serverseitig mit Fernet (AES-128) verschlüsselt abgelegt; Uploads oberhalb von 2,5 MiB puffert Django vor dem Scan und der Verschlüsselung als Klartext-Tempdatei. Die mitgelieferten Compose-Dateien legen diesen Puffer mit `FILE_UPLOAD_TEMP_DIR=/tmp` auf tmpfs (RAM). Ohne explizites Temp-Verzeichnis verwendet Django `tempfile.gettempdir()`; dessen Speicherort ist vom Betrieb abhängig. Siehe [Ops-Runbook § 5.7a](ops-runbook.md#57a-upload-temp-verzeichnis-klartext-zwischenpuffer-refs-1661). Jeder Upload durchläuft ein **ClamAV-Malware-Scanning fail-closed**: Solange der Scanner keine saubere Rückmeldung liefert, wird die Datei nicht freigegeben; Scanner-Ausfälle führen zur Ablehnung, nicht zur Annahme.
-- **Row Level Security (RLS).** Als Defense-in-Depth ergänzend zum applikationsseitigen Facility-Scoping sind die facility-gescopten Tabellen mit PostgreSQL-RLS-Policies abgesichert. Welche Tabellen das sind, leitet `EXPECTED_TABLES` in `src/tests/test_rls.py` aus dem Modellbestand ab; ein Test erzwingt für jede davon eine Policy. Die Policies werten die Session-Variable `app.current_facility_id` aus, die pro Request auf die Facility der authentifizierten Nutzer:in gesetzt wird. Vergisst der Applikationscode auf einer dieser Tabellen den Facility-Filter, liefert die Datenbank trotzdem keine Zeilen fremder Einrichtungen. Nicht abgedeckt sind die Tabellen außerhalb von RLS (`core_user`, `core_facility`, `core_organization`), die Statistik-Materialized-View, Sitzungen der Systemadministration (`app.is_super_admin` lässt die Policies passieren), Wartungs- und Migrationsläufe unter der Admin-Rolle mit `BYPASSRLS` sowie ein falsch gesetzter Facility-Kontext.
+- **Row Level Security (RLS).** Als Defense-in-Depth ergänzend zum applikationsseitigen Facility-Scoping sind die facility-gescopten Tabellen mit PostgreSQL-RLS-Policies abgesichert. Welche Tabellen das sind, leitet `EXPECTED_TABLES` in `src/tests/test_rls.py` aus dem Modellbestand ab; ein Test erzwingt für jede davon eine Policy. Die Policies werten die Session-Variable `app.current_facility_id` aus, die pro Request auf die Facility der authentifizierten Nutzer:in gesetzt wird. Vergisst der Applikationscode auf einer dieser Tabellen den Facility-Filter, liefert die Datenbank trotzdem keine Zeilen fremder Einrichtungen. Nicht abgedeckt sind die Tabellen außerhalb von RLS (`core_user`, `core_facility`, `core_organization`), Sitzungen der Systemadministration (`app.is_super_admin` lässt die Policies passieren), Wartungs- und Migrationsläufe unter der Admin-Rolle mit `BYPASSRLS` sowie ein falsch gesetzter Facility-Kontext.
 - **Optimistic Locking.** Zentrale Fachentitäten (Client, Case, WorkItem, Settings, Event) tragen eine Versions- bzw. Zeitstempelspalte. Beim Speichern wird geprüft, ob der geladene Stand noch aktuell ist; bei gleichzeitiger Bearbeitung entsteht ein sichtbarer Konflikt statt eines stillen Überschreibens. Diese Integritätsmaßnahme ist auch die Grundlage der Side-by-Side-Konfliktauflösung im Streetwork-Offline-Modus (§ 16).
 
 ---
 
 ## 18. JSONB-Performance-Monitoring
 
-Feldwerte liegen in JSONB; Statistik und Berichts-Backends sind implementiert. Die Materialized View `core_statistics_event_flat` projiziert Ereignis-Metadaten für Aggregationen, keine beliebigen dynamischen Feldwerte. **Zielbild:** Weitere Messungen mit realen Betriebsdaten sollen prüfen, ob zusätzliche Feldwert-Projektionen sinnvoll sind. Die folgenden Kriterien und Alternativen sind Evaluierungsziele, keine Funktionszusagen.
+Feldwerte liegen in JSONB; Statistik und Berichts-Backends sind implementiert. **Zielbild:** Weitere Messungen mit realen Betriebsdaten sollen prüfen, ob zusätzliche Feldwert-Projektionen sinnvoll sind. Die folgenden Kriterien und Alternativen sind Evaluierungsziele, keine Funktionszusagen.
 
 ### Hintergrund
 
@@ -1307,14 +1321,16 @@ Das Hauptdokument nennt DSGVO und Sozialdatenschutz (SGB X) als rechtlichen Rahm
 | **SGB X** (§§ 67–85a) | Sozialdatenschutz. Pseudonymisierung und Löschfristen adressieren die Kernanforderungen. | Pseudonymisierung und Fristfunktionen implementiert; Einsatzprüfung durch Einrichtung |
 | **SGB VIII** (§§ 61–65) | Relevant bei Jugendhilfe-Einrichtungen. Besondere Schweigepflicht. | Einsatzprüfung durch Einrichtung; Datenschutzfunktionen siehe § 19 |
 | **§ 203 StGB** | Schweigepflicht. Betrifft die organisatorische Ebene, nicht direkt das System. | Dokumentation |
-| **KDS (Kerndatensatz Suchthilfe)** | Export-Format für die Deutsche Suchthilfestatistik. Relevant für Einrichtungen, die an die DBDD/EBDD berichten. | Zielbild: domänenspezifischer Export, kein zugesagter Behördennachweis |
-| **BASiS (Bundesarbeitsgemeinschaft)** | Standardisierte Leistungsdokumentation in der Suchthilfe. Überlappung mit der Statistik-Zuordnung in der Domänenbibliothek. | Zielbild: domänenspezifischer Export, kein zugesagter Behördennachweis |
+| **KDS (Kerndatensatz Suchthilfe)** | Einheitlicher Kerndatensatz der Deutschen Suchthilfestatistik. Relevant für Einrichtungen, die sich an der Deutschen Suchthilfestatistik beteiligen; ausgewertet wird sie vom IFT Institut für Therapieforschung, München. | KDS-Export nicht implementiert und nicht in der Roadmap (§ 8) |
+| **BASiS (Bundesarbeitsgemeinschaft)** | Standardisierte Leistungsdokumentation in der Suchthilfe. Überlappung mit der Statistik-Zuordnung in der Domänenbibliothek. | Fachlicher Prüfbedarf; keine Schnittstelle implementiert und nicht in der Roadmap (§ 8) |
 | **BFSG** (Barrierefreiheitsstärkungsgesetz) | Ab Juni 2025 relevant für digitale Produkte. Siehe Kapitel 20. | Querschnitt |
 | **NIS2-Umsetzungsgesetz** | Potenziell relevant für Träger im Gesundheits-/Sozialsektor ab bestimmter Größe. Betrifft IT-Sicherheitsmaßnahmen. | Monitoring |
 
 ### Empfehlung
 
-**Zielbild:** KDS-Export ist in § 8 genannt. BASiS-Kompatibilität ist ein fachlicher Prüfbedarf, keine zugesagte implementierte Schnittstelle. Einrichtungen müssen prüfen, welche Nachweise ihre konkreten Förder- und Berichtsverhältnisse verlangen.
+Die europäische Ebene, früher EBDD, heißt seit dem 2. Juli 2024 Drogenagentur der Europäischen Union (EUDA).
+
+**Stand:** Der KDS-Export ist nicht implementiert und nicht in der Roadmap (§ 8). BASiS-Kompatibilität ist ein fachlicher Prüfbedarf, keine zugesagte implementierte Schnittstelle. Einrichtungen müssen prüfen, welche Nachweise ihre konkreten Förder- und Berichtsverhältnisse verlangen.
 
 ---
 
@@ -1371,10 +1387,14 @@ Bevor das 30-Sekunden-Ziel zur harten Anforderung wird, sollte es empirisch gepr
 
 ### Authentifizierung
 
-Der aktuelle Stand setzt auf Django-eigene Authentifizierung (Benutzername + Passwort, Passwort-Hashing mit PBKDF2-SHA256 als Django-Standard). Für spätere Roadmap-Schritte werden folgende Optionen vorbereitet, aber aktuell nicht implementiert:
+Der aktuelle Stand setzt auf Django-eigene Authentifizierung: Benutzername und Passwort (Passwort-Hashing mit PBKDF2-SHA256 als Django-Standard), ergänzt durch einen zweiten Faktor per TOTP. Zusätzlich lassen sich Passkeys als weiterer zweiter Faktor hinterlegen; das setzt ein eingerichtetes TOTP-Gerät voraus und ersetzt das Passwort nicht. Im Regelweg legt die Anwendungsbetreuung neue Konten in der Fachoberfläche an und lädt die Person per E-Mail ein. In diesem Einladungsweg wird kein Anfangspasswort vergeben.
 
-- **SAML 2.0 / OIDC:** Für Träger, die einen Identity Provider betreiben (selten in der Zielgruppe, aber bei größeren Verbänden möglich). Wird relevant, wenn die Organisationshierarchie auf Träger-Ebene ausgebaut wird.
-- **CSV-Import:** Für die initiale Übernahme von Benutzerlisten. Einfacher als LDAP, ausreichend für die Zielgruppe.
+Bei der Ersteinrichtung werden Passwörter direkt gesetzt: für die Systemadministration mit `create_super_admin`, für das erste Konto der Anwendungsbetreuung einer Einrichtung mit `setup_facility`. Als technischer Notfallweg vergibt der Django-Admin beim Anlegen eines Kontos ohne E-Mail-Adresse ein einmalig angezeigtes Initialpasswort.
+
+Die folgenden Optionen sind nicht implementiert und stehen auch nicht in der Roadmap (§ 8):
+
+- **SAML 2.0 / OIDC:** Nicht implementiert; eine Option für Träger, die einen Identity Provider betreiben (selten in der Zielgruppe, aber bei größeren Verbänden möglich). Käme erst in Betracht, wenn die Organisationshierarchie auf Träger-Ebene ausgebaut wird.
+- **CSV-Import von Benutzerlisten:** Nicht implementiert; der vorhandene Import-Assistent übernimmt Personen und Ereignisse, keine Benutzerkonten.
 - **LDAP:** Nicht im Scope. Die Zielgruppe betreibt kein Active Directory.
 
 ### Scope-Filter als Middleware
@@ -1410,7 +1430,7 @@ Die Architektur- und Strategieentscheidungen dieses Fachkonzepts:
 
 ### Einziger offener Monitoring-Punkt
 
-**Zielbild — weitere JSONB-Performance-Evaluierung:** Feldbezogene Statistik-Abfragen sollen mit realen Betriebsdaten gemessen werden. Zusätzliche Feldwert-Projektionen sind eine zu prüfende Option; die ereignisbezogene Materialized View ist bereits implementiert. Siehe Kapitel 18.
+**Zielbild — weitere JSONB-Performance-Evaluierung:** Feldbezogene Statistik-Abfragen sollen mit realen Betriebsdaten gemessen werden. Zusätzliche Feldwert-Projektionen sind eine zu prüfende Option. Siehe Kapitel 18.
 
 ---
 

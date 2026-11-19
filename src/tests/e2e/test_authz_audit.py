@@ -18,7 +18,6 @@ strukturellem Versagen (zu wenige Zellen, zu viele Setup-Fehler).
 import datetime
 import os
 import shutil
-import subprocess
 import sys
 import tempfile
 from pathlib import Path
@@ -29,7 +28,7 @@ from django.conf import settings as django_settings
 from django.urls import reverse
 from psycopg.types.json import Jsonb
 
-from tests._authz_expectations import EXPECTATIONS, ROLES
+from tests._authz_expectations import EXPECTATIONS, MUTATION_PROBE_DATA, ROLES
 from tests.e2e import _authz_audit_helpers as helpers
 
 # Bewusste Wiederverwendung der Unit-IDOR-Sonderfälle (DRY, Refs #1055):
@@ -40,6 +39,8 @@ from tests.test_authz_idor import IDOR_POST_DATA, NOT_PROBEABLE
 # M6: bekannte, als Issue dokumentierte Lücken der Unit-Matrix — Abweichungen
 # dieser Zellen werden im Report als „Bekannt" annotiert (kein neuer Befund).
 from tests.test_authz_matrix import KNOWN_GAPS
+
+from ._helpers import BULK_TIMEOUT_SECONDS, PROBE_TIMEOUT_SECONDS, run_child
 
 pytestmark = [
     pytest.mark.e2e,
@@ -106,32 +107,31 @@ def medium_seed(request, base_url):
         # Seriell = Worker 0 = Default-DB (muss zu helpers.db_connection passen).
         "E2E_DATABASE_NAME": os.environ.get("E2E_DATABASE_NAME", "anlaufstelle_e2e"),
     }
-    result = subprocess.run(
+    result = run_child(
         [python, "src/manage.py", "seed", "--flush", "--scale", "medium"],
         cwd=helpers.REPO_ROOT,
         env=env,
         check=False,
-        capture_output=True,
-        text=True,
+        timeout=BULK_TIMEOUT_SECONDS,
     )
     if result.returncode != 0:
         raise RuntimeError(f"seed --scale medium fehlgeschlagen:\n{result.stdout}\n{result.stderr}")
 
     # Owner attachments for facilities whose catalog has no ``anhang`` template
     # (second facility): the cross-facility download probes need real objects.
-    owner_files = subprocess.run(
+    owner_files = run_child(
         [
             python,
             "src/manage.py",
             "shell",
             "-c",
-            "from tests.e2e._authz_audit_owner_files import ensure_owner_attachments; ensure_owner_attachments()",
+            "from tests.e2e._authz_audit_owner_files import ensure_owner_attachments, ensure_saved_filters; "
+            "ensure_owner_attachments(); ensure_saved_filters()",
         ],
         cwd=helpers.REPO_ROOT,
         env=env,
         check=False,
-        capture_output=True,
-        text=True,
+        timeout=BULK_TIMEOUT_SECONDS,
     )
     if owner_files.returncode != 0:
         raise RuntimeError(f"owner attachments failed:\n{owner_files.stdout}\n{owner_files.stderr}")
@@ -605,7 +605,13 @@ def test_full_live_matrix_and_report(base_url, audit_context):
                         with fresh_session:
                             response = helpers.request_cell(fresh_session, base_url, method, path)
                     else:
-                        response = helpers.request_cell(sessions.get(actor), base_url, method, path)
+                        response = helpers.request_cell(
+                            sessions.get(actor),
+                            base_url,
+                            method,
+                            path,
+                            data=MUTATION_PROBE_DATA.get(exp.url_name) if method == "POST" else None,
+                        )
                 except requests.RequestException as exc:
                     rows.append(_row(exp, method, actor, f"Request-Fehler: {type(exc).__name__}", "-", "ERROR"))
                 else:
@@ -664,12 +670,8 @@ def test_full_live_matrix_and_report(base_url, audit_context):
     ]
 
     # 4. Report schreiben.
-    commit = subprocess.run(
-        ["git", "rev-parse", "--short", "HEAD"],
-        cwd=helpers.REPO_ROOT,
-        capture_output=True,
-        text=True,
-        check=True,
+    commit = run_child(
+        ["git", "rev-parse", "--short", "HEAD"], cwd=helpers.REPO_ROOT, check=True, timeout=PROBE_TIMEOUT_SECONDS
     ).stdout.strip()
     meta = {"date": datetime.date.today().isoformat(), "commit": commit}
     report_path = helpers.write_report(rows, header_findings, meta)

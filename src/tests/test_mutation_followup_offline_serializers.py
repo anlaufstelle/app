@@ -198,6 +198,8 @@ class TestSerializeEvent:
         assert set(out.keys()) == {
             "pk",
             "occurred_at",
+            # Refs #2798: recording time, breaks ties between contacts of one minute.
+            "created_at",
             # Refs #1109 (F-07): Optimistic-Lock-Token fürs Offline-Replay.
             "updated_at",
             "document_type_pk",
@@ -207,6 +209,7 @@ class TestSerializeEvent:
             "episode_pk",
             "is_anonymous",
             "data_fields",
+            "hidden_read_slugs",
             # Refs #1111: steuert die Edit-Affordanz im Offline-Viewer.
             "can_edit",
         }
@@ -395,6 +398,7 @@ class TestSerializeCase:
             "pk",
             "title",
             "data_fields",
+            "hidden_read_slugs",
             "status",
             "status_display",
             "created_at",
@@ -798,6 +802,7 @@ class TestSerializeFieldTemplate:
             field_type=field_type,
             sensitivity=sensitivity,
             is_encrypted=is_encrypted,
+            show_in_read_views=True,
             is_required=is_required,
             min_value=min_value,
             max_value=max_value,
@@ -815,6 +820,7 @@ class TestSerializeFieldTemplate:
             "field_type",
             "sensitivity",
             "is_encrypted",
+            "show_in_read_views",
             # Refs #1111: Render-Metadaten fürs Offline-Edit-Formular.
             "is_required",
             # Refs #1914: Offline-Zahlenfelder tragen dieselben Grenzen.

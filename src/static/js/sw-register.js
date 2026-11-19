@@ -94,6 +94,105 @@
         return typeof startedAt === "number" && Date.now() - startedAt < _LOGOUT_NAV_GRACE_MS;
     }
 
+    // Refs #2660: once a logout is under way the old document stays alive until
+    // the logout response arrives. An htmx request finishing in that window
+    // (e.g. a response with ``hx-push-url``) must not be processed: it could
+    // carry a redirect or a swap into a page that is being left. Same
+    // capture-phase lock as the quick-exit path.
+    //
+    // The lock is bound to the freshness mark on purpose (self-healing instead
+    // of a permanent lock): a logout that never navigated releases the page
+    // again after ``_LOGOUT_NAV_GRACE_MS``, so the "reload" toast button and
+    // the session-expiry navigation keep working. The price is that a very slow
+    // logout (> 10 s, or a throttled background tab) outlives the lock. That is
+    // why the lock is NOT what keeps ``htmx-history-cache`` empty: the history
+    // cache is switched off for the rest of the document in
+    // ``_wipeTabStorage`` and does not depend on this window.
+    document.addEventListener(
+        "htmx:beforeRequest",
+        function (event) {
+            if (_logoutNavInFlight()) event.preventDefault();
+        },
+        true
+    );
+
+    document.addEventListener(
+        "htmx:beforeOnLoad",
+        function (event) {
+            if (_logoutNavInFlight()) event.preventDefault();
+        },
+        true
+    );
+
+    // Refs #2730: a takeover reload aborts whatever request is under way. The
+    // server still completes a native form POST or an HTMX write, but the
+    // browser drops the answer and with it a renewed session cookie (seen when
+    // a passkey is removed). Both are tracked here; while one runs, the
+    // takeover shows the update prompt instead of reloading.
+    //
+    // Navigation has no safe fixed deadline: upstream timeouts are configurable
+    // and a response may still be arriving. Clear the mark only on completion.
+    // Without Navigation API completion events, or when a submitted form
+    // downloads a file or targets _blank, the mark can remain until pagehide.
+    // This only keeps the update prompt visible; it does not block the page.
+    // Leaving the document clears it, including before a bfcache restoration.
+    var _navigationPending = false;
+    var _runningWrites = new Set();
+
+    function _navigationInFlight() {
+        return _navigationPending;
+    }
+
+    function _navigationFinished() {
+        _navigationPending = false;
+    }
+
+    window.addEventListener("pagehide", _navigationFinished);
+
+    // A request whose afterRequest event never arrived (element left the DOM
+    // before it finished) is recognised as done by its readyState.
+    function _writeInFlight() {
+        _runningWrites.forEach(function (xhr) {
+            if (xhr.readyState === 4 || xhr.readyState === 0) _runningWrites.delete(xhr);
+        });
+        return _runningWrites.size > 0;
+    }
+
+    function _requestInFlight() {
+        return _navigationInFlight() || _writeInFlight();
+    }
+
+    // Registered on window so it runs after the document and form handlers:
+    // a submit that HTMX or the offline handlers took over is prevented by
+    // then and starts no navigation.
+    window.addEventListener("submit", function (event) {
+        if (event.defaultPrevented) return;
+        var form = event.target;
+        if (form && String(form.getAttribute && form.getAttribute("method")).toLowerCase() === "dialog") return;
+        _navigationPending = true;
+    });
+
+    // Links, location changes and form.submit() fire no submit event; the
+    // Navigation API reports them where the browser has it.
+    if (window.navigation && typeof window.navigation.addEventListener === "function") {
+        window.navigation.addEventListener("navigate", function (event) {
+            if (!event.destination || event.destination.sameDocument || event.downloadRequest) return;
+            _navigationPending = true;
+        });
+        window.navigation.addEventListener("navigatesuccess", _navigationFinished);
+        window.navigation.addEventListener("navigateerror", _navigationFinished);
+    }
+
+    document.addEventListener("htmx:beforeSend", function (event) {
+        var detail = event.detail || {};
+        var verb = detail.requestConfig && detail.requestConfig.verb;
+        if (detail.xhr && verb && String(verb).toLowerCase() !== "get") _runningWrites.add(detail.xhr);
+    });
+    document.addEventListener("htmx:afterRequest", function (event) {
+        var detail = event.detail || {};
+        if (detail.xhr) _runningWrites.delete(detail.xhr);
+    });
+
     // Ungespeicherte Eingaben erkennen. Capture-Phase, damit auch Felder in
     // HTMX-eingeswappten Fragmenten erfasst werden.
     document.addEventListener("input", _markDirty, true);
@@ -419,12 +518,13 @@
             _doReload();
             return;
         }
-        if (_dirty) {
+        if (_dirty || _requestInFlight()) {
             _showUpdatePrompt(_registration);
             return;
         }
         _queuePending().then(function (pending) {
-            if (pending) {
+            // Refs #2730: a request may have started while the queue was counted.
+            if (pending || _requestInFlight()) {
                 _showUpdatePrompt(_registration);
             } else {
                 _doReload();
@@ -504,6 +604,66 @@
     // bleibt (blockierte IndexedDB, klemmender Purge o.ae.).
     var _LOGOUT_WIPE_TIMEOUT_MS = 3000;
 
+    var _HTMX_PATH_KEY = "htmx-current-path-for-history";
+    var _HTMX_PATH_EVENTS = ["htmx:pushedIntoHistory", "htmx:replacedInHistory", "htmx:historyRestore"];
+
+    function _dropHtmxPathKey() {
+        try {
+            window.sessionStorage.removeItem(_HTMX_PATH_KEY);
+        } catch (_e) {
+            // best-effort — blocked storage has nothing to remove.
+        }
+    }
+
+    // Refs #2660: htmx page snapshots (``htmx-history-cache``) and filter keys
+    // (``filters:<path>``) live in the tab's sessionStorage and survive the
+    // logout navigation unless the browser honours ``Clear-Site-Data``. Same
+    // JS fallback as the IndexedDB wipe below. Never throws, so it can never
+    // hold back the logout POST.
+    //
+    // Emptying the storage once is not enough, because the old document stays
+    // alive until the logout response replaces it and writes could follow:
+    //  * htmx saves a snapshot from its own ``popstate`` handler (Back button),
+    //    without any request, so the request/response lock above does not see
+    //    it. ``historyCacheSize = 0`` makes htmx's snapshot writer a no-op that
+    //    removes the key instead (vendored htmx 2.0.11: the save function
+    //    returns right after ``removeItem`` when the size is <= 0).
+    //  * filter-persistence.js writes ``filters:<path>`` on every change; it
+    //    stops once ``window.__tabStorageWiped`` is set.
+    //  * htmx also remembers the current path, query string included, under
+    //    ``htmx-current-path-for-history``. That write sits in a private
+    //    function of the vendored file (``_t``: called on a push, a replace and
+    //    when Back restores a page from the server) and cannot be switched off.
+    //    The events htmx fires right after each of these writes
+    //    (``htmx:pushedIntoHistory``, ``htmx:replacedInHistory``,
+    //    ``htmx:historyRestore``) remove the key again, so it is only there
+    //    between the write and the event in the same task. The reader (the
+    //    snapshot writer) falls back to the location when the key is missing and
+    //    is a no-op anyway at size 0. Every write is followed by its event in
+    //    the same synchronous call; when an earlier step of htmx throws, the
+    //    write does not happen either.
+    // The switches hold for the rest of this document and do NOT expire with
+    // the 10 s window of the request lock: they cost nothing if the logout
+    // fails (Back then reloads the page from the server instead of restoring
+    // a snapshot, and filters are no longer remembered in this tab).
+    function _wipeTabStorage() {
+        window.__tabStorageWiped = true;
+        // Same function object each time: repeated wipes add no second listener.
+        _HTMX_PATH_EVENTS.forEach(function (name) {
+            document.addEventListener(name, _dropHtmxPathKey);
+        });
+        try {
+            if (window.htmx && window.htmx.config) window.htmx.config.historyCacheSize = 0;
+        } catch (_e) {
+            // best-effort — the clear below and the logout must still run.
+        }
+        try {
+            window.sessionStorage.clear();
+        } catch (_e) {
+            // best-effort — blocked storage must not block the logout.
+        }
+    }
+
     function _wipeOfflineState() {
         // Retain logout's reset for a retry even while the old page is open.
         _shellLanguageOverride = "de";
@@ -548,9 +708,13 @@
         var action = form.getAttribute("action") || "";
         if (action.indexOf("/logout/") === -1 && !action.endsWith("/logout/")) return;
 
-        // Re-Entrancy-Guard pro Form: der zweite Klick darf nicht am
-        // laufenden Wipe vorbei nativ abschicken.
-        if (form._logoutWipeInFlight) {
+        // Re-Entrancy guard per form: a second click must not slip past the
+        // running wipe and submit natively. Refs #2660: only while the logout is
+        // fresh (same period as the request lock). Once the period has expired
+        // without a navigation the first attempt failed, and another click
+        // starts the logout again instead of being swallowed for the rest of
+        // the document.
+        if (form._logoutWipeInFlight && _logoutNavInFlight()) {
             event.preventDefault();
             return;
         }
@@ -594,6 +758,7 @@
             // NAVIGATION laufen, nicht ab dem Klick. Sonst frisst ein langer
             // Wipe (bis 3 s) ein Drittel des Fensters auf.
             window.__logoutInFlight = Date.now();
+            _wipeTabStorage();
             form.submit();
         });
     });

@@ -210,7 +210,126 @@ document.addEventListener("alpine:init", () => {
     const searchFieldState = () => ({
         q: "",
         open: false,
-        setQ(event) { this.q = event.target.value; },
+        active: -1,
+        limited: false,
+        status: "",
+        onList: false,
+        /**
+         * Refs #2946: On a list page (``data-list-search`` on the field) the
+         * header field is that list's search. Typing writes the term into the
+         * hidden ``q`` of the list's filter form and lets htmx reload the
+         * list; the dropdown of the global search only opens on request.
+         */
+        init() {
+            this.onList = this.$refs.input.hasAttribute("data-list-search") && !!this.listQuery();
+            this.$root.addEventListener("htmx:beforeRequest", () => {
+                this.limited = false;
+            });
+            // The limit is reported inside the dropdown; without stopping the
+            // event here, htmx-errors.js would repeat it as a toast.
+            this.$root.addEventListener("htmx:responseError", (event) => {
+                if (!event.detail.xhr || event.detail.xhr.status !== 429) return;
+                event.stopPropagation();
+                this.listbox().replaceChildren();
+                this.active = -1;
+                this.limited = true;
+            });
+            this.$root.addEventListener("htmx:afterSwap", () => this.indexOptions());
+            if (!this.onList) return;
+            this.q = this.listQuery().value;
+            // Chips, reset and saved views change the term without this field.
+            document.body.addEventListener("htmx:afterSettle", () => {
+                const hidden = this.listQuery();
+                if (hidden && document.activeElement !== this.$refs.input) this.q = hidden.value;
+            });
+            // Typing replaces the address instead of adding one history entry per pause.
+            document.body.addEventListener("htmx:beforeHistoryUpdate", (event) => {
+                const elt = event.detail.requestConfig && event.detail.requestConfig.elt;
+                if (elt && elt.matches && elt.matches("[data-list-search-query]")) event.detail.history.type = "replace";
+            });
+        },
+        // Looked up on every use: the filter form is replaced with each list response.
+        listQuery() { return document.querySelector("[data-list-search-query]"); },
+        listbox() { return this.$root.querySelector('[role="listbox"]'); },
+        options() { return Array.from(this.$root.querySelectorAll('[role="option"]')); },
+        setQ(event) {
+            this.q = event.target.value;
+            this.active = -1;
+            // IME: wait for the finished word (compositionend calls this again).
+            if (event.isComposing) return;
+            if (!this.onList) {
+                // Elsewhere htmx loads the dropdown from its own input trigger. A list
+                // page that rendered no toolbar has no such trigger: load on typing.
+                if (this.$refs.input.hasAttribute("data-list-search")) this.loadGlobal(400);
+                return;
+            }
+            clearTimeout(this.listTimer);
+            this.listTimer = setTimeout(() => this.filterList(), 300);
+            if (this.q.trim().length < 2) this.open = false;
+            else if (this.open) this.loadGlobal(400);
+        },
+        filterList() {
+            const hidden = this.listQuery();
+            if (!hidden || hidden.value === this.q) return;
+            hidden.value = this.q;
+            htmx.trigger(hidden, "list-search");
+        },
+        loadGlobal(delay) {
+            clearTimeout(this.globalTimer);
+            this.globalTimer = setTimeout(() => htmx.trigger(this.$refs.input, "global-search"), delay || 0);
+        },
+        /** "Überall suchen": opens or closes the dropdown of the global search. */
+        toggleGlobal() {
+            this.$refs.input.focus();
+            this.open = !this.open;
+            this.active = -1;
+            if (this.open) this.loadGlobal();
+        },
+        /**
+         * Arrow keys move through the options while focus stays in the field
+         * (``aria-activedescendant``); Enter opens the marked option. On a
+         * list page Arrow-down is also the way to open the dropdown.
+         */
+        onKey(event) {
+            const down = event.key === "ArrowDown";
+            const up = event.key === "ArrowUp";
+            if (event.key === "Enter" && this.hasResults && this.active >= 0) {
+                event.preventDefault();
+                this.options()[this.active].click();
+                return;
+            }
+            if (!down && !up) return;
+            if (!this.hasResults) {
+                if (down && this.onList && this.q.trim().length >= 2) {
+                    event.preventDefault();
+                    this.open = true;
+                    this.loadGlobal();
+                }
+                return;
+            }
+            const options = this.options();
+            if (!options.length) return;
+            event.preventDefault();
+            if (this.active < 0) this.active = down ? 0 : options.length - 1;
+            else this.active = (this.active + (down ? 1 : -1) + options.length) % options.length;
+            options.forEach((option, index) => {
+                option.setAttribute("aria-selected", index === this.active ? "true" : "false");
+            });
+            if (options[this.active].scrollIntoView) options[this.active].scrollIntoView({ block: "nearest" });
+        },
+        indexOptions() {
+            this.active = -1;
+            const options = this.options();
+            options.forEach((option, index) => {
+                option.id = this.$root.dataset.optionPrefix + index;
+                option.setAttribute("aria-selected", "false");
+            });
+            // The last option is the link to the full search, not a hit.
+            const hits = Math.max(options.length - 1, 0);
+            this.status = hits
+                ? (this.$root.dataset.statusCount || "").replace("{count}", hits)
+                : this.$root.dataset.statusNone || "";
+        },
         /**
          * Enter fuehrt auf ``/search/`` — aber erst ab zwei Zeichen.
          *
@@ -226,21 +345,29 @@ document.addEventListener("alpine:init", () => {
             }
         },
         focus() {
-            this.open = true;
+            if (!this.onList) this.open = true;
         },
         close() {
             this.open = false;
+            this.active = -1;
         },
         escape() {
-            this.open = false;
-            this.q = "";
+            this.close();
+            // On a list page the term is the list's filter: Escape only closes.
+            if (!this.onList) this.q = "";
         },
         // CSP-Build erlaubt nur Property-Pfade — daher computed getters.
         get hasResults() {
-            return this.open && this.q.length > 0;
+            return this.open && (this.onList ? this.q.trim().length >= 2 : this.q.length > 0);
+        },
+        get showGlobalHint() {
+            return this.onList && this.q.trim().length >= 2;
+        },
+        get activeId() {
+            return this.hasResults && this.active >= 0 ? this.$root.dataset.optionPrefix + this.active : "";
         },
         get ariaExpanded() {
-            return this.open ? "true" : "false";
+            return this.hasResults ? "true" : "false";
         },
     });
 
@@ -345,7 +472,9 @@ document.addEventListener("alpine:init", () => {
      */
     Alpine.data("mobileSearchInput", () => {
         const state = searchFieldState();
+        const initSearch = state.init;
         state.init = function () {
+            initSearch.call(this);
             this.$watch("searchOpen", (open) => {
                 if (open) {
                     this.$nextTick(() => this.$refs.input.focus());

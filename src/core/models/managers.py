@@ -29,11 +29,16 @@ class FacilityScopedQuerySet(models.QuerySet):
         from core.models import DocumentType
         from core.services.dynamic_protection import lock_dynamic_protection_many
         from core.services.dynamic_records import dynamic_facility_lookup
-        from core.services.events.fields import compute_event_search_text
         from core.services.option_usage import validate_option_references
+        from core.services.search_index import SEARCH_STATE_FIELDS, compute_record_search_text
 
         lock_dynamic_protection_many({obj.facility_id for obj in objects})
         current_rows = {}
+        state_fields = (
+            [name for name in SEARCH_STATE_FIELDS if hasattr(objects[0], name)]
+            if hasattr(objects[0], "search_text")
+            else []
+        )
         facility_lookup = dynamic_facility_lookup(self.model)
         if fields is not None:
             current_rows = {
@@ -41,13 +46,20 @@ class FacilityScopedQuerySet(models.QuerySet):
                 for row in self.filter(pk__in=[obj.pk for obj in objects])
                 .order_by(facility_lookup, "pk")
                 .select_for_update(of=("self",))
-                .values("pk", facility_lookup, "document_type_id", "data_json")
+                .values("pk", facility_lookup, "document_type_id", "data_json", *state_fields)
             }
             if "document_type" not in fields and "document_type_id" not in fields:
                 for obj in objects:
                     if obj.pk in current_rows:
                         obj.document_type_id = current_rows[obj.pk]["document_type_id"]
         for obj in objects:
+            current = current_rows.get(obj.pk)
+            if current is not None and fields is not None:
+                if "data_json" not in fields:
+                    obj.data_json = current["data_json"]
+                for name in state_fields:
+                    if name not in fields:
+                        setattr(obj, name, current[name])
             if (
                 obj.data_json
                 and obj.document_type_id is not None
@@ -65,7 +77,7 @@ class FacilityScopedQuerySet(models.QuerySet):
                 )
             obj._encrypt_sensitive_fields()
             if hasattr(obj, "search_text"):
-                obj.search_text = compute_event_search_text(obj.data_json, obj.document_type)
+                obj.search_text = compute_record_search_text(obj)
 
     def bulk_create(
         self,
@@ -93,12 +105,15 @@ class FacilityScopedQuerySet(models.QuerySet):
             return super().bulk_create(objects, **options)
 
     def bulk_update(self, objs, fields, *args, **kwargs):
+        from core.services.search_index import SEARCH_SOURCE_FIELDS
+
         objects = list(objs)
         fields = list(fields)
+        indexed_fields = SEARCH_SOURCE_FIELDS | {"search_text"}
         if (
             not objects
             or not hasattr(objects[0], "_encrypt_sensitive_fields")
-            or not {"data_json", "search_text", "document_type", "document_type_id"}.intersection(fields)
+            or not indexed_fields.intersection(fields)
         ):
             return super().bulk_update(objects, fields, *args, **kwargs)
         with transaction.atomic(using=self.db):
@@ -109,8 +124,29 @@ class FacilityScopedQuerySet(models.QuerySet):
                 fields.append("search_text")
             return super().bulk_update(objects, fields, *args, **kwargs)
 
+    def update(self, **kwargs):
+        from core.services.search_index import SEARCH_SOURCE_FIELDS, compute_record_search_text
+
+        if self.model._meta.model_name not in {"client", "case", "event"} or not SEARCH_SOURCE_FIELDS.intersection(
+            kwargs
+        ):
+            return super().update(**kwargs)
+        from core.services.dynamic_protection import lock_dynamic_protection_many
+
+        with transaction.atomic(using=self.db):
+            lock_dynamic_protection_many(self.values_list("facility_id", flat=True).distinct())
+            pks = list(self.order_by("facility_id", "pk").select_for_update(of=("self",)).values_list("pk", flat=True))
+            # Match the locked snapshot so concurrent inserts cannot bypass indexing.
+            count = models.QuerySet.update(self.filter(pk__in=pks), **kwargs)
+            for record in (
+                self.model.objects.filter(pk__in=pks).select_related("document_type").iterator(chunk_size=500)
+            ):
+                self.model.objects.filter(pk=record.pk).update(search_text=compute_record_search_text(record))
+            return count
+
     def update_or_create(self, defaults=None, create_defaults=None, **kwargs):
-        if self.model.__name__ not in {"DocumentType", "FieldTemplate"}:
+        configuration = self.model.__name__ in {"DocumentType", "FieldTemplate"}
+        if not configuration and self.model.__name__ not in {"Client", "Case", "Event"}:
             return super().update_or_create(defaults=defaults, create_defaults=create_defaults, **kwargs)
         from core.services.dynamic_protection import lock_dynamic_protection_many
 
@@ -126,7 +162,7 @@ class FacilityScopedQuerySet(models.QuerySet):
             else self.filter(**kwargs).values_list("facility_id", flat=True).distinct()
         )
         with transaction.atomic(using=self.db):
-            lock_dynamic_protection_many(facility_ids, exclusive=True)
+            lock_dynamic_protection_many(facility_ids, exclusive=configuration)
             return super().update_or_create(defaults=defaults, create_defaults=create_defaults, **kwargs)
 
 
@@ -189,6 +225,11 @@ class ClientQuerySet(FacilityScopedQuerySet):
         stage = kwargs["contact_stage"]
         expression = stage if hasattr(stage, "resolve_expression") else models.Value(stage)
         with transaction.atomic(using=self.db):
+            from core.services.dynamic_protection import lock_dynamic_protection_many
+            from core.services.search_index import SEARCH_SOURCE_FIELDS
+
+            if SEARCH_SOURCE_FIELDS.intersection(kwargs):
+                lock_dynamic_protection_many(self.values_list("facility_id", flat=True).distinct())
             # Use a plain outer query to lock person rows without joined children.
             locked_ids = list(
                 self.model._base_manager.using(self.db)
@@ -251,11 +292,18 @@ class EventQuerySet(FacilityScopedQuerySet):
         Without this gate, lower roles see metadata (DocumentType name,
         timestamp, client link) of events they aren't supposed to know exist.
         """
+        from django.contrib.postgres.expressions import ArraySubquery
+
+        from core.models import DocumentType
         from core.services.compliance import allowed_sensitivities_for_user
 
         if user is None or not getattr(user, "is_authenticated", False):
             return self.none()
-        return self.filter(document_type__sensitivity__in=allowed_sensitivities_for_user(user))
+        # Keep RLS checks on the small type set instead of repeating its join per event.
+        visible_types = DocumentType.objects.filter(sensitivity__in=allowed_sensitivities_for_user(user)).values("pk")
+        return self.alias(_visible_type_ids=ArraySubquery(visible_types)).filter(
+            _visible_type_ids__contains=[models.F("document_type_id")]
+        )
 
 
 class EventManager(FacilityScopedManager):

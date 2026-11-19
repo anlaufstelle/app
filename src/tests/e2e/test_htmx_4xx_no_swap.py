@@ -12,7 +12,6 @@ zeigt die Meldung — Muster ``test_goals_htmx_art18_rejection.py``.
 
 from __future__ import annotations
 
-import subprocess
 import sys
 import uuid
 
@@ -20,6 +19,7 @@ import pytest
 from playwright.sync_api import expect
 
 from ._date_helpers import expect_date_value, fill_date
+from ._helpers import SHELL_TIMEOUT_SECONDS, run_child
 
 pytestmark = pytest.mark.e2e
 
@@ -59,11 +59,11 @@ def _ensure_pending_proposal(e2e_env):
         "           'occurred_at': str(e.occurred_at)}); "
         "print('proposal=' + str(p.pk))"
     )
-    result = subprocess.run(
+    result = run_child(
         [sys.executable, "src/manage.py", "shell", "--no-imports", "-c", code],
         env=e2e_env,
-        capture_output=True,
-        text=True,
+        check=False,
+        timeout=SHELL_TIMEOUT_SECONDS,
     )
     pks = [ln.removeprefix("proposal=") for ln in result.stdout.splitlines() if ln.startswith("proposal=")]
     assert len(pks) == 1, f"Seed failed: {result.stderr}\n{result.stdout}"
@@ -87,11 +87,11 @@ def _ensure_number_tally_type(e2e_env):
         "DocumentTypeField.objects.create(document_type=dt, field_template=ft); "
         "print('doc_type=' + str(dt.pk))"
     )
-    result = subprocess.run(
+    result = run_child(
         [sys.executable, "src/manage.py", "shell", "--no-imports", "-c", code],
         env=e2e_env,
-        capture_output=True,
-        text=True,
+        check=False,
+        timeout=SHELL_TIMEOUT_SECONDS,
     )
     pks = [ln.removeprefix("doc_type=") for ln in result.stdout.splitlines() if ln.startswith("doc_type=")]
     assert len(pks) == 1, f"Seed failed: {result.stderr}\n{result.stdout}"
@@ -104,11 +104,11 @@ def _disable_tally_opt_in(e2e_env, document_type_pk):
         "from core.models import DocumentType; "
         f"DocumentType.objects.filter(pk='{document_type_pk}').update(tally_enabled=False)"
     )
-    result = subprocess.run(
+    result = run_child(
         [sys.executable, "src/manage.py", "shell", "--no-imports", "-c", code],
         env=e2e_env,
-        capture_output=True,
-        text=True,
+        check=False,
+        timeout=SHELL_TIMEOUT_SECONDS,
     )
     assert result.returncode == 0, f"Seed mutation failed: {result.stderr}\n{result.stdout}"
 
@@ -125,47 +125,63 @@ def _retire_document_type(e2e_env, document_type_pk):
     type here.
     """
     code = f"from core.models import DocumentType; DocumentType.objects.filter(pk='{document_type_pk}').delete()"
-    result = subprocess.run(
+    result = run_child(
         [sys.executable, "src/manage.py", "shell", "--no-imports", "-c", code],
         env=e2e_env,
-        capture_output=True,
-        text=True,
+        check=False,
+        timeout=SHELL_TIMEOUT_SECONDS,
     )
     assert result.returncode == 0, f"Cleanup failed: {result.stderr}\n{result.stdout}"
 
 
 class TestTallyCancelForDisabledTypeStaysInPlace:
-    def test_rejection_leaves_card_in_place_and_shows_notice(self, lead_page, base_url, e2e_env):
+    """Cancelling the number entry is client-side; the server route stays safe.
+
+    The cancel link of the popover/bottom sheet closes the dialog in the
+    browser (no request). The legacy ``cancel=1`` route is still served and
+    must reject a disabled type without swapping anything.
+    """
+
+    def test_client_side_cancel_closes_the_dialog_without_a_request(self, lead_page, base_url, e2e_env):
         document_type_pk = _ensure_number_tally_type(e2e_env)
         try:
             page = lead_page
             page.goto(f"{base_url}/", wait_until="domcontentloaded")
 
-            card = page.locator(f"#tally-action-{document_type_pk}")
-            expect(card).to_be_visible(timeout=5000)
-            card.locator(f"[data-testid='tally-increment-{document_type_pk}']").click()
-            cancel_link = card.locator(f"[data-testid='tally-cancel-{document_type_pk}']")
+            tile = page.locator(f"#tally-row-{document_type_pk}")
+            expect(tile).to_be_visible(timeout=5000)
+            tile.locator(f"[data-testid='tally-increment-{document_type_pk}']").click()
+            dialog = page.locator(f"#tally-number-form-slot [data-testid='tally-inline-row-{document_type_pk}']")
+            cancel_link = dialog.locator(f"[data-testid='tally-cancel-{document_type_pk}']")
             expect(cancel_link).to_be_visible(timeout=5000)
 
             # Another tab disables the type while the value form stays open.
             _disable_tally_opt_in(e2e_env, document_type_pk)
 
-            with page.expect_response(lambda r: "cancel=1" in r.url) as info:
-                cancel_link.click()
-            response = info.value
+            requests = []
+            page.on("request", lambda request: requests.append(request.url))
+            cancel_link.click()
+
+            expect(dialog).to_have_count(0, timeout=5000)
+            expect(tile).to_be_visible()
+            assert not [url for url in requests if "/partials/tally/increment/" in url], requests
+            expect(page.locator(_TOAST)).to_have_count(0)
+        finally:
+            _retire_document_type(e2e_env, document_type_pk)
+
+    def test_cancel_route_rejects_a_disabled_type_without_swapping(self, lead_page, base_url, e2e_env):
+        document_type_pk = _ensure_number_tally_type(e2e_env)
+        try:
+            _disable_tally_opt_in(e2e_env, document_type_pk)
+
+            response = lead_page.request.get(
+                f"{base_url}/partials/tally/increment/",
+                params={"document_type": document_type_pk, "cancel": "1"},
+                headers={"HX-Request": "true"},
+            )
 
             assert response.status == 400, response.status
             assert response.headers.get("hx-reswap") == "none"
-
-            # The card was not replaced by the message text — the value form is
-            # still there (no swap, thanks to HX-Reswap: none).
-            expect(card).to_be_visible(timeout=5000)
-            expect(cancel_link).to_be_visible()
-            assert "nicht für die Strichliste freigegeben" not in card.inner_text()
-
-            toast = page.locator(_TOAST)
-            expect(toast).to_be_visible(timeout=5000)
-            expect(toast).to_contain_text("nicht für die Strichliste freigegeben")
         finally:
             _retire_document_type(e2e_env, document_type_pk)
 

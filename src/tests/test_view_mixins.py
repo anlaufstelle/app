@@ -82,7 +82,8 @@ class TestHTMXPartialMixinRendersCorrectTemplate:
 
         mock_render.assert_called_once_with(view.request, "partial.html", {"x": 1})
 
-    def test_dispatches_full_template_otherwise(self):
+    @pytest.mark.parametrize("headers", [{}, {"HTTP_HX_REQUEST": "true", "HTTP_HX_HISTORY_RESTORE_REQUEST": "true"}])
+    def test_dispatches_full_template_otherwise(self, headers):
         from unittest.mock import patch
 
         cls = type(
@@ -93,7 +94,7 @@ class TestHTMXPartialMixinRendersCorrectTemplate:
         rf = RequestFactory()
 
         view = cls()
-        view.request = rf.get("/")
+        view.request = rf.get("/", **headers)
 
         with patch("django.shortcuts.render") as mock_render:
             mock_render.return_value = HttpResponse("ok")

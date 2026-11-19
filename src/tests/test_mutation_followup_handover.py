@@ -28,6 +28,7 @@ from django.utils import timezone
 
 from core.models import Client, DocumentType, DocumentTypeField, Event, FieldTemplate, WorkItem
 from core.services.case import _collect_highlights, _collect_stats, build_handover_summary
+from tests._factories import insert_event_past_save
 
 # ---------------------------------------------------------------------------
 # Helper-Factories — bewusst klein, damit Tests nicht von komplexen
@@ -43,6 +44,8 @@ def _make_doc_type(facility, *, system_type: str | None = None, name: str = "Doc
     )
     if system_type:
         kwargs["system_type"] = system_type
+    if system_type == DocumentType.SystemType.BAN:
+        kwargs["min_contact_stage"] = "identified"
     return DocumentType.objects.create(**kwargs)
 
 
@@ -55,7 +58,8 @@ def _make_event(
     offset_minutes: int = 0,
 ) -> Event:
     """Event mit ``occurred_at = now + offset_minutes`` (oft negativ)."""
-    return Event.objects.create(
+    create = insert_event_past_save if doc_type.system_type == "ban" and client is None else Event.objects.create
+    return create(
         facility=facility,
         client=client,
         document_type=doc_type,
@@ -423,6 +427,7 @@ class TestBuildHandoverSummaryMutations:
             facility=facility,
             name="Hausverbot",
             system_type="ban",
+            min_contact_stage="identified",
         )
         ft = FieldTemplate.objects.create(
             facility=facility,

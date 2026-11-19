@@ -26,6 +26,16 @@ class UnknownAuditDetailKeyError(ValueError):
 # ---------------------------------------------------------------------------
 
 AUDIT_DETAIL_KEYS: dict[str, str] = {
+    "run_id": "Random scan invocation UUID correlating webhook deliveries and the run marker (Refs #2719)",
+    "error_class": (
+        "Webhook failure exception class, including WebhookURLRejectedError; paired reason is a fixed code "
+        "(scheme/hostname/unresolvable/not_global/address/transport), never a message, URL or credentials (Refs #2719)"
+    ),
+    "column_sources": "Fixed direct source kinds of delivered list columns; no record IDs or values",
+    "list": "Fixed list identifier for structured filters or column preferences/output; no record IDs or values",
+    "field_slugs": "Configured field slugs used to filter a list; never field values",
+    "event_field_slugs": "Configured event field slugs used to filter a related list; never values",
+    "event_document_type": "Configured document type of the matching-event filter; no record contents",
     "discarded_field_count": "Number of filled dynamic fields discarded by a confirmed type change; no values",
     "review_field": "Configured field key or fixed column name; never a text value",
     "reviewed_until": "Review expiry date in ISO format; no free text",
@@ -50,7 +60,7 @@ AUDIT_DETAIL_KEYS: dict[str, str] = {
     "count": "Anzahl betroffener Zeilen eines Bulk-/Cron-Laufs",
     "rows": "Zeilenzahl eines Imports",
     "created": "Zahl neu angelegter Zeilen eines Imports",
-    "columns": "Spaltennamen der Importdatei — Schema, kein Inhalt",
+    "columns": "Spaltennamen der Importdatei oder stabile Kennungen ausgegebener Listenspalten — kein Inhalt",
     "remaining": "verbleibende MFA-Wiederherstellungscodes",
     "filter_count": "Zeilenzahl eines gefilterten AuditLog-Exports",
     "event_count": "Zahl der Ereignisse eines Offline-Bundles",
@@ -249,10 +259,10 @@ AUDIT_DETAIL_KEYS: dict[str, str] = {
     "artifact_released": "Kennzeichen, dass ein Artefakt das Haus verlassen hat (Refs #1770)",
     "system": "Kennzeichen eines nicht request-getriebenen Vorgangs (Refs #1369)",
     "reason": (
-        "Grund eines Sicherheitsverstosses/Legal Holds, Ausloeser eines "
-        "Credential-Widerrufs (Refs #1965: password_change/password_reset/invite_setup) "
-        "und Grund einer Kontingent-Ablehnung (Refs #2129: quota_exceeded) "
-        "— feste Slugs"
+        "Security violation/legal hold reason, credential revocation trigger "
+        "(Refs #1965: password_change/password_reset/invite_setup), quota rejection "
+        "(Refs #2129: quota_exceeded), or webhook failure "
+        "(Refs #2719: scheme/hostname/unresolvable/not_global/address/transport); fixed slugs"
     ),
     # -- Bewusst zugelassener Freitext ------------------------------------
     # Diese Schluessel tragen echten Freitext. Sie zu verbieten waere falsch —

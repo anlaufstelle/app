@@ -9,6 +9,14 @@
 
     const BASE_DELAY = 12_000;
     const MAX_DELAY = 60_000;
+    // Deadline for one whole cycle (watch request plus its follow-ups, which share
+    // one AbortController). The watch endpoint is a conditional short request, not
+    // a long poll: it answers 304 or a small JSON at once. 30 s is a chosen bound,
+    // modelled on the default worker timeout (gunicorn --timeout, configurable);
+    // a cycle that takes longer is treated as a stuck connection. It is implemented
+    // with a timer and an AbortController, not AbortSignal.timeout, so that older
+    // iOS Safari versions are covered.
+    const CYCLE_DEADLINE = 30_000;
     const FILTER_KEYS = ["date", "time_filter", "type", "doc_type", "view"];
     const WATCH_HEADER = "X-Zeitstrom-Watch";
     const VALIDATORS_HEADER = "X-Zeitstrom-Validators";
@@ -19,7 +27,7 @@
         "feed",
         "tally_counts",
         "tally_topology",
-        "current_shift",
+        "kpi",
         "focus_box",
         "bans",
         "handover_note",
@@ -70,6 +78,9 @@
         let pageActive = true;
         let pendingFilterTransition = null;
         let abortedTransitionBaseline = null;
+        // A repair request of ban-details-toggle.js that waits for the running
+        // cycle or the open time-filter transition to end.
+        let banRepairQueued = false;
 
         // The first request carries the server-rendered topology baseline.
         // Regions whose full render cannot share one DB snapshot
@@ -153,9 +164,19 @@
             }, nextDelay());
         }
 
+        function clearDeadline(currentCycle) {
+            if (currentCycle.deadlineTimer !== null) {
+                window.clearTimeout(currentCycle.deadlineTimer);
+                currentCycle.deadlineTimer = null;
+            }
+        }
+
         function abortCycle(invalidate) {
             if (invalidate) generation += 1;
-            if (cycle) cycle.controller.abort();
+            if (cycle) {
+                clearDeadline(cycle);
+                cycle.controller.abort();
+            }
             cycle = null;
         }
 
@@ -267,6 +288,10 @@
         function swapRegion(target, html, swapStyle) {
             const scrollX = window.scrollX;
             const scrollY = window.scrollY;
+            // focus-management.js remembers where the focus sat inside the region and
+            // hands it to the same control afterwards; it also restores the scroll.
+            const guard = window.backgroundSwapGuard;
+            const snapshot = guard ? guard.capture(target) : null;
             if (window.htmx && typeof window.htmx.swap === "function") {
                 // Use HTMX's normal insertion pipeline so hx-* attributes are
                 // initialized and Alpine's mutation observer sees the same
@@ -280,6 +305,10 @@
             } else {
                 target.innerHTML = html;
             }
+            if (snapshot) {
+                guard.restore(target, snapshot);
+                return;
+            }
             // A background refresh must never move the reader. HTMX itself
             // does not request scrolling here, but extensions or focus
             // restoration may do so during a swap.
@@ -288,12 +317,16 @@
             }
         }
 
+        // Event cards, activity cards and tally-hour groups keep their opened state
+        // across a background swap; all three are expandableCard-style components.
+        const CARD_TOGGLE_SELECTOR =
+            'button[aria-controls^="event-detail-"], button[aria-controls^="activity-detail-"], ' +
+            'button[aria-controls^="tally-group-"]';
+
         function preserveFeedCardState(target, html) {
             const states = new Map();
             target
-                .querySelectorAll(
-                    'button[aria-controls^="event-detail-"], button[aria-controls^="activity-detail-"]',
-                )
+                .querySelectorAll(CARD_TOGGLE_SELECTOR)
                 .forEach(function (button) {
                     states.set(
                         button.getAttribute("aria-controls"),
@@ -305,9 +338,7 @@
             const template = document.createElement("template");
             template.innerHTML = html;
             template.content
-                .querySelectorAll(
-                    'button[aria-controls^="event-detail-"], button[aria-controls^="activity-detail-"]',
-                )
+                .querySelectorAll(CARD_TOGGLE_SELECTOR)
                 .forEach(function (button) {
                     const controls = button.getAttribute("aria-controls");
                     if (!states.has(controls)) return;
@@ -388,7 +419,7 @@
 
         async function refreshChrome(component, signal, expectedGeneration, expectedValidator) {
             const config = {
-                current_shift: [root.dataset.currentShiftUrl, "zeitstrom-current-shift-slot"],
+                kpi: [root.dataset.kpiUrl, "zeitstrom-kpi-slot"],
                 focus_box: [root.dataset.focusBoxUrl, "zeitstrom-focus-box-slot"],
                 bans: [root.dataset.bansUrl, "zeitstrom-bans-slot"],
             }[component];
@@ -513,18 +544,29 @@
         function poll() {
             if (!canPoll() || pendingFilterTransition) return Promise.resolve();
             if (cycle && cycle.generation === generation) return cycle.promise;
+            takeQueuedBanRepair();
             clearTimer();
             const currentCycle = {
                 generation: generation,
                 controller: new AbortController(),
                 promise: null,
+                deadlineTimer: null,
+                timedOut: false,
             };
             cycle = currentCycle;
+            // Only this timer marks the abort as a deadline expiry; pause() and
+            // stop() abort through abortCycle(), which clears it first, so they
+            // never count as a failure.
+            currentCycle.deadlineTimer = window.setTimeout(function () {
+                currentCycle.deadlineTimer = null;
+                currentCycle.timedOut = true;
+                currentCycle.controller.abort();
+            }, CYCLE_DEADLINE);
             currentCycle.promise = runCycle(currentCycle)
                 .catch(function (error) {
                     if (
                         currentCycle.generation === generation &&
-                        !currentCycle.controller.signal.aborted &&
+                        (!currentCycle.controller.signal.aborted || currentCycle.timedOut) &&
                         !stopped
                     ) {
                         failures += 1;
@@ -532,9 +574,11 @@
                     if (error && error.name === "AbortError") return;
                 })
                 .finally(function () {
+                    clearDeadline(currentCycle);
                     if (cycle === currentCycle) {
                         cycle = null;
-                        schedule();
+                        if (banRepairQueued) pollImmediately();
+                        else schedule();
                     }
                 });
             return currentCycle.promise;
@@ -676,6 +720,7 @@
             abortCycle(true);
             const name = detail ? detail.name : "";
             delete validators.feed;
+            delete validators.kpi;
             if (!name || name === "date" || name === "time_filter" || name === "view") {
                 delete validators.tally_counts;
                 delete validators.tally_topology;
@@ -699,6 +744,7 @@
                 ? baseline.previousTopology
                 : validators.tally_topology;
             delete validators.feed;
+            delete validators.kpi;
             delete validators.tally_counts;
             pageEtag = "";
             failures = 0;
@@ -721,6 +767,33 @@
             pageEtag = "";
             failures = 0;
             schedule();
+        }
+
+        // Forget what the page is known to hold for the KPI and ban slots, so the
+        // next cycle asks for both again (the server reports a component without a
+        // validator as changed: 200 instead of 304). The topology validator is
+        // never touched, so a repair cannot cause a full navigation.
+        function takeQueuedBanRepair() {
+            if (!banRepairQueued) return false;
+            banRepairQueued = false;
+            delete validators.kpi;
+            delete validators.bans;
+            pageEtag = "";
+            failures = 0;
+            return true;
+        }
+
+        function onBanSlotsStale() {
+            // ban-details-toggle.js found the KPI slot and the ban slot showing
+            // different lists. The request is queued and taken by the next cycle
+            // that starts: a running cycle is not aborted (it may be the one that
+            // brings the missing slot) and an open time-filter transition keeps its
+            // generation and topology proof; both poll again when they end.
+            if (stopped) return;
+            banRepairQueued = true;
+            if (cycle !== null || pendingFilterTransition) return;
+            clearTimer();
+            pollImmediately();
         }
 
         function onQuickExitLeaving() {
@@ -755,6 +828,7 @@
             window.addEventListener("zeitstrom:filter-changed", onFilterChanged);
             window.addEventListener("zeitstrom:filter-transition", onFilterTransition);
             window.addEventListener("zeitstrom-changed", onZeitstromChanged);
+            window.addEventListener("zeitstrom:ban-slots-stale", onBanSlotsStale);
             document.body.addEventListener("htmx:configRequest", onHtmxConfigRequest);
             document.body.addEventListener("htmx:afterRequest", onHtmxAfterRequest);
             pollImmediately();

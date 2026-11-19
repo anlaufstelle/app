@@ -13,11 +13,11 @@ permissions:
 jobs:
   test:
     runs-on: ubuntu-24.04  # Moving label switches to Ubuntu 26 on 2026-10-19; upgrade deliberately after v0.99.8.
-    # Three file-based slices cover the complete collected unit suite (Refs #2598).
-    # Current collection: 24,951 tests (23,221 under src/tests, without release tooling).
-    # v0.99.7 measured 48-50 minutes on 2 vCPUs before slicing.
-    # 35 minutes per slice leaves room for runner variation and startup;
-    # the stage probe must confirm a mean <=24.5 minutes per slice.
+    # Three file-based slices use Stage duration weights refreshed on 2026-11-11 (Refs #2646).
+    # Each slice runs two workers (Makefile UNIT_WORKERS); file weights sum all duration phases.
+    # Budget estimate: weighted seconds / 2 + six minutes for setup and runner variation.
+    # The six-minute reserve is unmeasured; measure setup in the next Stage run.
+    # Stage acceptance requires EACH job in EACH run <=24.5 minutes (70% of 35), including setup.
     timeout-minutes: 35
     strategy:
       fail-fast: false
@@ -59,8 +59,12 @@ jobs:
       # error`` stirbt damit django.setup() (Stage-CI #137, v0.96.0). Das
       # Runner-Image bringt das Paket nicht mit; kuenftige WeasyPrint-Versionen
       # setzen es voraus. Gleiche Zeile in e2e.yml, Paket auch im Dockerfile.
-      - run: sudo apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 update && sudo apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 install -y gettext libharfbuzz-subset0
-        timeout-minutes: 5
+      # apt budget (scripts/ci/apt_install.sh): skips apt when the packages are present; otherwise a dead
+      # first mirror costs one attempt per file (8 files: 4 InRelease + 2 .deb per package) x 20 s
+      # = 160 s of the 480 s limit (320 s with the resolution doubled), so the fallback mirror is still
+      # reached (#2707).
+      - run: scripts/ci/apt_install.sh gettext libharfbuzz-subset0
+        timeout-minutes: 8
       # ``styles.css`` ist ein gitignoriertes Tailwind-Build-Artefakt (v4, #1480):
       # der Prod-Dockerfile baut es, die PWA-/APP_SHELL-Guards und der
       # collectstatic-Test brauchen es ebenfalls. Schritt analog zu e2e.yml.

@@ -38,6 +38,7 @@ from __future__ import annotations
 from collections.abc import Callable
 
 from django.db import transaction
+from django.db.models import QuerySet
 from django.utils import timezone
 
 from core.models import Event, EventHistory, FieldTemplate, RectificationRequest, ShiftHandoverNote
@@ -113,7 +114,7 @@ def _locked_compare_and_swap(model, pk, *, expected: dict, updates: dict) -> boo
     with transaction.atomic():
         if model in DYNAMIC_DATA_MODELS:
             from core.services.dynamic_protection import lock_dynamic_protection
-            from core.services.events.fields import compute_event_search_text
+            from core.services.search_index import compute_record_search_text
 
             facility_id = model.objects.filter(pk=pk).values_list(dynamic_facility_lookup(model), flat=True).first()
             if facility_id is None:
@@ -125,9 +126,13 @@ def _locked_compare_and_swap(model, pk, *, expected: dict, updates: dict) -> boo
             updates = updates.copy()
             if "data_json" in updates and locked.document_type_id:
                 updates["data_json"] = encrypt_dynamic_data(locked.document_type, updates["data_json"])
-                if model is Event:
-                    updates["search_text"] = compute_event_search_text(updates["data_json"], locked.document_type)
-            changed = bool(model.objects.for_facility(facility_id).filter(pk=pk, **expected).update(**updates))
+            if "data_json" in updates and hasattr(locked, "search_text"):
+                locked.data_json = updates["data_json"]
+                updates["search_text"] = compute_record_search_text(locked)
+            # The gate, row lock and derived index above already protect this exact CAS.
+            changed = bool(
+                QuerySet.update(model.objects.for_facility(facility_id).filter(pk=pk, **expected), **updates)
+            )
             if changed and model is Event and "data_json" in updates:
                 from core.services.dynamic_protection import remove_encrypted_field_reviews
 
@@ -198,7 +203,8 @@ def _rotate_dynamic_json_model(model, *, dry_run: bool, on_contended: Callable[[
     """Rotate nullable-type carriers, including deleted rows and timestamp-less episodes.
 
     Compare the stored payload and, where present, its update timestamp before
-    writing. Concurrent writers win over stale rotation candidates.
+    writing. Concurrent writers win over stale rotation candidates. The update
+    timestamp itself is left unchanged.
     """
     updated = 0
     pks = list(model.objects.values_list("pk", flat=True))
@@ -216,8 +222,11 @@ def _rotate_dynamic_json_model(model, *, dry_run: bool, on_contended: Callable[[
             expected = {"data_json": obj.data_json}
             updates = {"data_json": healed}
             if hasattr(obj, "updated_at"):
+                # Compare only: a concurrent business write still wins (Refs #2131).
+                # ``updated_at`` of people and tasks anchors the inactivity period
+                # before anonymization; a key change is no business change and
+                # must not postpone it (Refs #2715, pattern of the handover notes).
                 expected["updated_at"] = obj.updated_at
-                updates["updated_at"] = timezone.now()
             if _locked_compare_and_swap(model, pk, expected=expected, updates=updates):
                 updated += 1
             elif on_contended is not None:
@@ -539,6 +548,33 @@ def _reencrypt_attachments(dry_run: bool, *, on_contended: Callable[[], None] | 
     return updated
 
 
+def _reencrypt_saved_list_filters(dry_run: bool, *, on_contended=None) -> int:
+    """Rotate both private columns without changing the user-visible revision."""
+    from core.models import SavedListFilter
+
+    updated = 0
+    for pk in list(SavedListFilter.objects.values_list("pk", flat=True)):
+        saved = SavedListFilter.objects.filter(pk=pk).first()
+        if saved is None:
+            continue
+        expected, updates = {}, {}
+        for column in ("name_encrypted", "definition_encrypted"):
+            value = getattr(saved, column)
+            if not is_encrypted_value(value):
+                continue
+            plaintext = _decrypt_for_rotation(value)
+            if plaintext is not _UNREADABLE:
+                expected[column] = value
+                updates[column] = encrypt_field(plaintext)
+        if not updates:
+            continue
+        if dry_run or _locked_compare_and_swap(SavedListFilter, pk, expected=expected, updates=updates):
+            updated += 1
+        elif on_contended is not None:
+            on_contended()
+    return updated
+
+
 def rotate_all(*, dry_run: bool, on_totp_contended: Callable[[list[int]], None] | None = None) -> dict[str, int]:
     """Fuehrt alle acht Rotationspfade aus und meldet Kontention additiv.
 
@@ -580,7 +616,10 @@ def rotate_all(*, dry_run: bool, on_totp_contended: Callable[[list[int]], None] 
         on_contended=_count_contended,
     )
 
+    saved_filters_updated = _reencrypt_saved_list_filters(dry_run, on_contended=_count_contended)
+
     return {
+        "saved_list_filters": saved_filters_updated,
         "events": events_updated,
         "event_history": history_updated,
         "attachments": attachments_updated,

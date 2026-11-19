@@ -19,6 +19,8 @@ Template hooks (added in the data-testid commit):
   pending-deletion-request link
 - ``data-testid="nav-items"`` on the desktop sidebar entry container and
   ``data-testid="mobile-more-items"`` on the mobile „Mehr" dropdown (Refs #1813)
+- ``data-testid="tally-increment-<document type pk>"`` on the action of each tally
+  tile (a ``<button>`` for a +1 tile, an ``<a>`` for a number tile)
 
 When extending: keep helpers small, return ``Locator``s, and document the
 template hook each helper depends on.
@@ -42,6 +44,24 @@ def find_client_link(page: Page, pseudonym: str) -> Locator:
     return page.locator(f"[data-testid='client-row'][data-pseudonym='{pseudonym}']").locator(
         "[data-testid='client-detail-link']"
     )
+
+
+def find_first_by_exact_testid(scope: Page | Locator, candidates: Locator) -> Locator:
+    """Locator for the first match of ``candidates``, addressed by its exact ``data-testid``.
+
+    Reads the ``data-testid`` of the first element matching ``candidates`` (e.g.
+    ``panel.locator("button[data-testid^='tally-increment-']")``) and returns
+    ``scope.get_by_test_id(<that value>)``. The picked element is the same one a
+    positional lookup would pick, but the returned locator stays bound to it if
+    the list is re-rendered or reordered, and ``get_by_test_id`` matches the
+    value exactly.
+
+    Fails (timeout) when ``candidates`` matches nothing, so callers should assert
+    presence first when it is optional.
+    """
+    testid = candidates.first.get_attribute("data-testid")
+    assert testid, "the first candidate has no data-testid"
+    return scope.get_by_test_id(testid)
 
 
 def find_first_client_link(page: Page) -> Locator:
@@ -136,23 +156,14 @@ def open_mobile_more(page: Page) -> Locator:
     return page.locator("[data-testid='mobile-more-items']")
 
 
-def open_mobile_search_overlay(page: Page) -> Locator:
-    """Oeffnet „Mehr" → „Suche" und gibt das sichtbare Such-Overlay zurueck.
-
-    Refs #1861: Der Weg ins Overlay fuehrt ueber zwei Klicks und war in jedem
-    Test einzeln ausgeschrieben. Er gehoert hierher — zumal er seit dem Fix
-    eine zweite Zusage traegt: das Mehr-Dropdown ist danach **zu** (sonst
-    faengt dessen ``@click.away="closeAll"`` den ersten Tap ins Suchfeld ab und
-    schliesst das Overlay wieder).
-
-    Template-Hooks: ``mobile-nav-more``, ``mobile-nav-search``,
-    ``mobile-search-overlay``, ``mobile-more-items``.
-    """
-    page.locator("[data-testid='mobile-nav-more']").click()
-    page.locator("[data-testid='mobile-nav-search']").click()
-    overlay = page.locator("[data-testid='mobile-search-overlay']")
-    overlay.wait_for(state="visible", timeout=10000)
-    return overlay
+def header_search(page: Page) -> Locator:
+    """Open compact mobile search when necessary and return the shared field."""
+    trigger = page.locator("[data-mobile-search-trigger]:visible")
+    if trigger.count() and trigger.get_attribute("aria-expanded") == "false":
+        trigger.click()
+    field = page.locator("[data-testid='header-search'] [data-testid='global-search-input']")
+    field.wait_for(state="visible", timeout=10000)
+    return field
 
 
 def subnav_tab(page: Page, key: str) -> Locator:
@@ -261,6 +272,30 @@ def wait_for_settled(locator: Locator, timeout: int = 5000) -> None:
     """
     locator.page.wait_for_function(
         "el => getComputedStyle(el).transform === 'none'",
+        arg=locator.element_handle(),
+        timeout=timeout,
+    )
+
+
+def wait_for_transition_end(locator: Locator, timeout: int = 5000) -> None:
+    """Wait until the enter transition of a revealed panel has finished and it rests visibly.
+
+    While an ``x-transition`` runs, ``bounding_box()`` of a descendant is computed through a
+    fractional ``translate`` and can come out a few thousandths of a pixel short (a 44 px
+    target measures 43.99997). Size assertions must measure the state the user sees after the
+    transition: no running animation on the panel, full opacity and no remaining offset.
+    Tailwind 4 moves the offset into the individual ``translate`` property, so ``transform``
+    alone says nothing here. Call it after the panel is visible, never instead of that check.
+    """
+    locator.page.wait_for_function(
+        """el => {
+            const style = getComputedStyle(el);
+            const offset = style.translate;
+            return el.getAnimations().length === 0
+                && style.opacity === '1'
+                && style.transform === 'none'
+                && (offset === 'none' || offset.split(' ').every(part => parseFloat(part) === 0));
+        }""",
         arg=locator.element_handle(),
         timeout=timeout,
     )

@@ -6,5 +6,6 @@
   "/search?q=Kontakt": 500,
   "/statistics": 1000,
   "/statistics/export/pdf": 5000,
-  "/statistics/export/csv": 2000
+  "/statistics/export/csv": 2000,
+  "/events/": 500
 }

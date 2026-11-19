@@ -54,6 +54,8 @@
     var containers = document.querySelectorAll("[data-filter-persist]");
     var elements = [];
     containers.forEach(function (container) {
+      // Personal definitions stay server-side, including their metadata values.
+      if (container.querySelector('[name="saved"], [name="adjust_saved"]')) return;
       var inputs = container.querySelectorAll("select[name], input[name]");
       inputs.forEach(function (el) {
         if (el.hasAttribute("data-filter-persist-exclude")) return;
@@ -68,6 +70,11 @@
    * Read current filter values and persist to sessionStorage.
    */
   function saveFilters() {
+    // Refs #2660: logout and "quick exit" empty the tab's sessionStorage and
+    // set this flag. The old document may live on for a moment (late input,
+    // slow logout), but must not store filter values again.
+    if (window.__tabStorageWiped) return;
+
     var elements = getFilterElements();
     if (elements.length === 0) return;
 
@@ -248,22 +255,218 @@
   }
 
   /**
-   * Attach change listeners to filter elements.
+   * Persist on change/input. Delegated on the document: forms that are replaced
+   * out of band (contacts list) keep saving without re-attaching listeners.
    */
+  var inputTimer;
+  function inFilterContainer(event) {
+    var target = event.target;
+    return !!(target && target.closest && target.closest("[data-filter-persist]"));
+  }
+
   function attachListeners() {
-    var elements = getFilterElements();
-    elements.forEach(function (el) {
-      el.addEventListener("change", saveFilters);
-      // For text inputs, also listen to input event (debounced save)
-      if (el.tagName === "INPUT") {
-        var timer;
-        el.addEventListener("input", function () {
-          clearTimeout(timer);
-          timer = setTimeout(saveFilters, 300);
-        });
-      }
+    if (attachListeners.done) return;
+    attachListeners.done = true;
+    document.addEventListener("change", function (event) {
+      if (inFilterContainer(event)) saveFilters();
+    });
+    // For text inputs, also listen to input event (debounced save)
+    document.addEventListener("input", function (event) {
+      if (!inFilterContainer(event) || event.target.tagName !== "INPUT") return;
+      clearTimeout(inputTimer);
+      inputTimer = setTimeout(saveFilters, 300);
     });
   }
+
+  // ---- Shared list filter panel (details[data-filter-panel]) ----
+
+  // The "Ansichten" menu of the toolbar (data-list-menu) shares focus, Escape
+  // and outside-click handling; the filter panel comes first in the toolbar.
+  var PANEL = "details[data-filter-panel], details[data-list-menu]";
+  var PANEL_BODY = "[data-filter-panel-body], [data-list-menu-body]";
+
+  function panelToggle(panel) {
+    return panel.querySelector("summary");
+  }
+
+  function firstPanelField(panel) {
+    var body = panel.querySelector(PANEL_BODY);
+    if (!body) return null;
+    return (
+      body.querySelector('input:not([type="hidden"]):not([disabled]), select:not([disabled])') ||
+      body.querySelector("a[href], button:not([disabled])")
+    );
+  }
+
+  function closePanel(panel, returnFocus) {
+    panel.open = false;
+    if (returnFocus) {
+      var toggle = panelToggle(panel);
+      if (toggle) toggle.focus();
+    }
+  }
+
+  // Focus the first field on open, unless focus is already inside (e.g. after
+  // an out-of-band swap re-created the open panel around the active control).
+  document.addEventListener(
+    "toggle",
+    function (event) {
+      var panel = event.target;
+      if (!panel || !panel.matches || !panel.matches(PANEL) || !panel.open) return;
+      var body = panel.querySelector(PANEL_BODY);
+      if (body && body.contains(document.activeElement)) return;
+      var field = firstPanelField(panel);
+      if (field) field.focus();
+    },
+    true
+  );
+
+  document.addEventListener("keydown", function (event) {
+    if (event.key !== "Escape") return;
+    var target = event.target;
+    var panel = target && target.closest ? target.closest(PANEL) : null;
+    if (!panel || !panel.open) return;
+    event.preventDefault();
+    closePanel(panel, true);
+  });
+
+  document.addEventListener("click", function (event) {
+    var target = event.target;
+    if (!target || !target.closest) return;
+    // "Zeitraum" without a preset has no request: it opens the date fields.
+    var custom = target.closest('a[data-period-segment][data-period="custom"]');
+    if (custom && !custom.hasAttribute("hx-get")) {
+      var owner = custom.closest("form") || document;
+      var own = owner.querySelector(PANEL);
+      if (own) {
+        event.preventDefault();
+        own.open = true;
+        var field = firstPanelField(own);
+        if (field) field.focus();
+        return;
+      }
+    }
+    document.querySelectorAll(PANEL + "[open]").forEach(function (panel) {
+      if (!panel.contains(target)) closePanel(panel, false);
+    });
+  });
+
+  // JavaScript-only: the "Filtern" fallback is superfluous once htmx filters
+  // immediately. Without htmx it stays, so the form remains usable.
+  function hideSubmitFallbacks(root) {
+    if (typeof htmx === "undefined" || !htmx) return;
+    root.querySelectorAll("[data-filter-submit-fallback]").forEach(function (button) {
+      button.hidden = true;
+    });
+  }
+
+  // The form is re-rendered out of band after every response. Carry over what
+  // the user is doing in the old form: the open panel and the text being typed.
+  document.addEventListener("htmx:oobBeforeSwap", function (event) {
+    var detail = event.detail || {};
+    var old = detail.target;
+    var fragment = detail.fragment;
+    if (!old || !fragment || !old.matches || !old.matches("form") || !old.querySelector(PANEL)) return;
+    hideSubmitFallbacks(fragment);
+    var oldPanel = old.querySelector(PANEL);
+    var newPanel = fragment.querySelector(PANEL);
+    if (oldPanel && oldPanel.open && newPanel) newPanel.open = true;
+    var active = document.activeElement;
+    if (active && active.id && active.tagName === "INPUT" && old.contains(active)) {
+      var incoming = fragment.querySelector("#" + CSS.escape(active.id));
+      if (incoming && incoming.type !== "hidden") incoming.value = active.value;
+    }
+  });
+
+  // A swap changes the state (preset, chips) without a change event: store it.
+  document.addEventListener("htmx:oobAfterSwap", function (event) {
+    var target = event.target;
+    if (target && target.matches && target.matches("form[data-filter-persist]")) saveFilters();
+  });
+
+  // ---- List frame (#2946): sort selection, loading and error state ----
+
+  var LIST_TABLE = "[data-list-table]";
+
+  function listError(table) {
+    var frame = table.closest("[data-list-frame]");
+    return frame ? frame.querySelector("[data-list-error]") : null;
+  }
+
+  function listTable(event) {
+    var table = event.detail && event.detail.target;
+    return table && table.matches && table.matches(LIST_TABLE) ? table : null;
+  }
+
+  // The sort selection of phones has no button of its own: it sends its form.
+  document.addEventListener("change", function (event) {
+    var select = event.target;
+    if (select && select.matches && select.matches("[data-list-sort-select]") && select.form) {
+      select.form.requestSubmit();
+    }
+  });
+
+  // While the list reloads, the previous rows stay dimmed (input.css) and the
+  // status line announces the reload; the response replaces it with the result.
+  document.addEventListener("htmx:beforeRequest", function (event) {
+    var table = listTable(event);
+    if (!table) return;
+    table.setAttribute("aria-busy", "true");
+    var error = listError(table);
+    if (error) error.hidden = true;
+    var status = document.querySelector("[data-list-status][data-loading-text]");
+    if (status) status.textContent = status.getAttribute("data-loading-text");
+  });
+
+  document.addEventListener("htmx:afterRequest", function (event) {
+    var table = listTable(event);
+    if (table) table.removeAttribute("aria-busy");
+  });
+
+  // A failed reload keeps the last rows and offers the same request again.
+  function showListError(event) {
+    var table = listTable(event);
+    var error = table && listError(table);
+    if (!error) return;
+    var xhr = event.detail.xhr;
+    // 4xx answers (session, permissions, archived facility) keep their handling in htmx-errors.js.
+    if (event.type === "htmx:responseError" && xhr && xhr.status < 500) return;
+    // The banner replaces the generic toast of htmx-errors.js.
+    event.stopPropagation();
+    error.dataset.retryPath = event.detail.pathInfo ? event.detail.pathInfo.finalRequestPath : "";
+    error.hidden = false;
+  }
+  ["htmx:responseError", "htmx:sendError", "htmx:timeout"].forEach(function (name) {
+    document.addEventListener(name, showListError, true);
+  });
+
+  document.addEventListener("click", function (event) {
+    var retry = event.target && event.target.closest ? event.target.closest("[data-list-retry]") : null;
+    if (!retry) return;
+    var error = retry.closest("[data-list-error]");
+    var frame = retry.closest("[data-list-frame]");
+    var table = frame ? frame.querySelector(LIST_TABLE) : null;
+    if (table && error && error.dataset.retryPath) {
+      htmx.ajax("GET", error.dataset.retryPath, { target: table, swap: "innerHTML" });
+    }
+  });
+
+  // A removed chip takes the focus with it: move it to a control that stays —
+  // the header field for the search chip, otherwise the filter button.
+  var chipFocus = null;
+  document.addEventListener("click", function (event) {
+    var chip = event.target && event.target.closest ? event.target.closest("[data-chip-remove], [data-filter-clear-all]") : null;
+    var frame = chip && chip.closest("[data-list-frame]");
+    if (!frame) return;
+    var search = chip.getAttribute("data-filter-key") === "q" && document.querySelector("[data-list-search]");
+    chipFocus = { frame: frame, search: search };
+  });
+  document.addEventListener("htmx:afterSettle", function (event) {
+    if (!chipFocus || !listTable(event)) return;
+    var next = chipFocus.search || chipFocus.frame.querySelector("[data-filter-panel-toggle]");
+    chipFocus = null;
+    if (next) next.focus();
+  });
 
   // Reset-Link-Delegation global registrieren (Refs #1611) — greift auch,
   // wenn der Link erst per HTMX-Swap in den DOM kommt.
@@ -271,7 +474,8 @@
 
   // Initialise on DOMContentLoaded
   document.addEventListener("DOMContentLoaded", function () {
-    // Only act if there are filter-persist containers on this page
+    hideSubmitFallbacks(document);
+    // Only persist filters for opted-in containers.
     if (document.querySelectorAll("[data-filter-persist]").length === 0) return;
 
     attachListeners();

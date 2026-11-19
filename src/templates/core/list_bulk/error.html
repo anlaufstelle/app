@@ -1,0 +1,8 @@
+{% extends "base.html" %}{% load i18n %}
+{% block title %}{% trans "Auswahl prüfen" %} – Anlaufstelle{% endblock %}
+{% block content %}
+<h1 class="text-[22px] font-bold text-ink mb-4">{% trans "Auswahl prüfen" %}</h1>
+<div role="alert" class="text-red-700">{{ form.errors }}{% for error in errors %}<p>{{ error }}</p>{% endfor %}</div>
+<p class="mt-4 text-sm text-ink-soft">{% trans "Bitte zur Liste zurückkehren und die Auswahl erneut prüfen." %}</p>
+<a href="{{ return_to }}" class="text-sm text-accent hover:underline inline-flex items-center min-h-[44px]" data-testid="bulk-error-return">{% trans "Zurück zur Liste" %}</a>
+{% endblock %}

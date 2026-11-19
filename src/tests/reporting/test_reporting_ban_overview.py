@@ -9,6 +9,7 @@ inklusive Feldverschluesselung.
 """
 
 import dataclasses
+import uuid
 from datetime import timedelta
 
 import pytest
@@ -52,6 +53,7 @@ def doc_type_hausverbot(facility):
         facility=facility,
         name="Hausverbot",
         system_type=DocumentType.SystemType.BAN,
+        min_contact_stage="identified",
     )
 
 
@@ -63,6 +65,7 @@ def doc_type_hausverbot_verschluesselt(facility):
         facility=facility,
         name="Hausverbot (verschlüsselt)",
         system_type=DocumentType.SystemType.BAN,
+        min_contact_stage="identified",
     )
     for name in ("Aktiv", "Bis"):
         template = FieldTemplate.objects.create(
@@ -76,6 +79,9 @@ def doc_type_hausverbot_verschluesselt(facility):
 
 
 def _ban(facility, doc_type, user, *, aktiv=True, bis="", when=None, client=None):
+    # A new ban names a person; the report itself reads no persons.
+    if client is None:
+        client = Client.objects.create(facility=facility, pseudonym=f"Ban-{uuid.uuid4().hex[:8]}")
     return Event.objects.create(
         facility=facility,
         client=client,
@@ -170,7 +176,7 @@ class TestBuildDataset:
     def test_fremde_facility_ist_unsichtbar(self, backend, facility, zeitraum, staff_user):
         fremd = Facility.objects.create(organization=Organization.objects.create(name="Fremd"), name="Fremdstelle")
         fremd_typ = DocumentType.objects.create(
-            facility=fremd, name="Hausverbot", system_type=DocumentType.SystemType.BAN
+            facility=fremd, name="Hausverbot", system_type=DocumentType.SystemType.BAN, min_contact_stage="identified"
         )
         _ban(fremd, fremd_typ, staff_user)
 

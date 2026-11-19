@@ -65,7 +65,7 @@ Templates included:
 | [monitoring-guide.md](../monitoring-guide.md) | `/health/` endpoint: fields, HTTP status codes, liveness vs. detail, hooking up uptime/monitoring tools (Refs #1071) |
 | (DE: [disaster-recovery.md](../disaster-recovery.md)) | Total-loss recovery: obtaining an off-site backup, key escrow, restore on a fresh host, RTO/RPO (Refs #1071) |
 | [faq.md](../faq.md) ([English offline excerpt](faq.md)) | Authoritative source for frequently asked questions about operations, troubleshooting, and organizational workflows |
-| [accessibility-audit.md](../accessibility-audit.md) | Accessibility audit evidence for WCAG 2.1 Level AA, including automated findings, remediation, and the screen-reader test protocol |
+| [accessibility-audit.md](accessibility-audit.md) | Partial English contrast addendum; the [German audit](../accessibility-audit.md) contains the historical findings and screen-reader test protocol |
 | (DE: [security-notes.md](../security-notes.md)) | Deliberate security design decisions (2FA, Fernet, RLS, audit, lockout) |
 | (DE: [threat-model.md](../threat-model.md)) | Security model, attack surface, known open gaps |
 | `audit-inventar.md` (dev-only) | Index of audit classification codes (FND-\*, S-\*, phases, sprints) |
@@ -81,6 +81,6 @@ Templates included:
 | `async-pdf-evaluation.md` (dev-only) | _Historical_ — async PDF queue evaluation, superseded by [ADR-010](../adr/010-sync-pdf-generation.md) |
 
 <!-- translation-source: docs/README.md -->
-<!-- translation-version: v0.99.10 -->
+<!-- translation-version: v0.99.11 -->
 <!-- source-hash: fffbbac9f692c6434c917495c7d591396b76cd59 -->
 <!-- translation-date: 2026-10-26 -->

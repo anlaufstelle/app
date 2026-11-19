@@ -1,8 +1,14 @@
 {% load i18n %}
-<div id="tally-row-{{ row.document_type.pk }}" class="flex flex-wrap items-center gap-2 min-w-0"
-     data-testid="tally-row-{{ row.document_type.pk }}">
-    <span class="text-[13px] text-ink truncate min-w-0 flex-1">{{ row.document_type.name }}</span>
-    <span class="text-[15px] font-bold text-ink tabular-nums min-w-[2ch] text-right flex-none"
+{% comment %}Tally tile: the whole tile is the tap target. The action button
+stretches over the tile with ::after (stretched target); counter, action badge
+and type name sit inside. data-tally-pulse flags a freshly counted tile for the
+colour pulse in tally-undo.js.{% endcomment %}
+<div id="tally-row-{{ row.document_type.pk }}"
+     class="tally-tile relative flex flex-col justify-between gap-1 min-w-0 min-h-[72px] md:min-h-[64px] p-2.5 transition-colors duration-[450ms] active:scale-[0.98] motion-reduce:active:scale-100 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-accent"
+     data-testid="tally-row-{{ row.document_type.pk }}"{% if tally_undo_token %}
+     data-tally-pulse{% endif %}>
+    <div class="flex flex-wrap items-start justify-between gap-2">
+    <span class="text-[30px] leading-none font-bold text-ink tabular-nums min-w-[2ch]"
           id="tally-count-{{ row.document_type.pk }}"
           data-testid="tally-count-{{ row.document_type.pk }}"
           data-confirmed-count="{{ row.count }}"
@@ -12,23 +18,6 @@
           data-pending-aria-plural="{% blocktrans with name=row.document_type.name %}+__count__ werden für {{ name }} gesendet{% endblocktrans %}"
           aria-label="{% blocktrans with name=row.document_type.name count counter=row.count %}{{ counter }} Kontakt für {{ name }}{% plural %}{{ counter }} Kontakte für {{ name }}{% endblocktrans %}">{{ row.count }}</span>
     {% include "core/zeitstrom/partials/tally_action.html" %}
-    {% if tally_undo_token %}
-    <form method="post" action="{% url 'core:tally_undo' %}"
-          hx-post="{% url 'core:tally_undo' %}"
-          hx-target="#tally-row-{{ row.document_type.pk }}"
-          hx-swap="outerHTML"
-          data-tally-undo-expires-at="{{ tally_undo_expires_at|date:'c' }}">
-        {% csrf_token %}
-        <input type="hidden" name="token" value="{{ tally_undo_token }}">
-        <input type="hidden" name="next" value="{{ tally_next }}">
-        {% for name, value in tally_filter_state.items %}
-        <input type="hidden" name="{{ name }}" value="{{ value }}">
-        {% endfor %}
-        {% for name, value in tally_context.items %}
-        <input type="hidden" name="{{ name }}" value="{{ value }}">
-        {% endfor %}
-        <button type="submit" class="inline-flex items-center justify-center min-h-[44px] md:min-h-[36px] px-3 rounded-[10px] btn-secondary"
-                data-testid="tally-undo">{% trans "Rückgängig" %}</button>
-    </form>
-    {% endif %}
+    </div>
+    <span class="text-[13px] text-ink-soft truncate min-w-0" data-testid="tally-name-{{ row.document_type.pk }}">{{ row.document_type.name }}</span>
 </div>

@@ -214,6 +214,9 @@ def _serialize_field_template(field_template: FieldTemplate) -> dict:
         "max_value": field_template.max_value,
         "is_required": field_template.is_required,
         "is_encrypted": field_template.is_encrypted,
+        "show_in_read_views": field_template.show_in_read_views,
+        "is_searchable": field_template.is_searchable,
+        "is_filterable": field_template.is_filterable,
         "sensitivity": field_template.sensitivity,
         "options_json": field_template.options_json,
         "default_value": field_template.default_value,
@@ -231,6 +234,7 @@ def _serialize_field_group(field_group: FieldGroup) -> dict:
         "slug": field_group.slug,
         "sort_order": field_group.sort_order,
         "is_collapsible": field_group.is_collapsible,
+        "start_collapsed": field_group.start_collapsed,
     }
 
 

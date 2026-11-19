@@ -22,6 +22,7 @@ from itertools import combinations
 import pytest
 from django.urls import reverse
 from django.urls.resolvers import URLResolver
+from django.utils.translation import override
 
 from core import nav
 from core.models.user import User
@@ -79,7 +80,12 @@ NAV_ROUTE_PREFIXES = (
 # #2524 adds record protection and downgrade routes: 175 -> 183.
 # Free-text review adds a list and one source-field review route.
 # Refs #2668: Episode and task forms each add a dynamic-fields partial route.
-_EXPECTED_TOTAL_PATTERNS = 187
+# Refs #2809: the Zeitstrom ban details switch adds one POST route: 187 -> 188.
+# Milestone 61 adds eight routes: 188 -> 196 (Refs #2820).
+# #2911: saved_filter_manage, saved_filter_create, saved_filter_detail,
+# saved_filter_load and saved_filter_edit (+5).
+# #2904: list_columns (+1); #2923: list_bulk_review and list_bulk_execute (+2).
+_EXPECTED_TOTAL_PATTERNS = 196
 
 
 def _prefixed_route_names() -> dict[str, str]:
@@ -287,6 +293,12 @@ def test_contacts_visibility_matches_assistant_gate(role):
     assert nav.is_visible(nav.CONTACTS, user) == (role in {"assistant", "staff", "lead", "facility_admin"})
 
 
+@pytest.mark.parametrize(("language", "label"), [("de", "Ereignisse"), ("en", "Events")])
+def test_events_navigation_label_follows_the_interface_language(language, label):
+    with override(language):
+        assert str(nav.CONTACTS.label) == label
+
+
 @pytest.mark.django_db
 @pytest.mark.parametrize("role", ["assistant", "staff", "lead", "admin", "super_admin"])
 def test_contacts_sidebar_and_mobile_entry_visibility(client, request, role):
@@ -322,4 +334,10 @@ def test_review_navigation_respects_facility_roles(client, request, role):
     response = client.get(
         reverse("core:workitem_inbox") if role != "super_admin_user" else reverse("core:system_dashboard")
     )
-    assert ('data-testid="nav-free-text-review"' in response.content.decode()) == (role != "super_admin_user")
+    content = response.content.decode()
+    # The review is no sidebar entry any more; it is a tab of the privacy hub for lead and admin only.
+    assert 'data-testid="nav-free-text-review"' not in content
+    assert 'href="/free-text-review/"' not in content
+    hub = client.get(reverse("core:datenschutz_uebersicht"))
+    has_tab = hub.status_code == 200 and 'data-testid="subnav-tab-free-text-review"' in hub.content.decode()
+    assert has_tab == (role in {"lead_user", "admin_user"})

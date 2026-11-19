@@ -2,7 +2,6 @@
 
 import pytest
 from django.db import connection
-from django.db.models import QuerySet
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 
@@ -12,7 +11,6 @@ from core.services.events import (
     TallyIneligibilityReason,
     TallyMode,
     evaluate_tally_eligibility,
-    tally_document_types,
     tally_eligibilities,
 )
 from core.services.events import tally as tally_service
@@ -118,6 +116,27 @@ class TestTallyEligibilityPolicy:
 
         assert result.eligible is False
         assert reason in result.reasons
+
+    def test_a_ban_type_is_never_a_tally_type(self, facility, staff_user):
+        """The person rule of a ban hangs on the system type, not on the type's own stage."""
+        ban = DocumentType.objects.create(
+            facility=facility,
+            name="Ban in tally",
+            tally_enabled=True,
+            system_type=DocumentType.SystemType.BAN,
+            min_contact_stage="identified",
+        )
+        # A type that would carry no stage cannot be stored any more, so the policy is
+        # exercised on an in-memory copy of an unstaged type that is switched to a ban.
+        stageless = DocumentType.objects.create(facility=facility, name="Stageless", tally_enabled=True)
+        stageless.system_type = DocumentType.SystemType.BAN
+
+        for document_type in (ban, stageless):
+            result = evaluate_tally_eligibility(document_type, staff_user)
+
+            assert result.eligible is False
+            assert TallyIneligibilityReason.REQUIRES_CONTACT in result.reasons
+        assert ban.pk not in {entry.document_type.pk for entry in tally_eligibilities(facility, staff_user)}
 
     def test_role_restrictions_are_explicit_policy_reasons(self, facility, staff_user, lead_user):
         document_type = DocumentType.objects.create(
@@ -238,42 +257,6 @@ class TestTallyEligibilityPolicy:
 
 @pytest.mark.django_db
 class TestTallyPolicyConsumers:
-    def test_tally_document_types_uses_pk_as_name_tiebreak(self, facility, staff_user):
-        queryset = tally_document_types(facility, staff_user)
-
-        assert queryset.query.order_by == ("name", "pk")
-
-    def test_tally_document_types_keeps_filterable_queryset_contract_and_annotation(
-        self,
-        facility,
-        staff_user,
-    ):
-        direct = DocumentType.objects.create(
-            facility=facility,
-            name="Direkt per QuerySet",
-            tally_enabled=True,
-        )
-        numbered = DocumentType.objects.create(
-            facility=facility,
-            name="Zahl per QuerySet",
-            tally_enabled=True,
-        )
-        _assignment(numbered, name="QuerySet-Zahl")
-        DocumentType.objects.create(
-            facility=facility,
-            name="Nicht angeboten",
-            tally_enabled=False,
-        )
-
-        queryset = tally_document_types(facility, staff_user)
-
-        assert isinstance(queryset, QuerySet)
-        assert queryset.filter(pk=direct.pk).exists()
-        assert queryset.filter(pk=numbered.pk).count() == 1
-        assert queryset.count() == 2
-        assert queryset.get(pk=direct.pk).requires_number_input is False
-        assert queryset.get(pk=numbered.pk).requires_number_input is True
-
     def test_form_builds_only_fields_supplied_by_policy(self, facility, staff_user):
         document_type = DocumentType.objects.create(
             facility=facility,

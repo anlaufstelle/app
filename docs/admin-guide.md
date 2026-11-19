@@ -31,7 +31,7 @@ Dieses Handbuch richtet sich an IT-Administratoren sozialer Einrichtungen, die A
 7. [DSGVO-Hinweise](#7-dsgvo-hinweise)
    - 7.8 [Optimistic Locking](#78-optimistic-locking)
    - 7.9 [Row Level Security (RLS)](#79-row-level-security-rls)
-8. [Statistik-Snapshots & Materialized View](#8-statistik-snapshots--materialized-view)
+8. [Statistik-Snapshots](#8-statistik-snapshots)
 
 ---
 
@@ -195,6 +195,10 @@ Setzen Sie Konfigurationswerte in `.env` und erstellen Sie `web` mit dem vollst�
 compose_files=(-f docker-compose.prod.yml)
 [[ ! -f compose.legal.yml ]] || compose_files+=(-f compose.legal.yml)
 [[ ! -f compose.override.yml ]] || compose_files+=(-f compose.override.yml)
+# Let Compose read the complete opt-in list from the environment or .env.
+if [[ -n "${COMPOSE_FILE:-}" ]] || { grep -E '^[[:space:]]*(export[[:space:]]+)?COMPOSE_FILE[[:space:]]*=' .env | tail -n1 | grep -qE "^[^=]*=[[:space:]]*[\"']?[^[:space:]\"'#]"; }; then
+    compose_files=()
+fi
 docker compose "${compose_files[@]}" up -d --force-recreate web
 ```
 
@@ -417,6 +421,10 @@ docker compose -f docker-compose.prod.yml run --rm \
 compose_files=(-f docker-compose.prod.yml)
 [[ ! -f compose.legal.yml ]] || compose_files+=(-f compose.legal.yml)
 [[ ! -f compose.override.yml ]] || compose_files+=(-f compose.override.yml)
+# Let Compose read the complete opt-in list from the environment or .env.
+if [[ -n "${COMPOSE_FILE:-}" ]] || { grep -E '^[[:space:]]*(export[[:space:]]+)?COMPOSE_FILE[[:space:]]*=' .env | tail -n1 | grep -qE "^[^=]*=[[:space:]]*[\"']?[^[:space:]\"'#]"; }; then
+    compose_files=()
+fi
 docker compose "${compose_files[@]}" up -d
 
 # 4. Sicherheits-Posture verifizieren
@@ -451,7 +459,7 @@ Erwartete (anonyme) Antwort — sie enthält **nur** das `status`-Feld (#1375):
 {"status": "ok"}
 ```
 
-**Direkt nach der Installation normal:** Die MFA-Quote im Compliance-Dashboard bleibt kritisch, bis alle MFA-pflichtigen Konten ihren zweiten Faktor eingerichtet haben. Die Anzeige „Kritische Audit-Events (24h)“ kann nach einer frischen Ersteinrichtung ebenfalls warnen, weil die Ersteinrichtung selbst kritische Audit-Events erzeugt. Noch nie gelaufene Hintergrundjobs erscheinen zunächst als `unknown`: View-Refresh und Breach-Scan laufen erstmals zur nächsten Viertel- beziehungsweise halben Stunde, Retention/Audit-Prüfung/Orphan-Cleanup täglich ab 03:00 Uhr und Statistik-Snapshots am nächsten Monatsersten um 04:00 Uhr. Bleibt ein Zustand über seinen ersten planmäßigen Lauf hinaus bestehen, prüfen Sie `docker compose -f docker-compose.prod.yml logs cron`. Ein veralteter ClamAV-Signaturstand ist dagegen kein normaler Anlaufzustand. Die Karte „Admin-DB-Rolle“ zeigt das Ergebnis der letzten Rollenprüfung im Wartungsdienst; nach Schritt 5 von `scripts/initial-setup.sh` steht sie auf `ok` und nennt den Prüfzeitpunkt. `unknown` heißt, dass noch kein Prüfergebnis hinterlegt ist (siehe § 5.5).
+**Direkt nach der Installation normal:** Die MFA-Quote im Compliance-Dashboard bleibt kritisch, bis alle MFA-pflichtigen Konten ihren zweiten Faktor eingerichtet haben. Die Anzeige „Kritische Audit-Events (24h)“ kann nach einer frischen Ersteinrichtung ebenfalls warnen, weil die Ersteinrichtung selbst kritische Audit-Events erzeugt. Noch nie gelaufene Hintergrundjobs erscheinen zunächst als `unknown`: Der Breach-Scan läuft erstmals beim nächsten stündlichen Lauf zur 30. Minute, Retention/Audit-Prüfung/Orphan-Cleanup täglich ab 03:00 Uhr und Statistik-Snapshots am nächsten Monatsersten um 04:00 Uhr. Bleibt ein Zustand über seinen ersten planmäßigen Lauf hinaus bestehen, prüfen Sie `docker compose -f docker-compose.prod.yml logs cron`. Ein veralteter ClamAV-Signaturstand ist dagegen kein normaler Anlaufzustand. Die Karte „Admin-DB-Rolle“ zeigt das Ergebnis der letzten Rollenprüfung im Wartungsdienst; nach Schritt 5 von `scripts/initial-setup.sh` steht sie auf `ok` und nennt den Prüfzeitpunkt. `unknown` heißt, dass noch kein Prüfergebnis hinterlegt ist (siehe § 5.5).
 
 ---
 
@@ -486,6 +494,10 @@ Starten Sie den Webdienst danach mit dem vollständigen [Dateisatz aus § 1](#vo
 compose_files=(-f docker-compose.prod.yml)
 [[ ! -f compose.legal.yml ]] || compose_files+=(-f compose.legal.yml)
 [[ ! -f compose.override.yml ]] || compose_files+=(-f compose.override.yml)
+# Let Compose read the complete opt-in list from the environment or .env.
+if [[ -n "${COMPOSE_FILE:-}" ]] || { grep -E '^[[:space:]]*(export[[:space:]]+)?COMPOSE_FILE[[:space:]]*=' .env | tail -n1 | grep -qE "^[^=]*=[[:space:]]*[\"']?[^[:space:]\"'#]"; }; then
+    compose_files=()
+fi
 docker compose "${compose_files[@]}" up -d web
 ```
 
@@ -803,6 +815,8 @@ Der Systemtyp hat **eine** Funktion: **UI-Logik**. Entsprechend gibt es genau zw
 | **Hausverbot** | Aktiviert Hausverbot-Banner auf der Personenseite, eigener Filter im Zeitstrom, Zählung und Highlight in der Übergabe; speist die Beispiel-Hausverbots-Übersicht |
 | **Krisengespräch** | Wird als Highlight in der Übergabe angezeigt (letzte Krisen-Events) |
 
+> **Hausverbot braucht eine Person.** Bei Systemtyp **Hausverbot** ist die **Mindest-Kontaktstufe** ein Pflichtfeld — beim Anlegen und beim Bearbeiten. Wählen Sie den Systemtyp, schlägt das Formular „Nur Pseudonym“ vor und markiert das Feld als Pflicht; ohne JavaScript erscheint stattdessen beim Speichern die Fehlermeldung. Dieselbe Regel gilt für Konfigurationspakete (das Schema lehnt einen Typ `ban` ohne Stufe ab), im Django-Admin und beim Speichern über das Modell; zusätzlich erzwingt die Datenbank sie auch für Massenschreibvorgänge. Ein Hausverbot-Typ ist zudem nur für Ereignis-Typen zulässig. Ein **neues** Hausverbot braucht stets eine Person. Formular und Modell melden das verständlich; verbindlich weist die Datenbank jedes neue Hausverbot ohne Person ab, auch ein Ereignis, das nachträglich auf einen Hausverbot-Typ umgestellt oder dessen Person entfernt würde. Ein Typ, zu dem schon Ereignisse ohne Person gehören, kann deshalb nicht mehr zum Hausverbot werden. Bereits vorhandene Hausverbote ohne Person bleiben bearbeitbar und deaktivierbar.
+
 > **Hinweis:** Nicht jeder Dokumentationstyp benötigt einen Systemtyp — die meisten kommen ohne aus. Ob ein Typ in einem Bericht landet, sagt Ihnen die Auskunft „Erscheint in …" in Detail- und Formularansicht; der Systemtyp hat damit nichts zu tun.
 
 > **Die Werteliste ist eingefroren** (RFC #1748, Entscheid 2026-08-03). Es kommen **keine neuen Systemtypen** hinzu: Ein Wert gehört nur dann hierher, wenn er Anwendungsverhalten steuert. Berichts-Zuordnungen laufen über den Berichtsschlüssel.
@@ -880,7 +894,7 @@ Sinnvoll vor allem, nachdem Sie viele Typen von Hand angelegt oder ein fremdes K
 
 #### Mindest-Kontaktstufe
 
-Legt fest, welche Kontaktstufe eine Person mindestens haben muss, damit ein Ereignis dieses Typs erstellt werden kann. Beispiel: Beratungsgespräche erfordern mindestens „Mit Zusatzangaben", weil zusätzliche persönliche Angaben zur Person vorliegen müssen.
+Legt fest, welche Kontaktstufe eine Person mindestens haben muss, damit ein Ereignis dieses Typs erstellt werden kann. Beispiel: Beratungsgespräche erfordern mindestens „Mit Zusatzangaben", weil zusätzliche persönliche Angaben zur Person vorliegen müssen. Bei Systemtyp **Hausverbot** ist die Stufe Pflicht und lässt sich nicht leeren.
 
 > **Nur für Ereignis-Typen wirksam (Refs #1058).** **Mindest-Kontaktstufe**, **Höchstfrist (verkürzt nur), `retention_days`**, **Systemtyp** und **Berichtsschlüssel** wirken ausschließlich an Dokumentationstypen mit Entitätstyp **Ereignis**: Die Kontaktstufen-Prüfung greift nur bei der Ereignis-Anlage, und der Aufbewahrungslauf löscht ausschließlich Ereignisse. Für **Personen** greifen stattdessen die einrichtungsweiten Regeln aus den Einstellungen: die Papierkorb-Frist (`client_trash_days`) und die Anonymisierung, sobald die Ereignis-Retention den Bestand einer Person abgeräumt hat. **Fälle haben keine eigene Aufbewahrungsfrist** — der Aufbewahrungslauf löscht keinen Fall von sich aus. Er greift nur, wenn ein Fall bereits **gelöscht** wurde: Dann läuft dessen Papierkorb nach `client_trash_days` ab und der Fall wird anonymisiert (Refs #1818, [ADR-044](adr/044-fall-loeschpfad.md) — ersetzt die Zusage aus [ADR-039](adr/039-owner-generische-dateianhaenge.md) § 6 ab). Ohne Löschung werden die Inhalte eines Falls weiterhin erst mit der Anonymisierung der zugehörigen Person redigiert. `retention_qualified_days` zählt bei geschlossenem Fall ab Abschluss, bei offenem Fall ab letzter fachlicher Fallaktivität (Fallback Anlage) und ohne Fall ab Ereignisdatum; gelöscht werden nach Vorschlag und Freigabe die Ereignisse, nicht der Fall (§ 7.3).
 >
@@ -895,6 +909,20 @@ Neben der Sensibilität des Dokumentationstyps kann jedes einzelne Feld einer Fe
 - Ein Feld kann verschlüsselt auf der Platte liegen, aber für `NORMAL`-Sensibilität im UI sichtbar sein (z. B. Kontaktdaten, die alle Rollen sehen dürfen, die aber nicht im Klartext gespeichert werden sollen).
 - Ein nicht-verschlüsseltes Feld kann trotzdem auf Leitung/Admin beschränkt werden (z. B. statistische Marker, die sensitiv sind, aber nicht verschlüsselt gespeichert werden müssen).
 
+#### Anzeige, Freitextsuche und Feldfilter getrennt steuern
+
+Feldvorlagen haben drei unabhängige, standardmäßig eingeschaltete Schalter:
+
+| Schalter | Wirkung |
+|---|---|
+| **In Leseansichten anzeigen** | Details, Kontaktvorschauen, gewählte Listenspalten und Offline-Leseansichten zeigen das Feld nur bei eingeschaltetem Schalter und bestehender Leseberechtigung. Bearbeitung, Auskunft und Auswertungen behalten die Werte. |
+| **In Freitextsuche berücksichtigen** | Nur zugeordnete, unverschlüsselte Werte mit wirksamer Stufe **Normal** dürfen in den Suchindex. Ein Speichern aktualisiert die betroffenen bestehenden Indizes. |
+| **Als Feldfilter anbieten** | Erlaubt strukturierte Filter unabhängig von Anzeige und Freitextsuche; zulässige Feldart, Aktivität, Verschlüsselung und Rollenstufe gelten zusätzlich. |
+
+Kein Schalter erteilt zusätzliche Rechte. Eine ausgeblendete Leseangabe kann weiterhin filterbar sein; das ist eine ausdrückliche Konfigurationsentscheidung und erlaubt Rückschlüsse aus Treffern. Verschlüsselte Felder können lesbar sein, bleiben aber aus Suchindex und Feldfiltern ausgeschlossen. Konfigurationsänderungen können persönliche Filter ungültig machen oder gewählte Spalten als **Nicht verfügbar** erscheinen lassen; die gespeicherte Auswahl erweitert keine Rechte.
+
+Die Feldvorlagen-Übersicht bietet unter **Ansichten › Spalten anpassen** Grundangaben, diese Schalter, Verwendungszahlen und eine begrenzte Liste lesbarer Typnamen als Spalten. Die Auswahl gehört nur dem jeweiligen Konto und der Einrichtung. Ein eigenes Suchfeld hat die Übersicht nicht mehr: Das Suchfeld der Kopfzeile durchsucht die Feldvorlagen nach Namen. [Bedienung der Listenansichten](user-guide.md#2b-persönliche-listenansichten).
+
 #### Schutzanzeige und Stufenwechsel
 
 Im **Feld-Board** eines Dokumentationstyps zeigt jede Feldzeile die wirksame Stufe, die zugelassenen Rollen, **Verschlüsselt** oder **Klartext** sowie **Im Suchindex** oder **Nicht im Suchindex**. Bei Vererbung steht **wie Typ**, bei einer höheren Feldstufe **Feldvorlage:** mit der Eigenstufe; die Detailseite zählt höher eingestufte Felder. Die Feldvorlagen-Liste zeigt die Eigenstufe und Speicherung sowie den Indexstatus je zugeordnetem Typ; ohne Zuordnung gibt es keinen Suchindex.
@@ -903,17 +931,17 @@ Im Feld-Board lassen sich Gruppen und Felder auch per Tastatur mit **Nach oben**
 
 Ein Typ mit Stufe **Hoch** darf keine erbende Feldvorlage enthalten: Jede Zuordnung braucht eine ausdrückliche Feldstufe. Die Konfiguration und der Paket-Loader weisen Vererbung in Hoch-Typen ab. In den ausgelieferten Paketen erhalten Berichtsfelder in Hoch-Typen die Feldstufe **Erhöht** und bleiben für die Statistik unverschlüsselt; die übrigen Felder erhalten **Hoch** und werden verschlüsselt. Eine hohe **Typstufe** allein verschlüsselt nicht sämtliche Feldwerte.
 
-Beim Speichern einer geänderten Typstufe oder einer geänderten Feldstufe/Verschlüsselung sowie beim Zuordnen oder Wiederzuordnen einer Feldvorlage werden die betroffenen Ereignisse, Personen und Fälle derselben Einrichtung neu gespeichert, einschließlich Datensätzen im Papierkorb. Dies gilt für die Verwaltungsformulare, den normalen Modell-Speicherpfad im Django-Admin und den Paket-Loader. Beim Schreiben dynamischer Werte oder ihres Suchindex halten die unterstützten Modell- und Bulk-Pfade innerhalb der unten beschriebenen Grenzen gemeinsame Schutzsperren bis zum Schreiben; Schutzwechsel sperren exklusiv und entscheiden erst aus dem gesperrten Datenbankzustand. Konfiguration, Feldverschlüsselung und Ereignis-Suchindex ändern sich in **derselben Transaktion**; scheitert das Neuschreiben, bleibt kein halber Wechsel zurück. Eine gemeinsam verwendete Feldvorlage wirkt dabei auf alle zugeordneten Typen der Einrichtung. Verschlüsselte Felder speichern auch **Nein (`False`)** und **0** verschlüsselt; neu verschlüsselte Boolean- und Ganzzahlwerte behalten beim Entschlüsseln ihren Datentyp. Bloßes Herabstufen entschlüsselt keine bereits verschlüsselten Werte; bleibt die Verschlüsselung der Vorlage aktiviert, bleiben auch neue Werte verschlüsselt.
+Beim Speichern einer geänderten Typstufe oder einer geänderten Feldstufe/Verschlüsselung sowie beim Zuordnen oder Wiederzuordnen einer Feldvorlage werden die betroffenen Ereignisse, Personen und Fälle derselben Einrichtung neu gespeichert, einschließlich Datensätzen im Papierkorb. Dies gilt für die Verwaltungsformulare, den normalen Modell-Speicherpfad im Django-Admin und den Paket-Loader. Beim Schreiben dynamischer Werte oder ihres Suchindex halten die unterstützten Modell- und Bulk-Pfade innerhalb der unten beschriebenen Grenzen gemeinsame Schutzsperren bis zum Schreiben; Schutzwechsel sperren exklusiv und entscheiden erst aus dem gesperrten Datenbankzustand. Konfiguration, Feldverschlüsselung und die Suchindizes von Ereignissen, Personen und Fällen ändern sich in **derselben Transaktion**; scheitert das Neuschreiben, bleibt kein halber Wechsel zurück. Eine gemeinsam verwendete Feldvorlage wirkt dabei auf alle zugeordneten Typen der Einrichtung. Verschlüsselte Felder speichern auch **Nein (`False`)** und **0** verschlüsselt; neu verschlüsselte Boolean- und Ganzzahlwerte behalten beim Entschlüsseln ihren Datentyp. Bloßes Herabstufen entschlüsselt keine bereits verschlüsselten Werte; bleibt die Verschlüsselung der Vorlage aktiviert, bleiben auch neue Werte verschlüsselt.
 
 **Grenzen der Modell-Speicheraufrufe:** Bei Ereignis, Person und Fall weist `save(update_fields=…)` einen Aufruf mit `document_type` oder `document_type_id` mit `ValueError` ab, wenn `data_json` fehlt; bei Ereignissen muss zusätzlich `search_text` enthalten sein. Die Abweisung gilt auch bei leerer Payload oder reinen Datei-Markern und erfolgt vor dem Schreiben. Ein vollständiges `save()` auf einer ohne zurückgestellte Felder geladenen Instanz oder ein Teilaufruf mit allen erforderlichen Spalten bleibt möglich. **Instanzen mit zurückgestellten Feldern (`defer`/`only`) werden bei `save()` ohne ausdrückliches `update_fields` mit `ValueError` vor jedem Feldzugriff und Schreiben abgewiesen.** Laden Sie die Instanz vollständig neu oder geben Sie die zu speichernden Felder ausdrücklich an; für einen Typwechsel gelten dabei die oben genannten erforderlichen Spalten. Die Manager von Ereignis, Person und Fall weisen `bulk_create(update_conflicts=True, …)` mit `ValueError` ab, auch bei vollständigen `update_fields`, positionalen Optionen und leeren Batches. Reine Bulk-Anlagen bleiben möglich; bei `ignore_conflicts=True` wird eine bereits vorhandene Zeile nicht aktualisiert. Der geschützte `bulk_update`-Pfad bleibt ebenfalls verfügbar. Eigene Schreibwege über Roh-SQL oder `QuerySet.update()` auf Typ, Feldwerten oder Suchtext umgehen die Modellhooks und sind von dieser Schutz-Zusage nicht erfasst. Massenänderungen an der Konfiguration (`DocumentType`, `FieldTemplate` oder ihren Zuordnungen per `QuerySet.update()`, `bulk_*` oder SQL) umgehen die Hoch-Typ-Regel, Umschlüsselung und Indexneubau der Einzel-Speicherpfade. Konfiguration deshalb nur über die Administration oder den Paket-Loader ändern; nach solchen Massenänderungen mit RLS-Bypass zuerst `python manage.py reencrypt_fields --dry-run` und `python manage.py rebuild_search_text --dry-run` prüfen, dann `python manage.py reencrypt_fields` und `python manage.py rebuild_search_text` ausführen. Diese Wartungsläufe ersetzen nicht die Validierung der Hoch-Typ-Regel.
 
 Auch Dokumentationstypen, Feldvorlagen, Feldzuordnungen, Feldgruppen, Feldbedingungen und Quick-Templates weisen implizites `save()` auf per `defer`/`only` unvollständig geladenen Instanzen vor dem ersten nachladenden Feldzugriff ab; vollständig geladene Instanzen oder ausdrückliche `update_fields` bleiben zulässig.
 
-Über die unterstützten Anwendungsschreibwege gepflegte Ereignisindizes enthalten nur unverschlüsselte Felder, die nach Typ- **und** Feldstufe wirksam **Normal** sind. Ein Wechsel auf Erhöht/Hoch über diese Anwendungswege entfernt die betroffenen Feldwerte aus dem Index, auch wenn sie für Berichte weiter im Klartext gespeichert werden. Die Pseudonymsuche bleibt im Rahmen der Rollenrechte erhalten.
+Die Indizes von Ereignissen, Personen und Fällen aus unterstützten Anwendungsschreibpfaden enthalten nur unverschlüsselte Felder, die nach Typ- **und** Feldstufe wirksam **Normal** sind. Ein Wechsel auf Erhöht/Hoch über diese Anwendungswege entfernt die betroffenen Feldwerte aus dem Index, auch wenn sie für Berichte weiter im Klartext gespeichert werden. Die Pseudonymsuche bleibt im Rahmen der Rollenrechte erhalten. Die Indexpflege ist keine Freigabe neuer Suchabfragen: Die globale Suche verwendet weiterhin Personen-Pseudonyme und den Ereignisindex; die lokale Fallsuche bleibt bei Falltiteln. Die Erweiterung der Abfragen und die Suchprotokollierung aus #2865 sind noch nicht aktiviert; für den Abfrageraum gilt weiterhin [ADR-043](adr/043-suchraum-volltextsuche.md).
 
 Neue Vorher-/Nachher-Fassungen werden beim Anlegen nach der aktuellen Feldverschlüsselung geschützt. Ältere gespeicherte Fassungen werden weiterhin getrennt mit **`reencrypt_fields`** nachverschlüsselt: Maßgeblich sind verschlüsselte Feldvorlagen derselben Einrichtung oder der gespeicherte Verschlüsselungsstatus in den Historienmetadaten, auch bei nicht mehr zugeordneten Feldern. Redaktionsmarker und Datei-Metadaten bleiben erhalten; `--dry-run` schreibt nichts. Der Lauf kann wiederholt werden, ohne Werte doppelt zu verschlüsseln; vorhandene Chiffrate werden weiterhin rotiert. Ausführung mit der Admin-DB-Rolle: siehe § 2.9 „Schlüssel-Rotation“.
 
-**Suchtext separat wiederaufbauen:** `rebuild_search_text` schreibt ausschließlich den abgeleiteten Ereignisindex, keine Feldwerte, Zeitstempel oder Historie. Ohne `--facility` verarbeitet es alle Einrichtungen, mit `--facility <UUID>` nur die genannte; `--dry-run` zeigt die Anzahl der Änderungen ohne zu schreiben. Ein weiterer Schreibdurchlauf meldet bei unveränderten Daten keine Indexänderungen. Wie die Feldrotation benötigt der Befehl einen RLS-Bypass-Kontext; im Produktivstack verwenden Sie den Wartungsservice:
+**Suchtext separat wiederaufbauen:** `rebuild_search_text` schreibt ausschließlich die abgeleiteten Suchindizes von Ereignissen, Personen und Fällen, keine Feldwerte, Zeitstempel oder Historie. Ohne `--facility` verarbeitet es alle Einrichtungen, mit `--facility <UUID>` nur die genannte; `--dry-run` zeigt die Anzahl der Änderungen ohne zu schreiben. Ein weiterer Schreibdurchlauf meldet bei unveränderten Daten keine Indexänderungen. Wie die Feldrotation benötigt der Befehl einen RLS-Bypass-Kontext; im Produktivstack verwenden Sie den Wartungsservice:
 
 ```bash
 docker compose -f docker-compose.prod.yml run --rm maintenance rebuild_search_text --dry-run
@@ -954,7 +982,7 @@ Die Detailansichten zeigen die Bezeichnungen einer Mehrfachauswahl jeweils auf e
 
 #### Default-Werte (`default_value`)
 
-Im Feld **Default-Wert** einer Feldvorlage kann ein Vorgabewert hinterlegt werden, der beim **Neu-Anlegen** eines Ereignisses vorgeblendet wird. Beim **Bearbeiten** eines bestehenden Ereignisses hat der gespeicherte Wert immer Vorrang.
+Im Feld **Default-Wert** einer Feldvorlage kann ein Vorgabewert hinterlegt werden, der beim **Neu-Anlegen** eines Ereignisses vorgeblendet wird. Beim **Bearbeiten** eines bestehenden Ereignisses hat der gespeicherte Wert immer Vorrang; fehlt er, bleibt das Feld leer und der Default wird nicht nachträglich gespeichert.
 
 | Feldtyp | Format | Beispiel |
 |---|---|---|
@@ -968,6 +996,8 @@ Im Feld **Default-Wert** einer Feldvorlage kann ein Vorgabewert hinterlegt werde
 | Datei | nicht unterstützt | — |
 
 Vorrangregel beim Neu-Anlegen: **Quick-Template > Default-Wert > leer**. Ungültige Werte werden in `FieldTemplate.clean()` beim Speichern im Admin abgelehnt.
+
+Die mitgelieferten Pakete tragen für ihre Zahlenfelder einen Default (Dauer 15 Minuten; Ausgabe, Rückgabe und Teilnehmende 1); bestehende Einrichtungen erhalten ihn erst mit einem erneuten `load_package`. Ändern Sie ihn hier, setzt ein ausdrücklich erneutes Anwenden des Pakets (`load_package`) ihn auf den Paketwert zurück; die Ersteinrichtung und `setup_facility` lassen eine Einrichtung mit vorhandenem Katalog unangetastet. Einzelne Felder lassen sich nicht ausnehmen — Details und Ausweg in der [Paket-Referenz](packages.md#was-der-loader-anfasst--und-was-nicht).
 
 **Schema einer Option:**
 
@@ -1504,6 +1534,10 @@ docker compose -f docker-compose.prod.yml run --rm \
 compose_files=(-f docker-compose.prod.yml)
 [[ ! -f compose.legal.yml ]] || compose_files+=(-f compose.legal.yml)
 [[ ! -f compose.override.yml ]] || compose_files+=(-f compose.override.yml)
+# Let Compose read the complete opt-in list from the environment or .env.
+if [[ -n "${COMPOSE_FILE:-}" ]] || { grep -E '^[[:space:]]*(export[[:space:]]+)?COMPOSE_FILE[[:space:]]*=' .env | tail -n1 | grep -qE "^[^=]*=[[:space:]]*[\"']?[^[:space:]\"'#]"; }; then
+    compose_files=()
+fi
 docker compose "${compose_files[@]}" up -d
 ```
 
@@ -1536,6 +1570,10 @@ grep -E '^APP_(VERSION|IMAGE_DIGEST)=' .env
 compose_files=(-f docker-compose.prod.yml)
 [[ ! -f compose.legal.yml ]] || compose_files+=(-f compose.legal.yml)
 [[ ! -f compose.override.yml ]] || compose_files+=(-f compose.override.yml)
+# Let Compose read the complete opt-in list from the environment or .env.
+if [[ -n "${COMPOSE_FILE:-}" ]] || { grep -E '^[[:space:]]*(export[[:space:]]+)?COMPOSE_FILE[[:space:]]*=' .env | tail -n1 | grep -qE "^[^=]*=[[:space:]]*[\"']?[^[:space:]\"'#]"; }; then
+    compose_files=()
+fi
 
 # 1. Hintergrundjobs anhalten (cron nutzt Anwendungscode und Schema) und prüfen,
 #    dass kein Wartungs-One-Shot mehr läuft (Ausgabe muss leer sein)
@@ -1563,6 +1601,10 @@ cd /opt/anlaufstelle
 compose_files=(-f docker-compose.prod.yml)
 [[ ! -f compose.legal.yml ]] || compose_files+=(-f compose.legal.yml)
 [[ ! -f compose.override.yml ]] || compose_files+=(-f compose.override.yml)
+# Let Compose read the complete opt-in list from the environment or .env.
+if [[ -n "${COMPOSE_FILE:-}" ]] || { grep -E '^[[:space:]]*(export[[:space:]]+)?COMPOSE_FILE[[:space:]]*=' .env | tail -n1 | grep -qE "^[^=]*=[[:space:]]*[\"']?[^[:space:]\"'#]"; }; then
+    compose_files=()
+fi
 
 # Gleiche Image-ID in beiden Zeilen
 docker inspect --format '{{.Name}} {{.Config.Image}} {{.Image}}' \
@@ -1599,6 +1641,10 @@ cd /opt/anlaufstelle
 compose_files=(-f docker-compose.prod.yml)
 [[ ! -f compose.legal.yml ]] || compose_files+=(-f compose.legal.yml)
 [[ ! -f compose.override.yml ]] || compose_files+=(-f compose.override.yml)
+# Let Compose read the complete opt-in list from the environment or .env.
+if [[ -n "${COMPOSE_FILE:-}" ]] || { grep -E '^[[:space:]]*(export[[:space:]]+)?COMPOSE_FILE[[:space:]]*=' .env | tail -n1 | grep -qE "^[^=]*=[[:space:]]*[\"']?[^[:space:]\"'#]"; }; then
+    compose_files=()
+fi
 # 2. web UND cron neu erzeugen
 docker compose "${compose_files[@]}" up -d web cron
 
@@ -1703,7 +1749,7 @@ Bei CSP-Fehlern nach einem Update: Browser-Console auf **konkret blockierte URL/
 
 ### 5.5 Compliance-Dashboard
 
-Der Superadmin-Bereich `/system/compliance/` (#919) bündelt typisierte Health-Checks in einem Dashboard: die drei DB-Rollen-Checks (über `check_db_roles`, siehe Datenbank-Variablen in [§ 1](#1-installation-docker-compose)), die Prüfung, dass kein Anwendungskonto Djangos `is_superuser`-Flag trägt („App-User kein Django-Superuser“; geprüft werden Benutzerkonten, nicht die Datenbankrollen), Backup-Alter, Restore-Verified-Alter, ClamAV-Ping + Signaturalter, Retention-Run-Alter, Audit-Log-Aufbewahrung, Frische der Hintergrundjobs (Audit-Ketten-Prüfung, Statistik-Snapshot, Breach-Scan, Materialized-View-Refresh), MFA-Quote (MFA-pflichtige Rollen), ausstehende Django-Migrationen, App-/Django-/Python-Versionen sowie kritische Audit-Events der letzten 24 Stunden.
+Der Superadmin-Bereich `/system/compliance/` (#919) bündelt typisierte Health-Checks in einem Dashboard: die drei DB-Rollen-Checks (über `check_db_roles`, siehe Datenbank-Variablen in [§ 1](#1-installation-docker-compose)), die Prüfung, dass kein Anwendungskonto Djangos `is_superuser`-Flag trägt („App-User kein Django-Superuser“; geprüft werden Benutzerkonten, nicht die Datenbankrollen), Backup-Alter, Restore-Verified-Alter, ClamAV-Ping + Signaturalter, Retention-Run-Alter, Audit-Log-Aufbewahrung, Frische der Hintergrundjobs (Audit-Ketten-Prüfung, Statistik-Snapshot, Breach-Scan), MFA-Quote (MFA-pflichtige Rollen), ausstehende Django-Migrationen, App-/Django-/Python-Versionen sowie kritische Audit-Events der letzten 24 Stunden.
 
 Steht die AuditLog-Aufbewahrung in einer oder mehreren Einrichtungen auf `0` Monate, zeigt die Kategorie **Retention** eine aggregierte Warnung mit den betroffenen Einrichtungsnamen; beheben lässt sie sich unter **Verwaltung → Einstellungen → Datenschutz und Fristen**.
 
@@ -1753,6 +1799,15 @@ Betrieb der Tracker-Instanz (Setup, Backups, Retention, Upgrades) ist Betreiber-
 
 Das Management-Kommando `detect_breaches` wertet das Audit-Log heuristisch auf Anomalien aus (fehlgeschlagene Login-Bursts, Massen-Exporte/-Löschungen, verteilte Login-Angriffe) und schreibt Treffer als Audit-Events; optional wird ein Webhook (`BREACH_NOTIFICATION_WEBHOOK_URL`) benachrichtigt. Die Fenster/Schwellen werden über die `BREACH_*`-Variablen gesteuert (siehe [ENV-Referenz in § 1](#vollständige-umgebungsvariablen-referenz) sowie [Ops-Runbook § 6.5b](ops-runbook.md)).
 
+**Optionalen Webhook aktivieren:** `cron` hat standardmäßig keinen Ausgang. Nach dem Setzen von `BREACH_NOTIFICATION_WEBHOOK_URL` die vollständige Compose-Dateiliste einschließlich `docker-compose.breach-webhook.yml` dauerhaft als `COMPOSE_FILE` in der Betreiber-`.env` hinterlegen ([Ops-Runbook § 6.5b](ops-runbook.md#65b-dsgvo-art-3334--breach-notification-refs-685)). Aus dem Installationsverzeichnis ohne zusätzliche `-f`-Argumente ausführen; bei Updates und Schlüsselrotation die Dateilistenauswahl aus Ops-Runbook § 1.2 verwenden:
+
+```bash
+docker compose --env-file .env up -d --force-recreate cron
+docker compose --env-file .env exec -T cron python manage.py detect_breaches
+```
+
+Das eigene Netz `cron-egress` gibt ausschließlich `cron` allgemeinen Ausgang, keine Beschränkung auf die Webhook-Adresse; der Container erhält die gesamte `.env` und die Admin-Datenbankrolle. Ein roter Lauf mit `Breach webhook delivery failed` zeigt eine gescheiterte eigene Zustellung an, nachdem die Funde protokolliert wurden. Abgelehnte URLs, HTTP-Protokollfehler und Netzwerkfehler einschließlich Timeouts erhalten auch installationsweite Funde und schreiben eine fehlgeschlagene Zustellzeile mit Fehlerklasse und festem Grundcode ohne URL-Geheimnisse. Der Fehlerstatus berücksichtigt nur den eigenen Lauf. Fehlgeschlagene Zustellungen werden beim nächsten Scan bis 24 Stunden nach dem Fund ohne doppelte Fund-Zeile wiederholt; nach Erfolg endet die Wiederholung. Die Betriebsübersicht zeigt einen jüngeren fehlgeschlagenen vollständigen Scan sofort rot; nach einer erfolgreichen vollständigen Wiederholung gilt wieder die Altersprüfung. Gefilterte Läufe und Zustellzeilen ändern diesen Status nicht. Zustellzeilen, cron-Logs und den Empfang eines Test-Funds wie in [Ops-Runbook § 6.5b](ops-runbook.md#65b-dsgvo-art-3334--breach-notification-refs-685) prüfen; ein grüner Lauf ohne Zustellversuch ist kein Zustellnachweis. Die Zusatzdatei öffnet keinen Ausgang für `maintenance` im folgenden Host-Cron-Beispiel.
+
 > **Bereits automatisiert (Refs #794):** Der mitgelieferte `cron`-Sidecar aus `docker-compose.prod.yml` führt diesen Job ab Werk aus. Das folgende Crontab-Beispiel gilt nur, wenn der `cron`-Dienst nicht läuft; es startet den Job über den `maintenance`-Dienst derselben Compose-Datei, der als einziger die Admin-Rolle (BYPASSRLS) erhält (ohne Compose in der eigenen Orchestrierung nachbilden: gleiches Image, Entrypoint `python manage.py`, Admin-Rolle). Wer beides einrichtet, lässt den Job doppelt laufen — Details: [Ops-Runbook § 3](ops-runbook.md#3-cron-jobs).
 
 **Empfohlener Cron (stündlich, jeweils zur 30. Minute):**
@@ -1761,7 +1816,7 @@ Das Management-Kommando `detect_breaches` wertet das Audit-Log heuristisch auf A
 30 * * * * cd /opt/anlaufstelle && docker compose -f docker-compose.prod.yml run --rm -T maintenance detect_breaches >> /var/log/anlaufstelle-breach.log 2>&1
 ```
 
-> **Hinweis:** Die vollständige, autoritative Liste aller Hintergrundjobs samt Zeitplan (Backup, Retention, Audit-Ketten-Verifikation, Statistik-Snapshots, Orphan-Cleanup, Breach-Scan, View-Refresh) steht im [Ops-Runbook § 3](ops-runbook.md#3-cron-jobs). Im mitgelieferten Compose-Stack laufen sie im `cron`-Sidecar (`deploy/crontab`), auf dem Dev-Server als systemd-Timer via `dev-ops/deploy/install-timers.sh` — in beiden Fällen der Breach-Scan stündlich zur 30. Minute.
+> **Hinweis:** Die vollständige, autoritative Liste aller Hintergrundjobs samt Zeitplan (Backup, Retention, Audit-Ketten-Verifikation, Statistik-Snapshots, Orphan-Cleanup, Breach-Scan) steht im [Ops-Runbook § 3](ops-runbook.md#3-cron-jobs). Im mitgelieferten Compose-Stack laufen die Wartungsjobs im `cron`-Sidecar (`deploy/crontab`); das Backup läuft separat im **Host-Cron** (Einrichtung: [Ops-Runbook § 3.3](ops-runbook.md#33-host-cron-backup--restliche-host-jobs)). Auf dem Dev-Server laufen die Jobs als systemd-Timer via `dev-ops/deploy/install-timers.sh`. Der Breach-Scan läuft in beiden Varianten stündlich zur 30. Minute.
 
 ---
 
@@ -1813,6 +1868,10 @@ Der `cron`-Sidecar hat keinen HTTP-Endpunkt; sein Image-Healthcheck muss im Prod
 compose_files=(-f docker-compose.prod.yml)
 [[ ! -f compose.legal.yml ]] || compose_files+=(-f compose.legal.yml)
 [[ ! -f compose.override.yml ]] || compose_files+=(-f compose.override.yml)
+# Let Compose read the complete opt-in list from the environment or .env.
+if [[ -n "${COMPOSE_FILE:-}" ]] || { grep -E '^[[:space:]]*(export[[:space:]]+)?COMPOSE_FILE[[:space:]]*=' .env | tail -n1 | grep -qE "^[^=]*=[[:space:]]*[\"']?[^[:space:]\"'#]"; }; then
+    compose_files=()
+fi
 docker compose "${compose_files[@]}" up -d --force-recreate cron
 docker compose -f docker-compose.prod.yml ps cron
 docker compose -f docker-compose.prod.yml logs cron
@@ -2021,9 +2080,11 @@ Das Management-Kommando `enforce_retention` setzt die konfigurierten Fristen dur
 | Audit ohne Einrichtung | `AUDITLOG_SYSTEM_RETENTION_MONTHS` (Umgebungsvariable) | 24 Monate installationsweit | harte Löschung nach eigener Audit-Frist; dauerhafte Ausnahmen bleiben, kein Ziel-Hold-Schutz ohne Einrichtung; `0` = aus; nur beim nicht auf eine Einrichtung eingeschränkten Lauf |
 | Abgeschlossene Lösch-, Zusammenführungs- und Herabstufungsanträge | `deletion_request_retention_days` | 1095 Tage ab Abschluss | harte Löschung; offene Anträge bleiben, Audit folgt seiner Frist |
 
-Personen, deren Ereignisse danach alle gelöscht sind, anonymisiert derselbe Lauf. Ohne Ereignis gilt die Inaktivitätsfrist `retention_identified_days` nur für „Nur Pseudonym“ ohne offene Fälle. Der Anker ist der jüngste Zeitpunkt aus Personenänderung (`updated_at`), fachlicher Fallaktivität (`last_activity_at`), Aufgabenänderung und Anhangsänderung an Person oder Fall (Anlage, Ersetzung oder Entfernung). Personen „Mit Zusatzangaben“ ohne Ereignis sind von der automatischen Anonymisierung ausgenommen; der Vorschlagsweg unterstützt bisher nur Ereignisse, für diese Personen fehlt eine automatische Fristvollstreckung. Personen „Nur Pseudonym“ ohne Ereignis mit offenem Fall sind vom Inaktivitätszweig ausgenommen. Die Einrichtung prüft ereignislose Personen „Mit Zusatzangaben“ regelmäßig und stellt bei Bedarf einen Löschantrag; das Prüfintervall hält sie im Löschkonzept fest. Maßgeblich ist [`anonymization.py`](../src/core/retention/anonymization.py). Hold und Art. 18 schützen beide Wege. Die übrigen Felder der Gruppe „Datenschutz und Fristen" sind keine Fristen: `retention_auto_approve_after_defer` und `retention_max_defer_count` steuern den Umgang mit zurückgestellten Löschvorschlägen im Retention-Dashboard, `retention_use_k_anonymization` und `k_anonymity_threshold` die K-Anonymisierung (beide unten).
+Personen, deren Ereignisse danach alle gelöscht sind, anonymisiert derselbe Lauf. Ohne Ereignis gilt die Inaktivitätsfrist `retention_identified_days` nur für „Nur Pseudonym“ ohne offene Fälle. Der Anker ist der jüngste Zeitpunkt aus Personenänderung (`updated_at`), fachlicher Fallaktivität (`last_activity_at`), Aufgabenänderung und Anhangsänderung an Person oder Fall (Anlage, Ersetzung oder Entfernung). Die Schlüsselrotation schreibt `updated_at` von Personen, Fällen und Aufgaben nicht fort und verschiebt diesen Anker deshalb nicht. Bei Ereignissen schreibt sie `updated_at` weiterhin fort; das ist kein Fristanker, die Ereignisfristen rechnen mit Ereigniszeitpunkt und Fallanker. Personen „Mit Zusatzangaben“ ohne Ereignis sind von der automatischen Anonymisierung ausgenommen; der Vorschlagsweg unterstützt bisher nur Ereignisse, für diese Personen fehlt eine automatische Fristvollstreckung. Personen „Nur Pseudonym“ ohne Ereignis mit offenem Fall sind vom Inaktivitätszweig ausgenommen. Die Einrichtung prüft ereignislose Personen „Mit Zusatzangaben“ regelmäßig und stellt bei Bedarf einen Löschantrag; das Prüfintervall hält sie im Löschkonzept fest. Maßgeblich ist [`anonymization.py`](../src/core/retention/anonymization.py). Hold und Art. 18 schützen beide Wege. Die übrigen Felder der Gruppe „Datenschutz und Fristen" sind keine Fristen: `retention_auto_approve_after_defer` und `retention_max_defer_count` steuern den Umgang mit zurückgestellten Löschvorschlägen im Retention-Dashboard, `retention_use_k_anonymization` und `k_anonymity_threshold` die K-Anonymisierung (beide unten).
 
-> **Die Übergabenotiz wird hart gelöscht, nicht soft-gelöscht** (Refs #2042) — wie die Aktivitäten. Maßgeblich ist das Datum der letzten Änderung (`updated_at`), nicht das Anlegen; die Schlüsselrotation schreibt diesen Zeitstempel bewusst nicht fort und verlängert die Frist deshalb nicht. Es gibt **keinen** Legal Hold für Übergabenotizen: Holds sichern Personen-, Fall- und Ereignisakten für ein laufendes Verfahren, die Schichtnotiz ist eine Dienstnotiz ohne Personenbezug im Datenmodell (siehe [security-notes.md](security-notes.md)). Jeder Lauf mit Treffern schreibt eine Audit-Zeile (`DELETE`, Kategorie `handover_notes`) mit Anzahl und Frist — nie mit Text.
+Aktivitäten und Übergabenotizen löscht, Personen ohne Ereignis sowie Personen und Fälle im Papierkorb anonymisiert, Fassungen der Ereignis-Historie redigiert und löscht der Lauf nach der Frist, die zum Entscheidungszeitpunkt unter Sperre gelesen wird. Eine vor der jeweiligen Entscheidung wirksame Verlängerung bewahrt den Datensatz nur, wenn er nach der verlängerten Frist noch nicht fällig ist. Weiterhin fällige Datensätze werden gelöscht, anonymisiert oder redigiert, sofern Hold oder Art. 18 sie nicht schützen. Die zu prüfenden Datensätze wählt der Lauf dagegen vorab aus, auch bei Ereignissen; was erst eine während des Laufs verkürzte Frist fällig macht, erfasst daher unter Umständen erst der nächste Lauf. Eine verkürzte Frist wirkt spätestens im nächsten Lauf.
+
+> **Die Übergabenotiz wird hart gelöscht, nicht soft-gelöscht** (Refs #2042) — wie die Aktivitäten. Maßgeblich ist das Datum der letzten Änderung (`updated_at`), nicht das Anlegen; die Schlüsselrotation schreibt diesen Zeitstempel bewusst nicht fort und verlängert die Frist deshalb nicht. Es gibt **keinen** Legal Hold für Übergabenotizen: Holds sichern Personen-, Fall- und Ereignisakten für ein laufendes Verfahren, die Schichtnotiz ist eine Dienstnotiz ohne Personenbezug im Datenmodell (siehe [security-notes.md](security-notes.md)). Jeder Lauf mit Treffern schreibt eine Audit-Zeile (`DELETE`, Kategorie `handover_notes`) mit Anzahl und Frist — nie mit Text. Bei Aktivitäten und Übergabenotizen bleibt `retention_days` bei einer Entscheidungsfrist eine Zahl; bei mehreren Fristen enthält es je Tagesfrist die Anzahl der Löschungen (`count`) und Zurückstellungen (`deferred`).
 
 **Manueller Aufruf:**
 
@@ -2090,6 +2151,8 @@ Vor Inbetriebnahme Fristen und Auto-Freigabe (Standard aus) prüfen. Die neue An
 
 Der tatsächliche Löschlauf führt für Ereignisse „Mit Zusatzangaben“ einen freigegebenen Vorschlag (APPROVED) nur mit zwei belegten Freigaben oder der nachweislichen Auto-Ausnahme aus. Bei unvollständigen Belegen überspringt er das Ereignis und meldet es; die Karte zeigt „Freigabebelege unvollständig – wird nicht gelöscht“. Ein Testlauf (`--dry-run`) zählt Kandidaten und ersetzt diese Prüfung beim Löschen nicht.
 
+Eine Freigabe deckt nur eine Frist, die bei ihrer Erteilung schon abgelaufen war. Ist ein Ereignis beim nächsten Löschlauf (nicht beim Testlauf) nicht mehr fällig oder war es nach den aktuellen Fristen bei der ersten Freigabe noch nicht fällig, etwa nach neuer Fallaktivität oder einer längeren Frist, setzt der Lauf den Vorschlag mit Audit-Eintrag auf ausstehend zurück und verwirft die erteilten Freigaben, auch eine einzelne erste Freigabe. Maßgeblich ist die Frist zum Zeitpunkt der Löschentscheidung, auch wenn sie erst während des Laufs geändert wurde. Das Löschdatum des Vorschlags folgt dann der aktuellen Frist, und die Zählung der Zurückstellungen beginnt neu; gilt für das Ereignis keine Frist mehr, entfällt der Vorschlag. Für die Löschung ist danach wieder der oben beschriebene Freigabeweg nötig: zwei Freigaben oder, falls eingeschaltet, die Auto-Freigabe. Öffnet ein Legal Hold einen endgültig freigegebenen Vorschlag wieder, entfallen ebenfalls beide Freigaben.
+
 #### Aufbewahrung der Ereignis-Historie
 
 Jede Speicherung eines Ereignisses schreibt eine **Historien-Fassung**: wer wann welche Felder mit welchen Werten geändert hat. Damit sie die Löschfrist des Ereignisses selbst nicht überleben: Ein Ereignis, dessen `retention_identified_days` abgelaufen sind, wird geleert, und seine älteren Fassungen dürfen nicht jeden jemals gespeicherten Wortlaut behalten. `enforce_retention` behandelt sie deshalb in zwei Stufen ([ADR-050](adr/050-eventhistory-retention.md)).
@@ -2153,10 +2216,12 @@ Das Audit-Log ist **append-only** und unveränderlich. Es protokolliert automati
 | Anmeldung, Abmeldung | Jeder Login/Logout |
 | Anmeldung fehlgeschlagen | Falsches Passwort |
 | Daten der Stufe „Mit Zusatzangaben" eingesehen | Aufruf der **Personen-Detailseite** (`/clients/<id>/`) einer Person dieser Stufe (`VIEW_QUALIFIED`, einmal je Seitenaufruf); Personenliste, Bearbeiten-Formular, Freitext-Prüfliste, Ereignis, Fall und Suchtreffer erzeugen keinen solchen Eintrag |
+| Liste nach Feldwerten gefiltert | Gültige Personen-/Fall-Feldbedingungen oder Kontaktblock: `LIST_FIELD_FILTER` je normalisiertem Sitzungszustand, ohne Filterwerte oder Datensatz-IDs |
+| Dynamische Listenspalten gelesen | Tatsächlich ausgegebene dynamische Personen-/Fallwerte: `LIST_COLUMN_READ` je Ausgabe mit Quellen, Spaltenkennungen und Anzahl, ohne Werte oder Personen-/Fallkennungen |
 | Export | Datenexport durch Benutzer — auch Datenauskünfte zu einzelnen Personen und der Aufruf des externen Berichts am Bildschirm. **Herausgegebene Berichtsdateien** (CSV/PDF/JSON/XML mit Berichtszeitraum) sind eine Teilmenge davon: nur sie unterliegen nicht der Aufbewahrungsfrist und erscheinen in der [Freigabe-Übersicht](#8-statistik-snapshots--materialized-view) |
 | Löschung | Manuell oder durch `enforce_retention` |
 | Stufenwechsel | Änderung des Kontaktstatus einer Person |
-| Einstellungen geändert | Änderungen an Einrichtungseinstellungen |
+| Einstellungen geändert | Änderungen an Einrichtungseinstellungen sowie ausdrücklich gespeicherten persönlichen Filtern/Spalten; keine Filternamen oder Filterwerte im Detail |
 | Download | Herunterladen eines Anhangs aus dem Dateitresor |
 | Ereignis aktualisiert | Inhaltliche Änderung eines Ereignisses; im Detail stehen nur Dokumentationstyp und geänderte Feldbezeichner |
 | Episode aktualisiert | Änderung von Titel, Zusatzfeldern oder Zeitraum einer Episode |
@@ -2173,6 +2238,8 @@ sichere Endung und technische Metadaten. Sie gehören zur regulären Facharbeit 
 sind deshalb nicht von der Aufbewahrungsfrist ausgenommen — für sie gelten die
 unten beschriebenen standardmäßig 24 Monate.
 
+Die beiden Listen-Ausnahmen gelten zusätzlich zu den übrigen benannten Zugriffen. Sie entscheiden nicht über Suchprotokollierung; die Neubewertung in #2865 ist offen.
+
 > **Was das Audit-Log bewusst _nicht_ protokolliert:** gewöhnliche Listen- und Detailaufrufe (Personenliste, Ereignis, Fall, Aufgabe) und **jede Suchanfrage** — weder den Suchbegriff noch einen Zähler oder Zeitpunkt. Das ist eine bewusste Abwägung: Der Suchbegriff ist selbst personenbezogen und würde im append-only Log jede Anonymisierung überleben. Begründung, verworfene Alternativen (Hash, Zähler) und das dabei benannte Restrisiko stehen in [ADR-043](adr/043-suchraum-volltextsuche.md); das Verarbeitungsverzeichnis unter `/system/vvt/` sagt dasselbe an seinen TOM-Einträgen.
 
 **Im Admin einsehen:**
@@ -2187,7 +2254,7 @@ Unter **Datenschutz → Audit-Log** (bzw. `/audit/`) können Logs nach Aktion, B
 >
 > Dasselbe gilt für das `detail`-Feld: Zeilen tragen `owner_type` + `owner_id` (Werte `event`/`client`/`case`), ältere Zeilen nur `event_id`. Download-Einträge zu **Ereignis**-Anhängen führen `event_id` zusätzlich weiter, damit bestehende Auswertungen nicht brechen. Ein Filter allein auf `Attachment` oder allein auf `detail->>'event_id'` liefert eine **stillschweigend unvollständige** Auswertung.
 
-**Aufbewahrung des Audit-Logs:** Das Audit-Log hat eigene automatische Löschfristen, unabhängig von den Fach-Fristen. `prune_auditlog` berechnet das Alter jedes Eintrags ab `timestamp` und löscht abgelaufene Einträge, soweit keine der unten genannten dauerhaften Ausnahmen oder ein aktiver Ziel-Hold greift. Je Einrichtung gilt `auditlog_retention_months` (Vorgabe 24 Monate); Einträge ohne Einrichtung folgen separat `AUDITLOG_SYSTEM_RETENTION_MONTHS` (ebenfalls Vorgabe 24 Monate). Der nicht auf eine Einrichtung eingeschränkte `enforce_retention`-Lauf bereinigt auch diese Systemkette. Beide Fristen rechnen kalendergenau; `0` schaltet jeweils die automatische Audit-Löschung aus.
+**Aufbewahrung des Audit-Logs:** Das Audit-Log hat eigene automatische Löschfristen, unabhängig von den Fach-Fristen. `prune_auditlog` berechnet das Alter jedes Eintrags ab `timestamp` und löscht abgelaufene Einträge, soweit keine der unten genannten dauerhaften Ausnahmen oder ein aktiver Ziel-Hold greift. Authentifiziert sich eine Zeile vor der Fristgrenze nicht (Hash fehlt oder passt nicht zum Inhalt) oder schließt sie nicht an ihre Vorgängerin an, löscht der Lauf für diese Kette nichts und schreibt keinen Prüfpunkt; für diese Kette zählt der Lauf dann 0 gelöschte Einträge, und das Anwendungs-Log nennt Einrichtung, Zeilen-ID (falls vorhanden) und Grund, keine Inhalte. Je Einrichtung gilt `auditlog_retention_months` (Vorgabe 24 Monate); Einträge ohne Einrichtung folgen separat `AUDITLOG_SYSTEM_RETENTION_MONTHS` (ebenfalls Vorgabe 24 Monate). Der nicht auf eine Einrichtung eingeschränkte `enforce_retention`-Lauf bereinigt auch diese Systemkette. Beide Fristen rechnen kalendergenau; `0` schaltet jeweils die automatische Audit-Löschung aus.
 
 Die Fach-Fristen beginnen je Datenart an ihrem eigenen Anker (Tabelle in [§ 7.3](#73-löschfristen-und-enforce_retention)). Für Ereignisse der Stufe `qualified` beträgt die Stufen-Frist standardmäßig 3650 Tage: bei geschlossenem Fall ab `closed_at` (falls dieses fehlt, ab `last_activity_at`, ersatzweise `created_at`), ohne Fall ab `occurred_at`, bei offenem Fall ab `last_activity_at` (ersatzweise `created_at`). Auch offene und falllose Ereignisse können deshalb ohne Typ-Frist fällig werden. Der Standardlauf erzeugt für fällige Ereignisse „Mit Zusatzangaben“ einen Löschvorschlag und löscht erst nach Freigabe; Hold und Art. 18 werden weiterhin geprüft. Eine positive Typ-Höchstfrist (`DocumentType.retention_days`) zählt ab Ereignisdatum und kann die Stufen-Frist nur verkürzen; sie umgeht die Freigabe nicht.
 
@@ -2199,7 +2266,7 @@ Die Einstellungsseite vergleicht die Audit-Frist näherungsweise als Monate × 3
 
 | Einstellung in `Settings` | Standard | Wirkung |
 |---|---|---|
-| `auditlog_retention_months` | 24 Monate | Bei jedem `enforce_retention`-Lauf werden abgelaufene Einträge der Einrichtung gelöscht, sofern keine dauerhafte Ausnahme oder ein aktiver Ziel-Hold schützt (kalendergenaue Monatsrechnung, keine 30-Tage-Näherung). `0` = **deaktiviert**, dann wächst das Log unbegrenzt. |
+| `auditlog_retention_months` | 24 Monate | Bei jedem `enforce_retention`-Lauf werden abgelaufene Einträge der Einrichtung gelöscht, sofern keine dauerhafte Ausnahme oder ein aktiver Ziel-Hold schützt und die Kettenprüfung der Zeilen vor der Fristgrenze besteht (kalendergenaue Monatsrechnung, keine 30-Tage-Näherung). `0` = **deaktiviert**, dann wächst das Log unbegrenzt. |
 
 Von dieser Frist **ausgenommen** sind fünf Klassen; sie bleiben unabhängig vom Alter erhalten (`PRUNE_EXEMPT_Q` in [`src/core/retention/audit_pruning.py`](https://github.com/anlaufstelle/app/blob/main/src/core/retention/audit_pruning.py)). Vier davon hängen an der Aktion (`PRUNE_EXEMPT_ACTIONS`):
 
@@ -2288,6 +2355,7 @@ Seit [ADR-045](adr/045-personen-merge.md) lassen sich doppelt angelegte Personen
 - **Dieselbe Antragsliste, eigene Antragsart.** Ein Zusammenführungs-Antrag läuft über **Datenschutz → Löschanträge**, gestaffelt wie die Löschung: Trägt eine der beiden Personen „Mit Zusatzangaben", entscheidet eine zweite Person mit dem Recht *Löschbestätigung*; sind beide auf „Nur Pseudonym", darf die Leitung direkt zusammenführen. Die Liste weist Merge-Anträge als **Zusammenführung → Ziel** aus; die Prüfseite zeigt beide Akten mit Bestandszahlen. Pro Person läuft immer nur **ein** destruktiver Antrag — Löschung *oder* Zusammenführung.
 - **Der Papierkorb kennt Tombstones.** Die aufgelöste Quelle liegt mit dem Vermerk „zusammengeführt in <Ziel>" unter `/clients/trash/`. Statt „Wiederherstellen" (das der Service abweist — ein bloßes Restore ließe die Akte ohne ihre gewanderten Daten auferstehen) steht dort **Zusammenführung aufheben**: Die gewanderten Ereignisse, Fälle, Aufgaben und übernommenen Anhänge kehren zurück, seit der Zusammenführung neu erfasste Einträge bleiben beim Ziel. Nach Ablauf von `client_trash_days` redigiert der normale Aufbewahrungslauf den Tombstone wie jede Papierkorb-Person; der Verweis auf das Ziel bleibt als Verbleibs-Nachweis stehen, aufheben lässt sich danach nichts mehr.
 - **Grenze: Aufbewahrungssperre.** Besteht ein **aktiver Legal Hold** auf der Zielperson oder auf der Quelle — auch mittelbar über eines ihrer Ereignisse oder einen ihrer Fälle —, wird **Zusammenführung aufheben** mit einer Fehlermeldung abgewiesen (Refs #2200), genau wie das Zusammenführen selbst. Grund: beim Aufheben wandern die Ereignisse zur Quelle zurück, während der Hold auf der Zielperson stehen bleibt — er deckte sie danach nicht mehr, obwohl er weiter gilt. Der Hold wird bewusst **nicht** still auf die Quelle gespiegelt: eine Aufbewahrungssperre ist ein bewusster Beweismittel-Akt. Erst Hold aufheben oder ablaufen lassen, dann die Zusammenführung aufheben.
+- **Grenze: eigene Zusatzfelder der behaltenen Person** (Refs #2717). Hatte die Zielperson vor der Zusammenführung keinen Dokumentationstyp und übernahm sie den der Quelle, setzt **Zusammenführung aufheben** den Typ zurück und leert die Zusatzfelder. Trägt die Zielperson dann Werte in Zusatzfeldern, die die Zusammenführung nicht befüllt hat (eigene oder seither erstmals befüllte), weist der Dienst das Aufheben ab, bevor er etwas ändert (`unmerge_client` in `merge.py`). Felder, die die Zusammenführung befüllt hat, leert das Aufheben auch dann, wenn ihr Wert seither geändert wurde. Die Meldung nennt den Weg: die eigenen Zusatzfelder der behaltenen Person zuerst leeren, dann erneut aufheben. Der Normalfall, in dem alle Zusatzfelder aus der Zusammenführung stammen, bleibt unverändert.
 - **Offline-Geräte purgen die Quelle.** Der Merge widerruft die Offline-Bundles der aufgelösten Akte (personen-genau, wie bei einer Löschung). Offline bereits erfasste, noch nicht übertragene Ereignisse zur Quelle werden bewusst **nicht** automatisch auf das Ziel umgebucht — sie landen in der Dead-Letter-Liste der Offline-Konflikte zur Nachbearbeitung.
 - **Kein Massenlösch-Alarm.** Eine Aufräum-Kampagne über Alt-Duplikate zählt nicht in die Massenlösch-Erkennung (`CLIENT_MERGED` ist eine eigene, nicht gezählte Vorgangsart) — es wird konsolidiert, nicht vernichtet.
 
@@ -2426,52 +2494,19 @@ Mit der App-Rolle und ohne gesetzte Variablen liefern die geschützten Tabellen 
 
 ---
 
-## 8. Statistik-Snapshots & Materialized View
+<a id="8-statistik-snapshots--materialized-view"></a>
 
-### Überblick: zwei Ebenen
+## 8. Statistik-Snapshots
 
-Statistik-Auswertungen in der Anlaufstelle nutzen **zwei unterschiedliche Beschleunigungs-Ebenen**:
-
-1. **Materialized View** (`core_statistics_event_flat`) — aggregiert die aktuellen Event-Daten vor, damit die Statistik-Seite nicht bei jedem Aufruf alle Events neu scannen muss. Refs #544.
-2. **Statistik-Snapshots** — monatliche, persistierte Aggregate, die die von der automatischen Löschung erfassten Events weiter mitzählen. Dadurch zählen historische Auswertungen auch Events, die der Aufbewahrungslauf gelöscht hat.
-
-### Materialized View aktualisieren
-
-Die Materialized View wird **nicht live** mit jedem `INSERT` aktualisiert — sie muss periodisch via Management-Command neu aufgebaut werden:
-
-```bash
-# Standard (non-blocking, nutzt CONCURRENTLY wenn möglich)
-docker compose -f docker-compose.prod.yml run --rm maintenance \
-  refresh_statistics_view
-
-# Blockierend (falls kein UNIQUE-Index vorhanden)
-docker compose -f docker-compose.prod.yml run --rm maintenance \
-  refresh_statistics_view --no-concurrent
-```
-
-Implementierung: [`src/core/management/commands/refresh_statistics_view.py`](https://github.com/anlaufstelle/app/blob/main/src/core/management/commands/refresh_statistics_view.py).
-
-> **Bereits automatisiert (Refs #794):** Der mitgelieferte `cron`-Sidecar aus `docker-compose.prod.yml` führt diesen Job ab Werk aus. Das folgende Crontab-Beispiel gilt nur, wenn der `cron`-Dienst nicht läuft; es startet den Job über den `maintenance`-Dienst derselben Compose-Datei, der als einziger die Admin-Rolle (BYPASSRLS) erhält (ohne Compose in der eigenen Orchestrierung nachbilden: gleiches Image, Entrypoint `python manage.py`, Admin-Rolle). Wer beides einrichtet, lässt den Job doppelt laufen — Details: [Ops-Runbook § 3](ops-runbook.md#3-cron-jobs).
-
-**Empfohlener Cron-Rhythmus:**
-
-```cron
-# Stündlich (nahe-echtzeit) — für stark genutzte Statistik-Seiten
-0 * * * * cd /opt/anlaufstelle && docker compose -f docker-compose.prod.yml run --rm -T maintenance refresh_statistics_view >> /var/log/anlaufstelle-statistics.log 2>&1
-
-# Alternativ: täglich nachts (für einmalige Berichte) — nur einmal umstellen
-# 0 1 * * * …
-```
-
-> **Hinweis:** `CONCURRENTLY` blockiert lesende Zugriffe nicht, setzt aber einen UNIQUE-Index auf der Materialized View voraus (wird per Migration angelegt). Der Command fällt bei Fehlern automatisch auf einen non-concurrent Refresh zurück.
+Statistiken nutzen Live-Abfragen auf Ereignisse und monatliche Snapshots. Ohne Dokumentationstyp-Filter werden vollständige vergangene Monate aus einem vorhandenen Snapshot gelesen; Teilmonate, der laufende Monat und Monate ohne Snapshot werden live berechnet. Die Personenkennzahlen über den Gesamtzeitraum bleiben live. Mit Dokumentationstyp-Filter rechnet die Übersicht vollständig live. Einen separaten materialisierten Statistik-Cache und einen stündlichen Refresh-Job gibt es nicht.
 
 ### Was sind Statistik-Snapshots?
 
-Anlaufstelle berechnet Statistiken (Dashboard, Halbjahresberichte, Beispiel-Sachbericht-PDFs) standardmäßig aus der Event-Tabelle (über die Materialized View aggregiert). Wenn die automatische Datenlöschung (`enforce_retention`) alte Events entfernt, würden diese aus den Statistiken verschwinden.
+Anlaufstelle berechnet Statistiken (Dashboard, Halbjahresberichte, Beispiel-Sachbericht-PDFs) aus der Event-Tabelle und monatlichen Snapshots. Wenn die automatische Datenlöschung (`enforce_retention`) alte Events entfernt, würden diese aus den Statistiken verschwinden.
 
-**Statistik-Snapshots** halten monatliche Aggregate fest, die auch vom Aufbewahrungslauf gelöschte Events weiter zählen. Die Auswertungen nutzen eine Hybrid-Logik: gespeicherte Snapshots für vergangene Monate, Live-Daten (aus der Materialized View) für den aktuellen Monat.
+**Statistik-Snapshots** halten monatliche Aggregate fest, die auch vom Aufbewahrungslauf gelöschte Events weiter zählen. Ohne Dokumentationstyp-Filter nutzt die Übersicht eine Hybrid-Logik: gespeicherte Snapshots für vergangene Monate, Live-Daten aus der Event-Tabelle für den aktuellen Monat.
 
-> **Wichtig: Der Snapshot-Schutz gilt nicht für jeden Bericht.** Die Übersicht liest Ereigniszahlen hybrid aus Monats-Aggregaten mit Live-Fallback; Personenkennzahlen bleiben live. Die Übersicht hat keinen PDF-Export. Im Reiter **„Datensatz-Berichte“** liest nur das PDF des **Beispiel-Sachberichts** hybrid aus Monats-Aggregaten, mit Live-Fallback für fehlende Snapshots und Teilmonate; unterschiedliche Personen werden auch dort live über den Gesamtzeitraum gezählt. Vorschau, CSV/JSON/XML und alle Formate der anderen Berichte rechnen live. Nach einer Bereinigung durch `enforce_retention` können Live-Zahlen daher niedriger sein, bis auf null. Die Wirkung hängt an der jeweiligen Grundgesamtheit. **Bewahren Sie herausgegebene Dateien selbst auf:** Sie lassen sich später nicht notwendig identisch reproduzieren. Beachten Sie den Quellenausweis je Format und die Regeln unter [„Herausgabe von Berichten“](#herausgabe-von-berichten-was-sie-wissen-müssen).
+> **Wichtig: Der Snapshot-Schutz gilt nicht für jeden Bericht.** Ohne Dokumentationstyp-Filter liest die Übersicht Ereigniszahlen hybrid aus Monats-Aggregaten mit Live-Fallback; Personenkennzahlen bleiben live. Die Übersicht hat keinen PDF-Export. Im Reiter **„Datensatz-Berichte“** liest nur das PDF des **Beispiel-Sachberichts** hybrid aus Monats-Aggregaten, mit Live-Fallback für fehlende Snapshots und Teilmonate; unterschiedliche Personen werden auch dort live über den Gesamtzeitraum gezählt. Vorschau, CSV/JSON/XML und alle Formate der anderen Berichte rechnen live. Nach einer Bereinigung durch `enforce_retention` können Live-Zahlen daher niedriger sein, bis auf null. Die Wirkung hängt an der jeweiligen Grundgesamtheit. **Bewahren Sie herausgegebene Dateien selbst auf:** Sie lassen sich später nicht notwendig identisch reproduzieren. Beachten Sie den Quellenausweis je Format und die Regeln unter [„Herausgabe von Berichten“](#herausgabe-von-berichten-was-sie-wissen-müssen).
 
 ### Automatische Sicherung
 
@@ -2565,7 +2600,7 @@ Snapshots sind im Django-Admin unter **Statistik-Snapshots** einsehbar (nur Lese
 
 ## Freitext-Review organisieren
 
-Der Navigationseintrag **Freitext-Review** (`/free-text-review/`) zeigt ausschließlich nicht leere, unverschlüsselte Ereignis-Text-/Textarea-Werte innerhalb der aktuellen Einrichtung. Assistenz und höhere Einrichtungsrollen lesen nur nach bestehender Typ- und Feldsichtbarkeit. Titel, Pseudonyme und dynamische Personen-, Fall-, Episoden- und Aufgabenfelder gehören nicht zur Prüfliste. Systemadministration bekommt keine fachlichen Reviewrechte.
+Der Reiter **Freitext-Review** im Bereich Datenschutz (`/free-text-review/`) zeigt ausschließlich nicht leere, unverschlüsselte Ereignis-Text-/Textarea-Werte innerhalb der aktuellen Einrichtung. Leitung und Anwendungsbetreuung lesen nur nach bestehender Typ- und Feldsichtbarkeit; Assistenz und Fachkraft haben keinen Zugriff. Titel, Pseudonyme und dynamische Personen-, Fall-, Episoden- und Aufgabenfelder gehören nicht zur Prüfliste. Systemadministration bekommt keine fachlichen Reviewrechte.
 
 Die Prüfung speichert Zielmodell, Ziel-UUID, Feldschlüssel, „geprüft bis“, prüfendes Konto, Prüfzeit und einen serverseitigen HMAC-Inhaltsfingerprint, keine Kopie des Freitexts. Facility-Scoping und eine direkte RLS-Policy schützen diese Metadaten. Textänderungen, Ablauf des Datums und ein Wechsel von `SECRET_KEY` machen bisherige Markierungen unwirksam. Manuelles Markieren und Zurücknehmen werden mit Ziel/Feld/Datum statt Text oder Musterfundstellen auditiert. Bei Löschung und Anonymisierung über die vorgesehenen Speicherpfade werden nicht mehr zugehörige Markierungen entfernt; die Audit-Historie bleibt bestehen. Beim Speichern einer verschlüsselten Feldvorlage werden alle Markierungen ihres Feldschlüssels innerhalb derselben Einrichtung in der Speichertransaktion entfernt, auch bei bereits gesetztem Verschlüsselungsschalter. Die gemeinsame Datenumschreibung und die Nachverschlüsselung von Ereignissen entfernen verbliebene Markierungen ebenfalls atomar mit der Inhaltsänderung. Änderungen an `is_encrypted` über `update`, `bulk_update` und Konflikt-Upserts werden abgewiesen; verwenden Sie den regulären Speicherpfad. Eine Rückstufung erzeugt keine Markierungen neu.
 

@@ -212,7 +212,7 @@ class TestUpdate:
         client.force_login(admin_user)
         response = client.post(
             reverse("core:config_doctype_update", kwargs={"pk": dt.pk}),
-            _valid_post(name="Bann", system_type=DocumentType.SystemType.CRISIS),
+            _valid_post(name="Bann", system_type=DocumentType.SystemType.CRISIS, min_contact_stage="identified"),
         )
         assert response.status_code == 302
         dt.refresh_from_db()
@@ -771,6 +771,7 @@ class TestSystemTypeOnlyForEventTypes:
                 name="Personen-Bann",
                 entity_type=DocumentType.EntityType.CLIENT,
                 system_type=DocumentType.SystemType.BAN,
+                min_contact_stage="identified",
             ),
         )
         assert response.status_code == 200
@@ -801,13 +802,15 @@ class TestSystemTypeOnlyForEventTypes:
         assert response.status_code == 302
 
     def test_editing_legacy_inconsistent_type_stays_possible(self, client, admin_user, facility):
-        """Bestandsdaten (vor dem Guard angelegt) dürfen nicht unbearbeitbar
-        werden — beide Felder sind bei der Bearbeitung ohnehin ``disabled``."""
+        """A system type on a non-event type (created before the form guard) must not
+        become uneditable: both fields are ``disabled`` on edit. The ban type is
+        excluded from this tolerance by a database constraint, so the case uses
+        the crisis system type."""
         dt = make_document_type(
             facility=facility,
             name="Alt-Inkonsistent",
             entity_type=DocumentType.EntityType.CLIENT,
-            system_type=DocumentType.SystemType.BAN,
+            system_type=DocumentType.SystemType.CRISIS,
         )
         client.force_login(admin_user)
         response = client.post(

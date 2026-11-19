@@ -2,6 +2,7 @@
 
 import os
 import re
+import signal
 import subprocess
 import sys
 
@@ -27,23 +28,152 @@ def python_bin() -> str:
     return ".venv/bin/python" if os.path.exists(".venv/bin/python") else sys.executable
 
 
-def django_shell(e2e_env, script):
+SHELL_TIMEOUT_SECONDS = 90
+"""Limit for one ``manage.py shell -c`` call (Refs #2723).
+
+Measured start-up of ``manage.py shell`` is about 1.3 s on an idle host; the
+limit is roughly 70 times that, so a host under heavy load still passes, and
+it stays below the 120 s per-test limit of the browser runs so that a hung
+child is reported with its own stderr before the test limit dumps a bare stack.
+"""
+
+SETUP_TIMEOUT_SECONDS = 300
+"""Limit for the session-fixture children (``migrate``, ``seed``, ``collectstatic``, database creation).
+
+These run inside the first test's setup, which the 120 s per-test limit of the
+browser runs already bounds. The limit here is a backstop for runs that do
+not apply that limit (2.5 times that value), not a tuning knob.
+"""
+
+PROBE_TIMEOUT_SECONDS = 30
+"""Limit for quick probes such as ``lsof``."""
+
+
+class ChildProcessTimeout(RuntimeError):
+    """A child process of the test harness did not finish within its limit."""
+
+
+def _as_text(value) -> str:
+    if value is None:
+        return ""
+    return value.decode(errors="replace") if isinstance(value, bytes) else value
+
+
+def run_child(cmd, *, timeout, label=None, check=True, env=None, **kwargs):
+    """``subprocess.run`` with a mandatory time limit; output is captured as text.
+
+    A child that does not end within ``timeout`` seconds is killed and
+    :class:`ChildProcessTimeout` is raised with whatever the child had written to
+    stdout and stderr up to then, so the failure names the cause instead of the
+    run hanging inside ``communicate`` (Refs #2723). A failing child still raises
+    :class:`subprocess.CalledProcessError` when ``check`` is true.
+    """
+    label = label or " ".join(str(part) for part in cmd[:3])
+    try:
+        return subprocess.run(
+            cmd,
+            capture_output=True,
+            text=True,
+            env=env,
+            check=check,
+            timeout=timeout,
+            **kwargs,
+        )
+    except subprocess.TimeoutExpired as exc:
+        raise ChildProcessTimeout(
+            f"FAIL: {label} did not finish within {timeout} s and was killed\n"
+            f"--- STDOUT ---\n{_as_text(exc.stdout)}\n"
+            f"--- STDERR ---\n{_as_text(exc.stderr)}\n"
+        ) from exc
+
+
+BULK_TIMEOUT_SECONDS = 900
+"""Limit for the opt-in authorization audit, which seeds a medium-sized data set and runs
+without the per-test limit of the browser runs; it is a backstop against a hung child."""
+
+STOP_TIMEOUT_SECONDS = 10
+"""Grace period of a long-running child after SIGTERM, before it is killed."""
+
+
+def stop_child(process, timeout=STOP_TIMEOUT_SECONDS):
+    """End a long-running child (a test server): SIGTERM, wait with a limit, then SIGKILL.
+
+    The teardown of a fixture must not wait without a limit for a server that ignores
+    SIGTERM (Refs #2723). An already ended child is only reaped.
+    """
+    if process.poll() is None:
+        process.send_signal(signal.SIGTERM)
+        try:
+            process.wait(timeout=timeout)
+        except subprocess.TimeoutExpired:
+            process.kill()
+    process.wait(timeout=timeout)
+
+
+def stop_children(processes, timeout=STOP_TIMEOUT_SECONDS):
+    """End several long-running children; one that cannot be stopped does not spare the others.
+
+    Every child gets its turn, whatever happens to the ones before. Afterwards the first failure is raised
+    and every further failure is attached to it as a note, so a hung child is still reported and nothing
+    is lost (Refs #2723).
+    """
+    errors = []
+    for process in processes:
+        try:
+            stop_child(process, timeout=timeout)
+        except Exception as error:
+            errors.append(error)
+    if errors:
+        first, *others = errors
+        for other in others:
+            first.add_note(f"further failure while stopping the children: {type(other).__name__}: {other}")
+        raise first
+
+
+def django_shell(e2e_env, script, timeout=SHELL_TIMEOUT_SECONDS):
     """``manage.py shell -c`` gegen die E2E-Datenbank; liefert die Ausgabezeilen.
 
     Für Vorbedingungen, die sich nicht durchklicken lassen (eine Person mit
     einem bestimmten Pseudonym, ein Ereignis genau ohne Fallbezug). ``e2e_env``
     ist die Session-Fixture aus ``conftest.py`` — sie trägt
     ``DJANGO_SETTINGS_MODULE=anlaufstelle.settings.e2e``, ohne das das Skript
-    die falsche Datenbank träfe.
+    die falsche Datenbank träfe. Läuft das Kind länger als ``timeout`` Sekunden,
+    schlägt der Aufruf mit :class:`ChildProcessTimeout` und der stderr des Kinds
+    fehl, statt den Lauf zu blockieren (Refs #2723).
     """
-    out = subprocess.run(
+    out = run_child(
         [python_bin(), "src/manage.py", "shell", "--no-imports", "-c", script],
-        capture_output=True,
-        text=True,
+        timeout=timeout,
+        label="manage.py shell",
         env=e2e_env,
-        check=True,
     )
     return [ln for ln in out.stdout.strip().splitlines() if ln.strip()]
+
+
+def next_totp_code(e2e_env, username: str, secret: str) -> str:
+    """Use the confirmed device's next unused window, including its stored drift."""
+    script = (
+        "import base64; "
+        "from core.models import EncryptedTOTPDevice; "
+        "from django_otp.oath import TOTP, hotp; "
+        f"d = EncryptedTOTPDevice.objects.get(user__username={username!r}, confirmed=True); "
+        f"assert d.bin_key == base64.b32decode({(secret + '=' * (-len(secret) % 8))!r}); "
+        "current = TOTP(d.bin_key, d.step, d.t0, d.digits, d.drift).t(); "
+        "counter = max(d.last_t + 1, current); "
+        "print('TOKEN|' + str(hotp(d.bin_key, counter, digits=d.digits)).zfill(d.digits))"
+    )
+    return next(line.removeprefix("TOKEN|") for line in django_shell(e2e_env, script) if line.startswith("TOKEN|"))
+
+
+def tally_tile(scope, name):
+    """The tally tile of the document type called ``name``.
+
+    The tile shows its counter first and the type name below it, so the tile text does not
+    start with the name; match the name element of the tile exactly instead.
+    """
+    page = getattr(scope, "page", scope)
+    name_element = page.locator('[data-testid^="tally-name-"]', has_text=re.compile(rf"^\s*{re.escape(name)}\s*$"))
+    return scope.locator('[data-testid^="tally-row-"]').filter(has=name_element)
 
 
 def wait_until(page, predicate, timeout_ms=15000, interval_ms=250):

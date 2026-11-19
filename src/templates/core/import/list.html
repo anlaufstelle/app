@@ -16,25 +16,26 @@
 
 {% subnav "verwaltung" %}
 
-<div class="card overflow-hidden">
-    <table class="min-w-full divide-y divide-subtle">
-        <thead class="bg-canvas">
+<div class="list-frame">
+<div class="overflow-x-auto">
+    <table class="list-table">
+        <thead>
             <tr>
-                <th class="px-6 py-3 text-left text-[12px] font-bold uppercase tracking-wider text-ink-muted">{% trans "Angelegt" %}</th>
-                <th class="px-6 py-3 text-left text-[12px] font-bold uppercase tracking-wider text-ink-muted">{% trans "Zieltyp" %}</th>
-                <th class="px-6 py-3 text-left text-[12px] font-bold uppercase tracking-wider text-ink-muted">{% trans "Status" %}</th>
-                <th class="px-6 py-3 text-left text-[12px] font-bold uppercase tracking-wider text-ink-muted">{% trans "Angelegt von" %}</th>
-                <th class="px-6 py-3 text-right text-[12px] font-bold uppercase tracking-wider text-ink-muted">{% trans "Aktion" %}</th>
+                <th scope="col">{% trans "Angelegt" %}</th>
+                <th scope="col">{% trans "Zieltyp" %}</th>
+                <th scope="col">{% trans "Status" %}</th>
+                <th scope="col">{% trans "Angelegt von" %}</th>
+                <th scope="col" class="text-right">{% trans "Aktion" %}</th>
             </tr>
         </thead>
-        <tbody class="divide-y divide-subtle">
+        <tbody>
             {% for job in page_obj %}
             <tr class="hover:bg-canvas" data-testid="import-row" data-job-pk="{{ job.pk }}">
-                <td class="px-6 py-4 text-sm text-ink">{{ job.created_at|date:"DATETIME_FORMAT" }}</td>
-                <td class="px-6 py-4 text-sm text-ink-muted">{{ job.get_target_type_display }}</td>
-                <td class="px-6 py-4 text-sm text-ink-muted">{{ job.get_status_display }}</td>
-                <td class="px-6 py-4 text-sm text-ink-muted">{% if job.created_by %}{{ job.created_by }}{% else %}–{% endif %}</td>
-                <td class="px-6 py-4 text-right">
+                <td data-label="{% trans 'Angelegt' %}" class="text-ink">{{ job.created_at|date:"DATETIME_FORMAT" }}</td>
+                <td data-label="{% trans 'Zieltyp' %}" class="text-ink-muted">{{ job.get_target_type_display }}</td>
+                <td data-label="{% trans 'Status' %}" class="text-ink-muted">{{ job.get_status_display }}</td>
+                <td data-label="{% trans 'Angelegt von' %}" class="text-ink-muted">{% if job.created_by %}{{ job.created_by }}{% else %}–{% endif %}</td>
+                <td class="sm:text-right">
                     <a href="{% url 'core:import_detail' pk=job.pk %}"
                        class="text-sm text-accent hover:underline font-medium"
                        data-testid="import-detail-link">{% trans "Anzeigen" %}</a>
@@ -42,12 +43,12 @@
             </tr>
             {% empty %}
             <tr>
-                <td colspan="5" class="px-6 py-6 text-sm text-ink-muted">{% trans "Noch kein Import angelegt." %}</td>
+                <td colspan="5" class="text-ink-muted">{% trans "Noch kein Import angelegt." %}</td>
             </tr>
             {% endfor %}
         </tbody>
     </table>
 </div>
-
 {% include "components/_pagination.html" with page=page_obj %}
+</div>
 {% endblock %}

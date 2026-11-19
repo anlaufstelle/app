@@ -14,7 +14,7 @@ import time
 import pytest
 from playwright.sync_api import expect
 
-from ._helpers import wait_until, wait_until_htmx_bound
+from ._helpers import SHELL_TIMEOUT_SECONDS, run_child, tally_tile, wait_until, wait_until_htmx_bound
 
 pytestmark = pytest.mark.e2e
 
@@ -301,12 +301,11 @@ class TestAutoSave:
         /events/new/ (ohne ?template=) den alten Draft wieder laden und so
         den „leeren" Zustand verfälschen.
         """
-        import subprocess
         import sys
 
         python = ".venv/bin/python" if os.path.exists(".venv/bin/python") else sys.executable
 
-        tpl_id_proc = subprocess.run(
+        tpl_id_proc = run_child(
             [
                 python,
                 "src/manage.py",
@@ -327,9 +326,9 @@ class TestAutoSave:
                     " print(tpl.pk)"
                 ),
             ],
-            capture_output=True,
-            text=True,
             env=e2e_env,
+            check=False,
+            timeout=SHELL_TIMEOUT_SECONDS,
         )
         tpl_id = tpl_id_proc.stdout.strip().splitlines()[-1]
         assert tpl_id, f"Template-PK konnte nicht erzeugt werden: {tpl_id_proc.stderr}"
@@ -367,13 +366,12 @@ class TestAutoSave:
         wuerde ``autosave.js`` den alten Draft nach dem Server-Render
         restauren und die Template-Werte kippen.
         """
-        import subprocess
         import sys
 
         python = ".venv/bin/python" if os.path.exists(".venv/bin/python") else sys.executable
 
         # QuickTemplate programmatisch anlegen (Hauptstelle, DocType „Kontakt")
-        tpl_id_proc = subprocess.run(
+        tpl_id_proc = run_child(
             [
                 python,
                 "src/manage.py",
@@ -394,9 +392,9 @@ class TestAutoSave:
                     " print(tpl.pk)"
                 ),
             ],
-            capture_output=True,
-            text=True,
             env=e2e_env,
+            check=False,
+            timeout=SHELL_TIMEOUT_SECONDS,
         )
         tpl_id = tpl_id_proc.stdout.strip().splitlines()[-1]
         assert tpl_id, f"Template-PK konnte nicht erzeugt werden: {tpl_id_proc.stderr}"
@@ -498,7 +496,7 @@ class TestTallyPanel:
         panel = page.locator('[data-testid="tally-panel"]')
         panel.wait_for(state="visible", timeout=5000)
 
-        row = panel.locator('[data-testid^="tally-row-"]').filter(has_text=re.compile(r"^\s*Kontakt\b"))
+        row = tally_tile(panel, "Kontakt")
         expect(row).to_have_count(1)
         button = row.locator('[data-testid^="tally-increment-"]')
         button.wait_for(state="visible", timeout=5000)
@@ -522,7 +520,7 @@ class TestTallyPanel:
         page.goto(f"{base_url}/", wait_until="domcontentloaded")
 
         panel = page.locator('[data-testid="tally-panel"]')
-        row = panel.locator('[data-testid^="tally-row-"]').filter(has_text=re.compile(r"^\s*Spritzentausch\b"))
+        row = tally_tile(panel, "Spritzentausch")
         expect(row).to_have_count(1)
         button = row.locator('[data-testid^="tally-increment-"]')
         dt_id = button.get_attribute("data-testid").replace("tally-increment-", "")
@@ -535,8 +533,10 @@ class TestTallyPanel:
             button.click()
         assert response_info.value.status == 200
 
-        form = row.locator(f'[data-testid="tally-inline-form-{dt_id}"]')
+        # Since #2653 the form opens as a dialog in the panel slot, outside the tile.
+        form = page.locator(f'#tally-number-form-slot [data-testid="tally-inline-form-{dt_id}"]')
         expect(form).to_be_visible()
+        expect(row.locator('[data-testid^="tally-inline-form-"]')).to_have_count(0)
         wait_until_htmx_bound(page, form)
         assert form.locator('input[type="number"]').evaluate_all("els => els.map(el => el.name)") == [
             "ausgabe",
@@ -566,4 +566,4 @@ class TestTallyPanel:
         assert response_info.value.status == 200
 
         expect(row.locator(f'[data-testid="tally-count-{dt_id}"]')).to_have_text(str(before + 1), timeout=5000)
-        expect(row.locator(f'[data-testid="tally-inline-form-{dt_id}"]')).to_have_count(0)
+        expect(page.locator(f'[data-testid="tally-inline-form-{dt_id}"]')).to_have_count(0)

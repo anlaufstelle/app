@@ -461,9 +461,21 @@
         // landet ausserhalb des Falls und fehlt im Fallverlauf.
         const previous = (wasNew && existing.data) || {};
         const occurredAt = opts.occurredAt || previous.occurredAt || (wasNew ? existing.occurredAt || "" : "");
+        // Refs #2720: Keep the server's edit permission across the edit. The
+        // clean bundle record carries it as ``can_edit``; this envelope replaces
+        // that record, so without the copy a background-rejected edit could not
+        // be offered for correction (the flag is never invented client-side).
+        const existingData = (existing && existing.data) || {};
+        const canEdit = existingData.can_edit === true || existingData.canEdit === true;
+        // Refs #2798: Keep the recording time for the feed order. A synced
+        // contact brings the server's created_at, a re-edit keeps the copy,
+        // and a new entry keeps the time of its first save.
+        const createdAt = previous.createdAt || existingData.createdAt || existingData.created_at || "";
         const data = {
             formData: formData,
             expectedUpdatedAt: token,
+            canEdit: canEdit,
+            createdAt: createdAt,
             // Snapshot a few metadata fields so the list/review UI can
             // label the edit without cross-referencing the cache. Refs
             // #1111: ``documentTypePk`` + ``occurredAt`` let the offline
@@ -534,6 +546,8 @@
                 // Replay sendet sie als ``case`` an /events/new/ (wie online).
                 casePk: opts.casePk || "",
                 occurredAt: opts.occurredAt || "",
+                // Refs #2798: Recording time for the feed order, set once.
+                createdAt: new Date().toISOString(),
                 idempotencyKey: opts.idempotencyKey || _uuid(),
                 lastEditedAt: Date.now(),
             },
@@ -571,6 +585,19 @@
                 form.append(key, String(value));
             }
         }
+    }
+
+    /*
+     * Refs #2187/#2720: Keep only field names and error codes for the
+     * dead-letter detail; server messages can contain input values.
+     */
+    function _errorCodesOnly(fieldErrors) {
+        return Object.fromEntries(
+            Object.entries(fieldErrors || {}).map(([key, items]) => [
+                key,
+                Array.isArray(items) ? items.map((item) => (item && item.code) || "").filter(Boolean) : [],
+            ])
+        );
     }
 
     /*
@@ -637,13 +664,14 @@
             return { status: "ratelimited", statusCode: response.status };
         }
         if (response.status === 422) {
-            // Refs #2187: Beim pk-losen Create-Replay ist ein 422 PERMANENT,
-            // weil der Nutzer die Eingabe offline nicht mehr korrigieren kann
-            // (kein Server-Re-Render, keine Feld-UI im Create-Kontext). Der
-            // Record wird ins Dead-Letter geschoben; Feldfehler-Codes
-            // (PII-frei) gehen mit, damit die Dead-Letter-Liste den Grund
-            // anzeigen kann. Der Edit-Pfad (replayModifiedEvent) bleibt
-            // unveraendert: dort ist 422 reparabel.
+            // Refs #2187: In the create replay without a primary key a 422 is
+            // PERMANENT, because the person can no longer correct the input
+            // offline (no server re-render, no field UI in the create context).
+            // The record is moved to the dead letter; field error codes
+            // (free of personal data) go along so the dead-letter list can show
+            // the reason. The edit path (replayModifiedEvent) treats the
+            // unattended replay the same way (Refs #2720); only with a visible
+            // form does the edit stay "modified".
             let body = null;
             try {
                 body = await response.json();
@@ -657,14 +685,7 @@
             if (!options || options.replay !== true) {
                 return { status: "invalid", errors: fieldErrors };
             }
-            // Refs #2187: Nur Feldnamen + Fehlercodes ins Dead-Letter-Detail;
-            // serverseitige Meldungen koennen Eingabewerte enthalten.
-            const errorCodes = Object.fromEntries(
-                Object.entries(fieldErrors).map(([key, items]) => [
-                    key,
-                    Array.isArray(items) ? items.map((item) => (item && item.code) || "").filter(Boolean) : [],
-                ])
-            );
+            const errorCodes = _errorCodesOnly(fieldErrors);
             await _store().markEventDead(record.pk, "invalid", JSON.stringify(errorCodes));
             _fireCountEvent();
             return { status: "dead", deadReason: "invalid", errors: errorCodes, statusCode: response.status };
@@ -769,10 +790,15 @@
         if (!token && existing && existing.data) {
             token = existing.data.expectedUpdatedAt || "";
         }
+        // Refs #2720: Keep the server's edit permission (handed over from the
+        // task's bundle record) across re-edits, so a background-rejected task
+        // edit is only pointed at the correction route when it is offered.
+        const canEdit = opts.canEdit === true || Boolean(existing && existing.data && existing.data.canEdit === true);
         const data = {
             kind: "workitem",
             formData: formData,
             expectedUpdatedAt: token,
+            canEdit: canEdit,
             lastEditedAt: Date.now(),
         };
         if (wasNew) {
@@ -935,18 +961,33 @@
             return { status: "conflict", serverState: body.server_state };
         }
         if (response.status === 422) {
-            // Server-seitige Formularvalidierung fehlgeschlagen (#1111): Edit NICHT
-            // verwerfen, als "modified" behalten und dem Nutzer zur Korrektur
-            // melden — sonst ginge die dokumentierte Aenderung still verloren.
+            // Server-side form validation failed (#1111): do NOT discard the
+            // edit, or the documented change would be lost silently.
             let body = null;
             try {
                 body = await response.json();
             } catch (_e) {
                 body = {};
             }
+            const fieldErrors = (body && body.errors) || {};
+            // Refs #2720: The unattended background replay (options.replay) has
+            // no form to show the errors on. Left as "modified" the edit would
+            // still count as sendable work and go out again on every page start
+            // (each attempt counts against the write limit). As with a create
+            // (#2187) it moves to the dead letter: kept, visible in the list
+            // "Nicht uebertragbar", with only field names and error codes as
+            // detail.
+            if (options && options.replay === true) {
+                const errorCodes = _errorCodesOnly(fieldErrors);
+                await _store().markEventDead(record.pk, "invalid", JSON.stringify(errorCodes));
+                _fireCountEvent();
+                return { status: "dead", deadReason: "invalid", errors: errorCodes, statusCode: response.status };
+            }
+            // With a visible form: keep it as "modified" and report the errors
+            // there.
             await _store().updateEventLocalStatus(record.pk, "modified");
             _fireCountEvent();
-            return { status: "invalid", errors: (body && body.errors) || {} };
+            return { status: "invalid", errors: fieldErrors };
         }
         if (response.status === 404 || response.status === 410) {
             // Refs #1351/#1384: das Edit-Ziel existiert serverseitig

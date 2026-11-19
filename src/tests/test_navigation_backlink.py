@@ -34,7 +34,7 @@ from django.conf import settings
 from django.urls import reverse
 
 from core import nav
-from core.services.client import request_client_deletion
+from core.services.client import create_or_get_client_deletion_request
 from tests._authz_expectations import EXPECTATIONS, ROLES
 from tests._rbac_helpers import resolve_fixture_kwargs
 
@@ -42,14 +42,29 @@ from tests._rbac_helpers import resolve_fixture_kwargs
 # derselbe Datenbestand, damit Listen und Detailseiten nicht leer rendern.
 from tests.test_authz_template_links import guard_content, guard_users  # noqa: F401
 
-# Kategorien ohne gerendertes Anwendungsdokument. ``public`` enthält neben
-# Login-/Fehlerseiten die drei vom Service Worker vorgecachten Offline-Shells;
-# deren Rücklink ist ein eigener Fall (Konzept 4.2: statisch und
-# rollenagnostisch) und bewusst NICHT Teil dieses Laufs — nachgezogen in
-# #1844.
+# Die öffentlichen Offline-Shells haben einen eigenen Test für statische Rücklinks.
 NON_APP_CATEGORIES = frozenset({"export", "offline-api", "partials-htmx", "public"})
 
 BACK_LINK_MARKER = 'data-testid="back-link"'
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    ("shell", "destination"),
+    (
+        ("offline_client_shell", "client_list"),
+        ("offline_event_shell", "zeitstrom"),
+        ("offline_workitem_shell", "workitem_inbox"),
+    ),
+)
+def test_offline_shell_has_one_static_back_link(client, shell, destination):
+    response = client.get(reverse(f"core:{shell}"))
+    assert response.status_code == 200
+    body = response.content.decode()
+    assert body.count(BACK_LINK_MARKER) == 1
+    link = re.search(r'<a\b[^>]*data-testid="back-link"[^>]*>', body)
+    assert link and f'href="{reverse(f"core:{destination}")}"' in link[0]
+
 
 _TITLE_RE = re.compile(r"<title>(.*?)</title>", re.IGNORECASE | re.DOTALL)
 _H1_RE = re.compile(r"<h1\b[^>]*>(.*?)</h1>", re.IGNORECASE | re.DOTALL)
@@ -309,7 +324,7 @@ class TestNoSecondWayHome:
     """
 
     def test_pending_delete_request_offers_exactly_one_way_back(self, client, staff_user, client_identified):
-        request_client_deletion(client_identified, staff_user, "Erster Grund")
+        create_or_get_client_deletion_request(client_identified, staff_user, "Erster Grund")[0]
         client.force_login(staff_user)
         url = reverse("core:client_delete_request", args=[client_identified.pk])
         html = client.get(url).content.decode()
@@ -401,3 +416,45 @@ def test_contacts_list_is_its_own_home_without_a_self_backlink():
     for name in ("event_detail", "event_legal_hold", "event_create", "event_update", "event_delete"):
         assert name in nav.ZEITSTROM.family
         assert nav._family_back_link(name).url_name == "core:zeitstrom"
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    "kind,route,query",
+    [
+        ("events", "event_list", {"mine": "1"}),
+        ("clients", "client_list", {"age": "unknown"}),
+        ("cases", "case_list", {"status": "open"}),
+    ],
+)
+@pytest.mark.parametrize(
+    "page", ["list_columns", "saved_filter_manage", "saved_filter_create", "saved_filter_detail", "saved_filter_edit"]
+)
+def test_personal_list_backlink_preserves_its_list_kind_and_filter_query(
+    client, facility, staff_user, kind, route, query, page
+):
+    from urllib.parse import urlencode
+
+    from core.services.saved_list_filters import mutate_saved_filter
+
+    kwargs = {"list_kind": kind}
+    if page in ("saved_filter_detail", "saved_filter_edit"):
+        saved = mutate_saved_filter(
+            facility,
+            staff_user,
+            kind,
+            "create",
+            name="Backlink test",
+            definition={"version": 1, "params": {}, "fields": []},
+        )
+        kwargs["pk"] = saved.pk
+    destination = reverse("core:" + route) + "?" + urlencode(query)
+    client.force_login(staff_user)
+    response = client.get(
+        reverse("core:" + page, kwargs=kwargs), {"back": destination} if page == "list_columns" else query
+    )
+    assert response.status_code == 200
+    assert response.context["back_link"]["url"] == destination
+    html = response.content.decode()
+    assert html.count(BACK_LINK_MARKER) == 1
+    assert html.index(BACK_LINK_MARKER) < html.index("<h1")

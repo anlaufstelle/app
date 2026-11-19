@@ -49,6 +49,7 @@ def test_get_form_has_labels_and_all_filters(client, staff_user, sample_event):
         "date_from",
         "date_to",
         "range",
+        "created_via",
         "doc_type",
         "client",
         "case",
@@ -61,7 +62,8 @@ def test_get_form_has_labels_and_all_filters(client, staff_user, sample_event):
     controls = [a for t, a in html.filter_tags if t in {"input", "select"} and a.get("name") in expected]
     assert {a["name"] for a in controls} == expected
     labels = {a.get("for") for t, a in html.filter_tags if t == "label"}
-    assert all(a.get("id") in labels for a in controls)
+    # The hidden preset carrier has no visible control and therefore no label.
+    assert all(a.get("id") in labels for a in controls if a.get("type") != "hidden")
     assert html.find("button", type="submit")
 
 
@@ -89,8 +91,11 @@ def test_htmx_contains_results_without_page_or_filters(client, staff_user, sampl
     assert html.find("div", **{"x-data": "expandableCard"})
     assert not html.find("html")
     assert not html.find("h1")
-    # The only form in the partial is the filter form, sent out of band.
-    assert [form.get("hx-swap-oob") for form in html.find("form")] == ["outerHTML"]
+    # Filters stay out of band; selection and ordering belong to the replaced page.
+    assert [(form["id"], form["method"], form.get("hx-swap-oob")) for form in html.find("form")] == [
+        ("event-filters", "get", "outerHTML"),
+        ("bulk-events-form", "post", None),
+    ]
     assert html.find("button", **{"aria-controls": f"event-detail-{sample_event.pk}"})
 
 
@@ -128,7 +133,7 @@ def test_filters_are_selected_and_pagination_retains_normalized_state(client, st
 
 
 @pytest.mark.parametrize("role", ["assistant_user", "staff_user", "lead_user", "admin_user"])
-def test_zeitstrom_contacts_navigation_preserves_day_type_and_shift(client, request, role, facility, doc_type_contact):
+def test_zeitstrom_contact_kpi_preserves_day_type_and_shift(client, request, role, facility, doc_type_contact):
     from datetime import time
 
     shift = TimeFilter.objects.create(facility=facility, label="Day", start_time=time(8), end_time=time(16))
@@ -146,8 +151,9 @@ def test_zeitstrom_contacts_navigation_preserves_day_type_and_shift(client, requ
         "date_to": ["2026-09-10"],
         "doc_type": [str(doc_type_contact.pk)],
         "time_filter": [str(shift.pk)],
+        "created_via": ["standard"],
     }
-    assert "Kontakte" in response.content.decode()
+    assert "Kontakte im Dienst" in response.content.decode()
 
 
 @pytest.mark.parametrize("role", ["assistant_user", "staff_user"])
@@ -212,13 +218,14 @@ def test_feed_filter_refresh_updates_contacts_link(client, assistant_user, doc_t
     )
     assert response.status_code == 200
     html = Elements(response.content)
-    assert html.find("nav", id="contacts-navigation", **{"hx-swap-oob": "outerHTML"})
+    assert html.find("div", id="zeitstrom-kpi-slot", **{"hx-swap-oob": "outerHTML"})
     links = html.find("a", **{"data-testid": "zeitstrom-contacts-list"})
     assert len(links) == 1
     assert parse_qs(urlsplit(links[0]["href"]).query) == {
         "date_from": ["2026-09-11"],
         "date_to": ["2026-09-11"],
         "doc_type": [str(doc_type_contact.pk)],
+        "created_via": ["standard"],
     }
 
 
@@ -271,19 +278,23 @@ def test_compact_filter_bar_and_safe_url_persistence(client, staff_user, sample_
     response = list_response(client, staff_user)
     html = Elements(response.content)
     form = html.find("form", id="event-filters")[0]
-    assert {"no-print", "rounded-[10px]", "flex-wrap", "min-w-0"} <= set(form["class"].split())
+    assert {"no-print", "list-toolbar"} <= set(form["class"].split())
     assert "data-filter-persist" in form and "data-filter-persist-url" in form
     assert form["hx-indicator"] == "#event-filters-spinner"
-    search = html.find("input", name="q")[0]
-    assert search["aria-label"] and search["placeholder"]
-    assert html.find("svg", **{"data-testid": "filter-search-icon", "aria-hidden": "true"})
+    queries = [a for tag, a in html.filter_tags if tag == "input" and a.get("name") == "q"]
+    # Refs #2946: the hidden term comes first; the second field is the <noscript> fallback.
+    assert [query["type"] for query in queries] == ["hidden", "search"]
+    assert "data-filter-persist-exclude" in queries[0]
+    assert len(html.find("form", role="search")) == 1
     assert html.find("span", id="event-filters-spinner")
-    persisted = {"doc_type", "time_filter", "range", "anonymous"}
+    # Refs #2822: structured-filter type IDs stay out of automatic browser persistence.
+    persisted = {"time_filter", "range", "anonymous"}
     controls = [a for t, a in html.filter_tags if t in {"input", "select"}]
     assert {a["name"] for a in controls if "data-filter-persist-exclude" not in a} == persisted
-    assert html.find("input", name="mine")[0]["type"] == "checkbox"
     for control in controls:
-        if control["name"] != "mine":
+        if control["name"] in {"mine", "doc_type.not", "created_by.not"}:
+            assert control["type"] == "checkbox"
+        elif control.get("type") != "hidden":
             assert "rounded-[10px]" in control["class"]
             assert "text-[13px]" in control["class"]
     for text in [
@@ -292,7 +303,6 @@ def test_compact_filter_bar_and_safe_url_persistence(client, staff_user, sample_
         "Alle Fälle",
         "Alle Erfassenden",
         "Alle Schichten",
-        "Alle Zeiträume",
         "Alle Kontakte",
     ]:
         assert text in response.content.decode()
@@ -301,7 +311,9 @@ def test_compact_filter_bar_and_safe_url_persistence(client, staff_user, sample_
 
 
 @pytest.mark.parametrize("key", ["case", "created_by", "time_filter", "anonymous"])
-def test_active_secondary_filter_is_open_and_named(client, staff_user, sample_event, facility, key):
+def test_active_secondary_filter_is_a_named_chip_and_the_panel_stays_closed(
+    client, staff_user, sample_event, facility, key
+):
     from datetime import time
 
     from core.models import Case
@@ -313,7 +325,6 @@ def test_active_secondary_filter_is_open_and_named(client, staff_user, sample_ev
     ]
     response = list_response(client, staff_user, {key: value}, HTTP_HX_REQUEST="true")
     html = Elements(response.content)
-    assert "open" in html.find("details")[0]
-    assert html.find("span", **{"data-active-filter": key})
-    assert "Weitere Filter" in response.content.decode()
+    assert "open" not in html.find("details")[0]
+    assert html.find("li", **{"data-filter-chip": key})
     assert html.find("form", id="event-filters")[0]["hx-swap-oob"] == "outerHTML"

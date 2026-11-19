@@ -101,5 +101,5 @@ class TestSuperAdminNavigation:
         for label in ("Zeitstrom", "Personen", "Aufgaben", "Dateien", "Übergabe"):
             expect(sidebar.get_by_role("link", name=label)).not_to_be_visible()
         # "Neu erstellen"-Button und Suche sind ebenfalls nicht da.
-        expect(page.locator("[data-testid='sidebar-create-btn']")).not_to_be_visible()
+        expect(page.locator("[data-testid='quick-create-desktop']")).not_to_be_visible()
         expect(page.locator("[data-testid='global-search-input']")).not_to_be_visible()

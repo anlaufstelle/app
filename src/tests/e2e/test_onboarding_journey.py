@@ -24,7 +24,7 @@ Initialpasswort → Zwangswechsel → MFA" vermischt sie:
 ``dev.py`` das ``console``-Mail-Backend, und der E2E-gunicorn laeuft mit
 ``stdout=DEVNULL`` (``conftest.py``). Weder ``mail.outbox`` (nur locmem) noch
 der Konsolentext sind fuer den Testprozess erreichbar. Der Setup-Link wird
-deshalb serverseitig ueber ``build_invite_url`` erzeugt; nur der PFAD wird
+deshalb serverseitig ueber the invite route and token generator erzeugt; nur der PFAD wird
 uebernommen, weil ``EXTERNAL_ORIGIN`` in E2E auf ``localhost:8844`` zeigt, die
 Fixture aber ``127.0.0.1`` liefert.
 
@@ -49,7 +49,7 @@ from django_otp.oath import TOTP
 from playwright.sync_api import TimeoutError as PlaywrightTimeoutError
 from playwright.sync_api import expect
 
-from ._helpers import django_shell
+from ._helpers import django_shell, next_totp_code
 
 pytestmark = pytest.mark.e2e
 
@@ -71,20 +71,10 @@ def _marker_values(e2e_env, script, marker):
     return [line.removeprefix(marker) for line in django_shell(e2e_env, script) if line.startswith(marker)]
 
 
-def _totp_code(secret_b32: str, drift: int = 0) -> str:
-    """Sechsstelliger TOTP-Code aus dem im Setup angezeigten Base32-Secret.
-
-    ``pyotp`` ist nicht installiert; ``django_otp.oath.TOTP`` rechnet mit
-    demselben Schluessel. ``drift`` verschiebt um ganze 30-Sekunden-Fenster.
-
-    ``drift=1`` ist der Trick fuer den ZWEITEN Login: ``TOTPDevice.verify_token``
-    verlangt ``t > last_t`` (kein Token-Replay), akzeptiert aber ``tolerance``
-    Schritte Abweichung. Ein Code fuer das FOLGE-Fenster ist damit sofort
-    gueltig — ohne bis zu 30 s zu warten und ohne ``wait_for_timeout``.
-    """
+def _totp_code(secret_b32: str) -> str:
+    """Generate the setup token from the displayed Base32 secret."""
     padded = secret_b32 + "=" * (-len(secret_b32) % 8)
-    totp = TOTP(base64.b32decode(padded), drift=drift)
-    return f"{totp.token():06d}"
+    return f"{TOTP(base64.b32decode(padded)).token():06d}"
 
 
 def _create_invited_user(e2e_env, username):
@@ -95,9 +85,11 @@ def _create_invited_user(e2e_env, username):
     gesetzt sind wie bei einer echten Einladung durch die Anwendungsbetreuung.
     """
     script = f"""
-from urllib.parse import urlparse
 from core.models import Facility, User
-from core.services.security.invite import build_invite_url
+from django.urls import reverse
+from django.utils.encoding import force_bytes
+from django.utils.http import urlsafe_base64_encode
+from core.services.security.invite import invite_token_generator
 from core.services.user_access import create_invited_user
 
 facility = User.objects.get(username="admin").facility  # nicht first(): UUID-PK, Ordnung zufaellig (E2E-Harness)
@@ -112,7 +104,14 @@ result = create_invited_user(
     mfa_required=True,
     can_confirm_deletion=False,
 )
-print("E2E_INVITE_PATH=" + urlparse(build_invite_url(result.user)).path)
+path = reverse(
+    "invite_confirm",
+    kwargs={{
+        "uidb64": urlsafe_base64_encode(force_bytes(result.user.pk)),
+        "token": invite_token_generator.make_token(result.user),
+    }},
+)
+print("E2E_INVITE_PATH=" + path)
 """
     pfade = _marker_values(e2e_env, script, "E2E_INVITE_PATH=")
     assert len(pfade) == 1, f"Invite-Anlage lieferte keinen Setup-Pfad: {pfade}"
@@ -268,10 +267,10 @@ def _logout(page):
         page.click("form[action='/logout/'] button[type='submit']")
 
 
-def _verify_second_factor(page, base_url, secret):
-    """Zweiten Faktor auf ``/mfa/verify/`` einloesen und auf dem Zeitstrom landen."""
+def _verify_second_factor(page, base_url, secret, e2e_env, username):
+    """Verify the next unused device token and reach the timeline."""
     expect(page.locator("#id_token_totp")).to_be_visible(timeout=10000)
-    page.locator("#id_token_totp").fill(_totp_code(secret, drift=1))
+    page.locator("#id_token_totp").fill(next_totp_code(e2e_env, username, secret))
     page.locator("[data-testid='mfa-verify-button']").click()
     page.wait_for_url(f"{base_url}/", timeout=20000)
     expect(page.locator("h1")).to_have_text("Zeitstrom", timeout=10000)
@@ -349,7 +348,7 @@ class TestInviteOnboardingJourney:
                 _login(page, base_url, username, NEUES_PASSWORT)
                 _erwarte_nach_login(page, base_url, re.compile(r"/mfa/verify/"))
                 assert "/mfa/setup/" not in page.url, "Bestaetigtes Geraet darf nicht erneut ins Setup fuehren"
-                _verify_second_factor(page, base_url, secret)
+                _verify_second_factor(page, base_url, secret, e2e_env, username)
             finally:
                 context.close()
         finally:
@@ -441,7 +440,7 @@ class TestInitialPasswordOnboardingJourney:
                 assert "/password-change/" not in page.url, (
                     "Nach dem Wechsel darf der Zwangswechsel nicht erneut greifen"
                 )
-                _verify_second_factor(page, base_url, secret)
+                _verify_second_factor(page, base_url, secret, e2e_env, username)
             finally:
                 context.close()
         finally:

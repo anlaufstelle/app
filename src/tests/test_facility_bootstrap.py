@@ -1,12 +1,9 @@
-"""Standardkatalog-Bootstrap fuer den Produktionspfad (Refs #1883).
+"""Production catalog bootstrap (Refs #1883).
 
-Der Katalog-Reader lebt seit diesem Ticket in
-:mod:`core.packages.default_catalog` (Produktionscode) statt in
-``core/seed/doc_types.py`` (Fixture-Territorium), der einspielende Service in
-:mod:`core.services.facility_bootstrap`. Diese Datei pinnt beide Seams — den
-Reader und den Service —, weil der Admin-Anlagepfad (#1970) und der
-``setup_facility``-Command denselben Einstieg benutzen muessen statt ihn
-zweimal zu implementieren.
+The shared reader lives in :mod:`core.packages.catalog`, outside seed
+fixtures; the applying service lives in :mod:`core.services.facility_bootstrap`.
+These tests pin both entry points because admin facility creation (#1970)
+and ``setup_facility`` must share them rather than duplicate the bootstrap.
 """
 
 from __future__ import annotations
@@ -14,36 +11,30 @@ from __future__ import annotations
 import pytest
 
 from core.models import DocumentType, FieldTemplate
-from core.packages.default_catalog import load_default_package_data, parse_default_package
-from core.services.facility_bootstrap import ensure_default_package
+from core.packages.catalog import load_package_data, parse_catalog_package
+from core.services.facility_bootstrap import DEFAULT_QUICK_TEMPLATES, DEFAULT_TIME_FILTERS, ensure_catalog_package
 
 
 class TestDefaultCatalogReader:
     def test_reader_lives_in_packages_not_in_seed(self):
         """Der Produktionspfad darf nicht aus ``core/seed/`` importieren."""
-        assert load_default_package_data.__module__ == "core.packages.default_catalog"
+        assert load_package_data.__module__ == "core.packages.catalog"
 
     def test_returns_a_copy_so_callers_cannot_poison_the_cache(self):
-        first = load_default_package_data()
+        first = load_package_data("default")
         first["document_types"] = []
-        assert load_default_package_data()["document_types"]
+        assert load_package_data("default")["document_types"]
 
     def test_parsed_package_offers_at_least_one_event_type(self):
         """Ohne ``entity_type: event`` bliebe die Typ-Auswahl beim Dokumentieren leer."""
-        package = parse_default_package()
+        package = parse_catalog_package("default")
         assert any(doc.entity_type == "event" for doc in package.document_types)
-
-    def test_seed_module_reexports_the_same_callable(self):
-        """Bestands-Importe aus ``core.seed.doc_types`` bleiben gueltig (ein Objekt, kein Klon)."""
-        from core.seed import doc_types
-
-        assert doc_types.load_default_package_data is load_default_package_data
 
 
 @pytest.mark.django_db
 class TestEnsureDefaultPackage:
     def test_creates_document_types_and_field_templates(self, facility):
-        report = ensure_default_package(facility)
+        report = ensure_catalog_package(facility, "default")
 
         assert report is not None
         assert DocumentType.objects.filter(facility=facility, entity_type="event").exists()
@@ -61,7 +52,7 @@ class TestEnsureDefaultPackage:
         Lauf ebenfalls nichts Neues an) — er haette den stillen Rueckschreiber
         auf ``name``/``sort_order`` genau nicht gefunden.
         """
-        ensure_default_package(facility)
+        ensure_catalog_package(facility, "default")
         doc_type = DocumentType.objects.get(facility=facility, slug="kontakt")
         doc_type.name = "Beratungskontakt"
         doc_type.sort_order = 99
@@ -71,7 +62,7 @@ class TestEnsureDefaultPackage:
         template.name = "Eigene Beschriftung"
         template.save()
 
-        assert ensure_default_package(facility) is None
+        assert ensure_catalog_package(facility, "default") is None
 
         doc_type.refresh_from_db()
         template.refresh_from_db()
@@ -92,7 +83,7 @@ class TestEnsureDefaultPackage:
             field_type=FieldTemplate.FieldType.NUMBER,
         )
 
-        assert ensure_default_package(facility) is None
+        assert ensure_catalog_package(facility, "default") is None
 
         assert FieldTemplate.objects.get(facility=facility, slug="dauer").name == "Eigene Beschriftung"
         assert not DocumentType.objects.filter(facility=facility).exists()
@@ -101,10 +92,10 @@ class TestEnsureDefaultPackage:
         """Die Bestands-Pruefung ist einrichtungs-, nicht installationsweit."""
         from core.models import Facility
 
-        ensure_default_package(facility)
+        ensure_catalog_package(facility, "default")
         other = Facility.objects.create(organization=organization, name="Zweitstelle")
 
-        report = ensure_default_package(other)
+        report = ensure_catalog_package(other, "default")
 
         assert report is not None
         assert DocumentType.objects.filter(facility=other, entity_type="event").exists()
@@ -113,7 +104,7 @@ class TestEnsureDefaultPackage:
 @pytest.mark.django_db
 class TestForeignCatalogSlugs:
     def test_reports_inactive_document_types_and_field_templates_outside_package(self, facility):
-        from core.packages.default_catalog import parse_default_package
+        from core.packages.catalog import parse_catalog_package
         from core.services.facility_bootstrap import foreign_catalog_slugs
 
         DocumentType.objects.create(
@@ -129,7 +120,7 @@ class TestForeignCatalogSlugs:
             is_active=False,
         )
 
-        assert foreign_catalog_slugs(facility, parse_default_package()) == {"fremder-typ", "fremdes-feld"}
+        assert foreign_catalog_slugs(facility, parse_catalog_package("default")) == {"fremder-typ", "fremdes-feld"}
 
 
 @pytest.mark.django_db
@@ -145,9 +136,9 @@ class TestEnsureDefaultTimeFilters:
 
     def test_creates_the_standard_shifts_once(self, facility):
         from core.models import TimeFilter
-        from core.services.facility_bootstrap import DEFAULT_TIME_FILTERS, ensure_default_time_filters
+        from core.services.facility_bootstrap import DEFAULT_TIME_FILTERS, ensure_time_filters
 
-        created = ensure_default_time_filters(facility)
+        created = ensure_time_filters(facility, DEFAULT_TIME_FILTERS)
 
         assert created is not None
         labels = list(TimeFilter.objects.for_facility(facility).order_by("sort_order").values_list("label", flat=True))
@@ -155,9 +146,9 @@ class TestEnsureDefaultTimeFilters:
 
     def test_sort_order_follows_the_declaration(self, facility):
         from core.models import TimeFilter
-        from core.services.facility_bootstrap import DEFAULT_TIME_FILTERS, ensure_default_time_filters
+        from core.services.facility_bootstrap import DEFAULT_TIME_FILTERS, ensure_time_filters
 
-        ensure_default_time_filters(facility)
+        ensure_time_filters(facility, DEFAULT_TIME_FILTERS)
 
         shifts = TimeFilter.objects.for_facility(facility).order_by("sort_order")
         orders = list(shifts.values_list("sort_order", flat=True))
@@ -168,7 +159,7 @@ class TestEnsureDefaultTimeFilters:
         from datetime import time
 
         from core.models import TimeFilter
-        from core.services.facility_bootstrap import ensure_default_time_filters
+        from core.services.facility_bootstrap import ensure_time_filters
 
         TimeFilter.objects.create(
             facility=facility,
@@ -177,18 +168,18 @@ class TestEnsureDefaultTimeFilters:
             end_time=time(18, 0),
         )
 
-        assert ensure_default_time_filters(facility) is None
+        assert ensure_time_filters(facility, DEFAULT_TIME_FILTERS) is None
 
         assert list(TimeFilter.objects.for_facility(facility).values_list("label", flat=True)) == ["Tagdienst 10-18"]
 
     def test_a_second_facility_gets_its_own_shifts(self, facility, organization):
         from core.models import Facility, TimeFilter
-        from core.services.facility_bootstrap import ensure_default_time_filters
+        from core.services.facility_bootstrap import ensure_time_filters
 
-        ensure_default_time_filters(facility)
+        ensure_time_filters(facility, DEFAULT_TIME_FILTERS)
         other = Facility.objects.create(organization=organization, name="Zweitstelle")
 
-        assert ensure_default_time_filters(other) is not None
+        assert ensure_time_filters(other, DEFAULT_TIME_FILTERS) is not None
         assert TimeFilter.objects.for_facility(other).exists()
 
 
@@ -205,16 +196,16 @@ class TestEnsureDefaultQuickTemplates:
         from core.models import QuickTemplate
         from core.services.facility_bootstrap import (
             DEFAULT_QUICK_TEMPLATES,
-            ensure_default_package,
-            ensure_default_quick_templates,
+            ensure_catalog_package,
+            ensure_quick_templates,
         )
 
-        ensure_default_package(facility)
+        ensure_catalog_package(facility, "default")
         doc_type = DocumentType.objects.get(facility=facility, slug="kontakt")
         doc_type.name = "Erstkontakt"  # Umbenennung im Admin darf den Bootstrap nicht abhaengen
         doc_type.save()
 
-        created = ensure_default_quick_templates(facility)
+        created = ensure_quick_templates(facility, DEFAULT_QUICK_TEMPLATES)
 
         assert created is not None
         assert len(created) == len(DEFAULT_QUICK_TEMPLATES)
@@ -233,12 +224,12 @@ class TestEnsureDefaultQuickTemplates:
         """
         from core.services.facility_bootstrap import (
             DEFAULT_QUICK_TEMPLATES,
-            ensure_default_package,
-            ensure_default_quick_templates,
+            ensure_catalog_package,
+            ensure_quick_templates,
         )
 
-        ensure_default_package(facility)
-        created = ensure_default_quick_templates(facility)
+        ensure_catalog_package(facility, "default")
+        created = ensure_quick_templates(facility, DEFAULT_QUICK_TEMPLATES)
 
         assert created
         assert {tpl.name: tpl.prefilled_data for tpl in created} == {
@@ -258,7 +249,7 @@ class TestEnsureDefaultQuickTemplates:
         denselben Filter.
         """
         from core.models import DocumentType, DocumentTypeField, FieldTemplate, QuickTemplate
-        from core.services.facility_bootstrap import ensure_default_quick_templates
+        from core.services.facility_bootstrap import ensure_quick_templates
 
         doc_type = DocumentType.objects.create(
             facility=facility,
@@ -275,7 +266,7 @@ class TestEnsureDefaultQuickTemplates:
         )
         DocumentTypeField.objects.create(document_type=doc_type, field_template=dauer, sort_order=0)
 
-        created = ensure_default_quick_templates(facility)
+        created = ensure_quick_templates(facility, DEFAULT_QUICK_TEMPLATES)
 
         assert created, "Die Vorlagen selbst entstehen — nur ihre Werte muessen den Filter passieren"
         for template in created:
@@ -286,20 +277,20 @@ class TestEnsureDefaultQuickTemplates:
     def test_without_a_matching_catalog_nothing_is_created(self, facility):
         """Kein Dokumentationstyp mit passendem Slug -> leere Liste, kein Fehler."""
         from core.models import QuickTemplate
-        from core.services.facility_bootstrap import ensure_default_quick_templates
+        from core.services.facility_bootstrap import ensure_quick_templates
 
-        assert ensure_default_quick_templates(facility) == []
+        assert ensure_quick_templates(facility, DEFAULT_QUICK_TEMPLATES) == []
         assert not QuickTemplate.objects.for_facility(facility).exists()
 
     def test_facility_with_own_templates_stays_untouched(self, facility):
         from core.models import QuickTemplate
-        from core.services.facility_bootstrap import ensure_default_package, ensure_default_quick_templates
+        from core.services.facility_bootstrap import ensure_catalog_package, ensure_quick_templates
 
-        ensure_default_package(facility)
+        ensure_catalog_package(facility, "default")
         doc_type = DocumentType.objects.get(facility=facility, slug="kontakt")
         QuickTemplate.objects.create(facility=facility, document_type=doc_type, name="Eigene Vorlage")
 
-        assert ensure_default_quick_templates(facility) is None
+        assert ensure_quick_templates(facility, DEFAULT_QUICK_TEMPLATES) is None
 
         assert list(QuickTemplate.objects.for_facility(facility).values_list("name", flat=True)) == ["Eigene Vorlage"]
 

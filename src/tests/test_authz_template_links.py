@@ -163,22 +163,9 @@ EXEMPTIONS.update(
 
 
 @pytest.fixture
-def guard_users(db, facility):
-    """Fuenf Akteure analog ``test_authz_matrix.matrix_users`` (Seed-Rollenmodell)."""
-    from core.models import User
-
-    def make(username, role, fac, confirm=False):
-        return User.objects.create_user(
-            username=username, role=role, facility=fac, is_staff=True, can_confirm_deletion=confirm
-        )
-
-    return {
-        "facility_admin": make("tl_admin", User.Role.FACILITY_ADMIN, facility, confirm=True),
-        "lead": make("tl_lead", User.Role.LEAD, facility, confirm=True),
-        "staff": make("tl_staff", User.Role.STAFF, facility),
-        "assistant": make("tl_assistant", User.Role.ASSISTANT, facility),
-        "super_admin": make("tl_super", User.Role.SUPER_ADMIN, None),
-    }
+def guard_users(matrix_users):
+    """Use the registry's shared actors, including the saved-filter owner."""
+    return matrix_users
 
 
 @pytest.fixture

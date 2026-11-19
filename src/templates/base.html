@@ -8,6 +8,7 @@
     <meta name="csrf-token" content="{{ csrf_token }}">
     <title>{% block title %}Anlaufstelle{% endblock %}</title>
     <link rel="stylesheet" href="{% static 'css/styles.css' %}">
+    <link rel="stylesheet" href="{% static 'css/quick-create.css' %}">
     {% include "components/_document_head.html" %}
     {% comment %}
     Refs #1660: htmx injiziert seine ``.htmx-indicator``-Regeln beim Start als
@@ -49,6 +50,8 @@
     Dokumentenordnung. Refs #669, #911 (Subpackage-Split nach Feature).
     {% endcomment %}
     <script src="{% static 'js/alpine/base-layout.js' %}" defer></script>
+    <script src="{% static 'js/mobile-page-header.js' %}" defer></script>
+    <script src="{% static 'js/quick-create.js' %}" defer></script>
     <script src="{% static 'js/alpine/widgets.js' %}" defer></script>
     <script src="{% static 'js/alpine/auth.js' %}" defer></script>
     <script src="{% static 'js/alpine/forms.js' %}" defer></script>
@@ -63,7 +66,8 @@
     {% block extra_head %}{% endblock %}
 </head>
 {# Refs #1065: data-session-age (Sekunden) koppelt den Offline-Krypto-Schlüssel in crypto.js an die Session-Lebenszeit (inkl. Facility-Override via set_expiry). #}
-<body class="h-full overflow-x-hidden" data-user-id="{{ request.user.pk|default:'' }}" data-session-age="{{ request.session.get_expiry_age }}" data-offline-key-max-age="{{ offline_key_max_age }}" hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}'
+{# Let the body grow so the sticky header remains inside its bounds on long lists. #}
+<body class="min-h-full overflow-x-hidden" data-user-id="{{ request.user.pk|default:'' }}" data-session-age="{{ request.session.get_expiry_age }}" data-offline-key-max-age="{{ offline_key_max_age }}" hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}'
       data-i18n-offline-client-available="{% trans 'Person ist jetzt offline verfügbar.' %}"
       data-i18n-offline-worker-unavailable="{% trans 'Person lokal gespeichert, aber Offline-Seiten sind auf diesem Gerät derzeit nicht verfügbar.' %}"
       data-i18n-offline-key-inactive="{% trans 'Offline-Schlüssel nicht aktiv — bitte neu anmelden.' %}"
@@ -82,54 +86,50 @@
       data-privacy-screen="{% if request.current_facility.settings.privacy_screen_on_blur %}1{% else %}0{% endif %}"
       data-quick-exit-logout-url="{% url 'logout' %}">
 
-    {# Refs #2136: focus:z-[80] statt focus:z-50 — die Quick-Exit-Leiste darunter #}
-    {# ist sticky und deckend; bei gleichem z-index gewaenne sie als spaeteres #}
-    {# Geschwister und verdeckte den fokussierten Skip-Link (mobil ueber die volle #}
-    {# Breite). Nur hier und in offline_base.html noetig — die eigenstaendigen #}
-    {# Seiten tragen keine Leiste. Der Abstand bleibt: die Leiste steht hier seit #}
-    {# dem Nachzug auf z-30 (Begruendung unten), in offline_base.html auf z-50. #}
+    {# Refs #2136: focus:z-[80] instead of focus:z-50 — the quick-exit wrapper below #}
+    {# is sticky; with equal z-index it would win as the later sibling and cover the #}
+    {# focused skip link. Only needed here and in offline_base.html — the standalone #}
+    {# pages keep focus:z-50, their bar sits on z-40. The gap stays: the wrapper sits #}
+    {# on z-30 here (reason below), on z-50 in offline_base.html. #}
     <a href="#main-content" class="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-[80] focus:bg-accent focus:text-white focus:px-4 focus:py-2 focus:rounded-md">
         {% trans "Zum Inhalt springen" %}
     </a>
 
-    {% comment %}Refs #2136 (N-2): Mitschauen-/Shoulder-Surfing-Schutz.
-
-    Der Knopf steht direkt hinter dem Skip-Link und ist damit das erste
-    fokussierbare Element der Seite (WCAG 2.1.1) — wer die Anwendung in
-    Gegenwart einer gefaehrdenden Person bedient, erreicht ihn mit einem Tab.
-    Die Leiste klebt oben (sticky) und ist auf JEDER angemeldeten Seite
-    sichtbar, auch mobil: die Bottom-Nav behaelt ihre fuenf Slots, und im
-    "Mehr"-Menue waere der Knopf hinter einem Tap versteckt. Auf Desktop
-    rueckt die Leiste hinter die fixierte Sidebar (md:ml-60), damit sie deren
-    Kopf nicht ueberdeckt.
-
-    Der Sticky-Wrapper umschliesst jetzt AUCH den Offline-Statusbalken (der
-    ihn vorher selbst trug, Refs #1495): zwei getrennte sticky-Elemente auf
-    top-0 laegen uebereinander statt untereinander.
-
-    z-30 statt z-50 (Nachzug zu #2136): Das mobile Such-Overlay liegt
-    ``fixed inset-x-0 top-0 z-[60]``, aber INNERHALB der Bottom-Nav
-    (``partials/_navigation_mobile.html``), und die spannt mit ``z-40`` einen
-    eigenen Stapelkontext auf — sein ``z-[60]`` wirkt nur nav-intern, nach
-    aussen zaehlt die ``40``. Die Leiste ueberlappt das Overlay geometrisch
-    (Leiste 0-44 px, Suchfeld ca. 16-58 px) und fing auf ``z-50`` jeden Tap
-    ins Suchfeld ab. Der Wrapper trug das ``z-50`` schon vor #2136, blieb
-    ohne sichtbaren Offline-Banner aber 0 px hoch; erst die stets sichtbare
-    Leiste macht die Ueberlappung real. ``z-30`` haelt sie weiter ueber dem
-    gesamten Seiteninhalt (unpositioniert bzw. ``z-10``) und ueber der
-    Desktop-Sidebar (``z-index: auto``), ordnet sie aber unter die Nav und
-    deren Overlays ein. Gegen Dialoge/Toasts aus ``<main>`` (``z-50``,
-    spaeteres Geschwister) verlor sie ohnehin schon.
+    {% comment %}Refs #2866: the shared header takes its own row in the document flow.
+    The unchanged quick-exit button remains the first focusable control after the
+    skip link. Its wrapper moves it visually right without changing keyboard order.
+    The sidebar offset belongs to the sticky wrapper; offline status stays below.
     {% endcomment %}
-    <div class="sticky top-0 z-30">
-        <div id="quick-exit-bar" class="md:ml-60 flex justify-end bg-canvas px-4 md:px-8">
+    <div class="sticky top-0 z-30 md:ml-60">
+        <div id="quick-exit-bar" class="flex items-center gap-2 bg-canvas px-4 md:px-8 py-2">
+            <div class="order-last shrink-0">
             <button type="button" id="quick-exit-button" data-testid="quick-exit-button"
                     aria-keyshortcuts="Control+Shift+X Shift+Escape"
+                    aria-label="{% trans 'Schnell verlassen' %}"
                     title="{% trans 'Verdeckt den Inhalt sofort, beendet die Sitzung und öffnet eine neutrale Seite. Ungespeicherte Eingaben gehen dabei verloren. Tastenkürzel: Strg+Umschalt+X oder Umschalt+Esc.' %}"
-                    class="inline-flex items-center gap-1.5 min-h-[44px] px-3 rounded-md border border-red-200 text-[13px] font-semibold text-red-700 hover:bg-red-50">
+                    class="mt-1 inline-flex items-center justify-center gap-1.5 min-h-[44px] min-w-[44px] px-3 rounded-md border border-red-200 bg-red-50 text-[13px] font-semibold text-red-700 hover:bg-red-100">
                 <svg aria-hidden="true" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15.75 9V5.25A2.25 2.25 0 0 0 13.5 3h-6a2.25 2.25 0 0 0-2.25 2.25v13.5A2.25 2.25 0 0 0 7.5 21h6a2.25 2.25 0 0 0 2.25-2.25V15m3 0 3-3m0 0-3-3m3 3H9"/></svg>
-                {% trans "Schnell verlassen" %}
+                <span class="md:hidden">{% trans "Verlassen" %}</span>
+                <span class="hidden md:inline">{% trans "Schnell verlassen" %}</span>
             </button>
+            </div>
+            <div id="mobile-page-orientation" class="hidden min-w-0 flex-1"></div>
+            {% if session_fully_authenticated and user.is_assistant_or_above %}
+            {% block header_search_region %}
+            <button type="button" hidden data-mobile-search-trigger aria-expanded="false" aria-controls="application-header-search"
+                    class="mobile-header-search-trigger btn-secondary" aria-label="{% trans 'Suche öffnen' %}">
+                <svg aria-hidden="true" class="size-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg>
+            </button>
+            <div id="application-header-search" class="flex-1 min-w-0" data-testid="header-search">
+                {% if request.resolver_match.url_name == 'search' %}
+                    {% include "partials/_search_field.html" with variant="page" %}
+                {% else %}
+                    {# Refs #2946: list pages pass ``list_search=1``; the field then filters their list. #}
+                    {% block header_search %}{% include "partials/_search_field.html" with variant="header" %}{% endblock %}
+                {% endif %}
+            </div>
+            {% endblock %}
+            {% endif %}
         </div>
         {# Offline-Banner und Sync-Indikator. Refs #1495: nimmt Platz im #}
         {# Dokumentfluss ein und schiebt den Inhalt darunter weg statt der Kinder #}
@@ -152,7 +152,7 @@
              data-sync-complete-message="{% trans 'Übertragung beendet.' %}"
              data-queue-unknown-message="{% trans 'Stand der wartenden Änderungen unklar. Bitte erneut versuchen.' %}"
              data-conflict-message="{% trans 'Neuer Konflikt. Öffnen Sie die Seite „Konflikte“ über den Link im Konfliktbanner zur Auflösung.' %}"
-             id="offline-status" class="md:ml-60">
+             id="offline-status" class="[&>:not(.sr-only)]:pr-36 md:[&>:not(.sr-only)]:pr-56">
             <span class="sr-only" role="status" aria-live="polite" aria-atomic="true"
                   data-testid="offline-status-announcer" x-text="announcement"></span>
             <div x-show="offline" x-cloak
@@ -211,23 +211,46 @@
     {% endif %}
 
     {# --- Main Content: always visible, offset on desktop --- #}
-    <main id="main-content" class="{% if session_fully_authenticated %}md:ml-60 pb-20 md:pb-0 {% endif %}min-h-screen overflow-x-hidden">
+    <main id="main-content" class="{% if session_fully_authenticated %}md:ml-60 pb-20 md:pb-0 {% endif %}min-h-screen overflow-x-hidden max-md:[&_footer_a]:inline-flex max-md:[&_footer_a]:min-h-[44px] max-md:[&_footer_a]:min-w-[44px] max-md:[&_footer_a]:items-center max-md:[&_footer_a]:justify-center">
         {# 2FA-Setup-Reminder — Countdown der Grace-Frist (Refs #689). #}
         {% include "partials/_mfa_setup_reminder.html" %}
         {# Demo-Banner — kennzeichnet synthetische Daten + naechsten Reset (Refs #1062). #}
         {# Refs #2285: aktueller Bereich + Wechsel-Link, Tag aus templatetags/demo_scenarios.py #}
         {# (KEINE Erweiterung von context_processors.py — der Tag liefert den Wert gezielt nur hier, s. dort). #}
         {% if demo_mode %}
-        <div class="bg-amber-100 border-b border-amber-300 text-amber-900 text-center text-[13px] py-1.5 px-4" data-testid="demo-banner">
-            {% blocktrans with reset=demo_next_reset|time:"H:i" %}Demo — synthetische Daten, Reset jede volle Stunde (nächster: {{ reset }} Uhr). E-Mails &amp; Admin-Funktionen deaktiviert.{% endblocktrans %}
-            {% demo_current_scenario_name as demo_current_scenario %}
-            {% if demo_current_scenario %}
-            <span aria-hidden="true" class="text-amber-400">·</span>
-            <span data-testid="demo-current-scenario">{% blocktrans with bereich=demo_current_scenario %}Bereich: {{ bereich }}{% endblocktrans %}</span>
-            {% endif %}
-            <span aria-hidden="true" class="text-amber-400">·</span>
-            <a href="{% url 'demo_scenario_select' %}" class="font-semibold underline hover:no-underline" data-testid="demo-scenario-switch-link">{% trans "Demo-Bereich wechseln" %}</a>
+        {# Refs #2663: one line and foldable instead of four lines above the content. The line #}
+        {# itself (demo, synthetic data, reset time) stays visible at all times: the marking #}
+        {# and the reset time are a transparency duty of the public demo (Refs #1062, #1604). #}
+        {# Without JavaScript the complete notice is visible; demo-banner.js swaps the static #}
+        {# line for the toggle and folds the details on mobile (data-collapsed). #}
+        {# pr-36/md:pr-56 keep the right edge free for the quick-exit button (Refs #2660, see #}
+        {# the comment above it). The short text is chosen so that it stays on ONE line at 390 px #}
+        {# next to the button: DM Sans 12 px, text about 180 px + chevron 16 px = 196 px against #}
+        {# 390 - 16 (left) - 144 (right reserve) = 230 px; the longer wording "synthetische #}
+        {# Daten" needed about 240 px and wrapped. The folded details and the desktop sentence #}
+        {# carry the full wording. #}
+        {% blocktrans with reset=demo_next_reset|time:"H:i" asvar demo_summary %}Demo · synthetisch · Reset {{ reset }}{% endblocktrans %}
+        <div id="demo-banner" class="group bg-amber-100 border-b border-amber-300 text-amber-900 text-center text-xs md:text-[13px] py-1 pl-4 pr-36 md:pr-56" data-testid="demo-banner">
+            <span class="md:hidden" data-demo-banner-summary>{{ demo_summary }}</span>
+            <button type="button" hidden aria-expanded="true" aria-controls="demo-banner-details" data-demo-banner-toggle data-testid="demo-banner-toggle"
+                    class="md:hidden inline-flex items-center gap-1 min-h-[24px] rounded hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber-900">
+                {{ demo_summary }}
+                <svg aria-hidden="true" class="w-3 h-3 shrink-0 rotate-180 group-data-[collapsed]:rotate-0" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="m19.5 8.25-7.5 7.5-7.5-7.5"/></svg>
+                <span class="sr-only">{% trans "Details" %}</span>
+            </button>
+            <span class="hidden md:inline">{% blocktrans with reset=demo_next_reset|time:"H:i" %}Demo — synthetische Daten, Reset jede volle Stunde (nächster: {{ reset }} Uhr). E-Mails &amp; Admin-Funktionen deaktiviert.{% endblocktrans %}</span>
+            <span id="demo-banner-details" class="block md:inline group-data-[collapsed]:max-md:hidden">
+                <span class="md:hidden">{% trans "E-Mails &amp; Admin-Funktionen deaktiviert." %}</span>
+                {% demo_current_scenario_name as demo_current_scenario %}
+                {% if demo_current_scenario %}
+                <span aria-hidden="true" class="text-amber-400">·</span>
+                <span data-testid="demo-current-scenario">{% blocktrans with bereich=demo_current_scenario %}Bereich: {{ bereich }}{% endblocktrans %}</span>
+                {% endif %}
+                <span aria-hidden="true" class="text-amber-400">·</span>
+                <a href="{% url 'demo_scenario_select' %}" class="font-semibold underline hover:no-underline" data-testid="demo-scenario-switch-link">{% trans "Demo-Bereich wechseln" %}</a>
+            </span>
         </div>
+        <script src="{% static 'js/demo-banner.js' %}"></script>
         {% if demo_offline_password %}
         <div role="status" aria-live="polite" data-demo-offline-pending class="bg-yellow-100 text-yellow-800 p-4">
             {% trans "Offline-Schlüssel wird vorbereitet. Bitte kurz warten." %}
@@ -240,7 +263,7 @@
         <div hidden role="alert" data-demo-offline-error class="bg-red-100 border border-red-300 text-red-900 p-4">{{ demo_offline_bootstrap_error }}</div>
         {% endif %}
         {% endif %}
-        <div class="max-w-[1140px] mx-auto px-4 py-5 md:px-8 md:py-7">
+        <div class="max-w-[1140px] mx-auto px-4 pt-5 pb-5 md:px-8 md:pt-7 md:pb-7" data-page-content>
             {# Refs #811 (C-44): stabile Live-Region — siehe CONTRIBUTING.md "Templates und Frontend". #}
             <div id="flash-messages" role="status" aria-live="polite" aria-atomic="true">
             {% block messages %}

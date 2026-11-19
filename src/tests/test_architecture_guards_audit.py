@@ -244,6 +244,11 @@ class TestAuditDetailKeyInventory:
 
     # Datei -> (Anzahl dynamischer Schreibpunkte, Begruendung).
     _DYNAMIC_DETAIL_SITES: ClassVar[dict[str, tuple[int, str]]] = {
+        "core/services/entity_list_filters.py": (
+            1,
+            "Refs #2859: LIST_FIELD_FILTER enthält nur Typnamen, Feld-Slugs und Trefferzahl; "
+            "alle möglichen Schlüssel stehen in AUDIT_DETAIL_KEYS, niemals Filterwerte oder Datensatz-IDs.",
+        ),
         "core/admin/mixins.py": (1, "AdminReadAuditMixin reicht **detail durch (admin_view)"),
         "core/management/commands/export_facility.py": (1, "Zaehler-Dict aus export['entities']"),
         "core/management/commands/mark_restore_verified.py": (1, "detail-Variable (note) je nach CLI-Argument"),
@@ -277,6 +282,11 @@ class TestAuditDetailKeyInventory:
             "Schreiber literal setzen. Moegliche Schluessel sind genau "
             "``target_event``/``target_client``/``target_case``, alle drei in "
             "AUDIT_DETAIL_KEYS deklariert (Refs #2040)",
+        ),
+        "core/services/compliance/breach_detection.py": (
+            1,
+            "**error_details in webhook delivery metadata; _post_webhook writes only "
+            "error_class and reason, both declared in AUDIT_DETAIL_KEYS (Refs #2719)",
         ),
         "core/services/config/conditions.py": (3, "**_condition_detail(...) der Feldbedingungen"),
         "core/services/events/crud.py": (1, "audit_detail-Variable mit optionalem source"),
@@ -477,7 +487,7 @@ class TestE2ESelectorStabilityGuard:
         # einer Schleife). Counter zieht den Ist-Stand nach; Stabilisierung
         # auf data-testid läuft separat.
         "test_goals_htmx.py": 5,
-        "test_handover.py": 2,
+        "test_handover.py": 1,
         "test_i18n_locale.py": 2,
         # 1b52bea7 (#1787): Wegwerf-Seed-Umbau entfernte 4 Vorkommen;
         # #1813: Hub-/Subnav-Umbau entfernte das letzte.

@@ -196,8 +196,10 @@ E2E_DEMO_SPECS := \
 	src/tests/e2e/test_demo_scenario_switch.py \
 	src/tests/e2e/test_demo_offline_key_notice.py \
 	src/tests/e2e/test_demo_offline_key_preparation.py \
+	src/tests/e2e/test_demo_preacceptance.py \
 	src/tests/e2e/test_i18n_locale.py::TestAnonymousLocale::test_demo_query_switch_error_and_start \
-	src/tests/e2e/test_system_compliance_maintenance_results.py::TestDemoCards
+	src/tests/e2e/test_system_compliance_maintenance_results.py::TestDemoCards \
+	src/tests/e2e/test_quick_exit_geometry.py::TestDemoNotice
 .PHONY: test-e2e-demo
 test-e2e-demo:
 	flock -w $(CI_LOCK_TIMEOUT) "$(CI_LOCK)" make tailwind-build
@@ -352,7 +354,9 @@ audit-js:
 # exit 2; a finding at or above IMAGE_SCAN_LEVEL without a valid exception
 # (scripts/image_scan_exceptions.json): exit 1. In the app image a finding
 # without an available fix (no fixed version and a no-fix status) is listed as
-# unfixed and does not block; an unclear fix status blocks.
+# unfixed and does not block; an unclear fix status blocks. In third-party images
+# a finding below critical with a fix whose identifier was published after the
+# image build is listed under grace and blocks only GRACE_DAYS after publication.
 # Reports in IMAGE_SCAN_DIR.
 IMAGE_SCAN_LEVEL ?= high
 IMAGE_SCAN_DIR ?= $(HOME)/.cache/anlaufstelle-image-scan
