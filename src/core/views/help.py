@@ -59,8 +59,8 @@ HELP_PAGES = {
                     heading=_("Kontakte-Liste"),
                     paragraphs=(
                         _(
-                            "„Ereignisse“ steht direkt unter „Zeitstrom“ in der Seitenleiste, mobil unter "
-                            "„Mehr → Ereignisse“. Die Kontaktzahl in der Kennzahlenzeile übernimmt Tag, "
+                            "„Kontakte“ steht direkt unter „Zeitstrom“ in der Seitenleiste, mobil unter "
+                            "„Mehr → Kontakte“. Die Kontaktzahl in der Kennzahlenzeile übernimmt Tag, "
                             "Dokumentationstyp und Schicht und öffnet die Liste ohne Strichlisten-Einträge."
                         ),
                         _(

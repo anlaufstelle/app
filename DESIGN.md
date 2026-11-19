@@ -55,8 +55,6 @@ in der URL. Der Abschnitt **Ausschließen** verwendet dasselbe Panel und einzeln
 entfernbare Chips. Feldwerte und Kontakt-Verknüpfungen werden nicht automatisch im Browser
 gespeichert. Ungültige Werte verschwinden ohne Fehleranzeige oder Existenzhinweis.
 
-Der Kontaktblock für Personen und Fälle bietet „mit“ und „ohne sichtbaren passenden Kontakt“. Zeitraum und Modus bleiben auch ohne Kontakttyp sichtbar. Feldbedingungen erscheinen erst nach der Typwahl.
-
 Labels, fieldset/legend und native Eingaben bleiben über Tastatur bedienbar.
 Ein expliziter Filtern-Knopf funktioniert ohne JavaScript; HTMX lädt bei Typwechsel
 die zugehörigen Felder nach. Jede Liste hat genau eine Werkzeugleiste (`list-toolbar`):

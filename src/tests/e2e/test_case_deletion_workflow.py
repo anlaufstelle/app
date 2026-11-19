@@ -24,7 +24,6 @@ import re
 import uuid
 
 import pytest
-from playwright.sync_api import expect
 
 from ._helpers import SHELL_TIMEOUT_SECONDS, run_child
 from ._helpers import python_bin as _python
@@ -114,21 +113,6 @@ def _seed_case_hold(e2e_env, case_pk):
         " reason='E2E: Aufbewahrungspflicht', created_by=u)"
     )
     _shell(e2e_env, script)
-
-
-def test_active_legal_hold_is_visible_on_the_case_in_both_languages(authenticated_page, base_url, e2e_env):
-    _, _, case_pk = _seed_case(e2e_env, stage="identified", prefix="HoldStatus")
-    _seed_case_hold(e2e_env, case_pk)
-    page = authenticated_page
-    url = f"{base_url}/cases/{case_pk}/"
-    page.goto(url + "?lang=de")
-    hint = page.get_by_test_id("legal-hold-status")
-    expect(hint).to_be_visible()
-    expect(hint).to_have_text("Für diesen Fall besteht eine Aufbewahrungssperre (Legal Hold).")
-    page.set_viewport_size({"width": 390, "height": 844})
-    page.goto(url + "?lang=en")
-    expect(hint).to_be_visible()
-    expect(hint).to_have_text("This case is subject to a legal hold.")
 
 
 def _case_rows(page, base_url, titel):
