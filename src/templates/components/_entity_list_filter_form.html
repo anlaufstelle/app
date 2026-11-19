@@ -51,6 +51,16 @@
         {% with block=field_filter_context.event %}
         <fieldset class="space-y-3 min-w-0">
             <legend class="text-sm font-semibold text-ink">{% trans "Kontakt-Eintrag" %}</legend>
+            <div class="flex flex-wrap gap-x-4">
+                <label class="inline-flex min-h-[44px] items-center gap-2 text-sm text-ink-soft">
+                    <input type="radio" name="e.not" value="" data-filter-persist-exclude {% if not field_filter_context.event_negative %}checked{% endif %}>
+                    {% trans "Mit passendem Kontakt" %}
+                </label>
+                <label class="inline-flex min-h-[44px] items-center gap-2 text-sm text-ink-soft">
+                    <input type="radio" name="e.not" value="1" data-filter-persist-exclude {% if field_filter_context.event_negative %}checked{% endif %}>
+                    {% trans "Ohne sichtbaren passenden Kontakt" %}
+                </label>
+            </div>
             <label for="{{ field_filter_context.entity_type }}-event-doc-type" class="block text-sm text-ink-soft">{% trans "Typ" %}</label>
             <select id="{{ field_filter_context.entity_type }}-event-doc-type" name="e.doc_type" data-filter-persist-exclude class="w-full min-h-[44px] md:min-h-0 bg-surface border border-subtle rounded-[10px] px-3 py-2 text-[13px] text-ink-soft cursor-pointer">
                 <option value="">{% trans "Alle Kontakte" %}</option>
@@ -60,6 +70,7 @@
             </select>
             {% if block.selected_type %}
             {% include "components/_field_filters.html" with field_controls=block.field_controls type_marker_name=block.type_marker_name type_marker_value=block.type_marker_value %}
+            {% endif %}
             <div class="flex flex-wrap gap-3">
                 <div class="flex-1 min-w-0 basis-40">
                     <label for="{{ field_filter_context.entity_type }}-event-date-from" class="block text-sm text-ink-soft mb-1">{% trans "Von" %}</label>
@@ -70,7 +81,6 @@
                     <input id="{{ field_filter_context.entity_type }}-event-date-to" name="e.date_to" data-filter-persist-exclude type="date" {% app_date_attrs "date" %} value="{{ field_filter_context.event_date_to|default:'' }}" class="w-full min-h-[44px] md:min-h-0 bg-surface border border-subtle rounded-[10px] px-3 py-2 text-[13px] text-ink-soft">
                 </div>
             </div>
-            {% endif %}
         </fieldset>
         {% endwith %}
         {% if field_filter_context.can_filter_active_bans %}

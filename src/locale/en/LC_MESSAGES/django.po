@@ -2,7 +2,7 @@
 msgid ""
 msgstr ""
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-19 20:47+0100\n"
+"POT-Creation-Date: 2026-11-19 20:45+0100\n"
 "Language: en\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
@@ -10948,14 +10948,8 @@ msgstr "Options are only allowed for selection and multi-selection fields."
 msgid "Zeileneditor übernehmen"
 msgstr "Apply row editor"
 
-msgid "Farbname für Kennzeichnungen, zum Beispiel green, rose oder blue. Bitte auf ausreichenden Kontrast zur Schrift achten."
-msgstr "Color name for labels, for example green, rose or blue. Ensure sufficient contrast with the text."
-
 msgid "Kleinere Zahlen erscheinen in Auswahllisten und Übersichten weiter oben."
 msgstr "Lower numbers appear higher in selection lists and overviews."
-
-msgid "Technischer Icon-Name, zum Beispiel users, heart oder file-text. Leer verwendet den Standard."
-msgstr "Technical icon name, for example users, heart or file-text. Leave blank to use the default."
 
 msgid "2FA nicht zusätzlich erzwungen"
 msgstr "2FA not additionally enforced"
@@ -12920,10 +12914,6 @@ msgstr "Monitored actions: %(actions)s"
 #, python-format
 msgid "%(count)s kritische Event(s) in 24h."
 msgstr "%(count)s critical event(s) in 24h."
-
-#: src/core/services/compliance/audit_events.py:45
-msgid "Im System-Audit-Log (/system/audit/) auf SECURITY_VIOLATION / MFA_FAILED / USER_DEACTIVATED filtern."
-msgstr "In the system audit log (/system/audit/), filter for SECURITY_VIOLATION / MFA_FAILED / USER_DEACTIVATED."
 
 #: src/core/services/compliance/audit_events.py:50
 msgid "Pro Eintrag den Kontext prüfen, ggf. Issue mit Label security eröffnen."
@@ -15183,10 +15173,6 @@ msgstr[1] "%(count)s results"
 msgid "D, j. M"
 msgstr "D, M j"
 
-#: src/core/views/help.py:62
-msgid "„Kontakte“ steht direkt unter „Zeitstrom“ in der Seitenleiste, mobil unter „Mehr → Kontakte“. Die Kontaktzahl in der Kennzahlenzeile übernimmt Tag, Dokumentationstyp und Schicht und öffnet die Liste ohne Strichlisten-Einträge."
-msgstr "\"Contacts\" is directly below \"Timeline\" in the sidebar, or \"More → Contacts\" on mobile. The contact figure in the key figures row carries over day, document type and shift and opens the list without tally entries."
-
 #: src/core/views/help.py:84
 msgid "Zeilen lassen sich für rollenberechtigte Feldwerte aufklappen; „Zum Eintrag“ öffnet die Detailansicht. Die Liste bietet keinen Export und keine Massenaktionen."
 msgstr "Expand rows to see field values permitted for your role; \"Go to entry\" opens the detail view. The list offers no export or bulk actions."
@@ -16133,6 +16119,68 @@ msgstr "without type: %(value)s"
 #: src/core/services/list_columns.py:131
 msgid "ID"
 msgstr "ID"
+
+msgid "Metadatum für Pakete und Exporte. Der Wert hat derzeit keine sichtbare Wirkung."
+msgstr "Stored for packages and exports. The app currently treats this as metadata only."
+
+msgid "Neu aus Kopie"
+msgstr "New from copy"
+
+msgid " (Kopie)"
+msgstr " (copy)"
+
+#: src/core/services/config/copy_name.py:10
+#, python-format
+msgid " (Kopie %(number)s)"
+msgstr " (copy %(number)s)"
+
+#: src/templates/core/config/field_templates/form.html:12
+#, python-format
+msgid "Kopie von „%(name)s“. Wählen Sie die Berichtszuordnung bei Bedarf neu. Erst „Anlegen“ speichert die neue Vorlage."
+msgstr "Copy of “%(name)s”. Choose a reporting assignment if needed. The new template is saved when you select “Create”."
+
+msgid "Nur kritische Events (System)"
+msgstr "Critical events only (system)"
+
+msgid "Nur kritische Events (Compliance)"
+msgstr "Critical events only (compliance)"
+
+msgid "Letzte 24 Stunden"
+msgstr "Last 24 hours"
+
+msgid "Der Titel öffnet die gefilterten Einträge im System-Audit."
+msgstr "Select the title to open the filtered entries in the system audit log."
+
+msgid "Für diese Person besteht eine Aufbewahrungssperre (Legal Hold)."
+msgstr "This person is subject to a legal hold."
+
+msgid "Für diesen Fall besteht eine Aufbewahrungssperre (Legal Hold)."
+msgstr "This case is subject to a legal hold."
+
+msgid "Für dieses Ereignis besteht eine Aufbewahrungssperre (Legal Hold)."
+msgstr "This event is subject to a legal hold."
+
+msgid "Mit passendem Kontakt"
+msgstr "With a matching contact"
+
+msgid "Ohne sichtbaren passenden Kontakt"
+msgstr "Without a visible matching contact"
+
+#: src/core/views/help.py:62
+msgid "„Ereignisse“ steht direkt unter „Zeitstrom“ in der Seitenleiste, mobil unter „Mehr → Ereignisse“. Die Kontaktzahl in der Kennzahlenzeile übernimmt Tag, Dokumentationstyp und Schicht und öffnet die Liste ohne Strichlisten-Einträge."
+msgstr "\"Events\" is directly below \"Timeline\" in the sidebar, or \"More → Events\" on mobile. The contact figure in the key figures row carries over day, document type and shift and opens the list without tally entries."
+
+msgid "Suche öffnen"
+msgstr "Open search"
+
+msgid "Kalender öffnen"
+msgstr "Open calendar"
+
+msgid "Uhrzeit auswählen"
+msgstr "Choose a time"
+
+msgid "Datum und Uhrzeit auswählen"
+msgstr "Choose date and time"
 
 msgid "Einklappbare Gruppe geschlossen starten"
 msgstr "Start collapsible group closed"

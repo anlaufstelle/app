@@ -26,6 +26,7 @@ from core.packages.catalog import list_packages, parse_catalog_package
 from core.packages.loader import PackageLoadError, PackageReport, load_package
 from core.packages.schema import parse_package
 from core.services.config import iter_blocks_in_order
+from core.services.events.tally import tally_eligibilities
 
 
 def _raw(**overrides: Any) -> dict[str, Any]:
@@ -96,6 +97,26 @@ def test_every_catalog_package_is_idempotent_on_a_fresh_facility(facility, packa
     assert not DocumentType.objects.for_facility(facility).get(slug=inactive_type_slug).is_active
     assert not FieldTemplate.objects.for_facility(facility).get(slug=inactive_template_slug).is_active
     assert _counts() == before
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("package_name", list_packages())
+def test_catalog_notiz_is_a_regular_event_type_with_an_optional_tally_opt_in(facility, staff_user, package_name):
+    package = parse_catalog_package(package_name)
+    load_package(facility, package)
+    note = DocumentType.objects.for_facility(facility).get(slug="notiz")
+
+    assert note.entity_type == DocumentType.EntityType.EVENT
+    assert note.fields.get(field_template__slug="notiz").field_template.field_type == FieldTemplate.FieldType.TEXTAREA
+    assert note not in {item.document_type for item in tally_eligibilities(facility, staff_user)}
+
+    note.tally_enabled = True
+    note.save(update_fields=["tally_enabled"])
+    load_package(facility, package)
+
+    note.refresh_from_db()
+    assert note.tally_enabled is True
+    assert note in {item.document_type for item in tally_eligibilities(facility, staff_user) if item.eligible}
 
 
 @pytest.mark.django_db

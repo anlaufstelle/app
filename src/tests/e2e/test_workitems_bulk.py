@@ -483,15 +483,20 @@ class TestBulkPreservesFilterUI:
     geschrieben und vom Endpoint in die Redirect-Query uebernommen.
     """
 
-    def test_filter_preserved_in_url_after_bulk_apply(self, staff_page, base_url):
+    @pytest.mark.parametrize("width", (390, 1280))
+    def test_filter_preserved_in_url_after_bulk_apply(self, staff_page, base_url, width):
         page = staff_page
+        page.set_viewport_size({"width": width, "height": 844})
         tag = uuid.uuid4().hex[:6]
-        _create_workitem(page, base_url, f"E2E-FilterKeep-{tag}", priority="normal")
+        item_pk = _create_workitem(page, base_url, f"E2E-FilterKeep-{tag}", priority="normal")
 
         # Typ-Filter „Aufgabe" aktivieren — die frisch erstellten Items sind
         # vom Typ ``task`` und damit unter diesem Filter sichtbar (anders als
         # ein Personenfilter, der unassigned Items ausblenden wuerde).
         page.goto(f"{base_url}/workitems/", wait_until="domcontentloaded")
+        toggle = page.get_by_test_id("workitem-filter-toggle")
+        if width == 390:
+            toggle.click()
         # The filter swaps the list via HTMX. Wait for that list response and its
         # replaced URL before ticking a box: a box ticked in the old list is removed
         # by the late swap and the selection is (correctly) derived from the DOM again.
@@ -501,10 +506,13 @@ class TestBulkPreservesFilterUI:
         ):
             page.select_option("#filter-item-type", value="task")
         page.wait_for_url(lambda url: "item_type=task" in url, timeout=10000)
+        if width == 390:
+            toggle.click()
+            expect(page.locator("#filter-item-type")).to_be_hidden()
 
-        boxes = page.locator("input[type=checkbox][name='workitem_ids']")
-        expect(boxes.first).to_be_visible(timeout=10000)
-        boxes.first.check()
+        box = page.locator(f"input[type=checkbox][name='workitem_ids'][value='{item_pk}']")
+        expect(box).to_be_visible(timeout=10000)
+        box.check()
         expect(page.locator("[x-show='hasSelection']").first).to_be_visible(timeout=3000)
 
         page.select_option("#bulk-priority", value="urgent")
