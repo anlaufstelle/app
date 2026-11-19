@@ -23,7 +23,7 @@ from django.urls import reverse
 from django.utils import timezone, translation
 
 from core.forms.events import DynamicEventDataForm
-from core.forms.tally import TallyNumberDataForm
+from core.forms.tally import TallyDataForm
 from core.models import DocumentType, FieldTemplate
 from core.packages.catalog import list_packages, load_package_data, parse_catalog_package
 from core.packages.loader import PackageLoadError, PackageReport, load_package
@@ -94,7 +94,7 @@ class TestFormsPrefillPackageDefaults:
         load_package(facility, parse_catalog_package("default"))
         document_type = DocumentType.objects.get(facility=facility, slug="spritzentausch")
 
-        form = TallyNumberDataForm(document_type=document_type)
+        form = TallyDataForm(document_type=document_type)
 
         assert form.fields["ausgabe"].initial == 1
         assert form.fields["rueckgabe"].initial == 1
@@ -106,7 +106,7 @@ class TestFormsPrefillPackageDefaults:
         html = render_to_string(
             "core/zeitstrom/partials/tally_inline_form.html",
             {
-                "tally_form": TallyNumberDataForm(document_type=document_type),
+                "tally_form": TallyDataForm(document_type=document_type),
                 "document_type": document_type,
                 "tally_increment_url": f"/partials/tally/increment/?document_type={document_type.pk}",
             },

@@ -21,7 +21,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **Aktive Aufbewahrungssperren erkennen** (#2920) — Personen, Fälle und Ereignisse zeigen im Kopfbereich einen Hinweis auf wirksame Aufbewahrungssperren. In der Fallliste markiert ein Badge betroffene Fälle.
 - **Kalender und Uhrzeitauswahl** (#2845) — Datums- und Zeitfelder bieten neben der lokalisierten Eingabe eine Browser-Auswahl. Die Auswahl steht auch in Offline-Formularen zur Verfügung.
 - **Startzustand für Feldgruppen** (#2905) — Bei einklappbaren Feldgruppen lässt sich festlegen, ob sie im Formular und in der Vorschau geschlossen starten. Feldfehler öffnen die betreffende Gruppe.
-- **Wissensdatenbank für Einrichtungen** (#94) — Das Team findet veröffentlichte Markdown-Artikel über die Volltextsuche und nach Kategorien. Die Redaktion verwaltet Artikel in einer Tabelle und kann archivierte Artikel lesen und reaktivieren.
+- **Auswahlwerte in der Strichliste** (#2812) — Die Strichliste erfasst Einfachauswahl und Ja/Nein mit Direktbuttons oder im Kurzformular. Offline erfasste Werte werden beim Abgleich geprüft.
 - **Kontakte nach Feldwerten filtern** (#2821, #2822, #2823, #2824) — Das Filterpanel bietet Ja/Nein, Auswahl, Mehrfachauswahl, Zahlen- und Datumsgrenzen sowie leere Werte für zulässige Felder; aktive Bedingungen lassen sich einzeln entfernen. Gültige Hausverbote sind direkt filterbar und aus dem Zeitstrom erreichbar.
 - **Personen gezielt eingrenzen** (#2857, #2858, #2861) — Personen lassen sich nach eigenen Feldwerten, mindestens einem passenden sichtbaren Kontakt und gültigem Hausverbot filtern. Typ, Kontaktzeitraum, Stufe und Altersgruppe können kombiniert werden.
 - **Fälle nach eigenen und verknüpften Angaben filtern** (#2860, #2859, #2862) — Die Fallliste kombiniert Status, eigene Feldbedingungen und mindestens einen passenden sichtbaren Kontakt samt Zeitraum. Aktive Bedingungen bleiben als einzeln entfernbare Chips sichtbar.
@@ -32,7 +32,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **Persönliche Standardansicht** (#2930) — Eine benannte Ansicht kann pro Liste beim Öffnen automatisch geladen werden. Direkte Listenlinks und „Alle zurücksetzen“ haben Vorrang.
 - **Werte und Kontakte ausschließen** (#2941) — Listen können Auswahlwerte, Dokumentationstypen und erfassende Konten ausschließen und nach ausgefüllten Zahl- und Datumsfeldern filtern. Personen und Fälle lassen sich ohne passenden sichtbaren Kontakt finden, bei Bedarf allein nach Kontaktzeitraum.
 - **Sammelaktionen mit Prüfseite** (#2923) — Für markierte Zeilen der aktuellen Seite stehen Personen-Löschanträge, Kontaktlöschungen oder -anträge, Fallverantwortung und Fallstatus sowie Löschentscheidungen bereit. Eine Prüfseite zeigt die Folgen; jeder Eintrag erhält ein eigenes Ergebnis unter den bisherigen Rechten und Vier-Augen-Regeln.
-- **Schnellaktionen mit Favoriten** (#2870) — Am Desktop klappt „Neu erstellen“ die für die Rolle verfügbaren Aktionen auf, mobil öffnet die bevorzugte Aktion direkt das Formular. Favoriten und die Reihenfolge bleiben je Konto und Einrichtung auf diesem Gerät gespeichert.
+- **Direkte Schnellaktionen** (#2870) — Ereignis, Person, Aufgabe und Fall sind gemäß Rolle direkt aus der Navigation erreichbar. Favoriten und die Reihenfolgen „Für mich“, „Zuletzt genutzt“ und „Fest“ werden persönlich je Konto und Einrichtung auf diesem Gerät gespeichert.
 
 ### Changed
 

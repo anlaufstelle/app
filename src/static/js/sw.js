@@ -193,7 +193,8 @@ importScripts("/static/js/url-patterns.js");
 // Refs #2940: v69 -> v70 -- replace cached shells from before the demo analytics split.
 // Refs #1844: v70 -> v71 refreshes the cached detail and create shells.
 // Refs #2845: refresh the precached date input picker for offline forms.
-const CACHE_NAME = "anlaufstelle-v72";
+// Refs #2815: preload the offline tally value controls.
+const CACHE_NAME = "anlaufstelle-v73";
 // Refs #1546: Getrennter Laufzeit-Cache fuer den stale-while-revalidate-Zweig,
 // vom Namen des Precache abgeleitet — so benennt ein CACHE_NAME-Bump
 // automatisch auch den Runtime-Cache neu (alte Generation faellt im activate

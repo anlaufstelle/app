@@ -23,7 +23,7 @@ Schwerpunkte:
 * der Fehlertext des Server-Idempotenzschluessels (``pragma: no cover``
   schliesst nur die Coverage-Messung aus, nicht die Erreichbarkeit);
 * die Zaehlgrenzen der Strichlisten-Aggregation (soft-geloescht, Zeitfenster)
-  and the live summary's ``requires_number_input`` flag for required fields.
+  and the live summary's ``requires_form_input`` flag for required fields.
 
 Konventionen wie ``test_mutation_pins_093_import_engine.py`` und
 ``test_mutation_pins_091_cut.py``: Zusicherungen vergleichen EXAKT (``==``),
@@ -519,7 +519,7 @@ class TestNewTallyIdempotencyKeyContract:
 
 @pytest.mark.django_db
 class TestBuildTallySummaryNumericInput:
-    def test_requires_number_input_counts_only_required_fields(self, facility, staff_user):
+    def test_requires_form_input_counts_only_required_fields(self, facility, staff_user):
         """An optional text field needs no numeric input in the live tally summary."""
         document_type = DocumentType.objects.create(facility=facility, name="Nur optional", tally_enabled=True)
         optional_template = FieldTemplate.objects.create(
@@ -540,7 +540,7 @@ class TestBuildTallySummaryNumericInput:
             if row["document_type"].pk == document_type.pk
         )
 
-        assert row["requires_number_input"] is False
+        assert row["requires_form_input"] is False
 
 
 @pytest.mark.django_db

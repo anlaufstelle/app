@@ -121,17 +121,14 @@ def test_navigation_exposes_the_current_facility_scope(request, rf, user_fixture
 
 
 @pytest.mark.django_db
-def test_desktop_creation_links_are_in_a_native_disclosure(rf, staff_user, facility):
+def test_desktop_creation_links_do_not_require_opening_a_dropdown(rf, staff_user, facility):
     navigation = _navigation(rf, staff_user, facility, "desktop")
     root = _one(navigation, "data-testid", "quick-create-desktop")
-    trigger = _one(root, "data-testid", "sidebar-create-btn")
-    panel = _one(root, "data-testid", "sidebar-create-dropdown")
 
-    assert root.name == "details"
-    assert "open" not in dict(root.attributes)
-    assert trigger.name == "summary"
-    assert next(_elements(root)) == trigger
-    assert _one(panel, "data-quick-create-actions")
+    assert "x-show" not in dict(root.attributes)
+    assert not _find(navigation, "data-testid", "sidebar-create-btn")
+    assert not _find(navigation, "data-testid", "sidebar-create-dropdown")
+    assert not _find(navigation, "id", "sidebar-create-menu")
 
 
 @pytest.mark.django_db

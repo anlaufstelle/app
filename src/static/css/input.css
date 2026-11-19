@@ -238,49 +238,6 @@
     .card {
         @apply bg-surface border border-subtle-soft rounded-[10px];
     }
-    /* Markdown headings and lists need styles after Tailwind Preflight. */
-    .knowledge-markdown {
-        @apply text-[14px] leading-relaxed text-ink break-words;
-    }
-    .knowledge-markdown > * + * {
-        @apply mt-3;
-    }
-    .knowledge-markdown h1 {
-        @apply text-[20px] font-bold;
-    }
-    .knowledge-markdown h2 {
-        @apply text-[17px] font-bold;
-    }
-    .knowledge-markdown h3,
-    .knowledge-markdown h4,
-    .knowledge-markdown h5,
-    .knowledge-markdown h6 {
-        @apply text-[15px] font-semibold;
-    }
-    .knowledge-markdown ul {
-        @apply list-disc pl-5;
-    }
-    .knowledge-markdown ol {
-        @apply list-decimal pl-5;
-    }
-    .knowledge-markdown a {
-        @apply text-accent underline;
-    }
-    .knowledge-markdown code {
-        @apply font-mono text-[13px] bg-canvas rounded px-1;
-    }
-    .knowledge-markdown pre {
-        @apply bg-canvas border border-subtle rounded-[10px] p-3 overflow-x-auto;
-    }
-    .knowledge-markdown pre code {
-        @apply bg-transparent p-0;
-    }
-    .knowledge-markdown blockquote {
-        @apply border-l-4 border-subtle pl-3 text-ink-soft;
-    }
-    .knowledge-markdown hr {
-        @apply border-subtle;
-    }
     /* Tally tile; the colour pulse (bg-accent-light/border-accent) is added as
        utilities by tally-undo.js and overrides these resting colours. */
     .tally-tile {

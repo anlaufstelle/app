@@ -177,7 +177,7 @@ Screenshots: [Timeline on desktop](../screenshots/zeitstrom-en.webp) · [Timelin
 
 ### Quick actions
 
-In the desktop sidebar, **Create new** expands the actions available to your role. These include **Event** and, for social workers and above, **Person**, **Task** and **Case**. Press Escape to close the dropdown and return focus to its trigger. On mobile, the preferred action opens its form directly. The button beside it opens the list of actions. Pinned favorites stay first, in the order they were pinned.
+The desktop sidebar's **Create new** area offers the actions allowed for your role directly: **Event**, plus **Person**, **Task** and **Case** from Social worker upwards. On mobile, the preferred action opens its form directly; the separate button beside it opens the other actions. Pinned favorites stay first, in the order they were pinned.
 
 Under **Order**, choose **For me** (frequent and recent use), **Recently used** or **Fixed**. Automatic reordering happens only on the next page load; explicit pinning or mode changes apply immediately and retain keyboard focus. Pins, mode and bounded usage history stay in this browser, separated by account and facility; no form or contact contents are stored. Direct links still work without JavaScript, and blocked browser storage does not prevent work.
 
@@ -1323,5 +1323,5 @@ Phone, email, date and address patterns are detected heuristically and locally o
 
 <!-- translation-source: docs/user-guide.md -->
 <!-- translation-version: v0.99.11 -->
-<!-- source-hash: 74fa5f000a4ab7c9691ceb5e684ec51501bf5df9 -->
-<!-- translation-date: 2026-11-20 -->
+<!-- source-hash: 5521342fd628b4a3ed246f3aa3f3d20cc20851d6 -->
+<!-- translation-date: 2026-11-19 -->

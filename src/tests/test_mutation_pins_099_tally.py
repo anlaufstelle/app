@@ -3,7 +3,7 @@
 Quelle: Vollmutation #2174, Batch ``forms-2``
 (``Prüfrunde-0.99/reports/m-scratch/batch-forms-2.json``,
 Triage ``Prüfrunde-0.99/reports/m-scratch/pins-forms-2/triage-099-forms-2.json``). Die Batch hat 20
-Survivor-Mutanten in ``TallyNumberDataForm`` (``__init__``, ``clean``); 9 davon werden hier mit
+Survivor-Mutanten in ``TallyDataForm`` (``__init__``, ``clean``); 9 davon werden hier mit
 zwei Tests gepinnt. 2 Mutanten sind ``equivalent`` (kein Leser des Attributs bzw. Djangos
 ``BaseForm._clean_form`` verwirft einen ``None``-Rückgabewert von ``clean()`` vollständig) und 9
 sind ``skip`` (reine Programmierfehler-Meldungstexte bzw. Groß-/Kleinschreibungs-Varianten von
@@ -15,7 +15,7 @@ Zwei Themen:
   ``first_field.widget.attrs.setdefault("autofocus", True)`` (falscher Schlüssel, falscher
   Wert, fehlendes Argument, Groß-/Kleinschreibung) — in JEDEM Fall bekommt das erste Feld der
   kompakten Strichliste keinen Tastaturfokus mehr.
-* **Die Fehlermeldung bei nicht unterstützter Feldstruktur** (``number_form_supported=False``):
+* **Die Fehlermeldung bei nicht unterstützter Feldstruktur** (``form_supported=False``):
   ein Mutant liefert wörtlich den String ``"None"`` als Meldungstext
   (``ValidationError(None).messages == ["None"]``, am installierten Django verifiziert), ein
   zweiter ersetzt den Hinweistext durch ``_(None)`` — eine ``gettext_lazy``-Proxy, die erst beim
@@ -30,7 +30,7 @@ from __future__ import annotations
 
 import pytest
 
-from core.forms.tally import TallyNumberDataForm
+from core.forms.tally import TallyDataForm
 from core.models import DocumentType, DocumentTypeField, FieldTemplate
 
 pytestmark = [pytest.mark.django_db, pytest.mark.usefixtures("_encryption_key")]
@@ -53,7 +53,7 @@ def _add_field(document_type, *, name, field_type, required, sort_order):
 
 class TestAutofocusDefault:
     def test_erstes_feld_bekommt_autofocus(self, facility):
-        """Pins ``xǁTallyNumberDataFormǁ__init____mutmut_33..39`` (sieben Mutanten
+        """Pins ``xǁTallyDataFormǁ__init____mutmut_33..39`` (sieben Mutanten
         an ``setdefault("autofocus", True)``: falscher Schlüssel ``None``/
         ``"XXautofocusXX"``/``"AUTOFOCUS"``, falscher Wert ``None``/``False``,
         fehlendes Argument): das erste Zahlenfeld muss ``autofocus`` auf ``True``
@@ -68,7 +68,7 @@ class TestAutofocusDefault:
             sort_order=0,
         )
 
-        form = TallyNumberDataForm(document_type=document_type)
+        form = TallyDataForm(document_type=document_type)
         first_field = next(iter(form.fields.values()))
 
         assert first_field.widget.attrs.get("autofocus") is True
@@ -76,7 +76,7 @@ class TestAutofocusDefault:
 
 class TestCleanUnsupportedMessage:
     def test_nicht_unterstuetzte_feldstruktur_meldet_echten_text_ohne_absturz(self, facility):
-        """Pins ``xǁTallyNumberDataFormǁclean__mutmut_3`` (``ValidationError(None)``
+        """Pins ``xǁTallyDataFormǁclean__mutmut_3`` (``ValidationError(None)``
         -> Meldungstext wörtlich ``"None"``) und ``…__mutmut_4`` (``_(None)`` statt
         des Hinweistexts -> ``str(form.errors)`` stürzt beim Rendern mit
         ``AttributeError`` ab, sobald die Meldung ausgewertet wird)."""
@@ -96,7 +96,7 @@ class TestCleanUnsupportedMessage:
             sort_order=1,
         )
 
-        form = TallyNumberDataForm({number.slug: "3"}, document_type=document_type)
+        form = TallyDataForm({number.slug: "3"}, document_type=document_type)
 
         assert not form.is_valid()
         rendered = str(form.errors)

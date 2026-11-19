@@ -22,6 +22,7 @@
         blocked: scriptData.labelBlocked || "nicht übertragbar",
         submitError: scriptData.labelSubmitError || "Erfassung konnte nicht gespeichert werden.",
         countContact: scriptData.labelCountContact || "Kontakt zählen",
+        choose: scriptData.labelChoose || "— Bitte auswählen —",
         localUnknown:
             scriptData.labelLocalUnknown ||
             "Lokal wartende Kontakte konnten nicht gelesen werden. Angezeigt ist der letzte bestätigte Serverstand.",
@@ -55,7 +56,7 @@
             "X-Idempotency-Key": idempotencyKey,
             "HX-Request": "true",
             "HX-Target": "#tally-panel",
-            Accept: "text/html",
+            Accept: "application/json",
         };
         if (csrf) headers["X-CSRFToken"] = csrf;
         return {
@@ -66,9 +67,9 @@
         };
     }
 
-    async function submitForm(form) {
+    async function submitForm(form, submitter) {
         const idempotencyKey = newIdempotencyKey();
-        const params = new URLSearchParams(new FormData(form));
+        const params = new URLSearchParams(new FormData(form, submitter));
         params.set("document_type", form.dataset.documentType || "");
         params.set("idempotency_key", idempotencyKey);
         // #1910/#1912: Der kalte Snapshot ist an genau dieses autoritative
@@ -126,15 +127,17 @@
             documentTypeId: row.document_type_id,
             documentTypeName: row.document_type_name,
             mode: row.mode,
-            fields: (row.fields || []).map(function (field) {
+            directChoice: row.direct_choice || null,
+            fields: (row.direct_choice ? [] : (row.fields || [])).map(function (field) {
                 return {
-                    slug: field.slug,
+                    inputName: field.input_name || field.slug,
                     name: field.name,
                     minValue: field.min_value,
                     maxValue: field.max_value,
+                    choices: field.choices || [],
+                    isChoice: Boolean(field.choices?.length),
                 };
             }),
-            hasFields: row.mode === "number",
             confirmedLabel: replaceCount(labels.serverStatus, confirmed),
             pendingLabel: replaceCount(labels.pending, pending),
             blockedLabel: String(blocked) + " " + labels.blocked,
@@ -374,14 +377,21 @@
             const caption = document.createElement("span");
             caption.className = "block mb-1";
             caption.textContent = field.name;
-            const input = document.createElement("input");
-            input.type = "number";
-            input.step = "1";
+            const choices = field.choices || [];
+            const input = document.createElement(choices.length ? "select" : "input");
+            if (choices.length) {
+                input.add(new Option(defaultLabels.choose, ""));
+                for (const [value, text] of choices) input.add(new Option(text, value));
+            } else {
+                input.type = "number";
+                input.step = "1";
+                if (field.min_value != null) input.min = String(field.min_value);
+                if (field.max_value != null) input.max = String(field.max_value);
+            }
             input.required = true;
-            input.name = field.slug;
-            if (field.min_value !== null && field.min_value !== undefined) input.min = String(field.min_value);
-            if (field.max_value !== null && field.max_value !== undefined) input.max = String(field.max_value);
-            input.className = "rounded-md border border-subtle bg-surface px-2 py-1.5 text-[13px] w-28 min-h-[44px] md:min-h-0";
+            input.name = field.input_name || field.slug;
+            input.className = "rounded-md border border-subtle bg-surface px-2 py-1.5 text-[13px] max-w-full min-h-[44px] md:min-h-0";
+            if (!choices.length) input.classList.add("w-28");
             label.appendChild(caption);
             label.appendChild(input);
             form.appendChild(label);
@@ -429,7 +439,7 @@
         if (window.tallyNumberSheet && window.tallyNumberSheet.open) {
             window.tallyNumberSheet.open(sheet, button);
         } else {
-            const first = form.querySelector("input");
+            const first = form.querySelector("input, select");
             if (first) first.focus();
         }
     }
@@ -636,12 +646,13 @@
                 async submit(event) {
                     if (this.submitting) return;
                     const form = event.currentTarget;
+                    const submitter = event.submitter;
                     this.submitting = true;
                     this.feedback = "";
                     try {
                         let response;
                         try {
-                            response = await submitForm(form);
+                            response = await submitForm(form, submitter);
                             if (!response.ok) throw new Error("TallyHTTP" + response.status);
                         } catch (_error) {
                             this.feedback = this._labels.submitError;
@@ -785,7 +796,7 @@
         const row = button.closest('[data-testid^="tally-row-"]');
         const documentTypeId = row ? typeIdFromRow(row) : "";
         const snapshotRow = warmSnapshotRow(documentTypeId);
-        if (!snapshotRow || snapshotRow.mode !== "number") return false;
+        if (!snapshotRow || !["number", "form"].includes(snapshotRow.mode)) return false;
         renderWarmNumberForm(button, snapshotRow);
         if (event.preventDefault) event.preventDefault();
         return true;
@@ -823,7 +834,7 @@
             const row = button.closest('[data-testid^="tally-row-"]');
             const documentTypeId = row ? typeIdFromRow(row) : "";
             const snapshotRow = warmSnapshotRow(documentTypeId);
-            if (!snapshotRow || snapshotRow.mode !== "number") return;
+            if (!snapshotRow || !["number", "form"].includes(snapshotRow.mode)) return;
             event.preventDefault();
             event.stopImmediatePropagation();
             renderWarmNumberForm(button, snapshotRow);

@@ -279,11 +279,10 @@ import json
 from core.models import DocumentType
 seeded_active = set(json.loads({payload!r}))
 changed = 0
-types = DocumentType.objects.exclude(entity_type=DocumentType.EntityType.KNOWLEDGE)
-for pk, is_active in types.values_list("pk", "is_active"):
+for pk, is_active in list(DocumentType.objects.values_list("pk", "is_active")):
     wanted = str(pk) in seeded_active
     if is_active != wanted:
-        types.filter(pk=pk).update(is_active=wanted)
+        DocumentType.objects.filter(pk=pk).update(is_active=wanted)
         changed += 1
 print("RESTORED|" + str(changed))
 """

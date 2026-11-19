@@ -219,14 +219,6 @@ class FacilityBaseline:
     time_filters: list[TimeFilter] | None
 
 
-def _catalog_objects(facility: Facility):
-    document_types = DocumentType.objects.for_facility(facility).exclude(entity_type=DocumentType.EntityType.KNOWLEDGE)
-    field_templates = FieldTemplate.objects.for_facility(facility).exclude(
-        document_type_fields__document_type__entity_type=DocumentType.EntityType.KNOWLEDGE,
-    )
-    return document_types, field_templates
-
-
 def has_catalog_objects(facility: Facility) -> bool:
     """Traegt die Einrichtung schon Katalog-Objekte?
 
@@ -241,16 +233,14 @@ def has_catalog_objects(facility: Facility) -> bool:
     # gepinnt in ``test_architecture_guards_models.py``). Soft-geloeschte Zeilen
     # zaehlen bewusst mit: der Loader wuerde sie ueber den Slug wiederfinden und
     # ueberschreiben, sie sind also genauso schuetzenswerter Bestand.
-    document_types, field_templates = _catalog_objects(facility)
-    return document_types.exists() or field_templates.exists()
+    return DocumentType.objects.for_facility(facility).exists() or FieldTemplate.objects.for_facility(facility).exists()
 
 
 def foreign_catalog_slugs(facility: Facility, package: PackageV1) -> set[str]:
     """Vorhandene Typ-/Feld-Slugs, die ``package`` nicht deklariert."""
     package_slugs = {item.slug for item in package.document_types} | {item.slug for item in package.field_templates}
-    document_types, field_templates = _catalog_objects(facility)
-    existing_slugs = set(document_types.values_list("slug", flat=True))
-    existing_slugs.update(field_templates.values_list("slug", flat=True))
+    existing_slugs = set(DocumentType.objects.for_facility(facility).values_list("slug", flat=True))
+    existing_slugs.update(FieldTemplate.objects.for_facility(facility).values_list("slug", flat=True))
     return existing_slugs - package_slugs
 
 

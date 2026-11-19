@@ -533,27 +533,6 @@ ADMINISTRATION_SUPER = NavItem(
     icon="admin",
     external=True,
 )
-WISSEN = NavItem(
-    key="knowledge",
-    label=_("Wissen"),
-    url_name="core:knowledge_index",
-    family=frozenset(
-        {
-            "knowledge_index",
-            "knowledge_detail",
-            "knowledge_editorial",
-            "knowledge_create",
-            "knowledge_edit",
-            "knowledge_history",
-            "knowledge_archive",
-            "knowledge_reactivate",
-        }
-    ),
-    gates=("is_assistant_or_above",),
-    testid="nav-knowledge",
-    mobile_testid="mobile-nav-knowledge",
-    icon="knowledge",
-)
 HILFE = NavItem(
     key="help",
     label=_("Hilfe"),
@@ -702,7 +681,6 @@ SIDEBAR: tuple[NavItem, ...] = (
     PERSONEN,
     FAELLE,
     DATEIEN,
-    WISSEN,
     STATISTIK,
     HILFE,
     DATENSCHUTZ_HUB,
@@ -744,7 +722,6 @@ MOBILE_MORE: tuple[NavItem, ...] = (
     CONTACTS,
     FAELLE,
     DATEIEN,
-    WISSEN,
     STATISTIK,
     DATENSCHUTZ_HUB,
     VERWALTUNG_HUB,
@@ -929,7 +906,6 @@ BACKLINK_EXEMPT: frozenset[str] = frozenset(
         "case_list",
         "case_trash",
         "attachment_list",
-        "knowledge_index",
         "search",
         "deletion_request_list",
         "rectification_list",

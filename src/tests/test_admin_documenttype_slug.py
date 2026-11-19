@@ -122,10 +122,6 @@ class TestAddFormSlugNotRequired:
         form_class = _admin().get_form(request, obj=None)
         assert "slug" not in form_class.base_fields
 
-    def test_add_form_does_not_offer_the_automatically_provisioned_knowledge_type(self, rf, admin_user):
-        form = _admin().get_form(_request(rf, admin_user), obj=None)()
-        assert DocumentType.EntityType.KNOWLEDGE not in dict(form.fields["entity_type"].choices)
-
     def test_add_without_slug_creates_document_type_with_auto_slug(self, rf, admin_user, facility):
         request = _request(rf, admin_user, method="post")
         form_class = _admin().get_form(request, obj=None)

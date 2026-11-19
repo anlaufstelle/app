@@ -9,7 +9,7 @@ from django.utils import timezone
 
 from core.forms.config import FieldTemplateForm
 from core.forms.dynamic import DynamicDataForm
-from core.forms.tally import TallyNumberDataForm
+from core.forms.tally import TallyDataForm
 from core.models import DocumentType, DocumentTypeField, Event, FieldTemplate
 from core.packages.catalog import load_package_data
 from core.packages.loader import load_package
@@ -164,7 +164,7 @@ class TestNumberRangeAcrossEntryPaths:
         document_type, field_template = _number_document_type(facility, minimum=0, maximum=10)
 
         dynamic_form = DynamicDataForm({field_template.slug: "-1"}, document_type=document_type, facility=facility)
-        tally_form = TallyNumberDataForm({field_template.slug: "11"}, document_type=document_type)
+        tally_form = TallyDataForm({field_template.slug: "11"}, document_type=document_type)
 
         assert not dynamic_form.is_valid()
         assert not tally_form.is_valid()

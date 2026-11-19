@@ -3,7 +3,7 @@
 import pytest
 from django.template.loader import render_to_string
 
-from core.forms.tally import TallyNumberDataForm
+from core.forms.tally import TallyDataForm
 from core.models import DocumentType, DocumentTypeField, FieldTemplate
 
 
@@ -23,8 +23,8 @@ def _add_field(document_type, *, name, field_type, required, sort_order):
 
 
 @pytest.mark.django_db
-class TestTallyNumberDataForm:
-    def test_builds_only_required_number_fields_in_document_order(self, facility):
+class TestTallyDataForm:
+    def test_builds_only_required_fields_in_document_order(self, facility):
         document_type = DocumentType.objects.create(facility=facility, name="Spritzentausch")
         _add_field(
             document_type,
@@ -55,7 +55,7 @@ class TestTallyNumberDataForm:
             sort_order=3,
         )
 
-        form = TallyNumberDataForm(document_type=document_type)
+        form = TallyDataForm(document_type=document_type)
 
         assert list(form.fields) == [ausgabe.slug, rueckgabe.slug]
         assert all(field.required for field in form.fields.values())
@@ -78,7 +78,7 @@ class TestTallyNumberDataForm:
             sort_order=1,
         )
 
-        form = TallyNumberDataForm(
+        form = TallyDataForm(
             {ausgabe.slug: "12", rueckgabe.slug: "0", "unbekannt": "wird ignoriert"},
             document_type=document_type,
         )
@@ -103,7 +103,7 @@ class TestTallyNumberDataForm:
             sort_order=1,
         )
 
-        form = TallyNumberDataForm(
+        form = TallyDataForm(
             {ausgabe.slug: "keine-zahl", rueckgabe.slug: ""},
             document_type=document_type,
         )
@@ -120,7 +120,7 @@ class TestTallyNumberDataForm:
             required=True,
             sort_order=0,
         )
-        form = TallyNumberDataForm({ausgabe.slug: "1.5"}, document_type=document_type)
+        form = TallyDataForm({ausgabe.slug: "1.5"}, document_type=document_type)
 
         assert not form.is_valid()
         assert form.fields[ausgabe.slug].widget.attrs["step"] == "any"
@@ -141,8 +141,8 @@ class TestTallyNumberDataForm:
             sort_order=0,
         )
 
-        first_form = TallyNumberDataForm(document_type=first_type)
-        second_form = TallyNumberDataForm(document_type=second_type)
+        first_form = TallyDataForm(document_type=first_type)
+        second_form = TallyDataForm(document_type=second_type)
 
         assert first_form[anzahl.slug].id_for_label != second_form[anzahl.slug].id_for_label
 
@@ -163,7 +163,7 @@ class TestTallyNumberDataForm:
             sort_order=1,
         )
 
-        form = TallyNumberDataForm(
+        form = TallyDataForm(
             {number.slug: "3", text.slug: "umgehen"},
             document_type=document_type,
         )
@@ -183,7 +183,7 @@ def test_inline_partial_posts_numbers_to_existing_increment_endpoint(facility):
         required=True,
         sort_order=0,
     )
-    form = TallyNumberDataForm(document_type=document_type)
+    form = TallyDataForm(document_type=document_type)
 
     html = render_to_string(
         "core/zeitstrom/partials/tally_inline_form.html",
@@ -216,7 +216,7 @@ def test_tally_panel_opens_number_form_via_htmx_get(facility):
                     {
                         "document_type": document_type,
                         "count": 4,
-                        "requires_number_input": True,
+                        "requires_form_input": True,
                         "tally_increment_url": f"/partials/tally/increment/?document_type={document_type.pk}",
                     }
                 ]
@@ -236,7 +236,7 @@ def test_tally_panel_opens_number_form_via_htmx_get(facility):
             "row": {
                 "document_type": document_type,
                 "count": 4,
-                "requires_number_input": True,
+                "requires_form_input": True,
             }
         },
     )
@@ -255,7 +255,7 @@ def test_tally_panel_keeps_direct_post_for_type_without_required_numbers(facilit
                     {
                         "document_type": document_type,
                         "count": 2,
-                        "requires_number_input": False,
+                        "requires_form_input": False,
                     }
                 ]
             }

@@ -274,20 +274,6 @@ document.addEventListener("alpine:init", () => {
             hidden.value = this.q;
             htmx.trigger(hidden, "list-search");
         },
-        get listSearchPadding() {
-            return this.showGlobalHint ? "pr-40 md:pr-48" : "pr-12";
-        },
-        get listSearchClearPosition() {
-            return this.showGlobalHint ? "right-28 md:right-36" : "right-1";
-        },
-        clearListSearch() {
-            clearTimeout(this.listTimer);
-            clearTimeout(this.globalTimer);
-            this.q = "";
-            this.close();
-            this.filterList();
-            this.$refs.input.focus();
-        },
         loadGlobal(delay) {
             clearTimeout(this.globalTimer);
             this.globalTimer = setTimeout(() => htmx.trigger(this.$refs.input, "global-search"), delay || 0);
@@ -354,7 +340,6 @@ document.addEventListener("alpine:init", () => {
          * ohnehin nur den Hinweiszustand zeigen wuerde.
          */
         submitSearch(event) {
-            if (event.currentTarget?.hasAttribute("data-local-search")) return;
             if (this.q.trim().length < 2) {
                 event.preventDefault();
             }

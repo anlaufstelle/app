@@ -65,47 +65,6 @@ def E(url_name, category, *, get=None, post=None, **kw):
 
 
 EXPECTATIONS = (
-    E("core:knowledge_index", "knowledge", get=ASSISTANT_PLUS),
-    E("core:knowledge_editorial", "knowledge", get=LEAD_PLUS),
-    E("core:knowledge_create", "knowledge", get=LEAD_PLUS, post=LEAD_PLUS),
-    E(
-        "core:knowledge_detail",
-        "knowledge",
-        get=ASSISTANT_PLUS,
-        url_kwargs=(("pk", "authz_knowledge_article.pk"),),
-        idor=(("pk", "foreign_knowledge_article.pk"),),
-    ),
-    E(
-        "core:knowledge_edit",
-        "knowledge",
-        get=LEAD_PLUS,
-        post=LEAD_PLUS,
-        url_kwargs=(("pk", "authz_knowledge_article.pk"),),
-        idor=(("pk", "foreign_knowledge_article.pk"),),
-    ),
-    E(
-        "core:knowledge_history",
-        "knowledge",
-        get=LEAD_PLUS,
-        url_kwargs=(("pk", "authz_knowledge_article.pk"),),
-        idor=(("pk", "foreign_knowledge_article.pk"),),
-    ),
-    E(
-        "core:knowledge_archive",
-        "knowledge",
-        get=LEAD_PLUS,
-        post=LEAD_PLUS,
-        url_kwargs=(("pk", "authz_knowledge_article.pk"),),
-        idor=(("pk", "foreign_knowledge_article.pk"),),
-    ),
-    E(
-        "core:knowledge_reactivate",
-        "knowledge",
-        get=LEAD_PLUS,
-        post=LEAD_PLUS,
-        url_kwargs=(("pk", "authz_knowledge_article.pk"),),
-        idor=(("pk", "foreign_knowledge_article.pk"),),
-    ),
     # Personal-list routes use events as the baseline. Object routes refer to
     # an admin-owned filter: even stronger/different accounts cannot read it.
     E(

@@ -13,7 +13,7 @@ from urllib.parse import urlencode
 
 from django.contrib import messages
 from django.core.exceptions import ValidationError
-from django.db.models import Count, IntegerField, OuterRef, ProtectedError, Subquery, Value
+from django.db.models import Count, IntegerField, OuterRef, Subquery, Value
 from django.db.models.functions import Coalesce
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils.decorators import method_decorator
@@ -38,7 +38,6 @@ from core.reporting.registry import describe_type_bindings, diagnose_type_bindin
 from core.services import config as config_service
 from core.services.config import ConfigDeleteBlocked
 from core.services.events import evaluate_tally_eligibility
-from core.services.knowledge_schema import PROTECTED_KNOWLEDGE_SCHEMA, knowledge_field_templates
 from core.utils.ratelimit import ratelimit
 from core.views.config._context import board_context, condition_board_context
 from core.views.mixins import (
@@ -203,17 +202,6 @@ class ConfigDocumentTypeDetailView(FacilityAdminRequiredMixin, View):
 
     def get(self, request, pk):
         doc_type = get_object_or_404(DocumentType, pk=pk, facility=request.current_facility)
-        if doc_type.entity_type == DocumentType.EntityType.KNOWLEDGE:
-            from core.models import KnowledgeArticle
-
-            context = {
-                "doc_type": doc_type,
-                "knowledge_templates": knowledge_field_templates(request.current_facility),
-                "usage_count": KnowledgeArticle.objects.for_facility(request.current_facility)
-                .filter(document_type=doc_type)
-                .count(),
-            }
-            return render(request, "core/config/document_types/detail.html", context)
         # #1728: Nutzungszähler folgt der entity_type-Weiche (Muster
         # ConfigDocumentTypeDeleteView) statt fest auf Event zu zählen — sonst
         # zeigt ein Client-/Case-Typ hier immer „Ereignisse: 0".
@@ -244,8 +232,6 @@ class ConfigDocumentTypeUpdateView(FacilityAdminRequiredMixin, View):
 
     def get(self, request, pk):
         doc_type = get_object_or_404(DocumentType, pk=pk, facility=request.current_facility)
-        if doc_type.entity_type == DocumentType.EntityType.KNOWLEDGE:
-            return redirect("core:config_doctype_detail", pk=doc_type.pk)
         form = DocumentTypeForm(instance=doc_type, facility=request.current_facility)
         context = {
             "form": form,
@@ -258,9 +244,6 @@ class ConfigDocumentTypeUpdateView(FacilityAdminRequiredMixin, View):
     @method_decorator(ratelimit(key="user", rate=RATELIMIT_MUTATION, method="POST", block=True))
     def post(self, request, pk):
         doc_type = get_object_or_404(DocumentType, pk=pk, facility=request.current_facility)
-        if doc_type.entity_type == DocumentType.EntityType.KNOWLEDGE:
-            messages.error(request, PROTECTED_KNOWLEDGE_SCHEMA)
-            return redirect("core:config_doctype_detail", pk=doc_type.pk)
         form = DocumentTypeForm(request.POST, instance=doc_type, facility=request.current_facility)
         if form.is_valid():
             try:
@@ -286,8 +269,6 @@ class ConfigDocumentTypeDeleteView(FacilityAdminRequiredMixin, View):
 
     def get(self, request, pk):
         doc_type = get_object_or_404(DocumentType, pk=pk, facility=request.current_facility)
-        if doc_type.entity_type == DocumentType.EntityType.KNOWLEDGE:
-            return redirect("core:config_doctype_detail", pk=doc_type.pk)
         event_count = Event.objects.filter(document_type=doc_type).count()
         # P9 (V-2, Refs #1058): Client.document_type/Case.document_type
         # sind seit M2 ebenfalls PROTECT (wie Event.document_type) — die
@@ -410,8 +391,5 @@ class ConfigDocTypeFieldRemoveView(FacilityAdminRequiredMixin, View):
         doc_type = get_object_or_404(DocumentType, pk=pk, facility=request.current_facility)
         dtf = get_object_or_404(DocumentTypeField, pk=dtf_pk, document_type=doc_type)
         name = dtf.field_template.name
-        try:
-            config_service.remove_field_from_doctype(request, dtf)
-        except ProtectedError:
-            return board_response(request, doc_type, error=PROTECTED_KNOWLEDGE_SCHEMA)
+        config_service.remove_field_from_doctype(request, dtf)
         return board_response(request, doc_type, message=_("Feld „%(name)s“ wurde entfernt.") % {"name": name})

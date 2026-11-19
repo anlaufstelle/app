@@ -178,7 +178,7 @@ class TestDeepHelp:
             ("report_key", ("Gehört ausdrücklich in keinen Bericht", "Lücke", "unveränderbar")),
             ("min_contact_stage", ("anonym", "Nur Pseudonym", "Mit Zusatzangaben")),
             ("retention_days", ("Tage", "Ereignisse", "Kontaktstufe")),
-            ("tally_enabled", ("Strichliste", "Zahlen-Pflichtfelder", "Mindest-Kontaktstufe")),
+            ("tally_enabled", ("Strichliste", "Zahlen, Einfachauswahl und Ja/Nein", "Mindest-Kontaktstufe")),
         ),
     )
     def test_deep_help_explains_the_field_in_practical_terms(self, create_page, field, needles):

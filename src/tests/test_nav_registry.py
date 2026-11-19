@@ -54,7 +54,6 @@ NAV_ROUTE_PREFIXES = (
     "audit/",
     "dsgvo/",
     "statistics/",
-    "wissen/",
 )
 
 
@@ -86,8 +85,7 @@ NAV_ROUTE_PREFIXES = (
 # #2911: saved_filter_manage, saved_filter_create, saved_filter_detail,
 # saved_filter_load and saved_filter_edit (+5).
 # #2904: list_columns (+1); #2923: list_bulk_review and list_bulk_execute (+2).
-# #94 adds eight knowledge routes: 196 -> 204.
-_EXPECTED_TOTAL_PATTERNS = 204
+_EXPECTED_TOTAL_PATTERNS = 196
 
 
 def _prefixed_route_names() -> dict[str, str]:

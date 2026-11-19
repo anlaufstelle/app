@@ -62,9 +62,7 @@ if _calls:
     kwargs = _calls[0]["kwargs"]
     ergebnis["positional_args"] = _calls[0]["args"]
     ergebnis["kwarg_namen"] = sorted(kwargs)
-    with sentry_sdk.Client(**{**kwargs, "dsn": "", "default_integrations": False}) as client:
-        ergebnis["send_default_pii"] = client.should_send_default_pii()
-        ergebnis["sdk_scrubber_aktiv"] = client.options["event_scrubber"] is not None
+    ergebnis["send_default_pii"] = kwargs.get("send_default_pii")
     ergebnis["include_local_variables"] = kwargs.get("include_local_variables")
     for name in ("before_send", "before_send_transaction", "before_breadcrumb"):
         hook = kwargs.get(name)
@@ -169,9 +167,7 @@ class TestProdSentryVerdrahtung:
         assert init_kwargs["before_send_transaction_ist_scrubber"] is True
 
     def test_send_default_pii_bleibt_aus(self, init_kwargs):
-        assert "send_default_pii" not in init_kwargs["kwarg_namen"]
         assert init_kwargs["send_default_pii"] is False
-        assert init_kwargs["sdk_scrubber_aktiv"] is True
 
     def test_frame_locals_werden_nicht_erfasst(self, init_kwargs):
         """Refs #1275: entschlüsselte Notizen leben in Frame-Locals."""

@@ -22,7 +22,6 @@ from core.models import (
     Facility,
     FieldTemplate,
     ImportJob,
-    KnowledgeArticle,
     LegalHold,
     Milestone,
     Organization,
@@ -177,9 +176,7 @@ def flush_seed_data() -> None:
         # seinen Zweck. Ausserhalb dieses Flushs bleibt PROTECT bewusst bestehen.
         Client.objects.filter(merged_into__isnull=False).update(merged_into=None)
         Client.objects.all().delete()
-        KnowledgeArticle.objects.all().delete()
-        # The protected knowledge field assignments follow their document type.
-        DocumentTypeField.objects.exclude(document_type__entity_type=DocumentType.EntityType.KNOWLEDGE).delete()
+        DocumentTypeField.objects.all().delete()
         DocumentType.objects.all().delete()
         FieldTemplate.objects.all().delete()
         # Refs #2042: VOR den Zeitfenstern. ``ShiftHandoverNote.time_filter``

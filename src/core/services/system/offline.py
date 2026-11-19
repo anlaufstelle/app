@@ -510,6 +510,7 @@ def build_facility_offline_bundle(user, facility) -> dict[str, Any]:
     # Feldserialisierung aus; optionale/versteckte/sensitive Felder,
     # Bedingungen und Ablehnungsgruende verlassen den Server nicht.
     from core.services.events import build_tally_summary, evaluate_tally_eligibility
+    from core.services.events.tally import tally_field_choices
 
     tally_summary = build_tally_summary(facility, user)
     generated_at = timezone.now()
@@ -520,23 +521,29 @@ def build_facility_offline_bundle(user, facility) -> dict[str, Any]:
         # Einzeltyp-Policy: ein nicht mehr geeigneter Typ wird nie serialisiert.
         if not eligibility.eligible or eligibility.mode is None:
             continue
-        tally_rows.append(
-            {
-                "document_type_id": str(row["document_type"].pk),
-                "document_type_name": row["document_type"].name,
-                "mode": eligibility.mode.value,
-                "fields": [
-                    {
-                        "slug": assignment.field_template.slug,
-                        "name": assignment.field_template.name,
-                        "min_value": assignment.field_template.min_value,
-                        "max_value": assignment.field_template.max_value,
-                    }
-                    for assignment in eligibility.required_number_fields
-                ],
-                "confirmed_count": row["count"],
+        fields = []
+        prefix = eligibility.field_prefix
+        for assignment in eligibility.required_fields:
+            field = assignment.field_template
+            metadata: dict[str, Any] = {
+                "slug": field.slug,
+                "name": translate_standard_field_label(field.name),
+                "min_value": field.min_value,
+                "max_value": field.max_value,
             }
-        )
+            if prefix:
+                metadata.update(input_name=f"{prefix}-{field.slug}", choices=tally_field_choices(field))
+            fields.append(metadata)
+        tally_row = {
+            "document_type_id": str(row["document_type"].pk),
+            "document_type_name": row["document_type"].name,
+            "mode": eligibility.mode.value,
+            "fields": fields,
+            "confirmed_count": row["count"],
+        }
+        if row["direct_choice"]:
+            tally_row["direct_choice"] = row["direct_choice"]
+        tally_rows.append(tally_row)
 
     time_filter = tally_summary["time_filter"]
 

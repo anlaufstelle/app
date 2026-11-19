@@ -23,7 +23,7 @@ def _classes_for_testid(html: str, testid: str) -> set[str]:
 def test_tally_action_has_mobile_44px_touch_target():
     row = {
         "document_type": SimpleNamespace(pk="00000000-0000-0000-0000-000000000001", name="Kontakt"),
-        "requires_number_input": True,
+        "requires_form_input": True,
         "tally_increment_url": "/partials/tally/increment/?document_type=1",
     }
 
