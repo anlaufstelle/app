@@ -34,6 +34,8 @@ from core.services.compliance import user_can_see_document_type, user_can_see_fi
 from core.services.config import block_ordered_dtf_queryset
 
 if TYPE_CHECKING:  # pragma: no cover — nur für Typprüfung, kein Laufzeit-Import
+    from uuid import UUID
+
     from django import forms
 
     from core.models import DocumentType, FieldTemplate
@@ -617,7 +619,7 @@ def group_display_fields(assignments, entries_by_slug) -> list[dict[str, Any]]:
     second time. Empty groups (including unresolved file fields) stay absent.
     """
     blocks: list[dict[str, Any]] = []
-    groups = {}
+    groups: dict[UUID, dict[str, Any]] = {}
     for assignment in assignments:
         entry = entries_by_slug.get(assignment.field_template.slug)
         if entry is None:
