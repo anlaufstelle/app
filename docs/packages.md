@@ -281,6 +281,12 @@ Der Loader ist ein Upsert über den Slug mit Diff: nur bei echter Abweichung wir
 
 ### Was der Loader anfasst — und was nicht
 
+Der Dokumentationstyp „Notiz“ bleibt in den mitgelieferten Paketen für die
+Kontaktdokumentation mit Freitext verfügbar. Neue Einrichtungen starten ohne
+Notiz-Kachel in der Strichliste. Beim erneuten Import bleibt die vorhandene
+Einstellung für die Kachel erhalten. Wer sie ändern möchte, kann das unter
+Verwaltung → Dokumentationstypen → Notiz tun.
+
 | Angabe im Paket | Wirkung |
 |---|---|
 | Wert steht drin | wird geschrieben (auch wenn er per UI geändert wurde — **Rücksync**) |

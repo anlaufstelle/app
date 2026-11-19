@@ -37,6 +37,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Fixed
 
 - **Passkey-Datum folgt der Oberflächensprache** (#2734) — Die 2FA-Einstellungen zeigen das Registrierungsdatum von Passkeys im Datumsformat der ausgewählten Sprache.
+- **„Notiz“ entfällt in neuen Strichlisten** (#2953) — Neue Einrichtungen erfassen Notizen mit Freitext in der Kontaktdokumentation. Bestehende Einrichtungen behalten ihre Kacheleinstellung auch beim erneuten Paketimport.
 
 ### Docs
 
