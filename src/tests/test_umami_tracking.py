@@ -63,7 +63,8 @@ class TestUmamiPartial:
                 "UMAMI_REQUIRE_CONSENT": True,
             },
         )
-        assert "<script" not in html
+        assert 'src="https://umami.example.org/main.js"' not in html
+        assert "data-website-id" not in html
 
 
 class TestUmamiConsentPartial:
@@ -140,6 +141,7 @@ def test_demo_consent_leaves_navigation_uncovered(client, staff_user, settings):
 
     settings.DEMO_MODE = True
     settings.UMAMI_WEBSITE_ID = "test-website"
+    settings.UMAMI_SCRIPT_SRC = "https://umami.example.org/main.js"
     settings.UMAMI_REQUIRE_CONSENT = True
     client.force_login(staff_user)
     response = client.get(reverse("core:zeitstrom"))
@@ -152,19 +154,14 @@ def test_demo_consent_leaves_navigation_uncovered(client, staff_user, settings):
 
 
 @pytest.mark.django_db
-def test_offline_consent_stays_at_viewport_edge(client, staff_user, settings):
-    import re
-
+def test_offline_shell_does_not_offer_analytics_consent(client, staff_user, settings):
     settings.DEMO_MODE = True
     settings.UMAMI_WEBSITE_ID = "test-website"
+    settings.UMAMI_SCRIPT_SRC = "https://umami.example.org/main.js"
     settings.UMAMI_REQUIRE_CONSENT = True
     client.force_login(staff_user)
     response = client.get(reverse("core:offline_client_shell"))
     assert response.status_code == 200
-    container = re.search(r'<div id="umami-consent".*?>', response.content.decode(), re.S).group()
-    classes = re.search(r'class="([^"]*)"', container).group(1).split()
-    assert "inset-x-0" in classes
-    assert "bottom-0" in classes
-    assert "md:left-60" not in classes
-    assert "bottom-16" not in classes
-    assert "md:bottom-0" not in classes
+    assert b'id="umami-consent"' not in response.content
+    assert b"umami.example.org" not in response.content
+    assert "https://umami.example.org" not in response["Content-Security-Policy"]

@@ -173,6 +173,8 @@ class OfflineFallbackView(View):
     Zugriff auf das Static-Asset-Pipeline, wenn das Netz weg ist.
     """
 
+    suppress_demo_analytics = True
+
     def get(self, request):
         with override(offline_shell_language(request)):
             return HttpResponse(

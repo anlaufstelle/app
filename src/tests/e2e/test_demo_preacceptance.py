@@ -21,6 +21,7 @@ import os
 import re
 import time
 from pathlib import Path
+from urllib.parse import urlsplit
 
 import pytest
 from playwright.sync_api import expect
@@ -202,6 +203,56 @@ def _tally_walk(page, base_url, width, role):
         slot.locator("[data-testid^='tally-cancel-']").click()
         expect(slot.locator("form")).to_have_count(0, timeout=10000)
     return found
+
+
+def test_demo_conversion_and_mobile_undo_with_consent_pending(browser, base_url):
+    public_id = os.environ.get("E2E_UMAMI_PUBLIC_WEBSITE_ID")
+    app_id = os.environ.get("E2E_UMAMI_WEBSITE_ID")
+    source = os.environ.get("E2E_UMAMI_SCRIPT_SRC")
+    if not (public_id and app_id and source):
+        pytest.skip("Requires the demo analytics test configuration.")
+    origin = urlsplit(source).netloc
+    hits = []
+
+    def tracker(route):
+        if route.request.method == "POST":
+            hits.append(route.request.post_data_json)
+        route.fulfill(
+            status=200,
+            body="",
+            headers={
+                "Access-Control-Allow-Origin": "*",
+                "Access-Control-Allow-Headers": "*",
+                "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+            },
+        )
+
+    context = browser.new_context(locale="de-DE", viewport={"width": 390, "height": 844})
+    try:
+        context.route(lambda url: urlsplit(url).netloc == origin, tracker)
+        page = context.new_page()
+        with page.expect_response(lambda response: response.request.method == "POST" and "/api/send" in response.url):
+            _start_demo(page, base_url, "staff")
+        assert len(hits) == 1
+        assert hits[0]["payload"]["website"] == public_id
+        assert hits[0]["payload"]["data"] == {"szenario": "kontaktladen", "rolle": "staff"}
+        page.goto(f"{base_url}/", wait_until="domcontentloaded")
+        consent = page.get_by_test_id("umami-consent")
+        expect(consent).to_be_visible()
+        assert consent.get_attribute("data-umami-website-id") == app_id
+        panel = page.get_by_test_id("tally-panel")
+        direct = panel.locator("button[data-testid^='tally-increment-']")
+        find_first_by_exact_testid(panel, direct).click()
+        undo = page.get_by_test_id("tally-undo")
+        undo.click()
+        expect(undo).to_have_count(0)
+        expect(consent).to_be_visible()
+        page.get_by_test_id("mobile-nav-more").click()
+        page.get_by_test_id("mobile-more-items").get_by_role("button", name="Abmelden").click()
+        page.wait_for_url(lambda url: "/login/" in url or "/demo/" in url)
+        assert len(hits) == 1
+    finally:
+        context.close()
 
 
 @pytest.mark.usefixtures("demo_profile")

@@ -33,6 +33,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **Anzeige, Suche und Filter getrennt steuern** (#2884) — Feldvorlagen bieten getrennte Schalter für Leseanzeige, Suchindex und Feldfilter. Ausgeblendete Lesewerte bleiben in Bearbeitung, Auskunft und Auswertungen erhalten; Rollenrechte, Verschlüsselung und Feldart begrenzen die Nutzung weiterhin.
 - **Suche dauerhaft in der Kopfzeile** (#2866) — Die globale Suche steht auf Desktop und Mobilgeräten neben „Schnell verlassen“ in der feststehenden Kopfzeile. Vorhandene Suchbegriffe in Personen- und Kontaktlisten bleiben als entfernbare Filter sichtbar; die lokale Fallsuche bleibt erhalten.
 - **Aufgeräumte Tabellen** (#2946) — Eine Werkzeugleiste bündelt Filter und Ansichten, die Kopfsuche filtert die Liste und bietet **Überall suchen**, die Auswahl zeigt die Sammelaktion und Spaltenköpfe sortieren in drei Schritten. In angepassten Ansichten stehen Detail-Link und Hinweise zuerst, die technische ID ist optional.
+- **Messung des Demo-Einstiegs** (#2940) — Öffentliche Reichweite und bestätigte Demo-Einstiege lassen sich getrennt von der Einwilligungsanalyse nach dem Login messen. In der Datenschutzerklärung kann man die öffentliche Messung abschalten und die Einwilligung widerrufen.
+
+### Fixed
+
+- **Bedienung bei offenem Einwilligungshinweis** (#2943) — In der mobilen Demo bleiben die Rückgängig-Aktion der Strichliste und die Einträge im Mehr-Menü erreichbar.
 
 ### Docs
 

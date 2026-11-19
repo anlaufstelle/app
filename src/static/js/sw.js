@@ -190,7 +190,8 @@ importScripts("/static/js/url-patterns.js");
 // shells load sw-register.js from the runtime cache; the new generation drops
 // that copy, so the changed module reaches installed devices offline too.
 // Refs #2870: v68 -> v69 -- precache quick-action assets for installed clients.
-const CACHE_NAME = "anlaufstelle-v69";
+// Refs #2940: v69 -> v70 -- replace cached shells from before the demo analytics split.
+const CACHE_NAME = "anlaufstelle-v70";
 // Refs #1546: Getrennter Laufzeit-Cache fuer den stale-while-revalidate-Zweig,
 // vom Namen des Precache abgeleitet — so benennt ein CACHE_NAME-Bump
 // automatisch auch den Runtime-Cache neu (alte Generation faellt im activate
