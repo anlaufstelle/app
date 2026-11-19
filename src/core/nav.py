@@ -325,7 +325,7 @@ ZEITSTROM = NavItem(
 # Shared contacts entry for the sidebar, mobile menu and local Zeitstrom link.
 CONTACTS = NavItem(
     key="contacts",
-    label=_("Ereignisse"),
+    label=_("Kontakte"),
     url_name="core:event_list",
     gates=("is_assistant_or_above",),
     family=frozenset({"event_list"}),

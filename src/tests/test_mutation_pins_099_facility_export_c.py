@@ -230,6 +230,7 @@ class TestSerializeFieldGroup:
             name="Sozialdaten",
             sort_order=3,
             is_collapsible=True,
+            start_collapsed=True,
         )
 
         result = _serialize_field_group(field_group)
@@ -241,6 +242,7 @@ class TestSerializeFieldGroup:
             "slug": field_group.slug,
             "sort_order": 3,
             "is_collapsible": True,
+            "start_collapsed": True,
         }
 
 

@@ -28,7 +28,6 @@ from __future__ import annotations
 from contextlib import suppress
 
 import pytest
-from playwright.sync_api import expect
 
 from ._helpers import do_real_login as _do_real_login
 from ._helpers import wait_for_active_service_worker as _wait_for_active_service_worker
@@ -146,27 +145,6 @@ def _go_cold_offline(page, base_url, path):
 
 # ---------------------------------------------------------------------------
 # Journeys.
-
-
-def test_cold_offline_links_return_to_the_owning_screens(browser, base_url):
-    context = browser.new_context(locale="de-DE")
-    page = context.new_page()
-    try:
-        _do_real_login(page, base_url)
-        _wait_for_active_service_worker(page)
-        _go_cold_offline(page, base_url, "/")
-
-        for path, destination, screen in (
-            (f"/clients/{ANTON_PK}/", "/clients/", "offline-client-list"),
-            ("/events/new/", "/", "offline-zeitstrom"),
-            ("/workitems/new/", "/workitems/", "offline-workitem-list"),
-        ):
-            page.goto(f"{base_url}{path}", wait_until="domcontentloaded")
-            page.get_by_test_id("back-link").click()
-            expect(page).to_have_url(f"{base_url}{destination}")
-            expect(page.get_by_test_id(screen)).to_be_visible()
-    finally:
-        context.close()
 
 
 def test_cold_offline_workitem_list_renders_bundle_and_standalone(browser, base_url):

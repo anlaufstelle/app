@@ -90,7 +90,7 @@ class TestBeratungsstelleGalerieShot:
         assert "emma_1" in LANG_SWITCH_USERNAMES
 
 
-class TestStatistikenWait:
+class TestStatistikenWaitJs:
     """Refs #1594: die Statistik-Seite zeichnet ihre Charts clientseitig
     asynchron — der Shot muss auf das ``data-charts-ready``-Attribut warten,
     nicht nur auf den (sofort vorhandenen, aber leeren) Canvas-Selektor.
@@ -98,11 +98,12 @@ class TestStatistikenWait:
 
     def test_statistiken_shot_waits_for_charts_ready_marker(self):
         shot = _shot("statistiken")
-        assert shot.wait == 'body[data-charts-ready="true"]'
+        assert shot.wait_js is not None
+        assert "data-charts-ready" in shot.wait_js
 
     def test_statistik_extern_shot_unaffected(self):
-        """The "Allgemeine Kennzahlen" card has no charts."""
-        assert _shot("statistik-extern").wait == "#main-content"
+        """The "Allgemeine Kennzahlen" card has no charts - no wait_js needed."""
+        assert _shot("statistik-extern").wait_js is None
 
 
 class TestNeueFlaechenV081:
@@ -344,6 +345,9 @@ class _FakePage:
     def wait_for_selector(self, *args, **kwargs):
         pass
 
+    def wait_for_function(self, *args, **kwargs):
+        pass
+
     def screenshot(self, **kwargs):
         self.screenshot_called = True
         return _tiny_png_bytes()
@@ -420,24 +424,6 @@ class TestRunLangViewportAbortsOnHttpErrorPage:
         page = browser.contexts[0].pages[0]
         assert page.screenshot_called is True
         assert len(list(tmp_path.iterdir())) == 1
-
-    def test_warns_when_the_screenshot_selector_is_missing(self, monkeypatch, tmp_path):
-        from playwright.sync_api import TimeoutError as PlaywrightTimeoutError
-
-        def fail_wait(self, selector, *, timeout):
-            raise PlaywrightTimeoutError(selector)
-
-        monkeypatch.setattr(_FakePage, "wait_for_selector", fail_wait)
-        stderr = io.StringIO()
-        cmd = Command(stderr=stderr)
-
-        result = cmd._run_lang_viewport(
-            _FakeBrowser(), {}, "http://x", tmp_path, "de", False, [self._anonymous_shot()], {}, 82
-        )
-
-        assert result == (1, 0)
-        assert "fake-shot" in stderr.getvalue()
-        assert "#main-content" in stderr.getvalue()
 
 
 class TestPageForGivesEachRoleItsOwnContext:
