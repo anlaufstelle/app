@@ -10,6 +10,8 @@ import re
 import pytest
 from playwright.sync_api import expect
 
+from ._helpers import django_shell
+
 pytestmark = pytest.mark.e2e
 
 
@@ -171,6 +173,25 @@ class TestWorkItemInboxFilters:
         assert select.input_value() == "mine_team"
 
 
+@pytest.fixture
+def assignee_without_workitems(e2e_env):
+    assignee_id = django_shell(
+        e2e_env,
+        """
+from uuid import uuid4
+from core.models import User
+
+facility = User.objects.get(username="admin").facility
+assignee = User.objects.create_user(username=f"e2e-reset-{uuid4().hex}", facility=facility, role=User.Role.STAFF)
+print(assignee.pk)
+""",
+    )[-1]
+    try:
+        yield assignee_id
+    finally:
+        django_shell(e2e_env, f"from core.models import User; User.objects.filter(pk={assignee_id!r}).delete()")
+
+
 class TestInboxFilterUrlPersistence:
     """Refs #1611: Der aktive Filter landet in der URL und wird ohne Flash restauriert.
 
@@ -228,16 +249,16 @@ class TestInboxFilterUrlPersistence:
         expect(page.locator("#inbox-content").locator("text=E2E-URL-Hinweis")).to_have_count(0)
         assert page.locator("text=E2E-URL-Aufgabe").count() > 0
 
-    def test_reset_link_clears_persisted_filters(self, authenticated_page, base_url):
+    def test_reset_link_clears_persisted_filters(self, authenticated_page, base_url, assignee_without_workitems):
         """ "Filter zurücksetzen" löscht den persistierten State dauerhaft."""
         page = authenticated_page
         self._create_workitem(page, base_url, "E2E-Reset-Aufgabe", item_type="Aufgabe", priority="Normal")
 
         page.goto(f"{base_url}/workitems/")
         page.wait_for_load_state("domcontentloaded")
-        # Auf eine Priorität ohne Treffer filtern -> filterbewusster Empty-State.
-        page.select_option("#filter-priority", value="urgent")
-        page.wait_for_load_state("domcontentloaded")
+        # Eine eigene Zuweisung ohne Aufgaben bleibt auch nach anderen Tests leer.
+        page.select_option("#filter-assigned-to", value=assignee_without_workitems)
+        expect(page).to_have_url(re.compile(rf"[?&]assigned_to={assignee_without_workitems}\b"))
 
         reset = page.locator("#inbox-content [data-filter-reset]").first
         expect(reset).to_be_visible()
