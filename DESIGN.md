@@ -44,6 +44,7 @@ Schriften und die Abstände der Geschwisterlisten. Es entsteht kein zweites Them
 | Responsive table | components/_list_columns_table.html, _list_column_cell.html, _list_column_controls.html | Shared column context | Same cells on mobile/desktop; mandatory navigation/status/offline controls | Render and batched-query tests |
 | Table selection | components/_list_bulk_toolbar.html, _list_bulk_master.html and _list_bulk_checkbox.html | Existing domain-action matrix | Selection bar shown by CSS `:has(:checked)` in input.css, also without JavaScript; replaces the toolbar from md, sheet on phones; current page only; separate POST preview/confirmation | Role, stale-state, partial-result and keyboard tests |
 | Quick actions | partials/_quick_create_actions.html and _quick_create_pin.html | Existing role-gated links | Desktop direct links; mobile primary action + disclosure; native order select | Pins, focus, storage-failure and role tests |
+| Tally | Zeitstrom tally tiles and value dialog | Central tally eligibility and offline snapshot | One action stretches over the tile; short single choices have separate 44 px targets; mixed values use native controls. Native constraints also guard offline submissions before queueing. | Keyboard, mobile, undo, offline replay and stale options |
 
 ## Filterverhalten
 
