@@ -52,21 +52,6 @@ zusaetzlich ``show_facility_filter`` samt ``all_facilities`` und
         </div>
         {% endif %}
 
-        {% if show_facility_filter %}
-        <div>
-            <label for="filter-critical" class="block text-[12px] font-bold uppercase tracking-wider text-ink-muted mb-1">{% trans "Kritische Events" %}</label>
-            <select id="filter-critical" name="critical" class="min-h-[44px] bg-surface border border-subtle rounded-[10px] px-3 text-[13px] text-ink-soft">
-                <option value="">{% trans "Alle Aktionen" %}</option>
-                <option value="system" {% if filter_critical == "system" %}selected{% endif %}>{% trans "Nur kritische Events (System)" %}</option>
-                <option value="compliance" {% if filter_critical == "compliance" %}selected{% endif %}>{% trans "Nur kritische Events (Compliance)" %}</option>
-            </select>
-        </div>
-        <label class="inline-flex min-h-[44px] items-center gap-2 text-[13px] text-ink-soft">
-            <input type="checkbox" name="hours" value="24" {% if filter_hours %}checked{% endif %}>
-            {% trans "Letzte 24 Stunden" %}
-        </label>
-        {% endif %}
-
         {# Date from #}
         <div>
             <label for="filter-date-from" class="block text-[12px] font-bold uppercase tracking-wider text-ink-muted mb-1">{% trans "Von" %}</label>

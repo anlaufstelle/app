@@ -123,7 +123,7 @@ def make_definition(kind, params, facility, user):
     if params.get("q", "").strip():
         raise ValidationError(_("Entfernen Sie die Freitextsuche, bevor Sie den Filter speichern."))
     state = _relative_params(resolve_list_filter_state(kind, params, facility, user))
-    filter_keys = {"stage", "age", "status", "field_type", "is_active", "doc_type", "e.doc_type", "e.not"}
+    filter_keys = {"stage", "age", "status", "field_type", "is_active", "doc_type", "e.doc_type"}
     filter_keys.update(
         key
         for key in params
