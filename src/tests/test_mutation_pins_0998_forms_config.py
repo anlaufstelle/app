@@ -62,7 +62,7 @@ def test_empty_model_help_text_follows_rendering_language(facility):
         form = DocumentTypeForm(facility=facility)
         german = str(form.fields["icon"].help_text)
     with override("en"):
-        expected = "Stored for packages and exports. The app currently treats this as metadata only."
+        expected = _("Technischer Icon-Name, zum Beispiel users, heart oder file-text. Leer verwendet den Standard.")
         assert expected != german
         assert str(form.fields["icon"].help_text) == expected
         assert escape(expected) in form["icon"].as_field_group()

@@ -7,6 +7,8 @@ Sortiert nach Onboarding-Reihenfolge: Erstkonfiguration → Tägliche Arbeit →
 
 Mit geladenem JavaScript gilt die App-Sprache: Deutsch `TT.MM.JJJJ`, Englisch `YYYY-MM-DD`; Uhrzeiten haben 24 Stunden (`HH:MM`, bei Sekundengenauigkeit auch `:SS`). Ein ungültiger Kalendertag oder ein Wert außerhalb der Feldgrenzen muss vor dem Speichern korrigiert werden. Ohne JavaScript verwendet das native Feld die Browseranzeige.
 
+Der Knopf neben dem Feld öffnet die Browser-Auswahl für Datum oder Uhrzeit.
+
 ### Inhaltsverzeichnis
 
 **A. Erste Schritte & Konfiguration**
@@ -190,7 +192,7 @@ In der rechten Seitenspalte steht die Team-Fokusbox **„Team-Aufgaben mit Handl
 
 #### Wo finde ich die Kontakte-Liste, und was kann sie nicht?
 
-**Ereignisse** steht direkt unter **Zeitstrom** in der Seitenleiste, mobil unter **Mehr → Ereignisse** (`/events/`). Die Kontaktzahl im Zeitstrom übernimmt Tag, Dokumentationstyp und Schicht und öffnet die Liste ohne Strichlisten-Einträge; die Zahl „gezählt“ öffnet die Strichlisten-Kontakte im Live-Fenster. Ab Assistenz können Sie über mehrere Tage filtern und auch Erfassungen anderer Mitarbeitender sehen; Sichtbarkeit und Sensibilitätsgrenze entsprechen dem Zeitstrom, Fallfilter und Fallanzeige beginnen erst ab Fachkraft.
+**Kontakte** steht direkt unter **Zeitstrom** in der Seitenleiste, mobil unter **Mehr → Kontakte** (`/events/`). Die Kontaktzahl im Zeitstrom übernimmt Tag, Dokumentationstyp und Schicht und öffnet die Liste ohne Strichlisten-Einträge; die Zahl „gezählt“ öffnet die Strichlisten-Kontakte im Live-Fenster. Ab Assistenz können Sie über mehrere Tage filtern und auch Erfassungen anderer Mitarbeitender sehen; Sichtbarkeit und Sensibilitätsgrenze entsprechen dem Zeitstrom, Fallfilter und Fallanzeige beginnen erst ab Fachkraft.
 
 Die Liste durchsucht nur **Pseudonym und Ereignis-Suchtext** ab zwei Zeichen, keine verschlüsselten oder wirksam erhöht/hoch eingestuften Feldwerte, Falltitel oder Dateiinhalte. Personen und Fälle werden ausgewählt, ohne Autocomplete-Suche oder Suchvorschläge. Die Zeilen lassen sich für rollenberechtigte Feldwerte aufklappen; **Zum Eintrag** öffnet die Detailseite. Suche, **Heute | Woche | Monat | Zeitraum** und **Filter** stehen in einer Zeile; Änderungen wirken sofort, ohne JavaScript über **Filtern**. Chips entfernen einzelne Filter, **Erfassungsweg** trennt Strichliste und andere Kontakte. Trefferzahl und Tagesköpfe nennen die vollständigen gefilterten Zahlen, auch über Seitengrenzen hinweg. Export und Massenaktionen fehlen; Listen- und Filteraufrufe erzeugen keinen Audit-Eintrag. Filter bleiben in der Adresse, beim Seitenwechsel und über Zurück/Vorwärts erhalten. Anleitung: [User-Guide „Kontakte-Liste“](user-guide.md#kontakte-liste).
 

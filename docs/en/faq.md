@@ -8,6 +8,8 @@ and revocation check addendum and the statistics guidance. Other topics remain i
 
 With JavaScript loaded, fields follow the application language: German `DD.MM.YYYY`, English `YYYY-MM-DD`; times use the 24-hour clock (`HH:MM`, also `:SS` where second precision is supported). Correct invalid calendar dates and values outside the field bounds before saving. Without JavaScript, the native field uses the browser display.
 
+Use the button next to the field to open the browser’s date or time picker.
+
 ## Timeline and shift selection
 
 Date, the **Shift** select and **Feed | Handover** share one header. Choose **All day** or a configured shift with times; night shifts show `(+1)` after the end time. The shift matching the current time is selected when opening the page. On a phone, tap date/shift to open the selection sheet; **Esc** closes it and returns focus.
@@ -20,7 +22,7 @@ Tap a **tally tile** to count: **+1** saves directly, **+ …** opens the requir
 
 ### Where is the list, and what can it not do?
 
-Select **Events** directly below **Timeline** in the sidebar, or **More → Events** on mobile (`/events/`). The contact figure in the Timeline carries over day, documentation type and shift and excludes tally entries; the counted figure opens tally contacts in the live window. From Assistant upwards, the list supports periods across multiple days and other team members’ entries, with the same facility scope and sensitivity limits as the Timeline. Case selection and display require Social worker or higher.
+Select **Contacts** directly below **Timeline** in the sidebar, or **More → Contacts** on mobile (`/events/`). The contact figure in the Timeline carries over day, documentation type and shift and excludes tally entries; the counted figure opens tally contacts in the live window. From Assistant upwards, the list supports periods across multiple days and other team members’ entries, with the same facility scope and sensitivity limits as the Timeline. Case selection and display require Social worker or higher.
 
 Search covers only **pseudonym and event search text**, from two characters onwards. Encrypted or effectively elevated/high field values, case titles and file contents are excluded. Person and case filters use selection fields without autocomplete or search suggestions. Expand rows to see permitted field values; **Go to entry** opens the detail page. Search, **Today | Week | Month | Period** and **Filters** share one row; changes apply immediately, or through **Filter** without JavaScript. Chips remove individual filters, and **Entry channel** separates tallies from other contacts. The result count and day headings show full filtered totals, even across page boundaries. The list offers no export or bulk actions. List and filter requests create no audit entry. Filters stay in the address across pagination and Back/Forward. See the [Contacts list user guide](user-guide.md#contacts-list) and its [permissions table](user-guide.md#who-can-do-what).
 
@@ -96,5 +98,5 @@ Decision aid: [User Guide § 7 “The Three Tabs at a Glance”](https://github.
 
 <!-- translation-source: docs/faq.md -->
 <!-- translation-version: v0.99.11 -->
-<!-- translation-date: 2026-11-19 -->
-<!-- source-hash: 8be11178ac3e83bfccc027c15289adf5c44bbebf -->
+<!-- translation-date: 2026-11-13 -->
+<!-- source-hash: 47e389991871b0e5caef9a062e38cd5bd149ed70 -->
