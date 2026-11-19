@@ -30,6 +30,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- **Rückwege für Offline-Formulare** (#1844) — Ohne Netz führt ein Rücklink von der Personenansicht zu Personen, von der Kontakterfassung zum Zeitstrom und vom Aufgabenformular zu Aufgaben.
 - **Mobile Aufgabenfilter einklappen** (#2869) — Auf dem Handy beginnt die Aufgabenliste mit einer kompakten Filterzeile. Sie zeigt aktive Filter und lässt sich aufklappen.
 - **Anzeige, Suche und Filter getrennt steuern** (#2884) — Feldvorlagen bieten getrennte Schalter für Leseanzeige, Suchindex und Feldfilter. Ausgeblendete Lesewerte bleiben in Bearbeitung, Auskunft und Auswertungen erhalten; Rollenrechte, Verschlüsselung und Feldart begrenzen die Nutzung weiterhin.
 - **Suche dauerhaft in der Kopfzeile** (#2866) — Die globale Suche steht auf Desktop und Mobilgeräten neben „Schnell verlassen“ in der feststehenden Kopfzeile. Vorhandene Suchbegriffe in Personen- und Kontaktlisten bleiben als entfernbare Filter sichtbar; die lokale Fallsuche bleibt erhalten.
