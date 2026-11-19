@@ -4,10 +4,6 @@
 {% block title %}{% trans "Aufgabe erstellen (offline)" %} – Anlaufstelle{% endblock %}
 
 {% block content %}
-{% url "core:workitem_inbox" as back_url %}
-{% trans "Aufgaben" as back_label %}
-{% include "components/_back_link.html" with url=back_url label=back_label only %}
-
 {# Refs #1522 (#1499): pk-lose WorkItem-Create-Shell. Der Service Worker  #}
 {# serviert sie offline IN-PLACE an /workitems/new/. Kein PII im Scaffold #}
 {# — offlineWorkItemCreate liest Roster + mitgenommene Personen aus IndexedDB.   #}

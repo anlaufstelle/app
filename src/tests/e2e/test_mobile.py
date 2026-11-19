@@ -384,12 +384,11 @@ class TestMobileClientList:
         page.wait_for_load_state("domcontentloaded")
         _assert_no_horizontal_overflow(page)
 
-    def test_mobile_client_list_search_opens_from_header(self, mobile_page, base_url):
+    def test_mobile_client_list_search_visible(self, mobile_page, base_url):
         page = mobile_page
         page.goto(f"{base_url}/clients/")
         page.wait_for_load_state("domcontentloaded")
 
-        page.get_by_role("button", name="Suche öffnen").click()
         search_input = page.get_by_test_id("global-search-input")
         assert search_input.is_visible(), "Suchfeld sollte auf Mobile sichtbar sein"
 
@@ -421,14 +420,13 @@ class TestMobileInbox:
         page.wait_for_load_state("domcontentloaded")
         _assert_no_horizontal_overflow(page)
 
-    def test_mobile_inbox_filters_are_visible_when_expanded(self, mobile_page, base_url):
+    def test_mobile_inbox_filters_visible(self, mobile_page, base_url):
         page = mobile_page
         page.goto(f"{base_url}/workitems/")
         page.wait_for_load_state("domcontentloaded")
 
-        page.get_by_test_id("workitem-filter-toggle").click()
-        expect(page.locator("#filter-item-type")).to_be_visible()
-        expect(page.locator("#filter-priority")).to_be_visible()
+        assert page.locator("#filter-item-type").is_visible(), "Typ-Filter sichtbar"
+        assert page.locator("#filter-priority").is_visible(), "Priorität-Filter sichtbar"
 
 
 class TestMobileEventCreate:

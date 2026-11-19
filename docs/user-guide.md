@@ -161,15 +161,11 @@ Zum Weiterarbeiten klicken Sie auf **Fortfahren** oder drücken `Enter` bzw. die
 
 Bei geladenem JavaScript folgen Datumsfelder der gewählten App-Sprache: Deutsch `TT.MM.JJJJ`, Englisch `YYYY-MM-DD`. Uhrzeiten werden im 24-Stunden-Format `HH:MM` eingegeben; Felder mit Sekundengenauigkeit erlauben zusätzlich `:SS`. Das gilt auch für vorbereitete Offline-Formulare. Ohne JavaScript bleiben native Browserfelder erhalten; deren Anzeige richtet sich nach dem Browser.
 
-Über den Knopf am Feld öffnen Sie den Kalender oder die Uhrzeitauswahl des Browsers. Der gewählte Wert erscheint im Format der App-Sprache. Je nach Browser steht die Uhrzeitauswahl direkt unter dem Feld zur Verfügung.
-
 Ungültige Kalendertage (zum Beispiel `30.02.2026`) und Werte außerhalb der erlaubten Grenzen verhindern das Absenden. Korrigieren Sie den Wert im angezeigten Format. Die Auswahl zur doppelten Stunde bei der Zeitumstellung bleibt erhalten.
 
 ## 2. Startseite – Zeitstrom
 
 Nach dem Login landen Sie auf dem **Zeitstrom** (`/`) — einem chronologischen Tagesfeed, der Kontakte, Systemaktivitäten, Aufgaben und Hausverbote in einer einheitlichen Ansicht zusammenführt.
-
-Auf dem Handy steht der Titel der Hauptliste neben **Verlassen**. Auf Seiten mit Rücklink finden Sie dort den Rückweg. Die Lupe öffnet das Suchfeld. Mit **Esc** schließen Sie es und kehren zum Suchknopf zurück.
 
 Screenshots: [Zeitstrom am Desktop](screenshots/zeitstrom.webp) · [Zeitstrom mobil](screenshots/zeitstrom-mobil.webp).
 
@@ -296,7 +292,7 @@ Die **Kontakte-Liste** (`/events/`) ist die Arbeitsliste für Kontakte über meh
 
 Screenshots der Kontakte-Liste: [Desktop](screenshots/kontakte.webp) · [Mobil](screenshots/kontakte-mobil.webp).
 
-**Öffnen:** Wählen Sie **Ereignisse** direkt unter **Zeitstrom** in der Seitenleiste, mobil **Mehr → Ereignisse**. Nur auf `/events/` ist dieser Eintrag aktiv; Kontakt-Detailseiten bleiben dem Zeitstrom zugeordnet. Auch die Kontaktzahl in der Kennzahlenzeile des Zeitstroms führt zur Liste: Sie übernimmt den ausgewählten Tag, Dokumentationstyp und die Schicht und zeigt Kontakte **ohne Strichliste**. Die benachbarte Zahl **gezählt (Strichliste)** öffnet die Strichlisten-Kontakte im Live-Fenster.
+**Öffnen:** Wählen Sie **Kontakte** direkt unter **Zeitstrom** in der Seitenleiste, mobil **Mehr → Kontakte**. Nur auf `/events/` ist dieser Eintrag aktiv; Kontakt-Detailseiten bleiben dem Zeitstrom zugeordnet. Auch die Kontaktzahl in der Kennzahlenzeile des Zeitstroms führt zur Liste: Sie übernimmt den ausgewählten Tag, Dokumentationstyp und die Schicht und zeigt Kontakte **ohne Strichliste**. Die benachbarte Zahl **gezählt (Strichliste)** öffnet die Strichlisten-Kontakte im Live-Fenster.
 
 **Filter kombinieren:** Die Leiste am oberen Rand der Liste (siehe [Aufbau der Listen](#aufbau-der-listen)) zeigt links die Zeitraum-Schnellwahl **Heute | Woche | Monat | Zeitraum** und den Knopf **Filter**. Der Knopf öffnet das Filter-Panel (bei breitem Fenster unter dem Knopf, sonst als Blatt am unteren Rand) und nennt in Klammern die Zahl der aktiven Filter. Solange Filter aktiv sind, steht unter der Leiste je Filter ein Chip; **×** am Chip entfernt genau diesen Filter, **Alle zurücksetzen** öffnet die ungefilterte Liste. Änderungen wirken sofort. Nach Wahl eines Typs erscheinen im Panel dessen zulässige Feldfilter. Beim Öffnen springt der Fokus auf das erste Feld, **Esc** schließt das Panel und gibt den Fokus an den Knopf zurück. Ohne JavaScript bleibt das Panel aufklappbar und **Filtern** ersetzt das sofortige Filtern.
 

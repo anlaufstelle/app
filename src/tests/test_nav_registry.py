@@ -22,7 +22,6 @@ from itertools import combinations
 import pytest
 from django.urls import reverse
 from django.urls.resolvers import URLResolver
-from django.utils.translation import override
 
 from core import nav
 from core.models.user import User
@@ -291,12 +290,6 @@ def test_contacts_has_its_own_family_and_navigation_entries():
 def test_contacts_visibility_matches_assistant_gate(role):
     user = User(role=role)
     assert nav.is_visible(nav.CONTACTS, user) == (role in {"assistant", "staff", "lead", "facility_admin"})
-
-
-@pytest.mark.parametrize(("language", "label"), [("de", "Ereignisse"), ("en", "Events")])
-def test_events_navigation_label_follows_the_interface_language(language, label):
-    with override(language):
-        assert str(nav.CONTACTS.label) == label
 
 
 @pytest.mark.django_db

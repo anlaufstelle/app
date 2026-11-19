@@ -15173,6 +15173,10 @@ msgstr[1] "%(count)s results"
 msgid "D, j. M"
 msgstr "D, M j"
 
+#: src/core/views/help.py:62
+msgid "„Kontakte“ steht direkt unter „Zeitstrom“ in der Seitenleiste, mobil unter „Mehr → Kontakte“. Die Kontaktzahl in der Kennzahlenzeile übernimmt Tag, Dokumentationstyp und Schicht und öffnet die Liste ohne Strichlisten-Einträge."
+msgstr "\"Contacts\" is directly below \"Timeline\" in the sidebar, or \"More → Contacts\" on mobile. The contact figure in the key figures row carries over day, document type and shift and opens the list without tally entries."
+
 #: src/core/views/help.py:84
 msgid "Zeilen lassen sich für rollenberechtigte Feldwerte aufklappen; „Zum Eintrag“ öffnet die Detailansicht. Die Liste bietet keinen Export und keine Massenaktionen."
 msgstr "Expand rows to see field values permitted for your role; \"Go to entry\" opens the detail view. The list offers no export or bulk actions."
@@ -16165,19 +16169,3 @@ msgstr "With a matching contact"
 
 msgid "Ohne sichtbaren passenden Kontakt"
 msgstr "Without a visible matching contact"
-
-#: src/core/views/help.py:62
-msgid "„Ereignisse“ steht direkt unter „Zeitstrom“ in der Seitenleiste, mobil unter „Mehr → Ereignisse“. Die Kontaktzahl in der Kennzahlenzeile übernimmt Tag, Dokumentationstyp und Schicht und öffnet die Liste ohne Strichlisten-Einträge."
-msgstr "\"Events\" is directly below \"Timeline\" in the sidebar, or \"More → Events\" on mobile. The contact figure in the key figures row carries over day, document type and shift and opens the list without tally entries."
-
-msgid "Suche öffnen"
-msgstr "Open search"
-
-msgid "Kalender öffnen"
-msgstr "Open calendar"
-
-msgid "Uhrzeit auswählen"
-msgstr "Choose a time"
-
-msgid "Datum und Uhrzeit auswählen"
-msgstr "Choose date and time"

@@ -5,8 +5,8 @@
 
 {% block content %}
 {# PageHeader (Design: als-screens.jsx WorkitemsScreen) #}
-<div data-mobile-heading-wrapper class="flex items-center justify-between mb-6">
-    <h1 data-mobile-heading class="text-[22px] font-bold text-ink">{% trans "Aufgaben" %}</h1>
+<div class="flex items-center justify-between mb-6">
+    <h1 class="text-[22px] font-bold text-ink">{% trans "Aufgaben" %}</h1>
     {# Refs #1735: Die Inbox ist assistant+, das Anlegen staff+ — ohne Guard lief der Button für die Assistenz ins 403 (vgl. zeitstrom/index.html, wo dieselben Buttons korrekt gegated sind). #}
     {% if user.is_staff_or_above %}
     <div class="hidden md:block">
@@ -28,20 +28,7 @@ laufen soll — beseitigt den ungefiltert→gefiltert-Flash. Zusammen mit
 der URL (reload-/teilbar), ohne die History bei jedem Filterwechsel
 vollzuschreiben.
 {% endcomment %}
-<div x-data="workitemInboxFilters" @change="updateSummary">
-<button type="button" x-cloak @click="toggle" :aria-expanded="ariaExpanded"
-        aria-controls="workitem-filter-panel" data-testid="workitem-filter-toggle"
-        class="group md:hidden flex w-full min-h-[44px] items-center justify-between gap-2 mb-3 px-3 py-1.5 text-left text-[13px] font-semibold text-ink rounded-[10px] border border-subtle bg-surface cursor-pointer hover:bg-canvas focus-visible:outline-2 focus-visible:outline-accent active:bg-canvas">
-    <span class="flex min-w-0 gap-2">
-        <span class="shrink-0">{% trans "Filter" %}</span>
-        <span class="truncate font-normal text-ink-muted" x-text="summary"></span>
-    </span>
-    <svg aria-hidden="true" class="w-4 h-4 shrink-0 group-aria-expanded:rotate-180" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="m6 9 6 6 6-6"/>
-    </svg>
-</button>
-<div id="workitem-filter-panel" :class="panelClass"
-     class="flex flex-wrap gap-3 mb-5 px-4 py-3 bg-surface rounded-[10px] border border-subtle" data-filter-persist data-filter-persist-url>
+<div class="flex flex-wrap gap-3 mb-5 px-4 py-3 bg-surface rounded-[10px] border border-subtle" data-filter-persist data-filter-persist-url>
     <div>
         <label for="filter-item-type" class="block text-[12px] font-bold uppercase tracking-wider text-ink-muted mb-1">{% trans "Typ" %}</label>
         <select id="filter-item-type" name="item_type"
@@ -79,7 +66,7 @@ vollzuschreiben.
     </div>
     <div>
         <label for="filter-assigned-to" class="block text-[12px] font-bold uppercase tracking-wider text-ink-muted mb-1">{% trans "Zugewiesen an" %}</label>
-        <select id="filter-assigned-to" name="assigned_to" data-filter-default="{{ default_assigned_scope }}"
+        <select id="filter-assigned-to" name="assigned_to"
             class="block w-full min-h-[44px] md:min-h-0 bg-surface border border-subtle rounded-[10px] text-[13px] text-ink-soft px-2.5 py-1.5"
             hx-get="{% url 'core:workitem_inbox' %}"
             hx-target="#inbox-content"
@@ -150,7 +137,6 @@ vollzuschreiben.
         </select>
     </div>
     {% include "components/_htmx_spinner.html" with spinner_id="workitem-filters-spinner" position_class="self-center" %}
-</div>
 </div>
 
 {# Bulk-Edit (Refs #267): Alpine-State für Auswahl und Aktions-Forms #}

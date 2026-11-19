@@ -22,7 +22,7 @@
 {# One header row for both modes: title, date, shift, Feed/Übergabe, actions. #}
 {% with chevron_class="p-1.5 min-h-[44px] min-w-[44px] flex items-center justify-center bg-surface border border-subtle rounded-[10px] text-ink-muted hover:text-ink" %}
 <div id="zeitstrom-head" data-testid="zeitstrom-head" class="mb-4 flex flex-wrap items-center gap-x-4 gap-y-3">
-    <h1 data-mobile-heading class="text-[22px] font-bold text-ink">{% trans "Zeitstrom" %}</h1>
+    <h1 class="text-[22px] font-bold text-ink">{% trans "Zeitstrom" %}</h1>
 
     {# Mobile: date and shift are one tap target that opens the sheet below. #}
     {# Keep the returned sheet focus through the feed swap (#2655). #}
