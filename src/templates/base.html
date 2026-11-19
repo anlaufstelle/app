@@ -50,7 +50,6 @@
     Dokumentenordnung. Refs #669, #911 (Subpackage-Split nach Feature).
     {% endcomment %}
     <script src="{% static 'js/alpine/base-layout.js' %}" defer></script>
-    <script src="{% static 'js/mobile-page-header.js' %}" defer></script>
     <script src="{% static 'js/quick-create.js' %}" defer></script>
     <script src="{% static 'js/alpine/widgets.js' %}" defer></script>
     <script src="{% static 'js/alpine/auth.js' %}" defer></script>
@@ -113,14 +112,8 @@
                 <span class="hidden md:inline">{% trans "Schnell verlassen" %}</span>
             </button>
             </div>
-            <div id="mobile-page-orientation" class="hidden min-w-0 flex-1"></div>
             {% if session_fully_authenticated and user.is_assistant_or_above %}
-            {% block header_search_region %}
-            <button type="button" hidden data-mobile-search-trigger aria-expanded="false" aria-controls="application-header-search"
-                    class="mobile-header-search-trigger btn-secondary" aria-label="{% trans 'Suche öffnen' %}">
-                <svg aria-hidden="true" class="size-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg>
-            </button>
-            <div id="application-header-search" class="flex-1 min-w-0" data-testid="header-search">
+            <div class="flex-1 min-w-0" data-testid="header-search">
                 {% if request.resolver_match.url_name == 'search' %}
                     {% include "partials/_search_field.html" with variant="page" %}
                 {% else %}
@@ -128,7 +121,6 @@
                     {% block header_search %}{% include "partials/_search_field.html" with variant="header" %}{% endblock %}
                 {% endif %}
             </div>
-            {% endblock %}
             {% endif %}
         </div>
         {# Offline-Banner und Sync-Indikator. Refs #1495: nimmt Platz im #}
@@ -263,7 +255,7 @@
         <div hidden role="alert" data-demo-offline-error class="bg-red-100 border border-red-300 text-red-900 p-4">{{ demo_offline_bootstrap_error }}</div>
         {% endif %}
         {% endif %}
-        <div class="max-w-[1140px] mx-auto px-4 pt-5 pb-5 md:px-8 md:pt-7 md:pb-7" data-page-content>
+        <div class="max-w-[1140px] mx-auto px-4 pt-5 pb-5 md:px-8 md:pt-7 md:pb-7">
             {# Refs #811 (C-44): stabile Live-Region — siehe CONTRIBUTING.md "Templates und Frontend". #}
             <div id="flash-messages" role="status" aria-live="polite" aria-atomic="true">
             {% block messages %}

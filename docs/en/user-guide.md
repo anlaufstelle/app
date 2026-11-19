@@ -163,15 +163,11 @@ To continue, click **Continue** or press `Enter` or the space bar. The cursor th
 
 When JavaScript is loaded, date fields follow the selected application language: German `DD.MM.YYYY`, English `YYYY-MM-DD`. Enter times in 24-hour `HH:MM` format; fields with second precision also allow `:SS`. This also applies to prepared offline forms. Without JavaScript, native browser fields remain; their display follows the browser language.
 
-Use the button by the field to open your browser’s date or time picker. The chosen value appears in the app’s format. Some browsers display the time control below the field.
-
 Invalid calendar dates (such as `2026-02-30`) and values outside the permitted bounds prevent submission. Correct the value using the displayed format. The repeated-hour choice during the daylight-saving transition remains available.
 
 ## 2. Home — Timeline
 
 After signing in, you land on the **Timeline** (`/`) -- a chronological daily feed that unifies contacts, system activities, tasks, and entry bans in a single view.
-
-On a phone, the main list title sits next to the exit button. On pages with a back link, the link appears in that spot. Use the search button to open the search field. Press **Esc** to close it and return to the button.
 
 Screenshots: [Timeline on desktop](../screenshots/zeitstrom-en.webp) · [Timeline on mobile](../screenshots/zeitstrom-mobil-en.webp).
 
@@ -298,7 +294,7 @@ The **Contacts list** (`/events/`) is a working list spanning multiple days, for
 
 Contacts list screenshots: [Desktop](../screenshots/kontakte-en.webp) · [Mobile](../screenshots/kontakte-mobil-en.webp).
 
-**Open it:** Select **Events** directly below **Timeline** in the sidebar, or **More → Events** on mobile. This entry is active only on `/events/`; contact detail pages remain assigned to the Timeline. The contact figure in the Timeline key figures row also opens the list, carrying over the selected day, documentation type and shift and showing contacts **without tally**. The neighbouring **Counted (tally)** figure opens tally contacts in the live window.
+**Open it:** Select **Contacts** directly below **Timeline** in the sidebar, or **More → Contacts** on mobile. This entry is active only on `/events/`; contact detail pages remain assigned to the Timeline. The contact figure in the Timeline key figures row also opens the list, carrying over the selected day, documentation type and shift and showing contacts **without tally**. The neighbouring **Counted (tally)** figure opens tally contacts in the live window.
 
 **Combine filters:** The toolbar at the top of the list (see [How the lists are laid out](#how-the-lists-are-laid-out)) shows the period quick selection **Today | Week | Month | Period** and the **Filters** button on the left. The button opens the filter panel (below the button in a wide window, otherwise as a sheet at the bottom edge) and shows the number of active filters in brackets. While filters are active, each one appears below the toolbar as a chip; **×** on a chip removes exactly that filter, and **Reset all** opens the unfiltered list. Changes apply immediately. Selecting a type adds its permitted field filters to the panel. When the panel opens, focus moves to its first field; **Esc** closes it and returns focus to the button. Without JavaScript the panel can still be expanded and **Filter** replaces immediate filtering.
 
@@ -585,9 +581,7 @@ Each person has a **contact stage**:
 
 Use header search to find people by pseudonym; on the **People list** (`/clients/`) it filters the list directly as you type. The toolbar above the list also offers **contact stage**, **age group** and the **filter panel**: choose a person type and its permitted field conditions. When only one person type is offered, the selector is omitted. The [Contacts list](#contacts-list) rules apply; people without the matching type satisfy neither **No** nor **Not filled in**. The explanation of the contact stages is a line below the table.
 
-The **Contact entry** block combines a type, field conditions and a period. The period also works on its own. **Without a visible matching contact** finds people without a directly assigned contact visible to your role that meets every condition, including people with no visible contact.
-
-**Only with an active facility ban** is offered when an active ban type exists and uses the banner rule. The People filter and row markers show the safety status even without permission to read the ban type; its contents and reason remain protected. Read permissions for contact conditions and business details remain unchanged.
+The **Contact entry** block adds a contact type, field conditions and a period. At least one visible contact directly assigned to that person must satisfy every condition together. **Only with an active facility ban** is offered when an active ban type exists and uses the banner rule. The People filter and row markers show the safety status even without permission to read the ban type; its contents and reason remain protected. Read permissions for contact conditions and business details remain unchanged.
 
 Valid own field conditions or a used contact block produce `LIST_FIELD_FILTER` once per normalized filter state in the session, without values or person identifiers. Type selection alone, stage, age, the ban shortcut alone and discarded conditions do not produce this entry. The search term is not part of this filter state: typing in the search field does not produce an entry per keystroke. The search term is not stored automatically; its chip removes it. [Saved filters and columns](#2b-personal-list-views) are available here too.
 
@@ -1107,7 +1101,7 @@ A case is a **bracket** around thematically related contacts. Case management is
 
 In the **filter panel**, choose a visible active **case type**, then its field conditions. If only one case type is offered, the type selector is omitted. The same field kinds, AND/OR rules, ranges and empty values apply as in the [Contacts list](#contacts-list). A case without that type never satisfies a field condition, including **No** or **Not filled in**. Search and status apply as additional conditions; changing the type clears its field conditions.
 
-In the **Contact entry** block, choose a type, its field conditions or a period. The type and period work independently. **Without a visible matching contact** finds cases with no live contact you can see that meets every condition. Conditions on the case itself also apply. Active conditions appear as removable chips above the list.
+In the **Contact entry** block, additionally choose a contact type, its field conditions and optionally a period. The type alone is sufficient. A case appears only if at least one of its live contacts visible to your role satisfies every contact condition, including the period, at once. Two contacts each satisfying only part of the conditions are insufficient. The case's own conditions also apply. Active conditions appear as removable chips above the list; contact-field chips carry the **Contact entry** source label to distinguish them from own fields with the same name.
 
 **Audit:** Valid case field conditions or a used contact block generate one audit entry per normalized filter state in your session, containing list, type, field slugs and result count, without filter values or record IDs. Type selection alone, discarded parameters, page changes and repeating the same state generate no new entry. The search term is not part of the filter state; typing in the search field does not generate an entry per keystroke. Contact field filters alone do not produce this entry. Delivered dynamic person/case columns have a separate aggregate audit. Conditions remain in the shareable address; personal storage requires explicitly choosing [Save filter](#2b-personal-list-views).
 
@@ -1323,5 +1317,5 @@ Phone, email, date and address patterns are detected heuristically and locally o
 
 <!-- translation-source: docs/user-guide.md -->
 <!-- translation-version: v0.99.11 -->
-<!-- source-hash: 5521342fd628b4a3ed246f3aa3f3d20cc20851d6 -->
-<!-- translation-date: 2026-11-19 -->
+<!-- source-hash: db5ba97af5ebc04531c35ee981712b3e5c783061 -->
+<!-- translation-date: 2026-11-18 -->

@@ -700,14 +700,6 @@ def has_active_hold(facility, target_type, target_id):
     )
 
 
-def event_has_active_hold(event: Event, *, client_id, case_id) -> bool:
-    return any(
-        has_active_hold(event.facility_id, target_type, target_id)
-        for target_type, target_id in (("Event", event.pk), ("Client", client_id), ("Case", case_id))
-        if target_id is not None
-    )
-
-
 def _active_hold_ids(queryset, target_type):
     """Das Aktiv-Praedikat — die EINE Stelle, an der es steht.
 

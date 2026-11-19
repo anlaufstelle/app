@@ -1,105 +1,15 @@
 """Saved selections survive list updates without changing domain filter state."""
 
 import re
-from urllib.parse import parse_qs, urlencode, urlsplit
+from urllib.parse import parse_qs, urlsplit
 
 import pytest
 from django.urls import reverse
 
-from core.models import DocumentType, DocumentTypeField, FieldTemplate, SavedListFilter
+from core.models import DocumentType, DocumentTypeField, FieldTemplate
 from core.services.saved_list_filters import make_definition, mutate_saved_filter
 
 pytestmark = pytest.mark.django_db
-
-
-@pytest.mark.parametrize("kind,prefix,type_key", [("events", "f.", "doc_type"), ("clients", "e.f.", "e.doc_type")])
-def test_saving_rejects_excluded_option_removed_after_preview(client, facility, staff_user, kind, prefix, type_key):
-    document_type = DocumentType.objects.create(facility=facility, name="Filtertyp", entity_type="event")
-    field = FieldTemplate.objects.create(
-        facility=facility,
-        name="Bereich",
-        field_type="select",
-        options_json=[{"slug": "a", "label": "A"}, {"slug": "b", "label": "B"}],
-    )
-    DocumentTypeField.objects.create(document_type=document_type, field_template=field)
-    params = {type_key: str(document_type.pk), prefix + "bereich.not": ["b", "a", "b", ""]}
-    url = reverse("core:saved_filter_create", kwargs={"list_kind": kind}) + "?" + urlencode(params, doseq=True)
-    client.force_login(staff_user)
-    preview = client.get(url)
-    assert preview.status_code == 200 and preview.context["valid"]
-    assert preview.context["definition"]["fields"][0]["conditions"] == {".not": ["a", "b"]}
-    field.options_json = [{"slug": "a", "label": "A"}]
-    field.save()
-
-    response = client.post(url, {"operation": "create", "name": "Ohne A und B"})
-
-    assert response.status_code == 400
-    assert not response.context["valid"]
-    assert not SavedListFilter.objects.exists()
-
-
-@pytest.mark.parametrize(
-    "kind,entity,prefix,type_key",
-    [
-        ("events", "event", "f.", "doc_type"),
-        ("clients", "client", "f.", "doc_type"),
-        ("cases", "case", "f.", "doc_type"),
-        ("clients", "event", "e.f.", "e.doc_type"),
-        ("cases", "event", "e.f.", "e.doc_type"),
-    ],
-)
-def test_saving_rejects_field_condition_removed_after_preview(
-    client, facility, staff_user, kind, entity, prefix, type_key
-):
-    document_type = DocumentType.objects.create(facility=facility, name="Filtertyp", entity_type=entity)
-    field = FieldTemplate.objects.create(
-        facility=facility, name="Freigabe", field_type="select", options_json=[{"slug": "a", "label": "A"}]
-    )
-    DocumentTypeField.objects.create(document_type=document_type, field_template=field)
-    params = {type_key: str(document_type.pk), prefix + "freigabe": ["a", ""]}
-    url = reverse("core:saved_filter_create", kwargs={"list_kind": kind}) + "?" + urlencode(params, doseq=True)
-    client.force_login(staff_user)
-    preview = client.get(url)
-    assert preview.status_code == 200 and preview.context["valid"]
-    assert preview.context["definition"]["fields"][0]["conditions"] == {"": ["a"]}
-    field.is_filterable = False
-    field.save()
-
-    response = client.post(url, {"operation": "create", "name": "Mit Freigabe"})
-
-    assert response.status_code == 400
-    assert not response.context["valid"]
-    assert not SavedListFilter.objects.exists()
-
-
-@pytest.mark.parametrize("kind,entity", [("clients", "client"), ("cases", "case")])
-def test_saving_ignores_hidden_sole_document_type_marker(facility, staff_user, kind, entity):
-    document_type = DocumentType.objects.create(facility=facility, name="Filtertyp", entity_type=entity)
-    identifier = str(document_type.pk)
-
-    definition = make_definition(kind, {"doc_type": identifier, "f.doc_type_origin": identifier}, facility, staff_user)
-
-    assert definition == {"version": 1, "params": {}, "fields": []}
-
-
-@pytest.mark.parametrize("kind,entity", [("events", "event"), ("clients", "client"), ("cases", "case")])
-def test_saving_rejects_document_type_removed_after_preview(client, facility, staff_user, kind, entity):
-    document_type = DocumentType.objects.create(facility=facility, name="Filtertyp", entity_type=entity)
-    DocumentType.objects.create(facility=facility, name="Anderer Typ", entity_type=entity)
-    identifier = str(document_type.pk)
-    params = {"doc_type": identifier, "f.doc_type_origin": identifier}
-    url = reverse("core:saved_filter_create", kwargs={"list_kind": kind}) + "?" + urlencode(params)
-    client.force_login(staff_user)
-    preview = client.get(url)
-    assert preview.status_code == 200 and preview.context["valid"]
-    document_type.is_active = False
-    document_type.save()
-
-    response = client.post(url, {"operation": "create", "name": "Nach Typ"})
-
-    assert response.status_code == 400
-    assert not response.context["valid"]
-    assert not SavedListFilter.objects.exists()
 
 
 @pytest.mark.parametrize("kind", ["events", "clients", "cases"])

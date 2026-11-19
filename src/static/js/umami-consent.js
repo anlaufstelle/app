@@ -24,7 +24,6 @@
   }
 
   function readConsent() {
-    if (document.cookie.split("; ").includes("umami_demo_denied=1")) return DENIED;
     try {
       return window.localStorage.getItem(STORAGE_KEY);
     } catch (e) {
@@ -33,9 +32,6 @@
   }
 
   function storeConsent(value) {
-    var secure = location.protocol === "https:" ? "; Secure" : "";
-    var denied = value === DENIED;
-    document.cookie = "umami_demo_denied=" + (denied ? "1" : "") + "; Path=/; SameSite=Lax; Max-Age=" + (denied ? 31536000 : 0) + secure;
     try {
       window.localStorage.setItem(STORAGE_KEY, value);
     } catch (e) {
@@ -63,26 +59,12 @@
     injectScript(banner.getAttribute("data-umami-recorder-src"), websiteId);
   }
 
-  function reserveBannerHeight() {
-    var height = banner.classList.contains("hidden") ? 0 : banner.getBoundingClientRect().height;
-    document.documentElement.style.setProperty("--umami-consent-height", height + "px");
-  }
-
-  // Keep the undo action above the banner, including wrapped text after zoom.
-  if (window.ResizeObserver) {
-    new ResizeObserver(reserveBannerHeight).observe(banner);
-  } else {
-    window.addEventListener("resize", reserveBannerHeight);
-  }
-
   function hideBanner() {
     banner.classList.add("hidden");
-    reserveBannerHeight();
   }
 
   function showBanner() {
     banner.classList.remove("hidden");
-    reserveBannerHeight();
   }
 
   function accept() {
@@ -111,7 +93,6 @@
     loadUmami();
   } else if (current === DENIED) {
     // Bereits abgelehnt: nichts laden, Banner nicht zeigen.
-    if (!document.cookie.split("; ").includes("umami_demo_denied=1")) storeConsent(DENIED);
     hideBanner();
   } else {
     // Noch keine Entscheidung: Banner einblenden, bis geklickt wird.

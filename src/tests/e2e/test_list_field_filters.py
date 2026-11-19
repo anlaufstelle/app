@@ -38,60 +38,6 @@ def add_duration_column(page):
     return key
 
 
-def test_column_catalogue_search_filters_loaded_rows(browser, staff_page, base_url, field_dataset):
-    page = staff_page
-    page.goto(base_url + "/events/")
-    expect(page.get_by_test_id("header-search")).to_be_visible()
-    open_columns(page)
-    expect(page.get_by_test_id("header-search")).to_have_count(0)
-    editor_url = page.url
-    search = page.locator("#column-search")
-    choices = page.locator("[data-catalogue-key]:visible")
-    selected = page.locator("[data-column-key]")
-    initial_selection = selected.all_text_contents()
-    total = choices.count()
-    requests = []
-
-    def record_editor_request(request):
-        if urlsplit(request.url).path == urlsplit(editor_url).path:
-            requests.append(request)
-
-    page.on("request", record_editor_request)
-    search.fill(PREFIX + " Kontakt")
-    assert 0 < choices.count() < total
-    for group in page.locator("[data-catalogue-group]:visible h3").all():
-        expect(group).to_contain_text(PREFIX + " Kontakt")
-    search.fill(PREFIX + " Dauer")
-    assert 0 < choices.count() < total
-    for option in choices.all():
-        expect(option.locator("[data-catalogue-label]")).to_contain_text(PREFIX + " Dauer")
-    search.fill("kein Treffer für diese Messung")
-    expect(page.locator("[data-catalogue-group]:visible")).to_have_count(0)
-    expect(page.get_by_test_id("column-catalogue-status")).to_contain_text("Keine verfügbare Angabe passt")
-    search.press("Enter")
-    search.fill("")
-    expect(choices).to_have_count(total)
-    assert not requests
-    assert selected.all_text_contents() == initial_selection
-    search.fill(PREFIX + " Dauer")
-    key = choices.first.get_attribute("data-catalogue-key")
-    choices.first.get_by_role("button").click()
-    expect(page.locator(f'[data-column-key="{key}"]')).to_have_count(1)
-    expect(search).to_have_value(PREFIX + " Dauer")
-    search.fill("")
-    expect(choices).to_have_count(total - 1)
-
-    fallback = browser.new_context(java_script_enabled=False, storage_state=page.context.storage_state())
-    try:
-        fallback_page = fallback.new_page()
-        fallback_page.goto(editor_url)
-        fallback_page.locator("#column-search").fill(PREFIX + " Kontakt")
-        fallback_page.get_by_role("button", name="Suchen", exact=True).click()
-        assert 0 < fallback_page.locator("[data-catalogue-key]:visible").count() < total
-    finally:
-        fallback.close()
-
-
 def sort_duration(page, direction):
     """Click the header until it reports the direction: ascending, descending, default."""
     column = page.get_by_role("columnheader").filter(has_text=PREFIX + " Dauer")

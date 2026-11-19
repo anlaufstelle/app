@@ -9,7 +9,6 @@ from django.shortcuts import redirect, render
 from django.urls import reverse
 from django.utils.decorators import method_decorator
 from django.utils.translation import gettext as _
-from django.utils.translation import ngettext
 from django.views import View
 
 from core.constants import RATELIMIT_MUTATION
@@ -57,13 +56,11 @@ class ListColumnsView(AssistantOrAboveRequiredMixin, View):
                 },
             )
         query = request.POST.get("search", request.GET.get("q", "")).strip()
-        search = query.casefold()
         groups = {}
         for key, item in catalogue.items():
-            if key in selected:
+            if key in selected or query.casefold() not in (str(item["label"]) + str(item["group"])).casefold():
                 continue
-            matches = search in str(item["label"]).casefold() or search in str(item["group"]).casefold()
-            groups.setdefault(item["group"], []).append({**item, "matches_query": matches})
+            groups.setdefault(item["group"], []).append(item)
         fallback = reverse("core:" + LIST_ROUTES[list_kind])
         back = request.GET.get("back", fallback + "?no_default=1")
         parsed = urlsplit(back)
@@ -77,13 +74,7 @@ class ListColumnsView(AssistantOrAboveRequiredMixin, View):
             "entry_key": entry_key,
             "selected": [catalogue.get(key, {"key": key, "label": _("Nicht verfügbar")}) for key in selected],
             "groups": groups.items(),
-            "visible_groups": {
-                group for group, items in groups.items() if any(item["matches_query"] for item in items)
-            },
-            "available_count": sum(item["matches_query"] for items in groups.values() for item in items),
-            "catalogue_count_formats": [
-                ngettext("%(n)s Angabe verfügbar.", "%(n)s Angaben verfügbar.", count) for count in (1, 2)
-            ],
+            "available_count": sum(len(items) for items in groups.values()),
             "q": query,
             "back_url": back,
             "back_link": {"url": back, "label": _("Zurück zur Liste")},

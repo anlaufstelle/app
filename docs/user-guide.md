@@ -161,15 +161,11 @@ Zum Weiterarbeiten klicken Sie auf **Fortfahren** oder drücken `Enter` bzw. die
 
 Bei geladenem JavaScript folgen Datumsfelder der gewählten App-Sprache: Deutsch `TT.MM.JJJJ`, Englisch `YYYY-MM-DD`. Uhrzeiten werden im 24-Stunden-Format `HH:MM` eingegeben; Felder mit Sekundengenauigkeit erlauben zusätzlich `:SS`. Das gilt auch für vorbereitete Offline-Formulare. Ohne JavaScript bleiben native Browserfelder erhalten; deren Anzeige richtet sich nach dem Browser.
 
-Über den Knopf am Feld öffnen Sie den Kalender oder die Uhrzeitauswahl des Browsers. Der gewählte Wert erscheint im Format der App-Sprache. Je nach Browser steht die Uhrzeitauswahl direkt unter dem Feld zur Verfügung.
-
 Ungültige Kalendertage (zum Beispiel `30.02.2026`) und Werte außerhalb der erlaubten Grenzen verhindern das Absenden. Korrigieren Sie den Wert im angezeigten Format. Die Auswahl zur doppelten Stunde bei der Zeitumstellung bleibt erhalten.
 
 ## 2. Startseite – Zeitstrom
 
 Nach dem Login landen Sie auf dem **Zeitstrom** (`/`) — einem chronologischen Tagesfeed, der Kontakte, Systemaktivitäten, Aufgaben und Hausverbote in einer einheitlichen Ansicht zusammenführt.
-
-Auf dem Handy steht der Titel der Hauptliste neben **Verlassen**. Auf Seiten mit Rücklink finden Sie dort den Rückweg. Die Lupe öffnet das Suchfeld. Mit **Esc** schließen Sie es und kehren zum Suchknopf zurück.
 
 Screenshots: [Zeitstrom am Desktop](screenshots/zeitstrom.webp) · [Zeitstrom mobil](screenshots/zeitstrom-mobil.webp).
 
@@ -296,7 +292,7 @@ Die **Kontakte-Liste** (`/events/`) ist die Arbeitsliste für Kontakte über meh
 
 Screenshots der Kontakte-Liste: [Desktop](screenshots/kontakte.webp) · [Mobil](screenshots/kontakte-mobil.webp).
 
-**Öffnen:** Wählen Sie **Ereignisse** direkt unter **Zeitstrom** in der Seitenleiste, mobil **Mehr → Ereignisse**. Nur auf `/events/` ist dieser Eintrag aktiv; Kontakt-Detailseiten bleiben dem Zeitstrom zugeordnet. Auch die Kontaktzahl in der Kennzahlenzeile des Zeitstroms führt zur Liste: Sie übernimmt den ausgewählten Tag, Dokumentationstyp und die Schicht und zeigt Kontakte **ohne Strichliste**. Die benachbarte Zahl **gezählt (Strichliste)** öffnet die Strichlisten-Kontakte im Live-Fenster.
+**Öffnen:** Wählen Sie **Kontakte** direkt unter **Zeitstrom** in der Seitenleiste, mobil **Mehr → Kontakte**. Nur auf `/events/` ist dieser Eintrag aktiv; Kontakt-Detailseiten bleiben dem Zeitstrom zugeordnet. Auch die Kontaktzahl in der Kennzahlenzeile des Zeitstroms führt zur Liste: Sie übernimmt den ausgewählten Tag, Dokumentationstyp und die Schicht und zeigt Kontakte **ohne Strichliste**. Die benachbarte Zahl **gezählt (Strichliste)** öffnet die Strichlisten-Kontakte im Live-Fenster.
 
 **Filter kombinieren:** Die Leiste am oberen Rand der Liste (siehe [Aufbau der Listen](#aufbau-der-listen)) zeigt links die Zeitraum-Schnellwahl **Heute | Woche | Monat | Zeitraum** und den Knopf **Filter**. Der Knopf öffnet das Filter-Panel (bei breitem Fenster unter dem Knopf, sonst als Blatt am unteren Rand) und nennt in Klammern die Zahl der aktiven Filter. Solange Filter aktiv sind, steht unter der Leiste je Filter ein Chip; **×** am Chip entfernt genau diesen Filter, **Alle zurücksetzen** öffnet die ungefilterte Liste. Änderungen wirken sofort. Nach Wahl eines Typs erscheinen im Panel dessen zulässige Feldfilter. Beim Öffnen springt der Fokus auf das erste Feld, **Esc** schließt das Panel und gibt den Fokus an den Knopf zurück. Ohne JavaScript bleibt das Panel aufklappbar und **Filtern** ersetzt das sofortige Filtern.
 
@@ -583,9 +579,7 @@ Jede Person hat eine **Kontaktstufe**:
 
 Nutzen Sie die Suche in der Kopfzeile, um Personen nach Pseudonym zu finden; auf der **Personenliste** (`/clients/`) filtert sie die Liste direkt während der Eingabe. Die Leiste über der Liste bietet zusätzlich **Kontaktstufe**, **Altersgruppe** und das **Filter-Panel**: Wählen Sie den Personentyp und seine zulässigen Feldbedingungen. Bei nur einem angebotenen Personentyp entfällt die Typauswahl. Es gelten die Regeln der [Kontakte-Liste](#kontakte-liste); Personen ohne passenden Typ erfüllen auch **Nein** und **Nicht ausgefüllt** nicht. Die Erklärung der Kontaktstufen steht als Zeile unter der Tabelle.
 
-Im Block **Kontakt-Eintrag** können Sie einen Typ, Feldbedingungen und einen Zeitraum kombinieren. Der Zeitraum funktioniert auch ohne Typ. **Ohne sichtbaren passenden Kontakt** zeigt Personen, bei denen kein direkt zugeordneter, für Ihre Rolle sichtbarer Kontakt alle Bedingungen erfüllt. Personen ohne einen sichtbaren Kontakt erscheinen ebenfalls.
-
-**Nur mit gültigem Hausverbot** wird angeboten, wenn ein aktiver Hausverbots-Typ besteht, und verwendet die Bannerregel. Personenfilter und Zeilenmarker zeigen den Sicherheitsstatus auch ohne Leserecht für den Hausverbots-Typ; Inhalt und Grund bleiben geschützt. Die Leserechte für Kontaktbedingungen und fachliche Angaben bleiben unverändert.
+Im Block **Kontakt-Eintrag** können Sie einen Kontakt-Typ, Feldbedingungen und einen Zeitraum ergänzen. Mindestens ein direkt dieser Person zugeordneter sichtbarer Kontakt muss alle Bedingungen zugleich erfüllen. **Nur mit gültigem Hausverbot** wird angeboten, wenn ein aktiver Hausverbots-Typ besteht, und verwendet die Bannerregel. Personenfilter und Zeilenmarker zeigen den Sicherheitsstatus auch ohne Leserecht für den Hausverbots-Typ; Inhalt und Grund bleiben geschützt. Die Leserechte für Kontaktbedingungen und fachliche Angaben bleiben unverändert.
 
 Gültige eigene Feldbedingungen oder ein verwendeter Kontaktblock erzeugen `LIST_FIELD_FILTER` einmal je normalisiertem Filterzustand in der Sitzung, ohne Werte oder Personenkennungen. Typwahl allein, Stufe, Alter, Hausverbotsfilter allein und verworfene Bedingungen erzeugen diesen Eintrag nicht. Der Suchbegriff gehört nicht zu diesem Filterzustand: Tippen im Suchfeld erzeugt keinen Eintrag je Tastendruck. Der Suchbegriff wird nicht automatisch gespeichert; sein Chip entfernt ihn. [Gespeicherte Filter und Spalten](#2b-persönliche-listenansichten) stehen auch hier zur Verfügung.
 
@@ -1107,7 +1101,7 @@ Ein Fall ist eine **Klammer** um thematisch zusammengehörige Kontakte. Das Fall
 
 Im **Filter-Panel** wählen Sie einen sichtbaren aktiven **Falltyp** und anschließend dessen Feldbedingungen. Bei nur einem angebotenen Falltyp entfällt die Typauswahl. Es gelten dieselben Feldarten, UND-/ODER-Regeln, Bereiche und Leerwerte wie in der [Kontakte-Liste](#kontakte-liste). Ein Fall ohne diesen Typ erfüllt keine Feldbedingung, auch nicht **Nein** oder **Nicht ausgefüllt**. Suche und Status wirken zusätzlich; ein Typwechsel entfernt die zugehörigen Feldbedingungen.
 
-Im Block **Kontakt-Eintrag** können Sie einen Kontakttyp, dessen Feldbedingungen und einen Zeitraum wählen. Typ und Zeitraum funktionieren auch einzeln. **Ohne sichtbaren passenden Kontakt** zeigt Fälle, bei denen kein sichtbarer, lebender Kontakt alle Bedingungen erfüllt. Die Bedingungen des Falls gelten zusätzlich. Aktive Bedingungen erscheinen als entfernbare Chips.
+Im Block **Kontakt-Eintrag** wählen Sie zusätzlich einen Kontakt-Typ, dessen Feldbedingungen und optional einen Zeitraum. Der Typ allein genügt. Ein Fall erscheint nur, wenn mindestens ein ihm zugeordneter, noch vorhandener und für Ihre Rolle sichtbarer Kontakt alle Kontaktbedingungen einschließlich Zeitraum zugleich erfüllt. Zwei Kontakte, die jeweils nur einen Teil erfüllen, reichen nicht. Die eigenen Fallbedingungen wirken zusätzlich. Aktive Bedingungen stehen als entfernbare Chips an der Liste; Kontakt-Feldchips tragen die Herkunft **Kontakt-Eintrag**, damit sie von gleichnamigen eigenen Feldern unterscheidbar bleiben.
 
 **Protokoll:** Gültige Fall-Feldbedingungen oder ein verwendeter Kontakt-Block erzeugen einen Audit-Eintrag je normalisiertem Filterzustand in Ihrer Sitzung, mit Liste, Typ, Feld-Slugs und Trefferzahl, ohne Filterwerte oder Datensatz-IDs. Typwahl allein, verworfene Parameter, Seitenwechsel und die Wiederholung desselben Zustands erzeugen keinen neuen Eintrag. Der Suchbegriff gehört nicht zum Filterzustand; Tippen im Suchfeld erzeugt keinen Eintrag je Tastendruck. Kontakt-Feldfilter allein erzeugen diesen Eintrag nicht. Ausgegebene dynamische Personen-/Fallspalten haben ein separates Sammel-Audit. Die Bedingungen stehen in der teilbaren Adresse; persönliche Speicherung erfolgt ausschließlich über [Filter speichern](#2b-persönliche-listenansichten).
 
