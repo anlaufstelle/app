@@ -42,14 +42,29 @@ from tests._rbac_helpers import resolve_fixture_kwargs
 # derselbe Datenbestand, damit Listen und Detailseiten nicht leer rendern.
 from tests.test_authz_template_links import guard_content, guard_users  # noqa: F401
 
-# Kategorien ohne gerendertes Anwendungsdokument. ``public`` enthält neben
-# Login-/Fehlerseiten die drei vom Service Worker vorgecachten Offline-Shells;
-# deren Rücklink ist ein eigener Fall (Konzept 4.2: statisch und
-# rollenagnostisch) und bewusst NICHT Teil dieses Laufs — nachgezogen in
-# #1844.
+# Die öffentlichen Offline-Shells haben einen eigenen Test für statische Rücklinks.
 NON_APP_CATEGORIES = frozenset({"export", "offline-api", "partials-htmx", "public"})
 
 BACK_LINK_MARKER = 'data-testid="back-link"'
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    ("shell", "destination"),
+    (
+        ("offline_client_shell", "client_list"),
+        ("offline_event_shell", "zeitstrom"),
+        ("offline_workitem_shell", "workitem_inbox"),
+    ),
+)
+def test_offline_shell_has_one_static_back_link(client, shell, destination):
+    response = client.get(reverse(f"core:{shell}"))
+    assert response.status_code == 200
+    body = response.content.decode()
+    assert body.count(BACK_LINK_MARKER) == 1
+    link = re.search(r'<a\b[^>]*data-testid="back-link"[^>]*>', body)
+    assert link and f'href="{reverse(f"core:{destination}")}"' in link[0]
+
 
 _TITLE_RE = re.compile(r"<title>(.*?)</title>", re.IGNORECASE | re.DOTALL)
 _H1_RE = re.compile(r"<h1\b[^>]*>(.*?)</h1>", re.IGNORECASE | re.DOTALL)

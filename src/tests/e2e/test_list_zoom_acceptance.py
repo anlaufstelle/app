@@ -44,6 +44,9 @@ def _open_filters(page, key, zoomed):
     elif key == "timeline" and zoomed:
         page.get_by_test_id("zeitstrom-selection-trigger").click()
         expect(page.get_by_test_id("zeitstrom-selection")).to_be_visible()
+    elif key == "inbox" and zoomed:
+        page.get_by_test_id("workitem-filter-toggle").click()
+        expect(page.locator("#workitem-filter-panel")).to_be_visible()
 
 
 def _evidence(page, name, values):
