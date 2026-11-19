@@ -91,9 +91,7 @@ class TestWarningBranchFullWording:
         assert checks[0].category == ComplianceCategory.AUDIT
         assert checks[0].status == ComplianceStatus.WARNING
         assert checks[0].message == "3 kritische Event(s) in 24h."
-        assert checks[0].detail == (
-            "Der Titel öffnet die gefilterten Einträge im System-Audit."
-        )
+        assert checks[0].detail == ("Der Titel öffnet die gefilterten Einträge im System-Audit.")
         assert checks[0].action_hint == "Pro Eintrag den Kontext prüfen, ggf. Issue mit Label security eröffnen."
 
 

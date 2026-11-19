@@ -67,6 +67,7 @@ def test_document_type_style_fields_explain_the_current_behavior(facility, langu
         assert str(form.fields["icon"].help_text) == hint
         assert str(form.fields["color"].help_text) == hint
 
+
 # ---------------------------------------------------------------------------
 # FieldTemplateForm — Namens-Eindeutigkeit ist facility-gescopt
 # ---------------------------------------------------------------------------
