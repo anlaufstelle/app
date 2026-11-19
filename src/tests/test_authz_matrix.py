@@ -14,7 +14,7 @@ from django.db import DatabaseError, connection
 from django.urls import get_resolver, reverse
 from django.urls.resolvers import URLPattern, URLResolver
 
-from tests._authz_expectations import EXPECTATIONS, ROLES
+from tests._authz_expectations import EXPECTATIONS, MUTATION_PROBE_DATA, ROLES
 from tests._rbac_helpers import resolve_fixture_kwargs
 from tests.e2e import _authz_audit_helpers as helpers
 
@@ -434,27 +434,6 @@ def _cells():
                 )
 
 
-@pytest.fixture
-def matrix_users(db, facility):
-    """Fünf Akteure analog Seed (Refs #867/#1053): confirm-Flag für admin+lead."""
-    from core.models import User
-
-    def make(username, role, fac, confirm=False):
-        # Kein Passwort nötig: force_login umgeht die Authentifizierung;
-        # create_user reicht can_confirm_deletion als Kwarg ans Model durch.
-        return User.objects.create_user(
-            username=username, role=role, facility=fac, is_staff=True, can_confirm_deletion=confirm
-        )
-
-    return {
-        "facility_admin": make("mx_admin", User.Role.FACILITY_ADMIN, facility, confirm=True),
-        "lead": make("mx_lead", User.Role.LEAD, facility, confirm=True),
-        "staff": make("mx_staff", User.Role.STAFF, facility),
-        "assistant": make("mx_assistant", User.Role.ASSISTANT, facility),
-        "super_admin": make("mx_super", User.Role.SUPER_ADMIN, None),
-    }
-
-
 @pytest.mark.django_db
 @pytest.mark.parametrize("exp,method,allowed,actor", list(_cells()))
 def test_authz_cell(client, exp, method, allowed, actor, request):
@@ -466,7 +445,8 @@ def test_authz_cell(client, exp, method, allowed, actor, request):
         users = request.getfixturevalue("matrix_users")
         client.force_login(users[actor])
 
-    response = getattr(client, method.lower())(url)
+    data = MUTATION_PROBE_DATA.get(exp.url_name, {}) if method == "POST" else {}
+    response = getattr(client, method.lower())(url, data)
     status = response.status_code
     location = getattr(response, "url", "")
 
@@ -490,3 +470,47 @@ def test_authz_cell(client, exp, method, allowed, actor, request):
             assert not location.startswith(f"{LOGIN_PATH}?next="), f"{url}: {actor} wurde zum Login umgeleitet"
     else:
         assert status in (403, 404), f"{url}: {actor} erwartet 403/404, bekam {status} {location}"
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("role", ["facility_admin", "lead", "staff", "assistant"])
+@pytest.mark.parametrize("route", ["detail", "edit", "load"])
+def test_personal_filter_owner_access_for_each_facility_role(client, facility, matrix_users, role, route):
+    from core.services.saved_list_filters import mutate_saved_filter
+
+    user = matrix_users[role]
+    saved = mutate_saved_filter(
+        facility, user, "events", "create", name="Owned filter", definition={"version": 1, "params": {}, "fields": []}
+    )
+    client.force_login(user)
+    url = reverse("core:saved_filter_" + route, kwargs={"list_kind": "events", "pk": saved.pk})
+    assert client.get(url).status_code == (302 if route == "load" else 200)
+    if route != "load":
+        operation = "rename" if route == "detail" else "overwrite"
+        assert client.post(url, {"operation": operation}).status_code == 200
+        saved.refresh_from_db()
+        assert saved.revision == 1
+
+
+@pytest.mark.django_db
+def test_live_audit_saved_filter_anchor_is_owned_and_idempotent(facility, admin_user):
+    from core.models import SavedListFilter
+    from tests.e2e._authz_audit_owner_files import ensure_saved_filters
+
+    assert ensure_saved_filters() == 1
+    assert ensure_saved_filters() == 0
+    saved = SavedListFilter.objects.get(facility=facility, owner=admin_user)
+    assert saved.list_kind == "events"
+    with connection.cursor() as cursor:
+        cursor.execute(helpers.HARVEST_SQL["authz_saved_filter"], {"fac": facility.pk})
+        assert cursor.fetchone()[0] == saved.pk
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("role", ["facility_admin", "lead", "staff", "assistant"])
+@pytest.mark.parametrize("kind", ["events", "clients", "cases"])
+@pytest.mark.parametrize("route", ["list_columns", "saved_filter_manage", "saved_filter_create"])
+def test_personal_list_role_scope_depends_on_list_kind(client, matrix_users, role, kind, route):
+    client.force_login(matrix_users[role])
+    response = client.get(reverse("core:" + route, kwargs={"list_kind": kind}))
+    assert response.status_code == (403 if role == "assistant" and kind == "cases" else 200)

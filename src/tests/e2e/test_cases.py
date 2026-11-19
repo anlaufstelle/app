@@ -19,7 +19,7 @@ def _select_first_client_in_form(page):
     """
     autocomplete = page.locator("input[placeholder='Pseudonym eingeben...']")
     autocomplete.click()
-    dropdown = page.locator("[role='listbox']")
+    dropdown = page.locator("#main-content [role='listbox']")
     dropdown.wait_for(state="visible", timeout=5000)
     page.locator("[role='option']").first.click()
 

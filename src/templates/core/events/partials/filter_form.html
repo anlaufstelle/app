@@ -9,27 +9,23 @@ Settle without a delay so visible OOB controls handle the next change immediatel
 This works because requests from inside the form inherit this hx-swap; a trigger outside the
 form must set settle:0 itself, or the replaced controls stay unbound for the settle delay.
 {% endcomment %}
-{% block filter_attributes %}id="event-filters" method="get" action="{% url 'core:event_list' %}"
-    hx-get="{% url 'core:event_list' %}" hx-target="#event-table" hx-swap="innerHTML settle:0" hx-push-url="true" hx-indicator="#event-filters-spinner"
+{% block filter_attributes %}id="event-filters" method="get" novalidate action="{% url 'core:event_list' %}"
+    hx-get="{% url 'core:event_list' %}" hx-target="#event-table" hx-swap="innerHTML settle:0" hx-sync="this:replace" hx-push-url="true" hx-indicator="#event-filters-spinner"
     data-filter-persist data-filter-persist-url {% if filter_form_oob %}hx-swap-oob="outerHTML"{% endif %}{% endblock %}
 {% block filter_search %}
-<div class="relative flex-1 min-w-[12rem]">
-    <label for="event-q" class="sr-only">{% translate "Suchbegriff" %}</label>
-    <svg data-testid="filter-search-icon" aria-hidden="true" class="absolute left-3 top-3 h-4 w-4 text-ink-muted" viewBox="0 0 24 24" fill="none" stroke="currentColor"><circle cx="10" cy="10" r="6"></circle><path d="m15 15 5 5"></path></svg>
-    <input id="event-q" name="q" type="search" data-filter-persist-exclude value="{{ filters.q|default:'' }}" aria-label="{% translate 'Suchbegriff' %}" placeholder="{% translate 'Kontakte durchsuchen …' %}"
-           hx-get="{% url 'core:event_list' %}" hx-trigger="keyup changed delay:300ms, search" hx-include="#event-filters" hx-sync="closest form:replace"
-           class="w-full min-h-[44px] md:min-h-0 min-w-0 bg-surface border border-subtle rounded-[10px] pl-10 pr-10 py-2 text-[13px] text-ink-soft">
-    {% include "components/_htmx_spinner.html" with spinner_id="event-filters-spinner" position_class="absolute right-3 top-3" %}
-</div>
+{# The header field is this list's search (#2946): base-layout.js writes its value here and fires ``list-search``. #}
+<input id="event-list-query" type="hidden" name="q" value="{{ filters.q|default:'' }}" data-filter-persist-exclude data-list-search-query
+       hx-get="{% url 'core:event_list' %}" hx-trigger="list-search" hx-target="#event-table" hx-include="#event-filters" hx-sync="#event-filters:replace" hx-indicator="#event-filters-spinner">
 {% endblock %}
 {% block filter_segment %}
+{% include "components/_saved_list_filter_selection.html" %}
 <input type="hidden" name="range" value="{{ filters.range|default:'' }}">
 <div role="group" aria-label="{% translate 'Zeitraum' %}" class="inline-flex rounded-[10px] border border-subtle bg-surface overflow-hidden text-[13px]">
     {% for segment in period_segments %}
     <a data-period-segment="" data-period="{{ segment.key }}" href="{{ segment.url }}"
        {% if segment.htmx %}hx-get="{{ segment.url }}" hx-target="#event-table" hx-push-url="true" hx-indicator="#event-filters-spinner"{% endif %}
        {% if segment.active %}aria-current="true"{% endif %}
-       class="inline-flex min-h-[44px] items-center px-3 {% if segment.active %}bg-accent-light text-ink font-semibold{% else %}text-ink-soft hover:bg-surface-alt{% endif %}">{{ segment.label }}</a>
+       class="inline-flex min-h-[44px] md:min-h-9 items-center px-3 {% if segment.active %}bg-accent-light text-ink font-semibold{% else %}text-ink-soft hover:bg-surface-alt{% endif %}">{{ segment.label }}</a>
     {% endfor %}
 </div>
 {% endblock %}
@@ -45,7 +41,7 @@ form must set settle:0 itself, or the replaced controls stay unbound for the set
         <input id="event-date_to" name="date_to" data-filter-persist-exclude type="date" {% app_date_attrs "date" %} value="{{ filters.date_to|default:'' }}" class="w-full min-h-[44px] md:min-h-0 bg-surface border border-subtle rounded-[10px] px-3 py-2 text-[13px] text-ink-soft"></div>
 {% endif %}
     <div class="min-w-0"><label for="event-doc_type" class="block text-xs text-ink-soft mb-1">{% translate "Typ" %}</label>
-        <select id="event-doc_type" name="doc_type" class="w-full min-h-[44px] md:min-h-0 bg-surface border border-subtle rounded-[10px] px-3 py-2 text-[13px] text-ink-soft">
+        <select id="event-doc_type" name="doc_type" data-filter-persist-exclude class="w-full min-h-[44px] md:min-h-0 bg-surface border border-subtle rounded-[10px] px-3 py-2 text-[13px] text-ink-soft">
             <option value="">{% translate "Alle Typen" %}</option>
             {% for item in document_types %}
             <option value="{{ item.pk }}" {% if item.pk|stringformat:"s" == filters.doc_type %}selected{% endif %}>{{ item.name }}</option>
@@ -95,5 +91,22 @@ form must set settle:0 itself, or the replaced controls stay unbound for the set
         </select></div>
     <div class="flex items-center gap-2 min-h-[44px] sm:col-span-2"><input id="event-mine" type="checkbox" name="mine" data-filter-persist-exclude value="1" {% if filters.mine %}checked{% endif %}>
         <label for="event-mine" class="inline-flex items-center min-h-[44px] md:min-h-0 text-[13px] text-ink-soft">{% translate "Nur meine" %}</label></div>
+    {% for exclusion in fixed_exclusions %}
+    {% if exclusion.options %}
+    <details id="event-{{ exclusion.id }}" data-filter-panel-state {% if exclusion.selected %}open{% endif %} class="min-w-0 text-sm text-ink-soft">
+        <summary class="w-fit cursor-pointer min-h-[44px] md:min-h-0 py-3 md:py-1">{{ exclusion.label }}{% if exclusion.selected %} ({{ exclusion.selected|length }}){% endif %}</summary>
+        <div class="flex flex-col max-h-60 overflow-y-auto" role="group" aria-label="{{ exclusion.label }}">
+            {% for item in exclusion.options %}
+            {% with value=item.pk|stringformat:"s" %}<label for="event-{{ exclusion.id }}-{{ value }}" class="inline-flex min-h-[44px] md:min-h-8 items-center gap-2 cursor-pointer"><input id="event-{{ exclusion.id }}-{{ value }}" type="checkbox" name="{{ exclusion.name }}" value="{{ value }}" data-filter-persist-exclude {% if value in exclusion.selected %}checked{% endif %}> {% if exclusion.name == "doc_type.not" %}{{ item.name }}{% else %}{{ item }}{% endif %}</label>{% endwith %}
+            {% endfor %}
+        </div>
+    </details>
+    {% endif %}
+    {% endfor %}
+    <div class="sm:col-span-2 flex flex-wrap min-w-0 gap-3">
+        {% if selected_document_type and field_controls %}<p class="w-full text-sm font-semibold text-ink-soft">{% blocktranslate with name=selected_document_type.name %}Felder von „{{ name }}“{% endblocktranslate %}</p>{% endif %}
+        {% include "components/_field_filters.html" with type_marker_name="f.doc_type_origin" type_marker_value=selected_document_type.pk %}
+        {% if can_filter_active_bans %}<label for="event-active-bans" class="inline-flex items-center gap-2 min-h-[44px] text-sm text-ink-soft cursor-pointer"><input id="event-active-bans" type="checkbox" name="active_bans" value="1" data-filter-persist-exclude {% if filters.active_bans %}checked{% endif %}> {% translate "Nur gültige Hausverbote" %}</label>{% endif %}
+    </div>
 </div>
 {% endblock %}

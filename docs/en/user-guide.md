@@ -14,6 +14,7 @@ This guide and the [FAQ](../faq.md) ([English offline excerpt](faq.md)) are link
 2. [Home -- Timeline](#2-home--timeline)
    - [Tally](#tally)
    - [Work Center](#2a-work-center)
+   - [Personal list views](#2b-personal-list-views)
 3. [Documenting a Contact (Creating an Event)](#3-documenting-a-contact-creating-an-event)
    - [Files Overview](#3a-files-overview)
 4. [Managing People](#4-managing-people)
@@ -162,13 +163,23 @@ To continue, click **Continue** or press `Enter` or the space bar. The cursor th
 
 When JavaScript is loaded, date fields follow the selected application language: German `DD.MM.YYYY`, English `YYYY-MM-DD`. Enter times in 24-hour `HH:MM` format; fields with second precision also allow `:SS`. This also applies to prepared offline forms. Without JavaScript, native browser fields remain; their display follows the browser language.
 
+Use the button by the field to open your browser’s date or time picker. The chosen value appears in the app’s format. Some browsers display the time control below the field.
+
 Invalid calendar dates (such as `2026-02-30`) and values outside the permitted bounds prevent submission. Correct the value using the displayed format. The repeated-hour choice during the daylight-saving transition remains available.
 
 ## 2. Home — Timeline
 
 After signing in, you land on the **Timeline** (`/`) -- a chronological daily feed that unifies contacts, system activities, tasks, and entry bans in a single view.
 
+On a phone, the main list title sits next to the exit button. On pages with a back link, the link appears in that spot. Use the search button to open the search field. Press **Esc** to close it and return to the button.
+
 Screenshots: [Timeline on desktop](../screenshots/zeitstrom-en.webp) · [Timeline on mobile](../screenshots/zeitstrom-mobil-en.webp).
+
+### Quick actions
+
+The desktop sidebar's **Create new** area offers the actions allowed for your role directly: **Event**, plus **Person**, **Task** and **Case** from Social worker upwards. On mobile, the preferred action opens its form directly; the separate button beside it opens the other actions. Pinned favorites stay first, in the order they were pinned.
+
+Under **Order**, choose **For me** (frequent and recent use), **Recently used** or **Fixed**. Automatic reordering happens only on the next page load; explicit pinning or mode changes apply immediately and retain keyboard focus. Pins, mode and bounded usage history stay in this browser, separated by account and facility; no form or contact contents are stored. Direct links still work without JavaScript, and blocked browser storage does not prevent work.
 
 ### What the Timeline shows
 
@@ -287,9 +298,9 @@ The **Contacts list** (`/events/`) is a working list spanning multiple days, for
 
 Contacts list screenshots: [Desktop](../screenshots/kontakte-en.webp) · [Mobile](../screenshots/kontakte-mobil-en.webp).
 
-**Open it:** Select **Contacts** directly below **Timeline** in the sidebar, or **More → Contacts** on mobile. This entry is active only on `/events/`; contact detail pages remain assigned to the Timeline. The contact figure in the Timeline key figures row also opens the list, carrying over the selected day, documentation type and shift and showing contacts **without tally**. The neighbouring **Counted (tally)** figure opens tally contacts in the live window.
+**Open it:** Select **Events** directly below **Timeline** in the sidebar, or **More → Events** on mobile. This entry is active only on `/events/`; contact detail pages remain assigned to the Timeline. The contact figure in the Timeline key figures row also opens the list, carrying over the selected day, documentation type and shift and showing contacts **without tally**. The neighbouring **Counted (tally)** figure opens tally contacts in the live window.
 
-**Combine filters:** The top row shows the search field, the period quick selection **Today | Week | Month | Period** and the **Filters** button. The button opens the filter panel (below the button in a wide window, otherwise as a sheet at the bottom edge) and shows the number of active filters in brackets. Every active filter appears below as a chip; **×** on a chip removes exactly that filter, and **Reset all** opens the unfiltered list. Changes apply immediately, the search field after a short pause. When the panel opens, focus moves to its first field; **Esc** closes it and returns focus to the button. Without JavaScript the panel can still be expanded and **Filter** replaces immediate filtering.
+**Combine filters:** The toolbar at the top of the list (see [How the lists are laid out](#how-the-lists-are-laid-out)) shows the period quick selection **Today | Week | Month | Period** and the **Filters** button on the left. The button opens the filter panel (below the button in a wide window, otherwise as a sheet at the bottom edge) and shows the number of active filters in brackets. While filters are active, each one appears below the toolbar as a chip; **×** on a chip removes exactly that filter, and **Reset all** opens the unfiltered list. Changes apply immediately. Selecting a type adds its permitted field filters to the panel. When the panel opens, focus moves to its first field; **Esc** closes it and returns focus to the button. Without JavaScript the panel can still be expanded and **Filter** replaces immediate filtering.
 
 | Filter | Use |
 |---|---|
@@ -302,15 +313,22 @@ Contacts list screenshots: [Desktop](../screenshots/kontakte-en.webp) · [Mobile
 | **Shift** | The configured time window on every day of the period; an overnight shift belongs to its start day |
 | **Anonymous** | All, only anonymous or only non-anonymous contacts |
 | **Entry channel** | **Without tally** shows contacts not created through the tally, **Tally only** those counted through it |
-| **Search term** | Search pseudonym and event search text from two characters onwards; it does not appear as a chip but stays visible in the search field |
+| **Field filters** | Choose the type first, then filter Yes/No, single choice, multiple choice, number range or date range |
+| **Only valid entry bans** | Same rule as the banner: Active is Yes and Until is empty or has not expired; available only if you may see every active entry-ban type |
 
-The search scope matches global search (#1862, [ADR-043](../adr/043-suchraum-volltextsuche.md)): event search text contains only unencrypted fields with effective **Normal** sensitivity. Encrypted, elevated or high field values, case titles and file contents are excluded. There are no search suggestions. Contacts belonging to people in the trash are excluded when a search term is used. **Reset all** opens the unfiltered list again and also clears the search term.
+**Field conditions:** Different fields apply together (**AND**); several selected values within one field are alternatives (**OR**). Number and date bounds are inclusive. **No** also includes `null` and a missing key. **Not filled in** for single choice, multiple choice, number and date includes missing values, `null`, `""` and `[]`; it can be combined with options or a range. Only active, assigned, unencrypted fields within your role's sensitivity limit and with **Offer as a field filter** enabled are offered. Text and file fields cannot be filtered; inactive choice options remain selectable for old entries. Changing the type or removing its chip clears its field conditions. Chips show active conditions and can be removed individually. Without JavaScript, first apply the type with **Filter**, then choose field conditions and select **Filter** again.
+
+Under **Exclude**, choose which options to leave out. Excluding an option also includes records with an empty field. To show only filled fields, exclude **Not filled in** or **No date**. You can do this in People and Cases too, including for fields of a selected contact type. Contacts also offers **Exclude documentation type** and **Exclude creator**.
+
+**Entry bans:** **Active: Yes** checks the field value alone and also shows expired bans. **Only valid entry bans** additionally checks the end date, using the banner's rule. The switch and the link in the Timeline's entry-ban block are absent if no active entry-ban type exists or your role cannot see all active entry-ban types; individual ban-field sensitivity levels do not determine this permission.
+
+On this page the header search field searches the Contacts list: the list filters as you type, and the term appears as a **Search: …** chip beside the active filters. The list has no second search field. The search scope matches global search (#1862, [ADR-043](../adr/043-suchraum-volltextsuche.md)): event search text contains only unencrypted fields with effective **Normal** sensitivity. Encrypted, elevated or high field values, case titles and file contents are excluded. Global search suggestions open here only with **Search everywhere ↓** or the Arrow-down key (see [Search](#6-search)). Contacts belonging to people in the trash are excluded when a search term is used. **Reset all** opens the unfiltered list again and also clears the search term.
 
 **Visibility:** Assistant, Social worker, Manager and Application support see contacts within their own facility, including entries by other team members, with the same sensitivity limit as the Timeline: Assistant sees **Normal**, Social worker up to **Elevated**, Manager and Application support also **High**. Deleted contacts and contacts in the trash are absent. System administration has no access to this working list.
 
-**Results:** Newest contacts appear first, with 25 entries per page. The total number of filtered results appears beside the heading and updates when filtering. Day headings show the locale-specific short date (for example “Fri, Oct 23” in English, “Fr, 23. Okt” in German) and the number of all filtered results for that day, even when the day spans several pages. The local calendar day of the contact timestamp in the application’s time zone applies, rather than the start of an overnight shift. The time column shows only the time. Beside it are type, person or “Anonymous”, preview details, case from Social worker upwards, and “Recorded by”; a desktop header labels the columns, while mobile entries remain on two lines. Click the row or focus its row button and press Enter or Space to expand and collapse the details. The visible field values follow the same role permissions as the Timeline. **Go to entry** still opens the detail view. Filters remain in the address when sharing, changing pages and using Back/Forward, including the form values.
+**Results:** In the default order, newest contacts appear first, with 25 entries per page. The total number of filtered results appears beside the heading and updates when filtering. Day headings show the locale-specific short date (for example “Fri, Oct 23” in English, “Fr, 23. Okt” in German) and the number of all filtered results for that day, even when the day spans several pages. The local calendar day of the contact timestamp in the application’s time zone applies, rather than the start of an overnight shift. In this default view, the time column shows only the time. Beside it are type, person or “Anonymous”, preview details, case from Social worker upwards, and “Recorded by”; a desktop header labels the columns, while mobile entries remain on two lines. Click the row or focus its row button and press Enter or Space to expand and collapse the details. The visible field values follow the same role permissions as the Timeline. **Go to entry** still opens the detail view. Filters remain in the address when sharing, changing pages and using Back/Forward, including the form values.
 
-The list offers **no export or bulk actions**. Export options remain under [Statistics and Export](#7-statistics-and-export). List and filter requests create **no audit entry**; opening a detail view follows that view's access rules.
+The list offers no export; export options remain under [Statistics and Export](#7-statistics-and-export). [Personal list views](#2b-personal-list-views) explains personal columns, saved filters and permitted bulk actions. Contact field filters alone create no access audit. Delivering selected dynamic person or case columns does create their separate aggregate audit; opening a detail view follows that view's access rules.
 
 ## 2a. Work Center
 
@@ -332,13 +350,81 @@ Alongside the cards, **Storage** shows current usage, the quota and a link to th
 
 ---
 
+## 2b. Personal list views
+
+### How the lists are laid out
+
+People, Contacts, Cases and the field-template overview share one table frame. **One toolbar** sits at its top: on the left the list's quick filters (People: **Contact stage** and **Age group**; Cases: **Status**; Contacts: period; field templates: field type and status) and the **Filters** button with the number of active filters, on the right the name of a loaded filter or view and the **Views** menu. The field-template overview has no filter panel. While filters are active, People, Contacts and Cases show a row of removable chips and **Reset all** below the toolbar. The header search field filters the list directly (see [Search](#6-search)).
+
+Below the entries, the footer states the range shown, for example “1–25 of 40 entries”, even when there is only one page; with several pages the page links appear there. People, Contacts and Cases also show the total beside the heading, for example “40 people” or “12 cases”.
+
+While the list reloads, the previous rows stay dimmed and “Updating list …” appears beside the heading. If reloading fails, the notice “The list could not be updated. The last loaded state is shown.” with **Try again** appears above the table.
+
+The other tables, such as the audit log, files, trash and statistics, use the same frame; on smartphones each of their rows becomes a card with labelled lines.
+
+### Sorting the complete results list
+
+Sort People, Contacts, Cases and the field-template overview with the **column headings**, in three steps: the first click on a sortable heading sorts ascending, the second descending, and the third restores the list's **Default order**. Narrow windows and smartphones have no column headings; there the toolbar offers the **Sort order** selection with column, direction and **Default order**. Without JavaScript, a **Sort** button appears beside that selection. Sorting applies to all filtered results before pagination. Filters and the selected personal view are retained; changing the sort starts on the first page.
+
+The list sorts by **one column** at a time. Missing or inapplicable values come last in both directions; equal values have a stable order. Readable text, number, date, boolean and single-choice fields can be sorted where offered. Encrypted fields, time fields, files, multiple-choice fields and usage summaries or counts cannot be sorted and are labelled accordingly. Sorting grants no additional read permissions. An explicit sort removes the Contacts list's day groups; each contact still shows its date and time.
+
+### Saving and reusing filters
+
+People, Contacts, Cases and the field-template overview have the **Views** menu on the right of the toolbar; field templates remain limited to Application support. The menu contains the saved entries to load as well as **Save filter**, **Save view**, **Customize columns** and **Manage**. On smartphones it opens as a sheet at the bottom edge; **Esc** closes it and returns focus to the button. Set the list conditions, choose **Views → Save filter** and enter a name. This filter saves conditions only. Free-text search terms are not saved; remove the term before saving. The filter belongs only to your account, facility and list kind. It is never applied as a default or in the background.
+
+Choose a saved entry in the **Views** menu to load it explicitly; a line below each name says what it holds: **Filter · conditions only** or **View · conditions, columns and sort order**. The name of the loaded entry then appears beside the menu. After editing, **· modified** follows the name and the **Save changes** button appears. It opens a review before overwriting; **Save as a new filter** preserves the earlier definition. **Manage** opens the **Saved filters and views** page: the overview says below each entry what it holds. The detail page shows the kind (filter or view), the conditions and, for views, columns and sort order; it offers **Rename**, **Copy** and **Delete filter**. Deletion removes only the definition, not records. **Reset all** clears the selection and current conditions. If the entry was changed elsewhere in the meantime, your change is not saved: a notice shows the current version and offers **Load current filter** or **Load current view**. Every step works without JavaScript.
+
+Relative periods such as **This week** are recalculated whenever loaded; explicit date bounds stay fixed. Names and conditions are encrypted on the server, never stored in browser or offline storage. A shared list URL can still contain filter values but grants no access to the personal definition.
+
+If a type or field has been removed, deactivated or restricted for your role, or an option has been removed, the **entire saved filter is not executed**. Management shows only conditions still available. Explicitly remove unavailable conditions and review the remaining filter before saving again. Hidden field labels and values are not disclosed. Inactive choice options are valid filter values. Invalid parameters in ordinary unsaved filter URLs are discarded.
+
+### Named views with conditions, columns and sorting
+
+**Views → Save view** saves the current filters together with the selected **columns in output order and the sort order** under a name. These personal views appear in all four lists in the **Views** menu, with the line **View · conditions, columns and sort order**. Existing saved filters remain filter-only definitions and are not converted. Views also exclude free-text search and belong to your account.
+
+Open **Views → Manage**, choose a saved view and select **Set as default view**. The next time you open the list from the menu, that view applies its conditions, columns and sort order. Links with their own conditions take precedence. **Reset all** opens the unfiltered list. **Remove default view** clears the preference for future visits.
+
+Load a view explicitly to apply its conditions, columns and sort together. Changing any of these marks it **modified**. **Save changes** lets you review the new state; **Overwrite view** explicitly replaces the saved version, while **Save as new view** preserves it. **Manage** offers **Rename**, **Copy** and **Delete view**. Loading or editing a named view changes neither your general personal column selection nor other saved views.
+
+With a named view active, **Save** in **Customize columns** initially applies only its column draft. Return to the list and explicitly save the named view afterwards with **Save changes**. Reloading the saved view discards this draft. A draft is not yet a permanently saved view.
+
+Loading and saving recheck conditions, field type and assignment, columns, sorting, facility and role. If any component is no longer available, the **entire saved view is not executed**. **Remove unavailable information and edit** offers an explicit repair: review the remaining conditions and columns; any still-valid sort is retained. The definition changes only when you save again. If its revision has changed or the column draft is stale, reload the saved version instead of silently overwriting concurrent changes.
+
+### Choosing columns and mobile values
+
+**Views → Customize columns** is available on Contacts, People and Cases and the field-template overview and opens the **Customize view** page. At the top, the page says whether you are editing your default columns for this list or the columns of a loaded view. **Add columns** holds a searchable list grouped by source, documentation type and field group; every item has its own **Add** button, and a status line states how many items are available. Move selected items with **Up/Down** or remove them. Without an active named view, **Save** applies the order to your account, facility and list kind; **Restore default** restores the original output. The selection survives filtering and pagination and also works without JavaScript. Mobile rows show the same selected, labelled values. Entry navigation and mandatory processing-restriction, ban, pending-workflow and offline controls remain available.
+
+In a customized view, **Entry and notices** comes first. Select **Pseudonym**, **Time**, **Title** or **Name**, depending on the list, to use that label for the entry link. When the label is hidden, **Details** opens the entry. You can add the technical **ID** as a separate column. It is hidden by default.
+
+Dynamic fields can apply to **all matching types** or **one specific type**. The record's actual field assignment always determines applicability. Contacts also offer data from their directly linked person and, from Social worker upwards, their directly linked case; Cases offer their person's data and the responsible worker's name. There is no automatic Contact → Case → Person traversal. Anonymous contacts never reconstruct a person. The field-template overview offers usage counts and at most five readable type names, with a remaining-count hint.
+
+Related values are labelled **current**: they show today's state even beside older contacts. **Not provided** means empty, **Not applicable** a mismatched type or missing direct relation, **Unavailable** a removed or unreadable target and **Restricted** a blocked field value. **0** and **No** remain real values. Readable encrypted fields may be displayed; this does not make them filterable or searchable. Role and field visibility are checked on every output, including old column selections.
+
+Delivering dynamic person or case values produces one `LIST_COLUMN_READ` entry per list output, with source kinds, column identifiers and the number of affected records, without cell values or person/case identifiers. Basic columns and empty dynamic cells do not produce this entry. Filter-only definitions contain no columns; named views capture them explicitly. Neither changes export columns. Sorting by dynamic person/case values with matching results creates a separate value-free aggregate audit for the complete filtered result set, even when the sorting column is not displayed; output auditing still covers only values actually delivered.
+
+### Working on several entries
+
+Contacts, People, Cases and Deletion requests offer permitted **bulk actions**. Select rows on the **current page**. **Select all on this page** is a checkbox in the table header; on Contacts, Deletion requests and smartphones it is a line above the entries. As soon as at least one row is selected, the selection bar appears with the number of selected entries, **Deselect all**, the hint “Applies to this page. A review page appears before execution.”, the action selection and **Review selection**. On desktop it takes the place of the toolbar above the list; on smartphones it is a sheet at the bottom edge and the toolbar stays visible. Choose the action and review the preview. There is no selection of every matching record across pages. Filtering, pagination and refreshed lists clear the selection; it is not stored in the browser. Individual checkboxes, preview and confirmation work without JavaScript; page-wide selection and the live counter require JavaScript.
+
+| List | Action | Permission |
+|---|---|---|
+| People | Request deletion | Social worker, Manager, Application support |
+| Contacts | Delete or request deletion | Social workers only for their own contacts; managers and application support also for others |
+| Cases | Change or clear the responsible worker | Social worker, Manager, Application support; the target is an active social worker, manager or application support account in the same facility |
+| Cases | Close or reopen | Manager and Application support |
+| Deletion requests | Approve or reject | **Deletion confirmation** right, still subject to the four-eyes rule |
+
+The preview names each entry's effect. **Contacts belonging to people at “With additional details” stage** require a deletion request; other eligible contacts are **irreversibly deleted, including contents and attachments**. Provide a reason for deletion actions and confirm only after reviewing the preview. People always use a deletion request here. Approved person/case deletions first enter the existing trash; final erasure follows applicable retention and hold rules. Legal hold prevents final erasure but does not prohibit every recoverable trash step.
+
+Your own deletion requests, merges and stage downgrades require individual review or another authorized reviewer. Confirmation is valid for at most 15 minutes and only for the reviewed state. Changed, restricted or unavailable entries are not modified blindly. Results show **performed**, **already done** or the error per row: successful actions remain committed even if other rows fail. **Review entry individually** helps with refused rows; **Back to list** returns to the list. Existing role, processing-restriction, deletion and audit rules still apply to every object.
+
 ## 3. Documenting a Contact (Creating an Event)
 
 An **event** is a single documented contact -- for example, a counseling session, a syringe exchange, or an anonymous visit.
 
 ### Documenting a Contact
 
-1. Click **Create new** in the sidebar and select **Document contact** (or navigate to `/events/new/`).
+1. Choose **Event** directly under **Create new** in the sidebar (or navigate to `/events/new/`). On mobile, use the preferred quick action or open the other actions beside it.
 2. **Select a documentation type:** Choose the appropriate type from the list (e.g., "Contact", "Crisis counseling", "Syringe exchange"). The available types are configured by your facility.
 3. **Fill in the fields:** After selecting the type, the corresponding input fields are loaded. Fill in all relevant fields.
 4. **Timestamp:** The "Timestamp" field is automatically set to the current time. You can adjust it if you are recording a contact retroactively.
@@ -483,7 +569,7 @@ Each person has a **contact stage**:
 | **Pseudonym only** | Only the pseudonym is stored, plus the age group |
 | **With additional details** | Additional personal details are stored (restricted access, opening the person detail page (once per page request) is logged) |
 
-> **Note:** Opening the **detail page** (`/clients/<id>/`) of a person at the "With additional details" contact stage is logged (`VIEW_QUALIFIED`, once per page request). The people list, free-text review, the edit form for the same person, an event, a case and a search result generate **no** entry, even if additional details are visible there.
+> **Note:** Opening the **detail page** (`/clients/<id>/`) of a person at the "With additional details" contact stage is logged (`VIEW_QUALIFIED`, once per page request). Free-text review, the edit form for the same person, an event, a case and a search result do not generate this `VIEW_QUALIFIED` entry. Person/case field filters and delivered dynamic person/case columns have the separate list audits described below.
 
 ### Creating a Person
 
@@ -497,12 +583,13 @@ Each person has a **contact stage**:
 
 ### Searching for People
 
-1. Navigate to **People** (`/clients/`).
-2. Type part of the pseudonym into the search field. The list filters automatically.
-3. Optionally, you can also filter by **contact stage** or **age group**.
-4. Click on an entry to open the detail view.
+Use header search to find people by pseudonym; on the **People list** (`/clients/`) it filters the list directly as you type. The toolbar above the list also offers **contact stage**, **age group** and the **filter panel**: choose a person type and its permitted field conditions. When only one person type is offered, the selector is omitted. The [Contacts list](#contacts-list) rules apply; people without the matching type satisfy neither **No** nor **Not filled in**. The explanation of the contact stages is a line below the table.
 
-> **Tip:** The quick search via the global search field (magnifying glass at the top) finds people and events simultaneously.
+The **Contact entry** block combines a type, field conditions and a period. The period also works on its own. **Without a visible matching contact** finds people without a directly assigned contact visible to your role that meets every condition, including people with no visible contact.
+
+**Only with an active facility ban** is offered when an active ban type exists and uses the banner rule. The People filter and row markers show the safety status even without permission to read the ban type; its contents and reason remain protected. Read permissions for contact conditions and business details remain unchanged.
+
+Valid own field conditions or a used contact block produce `LIST_FIELD_FILTER` once per normalized filter state in the session, without values or person identifiers. Type selection alone, stage, age, the ban shortcut alone and discarded conditions do not produce this entry. The search term is not part of this filter state: typing in the search field does not produce an entry per keystroke. The search term is not stored automatically; its chip removes it. [Saved filters and columns](#2b-personal-list-views) are available here too.
 
 > **Note:** People with an active entry ban carry the red badge **Facility ban** in the list (see [Entry Ban banner](#entry-ban-banner)).
 
@@ -660,18 +747,22 @@ As soon as you set such a task to **"Done"**, a **follow-up task** with the same
 
 ### Global Search (Quick Search)
 
-The search field is **permanently visible in the sidebar** (desktop). On smartphones, tapping the search icon in the bottom navigation opens an overlay.
+The shared search field is **always visible in the header** on signed-in online pages, on desktop and smartphones. It is shown to roles with access to application search. **Quick exit** remains reachable on the right and immediately after the skip link in keyboard order.
 
 1. Start typing in the search field. After a short delay, results appear as a dropdown.
 2. A maximum of **5 people** and **5 events** are displayed.
-3. Click on a result to jump directly to the detail page.
+3. Click on a result to jump directly to the detail page. The arrow keys select a suggestion and Enter opens it.
 4. Use **"Show all results"** to go to the full search page.
 
 > **Tip:** Press the Escape key to close the search dropdown.
 
+**On list pages:** On People, Contacts, Cases and field templates the search field filters the list directly as you type. On People, Contacts and Cases the term appears as a **Search: …** chip beside the active filters; the address is replaced, so the browser history does not grow with every intermediate term. The dropdown does not open by itself here: from two characters, open it with the **Search everywhere ↓** button inside the field or with the Arrow-down key. Enter still leads to the full search page. Cases and field templates no longer have a search field of their own. Without JavaScript, the filter panel contains a **Search term** field with **Filter**; on field templates a search field with **Filter** is in the toolbar.
+
+Search is limited to 30 requests per minute. When the limit is reached, the dropdown and the search page say: “Too many requests in a short time. Please wait a moment and try again.”
+
 ### Full Search Page
 
-For more extensive research, the search page at `/search/` is available. It is accessible via the "Show all results" link in the quick search; pressing Enter in either navigation search field (sidebar and mobile overlay) also takes you straight there.
+For more extensive research, the search page at `/search/` is available. It is accessible via the "Show all results" link in the quick search; pressing Enter in the header search field also takes you straight there. On the search page, that same field updates the full results. The search in the documentation-type overview remains separate.
 
 - The **grouped overview** shows up to **10 results** per group, but the group heading always states the **total number**.
 - The filter chips **"All types · Persons only (N) · Events only (N)"** narrow the page to one type (`?type=person` or `?type=event`); within the filtered list you page through all results.
@@ -1010,9 +1101,15 @@ A case is a **bracket** around thematically related contacts. Case management is
 ### Case List
 
 1. Navigate to **Cases** (`/cases/`).
-2. You see a table of all cases in your facility, sorted by creation date (newest first).
-3. **Search:** Enter a title in the search field -- the list filters automatically as you type.
-4. **Status filter:** Select "Open", "Closed", or "All statuses" from the dropdown to narrow the display.
+2. You see a table of all cases in your facility, sorted by creation date (newest first). The total appears beside the heading, for example “12 cases”.
+3. **Search:** Enter a title in the header search field -- the list filters automatically as you type. The case list no longer has a search field of its own.
+4. **Status filter:** Select "Open", "Closed", or "All statuses" in the toolbar above the list to narrow the display.
+
+In the **filter panel**, choose a visible active **case type**, then its field conditions. If only one case type is offered, the type selector is omitted. The same field kinds, AND/OR rules, ranges and empty values apply as in the [Contacts list](#contacts-list). A case without that type never satisfies a field condition, including **No** or **Not filled in**. Search and status apply as additional conditions; changing the type clears its field conditions.
+
+In the **Contact entry** block, choose a type, its field conditions or a period. The type and period work independently. **Without a visible matching contact** finds cases with no live contact you can see that meets every condition. Conditions on the case itself also apply. Active conditions appear as removable chips above the list.
+
+**Audit:** Valid case field conditions or a used contact block generate one audit entry per normalized filter state in your session, containing list, type, field slugs and result count, without filter values or record IDs. Type selection alone, discarded parameters, page changes and repeating the same state generate no new entry. The search term is not part of the filter state; typing in the search field does not generate an entry per keystroke. Contact field filters alone do not produce this entry. Delivered dynamic person/case columns have a separate aggregate audit. Conditions remain in the shareable address; personal storage requires explicitly choosing [Save filter](#2b-personal-list-views).
 
 ### Creating a Case
 
@@ -1226,5 +1323,5 @@ Phone, email, date and address patterns are detected heuristically and locally o
 
 <!-- translation-source: docs/user-guide.md -->
 <!-- translation-version: v0.99.11 -->
-<!-- source-hash: ea9baac31a44c91d444e94bf80c75796b36ee12e -->
-<!-- translation-date: 2026-11-14 -->
+<!-- source-hash: 5521342fd628b4a3ed246f3aa3f3d20cc20851d6 -->
+<!-- translation-date: 2026-11-19 -->

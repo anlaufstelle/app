@@ -7,6 +7,7 @@ Meilensteine in :file:`views/case_goals.py` (Refs #605).
 import logging
 import uuid
 from contextlib import suppress
+from urllib.parse import urlencode
 
 from django.contrib import messages
 from django.core.exceptions import PermissionDenied, ValidationError
@@ -20,6 +21,7 @@ from django.views import View
 from core.constants import RATELIMIT_MUTATION
 from core.forms.cases import CaseForm, DynamicCaseDataForm
 from core.models import Case, DocumentType, Event
+from core.retention.legal_holds import case_has_active_hold
 from core.services.attachments import (
     apply_attachment_changes,
     build_attachment_context,
@@ -53,8 +55,22 @@ from core.services.dynamic_data import (
     merge_dynamic_data,
     remove_restricted_fields,
 )
+from core.services.entity_list_filters import (
+    apply_entity_list_filters,
+    audit_entity_list_filters,
+    entity_list_active_filters,
+    resolve_entity_list_filters,
+)
 from core.services.events import split_file_and_text_data
 from core.services.events.case_assignment import assignable_cases
+from core.services.list_columns import column_configuration, list_column_context
+from core.services.list_ordering import apply_list_ordering, preserve_ordering, preserve_ordering_links
+from core.services.saved_list_filters import (
+    preserve_saved_filter_chips,
+    preserve_saved_selection,
+    saved_filter_context,
+    saved_filter_guard,
+)
 from core.services.scoping import get_scoped_object
 from core.utils.ratelimit import ratelimit
 from core.views._dynamic_errors import add_dynamic_service_errors
@@ -216,7 +232,10 @@ class CaseListView(StaffRequiredMixin, FilteredPaginatedListMixin, HTMXPartialMi
     filter_fields = {"status": "status"}
 
     def get(self, request):
+        if response := saved_filter_guard(request, "cases", load_default=True):
+            return response
         facility = request.current_facility
+        column_config = column_configuration(request, "cases")
         # Refs #1777: Faelle widerrufener Personen (Papierkorb/anonymisiert)
         # gehoeren nicht in die Liste — sonst verlinkt sie auf 404-Detailseiten.
         qs = cases_with_live_client().for_facility(facility)
@@ -224,16 +243,35 @@ class CaseListView(StaffRequiredMixin, FilteredPaginatedListMixin, HTMXPartialMi
         qs = self.apply_search(qs, request)
         qs = self.apply_filters(qs, request)
 
+        field_context = resolve_entity_list_filters(request.GET, facility, request.user, DocumentType.EntityType.CASE)
+        qs = apply_entity_list_filters(qs, facility, request.user, field_context)
         qs = qs.select_related("client", "lead_user").order_by("-created_at")
 
+        qs = apply_list_ordering(qs, request, "cases")
+        request.list_ordering_params = preserve_ordering(
+            request, preserve_saved_selection(request, field_context["filters"])
+        )
+        if column_config["customized"]:
+            qs = qs.select_related(None).only("id")
         cases = self.paginate(qs, request)
+        audit_entity_list_filters(request, field_context, cases.paginator.count)
+        active_filters = preserve_saved_filter_chips(request, entity_list_active_filters(field_context))
 
+        preserve_ordering_links(request, active_filters)
         context = {
+            **list_column_context(request, "cases", cases, configuration=column_config),
+            **saved_filter_context(request, "cases", field_context["filters"]),
             "cases": cases,
             "q": self.get_search_term(request),
             "selected_status": request.GET.get("status"),
             "status_choices": Case.Status.choices,
-            "pagination_params": self.pagination_params(request),
+            "pagination_params": urlencode(
+                preserve_ordering(request, preserve_saved_selection(request, field_context["filters"])), doseq=True
+            ),
+            "field_filter_context": field_context,
+            "active_filters": active_filters,
+            "active_filter_count": len(active_filters),
+            "filter_form_oob": self.is_htmx(),
             # Refs #1818: Badge „Löschung beantragt" in der Zeile — eine Query
             # je Seite, nicht eine je Zeile (Muster ``pending_deletion_client_ids``).
             "pending_deletion_case_ids": pending_deletion_case_ids(facility, cases),
@@ -377,6 +415,7 @@ class CaseDetailView(StaffRequiredMixin, View):
         context = {
             "case": case,
             "episodes": episodes,
+            "active_legal_hold": case_has_active_hold(case),
             "goals": goals,
             # Refs #1818: laufender Vier-Augen-Löschantrag am Datensatz selbst —
             # sonst wäre der Wartezustand nur in der entscheidenden Rolle sichtbar.

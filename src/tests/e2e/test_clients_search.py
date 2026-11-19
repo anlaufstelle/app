@@ -16,6 +16,8 @@ import uuid
 import pytest
 from playwright.sync_api import expect
 
+from ._selectors import find_client_link, header_search
+
 pytestmark = pytest.mark.e2e
 
 
@@ -29,13 +31,18 @@ class TestClientManagement:
 
         assert page.locator("h1").inner_text() == "Personen"
 
-        # HTMX-Suche nach Seed-Client
-        page.fill("input[name='q']", "Blitz")
-        page.wait_for_load_state("domcontentloaded")
-        # Auf das konkrete Ergebnis warten, statt blind auf den Debounce.
-        result = page.locator("a:has-text('Blitz-08')").first
-        result.wait_for(state="visible", timeout=5000)
-        assert result.is_visible()
+        search = header_search(page)
+        search.fill("Blitz")
+        # Refs #2946: on a list the header field filters the rows; the dropdown
+        # of the global search opens on request, Enter still leads to the full search.
+        expect(page.locator("[data-filter-chip='q']")).to_contain_text("Suche: Blitz")
+        expect(page.locator("#client-table")).to_contain_text("Blitz-08")
+        expect(page.get_by_test_id("global-search-results")).to_be_hidden()
+        page.get_by_test_id("global-search-open").click()
+        expect(page.get_by_test_id("global-search-results")).to_contain_text("Blitz-08")
+        search.press("Enter")
+        page.wait_for_url("**/search/?q=Blitz")
+        expect(page.locator("#search-results")).to_contain_text("Blitz-08")
 
     def test_client_detail_event_timeline(self, authenticated_page, base_url):
         """Client-Detail → Event-Chronik sichtbar."""
@@ -43,7 +50,7 @@ class TestClientManagement:
         page.goto(f"{base_url}/clients/?q=Stern-42")
         page.wait_for_load_state("domcontentloaded")
 
-        page.click("a:has-text('Stern-42')")
+        find_client_link(page, "Stern-42").click()
         page.wait_for_url(re.compile(r"/clients/[0-9a-f-]+/$"))
 
         assert page.locator("h1").inner_text() == "Stern-42"
@@ -118,12 +125,12 @@ class TestClientListFilter:
         # instead of relying on its position on page 1.
         for pseudonym in ("Stern-42", "Wolke-17"):
             self._open_list(page, base_url, f"stage=qualified&q={pseudonym}")
-            assert page.locator(f"a:has-text('{pseudonym}')").first.is_visible()
+            assert find_client_link(page, pseudonym).is_visible()
 
         # Identified clients are not listed: the search alone would find Blitz-08, so only
         # the stage filter can keep it out of the result.
         self._open_list(page, base_url, "stage=qualified&q=Blitz-08")
-        assert page.locator("a:has-text('Blitz-08')").count() == 0
+        assert find_client_link(page, "Blitz-08").count() == 0
 
     def test_filter_by_stage_identified(self, authenticated_page, base_url):
         """Filter nach Stage 'identified' zeigt nur identifizierte Klientel."""
@@ -132,12 +139,12 @@ class TestClientListFilter:
         # Identified clients are listed (found through a search, see above).
         for pseudonym in ("Blitz-08", "Regen-55"):
             self._open_list(page, base_url, f"stage=identified&q={pseudonym}")
-            assert page.locator(f"a:has-text('{pseudonym}')").first.is_visible()
+            assert find_client_link(page, pseudonym).is_visible()
 
         # Qualified clients are not listed: the search alone would find Stern-42, so only
         # the stage filter can keep it out of the result.
         self._open_list(page, base_url, "stage=identified&q=Stern-42")
-        assert page.locator("a:has-text('Stern-42')").count() == 0
+        assert find_client_link(page, "Stern-42").count() == 0
 
     def test_no_stage_filter_shows_all(self, authenticated_page, base_url):
         """Ohne Stage-Filter werden Klientel beider Stufen gefunden."""
@@ -146,12 +153,12 @@ class TestClientListFilter:
         # Qualifizierte via Suche erreichbar
         page.goto(f"{base_url}/clients/?q=Stern")
         page.wait_for_load_state("domcontentloaded")
-        assert page.locator("a:has-text('Stern-42')").first.is_visible()
+        assert find_client_link(page, "Stern-42").is_visible()
 
         # Identifizierte via Suche erreichbar
         page.goto(f"{base_url}/clients/?q=Blitz")
         page.wait_for_load_state("domcontentloaded")
-        assert page.locator("a:has-text('Blitz-08')").first.is_visible()
+        assert find_client_link(page, "Blitz-08").is_visible()
 
     def test_filter_by_age_cluster(self, authenticated_page, base_url):
         """Filter nach Altersgruppe per URL-Parameter."""
@@ -159,9 +166,9 @@ class TestClientListFilter:
 
         # Blitz-08 is under 18 (found through a search, the list is paginated)
         self._open_list(page, base_url, "age=u18&q=Blitz-08")
-        assert page.locator("a:has-text('Blitz-08')").first.is_visible()
+        assert find_client_link(page, "Blitz-08").is_visible()
 
         # Stern-42 is in the 18-26 cluster and not listed: the search alone would find it, so only the
         # age filter can keep it out of the result.
         self._open_list(page, base_url, "age=u18&q=Stern-42")
-        assert page.locator("a:has-text('Stern-42')").count() == 0
+        assert find_client_link(page, "Stern-42").count() == 0

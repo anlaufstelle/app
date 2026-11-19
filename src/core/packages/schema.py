@@ -92,6 +92,9 @@ _FIELD_TEMPLATE_KEYS = frozenset(
         "max_value",
         "is_required",
         "is_encrypted",
+        "show_in_read_views",
+        "is_searchable",
+        "is_filterable",
         "sensitivity",
         "options",
         "help_text",
@@ -240,6 +243,9 @@ class FieldTemplateDef:
     max_value: int | None | _KeyMissing = KEY_MISSING
     is_required: bool = False
     is_encrypted: bool = False
+    show_in_read_views: bool | _KeyMissing = KEY_MISSING
+    is_searchable: bool | _KeyMissing = KEY_MISSING
+    is_filterable: bool | _KeyMissing = KEY_MISSING
     sensitivity: str = ""
     options: tuple[dict[str, Any], ...] = ()
     help_text: str = ""
@@ -734,6 +740,11 @@ def _parse_field_template(raw: Any, path: str, errors: Errors) -> FieldTemplateD
         max_value=max_value,
         is_required=is_required,
         is_encrypted=is_encrypted,
+        show_in_read_views=_bool_value(data, "show_in_read_views", path, errors)
+        if "show_in_read_views" in data
+        else KEY_MISSING,
+        is_searchable=_bool_value(data, "is_searchable", path, errors) if "is_searchable" in data else KEY_MISSING,
+        is_filterable=_bool_value(data, "is_filterable", path, errors) if "is_filterable" in data else KEY_MISSING,
         sensitivity=sensitivity,
         options=options,
         help_text=help_text,

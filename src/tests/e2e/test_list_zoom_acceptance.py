@@ -44,6 +44,9 @@ def _open_filters(page, key, zoomed):
     elif key == "timeline" and zoomed:
         page.get_by_test_id("zeitstrom-selection-trigger").click()
         expect(page.get_by_test_id("zeitstrom-selection")).to_be_visible()
+    elif key == "inbox" and zoomed:
+        page.get_by_test_id("workitem-filter-toggle").click()
+        expect(page.locator("#workitem-filter-panel")).to_be_visible()
 
 
 def _evidence(page, name, values):
@@ -151,14 +154,19 @@ def test_list_fields_reflow_and_keep_boundaries_and_keyboard_focus(browser, base
             context.close()
     before = {field["key"]: (field["colour"], field["border"], field["style"]) for field in snapshots[0]}
     after = {field["key"]: (field["colour"], field["border"], field["style"]) for field in snapshots[1]}
-    assert before == after, (before, after)
+    # Refs #2946: below md the toolbar adds the sort selection (there are no column
+    # headers); the fields present at both sizes keep their boundaries.
+    assert set(after) - set(before) <= {"list-sort"}, (before, after)
+    assert before == {key: value for key, value in after.items() if key in before}, (before, after)
 
 
 # --- Quick-exit button, opened contact cards and tally actions at 200 percent -------------------
 
 ZOOM_VIEWPORT = {"width": 640, "height": 450}
 _TARGETS = r"""scope => Array.from(document.querySelectorAll(scope)).filter(el => el.checkVisibility()).map(el => {
-    const r = el.getBoundingClientRect();
+    const label = el.type === 'checkbox' && (el.closest('label') ||
+        (el.id && document.querySelector(`label[for="${CSS.escape(el.id)}"]`)));
+    const r = (label || el).getBoundingClientRect();
     return {name: (el.getAttribute('aria-label') || el.textContent || el.name || '').trim()
             .replace(/\s+/g, ' ').slice(0, 60), tag: el.tagName.toLowerCase(), testid: el.getAttribute('data-testid'),
         width: r.width, height: r.height, left: r.left, right: r.right};
@@ -224,6 +232,12 @@ def test_opened_contact_cards_keep_their_targets_at_200_percent(browser, base_ur
     context, page = _zoomed_page(browser, _login_storage_state)
     try:
         page.goto(base_url + "/events/", wait_until="domcontentloaded")
+        checkbox = page.locator("[data-list-bulk-item]:enabled").first
+        label = page.locator('label[for="' + checkbox.get_attribute("id") + '"]')
+        label.click(position={"x": 2, "y": 2})
+        expect(checkbox).to_be_checked()
+        label.click(position={"x": 2, "y": 2})
+        expect(checkbox).not_to_be_checked()
         toggles = page.get_by_test_id("event-card-toggle")
         expect(toggles.first).to_be_visible()
         count = toggles.count()

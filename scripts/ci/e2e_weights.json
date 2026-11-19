@@ -59,16 +59,16 @@
   "test_episodes.py": 9.017,
   "test_event_create_case_context.py": 194.247,
   "test_event_field_groups.py": 9.317,
-  "test_event_list.py": 24.65,
+  "test_event_list.py": 68.519,
   "test_event_list_cards_roles.py": 57.624,
-  "test_event_list_day_groups.py": 64.952,
+  "test_event_list_day_groups.py": 98.025,
   "test_event_min_contact_level_client_retained.py": 4.524,
   "test_export_statistics.py": 21.06,
   "test_external_report.py": 9.132,
   "test_field_conditions.py": 46.887,
   "test_fieldtemplate_default_value.py": 9.344,
   "test_file_vault.py": 31.555,
-  "test_filters.py": 29.869,
+  "test_filters.py": 46.095,
   "test_free_text_review_acceptance.py": 72.472,
   "test_fuzzy_search.py": 7.852,
   "test_goals_htmx.py": 15.678,
@@ -87,7 +87,9 @@
   "test_keyboard_shortcuts.py": 2.59,
   "test_layout.py": 26.711,
   "test_list_announcement.py": 18.596,
-  "test_list_zoom_acceptance.py": 62.0,
+  "test_list_bulk_actions.py": 25.695,
+  "test_list_field_filters.py": 115.513,
+  "test_list_zoom_acceptance.py": 31.194,
   "test_lockout_recovery.py": 2.287,
   "test_logout_cleanup.py": 14.191,
   "test_mfa_backup_codes.py": 20.994,
@@ -145,7 +147,7 @@
   "test_review_forms_narrow_viewport.py": 47.637,
   "test_search_entry.py": 18.123,
   "test_security_hardening.py": 12.281,
-  "test_session_storage_after_leave.py": 70.0,
+  "test_session_storage_after_leave.py": 39.371,
   "test_statistics_chart_load_order.py": 26.526,
   "test_statistics_charts.py": 28.766,
   "test_statistics_dashboard.py": 21.43,
@@ -189,6 +191,39 @@
         "test_passkey_removal_takeover.py": 4,
         "test_quick_exit_geometry.py": 171
       }
+    },
+    "additional_measurement": {
+      "source": "milestone61-new-e2e-timings.xml",
+      "measured_at": "2026-11-17T10:17:58.323892+00:00",
+      "head": "293f01523f7dc8b9b56be40204d1ce600064187f",
+      "scale": 1.0,
+      "files": [
+        "test_list_bulk_actions.py",
+        "test_list_field_filters.py"
+      ]
+    },
+    "sort_views_measurement": {
+      "source": "m61-sort-views-e2e.xml",
+      "measured_at": "2026-11-17",
+      "head": "4edc6a41449af42cfe3158298a26f2fe07b2a8c3",
+      "scale": 1.0,
+      "files": [
+        "test_event_list.py",
+        "test_event_list_day_groups.py",
+        "test_filters.py",
+        "test_list_field_filters.py",
+        "test_list_zoom_acceptance.py",
+        "test_session_storage_after_leave.py"
+      ]
+    },
+    "sort_views_final_measurement": {
+      "source": "m61-sort-views-e2e-final.xml",
+      "measured_at": "2026-11-17",
+      "head": "36d6299c4a830ba04a0441072d5a57ec85c6365e",
+      "scale": 1.0,
+      "files": [
+        "test_list_field_filters.py"
+      ]
     }
   }
 }

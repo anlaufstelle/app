@@ -1,9 +1,9 @@
 """E2E: the quick-exit button covers no control and leaves no tap trap (Refs #2660, #2663).
 
-The button is a corner button that reaches into the page (about y = 4..48 px at
-the right edge) inside a sticky wrapper that also holds the offline, sync and
-conflict bars. This spec measures the real boxes in the states a person can end
-up in:
+Online, the button shares an opaque sticky toolbar with the search field.
+Standalone and offline pages retain the floating corner button. The sticky
+wrapper also holds the offline, sync and conflict bars. This spec measures the
+real boxes in the states a person can end up in:
 
 * **Resting state** (scroll position 0): for the widths 390, 640, 767, 768, 830,
   1024 and 1440 px, no visible ``a``, ``button``, ``input``, ``select``,
@@ -13,11 +13,11 @@ up in:
   title row carries action buttons, the forced-password-change page and the
   session-less offline fallback (both standalone pages with their own copy of
   the button), and the static offline shell with its navigation.
-* **Scrolled** (page scrolled away from the top): the button stays in its corner
-  and covers only its own surface. Sampling the top band with
-  ``elementFromPoint`` finds no point outside the button where the sticky
-  wrapper or the status container itself is the topmost element, i.e. no
-  transparent strip that swallows taps while content scrolls underneath.
+* **Scrolled** (page scrolled away from the top): the button stays in its corner.
+  The online toolbar keeps search and exit reachable and has no wrapper tap
+  traps outside its bounded, opaque rectangle. Standalone and offline pages
+  allow only the button surface. Sampling with ``elementFromPoint`` retains
+  the transparent-wrapper trap check everywhere outside these explicit surfaces.
 * **Status bars** (online page and offline shell): the offline bar with its
   counter link, the sync, conflict and "unclear" bars, and the static notices
   (authentication pending, offline key expired, revocation pending) are raised;
@@ -130,10 +130,10 @@ _OVERLAPS = """
 }
 """
 
-# Tap traps: points of the band stuck to the top, outside the button, where the
-# transparent wrapper (or the status container itself) is the topmost element.
+# Tap traps outside the button and, only for the explicit online contract, the
+# opaque search toolbar. Offline and standalone callers retain the original probe.
 _TAP_TRAPS = """
-() => {
+(onlineToolbar) => {
     const button = document.getElementById("quick-exit-button");
     const b = button.getBoundingClientRect();
     // Tailwind pages wrap the button in a ".sticky"/".fixed" element; the session-less
@@ -141,11 +141,15 @@ _TAP_TRAPS = """
     const wrapper = button.closest(".sticky, .fixed, .quick-exit-bar");
     if (!wrapper) throw new Error("the quick-exit button has no sticky or fixed wrapper");
     const w = wrapper.getBoundingClientRect();
+    const toolbar = onlineToolbar ? document.getElementById("quick-exit-bar") : null;
+    if (onlineToolbar && !toolbar) throw new Error("the online search toolbar is missing");
+    const t = toolbar ? toolbar.getBoundingClientRect() : null;
     const bottom = Math.min(Math.max(w.bottom, b.bottom) + 2, innerHeight - 1);
     const traps = [];
     for (let y = 1; y < bottom; y += 3) {
         for (let x = 1; x < innerWidth; x += 6) {
             if (x >= b.left && x <= b.right && y >= b.top && y <= b.bottom) continue;
+            if (t && x >= t.left && x <= t.right && y >= t.top && y <= t.bottom) continue;
             const el = document.elementFromPoint(x, y);
             if (el && wrapper.contains(el)
                 && (el === wrapper || el.id === "quick-exit-bar" || el.id === "offline-status"
@@ -159,6 +163,8 @@ _TAP_TRAPS = """
         wrapperTop: Math.round(w.top),
         wrapperHeight: Math.round(w.height),
         button: [Math.round(b.left), Math.round(b.top), Math.round(b.right), Math.round(b.bottom)],
+        toolbar: t ? [t.left, t.top, t.right, t.bottom] : null,
+        toolbarBackground: toolbar ? getComputedStyle(toolbar).backgroundColor : null,
         trapCount: traps.length,
         traps: traps.slice(0, 5),
     };
@@ -269,18 +275,43 @@ def _scroll_away(page):
     assert scrolled > 0, "the page did not scroll"
 
 
-def _measure_scrolled(page, label):
-    """Scrolled state: the button keeps its corner and the wrapper leaves no tap trap."""
+def _measure_scrolled(page, label, *, online_toolbar=False):
+    """Only layout-online pages reserve the opaque search toolbar (Refs #2866)."""
     page.locator("#quick-exit-button").wait_for(state="visible")
-    result = page.evaluate(_TAP_TRAPS)
+    result = page.evaluate(_TAP_TRAPS, online_toolbar)
     assert result["scrollY"] > 0, f"{label}: not scrolled"
     assert result["wrapperTop"] == 0, f"{label}: the sticky wrapper left the top edge ({result['wrapperTop']})"
     left, top, right, bottom = result["button"]
     assert right <= page.viewport_size["width"] and 0 <= top < 16 and bottom <= 56, (
         f"{label}: the button left its corner {result['button']}"
     )
+    if online_toolbar:
+        toolbar_left, toolbar_top, toolbar_right, toolbar_bottom = result["toolbar"]
+        assert 0 <= toolbar_left < toolbar_right <= page.viewport_size["width"], f"{label}: toolbar leaves viewport"
+        assert toolbar_top == 0 and 0 < toolbar_bottom <= 72, f"{label}: toolbar is not a bounded top row"
+        assert result["toolbarBackground"] not in ("transparent", "rgba(0, 0, 0, 0)"), (
+            f"{label}: the toolbar must have its own opaque surface"
+        )
+        search = page.locator("[data-testid='header-search'] input[name='q']")
+        trigger = page.locator("[data-mobile-search-trigger]:visible")
+        if trigger.count():
+            trigger.click()
+        expect(search).to_be_visible()
+        expect(search).to_be_editable()
+        search_on_top = search.evaluate(
+            """el => {
+                const r = el.getBoundingClientRect();
+                return document.elementFromPoint((r.left + r.right) / 2, (r.top + r.bottom) / 2) === el;
+            }"""
+        )
+        assert search_on_top, f"{label}: another element covers the search field centre"
+        search.focus()
+        expect(search).to_be_focused()
+        if trigger.count():
+            trigger.click()
+            expect(search).to_be_hidden()
     assert result["trapCount"] == 0, (
-        f"{label}: {result['trapCount']} points beside the button are caught by the sticky wrapper, "
+        f"{label}: {result['trapCount']} points outside the allowed surfaces are caught by the sticky wrapper, "
         f"e.g. {result['traps']}"
     )
     on_top = page.evaluate(
@@ -291,6 +322,10 @@ def _measure_scrolled(page, label):
         }"""
     )
     assert on_top, f"{label}: the button is not the topmost element at its centre while scrolled"
+    if online_toolbar:
+        button = page.locator("#quick-exit-button")
+        button.focus()
+        expect(button).to_be_focused()
 
 
 def _raise_bars(page, state, label):
@@ -357,13 +392,13 @@ class TestQuickExitGeometry:
 
     @pytest.mark.parametrize("width", WIDTHS)
     @pytest.mark.parametrize("path", ONLINE_PATHS)
-    def test_scrolled_online_page_has_only_the_button_surface(
+    def test_scrolled_online_page_respects_its_toolbar_or_standalone_surface(
         self, browser, base_url, _login_storage_state, path, width
     ):
         context, page = _open_online(browser, base_url, _login_storage_state, path, width)
         try:
             _scroll_away(page)
-            _measure_scrolled(page, f"{path} scrolled @ {width}px")
+            _measure_scrolled(page, f"{path} scrolled @ {width}px", online_toolbar=path != "/password-change/")
         finally:
             context.close()
 
@@ -408,7 +443,7 @@ class TestStatusBars:
             for width_px, right in bar_widths:
                 assert round(right) == wrapper_right, f"{label}: a bar ends at {right}, not at the page edge"
             _scroll_away(page)
-            _measure_scrolled(page, label + " scrolled")
+            _measure_scrolled(page, label + " scrolled", online_toolbar=kind == "online page")
         finally:
             context.close()
 
@@ -497,6 +532,6 @@ class TestDemoNotice:
                     assert banner.evaluate("el => el.hasAttribute('data-collapsed')")
                 _measure(page, f"demo {path} @ {width}px")
                 _scroll_away(page)
-                _measure_scrolled(page, f"demo {path} scrolled @ {width}px")
+                _measure_scrolled(page, f"demo {path} scrolled @ {width}px", online_toolbar=True)
         finally:
             context.close()

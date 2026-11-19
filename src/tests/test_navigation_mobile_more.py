@@ -1,5 +1,7 @@
 """Das mobile „Mehr"-Menü als vollständige Zweitnavigation (Refs #1813, Konzept #1801 §5.2).
 
+Die Suche steht direkt im Kopf statt im Mehr-Menü.
+
 Mobil gibt es keine Sidebar: alles, was nicht einer der fünf Slots der
 Bottom-Bar ist, muss im „Mehr"-Menü stehen — sonst ist es auf dem Telefon
 schlicht nicht erreichbar. Genau zwei Dinge waren es bisher nicht: die
@@ -33,11 +35,10 @@ from core.models.workitem import DeletionRequest
 # Die Rahmen-Zeilen des Menüs, die keine Registry-Einträge sind (Konzept §5.2:
 # „… ┊ Profil · DE/EN · Abmelden"). Sie stehen hier als sprechende Kürzel, damit
 # die Erwartungstabelle unten wie die Konzept-Tabelle liest.
-SUCHE = "suche"  # Overlay-Button (kein href), deshalb kein Registry-Eintrag
 SPRACHE = "sprache"  # set_language-POST-Form
 ABMELDEN = "abmelden"  # logout-POST-Form
 PROFIL = "/account/"
-HILFE = "/hilfe/"
+ZEITSTROM_HILFE = "/hilfe/zeitstrom/"
 
 
 def _more_menu(content: str) -> str:
@@ -76,9 +77,7 @@ def _more_entries(content: str) -> list[str]:
     entries: list[str] = []
     for match in re.finditer(r"<(a|button|form)\b[^>]*>", menu):
         tag = match.group(0)
-        if 'data-testid="mobile-nav-search"' in tag:
-            entries.append(SUCHE)
-        elif match.group(1) == "a":
+        if match.group(1) == "a":
             href = re.search(r'href="([^"]+)"', tag)
             assert href, f"Menü-Link ohne href: {tag}"
             entries.append(href.group(1))
@@ -103,17 +102,16 @@ class TestMoreMenuPerRole:
     def test_assistant(self, client, assistant_user):
         """Assistants see contacts before files in the complete mobile menu."""
         entries = _more_entries(_render(client, assistant_user))
-        assert entries == [SUCHE, "/events/", "/attachments/", HILFE, PROFIL, SPRACHE, ABMELDEN]
+        assert entries == ["/events/", "/attachments/", ZEITSTROM_HILFE, PROFIL, SPRACHE, ABMELDEN]
 
     def test_staff(self, client, staff_user):
         """Staff see contacts before cases; privacy needs an own pending request."""
         entries = _more_entries(_render(client, staff_user))
         assert entries == [
-            SUCHE,
             "/events/",
             "/cases/",
             "/attachments/",
-            HILFE,
+            ZEITSTROM_HILFE,
             PROFIL,
             SPRACHE,
             ABMELDEN,
@@ -131,12 +129,11 @@ class TestMoreMenuPerRole:
         )
         entries = _more_entries(_render(client, staff_user))
         assert entries == [
-            SUCHE,
             "/events/",
             "/cases/",
             "/attachments/",
             "/datenschutz/",
-            HILFE,
+            ZEITSTROM_HILFE,
             PROFIL,
             SPRACHE,
             ABMELDEN,
@@ -146,14 +143,13 @@ class TestMoreMenuPerRole:
         """Leads see the dashboard, contacts and statistics in the complete menu."""
         entries = _more_entries(_render(client, lead_user))
         assert entries == [
-            SUCHE,
             "/start/",
             "/events/",
             "/cases/",
             "/attachments/",
             "/statistics/",
             "/datenschutz/",
-            HILFE,
+            ZEITSTROM_HILFE,
             PROFIL,
             SPRACHE,
             ABMELDEN,
@@ -166,14 +162,13 @@ class TestMoreMenuPerRole:
         """
         entries = _more_entries(_render(client, admin_user))
         assert entries == [
-            SUCHE,
             "/events/",
             "/cases/",
             "/attachments/",
             "/statistics/",
             "/datenschutz/",
             "/verwaltung/",
-            HILFE,
+            ZEITSTROM_HILFE,
             PROFIL,
             SPRACHE,
             ABMELDEN,
@@ -186,7 +181,7 @@ class TestMoreMenuPerRole:
         anzubieten — und beide Marker gleichzeitig leuchten zu lassen.
         """
         entries = _more_entries(_render(client, super_admin_user, "core:system_dashboard"))
-        assert entries == ["/admin-mgmt/", HILFE, PROFIL, SPRACHE, ABMELDEN]
+        assert entries == ["/admin-mgmt/", "/hilfe/system/", PROFIL, SPRACHE, ABMELDEN]
 
 
 @pytest.mark.django_db

@@ -734,11 +734,13 @@ class TestClientCaseViewMirrorParity:
     # Abweichung im selben Paar reisst den Guard.
     _EXPECTED_DIVERGENCES: dict[str, tuple[int, str]] = {
         "EntityListView.get": (
-            3,
+            5,
             "Basis-Queryset (``Client.objects.for_facility(...).filter(is_active, is_deleted)`` vs. "
             "``cases_with_live_client()``, Refs #1777), Sortierung/Annotation (``last_contact`` ueber "
             "Ereignisse vs. ``select_related``) und Kontext (Kontaktstufen-/Alters-Filter plus "
-            "Merge-Badges, Refs #1876, vs. Status-Filter) sind fachlich verschieden.",
+            "Merge-Badges, Refs #1876, vs. Status-Filter) sind fachlich verschieden. Dazu kommen "
+            "zwei Anweisungen nur bei Personen: vorhandene Hausverbots-Filter-IDs uebernehmen und "
+            "das Badge sonst seitenweise laden (Refs #2857, #2858); Faelle haben diesen Filter nicht.",
         ),
         "EntityDetailView.get": (
             8,

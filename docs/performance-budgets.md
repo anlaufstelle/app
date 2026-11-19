@@ -6,6 +6,7 @@ Diese Budgets sind Ziel- und Referenzwerte für Self-Hoster und Beitragende. Gem
 |---|---|---|---|
 | Zeitstrom | `GET /` | **500 ms** | Hauptlandeseite — Refs #740 Sidebar-Prefetch |
 | Personen-Liste | `GET /clients/` | **500 ms** | Pagination + Annotation `last_contact=Max(...)` |
+| Kontakte-Liste | `GET /events/` | **500 ms** | Rollenbegrenzte Feldfilter und Hausverbots-Schalter — Refs #2825 |
 | Fall-Liste | `GET /cases/` | **500 ms** | Select-related auf `client` und `lead_user` |
 | WorkItem-Inbox | `GET /workitems/` | **500 ms** | Drei Listen, jeweils auf `WORKITEM_INBOX_CAP` |
 | Suche | `GET /search/?q=...` | **500 ms** | seit Refs #827 auf `search_text`-GIN-Index |
@@ -29,3 +30,241 @@ Die Spalte `95%` in `perf_stats.csv` wird anschließend mit der Tabelle oben ode
 Wenn ein Endpoint dauerhaft über Budget liegt: zuerst Root-Cause klären (N+1, fehlender Index, MV-Drift). Eine Budget-Erhöhung gehört in einen separaten PR mit Begründung im Commit-Body und Update der hier verlinkten Quell-Issues.
 
 Die maschinell auswertbare Form steht in [`performance-budgets.json`](performance-budgets.json) — dort nur diese Tabelle als Map `endpoint → ms` einpflegen.
+
+
+## Feldfilter: reproduzierbare Messung
+
+Das Werkzeug [`scripts/benchmark_field_filters.py`](../scripts/benchmark_field_filters.py)
+läuft ausschließlich mit `SEED_ALLOWED=True` in einer zuvor separat angelegten
+Datenbank namens `field_filter_perf`. Es migriert diese Datenbank, lädt `seed --scale large`
+und ergänzt in der Hauptstelle 50.000 Kontakte eines Typs, 500 Fälle, 500 Personen,
+10.000 weitere Kontakte dieser Personen und 400 Hausverbote mit zulässiger Kontaktstufe.
+Wiederholungen ergänzen nur fehlende Benchmark-Datensätze; das Skript löscht keine Daten.
+Die fünf Feldarten sind gleichmäßig gemischt, zehn Prozent der geordneten und Auswahlwerte
+sind leer (fehlender Schlüssel, `null`, `""` oder `[]`). Von den zusätzlichen Hausverboten
+sind jeweils ein Teil inaktiv oder abgelaufen.
+
+Mit den normalen Entwicklungsvariablen für Datenbank und Verschlüsselung:
+
+```bash
+POSTGRES_DB=field_filter_perf flock -n /tmp/anlaufstelle-ci.lock \
+  python scripts/benchmark_field_filters.py > /tmp/field-filter-benchmark.json
+```
+
+Für eine RLS-Messung anschließend dieselbe Datenbank mit einer Anwendungsrolle
+(`NOSUPERUSER NOBYPASSRLS`) über die üblichen `POSTGRES_USER`-/`POSTGRES_PASSWORD`-
+Variablen verbinden und `--measure-only` anhängen. Dieser Modus überspringt
+Migrationen, Seed und `ANALYZE`; die Rolle braucht nur die üblichen Laufzeitrechte.
+Die Ausgabe weist Rolle und Bypass-Flags aus. Ein Lauf als Superuser belegt keine
+RLS-Performance.
+
+Die JSON-Datei enthält je Szenario `EXPLAIN (ANALYZE, BUFFERS)` für Gesamtzahl und
+erste Seite sowie 20 warme, vollständige Django-Aufrufe. Diese lokale Messung enthält
+Authentifizierung, Middleware und HTML-Rendering; Netzwerk und konkurrierende Nutzer
+sind darin nicht enthalten. Ein Aufruf zum Aufwärmen wird verworfen. Der Hausverbotslauf
+misst zusätzlich die vorhandene Python-Auswertung aus `bans.py` gesondert.
+
+Die Locust-Aufgaben `/events/ field filters`, `/events/ active bans`,
+`/cases/ field filters`, `/cases/ contact entries`, `/clients/ field filters`,
+`/clients/ contact entries` und `/clients/ active bans` sind getrennt benannt.
+Die Feldaufgaben werden nur ausgeführt, wenn die Benchmark-Typen in der angemeldeten
+Einrichtung vorhanden sind; ein normaler Seed-Lauf erzeugt dadurch keine irreführenden
+Messwerte für verworfene Feldparameter. Für die Netzwerk-/Parallelmessung die vorbereitete
+Datenbank am lokalen Server verwenden und den oben genannten Locust-Aufruf wiederholen.
+Personen- und Fallsuche gehören nicht zu dieser Teilmessung.
+
+### Lokale RLS-Messung vom 17. November 2026
+
+Gemessen wurde Commit `6ea367efc980716632dd272ad1c971b244f43048` mit Python 3.14.10,
+PostgreSQL 17.12 und zwei sichtbaren CPUs unter Linux. Die frisch aufgebaute Datenbank
+enthielt 112.900 Kontakte; die gemessene Einrichtung davon 70.900 Kontakte, 1.000 Personen
+und 550 Fälle. Die Benchmark-Typen umfassten 60.000 Kontakte, 500 Personen und 500 Fälle.
+Die Laufzeitrolle hatte weder Superuser- noch RLS-Bypass- oder Schema-Erstellungsrechte.
+Ohne Einrichtungskontext waren Kontakte, Personen und Fälle jeweils unsichtbar;
+mit Kontext entsprachen ihre Anzahlen der administrativen Gegenprobe.
+
+Beide vollständigen Läufe verwenden unveränderten Anwendungscode, je einen verworfenen
+Aufwärmaufruf und 20 gemessene Aufrufe pro Szenario. Der erste Lauf unmittelbar nach
+der Vorbereitung überschritt beim Kontakt-Mehrfachfeld das 500-ms-Ziel. Eine anschließende
+isolierte Diagnose desselben Szenarios ergab 285,2 ms p95; der vollständige Wiederholungslauf
+nach Abschluss der Vorbereitung blieb in allen 17 Szenarien unter 500 ms. Die Ursache
+der Schwankung ist nicht nachgewiesen; zwischen den Läufen wurde kein Performance-Fix
+eingespielt und das Budget nicht geändert.
+
+| Szenario | Erster Lauf p95 (ms) | Wiederholung p95 (ms) |
+|---|---:|---:|
+| `contacts_boolean` | 377,3 | 290,3 |
+| `contacts_select` | 426,3 | 339,9 |
+| `contacts_multiselect` | 566,9 | 474,7 |
+| `contacts_number` | 429,6 | 456,6 |
+| `contacts_date` | 420,7 | 407,6 |
+| `contacts_empty` | 306,9 | 322,5 |
+| `contacts_period` | 237,2 | 202,2 |
+| `contacts_active_bans` | 214,4 | 213,1 |
+| `persons_equality` | 129,2 | 130,2 |
+| `persons_range` | 135,6 | 145,0 |
+| `persons_contact` | 412,7 | 334,5 |
+| `persons_contact_period` | 306,8 | 281,1 |
+| `persons_active_bans` | 151,7 | 162,7 |
+| `cases_equality` | 56,7 | 56,0 |
+| `cases_range` | 56,7 | 62,2 |
+| `cases_contact` | 135,9 | 126,2 |
+| `cases_contact_period` | 117,5 | 108,5 |
+
+Diese Entwicklungsumgebung verwendet PostgreSQL 17 statt des Projektziels PostgreSQL 18.
+Die Messung umfasst weder Netzwerk noch konkurrierende Nutzer und garantiert daher
+keine Produktionslatenz; die geringe Reserve beim Mehrfachfeld und die Streuung zwischen
+den Läufen bleiben bei einer Messung auf der Zielumgebung zu prüfen.
+
+### Sortierung: Messung und verbleibender Zielnachweis
+
+Der bestehende Benchmark enthält zusätzlich sechs Sortierprofile. Gemessen wurden
+die lokalen Commits `5f10517111e7a07052141d76473b57e817504e89` und
+`36d6299c4a830ba04a0441072d5a57ec85c6365e` unter denselben Datenmengen und RLS-Grenzen
+wie oben, mit Python 3.14.10, PostgreSQL 17.12, zwei sichtbaren CPUs und einem
+4-GiB-Speicherlimit. Je Profil folgen auf einen verworfenen Aufwärmaufruf 20 gemessene
+Anwendungsaufrufe ohne parallele Testläufe; Netzwerk und konkurrierende Nutzer sind
+weiterhin nicht enthalten.
+
+| Sortierprofil | Vor Optimierung p95 (ms) | Nach Optimierung p95 (ms) |
+|---|---:|---:|
+| `contacts_order_time` | 502,2 | 434,1 |
+| `contacts_order_number` | 3115,0 | 561,4 |
+| `contacts_order_date` | 3011,9 | 586,0 |
+| `contacts_order_person_number` | 5292,6 | 593,2 |
+| `persons_order_number` | 363,9 | 303,8 |
+| `cases_order_number` | 214,3 | 151,6 |
+
+Die Abfragepläne zeigten vorher bis zu 60.000 wiederholte Zugriffe für dieselben
+Sortierquellen und Feldzuordnungen. Die Sortierung verwendet jetzt die vorhandene
+Zeile beziehungsweise direkte Verknüpfungen; eine SQL-Unterabfrage prüft die aktuell
+zulässigen Typ-/Feldzuordnungen gemeinsam. Bedingungen für Rolle, Einrichtung,
+Sichtbarkeit, Verschlüsselung und lebende Bezüge bleiben Teil derselben SQL-Abfrage.
+Listen ohne gewählten gespeicherten Filter oder Ansicht berechnen außerdem keinen
+unnötigen Vergleichsschnappschuss mehr.
+
+Das 500-ms-Ziel wird in diesem lokalen Lauf bei drei Kontaktsortierungen weiterhin
+überschritten. Auch unveränderte Filterprofile streuen hier über das Ziel, etwa
+`contacts_date` mit 626,8 ms und `persons_contact` mit 615,3 ms. Es wurde kein Index
+ergänzt und kein Budget erhöht. Der Lastnachweis auf PostgreSQL 18 sowie die weitere
+Indexentscheidung bleiben in #2825
+offen; diese Messung ersetzt den Zielumgebungsnachweis nicht.
+
+### Ladeweg einer gespeicherten Kontaktansicht am 19. November 2026
+
+Gemessen wurde mit der Zeilenisolation und dem synthetischen PostgreSQL-18-Bestand
+aus dem folgenden Abschnitt. Der direkte Aufruf und die gespeicherte Ansicht
+verwendeten denselben Ja/Nein-Filter, dieselbe Zahlenfeldsortierung und dieselben
+Spalten. Auf zwei Aufwärmrunden folgten je Variante 30 gemessene Django-Aufrufe
+ohne Netzwerkstrecke. Der gesamte Ladeweg umfasst beide Requests pro Runde.
+
+| Schritt | p95 vorher (ms) | p95 danach (ms) | SQL-Anweisungen vorher → danach (Median) |
+|---|---:|---:|---:|
+| Ansicht prüfen und weiterleiten | 74,9 | 37,8 | 30 → 20 |
+| Liste mit gespeicherter Ansicht öffnen | 430,7 | 453,3 | 77 → 77 |
+| Gesamter Ladeweg | 499,1 | 489,2 | 107 → 97 |
+| Direkter Listenaufruf | 284,4 | 283,7 | 33 → 33 |
+
+Der Ladeaufruf prüft die gespeicherte Definition und führt zur Liste oder bei
+einer veralteten Definition zur Detailseite. Das Aufbauen der Vorschau entfällt
+auf diesem Weg. Im Nachlauf lag der vollständige Aufruf mit wenig Reserve unter
+500 ms. Die Streuung der unveränderten Listenabfrage ist in beiden Läufen sichtbar.
+
+### PostgreSQL 18 mit aktiver Zeilenisolation am 19. November 2026
+
+Gemessen wurde `2a6e8eb7920ae4284b2dfad68bbfad27557218c0` mit PostgreSQL 18.7,
+Python 3.14.10 und `shared_buffers=64MB`. Der Linux-Host (AMD Ryzen 7 PRO 5850U)
+stellte acht logische CPUs per Affinität bereit. Die Anwendung lief als
+`m61_benchmark_app` ohne Superuser- und RLS-Bypass-Rechte. In der Einrichtung waren
+70.900 Kontakte (davon 60.000 vom Benchmark-Typ), 1.000 Personen und 550 Fälle
+sichtbar. Die Auswertung fand 135 gültige Hausverbote. Pro Profil folgten auf einen
+verworfenen Aufwärmaufruf 20 gemessene Django-Aufrufe. Der Lauf hielt den gemeinsamen
+Test-Lock und hatte keine HTTP-Netzwerkstrecke oder konkurrierende Testnutzer.
+
+| Profil | p95 (ms) |
+|---|---:|
+| `contacts_boolean` | 235,6 |
+| `contacts_select` | 262,7 |
+| `contacts_multiselect` | 246,0 |
+| `contacts_number` | 210,3 |
+| `contacts_date` | 243,8 |
+| `contacts_exclude_option` | 261,3 |
+| `contacts_exclude_type` | 154,2 |
+| `contacts_empty` | 197,3 |
+| `contacts_period` | 196,1 |
+| `contacts_active_bans` | 130,9 |
+| `persons_equality` | 112,6 |
+| `persons_range` | 114,6 |
+| `persons_contact` | 288,2 |
+| `persons_contact_period` | 238,3 |
+| `persons_active_bans` | **531,0** |
+| `cases_equality` | 52,4 |
+| `cases_range` | 51,6 |
+| `cases_contact` | 110,5 |
+| `cases_contact_period` | 95,3 |
+| `contacts_order_time` | 209,5 |
+| `contacts_order_number` | 218,1 |
+| `contacts_order_date` | 268,0 |
+| `contacts_order_person_number` | 225,0 |
+| `persons_order_number` | 137,6 |
+| `cases_order_number` | 63,3 |
+
+Die Pläne stützen vorerst den Verzicht auf zusätzliche JSON-Indizes. Bei Kontakten
+zählten Ja/Nein und Mehrfachauswahl per parallelem Tabellenscan in rund 51 ms. Der
+Zahlenbereich verwendete einen Bitmap-Scan und zählte in rund 33 ms. Bei Personen
+nutzte die Gleichheitsbedingung vorhandene relationale Indizes und zählte in rund 9 ms.
+Der Plan für passende Kontakte prüfte die Beziehung über vorhandene Indizes und
+brauchte für die erste Seite 171 ms. Bei Fällen zählte der Scan mit Gleichheitsbedingung
+in rund 3 ms. GIN kann passende Operatoren für Gleichheit oder Enthaltensein unterstützen.
+Die verwendeten Zahlen- und Datumsbereiche brauchen geordnete Ausdrücke. Beide Profile
+haben im gemessenen Lauf Reserve zum Budget.
+
+Die Personenliste mit gültigen Hausverboten überschritt das 500-ms-Ziel (Median
+474,9 ms). In der Einzelmessung waren es 362,7 ms bis zum Aufbau der Abfrage,
+15,9 ms für die Zählung und 63,4 ms für die erste Seite. Die separat gemessene
+allgemeine Hausverbotsauswertung dauerte 23,2 ms. Die Zahlen grenzen die weitere
+Untersuchung auf die Vorbereitung des Personenfilters ein. Die Regel in `bans.py`
+bleibt gemeinsam mit dem Banner.
+
+Ein HTTP-Lauf auf Stand `e643a21` mit fünf `StaffUser` über zwei Minuten auf
+derselben Datenbank und RLS-Rolle verwendete zwei Gunicorn-Worker mit je zwei Threads.
+Der Locust-CSV-Auszug enthält 285 Aufrufe ohne HTTP-Fehler. Kontakte mit Feldfiltern
+lagen bei 300 ms p95, Personen bei 180 ms und Fälle bei 97 ms. Der Hausverbotsfilter
+lag bei Kontakten bei 370 ms und bei Personen bei 630 ms. Die kleine Stichprobe von
+sechs Aufrufen beim letztgenannten Profil begrenzt die Aussagekraft. Auch unter
+HTTP-Last war dies das einzige Listenprofil über dem Budget. Die Suchprofile aus
+#2865 bleiben zurückgestellt.
+
+### Hausverbotsfilter der Personenliste nach der Abfrageänderung
+
+Die Abfrage verwendet den vorhandenen Index auf den Dokumentationstyp. Für die
+verbleibenden Kontakte prüft eine skalare Unterabfrage im selben SQL-Statement,
+ob die zugeordnete Person aktiv und außerhalb des Papierkorbs ist. Im
+synthetischen PostgreSQL-18-Bestand lieferten beide Abfragen dieselben 134
+Personen. Bei fünf `EXPLAIN (ANALYZE, BUFFERS)`-Läufen sank die mediane SQL-Zeit
+für 1.000 Kandidaten von 141 auf 7 ms. Bei 25 Kandidaten lag sie in beiden
+Varianten unter 0,3 ms.
+
+Der gezielte HTTP-Nachlauf auf derselben synthetischen Datenbank mit aktiver RLS
+verwendete je 55 Sekunden, fünf angemeldete Sitzungen mit einer Sekunde Pause
+zwischen Anfragen und zwei Gunicorn-Worker mit je zwei Threads. Auf
+`/clients/?active_bans=1` sank der p95 von 790 ms (156 Anfragen) auf 230 ms
+(220 Anfragen). Beide Läufe blieben ohne HTTP-Fehler. Das Budget bleibt bei
+500 ms. Die Messung stützt den Verzicht auf zusätzliche Indizes.
+
+### Gespeicherte Gesamtansichten
+
+Im selben PostgreSQL-18-Testbestand wurden die drei Listen mit einem Ja/Nein-Filter
+und Sortierung nach einem Zahlenfeld aufgerufen. Die gespeicherte Ansicht enthält
+zusätzlich die Zahlenfeld-Spalte. Pro Weg folgten auf einen Aufwärmaufruf 20
+gemessene Django-Aufrufe. Beim Laden der Ansicht sind der Aufruf zum Wiederherstellen
+der Konfiguration, die Weiterleitung und der Listenaufruf in der Zeit enthalten.
+
+| Liste | Direkter Aufruf p95 (ms) | Laden der gespeicherten Ansicht p95 (ms) |
+|---|---:|---:|
+| Kontakte | 247,1 | 504,3 |
+| Personen | 133,7 | 261,3 |
+| Fälle | 69,2 | 187,1 |
+
+Der vollständige Ladeweg der Kontaktansicht lag in diesem Lauf knapp über 500 ms.
+Der direkte Listenaufruf hatte 253 ms Reserve zum Budget.

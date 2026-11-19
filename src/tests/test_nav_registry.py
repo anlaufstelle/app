@@ -22,6 +22,7 @@ from itertools import combinations
 import pytest
 from django.urls import reverse
 from django.urls.resolvers import URLResolver
+from django.utils.translation import override
 
 from core import nav
 from core.models.user import User
@@ -80,7 +81,11 @@ NAV_ROUTE_PREFIXES = (
 # Free-text review adds a list and one source-field review route.
 # Refs #2668: Episode and task forms each add a dynamic-fields partial route.
 # Refs #2809: the Zeitstrom ban details switch adds one POST route: 187 -> 188.
-_EXPECTED_TOTAL_PATTERNS = 188
+# Milestone 61 adds eight routes: 188 -> 196 (Refs #2820).
+# #2911: saved_filter_manage, saved_filter_create, saved_filter_detail,
+# saved_filter_load and saved_filter_edit (+5).
+# #2904: list_columns (+1); #2923: list_bulk_review and list_bulk_execute (+2).
+_EXPECTED_TOTAL_PATTERNS = 196
 
 
 def _prefixed_route_names() -> dict[str, str]:
@@ -286,6 +291,12 @@ def test_contacts_has_its_own_family_and_navigation_entries():
 def test_contacts_visibility_matches_assistant_gate(role):
     user = User(role=role)
     assert nav.is_visible(nav.CONTACTS, user) == (role in {"assistant", "staff", "lead", "facility_admin"})
+
+
+@pytest.mark.parametrize(("language", "label"), [("de", "Ereignisse"), ("en", "Events")])
+def test_events_navigation_label_follows_the_interface_language(language, label):
+    with override(language):
+        assert str(nav.CONTACTS.label) == label
 
 
 @pytest.mark.django_db

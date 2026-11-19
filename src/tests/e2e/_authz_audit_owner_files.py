@@ -35,3 +35,28 @@ def ensure_owner_attachments() -> int:
         users = list(User.objects.filter(facility=facility).order_by("username"))
         created += attach_files_to_client_and_case(facility, users)
     return created
+
+
+def ensure_saved_filters() -> int:
+    """Provide owner-bound saved-filter anchors in the isolated live-audit seed."""
+    from core.models import SavedListFilter
+    from core.services.saved_list_filters import mutate_saved_filter
+
+    created = 0
+    for facility in Facility.objects.order_by("name"):
+        admins = User.objects.filter(facility=facility, role=User.Role.FACILITY_ADMIN)
+        owner = admins.filter(username="admin").first() or admins.order_by("username").first()
+        if (
+            owner is not None
+            and not SavedListFilter.objects.filter(facility=facility, owner=owner, list_kind="events").exists()
+        ):
+            mutate_saved_filter(
+                facility,
+                owner,
+                "events",
+                "create",
+                name="AuthZ audit filter",
+                definition={"version": 1, "params": {}, "fields": []},
+            )
+            created += 1
+    return created

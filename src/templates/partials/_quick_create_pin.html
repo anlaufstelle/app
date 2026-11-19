@@ -1,0 +1,9 @@
+{% load i18n %}
+{% blocktrans asvar pin_label %}{{ label }} anpinnen{% endblocktrans %}
+{% blocktrans asvar unpin_label %}{{ label }} lösen{% endblocktrans %}
+<button type="button" class="quick-create-pin" hidden @click.stop="togglePin"
+        data-quick-create-pin="{{ kind }}"
+        data-pin-label="{{ pin_label }}" data-unpin-label="{{ unpin_label }}"
+        aria-label="{{ pin_label }}" aria-pressed="false">
+    <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path stroke-linecap="round" stroke-linejoin="round" d="M12 17v5M8 3h8M9 3v5l-3 4v3h12v-3l-3-4V3"/></svg>
+</button>

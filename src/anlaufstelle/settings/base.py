@@ -173,8 +173,8 @@ MIDDLEWARE = [
     # can still rewrite the header CSPMiddleware set on the way out.
     "core.middleware.admin_csp_relax.AdminCSPRelaxMiddleware",
     # DemoUmamiCSPRelaxMiddleware likewise in front of CSPMiddleware (header
-    # rewrite on the way out). No-op outside DEMO_MODE — relaxes the policy
-    # only on the demo, after login, for the Umami host. Refs #1604.
+    # rewrite on the way out). No-op outside DEMO_MODE; otherwise scoped to
+    # eligible demo HTML and configured origins. Refs #1604/#2940.
     "core.middleware.demo_umami_csp_relax.DemoUmamiCSPRelaxMiddleware",
     "csp.middleware.CSPMiddleware",
     "django.middleware.security.SecurityMiddleware",
@@ -760,6 +760,7 @@ CONTENT_SECURITY_POLICY = {
 # CSP-Freigabe des konfigurierten Hosts. Der Release-Quelltext traegt keine
 # instanzspezifischen Hosts/IDs (Refs #1701).
 UMAMI_WEBSITE_ID = None
+UMAMI_PUBLIC_WEBSITE_ID = None
 UMAMI_SCRIPT_SRC = ""
 # Session-Recorder/Heatmap-Skript (nur demo.anlaufstelle.app, Refs #1604).
 UMAMI_RECORDER_SRC = ""

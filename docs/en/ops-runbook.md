@@ -237,6 +237,13 @@ Invariants that hold for **every** stack:
 
 ---
 
+
+### 1.5 Public demo measurement
+
+The regular `.env.demo` can set `UMAMI_PUBLIC_WEBSITE_ID` alongside `UMAMI_WEBSITE_ID`. The public ID covers anonymous selection and confirmed demo starts. The app uses separate consent. Include the current privacy text from `dev-ops/deploy/demo/templates/core/legal/privacy.html` in the regular demo configuration.
+
+If the temporary overlay from #2939 was active, carry the public ID into `.env.demo` during the regular update. Then verify through Compose that neither `hotfix-2939` nor `hotfix-2939-r2` is mounted. Check public selection, the legal pages, both privacy controls and the signed-in consent prompt before removing either temporary directory.
+
 ## 2. Rollback Procedure
 
 ### 2.1 Reset the Image (without DB Rollback)
@@ -857,6 +864,14 @@ docker compose -f docker-compose.prod.yml run --rm maintenance \
 ```
 
 ---
+
+### 3.6 List indexes and personal views
+
+`rebuild_search_text` checks derived indexes for **people, cases and events**. The existing [Admin Guide maintenance procedure](admin-guide.md#protection-display-and-sensitivity-changes) describes `--dry-run` and `--facility <UUID>`. In production, use the `maintenance` service with RLS bypass; an empty run under the app role is not evidence. Supported write and configuration paths maintain the indexes. Removed, anonymized or deleted contents do not remain as search text. Rebuilding changes no business values, timestamps or history. The person and case GIN trigram indexes prepare access technically; they do not change the active query scope governed by ADR-043.
+
+Personal filters (`SavedListFilter`) store encrypted names and versioned definitions; personal columns (`PersonalListColumns`) store only source/field identifiers and order. Both belong to an account, facility and list kind, with facility scoping and RLS; account or facility deletion cascades to them. `reencrypt_fields` also rotates saved-filter names and definitions and reports a separate counter. Include them in the existing key and backup verification in § 9.5. Filter values, names and selected business cell values belong neither in access logs nor technical audit details; continue redacting query strings.
+
+After role or catalogue changes, an unexecutable saved definition is expected: first review its remaining visible conditions in **Manage**, then explicitly adjust it. Do not “repair” it by automatically dropping conditions or changing ownership. Columns display newly inaccessible items neutrally as **Unavailable**. Changes from another browser window produce version conflicts rather than silent overwrites.
 
 ## 4. Log Analysis
 
@@ -3398,5 +3413,5 @@ Check lock-file drift     make deps-check
 
 <!-- translation-source: docs/ops-runbook.md -->
 <!-- translation-version: v0.99.11 -->
-<!-- translation-date: 2026-11-12 -->
-<!-- source-hash: 2e872a62dcd1bb5a7be69b7ca75fe0d69192048a -->
+<!-- translation-date: 2026-11-17 -->
+<!-- source-hash: e56ea728d5358b166fca3edb00081b462c062159 -->

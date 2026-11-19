@@ -54,6 +54,8 @@
     var containers = document.querySelectorAll("[data-filter-persist]");
     var elements = [];
     containers.forEach(function (container) {
+      // Personal definitions stay server-side, including their metadata values.
+      if (container.querySelector('[name="saved"], [name="adjust_saved"]')) return;
       var inputs = container.querySelectorAll("select[name], input[name]");
       inputs.forEach(function (el) {
         if (el.hasAttribute("data-filter-persist-exclude")) return;
@@ -276,10 +278,12 @@
     });
   }
 
-  // ---- Filter panel of the contacts list (details[data-filter-panel]) ----
+  // ---- Shared list filter panel (details[data-filter-panel]) ----
 
-  var PANEL = "details[data-filter-panel]";
-  var PANEL_BODY = "[data-filter-panel-body]";
+  // The "Ansichten" menu of the toolbar (data-list-menu) shares focus, Escape
+  // and outside-click handling; the filter panel comes first in the toolbar.
+  var PANEL = "details[data-filter-panel], details[data-list-menu]";
+  var PANEL_BODY = "[data-filter-panel-body], [data-list-menu-body]";
 
   function panelToggle(panel) {
     return panel.querySelector("summary");
@@ -362,7 +366,7 @@
     var detail = event.detail || {};
     var old = detail.target;
     var fragment = detail.fragment;
-    if (!old || !fragment || !old.matches || !old.matches("form[data-filter-persist]")) return;
+    if (!old || !fragment || !old.matches || !old.matches("form") || !old.querySelector(PANEL)) return;
     hideSubmitFallbacks(fragment);
     var oldPanel = old.querySelector(PANEL);
     var newPanel = fragment.querySelector(PANEL);
@@ -380,17 +384,101 @@
     if (target && target.matches && target.matches("form[data-filter-persist]")) saveFilters();
   });
 
+  // ---- List frame (#2946): sort selection, loading and error state ----
+
+  var LIST_TABLE = "[data-list-table]";
+
+  function listError(table) {
+    var frame = table.closest("[data-list-frame]");
+    return frame ? frame.querySelector("[data-list-error]") : null;
+  }
+
+  function listTable(event) {
+    var table = event.detail && event.detail.target;
+    return table && table.matches && table.matches(LIST_TABLE) ? table : null;
+  }
+
+  // The sort selection of phones has no button of its own: it sends its form.
+  document.addEventListener("change", function (event) {
+    var select = event.target;
+    if (select && select.matches && select.matches("[data-list-sort-select]") && select.form) {
+      select.form.requestSubmit();
+    }
+  });
+
+  // While the list reloads, the previous rows stay dimmed (input.css) and the
+  // status line announces the reload; the response replaces it with the result.
+  document.addEventListener("htmx:beforeRequest", function (event) {
+    var table = listTable(event);
+    if (!table) return;
+    table.setAttribute("aria-busy", "true");
+    var error = listError(table);
+    if (error) error.hidden = true;
+    var status = document.querySelector("[data-list-status][data-loading-text]");
+    if (status) status.textContent = status.getAttribute("data-loading-text");
+  });
+
+  document.addEventListener("htmx:afterRequest", function (event) {
+    var table = listTable(event);
+    if (table) table.removeAttribute("aria-busy");
+  });
+
+  // A failed reload keeps the last rows and offers the same request again.
+  function showListError(event) {
+    var table = listTable(event);
+    var error = table && listError(table);
+    if (!error) return;
+    var xhr = event.detail.xhr;
+    // 4xx answers (session, permissions, archived facility) keep their handling in htmx-errors.js.
+    if (event.type === "htmx:responseError" && xhr && xhr.status < 500) return;
+    // The banner replaces the generic toast of htmx-errors.js.
+    event.stopPropagation();
+    error.dataset.retryPath = event.detail.pathInfo ? event.detail.pathInfo.finalRequestPath : "";
+    error.hidden = false;
+  }
+  ["htmx:responseError", "htmx:sendError", "htmx:timeout"].forEach(function (name) {
+    document.addEventListener(name, showListError, true);
+  });
+
+  document.addEventListener("click", function (event) {
+    var retry = event.target && event.target.closest ? event.target.closest("[data-list-retry]") : null;
+    if (!retry) return;
+    var error = retry.closest("[data-list-error]");
+    var frame = retry.closest("[data-list-frame]");
+    var table = frame ? frame.querySelector(LIST_TABLE) : null;
+    if (table && error && error.dataset.retryPath) {
+      htmx.ajax("GET", error.dataset.retryPath, { target: table, swap: "innerHTML" });
+    }
+  });
+
+  // A removed chip takes the focus with it: move it to a control that stays —
+  // the header field for the search chip, otherwise the filter button.
+  var chipFocus = null;
+  document.addEventListener("click", function (event) {
+    var chip = event.target && event.target.closest ? event.target.closest("[data-chip-remove], [data-filter-clear-all]") : null;
+    var frame = chip && chip.closest("[data-list-frame]");
+    if (!frame) return;
+    var search = chip.getAttribute("data-filter-key") === "q" && document.querySelector("[data-list-search]");
+    chipFocus = { frame: frame, search: search };
+  });
+  document.addEventListener("htmx:afterSettle", function (event) {
+    if (!chipFocus || !listTable(event)) return;
+    var next = chipFocus.search || chipFocus.frame.querySelector("[data-filter-panel-toggle]");
+    chipFocus = null;
+    if (next) next.focus();
+  });
+
   // Reset-Link-Delegation global registrieren (Refs #1611) — greift auch,
   // wenn der Link erst per HTMX-Swap in den DOM kommt.
   document.addEventListener("click", handleResetClick);
 
   // Initialise on DOMContentLoaded
   document.addEventListener("DOMContentLoaded", function () {
-    // Only act if there are filter-persist containers on this page
+    hideSubmitFallbacks(document);
+    // Only persist filters for opted-in containers.
     if (document.querySelectorAll("[data-filter-persist]").length === 0) return;
 
     attachListeners();
-    hideSubmitFallbacks(document);
     restoreFilters();
   });
 })();

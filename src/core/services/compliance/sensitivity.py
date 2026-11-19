@@ -96,7 +96,22 @@ def effective_sensitivity(doc_type_sensitivity, field_sensitivity=""):
 def field_is_search_indexed(doc_type_sensitivity: str, field_template: FieldTemplate) -> bool:
     """Share the event index eligibility rule with configuration displays."""
     return (
-        not field_template.is_encrypted and effective_sensitivity(doc_type_sensitivity, field_template.sensitivity) == 0
+        field_template.is_searchable
+        and not field_template.is_encrypted
+        and effective_sensitivity(doc_type_sensitivity, field_template.sensitivity) == 0
+    )
+
+
+def field_is_filterable(user, doc_type_sensitivity, field_template):
+    """Structured filters can use any unencrypted field visible to this role."""
+    from core.services.system.field_types import get_spec
+
+    return (
+        field_template.is_active
+        and field_template.is_filterable
+        and not field_template.is_encrypted
+        and user_can_see_field(user, doc_type_sensitivity, field_template.sensitivity)
+        and get_spec(field_template.field_type).filter_kind is not None
     )
 
 
@@ -121,7 +136,8 @@ def field_protection(document_type: DocumentType | None, field_template: FieldTe
         "higher": not inherits and sensitivity_rank(field_template.sensitivity) > sensitivity_rank(base),
         "is_encrypted": field_template.is_encrypted,
         "is_indexed": document_type is not None
-        and document_type.entity_type == DocumentType.EntityType.EVENT
+        and document_type.entity_type
+        in (DocumentType.EntityType.CLIENT, DocumentType.EntityType.CASE, DocumentType.EntityType.EVENT)
         and field_is_search_indexed(base, field_template),
     }
 

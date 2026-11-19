@@ -398,7 +398,11 @@ class HTMXPartialMixin:
     partial_template_name: str | None = None
 
     def is_htmx(self):
-        return self.request.headers.get("HX-Request") == "true"
+        # A history restore replaces the body and therefore needs a complete page.
+        return (
+            self.request.headers.get("HX-Request") == "true"
+            and self.request.headers.get("HX-History-Restore-Request") != "true"
+        )
 
     def render_htmx_or_full(self, context):
         from django.shortcuts import render

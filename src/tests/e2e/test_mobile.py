@@ -12,7 +12,7 @@ from django.utils import timezone
 from playwright.sync_api import expect
 
 from ._helpers import SEED_PASSWORD, django_shell
-from ._selectors import action_bar, open_mobile_overflow, open_mobile_search_overlay, wait_for_settled
+from ._selectors import action_bar, header_search, open_mobile_overflow, wait_for_settled
 
 pytestmark = pytest.mark.e2e
 
@@ -116,7 +116,8 @@ class TestMobileNavMore:
 
         menu = self._open_more(page)
 
-        assert menu.locator("[data-testid='mobile-nav-search']").is_visible()
+        assert menu.locator("[data-testid='mobile-nav-search']").count() == 0
+        expect(header_search(page)).to_be_visible()
         assert menu.locator("a[href='/cases/']").is_visible()
         assert menu.locator("a[href='/attachments/']").is_visible()
         assert menu.locator("a[href='/statistics/']").is_visible()
@@ -287,67 +288,44 @@ class TestMobileNavigation:
         dropdown = page.locator("[data-testid='mobile-create-dropdown']")
         dropdown.wait_for(state="visible", timeout=10000)
         assert dropdown.is_visible(), "Create-Dropdown sollte sichtbar sein"
-        assert dropdown.locator("a:has-text('Kontakt')").is_visible()
+        assert dropdown.get_by_test_id("mobile-create-event").is_visible()
 
-    def test_mobile_nav_search_opens_overlay(self, mobile_page, base_url):
+    def test_mobile_search_is_visible_without_opening_a_menu(self, mobile_page, base_url):
         page = mobile_page
-        page.goto(f"{base_url}/")
-        page.wait_for_load_state("domcontentloaded")
+        page.goto(f"{base_url}/", wait_until="domcontentloaded")
+        expect(header_search(page)).to_be_visible()
+        expect(page.locator("form[role='search']")).to_have_count(1)
+        expect(page.locator("[data-testid='mobile-search-overlay']")).to_have_count(0)
 
-        # Suche liegt jetzt im Mehr-Dropdown (Design-Refresh: 5 Bottom-Nav-Slots).
-        overlay = open_mobile_search_overlay(page)
-        assert overlay.is_visible(), "Such-Overlay sollte sichtbar sein"
-
-    def test_mobile_search_overlay_closes_the_more_dropdown(self, mobile_page, base_url):
-        """Refs #1861 (Ursache 1): Das Dropdown darf beim Aufklappen der Suche
-        nicht offen stehen bleiben.
-
-        Es traegt ``@click.away="closeAll"``, und das Overlay ist sein
-        DOM-Geschwister, kein Kind — ein Tap ins Suchfeld liegt also
-        ausserhalb des Dropdowns und wuerde ``searchOpen`` mit zuruecksetzen.
-        """
+    def test_mobile_search_survives_a_real_tap(self, mobile_page, base_url):
         page = mobile_page
-        page.goto(f"{base_url}/")
-        page.wait_for_load_state("domcontentloaded")
+        page.goto(f"{base_url}/", wait_until="domcontentloaded")
+        field = header_search(page)
+        field.click()
+        field.press_sequentially("Ste", delay=50)
+        expect(field).to_be_focused()
+        expect(field).to_have_value("Ste")
 
-        open_mobile_search_overlay(page)
-
+    def test_mobile_search_dismisses_more_without_losing_input(self, mobile_page, base_url):
+        page = mobile_page
+        page.goto(f"{base_url}/", wait_until="domcontentloaded")
+        page.locator("[data-testid='mobile-nav-more']").click()
+        expect(page.locator("[data-testid='mobile-more-items']")).to_be_visible()
+        field = header_search(page)
+        field.click()
+        field.fill("Ste")
         expect(page.locator("[data-testid='mobile-more-items']")).to_be_hidden()
+        expect(field).to_be_focused()
+        expect(field).to_have_value("Ste")
 
-    def test_mobile_search_overlay_survives_a_real_tap_into_the_field(self, mobile_page, base_url):
-        """Refs #1861: die Geste, mit der das Overlay real unbenutzbar war.
-
-        Die beiden Bestandstests setzten nie einen echten Klick ins Feld ab
-        (Sichtbarkeitspruefung bzw. ``.fill()``, das den Wert ohne Maus-Event
-        schreibt) — ``click.away`` feuerte im Test deshalb nie, und beide
-        blieben gruen, waehrend die Flaeche nicht bedienbar war.
-        """
+    def test_mobile_search_stays_in_the_header_while_scrolling(self, mobile_page, base_url):
         page = mobile_page
-        page.goto(f"{base_url}/")
-        page.wait_for_load_state("domcontentloaded")
-
-        overlay = open_mobile_search_overlay(page)
-        search_input = page.locator("[data-testid='mobile-search-input']")
-        search_input.click()
-        search_input.type("Ste", delay=50)
-
-        expect(overlay).to_be_visible()
-        assert search_input.input_value() == "Ste", "Eingabe im Overlay ging verloren"
-
-    def test_mobile_search_overlay_focuses_the_field_on_open(self, mobile_page, base_url):
-        """Refs #1861 (Ursache 2): Der Fokus hing an ``init`` statt am Oeffnen.
-
-        ``init`` laeuft beim Seitenaufbau, waehrend das Overlay ``x-cloak``/
-        ``x-show``-versteckt ist; ``focus()`` auf ein ``display:none``-Element
-        ist wirkungslos, und ``x-show`` re-mountet nicht.
-        """
-        page = mobile_page
-        page.goto(f"{base_url}/")
-        page.wait_for_load_state("domcontentloaded")
-
-        open_mobile_search_overlay(page)
-
-        expect(page.locator("[data-testid='mobile-search-input']")).to_be_focused(timeout=10000)
+        page.goto(f"{base_url}/clients/", wait_until="domcontentloaded")
+        field = header_search(page)
+        page.evaluate("window.scrollTo(0, document.body.scrollHeight)")
+        box = field.bounding_box()
+        assert box is not None
+        assert 0 <= box["y"] < 100
 
 
 class TestMobileZeitstrom:
@@ -406,13 +384,13 @@ class TestMobileClientList:
         page.wait_for_load_state("domcontentloaded")
         _assert_no_horizontal_overflow(page)
 
-    def test_mobile_client_list_search_visible(self, mobile_page, base_url):
+    def test_mobile_client_list_search_opens_from_header(self, mobile_page, base_url):
         page = mobile_page
         page.goto(f"{base_url}/clients/")
         page.wait_for_load_state("domcontentloaded")
 
-        # Use placeholder to distinguish from global search inputs
-        search_input = page.get_by_placeholder("Pseudonym suchen")
+        page.get_by_role("button", name="Suche öffnen").click()
+        search_input = page.get_by_test_id("global-search-input")
         assert search_input.is_visible(), "Suchfeld sollte auf Mobile sichtbar sein"
 
     def test_mobile_client_list_filters_visible(self, mobile_page, base_url):
@@ -443,13 +421,14 @@ class TestMobileInbox:
         page.wait_for_load_state("domcontentloaded")
         _assert_no_horizontal_overflow(page)
 
-    def test_mobile_inbox_filters_visible(self, mobile_page, base_url):
+    def test_mobile_inbox_filters_are_visible_when_expanded(self, mobile_page, base_url):
         page = mobile_page
         page.goto(f"{base_url}/workitems/")
         page.wait_for_load_state("domcontentloaded")
 
-        assert page.locator("#filter-item-type").is_visible(), "Typ-Filter sichtbar"
-        assert page.locator("#filter-priority").is_visible(), "Priorität-Filter sichtbar"
+        page.get_by_test_id("workitem-filter-toggle").click()
+        expect(page.locator("#filter-item-type")).to_be_visible()
+        expect(page.locator("#filter-priority")).to_be_visible()
 
 
 class TestMobileEventCreate:
@@ -966,7 +945,8 @@ print(event.pk)
         )
         event_id = lines[-1]
         try:
-            page.goto(f"{base_url}/", wait_until="domcontentloaded")
+            page.goto(f"{base_url}/", wait_until="load")
+            page.evaluate("() => window.zeitstromWatch.checkNow()")
             figures = page.get_by_test_id("zeitstrom-kpi-slot").locator("ul")
             expect(figures).to_be_visible()
             assert figures.evaluate("el => el.scrollWidth > el.clientWidth")
@@ -1008,3 +988,22 @@ DocumentType.objects.filter(pk=event.document_type_id).update(is_active=False)
 Client.objects.filter(pk=event.client_id).update(is_active=False)
 """,
             )
+
+
+def test_mobile_pin_updates_the_direct_action(mobile_page, base_url):
+    """The first favorite is available without a second tap (Refs #2870)."""
+    page = mobile_page
+    page.goto(f"{base_url}/", wait_until="domcontentloaded")
+    page.locator('[data-testid="mobile-nav-create"]').click()
+    menu = page.locator('[data-testid="mobile-create-dropdown"]')
+    menu.wait_for(state="visible")
+    pin = menu.locator('[data-quick-create-pin="workitem"]')
+    pin.click()
+    expect(pin).to_have_attribute("aria-pressed", "true")
+    expect(menu).to_be_visible()
+    primary = page.locator('[data-testid="mobile-create-primary"]')
+    expect(primary).to_have_attribute("data-quick-create-action", "workitem")
+    page.keyboard.press("Escape")
+    menu.wait_for(state="hidden")
+    primary.click()
+    page.wait_for_url("**/workitems/new/")

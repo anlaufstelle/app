@@ -1,0 +1,11 @@
+{% load i18n %}
+{% if bulk %}
+<label for="bulk-{{ bulk.kind }}-{{ object.pk }}-{{ variant|default:'row' }}" class="inline-flex min-h-[44px] min-w-[44px] items-center justify-center cursor-pointer has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-60">
+    <span class="sr-only">{% blocktrans %}Eintrag auswählen: {{ label }}{% endblocktrans %}</span>
+    <input id="bulk-{{ bulk.kind }}-{{ object.pk }}-{{ variant|default:'row' }}" type="checkbox" name="selected"
+           value="{{ object.pk }}" form="{{ bulk.form_id }}" data-list-bulk-item @change="syncSelection"
+           {% if bulk.kind == 'events' and not request.user.is_lead_or_admin and object.created_by_id != request.user.pk %}disabled title="{% trans 'Nur eigene Kontakte können gelöscht werden.' %}"{% endif %}
+           {% if bulk.kind == 'deletion_requests' and object.requested_by_id == request.user.pk %}disabled title="{% trans 'Eigene Anträge benötigen eine andere berechtigte Person.' %}"{% endif %}
+           {% if bulk.kind == 'deletion_requests' and object.merge_into_id or bulk.kind == 'deletion_requests' and object.stage_downgrade %}disabled title="{% trans 'Diese Antragsart muss einzeln geprüft werden.' %}"{% endif %}>
+</label>
+{% endif %}

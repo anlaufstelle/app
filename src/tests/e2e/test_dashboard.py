@@ -76,21 +76,20 @@ class TestGlobalSearch:
         assert "Stern-42" in page.content()
 
 
-class TestNeuDropdown:
-    """Erweiterter Neu-Dropdown mit rollenbasiertem Menü."""
+class TestQuickCreateActions:
+    """Direkte Schnellaktionen mit rollenbasierter Auswahl (Refs #2870)."""
 
     def test_staff_sees_all_create_options(self, staff_page, base_url):
         page = staff_page
         page.goto(f"{base_url}/")
         page.wait_for_load_state("domcontentloaded")
 
-        page.locator("[data-testid='sidebar-create-btn']").click()
-        dropdown = page.locator("[data-testid='sidebar-create-dropdown']")
+        dropdown = page.locator("[data-testid='quick-create-desktop']")
         dropdown.wait_for(state="visible", timeout=10000)
 
         text = dropdown.inner_text()
         assert "Kontakt" in text
-        assert "Person anlegen" in text
+        assert "Person" in text
         assert "Aufgabe" in text
         assert "Fall" in text
 
@@ -99,8 +98,7 @@ class TestNeuDropdown:
         page.goto(f"{base_url}/")
         page.wait_for_load_state("domcontentloaded")
 
-        page.locator("[data-testid='sidebar-create-btn']").click()
-        dropdown = page.locator("[data-testid='sidebar-create-dropdown']")
+        dropdown = page.locator("[data-testid='quick-create-desktop']")
         dropdown.wait_for(state="visible", timeout=10000)
 
         text = dropdown.inner_text()

@@ -149,11 +149,13 @@ class TestContentWrapperStartsBelowTheButton:
         assert page.wrapper is not None, "#flash-messages must sit directly in the content wrapper"
         classes = _classes(page.wrapper)
 
+        # The shared search header now reserves the button's complete row in normal flow.
+        header = _classes(page.by_id["quick-exit-bar"])
+        assert {"flex", "items-center", "py-2"} <= header and "h-0" not in header
         top = _px(classes, "pt")
-        assert top is not None and top >= BUTTON_BOTTOM_PX + 4, "the wrapper must start below the button"
-        # No smaller top padding from md upwards, and no per-template right inset rule.
+        assert top is not None and top >= 16, "the content keeps its own gap below the header"
         md_top = _px(classes, "pt", variant="md")
-        assert md_top is None or md_top >= BUTTON_BOTTOM_PX + 4
+        assert md_top is None or md_top >= 16
         assert not any(name.startswith("py-") or name.startswith("md:py-") for name in classes)
         assert not any("flash-messages" in name for name in classes), "no selector that depends on the first row"
 

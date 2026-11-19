@@ -114,6 +114,16 @@ describe("out-of-band form swap", () => {
         const fragment = swap(document.getElementById("event-filters"), FORM());
         expect(fragment.querySelector("details").open).toBe(true);
     });
+    it("keeps a case panel open without enabling browser persistence", () => {
+        const { panel } = mount();
+        const form = document.getElementById("event-filters");
+        form.removeAttribute("data-filter-persist");
+        panel.open = true;
+        const fragment = swap(form, FORM().replace("data-filter-persist data-filter-persist-url", ""));
+        expect(fragment.querySelector("details").open).toBe(true);
+        expect(fragment.querySelector("[data-filter-submit-fallback]").hidden).toBe(true);
+        expect(sessionStorage.length).toBe(0);
+    });
     it("keeps what is being typed in the focused search field", () => {
         mount();
         const q = document.getElementById("event-q");
@@ -135,6 +145,13 @@ describe("out-of-band form swap", () => {
 });
 
 describe("submit fallback", () => {
+    it("works for a case panel without browser persistence", () => {
+        mount();
+        document.getElementById("event-filters").removeAttribute("data-filter-persist");
+        document.dispatchEvent(new Event("DOMContentLoaded"));
+        expect(document.getElementById("event-submit").hidden).toBe(true);
+        expect(sessionStorage.length).toBe(0);
+    });
     it("is hidden only when htmx can filter immediately", () => {
         mount();
         document.dispatchEvent(new Event("DOMContentLoaded"));
@@ -166,5 +183,25 @@ describe("persistence after the form was replaced", () => {
             .getElementById("event-filters")
             .dispatchEvent(new CustomEvent("htmx:oobAfterSwap", { bubbles: true }));
         expect(JSON.parse(sessionStorage.getItem(`filters:${window.location.pathname}`))).toEqual({ range: "this_week" });
+    });
+});
+
+describe("views menu of the toolbar (Refs #2946)", () => {
+    const mountMenu = () => {
+        document.body.innerHTML = `<form><details data-list-menu><summary id="views">Ansichten</summary>
+          <div data-list-menu-body><a id="save" href="#">Filter speichern</a></div></details></form><p id="outside">x</p>`;
+        return document.querySelector("details[data-list-menu]");
+    };
+    it("focuses its first entry, closes on Escape with focus back on the button and on a click outside", () => {
+        const menu = mountMenu();
+        menu.open = true;
+        toggle(menu);
+        expect(document.activeElement.id).toBe("save");
+        document.getElementById("save").dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+        expect(menu.open).toBe(false);
+        expect(document.activeElement.id).toBe("views");
+        menu.open = true;
+        document.getElementById("outside").click();
+        expect(menu.open).toBe(false);
     });
 });

@@ -25,39 +25,40 @@
     {% endif %}
 </section>
 
-<section class="bg-surface border border-subtle rounded-[10px] overflow-hidden" data-testid="system-retention-overview">
+<section class="list-frame" data-testid="system-retention-overview">
     {% if rows %}
-    <table class="min-w-full divide-y divide-subtle">
-        <thead class="bg-canvas">
+    <div class="overflow-x-auto rounded-b-[9px]">
+    <table class="list-table">
+        <thead>
             <tr>
-                <th class="px-4 py-2 text-left text-[12px] font-bold uppercase tracking-wider text-ink-muted">{% trans "Einrichtung" %}</th>
-                <th class="px-4 py-2 text-right text-[12px] font-bold uppercase tracking-wider text-ink-muted">{% trans "Ausstehend" %}</th>
-                <th class="px-4 py-2 text-right text-[12px] font-bold uppercase tracking-wider text-ink-muted">{% trans "Freigegeben" %}</th>
-                <th class="px-4 py-2 text-right text-[12px] font-bold uppercase tracking-wider text-ink-muted">{% trans "Legal Hold" %}</th>
-                <th class="px-4 py-2 text-right text-[12px] font-bold uppercase tracking-wider text-ink-muted">{% trans "Zurückgestellt" %}</th>
-                <th class="px-4 py-2 text-right text-[12px] font-bold uppercase tracking-wider text-ink-muted">{% trans "Abgelehnt" %}</th>
-                <th class="px-4 py-2 text-left text-[12px] font-bold uppercase tracking-wider text-ink-muted">{% trans "Nächste Frist" %}</th>
-                <th class="px-4 py-2 text-right text-[12px] font-bold uppercase tracking-wider text-ink-muted">{% trans "Überfällig" %}</th>
+                <th scope="col">{% trans "Einrichtung" %}</th>
+                <th scope="col" class="text-right">{% trans "Ausstehend" %}</th>
+                <th scope="col" class="text-right">{% trans "Freigegeben" %}</th>
+                <th scope="col" class="text-right">{% trans "Legal Hold" %}</th>
+                <th scope="col" class="text-right">{% trans "Zurückgestellt" %}</th>
+                <th scope="col" class="text-right">{% trans "Abgelehnt" %}</th>
+                <th scope="col">{% trans "Nächste Frist" %}</th>
+                <th scope="col" class="text-right">{% trans "Überfällig" %}</th>
             </tr>
         </thead>
-        <tbody class="divide-y divide-subtle">
+        <tbody>
             {% for row in rows %}
             <tr class="hover:bg-canvas {% if row.is_critical %}bg-red-50{% endif %}"
                 data-testid="system-retention-row-{{ row.facility.pk }}">
-                <td class="px-4 py-2.5 text-sm font-medium text-ink">{{ row.facility.name }}</td>
-                <td class="px-4 py-2.5 text-sm font-mono text-right text-ink-soft">{{ row.count_pending }}</td>
-                <td class="px-4 py-2.5 text-sm font-mono text-right text-ink-soft">{{ row.count_approved }}</td>
-                <td class="px-4 py-2.5 text-sm font-mono text-right text-ink-soft">{{ row.count_held }}</td>
-                <td class="px-4 py-2.5 text-sm font-mono text-right text-ink-soft">{{ row.count_deferred }}</td>
-                <td class="px-4 py-2.5 text-sm font-mono text-right text-ink-soft">{{ row.count_rejected }}</td>
-                <td class="px-4 py-2.5 text-sm text-ink-soft whitespace-nowrap">
+                <td data-label="{% trans 'Einrichtung' %}" class="font-medium text-ink">{{ row.facility.name }}</td>
+                <td data-label="{% trans 'Ausstehend' %}" class="font-mono sm:text-right">{{ row.count_pending }}</td>
+                <td data-label="{% trans 'Freigegeben' %}" class="font-mono sm:text-right">{{ row.count_approved }}</td>
+                <td data-label="{% trans 'Legal Hold' %}" class="font-mono sm:text-right">{{ row.count_held }}</td>
+                <td data-label="{% trans 'Zurückgestellt' %}" class="font-mono sm:text-right">{{ row.count_deferred }}</td>
+                <td data-label="{% trans 'Abgelehnt' %}" class="font-mono sm:text-right">{{ row.count_rejected }}</td>
+                <td data-label="{% trans 'Nächste Frist' %}" class="whitespace-nowrap">
                     {% if row.next_due_date %}
                         {{ row.next_due_date|date:"DATE_FORMAT" }}
                     {% else %}
                         <span class="text-ink-muted">–</span>
                     {% endif %}
                 </td>
-                <td class="px-4 py-2.5 text-sm font-mono text-right whitespace-nowrap">
+                <td data-label="{% trans 'Überfällig' %}" class="font-mono sm:text-right whitespace-nowrap">
                     {% if row.overdue_count > 0 %}
                         <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[12px] font-semibold bg-red-100 text-red-800"
                               data-testid="system-retention-overdue-{{ row.facility.pk }}">
@@ -71,17 +72,16 @@
                 </td>
             </tr>
             {% endfor %}
-        </tbody>
-        <tfoot class="bg-canvas">
-            <tr class="font-semibold" data-testid="system-retention-totals">
-                <td class="px-4 py-2.5 text-sm text-ink">{% trans "Summe" %}</td>
-                <td class="px-4 py-2.5 text-sm font-mono text-right text-ink">{{ totals.count_pending }}</td>
-                <td class="px-4 py-2.5 text-sm font-mono text-right text-ink">{{ totals.count_approved }}</td>
-                <td class="px-4 py-2.5 text-sm font-mono text-right text-ink">{{ totals.count_held }}</td>
-                <td class="px-4 py-2.5 text-sm font-mono text-right text-ink">{{ totals.count_deferred }}</td>
-                <td class="px-4 py-2.5 text-sm font-mono text-right text-ink">{{ totals.count_rejected }}</td>
-                <td class="px-4 py-2.5 text-sm text-ink-muted">—</td>
-                <td class="px-4 py-2.5 text-sm font-mono text-right whitespace-nowrap">
+            {# Totals as the last body row: .list-table lays out body rows only (cards on phones). #}
+            <tr class="font-semibold bg-canvas" data-testid="system-retention-totals">
+                <td data-label="{% trans 'Einrichtung' %}" class="text-ink">{% trans "Summe" %}</td>
+                <td data-label="{% trans 'Ausstehend' %}" class="font-mono sm:text-right text-ink">{{ totals.count_pending }}</td>
+                <td data-label="{% trans 'Freigegeben' %}" class="font-mono sm:text-right text-ink">{{ totals.count_approved }}</td>
+                <td data-label="{% trans 'Legal Hold' %}" class="font-mono sm:text-right text-ink">{{ totals.count_held }}</td>
+                <td data-label="{% trans 'Zurückgestellt' %}" class="font-mono sm:text-right text-ink">{{ totals.count_deferred }}</td>
+                <td data-label="{% trans 'Abgelehnt' %}" class="font-mono sm:text-right text-ink">{{ totals.count_rejected }}</td>
+                <td data-label="{% trans 'Nächste Frist' %}" class="text-ink-muted">—</td>
+                <td data-label="{% trans 'Überfällig' %}" class="font-mono sm:text-right whitespace-nowrap">
                     {% if totals.overdue_count > 0 %}
                         <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[12px] font-semibold bg-red-100 text-red-800">
                             {{ totals.overdue_count }}
@@ -93,8 +93,9 @@
                     {% endif %}
                 </td>
             </tr>
-        </tfoot>
+        </tbody>
     </table>
+    </div>
     {% else %}
     {% include "components/_empty_state.html" with icon="check" message=_("Keine Einrichtungen vorhanden.") %}
     {% endif %}

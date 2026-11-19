@@ -10,7 +10,7 @@ def date_field(page, selector):
     field = page.locator(selector)
     expect(field).to_have_attribute("data-app-date-kind", re.compile(r"^(date|time|datetime-local)$"))
     if field.get_attribute("data-app-date-visible") != "true":
-        field = field.locator("xpath=preceding-sibling::input[1]")
+        field = field.locator("xpath=preceding-sibling::*[1]").locator("[data-app-date-visible]")
     expect(field).to_be_visible()
     expect(field).to_have_attribute("data-app-date-visible", "true")
     return field
@@ -29,7 +29,9 @@ def expect_date_value(page, selector, iso):
     """Assert both the language-specific display and the ISO transport."""
     field = date_field(page, selector)
     expect(field).to_have_value(_display_value(field, iso))
-    expect(field.locator("xpath=following-sibling::input[1]")).to_have_value(iso)
+    transport = field.locator("xpath=../following-sibling::input[1]")
+    expect(transport).to_have_attribute("data-app-date-transport", "true")
+    expect(transport).to_have_value(iso)
 
 
 def fill_date(page, selector, iso, *, native=False):

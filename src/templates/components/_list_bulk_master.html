@@ -1,0 +1,7 @@
+{% load i18n %}
+{# "Select all on this page" needs JavaScript, hence x-cloak. ``text`` shows the label (phones); without it the checkbox is named for the header cell. #}
+{% if bulk %}
+<label class="inline-flex min-h-[44px] min-w-[44px] items-center {% if text %}gap-2 text-[13px] text-ink-soft{% else %}justify-center{% endif %} cursor-pointer {{ master_class }}" x-cloak>
+    <input type="checkbox" data-list-bulk-master @change="toggleAll" {% if not text %}aria-label="{% trans 'Alle auf dieser Seite auswählen' %}"{% endif %}>{% if text %} {% trans "Alle auf dieser Seite auswählen" %}{% endif %}
+</label>
+{% endif %}

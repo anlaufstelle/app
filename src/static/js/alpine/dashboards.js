@@ -7,6 +7,59 @@
  */
 
 document.addEventListener("alpine:init", () => {
+    Alpine.data("listBulkSelect", () => ({
+        selected: [],
+        init() { this.syncSelection(); },
+        region() { return this.$el.closest("[data-list-bulk-region]"); },
+        boxes() {
+            return Array.from(this.region().querySelectorAll("[data-list-bulk-item]")).filter(
+                (box) => !box.disabled && box.getClientRects().length > 0
+            );
+        },
+        // Phones show the master checkbox above the cards, wider screens in the header row.
+        masters() { return Array.from(this.region().querySelectorAll("[data-list-bulk-master]")); },
+        syncSelection() {
+            this.selected = Array.from(new Set(this.boxes().filter((box) => box.checked).map((box) => box.value)));
+            this.region().querySelectorAll("[data-list-bulk-item]").forEach((box) => {
+                box.checked = !box.disabled && this.selected.includes(box.value);
+            });
+            const all = this.boxes().length > 0 && this.boxes().every((box) => box.checked);
+            this.masters().forEach((master) => {
+                master.checked = all;
+                master.indeterminate = this.selected.length > 0 && !all;
+            });
+        },
+        toggleAll(event) {
+            this.boxes().forEach((box) => { box.checked = event.target.checked; });
+            this.syncSelection();
+        },
+        clear() {
+            this.region().querySelectorAll("[data-list-bulk-item]").forEach((box) => { box.checked = false; });
+            this.syncSelection();
+            // The bar disappears with the selection: hand focus to a control that stays (#2946).
+            const frame = this.region().closest("[data-list-frame]") || this.region();
+            const next = frame.querySelector("[data-filter-panel-toggle], [data-list-bulk-item]:not(:disabled)");
+            if (next) next.focus();
+        },
+        get selectionCount() { return this.selected.length; },
+        get nothingSelected() { return this.selected.length === 0; },
+    }));
+    Alpine.data("workitemInboxFilters", () => ({
+        open: false,
+        summary: "",
+        init() { this.updateSummary(); },
+        toggle() { this.open = !this.open; },
+        get ariaExpanded() { return String(this.open); },
+        get panelClass() { return this.open ? "" : "max-md:hidden"; },
+        updateSummary() {
+            const status = this.$el.querySelector("#filter-status");
+            const labels = Array.from(this.$el.querySelectorAll("select"))
+                .filter(select => select.value !== (select.dataset.filterDefault ?? ""))
+                .filter(select => select.name !== "done_period" || status?.value === "done")
+                .map(select => `${select.labels[0].textContent.trim()}: ${select.selectedOptions[0].text}`);
+            this.summary = labels.join(" · ");
+        },
+    }));
     /**
      * Aufgaben-Inbox Bulk-Auswahl (workitems/inbox.html). Reagiert
      * auf das Custom-Event ``workitem-bulk-clear`` aus dem Backend

@@ -1,4 +1,4 @@
-{% load i18n %}
+{% load i18n list_bulk_tags %}
 
 {% comment %}
     Responsive Client-Liste: ein einzelner for-Loop, per CSS-Grid wechselt
@@ -8,7 +8,9 @@
     Initialisierung erzeugte.
 {% endcomment %}
 
-{% if request.htmx %}
+{% if filter_form_oob %}
+{% include "components/_entity_list_filter_form.html" %}
+{% include "core/clients/partials/result_count.html" %}
 {% comment %}Refs #2155: OOB-Ansage des Gesamtwerts. Ausserhalb des
 ``{% if clients %}``-Zweigs, damit sie auch im Leerzustand rendert; per
 ``request.htmx`` (django-htmx-Middleware, ``settings/base.py``) statt eines
@@ -20,25 +22,34 @@ demselben ``id`` bereits mit, ein zweites Element ohne dieses Gate gaebe es
 beim Erstladen doppelt. ``hx-swap-oob="true"`` ersetzt dieses Element anhand
 der ID irgendwo im aktuellen DOM — unabhaengig davon, wo im Antwort-HTML es
 steht.{% endcomment %}
-<p id="client-list-status" hx-swap-oob="true" role="status" aria-live="polite" class="sr-only" data-testid="client-list-status">{% if clients.paginator.count == 0 %}{% trans "Keine Person gefunden." %}{% elif clients.paginator.count == 1 %}{% trans "1 Person gefunden." %}{% else %}{% blocktrans with total=clients.paginator.count page=clients.number pages=clients.paginator.num_pages %}{{ total }} Personen gefunden, Seite {{ page }} von {{ pages }}.{% endblocktrans %}{% endif %}</p>
+<p id="client-list-status" data-list-status data-loading-text="{% trans 'Liste wird aktualisiert.' %}" hx-swap-oob="true" role="status" aria-live="polite" class="sr-only" data-testid="client-list-status">{% if clients.paginator.count == 0 %}{% trans "Keine Person gefunden." %}{% elif clients.paginator.count == 1 %}{% trans "1 Person gefunden." %}{% else %}{% blocktrans with total=clients.paginator.count page=clients.number pages=clients.paginator.num_pages %}{{ total }} Personen gefunden, Seite {{ page }} von {{ pages }}.{% endblocktrans %}{% endif %}</p>
 {% endif %}
 
+{% list_bulk_config 'clients' as bulk %}
+<div data-list-bulk-region x-data="listBulkSelect">
+{% include "components/_list_bulk_toolbar.html" with bulk=bulk %}
+{% include "components/_list_filter_chips.html" %}
+{% if list_columns.customized %}
+{% include "components/_list_columns_table.html" %}
+{% include "components/_pagination.html" with page=clients extra_params=pagination_params %}
+{% else %}
 {% if clients %}
+<div class="sm:hidden px-2 pt-1">{% include "components/_list_bulk_master.html" with text=1 %}</div>
 {# Refs #812 (C-45): role=table + Pseudo-row/columnheader/cell auf der CSS-Grid-Liste. #}
 <div class="client-list" role="table" aria-label="{% trans 'Personen' %}">
     {# Desktop-Header — nur ab sm: sichtbar und visuell als Tabellen-Kopfzeile (Tokens) #}
-    <div role="row" class="hidden sm:grid sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.5fr)_auto] gap-4 px-4 py-2.5 text-[12px] font-bold text-ink-muted uppercase tracking-wider bg-canvas border border-b-0 border-subtle rounded-t-[10px]">
-        <div role="columnheader">{% trans "Pseudonym" %}</div>
-        <div role="columnheader">{% trans "Stufe" %}</div>
-        <div role="columnheader" class="hidden md:block">{% trans "Alter" %}</div>
-        <div role="columnheader" class="hidden md:block">{% trans "Letzter Kontakt" %}</div>
+    <div role="row" class="hidden sm:grid sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.5fr)_7rem] gap-4 items-center {% if bulk %}pl-1 pr-4{% else %}px-4{% endif %} text-[12px] font-bold text-ink-muted uppercase tracking-wider bg-canvas border-b border-subtle-soft">
+        <div role="columnheader" class="flex items-center gap-1" aria-sort="{{ list_ordering.columns.0.aria_sort }}">{% include "components/_list_bulk_master.html" %}{% include "components/_list_sort_link.html" with column=list_ordering.columns.0 %}</div>
+        <div role="columnheader" aria-sort="{{ list_ordering.columns.1.aria_sort }}">{% include "components/_list_sort_link.html" with column=list_ordering.columns.1 %}</div>
+        <div role="columnheader" class="hidden md:block" aria-sort="{{ list_ordering.columns.2.aria_sort }}">{% include "components/_list_sort_link.html" with column=list_ordering.columns.2 %}</div>
+        <div role="columnheader" class="hidden md:block" aria-sort="{{ list_ordering.columns.3.aria_sort }}">{% include "components/_list_sort_link.html" with column=list_ordering.columns.3 %}</div>
         <div role="columnheader" class="text-right">{% trans "Offline" %}</div>
     </div>
 
-    <div role="rowgroup" class="sm:bg-surface sm:border sm:border-subtle sm:rounded-b-[10px] sm:divide-y sm:divide-subtle space-y-2 sm:space-y-0">
+    <div role="rowgroup" class="p-2 sm:p-0 sm:divide-y sm:divide-subtle-soft sm:border-b sm:border-subtle-soft space-y-2 sm:space-y-0">
         {% for client in clients %}
         <div role="row"
-             class="bg-surface border border-subtle rounded-[10px] p-3 sm:p-0 sm:border-0 sm:rounded-none hover:shadow-xs sm:hover:shadow-none sm:hover:bg-canvas transition-colors"
+             class="bg-surface border border-subtle-soft rounded-[10px] p-3 sm:p-0 sm:border-0 sm:rounded-none hover:shadow-xs sm:hover:shadow-none sm:hover:bg-canvas has-[[data-list-bulk-item]:checked]:bg-accent-light/40 has-[[data-list-bulk-item]:checked]:border-accent transition-colors"
              x-data="clientRowOffline" data-pk="{{ client.pk }}"
              data-testid="client-row"
              data-pseudonym="{{ client.pseudonym }}"
@@ -48,9 +59,12 @@ steht.{% endcomment %}
              data-label-kept-edits="{% trans '{count} lokale Änderungen beibehalten.' %}"
              x-init="refresh"
              @offline-clients-count.window="refresh">
-            <div class="flex items-start justify-between gap-2 sm:grid sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.5fr)_auto] sm:gap-4 sm:items-center sm:px-4 sm:py-3">
+            <div class="flex items-start justify-between gap-2 sm:grid sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.5fr)_7rem] sm:gap-4 sm:items-center {% if bulk %}sm:pl-1 sm:pr-4{% else %}sm:px-4{% endif %} sm:py-1.5">
                 {# Pseudonym + Offline-Badge #}
                 <div role="cell" class="flex-1 min-w-0 sm:flex-auto">
+                    <div class="flex items-start sm:items-center gap-1">
+                    {% include "components/_list_bulk_checkbox.html" with bulk=bulk object=client label=client.pseudonym %}
+                    <div class="min-w-0 flex-1">
                     <a href="{% url 'core:client_detail' client.pk %}" class="flex min-h-[44px] items-center md:inline md:min-h-0" data-testid="client-detail-link">
                         <div class="flex items-center gap-2">
                             <span class="text-[14px] font-semibold text-accent truncate hover:underline">{{ client.pseudonym }}</span>
@@ -103,6 +117,8 @@ steht.{% endcomment %}
                     </div>
                 </div>
 
+                    </div>
+                    </div>
                 {# Desktop-Only: Stufe als eigene Spalte #}
                 <div role="cell" class="hidden sm:block">
                     {% include "components/_client_badge.html" with client=client %}
@@ -153,3 +169,7 @@ steht.{% endcomment %}
 {% else %}
 {% include "components/_empty_state.html" with icon="users" message=_("Keine Personen gefunden") %}
 {% endif %}
+
+{% endif %}
+
+</div>

@@ -1,25 +1,44 @@
-{% load i18n %}
+{% load i18n list_bulk_tags %}
 {% if result_count_oob %}{% include "core/events/partials/result_count.html" %}{% endif %}
 {% if filter_form_oob %}{% include "core/events/partials/filter_form.html" %}{% endif %}
+{% list_bulk_config 'events' as bulk %}
+<div data-list-bulk-region x-data="listBulkSelect">
+{% include "components/_list_bulk_toolbar.html" with bulk=bulk %}
+{% include "components/_list_filter_chips.html" %}
+{% if list_columns.customized %}
+{% include "components/_list_columns_table.html" %}
+{% include "components/_pagination.html" with page=events extra_params=pagination_params %}
+{% else %}
 {% if events %}
-<div class="feed-rows" aria-label="{% translate 'Kontakte' %}">
-<div data-event-columns="" aria-hidden="true" class="hidden md:block">
+<div class="px-2 pt-1">{% include "components/_list_bulk_master.html" with text=1 %}</div>
+{# Inside the list frame the feed rows drop their own border (#2946). #}
+<div class="feed-rows border-0 rounded-none border-b border-subtle-soft" aria-label="{% translate 'Kontakte' %}">
+<div data-event-columns="" class="hidden md:block {% if bulk %}md:ml-[52px]{% endif %}">
+    {% translate "Zeit" as sort_time_label %}
+    {% translate "Typ" as sort_type_label %}
     <div class="feed-row-header text-ink-muted">
-        <span data-feed-column="edge"></span><span data-feed-column="time" class="feed-row-time">{% translate "Zeit" %}</span>
-        <span data-feed-column="type" class="feed-row-type">{% translate "Typ" %}</span>
-        <span data-feed-column="person" class="feed-row-person">{% translate "Person" %}</span>
+        <span data-feed-column="edge"></span><span data-feed-column="time" class="feed-row-time">{% include "components/_list_sort_link.html" with column=list_ordering.columns.0 label=sort_time_label %}</span>
+        <span data-feed-column="type" class="feed-row-type">{% include "components/_list_sort_link.html" with column=list_ordering.columns.1 label=sort_type_label %}</span>
+        <span data-feed-column="person" class="feed-row-person">{% include "components/_list_sort_link.html" with column=list_ordering.columns.2 %}</span>
         <span data-feed-column="details" class="feed-row-details">{% translate "Angaben" %}</span>
-        <span data-feed-column="by" class="feed-row-by">{% translate "Erfasst von" %}</span>
+        <span data-feed-column="by" class="feed-row-by">{% include "components/_list_sort_link.html" with column=list_ordering.columns.4 %}</span>
     </div>
 </div>
 {% for group in day_groups %}
-    {% include "core/events/partials/day_heading.html" %}
+    {% if group.day %}{% include "core/events/partials/day_heading.html" %}{% endif %}
     {% for event in group.events %}
-        {% include "components/_event_card.html" with time_only=True show_client=True show_case=show_cases ignore_global_collapse=True %}
+        <div class="flex items-start gap-2">
+            {% include "components/_list_bulk_checkbox.html" with bulk=bulk object=event label=event.document_type.name %}
+            <div class="flex-1 min-w-0">{% include "components/_event_card.html" with time_only=event_list_time_only show_date=True show_client=True show_case=show_cases ignore_global_collapse=True %}</div>
+        </div>
     {% endfor %}
 {% endfor %}
 </div>
 {% include "components/_pagination.html" with page=events extra_params=pagination_params %}
 {% else %}
-<p class="bg-surface border border-subtle rounded-[10px] p-6 text-ink-muted">{% translate "Keine Kontakte gefunden." %}</p>
+<p class="p-6 text-ink-muted">{% translate "Keine Kontakte gefunden." %}</p>
 {% endif %}
+
+{% endif %}
+
+</div>

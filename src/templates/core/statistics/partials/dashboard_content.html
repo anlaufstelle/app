@@ -168,26 +168,27 @@ nicht.
     <p class="text-[12px] text-ink-muted mb-3 report-population">{{ population_notes.by_document_type }}</p>
     {% if stats.by_document_type %}
     {# Desktop table #}
-    <div class="hidden sm:block bg-surface rounded-[10px] border border-subtle overflow-hidden">
-        <table class="min-w-full divide-y divide-subtle" data-testid="table-by-document-type">
-            <thead class="bg-canvas">
+    <div class="list-frame">
+    <div class="hidden sm:block">
+        <table class="list-table" data-testid="table-by-document-type">
+            <thead>
                 <tr>
-                    <th class="px-4 py-2.5 text-left text-[12px] font-bold uppercase tracking-wider text-ink-muted">{% trans "Typ" %}</th>
-                    <th class="px-4 py-2.5 text-right text-[12px] font-bold uppercase tracking-wider text-ink-muted">{% trans "Anzahl" %}</th>
+                    <th scope="col">{% trans "Typ" %}</th>
+                    <th scope="col" class="text-right">{% trans "Anzahl" %}</th>
                 </tr>
             </thead>
-            <tbody class="divide-y divide-subtle">
+            <tbody>
                 {% for row in stats.by_document_type %}
                 <tr>
-                    <td class="px-4 py-2.5 text-[13px] text-ink">{{ row.name }}</td>
-                    <td class="px-4 py-2.5 text-[13px] text-ink text-right font-mono">{{ row.count }}</td>
+                    <td data-label="{% trans 'Typ' %}" class="text-ink">{{ row.name }}</td>
+                    <td data-label="{% trans 'Anzahl' %}" class="text-ink text-right font-mono">{{ row.count }}</td>
                 </tr>
                 {% endfor %}
             </tbody>
         </table>
     </div>
     {# Mobile cards #}
-    <div class="sm:hidden space-y-2">
+    <div class="sm:hidden p-2 space-y-2">
         {% for row in stats.by_document_type %}
         <div class="bg-surface rounded-[10px] border border-subtle p-3">
             <div class="flex items-center justify-between">
@@ -196,6 +197,7 @@ nicht.
             </div>
         </div>
         {% endfor %}
+    </div>
     </div>
     {% else %}
     <p class="text-[13px] text-ink-muted">{% trans "Keine Daten im gewählten Zeitraum." %}</p>
@@ -208,32 +210,34 @@ nicht.
     <p class="text-[12px] text-ink-muted mb-3 report-population">{{ population_notes.by_age_cluster }}</p>
     {% if stats.by_age_cluster %}
     {# Desktop table #}
-    <div class="hidden sm:block bg-surface rounded-[10px] border border-subtle overflow-hidden">
-        <table class="min-w-full divide-y divide-subtle">
-            <thead class="bg-canvas">
+    <div class="list-frame">
+    <div class="hidden sm:block">
+        <table class="list-table">
+            <thead>
                 <tr>
-                    <th class="px-4 py-2.5 text-left text-[12px] font-bold uppercase tracking-wider text-ink-muted">{% trans "Altersgruppe" %}</th>
-                    <th class="px-4 py-2.5 text-right text-[12px] font-bold uppercase tracking-wider text-ink-muted">{% trans "Anzahl" %}</th>
+                    <th scope="col">{% trans "Altersgruppe" %}</th>
+                    <th scope="col" class="text-right">{% trans "Anzahl" %}</th>
                 </tr>
             </thead>
-            <tbody class="divide-y divide-subtle">
+            <tbody>
                 {% for row in stats.by_age_cluster %}
                 <tr>
-                    <td class="px-4 py-2.5 text-[13px] text-ink">{{ row.label }}</td>
-                    <td class="px-4 py-2.5 text-[13px] text-ink text-right font-mono">{{ row.count }}</td>
+                    <td data-label="{% trans 'Altersgruppe' %}" class="text-ink">{{ row.label }}</td>
+                    <td data-label="{% trans 'Anzahl' %}" class="text-ink text-right font-mono">{{ row.count }}</td>
                 </tr>
                 {% endfor %}
             </tbody>
         </table>
     </div>
     {# Mobile cards #}
-    <div class="sm:hidden space-y-2">
+    <div class="sm:hidden p-2 space-y-2">
         {% for row in stats.by_age_cluster %}
         <div class="bg-surface rounded-[10px] border border-subtle p-3 flex items-center justify-between">
             <span class="text-[13px] text-ink">{{ row.label }}</span>
             <span class="text-[13px] font-bold text-ink font-mono">{{ row.count }}</span>
         </div>
         {% endfor %}
+    </div>
     </div>
     {% else %}
     <p class="text-[13px] text-ink-muted">{% trans "Keine Daten im gewählten Zeitraum." %}</p>

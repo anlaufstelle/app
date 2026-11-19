@@ -189,7 +189,11 @@ importScripts("/static/js/url-patterns.js");
 // reloads after a takeover while a navigation or an HTMX write runs. The
 // shells load sw-register.js from the runtime cache; the new generation drops
 // that copy, so the changed module reaches installed devices offline too.
-const CACHE_NAME = "anlaufstelle-v68";
+// Refs #2870: v68 -> v69 -- precache quick-action assets for installed clients.
+// Refs #2940: v69 -> v70 -- replace cached shells from before the demo analytics split.
+// Refs #1844: v70 -> v71 refreshes the cached detail and create shells.
+// Refs #2845: refresh the precached date input picker for offline forms.
+const CACHE_NAME = "anlaufstelle-v72";
 // Refs #1546: Getrennter Laufzeit-Cache fuer den stale-while-revalidate-Zweig,
 // vom Namen des Precache abgeleitet — so benennt ein CACHE_NAME-Bump
 // automatisch auch den Runtime-Cache neu (alte Generation faellt im activate
@@ -291,6 +295,7 @@ const SHELL_REPAIR_TIMEOUT_MS = 2500;
 const APP_SHELL = [
     ...SHELL_URLS.flatMap(url => ["de", "en"].map(language => `${url}?shell_language=${language}`)),
     "/static/css/styles.css",
+    "/static/css/quick-create.css",
     "/static/icons/icon-192.png",
     "/static/icons/icon-512.png",
     "/static/icons/icon-192.svg",
@@ -388,6 +393,7 @@ const APP_SHELL = [
     // Offline-Kaltstart ohne Renderer/Statusbalken/Koordinator.
     "/static/js/alpine-csp.min.js",
     "/static/js/alpine/base-layout.js",
+    "/static/js/quick-create.js",
     "/static/js/sync-orchestrator.min.js",
     // Refs #1339: Der globale HTMX-Fokus-Handler (htmx:afterSwap) wird von
     // base.html auf jeder Seite geladen — auch von den In-Place-Offline-Shells

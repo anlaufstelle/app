@@ -91,8 +91,11 @@ def test_htmx_contains_results_without_page_or_filters(client, staff_user, sampl
     assert html.find("div", **{"x-data": "expandableCard"})
     assert not html.find("html")
     assert not html.find("h1")
-    # The only form in the partial is the filter form, sent out of band.
-    assert [form.get("hx-swap-oob") for form in html.find("form")] == ["outerHTML"]
+    # Filters stay out of band; selection and ordering belong to the replaced page.
+    assert [(form["id"], form["method"], form.get("hx-swap-oob")) for form in html.find("form")] == [
+        ("event-filters", "get", "outerHTML"),
+        ("bulk-events-form", "post", None),
+    ]
     assert html.find("button", **{"aria-controls": f"event-detail-{sample_event.pk}"})
 
 
@@ -275,19 +278,23 @@ def test_compact_filter_bar_and_safe_url_persistence(client, staff_user, sample_
     response = list_response(client, staff_user)
     html = Elements(response.content)
     form = html.find("form", id="event-filters")[0]
-    assert {"no-print", "min-w-0"} <= set(form["class"].split())
+    assert {"no-print", "list-toolbar"} <= set(form["class"].split())
     assert "data-filter-persist" in form and "data-filter-persist-url" in form
     assert form["hx-indicator"] == "#event-filters-spinner"
-    search = html.find("input", name="q")[0]
-    assert search["aria-label"] and search["placeholder"]
-    assert html.find("svg", **{"data-testid": "filter-search-icon", "aria-hidden": "true"})
+    queries = [a for tag, a in html.filter_tags if tag == "input" and a.get("name") == "q"]
+    # Refs #2946: the hidden term comes first; the second field is the <noscript> fallback.
+    assert [query["type"] for query in queries] == ["hidden", "search"]
+    assert "data-filter-persist-exclude" in queries[0]
+    assert len(html.find("form", role="search")) == 1
     assert html.find("span", id="event-filters-spinner")
-    persisted = {"doc_type", "time_filter", "range", "anonymous"}
+    # Refs #2822: structured-filter type IDs stay out of automatic browser persistence.
+    persisted = {"time_filter", "range", "anonymous"}
     controls = [a for t, a in html.filter_tags if t in {"input", "select"}]
     assert {a["name"] for a in controls if "data-filter-persist-exclude" not in a} == persisted
-    assert html.find("input", name="mine")[0]["type"] == "checkbox"
     for control in controls:
-        if control["name"] != "mine" and control.get("type") != "hidden":
+        if control["name"] in {"mine", "doc_type.not", "created_by.not"}:
+            assert control["type"] == "checkbox"
+        elif control.get("type") != "hidden":
             assert "rounded-[10px]" in control["class"]
             assert "text-[13px]" in control["class"]
     for text in [

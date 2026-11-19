@@ -96,3 +96,47 @@ it.each(["de", "en"])("formats offline date/time displays in app language %s wit
     expect(values).toEqual(before.events[0].data_fields);
     expect(cached.events[0].occurred_at).toBe(before.events[0].occurred_at);
 });
+
+it("hides configured, inactive and orphaned read fields while retaining offline edit values", async () => {
+    const values = { visible: "Shown", hidden: "Editable", retired: "Retained" };
+    const fields = [
+        { slug: "visible", name: "Visible", field_type: "text", show_in_read_views: true },
+        { slug: "hidden", name: "Hidden", field_type: "text", show_in_read_views: false },
+    ];
+    const cached = {
+        client: { data_fields: values, field_metadata: fields, hidden_read_slugs: ["retired"] },
+        documentTypes: [{ pk: "type-1", fields }],
+        events: [{ pk: "event-1", document_type_pk: "type-1", data_fields: values, hidden_read_slugs: ["retired"], can_edit: true }],
+        lastSynced: Date.now(),
+    };
+    window.offlineClient = { getOfflineClient: vi.fn(async () => cached) };
+    const component = factory();
+    component.$el = document.createElement("div");
+    component._pk = "client-1";
+    await component.load();
+    for (const owner of [component.data.client, component.data.events[0]]) {
+        expect(owner.data_fields_pairs).toEqual([{ slug: "visible", label: "Visible", value_fmt: "Shown" }]);
+        expect(owner.data_fields).toEqual(values);
+    }
+    component.startEdit(component.data.events[0]);
+    expect(component.editValues.hidden).toBe("Editable");
+    expect(component.editFields.map(field => field.slug)).toContain("hidden");
+});
+
+it("does not show an empty read section when every stored value is hidden", async () => {
+    const cached = {
+        client: { data_fields: { hidden: "Kept" }, hidden_read_slugs: ["hidden"] },
+        events: [{ pk: "event-1", data_fields: { hidden: "Kept" }, hidden_read_slugs: ["hidden"] }],
+        lastSynced: Date.now(),
+    };
+    window.offlineClient = { getOfflineClient: vi.fn(async () => cached) };
+    const component = factory();
+    component.$el = document.createElement("div");
+    component._pk = "client-1";
+    await component.load();
+    for (const owner of [component.data.client, component.data.events[0]]) {
+        expect(owner.data_fields_pairs).toEqual([]);
+        expect(owner.has_data_fields).toBe(false);
+        expect(owner.data_fields.hidden).toBe("Kept");
+    }
+});

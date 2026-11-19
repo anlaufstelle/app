@@ -158,6 +158,8 @@ def _build_field_display_entry(
     liegen), wird das Feld **konservativ als HIGH** behandelt: nur Leitung/Admin
     sehen den Wert, statt ihn versehentlich offenzulegen.
     """
+    if ft is not None and not ft.show_in_read_views:
+        return None
     if ft is not None:
         field_sensitivity = ft.sensitivity or ""
     elif orphaned:
@@ -323,7 +325,7 @@ def build_event_detail_context(event, user):
 
     return {
         "event": event,
-        "fields_display": fields_display,
+        "fields_display": [field for field in fields_display if field is not None],
         "history": _build_history_with_slug_info(event),
         **_build_secondary_action_flags(event, user),
     }

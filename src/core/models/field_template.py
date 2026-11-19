@@ -62,6 +62,30 @@ class FieldTemplate(ReportKeyMixin, SluggedModel):
     )
     is_required = models.BooleanField(default=False, verbose_name=_("Pflichtfeld"))
     is_encrypted = models.BooleanField(default=False, verbose_name=_("Verschlüsselt"))
+    show_in_read_views = models.BooleanField(
+        default=True,
+        verbose_name=_("In Leseansichten anzeigen"),
+        help_text=_(
+            "Gilt für Details, Kontaktvorschauen und Offline-Leseansichten. "
+            "Bearbeitung, Auskunft und Auswertungen behalten die Werte."
+        ),
+    )
+    is_searchable = models.BooleanField(
+        default=True,
+        verbose_name=_("In Freitextsuche berücksichtigen"),
+        help_text=_(
+            "Nur unverschlüsselte Werte mit wirksamer Sensibilität Normal werden durchsucht. "
+            "Bestehende Suchindizes werden beim Speichern aktualisiert."
+        ),
+    )
+    is_filterable = models.BooleanField(
+        default=True,
+        verbose_name=_("Als Feldfilter anbieten"),
+        help_text=_(
+            "Gilt unabhängig von Anzeige und Freitextsuche. Feldart, Aktivität, Verschlüsselung "
+            "und Rollenberechtigung begrenzen die Filterbarkeit weiterhin."
+        ),
+    )
     sensitivity = models.CharField(
         max_length=20,
         choices=DocumentType.Sensitivity.choices,
@@ -310,15 +334,6 @@ class FieldTemplate(ReportKeyMixin, SluggedModel):
                 if kwargs.get("update_fields") is not None:
                     kwargs["update_fields"] = {*kwargs["update_fields"], "is_encrypted"}
             super().save(*args, **kwargs)
-            if previous is not None and (previous.sensitivity, previous.is_encrypted) != (
-                self.sensitivity,
-                self.is_encrypted,
-            ):
-                rewrite_dynamic_records(
-                    DocumentType.objects.for_facility(self.facility_id)
-                    .filter(fields__field_template=self)
-                    .order_by("pk")
-                )
             persisted_encrypted = self.is_encrypted
             if (
                 previous is not None
@@ -326,6 +341,20 @@ class FieldTemplate(ReportKeyMixin, SluggedModel):
                 and "is_encrypted" not in kwargs["update_fields"]
             ):
                 persisted_encrypted = previous.is_encrypted
+            if previous is not None and (previous.sensitivity, previous.is_encrypted) != (level, persisted_encrypted):
+                rewrite_dynamic_records(
+                    DocumentType.objects.for_facility(self.facility_id)
+                    .filter(fields__field_template=self)
+                    .order_by("pk")
+                )
+            if (
+                previous is not None
+                and (persisted_fields is None or "is_searchable" in persisted_fields)
+                and previous.is_searchable != self.is_searchable
+            ):
+                from core.services.search_index import rebuild_search_indexes
+
+                rebuild_search_indexes(self.facility, document_type_ids=[doc_type.pk for doc_type in document_types])
             if persisted_encrypted:
                 from core.services.free_text_review import remove_target_reviews
 
