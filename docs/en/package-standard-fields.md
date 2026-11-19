@@ -13,7 +13,9 @@ The five YAML packages (`default`, `beratungsstelle`, `awareness`, `frauenhaus`,
 
 The types have normal sensitivity. Effective visibility follows the higher type/field level and role; encryption depends on the current field configuration. `load_package --package <name>` loads the standard types. One active type is preselected; several require a choice. No type means no free-text detail field. Losing populated fields requires confirmation; a type switch is refused if original values are not visible. Offline tasks have no detail field; add details online. Pseudonyms and titles remain plaintext: keep them short, without real names or GDPR Art. 9 data.
 
+`Notiz` (Note) remains available for documenting a contact with free text. New facilities start without a Note tally tile. Reimporting a package preserves the facility's current setting for the tile.
+
 <!-- translation-source: docs/packages.md -->
 <!-- translation-version: v0.99.11 -->
 <!-- source-hash: 654382d1185dcf34142c8e29253a257188f03751 -->
-<!-- translation-date: 2026-11-14 -->
+<!-- translation-date: 2026-11-19 -->
