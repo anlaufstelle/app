@@ -92,7 +92,7 @@ class TestWarningBranchFullWording:
         assert checks[0].status == ComplianceStatus.WARNING
         assert checks[0].message == "3 kritische Event(s) in 24h."
         assert checks[0].detail == (
-            "Der Titel öffnet die gefilterten Einträge im System-Audit."
+            "Im System-Audit-Log (/system/audit/) auf SECURITY_VIOLATION / MFA_FAILED / USER_DEACTIVATED filtern."
         )
         assert checks[0].action_hint == "Pro Eintrag den Kontext prüfen, ggf. Issue mit Label security eröffnen."
 
