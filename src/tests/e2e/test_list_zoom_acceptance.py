@@ -29,7 +29,8 @@ FIELDS = (
 
 
 def _fields(page):
-    return page.locator(FIELDS).evaluate_all("""els => els.filter(el => el.checkVisibility()).map(el => {
+    return page.locator(FIELDS).evaluate_all("""els => els
+    .filter(el => el.checkVisibility({opacityProperty: true})).map(el => {
         const css = getComputedStyle(el), rect = el.getBoundingClientRect();
         return {key: el.id || el.name, colour: css.borderTopColor,
             border: parseFloat(css.borderTopWidth), style: css.borderTopStyle,
@@ -123,7 +124,8 @@ def test_list_fields_reflow_and_keep_boundaries_and_keyboard_focus(browser, base
             focus_keys = {
                 field["key"]
                 for field in page.locator(focus_selector).evaluate_all(
-                    "els => els.filter(el => el.checkVisibility()).map(el => ({key: el.id || el.name}))"
+                    "els => els.filter(el => el.checkVisibility({opacityProperty: true}))"
+                    ".map(el => ({key: el.id || el.name}))"
                 )
             }
             assert focus_keys, fields
