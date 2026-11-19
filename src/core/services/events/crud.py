@@ -772,9 +772,13 @@ def _assert_no_active_hold(event, *, client_id, case_id):
     Aufrufer die Lesung nicht stillschweigend ueberspringen kann. Dieselbe
     Disziplin haelt der Sweep seit Refs #2197 (``retention/eventhistory.py``).
     """
-    from core.retention.legal_holds import event_has_active_hold
+    from core.retention.legal_holds import has_active_hold
 
-    if event_has_active_hold(event, client_id=client_id, case_id=case_id):
+    if has_active_hold(event.facility, "Event", event.pk):
+        raise ValidationError(LEGAL_HOLD_BLOCKS_DELETE_MESSAGE)
+    if client_id and has_active_hold(event.facility, "Client", client_id):
+        raise ValidationError(LEGAL_HOLD_BLOCKS_DELETE_MESSAGE)
+    if case_id and has_active_hold(event.facility, "Case", case_id):
         raise ValidationError(LEGAL_HOLD_BLOCKS_DELETE_MESSAGE)
 
 
