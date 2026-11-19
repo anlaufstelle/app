@@ -2,7 +2,7 @@
 msgid ""
 msgstr ""
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-17 18:27+0100\n"
+"POT-Creation-Date: 2026-11-19 09:42+0100\n"
 "Language: en\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
@@ -15227,16 +15227,6 @@ msgstr "Bulk action"
 msgid "Fallverantwortliche Fachkraft"
 msgstr "Responsible caseworker"
 
-#: src/core/forms/list_columns.py:15
-msgid "Angabe hinzufügen"
-msgstr "Add a column"
-
-#: src/core/forms/list_columns.py:20
-#: src/templates/core/list_columns/edit.html:39
-#: src/templates/core/list_columns/edit.html:41
-msgid "Angabe wählen"
-msgstr "Choose a column"
-
 #: src/core/forms/list_columns.py:22 src/core/services/list_bulk_actions.py:224
 #: src/core/services/list_bulk_actions.py:359
 #: src/core/services/list_bulk_actions.py:372
@@ -15545,10 +15535,6 @@ msgstr "View saved."
 msgid "Standardansicht wiederhergestellt."
 msgstr "Default view restored."
 
-#: src/core/views/list_columns.py:91
-msgid "Wählen Sie eine Angabe."
-msgstr "Choose a column."
-
 #: src/core/views/list_columns.py:108
 msgid "Die Ansicht wurde inzwischen geändert. Laden Sie den aktuellen Stand erneut."
 msgstr "This view has changed. Reload the current version."
@@ -15564,10 +15550,6 @@ msgstr "Filter saved."
 #: src/core/views/saved_list_filters.py:155
 msgid "Dieser Filter wurde inzwischen geändert. Laden Sie den aktuellen Stand, bevor Sie erneut speichern."
 msgstr "This filter has changed. Load the current version before saving again."
-
-#: src/templates/components/_entity_list_filter_form.html:18
-msgid "Suchbegriff löschen"
-msgstr "Clear search"
 
 #: src/templates/components/_entity_list_filter_form.html:57
 #: src/templates/core/events/partials/filter_form.html:94
@@ -15604,10 +15586,6 @@ msgstr "Select all on this page"
 #: src/templates/core/list_bulk/review.html:4
 msgid "Auswahl prüfen"
 msgstr "Review selection"
-
-#: src/templates/components/_list_bulk_toolbar.html:17
-msgid "Die Auswahl gilt für diese Seite und wird bei einem Filter- oder Seitenwechsel aufgehoben. Vor der Ausführung folgt eine Prüfseite."
-msgstr "The selection applies to this page and is cleared when you change filters or pages. A review page appears before execution."
 
 #: src/templates/components/_list_columns_link.html:2
 #: src/templates/core/list_columns/edit.html:3
@@ -15663,10 +15641,6 @@ msgstr "Review entry individually"
 #, python-format
 msgid "%(count)s ausgewählte Einträge. Jeder Eintrag wird einzeln geprüft. Zulässige Einträge werden verarbeitet; abgewiesene Einträge bleiben unverändert."
 msgstr "%(count)s selected entries. Each entry is checked individually. Eligible entries are processed; refused entries remain unchanged."
-
-#: src/templates/core/list_columns/edit.html:8
-msgid "Die Auswahl gilt nur für Ihr Konto in dieser Einrichtung. Verknüpfte Angaben zeigen den aktuellen Stand, auch neben älteren Kontakten."
-msgstr "This selection applies only to your account in this facility. Linked details show their current state, including alongside older contacts."
 
 #: src/templates/core/list_columns/edit.html:17
 msgid "Standard wiederherstellen"
@@ -15901,10 +15875,6 @@ msgstr "Saved filters and views"
 msgid "Ansicht speichern"
 msgstr "Save view"
 
-#: src/templates/core/list_columns/edit.html:9
-msgid "Die Spalten werden für die aktive benannte Ansicht übernommen. Speichern Sie anschließend die Ansicht, um sie dauerhaft zu ändern."
-msgstr "The columns apply to the active named view. Save the view afterwards to keep these changes."
-
 #: src/templates/core/saved_filters/page.html:21
 msgid "Diese Ansicht muss angepasst werden. Nicht verfügbare Angaben werden nicht angezeigt."
 msgstr "This view needs to be updated. Unavailable information is not shown."
@@ -15973,3 +15943,193 @@ msgstr "In search"
 #: src/core/services/list_columns.py:65
 msgid "Filterbar"
 msgstr "Filterable"
+
+#: src/templates/components/_list_bulk_toolbar.html:10
+msgid "Gilt für diese Seite. Vor der Ausführung folgt eine Prüfseite."
+msgstr "Applies to this page. A review page appears before execution."
+
+#: src/templates/components/_list_error.html:4
+msgid "Die Liste konnte nicht aktualisiert werden. Angezeigt wird der letzte Stand."
+msgstr "The list could not be updated. The last loaded state is shown."
+
+#: src/templates/components/_list_loading.html:5
+msgid "Liste wird aktualisiert …"
+msgstr "Updating list …"
+
+#: src/templates/components/_saved_list_filters.html:16
+msgid "Ansichten"
+msgstr "Views"
+
+#: src/templates/components/_saved_list_filters.html:20
+msgid "Gespeichert"
+msgstr "Saved"
+
+#: src/templates/components/_saved_list_filters.html:25
+#: src/templates/core/saved_filters/page.html:15
+msgid "Ansicht · Bedingungen, Spalten und Sortierung"
+msgstr "View · conditions, columns and sort order"
+
+#: src/templates/components/_saved_list_filters.html:25
+#: src/templates/core/saved_filters/page.html:15
+msgid "Filter · nur die Bedingungen"
+msgstr "Filter · conditions only"
+
+#: src/templates/components/_saved_list_filters.html:32
+msgid "Nur die Bedingungen"
+msgstr "Conditions only"
+
+#: src/templates/components/_saved_list_filters.html:36
+msgid "Bedingungen, Spalten und Sortierung"
+msgstr "Conditions, columns and sort order"
+
+#: src/templates/components/_saved_list_filters.html:40
+msgid "Spalten anpassen"
+msgstr "Customize columns"
+
+#: src/templates/components/_saved_list_filters.html:41
+#, python-format
+msgid "Spalten der Ansicht „%(name)s“"
+msgstr "Columns of the view “%(name)s”"
+
+#: src/templates/components/_saved_list_filters.html:41
+msgid "Ihre Standardspalten für diese Liste"
+msgstr "Your default columns for this list"
+
+#: src/templates/core/cases/list.html:47
+#: src/templates/core/cases/partials/table.html:11
+#: src/templates/core/clients/list.html:76
+#: src/templates/core/clients/partials/table.html:26
+msgid "Liste wird aktualisiert."
+msgstr "Updating list."
+
+#: src/templates/core/cases/partials/result_count.html:3
+#, python-format
+msgid "%(total)s Fall"
+msgid_plural "%(total)s Fälle"
+msgstr[0] "%(total)s case"
+msgstr[1] "%(total)s cases"
+
+#: src/templates/core/clients/partials/result_count.html:3
+#, python-format
+msgid "%(total)s Person"
+msgid_plural "%(total)s Personen"
+msgstr[0] "%(total)s person"
+msgstr[1] "%(total)s people"
+
+#: src/templates/core/list_columns/edit.html:9
+msgid "Sie bearbeiten die Spalten der geladenen Ansicht. Ihre Standardspalten für diese Liste bleiben unverändert. Dauerhaft wird die Änderung erst mit „Änderungen speichern“ in der Liste."
+msgstr "You are editing the columns of the loaded view. Your default columns for this list stay unchanged. The change only becomes permanent with “Save changes” in the list."
+
+#: src/templates/core/list_columns/edit.html:9
+msgid "Das sind Ihre Standardspalten für diese Liste. Sie gelten nur für Ihr Konto in dieser Einrichtung, solange keine gespeicherte Ansicht geladen ist. Verknüpfte Angaben zeigen den aktuellen Stand, auch neben älteren Kontakten."
+msgstr "These are your default columns for this list. They apply only to your account in this facility while no saved view is loaded. Linked details show their current state, including alongside older contacts."
+
+#: src/templates/core/list_columns/edit.html:41
+#, python-format
+msgid "%(n)s Angabe verfügbar."
+msgid_plural "%(n)s Angaben verfügbar."
+msgstr[0] "%(n)s column available."
+msgstr[1] "%(n)s columns available."
+
+#: src/templates/core/list_columns/edit.html:41
+#, python-format
+msgid "Keine verfügbare Angabe passt zu „%(q)s“."
+msgstr "No available column matches “%(q)s”."
+
+#: src/templates/core/list_columns/edit.html:41
+msgid "Alle Angaben sind bereits gewählt."
+msgstr "All columns are already selected."
+
+#: src/templates/core/list_columns/edit.html:50
+#, python-format
+msgid "%(label)s hinzufügen"
+msgstr "Add %(label)s"
+
+#: src/templates/core/saved_filters/page.html:9
+msgid "Ein Filter speichert nur die Bedingungen. Eine Ansicht speichert zusätzlich die Spaltenreihenfolge und die Sortierung. Beides gilt nur für Ihr Konto in dieser Einrichtung."
+msgstr "A filter saves only the conditions. A view also saves the column order and the sort order. Both apply only to your account in this facility."
+
+#: src/templates/core/saved_filters/page.html:17
+#, python-format
+msgid "%(name)s laden"
+msgstr "Load %(name)s"
+
+#: src/templates/core/saved_filters/page.html:18
+#, python-format
+msgid "%(name)s verwalten"
+msgstr "Manage %(name)s"
+
+#: src/templates/core/saved_filters/page.html:29
+msgid "Diese Ansicht wurde inzwischen geändert. Ihre Änderung wurde nicht gespeichert; unten steht der aktuelle Stand."
+msgstr "This view has changed in the meantime. Your change was not saved; the current version is shown below."
+
+#: src/templates/core/saved_filters/page.html:29
+msgid "Dieser Filter wurde inzwischen geändert. Ihre Änderung wurde nicht gespeichert; unten steht der aktuelle Stand."
+msgstr "This filter has changed in the meantime. Your change was not saved; the current version is shown below."
+
+#: src/templates/partials/_search_field.html:17
+#: src/templates/partials/_search_field.html:38
+#, python-brace-format
+msgid "{count} Vorschläge"
+msgstr "{count} suggestions"
+
+#: src/templates/partials/_search_field_control.html:44
+#: src/templates/partials/_search_field_control.html:45
+msgid "Überall suchen"
+msgstr "Search everywhere"
+
+#: src/templates/partials/_search_field_control.html:45
+msgid "Überall"
+msgstr "Everywhere"
+
+#, python-format
+msgid "%(field)s ohne: %(value)s"
+msgstr "%(field)s without: %(value)s"
+
+msgid "Als Standardansicht festlegen"
+msgstr "Set as default view"
+
+msgid "Ausschließen"
+msgstr "Exclude"
+
+msgid "Die Standardansicht wird beim Öffnen dieser Liste ohne eigene Filter geladen. Direkte Links und Zurücksetzen haben Vorrang."
+msgstr "The default view loads when you open this list without your own filters. Direct links and resetting take precedence."
+
+msgid "Diese Ansicht muss angepasst werden."
+msgstr "This view needs updating."
+
+msgid "Dokumentationstyp ausschließen"
+msgstr "Exclude documentation type"
+
+msgid "Erfassendes Konto ausschließen"
+msgstr "Exclude creator"
+
+msgid "Standardansicht"
+msgstr "Default view"
+
+msgid "Standardansicht entfernen"
+msgstr "Remove default view"
+
+msgid "Standardansicht entfernt."
+msgstr "Default view removed."
+
+msgid "Standardansicht festgelegt."
+msgstr "Default view set."
+
+msgid "ausgefüllt"
+msgstr "filled in"
+
+msgid "mit Datum"
+msgstr "with date"
+
+#, python-format
+msgid "nicht erfasst von: %(value)s"
+msgstr "not entered by: %(value)s"
+
+#, python-format
+msgid "ohne Typ: %(value)s"
+msgstr "without type: %(value)s"
+
+#: src/core/services/list_columns.py:131
+msgid "ID"
+msgstr "ID"

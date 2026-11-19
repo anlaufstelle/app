@@ -19,7 +19,7 @@ class TestClientAutocompleteRecency:
         autocomplete.click()
 
         # Dropdown sollte sofort erscheinen (Alpine.js @focus-Handler)
-        dropdown = page.locator("[role='listbox']")
+        dropdown = page.locator("#main-content [role='listbox']")
         dropdown.wait_for(state="visible", timeout=5000)
         assert dropdown.is_visible()
 
@@ -87,7 +87,7 @@ class TestClientAutocompleteRecency:
 
         # Feld befüllt, Dropdown geschlossen
         assert autocomplete.input_value() == "Blitz-08"
-        dropdown = page.locator("[role='listbox']")
+        dropdown = page.locator("#main-content [role='listbox']")
         expect(dropdown).not_to_be_visible(timeout=10000)
 
     def test_cases_form_focus_dropdown(self, authenticated_page, base_url):
@@ -99,7 +99,7 @@ class TestClientAutocompleteRecency:
         autocomplete = page.locator("input[placeholder='Pseudonym eingeben...']")
         autocomplete.click()
 
-        dropdown = page.locator("[role='listbox']")
+        dropdown = page.locator("#main-content [role='listbox']")
         dropdown.wait_for(state="visible", timeout=5000)
         assert dropdown.is_visible()
 

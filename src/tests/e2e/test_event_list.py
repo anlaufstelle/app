@@ -312,7 +312,7 @@ class TestSharedUrlAndHistory:
             expect(rows(other)).to_have_count(3)
             assert hrefs(other) == expected_rows
             for key in ("period", "doc_type", "created_by"):
-                expect(other.locator(f"#event-filters [data-filter-chip='{key}']")).to_be_visible()
+                expect(other.locator(f"#event-table [data-filter-chip='{key}']")).to_be_visible()
             open_filter_panel(other)
             expect_date_value(other, "#event-date_from", "2019-03-01")
             expect_date_value(other, "#event-date_to", "2019-03-31")
@@ -426,7 +426,7 @@ class TestZeitstromLink:
         page.wait_for_load_state("domcontentloaded")
         expect(page).to_have_url(re.compile(r"/events/\?"))
         expect(rows(page)).to_have_count(3)
-        expect(page.locator("#event-filters [data-filter-chip='period']")).to_be_visible()
+        expect(page.locator("#event-table [data-filter-chip='period']")).to_be_visible()
         open_filter_panel(page)
         expect_date_value(page, "#event-date_from", "2019-03-05")
         expect(page.locator("#event-doc_type")).to_have_value(dataset["type_b"])
@@ -443,7 +443,7 @@ class TestWithoutJavaScript:
             fill_date(page, "#event-date_from", "2019-03-01", native=True)
             fill_date(page, "#event-date_to", "2019-03-31", native=True)
             page.select_option("#event-doc_type", dataset["type_b"])
-            submit = page.locator("#event-filters button[type='submit']")
+            submit = page.locator("#event-submit")
             expect(submit).to_be_visible()
             submit.click()
             page.wait_for_load_state("domcontentloaded")

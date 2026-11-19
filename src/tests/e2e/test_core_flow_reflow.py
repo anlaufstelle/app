@@ -86,10 +86,10 @@ class TestCoreFlowsReflow:
             _walk_and_measure(page, f"contact form {width}x{height}")
             search = page.locator("input[aria-label='Person suchen']")
             search.fill(f"REFLOW-{flow_scene['marker']}")
-            expect(page.locator("[role='listbox'] [role='option']").first).to_be_visible(timeout=10000)
+            expect(page.locator("#main-content [role='listbox'] [role='option']").first).to_be_visible(timeout=10000)
             data = page.evaluate(_MEASURE)
             assert data["scrollWidth"] <= data["clientWidth"], f"open result list {width}x{height}: {data}"
-            option_box = page.locator("[role='listbox'] [role='option']").first.bounding_box()
+            option_box = page.locator("#main-content [role='listbox'] [role='option']").first.bounding_box()
             assert option_box and option_box["x"] >= -1 and option_box["x"] + option_box["width"] <= width + 1, (
                 option_box
             )
@@ -136,8 +136,9 @@ class TestCoreFlowsReflow:
             line
             for line in django_shell(
                 e2e_env,
-                "from core.models import DocumentType; "
-                "print('pk=' + str(DocumentType.objects.filter(name='Kontakt').first().pk))",
+                "from core.models import DocumentType, User; "
+                "facility = User.objects.get(username='admin').facility; "
+                "print('pk=' + str(DocumentType.objects.get(facility=facility, name='Kontakt').pk))",
             )
             if line.startswith("pk=")
         ).removeprefix("pk=")

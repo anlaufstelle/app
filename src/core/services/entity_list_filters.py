@@ -19,6 +19,7 @@ from core.services.field_filters import (
     field_filter_controls,
     filterable_fields,
     resolve_field_filters,
+    without_chip,
 )
 from core.services.system.bans import active_ban_client_ids
 from core.services.workitem_visibility import readable_person_filter
@@ -204,7 +205,7 @@ def entity_list_active_filters(context):
             }
         )
         for chip in field_filter_chips(block["fields"], filters, prefix=prefix):
-            remaining = {key: value for key, value in filters.items() if key not in chip["keys"]}
+            remaining = without_chip(filters, chip["keys"], chip.get("value"))
             chips.append(
                 {
                     "key": chip["keys"][0],
@@ -241,8 +242,11 @@ def audit_entity_list_filters(request, context, total):
     own_chips = field_filter_chips(context["own"]["fields"], filters)
     if not own_chips and not context["event"]["selected_type"]:
         return
+    # The header field searches while typing (#2946): the term stays out of the
+    # fingerprint, or every intermediate term would write its own entry.
+    conditions = {key: value for key, value in filters.items() if key != "q"}
     fingerprint = hmac_hash_value(
-        json.dumps([str(request.current_facility.pk), request.user.pk, request.user.role, filters], sort_keys=True)
+        json.dumps([str(request.current_facility.pk), request.user.pk, request.user.role, conditions], sort_keys=True)
     )
     session_key = f"{context['entity_type']}_field_filter_audits"
     seen = request.session.get(session_key, [])

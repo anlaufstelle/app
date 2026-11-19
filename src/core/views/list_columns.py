@@ -1,6 +1,6 @@
 """Personal columns: explicit save/reset, with keyboard and no-JavaScript ordering."""
 
-from urllib.parse import urlsplit
+from urllib.parse import urlsplit, urlunsplit
 
 from django.contrib import messages
 from django.core.exceptions import ValidationError
@@ -42,6 +42,8 @@ class ListColumnsView(AssistantOrAboveRequiredMixin, View):
         config = column_configuration(request, list_kind, editor=True)
         catalogue = config["catalogue"]
         selected = columns if columns is not None else [item["key"] for item in config["columns"]]
+        entry_key = DEFAULT_KEYS[list_kind][0]
+        selected = sorted(selected, key=lambda key: key != entry_key)
         stored = config["preference"].columns if config["preference"] else []
         if form is None:
             form = ListColumnsForm(
@@ -60,15 +62,19 @@ class ListColumnsView(AssistantOrAboveRequiredMixin, View):
                 continue
             groups.setdefault(item["group"], []).append(item)
         fallback = reverse("core:" + LIST_ROUTES[list_kind])
-        back = request.GET.get("back", fallback)
+        back = request.GET.get("back", fallback + "?no_default=1")
         parsed = urlsplit(back)
         if parsed.netloc or parsed.scheme or parsed.path != fallback:
-            back = fallback
+            back = fallback + "?no_default=1"
+        elif not parsed.query:
+            back = urlunsplit(parsed._replace(query="no_default=1"))
         return {
             "form": form,
             "list_kind": list_kind,
+            "entry_key": entry_key,
             "selected": [catalogue.get(key, {"key": key, "label": _("Nicht verfügbar")}) for key in selected],
             "groups": groups.items(),
+            "available_count": sum(len(items) for items in groups.values()),
             "q": query,
             "back_url": back,
             "back_link": {"url": back, "label": _("Zurück zur Liste")},
@@ -91,6 +97,7 @@ class ListColumnsView(AssistantOrAboveRequiredMixin, View):
         stored = config["preference"].columns if config["preference"] else []
         form = ListColumnsForm(request.POST, catalogue=config["catalogue"], stored_columns=stored)
         columns = [item["key"] for item in config["columns"]]
+        entry_key = DEFAULT_KEYS[list_kind][0]
         status = 200
         if form.is_valid():
             columns = form.cleaned_data["columns"]
@@ -129,11 +136,12 @@ class ListColumnsView(AssistantOrAboveRequiredMixin, View):
                         _("Ansicht gespeichert.") if operation == "save" else _("Standardansicht wiederhergestellt."),
                     )
                     return redirect(self._context(request, list_kind)["back_url"])
-                if operation == "add":
-                    key = form.cleaned_data["new_column"]
-                    if not key:
-                        form.add_error("new_column", _("Wählen Sie eine Angabe."))
-                    elif key not in columns:
+                if operation.startswith("add:"):
+                    # Each catalogue entry carries its own button; column keys contain colons themselves.
+                    key = operation.removeprefix("add:")
+                    if key not in config["catalogue"]:
+                        raise ValidationError(_("Ungültige Aktion."))
+                    if key not in columns:
                         columns.append(key)
                 elif ":" in operation:
                     direction, index = operation.split(":", 1)
@@ -157,6 +165,7 @@ class ListColumnsView(AssistantOrAboveRequiredMixin, View):
         else:
             status = 400
         if form.is_valid():
+            columns.sort(key=lambda key: key != entry_key)
             form = ListColumnsForm(
                 catalogue=config["catalogue"],
                 stored_columns=stored,

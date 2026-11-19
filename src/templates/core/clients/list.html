@@ -10,8 +10,12 @@
 {# dort nur dem Anlegen; Papierkorb (#1040) und Sammel-Mitnahme (#1326) sind #}
 {# später in denselben Wrapper gewandert und waren dadurch mobil unerreichbar #}
 {# — die Sammel-Mitnahme ausgerechnet die Aktion fuer den Feldeinsatz. #}
-<div class="flex items-center justify-between gap-2 mb-6">
-    <h1 class="text-[22px] font-bold text-ink min-w-0 truncate">{% trans "Personen" %}</h1>
+<div class="flex flex-wrap items-center justify-between gap-2 mb-5">
+    <div class="flex flex-wrap items-baseline gap-x-2.5 min-w-0">
+        <h1 class="text-[22px] font-bold text-ink min-w-0 truncate">{% trans "Personen" %}</h1>
+        {% include "core/clients/partials/result_count.html" %}
+        {% include "components/_list_loading.html" with spinner_id=field_filter_context.spinner_id %}
+    </div>
     <div class="flex items-center gap-2 md:gap-3 flex-shrink-0">
         {% if user.is_facility_admin %}
         {# Refs #1040 (D3): Papierkorb war nur per URL erreichbar. Refs #1863: mobil #}
@@ -54,13 +58,6 @@
     </div>
 </div>
 
-{% include "components/_saved_list_filters.html" %}
-{% include "components/_entity_list_filter_form.html" %}
-
-<div class="max-md:[&_summary]:min-h-[44px]">
-{% include "components/_contact_stage_legend.html" %}
-</div>
-
 {% comment %}Refs #1059 (A11Y-036), Refs #2155: Live-Suche und Filter tauschen
 #client-table stumm aus — die neue Trefferzahl erreichte assistive Technik
 nie. Die Ansagezeile steht bewusst NEBEN dem Swap-Ziel und bleibt dauerhaft
@@ -75,10 +72,19 @@ Paginators). ``data-hx-no-focus`` verhindert die Doppelansage: ohne es
 fokussiert der Fokus-Manager nach einem Filter-Select-Wechsel zusaetzlich den
 Tabellencontainer, und der wird dann komplett vorgelesen. Kein Doppel mit
 ``#flash-messages`` — die Listenantwort liefert keine Messages.{% endcomment %}
-<p id="client-list-status" role="status" aria-live="polite" class="sr-only" data-testid="client-list-status">{% if clients.paginator.count == 0 %}{% trans "Keine Person gefunden." %}{% elif clients.paginator.count == 1 %}{% trans "1 Person gefunden." %}{% else %}{% blocktrans with total=clients.paginator.count page=clients.number pages=clients.paginator.num_pages %}{{ total }} Personen gefunden, Seite {{ page }} von {{ pages }}.{% endblocktrans %}{% endif %}</p>
+<p id="client-list-status" data-list-status data-loading-text="{% trans 'Liste wird aktualisiert.' %}" role="status" aria-live="polite" class="sr-only" data-testid="client-list-status">{% if clients.paginator.count == 0 %}{% trans "Keine Person gefunden." %}{% elif clients.paginator.count == 1 %}{% trans "1 Person gefunden." %}{% else %}{% blocktrans with total=clients.paginator.count page=clients.number pages=clients.paginator.num_pages %}{{ total }} Personen gefunden, Seite {{ page }} von {{ pages }}.{% endblocktrans %}{% endif %}</p>
 
-<div id="client-table" data-hx-no-focus>
-    {% include "core/clients/partials/table.html" %}
+<div class="list-frame" data-list-frame>
+    {% include "components/_entity_list_filter_form.html" %}
+    {% include "components/_list_error.html" %}
+    <div id="client-table" data-list-table data-hx-no-focus>
+        {% include "core/clients/partials/table.html" %}
+    </div>
+</div>
+
+{# Refs #2946: the legend is a quiet, permanent line below the table. #}
+<div class="mt-3 max-md:[&_summary]:min-h-[44px]">
+{% include "components/_contact_stage_legend.html" %}
 </div>
 
 <div x-data="clientOfflineToast"
@@ -95,6 +101,8 @@ Tabellencontainer, und der wird dann komplett vorgelesen. Kein Doppel mit
     <span x-text="message" class="flex-1 font-medium"></span>
 </div>
 {% endblock %}
+
+{% block header_search %}{% include "partials/_search_field.html" with variant="header" list_search=1 %}{% endblock %}
 
 {% block extra_js %}
 <script src="{% static 'js/client-row-offline.js' %}"></script>

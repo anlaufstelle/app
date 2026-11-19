@@ -943,7 +943,8 @@ print(event.pk)
         )
         event_id = lines[-1]
         try:
-            page.goto(f"{base_url}/", wait_until="domcontentloaded")
+            page.goto(f"{base_url}/", wait_until="load")
+            page.evaluate("() => window.zeitstromWatch.checkNow()")
             figures = page.get_by_test_id("zeitstrom-kpi-slot").locator("ul")
             expect(figures).to_be_visible()
             assert figures.evaluate("el => el.scrollWidth > el.clientWidth")

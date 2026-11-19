@@ -921,7 +921,7 @@ Feldvorlagen haben drei unabhängige, standardmäßig eingeschaltete Schalter:
 
 Kein Schalter erteilt zusätzliche Rechte. Eine ausgeblendete Leseangabe kann weiterhin filterbar sein; das ist eine ausdrückliche Konfigurationsentscheidung und erlaubt Rückschlüsse aus Treffern. Verschlüsselte Felder können lesbar sein, bleiben aber aus Suchindex und Feldfiltern ausgeschlossen. Konfigurationsänderungen können persönliche Filter ungültig machen oder gewählte Spalten als **Nicht verfügbar** erscheinen lassen; die gespeicherte Auswahl erweitert keine Rechte.
 
-Die Feldvorlagen-Übersicht bietet **Ansicht anpassen** mit Grundangaben, diesen Schaltern, Verwendungszahlen und einer begrenzten Liste lesbarer Typnamen. Die Auswahl gehört nur dem jeweiligen Konto und der Einrichtung. [Bedienung der Listenansichten](user-guide.md#2b-persönliche-listenansichten).
+Die Feldvorlagen-Übersicht bietet unter **Ansichten › Spalten anpassen** Grundangaben, diese Schalter, Verwendungszahlen und eine begrenzte Liste lesbarer Typnamen als Spalten. Die Auswahl gehört nur dem jeweiligen Konto und der Einrichtung. Ein eigenes Suchfeld hat die Übersicht nicht mehr: Das Suchfeld der Kopfzeile durchsucht die Feldvorlagen nach Namen. [Bedienung der Listenansichten](user-guide.md#2b-persönliche-listenansichten).
 
 #### Schutzanzeige und Stufenwechsel
 

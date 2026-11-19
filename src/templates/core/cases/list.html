@@ -5,8 +5,12 @@
 
 {% block content %}
 {# PageHeader #}
-<div class="flex items-center justify-between gap-2 mb-6">
-    <h1 class="text-[22px] font-bold text-ink min-w-0 truncate">{% trans "Fälle" %}</h1>
+<div class="flex flex-wrap items-center justify-between gap-2 mb-5">
+    <div class="flex flex-wrap items-baseline gap-x-2.5 min-w-0">
+        <h1 class="text-[22px] font-bold text-ink min-w-0 truncate">{% trans "Fälle" %}</h1>
+        {% include "core/cases/partials/result_count.html" %}
+        {% include "components/_list_loading.html" with spinner_id=field_filter_context.spinner_id %}
+    </div>
     <div class="flex items-center gap-2 md:gap-3 flex-shrink-0">
         {# Refs #1818: Der Fall-Papierkorb steht in keiner Navigation — diese #}
         {# Kopfleiste ist sein EINZIGER Einstieg, genau wie bei den Personen   #}
@@ -30,9 +34,6 @@
     </div>
 </div>
 
-{% include "components/_saved_list_filters.html" %}
-{% include "components/_entity_list_filter_form.html" %}
-
 {% comment %}Refs #1059 (A11Y-035), Refs #2155: identisch zu
 core/clients/list.html — die Ansagezeile steht dauerhaft NEBEN dem Swap-Ziel
 (eine Live-Region, die mit ihrem Inhalt zugleich eingefuegt wird, sagt in
@@ -42,11 +43,17 @@ NVDA/JAWS nichts an). Der Erst-Render zeigt bereits den Gesamtwert
 derselben ID (kein Client-seitiges Zeilenzaehlen mehr).
 ``data-hx-no-focus`` verhindert, dass der Fokus-Manager den Tabellencontainer
 zusaetzlich fokussiert und ihn dadurch ein zweites Mal vorlesen laesst.{% endcomment %}
-<p id="case-list-status" role="status" aria-live="polite" class="sr-only" data-testid="case-list-status">{% if cases.paginator.count == 0 %}{% trans "Kein Fall gefunden." %}{% elif cases.paginator.count == 1 %}{% trans "1 Fall gefunden." %}{% else %}{% blocktrans with total=cases.paginator.count page=cases.number pages=cases.paginator.num_pages %}{{ total }} Fälle gefunden, Seite {{ page }} von {{ pages }}.{% endblocktrans %}{% endif %}</p>
+<p id="case-list-status" data-list-status data-loading-text="{% trans 'Liste wird aktualisiert.' %}" role="status" aria-live="polite" class="sr-only" data-testid="case-list-status">{% if cases.paginator.count == 0 %}{% trans "Kein Fall gefunden." %}{% elif cases.paginator.count == 1 %}{% trans "1 Fall gefunden." %}{% else %}{% blocktrans with total=cases.paginator.count page=cases.number pages=cases.paginator.num_pages %}{{ total }} Fälle gefunden, Seite {{ page }} von {{ pages }}.{% endblocktrans %}{% endif %}</p>
 
-<div id="case-table" data-hx-no-focus>
-    {% include "core/cases/partials/table.html" %}
+<div class="list-frame" data-list-frame>
+    {% include "components/_entity_list_filter_form.html" %}
+    {% include "components/_list_error.html" %}
+    <div id="case-table" data-list-table data-hx-no-focus>
+        {% include "core/cases/partials/table.html" %}
+    </div>
 </div>
 {% endblock %}
+
+{% block header_search %}{% include "partials/_search_field.html" with variant="header" list_search=1 %}{% endblock %}
 
 {% block extra_js %}<script src="{% static 'js/field-filters.js' %}" defer></script>{% endblock %}

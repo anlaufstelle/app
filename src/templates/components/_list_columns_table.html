@@ -1,13 +1,20 @@
 {% load i18n %}
 <div class="sm:overflow-x-auto" hx-history="false" data-testid="custom-list-columns">
-<table aria-label="{{ list_columns.title }}" class="block sm:table w-full sm:bg-surface sm:border sm:border-subtle sm:rounded-[10px] text-left">
-    <thead class="hidden sm:table-header-group bg-canvas"><tr>{% for column in list_columns.columns %}<th scope="col" {% if column.sortable %}aria-sort="{{ column.aria_sort }}"{% endif %} class="px-4 py-3 text-xs font-bold text-ink-muted">{% include "components/_list_sort_link.html" %}</th>{% endfor %}<th scope="col" class="px-4 py-3 text-xs font-bold text-ink-muted">{% trans "Eintrag und Hinweise" %}</th></tr></thead>
-    <tbody class="block sm:table-row-group">
+{% if list_columns.rows %}<div class="sm:hidden px-2 pt-1">{% include "components/_list_bulk_master.html" with text=1 %}</div>{% endif %}
+<table aria-label="{{ list_columns.title }}" class="block sm:table w-full text-left">
+    <thead class="hidden sm:table-header-group bg-canvas"><tr class="border-b border-subtle-soft">
+        {% trans "Eintrag und Hinweise" as entry_label %}
+        <th scope="col" {% if list_columns.entry_column.sortable %}aria-sort="{{ list_columns.entry_column.aria_sort }}"{% endif %} class="px-2 py-1 text-xs font-bold text-ink-muted">
+            <span class="flex items-center gap-1">{% include "components/_list_bulk_master.html" %}{% if list_columns.entry_column %}{% include "components/_list_sort_link.html" with column=list_columns.entry_column label=entry_label %}{% else %}{{ entry_label }}{% endif %}</span>
+        </th>
+        {% for column in list_columns.columns %}<th scope="col" {% if column.sortable %}aria-sort="{{ column.aria_sort }}"{% endif %} class="px-4 py-1 text-xs font-bold text-ink-muted">{% include "components/_list_sort_link.html" %}</th>{% endfor %}
+    </tr></thead>
+    <tbody class="block sm:table-row-group p-2 sm:p-0">
     {% for row in list_columns.rows %}
-        <tr class="block sm:table-row mb-3 sm:mb-0 bg-surface border border-subtle rounded-[10px] sm:rounded-none sm:border-0 sm:border-b hover:bg-canvas" data-pk="{{ row.object.pk }}" data-testid="column-row"
+        <tr class="block sm:table-row mb-2 last:mb-0 sm:mb-0 bg-surface border border-subtle-soft rounded-[10px] sm:rounded-none sm:border-0 sm:border-b hover:bg-canvas has-[[data-list-bulk-item]:checked]:bg-accent-light/40" data-pk="{{ row.object.pk }}" data-testid="column-row"
             {% if list_columns.kind == 'clients' %}x-data="clientRowOffline" data-pseudonym="{{ row.object.pseudonym }}" data-label-take="{% trans 'Offline mitnehmen' %}" data-label-remove="{% trans 'Aus Offline-Cache entfernen' %}" data-confirm-remove-text="{% trans '{count} nicht übertragene Änderungen bleiben lokal erhalten, wenn Sie diese Person jetzt aus dem Offline-Cache entfernen. Trotzdem fortfahren?' %}" data-label-kept-edits="{% trans '{count} lokale Änderungen beibehalten.' %}" x-init="refresh" @offline-clients-count.window="refresh"{% endif %}>
-            {% for cell in row.cells %}<td class="block sm:table-cell px-4 py-2 sm:py-3 text-sm align-top"><span class="block sm:hidden text-xs text-ink-muted mb-1">{{ cell.label }}</span>{% include "components/_list_column_cell.html" %}</td>{% endfor %}
             <td class="block sm:table-cell px-2 py-2 align-top"><div class="flex flex-wrap items-center gap-1">{% include "components/_list_bulk_checkbox.html" with bulk=bulk object=row.object label=row.navigation_label %}{% include "components/_list_column_controls.html" %}</div></td>
+            {% for cell in row.cells %}<td class="block sm:table-cell px-4 py-2 sm:py-3 text-sm align-top"><span class="block sm:hidden text-xs text-ink-muted mb-1">{{ cell.label }}</span>{% include "components/_list_column_cell.html" %}</td>{% endfor %}
         </tr>
     {% empty %}<tr class="block sm:table-row"><td colspan="{{ list_columns.columns|length|add:1 }}" class="block sm:table-cell p-6 text-sm text-ink-muted">{% trans "Keine Einträge gefunden." %}</td></tr>{% endfor %}
     </tbody>

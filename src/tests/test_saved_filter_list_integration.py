@@ -12,6 +12,32 @@ from core.services.saved_list_filters import make_definition, mutate_saved_filte
 pytestmark = pytest.mark.django_db
 
 
+@pytest.mark.parametrize("kind,prefix,type_key", [("events", "f.", "doc_type"), ("clients", "e.f.", "e.doc_type")])
+def test_saving_rejects_excluded_option_removed_after_preview(client, facility, staff_user, kind, prefix, type_key):
+    document_type = DocumentType.objects.create(facility=facility, name="Filtertyp", entity_type="event")
+    field = FieldTemplate.objects.create(
+        facility=facility,
+        name="Bereich",
+        field_type="select",
+        options_json=[{"slug": "a", "label": "A"}, {"slug": "b", "label": "B"}],
+    )
+    DocumentTypeField.objects.create(document_type=document_type, field_template=field)
+    params = {type_key: str(document_type.pk), prefix + "bereich.not": ["b", "a", "b", ""]}
+    url = reverse("core:saved_filter_create", kwargs={"list_kind": kind}) + "?" + urlencode(params, doseq=True)
+    client.force_login(staff_user)
+    preview = client.get(url)
+    assert preview.status_code == 200 and preview.context["valid"]
+    assert preview.context["definition"]["fields"][0]["conditions"] == {".not": ["a", "b"]}
+    field.options_json = [{"slug": "a", "label": "A"}]
+    field.save()
+
+    response = client.post(url, {"operation": "create", "name": "Ohne A und B"})
+
+    assert response.status_code == 400
+    assert not response.context["valid"]
+    assert not SavedListFilter.objects.exists()
+
+
 @pytest.mark.parametrize(
     "kind,entity,prefix,type_key",
     [
@@ -26,13 +52,16 @@ def test_saving_rejects_field_condition_removed_after_preview(
     client, facility, staff_user, kind, entity, prefix, type_key
 ):
     document_type = DocumentType.objects.create(facility=facility, name="Filtertyp", entity_type=entity)
-    field = FieldTemplate.objects.create(facility=facility, name="Freigabe", field_type="boolean")
+    field = FieldTemplate.objects.create(
+        facility=facility, name="Freigabe", field_type="select", options_json=[{"slug": "a", "label": "A"}]
+    )
     DocumentTypeField.objects.create(document_type=document_type, field_template=field)
-    params = {type_key: str(document_type.pk), prefix + "freigabe": "1"}
-    url = reverse("core:saved_filter_create", kwargs={"list_kind": kind}) + "?" + urlencode(params)
+    params = {type_key: str(document_type.pk), prefix + "freigabe": ["a", ""]}
+    url = reverse("core:saved_filter_create", kwargs={"list_kind": kind}) + "?" + urlencode(params, doseq=True)
     client.force_login(staff_user)
     preview = client.get(url)
     assert preview.status_code == 200 and preview.context["valid"]
+    assert preview.context["definition"]["fields"][0]["conditions"] == {"": ["a"]}
     field.is_filterable = False
     field.save()
 
@@ -92,7 +121,8 @@ def test_selected_filter_survives_get_form_chips_and_htmx(client, facility, staf
     html = response.content.decode()
     form = re.search(r'<form\b[^>]*id="(?:event|client|case)-filters"[^>]*>(.*?)</form>', html, re.S)[1]
     assert f'name="saved" value="{saved.pk}"' in form
-    assert "data-saved-list-filters" in html and "data-saved-list-filters" not in form
+    # Refs #2946: the saved block is part of the one toolbar.
+    assert "data-saved-list-filters" in form
     assert response.context["saved_filter_ui"]["dirty"] is False
     for chip in response.context["active_filters"]:
         assert parse_qs(urlsplit(chip["remove_url"]).query)["saved"] == [str(saved.pk)]
@@ -100,7 +130,8 @@ def test_selected_filter_survives_get_form_chips_and_htmx(client, facility, staf
     changed = client.get(url, {**params, "q": "abc"}, HTTP_HX_REQUEST="true")
     assert changed.context["saved_filter_ui"]["dirty"] is True
     fragment = changed.content.decode()
-    assert re.search(r'<div\b[^>]*data-saved-list-filters[^>]*hx-swap-oob="outerHTML"', fragment)
+    toolbar = re.search(r'<form\b[^>]*hx-swap-oob="outerHTML"[^>]*>(.*?)</form>', fragment, re.S)[1]
+    assert "data-saved-list-filters" in toolbar and "geändert" in toolbar
     assert f'name="saved" value="{saved.pk}"' in fragment
 
 
@@ -172,7 +203,7 @@ def test_period_links_keep_selection_and_repeated_fields_but_reset_clears_it(
     if not preset:
         assert urlsplit(custom["url"]).fragment == "event-date_from"
     for reset in (response.context["clear_filters_url"], response.context["saved_filter_ui"]["reset_url"]):
-        assert not parse_qs(urlsplit(reset).query)
+        assert parse_qs(urlsplit(reset).query) == {"no_default": ["1"]}
     assert not {"saved", "adjust_saved", "saved_revision"} & response.context["filters"].keys()
     reset_response = client.get(response.context["clear_filters_url"])
     assert reset_response.context["saved_filter_ui"]["selected"] is None
@@ -217,3 +248,20 @@ def test_selection_marker_does_not_change_entity_filter_audit_fingerprint(client
         assert response.status_code == 200
         assert response.context["field_filter_context"]["filters"] == params
     assert AuditLog.objects.filter(action=AuditLog.Action.LIST_FIELD_FILTER).count() == 1
+
+
+def test_typing_a_search_term_does_not_write_one_audit_entry_per_term(client, facility, staff_user):
+    """Refs #2946: the header field searches while typing."""
+    from core.models import AuditLog
+
+    document_type = DocumentType.objects.create(facility=facility, name="Personentyp", entity_type="client")
+    field = FieldTemplate.objects.create(facility=facility, name="Freigabe", field_type="boolean")
+    DocumentTypeField.objects.create(document_type=document_type, field_template=field)
+    params = {"doc_type": str(document_type.pk), "f.freigabe": "1"}
+    client.force_login(staff_user)
+    for term in ("", "A", "An", "Ann", "Anna"):
+        assert client.get(reverse("core:client_list"), {**params, "q": term}).status_code == 200
+    assert AuditLog.objects.filter(action=AuditLog.Action.LIST_FIELD_FILTER).count() == 1
+    # Another condition is another read and stays recorded.
+    assert client.get(reverse("core:client_list"), {**params, "f.freigabe": "0"}).status_code == 200
+    assert AuditLog.objects.filter(action=AuditLog.Action.LIST_FIELD_FILTER).count() == 2

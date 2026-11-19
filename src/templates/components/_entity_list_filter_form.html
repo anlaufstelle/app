@@ -4,29 +4,17 @@
     hx-get="{{ field_filter_context.list_url }}" hx-target="#{{ field_filter_context.entity_type }}-table" hx-push-url="true" hx-indicator="#{{ field_filter_context.entity_type }}-table-spinner"
     hx-swap="innerHTML settle:0" hx-sync="this:replace" {% if field_filter_context.entity_type == "client" %}data-filter-persist{% endif %} {% if filter_form_oob %}hx-swap-oob="outerHTML"{% endif %}{% endblock %}
 {% block filter_search %}
-{% include "components/_list_sort_selection.html" %}
-{% if field_filter_context.entity_type == "client" %}
-<input id="client-list-query" type="hidden" name="q" value="{{ q }}" data-filter-persist-exclude>
-{% include "components/_htmx_spinner.html" with spinner_id=field_filter_context.spinner_id %}
-{% else %}
-<div class="relative flex-1 min-w-0 basis-40">
-    <label for="{{ field_filter_context.entity_type }}-q" class="sr-only">{% trans 'Suchbegriff' %}</label>
-    <input id="{{ field_filter_context.entity_type }}-q" type="search" name="q" data-filter-persist-exclude data-filter-ime-safe value="{{ q }}" placeholder="{{ field_filter_context.q_placeholder }}"
-           class="w-full min-h-[44px] md:min-h-0 bg-surface border border-subtle rounded-[10px] pl-3 pr-20 py-2 text-[13px] text-ink"
-           hx-get="{{ field_filter_context.list_url }}" hx-trigger="input changed delay:300ms, search, compositionend"
-           hx-target="#{{ field_filter_context.entity_type }}-table" hx-include="#{{ field_filter_context.entity_type }}-filters" hx-push-url="true"
-           hx-sync="#{{ field_filter_context.entity_type }}-filters:replace" hx-indicator="#{{ field_filter_context.entity_type }}-table-spinner">
-    {% if q %}<button type="button" data-filter-clear="{{ field_filter_context.entity_type }}-q" aria-label="{% trans 'Suchbegriff löschen' %}" class="absolute right-9 top-0 min-h-[44px] min-w-[44px] text-ink-muted hover:text-ink cursor-pointer focus-visible:outline-2 focus-visible:outline-accent"><span aria-hidden="true">×</span></button>{% endif %}
-    {% include "components/_htmx_spinner.html" with spinner_id=field_filter_context.spinner_id position_class="absolute right-2.5 top-1/2 -translate-y-1/2" %}
-</div>
-{% endif %}
+{# The header field is this list's search (#2946): base-layout.js writes its value here and fires ``list-search``. #}
+<input id="{{ field_filter_context.entity_type }}-list-query" type="hidden" name="q" value="{{ q }}" data-filter-persist-exclude data-list-search-query
+       hx-get="{{ field_filter_context.list_url }}" hx-trigger="list-search" hx-target="#{{ field_filter_context.entity_type }}-table" hx-include="#{{ field_filter_context.entity_type }}-filters"
+       hx-sync="#{{ field_filter_context.entity_type }}-filters:replace" hx-indicator="#{{ field_filter_context.entity_type }}-table-spinner">
 {% endblock %}
 {% block filter_segment %}
 {% include "components/_saved_list_filter_selection.html" %}
 {% for control in field_filter_context.metadata_controls %}
 <div>
     <label for="{{ field_filter_context.entity_type }}-{{ control.name }}" class="sr-only">{{ control.label }}</label>
-    <select id="{{ field_filter_context.entity_type }}-{{ control.name }}" name="{{ control.name }}" class="min-h-[44px] md:min-h-0 bg-surface border border-subtle rounded-[10px] px-3 py-2 text-[13px] text-ink-soft cursor-pointer"
+    <select id="{{ field_filter_context.entity_type }}-{{ control.name }}" name="{{ control.name }}" class="min-h-[44px] md:min-h-9 bg-surface border border-subtle rounded-[10px] px-3 text-[13px] text-ink-soft cursor-pointer"
             hx-get="{{ field_filter_context.list_url }}" hx-trigger="change" hx-target="{{ field_filter_context.filter_target }}"
             hx-include="#{{ field_filter_context.entity_type }}-filters" hx-push-url="true" hx-sync="#{{ field_filter_context.entity_type }}-filters:replace" hx-indicator="#{{ field_filter_context.entity_type }}-table-spinner">
         <option value="">{{ control.empty_label }}</option>

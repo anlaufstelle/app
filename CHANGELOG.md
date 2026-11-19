@@ -23,6 +23,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **Persönliche Listenspalten** (#2904) — Spalten und mobile Angaben für Personen, Kontakte, Fälle und Feldvorlagen lassen sich wählen, ordnen und zurücksetzen; direkte Personen-/Fallbezüge zeigen aktuelle Werte. Ausgegebene dynamische Personen-/Fallangaben werden gesammelt ohne Zellwerte oder Kennungen betroffener Personen und Fälle protokolliert.
 - **Tabellen sortieren** (#2927) — Personen, Kontakte, Fälle und Feldvorlagen lassen sich nach zulässigen Grund- und Feldangaben auf- oder absteigend sortieren. Tabellenköpfe und die mobile Sortierauswahl wirken auf die gesamte gefilterte Liste vor dem Seitenwechsel.
 - **Benannte Gesamtansichten** (#2928) — Persönliche Ansichten speichern Filter, Spaltenreihenfolge und Sortierung gemeinsam und verschlüsselt. Sie lassen sich laden, ausdrücklich überschreiben, als neue Ansicht speichern und nach Feld- oder Rechteänderungen gezielt anpassen.
+- **Persönliche Standardansicht** (#2930) — Eine benannte Ansicht kann pro Liste beim Öffnen automatisch geladen werden. Direkte Listenlinks und „Alle zurücksetzen“ haben Vorrang.
+- **Werte und Kontakte ausschließen** (#2941) — Auswahlwerte lassen sich ausschließen; Zahl und Datum nach ausgefüllten Angaben filtern. Die Kontakte-Liste bietet zusätzlich Ausschlüsse für Dokumentationstyp und erfassendes Konto.
 - **Sammelaktionen mit Prüfseite** (#2923) — Für markierte Zeilen der aktuellen Seite stehen Personen-Löschanträge, Kontaktlöschungen oder -anträge, Fallverantwortung und Fallstatus sowie Löschentscheidungen bereit. Eine Prüfseite zeigt die Folgen; jeder Eintrag erhält ein eigenes Ergebnis unter den bisherigen Rechten und Vier-Augen-Regeln.
 - **Direkte Schnellaktionen** (#2870) — Ereignis, Person, Aufgabe und Fall sind gemäß Rolle direkt aus der Navigation erreichbar. Favoriten und die Reihenfolgen „Für mich“, „Zuletzt genutzt“ und „Fest“ werden persönlich je Konto und Einrichtung auf diesem Gerät gespeichert.
 
@@ -30,6 +32,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - **Anzeige, Suche und Filter getrennt steuern** (#2884) — Feldvorlagen bieten getrennte Schalter für Leseanzeige, Suchindex und Feldfilter. Ausgeblendete Lesewerte bleiben in Bearbeitung, Auskunft und Auswertungen erhalten; Rollenrechte, Verschlüsselung und Feldart begrenzen die Nutzung weiterhin.
 - **Suche dauerhaft in der Kopfzeile** (#2866) — Die globale Suche steht auf Desktop und Mobilgeräten neben „Schnell verlassen“ in der feststehenden Kopfzeile. Vorhandene Suchbegriffe in Personen- und Kontaktlisten bleiben als entfernbare Filter sichtbar; die lokale Fallsuche bleibt erhalten.
+- **Aufgeräumte Tabellen** (#2946) — Eine Werkzeugleiste bündelt Filter und Ansichten, die Kopfsuche filtert die Liste und bietet **Überall suchen**, die Auswahl zeigt die Sammelaktion und Spaltenköpfe sortieren in drei Schritten. In angepassten Ansichten stehen Detail-Link und Hinweise zuerst, die technische ID ist optional.
 
 ### Docs
 

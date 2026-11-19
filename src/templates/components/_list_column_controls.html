@@ -1,5 +1,5 @@
 {% load i18n %}
-<a href="{{ row.url }}" class="inline-flex items-center min-h-11 px-2 text-accent hover:underline" data-testid="column-row-open">{{ row.navigation_label }}</a>
+<a href="{{ row.url }}" class="inline-flex items-center min-h-11 px-2 text-sm font-semibold text-accent hover:underline" data-testid="column-row-open">{% if list_columns.entry_column %}{{ row.navigation_label }}{% else %}{% trans "Details" %}<span class="sr-only"> · {{ row.navigation_label }}</span>{% endif %}</a>
 {% if list_columns.kind == 'clients' %}
     {% if row.object.pk in banned_client_ids %}<span class="badge bg-ban text-white" data-testid="client-row-ban-badge">{% trans "Hausverbot" %}</span>{% endif %}
     {% if row.object.pk in pending_merge_client_ids %}<span class="badge bg-amber-100 text-amber-800" data-testid="client-row-merge-pending-badge">{% trans "Zusammenführung beantragt" %}</span>

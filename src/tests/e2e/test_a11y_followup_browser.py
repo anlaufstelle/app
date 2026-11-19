@@ -83,16 +83,17 @@ class TestLabelAssociations:
     """Searches and the person field have names; a click on the visible label focuses the field."""
 
     @pytest.mark.parametrize(
-        ("path", "name"),
+        ("path", "role", "name"),
         [
-            ("/config/document-types/", "Dokumentationstypen durchsuchen"),
-            ("/config/field-templates/", "Feldvorlagen durchsuchen"),
+            ("/config/document-types/", "textbox", "Dokumentationstypen durchsuchen"),
+            # Refs #2946: the header field is the search of the field template list.
+            ("/config/field-templates/", "combobox", "Suchfeld"),
         ],
     )
-    def test_configuration_search_fields_are_announced_by_name(self, authenticated_page, base_url, path, name):
+    def test_configuration_search_fields_are_announced_by_name(self, authenticated_page, base_url, path, role, name):
         page = authenticated_page
         page.goto(f"{base_url}{path}", wait_until="domcontentloaded")
-        expect(page.get_by_role("textbox", name=name)).to_have_count(1)
+        expect(page.get_by_role(role, name=name)).to_have_count(1)
         _assert_axe_clean(page, base_url)
 
     @pytest.mark.parametrize("path", ["/cases/new/", "/workitems/new/", "/events/new/"])

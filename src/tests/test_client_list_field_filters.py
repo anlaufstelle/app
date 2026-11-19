@@ -219,6 +219,33 @@ def test_person_related_contact_conditions_apply_to_one_visible_live_entry(
     assert log.detail["count"] == 1
 
 
+def test_contact_field_exclusion_still_requires_a_matching_visible_contact(
+    client, facility, staff_user, person_filter_type, doc_type_contact
+):
+    field = person_filter_type.fields.get(field_template__slug="wohnform").field_template
+    DocumentTypeField.objects.create(document_type=doc_type_contact, field_template=field)
+    match = person(facility, person_filter_type, "Ziel")
+    excluded = person(facility, person_filter_type, "Nicht passend")
+    person(facility, person_filter_type, "Ohne Kontakt")
+    for entry, value, deleted in ((match, "b", False), (excluded, "a", False), (excluded, "b", True)):
+        Event.objects.create(
+            facility=facility,
+            client=entry,
+            document_type=doc_type_contact,
+            created_by=staff_user,
+            occurred_at=timezone.now(),
+            is_deleted=deleted,
+            data_json={"wohnform": value},
+        )
+    client.force_login(staff_user)
+    response = client.get(
+        reverse("core:client_list"), {"e.doc_type": str(doc_type_contact.pk), "e.f.wohnform.not": "a"}
+    )
+    assert person_ids(response) == {match.pk}
+    log = AuditLog.objects.get(action="list_field_filter")
+    assert log.detail["event_field_slugs"] == ["wohnform"] and log.detail["count"] == 1
+
+
 @pytest.mark.parametrize("role", ["assistant_user", "staff_user", "lead_user", "admin_user"])
 def test_person_ban_switch_is_identical_to_badges_for_every_role(
     client, request, facility, staff_user, person_filter_type, role
@@ -265,7 +292,8 @@ def test_person_chips_and_panel_restore_full_history(
     response = client.get(reverse("core:client_list"), params, HTTP_HX_REQUEST="true")
     assert response.status_code == 200
     assert b'id="client-filters"' in response.content
-    assert b'id="client-table-spinner"' in response.content
+    # Refs #2946: the loading indicator stays beside the heading, outside the swapped parts.
+    assert b'id="client-table-spinner"' not in response.content
     assert b'id="client-field-filters" data-filter-panel-state' in response.content
     assert b'hx-swap-oob="outerHTML"' in response.content
     chip = next(item for item in response.context["active_filters"] if item["key"] == "doc_type")

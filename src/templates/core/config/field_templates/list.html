@@ -6,7 +6,7 @@
 {% block content %}
 <div class="flex items-center justify-between mb-6">
     <div>
-        <h1 class="text-[22px] font-bold text-ink">{% trans "Feldvorlagen" %}</h1>
+        <h1 class="text-[22px] font-bold text-ink">{% trans "Feldvorlagen" %} {% include "components/_list_loading.html" with spinner_id="fieldtemplate-table-spinner" %}</h1>
         <p class="text-[13px] text-ink-muted mt-1">{% trans "Wiederverwendbare Formularfelder Ihrer Einrichtung" %}</p>
     </div>
     <a href="{% url 'core:config_fieldtemplate_create' %}" class="inline-flex items-center gap-1.5 btn-primary px-3.5 py-2" data-testid="fieldtemplate-create-link">
@@ -16,29 +16,15 @@
 </div>
 
 {% subnav "verwaltung" %}
-{% include "components/_saved_list_filters.html" %}
-
-{# Suchleiste + Filter #}
-<form id="fieldtemplate-filters" method="get" novalidate hx-push-url="true" hx-sync="this:replace" class="mb-4 flex flex-col sm:flex-row gap-2.5 no-print">
-    {% include "components/_list_sort_selection.html" %}
+<div class="list-frame" data-list-frame>
+{# Toolbar: the header field searches this list (#2946); without JavaScript the search field and "Filtern" below take over. #}
+<form id="fieldtemplate-filters" method="get" novalidate action="{% url 'core:config_fieldtemplate_list' %}"
+      hx-get="{% url 'core:config_fieldtemplate_list' %}" hx-target="#fieldtemplate-table" hx-push-url="true" hx-sync="this:replace" hx-indicator="#fieldtemplate-table-spinner"
+      class="list-toolbar no-print" data-list-toolbar>
     {% include "components/_saved_list_filter_selection.html" %}
-    <div class="relative flex-1">
-        <svg aria-hidden="true" class="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-ink-muted pointer-events-none" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
-        <label for="fieldtemplate-search" class="sr-only">{% trans "Feldvorlagen durchsuchen" %}</label>
-        <input type="text"
-               id="fieldtemplate-search"
-               name="q"
-               value="{{ q }}"
-               placeholder="{% trans 'Name suchen...' %}"
-               class="w-full bg-surface border border-subtle rounded-[10px] pl-8 pr-3 py-2 text-[13px] text-ink"
-               hx-get="{% url 'core:config_fieldtemplate_list' %}"
-               hx-trigger="keyup changed delay:300ms"
-               hx-target="#fieldtemplate-table"
-               hx-include="#fieldtemplate-filters"
-               hx-indicator="#fieldtemplate-table-spinner">
-        {% include "components/_htmx_spinner.html" with spinner_id="fieldtemplate-table-spinner" position_class="absolute right-2.5 top-1/2 -translate-y-1/2" %}
-    </div>
-    <select name="field_type" aria-label="{% trans 'Feldtyp filtern' %}" class="bg-surface border border-subtle rounded-[10px] px-3 py-2 text-[13px] text-ink-soft cursor-pointer"
+    <input id="fieldtemplate-list-query" type="hidden" name="q" value="{{ q }}" data-list-search-query
+           hx-get="{% url 'core:config_fieldtemplate_list' %}" hx-trigger="list-search" hx-target="#fieldtemplate-table" hx-include="#fieldtemplate-filters" hx-indicator="#fieldtemplate-table-spinner">
+    <select name="field_type" aria-label="{% trans 'Feldtyp filtern' %}" class="min-h-[44px] md:min-h-9 bg-surface border border-subtle rounded-[10px] px-3 text-[13px] text-ink-soft cursor-pointer"
             hx-get="{% url 'core:config_fieldtemplate_list' %}"
             hx-trigger="change"
             hx-target="#fieldtemplate-table"
@@ -49,7 +35,7 @@
         <option value="{{ value }}" {% if value == selected_field_type %}selected{% endif %}>{{ label }}</option>
         {% endfor %}
     </select>
-    <select name="is_active" aria-label="{% trans 'Status filtern' %}" class="bg-surface border border-subtle rounded-[10px] px-3 py-2 text-[13px] text-ink-soft cursor-pointer"
+    <select name="is_active" aria-label="{% trans 'Status filtern' %}" class="min-h-[44px] md:min-h-9 bg-surface border border-subtle rounded-[10px] px-3 text-[13px] text-ink-soft cursor-pointer"
             hx-get="{% url 'core:config_fieldtemplate_list' %}"
             hx-trigger="change"
             hx-target="#fieldtemplate-table"
@@ -59,10 +45,21 @@
         <option value="true" {% if selected_active == "true" %}selected{% endif %}>{% trans "Nur aktive" %}</option>
         <option value="false" {% if selected_active == "false" %}selected{% endif %}>{% trans "Nur inaktive" %}</option>
     </select>
-<button type="submit" class="btn-secondary min-h-11 px-3">{% trans "Filtern" %}</button>
+    {% include "components/_list_sort_select.html" %}
+    {# This field comes after the hidden one, so its value wins. #}
+    <noscript>
+        <label for="fieldtemplate-search" class="sr-only">{% trans "Feldvorlagen durchsuchen" %}</label>
+        <input type="search" id="fieldtemplate-search" name="q" value="{{ q }}" data-filter-persist-exclude placeholder="{% trans 'Name suchen...' %}" class="min-h-[44px] bg-surface border border-subtle rounded-[10px] px-3 text-[13px] text-ink">
+        <button type="submit" class="btn-secondary min-h-[44px] px-3">{% trans "Filtern" %}</button>
+    </noscript>
+    <span class="flex-1" aria-hidden="true"></span>
+    {% include "components/_saved_list_filters.html" %}
 </form>
-
-<div id="fieldtemplate-table">
+{% include "components/_list_error.html" %}
+<div id="fieldtemplate-table" data-list-table>
     {% include "core/config/field_templates/partials/table.html" %}
 </div>
+</div>
 {% endblock %}
+
+{% block header_search %}{% include "partials/_search_field.html" with variant="header" list_search=1 %}{% endblock %}

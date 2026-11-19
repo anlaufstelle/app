@@ -151,7 +151,10 @@ def test_list_fields_reflow_and_keep_boundaries_and_keyboard_focus(browser, base
             context.close()
     before = {field["key"]: (field["colour"], field["border"], field["style"]) for field in snapshots[0]}
     after = {field["key"]: (field["colour"], field["border"], field["style"]) for field in snapshots[1]}
-    assert before == after, (before, after)
+    # Refs #2946: below md the toolbar adds the sort selection (there are no column
+    # headers); the fields present at both sizes keep their boundaries.
+    assert set(after) - set(before) <= {"list-sort"}, (before, after)
+    assert before == {key: value for key, value in after.items() if key in before}, (before, after)
 
 
 # --- Quick-exit button, opened contact cards and tally actions at 200 percent -------------------

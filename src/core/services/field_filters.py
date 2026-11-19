@@ -3,7 +3,7 @@
 from datetime import date
 from decimal import Decimal, InvalidOperation
 
-from django.db.models import CharField, DateField, DecimalField, Exists, Func, JSONField, Q, Value
+from django.db.models import BooleanField, CharField, DateField, DecimalField, Exists, Func, JSONField, Q, Value
 from django.db.models.fields.json import KeyTextTransform, KeyTransform
 from django.db.models.lookups import Exact
 from django.utils.translation import gettext as _
@@ -57,12 +57,15 @@ def resolve_field_filters(params, document_type, user, *, prefix="f.", fields=No
     for field in fields:
         name = prefix + field.slug
         values = _values(params, name)
+        excluded = _values(params, name + ".not")
         kind = get_spec(field.field_type).filter_kind
         if kind == "boolean":
             if len(set(values)) == 1 and values[0] in ("0", "1"):
                 result[name] = values[0]
             continue
         if kind in ("number", "date"):
+            if "-" in excluded:
+                result[name + ".not"] = ["-"]
             low, high = ("min", "max") if kind == "number" else ("from", "to")
             bounds = {}
             try:
@@ -82,6 +85,9 @@ def resolve_field_filters(params, document_type, user, *, prefix="f.", fields=No
             selected = [value for value in allowed if value in values]
             if selected:
                 result[name] = selected
+            excluded_options = [value for value in allowed if value in excluded]
+            if excluded_options:
+                result[name + ".not"] = excluded_options
     return result
 
 
@@ -112,6 +118,25 @@ def _json_equals(slug, value):
     return Q(Exact(KeyTransform(slug, "data_json"), Value(value, output_field=JSONField())))
 
 
+def _empty_value(slug):
+    return ~Q(data_json__has_key=slug) | _json_equals(slug, None) | _json_equals(slug, "") | _json_equals(slug, [])
+
+
+def _option_value(slug, *, multiple):
+    source = KeyTransform(slug, "data_json")
+    json_type = Func(source, function="jsonb_typeof", output_field=CharField())
+    typed = Q(Exact(json_type, Value("array" if multiple else "string")))
+    if multiple:
+        typed &= ~Q(
+            Func(
+                source,
+                template="jsonb_path_exists(%(expressions)s, '$[*] ? (@.type() != \"string\")'::jsonpath)",
+                output_field=BooleanField(),
+            )
+        )
+    return typed
+
+
 def apply_field_filters(queryset, document_type, user, filters, *, prefix="f."):
     if document_type is None or not filters:
         return queryset
@@ -129,13 +154,16 @@ def apply_field_filters(queryset, document_type, user, filters, *, prefix="f."):
         ):
             return queryset.none()
         values = _values(filters, name)
+        excluded = _values(filters, name + ".not")
         bounds = {
             suffix: filters[name + "." + suffix]
             for suffix in ("min", "max", "from", "to")
             if name + "." + suffix in filters
         }
-        if not values and not bounds:
+        if not values and not bounds and not excluded:
             continue
+        if set(values).intersection(excluded):
+            return queryset.none()
         kind = get_spec(field.field_type).filter_kind
         if kind is None:
             return queryset.none()
@@ -152,9 +180,8 @@ def apply_field_filters(queryset, document_type, user, filters, *, prefix="f."):
             field_template__field_type=field.field_type,
         ).filter(Q(field_template__sensitivity="") | Q(field_template__sensitivity__in=allowed))
         if kind in ("select", "multi_select"):
-            for value in values:
-                if value != "-":
-                    eligible = eligible.filter(field_template__options_json__contains=[{"slug": value}])
+            for value in set(values + excluded) - {"-"}:
+                eligible = eligible.filter(field_template__options_json__contains=[{"slug": value}])
         condition = Q()
         if kind == "boolean":
             condition = _json_equals(field.slug, values[0] == "1")
@@ -162,9 +189,7 @@ def apply_field_filters(queryset, document_type, user, filters, *, prefix="f."):
                 condition |= _json_equals(field.slug, None) | ~Q(data_json__has_key=field.slug)
         else:
             if "-" in values:
-                condition = ~Q(data_json__has_key=field.slug)
-                for empty in (None, "", []):
-                    condition |= _json_equals(field.slug, empty)
+                condition = _empty_value(field.slug)
             for value in values:
                 if value != "-":
                     stored = [value] if kind == "multi_select" else value
@@ -178,13 +203,24 @@ def apply_field_filters(queryset, document_type, user, filters, *, prefix="f."):
                         )
                     )
                     condition |= selected
-            if bounds:
+            if bounds or (excluded and kind in ("number", "date")):
                 queryset = queryset.alias(_field_filter_value=_TypedFieldValue(field.slug, kind))
                 range_condition = Q()
                 for suffix, bound in bounds.items():
                     comparison = "gte" if suffix in ("min", "from") else "lte"
                     range_condition &= Q(**{"_field_filter_value__" + comparison: _bound(bound, kind)})
                 condition |= range_condition
+            if excluded:
+                if kind in ("number", "date"):
+                    condition &= Q(_field_filter_value__isnull=False)
+                else:
+                    multiple = kind == "multi_select"
+                    populated = _option_value(field.slug, multiple=multiple) & ~_empty_value(field.slug)
+                    for value in excluded:
+                        if value != "-":
+                            stored = [value] if multiple else value
+                            populated &= ~Q(data_json__contains={field.slug: stored})
+                    condition &= populated if "-" in excluded else populated | _empty_value(field.slug)
         queryset = queryset.filter(document_type_id=document_type.pk, facility_id=document_type.facility_id)
         queryset = queryset.filter(Exists(eligible)).filter(condition)
     return queryset
@@ -197,12 +233,20 @@ def field_filter_controls(fields, filters, *, prefix="f."):
         kind = get_spec(field.field_type).filter_kind
         lower, upper = ("min", "max") if kind == "number" else ("from", "to")
         values = _values(filters, name)
+        excluded = _values(filters, name + ".not")
         options = []
         for option in field.options_json or []:
             label = option["label"]
             if not option.get("is_active", True):
                 label = _("%(label)s (deaktiviert)") % {"label": label}
-            options.append({"value": option["slug"], "label": label, "checked": option["slug"] in values})
+            options.append(
+                {
+                    "value": option["slug"],
+                    "label": label,
+                    "checked": option["slug"] in values,
+                    "excluded": option["slug"] in excluded,
+                }
+            )
         controls.append(
             {
                 "field": field,
@@ -216,6 +260,8 @@ def field_filter_controls(fields, filters, *, prefix="f."):
                 "upper": filters.get(name + "." + upper, ""),
                 "options": options,
                 "empty": "-" in values,
+                "exclusions": excluded,
+                "exclude_empty": "-" in excluded,
             }
         )
     return controls
@@ -244,4 +290,22 @@ def field_filter_chips(fields, filters, *, prefix="f."):
                     ],
                 }
             )
+        key = control["name"] + ".not"
+        for option in control["options"]:
+            if option["excluded"]:
+                label = _("%(field)s ohne: %(value)s") % {"field": control["field"].name, "value": option["label"]}
+                chips.append({"label": label, "keys": [key], "value": option["value"]})
+        if control["exclude_empty"]:
+            label = _("mit Datum") if control["kind"] == "date" else _("ausgefüllt")
+            chips.append({"label": f"{control['field'].name}: {label}", "keys": [key], "value": "-"})
     return chips
+
+
+def without_chip(filters, keys, value=None):
+    remaining = {key: item for key, item in filters.items() if key not in keys}
+    if value is not None:
+        key = keys[0]
+        values = [item for item in filters[key] if item != value]
+        if values:
+            remaining[key] = values
+    return remaining

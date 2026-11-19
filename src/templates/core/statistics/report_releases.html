@@ -38,27 +38,28 @@ Filterfehler.
 </div>
 {% endif %}
 
-<div class="bg-surface rounded-[10px] border border-subtle overflow-x-auto">
-    <table class="min-w-full divide-y divide-subtle">
-        <thead class="bg-canvas">
+<div class="list-frame">
+<div class="overflow-x-auto">
+    <table class="list-table">
+        <thead>
             <tr>
-                <th class="px-4 py-2.5 text-left text-[12px] font-bold uppercase tracking-wider text-ink-muted">{% trans "Herausgegeben am" %}</th>
-                <th class="px-4 py-2.5 text-left text-[12px] font-bold uppercase tracking-wider text-ink-muted">{% trans "Artefakt" %}</th>
-                <th class="px-4 py-2.5 text-left text-[12px] font-bold uppercase tracking-wider text-ink-muted">{% trans "Berichtszeitraum" %}</th>
-                <th class="px-4 py-2.5 text-left text-[12px] font-bold uppercase tracking-wider text-ink-muted">{% trans "Empfänger" %}</th>
-                <th class="px-4 py-2.5 text-left text-[12px] font-bold uppercase tracking-wider text-ink-muted">{% trans "Zweck" %}</th>
+                <th scope="col">{% trans "Herausgegeben am" %}</th>
+                <th scope="col">{% trans "Artefakt" %}</th>
+                <th scope="col">{% trans "Berichtszeitraum" %}</th>
+                <th scope="col">{% trans "Empfänger" %}</th>
+                <th scope="col">{% trans "Zweck" %}</th>
             </tr>
         </thead>
-        <tbody class="divide-y divide-subtle">
+        <tbody>
             {% for release in releases %}
             <tr>
-                <td class="px-4 py-2.5 text-[13px] text-ink whitespace-nowrap font-mono">{{ release.timestamp|date:"d.m.Y H:i" }}</td>
+                <td data-label="{% trans 'Herausgegeben am' %}" class="text-ink whitespace-nowrap font-mono">{{ release.timestamp|date:"d.m.Y H:i" }}</td>
                 {% comment %}Refs #1754: Bei Berichts-Downloads ist der Backend-Slug die
                 Identität der Herausgabe (neun Backends liefern dasselbe ``csv``);
                 das Format steht daneben, weil es die Datei beschreibt, aber den
                 Bericht nicht bestimmt.{% endcomment %}
-                <td class="px-4 py-2.5 text-[13px] text-ink">{{ release.artifact }}{% if release.backend and release.format %} <span class="text-ink-muted">({{ release.format }})</span>{% endif %}</td>
-                <td class="px-4 py-2.5 text-[13px] text-ink">
+                <td data-label="{% trans 'Artefakt' %}" class="text-ink">{{ release.artifact }}{% if release.backend and release.format %} <span class="text-ink-muted">({{ release.format }})</span>{% endif %}</td>
+                <td data-label="{% trans 'Berichtszeitraum' %}" class="text-ink">
                     {% if release.has_period %}
                         <span class="font-mono">{{ release.date_from }} – {{ release.date_to }}</span>
                         {% if release.overlaps %}
@@ -69,16 +70,18 @@ Filterfehler.
                         <span class="text-ink-muted">—</span>
                     {% endif %}
                 </td>
-                <td class="px-4 py-2.5 text-[13px] text-ink-soft">{{ release.recipient|default:"—" }}</td>
-                <td class="px-4 py-2.5 text-[13px] text-ink-soft">{{ release.purpose|default:"—" }}</td>
+                <td data-label="{% trans 'Empfänger' %}">{{ release.recipient|default:"—" }}</td>
+                <td data-label="{% trans 'Zweck' %}">{{ release.purpose|default:"—" }}</td>
             </tr>
             {% empty %}
             <tr>
-                <td colspan="5" class="px-4 py-2.5 text-[13px] text-ink-muted">{% trans "Noch keine Herausgabe protokolliert." %}</td>
+                <td colspan="5" class="text-ink-muted">{% trans "Noch keine Herausgabe protokolliert." %}</td>
             </tr>
             {% endfor %}
         </tbody>
     </table>
+</div>
+{% include "components/_pagination.html" with page=page_obj extra_params=pagination_params %}
 </div>
 
 <p class="text-[12px] text-ink-muted mt-4 max-w-3xl">
@@ -90,7 +93,6 @@ Filterfehler.
 <p class="text-[12px] text-ink-muted mt-2 max-w-3xl" data-testid="release-history-note">
     {% blocktrans %}Die Anzeige ist auf Seiten aufgeteilt. Überschneidungen werden mit allen protokollierten Herausgaben desselben Berichts oder derselben Artefaktfamilie geprüft. Zur Ereignisfamilie gehören auch Beispiel-, Sach-, Summen- und Teilpopulationsberichte. Allgemeine Kennzahlen und Personen-Kennzahlen teilen zusätzlich die Personendimension. Diese Beziehungen setzen unterschiedliche Grundgesamtheiten oder Einheiten nicht gleich.{% endblocktrans %}
 </p>
-{% include "components/_pagination.html" with page=page_obj extra_params=pagination_params %}
 {% comment %}
 Refs #1804 (§3.4): kein Rücklink — Hub-/Subnav-Seiten tragen ihre Orientierung
 in der Reiterzeile, ein zusätzlicher „Zurück"-Link böte einen zweiten,

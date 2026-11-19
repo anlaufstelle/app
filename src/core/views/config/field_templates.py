@@ -55,7 +55,7 @@ class ConfigFieldTemplateListView(FacilityAdminRequiredMixin, PaginatedListMixin
     partial_template_name = "core/config/field_templates/partials/table.html"
 
     def get(self, request):
-        if response := saved_filter_guard(request, "field_templates"):
+        if response := saved_filter_guard(request, "field_templates", load_default=True):
             return response
         params = resolve_list_filter_state("field_templates", request.GET, request.current_facility, request.user)
         qs = FieldTemplate.objects.for_facility(request.current_facility)

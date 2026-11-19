@@ -63,7 +63,7 @@ def test_contact_form_without_mouse(staff_page, base_url, person, e2e_env):
 
     _tab_to(page, "input[aria-label='Person suchen']")
     page.keyboard.type(f"KEY-{person['marker']}")
-    expect(page.locator("[role='listbox'] [role='option']").first).to_be_visible(timeout=10000)
+    expect(page.locator("#main-content [role='listbox'] [role='option']").first).to_be_visible(timeout=10000)
     page.keyboard.press("ArrowDown")
     page.keyboard.press("Enter")
     expect(page.locator("input[name='client']")).to_have_value(person["pk"], timeout=5000)

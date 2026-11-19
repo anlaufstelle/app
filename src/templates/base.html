@@ -117,7 +117,8 @@
                 {% if request.resolver_match.url_name == 'search' %}
                     {% include "partials/_search_field.html" with variant="page" %}
                 {% else %}
-                    {% include "partials/_search_field.html" with variant="header" %}
+                    {# Refs #2946: list pages pass ``list_search=1``; the field then filters their list. #}
+                    {% block header_search %}{% include "partials/_search_field.html" with variant="header" %}{% endblock %}
                 {% endif %}
             </div>
             {% endif %}

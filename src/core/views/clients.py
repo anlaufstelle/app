@@ -214,7 +214,7 @@ class ClientListView(AssistantOrAboveRequiredMixin, FilteredPaginatedListMixin, 
     filter_fields = {"stage": "contact_stage", "age": "age_cluster"}
 
     def get(self, request):
-        if response := saved_filter_guard(request, "clients"):
+        if response := saved_filter_guard(request, "clients", load_default=True):
             return response
         facility = request.current_facility
         column_config = column_configuration(request, "clients")

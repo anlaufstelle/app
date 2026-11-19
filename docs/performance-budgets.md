@@ -149,3 +149,90 @@ Das 500-ms-Ziel wird in diesem lokalen Lauf bei drei Kontaktsortierungen weiterh
 ergänzt und kein Budget erhöht. Der Lastnachweis auf PostgreSQL 18 sowie die weitere
 Indexentscheidung bleiben in #2825
 offen; diese Messung ersetzt den Zielumgebungsnachweis nicht.
+
+### Ladeweg einer gespeicherten Kontaktansicht am 19. November 2026
+
+Gemessen wurde mit der Zeilenisolation und dem synthetischen PostgreSQL-18-Bestand
+aus dem folgenden Abschnitt. Der direkte Aufruf und die gespeicherte Ansicht
+verwendeten denselben Ja/Nein-Filter, dieselbe Zahlenfeldsortierung und dieselben
+Spalten. Auf zwei Aufwärmrunden folgten je Variante 30 gemessene Django-Aufrufe
+ohne Netzwerkstrecke. Der gesamte Ladeweg umfasst beide Requests pro Runde.
+
+| Schritt | p95 vorher (ms) | p95 danach (ms) | SQL-Anweisungen vorher → danach (Median) |
+|---|---:|---:|---:|
+| Ansicht prüfen und weiterleiten | 74,9 | 37,8 | 30 → 20 |
+| Liste mit gespeicherter Ansicht öffnen | 430,7 | 453,3 | 77 → 77 |
+| Gesamter Ladeweg | 499,1 | 489,2 | 107 → 97 |
+| Direkter Listenaufruf | 284,4 | 283,7 | 33 → 33 |
+
+Der Ladeaufruf prüft die gespeicherte Definition und führt zur Liste oder bei
+einer veralteten Definition zur Detailseite. Das Aufbauen der Vorschau entfällt
+auf diesem Weg. Im Nachlauf lag der vollständige Aufruf mit wenig Reserve unter
+500 ms. Die Streuung der unveränderten Listenabfrage ist in beiden Läufen sichtbar.
+
+### PostgreSQL 18 mit aktiver Zeilenisolation am 19. November 2026
+
+Gemessen wurde `2a6e8eb7920ae4284b2dfad68bbfad27557218c0` mit PostgreSQL 18.7,
+Python 3.14.10 und `shared_buffers=64MB`. Der Linux-Host (AMD Ryzen 7 PRO 5850U)
+stellte acht logische CPUs per Affinität bereit. Die Anwendung lief als
+`m61_benchmark_app` ohne Superuser- und RLS-Bypass-Rechte. In der Einrichtung waren
+70.900 Kontakte (davon 60.000 vom Benchmark-Typ), 1.000 Personen und 550 Fälle
+sichtbar. Die Auswertung fand 135 gültige Hausverbote. Pro Profil folgten auf einen
+verworfenen Aufwärmaufruf 20 gemessene Django-Aufrufe. Der Lauf hielt den gemeinsamen
+Test-Lock und hatte keine HTTP-Netzwerkstrecke oder konkurrierende Testnutzer.
+
+| Profil | p95 (ms) |
+|---|---:|
+| `contacts_boolean` | 235,6 |
+| `contacts_select` | 262,7 |
+| `contacts_multiselect` | 246,0 |
+| `contacts_number` | 210,3 |
+| `contacts_date` | 243,8 |
+| `contacts_exclude_option` | 261,3 |
+| `contacts_exclude_type` | 154,2 |
+| `contacts_empty` | 197,3 |
+| `contacts_period` | 196,1 |
+| `contacts_active_bans` | 130,9 |
+| `persons_equality` | 112,6 |
+| `persons_range` | 114,6 |
+| `persons_contact` | 288,2 |
+| `persons_contact_period` | 238,3 |
+| `persons_active_bans` | **531,0** |
+| `cases_equality` | 52,4 |
+| `cases_range` | 51,6 |
+| `cases_contact` | 110,5 |
+| `cases_contact_period` | 95,3 |
+| `contacts_order_time` | 209,5 |
+| `contacts_order_number` | 218,1 |
+| `contacts_order_date` | 268,0 |
+| `contacts_order_person_number` | 225,0 |
+| `persons_order_number` | 137,6 |
+| `cases_order_number` | 63,3 |
+
+Die Pläne stützen vorerst den Verzicht auf zusätzliche JSON-Indizes. Bei Kontakten
+zählten Ja/Nein und Mehrfachauswahl per parallelem Tabellenscan in rund 51 ms. Der
+Zahlenbereich verwendete einen Bitmap-Scan und zählte in rund 33 ms. Bei Personen
+nutzte die Gleichheitsbedingung vorhandene relationale Indizes und zählte in rund 9 ms.
+Der Plan für passende Kontakte prüfte die Beziehung über vorhandene Indizes und
+brauchte für die erste Seite 171 ms. Bei Fällen zählte der Scan mit Gleichheitsbedingung
+in rund 3 ms. GIN kann passende Operatoren für Gleichheit oder Enthaltensein unterstützen.
+Die verwendeten Zahlen- und Datumsbereiche brauchen geordnete Ausdrücke. Beide Profile
+haben im gemessenen Lauf Reserve zum Budget.
+
+Die Personenliste mit gültigen Hausverboten überschritt das 500-ms-Ziel (Median
+474,9 ms). In der Einzelmessung waren es 362,7 ms bis zum Aufbau der Abfrage,
+15,9 ms für die Zählung und 63,4 ms für die erste Seite. Die separat gemessene
+allgemeine Hausverbotsauswertung dauerte 23,2 ms. Die Zahlen grenzen die weitere
+Untersuchung auf die Vorbereitung des Personenfilters ein. Die Regel in `bans.py`
+bleibt gemeinsam mit dem Banner.
+
+Ein HTTP-Lauf auf Stand `e643a21` mit fünf `StaffUser` über zwei Minuten auf
+derselben Datenbank und RLS-Rolle verwendete zwei Gunicorn-Worker mit je zwei Threads.
+Der Locust-CSV-Auszug enthält 285 Aufrufe ohne HTTP-Fehler. Kontakte mit Feldfiltern
+lagen bei 300 ms p95, Personen bei 180 ms und Fälle bei 97 ms. Der Hausverbotsfilter
+lag bei Kontakten bei 370 ms und bei Personen bei 630 ms. Die kleine Stichprobe von
+sechs Aufrufen beim letztgenannten Profil begrenzt die Aussagekraft. Auch unter
+HTTP-Last war dies das einzige Listenprofil über dem Budget. Das Laden einer
+gespeicherten Ansicht als eigenes Profil und die
+zurückgestellten Suchprofile aus #2865
+stehen aus.

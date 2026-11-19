@@ -231,7 +231,7 @@ class CaseListView(StaffRequiredMixin, FilteredPaginatedListMixin, HTMXPartialMi
     filter_fields = {"status": "status"}
 
     def get(self, request):
-        if response := saved_filter_guard(request, "cases"):
+        if response := saved_filter_guard(request, "cases", load_default=True):
             return response
         facility = request.current_facility
         column_config = column_configuration(request, "cases")

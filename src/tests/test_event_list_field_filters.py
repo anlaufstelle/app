@@ -9,7 +9,9 @@ from django.urls import reverse
 from django.utils import timezone
 
 from core.models import AuditLog, DocumentType, DocumentTypeField, Event, FieldTemplate
+from core.services.events.list_filters import event_list_active_filters, event_list_options, event_list_queryset
 from core.services.field_filters import apply_field_filters, filterable_fields, resolve_field_filters
+from core.services.saved_list_filters import make_definition, restore_definition
 
 pytestmark = pytest.mark.django_db
 
@@ -71,6 +73,73 @@ def test_options_or_and_between_fields(field_setup, staff_user):
     event({single: "a", multi: []})
     event({multi: ["b"]})
     assert matching(field_setup, staff_user, f"f.{single}=a&f.{single}=b&f.{multi}=b") == expected
+
+
+def test_excluding_options_keeps_empty_and_legacy_values_but_not_encrypted(field_setup, staff_user):
+    _, fields, event = field_setup
+    slug = fields["multi_select"].slug
+    legacy = event({})
+    Event.objects.filter(pk=legacy.pk).update(data_json={slug: ["legacy"]})
+    expected = {legacy.pk, *(event(data).pk for data in ({}, {slug: None}, {slug: ""}, {slug: []}))}
+    event({slug: ["a"]})
+    event({slug: ["b"]})
+    event({slug: {"__encrypted__": True, "value": "opaque"}})
+    event({slug: [True]})
+    assert matching(field_setup, staff_user, f"f.{slug}.not=a&f.{slug}.not=b") == expected
+    assert not matching(field_setup, staff_user, f"f.{slug}=a&f.{slug}.not=a")
+
+
+def test_excluding_empty_uses_the_typed_date_and_shows_individual_exclusion_chips(field_setup, staff_user):
+    doc, fields, event = field_setup
+    slug = fields["date"].slug
+    expected = event({slug: "2026-11-16"})
+    for value in (None, "", [], "invalid", "2026-99-99", {"__encrypted__": True}):
+        event({slug: value})
+    assert matching(field_setup, staff_user, f"f.{slug}.not=-") == {expected.pk}
+
+    select = fields["select"]
+    key = f"f.{select.slug}.not"
+    chips = event_list_active_filters(
+        {"doc_type": str(doc.pk), key: ["a", "b"]},
+        event_list_options(doc.facility, staff_user),
+        base_url=reverse("core:event_list"),
+        fields=[select],
+    )
+    urls = [parse_qs(urlsplit(chip["remove_url"]).query).get(key) for chip in chips[1:]]
+    assert urls == [["b"], ["a"]]
+
+
+def test_exclusion_roundtrip_and_stale_option_cannot_broaden_list(field_setup, staff_user):
+    doc, fields, _event = field_setup
+    select = fields["select"]
+    params = {"doc_type": str(doc.pk), f"f.{select.slug}.not": ["a"]}
+    definition = make_definition("events", params, doc.facility, staff_user)
+    assert restore_definition(definition, "events", doc.facility, staff_user) == (params, True)
+    select.options_json = [option for option in select.options_json if option["slug"] != "a"]
+    select.save()
+    assert not restore_definition(definition, "events", doc.facility, staff_user)[1]
+
+
+def test_contacts_fixed_exclusions_roundtrip_and_keep_contacts_without_creator(field_setup, staff_user, other_facility):
+    doc, _, event = field_setup
+    cancelled_type = DocumentType.objects.create(facility=doc.facility, name="Ausgeschlossen")
+    inaccessible_type = DocumentType.objects.create(facility=other_facility, name="Fremder Typ")
+    original = event({})
+    without_creator = event({})
+    Event.objects.filter(pk=without_creator.pk).update(created_by=None)
+    cancelled = event({})
+    Event.objects.filter(pk=cancelled.pk).update(document_type=cancelled_type, created_by=None)
+    params = {
+        "doc_type.not": [str(cancelled_type.pk), str(inaccessible_type.pk)],
+        "created_by.not": [str(staff_user.pk)],
+    }
+    definition = make_definition("events", params, doc.facility, staff_user)
+    restored, valid = restore_definition(definition, "events", doc.facility, staff_user)
+    assert valid and restored == {**params, "doc_type.not": [str(cancelled_type.pk)]}
+    found = event_list_queryset(doc.facility, staff_user, restored).filter(
+        pk__in=[original.pk, without_creator.pk, cancelled.pk]
+    )
+    assert list(found.values_list("pk", flat=True)) == [without_creator.pk]
 
 
 @pytest.mark.parametrize(

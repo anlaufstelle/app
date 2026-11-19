@@ -313,6 +313,8 @@ def main(argv=None):
         ("contacts_multiselect", "/events/", {**event_params, "f.perf-mehrfach": ["a"]}),
         ("contacts_number", "/events/", {**event_params, "f.perf-zahl.min": "40", "f.perf-zahl.max": "60"}),
         ("contacts_date", "/events/", {**event_params, "f.perf-datum.from": since}),
+        ("contacts_exclude_option", "/events/", {**event_params, "f.perf-mehrfach.not": ["a"]}),
+        ("contacts_exclude_type", "/events/", {"doc_type.not": [str(EVENT_TYPE_ID)]}),
         ("contacts_empty", "/events/", {**event_params, "f.perf-datum": ["-"]}),
         ("contacts_period", "/events/", {**event_params, "f.perf-bool": "1", "date_from": since}),
         ("contacts_active_bans", "/events/", {"active_bans": "1"}),

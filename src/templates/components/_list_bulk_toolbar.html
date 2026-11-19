@@ -1,19 +1,17 @@
 {% load i18n %}
+{# Selection bar (#2946). input.css shows it only while a row is checked; the check page stays. #}
 {% if bulk %}
-<form id="{{ bulk.form_id }}" method="post" novalidate action="{% url 'core:list_bulk_review' list_kind=bulk.kind %}"
-      class="flex flex-wrap items-center gap-3 bg-surface border border-subtle rounded-[10px] px-3 py-2 mb-3"
+<form id="{{ bulk.form_id }}" method="post" novalidate action="{% url 'core:list_bulk_review' list_kind=bulk.kind %}" data-list-selbar
+      class="flex-wrap items-center gap-3 min-h-[56px] px-3 py-2.5 bg-accent-light border-b border-subtle-soft md:rounded-t-[9px] max-md:fixed max-md:inset-x-0 max-md:bottom-[calc(5rem+env(safe-area-inset-bottom))] max-md:z-30 max-md:rounded-t-[16px] max-md:border max-md:border-accent max-md:shadow-lg no-print"
       aria-label="{% trans 'Sammelaktionen für die Auswahl' %}">
     {% csrf_token %}<input type="hidden" name="return_to" value="{{ bulk.return_to }}">
-    <label class="inline-flex min-h-[44px] items-center gap-2 cursor-pointer text-sm text-ink-soft" x-cloak>
-        <input type="checkbox" data-list-bulk-master @change="toggleAll"> {% trans "Alle auf dieser Seite auswählen" %}
-    </label>
-    <span class="text-sm text-ink-soft" aria-live="polite" x-cloak><span x-text="selectionCount"></span> {% trans "ausgewählt" %}</span>
-    <button type="reset" @click="clear" class="text-sm text-accent min-h-[44px] hover:underline cursor-pointer focus-visible:outline-2 focus-visible:outline-accent">{% trans "Auswahl aufheben" %}</button>
+    <span class="text-sm font-semibold text-ink" aria-live="polite" x-cloak><span x-text="selectionCount"></span> {% trans "ausgewählt" %}</span>
+    <button type="reset" @click="clear" class="text-[13px] text-accent underline min-h-[44px] md:min-h-9 hover:no-underline cursor-pointer focus-visible:outline-2 focus-visible:outline-accent">{% trans "Auswahl aufheben" %}</button>
+    <span class="flex-1 basis-56 text-xs text-ink-soft">{% trans "Gilt für diese Seite. Vor der Ausführung folgt eine Prüfseite." %}</span>
     <label class="sr-only" for="bulk-{{ bulk.kind }}-action">{% trans "Sammelaktion" %}</label>
-    <select id="bulk-{{ bulk.kind }}-action" name="action" class="min-h-[44px] bg-surface border border-subtle rounded-[10px] px-3 py-2 text-[13px] text-ink-soft cursor-pointer">
+    <select id="bulk-{{ bulk.kind }}-action" name="action" class="min-h-[44px] md:min-h-9 bg-surface border border-subtle rounded-[10px] px-3 text-[13px] text-ink-soft cursor-pointer">
         {% for value, label in bulk.actions %}<option value="{{ value }}">{{ label }}</option>{% endfor %}
     </select>
-    <button type="submit" class="btn-primary min-h-[44px] px-4 py-2" x-bind:disabled="nothingSelected">{% trans "Auswahl prüfen" %}</button>
-    <p class="w-full text-xs text-ink-muted">{% trans "Die Auswahl gilt für diese Seite und wird bei einem Filter- oder Seitenwechsel aufgehoben. Vor der Ausführung folgt eine Prüfseite." %}</p>
+    <button type="submit" class="btn-primary min-h-[44px] md:min-h-9 px-4">{% trans "Auswahl prüfen" %}</button>
 </form>
 {% endif %}

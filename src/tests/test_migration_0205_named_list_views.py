@@ -21,10 +21,11 @@ def test_named_view_migration_preserves_existing_encrypted_filters(facility, sta
     leaves = MigrationExecutor(connection).loader.graph.leaf_nodes()
     try:
         MigrationExecutor(connection).migrate([("core", "0204_list_columns")])
-        MigrationExecutor(connection).migrate([("core", "0205_named_list_views")])
-        saved.refresh_from_db()
-        assert saved.is_view is False
-        assert saved.definition_encrypted == ciphertext
+        state = MigrationExecutor(connection).migrate([("core", "0205_named_list_views")])
+        historical_filter = state.apps.get_model("core", "SavedListFilter")
+        migrated = historical_filter.objects.get(pk=saved.pk)
+        assert migrated.is_view is False
+        assert migrated.definition_encrypted == ciphertext
         with connection.cursor() as cursor:
             cursor.execute(
                 "SELECT character_maximum_length FROM information_schema.columns "

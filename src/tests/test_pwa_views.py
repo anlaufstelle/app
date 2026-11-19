@@ -860,7 +860,10 @@ class TestPrecachedShellBumpGuard:
     # The offline client list mirrors the online list on a phone: cell
     # wrapper for the remove button and 44 px fields, filters and name link; v68
     # is still unreleased, so only this hash moves.
-    _PINNED_SHELL_HASH = "f7d9d1a5f7c5ca6ea4c30c016066539db8fee631acd984779470a35bfda54bec"
+    # Refs #2946: the offline person and task lists get the shared table frame
+    # (wrapper and header classes only); v69 is still unreleased, so only this
+    # hash moves.
+    _PINNED_SHELL_HASH = "4442f053af218aa084d1ed020f07f2a9c79ea59ef0b9258851fbcf4a4b4ac677"
     # Refs #1904: SHA-256 over the Content-Security-Policy headers the server
     # delivers with the precached offline home (see _policy_fingerprint). Every
     # precached shell and every runtime entry keeps the policy it was stored

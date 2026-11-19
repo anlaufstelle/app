@@ -43,9 +43,9 @@ def _field_input(content: str, testid: str) -> str:
 
 @pytest.fixture
 def layout(client, staff_user):
-    """Full layout with the single persistent header search."""
+    """Full layout with the single persistent header search (a page without a list)."""
     client.force_login(staff_user)
-    return client.get(reverse("core:client_list")).content.decode()
+    return client.get(reverse("core:account_profile")).content.decode()
 
 
 @pytest.fixture
@@ -133,8 +133,12 @@ class TestSpinnerAndAriaParity:
         fuer Screenreader ohne jede Ankuendigung."""
         container = _tag(layout, 'id="global-search-results"', "div")
 
-        assert 'aria-live="polite"' in container, container
-        assert 'role="region"' in container, container
+        # Refs #2946: the hits are options of a listbox; counts and the limit
+        # are announced by live regions outside of it.
+        assert 'role="listbox"' in container, container
+        assert "aria-live" not in container, container
+        status = _tag(layout, 'data-testid="global-search-status"', "p")
+        assert 'role="status"' in status and 'aria-live="polite"' in status, status
 
 
 @pytest.mark.django_db
@@ -185,19 +189,12 @@ class TestExistingSelectorsSurviveTheRefactor:
 
 
 @pytest.mark.django_db
-def test_case_search_keeps_its_local_form_and_composition_safe_trigger(client, staff_user):
+def test_pages_without_a_list_keep_the_typing_dropdown(client, staff_user):
     client.force_login(staff_user)
-    content = client.get(reverse("core:case_list"), {"q": "Lokaler Fall"}).content.decode()
-    field = _tag(content, 'id="case-q"', "input")
-    status = _tag(content, 'id="case-status"', "select")
-    assert 'value="Lokaler Fall"' in field
-    assert 'hx-include="#case-filters"' in field
-    assert 'hx-include="#case-filters"' in status
-    assert "data-filter-ime-safe" in field
-    assert 'hx-trigger="input changed delay:300ms, search, compositionend"' in field
-    assert "input[" not in field
-    assert 'hx-sync="#case-filters:replace"' in field
-    assert 'value="Lokaler Fall"' not in _field_input(content, "search-field-header")
+    content = client.get(reverse("core:account_profile")).content.decode()
+    header = _field_input(content, "search-field-header")
+    assert "data-list-search" not in header
+    assert 'data-testid="global-search-open"' not in content
 
 
 @pytest.mark.django_db
@@ -214,3 +211,23 @@ def test_legacy_contact_query_stays_visible_and_clearable_after_the_header_move(
     assert "q" not in remaining
     assert remaining["created_via"] == ["tally"] and remaining["range"] == ["this_week"]
     assert 'data-filter-chip="q"' in response.content.decode()
+
+
+class TestSearchLimitOnTheFullSearch:
+    """Refs #2946: Enter at the limit must not end on a blank page."""
+
+    @pytest.fixture(autouse=True)
+    def _enable_ratelimit(self, ratelimit_enabled):
+        return ratelimit_enabled
+
+    @pytest.mark.django_db
+    def test_a_navigation_at_the_limit_shows_the_notice_on_the_search_page(self, client, staff_user):
+        client.force_login(staff_user)
+        for _ in range(30):
+            assert client.get(reverse("core:search"), {"q": "Wolke"}).status_code == 200
+        response = client.get(reverse("core:search"), {"q": "Wolke"})
+        assert response.status_code == 429
+        html = response.content.decode()
+        alert = re.search(r'<div role="alert"[^>]*data-testid="search-limited"[^>]*>(.*?)</div>', html, re.S)[1]
+        assert "Zu viele Anfragen in kurzer Zeit." in alert
+        assert 'value="Wolke"' in html and 'data-testid="search-group-clients"' not in html

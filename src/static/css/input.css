@@ -230,6 +230,86 @@
     .badge {
         @apply inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium;
     }
+    /* One frame for every on-screen table (#2946): toolbar, rows, footer. No
+       overflow clipping here: the toolbar menus open beyond the frame. */
+    .list-frame {
+        @apply relative min-w-0 bg-surface border border-subtle-soft rounded-[10px];
+    }
+    .list-toolbar {
+        @apply relative flex flex-wrap items-center min-w-0 gap-2 min-h-[56px] px-3 py-2.5 border-b border-subtle-soft;
+    }
+    .list-footer {
+        @apply flex flex-wrap items-center justify-between gap-2 min-h-[52px] px-3 py-2 text-[13px] text-ink-muted;
+    }
+    /* Toolbar menu body: sheet above the bottom navigation on phones, dropdown from md. */
+    .list-menu {
+        @apply fixed inset-x-0 bottom-[calc(5rem+env(safe-area-inset-bottom))] z-40 max-h-[calc(80vh-5rem-env(safe-area-inset-bottom))] overflow-y-auto rounded-t-[16px] border border-subtle-soft bg-surface shadow-lg md:absolute md:bottom-auto md:top-full md:mt-2 md:max-h-[80vh] md:max-w-[80vw] md:rounded-[10px];
+    }
+    /* Plain data table inside a frame; below sm every row becomes a card and
+       each cell shows its column name from data-label. */
+    .list-table {
+        @apply w-full text-left;
+    }
+    .list-table > thead > tr > th {
+        @apply px-4 py-2.5 text-[12px] font-bold uppercase tracking-wider text-ink-muted bg-canvas border-b border-subtle-soft;
+    }
+    .list-table > thead > tr > th:first-child { @apply rounded-tl-[9px]; }
+    .list-table > thead > tr > th:last-child { @apply rounded-tr-[9px]; }
+    .list-table > tbody > tr {
+        @apply border-b border-subtle-soft last:border-b-0;
+    }
+    .list-table > tbody > tr > td {
+        @apply px-4 py-3 text-[13px] text-ink-soft align-top;
+    }
+    @media (max-width: 639px) {
+        .list-table, .list-table > tbody, .list-table > tbody > tr, .list-table > tbody > tr > td {
+            display: block;
+        }
+        .list-table > thead {
+            @apply sr-only;
+        }
+        .list-table > tbody {
+            @apply p-2 space-y-2;
+        }
+        .list-table > tbody > tr {
+            @apply border border-subtle-soft rounded-[10px] px-3 py-2 last:border-b;
+        }
+        .list-table > tbody > tr > td {
+            @apply px-0 py-1 break-words;
+        }
+        .list-table > tbody > tr > td[data-label]::before {
+            content: attr(data-label);
+            @apply block text-[12px] text-ink-muted;
+        }
+    }
+}
+
+/* ─── Selection bar and loading state of list frames (#2946) ───
+   Unlayered so they win over display utilities. The bar is shown purely by
+   :has(:checked): it appears with the first selected row, also without
+   JavaScript. From md it takes the toolbar's place; on phones the toolbar
+   stays and the bar is a sheet, so the frame keeps room below its last row. */
+[data-list-selbar] {
+    display: none;
+}
+[data-list-frame]:has([data-list-bulk-item]:checked) [data-list-selbar] {
+    display: flex;
+}
+@media (min-width: 768px) {
+    [data-list-frame]:has([data-list-bulk-item]:checked) > [data-list-toolbar] {
+        display: none;
+    }
+}
+@media (max-width: 767px) {
+    [data-list-frame]:has([data-list-bulk-item]:checked) {
+        margin-bottom: 12rem;
+    }
+}
+[data-list-table] {
+    transition: opacity 150ms;
+}
+[data-list-table][aria-busy="true"] {
+    opacity: 0.5;
 }
 
 /* ─── htmx-Lade-Indicator (Refs #1660) ───

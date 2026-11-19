@@ -185,3 +185,23 @@ describe("persistence after the form was replaced", () => {
         expect(JSON.parse(sessionStorage.getItem(`filters:${window.location.pathname}`))).toEqual({ range: "this_week" });
     });
 });
+
+describe("views menu of the toolbar (Refs #2946)", () => {
+    const mountMenu = () => {
+        document.body.innerHTML = `<form><details data-list-menu><summary id="views">Ansichten</summary>
+          <div data-list-menu-body><a id="save" href="#">Filter speichern</a></div></details></form><p id="outside">x</p>`;
+        return document.querySelector("details[data-list-menu]");
+    };
+    it("focuses its first entry, closes on Escape with focus back on the button and on a click outside", () => {
+        const menu = mountMenu();
+        menu.open = true;
+        toggle(menu);
+        expect(document.activeElement.id).toBe("save");
+        document.getElementById("save").dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+        expect(menu.open).toBe(false);
+        expect(document.activeElement.id).toBe("views");
+        menu.open = true;
+        document.getElementById("outside").click();
+        expect(menu.open).toBe(false);
+    });
+});

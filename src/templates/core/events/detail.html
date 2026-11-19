@@ -212,24 +212,27 @@
                     </dl>
 
                     {% elif diff.action == "update" %}
-                    <table class="w-full text-left">
+                    <div class="list-frame">
+                    <table class="list-table">
                         <thead>
-                            <tr class="text-[12px] font-bold uppercase tracking-wider text-ink-muted">
-                                <th class="pb-1 pr-2">{% trans "Feld" %}</th>
-                                <th class="pb-1 pr-2">{% trans "Vorher" %}</th>
-                                <th class="pb-1">{% trans "Nachher" %}</th>
+                            <tr>
+                                <th scope="col">{% trans "Feld" %}</th>
+                                <th scope="col">{% trans "Vorher" %}</th>
+                                <th scope="col">{% trans "Nachher" %}</th>
                             </tr>
                         </thead>
                         <tbody>
                             {% for f in diff.fields %}
-                            <tr class="border-t border-subtle">
-                                <td class="py-1 pr-2 text-ink-muted">{{ f.label }}</td>
-                                <td class="py-1 pr-2 text-red-600 line-through">{{ f.old_value }}</td>
-                                <td class="py-1 text-green-700 font-medium">{{ f.new_value }}</td>
+                            <tr>
+                                <td data-label="{% trans 'Feld' %}" class="text-ink-muted">{{ f.label }}</td>
+                                {# Strike-through on a span: on the cell it would also cross out the column name shown on phones. #}
+                                <td data-label="{% trans 'Vorher' %}"><span class="text-red-600 line-through">{{ f.old_value }}</span></td>
+                                <td data-label="{% trans 'Nachher' %}" class="text-green-700 font-medium">{{ f.new_value }}</td>
                             </tr>
                             {% endfor %}
                         </tbody>
                     </table>
+                    </div>
 
                     {% elif diff.action == "delete" %}
                     <dl class="space-y-1">
