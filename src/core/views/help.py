@@ -304,6 +304,10 @@ HELP_PAGES = {
 }
 
 
+def help_slug_for(url_name: str) -> str | None:
+    return next((page.slug for page in HELP_PAGES.values() if url_name in nav.item(page.nav_key).family), None)
+
+
 class HelpPageView(LoginRequiredMixin, TemplateView):
     """Render overview or one whitelisted help page without dynamic templates."""
 

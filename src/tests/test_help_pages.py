@@ -1,5 +1,6 @@
 """In-App-Hilfe und kontextuelle Orientierung (Refs #2043)."""
 
+import re
 from html import unescape
 
 import pytest
@@ -9,6 +10,7 @@ from django.utils.translation import gettext, override
 
 from core import nav
 from core.services.client import create_or_get_client_deletion_request
+from core.views.help import HELP_PAGES
 
 HELP_SLUGS = (
     "arbeitszentrale",
@@ -26,6 +28,28 @@ HELP_SLUGS = (
 
 @pytest.mark.django_db
 class TestHelpPages:
+    @pytest.mark.parametrize(
+        ("route", "slug", "role"),
+        (
+            ("zeitstrom", "zeitstrom", "staff_user"),
+            ("workitem_inbox", "aufgaben", "staff_user"),
+            ("client_list", "personen", "staff_user"),
+            ("case_list", "faelle", "staff_user"),
+            ("attachment_list", "dateien", "staff_user"),
+            ("config_doctype_list", "verwaltung", "admin_user"),
+            ("account_profile", None, "staff_user"),
+        ),
+    )
+    def test_help_links_point_to_current_area(self, client, request, route, slug, role):
+        client.force_login(request.getfixturevalue(role))
+        response = client.get(reverse(f"core:{route}"))
+        target = reverse("core:help_page", kwargs={"slug": slug}) if slug else reverse("core:help_overview")
+
+        assert response.status_code == 200
+        for testid in ("nav-help", "mobile-nav-help", "footer-help"):
+            link = re.search(rf'<a\b[^>]*data-testid="{testid}"[^>]*>', response.content.decode())
+            assert link and f'href="{target}"' in link[0]
+
     def test_overview_is_login_required(self, client):
         response = client.get(reverse("core:help_overview"))
 
@@ -154,7 +178,7 @@ class TestHelpEntryPoints:
     def test_help_is_linked_from_footer_desktop_and_mobile_navigation(self, client, staff_user):
         client.force_login(staff_user)
 
-        body = client.get(reverse("core:client_list")).content.decode()
+        body = client.get(reverse("core:account_profile")).content.decode()
 
         assert 'data-testid="footer-help"' in body
         assert 'data-testid="nav-help"' in body
@@ -240,6 +264,11 @@ class TestHelpNavigationIcon:
         assert nav.HILFE.icon == "help"
         assert "<svg" in help_icon
         assert help_icon != privacy_icon
+
+
+def test_help_navigation_families_do_not_overlap():
+    routes = [route for page in HELP_PAGES.values() for route in nav.item(page.nav_key).family]
+    assert len(routes) == len(set(routes))
 
 
 class TestHelpTranslations:

@@ -865,7 +865,7 @@ class TestPrecachedShellBumpGuard:
     # hash moves.
     # Refs #2943: the consent partial also enters the shell source hash. The
     # mobile menu fix is part of the same unpublished v70 generation.
-    _PINNED_SHELL_HASH = "370999410c3dee3bdcd518eb0af6175c14f685244614f168851e2788b94838df"
+    _PINNED_SHELL_HASH = "ddb6d3da64b3c2c500665b5e32cf58bb65ff2819c3914cc475792d71fe8130c1"
     # Refs #1904: SHA-256 over the Content-Security-Policy headers the server
     # delivers with the precached offline home (see _policy_fingerprint). Every
     # precached shell and every runtime entry keeps the policy it was stored
