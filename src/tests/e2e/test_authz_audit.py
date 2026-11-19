@@ -28,7 +28,7 @@ from django.conf import settings as django_settings
 from django.urls import reverse
 from psycopg.types.json import Jsonb
 
-from tests._authz_expectations import EXPECTATIONS, MUTATION_PROBE_DATA, ROLES
+from tests._authz_expectations import EXPECTATIONS, ROLES
 from tests.e2e import _authz_audit_helpers as helpers
 
 # Bewusste Wiederverwendung der Unit-IDOR-Sonderfälle (DRY, Refs #1055):
@@ -125,8 +125,7 @@ def medium_seed(request, base_url):
             "src/manage.py",
             "shell",
             "-c",
-            "from tests.e2e._authz_audit_owner_files import ensure_owner_attachments, ensure_saved_filters; "
-            "ensure_owner_attachments(); ensure_saved_filters()",
+            "from tests.e2e._authz_audit_owner_files import ensure_owner_attachments; ensure_owner_attachments()",
         ],
         cwd=helpers.REPO_ROOT,
         env=env,
@@ -605,13 +604,7 @@ def test_full_live_matrix_and_report(base_url, audit_context):
                         with fresh_session:
                             response = helpers.request_cell(fresh_session, base_url, method, path)
                     else:
-                        response = helpers.request_cell(
-                            sessions.get(actor),
-                            base_url,
-                            method,
-                            path,
-                            data=MUTATION_PROBE_DATA.get(exp.url_name) if method == "POST" else None,
-                        )
+                        response = helpers.request_cell(sessions.get(actor), base_url, method, path)
                 except requests.RequestException as exc:
                     rows.append(_row(exp, method, actor, f"Request-Fehler: {type(exc).__name__}", "-", "ERROR"))
                 else:

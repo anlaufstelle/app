@@ -1,23 +1,22 @@
 {% load i18n %}
 
 {% if doc_types %}
-<div class="list-frame">
-<div class="overflow-x-auto">
-    <table class="list-table" aria-label="{% trans 'Dokumentationstypen' %}">
+<div class="overflow-x-auto border border-subtle rounded-[10px] bg-surface">
+    <table class="w-full text-left" aria-label="{% trans 'Dokumentationstypen' %}">
         <thead>
-            <tr>
-                <th scope="col">{% trans "Name" %}</th>
-                <th scope="col">{% trans "Slug" %}</th>
-                <th scope="col">{% trans "Entität" %}</th>
-                <th scope="col">{% trans "Systemtyp" %}</th>
-                <th scope="col">{% trans "Ereignisse" %}</th>
-                <th scope="col">{% trans "Status" %}</th>
+            <tr class="text-[12px] font-bold text-ink-muted uppercase tracking-wider bg-canvas border-b border-subtle">
+                <th scope="col" class="px-4 py-2.5">{% trans "Name" %}</th>
+                <th scope="col" class="px-4 py-2.5 hidden sm:table-cell">{% trans "Slug" %}</th>
+                <th scope="col" class="px-4 py-2.5 hidden md:table-cell">{% trans "Entität" %}</th>
+                <th scope="col" class="px-4 py-2.5 hidden md:table-cell">{% trans "Systemtyp" %}</th>
+                <th scope="col" class="px-4 py-2.5 hidden md:table-cell">{% trans "Ereignisse" %}</th>
+                <th scope="col" class="px-4 py-2.5">{% trans "Status" %}</th>
             </tr>
         </thead>
-        <tbody>
+        <tbody class="divide-y divide-subtle">
             {% for dt in doc_types %}
             <tr class="hover:bg-canvas transition-colors" data-testid="doctype-row">
-                <td data-label="{% trans 'Name' %}">
+                <td class="px-4 py-3">
                     <a href="{% url 'core:config_doctype_detail' dt.pk %}" class="text-[14px] font-semibold text-accent hover:underline" data-testid="doctype-detail-link">{{ dt.name }}</a>
                     {% comment %}
                     Bedingungs-Teil bei 0 weggelassen — auf den meisten Typen gibt es (noch) keine
@@ -32,8 +31,8 @@
                         {% endif %}
                     </p>
                 </td>
-                <td data-label="{% trans 'Slug' %}" class="font-mono text-ink-muted" data-testid="doctype-slug">{{ dt.slug }}</td>
-                <td data-label="{% trans 'Entität' %}" data-testid="doctype-entity-type-badge">
+                <td class="px-4 py-3 text-[13px] font-mono text-ink-muted hidden sm:table-cell" data-testid="doctype-slug">{{ dt.slug }}</td>
+                <td class="px-4 py-3 hidden md:table-cell" data-testid="doctype-entity-type-badge">
                     {% if dt.entity_type == "client" %}
                     {% include "components/_badge.html" with text=dt.get_entity_type_display color="purple" %}
                     {% elif dt.entity_type == "case" %}
@@ -42,11 +41,11 @@
                     {% include "components/_badge.html" with text=dt.get_entity_type_display color="blue" %}
                     {% endif %}
                 </td>
-                <td data-label="{% trans 'Systemtyp' %}" class="text-ink-muted">
+                <td class="px-4 py-3 text-[13px] text-ink-muted hidden md:table-cell">
                     {% if dt.system_type %}{{ dt.get_system_type_display }}{% else %}<span class="text-ink-muted">–</span>{% endif %}
                 </td>
-                <td data-label="{% trans 'Ereignisse' %}" class="font-mono text-ink-muted">{{ dt.event_count }}</td>
-                <td data-label="{% trans 'Status' %}">
+                <td class="px-4 py-3 text-[13px] font-mono text-ink-muted hidden md:table-cell">{{ dt.event_count }}</td>
+                <td class="px-4 py-3">
                     {% if dt.is_active %}
                     {% include "components/_badge.html" with text=_("Aktiv") color="green" %}
                     {% else %}
@@ -58,8 +57,8 @@
         </tbody>
     </table>
 </div>
+
 {% include "components/_pagination.html" with page=doc_types extra_params=pagination_params %}
-</div>
 
 {% else %}
 {% include "components/_empty_state.html" with icon="search" message=_("Keine Dokumentationstypen gefunden") %}

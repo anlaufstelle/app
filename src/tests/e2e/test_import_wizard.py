@@ -31,7 +31,6 @@ import uuid
 import pytest
 
 from ._helpers import SHELL_TIMEOUT_SECONDS, run_child
-from ._selectors import find_client_link
 
 pytestmark = pytest.mark.e2e
 
@@ -228,7 +227,7 @@ class TestImportClientHappyPath:
 
         # Die Personen sind über die reguläre Liste erreichbar, nicht nur in der DB.
         page.goto(f"{base_url}/clients/?q={prefix}-2", wait_until="domcontentloaded")
-        assert find_client_link(page, f"{prefix}-2").is_visible()
+        assert page.locator(f"text={prefix}-2").first.is_visible()
 
 
 class TestImportErrorPath:

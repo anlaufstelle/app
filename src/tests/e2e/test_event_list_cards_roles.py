@@ -234,7 +234,7 @@ class TestFiltersByKeyboardAndOpenState:
         # Every active filter is visible without opening the panel: one removable chip each,
         # and the toggle counts them.
         for name in names:
-            chip = page.locator(f"#event-table [data-filter-chip='{name}']")
+            chip = page.locator(f"#event-filters [data-filter-chip='{name}']")
             expect(chip).to_be_visible()
             expect(chip.locator("[data-chip-remove]")).to_have_attribute("href", re.compile(r"^/events/"))
         expect(page.locator("#event-filters [data-filter-panel-toggle]")).to_contain_text(f"Filter ({len(names)})")
@@ -248,11 +248,18 @@ class TestFiltersByKeyboardAndOpenState:
         page.go_back(wait_until="domcontentloaded")
         expect(page.locator("#event-case")).to_have_value(kl_data["case"])
         expect(page.locator("#event-anonymous")).to_have_value("no")
-        expect(page.locator("#event-table [data-filter-chip='case']")).to_be_visible()
+        expect(page.locator("#event-filters [data-filter-chip='case']")).to_be_visible()
 
-    def test_filters_work_with_keyboard_only(self, staff_page, base_url, kl_data):
+    def test_search_field_and_filters_work_with_keyboard_only(self, staff_page, base_url, kl_data):
         page = staff_page
-        _open_list(page, base_url, f"q=KL-Person-{kl_data['marker']}")
+        _open_list(page, base_url)
+        search = page.locator("#event-q")
+        search.focus()
+        page.keyboard.type(f"KL-Person-{kl_data['marker']}")
+        with page.expect_response(
+            lambda r: r.url.split("?")[0].endswith("/events/") and r.request.resource_type in ("xhr", "fetch")
+        ):
+            page.keyboard.press("Enter")
         expect(page.locator("#event-table button[aria-controls^='event-detail-']")).to_have_count(2, timeout=10000)
         page.wait_for_url(re.compile(rf"[?&]q=KL-Person-{kl_data['marker']}"), timeout=5000)
         # The panel opens with Enter on its toggle and moves the focus into the panel.
@@ -276,7 +283,7 @@ class TestFiltersByKeyboardAndOpenState:
         cards = page.locator("#event-table button[aria-controls^='event-detail-']")
         expect(cards).to_have_count(1, timeout=10000)
         expect(page.locator("#event-mine")).to_be_checked()
-        expect(page.locator("#event-list-query")).to_have_value(f"KL-Person-{kl_data['marker']}")
+        expect(page.locator("#event-q")).to_have_value(f"KL-Person-{kl_data['marker']}")
         # Escape closes the panel and returns the focus to its toggle.
         page.locator("#event-mine").focus()
         page.keyboard.press("Escape")
@@ -310,10 +317,8 @@ class TestNarrowViewportAndEnglish:
             _open_list(page, base_url, f"case={kl_data['case']}")
             form = page.locator("#event-filters")
             expect(form.get_by_role("link", name="Week", exact=True)).to_be_visible()
-            # Refs #2946: the chip row follows the toolbar inside the swapped table region.
-            table = page.locator("#event-table")
-            expect(table.get_by_role("link", name="Reset all", exact=True)).to_be_visible()
-            active_filters = table.get_by_role("list", name="Active filters", exact=True)
+            expect(form.get_by_role("link", name="Reset all", exact=True)).to_be_visible()
+            active_filters = form.get_by_role("list", name="Active filters", exact=True)
             expect(active_filters).to_be_visible()
             period_chip = active_filters.locator('[data-filter-chip="period"]')
             expect(period_chip).to_be_visible()
@@ -339,7 +344,7 @@ class TestNarrowViewportAndEnglish:
                 "Nur meine",
             ):
                 assert german not in form.inner_html(), german
-            assert page.locator("[data-testid='global-search-input']").get_attribute("placeholder") == "Search..."
+            assert page.locator("#event-q").get_attribute("placeholder") == "Search contacts …"
             # Date fields are not part of this check (format belongs to the locale work).
             assert _no_horizontal_scroll(page)
         finally:

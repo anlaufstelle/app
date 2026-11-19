@@ -68,17 +68,6 @@ def permission_denied(request, exception):
                 status=429,
                 content_type="text/plain; charset=utf-8",
             )
-        # Refs #2946: a navigation to the full search (Enter in the header field)
-        # would end on a blank page. Only this page gets a body; every other
-        # caller keeps the bare answer the offline clients rely on.
-        match = getattr(request, "resolver_match", None)
-        if match and match.view_name == "core:search" and request.method == "GET":
-            return render(
-                request,
-                "core/search/index.html",
-                {"q": request.GET.get("q", "").strip(), "limited": True},
-                status=429,
-            )
         return HttpResponse(status=429)
     return django_permission_denied(request, exception)
 
@@ -134,7 +123,6 @@ def csrf_failure(request, reason=""):
         request.headers.get("HX-Request") == "true",
         extra={"user_pk": user_pk} if user_pk is not None else {},
     )
-    request.suppress_demo_analytics = True
     return render(request, "403_csrf.html", status=403)
 
 

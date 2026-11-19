@@ -209,27 +209,6 @@ class TestScenarioSelectView:
 
 
 class TestScenarioStartView:
-    def test_confirmed_anonymous_entry_records_conversion_once(
-        self, client, demo_mode, patched_catalog, kontaktladen_staff, settings
-    ):
-        settings.UMAMI_PUBLIC_WEBSITE_ID = "11111111-1111-1111-1111-111111111111"
-        settings.UMAMI_SCRIPT_SRC = "https://analytics.example.org/main.js"
-        response = client.post(reverse("demo_scenario_start"), {"scenario": "kontaktladen"})
-        assert response.status_code == 302
-        assert client.session["demo_entry_conversion"] == {"szenario": "kontaktladen", "rolle": "staff"}
-
-    def test_authenticated_switch_does_not_record_conversion(
-        self, client, demo_mode, patched_catalog, kontaktladen_staff, kontaktladen_admin, settings
-    ):
-        settings.UMAMI_PUBLIC_WEBSITE_ID = "11111111-1111-1111-1111-111111111111"
-        settings.UMAMI_SCRIPT_SRC = "https://analytics.example.org/main.js"
-        client.force_login(kontaktladen_staff)
-        response = client.post(
-            reverse("demo_scenario_start"), {"scenario": "kontaktladen", "role": User.Role.FACILITY_ADMIN}
-        )
-        assert response.status_code == 302
-        assert "demo_entry_conversion" not in client.session
-
     def test_valid_scenario_logs_in_default_role(
         self, client, demo_mode, patched_catalog, kontaktladen_staff, kontaktladen_admin
     ):

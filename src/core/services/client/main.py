@@ -1439,7 +1439,7 @@ def restore_client(client, user):
     if locked.anonymized_at is not None:
         raise ValidationError(_("Diese Person wurde endgültig anonymisiert und kann nicht wiederhergestellt werden."))
     locked.restore()
-    for field in ("is_deleted", "deleted_at", "deleted_by_id", "search_text"):
+    for field in ("is_deleted", "deleted_at", "deleted_by_id"):
         setattr(client, field, getattr(locked, field))
     # Refs #1093: kein Pseudonym ins detail (= target_id-Dublette).
     audit_client_event(

@@ -33,7 +33,7 @@ async function submitLogin(search, homeUrl) {
     }));
     await import("../../src/static/js/auth-bootstrap.js");
     document.getElementById("login-form").dispatchEvent(new Event("submit", { cancelable: true }));
-    await vi.waitFor(() => expect(window.offlineStore.revalidateCachedFacility).toHaveBeenCalledOnce());
+    await vi.waitFor(() => expect(calls.some(([url]) => url.includes("/auth/offline-key-salt/"))).toBe(true));
     return calls;
 }
 

@@ -121,12 +121,9 @@ def test_page_query_budget_adds_one_grouped_query(client, staff_user, sample_eve
             data_json={"dauer": 15, "notiz": "Page content"},
         )
     list_response(client, staff_user)
-    # Ban eligibility, column preference and saved choices each add one page-independent read.
-    with TestCase().assertNumQueries(27) as captured:
+    with TestCase().assertNumQueries(24) as captured:
         response = client.get(reverse("core:event_list"), {"page": str(page_number)})
         assert len(response.context["events"]) == 5
-    assert sum('FROM "core_personallistcolumns"' in query["sql"] for query in captured) == 1
-    assert sum('FROM "core_savedlistfilter"' in query["sql"] for query in captured) == 1
     grouped = [query["sql"] for query in captured if "GROUP BY" in query["sql"]]
     assert len(grouped) == 1
 
@@ -140,12 +137,6 @@ def test_grouped_rows_have_time_only_and_accessible_columns(client, staff_user, 
     time_cell = re.search(r'data-feed-column="time"[^>]*>(.*?)</span>', card, re.S)[1]
     assert " ".join(strip_tags(time_cell).split()) == timezone.localtime(sample_event.occurred_at).strftime("%H:%M")
     labels = ["Zeit", "Typ", "Person", "Angaben", "Erfasst von"]
-    header_text = re.search(
-        r'data-event-columns="".*?<div class="feed-row-header[^>]*>(.*?)</div>',
-        response.content.decode(),
-        re.S,
-    )[1]
-    assert " ".join(strip_tags(header_text).split()) == " ".join(labels)
     toggle = html.find("button", **{"aria-controls": f"event-detail-{sample_event.pk}"})[0]
     accessible_name = toggle["aria-label"]
     for label in labels:
@@ -153,9 +144,7 @@ def test_grouped_rows_have_time_only_and_accessible_columns(client, staff_user, 
     assert sample_event.document_type.name in accessible_name
     assert sample_event.client.pseudonym in accessible_name
     assert sample_event.created_by.username in accessible_name
-    header = html.find("div", **{"data-event-columns": ""})[0]
-    assert "aria-hidden" not in header
-    assert html.find("a", **{"data-testid": "list-sort-header"})
+    assert html.find("div", **{"data-event-columns": "", "aria-hidden": "true"})
     assert html.find("button", **{"aria-controls": f"event-detail-{sample_event.pk}"})
 
 

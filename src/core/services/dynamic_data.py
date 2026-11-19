@@ -572,8 +572,6 @@ def _display_entry(
     """
     from core.services.file_vault import safe_decrypt
 
-    if ft is not None and not ft.show_in_read_views:
-        return None
     if not user_can_see_field(user, doc_sensitivity, field_sensitivity):
         entry = {
             "label": label,

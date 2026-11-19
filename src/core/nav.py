@@ -325,7 +325,7 @@ ZEITSTROM = NavItem(
 # Shared contacts entry for the sidebar, mobile menu and local Zeitstrom link.
 CONTACTS = NavItem(
     key="contacts",
-    label=_("Ereignisse"),
+    label=_("Kontakte"),
     url_name="core:event_list",
     gates=("is_assistant_or_above",),
     family=frozenset({"event_list"}),
@@ -936,11 +936,6 @@ BACKLINK_EXEMPT: frozenset[str] = frozenset(
 # ``_authz_expectations.py``), die Liste braucht darum keine Rollenlogik — nur
 # der Guard muss sie einfrieren.
 VIEW_PROVIDED_BACKLINK: dict[str, str] = {
-    "list_columns": "The view resolves the list kind and preserves the validated return query.",
-    "saved_filter_manage": "The view resolves the list kind and preserves the normalized filter query.",
-    "saved_filter_create": "The view resolves the list kind and preserves the normalized filter query.",
-    "saved_filter_detail": "The view resolves the list kind and preserves the normalized filter query.",
-    "saved_filter_edit": "The view resolves the list kind and preserves the normalized filter query.",
     "mfa_device_change": "Device replacement belongs to the account's MFA settings; the view provides that link.",
     "mfa_disable": "Disabling MFA returns to the account's MFA settings; the confirmation view provides that link.",
     "episode_create": "Episode liegt unter einem Fall (cases/<pk>/episodes/…) — Rücklink ist der Fallname.",
@@ -966,7 +961,6 @@ VIEW_PROVIDED_BACKLINK: dict[str, str] = {
 # Navigations-Präfixe; beide Listen beantworten dieselbe Frage — „gibt es hier
 # überhaupt eine Seite?" — und werden vom Guard vereinigt gelesen.
 BACKLINK_NON_PAGE: dict[str, str] = {
-    "saved_filter_load": "Redirects to the filtered list or the adjustment page; renders no document.",
     "client_attachment_download": "Datei-Download an der Personenakte (entschlüsselt, streamt).",
     "case_attachment_download": "Datei-Download am Fall (entschlüsselt, streamt).",
     "dsgvo_document": "Vorlagen-Download des DSGVO-Pakets, kein gerendertes Dokument.",

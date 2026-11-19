@@ -193,7 +193,6 @@ def _move_case_to_trash(case, user, **detail):
     callers_case.is_deleted = case.is_deleted
     callers_case.deleted_at = case.deleted_at
     callers_case.deleted_by = case.deleted_by
-    callers_case.search_text = case.search_text
     audit_event(
         AuditLog.Action.CASE_SOFT_DELETED,
         user=user,
@@ -269,7 +268,6 @@ def _lock_person_and_case_then_request(deletion_request):
     Returns the locked request and the person id the lock was taken for.
     """
     facility_id = deletion_request.facility_id
-    lock_dynamic_protection_gate(facility_id)
     target_id = (
         DeletionRequest.objects.for_facility(deletion_request.facility)
         .filter(pk=deletion_request.pk)
@@ -620,8 +618,6 @@ def _lock_case_chain(facility_id, case_pk):
     Anlauf liest den neuen Bezug und sperrt in der richtigen Reihenfolge.
     """
     from core.models.event import Event
-
-    lock_dynamic_protection_gate(facility_id)
 
     # Personenbezug ungesperrt vorlesen: die Personenzeile muss VOR der
     # Fallzeile gesperrt werden, ihre pk steht aber nur am Fall.

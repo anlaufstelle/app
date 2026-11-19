@@ -1031,9 +1031,6 @@ class TestTenantModelScopeGuard:
         "file_vault/rotation.py:_reencrypt_attachments:Attachment": (
             "Schluesselrotation, Anhang-Zweig — gleiche Begruendung."
         ),
-        "file_vault/rotation.py:_reencrypt_saved_list_filters:SavedListFilter": (
-            "Deployment-wide key rotation must include personal definitions from every facility (Refs #2911)."
-        ),
         "file_vault/rotation.py:_reencrypt_shift_handover_notes:ShiftHandoverNote": (
             "Schluesselrotation, Schichtnotiz-Zweig (Refs #2042) — gleiche Begruendung."
         ),

@@ -1,7 +1,0 @@
-{% if saved_filter_ui.selected %}
-<input type="hidden" name="{{ saved_filter_ui.selection_key }}" value="{{ saved_filter_ui.selected.pk }}" data-filter-persist-exclude>
-<input type="hidden" name="saved_revision" value="{{ saved_filter_ui.revision }}" data-filter-persist-exclude>
-{% endif %}
-{% if not saved_filter_ui.selected or request.GET.no_default == '1' %}
-<input type="hidden" name="no_default" value="1" data-filter-persist-exclude>
-{% endif %}

@@ -244,11 +244,6 @@ class TestAuditDetailKeyInventory:
 
     # Datei -> (Anzahl dynamischer Schreibpunkte, Begruendung).
     _DYNAMIC_DETAIL_SITES: ClassVar[dict[str, tuple[int, str]]] = {
-        "core/services/entity_list_filters.py": (
-            1,
-            "Refs #2859: LIST_FIELD_FILTER enthält nur Typnamen, Feld-Slugs und Trefferzahl; "
-            "alle möglichen Schlüssel stehen in AUDIT_DETAIL_KEYS, niemals Filterwerte oder Datensatz-IDs.",
-        ),
         "core/admin/mixins.py": (1, "AdminReadAuditMixin reicht **detail durch (admin_view)"),
         "core/management/commands/export_facility.py": (1, "Zaehler-Dict aus export['entities']"),
         "core/management/commands/mark_restore_verified.py": (1, "detail-Variable (note) je nach CLI-Argument"),

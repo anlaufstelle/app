@@ -382,7 +382,6 @@ class TestRotateAll:
             "episodes": 0,
             "workitems": 0,
             "rectification_requests": 0,
-            "saved_list_filters": 0,
             "shift_handover_notes": 0,
             "contended": 0,
         }
@@ -502,7 +501,6 @@ class TestRotateAll:
             "episodes": 0,
             "workitems": 0,
             "rectification_requests": 1,
-            "saved_list_filters": 0,
             "shift_handover_notes": 1,
             "contended": 0,
         }
@@ -527,7 +525,6 @@ class TestRotateAll:
             "episodes": 0,
             "workitems": 0,
             "rectification_requests": 0,
-            "saved_list_filters": 0,
             "shift_handover_notes": 0,
             "contended": 7,
         }
@@ -690,7 +687,6 @@ class TestRotateAll:
             "episodes": 0,
             "workitems": 0,
             "rectification_requests": 0,
-            "saved_list_filters": 0,
             "shift_handover_notes": 0,
             "contended": 0,
         }
@@ -1261,7 +1257,6 @@ def test_command_warns_about_contended_rows_and_exits_successfully(monkeypatch):
             "episodes": 0,
             "workitems": 0,
             "rectification_requests": 0,
-            "saved_list_filters": 0,
             "shift_handover_notes": 0,
             "contended": 2,
         },
@@ -1397,7 +1392,6 @@ class TestShiftHandoverNoteRotation:
                 "episodes": 0,
                 "workitems": 0,
                 "rectification_requests": 0,
-                "saved_list_filters": 0,
                 "shift_handover_notes": 3,
                 "contended": 0,
             },

@@ -13,21 +13,19 @@
     </p>
 
     {% if clients %}
-        <div class="list-frame">
-        <div class="overflow-x-auto rounded-b-[9px]">
-        <table class="list-table">
-            <thead>
-                <tr>
-                    <th scope="col">{% trans "Pseudonym" %}</th>
-                    <th scope="col">{% trans "Gelöscht am" %}</th>
-                    <th scope="col">{% trans "Gelöscht von" %}</th>
-                    <th scope="col" class="text-right">{% trans "Aktion" %}</th>
+        <table class="w-full text-sm border border-subtle rounded-[10px] overflow-hidden">
+            <thead class="bg-canvas">
+                <tr class="text-left">
+                    <th class="px-3 py-2 text-[12px] font-bold uppercase tracking-wider text-ink-muted">{% trans "Pseudonym" %}</th>
+                    <th class="px-3 py-2 text-[12px] font-bold uppercase tracking-wider text-ink-muted">{% trans "Gelöscht am" %}</th>
+                    <th class="px-3 py-2 text-[12px] font-bold uppercase tracking-wider text-ink-muted">{% trans "Gelöscht von" %}</th>
+                    <th class="px-3 py-2 text-right text-[12px] font-bold uppercase tracking-wider text-ink-muted">{% trans "Aktion" %}</th>
                 </tr>
             </thead>
             <tbody>
                 {% for client in clients %}
-                <tr>
-                    <td data-label="{% trans 'Pseudonym' %}" class="font-medium text-ink">
+                <tr class="border-t border-subtle">
+                    <td class="px-3 py-2 font-medium">
                         {{ client.pseudonym }}
                         {% include "core/clients/partials/_history_status.html" with history_deferred=client.history_deferred %}
                         {% comment %}Refs #1876: ein Merge-Tombstone ist keine
@@ -44,9 +42,9 @@
                         </span>
                         {% endif %}
                     </td>
-                    <td data-label="{% trans 'Gelöscht am' %}">{{ client.deleted_at|date:"DATETIME_FORMAT" }}</td>
-                    <td data-label="{% trans 'Gelöscht von' %}">{% if client.deleted_by %}{{ client.deleted_by.display_name|default:client.deleted_by.username }}{% else %}–{% endif %}</td>
-                    <td class="sm:text-right sm:whitespace-nowrap">
+                    <td class="px-3 py-2">{{ client.deleted_at|date:"DATETIME_FORMAT" }}</td>
+                    <td class="px-3 py-2">{% if client.deleted_by %}{{ client.deleted_by.display_name|default:client.deleted_by.username }}{% else %}–{% endif %}</td>
+                    <td class="px-3 py-2 text-right whitespace-nowrap">
                         {% if client.merged_into_id %}
                         {% comment %}Kein „Wiederherstellen" fuer Tombstones —
                         der Service weist es ab (Restore ohne Rueckwanderung
@@ -87,8 +85,6 @@
                 {% endfor %}
             </tbody>
         </table>
-        </div>
-        </div>
     {% else %}
         <p class="text-sm text-ink-muted italic">{% trans "Papierkorb ist leer." %}</p>
     {% endif %}

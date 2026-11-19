@@ -53,36 +53,35 @@
     </div>
 </form>
 
-<section class="list-frame" data-testid="system-legal-hold-list">
+<section class="bg-surface border border-subtle rounded-[10px] overflow-hidden" data-testid="system-legal-hold-list">
     {% if page_obj.object_list %}
-    <div class="overflow-x-auto">
-    <table class="list-table">
-        <thead>
+    <table class="min-w-full divide-y divide-subtle">
+        <thead class="bg-canvas">
             <tr>
-                <th scope="col">{% trans "Einrichtung" %}</th>
-                <th scope="col">{% trans "Zieltyp" %}</th>
-                <th scope="col">{% trans "Ziel-ID" %}</th>
-                <th scope="col">{% trans "Gesetzt von" %}</th>
-                <th scope="col">{% trans "Begründung" %}</th>
-                <th scope="col">{% trans "Erstellt am" %}</th>
-                <th scope="col">{% trans "Status" %}</th>
-                <th scope="col">{% trans "Ablauf" %}</th>
+                <th class="px-4 py-3 text-left text-[12px] font-bold uppercase tracking-wider text-ink-muted">{% trans "Einrichtung" %}</th>
+                <th class="px-4 py-3 text-left text-[12px] font-bold uppercase tracking-wider text-ink-muted">{% trans "Zieltyp" %}</th>
+                <th class="px-4 py-3 text-left text-[12px] font-bold uppercase tracking-wider text-ink-muted">{% trans "Ziel-ID" %}</th>
+                <th class="px-4 py-3 text-left text-[12px] font-bold uppercase tracking-wider text-ink-muted">{% trans "Gesetzt von" %}</th>
+                <th class="px-4 py-3 text-left text-[12px] font-bold uppercase tracking-wider text-ink-muted">{% trans "Begründung" %}</th>
+                <th class="px-4 py-3 text-left text-[12px] font-bold uppercase tracking-wider text-ink-muted">{% trans "Erstellt am" %}</th>
+                <th class="px-4 py-3 text-left text-[12px] font-bold uppercase tracking-wider text-ink-muted">{% trans "Status" %}</th>
+                <th class="px-4 py-3 text-left text-[12px] font-bold uppercase tracking-wider text-ink-muted">{% trans "Ablauf" %}</th>
             </tr>
         </thead>
-        <tbody>
+        <tbody class="divide-y divide-subtle">
             {% for hold in page_obj %}
             <tr class="hover:bg-canvas" data-testid="system-legal-hold-row-{{ hold.pk }}">
-                <td data-label="{% trans 'Einrichtung' %}" class="font-medium text-ink">{{ hold.facility.name }}</td>
-                <td data-label="{% trans 'Zieltyp' %}">{{ hold.target_type }}</td>
-                <td data-label="{% trans 'Ziel-ID' %}" class="text-[12px] font-mono text-ink-muted">{{ hold.target_id }}</td>
-                <td data-label="{% trans 'Gesetzt von' %}">
+                <td class="px-4 py-2.5 text-sm font-medium text-ink">{{ hold.facility.name }}</td>
+                <td class="px-4 py-2.5 text-[13px] text-ink-soft">{{ hold.target_type }}</td>
+                <td class="px-4 py-2.5 text-[12px] font-mono text-ink-muted">{{ hold.target_id }}</td>
+                <td class="px-4 py-2.5 text-[13px] text-ink-soft">
                     {% if hold.created_by %}{{ hold.created_by }}{% else %}<span class="text-ink-muted">–</span>{% endif %}
                 </td>
-                <td data-label="{% trans 'Begründung' %}" class="max-w-md">
+                <td class="px-4 py-2.5 text-[13px] text-ink-soft max-w-md">
                     <span title="{{ hold.reason }}">{{ hold.reason|truncatechars:80 }}</span>
                 </td>
-                <td data-label="{% trans 'Erstellt am' %}" class="whitespace-nowrap">{{ hold.created_at|date:"DATETIME_FORMAT" }}</td>
-                <td data-label="{% trans 'Status' %}" class="whitespace-nowrap">
+                <td class="px-4 py-2.5 text-[13px] text-ink-soft whitespace-nowrap">{{ hold.created_at|date:"DATETIME_FORMAT" }}</td>
+                <td class="px-4 py-2.5 whitespace-nowrap">
                     {% if hold.dismissed_at %}
                         <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[12px] font-semibold bg-gray-100 text-gray-800">
                             {% trans "Aufgehoben" %}
@@ -95,7 +94,7 @@
                         </span>
                     {% endif %}
                 </td>
-                <td data-label="{% trans 'Ablauf' %}" class="whitespace-nowrap">
+                <td class="px-4 py-2.5 text-[13px] text-ink-soft whitespace-nowrap">
                     {% if hold.expires_at %}
                         {{ hold.expires_at|date:"DATE_FORMAT" }}
                     {% else %}
@@ -111,7 +110,7 @@
             {% endfor %}
         </tbody>
     </table>
-    </div>
+
     {% include "components/_pagination.html" with page=page_obj extra_params=pagination_params %}
     {% else %}
     {% include "components/_empty_state.html" with icon="check" message=_("Keine Legal Holds gefunden.") %}

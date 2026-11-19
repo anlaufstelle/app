@@ -23,12 +23,13 @@ rows by that state, not by their content:
   way (v0.80.0 to v0.95.0) and the anonymisation never runs twice.
 
 **Detection** checks the content: a row is damaged when it is in its done
-state and either ``data_json`` or ``search_text`` still carries values.
-The final word is a Python truth test after the database pre-filter.
+state and ``data_json`` still carries values. The database pre-filters on
+``data_json <> '{}'``; the final word is a Python truth test, so the filter is
+never narrower than the check.
 
 **Repair** writes exactly what the regular redaction writes into the one
 column the rotation touched, through the same ``save(update_fields=...)``:
-``data_json = {}`` together with ``search_text``, which the shared
+``data_json = {}``, for an event together with ``search_text``, which the
 ``pre_save`` signal computes from the empty payload. ``deleted_at`` and
 ``anonymized_at`` stay as they are — they date the first erasure — and so does
 ``updated_at``. Each step follows the lock discipline of the redaction path it
@@ -132,16 +133,14 @@ def _damaged_pks(queryset, batch_size):
     ``pk > last`` skips repaired and deferred rows alike, so no page is read
     twice.
     """
-    queryset = (
-        queryset.exclude(data_json={}, search_text="").order_by("pk").values_list("pk", "data_json", "search_text")
-    )
+    queryset = queryset.exclude(data_json={}).order_by("pk").values_list("pk", "data_json")
     last_pk = None
     while True:
         page = queryset if last_pk is None else queryset.filter(pk__gt=last_pk)
         rows = list(page[:batch_size])
         if not rows:
             return
-        yield [pk for pk, data, search_text in rows if data or search_text]
+        yield [pk for pk, data in rows if data]
         last_pk = rows[-1][0]
 
 
@@ -159,9 +158,7 @@ def _with_deadlock_retry(step: Callable, *args):
 
 def _still_damaged(queryset):
     """Re-read under the step's locks: the rows that are still done and still carry values."""
-    return [
-        row for row in queryset.exclude(data_json={}, search_text="").order_by("pk") if row.data_json or row.search_text
-    ]
+    return [row for row in queryset.exclude(data_json={}).order_by("pk") if row.data_json]
 
 
 def _empty_payload(row, *update_fields: str) -> None:

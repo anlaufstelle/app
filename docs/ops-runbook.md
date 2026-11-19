@@ -235,13 +235,6 @@ Invarianten, die fuer **jeden** Stack gelten:
 
 ---
 
-
-### 1.5 Öffentliche Demo-Messung
-
-Die reguläre `.env.demo` kann neben `UMAMI_WEBSITE_ID` eine separate `UMAMI_PUBLIC_WEBSITE_ID` setzen. Die öffentliche ID misst nur die anonyme Auswahl und den bestätigten Demo-Einstieg. Für die App gilt die gesonderte Einwilligung. Den aktuellen Rechtstext aus `dev-ops/deploy/demo/templates/core/legal/privacy.html` mit der regulären Demo-Konfiguration übernehmen.
-
-Wenn das befristete Overlay aus #2939 aktiv war, beim regulären Update die weiter verwendete öffentliche ID in `.env.demo` übernehmen. Danach per Compose prüfen, dass weder `hotfix-2939` noch `hotfix-2939-r2` gemountet ist. Öffentliche Auswahl, Rechtstexte, beide Abschaltmöglichkeiten und den angemeldeten Einwilligungsdialog prüfen. Erst danach die temporären Verzeichnisse entfernen.
-
 ## 2. Rollback-Prozedur
 
 ### 2.1 Image zuruecksetzen (ohne DB-Rollback)
@@ -873,14 +866,6 @@ docker compose -f docker-compose.prod.yml run --rm maintenance \
 ```
 
 ---
-
-### 3.6 Listenindizes und persönliche Ansichten
-
-`rebuild_search_text` prüft die abgeleiteten Indizes von **Personen, Fällen und Ereignissen**. Der bestehende [Wartungsablauf im Admin-Guide](admin-guide.md#schutzanzeige-und-stufenwechsel) beschreibt `--dry-run` und `--facility <UUID>`. Im Produktivstack über den `maintenance`-Service mit RLS-Bypass ausführen; ein leerer Lauf unter der App-Rolle ist kein Nachweis. Unterstützte Schreib- und Konfigurationspfade halten die Indizes aktuell. Entfernte, anonymisierte oder gelöschte Inhalte bleiben nicht als Suchtext zurück. Der Wiederaufbau verändert keine fachlichen Werte, Zeitstempel oder Historie. Die vorhandenen GIN-Trigramm-Indizes an Personen und Fällen bereiten den Zugriff technisch vor; sie ändern den aktiven Suchraum aus ADR-043 nicht.
-
-Persönliche Filter (`SavedListFilter`) speichern Namen und versionierte Definitionen verschlüsselt; persönliche Spalten (`PersonalListColumns`) speichern ausschließlich Quellen-/Feldkennungen und Reihenfolge. Beide sind an Konto, Einrichtung und Listenart gebunden, mit Facility-Scoping und RLS; Konto- oder Einrichtungslöschung entfernt sie mit. `reencrypt_fields` rotiert auch Namen und Definitionen der gespeicherten Filter und meldet dafür einen eigenen Zähler. Sie gehören daher zur bestehenden Schlüssel- und Backup-Prüfung in § 9.5. Filterwerte, Namen und ausgewählte fachliche Zellwerte gehören weder in Zugriffslogs noch in technische Audit-Details; Query-Strings weiterhin redigieren.
-
-Nach einer Rollen-/Katalogänderung ist eine nicht mehr ausführbare gespeicherte Definition erwartetes Verhalten: erst in **Verwalten** die weiterhin sichtbaren Bedingungen prüfen und ausdrücklich anpassen. Nicht durch automatisches Entfernen von Bedingungen oder Ändern der Eigentümerschaft „reparieren“. Spalten zeigen nicht mehr zugängliche Angaben neutral als **Nicht verfügbar**. Änderungen aus einem anderen Browserfenster werden über Versionskonflikte sichtbar, nicht still überschrieben.
 
 ## 4. Log-Analyse
 

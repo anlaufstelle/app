@@ -35,7 +35,6 @@ from django.urls import reverse
 from django.utils.functional import Promise
 
 from core import nav
-from core.views.help import help_slug_for
 
 register = template.Library()
 
@@ -93,12 +92,6 @@ def _current_url_name(context) -> str:
     """``url_name`` der aktuellen Route (leer, wenn kein Request/Match vorliegt)."""
     match = getattr(context.get("request"), "resolver_match", None)
     return getattr(match, "url_name", "") or ""
-
-
-@register.simple_tag(takes_context=True)
-def context_help_url(context) -> str:
-    slug = help_slug_for(_current_url_name(context))
-    return reverse("core:help_page", kwargs={"slug": slug}) if slug else reverse("core:help_overview")
 
 
 def _user(context):
@@ -162,7 +155,7 @@ def _rendered(items, context, *, mobile: bool = False, carry: str = "") -> list[
         RenderedItem(
             key=item.key,
             label=item.label,
-            href=context_help_url(context) if item.key == nav.HILFE.key else _href(item, carry),
+            href=_href(item, carry),
             testid=item.mobile_testid if mobile else item.testid,
             is_active=item.key in active,
             icon=item.icon,

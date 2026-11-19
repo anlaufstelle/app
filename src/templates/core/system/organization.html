@@ -27,37 +27,35 @@
     </dl>
 </section>
 
-<section class="list-frame">
-    <h2 class="text-[15px] font-semibold text-ink px-4 py-3 border-b border-subtle-soft">{% trans "Einrichtungen" %}</h2>
+<section class="bg-surface border border-subtle rounded-[10px] overflow-hidden">
+    <h2 class="text-[15px] font-semibold text-ink px-4 py-3 border-b border-subtle">{% trans "Einrichtungen" %}</h2>
     {% if facilities %}
-    <div class="overflow-x-auto rounded-b-[9px]">
-    <table class="list-table">
-        <thead>
+    <table class="min-w-full divide-y divide-subtle">
+        <thead class="bg-canvas">
             <tr>
-                <th scope="col" class="rounded-none">{% trans "Name" %}</th>
-                <th scope="col">{% trans "Beschreibung" %}</th>
-                <th scope="col">{% trans "Aktiv" %}</th>
-                <th scope="col" class="rounded-none">{% trans "Erstellt am" %}</th>
+                <th class="px-4 py-2 text-left text-[12px] font-bold uppercase tracking-wider text-ink-muted">{% trans "Name" %}</th>
+                <th class="px-4 py-2 text-left text-[12px] font-bold uppercase tracking-wider text-ink-muted">{% trans "Beschreibung" %}</th>
+                <th class="px-4 py-2 text-left text-[12px] font-bold uppercase tracking-wider text-ink-muted">{% trans "Aktiv" %}</th>
+                <th class="px-4 py-2 text-left text-[12px] font-bold uppercase tracking-wider text-ink-muted">{% trans "Erstellt am" %}</th>
             </tr>
         </thead>
-        <tbody>
+        <tbody class="divide-y divide-subtle">
             {% for facility in facilities %}
             <tr class="hover:bg-canvas">
-                <td data-label="{% trans 'Name' %}" class="font-medium text-ink">{{ facility.name }}</td>
-                <td data-label="{% trans 'Beschreibung' %}">{{ facility.description|default:"–" }}</td>
-                <td data-label="{% trans 'Aktiv' %}">
+                <td class="px-4 py-2.5 text-sm font-medium text-ink">{{ facility.name }}</td>
+                <td class="px-4 py-2.5 text-sm text-ink-soft">{{ facility.description|default:"–" }}</td>
+                <td class="px-4 py-2.5 text-sm text-ink-soft">
                     {% if facility.is_active %}
                     <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[12px] font-semibold bg-green-100 text-green-800">{% trans "Aktiv" %}</span>
                     {% else %}
                     <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[12px] font-semibold bg-gray-100 text-gray-800">{% trans "Inaktiv" %}</span>
                     {% endif %}
                 </td>
-                <td data-label="{% trans 'Erstellt am' %}">{{ facility.created_at|date:"DATETIME_FORMAT" }}</td>
+                <td class="px-4 py-2.5 text-sm text-ink-soft">{{ facility.created_at|date:"DATETIME_FORMAT" }}</td>
             </tr>
             {% endfor %}
         </tbody>
     </table>
-    </div>
     {% else %}
     {% include "components/_empty_state.html" with icon="users" message=_("Keine Einrichtungen vorhanden.") %}
     {% endif %}

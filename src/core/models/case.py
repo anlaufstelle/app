@@ -3,7 +3,6 @@
 import uuid
 
 from django.conf import settings
-from django.contrib.postgres.indexes import GinIndex
 from django.db import models
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
@@ -63,7 +62,6 @@ class Case(DynamicDataEncryptionMixin, SoftDeletableModel):
         verbose_name=_("Dokumentationstyp"),
     )
     data_json = models.JSONField(default=dict, blank=True, verbose_name=_("Daten (JSON)"))
-    search_text = models.TextField(default="", blank=True, verbose_name=_("Suchindex"))
     created_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.SET_NULL,
@@ -117,7 +115,6 @@ class Case(DynamicDataEncryptionMixin, SoftDeletableModel):
         # CaseListView filtert facility + optional status, sortiert -created_at.
         # Refs #638.
         indexes = [
-            GinIndex(name="case_search_text_trgm_idx", fields=["search_text"], opclasses=["gin_trgm_ops"]),
             models.Index(fields=["facility", "status", "-created_at"], name="case_facility_status_ca_idx"),
         ]
 
@@ -126,10 +123,7 @@ class Case(DynamicDataEncryptionMixin, SoftDeletableModel):
 
     def save(self, *args, **kwargs):
         from core.services.dynamic_protection import dynamic_data_write
-        from core.services.search_index import SEARCH_SOURCE_FIELDS
 
-        if kwargs.get("update_fields") is not None and SEARCH_SOURCE_FIELDS.intersection(kwargs["update_fields"]):
-            kwargs["update_fields"] = {*kwargs["update_fields"], "search_text"}
         with dynamic_data_write(self, kwargs.get("update_fields")):
             if kwargs.get("update_fields") is None or "data_json" in kwargs["update_fields"]:
                 self._encrypt_sensitive_fields()

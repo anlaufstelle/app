@@ -32,32 +32,29 @@ Vorschau eines Reporting-Backends. Rendert das Ergebnis von
 </div>
 
 {# Vorschau #}
-<div class="mb-2 list-frame">
-<div class="overflow-x-auto rounded-b-[9px]">
-    <table class="list-table">
-        <thead>
+<div class="mb-2 bg-surface rounded-[10px] border border-subtle overflow-hidden">
+    <table class="min-w-full divide-y divide-subtle">
+        <thead class="bg-canvas">
             <tr>
                 {% for spec in field_specs %}
-                <th scope="col">{{ spec.label }}</th>
+                <th class="px-4 py-2.5 text-left text-[12px] font-bold uppercase tracking-wider text-ink-muted">{{ spec.label }}</th>
                 {% endfor %}
             </tr>
         </thead>
-        <tbody>
+        <tbody class="divide-y divide-subtle">
             {% for row in preview_rows %}
             <tr>
-                {# data-label: the header label at the cell's position (the template language has no zip). #}
                 {% for cell in row %}
-                <td data-label="{% for spec in field_specs %}{% if forloop.counter == forloop.parentloop.counter %}{{ spec.label }}{% endif %}{% endfor %}" class="text-ink">{% if cell is None %}—{% else %}{{ cell }}{% endif %}</td>
+                <td class="px-4 py-2.5 text-[13px] text-ink">{% if cell is None %}—{% else %}{{ cell }}{% endif %}</td>
                 {% endfor %}
             </tr>
             {% empty %}
             <tr>
-                <td class="text-ink-muted" colspan="{{ field_specs|length }}">{% trans "Keine Daten im gewählten Zeitraum." %}</td>
+                <td class="px-4 py-2.5 text-[13px] text-ink-muted" colspan="{{ field_specs|length }}">{% trans "Keine Daten im gewählten Zeitraum." %}</td>
             </tr>
             {% endfor %}
         </tbody>
     </table>
-</div>
 </div>
 
 {% if result.mode == "rows" %}

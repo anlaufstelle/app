@@ -10,44 +10,11 @@ import re
 import pytest
 from playwright.sync_api import expect
 
-from ._helpers import django_shell
-
 pytestmark = pytest.mark.e2e
 
 
 class TestWorkItemInboxFilters:
     """WorkItem-Inbox-Filter aktualisieren die Liste per HTMX."""
-
-    def test_mobile_filter_disclosure_restores_and_summarizes_selection(self, staff_page, base_url):
-        page = staff_page
-        page.set_viewport_size({"width": 390, "height": 844})
-        page.goto(f"{base_url}/workitems/?priority=urgent", wait_until="domcontentloaded")
-
-        toggle = page.get_by_test_id("workitem-filter-toggle")
-        expect(toggle).to_have_attribute("aria-expanded", "false")
-        expect(toggle).to_contain_text("Dringend")
-        expect(page.locator("#filter-priority")).to_be_hidden()
-        assert toggle.evaluate("el => el.offsetHeight + parseFloat(getComputedStyle(el).marginBottom)") <= 56
-
-        toggle.press("Space")
-        expect(toggle).to_be_focused()
-        expect(toggle).to_have_attribute("aria-expanded", "true")
-        page.locator("#filter-priority").select_option("important")
-        expect(page).to_have_url(re.compile(r"[?&]priority=important"))
-        expect(toggle).to_contain_text("Wichtig")
-        expect(toggle).to_have_attribute("aria-expanded", "true")
-
-        toggle.press("Enter")
-        expect(toggle).to_be_focused()
-        expect(page.locator("#filter-priority")).to_be_hidden()
-
-        page.goto(f"{base_url}/workitems/", wait_until="domcontentloaded")
-        expect(toggle).to_contain_text("Wichtig")
-        expect(toggle).to_have_attribute("aria-expanded", "false")
-
-        page.set_viewport_size({"width": 1280, "height": 900})
-        expect(toggle).to_be_hidden()
-        expect(page.locator("#filter-priority")).to_be_visible()
 
     def _create_workitem(self, page, base_url, title, item_type="Aufgabe", priority="Normal", assignee_label=None):
         """WorkItem über das Formular erstellen.
@@ -204,25 +171,6 @@ class TestWorkItemInboxFilters:
         assert select.input_value() == "mine_team"
 
 
-@pytest.fixture
-def assignee_without_workitems(e2e_env):
-    assignee_id = django_shell(
-        e2e_env,
-        """
-from uuid import uuid4
-from core.models import User
-
-facility = User.objects.get(username="admin").facility
-assignee = User.objects.create_user(username=f"e2e-reset-{uuid4().hex}", facility=facility, role=User.Role.STAFF)
-print(assignee.pk)
-""",
-    )[-1]
-    try:
-        yield assignee_id
-    finally:
-        django_shell(e2e_env, f"from core.models import User; User.objects.filter(pk={assignee_id!r}).delete()")
-
-
 class TestInboxFilterUrlPersistence:
     """Refs #1611: Der aktive Filter landet in der URL und wird ohne Flash restauriert.
 
@@ -280,16 +228,16 @@ class TestInboxFilterUrlPersistence:
         expect(page.locator("#inbox-content").locator("text=E2E-URL-Hinweis")).to_have_count(0)
         assert page.locator("text=E2E-URL-Aufgabe").count() > 0
 
-    def test_reset_link_clears_persisted_filters(self, authenticated_page, base_url, assignee_without_workitems):
+    def test_reset_link_clears_persisted_filters(self, authenticated_page, base_url):
         """ "Filter zurücksetzen" löscht den persistierten State dauerhaft."""
         page = authenticated_page
         self._create_workitem(page, base_url, "E2E-Reset-Aufgabe", item_type="Aufgabe", priority="Normal")
 
         page.goto(f"{base_url}/workitems/")
         page.wait_for_load_state("domcontentloaded")
-        # Eine eigene Zuweisung ohne Aufgaben bleibt auch nach anderen Tests leer.
-        page.select_option("#filter-assigned-to", value=assignee_without_workitems)
-        expect(page).to_have_url(re.compile(rf"[?&]assigned_to={assignee_without_workitems}\b"))
+        # Auf eine Priorität ohne Treffer filtern -> filterbewusster Empty-State.
+        page.select_option("#filter-priority", value="urgent")
+        page.wait_for_load_state("domcontentloaded")
 
         reset = page.locator("#inbox-content [data-filter-reset]").first
         expect(reset).to_be_visible()
@@ -369,8 +317,11 @@ class TestFilterPersistenceExcludesQ:
         page.goto(f"{base_url}/clients/")
         page.wait_for_load_state("domcontentloaded")
 
-        # The single global header search is outside the persisted list filters.
-        q_input = page.locator("[data-testid='global-search-input']")
+        # Suchbegriff eintippen — Filter-Persistence speichert nach 300ms.
+        # Es gibt mehrere ``name="q"``-Inputs auf der Seite (Global-Search,
+        # Mobile-Search, Klientel-Filter). Wir wollen explizit den
+        # Klientel-Filter im ``data-filter-persist``-Container.
+        q_input = page.locator("[data-filter-persist] input[name='q']")
         expect(q_input).to_be_visible(timeout=10000)
         q_input.fill("Stern")
         # Etwas warten, damit die debounced saveFilters()-Logik durchlaeuft.

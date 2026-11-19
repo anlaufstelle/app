@@ -50,24 +50,23 @@ def get_pending_event_deletion_request(event):
 def create_or_get_event_deletion_request(event, user, reason):
     """Create an event deletion request or return the pending request and a created flag.
 
-    Refs #2015, #2923: ``get_or_create`` retries the pending-request lookup
-    after a concurrent insert hits its unique constraint. Individual and bulk
-    callers receive the same request; only its creator writes the audit.
-
+    Refs #2015/#932: a pending request is returned without another audit
+    entry. The view uses the flag to distinguish a retry from a new request.
     """
     # The facility of the requesting person comes first — before the lookup of
     # a running request and before anything is written (fail-closed without a
     # facility). The same check guards the event services.
     _assert_actor_in_facility(user, event.facility_id)
-    dr, created = DeletionRequest.objects.get_or_create(
+    existing = get_pending_event_deletion_request(event)
+    if existing is not None:
+        return existing, False
+    dr = DeletionRequest.objects.create(
         facility=event.facility,
         target_type="Event",
         target_id=event.pk,
-        status=DeletionRequest.Status.PENDING,
-        defaults={"reason": reason, "requested_by": user},
+        reason=reason,
+        requested_by=user,
     )
-    if not created:
-        return dr, False
     audit_event(
         action=AuditLog.Action.DELETION_REQUESTED,
         user=user,

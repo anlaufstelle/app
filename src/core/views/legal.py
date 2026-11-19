@@ -209,7 +209,6 @@ class ConfigurableLegalView(TemplateView):
     setting_name = None
     page_title = None
     operator_template_name = "core/legal/operator_text.html"
-    suppress_demo_analytics = True
 
     def dispatch(self, request, *args, **kwargs):
         self.operator_content = None

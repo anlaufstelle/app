@@ -30,9 +30,6 @@ is always shown and has no close button. Without script the close button is a fo
             </button>
             {% endif %}
         </div>
-        {% if can_filter_active_bans %}
-        <a href="{% url 'core:event_list' %}?active_bans=1" class="inline-flex min-h-[44px] items-center text-sm text-accent hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{% translate "Gültige Hausverbote in der Kontakte-Liste anzeigen" %}</a>
-        {% endif %}
     </div>
     {% endif %}
 </div>

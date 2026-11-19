@@ -244,15 +244,13 @@
                     if (cached.client) {
                         const fields = cached.client.data_fields || {};
                         const metadata = new Map((cached.client.field_metadata || []).map((field) => [field.slug, field]));
-                        const hidden = new Set(cached.client.hidden_read_slugs || []);
-                        const readSlugs = Object.keys(fields).filter((slug) => !hidden.has(slug) && metadata.get(slug)?.show_in_read_views !== false);
                         cached.client = Object.assign({}, cached.client, {
-                            data_fields_pairs: readSlugs.map((slug) => ({
+                            data_fields_pairs: Object.keys(fields).map((slug) => ({
                                 slug: slug,
                                 label: metadata.get(slug)?.name || slug,
                                 value_fmt: this.formatFieldValue(fields[slug], metadata.get(slug)?.options, metadata.get(slug)?.field_type),
                             })),
-                            has_data_fields: readSlugs.length > 0,
+                            has_data_fields: Object.keys(fields).length > 0,
                         });
                     }
                     // Vorab-Formatierung fuer CSP-konforme Templates (Refs #693).
@@ -275,16 +273,14 @@
                             // Other dead entries stay read-only.
                             const isRejectedEdit = isDead && ev.deadReason === "invalid" && ev.was_new !== true;
                             const mayEdit = isDead ? isRejectedEdit && ev.can_edit === true : ev.can_edit || isUnsynced;
-                            const hidden = new Set(ev.hidden_read_slugs || []);
-                            const readSlugs = Object.keys(fields).filter((slug) => !hidden.has(slug) && metadata.get(slug)?.show_in_read_views !== false);
                             return Object.assign({}, ev, {
                                 occurred_at_fmt: this.formatTs(ev.occurred_at),
-                                data_fields_pairs: readSlugs.map((slug) => ({
+                                data_fields_pairs: Object.keys(fields).map((slug) => ({
                                     slug: slug,
                                     label: metadata.get(slug)?.name || slug,
                                     value_fmt: this.formatFieldValue(fields[slug], metadata.get(slug)?.options, metadata.get(slug)?.field_type),
                                 })),
-                                has_data_fields: readSlugs.length > 0,
+                                has_data_fields: Object.keys(fields).length > 0,
                                 is_unsynced: isUnsynced,
                                 is_conflict: isConflict,
                                 is_dead: isDead,

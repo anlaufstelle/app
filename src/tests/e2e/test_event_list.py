@@ -148,34 +148,28 @@ def query_of(url):
     return parse_qs(urlsplit(url).query)
 
 
-def filter_panel(page, entity="event"):
-    """The shared list filter panel: desktop popover or mobile bottom sheet."""
-    return page.locator(f"#{entity}-filters details[data-filter-panel]")
+def filter_panel(page):
+    """The filter panel (popover on desktop, bottom sheet on mobile) of the contacts list."""
+    return page.locator("#event-filters details[data-filter-panel]")
 
 
-def open_filter_panel(page, entity="event"):
+def open_filter_panel(page):
     """Open the filter panel through its toggle if it is closed; the fields live inside it."""
-    panel = filter_panel(page, entity)
+    panel = filter_panel(page)
     if panel.get_attribute("open") is None:
-        page.locator(f"#{entity}-filters [data-filter-panel-toggle]").click()
+        page.locator("#event-filters [data-filter-panel-toggle]").click()
     expect(panel).to_have_attribute("open", "")
 
 
-def filter_by(page, action, *, entity="event", expected=None):
-    """Wait for an automatic filter response and, when supplied, its intended URL state."""
-
-    def matches(url):
-        return urlsplit(url).path == f"/{entity}s/" and (
-            expected is None or all(query_of(url).get(name, []) == values for name, values in expected.items())
-        )
-
+def filter_by(page, action):
+    """Run ``action`` (a change in the panel) and wait for the HTMX partial it triggers on its own."""
     with page.expect_response(
-        lambda response: matches(response.url) and response.request.resource_type in ("xhr", "fetch")
+        lambda response: (
+            urlsplit(response.url).path == "/events/" and response.request.resource_type in ("xhr", "fetch")
+        )
     ) as info:
         action()
     assert info.value.status == 200
-    if expected is not None:
-        page.wait_for_url(matches)
 
 
 def open_list(page, base_url, query=""):
@@ -238,27 +232,19 @@ class TestFilterRun:
         assert focus_losses(page) == [], "the filter run took the focus off the field while the form was re-sent"
         expect(page.locator("#event-filters [data-filter-panel-toggle]")).to_contain_text("Filter (1)")
 
-        filter_by(
-            page,
-            lambda: page.select_option("#event-doc_type", dataset["type_b"]),
-            expected={"doc_type": [dataset["type_b"]]},
-        )
+        filter_by(page, lambda: page.select_option("#event-doc_type", dataset["type_b"]))
         expect(rows(page)).to_have_count(3)
         assert query_of(page.url)["doc_type"] == [dataset["type_b"]]
 
         # Type "Alle" again and filter by the creator: the elevated contact joins.
-        filter_by(page, lambda: page.select_option("#event-doc_type", ""), expected={"doc_type": []})
-        filter_by(
-            page,
-            lambda: page.select_option("#event-created_by", str(dataset["emma"])),
-            expected={"created_by": [str(dataset["emma"])]},
-        )
+        filter_by(page, lambda: page.select_option("#event-doc_type", ""))
+        filter_by(page, lambda: page.select_option("#event-created_by", str(dataset["emma"])))
         expect(rows(page)).to_have_count(4)
         assert query_of(page.url)["created_by"] == [str(dataset["emma"])]
 
         # "Nur meine" for the signed-in staff user: all 27 own, visible contacts.
-        filter_by(page, lambda: page.select_option("#event-created_by", ""), expected={"created_by": []})
-        filter_by(page, lambda: page.check("#event-mine"), expected={"mine": ["1"]})
+        filter_by(page, lambda: page.select_option("#event-created_by", ""))
+        filter_by(page, lambda: page.check("#event-mine"))
         expect(rows(page)).to_have_count(PAGE_SIZE)
         expect_total(page, PAGE_SIZE, 27)
         assert query_of(page.url)["mine"] == ["1"]
@@ -290,16 +276,8 @@ class TestSharedUrlAndHistory:
         page = staff_page
         open_list(page, base_url, RANGE)
         open_filter_panel(page)
-        filter_by(
-            page,
-            lambda: page.select_option("#event-doc_type", dataset["type_b"]),
-            expected={"doc_type": [dataset["type_b"]]},
-        )
-        filter_by(
-            page,
-            lambda: page.select_option("#event-created_by", str(dataset["emma"])),
-            expected={"created_by": [str(dataset["emma"])]},
-        )
+        filter_by(page, lambda: page.select_option("#event-doc_type", dataset["type_b"]))
+        filter_by(page, lambda: page.select_option("#event-created_by", str(dataset["emma"])))
         expect(rows(page)).to_have_count(3)
         shared_url = page.url
         expected_rows = hrefs(page)
@@ -312,7 +290,7 @@ class TestSharedUrlAndHistory:
             expect(rows(other)).to_have_count(3)
             assert hrefs(other) == expected_rows
             for key in ("period", "doc_type", "created_by"):
-                expect(other.locator(f"#event-table [data-filter-chip='{key}']")).to_be_visible()
+                expect(other.locator(f"#event-filters [data-filter-chip='{key}']")).to_be_visible()
             open_filter_panel(other)
             expect_date_value(other, "#event-date_from", "2019-03-01")
             expect_date_value(other, "#event-date_to", "2019-03-31")
@@ -327,18 +305,10 @@ class TestSharedUrlAndHistory:
         expect_total(page, PAGE_SIZE, STAFF_TOTAL)
         open_filter_panel(page)
 
-        filter_by(
-            page,
-            lambda: page.select_option("#event-doc_type", dataset["type_b"]),
-            expected={"doc_type": [dataset["type_b"]]},
-        )
+        filter_by(page, lambda: page.select_option("#event-doc_type", dataset["type_b"]))
         expect(rows(page)).to_have_count(3)
 
-        filter_by(
-            page,
-            lambda: page.select_option("#event-doc_type", dataset["type_a"]),
-            expected={"doc_type": [dataset["type_a"]]},
-        )
+        filter_by(page, lambda: page.select_option("#event-doc_type", dataset["type_a"]))
         expect_total(page, PAGE_SIZE, 28)
         assert query_of(page.url)["doc_type"] == [dataset["type_a"]]
 
@@ -360,11 +330,7 @@ class TestSharedUrlAndHistory:
         page = staff_page
         open_list(page, base_url, RANGE)
         open_filter_panel(page)
-        filter_by(
-            page,
-            lambda: page.select_option("#event-doc_type", dataset["type_b"]),
-            expected={"doc_type": [dataset["type_b"]]},
-        )
+        filter_by(page, lambda: page.select_option("#event-doc_type", dataset["type_b"]))
         expect(rows(page)).to_have_count(3)
 
         # Without a snapshot HTMX fetches the URL and swaps the response into the body.
@@ -426,7 +392,7 @@ class TestZeitstromLink:
         page.wait_for_load_state("domcontentloaded")
         expect(page).to_have_url(re.compile(r"/events/\?"))
         expect(rows(page)).to_have_count(3)
-        expect(page.locator("#event-table [data-filter-chip='period']")).to_be_visible()
+        expect(page.locator("#event-filters [data-filter-chip='period']")).to_be_visible()
         open_filter_panel(page)
         expect_date_value(page, "#event-date_from", "2019-03-05")
         expect(page.locator("#event-doc_type")).to_have_value(dataset["type_b"])
@@ -443,7 +409,7 @@ class TestWithoutJavaScript:
             fill_date(page, "#event-date_from", "2019-03-01", native=True)
             fill_date(page, "#event-date_to", "2019-03-31", native=True)
             page.select_option("#event-doc_type", dataset["type_b"])
-            submit = page.locator("#event-submit")
+            submit = page.locator("#event-filters button[type='submit']")
             expect(submit).to_be_visible()
             submit.click()
             page.wait_for_load_state("domcontentloaded")

@@ -24,7 +24,6 @@ from core.constants import RATELIMIT_MUTATION
 from core.forms.events import DynamicEventDataForm, EventMetaForm
 from core.forms.tally import TallyNumberDataForm
 from core.models import Client, DocumentType, Event
-from core.retention.legal_holds import event_has_active_hold
 from core.services.attachments import (
     quota_backstop_audit_boundary,
     stage_uploads,
@@ -1195,7 +1194,6 @@ class EventDetailView(AssistantOrAboveRequiredMixin, View):
             select_related=("document_type", "client", "created_by", "case"),
         )
         context = build_event_detail_context(event, request.user)
-        context["active_legal_hold"] = event_has_active_hold(event, client_id=event.client_id, case_id=event.case_id)
         return render(request, "core/events/detail.html", context)
 
 

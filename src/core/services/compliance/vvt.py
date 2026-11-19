@@ -112,16 +112,14 @@ PROCESSING_ACTIVITIES = [
             # — eine unzutreffende Angabe nach Art. 30 Abs. 1 lit. g DSGVO.
             # Protokolliert wird jede Aenderung, von Lesezugriffen aber nur
             # ``VIEW_QUALIFIED`` (``views/clients.py``), ``EXPORT``,
-            # ``DOWNLOAD``, ``OFFLINE_*_READ``, ``LIST_FIELD_FILTER``, ``LIST_COLUMN_READ``
-            # und ``SYSTEM_VIEW``. Sonstige Listen-,
+            # ``DOWNLOAD``, ``OFFLINE_*_READ`` und ``SYSTEM_VIEW``. Listen-,
             # Detail- und Suchaufrufe erzeugen keinen Eintrag; dass die
             # Volltextsuche bewusst unprotokolliert bleibt, entscheidet
             # ADR-043.
             _(
                 "AuditLog auf jede Änderung; von Lesezugriffen nur die "
                 "Personen-Detailseite der Stufe „Mit Zusatzangaben“, Auskunft "
-                "und Export, Datei-Download, Offline-Mitnahme, Feldfilter in Personen- und Fallliste, "
-                "Ausgabe gewählter dynamischer Personen-/Fallspalten sowie "
+                "und Export, Datei-Download, Offline-Mitnahme sowie "
                 "facility-übergreifende Zugriffe — sonstige Listen-, Detail- "
                 "und Suchaufrufe werden nicht protokolliert (ADR-043)"
             ),

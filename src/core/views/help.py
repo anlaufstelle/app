@@ -59,8 +59,8 @@ HELP_PAGES = {
                     heading=_("Kontakte-Liste"),
                     paragraphs=(
                         _(
-                            "„Ereignisse“ steht direkt unter „Zeitstrom“ in der Seitenleiste, mobil unter "
-                            "„Mehr → Ereignisse“. Die Kontaktzahl in der Kennzahlenzeile übernimmt Tag, "
+                            "„Kontakte“ steht direkt unter „Zeitstrom“ in der Seitenleiste, mobil unter "
+                            "„Mehr → Kontakte“. Die Kontaktzahl in der Kennzahlenzeile übernimmt Tag, "
                             "Dokumentationstyp und Schicht und öffnet die Liste ohne Strichlisten-Einträge."
                         ),
                         _(
@@ -302,10 +302,6 @@ HELP_PAGES = {
         ),
     )
 }
-
-
-def help_slug_for(url_name: str) -> str | None:
-    return next((page.slug for page in HELP_PAGES.values() if url_name in nav.item(page.nav_key).family), None)
 
 
 class HelpPageView(LoginRequiredMixin, TemplateView):

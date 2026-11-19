@@ -48,7 +48,6 @@ TRANSLATED_FILES = [
     "docs/en/adr/022-offline-snapshot-keys.md",
     "docs/en/adr/025-csp-unsafe-eval-admin.md",
     "docs/en/adr/030-offline-sync-orchestration-replay-contract.md",
-    "docs/en/adr/052-strukturierte-feldfilter.md",
     "docs/en/disaster-recovery.md",
     "docs/en/dsfa.md",
     "docs/en/facility-export-schema.md",

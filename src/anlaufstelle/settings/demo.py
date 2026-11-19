@@ -14,7 +14,6 @@ Verwendung:
 """
 
 import copy
-import os
 
 from core.demo import DEMO_PASSWORD  # noqa: F401
 
@@ -29,7 +28,7 @@ SILENCED_SYSTEM_CHECKS = ["mail.E001"]
 # Schalter fuer Demo-Banner, Login-Zugangsdaten-Panel und Demo-Guard.
 DEMO_MODE = True
 
-# --- Umami Web-Analytics inkl. Recorder/Heatmap (Refs #1604, #1701, #2940) ---
+# --- Umami Web-Analytics inkl. Recorder/Heatmap (Refs #1604, #1701) ---
 # Website-ID (eigene der Demo, nicht die devlive-ID) und Skript-URLs kommen per
 # Vererbung aus devlive und dort aus der Deploy-Env (.env.demo auf dem Host) —
 # keine instanzspezifischen Werte im Release-Quelltext (Refs #1701).
@@ -37,9 +36,6 @@ DEMO_MODE = True
 # wird erst nach expliziter Zustimmung client-seitig injiziert
 # (umami-consent.js / partials/_umami_consent.html).
 UMAMI_REQUIRE_CONSENT = True
-UMAMI_PUBLIC_WEBSITE_ID = os.environ.get("UMAMI_PUBLIC_WEBSITE_ID") or None
-if UMAMI_PUBLIC_WEBSITE_ID:
-    UMAMI_SCRIPT_SRC = os.environ.get("UMAMI_SCRIPT_SRC", "")
 
 # Rechtstexte der Demo: eigene Seiten der Demo-Instanz (Refs #1641). Die Demo
 # verarbeitet mehr als die Marketing-Webseite (Umami-Opt-in inkl. Recording,
@@ -53,8 +49,8 @@ DEMO_LEGAL_PRIVACY_URL = "/datenschutzerklaerung/"
 # CSP zurueck auf STRIKT (frische Deep-Copy aus base): devlive gibt den
 # Umami-Host GLOBAL frei — auf der oeffentlichen Demo mit Art-9-Offline-Daten
 # (window.offlineStore, ADR-022 § (c)) darf die Lockerung NICHT global gelten.
-# DemoUmamiCSPRelaxMiddleware erlaubt die konfigurierten Origins nur in
-# geeigneten Demo-HTML-Seiten.
+# Sie ist statt dessen eng gescoped (DEMO_MODE + Post-Login) in
+# DemoUmamiCSPRelaxMiddleware; die Login-/Anon-Seite bleibt strikt.
 CONTENT_SECURITY_POLICY = copy.deepcopy(_base.CONTENT_SECURITY_POLICY)
 
 # devlive erbt von prod -> MFA_ENFORCE_PRIVILEGED_ROLES=True. Auf der

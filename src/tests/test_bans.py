@@ -7,12 +7,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from core.models import DocumentType, DocumentTypeField, Event, FieldTemplate
-from core.services.system import (
-    active_ban_event_ids,
-    can_filter_active_bans,
-    get_active_bans,
-    get_active_bans_for_client,
-)
+from core.services.system import get_active_bans, get_active_bans_for_client
 
 
 @pytest.fixture
@@ -135,77 +130,6 @@ class TestBanService:
         bans = get_active_bans(facility)
         assert len(bans) == 1
         assert bans[0]["grund"] == ""
-
-
-@pytest.mark.django_db
-class TestBanListFilter:
-    def test_ids_match_banner_with_invalid_expiry(
-        self,
-        facility,
-        active_ban_event,
-        expired_ban_event,
-        inactive_ban_event,
-        doc_type_hausverbot,
-        staff_user,
-        client_identified,
-    ):
-        invalid_date = Event.objects.create(
-            facility=facility,
-            client=client_identified,
-            document_type=doc_type_hausverbot,
-            occurred_at=timezone.now(),
-            data_json={"aktiv": True, "bis": "kein Datum"},
-            created_by=staff_user,
-        )
-
-        assert set(active_ban_event_ids(facility)) == {active_ban_event.pk, invalid_date.pk}
-        assert set(active_ban_event_ids(facility)) == {ban["event"].pk for ban in get_active_bans(facility)}
-
-    def test_inactive_type_is_excluded(self, facility, active_ban_event, doc_type_hausverbot):
-        DocumentType.objects.filter(pk=doc_type_hausverbot.pk).update(is_active=False)
-
-        assert active_ban_event_ids(facility) == []
-        assert not can_filter_active_bans(facility, active_ban_event.created_by)
-
-    @pytest.mark.parametrize("role", ["staff_user", "lead_user", "admin_user"])
-    def test_visible_type_enables_filter(self, request, role, facility, doc_type_hausverbot):
-        user = request.getfixturevalue(role)
-
-        assert can_filter_active_bans(facility, user)
-        assert can_filter_active_bans(facility, user, doc_type_hausverbot)
-
-    def test_no_type_disables_filter(self, facility, staff_user):
-        assert not can_filter_active_bans(facility, staff_user)
-
-    def test_hidden_type_disables_filter(self, facility, assistant_user, doc_type_hausverbot):
-        assert not can_filter_active_bans(facility, assistant_user)
-
-    def test_other_selected_type_disables_filter(self, facility, staff_user, doc_type_hausverbot, doc_type_contact):
-        assert not can_filter_active_bans(facility, staff_user, doc_type_contact)
-
-    def test_all_active_types_must_be_visible(self, facility, staff_user, lead_user, doc_type_hausverbot):
-        high_type = DocumentType.objects.create(
-            facility=facility,
-            name="Geschütztes Hausverbot",
-            sensitivity=DocumentType.Sensitivity.HIGH,
-            system_type=DocumentType.SystemType.BAN,
-            min_contact_stage="identified",
-        )
-
-        assert not can_filter_active_bans(facility, staff_user)
-        assert can_filter_active_bans(facility, lead_user)
-        DocumentType.objects.filter(pk=high_type.pk).update(is_active=False)
-        assert can_filter_active_bans(facility, staff_user)
-
-    @pytest.mark.parametrize("partial", [False, True])
-    @pytest.mark.parametrize("role,visible", [("assistant_user", False), ("staff_user", True)])
-    def test_banner_link_obeys_role_after_swap(self, request, client, active_ban_event, partial, role, visible):
-        client.force_login(request.getfixturevalue(role))
-        url = reverse("core:zeitstrom_bans_partial" if partial else "core:zeitstrom")
-        response = client.get(url)
-
-        assert response.status_code == 200
-        assert (f'href="{reverse("core:event_list")}?active_bans=1"' in response.content.decode()) is visible
 
 
 @pytest.mark.django_db

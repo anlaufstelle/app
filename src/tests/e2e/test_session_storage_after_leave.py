@@ -1,9 +1,8 @@
 """The tab's session storage after "Quick exit" and after logging out, in a real browser.
 
-Current lists prevent htmx body snapshots because they show private saved-filter names.
-The tests assert that boundary, then seed an explicitly synthetic legacy snapshot for the
-previous URL. The harmless anonymous filter and htmx's current path are produced by real
-navigation. All three storage keys must be gone once the person leaves, also when the browser
+htmx keeps page snapshots (``htmx-history-cache``) and the current path
+(``htmx-current-path-for-history``) in ``sessionStorage``; filter-persistence.js keeps
+``filters:<path>``. All three must be gone once the person leaves, also when the browser
 does not honour ``Clear-Site-Data`` and also when the old document is still alive and the
 Back button is used before the navigation arrives.
 
@@ -133,37 +132,17 @@ def _logout_without_header(route):
     route.fulfill(response=response, headers=headers)
 
 
-def _prepare_leave_storage(page, base_url):
-    """Exercise current privacy, then leave a synthetic pre-upgrade cache for the purge test."""
+def _fill_storage_through_two_navigations(page, base_url):
+    """Two filter changes, each one a ``hx-push-url`` navigation, so the history cache and a filter key exist."""
     page.goto(f"{base_url}/events/", wait_until="domcontentloaded")
-    assert page.locator("#saved-list-filters").get_attribute("hx-history") == "false"
-    assert _storage(page)["cache"] is None, "private saved-filter names must not enter history snapshots"
     open_filter_panel(page)
-    previous_url = ""
-    for label, name in (("Typ", "doc_type"), ("Anonym", "anonymous")):
-        previous_url = page.url
-        select = page.get_by_role("combobox", name=label, exact=True)
-        assert select.locator("option").count() > 1, f"the {label} filter needs an option to choose"
-        value = select.locator("option").nth(1).get_attribute("value")
-        filter_by(page, lambda select=select: select.select_option(index=1), expected={name: [value]})
-        assert _storage(page)["cache"] is None, "filter navigation must not cache private list HTML"
-    assert page.evaluate("JSON.parse(sessionStorage.getItem('filters:/events/'))") == {"anonymous": "yes"}
-
-    # Simulate an older tab's cache, without ever storing real list HTML or personal data.
-    # It targets the actual preceding history entry: if purge fails, Back would hit this cache.
-    previous = urlsplit(previous_url)
-    page.evaluate(
-        "snapshot => sessionStorage.setItem('htmx-history-cache', JSON.stringify([snapshot]))",
-        {
-            "url": previous.path + ("?" + previous.query if previous.query else ""),
-            "content": '<main data-legacy-storage-fixture="">Synthetic legacy history fixture</main>',
-            "title": "Synthetic legacy history fixture",
-            "scroll": 0,
-        },
-    )
+    for name in ("Erfassungsweg", "Typ"):
+        select = page.get_by_role("combobox", name=name, exact=True)
+        assert select.locator("option").count() > 1, f"the {name} filter needs an option to choose"
+        filter_by(page, lambda select=select: select.select_option(index=1))
     state = _storage(page)
-    assert state["cache"], "the explicit legacy-cache fixture must exist before leaving"
-    assert "filters:/events/" in state["filters"], "the harmless anonymous filter must have been remembered"
+    assert state["cache"], "two push navigations must have filled the htmx history cache"
+    assert state["filters"], "the filter change must have been remembered under filters:"
     assert state["path"], "htmx remembers the current path while the person is on the page"
 
 
@@ -186,7 +165,7 @@ def test_logout_empties_the_tab_storage_before_and_after_going_back(browser, bas
     try:
         _do_real_login(page, base_url)
         context.route(re.compile(r"/logout/$"), lambda route: window.held.append(route))
-        _prepare_leave_storage(page, base_url)
+        _fill_storage_through_two_navigations(page, base_url)
         _logout_control(page).click(no_wait_after=True)
         window.wait_until_held(page)
         window.observe(page, 1.0)
@@ -216,7 +195,7 @@ def test_logout_navigation_leaves_nothing_behind_without_clear_site_data(browser
             _logout_without_header(route)
 
         context.route(re.compile(r"/logout/$"), handler)
-        _prepare_leave_storage(page, base_url)
+        _fill_storage_through_two_navigations(page, base_url)
         _logout_control(page).click()
         page.wait_for_url(re.compile(r"/login/"), timeout=15000)
         assert seen and seen[0], "the server sends Clear-Site-Data, so the test really removes it"
@@ -235,7 +214,7 @@ def test_quick_exit_empties_the_tab_storage_before_and_after_going_back(browser,
     try:
         _do_real_login(page, base_url)
         context.route(re.compile(r"/logout/$"), _logout_without_header)
-        _prepare_leave_storage(page, base_url)
+        _fill_storage_through_two_navigations(page, base_url)
         # Hold the navigation to the exit target: the old document stays alive.
         page.route(EXIT_TARGET_GLOB, lambda route: window.held.append(route))
         page.get_by_test_id("quick-exit-button").click(no_wait_after=True)

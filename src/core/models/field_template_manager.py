@@ -7,15 +7,6 @@ from core.models.managers import FacilityScopedManager, FacilityScopedQuerySet
 
 
 def _reject_unsafe_bulk_write(fields):
-    if "is_searchable" in fields:
-        raise ValidationError(
-            {
-                "is_searchable": _(
-                    "Suchänderungen über Massenschreibwege sind nicht zulässig. "
-                    "Bitte die Feldvorlage einzeln speichern, damit der Suchindex aktualisiert wird."
-                )
-            }
-        )
     if "is_encrypted" in fields:
         raise ValidationError(
             {"is_encrypted": "Encryption changes through bulk writes are not allowed. Use FieldTemplate.save()."}

@@ -95,7 +95,6 @@ class Client(DynamicDataEncryptionMixin, SoftDeletableModel):
         verbose_name=_("Dokumentationstyp"),
     )
     data_json = models.JSONField(default=dict, blank=True, verbose_name=_("Daten (JSON)"))
-    search_text = models.TextField(default="", blank=True, verbose_name=_("Suchindex"))
     # Refs #1876 (ADR-045): Tombstone-Verweis des Duplikat-Merge. Gesetzt nur
     # auf der QUELLE einer Zusammenfuehrung, in derselben Transaktion wie ihr
     # Soft-Delete. PROTECT statt SET_NULL, begruendet am Retention-Verhalten:
@@ -199,7 +198,6 @@ class Client(DynamicDataEncryptionMixin, SoftDeletableModel):
             ),
         ]
         indexes = [
-            GinIndex(name="client_search_text_trgm_idx", fields=["search_text"], opclasses=["gin_trgm_ops"]),
             GinIndex(
                 name="client_pseudonym_trgm_idx",
                 fields=["pseudonym"],
@@ -212,10 +210,7 @@ class Client(DynamicDataEncryptionMixin, SoftDeletableModel):
 
     def save(self, *args, **kwargs):
         from core.services.dynamic_protection import dynamic_data_write
-        from core.services.search_index import SEARCH_SOURCE_FIELDS
 
-        if kwargs.get("update_fields") is not None and SEARCH_SOURCE_FIELDS.intersection(kwargs["update_fields"]):
-            kwargs["update_fields"] = {*kwargs["update_fields"], "search_text"}
         with dynamic_data_write(self, kwargs.get("update_fields")):
             if kwargs.get("update_fields") is None or "data_json" in kwargs["update_fields"]:
                 self._encrypt_sensitive_fields()

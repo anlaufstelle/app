@@ -22,7 +22,6 @@ import re
 import pytest
 
 from ._axe import AXE_TAGS, run_axe
-from ._selectors import find_client_link
 
 pytestmark = pytest.mark.e2e
 
@@ -39,7 +38,7 @@ def _client_detail_url(page, base_url) -> str:
     """Erste geeignete Person suchen (staff+ Kasten braucht keinen bestimmten
     Klienten — Stern-42 ist unrestricted per Seed)."""
     page.goto(f"{base_url}/clients/?q=Stern-42", wait_until="domcontentloaded")
-    find_client_link(page, "Stern-42").click()
+    page.click("a:has-text('Stern-42')")
     page.wait_for_url(re.compile(r"/clients/[0-9a-f-]+/$"))
     return page.url
 

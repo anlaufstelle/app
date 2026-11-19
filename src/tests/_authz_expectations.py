@@ -65,70 +65,6 @@ def E(url_name, category, *, get=None, post=None, **kw):
 
 
 EXPECTATIONS = (
-    # Personal-list routes use events as the baseline. Object routes refer to
-    # an admin-owned filter: even stronger/different accounts cannot read it.
-    E(
-        "core:list_columns",
-        "personal-lists",
-        get=ASSISTANT_PLUS,
-        post=ASSISTANT_PLUS,
-        url_kwargs=(("list_kind", "events"),),
-        idor_exempt="Preference is selected by the authenticated owner, no object ID.",
-    ),
-    E(
-        "core:saved_filter_manage",
-        "personal-lists",
-        get=ASSISTANT_PLUS,
-        url_kwargs=(("list_kind", "events"),),
-        idor_exempt="Lists only the authenticated owner's filters.",
-    ),
-    E(
-        "core:saved_filter_create",
-        "personal-lists",
-        get=ASSISTANT_PLUS,
-        post=ASSISTANT_PLUS,
-        url_kwargs=(("list_kind", "events"),),
-        idor_exempt="Creates for the authenticated owner; no object ID.",
-    ),
-    E(
-        "core:saved_filter_detail",
-        "personal-lists",
-        get=ADMIN_ONLY,
-        post=ADMIN_ONLY,
-        url_kwargs=(("list_kind", "events"), ("pk", "authz_saved_filter.pk")),
-        idor=(("list_kind", "events"), ("pk", "foreign_saved_filter.pk")),
-    ),
-    E(
-        "core:saved_filter_edit",
-        "personal-lists",
-        get=ADMIN_ONLY,
-        post=ADMIN_ONLY,
-        url_kwargs=(("list_kind", "events"), ("pk", "authz_saved_filter.pk")),
-        idor=(("list_kind", "events"), ("pk", "foreign_saved_filter.pk")),
-    ),
-    E(
-        "core:saved_filter_load",
-        "personal-lists",
-        get=ADMIN_ONLY,
-        url_kwargs=(("list_kind", "events"), ("pk", "authz_saved_filter.pk")),
-        idor=(("list_kind", "events"), ("pk", "foreign_saved_filter.pk")),
-    ),
-    E(
-        "core:list_bulk_review",
-        "bulk-lists",
-        post=STAFF_PLUS,
-        url_kwargs=(("list_kind", "events"),),
-        idor_exempt="Selected IDs are POSTed and independently scoped by the bulk service.",
-    ),
-    # Invalid tokens are rejected before per-action authorization; valid-token
-    # owner/facility/role boundaries are covered by test_list_bulk_actions.
-    E(
-        "core:list_bulk_execute",
-        "bulk-lists",
-        post=ASSISTANT_PLUS,
-        url_kwargs=(("list_kind", "events"),),
-        idor_exempt="Signed token binds owner, facility, action and selected IDs.",
-    ),
     E("core:free_text_review_list", "free-text-review", get=LEAD_PLUS),
     E(
         "core:free_text_review_target",
@@ -1217,12 +1153,3 @@ EXPECTATIONS = (
         extra_ok=(400,),
     ),
 )
-
-
-# Valid action names reach authorization/form validation without performing a
-# mutation: required name/revision fields deliberately remain absent.
-MUTATION_PROBE_DATA = {
-    "core:saved_filter_create": {"operation": "create"},
-    "core:saved_filter_detail": {"operation": "rename"},
-    "core:saved_filter_edit": {"operation": "overwrite"},
-}

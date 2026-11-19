@@ -227,8 +227,6 @@ class Event(DynamicDataEncryptionMixin):
                     "da eine Mindest-Kontaktstufe vorausgesetzt wird."
                 )
             )
-        if update_fields is not None and "is_deleted" in update_fields:
-            update_fields = kwargs["update_fields"] = {*update_fields, "search_text"}
         with dynamic_data_write(self, update_fields):
             if update_fields is None or "data_json" in update_fields:
                 self._encrypt_sensitive_fields()

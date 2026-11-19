@@ -8,7 +8,6 @@ from django.views import View
 from core.services.events.list_filters import (
     event_list_active_filters,
     event_list_day_groups,
-    event_list_exclusion_controls,
     event_list_options,
     event_list_page_contents,
     event_list_period_segments,
@@ -16,16 +15,6 @@ from core.services.events.list_filters import (
     event_list_url_params,
     resolve_event_list_filters,
 )
-from core.services.field_filters import field_filter_controls, filterable_fields
-from core.services.list_columns import column_configuration, list_column_context
-from core.services.list_ordering import apply_list_ordering, preserve_ordering, preserve_ordering_links
-from core.services.saved_list_filters import (
-    preserve_saved_filter_chips,
-    preserve_saved_selection,
-    saved_filter_context,
-    saved_filter_guard,
-)
-from core.services.system.bans import can_filter_active_bans
 from core.views.mixins import AssistantOrAboveRequiredMixin, HTMXPartialMixin, PaginatedListMixin
 
 
@@ -35,60 +24,31 @@ class EventListView(AssistantOrAboveRequiredMixin, PaginatedListMixin, HTMXParti
     template_name = "core/events/list.html"
     partial_template_name = "core/events/partials/table.html"
 
+    def is_htmx(self):
+        """A history restore swaps the response into the body, so it needs the full page."""
+        return super().is_htmx() and self.request.headers.get("HX-History-Restore-Request") != "true"
+
     def get(self, request):
-        if response := saved_filter_guard(request, "events", load_default=True):
-            return response
         facility = request.current_facility
-        column_config = column_configuration(request, "events")
         options = {key: list(values) for key, values in event_list_options(facility, request.user).items()}
         filters = resolve_event_list_filters(request.GET, facility, request.user, options=options)
-        document_type = next(
-            (item for item in options["document_types"] if str(item.pk) == filters.get("doc_type")), None
-        )
-        fields = filterable_fields(document_type, request.user)
-        queryset = event_list_queryset(facility, request.user, filters, options=options).select_related(None).only("id")
-        queryset = apply_list_ordering(queryset, request, "events")
-        request.list_ordering_params = preserve_ordering(
-            request, preserve_saved_selection(request, event_list_url_params(filters))
-        )
+        queryset = event_list_queryset(facility, request.user, filters, options=options)
         events = self.paginate(queryset, request)
-        if not column_config["customized"]:
-            events.object_list = event_list_page_contents(facility, request.user, events.object_list)
+        events.object_list = event_list_page_contents(facility, request.user, events.object_list)
         base_url = reverse("core:event_list")
-        active_filters = preserve_saved_filter_chips(
-            request, event_list_active_filters(filters, options, base_url=base_url, fields=fields)
-        )
-        preserve_ordering_links(request, active_filters)
+        active_filters = event_list_active_filters(filters, options, base_url=base_url)
         period_segments, period_extra = event_list_period_segments(filters, base_url=base_url)
-        preserve_saved_filter_chips(request, [*period_segments, period_extra], url_key="url")
-        preserve_ordering_links(request, [*period_segments, period_extra], url_key="url")
         return self.render_htmx_or_full(
             {
                 **options,
-                **list_column_context(request, "events", events, configuration=column_config),
-                **saved_filter_context(request, "events", filters),
                 "events": events,
-                "event_list_time_only": not request.list_sort,
-                "day_groups": (
-                    [{"events": events.object_list}]
-                    if request.list_sort
-                    else event_list_day_groups(queryset, events.object_list)
-                )
-                if not column_config["customized"]
-                else [],
+                "day_groups": event_list_day_groups(queryset, events.object_list),
                 "filters": filters,
                 "show_cases": request.user.is_staff_or_above,
-                "pagination_params": urlencode(
-                    preserve_ordering(request, preserve_saved_selection(request, event_list_url_params(filters))),
-                    doseq=True,
-                ),
-                "selected_document_type": document_type,
-                "field_controls": field_filter_controls(fields, filters),
-                "fixed_exclusions": event_list_exclusion_controls(filters, options),
-                "can_filter_active_bans": can_filter_active_bans(facility, request.user, document_type),
+                "pagination_params": urlencode(event_list_url_params(filters)),
                 "active_filters": active_filters,
                 "active_filter_count": len(active_filters),
-                "clear_filters_url": base_url + "?no_default=1",
+                "clear_filters_url": base_url,
                 "period_segments": period_segments,
                 "period_extra": period_extra,
                 "filter_form_oob": self.is_htmx(),

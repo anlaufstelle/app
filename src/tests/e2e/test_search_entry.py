@@ -16,13 +16,13 @@ am echten Netzwerkverkehr, nicht am Markup (das prüft
 import pytest
 from playwright.sync_api import expect
 
-from ._selectors import header_search
+from ._selectors import open_mobile_search_overlay
 
 pytestmark = pytest.mark.e2e
 
 
 class TestEnterOpensTheFullSearch:
-    def test_enter_in_the_header_navigates_to_the_search_page(self, authenticated_page, base_url):
+    def test_enter_in_the_sidebar_navigates_to_the_search_page(self, authenticated_page, base_url):
         page = authenticated_page
         page.goto(f"{base_url}/")
         page.wait_for_load_state("domcontentloaded")
@@ -76,13 +76,27 @@ class TestEnterOpensTheFullSearch:
         live = [url for url in dropdown_requests if "/partials/search/global/" in url]
         assert live == [], f"Enter hat zusaetzlich den Live-Endpunkt gerufen: {live}"
 
-    def test_enter_in_the_mobile_header_navigates_too(self, mobile_authenticated_page, base_url):
+    def test_enter_in_the_mobile_overlay_navigates_too(self, mobile_authenticated_page, base_url):
+        """Refs #1861: der Weg ins Feld geht jetzt ueber einen echten Klick.
+
+        ``.fill()`` setzt den Wert ohne Maus-Event — genau deshalb blieb dieser
+        Test gruen, waehrend ein Tap ins Feld das Overlay real wieder schloss
+        (das offene Mehr-Dropdown fing den Klick per ``click.away`` ab). Ohne
+        den Klick prueft der Test den Enter-Weg auf einer Flaeche, die
+        Nutzerinnen so nie erreichten.
+        """
         page = mobile_authenticated_page
-        page.goto(f"{base_url}/", wait_until="domcontentloaded")
-        search_input = header_search(page)
+        page.goto(f"{base_url}/")
+        page.wait_for_load_state("domcontentloaded")
+
+        overlay = open_mobile_search_overlay(page)
+
+        search_input = page.locator("[data-testid='mobile-search-input']")
         search_input.click()
+        expect(overlay).to_be_visible()
         search_input.fill("Stern")
         search_input.press("Enter")
+
         page.wait_for_url("**/search/?q=Stern", timeout=10000)
         assert page.locator("h1").inner_text() == "Suche"
 

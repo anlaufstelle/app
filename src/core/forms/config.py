@@ -349,9 +349,17 @@ class DocumentTypeForm(ReportKeyFormMixin, TailwindFormMixin, forms.ModelForm):
                 "„Gehört ausdrücklich in keinen Bericht“."
             ),
         )
-        style_hint = _("Metadatum für Pakete und Exporte. Der Wert hat derzeit keine sichtbare Wirkung.")
-        self._append_help_text("icon", style_hint)
-        self._append_help_text("color", style_hint)
+        self._append_help_text(
+            "icon",
+            _("Technischer Icon-Name, zum Beispiel users, heart oder file-text. Leer verwendet den Standard."),
+        )
+        self._append_help_text(
+            "color",
+            _(
+                "Farbname für Kennzeichnungen, zum Beispiel green, rose oder blue. "
+                "Bitte auf ausreichenden Kontrast zur Schrift achten."
+            ),
+        )
         self._append_help_text(
             "sort_order",
             _("Kleinere Zahlen erscheinen in Auswahllisten und Übersichten weiter oben."),
@@ -592,9 +600,6 @@ class FieldTemplateForm(ReportKeyFormMixin, TailwindFormMixin, forms.ModelForm):
             "max_value",
             "is_required",
             "is_encrypted",
-            "show_in_read_views",
-            "is_searchable",
-            "is_filterable",
             "sensitivity",
             "options_json",
             "default_value",

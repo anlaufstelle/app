@@ -39,7 +39,7 @@
             hx-get="{% url 'core:config_doctype_list' %}"
             hx-trigger="change"
             hx-target="#doctype-table"
-            hx-include="#doctype-search"
+            hx-include="[name='q']"
             hx-indicator="#doctype-table-spinner">
         <option value="">{% trans "Alle Status" %}</option>
         <option value="true" {% if selected_active == "true" %}selected{% endif %}>{% trans "Nur aktive" %}</option>

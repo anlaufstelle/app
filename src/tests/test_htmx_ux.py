@@ -12,7 +12,6 @@ from pathlib import Path
 
 import pytest
 from django.urls import reverse
-from django.utils.translation import gettext
 
 TEMPLATES_DIR = Path(__file__).resolve().parents[1] / "templates"
 
@@ -98,33 +97,15 @@ class TestFilterLoadingIndicatorTemplates:
         assert 'hx-indicator="#zeitstrom-doc-type-spinner"' in content
 
 
-@pytest.mark.django_db
 class TestListSearchAccessibilityTemplates:
-    """Refs #2006, #2866: Shared header and local case search retain names."""
+    """Refs #2006: Listen-Suchfelder haben einen zugänglichen Namen."""
 
-    @pytest.mark.parametrize("route", ["core:client_list", "core:case_list"])
-    def test_header_search_input_has_accessible_label(self, client, staff_user, route):
-        client.force_login(staff_user)
-        response = client.get(reverse(route))
-        assert response.status_code == 200
-        content = response.content.decode()
+    @pytest.mark.parametrize(
+        "template_path",
+        ["core/clients/list.html", "core/cases/list.html"],
+    )
+    def test_search_input_has_accessible_label(self, template_path):
+        content = (TEMPLATES_DIR / template_path).read_text()
 
-        fields = re.findall(r'<input\b[^>]*data-testid="global-search-input"[^>]*>', content)
-        assert len(fields) == 1
-        search_label = gettext("Suchfeld")
-        assert f'aria-label="{search_label}"' in fields[0]
-        assert 'type="text"' in fields[0]
-        assert 'name="q"' in fields[0]
-
-    def test_local_case_search_has_associated_label(self, client, staff_user):
-        client.force_login(staff_user)
-        response = client.get(reverse("core:case_list"))
-        assert response.status_code == 200
-        content = response.content.decode()
-
-        fields = re.findall(r'<input\b[^>]*\bid="case-q"[^>]*>', content)
-        assert len(fields) == 1
-        assert 'type="search"' in fields[0]
-        assert 'name="q"' in fields[0]
-        labels = re.findall(r'<label\b[^>]*\bfor="case-q"[^>]*>(.*?)</label>', content, re.DOTALL)
-        assert labels == [gettext("Suchbegriff")]
+        search_input = content[content.index('<input type="text"') :]
+        assert "aria-label=\"{% trans 'Suchbegriff' %}\"" in search_input.split(">", 1)[0]

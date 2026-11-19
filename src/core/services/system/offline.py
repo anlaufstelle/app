@@ -24,7 +24,7 @@ from django.http import Http404
 from django.utils import timezone
 
 from core.models import Case as CaseModel
-from core.models import Client, DocumentType, Event, FieldTemplate, User, WorkItem
+from core.models import Client, DocumentType, Event, User, WorkItem
 from core.packages.catalog import translate_standard_field_label
 from core.services.compliance import allowed_sensitivities_for_user, user_can_see_document_type, user_can_see_field
 from core.services.config import iter_fields_in_block_order
@@ -63,7 +63,6 @@ def _serialize_field_template(field_template) -> dict[str, Any]:
         "field_type": field_template.field_type,
         "sensitivity": field_template.sensitivity or "",
         "is_encrypted": field_template.is_encrypted,
-        "show_in_read_views": field_template.show_in_read_views,
         # Refs #1111: Render-Metadaten, damit der Offline-Viewer ein
         # Edit-Formular OHNE Serverkontakt aufbauen kann — Pflichtfeld-Marker,
         # Hilfetext und (für SELECT/MULTI_SELECT) die auswählbaren Optionen als
@@ -190,19 +189,6 @@ def _visible_data_fields(user, event) -> dict[str, Any]:
     return result
 
 
-def _hidden_read_slugs(user, owner) -> list[str]:
-    """Keep hidden and orphaned values editable without a read-view fallback."""
-    if not owner.data_json or owner.document_type is None or not user_can_see_document_type(user, owner.document_type):
-        return []
-    return [
-        field.slug
-        for field in FieldTemplate.objects.for_facility(owner.facility_id).filter(
-            slug__in=owner.data_json or {}, show_in_read_views=False
-        )
-        if user_can_see_field(user, owner.document_type.sensitivity, field.sensitivity)
-    ]
-
-
 def _serialize_event(user, event) -> dict[str, Any]:
     return {
         "pk": str(event.pk),
@@ -225,7 +211,6 @@ def _serialize_event(user, event) -> dict[str, Any]:
         "episode_pk": str(event.episode_id) if event.episode_id else None,
         "is_anonymous": event.is_anonymous,
         "data_fields": _visible_data_fields(user, event),
-        "hidden_read_slugs": _hidden_read_slugs(user, event),
         # Refs #1111: Spiegelt die Edit-Berechtigung aus ``EventUpdateView``
         # (Staff+ darf alles, Assistant nur eigene Events) in den Snapshot, damit
         # der Offline-Viewer die Edit-Affordanz nur dort zeigt, wo der Replay
@@ -241,7 +226,6 @@ def _serialize_case(user, case) -> dict[str, Any]:
     return {
         "pk": str(case.pk),
         "title": case.title,
-        "hidden_read_slugs": _hidden_read_slugs(user, case) if getattr(user, "is_staff_or_above", False) else [],
         "data_fields": _visible_data_fields(user, case) if getattr(user, "is_staff_or_above", False) else {},
         "status": case.status,
         "status_display": case.get_status_display(),
@@ -434,7 +418,6 @@ def build_client_offline_bundle(user, facility, client) -> dict[str, Any]:
             "age_cluster": client.age_cluster,
             "age_cluster_display": client.get_age_cluster_display(),
             "data_fields": _visible_data_fields(user, client),
-            "hidden_read_slugs": _hidden_read_slugs(user, client),
             "field_metadata": [
                 {**field, "name": translate_standard_field_label(field["name"])}
                 for field in (
