@@ -218,7 +218,7 @@
             <div class="text-[12px] text-ink-soft mt-1">{% trans "in den letzten 24 Stunden" %}</div>
         </div>
         <div class="px-4 py-3">
-            <a href="{% url 'core:system_audit_list' %}?critical=system&amp;hours=24" class="inline-flex min-h-[44px] items-center text-[12px] font-bold uppercase tracking-wider text-accent underline">{% trans "Kritische Events" %}</a>
+            <div class="text-[12px] font-bold uppercase tracking-wider text-ink-muted">{% trans "Kritische Events" %}</div>
             <div class="mt-1 text-2xl font-bold {% if critical_recent > 0 %}text-orange-600{% else %}text-ink{% endif %}" data-testid="card-critical-events">{{ critical_recent }}</div>
             <div class="text-[12px] text-ink-soft mt-1">{% trans "Anmeldefehler, Sicherheitsverstöße, Löschungen" %}</div>
         </div>
