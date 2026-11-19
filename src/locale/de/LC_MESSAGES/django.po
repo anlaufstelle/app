@@ -2,7 +2,7 @@
 msgid ""
 msgstr ""
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-19 21:05+0100\n"
+"POT-Creation-Date: 2026-11-19 20:45+0100\n"
 "Language: de\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
@@ -11036,14 +11036,8 @@ msgstr "Optionen sind nur für Auswahl- und Mehrfachauswahl-Felder zulässig."
 msgid "Zeileneditor übernehmen"
 msgstr "Zeileneditor übernehmen"
 
-msgid "Farbname für Kennzeichnungen, zum Beispiel green, rose oder blue. Bitte auf ausreichenden Kontrast zur Schrift achten."
-msgstr "Farbname für Kennzeichnungen, zum Beispiel green, rose oder blue. Bitte auf ausreichenden Kontrast zur Schrift achten."
-
 msgid "Kleinere Zahlen erscheinen in Auswahllisten und Übersichten weiter oben."
 msgstr "Kleinere Zahlen erscheinen in Auswahllisten und Übersichten weiter oben."
-
-msgid "Technischer Icon-Name, zum Beispiel users, heart oder file-text. Leer verwendet den Standard."
-msgstr "Technischer Icon-Name, zum Beispiel users, heart oder file-text. Leer verwendet den Standard."
 
 msgid "2FA nicht zusätzlich erzwungen"
 msgstr "2FA nicht zusätzlich erzwungen"
@@ -16217,6 +16211,25 @@ msgstr "ohne Typ: %(value)s"
 #: src/core/services/list_columns.py:131
 msgid "ID"
 msgstr "ID"
+
+msgid "Metadatum für Pakete und Exporte. Der Wert hat derzeit keine sichtbare Wirkung."
+msgstr "Metadatum für Pakete und Exporte. Der Wert hat derzeit keine sichtbare Wirkung."
+
+msgid "Neu aus Kopie"
+msgstr "Neu aus Kopie"
+
+msgid " (Kopie)"
+msgstr " (Kopie)"
+
+#: src/core/services/config/copy_name.py:10
+#, python-format
+msgid " (Kopie %(number)s)"
+msgstr " (Kopie %(number)s)"
+
+#: src/templates/core/config/field_templates/form.html:12
+#, python-format
+msgid "Kopie von „%(name)s“. Wählen Sie die Berichtszuordnung bei Bedarf neu. Erst „Anlegen“ speichert die neue Vorlage."
+msgstr "Kopie von „%(name)s“. Wählen Sie die Berichtszuordnung bei Bedarf neu. Erst „Anlegen“ speichert die neue Vorlage."
 
 msgid "Nur kritische Events (System)"
 msgstr "Nur kritische Events (System)"
