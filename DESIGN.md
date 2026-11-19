@@ -98,7 +98,7 @@ Verknüpfte Werte sind als aktuell gekennzeichnet. Leere, nicht passende, unlesb
 und eingeschränkte Werte sind getrennte Zustände; 0/Nein werden nicht als leer behandelt.
 
 Die Header-Suche steht neben **Schnell verlassen**; der Verlassen-Knopf bleibt in
-Tastaturreihenfolge zuerst nach dem Skip-Link. Auf Listenseiten (`list_search`) filtert
+Tastaturreihenfolge zuerst nach dem Skip-Link. Mobil stehen auf den Hauptlisten der Titel und auf Seiten mit Rücklink die Rücknavigation in derselben Zeile. Wo dieser Platz genutzt wird, öffnet der Suchknopf das vorhandene Suchfeld; Escape gibt den Fokus zurück. Auf Listenseiten (`list_search`) filtert
 das Header-Feld die Liste; die Vorschläge der globalen Suche öffnen erst über
 **Überall suchen** oder Pfeil-nach-unten. Eigene Suchfelder der Fall- und
 Feldvorlagenliste gibt es nicht; ohne JavaScript steht ein Suchfeld im Filterformular.

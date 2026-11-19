@@ -16,6 +16,37 @@ pytestmark = pytest.mark.e2e
 class TestWorkItemInboxFilters:
     """WorkItem-Inbox-Filter aktualisieren die Liste per HTMX."""
 
+    def test_mobile_filter_disclosure_restores_and_summarizes_selection(self, staff_page, base_url):
+        page = staff_page
+        page.set_viewport_size({"width": 390, "height": 844})
+        page.goto(f"{base_url}/workitems/?priority=urgent", wait_until="domcontentloaded")
+
+        toggle = page.get_by_test_id("workitem-filter-toggle")
+        expect(toggle).to_have_attribute("aria-expanded", "false")
+        expect(toggle).to_contain_text("Dringend")
+        expect(page.locator("#filter-priority")).to_be_hidden()
+        assert toggle.evaluate("el => el.offsetHeight + parseFloat(getComputedStyle(el).marginBottom)") <= 56
+
+        toggle.press("Space")
+        expect(toggle).to_be_focused()
+        expect(toggle).to_have_attribute("aria-expanded", "true")
+        page.locator("#filter-priority").select_option("important")
+        expect(page).to_have_url(re.compile(r"[?&]priority=important"))
+        expect(toggle).to_contain_text("Wichtig")
+        expect(toggle).to_have_attribute("aria-expanded", "true")
+
+        toggle.press("Enter")
+        expect(toggle).to_be_focused()
+        expect(page.locator("#filter-priority")).to_be_hidden()
+
+        page.goto(f"{base_url}/workitems/", wait_until="domcontentloaded")
+        expect(toggle).to_contain_text("Wichtig")
+        expect(toggle).to_have_attribute("aria-expanded", "false")
+
+        page.set_viewport_size({"width": 1280, "height": 900})
+        expect(toggle).to_be_hidden()
+        expect(page.locator("#filter-priority")).to_be_visible()
+
     def _create_workitem(self, page, base_url, title, item_type="Aufgabe", priority="Normal", assignee_label=None):
         """WorkItem über das Formular erstellen.
 
