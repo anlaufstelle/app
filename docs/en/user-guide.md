@@ -121,7 +121,11 @@ Click **Log out** at the foot of the sidebar (mobile: under **More**). For data 
 
 ### Quick Exit
 
-A compact red button sits at the top right: **Quick exit** on a wide screen, **Leave** on a phone. It stays reachable while scrolling and does not occupy a separate bar. It is meant for situations where someone is reading along or unexpectedly standing next to you -- at a reception desk, in a women's shelter, when documenting in a public place.
+The red **Quick exit** button sits on the right side of the desktop header. On a phone, **Leave** sits to the left of the search field. The button stays reachable while scrolling. It is meant for situations where someone is reading along or unexpectedly standing next to you, such as at a reception desk, in a women's shelter, or while documenting in a public place.
+
+The button is visible by default. Go to **My profile → Shoulder-surfing protection** to turn **Show the ‘Leave’ button** off or on. The keyboard shortcuts work in both settings.
+
+The button is always visible in offline views.
 
 One click does three things, in this order:
 
@@ -751,7 +755,7 @@ As soon as you set such a task to **"Done"**, a **follow-up task** with the same
 
 ### Global Search (Quick Search)
 
-The shared search field is **always visible in the header** on signed-in online pages, on desktop and smartphones. It is shown to roles with access to application search. **Quick exit** remains reachable on the right and immediately after the skip link in keyboard order.
+The shared search field is **always visible in the header** on signed-in online pages, on desktop and smartphones. It is shown to roles with access to application search. When **Quick exit** is hidden, search takes up the full row.
 
 1. Start typing in the search field. After a short delay, results appear as a dropdown.
 2. A maximum of **5 people** and **5 events** are displayed.
@@ -1327,5 +1331,5 @@ Phone, email, date and address patterns are detected heuristically and locally o
 
 <!-- translation-source: docs/user-guide.md -->
 <!-- translation-version: v0.99.11 -->
-<!-- source-hash: 8fb4bef77f5491f2c23546a440ea5e08a96fe1ea -->
+<!-- source-hash: 53a9bef14e77fa7c6301b610472605b93ff5e3ca -->
 <!-- translation-date: 2026-11-20 -->

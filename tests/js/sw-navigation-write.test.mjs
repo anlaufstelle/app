@@ -56,6 +56,7 @@ function workerContext({ ack = { type: "QUEUE_ACK" } } = {}) {
         Response,
         Headers,
         AbortSignal,
+        AbortController,
         Promise,
         setTimeout,
         clearTimeout,
@@ -136,6 +137,24 @@ function dispatchFetch(handler, request) {
     });
     return responsePromise;
 }
+
+it("keeps the page referrer and its policy when forwarding a navigation GET", async () => {
+    const { handlers, context } = workerContext();
+    context.fetch.mockResolvedValue(new Response("Page", { headers: { "Content-Type": "text/html" } }));
+    const source = ORIGIN + "/events/?mine=1";
+    const request = asNavigation(new Request(FORM_PAGE, {
+        headers: { Accept: "text/html" },
+        referrerPolicy: "same-origin",
+    }), source);
+
+    const response = await dispatchFetch(handlers.fetch, request);
+
+    expect(response.status).toBe(200);
+    expect(context.fetch).toHaveBeenCalledWith(request, expect.objectContaining({
+        referrer: source,
+        referrerPolicy: "same-origin",
+    }));
+});
 
 describe("offline native form POST (navigation)", () => {
     it("is queued and answered with a redirect to the form page, not with the HTMX fragment", async () => {

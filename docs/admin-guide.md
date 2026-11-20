@@ -645,12 +645,13 @@ Schließt ein Standort, ist **Archivieren** der vorgesehene Weg, nicht das Lösc
 
 ### 2.3 Einstellungen pro Einrichtung
 
-Unter **Verwaltung → Einstellungen** (Gruppen „Allgemein und Komfort“, „Sicherheit“ sowie „Datenschutz und Fristen“) können Sie unter anderem die folgenden wichtigsten Felder konfigurieren; die vollständige Feldliste steht direkt im Einstellungsformular:
+Unter **Verwaltung → Einstellungen** (Gruppen „Allgemein und Komfort“, „Dokumentationstypen“, „Sicherheit“ sowie „Datenschutz und Fristen“) können Sie unter anderem die folgenden wichtigsten Felder konfigurieren; die vollständige Feldliste steht direkt im Einstellungsformular:
 
 | Feld | Standardwert | Beschreibung |
 |---|---|---|
 | Vollständiger Name | – | Wird in Berichten angezeigt |
-| Standard-Dokumentationstyp | – | Vorausgewählter Typ bei neuem Eintrag |
+| Standard-Dokumentationstyp für Kontakte und Ereignisse | – | Vorauswahl beim Dokumentieren |
+| Standard-Dokumentationstyp für Personen, Fälle, Episoden oder Aufgaben | – | Eigene Vorauswahl je Anlageformular. Die Rolle muss den Typ nutzen dürfen. |
 | Session-Timeout (Minuten) | 30 | Automatischer Logout nach Inaktivität |
 | Maximale Sitzungsdauer (Stunden) | 12 | Obergrenze ab der Anmeldung, unabhängig von der Aktivität: Nach dieser Zeit endet die Sitzung in jedem Fall und es ist eine neue Anmeldung nötig. Zulässig 1–168; muss **größer** sein als das Session-Timeout (in Minuten gerechnet), sonst lehnt das Formular die Eingabe ab. Eine Änderung greift erst beim **nächsten** Login — bereits laufende Sitzungen behalten ihre beim Anmelden festgelegte Frist |
 | Aufbewahrung anonym (Tage) | 90 | Löschfrist für anonyme Kontakte |
