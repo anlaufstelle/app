@@ -93,7 +93,6 @@ class User(AbstractUser):
         default=settings.LANGUAGE_CODE,
         verbose_name=_("Bevorzugte Sprache"),
     )
-    show_quick_exit_button = models.BooleanField(default=True, db_default=True)
     can_confirm_deletion = models.BooleanField(
         default=False,
         verbose_name=_("Löschbestätigung"),

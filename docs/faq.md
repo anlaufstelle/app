@@ -53,7 +53,7 @@ Der Knopf neben dem Feld öffnet die Browser-Auswahl für Datum oder Uhrzeit.
 
 ### 1. Wie stelle ich den Standard-Dokumentationstyp ein?
 
-**Verwaltung → Einstellungen → Dokumentationstypen** öffnen. Unter **Standard-Dokumentationstyp für Kontakte und Ereignisse** den gewünschten Typ auswählen. Für Personen, Fälle, Episoden und Aufgaben gibt es eigene Felder. Das jeweilige Anlageformular wählt einen für die Rolle nutzbaren Typ vor und lädt seine Angaben.
+**Verwaltung → Einstellungen → Allgemein und Komfort → Feld „Standard-Dokumentationstyp"** auswählen. Der gewählte Typ wird beim Öffnen von „Kontakt dokumentieren" automatisch vorausgewählt und die dynamischen Felder direkt geladen.
 
 **Relevante Dateien:**
 - [`src/core/models/settings.py`](https://github.com/anlaufstelle/app/blob/main/src/core/models/settings.py) — `default_document_type` ForeignKey

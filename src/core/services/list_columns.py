@@ -28,19 +28,13 @@ LIST_ROUTES = {
     "events": "event_list",
     "cases": "case_list",
     "field_templates": "config_fieldtemplate_list",
-    "knowledge": "knowledge_editorial",
     "attachments": "attachment_list",
     "imports": "import_list",
     "clients_trash": "client_trash",
     "cases_trash": "case_trash",
 }
-ENTITY = {
-    "clients": "client",
-    "events": "event",
-    "cases": "case",
-    "field_templates": "field_template",
-    "knowledge": "knowledge",
-}
+ENTITY = {"clients": "client", "events": "event", "cases": "case", "field_templates": "field_template"}
+IDENTIFIER_COLUMN = "own:base:id"
 CREATOR_COLUMN = "own:base:created_by"
 CREATOR_LABEL = gettext_lazy("Erstellt von")
 CREATOR_ONLY_LISTS = frozenset({"attachments", "imports", "clients_trash", "cases_trash"})
@@ -66,14 +60,6 @@ BASE_FIELDS = {
         ("document_type", gettext_lazy("Dokumentationstyp")),
         ("lead_user", gettext_lazy("Fallverantwortlich")),
         ("created_at", gettext_lazy("Erstellt")),
-        ("created_by", CREATOR_LABEL),
-    ],
-    "knowledge": [
-        ("title", gettext_lazy("Titel")),
-        ("document_type", gettext_lazy("Dokumentationstyp")),
-        ("category", gettext_lazy("Kategorie")),
-        ("status", gettext_lazy("Status")),
-        ("updated_at", gettext_lazy("Zuletzt geändert am")),
         ("created_by", CREATOR_LABEL),
     ],
     "field_template": [
@@ -114,7 +100,6 @@ DEFAULT_KEYS = {
         "own:base:is_active",
     ],
     "attachments": [],
-    "knowledge": ["own:base:title", "own:base:category", "own:base:status", "own:base:updated_at"],
     "imports": [CREATOR_COLUMN],
     "clients_trash": [],
     "cases_trash": [],
@@ -134,8 +119,6 @@ def _access(facility, user, kind):
         and not user.is_staff_or_above
         or kind in ("field_templates", "imports", "clients_trash", "cases_trash")
         and not user.is_facility_admin
-        or kind == "knowledge"
-        and not user.is_lead_or_admin
     ):
         raise PermissionDenied
 
@@ -199,11 +182,6 @@ def column_catalogue(facility, user, kind):
     )
     for assignment in assignments:
         doc, field = assignment.document_type, assignment.field_template
-        if kind == "knowledge":
-            from core.services.knowledge_schema import FIELD_TYPES, article_field_supported
-
-            if field.slug in FIELD_TYPES or not field.is_active or not article_field_supported(field):
-                continue
         if not user_can_see_document_type(user, doc) or not user_can_see_field(
             user, doc.sensitivity, field.sensitivity
         ):
@@ -320,12 +298,6 @@ def _load_source(facility, user, entity, ids, columns):
     elif entity == "client":
         queryset = Client.objects.for_facility(facility).filter(is_deleted=False, is_active=True)
         related = ["document_type"]
-    elif entity == "knowledge":
-        from core.models import KnowledgeArticle
-        from core.services.knowledge import annotate_editorial_values
-
-        queryset = annotate_editorial_values(KnowledgeArticle.objects.for_facility(facility))
-        related = ["document_type", "draft_revision", "published_revision", "created_by"]
     else:
         queryset = FieldTemplate.objects.for_facility(facility).annotate(
             _attachment_count=Count("attachments", filter=Q(attachments__facility=facility), distinct=True)
@@ -337,8 +309,7 @@ def _load_source(facility, user, entity, ids, columns):
     if related:
         queryset = queryset.select_related(*related)
     if entity != "field_template":
-        if entity != "knowledge":
-            queryset = queryset.defer("data_json")
+        queryset = queryset.defer("data_json")
         fields = {
             column["field"].slug: KeyTransform(column["field"].slug, "data_json")
             for column in columns
@@ -364,21 +335,9 @@ def _empty(state):
     }
 
 
-def _base_cell(target, column, user, usage, *, categories=None):
+def _base_cell(target, column, user, usage):
     key = column["base"]
-    if categories is not None and key in ("title", "category", "status", "updated_at"):
-        from core.services.knowledge import EDITORIAL_STATUSES
-
-        revision = target.latest_revision
-        if key == "title":
-            value = revision.title
-        elif key == "category":
-            value = categories.get(revision.category, revision.category)
-        elif key == "status":
-            value = EDITORIAL_STATUSES[target.editorial_status]
-        else:
-            value = formats.date_format(timezone.localtime(target.archived_at or revision.created_at), "DATE_FORMAT")
-    elif key == "document_type":
+    if key == "document_type":
         if target.document_type is None:
             return _empty("missing")
         if not user_can_see_document_type(user, target.document_type):
@@ -452,6 +411,7 @@ def list_column_context(request, kind, page_rows, *, configuration=None):
     columns = [
         fresh.get(column["key"], {"key": column["key"], "kind": "unavailable", "label": _("Nicht verfügbar")})
         for column in config["columns"]
+        if column["key"] != IDENTIFIER_COLUMN
     ]
     entry_column = next((column for column in columns if column["key"] == DEFAULT_KEYS[kind][0]), None)
     if entry_column:
@@ -493,11 +453,6 @@ def list_column_context(request, kind, page_rows, *, configuration=None):
                 attachment.pk
             ] = attachment
     usage = defaultdict(list)
-    categories = None
-    if kind == "knowledge":
-        from core.services.knowledge import category_choices
-
-        categories = category_choices(facility)
     if kind == "field_templates":
         for assignment in DocumentTypeField.objects.filter(
             document_type__facility=facility, field_template_id__in=own
@@ -529,7 +484,7 @@ def list_column_context(request, kind, page_rows, *, configuration=None):
             ):
                 cell = _empty("unavailable")
             elif column["kind"] == "base":
-                cell = _base_cell(target, column, user, usage, categories=categories)
+                cell = _base_cell(target, column, user, usage)
             else:
                 cell = _field_cell(target, column, user, assignments, attachment_indexes)
                 if cell["state"] == "value" and column["field"].show_as_badge:
@@ -550,8 +505,6 @@ def list_column_context(request, kind, page_rows, *, configuration=None):
                     if kind == "clients"
                     else item.title
                     if kind == "cases"
-                    else item.latest_revision.title
-                    if kind == "knowledge"
                     else item.name
                     if kind == "field_templates"
                     else _("Kontakt vom %(time)s")
@@ -564,7 +517,6 @@ def list_column_context(request, kind, page_rows, *, configuration=None):
                         "events": "event_detail",
                         "cases": "case_detail",
                         "field_templates": "config_fieldtemplate_update",
-                        "knowledge": "knowledge_detail" if getattr(item, "archived_at", None) else "knowledge_edit",
                     }[kind],
                     args=[item.pk],
                 ),
@@ -591,7 +543,6 @@ def list_column_context(request, kind, page_rows, *, configuration=None):
             "events": _("Kontakte"),
             "cases": _("Fälle"),
             "field_templates": _("Feldvorlagen"),
-            "knowledge": _("Redaktion"),
         }[kind],
     )
     result.update(

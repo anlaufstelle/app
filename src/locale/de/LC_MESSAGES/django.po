@@ -2,7 +2,7 @@
 msgid ""
 msgstr ""
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-20 19:24+0100\n"
+"POT-Creation-Date: 2026-11-19 20:45+0100\n"
 "Language: de\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
@@ -2267,29 +2267,9 @@ msgstr "inaktiv"
 msgid "Vollständiger Name"
 msgstr "Vollständiger Name"
 
-#: src/core/models/settings.py:73
-msgid "Standard-Dokumentationstyp für Kontakte und Ereignisse"
-msgstr "Standard-Dokumentationstyp für Kontakte und Ereignisse"
-
-#: src/core/models/settings.py:82
-msgid "Standard-Dokumentationstyp für Personen"
-msgstr "Standard-Dokumentationstyp für Personen"
-
-#: src/core/models/settings.py:91
-msgid "Standard-Dokumentationstyp für Fälle"
-msgstr "Standard-Dokumentationstyp für Fälle"
-
-#: src/core/models/settings.py:100
-msgid "Standard-Dokumentationstyp für Episoden"
-msgstr "Standard-Dokumentationstyp für Episoden"
-
-#: src/core/models/settings.py:109
-msgid "Standard-Dokumentationstyp für Aufgaben"
-msgstr "Standard-Dokumentationstyp für Aufgaben"
-
-#: src/core/models/settings.py:418
-msgid "Wählen Sie einen Dokumentationstyp aus dieser Einrichtung."
-msgstr "Wählen Sie einen Dokumentationstyp aus dieser Einrichtung."
+#: src/core/models/settings.py:48
+msgid "Standard-Dokumentationstyp"
+msgstr "Standard-Dokumentationstyp"
 
 #: src/core/models/settings.py:57
 msgid "Session-Timeout (Minuten)"
@@ -8328,10 +8308,6 @@ msgstr "Neuer Import"
 msgid "Angelegt"
 msgstr "Angelegt"
 
-#: src/templates/core/import/list.html:40
-msgid "Anzeigen"
-msgstr "Anzeigen"
-
 #: src/templates/core/import/list.html:45
 msgid "Noch kein Import angelegt."
 msgstr "Noch kein Import angelegt."
@@ -12809,15 +12785,6 @@ msgstr "Zeigt Kontakte und Personen nach Kontaktstufe, Dokumentationstyp und Alt
 msgid "Tabelle"
 msgstr "Tabelle"
 
-#: src/core/services/knowledge_markdown.py:13
-#, python-format
-msgid "Tabelle %(number)d"
-msgstr "Tabelle %(number)d"
-
-#: src/templates/core/knowledge/_editorial_filters.html:23
-msgid "Alle Kategorien"
-msgstr "Alle Kategorien"
-
 #: src/core/reporting/backends/quantity_sum.py:35
 msgid "Stückzahl"
 msgstr "Stückzahl"
@@ -14904,6 +14871,10 @@ msgid_plural "%(n)s Aufgaben verweisen auf diesen Typ — ein Löschen ist daher
 msgstr[0] "%(n)s Aufgabe verweist auf diesen Typ — ein Löschen ist daher nicht möglich."
 msgstr[1] "%(n)s Aufgaben verweisen auf diesen Typ — ein Löschen ist daher nicht möglich."
 
+#: src/templates/core/config/document_types/form.html:60
+msgid "Legt fest, wofür der Typ gilt: Ereignis, Person, Fall, Episode oder Aufgabe. Nach dem Anlegen nicht änderbar."
+msgstr "Legt fest, wofür der Typ gilt: Ereignis, Person, Fall, Episode oder Aufgabe. Nach dem Anlegen nicht änderbar."
+
 #: src/templates/core/config/document_types/form.html:61
 msgid "Ereignis-Typen dokumentieren Kontakte im Zeitstrom; nur sie nutzen Systemtyp, Berichtsschlüssel, Mindest-Kontaktstufe, Aufbewahrungsfrist und Strichliste. Person-Typen ergänzen die Personenakte um eigene Felder, Fall-Typen den Fall, Episoden-Typen die Episode und Aufgaben-Typen die Aufgabe."
 msgstr "Ereignis-Typen dokumentieren Kontakte im Zeitstrom; nur sie nutzen Systemtyp, Berichtsschlüssel, Mindest-Kontaktstufe, Aufbewahrungsfrist und Strichliste. Person-Typen ergänzen die Personenakte um eigene Felder, Fall-Typen den Fall, Episoden-Typen die Episode und Aufgaben-Typen die Aufgabe."
@@ -16259,11 +16230,8 @@ msgstr "Ohne sichtbaren passenden Kontakt"
 msgid "„Ereignisse“ steht direkt unter „Zeitstrom“ in der Seitenleiste, mobil unter „Mehr → Ereignisse“. Die Kontaktzahl in der Kennzahlenzeile übernimmt Tag, Dokumentationstyp und Schicht und öffnet die Liste ohne Strichlisten-Einträge."
 msgstr "„Ereignisse“ steht direkt unter „Zeitstrom“ in der Seitenleiste, mobil unter „Mehr → Ereignisse“. Die Kontaktzahl in der Kennzahlenzeile übernimmt Tag, Dokumentationstyp und Schicht und öffnet die Liste ohne Strichlisten-Einträge."
 
-msgid "Knopf ‚Verlassen‘ anzeigen"
-msgstr "Knopf ‚Verlassen‘ anzeigen"
-
-msgid "Die Tastenkürzel zum schnellen Verlassen bleiben verfügbar."
-msgstr "Die Tastenkürzel zum schnellen Verlassen bleiben verfügbar."
+msgid "Suche öffnen"
+msgstr "Suche öffnen"
 
 msgid "Kalender öffnen"
 msgstr "Kalender öffnen"
@@ -16592,146 +16560,5 @@ msgstr "Aufbewahrung privater Notizen (Tage)"
 msgid "Nach wie vielen Tagen ohne Änderung private Notizen endgültig gelöscht werden."
 msgstr "Nach wie vielen Tagen ohne Änderung private Notizen endgültig gelöscht werden."
 
-msgid "Aktivitäten durchsuchen"
-msgstr "Aktivitäten durchsuchen"
-
-msgid "Zur Aktivitätenliste"
-msgstr "Zur Aktivitätenliste"
-
-msgid "Objekttyp"
-msgstr "Objekttyp"
-
-msgid "Alle Objekttypen"
-msgstr "Alle Objekttypen"
-
-msgid "Das Bis-Datum liegt vor dem Von-Datum."
-msgstr "Das Bis-Datum liegt vor dem Von-Datum."
-
-msgid "Keine passenden Aktivitäten gefunden."
-msgstr "Keine passenden Aktivitäten gefunden."
-
-msgid "Es gibt noch keine Aktivitäten."
-msgstr "Es gibt noch keine Aktivitäten."
-
-#, python-format
-msgid "%(count)s Aktivität gefunden."
-msgid_plural "%(count)s Aktivitäten gefunden."
-msgstr[0] "%(count)s Aktivität gefunden."
-msgstr[1] "%(count)s Aktivitäten gefunden."
-
-msgid "Artikel verwenden die Sensibilitätsstufe Normal."
-msgstr "Artikel verwenden die Sensibilitätsstufe Normal."
-
-msgid "Artikeltypen müssen aktiv sein."
-msgstr "Artikeltypen müssen aktiv sein."
-
-msgid "Für Artikel können Sie normale, unverschlüsselte Felder ohne Dateiupload zuordnen."
-msgstr "Für Artikel können Sie normale, unverschlüsselte Felder ohne Dateiupload zuordnen."
-
-msgid "Wählen Sie einen gültigen Dokumentationstyp für diesen Artikel."
-msgstr "Wählen Sie einen gültigen Dokumentationstyp für diesen Artikel."
-
-msgid "Diese Feldvorlage enthält gespeicherte Artikelwerte."
-msgstr "Diese Feldvorlage enthält gespeicherte Artikelwerte."
-
-msgid "Beim Wechsel gehen die Eingaben in diesen Feldern verloren."
-msgstr "Beim Wechsel gehen die Eingaben in diesen Feldern verloren."
-
-msgid "Typ beibehalten"
-msgstr "Typ beibehalten"
-
-msgid "Typ wechseln"
-msgstr "Typ wechseln"
-
-msgid "Zusatzfelder laden"
-msgstr "Zusatzfelder laden"
-
-msgid "Feld zuordnen"
-msgstr "Feld zuordnen"
-
-msgid "Legt den Träger des Typs fest. Nach dem Anlegen bleibt diese Wahl fest."
-msgstr "Legt den Träger des Typs fest. Nach dem Anlegen bleibt diese Wahl fest."
-
-#: src/core/services/list_bulk_actions.py:70
-msgid "Ausgewählte Artikel archivieren"
-msgstr "Ausgewählte Artikel archivieren"
-
-#: src/core/services/list_bulk_actions.py:71
-msgid "Ausgewählte Artikel reaktivieren"
-msgstr "Ausgewählte Artikel reaktivieren"
-
-#: src/core/services/list_bulk_actions.py:176
-msgid "Der Artikel verschwindet aus der Wissensübersicht und bleibt in der Redaktion erhalten."
-msgstr "Der Artikel verschwindet aus der Wissensübersicht und bleibt in der Redaktion erhalten."
-
-#: src/core/services/list_bulk_actions.py:178
-msgid "Die veröffentlichte Fassung wird wieder für das Team sichtbar."
-msgstr "Die veröffentlichte Fassung wird wieder für das Team sichtbar."
-
-#: src/core/services/list_bulk_actions.py:179
-msgid "Der Artikel steht wieder als Entwurf in der Redaktion bereit."
-msgstr "Der Artikel steht wieder als Entwurf in der Redaktion bereit."
-
-msgid "Art"
-msgstr "Art"
-
-msgid "Beim Speichern entfallen Vorbelegungen, die für diesen Typ nicht mehr zulässig sind."
-msgstr "Beim Speichern entfallen Vorbelegungen, die für diesen Typ nicht mehr zulässig sind."
-
-msgid "Bereich"
-msgstr "Bereich"
-
-msgid "Die Schnellvorlage wurde gespeichert."
-msgstr "Die Schnellvorlage wurde gespeichert."
-
-msgid "Die neue Vorlage öffnet sich in einem weiteren Tab. Ihre Eingaben bleiben hier erhalten."
-msgstr "Die neue Vorlage öffnet sich in einem weiteren Tab. Ihre Eingaben bleiben hier erhalten."
-
-msgid "Diese Schnellvorlage ist nicht mehr verfügbar. Sie können das Formular selbst ausfüllen."
-msgstr "Diese Schnellvorlage ist nicht mehr verfügbar. Sie können das Formular selbst ausfüllen."
-
-msgid "Eine vorbelegte Angabe ist für diesen Dokumentationstyp nicht verfügbar."
-msgstr "Eine vorbelegte Angabe ist für diesen Dokumentationstyp nicht verfügbar."
-
-#, python-format
-msgid "Episodenvorlage „%(name)s“"
-msgstr "Episodenvorlage „%(name)s“"
-
-msgid "Es gibt noch keine Schnellvorlagen."
-msgstr "Es gibt noch keine Schnellvorlagen."
-
-msgid "Fall auswählen"
-msgstr "Fall auswählen"
-
-msgid "Fall oder Person suchen"
-msgstr "Fall oder Person suchen"
-
-msgid "Für diesen Typ gibt es noch keine Schnellvorlagen."
-msgstr "Für diesen Typ gibt es noch keine Schnellvorlagen."
-
-msgid "Keine passenden offenen Fälle gefunden."
-msgstr "Keine passenden offenen Fälle gefunden."
-
-msgid "Neue Schnellvorlage"
-msgstr "Neue Schnellvorlage"
-
-msgid "Schnellvorlage bearbeiten"
-msgstr "Schnellvorlage bearbeiten"
-
-msgid "Schnellvorlagen"
-msgstr "Schnellvorlagen"
-
-msgid "Schnellvorlagen dieses Typs"
-msgstr "Schnellvorlagen dieses Typs"
-
-msgid "Vorbelegte Werte"
-msgstr "Vorbelegte Werte"
-
-msgid "Vorbelegungen sind für unverschlüsselte Angaben der Stufe Normal möglich. Dateien sind ausgenommen."
-msgstr "Vorbelegungen sind für unverschlüsselte Angaben der Stufe Normal möglich. Dateien sind ausgenommen."
-
-msgid "Vorlagen öffnen sich in einem weiteren Tab."
-msgstr "Vorlagen öffnen sich in einem weiteren Tab."
-
-msgid "— Ohne Vorbelegung —"
-msgstr "— Ohne Vorbelegung —"
+msgid "Die ID öffnet den Eintrag und bleibt in jeder Ansicht sichtbar."
+msgstr "Die ID öffnet den Eintrag und bleibt in jeder Ansicht sichtbar."

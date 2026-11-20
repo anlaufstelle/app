@@ -44,7 +44,6 @@ NAV_ROUTE_PREFIXES = (
     # Bestätigung) sind Zeitstrom-Territorium — ohne den Präfix fiele eine
     # neue events/-Seite ohne Familien-Mitgliedschaft nicht auf (dieselbe
     # Defektklasse wie der in T1 behobene audit_detail-Fall).
-    "activities/",
     "events/",
     "config/",
     "import/",
@@ -88,10 +87,7 @@ NAV_ROUTE_PREFIXES = (
 # saved_filter_load and saved_filter_edit (+5).
 # #2904: list_columns (+1); #2923: list_bulk_review and list_bulk_execute (+2).
 # #94 adds eight knowledge routes and #2935 the personal note route: 196 -> 205.
-# #2996 adds the activity list: 205 -> 206.
-# #2843 adds quick-template list, create, edit and episode selection: 206 -> 210.
-# #2991 adds redirects for the eight legacy knowledge routes: 210 -> 218.
-_EXPECTED_TOTAL_PATTERNS = 218
+_EXPECTED_TOTAL_PATTERNS = 205
 
 
 def _prefixed_route_names() -> dict[str, str]:

@@ -38,7 +38,7 @@ from core.reporting.registry import describe_type_bindings, diagnose_type_bindin
 from core.services import config as config_service
 from core.services.config import ConfigDeleteBlocked
 from core.services.events import evaluate_tally_eligibility
-from core.services.knowledge_schema import FIELD_TYPES
+from core.services.knowledge_schema import PROTECTED_KNOWLEDGE_SCHEMA, knowledge_field_templates
 from core.utils.ratelimit import ratelimit
 from core.views.config._context import board_context, condition_board_context
 from core.views.mixins import (
@@ -161,9 +161,7 @@ class ConfigDocumentTypeListView(FacilityAdminRequiredMixin, PaginatedListMixin,
             qs = qs.filter(is_active=False)
 
         qs = qs.annotate(
-            event_count=_count_sub(
-                Event.objects.for_facility(request.current_facility).filter(document_type=OuterRef("pk"))
-            ),
+            event_count=Count("events"),
             block_count=_count_sub(FieldGroup.objects.filter(document_type=OuterRef("pk"))),
             field_count=_count_sub(DocumentTypeField.objects.filter(document_type=OuterRef("pk"))),
             condition_count=_count_sub(
@@ -194,13 +192,9 @@ class ConfigDocumentTypeCreateView(FacilityAdminRequiredMixin, View):
     def post(self, request):
         form = DocumentTypeForm(request.POST, facility=request.current_facility)
         if form.is_valid():
-            try:
-                obj = config_service.save_document_type(request, form, creating=True)
-            except ValidationError as error:
-                form.add_error(None, error)
-            else:
-                messages.success(request, _("Dokumentationstyp „%(name)s“ wurde angelegt.") % {"name": obj.name})
-                return redirect("core:config_doctype_detail", pk=obj.pk)
+            obj = config_service.save_document_type(request, form, creating=True)
+            messages.success(request, _("Dokumentationstyp „%(name)s“ wurde angelegt.") % {"name": obj.name})
+            return redirect("core:config_doctype_detail", pk=obj.pk)
         return render(request, FORM_TEMPLATE, {"form": form, "is_edit": False})
 
 
@@ -214,9 +208,7 @@ class ConfigDocumentTypeDetailView(FacilityAdminRequiredMixin, View):
 
             context = {
                 "doc_type": doc_type,
-                "knowledge_core_slugs": FIELD_TYPES,
-                "knowledge_assignments": doc_type.fields.select_related("field_template").order_by("sort_order", "pk"),
-                "knowledge_add_form": DocumentTypeFieldAddForm(doc_type=doc_type),
+                "knowledge_templates": knowledge_field_templates(request.current_facility),
                 "usage_count": KnowledgeArticle.objects.for_facility(request.current_facility)
                 .filter(document_type=doc_type)
                 .count(),
@@ -252,6 +244,8 @@ class ConfigDocumentTypeUpdateView(FacilityAdminRequiredMixin, View):
 
     def get(self, request, pk):
         doc_type = get_object_or_404(DocumentType, pk=pk, facility=request.current_facility)
+        if doc_type.entity_type == DocumentType.EntityType.KNOWLEDGE:
+            return redirect("core:config_doctype_detail", pk=doc_type.pk)
         form = DocumentTypeForm(instance=doc_type, facility=request.current_facility)
         context = {
             "form": form,
@@ -264,6 +258,9 @@ class ConfigDocumentTypeUpdateView(FacilityAdminRequiredMixin, View):
     @method_decorator(ratelimit(key="user", rate=RATELIMIT_MUTATION, method="POST", block=True))
     def post(self, request, pk):
         doc_type = get_object_or_404(DocumentType, pk=pk, facility=request.current_facility)
+        if doc_type.entity_type == DocumentType.EntityType.KNOWLEDGE:
+            messages.error(request, PROTECTED_KNOWLEDGE_SCHEMA)
+            return redirect("core:config_doctype_detail", pk=doc_type.pk)
         form = DocumentTypeForm(request.POST, instance=doc_type, facility=request.current_facility)
         if form.is_valid():
             try:
@@ -415,6 +412,6 @@ class ConfigDocTypeFieldRemoveView(FacilityAdminRequiredMixin, View):
         name = dtf.field_template.name
         try:
             config_service.remove_field_from_doctype(request, dtf)
-        except ProtectedError as error:
-            return board_response(request, doc_type, error=error.args[0])
+        except ProtectedError:
+            return board_response(request, doc_type, error=PROTECTED_KNOWLEDGE_SCHEMA)
         return board_response(request, doc_type, message=_("Feld „%(name)s“ wurde entfernt.") % {"name": name})
