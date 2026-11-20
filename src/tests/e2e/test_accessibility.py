@@ -65,9 +65,9 @@ AUTHENTICATED_PAGES = [
     # Anwendungsbetreuung falsch — Lauf 1 lief hier in den Timeout. Die H1
     # traegt jede Rolle.
     ("zeitstrom", "/", "#main-content h1:has-text('Zeitstrom')"),
-    # /start/ ist eine Weiche: die Anwendungsbetreuung landet auf /verwaltung/
-    # (Refs #1813) — gescannt wird also die Verwaltungs-Uebersicht.
-    ("start_facility_admin", "/start/", "[data-testid='subnav-verwaltung']"),
+    ("start_facility_admin", "/start/", "[data-testid='operational-dashboard']"),
+    ("dashboard_layout", "/start/anpassen/", "[data-testid='dashboard-layout-editor']"),
+    ("verwaltung", "/verwaltung/", "[data-testid='subnav-verwaltung']"),
     ("client_list", "/clients/", "#main-content h1:has-text('Personen')"),
     ("client_create", "/clients/new/", "#main-content h1:has-text('Person anlegen')"),
     ("case_list", "/cases/", "#main-content h1:has-text('Fälle')"),
@@ -244,13 +244,8 @@ class TestAxeSeitenMatrix:
         _scan(super_admin_page, base_url, page_key, a11y_baseline, a11y_report_path)
 
     def test_staff_dashboard(self, staff_page, base_url, a11y_baseline, a11y_report_path):
-        """Fachkraft: ``/start/`` leitet auf den Zeitstrom um (Refs #1124).
-
-        Eigener ``page_key``, obwohl das Ziel dieselbe URL wie ``zeitstrom`` ist:
-        Navigation, Sichtbarkeiten und Aktionsleisten haengen an der Rolle, das
-        gerenderte Markup ist also ein anderes.
-        """
-        _open(staff_page, base_url, "/start/", "[data-testid='zeitstrom-head']")
+        """Fachkraft: Die Startseite hat eigene Aktionen und Vorschauen."""
+        _open(staff_page, base_url, "/start/", "[data-testid='operational-dashboard']")
         _scan(staff_page, base_url, "start_staff", a11y_baseline, a11y_report_path)
 
     def test_assistant_zeitstrom(self, assistant_page, base_url, a11y_baseline, a11y_report_path):

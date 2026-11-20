@@ -156,10 +156,7 @@ def open_mobile_more(page: Page) -> Locator:
 
 
 def header_search(page: Page) -> Locator:
-    """Open compact mobile search when necessary and return the shared field."""
-    trigger = page.locator("[data-mobile-search-trigger]:visible")
-    if trigger.count() and trigger.get_attribute("aria-expanded") == "false":
-        trigger.click()
+    """Return the shared search field."""
     field = page.locator("[data-testid='header-search'] [data-testid='global-search-input']")
     field.wait_for(state="visible", timeout=10000)
     return field

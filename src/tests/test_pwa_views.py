@@ -866,7 +866,9 @@ class TestPrecachedShellBumpGuard:
     # hash moves.
     # Refs #2943: the consent partial also enters the shell source hash. The
     # mobile menu fix is part of the same unpublished v70 generation.
-    _PINNED_SHELL_HASH = "0691344d7ba03d5a824b09105d6c622ef17c700be22150cd998417c226542440"
+    # Contextual back links add attributes only to live pages. Offline shells
+    # render exactly the same HTML, so only the template source hash changes.
+    _PINNED_SHELL_HASH = "6d5ba24176c1a32a483434ab9bbbe4d9434a79c2b8cbf2592ad9aed41fb4b251"
     # Refs #1904: SHA-256 over the Content-Security-Policy headers the server
     # delivers with the precached offline home (see _policy_fingerprint). Every
     # precached shell and every runtime entry keeps the policy it was stored
@@ -1235,12 +1237,18 @@ class TestServiceWorkerRobustness:
         )
 
     def test_read_path_fetches_have_lie_fi_timeout(self, client):
-        """Dieser Test ist gegen den heutigen Code ROT: Navigation- und
-        Static-Netzpfad haben keinen Timeout. Refs #1351, Refs #1386."""
+        """Navigation- und Static-Netzpfad tragen beide die Lese-Deadline
+        (Refs #1351, Refs #1386). Sie gilt nur bis zu den Antwort-Headern:
+        ``AbortSignal.timeout`` lief weiter und schnitt lange Tabellen-Bodies
+        ab (Refs #2942), deshalb darf es im Lesepfad nicht zurueckkommen."""
         body = self._sw_body(client)
         assert "const READ_FETCH_TIMEOUT_MS = 8000;" in body
-        assert body.count("AbortSignal.timeout(READ_FETCH_TIMEOUT_MS)") == 2, (
-            "Navigation- und Static-Netzpfad muessen beide AbortSignal.timeout(READ_FETCH_TIMEOUT_MS) nutzen."
+        assert "setTimeout(() => controller.abort(), READ_FETCH_TIMEOUT_MS)" in body
+        assert body.count("_fetchRead(request)") == 3, (
+            "Navigation- und Static-Netzpfad muessen beide ueber _fetchRead laufen (Definition + zwei Aufrufe)."
+        )
+        assert "AbortSignal.timeout(READ_FETCH_TIMEOUT_MS)" not in body, (
+            "Ein absoluter Lese-Timer bricht den noch laufenden Antwort-Body ab (Refs #2942)."
         )
 
     def test_swr_cold_start_never_responds_with_undefined(self, client):
