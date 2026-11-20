@@ -55,7 +55,7 @@ NAV_ROUTE_PREFIXES = (
     "audit/",
     "dsgvo/",
     "statistics/",
-    "wissen/",
+    "knowledge/",
 )
 
 
