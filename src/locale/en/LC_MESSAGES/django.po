@@ -16583,6 +16583,7 @@ msgstr "The published version becomes visible to the team again."
 #: src/core/services/list_bulk_actions.py:179
 msgid "Der Artikel steht wieder als Entwurf in der Redaktion bereit."
 msgstr "The article becomes available to editors again as a draft."
+
 msgid "Art"
 msgstr "Type"
 
