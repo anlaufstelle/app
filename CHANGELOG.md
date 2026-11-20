@@ -59,6 +59,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **„Notiz“ entfällt in neuen Strichlisten** (#2953) — Neue Einrichtungen erfassen Notizen mit Freitext in der Kontaktdokumentation. Bestehende Einrichtungen behalten ihre Kacheleinstellung auch beim erneuten Paketimport.
 - **Codefeld der 2FA-Anmeldung automatisch fokussieren** (#2918) — Authenticator- und Backup-Codes lassen sich nach dem Laden, beim Methodenwechsel und nach einem ungültigen Code direkt eintippen.
 - **Rückmeldungen zur Offline-Mitnahme** (#2630) — Auch bei schnell aufeinanderfolgenden Aktionen bleibt die jeweils neueste Meldung für ihre volle Anzeigedauer sichtbar.
+- **Lange Listen laden vollständig** (#2942) — Eine große Tabelle bleibt nicht mehr unten leer, wenn ihre Übertragung länger als acht Sekunden dauert. Die Wartegrenze der App gilt nur noch, bis der Server zu antworten beginnt; bleibt die Antwort ganz aus, erscheint wie bisher die Offline-Ansicht.
 - **Dokumentationstyp-Liste lädt auch bei vielen Ereignissen** (#2944) — Die Liste unter Konfiguration → Dokumentationstypen landet bei einem großen Ereignisbestand nicht mehr in der Offline-Ansicht. Die angezeigten Ereigniszahlen bleiben gleich.
 
 ### Docs
