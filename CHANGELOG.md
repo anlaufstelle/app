@@ -27,7 +27,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **Aktive Aufbewahrungssperren erkennen** (#2920) — Personen, Fälle und Ereignisse zeigen im Kopfbereich einen Hinweis auf wirksame Aufbewahrungssperren. In der Fallliste markiert ein Badge betroffene Fälle.
 - **Kalender und Uhrzeitauswahl** (#2845) — Datums- und Zeitfelder bieten neben der lokalisierten Eingabe eine Browser-Auswahl. Die Auswahl steht auch in Offline-Formularen zur Verfügung.
 - **Startzustand für Feldgruppen** (#2905) — Bei einklappbaren Feldgruppen lässt sich festlegen, ob sie im Formular und in der Vorschau geschlossen starten. Feldfehler öffnen die betreffende Gruppe.
-- **Wissensdatenbank für Einrichtungen** (#94) — Das Team findet veröffentlichte Markdown-Artikel über die Volltextsuche und nach Kategorien. Die Redaktion verwaltet Artikel in einer Tabelle und kann archivierte Artikel lesen und reaktivieren.
+- **Wissensdatenbank für Einrichtungen** (#94) — Das Team findet unter `/knowledge/` veröffentlichte Markdown-Artikel über die Volltextsuche und nach Kategorien. Die Redaktion verwaltet Artikel in einer Tabelle und kann archivierte Artikel lesen und reaktivieren.
 - **Filter für die Redaktion** (#2993) — Wissensartikel lassen sich nach Status und Kategorie filtern. Die Redaktion sieht die Trefferzahl und kann einzelne Filter direkt entfernen.
 - **Dokumentationstypen für Wissensartikel** (#2994) — Einrichtungen können mehrere Artikeltypen mit eigenen Zusatzfeldern anlegen. Vor einem Typwechsel zeigt das Anlageformular die ausgefüllten Felder an, deren Angaben dabei verworfen würden.
 - **Persönliche Ansichten der Wissensredaktion** (#2995) — Die Redaktion filtert nach Typ, Zusatzfeldern und Änderungszeitraum, wählt Spalten einschließlich „Erstellt von“, sortiert und speichert Ansichten. Angeheftete Filter sind direkt erreichbar und markierte Artikel lassen sich gemeinsam archivieren oder reaktivieren.
@@ -48,7 +48,6 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Changed
 
 - **„Verlassen“ persönlich anzeigen** (#2971) — Mobil steht der Knopf links neben der Suche. Im Profil lässt er sich ausblenden, die Tastenkürzel bleiben verfügbar.
-- **Adresse der Wissensdatenbank** (#94) — Links in der Anwendung öffnen Wissen unter `/knowledge/`. Gespeicherte Links unter `/wissen/` führen mit ihren Filtern zum entsprechenden Ziel.
 - **Rücklink zur Ausgangsseite** (#1802) — Wer ein Objekt aus einer internen Leseseite öffnet, kann zu ihr mit ihren Filtern zurückkehren. Nach dem Speichern führt der Rücklink zum Standardziel, wenn das Bearbeitungsformular die Ausgangsseite war.
 - **Ereignisse in der Navigation** (#2958) — Die Liste der dokumentierten Kontakte ist in der Seitenleiste und im mobilen Mehr-Menü als „Ereignisse“ erreichbar.
 - **Hilfe zum aktuellen Bereich** (#2101) — „Hilfe“ in Navigation und Fußzeile öffnet direkt das passende Thema. Für Seiten ohne eigenes Thema öffnet sich die Übersicht.
