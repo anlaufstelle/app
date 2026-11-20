@@ -1,28 +1,15 @@
 """Configured detail groups remain independently operable (Refs #2909)."""
 
 import json
-import subprocess
-import sys
 import uuid
 from textwrap import indent
 
 import pytest
 from playwright.sync_api import expect
 
-from ._helpers import track_console_errors
+from ._helpers import django_shell, track_console_errors
 
 pytestmark = pytest.mark.e2e
-
-
-def _shell(e2e_env, code):
-    result = subprocess.run(
-        [sys.executable, "src/manage.py", "shell", "-c", code],
-        env=e2e_env,
-        capture_output=True,
-        text=True,
-        check=True,
-    )
-    return result.stdout
 
 
 @pytest.fixture(params=["client", "event", "case", "episode", "workitem"])
@@ -78,16 +65,14 @@ print("DETAIL_GROUP_RESULT="+json.dumps({{"url":reverse("core:"+name, kwargs={{"
     "collapsible":str(collapsible.pk), "fixed":str(fixed.pk)}}))
 """
     code = "from django.db import transaction\nwith transaction.atomic():\n" + indent(code, "    ")
-    stdout = _shell(e2e_env, code)
-    result = json.loads(
-        next(line.split("=", 1)[1] for line in stdout.splitlines() if line.startswith("DETAIL_GROUP_RESULT="))
-    )
+    lines = django_shell(e2e_env, code)
+    result = json.loads(next(line.split("=", 1)[1] for line in lines if line.startswith("DETAIL_GROUP_RESULT=")))
     try:
         yield result
     finally:
         # No shared seed object is modified; children are removed before their
         # PROTECT-referenced configuration and temporary parent person.
-        _shell(
+        django_shell(
             e2e_env,
             f"""
 from core.models import Case, Client, DocumentType, DocumentTypeField, Episode, Event, FieldTemplate, WorkItem
