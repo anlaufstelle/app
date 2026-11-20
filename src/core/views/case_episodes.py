@@ -3,8 +3,12 @@
 Aus :file:`views/cases.py` abgetrennt, damit Case-CRUD schlank bleibt.
 """
 
+from urllib.parse import urlencode
+
 from django.contrib import messages
 from django.core.exceptions import ValidationError
+from django.db.models import Q
+from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils.decorators import method_decorator
 from django.utils.translation import gettext_lazy as _
@@ -12,16 +16,23 @@ from django.views import View
 
 from core.constants import RATELIMIT_MUTATION
 from core.forms.episodes import EpisodeForm
-from core.models import Case
+from core.models import Case, DocumentType
 from core.models.episode import Episode
 from core.services.case import cases_with_live_client, update_episode
 from core.services.case.episodes import close_episode, create_episode
+from core.services.dashboard.quick_templates import (
+    apply_template,
+    get_template_for_user,
+    template_url,
+)
 from core.services.entity_details import entity_details_context
+from core.services.events.case_assignment import assignable_cases
 from core.services.form_state import FormStateConflictError
 from core.services.scoping import get_scoped_object
 from core.utils.ratelimit import ratelimit
 from core.views._dynamic_errors import add_dynamic_service_errors
-from core.views.mixins import StaffRequiredMixin, htmx_absage
+from core.views._quick_template_choices import quick_template_initial, render_quick_template_form
+from core.views.mixins import PaginatedListMixin, StaffRequiredMixin, htmx_absage
 from core.views.utils import object_back_link
 
 
@@ -71,8 +82,48 @@ def _meldung(exc):
     return exc.messages[0] if exc.messages else str(exc)
 
 
+class EpisodeTemplateCaseView(StaffRequiredMixin, PaginatedListMixin, View):
+    """Pick an open case for an episode template."""
+
+    def get(self, request):
+        facility = request.current_facility
+        template = get_template_for_user(
+            request.user, facility, request.GET.get("template"), entity_type=DocumentType.EntityType.EPISODE
+        )
+        if template is None:
+            raise Http404
+
+        cases = assignable_cases(facility, request.user).filter(client__processing_restricted_at__isnull=True)
+        query = request.GET.get("q", "").strip()[:200]
+        if query:
+            cases = cases.filter(Q(title__icontains=query) | Q(client__pseudonym__icontains=query))
+        page = self.paginate(cases.select_related("client").order_by("title", "pk"), request)
+        return render(
+            request,
+            "core/cases/episode_template_case.html",
+            {
+                "template": template,
+                "page": page,
+                "case_links": [(case, template_url(template, case=case.pk)) for case in page],
+                "query": query,
+                "extra_params": urlencode({"template": template.pk, "q": query}),
+                "back_link": object_back_link("core:case_list", _("Fälle")),
+            },
+        )
+
+
 class EpisodeCreateView(StaffRequiredMixin, View):
     """Create a new episode for a case."""
+
+    def _render(self, request, case, form, *, template=None):
+        return render_quick_template_form(
+            request,
+            "core/cases/episode_form.html",
+            _episode_context(case, form, is_edit=False),
+            DocumentType.EntityType.EPISODE,
+            applied=template,
+            case=case.pk,
+        )
 
     def get(self, request, case_pk):
         case = get_scoped_object(cases_with_live_client(), request, pk=case_pk)
@@ -80,9 +131,23 @@ class EpisodeCreateView(StaffRequiredMixin, View):
             messages.error(request, _("Episoden können nur für offene Fälle erstellt werden."))
             return redirect("core:case_detail", pk=case.pk)
 
-        form = EpisodeForm(facility=request.current_facility, user=request.user)
-        context = _episode_context(case, form, is_edit=False)
-        return render(request, "core/cases/episode_form.html", context)
+        facility = request.current_facility
+        entity = DocumentType.EntityType.EPISODE
+        template = get_template_for_user(request.user, facility, request.GET.get("template"), entity_type=entity)
+        if (
+            template
+            and not assignable_cases(facility, request.user)
+            .filter(pk=case.pk, client__processing_restricted_at__isnull=True)
+            .exists()
+        ):
+            raise Http404
+        form = EpisodeForm(
+            facility=facility,
+            user=request.user,
+            initial=quick_template_initial(template),
+            initial_data=apply_template(template) if template else None,
+        )
+        return self._render(request, case, form, template=template)
 
     @method_decorator(ratelimit(key="user", rate=RATELIMIT_MUTATION, method="POST", block=True))
     def post(self, request, case_pk):
@@ -106,18 +171,15 @@ class EpisodeCreateView(StaffRequiredMixin, View):
             except ValidationError as exc:
                 if hasattr(exc, "error_dict") and set(exc.error_dict) == {"ended_at"}:
                     form.add_error(None, exc)
-                    context = _episode_context(case, form, is_edit=False)
-                    return render(request, "core/cases/episode_form.html", context)
+                    return self._render(request, case, form)
                 if hasattr(exc, "error_dict"):
                     add_dynamic_service_errors(form, exc)
-                    context = _episode_context(case, form, is_edit=False)
-                    return render(request, "core/cases/episode_form.html", context)
+                    return self._render(request, case, form)
                 # The service rejected the freshly locked state; do not recheck the case here.
                 return _abgesagt(request, case, _meldung(exc))
             messages.success(request, _("Episode wurde erstellt."))
             return redirect("core:case_detail", pk=case.pk)
-        context = _episode_context(case, form, is_edit=False)
-        return render(request, "core/cases/episode_form.html", context)
+        return self._render(request, case, form)
 
 
 @method_decorator(

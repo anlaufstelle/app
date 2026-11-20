@@ -644,12 +644,13 @@ When a location closes, **archiving** is the intended route -- not deletion. Und
 
 ### 2.3 Settings per Facility
 
-Under **Management → Settings** (groups "General and convenience", "Security" and "Data protection and retention periods"), you can configure the following key fields, among others; the complete field list is shown directly in the settings form:
+Under **Management → Settings** (groups "General and convenience", "Document types", "Security" and "Data protection and retention periods"), you can configure the following key fields, among others; the complete field list is shown directly in the settings form:
 
 | Field | Default | Description |
 |---|---|---|
 | Full name | -- | Displayed in reports |
-| Default documentation type | -- | Pre-selected type for new entries |
+| Default document type for contacts and events | -- | Preselected type when documenting a contact or event |
+| Default document type for people, cases, episodes or tasks | -- | Separate default for each creation form. The user’s role must be permitted to use the type. |
 | Session timeout (minutes) | 30 | Automatic logout after inactivity |
 | Maximum session duration (hours) | 12 | Upper bound from sign-in, regardless of activity: after this time the session always ends and a new login is required. Allowed range 1-168; must be **greater** than the session timeout (converted to minutes), otherwise the form rejects the input. A change only takes effect at the **next** login -- sessions already running keep the deadline set when they signed in |
 | Retention anonymous (days) | 90 | Deletion period for anonymous contacts |
@@ -2616,5 +2617,5 @@ Person anonymization clears these dynamic fields as well as related titles and g
 
 <!-- translation-source: docs/admin-guide.md -->
 <!-- translation-version: v0.99.11 -->
-<!-- source-hash: ed3ca1269af8998575d562096e62c8a86c7bd6c3 -->
+<!-- source-hash: fc3175d7537b4e0cf84cf18fe83048faa986f1f3 -->
 <!-- translation-date: 2026-11-18 -->

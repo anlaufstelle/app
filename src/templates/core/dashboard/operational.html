@@ -4,7 +4,7 @@
 {% block title %}{% trans "Startseite" %} – Anlaufstelle{% endblock %}
 
 {% block content %}
-<div data-testid="operational-dashboard">
+<div data-testid="operational-dashboard" hx-headers='{"X-Dashboard-Layout-Revision":"{{ dashboard_layout_revision }}"}'>
     <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
         <div>
             <h1 class="text-[22px] font-bold text-ink">{% trans "Startseite" %}</h1>
@@ -24,12 +24,23 @@
         </div>
     </div>
 
-    {% include "core/zeitstrom/partials/bans_slot.html" %}
+    <form id="dashboard-ban-details-form" method="post" novalidate action="{% url 'core:dashboard' %}">
+        {% csrf_token %}
+    </form>
+    {% include "core/dashboard/partials/ban_watch.html" %}
+    {% if "bans" not in dashboard_layout and "metrics" not in dashboard_layout %}
+    {% include "core/dashboard/partials/ban_panel.html" %}
+    {% endif %}
     <div class="grid items-start gap-4 xl:grid-cols-2" data-testid="dashboard-widgets">
         {% for widget in dashboard_layout %}
-        <div class="min-w-0 {% if widget == "metrics" or widget == "tally" or widget == "feed" or widget == "my_tasks" %}xl:col-span-2{% endif %}" data-dashboard-widget="{{ widget }}">
+        <div class="min-w-0 {% if widget == "bans" or widget == "metrics" or widget == "tally" or widget == "feed" or widget == "my_tasks" or widget == "quick_templates" %}xl:col-span-2{% endif %}" data-dashboard-widget="{{ widget }}">
             {% if widget == "metrics" %}
             {% include "core/zeitstrom/partials/kpi_slot.html" %}
+            {% if "bans" not in dashboard_layout %}
+            {% include "core/dashboard/partials/ban_panel.html" %}
+            {% endif %}
+            {% elif widget == "bans" %}
+            {% include "core/dashboard/partials/ban_panel.html" %}
             {% elif widget == "tally" %}
             {% if tally_summary.rows %}
                 {% include "core/zeitstrom/partials/tally_panel.html" %}
@@ -39,6 +50,8 @@
                     <p class="text-[13px] text-ink-muted">{% trans "Für dieses Zeitfenster sind keine Strichlistenaktionen verfügbar." %}</p>
                 </section>
             {% endif %}
+            {% elif widget == "quick_templates" %}
+            {% include "core/dashboard/partials/quick_templates.html" %}
             {% elif widget == "feed" %}
             <section class="min-w-0 rounded-[10px] border border-subtle bg-surface p-4" aria-labelledby="dashboard-feed-heading">
                 <div class="mb-2 flex flex-wrap items-center justify-between gap-x-4">
@@ -69,6 +82,8 @@
             {% include "core/dashboard/partials/my_tasks.html" %}
             {% elif widget == "administration" and current_facility %}
             {% include "core/dashboard/partials/administration.html" %}
+            {% else %}
+            {% include "core/dashboard/partials/work_widget.html" %}
             {% endif %}
         </div>
         {% empty %}

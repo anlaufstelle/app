@@ -1,6 +1,7 @@
 """Tests fuer die Benutzerprofilseite."""
 
 import pytest
+from django.test import Client
 from django.urls import reverse
 from django.utils import timezone
 
@@ -19,6 +20,39 @@ class TestAccountProfileView:
         client.force_login(staff_user)
         response = client.get(profile_url)
         assert response.status_code == 200
+
+    def test_quick_exit_button_preference_is_personal(self, client, staff_user, assistant_user, profile_url):
+        button = b'data-testid="quick-exit-button"'
+        dashboard = reverse("core:zeitstrom")
+        client.force_login(staff_user)
+        assert client.post(profile_url, {}).status_code == 400
+        assert button in client.get(profile_url).content
+
+        assert client.post(profile_url, {"show_quick_exit_button": "off", "user": assistant_user.pk}).url == profile_url
+        assert button not in client.get(dashboard).content
+        assert button not in client.get(reverse("password_change")).content
+        assert b"js/quick-exit.js" in client.get(dashboard).content
+        assert button in client.get(reverse("core:offline_client_shell")).content
+
+        other_browser = Client()
+        other_browser.force_login(assistant_user)
+        assert button in other_browser.get(dashboard).content
+        other_browser.force_login(staff_user)
+        assert button not in other_browser.get(dashboard).content
+
+        assert client.post(profile_url, {"show_quick_exit_button": "on"}).url == profile_url
+        assert button in client.get(dashboard).content
+
+    def test_demo_quick_exit_button_preference_is_per_session(self, client, staff_user, profile_url, settings):
+        settings.DEMO_MODE = True
+        button = b'data-testid="quick-exit-button"'
+        client.force_login(staff_user)
+        other_browser = Client()
+        other_browser.force_login(staff_user)
+
+        assert client.post(profile_url, {"show_quick_exit_button": "off"}).url == profile_url
+        assert button not in client.get(profile_url).content
+        assert button in other_browser.get(profile_url).content
 
     def test_profile_accessible_for_assistant(self, client, assistant_user, profile_url):
         client.force_login(assistant_user)

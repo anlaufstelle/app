@@ -8,7 +8,7 @@ import pytest
 from django.urls import reverse
 from django.utils import timezone
 
-from core.models import DocumentType, Event, PersonalDashboardLayout, WorkItem
+from core.models import AuditLog, DocumentType, Event, PersonalDashboardLayout, QuickTemplate, WorkItem
 from tests._tally_helpers import post_tally
 
 
@@ -44,6 +44,48 @@ class TestRoleDashboardView:
     def test_facilityless_users_cannot_open_operational_data(self, client, facility_less_admin):
         self._login(client, facility_less_admin)
         assert client.get(reverse("core:dashboard")).status_code == 403
+
+    def test_quick_templates_list_contains_only_usable_local_contacts(
+        self, client, assistant_user, facility, other_facility
+    ):
+        contact_type = DocumentType.objects.create(facility=facility, name="Kontakt Typ")
+        template = QuickTemplate.objects.create(facility=facility, document_type=contact_type, name="Telefonat")
+        for name, owner, type_fields, active in (
+            ("Vertrauliche Vorlage", facility, {"sensitivity": DocumentType.Sensitivity.HIGH}, True),
+            ("Deaktivierter Typ Vorlage", facility, {"is_active": False}, True),
+            ("Inaktive Vorlage", facility, {}, False),
+            ("Fremde Vorlage", other_facility, {}, True),
+        ):
+            kind = DocumentType.objects.create(facility=owner, name=f"{name} Typ", **type_fields)
+            QuickTemplate.objects.create(facility=owner, document_type=kind, name=name, is_active=active)
+
+        self._login(client, assistant_user)
+        response = client.get(reverse("core:dashboard"))
+        body = response.content.decode()
+        template_url = f"{reverse('core:event_create')}?template={template.pk}"
+
+        assert 'data-testid="dashboard-quick-templates"' in body
+        assert f'href="{template_url}"' in body
+        assert "Telefonat" in body
+        assert all(
+            name not in body
+            for name in ("Vertrauliche Vorlage", "Deaktivierter Typ Vorlage", "Inaktive Vorlage", "Fremde Vorlage")
+        )
+        assert client.get(template_url).context["applied_template"] == template
+
+        contact_type.is_active = False
+        contact_type.save(update_fields=["is_active"])
+        assert client.get(template_url).context["applied_template"] is None
+
+    def test_existing_personal_layout_can_enable_the_new_quick_templates_widget(self, client, admin_user, facility):
+        PersonalDashboardLayout.objects.create(owner=admin_user, facility=facility, widgets=["tally"])
+        self._login(client, admin_user)
+
+        body = client.get(reverse("core:dashboard")).content
+        assert b'data-testid="dashboard-quick-templates"' not in body
+        editor = client.get(reverse("core:dashboard_layout"))
+        row = next(row for row in editor.context["rows"] if row["key"] == "quick_templates")
+        assert not row["visible"]
 
     def test_feed_preview_limits_visible_entries_and_reuses_the_contact_count(
         self, client, assistant_user, facility, other_facility, doc_type_contact, monkeypatch
@@ -124,6 +166,64 @@ class TestRoleDashboardView:
         partial = client.get(url, {"partial": "feed"}, headers={"HX-Request": "true"})
         assert b'data-testid="zeitstrom-kpi-slot"' in partial.content
         assert b"feed-rows" not in partial.content
+
+    def test_reminders_show_own_open_items_through_the_rolling_week(self, client, staff_user, assistant_user, facility):
+        today = timezone.localdate()
+        pending, ignored = [], []
+        for days, assignee, status, expected in (
+            (-1, staff_user, WorkItem.Status.OPEN, True),
+            (6, staff_user, WorkItem.Status.IN_PROGRESS, True),
+            (7, staff_user, WorkItem.Status.OPEN, False),
+            (0, assistant_user, WorkItem.Status.OPEN, False),
+            (0, staff_user, WorkItem.Status.DONE, False),
+        ):
+            task = WorkItem.objects.create(
+                facility=facility,
+                assigned_to=assignee,
+                status=status,
+                title="Wiedervorlage",
+                remind_at=today + timedelta(days=days),
+            )
+            (pending if expected else ignored).append(reverse("core:workitem_detail", args=[task.pk]))
+        PersonalDashboardLayout.objects.create(owner=staff_user, facility=facility, widgets=["my_reminders"])
+
+        self._login(client, staff_user)
+        body = client.get(reverse("core:dashboard")).content.decode()
+
+        assert 'data-testid="dashboard-my-reminders"' in body
+        assert body.index(pending[0]) < body.index(pending[1])
+        assert all(item not in body for item in ignored)
+
+    def test_critical_events_link_only_recent_visible_operational_records(self, client, assistant_user, facility):
+        now = timezone.now()
+        crisis = DocumentType.objects.create(
+            facility=facility, name="Krise", system_type=DocumentType.SystemType.CRISIS
+        )
+        restricted = DocumentType.objects.create(
+            facility=facility,
+            name="Vertrauliche Krise",
+            system_type=DocumentType.SystemType.CRISIS,
+            sensitivity=DocumentType.Sensitivity.HIGH,
+        )
+        ordinary = DocumentType.objects.create(facility=facility, name="Regulärer Kontakt")
+        events = [
+            Event.objects.create(facility=facility, document_type=kind, occurred_at=instant, is_anonymous=True)
+            for kind, instant in (
+                (crisis, now),
+                (crisis, now - timedelta(hours=25)),
+                (restricted, now),
+                (ordinary, now),
+            )
+        ]
+        PersonalDashboardLayout.objects.create(owner=assistant_user, facility=facility, widgets=["critical_events"])
+
+        self._login(client, assistant_user)
+        body = client.get(reverse("core:dashboard")).content.decode()
+
+        assert 'data-testid="dashboard-critical-events"' in body
+        assert reverse("core:event_detail", args=[events[0].pk]) in body
+        assert all(reverse("core:event_detail", args=[event.pk]) not in body for event in events[1:])
+        assert "Vertrauliche Krise" not in body
 
     def test_my_tasks_shows_only_open_own_tasks_in_its_preview(self, client, staff_user, assistant_user, facility):
         WorkItem.objects.create(facility=facility, assigned_to=staff_user, title="Meine offene Aufgabe")
@@ -232,6 +332,16 @@ class TestSuperAdminDashboardAuditLinks:
         assert reverse("core:system_audit_list") in content
         # Exakter href-Match: "/audit/" ist Substring von "/system/audit/".
         assert f'href="{reverse("core:audit_log")}"' not in content
+
+    def test_critical_audit_tile_links_to_record_and_filtered_overview(self, client, super_admin_user):
+        entry = AuditLog.objects.create(action=AuditLog.Action.SECURITY_VIOLATION)
+        client.force_login(super_admin_user)
+        response = client.get(reverse("core:system_dashboard"))
+        body = response.content.decode()
+
+        assert 'data-testid="dashboard-critical-events"' in body
+        assert reverse("core:system_audit_detail", args=[entry.pk]) in body
+        assert f"{reverse('core:system_audit_list')}?critical=system&amp;hours=24" in body
 
     def test_audit_card_target_returns_200_for_super_admin(self, client, super_admin_user):
         client.force_login(super_admin_user)

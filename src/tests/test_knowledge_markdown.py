@@ -1,4 +1,5 @@
 from core.services.knowledge_markdown import render_article_markdown
+from core.services.personal_notes import render_markdown
 
 
 def test_article_renders_section_links_and_unique_heading_anchors():
@@ -34,3 +35,17 @@ def test_article_escapes_html_and_disables_unsafe_links_and_remote_images():
     assert "<img" not in html
     assert 'href="javascript:' not in html
     assert 'rel="noopener noreferrer"' in html
+
+
+def test_article_tables_keep_alignment_and_have_distinct_scroll_regions():
+    markdown = "| Links | Mitte | Rechts |\n| :--- | :---: | ---: |\n| A | | **B** |"
+    html, _ = render_article_markdown(f"{markdown}\n\n{markdown}")
+
+    assert html.count("<table>") == 2
+    assert '<th class="text-left">Links</th>' in html
+    assert '<td class="text-center"></td>' in html
+    assert '<td class="text-right"><strong>B</strong></td>' in html
+    assert 'aria-label="Tabelle 1" tabindex="0"' in html
+    assert 'aria-label="Tabelle 2" tabindex="0"' in html
+    assert "style=" not in html
+    assert "<table" not in render_markdown(markdown)

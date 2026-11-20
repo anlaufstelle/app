@@ -25,6 +25,8 @@ Erstellzeit — analog zur Inbox (:class:`core.views.workitems.WorkItemInboxView
 
 from __future__ import annotations
 
+from datetime import timedelta
+
 from django.db.models import Case, IntegerField, Value, When
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
@@ -87,6 +89,16 @@ def _ordered_open_workitems(facility, today):
 
 def dashboard_my_tasks(facility, user):
     return _ordered_open_workitems(facility, timezone.localdate()).filter(assigned_to=user)[:3]
+
+
+def dashboard_my_reminders(facility, user):
+    last_day = timezone.localdate() + timedelta(days=6)
+    return (
+        workitems_for_read(facility)
+        .filter(assigned_to=user, status__in=_OPEN_STATUSES, remind_at__lte=last_day)
+        .select_related("client")
+        .order_by("remind_at", "due_date", "-created_at", "pk")[:5]
+    )
 
 
 def build_focus_box(facility, *, limit=FOCUS_BOX_LIMIT) -> dict:

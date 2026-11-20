@@ -25,15 +25,15 @@ def test_personal_layout_order_visibility_and_reset(client, staff_user, assistan
     url = reverse("core:dashboard_layout")
     opened = client.get(url)
     defaults = dashboard_widgets(staff_user, facility)
-    assert defaults[:3] == ("metrics", "my_tasks", "tally")
+    assert defaults[:4] == ("bans", "metrics", "my_tasks", "tally")
 
-    moved = client.post(url, editor_data(opened, visible=["metrics", "my_tasks"], operation="up:my_tasks"))
+    moved = client.post(url, editor_data(opened, visible=["metrics", "my_tasks"], operation="down:metrics"))
     assert moved.status_code == 200
     assert dashboard_widgets(staff_user, facility) == defaults
     response = client.post(url, editor_data(moved, visible=["metrics", "my_tasks"]))
     assert response.url == reverse("core:dashboard")
     assert dashboard_widgets(staff_user, facility) == ("my_tasks", "metrics")
-    assert dashboard_widgets(assistant_user, facility)[:3] == ("tally", "feed", "handover")
+    assert dashboard_widgets(assistant_user, facility)[:4] == ("bans", "tally", "quick_templates", "feed")
     page = client.get(url)
     assert [row["key"] for row in page.context["rows"] if row["visible"]] == ["my_tasks", "metrics"]
 
@@ -61,7 +61,7 @@ def test_layout_scope_and_widget_allowlist(client, admin_user, facility, other_f
     admin_user.save(update_fields=["facility"])
     client.force_login(admin_user)
     assert client.post(url, editor_data(old_editor, visible=[])).status_code == 409
-    assert dashboard_widgets(admin_user, other_facility)[:2] == ("tally", "feed")
+    assert dashboard_widgets(admin_user, other_facility)[:3] == ("bans", "tally", "quick_templates")
     assert PersonalDashboardLayout.objects.for_facility(facility).get(owner=admin_user).widgets == [
         "feed",
         "administration",
@@ -73,7 +73,7 @@ def test_system_admin_can_save_an_empty_global_layout(client, super_admin_user):
     client.force_login(super_admin_user)
     url = reverse("core:dashboard_layout")
     opened = client.get(url)
-    assert len(dashboard_widgets(super_admin_user, None)) == 7
+    assert len(dashboard_widgets(super_admin_user, None)) == 8
     assert client.post(url, editor_data(opened, visible=[])).url == reverse("core:system_dashboard")
     assert dashboard_widgets(super_admin_user, None) == ()
     preference = PersonalDashboardLayout.objects.get(owner=super_admin_user)

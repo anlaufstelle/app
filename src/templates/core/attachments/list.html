@@ -43,6 +43,7 @@
     {# Ruecklink stehen bleiben — die Tabelle zeigte dann etwas anderes an, #}
     {# als die Ueberschrift verspricht. #}
     {% if show_removed %}<input type="hidden" name="removed" value="1">{% endif %}
+    {% include "components/_creator_columns_link.html" %}
 </div>
 
 {% comment %} Refs #1874: Zweite Ansicht derselben Liste — die über die Checkbox

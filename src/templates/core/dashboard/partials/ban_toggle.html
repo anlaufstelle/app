@@ -1,0 +1,10 @@
+<button type="submit" form="dashboard-ban-details-form" id="{{ toggle_id }}"
+        name="ban_details" value="{% if dashboard_bans_open %}hide:{{ dashboard_bans_fingerprint }}{% else %}show{% endif %}"
+        hx-post="{% url 'core:dashboard' %}" hx-include="#dashboard-ban-details-form"
+        hx-headers='{"X-Dashboard-Layout-Revision":"{{ dashboard_layout_revision }}"}'
+        hx-swap="none" hx-sync="#dashboard-ban-details-form:replace"
+        aria-controls="dashboard-ban-details" aria-expanded="{% if dashboard_bans_open %}true{% else %}false{% endif %}"
+        class="inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-full border border-ban/30 bg-ban-soft px-2.5 py-1 font-semibold text-ban-deep hover:border-ban focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">
+    {% include "components/_active_ban_count.html" with count=active_bans|length only %}
+    <span aria-hidden="true">{% if dashboard_bans_open %}▾{% else %}▸{% endif %}</span>
+</button>

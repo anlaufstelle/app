@@ -15,7 +15,7 @@ from django.shortcuts import redirect, render
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.cache import patch_vary_headers
-from django.utils.crypto import constant_time_compare
+from django.utils.crypto import constant_time_compare, salted_hmac
 from django.utils.decorators import method_decorator
 from django.utils.http import parse_etags
 from django.utils.translation import gettext_lazy as _
@@ -38,8 +38,9 @@ from core.services.case.handover_note import (
 )
 from core.services.dashboard import build_focus_box
 from core.services.dashboard.focus_box import dashboard_my_tasks
-from core.services.dashboard.layout import dashboard_widgets
+from core.services.dashboard.layout import dashboard_layout_state
 from core.services.dashboard.main import facility_admin_dashboard_context
+from core.services.dashboard.widgets import dashboard_widget_context
 from core.services.events import (
     build_feed_items,
     build_tally_summary,
@@ -48,10 +49,12 @@ from core.services.events import (
 )
 from core.services.system import can_filter_active_bans, get_active_bans
 from core.services.system.ban_details import (
+    ban_list_fingerprint,
     hide_ban_details,
     resolve_ban_details,
     show_ban_details,
 )
+from core.services.system.ban_revision import ban_revision_projection
 from core.services.zeitstrom_display import format_shift_window
 from core.services.zeitstrom_filters import ZEITSTROM_FILTER_KEYS, resolve_zeitstrom_state
 from core.services.zeitstrom_kpis import build_zeitstrom_kpis
@@ -189,7 +192,14 @@ def _selection_context(state, *, today):
         }
     prev_day = state.target_date - timedelta(days=1)
     next_day = state.target_date + timedelta(days=1)
+    activity_list_url = ""
+    if in_feed and state.feed_type == "activities":
+        day = state.target_date.isoformat()
+        activity_list_url = reverse(
+            "core:activity_list", query={"date_from": day, "date_to": day, "time_filter": state.time_filter_id}
+        )
     return {
+        "activity_list_url": activity_list_url,
         "prev_url": _selection_url(state, prev_day),
         "next_url": _selection_url(state, next_day) if next_day <= today else None,
         "today_url": ("?view=uebergabe" if state.is_handover else reverse("core:zeitstrom")),
@@ -369,17 +379,80 @@ class ZeitstromView(AssistantOrAboveRequiredMixin, TemplateView):
 class OperationalDashboardView(AssistantOrAboveRequiredMixin, TemplateView):
     template_name = "core/dashboard/operational.html"
     refresh_template = "core/dashboard/partials/refresh.html"
+    bans_template = "core/dashboard/partials/ban_updates.html"
 
     def get(self, request, *args, **kwargs):
-        if request.headers.get("HX-Request") and request.GET.get("partial") == "feed":
-            self.template_name = self.refresh_template
+        if request.headers.get("HX-Request"):
+            if request.GET.get("partial") == "bans":
+                return self._ban_updates()
+            if request.GET.get("partial") == "feed":
+                self.template_name = self.refresh_template
         return super().get(request, *args, **kwargs)
+
+    @method_decorator(ratelimit(key="user", rate=RATELIMIT_MUTATION, method="POST", block=True))
+    def post(self, request, *args, **kwargs):
+        choice = request.POST.get("ban_details", "")
+        if choice != "show" and not choice.startswith("hide:"):
+            return HttpResponse(status=400)
+        response = self._ban_updates(choice)
+        if request.headers.get("HX-Request"):
+            return response
+        return redirect("core:dashboard")
+
+    def _ban_updates(self, choice=None):
+        request = self.request
+        widgets, layout_revision = dashboard_layout_state(request.user, request.current_facility)
+        expected_layout = request.headers.get("X-Dashboard-Layout-Revision")
+        if expected_layout and expected_layout != layout_revision:
+            return HttpResponse(status=200, headers={"HX-Refresh": "true"})
+        revision = self._ban_revision(layout_revision)
+        if choice is None and request.headers.get("X-Dashboard-Bans-Revision") == revision:
+            return HttpResponse(status=204)
+        return render(request, self.bans_template, self._ban_context(widgets, layout_revision, revision, choice))
+
+    def _ban_revision(self, layout_revision):
+        request = self.request
+        projection = ban_revision_projection(request.current_facility, request.user)
+        return salted_hmac("dashboard-bans", f"{layout_revision}:{projection}", algorithm="sha256").hexdigest()
+
+    def _ban_context(self, widgets, layout_revision, revision, posted_choice=None):
+        request = self.request
+        facility, user = request.current_facility, request.user
+        active_bans = get_active_bans(facility, user=user)
+        fingerprint = ban_list_fingerprint(user, facility, active_bans)
+        widget_enabled = "bans" in widgets
+        scope = [user.pk, str(facility.pk), user.role, widget_enabled, "metrics" in widgets]
+        stored_scope, choice = request.session.get("dashboard_ban_details", (None, None))
+        if stored_scope != scope:
+            choice = None
+        if fingerprint and posted_choice in ("show", f"hide:{fingerprint}"):
+            choice = "show" if posted_choice == "show" else fingerprint
+            request.session["dashboard_ban_details"] = [scope, choice]
+        elif choice and choice != fingerprint:
+            if not fingerprint:
+                request.session.pop("dashboard_ban_details", None)
+                choice = None
+            elif choice != "show":
+                # A later return to this exact list must still surface the warning.
+                choice = "show"
+                request.session["dashboard_ban_details"] = [scope, choice]
+        return {
+            "active_bans": active_bans,
+            "can_filter_active_bans": can_filter_active_bans(facility, user),
+            "dashboard_bans_open": bool(fingerprint)
+            and choice != fingerprint
+            and (choice is not None or widget_enabled),
+            "dashboard_bans_fingerprint": fingerprint,
+            "dashboard_bans_revision": revision,
+            "dashboard_layout_revision": layout_revision,
+            "dashboard_layout": widgets,
+        }
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
         facility = self.request.current_facility
         user = self.request.user
-        widgets = dashboard_widgets(user, facility)
+        widgets, layout_revision = dashboard_layout_state(user, facility)
         refresh = self.template_name == self.refresh_template
         now = timezone.localtime()
         today = now.date()
@@ -401,6 +474,7 @@ class OperationalDashboardView(AssistantOrAboveRequiredMixin, TemplateView):
             context["tally_next"] = tally_next
             context["tally_filter_state"] = state.params
             ZeitstromView._add_tally_action_urls(context["tally_summary"], state.params, tally_next)
+        context.update(dashboard_widget_context(widgets, facility, user))
         if "my_tasks" in widgets:
             context["my_tasks"] = dashboard_my_tasks(facility, user)
         if "tasks" in widgets:
@@ -421,9 +495,8 @@ class OperationalDashboardView(AssistantOrAboveRequiredMixin, TemplateView):
         context.update(
             target_date=state.target_date,
             selected_filter=state.time_filter,
-            active_bans=get_active_bans(facility, user=user),
-            can_filter_active_bans=can_filter_active_bans(facility, user),
         )
+        context.update(self._ban_context(widgets, layout_revision, self._ban_revision(layout_revision)))
         return context
 
 
