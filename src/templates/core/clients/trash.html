@@ -12,6 +12,8 @@
         {% trans "Hier erscheinen Personen erst nach bestätigter Löschung (Vier-Augen-Prinzip) — ein laufender Löschantrag allein genügt nicht. Nach Ablauf der Papierkorb-Frist werden die Datensätze automatisch anonymisiert; bis dahin lassen sie sich wiederherstellen." %}
     </p>
 
+    <div class="mb-4">{% include "components/_creator_columns_link.html" %}</div>
+
     {% if clients %}
         <div class="list-frame">
         <div class="overflow-x-auto rounded-b-[9px]">
@@ -19,6 +21,8 @@
             <thead>
                 <tr>
                     <th scope="col">{% trans "Pseudonym" %}</th>
+                    <th scope="col">ID</th>
+                    {% if show_creator %}<th scope="col">{% trans "Erstellt von" %}</th>{% endif %}
                     <th scope="col">{% trans "Gelöscht am" %}</th>
                     <th scope="col">{% trans "Gelöscht von" %}</th>
                     <th scope="col" class="text-right">{% trans "Aktion" %}</th>
@@ -44,6 +48,8 @@
                         </span>
                         {% endif %}
                     </td>
+                    <td data-label="ID">{% include "components/_list_id.html" with pk=client.pk only %}</td>
+                    {% if show_creator %}<td data-label="{% trans 'Erstellt von' %}">{% include "components/_record_creator.html" with record=client only %}</td>{% endif %}
                     <td data-label="{% trans 'Gelöscht am' %}">{{ client.deleted_at|date:"DATETIME_FORMAT" }}</td>
                     <td data-label="{% trans 'Gelöscht von' %}">{% if client.deleted_by %}{{ client.deleted_by.display_name|default:client.deleted_by.username }}{% else %}–{% endif %}</td>
                     <td class="sm:text-right sm:whitespace-nowrap">

@@ -22,6 +22,7 @@ from core.constants import DEFAULT_PAGE_SIZE, RATELIMIT_MUTATION
 from core.forms.knowledge import KnowledgeArticleForm, KnowledgeTypeForm
 from core.models import DocumentType, KnowledgeArticle, KnowledgeArticleRevision
 from core.services.dashboard.quick_templates import apply_template, get_template_for_user
+from core.services.field_filters import field_filter_controls
 from core.services.knowledge import (
     EDITORIAL_STATUSES,
     KnowledgeConflictError,
@@ -29,6 +30,7 @@ from core.services.knowledge import (
     article_extra_fields,
     category_choices,
     change_article_type,
+    editorial_fields,
     editorial_filter_chips,
     editorial_filter_state,
     filtered_editorial_articles,
@@ -38,6 +40,14 @@ from core.services.knowledge import (
 )
 from core.services.knowledge_markdown import render_article_markdown
 from core.services.knowledge_schema import knowledge_types
+from core.services.list_columns import list_column_context
+from core.services.list_ordering import apply_list_ordering, preserve_ordering, preserve_ordering_links
+from core.services.saved_list_filters import (
+    preserve_saved_filter_chips,
+    preserve_saved_selection,
+    saved_filter_context,
+    saved_filter_guard,
+)
 from core.utils.ratelimit import ratelimit
 from core.views._quick_template_choices import render_quick_template_form
 from core.views.mixins import AssistantOrAboveRequiredMixin, LeadOrAdminRequiredMixin
@@ -134,18 +144,42 @@ class KnowledgeEditorialView(LeadOrAdminRequiredMixin, KnowledgeListView):
     template_name = "core/knowledge/editorial.html"
     results_template_name = "core/knowledge/_editorial_table.html"
 
+    def get(self, request, *args, **kwargs):
+        if response := saved_filter_guard(request, "knowledge", load_default=True):
+            return response
+        return super().get(request, *args, **kwargs)
+
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
-        filters, categories = editorial_filter_state(self.facility, self.request.GET)
-        articles = filtered_editorial_articles(self.editorial_articles(), filters)
-        page = Paginator(articles, DEFAULT_PAGE_SIZE).get_page(self.request.GET.get("page"))
+        request = self.request
+        filters, categories, document_type = editorial_filter_state(self.facility, request.GET, request.user)
+        articles = filtered_editorial_articles(self.editorial_articles(), filters, document_type, request.user)
+        articles = apply_list_ordering(articles, request, "knowledge")
+        page = Paginator(articles, DEFAULT_PAGE_SIZE).get_page(request.GET.get("page"))
+        fields = editorial_fields(document_type, request.user)
+        chips = editorial_filter_chips(filters, categories, document_type, fields)
+        preserve_saved_filter_chips(request, preserve_ordering_links(request, chips))
+        params = preserve_saved_selection(request, preserve_ordering(request, filters))
+        request.list_ordering_params = params
         return {
             **context,
+            **list_column_context(request, "knowledge", page),
+            **saved_filter_context(request, "knowledge", filters),
             "categories": categories,
+            "article_types": knowledge_types(self.facility),
+            "document_type": document_type,
+            "field_controls": field_filter_controls(fields, filters),
+            "field_filter_context": {"entity_type": "knowledge"},
             "status_labels": EDITORIAL_STATUSES,
             "editorial_filters": filters,
-            "list_search_params": {key: value for key, value in filters.items() if key != "q"},
-            "active_filters": editorial_filter_chips(filters, categories),
+            "list_search_param_pairs": [
+                (key, item)
+                for key, value in params.items()
+                if key != "q"
+                for item in (value if isinstance(value, list) else [value])
+            ],
+            "active_filters": chips,
+            "active_filter_count": len(chips),
             "page": page,
             "rows": [
                 (
@@ -156,7 +190,7 @@ class KnowledgeEditorialView(LeadOrAdminRequiredMixin, KnowledgeListView):
                 for article in page
             ],
             "result_count": page.paginator.count,
-            "pagination_params": urlencode(filters),
+            "pagination_params": urlencode(params, doseq=True),
         }
 
 

@@ -355,9 +355,10 @@ EXPECTATIONS = (
     # JS-i18n-Katalog fuer das Passkey-Bundle — public, statisch, PII-frei.
     E("otp_webauthn:js-i18n-catalog", "public", get=ALL_AUTH, anonymous_ok=True),
     E("core:dashboard", "auth-flow", get=ALL_AUTH),
-    E("core:account_profile", "auth-flow", get=ALL_AUTH),
+    E("core:account_profile", "auth-flow", get=ALL_AUTH, post=ALL_AUTH),
     # ---- facility-read (Assistenz aufwärts; super_admin AUSGESCHLOSSEN) -
     E("core:zeitstrom", "facility-read", get=ASSISTANT_PLUS),
+    E("core:activity_list", "facility-read", get=ASSISTANT_PLUS),
     # Refs #1124: /uebergabe/ ist ein permanenter Redirect auf
     # /?view=uebergabe (RedirectView, keine eigene AuthZ). 301 für alle
     # Akteure inkl. anonym — der Übergabe-Inhalt selbst ist über
