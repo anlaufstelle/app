@@ -16623,3 +16623,60 @@ msgstr "Ungültige Auswahl für die Startseite."
 #: src/templates/core/dashboard/partials/administration.html:14
 msgid "Verwaltung öffnen"
 msgstr "Verwaltung öffnen"
+
+#: src/templates/core/dashboard/partials/quick_templates.html:4
+msgid "Schnellvorlagen Kontakte"
+msgstr "Schnellvorlagen Kontakte"
+
+#: src/templates/core/dashboard/partials/quick_templates.html:19
+msgid "Keine Schnellvorlagen verfügbar."
+msgstr "Keine Schnellvorlagen verfügbar."
+
+msgid "Meine Wiedervorlagen"
+msgstr "Meine Wiedervorlagen"
+
+msgid "Überfällig und in den nächsten 7 Tagen"
+msgstr "Überfällig und in den nächsten 7 Tagen"
+
+msgid "Keine anstehenden Wiedervorlagen."
+msgstr "Keine anstehenden Wiedervorlagen."
+
+msgid "Kritische Ereignisse"
+msgstr "Kritische Ereignisse"
+
+msgid "Keine kritischen Ereignisse."
+msgstr "Keine kritischen Ereignisse."
+
+msgid "Angeheftet"
+msgstr "Angeheftet"
+
+msgid "Angeheftete Ansichten"
+msgstr "Angeheftete Ansichten"
+
+msgid "Noch keine Ansichten angeheftet."
+msgstr "Noch keine Ansichten angeheftet."
+
+msgid "Auf der Startseite anheften"
+msgstr "Auf der Startseite anheften"
+
+msgid "Von der Startseite lösen"
+msgstr "Von der Startseite lösen"
+
+msgid "Auf der Startseite angeheftet."
+msgstr "Auf der Startseite angeheftet."
+
+msgid "Von der Startseite gelöst."
+msgstr "Von der Startseite gelöst."
+
+msgid "Ansichten verwalten"
+msgstr "Ansichten verwalten"
+
+msgid "Zuletzt bearbeitet"
+msgstr "Zuletzt bearbeitet"
+
+msgid "Noch keine Einträge bearbeitet."
+msgstr "Noch keine Einträge bearbeitet."
+
+#: templates/core/dashboard/partials/ban_panel.html:18
+msgid "Keine aktiven Hausverbote"
+msgstr "Keine aktiven Hausverbote"

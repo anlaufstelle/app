@@ -134,3 +134,5 @@ mit Rückweg beziehungsweise Link zur Einzelprüfung. Die mobile und Desktop-Aus
 bezeichnen dieselben Objekte, ohne doppelte Ausführung.
 
 **Startseiten.** Operative Rollen sehen ihre Bausteine getrennt vom Zeitstrom. Leitung und Systemadministration behalten ihre eigene Übersicht. Das persönliche Layout speichert nur Baustein-Kennungen und Reihenfolge. Verschieben, Ausblenden und Rücksetzen funktionieren über native Formulare mit Tastatur.
+
+**Hausverbote auf der Startseite.** Pro Ansicht steht genau eine Detailliste. Der Zähler öffnet sie auch bei ausgeblendetem Baustein. Der Detailschalter gehört zum gemeinsamen Formular. Er speichert die Wahl für die aktuelle Liste in der Sitzung. Die Live-Aktualisierung richtet sich nach sichtbaren Einträgen und Layout.

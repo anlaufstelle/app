@@ -354,7 +354,12 @@ EXPECTATIONS = (
     E("otp_webauthn:credential-authentication-complete", "auth-flow", post=ALL_AUTH, anonymous_ok=True),
     # JS-i18n-Katalog fuer das Passkey-Bundle — public, statisch, PII-frei.
     E("otp_webauthn:js-i18n-catalog", "public", get=ALL_AUTH, anonymous_ok=True),
-    E("core:dashboard", "facility-read", get=ALL_AUTH),
+    E(
+        "core:dashboard",
+        "operational-dashboard",
+        get=ALL_AUTH,
+        post=frozenset({"assistant", "staff", "facility_admin"}),
+    ),
     E(
         "core:dashboard_layout",
         "personal-dashboard",

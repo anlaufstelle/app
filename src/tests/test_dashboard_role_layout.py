@@ -12,13 +12,17 @@ def test_lead_renders_only_selected_widgets_in_saved_order(client, lead_user):
     client.force_login(lead_user)
 
     PersonalDashboardLayout.objects.create(
-        owner=lead_user, facility=lead_user.facility, widgets=["storage", "statistics", "deletion_requests"]
+        owner=lead_user,
+        facility=lead_user.facility,
+        widgets=["storage", "quick_templates", "statistics", "deletion_requests"],
     )
     response = client.get(reverse("core:dashboard"))
 
     assert response.status_code == 200
     content = response.content.decode()
-    assert content.index('data-testid="lead-dashboard-storage"') < content.index('data-testid="card-last-snapshot"')
+    template_index = content.index('data-testid="dashboard-quick-templates"')
+    assert content.index('data-testid="lead-dashboard-storage"') < template_index
+    assert template_index < content.index('data-testid="card-last-snapshot"')
     assert content.index('data-testid="card-last-snapshot"') < content.index('data-testid="card-deletion-requests"')
     assert 'data-testid="card-retention-proposals"' not in content
 

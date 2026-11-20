@@ -20,6 +20,9 @@ from core.services.events.list_filters import PERIOD_PRESETS
 from core.services.field_filters import _values, filterable_fields
 from core.services.file_vault.encryption import encrypt_field, safe_decrypt
 
+DASHBOARD_PINNABLE_KINDS = ("events", "clients", "cases")
+DASHBOARD_PIN_ACTIONS = ("pin_dashboard", "unpin_dashboard")
+
 
 class SavedFilterConflictError(Exception):
     """The definition changed since the form was opened."""
@@ -71,6 +74,30 @@ def restore_saved_definition(saved, kind, facility, user):
     state, valid = restore_definition(definition, kind, facility, user)
     is_view = isinstance(definition, dict) and definition.get("version") == 2
     return state, valid and saved.is_view == is_view
+
+
+def dashboard_pinned_views(facility, user):
+    """Return only owned, still valid and accessible shortcuts."""
+    kinds = []
+    for kind in DASHBOARD_PINNABLE_KINDS:
+        with suppress(Http404, PermissionDenied):
+            _check_access(facility, user, kind)
+            kinds.append(kind)
+    if not kinds:
+        return []
+    pins = SavedListFilter.objects.for_facility(facility).filter(
+        owner=user, list_kind__in=kinds, is_dashboard_pinned=True
+    )
+    return [
+        {
+            "name": saved_filter_name(saved),
+            "kind": saved.list_kind,
+            "kind_label": saved.get_list_kind_display(),
+            "url": reverse("core:saved_filter_load", kwargs={"list_kind": saved.list_kind, "pk": saved.pk}),
+        }
+        for saved in pins
+        if restore_saved_definition(saved, saved.list_kind, facility, user)[1]
+    ]
 
 
 def resolve_list_filter_state(kind, params, facility, user, *, today=None):
@@ -240,12 +267,20 @@ def restore_definition(definition, kind, facility, user, *, today=None):
 def mutate_saved_filter(facility, user, kind, operation, *, pk=None, revision=None, name=None, definition=None):
     _check_access(facility, user, kind)
     default_action = operation in ("set_default", "unset_default")
-    if operation not in ("create", "overwrite", "rename", "copy", "delete", "set_default", "unset_default"):
+    dashboard_pin_action = operation in DASHBOARD_PIN_ACTIONS
+    if operation not in (
+        "create",
+        "overwrite",
+        "rename",
+        "copy",
+        "delete",
+        "set_default",
+        "unset_default",
+        *DASHBOARD_PIN_ACTIONS,
+    ) or (dashboard_pin_action and kind not in DASHBOARD_PINNABLE_KINDS):
         raise ValidationError(_("Ungültige Aktion."))
-    if (
-        operation != "delete"
-        and not default_action
-        and (not isinstance(name, str) or not name.strip() or len(name.strip()) > 120)
+    if operation in ("create", "overwrite", "rename", "copy") and (
+        not isinstance(name, str) or not name.strip() or len(name.strip()) > 120
     ):
         raise ValidationError(_("Geben Sie einen Namen mit höchstens 120 Zeichen ein."))
     with transaction.atomic():
@@ -275,6 +310,19 @@ def mutate_saved_filter(facility, user, kind, operation, *, pk=None, revision=No
             saved.is_default = is_default
             saved.revision += 1
             saved.save(update_fields=["is_default", "revision", "updated_at"])
+            return saved
+        if dashboard_pin_action:
+            is_pinned = operation == "pin_dashboard"
+            if is_pinned and not restore_saved_definition(saved, kind, facility, user)[1]:
+                raise ValidationError(
+                    _("Diese Ansicht muss angepasst werden.")
+                    if saved.is_view
+                    else _("Dieser Filter muss angepasst werden.")
+                )
+            if saved.is_dashboard_pinned != is_pinned:
+                saved.is_dashboard_pinned = is_pinned
+                saved.revision += 1
+                saved.save(update_fields=["is_dashboard_pinned", "revision", "updated_at"])
             return saved
         if operation == "copy":
             definition = decode_definition(saved)

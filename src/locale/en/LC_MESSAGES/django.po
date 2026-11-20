@@ -16535,3 +16535,60 @@ msgstr "Invalid dashboard selection."
 #: src/templates/core/dashboard/partials/administration.html:14
 msgid "Verwaltung öffnen"
 msgstr "Open administration"
+
+#: src/templates/core/dashboard/partials/quick_templates.html:4
+msgid "Schnellvorlagen Kontakte"
+msgstr "Contact quick templates"
+
+#: src/templates/core/dashboard/partials/quick_templates.html:19
+msgid "Keine Schnellvorlagen verfügbar."
+msgstr "No quick templates available."
+
+msgid "Meine Wiedervorlagen"
+msgstr "My follow-ups"
+
+msgid "Überfällig und in den nächsten 7 Tagen"
+msgstr "Overdue and in the next 7 days"
+
+msgid "Keine anstehenden Wiedervorlagen."
+msgstr "No follow-ups scheduled."
+
+msgid "Kritische Ereignisse"
+msgstr "Critical events"
+
+msgid "Keine kritischen Ereignisse."
+msgstr "No critical events."
+
+msgid "Angeheftet"
+msgstr "Pinned"
+
+msgid "Angeheftete Ansichten"
+msgstr "Pinned views"
+
+msgid "Noch keine Ansichten angeheftet."
+msgstr "No views pinned yet."
+
+msgid "Auf der Startseite anheften"
+msgstr "Pin to dashboard"
+
+msgid "Von der Startseite lösen"
+msgstr "Unpin from dashboard"
+
+msgid "Auf der Startseite angeheftet."
+msgstr "Pinned to dashboard."
+
+msgid "Von der Startseite gelöst."
+msgstr "Unpinned from dashboard."
+
+msgid "Ansichten verwalten"
+msgstr "Manage views"
+
+msgid "Zuletzt bearbeitet"
+msgstr "Recently edited"
+
+msgid "Noch keine Einträge bearbeitet."
+msgstr "No records edited yet."
+
+#: templates/core/dashboard/partials/ban_panel.html:18
+msgid "Keine aktiven Hausverbote"
+msgstr "No active entry bans"

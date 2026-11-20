@@ -3,13 +3,28 @@
 Refs #494.
 """
 
+from django.core.exceptions import ValidationError
+
 from core.models import DocumentType, QuickTemplate
 from core.services.compliance import effective_sensitivity, user_can_see_document_type
 from core.services.system.field_types import active_option_slugs
 
 
+def _active_event_templates(facility):
+    return (
+        QuickTemplate.objects.for_facility(facility)
+        .filter(
+            is_active=True,
+            document_type__facility=facility,
+            document_type__is_active=True,
+            document_type__entity_type=DocumentType.EntityType.EVENT,
+        )
+        .select_related("document_type")
+    )
+
+
 def list_templates_for_user(user, facility):
-    """Liefert aktive Quick-Templates, gefiltert nach Sensitivität und entity_type.
+    """Liefert aktive Kontaktvorlagen für aktive Typen der Einrichtung.
 
     Der User sieht ein Template nur, wenn er den zugehörigen ``DocumentType``
     sehen darf (Role-Sensitivity-Cap). So erscheinen Templates für
@@ -23,17 +38,10 @@ def list_templates_for_user(user, facility):
     if user is None or not getattr(user, "is_authenticated", False):
         return []
 
-    qs = (
-        QuickTemplate.objects.for_facility(facility)
-        .filter(is_active=True)
-        .select_related("document_type")
-        .order_by("sort_order", "name")
-    )
     return [
-        t
-        for t in qs
-        if t.document_type.entity_type == DocumentType.EntityType.EVENT
-        and user_can_see_document_type(user, t.document_type)
+        template
+        for template in _active_event_templates(facility)
+        if user_can_see_document_type(user, template.document_type)
     ]
 
 
@@ -111,25 +119,15 @@ def apply_template(template, form_data=None):
 def get_template_for_user(user, facility, template_id):
     """Lädt ein Template, nur wenn sichtbar für den User.
 
-    Gibt ``None`` zurück, wenn das Template in einer anderen Facility liegt,
-    inaktiv ist, der User den zugehörigen DocumentType nicht sehen darf, oder
-    (M2, Refs #1058, F-2) der DocumentType kein Event-Typ ist —
-    ein client-/case-Typ-Template wirkt für den Aufrufer wie „kein Template",
-    exakt das Fallback-Verhalten von :func:`core.services.events.context.resolve_default_document_type`.
+    Gibt ``None`` für inaktive oder einrichtungsfremde Vorlagen und Typen
+    sowie für Typen ohne Zugriff zurück. Das Kontaktformular verwendet dann
+    seine reguläre Typauswahl.
     """
     try:
-        template = (
-            QuickTemplate.objects.for_facility(facility)
-            .select_related("document_type")
-            .get(pk=template_id, is_active=True)
-        )
-    except (QuickTemplate.DoesNotExist, ValueError):
+        template = _active_event_templates(facility).get(pk=template_id)
+    except (QuickTemplate.DoesNotExist, ValidationError, ValueError):
         return None
-    if not user_can_see_document_type(user, template.document_type):
-        return None
-    if template.document_type.entity_type != DocumentType.EntityType.EVENT:
-        return None
-    return template
+    return template if user_can_see_document_type(user, template.document_type) else None
 
 
 def get_templates_for_document_type(user, facility, document_type):
@@ -141,15 +139,6 @@ def get_templates_for_document_type(user, facility, document_type):
     ``EventCreateView.get``, uebergibt ohnehin nur bereits entity_type-
     gefilterte ``default_doc_type``-Werte).
     """
-    if not user_can_see_document_type(user, document_type):
+    if not isinstance(document_type, DocumentType) or not user_can_see_document_type(user, document_type):
         return []
-    if not isinstance(document_type, DocumentType):
-        return []
-    if document_type.entity_type != DocumentType.EntityType.EVENT:
-        return []
-    qs = (
-        QuickTemplate.objects.for_facility(facility)
-        .filter(is_active=True, document_type=document_type)
-        .order_by("sort_order", "name")
-    )
-    return list(qs)
+    return list(_active_event_templates(facility).filter(document_type=document_type))

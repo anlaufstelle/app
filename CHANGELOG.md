@@ -16,6 +16,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- **Arbeitsbausteine auf der Startseite** (#2991) — Das Layout bietet aktive Hausverbote, Wiedervorlagen, eigene letzte Bearbeitungen, Kontakt-Schnellvorlagen und angeheftete Ansichten. Kritische Ereignisse verlinken ihre Einträge.
 - **Persönliche Startseite** (#1813) — Assistenz, Fachkraft und Anwendungsbetreuung öffnen eine eigene Übersicht. Die Bausteine der Startseiten lassen sich pro Konto einblenden und anordnen.
 - **Feldvorlagen aus Kopie** (#2837) — Ähnliche Feldvorlagen lassen sich aus bestehenden Vorlagen anlegen. Das Formular übernimmt die Feldeinstellungen und lässt die Berichtszuordnung frei.
 - **Direktlinks zu kritischen Audit-Ereignissen** (#2921) — System- und Compliance-Dashboard verlinken ihre kritischen Ereignisse der letzten 24 Stunden. Die Filter bleiben beim Blättern und beim Export erhalten.

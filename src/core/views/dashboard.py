@@ -11,6 +11,7 @@ from django.views.generic import TemplateView
 
 from core.services.dashboard import lead_dashboard_context
 from core.services.dashboard.layout import dashboard_widgets
+from core.services.dashboard.widgets import dashboard_widget_context
 from core.services.system import can_filter_active_bans, get_active_bans
 from core.views.zeitstrom import OperationalDashboardView
 
@@ -35,6 +36,12 @@ class RoleDashboardView(LoginRequiredMixin, TemplateView):
             return OperationalDashboardView.as_view()(request, *args, **kwargs)
         return super().get(request, *args, **kwargs)
 
+    def post(self, request, *args, **kwargs):
+        facility = request.current_facility
+        if not request.user.sees_operational_dashboard or facility is None or facility.pk != request.user.facility_id:
+            raise PermissionDenied
+        return OperationalDashboardView.as_view()(request, *args, **kwargs)
+
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
         user = self.request.user
@@ -44,8 +51,9 @@ class RoleDashboardView(LoginRequiredMixin, TemplateView):
         context["lead_widget_groups"] = [
             (is_storage, tuple(group)) for is_storage, group in groupby(widgets, key=lambda widget: widget == "storage")
         ]
-        if widgets:
+        if {"deletion_requests", "retention", "statistics", "storage"}.intersection(widgets):
             context.update(lead_dashboard_context(user, facility))
+        context.update(dashboard_widget_context(widgets, facility, user))
         if facility is not None:
             context["active_bans"] = get_active_bans(facility, user=user)
             context["can_filter_active_bans"] = can_filter_active_bans(facility, user)

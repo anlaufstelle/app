@@ -338,6 +338,10 @@ Bei der Anmeldung ohne direktes Ziel öffnet sich die Übersicht Ihrer Rolle. Im
 
 Über **Startseite anpassen** wählen und ordnen Sie die Bausteine Ihrer Rolle. Die Einstellung gehört zu Ihrem Konto und gilt in der jeweiligen Einrichtung. **Rollenstandard wiederherstellen** setzt sie zurück.
 
+Die Startseite bietet Bausteine für Wiedervorlagen, zuletzt von Ihnen bearbeitete Einträge und Schnellvorlagen für Kontakte. In den Details einer gespeicherten Ansicht oder eines gespeicherten Filters können Sie einen direkten Einstieg auf der Startseite anheften. Die Startseite zeigt nur weiterhin nutzbare Ansichten.
+
+Im Baustein **Hausverbote** können Sie die Details auf- und zuklappen. Eine Änderung der sichtbaren Hausverbote blendet den aktualisierten Hinweis wieder ein. Eine sichtbare Anzahl bleibt erreichbar, wenn Sie den Baustein ausblenden.
+
 **Leitung** — Titel „Leitungs-Arbeitszentrale", DSGVO-Workflows, Retention und Statistik:
 
 - **Löschanträge** — ausstehende Anträge (führt zur Löschantrags-Liste)
