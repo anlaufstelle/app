@@ -16753,12 +16753,6 @@ msgstr "Anheftung gelöst."
 msgid "Nur gültige Filter mit Bedingungen können angeheftet werden."
 msgstr "Nur gültige Filter mit Bedingungen können angeheftet werden."
 
-msgid "Dieser Filterlink ist veraltet. Verfügbare Filter können Sie einzeln laden."
-msgstr "Dieser Filterlink ist veraltet. Verfügbare Filter können Sie einzeln laden."
-
-msgid "Redaktion ohne Filter öffnen"
-msgstr "Redaktion ohne Filter öffnen"
-
 #: src/templates/core/zeitstrom/partials/kpi_slot.html:48
 msgid "davon überfällig"
 msgstr "davon überfällig"
