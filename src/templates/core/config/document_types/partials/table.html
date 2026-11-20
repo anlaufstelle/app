@@ -7,7 +7,6 @@
         <thead>
             <tr>
                 <th scope="col">{% trans "Name" %}</th>
-                <th scope="col">ID</th>
                 <th scope="col">{% trans "Slug" %}</th>
                 <th scope="col">{% trans "Entität" %}</th>
                 <th scope="col">{% trans "Systemtyp" %}</th>
@@ -19,7 +18,7 @@
             {% for dt in doc_types %}
             <tr class="hover:bg-canvas transition-colors" data-testid="doctype-row">
                 <td data-label="{% trans 'Name' %}">
-                    <span class="text-[14px] font-semibold text-ink" data-testid="doctype-name">{{ dt.name }}</span>
+                    <a href="{% url 'core:config_doctype_detail' dt.pk %}" class="text-[14px] font-semibold text-accent hover:underline" data-testid="doctype-detail-link">{{ dt.name }}</a>
                     {% comment %}
                     Bedingungs-Teil bei 0 weggelassen — auf den meisten Typen gibt es (noch) keine
                     Bedingung, „0 Bedingungen" auf jeder Zeile wäre reines Rauschen (Refs #1813, §F.2).
@@ -33,7 +32,6 @@
                         {% endif %}
                     </p>
                 </td>
-                <td data-label="ID">{% url 'core:config_doctype_detail' dt.pk as detail_url %}{% include "components/_list_id.html" with pk=dt.pk url=detail_url label=dt.name testid="doctype-detail-link" only %}</td>
                 <td data-label="{% trans 'Slug' %}" class="font-mono text-ink-muted" data-testid="doctype-slug">{{ dt.slug }}</td>
                 <td data-label="{% trans 'Entität' %}" data-testid="doctype-entity-type-badge">
                     {% if dt.entity_type == "client" %}

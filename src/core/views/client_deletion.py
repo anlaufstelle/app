@@ -28,7 +28,6 @@ from core.services.client import (
     restore_client,
 )
 from core.services.deletion import eligible_deletion_confirmers
-from core.services.list_columns import creator_column_context
 from core.services.scoping import get_scoped_object
 from core.utils.ratelimit import ratelimit
 from core.views.mixins import (
@@ -220,7 +219,6 @@ class ClientTrashView(FacilityAdminRequiredMixin, View):
 
     def get(self, request):
         facility = request.current_facility
-        columns = creator_column_context(request, "clients_trash")
         clients = (
             Client.objects.for_facility(facility)
             .filter(is_deleted=True)
@@ -230,8 +228,6 @@ class ClientTrashView(FacilityAdminRequiredMixin, View):
             .select_related("deleted_by", "merged_into")
             .order_by("-deleted_at")
         )
-        if columns["show_creator"]:
-            clients = clients.select_related("created_by")
         from core.services.client.history_status import pending_history_count
 
         for person in clients:
@@ -239,5 +235,5 @@ class ClientTrashView(FacilityAdminRequiredMixin, View):
         return render(
             request,
             "core/clients/trash.html",
-            {**columns, "clients": clients},
+            {"clients": clients},
         )

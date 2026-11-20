@@ -52,14 +52,13 @@ class SystemDashboardView(SystemAuditMixin, TemplateView):
         if "system_jobs" in widgets:
             context["cron_jobs"] = _cron_job_summary()
 
-        if {"critical_events", "system_audit", "system_counts"}.intersection(widgets):
+        if "system_audit" in widgets or "system_counts" in widgets:
             audit_activity = super_admin_dashboard_context(user=self.request.user)
             context.update(
                 facilities_count=audit_activity["facilities_count"],
                 users_active=audit_activity["users_total"],
                 recent_audit_events_count=audit_activity["recent_audit_events_count"],
                 critical_recent=audit_activity["critical_recent"],
-                critical_audit_events=audit_activity["critical_audit_events"],
             )
         elif "system_organization" in widgets:
             context["facilities_count"] = Facility.objects.count()

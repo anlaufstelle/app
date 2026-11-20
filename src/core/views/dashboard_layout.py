@@ -88,9 +88,6 @@ class DashboardLayoutView(LoginRequiredMixin, View):
         if draft is None:
             selected, revision = dashboard_layout_state(user, facility)
             order = [*selected, *(key for key in catalogue if key not in selected)]
-            if "bans" in catalogue and "bans" not in selected:
-                order.remove("bans")
-                order.insert(0, "bans")
         else:
             order, selected, revision = draft
         return render(

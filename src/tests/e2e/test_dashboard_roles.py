@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-import re
-
 import pytest
 from playwright.sync_api import expect
 
@@ -34,48 +32,6 @@ class TestRoleDashboardLanding:
         wait_until_htmx_bound(staff_page, undo.locator("xpath=ancestor::form"))
         undo.click()
         expect(tally_kpi).to_have_attribute("data-count", str(before))
-
-    @pytest.mark.smoke
-    def test_contact_quick_template_opens_prefilled_form_on_mobile(self, staff_page, base_url):
-        staff_page.set_viewport_size({"width": 390, "height": 840})
-        staff_page.goto(f"{base_url}/start/")
-        templates = staff_page.get_by_test_id("dashboard-quick-templates")
-        expect(templates).to_be_visible()
-        link = templates.get_by_test_id("dashboard-quick-template").first
-        expect(link).to_be_visible()
-        link.click()
-        expect(staff_page.get_by_test_id("template-remove-link")).to_be_visible()
-
-    @pytest.mark.smoke
-    def test_staff_can_pin_and_open_a_saved_filter_on_the_mobile_dashboard(self, staff_page, base_url):
-        page = staff_page
-        page.set_viewport_size({"width": 390, "height": 840})
-        page.goto(f"{base_url}/saved-filters/events/new/?mine=1")
-        page.get_by_label("Name").fill("Meine Kontakte für die Startseite")
-        page.get_by_role("button", name="Filter speichern", exact=True).click()
-        expect(page).to_have_url(re.compile(r"/events/\?.*mine=1"))
-
-        page.goto(f"{base_url}/start/")
-        for widget in ("my-reminders", "pinned-views", "recently-edited", "critical-events"):
-            expect(page.get_by_test_id(f"dashboard-{widget}")).to_be_visible()
-        pins = page.get_by_test_id("dashboard-pinned-views")
-        pins.get_by_role("link", name="Kontakte", exact=True).click()
-        manage = page.get_by_role("link", name="Meine Kontakte für die Startseite verwalten")
-        manage.click()
-        page.get_by_role("button", name="Auf der Startseite anheften").click()
-        expect(page.get_by_role("button", name="Von der Startseite lösen")).to_be_visible()
-
-        page.goto(f"{base_url}/start/")
-        pin = pins.get_by_role("link", name="Meine Kontakte für die Startseite")
-        pin.click()
-        expect(page).to_have_url(re.compile(r"/events/\?.*mine=1"))
-        page.goto(f"{base_url}/start/")
-        pins.get_by_role("link", name="Kontakte", exact=True).click()
-        manage.click()
-        page.get_by_role("button", name="Von der Startseite lösen").click()
-        expect(page.get_by_role("button", name="Auf der Startseite anheften")).to_be_visible()
-        page.goto(f"{base_url}/start/")
-        expect(pin).to_have_count(0)
 
     @pytest.mark.smoke
     def test_assistant_start_renders_the_operational_dashboard(self, assistant_page, base_url):
@@ -182,14 +138,13 @@ def test_personal_dashboard_after_login_and_reset(browser, base_url):
         page.locator('#login-form button[type="submit"]').click()
         expect(page).to_have_url(f"{base_url}/start/")
         widgets = page.locator("[data-dashboard-widget]")
-        expect(widgets.first).to_have_attribute("data-dashboard-widget", "bans")
+        expect(widgets.first).to_have_attribute("data-dashboard-widget", "metrics")
 
         page.get_by_test_id("dashboard-edit-layout").click()
         editor = page.get_by_test_id("dashboard-layout-editor")
         editor.locator('input[name="visible"][value="feed"]').uncheck()
-        editor.locator('input[name="visible"][value="bans"]').uncheck()
         editor.locator('button[value="up:tally"]').click()
-        expect(editor.locator("[data-widget-key]").nth(1)).to_have_attribute("data-widget-key", "tally")
+        expect(editor.locator("[data-widget-key]").first).to_have_attribute("data-widget-key", "tally")
         editor.get_by_role("button", name="Speichern").click()
         expect(widgets.first).to_have_attribute("data-dashboard-widget", "tally")
         expect(page.get_by_test_id("dashboard-feed")).to_have_count(0)
@@ -200,7 +155,7 @@ def test_personal_dashboard_after_login_and_reset(browser, base_url):
         expect(page.get_by_test_id("dashboard-feed")).to_have_count(0)
         page.get_by_test_id("dashboard-edit-layout").click()
         editor.get_by_role("button", name="Rollenstandard wiederherstellen").click()
-        expect(widgets.first).to_have_attribute("data-dashboard-widget", "bans")
+        expect(widgets.first).to_have_attribute("data-dashboard-widget", "metrics")
         expect(page.get_by_test_id("dashboard-feed")).to_be_visible()
     finally:
         context.close()

@@ -33,10 +33,6 @@
         <div class="text-[28px] font-bold text-ink mt-1" data-testid="card-retention-proposals">{{ pending_retention_proposals }}</div>
         <div class="text-[12px] text-ink-soft mt-1">{% trans "ausstehend" %}</div>
     </a>
-    {% elif widget == "quick_templates" %}
-    <div class="md:col-span-3">
-        {% include "core/dashboard/partials/quick_templates.html" %}
-    </div>
     {% elif widget == "statistics" %}
     <a href="{% url 'core:statistics' %}" class="card p-4 hover:border-accent transition-colors block">
         <div class="text-[12px] text-ink-muted uppercase tracking-wide">{% trans "Statistik" %}</div>
@@ -48,8 +44,6 @@
         <div class="text-[12px] text-ink-soft mt-1">{% trans "noch kein Snapshot" %}</div>
         {% endif %}
     </a>
-    {% else %}
-    {% include "core/dashboard/partials/work_widget.html" %}
     {% endif %}
     {% endfor %}
 </div>

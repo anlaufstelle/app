@@ -258,27 +258,6 @@ class TestHausverbotBanner:
             _restore_ban_state(e2e_env, restore)
 
 
-def test_dashboard_ban_count_toggles_the_personal_block(staff_page, base_url, e2e_env):
-    _pk, pseudonym, restore = _seed_active_ban(e2e_env)
-    try:
-        staff_page.goto(f"{base_url}/start/")
-        toggle = staff_page.locator("#dashboard-ban-kpi-toggle")
-        row = staff_page.locator("#dashboard-ban-details").get_by_text(pseudonym, exact=True).first
-        expect(row).to_be_visible()
-        expect(toggle).to_have_attribute("aria-expanded", "true")
-
-        toggle.press("Enter")
-        expect(toggle).to_have_attribute("aria-expanded", "false")
-        expect(toggle).to_be_focused()
-        expect(row).to_have_count(0)
-
-        toggle.click()
-        expect(toggle).to_have_attribute("aria-expanded", "true")
-        expect(row).to_be_visible()
-    finally:
-        _restore_ban_state(e2e_env, restore)
-
-
 class TestHausverbotBannerLiveWatch:
     """Refs #1917: 1:1-Abbildung des manuellen Playwright-Checks.
 
