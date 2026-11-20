@@ -131,7 +131,6 @@ function loadWorker(storage, fetchImpl) {
         Response,
         Headers,
         AbortSignal,
-        AbortController,
         Promise,
         setTimeout,
         clearTimeout,

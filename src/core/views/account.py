@@ -3,12 +3,17 @@
 import logging
 from datetime import datetime, time
 
+from django.conf import settings
+from django.contrib import messages
 from django.contrib.auth.mixins import LoginRequiredMixin
+from django.http import HttpResponseBadRequest
+from django.shortcuts import redirect
 from django.utils import timezone
+from django.utils.translation import gettext as _
 from django.views.generic import TemplateView
 
 from core.models import Case as CaseModel
-from core.models import Event, RecentClientVisit, WorkItem
+from core.models import Event, RecentClientVisit, User, WorkItem
 from core.services.case import cases_with_live_client
 from core.services.workitem_visibility import workitems_for_read
 
@@ -24,6 +29,18 @@ class AccountProfileView(LoginRequiredMixin, TemplateView):
     """
 
     template_name = "core/account/profile.html"
+
+    def post(self, request, *args, **kwargs):
+        value = request.POST.get("show_quick_exit_button")
+        if value not in {"on", "off"}:
+            return HttpResponseBadRequest()
+        show_button = value == "on"
+        if getattr(settings, "DEMO_MODE", False):
+            request.session["show_quick_exit_button"] = show_button
+        else:
+            User.objects.filter(pk=request.user.pk).update(show_quick_exit_button=show_button)
+        messages.success(request, _("Einstellungen wurden gespeichert."))
+        return redirect("core:account_profile")
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)

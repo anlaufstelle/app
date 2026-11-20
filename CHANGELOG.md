@@ -38,11 +38,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- **„Verlassen“ persönlich anzeigen** (#2971) — Mobil steht der Knopf links neben der Suche. Im Profil lässt er sich ausblenden, die Tastenkürzel bleiben verfügbar.
 - **Ereignisse in der Navigation** (#2958) — Die Liste der dokumentierten Kontakte ist in der Seitenleiste und im mobilen Mehr-Menü als „Ereignisse“ erreichbar.
 - **Hilfe zum aktuellen Bereich** (#2101) — „Hilfe“ in Navigation und Fußzeile öffnet direkt das passende Thema. Für Seiten ohne eigenes Thema öffnet sich die Übersicht.
 - **Rückwege für Offline-Formulare** (#1844) — Ohne Netz führt ein Rücklink von der Personenansicht zu Personen, von der Kontakterfassung zum Zeitstrom und vom Aufgabenformular zu Aufgaben.
 - **Mobile Aufgabenfilter einklappen** (#2869) — Auf dem Handy beginnt die Aufgabenliste mit einer kompakten Filterzeile. Sie zeigt aktive Filter und lässt sich aufklappen.
-- **Kompakte mobile Kopfzeile** (#2868) — Auf kleinen Bildschirmen stehen die Titel der Hauptlisten und Rücklinks neben „Verlassen“. Ein Suchknopf öffnet das vertraute Suchfeld.
+- **Kompakte mobile Kopfzeile** (#2868) — Auf kleinen Bildschirmen stehen die Titel der Hauptlisten und die Rücklinks in der feststehenden Kopfzeile.
 - **Feldwerte als Badge in Listen** (#2904) — Feldvorlagen bieten eine Checkbox für die Darstellung ihrer Werte in eingeblendeten Spalten der Personen-, Kontakt- und Falllisten.
 - **Anzeige, Suche und Filter getrennt steuern** (#2884) — Feldvorlagen bieten getrennte Schalter für Leseanzeige, Suchindex und Feldfilter. Ausgeblendete Lesewerte bleiben in Bearbeitung, Auskunft und Auswertungen erhalten; Rollenrechte, Verschlüsselung und Feldart begrenzen die Nutzung weiterhin.
 - **Suche dauerhaft in der Kopfzeile** (#2866) — Die globale Suche ist auf Desktop und Mobilgeräten über die Kopfzeile erreichbar. In Listen filtert dasselbe Feld die Einträge und öffnet über „Überall suchen“ die globalen Vorschläge.
@@ -59,8 +60,6 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **„Notiz“ entfällt in neuen Strichlisten** (#2953) — Neue Einrichtungen erfassen Notizen mit Freitext in der Kontaktdokumentation. Bestehende Einrichtungen behalten ihre Kacheleinstellung auch beim erneuten Paketimport.
 - **Codefeld der 2FA-Anmeldung automatisch fokussieren** (#2918) — Authenticator- und Backup-Codes lassen sich nach dem Laden, beim Methodenwechsel und nach einem ungültigen Code direkt eintippen.
 - **Rückmeldungen zur Offline-Mitnahme** (#2630) — Auch bei schnell aufeinanderfolgenden Aktionen bleibt die jeweils neueste Meldung für ihre volle Anzeigedauer sichtbar.
-- **Lange Listen laden vollständig** (#2942) — Eine große Tabelle bleibt nicht mehr unten leer, wenn ihre Übertragung länger als acht Sekunden dauert. Die Wartegrenze der App gilt nur noch, bis der Server zu antworten beginnt; bleibt die Antwort ganz aus, erscheint wie bisher die Offline-Ansicht.
-- **Dokumentationstyp-Liste lädt auch bei vielen Ereignissen** (#2944) — Die Liste unter Konfiguration → Dokumentationstypen landet bei einem großen Ereignisbestand nicht mehr in der Offline-Ansicht. Die angezeigten Ereigniszahlen bleiben gleich.
 
 ### Docs
 
