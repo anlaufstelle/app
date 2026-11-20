@@ -58,11 +58,7 @@
             {% endif %}
             <div class="flex-1 min-w-0">
                 <div class="flex flex-wrap items-baseline justify-between gap-2">
-                    {% if check.key == "critical_audit_events_24h" %}
-                    <a href="{% url 'core:system_audit_list' %}?critical=compliance&amp;hours=24" class="inline-flex min-h-[44px] items-center text-sm font-medium text-accent underline">{{ check.label }}</a>
-                    {% else %}
                     <div class="text-sm font-medium text-ink">{{ check.label }}</div>
-                    {% endif %}
                     <span class="text-[11px] font-semibold uppercase tracking-wider
                                 {% if check.status == 'ok' %}text-green-700
                                 {% elif check.status == 'warning' %}text-yellow-700

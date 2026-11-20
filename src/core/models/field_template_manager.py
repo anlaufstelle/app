@@ -38,7 +38,14 @@ class FieldTemplateQuerySet(FacilityScopedQuerySet):
     """
 
     def update(self, **kwargs):
+        from core.services.knowledge_schema import PROTECTED_FIELDS, PROTECTED_KNOWLEDGE_SCHEMA
+
         _reject_unsafe_bulk_write(kwargs)
+        if (
+            PROTECTED_FIELDS.intersection(kwargs)
+            and self.filter(document_type_fields__document_type__entity_type="knowledge").exists()
+        ):
+            raise ValidationError(PROTECTED_KNOWLEDGE_SCHEMA)
         return super().update(**kwargs)
 
     def bulk_update(self, objs, fields, batch_size=None):

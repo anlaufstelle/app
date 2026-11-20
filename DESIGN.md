@@ -43,7 +43,7 @@ Schriften und die Abstände der Geschwisterlisten. Es entsteht kein zweites Them
 | Column selection | core/list_columns/edit.html, reached via „Ansichten › Spalten anpassen“ | Server catalogue | Searchable grouped list with one button per entry, Up/Down, Save/Reset | Role, conflict and no-JS tests |
 | Responsive table | components/_list_columns_table.html, _list_column_cell.html, _list_column_controls.html | Shared column context | Same cells on mobile/desktop; mandatory navigation/status/offline controls | Render and batched-query tests |
 | Table selection | components/_list_bulk_toolbar.html, _list_bulk_master.html and _list_bulk_checkbox.html | Existing domain-action matrix | Selection bar shown by CSS `:has(:checked)` in input.css, also without JavaScript; replaces the toolbar from md, sheet on phones; current page only; separate POST preview/confirmation | Role, stale-state, partial-result and keyboard tests |
-| Quick actions | partials/_quick_create_actions.html and _quick_create_pin.html | Existing role-gated links | Desktop disclosure in the scrollable sidebar area; mobile primary action + disclosure; native order select | Pins, focus, storage-failure and role tests |
+| Quick actions | partials/_quick_create_actions.html and _quick_create_pin.html | Existing role-gated links | Desktop direct links; mobile primary action + disclosure; native order select | Pins, focus, storage-failure and role tests |
 
 ## Filterverhalten
 
@@ -54,8 +54,6 @@ zugehörigen Bedingungen. Chips und Seitenlinks erhalten den normalisierten Zust
 in der URL. Der Abschnitt **Ausschließen** verwendet dasselbe Panel und einzeln
 entfernbare Chips. Feldwerte und Kontakt-Verknüpfungen werden nicht automatisch im Browser
 gespeichert. Ungültige Werte verschwinden ohne Fehleranzeige oder Existenzhinweis.
-
-Der Kontaktblock für Personen und Fälle bietet „mit“ und „ohne sichtbaren passenden Kontakt“. Zeitraum und Modus bleiben auch ohne Kontakttyp sichtbar. Feldbedingungen erscheinen erst nach der Typwahl.
 
 Labels, fieldset/legend und native Eingaben bleiben über Tastatur bedienbar.
 Ein expliziter Filtern-Knopf funktioniert ohne JavaScript; HTMX lädt bei Typwechsel
@@ -96,10 +94,9 @@ gespeicherten Ansichten. Reihenfolge und Sichtbarkeit gelten auf Desktop und
 Mobilgeräten gleich.
 Verknüpfte Werte sind als aktuell gekennzeichnet. Leere, nicht passende, unlesbare
 und eingeschränkte Werte sind getrennte Zustände; 0/Nein werden nicht als leer behandelt.
-Die Badge-Einstellung einer Feldvorlage gilt für angezeigte Werte in Personen-, Kontakt- und Falllisten.
 
 Die Header-Suche steht neben **Schnell verlassen**; der Verlassen-Knopf bleibt in
-Tastaturreihenfolge zuerst nach dem Skip-Link. Mobil stehen auf den Hauptlisten der Titel und auf Seiten mit Rücklink die Rücknavigation in derselben Zeile. Wo dieser Platz genutzt wird, öffnet der Suchknopf das vorhandene Suchfeld; Escape gibt den Fokus zurück. Auf Listenseiten (`list_search`) filtert
+Tastaturreihenfolge zuerst nach dem Skip-Link. Auf Listenseiten (`list_search`) filtert
 das Header-Feld die Liste; die Vorschläge der globalen Suche öffnen erst über
 **Überall suchen** oder Pfeil-nach-unten. Eigene Suchfelder der Fall- und
 Feldvorlagenliste gibt es nicht; ohne JavaScript steht ein Suchfeld im Filterformular.
@@ -108,6 +105,16 @@ grenzt die Eingabe unter **Angaben hinzufügen** den geladenen Katalog direkt ei
 Ohne JavaScript übernimmt **Suchen** diese Funktion.
 Während einer HTMX-Antwort neu eingegebene Filterwerte bleiben erhalten. Die
 Listensuche wartet auf abgeschlossene IME-Eingaben.
+
+**Wissen.** Der Bereich verwendet dieselbe Kopfzeilensuche, dieselben
+Feldvorlagen und denselben Formularaufbau. Die Übersicht gruppiert Artikel
+nach Kategorie. In der Leseansicht führt ein Inhaltsverzeichnis zu den
+Überschriften, auf schmalen Ansichten steht es vor dem Artikeltext.
+Die Redaktion verwendet den gemeinsamen Tabellenrahmen mit Titel, Kategorie,
+Status und Änderungsdatum. Die Kopfzeilensuche filtert den aktuellen Titel.
+Archivierte Titel öffnen eine schreibgeschützte Detailansicht für die
+Redaktion. Die Reaktivierung zeigt vorab, ob der Artikel wieder für das Team
+erscheint.
 Schnellaktionen verwenden serverseitig freigegebene Links. Pins und Sortiermodus
 sind browserlokal je Konto/Einrichtung; automatische Reihenfolge ändert sich erst
 beim Seitenaufruf, bewusste Änderungen sofort mit Fokuserhalt. Pin-Schalter sind

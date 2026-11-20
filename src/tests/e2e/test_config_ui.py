@@ -374,7 +374,7 @@ class TestDocumentTypeCrud:
             expect(page.locator("input#id_icon")).to_have_attribute("type", "text")
             expect(page.locator("input#id_color")).to_have_attribute("type", "text")
             expect(page.locator("input#id_sort_order")).to_have_attribute("type", "number")
-            expect(page.locator("form:has(#id_name)")).to_contain_text("keine sichtbare Wirkung")
+            expect(page.locator("form:has(#id_name)")).to_contain_text("Kontrast")
 
             page.fill("input#id_name", name)
             page.fill("input#id_icon", "heart")
@@ -556,9 +556,6 @@ class TestFieldTemplateCrud:
         page.goto(f"{base_url}{FIELDTEMPLATE_LIST}new/", wait_until="domcontentloaded")
         page.fill("input#id_name", name)
         page.select_option("select#id_field_type", value="text")
-        badge = page.get_by_role("checkbox", name="Feldwerte in Listen als Badge anzeigen")
-        expect(badge).not_to_be_checked()
-        badge.check()
         page.locator(FORM_SUBMIT).click()
         page.wait_for_url(re.compile(r"/config/field-templates/$"))
 
@@ -580,9 +577,6 @@ class TestFieldTemplateCrud:
             expect(row).to_have_count(1, timeout=10000)
             expect(row).to_contain_text(expected_slug)
             expect(row).to_contain_text("Aktiv")
-            row.get_by_test_id("fieldtemplate-edit-link").click()
-            expect(page.get_by_role("checkbox", name="Feldwerte in Listen als Badge anzeigen")).to_be_checked()
-            page.goto(f"{base_url}{FIELDTEMPLATE_LIST}?q={name}", wait_until="domcontentloaded")
 
             # Deaktivieren (Toggle) → Status Inaktiv.
             row.locator('[data-testid="fieldtemplate-toggle-btn"]').click()
@@ -942,8 +936,8 @@ class TestFieldBoardDragAndDrop:
             assert _group_order(page) == [g1, g2], "Ausgangsreihenfolge unerwartet"
 
             # Handle von g1 auf die UNTERE Haelfte der g2-Karte ziehen → g1
-            # rutscht hinter g2. Beim Top-Level-Move ist die Lücke vor
-            # der Zielkarte das Drop-Ziel.
+            # rutscht hinter g2 (Gegenstueck zu ``y_frac=0.12`` im
+            # Top-Level-Move, wo VOR der Zielkarte eingefuegt werden soll).
             # ``_native_drag`` wartet selbst auf den ``/reorder/``-POST, bevor
             # es zurueckkehrt — der folgende ``goto()`` kann ihn also nicht
             # mehr abbrechen.
@@ -1036,9 +1030,11 @@ class TestFieldBoardDragAndDrop:
             gb = _add_group(page, b)
             moved = _assign_field(page, "Dauer", a)
 
+            # Handle des Feldes in Gruppe A auf den OBEREN Rand der B-Karte ziehen
+            # (y_frac klein → Insert VOR B im Blocks-Container, nicht in B hinein).
             handle = page.locator(f'[data-dtf-id="{moved}"] .field-drag-handle')
             target = page.locator(f'[data-testid="field-group"][data-group-id="{gb}"]')
-            self._native_drag(page, handle, target, before_block=True)
+            self._native_drag(page, handle, target, y_frac=0.12)
 
             page.goto(f"{base_url}{DOCTYPE_LIST}{pk}/", wait_until="domcontentloaded")
             expect(page.locator(f'[data-testid="free-field-row"][data-dtf-id="{moved}"]')).to_have_count(
@@ -1100,11 +1096,13 @@ class TestFieldBoardDragAndDrop:
         return hb, tb
 
     @classmethod
-    def _native_drag(cls, page, handle, target, *, y_frac=0.5, before_block=False):
+    def _native_drag(cls, page, handle, target, *, y_frac=0.5):
         """Zieht ``handle`` per nativer Maus-Sequenz auf ``target`` (SortableJS-tauglich).
 
-        ``y_frac`` steuert die Auftreffhöhe in der Zielkarte oder Feldliste.
-        ``before_block`` verwendet die Lücke vor dem Ziel als Drop-Fläche.
+        ``y_frac`` steuert die vertikale Auftreffhöhe im Ziel: 0.5 = Mitte
+        (Standard, z. B. für leere Feld-Listen), ein kleiner Wert (~0.15) zielt
+        auf den oberen Rand einer Ziel-Karte, um bei einem Block-Ziel ein Insert
+        VOR der Karte zu erzwingen (statt dahinter/hinein).
         """
         # Zentrieren statt minimal scrollen: das Ziel kann OBERHALB der Quellzeile
         # liegen — mit der Quellzeile in der Viewport-Mitte sind beide sichtbar.
@@ -1117,7 +1115,6 @@ class TestFieldBoardDragAndDrop:
             f"Drag-Elemente außerhalb des Viewports (handle y={hb['y']}, ziel y={tb['y']})"
         )
         page.mouse.move(hb["x"] + hb["width"] / 2, hb["y"] + hb["height"] / 2)
-        tx = tb["x"] + tb["width"] / 2
         # Komplette Geste (down/move/up) läuft INNERHALB des Waiters auf die
         # Antwort des Sortable-onEnd-POST statt fest zu schlafen (Refs
         # #1855/#2235): unter Host-Last dauert der Board-POST länger als jede
@@ -1134,19 +1131,10 @@ class TestFieldBoardDragAndDrop:
             timeout=15000,
         ):
             page.mouse.down()
-            if before_block:
-                # Re-aiming at the next card after insertion can sort the row a second time.
-                gap_y = target.evaluate(
-                    "el => (el.previousElementSibling.getBoundingClientRect().bottom "
-                    "+ el.getBoundingClientRect().top) / 2"
-                )
-                page.mouse.move(tx, gap_y, steps=25)
-                page.mouse.up()
-                return
             # Mehrstufige Bewegung, damit SortableJS die dragover-Events sieht.
             # Ziel-Offset mit Untergrenze: eine leere Ziel-Liste ist nur
             # min-h-[1.5rem] hoch — der Auftreffpunkt darf nicht auf der Kante liegen.
-            ty = tb["y"] + max(tb["height"] * y_frac, 10)
+            tx, ty = tb["x"] + tb["width"] / 2, tb["y"] + max(tb["height"] * y_frac, 10)
             page.mouse.move(tx, ty, steps=25)
             # Follow the target while the pointer rests on it: SortableJS may park the
             # dragged row in the enclosing blocks list while the pointer crosses the gap

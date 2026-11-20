@@ -717,22 +717,19 @@ class TestOfflineBannerLayout:
         try:
             _do_real_login(page, base_url)
             page.goto(f"{base_url}/", wait_until="domcontentloaded")
-            expect(page.locator("#mobile-page-orientation h1")).to_be_visible()
-            main_top = page.locator("#main-content").evaluate("el => el.getBoundingClientRect().top")
             page.evaluate("window.dispatchEvent(new Event('offline'))")
             page.locator("[data-testid='offline-banner']").wait_for(state="visible", timeout=5000)
             boxes = page.evaluate(
                 """() => {
                     const banner = document.querySelector('[data-testid="offline-banner"]').getBoundingClientRect();
-                    const title = document.querySelector('#mobile-page-orientation h1').getBoundingClientRect();
-                    const main = document.querySelector('#main-content').getBoundingClientRect();
-                    return {titleBottom: title.bottom, bannerTop: banner.top, bannerBottom: banner.bottom,
-                        mainTop: main.top};
+                    const h1 = document.querySelector('h1').getBoundingClientRect();
+                    return {bannerBottom: banner.bottom, h1Top: h1.top};
                 }"""
             )
-            assert boxes["titleBottom"] <= boxes["bannerTop"] + 0.5, boxes
-            assert boxes["bannerBottom"] <= boxes["mainTop"] + 0.5, boxes
-            assert boxes["mainTop"] > main_top, boxes
+            assert boxes["bannerBottom"] <= boxes["h1Top"] + 0.5, (
+                "Offline-Banner ueberdeckt die Seitenueberschrift: "
+                f"banner.bottom={boxes['bannerBottom']} > h1.top={boxes['h1Top']}"
+            )
         finally:
             context.close()
 

@@ -70,12 +70,6 @@ class FieldTemplate(ReportKeyMixin, SluggedModel):
             "Bearbeitung, Auskunft und Auswertungen behalten die Werte."
         ),
     )
-    show_as_badge = models.BooleanField(
-        default=False,
-        db_default=False,
-        verbose_name=_("Feldwerte in Listen als Badge anzeigen"),
-        help_text=_("Gilt für eingeblendete Feldspalten in den Listen für Personen, Kontakte und Fälle."),
-    )
     is_searchable = models.BooleanField(
         default=True,
         verbose_name=_("In Freitextsuche berücksichtigen"),
@@ -150,9 +144,12 @@ class FieldTemplate(ReportKeyMixin, SluggedModel):
 
     def clean(self):
         from core.services.dynamic_protection import validate_configuration_facility
+        from core.services.knowledge_schema import FIELD_TYPES, validate_knowledge_template
 
         super().clean()
         validate_configuration_facility(self, self.facility_id)
+        if self.slug in FIELD_TYPES and not self._state.adding:
+            validate_knowledge_template(self, type(self).objects.filter(pk=self.pk).first())
         self._validate_explicit_high_types()
         if self.slug and not _SLUG_RE.fullmatch(self.slug):
             raise ValidationError({"slug": _("Nur a-z, 0-9 und Bindestriche erlaubt.")})
@@ -309,7 +306,9 @@ class FieldTemplate(ReportKeyMixin, SluggedModel):
                 .first()
             )
             from core.services.config.mutations import validate_field_type_change, validate_report_key_activation
+            from core.services.knowledge_schema import validate_knowledge_template
 
+            validate_knowledge_template(self, previous, kwargs.get("update_fields"))
             validate_field_type_change(self, previous, update_fields=kwargs.get("update_fields"))
             persisted_fields = kwargs.get("update_fields")
             active = self.is_active

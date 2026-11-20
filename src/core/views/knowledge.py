@@ -1,0 +1,293 @@
+"""Facility-scoped knowledge articles and their editorial workflow."""
+
+from collections import defaultdict
+from functools import cached_property
+from urllib.parse import urlencode
+from uuid import UUID
+
+from django.contrib import messages
+from django.core.exceptions import PermissionDenied, ValidationError
+from django.core.paginator import Paginator
+from django.db.models import Q
+from django.db.models.fields.json import KeyTextTransform
+from django.db.models.functions import Coalesce, Lower
+from django.forms import DateTimeField, UUIDField
+from django.http import Http404, HttpResponseBadRequest
+from django.shortcuts import get_object_or_404, redirect, render
+from django.utils.decorators import method_decorator
+from django.utils.translation import gettext as _
+from django.views import View
+from django.views.decorators.vary import vary_on_headers
+from django.views.generic import TemplateView
+
+from core.constants import DEFAULT_PAGE_SIZE, RATELIMIT_MUTATION
+from core.forms.knowledge import KnowledgeArticleForm
+from core.models import KnowledgeArticle, KnowledgeArticleRevision
+from core.services.knowledge import (
+    KnowledgeConflictError,
+    archive_article,
+    category_choices,
+    published_articles,
+    reactivate_article,
+    save_article,
+)
+from core.services.knowledge_markdown import render_article_markdown
+from core.services.knowledge_schema import KNOWLEDGE_TITLE
+from core.utils.ratelimit import ratelimit
+from core.views.mixins import AssistantOrAboveRequiredMixin, LeadOrAdminRequiredMixin
+
+
+class KnowledgeScopeMixin:
+    @cached_property
+    def facility(self):
+        facility = self.request.current_facility
+        if facility is None:
+            raise PermissionDenied
+        return facility
+
+    def editorial_articles(self):
+        return KnowledgeArticle.objects.for_facility(self.facility).select_related(
+            "draft_revision", "published_revision"
+        )
+
+
+@method_decorator(vary_on_headers("HX-Request", "HX-Target"), name="get")
+class KnowledgeListView(KnowledgeScopeMixin, TemplateView):
+    @cached_property
+    def is_result_request(self):
+        return (
+            self.request.headers.get("HX-Request") == "true"
+            and self.request.headers.get("HX-Target") == "knowledge-results"
+        )
+
+    def get_template_names(self):
+        if self.is_result_request:
+            return [self.results_template_name]
+        return super().get_template_names()
+
+    def get_context_data(self, **kwargs):
+        return {
+            **super().get_context_data(**kwargs),
+            "q": self.request.GET.get("q", "")[:150].strip(),
+            "partial": self.is_result_request,
+        }
+
+
+class KnowledgeIndexView(AssistantOrAboveRequiredMixin, KnowledgeListView):
+    template_name = "core/knowledge/index.html"
+    results_template_name = "core/knowledge/_results.html"
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        q = context["q"]
+        by_category = defaultdict(list)
+        definitions = category_choices(self.facility)
+        for article in published_articles(self.facility, query=q):
+            by_category[article.published_revision.category].append(article)
+        groups = [
+            (definitions.get(category, category) or _("Ohne Kategorie"), articles)
+            for category, articles in by_category.items()
+        ]
+        groups.sort(key=lambda group: str(group[0]).casefold())
+        for _category, articles in groups:
+            articles.sort(key=lambda article: article.published_revision.title.casefold())
+        return {
+            **context,
+            "groups": groups,
+            "result_count": sum(len(articles) for _category, articles in groups),
+        }
+
+
+def _rendered(revision):
+    html, toc = render_article_markdown(revision.body)
+    return {"revision": revision, "html": html, "toc": toc, "category": revision.category_label}
+
+
+class KnowledgeArticleView(AssistantOrAboveRequiredMixin, KnowledgeScopeMixin, TemplateView):
+    template_name = "core/knowledge/article.html"
+
+    def get_context_data(self, **kwargs):
+        if self.request.user.is_lead_or_admin:
+            articles = self.editorial_articles().filter(
+                Q(archived_at__isnull=False) | Q(published_revision__published_at__isnull=False)
+            )
+        else:
+            articles = published_articles(self.facility)
+        article = get_object_or_404(articles, pk=self.kwargs["pk"])
+        revision = article.latest_revision if article.archived_at else article.published_revision
+        return {**super().get_context_data(**kwargs), "article": article, **_rendered(revision)}
+
+
+class KnowledgeEditorialView(LeadOrAdminRequiredMixin, KnowledgeListView):
+    template_name = "core/knowledge/editorial.html"
+    results_template_name = "core/knowledge/_editorial_table.html"
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        articles = self.editorial_articles().alias(
+            editorial_title=Coalesce(
+                KeyTextTransform(KNOWLEDGE_TITLE, "draft_revision__data_json"),
+                KeyTextTransform(KNOWLEDGE_TITLE, "published_revision__data_json"),
+            )
+        )
+        q = context["q"]
+        if q:
+            articles = articles.filter(editorial_title__icontains=q)
+        page = Paginator(articles.order_by(Lower("editorial_title"), "pk"), DEFAULT_PAGE_SIZE).get_page(
+            self.request.GET.get("page")
+        )
+        categories = category_choices(self.facility)
+        return {
+            **context,
+            "page": page,
+            "rows": [(article, categories.get(article.latest_revision.category)) for article in page],
+            "result_count": page.paginator.count,
+            "pagination_params": urlencode({"q": q}) if q else "",
+        }
+
+
+def _see_other(view_name, **kwargs):
+    response = redirect(view_name, **kwargs)
+    response.status_code = 303
+    return response
+
+
+class KnowledgeEditView(LeadOrAdminRequiredMixin, KnowledgeScopeMixin, View):
+    template_name = "core/knowledge/edit.html"
+
+    @cached_property
+    def article(self):
+        if "pk" not in self.kwargs:
+            return None
+        articles = self.editorial_articles()
+        if self.request.method != "POST":
+            articles = articles.filter(archived_at__isnull=True)
+        return get_object_or_404(articles, pk=self.kwargs["pk"])
+
+    def _render(self, form, *, status=200, current=None):
+        return render(
+            self.request,
+            self.template_name,
+            {"form": form, "article": self.article, "current": current},
+            status=status,
+        )
+
+    def get(self, request, **kwargs):
+        revision = self.article.latest_revision if self.article else None
+        return self._render(KnowledgeArticleForm(facility=self.facility, revision=revision))
+
+    @method_decorator(ratelimit(key="user", rate=RATELIMIT_MUTATION, method="POST", block=True))
+    def post(self, request, **kwargs):
+        article = self.article
+        action = request.POST.get("action", "draft")
+        if action not in {"draft", "publish"}:
+            return HttpResponseBadRequest()
+        form = KnowledgeArticleForm(
+            request.POST, facility=self.facility, revision=article.latest_revision if article else None
+        )
+        if article and article.archived_at:
+            return self._render(form, status=409, current=article)
+        if not form.is_valid():
+            return self._render(form, status=400)
+        try:
+            article = save_article(
+                self.facility,
+                request.user,
+                form.values,
+                article=article,
+                expected_revision=form.cleaned_data["revision"],
+                publish=action == "publish",
+            )
+        except KnowledgeConflictError as exc:
+            current = self.editorial_articles().filter(pk=article.pk).first() if article else None
+            if current is None:
+                form.add_error(None, exc)
+            return self._render(form, status=409, current=current)
+        except ValidationError as exc:
+            form.add_error(None, exc)
+            return self._render(form, status=400)
+        if action == "publish":
+            messages.success(request, _("Artikel veröffentlicht."))
+            return _see_other("core:knowledge_detail", pk=article.pk)
+        messages.success(request, _("Entwurf gespeichert."))
+        return _see_other("core:knowledge_edit", pk=article.pk)
+
+
+class KnowledgeHistoryView(LeadOrAdminRequiredMixin, KnowledgeScopeMixin, TemplateView):
+    template_name = "core/knowledge/history.html"
+
+    def get_context_data(self, **kwargs):
+        article = get_object_or_404(self.editorial_articles(), pk=self.kwargs["pk"])
+        history = (
+            KnowledgeArticleRevision.objects.for_facility(self.facility)
+            .filter(article=article, published_at__isnull=False)
+            .select_related("created_by")
+            .order_by("-published_at", "-id")
+        )
+        raw = self.request.GET.get("version")
+        if raw:
+            try:
+                version = UUID(raw)
+            except ValueError as exc:
+                raise Http404 from exc
+            revision = get_object_or_404(history, pk=version)
+        else:
+            revision = (
+                article.latest_revision
+                if article.archived_at
+                else (article.published_revision or article.latest_revision)
+            )
+        return {
+            **super().get_context_data(**kwargs),
+            "article": article,
+            "history": history,
+            **_rendered(revision),
+        }
+
+
+class KnowledgeArchiveView(LeadOrAdminRequiredMixin, KnowledgeScopeMixin, View):
+    template_name = "core/knowledge/archive.html"
+
+    def _render(self, article, *, status=200, conflict=False):
+        return render(self.request, self.template_name, {"article": article, "conflict": conflict}, status=status)
+
+    def get(self, request, pk):
+        article = get_object_or_404(self.editorial_articles(), pk=pk, archived_at__isnull=True)
+        return self._render(article)
+
+    @method_decorator(ratelimit(key="user", rate=RATELIMIT_MUTATION, method="POST", block=True))
+    def post(self, request, pk):
+        article = get_object_or_404(self.editorial_articles(), pk=pk)
+        try:
+            revision = UUIDField().clean(request.POST.get("revision"))
+        except ValidationError:
+            return HttpResponseBadRequest()
+        try:
+            archive_article(article, request.user, expected_revision=revision)
+        except KnowledgeConflictError:
+            return self._render(self.editorial_articles().get(pk=pk), status=409, conflict=True)
+        messages.success(request, _("Artikel archiviert."))
+        return _see_other("core:knowledge_editorial")
+
+
+class KnowledgeReactivateView(LeadOrAdminRequiredMixin, KnowledgeScopeMixin, View):
+    template_name = "core/knowledge/reactivate.html"
+
+    def get(self, request, pk):
+        article = get_object_or_404(self.editorial_articles(), pk=pk)
+        return render(request, self.template_name, {"article": article})
+
+    @method_decorator(ratelimit(key="user", rate=RATELIMIT_MUTATION, method="POST", block=True))
+    def post(self, request, pk):
+        article = get_object_or_404(self.editorial_articles(), pk=pk)
+        try:
+            archived_at = DateTimeField().clean(request.POST.get("archived_at"))
+        except ValidationError:
+            return HttpResponseBadRequest()
+        try:
+            reactivate_article(article, request.user, expected_archived_at=archived_at)
+        except KnowledgeConflictError as exc:
+            messages.error(request, exc.message)
+        else:
+            messages.success(request, _("Artikel reaktiviert."))
+        return _see_other("core:knowledge_editorial")

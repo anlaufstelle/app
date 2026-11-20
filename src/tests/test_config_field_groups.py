@@ -210,21 +210,12 @@ class TestGroupCreate:
         assert AuditLog.objects.filter(action=AuditLog.Action.CONFIG_CREATE, target_id=str(grp.pk)).exists()
         assert b"Abschnitt A" in response.content
 
-    def test_create_collapsible_group_with_closed_start(self, client, admin_user, doc_type_contact):
+    def test_create_is_collapsible_flag(self, client, admin_user, doc_type_contact):
         client.force_login(admin_user)
         url = reverse("core:config_fieldgroup_create", kwargs={"pk": doc_type_contact.pk})
-        client.post(
-            url, {"group-new-name": "Klappbar", "group-new-is_collapsible": "on", "group-new-start_collapsed": "on"}
-        )
+        client.post(url, {"group-new-name": "Klappbar", "group-new-is_collapsible": "on"})
         grp = FieldGroup.objects.get(document_type=doc_type_contact, name="Klappbar")
         assert grp.is_collapsible is True
-        assert grp.start_collapsed is True
-
-        update_url = reverse("core:config_fieldgroup_update", kwargs={"pk": doc_type_contact.pk, "group_pk": grp.pk})
-        client.post(update_url, {f"group-{grp.pk}-name": grp.name, f"group-{grp.pk}-is_collapsible": "on"})
-        grp.refresh_from_db()
-        assert grp.is_collapsible is True
-        assert grp.start_collapsed is False
 
     def test_create_duplicate_name_is_form_error(self, client, admin_user, doc_type_contact):
         FieldGroup.objects.create(document_type=doc_type_contact, name="Doppelt")

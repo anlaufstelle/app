@@ -206,6 +206,11 @@ def delete_document_type(request, doc_type: DocumentType) -> None:
     aber nicht mehr erreichbar. Ohne den Zusatz verlangt die Meldung einen
     Schritt, den niemand gehen kann.
     """
+    if doc_type.entity_type == DocumentType.EntityType.KNOWLEDGE:
+        from core.services.knowledge_schema import PROTECTED_KNOWLEDGE_SCHEMA
+
+        raise ConfigDeleteBlocked([str(PROTECTED_KNOWLEDGE_SCHEMA)])
+
     reasons: list[str] = []
 
     event_count = Event.objects.filter(document_type=doc_type).count()

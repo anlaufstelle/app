@@ -140,15 +140,9 @@
                 window.dispatchEvent(new CustomEvent("quick-create-preferences-change", { detail: { key: this.key } }));
             },
             toggle() { this.createOpen = !this.createOpen; },
-            close() {
-                this.createOpen = false;
-                if (this.root.open) this.root.open = false;
-            },
-            closeOnFocusOut(event) {
-                if (event.relatedTarget && !this.root.contains(event.relatedTarget)) this.close();
-            },
+            close() { this.createOpen = false; },
             closeWithFocus() {
-                if (!this.createOpen && !this.root.open) return;
+                if (!this.createOpen) return;
                 this.close();
                 this.$refs.trigger?.focus();
             },

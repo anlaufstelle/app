@@ -47,7 +47,7 @@ EXPECTED_TYPES = {
     "beratung-jugend": ("Beratung", "elevated", False, "qualified", None, "counseling"),
     "vermittlung": ("Vermittlung (Jugendamt/Schule/Hilfe)", "normal", True, None, None, "referral"),
     "hausverbot-jugend": ("Hausverbot", "elevated", False, "identified", "ban", "excluded"),
-    "notiz": ("Notiz", "normal", None, None, None, "excluded"),
+    "notiz": ("Notiz", "normal", True, None, None, "excluded"),
 }
 
 EXPECTED_FIELDS = {

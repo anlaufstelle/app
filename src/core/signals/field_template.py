@@ -17,7 +17,7 @@ from django.db.models.signals import pre_delete
 from django.dispatch import receiver
 from django.utils.translation import gettext_lazy as _
 
-from core.models import Case, Client, Event, FieldTemplate
+from core.models import Case, Client, DocumentType, DocumentTypeField, Event, FieldTemplate
 
 
 @receiver(pre_delete, sender=FieldTemplate)
@@ -40,6 +40,11 @@ def protect_fieldtemplate_with_data(sender, instance, origin=None, **kwargs):
 
     if not instance.slug:
         return
+
+    if instance.document_type_fields.filter(document_type__entity_type=DocumentType.EntityType.KNOWLEDGE).exists():
+        from core.services.knowledge_schema import PROTECTED_KNOWLEDGE_SCHEMA
+
+        raise ProtectedError(PROTECTED_KNOWLEDGE_SCHEMA, [instance])
 
     for model in (Event, Client, Case):
         has_data = model.objects.filter(
@@ -67,3 +72,13 @@ def _is_direct_fieldtemplate_delete(instance, origin):
         return True
     origin_model = getattr(origin, "model", None)
     return origin_model is FieldTemplate
+
+
+@receiver(pre_delete, sender=DocumentTypeField)
+def protect_knowledge_assignment(sender, instance, origin=None, **kwargs):
+    if (origin is instance or getattr(origin, "model", None) is DocumentTypeField) and (
+        instance.document_type.entity_type == DocumentType.EntityType.KNOWLEDGE
+    ):
+        from core.services.knowledge_schema import PROTECTED_KNOWLEDGE_SCHEMA
+
+        raise ProtectedError(PROTECTED_KNOWLEDGE_SCHEMA, [instance])

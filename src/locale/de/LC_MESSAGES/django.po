@@ -2,7 +2,7 @@
 msgid ""
 msgstr ""
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-19 20:45+0100\n"
+"POT-Creation-Date: 2026-11-19 09:42+0100\n"
 "Language: de\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
@@ -11036,8 +11036,14 @@ msgstr "Optionen sind nur für Auswahl- und Mehrfachauswahl-Felder zulässig."
 msgid "Zeileneditor übernehmen"
 msgstr "Zeileneditor übernehmen"
 
+msgid "Farbname für Kennzeichnungen, zum Beispiel green, rose oder blue. Bitte auf ausreichenden Kontrast zur Schrift achten."
+msgstr "Farbname für Kennzeichnungen, zum Beispiel green, rose oder blue. Bitte auf ausreichenden Kontrast zur Schrift achten."
+
 msgid "Kleinere Zahlen erscheinen in Auswahllisten und Übersichten weiter oben."
 msgstr "Kleinere Zahlen erscheinen in Auswahllisten und Übersichten weiter oben."
+
+msgid "Technischer Icon-Name, zum Beispiel users, heart oder file-text. Leer verwendet den Standard."
+msgstr "Technischer Icon-Name, zum Beispiel users, heart oder file-text. Leer verwendet den Standard."
 
 msgid "2FA nicht zusätzlich erzwungen"
 msgstr "2FA nicht zusätzlich erzwungen"
@@ -13002,6 +13008,10 @@ msgstr "Gemonitorte Aktionen: %(actions)s"
 #, python-format
 msgid "%(count)s kritische Event(s) in 24h."
 msgstr "%(count)s kritische Event(s) in 24h."
+
+#: src/core/services/compliance/audit_events.py:45
+msgid "Im System-Audit-Log (/system/audit/) auf SECURITY_VIOLATION / MFA_FAILED / USER_DEACTIVATED filtern."
+msgstr "Im System-Audit-Log (/system/audit/) auf SECURITY_VIOLATION / MFA_FAILED / USER_DEACTIVATED filtern."
 
 #: src/core/services/compliance/audit_events.py:50
 msgid "Pro Eintrag den Kontext prüfen, ggf. Issue mit Label security eröffnen."
@@ -15261,6 +15271,10 @@ msgstr[1] "%(count)s Treffer"
 msgid "D, j. M"
 msgstr "D, j. M"
 
+#: src/core/views/help.py:62
+msgid "„Kontakte“ steht direkt unter „Zeitstrom“ in der Seitenleiste, mobil unter „Mehr → Kontakte“. Die Kontaktzahl in der Kennzahlenzeile übernimmt Tag, Dokumentationstyp und Schicht und öffnet die Liste ohne Strichlisten-Einträge."
+msgstr "„Kontakte“ steht direkt unter „Zeitstrom“ in der Seitenleiste, mobil unter „Mehr → Kontakte“. Die Kontaktzahl in der Kennzahlenzeile übernimmt Tag, Dokumentationstyp und Schicht und öffnet die Liste ohne Strichlisten-Einträge."
+
 #: src/core/views/help.py:84
 msgid "Zeilen lassen sich für rollenberechtigte Feldwerte aufklappen; „Zum Eintrag“ öffnet die Detailansicht. Die Liste bietet keinen Export und keine Massenaktionen."
 msgstr "Zeilen lassen sich für rollenberechtigte Feldwerte aufklappen; „Zum Eintrag“ öffnet die Detailansicht. Die Liste bietet keinen Export und keine Massenaktionen."
@@ -16208,73 +16222,243 @@ msgstr "ohne Typ: %(value)s"
 msgid "ID"
 msgstr "ID"
 
-msgid "Metadatum für Pakete und Exporte. Der Wert hat derzeit keine sichtbare Wirkung."
-msgstr "Metadatum für Pakete und Exporte. Der Wert hat derzeit keine sichtbare Wirkung."
+#: src/core/models/document_type.py:49
+#: src/templates/core/config/document_types/detail.html:117
+msgid "Wissensartikel"
+msgstr "Wissensartikel"
 
-msgid "Neu aus Kopie"
-msgstr "Neu aus Kopie"
+#: src/core/nav.py:550 src/templates/core/knowledge/index.html:4
+#: src/templates/core/knowledge/index.html:15
+msgid "Wissen"
+msgstr "Wissen"
 
-msgid " (Kopie)"
-msgstr " (Kopie)"
+#: src/core/packages/catalog.py:28 src/core/services/knowledge_schema.py:22
+msgid "Artikeltitel"
+msgstr "Artikeltitel"
 
-#: src/core/services/config/copy_name.py:10
+#: src/core/packages/catalog.py:29 src/core/services/knowledge_schema.py:23
+msgid "Artikelkategorie"
+msgstr "Artikelkategorie"
+
+#: src/core/packages/catalog.py:30 src/core/services/knowledge_schema.py:24
+msgid "Artikelinhalt"
+msgstr "Artikelinhalt"
+
+#: src/core/services/knowledge.py:66 src/core/services/knowledge.py:76
+msgid "Der Artikel wurde inzwischen geändert. Öffnen Sie den aktuellen Stand erneut."
+msgstr "Der Artikel wurde inzwischen geändert. Öffnen Sie den aktuellen Stand erneut."
+
+#: src/core/services/knowledge.py:86
+msgid "Die Artikelfelder haben sich geändert. Prüfen Sie Ihre Eingaben."
+msgstr "Die Artikelfelder haben sich geändert. Prüfen Sie Ihre Eingaben."
+
+#: src/core/services/knowledge_schema.py:27
+msgid "Abläufe"
+msgstr "Abläufe"
+
+#: src/core/services/knowledge_schema.py:28
+msgid "Checklisten"
+msgstr "Checklisten"
+
+#: src/core/services/knowledge_schema.py:29
+msgid "Notfallkontakte"
+msgstr "Notfallkontakte"
+
+#: src/core/services/knowledge_schema.py:30
+msgid "Hilfsangebote"
+msgstr "Hilfsangebote"
+
+#: src/core/services/knowledge_schema.py:31
+msgid "Internes"
+msgstr "Internes"
+
+#: src/core/services/knowledge_schema.py:33
+#: src/templates/core/config/document_types/detail.html:136
+msgid "Die Kernfelder der Wissensdatenbank sind geschützt."
+msgstr "Die Kernfelder der Wissensdatenbank sind geschützt."
+
+#: src/core/services/knowledge_schema.py:69
+msgid "Ungültige Artikelkategorien."
+msgstr "Ungültige Artikelkategorien."
+
+#: src/core/services/knowledge_schema.py:77
+msgid "Artikelkategorien können umbenannt oder deaktiviert werden. Mindestens eine Kategorie bleibt aktiv."
+msgstr "Artikelkategorien können umbenannt oder deaktiviert werden. Mindestens eine Kategorie bleibt aktiv."
+
+#: src/core/services/knowledge_schema.py:140
+msgid "Eine vorhandene Feldvorlage verwendet eine Kennung der Wissensdatenbank."
+msgstr "Eine vorhandene Feldvorlage verwendet eine Kennung der Wissensdatenbank."
+
+#: src/core/views/knowledge.py:71
+msgid "Ohne Kategorie"
+msgstr "Ohne Kategorie"
+
+#: src/core/views/knowledge.py:166
+msgid "Artikel veröffentlicht."
+msgstr "Artikel veröffentlicht."
+
+#: src/core/views/knowledge.py:168
+msgid "Entwurf gespeichert."
+msgstr "Entwurf gespeichert."
+
+#: src/core/views/knowledge.py:225
+msgid "Artikel archiviert."
+msgstr "Artikel archiviert."
+
+#: src/templates/core/knowledge/_article_body.html:5
+msgid "Inhaltsverzeichnis"
+msgstr "Inhaltsverzeichnis"
+
+#: src/templates/core/knowledge/_results.html:25
+msgid "Keine passenden Artikel gefunden."
+msgstr "Keine passenden Artikel gefunden."
+
+#: src/templates/core/knowledge/_results.html:28
+msgid "Hier erscheinen die veröffentlichten Artikel Ihrer Einrichtung."
+msgstr "Hier erscheinen die veröffentlichten Artikel Ihrer Einrichtung."
+
+#: src/templates/core/knowledge/_search_status.html:3
 #, python-format
-msgid " (Kopie %(number)s)"
-msgstr " (Kopie %(number)s)"
+msgid "%(count)s Artikel gefunden."
+msgid_plural "%(count)s Artikel gefunden."
+msgstr[0] "%(count)s Artikel gefunden."
+msgstr[1] "%(count)s Artikel gefunden."
 
-#: src/templates/core/config/field_templates/form.html:12
+#: src/templates/core/knowledge/archive.html:4
+#: src/templates/core/knowledge/archive.html:9
+#: src/templates/core/knowledge/archive.html:24
+#: src/templates/core/knowledge/edit.html:57
+msgid "Artikel archivieren"
+msgstr "Artikel archivieren"
+
+#: src/templates/core/knowledge/archive.html:11
+msgid "Der Artikel wurde inzwischen geändert. Prüfen Sie den aktuellen Stand vor dem Archivieren."
+msgstr "Der Artikel wurde inzwischen geändert. Prüfen Sie den aktuellen Stand vor dem Archivieren."
+
+#: src/templates/core/knowledge/archive.html:14
+msgid "Der Artikel ist bereits archiviert."
+msgstr "Der Artikel ist bereits archiviert."
+
+#: src/templates/core/knowledge/archive.html:15
+#: src/templates/core/knowledge/edit.html:51
+msgid "Zur Redaktion"
+msgstr "Zur Redaktion"
+
+#: src/templates/core/knowledge/archive.html:18
 #, python-format
-msgid "Kopie von „%(name)s“. Wählen Sie die Berichtszuordnung bei Bedarf neu. Erst „Anlegen“ speichert die neue Vorlage."
-msgstr "Kopie von „%(name)s“. Wählen Sie die Berichtszuordnung bei Bedarf neu. Erst „Anlegen“ speichert die neue Vorlage."
+msgid "„%(title)s“ verschwindet aus der Wissensübersicht und bleibt für die Redaktion erhalten."
+msgstr "„%(title)s“ verschwindet aus der Wissensübersicht und bleibt für die Redaktion erhalten."
 
-msgid "Nur kritische Events (System)"
-msgstr "Nur kritische Events (System)"
+#: src/templates/core/knowledge/edit.html:4
+#: src/templates/core/knowledge/edit.html:11
+msgid "Artikel bearbeiten"
+msgstr "Artikel bearbeiten"
 
-msgid "Nur kritische Events (Compliance)"
-msgstr "Nur kritische Events (Compliance)"
+#: src/templates/core/knowledge/edit.html:4
+#: src/templates/core/knowledge/edit.html:11
+#: src/templates/core/knowledge/editorial.html:11
+#: src/templates/core/knowledge/index.html:19
+msgid "Artikel anlegen"
+msgstr "Artikel anlegen"
 
-msgid "Letzte 24 Stunden"
-msgstr "Letzte 24 Stunden"
+#: src/templates/core/knowledge/edit.html:17
+msgid "Veröffentlichte Fassung"
+msgstr "Veröffentlichte Fassung"
 
-msgid "Der Titel öffnet die gefilterten Einträge im System-Audit."
-msgstr "Der Titel öffnet die gefilterten Einträge im System-Audit."
+#: src/templates/core/knowledge/edit.html:19
+#: src/templates/core/knowledge/history.html:4
+#: src/templates/core/knowledge/history.html:9
+msgid "Versionshistorie"
+msgstr "Versionshistorie"
 
-msgid "Für diese Person besteht eine Aufbewahrungssperre (Legal Hold)."
-msgstr "Für diese Person besteht eine Aufbewahrungssperre (Legal Hold)."
+#: src/templates/core/knowledge/edit.html:26
+msgid "Dieser Artikel wurde inzwischen archiviert. Ihre Eingabe steht weiterhin im Formular."
+msgstr "Dieser Artikel wurde inzwischen archiviert. Ihre Eingabe steht weiterhin im Formular."
 
-msgid "Für diesen Fall besteht eine Aufbewahrungssperre (Legal Hold)."
-msgstr "Für diesen Fall besteht eine Aufbewahrungssperre (Legal Hold)."
+#: src/templates/core/knowledge/edit.html:28
+msgid "Der Artikel wurde inzwischen geändert. Ihre Eingabe steht weiterhin im Formular. Öffnen Sie den aktuellen Stand in einem neuen Tab und übertragen Sie Ihre Änderungen."
+msgstr "Der Artikel wurde inzwischen geändert. Ihre Eingabe steht weiterhin im Formular. Öffnen Sie den aktuellen Stand in einem neuen Tab und übertragen Sie Ihre Änderungen."
 
-msgid "Für dieses Ereignis besteht eine Aufbewahrungssperre (Legal Hold)."
-msgstr "Für dieses Ereignis besteht eine Aufbewahrungssperre (Legal Hold)."
+#: src/templates/core/knowledge/edit.html:29
+msgid "Aktuellen Stand in neuem Tab öffnen"
+msgstr "Aktuellen Stand in neuem Tab öffnen"
 
-msgid "Mit passendem Kontakt"
-msgstr "Mit passendem Kontakt"
+#: src/templates/core/knowledge/edit.html:45
+msgid "Entwurf speichern"
+msgstr "Entwurf speichern"
 
-msgid "Ohne sichtbaren passenden Kontakt"
-msgstr "Ohne sichtbaren passenden Kontakt"
+#: src/templates/core/knowledge/edit.html:46
+msgid "Veröffentlichen"
+msgstr "Veröffentlichen"
 
-#: src/core/views/help.py:62
-msgid "„Ereignisse“ steht direkt unter „Zeitstrom“ in der Seitenleiste, mobil unter „Mehr → Ereignisse“. Die Kontaktzahl in der Kennzahlenzeile übernimmt Tag, Dokumentationstyp und Schicht und öffnet die Liste ohne Strichlisten-Einträge."
-msgstr "„Ereignisse“ steht direkt unter „Zeitstrom“ in der Seitenleiste, mobil unter „Mehr → Ereignisse“. Die Kontaktzahl in der Kennzahlenzeile übernimmt Tag, Dokumentationstyp und Schicht und öffnet die Liste ohne Strichlisten-Einträge."
+#: src/templates/core/knowledge/editorial.html:4
+#: src/templates/core/knowledge/editorial.html:10
+#: src/templates/core/knowledge/index.html:18
+msgid "Redaktion"
+msgstr "Redaktion"
 
-msgid "Suche öffnen"
-msgstr "Suche öffnen"
+#: src/templates/core/knowledge/editorial.html:20
+msgid "Archiviert"
+msgstr "Archiviert"
 
-msgid "Kalender öffnen"
-msgstr "Kalender öffnen"
+#: src/templates/core/knowledge/editorial.html:21
+msgid "Entwurf zur veröffentlichten Fassung"
+msgstr "Entwurf zur veröffentlichten Fassung"
 
-msgid "Uhrzeit auswählen"
-msgstr "Uhrzeit auswählen"
+#: src/templates/core/knowledge/editorial.html:22
+#: src/templates/core/knowledge/history.html:28
+msgid "Entwurf"
+msgstr "Entwurf"
 
-msgid "Datum und Uhrzeit auswählen"
-msgstr "Datum und Uhrzeit auswählen"
+#: src/templates/core/knowledge/editorial.html:23
+msgid "Veröffentlicht"
+msgstr "Veröffentlicht"
 
-msgid "Einklappbare Gruppe geschlossen starten"
-msgstr "Einklappbare Gruppe geschlossen starten"
+#: src/templates/core/knowledge/editorial.html:29
+msgid "Es gibt noch keine Artikel."
+msgstr "Es gibt noch keine Artikel."
 
-msgid "Feldwerte in Listen als Badge anzeigen"
-msgstr "Feldwerte in Listen als Badge anzeigen"
+#: src/templates/core/knowledge/history.html:12
+msgid "Veröffentlichte Fassungen"
+msgstr "Veröffentlichte Fassungen"
 
-msgid "Gilt für eingeblendete Feldspalten in den Listen für Personen, Kontakte und Fälle."
-msgstr "Gilt für eingeblendete Feldspalten in den Listen für Personen, Kontakte und Fälle."
+#: src/templates/core/knowledge/history.html:24
+msgid "Dieser Artikel wurde noch nicht veröffentlicht."
+msgstr "Dieser Artikel wurde noch nicht veröffentlicht."
+
+#: src/templates/core/knowledge/index.html:8
+msgid "Wissen durchsuchen"
+msgstr "Wissen durchsuchen"
+
+#: src/templates/core/knowledge/index.html:24
+#: src/templates/partials/_search_field_control.html:43
+msgid "Suche zurücksetzen"
+msgstr "Suche zurücksetzen"
+
+#: src/core/views/knowledge.py:280
+msgid "Artikel reaktiviert."
+msgstr "Artikel reaktiviert."
+
+#: src/templates/core/knowledge/_editorial_table.html:31
+#: src/templates/core/knowledge/reactivate.html:21
+msgid "Reaktivieren"
+msgstr "Reaktivieren"
+
+#: src/templates/core/knowledge/reactivate.html:4
+#: src/templates/core/knowledge/reactivate.html:8
+msgid "Artikel reaktivieren"
+msgstr "Artikel reaktivieren"
+
+#: src/templates/core/knowledge/reactivate.html:12
+#, python-format
+msgid "„%(title)s“ wird wieder in der Wissensübersicht für das Team sichtbar."
+msgstr "„%(title)s“ wird wieder in der Wissensübersicht für das Team sichtbar."
+
+#: src/templates/core/knowledge/reactivate.html:14
+#, python-format
+msgid "„%(title)s“ steht wieder als Entwurf in der Redaktion bereit."
+msgstr "„%(title)s“ steht wieder als Entwurf in der Redaktion bereit."
+
+#: src/templates/core/knowledge/reactivate.html:24
+msgid "Der Artikel ist bereits aktiv."
+msgstr "Der Artikel ist bereits aktiv."

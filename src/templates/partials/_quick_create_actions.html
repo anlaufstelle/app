@@ -35,7 +35,7 @@
     </div>
     {% endif %}
 </div>
-<label class="quick-create-order" x-cloak>
+<label class="quick-create-order">
     <span>{% trans "Reihenfolge" %}</span>
     <select aria-label="{% trans 'Reihenfolge der Schnellaktionen' %}" @change="changeMode" data-quick-create-mode>
         <option value="smart">{% trans "Für mich" %}</option>
@@ -43,4 +43,4 @@
         <option value="fixed">{% trans "Fest" %}</option>
     </select>
 </label>
-<p class="quick-create-hint" data-quick-create-hint x-cloak>{% trans "Favoriten zuerst, dann häufig und kürzlich genutzt." %}</p>
+<p class="quick-create-hint" data-quick-create-hint>{% trans "Favoriten zuerst, dann häufig und kürzlich genutzt." %}</p>

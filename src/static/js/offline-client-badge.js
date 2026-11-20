@@ -45,7 +45,6 @@
             // Refs #2630: true while the shown message still claims offline availability.
             _claimsAvailable: false,
             _onWorkerStatus: null,
-            _messageTimer: null,
             init() {
                 // The registration can fail after the claim was made (e.g. a
                 // first installation that ends redundant): take the claim back.
@@ -70,7 +69,6 @@
             // listener must not outlive the component.
             destroy() {
                 window.removeEventListener("offline-worker-status", this._onWorkerStatus);
-                clearTimeout(this._messageTimer);
                 this._claimsAvailable = false;
             },
             // CSP-konforme Wrapper-Methoden fuer Template-Expressions
@@ -209,12 +207,10 @@
                 }
             },
             showMessage(text, type) {
-                clearTimeout(this._messageTimer);
                 this.message = text;
                 this.messageType = type;
                 this._claimsAvailable = false;
-                this._messageTimer = setTimeout(() => {
-                    this._messageTimer = null;
+                setTimeout(() => {
                     this.message = "";
                     this._claimsAvailable = false;
                 }, 6000);

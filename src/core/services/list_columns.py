@@ -448,8 +448,6 @@ def list_column_context(request, kind, page_rows, *, configuration=None):
                 cell = _base_cell(target, column, user, usage)
             else:
                 cell = _field_cell(target, column, user, assignments, attachment_indexes)
-                if cell["state"] == "value" and column["field"].show_as_badge:
-                    cell["show_as_badge"] = True
                 if column["entity"] in ("client", "case") and cell["state"] == "value":
                     audited_columns.add(column["key"])
                     audited_sources.add(source + ":" + column["entity"])
