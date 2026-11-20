@@ -172,7 +172,15 @@ class TestLoginLogout:
     def test_login_success_redirects(self, client, staff_user):
         response = client.post("/login/", {"username": "teststaff", "password": "testpass123"})
         assert response.status_code == 302
-        assert response.url == "/"
+        assert response.url == "/start/"
+
+    def test_bare_root_opens_login_without_a_resume_target(self, client):
+        response = client.get("/")
+        assert response.url == "/login/"
+
+    def test_timeline_link_with_filters_carries_its_resume_target(self, client):
+        response = client.get("/?view=uebergabe")
+        assert response.url == "/login/?next=/%3Fview%3Duebergabe"
 
     def test_login_failure_shows_form(self, client, staff_user):
         response = client.post("/login/", {"username": "teststaff", "password": "wrong"})
@@ -638,7 +646,7 @@ class TestLoginLockoutIntegration:
             {"username": "teststaff", "password": "testpass123"},
         )
         assert response.status_code == 302
-        assert response.url == "/"
+        assert response.url == "/start/"
 
     def test_attacker_ip_failures_do_not_block_victim_own_ip_login(self, client, staff_user):
         """Refs #1446 (End-to-End): Ein Angreifer feuert von SEINER IP
@@ -669,7 +677,7 @@ class TestLoginLockoutIntegration:
             REMOTE_ADDR="203.0.113.5",  # Opfer-IP (≠ Angreifer)
         )
         assert response.status_code == 302, "Opfer muss sich von eigener IP einloggen können"
-        assert response.url == "/"
+        assert response.url == "/start/"
         assert not response.wsgi_request.user.is_anonymous
 
 

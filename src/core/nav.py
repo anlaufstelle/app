@@ -297,11 +297,16 @@ STATISTIK_FAMILY = section_family(STATISTIK_SECTION)
 # Hauptnavigation (Desktop-Sidebar) — Reihenfolge = Renderreihenfolge
 # ---------------------------------------------------------------------------
 
-# Regel N3 (Refs #1801 §3.2): nach der Vervollständigung der Rollen-Einstiege
-# hat nur noch die Leitung eine eigene Arbeitszentrale — Anwendungsbetreuung und
-# Systemadministration bekämen unter /start/ nur einen Redirect. Das Gate lebt
-# als ``User.sees_arbeitszentrale`` am Modell, damit Nav und View dieselbe
-# Bedingung auswerten.
+STARTSEITE = NavItem(
+    key="start",
+    label=_("Startseite"),
+    url_name="core:dashboard",
+    family=frozenset({"dashboard"}),
+    gates=("sees_operational_dashboard",),
+    testid="nav-start",
+    mobile_testid="mobile-nav-start",
+    icon="dashboard",
+)
 ARBEITSZENTRALE = NavItem(
     key="dashboard",
     label=_("Arbeitszentrale"),
@@ -321,6 +326,16 @@ ZEITSTROM = NavItem(
     family=frozenset({"zeitstrom", "event_detail", "event_legal_hold", "event_create", "event_update", "event_delete"}),
     gates=("is_assistant_or_above",),
     icon="zeitstrom",
+)
+ACTIVITIES = NavItem(
+    key="activities",
+    label=_("Aktivitäten"),
+    url_name="core:activity_list",
+    gates=("is_assistant_or_above",),
+    family=frozenset({"activity_list"}),
+    testid="nav-activities",
+    mobile_testid="mobile-nav-activities",
+    icon="activities",
 )
 # Shared contacts entry for the sidebar, mobile menu and local Zeitstrom link.
 CONTACTS = NavItem(
@@ -363,7 +378,9 @@ FAELLE = NavItem(
     key="cases",
     label=_("Fälle"),
     url_name="core:case_list",
-    family=frozenset({"case_list", "case_detail", "case_legal_hold", "case_create", "case_update"}),
+    family=frozenset(
+        {"case_list", "case_detail", "case_legal_hold", "case_create", "case_update", "quick_template_episode_case"}
+    ),
     gates=("is_staff_or_above",),
     icon="cases",
 )
@@ -512,6 +529,15 @@ FELDVORLAGEN = NavItem(
     testid="nav-config-fieldtemplates",
     icon="fieldtemplates",
 )
+SCHNELLVORLAGEN = NavItem(
+    key="config-quick-templates",
+    label=_("Schnellvorlagen"),
+    url_name="core:config_quick_template_list",
+    family=frozenset({"config_quick_template_list", "config_quick_template_create", "config_quick_template_update"}),
+    gates=("is_facility_admin",),
+    testid="nav-config-quick-templates",
+    icon="fieldtemplates",
+)
 SYSTEMBEREICH = NavItem(
     key="system",
     label=_("Systembereich"),
@@ -647,6 +673,7 @@ VERWALTUNG = NavSection(
         ZUGAENGE,
         KONFIGURATION,
         FELDVORLAGEN,
+        SCHNELLVORLAGEN,
         DATENIMPORT,
     ),
 )
@@ -695,9 +722,11 @@ VERWALTUNG_HUB = NavItem(
 # erfordert Sudo-Modus", Konzept §3.1) — er ist eine eigene Anwendungshülle mit
 # eigener Navigation und Sudo-Modus, kein Bereich dieser Anwendung.
 SIDEBAR: tuple[NavItem, ...] = (
+    STARTSEITE,
     ARBEITSZENTRALE,
     ZEITSTROM,
     CONTACTS,
+    ACTIVITIES,
     AUFGABEN,
     PERSONEN,
     FAELLE,
@@ -740,8 +769,10 @@ SIDEBAR: tuple[NavItem, ...] = (
 #   beides hieße, denselben Ort zweimal anzubieten und beide Marker gleichzeitig
 #   leuchten zu lassen.
 MOBILE_MORE: tuple[NavItem, ...] = (
+    STARTSEITE,
     ARBEITSZENTRALE,
     CONTACTS,
+    ACTIVITIES,
     FAELLE,
     DATEIEN,
     WISSEN,
@@ -871,12 +902,10 @@ def section(key: str) -> NavSection:
 # Rücklink-Auflösung (Refs #1802, Konzept #1801 §7.3)
 # ---------------------------------------------------------------------------
 #
-# Der Rücklink zeigt zur **Heimat**, nicht zur Herkunft (Regel R2): zu der einen
-# Liste bzw. dem einen Reiter, unter dem das Objekt hier geführt wird. Genau das
-# sagen die Aktiv-State-Familien schon — sie ein zweites Mal als eigene
-# Breadcrumb-Tabelle zu pflegen wäre die nächste Drift (Konzept 1.3). Deshalb
-# gibt es hier keine dritte Zuordnungstabelle, sondern nur die Antwort auf die
-# beiden Fragen, die die Familien NICHT beantworten:
+# Das Standardziel des Rücklinks ist die Liste bzw. der Reiter, unter dem das
+# Objekt geführt wird (Regel R2). Der Template-Tag verwendet es, wenn keine
+# geeignete Herkunft bekannt ist. Die Aktiv-State-Familien liefern die
+# Zuordnung bereits. Die folgenden Mengen erfassen ihre beiden Ausnahmen:
 #
 # * Welche Seiten zeigen bewusst **keinen** Rücklink (``BACKLINK_EXEMPT``)?
 # * Welche Seiten haben als Heimat ein **Objekt** statt einer Liste
@@ -938,6 +967,7 @@ BACKLINK_EXEMPT: frozenset[str] = frozenset(
         "user_access_list",
         "config_doctype_list",
         "config_fieldtemplate_list",
+        "config_quick_template_list",
         "import_list",
         # Schritte des Import-Assistenten (R7): Stepper + „Abbrechen", sonst nichts.
         "import_create",
@@ -960,6 +990,8 @@ BACKLINK_EXEMPT: frozenset[str] = frozenset(
 # ``_authz_expectations.py``), die Liste braucht darum keine Rollenlogik — nur
 # der Guard muss sie einfrieren.
 VIEW_PROVIDED_BACKLINK: dict[str, str] = {
+    "activity_list": "The activity list returns to the Zeitstrom activities filter.",
+    "dashboard_layout": "The editor returns to the dashboard for the signed-in role.",
     "list_columns": "The view resolves the list kind and preserves the validated return query.",
     "saved_filter_manage": "The view resolves the list kind and preserves the normalized filter query.",
     "saved_filter_create": "The view resolves the list kind and preserves the normalized filter query.",

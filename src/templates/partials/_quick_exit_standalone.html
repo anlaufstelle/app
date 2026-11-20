@@ -6,12 +6,12 @@ of the page (WCAG 2.1.1), exactly as in base.html. The button markup is the same
 as there; the bar is ``fixed`` instead of ``sticky`` because these pages lay
 their card out in a flex body, where a sticky wrapper would become a flex item.
 The page keeps its content below the button with ``pt-14`` on the body. The
-privacy screen and the script belong to the button: without the overlay an armed
-privacy screen would leave a hidden page without a way back.
+privacy screen and script are required even when the button is hidden.
 
 Parameter ``csrf_script_loaded``: the page loads csrf.js itself. The sign-out on
 exit posts the CSRF token read from ``<meta name="csrf-token">``.
 {% endcomment %}
+{% if show_quick_exit_button != False %}
 <div class="fixed inset-x-0 top-0 z-40 h-0">
     <div id="quick-exit-bar" class="flex h-0 items-start justify-end px-4 md:px-8">
         <button type="button" id="quick-exit-button" data-testid="quick-exit-button"
@@ -25,6 +25,7 @@ exit posts the CSRF token read from ``<meta name="csrf-token">``.
         </button>
     </div>
 </div>
+{% endif %}
 <div id="privacy-screen" data-testid="privacy-screen" hidden
      role="dialog" aria-modal="true" aria-labelledby="privacy-screen-title"
      class="fixed inset-0 z-[70] bg-canvas">

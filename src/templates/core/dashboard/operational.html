@@ -1,0 +1,102 @@
+{% extends "base.html" %}
+{% load i18n %}
+
+{% block title %}{% trans "Startseite" %} – Anlaufstelle{% endblock %}
+
+{% block content %}
+<div data-testid="operational-dashboard" hx-headers='{"X-Dashboard-Layout-Revision":"{{ dashboard_layout_revision }}"}'>
+    <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
+        <div>
+            <h1 class="text-[22px] font-bold text-ink">{% trans "Startseite" %}</h1>
+            <p class="text-[13px] text-ink-muted">{{ target_date|date:"DATE_FORMAT" }}{% if selected_filter %} · {{ selected_filter.label }}{% endif %}</p>
+        </div>
+        <div class="ml-auto flex flex-wrap items-center justify-end gap-2">
+            {% include "core/dashboard/partials/edit_link.html" %}
+            <details class="relative shrink-0" x-data="quickCreate" data-facility-id="{{ current_facility.pk }}"
+                     @click.outside="close" @focusout="closeOnFocusOut" @keydown.escape="closeWithFocus" data-testid="dashboard-new">
+                <summary class="btn-primary quick-create-trigger" x-ref="trigger">
+                    <span aria-hidden="true">+</span> {% trans "Neu" %} <span aria-hidden="true">▾</span>
+                </summary>
+                <div class="quick-create-dropdown !top-full !mt-2 !left-auto !right-0 w-64">
+                    {% include "partials/_quick_create_actions.html" with variant="dashboard" %}
+                </div>
+            </details>
+        </div>
+    </div>
+
+    <form id="dashboard-ban-details-form" method="post" novalidate action="{% url 'core:dashboard' %}">
+        {% csrf_token %}
+    </form>
+    {% include "core/dashboard/partials/ban_watch.html" %}
+    {% if "bans" not in dashboard_layout and "metrics" not in dashboard_layout %}
+    {% include "core/dashboard/partials/ban_panel.html" %}
+    {% endif %}
+    <div class="grid items-start gap-4 xl:grid-cols-2" data-testid="dashboard-widgets">
+        {% for widget in dashboard_layout %}
+        <div class="min-w-0 {% if widget == "bans" or widget == "metrics" or widget == "tally" or widget == "feed" or widget == "my_tasks" or widget == "quick_templates" %}xl:col-span-2{% endif %}" data-dashboard-widget="{{ widget }}">
+            {% if widget == "metrics" %}
+            {% include "core/zeitstrom/partials/kpi_slot.html" %}
+            {% if "bans" not in dashboard_layout %}
+            {% include "core/dashboard/partials/ban_panel.html" %}
+            {% endif %}
+            {% elif widget == "bans" %}
+            {% include "core/dashboard/partials/ban_panel.html" %}
+            {% elif widget == "tally" %}
+            {% if tally_summary.rows %}
+                {% include "core/zeitstrom/partials/tally_panel.html" %}
+            {% else %}
+                <section class="mb-5 rounded-[10px] border border-subtle bg-surface px-4 py-3">
+                    <h2 class="text-base font-bold">{% trans "Strichliste" %}</h2>
+                    <p class="text-[13px] text-ink-muted">{% trans "Für dieses Zeitfenster sind keine Strichlistenaktionen verfügbar." %}</p>
+                </section>
+            {% endif %}
+            {% elif widget == "quick_templates" %}
+            {% include "core/dashboard/partials/quick_templates.html" %}
+            {% elif widget == "feed" %}
+            <section class="min-w-0 rounded-[10px] border border-subtle bg-surface p-4" aria-labelledby="dashboard-feed-heading">
+                <div class="mb-2 flex flex-wrap items-center justify-between gap-x-4">
+                    <h2 id="dashboard-feed-heading" class="text-base font-bold">{% trans "Feed" %}</h2>
+                    <a href="{% url 'core:zeitstrom' %}" class="inline-flex min-h-[44px] items-center text-[13px] font-semibold text-accent hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{% trans "Zum Zeitstrom" %} <span class="ml-1" aria-hidden="true">→</span></a>
+                </div>
+                <div id="dashboard-feed" data-testid="dashboard-feed" aria-live="polite"
+                     hx-get="{% url 'core:dashboard' %}?partial=feed"
+                     hx-trigger="zeitstrom-changed from:body" hx-swap="innerHTML" hx-sync="this:replace"
+                     data-hx-no-focus-self-refresh="always">
+                    {% include "core/zeitstrom/partials/feed_list.html" %}
+                </div>
+            </section>
+            {% elif widget == "handover" %}
+            <section class="rounded-[10px] border border-subtle bg-surface p-4" aria-labelledby="dashboard-handover-heading" data-testid="dashboard-handover">
+                <h2 id="dashboard-handover-heading" class="mb-2 text-base font-bold">{% trans "Übergabe" %}</h2>
+                <p class="text-[13px] font-semibold text-ink-soft">
+                    {% if handover_shift %}{{ handover_shift.label }} · {% endif %}{{ handover_date|date:"DATE_FORMAT" }}
+                </p>
+                {% if has_handover_note is not None %}
+                <p class="mt-1 text-[13px] text-ink-muted">{% if has_handover_note %}{% trans "Schichtnotiz vorhanden" %}{% else %}{% trans "Keine Schichtnotiz" %}{% endif %}</p>
+                {% endif %}
+                <a href="{% url 'core:handover' %}" class="mt-2 inline-flex min-h-[44px] items-center text-[13px] font-semibold text-accent hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{% trans "Übergabe öffnen" %} <span class="ml-1" aria-hidden="true">→</span></a>
+            </section>
+            {% elif widget == "tasks" %}
+            {% include "core/zeitstrom/partials/focus_box_slot.html" %}
+            {% elif widget == "my_tasks" %}
+            {% include "core/dashboard/partials/my_tasks.html" %}
+            {% elif widget == "administration" and current_facility %}
+            {% include "core/dashboard/partials/administration.html" %}
+            {% else %}
+            {% include "core/dashboard/partials/work_widget.html" %}
+            {% endif %}
+        </div>
+        {% empty %}
+        {% include "core/dashboard/partials/empty_layout.html" %}
+        {% endfor %}
+    </div>
+    {% if "metrics" in dashboard_layout and "feed" not in dashboard_layout and "tally" in dashboard_layout %}
+    <div hidden hx-get="{% url 'core:dashboard' %}?partial=feed" hx-trigger="zeitstrom-changed from:body"
+         hx-swap="none" hx-sync="this:replace"></div>
+    {% endif %}
+</div>
+{% endblock %}
+
+{% block extra_js %}
+{% if "tally" in dashboard_layout %}{% include "core/zeitstrom/partials/tally_scripts.html" %}{% endif %}
+{% endblock %}

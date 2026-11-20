@@ -215,7 +215,7 @@ class TestMFAVerifyWithBackupCode:
             {"mode": "backup", "token": codes[0]},
         )
         assert response.status_code == 302
-        assert response.url == "/"
+        assert response.url == "/start/"
         # Session als verifiziert markiert; Code verbraucht.
         assert client.session.get("mfa_verified") is True
         assert remaining_backup_codes(staff_user) == BACKUP_CODES_COUNT - 1

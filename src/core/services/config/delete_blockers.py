@@ -19,6 +19,7 @@ from core.models import (
     Event,
     FieldGroup,
     FieldTemplate,
+    KnowledgeArticleRevision,
     QuickTemplate,
 )
 from core.services.audit import log_audit_event
@@ -327,6 +328,14 @@ def field_template_delete_blockers(field_template: FieldTemplate) -> list[str]:
         )
 
     if field_template.slug:
+        if (
+            KnowledgeArticleRevision.objects.for_facility(field_template.facility_id)
+            .filter(
+                data_json__has_key=field_template.slug,
+            )
+            .exists()
+        ):
+            reasons.append(_("Diese Feldvorlage enthält gespeicherte Artikelwerte."))
         data_event_count = Event.objects.filter(
             facility_id=field_template.facility_id,
             data_json__has_key=field_template.slug,
