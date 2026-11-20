@@ -170,6 +170,12 @@ def editorial_filter_chips(filters, categories, document_type=None, fields=()):
 
 
 def has_article_value(value):
+    """Input worth keeping: blank text, an empty choice and an unticked checkbox are none, ``0`` is.
+
+    Boolean article fields are checkboxes, so ``False`` only says "not ticked".
+    """
+    if value is False:
+        return False
     return bool(value.strip()) if isinstance(value, str) else value not in (None, [], {})
 
 

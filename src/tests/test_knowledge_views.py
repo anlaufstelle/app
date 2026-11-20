@@ -271,6 +271,33 @@ def test_article_type_change_htmx_loads_the_selected_type(client, facility, lead
     assert b'value="Titel"' in response.content
 
 
+ARTICLE_CORE = {"artikel-titel": "Titel", "artikel-kategorie": "ablaeufe", "artikel-inhalt": "Text"}
+
+
+def test_unticked_checkbox_is_neither_stored_nor_lost_on_a_type_change(client, facility, lead_user):
+    """Refs #2994: a checkbox nobody ticked holds no input worth confirming or keeping."""
+    first = ensure_knowledge_schema(facility)
+    second = DocumentType.objects.create(facility=facility, name="Checkliste", entity_type="knowledge")
+    assign_knowledge_core_fields(second)
+    flag = FieldTemplate.objects.create(facility=facility, name="Geprüft", field_type="boolean")
+    assignment = DocumentTypeField.objects.create(document_type=first, field_template=flag)
+    client.force_login(lead_user)
+    url = reverse("core:knowledge_create")
+
+    response = client.post(
+        url, {**ARTICLE_CORE, "document_type": second.pk, "__article_fields_type": first.pk, "action": "load_fields"}
+    )
+    assert response.context["type_change"].lost_fields == ()
+
+    response = client.post(
+        url, {**ARTICLE_CORE, "document_type": first.pk, "__article_fields_type": first.pk, "action": "publish"}
+    )
+    assert response.status_code == 303
+    article = KnowledgeArticle.objects.for_facility(facility).get()
+    assert flag.slug not in article.published_revision.data_json
+    assignment.delete()
+
+
 @pytest.mark.parametrize("publish", [False, True])
 def test_archived_article_can_be_read_by_editors_before_reactivating_its_previous_state(
     client, facility, lead_user, assistant_user, publish

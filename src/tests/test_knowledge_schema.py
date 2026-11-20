@@ -4,11 +4,12 @@ from django.db import transaction
 from django.db.models import ProtectedError
 from django.urls import reverse
 
-from core.models import DocumentType, DocumentTypeField, FieldTemplate
+from core.models import DocumentType, DocumentTypeField, FieldTemplate, KnowledgeArticle, KnowledgeArticleRevision
 from core.services.knowledge_schema import (
     KNOWLEDGE_BODY,
     KNOWLEDGE_CATEGORY,
     KNOWLEDGE_TITLE,
+    assign_knowledge_core_fields,
     ensure_knowledge_schema,
     knowledge_field_templates,
 )
@@ -116,3 +117,47 @@ def test_config_creates_second_article_type_with_shared_core_fields(client, admi
     assert set(first_type.fields.values_list("field_template_id", flat=True)) == set(
         second_type.fields.values_list("field_template_id", flat=True)
     )
+
+
+def _article_type_with_field(facility, field_type="text"):
+    document_type = DocumentType.objects.create(facility=facility, name="Checkliste", entity_type="knowledge")
+    assign_knowledge_core_fields(document_type)
+    field = FieldTemplate.objects.create(facility=facility, name=f"Feld {field_type}", field_type=field_type)
+    assignment = DocumentTypeField.objects.create(document_type=document_type, field_template=field, sort_order=9)
+    return document_type, field, assignment
+
+
+def _stored(document_type, user, values):
+    """An article whose current revision holds ``values`` as written before empty values were dropped."""
+    article = KnowledgeArticle.objects.create(facility=document_type.facility, document_type=document_type)
+    revision = KnowledgeArticleRevision.objects.create(
+        article=article,
+        facility=document_type.facility,
+        created_by=user,
+        data_json={KNOWLEDGE_TITLE: "Aufnahme", KNOWLEDGE_CATEGORY: "ablaeufe", KNOWLEDGE_BODY: "Text", **values},
+    )
+    article.published_revision = revision
+    article.save(update_fields=["published_revision"])
+    return article
+
+
+@pytest.mark.parametrize("empty", ["", "   ", None, [], False])
+def test_empty_stored_values_do_not_protect_their_field(facility, lead_user, empty):
+    """Refs #2994: an unticked checkbox is stored as ``False`` and is no content either."""
+    ensure_knowledge_schema(facility)
+    document_type, field, assignment = _article_type_with_field(facility)
+    _stored(document_type, lead_user, {field.slug: empty})
+
+    assignment.delete()
+
+    assert not document_type.fields.filter(pk=assignment.pk).exists()
+
+
+@pytest.mark.parametrize(("field_type", "value"), [("text", "Rathaus"), ("number", 0), ("boolean", True)])
+def test_filled_values_still_protect_their_field(facility, lead_user, field_type, value):
+    ensure_knowledge_schema(facility)
+    document_type, field, assignment = _article_type_with_field(facility, field_type)
+    _stored(document_type, lead_user, {field.slug: value})
+
+    with pytest.raises(ProtectedError, match="gespeicherte Artikelwerte"), transaction.atomic():
+        assignment.delete()
