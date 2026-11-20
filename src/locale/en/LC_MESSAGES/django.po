@@ -14796,6 +14796,10 @@ msgid_plural "%(n)s Aufgaben verweisen auf diesen Typ — ein Löschen ist daher
 msgstr[0] "%(n)s task references this type — deletion is therefore not possible."
 msgstr[1] "%(n)s tasks reference this type — deletion is therefore not possible."
 
+#: src/templates/core/config/document_types/form.html:60
+msgid "Legt fest, wofür der Typ gilt: Ereignis, Person, Fall, Episode oder Aufgabe. Nach dem Anlegen nicht änderbar."
+msgstr "Specifies what the type applies to: event, person, case, episode or task. Cannot be changed after creation."
+
 #: src/templates/core/config/document_types/form.html:61
 msgid "Ereignis-Typen dokumentieren Kontakte im Zeitstrom; nur sie nutzen Systemtyp, Berichtsschlüssel, Mindest-Kontaktstufe, Aufbewahrungsfrist und Strichliste. Person-Typen ergänzen die Personenakte um eigene Felder, Fall-Typen den Fall, Episoden-Typen die Episode und Aufgaben-Typen die Aufgabe."
 msgstr "Event types document contacts in the timeline; only they use system type, report key, minimum contact stage, retention period and tally. Person types add custom fields to the person file, case types to the case, episode types to the episode and task types to the task."
@@ -16480,36 +16484,3 @@ msgstr "Personal note retention (days)"
 
 msgid "Nach wie vielen Tagen ohne Änderung private Notizen endgültig gelöscht werden."
 msgstr "Number of days without a change before personal notes are permanently deleted."
-
-msgid "Artikel verwenden die Sensibilitätsstufe Normal."
-msgstr "Articles use the normal sensitivity level."
-
-msgid "Artikeltypen müssen aktiv sein."
-msgstr "Article types must be active."
-
-msgid "Für Artikel können Sie normale, unverschlüsselte Felder ohne Dateiupload zuordnen."
-msgstr "Assign unencrypted fields with normal sensitivity and no file uploads to articles."
-
-msgid "Wählen Sie einen gültigen Dokumentationstyp für diesen Artikel."
-msgstr "Select a valid document type for this article."
-
-msgid "Diese Feldvorlage enthält gespeicherte Artikelwerte."
-msgstr "This field template holds saved article values."
-
-msgid "Beim Wechsel gehen die Eingaben in diesen Feldern verloren."
-msgstr "Changing type will discard your entries in these fields."
-
-msgid "Typ beibehalten"
-msgstr "Keep type"
-
-msgid "Typ wechseln"
-msgstr "Change type"
-
-msgid "Zusatzfelder laden"
-msgstr "Load additional fields"
-
-msgid "Feld zuordnen"
-msgstr "Assign field"
-
-msgid "Legt den Träger des Typs fest. Nach dem Anlegen bleibt diese Wahl fest."
-msgstr "Sets the record type. You cannot change it after creation."

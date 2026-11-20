@@ -14884,6 +14884,10 @@ msgid_plural "%(n)s Aufgaben verweisen auf diesen Typ — ein Löschen ist daher
 msgstr[0] "%(n)s Aufgabe verweist auf diesen Typ — ein Löschen ist daher nicht möglich."
 msgstr[1] "%(n)s Aufgaben verweisen auf diesen Typ — ein Löschen ist daher nicht möglich."
 
+#: src/templates/core/config/document_types/form.html:60
+msgid "Legt fest, wofür der Typ gilt: Ereignis, Person, Fall, Episode oder Aufgabe. Nach dem Anlegen nicht änderbar."
+msgstr "Legt fest, wofür der Typ gilt: Ereignis, Person, Fall, Episode oder Aufgabe. Nach dem Anlegen nicht änderbar."
+
 #: src/templates/core/config/document_types/form.html:61
 msgid "Ereignis-Typen dokumentieren Kontakte im Zeitstrom; nur sie nutzen Systemtyp, Berichtsschlüssel, Mindest-Kontaktstufe, Aufbewahrungsfrist und Strichliste. Person-Typen ergänzen die Personenakte um eigene Felder, Fall-Typen den Fall, Episoden-Typen die Episode und Aufgaben-Typen die Aufgabe."
 msgstr "Ereignis-Typen dokumentieren Kontakte im Zeitstrom; nur sie nutzen Systemtyp, Berichtsschlüssel, Mindest-Kontaktstufe, Aufbewahrungsfrist und Strichliste. Person-Typen ergänzen die Personenakte um eigene Felder, Fall-Typen den Fall, Episoden-Typen die Episode und Aufgaben-Typen die Aufgabe."
@@ -16568,36 +16572,3 @@ msgstr "Aufbewahrung privater Notizen (Tage)"
 
 msgid "Nach wie vielen Tagen ohne Änderung private Notizen endgültig gelöscht werden."
 msgstr "Nach wie vielen Tagen ohne Änderung private Notizen endgültig gelöscht werden."
-
-msgid "Artikel verwenden die Sensibilitätsstufe Normal."
-msgstr "Artikel verwenden die Sensibilitätsstufe Normal."
-
-msgid "Artikeltypen müssen aktiv sein."
-msgstr "Artikeltypen müssen aktiv sein."
-
-msgid "Für Artikel können Sie normale, unverschlüsselte Felder ohne Dateiupload zuordnen."
-msgstr "Für Artikel können Sie normale, unverschlüsselte Felder ohne Dateiupload zuordnen."
-
-msgid "Wählen Sie einen gültigen Dokumentationstyp für diesen Artikel."
-msgstr "Wählen Sie einen gültigen Dokumentationstyp für diesen Artikel."
-
-msgid "Diese Feldvorlage enthält gespeicherte Artikelwerte."
-msgstr "Diese Feldvorlage enthält gespeicherte Artikelwerte."
-
-msgid "Beim Wechsel gehen die Eingaben in diesen Feldern verloren."
-msgstr "Beim Wechsel gehen die Eingaben in diesen Feldern verloren."
-
-msgid "Typ beibehalten"
-msgstr "Typ beibehalten"
-
-msgid "Typ wechseln"
-msgstr "Typ wechseln"
-
-msgid "Zusatzfelder laden"
-msgstr "Zusatzfelder laden"
-
-msgid "Feld zuordnen"
-msgstr "Feld zuordnen"
-
-msgid "Legt den Träger des Typs fest. Nach dem Anlegen bleibt diese Wahl fest."
-msgstr "Legt den Träger des Typs fest. Nach dem Anlegen bleibt diese Wahl fest."

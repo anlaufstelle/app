@@ -5,9 +5,7 @@ from html import unescape
 import pytest
 from django.urls import reverse
 
-from core.models import DocumentType, DocumentTypeField, FieldTemplate, KnowledgeArticle
 from core.services.knowledge import archive_article, save_article
-from core.services.knowledge_schema import assign_knowledge_core_fields, ensure_knowledge_schema
 
 pytestmark = pytest.mark.django_db
 
@@ -182,89 +180,6 @@ def test_editorial_filters_current_status_and_category(client, facility, lead_us
     second_page = client.get(url, {"category": "checklisten", "page": 2})
     assert second_page.context["page"].number == 2
     assert second_page.context["result_count"] == 2
-
-
-def test_article_type_changes_confirm_exact_fields_and_preserve_shared_values(client, facility, lead_user):
-    first = ensure_knowledge_schema(facility)
-    second = DocumentType.objects.create(facility=facility, name="Checkliste", entity_type="knowledge")
-    assign_knowledge_core_fields(second)
-    for name in ("Erste Angabe", "Zweite Angabe"):
-        field = FieldTemplate.objects.create(facility=facility, name=name)
-        DocumentTypeField.objects.create(document_type=first, field_template=field)
-    field = FieldTemplate.objects.create(
-        facility=facility,
-        name="Stationen",
-        field_type="multi_select",
-        options_json=[{"slug": "telefon", "label": "Telefon"}, {"slug": "vor-ort", "label": "Vor Ort"}],
-    )
-    DocumentTypeField.objects.create(document_type=second, field_template=field)
-    client.force_login(lead_user)
-    url = reverse("core:knowledge_create")
-    payload = {
-        "artikel-titel": "Titel aus dem Entwurf",
-        "artikel-kategorie": "checklisten",
-        "artikel-inhalt": "Test",
-        "document_type": second.pk,
-        "__article_fields_type": first.pk,
-        "erste-angabe": "Vorhanden",
-    }
-
-    response = client.post(url, {**payload, "action": "load_fields"})
-    assert response.context["type_change"].lost_fields == ("Erste Angabe",)
-    first_confirmation = response.context["type_change"].confirmation
-    response = client.post(
-        url,
-        {
-            **payload,
-            "zweite-angabe": "Eben ergänzt",
-            "action": "confirm_type",
-            "__article_type_confirmation": first_confirmation,
-        },
-    )
-    assert set(response.context["type_change"].lost_fields) == {"Erste Angabe", "Zweite Angabe"}
-    response = client.post(
-        url,
-        {
-            **payload,
-            "zweite-angabe": "Eben ergänzt",
-            "action": "confirm_type",
-            "__article_type_confirmation": response.context["type_change"].confirmation,
-        },
-    )
-    assert "stationen" in response.context["form"].fields
-    assert response.context["form"]["artikel-titel"].value() == payload["artikel-titel"]
-    assert "erste-angabe" not in response.context["form"].fields
-    assert not KnowledgeArticle.objects.for_facility(facility).exists()
-
-    response = client.post(
-        url,
-        {**payload, "__article_fields_type": second.pk, "action": "publish", "stationen": ["telefon", "vor-ort"]},
-    )
-    assert response.status_code == 303
-    article = KnowledgeArticle.objects.for_facility(facility).get()
-    assert article.document_type == second
-    assert "erste-angabe" not in article.published_revision.data_json
-    rendered = client.get(response.url).content.decode()
-    assert "Telefon\nVor Ort" in rendered
-    assert "['Telefon', 'Vor Ort']" not in rendered
-
-
-def test_article_type_change_htmx_loads_the_selected_type(client, facility, lead_user):
-    ensure_knowledge_schema(facility)
-    second = DocumentType.objects.create(facility=facility, name="Checkliste", entity_type="knowledge")
-    assign_knowledge_core_fields(second)
-    field = FieldTemplate.objects.create(facility=facility, name="Abschnitt")
-    DocumentTypeField.objects.create(document_type=second, field_template=field)
-    client.force_login(lead_user)
-    response = client.post(
-        reverse("core:knowledge_create"),
-        {"document_type": second.pk, "action": "load_fields", "artikel-titel": "Titel"},
-        headers={"HX-Request": "true", "HX-Target": "knowledge-editor"},
-    )
-    assert response.status_code == 200
-    assert b"<html" not in response.content
-    assert b'name="abschnitt"' in response.content
-    assert b'value="Titel"' in response.content
 
 
 @pytest.mark.parametrize("publish", [False, True])

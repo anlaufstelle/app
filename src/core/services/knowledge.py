@@ -1,13 +1,11 @@
 """Facility-scoped article search and transactional publication."""
 
-from dataclasses import dataclass
 from urllib.parse import urlencode
 
 from django.contrib.postgres.search import SearchQuery, SearchVector
 from django.core.exceptions import PermissionDenied, ValidationError
-from django.core.signing import BadSignature, dumps, loads
 from django.db import transaction
-from django.db.models import Case, F, Q, Value, When
+from django.db.models import Case, Value, When
 from django.db.models.fields.json import KeyTextTransform
 from django.db.models.functions import Coalesce, Lower
 from django.urls import reverse
@@ -17,18 +15,14 @@ from django.utils.translation import gettext_lazy
 
 from core.forms.knowledge import KnowledgeArticleForm
 from core.models import KnowledgeArticle, KnowledgeArticleRevision
-from core.services.dynamic_data import format_dynamic_display_value, validate_data_json
 from core.services.dynamic_protection import lock_dynamic_protection
 from core.services.knowledge_schema import (
-    FIELD_TYPES,
     KNOWLEDGE_BODY,
     KNOWLEDGE_CATEGORY,
     KNOWLEDGE_TITLE,
-    article_field_supported,
     ensure_knowledge_schema,
     knowledge_category_label,
     knowledge_field_templates,
-    knowledge_types,
 )
 
 
@@ -130,70 +124,6 @@ def editorial_filter_chips(filters, categories):
     return chips
 
 
-def has_article_value(value):
-    return bool(value.strip()) if isinstance(value, str) else value not in (None, [], {})
-
-
-def article_assignment_has_values(document_type, slug):
-    revisions = (
-        KnowledgeArticleRevision.objects.for_facility(document_type.facility_id)
-        .filter(article__document_type=document_type, data_json__has_key=slug)
-        .filter(Q(article__draft_revision_id=F("pk")) | Q(article__published_revision_id=F("pk")))
-        .values_list("data_json", flat=True)
-    )
-    return any(has_article_value(values.get(slug)) for values in revisions.iterator())
-
-
-def article_extra_fields(article, revision):
-    values = revision.data_json
-    return [
-        (field.name, format_dynamic_display_value(values[field.slug], field))
-        for field in knowledge_field_templates(revision.facility, article.document_type)
-        if field.slug not in FIELD_TYPES
-        and field.is_active
-        and field.show_in_read_views
-        and article_field_supported(field)
-        and has_article_value(values.get(field.slug))
-    ]
-
-
-@dataclass(frozen=True)
-class ArticleTypeChange:
-    form: KnowledgeArticleForm
-    lost_fields: tuple[str, ...] = ()
-    confirmation: str = ""
-
-
-def change_article_type(facility, previous, target, data, *, confirmation=""):
-    old_form = KnowledgeArticleForm(data, facility=facility, document_type=previous)
-    values = {field.name: field.value() for field in old_form.visible_fields()}
-    next_form = KnowledgeArticleForm(facility=facility, document_type=target, initial=values)
-    lost = {
-        field.name: field.label
-        for field in old_form.visible_fields()
-        if field.name not in next_form.fields and has_article_value(values[field.name])
-    }
-    if lost:
-        claims = [
-            str(facility.pk),
-            str(previous.pk) if previous else "",
-            str(target.pk) if target else "",
-            sorted(lost),
-        ]
-        salt = "knowledge.article-type-change"
-        try:
-            confirmed = loads(confirmation, salt=salt) == claims
-        except BadSignature:
-            confirmed = False
-        if not confirmed:
-            return ArticleTypeChange(
-                KnowledgeArticleForm(facility=facility, document_type=previous, initial=values),
-                tuple(lost.values()),
-                dumps(claims, salt=salt),
-            )
-    return ArticleTypeChange(next_form)
-
-
 def _assert_editor(facility_id, user):
     if not getattr(user, "is_lead_or_admin", False) or user.facility_id != facility_id:
         raise PermissionDenied
@@ -212,40 +142,30 @@ def _locked_article(facility_id, article_id, expected_revision):
 
 
 @transaction.atomic
-def save_article(facility, user, values, *, article=None, document_type=None, expected_revision=None, publish=False):
+def save_article(facility, user, values, *, article=None, expected_revision=None, publish=False):
     _assert_editor(facility.pk, user)
     if article is None:
         if expected_revision is not None:
             raise KnowledgeConflictError(
                 _("Der Artikel wurde inzwischen geändert. Öffnen Sie den aktuellen Stand erneut.")
             )
-        if document_type is None:
-            document_type = ensure_knowledge_schema(facility)
-        else:
-            lock_dynamic_protection(facility.pk)
-            document_type = knowledge_types(facility).filter(pk=document_type.pk).first()
-            if document_type is None:
-                raise ValidationError(_("Wählen Sie einen gültigen Dokumentationstyp für diesen Artikel."))
+        document_type = ensure_knowledge_schema(facility)
         article = KnowledgeArticle(facility=facility, document_type=document_type)
     else:
         lock_dynamic_protection(facility.pk)
         article = _locked_article(facility.pk, article.pk, expected_revision)
 
-    latest = article.latest_revision
-    form = KnowledgeArticleForm(values, facility=facility, revision=latest, document_type=article.document_type)
+    form = KnowledgeArticleForm(values, facility=facility, revision=article.latest_revision)
     if not form.is_valid():
         raise ValidationError(_("Die Artikelfelder haben sich geändert. Prüfen Sie Ihre Eingaben."))
     if article._state.adding:
         article.save()
     previous_draft_id = article.draft_revision_id
-    old_data = latest.data_json if latest else {}
-    data = {key: value for key, value in old_data.items() if key not in form.fields}
-    data.update(validate_data_json(article.document_type, form.values, old_data=old_data))
     revision = KnowledgeArticleRevision.objects.create(
         article=article,
         facility=facility,
         created_by=user,
-        data_json={key: value for key, value in data.items() if has_article_value(value)},
+        data_json=form.values,
         published_at=timezone.now() if publish else None,
     )
     if publish:
