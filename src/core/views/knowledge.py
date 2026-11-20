@@ -10,10 +10,11 @@ from django.core.exceptions import PermissionDenied, ValidationError
 from django.core.paginator import Paginator
 from django.db.models import Q
 from django.forms import DateTimeField, UUIDField
-from django.http import Http404, HttpResponseBadRequest
+from django.http import Http404, HttpResponse, HttpResponseBadRequest
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
+from django.utils.cache import patch_cache_control
 from django.utils.decorators import method_decorator
 from django.utils.translation import gettext as _
 from django.views import View
@@ -45,10 +46,14 @@ from core.services.list_columns import list_column_context
 from core.services.list_ordering import apply_list_ordering, preserve_ordering, preserve_ordering_links
 from core.services.list_periods import period_segments, period_url_params
 from core.services.saved_list_filters import (
+    list_url,
+    personal_filters,
     preserve_saved_filter_chips,
     preserve_saved_selection,
+    restore_saved_definition,
     saved_filter_context,
     saved_filter_guard,
+    saved_filter_name,
 )
 from core.utils.ratelimit import ratelimit
 from core.views.mixins import AssistantOrAboveRequiredMixin, LeadOrAdminRequiredMixin
@@ -146,9 +151,42 @@ class KnowledgeEditorialView(LeadOrAdminRequiredMixin, KnowledgeListView):
     results_template_name = "core/knowledge/_editorial_table.html"
 
     def get(self, request, *args, **kwargs):
+        if "pins" in request.GET or "toggle_pin" in request.GET:
+            return self._legacy_pins()
         if response := saved_filter_guard(request, "knowledge", load_default=True):
             return response
         return super().get(request, *args, **kwargs)
+
+    def _legacy_pins(self):
+        request = self.request
+        identifiers = {key for value in request.GET.getlist("pins") for key in value.split(",")}
+        identifiers.update(request.GET.getlist("toggle_pin"))
+        candidates = [
+            item
+            for item in personal_filters(self.facility, request.user, "knowledge").filter(is_pinned=True)
+            if str(item.pk) in identifiers
+            and restore_saved_definition(item, "knowledge", self.facility, request.user)[1]
+        ]
+        single = len(identifiers) == len(candidates) == 1 and request.GET.keys() <= {"pins", "no_default"}
+        if single:
+            destination = reverse("core:saved_filter_load", args=["knowledge", candidates[0].pk])
+        else:
+            destination = request.get_full_path()
+        if self.is_result_request:
+            response = HttpResponse(headers={"HX-Redirect": destination})
+        elif single:
+            response = redirect(destination)
+        else:
+            response = render(
+                request,
+                "core/knowledge/legacy_filters.html",
+                {
+                    "pins": [{"id": item.pk, "name": saved_filter_name(item)} for item in candidates],
+                    "reset_url": list_url("knowledge"),
+                },
+            )
+        patch_cache_control(response, private=True, no_store=True)
+        return response
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)

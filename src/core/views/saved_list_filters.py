@@ -175,7 +175,7 @@ class SavedFilterView(AssistantOrAboveRequiredMixin, View):
         allowed = {
             "create": ("create",),
             "edit": ("overwrite", "create"),
-            "detail": ("rename", "copy", "delete", "adjust", "set_default", "unset_default"),
+            "detail": ("rename", "copy", "delete", "adjust", "set_default", "unset_default", "set_pin", "unset_pin"),
         }[self.mode]
         if operation not in allowed:
             raise Http404
@@ -199,7 +199,7 @@ class SavedFilterView(AssistantOrAboveRequiredMixin, View):
             )
         form = SavedListFilterForm(request.POST)
         context["form"] = form
-        if operation in ("delete", "set_default", "unset_default"):
+        if operation in ("delete", "set_default", "unset_default", "set_pin", "unset_pin"):
             form.fields["name"].required = False
         status = 200
         if form.is_valid():
@@ -229,6 +229,8 @@ class SavedFilterView(AssistantOrAboveRequiredMixin, View):
                         if operation == "set_default"
                         else _("Standardansicht entfernt.")
                     )
+                elif operation in ("set_pin", "unset_pin"):
+                    message = _("Filter angeheftet.") if operation == "set_pin" else _("Anheftung gelöst.")
                 elif context["is_view"]:
                     message = _("Ansicht gelöscht.") if operation == "delete" else _("Ansicht gespeichert.")
                 else:
@@ -241,7 +243,7 @@ class SavedFilterView(AssistantOrAboveRequiredMixin, View):
                     if request.GET.get("sort"):
                         state["sort"] = request.GET["sort"]
                     return redirect(list_url(list_kind, state))
-                if operation in ("rename", "copy", "set_default", "unset_default"):
+                if operation in ("rename", "copy", "set_default", "unset_default", "set_pin", "unset_pin"):
                     return redirect("core:saved_filter_detail", list_kind=list_kind, pk=result.pk)
                 state, _valid = restore_definition(
                     decode_definition(result), list_kind, request.current_facility, request.user

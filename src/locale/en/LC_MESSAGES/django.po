@@ -16533,3 +16533,27 @@ msgstr "The published version becomes visible to the team again."
 #: src/core/services/list_bulk_actions.py:179
 msgid "Der Artikel steht wieder als Entwurf in der Redaktion bereit."
 msgstr "The article becomes available to editors again as a draft."
+
+msgid "Angeheftete Filter"
+msgstr "Pinned filters"
+
+msgid "Anheftung lösen"
+msgstr "Unpin filter"
+
+msgid "Filter anheften"
+msgstr "Pin filter"
+
+msgid "Filter angeheftet."
+msgstr "Filter pinned."
+
+msgid "Anheftung gelöst."
+msgstr "Filter unpinned."
+
+msgid "Nur gültige Filter mit Bedingungen können angeheftet werden."
+msgstr "Only valid filters with conditions can be pinned."
+
+msgid "Dieser Filterlink ist veraltet. Verfügbare Filter können Sie einzeln laden."
+msgstr "This filter link is outdated. Available filters can be loaded individually."
+
+msgid "Redaktion ohne Filter öffnen"
+msgstr "Open the editorial list without filters"

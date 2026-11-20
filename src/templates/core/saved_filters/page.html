@@ -68,6 +68,18 @@
         </div>
     </form>
     {% if mode == "detail" %}
+    {% if list_kind == "knowledge" and not is_view %}
+    {% if saved.is_pinned or valid and preview %}
+    <form method="post" class="card p-5 space-y-3" novalidate>
+        {% csrf_token %}<input type="hidden" name="revision" value="{{ saved.revision }}">
+        {% if saved.is_pinned %}
+        <button name="operation" value="unset_pin" class="inline-flex items-center px-3 py-2 btn-secondary min-h-11">{% trans "Anheftung lösen" %}</button>
+        {% elif valid and preview %}
+        <button name="operation" value="set_pin" class="inline-flex items-center px-3 py-2 btn-secondary min-h-11">{% trans "Filter anheften" %}</button>
+        {% endif %}
+    </form>
+    {% endif %}
+    {% endif %}
     {% if is_view %}
     <form method="post" class="card p-5 space-y-3" novalidate>
         {% csrf_token %}<input type="hidden" name="revision" value="{{ saved.revision }}">

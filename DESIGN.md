@@ -136,6 +136,10 @@ verknüpft die Bedingungen mit der Spaltenreihenfolge und Sortierung.
 Unter **Filter** steht der Änderungszeitraum mit denselben Vorgaben und
 Datumseingaben wie in der Ereignisliste. Gespeicherte relative Zeiträume
 werden beim Laden neu berechnet.
+Die Redaktion heftet persönliche Filter in der jeweiligen Filterverwaltung
+an und löst sie dort wieder. Ein Link in der Werkzeugleiste lädt den Filter
+über denselben Weg wie das Ansichten-Menü. Die angehefteten Filter gehören
+zum Konto und stehen in jeder persönlichen Ansicht bereit.
 
 Schnellaktionen verwenden serverseitig freigegebene Links. Pins und Sortiermodus
 sind browserlokal je Konto/Einrichtung; automatische Reihenfolge ändert sich erst

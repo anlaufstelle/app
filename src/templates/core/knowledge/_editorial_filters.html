@@ -53,6 +53,7 @@
 </div>
 {% endblock %}
 {% block filter_actions %}
+{% include "core/knowledge/_editorial_pins.html" with pins=saved_filter_ui.pins selected=saved_filter_ui.selected only %}
 {{ block.super }}
 <a href="{% url 'core:knowledge_create' %}" class="btn-primary inline-flex min-h-[44px] md:min-h-9 items-center px-3.5">{% trans "Artikel anlegen" %}</a>
 {% endblock %}

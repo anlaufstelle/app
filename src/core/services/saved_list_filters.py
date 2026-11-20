@@ -252,11 +252,13 @@ def restore_definition(definition, kind, facility, user, *, today=None):
 def mutate_saved_filter(facility, user, kind, operation, *, pk=None, revision=None, name=None, definition=None):
     _check_access(facility, user, kind)
     default_action = operation in ("set_default", "unset_default")
-    if operation not in ("create", "overwrite", "rename", "copy", "delete", "set_default", "unset_default"):
+    pin_action = operation in ("set_pin", "unset_pin")
+    if not (default_action or pin_action or operation in ("create", "overwrite", "rename", "copy", "delete")):
         raise ValidationError(_("Ungültige Aktion."))
     if (
         operation != "delete"
         and not default_action
+        and not pin_action
         and (not isinstance(name, str) or not name.strip() or len(name.strip()) > 120)
     ):
         raise ValidationError(_("Geben Sie einen Namen mit höchstens 120 Zeichen ein."))
@@ -287,6 +289,19 @@ def mutate_saved_filter(facility, user, kind, operation, *, pk=None, revision=No
             saved.is_default = is_default
             saved.revision += 1
             saved.save(update_fields=["is_default", "revision", "updated_at"])
+            return saved
+        if pin_action:
+            if kind != "knowledge" or saved.is_view:
+                raise ValidationError(_("Ungültige Aktion."))
+            is_pinned = operation == "set_pin"
+            if is_pinned:
+                state, valid = restore_saved_definition(saved, kind, facility, user)
+                if not valid or not state:
+                    raise ValidationError(_("Nur gültige Filter mit Bedingungen können angeheftet werden."))
+            if saved.is_pinned != is_pinned:
+                saved.is_pinned = is_pinned
+                saved.revision += 1
+                saved.save(update_fields=["is_pinned", "revision", "updated_at"])
             return saved
         if operation == "copy":
             definition = decode_definition(saved)
@@ -394,7 +409,7 @@ def saved_filter_context(request, kind, filters):
     except ValidationError:
         dirty = True
     dirty = dirty or bool(selected and filters.get("q"))
-    params = preserve_saved_selection(request, filters)
+    params = preserve_saved_selection(request, period_url_params(filters) if kind == "knowledge" else filters)
     if request.GET.get("sort"):
         params["sort"] = request.GET["sort"]
     query = urlencode(params, doseq=True)
@@ -403,13 +418,21 @@ def saved_filter_context(request, kind, filters):
     personal = getattr(request, "personal_saved_filters", None)
     if personal is None:
         personal = personal_filters(facility, user, kind)
+    choices = [
+        {
+            "id": item.pk,
+            "name": saved_filter_name(item),
+            "is_view": item.is_view,
+            "is_default": item.is_default,
+            "is_pinned": item.is_pinned,
+        }
+        for item in personal
+    ]
     ui = {
         "kind": kind,
         "view_create_url": create_url + ("&" if "?" in create_url else "?") + "definition_kind=view",
-        "choices": [
-            {"id": item.pk, "name": saved_filter_name(item), "is_view": item.is_view, "is_default": item.is_default}
-            for item in personal
-        ],
+        "choices": choices,
+        "pins": [item for item in choices if item["is_pinned"]] if kind == "knowledge" else [],
         "selected": selected,
         "name": saved_filter_name(selected) if selected else "",
         "dirty": dirty,

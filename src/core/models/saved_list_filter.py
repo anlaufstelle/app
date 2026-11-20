@@ -24,6 +24,7 @@ class SavedListFilter(models.Model):
     list_kind = models.CharField(max_length=20, choices=ListKind.choices)
     is_view = models.BooleanField(default=False)
     is_default = models.BooleanField(default=False, db_default=False)
+    is_pinned = models.BooleanField(default=False, db_default=False)
     name_encrypted = models.JSONField()
     definition_encrypted = models.JSONField()
     revision = models.PositiveIntegerField(default=1)
@@ -41,6 +42,10 @@ class SavedListFilter(models.Model):
             ),
             models.CheckConstraint(
                 condition=models.Q(is_default=False) | models.Q(is_view=True), name="saved_default_is_view"
+            ),
+            models.CheckConstraint(
+                condition=models.Q(is_pinned=False) | models.Q(list_kind="knowledge", is_view=False),
+                name="saved_pin_is_editorial_filter",
             ),
         ]
 
