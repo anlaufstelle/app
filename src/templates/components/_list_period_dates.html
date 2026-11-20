@@ -1,5 +1,0 @@
-{% load date_input i18n %}
-    <div class="min-w-0"><label for="{{ date_id_prefix }}-date_from" class="block text-xs text-ink-soft mb-1">{% translate "Von" %}</label>
-        <input id="{{ date_id_prefix }}-date_from" name="date_from" data-filter-persist-exclude type="date" {% app_date_attrs "date" %} value="{{ filters.date_from|default:'' }}" class="w-full min-h-[44px] md:min-h-0 bg-surface border border-subtle rounded-[10px] px-3 py-2 text-[13px] text-ink-soft"></div>
-    <div class="min-w-0"><label for="{{ date_id_prefix }}-date_to" class="block text-xs text-ink-soft mb-1">{% translate "Bis" %}</label>
-        <input id="{{ date_id_prefix }}-date_to" name="date_to" data-filter-persist-exclude type="date" {% app_date_attrs "date" %} value="{{ filters.date_to|default:'' }}" class="w-full min-h-[44px] md:min-h-0 bg-surface border border-subtle rounded-[10px] px-3 py-2 text-[13px] text-ink-soft"></div>

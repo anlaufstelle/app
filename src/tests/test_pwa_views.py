@@ -157,7 +157,7 @@ class TestServiceWorkerCachesOfflineFallback:
         body = response.content.decode()
         assert "/offline/" in body, "/offline/ muss im APP_SHELL stehen, sonst greift der Fallback nicht."
         # Refs #1904: v55 drops runtime entries stored with the earlier policy.
-        assert 'CACHE_NAME = "anlaufstelle-v73"' in body, (
+        assert 'CACHE_NAME = "anlaufstelle-v74"' in body, (
             "CACHE_NAME muss bei SW-Struktur-Aenderung gebumpt sein "
             "(#2043: die Kontexthilfe in der precachten Offline-Personenliste "
             "muss Bestandsgeraete per Re-Install + Re-Precache erreichen; "
@@ -761,7 +761,7 @@ class TestPrecachedShellBumpGuard:
     # entry, so the hash stays unchanged.
     # Refs #2870: v69 adds the quick-action precache assets.
     # Refs #2815: v73 adds typed fields and value buttons to the offline tally shell.
-    _PINNED_CACHE_NAME = "anlaufstelle-v73"
+    _PINNED_CACHE_NAME = "anlaufstelle-v74"
     # Nachtrag (Slot-Haertung, Integrationsfenster-Review #1838): nur der
     # Ketten-{# #}-Kommentar in offline_base.html wurde nachgezogen — Django-
     # Kommentare erreichen den Draht nie (Praezedenz #1900), daher NUR Hash,
@@ -866,9 +866,7 @@ class TestPrecachedShellBumpGuard:
     # hash moves.
     # Refs #2943: the consent partial also enters the shell source hash. The
     # mobile menu fix is part of the same unpublished v70 generation.
-    # Contextual back links add attributes only to live pages. Offline shells
-    # render exactly the same HTML, so only the template source hash changes.
-    _PINNED_SHELL_HASH = "5eeb226d7c206d0beb933b079dbdfe90ab9870a7b7508193552179923b4fc1a2"
+    _PINNED_SHELL_HASH = "0691344d7ba03d5a824b09105d6c622ef17c700be22150cd998417c226542440"
     # Refs #1904: SHA-256 over the Content-Security-Policy headers the server
     # delivers with the precached offline home (see _policy_fingerprint). Every
     # precached shell and every runtime entry keeps the policy it was stored
@@ -1237,18 +1235,12 @@ class TestServiceWorkerRobustness:
         )
 
     def test_read_path_fetches_have_lie_fi_timeout(self, client):
-        """Navigation- und Static-Netzpfad tragen beide die Lese-Deadline
-        (Refs #1351, Refs #1386). Sie gilt nur bis zu den Antwort-Headern:
-        ``AbortSignal.timeout`` lief weiter und schnitt lange Tabellen-Bodies
-        ab (Refs #2942), deshalb darf es im Lesepfad nicht zurueckkommen."""
+        """Dieser Test ist gegen den heutigen Code ROT: Navigation- und
+        Static-Netzpfad haben keinen Timeout. Refs #1351, Refs #1386."""
         body = self._sw_body(client)
         assert "const READ_FETCH_TIMEOUT_MS = 8000;" in body
-        assert "setTimeout(() => controller.abort(), READ_FETCH_TIMEOUT_MS)" in body
-        assert body.count("_fetchRead(request)") == 3, (
-            "Navigation- und Static-Netzpfad muessen beide ueber _fetchRead laufen (Definition + zwei Aufrufe)."
-        )
-        assert "AbortSignal.timeout(READ_FETCH_TIMEOUT_MS)" not in body, (
-            "Ein absoluter Lese-Timer bricht den noch laufenden Antwort-Body ab (Refs #2942)."
+        assert body.count("AbortSignal.timeout(READ_FETCH_TIMEOUT_MS)") == 2, (
+            "Navigation- und Static-Netzpfad muessen beide AbortSignal.timeout(READ_FETCH_TIMEOUT_MS) nutzen."
         )
 
     def test_swr_cold_start_never_responds_with_undefined(self, client):

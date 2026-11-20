@@ -1,9 +1,8 @@
 """Orientierungs-Guards: der Rücklink jeder Objektseite (Refs #1802, Konzept #1801).
 
 Das Subkonzept #1802 legt fest, dass **jede Objektseite mit genau einem
-Rücklink beginnt** (R1). Ist keine zulässige Herkunft bekannt, führt er zur
-*Heimat* (R2). ``?next=`` steuert separat das Ziel nach dem Absenden (R3).
-Vor diesem Guard existierten
+Rücklink beginnt** — nie mit einer Kette (R1), immer zur *Heimat* statt zur
+Herkunft (R2), nie als Ersatz für ``?next=`` (R3). Vor diesem Guard existierten
 fünf Pfeil-Dialekte an drei Positionen; die Zuordnung „welche Seite gehört zu
 welcher Liste" lag mehrfach und gedriftet in den Templates.
 

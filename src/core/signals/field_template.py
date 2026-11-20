@@ -17,7 +17,7 @@ from django.db.models.signals import pre_delete
 from django.dispatch import receiver
 from django.utils.translation import gettext_lazy as _
 
-from core.models import Case, Client, DocumentType, DocumentTypeField, Event, FieldTemplate, KnowledgeArticleRevision
+from core.models import Case, Client, DocumentType, DocumentTypeField, Event, FieldTemplate
 
 
 @receiver(pre_delete, sender=FieldTemplate)
@@ -41,15 +41,12 @@ def protect_fieldtemplate_with_data(sender, instance, origin=None, **kwargs):
     if not instance.slug:
         return
 
-    from core.services.knowledge_schema import FIELD_TYPES, PROTECTED_KNOWLEDGE_SCHEMA
+    if instance.document_type_fields.filter(document_type__entity_type=DocumentType.EntityType.KNOWLEDGE).exists():
+        from core.services.knowledge_schema import PROTECTED_KNOWLEDGE_SCHEMA
 
-    if (
-        instance.slug in FIELD_TYPES
-        and instance.document_type_fields.filter(document_type__entity_type=DocumentType.EntityType.KNOWLEDGE).exists()
-    ):
         raise ProtectedError(PROTECTED_KNOWLEDGE_SCHEMA, [instance])
 
-    for model in (Event, Client, Case, KnowledgeArticleRevision):
+    for model in (Event, Client, Case):
         has_data = model.objects.filter(
             facility_id=instance.facility_id,
             data_json__has_key=instance.slug,
@@ -82,13 +79,6 @@ def protect_knowledge_assignment(sender, instance, origin=None, **kwargs):
     if (origin is instance or getattr(origin, "model", None) is DocumentTypeField) and (
         instance.document_type.entity_type == DocumentType.EntityType.KNOWLEDGE
     ):
-        from core.services.knowledge import article_assignment_has_values
-        from core.services.knowledge_schema import FIELD_TYPES, PROTECTED_KNOWLEDGE_SCHEMA
+        from core.services.knowledge_schema import PROTECTED_KNOWLEDGE_SCHEMA
 
-        if instance.field_template.slug in FIELD_TYPES:
-            raise ProtectedError(PROTECTED_KNOWLEDGE_SCHEMA, [instance])
-        if article_assignment_has_values(instance.document_type, instance.field_template.slug):
-            raise ProtectedError(
-                _("Diese Feldvorlage enthält gespeicherte Artikelwerte."),
-                [instance],
-            )
+        raise ProtectedError(PROTECTED_KNOWLEDGE_SCHEMA, [instance])

@@ -6,16 +6,13 @@
 {% block content %}
 {% include "core/system/_banner.html" %}
 
-<div class="mb-6 flex flex-wrap items-center justify-between gap-3">
+<div class="flex items-center justify-between mb-6">
     <h1 class="text-[22px] font-bold text-ink">{% trans "Systembereich" %}</h1>
-    {% include "core/dashboard/partials/edit_link.html" %}
 </div>
 
 {# Sub-Navigation innerhalb /system/ #}
 {% include "core/system/_subnav.html" %}
 
-{% for widget in dashboard_widgets %}
-{% if widget == "system_health" %}
 {# Health-Card (Refs #871) — DB, Migrations, Disk, Backup, Versionen. #}
 <section class="mb-6 bg-surface border border-subtle rounded-[10px] overflow-hidden" data-testid="system-health-card">
     <h2 class="text-[15px] font-semibold text-ink px-4 py-3 border-b border-subtle">{% trans "System-Status" %}</h2>
@@ -136,7 +133,6 @@
     </div>
 </section>
 
-{% elif widget == "system_jobs" %}
 {# Hintergrundjobs / Cronjobs (Refs #977) — kompakter Last-Run-Status je Job. #}
 <section class="mb-6 bg-surface border border-subtle rounded-[10px] overflow-hidden" data-testid="system-cron-card">
     <div class="flex items-center justify-between px-4 py-3 border-b border-subtle">
@@ -188,7 +184,6 @@
     </div>
 </section>
 
-{% elif widget == "system_organization" %}
 {# Organisation #}
 <section class="mb-6 card p-4">
     <h2 class="text-[15px] font-semibold text-ink mb-3">{% trans "Organisation" %}</h2>
@@ -212,15 +207,21 @@
     {% endif %}
 </section>
 
-{% elif widget == "system_audit" %}
 {# Audit-Aktivitaet (Refs #1813): zog mit der System-Arbeitszentrale hierher um, #}
 {# nachdem /start/ fuer super_admin auf diesen Bereich weiterleitet (F5). #}
 <section class="mb-6 bg-surface border border-subtle rounded-[10px] overflow-hidden" data-testid="system-audit-activity-card">
     <h2 class="text-[15px] font-semibold text-ink px-4 py-3 border-b border-subtle">{% trans "Audit-Aktivität (24 h)" %}</h2>
-    <div class="px-4 py-3">
-        <div class="text-[12px] font-bold uppercase tracking-wider text-ink-muted">{% trans "Audit-Events 24h" %}</div>
-        <div class="mt-1 text-2xl font-bold text-ink" data-testid="card-audit-events">{{ recent_audit_events_count }}</div>
-        <div class="text-[12px] text-ink-soft mt-1">{% trans "in den letzten 24 Stunden" %}</div>
+    <div class="grid grid-cols-1 sm:grid-cols-2 divide-y sm:divide-y-0 sm:divide-x divide-subtle">
+        <div class="px-4 py-3">
+            <div class="text-[12px] font-bold uppercase tracking-wider text-ink-muted">{% trans "Audit-Events 24h" %}</div>
+            <div class="mt-1 text-2xl font-bold text-ink" data-testid="card-audit-events">{{ recent_audit_events_count }}</div>
+            <div class="text-[12px] text-ink-soft mt-1">{% trans "in den letzten 24 Stunden" %}</div>
+        </div>
+        <div class="px-4 py-3">
+            <a href="{% url 'core:system_audit_list' %}?critical=system&amp;hours=24" class="inline-flex min-h-[44px] items-center text-[12px] font-bold uppercase tracking-wider text-accent underline">{% trans "Kritische Events" %}</a>
+            <div class="mt-1 text-2xl font-bold {% if critical_recent > 0 %}text-orange-600{% else %}text-ink{% endif %}" data-testid="card-critical-events">{{ critical_recent }}</div>
+            <div class="text-[12px] text-ink-soft mt-1">{% trans "Anmeldefehler, Sicherheitsverstöße, Löschungen" %}</div>
+        </div>
     </div>
     <div class="px-4 py-2.5 border-t border-subtle bg-canvas">
         <a href="{% url 'core:system_audit_list' %}" class="text-[12px] font-medium text-accent hover:underline" data-testid="system-audit-activity-link">
@@ -229,10 +230,6 @@
     </div>
 </section>
 
-{% elif widget == "critical_events" %}
-{% include "core/dashboard/partials/critical_audit_events.html" %}
-
-{% elif widget == "system_counts" %}
 {# Counts #}
 <section class="mb-6 grid grid-cols-1 md:grid-cols-3 gap-4">
     <div class="card p-4">
@@ -250,7 +247,6 @@
     </div>
 </section>
 
-{% elif widget == "system_roles" %}
 {# User pro Rolle #}
 <section class="mb-6 list-frame">
     <h2 class="text-[15px] font-semibold text-ink px-4 py-3 border-b border-subtle-soft">{% trans "Benutzer pro Rolle" %}</h2>
@@ -274,7 +270,6 @@
     </div>
 </section>
 
-{% elif widget == "system_facilities" %}
 {# Einrichtungen #}
 <section class="list-frame">
     <h2 class="text-[15px] font-semibold text-ink px-4 py-3 border-b border-subtle-soft">{% trans "Einrichtungen" %}</h2>
@@ -311,8 +306,4 @@
     {% include "components/_empty_state.html" with icon="users" message=_("Keine Einrichtungen vorhanden.") %}
     {% endif %}
 </section>
-{% endif %}
-{% empty %}
-{% include "core/dashboard/partials/empty_layout.html" %}
-{% endfor %}
 {% endblock %}
