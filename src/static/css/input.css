@@ -23,33 +23,41 @@
 @source inline("bg-orange-100");
 @source inline("text-orange-800");
 
-#quick-exit-bar:not(:has(> *)) { display: none; }
-
-#application-header-search form:has(> input[data-list-search] ~ .htmx-indicator.htmx-request) > svg {
-    visibility: hidden;
-}
-
 @media (width < 48rem) {
-    #mobile-page-orientation:not(:empty) {
+    #quick-exit-bar[data-mobile-header] { flex-wrap: wrap; padding-block: .25rem; }
+    [data-mobile-header] #quick-exit-button { margin-top: 0; }
+    [data-mobile-header] #mobile-page-orientation {
         display: flex;
         align-items: center;
         gap: .25rem;
         overflow-wrap: anywhere;
-        @apply bg-canvas px-4 pb-2;
     }
-    #mobile-page-orientation > h1,
+    [data-mobile-header] #mobile-page-orientation > h1,
     [data-compact-page-content="back"] h1 {
         font-size: 1.0625rem;
         font-weight: 600;
         white-space: normal;
         overflow: visible;
     }
-    #mobile-page-orientation > a { min-width: 44px; }
-    #mobile-page-orientation > a > span {
+    [data-mobile-header] #mobile-page-orientation > a { min-width: 44px; }
+    [data-mobile-header] #mobile-page-orientation > a > span {
         overflow-wrap: anywhere;
         white-space: normal;
     }
-    #mobile-page-orientation:has(h1) > a > span { @apply sr-only; }
+    [data-mobile-header] #mobile-page-orientation:has(h1) > a > span { @apply sr-only; }
+    [data-mobile-header] .mobile-header-search-trigger {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-width: 44px;
+        min-height: 44px;
+    }
+    [data-mobile-header] #application-header-search { display: none; }
+    [data-mobile-header] .mobile-header-search-trigger[aria-expanded="true"] + #application-header-search {
+        display: block;
+        flex-basis: 100%;
+        order: 10000;
+    }
     [data-compact-page-content] { padding-top: .5rem; }
     [data-compact-page-content="back"] h1 { margin-bottom: .5rem; }
     [data-compact-page-content] [data-mobile-back-moved] { display: none; }
@@ -272,6 +280,21 @@
     }
     .markdown-content hr {
         @apply border-subtle;
+    }
+    .markdown-table-scroll {
+        @apply overflow-x-auto rounded-md border border-subtle focus-visible:outline-2 focus-visible:outline-accent;
+    }
+    .markdown-table-scroll table {
+        @apply w-full;
+    }
+    .markdown-table-scroll thead {
+        @apply bg-canvas;
+    }
+    .markdown-table-scroll th, .markdown-table-scroll td {
+        @apply px-3 py-2 text-left align-top;
+    }
+    .markdown-table-scroll tbody tr {
+        @apply border-t border-subtle-soft;
     }
     /* Tally tile; the colour pulse (bg-accent-light/border-accent) is added as
        utilities by tally-undo.js and overrides these resting colours. */

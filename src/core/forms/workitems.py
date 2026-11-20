@@ -74,9 +74,7 @@ class WorkItemForm(EntityDetailsMixin, TailwindFormMixin, PinnedClientMixin, for
     def __init__(self, *args, facility=None, user=None, pinned_client=None, **kwargs):
         super().__init__(*args, **kwargs)
         self.details_original_keys = set(self.data)
-        configure_entity_document_type(
-            self, facility, DocumentType.EntityType.WORKITEM, user=user, filter_choices_by_user=False
-        )
+        configure_entity_document_type(self, facility, DocumentType.EntityType.WORKITEM)
         self.configure_details(facility, user, "workitem")
         self.facility = facility
         # Ursprungs-Pinning (Refs #1786): nur beim Bearbeiten einer Aufgabe,

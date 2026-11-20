@@ -12,7 +12,6 @@ from django.urls import include, path
 from django.views.generic import RedirectView
 
 from core.views.account import AccountProfileView
-from core.views.activity_list import ActivityListView
 from core.views.attachments import (
     AttachmentDownloadView,
     AttachmentListView,
@@ -174,7 +173,6 @@ from core.views.zeitstrom import (
 app_name = "core"
 
 urlpatterns = [
-    path("activities/", ActivityListView.as_view(), name="activity_list"),
     path("list-columns/<str:list_kind>/", ListColumnsView.as_view(), name="list_columns"),
     path("saved-filters/", include("core.urls._saved_filters")),
     path("bulk/", include("core.urls._list_bulk")),

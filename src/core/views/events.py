@@ -286,7 +286,7 @@ class EventCreateView(AssistantOrAboveRequiredMixin, IdempotentCreateMixin, View
     def get(self, request):
         facility = request.current_facility
 
-        default_doc_type, initial = resolve_default_document_type(facility, user=request.user)
+        default_doc_type, initial = resolve_default_document_type(facility)
         meta_form = EventMetaForm(facility=facility, user=request.user, initial=initial)
 
         # Pre-select client/case (?client= und ?case=, Refs #1813 T4 — bei
