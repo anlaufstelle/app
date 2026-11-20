@@ -51,7 +51,6 @@
     {% endcomment %}
     <script src="{% static 'js/alpine/base-layout.js' %}" defer></script>
     <script src="{% static 'js/mobile-page-header.js' %}" defer></script>
-    <script src="{% static 'js/contextual-back-link.js' %}" defer></script>
     <script src="{% static 'js/quick-create.js' %}" defer></script>
     <script src="{% static 'js/alpine/widgets.js' %}" defer></script>
     <script src="{% static 'js/alpine/auth.js' %}" defer></script>
@@ -96,24 +95,31 @@
         {% trans "Zum Inhalt springen" %}
     </a>
 
-    {# The quick-exit button is first after the skip link, also when shown on the desktop right. #}
+    {% comment %}Refs #2866: the shared header takes its own row in the document flow.
+    The unchanged quick-exit button remains the first focusable control after the
+    skip link. Its wrapper moves it visually right without changing keyboard order.
+    The sidebar offset belongs to the sticky wrapper; offline status stays below.
+    {% endcomment %}
     <div class="sticky top-0 z-30 md:ml-60">
         <div id="quick-exit-bar" class="flex items-center gap-2 bg-canvas px-4 md:px-8 py-2">
-            {% if show_quick_exit_button != False %}
-                <div class="shrink-0 cursor-pointer md:order-last md:ml-auto">
-                    <button type="button" id="quick-exit-button" data-testid="quick-exit-button"
-                            aria-keyshortcuts="Control+Shift+X Shift+Escape"
-                            aria-label="{% trans 'Schnell verlassen' %}"
-                            title="{% trans 'Verdeckt den Inhalt sofort, beendet die Sitzung und öffnet eine neutrale Seite. Ungespeicherte Eingaben gehen dabei verloren. Tastenkürzel: Strg+Umschalt+X oder Umschalt+Esc.' %}"
-                            class="mt-1 inline-flex items-center justify-center gap-1.5 min-h-[44px] min-w-[44px] px-3 rounded-md border border-red-200 bg-red-50 text-[13px] font-semibold text-red-700 hover:bg-red-100">
-                        <svg aria-hidden="true" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15.75 9V5.25A2.25 2.25 0 0 0 13.5 3h-6a2.25 2.25 0 0 0-2.25 2.25v13.5A2.25 2.25 0 0 0 7.5 21h6a2.25 2.25 0 0 0 2.25-2.25V15m3 0 3-3m0 0-3-3m3 3H9"/></svg>
-                        <span class="md:hidden">{% trans "Verlassen" %}</span>
-                        <span class="hidden md:inline">{% trans "Schnell verlassen" %}</span>
-                    </button>
-                </div>
-            {% endif %}
+            <div class="order-last shrink-0">
+            <button type="button" id="quick-exit-button" data-testid="quick-exit-button"
+                    aria-keyshortcuts="Control+Shift+X Shift+Escape"
+                    aria-label="{% trans 'Schnell verlassen' %}"
+                    title="{% trans 'Verdeckt den Inhalt sofort, beendet die Sitzung und öffnet eine neutrale Seite. Ungespeicherte Eingaben gehen dabei verloren. Tastenkürzel: Strg+Umschalt+X oder Umschalt+Esc.' %}"
+                    class="mt-1 inline-flex items-center justify-center gap-1.5 min-h-[44px] min-w-[44px] px-3 rounded-md border border-red-200 bg-red-50 text-[13px] font-semibold text-red-700 hover:bg-red-100">
+                <svg aria-hidden="true" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15.75 9V5.25A2.25 2.25 0 0 0 13.5 3h-6a2.25 2.25 0 0 0-2.25 2.25v13.5A2.25 2.25 0 0 0 7.5 21h6a2.25 2.25 0 0 0 2.25-2.25V15m3 0 3-3m0 0-3-3m3 3H9"/></svg>
+                <span class="md:hidden">{% trans "Verlassen" %}</span>
+                <span class="hidden md:inline">{% trans "Schnell verlassen" %}</span>
+            </button>
+            </div>
+            <div id="mobile-page-orientation" class="hidden min-w-0 flex-1"></div>
             {% if session_fully_authenticated and user.is_assistant_or_above %}
             {% block header_search_region %}
+            <button type="button" hidden data-mobile-search-trigger aria-expanded="false" aria-controls="application-header-search"
+                    class="mobile-header-search-trigger btn-secondary" aria-label="{% trans 'Suche öffnen' %}">
+                <svg aria-hidden="true" class="size-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg>
+            </button>
             <div id="application-header-search" class="flex-1 min-w-0" data-testid="header-search">
                 {% if request.resolver_match.url_name == 'search' %}
                     {% include "partials/_search_field.html" with variant="page" %}
@@ -125,7 +131,6 @@
             {% endblock %}
             {% endif %}
         </div>
-        <div id="mobile-page-orientation" class="hidden"></div>
         {# Offline-Banner und Sync-Indikator. Refs #1495: nimmt Platz im #}
         {# Dokumentfluss ein und schiebt den Inhalt darunter weg statt der Kinder #}
         {# als fixed-Overlays — die ueberdeckten auf mobile die Seitenueberschrift #}

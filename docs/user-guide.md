@@ -119,11 +119,7 @@ Klicken Sie am Fuß der Sidebar (mobil unter **Mehr**) auf **Abmelden**. Aus Dat
 
 ### Schnell verlassen
 
-Der rote Knopf **Schnell verlassen** steht am Desktop rechts in der Kopfzeile. Am Handy steht **Verlassen** links neben der Suche. Der Knopf bleibt beim Scrollen erreichbar und ist für Situationen gedacht, in denen jemand mitliest oder unerwartet neben Ihnen steht, etwa am Empfangsplatz, im Frauenhaus oder bei der Dokumentation an einem öffentlichen Ort.
-
-Der Knopf ist standardmäßig sichtbar. Unter **Mein Profil → Mitschauen-Schutz** können Sie **Knopf ‚Verlassen‘ anzeigen** aus- und wieder einschalten. Die Tastenkürzel funktionieren in beiden Einstellungen.
-
-In den Offline-Ansichten wird der Knopf immer angezeigt.
+Oben rechts steht ein kompakter roter Knopf: am breiten Fenster **Schnell verlassen**, am Handy **Verlassen**. Er bleibt beim Scrollen erreichbar und nimmt keine eigene Leiste ein. Er ist für Situationen gedacht, in denen jemand mitliest oder unerwartet neben Ihnen steht — am Empfangsplatz, im Frauenhaus, bei der Dokumentation an einem öffentlichen Ort.
 
 Ein Klick bewirkt drei Dinge in dieser Reihenfolge:
 
@@ -753,7 +749,7 @@ Die **Suche** durchsucht gleichzeitig Personen (nach Pseudonym) und Ereignisse (
 
 ### Globale Suche (Schnellsuche)
 
-Das gemeinsame Suchfeld ist auf angemeldeten Online-Seiten **dauerhaft in der Kopfzeile** sichtbar, auf Desktop und Smartphone. Es wird für Rollen mit fachlichem Suchzugriff angezeigt. Ist **Schnell verlassen** ausgeblendet, nutzt die Suche die gesamte Zeile.
+Das gemeinsame Suchfeld ist auf angemeldeten Online-Seiten **dauerhaft in der Kopfzeile** sichtbar, auf Desktop und Smartphone. Es wird für Rollen mit fachlichem Suchzugriff angezeigt. **Schnell verlassen** bleibt rechts erreichbar und in der Tastaturreihenfolge direkt nach dem Skip-Link.
 
 1. Beginnen Sie mit der Eingabe im Suchfeld. Nach einer kurzen Verzögerung erscheinen Ergebnisse als Dropdown.
 2. Es werden maximal **5 Personen** und **5 Ereignisse** angezeigt.

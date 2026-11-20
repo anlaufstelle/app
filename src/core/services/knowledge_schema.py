@@ -1,4 +1,4 @@
-"""Shared core fields and type-specific templates for the knowledge base."""
+"""Standard document type and field templates for the knowledge base (Refs #94)."""
 
 from django.core.exceptions import ValidationError
 from django.utils.translation import gettext, gettext_noop
@@ -30,10 +30,6 @@ CATEGORIES = {
     "internes": gettext_noop("Internes"),
 }
 PROTECTED_KNOWLEDGE_SCHEMA = _("Die Kernfelder der Wissensdatenbank sind geschützt.")
-ARTICLE_FIELD_ERROR = _("Für Artikel können Sie normale, unverschlüsselte Felder ohne Dateiupload zuordnen.")
-ARTICLE_FORM_FIELDS = {"action", "revision"}
-ARTICLE_FIELD_LEVELS = ("", DocumentType.Sensitivity.NORMAL)
-ARTICLE_FIELD_PROTECTION = {"field_type", "is_encrypted", "sensitivity"}
 PROTECTED_FIELDS = {
     "field_type",
     "is_active",
@@ -52,21 +48,12 @@ def knowledge_category_label(key, label):
 
 
 def validate_knowledge_template(field, previous, update_fields=None):
-    if previous is None:
-        return
-    is_core = previous.slug in FIELD_TYPES
-    protected = PROTECTED_FIELDS if is_core else ARTICLE_FIELD_PROTECTION
-    changed_fields = protected if update_fields is None else protected.intersection(update_fields)
-    changed = any(getattr(field, name) != getattr(previous, name) for name in changed_fields)
-    if not is_core and not changed:
+    if previous is None or previous.slug not in FIELD_TYPES:
         return
     if not previous.document_type_fields.filter(document_type__entity_type=DocumentType.EntityType.KNOWLEDGE).exists():
         return
-    if not is_core:
-        if not article_field_supported(field):
-            raise ValidationError(ARTICLE_FIELD_ERROR)
-        return
-    if changed:
+    changed_fields = PROTECTED_FIELDS if update_fields is None else PROTECTED_FIELDS.intersection(update_fields)
+    if any(getattr(field, name) != getattr(previous, name) for name in changed_fields):
         raise ValidationError(PROTECTED_KNOWLEDGE_SCHEMA)
     if field.slug == KNOWLEDGE_CATEGORY and (update_fields is None or "options_json" in update_fields):
         from core.services.option_usage import option_slugs
@@ -90,27 +77,11 @@ def validate_knowledge_template(field, previous, update_fields=None):
             )
 
 
-def article_field_supported(template):
-    return (
-        template.sensitivity in ARTICLE_FIELD_LEVELS
-        and not template.is_encrypted
-        and template.field_type != FieldTemplate.FieldType.FILE
-        and template.slug not in ARTICLE_FORM_FIELDS
-    )
-
-
-def knowledge_types(facility):
-    return DocumentType.objects.for_facility(facility).filter(entity_type=DocumentType.EntityType.KNOWLEDGE)
-
-
 def validate_knowledge_assignment(document_type, field_template, previous=None):
-    if document_type.entity_type == DocumentType.EntityType.KNOWLEDGE:
-        if not article_field_supported(field_template):
-            raise ValidationError(ARTICLE_FIELD_ERROR)
-        if field_template.slug in FIELD_TYPES and (
-            FIELD_TYPES[field_template.slug] != field_template.field_type or not field_template.is_required
-        ):
-            raise ValidationError(PROTECTED_KNOWLEDGE_SCHEMA)
+    if document_type.entity_type == DocumentType.EntityType.KNOWLEDGE and (
+        FIELD_TYPES.get(field_template.slug) != field_template.field_type or not field_template.is_required
+    ):
+        raise ValidationError(PROTECTED_KNOWLEDGE_SCHEMA)
     if (
         document_type.entity_type != DocumentType.EntityType.KNOWLEDGE
         and field_template.slug in FIELD_TYPES
@@ -143,19 +114,17 @@ def _default_templates(facility):
     ]
 
 
-def knowledge_field_templates(facility, document_type=None):
+def knowledge_field_templates(facility):
     """Read the configured fields or render a first form without writing configuration."""
-    if document_type is None:
-        core_fields = FieldTemplate.objects.for_facility(facility).filter(
-            slug__in=FIELD_TYPES, document_type_fields__document_type__in=knowledge_types(facility)
-        )
-        by_slug = {field.slug: field for field in core_fields}
-        return [by_slug.get(field.slug, field) for field in _default_templates(facility)]
-    return list(
+    templates = list(
         FieldTemplate.objects.for_facility(facility)
-        .filter(document_type_fields__document_type=document_type)
+        .filter(
+            document_type_fields__document_type__facility=facility,
+            document_type_fields__document_type__entity_type=DocumentType.EntityType.KNOWLEDGE,
+        )
         .order_by("document_type_fields__sort_order", "slug")
     )
+    return templates or _default_templates(facility)
 
 
 def _available_name(queryset, name):
@@ -167,36 +136,24 @@ def _available_name(queryset, name):
     return candidate
 
 
-def assign_knowledge_core_fields(document_type):
-    """Attach the same core templates to each article type in a facility."""
-    facility = document_type.facility
-    templates = FieldTemplate.objects.for_facility(facility)
-    with configuration_write(facility.pk):
-        for position, default in enumerate(_default_templates(facility)):
-            field = templates.filter(slug=default.slug).first()
-            if field is None:
-                field = default
-                field.name = _available_name(templates, field.name)
-                field.save()
-            elif not field.document_type_fields.filter(document_type__in=knowledge_types(facility)).exists():
-                raise ValidationError(_("Eine vorhandene Feldvorlage verwendet eine Kennung der Wissensdatenbank."))
-            DocumentTypeField.objects.get_or_create(
-                document_type=document_type, field_template=field, defaults={"sort_order": position}
-            )
-
-
 def ensure_knowledge_schema(facility):
-    """Provision a standard type on first successful article write."""
+    """Provision exactly one standard type during the first successful article write."""
     with configuration_write(facility.pk):
         document_types = DocumentType.objects.for_facility(facility)
-        existing = knowledge_types(facility).first()
+        existing = document_types.filter(entity_type=DocumentType.EntityType.KNOWLEDGE).first()
         if existing is not None:
             return existing
+        templates = FieldTemplate.objects.for_facility(facility)
+        if templates.filter(slug__in=FIELD_TYPES).exists():
+            raise ValidationError(_("Eine vorhandene Feldvorlage verwendet eine Kennung der Wissensdatenbank."))
         document_type = document_types.create(
             facility=facility,
             name=_available_name(document_types, "Wissensartikel"),
             entity_type=DocumentType.EntityType.KNOWLEDGE,
             report_key=EXCLUDED,
         )
-        assign_knowledge_core_fields(document_type)
+        for position, field in enumerate(_default_templates(facility)):
+            field.name = _available_name(templates, field.name)
+            field.save()
+            DocumentTypeField.objects.create(document_type=document_type, field_template=field, sort_order=position)
         return document_type

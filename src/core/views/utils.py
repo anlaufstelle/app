@@ -118,12 +118,6 @@ def is_get_navigable(path: str) -> bool:
     return True
 
 
-def is_read_only_page(match) -> bool:
-    """Confirm that a resolved origin does not also accept a form submission."""
-    methods = _declared_http_methods(match.func)
-    return methods is not None and "GET" in methods and methods <= {"GET", "HEAD", "OPTIONS"}
-
-
 def safe_page_param(request, default=1, max_page=None):
     """Liefert eine sichere Page-Nummer aus ``request.GET['page']``.
 

@@ -1,78 +1,48 @@
-"""Quick-template visibility, validated defaults and create links."""
+"""Service-Logik für Quick-Templates.
 
-from collections.abc import Mapping
-from urllib.parse import urlencode
+Refs #494.
+"""
 
-from django import forms
 from django.core.exceptions import ValidationError
-from django.urls import reverse
-from django.utils.translation import gettext as _
 
-from core.models import Client, DocumentType, FieldTemplate, QuickTemplate, WorkItem
-from core.services.compliance import allowed_sensitivities_for_user, effective_sensitivity, user_can_see_document_type
+from core.models import DocumentType, QuickTemplate
+from core.services.compliance import effective_sensitivity, user_can_see_document_type
 from core.services.system.field_types import active_option_slugs
 
-EntityType = DocumentType.EntityType
-CORE_VALUES_KEY = "__form__"
-CREATE_ROUTES = {
-    EntityType.EVENT: "event_create",
-    EntityType.CLIENT: "client_create",
-    EntityType.CASE: "case_create",
-    EntityType.WORKITEM: "workitem_create",
-    EntityType.KNOWLEDGE: "knowledge_create",
-}
 
-
-def can_use_templates(user, entity_type):
-    if not getattr(user, "is_authenticated", False):
-        return False
-    if entity_type == EntityType.EVENT:
-        return user.is_assistant_or_above
-    if entity_type == EntityType.KNOWLEDGE:
-        return user.is_lead_or_admin
-    return entity_type in EntityType.values and user.is_staff_or_above
-
-
-def _visible_templates(user, facility, entity_type):
-    if facility is None or getattr(user, "facility_id", None) != facility.pk:
-        return QuickTemplate.objects.none()
-    allowed = [
-        kind for kind in EntityType if (entity_type is None or kind == entity_type) and can_use_templates(user, kind)
-    ]
+def _active_event_templates(facility):
     return (
         QuickTemplate.objects.for_facility(facility)
         .filter(
             is_active=True,
             document_type__facility=facility,
             document_type__is_active=True,
-            document_type__entity_type__in=allowed,
-            document_type__sensitivity__in=allowed_sensitivities_for_user(user) if allowed else (),
+            document_type__entity_type=DocumentType.EntityType.EVENT,
         )
         .select_related("document_type")
     )
 
 
-def list_templates_for_user(user, facility, entity_type=EntityType.EVENT):
-    """List active templates for a create form, or for all allowed dashboard blocks."""
-    return list(_visible_templates(user, facility, entity_type))
+def list_templates_for_user(user, facility):
+    """Liefert aktive Kontaktvorlagen für aktive Typen der Einrichtung.
 
+    Der User sieht ein Template nur, wenn er den zugehörigen ``DocumentType``
+    sehen darf (Role-Sensitivity-Cap). So erscheinen Templates für
+    ELEVATED/HIGH-DocTypes nicht für Assistenzen. M2 (Refs #1058, F-2):
+    zusätzlich nur Templates, deren ``DocumentType.entity_type=event``
+    ist — Quick-Templates sind ein Event-Recording-Feature; ein Template auf
+    einem client-/case-Typ fällt aus der Liste, als gäbe es es nicht.
 
-def template_url(template, *, client=None, case=None):
-    entity_type = template.document_type.entity_type
-    params = {"template": template.pk}
-    if entity_type == EntityType.EPISODE:
-        url = (
-            reverse("core:episode_create", kwargs={"case_pk": case})
-            if case
-            else reverse("core:quick_template_episode_case")
-        )
-    else:
-        url = reverse("core:" + CREATE_ROUTES[entity_type])
-        if client and entity_type in (EntityType.EVENT, EntityType.CASE, EntityType.WORKITEM):
-            params["client"] = client
-        if case and entity_type == EntityType.EVENT:
-            params["case"] = case
-    return f"{url}?{urlencode(params)}"
+    Sortierung: ``sort_order`` (aufsteigend), dann ``name``.
+    """
+    if user is None or not getattr(user, "is_authenticated", False):
+        return []
+
+    return [
+        template
+        for template in _active_event_templates(facility)
+        if user_can_see_document_type(user, template.document_type)
+    ]
 
 
 def _filter_active_choices(field_template, value):
@@ -81,95 +51,53 @@ def _filter_active_choices(field_template, value):
     Siehe #2 in #494: Templates sollen sich bei Option-
     Deaktivierung automatisch "heilen".
     """
+    from core.models import FieldTemplate
+
     active = active_option_slugs(field_template.options_json)
     if field_template.field_type == FieldTemplate.FieldType.SELECT:
-        return value if isinstance(value, str) and value in active else None
+        return value if value in active else None
     if field_template.field_type == FieldTemplate.FieldType.MULTI_SELECT:
         if not isinstance(value, list):
             return []
-        return [v for v in value if isinstance(v, str) and v in active]
+        return [v for v in value if v in active]
     return value
 
 
-def template_dynamic_fields(document_type):
-    from core.services.dynamic_data import build_field_template_lookup
-
-    return [
-        field
-        for field in build_field_template_lookup(document_type, ordered=True).values()
-        if field.is_active
-        and not field.is_encrypted
-        and field.field_type != FieldTemplate.FieldType.FILE
-        and effective_sensitivity(document_type.sensitivity, field.sensitivity) == 0
-    ]
-
-
 def filter_prefilled_data(document_type, raw_data):
-    """Project active dynamic fields and choices that may be prefilled."""
-    if not isinstance(raw_data, Mapping) or not raw_data:
+    """Whitelist-Filter für ``prefilled_data``.
+
+    Zulässig sind ausschließlich Slugs, deren effektive Sensitivität =
+    NORMAL ist und die nicht verschlüsselt sind / kein FILE-Feld sind.
+    Unbekannte oder verschlüsselte Slugs werden verworfen.
+
+    Zusätzlich werden SELECT/MULTI_SELECT-Werte gegen die aktuell aktiven
+    Options geprüft (siehe :func:`_filter_active_choices`).
+    """
+    from core.models import FieldTemplate
+
+    if not raw_data:
         return {}
 
+    field_templates = {
+        dtf.field_template.slug: dtf.field_template for dtf in document_type.fields.select_related("field_template")
+    }
     cleaned = {}
-    for field in template_dynamic_fields(document_type):
-        if field.slug not in raw_data:
+    for slug, value in raw_data.items():
+        ft = field_templates.get(slug)
+        if ft is None:
             continue
-        filtered_value = _filter_active_choices(field, raw_data[field.slug])
+        if ft.is_encrypted or ft.field_type == FieldTemplate.FieldType.FILE:
+            continue
+        rank = effective_sensitivity(document_type.sensitivity, ft.sensitivity)
+        if rank != 0:  # 0 == NORMAL
+            continue
+        filtered_value = _filter_active_choices(ft, value)
         if filtered_value is None:
             continue
-        if field.field_type == FieldTemplate.FieldType.MULTI_SELECT and not filtered_value:
+        if ft.field_type == FieldTemplate.FieldType.MULTI_SELECT and not filtered_value:
             continue
-        cleaned[field.slug] = filtered_value
+        cleaned[slug] = filtered_value
     return cleaned
-
-
-def template_core_fields(document_type):
-    """Forms for fixed creation fields approved as reusable defaults."""
-    if document_type.sensitivity != DocumentType.Sensitivity.NORMAL:
-        return {}
-    entity_type = document_type.entity_type
-    if entity_type == EntityType.CLIENT:
-        choices = [("", "---------"), *Client.ContactStage.choices]
-        return {"contact_stage": forms.ChoiceField(label=_("Kontaktstufe"), choices=choices, required=False)}
-    fields = {}
-    if entity_type in (EntityType.CASE, EntityType.EPISODE, EntityType.WORKITEM):
-        fields["title"] = forms.CharField(label=_("Titel"), max_length=200, required=False)
-    if entity_type == EntityType.WORKITEM:
-        fields["item_type"] = forms.ChoiceField(
-            label=_("Art"), choices=[("", "---------"), *WorkItem.ItemType.choices], required=False
-        )
-        fields["priority"] = forms.ChoiceField(
-            label=_("Priorität"), choices=[("", "---------"), *WorkItem.Priority.choices], required=False
-        )
-    return fields
-
-
-def _core_values(document_type, data):
-    raw_values = data.get(CORE_VALUES_KEY, {}) if isinstance(data, Mapping) else {}
-    if not isinstance(raw_values, Mapping) or not raw_values:
-        return {}
-    values = {}
-    for name, field in template_core_fields(document_type).items():
-        value = raw_values.get(name)
-        if not isinstance(value, str):
-            continue
-        try:
-            cleaned = field.clean(value)
-        except ValidationError:
-            continue
-        if cleaned:
-            values[name] = cleaned
-    return values
-
-
-def filter_template_data(document_type, data):
-    values = filter_prefilled_data(document_type, data)
-    if core_values := _core_values(document_type, data):
-        values[CORE_VALUES_KEY] = core_values
-    return values
-
-
-def template_form_defaults(template):
-    return _core_values(template.document_type, template.prefilled_data)
 
 
 def apply_template(template, form_data=None):
@@ -188,14 +116,18 @@ def apply_template(template, form_data=None):
     return merged
 
 
-def get_template_for_user(user, facility, template_id, entity_type=EntityType.EVENT):
-    """Fetch an allowed template for the target creation flow."""
-    if not template_id:
-        return None
+def get_template_for_user(user, facility, template_id):
+    """Lädt ein Template, nur wenn sichtbar für den User.
+
+    Gibt ``None`` für inaktive oder einrichtungsfremde Vorlagen und Typen
+    sowie für Typen ohne Zugriff zurück. Das Kontaktformular verwendet dann
+    seine reguläre Typauswahl.
+    """
     try:
-        return _visible_templates(user, facility, entity_type).get(pk=template_id)
+        template = _active_event_templates(facility).get(pk=template_id)
     except (QuickTemplate.DoesNotExist, ValidationError, ValueError):
         return None
+    return template if user_can_see_document_type(user, template.document_type) else None
 
 
 def get_templates_for_document_type(user, facility, document_type):
@@ -209,4 +141,4 @@ def get_templates_for_document_type(user, facility, document_type):
     """
     if not isinstance(document_type, DocumentType) or not user_can_see_document_type(user, document_type):
         return []
-    return list(_visible_templates(user, facility, EntityType.EVENT).filter(document_type=document_type))
+    return list(_active_event_templates(facility).filter(document_type=document_type))
