@@ -46,7 +46,10 @@ def test_draft_publication_search_and_archive(base_url, lead_page, assistant_pag
     lead_page.get_by_role("button", name="Artikel archivieren").click()
     expect(lead_page).to_have_url(f"{base_url}/wissen/redaktion/")
     editorial = lead_page.get_by_role("table", name="Redaktion")
-    expect(editorial.get_by_role("columnheader")).to_have_text(["Titel", "Kategorie", "Status", "Zuletzt geändert am"])
+    expect(editorial.get_by_role("columnheader")).to_have_text(
+        ["", "Titel", "Kategorie", "Status", "Zuletzt geändert am"]
+    )
+    expect(editorial.locator("[data-list-bulk-master]")).to_be_visible()
     row = editorial.get_by_role("row").filter(has_text=title)
     expect(row).to_contain_text("Archiviert")
     assert assistant_page.goto(article_url).status == 404
