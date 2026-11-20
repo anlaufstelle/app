@@ -1,8 +1,11 @@
 """Personal column configurations preserve read boundaries and batched output."""
 
+import re
+
 import pytest
 from django.core.exceptions import ValidationError
 from django.test import RequestFactory
+from django.urls import reverse
 
 from core.models import DocumentTypeField, FieldTemplate, PersonalListColumns
 from core.services.list_columns import column_catalogue, column_configuration, list_column_context, save_columns
@@ -32,8 +35,6 @@ def test_personal_order_is_saved_and_other_accounts_keep_defaults(facility, staf
 
 @pytest.mark.parametrize("index", ["9" * 5000, "-1", "1.5", "2"], ids=["oversized", "negative", "fraction", "past-end"])
 def test_invalid_column_reordering_is_rejected_without_saving(client, staff_user, index):
-    from django.urls import reverse
-
     client.force_login(staff_user)
     response = client.post(
         reverse("core:list_columns", kwargs={"list_kind": "clients"}),
@@ -84,6 +85,46 @@ def test_zero_and_false_are_values_and_only_selected_values_are_decrypted(
     assert str(cells[1]["value"]) == "Nein"
     assert "PRIVATE UNSELECTED" not in str(cells)
     assert all(cell["state"] == "value" for cell in cells)
+
+
+@pytest.mark.parametrize(
+    ("kind", "route", "record_fixture", "type_fixture"),
+    (
+        ("clients", "client_list", "client_qualified", "doc_type_client_profile"),
+        ("events", "event_list", "sample_event", "doc_type_contact"),
+        ("cases", "case_list", "case_open", "doc_type_case_form"),
+    ),
+    ids=["people", "contacts", "cases"],
+)
+def test_list_field_badge_formats_only_current_visible_values(
+    client, facility, staff_user, request, kind, route, record_fixture, type_fixture
+):
+    record = request.getfixturevalue(record_fixture)
+    doc_type = request.getfixturevalue(type_fixture)
+    field = FieldTemplate.objects.create(
+        facility=facility, name="Einwilligung", field_type="boolean", show_as_badge=True
+    )
+    DocumentTypeField.objects.create(document_type=doc_type, field_template=field)
+    record.document_type = doc_type
+    record.data_json = {field.slug: False}
+    record.save()
+    save_columns(facility, staff_user, kind, [field_key("own", field)], preference_id=None, revision=0)
+    client.force_login(staff_user)
+    url = reverse(f"core:{route}")
+
+    output = client.get(url).content.decode()
+    assert re.search(r'data-cell-state="value"><span class="badge [^"]+">Nein</span>\s*</span>', output)
+
+    field.show_as_badge = False
+    field.save()
+    assert 'data-cell-state="value">Nein</span>' in client.get(url).content.decode()
+
+    field.show_as_badge = True
+    field.show_in_read_views = False
+    field.save()
+    output = client.get(url).content.decode()
+    assert 'data-cell-state="unavailable">' in output
+    assert ">Nein</span>" not in output
 
 
 def test_anonymous_contacts_never_reconstruct_person_from_case(

@@ -44,6 +44,9 @@ Swap-Verhalten:
     <label class="flex items-center gap-1.5 text-[13px] text-ink pb-2">
         {{ form.is_collapsible }} {% trans "Einklappbar" %}
     </label>
+    <label class="flex items-center gap-1.5 text-[13px] text-ink pb-2">
+        {{ form.start_collapsed }} {{ form.start_collapsed.label }}
+    </label>
     <button type="submit" class="px-3.5 py-2 btn-secondary text-[13px] whitespace-nowrap">
         {% if is_edit %}{% trans "Speichern" %}{% else %}{% trans "Anlegen" %}{% endif %}
     </button>

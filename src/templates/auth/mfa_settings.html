@@ -104,7 +104,7 @@
                         <div class="min-w-0">
                             <p class="text-sm text-ink truncate">{{ passkey.name|default:_("Passkey") }}</p>
                             <p class="text-xs text-ink-muted">
-                                {% blocktrans with created=passkey.created_at|date:"d.m.Y" %}Registriert am {{ created }}{% endblocktrans %}
+                                {% blocktrans with created=passkey.created_at|date:"SHORT_DATE_FORMAT" %}Registriert am {{ created }}{% endblocktrans %}
                             </p>
                         </div>
                         <form method="post" action="{% url 'mfa_passkey_delete' passkey.pk %}">

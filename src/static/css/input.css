@@ -22,6 +22,71 @@
 /* Wiedervorlage-Badges (dates.py describe_remind_at, orange nur bg-100/text-800): */
 @source inline("bg-orange-100");
 @source inline("text-orange-800");
+
+@media (width < 48rem) {
+    #quick-exit-bar[data-mobile-header] { flex-wrap: wrap; padding-block: .25rem; }
+    [data-mobile-header] #quick-exit-button { margin-top: 0; }
+    [data-mobile-header] #mobile-page-orientation {
+        display: flex;
+        align-items: center;
+        gap: .25rem;
+        overflow-wrap: anywhere;
+    }
+    [data-mobile-header] #mobile-page-orientation > h1,
+    [data-compact-page-content="back"] h1 {
+        font-size: 1.0625rem;
+        font-weight: 600;
+        white-space: normal;
+        overflow: visible;
+    }
+    [data-mobile-header] #mobile-page-orientation > a { min-width: 44px; }
+    [data-mobile-header] #mobile-page-orientation > a > span {
+        overflow-wrap: anywhere;
+        white-space: normal;
+    }
+    [data-mobile-header] #mobile-page-orientation:has(h1) > a > span { @apply sr-only; }
+    [data-mobile-header] .mobile-header-search-trigger {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-width: 44px;
+        min-height: 44px;
+    }
+    [data-mobile-header] #application-header-search { display: none; }
+    [data-mobile-header] .mobile-header-search-trigger[aria-expanded="true"] + #application-header-search {
+        display: block;
+        flex-basis: 100%;
+        order: 10000;
+    }
+    [data-compact-page-content] { padding-top: .5rem; }
+    [data-compact-page-content="back"] h1 { margin-bottom: .5rem; }
+    [data-compact-page-content] [data-mobile-back-moved] { display: none; }
+    [data-compact-page-content] [data-mobile-heading-wrapper] { margin-bottom: .25rem; }
+    [data-compact-page-content] [data-mobile-heading-wrapper]:empty { display: none; }
+}
+
+.app-date-control {
+    position: relative;
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .25rem;
+    max-width: 100%;
+}
+.app-date-control:has(> .w-full) { display: flex; }
+.app-date-control > [data-app-date-visible] { flex: 1; min-width: 0; }
+.app-date-picker-button, .app-date-picker-input[data-inline] {
+    @apply min-h-11 min-w-11 rounded-lg border border-ink-muted bg-surface px-2 text-ink focus-visible:outline-2 focus-visible:outline-accent;
+}
+.app-date-picker-button:disabled { @apply opacity-50; }
+.app-date-picker-input:not([data-inline]) {
+    position: absolute;
+    inset-inline-end: 0;
+    width: 44px;
+    opacity: 0;
+    pointer-events: none;
+}
+.app-date-picker-input[data-inline] { flex-basis: 100%; }
 /* Faelligkeits-Status-Farben (dates.py describe_due_date/_css_for_delta): */
 @source inline("text-red-600");
 @source inline("text-amber-700");

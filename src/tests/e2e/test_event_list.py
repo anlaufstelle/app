@@ -225,7 +225,8 @@ class TestFilterRun:
         fill_date(page, "#event-date_from", "2019-03-01")
         filter_by(page, lambda: page.keyboard.press("Tab"))
         fill_date(page, "#event-date_to", "2019-03-31")
-        watch_focus_loss(page, "#event-doc_type")
+        date_to_picker = "#event-date_to + [data-app-date-picker-button]"
+        watch_focus_loss(page, date_to_picker)
         filter_by(page, lambda: page.keyboard.press("Tab"))
         expect(rows(page)).to_have_count(PAGE_SIZE)
         expect_total(page, PAGE_SIZE, STAFF_TOTAL)
@@ -234,8 +235,10 @@ class TestFilterRun:
         # The form is re-sent with the results; the panel stays open and keyboard focus stays
         # on the field the Tab moved to.
         expect(filter_panel(page), "the panel must stay open while the form is re-sent").to_have_attribute("open", "")
-        expect(page.locator("#event-doc_type"), "keyboard focus must stay in the panel").to_be_focused()
+        expect(page.locator(date_to_picker), "keyboard focus must stay on the calendar button").to_be_focused()
         assert focus_losses(page) == [], "the filter run took the focus off the field while the form was re-sent"
+        page.keyboard.press("Tab")
+        expect(page.locator("#event-doc_type")).to_be_focused()
         expect(page.locator("#event-filters [data-filter-panel-toggle]")).to_contain_text("Filter (1)")
 
         filter_by(

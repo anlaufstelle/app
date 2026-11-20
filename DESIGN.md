@@ -55,6 +55,8 @@ in der URL. Der Abschnitt **Ausschließen** verwendet dasselbe Panel und einzeln
 entfernbare Chips. Feldwerte und Kontakt-Verknüpfungen werden nicht automatisch im Browser
 gespeichert. Ungültige Werte verschwinden ohne Fehleranzeige oder Existenzhinweis.
 
+Der Kontaktblock für Personen und Fälle bietet „mit“ und „ohne sichtbaren passenden Kontakt“. Zeitraum und Modus bleiben auch ohne Kontakttyp sichtbar. Feldbedingungen erscheinen erst nach der Typwahl.
+
 Labels, fieldset/legend und native Eingaben bleiben über Tastatur bedienbar.
 Ein expliziter Filtern-Knopf funktioniert ohne JavaScript; HTMX lädt bei Typwechsel
 die zugehörigen Felder nach. Jede Liste hat genau eine Werkzeugleiste (`list-toolbar`):
@@ -94,9 +96,10 @@ gespeicherten Ansichten. Reihenfolge und Sichtbarkeit gelten auf Desktop und
 Mobilgeräten gleich.
 Verknüpfte Werte sind als aktuell gekennzeichnet. Leere, nicht passende, unlesbare
 und eingeschränkte Werte sind getrennte Zustände; 0/Nein werden nicht als leer behandelt.
+Die Badge-Einstellung einer Feldvorlage gilt für angezeigte Werte in Personen-, Kontakt- und Falllisten.
 
 Die Header-Suche steht neben **Schnell verlassen**; der Verlassen-Knopf bleibt in
-Tastaturreihenfolge zuerst nach dem Skip-Link. Auf Listenseiten (`list_search`) filtert
+Tastaturreihenfolge zuerst nach dem Skip-Link. Mobil stehen auf den Hauptlisten der Titel und auf Seiten mit Rücklink die Rücknavigation in derselben Zeile. Wo dieser Platz genutzt wird, öffnet der Suchknopf das vorhandene Suchfeld; Escape gibt den Fokus zurück. Auf Listenseiten (`list_search`) filtert
 das Header-Feld die Liste; die Vorschläge der globalen Suche öffnen erst über
 **Überall suchen** oder Pfeil-nach-unten. Eigene Suchfelder der Fall- und
 Feldvorlagenliste gibt es nicht; ohne JavaScript steht ein Suchfeld im Filterformular.
@@ -115,6 +118,7 @@ Status und Änderungsdatum. Die Kopfzeilensuche filtert den aktuellen Titel.
 Archivierte Titel öffnen eine schreibgeschützte Detailansicht für die
 Redaktion. Die Reaktivierung zeigt vorab, ob der Artikel wieder für das Team
 erscheint.
+
 Schnellaktionen verwenden serverseitig freigegebene Links. Pins und Sortiermodus
 sind browserlokal je Konto/Einrichtung; automatische Reihenfolge ändert sich erst
 beim Seitenaufruf, bewusste Änderungen sofort mit Fokuserhalt. Pin-Schalter sind

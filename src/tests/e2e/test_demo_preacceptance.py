@@ -72,7 +72,7 @@ _METRICS = r"""() => {
         small, bannerText: textRects('[data-testid="demo-banner"]'),
         banner: rect('[data-testid="demo-banner"]'), exit: rect('#quick-exit-button'),
         bannerOnTop: topmost('[data-testid="demo-banner"]'), exitOnTop: topmost('#quick-exit-button'),
-        headingOnTop: topmost('#main-content h1')};
+        headingOnTop: topmost('#mobile-page-orientation h1, #main-content h1')};
 }"""
 
 
@@ -268,19 +268,19 @@ def test_demo_pages_hold_up_for_each_role_and_width(browser, base_url, role, lab
         expect(page.get_by_test_id("profile-role")).to_have_text(re.compile(rf"\s*{label}\s*"))
 
         page.goto(f"{base_url}/", wait_until="domcontentloaded")
-        expect(page.locator("#main-content h1")).to_be_visible()
+        expect(page.get_by_role("heading", level=1)).to_be_visible()
         page.wait_for_load_state("networkidle")
         _check_page(page, base_url, "timeline", width, role)
         _record(page, f"demo-{role}-{width}-tally-found", _tally_walk(page, base_url, width, role))
 
         page.goto(f"{base_url}/events/", wait_until="domcontentloaded")
-        expect(page.locator("#main-content h1")).to_be_visible()
+        expect(page.get_by_role("heading", level=1)).to_be_visible()
         opened = _open_all_contacts(page)
         assert opened > 0, "the contact list must show at least one contact in the demo"
         _check_page(page, base_url, "contacts-open", width, role)
 
         page.goto(f"{base_url}/clients/", wait_until="domcontentloaded")
-        expect(page.locator("#main-content h1")).to_be_visible()
+        expect(page.get_by_role("heading", level=1)).to_be_visible()
         _check_page(page, base_url, "people", width, role)
 
         # Log out through the visible control (desktop sidebar, compact "Mehr" menu).

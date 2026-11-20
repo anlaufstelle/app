@@ -288,6 +288,7 @@ Methodik:
 | B | Konfiguration | 20 | 0 | 20 | 0 % |
 | B | Konfiguration / Audit | 1 | 0 | 1 | 0 % |
 | B | Konfiguration / Bedingte Feldlogik | 3 | 3 | 0 | 100 % |
+| B | Konfiguration / Detailansichten | 1 | 1 | 0 | 100 % |
 | B | Konfiguration / Events | 3 | 0 | 3 | 0 % |
 | B | Konfiguration / Fälle | 1 | 0 | 1 | 0 % |
 | B | Konfiguration / Personen | 1 | 0 | 1 | 0 % |
@@ -329,10 +330,10 @@ Methodik:
 | Sektion | Cases | mit E2E | Manuell-only | E2E-Quote |
 |---------|------:|--------:|-------------:|----------:|
 | A | 12 | 11 | 1 | 92 % |
-| B | 267 | 182 | 85 | 68 % |
+| B | 268 | 183 | 85 | 68 % |
 | C | 38 | 10 | 28 | 26 % |
 | D | 46 | 14 | 32 | 30 % |
-| **Gesamt** | **363** | **217** | **146** | **60 %** |
+| **Gesamt** | **364** | **218** | **146** | **60 %** |
 
 > Auto-generiert per `python scripts/build_test_matrix_index.py` (#909).
 <!-- ANHANG-C:END -->

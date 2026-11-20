@@ -11,8 +11,8 @@
 {# später in denselben Wrapper gewandert und waren dadurch mobil unerreichbar #}
 {# — die Sammel-Mitnahme ausgerechnet die Aktion fuer den Feldeinsatz. #}
 <div class="flex flex-wrap items-center justify-between gap-2 mb-5">
-    <div class="flex flex-wrap items-baseline gap-x-2.5 min-w-0">
-        <h1 class="text-[22px] font-bold text-ink min-w-0 truncate">{% trans "Personen" %}</h1>
+    <div data-mobile-heading-wrapper class="flex flex-wrap items-baseline gap-x-2.5 min-w-0">
+        <h1 data-mobile-heading class="text-[22px] font-bold text-ink min-w-0 truncate">{% trans "Personen" %}</h1>
         {% include "core/clients/partials/result_count.html" %}
         {% include "components/_list_loading.html" with spinner_id=field_filter_context.spinner_id %}
     </div>

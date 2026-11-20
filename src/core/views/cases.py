@@ -21,6 +21,7 @@ from django.views import View
 from core.constants import RATELIMIT_MUTATION
 from core.forms.cases import CaseForm, DynamicCaseDataForm
 from core.models import Case, DocumentType, Event
+from core.retention.legal_holds import active_hold_case_ids, case_has_active_hold
 from core.services.attachments import (
     apply_attachment_changes,
     build_attachment_context,
@@ -274,6 +275,7 @@ class CaseListView(StaffRequiredMixin, FilteredPaginatedListMixin, HTMXPartialMi
             # Refs #1818: Badge „Löschung beantragt" in der Zeile — eine Query
             # je Seite, nicht eine je Zeile (Muster ``pending_deletion_client_ids``).
             "pending_deletion_case_ids": pending_deletion_case_ids(facility, cases),
+            "active_legal_hold_case_ids": active_hold_case_ids(facility, cases),
         }
 
         return self.render_htmx_or_full(context)
@@ -414,6 +416,7 @@ class CaseDetailView(StaffRequiredMixin, View):
         context = {
             "case": case,
             "episodes": episodes,
+            "active_legal_hold": case_has_active_hold(case),
             "goals": goals,
             # Refs #1818: laufender Vier-Augen-Löschantrag am Datensatz selbst —
             # sonst wäre der Wartezustand nur in der entscheidenden Rolle sichtbar.
