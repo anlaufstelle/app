@@ -16601,3 +16601,23 @@ msgstr "Feld zuordnen"
 
 msgid "Legt den Träger des Typs fest. Nach dem Anlegen bleibt diese Wahl fest."
 msgstr "Legt den Träger des Typs fest. Nach dem Anlegen bleibt diese Wahl fest."
+
+#: src/core/services/list_bulk_actions.py:70
+msgid "Ausgewählte Artikel archivieren"
+msgstr "Ausgewählte Artikel archivieren"
+
+#: src/core/services/list_bulk_actions.py:71
+msgid "Ausgewählte Artikel reaktivieren"
+msgstr "Ausgewählte Artikel reaktivieren"
+
+#: src/core/services/list_bulk_actions.py:176
+msgid "Der Artikel verschwindet aus der Wissensübersicht und bleibt in der Redaktion erhalten."
+msgstr "Der Artikel verschwindet aus der Wissensübersicht und bleibt in der Redaktion erhalten."
+
+#: src/core/services/list_bulk_actions.py:178
+msgid "Die veröffentlichte Fassung wird wieder für das Team sichtbar."
+msgstr "Die veröffentlichte Fassung wird wieder für das Team sichtbar."
+
+#: src/core/services/list_bulk_actions.py:179
+msgid "Der Artikel steht wieder als Entwurf in der Redaktion bereit."
+msgstr "Der Artikel steht wieder als Entwurf in der Redaktion bereit."
