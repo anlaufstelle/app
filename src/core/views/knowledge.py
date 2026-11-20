@@ -10,13 +10,13 @@ from django.core.exceptions import PermissionDenied, ValidationError
 from django.core.paginator import Paginator
 from django.db.models import Q
 from django.forms import DateTimeField, UUIDField
-from django.http import Http404, HttpResponseBadRequest
+from django.http import Http404, HttpResponseBadRequest, HttpResponsePermanentRedirect
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils.decorators import method_decorator
 from django.utils.translation import gettext as _
 from django.views import View
 from django.views.decorators.vary import vary_on_headers
-from django.views.generic import TemplateView
+from django.views.generic import RedirectView, TemplateView
 
 from core.constants import DEFAULT_PAGE_SIZE, RATELIMIT_MUTATION
 from core.forms.knowledge import KnowledgeArticleForm, KnowledgeTypeForm
@@ -49,6 +49,14 @@ from core.services.saved_list_filters import (
 )
 from core.utils.ratelimit import ratelimit
 from core.views.mixins import AssistantOrAboveRequiredMixin, LeadOrAdminRequiredMixin
+
+
+class LegacyKnowledgeRedirectView(RedirectView):
+    permanent = True
+    query_string = True
+
+    def get(self, request, *args, **kwargs):
+        return HttpResponsePermanentRedirect(self.get_redirect_url(*args, **kwargs), preserve_request=True)
 
 
 class KnowledgeScopeMixin:

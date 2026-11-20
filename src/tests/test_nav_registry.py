@@ -86,8 +86,8 @@ NAV_ROUTE_PREFIXES = (
 # #2911: saved_filter_manage, saved_filter_create, saved_filter_detail,
 # saved_filter_load and saved_filter_edit (+5).
 # #2904: list_columns (+1); #2923: list_bulk_review and list_bulk_execute (+2).
-# #94 adds eight knowledge routes and #2935 the personal note route: 196 -> 205.
-_EXPECTED_TOTAL_PATTERNS = 205
+# #2991 adds redirects for the eight legacy knowledge routes: 205 -> 213.
+_EXPECTED_TOTAL_PATTERNS = 213
 
 
 def _prefixed_route_names() -> dict[str, str]:
