@@ -8,7 +8,10 @@ from django.urls import reverse
 from django.utils.html import format_html, format_html_join
 from django.utils.translation import gettext as _
 
+from core.services.account_labels import account_label
+
 register = template.Library()
+register.filter("account_label", account_label)
 
 
 @register.simple_tag

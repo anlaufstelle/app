@@ -16,6 +16,7 @@ from django.utils.translation import gettext_lazy, ngettext
 
 from core.models import Attachment, AuditLog, Client, DocumentTypeField, FieldTemplate, PersonalListColumns
 from core.packages.catalog import translate_standard_field_label
+from core.services.account_labels import account_label
 from core.services.audit import log_audit_event
 from core.services.case import cases_with_live_client
 from core.services.compliance import user_can_see_document_type, user_can_see_field
@@ -27,8 +28,15 @@ LIST_ROUTES = {
     "events": "event_list",
     "cases": "case_list",
     "field_templates": "config_fieldtemplate_list",
+    "attachments": "attachment_list",
+    "imports": "import_list",
+    "clients_trash": "client_trash",
+    "cases_trash": "case_trash",
 }
 ENTITY = {"clients": "client", "events": "event", "cases": "case", "field_templates": "field_template"}
+CREATOR_COLUMN = "own:base:created_by"
+CREATOR_LABEL = gettext_lazy("Erstellt von")
+CREATOR_ONLY_LISTS = frozenset({"attachments", "imports", "clients_trash", "cases_trash"})
 BASE_FIELDS = {
     "client": [
         ("pseudonym", gettext_lazy("Pseudonym")),
@@ -37,6 +45,7 @@ BASE_FIELDS = {
         ("document_type", gettext_lazy("Dokumentationstyp")),
         ("last_contact", gettext_lazy("Letzter sichtbarer Kontakt")),
         ("created_at", gettext_lazy("Erstellt")),
+        ("created_by", CREATOR_LABEL),
     ],
     "event": [
         ("occurred_at", gettext_lazy("Zeitpunkt")),
@@ -50,6 +59,7 @@ BASE_FIELDS = {
         ("document_type", gettext_lazy("Dokumentationstyp")),
         ("lead_user", gettext_lazy("Fallverantwortlich")),
         ("created_at", gettext_lazy("Erstellt")),
+        ("created_by", CREATOR_LABEL),
     ],
     "field_template": [
         ("name", gettext_lazy("Name")),
@@ -88,6 +98,10 @@ DEFAULT_KEYS = {
         "own:base:usage",
         "own:base:is_active",
     ],
+    "attachments": [],
+    "imports": [CREATOR_COLUMN],
+    "clients_trash": [],
+    "cases_trash": [],
 }
 
 
@@ -102,7 +116,7 @@ def _access(facility, user, kind):
         not user.is_assistant_or_above
         or kind == "cases"
         and not user.is_staff_or_above
-        or kind == "field_templates"
+        or kind in ("field_templates", "imports", "clients_trash", "cases_trash")
         and not user.is_facility_admin
     ):
         raise PermissionDenied
@@ -123,12 +137,23 @@ def _source_label(source):
 
 def column_catalogue(facility, user, kind):
     _access(facility, user, kind)
+    if kind in CREATOR_ONLY_LISTS:
+        return {
+            CREATOR_COLUMN: {
+                "key": CREATOR_COLUMN,
+                "source": "own",
+                "kind": "base",
+                "base": "created_by",
+                "label": CREATOR_LABEL,
+                "group": _source_label("own"),
+            }
+        }
     sources = _sources(kind, user)
     catalogue = {}
     for source, entity in sources.items():
         fields = [*BASE_FIELDS[entity], ("id", _("ID"))] if source == "own" else BASE_FIELDS[entity]
         for key, label in fields:
-            if source != "own" and key in ("lead_user", "last_contact"):
+            if source != "own" and key in ("lead_user", "last_contact", "created_by"):
                 continue
             token = f"{source}:base:{key}"
             title = label if source == "own" else f"{_source_label(source)} · {label}"
@@ -227,7 +252,7 @@ def column_configuration(request, kind, *, editor=False):
     preference = _preference(facility, user, kind).first()
     from core.services.saved_list_filters import read_saved_filter, view_columns
 
-    overlay = view_columns(request, kind)
+    overlay = view_columns(request, kind) if kind not in CREATOR_ONLY_LISTS else None
     active = (
         read_saved_filter(facility, user, kind, request.GET.get("saved") or request.GET.get("adjust_saved"))
         if overlay is not None
@@ -252,6 +277,16 @@ def column_configuration(request, kind, *, editor=False):
     }
 
 
+def creator_column_context(request, kind):
+    columns = column_configuration(request, kind, editor=True)["columns"]
+    return {
+        "show_creator": any(column["key"] == CREATOR_COLUMN for column in columns),
+        "creator_columns_url": reverse(
+            "core:list_columns", kwargs={"list_kind": kind}, query={"back": request.get_full_path()}
+        ),
+    }
+
+
 def _load_source(facility, user, entity, ids, columns):
     if entity == "event":
         queryset = events_for_feed_read(facility, user)
@@ -267,6 +302,8 @@ def _load_source(facility, user, entity, ids, columns):
             _attachment_count=Count("attachments", filter=Q(attachments__facility=facility), distinct=True)
         )
         related = []
+    if entity in ("case", "client") and any(column.get("base") == "created_by" for column in columns):
+        related.append("created_by")
     queryset = queryset.filter(pk__in=ids)
     if related:
         queryset = queryset.select_related(*related)
@@ -321,7 +358,7 @@ def _base_cell(target, column, user, usage):
         value = getattr(target, key)
         if value and value.facility_id != target.facility_id:
             return _empty("unavailable")
-        value = str(value) if value else None
+        value = account_label(value, target.facility_id)
     elif key in ("is_anonymous", "show_in_read_views", "is_searchable", "is_filterable"):
         value = _("Ja") if getattr(target, key) else _("Nein")
     elif key == "is_active":

@@ -17,6 +17,7 @@ from core.forms.list_columns import ListColumnsForm
 from core.models import AuditLog
 from core.services.audit import log_audit_event
 from core.services.list_columns import (
+    CREATOR_ONLY_LISTS,
     DEFAULT_KEYS,
     LIST_ROUTES,
     ColumnsConflictError,
@@ -43,7 +44,7 @@ class ListColumnsView(AssistantOrAboveRequiredMixin, View):
         config = column_configuration(request, list_kind, editor=True)
         catalogue = config["catalogue"]
         selected = columns if columns is not None else [item["key"] for item in config["columns"]]
-        entry_key = DEFAULT_KEYS[list_kind][0]
+        entry_key = None if list_kind in CREATOR_ONLY_LISTS else DEFAULT_KEYS[list_kind][0]
         selected = sorted(selected, key=lambda key: key != entry_key)
         stored = config["preference"].columns if config["preference"] else []
         if form is None:
@@ -94,19 +95,19 @@ class ListColumnsView(AssistantOrAboveRequiredMixin, View):
         }
 
     def get(self, request, list_kind):
-        if response := saved_filter_guard(request, list_kind):
+        if list_kind not in CREATOR_ONLY_LISTS and (response := saved_filter_guard(request, list_kind)):
             return response
         return render(request, "core/list_columns/edit.html", self._context(request, list_kind))
 
     @transaction.atomic
     def post(self, request, list_kind):
-        if response := saved_filter_guard(request, list_kind):
+        if list_kind not in CREATOR_ONLY_LISTS and (response := saved_filter_guard(request, list_kind)):
             return response
         config = column_configuration(request, list_kind, editor=True)
         stored = config["preference"].columns if config["preference"] else []
         form = ListColumnsForm(request.POST, catalogue=config["catalogue"], stored_columns=stored)
         columns = [item["key"] for item in config["columns"]]
-        entry_key = DEFAULT_KEYS[list_kind][0]
+        entry_key = None if list_kind in CREATOR_ONLY_LISTS else DEFAULT_KEYS[list_kind][0]
         status = 200
         if form.is_valid():
             columns = form.cleaned_data["columns"]

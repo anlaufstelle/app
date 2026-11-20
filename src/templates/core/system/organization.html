@@ -34,6 +34,7 @@
     <table class="list-table">
         <thead>
             <tr>
+                <th scope="col">ID</th>
                 <th scope="col" class="rounded-none">{% trans "Name" %}</th>
                 <th scope="col">{% trans "Beschreibung" %}</th>
                 <th scope="col">{% trans "Aktiv" %}</th>
@@ -43,6 +44,7 @@
         <tbody>
             {% for facility in facilities %}
             <tr class="hover:bg-canvas">
+                <td data-label="ID">{% include "components/_list_id.html" with pk=facility.pk only %}</td>
                 <td data-label="{% trans 'Name' %}" class="font-medium text-ink">{{ facility.name }}</td>
                 <td data-label="{% trans 'Beschreibung' %}">{{ facility.description|default:"–" }}</td>
                 <td data-label="{% trans 'Aktiv' %}">

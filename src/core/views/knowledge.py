@@ -9,6 +9,8 @@ from django.contrib import messages
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.core.paginator import Paginator
 from django.db.models import Q
+from django.db.models.fields.json import KeyTextTransform
+from django.db.models.functions import Coalesce, Lower
 from django.forms import DateTimeField, UUIDField
 from django.http import Http404, HttpResponseBadRequest
 from django.shortcuts import get_object_or_404, redirect, render
@@ -19,24 +21,18 @@ from django.views.decorators.vary import vary_on_headers
 from django.views.generic import TemplateView
 
 from core.constants import DEFAULT_PAGE_SIZE, RATELIMIT_MUTATION
-from core.forms.knowledge import KnowledgeArticleForm, KnowledgeTypeForm
+from core.forms.knowledge import KnowledgeArticleForm
 from core.models import KnowledgeArticle, KnowledgeArticleRevision
 from core.services.knowledge import (
-    EDITORIAL_STATUSES,
     KnowledgeConflictError,
     archive_article,
-    article_extra_fields,
     category_choices,
-    change_article_type,
-    editorial_filter_chips,
-    editorial_filter_state,
-    filtered_editorial_articles,
     published_articles,
     reactivate_article,
     save_article,
 )
 from core.services.knowledge_markdown import render_article_markdown
-from core.services.knowledge_schema import knowledge_types
+from core.services.knowledge_schema import KNOWLEDGE_TITLE
 from core.utils.ratelimit import ratelimit
 from core.views.mixins import AssistantOrAboveRequiredMixin, LeadOrAdminRequiredMixin
 
@@ -102,15 +98,9 @@ class KnowledgeIndexView(AssistantOrAboveRequiredMixin, KnowledgeListView):
         }
 
 
-def _rendered(article, revision):
+def _rendered(revision):
     html, toc = render_article_markdown(revision.body)
-    return {
-        "revision": revision,
-        "html": html,
-        "toc": toc,
-        "category": revision.category_label,
-        "additional_fields": article_extra_fields(article, revision),
-    }
+    return {"revision": revision, "html": html, "toc": toc, "category": revision.category_label}
 
 
 class KnowledgeArticleView(AssistantOrAboveRequiredMixin, KnowledgeScopeMixin, TemplateView):
@@ -125,7 +115,7 @@ class KnowledgeArticleView(AssistantOrAboveRequiredMixin, KnowledgeScopeMixin, T
             articles = published_articles(self.facility)
         article = get_object_or_404(articles, pk=self.kwargs["pk"])
         revision = article.latest_revision if article.archived_at else article.published_revision
-        return {**super().get_context_data(**kwargs), "article": article, **_rendered(article, revision)}
+        return {**super().get_context_data(**kwargs), "article": article, **_rendered(revision)}
 
 
 class KnowledgeEditorialView(LeadOrAdminRequiredMixin, KnowledgeListView):
@@ -134,27 +124,25 @@ class KnowledgeEditorialView(LeadOrAdminRequiredMixin, KnowledgeListView):
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
-        filters, categories = editorial_filter_state(self.facility, self.request.GET)
-        articles = filtered_editorial_articles(self.editorial_articles(), filters)
-        page = Paginator(articles, DEFAULT_PAGE_SIZE).get_page(self.request.GET.get("page"))
+        articles = self.editorial_articles().alias(
+            editorial_title=Coalesce(
+                KeyTextTransform(KNOWLEDGE_TITLE, "draft_revision__data_json"),
+                KeyTextTransform(KNOWLEDGE_TITLE, "published_revision__data_json"),
+            )
+        )
+        q = context["q"]
+        if q:
+            articles = articles.filter(editorial_title__icontains=q)
+        page = Paginator(articles.order_by(Lower("editorial_title"), "pk"), DEFAULT_PAGE_SIZE).get_page(
+            self.request.GET.get("page")
+        )
+        categories = category_choices(self.facility)
         return {
             **context,
-            "categories": categories,
-            "status_labels": EDITORIAL_STATUSES,
-            "editorial_filters": filters,
-            "list_search_params": {key: value for key, value in filters.items() if key != "q"},
-            "active_filters": editorial_filter_chips(filters, categories),
             "page": page,
-            "rows": [
-                (
-                    article,
-                    categories.get(article.latest_revision.category),
-                    EDITORIAL_STATUSES[article.editorial_status],
-                )
-                for article in page
-            ],
+            "rows": [(article, categories.get(article.latest_revision.category)) for article in page],
             "result_count": page.paginator.count,
-            "pagination_params": urlencode(filters),
+            "pagination_params": urlencode({"q": q}) if q else "",
         }
 
 
@@ -164,7 +152,6 @@ def _see_other(view_name, **kwargs):
     return response
 
 
-@method_decorator(vary_on_headers("HX-Request", "HX-Target"), name="dispatch")
 class KnowledgeEditView(LeadOrAdminRequiredMixin, KnowledgeScopeMixin, View):
     template_name = "core/knowledge/edit.html"
 
@@ -177,110 +164,37 @@ class KnowledgeEditView(LeadOrAdminRequiredMixin, KnowledgeScopeMixin, View):
             articles = articles.filter(archived_at__isnull=True)
         return get_object_or_404(articles, pk=self.kwargs["pk"])
 
-    @cached_property
-    def _available_types(self):
-        return list(knowledge_types(self.facility)[:2])
-
-    def _selection(self, *, data=None, document_type=None):
-        return KnowledgeTypeForm(data, facility=self.facility, initial={"document_type": document_type})
-
-    def _render(self, form, *, document_type=None, selection=None, change=None, status=200, current=None):
-        partial = (
-            self.request.headers.get("HX-Request") == "true"
-            and self.request.headers.get("HX-Target") == "knowledge-editor"
-        )
+    def _render(self, form, *, status=200, current=None):
         return render(
             self.request,
-            "core/knowledge/_editor.html" if partial else self.template_name,
-            {
-                "form": form,
-                "article": self.article,
-                "current": current,
-                "document_type": document_type,
-                "type_selection": selection,
-                "type_change": change,
-            },
-            status=200 if partial else status,
+            self.template_name,
+            {"form": form, "article": self.article, "current": current},
+            status=status,
         )
 
     def get(self, request, **kwargs):
         revision = self.article.latest_revision if self.article else None
-        if self.article:
-            document_type = self.article.document_type
-        else:
-            document_type = self._available_types[0] if len(self._available_types) == 1 else None
-        selection = (
-            self._selection(document_type=document_type)
-            if not self.article and len(self._available_types) > 1
-            else None
-        )
-        form = KnowledgeArticleForm(facility=self.facility, revision=revision, document_type=document_type)
-        return self._render(form, document_type=document_type, selection=selection)
-
-    def _create_type(self, data, action):
-        if len(self._available_types) < 2:
-            return (self._available_types[0] if self._available_types else None), None, None
-
-        previous_selection = self._selection(data={"document_type": data.get("__article_fields_type", "")})
-        previous = previous_selection.cleaned_data["document_type"] if previous_selection.is_valid() else None
-        selection = self._selection(data=data)
-        target = selection.cleaned_data["document_type"] if selection.is_valid() else None
-        if target is None and action != "keep_type":
-            return previous, selection, change_article_type(self.facility, previous, previous, data)
-        if action == "keep_type":
-            target = previous
-            selection = self._selection(document_type=previous)
-        if not target or target != previous or action in {"load_fields", "confirm_type", "keep_type"}:
-            change = change_article_type(
-                self.facility,
-                previous,
-                target,
-                data,
-                confirmation=data.get("__article_type_confirmation", "") if action == "confirm_type" else "",
-            )
-            loaded_type = previous if change.lost_fields else target
-            return loaded_type, selection, change
-        return target, selection, None
+        return self._render(KnowledgeArticleForm(facility=self.facility, revision=revision))
 
     @method_decorator(ratelimit(key="user", rate=RATELIMIT_MUTATION, method="POST", block=True))
     def post(self, request, **kwargs):
         article = self.article
         action = request.POST.get("action", "draft")
-        saves_article = action in {"draft", "publish"}
-        if not saves_article and (article or action not in {"load_fields", "confirm_type", "keep_type"}):
-            return HttpResponseBadRequest()
-        selection = None
-        if article:
-            document_type = article.document_type
-        else:
-            document_type, selection, change = self._create_type(request.POST, action)
-            if change is not None:
-                return self._render(
-                    change.form,
-                    document_type=document_type,
-                    selection=selection,
-                    change=change,
-                    status=400 if saves_article else 200,
-                )
-        if not saves_article:
+        if action not in {"draft", "publish"}:
             return HttpResponseBadRequest()
         form = KnowledgeArticleForm(
-            request.POST,
-            facility=self.facility,
-            revision=article.latest_revision if article else None,
-            document_type=document_type,
+            request.POST, facility=self.facility, revision=article.latest_revision if article else None
         )
         if article and article.archived_at:
-            return self._render(form, document_type=document_type, status=409, current=article)
+            return self._render(form, status=409, current=article)
         if not form.is_valid():
-            return self._render(form, document_type=document_type, selection=selection, status=400)
+            return self._render(form, status=400)
         try:
             article = save_article(
                 self.facility,
                 request.user,
                 form.values,
                 article=article,
-                document_type=document_type,
                 expected_revision=form.cleaned_data["revision"],
                 publish=action == "publish",
             )
@@ -288,10 +202,10 @@ class KnowledgeEditView(LeadOrAdminRequiredMixin, KnowledgeScopeMixin, View):
             current = self.editorial_articles().filter(pk=article.pk).first() if article else None
             if current is None:
                 form.add_error(None, exc)
-            return self._render(form, document_type=document_type, selection=selection, status=409, current=current)
+            return self._render(form, status=409, current=current)
         except ValidationError as exc:
             form.add_error(None, exc)
-            return self._render(form, document_type=document_type, selection=selection, status=400)
+            return self._render(form, status=400)
         if action == "publish":
             messages.success(request, _("Artikel veröffentlicht."))
             return _see_other("core:knowledge_detail", pk=article.pk)
@@ -327,7 +241,7 @@ class KnowledgeHistoryView(LeadOrAdminRequiredMixin, KnowledgeScopeMixin, Templa
             **super().get_context_data(**kwargs),
             "article": article,
             "history": history,
-            **_rendered(article, revision),
+            **_rendered(revision),
         }
 
 

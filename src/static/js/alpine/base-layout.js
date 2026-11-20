@@ -270,7 +270,7 @@ document.addEventListener("alpine:init", () => {
         },
         filterList() {
             const hidden = this.listQuery();
-            if (!window.htmx || !hidden || hidden.value === this.q) return;
+            if (!hidden || hidden.value === this.q) return;
             hidden.value = this.q;
             htmx.trigger(hidden, "list-search");
         },
@@ -290,7 +290,7 @@ document.addEventListener("alpine:init", () => {
         },
         loadGlobal(delay) {
             clearTimeout(this.globalTimer);
-            if (window.htmx) this.globalTimer = setTimeout(() => htmx.trigger(this.$refs.input, "global-search"), delay || 0);
+            this.globalTimer = setTimeout(() => htmx.trigger(this.$refs.input, "global-search"), delay || 0);
         },
         /** "Überall suchen": opens or closes the dropdown of the global search. */
         toggleGlobal() {
@@ -345,8 +345,7 @@ document.addEventListener("alpine:init", () => {
                 : this.$root.dataset.statusNone || "";
         },
         /**
-         * Enter aktualisiert lokale Listen mit ihren aktuellen Filtern.
-         * Die Vollsuche startet ab zwei Zeichen.
+         * Enter fuehrt auf ``/search/`` — aber erst ab zwei Zeichen.
          *
          * Der HTMX-Live-Trigger haengt am ``input``-Event; Enter aendert den
          * Feldwert nicht und feuert deshalb keinen zweiten Request (das war
@@ -355,18 +354,7 @@ document.addEventListener("alpine:init", () => {
          * ohnehin nur den Hinweiszustand zeigen wuerde.
          */
         submitSearch(event) {
-            if (event.currentTarget?.hasAttribute("data-local-search")) {
-                clearTimeout(this.listTimer);
-                clearTimeout(this.globalTimer);
-                this.close();
-                const hidden = this.listQuery();
-                if (hidden && window.htmx) {
-                    event.preventDefault();
-                    hidden.value = this.$refs.input.value;
-                    htmx.trigger(hidden, "list-search");
-                }
-                return;
-            }
+            if (event.currentTarget?.hasAttribute("data-local-search")) return;
             if (this.q.trim().length < 2) {
                 event.preventDefault();
             }
