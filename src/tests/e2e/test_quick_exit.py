@@ -113,47 +113,6 @@ def _stub_exit_target(page):
     )
 
 
-def test_personal_button_setting_preserves_quick_exit_shortcut(browser, base_url, e2e_env, default_quick_exit):
-    context = browser.new_context(locale="de-DE", viewport={"width": 320, "height": 760})
-    page = context.new_page()
-    try:
-        _do_real_login(page, base_url)
-        page.goto(f"{base_url}/account/")
-        preference = page.get_by_role("checkbox", name="Knopf ‚Verlassen‘ anzeigen")
-        save = page.get_by_role("button", name="Speichern", exact=True)
-        button = page.get_by_test_id("quick-exit-button")
-        expect(preference).to_be_checked()
-        search_width = header_search(page).bounding_box()["width"]
-
-        preference.uncheck()
-        save.click()
-        expect(button).to_have_count(0)
-        assert header_search(page).bounding_box()["width"] > search_width
-        page.reload()
-        expect(preference).not_to_be_checked()
-        page.keyboard.press("Tab")
-        expect(page.get_by_role("link", name="Zum Inhalt springen")).to_be_focused()
-        page.keyboard.press("Tab")
-        expect(header_search(page)).to_be_focused()
-
-        preference.check()
-        save.click()
-        expect(button).to_be_visible()
-        preference.uncheck()
-        save.click()
-        expect(button).to_have_count(0)
-        _stub_exit_target(page)
-        header_search(page).press("Shift+Escape")
-        page.wait_for_url(EXIT_TARGET)
-        expect(page.get_by_role("heading", name=STUB_MARKER)).to_be_visible()
-    finally:
-        context.close()
-        _shell(
-            e2e_env,
-            "from core.models import User; User.objects.filter(username='miriam').update(show_quick_exit_button=True)",
-        )
-
-
 def _stub_exit_target_recording(page, kopfzeilen):
     """Wie ``_stub_exit_target``, haelt aber die Kopfzeilen der Zielanfrage fest.
 

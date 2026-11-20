@@ -28,12 +28,13 @@
                     <th scope="col">{% trans "Rolle" %}</th>
                     <th scope="col">{% trans "Status" %}</th>
                     <th scope="col">{% trans "Sicherheit" %}</th>
+                    <th scope="col" class="text-right">{% trans "Aktion" %}</th>
                 </tr>
             </thead>
             <tbody>
                 {% for row in access_rows %}
                 <tr data-user-id="{{ row.user.pk }}">
-                    <td data-label="ID">{% url 'core:user_access_update' row.user.pk as detail_url %}{% include "components/_list_id.html" with pk=row.user.pk url=detail_url label=row.user.display_name|default:row.user.username testid="user-access-detail-link" only %}</td>
+                    <td data-label="ID">{% include "components/_list_id.html" with pk=row.user.pk only %}</td>
                     <td data-label="{% trans 'Person' %}">
                         <div class="font-semibold text-ink">{{ row.user.display_name|default:row.user.username }}</div>
                         <div class="text-[12px] text-ink-muted">{{ row.user.username }}{% if row.user.email %} · {{ row.user.email }}{% endif %}</div>
@@ -47,6 +48,11 @@
                         {% if row.user.mfa_required %}{% trans "2FA verpflichtend" %}{% else %}{% trans "2FA nicht zusätzlich erzwungen" %}{% endif %}
                         {% if row.user.can_confirm_deletion %}<br>{% trans "Löschbestätigung erlaubt" %}{% endif %}
                         {% if row.can_resend_invite %}<br>{% trans "Einrichtung ausstehend" %}{% endif %}
+                    </td>
+                    <td class="sm:text-right">
+                        <a href="{% url 'core:user_access_update' row.user.pk %}"
+                           aria-label="{% trans 'Verwalten' %}: {{ row.user.display_name|default:row.user.username }}"
+                           class="inline-flex min-h-[44px] items-center font-medium text-accent hover:underline">{% trans "Verwalten" %}</a>
                     </td>
                 </tr>
                 {% endfor %}

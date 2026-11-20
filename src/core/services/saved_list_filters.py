@@ -16,9 +16,9 @@ from django.urls import reverse
 from django.utils.translation import gettext as _
 
 from core.models import Case, Client, DocumentType, FieldTemplate, SavedListFilter
-from core.services.events.list_filters import PERIOD_PRESETS
 from core.services.field_filters import _values, filterable_fields
 from core.services.file_vault.encryption import encrypt_field, safe_decrypt
+from core.services.list_periods import PERIOD_KEYS, PERIOD_PRESETS, period_url_params
 
 
 class SavedFilterConflictError(Exception):
@@ -86,7 +86,7 @@ def resolve_list_filter_state(kind, params, facility, user, *, today=None):
     if kind == "knowledge":
         from core.services.knowledge import editorial_filter_state
 
-        state, _categories, _document_type = editorial_filter_state(facility, params, user)
+        state, _categories, _document_type = editorial_filter_state(facility, params, user, today=today)
         state.pop("q", None)
         return state
     from core.services.entity_list_filters import resolve_entity_list_filters
@@ -129,10 +129,13 @@ def _field_blocks(params, facility, user):
 def make_definition(kind, params, facility, user):
     if params.get("q", "").strip():
         raise ValidationError(_("Entfernen Sie die Freitextsuche, bevor Sie den Filter speichern."))
-    state = _relative_params(resolve_list_filter_state(kind, params, facility, user))
+    resolved = resolve_list_filter_state(kind, params, facility, user)
+    state = _relative_params(resolved)
     filter_keys = {"stage", "age", "status", "field_type", "is_active", "doc_type", "e.doc_type", "e.not"}
     if kind == "knowledge":
         filter_keys.add("category")
+        if any(params.get(key) and key not in resolved for key in PERIOD_KEYS):
+            raise ValidationError(_("Dieser Filter muss angepasst werden."))
     filter_keys.update(
         key
         for key in params
@@ -317,7 +320,7 @@ def list_url(kind, filters=None, *, saved=None, revision=None):
             "knowledge": "knowledge_editorial",
         }[kind]
     )
-    params = dict(filters or {})
+    params = period_url_params(filters or {}) if kind == "knowledge" else dict(filters or {})
     if saved:
         params.update(saved=str(saved), saved_revision=str(revision))
     if not params:

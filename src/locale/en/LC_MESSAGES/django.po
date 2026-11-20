@@ -2,7 +2,7 @@
 msgid ""
 msgstr ""
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-20 19:24+0100\n"
+"POT-Creation-Date: 2026-11-19 20:45+0100\n"
 "Language: en\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
@@ -2250,29 +2250,9 @@ msgstr "inactive"
 msgid "Vollständiger Name"
 msgstr "Full name"
 
-#: src/core/models/settings.py:73
-msgid "Standard-Dokumentationstyp für Kontakte und Ereignisse"
-msgstr "Default document type for contacts and events"
-
-#: src/core/models/settings.py:82
-msgid "Standard-Dokumentationstyp für Personen"
-msgstr "Default document type for people"
-
-#: src/core/models/settings.py:91
-msgid "Standard-Dokumentationstyp für Fälle"
-msgstr "Default document type for cases"
-
-#: src/core/models/settings.py:100
-msgid "Standard-Dokumentationstyp für Episoden"
-msgstr "Default document type for episodes"
-
-#: src/core/models/settings.py:109
-msgid "Standard-Dokumentationstyp für Aufgaben"
-msgstr "Default document type for tasks"
-
-#: src/core/models/settings.py:418
-msgid "Wählen Sie einen Dokumentationstyp aus dieser Einrichtung."
-msgstr "Select a document type from this facility."
+#: src/core/models/settings.py:48
+msgid "Standard-Dokumentationstyp"
+msgstr "Default document type"
 
 #: src/core/models/settings.py:57
 msgid "Session-Timeout (Minuten)"
@@ -8254,6 +8234,10 @@ msgstr "New import"
 msgid "Angelegt"
 msgstr "Created"
 
+#: src/templates/core/import/list.html:40
+msgid "Anzeigen"
+msgstr "View"
+
 #: src/templates/core/import/list.html:45
 msgid "Noch kein Import angelegt."
 msgstr "No imports yet."
@@ -10900,7 +10884,7 @@ msgid "Einstellungen öffnen"
 msgstr "Open settings"
 
 msgid "Kein Standard-Dokumentationstyp"
-msgstr "No default document type"
+msgstr "No default documentation type"
 
 msgid "Sicherheit"
 msgstr "Security"
@@ -16167,11 +16151,8 @@ msgstr "Without a visible matching contact"
 msgid "„Ereignisse“ steht direkt unter „Zeitstrom“ in der Seitenleiste, mobil unter „Mehr → Ereignisse“. Die Kontaktzahl in der Kennzahlenzeile übernimmt Tag, Dokumentationstyp und Schicht und öffnet die Liste ohne Strichlisten-Einträge."
 msgstr "\"Events\" is directly below \"Timeline\" in the sidebar, or \"More → Events\" on mobile. The contact figure in the key figures row carries over day, document type and shift and opens the list without tally entries."
 
-msgid "Knopf ‚Verlassen‘ anzeigen"
-msgstr "Show the ‘Leave’ button"
-
-msgid "Die Tastenkürzel zum schnellen Verlassen bleiben verfügbar."
-msgstr "The quick exit keyboard shortcuts still work."
+msgid "Suche öffnen"
+msgstr "Open search"
 
 msgid "Kalender öffnen"
 msgstr "Open calendar"
@@ -16500,33 +16481,6 @@ msgstr "Personal note retention (days)"
 msgid "Nach wie vielen Tagen ohne Änderung private Notizen endgültig gelöscht werden."
 msgstr "Number of days without a change before personal notes are permanently deleted."
 
-msgid "Aktivitäten durchsuchen"
-msgstr "Search activities"
-
-msgid "Zur Aktivitätenliste"
-msgstr "Open activity list"
-
-msgid "Objekttyp"
-msgstr "Object type"
-
-msgid "Alle Objekttypen"
-msgstr "All object types"
-
-msgid "Das Bis-Datum liegt vor dem Von-Datum."
-msgstr "The end date is before the start date."
-
-msgid "Keine passenden Aktivitäten gefunden."
-msgstr "No matching activities found."
-
-msgid "Es gibt noch keine Aktivitäten."
-msgstr "There are no activities yet."
-
-#, python-format
-msgid "%(count)s Aktivität gefunden."
-msgid_plural "%(count)s Aktivitäten gefunden."
-msgstr[0] "%(count)s activity found."
-msgstr[1] "%(count)s activities found."
-
 msgid "Artikel verwenden die Sensibilitätsstufe Normal."
 msgstr "Articles use the normal sensitivity level."
 
@@ -16579,70 +16533,3 @@ msgstr "The published version becomes visible to the team again."
 #: src/core/services/list_bulk_actions.py:179
 msgid "Der Artikel steht wieder als Entwurf in der Redaktion bereit."
 msgstr "The article becomes available to editors again as a draft."
-
-msgid "Art"
-msgstr "Type"
-
-msgid "Beim Speichern entfallen Vorbelegungen, die für diesen Typ nicht mehr zulässig sind."
-msgstr "Saving removes defaults that are no longer allowed for this type."
-
-msgid "Bereich"
-msgstr "Area"
-
-msgid "Die Schnellvorlage wurde gespeichert."
-msgstr "Quick template saved."
-
-msgid "Die neue Vorlage öffnet sich in einem weiteren Tab. Ihre Eingaben bleiben hier erhalten."
-msgstr "The new template opens in another tab. Your entries stay here."
-
-msgid "Diese Schnellvorlage ist nicht mehr verfügbar. Sie können das Formular selbst ausfüllen."
-msgstr "This quick template is no longer available. You can fill in the form directly."
-
-msgid "Eine vorbelegte Angabe ist für diesen Dokumentationstyp nicht verfügbar."
-msgstr "A prefilled value is unavailable for this document type."
-
-#, python-format
-msgid "Episodenvorlage „%(name)s“"
-msgstr "Episode template “%(name)s”"
-
-msgid "Es gibt noch keine Schnellvorlagen."
-msgstr "There are no quick templates yet."
-
-msgid "Fall auswählen"
-msgstr "Choose a case"
-
-msgid "Fall oder Person suchen"
-msgstr "Search for a case or person"
-
-msgid "Für diesen Typ gibt es noch keine Schnellvorlagen."
-msgstr "There are no quick templates for this type yet."
-
-msgid "Keine passenden offenen Fälle gefunden."
-msgstr "No matching open cases found."
-
-msgid "Neue Schnellvorlage"
-msgstr "New quick template"
-
-msgid "Schnellvorlage bearbeiten"
-msgstr "Edit quick template"
-
-msgid "Schnellvorlagen"
-msgstr "Quick templates"
-
-msgid "Schnellvorlagen dieses Typs"
-msgstr "Quick templates for this type"
-
-msgid "Vorbelegte Werte"
-msgstr "Prefilled values"
-
-msgid "Vorbelegungen sind für unverschlüsselte Angaben der Stufe Normal möglich. Dateien sind ausgenommen."
-msgstr "Defaults are available for unencrypted fields with normal sensitivity, excluding files."
-
-msgid "Vorlagen öffnen sich in einem weiteren Tab."
-msgstr "Templates open in another tab."
-
-msgid "— Ohne Vorbelegung —"
-msgstr "— No default —"
-
-msgid "Die ID öffnet den Eintrag und bleibt in jeder Ansicht sichtbar."
-msgstr "The ID opens the record and remains visible in every view."
