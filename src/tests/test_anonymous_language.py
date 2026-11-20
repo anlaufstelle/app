@@ -149,7 +149,7 @@ def test_server_error_without_request_context_uses_active_language():
     ],
 )
 def test_maintenance_ignores_previous_request_language(query, cookie, expected):
-    request = RequestFactory().get("/clients/" + query)
+    request = RequestFactory().get("/login/" + query)
     request.COOKIES[settings.LANGUAGE_COOKIE_NAME] = cookie
     with (
         override_settings(MAINTENANCE_FLAG_FILE="unused"),

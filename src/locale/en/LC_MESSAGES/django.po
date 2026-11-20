@@ -2,8 +2,7 @@
 msgid ""
 msgstr ""
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-21 03:22+0100\n"
-"POT-Creation-Date: 2026-11-21 02:03+0100\n"
+"POT-Creation-Date: 2026-11-19 20:45+0100\n"
 "Language: en\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
@@ -2251,29 +2250,9 @@ msgstr "inactive"
 msgid "Vollständiger Name"
 msgstr "Full name"
 
-#: src/core/models/settings.py:73
-msgid "Standard-Dokumentationstyp für Kontakte und Ereignisse"
-msgstr "Default document type for contacts and events"
-
-#: src/core/models/settings.py:82
-msgid "Standard-Dokumentationstyp für Personen"
-msgstr "Default document type for people"
-
-#: src/core/models/settings.py:91
-msgid "Standard-Dokumentationstyp für Fälle"
-msgstr "Default document type for cases"
-
-#: src/core/models/settings.py:100
-msgid "Standard-Dokumentationstyp für Episoden"
-msgstr "Default document type for episodes"
-
-#: src/core/models/settings.py:109
-msgid "Standard-Dokumentationstyp für Aufgaben"
-msgstr "Default document type for tasks"
-
-#: src/core/models/settings.py:418
-msgid "Wählen Sie einen Dokumentationstyp aus dieser Einrichtung."
-msgstr "Select a document type from this facility."
+#: src/core/models/settings.py:48
+msgid "Standard-Dokumentationstyp"
+msgstr "Default document type"
 
 #: src/core/models/settings.py:57
 msgid "Session-Timeout (Minuten)"
@@ -6893,6 +6872,10 @@ msgstr "Edit document type"
 msgid "Neuer Dokumentationstyp"
 msgstr "New document type"
 
+#: src/templates/core/config/document_types/form.html:60
+msgid "Der Systemtyp und der Entitätstyp sind nach dem Anlegen unveränderbar."
+msgstr "The system type and the entity type cannot be changed after creation."
+
 #: src/templates/core/config/document_types/form.html:66
 #: src/templates/core/config/document_types/partials/group_form.html:45
 #: src/templates/core/config/field_templates/form.html:45
@@ -8250,6 +8233,10 @@ msgstr "New import"
 #: src/templates/core/import/list.html:23
 msgid "Angelegt"
 msgstr "Created"
+
+#: src/templates/core/import/list.html:40
+msgid "Anzeigen"
+msgstr "View"
 
 #: src/templates/core/import/list.html:45
 msgid "Noch kein Import angelegt."
@@ -10897,7 +10884,7 @@ msgid "Einstellungen öffnen"
 msgstr "Open settings"
 
 msgid "Kein Standard-Dokumentationstyp"
-msgstr "No default document type"
+msgstr "No default documentation type"
 
 msgid "Sicherheit"
 msgstr "Security"
@@ -11459,15 +11446,6 @@ msgstr "The timeline shows documented contacts in chronological order."
 
 msgid "Die Arbeitszentrale bündelt die wichtigsten offenen Punkte für die Leitung."
 msgstr "The work center brings together the most important open items for management."
-
-msgid "Die Startseite bündelt die Arbeitsbausteine Ihrer Rolle auf einer Seite."
-msgstr "The home page brings together the work widgets of your role on one page."
-
-msgid "Über „Startseite anpassen“ blenden Sie Bausteine ein oder aus und ändern ihre Reihenfolge; die Auswahl gilt nur für Ihr Konto."
-msgstr "Use “Customize dashboard” to show or hide widgets and change their order; the selection applies to your account only."
-
-msgid "Die Bausteine sind Einstiege in die jeweilige Seite und zeigen nur, was Ihre Rolle dort sieht."
-msgstr "Each widget is an entry point to its page and shows only what your role sees there."
 
 msgid "Die Dateiübersicht führt Anhänge aus Kontakten, Personenakten und Fällen zusammen."
 msgstr "The file overview brings together attachments from contacts, person records, and cases."
@@ -12388,6 +12366,99 @@ msgstr "Changeable:"
 #: src/templates/components/_field_deep_help.html:21
 msgid "Beispiel:"
 msgstr "Example:"
+
+#: src/templates/core/config/document_types/form.html:58
+#: src/templates/core/config/document_types/form.html:68
+msgid "Nach dem Anlegen unveränderbar. Falsch gewählt? Den Typ deaktivieren und einen neuen anlegen."
+msgstr "Cannot be changed after creation. Chosen wrongly? Deactivate the type and create a new one."
+
+#: src/templates/core/config/document_types/form.html:59
+msgid "Ein Typ „Beratungsgespräch“ hält Kontakte fest und ist ein Ereignis-Typ. Ein Typ „Zusatzangaben zur Wohnsituation“ ergänzt die Personenakte und ist ein Person-Typ."
+msgstr "A type \"Counseling conversation\" records contacts and is an event type. A type \"Additional details on housing situation\" supplements the person file and is a person type."
+
+#: src/templates/core/config/document_types/form.html:61
+msgid "Legt fest, welche Rollen die Inhalte sehen dürfen. Verschlüsselt wird je Feldvorlage, nicht über diese Stufe."
+msgstr "Defines which roles may see the content. Encryption is set per field template, not through this level."
+
+#: src/templates/core/config/document_types/form.html:62
+msgid "Normal sehen alle Rollen einschließlich Assistenz, Erhöht Fachkraft, Leitung und Anwendungsbetreuung, Hoch nur Leitung und Anwendungsbetreuung. Zusätzlich hat jede Feldvorlage eine eigene Stufe; für ein einzelnes Feld gilt die höhere der beiden Stufen. Diese Stufe steuert nur die Sichtbarkeit: Ob ein Feld verschlüsselt gespeichert wird, legt die Feldvorlage fest (Option „Verschlüsselt“; bei Stufe „Hoch“ an der Feldvorlage ist sie Pflicht)."
+msgstr "Normal is visible to all roles including assistants, Elevated to staff, leads and application administrators, High only to leads and application administrators. In addition, each field template has its own level; for a single field the higher of the two levels applies. This level only controls visibility: whether a field is stored encrypted is determined by the field template (option \"Encrypted\"; it is mandatory when the field template has level \"High\")."
+
+#: src/templates/core/config/document_types/form.html:63
+msgid "Jederzeit änderbar. Die Sichtbarkeit folgt der jeweils aktuellen Stufe."
+msgstr "Can be changed at any time. Visibility follows the current level."
+
+#: src/templates/core/config/document_types/form.html:64
+msgid "Allgemeine Kontakte: Normal. Beratungs- und Gesundheitsgespräche: Erhöht. Krisengespräche: Hoch."
+msgstr "General contacts: Normal. Counseling and health conversations: Elevated. Crisis conversations: High."
+
+#: src/templates/core/config/document_types/form.html:66
+msgid "Steuert besondere App-Funktionen wie Hausverbot oder Krisen-Hervorhebung. Nach dem Anlegen nicht mehr änderbar."
+msgstr "Controls special app functions such as ban or crisis highlighting. Can no longer be changed after creation."
+
+#: src/templates/core/config/document_types/form.html:67
+msgid "Hausverbot zeigt das Banner an der Person, den Filter im Zeitstrom und die Hervorhebung in der Übergabe. Krisengespräch hebt Einträge in der Übergabe hervor. Die meisten Typen brauchen keinen Systemtyp; für die Zuordnung zu einem Bericht ist der Berichtsschlüssel zuständig."
+msgstr "Ban shows the banner on the person, the filter in the timeline and the highlight in the handover. Crisis conversation highlights entries in the handover. Most types need no system type; the report key is responsible for assignment to a report."
+
+#: src/templates/core/config/document_types/form.html:69
+msgid "Ein Typ „Hausverbot“ bekommt den Systemtyp Hausverbot, damit das Banner erscheint. Ein Typ „Beratungsgespräch“ bleibt ohne Systemtyp."
+msgstr "A type \"Ban\" gets the system type Ban so that the banner appears. A type \"Counseling conversation\" stays without a system type."
+
+#: src/templates/core/config/document_types/form.html:71
+msgid "Ordnet diesen Typ Berichten zu. Leer bedeutet: noch nicht zugeordnet."
+msgstr "Assigns this type to reports. Empty means: not yet assigned."
+
+#: src/templates/core/config/document_types/form.html:72
+msgid "Der Schlüssel bestimmt die Zeile im Bericht. Leer heißt: noch keine Aussage — der Typ wird in Berichten als Lücke gemeldet. „Gehört ausdrücklich in keinen Bericht“ ist eine bewusste Entscheidung und keine Lücke. Die Übersicht in der Statistik zählt unabhängig vom Schlüssel."
+msgstr "The key determines the row in the report. Empty means: no statement yet — the type is reported as a gap in reports. \"Explicitly belongs in no report\" is a deliberate decision, not a gap. The overview in the statistics counts independently of the key."
+
+#: src/templates/core/config/document_types/form.html:73
+msgid "Ein leerer Schlüssel kann jederzeit nachgetragen werden. Ein gesetzter Schlüssel ist danach unveränderbar."
+msgstr "An empty key can be added at any time. A key that has been set cannot be changed afterwards."
+
+#: src/templates/core/config/document_types/form.html:74
+msgid "Ein Typ „Schuldnerberatung“ mit dem Schlüssel „Beratungsgespräch“ landet in derselben Berichtszeile wie jeder andere Typ mit diesem Schlüssel."
+msgstr "A type \"Debt counseling\" with the key \"Counseling conversation\" ends up in the same report row as any other type with this key."
+
+#: src/templates/core/config/document_types/form.html:83
+msgid "Legt fest, ob dieser Typ anonym nutzbar ist oder eine gespeicherte Person braucht."
+msgstr "Defines whether this type can be used anonymously or needs a stored person."
+
+#: src/templates/core/config/document_types/form.html:84
+msgid "Die Stufe gilt bei der Anlage eines Ereignisses. Leer: auch anonyme Kontakte ohne zugeordnete Person sind möglich. „Nur Pseudonym“: Es muss eine Person zugeordnet sein. „Mit Zusatzangaben“: Die Person muss mindestens die Kontaktstufe „Mit Zusatzangaben“ haben; geprüft wird die Kontaktstufe, nicht der Inhalt der Personenakte. Ein Typ mit Mindest-Kontaktstufe erscheint nicht in der Strichliste."
+msgstr "The level applies when an event is created. Empty: anonymous contacts without an assigned person are possible too. \"Pseudonym only\": a person must be assigned. \"With additional details\": the person must have at least the contact stage \"With additional details\"; the contact stage is checked, not the content of the person file. A type with a minimum contact stage does not appear in the tally sheet."
+
+#: src/templates/core/config/document_types/form.html:85
+msgid "Jederzeit änderbar. Bereits erfasste Ereignisse bleiben unverändert."
+msgstr "Can be changed at any time. Events already recorded remain unchanged."
+
+#: src/templates/core/config/document_types/form.html:86
+msgid "Beratungsgespräche verlangen „Mit Zusatzangaben“: Für eine Person, von der nur das Pseudonym bekannt ist, wird zuerst die Kontaktstufe angehoben."
+msgstr "Counseling conversations require \"With additional details\": for a person of whom only the pseudonym is known, the contact stage is raised first."
+
+#: src/templates/core/config/document_types/form.html:88
+msgid "Ereignisse dieses Typs werden nach dieser Zahl von Tagen gelöscht. Leer: nur die Frist der Kontaktstufe gilt."
+msgstr "Events of this type are deleted after this number of days. Empty: only the contact stage's period applies."
+
+#: src/templates/core/config/document_types/form.html:89
+msgid "Der tägliche Aufbewahrungslauf löscht Ereignisse dieses Typs nach Ablauf der Frist. Es gilt die zuerst ablaufende Frist: eine längere Typ-Frist verlängert die Frist der Kontaktstufe nicht. Eine Aufbewahrungssperre (Legal Hold) nimmt Ereignisse aus."
+msgstr "The daily retention run deletes events of this type once the period has expired. The period that expires first applies: a longer type period does not extend the contact stage's period. A legal hold excludes events."
+
+#: src/templates/core/config/document_types/form.html:90
+msgid "Jederzeit änderbar. Die neue Frist gilt ab dem nächsten Aufbewahrungslauf auch für bereits erfasste Ereignisse; eine Verkürzung kann daher Ereignisse löschen."
+msgstr "Can be changed at any time. The new period applies from the next retention run, including events already recorded; shortening it can therefore delete events."
+
+#: src/templates/core/config/document_types/form.html:91
+msgid "90 Tage für einen Typ „Kurzkontakt“: Ereignisse dieses Typs werden etwa drei Monate nach dem Kontakt gelöscht, auch wenn die Frist der Kontaktstufe länger wäre."
+msgstr "90 days for a type \"Short contact\": events of this type are deleted about three months after the contact, even if the contact stage's period would be longer."
+
+#: src/templates/core/config/document_types/form.html:98
+msgid "Macht diesen Ereignistyp für die schnelle anonyme Zählung verfügbar, wenn er die Voraussetzungen erfüllt."
+msgstr "Makes this event type available for quick anonymous counting if it meets the requirements."
+
+#: src/templates/core/config/document_types/form.html:100
+msgid "Jederzeit änderbar. Die Freigabe hebt keine Sichtbarkeitsregeln auf: Ein Typ erscheint nur für Rollen, die ihn und alle seine Pflichtfelder sehen dürfen."
+msgstr "Can be changed at any time. Enabling does not override visibility rules: a type only appears for roles that may see it and all of its required fields."
 
 #: src/core/services/compliance/vvt.py:165
 msgid "Ereignisse folgen den Fristen der Kontaktstufe ihrer Person (siehe Verarbeitung „Personen-Stammdaten“); eine Frist am Dokumentationstyp gilt zusätzlich, es gilt die zuerst ablaufende. Die Löschung setzt das Ereignis auf gelöscht: Zusatzfelder und Suchtext werden sofort geleert, Dateianhänge gelöscht; die Werte früherer Fassungen redigiert regulär der nächste Aufbewahrungslauf. Bei nicht gelöschten Ereignissen redigiert er die Werte früherer Fassungen nach 24 Monaten (einstellbar, 0 schaltet die Frist ab); die jüngste Fassung behält ihre Werte, außer bei Ereignissen einer anonymisierten Person: dort redigiert er alle Fassungen unabhängig von der Frist. Die Fassung selbst (wer, wann, welche Felder) bleibt, bis er sie 24 Monate nach der Redaktion löscht (einstellbar, 0 schaltet die Frist ab). Fälle haben keine eigene Frist, Episoden und Wirkungsziele folgen ihrem Fall. Daten unter einer Aufbewahrungssperre (Legal Hold) sind ausgenommen. Übergabenotizen löscht der Aufbewahrungslauf standardmäßig 90 Tage nach ihrer letzten Änderung endgültig (einstellbar); für sie gibt es keinen Legal Hold."
@@ -13530,6 +13601,10 @@ msgstr "Review downgrade request"
 #: src/templates/core/clients/stage_downgrade_review.html:10
 msgid "Die Freigabe ändert die Kontaktstufe auf „Nur Pseudonym“. Dadurch gelten kürzere Aufbewahrungsfristen für vorhandene Ereignisse."
 msgstr "Approval changes the contact stage to \"Pseudonym only\". Shorter retention periods therefore apply to existing events."
+
+#: src/templates/core/config/document_types/form.html:82
+msgid "Mögliche Berichte nach vollständiger Zuordnung"
+msgstr "Possible reports after complete assignment"
 
 #: src/templates/core/config/document_types/form.html:85
 msgid "Fehlende Zuordnungen"
@@ -15080,8 +15155,8 @@ msgid "D, j. M"
 msgstr "D, M j"
 
 #: src/core/views/help.py:84
-msgid "Zeilen lassen sich für rollenberechtigte Feldwerte aufklappen; die ID über der Zeile öffnet die Detailansicht. Die Liste bietet keinen Export und keine Massenaktionen."
-msgstr "Expand rows to see field values permitted for your role; the ID above the row opens the detail view. The list offers no export or bulk actions."
+msgid "Zeilen lassen sich für rollenberechtigte Feldwerte aufklappen; „Zum Eintrag“ öffnet die Detailansicht. Die Liste bietet keinen Export und keine Massenaktionen."
+msgstr "Expand rows to see field values permitted for your role; \"Go to entry\" opens the detail view. The list offers no export or bulk actions."
 
 #: src/core/packages/loader.py:923
 #, python-format
@@ -15105,6 +15180,10 @@ msgid ""
 msgstr ""
 "This documentation type already has events without a person and therefore "
 "cannot become a ban."
+
+#: src/templates/core/config/document_types/form.html:95
+msgid "Bei Systemtyp Hausverbot Pflicht."
+msgstr "Required for the system type Hausverbot (entry ban)."
 
 #: src/core/forms/list_bulk.py:11
 #: src/templates/components/_list_bulk_toolbar.html:12
@@ -15444,6 +15523,11 @@ msgstr "This filter has changed. Load the current version before saving again."
 #, python-format
 msgid "Felder von „%(name)s“"
 msgstr "Fields for “%(name)s”"
+
+#: src/templates/components/_field_filter_chips.html:4
+#, python-format
+msgid "Filter entfernen: %(label)s"
+msgstr "Remove filter: %(label)s"
 
 #: src/templates/components/_list_bulk_checkbox.html:4
 #, python-format
@@ -16067,11 +16151,8 @@ msgstr "Without a visible matching contact"
 msgid "„Ereignisse“ steht direkt unter „Zeitstrom“ in der Seitenleiste, mobil unter „Mehr → Ereignisse“. Die Kontaktzahl in der Kennzahlenzeile übernimmt Tag, Dokumentationstyp und Schicht und öffnet die Liste ohne Strichlisten-Einträge."
 msgstr "\"Events\" is directly below \"Timeline\" in the sidebar, or \"More → Events\" on mobile. The contact figure in the key figures row carries over day, document type and shift and opens the list without tally entries."
 
-msgid "Knopf ‚Verlassen‘ anzeigen"
-msgstr "Show the ‘Leave’ button"
-
-msgid "Die Tastenkürzel zum schnellen Verlassen bleiben verfügbar. Auf Geräten ohne Tastatur gibt es dann keinen Schnellausstieg mehr."
-msgstr "The quick exit keyboard shortcuts still work. On devices without a keyboard, there is then no quick exit."
+msgid "Suche öffnen"
+msgstr "Open search"
 
 msgid "Kalender öffnen"
 msgstr "Open calendar"
@@ -16234,10 +16315,6 @@ msgstr "Create article"
 msgid "Veröffentlichte Fassung"
 msgstr "Published version"
 
-#: src/templates/core/list_columns/edit.html
-msgid "Artikel verlinken"
-msgstr "Link to article"
-
 #: src/templates/core/knowledge/edit.html:19
 #: src/templates/core/knowledge/history.html:4
 #: src/templates/core/knowledge/history.html:9
@@ -16346,8 +16423,14 @@ msgstr "%(label)s · Count a contact for %(name)s"
 msgid "Die Pflichtfelder dieses Dokumentationstyps können hier nicht erfasst werden."
 msgstr "The required fields for this document type cannot be entered here."
 
+msgid "Die Strichliste bietet aktive, freigegebene Ereignistypen ohne Mindest-Kontaktstufe an, wenn die Rolle den Typ und alle Pflichtfelder sehen darf. Sie erfasst Zahlen, Einfachauswahl und Ja/Nein als Pflichtfelder ohne Bedingung. Ein Pflichtfeld anderen Typs oder eine Einfachauswahl ohne aktive Optionen schließt den Typ aus. Ohne Pflichtfelder zählt +1 direkt. Bei genau einem Ja/Nein-Pflichtfeld oder einer Einfachauswahl mit bis zu drei aktiven Optionen zählt ein Tipp auf den Wert. Längere Auswahllisten und mehrere Pflichtangaben erfasst das Kurzformular."
+msgstr "The tally offers active, enabled event types without a minimum contact stage when the user's role can see the type and all required fields. It captures unconditional required numbers, single choices, and yes/no answers. A required field of another type or a single choice without active options makes the event type ineligible. With no required fields, +1 counts immediately. For a single required yes/no field or a single choice with up to three active options, tapping a value counts the contact. The short form captures longer lists and multiple required details."
+
 msgid "Ein Auswahl-Pflichtfeld hat keine aktiven Optionen."
 msgstr "A required choice field has no active options."
+
+msgid "Ein Tipp auf „Telefon“ zählt einen anonymen Kurzkontakt und speichert den gewählten Kontaktweg."
+msgstr "Tapping “Phone” counts an anonymous brief contact and records the selected contact channel."
 
 msgid "Nicht unterstütztes Pflichtfeld: Die Strichliste unterstützt Zahlen, Einfachauswahl und Ja/Nein."
 msgstr "Unsupported required field: the tally supports numbers, single choices and yes/no answers."
@@ -16398,44 +16481,11 @@ msgstr "Personal note retention (days)"
 msgid "Nach wie vielen Tagen ohne Änderung private Notizen endgültig gelöscht werden."
 msgstr "Number of days without a change before personal notes are permanently deleted."
 
-msgid "Aktivitäten durchsuchen"
-msgstr "Search activities"
-
-msgid "Zur Aktivitätenliste"
-msgstr "Open activity list"
-
-msgid "Objekttyp"
-msgstr "Object type"
-
-msgid "Alle Objekttypen"
-msgstr "All object types"
-
-msgid "Das Bis-Datum liegt vor dem Von-Datum."
-msgstr "The end date is before the start date."
-
-msgid "Keine passenden Aktivitäten gefunden."
-msgstr "No matching activities found."
-
-msgid "Es gibt noch keine Aktivitäten."
-msgstr "There are no activities yet."
-
-#, python-format
-msgid "%(count)s Aktivität gefunden."
-msgid_plural "%(count)s Aktivitäten gefunden."
-msgstr[0] "%(count)s activity found."
-msgstr[1] "%(count)s activities found."
-
 msgid "Artikel verwenden die Sensibilitätsstufe Normal."
 msgstr "Articles use the normal sensitivity level."
 
 msgid "Artikeltypen müssen aktiv sein."
 msgstr "Article types must be active."
-
-msgid "Artikeltypen sind immer aktiv und für alle Rollen sichtbar."
-msgstr "Article types are always active and visible to every role."
-
-msgid "Nach dem Anlegen unveränderbar. Falsch gewählt? Den Typ deaktivieren und einen neuen anlegen. Ein Wissensartikel-Typ lässt sich dagegen weder deaktivieren noch löschen; er bleibt als Auswahl für neue Artikel bestehen."
-msgstr "Cannot be changed after creation. Chosen wrongly? Deactivate the type and create a new one. A knowledge article type, however, can be neither deactivated nor deleted; it remains available for new articles."
 
 msgid "Für Artikel können Sie normale, unverschlüsselte Felder ohne Dateiupload zuordnen."
 msgstr "Assign unencrypted fields with normal sensitivity and no file uploads to articles."
@@ -16461,8 +16511,8 @@ msgstr "Load additional fields"
 msgid "Feld zuordnen"
 msgstr "Assign field"
 
-msgid "Legt fest, wofür der Typ gilt: Ereignis, Person, Fall, Episode, Aufgabe oder Wissensartikel. Nach dem Anlegen nicht änderbar."
-msgstr "Specifies what the type applies to: event, person, case, episode, task or knowledge article. Cannot be changed after creation."
+msgid "Legt den Träger des Typs fest. Nach dem Anlegen bleibt diese Wahl fest."
+msgstr "Sets the record type. You cannot change it after creation."
 
 #: src/core/services/list_bulk_actions.py:70
 msgid "Ausgewählte Artikel archivieren"
@@ -16484,605 +16534,146 @@ msgstr "The published version becomes visible to the team again."
 msgid "Der Artikel steht wieder als Entwurf in der Redaktion bereit."
 msgstr "The article becomes available to editors again as a draft."
 
-msgid "Art"
-msgstr "Type"
-
-msgid "Beim Speichern entfallen Vorbelegungen, die für diesen Typ nicht mehr zulässig sind."
-msgstr "Saving removes defaults that are no longer allowed for this type."
-
-msgid "Bereich"
-msgstr "Area"
-
-msgid "Die Schnellvorlage wurde gespeichert."
-msgstr "Quick template saved."
-
-msgid "Die neue Vorlage öffnet sich in einem weiteren Tab. Ihre Eingaben bleiben hier erhalten."
-msgstr "The new template opens in another tab. Your entries stay here."
-
-msgid "Diese Schnellvorlage ist nicht mehr verfügbar. Sie können das Formular selbst ausfüllen."
-msgstr "This quick template is no longer available. You can fill in the form directly."
-
-msgid "Eine vorbelegte Angabe ist für diesen Dokumentationstyp nicht verfügbar."
-msgstr "A prefilled value is unavailable for this document type."
-
-#, python-format
-msgid "Episodenvorlage „%(name)s“"
-msgstr "Episode template “%(name)s”"
-
-msgid "Es gibt noch keine Schnellvorlagen."
-msgstr "There are no quick templates yet."
-
-msgid "Fall auswählen"
-msgstr "Choose a case"
-
-msgid "Fall oder Person suchen"
-msgstr "Search for a case or person"
-
-msgid "Für diesen Typ gibt es noch keine Schnellvorlagen."
-msgstr "There are no quick templates for this type yet."
-
-msgid "Keine passenden offenen Fälle gefunden."
-msgstr "No matching open cases found."
-
-msgid "Neue Schnellvorlage"
-msgstr "New quick template"
-
-msgid "Schnellvorlage bearbeiten"
-msgstr "Edit quick template"
-
-msgid "Schnellvorlagen"
-msgstr "Quick templates"
-
-msgid "Schnellvorlagen dieses Typs"
-msgstr "Quick templates for this type"
-
-msgid "Vorbelegte Werte"
-msgstr "Prefilled values"
-
-msgid "Vorbelegungen sind für unverschlüsselte Angaben der Stufe Normal möglich. Dateien sind ausgenommen."
-msgstr "Defaults are available for unencrypted fields with normal sensitivity, excluding files."
-
-msgid "Vorlagen öffnen sich in einem weiteren Tab."
-msgstr "Templates open in another tab."
-
-msgid "— Ohne Vorbelegung —"
-msgstr "— No default —"
-
-msgid "Die ID öffnet den Eintrag und bleibt in jeder Ansicht sichtbar."
-msgstr "The ID opens the record and remains visible in every view."
-
-msgid "Angeheftete Filter"
-msgstr "Pinned filters"
-
-msgid "Anheftung lösen"
-msgstr "Unpin filter"
-
-msgid "Filter anheften"
-msgstr "Pin filter"
-
-msgid "Filter angeheftet."
-msgstr "Filter pinned."
-
-msgid "Anheftung gelöst."
-msgstr "Filter unpinned."
-
-msgid "Nur gültige Filter mit Bedingungen können angeheftet werden."
-msgstr "Only valid filters with conditions can be pinned."
-
-#: src/templates/core/zeitstrom/partials/kpi_slot.html:48
-msgid "davon überfällig"
-msgstr "of which overdue"
-
-#: src/templates/core/dashboard/operational.html:32
-msgid "Für dieses Zeitfenster sind keine Strichlistenaktionen verfügbar."
-msgstr "No tally actions are available for this time window."
-
-#: src/templates/core/dashboard/operational.html:57
-msgid "Schichtnotiz vorhanden"
-msgstr "Shift note available"
-
-#: src/templates/core/dashboard/operational.html:57
-msgid "Keine Schichtnotiz"
-msgstr "No shift note"
-
-#: src/templates/core/dashboard/operational.html:59
-msgid "Übergabe öffnen"
-msgstr "Open handover"
-
-#: src/core/services/dashboard/layout.py:29
-msgid "Team-Aufgaben"
-msgstr "Team tasks"
-
-#: src/templates/core/dashboard/partials/edit_link.html:3
-msgid "Startseite anpassen"
-msgstr "Customize dashboard"
-
-#: src/templates/core/dashboard/partials/empty_layout.html:2
-msgid "Keine Bausteine eingeblendet."
-msgstr "No widgets are visible."
-
-#: src/templates/core/dashboard/edit.html:18
-msgid "Bausteine"
-msgstr "Widgets"
-
-#: src/templates/core/dashboard/edit.html:46
-msgid "Rollenstandard wiederherstellen"
-msgstr "Restore role defaults"
-
-#: src/core/views/dashboard_layout.py:51
-msgid "Rollenstandard wiederhergestellt."
-msgstr "Role defaults restored."
-
-#: src/core/views/dashboard_layout.py:51
-msgid "Startseite gespeichert."
-msgstr "Dashboard saved."
-
-#: src/core/views/dashboard_layout.py:58
-msgid "Die Startseite wurde geändert. Prüfen Sie die aktuelle Anordnung."
-msgstr "The dashboard has changed. Review the current layout."
-
-#: src/core/services/dashboard/layout.py:102
-msgid "Ungültige Auswahl für die Startseite."
-msgstr "Invalid dashboard selection."
-
-#: src/templates/core/dashboard/partials/administration.html:14
-msgid "Verwaltung öffnen"
-msgstr "Open administration"
-
-#: src/templates/core/dashboard/partials/quick_templates.html:4
-msgid "Schnellvorlagen Kontakte"
-msgstr "Contact quick templates"
-
-#: src/templates/core/dashboard/partials/quick_templates.html:19
-msgid "Keine Schnellvorlagen verfügbar."
-msgstr "No quick templates available."
-
-msgid "Meine Wiedervorlagen"
-msgstr "My follow-ups"
-
-msgid "Überfällig und in den nächsten 7 Tagen"
-msgstr "Overdue and in the next 7 days"
-
-msgid "Keine anstehenden Wiedervorlagen."
-msgstr "No follow-ups scheduled."
-
-msgid "Kritische Ereignisse"
-msgstr "Critical events"
-
-msgid "Keine kritischen Ereignisse."
-msgstr "No critical events."
-
-msgid "Angeheftet"
-msgstr "Pinned"
-
-msgid "Angeheftete Ansichten"
-msgstr "Pinned views"
-
-msgid "Noch keine Ansichten angeheftet."
-msgstr "No views pinned yet."
-
-msgid "Auf der Startseite anheften"
-msgstr "Pin to dashboard"
-
-msgid "Von der Startseite lösen"
-msgstr "Unpin from dashboard"
-
-msgid "Auf der Startseite angeheftet."
-msgstr "Pinned to dashboard."
-
-msgid "Von der Startseite gelöst."
-msgstr "Unpinned from dashboard."
-
-msgid "Ansichten verwalten"
-msgstr "Manage views"
-
-msgid "Zuletzt bearbeitet"
-msgstr "Recently edited"
-
-msgid "Noch keine Einträge bearbeitet."
-msgstr "No records edited yet."
-
-#: templates/core/dashboard/partials/ban_panel.html:18
-msgid "Keine aktiven Hausverbote"
-msgstr "No active entry bans"
-
-#: templates/core/events/create.html:42
-msgid "Dieser Tab speichert keinen Entwurf zwischen, damit der Entwurf im anderen Tab erhalten bleibt."
-msgstr "This tab does not keep a draft, so the draft in the other tab is preserved."
-
-#: core/views/config/quick_templates.py:134
-#, python-format
-msgid "Die Schnellvorlage „%(name)s“ wurde gelöscht."
-msgstr "The quick template “%(name)s” has been deleted."
-
-#: templates/core/config/quick_templates/confirm_delete.html:4
-msgid "Schnellvorlage löschen"
-msgstr "Delete quick template"
-
-#: templates/core/config/quick_templates/confirm_delete.html:15
-msgid "Bereits dokumentierte Einträge bleiben unverändert. Wenn Sie die Vorlage nur vorübergehend nicht anbieten möchten, deaktivieren Sie sie stattdessen."
-msgstr "Records already documented remain unchanged. To stop offering the template only for a while, deactivate it instead."
-
-#: templates/core/config/quick_templates/list.html:28
-msgid "Vorbelegte Felder"
-msgstr "Prefilled fields"
-
-#: src/templates/components/_list_id.html:5
-#, python-format
-msgid "ID beginnt mit %(short)s"
-msgstr "ID starts with %(short)s"
-
-#: src/templates/core/attachments/partials/attachment_table.html:29
-#, python-format
-msgid "%(owner)s zur Datei %(name)s"
-msgstr "%(owner)s for file %(name)s"
-
-#: src/templates/core/list_columns/edit.html:10
-msgid "Hier blenden Sie für Ihr Konto in dieser Einrichtung ein oder aus, wer die Einträge dieser Liste erstellt hat."
-msgstr "Show or hide, for your account in this facility, who created the entries of this list."
-
-#: src/core/forms/events.py
-msgid "Dieser Zeitpunkt liegt außerhalb der Aufbewahrungsfrist; der Kontakt würde beim nächsten Löschlauf entfernt. Bitte das Datum prüfen."
-msgstr "This date is outside the retention period; the contact would be removed by the next deletion run. Please check the date."
-
-#: src/core/forms/rectification.py
-msgid "Dieser Wert passt nicht zum Feld. Datum als JJJJ-MM-TT, Uhrzeit als HH:MM, Zahl ohne Komma und Ja/Nein als true oder false eingeben."
-msgstr "This value does not fit the field. Enter a date as YYYY-MM-DD, a time as HH:MM, a number without a comma and yes/no as true or false."
-#: src/core/forms/events.py:264
-msgid "Stoppuhr"
-msgstr "Stopwatch"
-
-#: src/core/forms/events.py:265
-msgid "Start"
-msgstr "Start"
-
-#: src/core/forms/events.py:266
-msgid "Pause"
-msgstr "Pause"
-
-#: src/core/forms/events.py:267
-msgid "Fortsetzen"
-msgstr "Resume"
-
-#: src/core/forms/events.py:268
-msgid "Stopp"
-msgstr "Stop"
-
-#: src/core/forms/events.py:270
-#, python-brace-format
-msgid "läuft seit {time}"
-msgstr "running since {time}"
-
-#: src/core/forms/events.py:271
-msgid "pausiert"
-msgstr "paused"
-
-#: src/core/forms/events.py:272
-msgid "Stoppuhr läuft."
-msgstr "Stopwatch running."
-
-#: src/core/forms/events.py:273
-msgid "Stoppuhr pausiert."
-msgstr "Stopwatch paused."
-
-#: src/core/forms/events.py:274
-#, python-brace-format
-msgid "Stoppuhr gestoppt, {minutes} Minuten eingetragen."
-msgstr "Stopwatch stopped, {minutes} minutes entered."
-
-#: src/core/forms/events.py:275
-msgid "Stoppuhr zurückgesetzt."
-msgstr "Stopwatch reset."
-
-#: src/core/models/field_template.py:66
-msgid "Stoppuhr anbieten"
-msgstr "Offer stopwatch"
-
-#: src/core/models/field_template.py:68
-msgid "Nur für Zahlenfelder. Beim Anlegen eines Kontakts misst eine Stoppuhr die Dauer und trägt sie in ganzen Minuten ein."
-msgstr "Number fields only. When a contact is created, a stopwatch measures the duration and enters it in whole minutes."
-
-#: src/core/models/field_template.py:212
-msgid "Die Stoppuhr ist nur für Zahlenfelder zulässig."
-msgstr "The stopwatch is only allowed for number fields."
-
-#: src/core/views/help.py:104
-msgid "Dauer mit der Stoppuhr messen"
-msgstr "Measuring the duration with the stopwatch"
-
-#: src/core/views/help.py:107
-msgid "Hat die Einrichtung am Feld „Dauer“ die Stoppuhr eingeschaltet, stehen beim Anlegen eines Kontakts unter dem Feld „Start“, „Pause“, „Stopp“ und „Zurücksetzen“. „Stopp“ trägt die Dauer in ganzen Minuten ein; die Zahl lässt sich danach ändern."
-msgstr "If the facility has enabled the stopwatch on the “Duration” field, “Start”, “Pause”, “Stop” and “Reset” appear below the field when a contact is created. “Stop” enters the duration in whole minutes; the number can be changed afterwards."
-
-#: src/core/views/help.py:114
-msgid "Speichern stoppt eine laufende Messung und trägt ihre Minuten ein. Eine Zahl, die Sie während der Messung selbst eintippen, bleibt stehen."
-msgstr "Saving stops a running measurement and enters its minutes. A number you type yourself during the measurement is kept."
-
-#: src/core/views/help.py:118
-msgid "Die Messung läuft weiter, wenn Sie die Seite wechseln oder neu laden, das Gerät sperren oder offline sind. „Zurücksetzen“ verwirft sie."
-msgstr "The measurement continues when you change or reload the page, lock the device or are offline. “Reset” discards it."
-
-#: src/core/views/help.py:121
-msgid "Abmelden und „Schnell verlassen“ löschen die Messung."
-msgstr "Signing out and “Quick exit” remove the measurement."
-
-#: src/core/views/help.py:122
-msgid "Beim Bearbeiten eines Kontakts und in der Strichliste gibt es keine Stoppuhr."
-msgstr "There is no stopwatch when editing a contact or in the tally."
-
-#: src/core/views/help.py:329
-msgid "Stoppuhr an Zahlenfeldern"
-msgstr "Stopwatch on number fields"
-
-#: src/core/views/help.py:332
-msgid "„Stoppuhr anbieten“ an einer Feldvorlage vom Typ Zahl zeigt beim Anlegen eines Kontakts eine Stoppuhr am Feld, online und offline. Gespeichert wird weiter nur die Zahl in ganzen Minuten; Berichte und Exporte ändern sich nicht."
-msgstr "“Offer stopwatch” on a field template of type Number shows a stopwatch at the field when a contact is created, online and offline. Only the number in whole minutes is stored, as before; reports and exports do not change."
-
-#: src/core/views/help.py:338
-msgid "Minimalwert, Maximalwert und Vorbelegung des Felds gelten unverändert."
-msgstr "The minimum value, maximum value and default of the field apply unchanged."
-
-#: src/core/views/help.py:339
-msgid "Start und Pausen der Messung liegen nur im Browser des Geräts, nicht auf dem Server."
-msgstr "The start and the pauses of the measurement are kept in the browser of the device only, not on the server."
-#: src/core/services/config/mutations.py:152
-msgid "Aktive Auswahlfelder brauchen mindestens eine aktive Option."
-msgstr "Active choice fields need at least one active option."
-
-#: src/templates/core/config/field_templates/form.html:29
-msgid "Aktuelle Vorgabe ist nicht verfügbar"
-msgstr "Current default is unavailable"
-
-#: src/templates/core/config/field_templates/form.html:26
-msgid "Ausgeblendete Werte können weiterhin über die Suche oder Feldfilter auffindbar sein."
-msgstr "Hidden values can still be found through search or field filters."
-
-#: src/templates/core/config/field_templates/form.html:25
-msgid "Badges erscheinen in eingeblendeten Feldspalten."
-msgstr "Badges appear in visible field columns."
-
-#: src/templates/core/config/field_templates/form.html:71
-msgid "Beim Speichern werden Angaben entfernt, die für den gewählten Feldtyp nicht gelten."
-msgstr "Saving removes settings that do not apply to the selected field type."
-
-#: src/templates/core/config/field_templates/form.html:90
-msgid "Beim Speichern wird der Schutz für die zugeordneten Dokumentationstypen aktualisiert."
-msgstr "Saving updates protection for the assigned documentation types."
-
-#: src/templates/core/config/field_templates/form.html:17
-msgid "Dateien werden immer verschlüsselt."
-msgstr "Files are always encrypted."
-
-#: src/core/forms/config.py:832
-msgid "Der Standardwert für Text muss einzeilig sein."
-msgstr "The default for a text field must be a single line."
-
-#: src/templates/core/config/field_templates/form.html:34
-msgid "Der gewählte Berichtsschlüssel passt nicht zu diesem Feldtyp."
-msgstr "The selected report key does not apply to this field type."
-
-#: src/templates/core/config/field_templates/form.html:27
-msgid "Diese Einstellung gehört zu einem geschützten Kernfeld der Wissensdatenbank."
-msgstr "This setting belongs to a protected core field in the knowledge base."
-
-#: src/core/services/config/mutations.py:179
-msgid "Diese Feldvorlage ist Auslöser einer Feldbedingung. Passen Sie die Bedingung zuerst an."
-msgstr "This field template triggers a field condition. Update the condition first."
-
-#: src/core/forms/config.py:775
-msgid "Dieser Berichtsschlüssel passt nicht zum gewählten Feldtyp."
-msgstr "This report key does not apply to the selected field type."
-
-#: src/core/forms/config.py:777
-msgid "Dieser Feldtyp passt nicht zum festgelegten Berichtsschlüssel."
-msgstr "This field type does not apply to the existing report key."
-
-#: src/templates/core/config/field_templates/form.html:18
-msgid "Felder mit Sensibilität Hoch müssen verschlüsselt sein."
-msgstr "Fields with High sensitivity must be encrypted."
-
-#: src/templates/core/config/field_templates/form.html:24
-msgid "Feldfilter sind erst nach der Aktivierung verfügbar."
-msgstr "Field filters are available once this template is active."
-
-#: src/templates/core/config/field_templates/form.html:23
-msgid "Für diesen Feldtyp gibt es keinen Feldfilter."
-msgstr "Field filters are unavailable for this field type."
-
-#: src/templates/core/config/field_templates/form.html:82
-msgid "Im regulären Erfassungsformular muss eine verpflichtende Ja/Nein-Checkbox angekreuzt werden."
-msgstr "A required Yes/No checkbox must be ticked on the standard entry form."
-
-#: src/templates/core/config/field_templates/form.html:28
-msgid "Keine Vorgabe"
-msgstr "No default"
-
-#: src/templates/core/config/field_templates/form.html:30
-msgid "Legen Sie zuerst eine aktive Option an."
-msgstr "Add an active option first."
-
-#: src/templates/core/config/field_templates/form.html:20
-msgid "Nur Werte mit wirksamer Sensibilität Normal werden durchsucht."
-msgstr "Search includes values with an effective sensitivity of Normal."
-
-#: src/templates/core/config/field_templates/form.html:33
-msgid "Sie können mehrere Optionen auswählen."
-msgstr "You can select multiple options."
-
-#: src/templates/core/config/field_templates/form.html:22
-msgid "Verschlüsselte Werte werden nicht als Feldfilter angeboten."
-msgstr "Field filters are unavailable for encrypted values."
-
-#: src/templates/core/config/field_templates/form.html:19
-msgid "Verschlüsselte Werte werden nicht in der Freitextsuche berücksichtigt."
-msgstr "Full-text search excludes encrypted values."
-
-#: src/templates/core/config/field_templates/form.html:21
-msgid "Wirkt nur bei Dokumentationstypen mit Sensibilität Normal."
-msgstr "Applies to documentation types with Normal sensitivity."
-
-#: src/core/services/config/conditions.py:36
-msgid "Das Quellfeld wurde geändert. Wählen Sie die Bedingung erneut."
-msgstr "The source field changed. Choose its condition again."
-#: src/templates/core/config/document_types/form.html:27
-msgid "Bei der aktuellen Auswahl ist die Erfassung für die folgenden Rollen möglich."
-msgstr "With these settings, the following roles can record tallies."
-
-#: src/templates/core/config/document_types/form.html:28
-msgid "Die Freigabe ist ausgeschaltet."
-msgstr "Tally entry is switched off."
-
-#: src/templates/core/config/document_types/form.html:29
-msgid "Die Freigabe pausiert bei inaktivem Typ."
-msgstr "Tally entry is paused while this type is inactive."
-
-#: src/templates/core/config/document_types/form.html:30
-msgid "Die Mindest-Kontaktstufe verlangt eine Person. Die Freigabe ist derzeit wirkungslos."
-msgstr "The minimum contact stage requires a person. Tally entry is currently unavailable."
-
-#: src/templates/core/config/document_types/form.html:31
-msgid "Hausverbote verlangen immer eine Person. Darum ist die anonyme Strichliste hier gesperrt."
-msgstr "Bans always require a person, so anonymous tally entry is locked."
-
-#: src/templates/core/config/document_types/form.html:32
-msgid "Für die aktuelle Stufe und die Pflichtfelder hat keine Rolle Zugriff."
-msgstr "No role can access the current sensitivity level and required fields."
-
-#: src/templates/core/config/document_types/form.html:37
-msgid "Grundlagen"
-msgstr "Basics"
-
-#: src/templates/core/config/document_types/form.html:38
-msgid "Bestimmt, zu welchen Datensätzen dieser Typ gehört. Nach dem Anlegen ist die Auswahl gesperrt, weil Datensätze fest mit ihrem Entitätstyp verknüpft sind."
-msgstr "Determines which records use this type. After creation, this choice is locked because records are linked to their entity type."
-
-#: src/templates/core/config/document_types/form.html:40
-msgid "Der Name erscheint in der Auswahl und bei zugeordneten Datensätzen. Er muss in dieser Einrichtung eindeutig sein."
-msgstr "The name appears in selection lists and on linked records. It must be unique within this facility."
-
-#: src/templates/core/config/document_types/form.html:46
-msgid "Stabile Paketkennung aus dem ursprünglichen Namen. Beim Umbenennen bleibt sie erhalten."
-msgstr "Stable package identifier derived from the original name. Renaming preserves it."
-
-#: src/templates/core/config/document_types/form.html:49
-msgid "Inaktive Typen entfallen in der regulären Neuanlage und als Standard. Bestehende Datensätze behalten ihren Typ. Historische Werte können weiter in Berichte eingehen."
-msgstr "Inactive types are unavailable in standard creation forms and as defaults. Existing records keep their type. Historical values can still contribute to reports."
-
-#: src/templates/core/config/document_types/form.html:53
-msgid "Dieser Typ ist als Standard hinterlegt. Die Auswahl pausiert bei Deaktivierung."
-msgstr "This type is configured as a default. Deactivation pauses its use as a default."
-
-#: src/templates/core/config/document_types/form.html:59
-msgid "Normal umfasst Assistenz, Erhöht gilt ab Fachkraft, Hoch gilt für Leitung und Anwendungsbetreuung."
-msgstr "Normal includes assistants. Elevated requires staff access or higher. High is available to team leads and application administrators."
-
-#: src/templates/core/config/document_types/form.html:60
-msgid "Für einen Feldwert gilt die höhere Stufe aus Dokumentationstyp und Feldvorlage. Die Vorlage legt fest, ob der Wert verschlüsselt gespeichert wird."
-msgstr "A field value uses the higher sensitivity of its documentation type and field template. The template determines whether the stored value is encrypted."
-
-#: src/templates/core/config/document_types/form.html:61
-msgid "Eine Änderung wirkt auf bestehende Werte und aktualisiert die Suchindizes. Die Freitextsuche kann bei den unterstützten Datensatzarten nur suchbare, unverschlüsselte Felder mit wirksamer Stufe Normal verwenden."
-msgstr "A change applies to existing values and updates search indexes. For supported record types, full-text search uses searchable, unencrypted fields with an effective sensitivity of Normal."
-
-#: src/templates/core/config/document_types/form.html:62
-msgid "Ein normaler Typ mit einer erhöhten Feldvorlage zeigt dieses Feld ab der Rolle Fachkraft."
-msgstr "A Normal type with an Elevated field template shows that field to staff and higher roles."
-
-#: src/templates/core/config/document_types/form.html:65
-msgid "Bei Hoch braucht jede zugeordnete Vorlage eine ausdrücklich gewählte Feldstufe."
-msgstr "High requires an explicit sensitivity on every assigned field template."
-
-#: src/templates/core/config/document_types/form.html:67
-msgid "Diese Feldvorlagen erben noch. Wählen Sie zuerst dort eine Feldstufe."
-msgstr "These field templates still inherit their sensitivity. Choose a level on each template first."
-
-#: src/templates/core/config/document_types/form.html:77
-msgid "Erfassung und Auswertung von Ereignissen"
-msgstr "Event recording and reporting"
-
-#: src/templates/core/config/document_types/form.html:78
-msgid "Diese Einstellungen gelten für Ereignisse. Bei einem anderen Entitätstyp lassen Sie die Einstellungen leer."
-msgstr "These settings apply to events. Leave them blank for other entity types."
-
-#: src/templates/core/config/document_types/form.html:79
-msgid "Hausverbot steuert Banner, Zeitstrom-Filter und Übergabe. Krisengespräch hebt Einträge in der Übergabe hervor. Die Auswahl ist nach dem Anlegen gesperrt, damit bekannte Ereignisse ihr Systemverhalten behalten."
-msgstr "Ban controls the banner, timeline filters, and handover. Crisis conversation highlights handover entries. The choice is locked after creation to preserve how existing events behave."
-
-#: src/templates/core/config/document_types/form.html:81
-msgid "Leer erlaubt anonyme Ereignisse. Nur Pseudonym verlangt eine Person. Mit Zusatzangaben verlangt mindestens diese Kontaktstufe bei der Person."
-msgstr "Leaving this blank allows anonymous events. Pseudonym only requires a linked person. With additional details requires the person to have at least that contact stage."
-
-#: src/templates/core/config/document_types/form.html:84
-msgid "Für ein Hausverbot ist die Mindest-Kontaktstufe Pflicht."
-msgstr "A ban requires a minimum contact stage."
-
-#: src/templates/core/config/document_types/form.html:86
-msgid "Freigabe für die anonyme Schnellerfassung. Typ und aktive Pflichtfelder müssen für die jeweilige Rolle sichtbar sein. Erfasst werden Zahl, Einfachauswahl mit aktiven Optionen sowie Ja/Nein, jeweils ohne Feldbedingung."
-msgstr "Allow anonymous quick entry. The role must be able to see the type and all active required fields. Unconditional number, single-choice fields with active options, and yes/no fields are supported."
-
-#: src/templates/core/config/document_types/form.html:89
-msgid "Eignung für die Strichliste"
-msgstr "Tally eligibility"
-
-#: src/templates/core/config/document_types/form.html:94
-msgid "Es zählen Freigabe, Aktivität, Kontaktstufe, Feldzuordnungen und Rolle."
-msgstr "Eligibility depends on tally settings, activity, contact stage, field assignments, and role."
-
-#: src/templates/core/config/document_types/form.html:98
-msgid "Geeignete Rollen nach Feldschutz"
-msgstr "Eligible roles based on field access"
-
-#: src/templates/core/config/document_types/form.html:103
-msgid "Dieser gespeicherte Schlüssel ist gesperrt, weil er die Berichtszuordnung dauerhaft festlegt."
-msgstr "This saved key is locked because it permanently determines the report assignment."
-
-#: src/templates/core/config/document_types/form.html:105
-msgid "Leer bedeutet „noch nicht zugeordnet“ und kann in Berichten als Lücke erscheinen. Der ausdrückliche Ausschluss ist eine vollständige Zuordnung. Nach dem Speichern eines Schlüssels ist die Auswahl gesperrt."
-msgstr "Blank means unassigned and may appear as a gap in reports. Explicit exclusion is a complete assignment. Saving a key locks the choice."
-
-#: src/templates/core/config/document_types/form.html:109
-msgid "Vorschlag bei Hausverbot: Ausschluss. Bei Krisengespräch: Krisengespräch. Ihre Auswahl hat Vorrang."
-msgstr "Suggested for bans: excluded. Suggested for crisis conversations: crisis conversation. Your choice takes priority."
-
-#: src/templates/core/config/document_types/form.html:112
-msgid "Mögliche Berichte zum ausgewählten Schlüssel"
-msgstr "Possible reports for the selected key"
-
-#: src/templates/core/config/document_types/form.html:123
-msgid "Ein Berichtsschlüssel kann mehrere Berichte speisen. Statistik und Hausverbotsübersicht verwenden eigene Zuordnungsregeln."
-msgstr "A report key can feed several reports. Statistics and the ban overview use their own assignment rules."
-
-#: src/templates/core/config/document_types/form.html:127
-msgid "Berichte zum gespeicherten Stand"
-msgstr "Reports for the saved settings"
-
-#: src/templates/core/config/document_types/form.html:135
-msgid "Leer gilt die Frist der tatsächlichen Kontaktstufe. Eine Angabe in Tagen ab Ereignisdatum kann diese Frist nur verkürzen."
-msgstr "Leaving this blank uses the period for the actual contact stage. A period in days from the event date can only shorten it."
-
-#: src/templates/core/config/document_types/form.html:138
-msgid "Eine Verkürzung kann vorhandene Ereignisse beim nächsten Lauf zur Löschung vormerken oder in den Papierkorb verschieben."
-msgstr "A shorter period can mark existing events for deletion or move them to the trash in the next retention run."
-
-#: src/templates/core/config/document_types/form.html:139
-msgid "Aufbewahrungssperren für Ereignis, Person und Fall sowie erforderliche Löschfreigaben gelten weiter."
-msgstr "Retention holds on the event, person, or case and required deletion approvals still apply."
-
-#: src/templates/core/config/document_types/form.html:144
-msgid "Gespeicherter, unveränderbarer Schlüssel. Die schlüsselgebundenen Berichte werten Ereignisse aus."
-msgstr "Saved, immutable key. Reports that use keys include events."
-
-#: src/templates/core/config/document_types/form.html:151
-msgid "Erscheint in der Typkonfiguration und in Paketen."
-msgstr "Appears in type configuration and packages."
-
-#: src/core/forms/config.py:307
-msgid "— Noch nicht zugeordnet —"
-msgstr "— Unassigned —"
-
-#: src/templates/core/config/document_types/form.html:55
-#, python-format
-msgid "Eine aktive Schnellvorlage verweist auf diesen Typ. Die Zuordnung bleibt bei Deaktivierung erhalten."
-msgid_plural "%(count)s aktive Schnellvorlagen verweisen auf diesen Typ. Die Zuordnungen bleiben bei Deaktivierung erhalten."
-msgstr[0] "One active quick template points to this type. Deactivation preserves the link."
-msgstr[1] "%(count)s active quick templates point to this type. Deactivation preserves the links."
+#: src/core/models/workitem.py:211 src/core/services/deletion.py:258
+msgid "Artikel"
+msgstr "Article"
+
+#: src/core/models/audit.py:83
+msgid "Artikel endgültig gelöscht"
+msgstr "Article permanently deleted"
+
+#: src/core/views/knowledge.py:574
+msgid "Artikel endgültig gelöscht."
+msgstr "Article permanently deleted."
+
+#: src/templates/core/knowledge/delete_confirm.html:9
+msgid "Artikel endgültig löschen"
+msgstr "Permanently delete article"
+
+#: src/core/models/audit.py:81
+msgid "Artikel in Papierkorb"
+msgstr "Article moved to trash"
+
+#: src/core/services/list_bulk_actions.py:201
+msgid "Artikel in den Papierkorb verschieben."
+msgstr "Move the article to trash."
+
+#: src/core/views/knowledge.py:511
+msgid "Artikel in den Papierkorb verschoben."
+msgstr "Article moved to trash."
+
+#: src/templates/core/knowledge/article.html:19
+#: src/templates/core/knowledge/article.html:24
+#: src/templates/core/knowledge/delete_confirm.html:4
+#: src/templates/core/knowledge/edit.html:37
+msgid "Artikel löschen"
+msgstr "Delete article"
+
+#: src/core/models/audit.py:82
+msgid "Artikel wiederhergestellt"
+msgstr "Article restored"
+
+#: src/core/views/knowledge.py:545
+msgid "Artikel wiederhergestellt."
+msgstr "Article restored."
+
+#: src/templates/core/knowledge/delete_confirm.html:9
+msgid "Artikel-Löschantrag"
+msgstr "Article deletion request"
+
+#: src/core/views/knowledge.py:508
+msgid "Artikel-Löschantrag gestellt. Eine zweite berechtigte Person muss entscheiden."
+msgstr "Article deletion requested. Another authorized person must review it."
+
+#: src/templates/core/knowledge/deletion_review.html:4
+#: src/templates/core/knowledge/deletion_review.html:9
+msgid "Artikel-Löschantrag prüfen"
+msgstr "Review article deletion request"
+
+#: src/core/models/settings.py:144
+msgid "Artikel-Löschanträge im Vier-Augen-Prinzip"
+msgstr "Require a second person to approve article deletion"
+
+#: src/core/services/knowledge_deletion.py:126
+msgid "Der Artikel ist nicht mehr verfügbar."
+msgstr "The article is no longer available."
+
+#: src/templates/core/knowledge/delete_confirm.html:23
+msgid "Der Artikel verschwindet aus der Wissensbasis. Die Anwendungsbetreuung kann ihn aus dem Papierkorb wiederherstellen."
+msgstr "The article will disappear from the knowledge base. Facility administrators can restore it from the trash."
+
+#: src/templates/core/knowledge/delete_confirm.html:19
+msgid "Der Artikel, sein Entwurf und alle veröffentlichten Versionen werden unwiderruflich gelöscht."
+msgstr "The article, its draft and all published versions will be permanently deleted."
+
+#: src/core/services/knowledge_deletion.py:147
+msgid "Der Papierkorbeintrag hat sich geändert. Öffnen Sie den Papierkorb erneut."
+msgstr "The trash entry has changed. Open the trash again."
+
+#: src/core/views/knowledge.py:493
+msgid "Die Bestätigung ist abgelaufen oder der Artikel wurde geändert. Prüfen Sie die Aktion erneut."
+msgstr "The confirmation has expired or the article has changed. Review the action again."
+
+#: src/core/views/knowledge.py:567
+msgid "Die Bestätigung ist abgelaufen oder der Papierkorbeintrag wurde geändert."
+msgstr "The confirmation has expired or the trash entry has changed."
+
+#: src/core/models/settings.py:156
+msgid "Die Frist gilt ab dem Verschieben in den Papierkorb. Eine kürzere Frist kann Artikel, die bereits im Papierkorb liegen, beim nächsten Wartungslauf endgültig löschen."
+msgstr "The period starts when the article moves to trash. Shortening it may permanently delete articles already in the trash during the next maintenance run."
+
+#: src/templates/core/knowledge/_deletion_summary.html:5
+msgid "Die Genehmigung verschiebt den Artikel in den Papierkorb."
+msgstr "Approving the request moves the article to trash."
+
+#: src/core/services/knowledge_deletion.py:78
+msgid "Die Löschbedingungen haben sich geändert. Öffnen Sie den Artikel erneut."
+msgstr "The deletion conditions have changed. Open the article again."
+
+#: src/core/services/knowledge_deletion.py:118
+msgid "Dieser Antrag betrifft keinen Artikel."
+msgstr "This request does not concern an article."
+
+#: src/templates/core/knowledge/trash.html:22
+#: src/templates/core/knowledge/trash.html:33
+msgid "Fristablauf"
+msgstr "Retention deadline"
+
+#: src/core/services/knowledge_deletion.py:80
+#: src/templates/core/knowledge/delete_confirm.html:14
+msgid "Für diesen Artikel ist bereits ein Löschantrag offen."
+msgstr "This article already has an open deletion request."
+
+#: src/core/services/knowledge_deletion.py:89
+msgid "Für diesen Löschantrag fehlt eine zweite Person mit Löschbestätigung."
+msgstr "A second person with deletion approval rights is required for this request."
+
+#: src/templates/core/knowledge/trash.html:11
+msgid "Nach Fristablauf löscht der nächste Wartungslauf die Artikel endgültig."
+msgstr "The next maintenance run permanently deletes articles whose retention period has expired."
+
+#: src/templates/core/knowledge/trash.html:4
+#: src/templates/core/knowledge/trash.html:8
+msgid "Papierkorb für Artikel"
+msgstr "Article trash"
+
+#: src/core/models/settings.py:154
+msgid "Papierkorbfrist für Artikel (Tage)"
+msgstr "Article trash retention (days)"
+
+#: src/templates/core/knowledge/delete_confirm.html:21
+msgid "Sobald eine zweite berechtigte Person den Antrag bestätigt, wandert der Artikel in den Papierkorb."
+msgstr "The article moves to trash when another authorized person approves the request."
+
+#: src/templates/core/knowledge/trash.html:19
+#: src/templates/core/knowledge/trash.html:30
+msgid "Vorheriger Status"
+msgstr "Previous status"
+
+#: src/core/models/settings.py:146
+msgid "Wenn aktiviert, bestätigt eine zweite berechtigte Person den Löschantrag. Andernfalls kann die Redaktion Artikel direkt in den Papierkorb verschieben. Offene Anträge müssen weiterhin entschieden oder zurückgezogen werden."
+msgstr "When enabled, another authorized person must approve deletion requests. Otherwise, editors can move articles directly to trash. Open requests still need to be decided or withdrawn."
+
+#: src/core/services/knowledge_deletion.py
+msgid "Für diesen Artikel besteht eine aktive Aufbewahrungssperre."
+msgstr "This article is subject to an active retention hold."

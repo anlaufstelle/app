@@ -16,9 +16,13 @@
         <div class="flex flex-wrap gap-2">
             <a href="{% url 'core:knowledge_history' article.pk %}" class="btn-secondary inline-flex min-h-[44px] items-center px-3.5">{% trans "Versionshistorie" %}</a>
             <a href="{% url 'core:knowledge_reactivate' article.pk %}" class="btn-secondary inline-flex min-h-[44px] items-center px-3.5">{% trans "Reaktivieren" %}</a>
+            <a href="{% url 'core:knowledge_delete' article.pk %}" class="btn-secondary inline-flex min-h-[44px] items-center px-3.5">{% trans "Artikel löschen" %}</a>
         </div>
         {% elif user.is_lead_or_admin %}
-        <a href="{% url 'core:knowledge_edit' article.pk %}" class="btn-secondary inline-flex min-h-[44px] items-center px-3.5">{% trans "Bearbeiten" %}</a>
+        <div class="flex flex-wrap gap-2">
+            <a href="{% url 'core:knowledge_edit' article.pk %}" class="btn-secondary inline-flex min-h-[44px] items-center px-3.5">{% trans "Bearbeiten" %}</a>
+            <a href="{% url 'core:knowledge_delete' article.pk %}" class="btn-secondary inline-flex min-h-[44px] items-center px-3.5">{% trans "Artikel löschen" %}</a>
+        </div>
         {% endif %}
     </div>
     {% include "core/knowledge/_article_body.html" %}

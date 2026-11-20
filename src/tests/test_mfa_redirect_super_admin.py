@@ -87,13 +87,13 @@ class TestSuperAdminMFARedirect:
 
 @pytest.mark.django_db
 class TestFacilityUserMFARedirect:
-    def test_default_opens_startseite(self, client, staff_user):
+    def test_default_stays_root(self, client, staff_user):
         device = _confirmed_totp(staff_user)
         client.force_login(staff_user)
 
         response = client.post("/mfa/verify/", {"token": _valid_token(device)})
 
-        assert response.url == "/start/"
+        assert response.url == "/"
 
     def test_safe_next_is_preserved_from_verify_query(self, client, staff_user):
         device = _confirmed_totp(staff_user)

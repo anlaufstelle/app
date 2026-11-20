@@ -5,7 +5,6 @@ import importlib.resources
 import pytest
 from django.core.management import call_command
 from django.core.management.base import CommandError
-from django.urls import reverse
 
 from core.packages.catalog import load_package_data
 
@@ -41,8 +40,6 @@ from core.models import (  # noqa: E402
 from core.packages import catalog as packages_catalog  # noqa: E402
 from core.seed import doc_types  # noqa: E402
 from core.seed.scale import FACILITY_NAMES, FACILITY_PACKAGES, SCALE_CONFIG  # noqa: E402
-from core.services.knowledge import published_articles, save_article  # noqa: E402
-from core.services.knowledge_schema import KNOWLEDGE_TITLE  # noqa: E402
 
 STANDARD_TYPE_SLUGS = ["standard-client", "standard-case", "standard-episode", "standard-workitem"]
 
@@ -114,43 +111,6 @@ def test_seed_idempotent_no_duplicate_field_templates():
     count_after_second = FieldTemplate.objects.count()
 
     assert count_after_second == count_after_first
-
-
-@pytest.mark.django_db
-def test_seed_publishes_markdown_example_with_local_links_and_keeps_edits(client):
-    call_command("seed")
-    facility = Facility.objects.get(name="Hauptstelle")
-    articles = {article.published_revision.title: article for article in published_articles(facility)}
-    sample = articles["Markdown und interne Links"]
-    guide = articles["Beispiel – Wissensbereich verwenden"]
-    assert sample.published_revision.category == "internes"
-    editor = User.objects.get(username="admin", facility=facility)
-    client.force_login(editor)
-
-    response = client.get(reverse("core:knowledge_detail", args=[sample.pk]))
-    assert response.status_code == 200
-    html = response.context["html"]
-    assert "<table>" in html
-    assert 'href="#abschnitt-tabellen"' in html
-    for name in ("knowledge_index", "dashboard", "client_list", "case_list", "event_list", "workitem_inbox"):
-        assert f'href="{reverse(f"core:{name}")}"' in html
-    guide_url = reverse("core:knowledge_detail", args=[guide.pk])
-    assert f'href="{guide_url}"' in html
-    assert client.get(guide_url).status_code == 200
-
-    updated = save_article(
-        facility,
-        editor,
-        {**sample.published_revision.data_json, KNOWLEDGE_TITLE: "Überarbeitetes Beispiel"},
-        article=sample,
-        expected_revision=sample.published_revision_id,
-        publish=True,
-    )
-    call_command("seed")
-    assert {article.pk: article.published_revision_id for article in published_articles(facility)} == {
-        sample.pk: updated.published_revision_id,
-        guide.pk: guide.published_revision_id,
-    }
 
 
 @pytest.mark.django_db
@@ -323,11 +283,11 @@ EXPECTED_BERATUNGSSTELLE_TYPES = {
 @pytest.mark.slow
 @pytest.mark.django_db
 def _test_seed_medium_zweigstelle_nord_traegt_nur_beratungsstelle_typen(_medium_seed):
-    """The branch receives its package event types and the shared entity and knowledge types."""
+    """The branch receives its package event types plus the four shared entity types."""
     nord = Facility.objects.get(name="Zweigstelle Nord")
     slugs = set(DocumentType.objects.filter(facility=nord).values_list("slug", flat=True))
 
-    assert slugs == EXPECTED_BERATUNGSSTELLE_TYPES | set(STANDARD_TYPE_SLUGS) | {"wissensartikel"}
+    assert slugs == EXPECTED_BERATUNGSSTELLE_TYPES | set(STANDARD_TYPE_SLUGS)
     assert "spritzentausch" not in slugs
     assert "medizinische-versorgung" not in slugs
 
@@ -1372,7 +1332,7 @@ def test_seed_document_type_catalog_matches_expected():
     call_command("seed")
 
     facility = Facility.objects.get(name="Hauptstelle")
-    # Check the event catalog separately from the standard, attachment and knowledge types.
+    # Preserve the event catalog contract separately from the standard entity and attachment example types.
     package_types = DocumentType.objects.filter(facility=facility, entity_type=DocumentType.EntityType.EVENT)
     actual = {
         dt.slug: (
@@ -1400,7 +1360,6 @@ def test_seed_document_type_catalog_matches_expected():
         ("Fall", "case"),
         ("Episode", "episode"),
         ("Aufgabe", "workitem"),
-        ("Wissensartikel", "knowledge"),
     }
 
 
@@ -1417,7 +1376,7 @@ def test_seed_shares_deduplicated_field_templates():
     facility = Facility.objects.get(name="Hauptstelle")
     assert FieldTemplate.objects.filter(facility=facility, slug="dauer").count() == 1
     assert FieldTemplate.objects.filter(facility=facility, slug="notiz").count() == 1
-    assert FieldTemplate.objects.filter(facility=facility).count() == 31
+    assert FieldTemplate.objects.filter(facility=facility).count() == 28
 
     dauer = FieldTemplate.objects.get(facility=facility, slug="dauer")
     assert dauer.field_type == "number"

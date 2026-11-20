@@ -39,6 +39,7 @@ from core.services.events import (
 from core.services.events.crud import _lock_client_row, _lock_event_row
 from core.services.events.deletion import _lock_person_and_event_then_request
 from core.services.knowledge import archive_article, reactivate_article
+from core.services.knowledge_deletion import lock_article_then_deletion_request, review_article_deletion
 from core.services.workitem_visibility import readable_person_filter
 
 LIST_ROUTES = {
@@ -105,7 +106,11 @@ def _objects(request, kind, ids):
     elif kind == "cases":
         objects = cases_with_live_client().for_facility(facility).select_related("client")
     elif kind == "knowledge":
-        objects = KnowledgeArticle.objects.for_facility(facility).select_related("draft_revision", "published_revision")
+        objects = (
+            KnowledgeArticle.objects.for_facility(facility)
+            .filter(deleted_at__isnull=True)
+            .select_related("draft_revision", "published_revision")
+        )
     else:
         objects = DeletionRequest.objects.for_facility(facility).select_related("requested_by")
     found = list(objects.filter(pk__in=ids))
@@ -121,14 +126,22 @@ def _version(obj):
             DeletionRequest.TargetType.CASE: Case,
             DeletionRequest.TargetType.EVENT: Event,
         }.get(obj.target_type)
-        target_version = (
-            target_model.objects.for_facility(obj.facility_id)
-            .filter(pk=obj.target_id)
-            .values_list("updated_at", "is_deleted")
-            .first()
-            if target_model
-            else None
-        )
+        if obj.target_type == DeletionRequest.TargetType.ARTICLE:
+            target_version = (
+                KnowledgeArticle.objects.for_facility(obj.facility_id)
+                .filter(pk=obj.target_id)
+                .values_list("deleted_at", "archived_at", "draft_revision_id", "published_revision_id")
+                .first()
+            )
+        else:
+            target_version = (
+                target_model.objects.for_facility(obj.facility_id)
+                .filter(pk=obj.target_id)
+                .values_list("updated_at", "is_deleted")
+                .first()
+                if target_model
+                else None
+            )
         value = (
             obj.status,
             obj.reason,
@@ -184,6 +197,8 @@ def _effect(obj, action):
     ):
         return _("Kontakt unwiderruflich löschen, einschließlich Nutzdaten und Anhängen.")
     if isinstance(obj, DeletionRequest) and action == "approve":
+        if obj.target_type == DeletionRequest.TargetType.ARTICLE:
+            return _("Artikel in den Papierkorb verschieben.")
         return _("Person oder Fall in den Papierkorb legen; die endgültige Tilgung folgt dem Aufbewahrungsweg.")
     return ""
 
@@ -325,7 +340,7 @@ def _lock_object(request, kind, obj):
             KnowledgeArticle.objects.for_facility(request.current_facility)
             .select_related("draft_revision", "published_revision")
             .select_for_update(of=("self",))
-            .filter(pk=obj.pk)
+            .filter(pk=obj.pk, deleted_at__isnull=True)
             .first()
         )
     if kind == "events":
@@ -338,6 +353,8 @@ def _lock_object(request, kind, obj):
         return _lock_client_then_deletion_request(obj)
     if obj.target_type == DeletionRequest.TargetType.CASE:
         return _lock_person_and_case_then_request(obj)[0]
+    if obj.target_type == DeletionRequest.TargetType.ARTICLE:
+        return lock_article_then_deletion_request(obj)[1]
     return _lock_person_and_event_then_request(obj)[0]
 
 
@@ -367,6 +384,8 @@ def _perform(request, kind, action, obj, reason, assignee):
             archive_article(obj, user, expected_revision=obj.latest_revision_id)
         else:
             reactivate_article(obj, user, expected_archived_at=obj.archived_at)
+    elif obj.target_type == DeletionRequest.TargetType.ARTICLE:
+        review_article_deletion(obj, user, approve=action == "approve")
     else:
         workflows = {
             DeletionRequest.TargetType.CLIENT: (approve_client_deletion, reject_client_deletion),

@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% load i18n %}
+
+{% block title %}{% trans "Artikel löschen" %} – Anlaufstelle{% endblock %}
+
+{% block content %}
+<div class="max-w-lg space-y-4">
+    <h1 data-mobile-heading class="text-[22px] font-bold text-ink">
+        {% if purge %}{% trans "Artikel endgültig löschen" %}{% elif requires_approval or pending %}{% trans "Artikel-Löschantrag" %}{% else %}{% trans "In den Papierkorb verschieben" %}{% endif %}
+    </h1>
+    <p class="font-semibold text-ink break-words">{{ article.latest_revision.title }}</p>
+    {% if error %}<p id="knowledge-delete-error" role="alert" class="text-sm text-red-700">{{ error }}</p>{% endif %}
+    {% if pending %}
+    <p class="text-sm text-ink-muted">{% trans "Für diesen Artikel ist bereits ein Löschantrag offen." %}</p>
+    <a href="{% url 'core:deletion_request_list' %}" class="btn-secondary inline-flex min-h-[44px] items-center px-3.5">{% trans "Zu den Löschanträgen" %}</a>
+    {% else %}
+    <p class="text-sm text-ink-muted">
+        {% if purge %}
+        {% trans "Der Artikel, sein Entwurf und alle veröffentlichten Versionen werden unwiderruflich gelöscht." %}
+        {% elif requires_approval %}
+        {% trans "Sobald eine zweite berechtigte Person den Antrag bestätigt, wandert der Artikel in den Papierkorb." %}
+        {% else %}
+        {% trans "Der Artikel verschwindet aus der Wissensbasis. Die Anwendungsbetreuung kann ihn aus dem Papierkorb wiederherstellen." %}
+        {% endif %}
+    </p>
+    <form method="post" novalidate class="space-y-4">
+        {% csrf_token %}
+        <input type="hidden" name="token" value="{{ action_token }}">
+        {% if requires_approval %}
+        <div>
+            <label for="knowledge-delete-reason" class="block mb-1 text-sm font-medium text-ink">{% trans "Begründung" %}</label>
+            <textarea id="knowledge-delete-reason" name="reason" rows="3" maxlength="4000" required
+                      class="w-full resize-y rounded-md border border-subtle bg-surface px-3 py-2 text-sm text-ink"{% if error %} aria-describedby="knowledge-delete-error"{% endif %}>{{ reason }}</textarea>
+        </div>
+        {% endif %}
+        <div class="flex flex-wrap gap-2">
+            <a href="{% if purge %}{% url 'core:knowledge_trash' %}{% else %}{% url cancel_route article.pk %}{% endif %}" class="btn-secondary inline-flex min-h-[44px] items-center px-3.5">{% trans "Abbrechen" %}</a>
+            <button type="submit" class="min-h-[44px] rounded-md bg-red-700 px-3.5 text-sm font-medium text-white hover:bg-red-800">
+                {% if purge %}{% trans "Endgültig löschen" %}{% elif requires_approval %}{% trans "Löschantrag stellen" %}{% else %}{% trans "In den Papierkorb verschieben" %}{% endif %}
+            </button>
+        </div>
+    </form>
+    {% endif %}
+</div>
+{% endblock %}

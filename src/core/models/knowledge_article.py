@@ -22,8 +22,17 @@ class KnowledgeArticle(models.Model):
         "core.KnowledgeArticleRevision", on_delete=models.SET_NULL, null=True, related_name="+"
     )
     archived_at = models.DateTimeField(null=True)
+    deleted_at = models.DateTimeField(null=True)
+    deleted_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, related_name="+")
 
     class Meta:
+        indexes = [
+            models.Index(
+                fields=["facility", "deleted_at"],
+                condition=models.Q(deleted_at__isnull=False),
+                name="knowledge_article_trash_idx",
+            ),
+        ]
         constraints = [
             models.UniqueConstraint(fields=["id", "facility"], name="knowledge_article_id_facility_uq"),
             models.CheckConstraint(

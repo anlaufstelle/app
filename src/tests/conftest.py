@@ -34,7 +34,6 @@ from core.models import (
     Milestone,
     Organization,
     OutcomeGoal,
-    QuickTemplate,
     RetentionProposal,
     Settings,
     User,
@@ -807,20 +806,6 @@ def foreign_doc_type(second_facility):
 
 
 @pytest.fixture
-def authz_quick_template(doc_type_contact):
-    return QuickTemplate.objects.create(
-        facility=doc_type_contact.facility, document_type=doc_type_contact, name="Kontaktvorlage"
-    )
-
-
-@pytest.fixture
-def foreign_quick_template(foreign_doc_type):
-    return QuickTemplate.objects.create(
-        facility=foreign_doc_type.facility, document_type=foreign_doc_type, name="Fremde Kontaktvorlage"
-    )
-
-
-@pytest.fixture
 def foreign_doc_type_client(second_facility):
     """Personen-Dokumentationstyp auf ``second_facility`` (M2 P4b, Refs #1058).
 
@@ -1278,3 +1263,19 @@ def authz_knowledge_article(lead_user):
 def foreign_knowledge_article(other_facility):
     owner = User.objects.create_user(username="foreign-article-owner", role=User.Role.LEAD, facility=other_facility)
     return _published_knowledge_article(owner)
+
+
+@pytest.fixture
+def authz_trashed_article(authz_knowledge_article, lead_user):
+    authz_knowledge_article.deleted_at = timezone.now()
+    authz_knowledge_article.deleted_by = lead_user
+    authz_knowledge_article.save(update_fields=["deleted_at", "deleted_by"])
+    return authz_knowledge_article
+
+
+@pytest.fixture
+def foreign_trashed_article(foreign_knowledge_article):
+    foreign_knowledge_article.deleted_at = timezone.now()
+    foreign_knowledge_article.deleted_by = foreign_knowledge_article.created_by
+    foreign_knowledge_article.save(update_fields=["deleted_at", "deleted_by"])
+    return foreign_knowledge_article

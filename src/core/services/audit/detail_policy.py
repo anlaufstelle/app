@@ -131,6 +131,8 @@ AUDIT_DETAIL_KEYS: dict[str, str] = {
     "entry_id": "UUID der logischen Anhang-Versionskette (Refs #1960)",
     "target_client": "Client-UUID des Ziels einer Loesch-/Berichtigungs-Entscheidung",
     "target_event": "Ereignis-UUID des Ziels einer Loeschentscheidung",
+    "purged_trash_articles": "Anzahl endgültig gelöschter Artikel im Aufbewahrungslauf",
+    "target_article": "UUID des Artikels im Löschworkflow",
     "target_case": "Fall-UUID des Ziels einer Loeschentscheidung (Refs #1818) — nie der Falltitel",
     "target_type": "Modellname des Import-/Audit-Ziels — Schema, kein Inhalt",
     "deletion_request": "UUID des Loeschantrags",
@@ -249,7 +251,7 @@ AUDIT_DETAIL_KEYS: dict[str, str] = {
     "kind": "Art eines Breach-Detection-Treffers — feste Slugs",
     # Refs #2415: DB_ROLES_VERIFIED marker of ``check_db_roles``. Both values
     # come from fixed vocabularies in ``core.services.compliance.db_roles``
-    # (DB_ROLES_RESULT_* / DB_ROLES_PROBLEM_CODES); role names, passwords and
+    # (DB_ROLES_RESULTS / DB_ROLES_PROBLEM_CODES); role names, passwords and
     # DSNs are deliberately never written.
     "result": "Outcome of the DB role check (ok/problems/incomplete) — fixed slugs",
     "problems": "Finding codes of the DB role check — fixed slugs, never role names or credentials",

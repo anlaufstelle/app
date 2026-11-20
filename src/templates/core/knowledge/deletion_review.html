@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% load i18n nav_tags %}
+
+{% block title %}{% trans "Artikel-Löschantrag prüfen" %} – Anlaufstelle{% endblock %}
+
+{% block content %}
+<div class="max-w-lg">
+    {% back_link %}
+    <h1 data-mobile-heading class="text-[22px] font-bold text-ink mb-6">{% trans "Artikel-Löschantrag prüfen" %}</h1>
+    {% include "core/partials/_deletion_review.html" with object_summary_include="core/knowledge/_deletion_summary.html" %}
+</div>
+{% endblock %}

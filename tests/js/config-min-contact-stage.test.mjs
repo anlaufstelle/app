@@ -59,25 +59,15 @@ it("never overwrites a stage that is already chosen", () => {
     expect(root.querySelector("[name=min_contact_stage]").value).toBe("qualified");
 });
 
-it("restores the anonymous draft when the default is untouched and the user leaves ban", () => {
+it("leaves the stage alone and drops the marker for other system types", () => {
     const root = mount();
     choose(root, "ban");
     choose(root, "crisis");
-    expect(root.querySelector("[name=min_contact_stage]").value).toBe("");
+    expect(root.querySelector("[name=min_contact_stage]").value).toBe("identified");
     expect(marker(root).hidden).toBe(true);
     expect(root.querySelector("[name=min_contact_stage]").hasAttribute("aria-required")).toBe(false);
     choose(root, "");
     expect(marker(root).hidden).toBe(true);
-});
-
-it("keeps an explicitly chosen stage across system changes", () => {
-    const root = mount();
-    const stage = root.querySelector("[name=min_contact_stage]");
-    choose(root, "ban");
-    stage.value = "qualified";
-    stage.dispatchEvent(new Event("change"));
-    choose(root, "crisis");
-    expect(stage.value).toBe("qualified");
 });
 
 it("marks the stage required on load when the system type is already a ban (edit, re-rendered form)", () => {

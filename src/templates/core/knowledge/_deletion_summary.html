@@ -1,0 +1,6 @@
+{% load i18n %}
+<div class="card p-4 mb-5">
+    <p class="font-medium break-words">{{ deletion_request.target_label }}</p>
+    {% include "core/partials/_deletion_target_link.html" with target_url=deletion_request.target_url %}
+    <p class="text-sm text-ink-muted mt-2">{% trans "Die Genehmigung verschiebt den Artikel in den Papierkorb." %}</p>
+</div>

@@ -415,9 +415,6 @@ def _sign_in_with_pending_step(client, user, pending_step):
 
 def _pending_step_redirect(pending_step, path):
     if pending_step == PENDING_SECOND_FACTOR:
-        # The start page is the default after the second factor and carries no ``next``.
-        if path == reverse("core:dashboard"):
-            return "/mfa/verify/"
         return f"/mfa/verify/?{urlencode({'next': path})}"
     return reverse("password_change")
 

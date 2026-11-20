@@ -314,21 +314,6 @@ def get_field_key_vocabulary() -> dict[str, str]:
     return _vokabular(get_backends(), _ueber_report_key(feld_bindungen))
 
 
-def get_field_key_required_types() -> dict[str, list[str]]:
-    """List valid field types for keys that have no unrestricted binding."""
-    bindings = _ueber_report_key(feld_bindungen)
-    types_by_key: dict[str, set[str | None]] = {}
-    for backend in get_backends():
-        for binding in bindings(backend):
-            for entry in binding.eintraege:
-                types_by_key.setdefault(entry.key, set()).add(binding.field_type)
-    return {
-        key: sorted(field_type for field_type in types if field_type is not None)
-        for key, types in types_by_key.items()
-        if None not in types
-    }
-
-
 def backends_for_report_key(key: str) -> list[DatasetBackend]:
     """Die Backends, in denen ein Dokumentationstyp mit diesem ``report_key`` erscheint.
 

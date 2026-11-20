@@ -106,6 +106,30 @@ EXPECTATIONS = (
         url_kwargs=(("pk", "authz_knowledge_article.pk"),),
         idor=(("pk", "foreign_knowledge_article.pk"),),
     ),
+    E("core:knowledge_trash", "knowledge", get=ADMIN_ONLY),
+    E(
+        "core:knowledge_delete",
+        "knowledge",
+        get=LEAD_PLUS,
+        post=LEAD_PLUS,
+        url_kwargs=(("pk", "authz_knowledge_article.pk"),),
+        idor=(("pk", "foreign_knowledge_article.pk"),),
+    ),
+    E(
+        "core:knowledge_restore",
+        "knowledge",
+        post=ADMIN_ONLY,
+        url_kwargs=(("pk", "authz_trashed_article.pk"),),
+        idor=(("pk", "foreign_trashed_article.pk"),),
+    ),
+    E(
+        "core:knowledge_purge",
+        "knowledge",
+        get=ADMIN_ONLY,
+        post=ADMIN_ONLY,
+        url_kwargs=(("pk", "authz_trashed_article.pk"),),
+        idor=(("pk", "foreign_trashed_article.pk"),),
+    ),
     # Personal-list routes use events as the baseline. Object routes refer to
     # an admin-owned filter: even stronger/different accounts cannot read it.
     E(
@@ -354,23 +378,15 @@ EXPECTATIONS = (
     E("otp_webauthn:credential-authentication-complete", "auth-flow", post=ALL_AUTH, anonymous_ok=True),
     # JS-i18n-Katalog fuer das Passkey-Bundle — public, statisch, PII-frei.
     E("otp_webauthn:js-i18n-catalog", "public", get=ALL_AUTH, anonymous_ok=True),
-    E(
-        "core:dashboard",
-        "operational-dashboard",
-        get=ALL_AUTH,
-        post=frozenset({"assistant", "staff", "facility_admin"}),
-    ),
-    E(
-        "core:dashboard_layout",
-        "personal-dashboard",
-        get=ALL_AUTH,
-        post=ALL_AUTH,
-        idor_exempt="The authenticated account and its scope determine the dashboard layout.",
-    ),
-    E("core:account_profile", "auth-flow", get=ALL_AUTH, post=ALL_AUTH),
+    E("core:dashboard", "auth-flow", get=ALL_AUTH),
+    E("core:account_profile", "auth-flow", get=ALL_AUTH),
     # ---- facility-read (Assistenz aufwärts; super_admin AUSGESCHLOSSEN) -
     E("core:zeitstrom", "facility-read", get=ASSISTANT_PLUS),
-    E("core:activity_list", "facility-read", get=ASSISTANT_PLUS),
+    # Refs #1124: /uebergabe/ ist ein permanenter Redirect auf
+    # /?view=uebergabe (RedirectView, keine eigene AuthZ). 301 für alle
+    # Akteure inkl. anonym — der Übergabe-Inhalt selbst ist über
+    # ZeitstromView (ASSISTANT_PLUS) gegated.
+    E("core:handover", "public", get=ALL_AUTH, anonymous_ok=True),
     # Refs #2042: Schichtnotiz — POST-only, StaffRequiredMixin (Fachkraft, Leitung, Anwendungsbetreuung).
     E("core:handover_note", "facility-write", post=STAFF_PLUS),
     # Refs #2935: privater Notizblock — Freitext wie die Schichtnotiz erst ab Fachkraft.
@@ -590,8 +606,6 @@ EXPECTATIONS = (
         url_kwargs=(("pk", "case_open.pk"), ("event_pk", "case_event.pk")),
         idor=(("pk", "foreign_case.pk"), ("event_pk", "foreign_case_event.pk")),
     ),
-    # GET without a template is 404; the focused flow test supplies the selection.
-    E("core:quick_template_episode_case", "facility-write", get=STAFF_PLUS, extra_ok=(404,)),
     E(
         "core:episode_create",
         "facility-write",
@@ -712,6 +726,7 @@ EXPECTATIONS = (
     E("core:retention_bulk_reject", "lead-admin", get=LEAD_PLUS, post=LEAD_PLUS),
     E("core:statistics", "lead-admin", get=LEAD_PLUS),
     E("core:statistics_chart_data", "lead-admin", get=LEAD_PLUS),
+    E("core:statistics_external_report", "lead-admin", get=LEAD_PLUS),
     E("core:statistics_report_panel", "lead-admin", get=LEAD_PLUS),
     # K4a (Refs #1770): Freigabe-Uebersicht — Rollen-Guard wie das Panel selbst.
     # Zeigt Herausgabe-Metadaten (Zeitraum, Format, Empfaenger/Zweck), keine
@@ -900,26 +915,6 @@ EXPECTATIONS = (
         idor=(("pk", "foreign_doc_type.pk"),),
     ),
     E("core:config_fieldtemplate_list", "config", get=ADMIN_ONLY),
-    E("core:config_quick_template_list", "config", get=ADMIN_ONLY),
-    E("core:config_quick_template_create", "config", get=ADMIN_ONLY, post=ADMIN_ONLY),
-    E(
-        "core:config_quick_template_update",
-        "config",
-        get=ADMIN_ONLY,
-        post=ADMIN_ONLY,
-        url_kwargs=(("pk", "authz_quick_template.pk"),),
-        idor=(("pk", "foreign_quick_template.pk"),),
-    ),
-    # Refs #2843: runs after the update cells; the allowed POST deletes the
-    # matrix template (only facility_admin is allowed).
-    E(
-        "core:config_quick_template_delete",
-        "config",
-        get=ADMIN_ONLY,
-        post=ADMIN_ONLY,
-        url_kwargs=(("pk", "authz_quick_template.pk"),),
-        idor=(("pk", "foreign_quick_template.pk"),),
-    ),
     E("core:config_fieldtemplate_create", "config", get=ADMIN_ONLY, post=ADMIN_ONLY),
     E(
         "core:config_fieldtemplate_update",

@@ -1,5 +1,5 @@
 {% load i18n %}
-    <form id="knowledge-editor" method="post"{% if not article %} data-quick-template-form{% endif %} novalidate class="card p-4 sm:p-5 space-y-4" hx-history="false">
+    <form id="knowledge-editor" method="post" novalidate class="card p-4 sm:p-5 space-y-4" hx-history="false">
         {% csrf_token %}
         {% if not article %}<input type="hidden" name="__article_fields_type" value="{{ document_type.pk|default:'' }}">{% endif %}
         {% if type_selection %}

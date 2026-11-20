@@ -1,5 +1,0 @@
-{% load i18n %}
-{% if user.is_super_admin or request.current_facility %}
-<a href="{% url 'core:dashboard_layout' %}" class="inline-flex min-h-11 items-center px-3.5 btn-secondary"
-   data-testid="dashboard-edit-layout">{% trans "Startseite anpassen" %}</a>
-{% endif %}

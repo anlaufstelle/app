@@ -691,7 +691,11 @@ def prepare_audit_objects(conn, fac_id):
 HARVEST_SQL = {
     "authz_knowledge_article": (
         "SELECT id FROM core_knowledgearticle WHERE facility_id = %(fac)s "
-        "AND archived_at IS NULL AND published_revision_id IS NOT NULL ORDER BY id LIMIT 1"
+        "AND archived_at IS NULL AND deleted_at IS NULL AND published_revision_id IS NOT NULL ORDER BY id LIMIT 1"
+    ),
+    "authz_trashed_article": (
+        "SELECT id FROM core_knowledgearticle WHERE facility_id = %(fac)s "
+        "AND deleted_at IS NOT NULL ORDER BY id LIMIT 1"
     ),
     "authz_saved_filter": (
         "SELECT s.id FROM core_savedlistfilter s JOIN core_user u ON u.id = s.owner_id "
@@ -837,7 +841,6 @@ HARVEST_SQL = {
           AND EXISTS (SELECT 1 FROM core_documenttypefield f WHERE f.field_template_id = t.id)
         ORDER BY t.id LIMIT 1
     """,
-    "authz_quick_template": "SELECT id FROM core_quicktemplate WHERE facility_id = %(fac)s ORDER BY id LIMIT 1",
     "audit_entry": "SELECT id FROM core_auditlog WHERE facility_id = %(fac)s ORDER BY id LIMIT 1",
     "retention_proposal": (
         "SELECT id FROM core_retentionproposal WHERE facility_id = %(fac)s AND status = 'pending' ORDER BY id LIMIT 1"
@@ -883,6 +886,7 @@ for _parent, _children in _CHAINED_PARENTS.items():
 # Audit-Pendants der Unit-Fixture-Namen für IDOR (foreign_X in Facility 2 = X-SQL dort).
 FOREIGN_ALIASES = {
     "foreign_knowledge_article": "authz_knowledge_article",
+    "foreign_trashed_article": "authz_trashed_article",
     "foreign_saved_filter": "authz_saved_filter",
     "foreign_staff": "staff_user",
     "foreign_client": "client_identified",
@@ -912,7 +916,6 @@ FOREIGN_ALIASES = {
     "foreign_field_group": "field_group",
     "foreign_field_condition": "field_condition",
     "foreign_field_template": "field_template",
-    "foreign_quick_template": "authz_quick_template",
     # M4 Import (Refs #1060).
     "foreign_import_job": "import_job",
 }

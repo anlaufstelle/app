@@ -100,3 +100,15 @@ def test_each_format_download_is_released(authenticated_page, base_url, fmt, lab
     page.goto(f"{base_url}/statistics/reports/releases/")
     page.wait_for_load_state("domcontentloaded")
     expect(page.get_by_text(recipient).first).to_be_visible(timeout=30_000)
+
+
+def test_old_external_address_redirects_to_the_card(authenticated_page, base_url):
+    page = authenticated_page
+
+    page.goto(f"{base_url}/statistics/external/?format=json&zeitraum=letzte90")
+    page.wait_for_load_state("domcontentloaded")
+    page.get_by_test_id("export-bar").wait_for(timeout=30_000)
+
+    assert "bericht=general-key-figures" in page.url, page.url
+    assert "zeitraum=letzte90" in page.url, page.url
+    expect(page.locator("#report-panel h3")).to_have_text("Allgemeine Kennzahlen")

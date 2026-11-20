@@ -17,7 +17,6 @@ function workerContext(cachesImpl) {
         Response,
         Headers,
         AbortSignal,
-        AbortController,
         Promise,
         setTimeout,
         clearTimeout,

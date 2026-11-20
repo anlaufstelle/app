@@ -1,6 +1,7 @@
 """Facility-scoped knowledge articles and their editorial workflow."""
 
 from collections import defaultdict
+from datetime import timedelta
 from functools import cached_property
 from urllib.parse import urlencode
 from uuid import UUID
@@ -8,26 +9,26 @@ from uuid import UUID
 from django.contrib import messages
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.core.paginator import Paginator
+from django.core.signing import BadSignature, dumps, loads
 from django.db.models import Q
 from django.forms import DateTimeField, UUIDField
-from django.http import Http404, HttpResponseBadRequest
+from django.http import Http404, HttpResponseBadRequest, HttpResponsePermanentRedirect
 from django.shortcuts import get_object_or_404, redirect, render
-from django.urls import reverse
-from django.utils import timezone
 from django.utils.decorators import method_decorator
 from django.utils.translation import gettext as _
 from django.views import View
 from django.views.decorators.vary import vary_on_headers
-from django.views.generic import TemplateView
+from django.views.generic import RedirectView, TemplateView
 
 from core.constants import DEFAULT_PAGE_SIZE, RATELIMIT_MUTATION
 from core.forms.knowledge import KnowledgeArticleForm, KnowledgeTypeForm
-from core.models import DocumentType, KnowledgeArticle, KnowledgeArticleRevision
-from core.services.dashboard.quick_templates import apply_template, get_template_for_user
+from core.models import KnowledgeArticle, KnowledgeArticleRevision, Settings
+from core.services.facility import ensure_settings_for_facility
 from core.services.field_filters import field_filter_controls
 from core.services.knowledge import (
     EDITORIAL_STATUSES,
     KnowledgeConflictError,
+    annotate_editorial_values,
     archive_article,
     article_extra_fields,
     category_choices,
@@ -40,11 +41,11 @@ from core.services.knowledge import (
     reactivate_article,
     save_article,
 )
+from core.services.knowledge_deletion import delete_article, pending_article_request, purge_article, restore_article
 from core.services.knowledge_markdown import render_article_markdown
 from core.services.knowledge_schema import knowledge_types
 from core.services.list_columns import list_column_context
 from core.services.list_ordering import apply_list_ordering, preserve_ordering, preserve_ordering_links
-from core.services.list_periods import period_segments, period_url_params
 from core.services.saved_list_filters import (
     preserve_saved_filter_chips,
     preserve_saved_selection,
@@ -52,8 +53,15 @@ from core.services.saved_list_filters import (
     saved_filter_guard,
 )
 from core.utils.ratelimit import ratelimit
-from core.views._quick_template_choices import render_quick_template_form
-from core.views.mixins import AssistantOrAboveRequiredMixin, LeadOrAdminRequiredMixin
+from core.views.mixins import AssistantOrAboveRequiredMixin, FacilityAdminRequiredMixin, LeadOrAdminRequiredMixin
+
+
+class LegacyKnowledgeRedirectView(RedirectView):
+    permanent = True
+    query_string = True
+
+    def get(self, request, *args, **kwargs):
+        return HttpResponsePermanentRedirect(self.get_redirect_url(*args, **kwargs), preserve_request=True)
 
 
 class KnowledgeScopeMixin:
@@ -65,8 +73,25 @@ class KnowledgeScopeMixin:
         return facility
 
     def editorial_articles(self):
-        return KnowledgeArticle.objects.for_facility(self.facility).select_related(
-            "draft_revision", "published_revision"
+        return (
+            KnowledgeArticle.objects.for_facility(self.facility)
+            .filter(deleted_at__isnull=True)
+            .select_related("draft_revision", "published_revision")
+        )
+
+    @cached_property
+    def facility_settings(self):
+        try:
+            return self.facility.settings
+        except Settings.DoesNotExist:
+            ensure_settings_for_facility(self.facility)
+            return Settings.objects.get(facility=self.facility)
+
+    def trashed_articles(self):
+        return (
+            KnowledgeArticle.objects.for_facility(self.facility)
+            .filter(deleted_at__isnull=False)
+            .select_related("draft_revision", "published_revision", "deleted_by")
         )
 
 
@@ -155,20 +180,15 @@ class KnowledgeEditorialView(LeadOrAdminRequiredMixin, KnowledgeListView):
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
         request = self.request
-        today = timezone.localdate()
-        filters, categories, document_type = editorial_filter_state(
-            self.facility, request.GET, request.user, today=today
-        )
+        filters, categories, document_type = editorial_filter_state(self.facility, request.GET, request.user)
         articles = filtered_editorial_articles(self.editorial_articles(), filters, document_type, request.user)
         articles = apply_list_ordering(articles, request, "knowledge")
         page = Paginator(articles, DEFAULT_PAGE_SIZE).get_page(request.GET.get("page"))
         fields = editorial_fields(document_type, request.user)
         chips = editorial_filter_chips(filters, categories, document_type, fields)
         preserve_saved_filter_chips(request, preserve_ordering_links(request, chips))
-        params = preserve_saved_selection(request, preserve_ordering(request, period_url_params(filters)))
+        params = preserve_saved_selection(request, preserve_ordering(request, filters))
         request.list_ordering_params = params
-        segments, period_extra = period_segments(params, base_url=reverse("core:knowledge_editorial"), today=today)
-        preserve_saved_filter_chips(request, [*segments, period_extra], url_key="url")
         return {
             **context,
             **list_column_context(request, "knowledge", page),
@@ -180,9 +200,6 @@ class KnowledgeEditorialView(LeadOrAdminRequiredMixin, KnowledgeListView):
             "field_filter_context": {"entity_type": "knowledge"},
             "status_labels": EDITORIAL_STATUSES,
             "editorial_filters": filters,
-            "period_segments": segments,
-            "period_extra": period_extra,
-            "filter_panel_open": not filters.get("range") and ("date_from" in filters or "date_to" in filters),
             "list_search_param_pairs": [
                 (key, item)
                 for key, value in params.items()
@@ -211,7 +228,7 @@ def _see_other(view_name, **kwargs):
     return response
 
 
-@method_decorator(vary_on_headers("HX-Request", "HX-Target"), name="get")
+@method_decorator(vary_on_headers("HX-Request", "HX-Target"), name="dispatch")
 class KnowledgeEditView(LeadOrAdminRequiredMixin, KnowledgeScopeMixin, View):
     template_name = "core/knowledge/edit.html"
 
@@ -231,58 +248,38 @@ class KnowledgeEditView(LeadOrAdminRequiredMixin, KnowledgeScopeMixin, View):
     def _selection(self, *, data=None, document_type=None):
         return KnowledgeTypeForm(data, facility=self.facility, initial={"document_type": document_type})
 
-    def _render(
-        self, form, *, document_type=None, selection=None, change=None, status=200, current=None, template=None
-    ):
+    def _render(self, form, *, document_type=None, selection=None, change=None, status=200, current=None):
         partial = (
             self.request.headers.get("HX-Request") == "true"
             and self.request.headers.get("HX-Target") == "knowledge-editor"
         )
-        context = {
-            "form": form,
-            "article": self.article,
-            "current": current,
-            "document_type": document_type,
-            "type_selection": selection,
-            "type_change": change,
-        }
-        if partial:
-            return render(self.request, "core/knowledge/_editor.html", context)
-        if not self.article:
-            return render_quick_template_form(
-                self.request,
-                self.template_name,
-                context,
-                DocumentType.EntityType.KNOWLEDGE,
-                applied=template,
-                status=status,
-            )
-        return render(self.request, self.template_name, context, status=status)
+        return render(
+            self.request,
+            "core/knowledge/_editor.html" if partial else self.template_name,
+            {
+                "form": form,
+                "article": self.article,
+                "current": current,
+                "document_type": document_type,
+                "type_selection": selection,
+                "type_change": change,
+            },
+            status=200 if partial else status,
+        )
 
     def get(self, request, **kwargs):
         revision = self.article.latest_revision if self.article else None
-        template = None
         if self.article:
             document_type = self.article.document_type
         else:
-            template = get_template_for_user(
-                request.user, self.facility, request.GET.get("template"), entity_type=DocumentType.EntityType.KNOWLEDGE
-            )
-            document_type = template.document_type if template else None
-            if document_type is None and len(self._available_types) == 1:
-                document_type = self._available_types[0]
+            document_type = self._available_types[0] if len(self._available_types) == 1 else None
         selection = (
             self._selection(document_type=document_type)
             if not self.article and len(self._available_types) > 1
             else None
         )
-        form = KnowledgeArticleForm(
-            facility=self.facility,
-            revision=revision,
-            document_type=document_type,
-            initial=apply_template(template) if template else None,
-        )
-        return self._render(form, document_type=document_type, selection=selection, template=template)
+        form = KnowledgeArticleForm(facility=self.facility, revision=revision, document_type=document_type)
+        return self._render(form, document_type=document_type, selection=selection)
 
     def _create_type(self, data, action):
         if len(self._available_types) < 2:
@@ -309,10 +306,7 @@ class KnowledgeEditView(LeadOrAdminRequiredMixin, KnowledgeScopeMixin, View):
             return loaded_type, selection, change
         return target, selection, None
 
-    # The limit stays outermost so TestRateLimitOnAllMutations can prove it; a vary
-    # wrapper around dispatch would hide it. Vary is applied per handler instead.
     @method_decorator(ratelimit(key="user", rate=RATELIMIT_MUTATION, method="POST", block=True))
-    @method_decorator(vary_on_headers("HX-Request", "HX-Target"))
     def post(self, request, **kwargs):
         article = self.article
         action = request.POST.get("action", "draft")
@@ -421,7 +415,7 @@ class KnowledgeArchiveView(LeadOrAdminRequiredMixin, KnowledgeScopeMixin, View):
         try:
             archive_article(article, request.user, expected_revision=revision)
         except KnowledgeConflictError:
-            return self._render(self.editorial_articles().get(pk=pk), status=409, conflict=True)
+            return self._render(get_object_or_404(self.editorial_articles(), pk=pk), status=409, conflict=True)
         messages.success(request, _("Artikel archiviert."))
         return _see_other("core:knowledge_editorial")
 
@@ -447,3 +441,135 @@ class KnowledgeReactivateView(LeadOrAdminRequiredMixin, KnowledgeScopeMixin, Vie
         else:
             messages.success(request, _("Artikel reaktiviert."))
         return _see_other("core:knowledge_editorial")
+
+
+def _action_token(request, action, *values):
+    return dumps([request.user.pk, action, *map(str, values)], salt="knowledge-delete")
+
+
+def _confirmed(request, action, *values):
+    try:
+        snapshot = loads(request.POST.get("token", ""), salt="knowledge-delete", max_age=900)
+    except BadSignature:
+        return False
+    return snapshot == [request.user.pk, action, *map(str, values)]
+
+
+class KnowledgeDeleteView(LeadOrAdminRequiredMixin, KnowledgeScopeMixin, View):
+    def _render(self, request, article, requires_approval, *, status=200, error=""):
+        cancel_route = "core:knowledge_detail" if article.archived_at else "core:knowledge_edit"
+        return render(
+            request,
+            "core/knowledge/delete_confirm.html",
+            {
+                "article": article,
+                "requires_approval": requires_approval,
+                "pending": pending_article_request(article),
+                "action_token": _action_token(
+                    request, "trash", article.pk, article.latest_revision_id, article.archived_at, requires_approval
+                ),
+                "cancel_route": cancel_route,
+                "reason": request.POST.get("reason", ""),
+                "error": error,
+            },
+            status=status,
+        )
+
+    def get(self, request, pk):
+        article = get_object_or_404(self.editorial_articles(), pk=pk)
+        return self._render(request, article, self.facility_settings.knowledge_deletion_requires_approval)
+
+    @method_decorator(ratelimit(key="user", rate=RATELIMIT_MUTATION, method="POST", block=True))
+    def post(self, request, pk):
+        article = get_object_or_404(self.editorial_articles(), pk=pk)
+        requires_approval = self.facility_settings.knowledge_deletion_requires_approval
+        if not _confirmed(request, "trash", pk, article.latest_revision_id, article.archived_at, requires_approval):
+            return self._render(
+                request,
+                article,
+                requires_approval,
+                status=409,
+                error=_(
+                    "Die Bestätigung ist abgelaufen oder der Artikel wurde geändert. Prüfen Sie die Aktion erneut."
+                ),
+            )
+        try:
+            delete_article(
+                article, request.user, requires_approval=requires_approval, reason=request.POST.get("reason", "")
+            )
+        except KnowledgeConflictError as exc:
+            messages.error(request, exc.message)
+            return _see_other("core:knowledge_delete", pk=pk)
+        except ValidationError as exc:
+            return self._render(request, article, requires_approval, status=400, error=exc.message)
+
+        if requires_approval:
+            messages.success(
+                request, _("Artikel-Löschantrag gestellt. Eine zweite berechtigte Person muss entscheiden.")
+            )
+            return _see_other("core:deletion_request_list")
+        messages.success(request, _("Artikel in den Papierkorb verschoben."))
+        return _see_other("core:knowledge_editorial")
+
+
+class KnowledgeTrashView(FacilityAdminRequiredMixin, KnowledgeScopeMixin, TemplateView):
+    template_name = "core/knowledge/trash.html"
+
+    def get_context_data(self, **kwargs):
+        days = self.facility_settings.knowledge_trash_days
+        articles = annotate_editorial_values(self.trashed_articles()).order_by("-deleted_at", "pk")
+        page = Paginator(articles, DEFAULT_PAGE_SIZE).get_page(self.request.GET.get("page"))
+        rows = []
+        for article in page:
+            try:
+                deadline = article.deleted_at + timedelta(days=days)
+            except OverflowError:
+                deadline = None
+            rows.append((article, EDITORIAL_STATUSES[article.editorial_status], deadline))
+        return {**super().get_context_data(**kwargs), "page": page, "rows": rows}
+
+
+class KnowledgeRestoreView(FacilityAdminRequiredMixin, KnowledgeScopeMixin, View):
+    @method_decorator(ratelimit(key="user", rate=RATELIMIT_MUTATION, method="POST", block=True))
+    def post(self, request, pk):
+        article = get_object_or_404(self.trashed_articles(), pk=pk)
+        try:
+            deleted_at = DateTimeField().clean(request.POST.get("deleted_at"))
+        except ValidationError:
+            return HttpResponseBadRequest()
+        try:
+            article = restore_article(article, request.user, expected_deleted_at=deleted_at)
+        except ValidationError as exc:
+            messages.error(request, exc.message)
+            return _see_other("core:knowledge_trash")
+        messages.success(request, _("Artikel wiederhergestellt."))
+        route = "knowledge_detail" if article.archived_at or article.published_revision_id else "knowledge_edit"
+        return _see_other(f"core:{route}", pk=pk)
+
+
+class KnowledgePurgeView(FacilityAdminRequiredMixin, KnowledgeScopeMixin, View):
+    def get(self, request, pk):
+        article = get_object_or_404(self.trashed_articles(), pk=pk)
+        return render(
+            request,
+            "core/knowledge/delete_confirm.html",
+            {
+                "article": article,
+                "action_token": _action_token(request, "purge", pk, article.deleted_at),
+                "purge": True,
+            },
+        )
+
+    @method_decorator(ratelimit(key="user", rate=RATELIMIT_MUTATION, method="POST", block=True))
+    def post(self, request, pk):
+        article = get_object_or_404(self.trashed_articles(), pk=pk)
+        if not _confirmed(request, "purge", pk, article.deleted_at):
+            messages.error(request, _("Die Bestätigung ist abgelaufen oder der Papierkorbeintrag wurde geändert."))
+            return _see_other("core:knowledge_purge", pk=pk)
+        try:
+            purge_article(article, request.user, expected_deleted_at=article.deleted_at)
+        except ValidationError as exc:
+            messages.error(request, exc.message)
+        else:
+            messages.success(request, _("Artikel endgültig gelöscht."))
+        return _see_other("core:knowledge_trash")

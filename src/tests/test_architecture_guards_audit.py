@@ -136,9 +136,10 @@ class TestAuditLogCreationAllowlist:
             # the existing helpers by four lines; no new write site is allowed.
             # Refs #2524: the request period shifts the existing write sites by
             # two more lines; no new write site is allowed.
-            # Refs #2935 and #2998: note retention and type defaults shift the existing writes.
-            209: "update_settings body — settings diff helper",
-            238: "log_settings_change body — second create call",
+            # Refs #2935: private-note retention is included in both lists.
+            # Article trash settings add four lines across the two lists.
+            186: "update_settings body — settings diff helper",
+            215: "log_settings_change body — second create call",
         },
         # Signal-Handler: kein Request, RLS-Session-State explizit gesetzt.
         "core/signals/audit.py": {
@@ -277,12 +278,9 @@ class TestAuditDetailKeyInventory:
         "core/services/deletion.py": (
             1,
             "DELETION_WITHDRAWN kennt EINEN Schluessel, aber dessen Name haengt "
-            "am Zieltyp: ``withdraw_deletion_request`` bedient alle drei "
-            "(Ereignis/Person/Fall) und schlaegt ihn in ``_WITHDRAW_DETAIL_KEY`` "
-            "nach — dieselben Namen, die die drei ``DELETION_REQUESTED``-"
-            "Schreiber literal setzen. Moegliche Schluessel sind genau "
-            "``target_event``/``target_client``/``target_case``, alle drei in "
-            "AUDIT_DETAIL_KEYS deklariert (Refs #2040)",
+            "am Zieltyp: ``_WITHDRAW_DETAIL_KEY`` ordnet Ereignis, Person, Fall "
+            "und Artikel denselben UUID-Schlüsseln wie beim Antrag zu. "
+            "Alle Schlüssel stehen in AUDIT_DETAIL_KEYS (Refs #2040).",
         ),
         "core/services/compliance/breach_detection.py": (
             1,

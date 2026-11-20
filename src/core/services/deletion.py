@@ -15,7 +15,7 @@ from django.utils import timezone
 from django.utils.formats import date_format
 from django.utils.translation import gettext_lazy as _
 
-from core.models import AuditLog, Case, Client, DeletionRequest, Event, User
+from core.models import AuditLog, Case, Client, DeletionRequest, Event, KnowledgeArticle, User
 from core.services.audit import audit_event
 from core.services.targets import TARGET_CASE, TARGET_CLIENT, TARGET_EVENT
 
@@ -37,26 +37,6 @@ def withdraw_blocked_message(status):
     return WITHDRAW_NOT_PENDING_MESSAGE
 
 
-def assert_four_eyes_reviewer(deletion_request, reviewer):
-    """Refuse a reviewer who must not decide this request (four-eyes principle).
-
-    The one guard of every approve and reject path (event, case, person,
-    merge): the reviewer is not the requester, holds the individually granted
-    right ``can_confirm_deletion`` (Refs #1053 — not the role, not only the
-    view gate) and belongs to the facility of the request (Refs #2321, #2338;
-    a reviewer without a facility never matches). The services are the single
-    source of truth, so it runs before the request row is locked and before
-    any write: nothing is locked across the tenant boundary, and a refusal
-    leaves no status change, no reviewer stamp and no audit row.
-    """
-    if deletion_request.requested_by_id == reviewer.pk:
-        raise ValidationError(_("Reviewer darf nicht der Antragsteller sein (Vier-Augen-Prinzip)."))
-    if not reviewer.can_confirm_deletion:
-        raise ValidationError(_("Reviewer benötigt das Recht 'Löschbestätigung' (Vier-Augen-Prinzip)."))
-    if reviewer.facility_id is None or reviewer.facility_id != deletion_request.facility_id:
-        raise ValidationError(_("Antrag gehört zu einer anderen Einrichtung."))
-
-
 #: Der ``detail``-Schluessel je Zieltyp — exakt die Schluessel, die der
 #: ``DELETION_REQUESTED``-Schreiber des jeweiligen Pfades benutzt
 #: (``services/events/deletion.py``, ``services/client/main.py``,
@@ -66,6 +46,7 @@ _WITHDRAW_DETAIL_KEY = {
     DeletionRequest.TargetType.EVENT: "target_event",
     DeletionRequest.TargetType.CLIENT: "target_client",
     DeletionRequest.TargetType.CASE: "target_case",
+    DeletionRequest.TargetType.ARTICLE: "target_article",
 }
 
 
@@ -227,6 +208,14 @@ def annotate_deletion_targets(requests, facility, user) -> None:
         else {}
     )
 
+    article_ids = [r.target_id for r in requests if r.target_type == DeletionRequest.TargetType.ARTICLE]
+    articles = {}
+    if article_ids and user is not None and user.is_assistant_or_above:
+        visible = KnowledgeArticle.objects.for_facility(facility).filter(pk__in=article_ids, deleted_at__isnull=True)
+        if not user.is_lead_or_admin:
+            visible = visible.filter(archived_at__isnull=True, published_revision__published_at__isnull=False)
+        articles = {a.pk: a for a in visible.select_related("draft_revision", "published_revision")}
+
     for dr in requests:
         # Merge-Ziel (Refs #1876): Label + Link fuer „→ <Ziel>" in der Liste;
         # gleiche fail-closed-Regeln wie das Antragsziel selbst.
@@ -262,6 +251,22 @@ def annotate_deletion_targets(requests, facility, user) -> None:
                 continue
             dr.target_label = target.title
             dr.target_url = "" if target.is_deleted else reverse("core:case_detail", args=[target.pk])
+            continue
+
+        if dr.target_type == DeletionRequest.TargetType.ARTICLE:
+            target = articles.get(dr.target_id)
+            dr.target_label = _("Artikel")
+            dr.target_url = ""
+            if target is not None:
+                revision = target.latest_revision if user.is_lead_or_admin else target.published_revision
+                if revision is not None:
+                    dr.target_label = revision.title
+                    route = (
+                        "knowledge_edit"
+                        if not (target.archived_at or target.published_revision_id)
+                        else "knowledge_detail"
+                    )
+                    dr.target_url = reverse(f"core:{route}", args=[target.pk])
             continue
 
         target = events.get(dr.target_id)

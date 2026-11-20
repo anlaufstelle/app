@@ -63,19 +63,25 @@ def ensure_saved_filters() -> int:
 
 
 def ensure_knowledge_articles() -> None:
-    """Provide a published article per facility for the live route probes."""
+    """Provide published and trashed articles per facility for the live route probes."""
+    from django.utils import timezone
+
+    from core.models import KnowledgeArticle
     from core.services.knowledge import published_articles, save_article
 
     for facility in Facility.objects.order_by("name"):
         owner = User.objects.filter(facility=facility, role=User.Role.LEAD).order_by("pk").first()
-        if owner and not published_articles(facility).exists():
-            save_article(
-                facility,
-                owner,
-                {
-                    "artikel-titel": "AuthZ audit article",
-                    "artikel-kategorie": "ablaeufe",
-                    "artikel-inhalt": "Access boundary sample.",
-                },
-                publish=True,
-            )
+        if owner is None:
+            continue
+        values = {
+            "artikel-titel": "AuthZ audit article",
+            "artikel-kategorie": "ablaeufe",
+            "artikel-inhalt": "Access boundary sample.",
+        }
+        if not published_articles(facility).exists():
+            save_article(facility, owner, values, publish=True)
+        if not KnowledgeArticle.objects.for_facility(facility).filter(deleted_at__isnull=False).exists():
+            article = save_article(facility, owner, values)
+            article.deleted_at = timezone.now()
+            article.deleted_by = owner
+            article.save(update_fields=["deleted_at", "deleted_by"])

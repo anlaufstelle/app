@@ -78,6 +78,9 @@ class AuditLog(models.Model):
         # steht nie im ``detail`` (Freitext, #1751).
         CASE_SOFT_DELETED = "case_soft_deleted", _("Fall in Papierkorb")
         CASE_RESTORED = "case_restored", _("Fall wiederhergestellt")
+        KNOWLEDGE_TRASHED = "knowledge_trashed", _("Artikel in Papierkorb")
+        KNOWLEDGE_RESTORED = "knowledge_restored", _("Artikel wiederhergestellt")
+        KNOWLEDGE_PURGED = "knowledge_purged", _("Artikel endgültig gelöscht")
         CASE_ANONYMIZED = "case_anonymized", _("Fall anonymisiert")
         # Refs #1957 (#1860 B5): Ereignis↔Fall-Zuordnung. Bewusst zwei
         # gerichtete Aktionen statt einer generischen „Zuordnung geaendert" —

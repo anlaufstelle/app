@@ -75,14 +75,13 @@ class TestReportKeyBindingsFeedback:
         )
         client.force_login(admin_user)
 
-        edit_body = client.get(reverse("core:config_doctype_update", kwargs={"pk": document_type.pk})).content.decode()
-        assert "Ein Berichtsschlüssel kann mehrere Berichte speisen." in edit_body
+        bodies = (
+            client.get(reverse("core:config_doctype_detail", kwargs={"pk": document_type.pk})).content.decode(),
+            client.get(reverse("core:config_doctype_update", kwargs={"pk": document_type.pk})).content.decode(),
+            client.get(reverse("core:config_fieldtemplate_update", kwargs={"pk": field_template.pk})).content.decode(),
+        )
 
-        for route, pk in (
-            ("core:config_doctype_detail", document_type.pk),
-            ("core:config_fieldtemplate_update", field_template.pk),
-        ):
-            body = client.get(reverse(route, kwargs={"pk": pk})).content.decode()
+        for body in bodies:
             assert "Ergibt sich aus dem Berichtsschlüssel" in body
             assert "mehrere Berichte speisen" in body
 

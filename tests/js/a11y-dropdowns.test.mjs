@@ -29,8 +29,24 @@ function triggerButton() {
 
 const CASES = [
     {
+        name: "createMenu",
+        openProp: "createOpen",
+        open: "toggle",
+        closeWithFocus: "closeWithFocus",
+        expanded: "ariaExpanded",
+        ref: "trigger",
+    },
+    {
         name: "mobileOverflowMenu",
         openProp: "mobileMenu",
+        open: "toggle",
+        closeWithFocus: "closeWithFocus",
+        expanded: "ariaExpanded",
+        ref: "trigger",
+    },
+    {
+        name: "simpleDropdown",
+        openProp: "open",
         open: "toggle",
         closeWithFocus: "closeWithFocus",
         expanded: "ariaExpanded",

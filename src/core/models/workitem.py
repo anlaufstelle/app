@@ -208,6 +208,7 @@ class DeletionRequest(models.Model):
         # (wie ``Event``/``Client``), damit ``target_id`` ohne Zusatzwissen
         # aufloesbar bleibt.
         CASE = "Case", _("Fall")
+        ARTICLE = "KnowledgeArticle", _("Artikel")
 
     objects = FacilityScopedManager()
 

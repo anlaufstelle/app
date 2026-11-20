@@ -30,12 +30,12 @@
         {% endif %}
     </div>
     {% endif %}
-    {% if not article %}{% include "components/_quick_template_choices.html" %}{% endif %}
     {% include "core/knowledge/_editor.html" %}
     {% if article and not current %}
-    <p class="mt-3">
+    <div class="mt-3 flex flex-wrap gap-x-4">
         <a href="{% url 'core:knowledge_archive' article.pk %}" class="inline-flex min-h-[44px] items-center text-sm text-ink-muted hover:text-ink hover:underline">{% trans "Artikel archivieren" %}</a>
-    </p>
+        <a href="{% url 'core:knowledge_delete' article.pk %}" class="inline-flex min-h-[44px] items-center text-sm text-ink-muted hover:text-ink hover:underline">{% trans "Artikel löschen" %}</a>
+    </div>
     {% endif %}
 </div>
 {% endblock %}

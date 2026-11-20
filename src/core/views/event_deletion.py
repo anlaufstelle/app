@@ -4,9 +4,8 @@ Aus ``views/events.py`` ausgekoppelt (Refs #598 #603). Der direkte Staff-
 Löschpfad (``EventDeleteView``) bleibt in ``events.py``, weil er dort zum
 Event-Lifecycle gehört; hier liegt nur der Review-Workflow (Lead/Admin).
 
-``DeletionRequestReviewView`` bedient seit Refs #1818 **drei** Zieltypen
-(Ereignis, Person, Fall). Ein eigener Review-Einstieg je Typ waere ein zweiter
-Ort fuer dieselbe Entscheidung; die Loeschantragsliste ist eine Flaeche.
+``DeletionRequestReviewView`` bedient Ereignisse, Personen, Fälle und Artikel.
+Die Löschantragsliste führt alle Entscheidungen an einer Stelle zusammen.
 """
 
 import logging
@@ -41,6 +40,7 @@ from core.services.deletion import (
     withdraw_deletion_request,
 )
 from core.services.events import approve_deletion, reject_deletion
+from core.services.knowledge_deletion import review_article_deletion
 from core.services.scoping import get_scoped_object
 from core.utils.ratelimit import ratelimit
 from core.views.mixins import DeletionConfirmerRequiredMixin, DeletionRequestListAccessMixin, PaginatedListMixin
@@ -205,6 +205,9 @@ class DeletionRequestReviewView(DeletionConfirmerRequiredMixin, View):
             context.update({"case": case, "may_see_case": case is not None})
             return render(request, "core/cases/deletion_review.html", context)
 
+        if dr.target_type == DeletionRequest.TargetType.ARTICLE:
+            return render(request, "core/knowledge/deletion_review.html", context)
+
         event = None
         if dr.target_type == DeletionRequest.TargetType.EVENT and dr.target_url:
             with suppress(Http404):
@@ -235,15 +238,17 @@ class DeletionRequestReviewView(DeletionConfirmerRequiredMixin, View):
             return redirect("core:deletion_review", pk=pk)
 
         action = request.POST.get("action")
-        # Drei Zieltypen, ein Einstieg (Refs #1818): der Fall-Zweig kam mit
-        # ADR-044 dazu. Die Zuordnung liegt bewusst hier und nicht in den
-        # Services — jeder von ihnen kennt nur seinen eigenen Zieltyp.
+        # Die Löschanträge aller Zieltypen verwenden dieselbe Prüfseite.
         # Merge-Antraege (Refs #1876) laufen ueber dieselbe Flaeche, aber in
         # die Merge-Services: ``approve_client_deletion`` weist sie hart ab.
         is_merge = dr.target_type == DeletionRequest.TargetType.CLIENT and dr.merge_into_id is not None
         approvers = {
             DeletionRequest.TargetType.CLIENT: (approve_client_deletion, reject_client_deletion),
             DeletionRequest.TargetType.CASE: (approve_case_deletion, reject_case_deletion),
+            DeletionRequest.TargetType.ARTICLE: (
+                partial(review_article_deletion, approve=True),
+                partial(review_article_deletion, approve=False),
+            ),
         }
         approve, reject = approvers.get(dr.target_type, (approve_deletion, reject_deletion))
         if is_merge:
