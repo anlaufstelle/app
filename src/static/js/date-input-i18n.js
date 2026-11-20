@@ -59,6 +59,7 @@
         button.type = "button";
         button.className = "app-date-picker-button";
         button.dataset.appDatePickerButton = "";
+        if (visible.id) button.id = visible.id + "__picker";
         const labels = {
             date: ["Kalender öffnen", "Open calendar"],
             time: ["Uhrzeit auswählen", "Choose a time"],
@@ -254,6 +255,16 @@
         else input.value = value;
     }
     window.appDateFields = { language, parse, format, enhance, validate, setISO };
+    document.addEventListener("htmx:oobBeforeSwap", event => {
+        const { target, fragment } = event.detail;
+        const active = document.activeElement;
+        if (!active?.matches("[data-app-date-picker-button]") || !target.contains(active)) return;
+        const id = active.previousElementSibling.id;
+        if (!id) return;
+        const replacement = fragment.querySelector("#" + CSS.escape(id));
+        // HTMX restores focus by ID before Alpine initializes the replacement.
+        if (replacement) enhance(replacement);
+    });
     document.addEventListener("submit", event => {
         if (!event.target.noValidate && !validate(event.target)) { event.preventDefault(); event.stopImmediatePropagation(); }
     }, true);
