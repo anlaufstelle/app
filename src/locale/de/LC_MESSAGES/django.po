@@ -16618,6 +16618,7 @@ msgid "%(count)s Aktivität gefunden."
 msgid_plural "%(count)s Aktivitäten gefunden."
 msgstr[0] "%(count)s Aktivität gefunden."
 msgstr[1] "%(count)s Aktivitäten gefunden."
+
 msgid "Artikel verwenden die Sensibilitätsstufe Normal."
 msgstr "Artikel verwenden die Sensibilitätsstufe Normal."
 
