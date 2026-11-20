@@ -226,7 +226,7 @@ def save_article(facility, user, values, *, article=None, document_type=None, ex
             document_type = knowledge_types(facility).filter(pk=document_type.pk).first()
             if document_type is None:
                 raise ValidationError(_("Wählen Sie einen gültigen Dokumentationstyp für diesen Artikel."))
-        article = KnowledgeArticle(facility=facility, document_type=document_type)
+        article = KnowledgeArticle(facility=facility, document_type=document_type, created_by=user)
     else:
         lock_dynamic_protection(facility.pk)
         article = _locked_article(facility.pk, article.pk, expected_revision)
