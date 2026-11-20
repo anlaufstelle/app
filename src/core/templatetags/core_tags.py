@@ -8,7 +8,10 @@ from django.urls import reverse
 from django.utils.html import format_html, format_html_join
 from django.utils.translation import gettext as _
 
+from core.services.account_labels import account_label
+
 register = template.Library()
+register.filter("account_label", account_label)
 
 
 @register.simple_tag
@@ -256,7 +259,7 @@ _MODEL_URL_MAP = {
 
 
 @register.simple_tag
-def activity_target_url(activity):
+def activity_target_url(activity, prefetched=False):
     """Resolve a detail URL for an Activity's GenericFK target.
 
     Zwei Sperren, nicht eine: ``verb == "deleted"`` faengt die Zeile ab, die
@@ -276,7 +279,11 @@ def activity_target_url(activity):
     url_name = _MODEL_URL_MAP.get(model_name)
     if not url_name:
         return ""
-    if model_name == "case":
+    if prefetched:
+        target = activity.target
+        if target is None or target.facility_id != activity.facility_id or getattr(target, "is_deleted", False):
+            return ""
+    elif model_name == "case":
         from core.models import Case
 
         if not Case.objects.filter(pk=activity.target_id, is_deleted=False).exists():

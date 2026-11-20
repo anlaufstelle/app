@@ -101,3 +101,18 @@ def test_knowledge_document_type_config_shows_the_protected_templates(client, ad
     response = client.post(reverse("core:config_doctype_delete", args=[knowledge_type.pk]))
     assert response.url == detail
     assert DocumentType.objects.filter(pk=knowledge_type.pk).exists()
+
+
+def test_config_creates_second_article_type_with_shared_core_fields(client, admin_user, facility):
+    first_type = ensure_knowledge_schema(facility)
+    client.force_login(admin_user)
+    response = client.post(
+        reverse("core:config_doctype_create"),
+        {"name": "Checkliste", "entity_type": "knowledge", "sensitivity": "normal", "is_active": "on"},
+    )
+    assert response.status_code == 302
+    second_type = DocumentType.objects.for_facility(facility).get(name="Checkliste")
+    assert second_type.entity_type == DocumentType.EntityType.KNOWLEDGE
+    assert set(first_type.fields.values_list("field_template_id", flat=True)) == set(
+        second_type.fields.values_list("field_template_id", flat=True)
+    )

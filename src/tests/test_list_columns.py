@@ -450,9 +450,7 @@ def test_custom_output_replaces_default_cells_and_preserves_controls(client, fac
     assert 'data-testid="column-row-open"' in html
 
 
-def test_entry_and_identifier_are_configurable_without_moving_the_detail_link(
-    client, facility, staff_user, client_identified
-):
+def test_saved_id_column_reuses_the_required_detail_link(client, facility, staff_user, client_identified):
     from django.urls import reverse
 
     title_key = "own:base:pseudonym"
@@ -461,7 +459,7 @@ def test_entry_and_identifier_are_configurable_without_moving_the_detail_link(
     path = reverse("core:client_list")
     editor_url = reverse("core:list_columns", kwargs={"list_kind": "clients"})
     editor = client.get(editor_url).context
-    assert id_key in {column["key"] for _, columns in editor["groups"] for column in columns}
+    assert id_key not in {column["key"] for _, columns in editor["groups"] for column in columns}
     assert id_key not in editor["draft_keys"]
 
     preference = save_columns(
@@ -473,12 +471,15 @@ def test_entry_and_identifier_are_configurable_without_moving_the_detail_link(
     first_cell = html.split("<tbody", 1)[1].split("</td>", 1)[0]
     assert reverse("core:client_detail", args=[client_identified.pk]) in first_cell
     assert client_identified.pseudonym in first_cell
-    assert response.context["list_columns"]["rows"][0]["cells"][-1]["value"] == client_identified.pk
-    assert client.get(editor_url).context["draft_keys"][0] == title_key
+    assert html.count(f">{client_identified.pk}</a>") == 1
+    assert f'aria-label="{client_identified.pk} · {client_identified.pseudonym}"' in first_cell
+    offered_keys = client.get(editor_url).context["draft_keys"]
+    assert offered_keys[0] == title_key
+    assert id_key not in offered_keys
 
     save_columns(facility, staff_user, "clients", [], preference_id=preference.pk, revision=1)
     html = client.get(path).content.decode().split('data-testid="custom-list-columns"', 1)[1]
-    assert 'data-testid="column-row-open">Details' in html
+    assert f'data-testid="column-row-open">{client_identified.pk}</a>' in html
 
 
 def test_foreign_facility_and_owner_cannot_modify_preferences(facility, other_facility, staff_user, lead_user):
@@ -773,3 +774,98 @@ def test_column_catalogue_adds_one_entry_per_button_and_reports_the_search(clien
     client.cookies["django_language"] = "en"
     localized = client.get(url).content.decode()
     assert 'data-no-match="No available column matches “%(q)s”.' in localized
+
+
+@pytest.mark.parametrize("kind", ("clients", "cases"))
+def test_creator_is_optional_and_only_available_for_the_record(facility, staff_user, kind):
+    catalogue = column_catalogue(facility, staff_user, kind)
+    assert "own:base:created_by" in catalogue
+    assert "client:base:created_by" not in catalogue
+    assert "created_by" not in {
+        column["base"] for column in column_configuration(req(staff_user, facility), kind, editor=True)["columns"]
+    }
+
+
+@pytest.mark.parametrize(
+    ("kind", "route"), (("imports", "import_list"), ("clients_trash", "client_trash"), ("cases_trash", "case_trash"))
+)
+def test_creator_column_editor_preserves_list_permissions(
+    client, admin_user, assistant_user, staff_user, lead_user, kind, route
+):
+    editor = reverse("core:list_columns", kwargs={"list_kind": kind})
+    for user in (assistant_user, staff_user, lead_user):
+        client.force_login(user)
+        assert client.get(reverse("core:" + route)).status_code == 403
+        assert client.get(editor).status_code == 403
+    client.force_login(admin_user)
+    assert client.get(editor).status_code == 200
+
+
+def test_creator_labels_sort_by_the_visible_name_and_hide_foreign_accounts(
+    client, facility, other_facility, staff_user, assistant_user, client_identified, client_qualified
+):
+    from core.models import User
+
+    staff_user.display_name = "Zulu Creator"
+    staff_user.save(update_fields=["display_name"])
+    assistant_user.first_name = ""
+    assistant_user.last_name = "Alpha Creator"
+    assistant_user.save(update_fields=["first_name", "last_name"])
+    foreign_user = User.objects.create_user(
+        username="foreign-creator", display_name="Foreign Creator", facility=other_facility
+    )
+    client_identified.created_by = staff_user
+    client_identified.save(update_fields=["created_by"])
+    client_qualified.created_by = assistant_user
+    client_qualified.save(update_fields=["created_by"])
+    foreign = type(client_identified).objects.create(
+        facility=facility, pseudonym="Foreign Account Fixture", created_by=foreign_user
+    )
+    save_columns(
+        facility,
+        assistant_user,
+        "clients",
+        ["own:base:pseudonym", "own:base:created_by"],
+        preference_id=None,
+        revision=0,
+    )
+    client.force_login(assistant_user)
+    response = client.get(reverse("core:client_list"), {"sort": "own:base:created_by"})
+    assert response.status_code == 200
+    rows = response.context["list_columns"]["rows"]
+    assert [row["pk"] for row in rows] == [client_qualified.pk, client_identified.pk, foreign.pk]
+    assert [row["cells"][0]["value"] for row in rows] == ["Alpha Creator", "Zulu Creator", "Nicht verfügbar"]
+    assert b"Foreign Creator" not in response.content and b"foreign-creator" not in response.content
+
+
+def test_creator_column_queries_are_batched(facility, staff_user, client_identified, client_qualified):
+    from django.db import connection
+    from django.test.utils import CaptureQueriesContext
+
+    save_columns(facility, staff_user, "clients", ["own:base:created_by"], preference_id=None, revision=0)
+    counts = []
+    for records in ([client_identified], [client_identified, client_qualified]):
+        request = req(staff_user, facility)
+        with CaptureQueriesContext(connection) as captured:
+            context = list_column_context(request, "clients", records)
+        assert all(row["cells"][0]["state"] == "value" for row in context["list_columns"]["rows"])
+        counts.append(len(captured))
+    assert counts[0] == counts[1]
+
+
+def test_import_creator_column_preserves_default_and_handles_deleted_accounts(client, admin_user, import_job):
+    client.force_login(admin_user)
+    url = reverse("core:import_list")
+    response = client.get(url)
+    assert b'data-label="ID"' in response.content
+    assert b'data-label="Erstellt von"' in response.content
+    assert reverse("core:import_detail", args=[import_job.pk]).encode() in response.content
+
+    import_job.created_by = None
+    import_job.save(update_fields=["created_by"])
+    assert b"Nicht angegeben" in client.get(url).content
+
+    columns = reverse("core:list_columns", kwargs={"list_kind": "imports"})
+    response = client.post(columns, {"operation": "save", "columns": [], "revision": 0})
+    assert response.status_code == 302
+    assert b'data-label="Erstellt von"' not in client.get(url).content

@@ -196,6 +196,7 @@
     "fallback": {
       "seconds_per_test": 2.9885,
       "test_counts": {
+        "test_activity_list.py": 3,
         "test_passkey_removal_takeover.py": 4,
         "test_quick_exit_geometry.py": 171
       }

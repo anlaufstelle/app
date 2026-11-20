@@ -17,7 +17,9 @@ from core.forms.list_columns import ListColumnsForm
 from core.models import AuditLog
 from core.services.audit import log_audit_event
 from core.services.list_columns import (
+    CREATOR_ONLY_LISTS,
     DEFAULT_KEYS,
+    IDENTIFIER_COLUMN,
     LIST_ROUTES,
     ColumnsConflictError,
     column_configuration,
@@ -43,8 +45,8 @@ class ListColumnsView(AssistantOrAboveRequiredMixin, View):
         config = column_configuration(request, list_kind, editor=True)
         catalogue = config["catalogue"]
         selected = columns if columns is not None else [item["key"] for item in config["columns"]]
-        entry_key = DEFAULT_KEYS[list_kind][0]
-        selected = sorted(selected, key=lambda key: key != entry_key)
+        entry_key = None if list_kind in CREATOR_ONLY_LISTS else DEFAULT_KEYS[list_kind][0]
+        selected = sorted((key for key in selected if key != IDENTIFIER_COLUMN), key=lambda key: key != entry_key)
         stored = config["preference"].columns if config["preference"] else []
         if form is None:
             form = ListColumnsForm(
@@ -60,7 +62,7 @@ class ListColumnsView(AssistantOrAboveRequiredMixin, View):
         search = query.casefold()
         groups = {}
         for key, item in catalogue.items():
-            if key in selected:
+            if key == IDENTIFIER_COLUMN or key in selected:
                 continue
             matches = search in str(item["label"]).casefold() or search in str(item["group"]).casefold()
             groups.setdefault(item["group"], []).append({**item, "matches_query": matches})
@@ -94,22 +96,22 @@ class ListColumnsView(AssistantOrAboveRequiredMixin, View):
         }
 
     def get(self, request, list_kind):
-        if response := saved_filter_guard(request, list_kind):
+        if list_kind not in CREATOR_ONLY_LISTS and (response := saved_filter_guard(request, list_kind)):
             return response
         return render(request, "core/list_columns/edit.html", self._context(request, list_kind))
 
     @transaction.atomic
     def post(self, request, list_kind):
-        if response := saved_filter_guard(request, list_kind):
+        if list_kind not in CREATOR_ONLY_LISTS and (response := saved_filter_guard(request, list_kind)):
             return response
         config = column_configuration(request, list_kind, editor=True)
         stored = config["preference"].columns if config["preference"] else []
         form = ListColumnsForm(request.POST, catalogue=config["catalogue"], stored_columns=stored)
         columns = [item["key"] for item in config["columns"]]
-        entry_key = DEFAULT_KEYS[list_kind][0]
+        entry_key = None if list_kind in CREATOR_ONLY_LISTS else DEFAULT_KEYS[list_kind][0]
         status = 200
         if form.is_valid():
-            columns = form.cleaned_data["columns"]
+            columns = [key for key in form.cleaned_data["columns"] if key != IDENTIFIER_COLUMN]
             operation = request.POST.get("operation", "")
             try:
                 if operation in ("save", "reset") and config.get("active_view"):
@@ -148,7 +150,7 @@ class ListColumnsView(AssistantOrAboveRequiredMixin, View):
                 if operation.startswith("add:"):
                     # Each catalogue entry carries its own button; column keys contain colons themselves.
                     key = operation.removeprefix("add:")
-                    if key not in config["catalogue"]:
+                    if key == IDENTIFIER_COLUMN or key not in config["catalogue"]:
                         raise ValidationError(_("Ungültige Aktion."))
                     if key not in columns:
                         columns.append(key)
