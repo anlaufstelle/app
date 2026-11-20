@@ -33,7 +33,7 @@ Schriften und die Abstände der Geschwisterlisten. Es entsteht kein zweites Them
 
 | Capability | Canonical owner | Source of truth | Allowed variants | Verification |
 |---|---|---|---|---|
-| Select/Listbox | Native select in existing list filter forms | Kontakte-/Fallliste | Platform-owned popup | Keyboard and narrow browser viewport |
+| Select/Listbox | Native select in existing list filter forms | Kontakte-/Fallliste und Wissensredaktion | Platform-owned popup | Keyboard and narrow browser viewport |
 | Date | Native date input with app_date_attrs | date_input template tags | Platform-owned calendar | Locale, keyboard and range tests |
 | Table frame | `.list-frame`, `.list-toolbar`, `.list-footer`, `.list-menu` and `.list-table` in src/static/css/input.css; components/_pagination.html, _list_error.html and _list_loading.html | input.css component classes | Frame for record lists; `.list-table` rows become labelled cards below sm via `data-label`; footer with entry range and page links; dimmed rows while loading, retry notice on failure | Render and narrow browser viewport tests |
 | Form | components/_filter_bar.html (the one toolbar, `list-toolbar`), _list_filter_chips.html, _entity_list_filter_form.html and _field_filters.html | Shared list controls | GET, HTMX, full page without JavaScript; chip row only while filters are active | Unit and browser tests |
@@ -116,7 +116,9 @@ nach Kategorie. In der Leseansicht führt ein Inhaltsverzeichnis zu den
 Überschriften, auf schmalen Ansichten steht es vor dem Artikeltext.
 Markdown-Tabellen behalten ihre Spalten und lassen sich bei Überbreite innerhalb
 des Artikels horizontal scrollen. Die Redaktion verwendet den gemeinsamen Tabellenrahmen mit Titel, Kategorie,
-Status und Änderungsdatum. Die Kopfzeilensuche filtert den aktuellen Titel.
+Status und Änderungsdatum. Kopfzeilensuche, Status und Kategorie filtern die
+aktuell gezeigte Fassung. Aktive Bedingungen sind einzeln entfernbar. Die
+Trefferzahl steht bei der Liste und wird vorgelesen.
 Archivierte Titel öffnen eine schreibgeschützte Detailansicht für die
 Redaktion. Die Reaktivierung zeigt vorab, ob der Artikel wieder für das Team
 erscheint.

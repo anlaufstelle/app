@@ -1,11 +1,17 @@
 """Facility-scoped article search and transactional publication."""
 
+from urllib.parse import urlencode
+
 from django.contrib.postgres.search import SearchQuery, SearchVector
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
+from django.db.models import Case, Value, When
 from django.db.models.fields.json import KeyTextTransform
+from django.db.models.functions import Coalesce, Lower
+from django.urls import reverse
 from django.utils import timezone
 from django.utils.translation import gettext as _
+from django.utils.translation import gettext_lazy
 
 from core.forms.knowledge import KnowledgeArticleForm
 from core.models import KnowledgeArticle, KnowledgeArticleRevision
@@ -22,6 +28,14 @@ from core.services.knowledge_schema import (
 
 class KnowledgeConflictError(ValidationError):
     """The edit is based on an outdated revision."""
+
+
+EDITORIAL_STATUSES = {
+    "draft": gettext_lazy("Entwurf"),
+    "published": gettext_lazy("Veröffentlicht"),
+    "revision": gettext_lazy("Entwurf zur veröffentlichten Fassung"),
+    "archived": gettext_lazy("Archiviert"),
+}
 
 
 def published_articles(facility, *, query=""):
@@ -48,6 +62,66 @@ def category_choices(facility):
     return {
         option["slug"]: knowledge_category_label(option["slug"], option["label"]) for option in category.options_json
     }
+
+
+def editorial_filter_state(facility, params):
+    categories = category_choices(facility)
+    filters = {}
+    if query := params.get("q", "")[:150].strip():
+        filters["q"] = query
+    if (status := params.get("status")) in EDITORIAL_STATUSES:
+        filters["status"] = status
+    if (category := params.get("category")) in categories:
+        filters["category"] = category
+    return filters, categories
+
+
+def filtered_editorial_articles(articles, filters):
+    articles = articles.annotate(
+        editorial_status=Case(
+            When(archived_at__isnull=False, then=Value("archived")),
+            When(draft_revision__isnull=True, then=Value("published")),
+            When(published_revision__isnull=True, then=Value("draft")),
+            default=Value("revision"),
+        ),
+        editorial_title=Coalesce(
+            KeyTextTransform(KNOWLEDGE_TITLE, "draft_revision__data_json"),
+            KeyTextTransform(KNOWLEDGE_TITLE, "published_revision__data_json"),
+        ),
+    )
+    if query := filters.get("q"):
+        articles = articles.filter(editorial_title__icontains=query)
+    if status := filters.get("status"):
+        articles = articles.filter(editorial_status=status)
+    if category := filters.get("category"):
+        articles = articles.alias(
+            editorial_category=Case(
+                When(
+                    draft_revision__isnull=False,
+                    then=KeyTextTransform(KNOWLEDGE_CATEGORY, "draft_revision__data_json"),
+                ),
+                default=KeyTextTransform(KNOWLEDGE_CATEGORY, "published_revision__data_json"),
+            )
+        ).filter(editorial_category=category)
+    return articles.order_by(Lower("editorial_title"), "pk")
+
+
+def editorial_filter_chips(filters, categories):
+    values = {
+        "q": (_("Suche"), filters.get("q", "")),
+        "status": (_("Status"), EDITORIAL_STATUSES.get(filters.get("status"))),
+        "category": (_("Kategorie"), categories.get(filters.get("category"))),
+    }
+    url = reverse("core:knowledge_editorial")
+    chips = []
+    for key, (label, value) in values.items():
+        if not value:
+            continue
+        remaining = urlencode({name: item for name, item in filters.items() if name != key})
+        chips.append(
+            {"key": key, "label": f"{label}: {value}", "remove_url": f"{url}?{remaining}" if remaining else url}
+        )
+    return chips
 
 
 def _assert_editor(facility_id, user):
