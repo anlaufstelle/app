@@ -35,7 +35,7 @@ class TestSidebarCreateButtons:
 
         trigger.click()
         expect(dropdown).to_be_visible()
-        page.locator("main h1").first.click()
+        page.get_by_role("heading", name="Zeitstrom", level=1, exact=True).click()
         expect(dropdown).to_be_hidden()
 
         page.set_viewport_size({"width": 800, "height": 350})
