@@ -135,8 +135,6 @@ FACILITY_MISSING_EXEMPT_URLS = (
 #: haelt die Ableitung „freigestellt ist genau ``public`` + ``auth-flow``"
 #: ohne eine einzige gepflegte Ausnahme dicht.
 FACILITY_MISSING_EXEMPT_PATHS = (
-    # Der Editor braucht den Einrichtungskontext, der Rollen-Einstieg ist freigestellt.
-    "/start/",
     # Uebergabe-Redirect/-Ansicht (public, ALL_AUTH): exakt, damit die
     # Schreibroute /uebergabe/notiz/ (facility-write, Refs #2042) nicht mit
     # durch einen Praefix rutscht.
