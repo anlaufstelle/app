@@ -11,7 +11,6 @@ therefore behaves unchanged.
 from django.urls import include, path
 from django.views.generic import RedirectView
 
-from core.urls._knowledge import legacy_urlpatterns as legacy_knowledge_urlpatterns
 from core.views.account import AccountProfileView
 from core.views.attachments import (
     AttachmentDownloadView,
@@ -234,8 +233,7 @@ urlpatterns = [
     path("uebergabe/", RedirectView.as_view(url="/?view=uebergabe", permanent=True), name="handover"),
     # Refs #2042: Schreibpfad der manuellen Schichtnotiz (HTMX-POST).
     path("uebergabe/notiz/", HandoverNoteUpdateView.as_view(), name="handover_note"),
-    path("knowledge/", include("core.urls._knowledge")),
-    path("wissen/", include(legacy_knowledge_urlpatterns)),
+    path("wissen/", include("core.urls._knowledge")),
     # Refs #2935: privater Markdown-Notizblock je Konto.
     path("notizen/", PersonalNoteView.as_view(), name="personal_note"),
     # Redirects (alte URLs)

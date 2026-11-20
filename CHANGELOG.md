@@ -42,7 +42,6 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
-- **Adresse der Wissensdatenbank** (#94) — Links in der Anwendung öffnen Wissen unter `/knowledge/`. Gespeicherte Links unter `/wissen/` führen mit ihren Filtern zum entsprechenden Ziel.
 - **Ereignisse in der Navigation** (#2958) — Die Liste der dokumentierten Kontakte ist in der Seitenleiste und im mobilen Mehr-Menü als „Ereignisse“ erreichbar.
 - **Hilfe zum aktuellen Bereich** (#2101) — „Hilfe“ in Navigation und Fußzeile öffnet direkt das passende Thema. Für Seiten ohne eigenes Thema öffnet sich die Übersicht.
 - **Rückwege für Offline-Formulare** (#1844) — Ohne Netz führt ein Rücklink von der Personenansicht zu Personen, von der Kontakterfassung zum Zeitstrom und vom Aufgabenformular zu Aufgaben.
