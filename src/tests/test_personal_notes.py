@@ -1,12 +1,15 @@
 """Privater Notizblock — Rendering und Service (Refs #2935)."""
 
 import json
+from datetime import timedelta
 
 import pytest
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import IntegrityError, connection
+from django.utils import timezone
 
-from core.models import PersonalNote
+from core.models import AuditLog, PersonalNote, Settings
+from core.retention import enforcement
 from core.services import personal_notes
 from core.services.personal_notes import (
     MAX_NOTE_LENGTH,
@@ -56,6 +59,36 @@ def test_note_is_private_per_account(facility, staff_user, lead_user):
     assert _save(facility, staff_user, "geheim", 0) == 1
     assert load_note(facility, staff_user)[:2] == ("geheim", 1)
     assert load_note(facility, lead_user)[:2] == ("", 0)
+
+
+def test_retention_is_scoped_to_facility_and_respects_deadline(facility, other_facility, staff_user, lead_user):
+    period, _ = Settings.objects.update_or_create(facility=facility, defaults={"retention_personal_notes_days": 30})
+    now = timezone.now()
+    cutoff = now - timedelta(days=30)
+    oldest = PersonalNote.objects.create(facility=facility, owner=staff_user, body={})
+    boundary = PersonalNote.objects.create(facility=facility, owner=lead_user, body={})
+    other = PersonalNote.objects.create(facility=other_facility, owner=staff_user, body={})
+    PersonalNote.objects.filter(pk__in=[oldest.pk, other.pk]).update(updated_at=cutoff - timedelta(seconds=1))
+    PersonalNote.objects.filter(pk=boundary.pk).update(updated_at=cutoff)
+
+    assert enforcement.enforce_personal_notes(facility, period, now, dry_run=True) == {"count": 1}
+    assert PersonalNote.objects.count() == 3
+    assert enforcement.enforce_personal_notes(facility, period, now, dry_run=False) == {"count": 1}
+    assert set(PersonalNote.objects.values_list("pk", flat=True)) == {boundary.pk, other.pk}
+    entry = AuditLog.objects.get(target_type="PersonalNote", action=AuditLog.Action.DELETE)
+    assert entry.detail["count"] == 1
+    assert entry.detail["retention_days"] == 30
+    assert entry.target_id == ""
+
+
+def test_retention_deadline_can_be_longer_than_representable_date_range(facility, staff_user):
+    period, _ = Settings.objects.update_or_create(
+        facility=facility, defaults={"retention_personal_notes_days": 1_000_000_000}
+    )
+    note = PersonalNote.objects.create(facility=facility, owner=staff_user, body={})
+
+    assert enforcement.enforce_personal_notes(facility, period, timezone.now(), dry_run=False) == {"count": 0}
+    assert PersonalNote.objects.filter(pk=note.pk).exists()
 
 
 def test_note_is_stored_encrypted_and_never_in_repr(facility, staff_user):

@@ -1,18 +1,18 @@
 {% load i18n list_bulk_tags %}
 {% if result_count_oob %}{% include "core/events/partials/result_count.html" %}{% endif %}
-{% if filter_form_oob %}{% include "components/_saved_list_filters.html" %}
-{% include "core/events/partials/filter_form.html" %}{% endif %}
+{% if filter_form_oob %}{% include "core/events/partials/filter_form.html" %}{% endif %}
 {% list_bulk_config 'events' as bulk %}
 <div data-list-bulk-region x-data="listBulkSelect">
 {% include "components/_list_bulk_toolbar.html" with bulk=bulk %}
-{% include "components/_list_columns_link.html" %}
-{% include "components/_list_ordering.html" %}
+{% include "components/_list_filter_chips.html" %}
 {% if list_columns.customized %}
 {% include "components/_list_columns_table.html" %}
 {% include "components/_pagination.html" with page=events extra_params=pagination_params %}
 {% else %}
 {% if events %}
-<div class="feed-rows" aria-label="{% translate 'Kontakte' %}">
+<div class="px-2 pt-1">{% include "components/_list_bulk_master.html" with text=1 %}</div>
+{# Inside the list frame the feed rows drop their own border (#2946). #}
+<div class="feed-rows border-0 rounded-none border-b border-subtle-soft" aria-label="{% translate 'Kontakte' %}">
 <div data-event-columns="" class="hidden md:block {% if bulk %}md:ml-[52px]{% endif %}">
     {% translate "Zeit" as sort_time_label %}
     {% translate "Typ" as sort_type_label %}
@@ -36,7 +36,7 @@
 </div>
 {% include "components/_pagination.html" with page=events extra_params=pagination_params %}
 {% else %}
-<p class="bg-surface border border-subtle rounded-[10px] p-6 text-ink-muted">{% translate "Keine Kontakte gefunden." %}</p>
+<p class="p-6 text-ink-muted">{% translate "Keine Kontakte gefunden." %}</p>
 {% endif %}
 
 {% endif %}

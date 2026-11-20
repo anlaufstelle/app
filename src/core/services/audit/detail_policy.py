@@ -105,6 +105,7 @@ AUDIT_DETAIL_KEYS: dict[str, str] = {
     # Refs #2042: Zaehler der endgueltig geloeschten Uebergabenotizen
     # desselben Laufs — Menge, kein Inhalt.
     "hard_deleted_handover_notes": "Zaehler des Retention-Laufs (Refs #2042)",
+    "hard_deleted_personal_notes": "Number of expired personal notes deleted by retention (Refs #2935)",
     "pruned_auditlog": "Zaehler des Retention-Laufs",
     "pruned_offline_revocations": "Zaehler des Retention-Laufs",
     "clients": "Entitaeten-Zaehler des Einrichtungs-Exports",

@@ -42,3 +42,11 @@ MFA_ENFORCE_PRIVILEGED_ROLES = os.environ.get("E2E_MFA_ENFORCE_ROLES", "0") == "
 # Demo-Bereichsauswahl im E2E nur auf ausdrücklichen Schalter (Refs #2285): der
 # Standard-E2E-Lauf bleibt ohne Demo-Modus, die Demo-Specs skippen ohne den Schalter.
 DEMO_MODE = os.environ.get("E2E_DEMO_MODE", "0") == "1"
+if DEMO_MODE:
+    UMAMI_PUBLIC_WEBSITE_ID = os.environ.get("E2E_UMAMI_PUBLIC_WEBSITE_ID") or None
+    UMAMI_WEBSITE_ID = os.environ.get("E2E_UMAMI_WEBSITE_ID") or None
+    UMAMI_SCRIPT_SRC = os.environ.get("E2E_UMAMI_SCRIPT_SRC", "")
+    UMAMI_RECORDER_SRC = os.environ.get("E2E_UMAMI_RECORDER_SRC", "")
+    UMAMI_REQUIRE_CONSENT = True
+    DEMO_LEGAL_IMPRINT_URL = "/impressum/"
+    DEMO_LEGAL_PRIVACY_URL = "/datenschutzerklaerung/"

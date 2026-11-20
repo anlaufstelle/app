@@ -124,6 +124,12 @@ class Settings(models.Model):
             "bevor enforce_retention sie endgültig löscht."
         ),
     )
+    retention_personal_notes_days = models.PositiveIntegerField(
+        default=90,
+        validators=[MinValueValidator(1)],
+        verbose_name=_("Aufbewahrung privater Notizen (Tage)"),
+        help_text=_("Nach wie vielen Tagen ohne Änderung private Notizen endgültig gelöscht werden."),
+    )
     client_trash_days = models.PositiveIntegerField(
         default=30,
         verbose_name=_("Papierkorb-Frist (Tage)"),

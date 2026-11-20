@@ -83,9 +83,9 @@ The handover shows one free-text field per shift -- what the outgoing worker wan
 
 ## D4. Private scratchpad (#2935)
 
-Under “Notes”, staff can keep editing a single page per account and facility. Only that account can read and edit the content in the application. The text is stored encrypted. Use the designated records for case documentation. The field hint asks staff to use pseudonyms in working notes.
+Under “My profile → Notes”, staff can keep editing a single page per account and facility. Only that account can read and edit the content in the application. The text is stored encrypted. Use the designated records for case documentation. The field hint asks staff to use pseudonyms in working notes.
 
-The current content is kept until the account clears the text and saves, or the account or facility is deleted. When responding to an access request, the operator reviews relevant scratchpad content outside the automatic client data export.
+The retention job permanently deletes a private note once it is older than the configured period, measured from its last edit. Each facility can set the period under “Administration → Settings → Data protection and retention”. The default is 90 days. Clearing the text and saving deletes the note immediately. Deleting the account or the facility also deletes the note. When responding to an access request, the operator reviews relevant scratchpad content outside the automatic client data export.
 
 ## E. Terms
 
@@ -94,4 +94,4 @@ Definitions (PII, k-anonymity, k-anon retention, pseudonymization, legal hold, s
 <!-- translation-source: docs/datenschutz.md -->
 <!-- translation-version: v0.99.11 -->
 <!-- translation-date: 2026-10-07 -->
-<!-- source-hash: 6118345de07836f4a5ddb55e5cf68a9af5badfc3 -->
+<!-- source-hash: bd36085b691e01235ff1ea7ef35eb75598eb60b8 -->

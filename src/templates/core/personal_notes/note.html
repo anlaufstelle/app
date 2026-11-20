@@ -1,15 +1,16 @@
 {% extends "base.html" %}
-{% load i18n %}
+{% load i18n nav_tags %}
 
 {% block title %}{% trans "Notizen" %} – Anlaufstelle{% endblock %}
 
 {% block content %}
 <div class="max-w-3xl">
+    {% back_link %}
     <h1 class="text-[22px] font-bold text-ink mb-1">{% trans "Notizen" %}</h1>
     <p class="text-[13px] text-ink-muted mb-5">{% trans "Ihr privater Notizblock: nur Sie sehen ihn. Bitte keine Klarnamen — Pseudonyme wie in der Dokumentation." %}</p>
 
     {% if error %}
-    <div class="bg-red-50 border border-red-200 rounded-[10px] p-3 mb-3" role="alert" data-testid="personal-note-error">
+    <div id="personal-note-error" class="bg-red-50 border border-red-200 rounded-[10px] p-3 mb-3" role="alert" data-testid="personal-note-error">
         <p class="text-[13px] text-red-700">{{ error }}{% if conflict and stored %} {% trans "Ihre Eingabe steht im Feld. Erneutes Speichern ersetzt den unten gezeigten gespeicherten Stand." %}{% endif %}</p>
     </div>
     {% endif %}
@@ -22,14 +23,15 @@
         <a href="{% url 'core:personal_note' %}?edit=1" class="btn-primary inline-flex items-center min-h-[44px] px-4" data-testid="personal-note-edit">{% trans "Bearbeiten" %}</a>
     </p>
     {% elif mode == "edit" %}
-    <form method="post" action="{% url 'core:personal_note' %}" class="card p-5">
+    <form method="post" action="{% url 'core:personal_note' %}" class="card p-5" novalidate>
         {% csrf_token %}
         <input type="hidden" name="revision" value="{{ revision|stringformat:'d' }}">
         <input type="hidden" name="note" value="{{ note_id|default_if_none:'' }}">
         <label for="personal-note-text" class="block text-[12px] font-semibold text-ink-soft mb-1">{% trans "Notiz (Markdown)" %}</label>
         <textarea id="personal-note-text" name="text" rows="18" maxlength="{{ max_length|stringformat:'d' }}"
-                  aria-describedby="personal-note-help"
-                  class="w-full rounded-[10px] border border-subtle bg-canvas px-3 py-2 font-mono text-[13px] text-ink"
+                  aria-describedby="personal-note-help{% if error %} personal-note-error{% endif %}"
+                  {% if error and not conflict %}aria-invalid="true"{% endif %}
+                  class="w-full resize-none rounded-[10px] border border-subtle bg-canvas px-3 py-2 font-mono text-[13px] text-ink"
                   data-testid="personal-note-text">
 {{ text }}</textarea>
         <p id="personal-note-help" class="mt-1 text-[12px] text-ink-muted">{% trans "Formatierung mit Markdown, zum Beispiel # Überschrift oder - Liste. Leer speichern löscht die Notiz." %}</p>
@@ -48,7 +50,7 @@
     <div class="bg-red-50 border border-red-200 rounded-[10px] p-3 mb-3" role="alert" data-testid="personal-note-unreadable">
         <p class="text-[13px] text-red-700">{% trans "Die gespeicherte Notiz lässt sich nicht entschlüsseln. Sie wird nicht überschrieben. Bitte wenden Sie sich an die Anwendungsbetreuung, oder verwerfen Sie die Notiz." %}</p>
     </div>
-    <form method="post" action="{% url 'core:personal_note' %}">
+    <form method="post" action="{% url 'core:personal_note' %}" novalidate>
         {% csrf_token %}
         <input type="hidden" name="revision" value="{{ revision|stringformat:'d' }}">
         <input type="hidden" name="note" value="{{ note_id|default_if_none:'' }}">

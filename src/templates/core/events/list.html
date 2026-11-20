@@ -3,14 +3,18 @@
 {% block title %}{% translate "Kontakte" %} – Anlaufstelle{% endblock %}
 {% block content %}
 {% back_link %}
-<div class="flex flex-wrap items-baseline gap-3 mb-6">
-    <h1 class="text-[22px] font-bold text-ink">{% translate "Kontakte" %}</h1>
+<div data-mobile-heading-wrapper class="flex flex-wrap items-baseline gap-x-2.5 mb-5">
+    <h1 data-mobile-heading class="text-[22px] font-bold text-ink">{% translate "Kontakte" %}</h1>
     {% include "core/events/partials/result_count.html" %}
+    {% include "components/_list_loading.html" with spinner_id="event-filters-spinner" %}
 </div>
-{% include "components/_saved_list_filters.html" %}
-{% include "core/events/partials/filter_form.html" %}
-<div id="event-table" data-hx-no-focus>
-    {% include "core/events/partials/table.html" %}
+<div class="list-frame" data-list-frame>
+    {% include "core/events/partials/filter_form.html" %}
+    {% include "components/_list_error.html" %}
+    <div id="event-table" data-list-table data-hx-no-focus>
+        {% include "core/events/partials/table.html" %}
+    </div>
 </div>
 {% endblock %}
+{% block header_search %}{% include "partials/_search_field.html" with variant="header" list_search=1 %}{% endblock %}
 {% block extra_js %}<script src="{% static 'js/field-filters.js' %}" nonce="{{ request.csp_nonce }}" defer></script>{% endblock %}

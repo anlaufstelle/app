@@ -1,44 +1,32 @@
 {% load i18n %}
 {% comment %}
-Reusable filter bar: one row (search, optional period segment, panel toggle) and a row of
-removable chips. The including template fills the blocks; the panel is a <details>, so it opens
-without JavaScript. Context: ``active_filters`` (dicts with key, text, remove_url),
-``active_filter_count``, ``clear_filters_url``. Callers supply the transport attributes.
+The one toolbar of a list frame (#2946): quick filters, the "Filter (n)" panel, the sort
+selection for phones and the saved filters and views. The including template fills the blocks;
+the panel is a <details>, so it opens without JavaScript. Removable chips are rendered by
+``_list_filter_chips.html`` inside the table partial, below the selection bar.
+Context: ``active_filter_count``, ``clear_filters_url``. Callers supply the transport attributes.
 {% endcomment %}
 {% firstof field_filter_context.entity_type 'event' as filter_entity %}
-{% firstof field_filter_context.filter_target '#event-table' as filter_target %}
-{% firstof field_filter_context.spinner_id 'event-filters-spinner' as filter_spinner %}
-{% firstof clear_filters_url field_filter_context.list_url as filter_reset_url %}
-<form {% block filter_attributes %}{% endblock %} class="relative min-w-0 mb-6 no-print">
-    <div class="flex flex-wrap items-center min-w-0 gap-2">
-        {% block filter_search %}{% endblock %}
-        {% block filter_segment %}{% endblock %}
-        <details data-filter-panel="" {% if field_filter_context %}id="{{ filter_entity }}-field-filters" data-filter-panel-state{% endif %} class="relative md:static">
-            <summary data-filter-panel-toggle="" id="{{ filter_entity }}-filter-panel-toggle" class="btn-secondary cursor-pointer list-none min-h-[44px] inline-flex items-center px-4 text-[13px]">
-                {% translate "Filter" %}{% if active_filter_count %} ({{ active_filter_count }}){% endif %}
-            </summary>
-            <div data-filter-panel-body="" role="group" aria-label="{% translate 'Filter' %}"
-                 class="fixed inset-x-0 bottom-[calc(5rem+env(safe-area-inset-bottom))] z-40 max-h-[calc(80vh-5rem-env(safe-area-inset-bottom))] overflow-y-auto rounded-t-[16px] border border-subtle-soft bg-surface p-4 shadow-lg md:absolute md:bottom-auto md:left-0 md:right-auto md:top-full md:mt-2 md:w-[28rem] md:max-h-[80vh] md:max-w-full md:rounded-[10px]">
-                {% block filter_panel %}{% endblock %}
-                <div class="mt-4">
-                    <button id="{{ filter_entity }}-submit" type="submit" data-filter-submit-fallback="" class="btn-primary px-4 py-2 min-h-[44px]">{% translate "Filtern" %}</button>
-                </div>
+{% firstof q filters.q as filter_query %}
+<form {% block filter_attributes %}{% endblock %} class="list-toolbar no-print" data-list-toolbar>
+    {% block filter_search %}{% endblock %}
+    {% block filter_segment %}{% endblock %}
+    <details data-filter-panel="" {% if field_filter_context %}id="{{ filter_entity }}-field-filters" data-filter-panel-state{% endif %} class="relative md:static">
+        <summary data-filter-panel-toggle="" id="{{ filter_entity }}-filter-panel-toggle" class="btn-secondary cursor-pointer list-none min-h-[44px] md:min-h-9 inline-flex items-center gap-1.5 px-3.5 text-[13px]">
+            <svg aria-hidden="true" class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" viewBox="0 0 24 24"><path d="M3 5h18M6 12h12M10 19h4"/></svg>
+            {% translate "Filter" %}{% if active_filter_count %} ({{ active_filter_count }}){% endif %}
+        </summary>
+        <div data-filter-panel-body="" role="group" aria-label="{% translate 'Filter' %}" class="list-menu p-4 md:left-0 md:right-auto md:w-[28rem]">
+            {# Without JavaScript the header field cannot filter the list. This field comes after the hidden one, so its value wins. #}
+            <noscript><div class="mb-4"><label for="{{ filter_entity }}-q" class="block text-sm text-ink-soft mb-1">{% translate "Suchbegriff" %}</label>
+                <input id="{{ filter_entity }}-q" type="search" name="q" value="{{ filter_query }}" data-filter-persist-exclude class="w-full min-h-[44px] bg-surface border border-subtle rounded-[10px] px-3 py-2 text-[13px] text-ink"></div></noscript>
+            {% block filter_panel %}{% endblock %}
+            <div class="mt-4">
+                <button id="{{ filter_entity }}-submit" type="submit" data-filter-submit-fallback="" class="btn-primary px-4 py-2 min-h-[44px]">{% translate "Filtern" %}</button>
             </div>
-        </details>
-    </div>
-    {% if active_filters %}
-    <ul class="flex flex-wrap items-center min-w-0 gap-2 mt-3" aria-label="{% translate 'Aktive Filter' %}">
-        {% for chip in active_filters %}
-        {% firstof chip.text chip.label as chip_text %}
-        <li data-filter-chip="{{ chip.key }}" class="inline-flex items-center gap-1 rounded-full border border-subtle-soft bg-surface pl-3 text-[13px] text-ink-soft">
-            <span>{{ chip_text }}</span>
-            <a data-chip-remove="" data-filter-key="{{ chip.key }}" href="{{ chip.remove_url }}"
-               hx-get="{{ chip.remove_url }}" hx-target="{{ filter_target }}" hx-push-url="true" hx-indicator="#{{ filter_spinner }}"
-               aria-label="{% blocktranslate with text=chip_text %}Filter entfernen: {{ text }}{% endblocktranslate %}"
-               class="inline-flex min-h-[44px] min-w-[44px] items-center justify-center text-ink-muted hover:text-ink"><span aria-hidden="true">×</span></a>
-        </li>
-        {% endfor %}
-        <li><a data-filter-clear-all="" data-filter-reset="" href="{{ filter_reset_url }}" hx-get="{{ filter_reset_url }}" hx-target="{{ filter_target }}" hx-push-url="true" hx-indicator="#{{ filter_spinner }}" class="text-[13px] text-accent hover:underline min-h-[44px] inline-flex items-center">{% translate "Alle zurücksetzen" %}</a></li>
-    </ul>
-    {% endif %}
+        </div>
+    </details>
+    {% include "components/_list_sort_select.html" %}
+    <span class="flex-1" aria-hidden="true"></span>
+    {% include "components/_saved_list_filters.html" %}
 </form>

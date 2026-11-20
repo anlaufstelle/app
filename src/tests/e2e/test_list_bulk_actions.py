@@ -63,7 +63,7 @@ def result_status(page, count=2):
 def test_person_requests_and_second_reviewer(staff_page, lead_page, base_url, bulk_dataset):
     page = staff_page
     page.goto(base_url + "/clients/?q=" + PREFIX + " Person")
-    page.locator("[data-list-bulk-master]").check()
+    page.locator("[data-list-bulk-master]:visible").check()
     expect(page.locator("[x-text=selectionCount]")).to_have_text("2")
     page.get_by_role("button", name="Auswahl prüfen", exact=True).click()
     expect(page.locator("h1")).to_contain_text("Löschantrag stellen")
@@ -105,7 +105,7 @@ def test_contact_delete_without_javascript(browser, staff_page, base_url, bulk_d
 def test_case_mobile_selection_resets_after_filter(lead_page, base_url, bulk_dataset):
     page = lead_page
     page.goto(base_url + "/cases/?q=" + PREFIX + " Fall")
-    page.locator("[data-list-bulk-master]").check()
+    page.locator("[data-list-bulk-master]:visible").check()
     expect(page.locator("[x-text=selectionCount]")).to_have_text("2")
     page.locator("#bulk-cases-action").select_option("close")
     page.get_by_role("button", name="Auswahl prüfen", exact=True).click()
@@ -113,7 +113,7 @@ def test_case_mobile_selection_resets_after_filter(lead_page, base_url, bulk_dat
     result_status(page)
     page.get_by_role("link", name="Zurück zur Liste", exact=True).click()
     page.set_viewport_size({"width": 390, "height": 844})
-    page.locator("[data-list-bulk-master]").check()
+    page.locator("[data-list-bulk-master]:visible").check()
     expect(page.locator("[x-text=selectionCount]")).to_have_text("2")
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
     filter_by(

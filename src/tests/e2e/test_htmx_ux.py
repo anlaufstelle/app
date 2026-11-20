@@ -254,12 +254,13 @@ class TestHtmxFocusManagement:
         page = authenticated_page
         page.goto(f"{base_url}/clients/", wait_until="domcontentloaded")
 
-        # Swap des global-search-results beobachten (deterministisch statt fixem Warten).
+        # Refs #2946: on the list the header field reloads the rows. Watch that swap
+        # (deterministic instead of a fixed wait).
         page.evaluate(
             """() => {
                 window.__globalResultsSwapped = false;
                 document.body.addEventListener('htmx:afterSwap', (e) => {
-                    if (e.detail && e.detail.target && e.detail.target.id === 'global-search-results') {
+                    if (e.detail && e.detail.target && e.detail.target.id === 'client-table') {
                         window.__globalResultsSwapped = true;
                     }
                 });

@@ -26,6 +26,7 @@ from core.forms.clients import (
 )
 from core.models import AuditLog, Client, DocumentType, Event, RectificationRequest, WorkItem
 from core.models import Case as CaseModel
+from core.retention.legal_holds import client_has_active_hold
 from core.services.attachments import (
     apply_attachment_changes,
     build_attachment_context,
@@ -214,7 +215,7 @@ class ClientListView(AssistantOrAboveRequiredMixin, FilteredPaginatedListMixin, 
     filter_fields = {"stage": "contact_stage", "age": "age_cluster"}
 
     def get(self, request):
-        if response := saved_filter_guard(request, "clients"):
+        if response := saved_filter_guard(request, "clients", load_default=True):
             return response
         facility = request.current_facility
         column_config = column_configuration(request, "clients")
@@ -338,6 +339,7 @@ class ClientDetailView(AssistantOrAboveRequiredMixin, View):
         context = {
             "client": client,
             "events": events,
+            "active_legal_hold": client_has_active_hold(client),
             "workitems": workitems,
             "active_bans": active_bans,
             "history_deferred": pending_history_count(client),

@@ -235,6 +235,13 @@ Invarianten, die fuer **jeden** Stack gelten:
 
 ---
 
+
+### 1.5 Öffentliche Demo-Messung
+
+Die reguläre `.env.demo` kann neben `UMAMI_WEBSITE_ID` eine separate `UMAMI_PUBLIC_WEBSITE_ID` setzen. Die öffentliche ID misst nur die anonyme Auswahl und den bestätigten Demo-Einstieg. Für die App gilt die gesonderte Einwilligung. Den aktuellen Rechtstext aus `dev-ops/deploy/demo/templates/core/legal/privacy.html` mit der regulären Demo-Konfiguration übernehmen.
+
+Wenn das befristete Overlay aus #2939 aktiv war, beim regulären Update die weiter verwendete öffentliche ID in `.env.demo` übernehmen. Danach per Compose prüfen, dass weder `hotfix-2939` noch `hotfix-2939-r2` gemountet ist. Öffentliche Auswahl, Rechtstexte, beide Abschaltmöglichkeiten und den angemeldeten Einwilligungsdialog prüfen. Erst danach die temporären Verzeichnisse entfernen.
+
 ## 2. Rollback-Prozedur
 
 ### 2.1 Image zuruecksetzen (ohne DB-Rollback)

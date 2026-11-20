@@ -83,9 +83,9 @@ Die Übergabe zeigt ein Freitextfeld je Schicht — die subjektive Mitteilung de
 
 ## D4. Privater Schmierzettel (#2935)
 
-Unter „Notizen“ kann eine Fachkraft je Konto und Einrichtung eine einzelne Seite fortlaufend bearbeiten. Nur dieses Konto kann den Inhalt in der Anwendung lesen und ändern. Der Text wird verschlüsselt gespeichert. Für die Fachdokumentation sind die vorgesehenen Akten zu verwenden. Bei Arbeitsnotizen bittet der Feldhinweis darum, Pseudonyme zu verwenden.
+Unter „Mein Profil → Notizen“ kann eine Fachkraft je Konto und Einrichtung eine einzelne Seite fortlaufend bearbeiten. Nur dieses Konto kann den Inhalt in der Anwendung lesen und ändern. Der Text wird verschlüsselt gespeichert. Für die Fachdokumentation sind die vorgesehenen Akten zu verwenden. Bei Arbeitsnotizen bittet der Feldhinweis darum, Pseudonyme zu verwenden.
 
-Der aktuelle Inhalt bleibt erhalten, bis das Konto den Text leert und speichert oder das Konto beziehungsweise die Einrichtung gelöscht wird. Bei Auskunftsersuchen prüft der Träger einschlägige Inhalte des Schmierzettels außerhalb des automatischen Personen-Datenexports.
+Der Aufbewahrungslauf löscht eine private Notiz endgültig, sobald die Frist ab der letzten Änderung überschritten ist. In „Verwaltung → Einstellungen → Datenschutz und Fristen“ kann die Einrichtung die Frist einstellen. Die Vorgabe beträgt 90 Tage. Wer den Text leert und speichert, löscht die Notiz sofort. Beim Löschen des Kontos oder der Einrichtung wird die Notiz ebenfalls gelöscht. Bei Auskunftsersuchen prüft der Träger einschlägige Inhalte außerhalb des automatischen Personen-Datenexports.
 
 ## E. Begriffe
 

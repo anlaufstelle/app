@@ -32,6 +32,7 @@ _FIELD_GROUPS = (
             # Refs #2042: direkt hinter der Aktivitaeten-Frist — beide regeln
             # die Aufbewahrung von Betriebsspuren neben der Fallakte.
             "retention_handover_notes_days",
+            "retention_personal_notes_days",
             "client_trash_days",
             "auditlog_retention_months",
             "deletion_request_retention_days",
@@ -78,6 +79,7 @@ _RETENTION_PERIODS = {
     "retention_qualified_days": (1, False),
     "retention_activities_days": (1, False),
     "retention_handover_notes_days": (1, False),
+    "retention_personal_notes_days": (1, False),
     "client_trash_days": (1, False),
     "deletion_request_retention_days": (1, False),
     "eventhistory_detail_months": (_DAYS_PER_MONTH, True),

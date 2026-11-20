@@ -4,29 +4,17 @@
     hx-get="{{ field_filter_context.list_url }}" hx-target="#{{ field_filter_context.entity_type }}-table" hx-push-url="true" hx-indicator="#{{ field_filter_context.entity_type }}-table-spinner"
     hx-swap="innerHTML settle:0" hx-sync="this:replace" {% if field_filter_context.entity_type == "client" %}data-filter-persist{% endif %} {% if filter_form_oob %}hx-swap-oob="outerHTML"{% endif %}{% endblock %}
 {% block filter_search %}
-{% include "components/_list_sort_selection.html" %}
-{% if field_filter_context.entity_type == "client" %}
-<input id="client-list-query" type="hidden" name="q" value="{{ q }}" data-filter-persist-exclude>
-{% include "components/_htmx_spinner.html" with spinner_id=field_filter_context.spinner_id %}
-{% else %}
-<div class="relative flex-1 min-w-0 basis-40">
-    <label for="{{ field_filter_context.entity_type }}-q" class="sr-only">{% trans 'Suchbegriff' %}</label>
-    <input id="{{ field_filter_context.entity_type }}-q" type="search" name="q" data-filter-persist-exclude data-filter-ime-safe value="{{ q }}" placeholder="{{ field_filter_context.q_placeholder }}"
-           class="w-full min-h-[44px] md:min-h-0 bg-surface border border-subtle rounded-[10px] pl-3 pr-20 py-2 text-[13px] text-ink"
-           hx-get="{{ field_filter_context.list_url }}" hx-trigger="input changed delay:300ms, search, compositionend"
-           hx-target="#{{ field_filter_context.entity_type }}-table" hx-include="#{{ field_filter_context.entity_type }}-filters" hx-push-url="true"
-           hx-sync="#{{ field_filter_context.entity_type }}-filters:replace" hx-indicator="#{{ field_filter_context.entity_type }}-table-spinner">
-    {% if q %}<button type="button" data-filter-clear="{{ field_filter_context.entity_type }}-q" aria-label="{% trans 'Suchbegriff löschen' %}" class="absolute right-9 top-0 min-h-[44px] min-w-[44px] text-ink-muted hover:text-ink cursor-pointer focus-visible:outline-2 focus-visible:outline-accent"><span aria-hidden="true">×</span></button>{% endif %}
-    {% include "components/_htmx_spinner.html" with spinner_id=field_filter_context.spinner_id position_class="absolute right-2.5 top-1/2 -translate-y-1/2" %}
-</div>
-{% endif %}
+{# The header field is this list's search (#2946): base-layout.js writes its value here and fires ``list-search``. #}
+<input id="{{ field_filter_context.entity_type }}-list-query" type="hidden" name="q" value="{{ q }}" data-filter-persist-exclude data-list-search-query
+       hx-get="{{ field_filter_context.list_url }}" hx-trigger="list-search" hx-target="#{{ field_filter_context.entity_type }}-table" hx-include="#{{ field_filter_context.entity_type }}-filters"
+       hx-sync="#{{ field_filter_context.entity_type }}-filters:replace" hx-indicator="#{{ field_filter_context.entity_type }}-table-spinner">
 {% endblock %}
 {% block filter_segment %}
 {% include "components/_saved_list_filter_selection.html" %}
 {% for control in field_filter_context.metadata_controls %}
 <div>
     <label for="{{ field_filter_context.entity_type }}-{{ control.name }}" class="sr-only">{{ control.label }}</label>
-    <select id="{{ field_filter_context.entity_type }}-{{ control.name }}" name="{{ control.name }}" class="min-h-[44px] md:min-h-0 bg-surface border border-subtle rounded-[10px] px-3 py-2 text-[13px] text-ink-soft cursor-pointer"
+    <select id="{{ field_filter_context.entity_type }}-{{ control.name }}" name="{{ control.name }}" class="min-h-[44px] md:min-h-9 bg-surface border border-subtle rounded-[10px] px-3 text-[13px] text-ink-soft cursor-pointer"
             hx-get="{{ field_filter_context.list_url }}" hx-trigger="change" hx-target="{{ field_filter_context.filter_target }}"
             hx-include="#{{ field_filter_context.entity_type }}-filters" hx-push-url="true" hx-sync="#{{ field_filter_context.entity_type }}-filters:replace" hx-indicator="#{{ field_filter_context.entity_type }}-table-spinner">
         <option value="">{{ control.empty_label }}</option>
@@ -63,6 +51,16 @@
         {% with block=field_filter_context.event %}
         <fieldset class="space-y-3 min-w-0">
             <legend class="text-sm font-semibold text-ink">{% trans "Kontakt-Eintrag" %}</legend>
+            <div class="flex flex-wrap gap-x-4">
+                <label class="inline-flex min-h-[44px] items-center gap-2 text-sm text-ink-soft">
+                    <input type="radio" name="e.not" value="" data-filter-persist-exclude {% if not field_filter_context.event_negative %}checked{% endif %}>
+                    {% trans "Mit passendem Kontakt" %}
+                </label>
+                <label class="inline-flex min-h-[44px] items-center gap-2 text-sm text-ink-soft">
+                    <input type="radio" name="e.not" value="1" data-filter-persist-exclude {% if field_filter_context.event_negative %}checked{% endif %}>
+                    {% trans "Ohne sichtbaren passenden Kontakt" %}
+                </label>
+            </div>
             <label for="{{ field_filter_context.entity_type }}-event-doc-type" class="block text-sm text-ink-soft">{% trans "Typ" %}</label>
             <select id="{{ field_filter_context.entity_type }}-event-doc-type" name="e.doc_type" data-filter-persist-exclude class="w-full min-h-[44px] md:min-h-0 bg-surface border border-subtle rounded-[10px] px-3 py-2 text-[13px] text-ink-soft cursor-pointer">
                 <option value="">{% trans "Alle Kontakte" %}</option>
@@ -72,6 +70,7 @@
             </select>
             {% if block.selected_type %}
             {% include "components/_field_filters.html" with field_controls=block.field_controls type_marker_name=block.type_marker_name type_marker_value=block.type_marker_value %}
+            {% endif %}
             <div class="flex flex-wrap gap-3">
                 <div class="flex-1 min-w-0 basis-40">
                     <label for="{{ field_filter_context.entity_type }}-event-date-from" class="block text-sm text-ink-soft mb-1">{% trans "Von" %}</label>
@@ -82,7 +81,6 @@
                     <input id="{{ field_filter_context.entity_type }}-event-date-to" name="e.date_to" data-filter-persist-exclude type="date" {% app_date_attrs "date" %} value="{{ field_filter_context.event_date_to|default:'' }}" class="w-full min-h-[44px] md:min-h-0 bg-surface border border-subtle rounded-[10px] px-3 py-2 text-[13px] text-ink-soft">
                 </div>
             </div>
-            {% endif %}
         </fieldset>
         {% endwith %}
         {% if field_filter_context.can_filter_active_bans %}

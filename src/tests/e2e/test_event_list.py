@@ -225,7 +225,8 @@ class TestFilterRun:
         fill_date(page, "#event-date_from", "2019-03-01")
         filter_by(page, lambda: page.keyboard.press("Tab"))
         fill_date(page, "#event-date_to", "2019-03-31")
-        watch_focus_loss(page, "#event-doc_type")
+        date_to_picker = "#event-date_to + [data-app-date-picker-button]"
+        watch_focus_loss(page, date_to_picker)
         filter_by(page, lambda: page.keyboard.press("Tab"))
         expect(rows(page)).to_have_count(PAGE_SIZE)
         expect_total(page, PAGE_SIZE, STAFF_TOTAL)
@@ -234,8 +235,10 @@ class TestFilterRun:
         # The form is re-sent with the results; the panel stays open and keyboard focus stays
         # on the field the Tab moved to.
         expect(filter_panel(page), "the panel must stay open while the form is re-sent").to_have_attribute("open", "")
-        expect(page.locator("#event-doc_type"), "keyboard focus must stay in the panel").to_be_focused()
+        expect(page.locator(date_to_picker), "keyboard focus must stay on the calendar button").to_be_focused()
         assert focus_losses(page) == [], "the filter run took the focus off the field while the form was re-sent"
+        page.keyboard.press("Tab")
+        expect(page.locator("#event-doc_type")).to_be_focused()
         expect(page.locator("#event-filters [data-filter-panel-toggle]")).to_contain_text("Filter (1)")
 
         filter_by(
@@ -312,7 +315,7 @@ class TestSharedUrlAndHistory:
             expect(rows(other)).to_have_count(3)
             assert hrefs(other) == expected_rows
             for key in ("period", "doc_type", "created_by"):
-                expect(other.locator(f"#event-filters [data-filter-chip='{key}']")).to_be_visible()
+                expect(other.locator(f"#event-table [data-filter-chip='{key}']")).to_be_visible()
             open_filter_panel(other)
             expect_date_value(other, "#event-date_from", "2019-03-01")
             expect_date_value(other, "#event-date_to", "2019-03-31")
@@ -426,7 +429,7 @@ class TestZeitstromLink:
         page.wait_for_load_state("domcontentloaded")
         expect(page).to_have_url(re.compile(r"/events/\?"))
         expect(rows(page)).to_have_count(3)
-        expect(page.locator("#event-filters [data-filter-chip='period']")).to_be_visible()
+        expect(page.locator("#event-table [data-filter-chip='period']")).to_be_visible()
         open_filter_panel(page)
         expect_date_value(page, "#event-date_from", "2019-03-05")
         expect(page.locator("#event-doc_type")).to_have_value(dataset["type_b"])
@@ -443,7 +446,7 @@ class TestWithoutJavaScript:
             fill_date(page, "#event-date_from", "2019-03-01", native=True)
             fill_date(page, "#event-date_to", "2019-03-31", native=True)
             page.select_option("#event-doc_type", dataset["type_b"])
-            submit = page.locator("#event-filters button[type='submit']")
+            submit = page.locator("#event-submit")
             expect(submit).to_be_visible()
             submit.click()
             page.wait_for_load_state("domcontentloaded")

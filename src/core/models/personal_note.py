@@ -13,9 +13,9 @@ class PersonalNote(models.Model):
 
     ``body`` traegt das Marker-Dict von ``encrypt_field`` wie
     ``ShiftHandoverNote.note`` (ADR-041); ver- und entschluesselt wird nur in
-    :mod:`core.services.personal_notes`. Kein Personenbezug im Schema, aber
-    der Freitext kann Personen nennen — und hat in dieser Ausbaustufe weder
-    Loeschfrist noch Art.-15-Export (bewusst offene Luecke, siehe #2935).
+    :mod:`core.services.personal_notes`. Die Frist gilt ab ``updated_at``;
+    bei Auskunftsersuchen prüft der Träger den Inhalt außerhalb des
+    automatischen Personen-Datenexports (siehe #2935).
 
     Die Eindeutigkeit je (``facility``, ``owner``) ist die einzige Stelle, die
     ein spaeterer Ausbau auf mehrere Dokumente loesen muss.

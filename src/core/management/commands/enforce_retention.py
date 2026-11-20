@@ -14,7 +14,7 @@ from django.utils import timezone
 
 from core.models import AuditLog, Facility, Settings
 from core.retention.audit_pruning import prune_system_auditlog
-from core.retention.enforcement import enforce_handover_notes
+from core.retention.enforcement import enforce_handover_notes, enforce_personal_notes
 from core.retention.eventhistory import enforce_eventhistory_retention
 from core.retention.requests import prune_deletion_requests
 from core.services.audit import audit_event
@@ -66,6 +66,7 @@ class _RetentionTotals:
     # Zaehler, weil die Notiz weder Ereignis noch Aktivitaet ist und ihre
     # Loeschung physisch (nicht soft) erfolgt.
     handover_notes: int = 0
+    personal_notes: int = 0
     auditlog_pruned: int = 0
     requests_pruned: int = 0
     # Refs #1760: abgelaufene Offline-Widerrufe (klartext-frei, aber pseudonymer
@@ -224,6 +225,7 @@ class Command(BaseCommand):
         totals.failed_events += events_result.get("failed", 0)
         totals.activities += enforce_activities(facility, settings_obj, now, dry_run)["count"]
         totals.handover_notes += enforce_handover_notes(facility, settings_obj, now, dry_run)["count"]
+        totals.personal_notes += enforce_personal_notes(facility, settings_obj, now, dry_run)["count"]
         deferred_client_ids: set[UUID] = set()
         clients_result = anonymize_clients(facility, dry_run, deferred_ids=deferred_client_ids)
         totals.anonymized += clients_result["count"]
@@ -313,6 +315,9 @@ class Command(BaseCommand):
             self.stdout.write(
                 self.style.WARNING(f"[dry-run] Would hard-delete {totals.handover_notes} handover note(s) in total.")
             )
+            self.stdout.write(
+                self.style.WARNING(f"[dry-run] Would hard-delete {totals.personal_notes} personal note(s) in total.")
+            )
             self.stdout.write(self.style.WARNING(f"[dry-run] Would anonymize {totals.anonymized} client(s) in total."))
             self.stdout.write(
                 self.style.WARNING(
@@ -343,6 +348,7 @@ class Command(BaseCommand):
         self.stdout.write(self.style.SUCCESS(f"Soft-deleted {totals.deleted} event(s) in total."))
         self.stdout.write(self.style.SUCCESS(f"Hard-deleted {totals.activities} activity/activities in total."))
         self.stdout.write(self.style.SUCCESS(f"Hard-deleted {totals.handover_notes} handover note(s) in total."))
+        self.stdout.write(self.style.SUCCESS(f"Hard-deleted {totals.personal_notes} personal note(s) in total."))
         self.stdout.write(self.style.SUCCESS(f"Anonymized {totals.anonymized} client(s) in total."))
         self.stdout.write(self.style.SUCCESS(f"Anonymized {totals.trash_anonymized} trash-expired client(s) in total."))
         self.stdout.write(
@@ -395,6 +401,7 @@ class Command(BaseCommand):
                 "soft_deleted_events": totals.deleted,
                 "hard_deleted_activities": totals.activities,
                 "hard_deleted_handover_notes": totals.handover_notes,
+                "hard_deleted_personal_notes": totals.personal_notes,
                 "anonymized_clients": totals.anonymized,
                 "anonymized_trash_clients": totals.trash_anonymized,
                 "anonymized_trash_cases": totals.trash_anonymized_cases,

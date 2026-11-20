@@ -1,26 +1,29 @@
 {% load i18n %}
-{# Generic pagination component. Expects: page (Page object), extra_params (query string, optional) #}
-{% if page.has_other_pages %}
-<div class="mt-4 flex items-center justify-between text-sm text-ink-muted">
+{# Footer of a list: range of the shown entries and, with several pages, the page links. #}
+{# Expects: page (Page object), extra_params (query string, optional). #}
+{% if page.paginator.count %}
+<div class="list-footer" data-testid="list-footer">
     <div>
         {% blocktrans with start=page.start_index end=page.end_index total=page.paginator.count %}
         {{ start }}–{{ end }} von {{ total }} Einträgen
         {% endblocktrans %}
     </div>
-    <div class="flex gap-1">
+    {% if page.has_other_pages %}
+    <div class="flex items-center gap-1">
         {% if page.has_previous %}
         <a href="?page={{ page.previous_page_number }}{% if extra_params %}&{{ extra_params }}{% endif %}"
            aria-label="{% trans 'Vorherige Seite' %}"
-           class="inline-flex min-h-[44px] min-w-[44px] items-center justify-center md:min-h-0 md:min-w-0 px-3 py-1 rounded border border-subtle hover:bg-canvas">‹</a>
+           class="inline-flex min-h-[44px] min-w-[44px] items-center justify-center md:min-h-9 md:min-w-9 rounded border border-subtle bg-surface hover:bg-canvas"><span aria-hidden="true">‹</span></a>
         {% endif %}
-        <span class="px-3 py-1 rounded border border-accent/30 bg-accent-light text-accent font-medium">
+        <span class="px-3 py-1.5 rounded border border-accent/30 bg-accent-light text-accent font-medium">
             {{ page.number }} / {{ page.paginator.num_pages }}
         </span>
         {% if page.has_next %}
         <a href="?page={{ page.next_page_number }}{% if extra_params %}&{{ extra_params }}{% endif %}"
            aria-label="{% trans 'Nächste Seite' %}"
-           class="inline-flex min-h-[44px] min-w-[44px] items-center justify-center md:min-h-0 md:min-w-0 px-3 py-1 rounded border border-subtle hover:bg-canvas">›</a>
+           class="inline-flex min-h-[44px] min-w-[44px] items-center justify-center md:min-h-9 md:min-w-9 rounded border border-subtle bg-surface hover:bg-canvas"><span aria-hidden="true">›</span></a>
         {% endif %}
     </div>
+    {% endif %}
 </div>
 {% endif %}

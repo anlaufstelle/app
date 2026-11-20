@@ -19,9 +19,14 @@ from core.services.case import cases_with_live_client
 from core.services.compliance import allowed_sensitivities_for_user
 from core.services.dashboard.search import MIN_QUERY_LENGTH, event_search_queryset
 from core.services.events.feed import enrich_events_with_preview, events_for_feed_read, get_time_range
-from core.services.field_filters import apply_field_filters, field_filter_chips, resolve_field_filters
+from core.services.field_filters import apply_field_filters, field_filter_chips, resolve_field_filters, without_chip
 from core.services.system.bans import active_ban_event_ids, can_filter_active_bans
 from core.services.workitem_visibility import readable_person_filter
+
+FIXED_EXCLUSIONS = {
+    "doc_type.not": ("document_types", "document_type_id"),
+    "created_by.not": ("creators", "created_by_id"),
+}
 
 
 def event_list_options(facility, user):
@@ -103,6 +108,13 @@ def resolve_event_list_filters(params, facility, user, *, today=None, options=No
             continue
         if any(item.pk == identifier for item in options[option_key]):
             state[key] = str(identifier)
+    for key, (option_key, _field) in FIXED_EXCLUSIONS.items():
+        supplied = params.getlist(key) if hasattr(params, "getlist") else params.get(key, [])
+        supplied = supplied if isinstance(supplied, list) else [supplied]
+        if supplied:
+            selected = [str(item.pk) for item in options[option_key] if str(item.pk) in supplied]
+            if selected:
+                state[key] = selected
     if params.get("mine") == "1":
         state["mine"] = "1"
     if params.get("anonymous") in ("yes", "no"):
@@ -174,6 +186,9 @@ def event_list_queryset(facility, user, filters, *, options=None):
     for key, field in {"doc_type": "document_type_id", "client": "client_id", "created_by": "created_by_id"}.items():
         if filters.get(key):
             queryset = queryset.filter(**{field: filters[key]})
+    for key, (_option_key, field) in FIXED_EXCLUSIONS.items():
+        if filters.get(key):
+            queryset = queryset.exclude(**{f"{field}__in": filters[key]})
     if user.is_staff_or_above and filters.get("case"):
         queryset = queryset.filter(case_id=filters["case"])
     if filters.get("mine"):
@@ -319,6 +334,22 @@ def _option_text(items, identifier, attribute):
     return str(getattr(item, attribute) if attribute else item) if item is not None else identifier
 
 
+def event_list_exclusion_controls(filters, options):
+    return [
+        {
+            "name": key,
+            "label": label,
+            "id": key.replace(".", "-"),
+            "selected": filters.get(key, []),
+            "options": options[FIXED_EXCLUSIONS[key][0]],
+        }
+        for key, label in (
+            ("doc_type.not", _("Dokumentationstyp ausschließen")),
+            ("created_by.not", _("Erfassendes Konto ausschließen")),
+        )
+    ]
+
+
 def event_list_active_filters(filters, options, *, base_url, today=None, fields=()):
     """One chip per active filter; each carries the URL that drops exactly that filter.
 
@@ -329,8 +360,8 @@ def event_list_active_filters(filters, options, *, base_url, today=None, fields=
     params = event_list_url_params(filters)
     chips = []
 
-    def add(key, text, drop):
-        chips.append({"key": key, "text": text, "remove_url": _url(base_url, _without(params, *drop))})
+    def add(key, text, drop, value=None):
+        chips.append({"key": key, "text": text, "remove_url": _url(base_url, without_chip(params, drop, value))})
 
     if filters.get("q"):
         add("q", _("Suche: %(query)s") % {"query": filters["q"]}, ("q",))
@@ -354,6 +385,13 @@ def event_list_active_filters(filters, options, *, base_url, today=None, fields=
             if key == "doc_type":
                 drop.extend(name for name in filters if name.startswith("f."))
             add(key, f"{label}: {value}", drop)
+    for key, label, attribute in (
+        ("doc_type.not", _("ohne Typ: %(value)s"), "name"),
+        ("created_by.not", _("nicht erfasst von: %(value)s"), None),
+    ):
+        for value in filters.get(key, []):
+            option_key, _field = FIXED_EXCLUSIONS[key]
+            add(key, label % {"value": _option_text(options[option_key], value, attribute)}, (key,), value)
     if filters.get("anonymous"):
         label = _("Anonym")
         value = _("ja") if filters["anonymous"] == "yes" else _("nein")
@@ -369,7 +407,7 @@ def event_list_active_filters(filters, options, *, base_url, today=None, fields=
     if filters.get("active_bans"):
         add("active_bans", _("Nur gültige Hausverbote"), ("active_bans",))
     for chip in field_filter_chips(fields, filters):
-        add(chip["keys"][0], chip["label"], chip["keys"])
+        add(chip["keys"][0], chip["label"], chip["keys"], chip.get("value"))
     return chips
 
 

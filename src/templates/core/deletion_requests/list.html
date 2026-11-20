@@ -13,8 +13,11 @@
 <section class="mb-8" data-list-bulk-region x-data="listBulkSelect">
     <h2 class="text-[12px] font-bold uppercase tracking-wider text-ink-muted mb-3">{% trans "Ausstehend" %} ({{ pending_page.paginator.count }})</h2>
     {% if pending_requests %}
+    {# Refs #2946: same frame as the lists — the selection bar appears with the first selected request. #}
+    <div class="list-frame" data-list-frame>
     {% include "components/_list_bulk_toolbar.html" with bulk=bulk %}
-    <div class="space-y-3">
+    <div class="px-2 pt-1">{% include "components/_list_bulk_master.html" with text=1 %}</div>
+    <div class="p-2 space-y-2">
         {% for dr in pending_requests %}
         {# data-testid/-dr-pk: stabiler Karten-Scope fuer E2E (Refs #1736). #}
         <div class="bg-surface border border-yellow-200 rounded-[10px] p-4"
@@ -59,6 +62,7 @@
         {% endfor %}
     </div>
     {% include "components/_pagination.html" with page=pending_page %}
+    </div>
     {% else %}
     <p class="text-sm text-ink-muted">{% trans "Keine ausstehenden Löschanträge" %}</p>
     {% endif %}

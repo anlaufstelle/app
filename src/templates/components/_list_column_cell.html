@@ -1,4 +1,10 @@
 {% load core_tags %}
 {% if cell.is_file %}
-<ul class="space-y-1">{% for entry in cell.entries %}<li><a href="{{ entry.download_url }}" class="text-accent hover:underline break-words">{{ entry.original_filename }}</a></li>{% endfor %}</ul>
-{% else %}<span class="break-words {% if cell.state != 'value' %}text-ink-muted{% endif %}" data-cell-state="{{ cell.state }}">{{ cell.value|display_dynamic_value }}</span>{% endif %}
+<ul class="space-y-1">
+    {% for entry in cell.entries %}
+    <li><a href="{{ entry.download_url }}" class="text-accent hover:underline break-words">{% if cell.show_as_badge %}{% include "components/_badge.html" with text=entry.original_filename color="blue" only %}{% else %}{{ entry.original_filename }}{% endif %}</a></li>
+    {% endfor %}
+</ul>
+{% else %}
+<span class="break-words {% if cell.state != 'value' %}text-ink-muted{% endif %}" data-cell-state="{{ cell.state }}">{% if cell.show_as_badge %}{% include "components/_badge.html" with text=cell.value|display_dynamic_value color="gray" only %}{% else %}{{ cell.value|display_dynamic_value }}{% endif %}</span>
+{% endif %}

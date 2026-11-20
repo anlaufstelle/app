@@ -7,6 +7,11 @@
 <h1 class="text-[22px] font-bold text-ink mb-6">{% trans "Suche" %}</h1>
 
 <div id="search-results">
+    {% if limited %}
+    {# Refs #2946: the limit is reported on the page; ``errors.permission_denied`` renders this state. #}
+    <div role="alert" data-testid="search-limited" class="p-4 rounded-[10px] border border-red-200 bg-red-50 text-sm text-red-800">{% trans "Zu viele Anfragen in kurzer Zeit. Bitte kurz warten und es erneut versuchen." %}</div>
+    {% else %}
     {% include "core/search/partials/results.html" %}
+    {% endif %}
 </div>
 {% endblock %}

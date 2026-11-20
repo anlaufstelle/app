@@ -325,7 +325,7 @@ ZEITSTROM = NavItem(
 # Shared contacts entry for the sidebar, mobile menu and local Zeitstrom link.
 CONTACTS = NavItem(
     key="contacts",
-    label=_("Kontakte"),
+    label=_("Ereignisse"),
     url_name="core:event_list",
     gates=("is_assistant_or_above",),
     family=frozenset({"event_list"}),
@@ -341,18 +341,6 @@ AUFGABEN = NavItem(
     gates=("is_assistant_or_above",),
     icon="workitems",
     badge="workitems",
-)
-# Privater Markdown-Notizblock je Konto (Refs #2935) — gleiche Rollengrenze wie
-# die Uebergabenotiz: Freitext erst ab Fachkraft.
-NOTIZEN = NavItem(
-    key="personal_note",
-    label=_("Notizen"),
-    url_name="core:personal_note",
-    family=frozenset({"personal_note"}),
-    gates=("is_staff_or_above",),
-    testid="nav-personal-note",
-    mobile_testid="mobile-nav-personal-note",
-    icon="notes",
 )
 PERSONEN = NavItem(
     key="clients",
@@ -690,7 +678,6 @@ SIDEBAR: tuple[NavItem, ...] = (
     ZEITSTROM,
     CONTACTS,
     AUFGABEN,
-    NOTIZEN,
     PERSONEN,
     FAELLE,
     DATEIEN,
@@ -733,7 +720,6 @@ SIDEBAR: tuple[NavItem, ...] = (
 MOBILE_MORE: tuple[NavItem, ...] = (
     ARBEITSZENTRALE,
     CONTACTS,
-    NOTIZEN,
     FAELLE,
     DATEIEN,
     STATISTIK,
@@ -915,7 +901,6 @@ BACKLINK_EXEMPT: frozenset[str] = frozenset(
         "event_list",
         "free_text_review_list",
         "workitem_inbox",
-        "personal_note",
         "client_list",
         "client_trash",
         "case_list",
@@ -967,6 +952,7 @@ VIEW_PROVIDED_BACKLINK: dict[str, str] = {
     "event_update": "Bearbeiten kehrt zum Ereignis zurück, nicht in den Zeitstrom.",
     "event_delete": "Lösch-Bestätigung kehrt zum Ereignis zurück, nicht in den Zeitstrom.",
     "mfa_settings": "Konto-Ebene: Heimat ist das eigene Profil, kein Navigationsbereich.",
+    "personal_note": "Konto-Ebene: Der private Notizblock gehört zum eigenen Profil.",
     "deletion_withdraw": (
         "Rückweg ist gate-abhängig: für eine reine Antragstellerin trägt "
         "``can_access_deletion_requests`` nur der eigene offene Antrag (Refs #1736 B), "

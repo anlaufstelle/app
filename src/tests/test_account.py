@@ -25,6 +25,22 @@ class TestAccountProfileView:
         response = client.get(profile_url)
         assert response.status_code == 200
 
+    @pytest.mark.django_db
+    @pytest.mark.parametrize("account_fixture", ["staff_user", "lead_user", "admin_user"])
+    def test_personal_notes_link_is_in_profile_only(self, client, request, account_fixture, profile_url):
+        client.force_login(request.getfixturevalue(account_fixture))
+        note_url = reverse("core:personal_note")
+        profile = client.get(profile_url)
+        assert profile.content.count(f'href="{note_url}"'.encode()) == 1
+        assert b'data-testid="profile-personal-note-link"' in profile.content
+        assert f'href="{note_url}"'.encode() not in client.get(reverse("core:event_list")).content
+
+    @pytest.mark.django_db
+    @pytest.mark.parametrize("account_fixture", ["assistant_user", "super_admin_user", "facility_less_admin"])
+    def test_profile_does_not_offer_notes_without_access(self, client, request, account_fixture, profile_url):
+        client.force_login(request.getfixturevalue(account_fixture))
+        assert b'data-testid="profile-personal-note-link"' not in client.get(profile_url).content
+
     def test_profile_accessible_for_admin(self, client, admin_user, profile_url):
         client.force_login(admin_user)
         response = client.get(profile_url)

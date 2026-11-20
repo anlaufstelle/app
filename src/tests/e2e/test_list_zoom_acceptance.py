@@ -29,7 +29,8 @@ FIELDS = (
 
 
 def _fields(page):
-    return page.locator(FIELDS).evaluate_all("""els => els.filter(el => el.checkVisibility()).map(el => {
+    return page.locator(FIELDS).evaluate_all("""els => els
+    .filter(el => el.checkVisibility({opacityProperty: true})).map(el => {
         const css = getComputedStyle(el), rect = el.getBoundingClientRect();
         return {key: el.id || el.name, colour: css.borderTopColor,
             border: parseFloat(css.borderTopWidth), style: css.borderTopStyle,
@@ -44,6 +45,9 @@ def _open_filters(page, key, zoomed):
     elif key == "timeline" and zoomed:
         page.get_by_test_id("zeitstrom-selection-trigger").click()
         expect(page.get_by_test_id("zeitstrom-selection")).to_be_visible()
+    elif key == "inbox" and zoomed:
+        page.get_by_test_id("workitem-filter-toggle").click()
+        expect(page.locator("#workitem-filter-panel")).to_be_visible()
 
 
 def _evidence(page, name, values):
@@ -70,7 +74,7 @@ def test_list_fields_reflow_and_keep_boundaries_and_keyboard_focus(browser, base
             page = context.new_page()
             page.set_default_timeout(15000)
             page.goto(base_url + path, wait_until="domcontentloaded")
-            expect(page.locator("#main-content h1")).to_be_visible()
+            expect(page.get_by_role("heading", level=1)).to_be_visible()
             if key == "inbox":
                 expect(page.locator('#inbox-content [id^="workitem-"]').first).to_be_visible()
             _open_filters(page, key, scale == 2)
@@ -78,7 +82,8 @@ def test_list_fields_reflow_and_keep_boundaries_and_keyboard_focus(browser, base
             metrics = page.evaluate(r"""() => ({
                 scroll: document.documentElement.scrollWidth, viewport: document.documentElement.clientWidth,
                 dpr: window.devicePixelRatio,
-                clippedLabels: Array.from(document.querySelectorAll('#main-content h1, #main-content label'))
+                clippedLabels: Array.from(document.querySelectorAll(
+                    '#mobile-page-orientation h1, #main-content h1, #main-content label'))
                     .filter(el => el.checkVisibility() && el.clientWidth > 1 && (el.scrollWidth > el.clientWidth + 1 ||
                         el.scrollHeight > el.clientHeight + 1)).map(el => el.textContent.trim()),
                 clippedTitles: Array.from(document.querySelectorAll(
@@ -119,7 +124,8 @@ def test_list_fields_reflow_and_keep_boundaries_and_keyboard_focus(browser, base
             focus_keys = {
                 field["key"]
                 for field in page.locator(focus_selector).evaluate_all(
-                    "els => els.filter(el => el.checkVisibility()).map(el => ({key: el.id || el.name}))"
+                    "els => els.filter(el => el.checkVisibility({opacityProperty: true}))"
+                    ".map(el => ({key: el.id || el.name}))"
                 )
             }
             assert focus_keys, fields
@@ -151,7 +157,10 @@ def test_list_fields_reflow_and_keep_boundaries_and_keyboard_focus(browser, base
             context.close()
     before = {field["key"]: (field["colour"], field["border"], field["style"]) for field in snapshots[0]}
     after = {field["key"]: (field["colour"], field["border"], field["style"]) for field in snapshots[1]}
-    assert before == after, (before, after)
+    # Refs #2946: below md the toolbar adds the sort selection (there are no column
+    # headers); the fields present at both sizes keep their boundaries.
+    assert set(after) - set(before) <= {"list-sort"}, (before, after)
+    assert before == {key: value for key, value in after.items() if key in before}, (before, after)
 
 
 # --- Quick-exit button, opened contact cards and tally actions at 200 percent -------------------
@@ -194,7 +203,7 @@ def test_quick_exit_button_keeps_its_target_free_at_200_percent(browser, base_ur
     context, page = _zoomed_page(browser, _login_storage_state)
     try:
         page.goto(base_url + path, wait_until="domcontentloaded")
-        expect(page.locator("#main-content h1")).to_be_visible()
+        expect(page.get_by_role("heading", level=1)).to_be_visible()
         button = page.get_by_test_id("quick-exit-button")
         expect(button).to_be_visible()
         values = page.evaluate(r"""() => {

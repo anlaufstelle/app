@@ -45,6 +45,12 @@
                class="inline-flex items-center bg-surface border border-subtle text-ink-soft text-[13px] font-medium rounded-md px-3.5 py-2 hover:bg-canvas">
                 {% trans "2FA verwalten" %}
             </a>
+            {% if request.current_facility and user.is_staff_or_above %}
+            <a href="{% url 'core:personal_note' %}" data-testid="profile-personal-note-link"
+               class="inline-flex items-center bg-surface border border-subtle text-ink-soft text-[13px] font-medium rounded-md px-3.5 py-2 hover:bg-canvas">
+                {% trans "Notizen" %}
+            </a>
+            {% endif %}
         </div>
     </div>
 

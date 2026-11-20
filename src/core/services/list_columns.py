@@ -126,7 +126,8 @@ def column_catalogue(facility, user, kind):
     sources = _sources(kind, user)
     catalogue = {}
     for source, entity in sources.items():
-        for key, label in BASE_FIELDS[entity]:
+        fields = [*BASE_FIELDS[entity], ("id", _("ID"))] if source == "own" else BASE_FIELDS[entity]
+        for key, label in fields:
             if source != "own" and key in ("lead_user", "last_contact"):
                 continue
             token = f"{source}:base:{key}"
@@ -248,21 +249,6 @@ def column_configuration(request, kind, *, editor=False):
         "catalogue": catalogue,
         "preference": preference,
         "revision": active.revision if active else preference.revision if preference else 0,
-        "configure_url": reverse("core:list_columns", kwargs={"list_kind": kind})
-        + "?"
-        + urlencode(
-            {
-                "back": request.get_full_path(),
-                **(
-                    {
-                        "adjust_saved" if request.GET.get("adjust_saved") else "saved": str(active.pk),
-                        "saved_revision": active.revision,
-                    }
-                    if active
-                    else {}
-                ),
-            }
-        ),
     }
 
 
@@ -365,9 +351,18 @@ def _base_cell(target, column, user, usage):
 
 def list_column_context(request, kind, page_rows, *, configuration=None):
     from core.services.list_ordering import ordering_context
+    from core.services.saved_list_filters import list_url
 
     config = configuration if configuration is not None else column_configuration(request, kind)
-    result = {"list_columns": {"customized": config["customized"], "configure_url": config["configure_url"]}}
+    params = dict(getattr(request, "list_ordering_params", {}))
+    if "page" in request.GET and hasattr(page_rows, "number"):
+        params["page"] = page_rows.number
+    editor_params = {"back": list_url(kind, params)}
+    if active := config["active_view"]:
+        editor_params["adjust_saved" if request.GET.get("adjust_saved") else "saved"] = str(active.pk)
+        editor_params["saved_revision"] = active.revision
+    configure_url = reverse("core:list_columns", kwargs={"list_kind": kind}) + "?" + urlencode(editor_params)
+    result = {"list_columns": {"customized": config["customized"], "configure_url": configure_url}}
     if not config["customized"]:
         result.update(ordering_context(request, kind, page_rows=page_rows))
         return result
@@ -379,6 +374,9 @@ def list_column_context(request, kind, page_rows, *, configuration=None):
         fresh.get(column["key"], {"key": column["key"], "kind": "unavailable", "label": _("Nicht verfügbar")})
         for column in config["columns"]
     ]
+    entry_column = next((column for column in columns if column["key"] == DEFAULT_KEYS[kind][0]), None)
+    if entry_column:
+        columns.remove(entry_column)
     sources = _sources(kind, user)
     own = _load_source(
         facility, user, ENTITY[kind], [item.pk for item in originals], [c for c in columns if c.get("source") == "own"]
@@ -450,6 +448,8 @@ def list_column_context(request, kind, page_rows, *, configuration=None):
                 cell = _base_cell(target, column, user, usage)
             else:
                 cell = _field_cell(target, column, user, assignments, attachment_indexes)
+                if cell["state"] == "value" and column["field"].show_as_badge:
+                    cell["show_as_badge"] = True
                 if column["entity"] in ("client", "case") and cell["state"] == "value":
                     audited_columns.add(column["key"])
                     audited_sources.add(source + ":" + column["entity"])
@@ -496,6 +496,7 @@ def list_column_context(request, kind, page_rows, *, configuration=None):
         )
     result["list_columns"].update(
         kind=kind,
+        entry_column=entry_column,
         columns=columns,
         rows=rows,
         title={
@@ -505,7 +506,9 @@ def list_column_context(request, kind, page_rows, *, configuration=None):
             "field_templates": _("Feldvorlagen"),
         }[kind],
     )
-    result.update(ordering_context(request, kind, columns, page_rows=page_rows))
+    result.update(
+        ordering_context(request, kind, [entry_column, *columns] if entry_column else columns, page_rows=page_rows)
+    )
     return result
 
 

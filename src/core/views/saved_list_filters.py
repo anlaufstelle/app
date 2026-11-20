@@ -150,18 +150,21 @@ class SavedFilterView(AssistantOrAboveRequiredMixin, View):
         return context
 
     def get(self, request, list_kind, pk=None):
+        if self.mode == "load":
+            facility, user = request.current_facility, request.user
+            saved = read_saved_filter(facility, user, list_kind, pk)
+            state, valid = restore_saved_definition(saved, list_kind, facility, user)
+            if not valid:
+                return redirect("core:saved_filter_detail", list_kind=list_kind, pk=pk)
+            if saved.is_view:
+                state["sort"] = decode_definition(saved)["sort"]
+                drafts = request.session.get("list_view_columns", {})
+                drafts.pop(list_kind, None)
+                request.session["list_view_columns"] = drafts
+            return redirect(list_url(list_kind, state, saved=saved.pk, revision=saved.revision))
         if self.mode in ("create", "edit") and (response := saved_filter_guard(request, list_kind)):
             return response
-        context = self._context(request, list_kind, pk)
-        if self.mode == "load":
-            if context["valid"]:
-                if context["is_view"]:
-                    drafts = request.session.get("list_view_columns", {})
-                    drafts.pop(list_kind, None)
-                    request.session["list_view_columns"] = drafts
-                return redirect(context["adjust_url"])
-            return redirect("core:saved_filter_detail", list_kind=list_kind, pk=pk)
-        return render(request, "core/saved_filters/page.html", context)
+        return render(request, "core/saved_filters/page.html", self._context(request, list_kind, pk))
 
     @transaction.atomic
     def post(self, request, list_kind, pk=None):
@@ -172,7 +175,7 @@ class SavedFilterView(AssistantOrAboveRequiredMixin, View):
         allowed = {
             "create": ("create",),
             "edit": ("overwrite", "create"),
-            "detail": ("rename", "copy", "delete", "adjust"),
+            "detail": ("rename", "copy", "delete", "adjust", "set_default", "unset_default"),
         }[self.mode]
         if operation not in allowed:
             raise Http404
@@ -196,7 +199,7 @@ class SavedFilterView(AssistantOrAboveRequiredMixin, View):
             )
         form = SavedListFilterForm(request.POST)
         context["form"] = form
-        if operation == "delete":
+        if operation in ("delete", "set_default", "unset_default"):
             form.fields["name"].required = False
         status = 200
         if form.is_valid():
@@ -220,17 +223,25 @@ class SavedFilterView(AssistantOrAboveRequiredMixin, View):
                     target_id=str(result.pk or pk),
                     detail={"list": list_kind, "operation": operation},
                 )
-                if context["is_view"]:
+                if operation in ("set_default", "unset_default"):
+                    message = (
+                        _("Standardansicht festgelegt.")
+                        if operation == "set_default"
+                        else _("Standardansicht entfernt.")
+                    )
+                elif context["is_view"]:
                     message = _("Ansicht gelöscht.") if operation == "delete" else _("Ansicht gespeichert.")
                 else:
                     message = _("Filter gelöscht.") if operation == "delete" else _("Filter gespeichert.")
                 messages.success(request, message)
                 if operation == "delete":
+                    if result.is_default:
+                        return redirect(list_url(list_kind))
                     state = resolve_list_filter_state(list_kind, request.GET, request.current_facility, request.user)
                     if request.GET.get("sort"):
                         state["sort"] = request.GET["sort"]
                     return redirect(list_url(list_kind, state))
-                if operation in ("rename", "copy"):
+                if operation in ("rename", "copy", "set_default", "unset_default"):
                     return redirect("core:saved_filter_detail", list_kind=list_kind, pk=result.pk)
                 state, _valid = restore_definition(
                     decode_definition(result), list_kind, request.current_facility, request.user

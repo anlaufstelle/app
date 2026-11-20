@@ -32,6 +32,7 @@ _AUDIT_FIELDS = (
     # und unwiederbringlich. Dieselbe Auditpflicht wie bei den uebrigen
     # Retention-Fristen.
     "retention_handover_notes_days",
+    "retention_personal_notes_days",
     # Retention-Workflow
     "client_trash_days",
     "auditlog_retention_months",
@@ -93,6 +94,7 @@ _AUDIT_VALUE_FIELDS = frozenset(
         # Refs #2042: rein numerischer Fristwert ohne PII — ein Herabsetzen
         # muss forensisch rekonstruierbar sein wie bei den Nachbarfristen.
         "retention_handover_notes_days",
+        "retention_personal_notes_days",
         "client_trash_days",
         "auditlog_retention_months",
         "deletion_request_retention_days",

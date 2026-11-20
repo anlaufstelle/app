@@ -399,7 +399,7 @@ def test_dirty_selection_and_revision_survive_list_navigation(facility, staff_us
     context = saved_filter_context(request, "events", {"anonymous": "yes"})["saved_filter_ui"]
     assert context["dirty"]
     assert "saved_revision=1" in context["edit_url"]
-    assert context["reset_url"] == reverse("core:event_list")
+    assert context["reset_url"] == reverse("core:event_list") + "?no_default=1"
     assert preserve_saved_selection(request, {"anonymous": "yes"}) == {
         "anonymous": "yes",
         "saved": str(saved.pk),

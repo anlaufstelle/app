@@ -26,6 +26,7 @@ EDITABLE_FIELDS = {
     # Formular-Gruppe "Datenschutz und Fristen"; der Drift-Guard unten
     # erzwingt ihre Aufnahme ins Formular.
     "retention_handover_notes_days",
+    "retention_personal_notes_days",
     "client_trash_days",
     "auditlog_retention_months",
     "deletion_request_retention_days",

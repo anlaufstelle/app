@@ -8,6 +8,7 @@ from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import IntegrityError, transaction
 from django.utils.safestring import SafeString, mark_safe
 from django.utils.translation import gettext as _
+from django.views.decorators.debug import sensitive_variables
 from markdown_it import MarkdownIt
 
 from core.models import PersonalNote
@@ -42,6 +43,7 @@ _MARKDOWN = MarkdownIt("commonmark", {"html": False}).disable("image")
 _MARKDOWN.add_render_rule("link_open", _link_open)
 
 
+@sensitive_variables("text")
 def render_markdown(text: str) -> SafeString:
     """Notiztext als HTML; sicher, weil der Renderer selbst alles Rohe escapt."""
     return mark_safe(_MARKDOWN.render(text))  # noqa: S308
@@ -80,6 +82,7 @@ def _is_owner_conflict(exc: IntegrityError) -> bool:
     return name == _OWNER_CONSTRAINT if name else _OWNER_CONSTRAINT in str(exc)
 
 
+@sensitive_variables("text")
 def save_note(facility, user, text: str, *, revision: int, note_id: UUID | None = None) -> int:
     """Speichert gegen den Stand (``note_id``, ``revision``); liefert die neue Revision, ``0`` nach dem Leeren.
 

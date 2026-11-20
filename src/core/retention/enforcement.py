@@ -29,6 +29,7 @@ from core.models import (
     DocumentType,
     Event,
     EventHistory,
+    PersonalNote,
     RetentionProposal,
     Settings,
     ShiftHandoverNote,
@@ -914,11 +915,25 @@ def enforce_handover_notes(facility, settings_obj, now, dry_run):
     Rotationslauf die Aufbewahrungsuhr zurueck.
     """
 
-    if settings_obj.retention_handover_notes_days < 1:
+    return _enforce_expired_notes(
+        facility, settings_obj, now, dry_run, ShiftHandoverNote, "retention_handover_notes_days", "handover_notes"
+    )
+
+
+def enforce_personal_notes(facility, settings_obj, now, dry_run):
+    """Delete private notes past the configured period, without logging their contents or owners."""
+    return _enforce_expired_notes(
+        facility, settings_obj, now, dry_run, PersonalNote, "retention_personal_notes_days", "personal_notes"
+    )
+
+
+def _enforce_expired_notes(facility, settings_obj, now, dry_run, note_model, period_field, category):
+    days = getattr(settings_obj, period_field)
+    # A deadline before year 1 cannot expire a note and would overflow datetime.
+    if not 1 <= days < now.toordinal():
         return {"count": 0}
 
-    cutoff = now - timedelta(days=settings_obj.retention_handover_notes_days)
-    qs = ShiftHandoverNote.objects.filter(facility=facility, updated_at__lt=cutoff)
+    qs = note_model.objects.filter(facility=facility, updated_at__lt=now - timedelta(days=days))
     if dry_run:
         return {"count": qs.count()}
 
@@ -928,12 +943,12 @@ def enforce_handover_notes(facility, settings_obj, now, dry_run):
             # The period in force now decides (Refs #2714); Settings before the
             # note row, see :func:`lock_current_settings`.
             current_settings = lock_current_settings(facility) or settings_obj
-            days = current_settings.retention_handover_notes_days
-            if days < 1:
+            days = getattr(current_settings, period_field)
+            if not 1 <= days < now.toordinal():
                 continue
             # Refs #2377: die Sperre bleibt an die Einrichtung des Laufs gebunden.
             note = (
-                ShiftHandoverNote.objects.select_for_update()
+                note_model.objects.select_for_update()
                 .filter(pk=pk, facility=facility, updated_at__lt=now - timedelta(days=days))
                 .first()
             )
@@ -948,9 +963,9 @@ def enforce_handover_notes(facility, settings_obj, now, dry_run):
     if deleted:
         audit_retention_decision(
             facility,
-            target_type="ShiftHandoverNote",
+            target_type=note_model.__name__,
             action=AuditLog.Action.DELETE,
-            category="handover_notes",
+            category=category,
             command="enforce_retention",
             count=deleted,
             retention_days=_retention_period_evidence(deleted_by_days),

@@ -19,6 +19,7 @@ from core.services.field_filters import (
     field_filter_controls,
     filterable_fields,
     resolve_field_filters,
+    without_chip,
 )
 from core.services.system.bans import active_ban_client_ids
 from core.services.workitem_visibility import readable_person_filter
@@ -78,7 +79,9 @@ def resolve_entity_list_filters(params, facility, user, entity_type):
         type_key="e.doc_type",
         prefix="e.f.",
     )
-    if event["selected_type"]:
+    if event["selected_type"] or not params.get("e.doc_type"):
+        if params.get("e.not") == "1":
+            event["filters"]["e.not"] = "1"
         start, end = _date_value(params.get("e.date_from")), _date_value(params.get("e.date_to"))
         if not (start and end and start > end):
             if start:
@@ -119,6 +122,7 @@ def resolve_entity_list_filters(params, facility, user, entity_type):
         "own": own,
         "event": event,
         "filters": filters,
+        "event_negative": filters.get("e.not") == "1",
         "event_date_from": filters.get("e.date_from", ""),
         "event_date_to": filters.get("e.date_to", ""),
     }
@@ -136,24 +140,25 @@ def apply_entity_list_filters(queryset, facility, user, context):
             document_type__sensitivity__in=allowed_sensitivities_for_user(user),
         )
         queryset = apply_field_filters(queryset, own["selected_type"], user, filters)
-    if event["selected_type"]:
+    if event["filters"]:
         matching = (
             Event.objects.for_facility(facility)
             .visible_to(user)
             .filter(
                 readable_person_filter(),
                 is_deleted=False,
-                document_type_id=event["selected_type"].pk,
-                document_type__is_active=True,
                 **{f"{context['entity_type']}_id": OuterRef("pk")},
             )
         )
-        matching = apply_field_filters(matching, event["selected_type"], user, filters, prefix="e.f.")
+        if event["selected_type"]:
+            matching = matching.filter(document_type_id=event["selected_type"].pk, document_type__is_active=True)
+            matching = apply_field_filters(matching, event["selected_type"], user, filters, prefix="e.f.")
         if filters.get("e.date_from"):
             matching = matching.filter(occurred_at__gte=get_time_range(_date_value(filters["e.date_from"]))[0])
         if filters.get("e.date_to"):
             matching = matching.filter(occurred_at__lte=get_time_range(_date_value(filters["e.date_to"]))[1])
-        queryset = queryset.filter(Exists(matching))
+        exists = Exists(matching)
+        queryset = queryset.filter(~exists if context["event_negative"] else exists)
     if filters.get("active_bans"):
         context["active_ban_client_ids"] = active_ban_client_ids(facility, queryset.only("pk"))
         queryset = queryset.filter(pk__in=context["active_ban_client_ids"])
@@ -182,6 +187,16 @@ def entity_list_active_filters(context):
                     ),
                 }
             )
+    if context["event_negative"]:
+        chips.append(
+            {
+                "key": "e.not",
+                "label": _("Ohne sichtbaren passenden Kontakt"),
+                "remove_url": _url(
+                    context["list_url"], {key: value for key, value in filters.items() if key != "e.not"}
+                ),
+            }
+        )
     for block_key, type_key, prefix, title in [
         ("own", "doc_type", "f.", _("Typ")),
         ("event", "e.doc_type", "e.f.", _("Kontakt-Eintrag")),
@@ -189,13 +204,7 @@ def entity_list_active_filters(context):
         block = context[block_key]
         if not block["selected_type"]:
             continue
-        type_removed = {
-            key: value
-            for key, value in filters.items()
-            if key != type_key
-            and not key.startswith(prefix)
-            and not (block_key == "event" and key in {"e.date_from", "e.date_to"})
-        }
+        type_removed = {key: value for key, value in filters.items() if key != type_key and not key.startswith(prefix)}
         chips.append(
             {
                 "key": type_key,
@@ -204,7 +213,7 @@ def entity_list_active_filters(context):
             }
         )
         for chip in field_filter_chips(block["fields"], filters, prefix=prefix):
-            remaining = {key: value for key, value in filters.items() if key not in chip["keys"]}
+            remaining = without_chip(filters, chip["keys"], chip.get("value"))
             chips.append(
                 {
                     "key": chip["keys"][0],
@@ -239,10 +248,13 @@ def entity_list_active_filters(context):
 def audit_entity_list_filters(request, context, total):
     filters = context["filters"]
     own_chips = field_filter_chips(context["own"]["fields"], filters)
-    if not own_chips and not context["event"]["selected_type"]:
+    if not own_chips and not context["event"]["filters"]:
         return
+    # The header field searches while typing (#2946): the term stays out of the
+    # fingerprint, or every intermediate term would write its own entry.
+    conditions = {key: value for key, value in filters.items() if key != "q"}
     fingerprint = hmac_hash_value(
-        json.dumps([str(request.current_facility.pk), request.user.pk, request.user.role, filters], sort_keys=True)
+        json.dumps([str(request.current_facility.pk), request.user.pk, request.user.role, conditions], sort_keys=True)
     )
     session_key = f"{context['entity_type']}_field_filter_audits"
     seen = request.session.get(session_key, [])
@@ -257,6 +269,7 @@ def audit_entity_list_filters(request, context, total):
         detail["document_type"] = context["own"]["selected_type"].name
     if context["event"]["selected_type"]:
         detail["event_document_type"] = context["event"]["selected_type"].name
+    if context["event"]["filters"]:
         detail["event_field_slugs"] = sorted({key[4:].split(".")[0] for key in filters if key.startswith("e.f.")})
     log_audit_event(request, AuditLog.Action.LIST_FIELD_FILTER, detail=detail)
     # shortcut: retain 256 recent states, use a server cache if longer deduplication is needed.

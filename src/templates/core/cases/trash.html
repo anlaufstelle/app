@@ -13,24 +13,26 @@
     </p>
 
     {% if cases %}
-        <table class="w-full text-sm border border-subtle rounded-[10px] overflow-hidden">
-            <thead class="bg-canvas">
-                <tr class="text-left">
-                    <th class="px-3 py-2 text-[12px] font-bold uppercase tracking-wider text-ink-muted">{% trans "Titel" %}</th>
-                    <th class="px-3 py-2 text-[12px] font-bold uppercase tracking-wider text-ink-muted">{% trans "Person" %}</th>
-                    <th class="px-3 py-2 text-[12px] font-bold uppercase tracking-wider text-ink-muted">{% trans "Gelöscht am" %}</th>
-                    <th class="px-3 py-2 text-[12px] font-bold uppercase tracking-wider text-ink-muted">{% trans "Gelöscht von" %}</th>
-                    <th class="px-3 py-2 text-right text-[12px] font-bold uppercase tracking-wider text-ink-muted">{% trans "Aktion" %}</th>
+        <div class="list-frame">
+        <div class="overflow-x-auto rounded-b-[9px]">
+        <table class="list-table">
+            <thead>
+                <tr>
+                    <th scope="col">{% trans "Titel" %}</th>
+                    <th scope="col">{% trans "Person" %}</th>
+                    <th scope="col">{% trans "Gelöscht am" %}</th>
+                    <th scope="col">{% trans "Gelöscht von" %}</th>
+                    <th scope="col" class="text-right">{% trans "Aktion" %}</th>
                 </tr>
             </thead>
             <tbody>
                 {% for case in cases %}
-                <tr class="border-t border-subtle">
-                    <td class="px-3 py-2 font-medium">{{ case.title }}</td>
-                    <td class="px-3 py-2">{{ case.client.pseudonym|default:"–" }}</td>
-                    <td class="px-3 py-2">{{ case.deleted_at|date:"DATETIME_FORMAT" }}</td>
-                    <td class="px-3 py-2">{% if case.deleted_by %}{{ case.deleted_by.display_name|default:case.deleted_by.username }}{% else %}–{% endif %}</td>
-                    <td class="px-3 py-2 text-right whitespace-nowrap">
+                <tr>
+                    <td data-label="{% trans 'Titel' %}" class="font-medium text-ink">{{ case.title }}</td>
+                    <td data-label="{% trans 'Person' %}">{{ case.client.pseudonym|default:"–" }}</td>
+                    <td data-label="{% trans 'Gelöscht am' %}">{{ case.deleted_at|date:"DATETIME_FORMAT" }}</td>
+                    <td data-label="{% trans 'Gelöscht von' %}">{% if case.deleted_by %}{{ case.deleted_by.display_name|default:case.deleted_by.username }}{% else %}–{% endif %}</td>
+                    <td class="sm:text-right sm:whitespace-nowrap">
                         {# Refs #1818: „wiederherstellbar" und „endgültig getilgt" sind #}
                         {# zwei Zustände. Ohne ``anonymized_at`` böte die Zeile einen  #}
                         {# Wiederherstellen-Knopf an, der eine inhaltsleere Hülle       #}
@@ -65,6 +67,8 @@
                 {% endfor %}
             </tbody>
         </table>
+        </div>
+        </div>
     {% else %}
         <p class="text-sm text-ink-muted italic">{% trans "Papierkorb ist leer." %}</p>
     {% endif %}

@@ -920,7 +920,7 @@ Field templates have three independent switches, all enabled by default:
 
 No switch grants additional access. A field hidden in read views can still be filterable; this is an explicit configuration choice and allows inference from matches. Encrypted fields may be readable but remain excluded from search indexes and field filters. Configuration changes may invalidate personal filters or turn selected columns into **Unavailable**; stored preferences never extend permissions.
 
-The field-template overview offers **Customize view** for basic properties, these switches, usage counts and a bounded list of readable type names. The choice belongs only to that account and facility. See [Using personal list views](user-guide.md#2b-personal-list-views).
+Under **Views › Customize columns**, the field-template overview offers basic properties, these switches, usage counts and a bounded list of readable type names as columns. The choice belongs only to that account and facility. The overview no longer has a search field of its own: the header search field searches field templates by name. See [Using personal list views](user-guide.md#2b-personal-list-views).
 
 #### Protection display and sensitivity changes
 
@@ -1311,6 +1311,7 @@ MultiFernet accepts a list of keys. To rotate:
 | `Episode.data_json` / `WorkItem.data_json` | complete (#2665); per row with a row lock and compare-and-swap on the stored payload and, where present, the update timestamp |
 | `RectificationRequest.old_value` / `new_value` / `reason` / `review_note` | complete, per row with a row lock and compare-and-swap on the value columns being changed |
 | `ShiftHandoverNote.note` (handover note) | complete, per row with a row lock and compare-and-swap (#2042) |
+| `PersonalNote.body` (private scratchpad) | complete, per row with a row lock and compare-and-swap (#2935) |
 
 **Persons** and **cases** also carry encrypted extra fields in `data_json` ([ADR-037](../adr/037-konfigurationspakete-dynamische-felder.md)). The run rotates them as well and additionally heals plaintext leftovers in fields that the document type declares as encrypted.
 
@@ -2614,5 +2615,5 @@ Person anonymization clears these dynamic fields as well as related titles and g
 
 <!-- translation-source: docs/admin-guide.md -->
 <!-- translation-version: v0.99.11 -->
-<!-- source-hash: ec8d8c5ad39171f305727293f2656fc9fb08c07c -->
-<!-- translation-date: 2026-11-17 -->
+<!-- source-hash: a333c7293117bd3fd52e0c3edbc2a60325cc9620 -->
+<!-- translation-date: 2026-11-18 -->

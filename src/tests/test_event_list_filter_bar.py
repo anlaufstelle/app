@@ -215,7 +215,7 @@ def test_retained_list_search_is_a_chip_after_the_global_field_moves_to_the_head
     page = Page(list_response(client, staff_user, {"q": "Test"}).content)
     links = chip_links(page)
     assert set(links) == {"q"}
-    assert query_of(links["q"]["href"]) == {}
+    assert query_of(links["q"]["href"]) == {"no_default": "1"}
     assert "Test" in links["q"]["aria-label"]
 
 
@@ -227,7 +227,7 @@ def test_period_chip_removes_preset_and_dates_together(client, staff_user, sampl
         Page(list_response(client, staff_user, {"date_from": "2026-10-01", "date_to": "2026-10-23"}).content)
     )
     assert set(custom) == {"period"}
-    assert query_of(custom["period"]["href"]) == {}
+    assert query_of(custom["period"]["href"]) == {"no_default": "1"}
     assert "01.10." in custom["period"]["aria-label"] and "23.10." in custom["period"]["aria-label"]
 
 
@@ -238,7 +238,7 @@ def test_clear_all_returns_to_the_unfiltered_list_and_counter_matches(client, st
     page = Page(response.content)
     clear = page.find("a", **{"data-filter-clear-all": ""})
     assert len(clear) == 1
-    assert urlsplit(clear[0][0]["href"]).query == ""
+    assert query_of(clear[0][0]["href"]) == {"no_default": "1"}
     assert response.context["active_filter_count"] == len(chip_links(page)) == 4
     summary = [a for a, _ in page.find("summary", **{"data-filter-panel-toggle": ""})]
     assert summary
@@ -292,7 +292,7 @@ def test_conflicting_period_is_shown_as_custom_range(client, staff_user, sample_
     segments = {a["data-period"]: a for a, _ in page.find("a", **{"data-period-segment": ""})}
     assert segments["custom"].get("aria-current") == "true"
     assert all(a.get("aria-current") != "true" for k, a in segments.items() if k != "custom")
-    assert query_of(chip_links(page)["period"]["href"]) == {}
+    assert query_of(chip_links(page)["period"]["href"]) == {"no_default": "1"}
 
 
 @pytest.mark.parametrize(
@@ -316,7 +316,8 @@ def test_default_view_keeps_period_segment_and_panel_beside_the_header_search(cl
         and a.get("name")
         and not any(x[1].get("data-filter-panel") is not None for x in anc)
     ]
-    assert visible == []
+    # Refs #2946: besides the panel the toolbar only carries the sort selection for phones.
+    assert visible == ["sort"]
     assert len(page.find("form", role="search")) == 1
     segments = [a["data-period"] for a, _ in page.find("a", **{"data-period-segment": ""})]
     assert segments == ["today", "this_week", "this_month", "custom"]
@@ -333,11 +334,15 @@ def test_panel_holds_the_selects_and_labels_them(client, staff_user, sample_even
         if t in {"input", "select"} and any(x[1].get("data-filter-panel") is not None for x in anc)
     ]
     names = {a["name"] for a in in_panel if a.get("type") != "hidden"}
+    # Refs #2946: "q" is the search field for use without JavaScript (inside <noscript>).
     assert names == {
+        "q",
         "doc_type",
+        "doc_type.not",
         "client",
         "case",
         "created_by",
+        "created_by.not",
         "time_filter",
         "anonymous",
         "created_via",
@@ -398,10 +403,13 @@ def test_header_search_and_local_panel_have_separate_transports_with_submit_fall
     form = page.find("form", id="event-filters")[0][0]
     assert form["hx-push-url"] == "true" and form["hx-get"] == form["action"]
     search = next(a for t, a, _ in form_items(page) if t == "input" and a.get("name") == "q")
-    assert search["type"] == "hidden" and "hx-get" not in search
+    # Refs #2946: the header field filters this list through the hidden term; the
+    # global dropdown only loads on request.
+    assert search["type"] == "hidden" and search["hx-get"] == form["hx-get"]
+    assert search["hx-trigger"] == "list-search" and search["hx-include"] == "#event-filters"
     global_search = page.find("input", **{"data-testid": "global-search-input"})[0][0]
     assert global_search["hx-get"] != form["hx-get"]
-    assert "input changed delay:400ms" in global_search["hx-trigger"]
+    assert global_search["hx-trigger"] == "global-search" and "data-list-search" in global_search
     panel = page.find("div", **{"data-filter-fields": ""})[0][0]
     assert panel["hx-trigger"] == "change" and panel["hx-include"] == "#event-filters"
     submit = page.find("button", id="event-submit")

@@ -148,10 +148,11 @@ def test_sorted_person_pages_are_complete_stable_and_preserve_state(client, faci
     assert [row.pk for row in second.context["clients"]] == [rows[2].pk, rows[1].pk]
     html = second.content.decode()
     assert 'aria-sort="descending"' in html
-    assert 'name="sort" value="-own:base:pseudonym"' in html
+    assert '<option value="-own:base:pseudonym" selected>' in html
     links = re.findall(r'href="([^"]+)"[^>]*data-testid="list-sort-header"', html)
     link = parse_qs(urlsplit(unescape(links[0])).query)
-    assert link["sort"] == ["own:base:pseudonym"]
+    # Refs #2946: the header cycles ascending, descending, default order.
+    assert "sort" not in link
     assert "page" not in link
     assert link["q"] == ["Person"]
     assert link["cols"] == ["default"]

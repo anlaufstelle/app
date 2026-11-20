@@ -40,12 +40,7 @@ def _audit_event_checks() -> list[ComplianceCheck]:
                 category=ComplianceCategory.AUDIT,  # pragma: no mutate
                 status=ComplianceStatus.WARNING,
                 message=_("%(count)s kritische Event(s) in 24h.") % {"count": count},  # pragma: no mutate
-                detail=(
-                    _(
-                        "Im System-Audit-Log (/system/audit/) auf SECURITY_VIOLATION / MFA_FAILED / "
-                        "USER_DEACTIVATED filtern."
-                    )
-                ),
+                detail=_("Der Titel öffnet die gefilterten Einträge im System-Audit."),
                 action_hint=_(
                     "Pro Eintrag den Kontext prüfen, ggf. Issue mit Label security eröffnen."
                 ),  # pragma: no mutate  # noqa: E501

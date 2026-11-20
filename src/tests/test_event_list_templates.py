@@ -95,7 +95,6 @@ def test_htmx_contains_results_without_page_or_filters(client, staff_user, sampl
     assert [(form["id"], form["method"], form.get("hx-swap-oob")) for form in html.find("form")] == [
         ("event-filters", "get", "outerHTML"),
         ("bulk-events-form", "post", None),
-        ("list-ordering-form", "get", None),
     ]
     assert html.find("button", **{"aria-controls": f"event-detail-{sample_event.pk}"})
 
@@ -279,12 +278,12 @@ def test_compact_filter_bar_and_safe_url_persistence(client, staff_user, sample_
     response = list_response(client, staff_user)
     html = Elements(response.content)
     form = html.find("form", id="event-filters")[0]
-    assert {"no-print", "min-w-0"} <= set(form["class"].split())
+    assert {"no-print", "list-toolbar"} <= set(form["class"].split())
     assert "data-filter-persist" in form and "data-filter-persist-url" in form
     assert form["hx-indicator"] == "#event-filters-spinner"
     queries = [a for tag, a in html.filter_tags if tag == "input" and a.get("name") == "q"]
-    assert len(queries) == 1
-    assert queries[0]["type"] == "hidden"
+    # Refs #2946: the hidden term comes first; the second field is the <noscript> fallback.
+    assert [query["type"] for query in queries] == ["hidden", "search"]
     assert "data-filter-persist-exclude" in queries[0]
     assert len(html.find("form", role="search")) == 1
     assert html.find("span", id="event-filters-spinner")
@@ -292,9 +291,10 @@ def test_compact_filter_bar_and_safe_url_persistence(client, staff_user, sample_
     persisted = {"time_filter", "range", "anonymous"}
     controls = [a for t, a in html.filter_tags if t in {"input", "select"}]
     assert {a["name"] for a in controls if "data-filter-persist-exclude" not in a} == persisted
-    assert html.find("input", name="mine")[0]["type"] == "checkbox"
     for control in controls:
-        if control["name"] != "mine" and control.get("type") != "hidden":
+        if control["name"] in {"mine", "doc_type.not", "created_by.not"}:
+            assert control["type"] == "checkbox"
+        elif control.get("type") != "hidden":
             assert "rounded-[10px]" in control["class"]
             assert "text-[13px]" in control["class"]
     for text in [

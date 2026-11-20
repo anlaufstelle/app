@@ -921,7 +921,7 @@ Feldvorlagen haben drei unabhängige, standardmäßig eingeschaltete Schalter:
 
 Kein Schalter erteilt zusätzliche Rechte. Eine ausgeblendete Leseangabe kann weiterhin filterbar sein; das ist eine ausdrückliche Konfigurationsentscheidung und erlaubt Rückschlüsse aus Treffern. Verschlüsselte Felder können lesbar sein, bleiben aber aus Suchindex und Feldfiltern ausgeschlossen. Konfigurationsänderungen können persönliche Filter ungültig machen oder gewählte Spalten als **Nicht verfügbar** erscheinen lassen; die gespeicherte Auswahl erweitert keine Rechte.
 
-Die Feldvorlagen-Übersicht bietet **Ansicht anpassen** mit Grundangaben, diesen Schaltern, Verwendungszahlen und einer begrenzten Liste lesbarer Typnamen. Die Auswahl gehört nur dem jeweiligen Konto und der Einrichtung. [Bedienung der Listenansichten](user-guide.md#2b-persönliche-listenansichten).
+Die Feldvorlagen-Übersicht bietet unter **Ansichten › Spalten anpassen** Grundangaben, diese Schalter, Verwendungszahlen und eine begrenzte Liste lesbarer Typnamen als Spalten. Die Auswahl gehört nur dem jeweiligen Konto und der Einrichtung. Ein eigenes Suchfeld hat die Übersicht nicht mehr: Das Suchfeld der Kopfzeile durchsucht die Feldvorlagen nach Namen. [Bedienung der Listenansichten](user-guide.md#2b-persönliche-listenansichten).
 
 #### Schutzanzeige und Stufenwechsel
 
@@ -1312,6 +1312,7 @@ MultiFernet akzeptiert eine Liste von Schlüsseln. Um zu rotieren:
 | `Episode.data_json` / `WorkItem.data_json` | vollständig (#2665); je Zeile mit Row-Lock und Compare-and-Swap auf den gespeicherten Inhalt und, wo vorhanden, den Änderungszeitstempel |
 | `RectificationRequest.old_value` / `new_value` / `reason` / `review_note` | vollständig, je Zeile mit Row-Lock und Compare-and-Swap auf den geänderten Wertspalten |
 | `ShiftHandoverNote.note` (Übergabenotiz) | vollständig, je Zeile mit Row-Lock und Compare-and-Swap (#2042) |
+| `PersonalNote.body` (privater Notizblock) | vollständig, je Zeile mit Row-Lock und Compare-and-Swap (#2935) |
 
 Auch **Personen** und **Fälle** tragen verschlüsselte Zusatzfelder in `data_json` ([ADR-037](adr/037-konfigurationspakete-dynamische-felder.md)). Der Lauf rotiert sie mit und heilt dabei zusätzlich Klartext-Reste in Feldern, die laut Dokumentationstyp verschlüsselt sein müssen.
 

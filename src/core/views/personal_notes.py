@@ -6,7 +6,10 @@ from django.core.exceptions import ValidationError
 from django.http import HttpResponseBadRequest
 from django.shortcuts import redirect, render
 from django.utils.decorators import method_decorator
+from django.utils.translation import gettext as _
 from django.views import View
+from django.views.decorators.cache import never_cache
+from django.views.decorators.debug import sensitive_post_parameters, sensitive_variables
 
 from core.constants import RATELIMIT_MUTATION
 from core.services.personal_notes import (
@@ -19,8 +22,10 @@ from core.services.personal_notes import (
 )
 from core.utils.ratelimit import ratelimit
 from core.views.mixins import StaffRequiredMixin
+from core.views.utils import object_back_link
 
 
+@method_decorator([never_cache, sensitive_post_parameters("text")], name="dispatch")
 class PersonalNoteView(StaffRequiredMixin, View):
     """Ansehen, Bearbeiten und Speichern des eigenen Blocks.
 
@@ -31,13 +36,17 @@ class PersonalNoteView(StaffRequiredMixin, View):
 
     template_name = "core/personal_notes/note.html"
 
+    @sensitive_variables("context")
     def _render(self, request, *, status=200, **context):
-        return render(request, self.template_name, {"max_length": MAX_NOTE_LENGTH, **context}, status=status)
+        context["max_length"] = MAX_NOTE_LENGTH
+        context["back_link"] = object_back_link("core:account_profile", _("Profil"))
+        return render(request, self.template_name, context, status=status)
 
     def _unreadable(self, request, exc, status):
         revision, note_id = exc.args
         return self._render(request, status=status, mode="unreadable", revision=revision, note_id=note_id)
 
+    @sensitive_variables("text")
     def get(self, request):
         try:
             text, revision, note_id = load_note(request.current_facility, request.user)
@@ -48,6 +57,7 @@ class PersonalNoteView(StaffRequiredMixin, View):
         return self._render(request, mode="edit", text=text, revision=revision, note_id=note_id)
 
     @method_decorator(ratelimit(key="user", rate=RATELIMIT_MUTATION, method="POST", block=True))
+    @sensitive_variables("text", "stored")
     def post(self, request):
         text = request.POST.get("text", "")
         raw = request.POST.get("revision", "")

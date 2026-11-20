@@ -26,6 +26,7 @@ from core.packages.catalog import list_packages, parse_catalog_package
 from core.packages.loader import PackageLoadError, PackageReport, load_package
 from core.packages.schema import parse_package
 from core.services.config import iter_blocks_in_order
+from core.services.events.tally import tally_eligibilities
 
 
 def _raw(**overrides: Any) -> dict[str, Any]:
@@ -96,6 +97,26 @@ def test_every_catalog_package_is_idempotent_on_a_fresh_facility(facility, packa
     assert not DocumentType.objects.for_facility(facility).get(slug=inactive_type_slug).is_active
     assert not FieldTemplate.objects.for_facility(facility).get(slug=inactive_template_slug).is_active
     assert _counts() == before
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("package_name", list_packages())
+def test_catalog_notiz_is_a_regular_event_type_with_an_optional_tally_opt_in(facility, staff_user, package_name):
+    package = parse_catalog_package(package_name)
+    load_package(facility, package)
+    note = DocumentType.objects.for_facility(facility).get(slug="notiz")
+
+    assert note.entity_type == DocumentType.EntityType.EVENT
+    assert note.fields.get(field_template__slug="notiz").field_template.field_type == FieldTemplate.FieldType.TEXTAREA
+    assert note not in {item.document_type for item in tally_eligibilities(facility, staff_user)}
+
+    note.tally_enabled = True
+    note.save(update_fields=["tally_enabled"])
+    load_package(facility, package)
+
+    note.refresh_from_db()
+    assert note.tally_enabled is True
+    assert note in {item.document_type for item in tally_eligibilities(facility, staff_user) if item.eligible}
 
 
 @pytest.mark.django_db
@@ -179,6 +200,24 @@ class TestCreate:
 
 @pytest.mark.django_db
 class TestUpdate:
+    def test_field_badge_is_updated_only_when_specified(self, facility):
+        raw = _raw()
+        field_data = raw["field_templates"][0]
+        field_data["show_as_badge"] = True
+        _load(facility, raw)
+        field = FieldTemplate.objects.get(facility=facility, slug="dauer")
+        assert field.show_as_badge is True
+
+        del field_data["show_as_badge"]
+        _load(facility, raw)
+        field.refresh_from_db()
+        assert field.show_as_badge is True
+
+        field_data["show_as_badge"] = False
+        _load(facility, raw)
+        field.refresh_from_db()
+        assert field.show_as_badge is False
+
     def test_missing_presentation_keys_leave_local_values_untouched(self, facility):
         raw = _raw()
         _load(facility, raw)
@@ -206,6 +245,24 @@ class TestUpdate:
         doc_type = DocumentType.objects.get(slug="kontakt")
         assert report.document_types.updated == ["kontakt"]
         assert (doc_type.icon, doc_type.color, doc_type.sort_order) == ("heart", "rose", 9)
+
+    def test_group_start_collapsed_is_updated_only_when_specified(self, facility):
+        raw = _raw()
+        group_data = raw["document_types"][0]["groups"][0]
+        group_data.update(is_collapsible=True, start_collapsed=True)
+        assert not _load(facility, raw).errors
+        group = FieldGroup.objects.get(document_type__facility=facility, slug="basisdaten")
+        assert group.start_collapsed is True
+
+        del group_data["start_collapsed"]
+        assert not _load(facility, raw).errors
+        group.refresh_from_db()
+        assert group.start_collapsed is True
+
+        group_data["start_collapsed"] = False
+        assert not _load(facility, raw).errors
+        group.refresh_from_db()
+        assert group.start_collapsed is False
 
     def test_mutable_attributes_are_updated(self, facility):
         _load(facility, _raw())

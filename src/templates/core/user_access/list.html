@@ -17,37 +17,37 @@
 
 {% subnav "verwaltung" %}
 
-<div class="bg-surface border border-subtle rounded-[10px] overflow-hidden" data-testid="user-access-list">
+<div class="list-frame" data-testid="user-access-list">
     {% if access_rows %}
-    <div class="overflow-x-auto">
-        <table class="w-full text-left text-[13px]">
-            <thead class="bg-canvas text-[12px] uppercase tracking-wide text-ink-soft">
+    <div class="overflow-x-auto rounded-b-[9px]">
+        <table class="list-table">
+            <thead>
                 <tr>
-                    <th scope="col" class="px-4 py-3">{% trans "Person" %}</th>
-                    <th scope="col" class="px-4 py-3">{% trans "Rolle" %}</th>
-                    <th scope="col" class="px-4 py-3">{% trans "Status" %}</th>
-                    <th scope="col" class="px-4 py-3">{% trans "Sicherheit" %}</th>
-                    <th scope="col" class="px-4 py-3 text-right">{% trans "Aktion" %}</th>
+                    <th scope="col">{% trans "Person" %}</th>
+                    <th scope="col">{% trans "Rolle" %}</th>
+                    <th scope="col">{% trans "Status" %}</th>
+                    <th scope="col">{% trans "Sicherheit" %}</th>
+                    <th scope="col" class="text-right">{% trans "Aktion" %}</th>
                 </tr>
             </thead>
-            <tbody class="divide-y divide-subtle">
+            <tbody>
                 {% for row in access_rows %}
                 <tr data-user-id="{{ row.user.pk }}">
-                    <td class="px-4 py-3">
+                    <td data-label="{% trans 'Person' %}">
                         <div class="font-semibold text-ink">{{ row.user.display_name|default:row.user.username }}</div>
                         <div class="text-[12px] text-ink-muted">{{ row.user.username }}{% if row.user.email %} · {{ row.user.email }}{% endif %}</div>
                     </td>
-                    <td class="px-4 py-3 text-ink">{{ row.user.get_role_display }}</td>
-                    <td class="px-4 py-3">
+                    <td data-label="{% trans 'Rolle' %}" class="text-ink">{{ row.user.get_role_display }}</td>
+                    <td data-label="{% trans 'Status' %}">
                         {% if row.user.is_active %}<span class="badge badge-success">{% trans "Aktiv" %}</span>{% else %}<span class="badge">{% trans "Deaktiviert" %}</span>{% endif %}
                         {% if row.is_locked %}<span class="badge badge-warning ml-1">{% trans "Gesperrt" %}</span>{% endif %}
                     </td>
-                    <td class="px-4 py-3 text-[12px] text-ink-soft">
+                    <td data-label="{% trans 'Sicherheit' %}" class="text-[12px]">
                         {% if row.user.mfa_required %}{% trans "2FA verpflichtend" %}{% else %}{% trans "2FA nicht zusätzlich erzwungen" %}{% endif %}
                         {% if row.user.can_confirm_deletion %}<br>{% trans "Löschbestätigung erlaubt" %}{% endif %}
                         {% if row.can_resend_invite %}<br>{% trans "Einrichtung ausstehend" %}{% endif %}
                     </td>
-                    <td class="px-4 py-3 text-right">
+                    <td class="sm:text-right">
                         <a href="{% url 'core:user_access_update' row.user.pk %}"
                            aria-label="{% trans 'Verwalten' %}: {{ row.user.display_name|default:row.user.username }}"
                            class="inline-flex min-h-[44px] items-center font-medium text-accent hover:underline">{% trans "Verwalten" %}</a>

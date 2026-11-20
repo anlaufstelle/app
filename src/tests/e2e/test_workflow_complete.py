@@ -43,7 +43,7 @@ class TestCompleteWorkflow:
         # Refs #748: Case.client ist Pflichtfeld — Person via Autocomplete auswählen
         autocomplete = page.locator("input[placeholder='Pseudonym eingeben...']")
         autocomplete.click()
-        page.locator("[role='listbox']").wait_for(state="visible")
+        page.locator("#main-content [role='listbox']").wait_for(state="visible")
         page.locator("[role='option']").first.click()
         page.locator("#main-content button[type='submit']").click()
         page.wait_for_url(re.compile(r"/cases/[0-9a-f-]+/"))
