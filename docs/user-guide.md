@@ -175,7 +175,7 @@ Screenshots: [Zeitstrom am Desktop](screenshots/zeitstrom.webp) · [Zeitstrom mo
 
 ### Schnellaktionen
 
-In der Desktop-Seitenleiste stehen unter **Neu erstellen** die für Ihre Rolle erlaubten Aktionen direkt bereit: **Ereignis**, ab Fachkraft außerdem **Person**, **Aufgabe** und **Fall**. Mobil führt die bevorzugte Aktion direkt zum Formular; der getrennte Knopf daneben öffnet die übrigen Aktionen. Angepinnte Favoriten stehen zuerst, in der Reihenfolge des Anpinnens.
+In der Desktop-Seitenleiste klappt **Neu erstellen** die für Ihre Rolle verfügbaren Aktionen auf. Dazu gehören **Ereignis** und ab der Rolle Fachkraft auch **Person**, **Aufgabe** und **Fall**. Mit Escape schließen Sie das Menü und kehren zum Auslöser zurück. Mobil öffnet die bevorzugte Aktion direkt das Formular. Der Knopf daneben öffnet die Aktionsliste. Angepinnte Favoriten stehen zuerst, in der Reihenfolge des Anpinnens.
 
 Unter **Reihenfolge** wählen Sie **Für mich** (häufig und kürzlich genutzt), **Zuletzt genutzt** oder **Fest**. Automatische Umordnung erfolgt erst beim nächsten Seitenaufruf; bewusstes Anpinnen oder Umstellen wirkt sofort und erhält den Tastaturfokus. Pins, Modus und begrenzte Aufrufhistorie bleiben in diesem Browser getrennt nach Konto und Einrichtung; es werden keine Formular- oder Kontaktdaten gespeichert. Ohne JavaScript bleiben die direkten Links nutzbar; blockierter Browserspeicher verhindert das Arbeiten nicht.
 

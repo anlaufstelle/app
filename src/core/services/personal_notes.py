@@ -9,10 +9,10 @@ from django.db import IntegrityError, transaction
 from django.utils.safestring import SafeString, mark_safe
 from django.utils.translation import gettext as _
 from django.views.decorators.debug import sensitive_variables
-from markdown_it import MarkdownIt
 
 from core.models import PersonalNote
 from core.services.file_vault import encrypt_field, safe_decrypt
+from core.services.markdown import MARKDOWN
 
 MAX_NOTE_LENGTH = 100_000
 
@@ -32,21 +32,10 @@ class NoteUnreadableError(Exception):
     """
 
 
-def _link_open(self, tokens, idx, options, env):
-    tokens[idx].attrSet("rel", "noopener noreferrer")
-    return self.renderToken(tokens, idx, options, env)
-
-
-# html=False escapt rohes HTML; ohne die image-Regel loest das Ansehen nie
-# einen Abruf bei einem fremden Server aus.
-_MARKDOWN = MarkdownIt("commonmark", {"html": False}).disable("image")
-_MARKDOWN.add_render_rule("link_open", _link_open)
-
-
 @sensitive_variables("text")
 def render_markdown(text: str) -> SafeString:
     """Notiztext als HTML; sicher, weil der Renderer selbst alles Rohe escapt."""
-    return mark_safe(_MARKDOWN.render(text))  # noqa: S308
+    return mark_safe(MARKDOWN.render(text))  # noqa: S308
 
 
 def _assert_owner(facility, user) -> None:

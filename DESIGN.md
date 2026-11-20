@@ -43,7 +43,8 @@ Schriften und die Abstände der Geschwisterlisten. Es entsteht kein zweites Them
 | Column selection | core/list_columns/edit.html, reached via „Ansichten › Spalten anpassen“ | Server catalogue | Searchable grouped list with one button per entry, Up/Down, Save/Reset | Role, conflict and no-JS tests |
 | Responsive table | components/_list_columns_table.html, _list_column_cell.html, _list_column_controls.html | Shared column context | Same cells on mobile/desktop; mandatory navigation/status/offline controls | Render and batched-query tests |
 | Table selection | components/_list_bulk_toolbar.html, _list_bulk_master.html and _list_bulk_checkbox.html | Existing domain-action matrix | Selection bar shown by CSS `:has(:checked)` in input.css, also without JavaScript; replaces the toolbar from md, sheet on phones; current page only; separate POST preview/confirmation | Role, stale-state, partial-result and keyboard tests |
-| Quick actions | partials/_quick_create_actions.html and _quick_create_pin.html | Existing role-gated links | Desktop direct links; mobile primary action + disclosure; native order select | Pins, focus, storage-failure and role tests |
+| Quick actions | partials/_quick_create_actions.html and _quick_create_pin.html | Existing role-gated links | Desktop disclosure in the scrollable sidebar area; mobile primary action + disclosure; native order select | Pins, focus, storage-failure and role tests |
+| Tally | Zeitstrom tally tiles and value dialog | Central tally eligibility and offline snapshot | One action stretches over the tile; short single choices have separate 44 px targets; mixed values use native controls. Native constraints also guard offline submissions before queueing. | Keyboard, mobile, undo, offline replay and stale options |
 
 ## Filterverhalten
 
@@ -108,6 +109,17 @@ grenzt die Eingabe unter **Angaben hinzufügen** den geladenen Katalog direkt ei
 Ohne JavaScript übernimmt **Suchen** diese Funktion.
 Während einer HTMX-Antwort neu eingegebene Filterwerte bleiben erhalten. Die
 Listensuche wartet auf abgeschlossene IME-Eingaben.
+
+**Wissen.** Der Bereich verwendet dieselbe Kopfzeilensuche, dieselben
+Feldvorlagen und denselben Formularaufbau. Die Übersicht gruppiert Artikel
+nach Kategorie. In der Leseansicht führt ein Inhaltsverzeichnis zu den
+Überschriften, auf schmalen Ansichten steht es vor dem Artikeltext.
+Die Redaktion verwendet den gemeinsamen Tabellenrahmen mit Titel, Kategorie,
+Status und Änderungsdatum. Die Kopfzeilensuche filtert den aktuellen Titel.
+Archivierte Titel öffnen eine schreibgeschützte Detailansicht für die
+Redaktion. Die Reaktivierung zeigt vorab, ob der Artikel wieder für das Team
+erscheint.
+
 Schnellaktionen verwenden serverseitig freigegebene Links. Pins und Sortiermodus
 sind browserlokal je Konto/Einrichtung; automatische Reihenfolge ändert sich erst
 beim Seitenaufruf, bewusste Änderungen sofort mit Fokuserhalt. Pin-Schalter sind

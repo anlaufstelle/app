@@ -17,7 +17,7 @@
 
     {% if mode == "view" %}
     <div class="card p-5">
-        <div class="note-markdown" data-testid="personal-note-rendered">{{ html }}</div>
+        <div class="markdown-content" data-testid="personal-note-rendered">{{ html }}</div>
     </div>
     <p class="mt-4">
         <a href="{% url 'core:personal_note' %}?edit=1" class="btn-primary inline-flex items-center min-h-[44px] px-4" data-testid="personal-note-edit">{% trans "Bearbeiten" %}</a>

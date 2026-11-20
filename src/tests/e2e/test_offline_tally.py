@@ -802,3 +802,66 @@ class TestColdOfflineTallySubmit:
         finally:
             _cleanup_offline_state(page)
             context.close()
+
+    @pytest.mark.parametrize("change_after_queueing", ["none", "option", "field"])
+    def test_cold_choice_tally_replays_the_selected_value(self, browser, base_url, e2e_env, change_after_queueing):
+        name = f"Test Kontaktweg {change_after_queueing}"
+        (type_id,) = _django_shell(
+            e2e_env,
+            f"""
+from core.models import DocumentType, DocumentTypeField, FieldTemplate, User
+facility = User.objects.get(username='miriam').facility
+document_type = DocumentType.objects.create(facility=facility, name={name!r}, tally_enabled=True)
+field = FieldTemplate.objects.create(
+    facility=facility, name={name!r}, field_type='select', is_required=True,
+    options_json=[{{'slug': 'phone', 'label': 'Telefon'}}, {{'slug': 'online', 'label': 'Online'}}],
+)
+DocumentTypeField.objects.create(document_type=document_type, field_template=field)
+print(document_type.pk)
+""",
+        )
+        context = browser.new_context(locale="de-DE", viewport={"width": 390, "height": 844})
+        page = context.new_page()
+        try:
+            _warm_up_for_cold_shell(page, base_url)
+            tile = _tally_tile(page, name)
+            online_button = tile.get_by_role("button", name=re.compile("^Telefon"))
+            online_button.press("Enter")
+            expect(online_button).to_be_focused()
+            page.get_by_test_id("tally-undo").click()
+            expect(tile.locator('[data-testid^="tally-count-"]')).to_have_text("0")
+
+            shell = _load_cold_shell(page, base_url)
+            row = _cold_row(shell, name)
+            row.get_by_role("button", name="Online", exact=True).click()
+            expect(row).to_contain_text("ausstehend: 1", timeout=15000)
+            (key,) = _queued_tally_keys(page)
+
+            if change_after_queueing != "none":
+                _django_shell(
+                    e2e_env,
+                    f"""
+from core.models import FieldTemplate
+field = FieldTemplate.objects.get(document_type_fields__document_type_id={type_id!r})
+if {change_after_queueing!r} == 'field':
+    field.is_active = False
+    field.save(update_fields=['is_active'])
+else:
+    field.options_json[1]['is_active'] = False
+    field.save(update_fields=['options_json'])
+""",
+                )
+                _reconnect_via_online_event(page)
+                expect(row.get_by_role("link", name="1 nicht übertragbar", exact=True)).to_be_visible(timeout=20000)
+                assert _server_count_for_key(e2e_env, key) == 0
+            else:
+                _reconnect_and_wait_for_empty_queue(page)
+                (value,) = _django_shell(
+                    e2e_env,
+                    "from core.models import Event; "
+                    f"print(next(iter(Event.objects.get(idempotency_key={key!r}).data_json.values())))",
+                )
+                assert value == "online"
+        finally:
+            _cleanup_offline_state(page)
+            context.close()

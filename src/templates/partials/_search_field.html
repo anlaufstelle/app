@@ -36,7 +36,9 @@ das Online-Layout bindet ausschließlich header oder page ein.
 {% else %}
 {% with alpine=1 live_url=dropdown_url results_id="global-search-results" spinner_id="global-search-spinner" input_testid="global-search-input" placeholder=short_placeholder form_class="relative" icon_class="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-ink-muted pointer-events-none" %}
 <div class="relative" x-data="globalSearch" @click.outside="close" data-option-prefix="global-search-option-" data-status-none="{% trans 'Keine Ergebnisse' %}" data-status-count="{% trans '{count} Vorschläge' %}">
-    {% if list_search %}
+    {% if list_search_action %}
+    {% include "partials/_search_field_control.html" with placeholder=list_search_placeholder input_class="w-full pl-8 py-3 rounded-md border border-subtle bg-canvas text-[13px] text-ink" %}
+    {% elif list_search %}
     {% include "partials/_search_field_control.html" with input_class="w-full pl-8 pr-28 md:pr-36 py-3 rounded-md border border-subtle bg-canvas text-[13px] text-ink" %}
     {% else %}
     {% include "partials/_search_field_control.html" with input_class="w-full pl-8 pr-8 py-3 rounded-md border border-subtle bg-canvas text-[13px] text-ink" %}

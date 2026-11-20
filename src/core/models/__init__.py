@@ -14,6 +14,8 @@ from .field_group import FieldGroup
 from .field_template import FieldTemplate
 from .free_text_review import FreeTextReview
 from .import_job import ImportJob
+from .knowledge_article import KnowledgeArticle
+from .knowledge_article_revision import KnowledgeArticleRevision
 from .mfa import EncryptedTOTPDevice
 from .offline_revocation import OfflineClientRevocation
 from .organization import Facility, Organization
@@ -51,6 +53,8 @@ __all__ = [
     "FieldTemplate",
     "FreeTextReview",
     "ImportJob",
+    "KnowledgeArticle",
+    "KnowledgeArticleRevision",
     "Milestone",
     "OfflineClientRevocation",
     "Organization",

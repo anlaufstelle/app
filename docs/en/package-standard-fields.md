@@ -21,7 +21,9 @@ The types have normal sensitivity. Effective visibility follows the higher type/
 
 The optional field template setting `show_as_badge` enables badges for values in visible columns in People, Contacts and Cases. New templates default to `false`. Omitting the key preserves the saved setting.
 
+`tally_enabled` opts active event types without a minimum contact stage into the tally. The tally can capture unconditional required numbers, single choices, and yes/no answers.
+
 <!-- translation-source: docs/packages.md -->
 <!-- translation-version: v0.99.11 -->
-<!-- source-hash: dab07a085d715d3b495d1b680807a1aaa1d9e906 -->
+<!-- source-hash: f706f6c0bf15113d1dd508dd250b7af17f5bb7e0 -->
 <!-- translation-date: 2026-11-19 -->

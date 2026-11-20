@@ -75,7 +75,7 @@ _SENSITIVITIES: frozenset[str] = frozenset(DocumentType.Sensitivity.values)
 # DocumentType.sensitivity nicht — daher zwei Mengen.
 _TEMPLATE_SENSITIVITIES: frozenset[str] = _SENSITIVITIES | {""}
 _SYSTEM_TYPES: frozenset[str] = frozenset(DocumentType.SystemType.values)
-_ENTITY_TYPES: frozenset[str] = frozenset(DocumentType.EntityType.values)
+_ENTITY_TYPES: frozenset[str] = frozenset(DocumentType.EntityType.values) - {DocumentType.EntityType.KNOWLEDGE}
 _OPERATORS: frozenset[str] = frozenset(FieldCondition.Operator.values)
 _CONTACT_STAGES: frozenset[str] = frozenset(value for value, _label in CONTACT_STAGE_CHOICES)
 # Nur diese Feldtypen tragen Auswahloptionen.

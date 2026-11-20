@@ -21,7 +21,14 @@ from core.packages.schema import PackageV1, parse_package
 from core.packages.yaml_io import safe_load_unique
 
 # Keep catalog field labels available to gettext extraction without translating stored configuration.
-STANDARD_FIELD_LABELS = (gettext_noop("Notizen"), gettext_noop("Beschreibung"), gettext_noop("Details"))
+STANDARD_FIELD_LABELS = (
+    gettext_noop("Notizen"),
+    gettext_noop("Beschreibung"),
+    gettext_noop("Details"),
+    gettext_noop("Artikeltitel"),
+    gettext_noop("Artikelkategorie"),
+    gettext_noop("Artikelinhalt"),
+)
 
 
 def translate_standard_field_label(label: str) -> str:

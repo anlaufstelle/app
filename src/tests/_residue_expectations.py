@@ -117,6 +117,7 @@ COLUMN_CLASSIFICATION: tuple[ColRule, ...] = (
         "content_fingerprint",
         reason="Keyed SHA-256 digest bound to facility, target and content; no plaintext.",
     ),
+    pii("core_knowledgearticlerevision", "data_json"),
     # ---- core_workitem ---------------------------------------------------
     pii("core_workitem", "title"),
     pii("core_workitem", "data_json"),

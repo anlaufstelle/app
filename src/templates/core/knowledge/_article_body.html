@@ -1,0 +1,14 @@
+{% load i18n %}
+<div class="grid items-start gap-4{% if toc %} xl:grid-cols-[minmax(0,1fr)_minmax(0,15rem)]{% endif %}">
+    {% if toc %}
+    <nav class="card min-w-0 p-4 xl:col-start-2 xl:row-start-1" aria-labelledby="knowledge-toc-heading">
+        <h2 id="knowledge-toc-heading" class="text-sm font-bold text-ink pb-2">{% trans "Inhaltsverzeichnis" %}</h2>
+        <ul role="list">
+            {% for anchor, label in toc %}
+            <li><a href="#{{ anchor }}" class="inline-flex items-center min-h-[44px] text-sm text-accent hover:underline break-words">{{ label }}</a></li>
+            {% endfor %}
+        </ul>
+    </nav>
+    {% endif %}
+    <div class="card markdown-content min-w-0 p-4 sm:p-6 [&_[id]]:scroll-mt-24 xl:col-start-1 xl:row-start-1" data-testid="knowledge-markdown">{{ html }}</div>
+</div>

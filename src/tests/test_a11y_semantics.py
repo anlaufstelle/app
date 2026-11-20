@@ -111,15 +111,16 @@ class TestOverflowMenuState:
 class TestNavigationDisclosureState:
     """A11Y-028/029 — create, mobile More, and the persistent header search."""
 
-    def test_sidebar_creation_actions_are_direct_links(self, client, staff_user):
-        """Refs #2870: desktop actions stay visible without a disclosure click."""
+    def test_sidebar_creation_uses_native_disclosure_with_focus_return(self, client, staff_user):
         html = _html(client, staff_user, reverse("core:zeitstrom"))
-        tag = _tag_with(html, 'data-testid="quick-create-desktop"')
-        assert 'aria-label="Neu erstellen"' in tag
-        assert "x-show" not in tag
+        root = _tag_with(html, 'data-testid="quick-create-desktop"')
+        trigger = _tag_with(html, 'data-testid="sidebar-create-btn"')
+        assert root.startswith("<details ")
+        assert '@keydown.escape="closeWithFocus"' in root
+        assert trigger.startswith("<summary ")
+        assert 'x-ref="trigger"' in trigger
         for kind in ("event", "client", "workitem", "case"):
             assert f'data-testid="sidebar-create-{kind}"' in html
-        assert _id_count(html, "sidebar-create-menu") == 0
 
     def test_mobile_create_button(self, client, staff_user):
         html = _html(client, staff_user, reverse("core:zeitstrom"))

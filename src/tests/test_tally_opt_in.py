@@ -181,5 +181,5 @@ class TestTallyIncrementOptInGuards:
         )
 
         assert response.status_code == 400
-        assert "Pflichtfelder" in response.content.decode()
+        assert "Nicht unterstütztes Pflichtfeld" in response.content.decode()
         assert not Event.objects.filter(document_type=tally_required_type).exists()

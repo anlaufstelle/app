@@ -301,7 +301,7 @@ class TestTallyConfigurationUI:
         help_text = str(form.fields["tally_enabled"].help_text)
         assert "aktiv" in help_text
         assert "Mindest-Kontaktstufe" in help_text
-        assert "Zahlen-Pflichtfelder" in help_text
+        assert "Zahlen, Einfachauswahl mit aktiven Optionen und Ja/Nein" in help_text
         assert "jeweilige Rolle sichtbar" in help_text
 
     @pytest.mark.parametrize(

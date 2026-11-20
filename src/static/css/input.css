@@ -238,48 +238,47 @@
     .card {
         @apply bg-surface border border-subtle-soft rounded-[10px];
     }
-    /* Gerendertes Markdown des privaten Notizblocks (Refs #2935): Preflight
-       nimmt Ueberschriften und Listen jede Auszeichnung. */
-    .note-markdown {
+    /* Markdown headings and lists need styles after Tailwind Preflight. */
+    .markdown-content {
         @apply text-[14px] leading-relaxed text-ink break-words;
     }
-    .note-markdown > * + * {
+    .markdown-content > * + * {
         @apply mt-3;
     }
-    .note-markdown h1 {
+    .markdown-content h1 {
         @apply text-[20px] font-bold;
     }
-    .note-markdown h2 {
+    .markdown-content h2 {
         @apply text-[17px] font-bold;
     }
-    .note-markdown h3,
-    .note-markdown h4,
-    .note-markdown h5,
-    .note-markdown h6 {
+    .markdown-content h3,
+    .markdown-content h4,
+    .markdown-content h5,
+    .markdown-content h6 {
         @apply text-[15px] font-semibold;
     }
-    .note-markdown ul {
+    .markdown-content ul {
         @apply list-disc pl-5;
     }
-    .note-markdown ol {
+    .markdown-content ol {
         @apply list-decimal pl-5;
     }
-    .note-markdown a {
+    .markdown-content a {
         @apply text-accent underline;
     }
-    .note-markdown code {
+    .markdown-content code {
         @apply font-mono text-[13px] bg-canvas rounded px-1;
     }
-    .note-markdown pre {
+    .markdown-content pre {
         @apply bg-canvas border border-subtle rounded-[10px] p-3 overflow-x-auto;
     }
-    .note-markdown pre code {
+    .markdown-content pre code {
         @apply bg-transparent p-0;
     }
-    .note-markdown blockquote {
+    .markdown-content blockquote {
         @apply border-l-4 border-subtle pl-3 text-ink-soft;
     }
-    .note-markdown hr {
+    .markdown-content hr {
         @apply border-subtle;
     }
     /* Tally tile; the colour pulse (bg-accent-light/border-accent) is added as

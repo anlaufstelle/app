@@ -410,13 +410,14 @@ def _tally_topology_projection(facility, user, state: ZeitstromState, *, summary
                     field.max_value,
                     field.sensitivity,
                     field.is_active,
+                    tuple(field.choices),
                 )
             )
         rows.append(
             (
                 str(document_type.pk),
                 document_type.name,
-                row["requires_number_input"],
+                row["requires_form_input"],
                 tuple(required_fields),
             )
         )

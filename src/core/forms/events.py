@@ -3,7 +3,7 @@
 M2 (Refs #1058): Die dynamische ``data_json``-Form ist nach
 :mod:`core.forms.dynamic` gezogen — sie war nie event-spezifisch und wird ab M2
 auch von Client/Case genutzt. :class:`DynamicEventDataForm` ist nur noch die
-event-seitige Auspraegung (leerer Body, FILE-Felder bleiben aktiv), damit alle
+event-seitige Auspraegung, damit alle
 Bestands-Importpfade und das Verhalten des Event-Pfads unveraendert bleiben.
 Ein Teil der Modul-Helfer wird hier ebenfalls re-exportiert — ausschliesslich
 diejenigen mit einem echten Verbraucher ausserhalb dieses Moduls
@@ -252,14 +252,12 @@ class EventMetaForm(TailwindFormMixin, PinnedClientMixin, forms.Form):
 
 
 class DynamicEventDataForm(DynamicDataForm):
-    """Event-Auspraegung der dynamischen ``data_json``-Form (M2, Refs #1058).
+    """Dynamische Felder für Ereignisse und ihre Bearbeitung."""
 
-    Bewusst ohne eigenen Body: der komplette Aufbau liegt in
-    :class:`~core.forms.dynamic.DynamicDataForm`. M24/AP4 (Refs #1738,
-    ADR-039 §9): Das Flag ``exclude_file_fields`` gibt es nicht mehr — die
-    Attachment-/File-Vault-Pipeline haengt seit ADR-039 am Owner (Ereignis,
-    Person oder Fall), nicht mehr am Ereignis allein, und der Event-Pfad ist
-    damit kein Sonderfall mehr. Die eigene Klasse bleibt bestehen, weil
-    Importpfad, Klassenname und ``type(form).__name__`` (Logs/Tests) stabil
-    bleiben muessen.
-    """
+    def __init__(self, *args, allow_tally_answers=False, **kwargs):
+        super().__init__(*args, **kwargs)
+        if allow_tally_answers:
+            for field in self.fields.values():
+                # An existing tally answer may be No when the checkbox is unchecked.
+                if isinstance(field, forms.BooleanField) and isinstance(field.initial, bool):
+                    field.required = False

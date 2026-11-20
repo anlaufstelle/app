@@ -80,7 +80,6 @@ def capturing_sentry():
         # und Events werden (Refs #2198).
         integrations=[DjangoIntegration(), LoggingIntegration()],
         default_integrations=False,
-        send_default_pii=False,
         include_local_variables=False,
         traces_sample_rate=0,
     )

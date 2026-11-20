@@ -372,7 +372,7 @@ class TestTallyTopologyProjection:
                 (
                     str(doc_type.pk),
                     doc_type.name,
-                    True,  # requires_number_input: einziges Pflichtfeld ist NUMBER-typisiert
+                    True,  # requires_form_input: einziges Pflichtfeld ist NUMBER-typisiert
                     (
                         (
                             str(required_assignment.pk),
@@ -385,6 +385,7 @@ class TestTallyTopologyProjection:
                             required_field.max_value,
                             required_field.sensitivity,
                             required_field.is_active,
+                            (),
                         ),
                     ),
                 ),
@@ -440,7 +441,7 @@ class TestTallyTopologyProjection:
             "shift_date": live_context.shift_date,
             "window_start": live_context.window_start,
             "window_end": live_context.window_end,
-            "rows": [{"document_type": unprefetched, "requires_number_input": False}],
+            "rows": [{"document_type": unprefetched, "requires_form_input": False}],
         }
 
         result = _tally_topology_projection(facility, staff_user, state, summary=summary)

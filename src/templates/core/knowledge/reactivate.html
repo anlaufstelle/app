@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% load i18n nav_tags %}
+
+{% block title %}{% trans "Artikel reaktivieren" %} – Anlaufstelle{% endblock %}
+
+{% block content %}
+<div class="max-w-lg">
+    {% back_link %}
+    <h1 data-mobile-heading class="text-[22px] font-bold text-ink mb-3">{% trans "Artikel reaktivieren" %}</h1>
+    {% if article.archived_at %}
+    <p class="text-sm text-ink-muted mb-5">
+        {% if article.published_revision %}
+        {% blocktrans with title=article.published_revision.title %}„{{ title }}“ wird wieder in der Wissensübersicht für das Team sichtbar.{% endblocktrans %}
+        {% else %}
+        {% blocktrans with title=article.latest_revision.title %}„{{ title }}“ steht wieder als Entwurf in der Redaktion bereit.{% endblocktrans %}
+        {% endif %}
+    </p>
+    <form method="post" novalidate class="flex flex-wrap gap-2">
+        {% csrf_token %}
+        <input type="hidden" name="archived_at" value="{{ article.archived_at|date:'c' }}">
+        <a href="{% url 'core:knowledge_editorial' %}" class="btn-secondary inline-flex min-h-[44px] items-center px-3.5">{% trans "Abbrechen" %}</a>
+        <button type="submit" class="btn-primary min-h-[44px] px-3.5">{% trans "Reaktivieren" %}</button>
+    </form>
+    {% else %}
+    <p class="text-sm text-ink-muted mb-5">{% trans "Der Artikel ist bereits aktiv." %}</p>
+    <a href="{% url 'core:knowledge_editorial' %}" class="btn-secondary inline-flex min-h-[44px] items-center px-3.5">{% trans "Zur Redaktion" %}</a>
+    {% endif %}
+</div>
+{% endblock %}

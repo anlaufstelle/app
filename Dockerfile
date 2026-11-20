@@ -3,7 +3,7 @@
 # @sha256 friert die Manifest-Liste (multi-arch) ein — ein umgehaengtes Tag
 # (Index-/Registry-MITM) kann so keinen anderen Inhalt unterschieben.
 # Bump: `docker buildx imagetools inspect <image>` -> .Manifest.Digest.
-FROM python:3.14-slim@sha256:af8a5aa14780025dbfbcfbc81bd8a91ebd87711dd5b0f48ed71090949dd7cb1d AS builder
+FROM python:3.15-slim@sha256:65a65fc7b30b06cb6df4930fd4650697cb23f4c2698ab81fc87e4b031bc36928 AS builder
 WORKDIR /build
 COPY requirements.txt .
 # --require-hashes verifiziert JEDES von PyPI geladene Artefakt gegen die
@@ -37,7 +37,7 @@ COPY src/static/css/input.css src/static/css/input.css
 RUN npm ci && npx @tailwindcss/cli -i src/static/css/input.css -o src/static/css/styles.css --minify
 
 # Stage 3: Runtime
-FROM python:3.14-slim@sha256:af8a5aa14780025dbfbcfbc81bd8a91ebd87711dd5b0f48ed71090949dd7cb1d AS final
+FROM python:3.15-slim@sha256:65a65fc7b30b06cb6df4930fd4650697cb23f4c2698ab81fc87e4b031bc36928 AS final
 
 # WeasyPrint + libmagic (file-upload magic-bytes validation, Refs #610) system dependencies
 # libharfbuzz-subset0: von WeasyPrint >= 70 beim Import geladen (Font-Subsetting);

@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% load i18n nav_tags %}
+
+{% block title %}{% trans "Artikel archivieren" %} – Anlaufstelle{% endblock %}
+
+{% block content %}
+<div class="max-w-lg">
+    {% back_link %}
+    <h1 data-mobile-heading class="text-[22px] font-bold text-ink mb-3">{% trans "Artikel archivieren" %}</h1>
+    {% if conflict %}
+    <p role="alert" class="mb-3 text-sm text-red-600">{% trans "Der Artikel wurde inzwischen geändert. Prüfen Sie den aktuellen Stand vor dem Archivieren." %}</p>
+    {% endif %}
+    {% if article.archived_at %}
+    <p class="text-sm text-ink-muted mb-5">{% trans "Der Artikel ist bereits archiviert." %}</p>
+    <a href="{% url 'core:knowledge_editorial' %}" class="btn-secondary inline-flex items-center min-h-[44px] px-3.5">{% trans "Zur Redaktion" %}</a>
+    {% else %}
+    <p class="text-sm text-ink-muted mb-5">
+        {% blocktrans with title=article.latest_revision.title %}„{{ title }}“ verschwindet aus der Wissensübersicht und bleibt für die Redaktion erhalten.{% endblocktrans %}
+    </p>
+    <form method="post" novalidate class="flex flex-wrap gap-2">
+        {% csrf_token %}
+        <input type="hidden" name="revision" value="{{ article.latest_revision.pk }}">
+        <a href="{% url 'core:knowledge_edit' article.pk %}" class="btn-secondary inline-flex min-h-[44px] items-center px-3.5">{% trans "Abbrechen" %}</a>
+        <button type="submit" class="btn-primary min-h-[44px] px-3.5">{% trans "Artikel archivieren" %}</button>
+    </form>
+    {% endif %}
+</div>
+{% endblock %}
