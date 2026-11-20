@@ -275,10 +275,10 @@ document.addEventListener("alpine:init", () => {
             htmx.trigger(hidden, "list-search");
         },
         get listSearchPadding() {
-            return this.showGlobalHint ? "pr-24 min-[400px]:pr-44 md:pr-56" : "pr-12";
+            return this.showGlobalHint ? "pr-40 md:pr-48" : "pr-12";
         },
         get listSearchClearPosition() {
-            return this.showGlobalHint ? "right-12 min-[400px]:right-32 md:right-44" : "right-1";
+            return this.showGlobalHint ? "right-28 md:right-36" : "right-1";
         },
         clearListSearch() {
             clearTimeout(this.listTimer);

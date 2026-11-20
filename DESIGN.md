@@ -102,30 +102,16 @@ Die Badge-Einstellung einer Feldvorlage gilt für angezeigte Werte in Personen-,
 sortiert die Liste nach Anzeigename, vollem Namen oder Benutzername in dieser
 Reihenfolge. Verwaltungs- und Papierkorbtabellen ergänzen die ID als Text.
 
-Die Header-Suche steht neben **Schnell verlassen**. Der Knopf ist standardmäßig
-sichtbar und kann im Profil unter **Mitschauen-Schutz** ausgeblendet werden. Wenn
-er sichtbar ist, folgt er in der Tastaturreihenfolge direkt auf den Skip-Link.
-Mobil steht **Verlassen** links vom Suchfeld. Der Titel der Hauptlisten und die
-Rücknavigation stehen unter dieser Zeile. Auf Listenseiten (`list_search`) filtert
+Die Header-Suche steht neben **Schnell verlassen**; der Verlassen-Knopf bleibt in
+Tastaturreihenfolge zuerst nach dem Skip-Link. Mobil stehen auf den Hauptlisten der Titel und auf Seiten mit Rücklink die Rücknavigation in derselben Zeile. Wo dieser Platz genutzt wird, öffnet der Suchknopf das vorhandene Suchfeld; Escape gibt den Fokus zurück. Auf Listenseiten (`list_search`) filtert
 das Header-Feld die Liste; die Vorschläge der globalen Suche öffnen erst über
-**Überall suchen** oder Pfeil-nach-unten. Unter 400 px zeigt der Knopf zum
-Öffnen der globalen Vorschläge einen Globus. Eigene Suchfelder der Fall- und
+**Überall suchen** oder Pfeil-nach-unten. Eigene Suchfelder der Fall- und
 Feldvorlagenliste gibt es nicht; ohne JavaScript steht ein Suchfeld im Filterformular.
 Auf den Unterseiten von **Ansichten** entfällt die Header-Suche. Im Spalteneditor
 grenzt die Eingabe unter **Angaben hinzufügen** den geladenen Katalog direkt ein.
 Ohne JavaScript übernimmt **Suchen** diese Funktion.
 Während einer HTMX-Antwort neu eingegebene Filterwerte bleiben erhalten. Die
 Listensuche wartet auf abgeschlossene IME-Eingaben.
-
-**Aktivitäten.** Der gemeinsame Tabellenrahmen verwendet die Kopfsuche und
-native Filter für Aktion, Objekttyp, Datum und Schicht. Die Beschreibung
-öffnet Details mit einem nativen Aufklappelement in derselben Zelle, auch
-per Tastatur und ohne JavaScript. Die Tabelle ist serverseitig paginiert.
-**Schnellvorlagen.** Die Vorlagen stehen oberhalb des Anlageformulars und
-sind nach Träger und Leserecht ausgewählt. Eine weitere Vorlage öffnet nach
-einer Änderung oder fehlgeschlagenen Prüfung einen neuen Tab. Ohne JavaScript
-öffnen Vorlagen immer einen neuen Tab. Die Verwaltung verwendet die typisierten
-Felder, die üblichen Formularmeldungen und den gemeinsamen Tabellenrahmen.
 
 **Wissen.** Der Bereich verwendet dieselbe Kopfzeilensuche, dieselben
 Feldvorlagen und denselben Formularaufbau. Die Übersicht gruppiert Artikel

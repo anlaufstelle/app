@@ -6,7 +6,7 @@ the panel is a <details>, so it opens without JavaScript. Removable chips are re
 ``_list_filter_chips.html`` inside the table partial, below the selection bar.
 Context: ``active_filter_count``, ``clear_filters_url``. Callers supply the transport attributes.
 {% endcomment %}
-{% firstof field_filter_context.entity_type filter_entity 'event' as filter_entity %}
+{% firstof field_filter_context.entity_type 'event' as filter_entity %}
 {% firstof q filters.q as filter_query %}
 <form {% block filter_attributes %}{% endblock %} class="list-toolbar no-print" data-list-toolbar>
     {% block filter_search %}{% endblock %}
