@@ -110,6 +110,11 @@ Ohne JavaScript übernimmt **Suchen** diese Funktion.
 Während einer HTMX-Antwort neu eingegebene Filterwerte bleiben erhalten. Die
 Listensuche wartet auf abgeschlossene IME-Eingaben.
 
+**Aktivitäten.** Der gemeinsame Tabellenrahmen verwendet die Kopfsuche und
+native Filter für Aktion, Objekttyp, Datum und Schicht. Die Beschreibung
+öffnet Details mit einem nativen Aufklappelement in derselben Zelle, auch
+per Tastatur und ohne JavaScript. Die Tabelle ist serverseitig paginiert.
+
 **Wissen.** Der Bereich verwendet dieselbe Kopfzeilensuche, dieselben
 Feldvorlagen und denselben Formularaufbau. Die Übersicht gruppiert Artikel
 nach Kategorie. In der Leseansicht führt ein Inhaltsverzeichnis zu den
