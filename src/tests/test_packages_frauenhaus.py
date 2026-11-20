@@ -53,7 +53,7 @@ EXPECTED_TYPES = {
     "schutzmassnahme": ("Schutzmaßnahme", "elevated", False, "identified", None, "protection"),
     "wohnungswechsel": ("Wohnungswechsel/Übergang", "normal", False, "identified", None, "contact"),
     "vermittlung": ("Vermittlung", "normal", True, "identified", None, "referral"),
-    "notiz": ("Notiz", "normal", None, None, None, "excluded"),
+    "notiz": ("Notiz", "normal", True, None, None, "excluded"),
 }
 
 EXPECTED_FIELDS = {

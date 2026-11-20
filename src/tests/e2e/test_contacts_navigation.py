@@ -43,7 +43,7 @@ class TestDesktopSidebarContacts:
         assert hrefs.index("/events/") < hrefs.index("/workitems/")
         entry = sidebar_item(page, "contacts")
         expect(entry).to_be_visible()
-        expect(entry).to_have_text("Ereignisse")
+        expect(entry).to_contain_text("Kontakte")
 
     def test_click_opens_the_contact_list(self, authenticated_page, base_url):
         page = authenticated_page
@@ -110,7 +110,6 @@ class TestMobileMoreContacts:
         menu.wait_for(state="visible", timeout=10000)
         entry = menu.locator("[data-testid='mobile-nav-contacts']")
         expect(entry).to_be_visible()
-        expect(entry).to_have_text("Ereignisse")
         assert entry.get_attribute("href") == "/events/"
 
         entry.click()

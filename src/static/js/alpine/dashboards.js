@@ -44,22 +44,6 @@ document.addEventListener("alpine:init", () => {
         get selectionCount() { return this.selected.length; },
         get nothingSelected() { return this.selected.length === 0; },
     }));
-    Alpine.data("workitemInboxFilters", () => ({
-        open: false,
-        summary: "",
-        init() { this.updateSummary(); },
-        toggle() { this.open = !this.open; },
-        get ariaExpanded() { return String(this.open); },
-        get panelClass() { return this.open ? "" : "max-md:hidden"; },
-        updateSummary() {
-            const status = this.$el.querySelector("#filter-status");
-            const labels = Array.from(this.$el.querySelectorAll("select"))
-                .filter(select => select.value !== (select.dataset.filterDefault ?? ""))
-                .filter(select => select.name !== "done_period" || status?.value === "done")
-                .map(select => `${select.labels[0].textContent.trim()}: ${select.selectedOptions[0].text}`);
-            this.summary = labels.join(" · ");
-        },
-    }));
     /**
      * Aufgaben-Inbox Bulk-Auswahl (workitems/inbox.html). Reagiert
      * auf das Custom-Event ``workitem-bulk-clear`` aus dem Backend

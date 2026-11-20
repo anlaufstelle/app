@@ -122,12 +122,12 @@ class TestHoldHelperParity:
         jetzt beides: dass die Grenze in genau EINEM Helfer steht — und dass
         **alle** oeffentlichen Einstiege ihn benutzen, statt sie nachzubauen.
         """
-        assert "get_active_hold_target_ids" in inspect.getsource(exclude_clients_with_active_holds)
+        for fn in (exclude_clients_with_active_holds, exclude_cases_with_active_holds):
+            assert "get_active_hold_target_ids" in inspect.getsource(fn)
         assert "timezone.localdate" in inspect.getsource(legal_holds._active_hold_ids)
         for fn in (
             legal_holds.get_active_hold_target_ids,
             legal_holds.get_active_hold_target_ids_for_facilities,
-            exclude_cases_with_active_holds,
         ):
             quelle = inspect.getsource(fn)
             assert "_active_hold_ids" in quelle, f"{fn.__name__} baut die Aktiv-Grenze nach"

@@ -26,7 +26,6 @@ from core.models import (
     User,
     WorkItem,
 )
-from core.services.audit.filters import SYSTEM_CRITICAL_ACTIONS
 from core.services.file_vault.quota import facility_storage_usage, storage_warning
 from core.services.workitem_visibility import workitems_for_read
 
@@ -154,9 +153,15 @@ def super_admin_dashboard_context(user) -> dict:
     cutoff = timezone.now() - timedelta(hours=24)
     recent_audit_events_count = AuditLog.objects.filter(timestamp__gte=cutoff).count()
 
+    critical_actions = [
+        AuditLog.Action.LOGIN_FAILED,
+        AuditLog.Action.SECURITY_VIOLATION,
+        AuditLog.Action.DELETE,
+        AuditLog.Action.DELETION_APPROVED,
+    ]
     critical_recent = AuditLog.objects.filter(
         timestamp__gte=cutoff,
-        action__in=SYSTEM_CRITICAL_ACTIONS,
+        action__in=critical_actions,
     ).count()
 
     return {

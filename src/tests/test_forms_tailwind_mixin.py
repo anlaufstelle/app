@@ -115,6 +115,7 @@ EXPECTED = {
         "is_required": ("CheckboxInput", False, {}),
         "is_encrypted": ("CheckboxInput", False, {}),
         "show_in_read_views": ("CheckboxInput", False, {}),
+        "show_as_badge": ("CheckboxInput", False, {}),
         "is_searchable": ("CheckboxInput", False, {}),
         "is_filterable": ("CheckboxInput", False, {}),
         "sensitivity": ("Select", True, {}),
@@ -127,7 +128,6 @@ EXPECTED = {
     "FieldGroupForm": {
         "name": ("TextInput", True, {"maxlength": "200"}),
         "is_collapsible": ("CheckboxInput", False, {}),
-        "start_collapsed": ("CheckboxInput", False, {}),
     },
     "DocumentTypeFieldAddForm": {
         "field_template": ("Select", True, {}),

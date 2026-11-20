@@ -1,4 +1,4 @@
-{% load i18n nav_tags %}
+{% load i18n %}
 {# Refs #2102: gemeinsamer Footer ALLER eigenstaendigen HTML-Dokumente.         #}
 {#                                                                              #}
 {# Vor #2102 gab es den Footer VIERFACH verschieden (base.html, login.html,     #}
@@ -40,7 +40,7 @@
     {% endif %}
     {% if footer_authenticated and session_fully_authenticated %}
     <span aria-hidden="true" class="mx-1.5">·</span>
-    <a href="{% context_help_url %}" class="hover:underline" data-testid="footer-help">{% trans "Hilfe" %}</a>
+    <a href="{% url 'core:help_overview' %}" class="hover:underline" data-testid="footer-help">{% trans "Hilfe" %}</a>
     {% endif %}
     {# Oeffentliche Rechtstexte der Demo oder der selbst gehosteten Instanz (Refs #2076). #}
     {% include "components/_legal_links.html" with legal_links_external=legal_links_external %}

@@ -26,7 +26,6 @@ from core.forms.clients import (
 )
 from core.models import AuditLog, Client, DocumentType, Event, RectificationRequest, WorkItem
 from core.models import Case as CaseModel
-from core.retention.legal_holds import client_has_active_hold
 from core.services.attachments import (
     apply_attachment_changes,
     build_attachment_context,
@@ -339,7 +338,6 @@ class ClientDetailView(AssistantOrAboveRequiredMixin, View):
         context = {
             "client": client,
             "events": events,
-            "active_legal_hold": client_has_active_hold(client),
             "workitems": workitems,
             "active_bans": active_bans,
             "history_deferred": pending_history_count(client),

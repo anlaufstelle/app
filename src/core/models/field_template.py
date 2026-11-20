@@ -70,6 +70,12 @@ class FieldTemplate(ReportKeyMixin, SluggedModel):
             "Bearbeitung, Auskunft und Auswertungen behalten die Werte."
         ),
     )
+    show_as_badge = models.BooleanField(
+        default=False,
+        db_default=False,
+        verbose_name=_("Feldwerte in Listen als Badge anzeigen"),
+        help_text=_("Gilt für eingeblendete Feldspalten in den Listen für Personen, Kontakte und Fälle."),
+    )
     is_searchable = models.BooleanField(
         default=True,
         verbose_name=_("In Freitextsuche berücksichtigen"),

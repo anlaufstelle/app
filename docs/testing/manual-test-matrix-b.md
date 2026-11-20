@@ -6819,7 +6819,7 @@
 </details>
 
 <details open>
-<summary><strong>🧩 CONFIG — Formular-Konfiguration (26 Cases)</strong></summary>
+<summary><strong>🧩 CONFIG — Formular-Konfiguration (25 Cases)</strong></summary>
 
 **Routen:** `/config/document-types/`, `/config/document-types/new/`, `/config/document-types/<uuid>/`, `/config/document-types/<uuid>/edit/`, `/config/document-types/<uuid>/delete/`, `/config/document-types/<uuid>/fields/add/`, `/config/document-types/<uuid>/fields/<uuid>/remove/`, `/config/document-types/<uuid>/groups/new/`, `/config/document-types/<uuid>/groups/<uuid>/edit/`, `/config/document-types/<uuid>/groups/<uuid>/delete/`, `/config/document-types/<uuid>/reorder/blocks/`, `/config/document-types/<uuid>/reorder/fields/`, `/config/document-types/<uuid>/reorder/move-field/`, `/config/field-templates/`, `/config/field-templates/new/`, `/config/field-templates/<uuid>/edit/`, `/config/field-templates/<uuid>/delete/`, `/config/field-templates/<uuid>/toggle-active/`  
 **Views:** `src/core/views/config/document_types.py` (`ConfigDocumentType{List,Create,Detail,Update,Delete}View`, `ConfigDocTypeField{Add,Remove}View`), `src/core/views/config/field_templates.py` (`ConfigFieldTemplate{List,Create,Update,Delete,Toggle}View`), `src/core/views/config/field_groups.py` (`ConfigFieldGroup{Create,Update,Delete}View`), `src/core/views/config/reorder.py` (`ConfigReorderBlocksView`, `ConfigReorderFieldsView`, `ConfigMoveFieldView`) — alle `FacilityAdminRequiredMixin`  
@@ -7385,32 +7385,6 @@
 
 **DSGVO/Security-Note:**
 - Der Ausweg darf keine Datenresurrektion erzwingen: „Wiederherstellen, umkonfigurieren, erneut löschen" holte einen bereits gelöschten Personendatensatz kurzzeitig zurück ins Fach-UI.
-
-**Status:** ☐ Offen
-
----
-
-### TC-ID: ENT-CONFIG-26 — Detailansichten übernehmen Feldgruppen und Einklappbarkeit
-
-| Bereich | Rolle | Browser | Mobile | E2E |
-|---------|-------|---------|--------|-----|
-| Konfiguration / Detailansichten | admin (facility_admin) | C | ✓ | `test_dynamic_detail_groups.py`, `src/tests/test_dynamic_display_groups.py` |
-
-**Vorbereitung:**
-- An einem Dokumentationstyp eine einklappbare Gruppe und eine nicht einklappbare Gruppe mit gespeicherten Werten einrichten; mindestens ein Feld bleibt außerhalb der Gruppen.
-- Für Personen, Kontakte/Ereignisse, Fälle, Episoden und Aufgaben prüfen; eine Episode wird innerhalb ihrer Fallansicht angezeigt.
-
-**Schritte:**
-1. Die jeweilige Detailansicht öffnen und die Gruppen mit der Konfiguration vergleichen.
-2. Die einklappbare Gruppe per Klick schließen und wieder öffnen.
-3. Dieselbe Gruppenüberschrift fokussieren und mit Enter beziehungsweise Leertaste bedienen.
-4. Bei 390 Pixeln Breite wiederholen; freie Felder und die nicht einklappbare Gruppe beobachten.
-
-**Erwartetes Ergebnis:**
-- Gruppen und freie Feldblöcke folgen der konfigurierten Reihenfolge; nur als einklappbar konfigurierte Gruppen tragen einen Klappschalter.
-- Die einklappbare Gruppe startet offen. Schließen blendet ausschließlich ihre eigenen Werte aus; Maus und Tastatur können sie erneut öffnen.
-- Freie Felder und die nicht einklappbare Gruppe bleiben sichtbar. Gruppen ohne darstellbare gespeicherte Werte erscheinen nicht in der Detailansicht.
-- Vorhandene Rollenprüfung, eingeschränkte Werte, Anhänge und nicht mehr zugeordnete Altwerte bleiben erhalten (Refs #2909).
 
 **Status:** ☐ Offen
 

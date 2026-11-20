@@ -11,12 +11,11 @@ die geteilte E2E-DB verändert werden.
 """
 
 import re
-import uuid
 
 import pytest
 from playwright.sync_api import expect
 
-from ._helpers import django_shell, track_console_errors
+from ._helpers import track_console_errors
 
 pytestmark = pytest.mark.e2e
 
@@ -65,56 +64,6 @@ def _open_kontakt_form(page, base_url):
     # dieser Karte.
     page.locator(COLLAPSIBLE_CARD).wait_for(state="attached", timeout=10000)
     expect(page.locator(COLLAPSIBLE_CHEVRON)).to_have_class(re.compile(r"(?:^|\s)rotate-180(?:\s|$)"), timeout=10000)
-
-
-@pytest.fixture
-def document_type_with_closed_group(e2e_env):
-    name = f"E2E Feldgruppen {uuid.uuid4().hex[:8]}"
-    django_shell(
-        e2e_env,
-        f"""
-from core.models import DocumentType, DocumentTypeField, Facility, FieldGroup, FieldTemplate
-facility = Facility.objects.get(name="Hauptstelle")
-doc_type = DocumentType.objects.create(facility=facility, name={name!r})
-group = FieldGroup.objects.create(document_type=doc_type, name="Zusatzangaben",
-                                  is_collapsible=True, start_collapsed=True)
-field = FieldTemplate.objects.create(facility=facility, name={name!r}, field_type="text", is_required=True)
-DocumentTypeField.objects.create(document_type=doc_type, field_group=group, field_template=field)
-""",
-    )
-    yield name
-    django_shell(
-        e2e_env,
-        f"""
-from core.models import DocumentType, FieldTemplate
-DocumentType.objects.filter(name={name!r}).delete()
-FieldTemplate.objects.filter(name={name!r}).delete()
-""",
-    )
-
-
-def test_closed_start_supports_keyboard_and_native_validation(
-    authenticated_page, base_url, document_type_with_closed_group
-):
-    page = authenticated_page
-    page.goto(f"{base_url}/events/new/", wait_until="domcontentloaded")
-    page.select_option("select[name='document_type']", label=document_type_with_closed_group)
-    toggle = page.get_by_role("button", name="Zusatzangaben")
-    field = page.locator("#dynamic-fields input[required]")
-    expect(toggle).to_have_attribute("aria-expanded", "false")
-    expect(field).to_be_hidden()
-
-    toggle.focus()
-    toggle.press("Enter")
-    expect(toggle).to_have_attribute("aria-expanded", "true")
-    expect(field).to_be_visible()
-    toggle.press("Space")
-    expect(toggle).to_have_attribute("aria-expanded", "false")
-    expect(field).to_be_hidden()
-
-    assert field.evaluate("input => input.reportValidity()") is False
-    expect(toggle).to_have_attribute("aria-expanded", "true")
-    expect(field).to_be_focused()
 
 
 class TestKontaktFieldGroups:

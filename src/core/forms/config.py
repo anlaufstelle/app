@@ -349,9 +349,17 @@ class DocumentTypeForm(ReportKeyFormMixin, TailwindFormMixin, forms.ModelForm):
                 "„Gehört ausdrücklich in keinen Bericht“."
             ),
         )
-        style_hint = _("Metadatum für Pakete und Exporte. Der Wert hat derzeit keine sichtbare Wirkung.")
-        self._append_help_text("icon", style_hint)
-        self._append_help_text("color", style_hint)
+        self._append_help_text(
+            "icon",
+            _("Technischer Icon-Name, zum Beispiel users, heart oder file-text. Leer verwendet den Standard."),
+        )
+        self._append_help_text(
+            "color",
+            _(
+                "Farbname für Kennzeichnungen, zum Beispiel green, rose oder blue. "
+                "Bitte auf ausreichenden Kontrast zur Schrift achten."
+            ),
+        )
         self._append_help_text(
             "sort_order",
             _("Kleinere Zahlen erscheinen in Auswahllisten und Übersichten weiter oben."),
@@ -593,6 +601,7 @@ class FieldTemplateForm(ReportKeyFormMixin, TailwindFormMixin, forms.ModelForm):
             "is_required",
             "is_encrypted",
             "show_in_read_views",
+            "show_as_badge",
             "is_searchable",
             "is_filterable",
             "sensitivity",
@@ -814,7 +823,7 @@ class FieldGroupForm(TailwindFormMixin, forms.ModelForm):
 
     class Meta:
         model = FieldGroup
-        fields = ["name", "is_collapsible", "start_collapsed"]
+        fields = ["name", "is_collapsible"]
 
     def __init__(self, *args, doc_type=None, **kwargs):
         super().__init__(*args, **kwargs)

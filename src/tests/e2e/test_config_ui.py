@@ -374,7 +374,7 @@ class TestDocumentTypeCrud:
             expect(page.locator("input#id_icon")).to_have_attribute("type", "text")
             expect(page.locator("input#id_color")).to_have_attribute("type", "text")
             expect(page.locator("input#id_sort_order")).to_have_attribute("type", "number")
-            expect(page.locator("form:has(#id_name)")).to_contain_text("keine sichtbare Wirkung")
+            expect(page.locator("form:has(#id_name)")).to_contain_text("Kontrast")
 
             page.fill("input#id_name", name)
             page.fill("input#id_icon", "heart")
@@ -556,6 +556,9 @@ class TestFieldTemplateCrud:
         page.goto(f"{base_url}{FIELDTEMPLATE_LIST}new/", wait_until="domcontentloaded")
         page.fill("input#id_name", name)
         page.select_option("select#id_field_type", value="text")
+        badge = page.get_by_role("checkbox", name="Feldwerte in Listen als Badge anzeigen")
+        expect(badge).not_to_be_checked()
+        badge.check()
         page.locator(FORM_SUBMIT).click()
         page.wait_for_url(re.compile(r"/config/field-templates/$"))
 
@@ -577,6 +580,9 @@ class TestFieldTemplateCrud:
             expect(row).to_have_count(1, timeout=10000)
             expect(row).to_contain_text(expected_slug)
             expect(row).to_contain_text("Aktiv")
+            row.get_by_test_id("fieldtemplate-edit-link").click()
+            expect(page.get_by_role("checkbox", name="Feldwerte in Listen als Badge anzeigen")).to_be_checked()
+            page.goto(f"{base_url}{FIELDTEMPLATE_LIST}?q={name}", wait_until="domcontentloaded")
 
             # Deaktivieren (Toggle) → Status Inaktiv.
             row.locator('[data-testid="fieldtemplate-toggle-btn"]').click()
