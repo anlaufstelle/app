@@ -25,6 +25,7 @@
     <table class="list-table">
         <thead>
             <tr>
+                <th scope="col">ID</th>
                 <th scope="col">{% trans "Benutzer" %}</th>
                 <th scope="col">{% trans "Einrichtung" %}</th>
                 <th scope="col" class="text-right">{% trans "Fehlversuche" %}</th>
@@ -36,6 +37,7 @@
         <tbody>
             {% for row in locked_rows %}
             <tr class="hover:bg-canvas" data-testid="system-lockout-row-{{ row.user.username }}">
+                <td data-label="ID">{% include "components/_list_id.html" with pk=row.user.pk only %}</td>
                 <td data-label="{% trans 'Benutzer' %}" class="font-medium text-ink">{{ row.user.username }}</td>
                 <td data-label="{% trans 'Einrichtung' %}">
                     {% if row.facility %}{{ row.facility.name }}{% else %}<span class="text-ink-muted">{% trans "(ohne Einrichtung)" %}</span>{% endif %}

@@ -98,6 +98,9 @@ Mobilgeräten gleich.
 Verknüpfte Werte sind als aktuell gekennzeichnet. Leere, nicht passende, unlesbare
 und eingeschränkte Werte sind getrennte Zustände; 0/Nein werden nicht als leer behandelt.
 Die Badge-Einstellung einer Feldvorlage gilt für angezeigte Werte in Personen-, Kontakt- und Falllisten.
+„Erstellt von“ ist eine persönliche Spalte. Ist ein Konto sichtbar, zeigt und
+sortiert die Liste nach Anzeigename, vollem Namen oder Benutzername in dieser
+Reihenfolge. Verwaltungs- und Papierkorbtabellen ergänzen die ID als Text.
 
 Die Header-Suche steht neben **Schnell verlassen**; der Verlassen-Knopf bleibt in
 Tastaturreihenfolge zuerst nach dem Skip-Link. Mobil stehen auf den Hauptlisten der Titel und auf Seiten mit Rücklink die Rücknavigation in derselben Zeile. Wo dieser Platz genutzt wird, öffnet der Suchknopf das vorhandene Suchfeld; Escape gibt den Fokus zurück. Auf Listenseiten (`list_search`) filtert

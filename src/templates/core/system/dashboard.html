@@ -278,6 +278,7 @@
     <table class="list-table">
         <thead>
             <tr>
+                <th scope="col">ID</th>
                 <th scope="col" class="rounded-none">{% trans "Name" %}</th>
                 <th scope="col">{% trans "Aktiv" %}</th>
                 <th scope="col" class="rounded-none">{% trans "Erstellt am" %}</th>
@@ -286,6 +287,7 @@
         <tbody>
             {% for facility in facilities %}
             <tr class="hover:bg-canvas">
+                <td data-label="ID">{% include "components/_list_id.html" with pk=facility.pk only %}</td>
                 <td data-label="{% trans 'Name' %}" class="font-medium text-ink">{{ facility.name }}</td>
                 <td data-label="{% trans 'Aktiv' %}">
                     {% if facility.is_active %}

@@ -1,0 +1,2 @@
+{% load core_tags i18n %}
+{% trans "Nicht angegeben" as missing %}{{ record.created_by|account_label:record.facility_id|default_if_none:missing }}
