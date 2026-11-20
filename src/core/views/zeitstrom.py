@@ -184,7 +184,14 @@ def _selection_context(state, *, today):
         }
     prev_day = state.target_date - timedelta(days=1)
     next_day = state.target_date + timedelta(days=1)
+    activity_list_url = ""
+    if in_feed and state.feed_type == "activities":
+        day = state.target_date.isoformat()
+        activity_list_url = reverse(
+            "core:activity_list", query={"date_from": day, "date_to": day, "time_filter": state.time_filter_id}
+        )
     return {
+        "activity_list_url": activity_list_url,
         "prev_url": _selection_url(state, prev_day),
         "next_url": _selection_url(state, next_day) if next_day <= today else None,
         "today_url": ("?view=uebergabe" if state.is_handover else reverse("core:zeitstrom")),

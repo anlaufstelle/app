@@ -161,7 +161,9 @@ class ConfigDocumentTypeListView(FacilityAdminRequiredMixin, PaginatedListMixin,
             qs = qs.filter(is_active=False)
 
         qs = qs.annotate(
-            event_count=Count("events"),
+            event_count=_count_sub(
+                Event.objects.for_facility(request.current_facility).filter(document_type=OuterRef("pk"))
+            ),
             block_count=_count_sub(FieldGroup.objects.filter(document_type=OuterRef("pk"))),
             field_count=_count_sub(DocumentTypeField.objects.filter(document_type=OuterRef("pk"))),
             condition_count=_count_sub(
