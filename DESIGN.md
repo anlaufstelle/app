@@ -129,6 +129,10 @@ Bei mehr als einem Artikeltyp zeigt das Anlageformular eine native Auswahl.
 Die Zusatzfelder erscheinen bei der Auswahl und bleiben per „Zusatzfelder laden“
 auch ohne JavaScript erreichbar. Eine Rückfrage nennt die beim Wechsel zu
 verwerfenden Angaben. Titel, Kategorie und Text bleiben im Formular.
+Die Redaktionsliste übernimmt das gemeinsame Ansichten-Menü, die Spaltenwahl,
+die Sortierung und die Sammelauswahl mit Prüfseite. Die Wahl eines Artikeltyps
+öffnet dessen filterbare Zusatzfelder im Filterpanel. Eine gespeicherte Ansicht
+verknüpft die Bedingungen mit der Spaltenreihenfolge und Sortierung.
 
 Schnellaktionen verwenden serverseitig freigegebene Links. Pins und Sortiermodus
 sind browserlokal je Konto/Einrichtung; automatische Reihenfolge ändert sich erst
