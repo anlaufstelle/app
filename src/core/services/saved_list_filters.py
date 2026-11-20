@@ -34,6 +34,7 @@ def _check_access(facility, user, kind):
         not user.is_assistant_or_above
         or (kind == "cases" and not user.is_staff_or_above)
         or (kind == "field_templates" and not user.is_facility_admin)
+        or (kind == "knowledge" and not user.is_lead_or_admin)
     ):
         raise PermissionDenied
 
@@ -82,6 +83,12 @@ def resolve_list_filter_state(kind, params, facility, user, *, today=None):
         from core.services.events.list_filters import resolve_event_list_filters
 
         return resolve_event_list_filters(params, facility, user, today=today)
+    if kind == "knowledge":
+        from core.services.knowledge import editorial_filter_state
+
+        state, _categories, _document_type = editorial_filter_state(facility, params, user)
+        state.pop("q", None)
+        return state
     from core.services.entity_list_filters import resolve_entity_list_filters
 
     entity_type = DocumentType.EntityType.CLIENT if kind == "clients" else DocumentType.EntityType.CASE
@@ -124,6 +131,8 @@ def make_definition(kind, params, facility, user):
         raise ValidationError(_("Entfernen Sie die Freitextsuche, bevor Sie den Filter speichern."))
     state = _relative_params(resolve_list_filter_state(kind, params, facility, user))
     filter_keys = {"stage", "age", "status", "field_type", "is_active", "doc_type", "e.doc_type", "e.not"}
+    if kind == "knowledge":
+        filter_keys.add("category")
     filter_keys.update(
         key
         for key in params
@@ -305,6 +314,7 @@ def list_url(kind, filters=None, *, saved=None, revision=None):
             "clients": "client_list",
             "cases": "case_list",
             "field_templates": "config_fieldtemplate_list",
+            "knowledge": "knowledge_editorial",
         }[kind]
     )
     params = dict(filters or {})
@@ -442,6 +452,11 @@ def preserve_saved_filter_chips(request, chips, *, url_key="remove_url"):
 
 
 def saved_filter_preview(kind, state, facility, user):
+    if kind == "knowledge":
+        from core.services.knowledge import editorial_fields, editorial_filter_chips, editorial_filter_state
+
+        filters, categories, document_type = editorial_filter_state(facility, state, user)
+        return editorial_filter_chips(filters, categories, document_type, editorial_fields(document_type, user))
     if kind == "field_templates":
         chips = []
         if state.get("field_type"):

@@ -46,7 +46,7 @@ def test_draft_publication_search_and_archive(base_url, lead_page, assistant_pag
     lead_page.get_by_role("button", name="Artikel archivieren").click()
     expect(lead_page).to_have_url(f"{base_url}/wissen/redaktion/")
     editorial = lead_page.get_by_role("table", name="Redaktion")
-    expect(editorial.get_by_role("columnheader")).to_have_text(
+    expect(editorial.locator("thead th:not(:has([data-list-bulk-master]))")).to_have_text(
         ["ID", "Titel", "Kategorie", "Status", "Zuletzt geändert am"]
     )
     row = editorial.get_by_role("row").filter(has_text=title)

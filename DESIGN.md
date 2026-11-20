@@ -17,7 +17,7 @@ omitted:
 
 Die Anwendung unterstützt den Arbeitsalltag sozialer Einrichtungen. Dichte,
 lesbare Listen und vertraute Bedienelemente haben Vorrang. Die Feldfilter erweitern
-Kontakte-, Personen- und Falllisten. Alle Bildschirmtabellen stehen in einem
+Kontakte-, Personen- und Falllisten. Datensatzlisten stehen in einem
 Tabellenrahmen mit einer Werkzeugleiste, den Zeilen und einer Fußzeile. Gespeicherte
 Filter, persönliche Spalten und Sammelaktionen verwenden diesen Rahmen.
 
@@ -33,9 +33,9 @@ Schriften und die Abstände der Geschwisterlisten. Es entsteht kein zweites Them
 
 | Capability | Canonical owner | Source of truth | Allowed variants | Verification |
 |---|---|---|---|---|
-| Select/Listbox | Native select in existing list filter forms | Kontakte-/Fallliste | Platform-owned popup | Keyboard and narrow browser viewport |
+| Select/Listbox | Native select in existing list filter forms | Kontakte-/Fallliste und Wissensredaktion | Platform-owned popup | Keyboard and narrow browser viewport |
 | Date | Native date input with app_date_attrs | date_input template tags | Platform-owned calendar | Locale, keyboard and range tests |
-| Table frame | `.list-frame`, `.list-toolbar`, `.list-footer`, `.list-menu` and `.list-table` in src/static/css/input.css; components/_pagination.html, _list_error.html and _list_loading.html | input.css component classes | Frame for every on-screen table; `.list-table` rows become labelled cards below sm via `data-label`; footer with entry range and page links; dimmed rows while loading, retry notice on failure | Render and narrow browser viewport tests |
+| Table frame | `.list-frame`, `.list-toolbar`, `.list-footer`, `.list-menu` and `.list-table` in src/static/css/input.css; components/_pagination.html, _list_error.html and _list_loading.html | input.css component classes | Frame for record lists; `.list-table` rows become labelled cards below sm via `data-label`; footer with entry range and page links; dimmed rows while loading, retry notice on failure | Render and narrow browser viewport tests |
 | Form | components/_filter_bar.html (the one toolbar, `list-toolbar`), _list_filter_chips.html, _entity_list_filter_form.html and _field_filters.html | Shared list controls | GET, HTMX, full page without JavaScript; chip row only while filters are active | Unit and browser tests |
 | Search | partials/_search_field_control.html with `list_search` | Header and search page | One visible field; on list pages it filters the list and the global dropdown opens on request; no local case or field-template search field | Search, IME and keyboard tests |
 | Personal filter and named view | components/_saved_list_filters.html (menu „Ansichten“) and core/saved_filters/page.html | SavedListFilter service | Load/save/manage, personal default view on blank entry, encrypted views and legacy filters, no-JS and conflict states | Owner, revalidation and no-JS tests |
@@ -105,10 +105,14 @@ lesbaren Namen der Zeile und ergänzen den zugänglichen Linknamen. Aktionen
 behalten ihre eigenen Bedienelemente. In persönlichen Ansichten steht die ID
 immer beim Einstieg in den Eintrag, auch bei älteren gespeicherten Spalten.
 
-Die Header-Suche steht neben **Schnell verlassen**; der Verlassen-Knopf bleibt in
-Tastaturreihenfolge zuerst nach dem Skip-Link. Mobil stehen auf den Hauptlisten der Titel und auf Seiten mit Rücklink die Rücknavigation in derselben Zeile. Wo dieser Platz genutzt wird, öffnet der Suchknopf das vorhandene Suchfeld; Escape gibt den Fokus zurück. Auf Listenseiten (`list_search`) filtert
+Die Header-Suche steht neben **Schnell verlassen**. Der Knopf ist standardmäßig
+sichtbar und kann im Profil unter **Mitschauen-Schutz** ausgeblendet werden. Wenn
+er sichtbar ist, folgt er in der Tastaturreihenfolge direkt auf den Skip-Link.
+Mobil steht **Verlassen** links vom Suchfeld. Der Titel der Hauptlisten und die
+Rücknavigation stehen unter dieser Zeile. Auf Listenseiten (`list_search`) filtert
 das Header-Feld die Liste; die Vorschläge der globalen Suche öffnen erst über
-**Überall suchen** oder Pfeil-nach-unten. Eigene Suchfelder der Fall- und
+**Überall suchen** oder Pfeil-nach-unten. Unter 400 px zeigt der Knopf zum
+Öffnen der globalen Vorschläge einen Globus. Eigene Suchfelder der Fall- und
 Feldvorlagenliste gibt es nicht; ohne JavaScript steht ein Suchfeld im Filterformular.
 Auf den Unterseiten von **Ansichten** entfällt die Header-Suche. Im Spalteneditor
 grenzt die Eingabe unter **Angaben hinzufügen** den geladenen Katalog direkt ein.
@@ -116,15 +120,31 @@ Ohne JavaScript übernimmt **Suchen** diese Funktion.
 Während einer HTMX-Antwort neu eingegebene Filterwerte bleiben erhalten. Die
 Listensuche wartet auf abgeschlossene IME-Eingaben.
 
+**Aktivitäten.** Der gemeinsame Tabellenrahmen verwendet die Kopfsuche und
+native Filter für Aktion, Objekttyp, Datum und Schicht. Die Beschreibung
+öffnet Details mit einem nativen Aufklappelement in derselben Zelle, auch
+per Tastatur und ohne JavaScript. Die Tabelle ist serverseitig paginiert.
+
 **Wissen.** Der Bereich verwendet dieselbe Kopfzeilensuche, dieselben
 Feldvorlagen und denselben Formularaufbau. Die Übersicht gruppiert Artikel
 nach Kategorie. In der Leseansicht führt ein Inhaltsverzeichnis zu den
 Überschriften, auf schmalen Ansichten steht es vor dem Artikeltext.
-Die Redaktion verwendet den gemeinsamen Tabellenrahmen mit Titel, Kategorie,
-Status und Änderungsdatum. Die Kopfzeilensuche filtert den aktuellen Titel.
+Markdown-Tabellen behalten ihre Spalten und lassen sich bei Überbreite innerhalb
+des Artikels horizontal scrollen. Die Redaktion verwendet den gemeinsamen Tabellenrahmen mit Titel, Kategorie,
+Status und Änderungsdatum. Kopfzeilensuche, Status und Kategorie filtern die
+aktuell gezeigte Fassung. Aktive Bedingungen sind einzeln entfernbar. Die
+Trefferzahl steht bei der Liste und wird vorgelesen.
 Archivierte Titel öffnen eine schreibgeschützte Detailansicht für die
 Redaktion. Die Reaktivierung zeigt vorab, ob der Artikel wieder für das Team
 erscheint.
+Bei mehr als einem Artikeltyp zeigt das Anlageformular eine native Auswahl.
+Die Zusatzfelder erscheinen bei der Auswahl und bleiben per „Zusatzfelder laden“
+auch ohne JavaScript erreichbar. Eine Rückfrage nennt die beim Wechsel zu
+verwerfenden Angaben. Titel, Kategorie und Text bleiben im Formular.
+Die Redaktionsliste übernimmt das gemeinsame Ansichten-Menü, die Spaltenwahl,
+die Sortierung und die Sammelauswahl mit Prüfseite. Die Wahl eines Artikeltyps
+öffnet dessen filterbare Zusatzfelder im Filterpanel. Eine gespeicherte Ansicht
+verknüpft die Bedingungen mit der Spaltenreihenfolge und Sortierung.
 
 Schnellaktionen verwenden serverseitig freigegebene Links. Pins und Sortiermodus
 sind browserlokal je Konto/Einrichtung; automatische Reihenfolge ändert sich erst

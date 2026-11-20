@@ -56,6 +56,7 @@ function workerContext({ ack = { type: "QUEUE_ACK" } } = {}) {
         Response,
         Headers,
         AbortSignal,
+        AbortController,
         Promise,
         setTimeout,
         clearTimeout,
