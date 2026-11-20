@@ -9,8 +9,7 @@
     {% back_link %}
     <h1 class="text-[22px] font-bold text-ink mb-6">{% if workitem %}{% trans "Aufgabe bearbeiten" %}{% else %}{% trans "Aufgabe erstellen" %}{% endif %}</h1>
 
-    {% include "components/_quick_template_choices.html" %}
-    <form method="post" data-quick-template-form class="space-y-5" {% include "core/partials/_dynamic_loss_confirm_attrs.html" %}>
+    <form method="post" class="space-y-5" {% include "core/partials/_dynamic_loss_confirm_attrs.html" %}>
         {% csrf_token %}
         {{ form.confirm_data_loss }}
         {% include "core/_form_errors.html" %}

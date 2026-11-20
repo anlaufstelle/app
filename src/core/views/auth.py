@@ -8,7 +8,6 @@ from django.contrib.auth import views as auth_views
 from django.contrib.auth.decorators import login_not_required
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.http import JsonResponse
-from django.urls import reverse
 from django.utils.decorators import method_decorator
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.utils.translation import gettext_lazy as _
@@ -54,11 +53,7 @@ def resolve_post_login_url(request, redirect_to: str | None) -> str:
         if safe_redirect_to and safe_redirect_to not in ("/", settings.LOGIN_REDIRECT_URL):
             return safe_redirect_to
         return "/system/"
-    if safe_redirect_to:
-        return safe_redirect_to
-    if not getattr(request.user, "facility_id", None):
-        return settings.LOGIN_REDIRECT_URL
-    return reverse("core:dashboard")
+    return safe_redirect_to or settings.LOGIN_REDIRECT_URL
 
 
 def _login_username_key(group, request):
@@ -85,6 +80,20 @@ class CustomLoginView(auth_views.LoginView):
         return super().post(request, *args, **kwargs)
 
     def get_success_url(self):
+        """Refs #867 + #970: super_admin landet im /system/-Dashboard.
+
+        Default-Verhalten (``LOGIN_REDIRECT_URL`` bzw. ``?next=``) bleibt
+        fuer alle anderen Rollen erhalten — nur super_admin hat keinen
+        Facility-Kontext, wuerde also auf einer Facility-gescopten
+        Default-Seite (Zeitstrom) eine leere Sicht sehen.
+
+        Refs #970: ``?next=/`` (bzw. ``LOGIN_REDIRECT_URL``) gilt NICHT als
+        gezielter Deep-Link, sondern als impliziter Default. Hintergrund:
+        ein unauth super_admin, der ``/`` aufruft, wird auf
+        ``/login/?next=/`` umgeleitet (ZeitstromView ist LoginRequiredMixin).
+        Ohne diese Sonderbehandlung uebersteuert das implizite ``?next=/``
+        die ``/system/``-Logik systematisch im Normal-Login.
+        """
         return resolve_post_login_url(self.request, self.get_redirect_url())
 
     def form_invalid(self, form):
@@ -456,10 +465,15 @@ class OfflineKeySaltView(LoginRequiredMixin, View):
             facility=request.user.facility,
             detail={"event": "offline_key_salt_fetched"},
         )
-        # Fetch hides the native redirect location from the scripted login.
-        requested_next = request.GET.get("next")
-        local_next = safe_redirect_path(requested_next)
-        home_url = resolve_post_login_url(request, local_next if local_next == requested_next else None)
+        # Refs #867: super_admin landet im /system/-Bereich, andere Rollen
+        # auf der Default-Startseite (Zeitstrom). Wird hier mitgegeben, weil
+        # auth-bootstrap.js den Login-Redirect mit ``redirect: "manual"``
+        # liest und der Location-Header bei opaqueredirect-Responses nicht
+        # auslesbar ist (Fetch-API-Spec, same-origin). Vorher: Fallback ""/"".
+        # The scripted login also needs the deep link a session expiry interrupted:
+        # ``?next=`` (sent by auth-bootstrap.js from the login URL) is resolved with
+        # the same boundary check as the native redirect (Refs #2561).
+        home_url = resolve_post_login_url(request, safe_redirect_path(request.GET.get("next")))
         from core.services.security.offline_keys import offline_key_max_age
 
         return JsonResponse(

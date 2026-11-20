@@ -41,3 +41,13 @@ def test_legacy_article_edit_redirect_preserves_post_method(client, lead_user):
     assert response.status_code == 308
     assert response["Location"] == f"/knowledge/{ARTICLE_ID}/bearbeiten/"
     assert client.get("/wissen/unbekannt/").status_code == 404
+
+
+@pytest.mark.django_db
+def test_legacy_editorial_redirect_retains_the_destination_role_check(client, assistant_user):
+    client.force_login(assistant_user)
+
+    response = client.get("/wissen/redaktion/?status=draft", follow=True)
+
+    assert response.redirect_chain == [("/knowledge/redaktion/?status=draft", 308)]
+    assert response.status_code == 403

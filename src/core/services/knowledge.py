@@ -20,7 +20,6 @@ from core.forms.knowledge import KnowledgeArticleForm
 from core.models import KnowledgeArticle, KnowledgeArticleRevision
 from core.services.dynamic_data import format_dynamic_display_value, validate_data_json
 from core.services.dynamic_protection import lock_dynamic_protection
-from core.services.events.feed import get_time_range
 from core.services.field_filters import (
     apply_field_filters,
     field_filter_chips,
@@ -39,7 +38,6 @@ from core.services.knowledge_schema import (
     knowledge_field_templates,
     knowledge_types,
 )
-from core.services.list_periods import PERIOD_KEYS, period_date, period_text, period_url_params, resolve_list_period
 
 
 class KnowledgeConflictError(ValidationError):
@@ -88,9 +86,9 @@ def editorial_fields(document_type, user):
     ]
 
 
-def editorial_filter_state(facility, params, user, *, today=None):
+def editorial_filter_state(facility, params, user):
     categories = category_choices(facility)
-    filters = resolve_list_period(params, today=today)
+    filters = {}
     if query := params.get("q", "")[:150].strip():
         filters["q"] = query
     if (status := params.get("status")) in EDITORIAL_STATUSES:
@@ -129,10 +127,6 @@ def annotate_editorial_values(articles):
 
 def filtered_editorial_articles(articles, filters, document_type, user):
     articles = annotate_editorial_values(articles)
-    if start := period_date(filters.get("date_from")):
-        articles = articles.filter(editorial_updated_at__gte=get_time_range(start)[0])
-    if end := period_date(filters.get("date_to")):
-        articles = articles.filter(editorial_updated_at__lte=get_time_range(end)[1])
     if query := filters.get("q"):
         articles = articles.filter(editorial_title__icontains=query)
     if status := filters.get("status"):
@@ -149,7 +143,7 @@ def editorial_filter_chips(filters, categories, document_type=None, fields=()):
     chips = []
 
     def add(key, label, remaining):
-        query = urlencode(period_url_params(remaining), doseq=True)
+        query = urlencode(remaining, doseq=True)
         chips.append({"key": key, "label": label, "remove_url": f"{url}?{query}" if query else url})
 
     for key, label, value in (
@@ -159,8 +153,6 @@ def editorial_filter_chips(filters, categories, document_type=None, fields=()):
     ):
         if value:
             add(key, f"{label}: {value}", without_chip(filters, [key]))
-    if filters.keys() & PERIOD_KEYS:
-        add("period", _("Zeitraum: %(period)s") % {"period": period_text(filters)}, without_chip(filters, PERIOD_KEYS))
     if document_type:
         remaining = {key: value for key, value in filters.items() if key != "doc_type" and not key.startswith("f.")}
         add("doc_type", document_type.name, remaining)

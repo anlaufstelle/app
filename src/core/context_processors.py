@@ -62,10 +62,6 @@ def source_code(request):
     except ValueError:
         project_url = ""
     app_version, app_build = _app_version_info()
-    user = getattr(request, "user", None)
-    show_quick_exit_button = getattr(user, "show_quick_exit_button", True)
-    if getattr(settings, "DEMO_MODE", False) and user and user.is_authenticated:
-        show_quick_exit_button = getattr(request, "session", {}).get("show_quick_exit_button", True)
     return {
         "SOURCE_CODE_URL": settings.SOURCE_CODE_URL,
         "PROJECT_WEBSITE_URL": project_url,
@@ -73,7 +69,6 @@ def source_code(request):
         "app_version": app_version,
         "app_build": app_build,
         "session_fully_authenticated": session_fully_authenticated(request),
-        "show_quick_exit_button": show_quick_exit_button,
         "offline_key_max_age": offline_key_max_age(getattr(request, "current_facility", None)),
     }
 

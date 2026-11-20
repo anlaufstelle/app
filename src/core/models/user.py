@@ -93,7 +93,6 @@ class User(AbstractUser):
         default=settings.LANGUAGE_CODE,
         verbose_name=_("Bevorzugte Sprache"),
     )
-    show_quick_exit_button = models.BooleanField(default=True, db_default=True)
     can_confirm_deletion = models.BooleanField(
         default=False,
         verbose_name=_("Löschbestätigung"),
@@ -250,14 +249,16 @@ class User(AbstractUser):
     def sees_arbeitszentrale(self):
         """Nav-Gate für ``/start/`` (Regel N3, Refs #1813, Konzept #1801).
 
-        Die Leitungs-Arbeitszentrale belegt dieselbe Adresse wie die operative
-        Startseite.
+        Nach der Vervollständigung der Rollen-Einstiege landet nur noch die
+        Leitung auf einer eigenen Arbeitszentrale-Seite: Fachkraft/Assistenz →
+        Zeitstrom, Anwendungsbetreuung → ``/verwaltung/``, Systemadministration
+        → ``/system/``. Ein Nav-Eintrag für eine Rolle, die dort nur einen
+        Redirect bekommt, ist ein Umweg mit Etikett.
+
+        Lebt wie ``can_access_deletion_requests`` am Modell, damit Navigation
+        und View garantiert dieselbe Bedingung auswerten.
         """
         return self.role == self.Role.LEAD
-
-    @property
-    def sees_operational_dashboard(self):
-        return self.role in (self.Role.STAFF, self.Role.ASSISTANT, self.Role.FACILITY_ADMIN)
 
     @cached_property
     def has_open_deletion_requests(self):
