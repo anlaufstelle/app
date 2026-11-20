@@ -270,15 +270,15 @@ document.addEventListener("alpine:init", () => {
         },
         filterList() {
             const hidden = this.listQuery();
-            if (!hidden || hidden.value === this.q) return;
+            if (!window.htmx || !hidden || hidden.value === this.q) return;
             hidden.value = this.q;
             htmx.trigger(hidden, "list-search");
         },
         get listSearchPadding() {
-            return this.showGlobalHint ? "pr-24 min-[400px]:pr-44 md:pr-56" : "pr-12";
+            return this.showGlobalHint ? "pr-40 md:pr-48" : "pr-12";
         },
         get listSearchClearPosition() {
-            return this.showGlobalHint ? "right-12 min-[400px]:right-32 md:right-44" : "right-1";
+            return this.showGlobalHint ? "right-28 md:right-36" : "right-1";
         },
         clearListSearch() {
             clearTimeout(this.listTimer);
@@ -290,7 +290,7 @@ document.addEventListener("alpine:init", () => {
         },
         loadGlobal(delay) {
             clearTimeout(this.globalTimer);
-            this.globalTimer = setTimeout(() => htmx.trigger(this.$refs.input, "global-search"), delay || 0);
+            if (window.htmx) this.globalTimer = setTimeout(() => htmx.trigger(this.$refs.input, "global-search"), delay || 0);
         },
         /** "Überall suchen": opens or closes the dropdown of the global search. */
         toggleGlobal() {
@@ -345,7 +345,8 @@ document.addEventListener("alpine:init", () => {
                 : this.$root.dataset.statusNone || "";
         },
         /**
-         * Enter fuehrt auf ``/search/`` — aber erst ab zwei Zeichen.
+         * Enter aktualisiert lokale Listen mit ihren aktuellen Filtern.
+         * Die Vollsuche startet ab zwei Zeichen.
          *
          * Der HTMX-Live-Trigger haengt am ``input``-Event; Enter aendert den
          * Feldwert nicht und feuert deshalb keinen zweiten Request (das war
@@ -354,7 +355,18 @@ document.addEventListener("alpine:init", () => {
          * ohnehin nur den Hinweiszustand zeigen wuerde.
          */
         submitSearch(event) {
-            if (event.currentTarget?.hasAttribute("data-local-search")) return;
+            if (event.currentTarget?.hasAttribute("data-local-search")) {
+                clearTimeout(this.listTimer);
+                clearTimeout(this.globalTimer);
+                this.close();
+                const hidden = this.listQuery();
+                if (hidden && window.htmx) {
+                    event.preventDefault();
+                    hidden.value = this.$refs.input.value;
+                    htmx.trigger(hidden, "list-search");
+                }
+                return;
+            }
             if (this.q.trim().length < 2) {
                 event.preventDefault();
             }

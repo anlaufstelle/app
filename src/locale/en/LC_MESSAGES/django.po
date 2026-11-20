@@ -2,7 +2,7 @@
 msgid ""
 msgstr ""
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-20 19:24+0100\n"
+"POT-Creation-Date: 2026-11-19 20:45+0100\n"
 "Language: en\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
@@ -16146,11 +16146,8 @@ msgstr "Without a visible matching contact"
 msgid "„Ereignisse“ steht direkt unter „Zeitstrom“ in der Seitenleiste, mobil unter „Mehr → Ereignisse“. Die Kontaktzahl in der Kennzahlenzeile übernimmt Tag, Dokumentationstyp und Schicht und öffnet die Liste ohne Strichlisten-Einträge."
 msgstr "\"Events\" is directly below \"Timeline\" in the sidebar, or \"More → Events\" on mobile. The contact figure in the key figures row carries over day, document type and shift and opens the list without tally entries."
 
-msgid "Knopf ‚Verlassen‘ anzeigen"
-msgstr "Show the ‘Leave’ button"
-
-msgid "Die Tastenkürzel zum schnellen Verlassen bleiben verfügbar."
-msgstr "The quick exit keyboard shortcuts still work."
+msgid "Suche öffnen"
+msgstr "Open search"
 
 msgid "Kalender öffnen"
 msgstr "Open calendar"

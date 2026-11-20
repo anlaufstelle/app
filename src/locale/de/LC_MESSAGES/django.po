@@ -2,7 +2,7 @@
 msgid ""
 msgstr ""
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-20 19:24+0100\n"
+"POT-Creation-Date: 2026-11-19 20:45+0100\n"
 "Language: de\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
@@ -16234,11 +16234,8 @@ msgstr "Ohne sichtbaren passenden Kontakt"
 msgid "„Ereignisse“ steht direkt unter „Zeitstrom“ in der Seitenleiste, mobil unter „Mehr → Ereignisse“. Die Kontaktzahl in der Kennzahlenzeile übernimmt Tag, Dokumentationstyp und Schicht und öffnet die Liste ohne Strichlisten-Einträge."
 msgstr "„Ereignisse“ steht direkt unter „Zeitstrom“ in der Seitenleiste, mobil unter „Mehr → Ereignisse“. Die Kontaktzahl in der Kennzahlenzeile übernimmt Tag, Dokumentationstyp und Schicht und öffnet die Liste ohne Strichlisten-Einträge."
 
-msgid "Knopf ‚Verlassen‘ anzeigen"
-msgstr "Knopf ‚Verlassen‘ anzeigen"
-
-msgid "Die Tastenkürzel zum schnellen Verlassen bleiben verfügbar."
-msgstr "Die Tastenkürzel zum schnellen Verlassen bleiben verfügbar."
+msgid "Suche öffnen"
+msgstr "Suche öffnen"
 
 msgid "Kalender öffnen"
 msgstr "Kalender öffnen"
