@@ -5,9 +5,9 @@ from datetime import date, timedelta
 from urllib.parse import urlencode
 from uuid import UUID
 
-from django.db.models import Count, F, Field, Max, Min, Value
+from django.db.models import BooleanField, Count, Max, Min
+from django.db.models.expressions import RawSQL
 from django.db.models.functions import TruncDate
-from django.db.models.lookups import PostgresOperatorLookup
 from django.utils import timezone
 from django.utils.formats import date_format
 from django.utils.translation import gettext as _
@@ -135,21 +135,6 @@ def resolve_event_list_filters(params, facility, user, *, today=None, options=No
     return state
 
 
-class _InShiftWindows(PostgresOperatorLookup):
-    postgres_operator = "<@"
-
-
-def filter_occurrence_window(queryset, start, end, shift=None):
-    """Filter an occurrence queryset using calendar dates or a configured shift."""
-    if shift is not None:
-        return _apply_shift(queryset, shift, start, end)
-    if start:
-        queryset = queryset.filter(occurred_at__gte=get_time_range(start)[0])
-    if end:
-        queryset = queryset.filter(occurred_at__lte=get_time_range(end)[1])
-    return queryset
-
-
 def _apply_shift(queryset, shift, start, end):
     """Use feed windows, including DST and overnight start-day semantics.
 
@@ -184,7 +169,9 @@ def _apply_shift(queryset, shift, start, end):
     return queryset.filter(
         occurred_at__gte=min(window.lower for window in windows),
         occurred_at__lte=max(window.upper for window in windows),
-    ).filter(_InShiftWindows(F("occurred_at"), Value(Multirange(windows), output_field=Field())))
+    ).filter(
+        RawSQL('"core_event"."occurred_at" <@ %s::tstzmultirange', (Multirange(windows),), output_field=BooleanField())
+    )
 
 
 def event_list_queryset(facility, user, filters, *, options=None):
@@ -222,9 +209,12 @@ def event_list_queryset(facility, user, filters, *, options=None):
         options = options if options is not None else event_list_options(facility, user)
         shift = next((item for item in options["time_filters"] if str(item.pk) == filters["time_filter"]), None)
         if shift is not None:
-            queryset = filter_occurrence_window(queryset, start, end, shift)
+            queryset = _apply_shift(queryset, shift, start, end)
     else:
-        queryset = filter_occurrence_window(queryset, start, end)
+        if start:
+            queryset = queryset.filter(occurred_at__gte=get_time_range(start)[0])
+        if end:
+            queryset = queryset.filter(occurred_at__lte=get_time_range(end)[1])
     related = ["document_type", "client", "created_by"]
     columns = [
         "id",
