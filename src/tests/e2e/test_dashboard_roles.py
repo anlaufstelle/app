@@ -1,19 +1,11 @@
-"""E2E-Tests: ``/start/`` je Rolle (Refs #920, neu gefasst Refs #1813).
-
-``/start/`` ist kein Ort mehr, sondern eine Weiche: jede Rolle landet an ihrem
-Arbeitsplatz (Konzept #1801 §3.1, Entscheid F5). Nur die Leitung hat dort noch
-eine eigene Seite — Anwendungsbetreuung und Systemadministration bekamen nach
-der Bereichs-Konsolidierung unter ``/start/`` nur noch eine Kachelwand, deren
-Inhalte auf ihren Zielseiten stehen; ihre beiden Templates sind entfallen.
-
-Dieser Spec prüft deshalb **Weiterleitungsziele** statt Template-Marker — und
-je Ziel einen Marker, den nur die richtige Seite trägt.
-"""
+"""Browser smoke tests for the role-specific entry points under ``/start/``."""
 
 from __future__ import annotations
 
 import pytest
 from playwright.sync_api import expect
+
+from ._helpers import SEED_PASSWORD, tally_tile, wait_until_htmx_bound
 
 pytestmark = pytest.mark.e2e
 
@@ -22,24 +14,32 @@ class TestRoleDashboardLanding:
     """Smoke pro Rolle: wo landet ``/start/``?"""
 
     @pytest.mark.smoke
-    def test_staff_start_redirects_to_cockpit(self, staff_page, base_url):
-        """Fachkraft: /start/ leitet auf / um — das Cockpit liegt dort (Refs #1124)."""
-        page = staff_page
-        page.goto(f"{base_url}/start/")
-        page.wait_for_url(f"{base_url}/")
-        expect(page.locator("[data-testid='zeitstrom-head']")).to_be_visible()
+    def test_staff_start_renders_the_operational_dashboard(self, staff_page, base_url):
+        staff_page.goto(f"{base_url}/start/")
+        expect(staff_page.get_by_test_id("operational-dashboard")).to_be_visible()
+        expect(staff_page.get_by_test_id("dashboard-feed")).to_be_visible()
+        expect(staff_page.get_by_test_id("dashboard-handover")).to_be_visible()
+        expect(staff_page.get_by_test_id("dashboard-tasks")).to_be_visible()
+
+        tally_kpi = staff_page.get_by_test_id("zeitstrom-kpi-tally")
+        before = int(tally_kpi.get_attribute("data-count"))
+        tile = tally_tile(staff_page, "Kontakt")
+        wait_until_htmx_bound(staff_page, tile.locator("form"))
+        tile.locator('button[data-testid^="tally-increment-"]').click()
+        expect(staff_page).to_have_url(f"{base_url}/start/")
+        expect(tally_kpi).to_have_attribute("data-count", str(before + 1))
+        undo = staff_page.get_by_test_id("tally-undo")
+        wait_until_htmx_bound(staff_page, undo.locator("xpath=ancestor::form"))
+        undo.click()
+        expect(tally_kpi).to_have_attribute("data-count", str(before))
 
     @pytest.mark.smoke
-    def test_assistant_start_redirects_to_cockpit(self, assistant_page, base_url):
-        """Assistenz: /start/ leitet auf / um (Refs #1124)."""
-        page = assistant_page
-        page.goto(f"{base_url}/start/")
-        page.wait_for_url(f"{base_url}/")
-        expect(page.locator("[data-testid='zeitstrom-head']")).to_be_visible()
+    def test_assistant_start_renders_the_operational_dashboard(self, assistant_page, base_url):
+        assistant_page.goto(f"{base_url}/start/")
+        expect(assistant_page.get_by_test_id("operational-dashboard")).to_be_visible()
 
     @pytest.mark.smoke
     def test_lead_dashboard_renders(self, lead_page, base_url):
-        """Leitung: die einzige Rolle mit einer eigenen Arbeitszentrale."""
         page = lead_page
         page.goto(f"{base_url}/start/")
         page.wait_for_load_state("domcontentloaded")
@@ -57,11 +57,13 @@ class TestRoleDashboardLanding:
         expect(page.locator("[data-testid='card-legal-holds']")).to_have_count(0)
 
     @pytest.mark.smoke
-    def test_facility_admin_start_redirects_to_verwaltung(self, authenticated_page, base_url):
-        """Anwendungsbetreuung: /start/ leitet auf die Verwaltungs-Uebersicht (Refs #1813)."""
+    def test_facility_admin_can_open_verwaltung_from_the_dashboard(self, authenticated_page, base_url):
         page = authenticated_page
         page.goto(f"{base_url}/start/")
-        page.wait_for_url(f"{base_url}/verwaltung/")
+        expect(page).to_have_url(f"{base_url}/start/")
+        expect(page.get_by_test_id("operational-dashboard")).to_be_visible()
+        page.get_by_test_id("nav-verwaltung").click()
+        expect(page).to_have_url(f"{base_url}/verwaltung/")
 
         expect(page.locator("[data-testid='subnav-verwaltung']")).to_be_visible()
         expect(page.locator("[data-testid='card-users-without-mfa']")).to_be_visible()
@@ -84,7 +86,7 @@ class TestRoleDashboardLanding:
 
 
 class TestNavLinkDashboard:
-    """Der Nav-Eintrag „Arbeitszentrale" gehoert seit Regel N3 nur noch der Leitung."""
+    """Operative Startseite und Arbeitszentrale der Leitung in der Navigation."""
 
     @pytest.mark.smoke
     def test_nav_link_visible_for_lead_and_navigates(self, lead_page, base_url):
@@ -99,23 +101,61 @@ class TestNavLinkDashboard:
         expect(page.locator("[data-testid='lead-dashboard-cards']")).to_be_visible()
 
     @pytest.mark.smoke
-    def test_staff_has_no_arbeitszentrale_nav(self, staff_page, base_url):
-        """Fachkraft: kein Arbeitszentrale-Eintrag in der Hauptnav (Refs #1124)."""
-        page = staff_page
-        page.goto(f"{base_url}/")
-        page.wait_for_load_state("domcontentloaded")
+    def test_staff_can_open_startseite_from_zeitstrom(self, staff_page, base_url):
+        staff_page.goto(f"{base_url}/")
+        expect(staff_page.get_by_test_id("zeitstrom-head")).to_be_visible()
 
-        nav = page.locator("nav[aria-label='Hauptnavigation']")
-        expect(nav.locator("[data-testid='nav-dashboard']")).to_have_count(0)
-        expect(page.locator("[data-testid='zeitstrom-head']")).to_be_visible()
+        nav = staff_page.get_by_role("navigation", name="Hauptnavigation")
+        expect(nav.get_by_test_id("nav-dashboard")).to_have_count(0)
+        nav.get_by_test_id("nav-start").click()
+        staff_page.wait_for_url(f"{base_url}/start/")
+        expect(staff_page.get_by_test_id("operational-dashboard")).to_be_visible()
 
     @pytest.mark.smoke
-    def test_facility_admin_has_no_arbeitszentrale_nav(self, authenticated_page, base_url):
-        """Refs #1813 (Regel N3): fuer die Anwendungsbetreuung waere der Eintrag
-        nur noch ein Link auf eine Weiterleitung."""
+    def test_facility_admin_start_is_the_first_desktop_sidebar_link(self, authenticated_page, base_url):
         page = authenticated_page
         page.goto(f"{base_url}/")
-        page.wait_for_load_state("domcontentloaded")
+        nav = page.get_by_test_id("nav-items")
+        first = nav.get_by_role("link").first
+        expect(first).to_have_text("Startseite")
+        expect(first).to_have_attribute("href", "/start/")
 
-        nav = page.locator("nav[aria-label='Hauptnavigation']")
-        expect(nav.locator("[data-testid='nav-dashboard']")).to_have_count(0)
+        first.click()
+        expect(page).to_have_url(f"{base_url}/start/")
+        expect(page.get_by_test_id("operational-dashboard")).to_be_visible()
+        expect(first).to_have_attribute("aria-current", "page")
+
+
+@pytest.mark.smoke
+def test_personal_dashboard_after_login_and_reset(browser, base_url):
+    context = browser.new_context(locale="de-DE", java_script_enabled=False)
+    try:
+        page = context.new_page()
+        page.goto(f"{base_url}/")
+        expect(page).to_have_url(f"{base_url}/login/")
+        page.locator('input[name="username"]').fill("admin")
+        page.locator('input[name="password"]').fill(SEED_PASSWORD)
+        page.locator('#login-form button[type="submit"]').click()
+        expect(page).to_have_url(f"{base_url}/start/")
+        widgets = page.locator("[data-dashboard-widget]")
+        expect(widgets.first).to_have_attribute("data-dashboard-widget", "metrics")
+
+        page.get_by_test_id("dashboard-edit-layout").click()
+        editor = page.get_by_test_id("dashboard-layout-editor")
+        editor.locator('input[name="visible"][value="feed"]').uncheck()
+        editor.locator('button[value="up:tally"]').click()
+        expect(editor.locator("[data-widget-key]").first).to_have_attribute("data-widget-key", "tally")
+        editor.get_by_role("button", name="Speichern").click()
+        expect(widgets.first).to_have_attribute("data-dashboard-widget", "tally")
+        expect(page.get_by_test_id("dashboard-feed")).to_have_count(0)
+
+        page.set_viewport_size({"width": 390, "height": 844})
+        page.reload()
+        expect(widgets.first).to_have_attribute("data-dashboard-widget", "tally")
+        expect(page.get_by_test_id("dashboard-feed")).to_have_count(0)
+        page.get_by_test_id("dashboard-edit-layout").click()
+        editor.get_by_role("button", name="Rollenstandard wiederherstellen").click()
+        expect(widgets.first).to_have_attribute("data-dashboard-widget", "metrics")
+        expect(page.get_by_test_id("dashboard-feed")).to_be_visible()
+    finally:
+        context.close()

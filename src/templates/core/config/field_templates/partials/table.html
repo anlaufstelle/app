@@ -15,7 +15,6 @@
                 <th scope="col" class="px-4 py-0.5" aria-sort="{{ list_ordering.columns.3.aria_sort }}">{% include "components/_list_sort_link.html" with column=list_ordering.columns.3 %}</th>
                 <th scope="col" class="px-4 py-0.5 hidden md:table-cell">{% include "components/_list_sort_link.html" with column=list_ordering.columns.4 %}</th>
                 <th scope="col" class="px-4 py-0.5" aria-sort="{{ list_ordering.columns.5.aria_sort }}">{% include "components/_list_sort_link.html" with column=list_ordering.columns.5 %}</th>
-                <th scope="col" class="px-4 py-0.5">ID</th>
                 <th scope="col" class="px-4 py-0.5 text-right">{% trans "Aktionen" %}</th>
             </tr>
         </thead>
@@ -23,7 +22,7 @@
             {% for ft in field_templates %}
             <tr class="hover:bg-canvas transition-colors" data-testid="fieldtemplate-row">
                 <td class="px-4 py-3">
-                    <span class="text-[14px] font-semibold text-ink">{{ ft.name }}</span>
+                    <a href="{% url 'core:config_fieldtemplate_update' ft.pk %}" class="text-[14px] font-semibold text-accent hover:underline" data-testid="fieldtemplate-edit-link">{{ ft.name }}</a>
                 </td>
                 <td class="px-4 py-3 text-[13px] font-mono text-ink-muted hidden sm:table-cell">{{ ft.slug }}</td>
                 <td class="px-4 py-3 text-[13px] text-ink-soft">{{ ft.get_field_type_display }}</td>
@@ -47,7 +46,6 @@
                     {% include "components/_badge.html" with text=_("Inaktiv") color="gray" %}
                     {% endif %}
                 </td>
-                <td data-label="ID">{% url 'core:config_fieldtemplate_update' ft.pk as detail_url %}{% include "components/_list_id.html" with pk=ft.pk url=detail_url label=ft.name testid="fieldtemplate-edit-link" only %}</td>
                 <td class="px-4 py-3 text-right whitespace-nowrap">
                     {% include "core/config/field_templates/partials/_copy_link.html" with source=ft only %}
                     <form method="post" action="{% url 'core:config_fieldtemplate_toggle' ft.pk %}" class="inline">

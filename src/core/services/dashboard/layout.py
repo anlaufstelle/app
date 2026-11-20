@@ -1,0 +1,124 @@
+"""Role defaults and personal dashboard layouts."""
+
+from django.core.exceptions import PermissionDenied, ValidationError
+from django.db import IntegrityError, transaction
+from django.utils.crypto import salted_hmac
+from django.utils.translation import gettext_lazy as _
+
+from core.models import PersonalDashboardLayout, User
+
+ROLE_DEFAULTS = {
+    User.Role.ASSISTANT: ("tally", "feed", "handover", "tasks", "metrics"),
+    User.Role.STAFF: ("metrics", "my_tasks", "tally", "feed", "handover", "tasks"),
+    User.Role.FACILITY_ADMIN: ("metrics", "tally", "feed", "handover", "tasks", "administration"),
+    User.Role.LEAD: ("deletion_requests", "retention", "statistics", "storage"),
+    User.Role.SUPER_ADMIN: (
+        "system_health",
+        "system_jobs",
+        "system_organization",
+        "system_audit",
+        "system_counts",
+        "system_roles",
+        "system_facilities",
+    ),
+}
+OPTIONAL_WIDGETS = {User.Role.ASSISTANT: ("my_tasks",), User.Role.FACILITY_ADMIN: ("my_tasks",)}
+WIDGET_LABELS = {
+    "metrics": _("Kennzahlen"),
+    "my_tasks": _("Meine Aufgaben"),
+    "tasks": _("Team-Aufgaben"),
+    "tally": _("Strichliste"),
+    "feed": _("Feed"),
+    "handover": _("Übergabe"),
+    "administration": _("Verwaltung"),
+    "deletion_requests": _("Löschanträge"),
+    "retention": _("Löschvorschläge"),
+    "statistics": _("Statistik"),
+    "storage": _("Speicher"),
+    "system_health": _("System-Status"),
+    "system_jobs": _("Hintergrundjobs"),
+    "system_organization": _("Organisation"),
+    "system_audit": _("Audit-Aktivität (24 h)"),
+    "system_counts": _("Kennzahlen"),
+    "system_roles": _("Benutzer pro Rolle"),
+    "system_facilities": _("Einrichtungen"),
+}
+
+
+class DashboardLayoutConflictError(Exception):
+    """The editor no longer reflects the current scope or stored layout."""
+
+
+def widget_catalogue(user):
+    return {key: WIDGET_LABELS[key] for key in (*ROLE_DEFAULTS[user.role], *OPTIONAL_WIDGETS.get(user.role, ()))}
+
+
+def _has_facility_scope(user, facility):
+    return facility is not None and user.facility_id == facility.pk
+
+
+def _preferences(user, facility):
+    scope = None if user.is_super_admin else facility
+    return PersonalDashboardLayout.objects.for_facility(scope).filter(owner_id=user.pk)
+
+
+def _revision(user, facility, preference):
+    scope = None if user.is_super_admin or facility is None else facility.pk
+    revision = preference.revision if preference else 0
+    identity = preference.pk if preference else None
+    return salted_hmac(
+        "dashboard-layout", f"{user.pk}:{scope}:{user.role}:{identity}:{revision}", algorithm="sha256"
+    ).hexdigest()
+
+
+def dashboard_layout_state(user, facility):
+    preference = (
+        _preferences(user, facility).first() if user.is_super_admin or _has_facility_scope(user, facility) else None
+    )
+    allowed = widget_catalogue(user)
+    source = (
+        preference.widgets
+        if preference is not None and isinstance(preference.widgets, list)
+        else ROLE_DEFAULTS[user.role]
+    )
+    visible = tuple(dict.fromkeys(key for key in source if isinstance(key, str) and key in allowed))
+    return visible, _revision(user, facility, preference)
+
+
+def dashboard_widgets(user, facility):
+    visible, _ = dashboard_layout_state(user, facility)
+    return visible
+
+
+def save_dashboard_layout(user, facility, widgets, *, revision, reset=False):
+    if not user.is_super_admin and not _has_facility_scope(user, facility):
+        raise PermissionDenied
+    allowed = widget_catalogue(user)
+    if (
+        not isinstance(widgets, (list, tuple))
+        or any(not isinstance(key, str) or key not in allowed for key in widgets)
+        or len(widgets) != len(set(widgets))
+    ):
+        raise ValidationError(_("Ungültige Auswahl für die Startseite."))
+
+    preferences = _preferences(user, facility)
+    try:
+        with transaction.atomic():
+            current = preferences.select_for_update().first()
+            if revision != _revision(user, facility, current):
+                raise DashboardLayoutConflictError
+            if reset:
+                if current is not None:
+                    current.delete()
+            elif current is None:
+                preferences.create(
+                    owner=user,
+                    facility=None if user.is_super_admin else facility,
+                    widgets=widgets,
+                )
+            else:
+                current.widgets = widgets
+                current.revision += 1
+                current.save(update_fields=["widgets", "revision"])
+    except IntegrityError as exc:
+        raise DashboardLayoutConflictError from exc

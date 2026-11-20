@@ -4,31 +4,36 @@
 {% block title %}{% trans "Leitungs-Arbeitszentrale" %} – Anlaufstelle{% endblock %}
 
 {% block content %}
-<div class="flex items-center justify-between mb-6">
+<div class="mb-6 flex flex-wrap items-start justify-between gap-3">
     <div>
         <h1 class="text-[22px] font-bold text-ink">{% trans "Leitungs-Arbeitszentrale" %}</h1>
         <p class="text-[13px] text-ink-muted mt-1">{% trans "DSGVO-Workflows, Retention und Statistik im Überblick." %}</p>
     </div>
-    <a href="{% url 'core:zeitstrom' %}" class="text-[13px] text-accent hover:underline">{% trans "Zum Zeitstrom" %} →</a>
+    <div class="flex flex-wrap items-center gap-3">
+        {% include "core/dashboard/partials/edit_link.html" %}
+        <a href="{% url 'core:zeitstrom' %}" class="inline-flex min-h-[44px] items-center text-[13px] text-accent hover:underline">{% trans "Zum Zeitstrom" %} →</a>
+    </div>
 </div>
 
+{% include "core/zeitstrom/partials/bans_slot.html" %}
+
+{% for is_storage, widgets in lead_widget_groups %}
+{% if not is_storage %}
 <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6" data-testid="lead-dashboard-cards">
+    {% for widget in widgets %}
+    {% if widget == "deletion_requests" %}
     <a href="{% url 'core:deletion_request_list' %}" class="card p-4 hover:border-accent transition-colors block">
         <div class="text-[12px] text-ink-muted uppercase tracking-wide">{% trans "Löschanträge" %}</div>
         <div class="text-[28px] font-bold text-ink mt-1" data-testid="card-deletion-requests">{{ pending_deletion_requests }}</div>
         <div class="text-[12px] text-ink-soft mt-1">{% trans "ausstehend" %}</div>
     </a>
+    {% elif widget == "retention" %}
     <a href="{% url 'core:retention_dashboard' %}" class="card p-4 hover:border-accent transition-colors block">
         <div class="text-[12px] text-ink-muted uppercase tracking-wide">{% trans "Löschvorschläge" %}</div>
         <div class="text-[28px] font-bold text-ink mt-1" data-testid="card-retention-proposals">{{ pending_retention_proposals }}</div>
         <div class="text-[12px] text-ink-soft mt-1">{% trans "ausstehend" %}</div>
     </a>
-    {% comment %}Refs #1759: die Legal-Holds-Kachel ist entfernt — ``system_legal_hold_list``
-    liegt hinter ``SuperAdminRequiredMixin``, dieses Template rendert laut
-    ``views/dashboard.py`` ausschließlich für LEAD (super_admin hat kein
-    Lead-Dashboard). Die Kachel war also fuer jede Rolle, die dieses Template
-    je sah, ein toter 403-Link; Legal Holds bleiben reines
-    Superadmin-Werkzeug.{% endcomment %}
+    {% elif widget == "statistics" %}
     <a href="{% url 'core:statistics' %}" class="card p-4 hover:border-accent transition-colors block">
         <div class="text-[12px] text-ink-muted uppercase tracking-wide">{% trans "Statistik" %}</div>
         {% if last_snapshot %}
@@ -39,18 +44,10 @@
         <div class="text-[12px] text-ink-soft mt-1">{% trans "noch kein Snapshot" %}</div>
         {% endif %}
     </a>
+    {% endif %}
+    {% endfor %}
 </div>
-
-{% comment %}Refs #2129 + #1759: Der Speicherstand steht bewusst NEBEN dem Raster,
-nicht darin. Das Raster trägt die drei Arbeitsvorräte der Leitung — Dinge, die auf
-eine Entscheidung warten. Der Speicherstand ist keiner davon, sondern eine
-Bestandsangabe über die Einrichtung; genau dafür benutzt der Verwaltungs-Hub eine
-Statuszeile statt einer Kachel (Konzept #1801 §4.2). So bleibt die
-Drei-Karten-Regel aus #1759 unangetastet, statt sie für eine fachlich andersartige
-Angabe aufzuweichen. Die Leitung erreicht den Verwaltungs-Hub mit derselben Zahl
-nicht (FacilityAdminRequiredMixin) — ohne diese Zeile erführe sie von einem vollen
-Kontingent erst, wenn eine Fachkraft nicht mehr hochladen kann. Zielseite ist die
-Dateien-Übersicht: dort steht, was den Platz belegt.{% endcomment %}
+{% else %}
 <section class="bg-surface border border-subtle rounded-[10px] overflow-hidden mb-6" data-testid="lead-dashboard-storage">
     <ul class="divide-y divide-subtle">
         <li class="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2">
@@ -76,4 +73,8 @@ Dateien-Übersicht: dort steht, was den Platz belegt.{% endcomment %}
         {% endif %}
     </ul>
 </section>
+{% endif %}
+{% empty %}
+{% include "core/dashboard/partials/empty_layout.html" %}
+{% endfor %}
 {% endblock %}

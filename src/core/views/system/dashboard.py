@@ -9,6 +9,7 @@ from core.models import AuditLog, Facility, Organization
 from core.models.user import User
 from core.services.compliance import ComplianceStatus, operations_job_checks
 from core.services.dashboard import super_admin_dashboard_context
+from core.services.dashboard.layout import dashboard_widgets
 from core.views.system.mixins import SystemAuditMixin
 
 
@@ -25,63 +26,46 @@ class SystemDashboardView(SystemAuditMixin, TemplateView):
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
+        widgets = dashboard_widgets(self.request.user, None)
+        context["dashboard_widgets"] = widgets
 
-        # Aktuelles Datenmodell geht von einer Organisation pro Installation
-        # aus. ``.first()`` ist tolerant gegenueber leerer DB (z.B. fresh
-        # Setup vor dem Seed) und zeigt dann ``None`` im Template.
-        organization = Organization.objects.first()
-        facilities = Facility.objects.select_related("organization").order_by("name")
+        if "system_organization" in widgets:
+            context["organization"] = Organization.objects.first()
+        if "system_facilities" in widgets:
+            context["facilities"] = Facility.objects.select_related("organization").order_by("name")
+        if "system_roles" in widgets:
+            context["role_counts"] = [
+                {"value": value, "label": label, "count": User.objects.filter(role=value).count()}
+                for value, label in User.Role.choices
+            ]
 
-        # User-Counts pro Rolle, in der Reihenfolge der Role-Choices.
-        role_counts = []
-        for value, label in User.Role.choices:
-            role_counts.append(
-                {
-                    "value": value,
-                    "label": label,
-                    "count": User.objects.filter(role=value).count(),
-                }
-            )
-
-        # Refs #871: Health-Card oben im Dashboard. Die Pruefungen sind
-        # defensiv geschrieben — Fehler in einem Subcheck duerfen das
-        # Dashboard-Render nicht kippen.
-        pending = system_health.pending_migrations()
-        health = {
-            "db": system_health.check_database(),
-            "migrations_pending": pending,
-            "migrations_pending_count": len(pending),
-            "disk": system_health.disk_usage(),
-            "backup": system_health.last_backup_info(),
-            "versions": system_health.app_versions(),
-        }
-
-        # Refs #1813 (F5): /start/ leitet super_admin hierher. Die beiden
-        # Kennzahlen der bisherigen System-Arbeitszentrale, die es hier noch
-        # nicht gab, ziehen mit — sonst verlöre die Rolle beim Umzug ihre
-        # Audit-Aktivitätsanzeige. Bewusst nur diese zwei Werte statt
-        # ``context.update(...)``: Einrichtungs- und Benutzerzahlen stehen hier
-        # bereits (und mit anderer Bedeutung — ``total_users`` zählt alle,
-        # ``users_total`` nur aktive).
-        audit_activity = super_admin_dashboard_context(user=self.request.user)
-
-        context.update(
-            {
-                "organization": organization,
-                "facilities": facilities,
-                "facilities_count": facilities.count(),
-                # Verify-Befund #1813: die Aktiv-Zahl der alten Arbeits-
-                # zentrale zieht als Zusatzzeile der Benutzer-Karte mit um.
-                "users_active": audit_activity["users_total"],
-                "recent_audit_events_count": audit_activity["recent_audit_events_count"],
-                "critical_recent": audit_activity["critical_recent"],
-                "role_counts": role_counts,
-                "total_users": User.objects.count(),
-                "auditlog_total": AuditLog.objects.count(),
-                "health": health,
-                "cron_jobs": _cron_job_summary(),
+        if "system_health" in widgets:
+            pending = system_health.pending_migrations()
+            context["health"] = {
+                "db": system_health.check_database(),
+                "migrations_pending": pending,
+                "migrations_pending_count": len(pending),
+                "disk": system_health.disk_usage(),
+                "backup": system_health.last_backup_info(),
+                "versions": system_health.app_versions(),
             }
-        )
+        if "system_jobs" in widgets:
+            context["cron_jobs"] = _cron_job_summary()
+
+        if "system_audit" in widgets or "system_counts" in widgets:
+            audit_activity = super_admin_dashboard_context(user=self.request.user)
+            context.update(
+                facilities_count=audit_activity["facilities_count"],
+                users_active=audit_activity["users_total"],
+                recent_audit_events_count=audit_activity["recent_audit_events_count"],
+                critical_recent=audit_activity["critical_recent"],
+            )
+        elif "system_organization" in widgets:
+            context["facilities_count"] = Facility.objects.count()
+
+        if "system_counts" in widgets:
+            context["total_users"] = User.objects.count()
+            context["auditlog_total"] = AuditLog.objects.count()
         return context
 
 

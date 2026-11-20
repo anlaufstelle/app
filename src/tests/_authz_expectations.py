@@ -355,10 +355,16 @@ EXPECTATIONS = (
     # JS-i18n-Katalog fuer das Passkey-Bundle — public, statisch, PII-frei.
     E("otp_webauthn:js-i18n-catalog", "public", get=ALL_AUTH, anonymous_ok=True),
     E("core:dashboard", "auth-flow", get=ALL_AUTH),
-    E("core:account_profile", "auth-flow", get=ALL_AUTH, post=ALL_AUTH),
+    E(
+        "core:dashboard_layout",
+        "personal-dashboard",
+        get=ALL_AUTH,
+        post=ALL_AUTH,
+        idor_exempt="The authenticated account and its scope determine the dashboard layout.",
+    ),
+    E("core:account_profile", "auth-flow", get=ALL_AUTH),
     # ---- facility-read (Assistenz aufwärts; super_admin AUSGESCHLOSSEN) -
     E("core:zeitstrom", "facility-read", get=ASSISTANT_PLUS),
-    E("core:activity_list", "facility-read", get=ASSISTANT_PLUS),
     # Refs #1124: /uebergabe/ ist ein permanenter Redirect auf
     # /?view=uebergabe (RedirectView, keine eigene AuthZ). 301 für alle
     # Akteure inkl. anonym — der Übergabe-Inhalt selbst ist über
@@ -583,8 +589,6 @@ EXPECTATIONS = (
         url_kwargs=(("pk", "case_open.pk"), ("event_pk", "case_event.pk")),
         idor=(("pk", "foreign_case.pk"), ("event_pk", "foreign_case_event.pk")),
     ),
-    # GET without a template is 404; the focused flow test supplies the selection.
-    E("core:quick_template_episode_case", "facility-write", get=STAFF_PLUS, extra_ok=(404,)),
     E(
         "core:episode_create",
         "facility-write",
@@ -894,16 +898,6 @@ EXPECTATIONS = (
         idor=(("pk", "foreign_doc_type.pk"),),
     ),
     E("core:config_fieldtemplate_list", "config", get=ADMIN_ONLY),
-    E("core:config_quick_template_list", "config", get=ADMIN_ONLY),
-    E("core:config_quick_template_create", "config", get=ADMIN_ONLY, post=ADMIN_ONLY),
-    E(
-        "core:config_quick_template_update",
-        "config",
-        get=ADMIN_ONLY,
-        post=ADMIN_ONLY,
-        url_kwargs=(("pk", "authz_quick_template.pk"),),
-        idor=(("pk", "foreign_quick_template.pk"),),
-    ),
     E("core:config_fieldtemplate_create", "config", get=ADMIN_ONLY, post=ADMIN_ONLY),
     E(
         "core:config_fieldtemplate_update",

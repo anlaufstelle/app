@@ -1,9 +1,0 @@
-{% load i18n %}
-<div role="group" aria-label="{% translate 'Zeitraum' %}" class="inline-flex rounded-[10px] border border-subtle bg-surface overflow-hidden text-[13px]">
-    {% for segment in period_segments %}
-    <a data-period-segment="" data-period="{{ segment.key }}" href="{{ segment.url }}"
-       {% if segment.htmx %}hx-get="{{ segment.url }}" hx-target="{{ filter_target }}" hx-push-url="true" hx-indicator="#{{ filter_spinner }}"{% endif %}
-       {% if segment.active %}aria-current="true"{% endif %}
-       class="inline-flex min-h-[44px] md:min-h-9 items-center px-3 {% if segment.active %}bg-accent-light text-ink font-semibold{% else %}text-ink-soft hover:bg-surface-alt{% endif %}">{{ segment.label }}</a>
-    {% endfor %}
-</div>

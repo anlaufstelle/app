@@ -37,6 +37,9 @@ from core.services.case.handover_note import (
     save_note,
 )
 from core.services.dashboard import build_focus_box
+from core.services.dashboard.focus_box import dashboard_my_tasks
+from core.services.dashboard.layout import dashboard_widgets
+from core.services.dashboard.main import facility_admin_dashboard_context
 from core.services.events import (
     build_feed_items,
     build_tally_summary,
@@ -134,7 +137,7 @@ class HandoverSummaries:
         return self._built[key]
 
 
-def _feed_context(facility, user, state):
+def _feed_context(facility, user, state, *, limit=None):
     """Feed cards with previews for the resolved date, shift and filters."""
     feed_items = build_feed_items(
         facility,
@@ -146,6 +149,8 @@ def _feed_context(facility, user, state):
         # the feed cap.
         document_type_id=state.doc_type_id or None,
     )
+    if limit is not None:
+        feed_items = feed_items[:limit]
     enrich_events_with_preview(feed_items, user)
     return {"feed_items": feed_items}
 
@@ -184,14 +189,7 @@ def _selection_context(state, *, today):
         }
     prev_day = state.target_date - timedelta(days=1)
     next_day = state.target_date + timedelta(days=1)
-    activity_list_url = ""
-    if in_feed and state.feed_type == "activities":
-        day = state.target_date.isoformat()
-        activity_list_url = reverse(
-            "core:activity_list", query={"date_from": day, "date_to": day, "time_filter": state.time_filter_id}
-        )
     return {
-        "activity_list_url": activity_list_url,
         "prev_url": _selection_url(state, prev_day),
         "next_url": _selection_url(state, next_day) if next_day <= today else None,
         "today_url": ("?view=uebergabe" if state.is_handover else reverse("core:zeitstrom")),
@@ -295,6 +293,12 @@ class ZeitstromView(AssistantOrAboveRequiredMixin, TemplateView):
             return reverse("demo_scenario_select")
         return super().get_login_url()
 
+    def get_redirect_field_name(self):
+        # A bare visit to the site should use the role's normal sign-in destination.
+        if self.request.get_full_path() == reverse("core:zeitstrom") and not getattr(settings, "DEMO_MODE", False):
+            return None
+        return super().get_redirect_field_name()
+
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
         facility = self.request.current_facility
@@ -360,6 +364,67 @@ class ZeitstromView(AssistantOrAboveRequiredMixin, TemplateView):
                     }
                 ),
             )
+
+
+class OperationalDashboardView(AssistantOrAboveRequiredMixin, TemplateView):
+    template_name = "core/dashboard/operational.html"
+    refresh_template = "core/dashboard/partials/refresh.html"
+
+    def get(self, request, *args, **kwargs):
+        if request.headers.get("HX-Request") and request.GET.get("partial") == "feed":
+            self.template_name = self.refresh_template
+        return super().get(request, *args, **kwargs)
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        facility = self.request.current_facility
+        user = self.request.user
+        widgets = dashboard_widgets(user, facility)
+        refresh = self.template_name == self.refresh_template
+        now = timezone.localtime()
+        today = now.date()
+        state = resolve_zeitstrom_state({}, facility, today=today, now=now)
+        context.update(dashboard_layout=widgets, dashboard_compact=True, kpi_oob=refresh)
+        if "metrics" in widgets or ("tally" in widgets and not refresh):
+            context.update(_tally_context(facility, user, state))
+        if "metrics" in widgets:
+            context.update(
+                _kpi_context(facility, user, state, tally_summary=context["tally_summary"], active_bans=(), today=today)
+            )
+        if "feed" in widgets:
+            context.update(_feed_context(facility, user, state, limit=5))
+        if refresh:
+            return context
+
+        if "tally" in widgets and context["tally_summary"] is not None:
+            tally_next = reverse("core:dashboard")
+            context["tally_next"] = tally_next
+            context["tally_filter_state"] = state.params
+            ZeitstromView._add_tally_action_urls(context["tally_summary"], state.params, tally_next)
+        if "my_tasks" in widgets:
+            context["my_tasks"] = dashboard_my_tasks(facility, user)
+        if "tasks" in widgets:
+            context["focus_box"] = build_focus_box(facility, limit=3)
+        if "administration" in widgets and facility is not None:
+            context.update(facility_admin_dashboard_context(user, facility))
+        if "handover" in widgets:
+            handover = resolve_zeitstrom_state({"view": "uebergabe"}, facility, today=today, now=now)
+            handover_notes = build_handover_note_context(
+                facility, user, Shift(handover.target_date, handover.time_filter), now=now
+            )
+            note = handover_notes["blocks"][0] if handover_notes else None
+            context.update(
+                handover_shift=handover.time_filter,
+                handover_date=note.shift.shift_date if note else handover.target_date,
+                has_handover_note=bool(note.text) if note else None,
+            )
+        context.update(
+            target_date=state.target_date,
+            selected_filter=state.time_filter,
+            active_bans=get_active_bans(facility, user=user),
+            can_filter_active_bans=can_filter_active_bans(facility, user),
+        )
+        return context
 
 
 class HandoverNoteUpdateView(StaffRequiredMixin, View):

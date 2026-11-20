@@ -7,8 +7,8 @@ The hausverbot figure is the switch for the detail block (bans_slot.html).
 The slot is replaced by the live watch (component "kpi") and out-of-band by feed refreshes.{% endcomment %}
 <div id="zeitstrom-kpi-slot" data-testid="zeitstrom-kpi-slot"{% if ban_details %} data-ban-fingerprint="{{ ban_details.fingerprint }}" data-ban-details-hidden="{% if ban_details.hidden %}true{% else %}false{% endif %}"{% endif %} {% if kpi_oob %}hx-swap-oob="outerHTML"{% endif %}>
     {% if kpis %}
-    {% with link_class="inline-flex items-center gap-1.5 whitespace-nowrap min-h-[44px] md:min-h-0 rounded-md px-1 hover:bg-canvas" %}
-    <ul class="mb-4 flex max-w-full items-center gap-x-5 gap-y-1 overflow-x-auto md:flex-wrap" aria-label="{% trans 'Kennzahlen' %}">
+    {% with link_class="inline-flex items-center gap-1.5 min-h-[44px] md:min-h-0 rounded-md px-1 hover:bg-canvas" %}
+    <ul class="mb-4 max-w-full items-center gap-x-5 gap-y-1 {% if dashboard_compact %}grid grid-cols-2 rounded-[10px] border border-subtle bg-surface px-2 py-1 sm:flex sm:flex-wrap sm:px-3 sm:py-2{% else %}flex overflow-x-auto whitespace-nowrap md:flex-wrap{% endif %}" aria-label="{% trans 'Kennzahlen' %}">
         {% if kpis.bans_count %}
         <li>
             {# The ban figure comes first so it stays in view on a narrow screen. With the details hidden it is the only notice. #}
@@ -45,7 +45,7 @@ The slot is replaced by the live watch (component "kpi") and out-of-band by feed
         <li>
             <a href="{% url 'core:workitem_inbox' %}?assigned_to=me&amp;due=overdue" data-testid="zeitstrom-kpi-overdue" data-count="{{ kpis.my_overdue_count }}" class="{{ link_class }} {% if kpis.my_overdue_count %}text-red-600{% else %}text-ink{% endif %}">
                 <span class="text-[18px] font-bold tabular-nums">{{ kpis.my_overdue_count }}</span>
-                <span class="text-[13px] {% if kpis.my_overdue_count %}text-red-600{% else %}text-ink-soft{% endif %}">{% trans "überfällig" %}</span><span aria-hidden="true" class="{% if kpis.my_overdue_count %}text-red-600{% else %}text-ink-muted{% endif %}">→</span>
+                <span class="text-[13px] {% if kpis.my_overdue_count %}text-red-600{% else %}text-ink-soft{% endif %}">{% if dashboard_compact %}{% trans "davon überfällig" %}{% else %}{% trans "überfällig" %}{% endif %}</span><span aria-hidden="true" class="{% if kpis.my_overdue_count %}text-red-600{% else %}text-ink-muted{% endif %}">→</span>
             </a>
         </li>
     </ul>

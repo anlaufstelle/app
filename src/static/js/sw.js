@@ -244,17 +244,6 @@ const OFFLINE_ZEITSTROM_SHELL_URL = "/offline/zeitstrom/";
 // endlos, statt in die vorhandenen Queue-/Offline-Fallback-Ketten zu laufen.
 const WRITE_FETCH_TIMEOUT_MS = 6000;
 const READ_FETCH_TIMEOUT_MS = 8000;
-
-async function _fetchRead(request) {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), READ_FETCH_TIMEOUT_MS);
-    try {
-        return await fetch(request, { signal: controller.signal });
-    } finally {
-        // A response header ends this deadline; its body may still be arriving.
-        clearTimeout(timer);
-    }
-}
 // Refs #1412 (M17): user-sichtbare SW-Strings. Der SW hat keinen Django-
 // Template-Kontext; GET /sw.js ersetzt den markierten Block unten pro Request
 // durch die gettext-uebersetzten Strings der Request-Sprache
@@ -1087,7 +1076,7 @@ self.addEventListener("fetch", (event) => {
                 // the worker alive until they are done, even when a cached copy
                 // answers immediately and the network revalidation trails it.
                 let cacheWrite = Promise.resolve();
-                const networkFetch = _fetchRead(request)
+                const networkFetch = fetch(request, { signal: AbortSignal.timeout(READ_FETCH_TIMEOUT_MS) })
                     .then((response) => {
                         if (response && response.ok) {
                             const contentType = (response.headers.get("content-type") || "")
@@ -1166,7 +1155,7 @@ self.addEventListener("fetch", (event) => {
         // 4. Sonst: dedizierte /offline/-Home (Offline-Arbeitsplatz) statt
         //    Browser-Default „Sie sind offline / Chrome-Dino"
         event.respondWith(
-            _fetchRead(request).then((response) => {
+            fetch(request, { signal: AbortSignal.timeout(READ_FETCH_TIMEOUT_MS) }).then((response) => {
                 // Refs #2730: the POST may have timed out into the queue even
                 // though this GET succeeds. Show its notice on either document.
                 return _withNavigationNotice(response, _takeNavigationNotice(request));

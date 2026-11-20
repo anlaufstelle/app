@@ -16,9 +16,9 @@ from django.urls import reverse
 from django.utils.translation import gettext as _
 
 from core.models import Case, Client, DocumentType, FieldTemplate, SavedListFilter
+from core.services.events.list_filters import PERIOD_PRESETS
 from core.services.field_filters import _values, filterable_fields
 from core.services.file_vault.encryption import encrypt_field, safe_decrypt
-from core.services.list_periods import PERIOD_KEYS, PERIOD_PRESETS, period_url_params
 
 
 class SavedFilterConflictError(Exception):
@@ -34,7 +34,6 @@ def _check_access(facility, user, kind):
         not user.is_assistant_or_above
         or (kind == "cases" and not user.is_staff_or_above)
         or (kind == "field_templates" and not user.is_facility_admin)
-        or (kind == "knowledge" and not user.is_lead_or_admin)
     ):
         raise PermissionDenied
 
@@ -83,12 +82,6 @@ def resolve_list_filter_state(kind, params, facility, user, *, today=None):
         from core.services.events.list_filters import resolve_event_list_filters
 
         return resolve_event_list_filters(params, facility, user, today=today)
-    if kind == "knowledge":
-        from core.services.knowledge import editorial_filter_state
-
-        state, _categories, _document_type = editorial_filter_state(facility, params, user, today=today)
-        state.pop("q", None)
-        return state
     from core.services.entity_list_filters import resolve_entity_list_filters
 
     entity_type = DocumentType.EntityType.CLIENT if kind == "clients" else DocumentType.EntityType.CASE
@@ -129,13 +122,8 @@ def _field_blocks(params, facility, user):
 def make_definition(kind, params, facility, user):
     if params.get("q", "").strip():
         raise ValidationError(_("Entfernen Sie die Freitextsuche, bevor Sie den Filter speichern."))
-    resolved = resolve_list_filter_state(kind, params, facility, user)
-    state = _relative_params(resolved)
+    state = _relative_params(resolve_list_filter_state(kind, params, facility, user))
     filter_keys = {"stage", "age", "status", "field_type", "is_active", "doc_type", "e.doc_type", "e.not"}
-    if kind == "knowledge":
-        filter_keys.add("category")
-        if any(params.get(key) and key not in resolved for key in PERIOD_KEYS):
-            raise ValidationError(_("Dieser Filter muss angepasst werden."))
     filter_keys.update(
         key
         for key in params
@@ -252,13 +240,11 @@ def restore_definition(definition, kind, facility, user, *, today=None):
 def mutate_saved_filter(facility, user, kind, operation, *, pk=None, revision=None, name=None, definition=None):
     _check_access(facility, user, kind)
     default_action = operation in ("set_default", "unset_default")
-    pin_action = operation in ("set_pin", "unset_pin")
-    if not (default_action or pin_action or operation in ("create", "overwrite", "rename", "copy", "delete")):
+    if operation not in ("create", "overwrite", "rename", "copy", "delete", "set_default", "unset_default"):
         raise ValidationError(_("Ungültige Aktion."))
     if (
         operation != "delete"
         and not default_action
-        and not pin_action
         and (not isinstance(name, str) or not name.strip() or len(name.strip()) > 120)
     ):
         raise ValidationError(_("Geben Sie einen Namen mit höchstens 120 Zeichen ein."))
@@ -290,19 +276,6 @@ def mutate_saved_filter(facility, user, kind, operation, *, pk=None, revision=No
             saved.revision += 1
             saved.save(update_fields=["is_default", "revision", "updated_at"])
             return saved
-        if pin_action:
-            if kind != "knowledge" or saved.is_view:
-                raise ValidationError(_("Ungültige Aktion."))
-            is_pinned = operation == "set_pin"
-            if is_pinned:
-                state, valid = restore_saved_definition(saved, kind, facility, user)
-                if not valid or not state:
-                    raise ValidationError(_("Nur gültige Filter mit Bedingungen können angeheftet werden."))
-            if saved.is_pinned != is_pinned:
-                saved.is_pinned = is_pinned
-                saved.revision += 1
-                saved.save(update_fields=["is_pinned", "revision", "updated_at"])
-            return saved
         if operation == "copy":
             definition = decode_definition(saved)
         is_view = isinstance(definition, dict) and definition.get("version") == 2
@@ -332,10 +305,9 @@ def list_url(kind, filters=None, *, saved=None, revision=None):
             "clients": "client_list",
             "cases": "case_list",
             "field_templates": "config_fieldtemplate_list",
-            "knowledge": "knowledge_editorial",
         }[kind]
     )
-    params = period_url_params(filters or {}) if kind == "knowledge" else dict(filters or {})
+    params = dict(filters or {})
     if saved:
         params.update(saved=str(saved), saved_revision=str(revision))
     if not params:
@@ -409,7 +381,7 @@ def saved_filter_context(request, kind, filters):
     except ValidationError:
         dirty = True
     dirty = dirty or bool(selected and filters.get("q"))
-    params = preserve_saved_selection(request, period_url_params(filters) if kind == "knowledge" else filters)
+    params = preserve_saved_selection(request, filters)
     if request.GET.get("sort"):
         params["sort"] = request.GET["sort"]
     query = urlencode(params, doseq=True)
@@ -418,21 +390,13 @@ def saved_filter_context(request, kind, filters):
     personal = getattr(request, "personal_saved_filters", None)
     if personal is None:
         personal = personal_filters(facility, user, kind)
-    choices = [
-        {
-            "id": item.pk,
-            "name": saved_filter_name(item),
-            "is_view": item.is_view,
-            "is_default": item.is_default,
-            "is_pinned": item.is_pinned,
-        }
-        for item in personal
-    ]
     ui = {
         "kind": kind,
         "view_create_url": create_url + ("&" if "?" in create_url else "?") + "definition_kind=view",
-        "choices": choices,
-        "pins": [item for item in choices if item["is_pinned"]] if kind == "knowledge" else [],
+        "choices": [
+            {"id": item.pk, "name": saved_filter_name(item), "is_view": item.is_view, "is_default": item.is_default}
+            for item in personal
+        ],
         "selected": selected,
         "name": saved_filter_name(selected) if selected else "",
         "dirty": dirty,
@@ -478,11 +442,6 @@ def preserve_saved_filter_chips(request, chips, *, url_key="remove_url"):
 
 
 def saved_filter_preview(kind, state, facility, user):
-    if kind == "knowledge":
-        from core.services.knowledge import editorial_fields, editorial_filter_chips, editorial_filter_state
-
-        filters, categories, document_type = editorial_filter_state(facility, state, user)
-        return editorial_filter_chips(filters, categories, document_type, editorial_fields(document_type, user))
     if kind == "field_templates":
         chips = []
         if state.get("field_type"):

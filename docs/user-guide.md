@@ -119,11 +119,7 @@ Klicken Sie am Fuß der Sidebar (mobil unter **Mehr**) auf **Abmelden**. Aus Dat
 
 ### Schnell verlassen
 
-Der rote Knopf **Schnell verlassen** steht am Desktop rechts in der Kopfzeile. Am Handy steht **Verlassen** links neben der Suche. Der Knopf bleibt beim Scrollen erreichbar und ist für Situationen gedacht, in denen jemand mitliest oder unerwartet neben Ihnen steht, etwa am Empfangsplatz, im Frauenhaus oder bei der Dokumentation an einem öffentlichen Ort.
-
-Der Knopf ist standardmäßig sichtbar. Unter **Mein Profil → Mitschauen-Schutz** können Sie **Knopf ‚Verlassen‘ anzeigen** aus- und wieder einschalten. Die Tastenkürzel funktionieren in beiden Einstellungen.
-
-In den Offline-Ansichten wird der Knopf immer angezeigt.
+Oben rechts steht ein kompakter roter Knopf: am breiten Fenster **Schnell verlassen**, am Handy **Verlassen**. Er bleibt beim Scrollen erreichbar und nimmt keine eigene Leiste ein. Er ist für Situationen gedacht, in denen jemand mitliest oder unerwartet neben Ihnen steht — am Empfangsplatz, im Frauenhaus, bei der Dokumentation an einem öffentlichen Ort.
 
 Ein Klick bewirkt drei Dinge in dieser Reihenfolge:
 
@@ -171,7 +167,7 @@ Ungültige Kalendertage (zum Beispiel `30.02.2026`) und Werte außerhalb der erl
 
 ## 2. Startseite – Zeitstrom
 
-Nach dem Login landen Sie auf dem **Zeitstrom** (`/`) — einem chronologischen Tagesfeed, der Kontakte, Systemaktivitäten, Aufgaben und Hausverbote in einer einheitlichen Ansicht zusammenführt.
+Der **Zeitstrom** (`/`) führt Kontakte, Systemaktivitäten, Aufgaben und Hausverbote in einem chronologischen Tagesfeed zusammen. Die [Startseite Ihrer Rolle](#2a-arbeitszentrale) erreichen Sie getrennt davon.
 
 Auf dem Handy steht der Titel der Hauptliste neben **Verlassen**. Auf Seiten mit Rücklink finden Sie dort den Rückweg. Die Lupe öffnet das Suchfeld. Mit **Esc** schließen Sie es und kehren zum Suchknopf zurück.
 
@@ -334,13 +330,13 @@ Die Liste bietet keinen Export; Exportmöglichkeiten bleiben im Bereich [Statist
 
 ## 2a. Arbeitszentrale
 
-Die **Arbeitszentrale** (`/start/`) ist die Landingpage der **Leitung** — eine Übersichtsseite, die bestehende Daten zu kompakten Kacheln verdichtet. Der Sidebar-Link **„Arbeitszentrale"** (oberhalb des Zeitstroms) erscheint deshalb nur für die Leitung. Der Zeitstrom unter `/` bleibt unverändert.
+Bei der Anmeldung ohne direktes Ziel öffnet sich die Übersicht Ihrer Rolle. Im Menü finden Sie die Übersicht oberhalb des Zeitstroms.
 
-Alle übrigen Rollen werden von `/start/` direkt an ihren Arbeitsplatz umgeleitet:
+- **Fachkraft, Assistenz und Anwendungsbetreuung** öffnen die **Startseite** (`/start/`). Dort stehen unter anderem Schnellaktionen, die Strichliste, eine kurze Feed-Vorschau, die Übergabe und Aufgaben. Die Anwendungsbetreuung erreicht ihre Verwaltungsübersicht über den Baustein **Verwaltung**.
+- **Leitung** öffnet die **Arbeitszentrale** (`/start/`).
+- **Systemadministration** öffnet den **Systembereich** (`/system/`).
 
-- **Fachkraft / Assistenz** — zum Zeitstrom (`/`); Kontakte und eigene Aufgaben stehen dort in der Kennzahlenzeile oberhalb des Feeds (siehe [Was der Zeitstrom zeigt](#was-der-zeitstrom-zeigt)).
-- **Anwendungsbetreuung** (`facility_admin`) — zur Verwaltungs-Übersicht (`/verwaltung/`).
-- **Systemadministration** (`super_admin`) — zum Systembereich (`/system/`).
+Über **Startseite anpassen** wählen und ordnen Sie die Bausteine Ihrer Rolle. Die Einstellung gehört zu Ihrem Konto und gilt in der jeweiligen Einrichtung. **Rollenstandard wiederherstellen** setzt sie zurück.
 
 **Leitung** — Titel „Leitungs-Arbeitszentrale", DSGVO-Workflows, Retention und Statistik:
 
@@ -749,7 +745,7 @@ Die **Suche** durchsucht gleichzeitig Personen (nach Pseudonym) und Ereignisse (
 
 ### Globale Suche (Schnellsuche)
 
-Das gemeinsame Suchfeld ist auf angemeldeten Online-Seiten **dauerhaft in der Kopfzeile** sichtbar, auf Desktop und Smartphone. Es wird für Rollen mit fachlichem Suchzugriff angezeigt. Ist **Schnell verlassen** ausgeblendet, nutzt die Suche die gesamte Zeile.
+Das gemeinsame Suchfeld ist auf angemeldeten Online-Seiten **dauerhaft in der Kopfzeile** sichtbar, auf Desktop und Smartphone. Es wird für Rollen mit fachlichem Suchzugriff angezeigt. **Schnell verlassen** bleibt rechts erreichbar und in der Tastaturreihenfolge direkt nach dem Skip-Link.
 
 1. Beginnen Sie mit der Eingabe im Suchfeld. Nach einer kurzen Verzögerung erscheinen Ergebnisse als Dropdown.
 2. Es werden maximal **5 Personen** und **5 Ereignisse** angezeigt.

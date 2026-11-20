@@ -60,20 +60,8 @@ def _bucket(workitem, today) -> str:
     return ""
 
 
-def build_focus_box(facility) -> dict:
-    """Gruppierte Team-Aufgaben mit Handlungsbedarf für die Sidebar.
-
-    Liefert ein Dict:
-
-    - ``groups``           — Liste nicht-leerer Gruppen ``{"key", "label", "items"}``
-                             in Reihenfolge absteigenden Handlungsdrucks.
-    - ``shown_count``      — Anzahl tatsächlich angezeigter Aufgaben (≤ Limit).
-    - ``total_open_count`` — alle offenen/laufenden Aufgaben der Einrichtung.
-    - ``has_more``         — True, wenn mehr offene Aufgaben existieren als gezeigt.
-    """
-    today = timezone.localdate()
-
-    qs = (
+def _ordered_open_workitems(facility, today):
+    return (
         workitems_for_read(facility)
         .filter(status__in=_OPEN_STATUSES)
         .select_related("client", "assigned_to")
@@ -96,12 +84,32 @@ def build_focus_box(facility) -> dict:
         .order_by("due_date_bucket", "due_date", "priority_order", "-created_at")
     )
 
+
+def dashboard_my_tasks(facility, user):
+    return _ordered_open_workitems(facility, timezone.localdate()).filter(assigned_to=user)[:3]
+
+
+def build_focus_box(facility, *, limit=FOCUS_BOX_LIMIT) -> dict:
+    """Gruppierte Team-Aufgaben mit Handlungsbedarf für die Sidebar.
+
+    Liefert ein Dict:
+
+    - ``groups``           — Liste nicht-leerer Gruppen ``{"key", "label", "items"}``
+                             in Reihenfolge absteigenden Handlungsdrucks.
+    - ``shown_count``      — Anzahl tatsächlich angezeigter Aufgaben (≤ Limit).
+    - ``total_open_count`` — alle offenen/laufenden Aufgaben der Einrichtung.
+    - ``has_more``         — True, wenn mehr offene Aufgaben existieren als gezeigt.
+    """
+    today = timezone.localdate()
+
+    qs = _ordered_open_workitems(facility, today)
+
     total_open_count = qs.count()
 
     buckets: dict[str, list] = {key: [] for key, _label in _GROUP_LABELS}
     shown = 0
     for workitem in qs.iterator():
-        if shown >= FOCUS_BOX_LIMIT:
+        if shown >= limit:
             break
         key = _bucket(workitem, today)
         if not key:

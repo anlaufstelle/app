@@ -121,11 +121,7 @@ Click **Log out** at the foot of the sidebar (mobile: under **More**). For data 
 
 ### Quick Exit
 
-The red **Quick exit** button sits on the right side of the desktop header. On a phone, **Leave** sits to the left of the search field. The button stays reachable while scrolling. It is meant for situations where someone is reading along or unexpectedly standing next to you, such as at a reception desk, in a women's shelter, or while documenting in a public place.
-
-The button is visible by default. Go to **My profile → Shoulder-surfing protection** to turn **Show the ‘Leave’ button** off or on. The keyboard shortcuts work in both settings.
-
-The button is always visible in offline views.
+A compact red button sits at the top right: **Quick exit** on a wide screen, **Leave** on a phone. It stays reachable while scrolling and does not occupy a separate bar. It is meant for situations where someone is reading along or unexpectedly standing next to you -- at a reception desk, in a women's shelter, when documenting in a public place.
 
 One click does three things, in this order:
 
@@ -173,7 +169,7 @@ Invalid calendar dates (such as `2026-02-30`) and values outside the permitted b
 
 ## 2. Home — Timeline
 
-After signing in, you land on the **Timeline** (`/`) -- a chronological daily feed that unifies contacts, system activities, tasks, and entry bans in a single view.
+The **Timeline** (`/`) brings contacts, system activities, tasks and entry bans together in a chronological daily feed. Open the [home page for your role](#2a-work-center) separately.
 
 On a phone, the main list title sits next to the exit button. On pages with a back link, the link appears in that spot. Use the search button to open the search field. Press **Esc** to close it and return to the button.
 
@@ -336,13 +332,13 @@ The list offers no export; export options remain under [Statistics and Export](#
 
 ## 2a. Work Center
 
-The **Work Center** (`/start/`) is the landing page of the **Manager** role -- an overview page that condenses existing data into compact tiles. The sidebar link **"Work Center"** (above the Timeline) therefore only appears for Managers. The Timeline at `/` remains unchanged.
+If you sign in without a direct link, you open the overview for your role. In the menu, your overview sits above the Timeline.
 
-All other roles are redirected from `/start/` straight to their own workplace:
+- **Social workers, assistants and application support** open **Home** (`/start/`). It includes quick actions, the tally, a short feed preview, handover and tasks. Application support can open the administration overview from the **Management** widget.
+- **Managers** open the **Work Center** (`/start/`).
+- **System administrators** open the **system area** (`/system/`).
 
-- **Social worker / Assistant** -- to the Timeline (`/`); contacts and your own tasks appear in the key figures row above the feed (see [What the Timeline shows](#what-the-timeline-shows)).
-- **Application support** (`facility_admin`) -- to the administration overview (`/verwaltung/`).
-- **System administration** (`super_admin`) -- to the system area (`/system/`).
+Use **Customize dashboard** to choose and rearrange the widgets for your role. The preference belongs to your account within the facility. **Restore role defaults** resets the layout.
 
 **Manager** -- title "Lead work center", GDPR workflows, retention, and statistics:
 
@@ -751,7 +747,7 @@ As soon as you set such a task to **"Done"**, a **follow-up task** with the same
 
 ### Global Search (Quick Search)
 
-The shared search field is **always visible in the header** on signed-in online pages, on desktop and smartphones. It is shown to roles with access to application search. When **Quick exit** is hidden, search takes up the full row.
+The shared search field is **always visible in the header** on signed-in online pages, on desktop and smartphones. It is shown to roles with access to application search. **Quick exit** remains reachable on the right and immediately after the skip link in keyboard order.
 
 1. Start typing in the search field. After a short delay, results appear as a dropdown.
 2. A maximum of **5 people** and **5 events** are displayed.
@@ -1327,5 +1323,5 @@ Phone, email, date and address patterns are detected heuristically and locally o
 
 <!-- translation-source: docs/user-guide.md -->
 <!-- translation-version: v0.99.11 -->
-<!-- source-hash: b2ae351afb82a8949f851e8ac471133ffcf07340 -->
+<!-- source-hash: 05c50c7b276c996ec0e9effeac8932318fa7c6b5 -->
 <!-- translation-date: 2026-11-20 -->
