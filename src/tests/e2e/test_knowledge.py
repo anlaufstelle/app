@@ -8,6 +8,13 @@ from playwright.sync_api import expect
 pytestmark = pytest.mark.e2e
 
 
+def test_legacy_editorial_bookmark_redirects_with_its_filters(base_url, lead_page):
+    lead_page.goto(f"{base_url}/wissen/redaktion/?status=draft")
+
+    expect(lead_page).to_have_url(f"{base_url}/knowledge/redaktion/?status=draft")
+    expect(lead_page.get_by_label("Status", exact=True)).to_have_value("draft")
+
+
 def test_draft_publication_search_and_archive(base_url, lead_page, assistant_page):
     title = f"Ablauf {uuid4().hex[:8]}"
     lead_page.get_by_test_id("nav-knowledge").click()
@@ -32,7 +39,7 @@ def test_draft_publication_search_and_archive(base_url, lead_page, assistant_pag
     lead_page.get_by_role("link", name="Bearbeiten", exact=True).click()
     body.fill("## Geändert\n\nInternes Stichwort")
     lead_page.get_by_role("button", name="Entwurf speichern").click()
-    assistant_page.goto(f"{base_url}/wissen/")
+    assistant_page.goto(f"{base_url}/knowledge/")
     search = assistant_page.get_by_test_id("global-search-input")
     search.fill("Internes Stichwort")
     search.press("Enter")
@@ -44,9 +51,12 @@ def test_draft_publication_search_and_archive(base_url, lead_page, assistant_pag
 
     lead_page.goto(article_url + "archivieren/")
     lead_page.get_by_role("button", name="Artikel archivieren").click()
-    expect(lead_page).to_have_url(f"{base_url}/wissen/redaktion/")
+    expect(lead_page).to_have_url(f"{base_url}/knowledge/redaktion/")
     editorial = lead_page.get_by_role("table", name="Redaktion")
-    expect(editorial.get_by_role("columnheader")).to_have_text(["Titel", "Kategorie", "Status", "Zuletzt geändert am"])
+    expect(editorial.get_by_role("columnheader")).to_have_text(
+        ["", "ID", "Titel", "Kategorie", "Status", "Zuletzt geändert am"]
+    )
+    expect(editorial.locator("[data-list-bulk-master]")).to_be_visible()
     row = editorial.get_by_role("row").filter(has_text=title)
     expect(row).to_contain_text("Archiviert")
     assert assistant_page.goto(article_url).status == 404

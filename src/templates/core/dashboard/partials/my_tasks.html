@@ -1,0 +1,12 @@
+{% load i18n %}
+<section class="rounded-[10px] border border-subtle bg-surface p-4" aria-labelledby="dashboard-my-tasks-heading">
+    <h2 id="dashboard-my-tasks-heading" class="mb-2 text-base font-bold">{% trans "Meine Aufgaben" %}</h2>
+    <div class="grid gap-2 sm:grid-cols-3">
+        {% for wi in my_tasks %}
+            {% include "components/_workitem_row.html" with compact=True %}
+        {% empty %}
+            <p class="text-[13px] text-ink-muted">{% trans "Keine offenen Aufgaben" %}</p>
+        {% endfor %}
+    </div>
+    <a href="{% url 'core:workitem_inbox' %}?assigned_to=me" class="mt-2 inline-flex min-h-[44px] items-center text-[13px] font-semibold text-accent hover:underline focus-visible:outline focus-visible:outline-offset-2">{% trans "Zur Aufgabenübersicht" %}</a>
+</section>

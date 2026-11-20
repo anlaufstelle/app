@@ -49,6 +49,19 @@ def test_only_current_published_revision_is_listed_and_searchable(facility, lead
     ]
 
 
+def test_article_creator_survives_replacing_the_first_draft(facility, lead_user, admin_user):
+    article = save_article(facility, lead_user, _values())
+    first_draft = article.draft_revision_id
+    article = save_article(
+        facility, admin_user, _values(), article=article, expected_revision=first_draft, publish=True
+    )
+    article.refresh_from_db()
+
+    assert article.created_by_id == lead_user.pk
+    assert article.published_revision.created_by_id == admin_user.pk
+    assert not article.revisions.filter(pk=first_draft).exists()
+
+
 def test_stale_edit_and_archive_preserve_latest_revision(facility, lead_user):
     article = save_article(facility, lead_user, _values(), publish=True)
     first = article.latest_revision.pk
