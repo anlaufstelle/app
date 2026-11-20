@@ -220,8 +220,11 @@ class FacilityBaseline:
 
 
 def _catalog_objects(facility: Facility):
+    from core.services.knowledge_schema import FIELD_TYPES
+
     document_types = DocumentType.objects.for_facility(facility).exclude(entity_type=DocumentType.EntityType.KNOWLEDGE)
     field_templates = FieldTemplate.objects.for_facility(facility).exclude(
+        slug__in=FIELD_TYPES,
         document_type_fields__document_type__entity_type=DocumentType.EntityType.KNOWLEDGE,
     )
     return document_types, field_templates

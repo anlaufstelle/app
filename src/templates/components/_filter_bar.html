@@ -11,6 +11,7 @@ Context: ``active_filter_count``, ``clear_filters_url``. Callers supply the tran
 <form {% block filter_attributes %}{% endblock %} class="list-toolbar no-print" data-list-toolbar>
     {% block filter_search %}{% endblock %}
     {% block filter_segment %}{% endblock %}
+    {% block filter_disclosure %}
     <details data-filter-panel="" {% if field_filter_context %}id="{{ filter_entity }}-field-filters" data-filter-panel-state{% endif %} class="relative md:static">
         <summary data-filter-panel-toggle="" id="{{ filter_entity }}-filter-panel-toggle" class="btn-secondary cursor-pointer list-none min-h-[44px] md:min-h-9 inline-flex items-center gap-1.5 px-3.5 text-[13px]">
             <svg aria-hidden="true" class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" viewBox="0 0 24 24"><path d="M3 5h18M6 12h12M10 19h4"/></svg>
@@ -26,7 +27,8 @@ Context: ``active_filter_count``, ``clear_filters_url``. Callers supply the tran
             </div>
         </div>
     </details>
+    {% endblock %}
     {% include "components/_list_sort_select.html" %}
     <span class="flex-1" aria-hidden="true"></span>
-    {% include "components/_saved_list_filters.html" %}
+    {% block filter_actions %}{% include "components/_saved_list_filters.html" %}{% endblock %}
 </form>
