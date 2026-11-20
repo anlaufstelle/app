@@ -13,6 +13,7 @@ unveraendert.{% endcomment %}
             <thead>
                 <tr>
                     <th scope="col">{% trans "Zeitstempel" %}</th>
+                    <th scope="col">ID</th>
                     <th scope="col">{% trans "Benutzer" %}</th>
                     <th scope="col">{% trans "Aktion" %}</th>
                     {% if show_facility_col %}
@@ -34,6 +35,7 @@ unveraendert.{% endcomment %}
                            class="text-[13px] font-mono text-accent hover:underline"
                            data-testid="audit-detail-link">{{ entry.timestamp|date:"DATETIME_FORMAT" }}</a>
                     </td>
+                    <td data-label="ID">{% include "components/_list_id.html" with pk=entry.pk only %}</td>
                     <td data-label="{% trans 'Benutzer' %}" class="whitespace-nowrap">
                         {% if entry.user %}{{ entry.user }}{% else %}<span class="text-ink-muted">–</span>{% endif %}
                     </td>
@@ -78,6 +80,7 @@ unveraendert.{% endcomment %}
                 {% endif %}
                 · {{ entry.target_type|default:"–" }}
             </div>
+            <div class="text-xs text-ink-muted">ID: {% include "components/_list_id.html" with pk=entry.pk only %}</div>
         </a>
         {% endfor %}
     </div>

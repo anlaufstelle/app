@@ -367,9 +367,10 @@ EXPECTATIONS = (
         post=ALL_AUTH,
         idor_exempt="The authenticated account and its scope determine the dashboard layout.",
     ),
-    E("core:account_profile", "auth-flow", get=ALL_AUTH),
+    E("core:account_profile", "auth-flow", get=ALL_AUTH, post=ALL_AUTH),
     # ---- facility-read (Assistenz aufwärts; super_admin AUSGESCHLOSSEN) -
     E("core:zeitstrom", "facility-read", get=ASSISTANT_PLUS),
+    E("core:activity_list", "facility-read", get=ASSISTANT_PLUS),
     # Refs #1124: /uebergabe/ ist ein permanenter Redirect auf
     # /?view=uebergabe (RedirectView, keine eigene AuthZ). 301 für alle
     # Akteure inkl. anonym — der Übergabe-Inhalt selbst ist über

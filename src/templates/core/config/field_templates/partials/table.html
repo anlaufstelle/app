@@ -15,6 +15,7 @@
                 <th scope="col" class="px-4 py-0.5" aria-sort="{{ list_ordering.columns.3.aria_sort }}">{% include "components/_list_sort_link.html" with column=list_ordering.columns.3 %}</th>
                 <th scope="col" class="px-4 py-0.5 hidden md:table-cell">{% include "components/_list_sort_link.html" with column=list_ordering.columns.4 %}</th>
                 <th scope="col" class="px-4 py-0.5" aria-sort="{{ list_ordering.columns.5.aria_sort }}">{% include "components/_list_sort_link.html" with column=list_ordering.columns.5 %}</th>
+                <th scope="col" class="px-4 py-0.5">ID</th>
                 <th scope="col" class="px-4 py-0.5 text-right">{% trans "Aktionen" %}</th>
             </tr>
         </thead>
@@ -46,6 +47,7 @@
                     {% include "components/_badge.html" with text=_("Inaktiv") color="gray" %}
                     {% endif %}
                 </td>
+                <td data-label="ID">{% include "components/_list_id.html" with pk=ft.pk only %}</td>
                 <td class="px-4 py-3 text-right whitespace-nowrap">
                     {% include "core/config/field_templates/partials/_copy_link.html" with source=ft only %}
                     <form method="post" action="{% url 'core:config_fieldtemplate_toggle' ft.pk %}" class="inline">

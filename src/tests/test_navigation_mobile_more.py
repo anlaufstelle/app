@@ -105,6 +105,7 @@ class TestMoreMenuPerRole:
         assert entries == [
             "/start/",
             "/events/",
+            "/activities/",
             "/attachments/",
             "/wissen/",
             ZEITSTROM_HILFE,
@@ -119,6 +120,7 @@ class TestMoreMenuPerRole:
         assert entries == [
             "/start/",
             "/events/",
+            "/activities/",
             "/cases/",
             "/attachments/",
             "/wissen/",
@@ -142,6 +144,7 @@ class TestMoreMenuPerRole:
         assert entries == [
             "/start/",
             "/events/",
+            "/activities/",
             "/cases/",
             "/attachments/",
             "/wissen/",
@@ -158,6 +161,7 @@ class TestMoreMenuPerRole:
         assert entries == [
             "/start/",
             "/events/",
+            "/activities/",
             "/cases/",
             "/attachments/",
             "/wissen/",
@@ -178,6 +182,7 @@ class TestMoreMenuPerRole:
         assert entries == [
             "/start/",
             "/events/",
+            "/activities/",
             "/cases/",
             "/attachments/",
             "/wissen/",

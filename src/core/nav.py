@@ -327,6 +327,16 @@ ZEITSTROM = NavItem(
     gates=("is_assistant_or_above",),
     icon="zeitstrom",
 )
+ACTIVITIES = NavItem(
+    key="activities",
+    label=_("Aktivitäten"),
+    url_name="core:activity_list",
+    gates=("is_assistant_or_above",),
+    family=frozenset({"activity_list"}),
+    testid="nav-activities",
+    mobile_testid="mobile-nav-activities",
+    icon="activities",
+)
 # Shared contacts entry for the sidebar, mobile menu and local Zeitstrom link.
 CONTACTS = NavItem(
     key="contacts",
@@ -704,6 +714,7 @@ SIDEBAR: tuple[NavItem, ...] = (
     ARBEITSZENTRALE,
     ZEITSTROM,
     CONTACTS,
+    ACTIVITIES,
     AUFGABEN,
     PERSONEN,
     FAELLE,
@@ -749,6 +760,7 @@ MOBILE_MORE: tuple[NavItem, ...] = (
     STARTSEITE,
     ARBEITSZENTRALE,
     CONTACTS,
+    ACTIVITIES,
     FAELLE,
     DATEIEN,
     WISSEN,
@@ -967,6 +979,7 @@ BACKLINK_EXEMPT: frozenset[str] = frozenset(
 # ``_authz_expectations.py``), die Liste braucht darum keine Rollenlogik — nur
 # der Guard muss sie einfrieren.
 VIEW_PROVIDED_BACKLINK: dict[str, str] = {
+    "activity_list": "The activity list returns to the Zeitstrom activities filter.",
     "dashboard_layout": "The editor returns to the dashboard for the signed-in role.",
     "list_columns": "The view resolves the list kind and preserves the validated return query.",
     "saved_filter_manage": "The view resolves the list kind and preserves the normalized filter query.",

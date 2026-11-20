@@ -2,7 +2,7 @@
 msgid ""
 msgstr ""
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-19 20:45+0100\n"
+"POT-Creation-Date: 2026-11-20 19:24+0100\n"
 "Language: en\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
@@ -2250,9 +2250,29 @@ msgstr "inactive"
 msgid "Vollständiger Name"
 msgstr "Full name"
 
-#: src/core/models/settings.py:48
-msgid "Standard-Dokumentationstyp"
-msgstr "Default document type"
+#: src/core/models/settings.py:73
+msgid "Standard-Dokumentationstyp für Kontakte und Ereignisse"
+msgstr "Default document type for contacts and events"
+
+#: src/core/models/settings.py:82
+msgid "Standard-Dokumentationstyp für Personen"
+msgstr "Default document type for people"
+
+#: src/core/models/settings.py:91
+msgid "Standard-Dokumentationstyp für Fälle"
+msgstr "Default document type for cases"
+
+#: src/core/models/settings.py:100
+msgid "Standard-Dokumentationstyp für Episoden"
+msgstr "Default document type for episodes"
+
+#: src/core/models/settings.py:109
+msgid "Standard-Dokumentationstyp für Aufgaben"
+msgstr "Default document type for tasks"
+
+#: src/core/models/settings.py:418
+msgid "Wählen Sie einen Dokumentationstyp aus dieser Einrichtung."
+msgstr "Select a document type from this facility."
 
 #: src/core/models/settings.py:57
 msgid "Session-Timeout (Minuten)"
@@ -10884,7 +10904,7 @@ msgid "Einstellungen öffnen"
 msgstr "Open settings"
 
 msgid "Kein Standard-Dokumentationstyp"
-msgstr "No default documentation type"
+msgstr "No default document type"
 
 msgid "Sicherheit"
 msgstr "Security"
@@ -12700,6 +12720,15 @@ msgstr "Shows contacts and persons by contact stage, document type and age group
 #: src/core/reporting/backends/general_key_figures.py:19
 msgid "Tabelle"
 msgstr "Table"
+
+#: src/core/services/knowledge_markdown.py:13
+#, python-format
+msgid "Tabelle %(number)d"
+msgstr "Table %(number)d"
+
+#: src/templates/core/knowledge/_editorial_filters.html:23
+msgid "Alle Kategorien"
+msgstr "All categories"
 
 #: src/core/reporting/backends/quantity_sum.py:35
 msgid "Stückzahl"
@@ -14787,10 +14816,6 @@ msgid_plural "%(n)s Aufgaben verweisen auf diesen Typ — ein Löschen ist daher
 msgstr[0] "%(n)s task references this type — deletion is therefore not possible."
 msgstr[1] "%(n)s tasks reference this type — deletion is therefore not possible."
 
-#: src/templates/core/config/document_types/form.html:60
-msgid "Legt fest, wofür der Typ gilt: Ereignis, Person, Fall, Episode oder Aufgabe. Nach dem Anlegen nicht änderbar."
-msgstr "Specifies what the type applies to: event, person, case, episode or task. Cannot be changed after creation."
-
 #: src/templates/core/config/document_types/form.html:61
 msgid "Ereignis-Typen dokumentieren Kontakte im Zeitstrom; nur sie nutzen Systemtyp, Berichtsschlüssel, Mindest-Kontaktstufe, Aufbewahrungsfrist und Strichliste. Person-Typen ergänzen die Personenakte um eigene Felder, Fall-Typen den Fall, Episoden-Typen die Episode und Aufgaben-Typen die Aufgabe."
 msgstr "Event types document contacts in the timeline; only they use system type, report key, minimum contact stage, retention period and tally. Person types add custom fields to the person file, case types to the case, episode types to the episode and task types to the task."
@@ -16146,8 +16171,11 @@ msgstr "Without a visible matching contact"
 msgid "„Ereignisse“ steht direkt unter „Zeitstrom“ in der Seitenleiste, mobil unter „Mehr → Ereignisse“. Die Kontaktzahl in der Kennzahlenzeile übernimmt Tag, Dokumentationstyp und Schicht und öffnet die Liste ohne Strichlisten-Einträge."
 msgstr "\"Events\" is directly below \"Timeline\" in the sidebar, or \"More → Events\" on mobile. The contact figure in the key figures row carries over day, document type and shift and opens the list without tally entries."
 
-msgid "Suche öffnen"
-msgstr "Open search"
+msgid "Knopf ‚Verlassen‘ anzeigen"
+msgstr "Show the ‘Leave’ button"
+
+msgid "Die Tastenkürzel zum schnellen Verlassen bleiben verfügbar."
+msgstr "The quick exit keyboard shortcuts still work."
 
 msgid "Kalender öffnen"
 msgstr "Open calendar"
@@ -16475,6 +16503,86 @@ msgstr "Personal note retention (days)"
 
 msgid "Nach wie vielen Tagen ohne Änderung private Notizen endgültig gelöscht werden."
 msgstr "Number of days without a change before personal notes are permanently deleted."
+
+msgid "Aktivitäten durchsuchen"
+msgstr "Search activities"
+
+msgid "Zur Aktivitätenliste"
+msgstr "Open activity list"
+
+msgid "Objekttyp"
+msgstr "Object type"
+
+msgid "Alle Objekttypen"
+msgstr "All object types"
+
+msgid "Das Bis-Datum liegt vor dem Von-Datum."
+msgstr "The end date is before the start date."
+
+msgid "Keine passenden Aktivitäten gefunden."
+msgstr "No matching activities found."
+
+msgid "Es gibt noch keine Aktivitäten."
+msgstr "There are no activities yet."
+
+#, python-format
+msgid "%(count)s Aktivität gefunden."
+msgid_plural "%(count)s Aktivitäten gefunden."
+msgstr[0] "%(count)s activity found."
+msgstr[1] "%(count)s activities found."
+
+msgid "Artikel verwenden die Sensibilitätsstufe Normal."
+msgstr "Articles use the normal sensitivity level."
+
+msgid "Artikeltypen müssen aktiv sein."
+msgstr "Article types must be active."
+
+msgid "Für Artikel können Sie normale, unverschlüsselte Felder ohne Dateiupload zuordnen."
+msgstr "Assign unencrypted fields with normal sensitivity and no file uploads to articles."
+
+msgid "Wählen Sie einen gültigen Dokumentationstyp für diesen Artikel."
+msgstr "Select a valid document type for this article."
+
+msgid "Diese Feldvorlage enthält gespeicherte Artikelwerte."
+msgstr "This field template holds saved article values."
+
+msgid "Beim Wechsel gehen die Eingaben in diesen Feldern verloren."
+msgstr "Changing type will discard your entries in these fields."
+
+msgid "Typ beibehalten"
+msgstr "Keep type"
+
+msgid "Typ wechseln"
+msgstr "Change type"
+
+msgid "Zusatzfelder laden"
+msgstr "Load additional fields"
+
+msgid "Feld zuordnen"
+msgstr "Assign field"
+
+msgid "Legt den Träger des Typs fest. Nach dem Anlegen bleibt diese Wahl fest."
+msgstr "Sets the record type. You cannot change it after creation."
+
+#: src/core/services/list_bulk_actions.py:70
+msgid "Ausgewählte Artikel archivieren"
+msgstr "Archive selected articles"
+
+#: src/core/services/list_bulk_actions.py:71
+msgid "Ausgewählte Artikel reaktivieren"
+msgstr "Reactivate selected articles"
+
+#: src/core/services/list_bulk_actions.py:176
+msgid "Der Artikel verschwindet aus der Wissensübersicht und bleibt in der Redaktion erhalten."
+msgstr "The article disappears from the knowledge overview and remains available to editors."
+
+#: src/core/services/list_bulk_actions.py:178
+msgid "Die veröffentlichte Fassung wird wieder für das Team sichtbar."
+msgstr "The published version becomes visible to the team again."
+
+#: src/core/services/list_bulk_actions.py:179
+msgid "Der Artikel steht wieder als Entwurf in der Redaktion bereit."
+msgstr "The article becomes available to editors again as a draft."
 
 #: src/templates/core/zeitstrom/partials/kpi_slot.html:48
 msgid "davon überfällig"
