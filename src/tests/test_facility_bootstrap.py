@@ -103,6 +103,18 @@ class TestEnsureDefaultPackage:
 
 @pytest.mark.django_db
 class TestForeignCatalogSlugs:
+    def test_knowledge_schema_is_independent_of_the_facility_catalog(self, facility):
+        from core.packages.catalog import parse_catalog_package
+        from core.services.facility_bootstrap import foreign_catalog_slugs, has_catalog_objects
+        from core.services.knowledge_schema import ensure_knowledge_schema
+
+        knowledge_type = ensure_knowledge_schema(facility)
+        assert not has_catalog_objects(facility)
+        assert foreign_catalog_slugs(facility, parse_catalog_package("default")) == set()
+
+        assert ensure_catalog_package(facility, "default") is not None
+        assert DocumentType.objects.filter(pk=knowledge_type.pk).exists()
+
     def test_reports_inactive_document_types_and_field_templates_outside_package(self, facility):
         from core.packages.catalog import parse_catalog_package
         from core.services.facility_bootstrap import foreign_catalog_slugs

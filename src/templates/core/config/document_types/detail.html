@@ -21,10 +21,12 @@
             {% back_link %}
             <h1 class="text-[22px] font-bold text-ink mt-1">{{ doc_type.name }}</h1>
         </div>
+        {% if not knowledge_templates %}
         <div class="flex items-center gap-2">
             <a href="{% url 'core:config_doctype_update' doc_type.pk %}" class="px-3.5 py-2 btn-secondary text-[13px]" data-testid="doctype-edit-link">{% trans "Bearbeiten" %}</a>
             <a href="{% url 'core:config_doctype_delete' doc_type.pk %}" class="px-3.5 py-2 text-[13px] font-medium rounded-md border border-red-200 text-red-700 hover:bg-red-50" data-testid="doctype-delete-link">{% trans "Löschen" %}</a>
         </div>
+        {% endif %}
     </div>
 
     {# Stammdaten #}
@@ -111,6 +113,8 @@
                 <dt class="text-ink-muted">{% trans "Episoden" %}</dt>
                 {% elif doc_type.entity_type == "workitem" %}
                 <dt class="text-ink-muted">{% trans "Aufgaben" %}</dt>
+                {% elif knowledge_templates %}
+                <dt class="text-ink-muted">{% trans "Wissensartikel" %}</dt>
                 {% else %}
                 <dt class="text-ink-muted">{% trans "Ereignisse" %}</dt>
                 {% endif %}
@@ -126,6 +130,17 @@
         {% endif %}
     </div>
 
+    {% if knowledge_templates %}
+    <div class="card p-5">
+        <h2 class="text-[13px] font-bold uppercase tracking-wider text-ink-muted mb-3">{% trans "Felder dieses Typs" %}</h2>
+        <p class="text-[13px] text-ink-muted mb-3">{% trans "Die Kernfelder der Wissensdatenbank sind geschützt." %}</p>
+        <ul class="space-y-2 text-[13px]">
+            {% for template in knowledge_templates %}
+            <li><a class="text-accent underline" href="{% url 'core:config_fieldtemplate_update' template.pk %}">{{ template.name }}</a></li>
+            {% endfor %}
+        </ul>
+    </div>
+    {% else %}
     {# Interaktives Feld-Board (P6): Feld-Zuordnung + FieldGroup-Verwaltung #}
     <div class="mb-2">
         <h2 class="text-[13px] font-bold uppercase tracking-wider text-ink-muted mb-3">{% trans "Felder dieses Typs" %}</h2>
@@ -193,5 +208,6 @@
             {% endif %}
         </div>
     </div>
+    {% endif %}
 </div>
 {% endblock %}

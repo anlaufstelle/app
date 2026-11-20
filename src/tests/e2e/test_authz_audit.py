@@ -117,16 +117,16 @@ def medium_seed(request, base_url):
     if result.returncode != 0:
         raise RuntimeError(f"seed --scale medium fehlgeschlagen:\n{result.stdout}\n{result.stderr}")
 
-    # Owner attachments for facilities whose catalog has no ``anhang`` template
-    # (second facility): the cross-facility download probes need real objects.
+    # Supply real objects for the cross-facility probes through the application services.
     owner_files = run_child(
         [
             python,
             "src/manage.py",
             "shell",
             "-c",
-            "from tests.e2e._authz_audit_owner_files import ensure_owner_attachments, ensure_saved_filters; "
-            "ensure_owner_attachments(); ensure_saved_filters()",
+            "from tests.e2e._authz_audit_owner_files import (ensure_owner_attachments, ensure_saved_filters, "
+            "ensure_knowledge_articles); ensure_owner_attachments(); ensure_saved_filters(); "
+            "ensure_knowledge_articles()",
         ],
         cwd=helpers.REPO_ROOT,
         env=env,
@@ -134,7 +134,7 @@ def medium_seed(request, base_url):
         timeout=BULK_TIMEOUT_SECONDS,
     )
     if owner_files.returncode != 0:
-        raise RuntimeError(f"owner attachments failed:\n{owner_files.stdout}\n{owner_files.stderr}")
+        raise RuntimeError(f"AuthZ audit sample setup failed:\n{owner_files.stdout}\n{owner_files.stderr}")
 
 
 @pytest.fixture(scope="module")

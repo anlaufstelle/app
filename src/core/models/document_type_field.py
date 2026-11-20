@@ -88,6 +88,9 @@ class DocumentTypeField(models.Model):
             )
             if field is None:
                 raise ValidationError({"field_template": _("Die Feldvorlage gehört zu einer anderen Einrichtung.")})
+            from core.services.knowledge_schema import validate_knowledge_assignment
+
+            validate_knowledge_assignment(self.document_type, field)
             # Independent instances use fresh protection; admin inlines use the validated parent target.
             level = self.document_type.sensitivity
             if current_type.sensitivity == DocumentType.Sensitivity.HIGH:
@@ -118,6 +121,7 @@ class DocumentTypeField(models.Model):
             kwargs["update_fields"] = frozenset(kwargs["update_fields"])
         with configuration_write(self.document_type.facility_id):
             from core.services.compliance.sensitivity import validate_explicit_high_field
+            from core.services.knowledge_schema import validate_knowledge_assignment
 
             previous = type(self).objects.filter(pk=self.pk).first()
             type_id, field_id = self.document_type_id, self.field_template_id
@@ -140,6 +144,7 @@ class DocumentTypeField(models.Model):
             )
             if field is None:
                 raise ValidationError(_("Die Feldvorlage gehört zu einer anderen Einrichtung."))
+            validate_knowledge_assignment(current_type, field, previous)
             validate_explicit_high_field(current_type.sensitivity, field.sensitivity, field.name)
             super().save(*args, **kwargs)
             if previous is None or (previous.document_type_id, previous.field_template_id) != (

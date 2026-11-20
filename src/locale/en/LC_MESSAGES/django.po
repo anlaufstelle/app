@@ -12282,9 +12282,6 @@ msgstr "If two-factor authentication is mandatory for the account, the person se
 msgid "Setze den zweiten Faktor nur zurück, wenn du sicher bist, dass die Anfrage von der Person selbst stammt."
 msgstr "Only reset the second factor if you are sure the request comes from the person themselves."
 
-msgid "In der Strichliste erscheinen nur aktive Ereignistypen ohne Mindest-Kontaktstufe. Die Strichliste erfasst Zahlen, Einfachauswahl mit aktiven Optionen und Ja/Nein als Pflichtfelder ohne Bedingung. Der Typ und alle Pflichtfelder müssen für die jeweilige Rolle sichtbar sein."
-msgstr "The tally offers active event types without a minimum contact stage. It captures required numbers, single choices with active options, and yes/no answers without conditions. The type and all required fields must be visible to the user's role."
-
 #: src/core/views/help.py:110
 msgid "Vier-Augen-Prinzip bei Löschungen"
 msgstr "Four-eyes principle for deletions"
@@ -16169,6 +16166,250 @@ msgstr "Show field values as badges in lists"
 
 msgid "Gilt für eingeblendete Feldspalten in den Listen für Personen, Kontakte und Fälle."
 msgstr "Applies to visible field columns in People, Contacts and Cases."
+
+#: src/core/models/document_type.py:49
+#: src/templates/core/config/document_types/detail.html:117
+msgid "Wissensartikel"
+msgstr "Knowledge article"
+
+#: src/core/nav.py:550 src/templates/core/knowledge/index.html:4
+#: src/templates/core/knowledge/index.html:15
+msgid "Wissen"
+msgstr "Knowledge"
+
+#: src/core/packages/catalog.py:28 src/core/services/knowledge_schema.py:22
+msgid "Artikeltitel"
+msgstr "Article title"
+
+#: src/core/packages/catalog.py:29 src/core/services/knowledge_schema.py:23
+msgid "Artikelkategorie"
+msgstr "Article category"
+
+#: src/core/packages/catalog.py:30 src/core/services/knowledge_schema.py:24
+msgid "Artikelinhalt"
+msgstr "Article content"
+
+#: src/core/services/knowledge.py:66 src/core/services/knowledge.py:76
+msgid "Der Artikel wurde inzwischen geändert. Öffnen Sie den aktuellen Stand erneut."
+msgstr "The article has changed. Open the current version again."
+
+#: src/core/services/knowledge.py:86
+msgid "Die Artikelfelder haben sich geändert. Prüfen Sie Ihre Eingaben."
+msgstr "The article fields have changed. Check your input."
+
+#: src/core/services/knowledge_schema.py:27
+msgid "Abläufe"
+msgstr "Procedures"
+
+#: src/core/services/knowledge_schema.py:28
+msgid "Checklisten"
+msgstr "Checklists"
+
+#: src/core/services/knowledge_schema.py:29
+msgid "Notfallkontakte"
+msgstr "Emergency contacts"
+
+#: src/core/services/knowledge_schema.py:30
+msgid "Hilfsangebote"
+msgstr "Support services"
+
+#: src/core/services/knowledge_schema.py:31
+msgid "Internes"
+msgstr "Internal"
+
+#: src/core/services/knowledge_schema.py:33
+#: src/templates/core/config/document_types/detail.html:136
+msgid "Die Kernfelder der Wissensdatenbank sind geschützt."
+msgstr "The knowledge base's core fields are protected."
+
+#: src/core/services/knowledge_schema.py:69
+msgid "Ungültige Artikelkategorien."
+msgstr "Invalid article categories."
+
+#: src/core/services/knowledge_schema.py:77
+msgid "Artikelkategorien können umbenannt oder deaktiviert werden. Mindestens eine Kategorie bleibt aktiv."
+msgstr "Article categories can be renamed or disabled. At least one category must stay active."
+
+#: src/core/services/knowledge_schema.py:140
+msgid "Eine vorhandene Feldvorlage verwendet eine Kennung der Wissensdatenbank."
+msgstr "An existing field template already uses a knowledge base identifier."
+
+#: src/core/views/knowledge.py:71
+msgid "Ohne Kategorie"
+msgstr "Uncategorised"
+
+#: src/core/views/knowledge.py:166
+msgid "Artikel veröffentlicht."
+msgstr "Article published."
+
+#: src/core/views/knowledge.py:168
+msgid "Entwurf gespeichert."
+msgstr "Draft saved."
+
+#: src/core/views/knowledge.py:225
+msgid "Artikel archiviert."
+msgstr "Article archived."
+
+#: src/templates/core/knowledge/_article_body.html:5
+msgid "Inhaltsverzeichnis"
+msgstr "Table of contents"
+
+#: src/templates/core/knowledge/_results.html:25
+msgid "Keine passenden Artikel gefunden."
+msgstr "No matching articles found."
+
+#: src/templates/core/knowledge/_results.html:28
+msgid "Hier erscheinen die veröffentlichten Artikel Ihrer Einrichtung."
+msgstr "Published articles for your organisation appear here."
+
+#: src/templates/core/knowledge/_search_status.html:3
+#, python-format
+msgid "%(count)s Artikel gefunden."
+msgid_plural "%(count)s Artikel gefunden."
+msgstr[0] "%(count)s article found."
+msgstr[1] "%(count)s articles found."
+
+#: src/templates/core/knowledge/archive.html:4
+#: src/templates/core/knowledge/archive.html:9
+#: src/templates/core/knowledge/archive.html:24
+#: src/templates/core/knowledge/edit.html:57
+msgid "Artikel archivieren"
+msgstr "Archive article"
+
+#: src/templates/core/knowledge/archive.html:11
+msgid "Der Artikel wurde inzwischen geändert. Prüfen Sie den aktuellen Stand vor dem Archivieren."
+msgstr "The article has changed. Review the current version before archiving it."
+
+#: src/templates/core/knowledge/archive.html:14
+msgid "Der Artikel ist bereits archiviert."
+msgstr "The article is already archived."
+
+#: src/templates/core/knowledge/archive.html:15
+#: src/templates/core/knowledge/edit.html:51
+msgid "Zur Redaktion"
+msgstr "Back to editorial"
+
+#: src/templates/core/knowledge/archive.html:18
+#, python-format
+msgid "„%(title)s“ verschwindet aus der Wissensübersicht und bleibt für die Redaktion erhalten."
+msgstr "“%(title)s” will disappear from the knowledge overview and remain available to editors."
+
+#: src/templates/core/knowledge/edit.html:4
+#: src/templates/core/knowledge/edit.html:11
+msgid "Artikel bearbeiten"
+msgstr "Edit article"
+
+#: src/templates/core/knowledge/edit.html:4
+#: src/templates/core/knowledge/edit.html:11
+#: src/templates/core/knowledge/editorial.html:11
+#: src/templates/core/knowledge/index.html:19
+msgid "Artikel anlegen"
+msgstr "Create article"
+
+#: src/templates/core/knowledge/edit.html:17
+msgid "Veröffentlichte Fassung"
+msgstr "Published version"
+
+#: src/templates/core/knowledge/edit.html:19
+#: src/templates/core/knowledge/history.html:4
+#: src/templates/core/knowledge/history.html:9
+msgid "Versionshistorie"
+msgstr "Version history"
+
+#: src/templates/core/knowledge/edit.html:26
+msgid "Dieser Artikel wurde inzwischen archiviert. Ihre Eingabe steht weiterhin im Formular."
+msgstr "This article has been archived. Your input is still in the form."
+
+#: src/templates/core/knowledge/edit.html:28
+msgid "Der Artikel wurde inzwischen geändert. Ihre Eingabe steht weiterhin im Formular. Öffnen Sie den aktuellen Stand in einem neuen Tab und übertragen Sie Ihre Änderungen."
+msgstr "The article has changed. Your input is still in the form. Open the current version in a new tab and copy your changes."
+
+#: src/templates/core/knowledge/edit.html:29
+msgid "Aktuellen Stand in neuem Tab öffnen"
+msgstr "Open the current version in a new tab"
+
+#: src/templates/core/knowledge/edit.html:45
+msgid "Entwurf speichern"
+msgstr "Save draft"
+
+#: src/templates/core/knowledge/edit.html:46
+msgid "Veröffentlichen"
+msgstr "Publish"
+
+#: src/templates/core/knowledge/editorial.html:4
+#: src/templates/core/knowledge/editorial.html:10
+#: src/templates/core/knowledge/index.html:18
+msgid "Redaktion"
+msgstr "Editorial"
+
+#: src/templates/core/knowledge/editorial.html:20
+msgid "Archiviert"
+msgstr "Archived"
+
+#: src/templates/core/knowledge/editorial.html:21
+msgid "Entwurf zur veröffentlichten Fassung"
+msgstr "Draft update"
+
+#: src/templates/core/knowledge/editorial.html:22
+#: src/templates/core/knowledge/history.html:28
+msgid "Entwurf"
+msgstr "Draft"
+
+#: src/templates/core/knowledge/editorial.html:23
+msgid "Veröffentlicht"
+msgstr "Published"
+
+#: src/templates/core/knowledge/editorial.html:29
+msgid "Es gibt noch keine Artikel."
+msgstr "There are no articles yet."
+
+#: src/templates/core/knowledge/history.html:12
+msgid "Veröffentlichte Fassungen"
+msgstr "Published versions"
+
+#: src/templates/core/knowledge/history.html:24
+msgid "Dieser Artikel wurde noch nicht veröffentlicht."
+msgstr "This article has yet to be published."
+
+#: src/templates/core/knowledge/index.html:8
+msgid "Wissen durchsuchen"
+msgstr "Search knowledge"
+
+#: src/templates/core/knowledge/index.html:24
+#: src/templates/partials/_search_field_control.html:43
+msgid "Suche zurücksetzen"
+msgstr "Clear search"
+
+#: src/core/views/knowledge.py:280
+msgid "Artikel reaktiviert."
+msgstr "Article reactivated."
+
+#: src/templates/core/knowledge/_editorial_table.html:31
+#: src/templates/core/knowledge/reactivate.html:21
+msgid "Reaktivieren"
+msgstr "Reactivate"
+
+#: src/templates/core/knowledge/reactivate.html:4
+#: src/templates/core/knowledge/reactivate.html:8
+msgid "Artikel reaktivieren"
+msgstr "Reactivate article"
+
+#: src/templates/core/knowledge/reactivate.html:12
+#, python-format
+msgid "„%(title)s“ wird wieder in der Wissensübersicht für das Team sichtbar."
+msgstr "“%(title)s” will appear in the team's knowledge overview again."
+
+#: src/templates/core/knowledge/reactivate.html:14
+#, python-format
+msgid "„%(title)s“ steht wieder als Entwurf in der Redaktion bereit."
+msgstr "“%(title)s” will be available as a draft in the editorial view again."
+
+#: src/templates/core/knowledge/reactivate.html:24
+msgid "Der Artikel ist bereits aktiv."
+msgstr "The article is already active."
+
+msgid "In der Strichliste erscheinen nur aktive Ereignistypen ohne Mindest-Kontaktstufe. Die Strichliste erfasst Zahlen, Einfachauswahl mit aktiven Optionen und Ja/Nein als Pflichtfelder ohne Bedingung. Der Typ und alle Pflichtfelder müssen für die jeweilige Rolle sichtbar sein."
+msgstr "The tally offers active event types without a minimum contact stage. It captures required numbers, single choices with active options, and yes/no answers without conditions. The type and all required fields must be visible to the user's role."
 
 #, python-format
 msgid "%(label)s · Kontakt für %(name)s zählen"

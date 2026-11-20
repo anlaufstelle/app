@@ -689,6 +689,10 @@ def prepare_audit_objects(conn, fac_id):
 # (Owner = lead, NORMAL-Sensitivität, kein QUALIFIED-Client) — siehe
 # prepare_audit_objects, das je ein solches Objekt garantiert.
 HARVEST_SQL = {
+    "authz_knowledge_article": (
+        "SELECT id FROM core_knowledgearticle WHERE facility_id = %(fac)s "
+        "AND archived_at IS NULL AND published_revision_id IS NOT NULL ORDER BY id LIMIT 1"
+    ),
     "authz_saved_filter": (
         "SELECT s.id FROM core_savedlistfilter s JOIN core_user u ON u.id = s.owner_id "
         "WHERE s.facility_id = %(fac)s AND s.list_kind = 'events' AND u.role = 'facility_admin' "
@@ -877,6 +881,7 @@ for _parent, _children in _CHAINED_PARENTS.items():
 
 # Audit-Pendants der Unit-Fixture-Namen für IDOR (foreign_X in Facility 2 = X-SQL dort).
 FOREIGN_ALIASES = {
+    "foreign_knowledge_article": "authz_knowledge_article",
     "foreign_saved_filter": "authz_saved_filter",
     "foreign_staff": "staff_user",
     "foreign_client": "client_identified",

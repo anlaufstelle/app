@@ -157,9 +157,14 @@ TEMPLATE_ALLOWLIST.update(
     }
 )
 
-#: Python call sites of ``mark_safe``/``SafeString``, with the reason. Empty:
-#: the application builds markup only via templates and ``format_html``.
-PY_SAFE_ALLOWLIST: dict[tuple[str, str], str] = {}
+#: Python call sites of ``mark_safe``/``SafeString``, with the reason. Apart
+#: from these the application builds markup only via templates and ``format_html``.
+PY_SAFE_ALLOWLIST: dict[tuple[str, str], str] = {
+    ("src/core/services/knowledge_markdown.py", "render_article_markdown"): (
+        "Tokens from the shared CommonMark renderer with HTML and images disabled. Section IDs are "
+        "slugified and written as token attributes (pinned in test_knowledge_markdown.py, Refs #94)."
+    ),
+}
 
 
 @dataclass(frozen=True)

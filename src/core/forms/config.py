@@ -309,6 +309,12 @@ class DocumentTypeForm(ReportKeyFormMixin, TailwindFormMixin, forms.ModelForm):
             "Die Typ-Höchstfrist beginnt am Ereignisdatum. Leer lässt die Stufenfrist gelten."
         )
         self.fields["entity_type"].required = False
+        if self.instance._state.adding:
+            self.fields["entity_type"].choices = [  # type: ignore[attr-defined]
+                (value, label)
+                for value, label in self.fields["entity_type"].choices  # type: ignore[attr-defined]
+                if value != DocumentType.EntityType.KNOWLEDGE
+            ]
         # Kompatibel mit bestehenden Ohne-JS-/API-Posts, die das neue Feld aus
         # #1886 noch nicht senden: Anlage nutzt den Modell-Default, Bearbeitung
         # behaelt die vorhandene Position statt sie still auf 0 zu setzen.

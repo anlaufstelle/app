@@ -12,12 +12,19 @@
         </div>
     </a>
     <div class="flex-1 min-h-0 overflow-y-auto">
-        {# Direct quick actions and personal pins. Refs #2870. #}
+        {# Quick-create disclosure and personal pins. Refs #2870. #}
         {% if user.is_assistant_or_above %}
-        <section class="quick-create-panel" x-data="quickCreate" data-facility-id="{{ current_facility.pk }}" aria-label="{% trans 'Neu erstellen' %}" data-testid="quick-create-desktop">
-            <h2 class="quick-create-heading"><span aria-hidden="true">+</span> {% trans "Neu erstellen" %}</h2>
-            {% include "partials/_quick_create_actions.html" with variant="sidebar" %}
-        </section>
+        <details class="quick-create-panel" x-data="quickCreate" data-facility-id="{{ current_facility.pk }}"
+                 @click.outside="close" @focusout="closeOnFocusOut" @keydown.escape="closeWithFocus" data-testid="quick-create-desktop">
+            <summary class="btn-primary quick-create-trigger" x-ref="trigger" data-testid="sidebar-create-btn">
+                <svg aria-hidden="true" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" d="M12 4v16m8-8H4"/></svg>
+                {% trans "Neu erstellen" %}
+                <svg aria-hidden="true" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/></svg>
+            </summary>
+            <div class="quick-create-dropdown" data-testid="sidebar-create-dropdown">
+                {% include "partials/_quick_create_actions.html" with variant="sidebar" %}
+            </div>
+        </details>
         {% endif %}
         {# Eintraege, Reihenfolge, Gates und Aktiv-Familien: src/core/nav.py (Refs #1813). #}
         <div class="px-2.5 py-2 space-y-px" data-testid="nav-items">
