@@ -39,17 +39,15 @@ PDF_HEADER = (
 LIST_URL_NAME = "core:attachment_list"
 
 
-def _title_hrefs(content: str, filename: str) -> list[str]:
-    """``href``-Werte aller Links, deren Beschriftung den Dateinamen traegt.
-
-    Trennt die TITEL-Links (Dateiname als Text, Desktop-Zeile + Mobil-Karte)
-    von der dedizierten Download-Aktion — die traegt nur ein Icon und keinen
-    Dateinamen.
-    """
+def _owner_id_hrefs(content: str, filename: str) -> list[str]:
+    """Find linked attachment IDs using their accessible file names."""
     return [
         match.group(1)
-        for match in re.finditer(r'<a href="([^"]*)"[^>]*>(.*?)</a>', content, re.DOTALL)
-        if filename in match.group(2)
+        for match in re.finditer(
+            r'<a href="([^"]*)" aria-label="([^"]*)"[^>]*data-testid="attachment-owner-id-link"',
+            content,
+        )
+        if match.group(2).endswith(f" · {filename}")
     ]
 
 
@@ -287,29 +285,22 @@ class TestOwnerGenericOverview:
         assert rows["aus_fall.pdf"]["owner_url"] == reverse("core:case_detail", kwargs={"pk": case.pk})
         assert {row["owner_type"] for row in rows.values()} == {"event", "client", "case"}
 
-    def test_row_title_links_to_the_owner_record(self, client, staff_user, three_owner_attachments):
-        """Der Zeilentitel fuehrt zum Datensatz, nicht ein zweites Mal zum Download.
-
-        Integrations-Review (Refs #1738): Beim Owner-Umbau bekamen Desktop-Zeile
-        und Mobil-Karte ``download_url`` als Titel-Link — die Zeile hatte damit
-        zwei Links auf dieselbe Datei und keinen Weg mehr zum Kontext (Person,
-        Fall, Ereignis). Ein Klick auf den Dateinamen entschluesselte die Datei,
-        statt den Datensatz zu oeffnen.
-        """
+    def test_row_id_links_to_the_owner_record(self, client, staff_user, three_owner_attachments):
+        """Use the attachment ID to open its owner in both rendered layouts."""
         client.force_login(staff_user)
         response = client.get(reverse(LIST_URL_NAME))
         content = response.content.decode()
         rows = {item["original_filename"]: item for item in response.context["attachments"]}
 
         for filename, row in rows.items():
-            hrefs = _title_hrefs(content, filename)
-            assert hrefs, f"Kein Titel-Link fuer {filename} gefunden"
-            assert set(hrefs) == {row["owner_url"]}, f"{filename}: Titel zeigt auf {set(hrefs)}"
+            hrefs = _owner_id_hrefs(content, filename)
+            assert hrefs == [row["owner_url"], row["owner_url"]]
+            assert content.count(f">{row['attachment'].pk}</a>") == 2
             # Der dedizierte Download-Link bleibt bestehen.
             assert row["download_url"] in content
 
-    def test_row_title_without_owner_url_renders_as_plain_text(self):
-        """Fallback: ohne ``owner_url`` bleibt der Titel unverlinkt (kein toter Link)."""
+    def test_row_id_without_owner_url_renders_as_plain_text(self):
+        """Fallback: ohne ``owner_url`` bleibt die ID unverlinkt (kein toter Link)."""
         from django.template.loader import render_to_string
 
         html = render_to_string(
@@ -331,7 +322,7 @@ class TestOwnerGenericOverview:
             },
         )
         assert "ohne_ziel.pdf" in html
-        assert _title_hrefs(html, "ohne_ziel.pdf") == []
+        assert 'data-testid="attachment-owner-id-link"' not in html
 
     def test_download_links_point_to_the_owner_route(self, client, staff_user, three_owner_attachments):
         client.force_login(staff_user)

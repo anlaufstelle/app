@@ -595,6 +595,8 @@ EXPECTATIONS = (
         url_kwargs=(("pk", "case_open.pk"), ("event_pk", "case_event.pk")),
         idor=(("pk", "foreign_case.pk"), ("event_pk", "foreign_case_event.pk")),
     ),
+    # GET without a template is 404; the focused flow test supplies the selection.
+    E("core:quick_template_episode_case", "facility-write", get=STAFF_PLUS, extra_ok=(404,)),
     E(
         "core:episode_create",
         "facility-write",
@@ -904,6 +906,16 @@ EXPECTATIONS = (
         idor=(("pk", "foreign_doc_type.pk"),),
     ),
     E("core:config_fieldtemplate_list", "config", get=ADMIN_ONLY),
+    E("core:config_quick_template_list", "config", get=ADMIN_ONLY),
+    E("core:config_quick_template_create", "config", get=ADMIN_ONLY, post=ADMIN_ONLY),
+    E(
+        "core:config_quick_template_update",
+        "config",
+        get=ADMIN_ONLY,
+        post=ADMIN_ONLY,
+        url_kwargs=(("pk", "authz_quick_template.pk"),),
+        idor=(("pk", "foreign_quick_template.pk"),),
+    ),
     E("core:config_fieldtemplate_create", "config", get=ADMIN_ONLY, post=ADMIN_ONLY),
     E(
         "core:config_fieldtemplate_update",

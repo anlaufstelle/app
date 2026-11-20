@@ -378,7 +378,9 @@ FAELLE = NavItem(
     key="cases",
     label=_("Fälle"),
     url_name="core:case_list",
-    family=frozenset({"case_list", "case_detail", "case_legal_hold", "case_create", "case_update"}),
+    family=frozenset(
+        {"case_list", "case_detail", "case_legal_hold", "case_create", "case_update", "quick_template_episode_case"}
+    ),
     gates=("is_staff_or_above",),
     icon="cases",
 )
@@ -527,6 +529,15 @@ FELDVORLAGEN = NavItem(
     testid="nav-config-fieldtemplates",
     icon="fieldtemplates",
 )
+SCHNELLVORLAGEN = NavItem(
+    key="config-quick-templates",
+    label=_("Schnellvorlagen"),
+    url_name="core:config_quick_template_list",
+    family=frozenset({"config_quick_template_list", "config_quick_template_create", "config_quick_template_update"}),
+    gates=("is_facility_admin",),
+    testid="nav-config-quick-templates",
+    icon="fieldtemplates",
+)
 SYSTEMBEREICH = NavItem(
     key="system",
     label=_("Systembereich"),
@@ -662,6 +673,7 @@ VERWALTUNG = NavSection(
         ZUGAENGE,
         KONFIGURATION,
         FELDVORLAGEN,
+        SCHNELLVORLAGEN,
         DATENIMPORT,
     ),
 )
@@ -957,6 +969,7 @@ BACKLINK_EXEMPT: frozenset[str] = frozenset(
         "user_access_list",
         "config_doctype_list",
         "config_fieldtemplate_list",
+        "config_quick_template_list",
         "import_list",
         # Schritte des Import-Assistenten (R7): Stepper + „Abbrechen", sonst nichts.
         "import_create",

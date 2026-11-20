@@ -8254,10 +8254,6 @@ msgstr "New import"
 msgid "Angelegt"
 msgstr "Created"
 
-#: src/templates/core/import/list.html:40
-msgid "Anzeigen"
-msgstr "View"
-
 #: src/templates/core/import/list.html:45
 msgid "Noch kein Import angelegt."
 msgstr "No imports yet."
@@ -16583,6 +16579,97 @@ msgstr "The published version becomes visible to the team again."
 #: src/core/services/list_bulk_actions.py:179
 msgid "Der Artikel steht wieder als Entwurf in der Redaktion bereit."
 msgstr "The article becomes available to editors again as a draft."
+
+msgid "Art"
+msgstr "Type"
+
+msgid "Beim Speichern entfallen Vorbelegungen, die für diesen Typ nicht mehr zulässig sind."
+msgstr "Saving removes defaults that are no longer allowed for this type."
+
+msgid "Bereich"
+msgstr "Area"
+
+msgid "Die Schnellvorlage wurde gespeichert."
+msgstr "Quick template saved."
+
+msgid "Die neue Vorlage öffnet sich in einem weiteren Tab. Ihre Eingaben bleiben hier erhalten."
+msgstr "The new template opens in another tab. Your entries stay here."
+
+msgid "Diese Schnellvorlage ist nicht mehr verfügbar. Sie können das Formular selbst ausfüllen."
+msgstr "This quick template is no longer available. You can fill in the form directly."
+
+msgid "Eine vorbelegte Angabe ist für diesen Dokumentationstyp nicht verfügbar."
+msgstr "A prefilled value is unavailable for this document type."
+
+#, python-format
+msgid "Episodenvorlage „%(name)s“"
+msgstr "Episode template “%(name)s”"
+
+msgid "Es gibt noch keine Schnellvorlagen."
+msgstr "There are no quick templates yet."
+
+msgid "Fall auswählen"
+msgstr "Choose a case"
+
+msgid "Fall oder Person suchen"
+msgstr "Search for a case or person"
+
+msgid "Für diesen Typ gibt es noch keine Schnellvorlagen."
+msgstr "There are no quick templates for this type yet."
+
+msgid "Keine passenden offenen Fälle gefunden."
+msgstr "No matching open cases found."
+
+msgid "Neue Schnellvorlage"
+msgstr "New quick template"
+
+msgid "Schnellvorlage bearbeiten"
+msgstr "Edit quick template"
+
+msgid "Schnellvorlagen"
+msgstr "Quick templates"
+
+msgid "Schnellvorlagen dieses Typs"
+msgstr "Quick templates for this type"
+
+msgid "Vorbelegte Werte"
+msgstr "Prefilled values"
+
+msgid "Vorbelegungen sind für unverschlüsselte Angaben der Stufe Normal möglich. Dateien sind ausgenommen."
+msgstr "Defaults are available for unencrypted fields with normal sensitivity, excluding files."
+
+msgid "Vorlagen öffnen sich in einem weiteren Tab."
+msgstr "Templates open in another tab."
+
+msgid "— Ohne Vorbelegung —"
+msgstr "— No default —"
+
+msgid "Die ID öffnet den Eintrag und bleibt in jeder Ansicht sichtbar."
+msgstr "The ID opens the record and remains visible in every view."
+
+msgid "Angeheftete Filter"
+msgstr "Pinned filters"
+
+msgid "Anheftung lösen"
+msgstr "Unpin filter"
+
+msgid "Filter anheften"
+msgstr "Pin filter"
+
+msgid "Filter angeheftet."
+msgstr "Filter pinned."
+
+msgid "Anheftung gelöst."
+msgstr "Filter unpinned."
+
+msgid "Nur gültige Filter mit Bedingungen können angeheftet werden."
+msgstr "Only valid filters with conditions can be pinned."
+
+msgid "Dieser Filterlink ist veraltet. Verfügbare Filter können Sie einzeln laden."
+msgstr "This filter link is outdated. Available filters can be loaded individually."
+
+msgid "Redaktion ohne Filter öffnen"
+msgstr "Open the editorial list without filters"
 
 #: src/templates/core/zeitstrom/partials/kpi_slot.html:48
 msgid "davon überfällig"

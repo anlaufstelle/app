@@ -1,2 +1,2 @@
 {% load l10n %}
-<span class="font-mono text-xs text-ink-muted [overflow-wrap:anywhere]">{{ pk|unlocalize }}</span>
+{% if url %}<a href="{{ url }}"{% if label %} aria-label="{{ pk|unlocalize }} · {{ label }}"{% endif %} class="inline-flex min-h-11 max-w-full items-center font-mono text-xs font-semibold text-accent hover:underline focus-visible:outline [overflow-wrap:anywhere]"{% if testid %} data-testid="{{ testid }}"{% endif %}>{{ pk|unlocalize }}</a>{% else %}<span class="font-mono text-xs text-ink-muted [overflow-wrap:anywhere]">{{ pk|unlocalize }}</span>{% endif %}

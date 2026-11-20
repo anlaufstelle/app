@@ -248,7 +248,10 @@ class TestConfigReachableNoConsoleErrors:
         page.goto(f"{base_url}{DOCTYPE_LIST}", wait_until="domcontentloaded")
         # Deterministisch den Seed-Typ „Kontakt" öffnen (Selector-Stability-Guard:
         # kein first-Klick — Seed-Drift/Wegwerf-Typen ändern die Reihenfolge).
-        page.locator('[data-testid="doctype-detail-link"]').filter(has_text="Kontakt").click()
+        row = page.get_by_test_id("doctype-row").filter(
+            has=page.get_by_test_id("doctype-name").filter(has_text=re.compile(r"^Kontakt$"))
+        )
+        row.get_by_test_id("doctype-detail-link").click()
         page.wait_for_url(_DETAIL_RE)
         page.wait_for_load_state("domcontentloaded")
         # Board-Init (defer-Skripte) kurz settlen lassen, damit ein etwaiger

@@ -8328,10 +8328,6 @@ msgstr "Neuer Import"
 msgid "Angelegt"
 msgstr "Angelegt"
 
-#: src/templates/core/import/list.html:40
-msgid "Anzeigen"
-msgstr "Anzeigen"
-
 #: src/templates/core/import/list.html:45
 msgid "Noch kein Import angelegt."
 msgstr "Noch kein Import angelegt."
@@ -16671,6 +16667,97 @@ msgstr "Die veröffentlichte Fassung wird wieder für das Team sichtbar."
 #: src/core/services/list_bulk_actions.py:179
 msgid "Der Artikel steht wieder als Entwurf in der Redaktion bereit."
 msgstr "Der Artikel steht wieder als Entwurf in der Redaktion bereit."
+
+msgid "Art"
+msgstr "Art"
+
+msgid "Beim Speichern entfallen Vorbelegungen, die für diesen Typ nicht mehr zulässig sind."
+msgstr "Beim Speichern entfallen Vorbelegungen, die für diesen Typ nicht mehr zulässig sind."
+
+msgid "Bereich"
+msgstr "Bereich"
+
+msgid "Die Schnellvorlage wurde gespeichert."
+msgstr "Die Schnellvorlage wurde gespeichert."
+
+msgid "Die neue Vorlage öffnet sich in einem weiteren Tab. Ihre Eingaben bleiben hier erhalten."
+msgstr "Die neue Vorlage öffnet sich in einem weiteren Tab. Ihre Eingaben bleiben hier erhalten."
+
+msgid "Diese Schnellvorlage ist nicht mehr verfügbar. Sie können das Formular selbst ausfüllen."
+msgstr "Diese Schnellvorlage ist nicht mehr verfügbar. Sie können das Formular selbst ausfüllen."
+
+msgid "Eine vorbelegte Angabe ist für diesen Dokumentationstyp nicht verfügbar."
+msgstr "Eine vorbelegte Angabe ist für diesen Dokumentationstyp nicht verfügbar."
+
+#, python-format
+msgid "Episodenvorlage „%(name)s“"
+msgstr "Episodenvorlage „%(name)s“"
+
+msgid "Es gibt noch keine Schnellvorlagen."
+msgstr "Es gibt noch keine Schnellvorlagen."
+
+msgid "Fall auswählen"
+msgstr "Fall auswählen"
+
+msgid "Fall oder Person suchen"
+msgstr "Fall oder Person suchen"
+
+msgid "Für diesen Typ gibt es noch keine Schnellvorlagen."
+msgstr "Für diesen Typ gibt es noch keine Schnellvorlagen."
+
+msgid "Keine passenden offenen Fälle gefunden."
+msgstr "Keine passenden offenen Fälle gefunden."
+
+msgid "Neue Schnellvorlage"
+msgstr "Neue Schnellvorlage"
+
+msgid "Schnellvorlage bearbeiten"
+msgstr "Schnellvorlage bearbeiten"
+
+msgid "Schnellvorlagen"
+msgstr "Schnellvorlagen"
+
+msgid "Schnellvorlagen dieses Typs"
+msgstr "Schnellvorlagen dieses Typs"
+
+msgid "Vorbelegte Werte"
+msgstr "Vorbelegte Werte"
+
+msgid "Vorbelegungen sind für unverschlüsselte Angaben der Stufe Normal möglich. Dateien sind ausgenommen."
+msgstr "Vorbelegungen sind für unverschlüsselte Angaben der Stufe Normal möglich. Dateien sind ausgenommen."
+
+msgid "Vorlagen öffnen sich in einem weiteren Tab."
+msgstr "Vorlagen öffnen sich in einem weiteren Tab."
+
+msgid "— Ohne Vorbelegung —"
+msgstr "— Ohne Vorbelegung —"
+
+msgid "Die ID öffnet den Eintrag und bleibt in jeder Ansicht sichtbar."
+msgstr "Die ID öffnet den Eintrag und bleibt in jeder Ansicht sichtbar."
+
+msgid "Angeheftete Filter"
+msgstr "Angeheftete Filter"
+
+msgid "Anheftung lösen"
+msgstr "Anheftung lösen"
+
+msgid "Filter anheften"
+msgstr "Filter anheften"
+
+msgid "Filter angeheftet."
+msgstr "Filter angeheftet."
+
+msgid "Anheftung gelöst."
+msgstr "Anheftung gelöst."
+
+msgid "Nur gültige Filter mit Bedingungen können angeheftet werden."
+msgstr "Nur gültige Filter mit Bedingungen können angeheftet werden."
+
+msgid "Dieser Filterlink ist veraltet. Verfügbare Filter können Sie einzeln laden."
+msgstr "Dieser Filterlink ist veraltet. Verfügbare Filter können Sie einzeln laden."
+
+msgid "Redaktion ohne Filter öffnen"
+msgstr "Redaktion ohne Filter öffnen"
 
 #: src/templates/core/zeitstrom/partials/kpi_slot.html:48
 msgid "davon überfällig"

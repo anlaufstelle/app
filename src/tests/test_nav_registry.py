@@ -89,7 +89,9 @@ NAV_ROUTE_PREFIXES = (
 # #2904: list_columns (+1); #2923: list_bulk_review and list_bulk_execute (+2).
 # #94 adds eight knowledge routes and #2935 the personal note route: 196 -> 205.
 # #2996 adds the activity list: 205 -> 206.
-_EXPECTED_TOTAL_PATTERNS = 206
+# #2843 adds quick-template list, create, edit and episode selection: 206 -> 210.
+# #2991 adds redirects for the eight legacy knowledge routes: 210 -> 218.
+_EXPECTED_TOTAL_PATTERNS = 218
 
 
 def _prefixed_route_names() -> dict[str, str]:

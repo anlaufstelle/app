@@ -11,8 +11,7 @@ Template hooks (added in the data-testid commit):
 - ``data-testid="client-row"`` with ``data-pseudonym`` on each client row
 - ``data-testid="client-detail-link"`` on the ``<a>`` inside the row
 - ``data-testid="audit-row"`` with ``data-action`` on each audit table row
-- ``data-testid="audit-detail-link"`` on the timestamp link (desktop) and the
-  whole mobile card
+- ``data-testid="audit-detail-link"`` on the audit ID link on desktop and mobile
 - ``data-testid="dsgvo-download-link"`` with ``data-package`` on each DSGVO
   download link
 - ``data-testid="deletion-review-link"`` with ``data-dr-pk`` on each

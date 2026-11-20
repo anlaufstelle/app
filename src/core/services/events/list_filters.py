@@ -1,7 +1,6 @@
 """Validated metadata filters for the facility contacts list."""
 
-from calendar import monthrange
-from datetime import date, timedelta
+from datetime import timedelta
 from urllib.parse import urlencode
 from uuid import UUID
 
@@ -9,7 +8,6 @@ from django.db.models import Count, F, Field, Max, Min, Value
 from django.db.models.functions import TruncDate
 from django.db.models.lookups import PostgresOperatorLookup
 from django.utils import timezone
-from django.utils.formats import date_format
 from django.utils.translation import gettext as _
 from psycopg.types.multirange import Multirange
 from psycopg.types.range import Range
@@ -20,6 +18,9 @@ from core.services.compliance import allowed_sensitivities_for_user
 from core.services.dashboard.search import MIN_QUERY_LENGTH, event_search_queryset
 from core.services.events.feed import enrich_events_with_preview, events_for_feed_read, get_time_range
 from core.services.field_filters import apply_field_filters, field_filter_chips, resolve_field_filters, without_chip
+from core.services.list_periods import period_date as _date_value
+from core.services.list_periods import period_segments, period_text, resolve_list_period
+from core.services.list_periods import period_url_params as event_list_url_params
 from core.services.system.bans import active_ban_event_ids, can_filter_active_bans
 from core.services.workitem_visibility import readable_person_filter
 
@@ -46,53 +47,11 @@ def event_list_options(facility, user):
     }
 
 
-def _date_value(value):
-    try:
-        parsed = date.fromisoformat(value)
-    except (ValueError, TypeError):
-        return None
-    # Leave room for overnight windows and timezone conversion at both ends.
-    return parsed if 1 < parsed.year < 9999 else None
-
-
-PERIOD_PRESETS = ("today", "this_week", "this_month", "last_month")
-
-
-def _preset_dates(preset, today):
-    """Return (start, end) of a known period preset, else None."""
-    if preset == "today":
-        return today, today
-    if preset == "this_week":
-        start = today - timedelta(days=today.weekday())
-        return start, start + timedelta(days=6)
-    if preset == "this_month":
-        return today.replace(day=1), today.replace(day=monthrange(today.year, today.month)[1])
-    if preset == "last_month":
-        end = today.replace(day=1) - timedelta(days=1)
-        return end.replace(day=1), end
-    return None
-
-
 def resolve_event_list_filters(params, facility, user, *, today=None, options=None):
     """Normalize invalid, missing and inaccessible IDs identically."""
     today = today or timezone.localdate()
     options = options if options is not None else event_list_options(facility, user)
-    state = {}
-    start, end = _date_value(params.get("date_from")), _date_value(params.get("date_to"))
-    if start and end and start > end:
-        start = end = None
-    preset = params.get("range")
-    preset_dates = _preset_dates(preset, today)
-    # Preset and explicit dates exclude each other: dates the user gave are never
-    # replaced silently. A pair that merely repeats the preset's own days (what
-    # the previous form re-sent) keeps following the preset.
-    if preset_dates and (not (start or end) or (start, end) == preset_dates):
-        start, end = preset_dates
-        state["range"] = preset
-    if start:
-        state["date_from"] = start.isoformat()
-    if end:
-        state["date_to"] = end.isoformat()
+    state = resolve_list_period(params, today=today)
     choices = {
         "doc_type": "document_types",
         "client": "clients",
@@ -296,47 +255,12 @@ def event_list_params_from_zeitstrom(state):
     return params
 
 
-def event_list_url_params(filters):
-    """URL parameters that reproduce a resolved state.
-
-    A preset stands for its own days, so the computed dates are left out; the
-    link then keeps meaning the preset when it is opened later.
-    """
-    params = dict(filters)
-    if "range" in params:
-        params.pop("date_from", None)
-        params.pop("date_to", None)
-    return params
-
-
 def _url(base_url, params):
     return f"{base_url}?{urlencode(params, doseq=True)}" if params else base_url
 
 
 def _without(params, *keys):
     return {key: value for key, value in params.items() if key not in keys}
-
-
-def _short_date(value, today):
-    fmt = _("d.m.") if value.year == today.year else _("d.m.Y")
-    return date_format(value, fmt)
-
-
-def _period_text(filters, today):
-    labels = {
-        "today": _("Heute"),
-        "this_week": _("Diese Woche"),
-        "this_month": _("Dieser Monat"),
-        "last_month": _("Letzter Monat"),
-    }
-    if filters.get("range") in labels:
-        return labels[filters["range"]]
-    start, end = _date_value(filters.get("date_from")), _date_value(filters.get("date_to"))
-    if start and end:
-        return f"{_short_date(start, today)}–{_short_date(end, today)}"
-    if start:
-        return _("ab %(date)s") % {"date": _short_date(start, today)}
-    return _("bis %(date)s") % {"date": _short_date(end, today)}
 
 
 def _option_text(items, identifier, attribute):
@@ -378,7 +302,7 @@ def event_list_active_filters(filters, options, *, base_url, today=None, fields=
     if "range" in filters or "date_from" in filters or "date_to" in filters:
         add(
             "period",
-            _("Zeitraum: %(period)s") % {"period": _period_text(filters, today)},
+            _("Zeitraum: %(period)s") % {"period": period_text(filters, today=today)},
             ("range", "date_from", "date_to"),
         )
     named = (
@@ -422,44 +346,4 @@ def event_list_active_filters(filters, options, *, base_url, today=None, fields=
 
 
 def event_list_period_segments(filters, *, base_url, today=None):
-    """Segment Heute | Woche | Monat | Zeitraum plus the extra 'last month' choice.
-
-    A preset link replaces the dates; the active preset's link switches it off.
-    'Zeitraum' turns an active preset into the same explicit days, so nothing
-    the user sees is lost; without a preset it leads to the date fields.
-    """
-    today = today or timezone.localdate()
-    rest = _without(event_list_url_params(filters), "range", "date_from", "date_to")
-    active_preset = filters.get("range")
-
-    def preset_segment(key, label):
-        active = active_preset == key
-        return {
-            "key": key,
-            "label": label,
-            "active": active,
-            "url": _url(base_url, rest if active else {**rest, "range": key}),
-            "htmx": True,
-        }
-
-    segments = [
-        preset_segment("today", _("Heute")),
-        preset_segment("this_week", _("Woche")),
-        preset_segment("this_month", _("Monat")),
-    ]
-    if active_preset:
-        start, end = _preset_dates(active_preset, today)
-        custom_url = _url(base_url, {**rest, "date_from": start.isoformat(), "date_to": end.isoformat()})
-    else:
-        dates = {k: filters[k] for k in ("date_from", "date_to") if k in filters}
-        custom_url = f"{_url(base_url, {**rest, **dates})}#event-date_from"
-    segments.append(
-        {
-            "key": "custom",
-            "label": _("Zeitraum"),
-            "active": not active_preset and ("date_from" in filters or "date_to" in filters),
-            "url": custom_url,
-            "htmx": bool(active_preset),
-        }
-    )
-    return segments, preset_segment("last_month", _("Letzter Monat"))
+    return period_segments(filters, base_url=base_url, date_input_id="event-date_from", today=today)

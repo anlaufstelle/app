@@ -100,7 +100,10 @@ und eingeschränkte Werte sind getrennte Zustände; 0/Nein werden nicht als leer
 Die Badge-Einstellung einer Feldvorlage gilt für angezeigte Werte in Personen-, Kontakt- und Falllisten.
 „Erstellt von“ ist eine persönliche Spalte. Ist ein Konto sichtbar, zeigt und
 sortiert die Liste nach Anzeigename, vollem Namen oder Benutzername in dieser
-Reihenfolge. Verwaltungs- und Papierkorbtabellen ergänzen die ID als Text.
+Reihenfolge. Der Link zum Eintrag steht bei seiner ID. Titel und Pseudonyme zeigen den
+lesbaren Namen der Zeile und ergänzen den zugänglichen Linknamen. Aktionen
+behalten ihre eigenen Bedienelemente. In persönlichen Ansichten steht die ID
+immer beim Einstieg in den Eintrag, auch bei älteren gespeicherten Spalten.
 
 Die Header-Suche steht neben **Schnell verlassen**. Der Knopf ist standardmäßig
 sichtbar und kann im Profil unter **Mitschauen-Schutz** ausgeblendet werden. Wenn
@@ -121,6 +124,11 @@ Listensuche wartet auf abgeschlossene IME-Eingaben.
 native Filter für Aktion, Objekttyp, Datum und Schicht. Die Beschreibung
 öffnet Details mit einem nativen Aufklappelement in derselben Zelle, auch
 per Tastatur und ohne JavaScript. Die Tabelle ist serverseitig paginiert.
+**Schnellvorlagen.** Die Vorlagen stehen oberhalb des Anlageformulars und
+sind nach Träger und Leserecht ausgewählt. Eine weitere Vorlage öffnet nach
+einer Änderung oder fehlgeschlagenen Prüfung einen neuen Tab. Ohne JavaScript
+öffnen Vorlagen immer einen neuen Tab. Die Verwaltung verwendet die typisierten
+Felder, die üblichen Formularmeldungen und den gemeinsamen Tabellenrahmen.
 
 **Wissen.** Der Bereich verwendet dieselbe Kopfzeilensuche, dieselben
 Feldvorlagen und denselben Formularaufbau. Die Übersicht gruppiert Artikel
@@ -142,6 +150,13 @@ Die Redaktionsliste übernimmt das gemeinsame Ansichten-Menü, die Spaltenwahl,
 die Sortierung und die Sammelauswahl mit Prüfseite. Die Wahl eines Artikeltyps
 öffnet dessen filterbare Zusatzfelder im Filterpanel. Eine gespeicherte Ansicht
 verknüpft die Bedingungen mit der Spaltenreihenfolge und Sortierung.
+Unter **Filter** steht der Änderungszeitraum mit denselben Vorgaben und
+Datumseingaben wie in der Ereignisliste. Gespeicherte relative Zeiträume
+werden beim Laden neu berechnet.
+Die Redaktion heftet persönliche Filter in der jeweiligen Filterverwaltung
+an und löst sie dort wieder. Ein Link in der Werkzeugleiste lädt den Filter
+über denselben Weg wie das Ansichten-Menü. Die angehefteten Filter gehören
+zum Konto und stehen in jeder persönlichen Ansicht bereit.
 
 Schnellaktionen verwenden serverseitig freigegebene Links. Pins und Sortiermodus
 sind browserlokal je Konto/Einrichtung; automatische Reihenfolge ändert sich erst
