@@ -40,13 +40,11 @@ class EpisodeForm(EntityDetailsMixin, TailwindFormMixin, forms.ModelForm):
             ),
         }
 
-    def __init__(self, *args, facility=None, user=None, **kwargs):
+    def __init__(self, *args, facility=None, user=None, initial_data=None, **kwargs):
         super().__init__(*args, **kwargs)
         self.details_original_keys = set(self.data)
-        configure_entity_document_type(
-            self, facility, DocumentType.EntityType.EPISODE, user=user, filter_choices_by_user=False
-        )
-        self.configure_details(facility, user, "episode")
+        configure_entity_document_type(self, facility, DocumentType.EntityType.EPISODE)
+        self.configure_details(facility, user, "episode", initial_data=initial_data)
         if self.instance.pk and not self.instance._state.adding:
             self.initial["basis_token"] = episode_basis_token(self.instance)
         else:

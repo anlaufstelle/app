@@ -15,7 +15,6 @@ class SavedListFilter(models.Model):
         CLIENTS = "clients", _("Personen")
         CASES = "cases", _("Fälle")
         FIELD_TEMPLATES = "field_templates", _("Feldvorlagen")
-        KNOWLEDGE = "knowledge", _("Redaktion")
 
     objects = FacilityScopedManager()
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)

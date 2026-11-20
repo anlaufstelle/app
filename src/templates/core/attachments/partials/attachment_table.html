@@ -1,7 +1,5 @@
 {% load i18n %}
 
-{% if creator_columns_oob %}{% include "components/_creator_columns_link.html" %}{% endif %}
-
 {% if attachments %}
 {# Desktop: Table #}
 <div class="list-frame">
@@ -10,7 +8,6 @@
         <thead>
             <tr>
                 <th scope="col">{% trans "Dateiname" %}</th>
-                <th scope="col">ID</th>
                 <th scope="col">{% trans "Größe" %}</th>
                 <th scope="col" class="hidden md:table-cell">{% trans "Typ" %}</th>
                 <th scope="col" class="hidden md:table-cell">{% trans "Dokumentationstyp" %}</th>
@@ -18,7 +15,6 @@
                 <th scope="col" class="hidden md:table-cell">{% trans "Zugeordnet zu" %}</th>
                 <th scope="col" class="hidden lg:table-cell">{% trans "Person" %}</th>
                 <th scope="col" class="hidden lg:table-cell">{% trans "Datum" %}</th>
-                {% if show_creator %}<th scope="col">{% trans "Erstellt von" %}</th>{% endif %}
                 <th scope="col" class="text-right">{% trans "Aktion" %}</th>
             </tr>
         </thead>
@@ -51,7 +47,6 @@
                           title="{% blocktrans with count=item.version_count %}{{ count }} Versionen dieser Datei — angezeigt wird die aktuelle{% endblocktrans %}">{% blocktrans with count=item.version_count %}{{ count }} Versionen{% endblocktrans %}</span>
                     {% endif %}
                 </td>
-                <td data-label="ID">{% include "components/_list_id.html" with pk=item.attachment.pk only %}</td>
                 <td data-label="{% trans 'Größe' %}" class="text-ink-muted">{{ item.file_size_display }}</td>
                 <td data-label="{% trans 'Typ' %}" class="text-ink-muted hidden md:table-cell">{{ item.attachment.mime_type }}</td>
                 <td data-label="{% trans 'Dokumentationstyp' %}" class="text-ink-muted hidden md:table-cell">{{ item.doc_type_name }}</td>
@@ -60,7 +55,6 @@
                 </td>
                 <td data-label="{% trans 'Person' %}" class="text-ink-muted hidden lg:table-cell">{{ item.client_pseudonym }}</td>
                 <td data-label="{% trans 'Datum' %}" class="text-ink-muted hidden lg:table-cell"><span class="font-mono">{{ item.attachment.created_at|date:"DATETIME_FORMAT" }}</span></td>
-                {% if show_creator %}<td data-label="{% trans 'Erstellt von' %}">{% include "components/_record_creator.html" with record=item.attachment only %}</td>{% endif %}
                 <td class="text-right whitespace-nowrap">
                     {% comment %} Refs #1874: In der Entfernt-Ansicht traegt die Zeile keinen
                     Download-Einstieg — der Download-View antwortet auf ``deleted_at`` mit 404
@@ -133,10 +127,6 @@
         </div>
         <div class="mt-1 text-xs text-ink-muted">
             {{ item.file_size_display }} · {{ item.doc_type_name }} · {{ item.client_pseudonym }}
-        </div>
-        <div class="mt-1 text-xs text-ink-muted">
-            ID: {% include "components/_list_id.html" with pk=item.attachment.pk only %}
-            {% if show_creator %}<div>{% trans "Erstellt von" %}: {% include "components/_record_creator.html" with record=item.attachment only %}</div>{% endif %}
             {# Siehe Desktop-Zeile (B4, Refs #1781); eigener testid, damit der Selektor eindeutig bleibt. #}
             {% if item.version_count > 1 %}
             · <span data-testid="mobile-attachment-version-count" class="font-medium">{% blocktrans with count=item.version_count %}{{ count }} Versionen{% endblocktrans %}</span>

@@ -46,7 +46,6 @@ from core.services.case import (
 )
 from core.services.client.restriction import assert_processing_allowed
 from core.services.deletion import eligible_deletion_confirmers
-from core.services.list_columns import creator_column_context
 from core.services.scoping import get_scoped_object
 from core.utils.ratelimit import ratelimit
 from core.views.mixins import (
@@ -274,13 +273,10 @@ class CaseTrashView(FacilityAdminRequiredMixin, View):
     """
 
     def get(self, request):
-        columns = creator_column_context(request, "cases_trash")
         cases = (
             Case.objects.for_facility(request.current_facility)
             .filter(is_deleted=True)
             .select_related("client", "deleted_by")
             .order_by("-deleted_at")
         )
-        if columns["show_creator"]:
-            cases = cases.select_related("created_by")
-        return render(request, "core/cases/trash.html", {**columns, "cases": cases})
+        return render(request, "core/cases/trash.html", {"cases": cases})
