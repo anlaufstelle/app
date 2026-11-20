@@ -12794,10 +12794,6 @@ msgstr "Tabelle"
 msgid "Tabelle %(number)d"
 msgstr "Tabelle %(number)d"
 
-#: src/templates/core/knowledge/_editorial_filters.html:23
-msgid "Alle Kategorien"
-msgstr "Alle Kategorien"
-
 #: src/core/reporting/backends/quantity_sum.py:35
 msgid "Stückzahl"
 msgstr "Stückzahl"
