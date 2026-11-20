@@ -202,6 +202,12 @@ document.addEventListener("alpine:init", () => {
             // fehlendem Attribut) bleibt offen.
             this.open = this.$el.dataset.startOpen !== "false";
         },
+        revealInvalidField() {
+            if (this.open) return;
+            // Native validation focuses the field before the next Alpine update.
+            this.$refs.groupFields.style.removeProperty("display");
+            this.open = true;
+        },
         toggle() {
             this.open = !this.open;
         },

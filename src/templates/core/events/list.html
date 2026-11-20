@@ -3,8 +3,8 @@
 {% block title %}{% translate "Kontakte" %} – Anlaufstelle{% endblock %}
 {% block content %}
 {% back_link %}
-<div class="flex flex-wrap items-baseline gap-x-2.5 mb-5">
-    <h1 class="text-[22px] font-bold text-ink">{% translate "Kontakte" %}</h1>
+<div data-mobile-heading-wrapper class="flex flex-wrap items-baseline gap-x-2.5 mb-5">
+    <h1 data-mobile-heading class="text-[22px] font-bold text-ink">{% translate "Kontakte" %}</h1>
     {% include "core/events/partials/result_count.html" %}
     {% include "components/_list_loading.html" with spinner_id="event-filters-spinner" %}
 </div>

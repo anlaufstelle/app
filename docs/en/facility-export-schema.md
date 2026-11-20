@@ -42,7 +42,7 @@ configuration:
   field_templates[]: {id, name, slug, field_type, min_value, max_value, is_required, is_encrypted,
                      sensitivity, options_json, default_value,
                      report_key, help_text, is_active, show_as_badge}
-  field_groups[]:    {id, document_type_id, name, slug, sort_order, is_collapsible}
+  field_groups[]:    {id, document_type_id, name, slug, sort_order, is_collapsible, start_collapsed}
   field_conditions[]:{id, target_field_id, depends_on_field_id, operator, value, group_index}
 entities:
   clients[]:   {id, pseudonym, contact_stage, age_cluster, document_type_id,
@@ -75,5 +75,5 @@ User references (`created_by_id`, `lead_user_id`, `assigned_to_id`) are UUID str
 
 <!-- translation-source: docs/facility-export-schema.md -->
 <!-- translation-version: v0.99.11 -->
-<!-- source-hash: db77924e92c007cd6c07eb81f2fb818b7092c825 -->
+<!-- source-hash: db7efb9c37e689b8cb0e23d1c0892b5985561fff -->
 <!-- translation-date: 2026-10-26 -->

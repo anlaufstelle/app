@@ -526,11 +526,13 @@ class TestFormFieldOrderAndHints:
         for governed in ("system_type", "min_contact_stage", "retention_days"):
             assert entity_pos < order.index(governed), f"{governed} steht vor entity_type: {order}"
 
-    def test_presentation_fields_are_available_with_a_contrast_hint(self, facility):
+    def test_presentation_fields_explain_their_metadata_role(self, facility):
         form = DocumentTypeForm(facility=facility)
 
         assert {"icon", "color", "sort_order"} <= form.fields.keys()
-        assert "Kontrast" in str(form.fields["color"].help_text)
+        for name in ("icon", "color"):
+            assert "Pakete und Exporte" in str(form.fields[name].help_text)
+            assert "keine sichtbare Wirkung" in str(form.fields[name].help_text)
         assert form.fields["sort_order"].widget.input_type == "number"
 
     def test_system_type_help_text_names_the_entity_restriction(self, facility):

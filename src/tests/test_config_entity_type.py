@@ -555,8 +555,8 @@ class TestDetailUsageCounterFollowsEntityType:
         assert response.status_code == 200
         assert response.context["usage_count"] == 2
         body = response.content.decode()
-        assert "Personen" in body
-        assert "Ereignisse" not in body
+        assert '<dt class="text-ink-muted">Personen</dt>' in body
+        assert '<dt class="text-ink-muted">Ereignisse</dt>' not in body
 
     def test_case_type_shows_case_count_with_faelle_label(
         self, client, admin_user, facility, doc_type_case_form, client_identified, staff_user
@@ -573,8 +573,8 @@ class TestDetailUsageCounterFollowsEntityType:
         assert response.status_code == 200
         assert response.context["usage_count"] == 1
         body = response.content.decode()
-        assert "Fälle" in body
-        assert "Ereignisse" not in body
+        assert '<dt class="text-ink-muted">Fälle</dt>' in body
+        assert '<dt class="text-ink-muted">Ereignisse</dt>' not in body
 
     def test_event_type_still_shows_event_count_with_ereignisse_label(
         self, client, admin_user, facility, doc_type_contact, client_identified, staff_user
@@ -591,4 +591,4 @@ class TestDetailUsageCounterFollowsEntityType:
         response = client.get(reverse("core:config_doctype_detail", kwargs={"pk": doc_type_contact.pk}))
         assert response.status_code == 200
         assert response.context["usage_count"] == 1
-        assert "Ereignisse" in response.content.decode()
+        assert '<dt class="text-ink-muted">Ereignisse</dt>' in response.content.decode()

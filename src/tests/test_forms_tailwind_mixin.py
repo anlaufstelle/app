@@ -128,6 +128,7 @@ EXPECTED = {
     "FieldGroupForm": {
         "name": ("TextInput", True, {"maxlength": "200"}),
         "is_collapsible": ("CheckboxInput", False, {}),
+        "start_collapsed": ("CheckboxInput", False, {}),
     },
     "DocumentTypeFieldAddForm": {
         "field_template": ("Select", True, {}),

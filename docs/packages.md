@@ -208,7 +208,7 @@ Pflicht sind nur **Identität** und Werte ohne sinnvollen Modell-Default. Alles 
 | `sensitivity` | `normal`, `elevated`, `high` | `normal` | steuert Rollen-Sichtbarkeit |
 | `min_contact_stage` | `identified`, `qualified` oder `null` | `null` | Mindest-Kontaktstufe der Person — **wirkt nur bei `entity_type: event`**. **Pflicht bei `system_type: ban`:** Fehlt die Stufe oder steht dort `null`, lehnt das Schema das Paket mit einem Fehler am Pfad `min_contact_stage` ab, denn ein Hausverbot nennt immer eine Person |
 | `report_key` | Schlüssel (`a-z`, `0-9`, `_`) oder `null` | `null` | Berichtszuordnung des Typs (#1849). **Unveränderlich**, Ausnahme `null → Wert`; `null`/weglassen = keine Angabe |
-| `icon`, `color` | String | `""` | |
+| `icon`, `color` | String | `""` | Optionale Metadaten für Pakete und Exporte, derzeit ohne sichtbare Wirkung in der Anwendung |
 | `sort_order` | Int | `0` | Position des Typs in der Typ-Auswahl |
 | `groups` | Liste | *(leer)* | additiv — siehe unten |
 | `field_refs` | Liste | *(leer)* | additiv — siehe unten |
@@ -236,7 +236,7 @@ Pflicht sind nur **Identität** und Werte ohne sinnvollen Modell-Default. Alles 
 
 | Abschnitt | Schlüssel | Anmerkung |
 |---|---|---|
-| `groups[]` | `slug` (Pflicht), `name` (Pflicht), `sort_order` (Int, `0`), `is_collapsible` (Bool, `false`) | Slug eindeutig **je Dokumentationstyp** |
+| `groups[]` | `slug` (Pflicht), `name` (Pflicht), `sort_order` (Int, `0`), `is_collapsible` (Bool, `false`), `start_collapsed` (optionaler Bool) | Slug eindeutig **je Dokumentationstyp**. `start_collapsed: true` startet einklappbare Gruppen geschlossen. Fehlt der Schlüssel, behalten vorhandene Gruppen ihre Einstellung und neue Gruppen starten offen. |
 | `field_refs[]` | `template_slug` (Pflicht), `group_slug` (Slug oder weglassen), `sort_order` (Int, `0`) | `template_slug` muss unter `field_templates` stehen, `group_slug` unter `groups` **desselben Typs**; jede Vorlage höchstens einmal je Typ |
 | `conditions[]` | `target` (Pflicht), `depends_on` (Pflicht), `operator` (Pflicht), `value` (JSON-typisiert, Default `null`), `group_index` (Int ≥ 0, `0`) | `target`/`depends_on` sind **Feldvorlagen-Slugs** und müssen in den `field_refs` desselben Typs stehen; `target != depends_on` |
 
@@ -281,6 +281,12 @@ Der Loader ist ein Upsert über den Slug mit Diff: nur bei echter Abweichung wir
 **Idempotenz-Probe:** Ein zweiter Lauf direkt nach einem erfolgreichen ersten muss in **jedem** Abschnitt `angelegt (0)` und `aktualisiert (0)` melden. Tut er das nicht, ist entweder das Paket oder der Loader fehlerhaft.
 
 ### Was der Loader anfasst — und was nicht
+
+Der Dokumentationstyp „Notiz“ bleibt in den mitgelieferten Paketen für die
+Kontaktdokumentation mit Freitext verfügbar. Neue Einrichtungen starten ohne
+Notiz-Kachel in der Strichliste. Beim erneuten Import bleibt die vorhandene
+Einstellung für die Kachel erhalten. Wer sie ändern möchte, kann das unter
+Verwaltung → Dokumentationstypen → Notiz tun.
 
 | Angabe im Paket | Wirkung |
 |---|---|

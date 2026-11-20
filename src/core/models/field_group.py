@@ -44,6 +44,9 @@ class FieldGroup(SluggedModel):
     )
     sort_order = models.IntegerField(default=0, verbose_name=_("Sortierung"))
     is_collapsible = models.BooleanField(default=False, verbose_name=_("Einklappbar"))
+    start_collapsed = models.BooleanField(
+        default=False, db_default=False, verbose_name=_("Einklappbare Gruppe geschlossen starten")
+    )
 
     class Meta:
         verbose_name = _("Feldgruppe")

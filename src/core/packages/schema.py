@@ -163,7 +163,7 @@ _DOCUMENT_TYPE_KEYS = frozenset(
         "conditions",
     }
 )
-_GROUP_KEYS = frozenset({"slug", "name", "sort_order", "is_collapsible"})
+_GROUP_KEYS = frozenset({"slug", "name", "sort_order", "is_collapsible", "start_collapsed"})
 _FIELD_REF_KEYS = frozenset({"template_slug", "group_slug", "sort_order"})
 _CONDITION_KEYS = frozenset({"target", "depends_on", "operator", "value", "group_index"})
 
@@ -268,6 +268,7 @@ class GroupDef:
     name: str
     sort_order: int = 0
     is_collapsible: bool = False
+    start_collapsed: bool | None = None
 
 
 @dataclass(frozen=True)
@@ -766,9 +767,12 @@ def _parse_group(raw: Any, path: str, errors: Errors) -> GroupDef | None:
     name = _required_name(data, "name", path, errors)
     sort_order = _int_value(data, "sort_order", path, errors)
     is_collapsible = _bool_value(data, "is_collapsible", path, errors)
+    start_collapsed = _bool_value(data, "start_collapsed", path, errors) if "start_collapsed" in data else None
     if slug is None:
         return None
-    return GroupDef(slug=slug, name=name, sort_order=sort_order, is_collapsible=is_collapsible)
+    return GroupDef(
+        slug=slug, name=name, sort_order=sort_order, is_collapsible=is_collapsible, start_collapsed=start_collapsed
+    )
 
 
 def _parse_field_ref(raw: Any, path: str, errors: Errors) -> FieldRefDef | None:

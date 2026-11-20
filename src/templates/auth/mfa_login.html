@@ -88,10 +88,10 @@
                 {# pattern-invalid+unfokussierbar im DOM und blockiert den Submit; #}
                 {# disabled nimmt es aus Constraint-Validierung UND POST (Refs #1378). #}
                 <input type="text" name="token" id="id_token_totp"
+                       x-ref="totpCode"
                        {% if token_error and last_mode != 'backup' %}aria-invalid="true" aria-describedby="mfa-login-message"{% endif %}
                        x-bind:required="isTotp"
                        x-bind:disabled="isBackup"
-                       x-bind:autofocus="isTotp"
                        inputmode="numeric" pattern="[0-9 ]*" autocomplete="one-time-code"
                        data-testid="mfa-token-input"
                        class="mt-1 block w-full rounded-md border-subtle shadow-xs focus:border-accent focus:ring-accent sm:text-sm px-3 py-2 border text-center text-lg tracking-widest">
@@ -102,6 +102,7 @@
                     {% trans "Backup-Code" %}
                 </label>
                 <input type="text" name="token" id="id_token_backup"
+                       x-ref="backupCode"
                        {% if token_error and last_mode == 'backup' %}aria-invalid="true" aria-describedby="mfa-login-message"{% endif %}
                        x-bind:required="isBackup"
                        x-bind:disabled="isTotp"

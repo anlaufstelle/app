@@ -8,6 +8,7 @@ leer gewordener Gruppen) sowie das Rendering im Partial/Create-/Edit-Flow ab
 """
 
 import pytest
+from django.template.loader import render_to_string
 from django.urls import reverse
 from django.utils import timezone
 
@@ -351,7 +352,23 @@ class TestPartialViewRendersGroups:
         resp = client.get(reverse("core:event_fields_partial") + f"?document_type={dt.pk}")
         body = resp.content.decode()
         assert 'x-data="collapsibleGroup"' in body
-        assert "data-start-open" in body
+        assert 'data-start-open="true"' in body
+
+        group.start_collapsed = True
+        group.save(update_fields=["start_collapsed"])
+        resp = client.get(reverse("core:event_fields_partial") + f"?document_type={dt.pk}")
+        assert 'data-start-open="false"' in resp.content.decode()
+
+    def test_group_with_server_validation_errors_starts_open(self, facility):
+        dt, group, ft = _doc_type_with_named_group(facility, collapsible=True)
+        group.start_collapsed = True
+        group.save(update_fields=["start_collapsed"])
+        ft.is_required = True
+        ft.save(update_fields=["is_required"])
+        form = DynamicEventDataForm(data={}, document_type=dt, facility=facility)
+        assert not form.is_valid()
+        body = render_to_string("core/partials/dynamic_fields.html", {"data_form": form})
+        assert 'data-start-open="true"' in body
 
     def test_non_collapsible_group_has_no_toggle_component(self, client, staff_user, facility):
         dt, group, ft = _doc_type_with_named_group(facility, collapsible=False)
