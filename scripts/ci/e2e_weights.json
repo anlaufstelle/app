@@ -188,6 +188,12 @@
     "fallback": {
       "seconds_per_test": 2.9885,
       "test_counts": {
+        "test_compact_mobile_header.py": 1,
+        "test_critical_audit_filter.py": 1,
+        "test_dynamic_detail_groups.py": 10,
+        "test_field_template_copy.py": 1,
+        "test_native_date_picker.py": 1,
+        "test_negative_contact_filter.py": 2,
         "test_passkey_removal_takeover.py": 4,
         "test_quick_exit_geometry.py": 171
       }
