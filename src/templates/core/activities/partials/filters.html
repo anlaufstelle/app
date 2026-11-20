@@ -1,0 +1,52 @@
+{% extends "components/_filter_bar.html" %}
+{% load i18n date_input %}
+
+{% block filter_attributes %}id="activity-filters" method="get" action="{% url 'core:activity_list' %}"
+    hx-get="{% url 'core:activity_list' %}" hx-trigger="submit, change"
+    hx-target="#activity-results" hx-sync="#activity-results:replace" hx-push-url="true"
+    hx-indicator="#activity-list-spinner" novalidate{% endblock %}
+{% block filter_search %}
+    <input type="hidden" name="q" value="{{ q }}" data-list-search-query
+           hx-get="{% url 'core:activity_list' %}" hx-trigger="list-search" hx-include="#activity-filters">
+{% endblock %}
+{% block filter_segment %}
+{% with select_class="min-h-[44px] md:min-h-9 min-w-0 max-w-full sm:max-w-64 bg-surface border border-subtle rounded-[10px] px-3 text-[13px] text-ink-soft cursor-pointer" %}
+    <label for="activity-verb" class="sr-only">{% trans "Aktion" %}</label>
+    <select id="activity-verb" name="verb" class="{{ select_class }}">
+        <option value="">{% trans "Alle Aktionen" %}</option>
+        {% for key, label in verbs %}
+        <option value="{{ key }}"{% if filters.verb == key %} selected{% endif %}>{{ label }}</option>
+        {% endfor %}
+    </select>
+    <label for="activity-object-type" class="sr-only">{% trans "Objekttyp" %}</label>
+    <select id="activity-object-type" name="object_type" class="{{ select_class }}">
+        <option value="">{% trans "Alle Objekttypen" %}</option>
+        {% for key, label in object_types.items %}
+        <option value="{{ key }}"{% if filters.object_type == key %} selected{% endif %}>{{ label }}</option>
+        {% endfor %}
+    </select>
+{% endwith %}
+    <a href="{% url 'core:activity_list' %}" class="btn-secondary inline-flex items-center min-h-11 md:min-h-9 px-3">{% trans "Alle zurücksetzen" %}</a>
+    {% include "components/_list_loading.html" with spinner_id="activity-list-spinner" %}
+{% endblock %}
+{% block filter_panel %}
+    <fieldset class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <legend class="text-sm font-semibold text-ink mb-2">{% trans "Zeitraum" %}</legend>
+        {% with input_class="w-full min-h-[44px] md:min-h-9 bg-surface border border-subtle rounded-[10px] px-3 text-[13px] text-ink-soft" %}
+        <div><label for="activity-date-from" class="block text-sm text-ink-soft">{% trans "Von" %}</label>
+            <input id="activity-date-from" name="date_from" type="date" {% app_date_attrs "date" %} value="{{ filters.date_from|default:'' }}" class="{{ input_class }}"></div>
+        <div><label for="activity-date-to" class="block text-sm text-ink-soft">{% trans "Bis" %}</label>
+            <input id="activity-date-to" name="date_to" type="date" {% app_date_attrs "date" %} value="{{ filters.date_to|default:'' }}" class="{{ input_class }}"></div>
+        {% if shifts %}
+        <div class="sm:col-span-2"><label for="activity-shift" class="block text-sm text-ink-soft">{% trans "Schicht" %}</label>
+            <select id="activity-shift" name="time_filter" class="{{ input_class }}">
+                <option value="">{% trans "Ganzer Tag" %}</option>
+                {% for shift in shifts %}
+                <option value="{{ shift.pk }}"{% if filters.time_filter == shift.pk|stringformat:'s' %} selected{% endif %}>{{ shift.label }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        {% endif %}
+        {% endwith %}
+    </fieldset>
+{% endblock %}

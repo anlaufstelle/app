@@ -8,16 +8,18 @@ from django import forms
 from django.db.models import Q
 from django.utils.translation import gettext_lazy as _
 
+from core.forms.dynamic import document_type_label
 from core.forms.mixins import TailwindFormMixin
 from core.models import DocumentType, Settings
-from core.models.settings import K_ANONYMITY_MIN
+from core.models.settings import DEFAULT_DOCUMENT_TYPE_FIELDS, K_ANONYMITY_MIN
 from core.services.dashboard.external_report import effective_k_threshold, k_threshold_warning
 
 _FIELD_GROUPS = (
     (
         _("Allgemein und Komfort"),
-        ("facility_full_name", "default_document_type", "search_trigram_threshold"),
+        ("facility_full_name", "search_trigram_threshold"),
     ),
+    (_("Dokumentationstypen"), tuple(DEFAULT_DOCUMENT_TYPE_FIELDS.values())),
     (
         _("Sicherheit"),
         ("session_timeout_minutes", "session_absolute_hours", "mfa_enforced_facility_wide"),
@@ -101,14 +103,15 @@ class FacilitySettingsForm(TailwindFormMixin, forms.ModelForm):
         super().__init__(*args, **kwargs)
         self.facility = facility
         self.fields["retention_max_defer_count"].widget.attrs["min"] = 1
-        current_id = getattr(self.instance, "default_document_type_id", None)
-        queryset = DocumentType.objects.for_facility(facility).filter(
-            Q(is_active=True) | Q(pk=current_id),
-            entity_type=DocumentType.EntityType.EVENT,
-        )
-        default_field = cast(forms.ModelChoiceField, self.fields["default_document_type"])
-        default_field.queryset = queryset.order_by("sort_order", "name")
-        default_field.empty_label = _("Kein Standard-Dokumentationstyp")
+        document_types = DocumentType.objects.for_facility(facility).order_by("sort_order", "name")
+        for entity_type, field_name in DEFAULT_DOCUMENT_TYPE_FIELDS.items():
+            current_id = getattr(self.instance, f"{field_name}_id")
+            default_field = cast(forms.ModelChoiceField, self.fields[field_name])
+            default_field.queryset = document_types.filter(
+                Q(is_active=True) | Q(pk=current_id), entity_type=entity_type
+            )
+            default_field.empty_label = _("Kein Standard-Dokumentationstyp")
+            default_field.label_from_instance = document_type_label  # type: ignore[method-assign, assignment]
 
     @property
     def grouped_fields(self):

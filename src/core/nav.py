@@ -322,6 +322,16 @@ ZEITSTROM = NavItem(
     gates=("is_assistant_or_above",),
     icon="zeitstrom",
 )
+ACTIVITIES = NavItem(
+    key="activities",
+    label=_("Aktivitäten"),
+    url_name="core:activity_list",
+    gates=("is_assistant_or_above",),
+    family=frozenset({"activity_list"}),
+    testid="nav-activities",
+    mobile_testid="mobile-nav-activities",
+    icon="activities",
+)
 # Shared contacts entry for the sidebar, mobile menu and local Zeitstrom link.
 CONTACTS = NavItem(
     key="contacts",
@@ -363,7 +373,9 @@ FAELLE = NavItem(
     key="cases",
     label=_("Fälle"),
     url_name="core:case_list",
-    family=frozenset({"case_list", "case_detail", "case_legal_hold", "case_create", "case_update"}),
+    family=frozenset(
+        {"case_list", "case_detail", "case_legal_hold", "case_create", "case_update", "quick_template_episode_case"}
+    ),
     gates=("is_staff_or_above",),
     icon="cases",
 )
@@ -512,6 +524,15 @@ FELDVORLAGEN = NavItem(
     testid="nav-config-fieldtemplates",
     icon="fieldtemplates",
 )
+SCHNELLVORLAGEN = NavItem(
+    key="config-quick-templates",
+    label=_("Schnellvorlagen"),
+    url_name="core:config_quick_template_list",
+    family=frozenset({"config_quick_template_list", "config_quick_template_create", "config_quick_template_update"}),
+    gates=("is_facility_admin",),
+    testid="nav-config-quick-templates",
+    icon="fieldtemplates",
+)
 SYSTEMBEREICH = NavItem(
     key="system",
     label=_("Systembereich"),
@@ -647,6 +668,7 @@ VERWALTUNG = NavSection(
         ZUGAENGE,
         KONFIGURATION,
         FELDVORLAGEN,
+        SCHNELLVORLAGEN,
         DATENIMPORT,
     ),
 )
@@ -698,6 +720,7 @@ SIDEBAR: tuple[NavItem, ...] = (
     ARBEITSZENTRALE,
     ZEITSTROM,
     CONTACTS,
+    ACTIVITIES,
     AUFGABEN,
     PERSONEN,
     FAELLE,
@@ -742,6 +765,7 @@ SIDEBAR: tuple[NavItem, ...] = (
 MOBILE_MORE: tuple[NavItem, ...] = (
     ARBEITSZENTRALE,
     CONTACTS,
+    ACTIVITIES,
     FAELLE,
     DATEIEN,
     WISSEN,
@@ -938,6 +962,7 @@ BACKLINK_EXEMPT: frozenset[str] = frozenset(
         "user_access_list",
         "config_doctype_list",
         "config_fieldtemplate_list",
+        "config_quick_template_list",
         "import_list",
         # Schritte des Import-Assistenten (R7): Stepper + „Abbrechen", sonst nichts.
         "import_create",
@@ -960,6 +985,7 @@ BACKLINK_EXEMPT: frozenset[str] = frozenset(
 # ``_authz_expectations.py``), die Liste braucht darum keine Rollenlogik — nur
 # der Guard muss sie einfrieren.
 VIEW_PROVIDED_BACKLINK: dict[str, str] = {
+    "activity_list": "The activity list returns to the Zeitstrom activities filter.",
     "list_columns": "The view resolves the list kind and preserves the validated return query.",
     "saved_filter_manage": "The view resolves the list kind and preserves the normalized filter query.",
     "saved_filter_create": "The view resolves the list kind and preserves the normalized filter query.",

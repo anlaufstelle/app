@@ -20,7 +20,8 @@ from django.views.generic import RedirectView, TemplateView
 
 from core.constants import DEFAULT_PAGE_SIZE, RATELIMIT_MUTATION
 from core.forms.knowledge import KnowledgeArticleForm, KnowledgeTypeForm
-from core.models import KnowledgeArticle, KnowledgeArticleRevision
+from core.models import DocumentType, KnowledgeArticle, KnowledgeArticleRevision
+from core.services.dashboard.quick_templates import apply_template, get_template_for_user
 from core.services.field_filters import field_filter_controls
 from core.services.knowledge import (
     EDITORIAL_STATUSES,
@@ -48,6 +49,7 @@ from core.services.saved_list_filters import (
     saved_filter_guard,
 )
 from core.utils.ratelimit import ratelimit
+from core.views._quick_template_choices import render_quick_template_form
 from core.views.mixins import AssistantOrAboveRequiredMixin, LeadOrAdminRequiredMixin
 
 
@@ -226,38 +228,58 @@ class KnowledgeEditView(LeadOrAdminRequiredMixin, KnowledgeScopeMixin, View):
     def _selection(self, *, data=None, document_type=None):
         return KnowledgeTypeForm(data, facility=self.facility, initial={"document_type": document_type})
 
-    def _render(self, form, *, document_type=None, selection=None, change=None, status=200, current=None):
+    def _render(
+        self, form, *, document_type=None, selection=None, change=None, status=200, current=None, template=None
+    ):
         partial = (
             self.request.headers.get("HX-Request") == "true"
             and self.request.headers.get("HX-Target") == "knowledge-editor"
         )
-        return render(
-            self.request,
-            "core/knowledge/_editor.html" if partial else self.template_name,
-            {
-                "form": form,
-                "article": self.article,
-                "current": current,
-                "document_type": document_type,
-                "type_selection": selection,
-                "type_change": change,
-            },
-            status=200 if partial else status,
-        )
+        context = {
+            "form": form,
+            "article": self.article,
+            "current": current,
+            "document_type": document_type,
+            "type_selection": selection,
+            "type_change": change,
+        }
+        if partial:
+            return render(self.request, "core/knowledge/_editor.html", context)
+        if not self.article:
+            return render_quick_template_form(
+                self.request,
+                self.template_name,
+                context,
+                DocumentType.EntityType.KNOWLEDGE,
+                applied=template,
+                status=status,
+            )
+        return render(self.request, self.template_name, context, status=status)
 
     def get(self, request, **kwargs):
         revision = self.article.latest_revision if self.article else None
+        template = None
         if self.article:
             document_type = self.article.document_type
         else:
-            document_type = self._available_types[0] if len(self._available_types) == 1 else None
+            template = get_template_for_user(
+                request.user, self.facility, request.GET.get("template"), entity_type=DocumentType.EntityType.KNOWLEDGE
+            )
+            document_type = template.document_type if template else None
+            if document_type is None and len(self._available_types) == 1:
+                document_type = self._available_types[0]
         selection = (
             self._selection(document_type=document_type)
             if not self.article and len(self._available_types) > 1
             else None
         )
-        form = KnowledgeArticleForm(facility=self.facility, revision=revision, document_type=document_type)
-        return self._render(form, document_type=document_type, selection=selection)
+        form = KnowledgeArticleForm(
+            facility=self.facility,
+            revision=revision,
+            document_type=document_type,
+            initial=apply_template(template) if template else None,
+        )
+        return self._render(form, document_type=document_type, selection=selection, template=template)
 
     def _create_type(self, data, action):
         if len(self._available_types) < 2:
