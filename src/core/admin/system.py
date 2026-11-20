@@ -11,7 +11,6 @@ from unfold.admin import ModelAdmin
 from core.admin.mixins import FacilityScopedAdminMixin
 from core.admin_site import anlaufstelle_admin_site
 from core.models import AuditLog, Settings, StatisticsSnapshot
-from core.models.settings import DEFAULT_DOCUMENT_TYPE_FIELDS
 
 
 @admin.register(AuditLog, site=anlaufstelle_admin_site)
@@ -88,7 +87,7 @@ class SettingsAdmin(FacilityScopedAdminMixin, ModelAdmin):
         from core.services.system import log_settings_change, snapshot_settings
         from core.services.system.settings import lock_settings_protection
 
-        lock_settings_protection(obj, *(getattr(obj, name) for name in DEFAULT_DOCUMENT_TYPE_FIELDS.values()))
+        lock_settings_protection(obj, obj.default_document_type)
         before = snapshot_settings(Settings.objects.select_for_update().get(pk=obj.pk)) if change else {}
         super().save_model(request, obj, form, change)
         if change:

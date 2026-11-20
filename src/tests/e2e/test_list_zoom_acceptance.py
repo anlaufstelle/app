@@ -260,7 +260,7 @@ def test_opened_contact_cards_keep_their_targets_at_200_percent(browser, base_ur
         assert metrics["dpr"] == 2 and metrics["scroll"] <= metrics["viewport"], metrics
         assert not metrics["clipped"], metrics["clipped"]
         _assert_targets(targets, f"{count} opened contact cards")
-        assert any(t["testid"] == "event-detail-id-link" for t in targets), "contact rows must offer their ID link"
+        assert any(t["name"] == "Zum Eintrag" for t in targets), "the opened cards must offer their entry link"
     finally:
         context.close()
 

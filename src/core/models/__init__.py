@@ -20,7 +20,6 @@ from .mfa import EncryptedTOTPDevice
 from .offline_revocation import OfflineClientRevocation
 from .organization import Facility, Organization
 from .outcome import Milestone, OutcomeGoal
-from .personal_dashboard_layout import PersonalDashboardLayout
 from .personal_list_columns import PersonalListColumns
 from .personal_note import PersonalNote
 from .quick_template import QuickTemplate
@@ -60,7 +59,6 @@ __all__ = [
     "OfflineClientRevocation",
     "Organization",
     "OutcomeGoal",
-    "PersonalDashboardLayout",
     "PersonalListColumns",
     "PersonalNote",
     "QuickTemplate",

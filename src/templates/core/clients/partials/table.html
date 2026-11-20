@@ -65,9 +65,9 @@ steht.{% endcomment %}
                     <div class="flex items-start sm:items-center gap-1">
                     {% include "components/_list_bulk_checkbox.html" with bulk=bulk object=client label=client.pseudonym %}
                     <div class="min-w-0 flex-1">
-                    <div class="min-w-0">
-                        <div class="flex flex-wrap items-center gap-2">
-                            <span class="text-[14px] font-semibold text-ink break-words min-w-0">{{ client.pseudonym }}</span>
+                    <a href="{% url 'core:client_detail' client.pk %}" class="flex min-h-[44px] items-center md:inline md:min-h-0" data-testid="client-detail-link">
+                        <div class="flex items-center gap-2">
+                            <span class="text-[14px] font-semibold text-accent truncate hover:underline">{{ client.pseudonym }}</span>
                             <span x-show="isOffline" x-cloak
                                   class="inline-flex items-center px-1.5 py-0.5 rounded text-[12px] font-semibold bg-yellow-100 text-yellow-800 flex-shrink-0"
                                   data-testid="client-row-offline-badge"
@@ -104,9 +104,7 @@ steht.{% endcomment %}
                             </span>
                             {% endif %}
                         </div>
-                        {% url 'core:client_detail' client.pk as detail_url %}
-                        {% include "components/_list_id.html" with pk=client.pk url=detail_url label=client.pseudonym testid="client-detail-link" only %}
-                    </div>
+                    </a>
                     {# Mobile-Only: Stufe + Alter + Datum inline unter dem Pseudonym #}
                     <div class="sm:hidden mt-1">
                         <div class="flex items-center gap-2 flex-wrap">

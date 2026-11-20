@@ -9,20 +9,13 @@ import pytest
 from django.test import override_settings
 from django.urls import reverse
 
-from core.forms import CaseForm, ClientForm, EpisodeForm
 from core.forms.facility_settings import FacilitySettingsForm
-from core.forms.workitems import WorkItemForm
-from core.models import AuditLog, DocumentType, DocumentTypeField, Settings
+from core.models import AuditLog, DocumentType, Settings
 from core.services.system import update_settings
-from core.services.system.settings import get_default_document_type
 
 EDITABLE_FIELDS = {
     "facility_full_name",
     "default_document_type",
-    "default_client_document_type",
-    "default_case_document_type",
-    "default_episode_document_type",
-    "default_workitem_document_type",
     "session_timeout_minutes",
     "session_absolute_hours",
     "retention_anonymous_days",
@@ -63,13 +56,13 @@ EDITABLE_FIELDS = {
 
 def _post_data(settings_obj: Settings) -> dict[str, str]:
     data: dict[str, str] = {"expected_updated_at": settings_obj.updated_at.isoformat()}
-    for name in FacilitySettingsForm.Meta.fields:
+    for name in EDITABLE_FIELDS:
         value = getattr(settings_obj, name)
         if isinstance(value, bool):
             if value:
                 data[name] = "on"
-        elif isinstance(value, DocumentType):
-            data[name] = str(value.pk)
+        elif name == "default_document_type":
+            data[name] = str(value.pk) if value else ""
         elif value is None:
             # Refs #2129: ``max_storage_mb`` ist das erste NULLbare Feld des
             # Formulars — ``str(None)`` haette "None" gepostet und das Formular
@@ -117,49 +110,6 @@ class TestFacilitySettingsForm:
         choices = set(form.fields["default_document_type"].queryset.values_list("pk", flat=True))
         assert doc_type_contact.pk in choices
         assert foreign.pk not in choices
-
-    @pytest.mark.parametrize(
-        ("entity_type", "field_name", "form_class"),
-        [
-            ("client", "default_client_document_type", ClientForm),
-            ("case", "default_case_document_type", CaseForm),
-            ("episode", "default_episode_document_type", EpisodeForm),
-            ("workitem", "default_workitem_document_type", WorkItemForm),
-        ],
-    )
-    def test_restricted_default_is_ignored(
-        self, facility, staff_user, settings_obj, entity_type, field_name, form_class
-    ):
-        restricted = DocumentType.objects.create(
-            facility=facility,
-            name="Geschützter Typ",
-            entity_type=entity_type,
-            sensitivity=DocumentType.Sensitivity.HIGH,
-        )
-        for name in ("Erster erlaubter Typ", "Zweiter erlaubter Typ"):
-            DocumentType.objects.create(facility=facility, name=name, entity_type=entity_type)
-        setattr(settings_obj, field_name, restricted)
-        settings_obj.save(update_fields=[field_name])
-
-        form = form_class(facility=facility, user=staff_user)
-
-        assert form["document_type"].value() is None
-
-    def test_carrier_without_standard_is_ignored(self, facility, settings_obj):
-        assert get_default_document_type(facility, DocumentType.EntityType.KNOWLEDGE) is None
-
-    def test_prefill_only_applies_to_unbound_new_records(self, facility, settings_obj, staff_user, client_identified):
-        configured = DocumentType.objects.create(facility=facility, name="Vorauswahl", entity_type="client")
-        other = DocumentType.objects.create(facility=facility, name="Alternative", entity_type="client")
-        settings_obj.default_client_document_type = configured
-        settings_obj.save(update_fields=["default_client_document_type"])
-        client_identified.document_type = other
-        client_identified.save()
-
-        assert ClientForm(facility=facility, user=staff_user)["document_type"].value() == configured.pk
-        assert ClientForm(data={}, facility=facility, user=staff_user)["document_type"].value() is None
-        edit_form = ClientForm(instance=client_identified, facility=facility, user=staff_user)
-        assert edit_form["document_type"].value() == other.pk
 
 
 @pytest.mark.django_db
@@ -227,79 +177,6 @@ class TestFacilitySettingsView:
         assert response.status_code == 200
         settings_obj.refresh_from_db()
         assert settings_obj.default_document_type is None
-        assert not AuditLog.objects.filter(action=AuditLog.Action.SETTINGS_CHANGE).exists()
-
-    @pytest.mark.parametrize(
-        ("entity_type", "field_name"),
-        [
-            ("event", "default_document_type"),
-            ("client", "default_client_document_type"),
-            ("case", "default_case_document_type"),
-            ("episode", "default_episode_document_type"),
-            ("workitem", "default_workitem_document_type"),
-        ],
-    )
-    def test_saved_default_prefills_create_form(
-        self, client, admin_user, staff_user, facility, settings_obj, case_open, field_template, entity_type, field_name
-    ):
-        chosen = DocumentType.objects.create(facility=facility, name="Vorauswahl", entity_type=entity_type)
-        DocumentType.objects.create(facility=facility, name="Alternative", entity_type=entity_type)
-        DocumentTypeField.objects.create(document_type=chosen, field_template=field_template)
-        settings_url = reverse("core:facility_settings")
-        create_url = reverse(
-            f"core:{entity_type}_create", kwargs={"case_pk": case_open.pk} if entity_type == "episode" else {}
-        )
-        client.force_login(admin_user)
-        data = _post_data(settings_obj)
-        data[field_name] = str(chosen.pk)
-
-        assert client.post(settings_url, data).status_code == 302
-        settings_obj.refresh_from_db()
-        assert getattr(settings_obj, field_name) == chosen
-        entry = AuditLog.objects.get(action=AuditLog.Action.SETTINGS_CHANGE)
-        assert entry.detail == {"changed_fields": [field_name], "changes": {}}
-
-        client.force_login(staff_user)
-        response = client.get(create_url)
-        assert response.status_code == 200
-        metadata_form = response.context["meta_form" if entity_type == "event" else "form"]
-        assert metadata_form["document_type"].value() == chosen.pk
-        assert field_template.slug in response.context["data_form"].fields
-
-        chosen.is_active = False
-        chosen.save(update_fields=["is_active"])
-        response = client.get(create_url)
-        metadata_form = response.context["meta_form" if entity_type == "event" else "form"]
-        assert metadata_form["document_type"].value() != chosen.pk
-        assert field_template.slug not in response.context["data_form"].fields
-        chosen.is_active = True
-        chosen.save(update_fields=["is_active"])
-
-        client.force_login(admin_user)
-        data = _post_data(settings_obj)
-        data[field_name] = ""
-        assert client.post(settings_url, data).status_code == 302
-        client.force_login(staff_user)
-        response = client.get(create_url)
-        metadata_form = response.context["meta_form" if entity_type == "event" else "form"]
-        assert metadata_form["document_type"].value() is None
-
-    @pytest.mark.parametrize("invalid_type", ["foreign", "wrong_entity", "inactive"])
-    def test_invalid_person_default_is_rejected(
-        self, client, admin_user, facility, settings_obj, second_facility, invalid_type
-    ):
-        document_type = DocumentType.objects.create(
-            name="Unzulässiger Typ",
-            facility=second_facility if invalid_type == "foreign" else facility,
-            entity_type="event" if invalid_type == "wrong_entity" else "client",
-            is_active=invalid_type != "inactive",
-        )
-        client.force_login(admin_user)
-        data = _post_data(settings_obj)
-        data["default_client_document_type"] = str(document_type.pk)
-        response = client.post(reverse("core:facility_settings"), data)
-
-        assert "default_client_document_type" in response.context["form"].errors
         assert not AuditLog.objects.filter(action=AuditLog.Action.SETTINGS_CHANGE).exists()
 
     def test_stale_form_is_rejected_without_overwriting_newer_value(self, client, admin_user, settings_obj):

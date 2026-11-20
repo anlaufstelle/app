@@ -9,8 +9,4 @@ so the shift change (HTMX out-of-band swap) always has a target.{% endcomment %}
         <a href="{{ today_url }}" class="inline-flex items-center min-h-[44px] md:min-h-0 font-semibold text-accent hover:underline">{% if selection_hint.has_live_shift %}{% trans "zum laufenden Dienst" %}{% else %}{% trans "zu heute" %}{% endif %}</a>
     </p>
     {% endif %}
-    {% if activity_list_url %}
-    <a href="{{ activity_list_url }}" data-testid="zeitstrom-activity-list"
-       class="inline-flex items-center min-h-11 md:min-h-9 mb-3 px-3 btn-secondary">{% trans "Zur Aktivitätenliste" %}</a>
-    {% endif %}
 </div>
