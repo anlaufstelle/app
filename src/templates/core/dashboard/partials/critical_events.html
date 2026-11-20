@@ -1,0 +1,24 @@
+{% load i18n %}
+<section class="rounded-[10px] border border-subtle bg-surface p-4"
+         aria-labelledby="dashboard-critical-events-heading" data-testid="dashboard-critical-events">
+    <h2 id="dashboard-critical-events-heading" class="text-base font-bold text-ink">{% trans "Kritische Ereignisse" %}</h2>
+    <p class="mt-1 text-[13px] text-ink-muted">{% trans "Letzte 24 Stunden" %}</p>
+    {% if critical_events %}
+    <ul class="mt-2 divide-y divide-subtle">
+        {% for event in critical_events %}
+        <li>
+            <a class="flex min-h-11 items-center justify-between gap-3 rounded-md py-1.5 text-[13px] text-accent hover:underline focus-visible:outline focus-visible:outline-offset-2"
+               href="{% url 'core:event_detail' event.pk %}" data-testid="dashboard-critical-event-link">
+                <span class="min-w-0 break-words">
+                    <span class="block font-semibold">{{ event.document_type.name }}</span>
+                    {% if event.client and not event.is_anonymous %}<span class="block text-[12px] text-ink-soft">{{ event.client.pseudonym }}</span>{% endif %}
+                </span>
+                <time class="shrink-0 text-[12px] text-ink-soft" datetime="{{ event.occurred_at|date:'c' }}">{{ event.occurred_at|date:"SHORT_DATETIME_FORMAT" }}</time>
+            </a>
+        </li>
+        {% endfor %}
+    </ul>
+    {% else %}
+    <p class="mt-2 text-[13px] text-ink-muted">{% trans "Keine kritischen Ereignisse." %}</p>
+    {% endif %}
+</section>

@@ -41,6 +41,7 @@ ENTITY = {
     "field_templates": "field_template",
     "knowledge": "knowledge",
 }
+IDENTIFIER_COLUMN = "own:base:id"
 CREATOR_COLUMN = "own:base:created_by"
 CREATOR_LABEL = gettext_lazy("Erstellt von")
 CREATOR_ONLY_LISTS = frozenset({"attachments", "imports", "clients_trash", "cases_trash"})
@@ -452,6 +453,7 @@ def list_column_context(request, kind, page_rows, *, configuration=None):
     columns = [
         fresh.get(column["key"], {"key": column["key"], "kind": "unavailable", "label": _("Nicht verfügbar")})
         for column in config["columns"]
+        if column["key"] != IDENTIFIER_COLUMN
     ]
     entry_column = next((column for column in columns if column["key"] == DEFAULT_KEYS[kind][0]), None)
     if entry_column:
