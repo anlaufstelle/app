@@ -122,6 +122,10 @@ Trefferzahl steht bei der Liste und wird vorgelesen.
 Archivierte Titel öffnen eine schreibgeschützte Detailansicht für die
 Redaktion. Die Reaktivierung zeigt vorab, ob der Artikel wieder für das Team
 erscheint.
+Bei mehr als einem Artikeltyp zeigt das Anlageformular eine native Auswahl.
+Die Zusatzfelder erscheinen bei der Auswahl und bleiben per „Zusatzfelder laden“
+auch ohne JavaScript erreichbar. Eine Rückfrage nennt die beim Wechsel zu
+verwerfenden Angaben. Titel, Kategorie und Text bleiben im Formular.
 
 Schnellaktionen verwenden serverseitig freigegebene Links. Pins und Sortiermodus
 sind browserlokal je Konto/Einrichtung; automatische Reihenfolge ändert sich erst
