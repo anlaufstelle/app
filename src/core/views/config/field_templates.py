@@ -138,6 +138,7 @@ class ConfigFieldTemplateCreateView(FacilityAdminRequiredMixin, View):
                     "max_value",
                     "is_required",
                     "is_encrypted",
+                    "show_as_badge",
                     "sensitivity",
                     "default_value",
                     "help_text",
