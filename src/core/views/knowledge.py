@@ -9,8 +9,6 @@ from django.contrib import messages
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.core.paginator import Paginator
 from django.db.models import Q
-from django.db.models.fields.json import KeyTextTransform
-from django.db.models.functions import Coalesce, Lower
 from django.forms import DateTimeField, UUIDField
 from django.http import Http404, HttpResponseBadRequest
 from django.shortcuts import get_object_or_404, redirect, render
@@ -24,15 +22,18 @@ from core.constants import DEFAULT_PAGE_SIZE, RATELIMIT_MUTATION
 from core.forms.knowledge import KnowledgeArticleForm
 from core.models import KnowledgeArticle, KnowledgeArticleRevision
 from core.services.knowledge import (
+    EDITORIAL_STATUSES,
     KnowledgeConflictError,
     archive_article,
     category_choices,
+    editorial_filter_chips,
+    editorial_filter_state,
+    filtered_editorial_articles,
     published_articles,
     reactivate_article,
     save_article,
 )
 from core.services.knowledge_markdown import render_article_markdown
-from core.services.knowledge_schema import KNOWLEDGE_TITLE
 from core.utils.ratelimit import ratelimit
 from core.views.mixins import AssistantOrAboveRequiredMixin, LeadOrAdminRequiredMixin
 
@@ -124,25 +125,27 @@ class KnowledgeEditorialView(LeadOrAdminRequiredMixin, KnowledgeListView):
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
-        articles = self.editorial_articles().alias(
-            editorial_title=Coalesce(
-                KeyTextTransform(KNOWLEDGE_TITLE, "draft_revision__data_json"),
-                KeyTextTransform(KNOWLEDGE_TITLE, "published_revision__data_json"),
-            )
-        )
-        q = context["q"]
-        if q:
-            articles = articles.filter(editorial_title__icontains=q)
-        page = Paginator(articles.order_by(Lower("editorial_title"), "pk"), DEFAULT_PAGE_SIZE).get_page(
-            self.request.GET.get("page")
-        )
-        categories = category_choices(self.facility)
+        filters, categories = editorial_filter_state(self.facility, self.request.GET)
+        articles = filtered_editorial_articles(self.editorial_articles(), filters)
+        page = Paginator(articles, DEFAULT_PAGE_SIZE).get_page(self.request.GET.get("page"))
         return {
             **context,
+            "categories": categories,
+            "status_labels": EDITORIAL_STATUSES,
+            "editorial_filters": filters,
+            "list_search_params": {key: value for key, value in filters.items() if key != "q"},
+            "active_filters": editorial_filter_chips(filters, categories),
             "page": page,
-            "rows": [(article, categories.get(article.latest_revision.category)) for article in page],
+            "rows": [
+                (
+                    article,
+                    categories.get(article.latest_revision.category),
+                    EDITORIAL_STATUSES[article.editorial_status],
+                )
+                for article in page
+            ],
             "result_count": page.paginator.count,
-            "pagination_params": urlencode({"q": q}) if q else "",
+            "pagination_params": urlencode(filters),
         }
 
 

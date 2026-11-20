@@ -1,5 +1,7 @@
 """The knowledge views distinguish drafts, publications and facility access."""
 
+from html import unescape
+
 import pytest
 from django.urls import reverse
 
@@ -130,6 +132,54 @@ def test_history_handles_published_revisions_without_an_author(client, facility,
     response = client.get(history, {"version": article.published_revision_id})
     assert response.status_code == 200
     assert "Gefüllte Versionshistorie" in response.content.decode()
+
+
+def test_editorial_filters_current_status_and_category(client, facility, lead_user, monkeypatch):
+    values = {
+        "artikel-titel": "Anleitung",
+        "artikel-kategorie": "ablaeufe",
+        "artikel-inhalt": "Inhalt",
+    }
+    revised = save_article(facility, lead_user, values, publish=True)
+    revised = save_article(
+        facility,
+        lead_user,
+        {**values, "artikel-kategorie": "checklisten"},
+        article=revised,
+        expected_revision=revised.latest_revision_id,
+    )
+    draft = save_article(facility, lead_user, {**values, "artikel-kategorie": "checklisten"})
+    published = save_article(facility, lead_user, values, publish=True)
+    archived = save_article(facility, lead_user, values)
+    archive_article(archived, lead_user, expected_revision=archived.latest_revision_id)
+
+    client.force_login(lead_user)
+    url = reverse("core:knowledge_editorial")
+    for status, expected in (("draft", draft), ("published", published), ("revision", revised), ("archived", archived)):
+        response = client.get(url, {"status": status})
+        assert list(response.context["page"]) == [expected]
+
+    response = client.get(
+        url,
+        {"status": "revision", "category": "checklisten", "q": "Anlei"},
+        headers={"HX-Request": "true", "HX-Target": "knowledge-results"},
+    )
+    assert list(response.context["page"]) == [revised]
+    assert response.context["pagination_params"] == "q=Anlei&status=revision&category=checklisten"
+    assert b'role="status"' in response.content and b'hx-swap-oob="innerHTML"' in response.content
+    assert b"<html" not in response.content
+    chips = {chip["key"]: chip["remove_url"] for chip in response.context["active_filters"]}
+    assert chips["status"] == f"{url}?q=Anlei&category=checklisten"
+    assert chips["category"] == f"{url}?q=Anlei&status=revision"
+    assert chips["q"] == f"{url}?status=revision&category=checklisten"
+    assert client.get(url, {"status": "forged", "category": "unknown"}).context["result_count"] == 4
+
+    monkeypatch.setattr("core.views.knowledge.DEFAULT_PAGE_SIZE", 1)
+    first_page = client.get(url, {"category": "checklisten"})
+    assert "?page=2&category=checklisten" in unescape(first_page.content.decode())
+    second_page = client.get(url, {"category": "checklisten", "page": 2})
+    assert second_page.context["page"].number == 2
+    assert second_page.context["result_count"] == 2
 
 
 @pytest.mark.parametrize("publish", [False, True])

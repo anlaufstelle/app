@@ -1,7 +1,10 @@
 {% load i18n %}
-{% if partial %}{% include "core/knowledge/_search_status.html" %}{% endif %}
-{% url 'core:knowledge_editorial' as search_url %}
-{% include "core/knowledge/_search_query.html" %}
+{% if partial %}
+    {% include "core/knowledge/_editorial_status.html" %}
+    {% include "core/knowledge/_editorial_filters.html" %}
+{% endif %}
+{% url 'core:knowledge_editorial' as clear_filters_url %}
+{% include "components/_list_filter_chips.html" with filter_target="#knowledge-results" filter_spinner="global-search-spinner" %}
 <div class="sm:overflow-x-auto">
     <table class="list-table" aria-label="{% trans 'Redaktion' %}">
         <thead>
@@ -13,7 +16,7 @@
             </tr>
         </thead>
         <tbody>
-            {% for article, category in rows %}
+            {% for article, category, status_label in rows %}
             <tr class="hover:bg-canvas">
                 <td data-label="{% trans 'Titel' %}">
                     <a href="{% if article.archived_at %}{% url 'core:knowledge_detail' article.pk %}{% else %}{% url 'core:knowledge_edit' article.pk %}{% endif %}"
@@ -23,12 +26,10 @@
                 <td data-label="{% trans 'Status' %}">
                     {% if article.archived_at %}
                         <div class="flex flex-wrap items-center gap-x-3">
-                            <span>{% trans "Archiviert" %}</span>
+                            <span>{{ status_label }}</span>
                             <a href="{% url 'core:knowledge_reactivate' article.pk %}" class="inline-flex items-center min-h-[44px] md:min-h-0 text-accent hover:underline">{% trans "Reaktivieren" %}</a>
                         </div>
-                    {% elif article.draft_revision and article.published_revision %}{% trans "Entwurf zur veröffentlichten Fassung" %}
-                    {% elif article.draft_revision %}{% trans "Entwurf" %}
-                    {% else %}{% trans "Veröffentlicht" %}{% endif %}
+                    {% else %}{{ status_label }}{% endif %}
                 </td>
                 <td data-label="{% trans 'Zuletzt geändert am' %}">
                     {% with changed_at=article.archived_at|default:article.latest_revision.created_at %}
@@ -39,7 +40,7 @@
             {% empty %}
             <tr>
                 <td colspan="4">
-                    {% if q %}{% trans "Keine passenden Artikel gefunden." %}{% else %}{% trans "Es gibt noch keine Artikel." %}{% endif %}
+                    {% if editorial_filters %}{% trans "Keine passenden Artikel gefunden." %}{% else %}{% trans "Es gibt noch keine Artikel." %}{% endif %}
                 </td>
             </tr>
             {% endfor %}
