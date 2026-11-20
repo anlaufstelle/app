@@ -12,25 +12,49 @@ pytestmark = pytest.mark.e2e
 
 @pytest.mark.smoke
 class TestSidebarCreateButtons:
-    """Anlage-Links sind direkt sichtbar und funktional."""
+    """Anlage-Links im aufklappbaren Desktop-Menü."""
 
-    def test_all_create_buttons_visible(self, authenticated_page, base_url):
-        """Die Seitenleiste zeigt Anlage-Links ohne vorherigen Menueklick."""
+    def test_create_buttons_open_and_close_with_keyboard_and_pointer(self, authenticated_page, base_url):
         page = authenticated_page
         page.goto(f"{base_url}/", wait_until="domcontentloaded")
+        trigger = page.get_by_test_id("sidebar-create-btn")
+        dropdown = page.get_by_test_id("sidebar-create-dropdown")
+        nav = page.get_by_test_id("nav-items")
+        expect(dropdown).to_be_hidden()
+        nav_position = nav.bounding_box()
 
-        dropdown = page.locator("[data-testid='quick-create-desktop']")
-        dropdown.wait_for(state="visible", timeout=10000)
-        assert dropdown.locator("[data-testid='sidebar-create-event']").is_visible()
-        assert dropdown.locator("[data-testid='sidebar-create-workitem']").is_visible()
-        assert dropdown.locator("[data-testid='sidebar-create-client']").is_visible()
+        trigger.press("Enter")
+        for kind in ("event", "client", "workitem", "case"):
+            expect(dropdown.get_by_test_id(f"sidebar-create-{kind}")).to_be_visible()
+        assert nav.bounding_box() == nav_position
+        trigger.press("Tab")
+        expect(dropdown.get_by_test_id("sidebar-create-event")).to_be_focused()
+        page.keyboard.press("Escape")
+        expect(dropdown).to_be_hidden()
+        expect(trigger).to_be_focused()
+
+        trigger.click()
+        expect(dropdown).to_be_visible()
+        page.locator("main h1").first.click()
+        expect(dropdown).to_be_hidden()
+
+        page.set_viewport_size({"width": 800, "height": 350})
+        trigger.click()
+        order = dropdown.locator("select")
+        order.focus()
+        expect(order).to_be_in_viewport(ratio=1)
+        expect(page.get_by_role("button", name="Abmelden", exact=True)).to_be_in_viewport(ratio=1)
+        page.keyboard.press("Escape")
+        expect(trigger).to_be_focused()
+        expect(trigger).to_be_in_viewport(ratio=1)
 
     def test_aufgabe_navigates_to_workitem_create(self, authenticated_page, base_url):
         """Klick auf 'Aufgabe' in der Seitenleiste navigiert zur WorkItem-Erstellungsseite."""
         page = authenticated_page
         page.goto(f"{base_url}/", wait_until="domcontentloaded")
 
-        page.locator("[data-testid='sidebar-create-workitem']").click()
+        page.get_by_test_id("sidebar-create-btn").click()
+        page.get_by_test_id("sidebar-create-workitem").click()
         page.wait_for_url(re.compile(r"/workitems/new/"), timeout=10000)
 
         assert "/workitems/new/" in page.url
@@ -40,7 +64,8 @@ class TestSidebarCreateButtons:
         page = authenticated_page
         page.goto(f"{base_url}/", wait_until="domcontentloaded")
 
-        page.locator("[data-testid='sidebar-create-client']").click()
+        page.get_by_test_id("sidebar-create-btn").click()
+        page.get_by_test_id("sidebar-create-client").click()
         page.wait_for_url(re.compile(r"/clients/new/"), timeout=10000)
 
         assert "/clients/new/" in page.url
@@ -73,7 +98,9 @@ class TestQuickActionPins:
     def test_multiple_pins_survive_reload_and_sort_changes(self, authenticated_page, base_url):
         page = authenticated_page
         page.goto(f"{base_url}/", wait_until="domcontentloaded")
-        panel = page.locator('[data-testid="quick-create-desktop"]')
+        trigger = page.get_by_test_id("sidebar-create-btn")
+        panel = page.get_by_test_id("sidebar-create-dropdown")
+        trigger.click()
         task = panel.locator('[data-quick-create-pin="workitem"]')
         person = panel.locator('[data-quick-create-pin="client"]')
         task.click()
@@ -85,6 +112,8 @@ class TestQuickActionPins:
             expect(links.nth(0)).to_have_attribute("data-quick-create-action", "workitem")
             expect(links.nth(1)).to_have_attribute("data-quick-create-action", "client")
         page.reload(wait_until="domcontentloaded")
+        expect(panel).to_be_hidden()
+        trigger.click()
         expect(task).to_have_attribute("aria-pressed", "true")
         expect(person).to_have_attribute("aria-pressed", "true")
         person.click()
@@ -93,7 +122,8 @@ class TestQuickActionPins:
     def test_pin_keeps_keyboard_focus_and_accessible_name(self, authenticated_page, base_url):
         page = authenticated_page
         page.goto(f"{base_url}/", wait_until="domcontentloaded")
-        pin = page.locator('[data-testid="quick-create-desktop"] [data-quick-create-pin="case"]')
+        page.get_by_test_id("sidebar-create-btn").click()
+        pin = page.get_by_test_id("sidebar-create-dropdown").locator('[data-quick-create-pin="case"]')
         pin.wait_for(state="visible")
         label = pin.get_attribute("aria-label")
         pin.focus()

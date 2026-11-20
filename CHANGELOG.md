@@ -32,7 +32,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **Persönliche Standardansicht** (#2930) — Eine benannte Ansicht kann pro Liste beim Öffnen automatisch geladen werden. Direkte Listenlinks und „Alle zurücksetzen“ haben Vorrang.
 - **Werte und Kontakte ausschließen** (#2941) — Listen können Auswahlwerte, Dokumentationstypen und erfassende Konten ausschließen und nach ausgefüllten Zahl- und Datumsfeldern filtern. Personen und Fälle lassen sich ohne passenden sichtbaren Kontakt finden, bei Bedarf allein nach Kontaktzeitraum.
 - **Sammelaktionen mit Prüfseite** (#2923) — Für markierte Zeilen der aktuellen Seite stehen Personen-Löschanträge, Kontaktlöschungen oder -anträge, Fallverantwortung und Fallstatus sowie Löschentscheidungen bereit. Eine Prüfseite zeigt die Folgen; jeder Eintrag erhält ein eigenes Ergebnis unter den bisherigen Rechten und Vier-Augen-Regeln.
-- **Direkte Schnellaktionen** (#2870) — Ereignis, Person, Aufgabe und Fall sind gemäß Rolle direkt aus der Navigation erreichbar. Favoriten und die Reihenfolgen „Für mich“, „Zuletzt genutzt“ und „Fest“ werden persönlich je Konto und Einrichtung auf diesem Gerät gespeichert.
+- **Schnellaktionen mit Favoriten** (#2870) — Am Desktop klappt „Neu erstellen“ die für die Rolle verfügbaren Aktionen auf, mobil öffnet die bevorzugte Aktion direkt das Formular. Favoriten und die Reihenfolge bleiben je Konto und Einrichtung auf diesem Gerät gespeichert.
 
 ### Changed
 
