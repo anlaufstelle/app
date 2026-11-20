@@ -255,6 +255,7 @@ class EventCreateView(AssistantOrAboveRequiredMixin, IdempotentCreateMixin, View
             return _invalid_form_response(form)
         self._restore_case_context(request, context)
         context["reselect_files"] = bool(request.FILES)
+        context["quick_templates"] = list_templates_for_user(request.user, request.current_facility)
         return render(request, "core/events/create.html", context)
 
     def _confirmed_redirect(self, request, *args, message=None, **kwargs):

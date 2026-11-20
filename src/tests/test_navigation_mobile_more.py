@@ -102,7 +102,7 @@ class TestMoreMenuPerRole:
     def test_assistant(self, client, assistant_user):
         """Assistants see contacts before files in the complete mobile menu."""
         entries = _more_entries(_render(client, assistant_user))
-        assert entries == ["/events/", "/attachments/", "/wissen/", ZEITSTROM_HILFE, PROFIL, SPRACHE, ABMELDEN]
+        assert entries == ["/events/", "/attachments/", "/knowledge/", ZEITSTROM_HILFE, PROFIL, SPRACHE, ABMELDEN]
 
     def test_staff(self, client, staff_user):
         """Staff see contacts before cases; privacy needs an own pending request."""
@@ -111,7 +111,7 @@ class TestMoreMenuPerRole:
             "/events/",
             "/cases/",
             "/attachments/",
-            "/wissen/",
+            "/knowledge/",
             ZEITSTROM_HILFE,
             PROFIL,
             SPRACHE,
@@ -133,7 +133,7 @@ class TestMoreMenuPerRole:
             "/events/",
             "/cases/",
             "/attachments/",
-            "/wissen/",
+            "/knowledge/",
             "/datenschutz/",
             ZEITSTROM_HILFE,
             PROFIL,
@@ -149,7 +149,7 @@ class TestMoreMenuPerRole:
             "/events/",
             "/cases/",
             "/attachments/",
-            "/wissen/",
+            "/knowledge/",
             "/statistics/",
             "/datenschutz/",
             ZEITSTROM_HILFE,
@@ -168,7 +168,7 @@ class TestMoreMenuPerRole:
             "/events/",
             "/cases/",
             "/attachments/",
-            "/wissen/",
+            "/knowledge/",
             "/statistics/",
             "/datenschutz/",
             "/verwaltung/",

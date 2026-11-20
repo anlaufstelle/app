@@ -124,6 +124,11 @@ Listensuche wartet auf abgeschlossene IME-Eingaben.
 native Filter für Aktion, Objekttyp, Datum und Schicht. Die Beschreibung
 öffnet Details mit einem nativen Aufklappelement in derselben Zelle, auch
 per Tastatur und ohne JavaScript. Die Tabelle ist serverseitig paginiert.
+**Schnellvorlagen.** Die Vorlagen stehen oberhalb des Anlageformulars und
+sind nach Träger und Leserecht ausgewählt. Eine weitere Vorlage öffnet nach
+einer Änderung oder fehlgeschlagenen Prüfung einen neuen Tab. Ohne JavaScript
+öffnen Vorlagen immer einen neuen Tab. Die Verwaltung verwendet die typisierten
+Felder, die üblichen Formularmeldungen und den gemeinsamen Tabellenrahmen.
 
 **Wissen.** Der Bereich verwendet dieselbe Kopfzeilensuche, dieselben
 Feldvorlagen und denselben Formularaufbau. Die Übersicht gruppiert Artikel

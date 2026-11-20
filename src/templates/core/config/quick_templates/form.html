@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{% load i18n nav_tags %}
+
+{% block title %}{% if template.created_at %}{% trans "Schnellvorlage bearbeiten" %}{% else %}{% trans "Neue Schnellvorlage" %}{% endif %} – Anlaufstelle{% endblock %}
+
+{% block content %}
+<div class="max-w-2xl">
+    {% back_link %}
+    <h1 class="text-[22px] font-bold text-ink mb-6">
+        {% if template.created_at %}{% trans "Schnellvorlage bearbeiten" %}{% else %}{% trans "Neue Schnellvorlage" %}{% endif %}
+    </h1>
+    {% if not template %}
+    <form method="get" class="space-y-4" novalidate>
+        {% include "core/_form_errors.html" %}
+        <div class="card p-5">
+            {% include "components/_form_field.html" with field=form.document_type %}
+        </div>
+        <button type="submit" class="min-h-11 px-4 py-2 btn-primary">{% trans "Weiter" %}</button>
+    </form>
+    {% else %}
+    <form method="post" class="space-y-4" novalidate>
+        {% csrf_token %}
+        {% if not template.created_at %}<input type="hidden" name="document_type" value="{{ template.document_type_id }}">{% endif %}
+        {% include "core/_form_errors.html" %}
+        <div class="card p-5 space-y-4">
+            <p class="text-sm text-ink-soft">
+                {{ template.document_type.get_entity_type_display }} · {{ template.document_type.name }}
+                {% if not template.document_type.is_active %}({% trans "deaktiviert" %}){% endif %}
+            </p>
+            {% include "components/_form_field.html" with field=form.name %}
+            {% include "components/_form_field.html" with field=form.sort_order %}
+            {% include "components/_form_field.html" with field=form.is_active %}
+        </div>
+        {% if form.stale_prefill %}
+        <p role="status" class="text-sm text-ink-soft">{% trans "Beim Speichern entfallen Vorbelegungen, die für diesen Typ nicht mehr zulässig sind." %}</p>
+        {% endif %}
+        {% if form.prefill_fields %}
+        <fieldset class="card p-5 space-y-4">
+            <legend class="px-2 text-sm font-bold text-ink">{% trans "Vorbelegte Werte" %}</legend>
+            <p class="text-sm text-ink-soft">{% trans "Vorbelegungen sind für unverschlüsselte Angaben der Stufe Normal möglich. Dateien sind ausgenommen." %}</p>
+            {% for field in form.prefill_fields %}
+                {% include "components/_form_field.html" %}
+            {% endfor %}
+        </fieldset>
+        {% endif %}
+        <div class="flex flex-col sm:flex-row gap-2.5 pt-2">
+            <button type="submit" class="min-h-11 px-4 py-2 btn-primary">
+                {% if template.created_at %}{% trans "Speichern" %}{% else %}{% trans "Anlegen" %}{% endif %}
+            </button>
+            <a href="{% url 'core:config_quick_template_list' %}" class="inline-flex items-center justify-center min-h-11 px-4 py-2 btn-secondary">{% trans "Abbrechen" %}</a>
+        </div>
+    </form>
+    {% endif %}
+</div>
+{% endblock %}
