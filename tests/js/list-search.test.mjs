@@ -69,35 +69,6 @@ describe("on a list page", () => {
         expect(state.hasResults).toBe(false);
     });
 
-    it("submits the list toolbar immediately and closes unselected global results", () => {
-        const state = mount();
-        const event = { currentTarget: document.createElement("form"), preventDefault: vi.fn() };
-        event.currentTarget.setAttribute("data-local-search", "");
-        state.$refs.input.value = "Anna";
-        type(state, "Anna");
-        state.toggleGlobal();
-
-        state.submitSearch(event);
-        vi.advanceTimersByTime(400);
-
-        expect(event.preventDefault).toHaveBeenCalledOnce();
-        expect(hidden().value).toBe("Anna");
-        expect(htmx.trigger).toHaveBeenCalledExactlyOnceWith(hidden(), "list-search");
-        expect(state.hasResults).toBe(false);
-    });
-
-    it("lets the search form submit natively without HTMX", () => {
-        const state = mount();
-        const event = { currentTarget: document.createElement("form"), preventDefault: vi.fn() };
-        event.currentTarget.setAttribute("data-local-search", "");
-        vi.stubGlobal("htmx", undefined);
-        type(state, "Anna");
-
-        state.submitSearch(event);
-        vi.advanceTimersByTime(400);
-        expect(event.preventDefault).not.toHaveBeenCalled();
-    });
-
     it("waits for a finished IME composition", () => {
         const state = mount();
         type(state, "に", { isComposing: true });

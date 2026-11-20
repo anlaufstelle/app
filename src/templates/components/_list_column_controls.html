@@ -11,8 +11,6 @@
 {% elif list_columns.kind == 'cases' %}
     {% include "core/cases/partials/_legal_hold_badge.html" with case=row.object %}
     {% if row.object.pk in pending_deletion_case_ids %}<span class="badge bg-amber-100 text-amber-800" data-testid="case-row-deletion-pending-badge">{% trans "Löschung beantragt" %}</span>{% endif %}
-{% elif list_columns.kind == 'knowledge' and row.object.archived_at %}
-    <a href="{% url 'core:knowledge_reactivate' row.object.pk %}" class="inline-flex items-center min-h-11 px-2 text-sm text-accent hover:underline">{% trans "Reaktivieren" %}</a>
 {% elif list_columns.kind == 'field_templates' %}
     {% include "core/config/field_templates/partials/_copy_link.html" with source=row.object only %}
     <form method="post" action="{% url 'core:config_fieldtemplate_toggle' row.object.pk %}" class="inline" novalidate>{% csrf_token %}<input type="hidden" name="active" value="{% if row.object.is_active %}0{% else %}1{% endif %}"><button class="min-h-11 px-2 text-ink-muted hover:text-accent" data-testid="fieldtemplate-toggle-btn">{% if row.object.is_active %}{% trans "Deaktivieren" %}{% else %}{% trans "Aktivieren" %}{% endif %}</button></form>

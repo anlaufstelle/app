@@ -150,14 +150,12 @@ class FieldTemplate(ReportKeyMixin, SluggedModel):
 
     def clean(self):
         from core.services.dynamic_protection import validate_configuration_facility
-        from core.services.knowledge_schema import validate_knowledge_template
+        from core.services.knowledge_schema import FIELD_TYPES, validate_knowledge_template
 
         super().clean()
         validate_configuration_facility(self, self.facility_id)
-        previous = (
-            None if self._state.adding else type(self).objects.for_facility(self.facility_id).filter(pk=self.pk).first()
-        )
-        validate_knowledge_template(self, previous)
+        if self.slug in FIELD_TYPES and not self._state.adding:
+            validate_knowledge_template(self, type(self).objects.filter(pk=self.pk).first())
         self._validate_explicit_high_types()
         if self.slug and not _SLUG_RE.fullmatch(self.slug):
             raise ValidationError({"slug": _("Nur a-z, 0-9 und Bindestriche erlaubt.")})
@@ -171,7 +169,7 @@ class FieldTemplate(ReportKeyMixin, SluggedModel):
             )
         from core.services.config.mutations import validate_field_type_change
 
-        validate_field_type_change(self, previous)
+        validate_field_type_change(self, type(self).objects.for_facility(self.facility_id).filter(pk=self.pk).first())
         self._validate_number_range()
         self._validate_option_changes()
         self._validate_default_value()

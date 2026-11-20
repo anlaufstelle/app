@@ -66,9 +66,9 @@ def _fill_after_htmx_swap(page, selector, value):
 
 
 class TestAktivitaetslogStartseite:
-    """Zeitstrom mit Schichtauswahl und Schnellaktionen."""
+    """Login → Aktivitätslog-Startseite mit TimeFilter-Tabs."""
 
-    def test_zeitstrom_route_is_available(self, authenticated_page):
+    def test_login_redirects_to_dashboard(self, authenticated_page):
         page = authenticated_page
         assert page.url.endswith("/")
         assert page.locator("h1").inner_text() == "Zeitstrom"

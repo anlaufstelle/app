@@ -25,8 +25,6 @@ Erstellzeit — analog zur Inbox (:class:`core.views.workitems.WorkItemInboxView
 
 from __future__ import annotations
 
-from datetime import timedelta
-
 from django.db.models import Case, IntegerField, Value, When
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
@@ -62,8 +60,20 @@ def _bucket(workitem, today) -> str:
     return ""
 
 
-def _ordered_open_workitems(facility, today):
-    return (
+def build_focus_box(facility) -> dict:
+    """Gruppierte Team-Aufgaben mit Handlungsbedarf für die Sidebar.
+
+    Liefert ein Dict:
+
+    - ``groups``           — Liste nicht-leerer Gruppen ``{"key", "label", "items"}``
+                             in Reihenfolge absteigenden Handlungsdrucks.
+    - ``shown_count``      — Anzahl tatsächlich angezeigter Aufgaben (≤ Limit).
+    - ``total_open_count`` — alle offenen/laufenden Aufgaben der Einrichtung.
+    - ``has_more``         — True, wenn mehr offene Aufgaben existieren als gezeigt.
+    """
+    today = timezone.localdate()
+
+    qs = (
         workitems_for_read(facility)
         .filter(status__in=_OPEN_STATUSES)
         .select_related("client", "assigned_to")
@@ -86,42 +96,12 @@ def _ordered_open_workitems(facility, today):
         .order_by("due_date_bucket", "due_date", "priority_order", "-created_at")
     )
 
-
-def dashboard_my_tasks(facility, user):
-    return _ordered_open_workitems(facility, timezone.localdate()).filter(assigned_to=user)[:3]
-
-
-def dashboard_my_reminders(facility, user):
-    last_day = timezone.localdate() + timedelta(days=6)
-    return (
-        workitems_for_read(facility)
-        .filter(assigned_to=user, status__in=_OPEN_STATUSES, remind_at__lte=last_day)
-        .select_related("client")
-        .order_by("remind_at", "due_date", "-created_at", "pk")[:5]
-    )
-
-
-def build_focus_box(facility, *, limit=FOCUS_BOX_LIMIT) -> dict:
-    """Gruppierte Team-Aufgaben mit Handlungsbedarf für die Sidebar.
-
-    Liefert ein Dict:
-
-    - ``groups``           — Liste nicht-leerer Gruppen ``{"key", "label", "items"}``
-                             in Reihenfolge absteigenden Handlungsdrucks.
-    - ``shown_count``      — Anzahl tatsächlich angezeigter Aufgaben (≤ Limit).
-    - ``total_open_count`` — alle offenen/laufenden Aufgaben der Einrichtung.
-    - ``has_more``         — True, wenn mehr offene Aufgaben existieren als gezeigt.
-    """
-    today = timezone.localdate()
-
-    qs = _ordered_open_workitems(facility, today)
-
     total_open_count = qs.count()
 
     buckets: dict[str, list] = {key: [] for key, _label in _GROUP_LABELS}
     shown = 0
     for workitem in qs.iterator():
-        if shown >= limit:
+        if shown >= FOCUS_BOX_LIMIT:
             break
         key = _bucket(workitem, today)
         if not key:
