@@ -1,0 +1,45 @@
+{% load i18n core_tags %}
+{% if partial %}{% include "core/activities/partials/status.html" %}{% endif %}
+<div class="sm:overflow-x-auto">
+    <table class="list-table" aria-label="{% trans 'Aktivitäten' %}">
+        <thead>
+            <tr>
+                <th scope="col">{% trans "Zeitpunkt" %}</th>
+                <th scope="col">{% trans "Aktion" %}</th>
+                <th scope="col">{% trans "Person" %}</th>
+                <th scope="col">{% trans "Beschreibung" %}</th>
+                <th scope="col">{% trans "Ausgeführt von" %}</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for activity in page %}
+            <tr>
+                <td data-label="{% trans 'Zeitpunkt' %}"><time datetime="{{ activity.occurred_at|date:'c' }}" class="font-mono text-ink-muted">{{ activity.occurred_at|date:"DATETIME_FORMAT" }}</time></td>
+                <td data-label="{% trans 'Aktion' %}">{{ activity.get_verb_display }}</td>
+                <td data-label="{% trans 'Person' %}">{{ activity.feed_person|default:"–" }}</td>
+                <td data-label="{% trans 'Beschreibung' %}">
+                    <details class="group min-w-0" data-activity-details>
+                        <summary class="flex items-center gap-1.5 min-h-11 md:min-h-9 cursor-pointer text-accent font-semibold hover:underline [overflow-wrap:anywhere] [&::-webkit-details-marker]:hidden">
+                            <svg aria-hidden="true" class="size-4 shrink-0 group-open:rotate-180" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5"><path stroke-linecap="round" stroke-linejoin="round" d="m5 8 5 5 5-5"/></svg>
+                            {{ activity|activity_summary }}
+                        </summary>
+                        <div class="rounded-md bg-canvas px-3 py-2 text-sm text-ink-soft">
+                            <span class="font-semibold">{% trans "Objekttyp:" %}</span> {{ activity|target_type_label }}
+                            {% activity_target_url activity True as target_url %}
+                            {% if target_url %}<a href="{{ target_url }}" class="flex items-center min-h-11 text-accent hover:underline">{% trans "Zum Objekt" %}</a>{% endif %}
+                        </div>
+                    </details>
+                </td>
+                <td data-label="{% trans 'Ausgeführt von' %}">{% if activity.actor and activity.actor.facility_id == activity.facility_id %}{{ activity.actor.get_short_name|default:activity.actor.username }}{% else %}–{% endif %}</td>
+            </tr>
+            {% empty %}
+            <tr><td colspan="5">
+                {% if invalid_dates %}{% trans "Das Bis-Datum liegt vor dem Von-Datum." %}
+                {% elif q or filters %}{% trans "Keine passenden Aktivitäten gefunden." %}
+                {% else %}{% trans "Es gibt noch keine Aktivitäten." %}{% endif %}
+            </td></tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% include "components/_pagination.html" with page=page extra_params=pagination_params only %}

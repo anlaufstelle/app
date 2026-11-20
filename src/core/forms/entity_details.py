@@ -18,7 +18,7 @@ class EntityDetailsMixin(forms.ModelForm):
 
     details_original_keys: set[str]
 
-    def configure_details(self, facility, user, entity_type):
+    def configure_details(self, facility, user, entity_type, *, initial_data=None):
         self.details_old_data = dict(self.instance.data_json or {})
         self.details_old_type_id = self.instance.document_type_id
         self.details_visible_old_data = visible_stored_details(self.instance, user)
@@ -51,7 +51,7 @@ class EntityDetailsMixin(forms.ModelForm):
             and self.add_prefix("document_type") not in self.details_original_keys
             and not any(slug in self.data for slug in slugs)
         )
-        initial = decrypt_dynamic_text_data(self.details_visible_old_data)
+        initial = initial_data if initial_data is not None else decrypt_dynamic_text_data(self.details_visible_old_data)
         data = self.data if self.is_bound and not self.details_preserve else None
         self.data_form = DynamicDataForm(data, document_type=self.details_type, initial_data=initial, facility=facility)
         self.details_restricted = []
