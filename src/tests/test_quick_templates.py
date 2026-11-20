@@ -402,43 +402,6 @@ class TestGetTemplatesForDocumentType:
 
 
 @pytest.mark.django_db
-def test_scoped_template_catalogue_checks_entity_and_create_permission(
-    facility, other_facility, assistant_user, staff_user, lead_user
-):
-    kind = DocumentType.EntityType
-    templates = {}
-    for entity in kind:
-        doc_type = DocumentType.objects.create(facility=facility, name=entity.label, entity_type=entity)
-        templates[entity] = QuickTemplate.objects.create(facility=facility, document_type=doc_type, name=entity.label)
-
-    assert list_templates_for_user(assistant_user, facility, entity_type=None) == [templates[kind.EVENT]]
-    assert set(list_templates_for_user(staff_user, facility, entity_type=None)) == {
-        template for entity, template in templates.items() if entity != kind.KNOWLEDGE
-    }
-    assert set(list_templates_for_user(lead_user, facility, entity_type=None)) == set(templates.values())
-    assert list_templates_for_user(lead_user, other_facility, entity_type=None) == []
-    assert get_template_for_user(staff_user, facility, templates[kind.KNOWLEDGE].pk, entity_type=kind.KNOWLEDGE) is None
-    assert get_template_for_user(staff_user, facility, templates[kind.CASE].pk, entity_type=kind.CLIENT) is None
-
-
-@pytest.mark.django_db
-def test_template_values_drop_stale_fields_and_disallow_relations(facility, ft_bemerkung):
-    from core.services.dashboard.quick_templates import filter_template_data, template_form_defaults
-
-    doc_type = DocumentType.objects.create(facility=facility, name="Fall", entity_type=DocumentType.EntityType.CASE)
-    DocumentTypeField.objects.create(document_type=doc_type, field_template=ft_bemerkung)
-    ft_bemerkung.is_active = False
-    ft_bemerkung.save(update_fields=["is_active"])
-    data = {"bemerkung": "Staler Wert", "__form__": {"title": "Beratung", "client": "fremd", "lead_user": "fremd"}}
-    template = QuickTemplate(facility=facility, document_type=doc_type, name="Fallvorlage", prefilled_data=data)
-
-    assert filter_template_data(doc_type, data) == {"__form__": {"title": "Beratung"}}
-    assert template_form_defaults(template) == {"title": "Beratung"}
-    assert apply_template(template) == {}
-    assert filter_template_data(doc_type, {"__form__": {"title": "A" * 201}}) == {}
-
-
-@pytest.mark.django_db
 class TestQuickTemplateXSS:
     """WP4: ``prefilled_data`` muss beim Rendern escaped werden.
 

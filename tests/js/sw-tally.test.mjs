@@ -26,7 +26,6 @@ function workerContext(fetchImpl, cachesImpl = {}) {
         Response,
         Headers,
         AbortSignal,
-        AbortController,
         Promise,
         setTimeout,
         clearTimeout,

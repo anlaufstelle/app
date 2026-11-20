@@ -109,9 +109,10 @@ FACILITY_MISSING_EXEMPT_URLS = (
     "/auth/offline-key-salt/",
     # Eigenes Konto inklusive Lockout-Selbsthilfe (/account/recovery/...)
     "/account/",
-    # Hilfe (die Uebergabe steht als exakter Pfad unten:
+    # Rollen-Einstieg, Hilfe (die Uebergabe steht als exakter Pfad unten:
     # unter /uebergabe/notiz/ liegt seit Refs #2042 eine facility-gebundene
     # Schreibroute, die hinter den Guard gehoert)
+    "/start/",
     "/hilfe/",
     # Refresh-Pfad des Offline-Replays; die uebrigen /api/v1/offline/-Endpunkte
     # sind facility-gebunden und bleiben BEWUSST draussen.

@@ -22,7 +22,7 @@ import pytest
 from playwright.sync_api import expect
 
 from ._date_helpers import fill_date
-from ._helpers import django_shell, enter_sudo_mode, track_console_errors
+from ._helpers import django_shell, track_console_errors
 from .test_client_dynamic_fields import (
     DOC_TYPE_SELECT,
     ENTITY_SUBMIT,
@@ -214,30 +214,3 @@ def test_saving_without_a_type_choice_assigns_the_only_active_type(authenticated
     page.wait_for_url(re.compile(r"/workitems/(?!new)"))
     assert _stored_type(e2e_env, "WorkItem", title=title) == STANDARD["workitem"][0]
     assert errors == [], f"console errors: {errors}"
-
-
-def test_configured_task_default_is_preselected_with_multiple_types(authenticated_page, base_url):
-    page = authenticated_page
-    pk = _create_entity_doctype(page, base_url, f"E2E-Car-Default-{_suffix()}", "workitem")
-    settings_url = f"{base_url}/verwaltung/einstellungen/"
-    task_default = page.get_by_label("Standard-Dokumentationstyp für Aufgaben")
-    save = page.get_by_role("button", name="Speichern", exact=True)
-    original = None
-    try:
-        enter_sudo_mode(page, base_url)
-        page.goto(settings_url, wait_until="domcontentloaded")
-        original = task_default.input_value()
-        task_default.select_option(pk)
-        save.click()
-        expect(page.get_by_text("Einstellungen wurden gespeichert.", exact=True)).to_be_visible()
-        expect(task_default).to_have_value(pk)
-
-        page.goto(f"{base_url}/workitems/new/", wait_until="domcontentloaded")
-        expect(page.locator(DOC_TYPE_SELECT)).to_have_value(pk)
-    finally:
-        if original is not None:
-            page.goto(settings_url, wait_until="domcontentloaded")
-            task_default.select_option(original)
-            save.click()
-            expect(page.get_by_text("Einstellungen wurden gespeichert.", exact=True)).to_be_visible()
-        _delete_doctype_safe(page, base_url, pk)

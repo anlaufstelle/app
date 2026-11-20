@@ -16,7 +16,7 @@ from playwright.sync_api import expect
 
 from tests.e2e._date_helpers import expect_date_value
 from tests.e2e._helpers import django_shell
-from tests.e2e._selectors import open_mobile_more, sidebar_item, sidebar_items
+from tests.e2e._selectors import event_card_toggle, open_mobile_more, sidebar_item, sidebar_items
 
 pytestmark = pytest.mark.e2e
 
@@ -67,7 +67,9 @@ class TestDesktopSidebarContacts:
 
         # An event record page keeps the Zeitstrom as its home, not the contact list.
         page.goto(f"{base_url}/events/", wait_until="domcontentloaded")
-        detail_link = page.get_by_test_id("event-detail-id-link").first
+        # The list renders the shared card: open the first one, its entry link is revealed.
+        event_card_toggle(page).click()
+        detail_link = page.locator("#event-table a[href^='/events/']").filter(has_text="Zum Eintrag").first
         detail_link.wait_for(state="visible", timeout=10000)
         detail_link.click()
         page.wait_for_url(EVENT_DETAIL_URL, timeout=10000)

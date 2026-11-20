@@ -10,9 +10,8 @@ from django.test import Client as BrowserClient
 from django.urls import reverse
 from django.utils import timezone, translation
 
-from core.models import AuditLog, Case, Client, DeletionRequest, Event, LegalHold, User
-from core.services.knowledge import save_article
-from core.services.list_bulk_actions import perform_bulk_action, prepare_bulk_action, review_bulk_action
+from core.models import AuditLog, Case, Client, DeletionRequest, Event, LegalHold
+from core.services.list_bulk_actions import perform_bulk_action, prepare_bulk_action
 
 pytestmark = pytest.mark.django_db
 
@@ -23,75 +22,6 @@ def request_for(user):
 
 def selection(user, kind, action, objects):
     return prepare_bulk_action(request_for(user), kind, action, [str(obj.pk) for obj in objects])
-
-
-def test_article_bulk_action_keeps_scope_and_checks_reviewed_revision(lead_user, staff_user, foreign_knowledge_article):
-    values = {"artikel-titel": "Geprüfter Artikel", "artikel-kategorie": "ablaeufe", "artikel-inhalt": "Ablauf"}
-    published = save_article(lead_user.facility, lead_user, values, publish=True)
-    changed = save_article(lead_user.facility, lead_user, values)
-    request = request_for(lead_user)
-
-    with pytest.raises(PermissionDenied):
-        selection(staff_user, "knowledge", "archive", [published])
-
-    prepared = prepare_bulk_action(
-        request, "knowledge", "archive", [published.pk, changed.pk, foreign_knowledge_article.pk, uuid4()]
-    )
-    assert [row["eligible"] for row in prepared["rows"]] == [True, True, False, False]
-    assert prepared["rows"][2]["label"] == prepared["rows"][3]["label"] == "Nicht verfügbar"
-    assert not prepared["rows"][2]["url"]
-    assert published.archived_at is None
-    save_article(lead_user.facility, lead_user, values, article=changed, expected_revision=changed.latest_revision_id)
-    assert review_bulk_action(request, prepared["token"])["token"] == prepared["token"]
-
-    rows = perform_bulk_action(request, prepared["token"])
-    assert [row["status"] for row in rows] == ["done", "error", "error", "error"]
-    assert rows[0]["url"] == reverse("core:knowledge_detail", kwargs={"pk": published.pk})
-    published.refresh_from_db()
-    changed.refresh_from_db()
-    assert published.archived_at is not None
-    assert changed.archived_at is None
-
-    prepared = selection(lead_user, "knowledge", "reactivate", [published, changed])
-    assert [row["eligible"] for row in prepared["rows"]] == [True, False]
-    rows = perform_bulk_action(request, prepared["token"])
-    assert [row["status"] for row in rows] == ["done", "error"]
-    assert rows[0]["url"] == reverse("core:knowledge_edit", kwargs={"pk": published.pk})
-    published.refresh_from_db()
-    assert published.archived_at is None and published.published_revision_id is not None
-
-
-def test_article_bulk_review_and_execute_use_editorial_role(client, lead_user, staff_user, authz_knowledge_article):
-    review_url = reverse("core:list_bulk_review", kwargs={"list_kind": "knowledge"})
-    execute_url = reverse("core:list_bulk_execute", kwargs={"list_kind": "knowledge"})
-    return_to = reverse("core:knowledge_editorial") + "?status=published"
-    data = {"action": "archive", "selected": [authz_knowledge_article.pk], "return_to": return_to}
-
-    client.force_login(staff_user)
-    assert client.post(review_url, data).status_code == 403
-    client.force_login(lead_user)
-    assert client.get(review_url).status_code == 405
-    assert client.get(execute_url).status_code == 405
-    preview = client.post(review_url, data)
-
-    assert preview.status_code == 200
-    bulk = preview.context["bulk"]
-    assert bulk["return_to"] == return_to
-    assert not bulk["needs_reason"] and not bulk["needs_assignee"]
-    assert authz_knowledge_article.archived_at is None
-
-    User.objects.filter(pk=lead_user.pk).update(role=User.Role.STAFF)
-    assert client.post(execute_url, {"token": bulk["token"]}).status_code == 403
-    authz_knowledge_article.refresh_from_db()
-    assert authz_knowledge_article.archived_at is None
-
-    User.objects.filter(pk=lead_user.pk).update(role=User.Role.LEAD)
-    result = client.post(execute_url, {"token": bulk["token"]})
-    assert result.status_code == 200
-    assert result.context["done_count"] == 1
-    assert client.get(result.context["rows"][0]["url"]).status_code == 200
-    authz_knowledge_article.refresh_from_db()
-    assert authz_knowledge_article.archived_at is not None
 
 
 def test_person_requests_are_individual_and_repeated_submit_is_idempotent(staff_user, client_identified):

@@ -14,7 +14,6 @@ from typing import TYPE_CHECKING, Any, cast
 
 from django import forms
 from django.core.exceptions import ValidationError
-from django.db.models import Q
 from django.urls import reverse
 from django.utils.text import format_lazy
 from django.utils.translation import gettext_lazy as _
@@ -310,6 +309,12 @@ class DocumentTypeForm(ReportKeyFormMixin, TailwindFormMixin, forms.ModelForm):
             "Die Typ-Höchstfrist beginnt am Ereignisdatum. Leer lässt die Stufenfrist gelten."
         )
         self.fields["entity_type"].required = False
+        if self.instance._state.adding:
+            self.fields["entity_type"].choices = [  # type: ignore[attr-defined]
+                (value, label)
+                for value, label in self.fields["entity_type"].choices  # type: ignore[attr-defined]
+                if value != DocumentType.EntityType.KNOWLEDGE
+            ]
         # Kompatibel mit bestehenden Ohne-JS-/API-Posts, die das neue Feld aus
         # #1886 noch nicht senden: Anlage nutzt den Modell-Default, Bearbeitung
         # behaelt die vorhandene Position statt sie still auf 0 zu setzen.
@@ -536,12 +541,6 @@ class DocumentTypeForm(ReportKeyFormMixin, TailwindFormMixin, forms.ModelForm):
         # Entitaetstyp bereits aus (Refs #1757), ein Fehler waere fuer die Nutzerin
         # unsichtbar. Bestandswerte raeumt Migration 0132 auf.
         entity_type = cleaned.get("entity_type")
-        if entity_type == DocumentType.EntityType.KNOWLEDGE:
-            if cleaned.get("sensitivity") != DocumentType.Sensitivity.NORMAL:
-                self.add_error("sensitivity", _("Artikel verwenden die Sensibilitätsstufe Normal."))
-            if not cleaned.get("is_active"):
-                self.add_error("is_active", _("Artikeltypen müssen aktiv sein."))
-            cleaned["report_key"] = EXCLUDED
         if entity_type and entity_type != DocumentType.EntityType.EVENT:
             cleaned["retention_days"] = None
             # Die Strichliste legt ausschliesslich Events an. Das Feld wird im
@@ -885,30 +884,14 @@ class DocumentTypeFieldAddForm(TailwindFormMixin, forms.Form):
         super().__init__(*args, **kwargs)
         self.doc_type = doc_type
         if doc_type is not None:
-            templates = (
+            self.fields["field_template"].queryset = (  # type: ignore[attr-defined]
                 FieldTemplate.objects.for_facility(doc_type.facility)
                 .exclude(document_type_fields__document_type=doc_type)
                 .order_by("name")
             )
-            if doc_type.entity_type == DocumentType.EntityType.KNOWLEDGE:
-                from core.services.knowledge_schema import (
-                    ARTICLE_FIELD_ERROR,
-                    ARTICLE_FIELD_LEVELS,
-                    ARTICLE_FORM_FIELDS,
-                    FIELD_TYPES,
-                )
-
-                self.fields["field_template"].help_text = ARTICLE_FIELD_ERROR
-                templates = templates.filter(
-                    sensitivity__in=ARTICLE_FIELD_LEVELS, is_active=True, is_encrypted=False
-                ).exclude(
-                    Q(field_type=FieldTemplate.FieldType.FILE) | Q(slug__in=set(FIELD_TYPES) | ARTICLE_FORM_FIELDS)
-                )
-            else:
-                self.fields["field_group"].queryset = FieldGroup.objects.filter(  # type: ignore[attr-defined]
-                    document_type=doc_type
-                ).order_by("sort_order", "name")
-            self.fields["field_template"].queryset = templates  # type: ignore[attr-defined]
+            self.fields["field_group"].queryset = FieldGroup.objects.filter(  # type: ignore[attr-defined]
+                document_type=doc_type
+            ).order_by("sort_order", "name")
 
     def clean_field_template(self) -> FieldTemplate:
         """E-J (Refs #1849): Feld-Kardinalitaet je (Typ, Berichtsschlüssel).
