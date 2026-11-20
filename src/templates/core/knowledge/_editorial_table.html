@@ -1,33 +1,23 @@
-{% load i18n list_bulk_tags %}
+{% load i18n %}
 {% if partial %}
     {% include "core/knowledge/_editorial_status.html" %}
     {% include "core/knowledge/_editorial_filters.html" %}
 {% endif %}
 {% url 'core:knowledge_editorial' as clear_filters_url %}
-{% list_bulk_config "knowledge" as bulk %}
-<div data-list-bulk-region x-data="listBulkSelect">
-{% include "components/_list_bulk_toolbar.html" %}
-{% include "components/_list_filter_chips.html" with filter_target="#knowledge-results" filter_spinner="knowledge-filters-spinner" %}
-{% if list_columns.customized %}
-{% include "components/_list_columns_table.html" %}
-{% else %}
+{% include "components/_list_filter_chips.html" with filter_target="#knowledge-results" filter_spinner="global-search-spinner" %}
 <div class="sm:overflow-x-auto">
-    {% if rows %}<div class="sm:hidden px-2 pt-1">{% include "components/_list_bulk_master.html" with text=1 %}</div>{% endif %}
     <table class="list-table" aria-label="{% trans 'Redaktion' %}">
         <thead>
             <tr>
-                {% if bulk and rows %}<th scope="col" class="w-11">{% include "components/_list_bulk_master.html" %}</th>{% endif %}
-                {% for column in list_ordering.columns %}
-                <th scope="col" aria-sort="{% if column.base == 'title' and not list_ordering.value %}ascending{% else %}{{ column.aria_sort }}{% endif %}">
-                    {% include "components/_list_sort_link.html" with column=column only %}
-                </th>
-                {% endfor %}
+                <th scope="col" aria-sort="ascending">{% trans "Titel" %}</th>
+                <th scope="col">{% trans "Kategorie" %}</th>
+                <th scope="col">{% trans "Status" %}</th>
+                <th scope="col">{% trans "Zuletzt geändert am" %}</th>
             </tr>
         </thead>
         <tbody>
             {% for article, category, status_label in rows %}
-            <tr class="hover:bg-canvas has-[[data-list-bulk-item]:checked]:bg-accent-light/40">
-                {% if bulk %}<td>{% include "components/_list_bulk_checkbox.html" with object=article label=article.latest_revision.title %}</td>{% endif %}
+            <tr class="hover:bg-canvas">
                 <td data-label="{% trans 'Titel' %}">
                     <a href="{% if article.archived_at %}{% url 'core:knowledge_detail' article.pk %}{% else %}{% url 'core:knowledge_edit' article.pk %}{% endif %}"
                        class="inline-flex items-center min-h-[44px] md:min-h-0 text-[14px] font-semibold text-accent hover:underline [overflow-wrap:anywhere]">{{ article.latest_revision.title }}</a>
@@ -57,6 +47,4 @@
         </tbody>
     </table>
 </div>
-{% endif %}
 {% include "components/_pagination.html" with page=page extra_params=pagination_params only %}
-</div>

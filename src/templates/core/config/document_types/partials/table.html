@@ -7,7 +7,6 @@
         <thead>
             <tr>
                 <th scope="col">{% trans "Name" %}</th>
-                <th scope="col">ID</th>
                 <th scope="col">{% trans "Slug" %}</th>
                 <th scope="col">{% trans "Entität" %}</th>
                 <th scope="col">{% trans "Systemtyp" %}</th>
@@ -33,7 +32,6 @@
                         {% endif %}
                     </p>
                 </td>
-                <td data-label="ID">{% include "components/_list_id.html" with pk=dt.pk only %}</td>
                 <td data-label="{% trans 'Slug' %}" class="font-mono text-ink-muted" data-testid="doctype-slug">{{ dt.slug }}</td>
                 <td data-label="{% trans 'Entität' %}" data-testid="doctype-entity-type-badge">
                     {% if dt.entity_type == "client" %}

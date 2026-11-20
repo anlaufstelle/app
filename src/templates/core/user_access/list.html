@@ -23,7 +23,6 @@
         <table class="list-table">
             <thead>
                 <tr>
-                    <th scope="col">ID</th>
                     <th scope="col">{% trans "Person" %}</th>
                     <th scope="col">{% trans "Rolle" %}</th>
                     <th scope="col">{% trans "Status" %}</th>
@@ -34,7 +33,6 @@
             <tbody>
                 {% for row in access_rows %}
                 <tr data-user-id="{{ row.user.pk }}">
-                    <td data-label="ID">{% include "components/_list_id.html" with pk=row.user.pk only %}</td>
                     <td data-label="{% trans 'Person' %}">
                         <div class="font-semibold text-ink">{{ row.user.display_name|default:row.user.username }}</div>
                         <div class="text-[12px] text-ink-muted">{{ row.user.username }}{% if row.user.email %} · {{ row.user.email }}{% endif %}</div>

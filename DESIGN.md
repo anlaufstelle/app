@@ -98,9 +98,6 @@ Mobilgeräten gleich.
 Verknüpfte Werte sind als aktuell gekennzeichnet. Leere, nicht passende, unlesbare
 und eingeschränkte Werte sind getrennte Zustände; 0/Nein werden nicht als leer behandelt.
 Die Badge-Einstellung einer Feldvorlage gilt für angezeigte Werte in Personen-, Kontakt- und Falllisten.
-„Erstellt von“ ist eine persönliche Spalte. Ist ein Konto sichtbar, zeigt und
-sortiert die Liste nach Anzeigename, vollem Namen oder Benutzername in dieser
-Reihenfolge. Verwaltungs- und Papierkorbtabellen ergänzen die ID als Text.
 
 Die Header-Suche steht neben **Schnell verlassen**; der Verlassen-Knopf bleibt in
 Tastaturreihenfolge zuerst nach dem Skip-Link. Mobil stehen auf den Hauptlisten der Titel und auf Seiten mit Rücklink die Rücknavigation in derselben Zeile. Wo dieser Platz genutzt wird, öffnet der Suchknopf das vorhandene Suchfeld; Escape gibt den Fokus zurück. Auf Listenseiten (`list_search`) filtert
@@ -129,10 +126,6 @@ Bei mehr als einem Artikeltyp zeigt das Anlageformular eine native Auswahl.
 Die Zusatzfelder erscheinen bei der Auswahl und bleiben per „Zusatzfelder laden“
 auch ohne JavaScript erreichbar. Eine Rückfrage nennt die beim Wechsel zu
 verwerfenden Angaben. Titel, Kategorie und Text bleiben im Formular.
-Die Redaktionsliste übernimmt das gemeinsame Ansichten-Menü, die Spaltenwahl,
-die Sortierung und die Sammelauswahl mit Prüfseite. Die Wahl eines Artikeltyps
-öffnet dessen filterbare Zusatzfelder im Filterpanel. Eine gespeicherte Ansicht
-verknüpft die Bedingungen mit der Spaltenreihenfolge und Sortierung.
 
 Schnellaktionen verwenden serverseitig freigegebene Links. Pins und Sortiermodus
 sind browserlokal je Konto/Einrichtung; automatische Reihenfolge ändert sich erst

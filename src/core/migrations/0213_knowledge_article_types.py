@@ -2,8 +2,11 @@ from django.db import migrations
 from django.db.migrations.exceptions import IrreversibleError
 from django.db.models import Count
 
+from core.utils.migration_guards import assert_migration_role_bypasses_rls
+
 
 def guard_single_type_rollback(apps, schema_editor):
+    assert_migration_role_bypasses_rls(schema_editor)
     document_type = apps.get_model("core", "DocumentType")
     multiple = (
         document_type.objects.using(schema_editor.connection.alias)

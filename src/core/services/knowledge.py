@@ -2,7 +2,6 @@
 
 from dataclasses import dataclass
 from urllib.parse import urlencode
-from uuid import UUID
 
 from django.contrib.postgres.search import SearchQuery, SearchVector
 from django.core.exceptions import PermissionDenied, ValidationError
@@ -20,13 +19,6 @@ from core.forms.knowledge import KnowledgeArticleForm
 from core.models import KnowledgeArticle, KnowledgeArticleRevision
 from core.services.dynamic_data import format_dynamic_display_value, validate_data_json
 from core.services.dynamic_protection import lock_dynamic_protection
-from core.services.field_filters import (
-    apply_field_filters,
-    field_filter_chips,
-    filterable_fields,
-    resolve_field_filters,
-    without_chip,
-)
 from core.services.knowledge_schema import (
     FIELD_TYPES,
     KNOWLEDGE_BODY,
@@ -78,15 +70,7 @@ def category_choices(facility):
     }
 
 
-def editorial_fields(document_type, user):
-    return [
-        field
-        for field in filterable_fields(document_type, user)
-        if field.slug not in FIELD_TYPES and article_field_supported(field)
-    ]
-
-
-def editorial_filter_state(facility, params, user):
+def editorial_filter_state(facility, params):
     categories = category_choices(facility)
     filters = {}
     if query := params.get("q", "")[:150].strip():
@@ -95,69 +79,54 @@ def editorial_filter_state(facility, params, user):
         filters["status"] = status
     if (category := params.get("category")) in categories:
         filters["category"] = category
-    document_type = None
-    if identifier := params.get("doc_type"):
-        try:
-            identifier = UUID(str(identifier))
-        except ValueError:
-            pass
-        else:
-            document_type = knowledge_types(facility).filter(pk=identifier).first()
-    if document_type is not None:
-        filters["doc_type"] = str(document_type.pk)
-        filters.update(resolve_field_filters(params, document_type, user, fields=editorial_fields(document_type, user)))
-    return filters, categories, document_type
+    return filters, categories
 
 
-def annotate_editorial_values(articles):
-    return articles.alias(
-        data_json=Coalesce("draft_revision__data_json", "published_revision__data_json"),
-        editorial_title=KeyTextTransform(KNOWLEDGE_TITLE, "data_json"),
-        editorial_category=KeyTextTransform(KNOWLEDGE_CATEGORY, "data_json"),
-        editorial_updated_at=Coalesce("archived_at", "draft_revision__created_at", "published_revision__created_at"),
-    ).annotate(
+def filtered_editorial_articles(articles, filters):
+    articles = articles.annotate(
         editorial_status=Case(
             When(archived_at__isnull=False, then=Value("archived")),
             When(draft_revision__isnull=True, then=Value("published")),
             When(published_revision__isnull=True, then=Value("draft")),
             default=Value("revision"),
         ),
+        editorial_title=Coalesce(
+            KeyTextTransform(KNOWLEDGE_TITLE, "draft_revision__data_json"),
+            KeyTextTransform(KNOWLEDGE_TITLE, "published_revision__data_json"),
+        ),
     )
-
-
-def filtered_editorial_articles(articles, filters, document_type, user):
-    articles = annotate_editorial_values(articles)
     if query := filters.get("q"):
         articles = articles.filter(editorial_title__icontains=query)
     if status := filters.get("status"):
         articles = articles.filter(editorial_status=status)
     if category := filters.get("category"):
-        articles = articles.filter(editorial_category=category)
-    if document_type:
-        articles = apply_field_filters(articles.filter(document_type=document_type), document_type, user, filters)
+        articles = articles.alias(
+            editorial_category=Case(
+                When(
+                    draft_revision__isnull=False,
+                    then=KeyTextTransform(KNOWLEDGE_CATEGORY, "draft_revision__data_json"),
+                ),
+                default=KeyTextTransform(KNOWLEDGE_CATEGORY, "published_revision__data_json"),
+            )
+        ).filter(editorial_category=category)
     return articles.order_by(Lower("editorial_title"), "pk")
 
 
-def editorial_filter_chips(filters, categories, document_type=None, fields=()):
+def editorial_filter_chips(filters, categories):
+    values = {
+        "q": (_("Suche"), filters.get("q", "")),
+        "status": (_("Status"), EDITORIAL_STATUSES.get(filters.get("status"))),
+        "category": (_("Kategorie"), categories.get(filters.get("category"))),
+    }
     url = reverse("core:knowledge_editorial")
     chips = []
-
-    def add(key, label, remaining):
-        query = urlencode(remaining, doseq=True)
-        chips.append({"key": key, "label": label, "remove_url": f"{url}?{query}" if query else url})
-
-    for key, label, value in (
-        ("q", _("Suche"), filters.get("q")),
-        ("status", _("Status"), EDITORIAL_STATUSES.get(filters.get("status"))),
-        ("category", _("Kategorie"), categories.get(filters.get("category"))),
-    ):
-        if value:
-            add(key, f"{label}: {value}", without_chip(filters, [key]))
-    if document_type:
-        remaining = {key: value for key, value in filters.items() if key != "doc_type" and not key.startswith("f.")}
-        add("doc_type", document_type.name, remaining)
-    for chip in field_filter_chips(fields, filters):
-        add(chip["keys"][0], chip["label"], without_chip(filters, chip["keys"], chip.get("value")))
+    for key, (label, value) in values.items():
+        if not value:
+            continue
+        remaining = urlencode({name: item for name, item in filters.items() if name != key})
+        chips.append(
+            {"key": key, "label": f"{label}: {value}", "remove_url": f"{url}?{remaining}" if remaining else url}
+        )
     return chips
 
 
@@ -257,7 +226,7 @@ def save_article(facility, user, values, *, article=None, document_type=None, ex
             document_type = knowledge_types(facility).filter(pk=document_type.pk).first()
             if document_type is None:
                 raise ValidationError(_("Wählen Sie einen gültigen Dokumentationstyp für diesen Artikel."))
-        article = KnowledgeArticle(facility=facility, document_type=document_type, created_by=user)
+        article = KnowledgeArticle(facility=facility, document_type=document_type)
     else:
         lock_dynamic_protection(facility.pk)
         article = _locked_article(facility.pk, article.pk, expected_revision)

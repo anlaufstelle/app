@@ -2,7 +2,7 @@
 {% load i18n %}
 {% block filter_attributes %}id="knowledge-filters" method="get" novalidate action="{% url 'core:knowledge_editorial' %}"
     hx-get="{% url 'core:knowledge_editorial' %}" hx-trigger="change, submit" hx-target="#knowledge-results"
-    hx-push-url="true" hx-swap="innerHTML settle:0" hx-indicator="#knowledge-filters-spinner"
+    hx-push-url="true" hx-swap="innerHTML settle:0" hx-indicator="#global-search-spinner"
     {% if partial %}hx-swap-oob="outerHTML"{% endif %}{% endblock %}
 {% block filter_search %}
 {% url 'core:knowledge_editorial' as search_url %}
@@ -10,7 +10,6 @@
        hx-get="{{ search_url }}" hx-trigger="list-search" hx-include="#knowledge-filters">
 {% endblock %}
 {% block filter_segment %}
-{% include "components/_saved_list_filter_selection.html" %}
 <label for="knowledge-filter-status" class="sr-only">{% trans "Status" %}</label>
 <select id="knowledge-filter-status" name="status" class="min-h-[44px] md:min-h-9 min-w-0 max-w-full bg-surface border border-subtle rounded-[10px] px-3 text-[13px] text-ink-soft cursor-pointer">
     <option value="">{% trans "Alle Status" %}</option>
@@ -25,22 +24,9 @@
     <option value="{{ value }}"{% if editorial_filters.category == value %} selected{% endif %}>{{ label }}</option>
     {% endfor %}
 </select>
-<label for="knowledge-filter-type" class="sr-only">{% trans "Dokumentationstyp" %}</label>
-<select id="knowledge-filter-type" name="doc_type" class="min-h-[44px] md:min-h-9 min-w-0 max-w-full bg-surface border border-subtle rounded-[10px] px-3 text-[13px] text-ink-soft cursor-pointer">
-    <option value="">{% trans "Alle Typen" %}</option>
-    {% for article_type in article_types %}
-    <option value="{{ article_type.pk }}"{% if document_type == article_type %} selected{% endif %}>{{ article_type.name }}</option>
-    {% endfor %}
-</select>
 <noscript><button type="submit" class="btn-secondary min-h-[44px] px-3.5">{% trans "Filtern" %}</button></noscript>
 {% endblock %}
-{% block filter_disclosure %}{% if field_controls %}{{ block.super }}{% endif %}{% endblock %}
-{% block filter_panel %}
-<div class="grid gap-3">
-    {% include "components/_field_filters.html" with type_marker_name="f.doc_type_origin" type_marker_value=document_type.pk %}
-</div>
-{% endblock %}
+{% block filter_disclosure %}{% endblock %}
 {% block filter_actions %}
-{{ block.super }}
 <a href="{% url 'core:knowledge_create' %}" class="btn-primary inline-flex min-h-[44px] md:min-h-9 items-center px-3.5">{% trans "Artikel anlegen" %}</a>
 {% endblock %}

@@ -273,11 +273,9 @@ def test_person_saved_filter_and_personal_columns(browser, staff_page, base_url,
     open_columns(page)
     add_duration_column(page)
     page.locator('[data-catalogue-key="own:base:id"] button').click()
-    page.locator('[data-catalogue-key="own:base:created_by"] button').click()
     page.get_by_role("button", name="Speichern", exact=True).click()
     try:
         expect(page.get_by_test_id("custom-list-columns")).to_contain_text("15")
-        expect(page.get_by_role("columnheader", name="Erstellt von")).to_be_visible()
         row = page.get_by_test_id("column-row")
         expect(row).to_have_count(1)
         entry = row.locator("td").first.get_by_test_id("column-row-open")

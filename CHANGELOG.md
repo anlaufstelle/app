@@ -16,7 +16,6 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
-- **Erstellt von und Datensatz-IDs** (#2997) — In Personen, Fällen, Dateien, Importen und Papierkörben lässt sich „Erstellt von“ als persönliche Spalte wählen. Verwaltungstabellen zeigen die ID des Eintrags.
 - **Feldvorlagen aus Kopie** (#2837) — Ähnliche Feldvorlagen lassen sich aus bestehenden Vorlagen anlegen. Das Formular übernimmt die Feldeinstellungen und lässt die Berichtszuordnung frei.
 - **Direktlinks zu kritischen Audit-Ereignissen** (#2921) — System- und Compliance-Dashboard verlinken ihre kritischen Ereignisse der letzten 24 Stunden. Die Filter bleiben beim Blättern und beim Export erhalten.
 - **Aktive Aufbewahrungssperren erkennen** (#2920) — Personen, Fälle und Ereignisse zeigen im Kopfbereich einen Hinweis auf wirksame Aufbewahrungssperren. In der Fallliste markiert ein Badge betroffene Fälle.
@@ -25,7 +24,6 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **Wissensdatenbank für Einrichtungen** (#94) — Das Team findet veröffentlichte Markdown-Artikel über die Volltextsuche und nach Kategorien. Die Redaktion verwaltet Artikel in einer Tabelle und kann archivierte Artikel lesen und reaktivieren.
 - **Filter für die Redaktion** (#2993) — Wissensartikel lassen sich nach Status und Kategorie filtern. Die Redaktion sieht die Trefferzahl und kann einzelne Filter direkt entfernen.
 - **Dokumentationstypen für Wissensartikel** (#2994) — Einrichtungen können mehrere Artikeltypen mit eigenen Zusatzfeldern anlegen. Vor einem Typwechsel zeigt das Anlageformular die ausgefüllten Felder an, deren Angaben dabei verworfen würden.
-- **Persönliche Ansichten der Wissensredaktion** (#2995) — Die Redaktion kann nach Typ und Zusatzfeldern filtern, Spalten einschließlich „Erstellt von“ wählen, sortieren und Ansichten speichern. Markierte Artikel lassen sich gemeinsam archivieren oder reaktivieren.
 - **Auswahlwerte in der Strichliste** (#2812) — Die Strichliste erfasst Einfachauswahl und Ja/Nein mit Direktbuttons oder im Kurzformular. Offline erfasste Werte werden beim Abgleich geprüft.
 - **Kontakte nach Feldwerten filtern** (#2821, #2822, #2823, #2824) — Das Filterpanel bietet Ja/Nein, Auswahl, Mehrfachauswahl, Zahlen- und Datumsgrenzen sowie leere Werte für zulässige Felder; aktive Bedingungen lassen sich einzeln entfernen. Gültige Hausverbote sind direkt filterbar und aus dem Zeitstrom erreichbar.
 - **Personen gezielt eingrenzen** (#2857, #2858, #2861) — Personen lassen sich nach eigenen Feldwerten, mindestens einem passenden sichtbaren Kontakt und gültigem Hausverbot filtern. Typ, Kontaktzeitraum, Stufe und Altersgruppe können kombiniert werden.
