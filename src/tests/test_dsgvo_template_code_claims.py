@@ -737,12 +737,13 @@ def _vvt_texts(activity_id: str) -> list[str]:
 
 @pytest.mark.django_db
 class TestRetentionInventory:
-    def test_premise_handover_period_is_a_retention_setting(self):
+    @pytest.mark.parametrize("field", ["retention_handover_notes_days", "retention_personal_notes_days"])
+    def test_note_period_defaults_to_ninety_days(self, field):
         from core.models import Settings
         from core.services.client.dsgvo_package import _retention_values
 
-        assert Settings._meta.get_field("retention_handover_notes_days").default == 90
-        assert _retention_values(None)["retention_handover_notes_days"] == 90
+        assert Settings._meta.get_field(field).default == 90
+        assert _retention_values(None)[field] == 90
 
     def test_model_inventory_is_complete(self):
         assert sorted(_retention_settings()) == sorted(
@@ -752,6 +753,7 @@ class TestRetentionInventory:
                 "retention_qualified_days",
                 "retention_activities_days",
                 "retention_handover_notes_days",
+                "retention_personal_notes_days",
                 "client_trash_days",
                 "auditlog_retention_months",
                 "deletion_request_retention_days",
@@ -789,14 +791,15 @@ class TestRetentionInventory:
             assert f"| `{setting}` |" in table, setting
 
     @pytest.mark.parametrize("slug", ["dsfa", "loeschkonzept"])
-    def test_handover_period_renders_configured_value_and_hard_deletion(self, facility, slug):
+    @pytest.mark.parametrize("field", ["retention_handover_notes_days", "retention_personal_notes_days"])
+    def test_note_period_renders_configured_value_and_hard_deletion(self, facility, slug, field):
         from core.models import Settings
 
-        Settings.objects.update_or_create(facility=facility, defaults={"retention_handover_notes_days": 60})
+        Settings.objects.update_or_create(facility=facility, defaults={field: 60})
         facility.refresh_from_db()
         content = render_document(slug, facility)[0]
 
-        row = next(line for line in content.splitlines() if "`retention_handover_notes_days`" in line)
+        row = next(line for line in content.splitlines() if f"`{field}`" in line)
         assert "| 60 Tage |" in row
         assert "endgültig gelöscht" in row
         assert "kein Legal Hold" in row
@@ -806,6 +809,16 @@ class TestRetentionInventory:
         retention = str(next(a for a in PROCESSING_ACTIVITIES if a["id"] == "falldaten")["retention_period"])
         assert "Übergabenotizen" in retention
         assert "90 Tage" in retention
+
+    def test_vvt_renders_personal_note_period_in_staff_processing(self, facility):
+        from core.models import Settings
+
+        Settings.objects.update_or_create(facility=facility, defaults={"retention_personal_notes_days": 45})
+        facility.refresh_from_db()
+        content = render_document("verarbeitungsverzeichnis", facility)[0]
+        periods = _section(content, "### 2.4 Löschfristen", "## 3.")
+        assert "Private Arbeitsnotizen" in periods
+        assert "45 Tage nach der letzten Änderung" in periods
 
 
 def _four_eyes_scope_ok(text: str) -> bool:

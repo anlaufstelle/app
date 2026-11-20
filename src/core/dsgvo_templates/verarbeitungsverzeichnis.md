@@ -99,6 +99,7 @@ Bestreitet eine betroffene Person die Richtigkeit ihrer Daten (Art. 18 Abs. 1 li
 - Benutzername, Anzeigename, E-Mail-Adresse
 - Rolle (Systemadministration, Anwendungsbetreuung, Leitung, Fachkraft, Assistenz), Berechtigung zur Bestätigung von Löschanträgen, Einrichtungszuordnung
 - Telefonnummer, Sprache und interne Kontonotiz, sofern diese Felder genutzt werden
+- Private Arbeitsnotiz im eigenen Profil, verschlüsselt gespeichert und in der Anwendung nur für das eigene Konto sichtbar
 - Anzeigeeinstellung „Hausverbot-Details im Zeitstrom ausgeblendet“ als Prüfwert der ausgeblendeten Liste, ohne Namen und Gründe; gelöscht beim Wiedereinblenden oder bei der nächsten Anzeige einer geänderten Liste, nicht nach einer festen Frist
 - Passwort-Hash, MFA-Pflicht und -Geräte, verschlüsselte TOTP-Secrets, gehashte Wiederherstellungscodes und Sicherheitsfristen
 - Anmelde-, Sperr- und Audit-Daten wie Zeitpunkt, Aktion, Konto- und Einrichtungskennung sowie bei protokollierten Vorgängen die IP-Adresse
@@ -108,6 +109,7 @@ Bestreitet eine betroffene Person die Richtigkeit ihrer Daten (Art. 18 Abs. 1 li
 
 ### 2.4 Löschfristen
 - Bei Ausscheiden: Deaktivierung, Löschung nach 3 Jahren
+- Private Arbeitsnotizen löscht der Aufbewahrungslauf {{ retention_personal_notes_days }} Tage nach der letzten Änderung. Wer den Text leert und speichert, löscht die Notiz sofort. Auch das Löschen des Kontos oder der Einrichtung entfernt sie.
 
 ---
 

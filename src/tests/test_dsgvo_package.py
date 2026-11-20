@@ -284,30 +284,22 @@ class TestDsfaExtendedRetentionPlaceholders:
         assert rows[10] == ("Übergabenotizen (Schichtnotizen)", "90 Tage")
 
     def test_check_prosa_is_removed(self, facility):
-        """Die "Standardwert, vor Freigabe zu prüfen"-Prosa entfällt, weil
-        jetzt alle sieben Fristen echte Ist-Werte sind.
-
-        Refs #1775: Die reinen Negativ-Assertionen ("Standardwert"/"Prüfauftrag"
-        kommen nicht vor) waren nie rot — "Prüfauftrag" stand ueberhaupt nie in
-        der Vorlage. Der Kern der Anforderung ist positiv formulierbar: **jede**
-        der sieben Zellen traegt einen konkreten Ist-Wert.
-        """
+        """Jede Fristenzeile enthält den konfigurierten Ist-Wert (Refs #1775)."""
         content, _ = render_document("dsfa", facility)
         rows = _retention_rows(content)
 
-        # Refs #2492: plus the two history periods and the handover note period.
-        assert sorted(rows) == list(range(1, 12)), f"§ 2.3 no longer lists eleven periods: {rows}"
+        assert sorted(rows) == list(range(1, 13)), f"§ 2.3 no longer lists twelve periods: {rows}"
         for nr, (frist, wert) in rows.items():
             assert "{{" not in wert, f"Frist {nr} ({frist}) traegt einen ungerenderten Platzhalter: {wert!r}"
             # Zeile 4 ist die einzige nicht-numerische ("keine" bzw.
-            # "<Typ>: <n> Tage"); die uebrigen sechs sind "<n> Tage/Monate".
+            # "<Typ>: <n> Tage"); die übrigen sind "<n> Tage/Monate".
             erwartet = r"^(keine|.+: \d+ Tage)$" if nr == 4 else r"^\d+ (Tage|Monate)$"
             assert re.match(erwartet, wert), f"Frist {nr} ({frist}) ist kein Ist-Wert, sondern Prosa: {wert!r}"
 
         # Die alte Prosa-Fassung im Einleitungssatz ("die uebrigen vier stehen
         # mit ihrem Standardwert und sind vor Freigabe zu pruefen").
         assert "Standardwert" not in content
-        assert "Alle elf sind unten mit dem für diese Einrichtung **tatsächlich konfigurierten** Wert" in content
+        assert "Alle zwölf sind unten mit dem für diese Einrichtung **tatsächlich konfigurierten** Wert" in content
 
     def test_document_type_override_placeholder_is_replaced(self, facility):
         content, _ = render_document("dsfa", facility)

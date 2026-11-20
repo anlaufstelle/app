@@ -45,7 +45,7 @@ Die Software „Anlaufstelle" dient der Dokumentation von Kontakten mit begleite
 
 ### 2.3 Speicherbegrenzung
 
-Die Anwendung kennt elf konfigurierbare Aufbewahrungsfristen. Alle elf sind unten mit dem für diese Einrichtung **tatsächlich konfigurierten** Wert eingesetzt.
+Die Anwendung kennt zwölf konfigurierbare Aufbewahrungsfristen. Alle zwölf sind unten mit dem für diese Einrichtung **tatsächlich konfigurierten** Wert eingesetzt.
 
 | # | Frist | Wert | Einstellung | Wirkung bei Ablauf |
 |---|-------|------|-------------|--------------------|
@@ -60,6 +60,7 @@ Die Anwendung kennt elf konfigurierbare Aufbewahrungsfristen. Alle elf sind unte
 | 9 | Chronologie früherer Fassungen (nach ihrer Redaktion) | {{ eventhistory_chronicle_months }} Monate | `eventhistory_chronicle_months` | Die redigierte Fassung wird gelöscht, gemessen ab ihrer Redaktion. `0` schaltet die Löschung ab — dann bleibt die Chronologie unbefristet |
 | 10 | Übergabenotizen (Schichtnotizen) | {{ retention_handover_notes_days }} Tage | `retention_handover_notes_days` | Die Notiz wird endgültig gelöscht (Frist ab ihrer letzten Änderung); kein Legal Hold — verfahrensrelevanter Inhalt ist vorher als Vermerk am Fall zu dokumentieren |
 | 11 | Abgeschlossene Lösch-, Zusammenführungs- und Herabstufungsanträge | {{ deletion_request_retention_days }} Tage | `deletion_request_retention_days` | Harte Löschung ab Abschluss; offene Anträge bleiben |
+| 12 | Private Arbeitsnotizen | {{ retention_personal_notes_days }} Tage | `retention_personal_notes_days` | Die Notiz wird endgültig gelöscht. Die Frist läuft ab ihrer letzten Änderung (kein Legal Hold). |
 
 Ergänzende Regeln:
 
@@ -74,7 +75,7 @@ Ergänzende Regeln:
 - **Einschränkung der Verarbeitung (Art. 18 DSGVO)** ist das Gegenstück und ein eigener Mechanismus: Ein Sperrvermerk an der Person lässt die Daten gespeichert (Art. 18 Abs. 2), sperrt aber ihre inhaltliche Nutzung und Änderung; ausgenommen ist der Berichtigungsworkflow. Setzen und Aufheben werden protokolliert, das Aufheben verlangt eine zweite berechtigte Person oder die Leitung. Die Unterrichtung der betroffenen Person vor dem Aufheben (Art. 18 Abs. 3) ist organisatorisch zu leisten.
 - **4-Augen-Prinzip für manuelle Löschungen:** Die Löschung einer Person braucht immer die Bestätigung einer zweiten berechtigten Person; die Löschung eines Ereignisses oder Falls nur, wenn die Person auf der Stufe „Mit Zusatzangaben“ steht. Ereignisse und Fälle anderer Stufen löscht eine berechtigte Person direkt. Dateien vernichten Leitung und Anwendungsbetreuung über den Sofortlöschweg ohne zweite Person (siehe § 2.4).
 - **Restrisiko:** Das Audit-Log wird bei Anonymisierung nicht mitredigiert. Einträge ohne Einrichtung folgen der installationsweiten Audit-Frist. Zeilen mit Einrichtung und Ziel-Hold sowie Zeilen bei Frist 0 oder dauerhafter Ausnahme bleiben erhalten. Nachweise herausgegebener Berichtszeiträume enthalten auslösende Person; Empfänger und Zweck sind Freitextfelder mit höchstens 200 Zeichen je Wert. Die Anwendung verwirft E-Mail- und Telefonmuster sowie wahrscheinliche Personennamen durch eine heuristische Prüfung. Vollständige Erkennung personenbezogener Angaben und inhaltliche Richtigkeit sind weiterhin organisatorisch zu prüfen.
-- Die Fristen werden durch den täglich laufenden Aufbewahrungs-Job durchgesetzt; ist der Job nicht eingerichtet, greift **keine** der elf Fristen.
+- Die Fristen werden durch den täglich laufenden Aufbewahrungs-Job durchgesetzt; ist der Job nicht eingerichtet, greift **keine** der zwölf Fristen.
 
 ### 2.4 Dokumentenablage an Person und Fall
 

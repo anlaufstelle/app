@@ -65,11 +65,8 @@ DOCUMENTS = {
 def _retention_values(settings_obj) -> dict[str, int]:
     """Retention-relevante Settings-Felder mit ihren Defaults (Refs #1827).
 
-    Sechs ``getattr(settings_obj, name, default)``-Paare standen in
-    ``_settings_hash()`` (Hash-Payload) und ``render_document()`` (Template-
-    Platzhalter) je einmal wortgleich. Die Defaults spiegeln die
-    ``Settings``-Model-Defaults; bei fehlender Facility-``Settings``-Row
-    (``settings_obj is None``) greift ``getattr`` fail-open auf sie zurueck.
+    ``_settings_hash()`` und ``render_document()`` verwenden dasselbe Inventar.
+    Ohne Einrichtungs-Einstellungen gelten die Vorgaben aus ``Settings``.
     """
     return {
         "retention_anonymous_days": getattr(settings_obj, "retention_anonymous_days", 90),
@@ -92,6 +89,7 @@ def _retention_values(settings_obj) -> dict[str, int]:
         # setting; DSFA, deletion concept and VVT render it, so it is part of
         # the stamp as well (otherwise a changed period kept the old hash).
         "retention_handover_notes_days": getattr(settings_obj, "retention_handover_notes_days", 90),
+        "retention_personal_notes_days": getattr(settings_obj, "retention_personal_notes_days", 90),
     }
 
 
@@ -233,6 +231,7 @@ def render_document(slug, facility):
         "{{ eventhistory_detail_months }}": str(retention["eventhistory_detail_months"]),
         "{{ eventhistory_chronicle_months }}": str(retention["eventhistory_chronicle_months"]),
         "{{ retention_handover_notes_days }}": str(retention["retention_handover_notes_days"]),
+        "{{ retention_personal_notes_days }}": str(retention["retention_personal_notes_days"]),
         "{{ retention_document_type_overrides }}": _format_document_type_overrides(document_type_overrides),
         "{{ backup_retention_days }}": str(_backup_retention_days()),
     }
