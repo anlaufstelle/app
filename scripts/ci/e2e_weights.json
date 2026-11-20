@@ -89,6 +89,7 @@
   "test_interruption_acceptance.py": 34.785,
   "test_keyboard_core_flows.py": 9.475,
   "test_keyboard_shortcuts.py": 2.59,
+  "test_knowledge.py": 29.302,
   "test_layout.py": 26.711,
   "test_list_announcement.py": 18.596,
   "test_list_bulk_actions.py": 25.695,
@@ -140,6 +141,7 @@
   "test_password_change_unsynced_guard.py": 18.283,
   "test_password_reset.py": 3.307,
   "test_person_search_acceptance.py": 36.145,
+  "test_personal_note.py": 8.248,
   "test_plaintext_hint_and_docs_acceptance.py": 58.16,
   "test_pwa_offline.py": 92.589,
   "test_quick_capture.py": 80.758,
@@ -194,9 +196,7 @@
     "fallback": {
       "seconds_per_test": 2.9885,
       "test_counts": {
-        "test_knowledge.py": 1,
         "test_passkey_removal_takeover.py": 4,
-        "test_personal_note.py": 1,
         "test_quick_exit_geometry.py": 171
       }
     },
@@ -245,6 +245,16 @@
         "test_field_template_copy.py",
         "test_native_date_picker.py",
         "test_negative_contact_filter.py"
+      ]
+    },
+    "open_prs_measurement": {
+      "source": "anlaufstelle-open-prs-09912-feature-e2e-timings.xml",
+      "measured_at": "2026-11-20T19:03:17.632956+00:00",
+      "head": "c36d1941ad9787035a1a205590ab796f5672339c",
+      "scale": 1.0,
+      "files": [
+        "test_knowledge.py",
+        "test_personal_note.py"
       ]
     }
   }
