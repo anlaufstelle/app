@@ -107,7 +107,7 @@ class TestTallyEncryptedQueueAndSchemaContract:
         # hebt drei Textknoepfe auf 44px Mindesthoehe an.
         # 2026-09-29, Refs #1904: v55 — a new generation drops every cached
         # response stored with the policy before base-uri/form-action.
-        assert 'const CACHE_NAME = "anlaufstelle-v74";' in sw
+        assert 'const CACHE_NAME = "anlaufstelle-v73";' in sw
         assert '"/static/js/offline-tally.js"' in sw
 
     def test_old_facility_bundles_remain_fail_closed(self):
@@ -132,7 +132,7 @@ class TestTallyEncryptedQueueAndSchemaContract:
 
 class TestTallyReconciliationContract:
     def test_templates_pass_full_tally_status_msgids_with_sentinels(self):
-        online = _template("core/zeitstrom/index.html")
+        online = _template("core/zeitstrom/partials/tally_scripts.html")
         cold = _template("core/zeitstrom/offline_zeitstrom.html")
         row = _template("core/zeitstrom/partials/tally_row.html")
         for source in (online, cold):
@@ -160,8 +160,9 @@ class TestTallyReconciliationContract:
         assert "renderRevalidatedSnapshot(event.detail)" in source
 
     def test_warm_zeitstrom_loads_shared_tally_enhancer(self):
-        source = _template("core/zeitstrom/index.html")
-        assert "js/offline-tally.js" in source
+        partial = "core/zeitstrom/partials/tally_scripts.html"
+        assert f'{{% include "{partial}" %}}' in _template("core/zeitstrom/index.html")
+        assert "js/offline-tally.js" in _template(partial)
 
     def test_deadletter_is_visible_without_rendering_submitted_values(self):
         source = _js("offline-tally.js")

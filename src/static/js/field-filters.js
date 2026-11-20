@@ -13,16 +13,16 @@
     return result;
   }
   document.addEventListener("htmx:beforeRequest", function (event) {
-    var form = event.detail.elt.closest("#event-filters, #case-filters, #client-filters, #knowledge-filters");
+    var form = event.detail.elt.closest("#event-filters, #case-filters, #client-filters");
     if (!form && event.detail.target) {
-      var forms = { "event-table": "event-filters", "case-table": "case-filters", "client-table": "client-filters", "knowledge-results": "knowledge-filters" };
+      var forms = { "event-table": "event-filters", "case-table": "case-filters", "client-table": "client-filters" };
       form = document.getElementById(forms[event.detail.target.id]);
     }
     if (form) sentValues.set(form, values(form));
   });
   document.addEventListener("htmx:oobBeforeSwap", function (event) {
     var previous = event.detail.target;
-    if (!previous.matches("#event-filters, #case-filters, #client-filters, #knowledge-filters")) return;
+    if (!previous.matches("#event-filters, #case-filters, #client-filters")) return;
     previous.querySelectorAll("details[data-filter-panel-state][id]").forEach(function (panel) {
       var replacement = event.detail.fragment.querySelector("#" + panel.id);
       if (replacement) replacement.open = panel.open;

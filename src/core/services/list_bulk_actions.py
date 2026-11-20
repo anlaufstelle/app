@@ -15,7 +15,7 @@ from django.utils.crypto import salted_hmac
 from django.utils.translation import gettext as _
 
 from core.constants import WORKITEM_BULK_MAX_IDS
-from core.models import Case, Client, DeletionRequest, Event, KnowledgeArticle, User
+from core.models import Case, Client, DeletionRequest, Event, User
 from core.services.case import (
     approve_case_deletion,
     cases_with_live_client,
@@ -38,14 +38,12 @@ from core.services.events import (
 )
 from core.services.events.crud import _lock_client_row, _lock_event_row
 from core.services.events.deletion import _lock_person_and_event_then_request
-from core.services.knowledge import archive_article, reactivate_article
 from core.services.workitem_visibility import readable_person_filter
 
 LIST_ROUTES = {
     "clients": "client_list",
     "events": "event_list",
     "cases": "case_list",
-    "knowledge": "knowledge_editorial",
     "deletion_requests": "deletion_request_list",
 }
 _SIGNING_NAMESPACE = "core.list-bulk-actions"
@@ -65,11 +63,6 @@ def bulk_actions(user, list_kind):
         if user.is_lead_or_admin:
             actions += [("close", _("Fälle schließen")), ("reopen", _("Fälle wiedereröffnen"))]
         return actions
-    if list_kind == "knowledge" and user.is_lead_or_admin:
-        return [
-            ("archive", _("Ausgewählte Artikel archivieren")),
-            ("reactivate", _("Ausgewählte Artikel reaktivieren")),
-        ]
     return []
 
 
@@ -104,8 +97,6 @@ def _objects(request, kind, ids):
         )
     elif kind == "cases":
         objects = cases_with_live_client().for_facility(facility).select_related("client")
-    elif kind == "knowledge":
-        objects = KnowledgeArticle.objects.for_facility(facility).select_related("draft_revision", "published_revision")
     else:
         objects = DeletionRequest.objects.for_facility(facility).select_related("requested_by")
     found = list(objects.filter(pk__in=ids))
@@ -144,8 +135,6 @@ def _version(obj):
         value = (str(obj.updated_at), obj.client_id, obj.client.contact_stage if obj.client else None)
     elif isinstance(obj, Client):
         value = (str(obj.updated_at), obj.is_deleted, obj.is_active, obj.merged_into_id)
-    elif isinstance(obj, KnowledgeArticle):
-        value = (obj.archived_at, obj.draft_revision_id, obj.published_revision_id)
     else:
         value = str(obj.updated_at)
     return salted_hmac("list-bulk-version", str(value), algorithm="sha256").hexdigest()
@@ -156,8 +145,6 @@ def _label(obj):
         return obj.pseudonym
     if isinstance(obj, Case):
         return obj.title
-    if isinstance(obj, KnowledgeArticle):
-        return obj.latest_revision.title if obj.latest_revision_id else _("Nicht verfügbar")
     if isinstance(obj, Event):
         occurred_at = formats.date_format(timezone.localtime(obj.occurred_at), "SHORT_DATETIME_FORMAT")
         return f"{obj.document_type.name} · {occurred_at}"
@@ -171,12 +158,6 @@ def _requires_request(obj):
 
 
 def _effect(obj, action):
-    if isinstance(obj, KnowledgeArticle):
-        if action == "archive":
-            return _("Der Artikel verschwindet aus der Wissensübersicht und bleibt in der Redaktion erhalten.")
-        if obj.published_revision_id:
-            return _("Die veröffentlichte Fassung wird wieder für das Team sichtbar.")
-        return _("Der Artikel steht wieder als Entwurf in der Redaktion bereit.")
     if _requires_request(obj):
         return _("Löschantrag stellen; eine andere berechtigte Person muss entscheiden.")
     if isinstance(obj, Event) or (
@@ -195,7 +176,6 @@ def _object_url(kind, obj):
         "clients": "client_detail",
         "events": "event_detail",
         "cases": "case_detail",
-        "knowledge": "knowledge_detail" if getattr(obj, "archived_at", None) else "knowledge_edit",
         "deletion_requests": "deletion_review",
     }[kind]
     return reverse("core:" + route, kwargs={"pk": obj.pk})
@@ -209,23 +189,14 @@ def _completion_message(obj, action):
         "assign": _("Fallverantwortliche Fachkraft geändert."),
         "close": _("Fall geschlossen."),
         "reopen": _("Fall wiedereröffnet."),
-        "archive": _("Artikel archiviert."),
-        "reactivate": _("Artikel reaktiviert."),
         "approve": _("Löschantrag genehmigt."),
         "reject": _("Löschantrag abgelehnt."),
     }[action]
 
 
-def _refusal(user, obj, action):
+def _refusal(user, obj):
     if obj is None:
         return _("Eintrag nicht verfügbar.")
-    if isinstance(obj, KnowledgeArticle):
-        if not obj.latest_revision_id:
-            return _("Eintrag nicht verfügbar.")
-        if action == "archive" and obj.archived_at:
-            return _("Der Artikel ist bereits archiviert.")
-        if action == "reactivate" and not obj.archived_at:
-            return _("Der Artikel ist bereits aktiv.")
     if isinstance(obj, Event) and not user.is_lead_or_admin and obj.created_by_id != user.pk:
         return _("Sie dürfen nur eigene Kontakte löschen.")
     if isinstance(obj, DeletionRequest):
@@ -248,7 +219,7 @@ def prepare_bulk_action(request, list_kind, action, raw_ids, *, return_to=""):
     rows, versions = [], {}
     for identifier in ids:
         obj = objects.get(identifier)
-        refusal = _refusal(request.user, obj, action)
+        refusal = _refusal(request.user, obj)
         rows.append(
             {
                 "object_id": str(identifier),
@@ -320,14 +291,6 @@ def _lock_object(request, kind, obj):
         return Client.objects.for_facility(request.current_facility).select_for_update().filter(pk=obj.pk).first()
     if kind == "cases":
         return lock_case_for_status_change(obj)
-    if kind == "knowledge":
-        return (
-            KnowledgeArticle.objects.for_facility(request.current_facility)
-            .select_related("draft_revision", "published_revision")
-            .select_for_update(of=("self",))
-            .filter(pk=obj.pk)
-            .first()
-        )
     if kind == "events":
         _lock_client_row(obj.client_id)
         binding = _lock_event_row(obj)
@@ -362,11 +325,6 @@ def _perform(request, kind, action, obj, reason, assignee):
             if obj.status == Case.Status.OPEN:
                 return False
             reopen_case(obj, user)
-    elif kind == "knowledge":
-        if action == "archive":
-            archive_article(obj, user, expected_revision=obj.latest_revision_id)
-        else:
-            reactivate_article(obj, user, expected_archived_at=obj.archived_at)
     else:
         workflows = {
             DeletionRequest.TargetType.CLIENT: (approve_client_deletion, reject_client_deletion),
@@ -407,7 +365,7 @@ def perform_bulk_action(request, token, *, reason="", assignee_id=""):
                 if obj is not None:
                     row["label"] = _label(obj)
                     row["url"] = _object_url(kind, obj)
-                refusal = _refusal(request.user, obj, action)
+                refusal = _refusal(request.user, obj)
                 if refusal:
                     raise ValidationError(refusal)
                 obj = _lock_object(request, kind, obj)
@@ -415,15 +373,12 @@ def perform_bulk_action(request, token, *, reason="", assignee_id=""):
                     annotate_deletion_targets([obj], request.current_facility, request.user)
                 row["label"] = _label(obj) if obj is not None else _("Nicht verfügbar")
                 row["url"] = _object_url(kind, obj)
-                refusal = _refusal(request.user, obj, action)
+                refusal = _refusal(request.user, obj)
                 if refusal:
                     raise ValidationError(refusal)
                 if _version(obj) != payload["versions"].get(raw_id):
                     raise ValidationError(_("Der Eintrag wurde inzwischen geändert. Bitte erneut prüfen."))
                 changed = _perform(request, kind, action, obj, reason, assignee)
-                if changed and kind == "knowledge":
-                    route = "core:knowledge_detail" if action == "archive" else "core:knowledge_edit"
-                    row["url"] = reverse(route, kwargs={"pk": obj.pk})
                 row.update(
                     status="done" if changed else "skipped",
                     message=_completion_message(obj, action) if changed else _("Bereits erledigt; nichts geändert."),

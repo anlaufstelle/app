@@ -28,16 +28,14 @@ zurückwandern, wo seinerzeit der Substring-Bug entstand.
 from __future__ import annotations
 
 from dataclasses import dataclass, replace
-from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
+from urllib.parse import parse_qsl, urlencode
 
 from django import template
-from django.urls import Resolver404, resolve, reverse
+from django.urls import reverse
 from django.utils.functional import Promise
-from django.utils.translation import gettext as _
 
 from core import nav
 from core.views.help import help_slug_for
-from core.views.utils import is_get_navigable, is_read_only_page, safe_redirect_path
 
 register = template.Library()
 
@@ -236,59 +234,35 @@ def subnav(context, key: str):
     }
 
 
-def _source_back_link(request, fallback_url, fallback_label):
-    if request is None:
-        return None
-    try:
-        source = urlsplit(request.headers.get("Referer", ""))
-        if (source.scheme, source.netloc) != (request.scheme, request.get_host()):
-            return None
-        url = urlunsplit(("", "", source.path, source.query, ""))
-        if safe_redirect_path(url) != url or source.path == request.path or not is_get_navigable(source.path):
-            return None
-        match = resolve(source.path)
-    except (ValueError, Resolver404):
-        return None
-    if (
-        match.namespace != "core"
-        or match.url_name in nav.BACKLINK_NON_PAGE
-        or match.url_name in nav.KNOWN_NON_NAV_ROUTES
-        or not is_read_only_page(match)
-    ):
-        return None
-    if source.path == urlsplit(fallback_url).path:
-        label = fallback_label
-    elif (
-        match.url_name in nav.BACKLINK_EXEMPT
-        or match.url_name in nav.VIEW_PROVIDED_BACKLINK
-        or nav.back_link_for(match.url_name) is not None
-    ):
-        label = next(
-            (item.label for item in nav.all_items() if item.url_name == match.view_name and not item.query),
-            _("Zurück"),
-        )
-    else:
-        return None
-    return {"url": url, "label": label, "contextual": True, "suppress_referrer": True}
-
-
 @register.inclusion_tag("components/_back_link.html", takes_context=True)
-def back_link(context, url=None, label=""):
-    """Resolve the known source page or the registered fallback (Refs #1801, #1802)."""
-    if not url:
-        override = context.get("back_link")
-        if isinstance(override, dict) and override.get("url"):
-            url, label = override["url"], override.get("label", "")
-        else:
-            link = nav.back_link_for(_current_url_name(context))
-            if link is None:
-                return {}
-            url, label = reverse(link.url_name), link.label
-    return _source_back_link(context.get("request"), url, label) or {
-        "url": url,
-        "label": label,
-        "suppress_referrer": True,
-    }
+def back_link(context):
+    """Der Rücklink der aktuellen Seite (Refs #1802, Konzept #1801 §7.3).
+
+    Auflösung in der Reihenfolge des Konzepts (3.3): Ein von der View gesetztes
+    ``context["back_link"]`` (``{"url": …, "label": …}``) gilt — das sind die
+    Objekt-Eltern aus Konzept 3.4, deren Heimat ein Objekt statt einer Liste
+    ist. Sonst antwortet die Registry über ``request.resolver_match``; liefert
+    sie ``None`` (Hub, Reiter, Liste, Assistenten-Schritt), rendert dieser Tag
+    **nichts**.
+
+    Bewusst ein Inclusion-Tag statt eines Context-Processors — Begründung im
+    Modul-Docstring: ein Prozessor liefe auch auf HTMX-Partials, Downloads und
+    Fehlerseiten, wo es gar keine Orientierungszeile gibt.
+
+    Einen zweiten Krümel nimmt der Tag bewusst nicht mehr entgegen (Regel R1):
+    ``{% back_link current=case.title %}`` rendert „← Fälle / Wohnungsverlust"
+    und wiederholt damit den Objektnamen, der zwei Zeilen tiefer als H1 steht.
+    Der Parameter ist entfernt statt nur ungenutzt, damit ein Rückfall zur
+    Kette sofort bricht — ``test_navigation_backlink`` prüft ihn zusätzlich
+    statisch über alle Templates.
+    """
+    override = context.get("back_link")
+    if isinstance(override, dict) and override.get("url"):
+        return {"url": override["url"], "label": override.get("label", "")}
+    link = nav.back_link_for(_current_url_name(context))
+    if link is None:
+        return {}
+    return {"url": reverse(link.url_name), "label": link.label}
 
 
 @register.simple_tag(takes_context=True)

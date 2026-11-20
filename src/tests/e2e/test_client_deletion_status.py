@@ -205,7 +205,7 @@ class TestConfigBlockerNamesTheWayOut:
         admin.goto(f"{base_url}/config/document-types/?q={doc_type_label}")
         admin.wait_for_load_state("domcontentloaded")
         row = admin.locator(
-            f"[data-testid='doctype-row']:has([data-testid='doctype-name']:text-is('{doc_type_label}'))"
+            f"[data-testid='doctype-row']:has([data-testid='doctype-detail-link']:text-is('{doc_type_label}'))"
         )
         detail_href = row.locator("[data-testid='doctype-detail-link']").get_attribute("href")
         admin.goto(f"{base_url}{detail_href}delete/")

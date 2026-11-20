@@ -32,8 +32,7 @@ DEEP_HELP_FIELDS = (
 def _open_contact_doctype_detail(page, base_url):
     # Search instead of relying on page one: other specs add document types to the paginated list.
     page.goto(f"{base_url}{DOCTYPE_LIST}?q=Kontakt", wait_until="domcontentloaded")
-    name = page.get_by_test_id("doctype-name").filter(has_text=re.compile(r"^\s*Kontakt\s*$"))
-    page.get_by_test_id("doctype-row").filter(has=name).get_by_test_id("doctype-detail-link").click()
+    page.locator('[data-testid="doctype-detail-link"]').filter(has_text=re.compile(r"^\s*Kontakt\s*$")).click()
     page.wait_for_url("**/config/document-types/*/")
 
 
