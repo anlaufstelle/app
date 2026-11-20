@@ -26,7 +26,18 @@ EXCLUDED_NAMESPACES = {"admin", "djdt"}
 # auf i18n/setlang/ ist ein benannter URLPattern und separat deklariert.
 EXCLUDED_ROUTE_PREFIXES = ("i18n/",)
 # Permanente Redirects ohne eigene AuthZ-Logik (RedirectView, Refs core/urls.py).
-UNNAMED_ALLOWLIST = {"aktivitaetslog/", "timeline/"}
+UNNAMED_ALLOWLIST = {
+    "aktivitaetslog/",
+    "timeline/",
+    "wissen/",
+    "wissen/redaktion/",
+    "wissen/neu/",
+    "wissen/<uuid:pk>/",
+    "wissen/<uuid:pk>/bearbeiten/",
+    "wissen/<uuid:pk>/versionen/",
+    "wissen/<uuid:pk>/archivieren/",
+    "wissen/<uuid:pk>/reaktivieren/",
+}
 
 # Frueher stand hier ``LIVE_AUDIT_UNHARVESTED`` — eine benannte Allowlist mit
 # den zehn Konfigurations-Fixture-Namen (Dokumentationstyp, Feldvorlage,

@@ -1,8 +1,12 @@
 # FAQ — retention, erasure, offline work and statistics
 
-This English FAQ covers the Timeline, the Contacts list, the updated retention topic, the offline key lifetime
+This English FAQ covers document type defaults, the Timeline, the Contacts list, the updated retention topic, the offline key lifetime
 and revocation check addendum and the statistics guidance. Other topics remain in the
 [German FAQ](../faq.md); see the [English user guide](user-guide.md) for daily work.
+
+## How do I set a default document type?
+
+Open **Management → Settings → Document types**. Set **Default document type for contacts and events** or the defaults for people, cases, episodes and tasks. New forms preselect the configured type and load its fields when your role can use it.
 
 ## Which date format should I enter?
 
@@ -99,4 +103,4 @@ Decision aid: [User Guide § 7 “The Three Tabs at a Glance”](https://github.
 <!-- translation-source: docs/faq.md -->
 <!-- translation-version: v0.99.11 -->
 <!-- translation-date: 2026-11-19 -->
-<!-- source-hash: e86462b92667c09fe4ccf3ba7cd29f3f7e9a1af5 -->
+<!-- source-hash: 103940ee2d3757230372daaabf940a856c534d1c -->

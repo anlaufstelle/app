@@ -31,6 +31,7 @@
     <table class="list-table">
         <thead>
             <tr>
+                <th scope="col">ID</th>
                 <th scope="col">{% trans "Einrichtung" %}</th>
                 <th scope="col" class="text-right">{% trans "Ausstehend" %}</th>
                 <th scope="col" class="text-right">{% trans "Freigegeben" %}</th>
@@ -45,6 +46,7 @@
             {% for row in rows %}
             <tr class="hover:bg-canvas {% if row.is_critical %}bg-red-50{% endif %}"
                 data-testid="system-retention-row-{{ row.facility.pk }}">
+                <td data-label="ID">{% include "components/_list_id.html" with pk=row.facility.pk only %}</td>
                 <td data-label="{% trans 'Einrichtung' %}" class="font-medium text-ink">{{ row.facility.name }}</td>
                 <td data-label="{% trans 'Ausstehend' %}" class="font-mono sm:text-right">{{ row.count_pending }}</td>
                 <td data-label="{% trans 'Freigegeben' %}" class="font-mono sm:text-right">{{ row.count_approved }}</td>
@@ -74,6 +76,7 @@
             {% endfor %}
             {# Totals as the last body row: .list-table lays out body rows only (cards on phones). #}
             <tr class="font-semibold bg-canvas" data-testid="system-retention-totals">
+                <td class="hidden sm:table-cell"></td>
                 <td data-label="{% trans 'Einrichtung' %}" class="text-ink">{% trans "Summe" %}</td>
                 <td data-label="{% trans 'Ausstehend' %}" class="font-mono sm:text-right text-ink">{{ totals.count_pending }}</td>
                 <td data-label="{% trans 'Freigegeben' %}" class="font-mono sm:text-right text-ink">{{ totals.count_approved }}</td>

@@ -36,6 +36,7 @@ from core.constants import RATELIMIT_BULK_ACTION, RATELIMIT_MUTATION
 from core.forms.import_data import ImportUploadForm
 from core.models import ImportJob
 from core.services import import_engine
+from core.services.list_columns import creator_column_context
 from core.services.scoping import get_scoped_object
 from core.utils.ratelimit import ratelimit
 from core.views.mixins import FacilityAdminRequiredMixin, PaginatedListMixin
@@ -63,7 +64,7 @@ class ImportListView(FacilityAdminRequiredMixin, PaginatedListMixin, View):
         return render(
             request,
             "core/import/list.html",
-            {"page_obj": self.paginate(queryset, request)},
+            {**creator_column_context(request, "imports"), "page_obj": self.paginate(queryset, request)},
         )
 
 
