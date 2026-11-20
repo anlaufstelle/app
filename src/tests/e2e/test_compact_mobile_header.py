@@ -37,7 +37,7 @@ def test_search_controls_fit_with_quick_exit_at_320_px(staff_page, base_url):
     page = staff_page
     page.context.add_cookies([{"name": "django_language", "value": "en", "url": base_url}])
     page.set_viewport_size({"width": 320, "height": 800})
-    page.goto(base_url + "/wissen/", wait_until="domcontentloaded")
+    page.goto(base_url + "/knowledge/", wait_until="domcontentloaded")
     search = page.get_by_test_id("global-search-input")
     search.fill("Demo")
     anywhere = page.get_by_role("button", name="Search everywhere")
