@@ -406,6 +406,8 @@ def _apply_groups(doc_type: DocumentType, doc_def: DocumentTypeDef, report: Pack
             "sort_order": group_def.sort_order,
             "is_collapsible": group_def.is_collapsible,
         }
+        if group_def.start_collapsed is not None:
+            desired["start_collapsed"] = group_def.start_collapsed
         group = _upsert(
             FieldGroup,
             {"document_type": doc_type, "slug": group_def.slug},

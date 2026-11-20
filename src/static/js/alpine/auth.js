@@ -14,13 +14,20 @@ document.addEventListener("alpine:init", () => {
     Alpine.data("mfaModeSwitch", () => ({
         mode: "totp",
         init() {
-            const initial = this.$el.dataset.initialMode;
-            if (initial) {
-                this.mode = initial;
-            }
+            this.mode = this.$el.dataset.initialMode || "totp";
+            this.$nextTick(() => {
+                if (document.activeElement === document.body) {
+                    this.focusCode();
+                }
+            });
         },
         switchMode() {
             this.mode = this.mode === "totp" ? "backup" : "totp";
+            this.$nextTick(() => this.focusCode());
+        },
+        focusCode() {
+            const field = this.isBackup ? this.$refs.backupCode : this.$refs.totpCode;
+            field?.focus();
         },
         get isTotp() {
             return this.mode === "totp";

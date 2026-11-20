@@ -331,8 +331,10 @@ def main(argv=None):
             },
         ),
         ("persons_active_bans", "/clients/", {"active_bans": "1"}),
+        ("persons_without_contact", "/clients/", {"e.not": "1", "e.date_from": since}),
         ("cases_equality", "/cases/", {**case_params, "f.perf-bool": "1"}),
         ("cases_range", "/cases/", {**case_params, "f.perf-zahl.min": "40"}),
+        ("cases_without_contact", "/cases/", {"e.not": "1", "e.date_from": since}),
         ("cases_contact", "/cases/", {"e.doc_type": str(EVENT_TYPE_ID), "e.f.perf-bool": "1"}),
         (
             "cases_contact_period",
