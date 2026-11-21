@@ -10,10 +10,11 @@ daraus entstehende ``QueryCanceled`` erreicht die Aufrufer als
 Backend-Fehler isoliert (Fehlerkarte / HTTP 502 / uebersprungenes
 Snapshot-Backend) — kein Sonderfall.
 
-**Warum ``SET LOCAL`` und nicht ``SET``** (Refs #733, ``CONN_MAX_AGE = 60`` in
-``settings/prod.py``): Django reicht Connections zwischen Requests weiter. Ein
-session-weit gesetzter Wert bliebe auf der wiederverwendeten Connection stehen
-und traefe spaetere, unbeteiligte Requests. Die RLS-GUCs der
+**Warum ``SET LOCAL`` und nicht ``SET``** (Refs #733): Sobald eine Connection
+laenger lebt als ein Request (``CONN_MAX_AGE > 0`` in ``DATABASES`` — derzeit
+nicht gesetzt — oder ein Management-Command ueber viele Einrichtungen), bliebe
+ein session-weit gesetzter Wert auf ihr stehen und traefe spaetere,
+unbeteiligte Queries. Die RLS-GUCs der
 ``FacilityScopeMiddleware`` sind bewusst session-weit (``is_local=false``) —
 dieser Deckel ist bewusst das Gegenteil und kollidiert deshalb nicht mit ihnen.
 

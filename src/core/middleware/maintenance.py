@@ -33,7 +33,20 @@ from core.signals.audit import get_client_ip
 # Default-Whitelist — Pfade, die auch im Wartungsmodus erreichbar bleiben muessen.
 # /system/maintenance/ gehoert dazu: sonst kann ein Admin den Modus nicht per
 # UI wieder deaktivieren, sobald die Flag-Datei einmal liegt.
-_DEFAULT_WHITELIST_PREFIXES = ("/health/", "/static/", "/system/maintenance/")
+_DEFAULT_WHITELIST_PREFIXES = (
+    "/health/",
+    "/static/",
+    "/system/maintenance/",
+    # The way back to the off switch once sudo or the session has lapsed
+    # (Refs #3029); role, MFA and sudo gates still apply behind this middleware.
+    "/sudo/",
+    "/login/",
+    "/logout/",
+    "/auth/offline-key-salt/",
+    "/mfa/verify/",
+    "/webauthn/authentication/",
+    "/webauthn/jsi18n/",
+)
 
 
 class MaintenanceModeMiddleware:

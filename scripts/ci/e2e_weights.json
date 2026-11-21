@@ -68,7 +68,6 @@
   "test_event_list_day_groups.py": 98.025,
   "test_event_min_contact_level_client_retained.py": 4.524,
   "test_export_statistics.py": 21.06,
-  "test_external_report.py": 9.132,
   "test_field_conditions.py": 46.887,
   "test_field_template_copy.py": 5.866,
   "test_fieldtemplate_default_value.py": 9.344,

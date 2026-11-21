@@ -13,6 +13,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Security
 
 - **Personen- und Fallsuchindizes vorbereiten** (#2865) — Neue abgeleitete Indizes speichern geeignete unverschlüsselte Feldwerte der Stufe Normal im Klartext und werden bei Schutzänderungen, Löschung und Schlüsselrotation gepflegt. Die Erweiterung der Suchabfragen bleibt bis zur Entscheidung über die Protokollierung offen.
+- **Anmeldesperre, zweiter Faktor und Historie** (#3029) — Die Anmeldesperre greift auch unter der Laufzeit-Datenbankrolle, und ein Passwortwechsel setzt bei eingerichteter 2FA den zweiten Faktor voraus. Die Änderungshistorie verbirgt Werte, deren Feld nachträglich höher eingestuft wurde; die Kettenprüfung meldet jeden Bruch statt nur den ersten.
 
 ### Added
 
@@ -61,6 +62,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **Aufgeräumte Tabellen** (#2946) — Eine Werkzeugleiste bündelt Filter und Ansichten, die Kopfsuche filtert die Liste und bietet **Überall suchen**, die Auswahl zeigt die Sammelaktion und Spaltenköpfe sortieren in drei Schritten. Die ID öffnet den Eintrag. Titel und Pseudonyme bleiben in der Zeile lesbar.
 - **Messung des Demo-Einstiegs** (#2940) — Öffentliche Reichweite und bestätigte Demo-Einstiege lassen sich getrennt von der Einwilligungsanalyse nach dem Login messen. In der Datenschutzerklärung kann man die öffentliche Messung abschalten und die Einwilligung widerrufen.
 - **Spalten beim Tippen finden** (#2948) — Der Spalteneditor grenzt die verfügbaren Angaben direkt nach Feldname oder Dokumentationstyp ein. Auf den Unterseiten von „Ansichten“ entfällt die Kopfsuche.
+- **Löschlauf und Kontaktdatum** (#3029) — Der Löschlauf anonymisiert eine Person nicht mehr, wenn ihre Kontakte von Hand gelöscht wurden, und meldet einen wegen Kettenbruch ausgelassenen Audit-Abbau als Fehler. Ein Kontaktdatum jenseits der Aufbewahrungsfrist wird beim Anlegen abgelehnt.
+
+### Removed
+
+- ⚠️ **Weiterleitungen früherer Adressen** (#3030) — `/uebergabe/`, `/aktivitaetslog/`, `/timeline/`, `/statistics/external/` und alle Adressen unter `/wissen/` antworten mit 404. Lesezeichen und Links müssen auf `/?view=uebergabe`, `/`, `/statistics/` und `/knowledge/` umgestellt werden.
 
 ### Fixed
 
@@ -74,6 +80,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **Rückmeldungen zur Offline-Mitnahme** (#2630) — Auch bei schnell aufeinanderfolgenden Aktionen bleibt die jeweils neueste Meldung für ihre volle Anzeigedauer sichtbar.
 - **Lange Listen laden vollständig** (#2942) — Eine große Tabelle bleibt nicht mehr unten leer, wenn ihre Übertragung länger als acht Sekunden dauert. Die Wartegrenze der App gilt nur noch, bis der Server zu antworten beginnt; bleibt die Antwort ganz aus, erscheint wie bisher die Offline-Ansicht.
 - **Dokumentationstyp-Liste lädt auch bei vielen Ereignissen** (#2944) — Die Liste unter Konfiguration → Dokumentationstypen landet bei einem großen Ereignisbestand nicht mehr in der Offline-Ansicht. Die angezeigten Ereigniszahlen bleiben gleich.
+- **Korrekturen aus der Qualitätsprüfung** (#3029) — „Person anlegen“ im Kontaktformular, Berichtigungsanträge, Werte entfernter Felder, gespeicherte Zeitraumfilter, CSV-Zeilennummern und die Offline-Nachsendung von Strichliste und Aufgaben verlieren keine Eingaben mehr. Der Wartungsmodus lässt sich auch nach abgelaufener Bestätigung wieder beenden.
 
 ### Docs
 

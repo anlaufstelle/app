@@ -1,6 +1,7 @@
 """Personal definitions never grant access or silently lose conditions."""
 
 from datetime import date
+from urllib.parse import parse_qs, urlsplit
 
 import pytest
 from django.core.exceptions import ValidationError
@@ -611,6 +612,27 @@ def test_every_current_period_preset_stays_relative(facility, staff_user, preset
     state, valid = restore_definition(definition, "events", facility, staff_user, today=date(2026, 12, 7))
     assert valid
     assert (state["date_from"], state["date_to"]) == (start, end)
+
+
+def test_loading_a_relative_events_filter_keeps_the_url_relative(client, facility, staff_user):
+    """Computed dates in the URL would pin a reloaded or bookmarked list to the day it was loaded."""
+    definition = make_definition("events", {"range": "today"}, facility, staff_user)
+    saved = mutate_saved_filter(facility, staff_user, "events", "create", name="Heute", definition=definition)
+    client.force_login(staff_user)
+    response = client.get(reverse("core:saved_filter_load", kwargs={"list_kind": "events", "pk": saved.pk}))
+    assert response.status_code == 302
+    query = parse_qs(urlsplit(response["Location"]).query)
+    assert query["range"] == ["today"]
+    assert "date_from" not in query and "date_to" not in query
+
+
+def test_events_list_links_to_saved_filter_pages_stay_relative(client, staff_user):
+    client.force_login(staff_user)
+    ui = client.get(reverse("core:event_list"), {"range": "today"}).context["saved_filter_ui"]
+    for url in (ui["create_url"], ui["manage_url"]):
+        query = parse_qs(urlsplit(url).query)
+        assert query["range"] == ["today"]
+        assert "date_from" not in query and "date_to" not in query
 
 
 def test_saved_preview_uses_current_event_chips_without_losing_labels(client, staff_user):

@@ -9,9 +9,7 @@ therefore behaves unchanged.
 """
 
 from django.urls import include, path
-from django.views.generic import RedirectView
 
-from core.urls._knowledge import legacy_urlpatterns as legacy_knowledge_urlpatterns
 from core.views.account import AccountProfileView
 from core.views.activity_list import ActivityListView
 from core.views.attachments import (
@@ -136,7 +134,6 @@ from core.views.statistics import (
     CSVExportView,
     DatasetExportView,
     DatasetReportPanelView,
-    ExternalReportRedirectView,
     ReportReleaseLogView,
     StatisticsView,
 )
@@ -235,17 +232,11 @@ urlpatterns = [
         UserAccessMFAResetView.as_view(),
         name="user_access_mfa_reset",
     ),
-    # Übergabe → in den Zeitstrom gefaltet (?view=uebergabe). Refs #1124.
-    path("uebergabe/", RedirectView.as_view(url="/?view=uebergabe", permanent=True), name="handover"),
     # Refs #2042: Schreibpfad der manuellen Schichtnotiz (HTMX-POST).
     path("uebergabe/notiz/", HandoverNoteUpdateView.as_view(), name="handover_note"),
     path("knowledge/", include("core.urls._knowledge")),
-    path("wissen/", include(legacy_knowledge_urlpatterns)),
     # Refs #2935: privater Markdown-Notizblock je Konto.
     path("notizen/", PersonalNoteView.as_view(), name="personal_note"),
-    # Redirects (alte URLs)
-    path("aktivitaetslog/", RedirectView.as_view(pattern_name="core:zeitstrom", permanent=True)),
-    path("timeline/", RedirectView.as_view(pattern_name="core:zeitstrom", permanent=True)),
     # Clients
     path("clients/", ClientListView.as_view(), name="client_list"),
     path("clients/new/", ClientCreateView.as_view(), name="client_create"),
@@ -382,7 +373,6 @@ urlpatterns = [
     path("statistics/", StatisticsView.as_view(), name="statistics"),
     path("statistics/export/csv/", CSVExportView.as_view(), name="statistics_csv_export"),
     path("statistics/chart-data/", ChartDataView.as_view(), name="statistics_chart_data"),
-    path("statistics/external/", ExternalReportRedirectView.as_view(), name="statistics_external_report"),
     # M5 P5 (Refs #1061): Berichts-Plugin-Panel + generischer Export.
     path("statistics/reports/panel/", DatasetReportPanelView.as_view(), name="statistics_report_panel"),
     path("statistics/reports/export/", DatasetExportView.as_view(), name="statistics_report_export"),

@@ -479,10 +479,11 @@ class TestPerRequestCache:
 
 # --- redirect exemptions and ``next`` ------------------------------------------
 
+# ``/password-change/`` is exempt from setup only (Refs #3029): with a confirmed
+# factor it leads to verify, see ``test_password_change_mfa_gate.py``.
 EXEMPT_PATHS = [
     "/login/",
     "/logout/",
-    "/password-change/",
     "/password-reset/",
     "/invite/some-token/",
     "/account/recovery/some-token/",
@@ -505,7 +506,7 @@ class TestRedirectExemptions:
         response = client.get(path)
         assert not response.headers.get("Location", "").startswith("/mfa/")
 
-    @pytest.mark.parametrize("path", ["/health/", "/sw.js", "/auth/offline-key-salt/"])
+    @pytest.mark.parametrize("path", ["/health/", "/sw.js", "/auth/offline-key-salt/", "/password-change/"])
     def test_exempt_paths_are_not_sent_to_setup(self, client, staff_user, path):
         _require(staff_user)
         client.force_login(staff_user)

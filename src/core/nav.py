@@ -835,11 +835,6 @@ KNOWN_NON_NAV_ROUTES: dict[str, str] = {
     "system_legal_hold_dismiss": "POST-only protection dismissal from the installation-wide list.",
     # /system/
     "system_audit_export": "Download-Endpunkt (CSV/JSON via ?format=) hinter dem Audit-Reiter, keine eigene Seite.",
-    # /statistics/
-    "statistics_external_report": (
-        "Redirect-only address of the former external report tab; forwards to the "
-        '"Allgemeine Kennzahlen" report card (Refs #2505).'
-    ),
     # /events/
     "attachment_download": "Datei-Download-Endpunkt am Ereignis (entschlüsselt, streamt), keine eigene Seite.",
     # /config/

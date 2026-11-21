@@ -22,6 +22,7 @@ from contextlib import suppress
 from pathlib import Path
 
 from django.conf import settings as django_settings
+from django.db import transaction
 
 from core.models.attachment import Attachment
 from core.models.import_job import ImportJob
@@ -34,10 +35,16 @@ DEFAULT_ORPHAN_CLEANUP_BUDGET = 10_000
 _CLEANUP_STATE_FILENAME = ".cleanup-orphan-storage-files-state.json"
 
 
-def delete_attachments_for(owner, *, raise_on_file_error=False):
+def delete_attachments_for(owner, *, raise_on_file_error=False, defer_file_unlink=False):
     """Delete owner files and rows; strict failures leave the rows retryable.
 
     Retention enables strict deletion inside its owner transaction (Refs #2583).
+
+    ``defer_file_unlink`` removes the files only after the outermost commit
+    (Refs #3029): a rollback restores the rows, so their files must still be
+    there, and a file left behind by a crash after the commit is collected by
+    :func:`cleanup_orphan_storage_files`. Not for strict callers, whose file
+    error has to abort the transaction.
 
     ``owner`` ist ein ``Event``, ``Client`` oder ``Case``. Harter Rename von
     ``delete_event_attachments`` (AP2, Refs #1738 / ADR-039) — bewusst OHNE
@@ -76,11 +83,15 @@ def delete_attachments_for(owner, *, raise_on_file_error=False):
     # kleinere PK hat. ``lock_owner_rows`` bleibt aus: die Owner-Zeilen haelt
     # die umgebende Loesch-/Anonymisierungskaskade bereits.
     lock_attachment_rows_in_facility_order(owner, None, deletes_rows=True)
-    for attachment in owner.attachments.all():
-        if raise_on_file_error:
-            delete_attachment_file(attachment, raise_on_error=True)
-        else:
-            delete_attachment_file(attachment)
+    attachments = tuple(owner.attachments.all())
+    if defer_file_unlink:
+        transaction.on_commit(lambda: [delete_attachment_file(attachment) for attachment in attachments])
+    else:
+        for attachment in attachments:
+            if raise_on_file_error:
+                delete_attachment_file(attachment, raise_on_error=True)
+            else:
+                delete_attachment_file(attachment)
     owner.attachments.all().delete()
 
 

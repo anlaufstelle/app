@@ -9,13 +9,6 @@ from playwright.sync_api import expect
 pytestmark = pytest.mark.e2e
 
 
-def test_legacy_editorial_bookmark_redirects_with_its_filters(base_url, lead_page):
-    lead_page.goto(f"{base_url}/wissen/redaktion/?status=draft")
-
-    expect(lead_page).to_have_url(f"{base_url}/knowledge/redaktion/?status=draft")
-    expect(lead_page.get_by_label("Status", exact=True)).to_have_value("draft")
-
-
 def test_draft_publication_search_and_archive(base_url, lead_page, assistant_page):
     title = f"Ablauf {uuid4().hex[:8]}"
     lead_page.get_by_test_id("nav-knowledge").click()
