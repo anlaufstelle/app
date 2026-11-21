@@ -806,6 +806,7 @@ class TestSerializeFieldTemplate:
             is_required=is_required,
             min_value=min_value,
             max_value=max_value,
+            stopwatch_enabled=False,
             help_text=help_text,
             # ``FieldTemplate.choices`` ist eine Property, die (value, label)-
             # Tupel der aktiven Optionen liefert — hier als Attribut gestubbt.
@@ -826,6 +827,8 @@ class TestSerializeFieldTemplate:
             # Refs #1914: Offline-Zahlenfelder tragen dieselben Grenzen.
             "min_value",
             "max_value",
+            # Refs #2783: the offline form offers the stopwatch as well.
+            "stopwatch_enabled",
             "help_text",
             "options",
         }

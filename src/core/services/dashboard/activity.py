@@ -3,10 +3,21 @@
 from django.contrib.contenttypes.models import ContentType
 from django.core.exceptions import ObjectDoesNotExist
 from django.utils.translation import gettext as _
+from django.utils.translation import gettext_lazy
 
 from core.models.activity import Activity
 
 ACTIVITY_CONTEXT_SCHEMA = 1
+
+# Object type names shown as "Objekttyp:" in the activity details and offered
+# by the activity list's object type filter, so both name a type alike.
+TARGET_TYPE_LABELS = {
+    "client": gettext_lazy("Person"),
+    "event": gettext_lazy("Ereignis"),
+    "workitem": gettext_lazy("Aufgabe"),
+    "case": gettext_lazy("Fall"),
+    "milestone": gettext_lazy("Meilenstein"),
+}
 
 
 def activity_target_prefetch():

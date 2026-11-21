@@ -112,6 +112,7 @@ EXPECTED = {
         "field_type": ("Select", True, {}),
         "min_value": ("NumberInput", True, {}),
         "max_value": ("NumberInput", True, {}),
+        "stopwatch_enabled": ("CheckboxInput", False, {}),
         "is_required": ("CheckboxInput", False, {}),
         "is_encrypted": ("CheckboxInput", False, {}),
         "show_in_read_views": ("CheckboxInput", False, {}),
@@ -120,7 +121,7 @@ EXPECTED = {
         "is_filterable": ("CheckboxInput", False, {}),
         "sensitivity": ("Select", True, {}),
         "options_json": ("Textarea", True, {"rows": 3, "cols": "40"}),
-        "default_value": ("TextInput", True, {}),
+        "default_value": ("Textarea", True, {"rows": 2, "cols": "40"}),
         "report_key": ("Select", True, {}),
         "help_text": ("TextInput", True, {"maxlength": "200"}),
         "is_active": ("CheckboxInput", False, {}),
@@ -260,10 +261,16 @@ class TestWidgetAttributesSurviveTheMixin:
 
     def test_input_class_is_applied_exactly_where_it_was(self, form_name):
         form = FORM_FACTORIES[form_name]()
-        for field_name, (_widget, has_css, _extra) in EXPECTED[form_name].items():
+        for field_name, (widget, has_css, _extra) in EXPECTED[form_name].items():
             css = form.fields[field_name].widget.attrs.get("class")
             if has_css:
-                assert css == INPUT_CSS, f"{form_name}.{field_name} verlor die Eingabe-Klasse"
+                expected = (
+                    f"{INPUT_CSS} resize-none"
+                    if (form_name == "FieldTemplateForm" and widget == "Textarea")
+                    or (form_name, field_name) == ("DocumentTypeForm", "description")
+                    else INPUT_CSS
+                )
+                assert css == expected, f"{form_name}.{field_name} verlor die Eingabe-Klasse"
             else:
                 assert css is None, f"{form_name}.{field_name} bekam unerwartet die Eingabe-Klasse {css!r}"
 

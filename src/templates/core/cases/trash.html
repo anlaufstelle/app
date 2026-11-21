@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load i18n %}
+{% load i18n core_tags %}
 
 {% block title %}{% trans "Papierkorb — Fälle" %} – Anlaufstelle{% endblock %}
 
@@ -37,7 +37,7 @@
                     <td data-label="ID">{% include "components/_list_id.html" with pk=case.pk only %}</td>
                     {% if show_creator %}<td data-label="{% trans 'Erstellt von' %}">{% include "components/_record_creator.html" with record=case only %}</td>{% endif %}
                     <td data-label="{% trans 'Gelöscht am' %}">{{ case.deleted_at|date:"DATETIME_FORMAT" }}</td>
-                    <td data-label="{% trans 'Gelöscht von' %}">{% if case.deleted_by %}{{ case.deleted_by.display_name|default:case.deleted_by.username }}{% else %}–{% endif %}</td>
+                    <td data-label="{% trans 'Gelöscht von' %}">{% record_user case.deleted_by case.facility_id %}</td>
                     <td class="sm:text-right sm:whitespace-nowrap">
                         {# Refs #1818: „wiederherstellbar" und „endgültig getilgt" sind #}
                         {# zwei Zustände. Ohne ``anonymized_at`` böte die Zeile einen  #}

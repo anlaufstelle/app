@@ -136,10 +136,9 @@ class TestAuditLogCreationAllowlist:
             # the existing helpers by four lines; no new write site is allowed.
             # Refs #2524: the request period shifts the existing write sites by
             # two more lines; no new write site is allowed.
-            # Refs #2935: private-note retention is included in both lists.
-            # Article trash settings add four lines across the two lists.
-            186: "update_settings body — settings diff helper",
-            215: "log_settings_change body — second create call",
+            # Refs #2935 and #21002: note retention and type defaults shift the existing writes.
+            213: "update_settings body — settings diff helper",
+            242: "log_settings_change body — second create call",
         },
         # Signal-Handler: kein Request, RLS-Session-State explizit gesetzt.
         "core/signals/audit.py": {

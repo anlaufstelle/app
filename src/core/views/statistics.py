@@ -6,7 +6,7 @@ from urllib.parse import urlencode
 from django.core.exceptions import ValidationError
 from django.core.paginator import Paginator
 from django.http import Http404, HttpResponse, JsonResponse
-from django.shortcuts import redirect, render
+from django.shortcuts import render
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.decorators import method_decorator
@@ -603,36 +603,6 @@ class CSVExportView(LeadOrAdminRequiredMixin, ExportRangeMixin, View):
         )
 
         return response
-
-
-class ExternalReportRedirectView(LeadOrAdminRequiredMixin, View):
-    """Former external report address: redirects to the "Allgemeine Kennzahlen" card.
-
-    Refs #2505: the on-screen external report and its ``?format=json``
-    file are gone. The card is the preview, the generic report export is the
-    only way out. This view never renders a file and writes no audit row —
-    a redirect is not a release, and previews are not logged either.
-
-    The role guard stays: the redirect target is Lead/Admin only, and an
-    unauthorised caller should get the same answer as for any statistics page.
-    """
-
-    def get(self, request):
-        from core.services.dashboard import parse_statistics_period
-
-        try:
-            period_state = parse_statistics_period(request.GET, timezone.localdate())
-        except InvalidStatisticsPeriodError as exc:
-            return HttpResponse(str(exc), status=400)
-
-        query = urlencode(
-            {
-                "ansicht": "datensaetze",
-                "bericht": "general-key-figures",
-                **statistics_state_params(period_state),
-            }
-        )
-        return redirect(f"{reverse('core:statistics')}?{query}")
 
 
 class DatasetReportPanelView(LeadOrAdminRequiredMixin, View):

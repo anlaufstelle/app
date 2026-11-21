@@ -258,9 +258,7 @@ class TestRejectClientDeletion:
 
         Ohne ``select_for_update``/PENDING-Recheck ueberschreibt ein
         zeitgleicher Reject den APPROVED-Status, waehrend die Person im
-        Papierkorb liegen bleibt. Anders als im Fall-/Merge-Pfad schreibt
-        dieser Weg keine ``DELETION_REJECTED``-Zeile — der Schaden ist eine
-        stille Statuskorruption ganz ohne Spur.
+        Papierkorb liegen bleibt.
         """
         client = _make_client(facility)
         dr = create_or_get_client_deletion_request(client, staff_user, "Grund")[0]

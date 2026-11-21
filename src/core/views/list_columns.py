@@ -19,9 +19,11 @@ from core.services.audit import log_audit_event
 from core.services.list_columns import (
     CREATOR_ONLY_LISTS,
     DEFAULT_KEYS,
+    IDENTIFIER_COLUMN,
     LIST_ROUTES,
     ColumnsConflictError,
     column_configuration,
+    editorial_linked_columns,
     save_columns,
 )
 from core.services.saved_list_filters import SavedFilterConflictError, saved_filter_guard, set_view_columns
@@ -45,14 +47,17 @@ class ListColumnsView(AssistantOrAboveRequiredMixin, View):
         catalogue = config["catalogue"]
         selected = columns if columns is not None else [item["key"] for item in config["columns"]]
         entry_key = None if list_kind in CREATOR_ONLY_LISTS else DEFAULT_KEYS[list_kind][0]
-        selected = sorted(selected, key=lambda key: key != entry_key)
+        selected = sorted((key for key in selected if key != IDENTIFIER_COLUMN), key=lambda key: key != entry_key)
         stored = config["preference"].columns if config["preference"] else []
+        choose_links = list_kind == "knowledge"
         if form is None:
             form = ListColumnsForm(
                 catalogue=catalogue,
                 stored_columns=stored,
+                choose_links=choose_links,
                 initial={
                     "columns": selected,
+                    "linked_columns": config["linked_columns"],
                     "preference_id": config["preference"].pk if config["preference"] else None,
                     "revision": config["revision"],
                 },
@@ -61,7 +66,7 @@ class ListColumnsView(AssistantOrAboveRequiredMixin, View):
         search = query.casefold()
         groups = {}
         for key, item in catalogue.items():
-            if key in selected:
+            if key == IDENTIFIER_COLUMN or key in selected:
                 continue
             matches = search in str(item["label"]).casefold() or search in str(item["group"]).casefold()
             groups.setdefault(item["group"], []).append({**item, "matches_query": matches})
@@ -75,6 +80,7 @@ class ListColumnsView(AssistantOrAboveRequiredMixin, View):
         return {
             "form": form,
             "list_kind": list_kind,
+            "linked_columns": form["linked_columns"].value() if choose_links else [],
             "entry_key": entry_key,
             "selected": [catalogue.get(key, {"key": key, "label": _("Nicht verfügbar")}) for key in selected],
             "groups": groups.items(),
@@ -105,13 +111,19 @@ class ListColumnsView(AssistantOrAboveRequiredMixin, View):
             return response
         config = column_configuration(request, list_kind, editor=True)
         stored = config["preference"].columns if config["preference"] else []
-        form = ListColumnsForm(request.POST, catalogue=config["catalogue"], stored_columns=stored)
+        choose_links = list_kind == "knowledge"
+        form = ListColumnsForm(
+            request.POST, catalogue=config["catalogue"], stored_columns=stored, choose_links=choose_links
+        )
         columns = [item["key"] for item in config["columns"]]
+        linked_columns = config["linked_columns"]
         entry_key = None if list_kind in CREATOR_ONLY_LISTS else DEFAULT_KEYS[list_kind][0]
         status = 200
         if form.is_valid():
-            columns = form.cleaned_data["columns"]
+            columns = [key for key in form.cleaned_data["columns"] if key != IDENTIFIER_COLUMN]
             operation = request.POST.get("operation", "")
+            if choose_links and request.POST.get("linked_columns_present") == "1":
+                linked_columns = editorial_linked_columns(columns, form.cleaned_data["linked_columns"])
             try:
                 if operation in ("save", "reset") and config.get("active_view"):
                     set_view_columns(
@@ -121,6 +133,7 @@ class ListColumnsView(AssistantOrAboveRequiredMixin, View):
                         if operation == "save"
                         else [key for key in DEFAULT_KEYS[list_kind] if key in config["catalogue"]],
                         form.cleaned_data["revision"],
+                        linked_columns=linked_columns if operation == "save" else None,
                     )
                     messages.success(
                         request, _("Spalten übernommen. Speichern Sie die Änderungen an Ihrer benannten Ansicht.")
@@ -135,6 +148,9 @@ class ListColumnsView(AssistantOrAboveRequiredMixin, View):
                         preference_id=form.cleaned_data["preference_id"],
                         revision=form.cleaned_data["revision"],
                         reset=operation == "reset",
+                        linked_columns=linked_columns
+                        if choose_links and request.POST.get("linked_columns_present") == "1"
+                        else None,
                     )
                     log_audit_event(
                         request,
@@ -149,7 +165,7 @@ class ListColumnsView(AssistantOrAboveRequiredMixin, View):
                 if operation.startswith("add:"):
                     # Each catalogue entry carries its own button; column keys contain colons themselves.
                     key = operation.removeprefix("add:")
-                    if key not in config["catalogue"]:
+                    if key == IDENTIFIER_COLUMN or key not in config["catalogue"]:
                         raise ValidationError(_("Ungültige Aktion."))
                     if key not in columns:
                         columns.append(key)
@@ -179,8 +195,10 @@ class ListColumnsView(AssistantOrAboveRequiredMixin, View):
             form = ListColumnsForm(
                 catalogue=config["catalogue"],
                 stored_columns=stored,
+                choose_links=choose_links,
                 initial={
                     "columns": columns,
+                    "linked_columns": linked_columns,
                     "preference_id": form.cleaned_data["preference_id"],
                     "revision": form.cleaned_data["revision"],
                 },

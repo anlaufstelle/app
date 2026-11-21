@@ -9,6 +9,7 @@ Anwendungsbetreuung; jeder Objekt-Lookup ist über
 
 import logging
 import uuid
+from copy import copy
 from urllib.parse import urlencode
 
 from django.contrib import messages
@@ -161,7 +162,9 @@ class ConfigDocumentTypeListView(FacilityAdminRequiredMixin, PaginatedListMixin,
             qs = qs.filter(is_active=False)
 
         qs = qs.annotate(
-            event_count=Count("events"),
+            event_count=_count_sub(
+                Event.objects.for_facility(request.current_facility).filter(document_type=OuterRef("pk"))
+            ),
             block_count=_count_sub(FieldGroup.objects.filter(document_type=OuterRef("pk"))),
             field_count=_count_sub(DocumentTypeField.objects.filter(document_type=OuterRef("pk"))),
             condition_count=_count_sub(
@@ -262,15 +265,15 @@ class ConfigDocumentTypeUpdateView(FacilityAdminRequiredMixin, View):
     @method_decorator(ratelimit(key="user", rate=RATELIMIT_MUTATION, method="POST", block=True))
     def post(self, request, pk):
         doc_type = get_object_or_404(DocumentType, pk=pk, facility=request.current_facility)
-        form = DocumentTypeForm(request.POST, instance=doc_type, facility=request.current_facility)
+        form = DocumentTypeForm(request.POST, instance=copy(doc_type), facility=request.current_facility)
         if form.is_valid():
             try:
                 config_service.save_document_type(request, form, creating=False)
             except ValidationError as error:
-                form.add_error("sensitivity", error)
+                form.add_error(None, error)
             else:
                 messages.success(
-                    request, _("Dokumentationstyp „%(name)s“ wurde aktualisiert.") % {"name": doc_type.name}
+                    request, _("Dokumentationstyp „%(name)s“ wurde aktualisiert.") % {"name": form.instance.name}
                 )
                 return redirect("core:config_doctype_detail", pk=doc_type.pk)
         context = {

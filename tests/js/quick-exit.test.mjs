@@ -576,6 +576,27 @@ describe("Tab storage is cleared before leaving", () => {
         expect(window.sessionStorage.getItem("filters:/events/")).toBeNull();
     });
 
+    it("ends a running stopwatch measurement, also when sessionStorage access throws", async () => {
+        const { replace } = await freshLoad({ dataset: online() });
+        window.localStorage.setItem("anlaufstelle.stopwatch", JSON.stringify({ dauer: { start: 1, paused: 0, pausedAt: null } }));
+        const descriptor = Object.getOwnPropertyDescriptor(window, "sessionStorage");
+        Object.defineProperty(window, "sessionStorage", {
+            configurable: true,
+            get() {
+                throw new DOMException("denied", "SecurityError");
+            },
+        });
+        try {
+            await window.quickExit.trigger();
+        } finally {
+            if (descriptor) Object.defineProperty(window, "sessionStorage", descriptor);
+            else delete window.sessionStorage;
+        }
+
+        expect(replace).toHaveBeenCalled();
+        expect(window.localStorage.getItem("anlaufstelle.stopwatch")).toBeNull();
+    });
+
     it("still leaves when sessionStorage access throws", async () => {
         const { replace, sendBeacon } = await freshLoad({ dataset: online() });
         const descriptor = Object.getOwnPropertyDescriptor(window, "sessionStorage");

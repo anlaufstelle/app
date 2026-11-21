@@ -21,6 +21,7 @@ Verbraucher ausserhalb dieses Moduls und ist ersatzlos entfallen.
 
 from django import forms
 from django.utils import timezone
+from django.utils.translation import gettext
 from django.utils.translation import gettext_lazy as _
 
 from core.forms.dynamic import (  # noqa: F401 — Re-Export, Importpfad-Stabilitaet (Refs #1058)
@@ -34,7 +35,7 @@ from core.forms.dynamic import (  # noqa: F401 — Re-Export, Importpfad-Stabili
 )
 from core.forms.fields import AmbiguousWallClock, DstAwareDateTimeField
 from core.forms.mixins import PinnedClientMixin, TailwindFormMixin
-from core.models import Case, DocumentType
+from core.models import Case, DocumentType, FieldTemplate
 from core.utils.date_input import AppDateTimeInput
 
 
@@ -228,6 +229,7 @@ class EventMetaForm(TailwindFormMixin, PinnedClientMixin, forms.Form):
         occurred_at = cleaned.get("occurred_at")
         if not isinstance(occurred_at, AmbiguousWallClock):
             cleaned["occurred_at_fold"] = ""
+            self._reject_expired_occurred_at(cleaned)
             return cleaned
         # Ab hier ist der Grenzfall sicher: das Template darf (und muss) das
         # Auswahlfeld zeigen — auch dann, wenn die Auswahl bereits getroffen
@@ -236,6 +238,7 @@ class EventMetaForm(TailwindFormMixin, PinnedClientMixin, forms.Form):
         fold = cleaned.get("occurred_at_fold")
         if fold in (OCCURRENCE_FOLD_SUMMER, OCCURRENCE_FOLD_WINTER):
             cleaned["occurred_at"] = occurred_at.resolve(int(fold))
+            self._reject_expired_occurred_at(cleaned)
             return cleaned
         # Ein bereits vom ChoiceField abgelehnter Wert (manipuliertes Select)
         # traegt seinen eigenen Fehler — keine zweite Meldung am selben Feld.
@@ -250,12 +253,92 @@ class EventMetaForm(TailwindFormMixin, PinnedClientMixin, forms.Form):
         cleaned.pop("occurred_at", None)
         return cleaned
 
+    def _reject_expired_occurred_at(self, cleaned):
+        """Refuse a date the nightly retention run would wipe without approval (Refs #3029).
+
+        Only the contact-stage period is checked: a shorter type cap is not
+        evaluated here, and contacts of qualified persons are deleted only
+        after an approved proposal.
+        """
+        from core.models import Client, Settings
+        from core.retention.legal_holds import get_active_hold_target_ids
+        from core.retention.strategies import iter_strategies
+
+        occurred_at = cleaned.get("occurred_at")
+        if occurred_at is None or self._facility is None or self.has_error("client"):
+            return
+        client = cleaned.get("client")
+        if client is None:
+            # A type that requires a person refuses this contact anyway, with its own message.
+            if getattr(cleaned.get("document_type"), "min_contact_stage", ""):
+                return
+            category = "anonymous"
+        elif client.contact_stage == Client.ContactStage.IDENTIFIED:
+            category = "identified"
+        else:
+            return
+        try:
+            settings_obj = self._facility.settings
+        except Settings.DoesNotExist:
+            # The retention run skips a facility without settings.
+            return
+        strategies = iter_strategies(self._facility, settings_obj, timezone.now())
+        cutoff = next((strategy.cutoff for strategy in strategies if strategy.category == category), None)
+        if cutoff is None or occurred_at >= cutoff:
+            return
+        # A legal hold on the person or the case keeps the contact.
+        case = cleaned.get("case")
+        if (client is not None and client.pk in get_active_hold_target_ids(self._facility, "Client")) or (
+            case is not None and case.pk in get_active_hold_target_ids(self._facility, "Case")
+        ):
+            return
+        self.add_error(
+            "occurred_at",
+            forms.ValidationError(
+                _(
+                    "Dieser Zeitpunkt liegt außerhalb der Aufbewahrungsfrist; der Kontakt würde beim "
+                    "nächsten Löschlauf entfernt. Bitte das Datum prüfen."
+                ),
+                code="retention_expired",
+            ),
+        )
+
+
+def stopwatch_attributes(slug=None):
+    """Marker and labels read by ``stopwatch.js`` (Refs #2783).
+
+    The slug keys the measurement and switches the stopwatch on. The offline
+    form shares one input for all fields and binds the slug itself.
+    """
+    return {
+        "x-stopwatch": "",
+        **({"data-stopwatch-slug": slug} if slug else {}),
+        "data-stopwatch-label": gettext("Stoppuhr"),
+        "data-stopwatch-start": gettext("Start"),
+        "data-stopwatch-pause": gettext("Pause"),
+        "data-stopwatch-resume": gettext("Fortsetzen"),
+        "data-stopwatch-stop": gettext("Stopp"),
+        "data-stopwatch-reset": gettext("Zurücksetzen"),
+        "data-stopwatch-running": gettext("läuft seit {time}"),
+        "data-stopwatch-paused": gettext("pausiert"),
+        "data-stopwatch-msg-started": gettext("Stoppuhr läuft."),
+        "data-stopwatch-msg-paused": gettext("Stoppuhr pausiert."),
+        "data-stopwatch-msg-stopped": gettext("Stoppuhr gestoppt, {minutes} Minuten eingetragen."),
+        "data-stopwatch-msg-reset": gettext("Stoppuhr zurückgesetzt."),
+    }
+
 
 class DynamicEventDataForm(DynamicDataForm):
     """Dynamische Felder für Ereignisse und ihre Bearbeitung."""
 
     def __init__(self, *args, allow_tally_answers=False, **kwargs):
         super().__init__(*args, **kwargs)
+        # Only while capturing a new contact: saving stops a running measurement,
+        # which must never overwrite the stored duration of an older contact.
+        if kwargs.get("apply_defaults", True):
+            for slug, template in self._field_templates.items():
+                if template.stopwatch_enabled and template.field_type == FieldTemplate.FieldType.NUMBER:
+                    self.fields[slug].widget.attrs.update(stopwatch_attributes(slug))
         if allow_tally_answers:
             for field in self.fields.values():
                 # An existing tally answer may be No when the checkbox is unchecked.

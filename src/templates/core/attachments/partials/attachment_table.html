@@ -24,24 +24,15 @@
         </thead>
         <tbody>
             {% for item in attachments %}
+            {% comment %} Refs #2946: the attachment ID opens the record the file belongs to,
+            so its accessible name names that record, not only the file. {% endcomment %}
+            {% blocktranslate with owner=item.owner_label name=item.original_filename asvar owner_link_label %}{{ owner }} zur Datei {{ name }}{% endblocktranslate %}
             <tr class="hover:bg-canvas">
-                {% comment %} M24/AP4 (Refs #1738, Integrations-Review): Der Titel führt
-                zum DATENSATZ (Person/Fall/Ereignis), nicht ein zweites Mal zum Download —
-                sonst hätte die Zeile zwei Links auf dieselbe Datei und keinen Weg mehr in
-                den Kontext. Ohne ``owner_url`` (Rolle darf den Owner nicht öffnen) bleibt
-                der Titel unverlinkt statt ins Leere zu zeigen. {% endcomment %}
                 <td data-label="{% trans 'Dateiname' %}">
-                    {% if item.owner_url %}
-                    <a href="{{ item.owner_url }}" class="text-sm font-medium text-accent hover:text-accent flex items-center">
-                        <svg aria-hidden="true" class="w-4 h-4 mr-1.5 text-ink-muted flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.172 7l-6.586 6.586a2 2 0 102.828 2.828l6.414-6.586a4 4 0 00-5.656-5.656l-6.415 6.585a6 6 0 108.486 8.486L20.5 13"/></svg>
-                        <span class="truncate max-w-[200px]">{{ item.original_filename }}</span>
-                    </a>
-                    {% else %}
                     <span class="text-sm font-medium text-ink flex items-center">
                         <svg aria-hidden="true" class="w-4 h-4 mr-1.5 text-ink-muted flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.172 7l-6.586 6.586a2 2 0 102.828 2.828l6.414-6.586a4 4 0 00-5.656-5.656l-6.415 6.585a6 6 0 108.486 8.486L20.5 13"/></svg>
                         <span class="truncate max-w-[200px]">{{ item.original_filename }}</span>
                     </span>
-                    {% endif %}
                     {% comment %} B4 (Refs #1781): Die Liste zeigt nur Ketten-Spitzen. Der Badge
                     macht sichtbar, dass es aeltere Versionen gibt — erst ab 2, darunter waere er
                     nur Rauschen. {% endcomment %}
@@ -51,12 +42,12 @@
                           title="{% blocktrans with count=item.version_count %}{{ count }} Versionen dieser Datei — angezeigt wird die aktuelle{% endblocktrans %}">{% blocktrans with count=item.version_count %}{{ count }} Versionen{% endblocktrans %}</span>
                     {% endif %}
                 </td>
-                <td data-label="ID">{% include "components/_list_id.html" with pk=item.attachment.pk only %}</td>
+                <td data-label="ID">{% include "components/_list_id.html" with pk=item.attachment.pk url=item.owner_url label=owner_link_label testid="attachment-owner-id-link" only %}</td>
                 <td data-label="{% trans 'Größe' %}" class="text-ink-muted">{{ item.file_size_display }}</td>
                 <td data-label="{% trans 'Typ' %}" class="text-ink-muted hidden md:table-cell">{{ item.attachment.mime_type }}</td>
                 <td data-label="{% trans 'Dokumentationstyp' %}" class="text-ink-muted hidden md:table-cell">{{ item.doc_type_name }}</td>
                 <td data-label="{% trans 'Zugeordnet zu' %}" class="text-ink-muted hidden md:table-cell">
-                    {% if item.owner_url %}<a href="{{ item.owner_url }}" class="text-accent hover:text-accent hover:underline">{{ item.owner_label }}</a>{% else %}{{ item.owner_label }}{% endif %}
+                    {{ item.owner_label }}
                 </td>
                 <td data-label="{% trans 'Person' %}" class="text-ink-muted hidden lg:table-cell">{{ item.client_pseudonym }}</td>
                 <td data-label="{% trans 'Datum' %}" class="text-ink-muted hidden lg:table-cell"><span class="font-mono">{{ item.attachment.created_at|date:"DATETIME_FORMAT" }}</span></td>
@@ -95,20 +86,13 @@
 {# Mobile: Card layout #}
 <div class="sm:hidden p-2 space-y-2">
     {% for item in attachments %}
+    {% blocktranslate with owner=item.owner_label name=item.original_filename asvar owner_link_label %}{{ owner }} zur Datei {{ name }}{% endblocktranslate %}
     <div class="bg-surface border border-subtle rounded-[10px] p-3">
         <div class="flex items-center justify-between">
-            {# Siehe Desktop-Zeile: Titel → Datensatz, Download bleibt eigene Aktion. #}
-            {% if item.owner_url %}
-            <a href="{{ item.owner_url }}" class="text-sm font-medium text-accent hover:text-accent flex items-center min-w-0">
-                <svg aria-hidden="true" class="w-4 h-4 mr-1.5 text-ink-muted flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.172 7l-6.586 6.586a2 2 0 102.828 2.828l6.414-6.586a4 4 0 00-5.656-5.656l-6.415 6.585a6 6 0 108.486 8.486L20.5 13"/></svg>
-                <span class="truncate">{{ item.original_filename }}</span>
-            </a>
-            {% else %}
             <span class="text-sm font-medium text-ink flex items-center min-w-0">
                 <svg aria-hidden="true" class="w-4 h-4 mr-1.5 text-ink-muted flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.172 7l-6.586 6.586a2 2 0 102.828 2.828l6.414-6.586a4 4 0 00-5.656-5.656l-6.415 6.585a6 6 0 108.486 8.486L20.5 13"/></svg>
                 <span class="truncate">{{ item.original_filename }}</span>
             </span>
-            {% endif %}
             <div class="ml-2 flex-shrink-0 flex items-center gap-2">
                 {# Siehe Desktop-Zeile (Refs #1874): entfernte Zeilen ohne Download-Anker. #}
                 {% if item.download_url %}
@@ -135,7 +119,7 @@
             {{ item.file_size_display }} · {{ item.doc_type_name }} · {{ item.client_pseudonym }}
         </div>
         <div class="mt-1 text-xs text-ink-muted">
-            ID: {% include "components/_list_id.html" with pk=item.attachment.pk only %}
+            ID: {% include "components/_list_id.html" with pk=item.attachment.pk url=item.owner_url label=owner_link_label testid="attachment-owner-id-link" only %}
             {% if show_creator %}<div>{% trans "Erstellt von" %}: {% include "components/_record_creator.html" with record=item.attachment only %}</div>{% endif %}
             {# Siehe Desktop-Zeile (B4, Refs #1781); eigener testid, damit der Selektor eindeutig bleibt. #}
             {% if item.version_count > 1 %}
@@ -143,7 +127,7 @@
             {% endif %}
         </div>
         <div class="mt-0.5 text-xs text-ink-muted">
-            {% trans "Zugeordnet zu" %}: {% if item.owner_url %}<a href="{{ item.owner_url }}" class="text-accent hover:text-accent hover:underline">{{ item.owner_label }}</a>{% else %}{{ item.owner_label }}{% endif %}
+            {% trans "Zugeordnet zu" %}: {{ item.owner_label }}
         </div>
         <div class="mt-0.5 text-xs text-ink-muted">
             <span class="font-mono">{{ item.attachment.created_at|date:"DATETIME_FORMAT" }}</span>

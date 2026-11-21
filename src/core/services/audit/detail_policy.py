@@ -251,7 +251,7 @@ AUDIT_DETAIL_KEYS: dict[str, str] = {
     "kind": "Art eines Breach-Detection-Treffers — feste Slugs",
     # Refs #2415: DB_ROLES_VERIFIED marker of ``check_db_roles``. Both values
     # come from fixed vocabularies in ``core.services.compliance.db_roles``
-    # (DB_ROLES_RESULTS / DB_ROLES_PROBLEM_CODES); role names, passwords and
+    # (DB_ROLES_RESULT_* / DB_ROLES_PROBLEM_CODES); role names, passwords and
     # DSNs are deliberately never written.
     "result": "Outcome of the DB role check (ok/problems/incomplete) — fixed slugs",
     "problems": "Finding codes of the DB role check — fixed slugs, never role names or credentials",

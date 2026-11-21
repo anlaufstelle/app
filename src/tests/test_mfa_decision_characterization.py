@@ -479,10 +479,11 @@ class TestPerRequestCache:
 
 # --- redirect exemptions and ``next`` ------------------------------------------
 
+# ``/password-change/`` is exempt from setup only (Refs #3029): with a confirmed
+# factor it leads to verify, see ``test_password_change_mfa_gate.py``.
 EXEMPT_PATHS = [
     "/login/",
     "/logout/",
-    "/password-change/",
     "/password-reset/",
     "/invite/some-token/",
     "/account/recovery/some-token/",
@@ -505,7 +506,7 @@ class TestRedirectExemptions:
         response = client.get(path)
         assert not response.headers.get("Location", "").startswith("/mfa/")
 
-    @pytest.mark.parametrize("path", ["/health/", "/sw.js", "/auth/offline-key-salt/"])
+    @pytest.mark.parametrize("path", ["/health/", "/sw.js", "/auth/offline-key-salt/", "/password-change/"])
     def test_exempt_paths_are_not_sent_to_setup(self, client, staff_user, path):
         _require(staff_user)
         client.force_login(staff_user)
@@ -532,10 +533,17 @@ class TestNextParameter:
         response = client.get("/clients/?q=a b&page=2")
         assert response.headers["Location"] == "/mfa/verify/?next=%2Fclients%2F%3Fq%3Da%2520b%26page%3D2"
 
-    def test_root_target_has_no_next(self, client, staff_user):
+    def test_default_target_has_no_next(self, client, staff_user):
+        """The start page is the default after the second factor, so it needs no ``next``."""
         _totp(staff_user)
         client.force_login(staff_user)
-        assert client.get("/").headers["Location"] == "/mfa/verify/"
+        assert client.get(reverse("core:dashboard")).headers["Location"] == "/mfa/verify/"
+
+    def test_root_target_keeps_its_next(self, client, staff_user):
+        """A direct call of the timeline returns there after the second factor."""
+        _totp(staff_user)
+        client.force_login(staff_user)
+        assert client.get("/").headers["Location"] == "/mfa/verify/?next=%2F"
 
     @pytest.mark.parametrize("method", ["post", "head"])
     def test_non_get_methods_have_no_next(self, client, staff_user, method):

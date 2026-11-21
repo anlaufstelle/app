@@ -450,9 +450,7 @@ def test_custom_output_replaces_default_cells_and_preserves_controls(client, fac
     assert 'data-testid="column-row-open"' in html
 
 
-def test_entry_and_identifier_are_configurable_without_moving_the_detail_link(
-    client, facility, staff_user, client_identified
-):
+def test_saved_id_column_reuses_the_required_detail_link(client, facility, staff_user, client_identified):
     from django.urls import reverse
 
     title_key = "own:base:pseudonym"
@@ -461,7 +459,7 @@ def test_entry_and_identifier_are_configurable_without_moving_the_detail_link(
     path = reverse("core:client_list")
     editor_url = reverse("core:list_columns", kwargs={"list_kind": "clients"})
     editor = client.get(editor_url).context
-    assert id_key in {column["key"] for _, columns in editor["groups"] for column in columns}
+    assert id_key not in {column["key"] for _, columns in editor["groups"] for column in columns}
     assert id_key not in editor["draft_keys"]
 
     preference = save_columns(
@@ -473,12 +471,16 @@ def test_entry_and_identifier_are_configurable_without_moving_the_detail_link(
     first_cell = html.split("<tbody", 1)[1].split("</td>", 1)[0]
     assert reverse("core:client_detail", args=[client_identified.pk]) in first_cell
     assert client_identified.pseudonym in first_cell
-    assert response.context["list_columns"]["rows"][0]["cells"][-1]["value"] == client_identified.pk
-    assert client.get(editor_url).context["draft_keys"][0] == title_key
+    assert html.count(f'data-record-id="{client_identified.pk}"') == 1
+    assert f'aria-label="{str(client_identified.pk)[:8]} · {client_identified.pseudonym}"' in first_cell
+    offered_keys = client.get(editor_url).context["draft_keys"]
+    assert offered_keys[0] == title_key
+    assert id_key not in offered_keys
 
     save_columns(facility, staff_user, "clients", [], preference_id=preference.pk, revision=1)
     html = client.get(path).content.decode().split('data-testid="custom-list-columns"', 1)[1]
-    assert 'data-testid="column-row-open">Details' in html
+    link = re.search(rf'<a [^>]*data-record-id="{client_identified.pk}"[^>]*>', html)[0]
+    assert 'data-testid="column-row-open"' in link
 
 
 def test_foreign_facility_and_owner_cannot_modify_preferences(facility, other_facility, staff_user, lead_user):
@@ -868,3 +870,13 @@ def test_import_creator_column_preserves_default_and_handles_deleted_accounts(cl
     response = client.post(columns, {"operation": "save", "columns": [], "revision": 0})
     assert response.status_code == 302
     assert b'data-label="Erstellt von"' not in client.get(url).content
+
+
+@pytest.mark.parametrize("kind", ["attachments", "imports", "clients_trash", "cases_trash"])
+def test_creator_switch_editor_describes_the_switch_not_standard_columns(client, admin_user, kind):
+    client.force_login(admin_user)
+    html = client.get(reverse("core:list_columns", kwargs={"list_kind": kind})).content.decode()
+    scope = html.split('data-testid="columns-scope">', 1)[1].split("</p>", 1)[0]
+    assert scope == (
+        "Hier blenden Sie für Ihr Konto in dieser Einrichtung ein oder aus, wer die Einträge dieser Liste erstellt hat."
+    )

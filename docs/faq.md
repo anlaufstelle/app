@@ -21,7 +21,7 @@ Der Knopf neben dem Feld öffnet die Browser-Auswahl für Datum oder Uhrzeit.
 
 **B. Tägliche Arbeit**
 5. [Wie funktioniert der Zeitstrom?](#5-wie-funktioniert-der-zeitstrom)
-5a. [Was zeigt mir die Arbeitszentrale (Startseite `/start/`)?](#5a-was-zeigt-mir-die-arbeitszentrale-startseite-start)
+5a. [Was zeigt mir die Startseite (`/start/`)?](#5a-was-zeigt-mir-die-startseite-start)
 6. [Wie funktioniert die Übergabe (Schichtübergabe)?](#6-wie-funktioniert-die-übergabe-schichtübergabe)
 7. [Was ist der Unterschied zwischen „Hinweis" und „Aufgabe"?](#7-was-ist-der-unterschied-zwischen-hinweis-und-aufgabe)
 8. [Was bedeutet die „Wiedervorlage" bei einer Aufgabe?](#8-was-bedeutet-die-wiedervorlage-bei-einer-aufgabe)
@@ -53,7 +53,7 @@ Der Knopf neben dem Feld öffnet die Browser-Auswahl für Datum oder Uhrzeit.
 
 ### 1. Wie stelle ich den Standard-Dokumentationstyp ein?
 
-**Verwaltung → Einstellungen → Allgemein und Komfort → Feld „Standard-Dokumentationstyp"** auswählen. Der gewählte Typ wird beim Öffnen von „Kontakt dokumentieren" automatisch vorausgewählt und die dynamischen Felder direkt geladen.
+**Verwaltung → Einstellungen → Dokumentationstypen** öffnen. Unter **Standard-Dokumentationstyp für Kontakte und Ereignisse** den gewünschten Typ auswählen. Für Personen, Fälle, Episoden und Aufgaben gibt es eigene Felder. Das jeweilige Anlageformular wählt einen für die Rolle nutzbaren Typ vor und lädt seine Angaben.
 
 **Relevante Dateien:**
 - [`src/core/models/settings.py`](https://github.com/anlaufstelle/app/blob/main/src/core/models/settings.py) — `default_document_type` ForeignKey
@@ -194,7 +194,7 @@ In der rechten Seitenspalte steht die Team-Fokusbox **„Team-Aufgaben mit Handl
 
 **Ereignisse** steht direkt unter **Zeitstrom** in der Seitenleiste, mobil unter **Mehr → Ereignisse** (`/events/`). Die Kontaktzahl im Zeitstrom übernimmt Tag, Dokumentationstyp und Schicht und öffnet die Liste ohne Strichlisten-Einträge; die Zahl „gezählt“ öffnet die Strichlisten-Kontakte im Live-Fenster. Ab Assistenz können Sie über mehrere Tage filtern und auch Erfassungen anderer Mitarbeitender sehen; Sichtbarkeit und Sensibilitätsgrenze entsprechen dem Zeitstrom, Fallfilter und Fallanzeige beginnen erst ab Fachkraft.
 
-Die Liste durchsucht nur **Pseudonym und Ereignis-Suchtext** ab zwei Zeichen, keine verschlüsselten oder wirksam erhöht/hoch eingestuften Feldwerte, Falltitel oder Dateiinhalte. Personen und Fälle werden ausgewählt, ohne Autocomplete-Suche oder Suchvorschläge. Die Zeilen lassen sich für rollenberechtigte Feldwerte aufklappen; **Zum Eintrag** öffnet die Detailseite. Suche, **Heute | Woche | Monat | Zeitraum** und **Filter** stehen in einer Zeile; Änderungen wirken sofort, ohne JavaScript über **Filtern**. Chips entfernen einzelne Filter, **Erfassungsweg** trennt Strichliste und andere Kontakte. Trefferzahl und Tagesköpfe nennen die vollständigen gefilterten Zahlen, auch über Seitengrenzen hinweg. Export und Massenaktionen fehlen; Listen- und Filteraufrufe erzeugen keinen Audit-Eintrag. Filter bleiben in der Adresse, beim Seitenwechsel und über Zurück/Vorwärts erhalten. Anleitung: [User-Guide „Kontakte-Liste“](user-guide.md#kontakte-liste).
+Die Liste durchsucht nur **Pseudonym und Ereignis-Suchtext** ab zwei Zeichen, keine verschlüsselten oder wirksam erhöht/hoch eingestuften Feldwerte, Falltitel oder Dateiinhalte. Personen und Fälle werden ausgewählt, ohne Autocomplete-Suche oder Suchvorschläge. Die Zeilen lassen sich für rollenberechtigte Feldwerte aufklappen; die **ID** über der Zeile öffnet die Detailseite. Suche, **Heute | Woche | Monat | Zeitraum** und **Filter** stehen in einer Zeile; Änderungen wirken sofort, ohne JavaScript über **Filtern**. Chips entfernen einzelne Filter, **Erfassungsweg** trennt Strichliste und andere Kontakte. Trefferzahl und Tagesköpfe nennen die vollständigen gefilterten Zahlen, auch über Seitengrenzen hinweg. Export und Massenaktionen fehlen; Listen- und Filteraufrufe erzeugen keinen Audit-Eintrag. Filter bleiben in der Adresse, beim Seitenwechsel und über Zurück/Vorwärts erhalten. Anleitung: [User-Guide „Kontakte-Liste“](user-guide.md#kontakte-liste).
 
 #### Wie funktioniert die HTMX-Interaktion?
 
@@ -207,25 +207,24 @@ Filter-Änderungen (Schicht, Typ, Dokumentationstyp) lösen einen HTMX-Request a
 
 ---
 
-### 5a. Was zeigt mir die Arbeitszentrale (Startseite `/start/`)?
+### 5a. Was zeigt mir die Startseite (`/start/`)?
 
-Die **Arbeitszentrale** (`/start/`) ist die Landingpage der **Leitung** (Refs #920, Zuschnitt #1813) — nicht zu verwechseln mit dem **Zeitstrom** (`/`, der chronologische Tages-Feed, siehe [Frage 5](#5-wie-funktioniert-der-zeitstrom)). Sie trägt den Titel „Leitungs-Arbeitszentrale" und verdichtet die Aufsichts-Kennzahlen der Einrichtung zu Karten. Alle Daten sind auf die aktuelle Einrichtung (`current_facility`) gescoped.
+Die **Startseite** (`/start/`) öffnet sich nach der Anmeldung ohne direktes Ziel (Refs #920, #1813) — nicht zu verwechseln mit dem **Zeitstrom** (`/`, der chronologische Tages-Feed, siehe [Frage 5](#5-wie-funktioniert-der-zeitstrom)). Was sie zeigt, hängt von der Rolle ab. Alle Daten sind auf die aktuelle Einrichtung (`current_facility`) gescoped.
 
-**Nur die Leitung sieht diese Seite.** Alle anderen Rollen werden beim Aufruf von `/start/` auf ihren eigenen Einstieg umgeleitet — die früher dort gezeigten Karten leben auf der jeweiligen Zielseite:
-
-| Rolle | Was `/start/` tut |
-|-------|-------------------|
-| **Leitung** (`lead`) | Zeigt die Arbeitszentrale: Die Karten **Löschanträge**, **Löschvorschläge** und **Statistik**; daneben die Statuszeile **Speicher** mit Belegung und Link zur Seite **Dateien** |
-| **Fachkraft / Assistenz** (`staff`, `assistant`) | Weiterleitung auf den **Zeitstrom** (`/`) — Kontakte, gezählte Striche, eigene und überfällige Aufgaben stehen dort in der Kennzahlenzeile über dem Feed |
-| **Anwendungsbetreuung** (`facility_admin`) | Weiterleitung auf die **Verwaltung** (`/verwaltung/`) — dort stehen u. a. User ohne MFA und die Settings-Warnungen |
+| Rolle | Was `/start/` zeigt |
+|-------|---------------------|
+| **Fachkraft / Assistenz** (`staff`, `assistant`) | Die operative **Startseite** mit Bausteinen wie Hausverbote, Kennzahlen, Strichliste, Schnellvorlagen, kurzer Feed-Vorschau, Übergabe, Aufgaben und Wiedervorlagen |
+| **Anwendungsbetreuung** (`facility_admin`) | Dieselbe operative Startseite, dazu der Baustein **Verwaltung** (u. a. User ohne MFA und Settings-Warnungen) mit Link zur Verwaltungsübersicht (`/verwaltung/`) |
+| **Leitung** (`lead`) | Die **Arbeitszentrale**: die Karten **Löschanträge**, **Löschvorschläge** und **Statistik**; daneben die Statuszeile **Speicher** mit Belegung und Link zur Seite **Dateien** |
 | **Systemadministration** (`super_admin`) | Weiterleitung auf den **Systembereich** (`/system/`) mit der einrichtungsübergreifenden Sicht |
 
-Entsprechend erscheint auch der Sidebar-Eintrag „Arbeitszentrale" ausschließlich bei der Leitung. Die Weiche erfolgt strikt über `user.role`; es gibt kein eigenes Rechte-Konzept außer dem Login- bzw. Rollen-Gate.
+Über **Startseite anpassen** (`/start/anpassen/`) blendet jede Person die Bausteine ihrer Rolle ein oder aus und ändert die Reihenfolge; die Auswahl gilt für das eigene Konto in der jeweiligen Einrichtung. Was ein Baustein zeigt, folgt den Leserechten der Rolle auf der Zielseite. Im Menü heißt der Eintrag „Startseite“, bei der Leitung „Arbeitszentrale“. Die Weiche erfolgt strikt über `user.role`.
 
 **Relevante Dateien:**
-- [`src/core/views/dashboard.py`](https://github.com/anlaufstelle/app/blob/main/src/core/views/dashboard.py) — `RoleDashboardView` (Rollen-Weiche mit den drei Redirects)
-- [`src/core/services/dashboard/main.py`](https://github.com/anlaufstelle/app/blob/main/src/core/services/dashboard/main.py) — `lead_dashboard_context()` (die übrigen Kontext-Funktionen versorgen Zeitstrom und Verwaltung)
-- [`src/templates/core/dashboard/role_lead.html`](https://github.com/anlaufstelle/app/blob/main/src/templates/core/dashboard/role_lead.html) — das einzige Arbeitszentrale-Template
+- [`src/core/views/dashboard.py`](https://github.com/anlaufstelle/app/blob/main/src/core/views/dashboard.py) — `RoleDashboardView` (Rollen-Weiche)
+- [`src/core/services/dashboard/layout.py`](https://github.com/anlaufstelle/app/blob/main/src/core/services/dashboard/layout.py) — Rollenstandards und persönliche Auswahl der Bausteine
+- [`src/core/services/dashboard/main.py`](https://github.com/anlaufstelle/app/blob/main/src/core/services/dashboard/main.py) — `lead_dashboard_context()` für die Arbeitszentrale
+- [`src/templates/core/dashboard/operational.html`](https://github.com/anlaufstelle/app/blob/main/src/templates/core/dashboard/operational.html) und [`role_lead.html`](https://github.com/anlaufstelle/app/blob/main/src/templates/core/dashboard/role_lead.html) — operative Startseite und Arbeitszentrale
 
 ---
 
@@ -440,7 +439,7 @@ Jeder User mit Rolle `assistant` / `staff` / `lead` / `facility_admin` gehört z
 Navigation und Aktions-Buttons passen sich automatisch der Rolle an:
 
 - **Sidebar/Navigation** (Ziel-IA, #1813):
-  - „Arbeitszentrale" ausschließlich für die Leitung (siehe [Frage 5a](#5a-was-zeigt-mir-die-arbeitszentrale-startseite-start))
+  - „Arbeitszentrale" ausschließlich für die Leitung (siehe [Frage 5a](#5a-was-zeigt-mir-die-startseite-start))
   - „Fälle" erscheint erst ab Fachkraft
   - „Statistik" ab Leitung
   - Bereich „Datenschutz" (`/datenschutz/`) erscheint, sobald mindestens einer seiner Reiter sichtbar ist — „Löschanträge" für Leitung/Anwendungsbetreuung, Personen mit Löschbestätigung und Antragstellende mit eigenen offenen Anträgen, „Audit-Log" und „DSGVO-Paket" für die Anwendungsbetreuung

@@ -35,6 +35,11 @@ from core.views.config.field_templates import (
     ConfigFieldTemplateToggleActiveView,
     ConfigFieldTemplateUpdateView,
 )
+from core.views.config.quick_templates import (
+    ConfigQuickTemplateDeleteView,
+    ConfigQuickTemplateEditView,
+    ConfigQuickTemplateListView,
+)
 from core.views.config.reorder import (
     ConfigMoveFieldView,
     ConfigReorderBlocksView,
@@ -43,6 +48,18 @@ from core.views.config.reorder import (
 
 urlpatterns = [
     # Config — Formular-Konfiguration (M0, Refs #1056): facility_admin only.
+    path("config/quick-templates/", ConfigQuickTemplateListView.as_view(), name="config_quick_template_list"),
+    path("config/quick-templates/new/", ConfigQuickTemplateEditView.as_view(), name="config_quick_template_create"),
+    path(
+        "config/quick-templates/<uuid:pk>/edit/",
+        ConfigQuickTemplateEditView.as_view(),
+        name="config_quick_template_update",
+    ),
+    path(
+        "config/quick-templates/<uuid:pk>/delete/",
+        ConfigQuickTemplateDeleteView.as_view(),
+        name="config_quick_template_delete",
+    ),
     path("config/document-types/", ConfigDocumentTypeListView.as_view(), name="config_doctype_list"),
     path("config/document-types/new/", ConfigDocumentTypeCreateView.as_view(), name="config_doctype_create"),
     path("config/document-types/<uuid:pk>/", ConfigDocumentTypeDetailView.as_view(), name="config_doctype_detail"),

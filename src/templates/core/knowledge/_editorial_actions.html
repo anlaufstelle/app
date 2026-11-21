@@ -1,0 +1,11 @@
+{% load i18n %}
+<div class="flex flex-wrap items-center gap-x-3">
+    {% if show_open %}
+        <a href="{{ detail_url }}" class="inline-flex min-h-11 items-center text-accent hover:underline" data-testid="editorial-open">{% trans "Öffnen" %}<span class="sr-only"> · {{ article.latest_revision.title }}</span></a>
+    {% endif %}
+    {% if article.archived_at %}
+        <a href="{% url 'core:knowledge_reactivate' article.pk %}" class="inline-flex min-h-11 items-center text-accent hover:underline">{% trans "Reaktivieren" %}<span class="sr-only"> · {{ article.latest_revision.title }}</span></a>
+    {% elif article.published_revision_id %}
+        <a href="{% url 'core:knowledge_detail' article.pk %}" class="inline-flex min-h-11 items-center text-accent hover:underline">{% trans "Veröffentlichte Fassung" %}<span class="sr-only"> · {{ article.latest_revision.title }}</span></a>
+    {% endif %}
+</div>

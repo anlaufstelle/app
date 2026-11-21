@@ -54,6 +54,20 @@
         </div>
     </div>
 
+    <section class="card p-5 mb-5" aria-labelledby="quick-exit-settings">
+        <h2 id="quick-exit-settings" class="text-[12px] font-bold uppercase tracking-wider text-ink-muted">{% trans "Mitschauen-Schutz" %}</h2>
+        <form method="post" action="{% url 'core:account_profile' %}" novalidate>
+            {% csrf_token %}
+            <input type="hidden" name="show_quick_exit_button" value="off">
+            <label class="inline-flex min-h-[44px] cursor-pointer items-center gap-2 text-sm text-ink">
+                <input type="checkbox" name="show_quick_exit_button" value="on" {% if show_quick_exit_button %}checked{% endif %} aria-describedby="quick-exit-settings-help">
+                {% trans "Knopf ‚Verlassen‘ anzeigen" %}
+            </label>
+            <p id="quick-exit-settings-help" class="text-[13px] text-ink-muted">{% trans "Die Tastenkürzel zum schnellen Verlassen bleiben verfügbar. Auf Geräten ohne Tastatur gibt es dann keinen Schnellausstieg mehr." %}</p>
+            <button type="submit" class="btn-primary mt-3 min-h-[44px]">{% trans "Speichern" %}</button>
+        </form>
+    </section>
+
     {% comment %}
     Offline-Konflikte (Refs #1813, Konzept #1801 §7.1): bisher war
     /offline/conflicts/ nur ueber das BEDINGTE rote Banner erreichbar — wer es
