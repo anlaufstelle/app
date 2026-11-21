@@ -74,8 +74,16 @@ class MFAEnforcementMiddleware:
             redirect_url = self._required_redirect(request, user)
             if redirect_url is not None:
                 target = request.get_full_path()
-                # Preserve direct navigation to Zeitstrom as well as other GET destinations.
-                if redirect_url == "/mfa/verify/" and request.method == "GET" and target != reverse("core:dashboard"):
+                # ``next`` only for GET targets worth preserving. No separate
+                # ``/mfa/`` exception is needed (Refs #2237): ``EXEMPT_URLS``
+                # contains ``/mfa/``. The root and the start page stay without
+                # ``next``: after the second factor ``resolve_post_login_url``
+                # sends the session to its role default anyway.
+                if (
+                    redirect_url == "/mfa/verify/"
+                    and request.method == "GET"
+                    and target not in ("/", reverse("core:dashboard"))
+                ):
                     redirect_url = f"{redirect_url}?{urlencode({'next': target})}"
                 return redirect(redirect_url)
         return self.get_response(request)
