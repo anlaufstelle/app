@@ -38,14 +38,24 @@ def test_activity_details_open_with_keyboard_without_javascript(browser, base_ur
         context.close()
 
 
-def test_zeitstrom_activity_list_filters_and_restores_url(base_url, lead_page):
-    lead_page.goto(f"{base_url}/?type=activities&time_filter=all")
-    lead_page.get_by_role("link", name="Zur Aktivitätenliste").click()
-    url = urlsplit(lead_page.url)
+def _open_activity_list_from_zeitstrom(page, base_url, shift):
+    page.goto(f"{base_url}/?type=activities&time_filter={shift}")
+    page.get_by_role("link", name="Zur Aktivitätenliste").click()
+    url = urlsplit(page.url)
     assert url.path == "/activities/"
     filters = parse_qs(url.query)
     assert filters["date_from"] == filters["date_to"]
-    assert filters["time_filter"] == ["all"]
+    return filters
+
+
+def test_zeitstrom_activity_list_filters_and_restores_url(base_url, lead_page):
+    # A chosen shift travels to the list; the whole day is the list's default
+    # and carries no time_filter (Refs #2996).
+    lead_page.goto(f"{base_url}/?type=activities&time_filter=all")
+    shift = lead_page.get_by_test_id("zeitstrom-shift-select").locator("option:not([value='all'])").first
+    shift_pk = shift.get_attribute("value")
+    assert _open_activity_list_from_zeitstrom(lead_page, base_url, shift_pk)["time_filter"] == [shift_pk]
+    assert "time_filter" not in _open_activity_list_from_zeitstrom(lead_page, base_url, "all")
 
     lead_page.get_by_role("link", name="Alle zurücksetzen").click()
     table = lead_page.get_by_role("table", name="Aktivitäten")
