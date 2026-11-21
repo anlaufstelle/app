@@ -22,6 +22,9 @@ from core.services.list_periods import PERIOD_KEYS, PERIOD_PRESETS, period_url_p
 
 DASHBOARD_PINNABLE_KINDS = ("events", "clients", "cases")
 DASHBOARD_PIN_ACTIONS = ("pin_dashboard", "unpin_dashboard")
+# The start page shows the oldest pins first; the rest stays reachable through
+# the saved-view management pages linked below the list.
+DASHBOARD_PINNED_VIEWS_LIMIT = 10
 
 
 class SavedFilterConflictError(Exception):
@@ -78,7 +81,13 @@ def restore_saved_definition(saved, kind, facility, user):
 
 
 def dashboard_pinned_views(facility, user):
-    """Return only owned, still valid and accessible shortcuts."""
+    """Return the owned shortcuts of the lists *user* may open, capped at the limit.
+
+    The saved definition is revalidated when a pin is opened
+    (``saved_filter_load``), not here: a stale pin leads to its detail page,
+    where it can be repaired or unpinned. This keeps the start page at one
+    query regardless of the number of pins.
+    """
     kinds = []
     for kind in DASHBOARD_PINNABLE_KINDS:
         with suppress(Http404, PermissionDenied):
@@ -88,7 +97,7 @@ def dashboard_pinned_views(facility, user):
         return []
     pins = SavedListFilter.objects.for_facility(facility).filter(
         owner=user, list_kind__in=kinds, is_dashboard_pinned=True
-    )
+    )[:DASHBOARD_PINNED_VIEWS_LIMIT]
     return [
         {
             "name": saved_filter_name(saved),
@@ -97,7 +106,6 @@ def dashboard_pinned_views(facility, user):
             "url": reverse("core:saved_filter_load", kwargs={"list_kind": saved.list_kind, "pk": saved.pk}),
         }
         for saved in pins
-        if restore_saved_definition(saved, saved.list_kind, facility, user)[1]
     ]
 
 

@@ -2,6 +2,8 @@
 
 import pytest
 from django.core.exceptions import PermissionDenied, ValidationError
+from django.db import connection
+from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 
 from core.services.saved_list_filters import make_definition, make_view_definition, mutate_saved_filter
@@ -70,7 +72,11 @@ def test_pins_revalidate_role_and_definition_and_allow_unpin_on_stale_filter(
 
     doc_type_contact.is_active = False
     doc_type_contact.save(update_fields=["is_active"])
-    assert not dashboard_pinned_views(facility, staff_user)
+    # The definition is revalidated when the pin is opened, not while the start
+    # page renders (one query for all pins): a stale pin stays listed and leads
+    # to its detail page, where it can be unpinned.
+    [stale] = dashboard_pinned_views(facility, staff_user)
+    assert stale["kind"] == "events"
     with pytest.raises(ValidationError):
         mutate_saved_filter(facility, staff_user, "events", "pin_dashboard", pk=saved.pk, revision=pinned.revision)
     assert not mutate_saved_filter(
@@ -82,3 +88,61 @@ def test_pins_revalidate_role_and_definition_and_allow_unpin_on_stale_filter(
         mutate_saved_filter(
             facility, admin_user, "field_templates", "pin_dashboard", pk=field_template_filter.pk, revision=1
         )
+
+
+def _pin_events(facility, user, count, params=None):
+    for index in range(count):
+        saved = mutate_saved_filter(
+            facility,
+            user,
+            "events",
+            "create",
+            definition=make_definition("events", params or {}, facility, user),
+            name=f"View {index:02d}",
+        )
+        mutate_saved_filter(facility, user, "events", "pin_dashboard", pk=saved.pk, revision=saved.revision)
+
+
+def test_dashboard_lists_at_most_the_pin_limit(facility, staff_user):
+    from core.services.saved_list_filters import DASHBOARD_PINNED_VIEWS_LIMIT, dashboard_pinned_views
+
+    _pin_events(facility, staff_user, DASHBOARD_PINNED_VIEWS_LIMIT + 2)
+
+    names = [pin["name"] for pin in dashboard_pinned_views(facility, staff_user)]
+    assert names == [f"View {index:02d}" for index in range(DASHBOARD_PINNED_VIEWS_LIMIT)]
+
+
+def test_stale_pin_opens_its_detail_page(client, facility, staff_user, doc_type_contact):
+    from core.services.saved_list_filters import dashboard_pinned_views
+
+    saved = save_filter(facility, staff_user, params={"doc_type": str(doc_type_contact.pk)})
+    mutate_saved_filter(facility, staff_user, "events", "pin_dashboard", pk=saved.pk, revision=1)
+    doc_type_contact.is_active = False
+    doc_type_contact.save(update_fields=["is_active"])
+    client.force_login(staff_user)
+
+    [pin] = dashboard_pinned_views(facility, staff_user)
+    response = client.get(pin["url"])
+
+    assert response.status_code == 302
+    assert response.url == reverse("core:saved_filter_detail", kwargs={"list_kind": "events", "pk": saved.pk})
+
+
+def test_start_page_query_count_does_not_grow_with_pins(client, facility, staff_user, doc_type_contact):
+    from core.services.saved_list_filters import DASHBOARD_PINNED_VIEWS_LIMIT
+
+    params = {"doc_type": str(doc_type_contact.pk)}
+    client.force_login(staff_user)
+    url = reverse("core:dashboard")
+    _pin_events(facility, staff_user, 1, params)
+    client.get(url)
+    with CaptureQueriesContext(connection) as one_pin:
+        response = client.get(url)
+    assert response.content.count(b'data-testid="dashboard-pinned-view"') == 1
+
+    _pin_events(facility, staff_user, DASHBOARD_PINNED_VIEWS_LIMIT + 4, params)
+    with CaptureQueriesContext(connection) as many_pins:
+        response = client.get(url)
+    assert response.content.count(b'data-testid="dashboard-pinned-view"') == DASHBOARD_PINNED_VIEWS_LIMIT
+
+    assert len(many_pins) == len(one_pin)
