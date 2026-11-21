@@ -371,9 +371,14 @@ def _csv_parse_error(line: int, record: int) -> ValidationError:
     )
 
 
-def _parse_csv_rows(reader: Any, width: int) -> list[list[str]]:
-    """Read complete records, checking width before skipping empty records."""
-    rows: list[list[str]] = []
+def _parse_csv_rows(reader: Any, width: int) -> list[tuple[int, list[str]]]:
+    """Read complete records, checking width before skipping empty records.
+
+    Each kept row carries its record number (header = 1). That is the row a
+    spreadsheet shows: a skipped empty record counts, a line break inside a
+    quoted cell does not (unlike ``reader.line_num``).
+    """
+    rows: list[tuple[int, list[str]]] = []
     record = 1
     while True:
         record += 1
@@ -396,7 +401,7 @@ def _parse_csv_rows(reader: Any, width: int) -> list[list[str]]:
             )
         if not any((cell or "").strip() for cell in row):
             continue
-        rows.append(list(row))
+        rows.append((record, list(row)))
         if len(rows) > MAX_ROWS:
             raise ValidationError(_("Die Datei hat mehr als %(max)s Datenzeilen.") % {"max": MAX_ROWS})
 
@@ -434,8 +439,8 @@ def _validate_csv_quote_positions(text: str, delimiter: str) -> None:
         raise _csv_parse_error(line, record)
 
 
-def _parse_csv(text: str, delimiter: str) -> tuple[list[str], list[list[str]]]:
-    """Validate the entire CSV before returning any records for import."""
+def _parse_csv(text: str, delimiter: str) -> tuple[list[str], list[tuple[int, list[str]]]]:
+    """Validate the entire CSV before returning any numbered records for import."""
     _validate_csv_quote_positions(text, delimiter)
     reader = csv.reader(io.StringIO(text), delimiter=delimiter, strict=True)
     try:
@@ -591,8 +596,8 @@ def store_import_upload(
     return job
 
 
-def read_rows(job: ImportJob) -> tuple[list[str], list[list[str]]]:
-    """Kopfzeile + alle Datenzeilen der (entschluesselten) Quelldatei."""
+def _read_numbered_rows(job: ImportJob) -> tuple[list[str], list[tuple[int, list[str]]]]:
+    """Kopfzeile + alle Datenzeilen der (entschluesselten) Quelldatei, je mit Datensatznummer."""
     if not job.storage_filename:
         raise ValidationError(_("Zu diesem Importlauf gibt es keine Quelldatei mehr."))
     path = import_file_path(job)
@@ -603,6 +608,12 @@ def read_rows(job: ImportJob) -> tuple[list[str], list[list[str]]]:
     text, _used = _decode(raw, mapping.get("encoding") or "")
     delimiter = mapping.get("delimiter") or _sniff_delimiter(text)
     return _parse_csv(text, delimiter)
+
+
+def read_rows(job: ImportJob) -> tuple[list[str], list[list[str]]]:
+    """Kopfzeile + alle Datenzeilen der (entschluesselten) Quelldatei."""
+    header, numbered_rows = _read_numbered_rows(job)
+    return header, [row for _number, row in numbered_rows]
 
 
 def parse_preview(job: ImportJob, limit: int = PREVIEW_ROWS) -> dict[str, Any]:
@@ -1107,14 +1118,13 @@ def run_import(job: ImportJob, user, *, commit: bool = False) -> dict:
     if job.is_final:
         raise ValidationError(_("Der Importlauf ist bereits abgeschlossen."))
 
-    header, rows = read_rows(job)
+    header, rows = _read_numbered_rows(job)
     columns_map = _validate_persisted_mapping(job, header)
 
     errors: list[dict] = []
     created = 0
     with transaction.atomic():
-        for offset, row in enumerate(rows):
-            row_number = offset + 2
+        for row_number, row in rows:
             values, columns = _row_values(header, row, columns_map)
             try:
                 _execute_import_row(job, user, values, columns)

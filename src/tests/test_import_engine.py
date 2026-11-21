@@ -557,7 +557,7 @@ class TestRunImportCharacterization:
         def _unexpected_read(_job):
             pytest.fail("run_import darf für einen finalen Lauf die Quelldatei nicht lesen")
 
-        monkeypatch.setattr(import_engine, "read_rows", _unexpected_read)
+        monkeypatch.setattr(import_engine, "_read_numbered_rows", _unexpected_read)
 
         with pytest.raises(ValidationError) as exc_info:
             import_engine.run_import(client_job, admin_user, commit=False)
@@ -744,6 +744,20 @@ class TestSavepointPerRow:
         assert [error["row"] for error in result["errors"]] == [2, 4]
         assert {error["code"] for error in result["errors"]} == {"duplicate"}
         assert result["summary"]["created"] == 1
+
+    def test_error_row_number_counts_skipped_empty_rows_like_the_spreadsheet(self, facility, admin_user, media_root):
+        """Row = record in the file incl. header: an empty row counts, a line break inside a cell does not."""
+        Client.objects.create(facility=facility, pseudonym="DUP-A")
+        content = PSEUDONYM_HEADER + 'NEU-01;;;"erste\nzweite"\n;;;\nDUP-A;;;\n'
+        job = import_engine.store_import_upload(
+            facility, admin_user, _upload(content), target_type=ImportJob.TargetType.CLIENT
+        )
+        import_engine.apply_mapping(job, {"Pseudonym": "pseudonym"})
+
+        result = import_engine.run_import(job, admin_user, commit=False)
+
+        assert [(error["row"], error["code"]) for error in result["errors"]] == [(4, "duplicate")]
+        assert result["summary"]["rows"] == 2
 
     def test_commit_with_errors_stays_all_or_nothing(self, facility, admin_user, media_root):
         Client.objects.create(facility=facility, pseudonym="DUP-A")
