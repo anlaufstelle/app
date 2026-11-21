@@ -1,0 +1,62 @@
+{% extends "base.html" %}
+{% load i18n nav_tags %}
+
+{% block title %}{% trans "Schnellvorlagen" %} – Anlaufstelle{% endblock %}
+
+{% block content %}
+<div class="flex flex-wrap items-center justify-between gap-3 mb-6">
+    <h1 class="text-[22px] font-bold text-ink">{% trans "Schnellvorlagen" %}</h1>
+    <a href="{% url 'core:config_quick_template_create' %}{% if selected_type.is_active %}?document_type={{ selected_type.pk }}{% endif %}" class="inline-flex items-center min-h-11 px-4 btn-primary">
+        {% trans "Neue Schnellvorlage" %}
+    </a>
+</div>
+{% subnav "verwaltung" %}
+<form method="get" novalidate class="flex flex-wrap items-end gap-2 mb-4">
+    <div class="min-w-0">{% include "components/_form_field.html" with field=type_filter.document_type %}</div>
+    <button type="submit" class="min-h-11 px-4 btn-secondary">{% trans "Filtern" %}</button>
+    {% if selected_type %}<a href="{% url 'core:config_quick_template_list' %}" class="inline-flex items-center min-h-11 px-4 btn-secondary">{% trans "Alle zurücksetzen" %}</a>{% endif %}
+</form>
+{% if page %}
+<div class="list-frame">
+    <div class="overflow-x-auto">
+        <table class="list-table" aria-label="{% trans 'Schnellvorlagen' %}">
+            <thead>
+                <tr>
+                    <th scope="col">{% trans "Name" %}</th>
+                    <th scope="col">ID</th>
+                    <th scope="col">{% trans "Bereich" %}</th>
+                    <th scope="col">{% trans "Dokumentationstyp" %}</th>
+                    <th scope="col">{% trans "Vorbelegte Felder" %}</th>
+                    <th scope="col">{% trans "Status" %}</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for template in page %}
+                <tr class="hover:bg-canvas">
+                    <td data-label="{% trans 'Name' %}"><span class="text-[14px] font-semibold text-ink" data-testid="quick-template-name">{{ template.name }}</span></td>
+                    <td data-label="ID">{% url 'core:config_quick_template_update' template.pk as edit_url %}{% include "components/_list_id.html" with pk=template.pk url=edit_url label=template.name testid="quick-template-edit-link" only %}</td>
+                    <td data-label="{% trans 'Bereich' %}">{{ template.document_type.get_entity_type_display }}</td>
+                    <td data-label="{% trans 'Dokumentationstyp' %}">{{ template.document_type.name }}</td>
+                    <td data-label="{% trans 'Vorbelegte Felder' %}" data-testid="quick-template-prefilled-count">{{ template.prefilled_count }}</td>
+                    <td data-label="{% trans 'Status' %}">
+                        {% if template.is_active and template.document_type.is_active %}
+                        {% include "components/_badge.html" with text=_("Aktiv") color="green" %}
+                        {% else %}
+                        {% include "components/_badge.html" with text=_("Inaktiv") color="gray" %}
+                        {% endif %}
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% include "components/_pagination.html" %}
+</div>
+{% else %}
+{% if selected_type %}
+{% include "components/_empty_state.html" with message=_("Für diesen Typ gibt es noch keine Schnellvorlagen.") %}
+{% else %}
+{% include "components/_empty_state.html" with message=_("Es gibt noch keine Schnellvorlagen.") %}
+{% endif %}
+{% endif %}
+{% endblock %}

@@ -90,6 +90,7 @@ _FIELD_TEMPLATE_KEYS = frozenset(
         "field_type",
         "min_value",
         "max_value",
+        "stopwatch_enabled",
         "is_required",
         "is_encrypted",
         "show_in_read_views",
@@ -242,6 +243,7 @@ class FieldTemplateDef:
     field_type: str = FieldTemplate.FieldType.TEXT.value
     min_value: int | None | _KeyMissing = KEY_MISSING
     max_value: int | None | _KeyMissing = KEY_MISSING
+    stopwatch_enabled: bool | _KeyMissing = KEY_MISSING
     is_required: bool = False
     is_encrypted: bool = False
     show_in_read_views: bool | _KeyMissing = KEY_MISSING
@@ -741,6 +743,9 @@ def _parse_field_template(raw: Any, path: str, errors: Errors) -> FieldTemplateD
         field_type=field_type,
         min_value=min_value,
         max_value=max_value,
+        stopwatch_enabled=_bool_value(data, "stopwatch_enabled", path, errors)
+        if "stopwatch_enabled" in data
+        else KEY_MISSING,
         is_required=is_required,
         is_encrypted=is_encrypted,
         show_in_read_views=_bool_value(data, "show_in_read_views", path, errors)

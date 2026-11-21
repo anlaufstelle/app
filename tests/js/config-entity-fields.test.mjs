@@ -1,21 +1,4 @@
-// Refs #1757 (Option C aus #1731): Die Alpine-Komponente
-// ``documentTypeEntityFields`` blendet im Dokumentationstyp-Formular die nur
-// fuer Ereignis-Typen wirksamen Felder aus, sobald ein anderer Entitaetstyp
-// gewaehlt ist.
-//
-// Zwei Eigenschaften sind hier sicherheits-/datenrelevant und deshalb
-// ausdruecklich getestet:
-//
-//   1. Ausgeblendet wird NUR visuell — die Eingabefelder bleiben im DOM und
-//      aktiviert, ihr Wert wird also unveraendert mitgepostet. Kein Feld darf
-//      durchs Ausblenden auf den Modell-Default zurueckfallen.
-//   2. Die Feldliste kommt als data-Attribut vom Server
-//      (``DocumentTypeForm.EVENT_ONLY_FIELDS``); die Komponente fuehrt KEINEN
-//      eigenen Katalog. Der Test setzt deshalb bewusst eine abweichende Liste.
-//
-// config.js registriert die Komponente ueber ``Alpine.data(name, factory)`` im
-// ``alpine:init``-Event — wir fangen die Factory mit einem Alpine-Stub ab und
-// treiben sie direkt (Muster tests/js/conflict-list-export.test.mjs).
+// Refs #3024: Ereignis-Einstellungen aus Entwürfen halten und bei anderen Entitäten aus dem POST nehmen.
 import { describe, it, expect, beforeAll, beforeEach } from "vitest";
 
 let factory;
@@ -145,18 +128,21 @@ describe("documentTypeEntityFields", () => {
         expect(root.querySelector("#id_entity_type").closest("div").hidden).toBe(false);
     });
 
-    it("blendet nur aus, ohne die Eingabefelder zu entfernen oder zu deaktivieren", () => {
+    it("deaktiviert ausgeblendete Eingaben und bewahrt ihren Entwurfswert", () => {
         mount(buildForm());
+        document.getElementById("id_retention_days").value = "90";
         selectEntityType("client");
-        // Die Werte muessen weiter im POST landen — sonst fiele das Feld auf
-        // den Modell-Default zurueck.
         ["system_type", "min_contact_stage", "retention_days"].forEach((name) => {
             const input = document.getElementById(`id_${name}`);
             expect(input).not.toBeNull();
-            expect(input.disabled).toBe(false);
+            expect(input.disabled).toBe(true);
             expect(input.type).not.toBe("hidden");
             expect(input.getAttribute("name")).toBe(name);
         });
+        selectEntityType("event");
+        const retention = document.getElementById("id_retention_days");
+        expect(retention.disabled).toBe(false);
+        expect(retention.value).toBe("90");
     });
 
     it("haelt ein Feld mit Fehlermeldung sichtbar", () => {
@@ -200,6 +186,17 @@ describe("documentTypeEntityFields", () => {
         expect(document.querySelector("[data-report-key-bindings-output]").textContent).toBe("Krisenbericht");
     });
 
+    it("bewahrt einen bewusst geleerten Berichtsschlüssel auch nach einem ungültigen POST", () => {
+        const root = buildReportKeyForm();
+        root.dataset.bound = "true";
+        mount(root);
+        const systemType = document.getElementById("id_system_type");
+        systemType.value = "crisis";
+        systemType.dispatchEvent(new Event("change"));
+
+        expect(document.getElementById("id_report_key").value).toBe("");
+    });
+
     it("unterscheidet leer, ausdruecklich ausgeschlossen und unbekannt", () => {
         mount(buildReportKeyForm());
         const select = document.getElementById("id_report_key");
@@ -210,8 +207,8 @@ describe("documentTypeEntityFields", () => {
         select.dispatchEvent(new Event("change"));
         expect(output.textContent).toBe("Erscheint bewusst in keinem Bericht.");
 
-        select.append(new Option("Fremd", "fremd"));
-        select.value = "fremd";
+        select.append(new Option("Fremd", "constructor"));
+        select.value = "constructor";
         select.dispatchEvent(new Event("change"));
         expect(output.textContent).toBe("Kein Bericht kennt diesen Schlüssel.");
     });

@@ -8,7 +8,30 @@ from django.urls import reverse
 from django.utils.html import format_html, format_html_join
 from django.utils.translation import gettext as _
 
+from core.services.account_labels import ACCOUNT_STATE_TEXT, account_label
+
 register = template.Library()
+
+
+@register.simple_tag
+def stopwatch_attrs():
+    """Stopwatch marker and labels for the shared input of the offline form (Refs #2783)."""
+    from core.forms.events import stopwatch_attributes
+
+    return format_html_join(" ", '{}="{}"', stopwatch_attributes().items())
+
+
+@register.simple_tag
+def record_user(user, facility_id):
+    """Name the account behind a record by the shared list rule (Refs #2997).
+
+    Without an account it renders "Nicht angegeben", for an account of another
+    facility "Nicht verfügbar" and never its name - the texts of the column service.
+    """
+    state, name = account_label(user, facility_id)
+    if state == "value":
+        return name
+    return format_html('<span class="text-ink-muted">{}</span>', ACCOUNT_STATE_TEXT[state])
 
 
 @register.simple_tag
@@ -223,16 +246,11 @@ def status_badge(status, label):
 @register.filter
 def target_type_label(activity):
     """Return the localized label for an Activity's target content type."""
-    labels = {
-        "client": _("Person"),
-        "event": _("Kontakt"),
-        "workitem": _("Aufgabe"),
-        "case": _("Fall"),
-        "milestone": _("Meilenstein"),
-    }
+    from core.services.dashboard.activity import TARGET_TYPE_LABELS
+
     model_name = activity.target_type.model if activity.target_type else None
-    if model_name and model_name in labels:
-        return labels[model_name]
+    if model_name and model_name in TARGET_TYPE_LABELS:
+        return str(TARGET_TYPE_LABELS[model_name])
     if model_name:
         return model_name.capitalize()
     return ""
@@ -256,7 +274,7 @@ _MODEL_URL_MAP = {
 
 
 @register.simple_tag
-def activity_target_url(activity):
+def activity_target_url(activity, prefetched=False):
     """Resolve a detail URL for an Activity's GenericFK target.
 
     Zwei Sperren, nicht eine: ``verb == "deleted"`` faengt die Zeile ab, die
@@ -276,7 +294,11 @@ def activity_target_url(activity):
     url_name = _MODEL_URL_MAP.get(model_name)
     if not url_name:
         return ""
-    if model_name == "case":
+    if prefetched:
+        target = activity.target
+        if target is None or target.facility_id != activity.facility_id or getattr(target, "is_deleted", False):
+            return ""
+    elif model_name == "case":
         from core.models import Case
 
         if not Case.objects.filter(pk=activity.target_id, is_deleted=False).exists():

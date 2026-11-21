@@ -40,6 +40,7 @@ from core.services.file_vault import (
     get_decrypted_file_stream,
     get_original_filename,
 )
+from core.services.list_columns import creator_column_context
 from core.services.scoping import get_scoped_object
 from core.utils.downloads import safe_download_response
 from core.utils.formatting import format_file_size
@@ -292,9 +293,14 @@ class AttachmentListView(AssistantOrAboveRequiredMixin, HTMXPartialMixin, View):
         if event_id:
             attachments = self._filter_by_uuid(attachments, event_id, lambda value: Q(event_id=value))
 
+        columns = creator_column_context(request, "attachments")
+        if columns["show_creator"]:
+            attachments = attachments.select_related("created_by")
         visible = [self._build_row(user, att) for att in attachments[:200]]
 
         context = {
+            **columns,
+            "creator_columns_oob": self.is_htmx(),
             "attachments": visible,
             "doc_types": self._filter_doc_types(facility, user, allowed),
             "selected_doc_type": doc_type_id or "",

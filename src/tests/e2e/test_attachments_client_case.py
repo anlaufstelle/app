@@ -11,6 +11,7 @@ test_file_vault.py als Regression weiter ab.
 """
 
 import os
+import re
 import sys
 
 import pytest
@@ -277,6 +278,8 @@ class TestAttachmentOverview:
         # die personen-eigene UND die fall-eigene Zeile erscheinen.
         assert page.locator("text=m24-nachweis.pdf").count() >= 2
         # Owner-Spalte zeigt bewusst nur die generische Typ-Beschriftung
-        # ("Person"/"Fall" als Link, keine Pseudonyme in der Uebersicht)
-        assert page.locator("table a:has-text('Person')").count() >= 1
-        assert page.locator("table a:has-text('Fall')").count() >= 1
+        # (keine Pseudonyme in der Uebersicht). Refs #2946: the attachment ID opens the
+        # owner and names it ("Person"/"Fall" zur Datei) in its accessible name.
+        table = page.locator("table")
+        assert table.get_by_role("link", name=re.compile(r" · Person zur Datei m24-nachweis\.pdf$")).count() >= 1
+        assert table.get_by_role("link", name=re.compile(r" · Fall zur Datei m24-nachweis\.pdf$")).count() >= 1

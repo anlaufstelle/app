@@ -298,6 +298,32 @@ class TestEventCreateWithTemplate:
         assert response.context["applied_template"] == template
         # Applying a template is an explicit choice that replaces an older draft.
         assert "data-autosave-template-prefilled" in content
+        assert "data-autosave-keep-draft" not in content
+
+    def test_template_opened_in_further_tab_keeps_the_other_draft(
+        self, client, staff_user, facility, doc_type_with_all
+    ):
+        """Refs #2843: ``keep_draft`` marks a tab that must leave the shared draft alone."""
+        template = QuickTemplate.objects.create(
+            facility=facility, document_type=doc_type_with_all, name="Further tab", created_by=staff_user
+        )
+        client.force_login(staff_user)
+        plain = client.get(reverse("core:event_create")).content.decode()
+        # Links open in a further tab without JavaScript and say so.
+        assert f"?template={template.pk}&amp;keep_draft=1" in plain
+
+        response = client.get(reverse("core:event_create"), {"template": template.pk, "keep_draft": "1"})
+        content = response.content.decode()
+        assert "data-autosave-keep-draft" in content
+        assert 'data-testid="autosave-keep-draft"' in content
+        assert f'href="{reverse("core:event_create")}?keep_draft=1"' in content
+
+        response = client.post(
+            reverse("core:event_create") + f"?template={template.pk}&keep_draft=1",
+            {"document_type": "", "occurred_at": ""},
+        )
+        assert response.status_code == 200
+        assert "data-autosave-keep-draft" in response.content.decode()
 
     def test_event_create_lists_templates_in_context(self, client, staff_user, facility, doc_type_with_all):
         QuickTemplate.objects.create(
@@ -399,6 +425,43 @@ class TestGetTemplatesForDocumentType:
         QuickTemplate.objects.create(facility=facility, document_type=client_dt, name="Hidden")
         result = get_templates_for_document_type(staff_user, facility, client_dt)
         assert result == []
+
+
+@pytest.mark.django_db
+def test_scoped_template_catalogue_checks_entity_and_create_permission(
+    facility, other_facility, assistant_user, staff_user, lead_user
+):
+    kind = DocumentType.EntityType
+    templates = {}
+    for entity in kind:
+        doc_type = DocumentType.objects.create(facility=facility, name=entity.label, entity_type=entity)
+        templates[entity] = QuickTemplate.objects.create(facility=facility, document_type=doc_type, name=entity.label)
+
+    assert list_templates_for_user(assistant_user, facility, entity_type=None) == [templates[kind.EVENT]]
+    assert set(list_templates_for_user(staff_user, facility, entity_type=None)) == {
+        template for entity, template in templates.items() if entity != kind.KNOWLEDGE
+    }
+    assert set(list_templates_for_user(lead_user, facility, entity_type=None)) == set(templates.values())
+    assert list_templates_for_user(lead_user, other_facility, entity_type=None) == []
+    assert get_template_for_user(staff_user, facility, templates[kind.KNOWLEDGE].pk, entity_type=kind.KNOWLEDGE) is None
+    assert get_template_for_user(staff_user, facility, templates[kind.CASE].pk, entity_type=kind.CLIENT) is None
+
+
+@pytest.mark.django_db
+def test_template_values_drop_stale_fields_and_disallow_relations(facility, ft_bemerkung):
+    from core.services.dashboard.quick_templates import filter_template_data, template_form_defaults
+
+    doc_type = DocumentType.objects.create(facility=facility, name="Fall", entity_type=DocumentType.EntityType.CASE)
+    DocumentTypeField.objects.create(document_type=doc_type, field_template=ft_bemerkung)
+    ft_bemerkung.is_active = False
+    ft_bemerkung.save(update_fields=["is_active"])
+    data = {"bemerkung": "Staler Wert", "__form__": {"title": "Beratung", "client": "fremd", "lead_user": "fremd"}}
+    template = QuickTemplate(facility=facility, document_type=doc_type, name="Fallvorlage", prefilled_data=data)
+
+    assert filter_template_data(doc_type, data) == {"__form__": {"title": "Beratung"}}
+    assert template_form_defaults(template) == {"title": "Beratung"}
+    assert apply_template(template) == {}
+    assert filter_template_data(doc_type, {"__form__": {"title": "A" * 201}}) == {}
 
 
 @pytest.mark.django_db

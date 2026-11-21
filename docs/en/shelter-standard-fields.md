@@ -8,5 +8,5 @@ Event fields `ziel` and `notiz` are unencrypted and visible to all roles. Their 
 
 <!-- translation-source: docs/packages-frauenhaus.md -->
 <!-- translation-version: v0.99.11 -->
-<!-- source-hash: b281c89644a0ef0a3ba10e64c26879b9ff94b66e -->
-<!-- translation-date: 2026-11-14 -->
+<!-- source-hash: 22685c59a8c3393bb17bcaa1cd37e51c8c6b2937 -->
+<!-- translation-date: 2026-11-21 -->

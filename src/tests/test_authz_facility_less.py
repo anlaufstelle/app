@@ -26,7 +26,7 @@ Rollenmenge steht, kennt diese Logik strukturell nicht.
   Referenz-Akteur** ``admin_user`` (``facility_admin`` MIT Einrichtung). Der
   Referenzvergleich erschlaegt die Sonderfaelle von selbst — die
   ``otp_webauthn``-Zeilen (403 fuer jeden), ``extra_ok=(404,)`` bei den
-  Demo-Rechtstexten und der Lockout-Bestaetigung, der 301 von ``/uebergabe/``
+  Demo-Rechtstexten und der Lockout-Bestaetigung
   und die Rollenweiche von ``/start/`` fallen ohne eine einzige gepflegte
   Ausnahme richtig heraus;
 * ``system``: 403 — der Pfad steht bewusst NICHT auf der Whitelist, das
