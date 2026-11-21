@@ -16677,3 +16677,51 @@ msgstr "When enabled, another authorized person must approve deletion requests. 
 #: src/core/services/knowledge_deletion.py
 msgid "Für diesen Artikel besteht eine aktive Aufbewahrungssperre."
 msgstr "This article is subject to an active retention hold."
+
+msgid "Artikel im Zeitverlauf"
+msgstr "Articles over time"
+
+msgid "Artikelstatistik"
+msgstr "Article statistics"
+
+msgid "Das Enddatum muss am oder nach dem Startdatum liegen."
+msgstr "Enter an end date on or after the start date."
+
+msgid "Datumsfelder gelten für die Auswahl „Eigener Zeitraum“."
+msgstr "The date fields apply when you select “Custom period”."
+
+msgid "Dieses Jahr"
+msgstr "This year"
+
+#, python-format
+msgid "Erstveröffentlichungen vom %(start)s bis %(end)s"
+msgstr "First publications from %(start)s to %(end)s"
+
+msgid "Geben Sie ein Datum ein."
+msgstr "Enter a date."
+
+msgid "Gesamtartikel"
+msgstr "Total articles"
+
+msgid "Gesamter Zeitraum"
+msgstr "All time"
+
+msgid "In dieser Auswahl wurden keine Artikel erstmals veröffentlicht. Ändern Sie den Zeitraum oder die Filter."
+msgstr "No articles were first published in this selection. Change the period or filters."
+
+msgid "Letzte 12 Monate"
+msgstr "Last 12 months"
+
+msgid "Nach Dokumentationstyp"
+msgstr "By document type"
+
+msgid "Nach Kategorie"
+msgstr "By category"
+
+#, python-format
+msgid "Woche ab %(start)s"
+msgstr "Week of %(start)s"
+
+#, python-format
+msgid "Wählen Sie einen Zeitraum von höchstens %(days)s Tagen."
+msgstr "Select a period of at most %(days)s days."

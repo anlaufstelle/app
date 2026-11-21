@@ -16765,3 +16765,51 @@ msgstr "Wenn aktiviert, bestätigt eine zweite berechtigte Person den Löschantr
 #: src/core/services/knowledge_deletion.py
 msgid "Für diesen Artikel besteht eine aktive Aufbewahrungssperre."
 msgstr "Für diesen Artikel besteht eine aktive Aufbewahrungssperre."
+
+msgid "Artikel im Zeitverlauf"
+msgstr "Artikel im Zeitverlauf"
+
+msgid "Artikelstatistik"
+msgstr "Artikelstatistik"
+
+msgid "Das Enddatum muss am oder nach dem Startdatum liegen."
+msgstr "Das Enddatum muss am oder nach dem Startdatum liegen."
+
+msgid "Datumsfelder gelten für die Auswahl „Eigener Zeitraum“."
+msgstr "Datumsfelder gelten für die Auswahl „Eigener Zeitraum“."
+
+msgid "Dieses Jahr"
+msgstr "Dieses Jahr"
+
+#, python-format
+msgid "Erstveröffentlichungen vom %(start)s bis %(end)s"
+msgstr "Erstveröffentlichungen vom %(start)s bis %(end)s"
+
+msgid "Geben Sie ein Datum ein."
+msgstr "Geben Sie ein Datum ein."
+
+msgid "Gesamtartikel"
+msgstr "Gesamtartikel"
+
+msgid "Gesamter Zeitraum"
+msgstr "Gesamter Zeitraum"
+
+msgid "In dieser Auswahl wurden keine Artikel erstmals veröffentlicht. Ändern Sie den Zeitraum oder die Filter."
+msgstr "In dieser Auswahl wurden keine Artikel erstmals veröffentlicht. Ändern Sie den Zeitraum oder die Filter."
+
+msgid "Letzte 12 Monate"
+msgstr "Letzte 12 Monate"
+
+msgid "Nach Dokumentationstyp"
+msgstr "Nach Dokumentationstyp"
+
+msgid "Nach Kategorie"
+msgstr "Nach Kategorie"
+
+#, python-format
+msgid "Woche ab %(start)s"
+msgstr "Woche ab %(start)s"
+
+#, python-format
+msgid "Wählen Sie einen Zeitraum von höchstens %(days)s Tagen."
+msgstr "Wählen Sie einen Zeitraum von höchstens %(days)s Tagen."
