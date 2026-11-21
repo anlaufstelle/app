@@ -392,7 +392,7 @@ def list_url(kind, filters=None, *, saved=None, revision=None):
             "knowledge": "knowledge_editorial",
         }[kind]
     )
-    params = period_url_params(filters or {}) if kind == "knowledge" else dict(filters or {})
+    params = period_url_params(filters or {})
     if saved:
         params.update(saved=str(saved), saved_revision=str(revision))
     if not params:
@@ -466,7 +466,7 @@ def saved_filter_context(request, kind, filters):
     except ValidationError:
         dirty = True
     dirty = dirty or bool(selected and filters.get("q"))
-    params = preserve_saved_selection(request, period_url_params(filters) if kind == "knowledge" else filters)
+    params = preserve_saved_selection(request, period_url_params(filters))
     if request.GET.get("sort"):
         params["sort"] = request.GET["sort"]
     query = urlencode(params, doseq=True)
