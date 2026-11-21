@@ -11,6 +11,9 @@ from core.forms.dynamic import DynamicDataForm
 from core.forms.events import DynamicEventDataForm
 from core.forms.tally import TallyDataForm
 from core.models import DocumentType, DocumentTypeField, FieldTemplate
+from core.packages.catalog import list_packages, parse_catalog_package
+from core.packages.loader import PackageLoadError, load_package
+from core.packages.schema import KEY_MISSING, PackageValidationError, parse_package
 from core.services.events.tally import evaluate_tally_eligibility
 
 
@@ -154,3 +157,54 @@ class TestStopwatchInTheConfiguration:
         response = client.get(reverse("core:config_fieldtemplate_create"), {"from": original.pk})
 
         assert response.context["form"]["stopwatch_enabled"].value() is True
+
+
+def _package(**template_overrides):
+    template = {"slug": "dauer", "name": "Dauer", "field_type": "number", **template_overrides}
+    return {"schema_version": 1, "field_templates": [template]}
+
+
+class TestStopwatchInThePackageSchema:
+    def test_missing_key_is_distinguishable_from_false(self):
+        assert parse_package(_package()).field_templates[0].stopwatch_enabled is KEY_MISSING
+        assert parse_package(_package(stopwatch_enabled=False)).field_templates[0].stopwatch_enabled is False
+
+    def test_non_boolean_value_is_rejected_at_its_path(self):
+        with pytest.raises(PackageValidationError) as excinfo:
+            parse_package(_package(stopwatch_enabled="ja"))
+
+        assert [path for path, _message in excinfo.value.errors] == ["field_templates[0].stopwatch_enabled"]
+
+
+@pytest.mark.django_db
+class TestStopwatchInThePackageLoader:
+    def test_package_without_the_key_keeps_a_value_set_in_the_configuration(self, facility):
+        load_package(facility, parse_package(_package(stopwatch_enabled=True)))
+        FieldTemplate.objects.filter(facility=facility, slug="dauer").update(stopwatch_enabled=False)
+
+        report = load_package(facility, parse_package(_package()))
+
+        assert report.errors == []
+        assert FieldTemplate.objects.get(facility=facility, slug="dauer").stopwatch_enabled is False
+
+    def test_explicit_value_is_applied_again_on_every_run(self, facility):
+        load_package(facility, parse_package(_package(stopwatch_enabled=True)))
+        FieldTemplate.objects.filter(facility=facility, slug="dauer").update(stopwatch_enabled=False)
+
+        load_package(facility, parse_package(_package(stopwatch_enabled=True)))
+
+        assert FieldTemplate.objects.get(facility=facility, slug="dauer").stopwatch_enabled is True
+
+    def test_package_cannot_enable_it_on_a_text_field(self, facility):
+        with pytest.raises(PackageLoadError, match="stopwatch_enabled"):
+            load_package(facility, parse_package(_package(field_type="text", stopwatch_enabled=True)))
+
+        assert not FieldTemplate.objects.filter(facility=facility, slug="dauer").exists()
+
+    @pytest.mark.parametrize("package_name", list_packages())
+    def test_shipped_package_enables_it_for_the_duration_field_only(self, facility, package_name):
+        report = load_package(facility, parse_catalog_package(package_name))
+
+        assert report.errors == []
+        enabled = FieldTemplate.objects.filter(facility=facility, stopwatch_enabled=True)
+        assert list(enabled.values_list("slug", flat=True)) == ["dauer"]
