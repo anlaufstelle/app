@@ -335,6 +335,12 @@ On this page the header search field searches the Contacts list: the list filter
 
 The list offers no export; export options remain under [Statistics and Export](#7-statistics-and-export). [Personal list views](#2b-personal-list-views) explains personal columns, saved filters and permitted bulk actions. Contact field filters alone create no access audit. Delivering selected dynamic person or case columns does create their separate aggregate audit; opening a detail view follows that view's access rules.
 
+### Activity list
+
+The **activity list** (`/activities/`) shows the Timeline's activities across several days. Open it through **Activities** in the sidebar, **More → Activities** on mobile, or in the Timeline with the **Activities** filter through **Open activity list**; the list then carries over the day and a selected shift. The toolbar filters by **Action**, **Object type**, period (**From** / **To**) and **Shift**; the header search field finds activities by the person's pseudonym or the name of the account that performed them.
+
+The newest activities come first, split into pages. Clicking the **Description** expands the details in the same row, also with the keyboard and without JavaScript; **Go to object** opens the affected entry if you may open it. You see the same activities as in the Timeline; assistants see no activities on cases and milestones.
+
 ## 2a. Work Center
 
 If you sign in without a direct link, you open the overview for your role. In the menu, your overview sits above the Timeline.
@@ -371,7 +377,9 @@ While the list reloads, the previous rows stay dimmed and “Updating list …�
 
 The other tables, such as the audit log, files, trash and statistics, use the same frame; on smartphones each of their rows becomes a card with labelled lines.
 
-In People, Contacts, Cases, field templates, documentation types, the audit log, data import, **Access**, **Editorial** and **Files**, the **ID** opens the entry; titles, pseudonyms and names appear as text in the row. The ID shows the first eight characters of the identifier; the full identifier appears when you hover over it with the mouse. In **Access** it is a sequential number. Screen readers announce the shortened ID together with the entry, for example with the pseudonym or “Contact on …”. In **Files** the ID opens the person, case or event the file belongs to; the download remains a separate button. In the trash lists and the system administration tables the ID is not a link.
+In People, Contacts, Cases, field templates, documentation types, **Quick templates**, the audit log, data import, **Access**, **Editorial** and **Files**, the **ID** opens the entry; titles, pseudonyms and names appear as text in the row. The ID shows the first eight characters of the identifier; the full identifier appears when you hover over it with the mouse. In **Access** it is a sequential number. Screen readers announce the shortened ID together with the entry, for example with the pseudonym or “Contact on …”. In **Files** the ID opens the person, case or event the file belongs to; the download remains a separate button. In the trash lists and the system administration tables the ID is not a link.
+
+**Back to where you came from:** If you open an entry from a list, a detail page, search, Knowledge, Help or an overview in Data protection, Statistics, Management or the system area, the back link at the top of the page returns there, with that page's filters. If that page is the previous entry in the browser history, you also return to your earlier scroll position. If you came from a form or from outside the application, the back link leads to the page's fixed target, for example to the Timeline after saving a contact.
 
 ### Sorting the complete results list
 
@@ -443,6 +451,12 @@ Articles are written in Markdown. A table consists of a header row, a separator 
 
 If the facility has several article types, first choose the **Document type** when you create an article. The additional fields of that type then appear below the title, category and content fields; without JavaScript, **Load additional fields** loads them. If you save before the fields of the chosen type have loaded, the application loads these fields first and does not save yet. Without a chosen type it does not save either, also when a second article type was added while you were writing; your input stays in the form. When you change the type, title, category, content and shared additional fields keep their input. If filled additional fields would be dropped, the application names them and asks first: **Keep type** keeps the type and your input, **Change type** discards the fields it names. A saved article keeps its type. In the reading view, filled additional fields appear below the content; empty fields and an unticked yes/no field are not shown there.
 
+### Editorial: filters, views and bulk actions
+
+**Knowledge → Editorial** filters by status, category and documentation type. The **Filters** panel offers **Last modified on** as a quick selection or with your own date bounds and, once a type is chosen, its field filters. Through the **Views** menu you save filters and views with columns, including **Created by**, and sorting as in the other lists (see [Personal list views](#2b-personal-list-views)).
+
+In the details of a saved filter with conditions, **Pin filter** adds it as a button to the Editorial toolbar; a click loads it, and **Unpin filter** removes it again. Selected articles on the current page can be archived or reactivated together after the review page (see [Working on several entries](#working-on-several-entries)).
+
 ## 3. Documenting a Contact (Creating an Event)
 
 An **event** is a single documented contact -- for example, a counseling session, a syringe exchange, or an anonymous visit.
@@ -465,15 +479,15 @@ You will be redirected to the detail view of the newly created entry. A success 
 
 ### Quick Templates
 
-If your administrator has set up **quick templates** for recurring documentation patterns (e.g., "Counseling 30 min", "Standard check-in"), they appear as buttons at the top of the "Document contact" page.
+If application support has set up **quick templates** for recurring patterns (e.g., "Counseling 30 min", "Standard check-in"), they appear at the top of the create form for contacts, people, cases, episodes, tasks and knowledge articles. Templates for contacts are also offered by a [home page](#2a-work-center) widget.
 
-- **Click a template button** to pre-fill the form with the template's saved values and documentation type.
+- **Click a template** to open the form with the matching documentation type and the template's saved values.
 - **You can still edit every field** before saving -- the template provides defaults, not a locked form.
-- **Fields you have already filled in are not overwritten** -- the template only populates empty fields.
-- **Sensitivity filter:** You only see templates whose documentation type you are allowed to access according to your role. Assistants therefore do not see templates for elevated- or high-sensitivity types.
+- **Your input is kept:** If you have already entered something in the form, a further template opens in a new tab; the current form stays unchanged. Without JavaScript, templates always open in a new tab.
+- **Role filter:** You only see templates whose documentation type you are allowed to access according to your role. Assistants therefore do not see templates for elevated- or high-sensitivity types. Contact templates are available from Assistant upwards, templates for people, cases, episodes and tasks from Social worker upwards, and templates for knowledge articles to Managers and Application support.
 - **Self-healing:** If an administrator has deactivated a selection option after the template was created, the corresponding value is silently dropped when you apply the template -- no error, you simply pick an active option yourself.
 
-> **Note:** Templates are created and maintained by administrators in the Django admin interface. If you find yourself repeating the same documentation pattern, ask your admin to add a quick template.
+> **Note:** Application support maintains templates under **Management > Quick templates**. If you find yourself repeating the same documentation pattern, ask them to add a quick template.
 
 ### File Attachments
 
@@ -1348,5 +1362,5 @@ Phone, email, date and address patterns are detected heuristically and locally o
 
 <!-- translation-source: docs/user-guide.md -->
 <!-- translation-version: v0.99.11 -->
-<!-- source-hash: c5ad05d1380db2d6aa7cf796943458bbb155463e -->
+<!-- source-hash: e6c6afc6078a52e6285ebf8d73f0e8b795718067 -->
 <!-- translation-date: 2026-11-21 -->

@@ -333,6 +333,12 @@ Das Suchfeld der Kopfzeile durchsucht auf dieser Seite die Kontakte-Liste: Die L
 
 Die Liste bietet keinen Export; Exportmöglichkeiten bleiben im Bereich [Statistik und Export](#7-statistik-und-export). Persönliche Spalten, gespeicherte Filter und erlaubte Sammelaktionen beschreibt [Persönliche Listenansichten](#2b-persönliche-listenansichten). Kontakt-Feldfilter allein erzeugen keinen Zugriffs-Audit. Werden jedoch gewählte dynamische Personen- oder Fallspalten ausgegeben, gilt deren gesondertes Sammel-Audit; beim Öffnen einer Detailansicht gelten deren Zugriffsregeln.
 
+### Aktivitätenliste
+
+Die **Aktivitätenliste** (`/activities/`) zeigt die Aktivitäten des Zeitstroms über mehrere Tage. Sie öffnen sie über **Aktivitäten** in der Seitenleiste, mobil über **Mehr → Aktivitäten**, oder im Zeitstrom mit dem Filter **Aktivitäten** über **Zur Aktivitätenliste**; dann übernimmt die Liste den Tag und eine gewählte Schicht. Die Leiste filtert nach **Aktion**, **Objekttyp**, Zeitraum (**Von** / **Bis**) und **Schicht**; das Suchfeld der Kopfzeile findet Aktivitäten nach Pseudonym der Person oder Name des ausführenden Kontos.
+
+Die neuesten Aktivitäten stehen zuerst, auf Seiten verteilt. Ein Klick auf die **Beschreibung** klappt die Details in derselben Zeile auf, auch per Tastatur und ohne JavaScript; **Zum Objekt** öffnet den betroffenen Eintrag, wenn Sie ihn öffnen dürfen. Sie sehen dieselben Aktivitäten wie im Zeitstrom; die Assistenz sieht keine Aktivitäten zu Fällen und Meilensteinen.
+
 ## 2a. Arbeitszentrale
 
 Bei der Anmeldung ohne direktes Ziel öffnet sich die Übersicht Ihrer Rolle. Im Menü finden Sie die Übersicht oberhalb des Zeitstroms.
@@ -369,7 +375,9 @@ Während die Liste neu lädt, bleiben die bisherigen Zeilen abgeblendet stehen, 
 
 Auch die übrigen Tabellen, etwa Audit-Log, Dateien, Papierkorb und Statistik, verwenden diesen Rahmen; auf dem Smartphone wird dort jede Zeile zu einer Karte mit beschrifteten Angaben.
 
-In Personen, Kontakten, Fällen, Feldvorlagen, Dokumentationstypen, Audit-Log, Datenimport, **Zugänge**, **Redaktion** und **Dateien** öffnet die **ID** den Eintrag; Titel, Pseudonyme und Namen stehen als Text in der Zeile. Die ID nennt die ersten acht Zeichen der Kennung, die vollständige Kennung erscheint beim Überfahren mit der Maus; in **Zugänge** ist sie eine laufende Nummer. Screenreader lesen die gekürzte ID zusammen mit dem Eintrag vor, zum Beispiel mit dem Pseudonym oder „Kontakt vom …“. In **Dateien** öffnet die ID die Person, den Fall oder das Ereignis, dem die Datei zugeordnet ist; der Download bleibt eine eigene Schaltfläche. In den Papierkörben und den Tabellen der Systemadministration ist die ID kein Link.
+In Personen, Kontakten, Fällen, Feldvorlagen, Dokumentationstypen, **Schnellvorlagen**, Audit-Log, Datenimport, **Zugänge**, **Redaktion** und **Dateien** öffnet die **ID** den Eintrag; Titel, Pseudonyme und Namen stehen als Text in der Zeile. Die ID nennt die ersten acht Zeichen der Kennung, die vollständige Kennung erscheint beim Überfahren mit der Maus; in **Zugänge** ist sie eine laufende Nummer. Screenreader lesen die gekürzte ID zusammen mit dem Eintrag vor, zum Beispiel mit dem Pseudonym oder „Kontakt vom …“. In **Dateien** öffnet die ID die Person, den Fall oder das Ereignis, dem die Datei zugeordnet ist; der Download bleibt eine eigene Schaltfläche. In den Papierkörben und den Tabellen der Systemadministration ist die ID kein Link.
+
+**Zurück zur Ausgangsseite:** Öffnen Sie einen Eintrag aus einer Liste, einer Detailseite, der Suche, dem Wissen, der Hilfe oder einer Übersicht in Datenschutz, Statistik, Verwaltung oder Systembereich, führt der Rücklink oben auf der Seite dorthin zurück, mit den Filtern der Ausgangsseite. Ist sie der vorige Eintrag im Browserverlauf, kehren Sie auch an die bisherige Scrollposition zurück. Kommen Sie aus einem Formular oder von außerhalb, führt der Rücklink zum festen Ziel der Seite, nach dem Speichern eines Kontakts etwa zum Zeitstrom.
 
 ### Die gesamte Trefferliste sortieren
 
@@ -441,6 +449,12 @@ Artikel werden in Markdown geschrieben. Eine Tabelle besteht aus einer Kopfzeile
 
 Hat die Einrichtung mehrere Artikeltypen, wählen Sie beim Anlegen eines Artikels zuerst den **Dokumentationstyp**. Danach erscheinen die Zusatzfelder dieses Typs unter den Feldern für Titel, Kategorie und Inhalt; ohne JavaScript lädt **Zusatzfelder laden** sie. Speichern Sie, bevor die Felder des gewählten Typs geladen sind, lädt die Anwendung zuerst diese Felder und speichert noch nicht. Ohne gewählten Typ speichert sie ebenfalls nicht, auch wenn während des Schreibens ein zweiter Artikeltyp hinzugekommen ist; Ihre Eingaben bleiben im Formular. Wechseln Sie den Typ, bleiben Titel, Kategorie, Inhalt und gemeinsame Zusatzfelder erhalten. Würden ausgefüllte Zusatzfelder wegfallen, nennt die Anwendung sie und fragt nach: **Typ beibehalten** behält Typ und Eingaben, **Typ wechseln** verwirft die genannten Felder. Ein gespeicherter Artikel behält seinen Typ. In der Leseansicht stehen ausgefüllte Zusatzfelder unter dem Inhalt; leere Felder und ein nicht angehaktes Ja/Nein-Feld erscheinen dort nicht.
 
+### Redaktion: Filter, Ansichten und Sammelaktionen
+
+**Wissen → Redaktion** filtert nach Status, Kategorie und Dokumentationstyp. Im Panel **Filter** stehen **Zuletzt geändert am** als Schnellwahl oder mit eigenen Datumsgrenzen und, nach Wahl eines Typs, dessen Feldfilter. Über das Menü **Ansichten** speichern Sie Filter und Ansichten mit Spalten, auch **Erstellt von**, und Sortierung wie in den anderen Listen (siehe [Persönliche Listenansichten](#2b-persönliche-listenansichten)).
+
+Einen gespeicherten Filter mit Bedingungen holen Sie in seinen Details mit **Filter anheften** als Knopf in die Leiste der Redaktion; ein Klick lädt ihn, **Anheftung lösen** nimmt ihn wieder heraus. Markierte Artikel der aktuellen Seite lassen sich nach der Prüfseite gemeinsam archivieren oder reaktivieren (siehe [Mehrere Einträge bearbeiten](#mehrere-einträge-bearbeiten)).
+
 ## 3. Kontakt dokumentieren (Event erstellen)
 
 Ein **Event** ist ein einzelner dokumentierter Kontakt – z. B. ein Beratungsgespräch, eine Spritzentauschausgabe oder ein anonymer Besuch.
@@ -463,15 +477,15 @@ Sie werden zur Detailansicht des neu erstellten Eintrags weitergeleitet. Eine Er
 
 ### Schnell-Vorlagen (Quick-Templates)
 
-Wenn Ihre Administration für wiederkehrende Dokumentationsmuster **Schnell-Vorlagen** eingerichtet hat (z. B. „Beratungsgespräch 30 Min", „Standard-Check-in"), erscheinen diese oben auf der Seite „Kontakt dokumentieren" als Buttons.
+Wenn die Anwendungsbetreuung für wiederkehrende Muster **Schnell-Vorlagen** eingerichtet hat (z. B. „Beratungsgespräch 30 Min", „Standard-Check-in"), erscheinen sie oben im Anlageformular für Kontakte, Personen, Fälle, Episoden, Aufgaben und Wissensartikel. Vorlagen für Kontakte bietet außerdem ein Baustein der [Startseite](#2a-arbeitszentrale).
 
-- **Klick auf einen Button** füllt das Formular mit den hinterlegten Werten und dem passenden Dokumentationstyp vor.
-- **Alle Felder bleiben bearbeitbar** — die Vorlage liefert nur Defaults, keine Sperre.
-- **Bereits ausgefüllte Felder werden nicht überschrieben** — die Vorlage füllt nur leere Felder.
-- **Rollen-Filter:** Sie sehen nur Vorlagen, deren Dokumentationstyp Sie laut Ihrer Rolle einsehen dürfen. Assistenzen sehen daher keine Vorlagen für erhöhte/hohe Sensitivität.
+- **Klick auf eine Vorlage** öffnet das Formular mit dem passenden Dokumentationstyp und den hinterlegten Werten.
+- **Alle Felder bleiben bearbeitbar** — die Vorlage liefert nur Vorbelegungen, keine Sperre.
+- **Ihre Eingaben bleiben erhalten:** Haben Sie im Formular schon etwas eingegeben, öffnet eine weitere Vorlage einen neuen Tab; das bisherige Formular bleibt unverändert. Ohne JavaScript öffnen Vorlagen immer einen neuen Tab.
+- **Rollen-Filter:** Sie sehen nur Vorlagen, deren Dokumentationstyp Sie laut Ihrer Rolle einsehen dürfen. Assistenzen sehen daher keine Vorlagen für erhöhte/hohe Sensitivität. Vorlagen für Kontakte gibt es ab Assistenz, für Personen, Fälle, Episoden und Aufgaben ab Fachkraft, für Wissensartikel für Leitung und Anwendungsbetreuung.
 - **Selbstheilend:** Wurde nach Anlage einer Vorlage eine Auswahl-Option deaktiviert, wird der betroffene Wert beim Anwenden stillschweigend verworfen — Sie wählen dann einfach einen aktuell gültigen Wert.
 
-> **Hinweis:** Vorlagen werden von Administratoren im Django-Admin-Bereich angelegt und gepflegt. Wenn Sie feststellen, dass Sie dasselbe Dokumentationsmuster immer wieder tippen, bitten Sie die Administration, eine Schnell-Vorlage dafür zu hinterlegen.
+> **Hinweis:** Die Anwendungsbetreuung pflegt die Vorlagen unter **Verwaltung → Schnellvorlagen**. Wenn Sie feststellen, dass Sie dasselbe Dokumentationsmuster immer wieder tippen, bitten Sie sie, eine Schnell-Vorlage dafür zu hinterlegen.
 
 ### Dateianhänge
 
