@@ -15637,11 +15637,6 @@ msgstr "Dieser Filter wurde inzwischen geändert. Laden Sie den aktuellen Stand,
 msgid "Felder von „%(name)s“"
 msgstr "Felder von „%(name)s“"
 
-#: src/templates/components/_field_filter_chips.html:4
-#, python-format
-msgid "Filter entfernen: %(label)s"
-msgstr "Filter entfernen: %(label)s"
-
 #: src/templates/components/_list_bulk_checkbox.html:4
 #, python-format
 msgid "Eintrag auswählen: %(label)s"
@@ -16919,3 +16914,11 @@ msgstr "%(owner)s zur Datei %(name)s"
 #: src/templates/core/list_columns/edit.html:10
 msgid "Hier blenden Sie für Ihr Konto in dieser Einrichtung ein oder aus, wer die Einträge dieser Liste erstellt hat."
 msgstr "Hier blenden Sie für Ihr Konto in dieser Einrichtung ein oder aus, wer die Einträge dieser Liste erstellt hat."
+
+#: src/core/forms/events.py
+msgid "Dieser Zeitpunkt liegt außerhalb der Aufbewahrungsfrist; der Kontakt würde beim nächsten Löschlauf entfernt. Bitte das Datum prüfen."
+msgstr "Dieser Zeitpunkt liegt außerhalb der Aufbewahrungsfrist; der Kontakt würde beim nächsten Löschlauf entfernt. Bitte das Datum prüfen."
+
+#: src/core/forms/rectification.py
+msgid "Dieser Wert passt nicht zum Feld. Datum als JJJJ-MM-TT, Uhrzeit als HH:MM, Zahl ohne Komma und Ja/Nein als true oder false eingeben."
+msgstr "Dieser Wert passt nicht zum Feld. Datum als JJJJ-MM-TT, Uhrzeit als HH:MM, Zahl ohne Komma und Ja/Nein als true oder false eingeben."
