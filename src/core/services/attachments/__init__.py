@@ -17,7 +17,6 @@ neue Adresse fuer alle drei Owner.
 """
 
 from core.services.attachments.context import (
-    OWNER_DOWNLOAD_ROUTES,
     attachment_download_url,
     build_attachment_context,
     build_prior_versions,
@@ -30,7 +29,6 @@ from core.services.attachments.crud import (
     finalize_staged_files,
     lock_attachment_batch_before_audit,
     lock_attachment_rows_in_facility_order,
-    lock_batch_attachment_rows,
     preserve_file_markers,
     purge_attachment_chain,
     quota_backstop_audit_boundary,
@@ -40,7 +38,6 @@ from core.services.attachments.crud import (
 )
 
 __all__ = [
-    "OWNER_DOWNLOAD_ROUTES",
     "AttachmentPurgeBlockedError",
     "apply_attachment_changes",
     "attachment_download_url",
@@ -50,7 +47,6 @@ __all__ = [
     "finalize_staged_files",
     "lock_attachment_batch_before_audit",
     "lock_attachment_rows_in_facility_order",
-    "lock_batch_attachment_rows",
     "stage_uploads",
     "preserve_file_markers",
     "purge_attachment_chain",
