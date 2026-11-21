@@ -142,7 +142,8 @@ def test_standard_types_of_the_four_carriers_are_visible_with_an_encrypted_text_
         # The list is paginated (25 per page, inactive types included): narrow it to the active
         # type of this name instead of relying on its position on page 1.
         page.goto(f"{base_url}/config/document-types/?q={name}&is_active=true", wait_until="domcontentloaded")
-        link = page.get_by_role("link", name=name, exact=True)
+        # Refs #2946: the ID link opens the type and names it after the short ID.
+        link = page.get_by_role("link", name=re.compile(rf" · {re.escape(name)}$"))
         expect(link).to_have_count(1)
         link.click()
         page.wait_for_url(re.compile(r"/config/document-types/[0-9a-f-]+/$"))
