@@ -99,7 +99,7 @@ def _current_url_name(context) -> str:
 
 @register.simple_tag(takes_context=True)
 def context_help_url(context) -> str:
-    slug = help_slug_for(_current_url_name(context))
+    slug = help_slug_for(_current_url_name(context), _user(context))
     return reverse("core:help_page", kwargs={"slug": slug}) if slug else reverse("core:help_overview")
 
 

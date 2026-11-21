@@ -11463,6 +11463,15 @@ msgstr "The timeline shows documented contacts in chronological order."
 msgid "Die Arbeitszentrale bündelt die wichtigsten offenen Punkte für die Leitung."
 msgstr "The work center brings together the most important open items for management."
 
+msgid "Die Startseite bündelt die Arbeitsbausteine Ihrer Rolle auf einer Seite."
+msgstr "The home page brings together the work widgets of your role on one page."
+
+msgid "Über „Startseite anpassen“ blenden Sie Bausteine ein oder aus und ändern ihre Reihenfolge; die Auswahl gilt nur für Ihr Konto."
+msgstr "Use “Customize dashboard” to show or hide widgets and change their order; the selection applies to your account only."
+
+msgid "Die Bausteine sind Einstiege in die jeweilige Seite und zeigen nur, was Ihre Rolle dort sieht."
+msgstr "Each widget is an entry point to its page and shows only what your role sees there."
+
 msgid "Die Dateiübersicht führt Anhänge aus Kontakten, Personenakten und Fällen zusammen."
 msgstr "The file overview brings together attachments from contacts, person records, and cases."
 

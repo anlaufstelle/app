@@ -34,6 +34,18 @@ HELP_PAGES = {
     page.slug: page
     for page in (
         HelpPage(
+            slug="startseite",
+            nav_key="start",
+            intro=_("Die Startseite bündelt die Arbeitsbausteine Ihrer Rolle auf einer Seite."),
+            topics=(
+                _(
+                    "Über „Startseite anpassen“ blenden Sie Bausteine ein oder aus und ändern ihre Reihenfolge; "
+                    "die Auswahl gilt nur für Ihr Konto."
+                ),
+                _("Die Bausteine sind Einstiege in die jeweilige Seite und zeigen nur, was Ihre Rolle dort sieht."),
+            ),
+        ),
+        HelpPage(
             slug="arbeitszentrale",
             nav_key="dashboard",
             intro=_("Die Arbeitszentrale bündelt die wichtigsten offenen Punkte für die Leitung."),
@@ -304,8 +316,15 @@ HELP_PAGES = {
 }
 
 
-def help_slug_for(url_name: str) -> str | None:
-    return next((page.slug for page in HELP_PAGES.values() if url_name in nav.item(page.nav_key).family), None)
+def help_slug_for(url_name: str, user=None) -> str | None:
+    """Return the help page of the route *url_name*, preferring one *user* can see.
+
+    ``/start/`` belongs to the start page and to the lead work centre; the
+    navigation item visible to the role decides which text opens.
+    """
+    pages = [page for page in HELP_PAGES.values() if url_name in nav.item(page.nav_key).family]
+    visible = [page for page in pages if user is not None and nav.is_visible(nav.item(page.nav_key), user)]
+    return next((page.slug for page in (*visible, *pages)), None)
 
 
 class HelpPageView(LoginRequiredMixin, TemplateView):

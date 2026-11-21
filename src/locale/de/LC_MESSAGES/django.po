@@ -11551,6 +11551,15 @@ msgstr "Der Zeitstrom zeigt dokumentierte Kontakte in zeitlicher Reihenfolge."
 msgid "Die Arbeitszentrale bündelt die wichtigsten offenen Punkte für die Leitung."
 msgstr "Die Arbeitszentrale bündelt die wichtigsten offenen Punkte für die Leitung."
 
+msgid "Die Startseite bündelt die Arbeitsbausteine Ihrer Rolle auf einer Seite."
+msgstr "Die Startseite bündelt die Arbeitsbausteine Ihrer Rolle auf einer Seite."
+
+msgid "Über „Startseite anpassen“ blenden Sie Bausteine ein oder aus und ändern ihre Reihenfolge; die Auswahl gilt nur für Ihr Konto."
+msgstr "Über „Startseite anpassen“ blenden Sie Bausteine ein oder aus und ändern ihre Reihenfolge; die Auswahl gilt nur für Ihr Konto."
+
+msgid "Die Bausteine sind Einstiege in die jeweilige Seite und zeigen nur, was Ihre Rolle dort sieht."
+msgstr "Die Bausteine sind Einstiege in die jeweilige Seite und zeigen nur, was Ihre Rolle dort sieht."
+
 msgid "Die Dateiübersicht führt Anhänge aus Kontakten, Personenakten und Fällen zusammen."
 msgstr "Die Dateiübersicht führt Anhänge aus Kontakten, Personenakten und Fällen zusammen."
 
