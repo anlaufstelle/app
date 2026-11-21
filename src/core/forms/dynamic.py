@@ -44,7 +44,6 @@ from core.services.config import block_ordered_dtf_queryset
 # unangetastet bleibt — ``TEXT``/``TEXTAREA`` sind dort bislang nicht
 # re-exportiert (nur ``FILE``/``MULTI_SELECT``/``NUMBER``/``SELECT``).
 from core.services.system.field_types import TEXT, TEXTAREA
-from core.services.system.settings import get_default_document_type
 
 logger = logging.getLogger(__name__)
 
@@ -61,7 +60,7 @@ DYNAMIC_FIELD_PLAINTEXT_HINT = _(
 )
 
 
-def configure_entity_document_type(form, facility, entity_type, *, user=None, filter_choices_by_user=True):
+def configure_entity_document_type(form, facility, entity_type, *, user=None):
     """Scope type choices and apply the active-type default and requirement."""
     field = cast(forms.ModelChoiceField, form.fields["document_type"])
     field.empty_label = _("— Kein Typ —")
@@ -71,7 +70,7 @@ def configure_entity_document_type(form, facility, entity_type, *, user=None, fi
     active = []
     if facility is not None:
         types = DocumentType.objects.for_facility(facility).filter(entity_type=entity_type)
-        if user is not None and filter_choices_by_user:
+        if user is not None:
             from core.services.compliance import allowed_sensitivities_for_user
 
             types = types.filter(sensitivity__in=allowed_sensitivities_for_user(user))
@@ -82,10 +81,6 @@ def configure_entity_document_type(form, facility, entity_type, *, user=None, fi
     field.required = bool(active)
     if not assigned_pk and len(active) == 1:
         form.initial["document_type"] = active[0].pk
-    if not form.is_bound and len(active) > 1 and "document_type" not in form.initial:
-        default_type = get_default_document_type(facility, entity_type, user=user)
-        if default_type is not None:
-            form.initial["document_type"] = default_type.pk
     field_name = form.add_prefix("document_type")
     if form.is_bound and field_name not in form.data:
         default_pk = assigned_pk or (active[0].pk if len(active) == 1 else None)
@@ -106,6 +101,8 @@ def document_type_label(document_type: DocumentType) -> str:
     M2 P8 (Refs #1058): aus ``forms/clients.py`` hierher gezogen — die
     Beschriftung ist nicht personen-spezifisch und wird von jedem Formular mit
     editierbarem ``document_type`` gebraucht (Person P7, Fall P8).
+    ``forms/clients.py`` behaelt den Alt-Namen ``_document_type_label`` als
+    Import-Alias (Muster P3/P7: Umzug + Alias-Re-Export).
     """
     if document_type.is_active:
         return document_type.name

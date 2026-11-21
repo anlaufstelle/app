@@ -750,11 +750,11 @@ class TestClientCaseViewMirrorParity:
             "``build_dynamic_data_context``-Aufruf, und der ist identisch.",
         ),
         "EntityCreateView.get": (
-            4,
+            6,
             "Case creation accepts ``?client=`` and prefills the person through "
-            "``resolve_writable_client`` → ``client_id``/``client_pseudonym`` (Refs #1786): "
-            "three statements for the prefill plus the two extra context keys; person "
-            "creation has no prefill parameter.",
+            "``resolve_writable_client`` → ``client_id``/``client_pseudonym`` (Refs #1786); "
+            "person creation has no prefill parameter and does not assign ``facility`` "
+            "to a local variable.",
         ),
         "EntityCreateView.post": (
             5,

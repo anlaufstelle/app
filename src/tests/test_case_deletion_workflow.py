@@ -328,8 +328,8 @@ class TestRejectCaseDeletion:
     def test_reject_of_an_already_approved_request_is_refused(self, case_open, staff_user, lead_user, admin_user):
         """Kein Zurueckdrehen auf REJECTED, waehrend der Fall im Papierkorb liegt.
 
-        Der Fall-Pfad schreibt wie ``reject_client_deletion`` eine
-        ``DELETION_REJECTED``-Zeile ins append-only AuditLog —
+        Der Fall-Pfad schreibt anders als ``reject_client_deletion``
+        zusaetzlich eine ``DELETION_REJECTED``-Zeile ins append-only AuditLog —
         der widerspruechliche Zustand waere damit dauerhaft protokolliert statt
         transient.
         """

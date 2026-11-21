@@ -6,9 +6,8 @@
 <div class="max-w-3xl space-y-5" hx-history="false">
     {% back_link %}
     <h1 class="text-[22px] font-bold text-ink">{% trans "Ansicht anpassen" %}</h1>
-    {# Refs #2946: the page says whose columns are being edited. Refs #2997: lists without a column catalogue only switch "Erstellt von". #}
-    <p class="text-sm text-ink-soft" data-testid="columns-scope">{% if not entry_key %}{% trans "Hier blenden Sie für Ihr Konto in dieser Einrichtung ein oder aus, wer die Einträge dieser Liste erstellt hat." %}{% elif active_view %}{% trans "Sie bearbeiten die Spalten der geladenen Ansicht. Ihre Standardspalten für diese Liste bleiben unverändert. Dauerhaft wird die Änderung erst mit „Änderungen speichern“ in der Liste." %}{% else %}{% trans "Das sind Ihre Standardspalten für diese Liste. Sie gelten nur für Ihr Konto in dieser Einrichtung, solange keine gespeicherte Ansicht geladen ist. Verknüpfte Angaben zeigen den aktuellen Stand, auch neben älteren Kontakten." %}{% endif %}</p>
-    {% if entry_key %}<p class="text-sm text-ink-soft">{% trans "Die ID öffnet den Eintrag und bleibt in jeder Ansicht sichtbar." %}</p>{% endif %}
+    {# Refs #2946: the page says whose columns are being edited. #}
+    <p class="text-sm text-ink-soft" data-testid="columns-scope">{% if active_view %}{% trans "Sie bearbeiten die Spalten der geladenen Ansicht. Ihre Standardspalten für diese Liste bleiben unverändert. Dauerhaft wird die Änderung erst mit „Änderungen speichern“ in der Liste." %}{% else %}{% trans "Das sind Ihre Standardspalten für diese Liste. Sie gelten nur für Ihr Konto in dieser Einrichtung, solange keine gespeicherte Ansicht geladen ist. Verknüpfte Angaben zeigen den aktuellen Stand, auch neben älteren Kontakten." %}{% endif %}</p>
     <form method="post" class="space-y-5" novalidate>
         {% csrf_token %}
         {% include "core/_form_errors.html" %}

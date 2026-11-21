@@ -24,7 +24,6 @@ from django.utils import timezone
 
 from core.models import AuditLog, User
 from core.services.audit import audit_event
-from core.services.system import rls_bypass_for_read
 
 # Schwelle und Zeitfenster (Issue #612): 10 Fehlversuche in 15 Minuten
 # lösen die Sperre aus; sie wirkt, bis das Fenster leer ist — also 15 Min
@@ -84,9 +83,7 @@ def is_locked(user, ip_address=None) -> bool:
     if getattr(user, "is_super_admin", False):
         return False
 
-    # The login request has no facility context yet; without the read bypass
-    # RLS hides the account's failed logins from the runtime role (Refs #3029).
-    with transaction.atomic(), rls_bypass_for_read():
+    with transaction.atomic():
         # User-Zeile sperren — nachfolgende ``is_locked``-Aufrufe fuer
         # denselben User warten, bis diese Transaktion committet.
         User.objects.select_for_update().filter(pk=user.pk).first()

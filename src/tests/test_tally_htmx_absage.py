@@ -176,26 +176,6 @@ class TestTallyIncrementPlainNavigationRedirect:
         assert not Event.objects.filter(document_type=document_type).exists()
 
 
-@pytest.mark.django_db
-class TestTallyIncrementQueueReplayRefusal:
-    """Queue replay (``Accept: application/json``, no ``HX-Request``): a followed redirect would count as synced."""
-
-    def test_post_without_live_context_refuses_with_error_status(self, client, facility, staff_user):
-        document_type = _direct_type(facility)
-        client.force_login(staff_user)
-
-        with patch("django.utils.timezone.now", return_value=LOCAL_NIGHT_INSTANT):
-            response = post_tally(
-                client,
-                {"document_type": str(document_type.pk), "date": "2026-06-20"},
-                HTTP_ACCEPT="application/json",
-            )
-
-        assert response.status_code == 400
-        assert "Anonyme Kontakte im aktuellen Zeitfenster" in response.content.decode()
-        assert not Event.objects.filter(document_type=document_type).exists()
-
-
 def _number_tally_type(facility):
     from core.models import DocumentTypeField, FieldTemplate
 

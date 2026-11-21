@@ -154,12 +154,14 @@ def super_admin_dashboard_context(user) -> dict:
     cutoff = timezone.now() - timedelta(hours=24)
     recent_audit_events_count = AuditLog.objects.filter(timestamp__gte=cutoff).count()
 
-    critical_events = AuditLog.objects.filter(timestamp__gte=cutoff, action__in=SYSTEM_CRITICAL_ACTIONS)
+    critical_recent = AuditLog.objects.filter(
+        timestamp__gte=cutoff,
+        action__in=SYSTEM_CRITICAL_ACTIONS,
+    ).count()
 
     return {
         "facilities_count": Facility.objects.count(),
         "users_total": User.objects.filter(is_active=True).count(),
         "recent_audit_events_count": recent_audit_events_count,
-        "critical_recent": critical_events.count(),
-        "critical_audit_events": critical_events.order_by("-timestamp", "-pk")[:5],
+        "critical_recent": critical_recent,
     }

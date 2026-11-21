@@ -19,8 +19,6 @@ from core.forms.saved_list_filters import SavedListFilterForm
 from core.models import AuditLog
 from core.services.audit import log_audit_event
 from core.services.saved_list_filters import (
-    DASHBOARD_PIN_ACTIONS,
-    DASHBOARD_PINNABLE_KINDS,
     SavedFilterConflictError,
     decode_definition,
     list_url,
@@ -76,7 +74,6 @@ class SavedFilterView(AssistantOrAboveRequiredMixin, View):
         is_view = saved.is_view if saved else request.GET.get("definition_kind") == "view"
         context = {
             "list_kind": list_kind,
-            "dashboard_pinning": list_kind in DASHBOARD_PINNABLE_KINDS,
             "mode": self.mode,
             "saved": saved,
             "is_view": is_view,
@@ -178,17 +175,7 @@ class SavedFilterView(AssistantOrAboveRequiredMixin, View):
         allowed = {
             "create": ("create",),
             "edit": ("overwrite", "create"),
-            "detail": (
-                "rename",
-                "copy",
-                "delete",
-                "adjust",
-                "set_default",
-                "unset_default",
-                "set_pin",
-                "unset_pin",
-                *DASHBOARD_PIN_ACTIONS,
-            ),
+            "detail": ("rename", "copy", "delete", "adjust", "set_default", "unset_default"),
         }[self.mode]
         if operation not in allowed:
             raise Http404
@@ -212,7 +199,7 @@ class SavedFilterView(AssistantOrAboveRequiredMixin, View):
             )
         form = SavedListFilterForm(request.POST)
         context["form"] = form
-        if operation in ("delete", "set_default", "unset_default", "set_pin", "unset_pin", *DASHBOARD_PIN_ACTIONS):
+        if operation in ("delete", "set_default", "unset_default"):
             form.fields["name"].required = False
         status = 200
         if form.is_valid():
@@ -236,22 +223,12 @@ class SavedFilterView(AssistantOrAboveRequiredMixin, View):
                     target_id=str(result.pk or pk),
                     detail={"list": list_kind, "operation": operation},
                 )
-                if operation in DASHBOARD_PIN_ACTIONS:
-                    messages.success(
-                        request,
-                        _("Auf der Startseite angeheftet.")
-                        if result.is_dashboard_pinned
-                        else _("Von der Startseite gelöst."),
-                    )
-                    return redirect(request.get_full_path())
                 if operation in ("set_default", "unset_default"):
                     message = (
                         _("Standardansicht festgelegt.")
                         if operation == "set_default"
                         else _("Standardansicht entfernt.")
                     )
-                elif operation in ("set_pin", "unset_pin"):
-                    message = _("Filter angeheftet.") if operation == "set_pin" else _("Anheftung gelöst.")
                 elif context["is_view"]:
                     message = _("Ansicht gelöscht.") if operation == "delete" else _("Ansicht gespeichert.")
                 else:
@@ -264,7 +241,7 @@ class SavedFilterView(AssistantOrAboveRequiredMixin, View):
                     if request.GET.get("sort"):
                         state["sort"] = request.GET["sort"]
                     return redirect(list_url(list_kind, state))
-                if operation in ("rename", "copy", "set_default", "unset_default", "set_pin", "unset_pin"):
+                if operation in ("rename", "copy", "set_default", "unset_default"):
                     return redirect("core:saved_filter_detail", list_kind=list_kind, pk=result.pk)
                 state, _valid = restore_definition(
                     decode_definition(result), list_kind, request.current_facility, request.user

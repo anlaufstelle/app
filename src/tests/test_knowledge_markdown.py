@@ -4,7 +4,7 @@ from core.services.personal_notes import render_markdown
 
 def test_article_renders_section_links_and_unique_heading_anchors():
     html, toc = render_article_markdown(
-        "# Nächste *Schritte*\n\n[Anderer Artikel](/knowledge/b5adcbcc-1700-4502-ac9c-b4be43d3a577/)\n"
+        "# Nächste *Schritte*\n\n[Anderer Artikel](/wissen/b5adcbcc-1700-4502-ac9c-b4be43d3a577/)\n"
         "\n## Nächste Schritte\n\n## Nächste Schritte 2"
     )
 
@@ -14,7 +14,7 @@ def test_article_renders_section_links_and_unique_heading_anchors():
         ("abschnitt-nachste-schritte-2-2", "Nächste Schritte 2"),
     )
     assert '<h2 id="abschnitt-nachste-schritte">Nächste <em>Schritte</em></h2>' in html
-    assert 'href="/knowledge/b5adcbcc-1700-4502-ac9c-b4be43d3a577/"' in html
+    assert 'href="/wissen/b5adcbcc-1700-4502-ac9c-b4be43d3a577/"' in html
 
 
 def test_short_article_anchors_work_without_table_of_contents():
@@ -49,19 +49,3 @@ def test_article_tables_keep_alignment_and_have_distinct_scroll_regions():
     assert 'aria-label="Tabelle 2" tabindex="0"' in html
     assert "style=" not in html
     assert "<table" not in render_markdown(markdown)
-
-
-def test_table_cells_escape_html_and_keep_raw_html_disabled():
-    html, _ = render_article_markdown(
-        "| <script>alert(1)</script> | <img src=x onerror=alert(1)> |\n"
-        "| - | - |\n"
-        '| <b style="x">fett</b> | [x](javascript:alert(1)) |'
-    )
-
-    assert "<table" in html
-    assert "<script" not in html
-    assert "<img" not in html
-    assert "<b " not in html
-    assert 'style="' not in html
-    assert 'href="javascript:' not in html
-    assert "&lt;script&gt;alert(1)&lt;/script&gt;" in html

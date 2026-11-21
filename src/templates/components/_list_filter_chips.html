@@ -1,8 +1,8 @@
 {% load i18n %}
 {# Chip row of a list frame (#2946): only rendered while filters are active. #}
 {% if active_filters %}
-{% firstof filter_target field_filter_context.filter_target '#event-table' as filter_target %}
-{% firstof filter_spinner field_filter_context.spinner_id 'event-filters-spinner' as filter_spinner %}
+{% firstof field_filter_context.filter_target '#event-table' as filter_target %}
+{% firstof field_filter_context.spinner_id 'event-filters-spinner' as filter_spinner %}
 {% firstof saved_filter_ui.reset_url clear_filters_url field_filter_context.list_url as filter_reset_url %}
 <ul class="flex flex-wrap items-center min-w-0 gap-2 px-3 py-2 border-b border-subtle-soft no-print" aria-label="{% translate 'Aktive Filter' %}" data-list-chips>
     {% for chip in active_filters %}

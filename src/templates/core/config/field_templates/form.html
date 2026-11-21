@@ -12,34 +12,9 @@
     <p class="mb-4 text-sm text-ink-soft">{% blocktrans with name=copy_source.name %}Kopie von „{{ name }}“. Wählen Sie die Berichtszuordnung bei Bedarf neu. Erst „Anlegen“ speichert die neue Vorlage.{% endblocktrans %}</p>
     {% endif %}
 
-    <form method="post" class="space-y-4" novalidate x-data="fieldTemplateDependencies"
-          data-is-edit="{% if is_edit %}true{% else %}false{% endif %}"
-          data-encryption-file="{% trans 'Dateien werden immer verschlüsselt.' %}"
-          data-encryption-high="{% trans 'Felder mit Sensibilität Hoch müssen verschlüsselt sein.' %}"
-          data-search-encrypted="{% trans 'Verschlüsselte Werte werden nicht in der Freitextsuche berücksichtigt.' %}"
-          data-search-sensitive="{% trans 'Nur Werte mit wirksamer Sensibilität Normal werden durchsucht.' %}"
-          data-search-eligible="{% trans 'Wirkt nur bei Dokumentationstypen mit Sensibilität Normal.' %}"
-          data-filter-encrypted="{% trans 'Verschlüsselte Werte werden nicht als Feldfilter angeboten.' %}"
-          data-filter-type="{% trans 'Für diesen Feldtyp gibt es keinen Feldfilter.' %}"
-          data-filter-inactive="{% trans 'Feldfilter sind erst nach der Aktivierung verfügbar.' %}"
-          data-badge-hidden="{% trans 'Badges erscheinen in eingeblendeten Feldspalten.' %}"
-          data-hidden-discovery="{% trans 'Ausgeblendete Werte können weiterhin über die Suche oder Feldfilter auffindbar sein.' %}"
-          data-protected-field="{% trans 'Diese Einstellung gehört zu einem geschützten Kernfeld der Wissensdatenbank.' %}"
-          data-default-empty="{% trans 'Keine Vorgabe' %}"
-          data-default-invalid="{% trans 'Aktuelle Vorgabe ist nicht verfügbar' %}"
-          data-default-no-options="{% trans 'Legen Sie zuerst eine aktive Option an.' %}"
-          data-default-yes="{% trans 'Ja' %}"
-          data-default-no="{% trans 'Nein' %}"
-          data-default-multiple="{% trans 'Sie können mehrere Optionen auswählen.' %}"
-          data-report-incompatible="{% trans 'Der gewählte Berichtsschlüssel passt nicht zu diesem Feldtyp.' %}"
-          data-index-on="{% trans 'Im Suchindex' %}"
-          data-index-off="{% trans 'Nicht im Suchindex' %}">
+    <form method="post" class="space-y-4" novalidate>
         {% csrf_token %}
         {% include "core/_form_errors.html" %}
-        {{ form.field_type_rules|json_script:"field-template-type-rules" }}
-        {{ form.search_status_by_type|json_script:"field-template-search-scopes" }}
-        {{ form.report_key_required_types|json_script:"field-template-report-types" }}
-        {{ form.protected_field_names|json_script:"field-template-protected-fields" }}
 
         {% if is_edit %}
         {# E2 (Refs #1848): informative Registry-Auskunft VOR den Formularfeldern #}
@@ -67,36 +42,12 @@
                 <p class="mt-1 text-[12px] text-ink-muted">{% trans "Der Slug entsteht beim Anlegen aus dem Namen und ist danach unveränderbar." %}</p>
             </div>
             {% endif %}
-            <p data-template-type-warning role="status" hidden class="text-sm text-ink-soft">
-                {% trans "Beim Speichern werden Angaben entfernt, die für den gewählten Feldtyp nicht gelten." %}
-            </p>
             {% for field in form %}
-            <div data-template-field="{{ field.name }}"{% if field.errors %} data-template-invalid{% endif %}>
-                {% if field.name == "options_json" %}
-                    {% include "core/config/field_templates/partials/options_editor.html" %}
-                {% else %}
-                    {% include "components/_form_field.html" %}
-                {% endif %}
-                {% if field.name == "is_required" %}
-                    <p id="{{ field.id_for_label }}-dependency" data-template-reason="is_required" hidden class="mt-1 text-[12px] text-ink-muted">
-                        {% trans "Im regulären Erfassungsformular muss eine verpflichtende Ja/Nein-Checkbox angekreuzt werden." %}
-                    </p>
-                {% endif %}
-                {% if field.name == "is_encrypted" or field.name == "is_searchable" or field.name == "is_filterable" or field.name == "show_as_badge" or field.name == "default_value" or field.name == "report_key" %}
-                    <p id="{{ field.id_for_label }}-dependency" data-template-reason="{{ field.name }}" aria-live="polite" hidden class="mt-1 text-[12px] text-ink-soft"></p>
-                {% endif %}
-                {% if field.name == "is_encrypted" and is_edit and form.search_status_by_type %}
-                    <p data-template-protection-warning role="status" hidden class="mt-1 text-[12px] text-ink-soft">
-                        {% trans "Beim Speichern wird der Schutz für die zugeordneten Dokumentationstypen aktualisiert." %}
-                    </p>
-                {% endif %}
-                {% if field.name == "show_in_read_views" %}
-                    <p data-template-discovery role="status" hidden class="mt-1 text-[12px] text-ink-soft"></p>
-                {% endif %}
-                {% if field.name == "is_searchable" and form.search_status_by_type %}
-                    <ul data-template-index-status role="list" class="mt-2 space-y-1 text-[12px] text-ink-soft" hidden></ul>
-                {% endif %}
-            </div>
+            {% if field.name == "options_json" %}
+            {% include "core/config/field_templates/partials/options_editor.html" %}
+            {% else %}
+            {% include "components/_form_field.html" %}
+            {% endif %}
             {% endfor %}
         </div>
 

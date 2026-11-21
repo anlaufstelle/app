@@ -71,18 +71,18 @@ class TestFacilitySettingsHub:
         enter_sudo_mode(page, base_url)
 
         page.goto(f"{base_url}/verwaltung/", wait_until="domcontentloaded")
-        # #1871 ergaenzt den Zugaenge-Reiter zum bestehenden Settings-Hub,
-        # #2843 the quick templates tab for facility admins.
-        expect(page.locator('[data-testid^="subnav-tab-"]')).to_have_count(7)
-        expect(page.get_by_test_id("subnav-tab-user-access")).to_be_visible()
-        expect(page.get_by_test_id("subnav-tab-config-quick-templates")).to_be_visible()
+        # #1871 ergaenzt den Zugaenge-Reiter zum bestehenden Settings-Hub.
+        expect(page.locator('[data-testid^="subnav-tab-"]')).to_have_count(6)
         warning_links = page.locator('[data-testid="settings-warnings-list"] a[href="/verwaltung/einstellungen/"]')
         expect(warning_links).to_have_count(2)
 
         page.goto(f"{base_url}/verwaltung/einstellungen/", wait_until="domcontentloaded")
-        expect(page.locator("fieldset")).to_have_count(6)
-        defaults = page.get_by_role("group", name="Dokumentationstypen", exact=True)
-        expect(defaults.get_by_role("combobox")).to_have_count(5)
+        # #2136 ergaenzt die Sektion Quick-Exit/Sichtschutz (Gruppe
+        # "Mitschauen-Schutz" in core/forms/facility_settings.py) als fuenfte
+        # Gruppe; das Formular rendert ein fieldset je Gruppe. Weiterhin exakt
+        # gezaehlt: die Zahl haelt fest, dass keine Gruppe still verschwindet
+        # oder unbemerkt dazukommt.
+        expect(page.locator("fieldset")).to_have_count(5)
         expect(page.locator('input[name="facility_full_name"]')).to_be_visible()
         expect(page.locator('input[name="max_file_size_mb"]')).to_be_visible()
 
@@ -251,10 +251,7 @@ class TestConfigReachableNoConsoleErrors:
         page.goto(f"{base_url}{DOCTYPE_LIST}", wait_until="domcontentloaded")
         # Deterministisch den Seed-Typ „Kontakt" öffnen (Selector-Stability-Guard:
         # kein first-Klick — Seed-Drift/Wegwerf-Typen ändern die Reihenfolge).
-        row = page.get_by_test_id("doctype-row").filter(
-            has=page.get_by_test_id("doctype-name").filter(has_text=re.compile(r"^Kontakt$"))
-        )
-        row.get_by_test_id("doctype-detail-link").click()
+        page.locator('[data-testid="doctype-detail-link"]').filter(has_text="Kontakt").click()
         page.wait_for_url(_DETAIL_RE)
         page.wait_for_load_state("domcontentloaded")
         # Board-Init (defer-Skripte) kurz settlen lassen, damit ein etwaiger
@@ -323,44 +320,6 @@ class TestDocumentTypeCrud:
             expect(page.locator(f'[data-testid="doctype-row"]:has-text("{new_name}")')).to_have_count(0, timeout=10000)
         finally:
             _delete_doctype(page, base_url, pk)
-
-    def test_document_type_draft_dependencies_on_mobile(self, authenticated_page, base_url):
-        page = authenticated_page
-        page.set_viewport_size({"width": 390, "height": 844})
-        page.goto(f"{base_url}{DOCTYPE_LIST}new/", wait_until="domcontentloaded")
-        page.wait_for_function("!!document.querySelector('[data-document-type-form]')?._x_dataStack")
-        entity = page.locator("#id_entity_type")
-        retention = page.locator("#id_retention_days")
-        system = page.locator("#id_system_type")
-        stage = page.locator("#id_min_contact_stage")
-        tally = page.locator("#id_tally_enabled")
-        report = page.locator("#id_report_key")
-
-        entity.focus()
-        page.keyboard.press("Tab")
-        expect(page.locator("#id_name")).to_be_focused()
-        retention.fill("60")
-        tally.check()
-        for kind in ("client", "case", "episode", "workitem"):
-            entity.select_option(kind)
-            expect(page.locator("[data-event-settings]")).to_be_hidden()
-            expect(retention).to_be_disabled()
-        entity.select_option("event")
-        expect(retention).to_have_value("60")
-        expect(tally).to_be_checked()
-
-        system.select_option("crisis")
-        expect(report).to_have_value("crisis")
-        report.select_option("")
-        system.select_option("ban")
-        expect(report).to_have_value("")
-        expect(stage).to_have_attribute("aria-required", "true")
-        expect(tally).to_be_disabled()
-        system.select_option("")
-        expect(stage).to_have_value("")
-        expect(tally).to_be_checked()
-        expect(page.locator("[data-tally-roles]")).to_be_visible()
-        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
 
     def test_ban_system_type_prefills_and_requires_the_minimum_stage(self, authenticated_page, base_url):
         """A ban names a person: choosing the system type pre-fills "Nur Pseudonym"
@@ -506,8 +465,13 @@ class TestDocumentTypeCrud:
 class TestDocumentTypeEntityScopedFields:
     """Nur für Ereignisse wirksame Felder folgen dem Entitätstyp.
 
-    Ausgeblendete Ereignis-Eingaben bleiben im Entwurf und sind vom POST
-    ausgenommen. Die Sensibilität gilt für jeden dieser Entitätstypen.
+    Die drei Felder wirken ausschließlich an ``entity_type=event``-Typen. Das
+    Formular blendet sie deshalb aus, sobald „Person" oder „Fall" gewählt ist —
+    **rein visuell**: die Eingabefelder bleiben im DOM und aktiviert, ihre Werte
+    werden unverändert mitgepostet. Genau das ist der kritische Teil: fiele ein
+    ausgeblendetes Feld aus dem POST, landete es auf dem Modell-Default (bei
+    ``sensitivity`` wäre das ein stiller Absturz der Zugriffsschranke;
+    ``sensitivity`` wird deshalb nie ausgeblendet).
     """
 
     def test_scoped_fields_toggle_and_values_survive_saving(self, authenticated_page, base_url):
@@ -530,7 +494,7 @@ class TestDocumentTypeEntityScopedFields:
             page.select_option("select#id_sensitivity", value="elevated")
             page.fill("input#id_retention_days", "30")
 
-            # Auf „Person" umstellen: die Ereignis-Eingaben werden ausgeblendet.
+            # Auf „Person" umstellen: die drei Felder verschwinden …
             page.select_option("select#id_entity_type", value="client")
             expect(page.locator("select#id_system_type")).to_be_hidden(timeout=10000)
             expect(page.locator("select#id_min_contact_stage")).to_be_hidden()
@@ -569,8 +533,9 @@ class TestDocumentTypeEntityScopedFields:
             # Entitätstyp ist fest, die Felder bleiben ausgeblendet.
             page.goto(f"{base_url}{DOCTYPE_LIST}{pk}/edit/", wait_until="domcontentloaded")
             expect(page.locator("select#id_sensitivity")).to_have_value("elevated", timeout=10000)
-            expect(page.locator("input#id_retention_days")).to_have_count(0)
+            expect(page.locator("input#id_retention_days")).to_have_value("")
             expect(page.locator("select#id_entity_type")).to_be_disabled()
+            expect(page.locator("input#id_retention_days")).to_be_hidden()
             expect(page.locator("select#id_sensitivity")).to_be_visible()
 
             assert errors == [], f"Konsolen-Errors/CSP-Verstöße im Entitätstyp-Formular: {errors}"
@@ -664,7 +629,7 @@ class TestFieldTemplateCrud:
 
         try:
             page.goto(f"{base_url}{FIELDTEMPLATE_LIST}new/", wait_until="domcontentloaded")
-            expect(page.locator("textarea#id_options_json")).to_be_hidden()
+            expect(page.locator("textarea#id_options_json")).to_be_visible()
             expect(page.locator('[data-testid="options-editor"]')).to_be_hidden()
             assert "Progressive Enhancement fuer FieldTemplate.options_json" not in page.locator("body").inner_text()
 
@@ -679,7 +644,6 @@ class TestFieldTemplateCrud:
             row.locator("[data-option-slug]").fill("akutberatung")
             raw_options = page.locator("textarea#id_options_json").input_value()
             assert '"slug": "akutberatung"' in raw_options
-            page.locator("#field-template-default-control").select_option("akutberatung")
 
             page.locator(FORM_SUBMIT).click()
             page.wait_for_url(re.compile(r"/config/field-templates/$"))
@@ -691,7 +655,6 @@ class TestFieldTemplateCrud:
             expect(page.locator("[data-option-row]")).to_have_count(1)
             expect(page.locator("[data-option-label]")).to_have_value("Akutberatung")
             expect(page.locator("[data-option-slug]")).to_have_value("akutberatung")
-            expect(page.locator("#field-template-default-control")).to_have_value("akutberatung")
 
             page.locator('[data-testid="options-expert-toggle"]').click()
             expect(page.locator("textarea#id_options_json")).to_be_visible()
@@ -713,61 +676,6 @@ class TestFieldTemplateCrud:
                         _settle_after_delete(page)
                 except Exception:
                     pass
-
-    def test_field_template_dependencies_keep_draft_values(self, authenticated_page, base_url):
-        page = authenticated_page
-        page.set_viewport_size({"width": 390, "height": 844})
-        page.goto(f"{base_url}{FIELDTEMPLATE_LIST}new/")
-        field_type = page.locator("#id_field_type")
-        searchable = page.locator("#id_is_searchable")
-        filterable = page.locator("#id_is_filterable")
-        encrypted = page.locator("#id_is_encrypted")
-        for kind, supports_filter in (
-            ("text", False),
-            ("textarea", False),
-            ("number", True),
-            ("date", True),
-            ("time", False),
-            ("boolean", True),
-            ("select", True),
-            ("multi_select", True),
-            ("file", False),
-        ):
-            field_type.select_option(kind)
-            expect(page.locator("[data-template-field=min_value]")).to_be_visible(visible=kind == "number")
-            expect(page.get_by_test_id("options-editor")).to_be_visible(visible=kind in ("select", "multi_select"))
-            expect(page.locator("[data-template-field=default_value]")).to_be_visible(visible=kind != "file")
-            expect(searchable).to_be_enabled(enabled=kind != "file")
-            expect(filterable).to_be_enabled(enabled=supports_filter)
-            expect(encrypted).to_be_checked(checked=kind == "file")
-
-        field_type.select_option("number")
-        page.locator("#id_min_value").fill("0")
-        default = page.locator("#field-template-default-control")
-        default.fill("0")
-        field_type.select_option("file")
-        field_type.select_option("number")
-        expect(page.locator("#id_min_value")).to_have_value("0")
-        expect(default).to_have_value("0")
-
-        sensitivity = page.locator("#id_sensitivity")
-        sensitivity.select_option("elevated")
-        expect(searchable).to_be_disabled()
-        expect(filterable).to_be_enabled()
-        sensitivity.select_option("high")
-        expect(encrypted).to_be_checked()
-        expect(encrypted).to_be_disabled()
-        expect(filterable).to_be_disabled()
-        expect(page.locator("[data-template-reason=is_searchable]")).to_be_visible()
-        sensitivity.select_option("normal")
-        expect(encrypted).not_to_be_checked()
-        expect(searchable).to_be_checked()
-        page.locator("#id_is_active").uncheck()
-        expect(filterable).to_be_disabled()
-        expect(searchable).to_be_enabled()
-        page.locator("#id_is_active").check()
-        expect(filterable).to_be_checked()
-        assert page.locator("body").evaluate("(element) => element.scrollWidth") <= 390
 
     def test_seed_template_delete_is_blocked(self, authenticated_page, base_url):
         """Seed-Vorlage „Dauer" ist in mehreren Typen zugeordnet → Löschen blockiert.

@@ -241,39 +241,6 @@ it("applying a template discards an existing draft instead of restoring it", asy
     expect(await p.store.getDecrypted("drafts", key)).toBeNull();
 });
 
-// Refs #2843: a template chosen from a filled-in form opens in a further tab
-// (keep_draft). That tab must not discard, restore or take over the draft of
-// the tab it came from.
-it("a template opened in a further tab keeps the first tab's draft", async () => {
-    const first = await page(formHtml()); await start(first);
-    const firstField = first.w.document.querySelector("textarea");
-    firstField.value = "Typed in tab A";
-    firstField.dispatchEvent(new first.w.Event("input", { bubbles: true })); await tick(first);
-    await vi.waitFor(async () => expect((await first.store.getDecrypted("drafts", key))?.data.notes).toBe("Typed in tab A"));
-
-    const second = await page(formHtml("data-autosave-server-prefilled data-autosave-template-prefilled data-autosave-keep-draft") + '<a data-autosave-clear-link href="/events/new/?keep_draft=1">Remove template</a>', "?template=t1&keep_draft=1");
-    await start(second);
-    expect(second.w.document.querySelector("textarea").value).toBe("");
-    expect(second.w.document.getElementById("autosave-restored-banner")).toBeNull();
-    expect((await first.store.getDecrypted("drafts", key))?.data.notes).toBe("Typed in tab A");
-
-    const secondField = second.w.document.querySelector("textarea");
-    secondField.value = "Typed in the template tab";
-    secondField.dispatchEvent(new second.w.Event("input", { bubbles: true })); await tick(second);
-    second.w.document.querySelector("form").dispatchEvent(new second.w.Event("submit", { bubbles: true, cancelable: true }));
-    await new Promise(resolve => setTimeout(resolve, 30));
-    expect((await first.store.getDecrypted("drafts", key))?.data.notes).toBe("Typed in tab A");
-
-    second.w.document.querySelector("a").click();
-    await new Promise(resolve => setTimeout(resolve, 30));
-    expect((await first.store.getDecrypted("drafts", key))?.data.notes).toBe("Typed in tab A");
-
-    // The first tab keeps owning its draft.
-    firstField.value = "Typed in tab A, continued";
-    firstField.dispatchEvent(new first.w.Event("input", { bubbles: true })); await tick(first);
-    await vi.waitFor(async () => expect((await first.store.getDecrypted("drafts", key))?.data.notes).toBe("Typed in tab A, continued"));
-});
-
 const typedFieldsHtml = `<form data-autosave data-i18n-draft-restored="Draft restored"><select name="document_type"><option value="contact" selected>Contact</option><option value="crisis">Crisis</option></select><div id="dynamic-fields"><textarea name="notes"></textarea></div></form>`;
 // Stand-in for the htmx field reload: the select's change event replaces the
 // type-specific fields and reports the swap with its triggering event.

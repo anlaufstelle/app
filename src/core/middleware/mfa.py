@@ -22,7 +22,6 @@ from datetime import timedelta
 from urllib.parse import urlencode
 
 from django.shortcuts import redirect
-from django.urls import reverse
 from django.utils import timezone
 
 from core.constants import MFA_SETUP_GRACE_DAYS
@@ -70,26 +69,17 @@ class MFAEnforcementMiddleware:
 
     def __call__(self, request):
         user = getattr(request, "user", None)
-        if user is not None and user.is_authenticated:
-            if request.path.startswith("/password-change/"):
-                # Exempt for setup only: with a confirmed factor the password
-                # alone must not be enough to set a new one (Refs #3029).
-                # Read-only: this page must not start a grace period.
-                step = decide_mfa_step(read_mfa_state(user, request.session), now=timezone.now())
-                redirect_url = _REDIRECTS[step] if step is MFAStep.VERIFY else None
-            elif any(request.path.startswith(url) for url in EXEMPT_URLS):
-                redirect_url = None
-            else:
-                redirect_url = self._required_redirect(request, user)
+        if user is not None and user.is_authenticated and not any(request.path.startswith(url) for url in EXEMPT_URLS):
+            redirect_url = self._required_redirect(request, user)
             if redirect_url is not None:
                 target = request.get_full_path()
-                # ``next`` only for GET targets worth preserving. No separate
-                # ``/mfa/`` exception is needed (Refs #2237): ``EXEMPT_URLS``
-                # contains ``/mfa/``. Only the start page stays without
-                # ``next``: it is the default ``resolve_post_login_url`` uses
-                # after the second factor. A direct call of the timeline
-                # (``/``, also the PWA start URL) keeps ``next=/``.
-                if redirect_url == "/mfa/verify/" and request.method == "GET" and target != reverse("core:dashboard"):
+                # ``next`` nur fuer GET-Ziele, die es zu bewahren lohnt. Eine
+                # eigene ``/mfa/``-Ausnahme braucht es hier nicht (Refs #2237):
+                # ``EXEMPT_URLS`` enthaelt ``/mfa/``, dieser Zweig ist fuer
+                # solche Pfade nicht erreichbar. Das Wurzelziel bleibt ohne
+                # ``next`` — es ist ohnehin der Rollen-Default, den
+                # ``resolve_post_login_url`` nach dem zweiten Faktor setzt.
+                if redirect_url == "/mfa/verify/" and request.method == "GET" and target != "/":
                     redirect_url = f"{redirect_url}?{urlencode({'next': target})}"
                 return redirect(redirect_url)
         return self.get_response(request)

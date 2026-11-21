@@ -6,24 +6,22 @@ Detailseiten. Parameter:
 - url: Ziel des Rücklinks (Pflicht; ohne url rendert das Partial nichts).
 - label: sichtbarer Linktext, z. B. "Personen"/"Fälle"/"Zeitstrom"/"Aufgaben"
   (Pflicht).
-- suppress_referrer: verhindert gegenseitige Rücklinks auf Live-Seiten.
-- contextual: erlaubt dem Browser, zur passenden Stelle im Verlauf zurückzugehen.
 
 Einen zweiten Krümel gibt es bewusst NICHT (Regel R1, Refs #1802): „← Personen
 / A-4471" wiederholte den Objektnamen, der zwei Zeilen tiefer als H1 ohnehin
 steht, und behauptete eine Kette, wo genau ein Rückweg gemeint ist.
 
-Live-Seiten verwenden den Inclusion-Tag "back_link", der das Ziel und Label
-bestimmt. Offline-Hüllen binden dieses Partial direkt mit ihrem Standardziel ein.
+Regelfall ist der Inclusion-Tag "back_link" (core/templatetags/nav_tags.py),
+der Ziel und Label aus core.nav holt; ein direkter Include ist nur dort
+richtig, wo die Heimat ein Objekt ist.
 
-The back link is not "?next=" (rule R3): "next" answers "where to after
-submitting", the back link returns to the reading page the user came from
-(only pages in nav.BACKLINK_SOURCES) or else to the registered home. Hub and
-subnav pages (R5) get none; the registry returns None there.
+Der Rücklink ist KEIN "?next=" (Regel R3): "next" beantwortet "wohin nach dem
+Absenden", der Rücklink "wo bin ich zuhause". Hub-/Subnav-Seiten (R5) bekommen
+gar keinen — die Registry liefert dort None.
 {% endcomment %}
 {% if url %}
 <div class="flex items-center mb-5" data-page-back>
-    <a href="{{ url }}" class="flex items-center gap-1 min-h-[44px] -ml-1 pl-1 text-[13px] text-ink-muted hover:text-ink" data-testid="back-link"{% if suppress_referrer %} rel="noreferrer"{% endif %}{% if contextual %} data-contextual-back{% endif %}>
+    <a href="{{ url }}" class="flex items-center gap-1 min-h-[44px] -ml-1 pl-1 text-[13px] text-ink-muted hover:text-ink" data-testid="back-link">
         <svg aria-hidden="true" class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/></svg>
         <span class="truncate max-w-[60vw]" title="{{ label }}">{{ label }}</span>
     </a>

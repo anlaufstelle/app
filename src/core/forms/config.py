@@ -10,35 +10,22 @@ UI-Validierung (Widget-CSS, freundliche Unique-Fehler, Immutabilitäten).
 from __future__ import annotations
 
 import json
-from copy import copy
 from typing import TYPE_CHECKING, Any, cast
 
 from django import forms
 from django.core.exceptions import ValidationError
-from django.db.models import Q
 from django.urls import reverse
-from django.utils.functional import cached_property
-from django.utils.text import format_lazy, normalize_newlines
+from django.utils.text import format_lazy
 from django.utils.translation import gettext_lazy as _
 
 from core.forms.mixins import TailwindFormMixin
-from core.forms.widgets import INPUT_CSS
-from core.models import (
-    DocumentType,
-    DocumentTypeField,
-    FieldCondition,
-    FieldGroup,
-    FieldTemplate,
-    QuickTemplate,
-    Settings,
-)
+from core.models import DocumentType, DocumentTypeField, FieldCondition, FieldGroup, FieldTemplate
 from core.models.document_type import BAN_STAGE_REQUIRED_MESSAGE
 from core.models.report_key import EXCLUDED
 from core.models.slug import _RESERVED_SLUGS, _SLUG_RE, slug_base
 from core.reporting.registry import (
     backends_for_report_key,
     diagnose_type_bindings,
-    get_field_key_required_types,
     get_field_key_vocabulary,
     get_report_key_vocabulary,
 )
@@ -49,7 +36,6 @@ from core.services.conditions import (
     VALUELESS_OPERATORS,
     parse_condition_value,
 )
-from core.services.system.field_types import FIELD_TYPE_REGISTRY
 
 if TYPE_CHECKING:
     from collections.abc import Iterable
@@ -209,13 +195,49 @@ class ReportKeyFormMixin:
         return self.cleaned_data.get("report_key") or None
 
 
-ARTICLE_TYPE_FIXED_HINT = _("Artikeltypen sind immer aktiv und für alle Rollen sichtbar.")
-
-
 class DocumentTypeForm(ReportKeyFormMixin, TailwindFormMixin, forms.ModelForm):
-    """Validate the settings that apply to this document type and keep stored locks."""
+    """Anlegen/Bearbeiten eines Dokumentationstyps.
 
-    #: Shared with the form layout. These settings affect events only.
+    * ``facility`` kommt aus dem Request-Scope (kein Formularfeld) und wird für
+      neue Objekte auf die Instanz gesetzt, damit ``form.save()`` im Service den
+      richtigen Mandanten persistiert.
+    * ``system_type`` ist nur beim Anlegen editierbar; bei Bearbeitung wird das
+      Feld ``disabled`` (Wert stammt aus der Instanz) — spiegelt die
+      Model-Immutabilität (``DocumentType.save``) und die Admin-Parität
+      (``DocumentTypeAdmin.get_readonly_fields``).
+    * ``entity_type`` (M2, Refs #1058): dasselbe Muster wie ``system_type`` —
+      nur beim Anlegen wählbar, bei Bearbeitung ``disabled`` (spiegelt die
+      Model-Immutabilität in ``DocumentType.save()`` und die Admin-Parität
+      ``DocumentTypeAdmin.get_readonly_fields``). Anders als ``system_type``
+      ist das Modellfeld selbst NICHT ``blank=True`` — ein ``required``-
+      Formfeld würde jeden POST ohne ``entity_type`` (Bestand: die meisten
+      Formulare/Tests setzen das Feld nicht explizit) als Fehler ablehnen.
+      Das Feld ist daher bewusst ``required=False``; ``clean_entity_type``
+      füllt eine leere Auswahl auf den Bestandswert ``EntityType.EVENT`` auf
+      (identisch zum bisherigen, impliziten Modell-Default) statt eine
+      „Pflichtfeld"-Fehlermeldung zu zeigen.
+    * Die zusammengesetzte Unique-Regel ``(facility, name)`` wird als
+      freundlicher Formfehler gemeldet statt als ``IntegrityError`` (facility ist
+      kein Formfeld, daher greift Djangos ModelForm-Unique-Check hier nicht).
+    * ``EVENT_ONLY_FIELDS`` (Refs #1757, Option C aus #1731) ist die EINE
+      Wahrheitsquelle dafür, welche Felder ausschließlich an
+      ``entity_type=event``-Typen wirken: das Formular hängt daran die
+      Hinweistexte, das Template gibt sie als ``data``-Attribut an die
+      Alpine-Komponente weiter. Weder Template noch JavaScript führen einen
+      zweiten Katalog.
+    """
+
+    #: Felder, die nur an ``entity_type=event``-Typen etwas bewirken.
+    #: ``min_contact_stage`` greift ausschließlich in der Ereignis-Anlage
+    #: (``services/events/crud.py``), ``retention_days`` löscht ausschließlich
+    #: ``Event`` (``retention/enforcement.py``), und ``system_type`` ist laut
+    #: Paketschema nur bei ``entity_type=event`` zulässig (``clean()``).
+    #: Rein visuell — an der serverseitigen Validierung/Semantik ändert das
+    #: Ausblenden nichts, die Werte werden unverändert mitgepostet.
+    #: ``report_key`` (E3, Refs #1849) gehört ebenfalls hierher: alle
+    #: Berichts-Backends zählen ``Event``-Zeilen, an einem Personen-/Fall-Typ ist
+    #: die Berichtsfrage gegenstandslos. ``tally_enabled`` steuert eine
+    #: Ereignis-Schnellerfassung und ist damit ebenso event-only.
     EVENT_ONLY_FIELDS = (
         "system_type",
         "report_key",
@@ -245,24 +267,31 @@ class DocumentTypeForm(ReportKeyFormMixin, TailwindFormMixin, forms.ModelForm):
 
     class Meta:
         model = DocumentType
+        # Refs #1731: ``entity_type`` steht bewusst direkt hinter ``name``. Das
+        # Template rendert die Felder einzeln in genau dieser Reihenfolge
+        # (Refs #1757), diese Liste IST also die Anzeigereihenfolge — und der
+        # Entitätstyp ist die folgenreichste, nach dem Anlegen unveränderbare
+        # Entscheidung: er bestimmt, ob
+        # ``system_type``/``min_contact_stage``/``retention_days`` überhaupt
+        # wirken. Er darf nicht hinter den Feldern stehen, die er regiert.
         fields = [
-            "entity_type",
             "name",
-            "is_active",
+            "entity_type",
             "sensitivity",
             "system_type",
-            "min_contact_stage",
-            "tally_enabled",
             "report_key",
+            "min_contact_stage",
             "retention_days",
             "description",
-            "sort_order",
             "icon",
             "color",
+            "sort_order",
+            "is_active",
+            "tally_enabled",
         ]
         widgets = {
             "retention_days": forms.NumberInput(attrs={"min": 1}),
-            "description": forms.Textarea(attrs={"rows": 3, "class": f"{INPUT_CSS} resize-none"}),
+            "description": forms.Textarea(attrs={"rows": 3}),
             "sort_order": forms.NumberInput(),
         }
 
@@ -280,6 +309,12 @@ class DocumentTypeForm(ReportKeyFormMixin, TailwindFormMixin, forms.ModelForm):
             "Die Typ-Höchstfrist beginnt am Ereignisdatum. Leer lässt die Stufenfrist gelten."
         )
         self.fields["entity_type"].required = False
+        if self.instance._state.adding:
+            self.fields["entity_type"].choices = [  # type: ignore[attr-defined]
+                (value, label)
+                for value, label in self.fields["entity_type"].choices  # type: ignore[attr-defined]
+                if value != DocumentType.EntityType.KNOWLEDGE
+            ]
         # Kompatibel mit bestehenden Ohne-JS-/API-Posts, die das neue Feld aus
         # #1886 noch nicht senden: Anlage nutzt den Modell-Default, Bearbeitung
         # behaelt die vorhandene Position statt sie still auf 0 zu setzen.
@@ -308,23 +343,10 @@ class DocumentTypeForm(ReportKeyFormMixin, TailwindFormMixin, forms.ModelForm):
         if not self.instance._state.adding:
             self.fields["system_type"].disabled = True
             self.fields["entity_type"].disabled = True
-            if self.instance.entity_type == DocumentType.EntityType.KNOWLEDGE:
-                # Every role reads articles, so the database pins article types to
-                # normal and active (Refs #2994); the form shows the fixed values.
-                for name in ("sensitivity", "is_active"):
-                    self.fields[name].disabled = True
-                    self.fields[name].help_text = ARTICLE_TYPE_FIXED_HINT
         # ``report_key`` folgt bewusst NICHT dem Pauschalblock darüber: gesperrt
         # wird nur ein bereits gesetzter Wert (Entscheid E-K, Konzept #1847
         # §2.1). Das Vokabular ist das der **Typ**-Ebene.
         self._setup_report_key(get_report_key_vocabulary())
-        label_blank_choice(self.fields["report_key"], _("— Noch nicht zugeordnet —"))
-        if not self.instance._state.adding:
-            if self.instance.entity_type != DocumentType.EntityType.EVENT:
-                for name in self.EVENT_ONLY_FIELDS:
-                    self.fields[name].disabled = True
-            elif self.instance.system_type == DocumentType.SystemType.BAN:
-                self.fields["tally_enabled"].disabled = True
         self._append_help_text(
             "report_key",
             _(
@@ -341,10 +363,25 @@ class DocumentTypeForm(ReportKeyFormMixin, TailwindFormMixin, forms.ModelForm):
             _("Kleinere Zahlen erscheinen in Auswahllisten und Übersichten weiter oben."),
         )
 
+        # Final-Review H (Refs #1058): beide Felder werden ausschliesslich im
+        # Ereignis-Pfad ausgewertet (``enforce_document_type_retention`` zaehlt
+        # ``Event``; ``min_contact_stage`` greift nur in der Ereignis-Anlage).
+        # An Personen-/Fall-Typen sind sie wirkungslos. Der Hinweis bleibt auch
+        # nach #1757 stehen: das Ausblenden ist reines JavaScript-Komfort, ohne
+        # Alpine (und in jedem serverseitigen Re-Render) stehen die Felder da.
         entity_hint = _("Wirkt nur bei Dokumentationstypen für Ereignisse.")
         for field_name in self.EVENT_ONLY_FIELDS:
-            if field_name != "system_type":
-                self._append_help_text(field_name, entity_hint)
+            # ``system_type`` traegt gleich unten einen eigenen, schaerferen
+            # Hinweis (dort ist ein gesetzter Wert ein harter Formfehler, keine
+            # blosse Wirkungslosigkeit).
+            if field_name == "system_type":
+                continue
+            self._append_help_text(field_name, entity_hint)
+        # Refs #1731: ``system_type`` ist der schaerfere Fall — das Select
+        # bietet alle Werte an, ``clean()`` weist jeden gesetzten Wert bei
+        # ``entity_type != event`` als Formfehler ab. Ohne diesen Hinweis
+        # erfaehrt man die Regel erst beim Absenden. Wortlaut deckungsgleich
+        # mit der Fehlermeldung in ``clean()``.
         self._append_help_text(
             "system_type",
             _("Nur für Dokumentationstypen mit Entitätstyp „Ereignis“ zulässig."),
@@ -395,84 +432,21 @@ class DocumentTypeForm(ReportKeyFormMixin, TailwindFormMixin, forms.ModelForm):
         return " ".join(f"{system_type}:{report_key}" for system_type, report_key in self.REPORT_KEY_DEFAULTS.items())
 
     @property
-    def high_sensitivity_value(self) -> str:
-        return str(DocumentType.Sensitivity.HIGH)
-
-    @cached_property
-    def _assigned_field_templates(self) -> list[FieldTemplate]:
-        if self.instance._state.adding:
-            return []
-        return [assignment.field_template for assignment in self.instance.fields.select_related("field_template")]
-
-    @property
-    def high_inheriting_templates(self) -> list[str]:
-        return [field.name for field in self._assigned_field_templates if field.sensitivity == ""]
-
-    @cached_property
-    def used_as_default(self) -> bool:
-        return (
-            not self.instance._state.adding
-            and self.instance.entity_type == DocumentType.EntityType.EVENT
-            and Settings.objects.for_facility(self.instance.facility_id)
-            .filter(default_document_type_id=self.instance.pk)
-            .exists()
-        )
-
-    @cached_property
-    def active_quick_template_count(self) -> int:
-        if self.instance._state.adding:
-            return 0
-        return (
-            QuickTemplate.objects.for_facility(self.instance.facility_id)
-            .filter(document_type=self.instance, is_active=True)
-            .count()
-        )
-
-    @cached_property
-    def tally_feedback_json(self) -> str:
-        from core.services.events.tally import tally_configuration_preview
-
-        if not self.instance._state.adding and self.instance.entity_type != DocumentType.EntityType.EVENT:
-            return "{}"
-        return json.dumps(tally_configuration_preview(self.instance), ensure_ascii=False)
-
-    @cached_property
-    def _report_key_bindings(self) -> dict[str, list[str]]:
-        return {
-            key: [str(backend.name) for backend in backends_for_report_key(key)] for key in get_report_key_vocabulary()
-        }
-
-    @cached_property
-    def _report_key_warnings(self) -> dict[str, list[str]]:
-        if not self.instance._state.adding and self.instance.entity_type != DocumentType.EntityType.EVENT:
-            return {}
-        draft = copy(self.instance)
-        draft.entity_type = DocumentType.EntityType.EVENT
-        draft.is_active = True
-        keys = (
-            [draft.report_key] if self.fields["report_key"].disabled and draft.report_key else self._report_key_bindings
-        )
-        warnings = {}
-        for key in keys:
-            draft.report_key = key
-            warnings[key] = diagnose_type_bindings(draft, self.facility)
-        return warnings
-
-    @property
     def report_key_bindings_json(self) -> str:
-        return json.dumps(self._report_key_bindings, ensure_ascii=False, separators=(",", ":"))
+        """Show candidate report names before creation."""
+        bindings = {}
+        for key in get_report_key_vocabulary():
+            bindings[key] = [str(backend.name) for backend in backends_for_report_key(key)]
+        return json.dumps(bindings, ensure_ascii=False, separators=(",", ":"))
 
     @property
     def report_key_warnings_json(self) -> str:
-        return json.dumps(self._report_key_warnings, ensure_ascii=False, separators=(",", ":"))
-
-    @property
-    def report_key_candidate_names(self) -> list[str]:
-        return self._report_key_bindings.get(self["report_key"].value(), [])
-
-    @property
-    def report_key_candidate_warnings(self) -> list[str]:
-        return self._report_key_warnings.get(self["report_key"].value(), [])
+        """Keep missing mappings separate from candidate report names."""
+        warnings = {
+            key: diagnose_type_bindings(DocumentType(facility=self.facility, report_key=key), self.facility)
+            for key in get_report_key_vocabulary()
+        }
+        return json.dumps(warnings, ensure_ascii=False, separators=(",", ":"))
 
     @property
     def report_key_excluded_value(self) -> str:
@@ -535,40 +509,49 @@ class DocumentTypeForm(ReportKeyFormMixin, TailwindFormMixin, forms.ModelForm):
         # ``ModelForm.clean`` ist als ``dict | None`` typisiert (leere Form ⇒
         # None); ``or {}`` hält den strikten forms-mypy-Scope grün.
         cleaned = super().clean() or {}
-        entity_type = cleaned.get("entity_type")
-        system_type = cleaned.get("system_type")
-        creating = self.instance._state.adding
-        if creating and entity_type and entity_type != DocumentType.EntityType.EVENT:
-            if system_type:
+        # Final-Review E (Refs #1058): ``system_type`` ist laut Paketschema nur
+        # bei ``entity_type=event`` zulässig — und beide Felder sind nach dem
+        # Anlegen unveränderlich. Ohne diese Prüfung entstünde über die
+        # Config-UI ein dauerhaft nicht paketfähiger, nicht reparierbarer Typ.
+        # Bewusst nur beim Anlegen: bei der Bearbeitung sind beide Felder
+        # ``disabled`` (Werte kommen aus der Instanz), ein Bestandsobjekt mit
+        # dieser Kombination bliebe sonst unbearbeitbar.
+        if self.instance._state.adding:
+            system_type = cleaned.get("system_type")
+            entity_type = cleaned.get("entity_type")
+            if system_type and entity_type and entity_type != DocumentType.EntityType.EVENT:
                 self.add_error(
                     "system_type",
                     _("Ein Systemtyp ist nur für Dokumentationstypen mit Entitätstyp „Ereignis“ zulässig."),
                 )
-            cleaned["min_contact_stage"] = None
+        # A ban names a person: the stage is mandatory, on create and on edit.
+        # ``system_type`` is disabled on edit, so its cleaned value is the stored one.
+        if (
+            cleaned.get("system_type") in self.MIN_CONTACT_STAGE_REQUIRED_DEFAULTS
+            and not cleaned.get("min_contact_stage")
+            and "min_contact_stage" not in self.errors
+        ):
+            self.add_error("min_contact_stage", BAN_STAGE_REQUIRED_MESSAGE)
+        # #1776 Punkt 5 (Bereinigen, ADR-039 Event-only-Doktrin): ``retention_days``
+        # wirkt ausschliesslich an Ereignis-Typen (``enforce_document_type_retention``
+        # zaehlt nur ``Event``). Ein an einem Personen-/Fall-Typ gesetzter Wert blieb
+        # bisher dauerhaft gespeichert und war ueber die UI nicht mehr korrigierbar
+        # (``entity_type`` ist nach dem Anlegen unveraenderbar) — toter, irrefuehrender
+        # Datenbestand. NULLen statt Formfehler: das UI blendet das Feld fuer diesen
+        # Entitaetstyp bereits aus (Refs #1757), ein Fehler waere fuer die Nutzerin
+        # unsichtbar. Bestandswerte raeumt Migration 0132 auf.
+        entity_type = cleaned.get("entity_type")
+        if entity_type and entity_type != DocumentType.EntityType.EVENT:
             cleaned["retention_days"] = None
+            # Die Strichliste legt ausschliesslich Events an. Das Feld wird im
+            # UI fuer Personen-/Fall-Typen ausgeblendet; manipulierte Posts und
+            # wirkungslose Legacy-Werte werden deshalb wie retention_days in
+            # den kanonischen, deaktivierten Zustand ueberfuehrt.
             cleaned["tally_enabled"] = False
-            cleaned["report_key"] = None
-        elif not creating and entity_type != DocumentType.EntityType.EVENT:
-            # Keep original representations, including an old empty report key.
-            for field_name in self.EVENT_ONLY_FIELDS:
-                if field_name in cleaned:
-                    cleaned[field_name] = getattr(self.instance, field_name)
 
-        if entity_type == DocumentType.EntityType.KNOWLEDGE:
-            if cleaned.get("sensitivity") != DocumentType.Sensitivity.NORMAL:
-                self.add_error("sensitivity", _("Artikel verwenden die Sensibilitätsstufe Normal."))
-            if not cleaned.get("is_active"):
-                self.add_error("is_active", _("Artikeltypen müssen aktiv sein."))
-            cleaned["report_key"] = EXCLUDED
-
-        if entity_type == DocumentType.EntityType.EVENT and system_type in self.MIN_CONTACT_STAGE_REQUIRED_DEFAULTS:
-            if not cleaned.get("min_contact_stage") and "min_contact_stage" not in self.errors:
-                self.add_error("min_contact_stage", BAN_STAGE_REQUIRED_MESSAGE)
-            if creating:
-                cleaned["tally_enabled"] = False
-
-        if cleaned.get("sensitivity") == DocumentType.Sensitivity.HIGH and not creating:
-            for field in self._assigned_field_templates:
+        if cleaned.get("sensitivity") == DocumentType.Sensitivity.HIGH and not self.instance._state.adding:
+            for assignment in self.instance.fields.select_related("field_template"):
+                field = assignment.field_template
                 try:
                     validate_explicit_high_field(DocumentType.Sensitivity.HIGH, field.sensitivity, field.name)
                 except ValidationError as error:
@@ -597,8 +580,9 @@ class FieldTemplateForm(ReportKeyFormMixin, TailwindFormMixin, forms.ModelForm):
     * ``slug`` ist **kein** Formularfeld: beim Anlegen erzeugt das Model ihn
       automatisch, danach ist er unveränderbar (``FieldTemplate.save``); die
       Update-Ansicht zeigt ihn read-only an.
-    * Vor der Modellvalidierung setzt das Formular erzwungene Schutzoptionen.
-      Das Modell prüft Standardwerte, Zahlenbereiche und den Slug.
+    * Die inhaltlichen Regeln (HIGH-Sensibilität ⇒ verschlüsselt,
+      ``default_value``-Registry-Validierung, Slug-Zeichensatz) liegen im Model
+      (``FieldTemplate.clean``) und laufen über den ModelForm-``_post_clean``.
     * ``report_key`` (E3, Refs #1849) steht an der Stelle des entfernten
       ``statistics_category`` — dieselbe Position im Formular, aber mit
       Wirkung: der Schlüssel entscheidet, welche Feldvorlage die Minutensummen,
@@ -611,21 +595,20 @@ class FieldTemplateForm(ReportKeyFormMixin, TailwindFormMixin, forms.ModelForm):
         fields = [
             "name",
             "field_type",
-            "options_json",
             "min_value",
             "max_value",
-            "stopwatch_enabled",
-            "default_value",
             "is_required",
-            "help_text",
-            "is_active",
-            "sensitivity",
             "is_encrypted",
             "show_in_read_views",
             "show_as_badge",
             "is_searchable",
             "is_filterable",
+            "sensitivity",
+            "options_json",
+            "default_value",
             "report_key",
+            "help_text",
+            "is_active",
         ]
         help_texts = {
             "options_json": _(
@@ -635,8 +618,12 @@ class FieldTemplateForm(ReportKeyFormMixin, TailwindFormMixin, forms.ModelForm):
             ),
         }
         widgets = {
-            "options_json": forms.Textarea(attrs={"rows": 3, "class": f"{INPUT_CSS} resize-none"}),
-            "default_value": forms.Textarea(attrs={"rows": 2, "class": f"{INPUT_CSS} resize-none"}),
+            "options_json": forms.Textarea(attrs={"rows": 3}),
+            # ``default_value`` ist am Modell ein ``TextField`` — der
+            # Django-Default waere eine Textarea. Der Default-Wert ist aber
+            # einzeilig (Refs #907: Zahl, Datum, Option-Slug), deshalb bleibt
+            # der Eintrag hier trotz fehlender Zusatz-Attribute stehen.
+            "default_value": forms.TextInput(),
         }
 
     def __init__(self, *args, facility=None, used_option_slugs=None, **kwargs):
@@ -653,79 +640,12 @@ class FieldTemplateForm(ReportKeyFormMixin, TailwindFormMixin, forms.ModelForm):
         self._original_options = list(self.instance.options_json or [])
         self.option_editor_errors: dict[str, str] = {}
         self._setup_report_key(get_field_key_vocabulary())
-        for field_name in self.protected_field_names:
-            self.fields[field_name].disabled = True
-        if not self.is_bound:
-            self._normalize_capabilities(self.initial)
         # Refs #2381: ``sensitivity`` ist am Modell ``blank=True`` — Django
         # erzeugt daraus ein ``TypedChoiceField`` mit einer Leer-Option, deren
         # Text ohne eigene Angabe auf Djangos unuebersetzten Blank-Choice-Text
         # ("- Select an option -") faellt. Leer heisst hier "erbt vom
         # Dokumentationstyp" (Modell-Hilfetext) — der Platzhalter sagt das.
         label_blank_choice(self.fields["sensitivity"], _("— Vom Dokumentationstyp erben —"))
-
-    @property
-    def field_type_rules(self):
-        return {
-            field_type: {
-                "allows_default": spec.allows_default,
-                "filterable": spec.filter_kind is not None,
-                "has_options": field_type in (FieldTemplate.FieldType.SELECT, FieldTemplate.FieldType.MULTI_SELECT),
-                "has_range": field_type == FieldTemplate.FieldType.NUMBER,
-                "forces_encryption": field_type == FieldTemplate.FieldType.FILE,
-            }
-            for field_type, spec in FIELD_TYPE_REGISTRY.items()
-        }
-
-    @cached_property
-    def report_key_required_types(self):
-        return get_field_key_required_types()
-
-    @cached_property
-    def protected_field_names(self):
-        from core.services.knowledge_schema import FIELD_TYPES, PROTECTED_FIELDS
-
-        if (
-            self.instance.slug in FIELD_TYPES
-            and not self.instance._state.adding
-            and self.instance.document_type_fields.filter(
-                document_type__facility_id=self.instance.facility_id,
-                document_type__entity_type=DocumentType.EntityType.KNOWLEDGE,
-            ).exists()
-        ):
-            return sorted(PROTECTED_FIELDS)
-        return []
-
-    @cached_property
-    def search_status_by_type(self):
-        if self.instance._state.adding:
-            return []
-        assignments = self.instance.document_type_fields.filter(document_type__facility_id=self.instance.facility_id)
-        return [
-            {
-                "name": assignment.document_type.name,
-                "level": assignment.document_type.get_sensitivity_display(),
-                "can_index": assignment.document_type.sensitivity == DocumentType.Sensitivity.NORMAL
-                and assignment.document_type.entity_type
-                in (DocumentType.EntityType.CLIENT, DocumentType.EntityType.CASE, DocumentType.EntityType.EVENT),
-            }
-            for assignment in assignments.select_related("document_type").order_by("document_type__name")
-        ]
-
-    def _normalize_capabilities(self, values):
-        spec = FIELD_TYPE_REGISTRY.get(values.get("field_type"))
-        sensitivity = values.get("sensitivity")
-        if spec is None or sensitivity is None or self.protected_field_names:
-            return
-        if spec.code == FieldTemplate.FieldType.FILE or sensitivity == DocumentType.Sensitivity.HIGH:
-            values["is_encrypted"] = True
-        if values.get("is_encrypted") or sensitivity in (
-            DocumentType.Sensitivity.ELEVATED,
-            DocumentType.Sensitivity.HIGH,
-        ):
-            values["is_searchable"] = False
-        if values.get("is_encrypted") or spec.filter_kind is None:
-            values["is_filterable"] = False
 
     @property
     def options_editor_rows(self):
@@ -772,23 +692,8 @@ class FieldTemplateForm(ReportKeyFormMixin, TailwindFormMixin, forms.ModelForm):
         Feldreihenfolge ist in ``clean_*``-Methoden keine verlässliche Zusage.
         """
         from core.services.config import conflicting_report_key_assignment
-        from core.services.config.mutations import validate_active_choice_options
 
         cleaned = super().clean() or {}
-        self._normalize_capabilities(cleaned)
-        field_type = cleaned.get("field_type")
-        if "options_json" in cleaned:
-            try:
-                validate_active_choice_options(field_type, cleaned["options_json"], is_active=cleaned.get("is_active"))
-            except ValidationError as error:
-                self.add_error(None, error)
-        report_key = cleaned.get("report_key")
-        allowed_types = self.report_key_required_types.get(report_key or "")
-        if field_type and allowed_types and field_type not in allowed_types:
-            if report_key != self.instance.report_key:
-                self.add_error("report_key", _("Dieser Berichtsschlüssel passt nicht zum gewählten Feldtyp."))
-            elif self.instance.field_type in allowed_types:
-                self.add_error("field_type", _("Dieser Feldtyp passt nicht zum festgelegten Berichtsschlüssel."))
         if cleaned.get("sensitivity") == "" and not self.instance._state.adding:
             for assignment in self.instance.document_type_fields.filter(
                 document_type__facility=self.instance.facility,
@@ -831,20 +736,6 @@ class FieldTemplateForm(ReportKeyFormMixin, TailwindFormMixin, forms.ModelForm):
             if qs.exists():
                 raise ValidationError(_("Eine Feldvorlage mit diesem Namen existiert in dieser Einrichtung bereits."))
         return name
-
-    def clean_default_value(self):
-        value = normalize_newlines(self.cleaned_data["default_value"])
-        if (
-            self.cleaned_data.get("field_type") == FieldTemplate.FieldType.TEXT
-            and "\n" in value
-            and (
-                self.instance._state.adding
-                or self.instance.field_type != FieldTemplate.FieldType.TEXT
-                or normalize_newlines(self.instance.default_value) != value
-            )
-        ):
-            raise ValidationError(_("Der Standardwert für Text muss einzeilig sein."))
-        return value
 
     # M24/AP4 (Refs #1738, ADR-039 §9): Der Typwechsel-Guard ``clean_field_type``
     # („Wechsel auf ``file`` blockieren, solange die Vorlage einem Personen-/
@@ -993,30 +884,14 @@ class DocumentTypeFieldAddForm(TailwindFormMixin, forms.Form):
         super().__init__(*args, **kwargs)
         self.doc_type = doc_type
         if doc_type is not None:
-            templates = (
+            self.fields["field_template"].queryset = (  # type: ignore[attr-defined]
                 FieldTemplate.objects.for_facility(doc_type.facility)
                 .exclude(document_type_fields__document_type=doc_type)
                 .order_by("name")
             )
-            if doc_type.entity_type == DocumentType.EntityType.KNOWLEDGE:
-                from core.services.knowledge_schema import (
-                    ARTICLE_FIELD_ERROR,
-                    ARTICLE_FIELD_LEVELS,
-                    ARTICLE_FORM_FIELDS,
-                    FIELD_TYPES,
-                )
-
-                self.fields["field_template"].help_text = ARTICLE_FIELD_ERROR
-                templates = templates.filter(
-                    sensitivity__in=ARTICLE_FIELD_LEVELS, is_active=True, is_encrypted=False
-                ).exclude(
-                    Q(field_type=FieldTemplate.FieldType.FILE) | Q(slug__in=set(FIELD_TYPES) | ARTICLE_FORM_FIELDS)
-                )
-            else:
-                self.fields["field_group"].queryset = FieldGroup.objects.filter(  # type: ignore[attr-defined]
-                    document_type=doc_type
-                ).order_by("sort_order", "name")
-            self.fields["field_template"].queryset = templates  # type: ignore[attr-defined]
+            self.fields["field_group"].queryset = FieldGroup.objects.filter(  # type: ignore[attr-defined]
+                document_type=doc_type
+            ).order_by("sort_order", "name")
 
     def clean_field_template(self) -> FieldTemplate:
         """E-J (Refs #1849): Feld-Kardinalitaet je (Typ, Berichtsschlüssel).

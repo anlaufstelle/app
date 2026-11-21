@@ -662,13 +662,6 @@
         } catch (_e) {
             // best-effort — blocked storage must not block the logout.
         }
-        // Refs #2783: a running stopwatch measurement (key of stopwatch.js) ends with
-        // the session. Its own try: a blocked sessionStorage must not skip it.
-        try {
-            window.localStorage.removeItem("anlaufstelle.stopwatch");
-        } catch (_e) {
-            // best-effort — blocked storage must not block the logout.
-        }
     }
 
     function _wipeOfflineState() {

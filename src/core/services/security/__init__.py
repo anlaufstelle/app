@@ -32,6 +32,8 @@ Module:
 """
 
 from core.services.security.credentials import (
+    REVOCATION_EFFECTS,
+    RevocationEffects,
     RevocationReason,
     revoke_credentials,
 )
@@ -56,6 +58,11 @@ from core.services.security.mfa import (
     verify_backup_code,
     verify_totp_or_backup,
 )
+from core.services.security.origin import (
+    build_external_url,
+    external_link_context,
+    get_external_origin,
+)
 from core.services.security.sudo_mode import (
     SUDO_SESSION_KEY,
     RequireSudoModeMixin,
@@ -63,22 +70,35 @@ from core.services.security.sudo_mode import (
     enter_sudo,
     is_in_sudo,
 )
+from core.services.security.totp import (
+    decrypt_totp_key,
+    encrypt_totp_key,
+    is_encrypted_totp_key,
+)
 
 __all__ = [
     "BACKUP_CODES_COUNT",
     "LOCKOUT_THRESHOLD",
     "LOCKOUT_WINDOW",
+    "REVOCATION_EFFECTS",
     "RequireSudoModeMixin",
+    "RevocationEffects",
     "RevocationReason",
     "SUDO_SESSION_KEY",
     "_hash_code",
+    "build_external_url",
     "build_recovery_token",
     "check_version_conflict",
     "clear_sudo",
+    "decrypt_totp_key",
+    "encrypt_totp_key",
     "enter_sudo",
+    "external_link_context",
     "generate_backup_codes",
+    "get_external_origin",
     "invite_token_generator",
     "current_totp_device",
+    "is_encrypted_totp_key",
     "is_in_sudo",
     "is_locked",
     "remaining_backup_codes",
