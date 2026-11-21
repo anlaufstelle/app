@@ -17,6 +17,7 @@ import json
 
 import pytest
 from django.contrib.messages import get_messages
+from django.core.cache import cache
 from django.urls import reverse
 from django.utils import timezone
 
@@ -279,6 +280,24 @@ class TestWorkItemReplayConfirmation:
         )
         workitem = WorkItem.objects.get(title="Offline angelegt")
         _assert_saved(response, workitem.pk)
+
+    def test_create_replay_after_cache_loss_is_confirmed_without_a_duplicate(
+        self, client, staff_user, client_identified
+    ):
+        """The database backstop proves a committed write just like the cache hit does."""
+        client.force_login(staff_user)
+        payload = {
+            "client": str(client_identified.pk),
+            "item_type": WorkItem.ItemType.TASK,
+            "title": "Offline angelegt",
+            "priority": WorkItem.Priority.NORMAL,
+        }
+        headers = dict(REPLAY_HEADERS, HTTP_X_IDEMPOTENCY_KEY="22222222-2222-4222-8222-222222222222")
+        client.post(reverse("core:workitem_create"), payload, **headers)
+        cache.clear()  # eviction / process restart
+        second = client.post(reverse("core:workitem_create"), payload, **headers)
+        workitem = WorkItem.objects.get(title="Offline angelegt")
+        _assert_saved(second, workitem.pk)
 
     def test_edit_replay_is_confirmed_with_the_marker(self, client, staff_user, sample_workitem):
         client.force_login(staff_user)
