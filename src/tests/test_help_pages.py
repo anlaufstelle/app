@@ -151,7 +151,9 @@ class TestHelpPages:
         assert "Die Kontaktzahl in der Kennzahlenzeile" in body
         assert "ohne Strichlisten-Einträge" in body
         assert "Zeilen lassen sich für rollenberechtigte Feldwerte aufklappen" in body
-        assert "Zum Eintrag" in body
+        # Refs #2946: the contact list opens entries from the ID link; "Zum Eintrag" is gone there.
+        assert "die ID über der Zeile öffnet die Detailansicht" in body
+        assert "Zum Eintrag" not in body
         assert "Die Liste zeigt keine Feldwerte" not in body
         assert "Der lokale Kontakte-Link" not in body
 
@@ -161,7 +163,7 @@ class TestHelpPages:
             '"Events" is directly below "Timeline" in the sidebar, or "More → Events" on mobile. '
             "The contact figure in the key figures row carries over day, document type and shift "
             "and opens the list without tally entries.",
-            'Expand rows to see field values permitted for your role; "Go to entry" opens the detail view. '
+            "Expand rows to see field values permitted for your role; the ID above the row opens the detail view. "
             "The list offers no export or bulk actions.",
         ),
         ids=("contact-entry", "expandable-fields"),

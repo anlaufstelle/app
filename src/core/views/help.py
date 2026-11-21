@@ -93,7 +93,7 @@ HELP_PAGES = {
                             "es gibt keine Autocomplete-Suche und keine Suchvorschläge."
                         ),
                         _(
-                            "Zeilen lassen sich für rollenberechtigte Feldwerte aufklappen; „Zum Eintrag“ "
+                            "Zeilen lassen sich für rollenberechtigte Feldwerte aufklappen; die ID über der Zeile "
                             "öffnet die Detailansicht. Die Liste bietet keinen Export und keine Massenaktionen."
                         ),
                         _("Listen- und Filteraufrufe erzeugen keinen Audit-Eintrag."),
