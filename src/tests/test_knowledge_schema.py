@@ -161,3 +161,25 @@ def test_filled_values_still_protect_their_field(facility, lead_user, field_type
 
     with pytest.raises(ProtectedError, match="gespeicherte Artikelwerte"), transaction.atomic():
         assignment.delete()
+
+
+def test_article_type_edit_form_shows_sensitivity_and_active_as_fixed(client, admin_user, facility):
+    """Refs #2994: the database pins article types to normal and active, so the form must not offer a change."""
+    from core.forms.config import ARTICLE_TYPE_FIXED_HINT
+
+    ensure_knowledge_schema(facility)
+    guide, _, _ = _article_type_with_field(facility)
+    client.force_login(admin_user)
+    update = reverse("core:config_doctype_update", args=[guide.pk])
+
+    response = client.get(update)
+    form = response.context["form"]
+    for name in ("sensitivity", "is_active"):
+        assert form.fields[name].disabled, name
+        assert form.fields[name].help_text == ARTICLE_TYPE_FIXED_HINT
+    assert str(ARTICLE_TYPE_FIXED_HINT) in response.content.decode()
+
+    response = client.post(update, {"name": "Anleitungen", "sensitivity": "high", "description": "Schritt für Schritt"})
+    assert response.status_code == 302
+    guide.refresh_from_db()
+    assert (guide.name, guide.sensitivity, guide.is_active) == ("Anleitungen", "normal", True)

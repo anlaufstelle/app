@@ -16533,6 +16533,12 @@ msgstr "Articles use the normal sensitivity level."
 msgid "Artikeltypen müssen aktiv sein."
 msgstr "Article types must be active."
 
+msgid "Artikeltypen sind immer aktiv und für alle Rollen sichtbar."
+msgstr "Article types are always active and visible to every role."
+
+msgid "Nach dem Anlegen unveränderbar. Falsch gewählt? Den Typ deaktivieren und einen neuen anlegen. Ein Wissensartikel-Typ lässt sich dagegen weder deaktivieren noch löschen; er bleibt als Auswahl für neue Artikel bestehen."
+msgstr "Cannot be changed after creation. Chosen wrongly? Deactivate the type and create a new one. A knowledge article type, however, can be neither deactivated nor deleted; it remains available for new articles."
+
 msgid "Für Artikel können Sie normale, unverschlüsselte Felder ohne Dateiupload zuordnen."
 msgstr "Assign unencrypted fields with normal sensitivity and no file uploads to articles."
 

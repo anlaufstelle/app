@@ -172,7 +172,17 @@ class TestDeepHelp:
     @pytest.mark.parametrize(
         ("field", "needles"),
         (
-            ("entity_type", ("Ereignis", "Person", "Fall", "Nach dem Anlegen unveränderbar")),
+            (
+                "entity_type",
+                (
+                    "Ereignis",
+                    "Person",
+                    "Fall",
+                    "Wissensartikel",
+                    "Nach dem Anlegen unveränderbar",
+                    "weder deaktivieren noch löschen",
+                ),
+            ),
             ("sensitivity", ("Normal", "Erhöht", "Hoch", "verschlüsselt", "Assistenz")),
             ("system_type", ("Hausverbot", "Krisengespräch", "Berichtsschlüssel", "unveränderbar")),
             ("report_key", ("Gehört ausdrücklich in keinen Bericht", "Lücke", "unveränderbar")),

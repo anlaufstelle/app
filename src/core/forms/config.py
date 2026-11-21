@@ -196,6 +196,9 @@ class ReportKeyFormMixin:
         return self.cleaned_data.get("report_key") or None
 
 
+ARTICLE_TYPE_FIXED_HINT = _("Artikeltypen sind immer aktiv und für alle Rollen sichtbar.")
+
+
 class DocumentTypeForm(ReportKeyFormMixin, TailwindFormMixin, forms.ModelForm):
     """Anlegen/Bearbeiten eines Dokumentationstyps.
 
@@ -338,6 +341,12 @@ class DocumentTypeForm(ReportKeyFormMixin, TailwindFormMixin, forms.ModelForm):
         if not self.instance._state.adding:
             self.fields["system_type"].disabled = True
             self.fields["entity_type"].disabled = True
+            if self.instance.entity_type == DocumentType.EntityType.KNOWLEDGE:
+                # Every role reads articles, so the database pins article types to
+                # normal and active (Refs #2994); the form shows the fixed values.
+                for name in ("sensitivity", "is_active"):
+                    self.fields[name].disabled = True
+                    self.fields[name].help_text = ARTICLE_TYPE_FIXED_HINT
         # ``report_key`` folgt bewusst NICHT dem Pauschalblock darüber: gesperrt
         # wird nur ein bereits gesetzter Wert (Entscheid E-K, Konzept #1847
         # §2.1). Das Vokabular ist das der **Typ**-Ebene.
