@@ -4,7 +4,7 @@ from core.services.personal_notes import render_markdown
 
 def test_article_renders_section_links_and_unique_heading_anchors():
     html, toc = render_article_markdown(
-        "# Nächste *Schritte*\n\n[Anderer Artikel](/wissen/b5adcbcc-1700-4502-ac9c-b4be43d3a577/)\n"
+        "# Nächste *Schritte*\n\n[Anderer Artikel](/knowledge/b5adcbcc-1700-4502-ac9c-b4be43d3a577/)\n"
         "\n## Nächste Schritte\n\n## Nächste Schritte 2"
     )
 
@@ -14,7 +14,7 @@ def test_article_renders_section_links_and_unique_heading_anchors():
         ("abschnitt-nachste-schritte-2-2", "Nächste Schritte 2"),
     )
     assert '<h2 id="abschnitt-nachste-schritte">Nächste <em>Schritte</em></h2>' in html
-    assert 'href="/wissen/b5adcbcc-1700-4502-ac9c-b4be43d3a577/"' in html
+    assert 'href="/knowledge/b5adcbcc-1700-4502-ac9c-b4be43d3a577/"' in html
 
 
 def test_short_article_anchors_work_without_table_of_contents():

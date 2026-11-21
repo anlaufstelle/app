@@ -24,8 +24,6 @@ read-modify-write ohne Lock. ``make test-a11y`` setzt deshalb kein ``-n``.
 Bewusst NICHT in der Matrix
 ===========================
 * ``/admin-mgmt/`` — Django/Unfold-Fremd-UI, nicht unser Markup.
-* ``/uebergabe/`` — reiner ``RedirectView`` auf ``/?view=uebergabe``, kein
-  eigenes Template (verifiziert gegen ``core/urls/__init__.py:192``).
 * Die 18 eigenstaendigen Seiten ohne ``base.html`` (Login, Passwort-Reset, MFA,
   Lockout-Recovery, Fehler-/Wartungsseiten) sind mit ``/login/`` und
   ``/password-reset/`` nur STICHPROBENARTIG vertreten — die Familie als Ganzes
