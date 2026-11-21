@@ -19,6 +19,7 @@ from django.utils.translation import gettext as _
 from django.views import View
 from django.views.decorators.vary import vary_on_headers
 from django.views.generic import RedirectView, TemplateView
+from django_ratelimit import UNSAFE
 
 from core.constants import DEFAULT_PAGE_SIZE, RATELIMIT_MUTATION
 from core.forms.knowledge import KnowledgeArticleForm, KnowledgeTypeForm
@@ -56,6 +57,9 @@ from core.views._quick_template_choices import render_quick_template_form
 from core.views.mixins import AssistantOrAboveRequiredMixin, LeadOrAdminRequiredMixin
 
 
+# Unsafe methods are forwarded with 308 to the canonical view, which applies its own
+# limit; the redirect itself is limited too so the mutation guard can prove every path.
+@method_decorator(ratelimit(key="user_or_ip", rate=RATELIMIT_MUTATION, method=UNSAFE, block=True), name="dispatch")
 class LegacyKnowledgeRedirectView(RedirectView):
     permanent = True
     query_string = True
