@@ -16831,3 +16831,101 @@ msgstr "%(owner)s for file %(name)s"
 #: src/templates/core/list_columns/edit.html:10
 msgid "Hier blenden Sie für Ihr Konto in dieser Einrichtung ein oder aus, wer die Einträge dieser Liste erstellt hat."
 msgstr "Show or hide, for your account in this facility, who created the entries of this list."
+
+#: src/core/forms/events.py:264
+msgid "Stoppuhr"
+msgstr "Stopwatch"
+
+#: src/core/forms/events.py:265
+msgid "Start"
+msgstr "Start"
+
+#: src/core/forms/events.py:266
+msgid "Pause"
+msgstr "Pause"
+
+#: src/core/forms/events.py:267
+msgid "Fortsetzen"
+msgstr "Resume"
+
+#: src/core/forms/events.py:268
+msgid "Stopp"
+msgstr "Stop"
+
+#: src/core/forms/events.py:270
+#, python-brace-format
+msgid "läuft seit {time}"
+msgstr "running since {time}"
+
+#: src/core/forms/events.py:271
+msgid "pausiert"
+msgstr "paused"
+
+#: src/core/forms/events.py:272
+msgid "Stoppuhr läuft."
+msgstr "Stopwatch running."
+
+#: src/core/forms/events.py:273
+msgid "Stoppuhr pausiert."
+msgstr "Stopwatch paused."
+
+#: src/core/forms/events.py:274
+#, python-brace-format
+msgid "Stoppuhr gestoppt, {minutes} Minuten eingetragen."
+msgstr "Stopwatch stopped, {minutes} minutes entered."
+
+#: src/core/forms/events.py:275
+msgid "Stoppuhr zurückgesetzt."
+msgstr "Stopwatch reset."
+
+#: src/core/models/field_template.py:66
+msgid "Stoppuhr anbieten"
+msgstr "Offer stopwatch"
+
+#: src/core/models/field_template.py:68
+msgid "Nur für Zahlenfelder. Beim Anlegen eines Kontakts misst eine Stoppuhr die Dauer und trägt sie in ganzen Minuten ein."
+msgstr "Number fields only. When a contact is created, a stopwatch measures the duration and enters it in whole minutes."
+
+#: src/core/models/field_template.py:212
+msgid "Die Stoppuhr ist nur für Zahlenfelder zulässig."
+msgstr "The stopwatch is only allowed for number fields."
+
+#: src/core/views/help.py:104
+msgid "Dauer mit der Stoppuhr messen"
+msgstr "Measuring the duration with the stopwatch"
+
+#: src/core/views/help.py:107
+msgid "Hat die Einrichtung am Feld „Dauer“ die Stoppuhr eingeschaltet, stehen beim Anlegen eines Kontakts unter dem Feld „Start“, „Pause“, „Stopp“ und „Zurücksetzen“. „Stopp“ trägt die Dauer in ganzen Minuten ein; die Zahl lässt sich danach ändern."
+msgstr "If the facility has enabled the stopwatch on the “Duration” field, “Start”, “Pause”, “Stop” and “Reset” appear below the field when a contact is created. “Stop” enters the duration in whole minutes; the number can be changed afterwards."
+
+#: src/core/views/help.py:114
+msgid "Speichern stoppt eine laufende Messung und trägt ihre Minuten ein. Eine Zahl, die Sie während der Messung selbst eintippen, bleibt stehen."
+msgstr "Saving stops a running measurement and enters its minutes. A number you type yourself during the measurement is kept."
+
+#: src/core/views/help.py:118
+msgid "Die Messung läuft weiter, wenn Sie die Seite wechseln oder neu laden, das Gerät sperren oder offline sind. „Zurücksetzen“ verwirft sie."
+msgstr "The measurement continues when you change or reload the page, lock the device or are offline. “Reset” discards it."
+
+#: src/core/views/help.py:121
+msgid "Abmelden und „Schnell verlassen“ löschen die Messung."
+msgstr "Signing out and “Quick exit” remove the measurement."
+
+#: src/core/views/help.py:122
+msgid "Beim Bearbeiten eines Kontakts und in der Strichliste gibt es keine Stoppuhr."
+msgstr "There is no stopwatch when editing a contact or in the tally."
+
+#: src/core/views/help.py:329
+msgid "Stoppuhr an Zahlenfeldern"
+msgstr "Stopwatch on number fields"
+
+#: src/core/views/help.py:332
+msgid "„Stoppuhr anbieten“ an einer Feldvorlage vom Typ Zahl zeigt beim Anlegen eines Kontakts eine Stoppuhr am Feld, online und offline. Gespeichert wird weiter nur die Zahl in ganzen Minuten; Berichte und Exporte ändern sich nicht."
+msgstr "“Offer stopwatch” on a field template of type Number shows a stopwatch at the field when a contact is created, online and offline. Only the number in whole minutes is stored, as before; reports and exports do not change."
+
+#: src/core/views/help.py:338
+msgid "Minimalwert, Maximalwert und Vorbelegung des Felds gelten unverändert."
+msgstr "The minimum value, maximum value and default of the field apply unchanged."
+
+#: src/core/views/help.py:339
+msgid "Start und Pausen der Messung liegen nur im Browser des Geräts, nicht auf dem Server."
+msgstr "The start and the pauses of the measurement are kept in the browser of the device only, not on the server."
