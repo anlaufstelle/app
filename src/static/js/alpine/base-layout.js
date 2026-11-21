@@ -345,8 +345,9 @@ document.addEventListener("alpine:init", () => {
                 : this.$root.dataset.statusNone || "";
         },
         /**
-         * Enter aktualisiert lokale Listen mit ihren aktuellen Filtern.
-         * Die Vollsuche startet ab zwei Zeichen.
+         * Enter refreshes a local list with its current filters; a term the
+         * pause already sent is not sent again. The full search starts at
+         * two characters.
          *
          * Der HTMX-Live-Trigger haengt am ``input``-Event; Enter aendert den
          * Feldwert nicht und feuert deshalb keinen zweiten Request (das war
@@ -359,11 +360,10 @@ document.addEventListener("alpine:init", () => {
                 clearTimeout(this.listTimer);
                 clearTimeout(this.globalTimer);
                 this.close();
-                const hidden = this.listQuery();
-                if (hidden && window.htmx) {
+                if (this.listQuery() && window.htmx) {
                     event.preventDefault();
-                    hidden.value = this.$refs.input.value;
-                    htmx.trigger(hidden, "list-search");
+                    this.q = this.$refs.input.value;
+                    this.filterList();
                 }
                 return;
             }
