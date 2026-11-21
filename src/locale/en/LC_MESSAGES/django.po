@@ -2,7 +2,7 @@
 msgid ""
 msgstr ""
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-20 19:24+0100\n"
+"POT-Creation-Date: 2026-11-21 01:35+0100\n"
 "Language: en\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
@@ -15180,8 +15180,8 @@ msgid "D, j. M"
 msgstr "D, M j"
 
 #: src/core/views/help.py:84
-msgid "Zeilen lassen sich für rollenberechtigte Feldwerte aufklappen; „Zum Eintrag“ öffnet die Detailansicht. Die Liste bietet keinen Export und keine Massenaktionen."
-msgstr "Expand rows to see field values permitted for your role; \"Go to entry\" opens the detail view. The list offers no export or bulk actions."
+msgid "Zeilen lassen sich für rollenberechtigte Feldwerte aufklappen; die ID über der Zeile öffnet die Detailansicht. Die Liste bietet keinen Export und keine Massenaktionen."
+msgstr "Expand rows to see field values permitted for your role; the ID above the row opens the detail view. The list offers no export or bulk actions."
 
 #: src/core/packages/loader.py:923
 #, python-format
@@ -16817,3 +16817,17 @@ msgstr "Records already documented remain unchanged. To stop offering the templa
 #: templates/core/config/quick_templates/list.html:28
 msgid "Vorbelegte Felder"
 msgstr "Prefilled fields"
+
+#: src/templates/components/_list_id.html:5
+#, python-format
+msgid "ID beginnt mit %(short)s"
+msgstr "ID starts with %(short)s"
+
+#: src/templates/core/attachments/partials/attachment_table.html:29
+#, python-format
+msgid "%(owner)s zur Datei %(name)s"
+msgstr "%(owner)s for file %(name)s"
+
+#: src/templates/core/list_columns/edit.html:10
+msgid "Hier blenden Sie für Ihr Konto in dieser Einrichtung ein oder aus, wer die Einträge dieser Liste erstellt hat."
+msgstr "Show or hide, for your account in this facility, who created the entries of this list."
