@@ -1,5 +1,6 @@
 """Create and reuse a case template without discarding form input."""
 
+import re
 from uuid import uuid4
 
 import pytest
@@ -35,7 +36,8 @@ print("TYPE|" + str(doc_type.pk))
     admin.locator('input[name="name"]').fill(name)
     admin.locator('input[name="core-title"]').fill("Erstes Gespräch")
     admin.get_by_role("button", name="Anlegen", exact=True).click()
-    expect(admin.get_by_role("link", name=name, exact=True)).to_be_visible()
+    # Refs #2997: the ID is the row's only link, its name is "<short ID> · <entry>".
+    expect(admin.get_by_role("link", name=re.compile(rf"^[0-9a-f]{{8}} · {re.escape(name)}$"))).to_be_visible()
 
     page = staff_page
     page.goto(f"{base_url}/cases/new/")

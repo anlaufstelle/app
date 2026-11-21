@@ -23,6 +23,7 @@
             <thead>
                 <tr>
                     <th scope="col">{% trans "Name" %}</th>
+                    <th scope="col">ID</th>
                     <th scope="col">{% trans "Bereich" %}</th>
                     <th scope="col">{% trans "Dokumentationstyp" %}</th>
                     <th scope="col">{% trans "Vorbelegte Felder" %}</th>
@@ -32,9 +33,8 @@
             <tbody>
                 {% for template in page %}
                 <tr class="hover:bg-canvas">
-                    <td data-label="{% trans 'Name' %}">
-                        <a href="{% url 'core:config_quick_template_update' template.pk %}" class="inline-flex items-center min-h-11 font-semibold text-accent underline">{{ template.name }}</a>
-                    </td>
+                    <td data-label="{% trans 'Name' %}"><span class="text-[14px] font-semibold text-ink" data-testid="quick-template-name">{{ template.name }}</span></td>
+                    <td data-label="ID">{% url 'core:config_quick_template_update' template.pk as edit_url %}{% include "components/_list_id.html" with pk=template.pk url=edit_url label=template.name testid="quick-template-edit-link" only %}</td>
                     <td data-label="{% trans 'Bereich' %}">{{ template.document_type.get_entity_type_display }}</td>
                     <td data-label="{% trans 'Dokumentationstyp' %}">{{ template.document_type.name }}</td>
                     <td data-label="{% trans 'Vorbelegte Felder' %}" data-testid="quick-template-prefilled-count">{{ template.prefilled_count }}</td>

@@ -1,5 +1,7 @@
 """Role, type and typed values for the facility's quick templates."""
 
+import re
+
 import pytest
 from django.urls import reverse
 
@@ -187,6 +189,25 @@ def test_quick_template_list_shows_number_of_prefilled_fields(client, admin_user
     assert "Vorbelegte Felder" in content
     counts = {template.name: template.prefilled_count for template in response.context["page"]}
     assert counts == {"Mit Werten": 1, "Ohne Werte": 0}
+
+
+@pytest.mark.django_db
+def test_quick_template_row_opens_from_id_with_accessible_name(client, admin_user, doc_type_contact):
+    """Refs #2997: the ID is the only link of a row, its name starts with the short ID."""
+    template = QuickTemplate.objects.create(
+        facility=doc_type_contact.facility, document_type=doc_type_contact, name="Kurzkontakt"
+    )
+    client.force_login(admin_user)
+    html = client.get(reverse("core:config_quick_template_list")).content.decode()
+    edit = reverse("core:config_quick_template_update", args=[template.pk])
+    assert html.count(f'href="{edit}"') == 1
+    link = re.search(rf'<a href="{re.escape(edit)}"[^>]*>', html)[0]
+    assert f'aria-label="{str(template.pk)[:8]} · Kurzkontakt"' in link
+    assert f'title="{template.pk}"' in link
+    assert 'data-testid="quick-template-edit-link"' in link
+    assert '<th scope="col">ID</th>' in html
+    # The name stays visible as plain text next to the ID.
+    assert 'data-testid="quick-template-name">Kurzkontakt</span>' in html
 
 
 OPTIONS = [
