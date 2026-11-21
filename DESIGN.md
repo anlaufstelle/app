@@ -133,6 +133,10 @@ Die Redaktionsliste übernimmt das gemeinsame Ansichten-Menü, die Spaltenwahl,
 die Sortierung und die Sammelauswahl mit Prüfseite. Die Wahl eines Artikeltyps
 öffnet dessen filterbare Zusatzfelder im Filterpanel. Eine gespeicherte Ansicht
 verknüpft die Bedingungen mit der Spaltenreihenfolge und Sortierung.
+In der Redaktion können sichtbare Spalten den Artikel öffnen. Standard ist der
+Titel. Die Spalte **Aktionen** steht am Ende und enthält **Öffnen**, wenn die
+Zeile keinen Spaltenlink hat. Sie enthält auch die veröffentlichte Fassung oder
+die Reaktivierung. Die Zeile bleibt für Auswahl und Textmarkierung verfügbar.
 Unter **Filter** steht der Änderungszeitraum mit denselben Vorgaben und
 Datumseingaben wie in der Ereignisliste. Gespeicherte relative Zeiträume
 werden beim Laden neu berechnet.
