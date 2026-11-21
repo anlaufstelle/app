@@ -957,6 +957,7 @@ BACKLINK_EXEMPT: frozenset[str] = frozenset(
         "dsgvo_package",
         # Operative Listen (die Heimat selbst — ein Rücklink zeigte auf sich)
         "zeitstrom",
+        "activity_list",
         "event_list",
         "free_text_review_list",
         "workitem_inbox",
@@ -997,7 +998,6 @@ BACKLINK_EXEMPT: frozenset[str] = frozenset(
 # ``_authz_expectations.py``), die Liste braucht darum keine Rollenlogik — nur
 # der Guard muss sie einfrieren.
 VIEW_PROVIDED_BACKLINK: dict[str, str] = {
-    "activity_list": "The activity list returns to the Zeitstrom activities filter.",
     "dashboard_layout": "The editor returns to the dashboard for the signed-in role.",
     "list_columns": "The view resolves the list kind and preserves the validated return query.",
     "saved_filter_manage": "The view resolves the list kind and preserves the normalized filter query.",

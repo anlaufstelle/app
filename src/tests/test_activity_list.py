@@ -284,3 +284,16 @@ def test_zeitstrom_link_without_a_shift_carries_only_the_day(client, staff_user,
         link = client.get(reverse("core:" + route), params, HTTP_HX_REQUEST="true").context["activity_list_url"]
         assert urlsplit(link).path == "/activities/"
         assert parse_qs(urlsplit(link).query) == {"date_from": [day], "date_to": [day]}
+
+
+def test_activity_list_is_its_own_home_without_a_back_link(client, staff_user):
+    from core import nav
+
+    assert "activity_list" in nav.BACKLINK_EXEMPT
+    assert "activity_list" not in nav.VIEW_PROVIDED_BACKLINK
+    client.force_login(staff_user)
+    zeitstrom = "http://testserver" + reverse("core:zeitstrom") + "?type=activities"
+    for referer in ("", zeitstrom):
+        response = client.get(reverse("core:activity_list"), HTTP_REFERER=referer)
+        assert response.status_code == 200
+        assert b'data-testid="back-link"' not in response.content

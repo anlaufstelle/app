@@ -1,11 +1,9 @@
 from urllib.parse import urlencode
 
-from django.urls import reverse
 from django.utils.decorators import method_decorator
 from django.views import View
 from django.views.decorators.vary import vary_on_headers
 
-from core.nav import ZEITSTROM
 from core.services.activity_list import activity_list
 from core.services.dashboard.activity import activity_target_prefetch
 from core.services.events.feed import activity_person_label
@@ -29,10 +27,6 @@ class ActivityListView(AssistantOrAboveRequiredMixin, PaginatedListMixin, HTMXPa
             params = {**params, "q": context["q"]}
         for activity in page:
             activity.feed_person = activity_person_label(activity)
-        context["back_link"] = {
-            "url": reverse(ZEITSTROM.url_name, query={"type": "activities"}),
-            "label": ZEITSTROM.label,
-        }
         return self.render_htmx_or_full(
             {**context, "page": page, "pagination_params": urlencode(params), "partial": self.is_htmx()}
         )
