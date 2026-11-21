@@ -263,7 +263,12 @@ class TestWidgetAttributesSurviveTheMixin:
         for field_name, (_widget, has_css, _extra) in EXPECTED[form_name].items():
             css = form.fields[field_name].widget.attrs.get("class")
             if has_css:
-                assert css == INPUT_CSS, f"{form_name}.{field_name} verlor die Eingabe-Klasse"
+                expected = (
+                    f"{INPUT_CSS} resize-none"
+                    if (form_name, field_name) == ("DocumentTypeForm", "description")
+                    else INPUT_CSS
+                )
+                assert css == expected, f"{form_name}.{field_name} verlor die Eingabe-Klasse"
             else:
                 assert css is None, f"{form_name}.{field_name} bekam unerwartet die Eingabe-Klasse {css!r}"
 

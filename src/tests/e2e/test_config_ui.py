@@ -321,6 +321,44 @@ class TestDocumentTypeCrud:
         finally:
             _delete_doctype(page, base_url, pk)
 
+    def test_document_type_draft_dependencies_on_mobile(self, authenticated_page, base_url):
+        page = authenticated_page
+        page.set_viewport_size({"width": 390, "height": 844})
+        page.goto(f"{base_url}{DOCTYPE_LIST}new/", wait_until="domcontentloaded")
+        page.wait_for_function("!!document.querySelector('[data-document-type-form]')?._x_dataStack")
+        entity = page.locator("#id_entity_type")
+        retention = page.locator("#id_retention_days")
+        system = page.locator("#id_system_type")
+        stage = page.locator("#id_min_contact_stage")
+        tally = page.locator("#id_tally_enabled")
+        report = page.locator("#id_report_key")
+
+        entity.focus()
+        page.keyboard.press("Tab")
+        expect(page.locator("#id_name")).to_be_focused()
+        retention.fill("60")
+        tally.check()
+        for kind in ("client", "case", "episode", "workitem"):
+            entity.select_option(kind)
+            expect(page.locator("[data-event-settings]")).to_be_hidden()
+            expect(retention).to_be_disabled()
+        entity.select_option("event")
+        expect(retention).to_have_value("60")
+        expect(tally).to_be_checked()
+
+        system.select_option("crisis")
+        expect(report).to_have_value("crisis")
+        report.select_option("")
+        system.select_option("ban")
+        expect(report).to_have_value("")
+        expect(stage).to_have_attribute("aria-required", "true")
+        expect(tally).to_be_disabled()
+        system.select_option("")
+        expect(stage).to_have_value("")
+        expect(tally).to_be_checked()
+        expect(page.locator("[data-tally-roles]")).to_be_visible()
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+
     def test_ban_system_type_prefills_and_requires_the_minimum_stage(self, authenticated_page, base_url):
         """A ban names a person: choosing the system type pre-fills "Nur Pseudonym"
         and marks the stage as required; clearing it on edit is refused once."""
@@ -465,13 +503,8 @@ class TestDocumentTypeCrud:
 class TestDocumentTypeEntityScopedFields:
     """Nur für Ereignisse wirksame Felder folgen dem Entitätstyp.
 
-    Die drei Felder wirken ausschließlich an ``entity_type=event``-Typen. Das
-    Formular blendet sie deshalb aus, sobald „Person" oder „Fall" gewählt ist —
-    **rein visuell**: die Eingabefelder bleiben im DOM und aktiviert, ihre Werte
-    werden unverändert mitgepostet. Genau das ist der kritische Teil: fiele ein
-    ausgeblendetes Feld aus dem POST, landete es auf dem Modell-Default (bei
-    ``sensitivity`` wäre das ein stiller Absturz der Zugriffsschranke;
-    ``sensitivity`` wird deshalb nie ausgeblendet).
+    Ausgeblendete Ereignis-Eingaben bleiben im Entwurf und sind vom POST
+    ausgenommen. Die Sensibilität gilt für jeden dieser Entitätstypen.
     """
 
     def test_scoped_fields_toggle_and_values_survive_saving(self, authenticated_page, base_url):
@@ -494,7 +527,7 @@ class TestDocumentTypeEntityScopedFields:
             page.select_option("select#id_sensitivity", value="elevated")
             page.fill("input#id_retention_days", "30")
 
-            # Auf „Person" umstellen: die drei Felder verschwinden …
+            # Auf „Person" umstellen: die Ereignis-Eingaben werden ausgeblendet.
             page.select_option("select#id_entity_type", value="client")
             expect(page.locator("select#id_system_type")).to_be_hidden(timeout=10000)
             expect(page.locator("select#id_min_contact_stage")).to_be_hidden()
@@ -533,9 +566,8 @@ class TestDocumentTypeEntityScopedFields:
             # Entitätstyp ist fest, die Felder bleiben ausgeblendet.
             page.goto(f"{base_url}{DOCTYPE_LIST}{pk}/edit/", wait_until="domcontentloaded")
             expect(page.locator("select#id_sensitivity")).to_have_value("elevated", timeout=10000)
-            expect(page.locator("input#id_retention_days")).to_have_value("")
+            expect(page.locator("input#id_retention_days")).to_have_count(0)
             expect(page.locator("select#id_entity_type")).to_be_disabled()
-            expect(page.locator("input#id_retention_days")).to_be_hidden()
             expect(page.locator("select#id_sensitivity")).to_be_visible()
 
             assert errors == [], f"Konsolen-Errors/CSP-Verstöße im Entitätstyp-Formular: {errors}"
