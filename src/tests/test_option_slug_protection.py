@@ -207,7 +207,10 @@ def test_active_bulk_changes_remain_allowed(referenced_template, path):
 @pytest.mark.parametrize("path", ["save", "config"])
 def test_unused_removal_label_change_and_deactivation_are_allowed(client, admin_user, referenced_template, path):
     template = referenced_template
-    options = [{"slug": "used", "label": "New label", "is_active": False}]
+    options = [
+        {"slug": "used", "label": "New label", "is_active": False},
+        {"slug": "replacement", "label": "Replacement", "is_active": True},
+    ]
     if path == "config":
         client.force_login(admin_user)
         response = client.post(
@@ -302,7 +305,7 @@ def test_saved_references_block_removal_including_trash_and_encrypted_lists(
                 value=value,
             )
             template.field_type = FieldTemplate.FieldType.MULTI_SELECT
-            template.save(update_fields=["field_type"])
+            FieldTemplate.objects.filter(pk=template.pk).update(field_type=template.field_type)
         else:
             event = Event.objects.create(
                 facility=template.facility,
@@ -460,7 +463,10 @@ def test_editor_manipulated_post_keeps_protected_row_with_server_error(
 
 def test_editor_deactivation_post_preserves_slug(client, admin_user, referenced_template):
     client.force_login(admin_user)
-    options = [{"slug": "used", "label": "Changed label", "is_active": False}]
+    options = [
+        {"slug": "used", "label": "Changed label", "is_active": False},
+        {"slug": "unused", "label": "Unused", "is_active": True},
+    ]
 
     response = client.post(
         reverse("core:config_fieldtemplate_update", args=[referenced_template.pk]),

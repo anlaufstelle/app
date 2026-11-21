@@ -589,7 +589,7 @@ Afterwards, the organization, facility, default settings, the **default catalog 
 
 > **Note:** If an organization or facility with the given name already exists, it will be reused. An existing username will not be overwritten.
 
-> **Adding a second facility in the Django admin (#1970):** Additional facilities are created at runtime under **Anlaufstelle Core > Facilities > Add facility** -- that is the only path in the user interface, and it is reserved for `super_admin`. Select the bundled catalog in the **Package** field; `default` is preselected. Saving creates the **same package-specific baseline** as `setup_facility --package <name>`: settings record, selected catalog, matching time filters, and the quick templates declared for that package. The new facility is documentable immediately; all that remains is to assign at least one account to it under **Anlaufstelle Core > User**. The baseline is created **exactly once, when the facility is added**: the package field is absent when the facility is edited later, and saving it again does not touch its stock -- not even when that stock is empty. Facilities that were created in the admin and stayed empty are therefore provisioned explicitly: the default catalog with `manage.py load_package --default --facility <uuid>` (command including the role override above), time filters and quick templates by hand under **Anlaufstelle Core > Time filter** and **Anlaufstelle Core > Quick templates**.
+> **Adding a second facility in the Django admin (#1970):** Additional facilities are created at runtime under **Anlaufstelle Core > Facilities > Add facility** -- that is the only path in the user interface, and it is reserved for `super_admin`. Select the bundled catalog in the **Package** field; `default` is preselected. Saving creates the **same package-specific baseline** as `setup_facility --package <name>`: settings record, selected catalog, matching time filters, and the quick templates declared for that package. The new facility is documentable immediately; all that remains is to assign at least one account to it under **Anlaufstelle Core > User**. The baseline is created **exactly once, when the facility is added**: the package field is absent when the facility is edited later, and saving it again does not touch its stock -- not even when that stock is empty. Facilities that were created in the admin and stayed empty are therefore provisioned explicitly: the default catalog with `manage.py load_package --default --facility <uuid>` (command including the role override above), time filters and quick templates by hand under **Anlaufstelle Core > Time filter** and **Management > Quick templates**.
 
 > **Organization as a branding shell:** The organization serves only as a carrier branding container (logo, name in reports). There is no org-admin and no cross-facility effect through it -- cross-facility access runs exclusively through `super_admin` and `/system/`. Architecture decision: [ADR-018](../adr/018-rollenmodell-superadmin.md).
 
@@ -644,12 +644,13 @@ When a location closes, **archiving** is the intended route -- not deletion. Und
 
 ### 2.3 Settings per Facility
 
-Under **Management → Settings** (groups "General and convenience", "Security" and "Data protection and retention periods"), you can configure the following key fields, among others; the complete field list is shown directly in the settings form:
+Under **Management → Settings** (groups "General and convenience", "Document types", "Security" and "Data protection and retention periods"), you can configure the following key fields, among others; the complete field list is shown directly in the settings form:
 
 | Field | Default | Description |
 |---|---|---|
 | Full name | -- | Displayed in reports |
-| Default documentation type | -- | Pre-selected type for new entries |
+| Default document type for contacts and events | -- | Preselected type when documenting a contact or event |
+| Default document type for people, cases, episodes or tasks | -- | Separate default for each creation form. The user’s role must be permitted to use the type. |
 | Session timeout (minutes) | 30 | Automatic logout after inactivity |
 | Maximum session duration (hours) | 12 | Upper bound from sign-in, regardless of activity: after this time the session always ends and a new login is required. Allowed range 1-168; must be **greater** than the session timeout (converted to minutes), otherwise the form rejects the input. A change only takes effect at the **next** login -- sessions already running keep the deadline set when they signed in |
 | Retention anonymous (days) | 90 | Deletion period for anonymous contacts |
@@ -672,9 +673,9 @@ Under **Management → Settings** (groups "General and convenience", "Security" 
 > |---|---|---|
 > | Default catalog of documentation types | Management > Document types | **Blocking:** without an event type the type selector in "Document contact" stays empty and nothing can be documented |
 > | Default shifts: early (08-16), late (16-22), night (22-08) | Anlaufstelle Core > Time filter (technical maintenance) | Convenience: the timeline then evaluates the full day instead of a shift window; handover view and live tally have no shift reference |
-> | Quick templates "Kurzkontakt" and "Beratungskontakt" on the "Kontakt" type | Anlaufstelle Core > Quick templates | Convenience: recurring contacts are filled in by hand (see [Section 2.8](#28-quick-templates)) |
+> | Quick templates "Kurzkontakt" and "Beratungskontakt" on the "Kontakt" type | Management > Quick templates | Convenience: recurring contacts are filled in by hand (see [Section 2.8](#28-quick-templates)) |
 >
-> **Once at creation, not on every save:** if a facility already carries its own documentation types, time filters, or quick templates at the moment it is created, that group is left **untouched** -- the check runs per group, and a single existing object is enough. Every later save of the facility in the admin leaves all three groups alone anyway: labels and orderings maintained in the admin are never silently reset to the shipped state, and deleted default shifts do not come back on their own. Pulling things in is explicit: `manage.py load_package --default` fetches the shipped catalog state (see [Section 2.2](#22-create-a-facility-and-application-support)); time filters and quick templates you create yourself under **Anlaufstelle Core > Time filter** and **Anlaufstelle Core > Quick templates**. One exception: running the initial setup `setup_facility` again with the **same** organization and facility names provisions whatever is empty at that point -- if you deleted every time filter, you get the three default shifts back; the command states for each stock whether it created it or left it alone.
+> **Once at creation, not on every save:** if a facility already carries its own documentation types, time filters, or quick templates at the moment it is created, that group is left **untouched** -- the check runs per group, and a single existing object is enough. Every later save of the facility in the admin leaves all three groups alone anyway: labels and orderings maintained in the admin are never silently reset to the shipped state, and deleted default shifts do not come back on their own. Pulling things in is explicit: `manage.py load_package --default` fetches the shipped catalog state (see [Section 2.2](#22-create-a-facility-and-application-support)); time filters and quick templates you create yourself under **Anlaufstelle Core > Time filter** and **Management > Quick templates**. One exception: running the initial setup `setup_facility` again with the **same** organization and facility names provisions whatever is empty at that point -- if you deleted every time filter, you get the three default shifts back; the command states for each stock whether it created it or left it alone.
 
 > **Every facility has exactly one settings record.** The row is created automatically as soon as the facility is created -- by the interactive `setup_facility`, when adding it in the admin under **Anlaufstelle Core > Facilities**, and (retroactively, for existing data) on every `migrate` run. This is not a formality: `enforce_retention` and `create_statistics_snapshots` **skip** a facility without a settings record -- no retention period would be enforced for it and no statistics snapshots would be created. Both jobs log such a case at `WARNING` level (`No settings for ..., skipping.`); if that message shows up in the log it is an operational fault, not noise.
 
@@ -689,7 +690,7 @@ The regular path for an application support is **Management > Access > Create ac
 - **2FA required:** Requires a second factor for this individual account
 - **Deletion confirmation:** Adds the account to the approver pool for deletion requests
 
-Existing accounts can be edited, deactivated, or reactivated there. Application support cannot deactivate or demote their own account. The product UI does not permanently delete accounts: deactivation is the regular lifecycle; permanent deletion remains a reviewed technical exception. `super_admin`, bootstrap, and emergency work stay under **Anlaufstelle Core > User** in the Django admin; there, a `super_admin` can also toggle **2FA required** for these accounts; the field sits in the same form and is therefore also visible when an application support edits a regular account of their own facility (in addition to the Management > Access route). Each such change appears in the audit log as `USER_ACCESS_UPDATED` with `mfa_required` among the changed fields. Quick templates and time filters also deliberately remain technical admin functions.
+Existing accounts can be edited, deactivated, or reactivated there. Application support cannot deactivate or demote their own account. The product UI does not permanently delete accounts: deactivation is the regular lifecycle; permanent deletion remains a reviewed technical exception. `super_admin`, bootstrap, and emergency work stay under **Anlaufstelle Core > User** in the Django admin; there, a `super_admin` can also toggle **2FA required** for these accounts; the field sits in the same form and is therefore also visible when an application support edits a regular account of their own facility (in addition to the Management > Access route). Each such change appears in the audit log as `USER_ACCESS_UPDATED` with `mfa_required` among the changed fields. Time filters also deliberately remain a technical admin function; application support maintains quick templates under **Management > Quick templates** ([Section 2.8](#28-quick-templates)).
 
 #### Conflict when editing an account
 
@@ -801,6 +802,12 @@ Under **Management > Document types**, open the relevant type and select **Edit*
 - If the type has a required field of another kind (for example text, selection, date, yes/no, or file), it does not appear in the tally.
 
 Enabling a type does not override visibility rules: it appears only to roles that may see the type and all of its required fields. Check the sensitivity levels of the assigned field templates before enabling a type.
+
+#### Knowledge base article types
+
+With the entity type **Knowledge article** you create article types, for example "Guide" and "Checklist". Every new type receives the protected core fields title, category and content, which all article types share. You assign further field templates on the type's detail page with **Assign field** and remove them there. Only active, unencrypted field templates with sensitivity Normal and without file upload are offered, because every role from Assistant upwards reads articles. Article types are always active and have sensitivity Normal; the edit form locks both settings. They belong to no report and can be neither deactivated nor deleted. A field template that holds saved article values cannot be removed from the type; deactivate it instead, and the values are kept. Fields saved empty and unticked yes/no fields do not count as saved values. If a facility has several article types, editors choose the type when they create an article ([User Guide § 2c](user-guide.md#2c-knowledge-base)).
+
+> **Rolling back an update:** Migration `0213_knowledge_article_types` lifts the limit of one article type per facility. Rolling back past this migration stops with a message while any facility has several article types. The application can neither delete nor merge article types: before a rollback, take a backup, then reassign the articles of the extra types to a remaining type directly in the database and delete the extra types with their field assignments there. Values of their additional fields stay stored but are no longer displayed.
 
 #### System Type
 
@@ -1064,6 +1071,16 @@ Once a bound is tightened, the central validator checks **every** write -- inclu
 
 If a bound turns out too tight, retract it at the same location: loosen or clear **Minimum Value**/**Maximum Value** on the field template. That takes effect immediately for future writes; previously blocked records become saveable again as soon as their stored value fits the (now wider) bound -- without anyone having to change a value after the fact. If the bound is instead maintained through a configuration package, a separate tri-state rule applies there (an omitted key leaves an existing bound untouched; only an explicit `null` removes it) -- see [docs/packages.md](../packages.md).
 
+#### Stopwatch on Number Fields
+
+On field templates of type **Number**, **Offer stopwatch** (**Management → Field templates**) adds a stopwatch to the field (#2783). It appears when a **contact is created**, online and in the offline form, and measures the duration. Only the number in whole minutes is stored, as before; reports, statistics and exports do not change. The form rejects the option for other field types.
+
+- **Where it does not appear:** when editing a saved contact, in the tally, in quick templates, and in person and case forms.
+- **Where the measurement lives:** start time and paused time are kept in the browser of the device only, not on the server. Signing out and "Quick exit" remove the measurement; an expired session does not. There is one measurement per field per browser; it lapses after 12 hours.
+- **Saving:** saving stops a running measurement and enters its minutes. A number typed by hand during the measurement is kept.
+- **Bounds and default:** **Minimum Value**, **Maximum Value** and the default apply unchanged. If the measured duration is outside the bounds, the form holds the save back and shows the bound.
+- **Packages:** the shipped packages enable the stopwatch on the `dauer` field (`stopwatch_enabled: true`). Existing facilities tick the checkbox themselves or apply their package again; a package run switches a disabled stopwatch back on. See [docs/packages.md](../packages.md) (German).
+
 ### 2.6b Fuzzy Search (pg_trgm)
 
 In addition to exact substring matching, the global person (pseudonym) search uses a **trigram-based fuzzy search** -- tolerant of typos and phonetic variants (e.g. "Schmidt" ↔ "Schmitt"). Implementation: [`src/core/services/dashboard/search.py`](https://github.com/anlaufstelle/app/blob/main/src/core/services/dashboard/search.py), function `search_similar_clients`.
@@ -1202,29 +1219,34 @@ Requests rejected by the rate limit (HTTP 429) write at most one `RATE_LIMITED` 
 
 ### 2.8 Quick Templates
 
-**Quick templates** are pre-filled documentation templates that speed up recurring documentation patterns (e.g. "Counseling 30 min", "Standard check-in"). Social worker can apply them with one click on the "Document contact" page.
+**Quick templates** are prefilled values for recurring patterns (e.g. "Counseling 30 min", "Standard check-in"). The team picks them at the top of the create form for contacts, people, cases, episodes, tasks and knowledge articles; contact templates are also offered by a home page widget.
 
 **User-facing documentation:** [User Guide § 3 -- Quick Templates](user-guide.md#quick-templates).
 
 #### Manage Templates
 
-Templates are maintained in the Django admin under **Anlaufstelle Core > Quick templates**.
+Application support (`facility_admin`) maintains the templates of their own facility under **Management > Quick templates** (`/config/quick-templates/`). The detail page of a documentation type links to the filtered list through **Quick templates for this type**. The Django admin view **Anlaufstelle Core > Quick templates** remains as a technical fallback.
 
-| Field | Description |
+| Column | Meaning |
 |---|---|
-| `facility` | Tenant-scoping -- each template belongs to exactly one facility |
-| `document_type` | Which documentation type is pre-selected when the template is applied |
-| `name` | Display name on the button (e.g. "Counseling 30 min") |
-| `prefilled_data` | JSON object `{slug: value}` -- maps field slugs to default values |
-| `sort_order` | Order in which buttons appear on the "Document contact" page |
-| `is_active` | Only active templates are offered for use |
-| `created_by` | User who created the template (informational only) |
+| **Name** | Display name of the template in the create form |
+| **ID** | Opens the template for editing; the row's only link |
+| **Area** | Event, person, case, episode, task or knowledge article, derived from the documentation type |
+| **Documentation type** | Type the template preselects |
+| **Prefilled fields** | Number of fields the template still prefills under the current configuration; fields that have since been deactivated or are no longer permitted do not count |
+| **Status** | **Active** only if both the template and its documentation type are active |
+
+Above the table, **Documentation type** narrows the list to one type. **New quick template** first asks for the active documentation type (**Next**); it cannot be changed later. Then set **Name**, sort order and **Active**, and the defaults under **Prefilled values**. Yes/no fields also offer **— No default —**. Besides the type's fields, fixed items can be prefilled: the contact stage for people, the title for cases, episodes and tasks, and type and priority for tasks. Only unencrypted items with effective sensitivity Normal can be prefilled, never files; for types at Elevated or High the section is therefore absent. If an existing template holds values that are no longer permitted for its type, the form says so; saving drops them.
+
+**Deleting:** In the edit form, **Delete** opens a confirmation page; only **Delete permanently** removes the template. Entries already documented stay unchanged. To stop offering a template for a while, deactivate it instead. A documentation type cannot be deleted while it still has quick templates.
+
+Creating, changing and deleting appear in the audit log as `CONFIG_CREATE`, `CONFIG_UPDATE` and `CONFIG_DELETE` with the template name and the names of the changed fields, without the prefilled values.
 
 #### `prefilled_data` -- Filter Rules
 
 The service layer applies a **whitelist filter** before writing and again before applying a template ([`src/core/services/dashboard/quick_templates.py`](https://github.com/anlaufstelle/app/blob/main/src/core/services/dashboard/quick_templates.py)). Values are kept only if:
 
-- the slug belongs to the selected documentation type,
+- the slug belongs to an active field of the selected documentation type,
 - the effective sensitivity of the field is `NORMAL` (no `ELEVATED`/`HIGH` prefill),
 - the field is not encrypted (`is_encrypted=False`) and is not a `FILE` field,
 - for `SELECT`/`MULTI_SELECT` fields, the value matches an **active** option of the current field template.
@@ -1233,20 +1255,19 @@ This makes templates **self-healing**: if an admin later deactivates a select op
 
 #### Role and Sensitivity Visibility
 
-Quick templates are filtered per user using [`user_can_see_document_type`](https://github.com/anlaufstelle/app/blob/main/src/core/services/compliance/sensitivity.py). An assistant, who cannot see `ELEVATED`/`HIGH` documentation types, will not see templates for those types either. This guarantees the button list never exposes a template a user cannot actually apply.
+Only active templates of active documentation types of the user's own facility are offered. Contact templates are available from Assistant upwards, templates for people, cases, episodes and tasks from Social worker upwards, and templates for knowledge articles only to Manager and Application support. In addition, [`allowed_sensitivities_for_user`](https://github.com/anlaufstelle/app/blob/main/src/core/services/compliance/sensitivity.py) filters by the type's sensitivity: an assistant, who cannot see `ELEVATED`/`HIGH` documentation types, will not see templates for those types either. No template is offered that the user could not actually apply.
 
 #### Operational Notes
 
-- Templates are a **convenience layer**, not a data source -- the resulting event must be reviewed and saved explicitly by the user, who can still edit every field.
-- Applying a template **does not overwrite** existing form values; it only fills empty fields.
-- There is currently **no custom UI** for template management beyond the Django admin. Users with the `facility_admin` role can maintain templates there (within their own facility).
+- Templates are a **convenience layer**, not a data source -- the resulting entry must be saved explicitly by the user, who can still edit every field.
+- A template opens the create form prefilled. If the user has already entered values there, a further template opens in a new tab; the earlier input stays in place.
 
 #### Relevant Files
 
 - Model: [`src/core/models/quick_template.py`](https://github.com/anlaufstelle/app/blob/main/src/core/models/quick_template.py)
-- Service: [`src/core/services/dashboard/quick_templates.py`](https://github.com/anlaufstelle/app/blob/main/src/core/services/dashboard/quick_templates.py)
-- View integration: [`src/core/views/events.py`](https://github.com/anlaufstelle/app/blob/main/src/core/views/events.py) (`EventCreateView`)
-- Tracking issue: #494
+- Service: [`src/core/services/dashboard/quick_templates.py`](https://github.com/anlaufstelle/app/blob/main/src/core/services/dashboard/quick_templates.py), management: [`src/core/services/config/quick_templates.py`](https://github.com/anlaufstelle/app/blob/main/src/core/services/config/quick_templates.py)
+- Management views: [`src/core/views/config/quick_templates.py`](https://github.com/anlaufstelle/app/blob/main/src/core/views/config/quick_templates.py)
+- Tracking issues: #494, #2843
 
 ### 2.9 Encrypted File Vault & Virus Scanning
 
@@ -2616,5 +2637,5 @@ Person anonymization clears these dynamic fields as well as related titles and g
 
 <!-- translation-source: docs/admin-guide.md -->
 <!-- translation-version: v0.99.11 -->
-<!-- source-hash: ed3ca1269af8998575d562096e62c8a86c7bd6c3 -->
-<!-- translation-date: 2026-11-18 -->
+<!-- source-hash: 9c49deaf670404d1130b7543bf579ab90fc7d9fc -->
+<!-- translation-date: 2026-11-21 -->

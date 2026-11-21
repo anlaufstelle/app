@@ -13,6 +13,7 @@ Dieses Handbuch und die [FAQ](faq.md) sind innerhalb der Anwendung unter „Hilf
    - [Strichliste](#strichliste)
    - [Arbeitszentrale](#2a-arbeitszentrale)
    - [Persönliche Listenansichten](#2b-persönliche-listenansichten)
+   - [Wissensdatenbank](#2c-wissensdatenbank)
 3. [Kontakt dokumentieren (Event erstellen)](#3-kontakt-dokumentieren-event-erstellen)
    - [Dateien-Übersicht](#3a-dateien-übersicht)
 4. [Personen verwalten](#4-personen-verwalten)
@@ -119,7 +120,11 @@ Klicken Sie am Fuß der Sidebar (mobil unter **Mehr**) auf **Abmelden**. Aus Dat
 
 ### Schnell verlassen
 
-Oben rechts steht ein kompakter roter Knopf: am breiten Fenster **Schnell verlassen**, am Handy **Verlassen**. Er bleibt beim Scrollen erreichbar und nimmt keine eigene Leiste ein. Er ist für Situationen gedacht, in denen jemand mitliest oder unerwartet neben Ihnen steht — am Empfangsplatz, im Frauenhaus, bei der Dokumentation an einem öffentlichen Ort.
+Der rote Knopf **Schnell verlassen** steht am Desktop rechts in der Kopfzeile. Am Handy steht **Verlassen** links neben der Suche. Der Knopf bleibt beim Scrollen erreichbar und ist für Situationen gedacht, in denen jemand mitliest oder unerwartet neben Ihnen steht, etwa am Empfangsplatz, im Frauenhaus oder bei der Dokumentation an einem öffentlichen Ort.
+
+Der Knopf ist standardmäßig sichtbar. Unter **Mein Profil → Mitschauen-Schutz** können Sie **Knopf ‚Verlassen‘ anzeigen** aus- und wieder einschalten. Die Tastenkürzel funktionieren in beiden Einstellungen. Auf Geräten ohne Tastatur gibt es dann keinen Schnellausstieg mehr, wenn der Knopf ausgeblendet ist.
+
+In den Offline-Ansichten wird der Knopf immer angezeigt.
 
 Ein Klick bewirkt drei Dinge in dieser Reihenfolge:
 
@@ -167,7 +172,7 @@ Ungültige Kalendertage (zum Beispiel `30.02.2026`) und Werte außerhalb der erl
 
 ## 2. Startseite – Zeitstrom
 
-Nach dem Login landen Sie auf dem **Zeitstrom** (`/`) — einem chronologischen Tagesfeed, der Kontakte, Systemaktivitäten, Aufgaben und Hausverbote in einer einheitlichen Ansicht zusammenführt.
+Der **Zeitstrom** (`/`) führt Kontakte, Systemaktivitäten, Aufgaben und Hausverbote in einem chronologischen Tagesfeed zusammen. Die [Startseite Ihrer Rolle](#2a-arbeitszentrale) erreichen Sie getrennt davon.
 
 Auf dem Handy steht der Titel der Hauptliste neben **Verlassen**. Auf Seiten mit Rücklink finden Sie dort den Rückweg. Die Lupe öffnet das Suchfeld. Mit **Esc** schließen Sie es und kehren zum Suchknopf zurück.
 
@@ -324,19 +329,29 @@ Das Suchfeld der Kopfzeile durchsucht auf dieser Seite die Kontakte-Liste: Die L
 
 **Sichtbarkeit:** Assistenz, Fachkraft, Leitung und Anwendungsbetreuung sehen Kontakte der eigenen Einrichtung, auch Erfassungen anderer Mitarbeitender, mit derselben Sensibilitätsgrenze wie im Zeitstrom: Assistenz nur **Normal**, Fachkraft bis **Erhöht**, Leitung und Anwendungsbetreuung auch **Hoch**. Gelöschte Kontakte und Kontakte im Papierkorb fehlen. Die Systemadministration hat keinen Zugang zu dieser Arbeitsliste.
 
-**Ergebnisse:** In der Standardreihenfolge stehen die neuesten Kontakte zuerst, mit 25 Einträgen je Seite. Neben der Überschrift steht die Gesamtzahl der Filtertreffer; sie aktualisiert sich beim Filtern. Tagesköpfe nennen das sprachabhängige Kurzdatum (zum Beispiel „Fr, 23. Okt“ auf Deutsch, „Fri, Oct 23“ auf Englisch) und die Zahl aller Filtertreffer dieses Tages, auch wenn der Tag auf mehreren Seiten erscheint. Maßgeblich ist der lokale Kalendertag des Kontaktzeitpunkts in der Zeitzone der Anwendung, nicht der Beginn einer Nachtschicht. In dieser Standardansicht zeigt die Zeitspalte nur die Uhrzeit. Daneben stehen Typ, Person beziehungsweise „Anonym“, Vorschauangaben, ab Fachkraft der Fall sowie „Erfasst von“; am Desktop benennt eine Kopfzeile die Spalten, mobil bleiben die Einträge zweizeilig. Klicken Sie auf die Zeile oder fokussieren Sie ihren Zeilenknopf und drücken Sie Enter beziehungsweise die Leertaste, um die Angaben auf- und zuzuklappen. Sie sehen dieselben rollenberechtigten Feldwerte wie im Zeitstrom. **Zum Eintrag** öffnet weiterhin die Detailansicht. Die Filter stehen in der Adresse und bleiben beim Teilen, Seitenwechsel und mit der Zurück-/Vorwärts-Taste erhalten, einschließlich der Formularwerte.
+**Ergebnisse:** In der Standardreihenfolge stehen die neuesten Kontakte zuerst, mit 25 Einträgen je Seite. Neben der Überschrift steht die Gesamtzahl der Filtertreffer; sie aktualisiert sich beim Filtern. Tagesköpfe nennen das sprachabhängige Kurzdatum (zum Beispiel „Fr, 23. Okt“ auf Deutsch, „Fri, Oct 23“ auf Englisch) und die Zahl aller Filtertreffer dieses Tages, auch wenn der Tag auf mehreren Seiten erscheint. Maßgeblich ist der lokale Kalendertag des Kontaktzeitpunkts in der Zeitzone der Anwendung, nicht der Beginn einer Nachtschicht. In dieser Standardansicht zeigt die Zeitspalte nur die Uhrzeit. Daneben stehen Typ, Person beziehungsweise „Anonym“, Vorschauangaben, ab Fachkraft der Fall sowie „Erfasst von“; am Desktop benennt eine Kopfzeile die Spalten, mobil bleiben die Einträge zweizeilig. Klicken Sie auf die Zeile oder fokussieren Sie ihren Zeilenknopf und drücken Sie Enter beziehungsweise die Leertaste, um die Angaben auf- und zuzuklappen. Sie sehen dieselben rollenberechtigten Feldwerte wie im Zeitstrom. Die **ID** über der Zeile öffnet die Detailansicht. Die Filter stehen in der Adresse und bleiben beim Teilen, Seitenwechsel und mit der Zurück-/Vorwärts-Taste erhalten, einschließlich der Formularwerte.
 
 Die Liste bietet keinen Export; Exportmöglichkeiten bleiben im Bereich [Statistik und Export](#7-statistik-und-export). Persönliche Spalten, gespeicherte Filter und erlaubte Sammelaktionen beschreibt [Persönliche Listenansichten](#2b-persönliche-listenansichten). Kontakt-Feldfilter allein erzeugen keinen Zugriffs-Audit. Werden jedoch gewählte dynamische Personen- oder Fallspalten ausgegeben, gilt deren gesondertes Sammel-Audit; beim Öffnen einer Detailansicht gelten deren Zugriffsregeln.
 
+### Aktivitätenliste
+
+Die **Aktivitätenliste** (`/activities/`) zeigt die Aktivitäten des Zeitstroms über mehrere Tage. Sie öffnen sie über **Aktivitäten** in der Seitenleiste, mobil über **Mehr → Aktivitäten**, oder im Zeitstrom mit dem Filter **Aktivitäten** über **Zur Aktivitätenliste**; dann übernimmt die Liste den Tag und eine gewählte Schicht. Die Leiste filtert nach **Aktion**, **Objekttyp**, Zeitraum (**Von** / **Bis**) und **Schicht**; das Suchfeld der Kopfzeile findet Aktivitäten nach Pseudonym der Person oder Name des ausführenden Kontos.
+
+Die neuesten Aktivitäten stehen zuerst, auf Seiten verteilt. Ein Klick auf die **Beschreibung** klappt die Details in derselben Zeile auf, auch per Tastatur und ohne JavaScript; **Zum Objekt** öffnet den betroffenen Eintrag, wenn Sie ihn öffnen dürfen. Sie sehen dieselben Aktivitäten wie im Zeitstrom; die Assistenz sieht keine Aktivitäten zu Fällen und Meilensteinen.
+
 ## 2a. Arbeitszentrale
 
-Die **Arbeitszentrale** (`/start/`) ist die Landingpage der **Leitung** — eine Übersichtsseite, die bestehende Daten zu kompakten Kacheln verdichtet. Der Sidebar-Link **„Arbeitszentrale"** (oberhalb des Zeitstroms) erscheint deshalb nur für die Leitung. Der Zeitstrom unter `/` bleibt unverändert.
+Bei der Anmeldung ohne direktes Ziel öffnet sich die Übersicht Ihrer Rolle. Im Menü finden Sie die Übersicht oberhalb des Zeitstroms.
 
-Alle übrigen Rollen werden von `/start/` direkt an ihren Arbeitsplatz umgeleitet:
+- **Fachkraft, Assistenz und Anwendungsbetreuung** öffnen die **Startseite** (`/start/`). Dort stehen unter anderem Schnellaktionen, die Strichliste, eine kurze Feed-Vorschau, die Übergabe und Aufgaben. Die Anwendungsbetreuung erreicht ihre Verwaltungsübersicht über den Baustein **Verwaltung**.
+- **Leitung** öffnet die **Arbeitszentrale** (`/start/`).
+- **Systemadministration** öffnet den **Systembereich** (`/system/`).
 
-- **Fachkraft / Assistenz** — zum Zeitstrom (`/`); Kontakte und eigene Aufgaben stehen dort in der Kennzahlenzeile oberhalb des Feeds (siehe [Was der Zeitstrom zeigt](#was-der-zeitstrom-zeigt)).
-- **Anwendungsbetreuung** (`facility_admin`) — zur Verwaltungs-Übersicht (`/verwaltung/`).
-- **Systemadministration** (`super_admin`) — zum Systembereich (`/system/`).
+Über **Startseite anpassen** wählen und ordnen Sie die Bausteine Ihrer Rolle. Die Einstellung gehört zu Ihrem Konto und gilt in der jeweiligen Einrichtung. **Rollenstandard wiederherstellen** setzt sie zurück.
+
+Die Startseite bietet Bausteine für Wiedervorlagen, zuletzt von Ihnen bearbeitete Einträge und Schnellvorlagen für Kontakte. In den Details einer gespeicherten Ansicht oder eines gespeicherten Filters können Sie einen direkten Einstieg auf der Startseite anheften. Die Startseite zeigt bis zu zehn angeheftete Ansichten. Ist eine Ansicht nicht mehr nutzbar, führt ihr Einstieg zu den Details der Ansicht, wo Sie sie anpassen oder lösen können.
+
+Im Baustein **Hausverbote** können Sie die Details auf- und zuklappen. Eine Änderung der sichtbaren Hausverbote blendet den aktualisierten Hinweis wieder ein. Eine sichtbare Anzahl bleibt erreichbar, wenn Sie den Baustein ausblenden.
 
 **Leitung** — Titel „Leitungs-Arbeitszentrale", DSGVO-Workflows, Retention und Statistik:
 
@@ -359,6 +374,10 @@ Unter den Einträgen nennt die Fußzeile den angezeigten Bereich, zum Beispiel �
 Während die Liste neu lädt, bleiben die bisherigen Zeilen abgeblendet stehen, und neben der Überschrift steht „Liste wird aktualisiert …“. Schlägt das Laden fehl, erscheint über der Tabelle der Hinweis „Die Liste konnte nicht aktualisiert werden. Angezeigt wird der letzte Stand.“ mit **Erneut versuchen**.
 
 Auch die übrigen Tabellen, etwa Audit-Log, Dateien, Papierkorb und Statistik, verwenden diesen Rahmen; auf dem Smartphone wird dort jede Zeile zu einer Karte mit beschrifteten Angaben.
+
+In Personen, Kontakten, Fällen, Feldvorlagen, Dokumentationstypen, **Schnellvorlagen**, Audit-Log, Datenimport, **Zugänge**, **Redaktion** und **Dateien** öffnet die **ID** den Eintrag; Titel, Pseudonyme und Namen stehen als Text in der Zeile. Die ID nennt die ersten acht Zeichen der Kennung, die vollständige Kennung erscheint beim Überfahren mit der Maus; in **Zugänge** ist sie eine laufende Nummer. Screenreader lesen die gekürzte ID zusammen mit dem Eintrag vor, zum Beispiel mit dem Pseudonym oder „Kontakt vom …“. In **Dateien** öffnet die ID die Person, den Fall oder das Ereignis, dem die Datei zugeordnet ist; der Download bleibt eine eigene Schaltfläche. In den Papierkörben und den Tabellen der Systemadministration ist die ID kein Link.
+
+**Zurück zur Ausgangsseite:** Öffnen Sie einen Eintrag aus einer Liste, einer Detailseite, der Suche, dem Wissen, der Hilfe oder einer Übersicht in Datenschutz, Statistik, Verwaltung oder Systembereich, führt der Rücklink oben auf der Seite dorthin zurück, mit den Filtern der Ausgangsseite. Ist sie der vorige Eintrag im Browserverlauf, kehren Sie auch an die bisherige Scrollposition zurück. Kommen Sie aus einem Formular oder von außerhalb, führt der Rücklink zum festen Ziel der Seite, nach dem Speichern eines Kontakts etwa zum Zeitstrom.
 
 ### Die gesamte Trefferliste sortieren
 
@@ -392,7 +411,9 @@ Vor dem Laden und Speichern werden Bedingungen, Feldart und -zuordnung, Spalten,
 
 **Ansichten → Spalten anpassen** steht an Kontakte-, Personen- und Falllisten sowie in der Feldvorlagen-Übersicht und öffnet die Seite **Ansicht anpassen**. Die Seite sagt oben, ob Sie Ihre Standardspalten für diese Liste oder die Spalten einer geladenen Ansicht bearbeiten. Unter **Angaben hinzufügen** steht eine durchsuchbare, nach Quelle, Dokumentationstyp und Feldgruppe gegliederte Liste; jede Angabe hat einen eigenen Knopf **Hinzufügen**, und eine Statuszeile nennt die Zahl der verfügbaren Angaben. Gewählte Angaben verschieben Sie mit **Nach oben/Nach unten** oder entfernen sie. Ohne aktive benannte Ansicht übernimmt **Speichern** die Reihenfolge für Ihr Konto, diese Einrichtung und Listenart; **Standard wiederherstellen** stellt die ursprüngliche Ausgabe her. Die Auswahl bleibt beim Filtern und Blättern erhalten und funktioniert auch ohne JavaScript. Mobil erscheinen dieselben gewählten Angaben mit Beschriftung. Der Zugang zum Eintrag und notwendige Hinweise zu Verarbeitungssperren, Hausverboten, laufenden Vorgängen und Offline-Mitnahme bleiben erhalten.
 
-In einer angepassten Ansicht steht **Eintrag und Hinweise** zuerst. Wählen Sie je nach Liste **Pseudonym**, **Zeitpunkt**, **Titel** oder **Name**, um den lesbaren Eintrag direkt zu verlinken. Wenn die Angabe ausgeblendet ist, öffnet der Link **Details** den Eintrag. Die technische **ID** können Sie als eigene Spalte hinzufügen. Standardmäßig ist sie ausgeblendet.
+In einer angepassten Ansicht steht **Eintrag und Hinweise** zuerst. Dort öffnet die **ID** den Eintrag; sie bleibt in jeder Ansicht sichtbar und ist nicht als eigene Spalte wählbar. Wählen Sie je nach Liste **Pseudonym**, **Zeitpunkt**, **Titel** oder **Name**, steht diese Angabe lesbar neben der ID.
+
+Personen- und Falllisten bieten die Grundangabe **Erstellt von** allen Rollen, die die Liste sehen. Dateien, Datenimport und die Papierkörbe für Personen und Fälle haben keinen Spaltenkatalog: Dort blendet **Spalten anpassen** über der Tabelle nur die Spalte **Erstellt von** für Ihr Konto ein oder aus und führt danach zur Liste mit ihren Filtern zurück. Im Datenimport ist die Spalte zunächst eingeblendet, in den übrigen Listen ausgeblendet. Sie nennt den Anzeigenamen, sonst Vor- und Nachnamen, sonst den Benutzernamen; in Personen und Fällen sortiert die Spalte in derselben Reihenfolge. Gehört das Konto zu einer anderen Einrichtung, steht dort **Nicht verfügbar**; ohne Konto, etwa nach dessen Löschung, steht dort **Nicht angegeben**. Dieselbe Regel gilt für **Erstellt von** im Importlauf und für **Gelöscht von** in den Papierkörben.
 
 Dynamische Felder können für **alle passenden Typen** oder **nur einen bestimmten Typ** gewählt werden. Entscheidend ist immer die tatsächliche Feldzuordnung des Eintrags. Kontakte bieten außerdem Angaben ihrer direkt verknüpften Person und, ab Fachkraft, ihres direkt verknüpften Falls; Fälle bieten Angaben ihrer Person und den Namen der fallverantwortlichen Fachkraft. Es gibt keine automatische Verbindung Kontakt → Fall → Person. Anonyme Kontakte rekonstruieren keine Person. Die Feldvorlagen-Übersicht bietet Verwendungszahlen und höchstens fünf lesbare Typnamen mit einem Hinweis auf weitere.
 
@@ -416,6 +437,24 @@ Die Vorschau nennt die Wirkung je Eintrag. **Kontakte mit Personen der Stufe „
 
 Eigene Löschanträge, Zusammenführungen und Herabstufungen müssen getrennt beziehungsweise von einer anderen berechtigten Person geprüft werden. Die Bestätigung gilt höchstens 15 Minuten und nur für den geprüften Stand. Geänderte, gesperrte oder nicht mehr verfügbare Einträge werden nicht blind bearbeitet. Das Ergebnis nennt **ausgeführt**, **bereits erledigt** oder den Fehler je Zeile: Erfolgreiche Aktionen bleiben bestehen, auch wenn andere Zeilen scheitern. **Eintrag einzeln prüfen** hilft bei abgewiesenen Zeilen; **Zurück zur Liste** kehrt zur Liste zurück. Bestehende Rollen-, Verarbeitungssperr-, Lösch- und Auditregeln gelten für jedes Objekt weiterhin.
 
+## 2c. Wissensdatenbank
+
+Unter **Wissen** lesen alle Rollen ab Assistenz die veröffentlichten Artikel der Einrichtung. Leitung und Anwendungsbetreuung schreiben, veröffentlichen und archivieren Artikel unter **Wissen → Redaktion**.
+
+### Tabellen in Artikeln
+
+Artikel werden in Markdown geschrieben. Eine Tabelle besteht aus einer Kopfzeile, einer Trennzeile und den Datenzeilen; Spalten trennen Sie mit `|`. Doppelpunkte in der Trennzeile richten eine Spalte aus: `:--` links, `:-:` zentriert, `--:` rechts. Leere Zellen bleiben leer. Ist eine Tabelle breiter als der Artikel, lässt sie sich innerhalb des Artikels waagerecht scrollen, auch mit der Tastatur, nachdem Sie die Tabelle mit **Tab** angesteuert haben. Der private Notizblock im Profil zeigt Tabellen nicht an; dort bleibt die Eingabe Text.
+
+### Artikeltypen und Zusatzfelder
+
+Hat die Einrichtung mehrere Artikeltypen, wählen Sie beim Anlegen eines Artikels zuerst den **Dokumentationstyp**. Danach erscheinen die Zusatzfelder dieses Typs unter den Feldern für Titel, Kategorie und Inhalt; ohne JavaScript lädt **Zusatzfelder laden** sie. Speichern Sie, bevor die Felder des gewählten Typs geladen sind, lädt die Anwendung zuerst diese Felder und speichert noch nicht. Ohne gewählten Typ speichert sie ebenfalls nicht, auch wenn während des Schreibens ein zweiter Artikeltyp hinzugekommen ist; Ihre Eingaben bleiben im Formular. Wechseln Sie den Typ, bleiben Titel, Kategorie, Inhalt und gemeinsame Zusatzfelder erhalten. Würden ausgefüllte Zusatzfelder wegfallen, nennt die Anwendung sie und fragt nach: **Typ beibehalten** behält Typ und Eingaben, **Typ wechseln** verwirft die genannten Felder. Ein gespeicherter Artikel behält seinen Typ. In der Leseansicht stehen ausgefüllte Zusatzfelder unter dem Inhalt; leere Felder und ein nicht angehaktes Ja/Nein-Feld erscheinen dort nicht.
+
+### Redaktion: Filter, Ansichten und Sammelaktionen
+
+**Wissen → Redaktion** filtert nach Status, Kategorie und Dokumentationstyp. Im Panel **Filter** stehen **Zuletzt geändert am** als Schnellwahl oder mit eigenen Datumsgrenzen und, nach Wahl eines Typs, dessen Feldfilter. Über das Menü **Ansichten** speichern Sie Filter und Ansichten mit Spalten, auch **Erstellt von**, und Sortierung wie in den anderen Listen (siehe [Persönliche Listenansichten](#2b-persönliche-listenansichten)).
+
+Einen gespeicherten Filter mit Bedingungen holen Sie in seinen Details mit **Filter anheften** als Knopf in die Leiste der Redaktion; ein Klick lädt ihn, **Anheftung lösen** nimmt ihn wieder heraus. Markierte Artikel der aktuellen Seite lassen sich nach der Prüfseite gemeinsam archivieren oder reaktivieren (siehe [Mehrere Einträge bearbeiten](#mehrere-einträge-bearbeiten)).
+
 ## 3. Kontakt dokumentieren (Event erstellen)
 
 Ein **Event** ist ein einzelner dokumentierter Kontakt – z. B. ein Beratungsgespräch, eine Spritzentauschausgabe oder ein anonymer Besuch.
@@ -436,17 +475,30 @@ Sie werden zur Detailansicht des neu erstellten Eintrags weitergeleitet. Eine Er
 
 > **Tipp:** Wenn Sie von der Detailseite der Person aus einen Kontakt erfassen, ist die Person bereits vorausgefüllt.
 
+### Dauer mit der Stoppuhr messen
+
+Hat Ihre Einrichtung am Feld **Dauer** die Stoppuhr eingeschaltet, stehen beim Anlegen eines Kontakts unter dem Feld **Start**, **Pause**, **Stopp** und **Zurücksetzen**.
+
+1. Drücken Sie zu Beginn des Gesprächs **Start**. Die Stoppuhr zeigt die laufende Zeit und seit wann sie läuft.
+2. Mit **Pause** und **Fortsetzen** unterbrechen Sie die Messung.
+3. **Stopp** trägt die Dauer in ganzen Minuten in das Feld ein. Sie können die Zahl danach von Hand ändern.
+
+- **Speichern stoppt mit:** Speichern Sie, während die Stoppuhr noch läuft oder pausiert ist, wird die gemessene Dauer eingetragen. Haben Sie während der Messung selbst eine Zahl eingetippt, bleibt Ihre Zahl stehen.
+- **Die Messung läuft weiter**, wenn Sie die Seite wechseln oder neu laden, das Gerät sperren oder die Verbindung abbricht. Öffnen Sie das Formular erneut, ist sie wieder da. **Zurücksetzen** verwirft sie.
+- **Abmelden beendet die Messung:** Beim Abmelden und bei „Schnell verlassen“ wird sie gelöscht.
+- Beim **Bearbeiten** eines gespeicherten Kontakts und in der **Strichliste** gibt es keine Stoppuhr.
+
 ### Schnell-Vorlagen (Quick-Templates)
 
-Wenn Ihre Administration für wiederkehrende Dokumentationsmuster **Schnell-Vorlagen** eingerichtet hat (z. B. „Beratungsgespräch 30 Min", „Standard-Check-in"), erscheinen diese oben auf der Seite „Kontakt dokumentieren" als Buttons.
+Wenn die Anwendungsbetreuung für wiederkehrende Muster **Schnell-Vorlagen** eingerichtet hat (z. B. „Beratungsgespräch 30 Min", „Standard-Check-in"), erscheinen sie oben im Anlageformular für Kontakte, Personen, Fälle, Episoden, Aufgaben und Wissensartikel. Vorlagen für Kontakte bietet außerdem ein Baustein der [Startseite](#2a-arbeitszentrale).
 
-- **Klick auf einen Button** füllt das Formular mit den hinterlegten Werten und dem passenden Dokumentationstyp vor.
-- **Alle Felder bleiben bearbeitbar** — die Vorlage liefert nur Defaults, keine Sperre.
-- **Bereits ausgefüllte Felder werden nicht überschrieben** — die Vorlage füllt nur leere Felder.
-- **Rollen-Filter:** Sie sehen nur Vorlagen, deren Dokumentationstyp Sie laut Ihrer Rolle einsehen dürfen. Assistenzen sehen daher keine Vorlagen für erhöhte/hohe Sensitivität.
+- **Klick auf eine Vorlage** öffnet das Formular mit dem passenden Dokumentationstyp und den hinterlegten Werten.
+- **Alle Felder bleiben bearbeitbar** — die Vorlage liefert nur Vorbelegungen, keine Sperre.
+- **Ihre Eingaben bleiben erhalten:** Haben Sie im Formular schon etwas eingegeben, öffnet eine weitere Vorlage einen neuen Tab; das bisherige Formular bleibt unverändert. Ohne JavaScript öffnen Vorlagen immer einen neuen Tab.
+- **Rollen-Filter:** Sie sehen nur Vorlagen, deren Dokumentationstyp Sie laut Ihrer Rolle einsehen dürfen. Assistenzen sehen daher keine Vorlagen für erhöhte/hohe Sensitivität. Vorlagen für Kontakte gibt es ab Assistenz, für Personen, Fälle, Episoden und Aufgaben ab Fachkraft, für Wissensartikel für Leitung und Anwendungsbetreuung.
 - **Selbstheilend:** Wurde nach Anlage einer Vorlage eine Auswahl-Option deaktiviert, wird der betroffene Wert beim Anwenden stillschweigend verworfen — Sie wählen dann einfach einen aktuell gültigen Wert.
 
-> **Hinweis:** Vorlagen werden von Administratoren im Django-Admin-Bereich angelegt und gepflegt. Wenn Sie feststellen, dass Sie dasselbe Dokumentationsmuster immer wieder tippen, bitten Sie die Administration, eine Schnell-Vorlage dafür zu hinterlegen.
+> **Hinweis:** Die Anwendungsbetreuung pflegt die Vorlagen unter **Verwaltung → Schnellvorlagen**. Wenn Sie feststellen, dass Sie dasselbe Dokumentationsmuster immer wieder tippen, bitten Sie sie, eine Schnell-Vorlage dafür zu hinterlegen.
 
 ### Dateianhänge
 
@@ -745,7 +797,7 @@ Die **Suche** durchsucht gleichzeitig Personen (nach Pseudonym) und Ereignisse (
 
 ### Globale Suche (Schnellsuche)
 
-Das gemeinsame Suchfeld ist auf angemeldeten Online-Seiten **dauerhaft in der Kopfzeile** sichtbar, auf Desktop und Smartphone. Es wird für Rollen mit fachlichem Suchzugriff angezeigt. **Schnell verlassen** bleibt rechts erreichbar und in der Tastaturreihenfolge direkt nach dem Skip-Link.
+Das gemeinsame Suchfeld ist auf angemeldeten Online-Seiten **dauerhaft in der Kopfzeile** sichtbar, auf Desktop und Smartphone. Es wird für Rollen mit fachlichem Suchzugriff angezeigt. Ist **Schnell verlassen** ausgeblendet, nutzt die Suche die gesamte Zeile.
 
 1. Beginnen Sie mit der Eingabe im Suchfeld. Nach einer kurzen Verzögerung erscheinen Ergebnisse als Dropdown.
 2. Es werden maximal **5 Personen** und **5 Ereignisse** angezeigt.
@@ -907,7 +959,7 @@ Ein Zeitraum-Klick verwirft die Berichtsauswahl nicht — Karte und Vorschau ble
 
 Der Reiter **Freigaben** zeigt keine Statistik, sondern die markierten Herausgaben Ihrer Einrichtung: Zeitpunkt, Artefakt, Format, Berichtszeitraum, Empfänger und Zweck. Die Anzeige umfasst **50 Einträge je Seite**, unabhängig vom gewählten Statistik-Zeitraum. Beim Reiterwechsel bleibt dieser Zeitraum erhalten.
 
-**Als Herausgabe zählt** der erfolgreiche Download der internen Ereignisliste sowie eines Datensatz-Berichts als CSV, JSON, XML oder PDF mit Berichtszeitraum und Herausgabe-Markierung im Audit-Log. **Nicht erfasst** sind Berichtsvorschauen oder Weitergaben außerhalb der Anwendung, etwa weitergeleitete Dateien und Bildschirmfotos. Die Adresse `/statistics/external/` leitet auch mit `?format=json` zur Karte **Allgemeine Kennzahlen** weiter; dieser Aufruf ist keine Herausgabe und erzeugt keinen Export-Audit-Eintrag.
+**Als Herausgabe zählt** der erfolgreiche Download der internen Ereignisliste sowie eines Datensatz-Berichts als CSV, JSON, XML oder PDF mit Berichtszeitraum und Herausgabe-Markierung im Audit-Log. **Nicht erfasst** sind Berichtsvorschauen oder Weitergaben außerhalb der Anwendung, etwa weitergeleitete Dateien und Bildschirmfotos.
 
 **Überschneidungswarnung:** Die Seite markiert nicht identische, überlappende Berichtszeiträume desselben Artefakts. Die registrierten Zähldimensionen bestimmen verwandte Berichte: Zur Ereignisfamilie gehören **Allgemeine Kennzahlen**, **Summe von Zahlenfeldern**, **Beispiel: Ereignisse je Dokumentationstyp**, **Beispiel-Sachbericht**, Monatsverlauf, Beratungsstunden, Spritzentausch-Bilanz, Hausverbots-Übersicht und Leistungsverteilung, einschließlich ihrer Kategorien und Teilpopulationen. **Personen-Kennzahlen** teilen zusätzlich die Personendimension mit den allgemeinen Kennzahlen; Fall-Kennzahlen gehören nicht zur Ereignisfamilie. Zwischen verwandten Berichten lösen auch identische Zeiträume eine Warnung aus. Die Beziehung bedeutet keine Gleichheit der Grundgesamtheiten oder Maßeinheiten und keinen vollständigen Schutz vor Rückrechnung über alle Berichte. Dateiformat und Empfänger ändern diesen Vergleich nicht; wiederholte Downloads desselben Berichts mit identischem Zeitraum bleiben ausgenommen. Ältere Einträge ohne Backend-Schlüssel werden nach Format, ersatzweise Ziel gruppiert. Geprüft wird gegen **alle noch protokollierten passenden Herausgaben** der Einrichtung, auch außerhalb der angezeigten Seite und jenseits von 500 Einträgen. Der Hinweis oben zählt nur betroffene Herausgaben auf der aktuellen Seite. `RELEASE_LOG_LIMIT = 500` ist der Standard eines Service-Aufrufs, weder die Seitengröße noch eine Grenze dieser Zeitraumprüfung.
 

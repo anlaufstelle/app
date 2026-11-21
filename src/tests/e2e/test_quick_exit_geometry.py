@@ -293,9 +293,6 @@ def _measure_scrolled(page, label, *, online_toolbar=False):
             f"{label}: the toolbar must have its own opaque surface"
         )
         search = page.locator("[data-testid='header-search'] input[name='q']")
-        trigger = page.locator("[data-mobile-search-trigger]:visible")
-        if trigger.count():
-            trigger.click()
         expect(search).to_be_visible()
         expect(search).to_be_editable()
         search_on_top = search.evaluate(
@@ -307,9 +304,6 @@ def _measure_scrolled(page, label, *, online_toolbar=False):
         assert search_on_top, f"{label}: another element covers the search field centre"
         search.focus()
         expect(search).to_be_focused()
-        if trigger.count():
-            trigger.click()
-            expect(search).to_be_hidden()
     assert result["trapCount"] == 0, (
         f"{label}: {result['trapCount']} points outside the allowed surfaces are caught by the sticky wrapper, "
         f"e.g. {result['traps']}"

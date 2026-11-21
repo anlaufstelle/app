@@ -21,11 +21,9 @@ schreiben ``from core.services.events import create_event``.
 
 from core.services.events.context import (
     _build_prior_versions,
-    _format_field_display_value,
     build_attachment_context,
     build_event_conflict_state,
     build_event_detail_context,
-    filtered_server_data_json,
     resolve_default_document_type,
 )
 from core.services.events.crud import (
@@ -51,10 +49,7 @@ from core.services.events.feed import (
 )
 from core.services.events.fields import (
     CONTACT_STAGE_ORDER,
-    _is_file_marker,
     _snapshot_field_metadata,
-    _validate_data_json,
-    build_field_template_lookup,
     build_redacted_delete_history,
     is_multi_file_marker,
     is_singleton_file_marker,
@@ -62,11 +57,6 @@ from core.services.events.fields import (
     remove_restricted_fields,
     split_file_and_text_data,
     stage_index,
-)
-from core.services.events.history_diff import (
-    ENCRYPTED_PLACEHOLDER,
-    RESTRICTED_PLACEHOLDER,
-    compute_event_diff,
 )
 from core.services.events.idempotency import (
     get_idempotent_result,
@@ -78,7 +68,6 @@ from core.services.events.idempotency import (
 )
 from core.services.events.tally import (
     TALLY_IDEMPOTENCY_SCOPE,
-    TallyEligibility,
     TallyIneligibilityReason,
     TallyLiveContext,
     TallyMode,
@@ -98,38 +87,29 @@ from core.services.events.tally_undo import (
 
 __all__ = [
     "CONTACT_STAGE_ORDER",
-    "ENCRYPTED_PLACEHOLDER",
-    "RESTRICTED_PLACEHOLDER",
     "TALLY_IDEMPOTENCY_SCOPE",
     "TALLY_UNDO_SECONDS",
-    "TallyEligibility",
     "TallyIneligibilityReason",
     "TallyLiveContext",
     "TallyMode",
     "TallyUndoDenied",
     "_build_prior_versions",
-    "_format_field_display_value",
     "_format_preview_value",
-    "_is_file_marker",
     "_snapshot_field_metadata",
-    "_validate_data_json",
     "apply_attachment_changes",
     "approve_deletion",
     "build_attachment_context",
     "build_event_conflict_state",
     "build_event_detail_context",
     "build_feed_items",
-    "build_field_template_lookup",
     "build_redacted_delete_history",
     "build_tally_summary",
-    "compute_event_diff",
     "current_tally_context",
     "create_event",
     "decrypt_event_text_data",
     "enrich_events_with_preview",
     "evaluate_tally_eligibility",
     "finalize_staged_files",
-    "filtered_server_data_json",
     "get_idempotent_result",
     "get_time_range",
     "has_idempotency_payload_mismatch",

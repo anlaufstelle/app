@@ -115,6 +115,19 @@ class TestForeignCatalogSlugs:
         assert ensure_catalog_package(facility, "default") is not None
         assert DocumentType.objects.filter(pk=knowledge_type.pk).exists()
 
+    def test_additional_article_fields_belong_to_the_facility_catalog(self, facility):
+        """Refs #2994: only the protected core fields are part of the knowledge schema."""
+        from core.packages.catalog import parse_catalog_package
+        from core.services.facility_bootstrap import foreign_catalog_slugs, has_catalog_objects
+        from core.services.knowledge_schema import ensure_knowledge_schema
+
+        knowledge_type = ensure_knowledge_schema(facility)
+        extra = FieldTemplate.objects.create(facility=facility, slug="kontaktstelle", name="Kontaktstelle")
+        knowledge_type.fields.create(field_template=extra, sort_order=3)
+
+        assert has_catalog_objects(facility)
+        assert foreign_catalog_slugs(facility, parse_catalog_package("default")) == {"kontaktstelle"}
+
     def test_reports_inactive_document_types_and_field_templates_outside_package(self, facility):
         from core.packages.catalog import parse_catalog_package
         from core.services.facility_bootstrap import foreign_catalog_slugs

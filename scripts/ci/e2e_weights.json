@@ -38,6 +38,7 @@
   "test_contact_stage.py": 8.159,
   "test_contact_stage_audit_scope.py": 10.477,
   "test_contacts_navigation.py": 22.54,
+  "test_contextual_back_links.py": 47.991,
   "test_core_flow_reflow.py": 47.994,
   "test_crisis_escalation.py": 12.646,
   "test_critical_audit_filter.py": 28.206,
@@ -67,7 +68,6 @@
   "test_event_list_day_groups.py": 98.025,
   "test_event_min_contact_level_client_retained.py": 4.524,
   "test_export_statistics.py": 21.06,
-  "test_external_report.py": 9.132,
   "test_field_conditions.py": 46.887,
   "test_field_template_copy.py": 5.866,
   "test_fieldtemplate_default_value.py": 9.344,
@@ -90,6 +90,11 @@
   "test_keyboard_core_flows.py": 9.475,
   "test_keyboard_shortcuts.py": 2.59,
   "test_knowledge.py": 29.302,
+  "test_knowledge_article_types.py": 12.016,
+  "test_knowledge_editorial_filters.py": 6.731,
+  "test_knowledge_editorial_shortcuts.py": 6.938,
+  "test_knowledge_editorial_views.py": 15.595,
+  "test_knowledge_markdown_tables.py": 3.807,
   "test_layout.py": 26.711,
   "test_list_announcement.py": 18.596,
   "test_list_bulk_actions.py": 25.695,
@@ -146,6 +151,7 @@
   "test_pwa_offline.py": 92.589,
   "test_quick_capture.py": 80.758,
   "test_quick_exit.py": 70.204,
+  "test_quick_template_forms.py": 11.071,
   "test_rectification.py": 46.713,
   "test_reporting_backends.py": 44.554,
   "test_retention_chain.py": 15.514,
@@ -196,6 +202,7 @@
     "fallback": {
       "seconds_per_test": 2.9885,
       "test_counts": {
+        "test_activity_list.py": 3,
         "test_passkey_removal_takeover.py": 4,
         "test_quick_exit_geometry.py": 171
       }
@@ -255,6 +262,21 @@
       "files": [
         "test_knowledge.py",
         "test_personal_note.py"
+      ]
+    },
+    "crm_prs_measurement": {
+      "source": "crm-prs-3000-3017-new-specs-e2e.xml",
+      "measured_at": "2026-11-21T01:19:48.601073+00:00",
+      "head": "016d9edfac3847b37fced01a116523a9284cbc69",
+      "scale": 1.0,
+      "files": [
+        "test_contextual_back_links.py",
+        "test_knowledge_article_types.py",
+        "test_knowledge_editorial_filters.py",
+        "test_knowledge_editorial_shortcuts.py",
+        "test_knowledge_editorial_views.py",
+        "test_knowledge_markdown_tables.py",
+        "test_quick_template_forms.py"
       ]
     }
   }

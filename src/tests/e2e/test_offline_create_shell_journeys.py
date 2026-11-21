@@ -271,6 +271,71 @@ class TestColdOfflinePlusMenuCreate:
             _purge_offline(page)
             context.close()
 
+    def test_plus_menu_event_takes_the_stopwatch_measurement(self, browser, base_url, e2e_env):
+        """Refs #2783: the offline form offers the stopwatch at the duration field.
+        A measurement survives a reload of the shell without network, Stop enters
+        the minutes, the corrected value is queued and reaches the server on replay."""
+
+        def _server_count():
+            script = (
+                "from core.models import Event;"
+                " print(Event.objects.filter(is_anonymous=True, client__isnull=True, data_json__dauer=137).count())"
+            )
+            return int(_shell(e2e_env, script)[-1])
+
+        def _open_form():
+            page.locator("[data-testid='offline-event-create-form']").wait_for(state="visible", timeout=15000)
+            page.locator("[data-testid='offline-event-create-doctype']").select_option(label="Kontakt")
+            page.locator("[data-testid='offline-create-input-dauer']").wait_for(state="visible", timeout=10000)
+
+        context = _android_context(browser)
+        page = context.new_page()
+        page.set_default_timeout(30000)
+        try:
+            _do_real_login(page, base_url)
+            cached = _cache_facility_bundle(page)
+            assert cached["ok"], f"Facility-Bundle-Cache fehlgeschlagen: {cached!r}"
+            count_before = _server_count()
+
+            page.goto(f"{base_url}/", wait_until="domcontentloaded")
+            _wait_for_active_service_worker(page)
+            page.evaluate("localStorage.removeItem('anlaufstelle.stopwatch')")
+
+            _go_offline(page)
+            _open_plus_menu_and_navigate(page, "mobile-create-event")
+            _open_form()
+            duration = page.locator("[data-testid='offline-create-input-dauer']")
+
+            page.locator("[data-testid='stopwatch-start']").click()
+            page.locator("[data-testid='stopwatch-pause']").click()
+            page.evaluate(
+                """() => {
+                    const all = JSON.parse(localStorage.getItem('anlaufstelle.stopwatch'));
+                    all.dauer.start -= 23 * 60000;
+                    localStorage.setItem('anlaufstelle.stopwatch', JSON.stringify(all));
+                }"""
+            )
+            page.reload(wait_until="domcontentloaded")
+            _open_form()
+            page.locator("[data-testid='stopwatch-resume']").click()
+            page.locator("[data-testid='stopwatch-stop']").click()
+            _wait_until(lambda: duration.input_value() == "23", desc="Stopp traegt die gemessenen Minuten ein")
+
+            duration.fill("137")
+            page.locator("[data-testid='offline-event-create-save']").click()
+            page.locator("[data-testid='offline-event-create-saved']").wait_for(state="visible", timeout=10000)
+            assert _server_count() == count_before, "Der Kontakt darf vor dem Reconnect nicht serverseitig existieren"
+
+            page.context.set_offline(False)
+            page.goto(f"{base_url}/", wait_until="domcontentloaded")
+            _wait_until(
+                lambda: _server_count() == count_before + 1,
+                desc="Kontakt mit der korrigierten Dauer nach dem Startup-Drain serverseitig angelegt",
+            )
+        finally:
+            _purge_offline(page)
+            context.close()
+
     def test_plus_menu_event_for_taken_offline_person(self, browser, base_url, e2e_env):
         """Kontakt an eine zuvor "offline mitgenommene" Person: Person im Picker
         waehlen → Shell speichert → Reconnect/Drain → serverseitig ein Event am

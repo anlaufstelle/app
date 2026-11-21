@@ -206,7 +206,8 @@ class TestVerifyChainUnhashedRows:
         assert start.entry_hash
         assert not result.ok
         assert result.first_break_id == str(backdated.pk)
-        assert result.rows_checked == 0
+        # Refs #3029: the walk goes on behind the break, both hashed rows are checked.
+        assert result.rows_checked == 2
         assert result.reason.startswith(UNHASHED_BEFORE_START_REASON)
 
     def test_chain_of_only_unhashed_rows_is_a_break(self, facility):

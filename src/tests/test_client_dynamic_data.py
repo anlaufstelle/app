@@ -335,6 +335,33 @@ class TestClientDataJsonWhitelist:
         client_identified.refresh_from_db()
         assert client_identified.data_json == {"wohnsituation": "WG"}
 
+    def test_update_keeps_stored_value_of_removed_field_assignment(
+        self, facility, doc_type_client_profile, staff_user, fernet_key
+    ):
+        """Refs #3029: the token of a field no longer assigned survives an edit as stored."""
+        from core.models import DocumentTypeField
+
+        with override_settings(ENCRYPTION_KEYS=fernet_key):
+            client = create_client(
+                facility,
+                staff_user,
+                pseudonym="P4b-White-04",
+                document_type=doc_type_client_profile,
+                data_json={"wohnsituation": "WG", "diagnose": "F10.2"},
+            )
+            stored = raw_data_json(client)["diagnose"]
+            DocumentTypeField.objects.filter(
+                document_type=doc_type_client_profile, field_template__slug="diagnose"
+            ).delete()
+            update_client(
+                client,
+                staff_user,
+                document_type=doc_type_client_profile,
+                data_json={"wohnsituation": "Wohnung", "diagnose": "überschrieben"},
+            )
+
+        assert raw_data_json(client) == {"wohnsituation": "Wohnung", "diagnose": stored}
+
     def test_type_switch_drops_slugs_of_the_old_type(self, facility, doc_type_client_profile, staff_user, fernet_key):
         """E11-Merge-Policy: nach dem Typwechsel bleiben nur Slugs des NEUEN Typs."""
         from core.models import DocumentTypeField, FieldTemplate

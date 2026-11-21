@@ -46,6 +46,11 @@
         return window.offlineFormFields.formatTs(value) || "–";
     }
 
+    function shortId(pk) {
+        const full = String(pk);
+        return full.length > 8 ? full.slice(0, 8) + "\u2026" : full;
+    }
+
     // Rohzeile aus dem Store auf die Render-Zeile abbilden: reine
     // Passthroughs plus der client-seitig gebaute Detail-Link (offline gibt
     // es kein {% url %}); die kanonische /clients/<pk>/-URL wird vom SW
@@ -64,6 +69,10 @@
             lastContact: c.lastContact != null ? c.lastContact : null,
             isActive: c.isActive !== false,
             href: "/clients/" + c.pk + "/",
+            // Refs #2946: the ID link shows the first eight characters like
+            // components/_list_id.html; its accessible name adds the pseudonym.
+            idShort: shortId(c.pk),
+            idLabel: String(c.pk).slice(0, 8) + " · " + (c.pseudonym || ""),
             // CSP-Alpine (@alpinejs/csp, #693/#672) fuehrt keine Method-Calls mit
             // Argumenten in Direktiven aus -> Badge-Klasse/-Label und das
             // formatierte Kontaktdatum pro Zeile vorberechnen und als Property

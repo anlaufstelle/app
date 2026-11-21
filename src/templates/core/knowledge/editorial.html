@@ -15,10 +15,13 @@
 <div data-mobile-heading-wrapper class="flex flex-wrap items-baseline gap-x-2.5 min-w-0 mb-5">
     <h1 data-mobile-heading class="text-[22px] font-bold text-ink min-w-0 truncate">{% trans "Redaktion" %}</h1>
     {% include "components/_list_loading.html" with spinner_id="knowledge-filters-spinner" %}
-    {% if user.is_facility_admin %}
-    <a href="{% url 'core:knowledge_hold_list' %}" class="btn-secondary ml-auto inline-flex min-h-[44px] items-center px-3.5">{% trans "Legal Holds" %}</a>
-    <a href="{% url 'core:knowledge_trash' %}" class="btn-secondary inline-flex min-h-[44px] items-center px-3.5">{% trans "Papierkorb" %}</a>
-    {% endif %}
+    <div class="ml-auto flex flex-wrap items-center gap-2">
+        <a href="{% url 'core:knowledge_statistic' %}" class="btn-secondary inline-flex min-h-[44px] items-center px-3.5">{% trans "Artikelstatistik" %}</a>
+        {% if user.is_facility_admin %}
+        <a href="{% url 'core:knowledge_hold_list' %}" class="btn-secondary inline-flex min-h-[44px] items-center px-3.5">{% trans "Legal Holds" %}</a>
+        <a href="{% url 'core:knowledge_trash' %}" class="btn-secondary inline-flex min-h-[44px] items-center px-3.5">{% trans "Papierkorb" %}</a>
+        {% endif %}
+    </div>
 </div>
 <div class="list-frame" data-list-frame hx-history="false" hx-sync="#knowledge-results:replace">
     {% include "core/knowledge/_editorial_filters.html" %}
