@@ -418,7 +418,15 @@ class CustomPasswordChangeView(auth_views.PasswordChangeView):
     """Password change with must_change_password reset and offline-salt rotation."""
 
     template_name = "auth/password_change.html"
-    success_url = "/"
+    success_url = None
+
+    def get_success_url(self):
+        # The admin site passes its own done page. Otherwise use the role default
+        # of the scripted submit, which reads its target from the offline-key-salt
+        # endpoint (start page, /system/ for super admins).
+        if self.success_url:
+            return str(self.success_url)
+        return resolve_post_login_url(self.request, None)
 
     def form_valid(self, form):
         response = super().form_valid(form)

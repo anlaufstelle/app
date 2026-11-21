@@ -218,9 +218,25 @@ class TestLoginLogout:
             },
         )
         assert response.status_code == 302
-        assert response.url == "/"
+        # The start page is the default after signing in (maintainer decision,
+        # Refs #1813); the native redirect matches the scripted one, which takes
+        # its target from the offline-key-salt endpoint.
+        assert response.url == "/start/"
         staff_user.refresh_from_db()
         assert staff_user.must_change_password is False
+
+    def test_password_change_sends_super_admin_to_system_area(self, client, super_admin_user):
+        client.login(username="testsuperadmin", password="testpass123")
+        response = client.post(
+            "/password-change/",
+            {
+                "old_password": "testpass123",
+                "new_password1": "newSecurePass42",
+                "new_password2": "newSecurePass42",
+            },
+        )
+        assert response.status_code == 302
+        assert response.url == "/system/"
 
     def test_password_change_clears_sudo_mode(self, client, staff_user):
         """I8 (Refs #1376): Passwortwechsel muss das SudoMode-Fenster leeren —
