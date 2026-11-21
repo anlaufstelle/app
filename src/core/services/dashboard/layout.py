@@ -131,6 +131,11 @@ def dashboard_layout_state(user, facility):
         else ROLE_DEFAULTS[user.role]
     )
     visible = tuple(dict.fromkeys(key for key in source if isinstance(key, str) and key in allowed))
+    if not visible and source:
+        # A selection saved under another role may keep no widget of the
+        # current one; the role default applies instead of an empty page. A
+        # deliberately empty selection stays empty.
+        visible = ROLE_DEFAULTS[user.role]
     return visible, _revision(user, facility, preference)
 
 

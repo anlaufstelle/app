@@ -5,7 +5,7 @@ from django.db import DatabaseError, transaction
 from django.urls import reverse
 
 from core.models import PersonalDashboardLayout
-from core.services.dashboard.layout import dashboard_widgets
+from core.services.dashboard.layout import ROLE_DEFAULTS, dashboard_widgets
 from tests.test_rls_functional import as_rls_role, rls_test_role  # noqa: F401
 
 pytestmark = pytest.mark.django_db
@@ -67,6 +67,22 @@ def test_layout_scope_and_widget_allowlist(client, admin_user, facility, other_f
         "administration",
     ]
     assert not PersonalDashboardLayout.objects.for_facility(other_facility).filter(owner=admin_user).exists()
+
+
+def test_role_change_without_remaining_widgets_falls_back_to_the_role_default(lead_user, facility):
+    PersonalDashboardLayout.objects.create(owner=lead_user, facility=facility, widgets=["deletion_requests"])
+    assert dashboard_widgets(lead_user, facility) == ("deletion_requests",)
+
+    lead_user.role = lead_user.Role.STAFF
+    lead_user.save(update_fields=["role"])
+
+    assert dashboard_widgets(lead_user, facility) == ROLE_DEFAULTS[lead_user.Role.STAFF]
+
+
+def test_deliberately_empty_layout_stays_empty(staff_user, facility):
+    PersonalDashboardLayout.objects.create(owner=staff_user, facility=facility, widgets=[])
+
+    assert dashboard_widgets(staff_user, facility) == ()
 
 
 def test_system_admin_can_save_an_empty_global_layout(client, super_admin_user):
