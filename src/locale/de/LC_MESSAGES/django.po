@@ -16403,6 +16403,10 @@ msgstr "Artikel anlegen"
 msgid "Veröffentlichte Fassung"
 msgstr "Veröffentlichte Fassung"
 
+#: src/templates/core/list_columns/edit.html
+msgid "Artikel verlinken"
+msgstr "Artikel verlinken"
+
 #: src/templates/core/knowledge/edit.html:19
 #: src/templates/core/knowledge/history.html:4
 #: src/templates/core/knowledge/history.html:9

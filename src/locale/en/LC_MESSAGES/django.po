@@ -16315,6 +16315,10 @@ msgstr "Create article"
 msgid "Veröffentlichte Fassung"
 msgstr "Published version"
 
+#: src/templates/core/list_columns/edit.html
+msgid "Artikel verlinken"
+msgstr "Link to article"
+
 #: src/templates/core/knowledge/edit.html:19
 #: src/templates/core/knowledge/history.html:4
 #: src/templates/core/knowledge/history.html:9
