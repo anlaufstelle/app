@@ -345,7 +345,7 @@ If you sign in without a direct link, you open the overview for your role. In th
 
 Use **Customize dashboard** to choose and rearrange the widgets for your role. The preference belongs to your account within the facility. **Restore role defaults** resets the layout.
 
-The home page offers widgets for reminders, your recent edits and quick templates for contacts. To pin a shortcut to the home page, open the details of a saved view or filter. Your home page shows views you can still use.
+The home page offers widgets for reminders, your recent edits and quick templates for contacts. To pin a shortcut to the home page, open the details of a saved view or filter. Your home page shows up to ten pinned views. If a view can no longer be used, its shortcut opens the view details, where you can adjust or unpin it.
 
 Expand or collapse the details in the **Entry bans** widget. Changes to visible entry bans bring the updated notice back. You can still open the visible count if you hide the widget.
 
@@ -1344,5 +1344,5 @@ Phone, email, date and address patterns are detected heuristically and locally o
 
 <!-- translation-source: docs/user-guide.md -->
 <!-- translation-version: v0.99.11 -->
-<!-- source-hash: d3049e82148fd8a8709b5471d483ae43934c676f -->
+<!-- source-hash: f3f1113ea5dc26e4ee3ea3b43240ee9c383945fa -->
 <!-- translation-date: 2026-11-21 -->
