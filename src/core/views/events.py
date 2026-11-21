@@ -166,6 +166,14 @@ def _stage_excludes_client(document_type, client):
     return stage_index(client.contact_stage) < stage_index(document_type.min_contact_stage)
 
 
+def _keeps_other_draft(request):
+    """Whether this form was opened in a further tab next to a filled-in form.
+
+    Such a tab leaves the autosaved draft of the other tab alone (Refs #2843).
+    """
+    return request.GET.get("keep_draft") == "1"
+
+
 def _resolve_event_client(facility, client_id):
     """Person nur übernehmen, wenn sie im Schreibpfad noch zulässig ist."""
     if client_id:
@@ -256,6 +264,7 @@ class EventCreateView(AssistantOrAboveRequiredMixin, IdempotentCreateMixin, View
         self._restore_case_context(request, context)
         context["reselect_files"] = bool(request.FILES)
         context["quick_templates"] = list_templates_for_user(request.user, request.current_facility)
+        context["keep_draft"] = _keeps_other_draft(request)
         return render(request, "core/events/create.html", context)
 
     def _confirmed_redirect(self, request, *args, message=None, **kwargs):
@@ -403,6 +412,7 @@ class EventCreateView(AssistantOrAboveRequiredMixin, IdempotentCreateMixin, View
             # als bewusster Server-Prefill — der autosave-Draft desselben Pfads
             # darf das vorbelegte Formular beim Laden NICHT überschreiben (#625).
             "serienerfassung": serienerfassung,
+            "keep_draft": _keeps_other_draft(request),
         }
 
         if client:

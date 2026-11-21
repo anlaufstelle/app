@@ -16869,3 +16869,7 @@ msgstr "Noch keine Einträge bearbeitet."
 #: templates/core/dashboard/partials/ban_panel.html:18
 msgid "Keine aktiven Hausverbote"
 msgstr "Keine aktiven Hausverbote"
+
+#: templates/core/events/create.html:42
+msgid "Dieser Tab speichert keinen Entwurf zwischen, damit der Entwurf im anderen Tab erhalten bleibt."
+msgstr "Dieser Tab speichert keinen Entwurf zwischen, damit der Entwurf im anderen Tab erhalten bleibt."

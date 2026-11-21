@@ -16781,3 +16781,7 @@ msgstr "No records edited yet."
 #: templates/core/dashboard/partials/ban_panel.html:18
 msgid "Keine aktiven Hausverbote"
 msgstr "No active entry bans"
+
+#: templates/core/events/create.html:42
+msgid "Dieser Tab speichert keinen Entwurf zwischen, damit der Entwurf im anderen Tab erhalten bleibt."
+msgstr "This tab does not keep a draft, so the draft in the other tab is preserved."

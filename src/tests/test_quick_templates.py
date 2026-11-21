@@ -298,6 +298,32 @@ class TestEventCreateWithTemplate:
         assert response.context["applied_template"] == template
         # Applying a template is an explicit choice that replaces an older draft.
         assert "data-autosave-template-prefilled" in content
+        assert "data-autosave-keep-draft" not in content
+
+    def test_template_opened_in_further_tab_keeps_the_other_draft(
+        self, client, staff_user, facility, doc_type_with_all
+    ):
+        """Refs #2843: ``keep_draft`` marks a tab that must leave the shared draft alone."""
+        template = QuickTemplate.objects.create(
+            facility=facility, document_type=doc_type_with_all, name="Further tab", created_by=staff_user
+        )
+        client.force_login(staff_user)
+        plain = client.get(reverse("core:event_create")).content.decode()
+        # Links open in a further tab without JavaScript and say so.
+        assert f"?template={template.pk}&amp;keep_draft=1" in plain
+
+        response = client.get(reverse("core:event_create"), {"template": template.pk, "keep_draft": "1"})
+        content = response.content.decode()
+        assert "data-autosave-keep-draft" in content
+        assert 'data-testid="autosave-keep-draft"' in content
+        assert f'href="{reverse("core:event_create")}?keep_draft=1"' in content
+
+        response = client.post(
+            reverse("core:event_create") + f"?template={template.pk}&keep_draft=1",
+            {"document_type": "", "occurred_at": ""},
+        )
+        assert response.status_code == 200
+        assert "data-autosave-keep-draft" in response.content.decode()
 
     def test_event_create_lists_templates_in_context(self, client, staff_user, facility, doc_type_with_all):
         QuickTemplate.objects.create(

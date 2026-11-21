@@ -1,4 +1,4 @@
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 
 it("keeps a form with entered values open when another template is selected", async () => {
     document.body.innerHTML = `
@@ -39,4 +39,46 @@ it("keeps a form with entered values open when another template is selected", as
     expect(eventLink.hasAttribute("target")).toBe(false);
     document.querySelector('[name="event-details"]').dispatchEvent(new Event("change", { bubbles: true }));
     expect(eventLink.target).toBe("_blank");
+});
+
+// Refs #2843: only a template opened in a further tab tells that tab to keep
+// the autosaved draft of the form it came from.
+it("marks template links of an autosaved form with keep_draft only for a further tab", async () => {
+    vi.resetModules();
+    document.body.innerHTML = `
+        <form data-quick-template-form data-autosave id="fresh-event">
+            <section data-quick-template-choices>
+                <a data-quick-template-link target="_blank" href="/events/new/?template=3&keep_draft=1">Event template</a>
+                <p data-quick-template-new-tab hidden></p>
+            </section>
+            <input name="event-details">
+        </form>
+        <form data-quick-template-form data-autosave data-autosave-keep-draft id="kept-event">
+            <section data-quick-template-choices>
+                <a data-quick-template-link target="_blank" href="/events/new/?template=4&keep_draft=1">Event template</a>
+                <p data-quick-template-new-tab hidden></p>
+            </section>
+            <input name="event-details">
+        </form>
+        <div>
+            <section data-quick-template-choices id="case-chooser">
+                <a data-quick-template-link target="_blank" href="/cases/new/?template=5">Case template</a>
+                <p data-quick-template-new-tab hidden></p>
+            </section>
+            <form data-quick-template-form><input name="title"></form>
+        </div>
+    `;
+    await import("../../src/static/js/quick-template-choices.js");
+    const fresh = document.querySelector("#fresh-event a");
+    const kept = document.querySelector("#kept-event a");
+    const caseLink = document.querySelector("#case-chooser a");
+
+    expect(new URL(fresh.href).searchParams.has("keep_draft")).toBe(false);
+    expect(new URL(kept.href).searchParams.get("keep_draft")).toBe("1");
+    expect(new URL(caseLink.href).searchParams.has("keep_draft")).toBe(false);
+    document.querySelector('#fresh-event [name="event-details"]').dispatchEvent(new Event("input", { bubbles: true }));
+    expect(fresh.target).toBe("_blank");
+    expect(new URL(fresh.href).searchParams.get("keep_draft")).toBe("1");
+    document.querySelector('#case-chooser + form [name="title"]').dispatchEvent(new Event("input", { bubbles: true }));
+    expect(new URL(caseLink.href).searchParams.has("keep_draft")).toBe(false);
 });
