@@ -12,7 +12,7 @@ from core.services.events.feed import activity_person_label
 from core.views.mixins import AssistantOrAboveRequiredMixin, HTMXPartialMixin, PaginatedListMixin
 
 
-@method_decorator(vary_on_headers("HX-Request", "HX-Target", "HX-History-Restore-Request"), name="dispatch")
+@method_decorator(vary_on_headers("HX-Request", "HX-Target", "HX-History-Restore-Request"), name="get")
 class ActivityListView(AssistantOrAboveRequiredMixin, PaginatedListMixin, HTMXPartialMixin, View):
     template_name = "core/activities/list.html"
     partial_template_name = "core/activities/partials/table.html"
