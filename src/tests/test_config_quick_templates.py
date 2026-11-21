@@ -187,3 +187,89 @@ def test_quick_template_list_shows_number_of_prefilled_fields(client, admin_user
     assert "Vorbelegte Felder" in content
     counts = {template.name: template.prefilled_count for template in response.context["page"]}
     assert counts == {"Mit Werten": 1, "Ohne Werte": 0}
+
+
+OPTIONS = [
+    {"slug": "beratung", "label": "Beratung", "is_active": True},
+    {"slug": "begleitung", "label": "Begleitung", "is_active": True},
+]
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    ("field_type", "field_kwargs", "posted", "stored", "rejected"),
+    [
+        ("text", {}, "Erstgespräch", "Erstgespräch", None),
+        ("number", {"min_value": 1, "max_value": 10}, "7", 7, "11"),
+        ("number", {"min_value": 1, "max_value": 10}, "1", 1, "0"),
+        ("select", {"options_json": OPTIONS}, "begleitung", "begleitung", "unbekannt"),
+        ("multi_select", {"options_json": OPTIONS}, ["beratung", "begleitung"], ["beratung", "begleitung"], ["x"]),
+    ],
+)
+def test_each_field_type_saves_and_shows_its_prefilled_value(
+    client, admin_user, doc_type_contact, field_type, field_kwargs, posted, stored, rejected
+):
+    """Refs #2843 acceptance: input and stored value per field type."""
+    facility = doc_type_contact.facility
+    field = assign_field(doc_type_contact, f"Vorbelegung {field_type}", field_type, **field_kwargs)
+    key = f"value-{field.slug}"
+    url = reverse("core:config_quick_template_create")
+    selected = {"document_type": str(doc_type_contact.pk), "name": "Typvorlage", "sort_order": 0, "is_active": "on"}
+    client.force_login(admin_user)
+
+    if rejected is not None:
+        response = client.post(url, {**selected, key: rejected})
+        assert response.status_code == 400
+        assert response.context["form"].has_error(key)
+        assert not QuickTemplate.objects.for_facility(facility).exists()
+
+    response = client.post(url, {**selected, key: posted})
+    assert response.status_code == 302
+    template = QuickTemplate.objects.get(facility=facility, name="Typvorlage")
+    assert template.prefilled_data == {field.slug: stored}
+
+    edit = client.get(reverse("core:config_quick_template_update", args=[template.pk]))
+    assert edit.context["form"][key].value() in (stored, posted)
+    assert not edit.context["form"].stale_prefill
+
+
+@pytest.mark.django_db(transaction=True)
+@pytest.mark.parametrize("path", ["create", "update"])
+def test_config_save_validates_under_the_configuration_gate(client, admin_user, doc_type_contact, path):
+    """Refs #2843 acceptance: a configuration change committed meanwhile wins over the save."""
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Event as ThreadEvent
+
+    from django.db import connections, transaction
+
+    from core.services.dynamic_protection import lock_dynamic_protection
+    from tests.test_sensitivity_write_locking import run_connection, wait_for_completion_or_lock
+
+    facility = doc_type_contact.facility
+    field = assign_field(doc_type_contact, "Bald abgelöst", "text")
+    data = {"name": "Gesperrt", "sort_order": 0, f"value-{field.slug}": "Wert"}
+    if path == "create":
+        url = reverse("core:config_quick_template_create")
+        data["document_type"] = str(doc_type_contact.pk)
+    else:
+        existing = QuickTemplate.objects.create(facility=facility, document_type=doc_type_contact, name="Gesperrt")
+        url = reverse("core:config_quick_template_update", args=[existing.pk])
+    client.force_login(admin_user)
+    started, pids = ThreadEvent(), {}
+
+    def post():
+        pids["writer"] = connections["default"].connection.info.backend_pid
+        started.set()
+        return client.post(url, data)
+
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        with transaction.atomic():
+            lock_dynamic_protection(facility.pk, exclusive=True)
+            FieldTemplate.objects.filter(pk=field.pk).update(is_active=False)
+            writer = pool.submit(run_connection, post)
+            assert started.wait(5)
+            assert wait_for_completion_or_lock(writer, pids["writer"])
+        response = writer.result(timeout=12)
+
+    assert response.status_code == 400
+    assert not QuickTemplate.objects.filter(facility=facility, prefilled_data__has_key=field.slug).exists()
