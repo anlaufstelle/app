@@ -913,8 +913,12 @@ def _row_values(header: list[str], row: list[str], columns_map: dict[str, str]) 
     return values, columns
 
 
-def _collect_data_json(job: ImportJob, values: dict, columns: dict) -> dict:
-    templates = _dynamic_templates(job)
+def _collect_data_json(
+    job: ImportJob, values: dict, columns: dict, templates: dict[str, FieldTemplate] | None = None
+) -> dict:
+    # run_import builds the lookup once per run; only a single-row caller leaves it out.
+    if templates is None:
+        templates = _dynamic_templates(job)
     data: dict[str, Any] = {}
     for target, raw in values.items():
         if not target.startswith(DATA_JSON_PREFIX):
@@ -928,7 +932,9 @@ def _collect_data_json(job: ImportJob, values: dict, columns: dict) -> dict:
     return data
 
 
-def _import_client_row(job: ImportJob, user, values: dict, columns: dict) -> None:
+def _import_client_row(
+    job: ImportJob, user, values: dict, columns: dict, templates: dict[str, FieldTemplate] | None = None
+) -> None:
     pseudonym = values.get("pseudonym", "")
     if not pseudonym:
         raise _CellError("required_missing", columns.get("pseudonym"))
@@ -945,12 +951,14 @@ def _import_client_row(job: ImportJob, user, values: dict, columns: dict) -> Non
         payload["age_cluster"] = _coerce_choice(values["age_cluster"], Client.AgeCluster, columns.get("age_cluster"))
     if job.document_type_id:
         payload["document_type"] = job.document_type
-        payload["data_json"] = _collect_data_json(job, values, columns)
+        payload["data_json"] = _collect_data_json(job, values, columns, templates)
 
     create_client(job.facility, user, **payload)
 
 
-def _import_event_row(job: ImportJob, user, values: dict, columns: dict) -> None:
+def _import_event_row(
+    job: ImportJob, user, values: dict, columns: dict, templates: dict[str, FieldTemplate] | None = None
+) -> None:
     raw_occurred = values.get("occurred_at", "")
     if not raw_occurred:
         raise _CellError("required_missing", columns.get("occurred_at"))
@@ -981,7 +989,7 @@ def _import_event_row(job: ImportJob, user, values: dict, columns: dict) -> None
         user,
         job.document_type,
         occurred_at,
-        _collect_data_json(job, values, columns),
+        _collect_data_json(job, values, columns, templates),
         client=client,
     )
 
@@ -1093,15 +1101,15 @@ def _validate_persisted_mapping(job: ImportJob, header: list[str]) -> dict[str, 
     return columns_map
 
 
-def _execute_import_row(job: ImportJob, user, values: dict, columns: dict) -> None:
+def _execute_import_row(job: ImportJob, user, values: dict, columns: dict, templates: dict[str, FieldTemplate]) -> None:
     """Importiert eine Zeile innerhalb ihres eigenen Savepoints."""
     # Ohne den inneren Savepoint vergiftet ein IntegrityError die äußere
     # Transaktion, und der Probelauf könnte nur den ersten Fehler melden.
     with transaction.atomic():
         if job.target_type == ImportJob.TargetType.CLIENT:
-            _import_client_row(job, user, values, columns)
+            _import_client_row(job, user, values, columns, templates)
         else:
-            _import_event_row(job, user, values, columns)
+            _import_event_row(job, user, values, columns, templates)
 
 
 def run_import(job: ImportJob, user, *, commit: bool = False) -> dict:
@@ -1120,6 +1128,7 @@ def run_import(job: ImportJob, user, *, commit: bool = False) -> dict:
 
     header, rows = _read_numbered_rows(job)
     columns_map = _validate_persisted_mapping(job, header)
+    templates = _dynamic_templates(job)
 
     errors: list[dict] = []
     created = 0
@@ -1127,7 +1136,7 @@ def run_import(job: ImportJob, user, *, commit: bool = False) -> dict:
         for row_number, row in rows:
             values, columns = _row_values(header, row, columns_map)
             try:
-                _execute_import_row(job, user, values, columns)
+                _execute_import_row(job, user, values, columns, templates)
             except Exception as exc:  # noqa: BLE001 - Zeilen-Savepoint isoliert Fremdfehler; Klassifizierer loggt sie.
                 classified = _classify_import_error(exc)
                 errors.append(

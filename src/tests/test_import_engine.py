@@ -9,6 +9,7 @@ unterscheidet sie (kein Validierungs-Drift).
 
 import io
 from datetime import timedelta
+from unittest import mock
 
 import pytest
 from django.core.exceptions import PermissionDenied, ValidationError
@@ -759,6 +760,29 @@ class TestSavepointPerRow:
         assert [(error["row"], error["code"]) for error in result["errors"]] == [(4, "duplicate")]
         assert result["summary"]["rows"] == 2
 
+    def test_field_template_lookup_does_not_grow_with_the_row_count(
+        self, facility, admin_user, doc_type_client_profile, media_root
+    ):
+        """The lookup is built once per run, not once per row inside the long transaction."""
+
+        def lookups(rows):
+            content = "Pseudonym;Wohnform\n" + "".join(f"TPL-{rows}-{index};WG\n" for index in range(rows))
+            job = _profile_job(
+                facility,
+                admin_user,
+                doc_type_client_profile,
+                content,
+                {"Pseudonym": "pseudonym", "Wohnform": "data_json.wohnsituation"},
+            )
+            with mock.patch.object(
+                import_engine, "build_field_template_lookup", wraps=import_engine.build_field_template_lookup
+            ) as spy:
+                result = import_engine.run_import(job, admin_user, commit=False)
+            assert result["summary"] == {"rows": rows, "created": rows, "errors": 0, "committed": False}
+            return spy.call_count
+
+        assert lookups(6) == lookups(2)
+
     def test_commit_with_errors_stays_all_or_nothing(self, facility, admin_user, media_root):
         Client.objects.create(facility=facility, pseudonym="DUP-A")
         content = PSEUDONYM_HEADER + "DUP-A;;;\nNEU-01;;;\n"
@@ -1243,12 +1267,12 @@ class TestUnexpectedImportErrors:
         real_execute = import_engine._execute_import_row
         calls = 0
 
-        def _first_row_fails(job, user, values, columns):
+        def _first_row_fails(job, user, values, columns, templates):
             nonlocal calls
             calls += 1
             if calls == 1:
                 raise RuntimeError("interne Fremdursache")
-            return real_execute(job, user, values, columns)
+            return real_execute(job, user, values, columns, templates)
 
         monkeypatch.setattr(import_engine, "_execute_import_row", _first_row_fails)
 
