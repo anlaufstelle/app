@@ -248,10 +248,10 @@ class User(AbstractUser):
 
     @property
     def sees_arbeitszentrale(self):
-        """Nav-Gate für ``/start/`` (Regel N3, Refs #1813, Konzept #1801).
+        """Navigation gate for ``/start/`` (rule N3, Refs #1813, concept #1801).
 
-        Die Leitungs-Arbeitszentrale belegt dieselbe Adresse wie die operative
-        Startseite.
+        The lead work centre uses the same address as the operational start
+        page.
         """
         return self.role == self.Role.LEAD
 

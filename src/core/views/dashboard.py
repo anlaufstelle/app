@@ -1,4 +1,4 @@
-"""Rollenbezogener Einstieg unter /start/."""
+"""Role-specific entry point under /start/."""
 
 from __future__ import annotations
 
@@ -20,7 +20,7 @@ from core.views.zeitstrom import OperationalDashboardView
 
 
 class RoleDashboardView(LoginRequiredMixin, TemplateView):
-    """Operative Startseite, Leitungs-Arbeitszentrale oder Bereichs-Weiterleitung."""
+    """Operational start page, lead work centre or redirect to the system area."""
 
     template_name = "core/dashboard/role_lead.html"
 

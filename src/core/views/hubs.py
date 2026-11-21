@@ -40,12 +40,10 @@ class DatenschutzUebersichtView(LoginRequiredMixin, UserPassesTestMixin, Templat
         return nav.section_is_visible(nav.DATENSCHUTZ, self.request.user)
 
     def get(self, request, *args, **kwargs):
-        # Wer den Übersichts-Reiter nicht sieht, bekommt keine leere Hülle,
-        # sondern direkt seinen einzigen sichtbaren Reiter — dasselbe Muster,
-        # mit dem ``RoleDashboardView``, der die Anwendungsbetreuung
-        # auf eine Bereichsübersicht verweist. Abgeleitet statt handgeschrieben: das deckt neben der
-        # antragstellenden Fachkraft auch die Trägerin des Rechts
-        # „Löschbestätigung" ohne Leitungsrolle ab (Refs #1053).
+        # Whoever cannot see the overview tab gets no empty shell but their
+        # first visible tab directly. Derived instead of hand-written: this
+        # covers the requesting staff member as well as a holder of the
+        # deletion-confirmation right without the lead role (Refs #1053).
         if not nav.is_visible(nav.DATENSCHUTZ.tabs[0], request.user):
             # ``test_func`` garantiert mindestens einen sichtbaren Reiter.
             target = nav.first_visible_tab(nav.DATENSCHUTZ, request.user)
