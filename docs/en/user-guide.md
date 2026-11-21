@@ -123,7 +123,7 @@ Click **Log out** at the foot of the sidebar (mobile: under **More**). For data 
 
 The red **Quick exit** button sits on the right side of the desktop header. On a phone, **Leave** sits to the left of the search field. The button stays reachable while scrolling. It is meant for situations where someone is reading along or unexpectedly standing next to you, such as at a reception desk, in a women's shelter, or while documenting in a public place.
 
-The button is visible by default. Go to **My profile → Shoulder-surfing protection** to turn **Show the ‘Leave’ button** off or on. The keyboard shortcuts work in both settings.
+The button is visible by default. Go to **My profile → Shoulder-surfing protection** to turn **Show the ‘Leave’ button** off or on. The keyboard shortcuts work in both settings. On devices without a keyboard, there is no quick exit left once the button is hidden.
 
 The button is always visible in offline views.
 
@@ -1331,5 +1331,5 @@ Phone, email, date and address patterns are detected heuristically and locally o
 
 <!-- translation-source: docs/user-guide.md -->
 <!-- translation-version: v0.99.11 -->
-<!-- source-hash: 53a9bef14e77fa7c6301b610472605b93ff5e3ca -->
+<!-- source-hash: c1043d62f77c123e246b3b392d73f6eaca71c9c4 -->
 <!-- translation-date: 2026-11-20 -->

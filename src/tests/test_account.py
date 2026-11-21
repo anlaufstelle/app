@@ -43,6 +43,11 @@ class TestAccountProfileView:
         assert client.post(profile_url, {"show_quick_exit_button": "on"}).url == profile_url
         assert button in client.get(dashboard).content
 
+    def test_quick_exit_setting_help_warns_about_devices_without_keyboard(self, client, staff_user, profile_url):
+        client.force_login(staff_user)
+        content = client.get(profile_url).content.decode()
+        assert "Auf Geräten ohne Tastatur gibt es dann keinen Schnellausstieg mehr." in content
+
     def test_demo_quick_exit_button_preference_is_per_session(self, client, staff_user, profile_url, settings):
         settings.DEMO_MODE = True
         button = b'data-testid="quick-exit-button"'

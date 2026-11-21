@@ -16258,8 +16258,8 @@ msgstr "„Ereignisse“ steht direkt unter „Zeitstrom“ in der Seitenleiste,
 msgid "Knopf ‚Verlassen‘ anzeigen"
 msgstr "Knopf ‚Verlassen‘ anzeigen"
 
-msgid "Die Tastenkürzel zum schnellen Verlassen bleiben verfügbar."
-msgstr "Die Tastenkürzel zum schnellen Verlassen bleiben verfügbar."
+msgid "Die Tastenkürzel zum schnellen Verlassen bleiben verfügbar. Auf Geräten ohne Tastatur gibt es dann keinen Schnellausstieg mehr."
+msgstr "Die Tastenkürzel zum schnellen Verlassen bleiben verfügbar. Auf Geräten ohne Tastatur gibt es dann keinen Schnellausstieg mehr."
 
 msgid "Kalender öffnen"
 msgstr "Kalender öffnen"

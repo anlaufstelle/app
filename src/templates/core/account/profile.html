@@ -63,7 +63,7 @@
                 <input type="checkbox" name="show_quick_exit_button" value="on" {% if show_quick_exit_button %}checked{% endif %} aria-describedby="quick-exit-settings-help">
                 {% trans "Knopf ‚Verlassen‘ anzeigen" %}
             </label>
-            <p id="quick-exit-settings-help" class="text-[13px] text-ink-muted">{% trans "Die Tastenkürzel zum schnellen Verlassen bleiben verfügbar." %}</p>
+            <p id="quick-exit-settings-help" class="text-[13px] text-ink-muted">{% trans "Die Tastenkürzel zum schnellen Verlassen bleiben verfügbar. Auf Geräten ohne Tastatur gibt es dann keinen Schnellausstieg mehr." %}</p>
             <button type="submit" class="btn-primary mt-3 min-h-[44px]">{% trans "Speichern" %}</button>
         </form>
     </section>

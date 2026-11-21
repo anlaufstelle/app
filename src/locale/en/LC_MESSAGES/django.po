@@ -16170,8 +16170,8 @@ msgstr "\"Events\" is directly below \"Timeline\" in the sidebar, or \"More → 
 msgid "Knopf ‚Verlassen‘ anzeigen"
 msgstr "Show the ‘Leave’ button"
 
-msgid "Die Tastenkürzel zum schnellen Verlassen bleiben verfügbar."
-msgstr "The quick exit keyboard shortcuts still work."
+msgid "Die Tastenkürzel zum schnellen Verlassen bleiben verfügbar. Auf Geräten ohne Tastatur gibt es dann keinen Schnellausstieg mehr."
+msgstr "The quick exit keyboard shortcuts still work. On devices without a keyboard, there is then no quick exit."
 
 msgid "Kalender öffnen"
 msgstr "Open calendar"

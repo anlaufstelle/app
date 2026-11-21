@@ -121,7 +121,7 @@ Klicken Sie am Fuß der Sidebar (mobil unter **Mehr**) auf **Abmelden**. Aus Dat
 
 Der rote Knopf **Schnell verlassen** steht am Desktop rechts in der Kopfzeile. Am Handy steht **Verlassen** links neben der Suche. Der Knopf bleibt beim Scrollen erreichbar und ist für Situationen gedacht, in denen jemand mitliest oder unerwartet neben Ihnen steht, etwa am Empfangsplatz, im Frauenhaus oder bei der Dokumentation an einem öffentlichen Ort.
 
-Der Knopf ist standardmäßig sichtbar. Unter **Mein Profil → Mitschauen-Schutz** können Sie **Knopf ‚Verlassen‘ anzeigen** aus- und wieder einschalten. Die Tastenkürzel funktionieren in beiden Einstellungen.
+Der Knopf ist standardmäßig sichtbar. Unter **Mein Profil → Mitschauen-Schutz** können Sie **Knopf ‚Verlassen‘ anzeigen** aus- und wieder einschalten. Die Tastenkürzel funktionieren in beiden Einstellungen. Auf Geräten ohne Tastatur gibt es dann keinen Schnellausstieg mehr, wenn der Knopf ausgeblendet ist.
 
 In den Offline-Ansichten wird der Knopf immer angezeigt.
 
