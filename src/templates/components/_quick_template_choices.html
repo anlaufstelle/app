@@ -1,0 +1,34 @@
+{% load i18n static %}
+{% if quick_template_unavailable %}
+<p class="mb-4 text-sm" role="status">{% trans "Diese Schnellvorlage ist nicht mehr verfügbar. Sie können das Formular selbst ausfüllen." %}</p>
+{% endif %}
+{% if quick_template_links %}
+<section class="mb-4 bg-accent-light border border-accent/20 rounded-[10px] p-4 space-y-2" data-quick-template-choices
+         {% if quick_template_preserve_input %}data-quick-template-preserve-input{% endif %} aria-labelledby="quick-template-choices-title">
+    <h2 id="quick-template-choices-title" class="text-[12px] font-bold text-accent uppercase tracking-wider">{% trans "Schnell-Vorlagen" %}</h2>
+    <p class="text-[12px] text-accent">
+        {% if applied_quick_template %}
+        {% blocktrans with name=applied_quick_template.name %}Vorlage angewendet: <strong>{{ name }}</strong>{% endblocktrans %}
+        {% else %}
+        {% trans "Wählen Sie eine Vorlage, um Felder automatisch vorzubefüllen." %}
+        {% endif %}
+    </p>
+    <p {% if not quick_template_preserve_input %}hidden{% endif %} role="status" data-quick-template-new-tab class="text-xs text-accent">{% trans "Die neue Vorlage öffnet sich in einem weiteren Tab. Ihre Eingaben bleiben hier erhalten." %}</p>
+    {% if not quick_template_preserve_input %}
+    <noscript><p class="text-xs text-accent">{% trans "Vorlagen öffnen sich in einem weiteren Tab." %}</p></noscript>
+    {% endif %}
+    <ul class="flex flex-wrap gap-2">
+    {% for template, href in quick_template_links %}
+        <li class="min-w-0 max-w-full">
+            <a href="{{ href }}" target="_blank" rel="noopener" data-quick-template-link="{{ template.pk }}"
+               {% if template == applied_quick_template %}aria-current="true"{% endif %}
+               class="inline-flex flex-wrap gap-x-2 items-center min-h-11 max-w-full rounded-md border border-accent/30 bg-surface px-3 py-1.5 text-[13px] text-accent hover:bg-accent-light focus-visible:outline break-words {% if template == applied_quick_template %}border-accent{% endif %}">
+                <span class="font-semibold">{{ template.name }}</span>
+                <span class="text-xs">{{ template.document_type.name }}</span>
+            </a>
+        </li>
+    {% endfor %}
+    </ul>
+</section>
+<script src="{% static 'js/quick-template-choices.js' %}" defer></script>
+{% endif %}

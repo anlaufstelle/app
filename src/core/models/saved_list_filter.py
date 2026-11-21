@@ -25,6 +25,7 @@ class SavedListFilter(models.Model):
     is_view = models.BooleanField(default=False)
     is_default = models.BooleanField(default=False, db_default=False)
     is_pinned = models.BooleanField(default=False, db_default=False)
+    is_dashboard_pinned = models.BooleanField(default=False, db_default=False)
     name_encrypted = models.JSONField()
     definition_encrypted = models.JSONField()
     revision = models.PositiveIntegerField(default=1)

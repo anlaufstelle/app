@@ -348,21 +348,6 @@ class TestZeitstromFeedPartial:
 
 
 @pytest.mark.django_db
-class TestZeitstromRedirects:
-    def test_aktivitaetslog_redirects_to_zeitstrom(self, client, staff_user):
-        client.force_login(staff_user)
-        response = client.get("/aktivitaetslog/")
-        assert response.status_code == 301
-        assert response.url == "/"
-
-    def test_timeline_redirects_to_zeitstrom(self, client, staff_user):
-        client.force_login(staff_user)
-        response = client.get("/timeline/")
-        assert response.status_code == 301
-        assert response.url == "/"
-
-
-@pytest.mark.django_db
 class TestZeitstromPreviewEnrichment:
     """Tests that feed items get preview_fields via view integration."""
 
@@ -463,15 +448,6 @@ class TestZeitstromUebergabeMode:
         )
         assert response.status_code == 200
         assert response.context["selected_filter"] is None
-
-
-@pytest.mark.django_db
-class TestUebergabeRedirect:
-    def test_uebergabe_url_redirects(self, client, staff_user):
-        client.force_login(staff_user)
-        response = client.get(reverse("core:handover"))
-        assert response.status_code == 301
-        assert response.url == "/?view=uebergabe"
 
 
 @pytest.mark.django_db

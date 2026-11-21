@@ -1,0 +1,26 @@
+{% load i18n %}
+<section class="card p-4 space-y-2" aria-labelledby="dashboard-pinned-views-heading" data-testid="dashboard-pinned-views">
+    <h2 id="dashboard-pinned-views-heading" class="text-base font-semibold text-ink">{% trans "Angeheftete Ansichten" %}</h2>
+    {% if pinned_views %}
+    <ul class="divide-y divide-subtle">
+        {% for pin in pinned_views %}
+        <li>
+            <a href="{{ pin.url }}" class="flex min-h-11 items-center justify-between gap-3 py-2" data-testid="dashboard-pinned-view">
+                <span class="min-w-0 break-words text-sm font-semibold text-accent">{{ pin.name }}</span>
+                <span class="shrink-0 text-[13px] text-ink-soft">{{ pin.kind_label }}</span>
+            </a>
+        </li>
+        {% endfor %}
+    </ul>
+    {% else %}
+    <p class="text-sm text-ink-soft">{% trans "Noch keine Ansichten angeheftet." %}</p>
+    {% endif %}
+    {% if request.current_facility %}
+    <nav class="flex flex-wrap items-center gap-x-3 text-sm" aria-labelledby="dashboard-pinned-views-manage">
+        <span id="dashboard-pinned-views-manage" class="text-ink-soft">{% trans "Ansichten verwalten" %}</span>
+        <a class="inline-flex min-h-11 items-center text-accent hover:underline" href="{% url 'core:saved_filter_manage' list_kind='events' %}">{% trans "Kontakte" %}</a>
+        <a class="inline-flex min-h-11 items-center text-accent hover:underline" href="{% url 'core:saved_filter_manage' list_kind='clients' %}">{% trans "Personen" %}</a>
+        {% if user.is_staff_or_above %}<a class="inline-flex min-h-11 items-center text-accent hover:underline" href="{% url 'core:saved_filter_manage' list_kind='cases' %}">{% trans "Fälle" %}</a>{% endif %}
+    </nav>
+    {% endif %}
+</section>

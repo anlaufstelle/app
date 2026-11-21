@@ -11,6 +11,7 @@ from core.models import (
     AuditLog,
     DocumentType,
     DocumentTypeField,
+    FieldCondition,
     FieldGroup,
     FieldTemplate,
 )
@@ -143,6 +144,48 @@ def validate_field_type_change(template: FieldTemplate, previous, *, update_fiel
         )
 
 
+def validate_active_choice_options(field_type, options, *, is_active) -> None:
+    """An active selection field needs at least one selectable option."""
+    from core.services.system.field_types import active_option_slugs
+
+    if (
+        is_active
+        and field_type in (FieldTemplate.FieldType.SELECT, FieldTemplate.FieldType.MULTI_SELECT)
+        and not active_option_slugs(options or [])
+    ):
+        raise ValidationError({"options_json": _("Aktive Auswahlfelder brauchen mindestens eine aktive Option.")})
+
+
+def validate_field_condition_source_change(template, previous, *, update_fields=None):
+    """Keep existing conditions valid when their source configuration changes."""
+    if previous is None:
+        return
+    field_type = template.field_type
+    encrypted = template.is_encrypted
+    if update_fields is not None:
+        if "field_type" not in update_fields:
+            field_type = previous.field_type
+        if "is_encrypted" not in update_fields:
+            encrypted = previous.is_encrypted
+    incompatible = field_type != previous.field_type and {field_type, previous.field_type} != {
+        FieldTemplate.FieldType.TEXT,
+        FieldTemplate.FieldType.TEXTAREA,
+    }
+    if not incompatible and (not encrypted or previous.is_encrypted):
+        return
+    if FieldCondition.objects.filter(
+        depends_on_field__field_template=previous,
+        depends_on_field__document_type__facility_id=previous.facility_id,
+    ).exists():
+        raise ValidationError(
+            {
+                "field_type" if incompatible else "is_encrypted": _(
+                    "Diese Feldvorlage ist Auslöser einer Feldbedingung. Passen Sie die Bedingung zuerst an."
+                )
+            }
+        )
+
+
 def save_field_template(request, form, *, creating: bool, facility) -> FieldTemplate:
     """Save a scoped template and atomically apply protection changes to its records."""
     changed_fields = list(form.changed_data)
@@ -165,6 +208,9 @@ def save_field_template(request, form, *, creating: bool, facility) -> FieldTemp
             )
             for doc_type in document_types:
                 validate_explicit_high_field(doc_type.sensitivity, obj.sensitivity, obj.name)
+            for field_name in ("is_encrypted", "is_searchable", "is_filterable"):
+                if field_name not in changed_fields and getattr(current, field_name) != getattr(obj, field_name):
+                    changed_fields.append(field_name)
         # Validate the report binding even for callers outside the configuration UI.
         conflict = conflicting_report_key_assignment(obj, obj.report_key, is_active=obj.is_active)
         if conflict is not None:
@@ -234,6 +280,7 @@ def set_field_template_active(request, field_template: FieldTemplate, active: bo
         )
         if field_template.is_active == active:
             return field_template
+        validate_active_choice_options(field_template.field_type, field_template.options_json, is_active=active)
         field_template.is_active = active
         field_template.save(update_fields=["is_active"])
         log_audit_event(

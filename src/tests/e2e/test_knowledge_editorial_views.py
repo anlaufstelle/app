@@ -70,7 +70,7 @@ FieldTemplate.objects.filter(pk__in={values["core_ids"]!r}, document_type_fields
 def test_personal_editorial_view_retains_fields_and_reviews_bulk_actions(lead_page, base_url, editorial_articles):
     page = lead_page
     data, suffix, view_name = editorial_articles
-    editorial = f"{base_url}/wissen/redaktion/"
+    editorial = f"{base_url}/knowledge/redaktion/"
     query = urlencode({"doc_type": data["type"], f"f.{data['slug']}": "1"})
     page.goto(f"{editorial}?{query}")
     table = page.get_by_role("table", name="Redaktion")

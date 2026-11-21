@@ -275,10 +275,10 @@ document.addEventListener("alpine:init", () => {
             htmx.trigger(hidden, "list-search");
         },
         get listSearchPadding() {
-            return this.showGlobalHint ? "pr-40 md:pr-48" : "pr-12";
+            return this.showGlobalHint ? "pr-24 min-[400px]:pr-44 md:pr-56" : "pr-12";
         },
         get listSearchClearPosition() {
-            return this.showGlobalHint ? "right-28 md:right-36" : "right-1";
+            return this.showGlobalHint ? "right-12 min-[400px]:right-32 md:right-44" : "right-1";
         },
         clearListSearch() {
             clearTimeout(this.listTimer);
@@ -345,8 +345,9 @@ document.addEventListener("alpine:init", () => {
                 : this.$root.dataset.statusNone || "";
         },
         /**
-         * Enter aktualisiert lokale Listen mit ihren aktuellen Filtern.
-         * Die Vollsuche startet ab zwei Zeichen.
+         * Enter refreshes a local list with its current filters; a term the
+         * pause already sent is not sent again. The full search starts at
+         * two characters.
          *
          * Der HTMX-Live-Trigger haengt am ``input``-Event; Enter aendert den
          * Feldwert nicht und feuert deshalb keinen zweiten Request (das war
@@ -359,11 +360,10 @@ document.addEventListener("alpine:init", () => {
                 clearTimeout(this.listTimer);
                 clearTimeout(this.globalTimer);
                 this.close();
-                const hidden = this.listQuery();
-                if (hidden && window.htmx) {
+                if (this.listQuery() && window.htmx) {
                     event.preventDefault();
-                    hidden.value = this.$refs.input.value;
-                    htmx.trigger(hidden, "list-search");
+                    this.q = this.$refs.input.value;
+                    this.filterList();
                 }
                 return;
             }
@@ -400,34 +400,6 @@ document.addEventListener("alpine:init", () => {
 
     /** Sidebar-Suche mit Dropdown. */
     Alpine.data("globalSearch", searchFieldState);
-
-    /** Sidebar + Mobile „Neu erstellen"-Dropdown. */
-    Alpine.data("createMenu", () => ({
-        createOpen: false,
-        toggle() {
-            this.createOpen = !this.createOpen;
-        },
-        close() {
-            this.createOpen = false;
-        },
-        // Refs #1059 (A11Y-028): Escape schliesst das Menue und gibt den Fokus
-        // an den Ausloeser zurueck (``x-ref="trigger"`` am Knopf). Bewusst
-        // getrennt von ``close()``, das auch an ``@click.away`` haengt — dort
-        // waere eine Fokusruecknahme Fokus-Diebstahl.
-        closeWithFocus() {
-            if (!this.createOpen) {
-                return;
-            }
-            this.createOpen = false;
-            if (this.$refs.trigger) {
-                this.$refs.trigger.focus();
-            }
-        },
-        // CSP-Build erlaubt nur Property-Pfade — String-Getter statt Inline.
-        get ariaExpanded() {
-            return this.createOpen ? "true" : "false";
-        },
-    }));
 
     /** Mobile „Mehr"-Dropdown inkl. eingebettetem Search-Overlay. */
     Alpine.data("mobileMore", () => ({

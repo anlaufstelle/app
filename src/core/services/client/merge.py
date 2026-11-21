@@ -103,6 +103,7 @@ from core.services.client.main import (
     update_client_stage,
 )
 from core.services.dashboard import log_activity
+from core.services.deletion import assert_four_eyes_reviewer
 from core.services.dynamic_data import clean_dynamic_data
 from core.services.targets import TARGET_CLIENT, target_q
 
@@ -315,15 +316,10 @@ def approve_client_merge(deletion_request, reviewer):
     locked is locked again on the current persons, and refused after repeated
     changes.
     """
-    if deletion_request.requested_by_id == reviewer.pk:
-        raise ValidationError(_("Reviewer darf nicht der Antragsteller sein (Vier-Augen-Prinzip)."))
-    if not reviewer.can_confirm_deletion:
-        raise ValidationError(_("Reviewer benötigt das Recht 'Löschbestätigung' (Vier-Augen-Prinzip)."))
-    # Einrichtungsgrenze schon VOR der Antragssperre (fail-closed ohne
-    # Einrichtung): eine fremde pruefende Person haelt den Antrag nicht fest.
-    # Unter der Sperre wird sie unten an der frischen Zeile erneut geprueft.
-    if reviewer.facility_id is None or reviewer.facility_id != deletion_request.facility_id:
-        raise ValidationError(_("Antrag gehört zu einer anderen Einrichtung."))
+    # Einrichtungsgrenze schon VOR der Antragssperre: eine fremde pruefende
+    # Person haelt den Antrag nicht fest. Unter der Sperre wird sie unten an
+    # der frischen Zeile erneut geprueft.
+    assert_four_eyes_reviewer(deletion_request, reviewer)
 
     # Both person rows first, then the request (see the helper).
     deletion_request = _lock_persons_then_merge_request(deletion_request)
@@ -366,14 +362,9 @@ def reject_client_merge(deletion_request, reviewer):
     Antrag auf REJECTED zurueckdrehen, waehrend die Quelle zusammengefuehrt
     bleibt, und der Widerspruch waere dauerhaft protokolliert.
     """
-    if deletion_request.requested_by_id == reviewer.pk:
-        raise ValidationError(_("Reviewer darf nicht der Antragsteller sein (Vier-Augen-Prinzip)."))
-    if not reviewer.can_confirm_deletion:
-        raise ValidationError(_("Reviewer benötigt das Recht 'Löschbestätigung' (Vier-Augen-Prinzip)."))
-    # Einrichtungsgrenze schon VOR der Antragssperre (fail-closed ohne
-    # Einrichtung); unter der Sperre wird sie unten erneut geprueft.
-    if reviewer.facility_id is None or reviewer.facility_id != deletion_request.facility_id:
-        raise ValidationError(_("Antrag gehört zu einer anderen Einrichtung."))
+    # Einrichtungsgrenze schon VOR der Antragssperre; unter der Sperre wird
+    # sie unten erneut geprueft.
+    assert_four_eyes_reviewer(deletion_request, reviewer)
     deletion_request = DeletionRequest.objects.select_for_update().get(
         pk=deletion_request.pk, facility=deletion_request.facility
     )

@@ -19,6 +19,7 @@ from core.services.audit import log_audit_event
 from core.services.list_columns import (
     CREATOR_ONLY_LISTS,
     DEFAULT_KEYS,
+    IDENTIFIER_COLUMN,
     LIST_ROUTES,
     ColumnsConflictError,
     column_configuration,
@@ -46,7 +47,7 @@ class ListColumnsView(AssistantOrAboveRequiredMixin, View):
         catalogue = config["catalogue"]
         selected = columns if columns is not None else [item["key"] for item in config["columns"]]
         entry_key = None if list_kind in CREATOR_ONLY_LISTS else DEFAULT_KEYS[list_kind][0]
-        selected = sorted(selected, key=lambda key: key != entry_key)
+        selected = sorted((key for key in selected if key != IDENTIFIER_COLUMN), key=lambda key: key != entry_key)
         stored = config["preference"].columns if config["preference"] else []
         choose_links = list_kind == "knowledge"
         if form is None:
@@ -65,7 +66,7 @@ class ListColumnsView(AssistantOrAboveRequiredMixin, View):
         search = query.casefold()
         groups = {}
         for key, item in catalogue.items():
-            if key in selected:
+            if key == IDENTIFIER_COLUMN or key in selected:
                 continue
             matches = search in str(item["label"]).casefold() or search in str(item["group"]).casefold()
             groups.setdefault(item["group"], []).append({**item, "matches_query": matches})
@@ -119,7 +120,7 @@ class ListColumnsView(AssistantOrAboveRequiredMixin, View):
         entry_key = None if list_kind in CREATOR_ONLY_LISTS else DEFAULT_KEYS[list_kind][0]
         status = 200
         if form.is_valid():
-            columns = form.cleaned_data["columns"]
+            columns = [key for key in form.cleaned_data["columns"] if key != IDENTIFIER_COLUMN]
             operation = request.POST.get("operation", "")
             if choose_links and request.POST.get("linked_columns_present") == "1":
                 linked_columns = editorial_linked_columns(columns, form.cleaned_data["linked_columns"])
@@ -164,7 +165,7 @@ class ListColumnsView(AssistantOrAboveRequiredMixin, View):
                 if operation.startswith("add:"):
                     # Each catalogue entry carries its own button; column keys contain colons themselves.
                     key = operation.removeprefix("add:")
-                    if key not in config["catalogue"]:
+                    if key == IDENTIFIER_COLUMN or key not in config["catalogue"]:
                         raise ValidationError(_("Ungültige Aktion."))
                     if key not in columns:
                         columns.append(key)

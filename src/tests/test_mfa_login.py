@@ -40,7 +40,7 @@ class TestMFAVerifyFlow:
         client.login(username="teststaff", password="testpass123")
         response = client.post("/mfa/verify/", {"token": self._valid_token_for(device)})
         assert response.status_code == 302
-        assert response.url == "/"
+        assert response.url == "/start/"
         assert client.session.get("mfa_verified") is True
 
     def test_verify_rejects_invalid_token_and_logs(self, client, staff_user):
@@ -59,7 +59,7 @@ class TestMFAVerifyFlow:
         session.save()
         response = client.get("/mfa/verify/")
         assert response.status_code == 302
-        assert response.url == "/"
+        assert response.url == "/start/"
 
     def test_verify_backup_mode_accepts_new_22char_code(self, client, staff_user):
         """Refs #1291: Neue 22-Zeichen-Backup-Codes (Refs #790) werden vom Verify-View akzeptiert."""
@@ -71,7 +71,7 @@ class TestMFAVerifyFlow:
         client.login(username="teststaff", password="testpass123")
         response = client.post("/mfa/verify/", {"token": codes[0], "mode": "backup"})
         assert response.status_code == 302
-        assert response.url == "/"
+        assert response.url == "/start/"
         assert client.session.get("mfa_verified") is True
 
     def test_verify_page_does_not_advertise_legacy_format(self, client, staff_user):

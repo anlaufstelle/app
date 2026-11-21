@@ -41,6 +41,7 @@ from core.retention.legal_holds import case_has_active_hold, exclude_cases_with_
 from core.services.audit import audit_event
 from core.services.case.state_contract import _raise_if_clients_revoked
 from core.services.dashboard import log_activity
+from core.services.deletion import assert_four_eyes_reviewer
 from core.services.dynamic_protection import lock_dynamic_protection_gate
 
 logger = logging.getLogger(__name__)
@@ -304,20 +305,11 @@ def approve_case_deletion(deletion_request, reviewer):
     anonymisation and the case erasure take. A case that moved to another
     person while the rows were locked is refused as changed in the meantime.
     """
-    if deletion_request.requested_by_id == reviewer.pk:
-        raise ValidationError(_("Reviewer darf nicht der Antragsteller sein (Vier-Augen-Prinzip)."))
-    if not reviewer.can_confirm_deletion:
-        raise ValidationError(_("Reviewer benötigt das Recht 'Löschbestätigung' (Vier-Augen-Prinzip)."))
-    # Refs #2338: dieselbe Einrichtungsgrenze wie auf der Reject-Seite
-    # (Refs #2321) — hier sogar dringlicher, weil die Genehmigung zerstoert.
-    # Die Guards davor (Vier-Augen, Recht) behalten Reihenfolge und Wortlaut.
-    # Refs #2373: geprueft schon VOR der Antragssperre (fail-closed ohne
-    # Einrichtung) und damit vor jedem Schreibzugriff. Die Sperre liest die
-    # Zeile danach nur in genau dieser Einrichtung; liegt sie inzwischen in
-    # einer anderen, wird sie nicht gefunden. Ein zweiter Vergleich an der
-    # gesperrten Zeile koennte deshalb nie anschlagen.
-    if reviewer.facility_id is None or reviewer.facility_id != deletion_request.facility_id:
-        raise ValidationError(_("Antrag gehört zu einer anderen Einrichtung."))
+    # Refs #2373: die Sperre liest die Zeile danach nur in genau der hier
+    # geprueften Einrichtung; liegt sie inzwischen in einer anderen, wird sie
+    # nicht gefunden. Ein zweiter Vergleich an der gesperrten Zeile koennte
+    # deshalb nie anschlagen.
+    assert_four_eyes_reviewer(deletion_request, reviewer)
 
     # Person, case, then the request (see the helper); all locks hold until
     # this transaction commits.
@@ -360,9 +352,8 @@ def reject_case_deletion(deletion_request, reviewer):
     Der Fall bleibt unveraendert erreichbar; ein erneuter Antrag ist moeglich
     (die Unique-Constraint greift nur fuer PENDING-Zeilen).
 
-    Derselbe PENDING-Re-Check wie in :func:`approve_case_deletion` — anders als
-    im Personen-Pfad (``reject_client_deletion``), und aus einem Grund, den es
-    dort nicht gibt: dieser Weg schreibt zusaetzlich eine
+    Derselbe PENDING-Re-Check wie in :func:`approve_case_deletion` und im
+    Personen-Pfad (``reject_client_deletion``): dieser Weg schreibt eine
     ``DELETION_REJECTED``-Zeile in das append-only AuditLog. Ohne den Guard
     liesse sich ein bereits genehmigter Antrag auf REJECTED zurueckdrehen,
     waehrend der Fall im Papierkorb liegen bleibt — der widerspruechliche
@@ -371,22 +362,10 @@ def reject_case_deletion(deletion_request, reviewer):
     ab; der Service ist die Single Source of Truth (dasselbe Argument wie an
     jeder anderen Stelle dieses Moduls).
     """
-    if deletion_request.requested_by_id == reviewer.pk:
-        raise ValidationError(_("Reviewer darf nicht der Antragsteller sein (Vier-Augen-Prinzip)."))
-    if not reviewer.can_confirm_deletion:
-        raise ValidationError(_("Reviewer benötigt das Recht 'Löschbestätigung' (Vier-Augen-Prinzip)."))
-    # Refs #2321 (H-3): Einrichtungsgrenze auch fuer den REVIEWER. Bisher
-    # scopete der Service nur auf die Einrichtung des ANTRAGS — wer das Recht
-    # 'Loeschbestaetigung' hat, konnte einen fremden Antrag entscheiden.
-    # Ueber HTTP unerreichbar (die View scopet), in Produktion von RLS
-    # getragen; der Service ist hier wie beim Vier-Augen-Prinzip die Single
-    # Source of Truth. Refs #2374: geprueft schon VOR der Antragssperre
-    # (fail-closed ohne Einrichtung), wie in :func:`approve_case_deletion`.
-    # Die Sperre liest die Zeile danach nur in genau dieser Einrichtung; liegt
-    # sie inzwischen in einer anderen, wird sie nicht gefunden. Ein zweiter
-    # Vergleich an der gesperrten Zeile koennte deshalb nie anschlagen.
-    if reviewer.facility_id is None or reviewer.facility_id != deletion_request.facility_id:
-        raise ValidationError(_("Antrag gehört zu einer anderen Einrichtung."))
+    # Refs #2374: die Sperre liest die Zeile danach nur in genau der hier
+    # geprueften Einrichtung, wie in :func:`approve_case_deletion`. Ein
+    # zweiter Vergleich an der gesperrten Zeile koennte deshalb nie anschlagen.
+    assert_four_eyes_reviewer(deletion_request, reviewer)
     deletion_request = DeletionRequest.objects.select_for_update().get(
         pk=deletion_request.pk, facility=deletion_request.facility
     )

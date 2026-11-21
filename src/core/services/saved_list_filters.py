@@ -20,6 +20,12 @@ from core.services.field_filters import _values, filterable_fields
 from core.services.file_vault.encryption import encrypt_field, safe_decrypt
 from core.services.list_periods import PERIOD_KEYS, PERIOD_PRESETS, period_url_params
 
+DASHBOARD_PINNABLE_KINDS = ("events", "clients", "cases")
+DASHBOARD_PIN_ACTIONS = ("pin_dashboard", "unpin_dashboard")
+# The start page shows the oldest pins first; the rest stays reachable through
+# the saved-view management pages linked below the list.
+DASHBOARD_PINNED_VIEWS_LIMIT = 10
+
 
 class SavedFilterConflictError(Exception):
     """The definition changed since the form was opened."""
@@ -72,6 +78,35 @@ def restore_saved_definition(saved, kind, facility, user):
     state, valid = restore_definition(definition, kind, facility, user)
     is_view = isinstance(definition, dict) and definition.get("version") == 2
     return state, valid and saved.is_view == is_view
+
+
+def dashboard_pinned_views(facility, user):
+    """Return the owned shortcuts of the lists *user* may open, capped at the limit.
+
+    The saved definition is revalidated when a pin is opened
+    (``saved_filter_load``), not here: a stale pin leads to its detail page,
+    where it can be repaired or unpinned. This keeps the start page at one
+    query regardless of the number of pins.
+    """
+    kinds = []
+    for kind in DASHBOARD_PINNABLE_KINDS:
+        with suppress(Http404, PermissionDenied):
+            _check_access(facility, user, kind)
+            kinds.append(kind)
+    if not kinds:
+        return []
+    pins = SavedListFilter.objects.for_facility(facility).filter(
+        owner=user, list_kind__in=kinds, is_dashboard_pinned=True
+    )[:DASHBOARD_PINNED_VIEWS_LIMIT]
+    return [
+        {
+            "name": saved_filter_name(saved),
+            "kind": saved.list_kind,
+            "kind_label": saved.get_list_kind_display(),
+            "url": reverse("core:saved_filter_load", kwargs={"list_kind": saved.list_kind, "pk": saved.pk}),
+        }
+        for saved in pins
+    ]
 
 
 def resolve_list_filter_state(kind, params, facility, user, *, today=None):
@@ -253,13 +288,22 @@ def mutate_saved_filter(facility, user, kind, operation, *, pk=None, revision=No
     _check_access(facility, user, kind)
     default_action = operation in ("set_default", "unset_default")
     pin_action = operation in ("set_pin", "unset_pin")
-    if not (default_action or pin_action or operation in ("create", "overwrite", "rename", "copy", "delete")):
+    dashboard_pin_action = operation in DASHBOARD_PIN_ACTIONS
+    if operation not in (
+        "create",
+        "overwrite",
+        "rename",
+        "copy",
+        "delete",
+        "set_default",
+        "unset_default",
+        "set_pin",
+        "unset_pin",
+        *DASHBOARD_PIN_ACTIONS,
+    ) or (dashboard_pin_action and kind not in DASHBOARD_PINNABLE_KINDS):
         raise ValidationError(_("Ungültige Aktion."))
-    if (
-        operation != "delete"
-        and not default_action
-        and not pin_action
-        and (not isinstance(name, str) or not name.strip() or len(name.strip()) > 120)
+    if operation in ("create", "overwrite", "rename", "copy") and (
+        not isinstance(name, str) or not name.strip() or len(name.strip()) > 120
     ):
         raise ValidationError(_("Geben Sie einen Namen mit höchstens 120 Zeichen ein."))
     with transaction.atomic():
@@ -303,6 +347,19 @@ def mutate_saved_filter(facility, user, kind, operation, *, pk=None, revision=No
                 saved.revision += 1
                 saved.save(update_fields=["is_pinned", "revision", "updated_at"])
             return saved
+        if dashboard_pin_action:
+            is_pinned = operation == "pin_dashboard"
+            if is_pinned and not restore_saved_definition(saved, kind, facility, user)[1]:
+                raise ValidationError(
+                    _("Diese Ansicht muss angepasst werden.")
+                    if saved.is_view
+                    else _("Dieser Filter muss angepasst werden.")
+                )
+            if saved.is_dashboard_pinned != is_pinned:
+                saved.is_dashboard_pinned = is_pinned
+                saved.revision += 1
+                saved.save(update_fields=["is_dashboard_pinned", "revision", "updated_at"])
+            return saved
         if operation == "copy":
             definition = decode_definition(saved)
         is_view = isinstance(definition, dict) and definition.get("version") == 2
@@ -335,7 +392,7 @@ def list_url(kind, filters=None, *, saved=None, revision=None):
             "knowledge": "knowledge_editorial",
         }[kind]
     )
-    params = period_url_params(filters or {}) if kind == "knowledge" else dict(filters or {})
+    params = period_url_params(filters or {})
     if saved:
         params.update(saved=str(saved), saved_revision=str(revision))
     if not params:
@@ -411,7 +468,7 @@ def saved_filter_context(request, kind, filters):
     except ValidationError:
         dirty = True
     dirty = dirty or bool(selected and filters.get("q"))
-    params = preserve_saved_selection(request, period_url_params(filters) if kind == "knowledge" else filters)
+    params = preserve_saved_selection(request, period_url_params(filters))
     if request.GET.get("sort"):
         params["sort"] = request.GET["sort"]
     query = urlencode(params, doseq=True)

@@ -12,7 +12,7 @@ pytestmark = pytest.mark.e2e
 def test_editorial_filters_update_results_and_keep_category_after_removing_status(lead_page, base_url):
     draft_title = f"Ablauf {uuid4().hex[:8]}"
     for title, button in [(draft_title, "Entwurf speichern"), ("Publizierter Ablauf", "Veröffentlichen")]:
-        lead_page.goto(f"{base_url}/wissen/redaktion/")
+        lead_page.goto(f"{base_url}/knowledge/redaktion/")
         lead_page.get_by_role("link", name="Artikel anlegen").click()
         lead_page.locator('[name="artikel-titel"]').fill(title)
         lead_page.locator('[name="artikel-kategorie"]').select_option("ablaeufe")
@@ -20,7 +20,7 @@ def test_editorial_filters_update_results_and_keep_category_after_removing_statu
         lead_page.get_by_role("button", name=button).click()
         expect(lead_page.get_by_role("heading", name="Artikel anlegen")).to_have_count(0)
 
-    lead_page.goto(f"{base_url}/wissen/redaktion/")
+    lead_page.goto(f"{base_url}/knowledge/redaktion/")
     lead_page.get_by_label("Kategorie", exact=True).select_option("ablaeufe")
     expect(lead_page).to_have_url(re.compile(r"[?&]category=ablaeufe"))
     lead_page.get_by_label("Status", exact=True).select_option("draft")

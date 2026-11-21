@@ -41,6 +41,7 @@ ENTITY = {
     "field_templates": "field_template",
     "knowledge": "knowledge",
 }
+IDENTIFIER_COLUMN = "own:base:id"
 CREATOR_COLUMN = "own:base:created_by"
 EDITORIAL_TITLE_COLUMN = "own:base:title"
 CREATOR_LABEL = gettext_lazy("Erstellt von")
@@ -413,10 +414,9 @@ def _base_cell(target, column, user, usage, *, categories=None):
         if value is not None:
             value = formats.date_format(timezone.localtime(value), "DATETIME_FORMAT")
     elif key in ("created_by", "lead_user"):
-        value = getattr(target, key)
-        if value and value.facility_id != target.facility_id:
-            return _empty("unavailable")
-        value = account_label(value, target.facility_id)
+        state, value = account_label(getattr(target, key), target.facility_id)
+        if state != "value":
+            return _empty(state)
     elif key in ("is_anonymous", "show_in_read_views", "is_searchable", "is_filterable"):
         value = _("Ja") if getattr(target, key) else _("Nein")
     elif key == "is_active":
@@ -468,6 +468,7 @@ def list_column_context(request, kind, page_rows, *, configuration=None):
     columns = [
         fresh.get(column["key"], {"key": column["key"], "kind": "unavailable", "label": _("Nicht verfügbar")})
         for column in config["columns"]
+        if column["key"] != IDENTIFIER_COLUMN
     ]
     entry_column = (
         None

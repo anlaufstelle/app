@@ -17,10 +17,12 @@ from __future__ import annotations
 from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.utils import timezone
+from django.utils.translation import gettext_lazy as _
 
 from core.models import AuditLog, DeletionRequest, Event
 from core.services.audit import audit_event
 from core.services.client.restriction import _deletion_workflow_write
+from core.services.deletion import assert_four_eyes_reviewer
 from core.services.events.crud import (
     CLIENT_BINDING_CHANGED_MESSAGE,
     _assert_actor_in_facility,
@@ -153,30 +155,16 @@ def approve_deletion(deletion_request, reviewer):
     anonymisation takes. An event that moved to another person while the rows
     were locked is refused with the existing binding-changed answer.
     """
-    if deletion_request.requested_by_id == reviewer.pk:
-        raise ValidationError("Reviewer darf nicht der Antragsteller sein (Vier-Augen-Prinzip).")
-    # Refs #1053: Genehmiger-Pool wird über das Recht kuratiert (SSoT hier,
-    # nicht nur in der View).
-    if not reviewer.can_confirm_deletion:
-        raise ValidationError("Reviewer benötigt das Recht 'Löschbestätigung' (Vier-Augen-Prinzip).")
-    # Refs #2338: same facility boundary as on the reject side (Refs #2321) —
-    # even more urgent here, because an approval destroys data. The guards
-    # above (four-eyes principle, permission) keep their order and wording.
-    #
-    # Checked before the request row is locked and before any write, so
-    # nothing is locked across the tenant boundary; a reviewer without a
-    # facility never matches. The locking lookup below is bound to this very
-    # facility, so the locked row belongs to the reviewer's facility by
-    # construction.
-    if reviewer.facility_id != deletion_request.facility_id:
-        raise ValidationError("Antrag gehört zu einer anderen Einrichtung.")
+    # The locking lookup below is bound to the facility checked here, so the
+    # locked row belongs to the reviewer's facility by construction.
+    assert_four_eyes_reviewer(deletion_request, reviewer)
 
     # Refs #1376 (I9): facility-scoped lookups keep the RLS scoping. Person,
     # event, then the request (see the helper); all locks hold until this
     # transaction commits.
     deletion_request, locked_person_id = _lock_person_and_event_then_request(deletion_request)
     if deletion_request.status != DeletionRequest.Status.PENDING:
-        raise ValidationError("Löschantrag wurde bereits bearbeitet (nicht mehr ausstehend).")
+        raise ValidationError(_("Löschantrag wurde bereits bearbeitet (nicht mehr ausstehend)."))
 
     event = Event.objects.get(pk=deletion_request.target_id, facility=deletion_request.facility)
     if event.client_id != locked_person_id:
@@ -237,31 +225,16 @@ def reject_deletion(deletion_request, reviewer):
     nicht nur das View-Gate. So bleibt der Service auch für direkte Aufrufer
     die Quelle der Wahrheit.
     """
-    if deletion_request.requested_by_id == reviewer.pk:
-        raise ValidationError("Reviewer darf nicht der Antragsteller sein (Vier-Augen-Prinzip).")
-    if not reviewer.can_confirm_deletion:
-        raise ValidationError("Reviewer benötigt das Recht 'Löschbestätigung' (Vier-Augen-Prinzip).")
-    # Refs #2321 (H-3): Einrichtungsgrenze auch fuer den REVIEWER. Bisher
-    # scopete der Service nur auf die Einrichtung des ANTRAGS — wer das Recht
-    # 'Loeschbestaetigung' hat, konnte einen fremden Antrag entscheiden.
-    # Ueber HTTP unerreichbar (die View scopet), in Produktion von RLS
-    # getragen; der Service ist hier wie beim Vier-Augen-Prinzip die Single
-    # Source of Truth.
-    #
-    # Checked before the request row is locked and before any write, so
-    # nothing is locked across the tenant boundary; a reviewer without a
-    # facility never matches. The locking lookup below is bound to this very
-    # facility, so the locked row belongs to the reviewer's facility by
-    # construction.
-    if reviewer.facility_id != deletion_request.facility_id:
-        raise ValidationError("Antrag gehört zu einer anderen Einrichtung.")
+    # The locking lookup below is bound to the facility checked here, so the
+    # locked row belongs to the reviewer's facility by construction.
+    assert_four_eyes_reviewer(deletion_request, reviewer)
     # Refs #2012: facility-scoped Lookup wahrt die RLS-Scopung, der Lock haelt
     # die Zeile bis zum Commit dieser Transaktion.
     deletion_request = DeletionRequest.objects.select_for_update().get(
         pk=deletion_request.pk, facility=deletion_request.facility
     )
     if deletion_request.status != DeletionRequest.Status.PENDING:
-        raise ValidationError("Löschantrag wurde bereits bearbeitet (nicht mehr ausstehend).")
+        raise ValidationError(_("Löschantrag wurde bereits bearbeitet (nicht mehr ausstehend)."))
     deletion_request.status = DeletionRequest.Status.REJECTED
     deletion_request.reviewed_by = reviewer
     deletion_request.reviewed_at = timezone.now()

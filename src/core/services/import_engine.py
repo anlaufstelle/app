@@ -371,9 +371,14 @@ def _csv_parse_error(line: int, record: int) -> ValidationError:
     )
 
 
-def _parse_csv_rows(reader: Any, width: int) -> list[list[str]]:
-    """Read complete records, checking width before skipping empty records."""
-    rows: list[list[str]] = []
+def _parse_csv_rows(reader: Any, width: int) -> list[tuple[int, list[str]]]:
+    """Read complete records, checking width before skipping empty records.
+
+    Each kept row carries its record number (header = 1). That is the row a
+    spreadsheet shows: a skipped empty record counts, a line break inside a
+    quoted cell does not (unlike ``reader.line_num``).
+    """
+    rows: list[tuple[int, list[str]]] = []
     record = 1
     while True:
         record += 1
@@ -396,7 +401,7 @@ def _parse_csv_rows(reader: Any, width: int) -> list[list[str]]:
             )
         if not any((cell or "").strip() for cell in row):
             continue
-        rows.append(list(row))
+        rows.append((record, list(row)))
         if len(rows) > MAX_ROWS:
             raise ValidationError(_("Die Datei hat mehr als %(max)s Datenzeilen.") % {"max": MAX_ROWS})
 
@@ -434,8 +439,8 @@ def _validate_csv_quote_positions(text: str, delimiter: str) -> None:
         raise _csv_parse_error(line, record)
 
 
-def _parse_csv(text: str, delimiter: str) -> tuple[list[str], list[list[str]]]:
-    """Validate the entire CSV before returning any records for import."""
+def _parse_csv(text: str, delimiter: str) -> tuple[list[str], list[tuple[int, list[str]]]]:
+    """Validate the entire CSV before returning any numbered records for import."""
     _validate_csv_quote_positions(text, delimiter)
     reader = csv.reader(io.StringIO(text), delimiter=delimiter, strict=True)
     try:
@@ -591,8 +596,8 @@ def store_import_upload(
     return job
 
 
-def read_rows(job: ImportJob) -> tuple[list[str], list[list[str]]]:
-    """Kopfzeile + alle Datenzeilen der (entschluesselten) Quelldatei."""
+def _read_numbered_rows(job: ImportJob) -> tuple[list[str], list[tuple[int, list[str]]]]:
+    """Kopfzeile + alle Datenzeilen der (entschluesselten) Quelldatei, je mit Datensatznummer."""
     if not job.storage_filename:
         raise ValidationError(_("Zu diesem Importlauf gibt es keine Quelldatei mehr."))
     path = import_file_path(job)
@@ -603,6 +608,12 @@ def read_rows(job: ImportJob) -> tuple[list[str], list[list[str]]]:
     text, _used = _decode(raw, mapping.get("encoding") or "")
     delimiter = mapping.get("delimiter") or _sniff_delimiter(text)
     return _parse_csv(text, delimiter)
+
+
+def read_rows(job: ImportJob) -> tuple[list[str], list[list[str]]]:
+    """Kopfzeile + alle Datenzeilen der (entschluesselten) Quelldatei."""
+    header, numbered_rows = _read_numbered_rows(job)
+    return header, [row for _number, row in numbered_rows]
 
 
 def parse_preview(job: ImportJob, limit: int = PREVIEW_ROWS) -> dict[str, Any]:
@@ -902,8 +913,12 @@ def _row_values(header: list[str], row: list[str], columns_map: dict[str, str]) 
     return values, columns
 
 
-def _collect_data_json(job: ImportJob, values: dict, columns: dict) -> dict:
-    templates = _dynamic_templates(job)
+def _collect_data_json(
+    job: ImportJob, values: dict, columns: dict, templates: dict[str, FieldTemplate] | None = None
+) -> dict:
+    # run_import builds the lookup once per run; only a single-row caller leaves it out.
+    if templates is None:
+        templates = _dynamic_templates(job)
     data: dict[str, Any] = {}
     for target, raw in values.items():
         if not target.startswith(DATA_JSON_PREFIX):
@@ -917,7 +932,9 @@ def _collect_data_json(job: ImportJob, values: dict, columns: dict) -> dict:
     return data
 
 
-def _import_client_row(job: ImportJob, user, values: dict, columns: dict) -> None:
+def _import_client_row(
+    job: ImportJob, user, values: dict, columns: dict, templates: dict[str, FieldTemplate] | None = None
+) -> None:
     pseudonym = values.get("pseudonym", "")
     if not pseudonym:
         raise _CellError("required_missing", columns.get("pseudonym"))
@@ -934,12 +951,14 @@ def _import_client_row(job: ImportJob, user, values: dict, columns: dict) -> Non
         payload["age_cluster"] = _coerce_choice(values["age_cluster"], Client.AgeCluster, columns.get("age_cluster"))
     if job.document_type_id:
         payload["document_type"] = job.document_type
-        payload["data_json"] = _collect_data_json(job, values, columns)
+        payload["data_json"] = _collect_data_json(job, values, columns, templates)
 
     create_client(job.facility, user, **payload)
 
 
-def _import_event_row(job: ImportJob, user, values: dict, columns: dict) -> None:
+def _import_event_row(
+    job: ImportJob, user, values: dict, columns: dict, templates: dict[str, FieldTemplate] | None = None
+) -> None:
     raw_occurred = values.get("occurred_at", "")
     if not raw_occurred:
         raise _CellError("required_missing", columns.get("occurred_at"))
@@ -970,7 +989,7 @@ def _import_event_row(job: ImportJob, user, values: dict, columns: dict) -> None
         user,
         job.document_type,
         occurred_at,
-        _collect_data_json(job, values, columns),
+        _collect_data_json(job, values, columns, templates),
         client=client,
     )
 
@@ -1082,15 +1101,15 @@ def _validate_persisted_mapping(job: ImportJob, header: list[str]) -> dict[str, 
     return columns_map
 
 
-def _execute_import_row(job: ImportJob, user, values: dict, columns: dict) -> None:
+def _execute_import_row(job: ImportJob, user, values: dict, columns: dict, templates: dict[str, FieldTemplate]) -> None:
     """Importiert eine Zeile innerhalb ihres eigenen Savepoints."""
     # Ohne den inneren Savepoint vergiftet ein IntegrityError die äußere
     # Transaktion, und der Probelauf könnte nur den ersten Fehler melden.
     with transaction.atomic():
         if job.target_type == ImportJob.TargetType.CLIENT:
-            _import_client_row(job, user, values, columns)
+            _import_client_row(job, user, values, columns, templates)
         else:
-            _import_event_row(job, user, values, columns)
+            _import_event_row(job, user, values, columns, templates)
 
 
 def run_import(job: ImportJob, user, *, commit: bool = False) -> dict:
@@ -1107,17 +1126,17 @@ def run_import(job: ImportJob, user, *, commit: bool = False) -> dict:
     if job.is_final:
         raise ValidationError(_("Der Importlauf ist bereits abgeschlossen."))
 
-    header, rows = read_rows(job)
+    header, rows = _read_numbered_rows(job)
     columns_map = _validate_persisted_mapping(job, header)
+    templates = _dynamic_templates(job)
 
     errors: list[dict] = []
     created = 0
     with transaction.atomic():
-        for offset, row in enumerate(rows):
-            row_number = offset + 2
+        for row_number, row in rows:
             values, columns = _row_values(header, row, columns_map)
             try:
-                _execute_import_row(job, user, values, columns)
+                _execute_import_row(job, user, values, columns, templates)
             except Exception as exc:  # noqa: BLE001 - Zeilen-Savepoint isoliert Fremdfehler; Klassifizierer loggt sie.
                 classified = _classify_import_error(exc)
                 errors.append(

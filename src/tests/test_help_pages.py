@@ -9,10 +9,12 @@ from django.urls import reverse
 from django.utils.translation import gettext, override
 
 from core import nav
+from core.models import User
 from core.services.client import create_or_get_client_deletion_request
 from core.views.help import HELP_PAGES
 
 HELP_SLUGS = (
+    "startseite",
     "arbeitszentrale",
     "zeitstrom",
     "aufgaben",
@@ -49,6 +51,37 @@ class TestHelpPages:
         for testid in ("nav-help", "mobile-nav-help", "footer-help"):
             link = re.search(rf'<a\b[^>]*data-testid="{testid}"[^>]*>', response.content.decode())
             assert link and f'href="{target}"' in link[0]
+
+    @pytest.mark.parametrize(
+        ("role", "slug"),
+        (
+            ("assistant_user", "startseite"),
+            ("staff_user", "startseite"),
+            ("admin_user", "startseite"),
+            ("lead_user", "arbeitszentrale"),
+        ),
+    )
+    def test_start_page_help_follows_the_role(self, client, request, role, slug):
+        client.force_login(request.getfixturevalue(role))
+
+        response = client.get(reverse("core:dashboard"))
+
+        assert response.status_code == 200
+        target = reverse("core:help_page", kwargs={"slug": slug})
+        for testid in ("nav-help", "mobile-nav-help", "footer-help"):
+            link = re.search(rf'<a\b[^>]*data-testid="{testid}"[^>]*>', response.content.decode())
+            assert link and f'href="{target}"' in link[0]
+
+    def test_overview_lists_the_start_page_help_for_operational_roles(self, client, staff_user, lead_user):
+        client.force_login(staff_user)
+        body = client.get(reverse("core:help_overview")).content.decode()
+        assert 'href="/hilfe/startseite/"' in body
+        assert 'href="/hilfe/arbeitszentrale/"' not in body
+
+        client.force_login(lead_user)
+        body = client.get(reverse("core:help_overview")).content.decode()
+        assert 'href="/hilfe/arbeitszentrale/"' in body
+        assert 'href="/hilfe/startseite/"' not in body
 
     def test_overview_is_login_required(self, client):
         response = client.get(reverse("core:help_overview"))
@@ -107,6 +140,29 @@ class TestHelpPages:
         ):
             assert guidance in body
 
+    def test_timeline_help_explains_the_stopwatch_at_the_duration_field(self, client, staff_user):
+        """Refs #2783: what Stop and saving do, and where the measurement ends."""
+        client.force_login(staff_user)
+
+        body = client.get(reverse("core:help_page", kwargs={"slug": "zeitstrom"})).content.decode()
+
+        assert 'id="stoppuhr"' in body
+        for guidance in (
+            "Dauer mit der Stoppuhr messen",
+            "trägt die Dauer in ganzen Minuten ein",
+            "Speichern stoppt eine laufende Messung",
+            "Abmelden und „Schnell verlassen“ löschen die Messung",
+        ):
+            assert guidance in body
+
+    def test_administration_help_names_the_stopwatch_option(self, client, admin_user):
+        client.force_login(admin_user)
+
+        body = client.get(reverse("core:help_page", kwargs={"slug": "verwaltung"})).content.decode()
+
+        assert 'id="stoppuhr-zahlenfelder"' in body
+        assert "„Stoppuhr anbieten“" in body
+
     def test_timeline_help_names_current_contact_entry_and_expandable_fields(self, client, staff_user):
         """Explain the figures-row entry and field expansion through the public help page."""
         client.force_login(staff_user)
@@ -118,7 +174,9 @@ class TestHelpPages:
         assert "Die Kontaktzahl in der Kennzahlenzeile" in body
         assert "ohne Strichlisten-Einträge" in body
         assert "Zeilen lassen sich für rollenberechtigte Feldwerte aufklappen" in body
-        assert "Zum Eintrag" in body
+        # Refs #2946: the contact list opens entries from the ID link; "Zum Eintrag" is gone there.
+        assert "die ID über der Zeile öffnet die Detailansicht" in body
+        assert "Zum Eintrag" not in body
         assert "Die Liste zeigt keine Feldwerte" not in body
         assert "Der lokale Kontakte-Link" not in body
 
@@ -128,7 +186,7 @@ class TestHelpPages:
             '"Events" is directly below "Timeline" in the sidebar, or "More → Events" on mobile. '
             "The contact figure in the key figures row carries over day, document type and shift "
             "and opens the list without tally entries.",
-            'Expand rows to see field values permitted for your role; "Go to entry" opens the detail view. '
+            "Expand rows to see field values permitted for your role; the ID above the row opens the detail view. "
             "The list offers no export or bulk actions.",
         ),
         ids=("contact-entry", "expandable-fields"),
@@ -266,8 +324,20 @@ class TestHelpNavigationIcon:
         assert help_icon != privacy_icon
 
 
-def test_help_navigation_families_do_not_overlap():
-    routes = [route for page in HELP_PAGES.values() for route in nav.item(page.nav_key).family]
+@pytest.mark.parametrize("role", [choice for choice, _label in User.Role.choices])
+def test_help_navigation_families_do_not_overlap(role):
+    """Per role, every route maps to at most one help page.
+
+    ``/start/`` belongs to two help pages whose navigation items are never
+    visible to the same role (start page and lead work centre).
+    """
+    user = User(role=role)
+    routes = [
+        route
+        for page in HELP_PAGES.values()
+        if nav.is_visible(nav.item(page.nav_key), user)
+        for route in nav.item(page.nav_key).family
+    ]
     assert len(routes) == len(set(routes))
 
 

@@ -36,7 +36,6 @@ def test_personal_pin_uses_the_normal_load_path_and_preserves_definition(client,
     loaded = client.get(load, follow=True)
     assert list(loaded.context["page"]) == [draft]
     assert loaded.context["saved_filter_ui"]["selected"] == saved
-    assert client.get(editorial, {"pins": saved.pk}).url == load
     assert (
         client.post(
             reverse("core:saved_filter_detail", args=["knowledge", view.pk]),
@@ -45,24 +44,13 @@ def test_personal_pin_uses_the_normal_load_path_and_preserves_definition(client,
         == 400
     )
 
-    stale_link = f"{editorial}?pins={saved.pk},{view.pk}"
-    response = client.get(stale_link)
-    assert b'id="knowledge-results"' not in response.content
-    assert load in response.content.decode()
-    assert "no-store" in response["Cache-Control"]
-    assert (
-        client.get(stale_link, HTTP_HX_REQUEST="true", HTTP_HX_TARGET="knowledge-results")["HX-Redirect"] == stale_link
-    )
-
     client.force_login(admin_user)
     assert client.post(detail, {"operation": "unset_pin", "revision": saved.revision}).status_code == 404
-    assert load not in client.get(stale_link).content.decode()
+    assert load not in client.get(editorial).content.decode()
 
     client.force_login(lead_user)
     SavedListFilter.objects.filter(pk=saved.pk).update(definition_encrypted="unreadable")
     assert client.get(load).url == detail
-    assert b'id="knowledge-results"' not in client.get(editorial, {"pins": saved.pk}).content
     assert client.post(detail, {"operation": "unset_pin", "revision": saved.revision}).status_code == 302
     saved.refresh_from_db()
     assert not saved.is_pinned
-    assert b'id="knowledge-results"' not in client.get(editorial, {"pins": saved.pk}).content

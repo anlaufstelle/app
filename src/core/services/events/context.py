@@ -36,6 +36,7 @@ from core.services.events.fields import (
     build_field_template_lookup,
 )
 from core.services.file_vault import safe_decrypt
+from core.services.system.settings import get_default_document_type
 
 
 def filtered_server_data_json(user, event):
@@ -115,33 +116,10 @@ def build_attachment_context(event):
     return attachments_context.build_attachment_context(event)
 
 
-def resolve_default_document_type(facility):
-    """Refs #804 (C-37): Default-DocumentType einer Facility.
-
-    Liefert ``(default_doc_type, initial)`` — ``default_doc_type`` ist die
-    aktive Standard-Dokumentart der Facility-Settings (oder ``None``, wenn
-    keine gesetzt ist, sie zwischenzeitlich deaktiviert/verschoben wurde,
-    oder — M2, Refs #1058, Entscheid E21 — ihr ``entity_type`` nicht
-    ``event`` ist). ``initial`` ist ein Dict, das in das ``EventMetaForm``
-    geht (``{"document_type": <pk>}`` oder leer).
-    """
-    initial: dict = {}
-    try:
-        settings = facility.settings
-    except facility._meta.get_field("settings").related_model.DoesNotExist:
-        return None, initial
-    if not settings.default_document_type_id:
-        return None, initial
-    default_doc_type = settings.default_document_type
-    if not default_doc_type.is_active or default_doc_type.facility != facility:
-        return None, initial
-    # M2 (Refs #1058, Entscheid E21): ein auf einen client-/case-Typ zeigender
-    # Default macht die Facility-Konfiguration wirkungslos statt ihn in den
-    # Event-Pfad durchzureichen — Fallback-Verhalten wie ohne Default.
-    if default_doc_type.entity_type != DocumentType.EntityType.EVENT:
-        return None, initial
-    initial["document_type"] = default_doc_type.pk
-    return default_doc_type, initial
+def resolve_default_document_type(facility, *, user=None):
+    """Return the available contact/event default and its form initial data."""
+    document_type = get_default_document_type(facility, DocumentType.EntityType.EVENT, user=user)
+    return document_type, {"document_type": document_type.pk} if document_type is not None else {}
 
 
 def _build_field_display_entry(

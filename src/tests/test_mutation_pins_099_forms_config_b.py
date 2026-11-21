@@ -388,7 +388,7 @@ class TestReportKeyChoices:
     def test_empty_choice_keeps_its_exact_wording(self, facility):
         """Pins ``xǁReportKeyFormMixinǁ_report_key_choices__mutmut_4``/``_5``/
         ``_6`` (Text-Case der Leer-Option)."""
-        form = DocumentTypeForm(facility=facility)
+        form = FieldTemplateForm(facility=facility)
         choices = list(form.fields["report_key"].choices)
         assert (choices[0][0], str(choices[0][1])) == ("", "— Erscheint in keinem Bericht —")
 

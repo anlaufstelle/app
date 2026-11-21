@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load i18n nav_tags %}
+{% load i18n core_tags nav_tags %}
 
 {% block title %}{% trans "Importlauf" %} – Anlaufstelle{% endblock %}
 
@@ -27,7 +27,7 @@
         </div>
         <div>
             <dt class="text-[12px] font-bold uppercase tracking-wider text-ink-muted">{% trans "Erstellt von" %}</dt>
-            <dd class="text-ink">{% if job.created_by %}{{ job.created_by }}{% else %}–{% endif %}</dd>
+            <dd class="text-ink">{% record_user job.created_by job.facility_id %}</dd>
         </div>
         <div>
             {# summary.created zaehlt Zeilen INNERHALB der Transaktion, die der Probelauf zurueckrollt — nur summary.committed unterscheidet Vorschau von Tatsache. #}
