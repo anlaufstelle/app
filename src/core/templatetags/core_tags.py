@@ -14,6 +14,14 @@ register = template.Library()
 
 
 @register.simple_tag
+def stopwatch_attrs():
+    """Stopwatch marker and labels for the shared input of the offline form (Refs #2783)."""
+    from core.forms.events import stopwatch_attributes
+
+    return format_html_join(" ", '{}="{}"', stopwatch_attributes().items())
+
+
+@register.simple_tag
 def record_user(user, facility_id):
     """Name the account behind a record by the shared list rule (Refs #2997).
 

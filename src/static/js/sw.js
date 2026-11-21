@@ -195,7 +195,9 @@ importScripts("/static/js/url-patterns.js");
 // Refs #2845: refresh the precached date input picker for offline forms.
 // Refs #2815: preload the offline tally value controls.
 // Refs #2946: refresh the cached person list with accessible ID links.
-const CACHE_NAME = "anlaufstelle-v74";
+// Refs #2783: v74 -> v75 -- precache stopwatch.js, refresh the offline contact
+// form that offers it and quick-exit.js, which ends a running measurement.
+const CACHE_NAME = "anlaufstelle-v75";
 // Refs #1546: Getrennter Laufzeit-Cache fuer den stale-while-revalidate-Zweig,
 // vom Namen des Precache abgeleitet — so benennt ein CACHE_NAME-Bump
 // automatisch auch den Runtime-Cache neu (alte Generation faellt im activate
@@ -352,6 +354,8 @@ const APP_SHELL = [
     // language through date-input-i18n.js; without precaching, an offline cold
     // start after a SW update shows browser-locale date fields.
     "/static/js/date-input-i18n.js",
+    // Refs #2783: both base templates load the stopwatch of number fields.
+    "/static/js/stopwatch.js",
     "/static/js/offline-messages.js",
     "/static/js/offline-create.js",
     // Refs #1533 (#1499): Die pk-lose Personenlisten-Shell (offline_list.html)

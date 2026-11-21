@@ -252,10 +252,15 @@ class EventMetaForm(TailwindFormMixin, PinnedClientMixin, forms.Form):
         return cleaned
 
 
-def stopwatch_attributes():
-    """Marker and labels read by ``stopwatch.js`` (Refs #2783)."""
+def stopwatch_attributes(slug=None):
+    """Marker and labels read by ``stopwatch.js`` (Refs #2783).
+
+    The slug keys the measurement and switches the stopwatch on. The offline
+    form shares one input for all fields and binds the slug itself.
+    """
     return {
         "x-stopwatch": "",
+        **({"data-stopwatch-slug": slug} if slug else {}),
         "data-stopwatch-label": gettext("Stoppuhr"),
         "data-stopwatch-start": gettext("Start"),
         "data-stopwatch-pause": gettext("Pause"),
@@ -281,7 +286,7 @@ class DynamicEventDataForm(DynamicDataForm):
         if kwargs.get("apply_defaults", True):
             for slug, template in self._field_templates.items():
                 if template.stopwatch_enabled and template.field_type == FieldTemplate.FieldType.NUMBER:
-                    self.fields[slug].widget.attrs.update(stopwatch_attributes())
+                    self.fields[slug].widget.attrs.update(stopwatch_attributes(slug))
         if allow_tally_answers:
             for field in self.fields.values():
                 # An existing tally answer may be No when the checkbox is unchecked.

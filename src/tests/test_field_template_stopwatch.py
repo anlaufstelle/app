@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import pytest
 from django.core.exceptions import ValidationError
+from django.template import Context, Template
 from django.urls import reverse
 
 from core.forms.config import FieldTemplateForm
@@ -70,6 +71,7 @@ class TestStopwatchInForms:
         )
 
         assert attrs["x-stopwatch"] == ""
+        assert attrs["data-stopwatch-slug"] == field_template.slug
         assert attrs["data-stopwatch-start"] == "Start"
         assert attrs["data-stopwatch-resume"] == "Fortsetzen"
 
@@ -216,3 +218,31 @@ class TestStopwatchInThePackageLoader:
         assert report.errors == []
         enabled = FieldTemplate.objects.filter(facility=facility, stopwatch_enabled=True)
         assert list(enabled.values_list("slug", flat=True)) == ["dauer"]
+
+
+class TestStopwatchInThePages:
+    def test_template_tag_renders_marker_and_labels_but_no_slug(self):
+        """The offline form binds the slug per field; the tag carries what is the same for all."""
+        html = Template("{% load core_tags %}<input {% stopwatch_attrs %}>").render(Context())
+
+        assert 'x-stopwatch=""' in html
+        assert 'data-stopwatch-resume="Fortsetzen"' in html
+        assert "data-stopwatch-slug" not in html
+
+    @pytest.mark.django_db
+    @pytest.mark.parametrize("url_name", ["core:offline_event_shell", "core:offline_client_shell"])
+    def test_offline_form_offers_the_stopwatch_per_field(self, client, url_name):
+        body = client.get(reverse(url_name)).content.decode()
+
+        assert ':data-stopwatch-slug="field.stopwatch"' in body
+        assert 'x-stopwatch=""' in body
+        assert 'data-stopwatch-stop="Stopp"' in body
+
+    @pytest.mark.django_db
+    @pytest.mark.parametrize("url_name", ["core:event_create", "core:offline_event_shell"])
+    def test_script_is_registered_before_alpine_starts_and_after_the_date_fields(self, client, staff_user, url_name):
+        """Its submit listener must run after the one of the date fields, which may cancel the save."""
+        client.force_login(staff_user)
+        body = client.get(reverse(url_name)).content.decode()
+
+        assert body.index("js/date-input-i18n") < body.index("js/stopwatch") < body.index("js/alpine-csp.min")

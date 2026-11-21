@@ -44,6 +44,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **Sammelaktionen mit Prüfseite** (#2923) — Für markierte Zeilen der aktuellen Seite stehen Personen-Löschanträge, Kontaktlöschungen oder -anträge, Fallverantwortung und Fallstatus sowie Löschentscheidungen bereit. Eine Prüfseite zeigt die Folgen; jeder Eintrag erhält ein eigenes Ergebnis unter den bisherigen Rechten und Vier-Augen-Regeln.
 - **Schnellaktionen mit Favoriten** (#2870) — Am Desktop klappt „Neu erstellen“ die für die Rolle verfügbaren Aktionen auf, mobil öffnet die bevorzugte Aktion direkt das Formular. Favoriten und die Reihenfolge bleiben je Konto und Einrichtung auf diesem Gerät gespeichert.
 - **Privater Schmierzettel** (#2935) — Im eigenen Profil steht ab Fachkraft eine private, verschlüsselte Markdown-Notiz zur Verfügung. Die Einrichtung kann die Löschfrist einstellen.
+- **Stoppuhr an Zahlenfeldern** (#2783) — Zahlenfelder können beim Anlegen eines Kontakts eine Stoppuhr anbieten, die die Dauer misst und in ganzen Minuten einträgt, auch offline. Bestehende Einrichtungen schalten sie in der Feldvorlage „Dauer“ mit „Stoppuhr anbieten“ ein; die Pakete bringen sie für neue Einrichtungen mit.
 
 ### Changed
 
