@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load i18n %}
+{% load i18n core_tags %}
 
 {% block title %}{% trans "Papierkorb — Personen" %} – Anlaufstelle{% endblock %}
 
@@ -51,7 +51,7 @@
                     <td data-label="ID">{% include "components/_list_id.html" with pk=client.pk only %}</td>
                     {% if show_creator %}<td data-label="{% trans 'Erstellt von' %}">{% include "components/_record_creator.html" with record=client only %}</td>{% endif %}
                     <td data-label="{% trans 'Gelöscht am' %}">{{ client.deleted_at|date:"DATETIME_FORMAT" }}</td>
-                    <td data-label="{% trans 'Gelöscht von' %}">{% if client.deleted_by %}{{ client.deleted_by.display_name|default:client.deleted_by.username }}{% else %}–{% endif %}</td>
+                    <td data-label="{% trans 'Gelöscht von' %}">{% record_user client.deleted_by client.facility_id %}</td>
                     <td class="sm:text-right sm:whitespace-nowrap">
                         {% if client.merged_into_id %}
                         {% comment %}Kein „Wiederherstellen" fuer Tombstones —

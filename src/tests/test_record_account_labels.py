@@ -2,8 +2,9 @@
 
 import pytest
 from django.urls import reverse
+from django.utils import timezone
 
-from core.models import User
+from core.models import Case, Client, ImportJob, User
 from core.services.list_columns import save_columns
 
 pytestmark = pytest.mark.django_db
@@ -54,3 +55,38 @@ def test_toggle_lists_name_creators_by_the_shared_rule(
     model.objects.filter(pk=record.pk).update(created_by=None)
     html = client.get(url).content.decode()
     assert '<span class="text-ink-muted">Nicht angegeben</span>' in html
+
+
+def test_import_detail_names_its_creator_like_the_list(client, facility, admin_user, import_job, foreign_staff):
+    client.force_login(admin_user)
+    url = reverse("core:import_detail", kwargs={"pk": import_job.pk})
+    html = client.get(url).content.decode()
+    assert "Erstellt von" in html
+    assert str(admin_user) in html
+    ImportJob.objects.filter(pk=import_job.pk).update(created_by=foreign_staff)
+    html = client.get(url).content.decode()
+    assert foreign_staff.username not in html
+    assert '<span class="text-ink-muted">Nicht verfügbar</span>' in html
+
+
+@pytest.mark.parametrize(
+    ("model", "route", "record_fixture"),
+    [(Client, "client_trash", "client_trashed"), (Case, "case_trash", "case_trashed")],
+)
+def test_trash_names_the_deleting_account_by_the_shared_rule(
+    client, request, facility, admin_user, foreign_staff, model, route, record_fixture
+):
+    record = request.getfixturevalue(record_fixture)
+    colleague = account(facility, "deleting-colleague", display_name="Löschende Kollegin")
+    client.force_login(admin_user)
+    url = reverse("core:" + route)
+
+    model.objects.filter(pk=record.pk).update(deleted_by=colleague, deleted_at=timezone.now())
+    html = client.get(url).content.decode()
+    assert "Löschende Kollegin" in html
+
+    model.objects.filter(pk=record.pk).update(deleted_by=foreign_staff)
+    html = client.get(url).content.decode()
+    assert foreign_staff.username not in html
+    assert str(foreign_staff) not in html
+    assert '<span class="text-ink-muted">Nicht verfügbar</span>' in html

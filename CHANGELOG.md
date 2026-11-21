@@ -18,7 +18,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - **Aktivitätenliste** (#2996) — Sichtbare Aktivitäten nach Aktion, Objekttyp, Zeitraum oder Schicht filtern und nach Personenpseudonym oder Kontoname suchen. Details lassen sich direkt in der Liste öffnen.
 - **Standard-Dokumentationstyp je Träger** (#2998) — Einrichtungen können unter „Dokumentationstypen“ je einen Standard für Kontakte und Ereignisse, Personen, Fälle, Episoden und Aufgaben wählen. Die Vorauswahl berücksichtigt die Sensitivitätsrechte der Rolle.
-- **Erstellt von und Datensatz-IDs** (#2997) — In Personen, Fällen, Dateien, Importen und Papierkörben lässt sich „Erstellt von“ als persönliche Spalte wählen. Verwaltungstabellen zeigen die ID des Eintrags.
+- **Erstellt von und Datensatz-IDs** (#2997) — In Personen, Fällen, Dateien, Importen und Papierkörben lässt sich „Erstellt von“ als persönliche Spalte wählen, Konten anderer Einrichtungen erscheinen dort, im Importlauf und bei „Gelöscht von“ als „Nicht verfügbar“. Verwaltungstabellen zeigen die ID des Eintrags.
 - **Schnellvorlagen für Anlageformulare** (#2843) — Die Anwendungsbetreuung pflegt und löscht wiederkehrende Vorbelegungen in der Konfiguration. Bei der Anlage eines Eintrags kann das Team eine passende Vorlage laden.
 - **Arbeitsbausteine auf der Startseite** (#2991) — Das Layout bietet aktive Hausverbote, Wiedervorlagen, eigene letzte Bearbeitungen, Kontakt-Schnellvorlagen und angeheftete Ansichten. Kritische Ereignisse verlinken ihre Einträge.
 - **Persönliche Startseite** (#1813) — Assistenz, Fachkraft und Anwendungsbetreuung öffnen eine eigene Übersicht. Die Bausteine der Startseiten lassen sich pro Konto einblenden und anordnen.
