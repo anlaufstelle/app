@@ -872,7 +872,7 @@ class TestPrecachedShellBumpGuard:
     # template comment never reaches the wire, so only this hash moves.
     # Refs #2946: the offline person list shows the short ID link of the online
     # list; v74 is still unreleased and already refreshes that shell.
-    _PINNED_SHELL_HASH = "4ddae06be22b759b16eef4f553cca0c19696531b0468e5fc9c97c8b1ee1b233d"
+    _PINNED_SHELL_HASH = "e1a370a81637b7cac8c77797f4b3f3513c4ad6469c51400560e3174404e67d1c"
     # Refs #1904: SHA-256 over the Content-Security-Policy headers the server
     # delivers with the precached offline home (see _policy_fingerprint). Every
     # precached shell and every runtime entry keeps the policy it was stored
