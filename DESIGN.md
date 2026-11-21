@@ -134,6 +134,10 @@ Die Redaktionsliste übernimmt das gemeinsame Ansichten-Menü, die Spaltenwahl,
 die Sortierung und die Sammelauswahl mit Prüfseite. Die Wahl eines Artikeltyps
 öffnet dessen filterbare Zusatzfelder im Filterpanel. Eine gespeicherte Ansicht
 verknüpft die Bedingungen mit der Spaltenreihenfolge und Sortierung.
+Die Artikelstatistik in der Redaktion steuert Gesamtzahl, Aufschlüsselungen
+und Zeitverlauf mit einem gemeinsamen GET-Formular. Der Zeitverlauf stellt
+Balken neben lesbare Zahlen. Verschobene Artikel zählen ab der
+Wiederherstellung aus dem Papierkorb erneut.
 
 Schnellaktionen verwenden serverseitig freigegebene Links. Pins und Sortiermodus
 sind browserlokal je Konto/Einrichtung; automatische Reihenfolge ändert sich erst
