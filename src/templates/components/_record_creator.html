@@ -1,1 +1,2 @@
-{% load core_tags %}{% comment %}Refs #2997: the creator of a list row, named by the shared account rule.{% endcomment %}{% record_user record.created_by record.facility_id %}
+{% load core_tags i18n %}
+{% trans "Nicht angegeben" as missing %}{{ record.created_by|account_label:record.facility_id|default_if_none:missing }}

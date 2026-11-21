@@ -43,6 +43,9 @@ The hourly and monthly jobs (``detect_breaches``,
 
 from __future__ import annotations
 
+# Laufintervall der drei taeglichen Betriebsjobs, in Stunden.
+DAILY_JOB_INTERVAL_HOURS = 24
+
 # Ein Lauf ausgefallen (1,5 x Intervall) — im UI gelb, kein /health/-Degrade.
 DAILY_JOB_WARN_HOURS = 36
 

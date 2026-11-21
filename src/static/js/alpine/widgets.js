@@ -126,6 +126,32 @@ document.addEventListener("alpine:init", () => {
         },
     }));
 
+    /** Generisches Open/Close-Toggle (Dropdowns ohne Spezialverhalten). */
+    Alpine.data("simpleDropdown", () => ({
+        open: false,
+        toggle() {
+            this.open = !this.open;
+        },
+        close() {
+            this.open = false;
+        },
+        // Refs #1059 (A11Y-015): dieselbe Escape-/Fokus-Semantik wie
+        // ``mobileOverflowMenu`` — damit ein kuenftiges Template diese
+        // generische Komponente ohne a11y-Rueckschritt verwenden kann.
+        closeWithFocus() {
+            if (!this.open) {
+                return;
+            }
+            this.open = false;
+            if (this.$refs.trigger) {
+                this.$refs.trigger.focus();
+            }
+        },
+        get ariaExpanded() {
+            return this.open ? "true" : "false";
+        },
+    }));
+
     /**
      * Generischer Expand/Collapse-Toggle für Feed-Cards (Activities, Events, …).
      *

@@ -13,7 +13,9 @@ from core.views.knowledge import (
     KnowledgePurgeView,
     KnowledgeReactivateView,
     KnowledgeRestoreView,
+    KnowledgeStatisticView,
     KnowledgeTrashView,
+    LegacyKnowledgeRedirectView,
 )
 
 urlpatterns = [
@@ -27,7 +29,13 @@ urlpatterns = [
     path("<uuid:pk>/reaktivieren/", KnowledgeReactivateView.as_view(), name="knowledge_reactivate"),
 ]
 
+legacy_urlpatterns = [
+    path(str(route.pattern), LegacyKnowledgeRedirectView.as_view(pattern_name=f"core:{route.name}"))
+    for route in urlpatterns
+]
+
 urlpatterns += [
+    path("statistic/", KnowledgeStatisticView.as_view(), name="knowledge_statistic"),
     path("papierkorb/", KnowledgeTrashView.as_view(), name="knowledge_trash"),
     path("<uuid:pk>/loeschen/", KnowledgeDeleteView.as_view(), name="knowledge_delete"),
     path("papierkorb/<uuid:pk>/wiederherstellen/", KnowledgeRestoreView.as_view(), name="knowledge_restore"),

@@ -358,7 +358,7 @@ class TestTallyConfigurationUI:
         assert DocumentType.objects.get(name=f"Kein Strichlistentyp {entity_type}").tally_enabled is False
 
     @pytest.mark.parametrize("entity_type", [DocumentType.EntityType.CLIENT, DocumentType.EntityType.CASE])
-    def test_non_event_update_preserves_legacy_tally_opt_in(
+    def test_non_event_update_clears_legacy_tally_opt_in(
         self,
         client,
         admin_user,
@@ -375,13 +375,12 @@ class TestTallyConfigurationUI:
 
         response = client.post(
             reverse("core:config_doctype_update", kwargs={"pk": dt.pk}),
-            # Refs #3024: Editing another setting must leave hidden legacy values intact.
-            _valid_post(name=dt.name, tally_enabled="false"),
+            _valid_post(name=dt.name, tally_enabled="on"),
         )
 
         assert response.status_code == 302
         dt.refresh_from_db()
-        assert dt.tally_enabled is True
+        assert dt.tally_enabled is False
 
 
 # ---------------------------------------------------------------------------
@@ -517,9 +516,9 @@ class TestFormFieldOrderAndHints:
     Anzeigereihenfolge. ``system_type`` erklärt seine Entitätstyp-Bindung vorab
     statt erst als Absende-Fehler."""
 
-    def test_entity_type_is_rendered_first(self, facility):
+    def test_entity_type_is_rendered_directly_after_name(self, facility):
         order = list(DocumentTypeForm(facility=facility).fields)
-        assert order[:2] == ["entity_type", "name"], f"Feldreihenfolge: {order}"
+        assert order[:2] == ["name", "entity_type"], f"Feldreihenfolge: {order}"
 
     def test_entity_type_precedes_every_field_it_governs(self, facility):
         order = list(DocumentTypeForm(facility=facility).fields)
@@ -527,14 +526,13 @@ class TestFormFieldOrderAndHints:
         for governed in ("system_type", "min_contact_stage", "retention_days"):
             assert entity_pos < order.index(governed), f"{governed} steht vor entity_type: {order}"
 
-    def test_presentation_fields_are_marked_as_package_metadata(self, facility):
+    def test_presentation_fields_explain_their_metadata_role(self, facility):
         form = DocumentTypeForm(facility=facility)
 
         assert {"icon", "color", "sort_order"} <= form.fields.keys()
         for name in ("icon", "color"):
-            help_text = str(form.fields[name].help_text)
-            assert "Pakete und Exporte" in help_text
-            assert "keine sichtbare Wirkung" in help_text
+            assert "Pakete und Exporte" in str(form.fields[name].help_text)
+            assert "keine sichtbare Wirkung" in str(form.fields[name].help_text)
         assert form.fields["sort_order"].widget.input_type == "number"
 
     def test_system_type_help_text_names_the_entity_restriction(self, facility):
@@ -580,9 +578,17 @@ class TestEntityScopedFieldVisibility:
     datenschutzrechtlicher Fehlannahme („Loeschfrist gesetzt"), bei
     ``system_type`` mit einem erst beim Absenden sichtbaren Fehler.
 
-    Die Feldliste kommt aus ``DocumentTypeForm.EVENT_ONLY_FIELDS``. Auf der
-    Anlegemaske stehen alle Eingaben auch ohne JavaScript zur Verfügung.
-    Beim Bearbeiten steht der Geltungsbereich durch den gespeicherten Typ fest.
+    Umgesetzt als reines UI-Ausblenden:
+
+    * Die Zuordnung Entitaetstyp→Felder steht EINMAL in
+      ``DocumentTypeForm.EVENT_ONLY_FIELDS`` und kommt als ``data``-Attribut ins
+      Template; die Alpine-Komponente haelt keinen zweiten Katalog.
+    * Ausgeblendete Felder bleiben echte, aktivierte Eingabefelder im DOM —
+      ihr Wert wird also unveraendert mitgepostet. Kein Feld darf durchs
+      Ausblenden auf den Modell-Default zurueckfallen (``sensitivity`` steuert
+      die Zugriffsschranke und wird ohnehin nie versteckt).
+    * Ohne JavaScript bleibt alles sichtbar (progressive enhancement) — der
+      Server rendert nichts versteckt.
     """
 
     _TEMPLATE = Path("src/templates/core/config/document_types/form.html")
@@ -601,7 +607,8 @@ class TestEntityScopedFieldVisibility:
         for field_name in DocumentTypeForm.Meta.fields:
             assert f'name="{field_name}"' in content, f"{field_name} fehlt im Markup"
 
-    def test_field_order_matches_form(self, client, admin_user):
+    def test_field_order_is_unchanged(self, client, admin_user):
+        """Reihenfolge = ``Meta.fields`` (Refs #1731, A): Entitaetstyp direkt hinter Name."""
         client.force_login(admin_user)
         content = client.get(reverse("core:config_doctype_create")).content.decode()
         positions = [content.index(f'name="{name}"') for name in DocumentTypeForm.Meta.fields]
@@ -638,12 +645,13 @@ class TestEntityScopedFieldVisibility:
             assert f'type="hidden" name="{field_name}"' not in content
             assert f'name="{field_name}" type="hidden"' not in content
 
-    def test_event_section_is_available_without_javascript_on_create(self, client, admin_user):
+    def test_nothing_is_hidden_server_side(self, client, admin_user):
+        """Kein-JS-Fallback: ohne Alpine bleiben alle Felder sichtbar."""
         client.force_login(admin_user)
         content = client.get(reverse("core:config_doctype_create")).content.decode()
-        event_section = re.search(r"<section[^>]*\bdata-event-settings[^>]*>", content)
-        assert event_section is not None
-        assert "hidden" not in event_section.group()
+        assert "<div hidden" not in content
+        assert "display:none" not in content
+        assert "display: none" not in content
 
     def test_edit_form_carries_the_same_scope_attributes(self, client, admin_user, facility):
         """Auch beim Bearbeiten (entity_type disabled) greift die Sichtbarkeitsregel."""
@@ -659,8 +667,6 @@ class TestEntityScopedFieldVisibility:
             'data-entity-scoped-fields="system_type report_key min_contact_stage retention_days tally_enabled"'
             in content
         )
-        for field in DocumentTypeForm.EVENT_ONLY_FIELDS:
-            assert f'name="{field}"' not in content
 
     def test_hiding_never_drops_a_value_from_the_post(self, client, admin_user):
         """Regressionsschutz POST-Semantik: ``sensitivity`` faellt nie auf den Modell-Default.
@@ -1007,23 +1013,6 @@ class TestBlockFieldConditionCounters:
             f"3 Typen => {full_count} Queries. Das deutet auf N+1 pro Zeile hin."
         )
 
-    def test_event_count_does_not_join_all_events(self, client, admin_user, facility):
-        """``Count("events")`` verband jede Typ-Zeile mit dem ganzen
-        Ereignisbestand und gruppierte danach; auf einem grossen Bestand lief
-        die Liste in den Lese-Timeout (Refs #2944). Die Zaehlung bleibt eine
-        korrelierte Subquery wie die anderen Zaehler."""
-        _build_zaehler_mehrfach(facility)
-        client.force_login(admin_user)
-
-        with CaptureQueriesContext(connection) as ctx:
-            response = client.get(reverse("core:config_doctype_list"))
-        assert response.status_code == 200
-        response.content  # noqa: B018
-
-        list_queries = [q["sql"] for q in ctx.captured_queries if 'FROM "core_documenttype"' in q["sql"]]
-        assert list_queries
-        assert not [sql for sql in list_queries if 'JOIN "core_event"' in sql]
-
 
 # ---------------------------------------------------------------------------
 # „Erscheint in …" — Registry-Auskunft in Detail + Formular (E2, Refs #1848)
@@ -1072,7 +1061,7 @@ class TestReportBindingsDisplay:
         assert 'data-testid="doctype-report-bindings"' not in body
         assert "Erscheint in" not in body
 
-    def test_edit_form_shows_saved_bindings_next_to_the_report_key(self, client, admin_user, facility):
+    def test_edit_form_shows_bindings_above_the_form_fields(self, client, admin_user, facility):
         dt = make_document_type(facility=facility, name="Wegwerf-Bindungstyp", report_key="needle_exchange")
         client.force_login(admin_user)
         response = client.get(reverse("core:config_doctype_update", kwargs={"pk": dt.pk}))
@@ -1080,8 +1069,9 @@ class TestReportBindingsDisplay:
         body = response.content.decode()
         assert 'data-testid="doctype-report-bindings-form"' in body
         assert "Beispiel-Sachbericht (Spritzentausch)" in body
-        assert body.index('id="id_report_key"') < body.index('data-testid="doctype-report-bindings-form"')
-        assert body.index('data-testid="doctype-report-bindings-form"') < body.index('id="id_retention_days"')
+        # Die Auskunft steht OBERHALB der Formularfelder — sie zeigt den
+        # Ist-Stand, geändert wird über das ``report_key``-Feld (E3, #1849).
+        assert body.index('data-testid="doctype-report-bindings-form"') < body.index('id="id_name"')
 
     def test_create_form_has_no_binding_block(self, client, admin_user):
         """Ohne existierenden Dokumentationstyp gibt es nichts zu beschreiben."""

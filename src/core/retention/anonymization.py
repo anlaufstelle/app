@@ -191,11 +191,7 @@ def _with_inactivity_state(clients):
 def anonymize_clients(facility, dry_run, *, deferred_ids=None):
     """Anonymize clients after final event deletion or eventless inactivity.
 
-    With events, every event must have ``is_deleted=True``. Events soft-deleted
-    by a user (``deleted_by`` set) do not count as events here: only the
-    retention run (``deleted_by=None``) makes a person eligible through its
-    events, so a contact deleted by hand never triggers this bridge
-    (Refs #3029). Without events,
+    With events, every event must have ``is_deleted=True``. Without events,
     only identified clients without open cases qualify. Their inactivity period
     starts at the latest person, case, task or attachment change. Qualified
     clients without events are excluded: proposals currently target events only
@@ -269,10 +265,7 @@ def anonymize_clients(facility, dry_run, *, deferred_ids=None):
         exclude_clients_with_active_holds(clients, facility)
         .exclude(Q(pseudonym__startswith="Gelöscht-") | Q(k_anonymized=True))
         .annotate(
-            # Hand-deleted events (``deleted_by`` set) are not counted (Refs #3029).
-            # shortcut: events deleted by hand before 0.96 or by a since-removed user
-            # carry NULL and still count, upgrade when a system-path marker exists.
-            total_events=Count("events", filter=Q(events__is_deleted=False) | Q(events__deleted_by__isnull=True)),
+            total_events=Count("events"),
             active_events=Count("events", filter=Q(events__is_deleted=False)),
         )
         .filter(eligible)
@@ -359,7 +352,7 @@ def anonymize_clients(facility, dry_run, *, deferred_ids=None):
             if events.filter(is_deleted=False).exists():
                 continue
             # Re-read the same eligibility under Person -> Case -> Event locks.
-            if not events.filter(deleted_by__isnull=True).exists() and (
+            if not events.exists() and (
                 current_idle_cutoff is None
                 or not _with_inactivity_state(Client.objects.filter(pk=client_pk, facility=facility))
                 .filter(

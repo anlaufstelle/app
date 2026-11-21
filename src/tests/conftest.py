@@ -34,7 +34,6 @@ from core.models import (
     Milestone,
     Organization,
     OutcomeGoal,
-    QuickTemplate,
     RetentionProposal,
     Settings,
     User,
@@ -803,20 +802,6 @@ def foreign_doc_type(second_facility):
     return DocumentType.objects.create(
         facility=second_facility,
         name="Kontakt (fremd)",
-    )
-
-
-@pytest.fixture
-def authz_quick_template(doc_type_contact):
-    return QuickTemplate.objects.create(
-        facility=doc_type_contact.facility, document_type=doc_type_contact, name="Kontaktvorlage"
-    )
-
-
-@pytest.fixture
-def foreign_quick_template(foreign_doc_type):
-    return QuickTemplate.objects.create(
-        facility=foreign_doc_type.facility, document_type=foreign_doc_type, name="Fremde Kontaktvorlage"
     )
 
 

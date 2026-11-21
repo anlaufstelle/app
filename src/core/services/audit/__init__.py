@@ -29,7 +29,12 @@ Subpackages, ``services/settings.py`` und ``signals/audit.py`` werden
 vom Architekturtest (``TestAuditLogCreationAllowlist``) blockiert.
 """
 
-from core.services.audit.detail_policy import UnknownAuditDetailKeyError
+from core.services.audit.chain import compute_entry_hash, verify_chain
+from core.services.audit.detail_policy import (
+    AUDIT_DETAIL_KEYS,
+    UnknownAuditDetailKeyError,
+    validate_audit_detail,
+)
 from core.services.audit.diff import (
     apply_allowlisted_update,
     changed_data_json_slugs,
@@ -48,6 +53,7 @@ from core.services.audit.helpers import (
 )
 
 __all__ = [
+    "AUDIT_DETAIL_KEYS",
     "UnknownAuditDetailKeyError",
     "audit_admin_view",
     "audit_client_event",
@@ -59,7 +65,10 @@ __all__ = [
     "changed_data_json_slugs",
     "changed_fields_vs_db",
     "check_update_allowlist",
+    "compute_entry_hash",
     "hmac_hash_email",
     "hmac_hash_value",
     "log_audit_event",
+    "validate_audit_detail",
+    "verify_chain",
 ]

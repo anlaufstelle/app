@@ -715,6 +715,12 @@ class TestStatisticsRangeGuardViews:
         )
         assert resp.status_code == 400
 
+    def test_external_address_rejects_huge_range(self, client, admin_user):
+        """The redirect parses the period first: a huge range is not forwarded."""
+        client.force_login(admin_user)
+        resp = client.get(reverse("core:statistics_external_report"), self._huge_range())
+        assert resp.status_code == 400
+
     def test_report_panel_rejects_huge_range(self, client, admin_user):
         """Refs #1061: das generische Berichts-Panel gehoert in dieselbe Reihe.
 

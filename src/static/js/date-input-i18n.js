@@ -141,6 +141,8 @@
         }
         const fieldLanguage = language(transport);
         const initialISO = transport.value || transport.getAttribute("value") || "";
+        const focused = document.activeElement;
+        const moveFocus = focused === transport || (transport.autofocus && focused === document.body);
         transport.dataset.appDateStepBase ??= initialISO;
         const visible = transport.cloneNode(false);
         // Keep labels and accessibility metadata on the visible control only.
@@ -185,6 +187,7 @@
         fields.set(visible, state);
         if (!restored) transport.id = transport.id ? transport.id + "__iso" : "";
         transport.type = "hidden";
+        transport.removeAttribute("autofocus");
         transport.dataset.appDateTransport = "true";
         transport.removeAttribute("data-testid");
         transport.removeAttribute("data-wi-field");
@@ -196,6 +199,7 @@
         });
         form?.addEventListener("reset", reset);
         update();
+        if (moveFocus) visible.focus();
         return state;
 
         function update(force = false) {

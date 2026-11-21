@@ -2,8 +2,7 @@
 
 from django.db import transaction
 
-from core.models import AuditLog, DocumentType, Settings
-from core.models.settings import DEFAULT_DOCUMENT_TYPE_FIELDS
+from core.models import AuditLog, Settings
 from core.services.audit.detail_policy import validate_audit_detail
 from core.services.security import check_version_conflict
 
@@ -17,7 +16,7 @@ from core.services.security import check_version_conflict
 _AUDIT_FIELDS = (
     # Stammdaten
     "facility_full_name",
-    *DEFAULT_DOCUMENT_TYPE_FIELDS.values(),
+    "default_document_type",
     # Session / MFA
     "session_timeout_minutes",
     "session_absolute_hours",
@@ -127,35 +126,9 @@ _AUDIT_VALUE_FIELDS = frozenset(
 )
 
 
-def get_default_document_type(facility, entity_type, *, user=None):
-    """Return the configured type if it is still available for this creation form."""
-    from core.services.compliance import user_can_see_document_type
-
-    field_name = DEFAULT_DOCUMENT_TYPE_FIELDS.get(entity_type)
-    if field_name is None:
-        return None
-    try:
-        settings_obj = facility.settings
-    except Settings.DoesNotExist:
-        return None
-    type_id = getattr(settings_obj, f"{field_name}_id")
-    if not type_id:
-        return None
-    document_type = (
-        DocumentType.objects.for_facility(facility).filter(pk=type_id, is_active=True, entity_type=entity_type).first()
-    )
-    if document_type is not None and user is not None and not user_can_see_document_type(user, document_type):
-        return None
-    return document_type
-
-
 def _snapshot(settings_obj):
     """Return a dict of audited field values for a Settings instance."""
-    default_fields = DEFAULT_DOCUMENT_TYPE_FIELDS.values()
-    return {
-        field: getattr(settings_obj, f"{field}_id" if field in default_fields else field, None)
-        for field in _AUDIT_FIELDS
-    }
+    return {field: getattr(settings_obj, field, None) for field in _AUDIT_FIELDS}
 
 
 def _diff_fields(before, after):
@@ -198,7 +171,7 @@ def update_settings(settings_obj, user, *, expected_updated_at=None, **fields):
     ``expected_updated_at`` enables optimistic locking (Refs #531) — when the
     DB-side ``updated_at`` differs, a ``ValidationError`` is raised.
     """
-    lock_settings_protection(settings_obj, *(fields.get(name) for name in DEFAULT_DOCUMENT_TYPE_FIELDS.values()))
+    lock_settings_protection(settings_obj, fields.get("default_document_type"))
     check_version_conflict(settings_obj, expected_updated_at)
     before = _snapshot(settings_obj)
     for key, value in fields.items():
@@ -267,14 +240,13 @@ def snapshot_settings(settings_obj):
 # Re-export Settings for callers that want a single import path
 __all__ = [
     "Settings",
-    "get_default_document_type",
     "log_settings_change",
     "snapshot_settings",
     "update_settings",
 ]
 
 
-def lock_settings_protection(settings_obj, *default_document_types):
+def lock_settings_protection(settings_obj, default_document_type=None):
     """Take shared protection gates before Settings rows and audit (Refs #2525).
 
     PostgreSQL checks the default document type FK at commit, after the audit
@@ -284,7 +256,8 @@ def lock_settings_protection(settings_obj, *default_document_types):
     from core.services.dynamic_protection import lock_dynamic_protection_many
 
     facility_ids = {settings_obj.facility_id}
-    facility_ids.update(document_type.facility_id for document_type in default_document_types if document_type)
+    if default_document_type is not None:
+        facility_ids.add(default_document_type.facility_id)
     lock_dynamic_protection_many(facility_ids)
 
 

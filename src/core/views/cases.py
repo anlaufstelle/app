@@ -48,7 +48,6 @@ from core.services.case.cases import EventNotOnExpectedCaseError
 from core.services.client import resolve_writable_client
 from core.services.client.restriction import PROCESSING_RESTRICTED_MESSAGE
 from core.services.compliance import get_visible_event_or_404, user_can_see_document_type
-from core.services.dashboard.quick_templates import apply_template, get_template_for_user
 from core.services.dynamic_data import (
     build_dynamic_data_context,
     decrypt_dynamic_text_data,
@@ -86,7 +85,6 @@ from core.views._owner_dynamic_fields import (
     _lock_invisible_document_type,
     _values_at_risk,
 )
-from core.views._quick_template_choices import quick_template_initial, render_quick_template_form
 from core.views.case_goals import _abgelehnt as case_goals_abgelehnt
 from core.views.mixins import (
     FilteredPaginatedListMixin,
@@ -288,13 +286,7 @@ class CaseCreateView(StaffRequiredMixin, View):
 
     def get(self, request):
         facility = request.current_facility
-        entity = DocumentType.EntityType.CASE
-        template = get_template_for_user(request.user, facility, request.GET.get("template"), entity_type=entity)
-        form = CaseForm(
-            facility=facility,
-            user=request.user,
-            initial=quick_template_initial(template),
-        )
+        form = CaseForm(facility=facility, user=request.user)
 
         client_id = request.GET.get("client")
         client_pseudonym = ""
@@ -313,19 +305,14 @@ class CaseCreateView(StaffRequiredMixin, View):
             else:
                 client_id = ""
 
-        data_form = (
-            _case_data_form(request, template.document_type, initial_data=apply_template(template))[0]
-            if template
-            else _rerender_data_form(request, form["document_type"].value())
-        )
         context = {
             "form": form,
-            "data_form": data_form,
+            "data_form": _rerender_data_form(request, form["document_type"].value()),
             "is_edit": False,
             "client_id": client_id or "",
             "client_pseudonym": client_pseudonym,
         }
-        return render_quick_template_form(request, "core/cases/form.html", context, entity, applied=template)
+        return render(request, "core/cases/form.html", context)
 
     @method_decorator(ratelimit(key="user", rate=RATELIMIT_MUTATION, method="POST", block=True))
     def post(self, request):
@@ -340,7 +327,7 @@ class CaseCreateView(StaffRequiredMixin, View):
                 "client_id": request.POST.get("client", ""),
                 "client_pseudonym": "",
             }
-            return render_quick_template_form(request, "core/cases/form.html", context, DocumentType.EntityType.CASE)
+            return render(request, "core/cases/form.html", context)
 
         doc_type = form.cleaned_data.get("document_type")
         data_form, restricted = _case_data_form(request, doc_type, data=request.POST, files=request.FILES)
@@ -352,7 +339,7 @@ class CaseCreateView(StaffRequiredMixin, View):
                 "client_id": request.POST.get("client", ""),
                 "client_pseudonym": "",
             }
-            return render_quick_template_form(request, "core/cases/form.html", context, DocumentType.EntityType.CASE)
+            return render(request, "core/cases/form.html", context)
 
         # M24/AP4 (Refs #1738): Uploads vom Textteil trennen — Muster
         # ``EventCreateView.post``/``ClientCreateView.post``.
@@ -405,7 +392,7 @@ class CaseCreateView(StaffRequiredMixin, View):
                 "client_id": request.POST.get("client", ""),
                 "client_pseudonym": "",
             }
-            return render_quick_template_form(request, "core/cases/form.html", context, DocumentType.EntityType.CASE)
+            return render(request, "core/cases/form.html", context)
 
         messages.success(request, _("Fall wurde erstellt."))
         return redirect("core:case_detail", pk=case.pk)

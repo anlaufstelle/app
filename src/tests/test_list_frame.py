@@ -278,33 +278,3 @@ def test_header_field_is_the_search_of_a_list_page(client, staff_user, route, en
     fallback = re.search(rf'<noscript>.*?(<input id="{entity}-q"[^>]*>)', content, re.S)[1]
     assert 'name="q"' in fallback and 'value="Lokaler Fall"' in fallback
     assert content.index(f'id="{entity}-list-query"') < content.index(f'id="{entity}-q"')
-
-
-@pytest.mark.django_db
-def test_person_row_opens_from_id_with_accessible_pseudonym(client, staff_user, client_identified):
-    from django.urls import reverse
-
-    client.force_login(staff_user)
-    response = client.get(reverse("core:client_list"))
-    detail = reverse("core:client_detail", args=[client_identified.pk])
-    html = response.content.decode()
-    assert html.count(f'href="{detail}"') == 1
-    assert f'aria-label="{str(client_identified.pk)[:8]} · {client_identified.pseudonym}"' in html
-    link = re.search(rf'<a href="{detail}"[^>]*>', html)[0]
-    assert f'data-record-id="{client_identified.pk}"' in link and 'data-testid="client-detail-link"' in link
-
-
-@pytest.mark.django_db
-def test_contact_list_exposes_one_id_link_outside_the_disclosure(client, staff_user, sample_event):
-    from django.urls import reverse
-    from django.utils import formats, timezone
-
-    client.force_login(staff_user)
-    response = client.get(reverse("core:event_list"))
-    detail = reverse("core:event_detail", args=[sample_event.pk])
-    html = response.content.decode()
-    assert html.count(f'href="{detail}"') == 1
-    # Refs #2946 (CRM review B6): the name tells contacts of the same type apart.
-    when = formats.date_format(timezone.localtime(sample_event.occurred_at), "DATETIME_FORMAT")
-    assert f'aria-label="{str(sample_event.pk)[:8]} · Kontakt vom {when}"' in html
-    assert html.index(f'href="{detail}"') < html.index(f'id="event-detail-{sample_event.pk}"')

@@ -69,9 +69,6 @@ def test_handwritten_target_filter_inventory_has_no_new_entries():
             ("client/targets.py", "ContentType.objects.get_for_model(Case)"): 1,
             ("client/targets.py", '"Case"'): 1,
             ("client/targets.py", '"Activity"'): 1,
-            # Activity filters through its real ContentType foreign key and a
-            # UUID target_id, not the free CharField triple (Refs #2991).
-            ("dashboard/recently_edited.py", "content_types[model]"): 1,
         }
     )
 
