@@ -92,7 +92,8 @@ NAV_ROUTE_PREFIXES = (
 # #2843 adds quick-template list, create, edit and episode selection: 206 -> 210.
 # #2991 adds redirects for the eight legacy knowledge routes: 210 -> 218.
 # The dashboard layout adds one route: 218 -> 219.
-_EXPECTED_TOTAL_PATTERNS = 219
+# #2843 adds deleting a quick template: 219 -> 220.
+_EXPECTED_TOTAL_PATTERNS = 220
 
 
 def _prefixed_route_names() -> dict[str, str]:

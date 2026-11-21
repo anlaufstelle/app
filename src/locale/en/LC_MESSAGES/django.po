@@ -16785,3 +16785,20 @@ msgstr "No active entry bans"
 #: templates/core/events/create.html:42
 msgid "Dieser Tab speichert keinen Entwurf zwischen, damit der Entwurf im anderen Tab erhalten bleibt."
 msgstr "This tab does not keep a draft, so the draft in the other tab is preserved."
+
+#: core/views/config/quick_templates.py:134
+#, python-format
+msgid "Die Schnellvorlage „%(name)s“ wurde gelöscht."
+msgstr "The quick template “%(name)s” has been deleted."
+
+#: templates/core/config/quick_templates/confirm_delete.html:4
+msgid "Schnellvorlage löschen"
+msgstr "Delete quick template"
+
+#: templates/core/config/quick_templates/confirm_delete.html:15
+msgid "Bereits dokumentierte Einträge bleiben unverändert. Wenn Sie die Vorlage nur vorübergehend nicht anbieten möchten, deaktivieren Sie sie stattdessen."
+msgstr "Records already documented remain unchanged. To stop offering the template only for a while, deactivate it instead."
+
+#: templates/core/config/quick_templates/list.html:28
+msgid "Vorbelegte Felder"
+msgstr "Prefilled fields"

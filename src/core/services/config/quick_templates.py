@@ -2,7 +2,7 @@
 
 from core.models import AuditLog
 from core.services.audit import log_audit_event
-from core.services.dashboard.quick_templates import CORE_VALUES_KEY
+from core.services.dashboard.quick_templates import CORE_VALUES_KEY, filter_template_data
 
 
 def save_quick_template(request, form):
@@ -40,3 +40,24 @@ def save_quick_template(request, form):
             detail={"name": template.name, "changed_fields": sorted(set(changed_fields))},
         )
     return template
+
+
+def prefilled_field_count(template):
+    """Number of fields the template still prefills under the current configuration."""
+    values = filter_template_data(template.document_type, template.prefilled_data or {})
+    core_values = values.pop(CORE_VALUES_KEY, {})
+    return len(values) + len(core_values)
+
+
+def delete_quick_template(request, template):
+    """Delete a template locked by the caller; the audit names it without its values."""
+    target_id = str(template.pk)
+    name = template.name
+    template.delete()
+    log_audit_event(
+        request,
+        AuditLog.Action.CONFIG_DELETE,
+        target_type=template.__class__.__name__,
+        target_id=target_id,
+        detail={"name": name},
+    )

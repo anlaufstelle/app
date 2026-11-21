@@ -533,7 +533,14 @@ SCHNELLVORLAGEN = NavItem(
     key="config-quick-templates",
     label=_("Schnellvorlagen"),
     url_name="core:config_quick_template_list",
-    family=frozenset({"config_quick_template_list", "config_quick_template_create", "config_quick_template_update"}),
+    family=frozenset(
+        {
+            "config_quick_template_list",
+            "config_quick_template_create",
+            "config_quick_template_update",
+            "config_quick_template_delete",
+        }
+    ),
     gates=("is_facility_admin",),
     testid="nav-config-quick-templates",
     icon="fieldtemplates",

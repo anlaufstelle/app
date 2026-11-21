@@ -48,6 +48,9 @@
                 {% if template.created_at %}{% trans "Speichern" %}{% else %}{% trans "Anlegen" %}{% endif %}
             </button>
             <a href="{% url 'core:config_quick_template_list' %}" class="inline-flex items-center justify-center min-h-11 px-4 py-2 btn-secondary">{% trans "Abbrechen" %}</a>
+            {% if template.created_at %}
+            <a href="{% url 'core:config_quick_template_delete' template.pk %}" class="inline-flex items-center justify-center min-h-11 px-4 py-2 text-sm font-medium text-red-700 underline" data-testid="quick-template-delete-link">{% trans "Löschen" %}</a>
+            {% endif %}
         </div>
     </form>
     {% endif %}

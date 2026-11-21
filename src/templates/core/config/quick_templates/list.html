@@ -25,6 +25,7 @@
                     <th scope="col">{% trans "Name" %}</th>
                     <th scope="col">{% trans "Bereich" %}</th>
                     <th scope="col">{% trans "Dokumentationstyp" %}</th>
+                    <th scope="col">{% trans "Vorbelegte Felder" %}</th>
                     <th scope="col">{% trans "Status" %}</th>
                 </tr>
             </thead>
@@ -36,6 +37,7 @@
                     </td>
                     <td data-label="{% trans 'Bereich' %}">{{ template.document_type.get_entity_type_display }}</td>
                     <td data-label="{% trans 'Dokumentationstyp' %}">{{ template.document_type.name }}</td>
+                    <td data-label="{% trans 'Vorbelegte Felder' %}" data-testid="quick-template-prefilled-count">{{ template.prefilled_count }}</td>
                     <td data-label="{% trans 'Status' %}">
                         {% if template.is_active and template.document_type.is_active %}
                         {% include "components/_badge.html" with text=_("Aktiv") color="green" %}

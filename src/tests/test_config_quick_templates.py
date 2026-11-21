@@ -122,3 +122,68 @@ def test_document_type_link_filters_quick_templates(client, admin_user, doc_type
     response = client.get(link)
     assert b"Typgenaue Vorlage" in response.content
     assert "Vorlage für anderen Typ".encode() not in response.content
+
+
+@pytest.mark.django_db
+def test_facility_admin_deletes_quick_template_after_confirmation(client, admin_user, lead_user, doc_type_contact):
+    """Refs #2843: a quick template blocks deleting its type, so /config/ offers deleting it."""
+    facility = doc_type_contact.facility
+    note = assign_field(doc_type_contact, "Vorlagennotiz", "text")
+    template = QuickTemplate.objects.create(
+        facility=facility, document_type=doc_type_contact, name="Alte Vorlage", prefilled_data={note.slug: "GEHEIM"}
+    )
+    delete_url = reverse("core:config_quick_template_delete", args=[template.pk])
+
+    client.force_login(lead_user)
+    assert client.get(delete_url).status_code == client.post(delete_url).status_code == 403
+
+    client.force_login(admin_user)
+    edit = client.get(reverse("core:config_quick_template_update", args=[template.pk]))
+    assert delete_url.encode() in edit.content
+    confirm = client.get(delete_url)
+    assert confirm.status_code == 200
+    assert b"Alte Vorlage" in confirm.content
+    assert b'data-testid="quick-template-delete-confirm"' in confirm.content
+    assert QuickTemplate.objects.filter(pk=template.pk).exists()
+
+    response = client.post(delete_url)
+    assert response.url == reverse("core:config_quick_template_list")
+    assert not QuickTemplate.objects.filter(pk=template.pk).exists()
+    audit = AuditLog.objects.get(action=AuditLog.Action.CONFIG_DELETE, target_id=str(template.pk))
+    assert audit.target_type == "QuickTemplate"
+    assert audit.detail == {"name": "Alte Vorlage"}
+    assert "GEHEIM" not in str(audit.detail)
+    assert client.post(delete_url).status_code == 404
+
+
+@pytest.mark.django_db
+def test_quick_template_delete_is_scoped(client, admin_user, foreign_doc_type):
+    foreign = QuickTemplate.objects.create(
+        facility=foreign_doc_type.facility, document_type=foreign_doc_type, name="Andere Einrichtung"
+    )
+    delete_url = reverse("core:config_quick_template_delete", args=[foreign.pk])
+    client.force_login(admin_user)
+    assert client.get(delete_url).status_code == client.post(delete_url).status_code == 404
+    assert QuickTemplate.objects.filter(pk=foreign.pk).exists()
+    assert not AuditLog.objects.filter(action=AuditLog.Action.CONFIG_DELETE, target_id=str(foreign.pk)).exists()
+
+
+@pytest.mark.django_db
+def test_quick_template_list_shows_number_of_prefilled_fields(client, admin_user, doc_type_contact):
+    facility = doc_type_contact.facility
+    note = assign_field(doc_type_contact, "Vorlagennotiz", "text")
+    retired = assign_field(doc_type_contact, "Abgelöst", "text", is_active=False)
+    QuickTemplate.objects.create(
+        facility=facility,
+        document_type=doc_type_contact,
+        name="Mit Werten",
+        # The inactive field no longer applies and is not counted.
+        prefilled_data={note.slug: "Text", retired.slug: "Alt"},
+    )
+    QuickTemplate.objects.create(facility=facility, document_type=doc_type_contact, name="Ohne Werte")
+    client.force_login(admin_user)
+    response = client.get(reverse("core:config_quick_template_list"))
+    content = response.content.decode()
+    assert "Vorbelegte Felder" in content
+    counts = {template.name: template.prefilled_count for template in response.context["page"]}
+    assert counts == {"Mit Werten": 1, "Ohne Werte": 0}

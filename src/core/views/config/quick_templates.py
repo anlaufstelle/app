@@ -13,13 +13,28 @@ from django.views import View
 from core.constants import RATELIMIT_MUTATION
 from core.forms.quick_templates import QuickTemplateForm, QuickTemplateTypeForm
 from core.models import QuickTemplate
-from core.services.config.quick_templates import save_quick_template
+from core.services.config.quick_templates import (
+    delete_quick_template,
+    prefilled_field_count,
+    save_quick_template,
+)
 from core.services.dynamic_protection import lock_dynamic_protection
 from core.utils.ratelimit import ratelimit
 from core.views.mixins import FacilityAdminRequiredMixin, PaginatedListMixin
 
 FORM_TEMPLATE = "core/config/quick_templates/form.html"
 LIST_ROUTE = "core:config_quick_template_list"
+
+
+def _facility_template(request, pk, *, lock=False):
+    templates = (
+        QuickTemplate.objects.for_facility(request.current_facility)
+        .filter(document_type__facility=request.current_facility)
+        .select_related("document_type")
+    )
+    if lock:
+        templates = templates.select_for_update(of=("self",))
+    return get_object_or_404(templates, pk=pk)
 
 
 class ConfigQuickTemplateListView(FacilityAdminRequiredMixin, PaginatedListMixin, View):
@@ -38,11 +53,14 @@ class ConfigQuickTemplateListView(FacilityAdminRequiredMixin, PaginatedListMixin
             templates = templates.filter(document_type=selected)
         elif not valid:
             templates = templates.none()
+        page = self.paginate(templates, request)
+        for template in page:
+            template.prefilled_count = prefilled_field_count(template)
         return render(
             request,
             "core/config/quick_templates/list.html",
             {
-                "page": self.paginate(templates, request),
+                "page": page,
                 "type_filter": type_filter,
                 "selected_type": selected,
                 "extra_params": urlencode({"document_type": selected.pk}) if selected else "",
@@ -53,14 +71,7 @@ class ConfigQuickTemplateListView(FacilityAdminRequiredMixin, PaginatedListMixin
 
 class ConfigQuickTemplateEditView(FacilityAdminRequiredMixin, View):
     def _template(self, request, pk, *, lock=False):
-        templates = (
-            QuickTemplate.objects.for_facility(request.current_facility)
-            .filter(document_type__facility=request.current_facility)
-            .select_related("document_type")
-        )
-        if lock:
-            templates = templates.select_for_update(of=("self",))
-        return get_object_or_404(templates, pk=pk)
+        return _facility_template(request, pk, lock=lock)
 
     def _render(self, request, form, *, template=None, status=200):
         return render(
@@ -104,3 +115,21 @@ class ConfigQuickTemplateEditView(FacilityAdminRequiredMixin, View):
                     messages.success(request, _("Die Schnellvorlage wurde gespeichert."))
                     return redirect(LIST_ROUTE)
         return self._render(request, form, template=template, status=400)
+
+
+class ConfigQuickTemplateDeleteView(FacilityAdminRequiredMixin, View):
+    """Delete a quick template after confirmation; it otherwise blocks deleting its type."""
+
+    def get(self, request, pk):
+        template = _facility_template(request, pk)
+        return render(request, "core/config/quick_templates/confirm_delete.html", {"template": template})
+
+    @method_decorator(ratelimit(key="user", rate=RATELIMIT_MUTATION, method="POST", block=True))
+    def post(self, request, pk):
+        with transaction.atomic():
+            lock_dynamic_protection(request.current_facility.pk)
+            template = _facility_template(request, pk, lock=True)
+            name = template.name
+            delete_quick_template(request, template)
+        messages.success(request, _("Die Schnellvorlage „%(name)s“ wurde gelöscht.") % {"name": name})
+        return redirect(LIST_ROUTE)

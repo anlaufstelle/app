@@ -916,6 +916,16 @@ EXPECTATIONS = (
         url_kwargs=(("pk", "authz_quick_template.pk"),),
         idor=(("pk", "foreign_quick_template.pk"),),
     ),
+    # Refs #2843: runs after the update cells; the allowed POST deletes the
+    # matrix template (only facility_admin is allowed).
+    E(
+        "core:config_quick_template_delete",
+        "config",
+        get=ADMIN_ONLY,
+        post=ADMIN_ONLY,
+        url_kwargs=(("pk", "authz_quick_template.pk"),),
+        idor=(("pk", "foreign_quick_template.pk"),),
+    ),
     E("core:config_fieldtemplate_create", "config", get=ADMIN_ONLY, post=ADMIN_ONLY),
     E(
         "core:config_fieldtemplate_update",
