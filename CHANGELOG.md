@@ -63,6 +63,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **Spalten beim Tippen finden** (#2948) — Der Spalteneditor grenzt die verfügbaren Angaben direkt nach Feldname oder Dokumentationstyp ein. Auf den Unterseiten von „Ansichten“ entfällt die Kopfsuche.
 - **Löschlauf und Kontaktdatum** (#3029) — Der Löschlauf anonymisiert eine Person nicht mehr, wenn ihre Kontakte von Hand gelöscht wurden, und meldet einen wegen Kettenbruch ausgelassenen Audit-Abbau als Fehler. Ein Kontaktdatum jenseits der Aufbewahrungsfrist wird beim Anlegen abgelehnt.
 
+### Removed
+
+- ⚠️ **Weiterleitungen früherer Adressen** (#3030) — `/uebergabe/`, `/aktivitaetslog/`, `/timeline/`, `/statistics/external/` und alle Adressen unter `/wissen/` antworten mit 404. Lesezeichen und Links müssen auf `/?view=uebergabe`, `/`, `/statistics/` und `/knowledge/` umgestellt werden.
+
 ### Fixed
 
 - **Tabellen in Wissensartikeln** (#2992) — Markdown-Tabellen erscheinen mit Spaltenausrichtung. Breite Tabellen lassen sich innerhalb des Artikels seitlich scrollen.

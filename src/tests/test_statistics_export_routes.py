@@ -1,7 +1,6 @@
 """Statistics area: every file leaves through a logged release route.
 
-Removed special routes stay gone, the old external-report address only
-redirects to the report card, and every remaining file-producing route writes
+Removed special routes stay gone, and every remaining file-producing route writes
 a release audit row (artifact_released=True with a report period).
 """
 
@@ -47,82 +46,6 @@ class TestRemovedSpecialRoutes:
         assert response.status_code == 404
 
 
-@pytest.mark.django_db
-class TestExternalReportRedirect:
-    """Former external report address: redirect only, never a file."""
-
-    def test_html_redirects_to_the_report_card_with_period(self, client, lead_user):
-        client.force_login(lead_user)
-
-        response = client.get("/statistics/external/", {"zeitraum": "letzte90"})
-
-        assert response.status_code == 302
-        assert urlsplit(response["Location"]).path == reverse("core:statistics")
-        query = _query(response["Location"])
-        assert query["ansicht"] == ["datensaetze"]
-        assert query["bericht"] == ["general-key-figures"]
-        assert query["zeitraum"] == ["letzte90"]
-
-    def test_year_and_custom_range_are_carried(self, client, lead_user):
-        client.force_login(lead_user)
-
-        year = client.get("/statistics/external/", {"zeitraum": "jahr", "year": "2025"})
-        custom = client.get(
-            "/statistics/external/", {"zeitraum": "frei", "date_from": "2026-01-05", "date_to": "2026-01-20"}
-        )
-
-        assert _query(year["Location"])["year"] == ["2025"]
-        query = _query(custom["Location"])
-        assert query["zeitraum"] == ["frei"]
-        assert query["date_from"] == ["2026-01-05"]
-        assert query["date_to"] == ["2026-01-20"]
-
-    def test_json_format_redirects_and_delivers_no_file(self, client, lead_user):
-        client.force_login(lead_user)
-
-        response = client.get("/statistics/external/", {"format": "json", "zeitraum": "letzte30"})
-
-        assert response.status_code == 302
-        assert not response["Content-Type"].startswith("application/json")
-        assert "format" not in _query(response["Location"])
-        assert _query(response["Location"])["bericht"] == ["general-key-figures"]
-
-    def test_redirect_writes_no_audit_row(self, client, lead_user):
-        client.force_login(lead_user)
-        before = AuditLog.objects.count()
-
-        client.get("/statistics/external/", {"format": "json"})
-        client.get("/statistics/external/")
-
-        assert AuditLog.objects.filter(target_type="ExternalReport").count() == 0
-        assert AuditLog.objects.count() == before
-
-    def test_facility_admin_follows_the_redirect(self, client, admin_user):
-        client.force_login(admin_user)
-
-        response = client.get("/statistics/external/", {"zeitraum": "letzte30"})
-
-        assert response.status_code == 302
-        assert _query(response["Location"])["bericht"] == ["general-key-figures"]
-
-    def test_staff_gets_no_redirect(self, client, staff_user):
-        client.force_login(staff_user)
-        response = client.get("/statistics/external/", {"format": "json"})
-        assert response.status_code == 403
-
-    def test_anonymous_goes_to_login(self, client):
-        response = client.get("/statistics/external/", {"format": "json"})
-        assert response.status_code == 302
-        assert "/login/" in response["Location"]
-
-    def test_invalid_period_is_a_client_error(self, client, lead_user):
-        client.force_login(lead_user)
-        response = client.get(
-            "/statistics/external/", {"zeitraum": "frei", "date_from": "2020-01-01", "date_to": "2030-01-01"}
-        )
-        assert response.status_code == 400
-
-
 def _statistics_route_names() -> set[str]:
     names: set[str] = set()
     for pattern in get_resolver().url_patterns:
@@ -140,7 +63,6 @@ PAGE_ROUTES = {
     "statistics_chart_data",
     "statistics_report_panel",
     "statistics_report_releases",
-    "statistics_external_report",  # redirect only
 }
 FILE_ROUTES = {"statistics_csv_export", "statistics_report_export"}
 
