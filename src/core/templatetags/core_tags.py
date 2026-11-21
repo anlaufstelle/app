@@ -8,10 +8,22 @@ from django.urls import reverse
 from django.utils.html import format_html, format_html_join
 from django.utils.translation import gettext as _
 
-from core.services.account_labels import account_label
+from core.services.account_labels import ACCOUNT_STATE_TEXT, account_label
 
 register = template.Library()
-register.filter("account_label", account_label)
+
+
+@register.simple_tag
+def record_user(user, facility_id):
+    """Name the account behind a record by the shared list rule (Refs #2997).
+
+    Without an account it renders "Nicht angegeben", for an account of another
+    facility "Nicht verfügbar" and never its name - the texts of the column service.
+    """
+    state, name = account_label(user, facility_id)
+    if state == "value":
+        return name
+    return format_html('<span class="text-ink-muted">{}</span>', ACCOUNT_STATE_TEXT[state])
 
 
 @register.simple_tag

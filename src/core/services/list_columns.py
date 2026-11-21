@@ -398,10 +398,9 @@ def _base_cell(target, column, user, usage, *, categories=None):
         if value is not None:
             value = formats.date_format(timezone.localtime(value), "DATETIME_FORMAT")
     elif key in ("created_by", "lead_user"):
-        value = getattr(target, key)
-        if value and value.facility_id != target.facility_id:
-            return _empty("unavailable")
-        value = account_label(value, target.facility_id)
+        state, value = account_label(getattr(target, key), target.facility_id)
+        if state != "value":
+            return _empty(state)
     elif key in ("is_anonymous", "show_in_read_views", "is_searchable", "is_filterable"):
         value = _("Ja") if getattr(target, key) else _("Nein")
     elif key == "is_active":
