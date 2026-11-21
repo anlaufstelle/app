@@ -2,7 +2,7 @@
 msgid ""
 msgstr ""
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-19 20:45+0100\n"
+"POT-Creation-Date: 2026-11-21 02:03+0100\n"
 "Language: en\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
@@ -6872,10 +6872,6 @@ msgstr "Edit document type"
 msgid "Neuer Dokumentationstyp"
 msgstr "New document type"
 
-#: src/templates/core/config/document_types/form.html:60
-msgid "Der Systemtyp und der Entitätstyp sind nach dem Anlegen unveränderbar."
-msgstr "The system type and the entity type cannot be changed after creation."
-
 #: src/templates/core/config/document_types/form.html:66
 #: src/templates/core/config/document_types/partials/group_form.html:45
 #: src/templates/core/config/field_templates/form.html:45
@@ -12367,99 +12363,6 @@ msgstr "Changeable:"
 msgid "Beispiel:"
 msgstr "Example:"
 
-#: src/templates/core/config/document_types/form.html:58
-#: src/templates/core/config/document_types/form.html:68
-msgid "Nach dem Anlegen unveränderbar. Falsch gewählt? Den Typ deaktivieren und einen neuen anlegen."
-msgstr "Cannot be changed after creation. Chosen wrongly? Deactivate the type and create a new one."
-
-#: src/templates/core/config/document_types/form.html:59
-msgid "Ein Typ „Beratungsgespräch“ hält Kontakte fest und ist ein Ereignis-Typ. Ein Typ „Zusatzangaben zur Wohnsituation“ ergänzt die Personenakte und ist ein Person-Typ."
-msgstr "A type \"Counseling conversation\" records contacts and is an event type. A type \"Additional details on housing situation\" supplements the person file and is a person type."
-
-#: src/templates/core/config/document_types/form.html:61
-msgid "Legt fest, welche Rollen die Inhalte sehen dürfen. Verschlüsselt wird je Feldvorlage, nicht über diese Stufe."
-msgstr "Defines which roles may see the content. Encryption is set per field template, not through this level."
-
-#: src/templates/core/config/document_types/form.html:62
-msgid "Normal sehen alle Rollen einschließlich Assistenz, Erhöht Fachkraft, Leitung und Anwendungsbetreuung, Hoch nur Leitung und Anwendungsbetreuung. Zusätzlich hat jede Feldvorlage eine eigene Stufe; für ein einzelnes Feld gilt die höhere der beiden Stufen. Diese Stufe steuert nur die Sichtbarkeit: Ob ein Feld verschlüsselt gespeichert wird, legt die Feldvorlage fest (Option „Verschlüsselt“; bei Stufe „Hoch“ an der Feldvorlage ist sie Pflicht)."
-msgstr "Normal is visible to all roles including assistants, Elevated to staff, leads and application administrators, High only to leads and application administrators. In addition, each field template has its own level; for a single field the higher of the two levels applies. This level only controls visibility: whether a field is stored encrypted is determined by the field template (option \"Encrypted\"; it is mandatory when the field template has level \"High\")."
-
-#: src/templates/core/config/document_types/form.html:63
-msgid "Jederzeit änderbar. Die Sichtbarkeit folgt der jeweils aktuellen Stufe."
-msgstr "Can be changed at any time. Visibility follows the current level."
-
-#: src/templates/core/config/document_types/form.html:64
-msgid "Allgemeine Kontakte: Normal. Beratungs- und Gesundheitsgespräche: Erhöht. Krisengespräche: Hoch."
-msgstr "General contacts: Normal. Counseling and health conversations: Elevated. Crisis conversations: High."
-
-#: src/templates/core/config/document_types/form.html:66
-msgid "Steuert besondere App-Funktionen wie Hausverbot oder Krisen-Hervorhebung. Nach dem Anlegen nicht mehr änderbar."
-msgstr "Controls special app functions such as ban or crisis highlighting. Can no longer be changed after creation."
-
-#: src/templates/core/config/document_types/form.html:67
-msgid "Hausverbot zeigt das Banner an der Person, den Filter im Zeitstrom und die Hervorhebung in der Übergabe. Krisengespräch hebt Einträge in der Übergabe hervor. Die meisten Typen brauchen keinen Systemtyp; für die Zuordnung zu einem Bericht ist der Berichtsschlüssel zuständig."
-msgstr "Ban shows the banner on the person, the filter in the timeline and the highlight in the handover. Crisis conversation highlights entries in the handover. Most types need no system type; the report key is responsible for assignment to a report."
-
-#: src/templates/core/config/document_types/form.html:69
-msgid "Ein Typ „Hausverbot“ bekommt den Systemtyp Hausverbot, damit das Banner erscheint. Ein Typ „Beratungsgespräch“ bleibt ohne Systemtyp."
-msgstr "A type \"Ban\" gets the system type Ban so that the banner appears. A type \"Counseling conversation\" stays without a system type."
-
-#: src/templates/core/config/document_types/form.html:71
-msgid "Ordnet diesen Typ Berichten zu. Leer bedeutet: noch nicht zugeordnet."
-msgstr "Assigns this type to reports. Empty means: not yet assigned."
-
-#: src/templates/core/config/document_types/form.html:72
-msgid "Der Schlüssel bestimmt die Zeile im Bericht. Leer heißt: noch keine Aussage — der Typ wird in Berichten als Lücke gemeldet. „Gehört ausdrücklich in keinen Bericht“ ist eine bewusste Entscheidung und keine Lücke. Die Übersicht in der Statistik zählt unabhängig vom Schlüssel."
-msgstr "The key determines the row in the report. Empty means: no statement yet — the type is reported as a gap in reports. \"Explicitly belongs in no report\" is a deliberate decision, not a gap. The overview in the statistics counts independently of the key."
-
-#: src/templates/core/config/document_types/form.html:73
-msgid "Ein leerer Schlüssel kann jederzeit nachgetragen werden. Ein gesetzter Schlüssel ist danach unveränderbar."
-msgstr "An empty key can be added at any time. A key that has been set cannot be changed afterwards."
-
-#: src/templates/core/config/document_types/form.html:74
-msgid "Ein Typ „Schuldnerberatung“ mit dem Schlüssel „Beratungsgespräch“ landet in derselben Berichtszeile wie jeder andere Typ mit diesem Schlüssel."
-msgstr "A type \"Debt counseling\" with the key \"Counseling conversation\" ends up in the same report row as any other type with this key."
-
-#: src/templates/core/config/document_types/form.html:83
-msgid "Legt fest, ob dieser Typ anonym nutzbar ist oder eine gespeicherte Person braucht."
-msgstr "Defines whether this type can be used anonymously or needs a stored person."
-
-#: src/templates/core/config/document_types/form.html:84
-msgid "Die Stufe gilt bei der Anlage eines Ereignisses. Leer: auch anonyme Kontakte ohne zugeordnete Person sind möglich. „Nur Pseudonym“: Es muss eine Person zugeordnet sein. „Mit Zusatzangaben“: Die Person muss mindestens die Kontaktstufe „Mit Zusatzangaben“ haben; geprüft wird die Kontaktstufe, nicht der Inhalt der Personenakte. Ein Typ mit Mindest-Kontaktstufe erscheint nicht in der Strichliste."
-msgstr "The level applies when an event is created. Empty: anonymous contacts without an assigned person are possible too. \"Pseudonym only\": a person must be assigned. \"With additional details\": the person must have at least the contact stage \"With additional details\"; the contact stage is checked, not the content of the person file. A type with a minimum contact stage does not appear in the tally sheet."
-
-#: src/templates/core/config/document_types/form.html:85
-msgid "Jederzeit änderbar. Bereits erfasste Ereignisse bleiben unverändert."
-msgstr "Can be changed at any time. Events already recorded remain unchanged."
-
-#: src/templates/core/config/document_types/form.html:86
-msgid "Beratungsgespräche verlangen „Mit Zusatzangaben“: Für eine Person, von der nur das Pseudonym bekannt ist, wird zuerst die Kontaktstufe angehoben."
-msgstr "Counseling conversations require \"With additional details\": for a person of whom only the pseudonym is known, the contact stage is raised first."
-
-#: src/templates/core/config/document_types/form.html:88
-msgid "Ereignisse dieses Typs werden nach dieser Zahl von Tagen gelöscht. Leer: nur die Frist der Kontaktstufe gilt."
-msgstr "Events of this type are deleted after this number of days. Empty: only the contact stage's period applies."
-
-#: src/templates/core/config/document_types/form.html:89
-msgid "Der tägliche Aufbewahrungslauf löscht Ereignisse dieses Typs nach Ablauf der Frist. Es gilt die zuerst ablaufende Frist: eine längere Typ-Frist verlängert die Frist der Kontaktstufe nicht. Eine Aufbewahrungssperre (Legal Hold) nimmt Ereignisse aus."
-msgstr "The daily retention run deletes events of this type once the period has expired. The period that expires first applies: a longer type period does not extend the contact stage's period. A legal hold excludes events."
-
-#: src/templates/core/config/document_types/form.html:90
-msgid "Jederzeit änderbar. Die neue Frist gilt ab dem nächsten Aufbewahrungslauf auch für bereits erfasste Ereignisse; eine Verkürzung kann daher Ereignisse löschen."
-msgstr "Can be changed at any time. The new period applies from the next retention run, including events already recorded; shortening it can therefore delete events."
-
-#: src/templates/core/config/document_types/form.html:91
-msgid "90 Tage für einen Typ „Kurzkontakt“: Ereignisse dieses Typs werden etwa drei Monate nach dem Kontakt gelöscht, auch wenn die Frist der Kontaktstufe länger wäre."
-msgstr "90 days for a type \"Short contact\": events of this type are deleted about three months after the contact, even if the contact stage's period would be longer."
-
-#: src/templates/core/config/document_types/form.html:98
-msgid "Macht diesen Ereignistyp für die schnelle anonyme Zählung verfügbar, wenn er die Voraussetzungen erfüllt."
-msgstr "Makes this event type available for quick anonymous counting if it meets the requirements."
-
-#: src/templates/core/config/document_types/form.html:100
-msgid "Jederzeit änderbar. Die Freigabe hebt keine Sichtbarkeitsregeln auf: Ein Typ erscheint nur für Rollen, die ihn und alle seine Pflichtfelder sehen dürfen."
-msgstr "Can be changed at any time. Enabling does not override visibility rules: a type only appears for roles that may see it and all of its required fields."
-
 #: src/core/services/compliance/vvt.py:165
 msgid "Ereignisse folgen den Fristen der Kontaktstufe ihrer Person (siehe Verarbeitung „Personen-Stammdaten“); eine Frist am Dokumentationstyp gilt zusätzlich, es gilt die zuerst ablaufende. Die Löschung setzt das Ereignis auf gelöscht: Zusatzfelder und Suchtext werden sofort geleert, Dateianhänge gelöscht; die Werte früherer Fassungen redigiert regulär der nächste Aufbewahrungslauf. Bei nicht gelöschten Ereignissen redigiert er die Werte früherer Fassungen nach 24 Monaten (einstellbar, 0 schaltet die Frist ab); die jüngste Fassung behält ihre Werte, außer bei Ereignissen einer anonymisierten Person: dort redigiert er alle Fassungen unabhängig von der Frist. Die Fassung selbst (wer, wann, welche Felder) bleibt, bis er sie 24 Monate nach der Redaktion löscht (einstellbar, 0 schaltet die Frist ab). Fälle haben keine eigene Frist, Episoden und Wirkungsziele folgen ihrem Fall. Daten unter einer Aufbewahrungssperre (Legal Hold) sind ausgenommen. Übergabenotizen löscht der Aufbewahrungslauf standardmäßig 90 Tage nach ihrer letzten Änderung endgültig (einstellbar); für sie gibt es keinen Legal Hold."
 msgstr "Events follow the periods of their person's contact stage (see processing “Person master data”); a period on the document type applies in addition, whichever expires first. Deletion marks the event as deleted: additional fields and search text are emptied at once, attachments are deleted; the values of earlier versions are redacted by the next retention run as a rule. For events that are not deleted, the run redacts the values of earlier versions after 24 months (configurable, 0 switches the period off); the newest version keeps its values, except for events of an anonymised person: there it redacts all versions regardless of the period. The version itself (who, when, which fields) remains until the run deletes it 24 months after redaction (configurable, 0 switches the period off). Cases have no period of their own, episodes and outcome goals follow their case. Data under a legal hold is exempt. Handover notes are deleted permanently by the retention run 90 days after their last change by default (configurable); there is no legal hold for them."
@@ -13592,10 +13495,6 @@ msgstr "Review downgrade request"
 #: src/templates/core/clients/stage_downgrade_review.html:10
 msgid "Die Freigabe ändert die Kontaktstufe auf „Nur Pseudonym“. Dadurch gelten kürzere Aufbewahrungsfristen für vorhandene Ereignisse."
 msgstr "Approval changes the contact stage to \"Pseudonym only\". Shorter retention periods therefore apply to existing events."
-
-#: src/templates/core/config/document_types/form.html:82
-msgid "Mögliche Berichte nach vollständiger Zuordnung"
-msgstr "Possible reports after complete assignment"
 
 #: src/templates/core/config/document_types/form.html:85
 msgid "Fehlende Zuordnungen"
@@ -14787,14 +14686,6 @@ msgid_plural "%(n)s Aufgaben verweisen auf diesen Typ — ein Löschen ist daher
 msgstr[0] "%(n)s task references this type — deletion is therefore not possible."
 msgstr[1] "%(n)s tasks reference this type — deletion is therefore not possible."
 
-#: src/templates/core/config/document_types/form.html:60
-msgid "Legt fest, wofür der Typ gilt: Ereignis, Person, Fall, Episode oder Aufgabe. Nach dem Anlegen nicht änderbar."
-msgstr "Specifies what the type applies to: event, person, case, episode or task. Cannot be changed after creation."
-
-#: src/templates/core/config/document_types/form.html:61
-msgid "Ereignis-Typen dokumentieren Kontakte im Zeitstrom; nur sie nutzen Systemtyp, Berichtsschlüssel, Mindest-Kontaktstufe, Aufbewahrungsfrist und Strichliste. Person-Typen ergänzen die Personenakte um eigene Felder, Fall-Typen den Fall, Episoden-Typen die Episode und Aufgaben-Typen die Aufgabe."
-msgstr "Event types document contacts in the timeline; only they use system type, report key, minimum contact stage, retention period and tally. Person types add custom fields to the person file, case types to the case, episode types to the episode and task types to the task."
-
 #: src/templates/core/free_text_review/list.html:6
 msgid "Prüfen Sie unverschlüsselte Ereignis-Freitexte Ihrer Einrichtung. Musterhinweise sind rein lokal und heuristisch: Treffer können falsch sein und sensible Inhalte übersehen. Eine Prüfung ist keine DSGVO-Garantie."
 msgstr "Review unencrypted event free texts in your facility. Pattern hints are entirely local and heuristic: matches may be incorrect and sensitive content may be missed. A review is no guarantee of GDPR compliance."
@@ -15175,10 +15066,6 @@ msgid ""
 msgstr ""
 "This documentation type already has events without a person and therefore "
 "cannot become a ban."
-
-#: src/templates/core/config/document_types/form.html:95
-msgid "Bei Systemtyp Hausverbot Pflicht."
-msgstr "Required for the system type Hausverbot (entry ban)."
 
 #: src/core/forms/list_bulk.py:11
 #: src/templates/components/_list_bulk_toolbar.html:12
@@ -16418,14 +16305,8 @@ msgstr "%(label)s · Count a contact for %(name)s"
 msgid "Die Pflichtfelder dieses Dokumentationstyps können hier nicht erfasst werden."
 msgstr "The required fields for this document type cannot be entered here."
 
-msgid "Die Strichliste bietet aktive, freigegebene Ereignistypen ohne Mindest-Kontaktstufe an, wenn die Rolle den Typ und alle Pflichtfelder sehen darf. Sie erfasst Zahlen, Einfachauswahl und Ja/Nein als Pflichtfelder ohne Bedingung. Ein Pflichtfeld anderen Typs oder eine Einfachauswahl ohne aktive Optionen schließt den Typ aus. Ohne Pflichtfelder zählt +1 direkt. Bei genau einem Ja/Nein-Pflichtfeld oder einer Einfachauswahl mit bis zu drei aktiven Optionen zählt ein Tipp auf den Wert. Längere Auswahllisten und mehrere Pflichtangaben erfasst das Kurzformular."
-msgstr "The tally offers active, enabled event types without a minimum contact stage when the user's role can see the type and all required fields. It captures unconditional required numbers, single choices, and yes/no answers. A required field of another type or a single choice without active options makes the event type ineligible. With no required fields, +1 counts immediately. For a single required yes/no field or a single choice with up to three active options, tapping a value counts the contact. The short form captures longer lists and multiple required details."
-
 msgid "Ein Auswahl-Pflichtfeld hat keine aktiven Optionen."
 msgstr "A required choice field has no active options."
-
-msgid "Ein Tipp auf „Telefon“ zählt einen anonymen Kurzkontakt und speichert den gewählten Kontaktweg."
-msgstr "Tapping “Phone” counts an anonymous brief contact and records the selected contact channel."
 
 msgid "Nicht unterstütztes Pflichtfeld: Die Strichliste unterstützt Zahlen, Einfachauswahl und Ja/Nein."
 msgstr "Unsupported required field: the tally supports numbers, single choices and yes/no answers."
@@ -16475,3 +16356,166 @@ msgstr "Personal note retention (days)"
 
 msgid "Nach wie vielen Tagen ohne Änderung private Notizen endgültig gelöscht werden."
 msgstr "Number of days without a change before personal notes are permanently deleted."
+
+#: src/templates/core/config/document_types/form.html:27
+msgid "Bei der aktuellen Auswahl ist die Erfassung für die folgenden Rollen möglich."
+msgstr "With these settings, the following roles can record tallies."
+
+#: src/templates/core/config/document_types/form.html:28
+msgid "Die Freigabe ist ausgeschaltet."
+msgstr "Tally entry is switched off."
+
+#: src/templates/core/config/document_types/form.html:29
+msgid "Die Freigabe pausiert bei inaktivem Typ."
+msgstr "Tally entry is paused while this type is inactive."
+
+#: src/templates/core/config/document_types/form.html:30
+msgid "Die Mindest-Kontaktstufe verlangt eine Person. Die Freigabe ist derzeit wirkungslos."
+msgstr "The minimum contact stage requires a person. Tally entry is currently unavailable."
+
+#: src/templates/core/config/document_types/form.html:31
+msgid "Hausverbote verlangen immer eine Person. Darum ist die anonyme Strichliste hier gesperrt."
+msgstr "Bans always require a person, so anonymous tally entry is locked."
+
+#: src/templates/core/config/document_types/form.html:32
+msgid "Für die aktuelle Stufe und die Pflichtfelder hat keine Rolle Zugriff."
+msgstr "No role can access the current sensitivity level and required fields."
+
+#: src/templates/core/config/document_types/form.html:37
+msgid "Grundlagen"
+msgstr "Basics"
+
+#: src/templates/core/config/document_types/form.html:38
+msgid "Bestimmt, zu welchen Datensätzen dieser Typ gehört. Nach dem Anlegen ist die Auswahl gesperrt, weil Datensätze fest mit ihrem Entitätstyp verknüpft sind."
+msgstr "Determines which records use this type. After creation, this choice is locked because records are linked to their entity type."
+
+#: src/templates/core/config/document_types/form.html:40
+msgid "Der Name erscheint in der Auswahl und bei zugeordneten Datensätzen. Er muss in dieser Einrichtung eindeutig sein."
+msgstr "The name appears in selection lists and on linked records. It must be unique within this facility."
+
+#: src/templates/core/config/document_types/form.html:46
+msgid "Stabile Paketkennung aus dem ursprünglichen Namen. Beim Umbenennen bleibt sie erhalten."
+msgstr "Stable package identifier derived from the original name. Renaming preserves it."
+
+#: src/templates/core/config/document_types/form.html:49
+msgid "Inaktive Typen entfallen in der regulären Neuanlage und als Standard. Bestehende Datensätze behalten ihren Typ. Historische Werte können weiter in Berichte eingehen."
+msgstr "Inactive types are unavailable in standard creation forms and as defaults. Existing records keep their type. Historical values can still contribute to reports."
+
+#: src/templates/core/config/document_types/form.html:53
+msgid "Dieser Typ ist als Standard hinterlegt. Die Auswahl pausiert bei Deaktivierung."
+msgstr "This type is configured as a default. Deactivation pauses its use as a default."
+
+#: src/templates/core/config/document_types/form.html:59
+msgid "Normal umfasst Assistenz, Erhöht gilt ab Fachkraft, Hoch gilt für Leitung und Anwendungsbetreuung."
+msgstr "Normal includes assistants. Elevated requires staff access or higher. High is available to team leads and application administrators."
+
+#: src/templates/core/config/document_types/form.html:60
+msgid "Für einen Feldwert gilt die höhere Stufe aus Dokumentationstyp und Feldvorlage. Die Vorlage legt fest, ob der Wert verschlüsselt gespeichert wird."
+msgstr "A field value uses the higher sensitivity of its documentation type and field template. The template determines whether the stored value is encrypted."
+
+#: src/templates/core/config/document_types/form.html:61
+msgid "Eine Änderung wirkt auf bestehende Werte und aktualisiert die Suchindizes. Die Freitextsuche kann bei den unterstützten Datensatzarten nur suchbare, unverschlüsselte Felder mit wirksamer Stufe Normal verwenden."
+msgstr "A change applies to existing values and updates search indexes. For supported record types, full-text search uses searchable, unencrypted fields with an effective sensitivity of Normal."
+
+#: src/templates/core/config/document_types/form.html:62
+msgid "Ein normaler Typ mit einer erhöhten Feldvorlage zeigt dieses Feld ab der Rolle Fachkraft."
+msgstr "A Normal type with an Elevated field template shows that field to staff and higher roles."
+
+#: src/templates/core/config/document_types/form.html:65
+msgid "Bei Hoch braucht jede zugeordnete Vorlage eine ausdrücklich gewählte Feldstufe."
+msgstr "High requires an explicit sensitivity on every assigned field template."
+
+#: src/templates/core/config/document_types/form.html:67
+msgid "Diese Feldvorlagen erben noch. Wählen Sie zuerst dort eine Feldstufe."
+msgstr "These field templates still inherit their sensitivity. Choose a level on each template first."
+
+#: src/templates/core/config/document_types/form.html:77
+msgid "Erfassung und Auswertung von Ereignissen"
+msgstr "Event recording and reporting"
+
+#: src/templates/core/config/document_types/form.html:78
+msgid "Diese Einstellungen gelten für Ereignisse. Bei einem anderen Entitätstyp lassen Sie die Einstellungen leer."
+msgstr "These settings apply to events. Leave them blank for other entity types."
+
+#: src/templates/core/config/document_types/form.html:79
+msgid "Hausverbot steuert Banner, Zeitstrom-Filter und Übergabe. Krisengespräch hebt Einträge in der Übergabe hervor. Die Auswahl ist nach dem Anlegen gesperrt, damit bekannte Ereignisse ihr Systemverhalten behalten."
+msgstr "Ban controls the banner, timeline filters, and handover. Crisis conversation highlights handover entries. The choice is locked after creation to preserve how existing events behave."
+
+#: src/templates/core/config/document_types/form.html:81
+msgid "Leer erlaubt anonyme Ereignisse. Nur Pseudonym verlangt eine Person. Mit Zusatzangaben verlangt mindestens diese Kontaktstufe bei der Person."
+msgstr "Leaving this blank allows anonymous events. Pseudonym only requires a linked person. With additional details requires the person to have at least that contact stage."
+
+#: src/templates/core/config/document_types/form.html:84
+msgid "Für ein Hausverbot ist die Mindest-Kontaktstufe Pflicht."
+msgstr "A ban requires a minimum contact stage."
+
+#: src/templates/core/config/document_types/form.html:86
+msgid "Freigabe für die anonyme Schnellerfassung. Typ und aktive Pflichtfelder müssen für die jeweilige Rolle sichtbar sein. Erfasst werden Zahl, Einfachauswahl mit aktiven Optionen sowie Ja/Nein, jeweils ohne Feldbedingung."
+msgstr "Allow anonymous quick entry. The role must be able to see the type and all active required fields. Unconditional number, single-choice fields with active options, and yes/no fields are supported."
+
+#: src/templates/core/config/document_types/form.html:89
+msgid "Eignung für die Strichliste"
+msgstr "Tally eligibility"
+
+#: src/templates/core/config/document_types/form.html:94
+msgid "Es zählen Freigabe, Aktivität, Kontaktstufe, Feldzuordnungen und Rolle."
+msgstr "Eligibility depends on tally settings, activity, contact stage, field assignments, and role."
+
+#: src/templates/core/config/document_types/form.html:98
+msgid "Geeignete Rollen nach Feldschutz"
+msgstr "Eligible roles based on field access"
+
+#: src/templates/core/config/document_types/form.html:103
+msgid "Dieser gespeicherte Schlüssel ist gesperrt, weil er die Berichtszuordnung dauerhaft festlegt."
+msgstr "This saved key is locked because it permanently determines the report assignment."
+
+#: src/templates/core/config/document_types/form.html:105
+msgid "Leer bedeutet „noch nicht zugeordnet“ und kann in Berichten als Lücke erscheinen. Der ausdrückliche Ausschluss ist eine vollständige Zuordnung. Nach dem Speichern eines Schlüssels ist die Auswahl gesperrt."
+msgstr "Blank means unassigned and may appear as a gap in reports. Explicit exclusion is a complete assignment. Saving a key locks the choice."
+
+#: src/templates/core/config/document_types/form.html:109
+msgid "Vorschlag bei Hausverbot: Ausschluss. Bei Krisengespräch: Krisengespräch. Ihre Auswahl hat Vorrang."
+msgstr "Suggested for bans: excluded. Suggested for crisis conversations: crisis conversation. Your choice takes priority."
+
+#: src/templates/core/config/document_types/form.html:112
+msgid "Mögliche Berichte zum ausgewählten Schlüssel"
+msgstr "Possible reports for the selected key"
+
+#: src/templates/core/config/document_types/form.html:123
+msgid "Ein Berichtsschlüssel kann mehrere Berichte speisen. Statistik und Hausverbotsübersicht verwenden eigene Zuordnungsregeln."
+msgstr "A report key can feed several reports. Statistics and the ban overview use their own assignment rules."
+
+#: src/templates/core/config/document_types/form.html:127
+msgid "Berichte zum gespeicherten Stand"
+msgstr "Reports for the saved settings"
+
+#: src/templates/core/config/document_types/form.html:135
+msgid "Leer gilt die Frist der tatsächlichen Kontaktstufe. Eine Angabe in Tagen ab Ereignisdatum kann diese Frist nur verkürzen."
+msgstr "Leaving this blank uses the period for the actual contact stage. A period in days from the event date can only shorten it."
+
+#: src/templates/core/config/document_types/form.html:138
+msgid "Eine Verkürzung kann vorhandene Ereignisse beim nächsten Lauf zur Löschung vormerken oder in den Papierkorb verschieben."
+msgstr "A shorter period can mark existing events for deletion or move them to the trash in the next retention run."
+
+#: src/templates/core/config/document_types/form.html:139
+msgid "Aufbewahrungssperren für Ereignis, Person und Fall sowie erforderliche Löschfreigaben gelten weiter."
+msgstr "Retention holds on the event, person, or case and required deletion approvals still apply."
+
+#: src/templates/core/config/document_types/form.html:144
+msgid "Gespeicherter, unveränderbarer Schlüssel. Die schlüsselgebundenen Berichte werten Ereignisse aus."
+msgstr "Saved, immutable key. Reports that use keys include events."
+
+#: src/templates/core/config/document_types/form.html:151
+msgid "Erscheint in der Typkonfiguration und in Paketen."
+msgstr "Appears in type configuration and packages."
+
+#: src/core/forms/config.py:307
+msgid "— Noch nicht zugeordnet —"
+msgstr "— Unassigned —"
+
+#: src/templates/core/config/document_types/form.html:55
+#, python-format
+msgid "Eine aktive Schnellvorlage verweist auf diesen Typ. Die Zuordnung bleibt bei Deaktivierung erhalten."
+msgid_plural "%(count)s aktive Schnellvorlagen verweisen auf diesen Typ. Die Zuordnungen bleiben bei Deaktivierung erhalten."
+msgstr[0] "One active quick template points to this type. Deactivation preserves the link."
+msgstr[1] "%(count)s active quick templates point to this type. Deactivation preserves the links."
