@@ -862,7 +862,8 @@ def soft_delete_event(event, user, *, source=None, rows_locked=False):
     from core.services.dashboard.snapshot import carry_deleted_event
 
     carry_deleted_event(event.facility, event)
-    delete_attachments_for(event)
+    # Refs #3029: a later step or the commit can still fail and bring the rows back.
+    delete_attachments_for(event, defer_file_unlink=True)
     EventHistory.objects.create(
         event=event,
         changed_by=user,
