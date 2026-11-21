@@ -49,3 +49,19 @@ def test_article_tables_keep_alignment_and_have_distinct_scroll_regions():
     assert 'aria-label="Tabelle 2" tabindex="0"' in html
     assert "style=" not in html
     assert "<table" not in render_markdown(markdown)
+
+
+def test_table_cells_escape_html_and_keep_raw_html_disabled():
+    html, _ = render_article_markdown(
+        "| <script>alert(1)</script> | <img src=x onerror=alert(1)> |\n"
+        "| - | - |\n"
+        '| <b style="x">fett</b> | [x](javascript:alert(1)) |'
+    )
+
+    assert "<table" in html
+    assert "<script" not in html
+    assert "<img" not in html
+    assert "<b " not in html
+    assert 'style="' not in html
+    assert 'href="javascript:' not in html
+    assert "&lt;script&gt;alert(1)&lt;/script&gt;" in html
