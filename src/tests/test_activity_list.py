@@ -244,3 +244,30 @@ def test_existing_activities_without_action_are_visible_to_assistants(
     client.force_login(assistant_user)
     response = client.get(reverse("core:activity_list"))
     assert [item.pk for item in response.context["page"]] == [legacy.pk]
+
+
+def test_object_type_filter_and_row_details_name_each_type_alike(client, staff_user, sample_event):
+    import re
+    from types import SimpleNamespace
+
+    from core.templatetags.core_tags import target_type_label
+
+    log_activity(
+        facility=sample_event.facility,
+        actor=staff_user,
+        verb=Activity.Verb.CREATED,
+        target=sample_event,
+        action=Activity.Action.EVENT_CREATED,
+    )
+    client.force_login(staff_user)
+    with translation.override("de"):
+        response = client.get(reverse("core:activity_list"), {"object_type": "event"})
+        object_types = {key: str(label) for key, label in response.context["object_types"].items()}
+        row_labels = {
+            key: target_type_label(SimpleNamespace(target_type=SimpleNamespace(model=key))) for key in object_types
+        }
+    html = response.content.decode()
+
+    assert object_types == row_labels
+    assert f'<option value="event" selected>{object_types["event"]}</option>' in html
+    assert re.search(r"Objekttyp:</span>\s*" + re.escape(object_types["event"]) + r"\s*<", html)

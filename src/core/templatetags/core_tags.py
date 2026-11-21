@@ -226,16 +226,11 @@ def status_badge(status, label):
 @register.filter
 def target_type_label(activity):
     """Return the localized label for an Activity's target content type."""
-    labels = {
-        "client": _("Person"),
-        "event": _("Kontakt"),
-        "workitem": _("Aufgabe"),
-        "case": _("Fall"),
-        "milestone": _("Meilenstein"),
-    }
+    from core.services.dashboard.activity import TARGET_TYPE_LABELS
+
     model_name = activity.target_type.model if activity.target_type else None
-    if model_name and model_name in labels:
-        return labels[model_name]
+    if model_name and model_name in TARGET_TYPE_LABELS:
+        return str(TARGET_TYPE_LABELS[model_name])
     if model_name:
         return model_name.capitalize()
     return ""

@@ -1,24 +1,16 @@
 """Select visible Zeitstrom activities before applying filters and pagination."""
 
 from django.db.models import Q
-from django.utils.translation import gettext_lazy as _
 
 from core.models import Activity, Client, TimeFilter
+from core.services.dashboard.activity import TARGET_TYPE_LABELS
 from core.services.events.feed import activities_for_feed_read, event_targets_for_activity
 from core.services.events.list_filters import _date_value, filter_occurrence_window
-
-OBJECT_TYPES = {
-    "client": _("Person"),
-    "event": _("Ereignis"),
-    "workitem": _("Aufgabe"),
-    "case": _("Fall"),
-    "milestone": _("Meilenstein"),
-}
 
 
 def activity_list(facility, user, params):
     queryset = activities_for_feed_read(facility, user)
-    object_types = OBJECT_TYPES.copy()
+    object_types = dict(TARGET_TYPE_LABELS)
     if not user.is_staff_or_above:
         queryset = queryset.exclude(target_type__model__in=("case", "milestone")).exclude(
             Q(context__has_key="action") & Q(context__action=Activity.Action.MILESTONE_DELETED)
