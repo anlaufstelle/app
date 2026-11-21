@@ -101,6 +101,12 @@ it("preserves native fallback if Alpine never starts", () => {
     expect(new FormData(document.querySelector("form")).get("date_from")).toBe("2026-10-01");
 });
 
+it("moves autofocus to the visible date field after enhancement", () => {
+    document.body.innerHTML = '<input type="date" autofocus aria-invalid="true" x-app-date>';
+    const { visible } = window.appDateFields.enhance(document.querySelector("input"));
+    expect(document.activeElement).toBe(visible);
+});
+
 it("keeps step validation stable after successive edits and restores reset values", async () => {
     document.body.innerHTML = '<form><input type="time" name="clock" value="12:00" step="60" data-date-language="en" data-date-step="Minute precision"></form>';
     const field = window.appDateFields.enhance(document.querySelector("input"));

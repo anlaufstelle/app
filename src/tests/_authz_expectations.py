@@ -67,6 +67,7 @@ def E(url_name, category, *, get=None, post=None, **kw):
 EXPECTATIONS = (
     E("core:knowledge_index", "knowledge", get=ASSISTANT_PLUS),
     E("core:knowledge_editorial", "knowledge", get=LEAD_PLUS),
+    E("core:knowledge_statistic", "knowledge", get=LEAD_PLUS),
     E("core:knowledge_create", "knowledge", get=LEAD_PLUS, post=LEAD_PLUS),
     E(
         "core:knowledge_detail",

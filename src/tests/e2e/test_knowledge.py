@@ -1,5 +1,6 @@
 """Abnahme des Wissensbereichs im Browser (Refs #94)."""
 
+import re
 from uuid import uuid4
 
 import pytest
@@ -8,6 +9,34 @@ from playwright.sync_api import expect
 from tests.e2e._helpers import enter_sudo_mode
 
 pytestmark = pytest.mark.e2e
+
+
+def test_article_statistic_filters_and_date_validation(base_url, lead_page):
+    lead_page.set_viewport_size({"width": 390, "height": 844})
+    lead_page.goto(f"{base_url}/knowledge/redaktion/")
+    lead_page.get_by_role("link", name="Artikelstatistik", exact=True).press("Enter")
+    expect(lead_page).to_have_url(f"{base_url}/knowledge/statistic/")
+    expect(lead_page.get_by_role("heading", name="Artikelstatistik")).to_be_visible()
+    lead_page.get_by_label("Zeitraum", exact=True).select_option("custom")
+    lead_page.get_by_label("Kategorie", exact=True).select_option("checklisten")
+    start = lead_page.get_by_role("textbox", name="Von", exact=True)
+    end = lead_page.get_by_role("textbox", name="Bis", exact=True)
+    start.fill("02.01.2000")
+    end.fill("01.01.2000")
+    apply = lead_page.get_by_role("button", name="Anwenden")
+    apply.press("Enter")
+
+    expect(lead_page.get_by_text("Das Enddatum muss am oder nach dem Startdatum liegen.")).to_be_visible()
+    expect(end).to_have_value("01.01.2000")
+    expect(end).to_be_focused()
+
+    end.fill("03.01.2000")
+    apply.press("Enter")
+    expect(lead_page).to_have_url(re.compile(r"period=custom.*date_to=2000-01-03.*category=checklisten"))
+    expect(lead_page.get_by_test_id("article-statistic-total")).to_have_text("0")
+    trend = lead_page.get_by_role("table", name="Artikel im Zeitverlauf")
+    expect(trend.get_by_role("rowheader")).to_have_text(["02.01.2000", "03.01.2000"])
+    assert lead_page.evaluate("document.documentElement.scrollWidth === document.documentElement.clientWidth")
 
 
 def test_legacy_editorial_bookmark_redirects_with_its_filters(base_url, lead_page):
