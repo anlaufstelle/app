@@ -194,7 +194,11 @@ def test_shared_list_controls_have_specific_names() -> None:
     assert "aria-label=\"{% trans 'Person-ID filtern...' %}\"" in attachments
     assert "aria-label=\"{% trans 'Vorherige Seite' %}\"" in pagination
     assert "aria-label=\"{% trans 'Nächste Seite' %}\"" in pagination
-    assert "aria-label=\"{% trans 'Verwalten' %}: {{ row.user.display_name|default:row.user.username }}\"" in access
+    # Refs #2946: the ID link replaced "Verwalten"; it carries the person's name as its label.
+    assert (
+        "with pk=row.user.pk url=detail_url label=row.user.display_name|default:row.user.username "
+        'testid="user-access-detail-link"'
+    ) in access
 
 
 def test_favorite_icon_has_text_alternative() -> None:

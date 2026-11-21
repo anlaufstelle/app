@@ -40,7 +40,7 @@ Sechs der sieben Typen verlangen keine Mindest-Kontaktstufe. Einzige Ausnahme is
 | `vermittlung` | `vermittelt-an` (Sanität, Psy-Support, Security, Taxi / Safe Home, Sonstiges), `veranstaltung` |
 | `notiz` | `notiz` |
 
-Die Vorbelegung neuer Einträge von `dauer` (15 Minuten) kommt aus dem Paket: Wird sie in der Konfigurationsoberfläche geändert, setzt ein erneutes Anwenden des Pakets mit `load_package` sie auf den Paketwert zurück (Details: [Paket-Referenz](packages.md#was-der-loader-anfasst--und-was-nicht)).
+Die Vorbelegung neuer Einträge von `dauer` (15 Minuten) kommt aus dem Paket: Wird sie in der Konfigurationsoberfläche geändert, setzt ein erneutes Anwenden des Pakets mit `load_package` sie auf den Paketwert zurück (Details: [Paket-Referenz](packages.md#was-der-loader-anfasst--und-was-nicht)). Dasselbe gilt für die Stoppuhr an `dauer`: Das Paket schaltet sie ein, und ein erneutes Anwenden schaltet sie wieder ein, wenn sie in der Konfigurationsoberfläche abgeschaltet wurde.
 
 Das gesamte Paket enthält bewusst **kein Datei-Feld**. Fotos von betroffenen Personen dürfen nicht gespeichert werden; Vorfälle werden kategorisiert und notwendige Freitexte verschlüsselt dokumentiert.
 

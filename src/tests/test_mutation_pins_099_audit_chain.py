@@ -564,7 +564,7 @@ class TestVerifyChainUnhashedHeadIsABreak:
         assert connection.vendor == "postgresql", "AuditLog chain/trigger/RLS requires PostgreSQL"
 
     def test_unhashed_row_in_front_of_the_chain_is_the_first_break(self, facility, staff_user):
-        """An unhashed row before the first hashed row ends the scan as a break.
+        """An unhashed row before the first hashed row is the first break.
 
         Replaces the pin on ``__mutmut_21`` (``continue`` -> ``break`` in the
         former skip branch for rows written before the chain existed): that
@@ -587,8 +587,10 @@ class TestVerifyChainUnhashedHeadIsABreak:
         assert not result.ok
         assert result.first_break_id == str(head.pk)
         assert result.reason == "unhashed row before chain start (inserted without hash)"
-        assert result.rows_checked == 0
-        assert result.last_entry_hash is None
+        # Refs #3029: the walk no longer ends at the first break; the two hashed
+        # rows behind it are checked and the newest one is the tail.
+        assert result.rows_checked == 2
+        assert result.last_entry_hash == victim.entry_hash
 
 
 class TestVerifyChainHashMismatchBranch:

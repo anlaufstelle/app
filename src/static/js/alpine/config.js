@@ -386,6 +386,7 @@ document.addEventListener("alpine:init", () => {
             this.show("options_json", rules.has_options);
             this.show("min_value", rules.has_range);
             this.show("max_value", rules.has_range);
+            this.show("stopwatch_enabled", rules.has_range);
             this.show("default_value", rules.allows_default);
             const encrypted = this.checkbox("is_encrypted", high || rules.forces_encryption ? true : null,
                 rules.forces_encryption ? dataset.encryptionFile : high ? dataset.encryptionHigh : "");

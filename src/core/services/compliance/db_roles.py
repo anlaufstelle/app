@@ -292,7 +292,6 @@ def check_db_roles() -> tuple[list[RoleCheck], list[str]]:
 DB_ROLES_RESULT_OK = "ok"
 DB_ROLES_RESULT_PROBLEMS = "problems"
 DB_ROLES_RESULT_INCOMPLETE = "incomplete"
-DB_ROLES_RESULTS = (DB_ROLES_RESULT_OK, DB_ROLES_RESULT_PROBLEMS, DB_ROLES_RESULT_INCOMPLETE)
 
 DB_ROLES_PROBLEM_CODES = (
     "app_role_not_configured",

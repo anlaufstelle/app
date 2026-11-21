@@ -288,6 +288,7 @@ def update_case(case, user, *, expected_updated_at=None, expected_form_state=Non
             entity_type=DocumentType.EntityType.CASE,
             entity_type_error=_CASE_DOCUMENT_TYPE_ERROR,
             old_data=locked.data_json,
+            keep_unassigned=effective_type == locked.document_type,
         )
 
     # Refs #1613 (M2 P8 nachgezogen): Diff gegen den DB-Stand, NICHT gegen die

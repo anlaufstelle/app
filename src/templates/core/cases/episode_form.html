@@ -24,7 +24,8 @@
         {% endif %}
     </div>
 
-    <form method="post" class="space-y-4" {% include "core/partials/_dynamic_loss_confirm_attrs.html" %}>
+    {% include "components/_quick_template_choices.html" %}
+    <form method="post" data-quick-template-form class="space-y-4" {% include "core/partials/_dynamic_loss_confirm_attrs.html" %}>
         {% csrf_token %}
         {% for field in form.hidden_fields %}{{ field }}{% endfor %}
         {% include "core/_form_errors.html" %}

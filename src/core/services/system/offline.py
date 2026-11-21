@@ -72,6 +72,7 @@ def _serialize_field_template(field_template) -> dict[str, Any]:
         "is_required": field_template.is_required,
         "min_value": field_template.min_value,
         "max_value": field_template.max_value,
+        "stopwatch_enabled": field_template.stopwatch_enabled,
         "help_text": field_template.help_text or "",
         "options": [{"value": value, "label": label} for value, label in field_template.choices],
     }

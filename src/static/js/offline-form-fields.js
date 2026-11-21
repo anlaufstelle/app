@@ -67,6 +67,8 @@
             inputType: t === "number" ? "number" : t === "date" ? "date" : t === "time" ? "time" : "text",
             minValue: t === "number" && f.min_value !== null && f.min_value !== undefined ? f.min_value : null,
             maxValue: t === "number" && f.max_value !== null && f.max_value !== undefined ? f.max_value : null,
+            // Refs #2783: the slug keys the measurement; null keeps the attribute off the input.
+            stopwatch: t === "number" && f.stopwatch_enabled ? f.slug : null,
         };
     }
 

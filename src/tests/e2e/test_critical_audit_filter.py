@@ -7,7 +7,7 @@ pytestmark = pytest.mark.e2e
 def test_dashboard_links_keep_their_own_audit_filters(super_admin_page, base_url):
     page = super_admin_page
     for path, name, group in (
-        ("/system/", "Kritische Events", "system"),
+        ("/system/", "Kritische Ereignisse", "system"),
         ("/system/compliance/", "Kritische Audit-Events (24h)", "compliance"),
     ):
         page.goto(base_url + path, wait_until="domcontentloaded")

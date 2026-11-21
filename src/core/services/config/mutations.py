@@ -44,7 +44,11 @@ def save_document_type(request, form, *, creating: bool) -> DocumentType:
                 field = assignment.field_template
                 validate_explicit_high_field(form.instance.sensitivity, field.sensitivity, field.name)
         obj = form.save()
-        if not creating:
+        if creating and obj.entity_type == DocumentType.EntityType.KNOWLEDGE:
+            from core.services.knowledge_schema import assign_knowledge_core_fields
+
+            assign_knowledge_core_fields(obj)
+        elif not creating:
             from core.services.system.ban_revision import bump_ban_revision_for_document_type_change
 
             bump_ban_revision_for_document_type_change(
@@ -68,7 +72,7 @@ def _has_incompatible_single_line_values(template: FieldTemplate) -> bool:
 
     from django.db.models import Q
 
-    from core.models import EventHistory, QuickTemplate
+    from core.models import EventHistory, KnowledgeArticleRevision, QuickTemplate
     from core.services.file_vault import safe_decrypt
 
     current_payloads = (
@@ -76,7 +80,7 @@ def _has_incompatible_single_line_values(template: FieldTemplate) -> bool:
         .filter(data_json__has_key=template.slug)
         .values_list("data_json", flat=True)
         .iterator()
-        for model in DYNAMIC_DATA_MODELS
+        for model in (*DYNAMIC_DATA_MODELS, KnowledgeArticleRevision)
     )
     history_rows = (
         EventHistory.objects.filter(event__facility_id=template.facility_id)
@@ -111,11 +115,11 @@ def validate_field_type_change(template: FieldTemplate, previous, *, update_fiel
         return
     from django.db.models import Q
 
-    from core.models import EventHistory, QuickTemplate
+    from core.models import EventHistory, KnowledgeArticleRevision, QuickTemplate
 
     used = any(
         model.objects.for_facility(template.facility_id).filter(data_json__has_key=previous.slug).exists()
-        for model in DYNAMIC_DATA_MODELS
+        for model in (*DYNAMIC_DATA_MODELS, KnowledgeArticleRevision)
     )
     used = (
         used
@@ -546,6 +550,8 @@ def remove_field_from_doctype(request, dtf: DocumentTypeField) -> None:
     was_ungrouped = dtf.field_group_id is None
     doc_type = dtf.document_type
     with transaction.atomic():
+        if doc_type.entity_type == DocumentType.EntityType.KNOWLEDGE:
+            lock_dynamic_protection(doc_type.facility_id, exclusive=True)
         dtf.delete()
         if was_ungrouped:
             _compact_block_positions(doc_type)

@@ -60,6 +60,15 @@ class FieldTemplate(ReportKeyMixin, SluggedModel):
         verbose_name=_("Maximalwert"),
         help_text=_("Nur für Zahlenfelder. Leer = keine Obergrenze."),
     )
+    stopwatch_enabled = models.BooleanField(
+        default=False,
+        db_default=False,
+        verbose_name=_("Stoppuhr anbieten"),
+        help_text=_(
+            "Nur für Zahlenfelder. Beim Anlegen eines Kontakts misst eine Stoppuhr die Dauer "
+            "und trägt sie in ganzen Minuten ein."
+        ),
+    )
     is_required = models.BooleanField(default=False, verbose_name=_("Pflichtfeld"))
     is_encrypted = models.BooleanField(default=False, verbose_name=_("Verschlüsselt"))
     show_in_read_views = models.BooleanField(
@@ -150,15 +159,14 @@ class FieldTemplate(ReportKeyMixin, SluggedModel):
 
     def clean(self):
         from core.services.dynamic_protection import validate_configuration_facility
-        from core.services.knowledge_schema import FIELD_TYPES, validate_knowledge_template
+        from core.services.knowledge_schema import validate_knowledge_template
 
         super().clean()
         validate_configuration_facility(self, self.facility_id)
         previous = (
             None if self._state.adding else type(self).objects.for_facility(self.facility_id).filter(pk=self.pk).first()
         )
-        if self.slug in FIELD_TYPES and not self._state.adding:
-            validate_knowledge_template(self, previous)
+        validate_knowledge_template(self, previous)
         self._validate_explicit_high_types()
         if self.slug and not _SLUG_RE.fullmatch(self.slug):
             raise ValidationError({"slug": _("Nur a-z, 0-9 und Bindestriche erlaubt.")})
@@ -194,13 +202,15 @@ class FieldTemplate(ReportKeyMixin, SluggedModel):
         validate_option_changes(previous, self.options_json, default_value=default_value)
 
     def _validate_number_range(self):
-        """Wertebereiche gelten ausschließlich für ganze Zahlenfelder."""
+        """Wertebereiche und die Stoppuhr gelten ausschließlich für ganze Zahlenfelder."""
         errors = {}
         if self.field_type != self.FieldType.NUMBER:
             if self.min_value is not None:
                 errors["min_value"] = _("Minimal- und Maximalwert sind nur für Zahlenfelder zulässig.")
             if self.max_value is not None:
                 errors["max_value"] = _("Minimal- und Maximalwert sind nur für Zahlenfelder zulässig.")
+            if self.stopwatch_enabled:
+                errors["stopwatch_enabled"] = _("Die Stoppuhr ist nur für Zahlenfelder zulässig.")
         elif self.min_value is not None and self.max_value is not None and self.min_value > self.max_value:
             message = _("Der Minimalwert darf nicht größer als der Maximalwert sein.")
             errors["min_value"] = message

@@ -2,7 +2,7 @@
 msgid ""
 msgstr ""
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-19 20:45+0100\n"
+"POT-Creation-Date: 2026-11-21 03:22+0100\n"
 "Language: de\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
@@ -2267,9 +2267,29 @@ msgstr "inaktiv"
 msgid "Vollständiger Name"
 msgstr "Vollständiger Name"
 
-#: src/core/models/settings.py:48
-msgid "Standard-Dokumentationstyp"
-msgstr "Standard-Dokumentationstyp"
+#: src/core/models/settings.py:73
+msgid "Standard-Dokumentationstyp für Kontakte und Ereignisse"
+msgstr "Standard-Dokumentationstyp für Kontakte und Ereignisse"
+
+#: src/core/models/settings.py:82
+msgid "Standard-Dokumentationstyp für Personen"
+msgstr "Standard-Dokumentationstyp für Personen"
+
+#: src/core/models/settings.py:91
+msgid "Standard-Dokumentationstyp für Fälle"
+msgstr "Standard-Dokumentationstyp für Fälle"
+
+#: src/core/models/settings.py:100
+msgid "Standard-Dokumentationstyp für Episoden"
+msgstr "Standard-Dokumentationstyp für Episoden"
+
+#: src/core/models/settings.py:109
+msgid "Standard-Dokumentationstyp für Aufgaben"
+msgstr "Standard-Dokumentationstyp für Aufgaben"
+
+#: src/core/models/settings.py:418
+msgid "Wählen Sie einen Dokumentationstyp aus dieser Einrichtung."
+msgstr "Wählen Sie einen Dokumentationstyp aus dieser Einrichtung."
 
 #: src/core/models/settings.py:57
 msgid "Session-Timeout (Minuten)"
@@ -8308,10 +8328,6 @@ msgstr "Neuer Import"
 msgid "Angelegt"
 msgstr "Angelegt"
 
-#: src/templates/core/import/list.html:40
-msgid "Anzeigen"
-msgstr "Anzeigen"
-
 #: src/templates/core/import/list.html:45
 msgid "Noch kein Import angelegt."
 msgstr "Noch kein Import angelegt."
@@ -11535,6 +11551,15 @@ msgstr "Der Zeitstrom zeigt dokumentierte Kontakte in zeitlicher Reihenfolge."
 msgid "Die Arbeitszentrale bündelt die wichtigsten offenen Punkte für die Leitung."
 msgstr "Die Arbeitszentrale bündelt die wichtigsten offenen Punkte für die Leitung."
 
+msgid "Die Startseite bündelt die Arbeitsbausteine Ihrer Rolle auf einer Seite."
+msgstr "Die Startseite bündelt die Arbeitsbausteine Ihrer Rolle auf einer Seite."
+
+msgid "Über „Startseite anpassen“ blenden Sie Bausteine ein oder aus und ändern ihre Reihenfolge; die Auswahl gilt nur für Ihr Konto."
+msgstr "Über „Startseite anpassen“ blenden Sie Bausteine ein oder aus und ändern ihre Reihenfolge; die Auswahl gilt nur für Ihr Konto."
+
+msgid "Die Bausteine sind Einstiege in die jeweilige Seite und zeigen nur, was Ihre Rolle dort sieht."
+msgstr "Die Bausteine sind Einstiege in die jeweilige Seite und zeigen nur, was Ihre Rolle dort sieht."
+
 msgid "Die Dateiübersicht führt Anhänge aus Kontakten, Personenakten und Fällen zusammen."
 msgstr "Die Dateiübersicht führt Anhänge aus Kontakten, Personenakten und Fällen zusammen."
 
@@ -12788,6 +12813,15 @@ msgstr "Zeigt Kontakte und Personen nach Kontaktstufe, Dokumentationstyp und Alt
 #: src/core/reporting/backends/general_key_figures.py:19
 msgid "Tabelle"
 msgstr "Tabelle"
+
+#: src/core/services/knowledge_markdown.py:13
+#, python-format
+msgid "Tabelle %(number)d"
+msgstr "Tabelle %(number)d"
+
+#: src/templates/core/knowledge/_editorial_filters.html:23
+msgid "Alle Kategorien"
+msgstr "Alle Kategorien"
 
 #: src/core/reporting/backends/quantity_sum.py:35
 msgid "Stückzahl"
@@ -14875,10 +14909,6 @@ msgid_plural "%(n)s Aufgaben verweisen auf diesen Typ — ein Löschen ist daher
 msgstr[0] "%(n)s Aufgabe verweist auf diesen Typ — ein Löschen ist daher nicht möglich."
 msgstr[1] "%(n)s Aufgaben verweisen auf diesen Typ — ein Löschen ist daher nicht möglich."
 
-#: src/templates/core/config/document_types/form.html:60
-msgid "Legt fest, wofür der Typ gilt: Ereignis, Person, Fall, Episode oder Aufgabe. Nach dem Anlegen nicht änderbar."
-msgstr "Legt fest, wofür der Typ gilt: Ereignis, Person, Fall, Episode oder Aufgabe. Nach dem Anlegen nicht änderbar."
-
 #: src/templates/core/config/document_types/form.html:61
 msgid "Ereignis-Typen dokumentieren Kontakte im Zeitstrom; nur sie nutzen Systemtyp, Berichtsschlüssel, Mindest-Kontaktstufe, Aufbewahrungsfrist und Strichliste. Person-Typen ergänzen die Personenakte um eigene Felder, Fall-Typen den Fall, Episoden-Typen die Episode und Aufgaben-Typen die Aufgabe."
 msgstr "Ereignis-Typen dokumentieren Kontakte im Zeitstrom; nur sie nutzen Systemtyp, Berichtsschlüssel, Mindest-Kontaktstufe, Aufbewahrungsfrist und Strichliste. Person-Typen ergänzen die Personenakte um eigene Felder, Fall-Typen den Fall, Episoden-Typen die Episode und Aufgaben-Typen die Aufgabe."
@@ -15238,8 +15268,8 @@ msgid "D, j. M"
 msgstr "D, j. M"
 
 #: src/core/views/help.py:84
-msgid "Zeilen lassen sich für rollenberechtigte Feldwerte aufklappen; „Zum Eintrag“ öffnet die Detailansicht. Die Liste bietet keinen Export und keine Massenaktionen."
-msgstr "Zeilen lassen sich für rollenberechtigte Feldwerte aufklappen; „Zum Eintrag“ öffnet die Detailansicht. Die Liste bietet keinen Export und keine Massenaktionen."
+msgid "Zeilen lassen sich für rollenberechtigte Feldwerte aufklappen; die ID über der Zeile öffnet die Detailansicht. Die Liste bietet keinen Export und keine Massenaktionen."
+msgstr "Zeilen lassen sich für rollenberechtigte Feldwerte aufklappen; die ID über der Zeile öffnet die Detailansicht. Die Liste bietet keinen Export und keine Massenaktionen."
 
 #: src/core/packages/loader.py:923
 #, python-format
@@ -15606,11 +15636,6 @@ msgstr "Dieser Filter wurde inzwischen geändert. Laden Sie den aktuellen Stand,
 #, python-format
 msgid "Felder von „%(name)s“"
 msgstr "Felder von „%(name)s“"
-
-#: src/templates/components/_field_filter_chips.html:4
-#, python-format
-msgid "Filter entfernen: %(label)s"
-msgstr "Filter entfernen: %(label)s"
 
 #: src/templates/components/_list_bulk_checkbox.html:4
 #, python-format
@@ -16234,8 +16259,11 @@ msgstr "Ohne sichtbaren passenden Kontakt"
 msgid "„Ereignisse“ steht direkt unter „Zeitstrom“ in der Seitenleiste, mobil unter „Mehr → Ereignisse“. Die Kontaktzahl in der Kennzahlenzeile übernimmt Tag, Dokumentationstyp und Schicht und öffnet die Liste ohne Strichlisten-Einträge."
 msgstr "„Ereignisse“ steht direkt unter „Zeitstrom“ in der Seitenleiste, mobil unter „Mehr → Ereignisse“. Die Kontaktzahl in der Kennzahlenzeile übernimmt Tag, Dokumentationstyp und Schicht und öffnet die Liste ohne Strichlisten-Einträge."
 
-msgid "Suche öffnen"
-msgstr "Suche öffnen"
+msgid "Knopf ‚Verlassen‘ anzeigen"
+msgstr "Knopf ‚Verlassen‘ anzeigen"
+
+msgid "Die Tastenkürzel zum schnellen Verlassen bleiben verfügbar. Auf Geräten ohne Tastatur gibt es dann keinen Schnellausstieg mehr."
+msgstr "Die Tastenkürzel zum schnellen Verlassen bleiben verfügbar. Auf Geräten ohne Tastatur gibt es dann keinen Schnellausstieg mehr."
 
 msgid "Kalender öffnen"
 msgstr "Kalender öffnen"
@@ -16564,6 +16592,433 @@ msgstr "Aufbewahrung privater Notizen (Tage)"
 msgid "Nach wie vielen Tagen ohne Änderung private Notizen endgültig gelöscht werden."
 msgstr "Nach wie vielen Tagen ohne Änderung private Notizen endgültig gelöscht werden."
 
+msgid "Aktivitäten durchsuchen"
+msgstr "Aktivitäten durchsuchen"
+
+msgid "Zur Aktivitätenliste"
+msgstr "Zur Aktivitätenliste"
+
+msgid "Objekttyp"
+msgstr "Objekttyp"
+
+msgid "Alle Objekttypen"
+msgstr "Alle Objekttypen"
+
+msgid "Das Bis-Datum liegt vor dem Von-Datum."
+msgstr "Das Bis-Datum liegt vor dem Von-Datum."
+
+msgid "Keine passenden Aktivitäten gefunden."
+msgstr "Keine passenden Aktivitäten gefunden."
+
+msgid "Es gibt noch keine Aktivitäten."
+msgstr "Es gibt noch keine Aktivitäten."
+
+#, python-format
+msgid "%(count)s Aktivität gefunden."
+msgid_plural "%(count)s Aktivitäten gefunden."
+msgstr[0] "%(count)s Aktivität gefunden."
+msgstr[1] "%(count)s Aktivitäten gefunden."
+
+msgid "Artikel verwenden die Sensibilitätsstufe Normal."
+msgstr "Artikel verwenden die Sensibilitätsstufe Normal."
+
+msgid "Artikeltypen müssen aktiv sein."
+msgstr "Artikeltypen müssen aktiv sein."
+
+msgid "Artikeltypen sind immer aktiv und für alle Rollen sichtbar."
+msgstr "Artikeltypen sind immer aktiv und für alle Rollen sichtbar."
+
+msgid "Nach dem Anlegen unveränderbar. Falsch gewählt? Den Typ deaktivieren und einen neuen anlegen. Ein Wissensartikel-Typ lässt sich dagegen weder deaktivieren noch löschen; er bleibt als Auswahl für neue Artikel bestehen."
+msgstr "Nach dem Anlegen unveränderbar. Falsch gewählt? Den Typ deaktivieren und einen neuen anlegen. Ein Wissensartikel-Typ lässt sich dagegen weder deaktivieren noch löschen; er bleibt als Auswahl für neue Artikel bestehen."
+
+msgid "Für Artikel können Sie normale, unverschlüsselte Felder ohne Dateiupload zuordnen."
+msgstr "Für Artikel können Sie normale, unverschlüsselte Felder ohne Dateiupload zuordnen."
+
+msgid "Wählen Sie einen gültigen Dokumentationstyp für diesen Artikel."
+msgstr "Wählen Sie einen gültigen Dokumentationstyp für diesen Artikel."
+
+msgid "Diese Feldvorlage enthält gespeicherte Artikelwerte."
+msgstr "Diese Feldvorlage enthält gespeicherte Artikelwerte."
+
+msgid "Beim Wechsel gehen die Eingaben in diesen Feldern verloren."
+msgstr "Beim Wechsel gehen die Eingaben in diesen Feldern verloren."
+
+msgid "Typ beibehalten"
+msgstr "Typ beibehalten"
+
+msgid "Typ wechseln"
+msgstr "Typ wechseln"
+
+msgid "Zusatzfelder laden"
+msgstr "Zusatzfelder laden"
+
+msgid "Feld zuordnen"
+msgstr "Feld zuordnen"
+
+msgid "Legt fest, wofür der Typ gilt: Ereignis, Person, Fall, Episode, Aufgabe oder Wissensartikel. Nach dem Anlegen nicht änderbar."
+msgstr "Legt fest, wofür der Typ gilt: Ereignis, Person, Fall, Episode, Aufgabe oder Wissensartikel. Nach dem Anlegen nicht änderbar."
+
+#: src/core/services/list_bulk_actions.py:70
+msgid "Ausgewählte Artikel archivieren"
+msgstr "Ausgewählte Artikel archivieren"
+
+#: src/core/services/list_bulk_actions.py:71
+msgid "Ausgewählte Artikel reaktivieren"
+msgstr "Ausgewählte Artikel reaktivieren"
+
+#: src/core/services/list_bulk_actions.py:176
+msgid "Der Artikel verschwindet aus der Wissensübersicht und bleibt in der Redaktion erhalten."
+msgstr "Der Artikel verschwindet aus der Wissensübersicht und bleibt in der Redaktion erhalten."
+
+#: src/core/services/list_bulk_actions.py:178
+msgid "Die veröffentlichte Fassung wird wieder für das Team sichtbar."
+msgstr "Die veröffentlichte Fassung wird wieder für das Team sichtbar."
+
+#: src/core/services/list_bulk_actions.py:179
+msgid "Der Artikel steht wieder als Entwurf in der Redaktion bereit."
+msgstr "Der Artikel steht wieder als Entwurf in der Redaktion bereit."
+
+msgid "Art"
+msgstr "Art"
+
+msgid "Beim Speichern entfallen Vorbelegungen, die für diesen Typ nicht mehr zulässig sind."
+msgstr "Beim Speichern entfallen Vorbelegungen, die für diesen Typ nicht mehr zulässig sind."
+
+msgid "Bereich"
+msgstr "Bereich"
+
+msgid "Die Schnellvorlage wurde gespeichert."
+msgstr "Die Schnellvorlage wurde gespeichert."
+
+msgid "Die neue Vorlage öffnet sich in einem weiteren Tab. Ihre Eingaben bleiben hier erhalten."
+msgstr "Die neue Vorlage öffnet sich in einem weiteren Tab. Ihre Eingaben bleiben hier erhalten."
+
+msgid "Diese Schnellvorlage ist nicht mehr verfügbar. Sie können das Formular selbst ausfüllen."
+msgstr "Diese Schnellvorlage ist nicht mehr verfügbar. Sie können das Formular selbst ausfüllen."
+
+msgid "Eine vorbelegte Angabe ist für diesen Dokumentationstyp nicht verfügbar."
+msgstr "Eine vorbelegte Angabe ist für diesen Dokumentationstyp nicht verfügbar."
+
+#, python-format
+msgid "Episodenvorlage „%(name)s“"
+msgstr "Episodenvorlage „%(name)s“"
+
+msgid "Es gibt noch keine Schnellvorlagen."
+msgstr "Es gibt noch keine Schnellvorlagen."
+
+msgid "Fall auswählen"
+msgstr "Fall auswählen"
+
+msgid "Fall oder Person suchen"
+msgstr "Fall oder Person suchen"
+
+msgid "Für diesen Typ gibt es noch keine Schnellvorlagen."
+msgstr "Für diesen Typ gibt es noch keine Schnellvorlagen."
+
+msgid "Keine passenden offenen Fälle gefunden."
+msgstr "Keine passenden offenen Fälle gefunden."
+
+msgid "Neue Schnellvorlage"
+msgstr "Neue Schnellvorlage"
+
+msgid "Schnellvorlage bearbeiten"
+msgstr "Schnellvorlage bearbeiten"
+
+msgid "Schnellvorlagen"
+msgstr "Schnellvorlagen"
+
+msgid "Schnellvorlagen dieses Typs"
+msgstr "Schnellvorlagen dieses Typs"
+
+msgid "Vorbelegte Werte"
+msgstr "Vorbelegte Werte"
+
+msgid "Vorbelegungen sind für unverschlüsselte Angaben der Stufe Normal möglich. Dateien sind ausgenommen."
+msgstr "Vorbelegungen sind für unverschlüsselte Angaben der Stufe Normal möglich. Dateien sind ausgenommen."
+
+msgid "Vorlagen öffnen sich in einem weiteren Tab."
+msgstr "Vorlagen öffnen sich in einem weiteren Tab."
+
+msgid "— Ohne Vorbelegung —"
+msgstr "— Ohne Vorbelegung —"
+
+msgid "Die ID öffnet den Eintrag und bleibt in jeder Ansicht sichtbar."
+msgstr "Die ID öffnet den Eintrag und bleibt in jeder Ansicht sichtbar."
+
+msgid "Angeheftete Filter"
+msgstr "Angeheftete Filter"
+
+msgid "Anheftung lösen"
+msgstr "Anheftung lösen"
+
+msgid "Filter anheften"
+msgstr "Filter anheften"
+
+msgid "Filter angeheftet."
+msgstr "Filter angeheftet."
+
+msgid "Anheftung gelöst."
+msgstr "Anheftung gelöst."
+
+msgid "Nur gültige Filter mit Bedingungen können angeheftet werden."
+msgstr "Nur gültige Filter mit Bedingungen können angeheftet werden."
+
+#: src/templates/core/zeitstrom/partials/kpi_slot.html:48
+msgid "davon überfällig"
+msgstr "davon überfällig"
+
+#: src/templates/core/dashboard/operational.html:32
+msgid "Für dieses Zeitfenster sind keine Strichlistenaktionen verfügbar."
+msgstr "Für dieses Zeitfenster sind keine Strichlistenaktionen verfügbar."
+
+#: src/templates/core/dashboard/operational.html:57
+msgid "Schichtnotiz vorhanden"
+msgstr "Schichtnotiz vorhanden"
+
+#: src/templates/core/dashboard/operational.html:57
+msgid "Keine Schichtnotiz"
+msgstr "Keine Schichtnotiz"
+
+#: src/templates/core/dashboard/operational.html:59
+msgid "Übergabe öffnen"
+msgstr "Übergabe öffnen"
+
+#: src/core/services/dashboard/layout.py:29
+msgid "Team-Aufgaben"
+msgstr "Team-Aufgaben"
+
+#: src/templates/core/dashboard/partials/edit_link.html:3
+msgid "Startseite anpassen"
+msgstr "Startseite anpassen"
+
+#: src/templates/core/dashboard/partials/empty_layout.html:2
+msgid "Keine Bausteine eingeblendet."
+msgstr "Keine Bausteine eingeblendet."
+
+#: src/templates/core/dashboard/edit.html:18
+msgid "Bausteine"
+msgstr "Bausteine"
+
+#: src/templates/core/dashboard/edit.html:46
+msgid "Rollenstandard wiederherstellen"
+msgstr "Rollenstandard wiederherstellen"
+
+#: src/core/views/dashboard_layout.py:51
+msgid "Rollenstandard wiederhergestellt."
+msgstr "Rollenstandard wiederhergestellt."
+
+#: src/core/views/dashboard_layout.py:51
+msgid "Startseite gespeichert."
+msgstr "Startseite gespeichert."
+
+#: src/core/views/dashboard_layout.py:58
+msgid "Die Startseite wurde geändert. Prüfen Sie die aktuelle Anordnung."
+msgstr "Die Startseite wurde geändert. Prüfen Sie die aktuelle Anordnung."
+
+#: src/core/services/dashboard/layout.py:102
+msgid "Ungültige Auswahl für die Startseite."
+msgstr "Ungültige Auswahl für die Startseite."
+
+#: src/templates/core/dashboard/partials/administration.html:14
+msgid "Verwaltung öffnen"
+msgstr "Verwaltung öffnen"
+
+#: src/templates/core/dashboard/partials/quick_templates.html:4
+msgid "Schnellvorlagen Kontakte"
+msgstr "Schnellvorlagen Kontakte"
+
+#: src/templates/core/dashboard/partials/quick_templates.html:19
+msgid "Keine Schnellvorlagen verfügbar."
+msgstr "Keine Schnellvorlagen verfügbar."
+
+msgid "Meine Wiedervorlagen"
+msgstr "Meine Wiedervorlagen"
+
+msgid "Überfällig und in den nächsten 7 Tagen"
+msgstr "Überfällig und in den nächsten 7 Tagen"
+
+msgid "Keine anstehenden Wiedervorlagen."
+msgstr "Keine anstehenden Wiedervorlagen."
+
+msgid "Kritische Ereignisse"
+msgstr "Kritische Ereignisse"
+
+msgid "Keine kritischen Ereignisse."
+msgstr "Keine kritischen Ereignisse."
+
+msgid "Angeheftet"
+msgstr "Angeheftet"
+
+msgid "Angeheftete Ansichten"
+msgstr "Angeheftete Ansichten"
+
+msgid "Noch keine Ansichten angeheftet."
+msgstr "Noch keine Ansichten angeheftet."
+
+msgid "Auf der Startseite anheften"
+msgstr "Auf der Startseite anheften"
+
+msgid "Von der Startseite lösen"
+msgstr "Von der Startseite lösen"
+
+msgid "Auf der Startseite angeheftet."
+msgstr "Auf der Startseite angeheftet."
+
+msgid "Von der Startseite gelöst."
+msgstr "Von der Startseite gelöst."
+
+msgid "Ansichten verwalten"
+msgstr "Ansichten verwalten"
+
+msgid "Zuletzt bearbeitet"
+msgstr "Zuletzt bearbeitet"
+
+msgid "Noch keine Einträge bearbeitet."
+msgstr "Noch keine Einträge bearbeitet."
+
+#: templates/core/dashboard/partials/ban_panel.html:18
+msgid "Keine aktiven Hausverbote"
+msgstr "Keine aktiven Hausverbote"
+
+#: templates/core/events/create.html:42
+msgid "Dieser Tab speichert keinen Entwurf zwischen, damit der Entwurf im anderen Tab erhalten bleibt."
+msgstr "Dieser Tab speichert keinen Entwurf zwischen, damit der Entwurf im anderen Tab erhalten bleibt."
+
+#: core/views/config/quick_templates.py:134
+#, python-format
+msgid "Die Schnellvorlage „%(name)s“ wurde gelöscht."
+msgstr "Die Schnellvorlage „%(name)s“ wurde gelöscht."
+
+#: templates/core/config/quick_templates/confirm_delete.html:4
+msgid "Schnellvorlage löschen"
+msgstr "Schnellvorlage löschen"
+
+#: templates/core/config/quick_templates/confirm_delete.html:15
+msgid "Bereits dokumentierte Einträge bleiben unverändert. Wenn Sie die Vorlage nur vorübergehend nicht anbieten möchten, deaktivieren Sie sie stattdessen."
+msgstr "Bereits dokumentierte Einträge bleiben unverändert. Wenn Sie die Vorlage nur vorübergehend nicht anbieten möchten, deaktivieren Sie sie stattdessen."
+
+#: templates/core/config/quick_templates/list.html:28
+msgid "Vorbelegte Felder"
+msgstr "Vorbelegte Felder"
+
+#: src/templates/components/_list_id.html:5
+#, python-format
+msgid "ID beginnt mit %(short)s"
+msgstr "ID beginnt mit %(short)s"
+
+#: src/templates/core/attachments/partials/attachment_table.html:29
+#, python-format
+msgid "%(owner)s zur Datei %(name)s"
+msgstr "%(owner)s zur Datei %(name)s"
+
+#: src/templates/core/list_columns/edit.html:10
+msgid "Hier blenden Sie für Ihr Konto in dieser Einrichtung ein oder aus, wer die Einträge dieser Liste erstellt hat."
+msgstr "Hier blenden Sie für Ihr Konto in dieser Einrichtung ein oder aus, wer die Einträge dieser Liste erstellt hat."
+
+#: src/core/forms/events.py
+msgid "Dieser Zeitpunkt liegt außerhalb der Aufbewahrungsfrist; der Kontakt würde beim nächsten Löschlauf entfernt. Bitte das Datum prüfen."
+msgstr "Dieser Zeitpunkt liegt außerhalb der Aufbewahrungsfrist; der Kontakt würde beim nächsten Löschlauf entfernt. Bitte das Datum prüfen."
+
+#: src/core/forms/rectification.py
+msgid "Dieser Wert passt nicht zum Feld. Datum als JJJJ-MM-TT, Uhrzeit als HH:MM, Zahl ohne Komma und Ja/Nein als true oder false eingeben."
+msgstr "Dieser Wert passt nicht zum Feld. Datum als JJJJ-MM-TT, Uhrzeit als HH:MM, Zahl ohne Komma und Ja/Nein als true oder false eingeben."
+#: src/core/forms/events.py:264
+msgid "Stoppuhr"
+msgstr "Stoppuhr"
+
+#: src/core/forms/events.py:265
+msgid "Start"
+msgstr "Start"
+
+#: src/core/forms/events.py:266
+msgid "Pause"
+msgstr "Pause"
+
+#: src/core/forms/events.py:267
+msgid "Fortsetzen"
+msgstr "Fortsetzen"
+
+#: src/core/forms/events.py:268
+msgid "Stopp"
+msgstr "Stopp"
+
+#: src/core/forms/events.py:270
+#, python-brace-format
+msgid "läuft seit {time}"
+msgstr "läuft seit {time}"
+
+#: src/core/forms/events.py:271
+msgid "pausiert"
+msgstr "pausiert"
+
+#: src/core/forms/events.py:272
+msgid "Stoppuhr läuft."
+msgstr "Stoppuhr läuft."
+
+#: src/core/forms/events.py:273
+msgid "Stoppuhr pausiert."
+msgstr "Stoppuhr pausiert."
+
+#: src/core/forms/events.py:274
+#, python-brace-format
+msgid "Stoppuhr gestoppt, {minutes} Minuten eingetragen."
+msgstr "Stoppuhr gestoppt, {minutes} Minuten eingetragen."
+
+#: src/core/forms/events.py:275
+msgid "Stoppuhr zurückgesetzt."
+msgstr "Stoppuhr zurückgesetzt."
+
+#: src/core/models/field_template.py:66
+msgid "Stoppuhr anbieten"
+msgstr "Stoppuhr anbieten"
+
+#: src/core/models/field_template.py:68
+msgid "Nur für Zahlenfelder. Beim Anlegen eines Kontakts misst eine Stoppuhr die Dauer und trägt sie in ganzen Minuten ein."
+msgstr "Nur für Zahlenfelder. Beim Anlegen eines Kontakts misst eine Stoppuhr die Dauer und trägt sie in ganzen Minuten ein."
+
+#: src/core/models/field_template.py:212
+msgid "Die Stoppuhr ist nur für Zahlenfelder zulässig."
+msgstr "Die Stoppuhr ist nur für Zahlenfelder zulässig."
+
+#: src/core/views/help.py:104
+msgid "Dauer mit der Stoppuhr messen"
+msgstr "Dauer mit der Stoppuhr messen"
+
+#: src/core/views/help.py:107
+msgid "Hat die Einrichtung am Feld „Dauer“ die Stoppuhr eingeschaltet, stehen beim Anlegen eines Kontakts unter dem Feld „Start“, „Pause“, „Stopp“ und „Zurücksetzen“. „Stopp“ trägt die Dauer in ganzen Minuten ein; die Zahl lässt sich danach ändern."
+msgstr "Hat die Einrichtung am Feld „Dauer“ die Stoppuhr eingeschaltet, stehen beim Anlegen eines Kontakts unter dem Feld „Start“, „Pause“, „Stopp“ und „Zurücksetzen“. „Stopp“ trägt die Dauer in ganzen Minuten ein; die Zahl lässt sich danach ändern."
+
+#: src/core/views/help.py:114
+msgid "Speichern stoppt eine laufende Messung und trägt ihre Minuten ein. Eine Zahl, die Sie während der Messung selbst eintippen, bleibt stehen."
+msgstr "Speichern stoppt eine laufende Messung und trägt ihre Minuten ein. Eine Zahl, die Sie während der Messung selbst eintippen, bleibt stehen."
+
+#: src/core/views/help.py:118
+msgid "Die Messung läuft weiter, wenn Sie die Seite wechseln oder neu laden, das Gerät sperren oder offline sind. „Zurücksetzen“ verwirft sie."
+msgstr "Die Messung läuft weiter, wenn Sie die Seite wechseln oder neu laden, das Gerät sperren oder offline sind. „Zurücksetzen“ verwirft sie."
+
+#: src/core/views/help.py:121
+msgid "Abmelden und „Schnell verlassen“ löschen die Messung."
+msgstr "Abmelden und „Schnell verlassen“ löschen die Messung."
+
+#: src/core/views/help.py:122
+msgid "Beim Bearbeiten eines Kontakts und in der Strichliste gibt es keine Stoppuhr."
+msgstr "Beim Bearbeiten eines Kontakts und in der Strichliste gibt es keine Stoppuhr."
+
+#: src/core/views/help.py:329
+msgid "Stoppuhr an Zahlenfeldern"
+msgstr "Stoppuhr an Zahlenfeldern"
+
+#: src/core/views/help.py:332
+msgid "„Stoppuhr anbieten“ an einer Feldvorlage vom Typ Zahl zeigt beim Anlegen eines Kontakts eine Stoppuhr am Feld, online und offline. Gespeichert wird weiter nur die Zahl in ganzen Minuten; Berichte und Exporte ändern sich nicht."
+msgstr "„Stoppuhr anbieten“ an einer Feldvorlage vom Typ Zahl zeigt beim Anlegen eines Kontakts eine Stoppuhr am Feld, online und offline. Gespeichert wird weiter nur die Zahl in ganzen Minuten; Berichte und Exporte ändern sich nicht."
+
+#: src/core/views/help.py:338
+msgid "Minimalwert, Maximalwert und Vorbelegung des Felds gelten unverändert."
+msgstr "Minimalwert, Maximalwert und Vorbelegung des Felds gelten unverändert."
+
+#: src/core/views/help.py:339
+msgid "Start und Pausen der Messung liegen nur im Browser des Geräts, nicht auf dem Server."
+msgstr "Start und Pausen der Messung liegen nur im Browser des Geräts, nicht auf dem Server."
 #: src/core/services/config/mutations.py:152
 msgid "Aktive Auswahlfelder brauchen mindestens eine aktive Option."
 msgstr "Aktive Auswahlfelder brauchen mindestens eine aktive Option."
