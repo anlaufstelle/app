@@ -9,13 +9,16 @@ from django.contrib.auth.mixins import LoginRequiredMixin
 from django.http import HttpResponseBadRequest
 from django.shortcuts import redirect
 from django.utils import timezone
+from django.utils.decorators import method_decorator
 from django.utils.translation import gettext as _
 from django.views.generic import TemplateView
 
+from core.constants import RATELIMIT_MUTATION
 from core.models import Case as CaseModel
 from core.models import Event, RecentClientVisit, User, WorkItem
 from core.services.case import cases_with_live_client
 from core.services.workitem_visibility import workitems_for_read
+from core.utils.ratelimit import ratelimit
 
 logger = logging.getLogger(__name__)
 
@@ -30,6 +33,7 @@ class AccountProfileView(LoginRequiredMixin, TemplateView):
 
     template_name = "core/account/profile.html"
 
+    @method_decorator(ratelimit(key="user", rate=RATELIMIT_MUTATION, method="POST", block=True))
     def post(self, request, *args, **kwargs):
         value = request.POST.get("show_quick_exit_button")
         if value not in {"on", "off"}:
