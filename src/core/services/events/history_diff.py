@@ -19,7 +19,7 @@ Der Templatetag ``core.templatetags.history_tags.compute_diff`` ist nur noch
 ein duenner Wrapper um :func:`compute_event_diff`.
 """
 
-from core.services.compliance import user_can_see_field
+from core.services.compliance import effective_sensitivity, user_can_see_field
 from core.services.dynamic_data import is_file_marker
 from core.services.file_vault.encryption import safe_decrypt
 
@@ -106,11 +106,20 @@ def _resolve_slug_info(entry):
     ``_slug_info`` an alle Entries — der Aufrufer spart so pro Entry einen
     Field-Query.
     """
-    if entry.field_metadata:
-        return _build_slug_info_from_metadata(entry.field_metadata)
-    if getattr(entry, "_slug_info", None):
-        return entry._slug_info
-    return _build_slug_info(entry.event)
+    current = getattr(entry, "_slug_info", None) or _build_slug_info(entry.event)
+    if not entry.field_metadata:
+        return current
+    slug_info = _build_slug_info_from_metadata(entry.field_metadata)
+    # Refs #3029: a level raised after the write also masks the frozen entry; a lowered one reveals nothing.
+    base = entry.event.document_type.sensitivity
+    for slug, info in slug_info.items():
+        if slug in current:
+            info["sensitivity"] = max(
+                info["sensitivity"],
+                current[slug]["sensitivity"],
+                key=lambda level: effective_sensitivity(base, level),
+            )
+    return slug_info
 
 
 def _field_masking(slug, slug_info, user, doc_type_sensitivity):
