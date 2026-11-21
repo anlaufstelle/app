@@ -974,6 +974,7 @@ def update_client(client, user, *, old_stage=None, expected_updated_at=None, **f
             entity_type=DocumentType.EntityType.CLIENT,
             entity_type_error=_CLIENT_DOCUMENT_TYPE_ERROR,
             old_data=locked.data_json,
+            keep_unassigned=effective_type == locked.document_type,
         )
         from core.services.client.rectification import _merge_rectification_data
 
