@@ -9,9 +9,10 @@ therefore behaves unchanged.
 """
 
 from django.urls import include, path
+from django.views.generic import RedirectView
 
+from core.urls._knowledge import legacy_urlpatterns as legacy_knowledge_urlpatterns
 from core.views.account import AccountProfileView
-from core.views.activity_list import ActivityListView
 from core.views.attachments import (
     AttachmentDownloadView,
     AttachmentListView,
@@ -29,7 +30,6 @@ from core.views.case_deletion import (
 from core.views.case_episodes import (
     EpisodeCloseView,
     EpisodeCreateView,
-    EpisodeTemplateCaseView,
     EpisodeUpdateView,
 )
 from core.views.case_goals import (
@@ -75,7 +75,6 @@ from core.views.clients import (
     ClientUpdateView,
 )
 from core.views.dashboard import RoleDashboardView
-from core.views.dashboard_layout import DashboardLayoutView
 from core.views.dsgvo import DSGVODocumentDownloadView, DSGVOPackageView
 from core.views.entity_details import EpisodeFieldsPartialView, WorkItemFieldsPartialView
 from core.views.event_deletion import (
@@ -134,6 +133,7 @@ from core.views.statistics import (
     CSVExportView,
     DatasetExportView,
     DatasetReportPanelView,
+    ExternalReportRedirectView,
     ReportReleaseLogView,
     StatisticsView,
 )
@@ -174,7 +174,6 @@ from core.views.zeitstrom import (
 app_name = "core"
 
 urlpatterns = [
-    path("activities/", ActivityListView.as_view(), name="activity_list"),
     path("list-columns/<str:list_kind>/", ListColumnsView.as_view(), name="list_columns"),
     path("saved-filters/", include("core.urls._saved_filters")),
     path("bulk/", include("core.urls._list_bulk")),
@@ -207,7 +206,6 @@ urlpatterns = [
     path("", ZeitstromView.as_view(), name="zeitstrom"),
     # Rollenbezogene Arbeitszentrale (Refs #920)
     path("start/", RoleDashboardView.as_view(), name="dashboard"),
-    path("start/anpassen/", DashboardLayoutView.as_view(), name="dashboard_layout"),
     # Bereichs-Hubs (Refs #1813, Konzept #1801 §4.1): genau zwei neue Routen —
     # alle Mitgliedsseiten behalten ihre Pfade (null Redirects, null
     # Bookmark-Bruch, null Aenderung an Service-Worker-Routen).
@@ -232,11 +230,17 @@ urlpatterns = [
         UserAccessMFAResetView.as_view(),
         name="user_access_mfa_reset",
     ),
+    # Übergabe → in den Zeitstrom gefaltet (?view=uebergabe). Refs #1124.
+    path("uebergabe/", RedirectView.as_view(url="/?view=uebergabe", permanent=True), name="handover"),
     # Refs #2042: Schreibpfad der manuellen Schichtnotiz (HTMX-POST).
     path("uebergabe/notiz/", HandoverNoteUpdateView.as_view(), name="handover_note"),
     path("knowledge/", include("core.urls._knowledge")),
+    path("wissen/", include(legacy_knowledge_urlpatterns)),
     # Refs #2935: privater Markdown-Notizblock je Konto.
     path("notizen/", PersonalNoteView.as_view(), name="personal_note"),
+    # Redirects (alte URLs)
+    path("aktivitaetslog/", RedirectView.as_view(pattern_name="core:zeitstrom", permanent=True)),
+    path("timeline/", RedirectView.as_view(pattern_name="core:zeitstrom", permanent=True)),
     # Clients
     path("clients/", ClientListView.as_view(), name="client_list"),
     path("clients/new/", ClientCreateView.as_view(), name="client_create"),
@@ -276,7 +280,6 @@ urlpatterns = [
     # Cases
     path("cases/", CaseListView.as_view(), name="case_list"),
     path("cases/new/", CaseCreateView.as_view(), name="case_create"),
-    path("cases/episode-from-template/", EpisodeTemplateCaseView.as_view(), name="quick_template_episode_case"),
     path("cases/<uuid:pk>/", CaseDetailView.as_view(), name="case_detail"),
     path("cases/<uuid:pk>/edit/", CaseUpdateView.as_view(), name="case_update"),
     # M24/AP4 (Refs #1738, ADR-039 §12): fall-eigene Anhaenge (STAFF_PLUS).
@@ -373,6 +376,7 @@ urlpatterns = [
     path("statistics/", StatisticsView.as_view(), name="statistics"),
     path("statistics/export/csv/", CSVExportView.as_view(), name="statistics_csv_export"),
     path("statistics/chart-data/", ChartDataView.as_view(), name="statistics_chart_data"),
+    path("statistics/external/", ExternalReportRedirectView.as_view(), name="statistics_external_report"),
     # M5 P5 (Refs #1061): Berichts-Plugin-Panel + generischer Export.
     path("statistics/reports/panel/", DatasetReportPanelView.as_view(), name="statistics_report_panel"),
     path("statistics/reports/export/", DatasetExportView.as_view(), name="statistics_report_export"),

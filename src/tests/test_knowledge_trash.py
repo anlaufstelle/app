@@ -12,7 +12,8 @@ from django.db import connections
 from django.urls import reverse
 from django.utils import timezone
 
-from core.models import AuditLog, DeletionRequest, KnowledgeArticle, KnowledgeArticleRevision, LegalHold, Settings
+from core.models import AuditLog, DeletionRequest, KnowledgeArticle, KnowledgeArticleRevision, Settings
+from core.retention.legal_holds import create_hold_for_target
 from core.services import knowledge_deletion
 from core.services.knowledge import archive_article, save_article
 from core.services.list_bulk_actions import perform_bulk_action, prepare_bulk_action
@@ -182,18 +183,20 @@ def test_active_hold_blocks_manual_and_automatic_purge(client, facility, lead_us
     article = save_article(facility, lead_user, VALUES)
     article.deleted_at = now - timedelta(days=settings_obj.knowledge_trash_days)
     article.save(update_fields=["deleted_at"])
-    LegalHold.objects.create(
-        facility=facility,
+    Settings.objects.for_facility(facility).update(legal_hold_article_enabled=True)
+    create_hold_for_target(
+        facility,
         target_type=DeletionRequest.TargetType.ARTICLE,
         target_id=article.pk,
-        created_by=admin_user,
+        user=admin_user,
         reason="Aufbewahrungssperre",
+        review_on=timezone.localdate(),
     )
 
     client.force_login(admin_user)
-    response = _action(client, "purge", article)
-    assert response.url == reverse("core:knowledge_trash")
-    assert "Aufbewahrungssperre" in client.get(response.url).content.decode()
+    purge_url = reverse("core:knowledge_purge", args=[article.pk])
+    assert client.get(purge_url).status_code == 404
+    assert client.post(purge_url).status_code == 404
     assert knowledge_deletion.purge_expired_articles(facility, settings_obj, now, dry_run=True) == 0
     assert knowledge_deletion.purge_expired_articles(facility, settings_obj, now, dry_run=False) == 0
     assert article.revisions.count() == 1

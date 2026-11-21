@@ -6,13 +6,13 @@ the panel is a <details>, so it opens without JavaScript. Removable chips are re
 ``_list_filter_chips.html`` inside the table partial, below the selection bar.
 Context: ``active_filter_count``, ``clear_filters_url``. Callers supply the transport attributes.
 {% endcomment %}
-{% firstof field_filter_context.entity_type filter_entity 'event' as filter_entity %}
+{% firstof field_filter_context.entity_type 'event' as filter_entity %}
 {% firstof q filters.q as filter_query %}
 <form {% block filter_attributes %}{% endblock %} class="list-toolbar no-print" data-list-toolbar>
     {% block filter_search %}{% endblock %}
     {% block filter_segment %}{% endblock %}
     {% block filter_disclosure %}
-    <details data-filter-panel="" {% if field_filter_context %}id="{{ filter_entity }}-field-filters" data-filter-panel-state{% endif %}{% if filter_panel_open %} open{% endif %} class="relative md:static">
+    <details data-filter-panel="" {% if field_filter_context %}id="{{ filter_entity }}-field-filters" data-filter-panel-state{% endif %} class="relative md:static">
         <summary data-filter-panel-toggle="" id="{{ filter_entity }}-filter-panel-toggle" class="btn-secondary cursor-pointer list-none min-h-[44px] md:min-h-9 inline-flex items-center gap-1.5 px-3.5 text-[13px]">
             <svg aria-hidden="true" class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" viewBox="0 0 24 24"><path d="M3 5h18M6 12h12M10 19h4"/></svg>
             {% translate "Filter" %}{% if active_filter_count %} ({{ active_filter_count }}){% endif %}

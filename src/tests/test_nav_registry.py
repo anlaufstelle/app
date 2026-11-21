@@ -44,7 +44,6 @@ NAV_ROUTE_PREFIXES = (
     # Bestätigung) sind Zeitstrom-Territorium — ohne den Präfix fiele eine
     # neue events/-Seite ohne Familien-Mitgliedschaft nicht auf (dieselbe
     # Defektklasse wie der in T1 behobene audit_detail-Fall).
-    "activities/",
     "events/",
     "config/",
     "import/",
@@ -55,6 +54,7 @@ NAV_ROUTE_PREFIXES = (
     "audit/",
     "dsgvo/",
     "statistics/",
+    "wissen/",
     "knowledge/",
 )
 
@@ -87,15 +87,10 @@ NAV_ROUTE_PREFIXES = (
 # #2911: saved_filter_manage, saved_filter_create, saved_filter_detail,
 # saved_filter_load and saved_filter_edit (+5).
 # #2904: list_columns (+1); #2923: list_bulk_review and list_bulk_execute (+2).
-# #94 adds eight knowledge routes and #2935 the personal note route: 196 -> 205.
-# #2996 adds the activity list: 205 -> 206.
-# #2843 adds quick-template list, create, edit and episode selection: 206 -> 210.
-# #94 adds redirects for the eight legacy knowledge routes: 210 -> 218.
-# The dashboard layout adds one route: 218 -> 219.
-# #2843 adds deleting a quick template: 219 -> 220.
-# #3030 removes the four former-address redirects and the eight legacy knowledge redirects: 220 -> 208.
-# #2991 adds four article trash routes: 208 -> 212.
-_EXPECTED_TOTAL_PATTERNS = 212
+# #2991 adds redirects for the eight legacy knowledge routes: 205 -> 213.
+# Four canonical routes for the article trash: 213 -> 217.
+# Article holds add a management list, a protected view and a POST dismissal.
+_EXPECTED_TOTAL_PATTERNS = 220
 
 
 def _prefixed_route_names() -> dict[str, str]:
@@ -258,20 +253,14 @@ def test_section_families_are_pairwise_disjoint():
     """Nie zwei Einträge gleichzeitig aktiv — auf Datenebene.
 
     Geprüft wird innerhalb der beiden Ebenen: keine zwei Sidebar-Einträge und
-    keine zwei Sections teilen sich eine Route. Rollenspezifische Links auf
-    dieselbe Startseite müssen sich gegenseitig ausschließen. Der
-    Sidebar-Eintrag „Systembereich" ist zugleich der Anker der
-    ``system``-Section.
+    keine zwei Sections teilen sich eine Route. Zwischen den Ebenen ist die
+    Überlappung gewollt (der Sidebar-Eintrag „Systembereich" ist der Anker der
+    ``system``-Section) — das ist der Zwei-Ebenen-Aktivzustand.
     """
-    for first, second in combinations(nav.SIDEBAR, 2):
-        overlap = first.family & second.family
-        if overlap == {"dashboard"} and {first.key, second.key} == {"start", "dashboard"}:
-            # The same page has separate links for disjoint roles.
-            for role in User.Role.values:
-                user = User(role=role)
-                assert not (nav.is_visible(first, user) and nav.is_visible(second, user))
-            continue
-        assert not overlap, f"Sidebar-Einträge {first.key!r} und {second.key!r} teilen sich {sorted(overlap)}."
+    sidebar = [(item.key, item.family) for item in nav.SIDEBAR if item.family]
+    for (key_a, fam_a), (key_b, fam_b) in combinations(sidebar, 2):
+        overlap = fam_a & fam_b
+        assert not overlap, f"Sidebar-Einträge {key_a!r} und {key_b!r} teilen sich {sorted(overlap)}."
 
     sections = [(section.key, nav.section_family(section)) for section in nav.SECTIONS]
     for (key_a, fam_a), (key_b, fam_b) in combinations(sections, 2):

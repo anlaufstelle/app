@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% load i18n %}
+
+{% block title %}{% trans "Legal Holds für Artikel" %} – Anlaufstelle{% endblock %}
+
+{% block content %}
+<div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+    <h1 data-mobile-heading class="text-[22px] font-bold text-ink">{% trans "Legal Holds für Artikel" %}</h1>
+    <a href="{% url 'core:knowledge_editorial' %}" class="btn-secondary inline-flex min-h-[44px] items-center px-3.5">{% trans "Zur Redaktion" %}</a>
+</div>
+{% if object_list %}
+<div class="list-frame">
+    <div class="overflow-x-auto">
+        <table class="list-table">
+            <thead><tr>
+                <th scope="col">{% trans "Artikel-ID" %}</th>
+                <th scope="col">{% trans "Gesetzt am" %}</th>
+                <th scope="col">{% trans "Wiedervorlage" %}</th>
+            </tr></thead>
+            <tbody>
+                {% for hold in object_list %}
+                <tr>
+                    <td data-label="{% trans 'Artikel-ID' %}" class="[overflow-wrap:anywhere]"><a class="text-accent hover:underline" href="{% url 'core:knowledge_hold' hold.target_id %}">{{ hold.target_id }}</a></td>
+                    <td data-label="{% trans 'Gesetzt am' %}">{{ hold.created_at|date:"DATETIME_FORMAT" }}</td>
+                    <td data-label="{% trans 'Wiedervorlage' %}">{{ hold.review_on|date:"DATE_FORMAT" }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% include "components/_pagination.html" with page=page_obj only %}
+</div>
+{% else %}
+<p class="text-sm text-ink-muted">{% trans "Keine aktiven Legal Holds für Artikel." %}</p>
+{% endif %}
+{% endblock %}

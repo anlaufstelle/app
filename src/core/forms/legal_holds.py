@@ -21,3 +21,18 @@ class LegalHoldForm(ProtectionReasonForm):
         required=False,
         widget=AppDateInput(attrs={"type": "date"}, format="%Y-%m-%d"),
     )
+
+
+class HoldDismissalForm(ProtectionReasonForm):
+    def clean_reason(self):
+        reason = self.cleaned_data["reason"]
+        if len(reason) > 4000:
+            raise forms.ValidationError(_("Bitte eine Begründung mit höchstens 4000 Zeichen angeben."))
+        return reason
+
+
+class ArticleHoldForm(HoldDismissalForm):
+    review_on = forms.DateField(
+        label=_("Wiedervorlage"),
+        widget=AppDateInput(attrs={"type": "date"}, format="%Y-%m-%d"),
+    )

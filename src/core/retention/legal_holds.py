@@ -10,9 +10,24 @@ from django.db import IntegrityError, transaction
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 
-from core.models import Activity, AuditLog, Case, Client, Event, EventHistory, LegalHold, RetentionProposal
+from core.models import (
+    Activity,
+    AuditLog,
+    Case,
+    Client,
+    Event,
+    EventHistory,
+    KnowledgeArticle,
+    LegalHold,
+    RetentionProposal,
+    Settings,
+)
+from core.models.settings import LEGAL_HOLD_SETTINGS
 from core.services.audit import audit_retention_decision
 from core.services.events.history_diff import is_redaction_marker
+from core.services.facility import ensure_settings_for_facility
+from core.services.knowledge_holds import ARTICLE_HOLD, capture_article_schema
+from core.services.system.settings import lock_current_settings
 
 #: Meldung, wenn die handelnde Person nicht zur Einrichtung des Holds gehoert
 #: bzw. nicht zu der, in der er angelegt werden soll — Wortlaut wie in den
@@ -446,7 +461,18 @@ def _reopen_approved_hold_proposals(proposals):
             raise ValidationError(PROPOSAL_OTHER_ACTIVE_MESSAGE) from exc
 
 
-def create_hold_for_target(facility, *, target_type, target_id, user, reason, expires_at=None, before_write=None):
+def legal_hold_enabled(facility, target_type, *, settings=None):
+    field = LEGAL_HOLD_SETTINGS.get(target_type)
+    if field is None:
+        return False
+    if settings is None:
+        settings = getattr(facility, "settings", None)
+    return getattr(settings, field, Settings._meta.get_field(field).default)
+
+
+def create_hold_for_target(
+    facility, *, target_type, target_id, user, reason, expires_at=None, before_write=None, review_on=None
+):
     """Create a hold and discard affected first approvals through every entry point.
 
     Target anchors, all affected event rows, proposals and optional status
@@ -457,6 +483,27 @@ def create_hold_for_target(facility, *, target_type, target_id, user, reason, ex
     if actor_facility_id is None or actor_facility_id != facility.pk:
         raise ValidationError(LEGAL_HOLD_OTHER_FACILITY_MESSAGE)
     with transaction.atomic():
+        settings = lock_current_settings(facility)
+        if settings is None:
+            ensure_settings_for_facility(facility)
+            settings = lock_current_settings(facility)
+        if not legal_hold_enabled(facility, target_type, settings=settings):
+            raise ValidationError(_("Neue Legal Holds für diesen Zieltyp sind deaktiviert."))
+        article_schema = None
+        if target_type == ARTICLE_HOLD:
+            if not user.is_active or not user.is_facility_admin:
+                raise ValidationError(_("Nur die Anwendungsbetreuung kann Artikel sichern."))
+            if (
+                expires_at
+                or review_on is None
+                or review_on < timezone.localdate()
+                or not 0 < len(reason.strip()) <= 4000
+            ):
+                raise ValidationError(_("Geben Sie eine Begründung und einen gültigen Wiedervorlagetermin an."))
+            article = KnowledgeArticle.objects.for_facility(facility).select_for_update().filter(pk=target_id).first()
+            if article is None:
+                raise ValidationError(_("Der Artikel ist nicht mehr verfügbar."))
+            article_schema = capture_article_schema(article)
         # Alle Hold-Ziele mit Historien-Bezug bekommen denselben
         # Koordinationspunkt und dasselbe Verspaetungsmerkmal (Cross-Review
         # Finding 5). Refs #2122: ``Case`` gehoert dazu — der Fall-Hold
@@ -490,6 +537,8 @@ def create_hold_for_target(facility, *, target_type, target_id, user, reason, ex
             reason=reason,
             expires_at=expires_at,
             created_by=user,
+            review_on=review_on,
+            article_schema=article_schema,
         )
         from core.retention.proposals import _clear_first_approval
 
@@ -632,7 +681,7 @@ def create_legal_hold(proposal, user, reason, expires_at=None):
 
 
 @transaction.atomic
-def dismiss_legal_hold(hold, user):
+def dismiss_legal_hold(hold, user, *, reason=""):
     """Dismiss a hold once and reactivate its held proposal, with an audit proof.
 
     Facility actors must belong to the hold's facility. An active installation
@@ -643,6 +692,14 @@ def dismiss_legal_hold(hold, user):
     actor_facility_id = hold.facility_id if user.is_super_admin else getattr(user, "facility_id", None)
     if not user.is_active or actor_facility_id is None or actor_facility_id != hold.facility_id:
         raise ValidationError(LEGAL_HOLD_OTHER_FACILITY_MESSAGE)
+    is_article_hold = hold.target_type == ARTICLE_HOLD
+    if is_article_hold:
+        if not (user.is_facility_admin or user.is_super_admin):
+            raise ValidationError(_("Nur die Anwendungsbetreuung kann den Artikel-Hold aufheben."))
+        reason = reason.strip()
+        if not reason or len(reason) > 4000:
+            raise ValidationError(_("Bitte eine Begründung mit höchstens 4000 Zeichen angeben."))
+        KnowledgeArticle.objects.for_facility(actor_facility_id).select_for_update().get(pk=hold.target_id)
     locked = LegalHold.objects.select_for_update().filter(pk=hold.pk, facility_id=actor_facility_id).first()
     if locked is None:
         # Die Zeile liegt in der Datenbank nicht (mehr) in der Einrichtung der
@@ -674,7 +731,7 @@ def dismiss_legal_hold(hold, user):
         category="legal_hold_dismissed",
         user=user,
         hold_id=str(locked.pk),
-        reason=locked.reason,
+        reason=reason if is_article_hold else locked.reason,
     )
 
 

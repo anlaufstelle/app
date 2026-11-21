@@ -6,20 +6,19 @@ from typing import cast
 
 from django import forms
 from django.db.models import Q
+from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 
-from core.forms.dynamic import document_type_label
 from core.forms.mixins import TailwindFormMixin
-from core.models import DocumentType, Settings
-from core.models.settings import DEFAULT_DOCUMENT_TYPE_FIELDS, K_ANONYMITY_MIN
+from core.models import DocumentType, LegalHold, Settings
+from core.models.settings import K_ANONYMITY_MIN, LEGAL_HOLD_SETTINGS
 from core.services.dashboard.external_report import effective_k_threshold, k_threshold_warning
 
 _FIELD_GROUPS = (
     (
         _("Allgemein und Komfort"),
-        ("facility_full_name", "search_trigram_threshold"),
+        ("facility_full_name", "default_document_type", "search_trigram_threshold"),
     ),
-    (_("Dokumentationstypen"), tuple(DEFAULT_DOCUMENT_TYPE_FIELDS.values())),
     (
         _("Sicherheit"),
         ("session_timeout_minutes", "session_absolute_hours", "mfa_enforced_facility_wide"),
@@ -61,6 +60,7 @@ _FIELD_GROUPS = (
     # Einrichtung bewusst treffen soll, nicht eine, die zwischen zwei
     # Sitzungs-Timeouts untergeht.
     (_("Mitschauen-Schutz"), ("quick_exit_url", "privacy_screen_on_blur")),
+    (_("Legal Holds"), tuple(LEGAL_HOLD_SETTINGS.values())),
     (_("Dateien"), ("allowed_file_types", "max_file_size_mb", "max_storage_mb")),
 )
 
@@ -106,15 +106,14 @@ class FacilitySettingsForm(TailwindFormMixin, forms.ModelForm):
         super().__init__(*args, **kwargs)
         self.facility = facility
         self.fields["retention_max_defer_count"].widget.attrs["min"] = 1
-        document_types = DocumentType.objects.for_facility(facility).order_by("sort_order", "name")
-        for entity_type, field_name in DEFAULT_DOCUMENT_TYPE_FIELDS.items():
-            current_id = getattr(self.instance, f"{field_name}_id")
-            default_field = cast(forms.ModelChoiceField, self.fields[field_name])
-            default_field.queryset = document_types.filter(
-                Q(is_active=True) | Q(pk=current_id), entity_type=entity_type
-            )
-            default_field.empty_label = _("Kein Standard-Dokumentationstyp")
-            default_field.label_from_instance = document_type_label  # type: ignore[method-assign, assignment]
+        current_id = getattr(self.instance, "default_document_type_id", None)
+        queryset = DocumentType.objects.for_facility(facility).filter(
+            Q(is_active=True) | Q(pk=current_id),
+            entity_type=DocumentType.EntityType.EVENT,
+        )
+        default_field = cast(forms.ModelChoiceField, self.fields["default_document_type"])
+        default_field.queryset = queryset.order_by("sort_order", "name")
+        default_field.empty_label = _("Kein Standard-Dokumentationstyp")
 
     @property
     def grouped_fields(self):
@@ -139,6 +138,22 @@ class FacilitySettingsForm(TailwindFormMixin, forms.ModelForm):
     def setting_warnings(self) -> list:
         """Risk notes for values that are allowed but weaken data protection."""
         warnings = []
+        disabled = {target: field for target, field in LEGAL_HOLD_SETTINGS.items() if not self._current_value(field)}
+        if disabled:
+            active_targets = set(
+                LegalHold.objects.for_facility(self.facility)
+                .filter(target_type__in=disabled, dismissed_at__isnull=True)
+                .exclude(expires_at__lt=timezone.localdate())
+                .order_by()
+                .values_list("target_type", flat=True)
+                .distinct()
+            )
+            for target, field in disabled.items():
+                if target in active_targets:
+                    warnings.append(
+                        _("%(label)s: Bestehende Legal Holds bleiben aktiv.") % {"label": self.fields[field].label}
+                    )
+
         k = self._current_value("k_anonymity_threshold")
         if k is not None and k < K_ANONYMITY_MIN:
             warnings.append(

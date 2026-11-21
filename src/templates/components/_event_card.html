@@ -36,7 +36,6 @@
                 {% else %}
                     <div class="italic text-ink-muted">{% trans "Keine weiteren Angaben." %}</div>
                 {% endif %}
-                {% if not id_detail_link %}
                 <div class="pt-1">
                     <a href="{% url 'core:event_detail' event.pk %}" class="inline-flex min-h-[44px] md:min-h-0 items-center text-[13px] text-accent hover:underline font-semibold">
                         {% trans "Zum Eintrag" %}
@@ -45,7 +44,6 @@
                         </svg>
                     </a>
                 </div>
-                {% endif %}
             </div>
         </div>
 </div>

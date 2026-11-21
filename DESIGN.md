@@ -37,14 +37,13 @@ Schriften und die Abstände der Geschwisterlisten. Es entsteht kein zweites Them
 | Date | Native date input with app_date_attrs | date_input template tags | Platform-owned calendar | Locale, keyboard and range tests |
 | Table frame | `.list-frame`, `.list-toolbar`, `.list-footer`, `.list-menu` and `.list-table` in src/static/css/input.css; components/_pagination.html, _list_error.html and _list_loading.html | input.css component classes | Frame for record lists; `.list-table` rows become labelled cards below sm via `data-label`; footer with entry range and page links; dimmed rows while loading, retry notice on failure | Render and narrow browser viewport tests |
 | Form | components/_filter_bar.html (the one toolbar, `list-toolbar`), _list_filter_chips.html, _entity_list_filter_form.html and _field_filters.html | Shared list controls | GET, HTMX, full page without JavaScript; chip row only while filters are active | Unit and browser tests |
-| Field template form | FieldTemplateForm, components/_form_field.html and the options editor | Field type registry, protection rules and report definitions | Anlegen, Kopieren, Bearbeiten; native type-specific controls with server-validated fallback | Form, mobile and keyboard checks |
-| Document type form | DocumentTypeForm, components/_form_field.html and the Strichliste policy | Entity scope, immutable values, field protection and report registry | Anlegen und Bearbeiten; native selections with form validation without JavaScript | Form tests, keyboard, and narrow browser viewport |
 | Search | partials/_search_field_control.html with `list_search` | Header and search page | One visible field; on list pages it filters the list and the global dropdown opens on request; no local case or field-template search field | Search, IME and keyboard tests |
 | Personal filter and named view | components/_saved_list_filters.html (menu „Ansichten“) and core/saved_filters/page.html | SavedListFilter service | Load/save/manage, personal default view on blank entry, encrypted views and legacy filters, no-JS and conflict states | Owner, revalidation and no-JS tests |
 | Table ordering | components/_list_sort_link.html (column header) and _list_sort_select.html (select below md) | list_ordering service and shared column catalogue | One column; header cycle ascending, descending, default order; no-JS, nulls last; flat dated contacts under explicit sorting | Role, typed-value, full-result pagination, keyboard and narrow browser tests |
 | Column selection | core/list_columns/edit.html, reached via „Ansichten › Spalten anpassen“ | Server catalogue | Searchable grouped list with one button per entry, Up/Down, Save/Reset | Role, conflict and no-JS tests |
 | Responsive table | components/_list_columns_table.html, _list_column_cell.html, _list_column_controls.html | Shared column context | Same cells on mobile/desktop; mandatory navigation/status/offline controls | Render and batched-query tests |
 | Table selection | components/_list_bulk_toolbar.html, _list_bulk_master.html and _list_bulk_checkbox.html | Existing domain-action matrix | Selection bar shown by CSS `:has(:checked)` in input.css, also without JavaScript; replaces the toolbar from md, sheet on phones; current page only; separate POST preview/confirmation | Role, stale-state, partial-result and keyboard tests |
+| Article holds | Existing settings fieldsets, list frame, and article cards | Legal Holds in facility settings and the Knowledgebase editorial area | Accessible checkboxes, separate hold form, protected read view, dated review and justified release | Role, keyboard and narrow browser viewport |
 | Article trash | Shared list frame and pagination, article confirmation page, existing deletion-request review | Papierkorb der Wissensredaktion | Rollenabhängiger Zugriff, Bestätigung auf eigener Seite, Tabellenzeilen mobil mit Feldlabels | Chromium mit beiden Löschverfahren und schmalem Viewport |
 | Quick actions | partials/_quick_create_actions.html and _quick_create_pin.html | Existing role-gated links | Desktop disclosure in the scrollable sidebar area; mobile primary action + disclosure; native order select | Pins, focus, storage-failure and role tests |
 | Tally | Zeitstrom tally tiles and value dialog | Central tally eligibility and offline snapshot | One action stretches over the tile; short single choices have separate 44 px targets; mixed values use native controls. Native constraints also guard offline submissions before queueing. | Keyboard, mobile, undo, offline replay and stale options |
@@ -103,44 +102,18 @@ und eingeschränkte Werte sind getrennte Zustände; 0/Nein werden nicht als leer
 Die Badge-Einstellung einer Feldvorlage gilt für angezeigte Werte in Personen-, Kontakt- und Falllisten.
 „Erstellt von“ ist eine persönliche Spalte. Ist ein Konto sichtbar, zeigt und
 sortiert die Liste nach Anzeigename, vollem Namen oder Benutzername in dieser
-Reihenfolge; Konten anderer Einrichtungen heißen „Nicht verfügbar“, auch bei „Gelöscht
-von“ und im Importlauf (`record_user`). Der Link zum Eintrag steht bei seiner ID. Sie zeigt
-die ersten acht Zeichen, die volle Kennung steht in `title`, und das Ziel ist mindestens
-44 × 44 px groß. Titel und Pseudonyme zeigen den lesbaren Namen der Zeile; der zugängliche
-Linkname beginnt mit der Kurzform und nennt dann den Eintrag. Aktionen
-behalten ihre eigenen Bedienelemente. In persönlichen Ansichten steht die ID
-immer beim Einstieg in den Eintrag, auch bei älteren gespeicherten Spalten.
+Reihenfolge. Verwaltungs- und Papierkorbtabellen ergänzen die ID als Text.
 
-Die Header-Suche steht neben **Schnell verlassen**. Der Knopf ist standardmäßig
-sichtbar und kann im Profil unter **Mitschauen-Schutz** ausgeblendet werden. Wenn
-er sichtbar ist, folgt er in der Tastaturreihenfolge direkt auf den Skip-Link.
-Mobil steht **Verlassen** links vom Suchfeld; bleiben daneben keine 9rem, etwa bei
-200 % Zoom, rückt die Suche in eine eigene Zeile darunter. Der Titel der Hauptlisten und die
-Rücknavigation stehen unter dieser Zeile. Auf Listenseiten (`list_search`) filtert
+Die Header-Suche steht neben **Schnell verlassen**; der Verlassen-Knopf bleibt in
+Tastaturreihenfolge zuerst nach dem Skip-Link. Mobil stehen auf den Hauptlisten der Titel und auf Seiten mit Rücklink die Rücknavigation in derselben Zeile. Wo dieser Platz genutzt wird, öffnet der Suchknopf das vorhandene Suchfeld; Escape gibt den Fokus zurück. Auf Listenseiten (`list_search`) filtert
 das Header-Feld die Liste; die Vorschläge der globalen Suche öffnen erst über
-**Überall suchen** oder Pfeil-nach-unten. Unter 400 px zeigt der Knopf zum
-Öffnen der globalen Vorschläge einen Globus. Eigene Suchfelder der Fall- und
+**Überall suchen** oder Pfeil-nach-unten. Eigene Suchfelder der Fall- und
 Feldvorlagenliste gibt es nicht; ohne JavaScript steht ein Suchfeld im Filterformular.
 Auf den Unterseiten von **Ansichten** entfällt die Header-Suche. Im Spalteneditor
 grenzt die Eingabe unter **Angaben hinzufügen** den geladenen Katalog direkt ein.
 Ohne JavaScript übernimmt **Suchen** diese Funktion.
 Während einer HTMX-Antwort neu eingegebene Filterwerte bleiben erhalten. Die
 Listensuche wartet auf abgeschlossene IME-Eingaben.
-Der Rücklink auf Objektseiten führt zur zuletzt geöffneten internen
-Leseseite mit ihren Filtern. Der Browser stellt den passenden Verlaufseintrag
-einschließlich Scrollposition wieder her. Ohne bekannte Leseseite greift das
-registrierte Standardziel.
-
-**Aktivitäten.** Der gemeinsame Tabellenrahmen verwendet die Kopfsuche und
-native Filter für Aktion, Objekttyp, Datum und Schicht. Die Beschreibung
-öffnet Details mit einem nativen Aufklappelement in derselben Zelle, auch
-per Tastatur und ohne JavaScript. Die Tabelle ist serverseitig paginiert.
-
-**Schnellvorlagen.** Die Vorlagen stehen oberhalb des Anlageformulars und
-sind nach Träger und Leserecht ausgewählt. Eine weitere Vorlage öffnet nach
-einer Änderung oder fehlgeschlagenen Prüfung einen neuen Tab. Ohne JavaScript
-öffnen Vorlagen immer einen neuen Tab. Die Verwaltung verwendet die typisierten
-Felder, die üblichen Formularmeldungen und den gemeinsamen Tabellenrahmen.
 
 **Wissen.** Der Bereich verwendet dieselbe Kopfzeilensuche, dieselben
 Feldvorlagen und denselben Formularaufbau. Die Übersicht gruppiert Artikel
@@ -162,21 +135,6 @@ Die Redaktionsliste übernimmt das gemeinsame Ansichten-Menü, die Spaltenwahl,
 die Sortierung und die Sammelauswahl mit Prüfseite. Die Wahl eines Artikeltyps
 öffnet dessen filterbare Zusatzfelder im Filterpanel. Eine gespeicherte Ansicht
 verknüpft die Bedingungen mit der Spaltenreihenfolge und Sortierung.
-In der Redaktion können sichtbare Spalten den Artikel öffnen. Standard ist der
-Titel. Die Spalte **Aktionen** steht am Ende und enthält **Öffnen**, wenn die
-Zeile keinen Spaltenlink hat. Sie enthält auch die veröffentlichte Fassung oder
-die Reaktivierung. Die Zeile bleibt für Auswahl und Textmarkierung verfügbar.
-Unter **Filter** steht der Änderungszeitraum mit denselben Vorgaben und
-Datumseingaben wie in der Ereignisliste. Gespeicherte relative Zeiträume
-werden beim Laden neu berechnet.
-Die Redaktion heftet persönliche Filter in der jeweiligen Filterverwaltung
-an und löst sie dort wieder. Ein Link in der Werkzeugleiste lädt den Filter
-über denselben Weg wie das Ansichten-Menü. Die angehefteten Filter gehören
-zum Konto und stehen in jeder persönlichen Ansicht bereit.
-Die Artikelstatistik in der Redaktion steuert Gesamtzahl, Aufschlüsselungen
-und Zeitverlauf mit einem gemeinsamen GET-Formular. Der Zeitverlauf stellt
-Balken neben lesbare Zahlen. Verschobene Artikel zählen ab der
-Wiederherstellung aus dem Papierkorb erneut.
 
 Schnellaktionen verwenden serverseitig freigegebene Links. Pins und Sortiermodus
 sind browserlokal je Konto/Einrichtung; automatische Reihenfolge ändert sich erst
@@ -190,7 +148,3 @@ der Filter-GET-Formulare. Vor Ausführung zeigt die
 Bestätigung Wirkung und Ausschlüsse je Eintrag; danach erscheinen echte Einzelresultate
 mit Rückweg beziehungsweise Link zur Einzelprüfung. Die mobile und Desktop-Auswahl
 bezeichnen dieselben Objekte, ohne doppelte Ausführung.
-
-**Startseiten.** Operative Rollen sehen ihre Bausteine getrennt vom Zeitstrom. Leitung und Systemadministration behalten ihre eigene Übersicht. Das persönliche Layout speichert nur Baustein-Kennungen und Reihenfolge. Verschieben, Ausblenden und Rücksetzen funktionieren über native Formulare mit Tastatur.
-
-**Hausverbote auf der Startseite.** Pro Ansicht steht genau eine Detailliste. Der Zähler öffnet sie auch bei ausgeblendetem Baustein. Der Detailschalter gehört zum gemeinsamen Formular. Er speichert die Wahl für die aktuelle Liste in der Sitzung. Die Live-Aktualisierung richtet sich nach sichtbaren Einträgen und Layout.

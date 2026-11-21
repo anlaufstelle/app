@@ -39,12 +39,18 @@ PDF_HEADER = (
 LIST_URL_NAME = "core:attachment_list"
 
 
-def _owner_id_links(content: str) -> list[tuple[str, str]]:
-    """``(href, accessible name)`` of every linked attachment ID, in any attribute order."""
-    links = []
-    for tag in re.findall(r'<a [^>]*data-testid="attachment-owner-id-link"[^>]*>', content):
-        links.append((re.search(r'href="([^"]*)"', tag)[1], re.search(r'aria-label="([^"]*)"', tag)[1]))
-    return links
+def _title_hrefs(content: str, filename: str) -> list[str]:
+    """``href``-Werte aller Links, deren Beschriftung den Dateinamen traegt.
+
+    Trennt die TITEL-Links (Dateiname als Text, Desktop-Zeile + Mobil-Karte)
+    von der dedizierten Download-Aktion — die traegt nur ein Icon und keinen
+    Dateinamen.
+    """
+    return [
+        match.group(1)
+        for match in re.finditer(r'<a href="([^"]*)"[^>]*>(.*?)</a>', content, re.DOTALL)
+        if filename in match.group(2)
+    ]
 
 
 def _file_template(facility, name, *, sensitivity=DocumentType.Sensitivity.NORMAL):
@@ -281,55 +287,29 @@ class TestOwnerGenericOverview:
         assert rows["aus_fall.pdf"]["owner_url"] == reverse("core:case_detail", kwargs={"pk": case.pk})
         assert {row["owner_type"] for row in rows.values()} == {"event", "client", "case"}
 
-    def test_row_id_links_to_the_owner_record_and_says_so(self, client, staff_user, three_owner_attachments):
-        """The attachment ID opens its owner; its name says which record opens, not only the file.
+    def test_row_title_links_to_the_owner_record(self, client, staff_user, three_owner_attachments):
+        """Der Zeilentitel fuehrt zum Datensatz, nicht ein zweites Mal zum Download.
 
-        Refs #2946 (CRM review B4): the ID belongs to the attachment but leads to the
-        person, case or event. A name of only "<ID> · file.pdf" announced the file.
+        Integrations-Review (Refs #1738): Beim Owner-Umbau bekamen Desktop-Zeile
+        und Mobil-Karte ``download_url`` als Titel-Link — die Zeile hatte damit
+        zwei Links auf dieselbe Datei und keinen Weg mehr zum Kontext (Person,
+        Fall, Ereignis). Ein Klick auf den Dateinamen entschluesselte die Datei,
+        statt den Datensatz zu oeffnen.
         """
         client.force_login(staff_user)
         response = client.get(reverse(LIST_URL_NAME))
         content = response.content.decode()
         rows = {item["original_filename"]: item for item in response.context["attachments"]}
-        links = _owner_id_links(content)
 
         for filename, row in rows.items():
-            short = str(row["attachment"].pk)[:8]
-            name = f"{short} · {row['owner_label']} zur Datei {filename}"
-            assert [href for href, label in links if label == name] == [row["owner_url"], row["owner_url"]]
+            hrefs = _title_hrefs(content, filename)
+            assert hrefs, f"Kein Titel-Link fuer {filename} gefunden"
+            assert set(hrefs) == {row["owner_url"]}, f"{filename}: Titel zeigt auf {set(hrefs)}"
             # Der dedizierte Download-Link bleibt bestehen.
             assert row["download_url"] in content
 
-    def test_owner_link_name_escapes_the_file_name_once(self):
-        from django.template.loader import render_to_string
-
-        html = render_to_string(
-            "core/attachments/partials/attachment_table.html",
-            {
-                "attachments": [
-                    {
-                        "attachment": SimpleNamespace(
-                            pk="0f8fad5b-d9cb-469f-a165-70867728950e",
-                            mime_type="application/pdf",
-                            created_at=timezone.now(),
-                        ),
-                        "owner_type": "client",
-                        "owner_label": "Person",
-                        "owner_url": "/clients/x/",
-                        "original_filename": '<b>"a&b".pdf',
-                        "file_size_display": "1 KB",
-                        "doc_type_name": "P-Typ",
-                        "client_pseudonym": "P",
-                        "download_url": "/attachments/x/download/",
-                    }
-                ]
-            },
-        )
-        names = {label for _href, label in _owner_id_links(html)}
-        assert names == {"0f8fad5b · Person zur Datei &lt;b&gt;&quot;a&amp;b&quot;.pdf"}
-
-    def test_row_id_without_owner_url_renders_as_plain_text(self):
-        """Fallback: ohne ``owner_url`` bleibt die ID unverlinkt (kein toter Link)."""
+    def test_row_title_without_owner_url_renders_as_plain_text(self):
+        """Fallback: ohne ``owner_url`` bleibt der Titel unverlinkt (kein toter Link)."""
         from django.template.loader import render_to_string
 
         html = render_to_string(
@@ -351,7 +331,7 @@ class TestOwnerGenericOverview:
             },
         )
         assert "ohne_ziel.pdf" in html
-        assert 'data-testid="attachment-owner-id-link"' not in html
+        assert _title_hrefs(html, "ohne_ziel.pdf") == []
 
     def test_download_links_point_to_the_owner_route(self, client, staff_user, three_owner_attachments):
         client.force_login(staff_user)

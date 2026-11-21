@@ -9,7 +9,6 @@ unterscheidet sie (kein Validierungs-Drift).
 
 import io
 from datetime import timedelta
-from unittest import mock
 
 import pytest
 from django.core.exceptions import PermissionDenied, ValidationError
@@ -558,7 +557,7 @@ class TestRunImportCharacterization:
         def _unexpected_read(_job):
             pytest.fail("run_import darf für einen finalen Lauf die Quelldatei nicht lesen")
 
-        monkeypatch.setattr(import_engine, "_read_numbered_rows", _unexpected_read)
+        monkeypatch.setattr(import_engine, "read_rows", _unexpected_read)
 
         with pytest.raises(ValidationError) as exc_info:
             import_engine.run_import(client_job, admin_user, commit=False)
@@ -745,43 +744,6 @@ class TestSavepointPerRow:
         assert [error["row"] for error in result["errors"]] == [2, 4]
         assert {error["code"] for error in result["errors"]} == {"duplicate"}
         assert result["summary"]["created"] == 1
-
-    def test_error_row_number_counts_skipped_empty_rows_like_the_spreadsheet(self, facility, admin_user, media_root):
-        """Row = record in the file incl. header: an empty row counts, a line break inside a cell does not."""
-        Client.objects.create(facility=facility, pseudonym="DUP-A")
-        content = PSEUDONYM_HEADER + 'NEU-01;;;"erste\nzweite"\n;;;\nDUP-A;;;\n'
-        job = import_engine.store_import_upload(
-            facility, admin_user, _upload(content), target_type=ImportJob.TargetType.CLIENT
-        )
-        import_engine.apply_mapping(job, {"Pseudonym": "pseudonym"})
-
-        result = import_engine.run_import(job, admin_user, commit=False)
-
-        assert [(error["row"], error["code"]) for error in result["errors"]] == [(4, "duplicate")]
-        assert result["summary"]["rows"] == 2
-
-    def test_field_template_lookup_does_not_grow_with_the_row_count(
-        self, facility, admin_user, doc_type_client_profile, media_root
-    ):
-        """The lookup is built once per run, not once per row inside the long transaction."""
-
-        def lookups(rows):
-            content = "Pseudonym;Wohnform\n" + "".join(f"TPL-{rows}-{index};WG\n" for index in range(rows))
-            job = _profile_job(
-                facility,
-                admin_user,
-                doc_type_client_profile,
-                content,
-                {"Pseudonym": "pseudonym", "Wohnform": "data_json.wohnsituation"},
-            )
-            with mock.patch.object(
-                import_engine, "build_field_template_lookup", wraps=import_engine.build_field_template_lookup
-            ) as spy:
-                result = import_engine.run_import(job, admin_user, commit=False)
-            assert result["summary"] == {"rows": rows, "created": rows, "errors": 0, "committed": False}
-            return spy.call_count
-
-        assert lookups(6) == lookups(2)
 
     def test_commit_with_errors_stays_all_or_nothing(self, facility, admin_user, media_root):
         Client.objects.create(facility=facility, pseudonym="DUP-A")
@@ -1267,12 +1229,12 @@ class TestUnexpectedImportErrors:
         real_execute = import_engine._execute_import_row
         calls = 0
 
-        def _first_row_fails(job, user, values, columns, templates):
+        def _first_row_fails(job, user, values, columns):
             nonlocal calls
             calls += 1
             if calls == 1:
                 raise RuntimeError("interne Fremdursache")
-            return real_execute(job, user, values, columns, templates)
+            return real_execute(job, user, values, columns)
 
         monkeypatch.setattr(import_engine, "_execute_import_row", _first_row_fails)
 

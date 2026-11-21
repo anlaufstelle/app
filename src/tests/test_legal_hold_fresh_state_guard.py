@@ -278,5 +278,7 @@ class TestFallHoldPrueftDieBindungAnDerGesperrtenFallzeile:
                 facility, target_type="Case", target_id=case_open.pk, user=lead_user, reason="Verfahren"
             )
 
-        assert aufzeichnung.sperrfolge()[:3] == ["core_client", "core_case", "core_event"]
+        folge = aufzeichnung.sperrfolge()
+        assert folge[-3:] == ["core_client", "core_case", "core_event"]
+        assert set(folge[:-3]) == {"core_settings"}
         assert LegalHold.objects.filter(target_id=case_open.pk, dismissed_at__isnull=True).count() == 1

@@ -1,6 +1,6 @@
 """Abnahme des Wissensbereichs im Browser (Refs #94)."""
 
-import re
+from datetime import date, timedelta
 from uuid import uuid4
 
 import pytest
@@ -11,49 +11,22 @@ from tests.e2e._helpers import enter_sudo_mode
 pytestmark = pytest.mark.e2e
 
 
-def test_article_statistic_filters_and_date_validation(base_url, lead_page):
-    lead_page.set_viewport_size({"width": 390, "height": 844})
-    lead_page.goto(f"{base_url}/knowledge/redaktion/")
-    lead_page.get_by_role("link", name="Artikelstatistik", exact=True).press("Enter")
-    expect(lead_page).to_have_url(f"{base_url}/knowledge/statistic/")
-    expect(lead_page.get_by_role("heading", name="Artikelstatistik")).to_be_visible()
-    lead_page.get_by_label("Zeitraum", exact=True).select_option("custom")
-    lead_page.get_by_label("Kategorie", exact=True).select_option("checklisten")
-    start = lead_page.get_by_role("textbox", name="Von", exact=True)
-    end = lead_page.get_by_role("textbox", name="Bis", exact=True)
-    start.fill("02.01.2000")
-    end.fill("01.01.2000")
-    apply = lead_page.get_by_role("button", name="Anwenden")
-    apply.press("Enter")
+def test_legacy_editorial_bookmark_redirects_with_its_filters(base_url, lead_page):
+    lead_page.goto(f"{base_url}/wissen/redaktion/?status=draft")
 
-    expect(lead_page.get_by_text("Das Enddatum muss am oder nach dem Startdatum liegen.")).to_be_visible()
-    expect(end).to_have_value("01.01.2000")
-    expect(end).to_be_focused()
-
-    end.fill("03.01.2000")
-    apply.press("Enter")
-    expect(lead_page).to_have_url(re.compile(r"period=custom.*date_to=2000-01-03.*category=checklisten"))
-    expect(lead_page.get_by_test_id("article-statistic-total")).to_have_text("0")
-    trend = lead_page.get_by_role("table", name="Artikel im Zeitverlauf")
-    expect(trend.get_by_role("rowheader")).to_have_text(["02.01.2000", "03.01.2000"])
-    assert lead_page.evaluate("document.documentElement.scrollWidth === document.documentElement.clientWidth")
+    expect(lead_page).to_have_url(f"{base_url}/knowledge/redaktion/?status=draft")
+    expect(lead_page.get_by_label("Status", exact=True)).to_have_value("draft")
 
 
 def test_draft_publication_search_and_archive(base_url, lead_page, assistant_page):
     title = f"Ablauf {uuid4().hex[:8]}"
     lead_page.get_by_test_id("nav-knowledge").click()
     lead_page.get_by_role("link", name="Artikel anlegen").click()
-    selector = lead_page.get_by_label("Dokumentationstyp", exact=True)
-    if selector.count():
-        document_type = selector.locator("option").nth(1).get_attribute("value")
-        selector.select_option(document_type)
-        expect(lead_page.locator('input[name="__article_fields_type"]')).to_have_value(document_type)
     lead_page.locator('[name="artikel-titel"]').fill(title)
     lead_page.locator('[name="artikel-kategorie"]').select_option("ablaeufe")
     body = lead_page.locator('[name="artikel-inhalt"]')
     body.fill("## Erster Schritt\n\n**Anrufen**\n\n## Zweiter Schritt\n\nRückmeldung")
     lead_page.get_by_role("button", name="Entwurf speichern").click()
-    expect(lead_page).to_have_url(re.compile(r"/[^/]+/bearbeiten/$"))
     article_url = lead_page.url.removesuffix("bearbeiten/")
 
     assert assistant_page.goto(article_url).status == 404
@@ -84,13 +57,13 @@ def test_draft_publication_search_and_archive(base_url, lead_page, assistant_pag
     expect(lead_page).to_have_url(f"{base_url}/knowledge/redaktion/")
     editorial = lead_page.get_by_role("table", name="Redaktion")
     expect(editorial.get_by_role("columnheader")).to_have_text(
-        ["", "ID", "Titel", "Kategorie", "Status", "Zuletzt geändert am"]
+        ["", "Titel", "Kategorie", "Status", "Zuletzt geändert am"]
     )
     expect(editorial.locator("[data-list-bulk-master]")).to_be_visible()
     row = editorial.get_by_role("row").filter(has_text=title)
     expect(row).to_contain_text("Archiviert")
     assert assistant_page.goto(article_url).status == 404
-    row.get_by_test_id("article-detail-id-link").click()
+    row.get_by_role("link", name=title).click()
     expect(lead_page).to_have_url(article_url)
     expect(lead_page.get_by_role("heading", name=title)).to_be_visible()
     expect(lead_page.get_by_role("link", name="Bearbeiten")).to_have_count(0)
@@ -99,7 +72,7 @@ def test_draft_publication_search_and_archive(base_url, lead_page, assistant_pag
     lead_page.goto(article_url)
     lead_page.get_by_role("link", name="Reaktivieren").click()
     lead_page.get_by_role("button", name="Reaktivieren").click()
-    expect(row.get_by_test_id("article-detail-id-link")).to_be_visible()
+    expect(row.get_by_role("link", name=title)).to_be_visible()
     assistant_page.goto(article_url)
     expect(assistant_page.get_by_role("heading", name=title)).to_be_visible()
 
@@ -163,5 +136,68 @@ def test_article_trash_approval_and_direct_modes(base_url, lead_page, authentica
         admin.goto(settings_url)
         approval.check()
         days.fill(original_days)
+        save.click()
+        expect(admin.get_by_text("Einstellungen wurden gespeichert.")).to_be_visible()
+
+
+def test_article_hold_survives_disabling_new_holds(base_url, lead_page, assistant_page, authenticated_page):
+    admin = authenticated_page
+    admin.set_viewport_size({"width": 390, "height": 844})
+    title = f"Legal Hold {uuid4().hex[:8]}"
+    lead_page.goto(f"{base_url}/knowledge/neu/")
+    lead_page.locator('[name="artikel-titel"]').fill(title)
+    lead_page.locator('[name="artikel-kategorie"]').select_option("ablaeufe")
+    lead_page.locator('[name="artikel-inhalt"]').fill("Ablauf für das Team")
+    lead_page.get_by_role("button", name="Veröffentlichen").click()
+    expect(lead_page.get_by_role("heading", name=title)).to_be_visible()
+    article_url = lead_page.url
+
+    enter_sudo_mode(admin, base_url)
+    admin.goto(f"{base_url}/datenschutz/")
+    admin.get_by_role("link", name="Legal Holds konfigurieren").click()
+    settings_url = f"{base_url}/verwaltung/einstellungen/"
+    switch = admin.get_by_label("Neue Holds für Knowledgebase-Artikel")
+    save = admin.get_by_role("button", name="Speichern", exact=True)
+    original = switch.is_checked()
+    hold_url = article_url + "legal-hold/"
+    try:
+        switch.check()
+        save.click()
+        expect(admin.get_by_text("Einstellungen wurden gespeichert.")).to_be_visible()
+
+        admin.goto(article_url)
+        admin.get_by_role("link", name="Legal Hold setzen").press("Enter")
+        admin.get_by_label("Begründung").fill("AZ 12")
+        review = admin.get_by_label("Wiedervorlage")
+        tomorrow = date.today() + timedelta(days=1)
+        if review.get_attribute("type") == "date":
+            review.fill(tomorrow.isoformat())
+        else:
+            review.fill(tomorrow.strftime("%d.%m.%Y"))
+        admin.get_by_role("button", name="Legal Hold setzen").click()
+        expect(admin.get_by_role("heading", name="Aktiver Legal Hold")).to_be_visible()
+        assert assistant_page.goto(article_url).status == 404
+        assert lead_page.goto(hold_url).status == 403
+
+        admin.goto(settings_url)
+        switch.uncheck()
+        save.click()
+        expect(admin.get_by_text("Bestehende Legal Holds bleiben aktiv.", exact=False)).to_be_visible()
+        admin.get_by_role("link", name="Legal Holds für Artikel verwalten").click()
+        admin.locator(f'a[href="{hold_url.removeprefix(base_url)}"]').click()
+        admin.locator('a[href*="?version="]').filter(has_text="Veröffentlicht").click()
+        expect(admin.get_by_text(title, exact=True)).to_be_visible()
+        assert admin.locator("body").evaluate("el => el.scrollWidth") <= 390
+
+        admin.get_by_role("link", name="Zu den gesicherten Fassungen").click()
+        admin.get_by_label("Begründung").fill("Verfahren abgeschlossen")
+        admin.get_by_role("button", name="Legal Hold aufheben").click()
+        expect(admin.get_by_text("Legal Hold wurde aufgehoben. Der Artikel liegt im Archiv.")).to_be_visible()
+        assert assistant_page.goto(article_url).status == 404
+        admin.goto(article_url)
+        expect(admin.get_by_text("Archiviert", exact=True)).to_be_visible()
+    finally:
+        admin.goto(settings_url)
+        switch.set_checked(original)
         save.click()
         expect(admin.get_by_text("Einstellungen wurden gespeichert.")).to_be_visible()

@@ -8,11 +8,11 @@ from django.utils import timezone
 from django.utils.translation import gettext as _
 
 from core.models import AuditLog, DeletionRequest, KnowledgeArticle
-from core.retention.legal_holds import get_active_hold_target_ids, has_active_hold
 from core.services.audit import audit_event
 from core.services.deletion import eligible_deletion_confirmers
 from core.services.dynamic_protection import lock_dynamic_protection
 from core.services.knowledge import KnowledgeConflictError
+from core.services.knowledge_holds import articles_without_hold, assert_article_unheld
 from core.services.system.settings import lock_current_settings
 
 
@@ -50,12 +50,8 @@ def _article_audit(article, user, action, trigger):
     )
 
 
-def _assert_unheld(article):
-    if has_active_hold(article.facility_id, DeletionRequest.TargetType.ARTICLE, article.pk):
-        raise ValidationError(_("Für diesen Artikel besteht eine aktive Aufbewahrungssperre."))
-
-
 def _move_to_trash(article, user, trigger):
+    assert_article_unheld(article)
     article.deleted_at = timezone.now()
     article.deleted_by = user
     article.save(update_fields=["deleted_at", "deleted_by"])
@@ -82,13 +78,13 @@ def delete_article(article, user, *, requires_approval, reason=""):
         or settings.knowledge_deletion_requires_approval != requires_approval
     ):
         raise KnowledgeConflictError(_("Die Löschbedingungen haben sich geändert. Öffnen Sie den Artikel erneut."))
-    _assert_unheld(locked)
     if pending_article_request(locked):
         raise ValidationError(_("Für diesen Artikel ist bereits ein Löschantrag offen."))
     if not requires_approval:
         _move_to_trash(locked, user, "manual")
         return
 
+    assert_article_unheld(locked)
     reason = reason.strip()
     if not reason or len(reason) > 4000:
         raise ValidationError(_("Bitte eine Begründung mit höchstens 4000 Zeichen angeben."))
@@ -131,7 +127,6 @@ def review_article_deletion(deletion_request, reviewer, *, approve):
     if approve:
         if article is None:
             raise ValidationError(_("Der Artikel ist nicht mehr verfügbar."))
-        _assert_unheld(article)
         _move_to_trash(article, reviewer, "deletion_approved")
     deletion_request.status = DeletionRequest.Status.APPROVED if approve else DeletionRequest.Status.REJECTED
     deletion_request.reviewed_by = reviewer
@@ -153,7 +148,7 @@ def _locked_trash_entry(article, user, expected_deleted_at):
     )
     if locked is None:
         raise KnowledgeConflictError(_("Der Papierkorbeintrag hat sich geändert. Öffnen Sie den Papierkorb erneut."))
-    _assert_unheld(locked)
+    assert_article_unheld(locked)
     return locked
 
 
@@ -179,7 +174,7 @@ def purge_article(article, user, *, expected_deleted_at):
 
 
 def _expired_articles(facility, now, days):
-    articles = KnowledgeArticle.objects.for_facility(facility)
+    articles = articles_without_hold(facility)
     if not 1 <= days < now.toordinal():
         return articles.none()
     return articles.filter(deleted_at__lte=now - timedelta(days=days))
@@ -196,16 +191,14 @@ def _purge_expired_article(facility, article_id, now):
         .filter(pk=article_id)
         .first()
     )
-    if article is None or has_active_hold(facility, DeletionRequest.TargetType.ARTICLE, article.pk):
+    if article is None:
         return False
     _purge(article, None, "trash_days_expired")
     return True
 
 
 def purge_expired_articles(facility, settings, now, dry_run):
-    candidates = _expired_articles(facility, now, settings.knowledge_trash_days).exclude(
-        pk__in=get_active_hold_target_ids(facility, DeletionRequest.TargetType.ARTICLE)
-    )
+    candidates = _expired_articles(facility, now, settings.knowledge_trash_days)
     if dry_run:
         return candidates.count()
     ids = list(candidates.order_by("pk").values_list("pk", flat=True))

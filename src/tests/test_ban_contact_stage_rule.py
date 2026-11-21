@@ -220,7 +220,7 @@ class TestForm:
         html = client.get(reverse("core:config_doctype_create")).content.decode()
 
         assert 'data-min-contact-stage-defaults="ban:identified"' in html
-        assert "Für ein Hausverbot ist die Mindest-Kontaktstufe Pflicht." in html
+        assert "Bei Systemtyp Hausverbot Pflicht." in html
 
     def test_edit_page_of_a_ban_type_renders_the_required_marker(self, client, admin_user, facility):
         ban_type = make_document_type(facility=facility, name="Ban", system_type=BAN, min_contact_stage=IDENTIFIED)

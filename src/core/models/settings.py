@@ -6,16 +6,7 @@ from django.db import models
 from django.utils.translation import gettext_lazy as _
 
 from core.constants import DEFAULT_SETTINGS_ALLOWED_FILE_TYPES
-from core.models.document_type import DocumentType
 from core.models.managers import FacilityScopedManager
-
-DEFAULT_DOCUMENT_TYPE_FIELDS = {
-    DocumentType.EntityType.EVENT: "default_document_type",
-    DocumentType.EntityType.CLIENT: "default_client_document_type",
-    DocumentType.EntityType.CASE: "default_case_document_type",
-    DocumentType.EntityType.EPISODE: "default_episode_document_type",
-    DocumentType.EntityType.WORKITEM: "default_workitem_document_type",
-}
 
 # Smallest k-anonymity threshold that can be stored, and the value below which
 # the settings page and the report page warn about the re-identification risk.
@@ -46,6 +37,15 @@ DEFAULT_SESSION_ABSOLUTE_HOURS = 12
 DEFAULT_QUICK_EXIT_URL = "https://www.wikipedia.org/"
 
 
+LEGAL_HOLD_SETTINGS = {
+    "KnowledgeArticle": "legal_hold_article_enabled",
+    "Client": "legal_hold_client_enabled",
+    "Case": "legal_hold_case_enabled",
+    "Event": "legal_hold_event_enabled",
+    "Activity": "legal_hold_activity_enabled",
+}
+
+
 class Settings(models.Model):
     """Configuration for a facility (1:1 with Facility)."""
 
@@ -69,44 +69,7 @@ class Settings(models.Model):
         null=True,
         blank=True,
         related_name="+",
-        limit_choices_to={"entity_type": DocumentType.EntityType.EVENT},
-        verbose_name=_("Standard-Dokumentationstyp für Kontakte und Ereignisse"),
-    )
-    default_client_document_type = models.ForeignKey(
-        "core.DocumentType",
-        on_delete=models.SET_NULL,
-        null=True,
-        blank=True,
-        related_name="+",
-        limit_choices_to={"entity_type": DocumentType.EntityType.CLIENT},
-        verbose_name=_("Standard-Dokumentationstyp für Personen"),
-    )
-    default_case_document_type = models.ForeignKey(
-        "core.DocumentType",
-        on_delete=models.SET_NULL,
-        null=True,
-        blank=True,
-        related_name="+",
-        limit_choices_to={"entity_type": DocumentType.EntityType.CASE},
-        verbose_name=_("Standard-Dokumentationstyp für Fälle"),
-    )
-    default_episode_document_type = models.ForeignKey(
-        "core.DocumentType",
-        on_delete=models.SET_NULL,
-        null=True,
-        blank=True,
-        related_name="+",
-        limit_choices_to={"entity_type": DocumentType.EntityType.EPISODE},
-        verbose_name=_("Standard-Dokumentationstyp für Episoden"),
-    )
-    default_workitem_document_type = models.ForeignKey(
-        "core.DocumentType",
-        on_delete=models.SET_NULL,
-        null=True,
-        blank=True,
-        related_name="+",
-        limit_choices_to={"entity_type": DocumentType.EntityType.WORKITEM},
-        verbose_name=_("Standard-Dokumentationstyp für Aufgaben"),
+        verbose_name=_("Standard-Dokumentationstyp"),
     )
     # Security N8 (Refs #1445): Untergrenze 1 Tag. 0/negativ erzeugt in
     # core.retention.strategies einen Cutoff >= jetzt und wuerde den
@@ -185,6 +148,12 @@ class Settings(models.Model):
             "Während dieser Frist kann ein Admin den Datensatz wiederherstellen."
         ),
     )
+    legal_hold_article_enabled = models.BooleanField(_("Neue Holds für Knowledgebase-Artikel"), default=False)
+    legal_hold_client_enabled = models.BooleanField(_("Neue Holds für Personen"), default=True)
+    legal_hold_case_enabled = models.BooleanField(_("Neue Holds für Fälle"), default=True)
+    legal_hold_event_enabled = models.BooleanField(_("Neue Holds für Ereignisse"), default=True)
+    legal_hold_activity_enabled = models.BooleanField(_("Neue Holds für Aktivitäten"), default=True)
+
     knowledge_deletion_requires_approval = models.BooleanField(
         default=True,
         verbose_name=_("Artikel-Löschanträge im Vier-Augen-Prinzip"),
@@ -435,25 +404,21 @@ class Settings(models.Model):
         dieselbe Regel auf DB-Ebene.
         """
         super().clean()
-        errors = {}
-        if self.facility_id:
-            for field_name in DEFAULT_DOCUMENT_TYPE_FIELDS.values():
-                try:
-                    document_type = getattr(self, field_name)
-                except DocumentType.DoesNotExist:
-                    continue
-                if document_type is not None and document_type.facility_id != self.facility_id:
-                    errors[field_name] = _("Wählen Sie einen Dokumentationstyp aus dieser Einrichtung.")
         cap_hours = self.session_absolute_hours
         idle_minutes = self.session_timeout_minutes
-        if cap_hours is not None and idle_minutes is not None and cap_hours * 60 <= idle_minutes:
-            errors["session_absolute_hours"] = _(
-                "Die maximale Sitzungsdauer muss größer sein als das "
-                "Session-Timeout (%(idle)s Minuten). Sonst endet jede "
-                "Sitzung, bevor der Inaktivitäts-Timeout greifen kann."
-            ) % {"idle": idle_minutes}
-        if errors:
-            raise ValidationError(errors)
+        if cap_hours is None or idle_minutes is None:
+            return
+        if cap_hours * 60 <= idle_minutes:
+            raise ValidationError(
+                {
+                    "session_absolute_hours": _(
+                        "Die maximale Sitzungsdauer muss größer sein als das "
+                        "Session-Timeout (%(idle)s Minuten). Sonst endet jede "
+                        "Sitzung, bevor der Inaktivitäts-Timeout greifen kann."
+                    )
+                    % {"idle": idle_minutes}
+                }
+            )
 
     def __str__(self):
         return f"Einstellungen: {self.facility.name}"

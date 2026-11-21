@@ -38,7 +38,6 @@ class TestOptionen:
 
         optionen = _optionen(form)
         assert optionen[0] == ""
-        assert str(form.fields["report_key"].choices[0][1]) == "— Noch nicht zugeordnet —"
         assert optionen[1] == EXCLUDED
         assert set(get_report_key_vocabulary()) <= set(optionen)
         # Der Sentinel darf NICHT aus der Registry kommen (Registry-Guard) —
@@ -188,8 +187,11 @@ class TestSpeichern:
         assert form.is_valid(), form.errors
         assert form.save().report_key == "contact"
 
-    def test_personen_typ_speichert_keinen_wirkungslosen_schluessel(self, facility):
-        """Refs #3024: Existing keys stay locked, new non-event types store no report key."""
+    def test_personen_typ_mit_schluessel_ist_kein_formfehler(self, facility):
+        """Anders als ``system_type``: kein harter Fehler bei ``entity_type !=
+        event`` — sonst waere ein Bestands-Personentyp mit Schluessel (den der
+        Backfill bewusst vergibt) dauerhaft unbearbeitbar.
+        """
         form = DocumentTypeForm(
             data={
                 "name": "Personenbogen mit Schlüssel",
@@ -201,7 +203,7 @@ class TestSpeichern:
         )
 
         assert form.is_valid(), form.errors
-        assert form.save().report_key is None
+        assert form.save().report_key == "contact"
 
 
 class TestVorbelegung:

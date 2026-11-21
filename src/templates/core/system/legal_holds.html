@@ -105,7 +105,13 @@
                     {% endif %}
                     {% if not hold.dismissed_at %}
                     <form method="post" action="{% url 'core:system_legal_hold_dismiss' hold.pk %}">
-                        {% csrf_token %}<button type="submit" class="px-4 py-2 rounded-md text-sm font-medium border border-subtle text-ink-soft hover:bg-canvas">{% trans "Aufheben" %}</button>
+                        {% csrf_token %}
+                        {% if hold.review_on %}
+                        <label class="block whitespace-normal" for="hold-reason-{{ hold.pk }}">{% trans "Begründung der Aufhebung" %}</label>
+                        <input id="hold-reason-{{ hold.pk }}" name="reason" maxlength="4000" class="w-full mb-2" required>
+                        <p class="text-xs whitespace-normal mb-2">{% trans "Der Artikel wird archiviert." %}</p>
+                        {% endif %}
+                        <button type="submit" class="px-4 py-2 rounded-md text-sm font-medium border border-subtle text-ink-soft hover:bg-canvas">{% trans "Aufheben" %}</button>
                     </form>
                     {% endif %}
                 </td>

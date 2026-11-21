@@ -33,8 +33,12 @@
         {% endif %}
 
         {% for title, fields in form.grouped_fields %}
-        <fieldset class="card p-5 space-y-4">
+        <fieldset {% if fields.0.name == "legal_hold_article_enabled" %}id="legal-holds"{% endif %} class="card p-5 space-y-4">
             <legend class="px-1 text-[15px] font-semibold text-ink">{{ title }}</legend>
+            {% if fields.0.name == "legal_hold_article_enabled" %}
+            <p class="text-sm text-ink-muted">{% trans "Die Schalter steuern das Setzen neuer Legal Holds. Bestehende Holds bleiben wirksam." %}</p>
+            <a href="{% url 'core:knowledge_hold_list' %}" class="inline-block text-accent hover:underline">{% trans "Legal Holds für Artikel verwalten" %}</a>
+            {% endif %}
             {% for field in fields %}
             {% include "components/_form_field.html" %}
             {% endfor %}

@@ -50,8 +50,7 @@ def _bound(value, kind):
 
 def resolve_field_filters(params, document_type, user, *, prefix="f.", fields=None):
     """Discard unknown and forbidden conditions without an existence signal."""
-    # An empty marker names no other type and counts like an absent one.
-    if document_type is None or params.get(prefix + "doc_type_origin") not in (None, "", str(document_type.pk)):
+    if document_type is None or params.get(prefix + "doc_type_origin", str(document_type.pk)) != str(document_type.pk):
         return {}
     fields = filterable_fields(document_type, user) if fields is None else fields
     result = {}

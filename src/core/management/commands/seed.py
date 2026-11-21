@@ -21,7 +21,6 @@ from core.seed.deletions import seed_deletion_requests, seed_retention_proposals
 from core.seed.doc_types import seed_document_types
 from core.seed.events import seed_events_bulk, seed_events_small
 from core.seed.flush import flush_seed_data
-from core.seed.knowledge import seed_knowledge_articles
 from core.seed.organization import seed_facility, seed_organization
 from core.seed.quick_templates import seed_quick_templates
 from core.seed.scale import FACILITY_NAMES, FACILITY_PACKAGES, SCALE_CONFIG
@@ -173,7 +172,6 @@ class Command(BaseCommand):
                     ensure_time_filters(facility, comfort.time_filters)
             seed_settings(facility)
             users = users_fn(facility, idx)
-            seed_knowledge_articles(facility, users)
 
             if scale == "small":
                 seed_clients_small(facility, users)

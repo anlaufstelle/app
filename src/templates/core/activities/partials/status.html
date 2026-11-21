@@ -1,5 +1,0 @@
-{% load i18n %}
-<p id="activity-search-status" role="status" data-list-status data-loading-text="{% trans 'Liste wird aktualisiert …' %}" class="sr-only"{% if partial %} hx-swap-oob="innerHTML"{% endif %}>
-    {% if invalid_dates %}{% trans "Das Bis-Datum liegt vor dem Von-Datum." %}
-    {% else %}{% blocktrans count count=page.paginator.count %}{{ count }} Aktivität gefunden.{% plural %}{{ count }} Aktivitäten gefunden.{% endblocktrans %}{% endif %}
-</p>

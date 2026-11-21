@@ -40,6 +40,7 @@ from core.services.events.crud import _lock_client_row, _lock_event_row
 from core.services.events.deletion import _lock_person_and_event_then_request
 from core.services.knowledge import archive_article, reactivate_article
 from core.services.knowledge_deletion import lock_article_then_deletion_request, review_article_deletion
+from core.services.knowledge_holds import articles_without_hold
 from core.services.workitem_visibility import readable_person_filter
 
 LIST_ROUTES = {
@@ -107,7 +108,7 @@ def _objects(request, kind, ids):
         objects = cases_with_live_client().for_facility(facility).select_related("client")
     elif kind == "knowledge":
         objects = (
-            KnowledgeArticle.objects.for_facility(facility)
+            articles_without_hold(facility)
             .filter(deleted_at__isnull=True)
             .select_related("draft_revision", "published_revision")
         )

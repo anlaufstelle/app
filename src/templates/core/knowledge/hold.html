@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+{% load i18n %}
+
+{% block title %}{% trans "Legal Hold" %} – Anlaufstelle{% endblock %}
+
+{% block content %}
+<div class="max-w-3xl space-y-4">
+    <a href="{% url 'core:knowledge_hold_list' %}" class="text-accent hover:underline">{% trans "Zu den Artikel-Holds" %}</a>
+    <header>
+        <h1 data-mobile-heading class="text-[22px] font-bold text-ink">{% trans "Legal Hold" %}</h1>
+        <p class="text-sm text-ink-muted [overflow-wrap:anywhere]">{% trans "Artikel-ID" %} {{ article_id }}</p>
+    </header>
+    {% if selected_revision %}
+    <section class="card p-5 space-y-3">
+        <h2 class="text-lg font-semibold">{% trans "Gesicherte Fassung" %} · {{ selected_revision.created_at|date:"DATETIME_FORMAT" }}</h2>
+        <p class="text-sm">{% trans "Dokumentationstyp" %} · {{ hold.article_schema.document_type.name }}</p>
+        <dl class="space-y-3">
+            {% for label, value, unknown in fields %}
+            <div>
+                <dt class="text-sm font-semibold">{{ label }}</dt>
+                <dd class="whitespace-pre-wrap [overflow-wrap:anywhere]">{{ value }}</dd>
+                {% if unknown %}<dd class="text-sm text-ink-muted">{% trans "Bezeichnung beim Sichern nicht verfügbar." %}</dd>{% endif %}
+            </div>
+            {% endfor %}
+        </dl>
+        <a href="{% url 'core:knowledge_hold' article_id %}" class="text-accent hover:underline">{% trans "Zu den gesicherten Fassungen" %}</a>
+    </section>
+    {% elif hold %}
+    <section class="card p-5 space-y-3">
+        <h2 class="text-lg font-semibold">{% trans "Aktiver Legal Hold" %}</h2>
+        <p class="whitespace-pre-wrap [overflow-wrap:anywhere]">{{ hold.reason }}</p>
+        <p class="text-sm">{% trans "Wiedervorlage" %} · {{ hold.review_on|date:"DATE_FORMAT" }}</p>
+        <h3 class="font-semibold">{% trans "Gesicherte Fassungen" %}</h3>
+        <p class="text-sm text-ink-muted">{% trans "Das Öffnen einer Fassung wird protokolliert." %}</p>
+        <ul class="space-y-1">
+            {% for revision in page_obj %}
+            <li><a class="text-accent hover:underline" href="?version={{ revision.pk }}">
+                {{ revision.created_at|date:"DATETIME_FORMAT" }}
+                {% if revision.published_at %}· {% trans "Veröffentlicht" %}{% else %}· {% trans "Entwurf" %}{% endif %}
+            </a></li>
+            {% empty %}
+            <li>{% trans "Keine Fassungen vorhanden." %}</li>
+            {% endfor %}
+        </ul>
+        {% include "components/_pagination.html" with page=page_obj only %}
+    </section>
+    <form method="post" action="{% url 'core:knowledge_hold_dismiss' article_id hold.pk %}" class="card p-5 space-y-3" novalidate>
+        {% csrf_token %}
+        <h2 class="text-lg font-semibold">{% trans "Legal Hold aufheben" %}</h2>
+        <p class="text-sm">{% trans "Prüfen Sie den Sicherungsgrund und offene Datenschutzanträge. Der Artikel wird archiviert." %}</p>
+        {% include "core/_form_errors.html" with form=dismiss_form %}
+        {% include "components/_form_field.html" with field=dismiss_form.reason %}
+        <button type="submit" class="btn-secondary min-h-[44px] px-3.5">{% trans "Legal Hold aufheben" %}</button>
+    </form>
+    {% else %}
+    <form method="post" class="card p-5 space-y-3" novalidate>
+        {% csrf_token %}
+        <h2 class="text-lg font-semibold">{% trans "Legal Hold setzen" %}</h2>
+        <p class="text-sm">{% trans "Der Artikel und seine Fassungen werden gesperrt und aus der Knowledgebase ausgeblendet." %}</p>
+        {% include "core/_form_errors.html" %}
+        {% for field in form %}{% include "components/_form_field.html" %}{% endfor %}
+        <button type="submit" class="btn-primary min-h-[44px] px-3.5">{% trans "Legal Hold setzen" %}</button>
+    </form>
+    {% endif %}
+</div>
+{% endblock %}

@@ -20,7 +20,6 @@ from core.forms.knowledge import KnowledgeArticleForm
 from core.models import KnowledgeArticle, KnowledgeArticleRevision
 from core.services.dynamic_data import format_dynamic_display_value, validate_data_json
 from core.services.dynamic_protection import lock_dynamic_protection
-from core.services.events.feed import get_time_range
 from core.services.field_filters import (
     apply_field_filters,
     field_filter_chips,
@@ -28,6 +27,7 @@ from core.services.field_filters import (
     resolve_field_filters,
     without_chip,
 )
+from core.services.knowledge_holds import articles_without_hold, assert_article_unheld
 from core.services.knowledge_schema import (
     FIELD_TYPES,
     KNOWLEDGE_BODY,
@@ -39,7 +39,6 @@ from core.services.knowledge_schema import (
     knowledge_field_templates,
     knowledge_types,
 )
-from core.services.list_periods import PERIOD_KEYS, period_date, period_text, period_url_params, resolve_list_period
 
 
 class KnowledgeConflictError(ValidationError):
@@ -57,7 +56,7 @@ EDITORIAL_STATUSES = {
 def published_articles(facility, *, query=""):
     title = KeyTextTransform(KNOWLEDGE_TITLE, "published_revision__data_json")
     articles = (
-        KnowledgeArticle.objects.for_facility(facility)
+        articles_without_hold(facility)
         .filter(deleted_at__isnull=True, archived_at__isnull=True, published_revision__published_at__isnull=False)
         .select_related("published_revision")
         .order_by(title, "pk")
@@ -88,9 +87,9 @@ def editorial_fields(document_type, user):
     ]
 
 
-def editorial_filter_state(facility, params, user, *, today=None):
+def editorial_filter_state(facility, params, user):
     categories = category_choices(facility)
-    filters = resolve_list_period(params, today=today)
+    filters = {}
     if query := params.get("q", "")[:150].strip():
         filters["q"] = query
     if (status := params.get("status")) in EDITORIAL_STATUSES:
@@ -129,10 +128,6 @@ def annotate_editorial_values(articles):
 
 def filtered_editorial_articles(articles, filters, document_type, user):
     articles = annotate_editorial_values(articles)
-    if start := period_date(filters.get("date_from")):
-        articles = articles.filter(editorial_updated_at__gte=get_time_range(start)[0])
-    if end := period_date(filters.get("date_to")):
-        articles = articles.filter(editorial_updated_at__lte=get_time_range(end)[1])
     if query := filters.get("q"):
         articles = articles.filter(editorial_title__icontains=query)
     if status := filters.get("status"):
@@ -149,7 +144,7 @@ def editorial_filter_chips(filters, categories, document_type=None, fields=()):
     chips = []
 
     def add(key, label, remaining):
-        query = urlencode(period_url_params(remaining), doseq=True)
+        query = urlencode(remaining, doseq=True)
         chips.append({"key": key, "label": label, "remove_url": f"{url}?{query}" if query else url})
 
     for key, label, value in (
@@ -159,8 +154,6 @@ def editorial_filter_chips(filters, categories, document_type=None, fields=()):
     ):
         if value:
             add(key, f"{label}: {value}", without_chip(filters, [key]))
-    if filters.keys() & PERIOD_KEYS:
-        add("period", _("Zeitraum: %(period)s") % {"period": period_text(filters)}, without_chip(filters, PERIOD_KEYS))
     if document_type:
         remaining = {key: value for key, value in filters.items() if key != "doc_type" and not key.startswith("f.")}
         add("doc_type", document_type.name, remaining)
@@ -170,12 +163,6 @@ def editorial_filter_chips(filters, categories, document_type=None, fields=()):
 
 
 def has_article_value(value):
-    """Input worth keeping: blank text, an empty choice and an unticked checkbox are none, ``0`` is.
-
-    Boolean article fields are checkboxes, so ``False`` only says "not ticked".
-    """
-    if value is False:
-        return False
     return bool(value.strip()) if isinstance(value, str) else value not in (None, [], {})
 
 
@@ -253,6 +240,7 @@ def _locked_article(facility_id, article_id, expected_revision):
     )
     if article is None or article.latest_revision_id != expected_revision:
         raise KnowledgeConflictError(_("Der Artikel wurde inzwischen geändert. Öffnen Sie den aktuellen Stand erneut."))
+    assert_article_unheld(article)
     return article
 
 
@@ -324,5 +312,6 @@ def reactivate_article(article, user, *, expected_archived_at):
     )
     if article is None or article.archived_at is None:
         raise KnowledgeConflictError(_("Der Artikel wurde inzwischen geändert. Öffnen Sie den aktuellen Stand erneut."))
+    assert_article_unheld(article)
     article.archived_at = None
     article.save(update_fields=["archived_at"])

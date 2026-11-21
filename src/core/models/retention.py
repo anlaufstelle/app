@@ -150,6 +150,8 @@ class LegalHold(models.Model):
         blank=True,
         verbose_name=_("Ablaufdatum"),
     )
+    review_on = models.DateField(null=True, blank=True, verbose_name=_("Wiedervorlage"))
+    article_schema = models.JSONField(null=True, blank=True, editable=False)
     created_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         # Refs #1347 (DAT-04): PROTECT statt CASCADE — ein Legal Hold ist ein

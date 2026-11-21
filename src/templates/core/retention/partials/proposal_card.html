@@ -61,13 +61,15 @@
                 {% trans "Erste Freigabe erteilen" %}
             {% endif %}
         </button>
+        {% if request.current_facility.settings.legal_hold_event_enabled %}
         <button @click="toggleHoldForm"
                 class="inline-flex items-center px-3 py-1.5 text-xs font-medium rounded-md bg-blue-600 text-white hover:bg-blue-700">
             {% trans "Hold setzen" %}
         </button>
+        {% endif %}
     </div>
 
-    {# Hold form (hidden by default) #}
+    {% if request.current_facility.settings.legal_hold_event_enabled %}
     <div x-show="showHoldForm" x-cloak x-transition class="mt-3 p-3 bg-canvas rounded-md border border-subtle">
         <form hx-post="{% url 'core:retention_hold' pk=proposal.pk %}"
               hx-target="#proposal-{{ proposal.pk }}"
@@ -96,6 +98,7 @@
         </form>
     </div>
 
+    {% endif %}
     {% elif proposal.status == 'held' %}
     {% if proposal.active_hold %}
     <div class="bg-blue-50 border border-blue-200 rounded-[10px] p-3 mb-2">

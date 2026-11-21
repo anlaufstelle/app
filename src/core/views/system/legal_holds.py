@@ -88,7 +88,7 @@ class SystemLegalHoldDismissView(SystemAuditMixin, RequireSudoModeMixin, View):
     def post(self, request, pk):
         hold = get_object_or_404(LegalHold.objects.select_related("facility"), pk=pk)
         try:
-            dismiss_legal_hold(hold, request.user)
+            dismiss_legal_hold(hold, request.user, reason=request.POST.get("reason", ""))
         except ValidationError as exc:
             return HttpResponse(exc.messages[0], status=409)
         messages.success(request, _("Legal Hold wurde aufgehoben."))

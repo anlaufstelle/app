@@ -16,6 +16,9 @@
             {% if article.published_revision %}
             <a href="{% url 'core:knowledge_detail' article.pk %}" class="btn-secondary inline-flex min-h-[44px] items-center px-3.5">{% trans "Veröffentlichte Fassung" %}</a>
             {% endif %}
+            {% if user.is_facility_admin and article and request.current_facility.settings.legal_hold_article_enabled %}
+            <a href="{% url 'core:knowledge_hold' article.pk %}" class="btn-secondary inline-flex min-h-[44px] items-center px-3.5">{% trans "Legal Hold setzen" %}</a>
+            {% endif %}
             <a href="{% url 'core:knowledge_history' article.pk %}" class="btn-secondary inline-flex min-h-[44px] items-center px-3.5">{% trans "Versionshistorie" %}</a>
         </div>
         {% endif %}
@@ -30,7 +33,6 @@
         {% endif %}
     </div>
     {% endif %}
-    {% if not article %}{% include "components/_quick_template_choices.html" %}{% endif %}
     {% include "core/knowledge/_editor.html" %}
     {% if article and not current %}
     <div class="mt-3 flex flex-wrap gap-x-4">

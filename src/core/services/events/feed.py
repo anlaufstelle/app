@@ -168,13 +168,7 @@ def get_time_range(target_date, time_filter=None):
 
 def events_for_feed_read(facility, user):
     """Share the event/person read boundary between feed cards and watch projections."""
-    return event_targets_for_activity(facility, user).filter(is_deleted=False)
-
-
-def event_targets_for_activity(facility, user):
-    """Activity history keeps readable event targets after they enter the trash."""
-    targets = Event.objects.for_facility(facility).filter(readable_person_filter())
-    return targets.visible_to(user) if user is not None else targets
+    return Event.objects.visible_to(user).filter(readable_person_filter(), facility=facility, is_deleted=False)
 
 
 def activities_for_feed_read(facility, user):
@@ -182,7 +176,11 @@ def activities_for_feed_read(facility, user):
     from core.services.case.cases import cases_with_live_client
 
     activities = Activity.objects.for_facility(facility)
-    visible_event_ids = event_targets_for_activity(facility, user).values_list("pk", flat=True)
+    # Keep role-neutral service calls while always enforcing the person read boundary.
+    event_targets = Event.objects.for_facility(facility).filter(readable_person_filter())
+    if user is not None:
+        event_targets = event_targets.visible_to(user)
+    visible_event_ids = event_targets.values_list("pk", flat=True)
     visible_person_ids = (
         Client.objects.for_facility(facility).filter(is_deleted=False, is_active=True).values_list("pk", flat=True)
     )

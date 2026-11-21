@@ -102,25 +102,13 @@ class TestMoreMenuPerRole:
     def test_assistant(self, client, assistant_user):
         """Assistants see contacts before files in the complete mobile menu."""
         entries = _more_entries(_render(client, assistant_user))
-        assert entries == [
-            "/start/",
-            "/events/",
-            "/activities/",
-            "/attachments/",
-            "/knowledge/",
-            ZEITSTROM_HILFE,
-            PROFIL,
-            SPRACHE,
-            ABMELDEN,
-        ]
+        assert entries == ["/events/", "/attachments/", "/knowledge/", ZEITSTROM_HILFE, PROFIL, SPRACHE, ABMELDEN]
 
     def test_staff(self, client, staff_user):
         """Staff see contacts before cases; privacy needs an own pending request."""
         entries = _more_entries(_render(client, staff_user))
         assert entries == [
-            "/start/",
             "/events/",
-            "/activities/",
             "/cases/",
             "/attachments/",
             "/knowledge/",
@@ -142,9 +130,7 @@ class TestMoreMenuPerRole:
         )
         entries = _more_entries(_render(client, staff_user))
         assert entries == [
-            "/start/",
             "/events/",
-            "/activities/",
             "/cases/",
             "/attachments/",
             "/knowledge/",
@@ -161,7 +147,6 @@ class TestMoreMenuPerRole:
         assert entries == [
             "/start/",
             "/events/",
-            "/activities/",
             "/cases/",
             "/attachments/",
             "/knowledge/",
@@ -174,15 +159,13 @@ class TestMoreMenuPerRole:
         ]
 
     def test_facility_admin(self, client, admin_user):
-        """Facility admins see their start page, contacts and both hubs.
+        """Facility admins see contacts and both hubs without a dashboard entry.
 
         Django administration remains a link on the administration overview.
         """
         entries = _more_entries(_render(client, admin_user))
         assert entries == [
-            "/start/",
             "/events/",
-            "/activities/",
             "/cases/",
             "/attachments/",
             "/knowledge/",
@@ -217,10 +200,9 @@ class TestMoreMenuMarkers:
         assert 'data-testid="mobile-nav-datenschutz"' in menu
         assert 'data-testid="mobile-nav-verwaltung"' in menu
 
-    def test_assistant_has_startseite(self, client, assistant_user):
-        menu = _more_menu(_render(client, assistant_user))
-        assert 'data-testid="mobile-nav-start"' in menu
-        assert 'data-testid="mobile-nav-dashboard"' not in menu
+    def test_assistant_has_no_arbeitszentrale(self, client, assistant_user):
+        """Gate-Identität: dasselbe ``sees_arbeitszentrale`` wie in der Sidebar."""
+        assert 'data-testid="mobile-nav-dashboard"' not in _more_menu(_render(client, assistant_user))
 
 
 @pytest.mark.django_db

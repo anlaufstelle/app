@@ -1,5 +1,2 @@
-{% load i18n l10n %}{% comment %}Refs #2997, #2946: a record ID. A UUID shows its first eight characters; the full
-value stays in ``title`` and ``data-record-id``. With ``url`` the ID is the row's only link: it
-keeps a 44 x 44 px target even for a short number, and its accessible name starts with the
-visible ID followed by the readable entry (``label``), so screen readers hear the entry instead
-of 36 characters. Without ``url`` screen readers hear "ID beginnt mit ...".{% endcomment %}{% with full=pk|unlocalize short=pk|unlocalize|slice:":8" %}{% if url %}<a href="{{ url }}" class="inline-flex min-h-11 min-w-11 items-center whitespace-nowrap font-mono text-xs font-semibold text-accent hover:underline focus-visible:outline" title="{{ full }}" translate="no" data-record-id="{{ full }}"{% if label %} aria-label="{{ short }} · {{ label }}"{% endif %}{% if testid %} data-testid="{{ testid }}"{% endif %}>{% else %}<span class="font-mono text-xs text-ink-muted whitespace-nowrap" title="{{ full }}" translate="no" data-record-id="{{ full }}">{% endif %}{% if full|length > 8 %}<span aria-hidden="true">{{ short }}…</span>{% if not url or not label %}<span class="sr-only">{% blocktrans %}ID beginnt mit {{ short }}{% endblocktrans %}</span>{% endif %}{% else %}{{ full }}{% endif %}{% if url %}</a>{% else %}</span>{% endif %}{% endwith %}
+{% load l10n %}
+<span class="font-mono text-xs text-ink-muted [overflow-wrap:anywhere]">{{ pk|unlocalize }}</span>

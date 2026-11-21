@@ -13,7 +13,7 @@ from django.views import View
 from core.constants import RATELIMIT_MUTATION
 from core.forms.legal_holds import LegalHoldForm
 from core.models import Client, LegalHold
-from core.retention.legal_holds import create_hold_for_target, dismiss_legal_hold
+from core.retention.legal_holds import create_hold_for_target, dismiss_legal_hold, legal_hold_enabled
 from core.services.case import cases_with_live_client
 from core.services.compliance import get_visible_event_or_404
 from core.services.scoping import get_scoped_object
@@ -43,6 +43,7 @@ class RecordLegalHoldView(LeadOrAdminRequiredMixin, View):
         )
         return {
             "form": form,
+            "can_create_hold": legal_hold_enabled(request.current_facility, self.target_type),
             "target": target,
             "holds": holds,
             "back_url": reverse(f"core:{prefix}_detail", args=[target.pk]),

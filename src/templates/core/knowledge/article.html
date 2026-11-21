@@ -14,12 +14,18 @@
         </div>
         {% if article.archived_at %}
         <div class="flex flex-wrap gap-2">
+            {% if user.is_facility_admin and article and request.current_facility.settings.legal_hold_article_enabled %}
+            <a href="{% url 'core:knowledge_hold' article.pk %}" class="btn-secondary inline-flex min-h-[44px] items-center px-3.5">{% trans "Legal Hold setzen" %}</a>
+            {% endif %}
             <a href="{% url 'core:knowledge_history' article.pk %}" class="btn-secondary inline-flex min-h-[44px] items-center px-3.5">{% trans "Versionshistorie" %}</a>
             <a href="{% url 'core:knowledge_reactivate' article.pk %}" class="btn-secondary inline-flex min-h-[44px] items-center px-3.5">{% trans "Reaktivieren" %}</a>
             <a href="{% url 'core:knowledge_delete' article.pk %}" class="btn-secondary inline-flex min-h-[44px] items-center px-3.5">{% trans "Artikel löschen" %}</a>
         </div>
         {% elif user.is_lead_or_admin %}
         <div class="flex flex-wrap gap-2">
+            {% if user.is_facility_admin and article and request.current_facility.settings.legal_hold_article_enabled %}
+            <a href="{% url 'core:knowledge_hold' article.pk %}" class="btn-secondary inline-flex min-h-[44px] items-center px-3.5">{% trans "Legal Hold setzen" %}</a>
+            {% endif %}
             <a href="{% url 'core:knowledge_edit' article.pk %}" class="btn-secondary inline-flex min-h-[44px] items-center px-3.5">{% trans "Bearbeiten" %}</a>
             <a href="{% url 'core:knowledge_delete' article.pk %}" class="btn-secondary inline-flex min-h-[44px] items-center px-3.5">{% trans "Artikel löschen" %}</a>
         </div>

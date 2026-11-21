@@ -4,11 +4,15 @@
 {% block content %}
 {% back_link %}
 <h1 class="text-xl font-bold mb-4">{% trans "Legal Hold" %}: {{ target }}</h1>
-<form method="post" class="card p-4 my-4 space-y-4">
+{% if can_create_hold %}
+<form method="post" class="card p-4 my-4 space-y-4" novalidate>
     {% csrf_token %}
     {{ form.as_p }}
     <button type="submit" class="px-4 py-2 rounded-md text-sm font-semibold bg-accent text-white">{% trans "Legal Hold setzen" %}</button>
 </form>
+{% else %}
+<p class="text-sm mb-4">{% trans "Neue Legal Holds für diesen Zieltyp sind deaktiviert." %}</p>
+{% endif %}
 {% for hold in holds %}
 <div class="card p-4 mb-3">
     <p>{{ hold.reason }}</p>

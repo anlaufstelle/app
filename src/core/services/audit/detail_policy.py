@@ -120,6 +120,7 @@ AUDIT_DETAIL_KEYS: dict[str, str] = {
     "event_pk": "Ereignis-UUID eines Offline-Sync-Vorgangs",
     "credential_pk": "Passkey-Datensatz-UUID",
     "hold_id": "Legal-Hold-UUID",
+    "revision_id": "UUID der gesicherten Artikelfassung",
     "case_id": "Fall-UUID — traegt den Falltitel bewusst nicht mit",
     # Refs #1959: Wird ein Ereignis von einem Fall auf einen anderen umgehaengt,
     # entsteht nur eine ``CASE_EVENT_ASSIGNED``-Zeile — der Abgang aus dem alten
@@ -251,7 +252,7 @@ AUDIT_DETAIL_KEYS: dict[str, str] = {
     "kind": "Art eines Breach-Detection-Treffers — feste Slugs",
     # Refs #2415: DB_ROLES_VERIFIED marker of ``check_db_roles``. Both values
     # come from fixed vocabularies in ``core.services.compliance.db_roles``
-    # (DB_ROLES_RESULT_* / DB_ROLES_PROBLEM_CODES); role names, passwords and
+    # (DB_ROLES_RESULTS / DB_ROLES_PROBLEM_CODES); role names, passwords and
     # DSNs are deliberately never written.
     "result": "Outcome of the DB role check (ok/problems/incomplete) — fixed slugs",
     "problems": "Finding codes of the DB role check — fixed slugs, never role names or credentials",

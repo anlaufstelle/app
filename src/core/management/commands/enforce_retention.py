@@ -13,7 +13,7 @@ from django.core.management.base import BaseCommand, CommandError
 from django.utils import timezone
 
 from core.models import AuditLog, Facility, Settings
-from core.retention.audit_pruning import AuditPruneIntegrityError, prune_system_auditlog
+from core.retention.audit_pruning import prune_system_auditlog
 from core.retention.enforcement import enforce_handover_notes, enforce_personal_notes
 from core.retention.eventhistory import enforce_eventhistory_retention
 from core.retention.requests import prune_deletion_requests
@@ -156,14 +156,7 @@ class Command(BaseCommand):
                 totals.failed_facilities += 1
 
         if not facility_name:
-            system_prune = prune_system_auditlog(now, dry_run)
-            totals.auditlog_pruned += system_prune["count"]
-            if "integrity_break" in system_prune:
-                # Refs #3029: counted with the failed facilities, so the run cannot end as a success.
-                self.stderr.write(
-                    self.style.ERROR("System audit chain not pruned (integrity break); see application logs.")
-                )
-                totals.failed_facilities += 1
+            totals.auditlog_pruned += prune_system_auditlog(now, dry_run)["count"]
         self._report_enforce_summary(totals, facilities, dry_run, full_run=not facility_name)
 
     def _warn_missing_settings(self, facility):
@@ -267,8 +260,7 @@ class Command(BaseCommand):
         totals.history_redacted += history["redacted"]
         totals.history_deleted += history["deleted"]
         totals.history_deferred += history["deferred"] + history["skipped"]
-        audit_prune = prune_auditlog(facility, settings_obj, now, dry_run)
-        totals.auditlog_pruned += audit_prune["count"]
+        totals.auditlog_pruned += prune_auditlog(facility, settings_obj, now, dry_run)["count"]
         totals.requests_pruned += prune_deletion_requests(facility, settings_obj, now, dry_run)["count"]
         # Refs #1760: Widerrufe aelter als OFFLINE_REVOCATION_RETENTION_SECONDS
         # (2x Bundle-TTL) haben ihren Zweck erfuellt — kein Geraet im TTL-Fenster
@@ -295,9 +287,6 @@ class Command(BaseCommand):
             if stale_imports:
                 self.stdout.write(f"Cleaned up {stale_imports} stale import job(s) for '{facility.name}'.")
 
-        if "integrity_break" in audit_prune:
-            # Refs #3029: raised only after every other step ran; the caller counts the facility as failed.
-            raise AuditPruneIntegrityError(audit_prune["integrity_break"], "audit prune aborted")
         totals.processed_facilities += 1
 
     @staticmethod

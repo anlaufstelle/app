@@ -25,7 +25,6 @@ from core.services.client.locking import lock_clients
 from core.services.client.restriction import assert_processing_allowed
 from core.services.client.targets import client_activity_targets_q, client_legal_hold_targets_q
 from core.services.dashboard import log_activity
-from core.services.deletion import assert_four_eyes_reviewer
 from core.services.dynamic_data import clean_dynamic_data, resolve_entity_document_type
 from core.services.dynamic_protection import lock_dynamic_protection
 from core.services.events.history_diff import build_anonymization_marker
@@ -975,7 +974,6 @@ def update_client(client, user, *, old_stage=None, expected_updated_at=None, **f
             entity_type=DocumentType.EntityType.CLIENT,
             entity_type_error=_CLIENT_DOCUMENT_TYPE_ERROR,
             old_data=locked.data_json,
-            keep_unassigned=effective_type == locked.document_type,
         )
         from core.services.client.rectification import _merge_rectification_data
 
@@ -1272,10 +1270,17 @@ def approve_client_deletion(deletion_request, reviewer):
     (:func:`_lock_client_then_deletion_request`), the same order the
     anonymisation takes.
     """
-    # Einrichtungsgrenze schon VOR der Antragssperre: eine fremde pruefende
-    # Person haelt den Antrag nicht fest. Unter der Sperre wird sie unten an
-    # der frischen Zeile erneut geprueft.
-    assert_four_eyes_reviewer(deletion_request, reviewer)
+    if deletion_request.requested_by_id == reviewer.pk:
+        raise ValidationError("Reviewer darf nicht der Antragsteller sein (Vier-Augen-Prinzip).")
+    # Refs #1053: Genehmiger-Pool wird über das Recht kuratiert (SSoT hier,
+    # nicht nur in der View).
+    if not reviewer.can_confirm_deletion:
+        raise ValidationError("Reviewer benötigt das Recht 'Löschbestätigung' (Vier-Augen-Prinzip).")
+    # Einrichtungsgrenze schon VOR der Antragssperre (fail-closed ohne
+    # Einrichtung): eine fremde pruefende Person haelt den Antrag nicht fest.
+    # Unter der Sperre wird sie unten an der frischen Zeile erneut geprueft.
+    if reviewer.facility_id is None or reviewer.facility_id != deletion_request.facility_id:
+        raise ValidationError("Antrag gehört zu einer anderen Einrichtung.")
 
     # Refs #1376: the person row first, then the request (see the helper). The
     # facility-scoped lookups keep the RLS scoping; both locks hold until this
@@ -1286,7 +1291,7 @@ def approve_client_deletion(deletion_request, reviewer):
     # Geprueft gegen die FRISCH GESPERRTE Zeile und vor jedem Schreibzugriff;
     # die Guards davor (Vier-Augen, Recht) behalten Reihenfolge und Wortlaut.
     if reviewer.facility_id != deletion_request.facility_id:
-        raise ValidationError(_("Antrag gehört zu einer anderen Einrichtung."))
+        raise ValidationError("Antrag gehört zu einer anderen Einrichtung.")
     # Refs #1876: Ein Merge-Antrag (gesetztes ``merge_into``) darf nicht als
     # blosser Loeschantrag genehmigt werden — die Quelle landete im
     # Papierkorb, ohne dass irgendetwas zum Ziel wandert. Genehmigung nur
@@ -1298,7 +1303,7 @@ def approve_client_deletion(deletion_request, reviewer):
             _("Dies ist ein Zusammenführungs-Antrag — er wird über den Zusammenführungs-Weg entschieden.")
         )
     if deletion_request.status != DeletionRequest.Status.PENDING:
-        raise ValidationError(_("Löschantrag wurde bereits bearbeitet (nicht mehr ausstehend)."))
+        raise ValidationError("Löschantrag wurde bereits bearbeitet (nicht mehr ausstehend).")
 
     # Refs #2017: Der Zielzustand wird unter dem Lock NEU gelesen. Zwischen
     # Antrag und Genehmigung koennen Minuten bis Tage liegen — genug Zeit fuer
@@ -1347,14 +1352,19 @@ def reject_client_deletion(deletion_request, reviewer):
     :func:`approve_client_deletion` und in den Pendants
     ``reject_case_deletion``/``reject_client_merge``. Ohne ihn ueberschreibt
     ein zeitgleicher Reject einen bereits genehmigten Antrag auf REJECTED,
-    waehrend die Person im Papierkorb liegen bleibt.
-
-    Schreibt wie jene Pendants eine ``DELETION_REJECTED``-Zeile
-    (Rechenschaft ueber abgelehnte Loeschversuche, Art. 5 Abs. 2 DSGVO).
+    waehrend die Person im Papierkorb liegen bleibt. Anders als in jenen
+    beiden Pfaden entsteht dabei nicht einmal eine ``DELETION_REJECTED``-Zeile
+    (dieser Weg auditiert den Reject nicht) — der Widerspruch waere also eine
+    voellig spurlose Statuskorruption.
     """
-    # Einrichtungsgrenze schon VOR der Antragssperre; unter der Sperre wird
-    # sie unten erneut geprueft.
-    assert_four_eyes_reviewer(deletion_request, reviewer)
+    if deletion_request.requested_by_id == reviewer.pk:
+        raise ValidationError("Reviewer darf nicht der Antragsteller sein (Vier-Augen-Prinzip).")
+    if not reviewer.can_confirm_deletion:
+        raise ValidationError("Reviewer benötigt das Recht 'Löschbestätigung' (Vier-Augen-Prinzip).")
+    # Einrichtungsgrenze schon VOR der Antragssperre (fail-closed ohne
+    # Einrichtung); unter der Sperre wird sie unten erneut geprueft.
+    if reviewer.facility_id is None or reviewer.facility_id != deletion_request.facility_id:
+        raise ValidationError("Antrag gehört zu einer anderen Einrichtung.")
     # Refs #2012: facility-scoped Lookup wahrt die RLS-Scopung, der Lock haelt
     # die Zeile bis zum Commit dieser Transaktion.
     deletion_request = DeletionRequest.objects.select_for_update().get(
@@ -1368,7 +1378,7 @@ def reject_client_deletion(deletion_request, reviewer):
     # Source of Truth. Geprueft wird gegen die FRISCH GESPERRTE Zeile, nicht
     # gegen die mitgegebene Annahme, und vor jedem Schreibzugriff.
     if reviewer.facility_id != deletion_request.facility_id:
-        raise ValidationError(_("Antrag gehört zu einer anderen Einrichtung."))
+        raise ValidationError("Antrag gehört zu einer anderen Einrichtung.")
     # Refs #1876: Merge-Antraege werden ueber ``reject_client_merge``
     # abgelehnt — jener Weg schreibt die ``DELETION_REJECTED``-Zeile mit
     # Merge-Kontext; hier fiele sie still unter den Tisch.
@@ -1384,14 +1394,6 @@ def reject_client_deletion(deletion_request, reviewer):
     deletion_request.reviewed_by = reviewer
     deletion_request.reviewed_at = timezone.now()
     deletion_request.save()
-    audit_event(
-        action=AuditLog.Action.DELETION_REJECTED,
-        user=reviewer,
-        facility=deletion_request.facility,
-        target_type="DeletionRequest",
-        target_id=str(deletion_request.pk),
-        detail={"target_client": str(deletion_request.target_id)},
-    )
 
 
 @transaction.atomic

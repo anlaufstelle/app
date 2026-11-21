@@ -34,7 +34,6 @@ from core.models import (
     Milestone,
     Organization,
     OutcomeGoal,
-    QuickTemplate,
     RetentionProposal,
     Settings,
     User,
@@ -807,20 +806,6 @@ def foreign_doc_type(second_facility):
 
 
 @pytest.fixture
-def authz_quick_template(doc_type_contact):
-    return QuickTemplate.objects.create(
-        facility=doc_type_contact.facility, document_type=doc_type_contact, name="Kontaktvorlage"
-    )
-
-
-@pytest.fixture
-def foreign_quick_template(foreign_doc_type):
-    return QuickTemplate.objects.create(
-        facility=foreign_doc_type.facility, document_type=foreign_doc_type, name="Fremde Kontaktvorlage"
-    )
-
-
-@pytest.fixture
 def foreign_doc_type_client(second_facility):
     """Personen-Dokumentationstyp auf ``second_facility`` (M2 P4b, Refs #1058).
 
@@ -1272,6 +1257,24 @@ def _published_knowledge_article(owner):
 @pytest.fixture
 def authz_knowledge_article(lead_user):
     return _published_knowledge_article(lead_user)
+
+
+@pytest.fixture
+def authz_held_knowledge_article(authz_knowledge_article, admin_user):
+    from django.utils import timezone
+
+    from core.retention.legal_holds import create_hold_for_target
+
+    article = authz_knowledge_article
+    Settings.objects.update_or_create(facility=article.facility, defaults={"legal_hold_article_enabled": True})
+    return create_hold_for_target(
+        article.facility,
+        target_type="KnowledgeArticle",
+        target_id=article.pk,
+        user=admin_user,
+        reason="Vorgang",
+        review_on=timezone.localdate(),
+    )
 
 
 @pytest.fixture

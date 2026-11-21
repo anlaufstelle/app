@@ -242,7 +242,6 @@ def clean_dynamic_data(
     facility_error: Exception | None = None,
     old_data: Mapping[str, Any] | None = None,
     prevent_data_loss: bool = False,
-    keep_unassigned: bool = False,
 ) -> dict[str, Any]:
     """Guard the type, whitelist its payload and optionally reject implicit loss."""
     document_type = check_document_type(
@@ -256,7 +255,7 @@ def clean_dynamic_data(
         if data_json:
             raise ValidationError(_("Ohne Dokumentationstyp können keine dynamischen Daten gespeichert werden."))
         return {}
-    cleaned = validate_data_json(document_type, data_json, old_data=old_data, keep_unassigned=keep_unassigned)
+    cleaned = validate_data_json(document_type, data_json, old_data=old_data)
     if prevent_data_loss:
         from core.services.file_vault import safe_decrypt
 
@@ -295,7 +294,6 @@ def validate_data_json(
     data_json: Mapping[str, Any] | None,
     *,
     old_data: Mapping[str, Any] | None = None,
-    keep_unassigned: bool = False,
 ) -> dict[str, Any]:
     """Only accept fields defined in the DocumentType's field templates.
 
@@ -308,11 +306,6 @@ def validate_data_json(
     M2 (Refs #1058): vormals ``_validate_data_json`` in
     ``services/events/fields.py``; der private Alt-Name bleibt dort als Alias
     bestehen.
-
-    ``keep_unassigned`` (Refs #3029): on an update of an unchanged type, values
-    in ``old_data`` whose field assignment was removed are carried over as
-    stored. Submitted input for such a slug is still ignored. Callers leave it
-    off for a type change, which discards the old type's values (ADR-039 §7).
     """
     # M24/AP2 (Refs #1738): ``is_file_marker`` ist jetzt modul-lokal (SSOT hier).
     # Nur ``_serialize_json_value`` bleibt event-seitig und wird funktionslokal
@@ -322,9 +315,8 @@ def validate_data_json(
 
     if old_data is not None:
         data_json = preserve_inactive_values(document_type, data_json, old_data)
-    if not data_json and not (keep_unassigned and old_data):
+    if not data_json:
         return {}
-    data_json = data_json or {}
     field_templates = build_field_template_lookup(document_type)
     allowed_slugs = set(field_templates)
     # Refs #819: Choice-Konstante statt Magic-String.
@@ -362,8 +354,6 @@ def validate_data_json(
                     except ValidationError as error:
                         raise ValidationError({k: error.messages}) from error
             cleaned[k] = serialized
-    if keep_unassigned:
-        cleaned.update({k: v for k, v in (old_data or {}).items() if k not in allowed_slugs})
     return cleaned
 
 
