@@ -1046,7 +1046,7 @@ BACKLINK_NON_PAGE: dict[str, str] = {
     "config_fieldgroup_update": "wie config_fieldgroup_create.",
 }
 
-# Pages the contextual back link may return to (Refs #2991). Only lists,
+# Pages the contextual back link may return to (Refs PR #3016). Only lists,
 # detail pages and other reading pages qualify: returning to them shows the
 # current state. Work steps do not, even when they only answer GET: the dry
 # run of the import wizard (``import_preview``) is gone after commit or abort,

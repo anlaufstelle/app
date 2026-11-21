@@ -90,7 +90,7 @@ NAV_ROUTE_PREFIXES = (
 # #94 adds eight knowledge routes and #2935 the personal note route: 196 -> 205.
 # #2996 adds the activity list: 205 -> 206.
 # #2843 adds quick-template list, create, edit and episode selection: 206 -> 210.
-# #2991 adds redirects for the eight legacy knowledge routes: 210 -> 218.
+# #94 adds redirects for the eight legacy knowledge routes: 210 -> 218.
 # The dashboard layout adds one route: 218 -> 219.
 # #2843 adds deleting a quick template: 219 -> 220.
 _EXPECTED_TOTAL_PATTERNS = 220
