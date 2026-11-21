@@ -195,9 +195,11 @@ def _selection_context(state, *, today):
     activity_list_url = ""
     if in_feed and state.feed_type == "activities":
         day = state.target_date.isoformat()
-        activity_list_url = reverse(
-            "core:activity_list", query={"date_from": day, "date_to": day, "time_filter": state.time_filter_id}
-        )
+        query = {"date_from": day, "date_to": day}
+        # "Whole day" is the list's default; only a chosen shift travels along.
+        if state.time_filter is not None:
+            query["time_filter"] = str(state.time_filter.pk)
+        activity_list_url = reverse("core:activity_list", query=query)
     return {
         "activity_list_url": activity_list_url,
         "prev_url": _selection_url(state, prev_day),

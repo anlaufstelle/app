@@ -271,3 +271,16 @@ def test_object_type_filter_and_row_details_name_each_type_alike(client, staff_u
     assert object_types == row_labels
     assert f'<option value="event" selected>{object_types["event"]}</option>' in html
     assert re.search(r"Objekttyp:</span>\s*" + re.escape(object_types["event"]) + r"\s*<", html)
+
+
+@pytest.mark.parametrize("shift", [None, "all"], ids=["no-shift", "whole-day"])
+def test_zeitstrom_link_without_a_shift_carries_only_the_day(client, staff_user, shift):
+    from urllib.parse import parse_qs, urlsplit
+
+    day = timezone.localdate().isoformat()
+    params = {"type": "activities", "date": day, **({"time_filter": shift} if shift else {})}
+    client.force_login(staff_user)
+    for route in ("zeitstrom", "zeitstrom_feed_partial"):
+        link = client.get(reverse("core:" + route), params, HTTP_HX_REQUEST="true").context["activity_list_url"]
+        assert urlsplit(link).path == "/activities/"
+        assert parse_qs(urlsplit(link).query) == {"date_from": [day], "date_to": [day]}
