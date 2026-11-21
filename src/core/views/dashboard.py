@@ -7,12 +7,15 @@ from itertools import groupby
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.core.exceptions import PermissionDenied
 from django.shortcuts import redirect
+from django.utils.decorators import method_decorator
 from django.views.generic import TemplateView
 
+from core.constants import RATELIMIT_MUTATION
 from core.services.dashboard import lead_dashboard_context
 from core.services.dashboard.layout import dashboard_widgets
 from core.services.dashboard.widgets import dashboard_widget_context
 from core.services.system import can_filter_active_bans, get_active_bans
+from core.utils.ratelimit import ratelimit
 from core.views.zeitstrom import OperationalDashboardView
 
 
@@ -36,6 +39,7 @@ class RoleDashboardView(LoginRequiredMixin, TemplateView):
             return OperationalDashboardView.as_view()(request, *args, **kwargs)
         return super().get(request, *args, **kwargs)
 
+    @method_decorator(ratelimit(key="user", rate=RATELIMIT_MUTATION, method="POST", block=True))
     def post(self, request, *args, **kwargs):
         facility = request.current_facility
         if not request.user.sees_operational_dashboard or facility is None or facility.pk != request.user.facility_id:
