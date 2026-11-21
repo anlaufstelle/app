@@ -15,6 +15,7 @@ This guide and the [FAQ](../faq.md) ([English offline excerpt](faq.md)) are link
    - [Tally](#tally)
    - [Work Center](#2a-work-center)
    - [Personal list views](#2b-personal-list-views)
+   - [Knowledge base](#2c-knowledge-base)
 3. [Documenting a Contact (Creating an Event)](#3-documenting-a-contact-creating-an-event)
    - [Files Overview](#3a-files-overview)
 4. [Managing People](#4-managing-people)
@@ -425,6 +426,18 @@ Contacts, People, Cases and Deletion requests offer permitted **bulk actions**. 
 The preview names each entry's effect. **Contacts belonging to people at “With additional details” stage** require a deletion request; other eligible contacts are **irreversibly deleted, including contents and attachments**. Provide a reason for deletion actions and confirm only after reviewing the preview. People always use a deletion request here. Approved person/case deletions first enter the existing trash; final erasure follows applicable retention and hold rules. Legal hold prevents final erasure but does not prohibit every recoverable trash step.
 
 Your own deletion requests, merges and stage downgrades require individual review or another authorized reviewer. Confirmation is valid for at most 15 minutes and only for the reviewed state. Changed, restricted or unavailable entries are not modified blindly. Results show **performed**, **already done** or the error per row: successful actions remain committed even if other rows fail. **Review entry individually** helps with refused rows; **Back to list** returns to the list. Existing role, processing-restriction, deletion and audit rules still apply to every object.
+
+## 2c. Knowledge base
+
+Under **Knowledge**, every role from Assistant upwards reads the facility's published articles. Managers and Application support write, publish and archive articles under **Knowledge → Editorial**.
+
+### Tables in articles
+
+Articles are written in Markdown. A table consists of a header row, a separator row and the data rows; separate columns with `|`. Colons in the separator row align a column: `:--` left, `:-:` centred, `--:` right. Empty cells stay empty. If a table is wider than the article, it scrolls horizontally inside the article, also with the keyboard once you have reached the table with **Tab**. The private note in your profile does not display tables; there the input stays text.
+
+### Article types and additional fields
+
+If the facility has several article types, first choose the **Document type** when you create an article. The additional fields of that type then appear below the title, category and content fields; without JavaScript, **Load additional fields** loads them. If you save before the fields of the chosen type have loaded, the application loads these fields first and does not save yet. Without a chosen type it does not save either, also when a second article type was added while you were writing; your input stays in the form. When you change the type, title, category, content and shared additional fields keep their input. If filled additional fields would be dropped, the application names them and asks first: **Keep type** keeps the type and your input, **Change type** discards the fields it names. A saved article keeps its type. In the reading view, filled additional fields appear below the content; empty fields and an unticked yes/no field are not shown there.
 
 ## 3. Documenting a Contact (Creating an Event)
 
@@ -1331,5 +1344,5 @@ Phone, email, date and address patterns are detected heuristically and locally o
 
 <!-- translation-source: docs/user-guide.md -->
 <!-- translation-version: v0.99.11 -->
-<!-- source-hash: c1043d62f77c123e246b3b392d73f6eaca71c9c4 -->
-<!-- translation-date: 2026-11-20 -->
+<!-- source-hash: d3049e82148fd8a8709b5471d483ae43934c676f -->
+<!-- translation-date: 2026-11-21 -->

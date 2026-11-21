@@ -803,6 +803,12 @@ Under **Management > Document types**, open the relevant type and select **Edit*
 
 Enabling a type does not override visibility rules: it appears only to roles that may see the type and all of its required fields. Check the sensitivity levels of the assigned field templates before enabling a type.
 
+#### Knowledge base article types
+
+With the entity type **Knowledge article** you create article types, for example "Guide" and "Checklist". Every new type receives the protected core fields title, category and content, which all article types share. You assign further field templates on the type's detail page with **Assign field** and remove them there. Only active, unencrypted field templates with sensitivity Normal and without file upload are offered, because every role from Assistant upwards reads articles. Article types are always active and have sensitivity Normal; the edit form locks both settings. They belong to no report and can be neither deactivated nor deleted. A field template that holds saved article values cannot be removed from the type; deactivate it instead, and the values are kept. Fields saved empty and unticked yes/no fields do not count as saved values. If a facility has several article types, editors choose the type when they create an article ([User Guide § 2c](user-guide.md#2c-knowledge-base)).
+
+> **Rolling back an update:** Migration `0213_knowledge_article_types` lifts the limit of one article type per facility. Rolling back past this migration stops with a message while any facility has several article types. The application can neither delete nor merge article types: before a rollback, take a backup, then reassign the articles of the extra types to a remaining type directly in the database and delete the extra types with their field assignments there. Values of their additional fields stay stored but are no longer displayed.
+
 #### System Type
 
 The system type links a documentation type to internal application logic. It is set at creation and **cannot be changed afterwards**.
@@ -2617,5 +2623,5 @@ Person anonymization clears these dynamic fields as well as related titles and g
 
 <!-- translation-source: docs/admin-guide.md -->
 <!-- translation-version: v0.99.11 -->
-<!-- source-hash: fc3175d7537b4e0cf84cf18fe83048faa986f1f3 -->
-<!-- translation-date: 2026-11-18 -->
+<!-- source-hash: 2ccd648b33b9f75871a9db52e67687b003e399fd -->
+<!-- translation-date: 2026-11-21 -->

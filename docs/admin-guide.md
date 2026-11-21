@@ -805,6 +805,12 @@ Die Sensibilitätsstufe steuert, welche Rollen auf Einträge dieses Typs zugreif
 
 Die Freigabe hebt keine Sichtbarkeitsregeln auf: Ein Typ erscheint nur für Rollen, die den Typ und alle seine Pflichtfelder sehen dürfen. Prüfen Sie daher auch die Sensibilitätsstufen der zugeordneten Feldvorlagen, bevor Sie einen Typ freigeben.
 
+#### Artikeltypen der Wissensdatenbank
+
+Mit dem Entitätstyp **Wissensartikel** legen Sie Artikeltypen an, z. B. „Anleitung“ und „Checkliste“. Jeder neue Typ erhält die geschützten Kernfelder Titel, Kategorie und Inhalt, die alle Artikeltypen gemeinsam nutzen. Weitere Feldvorlagen ordnen Sie auf der Detailseite des Typs mit **Feld zuordnen** zu und entfernen sie dort wieder. Angeboten werden nur aktive, unverschlüsselte Feldvorlagen der Stufe Normal ohne Dateiupload, weil alle Rollen ab Assistenz Artikel lesen. Artikeltypen sind immer aktiv und haben die Stufe Normal; im Bearbeitungsformular sind beide Einstellungen gesperrt. Sie gehören in keinen Bericht und lassen sich weder deaktivieren noch löschen. Eine Feldvorlage mit gespeicherten Artikelwerten lässt sich nicht vom Typ entfernen; deaktivieren Sie sie stattdessen, dann bleiben die Werte erhalten. Leer gespeicherte Felder und nicht angehakte Ja/Nein-Felder zählen nicht als gespeicherte Werte. Hat eine Einrichtung mehrere Artikeltypen, wählt die Redaktion den Typ beim Anlegen eines Artikels ([Benutzerhandbuch § 2c](user-guide.md#2c-wissensdatenbank)).
+
+> **Rückweg beim Update:** Die Migration `0213_knowledge_article_types` hebt die Beschränkung auf einen Artikeltyp je Einrichtung auf. Ein Zurückrollen hinter diese Migration bricht mit einer Meldung ab, solange eine Einrichtung mehrere Artikeltypen hat. Die Anwendung kann Artikeltypen weder löschen noch zusammenführen: Vor einem Zurückrollen müssen Sie nach einem Backup die Artikel überzähliger Typen direkt in der Datenbank einem verbleibenden Typ zuordnen und die überzähligen Typen samt ihren Feldzuordnungen dort löschen. Werte ihrer Zusatzfelder bleiben dann gespeichert, werden aber nicht mehr angezeigt.
+
 #### Systemtyp
 
 Der Systemtyp verknüpft einen Dokumentationstyp mit interner Anwendungslogik. Er wird bei der Erstellung gesetzt und ist danach **nicht mehr änderbar**.

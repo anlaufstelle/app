@@ -13,6 +13,7 @@ Dieses Handbuch und die [FAQ](faq.md) sind innerhalb der Anwendung unter „Hilf
    - [Strichliste](#strichliste)
    - [Arbeitszentrale](#2a-arbeitszentrale)
    - [Persönliche Listenansichten](#2b-persönliche-listenansichten)
+   - [Wissensdatenbank](#2c-wissensdatenbank)
 3. [Kontakt dokumentieren (Event erstellen)](#3-kontakt-dokumentieren-event-erstellen)
    - [Dateien-Übersicht](#3a-dateien-übersicht)
 4. [Personen verwalten](#4-personen-verwalten)
@@ -423,6 +424,18 @@ Kontakte, Personen, Fälle und Löschanträge bieten erlaubte **Sammelaktionen**
 Die Vorschau nennt die Wirkung je Eintrag. **Kontakte mit Personen der Stufe „Mit Zusatzangaben“** benötigen einen Löschantrag; andere zulässig löschbare Kontakte werden **unwiderruflich einschließlich Nutzdaten und Anhängen gelöscht**. Geben Sie für Löschaktionen eine Begründung an und bestätigen Sie erst nach Prüfung. Personen werden hier immer per Antrag behandelt. Genehmigte Personen-/Falllöschungen führen zunächst in den bestehenden Papierkorb; die endgültige Löschung folgt den geltenden Fristen und Sperren. Legal Hold verhindert das endgültige Löschen, aber nicht jeden rückholbaren Papierkorbschritt.
 
 Eigene Löschanträge, Zusammenführungen und Herabstufungen müssen getrennt beziehungsweise von einer anderen berechtigten Person geprüft werden. Die Bestätigung gilt höchstens 15 Minuten und nur für den geprüften Stand. Geänderte, gesperrte oder nicht mehr verfügbare Einträge werden nicht blind bearbeitet. Das Ergebnis nennt **ausgeführt**, **bereits erledigt** oder den Fehler je Zeile: Erfolgreiche Aktionen bleiben bestehen, auch wenn andere Zeilen scheitern. **Eintrag einzeln prüfen** hilft bei abgewiesenen Zeilen; **Zurück zur Liste** kehrt zur Liste zurück. Bestehende Rollen-, Verarbeitungssperr-, Lösch- und Auditregeln gelten für jedes Objekt weiterhin.
+
+## 2c. Wissensdatenbank
+
+Unter **Wissen** lesen alle Rollen ab Assistenz die veröffentlichten Artikel der Einrichtung. Leitung und Anwendungsbetreuung schreiben, veröffentlichen und archivieren Artikel unter **Wissen → Redaktion**.
+
+### Tabellen in Artikeln
+
+Artikel werden in Markdown geschrieben. Eine Tabelle besteht aus einer Kopfzeile, einer Trennzeile und den Datenzeilen; Spalten trennen Sie mit `|`. Doppelpunkte in der Trennzeile richten eine Spalte aus: `:--` links, `:-:` zentriert, `--:` rechts. Leere Zellen bleiben leer. Ist eine Tabelle breiter als der Artikel, lässt sie sich innerhalb des Artikels waagerecht scrollen, auch mit der Tastatur, nachdem Sie die Tabelle mit **Tab** angesteuert haben. Der private Notizblock im Profil zeigt Tabellen nicht an; dort bleibt die Eingabe Text.
+
+### Artikeltypen und Zusatzfelder
+
+Hat die Einrichtung mehrere Artikeltypen, wählen Sie beim Anlegen eines Artikels zuerst den **Dokumentationstyp**. Danach erscheinen die Zusatzfelder dieses Typs unter den Feldern für Titel, Kategorie und Inhalt; ohne JavaScript lädt **Zusatzfelder laden** sie. Speichern Sie, bevor die Felder des gewählten Typs geladen sind, lädt die Anwendung zuerst diese Felder und speichert noch nicht. Ohne gewählten Typ speichert sie ebenfalls nicht, auch wenn während des Schreibens ein zweiter Artikeltyp hinzugekommen ist; Ihre Eingaben bleiben im Formular. Wechseln Sie den Typ, bleiben Titel, Kategorie, Inhalt und gemeinsame Zusatzfelder erhalten. Würden ausgefüllte Zusatzfelder wegfallen, nennt die Anwendung sie und fragt nach: **Typ beibehalten** behält Typ und Eingaben, **Typ wechseln** verwirft die genannten Felder. Ein gespeicherter Artikel behält seinen Typ. In der Leseansicht stehen ausgefüllte Zusatzfelder unter dem Inhalt; leere Felder und ein nicht angehaktes Ja/Nein-Feld erscheinen dort nicht.
 
 ## 3. Kontakt dokumentieren (Event erstellen)
 
