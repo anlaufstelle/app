@@ -15,6 +15,7 @@ from core.packages.catalog import list_packages, parse_catalog_package
 from core.packages.loader import PackageLoadError, load_package
 from core.packages.schema import KEY_MISSING, PackageValidationError, parse_package
 from core.services.events.tally import evaluate_tally_eligibility
+from core.services.system.offline import _serialize_field_template
 
 
 def _duration_type(facility, *, stopwatch=True, name="Beratung", **template_kwargs):
@@ -114,6 +115,13 @@ class TestStopwatchInForms:
         assert "x-stopwatch" not in tally_form.fields[field_template.slug].widget.attrs
         assert (measured.eligible, measured.mode, measured.reasons) == (plain.eligible, plain.mode, plain.reasons)
         assert measured.eligible is True
+
+    def test_offline_form_metadata_carries_the_option(self, facility):
+        _document_type, with_option = _duration_type(facility, name="Mit Stoppuhr")
+        _document_type, without_option = _duration_type(facility, stopwatch=False, name="Ohne Stoppuhr")
+
+        assert _serialize_field_template(with_option)["stopwatch_enabled"] is True
+        assert _serialize_field_template(without_option)["stopwatch_enabled"] is False
 
 
 @pytest.mark.django_db
