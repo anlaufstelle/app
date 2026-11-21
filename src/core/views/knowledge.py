@@ -219,7 +219,7 @@ def _see_other(view_name, **kwargs):
     return response
 
 
-@method_decorator(vary_on_headers("HX-Request", "HX-Target"), name="dispatch")
+@method_decorator(vary_on_headers("HX-Request", "HX-Target"), name="get")
 class KnowledgeEditView(LeadOrAdminRequiredMixin, KnowledgeScopeMixin, View):
     template_name = "core/knowledge/edit.html"
 
@@ -317,7 +317,10 @@ class KnowledgeEditView(LeadOrAdminRequiredMixin, KnowledgeScopeMixin, View):
             return loaded_type, selection, change
         return target, selection, None
 
+    # The limit stays outermost so TestRateLimitOnAllMutations can prove it; a vary
+    # wrapper around dispatch would hide it. Vary is applied per handler instead.
     @method_decorator(ratelimit(key="user", rate=RATELIMIT_MUTATION, method="POST", block=True))
+    @method_decorator(vary_on_headers("HX-Request", "HX-Target"))
     def post(self, request, **kwargs):
         article = self.article
         action = request.POST.get("action", "draft")

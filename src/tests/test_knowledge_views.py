@@ -359,6 +359,24 @@ def test_enter_in_the_editor_saves_a_draft(client, facility, lead_user, several_
     assert ('value="load_fields"' in form) is several_types
 
 
+def test_knowledge_editor_responses_vary_on_htmx_headers(client, facility, lead_user):
+    ensure_knowledge_schema(facility)
+    second = DocumentType.objects.create(facility=facility, name="Checkliste", entity_type="knowledge")
+    assign_knowledge_core_fields(second)
+    client.force_login(lead_user)
+    create = reverse("core:knowledge_create")
+    headers = {"HX-Request": "true", "HX-Target": "knowledge-editor"}
+    load_fields = {"document_type": second.pk, "action": "load_fields", "artikel-titel": "Titel"}
+
+    for response in (
+        client.get(create),
+        client.get(create, headers=headers),
+        client.post(create, load_fields, headers=headers),
+    ):
+        assert response.status_code == 200
+        assert {"HX-Request", "HX-Target"} <= set(response["Vary"].split(", "))
+
+
 @pytest.mark.parametrize("publish", [False, True])
 def test_archived_article_can_be_read_by_editors_before_reactivating_its_previous_state(
     client, facility, lead_user, assistant_user, publish
