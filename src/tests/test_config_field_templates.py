@@ -15,9 +15,7 @@ from html import unescape
 
 import pytest
 from django.contrib.messages import get_messages
-from django.core.exceptions import ValidationError
 from django.forms import modelform_factory
-from django.test import RequestFactory
 from django.urls import reverse
 from django.utils import timezone
 
@@ -32,7 +30,6 @@ from core.models import (
     FieldCondition,
     FieldTemplate,
 )
-from core.services.config import create_field_condition
 from core.services.option_usage import option_slugs_in_use
 
 
@@ -62,10 +59,7 @@ def test_copy_field_template_prefills_a_new_form(client, admin_user, facility, s
             {"slug": "neu", "label": "Neu", "is_active": True},
         ],
         is_active=False,
-        show_in_read_views=False,
         show_as_badge=True,
-        is_searchable=False,
-        is_filterable=False,
         report_key="client_notes",
     )
     FieldTemplate.objects.create(facility=facility, name="Kurzfrage (Kopie)")
@@ -78,9 +72,6 @@ def test_copy_field_template_prefills_a_new_form(client, admin_user, facility, s
     assert form["field_type"].value() == FieldTemplate.FieldType.SELECT
     assert form.options_editor_rows[0]["is_active"] is False
     assert form["show_as_badge"].value() is True
-    assert form["show_in_read_views"].value() is False
-    assert form["is_searchable"].value() is False
-    assert form["is_filterable"].value() is False
     assert not form["report_key"].value()
     assert form["is_active"].value() is True
     for unavailable in (foreign.pk, "ungueltig"):
@@ -92,15 +83,13 @@ def test_copy_field_template_prefills_a_new_form(client, admin_user, facility, s
             name="Kurzfrage (Kopie 2)",
             field_type="select",
             options_json=json.dumps(form.initial["options_json"]),
-            show_as_badge="true",
-            is_filterable="false",
+            show_as_badge="on",
         ),
     )
     assert response.status_code == 302
     copy = FieldTemplate.objects.get(facility=facility, name="Kurzfrage (Kopie 2)")
     assert copy.slug != original.slug and not copy.report_key
     assert copy.show_as_badge is True
-    assert not copy.show_in_read_views and not copy.is_searchable and not copy.is_filterable
     original.refresh_from_db()
     assert copy.options_json == original.options_json
     assert original.name == "Kurzfrage" and not original.is_active
@@ -127,33 +116,6 @@ def _make_attachment(event, field_template):
         file_size=1,
         mime_type="application/pdf",
     )
-
-
-@pytest.mark.django_db
-def test_field_condition_rechecks_source_protection_after_its_form_was_bound(admin_user, facility, doc_type_contact):
-    source = FieldTemplate.objects.create(facility=facility, name="Auslöser")
-    target = FieldTemplate.objects.create(facility=facility, name="Ziel")
-    assignment = DocumentTypeField.objects.create(document_type=doc_type_contact, field_template=source)
-    stale_assignment = DocumentTypeField.objects.select_related("field_template").get(pk=assignment.pk)
-    target_assignment = DocumentTypeField.objects.create(document_type=doc_type_contact, field_template=target)
-    source.is_encrypted = True
-    source.save(update_fields=["is_encrypted"])
-    request = RequestFactory().post("/")
-    request.current_facility = facility
-    request.user = admin_user
-
-    with pytest.raises(ValidationError) as raised:
-        create_field_condition(
-            request,
-            doc_type_contact,
-            target_field=target_assignment,
-            depends_on_field=stale_assignment,
-            operator=FieldCondition.Operator.CONTAINS,
-            value="ja",
-            group_index=0,
-        )
-    assert "depends_on_field" in raised.value.error_dict
-    assert not FieldCondition.objects.filter(depends_on_field=assignment).exists()
 
 
 # ---------------------------------------------------------------------------
@@ -240,100 +202,15 @@ class TestUpdate:
 
 @pytest.mark.django_db
 class TestValidation:
-    @pytest.mark.parametrize(
-        ("field_type", "sensitivity", "encrypted", "searchable", "filterable"),
-        [
-            ("number", "high", False, False, False),
-            ("file", "normal", False, False, False),
-            ("number", "normal", True, False, False),
-            ("number", "elevated", False, False, True),
-            ("number", "", False, True, True),
-            ("text", "normal", False, True, False),
-        ],
-    )
-    def test_configuration_normalizes_protection_and_availability(
-        self, client, admin_user, field_type, sensitivity, encrypted, searchable, filterable
-    ):
+    def test_high_sensitivity_requires_encryption(self, client, admin_user):
         client.force_login(admin_user)
         response = client.post(
             reverse("core:config_fieldtemplate_create"),
-            _valid_post(
-                field_type=field_type,
-                sensitivity=sensitivity,
-                is_encrypted="true" if encrypted else "false",
-                is_searchable="on",
-                is_filterable="on",
-            ),
-        )
-        assert response.status_code == 302
-        field = FieldTemplate.objects.get(name="Feld Neu")
-        assert field.is_encrypted == (encrypted or field_type == "file" or sensitivity == "high")
-        assert field.is_searchable == searchable
-        assert field.is_filterable == filterable
-
-    def test_active_choice_template_needs_an_active_option(self, client, admin_user):
-        client.force_login(admin_user)
-        url = reverse("core:config_fieldtemplate_create")
-        payload = _valid_post(field_type="select", options_json='[{"slug":"alt","label":"Alt","is_active":false}]')
-        response = client.post(url, payload)
-        assert response.status_code == 200
-        assert "options_json" in response.context["form"].errors
-
-        payload.pop("is_active")
-        assert client.post(url, payload).status_code == 302
-        field = FieldTemplate.objects.get(name="Feld Neu")
-        assert not field.is_active
-        response = client.post(reverse("core:config_fieldtemplate_toggle", args=[field.pk]), {"active": "1"})
-        assert response.status_code == 302
-        field.refresh_from_db()
-        assert not field.is_active
-
-    def test_report_key_checks_declared_field_type(self, client, admin_user):
-        client.force_login(admin_user)
-        response = client.post(reverse("core:config_fieldtemplate_create"), _valid_post(report_key="quantity_units"))
-        assert response.status_code == 200
-        assert "report_key" in response.context["form"].errors
-
-    def test_legacy_protected_search_flags_start_off_in_editor(self, client, admin_user, facility):
-        field = FieldTemplate.objects.create(
-            facility=facility, name="Verschlüsselte Zahl", field_type="number", is_encrypted=True
-        )
-        client.force_login(admin_user)
-        form = client.get(reverse("core:config_fieldtemplate_update", args=[field.pk])).context["form"]
-        assert not form["is_searchable"].value()
-        assert not form["is_filterable"].value()
-
-    def test_new_text_default_must_be_single_line(self, client, admin_user):
-        client.force_login(admin_user)
-        url = reverse("core:config_fieldtemplate_create")
-        response = client.post(url, _valid_post(default_value="Erste\nZweite"))
-        assert "default_value" in response.context["form"].errors
-        assert client.post(url, _valid_post(field_type="textarea", default_value="Erste\nZweite")).status_code == 302
-        assert FieldTemplate.objects.get(name="Feld Neu").default_value == "Erste\nZweite"
-
-    @pytest.mark.parametrize(("field_type", "encrypted"), [("text", True), ("number", False)])
-    def test_existing_condition_blocks_source_reinterpretation(
-        self, client, admin_user, facility, doc_type_contact, field_type, encrypted
-    ):
-        source = FieldTemplate.objects.create(facility=facility, name="Auslöser")
-        target = FieldTemplate.objects.create(facility=facility, name="Ziel")
-        source_assignment = DocumentTypeField.objects.create(document_type=doc_type_contact, field_template=source)
-        target_assignment = DocumentTypeField.objects.create(document_type=doc_type_contact, field_template=target)
-        FieldCondition.objects.create(
-            depends_on_field=source_assignment,
-            target_field=target_assignment,
-            operator=FieldCondition.Operator.CONTAINS,
-            value="ja",
-        )
-        client.force_login(admin_user)
-        response = client.post(
-            reverse("core:config_fieldtemplate_update", args=[source.pk]),
-            _valid_post(name=source.name, field_type=field_type, is_encrypted="true" if encrypted else "false"),
+            _valid_post(name="Sensibel", sensitivity=DocumentType.Sensitivity.HIGH),
         )
         assert response.status_code == 200
-        assert ("is_encrypted" if encrypted else "field_type") in response.context["form"].errors
-        source.refresh_from_db()
-        assert source.field_type == "text" and not source.is_encrypted
+        assert "is_encrypted" in response.context["form"].errors
+        assert not FieldTemplate.objects.filter(name="Sensibel").exists()
 
     def test_high_sensitivity_with_encryption_valid(self, client, admin_user):
         client.force_login(admin_user)

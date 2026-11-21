@@ -64,8 +64,6 @@ WAS BEWUSST NICHT HIER STEHT — und warum es trotzdem funktioniert:
     <script src="{% static 'js/alpine/config.js' %}" defer></script>
     <script src="{% static 'js/alpine/conditions.js' %}" defer></script>
     <script src="{% static 'js/date-input-i18n.js' %}" defer></script>
-    {# Refs #2783: after date-input-i18n.js (its submit listener may cancel a save first), before Alpine starts. #}
-    <script src="{% static 'js/stopwatch.js' %}" defer></script>
     <script src="{% static 'js/alpine-csp.min.js' %}" defer></script>
     {# Umami-Web-Analytics (Refs #1602/#1604) — haengt an der Deploy-Konfiguration, nicht an der Sitzung. #}
     {% include "partials/_umami.html" %}

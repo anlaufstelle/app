@@ -4,115 +4,158 @@
 {% block title %}{% if is_edit %}{% trans "Dokumentationstyp bearbeiten" %}{% else %}{% trans "Neuer Dokumentationstyp" %}{% endif %} – Anlaufstelle{% endblock %}
 
 {% block content %}
-<div class="max-w-lg">
-    {# Ruecklink aus core.nav (Refs #1802). #}
+<div class="max-w-xl">
     {% back_link %}
     <h1 class="text-[22px] font-bold text-ink mb-6">{% if is_edit %}{% trans "Dokumentationstyp bearbeiten" %}{% else %}{% trans "Neuer Dokumentationstyp" %}{% endif %}</h1>
 
-    <form method="post" novalidate class="space-y-4">
+    <form method="post" novalidate class="space-y-4" x-data="documentTypeEntityFields"
+          data-document-type-form
+          data-entity-scope-value="{{ form.event_entity_type_value }}"
+          data-entity-scoped-fields="{{ form.event_only_fields_attr }}"
+          data-high-sensitivity="{{ form.high_sensitivity_value }}"
+          data-bound="{% if form.is_bound %}true{% endif %}"
+          data-edit="{% if is_edit %}true{% endif %}"
+          data-report-key-defaults="{{ form.report_key_defaults_attr }}"
+          data-min-contact-stage-defaults="{{ form.min_contact_stage_defaults_attr }}"
+          data-report-key-bindings="{{ form.report_key_bindings_json }}"
+          data-report-key-warnings="{{ form.report_key_warnings_json }}"
+          data-report-key-excluded-value="{{ form.report_key_excluded_value }}"
+          data-report-key-empty-label="{% trans 'Noch kein Berichtsschlüssel gewählt.' %}"
+          data-report-key-excluded-label="{% trans 'Gehört ausdrücklich in keinen Bericht.' %}"
+          data-report-key-unbound-label="{% trans 'Dieser Schlüssel speist keinen registrierten Bericht.' %}"
+          data-tally-feedback="{{ form.tally_feedback_json }}"
+          data-tally-eligible="{% trans 'Bei der aktuellen Auswahl ist die Erfassung für die folgenden Rollen möglich.' %}"
+          data-tally-off="{% trans 'Die Freigabe ist ausgeschaltet.' %}"
+          data-tally-inactive="{% trans 'Die Freigabe pausiert bei inaktivem Typ.' %}"
+          data-tally-requires-person="{% trans 'Die Mindest-Kontaktstufe verlangt eine Person. Die Freigabe ist derzeit wirkungslos.' %}"
+          data-tally-ban="{% trans 'Hausverbote verlangen immer eine Person. Darum ist die anonyme Strichliste hier gesperrt.' %}"
+          data-tally-no-roles="{% trans 'Für die aktuelle Stufe und die Pflichtfelder hat keine Rolle Zugriff.' %}">
         {% csrf_token %}
         {% include "core/_form_errors.html" %}
 
-        {% if is_edit and doc_type.entity_type == "event" %}
-        {# E2 (Refs #1848): informative Registry-Auskunft VOR den Formularfeldern. #}
-        {# Sie zeigt den IST-Stand; geändert wird die Zuordnung über das           #}
-        {# ``report_key``-Feld weiter unten (E3, Refs #1849).                      #}
-        <div class="card p-4 bg-canvas" data-testid="doctype-report-bindings-form">
-            <p class="text-[12px] font-bold uppercase tracking-[0.05em] text-ink-soft mb-1.5">{% trans "Erscheint in" %}</p>
-            <p class="text-[13px] text-ink">
-                {% if report_bindings %}{{ report_bindings|join:" · " }}{% else %}{% trans "Erscheint in keinem Bericht." %}{% endif %}
-            </p>
-            {% for warning in report_binding_warnings %}
-            <p class="mt-2 rounded-md border border-yellow-300 bg-yellow-100 p-3 text-[13px] text-ink" data-testid="report-binding-warning" role="status">{{ warning }}</p>
-            {% endfor %}
-            <p class="mt-1 text-[12px] text-ink-muted">{% trans "Ergibt sich aus dem Berichtsschlüssel — ein Schlüssel kann mehrere Berichte speisen." %}</p>
-        </div>
-        {% endif %}
-
-        {% comment %}
-        Refs #1757 (Option C aus #1731): Die Felder werden EINZELN gerendert (kein
-        generischer Feld-Loop über das Formular mehr), damit die Komponente
-        ``documentTypeEntityFields`` einzelne Feldblöcke ein-/ausblenden kann.
-
-        Reihenfolge = ``DocumentTypeForm.Meta.fields``; ``entity_type`` steht
-        direkt hinter ``name`` (Refs #1731, Option A).
-
-        Die Zuordnung Entitätstyp→sichtbare Felder kommt aus dem Formular
-        (``DocumentTypeForm.EVENT_ONLY_FIELDS``) — hier steht kein zweiter
-        Katalog, im JavaScript auch nicht. Ohne Alpine bleiben alle Felder
-        sichtbar (progressive enhancement: der Server rendert nichts versteckt),
-        und ausgeblendete Felder bleiben echte, aktivierte Eingabefelder — ihr
-        Wert wird unverändert mitgepostet.
-        {% endcomment %}
-        <div class="card p-5 space-y-4"
-             x-data="documentTypeEntityFields"
-             data-entity-scope-value="{{ form.event_entity_type_value }}"
-             data-entity-scoped-fields="{{ form.event_only_fields_attr }}"
-             data-report-key-defaults="{{ form.report_key_defaults_attr }}"
-             data-min-contact-stage-defaults="{{ form.min_contact_stage_defaults_attr }}"
-             data-report-key-bindings="{{ form.report_key_bindings_json }}"
-             data-report-key-warnings="{{ form.report_key_warnings_json }}"
-             data-report-key-excluded-value="{{ form.report_key_excluded_value }}"
-             data-report-key-empty-label="{% trans 'Noch kein Berichtsschlüssel gewählt.' %}"
-             data-report-key-excluded-label="{% trans 'Gehört ausdrücklich in keinen Bericht.' %}"
-             data-report-key-unbound-label="{% trans 'Dieser Schlüssel speist keinen registrierten Bericht.' %}">
-            {% include "components/_form_field.html" with field=form.name %}
-            {% trans "Legt fest, wofür der Typ gilt: Ereignis, Person, Fall, Episode, Aufgabe oder Wissensartikel. Nach dem Anlegen nicht änderbar." as help_entity_type_inline %}
-            {% trans "Ereignis-Typen dokumentieren Kontakte im Zeitstrom; nur sie nutzen Systemtyp, Berichtsschlüssel, Mindest-Kontaktstufe, Aufbewahrungsfrist und Strichliste. Person-Typen ergänzen die Personenakte um eigene Felder, Fall-Typen den Fall, Episoden-Typen die Episode und Aufgaben-Typen die Aufgabe." as help_entity_type_effect %}
-            {% trans "Nach dem Anlegen unveränderbar. Falsch gewählt? Den Typ deaktivieren und einen neuen anlegen. Ein Wissensartikel-Typ lässt sich dagegen weder deaktivieren noch löschen; er bleibt als Auswahl für neue Artikel bestehen." as help_entity_type_change %}
-            {% trans "Ein Typ „Beratungsgespräch“ hält Kontakte fest und ist ein Ereignis-Typ. Ein Typ „Zusatzangaben zur Wohnsituation“ ergänzt die Personenakte und ist ein Person-Typ." as help_entity_type_example %}
-            {% include "components/_form_field.html" with field=form.entity_type inline_help=help_entity_type_inline deep_help_effect=help_entity_type_effect deep_help_change=help_entity_type_change deep_help_example=help_entity_type_example %}
-            {% trans "Legt fest, welche Rollen die Inhalte sehen dürfen. Verschlüsselt wird je Feldvorlage, nicht über diese Stufe." as help_sensitivity_inline %}
-            {% trans "Normal sehen alle Rollen einschließlich Assistenz, Erhöht Fachkraft, Leitung und Anwendungsbetreuung, Hoch nur Leitung und Anwendungsbetreuung. Zusätzlich hat jede Feldvorlage eine eigene Stufe; für ein einzelnes Feld gilt die höhere der beiden Stufen. Diese Stufe steuert nur die Sichtbarkeit: Ob ein Feld verschlüsselt gespeichert wird, legt die Feldvorlage fest (Option „Verschlüsselt“; bei Stufe „Hoch“ an der Feldvorlage ist sie Pflicht)." as help_sensitivity_effect %}
-            {% trans "Jederzeit änderbar. Die Sichtbarkeit folgt der jeweils aktuellen Stufe." as help_sensitivity_change %}
-            {% trans "Allgemeine Kontakte: Normal. Beratungs- und Gesundheitsgespräche: Erhöht. Krisengespräche: Hoch." as help_sensitivity_example %}
-            {% include "components/_form_field.html" with field=form.sensitivity inline_help=help_sensitivity_inline deep_help_effect=help_sensitivity_effect deep_help_change=help_sensitivity_change deep_help_example=help_sensitivity_example %}
-            {% trans "Steuert besondere App-Funktionen wie Hausverbot oder Krisen-Hervorhebung. Nach dem Anlegen nicht mehr änderbar." as help_system_type_inline %}
-            {% trans "Hausverbot zeigt das Banner an der Person, den Filter im Zeitstrom und die Hervorhebung in der Übergabe. Krisengespräch hebt Einträge in der Übergabe hervor. Die meisten Typen brauchen keinen Systemtyp; für die Zuordnung zu einem Bericht ist der Berichtsschlüssel zuständig." as help_system_type_effect %}
-            {% trans "Nach dem Anlegen unveränderbar. Falsch gewählt? Den Typ deaktivieren und einen neuen anlegen." as help_system_type_change %}
-            {% trans "Ein Typ „Hausverbot“ bekommt den Systemtyp Hausverbot, damit das Banner erscheint. Ein Typ „Beratungsgespräch“ bleibt ohne Systemtyp." as help_system_type_example %}
-            {% include "components/_form_field.html" with field=form.system_type inline_help=help_system_type_inline deep_help_effect=help_system_type_effect deep_help_change=help_system_type_change deep_help_example=help_system_type_example %}
-            {% trans "Ordnet diesen Typ Berichten zu. Leer bedeutet: noch nicht zugeordnet." as help_report_key_inline %}
-            {% trans "Der Schlüssel bestimmt die Zeile im Bericht. Leer heißt: noch keine Aussage — der Typ wird in Berichten als Lücke gemeldet. „Gehört ausdrücklich in keinen Bericht“ ist eine bewusste Entscheidung und keine Lücke. Die Übersicht in der Statistik zählt unabhängig vom Schlüssel." as help_report_key_effect %}
-            {% trans "Ein leerer Schlüssel kann jederzeit nachgetragen werden. Ein gesetzter Schlüssel ist danach unveränderbar." as help_report_key_change %}
-            {% trans "Ein Typ „Schuldnerberatung“ mit dem Schlüssel „Beratungsgespräch“ landet in derselben Berichtszeile wie jeder andere Typ mit diesem Schlüssel." as help_report_key_example %}
-            {% include "components/_form_field.html" with field=form.report_key inline_help=help_report_key_inline deep_help_effect=help_report_key_effect deep_help_change=help_report_key_change deep_help_example=help_report_key_example %}
-            {% if not is_edit %}
-            <div class="rounded-md border border-subtle bg-canvas p-3" data-entity-scoped-extra data-testid="doctype-report-key-preview">
-                <p class="text-[12px] font-bold uppercase tracking-[0.05em] text-ink-soft mb-1.5">{% trans "Mögliche Berichte nach vollständiger Zuordnung" %}</p>
-                <p class="text-[13px] text-ink" data-report-key-bindings-output aria-live="polite"></p>
-                <div data-report-key-warnings-container hidden>
-                    <p class="mt-2 text-[12px] font-bold text-ink-soft">{% trans "Fehlende Zuordnungen" %}</p>
-                    <p class="text-[13px] text-ink" data-report-key-warnings-output aria-live="polite"></p>
-                </div>
-                <p class="mt-1 text-[12px] text-ink-muted">{% trans "Ergibt sich aus dem Berichtsschlüssel — ein Schlüssel kann mehrere Berichte speisen." %}</p>
+        <section class="card p-5 space-y-4" aria-labelledby="type-basics">
+            <h2 id="type-basics" class="text-sm font-bold text-ink">{% trans "Grundlagen" %}</h2>
+            {% trans "Bestimmt, zu welchen Datensätzen dieser Typ gehört. Nach dem Anlegen ist die Auswahl gesperrt, weil Datensätze fest mit ihrem Entitätstyp verknüpft sind." as entity_help %}
+            {% include "components/_form_field.html" with field=form.entity_type inline_help=entity_help %}
+            {% trans "Der Name erscheint in der Auswahl und bei zugeordneten Datensätzen. Er muss in dieser Einrichtung eindeutig sein." as name_help %}
+            {% include "components/_form_field.html" with field=form.name inline_help=name_help %}
+            {% if is_edit %}
+            <div data-type-slug>
+                <p class="text-[12px] font-bold uppercase tracking-[0.05em] text-ink-soft">{% trans "Slug" %}</p>
+                <p class="text-sm break-all text-ink"><code>{{ doc_type.slug }}</code></p>
+                <p class="mt-1 text-[12px] text-ink-muted">{% trans "Stabile Paketkennung aus dem ursprünglichen Namen. Beim Umbenennen bleibt sie erhalten." %}</p>
             </div>
             {% endif %}
-            {% trans "Legt fest, ob dieser Typ anonym nutzbar ist oder eine gespeicherte Person braucht." as help_min_contact_stage_inline %}
-            {% trans "Die Stufe gilt bei der Anlage eines Ereignisses. Leer: auch anonyme Kontakte ohne zugeordnete Person sind möglich. „Nur Pseudonym“: Es muss eine Person zugeordnet sein. „Mit Zusatzangaben“: Die Person muss mindestens die Kontaktstufe „Mit Zusatzangaben“ haben; geprüft wird die Kontaktstufe, nicht der Inhalt der Personenakte. Ein Typ mit Mindest-Kontaktstufe erscheint nicht in der Strichliste." as help_min_contact_stage_effect %}
-            {% trans "Jederzeit änderbar. Bereits erfasste Ereignisse bleiben unverändert." as help_min_contact_stage_change %}
-            {% trans "Beratungsgespräche verlangen „Mit Zusatzangaben“: Für eine Person, von der nur das Pseudonym bekannt ist, wird zuerst die Kontaktstufe angehoben." as help_min_contact_stage_example %}
-            {% trans "Bei Systemtyp Hausverbot Pflicht." as help_min_contact_stage_ban %}
-            {% include "components/_form_field.html" with field=form.min_contact_stage inline_help=help_min_contact_stage_inline|add:" "|add:help_min_contact_stage_ban deep_help_effect=help_min_contact_stage_effect|add:" "|add:help_min_contact_stage_ban deep_help_change=help_min_contact_stage_change deep_help_example=help_min_contact_stage_example %}
-            {% trans "Ereignisse dieses Typs werden nach dieser Zahl von Tagen gelöscht. Leer: nur die Frist der Kontaktstufe gilt." as help_retention_days_inline %}
-            {% trans "Der tägliche Aufbewahrungslauf löscht Ereignisse dieses Typs nach Ablauf der Frist. Es gilt die zuerst ablaufende Frist: eine längere Typ-Frist verlängert die Frist der Kontaktstufe nicht. Eine Aufbewahrungssperre (Legal Hold) nimmt Ereignisse aus." as help_retention_days_effect %}
-            {% trans "Jederzeit änderbar. Die neue Frist gilt ab dem nächsten Aufbewahrungslauf auch für bereits erfasste Ereignisse; eine Verkürzung kann daher Ereignisse löschen." as help_retention_days_change %}
-            {% trans "90 Tage für einen Typ „Kurzkontakt“: Ereignisse dieses Typs werden etwa drei Monate nach dem Kontakt gelöscht, auch wenn die Frist der Kontaktstufe länger wäre." as help_retention_days_example %}
-            {% include "components/_form_field.html" with field=form.retention_days inline_help=help_retention_days_inline deep_help_effect=help_retention_days_effect deep_help_change=help_retention_days_change deep_help_example=help_retention_days_example %}
-            {% include "components/_form_field.html" with field=form.description %}
-            {% include "components/_form_field.html" with field=form.icon %}
-            {% include "components/_form_field.html" with field=form.color %}
-            {% include "components/_form_field.html" with field=form.sort_order %}
-            {% include "components/_form_field.html" with field=form.is_active %}
-            {% trans "Macht diesen Ereignistyp für die schnelle anonyme Zählung verfügbar, wenn er die Voraussetzungen erfüllt." as help_tally_enabled_inline %}
-            {% trans "Die Strichliste bietet aktive, freigegebene Ereignistypen ohne Mindest-Kontaktstufe an, wenn die Rolle den Typ und alle Pflichtfelder sehen darf. Sie erfasst Zahlen, Einfachauswahl und Ja/Nein als Pflichtfelder ohne Bedingung. Ein Pflichtfeld anderen Typs oder eine Einfachauswahl ohne aktive Optionen schließt den Typ aus. Ohne Pflichtfelder zählt +1 direkt. Bei genau einem Ja/Nein-Pflichtfeld oder einer Einfachauswahl mit bis zu drei aktiven Optionen zählt ein Tipp auf den Wert. Längere Auswahllisten und mehrere Pflichtangaben erfasst das Kurzformular." as help_tally_enabled_effect %}
-            {% trans "Jederzeit änderbar. Die Freigabe hebt keine Sichtbarkeitsregeln auf: Ein Typ erscheint nur für Rollen, die ihn und alle seine Pflichtfelder sehen dürfen." as help_tally_enabled_change %}
-            {% trans "Ein Tipp auf „Telefon“ zählt einen anonymen Kurzkontakt und speichert den gewählten Kontaktweg." as help_tally_enabled_example %}
-            {% include "components/_form_field.html" with field=form.tally_enabled inline_help=help_tally_enabled_inline deep_help_effect=help_tally_enabled_effect deep_help_change=help_tally_enabled_change deep_help_example=help_tally_enabled_example %}
-            {% if is_edit %}
-            <p class="text-[12px] text-ink-muted">{% trans "Der Systemtyp und der Entitätstyp sind nach dem Anlegen unveränderbar." %}</p>
+            {% trans "Inaktive Typen entfallen in der regulären Neuanlage und als Standard. Bestehende Datensätze behalten ihren Typ. Historische Werte können weiter in Berichte eingehen." as active_help %}
+            {% include "components/_form_field.html" with field=form.is_active inline_help=active_help %}
+            {% if form.used_as_default or form.active_quick_template_count %}
+            <ul class="text-[13px] text-ink">
+                {% if form.used_as_default %}<li>{% trans "Dieser Typ ist als Standard hinterlegt. Die Auswahl pausiert bei Deaktivierung." %}</li>{% endif %}
+                {% if form.active_quick_template_count %}
+                <li>{% blocktrans count count=form.active_quick_template_count %}Eine aktive Schnellvorlage verweist auf diesen Typ. Die Zuordnung bleibt bei Deaktivierung erhalten.{% plural %}{{ count }} aktive Schnellvorlagen verweisen auf diesen Typ. Die Zuordnungen bleiben bei Deaktivierung erhalten.{% endblocktrans %}</li>
+                {% endif %}
+            </ul>
             {% endif %}
-        </div>
+            {% trans "Normal umfasst Assistenz, Erhöht gilt ab Fachkraft, Hoch gilt für Leitung und Anwendungsbetreuung." as sensitivity_help %}
+            {% trans "Für einen Feldwert gilt die höhere Stufe aus Dokumentationstyp und Feldvorlage. Die Vorlage legt fest, ob der Wert verschlüsselt gespeichert wird." as sensitivity_effect %}
+            {% trans "Eine Änderung wirkt auf bestehende Werte und aktualisiert die Suchindizes. Die Freitextsuche kann bei den unterstützten Datensatzarten nur suchbare, unverschlüsselte Felder mit wirksamer Stufe Normal verwenden." as sensitivity_change %}
+            {% trans "Ein normaler Typ mit einer erhöhten Feldvorlage zeigt dieses Feld ab der Rolle Fachkraft." as sensitivity_example %}
+            {% include "components/_form_field.html" with field=form.sensitivity inline_help=sensitivity_help deep_help_effect=sensitivity_effect deep_help_change=sensitivity_change deep_help_example=sensitivity_example %}
+            <div data-high-rules {% if form.sensitivity.value != form.high_sensitivity_value %}hidden{% endif %} class="text-[13px] text-ink" role="status">
+                <p>{% trans "Bei Hoch braucht jede zugeordnete Vorlage eine ausdrücklich gewählte Feldstufe." %}</p>
+                {% if form.high_inheriting_templates %}
+                <p class="mt-1">{% trans "Diese Feldvorlagen erben noch. Wählen Sie zuerst dort eine Feldstufe." %}</p>
+                <ul class="list-disc pl-5">
+                    {% for name in form.high_inheriting_templates %}<li class="break-words">{{ name }}</li>{% endfor %}
+                </ul>
+                {% endif %}
+            </div>
+        </section>
+
+        {% if not is_edit or doc_type.entity_type == form.event_entity_type_value %}
+        <section class="card p-5 space-y-4" aria-labelledby="type-events" data-event-settings>
+            <h2 id="type-events" class="text-sm font-bold text-ink">{% trans "Erfassung und Auswertung von Ereignissen" %}</h2>
+            <noscript><p class="text-[13px] text-ink-muted">{% trans "Diese Einstellungen gelten für Ereignisse. Bei einem anderen Entitätstyp lassen Sie die Einstellungen leer." %}</p></noscript>
+            {% trans "Hausverbot steuert Banner, Zeitstrom-Filter und Übergabe. Krisengespräch hebt Einträge in der Übergabe hervor. Die Auswahl ist nach dem Anlegen gesperrt, damit bekannte Ereignisse ihr Systemverhalten behalten." as system_help %}
+            {% include "components/_form_field.html" with field=form.system_type inline_help=system_help %}
+            {% trans "Leer erlaubt anonyme Ereignisse. Nur Pseudonym verlangt eine Person. Mit Zusatzangaben verlangt mindestens diese Kontaktstufe bei der Person." as stage_help %}
+            {% include "components/_form_field.html" with field=form.min_contact_stage inline_help=stage_help %}
+            <p data-stage-required {% if not form.min_contact_stage.field.is_conditionally_required %}hidden{% endif %} class="text-[13px] text-ink">
+                {% trans "Für ein Hausverbot ist die Mindest-Kontaktstufe Pflicht." %}
+            </p>
+            {% trans "Freigabe für die anonyme Schnellerfassung. Typ und aktive Pflichtfelder müssen für die jeweilige Rolle sichtbar sein. Erfasst werden Zahl, Einfachauswahl mit aktiven Optionen sowie Ja/Nein, jeweils ohne Feldbedingung." as tally_help %}
+            {% include "components/_form_field.html" with field=form.tally_enabled inline_help=tally_help %}
+            <div class="rounded-md border border-subtle bg-canvas p-3 text-[13px] text-ink" data-entity-scoped-extra>
+                <p class="font-bold">{% trans "Eignung für die Strichliste" %}</p>
+                <p class="mt-1" data-tally-status role="status">
+                    {% if form.min_contact_stage.field.is_conditionally_required %}
+                    {% trans "Hausverbote verlangen immer eine Person. Darum ist die anonyme Strichliste hier gesperrt." %}
+                    {% else %}
+                    {% trans "Es zählen Freigabe, Aktivität, Kontaktstufe, Feldzuordnungen und Rolle." %}
+                    {% endif %}
+                </p>
+                <p class="mt-1" data-tally-roles aria-live="polite" hidden>
+                    {% trans "Geeignete Rollen nach Feldschutz" %} <span data-tally-roles-output></span>
+                </p>
+            </div>
+
+            {% if form.report_key.field.disabled %}
+                {% trans "Dieser gespeicherte Schlüssel ist gesperrt, weil er die Berichtszuordnung dauerhaft festlegt." as report_help %}
+            {% else %}
+                {% trans "Leer bedeutet „noch nicht zugeordnet“ und kann in Berichten als Lücke erscheinen. Der ausdrückliche Ausschluss ist eine vollständige Zuordnung. Nach dem Speichern eines Schlüssels ist die Auswahl gesperrt." as report_help %}
+            {% endif %}
+            {% include "components/_form_field.html" with field=form.report_key inline_help=report_help %}
+            {% if not is_edit %}
+            <p class="text-[12px] text-ink-muted" data-entity-scoped-extra>{% trans "Vorschlag bei Hausverbot: Ausschluss. Bei Krisengespräch: Krisengespräch. Ihre Auswahl hat Vorrang." %}</p>
+            {% endif %}
+            <div class="rounded-md border border-subtle bg-canvas p-3 text-[13px]" data-entity-scoped-extra data-testid="doctype-report-key-preview">
+                <p class="font-bold text-ink">{% trans "Mögliche Berichte zum ausgewählten Schlüssel" %}</p>
+                <p class="mt-1 text-ink" data-report-key-bindings-output aria-live="polite">
+                    {% if form.report_key.value == form.report_key_excluded_value %}{% trans "Gehört ausdrücklich in keinen Bericht." %}
+                    {% elif form.report_key_candidate_names %}{{ form.report_key_candidate_names|join:" · " }}
+                    {% elif form.report_key.value %}{% trans "Dieser Schlüssel speist keinen registrierten Bericht." %}
+                    {% else %}{% trans "Noch kein Berichtsschlüssel gewählt." %}{% endif %}
+                </p>
+                <div data-report-key-warnings-container {% if not form.report_key_candidate_warnings %}hidden{% endif %}>
+                    <p class="mt-2 font-bold text-ink">{% trans "Fehlende Zuordnungen" %}</p>
+                    <p class="text-ink" data-report-key-warnings-output aria-live="polite">{{ form.report_key_candidate_warnings|join:" · " }}</p>
+                </div>
+                <p class="mt-1 text-[12px] text-ink-muted">{% trans "Ein Berichtsschlüssel kann mehrere Berichte speisen. Statistik und Hausverbotsübersicht verwenden eigene Zuordnungsregeln." %}</p>
+            </div>
+            {% if is_edit %}
+            <div class="text-[13px] text-ink" data-testid="doctype-report-bindings-form">
+                <p class="font-bold">{% trans "Berichte zum gespeicherten Stand" %}</p>
+                <p>{% if report_bindings %}{{ report_bindings|join:" · " }}{% else %}{% trans "Erscheint in keinem Bericht." %}{% endif %}</p>
+                {% for warning in report_binding_warnings %}
+                <p class="mt-1" data-testid="report-binding-warning">{{ warning }}</p>
+                {% endfor %}
+            </div>
+            {% endif %}
+
+            {% trans "Leer gilt die Frist der tatsächlichen Kontaktstufe. Eine Angabe in Tagen ab Ereignisdatum kann diese Frist nur verkürzen." as retention_help %}
+            {% include "components/_form_field.html" with field=form.retention_days inline_help=retention_help %}
+            <p class="text-[13px] text-ink" data-entity-scoped-extra>
+                {% if is_edit %}{% trans "Eine Verkürzung kann vorhandene Ereignisse beim nächsten Lauf zur Löschung vormerken oder in den Papierkorb verschieben." %}{% endif %}
+                {% trans "Aufbewahrungssperren für Ereignis, Person und Fall sowie erforderliche Löschfreigaben gelten weiter." %}
+            </p>
+        </section>
+        {% elif form.instance.report_key %}
+        <section class="card p-5" aria-label="{% trans 'Berichtsschlüssel' %}">
+            {% trans "Gespeicherter, unveränderbarer Schlüssel. Die schlüsselgebundenen Berichte werten Ereignisse aus." as legacy_report_help %}
+            {% include "components/_form_field.html" with field=form.report_key inline_help=legacy_report_help %}
+        </section>
+        {% endif %}
+
+        <section class="card p-5 space-y-4" aria-labelledby="type-details">
+            <h2 id="type-details" class="text-sm font-bold text-ink">{% trans "Weitere Angaben" %}</h2>
+            {% trans "Erscheint in der Typkonfiguration und in Paketen." as description_help %}
+            {% include "components/_form_field.html" with field=form.description inline_help=description_help %}
+            {% include "components/_form_field.html" with field=form.sort_order %}
+            <div class="grid gap-4 sm:grid-cols-2">
+                {% include "components/_form_field.html" with field=form.icon %}
+                {% include "components/_form_field.html" with field=form.color %}
+            </div>
+        </section>
 
         <div class="flex flex-col sm:flex-row gap-2.5 pt-2">
             <button type="submit" class="w-full sm:w-auto px-4 py-2 btn-primary">

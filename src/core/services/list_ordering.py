@@ -40,24 +40,13 @@ BASE_LOOKUPS = {
     "created_by": "created_by__username",
     "lead_user": "lead_user__username",
 }
-KNOWLEDGE_BASE_LOOKUPS = {
-    "title": "editorial_title",
-    "category": "editorial_category",
-    "status": "editorial_status",
-    "updated_at": "editorial_updated_at",
-}
 
 
 def sortable(column):
     if column.get("kind") == "field":
         field = column["field"]
         return not field.is_encrypted and field.field_type in SCALAR_TYPES
-    return column.get("kind") == "base" and (
-        column["base"] in BASE_LOOKUPS
-        or column["base"] == "last_contact"
-        or column.get("entity") == "knowledge"
-        and column["base"] in KNOWLEDGE_BASE_LOOKUPS
-    )
+    return column.get("kind") == "base" and (column["base"] in BASE_LOOKUPS or column["base"] == "last_contact")
 
 
 def resolve_ordering(facility, user, kind, value, *, strict=False):
@@ -187,19 +176,6 @@ def apply_list_ordering(qs, request, kind):
         if key == "last_contact":
             contacts = events_for_feed_read(facility, user).filter(client_id=OuterRef("pk")).order_by("-occurred_at")
             expression = Subquery(contacts.values("occurred_at")[:1])
-        elif kind == "knowledge" and key in KNOWLEDGE_BASE_LOOKUPS:
-            from core.services.knowledge import EDITORIAL_STATUSES, category_choices
-
-            alias = KNOWLEDGE_BASE_LOOKUPS[key]
-            labels = category_choices(facility) if key == "category" else EDITORIAL_STATUSES if key == "status" else {}
-            expression = (
-                Case(
-                    *[When(**{alias: item, "then": Value(str(label))}) for item, label in labels.items()],
-                    default=F(alias),
-                )
-                if labels
-                else F(alias)
-            )
         else:
             expression = _base_value(model, key, prefix)
             if key == "document_type":
@@ -251,7 +227,6 @@ def ordering_context(request, kind, columns=None, *, page_rows=None):
                 "label": labels[key],
                 "kind": "base" if key.split(":")[0] in sources else "unavailable",
                 "base": key.split(":")[-1],
-                "entity": ENTITY[kind],
             }
             for key in DEFAULT_KEYS[kind]
         ]

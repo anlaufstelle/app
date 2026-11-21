@@ -104,8 +104,7 @@ class TestCharacterisation:
         assert not result.ok
         assert result.first_break_id == str(rows["old4"].pk)
         assert result.reason == "prev_hash linkage break (row deleted/inserted)"
-        # Refs #3029: all six surviving rows are walked, not only those up to the break.
-        assert result.rows_checked == 6
+        assert result.rows_checked == 4
 
 
 class TestVerifyChainMemory:

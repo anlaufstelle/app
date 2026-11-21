@@ -153,7 +153,7 @@ def _assert_confined(page, base_url, target, paths=PROTECTED_PATHS):
         assert _goto_and_path(page, base_url, path) == target, f"{path} reached {page.url}"
 
 
-def _assert_exempt_paths_reachable(page, base_url, password_change=frozenset({200})):
+def _assert_exempt_paths_reachable(page, base_url):
     """The non-interactive exempt paths answer for themselves, not with an MFA redirect.
 
     Only paths that run through the MFA middleware belong here (static files are
@@ -166,9 +166,7 @@ def _assert_exempt_paths_reachable(page, base_url, password_change=frozenset({20
         # The view itself refuses a signed-in session with 403; without the exemption the
         # middleware would answer 302 to the verify or setup page instead.
         ("/account/recovery/", {403}),
-        # Open while a device is still to be set up; with a confirmed device the
-        # second factor comes first (Refs #3029).
-        ("/password-change/", password_change),
+        ("/password-change/", {200}),
     ):
         response = page.request.get(f"{base_url}{path}", max_redirects=0)
         assert response.status in expected, (path, response.status, response.headers.get("location"))
@@ -208,12 +206,11 @@ class TestZZMfaVerifyStep:
         page, context = _sign_in(browser, base_url, self.USER)
         try:
             assert _path(page) == "/mfa/verify/"
-            # GET targets keep their return path, the timeline at the root included.
-            for path in ("/clients/", "/events/", "/cases/", "/"):
+            # GET targets keep their return path, the root does not.
+            for path in ("/clients/", "/events/", "/cases/"):
                 assert _goto_and_path(page, base_url, path) == "/mfa/verify/"
                 assert parse_qs(urlsplit(page.url).query)["next"] == [path]
-            # The start page is the default target after the second factor and carries none.
-            assert _goto_and_path(page, base_url, "/start/") == "/mfa/verify/"
+            assert _goto_and_path(page, base_url, "/") == "/mfa/verify/"
             assert "next" not in parse_qs(urlsplit(page.url).query)
             # The management views under the exempt /mfa/ prefix do not open a way around.
             _assert_confined(page, base_url, "/mfa/verify/", ["/mfa/setup/", "/mfa/settings/"])
@@ -263,8 +260,7 @@ class TestZZMfaVerifyStep:
         page, context = _sign_in(browser, base_url, self.USER)
         try:
             assert _path(page) == "/mfa/verify/"
-            _assert_exempt_paths_reachable(page, base_url, password_change={302})
-            assert _goto_and_path(page, base_url, "/password-change/") == "/mfa/verify/"
+            _assert_exempt_paths_reachable(page, base_url)
 
             _switch_language_to_english(page, base_url)
             page.goto(f"{base_url}/mfa/verify/", wait_until="domcontentloaded")

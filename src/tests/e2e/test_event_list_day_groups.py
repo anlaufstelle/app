@@ -272,7 +272,7 @@ def test_grouped_row_layout_keyboard_expansion_and_detail_link(staff_page, base_
     expect(toggle).to_have_attribute("aria-expanded", "false")
     expect(details).to_be_hidden()
     page.keyboard.press("Enter")
-    link = page.get_by_test_id("event-detail-id-link").first
+    link = details.get_by_role("link", name="Zum Eintrag")
     expect(link).to_be_visible()
     wait_for_transition_end(details)
     if width == 390:
@@ -286,7 +286,7 @@ def test_grouped_row_layout_keyboard_expansion_and_detail_link(staff_page, base_
     expect(details).to_have_css("opacity", "1")
     scan = run_axe(page, base_url)
     assert not scan.violations, scan.violations
-    page.keyboard.press("Shift+Tab")
+    page.keyboard.press("Tab")
     expect(link).to_be_focused()
     page.keyboard.press("Enter")
     expect(page).to_have_url(re.compile(rf"/events/{detail_id.removeprefix('event-detail-')}/$"))
@@ -316,7 +316,7 @@ def _expand_first_card_with_slow_transition(page, base_url):
     details = page.locator(f"#{toggle.get_attribute('aria-controls')}")
     toggle.focus()
     page.keyboard.press("Enter")
-    link = page.get_by_test_id("event-detail-id-link").first
+    link = details.get_by_role("link", name="Zum Eintrag")
     expect(link).to_be_visible()
     # The slowed transition is still running here, which is the state the old measurement hit.
     # Alpine swaps the enter-start class for enter-end only on the next animation frame, so the

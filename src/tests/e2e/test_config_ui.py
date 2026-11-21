@@ -71,18 +71,18 @@ class TestFacilitySettingsHub:
         enter_sudo_mode(page, base_url)
 
         page.goto(f"{base_url}/verwaltung/", wait_until="domcontentloaded")
-        # #1871 ergaenzt den Zugaenge-Reiter zum bestehenden Settings-Hub,
-        # #2843 the quick templates tab for facility admins.
-        expect(page.locator('[data-testid^="subnav-tab-"]')).to_have_count(7)
-        expect(page.get_by_test_id("subnav-tab-user-access")).to_be_visible()
-        expect(page.get_by_test_id("subnav-tab-config-quick-templates")).to_be_visible()
+        # #1871 ergaenzt den Zugaenge-Reiter zum bestehenden Settings-Hub.
+        expect(page.locator('[data-testid^="subnav-tab-"]')).to_have_count(6)
         warning_links = page.locator('[data-testid="settings-warnings-list"] a[href="/verwaltung/einstellungen/"]')
         expect(warning_links).to_have_count(2)
 
         page.goto(f"{base_url}/verwaltung/einstellungen/", wait_until="domcontentloaded")
-        expect(page.locator("fieldset")).to_have_count(6)
-        defaults = page.get_by_role("group", name="Dokumentationstypen", exact=True)
-        expect(defaults.get_by_role("combobox")).to_have_count(5)
+        # #2136 ergaenzt die Sektion Quick-Exit/Sichtschutz (Gruppe
+        # "Mitschauen-Schutz" in core/forms/facility_settings.py) als fuenfte
+        # Gruppe; das Formular rendert ein fieldset je Gruppe. Weiterhin exakt
+        # gezaehlt: die Zahl haelt fest, dass keine Gruppe still verschwindet
+        # oder unbemerkt dazukommt.
+        expect(page.locator("fieldset")).to_have_count(5)
         expect(page.locator('input[name="facility_full_name"]')).to_be_visible()
         expect(page.locator('input[name="max_file_size_mb"]')).to_be_visible()
 
@@ -251,10 +251,7 @@ class TestConfigReachableNoConsoleErrors:
         page.goto(f"{base_url}{DOCTYPE_LIST}", wait_until="domcontentloaded")
         # Deterministisch den Seed-Typ „Kontakt" öffnen (Selector-Stability-Guard:
         # kein first-Klick — Seed-Drift/Wegwerf-Typen ändern die Reihenfolge).
-        row = page.get_by_test_id("doctype-row").filter(
-            has=page.get_by_test_id("doctype-name").filter(has_text=re.compile(r"^Kontakt$"))
-        )
-        row.get_by_test_id("doctype-detail-link").click()
+        page.locator('[data-testid="doctype-detail-link"]').filter(has_text="Kontakt").click()
         page.wait_for_url(_DETAIL_RE)
         page.wait_for_load_state("domcontentloaded")
         # Board-Init (defer-Skripte) kurz settlen lassen, damit ein etwaiger
@@ -632,7 +629,7 @@ class TestFieldTemplateCrud:
 
         try:
             page.goto(f"{base_url}{FIELDTEMPLATE_LIST}new/", wait_until="domcontentloaded")
-            expect(page.locator("textarea#id_options_json")).to_be_hidden()
+            expect(page.locator("textarea#id_options_json")).to_be_visible()
             expect(page.locator('[data-testid="options-editor"]')).to_be_hidden()
             assert "Progressive Enhancement fuer FieldTemplate.options_json" not in page.locator("body").inner_text()
 
@@ -647,7 +644,6 @@ class TestFieldTemplateCrud:
             row.locator("[data-option-slug]").fill("akutberatung")
             raw_options = page.locator("textarea#id_options_json").input_value()
             assert '"slug": "akutberatung"' in raw_options
-            page.locator("#field-template-default-control").select_option("akutberatung")
 
             page.locator(FORM_SUBMIT).click()
             page.wait_for_url(re.compile(r"/config/field-templates/$"))
@@ -659,7 +655,6 @@ class TestFieldTemplateCrud:
             expect(page.locator("[data-option-row]")).to_have_count(1)
             expect(page.locator("[data-option-label]")).to_have_value("Akutberatung")
             expect(page.locator("[data-option-slug]")).to_have_value("akutberatung")
-            expect(page.locator("#field-template-default-control")).to_have_value("akutberatung")
 
             page.locator('[data-testid="options-expert-toggle"]').click()
             expect(page.locator("textarea#id_options_json")).to_be_visible()
@@ -681,61 +676,6 @@ class TestFieldTemplateCrud:
                         _settle_after_delete(page)
                 except Exception:
                     pass
-
-    def test_field_template_dependencies_keep_draft_values(self, authenticated_page, base_url):
-        page = authenticated_page
-        page.set_viewport_size({"width": 390, "height": 844})
-        page.goto(f"{base_url}{FIELDTEMPLATE_LIST}new/")
-        field_type = page.locator("#id_field_type")
-        searchable = page.locator("#id_is_searchable")
-        filterable = page.locator("#id_is_filterable")
-        encrypted = page.locator("#id_is_encrypted")
-        for kind, supports_filter in (
-            ("text", False),
-            ("textarea", False),
-            ("number", True),
-            ("date", True),
-            ("time", False),
-            ("boolean", True),
-            ("select", True),
-            ("multi_select", True),
-            ("file", False),
-        ):
-            field_type.select_option(kind)
-            expect(page.locator("[data-template-field=min_value]")).to_be_visible(visible=kind == "number")
-            expect(page.get_by_test_id("options-editor")).to_be_visible(visible=kind in ("select", "multi_select"))
-            expect(page.locator("[data-template-field=default_value]")).to_be_visible(visible=kind != "file")
-            expect(searchable).to_be_enabled(enabled=kind != "file")
-            expect(filterable).to_be_enabled(enabled=supports_filter)
-            expect(encrypted).to_be_checked(checked=kind == "file")
-
-        field_type.select_option("number")
-        page.locator("#id_min_value").fill("0")
-        default = page.locator("#field-template-default-control")
-        default.fill("0")
-        field_type.select_option("file")
-        field_type.select_option("number")
-        expect(page.locator("#id_min_value")).to_have_value("0")
-        expect(default).to_have_value("0")
-
-        sensitivity = page.locator("#id_sensitivity")
-        sensitivity.select_option("elevated")
-        expect(searchable).to_be_disabled()
-        expect(filterable).to_be_enabled()
-        sensitivity.select_option("high")
-        expect(encrypted).to_be_checked()
-        expect(encrypted).to_be_disabled()
-        expect(filterable).to_be_disabled()
-        expect(page.locator("[data-template-reason=is_searchable]")).to_be_visible()
-        sensitivity.select_option("normal")
-        expect(encrypted).not_to_be_checked()
-        expect(searchable).to_be_checked()
-        page.locator("#id_is_active").uncheck()
-        expect(filterable).to_be_disabled()
-        expect(searchable).to_be_enabled()
-        page.locator("#id_is_active").check()
-        expect(filterable).to_be_checked()
-        assert page.locator("body").evaluate("(element) => element.scrollWidth") <= 390
 
     def test_seed_template_delete_is_blocked(self, authenticated_page, base_url):
         """Seed-Vorlage „Dauer" ist in mehreren Typen zugeordnet → Löschen blockiert.

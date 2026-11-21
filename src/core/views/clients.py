@@ -55,7 +55,6 @@ from core.services.client import (
 from core.services.client.history_status import pending_history_count
 from core.services.client.restriction import PROCESSING_RESTRICTED_MESSAGE
 from core.services.compliance import user_can_see_document_type
-from core.services.dashboard.quick_templates import apply_template, get_template_for_user
 from core.services.dynamic_data import (
     build_dynamic_data_context,
     decrypt_dynamic_text_data,
@@ -95,7 +94,6 @@ from core.views._owner_dynamic_fields import (
     _lock_invisible_document_type,
     _values_at_risk,
 )
-from core.views._quick_template_choices import quick_template_initial, render_quick_template_form
 from core.views.mixins import (
     AssistantOrAboveRequiredMixin,
     FilteredPaginatedListMixin,
@@ -378,25 +376,13 @@ class ClientCreateView(StaffRequiredMixin, View):
     """Create a new client."""
 
     def get(self, request):
-        facility = request.current_facility
-        entity = DocumentType.EntityType.CLIENT
-        template = get_template_for_user(request.user, facility, request.GET.get("template"), entity_type=entity)
-        form = ClientForm(
-            facility=facility,
-            user=request.user,
-            initial=quick_template_initial(template),
-        )
-        data_form = (
-            _client_data_form(request, template.document_type, initial_data=apply_template(template))[0]
-            if template
-            else _rerender_data_form(request, form["document_type"].value())
-        )
+        form = ClientForm(facility=request.current_facility, user=request.user)
         context = {
             "form": form,
-            "data_form": data_form,
+            "data_form": _rerender_data_form(request, form["document_type"].value()),
             "is_edit": False,
         }
-        return render_quick_template_form(request, "core/clients/form.html", context, entity, applied=template)
+        return render(request, "core/clients/form.html", context)
 
     def post(self, request):
         facility = request.current_facility
@@ -408,18 +394,15 @@ class ClientCreateView(StaffRequiredMixin, View):
                 "data_form": _rerender_data_form(request, form["document_type"].value(), files=request.FILES),
                 "is_edit": False,
             }
-            return render_quick_template_form(
-                request, "core/clients/form.html", context, DocumentType.EntityType.CLIENT
-            )
+            return render(request, "core/clients/form.html", context)
 
         doc_type = form.cleaned_data.get("document_type")
         data_form, restricted = _client_data_form(request, doc_type, data=request.POST, files=request.FILES)
         if not data_form.is_valid():
-            return render_quick_template_form(
+            return render(
                 request,
                 "core/clients/form.html",
                 {"form": form, "data_form": data_form, "is_edit": False},
-                DocumentType.EntityType.CLIENT,
             )
 
         # M24/AP4 (Refs #1738): Uploads vom Textteil trennen — Muster
@@ -469,11 +452,10 @@ class ClientCreateView(StaffRequiredMixin, View):
             # add_error-Feld-Mapping auf Nicht-Formularfelder.
             for message in e.messages:
                 form.add_error(None, message)
-            return render_quick_template_form(
+            return render(
                 request,
                 "core/clients/form.html",
                 {"form": form, "data_form": data_form, "is_edit": False},
-                DocumentType.EntityType.CLIENT,
             )
         except IntegrityError as exc:
             # A concurrent request took the pseudonym between the form check and
@@ -481,11 +463,10 @@ class ClientCreateView(StaffRequiredMixin, View):
             if not is_pseudonym_conflict(exc):
                 raise
             form.add_error("pseudonym", PSEUDONYM_TAKEN_MESSAGE)
-            return render_quick_template_form(
+            return render(
                 request,
                 "core/clients/form.html",
                 {"form": form, "data_form": data_form, "is_edit": False},
-                DocumentType.EntityType.CLIENT,
             )
 
         messages.success(request, _("Person wurde angelegt."))
@@ -526,11 +507,6 @@ class ClientInlineCreateView(StaffRequiredMixin, View):
                 pseudonym=form.cleaned_data["pseudonym"],
                 contact_stage=form.cleaned_data["contact_stage"],
             )
-        except ValidationError as e:
-            # The modal has no type or dynamic fields; the service refusal becomes a form error.
-            for message in e.messages:
-                form.add_error(None, message)
-            return render(request, self.template_name, {"form": form})
         except IntegrityError as exc:
             # A concurrent request took the pseudonym between the form check and the write.
             if not is_pseudonym_conflict(exc):

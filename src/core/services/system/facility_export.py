@@ -212,7 +212,6 @@ def _serialize_field_template(field_template: FieldTemplate) -> dict:
         "field_type": field_template.field_type,
         "min_value": field_template.min_value,
         "max_value": field_template.max_value,
-        "stopwatch_enabled": field_template.stopwatch_enabled,
         "is_required": field_template.is_required,
         "is_encrypted": field_template.is_encrypted,
         "show_in_read_views": field_template.show_in_read_views,

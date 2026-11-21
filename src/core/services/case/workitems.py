@@ -898,7 +898,6 @@ def update_workitem(
             entity_type=DocumentType.EntityType.WORKITEM,
             entity_type_error=_("Der Dokumentationstyp muss für Aufgaben gelten."),
             old_data=locked_state.data_json,
-            keep_unassigned=effective_type == locked_state.document_type,
         )
 
     discarded_count = require_confirmed_type_loss(locked_state, effective_type, confirmed=confirm_data_loss)

@@ -18,6 +18,20 @@ class TestDashboardStartseite:
         assert page.url.endswith("/")
         assert page.locator("h1").inner_text() == "Zeitstrom"
 
+    def test_aktivitaetslog_redirects(self, authenticated_page, base_url):
+        page = authenticated_page
+        page.goto(f"{base_url}/aktivitaetslog/")
+        page.wait_for_load_state("domcontentloaded")
+        # Should redirect to root
+        assert page.url.rstrip("/") == base_url.rstrip("/") or page.url.endswith("/")
+        assert page.locator("h1").inner_text() == "Zeitstrom"
+
+    def test_timeline_redirects(self, authenticated_page, base_url):
+        page = authenticated_page
+        page.goto(f"{base_url}/timeline/")
+        page.wait_for_load_state("domcontentloaded")
+        assert page.locator("h1").inner_text() == "Zeitstrom"
+
 
 class TestGlobalSearch:
     """Globale Suche in der Sidebar."""

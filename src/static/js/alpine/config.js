@@ -33,491 +33,172 @@ document.addEventListener("alpine:init", () => {
         },
     }));
 
-    /**
-     * Blendet die nur für Ereignis-Typen wirksamen Felder des Dokumentationstyp-
-     * Formulars aus, sobald ein anderer Entitätstyp gewählt ist (Refs #1757,
-     * Option C aus #1731).
-     *
-     * Die Komponente kennt WEDER Feldnamen NOCH Entitätstypen — beides kommt
-     * als data-Attribut vom Wurzelelement und stammt dort aus
-     * ``DocumentTypeForm.EVENT_ONLY_FIELDS``:
-     *
-     *   data-entity-scope-value    Entitätstyp, bei dem die Felder sichtbar sind
-     *   data-entity-scoped-fields  Feldnamen (leerzeichengetrennt)
-     *
-     * Reines UI-Ausblenden: die Eingabefelder bleiben im DOM und aktiviert,
-     * ihre Werte werden also unverändert mitgepostet. Kein Feld fällt durchs
-     * Ausblenden auf den Modell-Default zurück — ``name``, Teil des Natural
-     * Keys ``(facility, name)``, steht ohnehin nie in ``EVENT_ONLY_FIELDS``
-     * und ist damit nie betroffen. Ohne JavaScript bleibt alles sichtbar.
-     *
-     * Der ``change``-Listener wird hier in ``init()`` gesetzt statt per
-     * ``@change`` im Template: das Select kommt aus ``components/_form_field.html``
-     * (kein Ort für ein Alpine-Attribut), und so bleibt das Markup komplett frei
-     * von Alpine-Ausdrücken — CSP-Guard-fest, auch bei künftigen Verschärfungen.
-     */
     Alpine.data("documentTypeEntityFields", () => ({
-        select: null,
-        scopeValue: "",
-        wrappers: [],
-        extraWrappers: [],
-        systemTypeSelect: null,
-        reportKeySelect: null,
-        reportKeyDefaults: {},
-        reportKeyTouched: false,
-        reportKeyBindings: {},
-        reportKeyBindingsOutput: null,
-        reportKeyWarnings: {},
-        reportKeyWarningsOutput: null,
-        reportKeyWarningsContainer: null,
-        reportKeyExcludedValue: "",
-        reportKeyEmptyLabel: "",
-        reportKeyExcludedLabel: "",
-        reportKeyUnboundLabel: "",
-        minContactStageSelect: null,
-        minContactStageDefaults: {},
         init() {
             const root = this.$el;
-            this.select = root.querySelector("select[name='entity_type']");
-            this.scopeValue = root.dataset.entityScopeValue || "";
-            const names = (root.dataset.entityScopedFields || "").split(/\s+/).filter(Boolean);
-            this.wrappers = names
-                .map((name) => root.querySelector("#id_" + name))
-                .filter((el) => el !== null)
-                .map((el) => el.closest("div"))
-                .filter((el) => el !== null && el !== root);
-            this.extraWrappers = Array.from(root.querySelectorAll("[data-entity-scoped-extra]"));
-            this.initReportKeyDefaults(root);
-            this.initMinContactStageDefaults(root);
-            if (!this.select) {
-                // Bearbeiten-Formular ohne Select (theoretisch) oder fremdes
-                // Markup: nichts ausblenden — sichtbar ist der sichere Zustand.
-                return;
-            }
-            this.select.addEventListener("change", () => this.applyScope());
-            this.applyScope();
-        },
-        /**
-         * Vorbelegung des Berichtsschlüssels beim Anlegen (E3, Refs #1849).
-         *
-         * Auch hier kennt die Komponente WEDER Systemtypen NOCH Schlüssel: die
-         * Paare kommen als ``data-report-key-defaults`` vom Wurzelelement und
-         * stammen dort aus ``DocumentTypeForm.REPORT_KEY_DEFAULTS``.
-         *
-         *   data-report-key-defaults  "systemtyp:schlüssel systemtyp:schlüssel"
-         *
-         * Drei Grenzen, die den Vorschlag von einem Zwang unterscheiden
-         * (Entscheide E-D/E-I):
-         *
-         * 1. Sobald die Nutzerin den Schlüssel selbst angefasst hat, greift die
-         *    Vorbelegung nicht mehr — ihre Wahl gewinnt.
-         * 2. Ein bereits gesetzter Wert wird nie überschrieben (beim Bearbeiten
-         *    ist das Feld ohnehin gesperrt).
-         * 3. Serverseitig wird NICHTS nachgefüllt: ohne JavaScript bleibt das
-         *    Feld leer, und „leer" ist die sichere Richtung (keine
-         *    Berichtszuordnung statt einer ungefragt gesetzten).
-         */
-        initReportKeyDefaults(root) {
-            this.systemTypeSelect = root.querySelector("select[name='system_type']");
-            this.reportKeySelect = root.querySelector("select[name='report_key']");
-            this.reportKeyBindingsOutput = root.querySelector("[data-report-key-bindings-output]");
-            this.reportKeyWarningsOutput = root.querySelector("[data-report-key-warnings-output]");
-            this.reportKeyWarningsContainer = root.querySelector("[data-report-key-warnings-container]");
-            this.reportKeyExcludedValue = root.dataset.reportKeyExcludedValue || "";
-            this.reportKeyEmptyLabel = root.dataset.reportKeyEmptyLabel || "";
-            this.reportKeyExcludedLabel = root.dataset.reportKeyExcludedLabel || "";
-            this.reportKeyUnboundLabel = root.dataset.reportKeyUnboundLabel || "";
-            try {
-                const parsed = JSON.parse(root.dataset.reportKeyBindings || "{}");
-                this.reportKeyBindings = parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed : {};
-            } catch (_error) {
-                // Defektes oder altes Markup darf weder das Formular noch die
-                // übrige Entity-Scope-Komponente lahmlegen.
-                this.reportKeyBindings = {};
-            }
-            try {
-                const parsed = JSON.parse(root.dataset.reportKeyWarnings || "{}");
-                this.reportKeyWarnings = parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed : {};
-            } catch (_error) {
-                this.reportKeyWarnings = {};
-            }
-            if (!this.reportKeySelect) {
-                return;
-            }
-            this.reportKeySelect.addEventListener("change", () => {
+            const find = (name) => root.querySelector("[name='" + name + "']");
+            const read = (key) => JSON.parse(root.dataset[key] || "{}") || {};
+            this.select = find("entity_type");
+            this.systemTypeSelect = find("system_type");
+            this.reportKeySelect = find("report_key");
+            this.minContactStageSelect = find("min_contact_stage");
+            this.tally = find("tally_enabled");
+            this.sensitivity = find("sensitivity");
+            this.active = find("is_active");
+            this.eventSection = root.querySelector("[data-event-settings]");
+            this.eventFields = (root.dataset.entityScopedFields || "").split(/\s+/).filter(Boolean)
+                .map(find).filter(Boolean).map((field) => ({
+                    field, wrapper: field.closest("div"), locked: field.disabled,
+                }));
+            this.minContactStageDefaults = this.readPairs(root.dataset.minContactStageDefaults);
+            this.reportKeyDefaults = this.readPairs(root.dataset.reportKeyDefaults);
+            this.reportKeyBindings = read("reportKeyBindings");
+            this.reportKeyWarnings = read("reportKeyWarnings");
+            this.tallyFeedback = read("tallyFeedback");
+            this.reportKeyTouched = root.dataset.bound === "true" || Boolean(this.reportKeySelect?.value);
+            this.reportKeySelect?.addEventListener("change", () => {
                 this.reportKeyTouched = true;
                 this.renderReportKeyBindings();
             });
+            this.systemTypeSelect?.addEventListener("change", () => this.applySystemType());
+            this.minContactStageSelect?.addEventListener("change", () => { this.stageProposed = false; });
+            for (const field of [this.select, this.minContactStageSelect, this.tally, this.sensitivity, this.active]) {
+                field?.addEventListener("change", () => this.renderDependencies());
+            }
+            this.renderDependencies();
             this.renderReportKeyBindings();
-            if (!this.systemTypeSelect || this.reportKeySelect.disabled) {
-                return;
-            }
-            (root.dataset.reportKeyDefaults || "")
-                .split(/\s+/)
-                .filter(Boolean)
-                .forEach((pair) => {
-                    const [systemType, reportKey] = pair.split(":");
-                    if (systemType && reportKey) {
-                        this.reportKeyDefaults[systemType] = reportKey;
-                    }
-                });
-            this.systemTypeSelect.addEventListener("change", () => this.applyReportKeyDefault());
-        },
-        /**
-         * Pre-fill and required marker of the minimum contact stage.
-         *
-         * The pairs ``system_type:stage`` come from
-         * ``DocumentTypeForm.MIN_CONTACT_STAGE_REQUIRED_DEFAULTS`` via
-         * ``data-min-contact-stage-defaults``; the component knows neither
-         * system types nor stages. A listed system type makes the stage
-         * mandatory: choosing it proposes the stage (only into an empty
-         * select) and shows the required marker. Without JavaScript the
-         * server-side error carries the rule.
-         */
-        initMinContactStageDefaults(root) {
-            this.minContactStageSelect = root.querySelector("select[name='min_contact_stage']");
-            const systemTypeSelect = root.querySelector("select[name='system_type']");
-            if (!this.minContactStageSelect || !systemTypeSelect) {
-                return;
-            }
-            (root.dataset.minContactStageDefaults || "")
-                .split(/\s+/)
-                .filter(Boolean)
-                .forEach((pair) => {
-                    const [systemType, stage] = pair.split(":");
-                    if (systemType && stage) {
-                        this.minContactStageDefaults[systemType] = stage;
-                    }
-                });
-            this.renderMinContactStageRequired(root, systemTypeSelect);
-            systemTypeSelect.addEventListener("change", () => {
-                const proposal = this.minContactStageDefaults[systemTypeSelect.value];
-                if (proposal && !this.minContactStageSelect.value) {
-                    this.minContactStageSelect.value = proposal;
-                }
-                this.renderMinContactStageRequired(root, systemTypeSelect);
-            });
-        },
-        renderMinContactStageRequired(root, systemTypeSelect) {
-            const required = Object.prototype.hasOwnProperty.call(this.minContactStageDefaults, systemTypeSelect.value);
-            const label = root.querySelector("label[for='" + this.minContactStageSelect.id + "']");
-            if (label) {
-                let marker = label.querySelector("[data-required-marker]");
-                if (!marker && required) {
-                    marker = document.createElement("span");
-                    marker.setAttribute("data-required-marker", "");
-                    marker.textContent = " *";
-                    label.appendChild(marker);
-                }
-                if (marker) {
-                    marker.hidden = !required;
-                }
-            }
-            if (required) {
-                this.minContactStageSelect.setAttribute("aria-required", "true");
-            } else {
-                this.minContactStageSelect.removeAttribute("aria-required");
+            const error = root.querySelector('[aria-invalid="true"]:enabled:not([hidden] *)');
+            if (error) {
+                error.focus();
+            } else if (root.querySelector("[role='alert']")) {
+                const summary = root.querySelector("[role='alert']");
+                summary.tabIndex = -1;
+                summary.focus();
             }
         },
-        applyReportKeyDefault() {
-            if (this.reportKeyTouched || this.reportKeySelect.value) {
-                return;
+        readPairs(value) {
+            return Object.fromEntries((value || "").split(/\s+/).filter(Boolean).map((pair) => pair.split(":")));
+        },
+        applySystemType() {
+            const system = this.systemTypeSelect.value;
+            const stage = this.minContactStageDefaults[system];
+            if (this.minContactStageSelect && (this.stageProposed || (stage && !this.minContactStageSelect.value))) {
+                this.minContactStageSelect.value = stage || "";
+                this.stageProposed = Boolean(stage);
             }
-            const vorschlag = this.reportKeyDefaults[this.systemTypeSelect.value];
-            if (vorschlag) {
-                this.reportKeySelect.value = vorschlag;
-                this.renderReportKeyBindings();
+            if (this.reportKeySelect && !this.reportKeyTouched && !this.reportKeySelect.disabled) {
+                this.reportKeySelect.value = this.reportKeyDefaults[system] || "";
             }
+            this.renderReportKeyBindings();
+            this.renderDependencies();
         },
         renderReportKeyBindings() {
-            if (!this.reportKeyBindingsOutput || !this.reportKeySelect) {
+            const root = this.$el;
+            const output = root.querySelector("[data-report-key-bindings-output]");
+            if (!output || !this.reportKeySelect) {
                 return;
             }
             const key = this.reportKeySelect.value;
-            const warnings = key && key !== this.reportKeyExcludedValue ? this.reportKeyWarnings[key] : [];
-            const warningText = Array.isArray(warnings) ? warnings.join(" · ") : "";
-            if (this.reportKeyWarningsOutput) {
-                this.reportKeyWarningsOutput.textContent = warningText;
+            const names = Object.hasOwn(this.reportKeyBindings, key) ? this.reportKeyBindings[key] : [];
+            const excluded = key === root.dataset.reportKeyExcludedValue;
+            const warnings = !excluded && Object.hasOwn(this.reportKeyWarnings, key) ? this.reportKeyWarnings[key] : [];
+            output.textContent = !key ? root.dataset.reportKeyEmptyLabel
+                : excluded ? root.dataset.reportKeyExcludedLabel
+                : names.join(" · ") || root.dataset.reportKeyUnboundLabel;
+
+            const warningContainer = root.querySelector("[data-report-key-warnings-container]");
+            if (warningContainer) {
+                warningContainer.hidden = !warnings.length;
+                root.querySelector("[data-report-key-warnings-output]").textContent = warnings.join(" · ");
             }
-            if (this.reportKeyWarningsContainer) {
-                this.reportKeyWarningsContainer.hidden = !warningText;
-            }
-            if (!key) {
-                this.reportKeyBindingsOutput.textContent = this.reportKeyEmptyLabel;
-                return;
-            }
-            if (key === this.reportKeyExcludedValue) {
-                this.reportKeyBindingsOutput.textContent = this.reportKeyExcludedLabel;
-                return;
-            }
-            const names = this.reportKeyBindings[key];
-            this.reportKeyBindingsOutput.textContent =
-                Array.isArray(names) && names.length > 0 ? names.join(" · ") : this.reportKeyUnboundLabel;
         },
-        applyScope() {
-            const inScope = this.select.value === this.scopeValue;
-            this.wrappers.forEach((wrapper) => {
-                // Ein Feld mit Fehlermeldung bleibt IMMER sichtbar: eine
-                // unsichtbare Validierungsmeldung blockierte das Formular sonst
-                // ohne erkennbaren Grund (z. B. „Aufbewahrungsfrist >= 1" nach
-                // einem Wechsel auf Person/Fall).
-                const hasError = wrapper.querySelector("[role='alert']") !== null;
-                const hide = !inScope && !hasError;
-                if (hide) {
-                    // Refs #1776: das ist der VOR jedem Server-Roundtrip
-                    // greifende Fall — ein HTML5-Constraint (z. B. "min" an
-                    // retention_days) auf einem ausgeblendeten Feld blockiert
-                    // das Absenden ohne sichtbare Meldung, weil der Browser
-                    // kein unsichtbares Feld fokussieren kann, um die
-                    // Fehler-Bubble zu zeigen. Nur INVALIDE Werte werden
-                    // geleert (Konstraint "lösen" durch Wert-Leerung) —
-                    // konsistent mit dem serverseitigen Bereinigen
-                    // (``DocumentTypeForm.clean``, Punkt 5 aus #1776): fuer
-                    // entity_type != event wird retention_days beim
-                    // Speichern ohnehin verworfen. Gueltige Werte anderer
-                    // ausgeblendeter Felder (z. B. system_type) bleiben
-                    // unangetastet, falls die Nutzerin zurueckwechselt.
-                    wrapper.querySelectorAll("input, select, textarea").forEach((field) => {
-                        if (!field.checkValidity()) {
-                            field.value = "";
-                        }
-                    });
+        renderDependencies() {
+            const root = this.$el;
+            const entity = this.select?.value || root.dataset.entityScopeValue;
+            const event = entity === root.dataset.entityScopeValue;
+            const ban = Object.hasOwn(this.minContactStageDefaults, this.systemTypeSelect?.value);
+            const highRules = root.querySelector("[data-high-rules]");
+            if (highRules) {
+                highRules.hidden = this.sensitivity.value !== root.dataset.highSensitivity;
+            }
+            for (const { field, wrapper, locked } of this.eventFields) {
+                if (!this.eventSection && root.dataset.edit === "true") {
+                    continue;
                 }
+                const hide = !event && !wrapper.querySelector("[role='alert']");
                 wrapper.hidden = hide;
-            });
-            this.extraWrappers.forEach((wrapper) => {
-                wrapper.hidden = !inScope;
-            });
-        },
-    }));
-
-    Alpine.data("fieldTemplateDependencies", () => ({
-        init() {
-            const form = this.$el;
-            const read = (id, fallback) => JSON.parse(form.querySelector("#field-template-" + id).textContent) || fallback;
-            this.typeRules = read("type-rules", {});
-            this.searchScopes = read("search-scopes", []);
-            this.reportTypes = read("report-types", {});
-            this.protectedFields = new Set(read("protected-fields", []));
-            this.initialType = form.elements.field_type.value;
-            this.currentType = this.initialType;
-            this.initialSensitivity = form.elements.sensitivity.value;
-            this.checkboxes = {};
-            for (const name of ["is_encrypted", "is_searchable", "is_filterable", "show_as_badge"]) {
-                this.checkboxes[name] = {
-                    intent: form.elements[name].checked,
-                    disabled: form.elements[name].disabled || this.protectedFields.has(name),
-                };
+                field.disabled = locked || hide || (field === this.tally && ban);
             }
-            this.initialEncryption = this.checkboxes.is_encrypted.intent;
-            this.defaultDrafts = {};
-            form.addEventListener("change", (event) => {
-                const name = event.target.name;
-                if (Object.hasOwn(this.checkboxes, name)) {
-                    this.checkboxes[name].intent = event.target.checked;
-                }
-                if (name === "field_type") {
-                    this.defaultDrafts[this.currentType] = form.elements.default_value.value;
-                    this.currentType = event.target.value;
-                    form.elements.default_value.value = this.defaultDrafts[this.currentType] ??
-                        (["text", "textarea"].includes(this.currentType) &&
-                         ["text", "textarea"].includes(this.initialType) ? this.defaultDrafts[this.initialType] || "" : "");
-                    this.renderDefault();
-                }
-                this.update();
+            if (this.eventSection) {
+                this.eventSection.hidden = !event && !this.eventSection.querySelector("[role='alert']");
+            }
+            root.querySelectorAll("[data-entity-scoped-extra]").forEach((wrapper) => {
+                wrapper.hidden = !event;
             });
-            form.elements.options_json.addEventListener("input", () => {
-                if (this.typeRules[this.currentType]?.has_options) this.renderDefault();
-            });
-            this.update();
-            this.renderDefault();
+            this.renderStageRequired(event && ban);
+            this.renderTally(ban);
         },
-        field(name) {
-            return this.$el.querySelector("[data-template-field='" + name + "']");
-        },
-        reason(name, message) {
-            const note = this.$el.querySelector("[data-template-reason='" + name + "']");
-            const field = this.$el.querySelector("#id_" + name);
-            if (!note || !field) return;
-            if (note.textContent !== message) note.textContent = message;
-            note.hidden = !message;
-            const described = new Set((field.getAttribute("aria-describedby") || "").split(/\s+/).filter(Boolean));
-            if (message) described.add(note.id);
-            else described.delete(note.id);
-            if (described.size) field.setAttribute("aria-describedby", [...described].join(" "));
-            else field.removeAttribute("aria-describedby");
-        },
-        show(name, applicable) {
-            const wrapper = this.field(name);
-            const visible = applicable || wrapper.hasAttribute("data-template-invalid");
-            wrapper.hidden = !visible;
-            this.$el.elements[name].disabled = !visible;
-        },
-        checkbox(name, forced, reason, keepIntent = false) {
-            const state = this.checkboxes[name];
-            const field = this.$el.querySelector("#id_" + name);
-            const disabled = forced !== null || state.disabled;
-            field.checked = forced ?? state.intent;
-            field.disabled = disabled;
-            this.reason(name, state.disabled ? this.$el.dataset.protectedField : reason);
-            if (disabled) {
-                if (!state.mirror) {
-                    state.mirror = document.createElement("input");
-                    state.mirror.type = "hidden";
-                    field.after(state.mirror);
-                }
-                state.mirror.name = name;
-                state.mirror.disabled = false;
-                state.mirror.value = String(keepIntent || state.disabled ? state.intent : field.checked);
-            } else if (state.mirror) {
-                state.mirror.disabled = true;
-                state.mirror.removeAttribute("name");
+        renderStageRequired(required) {
+            const field = this.minContactStageSelect;
+            if (!field) {
+                return;
             }
-            return field.checked;
-        },
-        update() {
-            const form = this.$el;
-            const {dataset, elements} = form;
-            const rules = this.typeRules[this.currentType];
-            if (!rules) return;
-            const sensitivity = elements.sensitivity.value;
-            const high = sensitivity === "high";
-            const sensitive = high || sensitivity === "elevated";
-            this.show("options_json", rules.has_options);
-            this.show("min_value", rules.has_range);
-            this.show("max_value", rules.has_range);
-            this.show("stopwatch_enabled", rules.has_range);
-            this.show("default_value", rules.allows_default);
-            const encrypted = this.checkbox("is_encrypted", high || rules.forces_encryption ? true : null,
-                rules.forces_encryption ? dataset.encryptionFile : high ? dataset.encryptionHigh : "");
-            const searchable = this.checkbox("is_searchable", encrypted || sensitive ? false : null,
-                encrypted ? dataset.searchEncrypted : sensitive ? dataset.searchSensitive : dataset.searchEligible);
-            const active = elements.is_active.checked;
-            const filterable = this.checkbox("is_filterable", encrypted || !rules.filterable || !active ? false : null,
-                encrypted ? dataset.filterEncrypted : !rules.filterable ? dataset.filterType : !active ? dataset.filterInactive : "",
-                !active && !encrypted && rules.filterable);
-            const visible = elements.show_in_read_views.checked;
-            this.checkbox("show_as_badge", visible ? null : false, visible ? "" : dataset.badgeHidden, true);
-            const discovery = form.querySelector("[data-template-discovery]");
-            const canBeSearched = searchable && (!this.searchScopes.length || this.searchScopes.some((scope) => scope.can_index));
-            discovery.hidden = visible || (!canBeSearched && !filterable);
-            discovery.textContent = discovery.hidden ? "" : dataset.hiddenDiscovery;
-            form.querySelector("[data-template-type-warning]").hidden =
-                dataset.isEdit !== "true" || this.initialType === this.currentType;
-            const booleanHint = form.querySelector("[data-template-reason='is_required']");
-            booleanHint.hidden = this.currentType !== "boolean" || !elements.is_required.checked;
-            if (booleanHint.hidden) elements.is_required.removeAttribute("aria-describedby");
-            else elements.is_required.setAttribute("aria-describedby", booleanHint.id);
-            const warning = form.querySelector("[data-template-protection-warning]");
-            if (warning) warning.hidden = this.initialEncryption === encrypted && this.initialSensitivity === sensitivity;
-            const defaultNumber = form.querySelector("#field-template-default-control[type='number']");
-            if (defaultNumber) {
-                defaultNumber.min = elements.min_value.value;
-                defaultNumber.max = elements.max_value.value;
+            const label = this.$el.querySelector("label[for='" + field.id + "']");
+            let marker = label?.querySelector("[data-required-marker]");
+            if (label && !marker && required) {
+                marker = document.createElement("span");
+                marker.setAttribute("data-required-marker", "");
+                marker.textContent = " *";
+                label.appendChild(marker);
             }
-            this.renderSearchStatus(searchable);
-            this.updateReportKeys();
-        },
-        renderSearchStatus(searchable) {
-            const form = this.$el;
-            const list = form.querySelector("[data-template-index-status]");
-            if (!list) return;
-            list.replaceChildren(...this.searchScopes.map((scope) => {
-                const row = document.createElement("li");
-                const status = searchable && scope.can_index ? form.dataset.indexOn : form.dataset.indexOff;
-                row.textContent = `${scope.name} (${scope.level}) · ${status}`;
-                return row;
-            }));
-            list.hidden = !this.searchScopes.length;
-        },
-        updateReportKeys() {
-            const select = this.$el.elements.report_key;
-            if (select.disabled) return;
-            const selectedTypes = this.reportTypes[select.value];
-            this.reason("report_key", selectedTypes && !selectedTypes.includes(this.currentType)
-                ? this.$el.dataset.reportIncompatible : "");
-            for (const option of select.options) {
-                const types = this.reportTypes[option.value];
-                option.disabled = Boolean(types && !types.includes(this.currentType) && !option.selected);
+            if (marker) {
+                marker.hidden = !required;
             }
-        },
-        renderDefault() {
-            const form = this.$el;
-            const original = form.elements.default_value;
-            const label = this.field("default_value").querySelector("label");
-            const oldControl = form.querySelector("#field-template-default-control");
-            oldControl?.remove();
-            original.hidden = false;
-            label.htmlFor = original.id;
-            this.reason("default_value", "");
-            if (!this.typeRules[this.currentType]?.allows_default || this.currentType === "textarea") return;
-
-            const kind = this.currentType;
-            const value = original.value;
-            let control;
-            if (["boolean", "select", "multi_select"].includes(kind)) {
-                control = this.defaultSelect(kind, value);
+            if (required) {
+                field.setAttribute("aria-required", "true");
             } else {
-                control = document.createElement("input");
-                control.type = ["number", "date", "time"].includes(kind) ? kind : "text";
-                if (kind === "number") control.step = "1";
-                if (kind === "time") control.step = "1";
-                control.value = value;
-                if ((value && !control.value) || (kind === "text" && /[\r\n]/.test(value))) return;
-                if (kind === "number") {
-                    control.min = form.elements.min_value.value;
-                    control.max = form.elements.max_value.value;
-                }
+                field.removeAttribute("aria-required");
             }
-            control.id = "field-template-default-control";
-            control.className = original.className;
-            for (const name of ["aria-describedby", "aria-invalid"]) {
-                if (original.hasAttribute(name)) control.setAttribute(name, original.getAttribute(name));
+            const help = this.$el.querySelector("[data-stage-required]");
+            if (help) {
+                help.hidden = !required;
             }
-            control.addEventListener("input", () => {
-                original.value = control.multiple
-                    ? Array.from(control.selectedOptions, (option) => option.value).join(", ")
-                    : control.value;
-            });
-            original.hidden = true;
-            original.after(control);
-            label.htmlFor = control.id;
         },
-        defaultSelect(kind, raw) {
-            const {dataset, elements} = this.$el;
-            const select = document.createElement("select");
-            select.multiple = kind === "multi_select";
-            if (select.multiple) select.size = 4;
-            if (!select.multiple) select.add(new Option(dataset.defaultEmpty, ""));
-            let values = raw;
-            if (kind === "boolean") {
-                values = raw.toLowerCase();
-                if (values === "1") values = "true";
-                if (values === "0") values = "false";
+        renderTally(ban) {
+            const root = this.$el;
+            const output = root.querySelector("[data-tally-status]");
+            if (!output || !this.tally) {
+                return;
             }
-            const selected = new Set(values.split(",").map((value) => value.trim()).filter(Boolean));
-            const choices = new Map();
-            if (kind === "boolean") {
-                choices.set("true", dataset.defaultYes);
-                choices.set("false", dataset.defaultNo);
-            } else {
-                try {
-                    for (const option of JSON.parse(elements.options_json.value || "[]")) {
-                        if (option?.slug && option.label && option.is_active !== false) choices.set(option.slug, option.label);
-                    }
-                } catch (_error) {
-                    // Invalid expert JSON is reported by the options editor and server.
+            if (root.dataset.edit !== "true") {
+                if (ban && this.tallyDraft === undefined) {
+                    this.tallyDraft = this.tally.checked;
+                    this.tally.checked = false;
+                } else if (!ban && this.tallyDraft !== undefined) {
+                    this.tally.checked = this.tallyDraft;
+                    this.tallyDraft = undefined;
                 }
             }
-            for (const [value, label] of choices) {
-                select.add(new Option(label, value, false, selected.has(value)));
+            const reasons = [...(this.tallyFeedback.reasons || [])];
+            const roles = this.tallyFeedback.roles?.[this.sensitivity.value] || [];
+            if (ban) {
+                reasons.unshift(root.dataset.tallyBan);
+            } else if (!this.tally.checked) {
+                reasons.unshift(root.dataset.tallyOff);
             }
-            for (const value of selected) {
-                if (!choices.has(value)) select.add(new Option(dataset.defaultInvalid, value, false, true));
+            if (!this.active.checked) {
+                reasons.push(root.dataset.tallyInactive);
             }
-            select.disabled = !choices.size && !selected.size;
-            this.reason("default_value", select.disabled ? dataset.defaultNoOptions : select.multiple ? dataset.defaultMultiple : "");
-            return select;
+            if (!ban && this.minContactStageSelect?.value) {
+                reasons.push(root.dataset.tallyRequiresPerson);
+            }
+            if (!roles.length && !this.tallyFeedback.reasons?.length) {
+                reasons.push(root.dataset.tallyNoRoles);
+            }
+            const rolesRow = root.querySelector("[data-tally-roles]");
+            rolesRow.hidden = Boolean(reasons.length);
+            root.querySelector("[data-tally-roles-output]").textContent = roles.join(", ");
+            output.textContent = reasons.join(" ") || root.dataset.tallyEligible;
         },
     }));
 
@@ -664,7 +345,6 @@ document.addEventListener("alpine:init", () => {
         syncFromRows() {
             this.options = Array.from(this.list.querySelectorAll("[data-option-row]")).map((row) => this.readRow(row));
             this.textarea.value = JSON.stringify(this.options, null, 2);
-            this.textarea.dispatchEvent(new Event("input", { bubbles: true }));
             this.updateUsageWarning();
         },
         addOption() {

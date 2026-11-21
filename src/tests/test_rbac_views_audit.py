@@ -112,6 +112,25 @@ class TestAuditLogDetailViewRBAC:
 
 
 @pytest.mark.django_db
+class TestHandoverRedirect:
+    """/uebergabe/ ist in den Zeitstrom gefaltet (?view=uebergabe). Refs #1124.
+
+    Der permanente Redirect trägt selbst keine AuthZ-Logik; die Rollen-Gates
+    für den Übergabe-Inhalt deckt ``TestZeitstromViewRBAC`` (AssistantOrAbove)
+    ab, da die Übergabe nur ein Modus der ZeitstromView ist."""
+
+    @pytest.mark.parametrize(
+        "user_fixture",
+        ["admin_user", "lead_user", "staff_user", "assistant_user", "super_admin_user"],
+    )
+    def test_handover_redirects(self, client, user_fixture, request):
+        _login(client, user_fixture, request)
+        response = client.get(reverse("core:handover"))
+        assert response.status_code == 301
+        assert response.url == "/?view=uebergabe"
+
+
+@pytest.mark.django_db
 class TestZeitstromViewRBAC:
     """ZeitstromView — GET, AssistantOrAboveRequiredMixin."""
 

@@ -2,7 +2,7 @@
 
 Complements ``test_event_list.py`` (filter run, URL, history, pagination) with what
 is missing there: expanding the shared Zeitstrom card by click, Enter and space bar,
-the ID link, open "Weitere Filter" with visible active filters, the value
+the link "Zum Eintrag", open "Weitere Filter" with visible active filters, the value
 comparison per role against the Zeitstrom (also in the closed DOM), no horizontal
 scrolling at 390 px and the English labels.
 
@@ -216,7 +216,7 @@ class TestCardExpansion:
         expect(detail).to_be_visible()
         expect(detail).to_contain_text(kl_data["values"]["elevated"])
 
-        link = page.get_by_test_id("event-detail-id-link").and_(page.locator(f"a[href='/events/{kl_data['e1']}/']"))
+        link = detail.get_by_role("link", name=re.compile("Zum Eintrag"))
         expect(link).to_have_attribute("href", re.compile(rf"/events/{kl_data['e1']}/$"))
         link.click()
         page.wait_for_url(re.compile(rf"/events/{kl_data['e1']}/$"), timeout=10000)

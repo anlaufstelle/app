@@ -265,11 +265,6 @@ COLUMN_CLASSIFICATION: tuple[ColRule, ...] = (
         "columns",
         reason="Validierte Quellen-/Feldkennungen und Reihenfolge; keine Zellwerte oder Personen-/Fallkennungen.",
     ),
-    non_pii(
-        "core_personaldashboardlayout",
-        "widgets",
-        reason="Validierte Dashboard-Baustein-IDs in persönlicher Reihenfolge, ohne Inhalte.",
-    ),
     # ---- core_eventhistory (append-only Aenderungslog) -------------------
     pii("core_eventhistory", "data_before"),
     pii("core_eventhistory", "data_after"),

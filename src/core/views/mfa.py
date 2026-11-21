@@ -280,13 +280,11 @@ class MFAVerifyView(LoginRequiredMixin, TemplateView):
     @staticmethod
     def _success_url(request):
         raw_redirect_to = request.POST.get("next") or request.GET.get("next")
-        redirect_to = raw_redirect_to
-        if (
-            raw_redirect_to
-            and raw_redirect_to.startswith("/")
-            and safe_redirect_path(raw_redirect_to) != raw_redirect_to
-        ):
-            redirect_to = None
+        redirect_to = (
+            safe_redirect_path(raw_redirect_to)
+            if raw_redirect_to and raw_redirect_to.startswith("/")
+            else raw_redirect_to
+        )
         # Kein Ziel auf diese Seite selbst (Refs #2237): eine verifizierte
         # Sitzung wird hier sofort weitergeleitet, ein solches ``next`` kostete
         # also nur einen zusaetzlichen Redirect-Hop — und liesse sich

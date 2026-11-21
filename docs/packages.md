@@ -68,7 +68,6 @@ field_templates:
     field_type: number
     min_value: 0          # optional; nur bei field_type: number
     max_value: 480         # optional; darf nicht unter min_value liegen
-    stopwatch_enabled: true  # optional; nur bei field_type: number
     is_encrypted: false
     sensitivity: ""
     help_text: Dauer in Minuten
@@ -170,7 +169,6 @@ Pflicht sind nur **Identität** und Werte ohne sinnvollen Modell-Default. Alles 
 | `min_value`, `max_value` | ganze Zahl, `null` oder Schlüssel weglassen | *(nicht anfassen)* | Nur bei `field_type: number`; `min_value` darf nicht größer als `max_value` sein. **Tri-State** (#1934), siehe Hinweis unter der Tabelle |
 | `is_required` | Bool | `false` | Pflichtfeld im Formular |
 | `is_encrypted` | Bool | `false` | **Unveränderlich**; bei `file` und `sensitivity: high` erzwungen |
-| `stopwatch_enabled` | Bool oder Schlüssel weglassen | `false` bei Neuanlage | Nur bei `field_type: number`. Bietet beim Anlegen eines Kontakts eine Stoppuhr an, die die Dauer misst und in ganzen Minuten einträgt (#2783). Ohne Schlüssel gilt die gespeicherte Einstellung weiter; ein Paket mit dem Schlüssel setzt seinen Wert bei jedem Lauf. |
 | `show_as_badge` | Bool oder Schlüssel weglassen | `false` bei Neuanlage | Zeigt Feldwerte in eingeblendeten Spalten der Personen-, Kontakt- und Falllisten als Badge. Ohne Schlüssel gilt die gespeicherte Einstellung weiter. |
 | `sensitivity` | `""`, `normal`, `elevated`, `high` | `""` | `""` = erbt vom Dokumentationstyp; `high` erfordert `is_encrypted: true` |
 | `options` | Liste | *(leer)* | Nur bei `select`/`multi_select`. **Weglassen leert die Liste** |
@@ -295,7 +293,6 @@ Verwaltung → Dokumentationstypen → Notiz tun.
 | Wert steht drin | wird geschrieben (auch wenn er per UI geändert wurde — **Rücksync**) |
 | Einzelwert-Schlüssel fehlt (z. B. `icon`, `help_text`, `options`) | Der **Modell-Default** wird geschrieben; das ist **nicht** „unangetastet lassen" |
 | `tally_enabled` fehlt | Ausnahme: Am bestehenden Typ bleibt ein in der Konfigurationsoberfläche gepflegter Wert **unangetastet**; beim Anlegen gilt der Modell-Default `false` |
-| `stopwatch_enabled` fehlt | Die bestehende Einstellung der Feldvorlage gilt weiter. Beim Anlegen gilt `false`. |
 | `show_as_badge` fehlt | Die bestehende Einstellung der Feldvorlage gilt weiter. Beim Anlegen gilt `false`. |
 | `min_value`/`max_value` fehlen (#1934) | Ausnahme, je Grenze einzeln: An der bestehenden Vorlage bleibt eine gepflegte Grenze **unangetastet**; `null` löscht sie bewusst; beim Anlegen gilt der Modell-Default `null` (keine Grenze) |
 | `default_value` mit Wert | Wird geschrieben — auch wenn der Default per Oberfläche geändert wurde (**Rücksync**); `--dry-run` zeigt es als `aktualisiert` |

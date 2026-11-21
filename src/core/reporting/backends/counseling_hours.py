@@ -171,6 +171,11 @@ MISSING_VALUES_CODE = "missing_field_values"
 _MISSING_VALUES_MESSAGE = _("Ereignisse ohne verwertbare Dauer sind in den Minutensummen nicht enthalten")
 
 
+# Kategorie eines Dokumentationstyps — ``None`` = gehoert nicht in den Bericht.
+# Aufloesung wie im Sachbericht: der ``report_key`` entscheidet, und zwar
+# allein (der Slug-Zweitschluessel ist mit E3 entfallen, Entscheid E-E).
+resolve_kategorie = TYP_BINDUNG.resolve
+
 # SQL-Entsprechung derselben Deklaration — ``matching_q()`` filtert auf
 # ``DocumentType``, ``matching_q("document_type__")`` auf ``Event``. Ereignis-
 # Filter und Verfuegbarkeits-Pruefung koennen nicht mehr auseinanderlaufen.
