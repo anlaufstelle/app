@@ -870,3 +870,13 @@ def test_import_creator_column_preserves_default_and_handles_deleted_accounts(cl
     response = client.post(columns, {"operation": "save", "columns": [], "revision": 0})
     assert response.status_code == 302
     assert b'data-label="Erstellt von"' not in client.get(url).content
+
+
+@pytest.mark.parametrize("kind", ["attachments", "imports", "clients_trash", "cases_trash"])
+def test_creator_switch_editor_describes_the_switch_not_standard_columns(client, admin_user, kind):
+    client.force_login(admin_user)
+    html = client.get(reverse("core:list_columns", kwargs={"list_kind": kind})).content.decode()
+    scope = html.split('data-testid="columns-scope">', 1)[1].split("</p>", 1)[0]
+    assert scope == (
+        "Hier blenden Sie für Ihr Konto in dieser Einrichtung ein oder aus, wer die Einträge dieser Liste erstellt hat."
+    )
