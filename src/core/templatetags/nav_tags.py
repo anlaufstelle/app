@@ -251,6 +251,7 @@ def _source_back_link(request, fallback_url, fallback_label):
         return None
     if (
         match.namespace != "core"
+        or match.url_name not in nav.BACKLINK_SOURCES
         or match.url_name in nav.BACKLINK_NON_PAGE
         or match.url_name in nav.KNOWN_NON_NAV_ROUTES
         or not is_read_only_page(match)

@@ -1046,6 +1046,73 @@ BACKLINK_NON_PAGE: dict[str, str] = {
     "config_fieldgroup_update": "wie config_fieldgroup_create.",
 }
 
+# Pages the contextual back link may return to (Refs #2991). Only lists,
+# detail pages and other reading pages qualify: returning to them shows the
+# current state. Work steps do not, even when they only answer GET: the dry
+# run of the import wizard (``import_preview``) is gone after commit or abort,
+# the case picker of an episode template (``quick_template_episode_case``) is
+# one step of creating an episode, and the CSV export is a download. A new
+# page becomes an origin only by being listed here;
+# ``tests/test_navigation_backlink.py`` checks that every entry is a labelled
+# read-only page.
+BACKLINK_SOURCES: frozenset[str] = frozenset(
+    {
+        # Operative lists and their detail pages
+        "zeitstrom",
+        "activity_list",
+        "event_list",
+        "event_detail",
+        "workitem_inbox",
+        "workitem_detail",
+        "client_list",
+        "client_detail",
+        "client_trash",
+        "case_list",
+        "case_detail",
+        "case_trash",
+        "attachment_list",
+        "search",
+        "free_text_review_list",
+        # Knowledge base
+        "knowledge_index",
+        "knowledge_detail",
+        "knowledge_history",
+        "knowledge_editorial",
+        # Help
+        "help_overview",
+        "help_page",
+        # Data protection, statistics and audit
+        "datenschutz_uebersicht",
+        "deletion_request_list",
+        "rectification_list",
+        "retention_dashboard",
+        "dsgvo_package",
+        "statistics",
+        "statistics_report_releases",
+        "audit_log",
+        "audit_detail",
+        # Administration and configuration
+        "verwaltung_uebersicht",
+        "user_access_list",
+        "config_doctype_list",
+        "config_doctype_detail",
+        "config_fieldtemplate_list",
+        "config_quick_template_list",
+        "import_list",
+        "import_detail",
+        # System area
+        "system_dashboard",
+        "system_organization",
+        "system_audit_list",
+        "system_audit_detail",
+        "system_lockout_list",
+        "system_retention",
+        "system_vvt",
+        "system_legal_hold_list",
+        "system_compliance",
+    }
+)
+
 
 def _family_back_link(url_name: str) -> BackLink | None:
     """Der Bereichs-Rücklink laut Nav-Familien — ohne Ausnahmen zu beachten.
