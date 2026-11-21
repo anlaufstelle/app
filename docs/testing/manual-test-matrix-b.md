@@ -2954,7 +2954,7 @@
 - Das Filterpanel bleibt bei Änderungen offen; der Tastaturfokus bleibt im bedienten Feld beziehungsweise nach Tab im nächsten Feld. „Filtern“ erscheint als Absenden-Schaltfläche nur ohne HTMX.
 
 **DSGVO/Security-Note:**
-- Die Liste zeigt rollenberechtigte Inhalte wie der Zeitstrom; Zeilen lassen sich zu Feldwerten aufklappen, „Zum Eintrag“ öffnet die Detailansicht. Listenaufrufe erzeugen keinen Audit-Eintrag.
+- Die Liste zeigt rollenberechtigte Inhalte wie der Zeitstrom; Zeilen lassen sich zu Feldwerten aufklappen, die ID über der Zeile öffnet die Detailansicht. Listenaufrufe erzeugen keinen Audit-Eintrag.
 
 **Status:** ☐ Offen
 

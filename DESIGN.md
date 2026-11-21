@@ -100,8 +100,11 @@ und eingeschränkte Werte sind getrennte Zustände; 0/Nein werden nicht als leer
 Die Badge-Einstellung einer Feldvorlage gilt für angezeigte Werte in Personen-, Kontakt- und Falllisten.
 „Erstellt von“ ist eine persönliche Spalte. Ist ein Konto sichtbar, zeigt und
 sortiert die Liste nach Anzeigename, vollem Namen oder Benutzername in dieser
-Reihenfolge. Der Link zum Eintrag steht bei seiner ID. Titel und Pseudonyme zeigen den
-lesbaren Namen der Zeile und ergänzen den zugänglichen Linknamen. Aktionen
+Reihenfolge; Konten anderer Einrichtungen heißen „Nicht verfügbar“, auch bei „Gelöscht
+von“ und im Importlauf (`record_user`). Der Link zum Eintrag steht bei seiner ID. Sie zeigt
+die ersten acht Zeichen, die volle Kennung steht in `title`, und das Ziel ist mindestens
+44 × 44 px groß. Titel und Pseudonyme zeigen den lesbaren Namen der Zeile; der zugängliche
+Linkname beginnt mit der Kurzform und nennt dann den Eintrag. Aktionen
 behalten ihre eigenen Bedienelemente. In persönlichen Ansichten steht die ID
 immer beim Einstieg in den Eintrag, auch bei älteren gespeicherten Spalten.
 
