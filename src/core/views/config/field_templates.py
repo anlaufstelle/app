@@ -136,10 +136,12 @@ class ConfigFieldTemplateCreateView(FacilityAdminRequiredMixin, View):
                     "field_type",
                     "min_value",
                     "max_value",
-                    "stopwatch_enabled",
                     "is_required",
                     "is_encrypted",
+                    "show_in_read_views",
                     "show_as_badge",
+                    "is_searchable",
+                    "is_filterable",
                     "sensitivity",
                     "default_value",
                     "help_text",
@@ -197,7 +199,11 @@ class ConfigFieldTemplateUpdateView(FacilityAdminRequiredMixin, View):
             try:
                 config_service.save_field_template(request, form, creating=False, facility=request.current_facility)
             except ValidationError as error:
-                form.add_error(None, error)
+                if hasattr(error, "error_dict"):
+                    for field_name, errors in error.error_dict.items():
+                        form.add_error(field_name if field_name in form.fields else None, errors)
+                else:
+                    form.add_error(None, error)
             else:
                 messages.success(
                     request, _("Feldvorlage „%(name)s“ wurde aktualisiert.") % {"name": field_template.name}

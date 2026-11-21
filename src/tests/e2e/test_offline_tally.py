@@ -57,9 +57,7 @@ def _expect_number_contact_values(page, header):
     detail_id = header.get_attribute("aria-controls")
     details = page.locator(f"#{detail_id}")
     expect(details).to_be_visible(timeout=5000)
-    # Refs #2946: the contact list opens the entry from its ID link outside the disclosure.
-    entry = detail_id.removeprefix("event-detail-")
-    page.locator(f"[data-testid='event-detail-id-link'][href='/events/{entry}/']").click()
+    details.get_by_role("link", name="Zum Eintrag").click()
     expect(page).to_have_url(re.compile(rf"/events/{detail_id.removeprefix('event-detail-')}/$"))
     for label, value in (("Ausgabe", "10"), ("Rückgabe", "4")):
         field = page.get_by_role("term").filter(has_text=re.compile(rf"^\s*{label}\s*$")).locator("..")

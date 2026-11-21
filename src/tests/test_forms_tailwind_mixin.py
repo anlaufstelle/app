@@ -112,7 +112,6 @@ EXPECTED = {
         "field_type": ("Select", True, {}),
         "min_value": ("NumberInput", True, {}),
         "max_value": ("NumberInput", True, {}),
-        "stopwatch_enabled": ("CheckboxInput", False, {}),
         "is_required": ("CheckboxInput", False, {}),
         "is_encrypted": ("CheckboxInput", False, {}),
         "show_in_read_views": ("CheckboxInput", False, {}),

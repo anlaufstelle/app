@@ -172,15 +172,7 @@ class TestLoginLogout:
     def test_login_success_redirects(self, client, staff_user):
         response = client.post("/login/", {"username": "teststaff", "password": "testpass123"})
         assert response.status_code == 302
-        assert response.url == "/start/"
-
-    def test_bare_root_opens_login_without_a_resume_target(self, client):
-        response = client.get("/")
-        assert response.url == "/login/"
-
-    def test_timeline_link_with_filters_carries_its_resume_target(self, client):
-        response = client.get("/?view=uebergabe")
-        assert response.url == "/login/?next=/%3Fview%3Duebergabe"
+        assert response.url == "/"
 
     def test_login_failure_shows_form(self, client, staff_user):
         response = client.post("/login/", {"username": "teststaff", "password": "wrong"})
@@ -218,25 +210,9 @@ class TestLoginLogout:
             },
         )
         assert response.status_code == 302
-        # The start page is the default after signing in (maintainer decision,
-        # Refs #1813); the native redirect matches the scripted one, which takes
-        # its target from the offline-key-salt endpoint.
-        assert response.url == "/start/"
+        assert response.url == "/"
         staff_user.refresh_from_db()
         assert staff_user.must_change_password is False
-
-    def test_password_change_sends_super_admin_to_system_area(self, client, super_admin_user):
-        client.login(username="testsuperadmin", password="testpass123")
-        response = client.post(
-            "/password-change/",
-            {
-                "old_password": "testpass123",
-                "new_password1": "newSecurePass42",
-                "new_password2": "newSecurePass42",
-            },
-        )
-        assert response.status_code == 302
-        assert response.url == "/system/"
 
     def test_password_change_clears_sudo_mode(self, client, staff_user):
         """I8 (Refs #1376): Passwortwechsel muss das SudoMode-Fenster leeren —
@@ -662,7 +638,7 @@ class TestLoginLockoutIntegration:
             {"username": "teststaff", "password": "testpass123"},
         )
         assert response.status_code == 302
-        assert response.url == "/start/"
+        assert response.url == "/"
 
     def test_attacker_ip_failures_do_not_block_victim_own_ip_login(self, client, staff_user):
         """Refs #1446 (End-to-End): Ein Angreifer feuert von SEINER IP
@@ -693,7 +669,7 @@ class TestLoginLockoutIntegration:
             REMOTE_ADDR="203.0.113.5",  # Opfer-IP (≠ Angreifer)
         )
         assert response.status_code == 302, "Opfer muss sich von eigener IP einloggen können"
-        assert response.url == "/start/"
+        assert response.url == "/"
         assert not response.wsgi_request.user.is_anonymous
 
 

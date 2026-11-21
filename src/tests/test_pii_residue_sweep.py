@@ -861,9 +861,6 @@ def _arm_retention_k_anonymization(graph, requester, reviewer):
         )
     dr = create_or_get_event_deletion_request(graph.event, requester, reason="RESIDUEPROBE-EvDelKAnon")[0]
     approve_deletion(dr, reviewer)
-    # Refs #3029: only contacts removed by the retention run make a person a
-    # candidate; that run stamps no ``deleted_by``.
-    type(graph.event).objects.filter(pk=graph.event.pk).update(deleted_by=None)
 
 
 @pytest.mark.django_db

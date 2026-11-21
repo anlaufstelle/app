@@ -3,18 +3,10 @@
 from typing import Any
 
 from django import forms
-from django.core.exceptions import ValidationError
 from django.utils.translation import gettext_lazy as _
 
 from core.forms.mixins import TailwindFormMixin
 from core.services.client.rectification import DATA_JSON_PREFIX, rectifiable_fields
-
-# Field types whose parser turns unreadable input into "no value" (or False).
-_TYPED_FIELD_TYPES = frozenset({"number", "date", "time", "boolean"})
-_UNPARSABLE_VALUE_MESSAGE = _(
-    "Dieser Wert passt nicht zum Feld. Datum als JJJJ-MM-TT, Uhrzeit als HH:MM, "
-    "Zahl ohne Komma und Ja/Nein als true oder false eingeben."
-)
 
 
 class RectificationRequestForm(TailwindFormMixin, forms.Form):
@@ -82,10 +74,7 @@ class RectificationRequestForm(TailwindFormMixin, forms.Form):
         field_path = cleaned.get("field_path")
         if not field_path or not field_path.startswith(DATA_JSON_PREFIX):
             return cleaned
-        try:
-            cleaned["new_value"] = self._coerce_dynamic_value(field_path, cleaned.get("new_value") or "")
-        except ValidationError as error:
-            self.add_error("new_value", error.messages)
+        cleaned["new_value"] = self._coerce_dynamic_value(field_path, cleaned.get("new_value") or "")
         return cleaned
 
     def _coerce_dynamic_value(self, field_path: str, raw: str) -> Any:
@@ -100,14 +89,6 @@ class RectificationRequestForm(TailwindFormMixin, forms.Form):
         field_template = build_field_template_lookup(document_type).get(slug)
         if field_template is None:
             return raw
-        spec = get_spec(field_template.field_type)
-        raw = raw.strip()
-        if raw and field_template.field_type in _TYPED_FIELD_TYPES:
-            # Refs #3029: unparsable input would become ``None`` and erase the entry on approval.
-            try:
-                spec.validate_default(raw, {})
-            except ValidationError:
-                raise ValidationError(_UNPARSABLE_VALUE_MESSAGE) from None
-        # ``parse_default`` liefert bei leerem Input ``None`` — genau die
-        # richtige Semantik fuer „Eintrag entfaellt".
-        return spec.parse_default(raw)
+        # ``parse_default`` liefert bei leerem/nicht parsbarem Input ``None`` —
+        # genau die richtige Semantik fuer „Eintrag entfaellt".
+        return get_spec(field_template.field_type).parse_default(raw.strip())

@@ -121,7 +121,6 @@ def update_episode(episode, user, *, basis_token=None, confirm_data_loss=False, 
             entity_type=DocumentType.EntityType.EPISODE,
             entity_type_error=_EPISODE_DOCUMENT_TYPE_ERROR,
             old_data=locked.data_json,
-            keep_unassigned=effective_type == locked.document_type,
         )
     discarded_count = require_confirmed_type_loss(locked, effective_type, confirmed=confirm_data_loss)
     changed_fields = [key for key, value in fields.items() if getattr(locked, key) != value]

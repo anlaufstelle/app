@@ -222,6 +222,17 @@ class TestExportViewsSchreibenEmpfaengerUndZweck:
         detail = self._letzter_export(facility).detail
         assert detail.get(RELEASE_ARTIFACT_KEY, False) is ist_freigabe, detail
 
+    @pytest.mark.parametrize("params", [{}, {"format": "json"}])
+    def test_old_external_address_is_not_listed_in_the_overview(self, client, lead_user, facility, params):
+        """The redirect writes no audit row at all - neither a view nor a release."""
+        client.force_login(lead_user)
+
+        response = client.get(reverse("core:statistics_external_report"), {"period": "custom", **params})
+
+        assert response.status_code == 302
+        assert build_release_overview(facility) == []
+        assert self._letzter_export(facility) is None
+
     def test_ohne_angabe_bleibt_das_detail_unveraendert(self, client, lead_user, facility):
         """Die Felder sind optional — ein Pflichtfeld erzwänge eine Angabe auch
         dort, wo der Export gar keine Herausgabe ist (Probelauf)."""

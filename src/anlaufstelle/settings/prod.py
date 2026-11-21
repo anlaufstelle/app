@@ -259,6 +259,10 @@ MAILERS = {
 }
 DEFAULT_FROM_EMAIL = os.environ.get("DEFAULT_FROM_EMAIL", "noreply@anlaufstelle.app")
 
+# --- Database ---
+
+CONN_MAX_AGE = 60
+
 # --- Shared Cache (A5.1, Refs #1024 / #1016; Redis-Service Refs #795 / #1657) ---
 # Ohne expliziten Cache nutzt Django LocMemCache — pro Gunicorn-Worker isoliert.
 # django-ratelimit (Login/Sudo/Health) und das Health-Detail-Caching (A7.2)

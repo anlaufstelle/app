@@ -612,13 +612,6 @@
         } catch (_e) {
             // best-effort — leaving must not wait for or depend on this.
         }
-        // Refs #2783: a running stopwatch measurement (key of stopwatch.js) ends with
-        // the session. Its own try: a blocked sessionStorage must not skip it.
-        try {
-            window.localStorage.removeItem("anlaufstelle.stopwatch");
-        } catch (_e) {
-            // best-effort — leaving must not wait for or depend on this.
-        }
     }
 
     /** Gibt ein Promise zurueck, das nach der Navigation aufloest (fuer Tests). */

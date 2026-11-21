@@ -291,6 +291,235 @@ document.addEventListener("alpine:init", () => {
         },
     }));
 
+    Alpine.data("fieldTemplateDependencies", () => ({
+        init() {
+            const form = this.$el;
+            const read = (id, fallback) => JSON.parse(form.querySelector("#field-template-" + id).textContent) || fallback;
+            this.typeRules = read("type-rules", {});
+            this.searchScopes = read("search-scopes", []);
+            this.reportTypes = read("report-types", {});
+            this.protectedFields = new Set(read("protected-fields", []));
+            this.initialType = form.elements.field_type.value;
+            this.currentType = this.initialType;
+            this.initialSensitivity = form.elements.sensitivity.value;
+            this.checkboxes = {};
+            for (const name of ["is_encrypted", "is_searchable", "is_filterable", "show_as_badge"]) {
+                this.checkboxes[name] = {
+                    intent: form.elements[name].checked,
+                    disabled: form.elements[name].disabled || this.protectedFields.has(name),
+                };
+            }
+            this.initialEncryption = this.checkboxes.is_encrypted.intent;
+            this.defaultDrafts = {};
+            form.addEventListener("change", (event) => {
+                const name = event.target.name;
+                if (Object.hasOwn(this.checkboxes, name)) {
+                    this.checkboxes[name].intent = event.target.checked;
+                }
+                if (name === "field_type") {
+                    this.defaultDrafts[this.currentType] = form.elements.default_value.value;
+                    this.currentType = event.target.value;
+                    form.elements.default_value.value = this.defaultDrafts[this.currentType] ??
+                        (["text", "textarea"].includes(this.currentType) &&
+                         ["text", "textarea"].includes(this.initialType) ? this.defaultDrafts[this.initialType] || "" : "");
+                    this.renderDefault();
+                }
+                this.update();
+            });
+            form.elements.options_json.addEventListener("input", () => {
+                if (this.typeRules[this.currentType]?.has_options) this.renderDefault();
+            });
+            this.update();
+            this.renderDefault();
+        },
+        field(name) {
+            return this.$el.querySelector("[data-template-field='" + name + "']");
+        },
+        reason(name, message) {
+            const note = this.$el.querySelector("[data-template-reason='" + name + "']");
+            const field = this.$el.querySelector("#id_" + name);
+            if (!note || !field) return;
+            if (note.textContent !== message) note.textContent = message;
+            note.hidden = !message;
+            const described = new Set((field.getAttribute("aria-describedby") || "").split(/\s+/).filter(Boolean));
+            if (message) described.add(note.id);
+            else described.delete(note.id);
+            if (described.size) field.setAttribute("aria-describedby", [...described].join(" "));
+            else field.removeAttribute("aria-describedby");
+        },
+        show(name, applicable) {
+            const wrapper = this.field(name);
+            const visible = applicable || wrapper.hasAttribute("data-template-invalid");
+            wrapper.hidden = !visible;
+            this.$el.elements[name].disabled = !visible;
+        },
+        checkbox(name, forced, reason, keepIntent = false) {
+            const state = this.checkboxes[name];
+            const field = this.$el.querySelector("#id_" + name);
+            const disabled = forced !== null || state.disabled;
+            field.checked = forced ?? state.intent;
+            field.disabled = disabled;
+            this.reason(name, state.disabled ? this.$el.dataset.protectedField : reason);
+            if (disabled) {
+                if (!state.mirror) {
+                    state.mirror = document.createElement("input");
+                    state.mirror.type = "hidden";
+                    field.after(state.mirror);
+                }
+                state.mirror.name = name;
+                state.mirror.disabled = false;
+                state.mirror.value = String(keepIntent || state.disabled ? state.intent : field.checked);
+            } else if (state.mirror) {
+                state.mirror.disabled = true;
+                state.mirror.removeAttribute("name");
+            }
+            return field.checked;
+        },
+        update() {
+            const form = this.$el;
+            const {dataset, elements} = form;
+            const rules = this.typeRules[this.currentType];
+            if (!rules) return;
+            const sensitivity = elements.sensitivity.value;
+            const high = sensitivity === "high";
+            const sensitive = high || sensitivity === "elevated";
+            this.show("options_json", rules.has_options);
+            this.show("min_value", rules.has_range);
+            this.show("max_value", rules.has_range);
+            this.show("default_value", rules.allows_default);
+            const encrypted = this.checkbox("is_encrypted", high || rules.forces_encryption ? true : null,
+                rules.forces_encryption ? dataset.encryptionFile : high ? dataset.encryptionHigh : "");
+            const searchable = this.checkbox("is_searchable", encrypted || sensitive ? false : null,
+                encrypted ? dataset.searchEncrypted : sensitive ? dataset.searchSensitive : dataset.searchEligible);
+            const active = elements.is_active.checked;
+            const filterable = this.checkbox("is_filterable", encrypted || !rules.filterable || !active ? false : null,
+                encrypted ? dataset.filterEncrypted : !rules.filterable ? dataset.filterType : !active ? dataset.filterInactive : "",
+                !active && !encrypted && rules.filterable);
+            const visible = elements.show_in_read_views.checked;
+            this.checkbox("show_as_badge", visible ? null : false, visible ? "" : dataset.badgeHidden, true);
+            const discovery = form.querySelector("[data-template-discovery]");
+            const canBeSearched = searchable && (!this.searchScopes.length || this.searchScopes.some((scope) => scope.can_index));
+            discovery.hidden = visible || (!canBeSearched && !filterable);
+            discovery.textContent = discovery.hidden ? "" : dataset.hiddenDiscovery;
+            form.querySelector("[data-template-type-warning]").hidden =
+                dataset.isEdit !== "true" || this.initialType === this.currentType;
+            const booleanHint = form.querySelector("[data-template-reason='is_required']");
+            booleanHint.hidden = this.currentType !== "boolean" || !elements.is_required.checked;
+            if (booleanHint.hidden) elements.is_required.removeAttribute("aria-describedby");
+            else elements.is_required.setAttribute("aria-describedby", booleanHint.id);
+            const warning = form.querySelector("[data-template-protection-warning]");
+            if (warning) warning.hidden = this.initialEncryption === encrypted && this.initialSensitivity === sensitivity;
+            const defaultNumber = form.querySelector("#field-template-default-control[type='number']");
+            if (defaultNumber) {
+                defaultNumber.min = elements.min_value.value;
+                defaultNumber.max = elements.max_value.value;
+            }
+            this.renderSearchStatus(searchable);
+            this.updateReportKeys();
+        },
+        renderSearchStatus(searchable) {
+            const form = this.$el;
+            const list = form.querySelector("[data-template-index-status]");
+            if (!list) return;
+            list.replaceChildren(...this.searchScopes.map((scope) => {
+                const row = document.createElement("li");
+                const status = searchable && scope.can_index ? form.dataset.indexOn : form.dataset.indexOff;
+                row.textContent = `${scope.name} (${scope.level}) · ${status}`;
+                return row;
+            }));
+            list.hidden = !this.searchScopes.length;
+        },
+        updateReportKeys() {
+            const select = this.$el.elements.report_key;
+            if (select.disabled) return;
+            const selectedTypes = this.reportTypes[select.value];
+            this.reason("report_key", selectedTypes && !selectedTypes.includes(this.currentType)
+                ? this.$el.dataset.reportIncompatible : "");
+            for (const option of select.options) {
+                const types = this.reportTypes[option.value];
+                option.disabled = Boolean(types && !types.includes(this.currentType) && !option.selected);
+            }
+        },
+        renderDefault() {
+            const form = this.$el;
+            const original = form.elements.default_value;
+            const label = this.field("default_value").querySelector("label");
+            const oldControl = form.querySelector("#field-template-default-control");
+            oldControl?.remove();
+            original.hidden = false;
+            label.htmlFor = original.id;
+            this.reason("default_value", "");
+            if (!this.typeRules[this.currentType]?.allows_default || this.currentType === "textarea") return;
+
+            const kind = this.currentType;
+            const value = original.value;
+            let control;
+            if (["boolean", "select", "multi_select"].includes(kind)) {
+                control = this.defaultSelect(kind, value);
+            } else {
+                control = document.createElement("input");
+                control.type = ["number", "date", "time"].includes(kind) ? kind : "text";
+                if (kind === "number") control.step = "1";
+                if (kind === "time") control.step = "1";
+                control.value = value;
+                if ((value && !control.value) || (kind === "text" && /[\r\n]/.test(value))) return;
+                if (kind === "number") {
+                    control.min = form.elements.min_value.value;
+                    control.max = form.elements.max_value.value;
+                }
+            }
+            control.id = "field-template-default-control";
+            control.className = original.className;
+            for (const name of ["aria-describedby", "aria-invalid"]) {
+                if (original.hasAttribute(name)) control.setAttribute(name, original.getAttribute(name));
+            }
+            control.addEventListener("input", () => {
+                original.value = control.multiple
+                    ? Array.from(control.selectedOptions, (option) => option.value).join(", ")
+                    : control.value;
+            });
+            original.hidden = true;
+            original.after(control);
+            label.htmlFor = control.id;
+        },
+        defaultSelect(kind, raw) {
+            const {dataset, elements} = this.$el;
+            const select = document.createElement("select");
+            select.multiple = kind === "multi_select";
+            if (select.multiple) select.size = 4;
+            if (!select.multiple) select.add(new Option(dataset.defaultEmpty, ""));
+            let values = raw;
+            if (kind === "boolean") {
+                values = raw.toLowerCase();
+                if (values === "1") values = "true";
+                if (values === "0") values = "false";
+            }
+            const selected = new Set(values.split(",").map((value) => value.trim()).filter(Boolean));
+            const choices = new Map();
+            if (kind === "boolean") {
+                choices.set("true", dataset.defaultYes);
+                choices.set("false", dataset.defaultNo);
+            } else {
+                try {
+                    for (const option of JSON.parse(elements.options_json.value || "[]")) {
+                        if (option?.slug && option.label && option.is_active !== false) choices.set(option.slug, option.label);
+                    }
+                } catch (_error) {
+                    // Invalid expert JSON is reported by the options editor and server.
+                }
+            }
+            for (const [value, label] of choices) {
+                select.add(new Option(label, value, false, selected.has(value)));
+            }
+            for (const value of selected) {
+                if (!choices.has(value)) select.add(new Option(dataset.defaultInvalid, value, false, true));
+            }
+            select.disabled = !choices.size && !selected.size;
+            this.reason("default_value", select.disabled ? dataset.defaultNoOptions : select.multiple ? dataset.defaultMultiple : "");
+            return select;
+        },
+    }));
+
     /**
      * Komfort-Editor fuer FieldTemplate.options_json (Refs #1875).
      *
@@ -434,6 +663,7 @@ document.addEventListener("alpine:init", () => {
         syncFromRows() {
             this.options = Array.from(this.list.querySelectorAll("[data-option-row]")).map((row) => this.readRow(row));
             this.textarea.value = JSON.stringify(this.options, null, 2);
+            this.textarea.dispatchEvent(new Event("input", { bubbles: true }));
             this.updateUsageWarning();
         },
         addOption() {

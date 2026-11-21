@@ -59,7 +59,6 @@
     <table class="list-table">
         <thead>
             <tr>
-                <th scope="col">ID</th>
                 <th scope="col">{% trans "Einrichtung" %}</th>
                 <th scope="col">{% trans "Zieltyp" %}</th>
                 <th scope="col">{% trans "Ziel-ID" %}</th>
@@ -73,7 +72,6 @@
         <tbody>
             {% for hold in page_obj %}
             <tr class="hover:bg-canvas" data-testid="system-legal-hold-row-{{ hold.pk }}">
-                <td data-label="ID">{% include "components/_list_id.html" with pk=hold.pk only %}</td>
                 <td data-label="{% trans 'Einrichtung' %}" class="font-medium text-ink">{{ hold.facility.name }}</td>
                 <td data-label="{% trans 'Zieltyp' %}">{{ hold.target_type }}</td>
                 <td data-label="{% trans 'Ziel-ID' %}" class="text-[12px] font-mono text-ink-muted">{{ hold.target_id }}</td>

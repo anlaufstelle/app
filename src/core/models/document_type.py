@@ -181,6 +181,11 @@ class DocumentType(ReportKeyMixin, SluggedModel):
                 condition=~models.Q(system_type="ban") | models.Q(entity_type="event"),
                 name="documenttype_ban_only_on_events",
             ),
+            models.UniqueConstraint(
+                fields=["facility"],
+                condition=models.Q(entity_type="knowledge"),
+                name="unique_facility_knowledge_type",
+            ),
             models.CheckConstraint(
                 condition=~models.Q(entity_type="knowledge")
                 | models.Q(is_active=True, sensitivity="normal", system_type__isnull=True, tally_enabled=False),

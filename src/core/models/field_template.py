@@ -60,15 +60,6 @@ class FieldTemplate(ReportKeyMixin, SluggedModel):
         verbose_name=_("Maximalwert"),
         help_text=_("Nur für Zahlenfelder. Leer = keine Obergrenze."),
     )
-    stopwatch_enabled = models.BooleanField(
-        default=False,
-        db_default=False,
-        verbose_name=_("Stoppuhr anbieten"),
-        help_text=_(
-            "Nur für Zahlenfelder. Beim Anlegen eines Kontakts misst eine Stoppuhr die Dauer "
-            "und trägt sie in ganzen Minuten ein."
-        ),
-    )
     is_required = models.BooleanField(default=False, verbose_name=_("Pflichtfeld"))
     is_encrypted = models.BooleanField(default=False, verbose_name=_("Verschlüsselt"))
     show_in_read_views = models.BooleanField(
@@ -159,14 +150,15 @@ class FieldTemplate(ReportKeyMixin, SluggedModel):
 
     def clean(self):
         from core.services.dynamic_protection import validate_configuration_facility
-        from core.services.knowledge_schema import validate_knowledge_template
+        from core.services.knowledge_schema import FIELD_TYPES, validate_knowledge_template
 
         super().clean()
         validate_configuration_facility(self, self.facility_id)
         previous = (
             None if self._state.adding else type(self).objects.for_facility(self.facility_id).filter(pk=self.pk).first()
         )
-        validate_knowledge_template(self, previous)
+        if self.slug in FIELD_TYPES and not self._state.adding:
+            validate_knowledge_template(self, previous)
         self._validate_explicit_high_types()
         if self.slug and not _SLUG_RE.fullmatch(self.slug):
             raise ValidationError({"slug": _("Nur a-z, 0-9 und Bindestriche erlaubt.")})
@@ -178,9 +170,10 @@ class FieldTemplate(ReportKeyMixin, SluggedModel):
             raise ValidationError(
                 {"slug": _("Der Slug „%(slug)s“ kollidiert mit einem festen Formularfeld.") % {"slug": self.slug}}
             )
-        from core.services.config.mutations import validate_field_type_change
+        from core.services.config.mutations import validate_field_condition_source_change, validate_field_type_change
 
         validate_field_type_change(self, previous)
+        validate_field_condition_source_change(self, previous)
         self._validate_number_range()
         self._validate_option_changes()
         self._validate_default_value()
@@ -201,15 +194,13 @@ class FieldTemplate(ReportKeyMixin, SluggedModel):
         validate_option_changes(previous, self.options_json, default_value=default_value)
 
     def _validate_number_range(self):
-        """Wertebereiche und die Stoppuhr gelten ausschließlich für ganze Zahlenfelder."""
+        """Wertebereiche gelten ausschließlich für ganze Zahlenfelder."""
         errors = {}
         if self.field_type != self.FieldType.NUMBER:
             if self.min_value is not None:
                 errors["min_value"] = _("Minimal- und Maximalwert sind nur für Zahlenfelder zulässig.")
             if self.max_value is not None:
                 errors["max_value"] = _("Minimal- und Maximalwert sind nur für Zahlenfelder zulässig.")
-            if self.stopwatch_enabled:
-                errors["stopwatch_enabled"] = _("Die Stoppuhr ist nur für Zahlenfelder zulässig.")
         elif self.min_value is not None and self.max_value is not None and self.min_value > self.max_value:
             message = _("Der Minimalwert darf nicht größer als der Maximalwert sein.")
             errors["min_value"] = message
@@ -324,7 +315,11 @@ class FieldTemplate(ReportKeyMixin, SluggedModel):
                 .filter(pk=self.pk)
                 .first()
             )
-            from core.services.config.mutations import validate_field_type_change, validate_report_key_activation
+            from core.services.config.mutations import (
+                validate_field_condition_source_change,
+                validate_field_type_change,
+                validate_report_key_activation,
+            )
             from core.services.knowledge_schema import validate_knowledge_template
 
             validate_knowledge_template(self, previous, kwargs.get("update_fields"))
@@ -332,19 +327,18 @@ class FieldTemplate(ReportKeyMixin, SluggedModel):
             persisted_fields = kwargs.get("update_fields")
             active = self.is_active
             report_key = self.report_key
+            field_type = self.field_type
+            level = self.sensitivity
             if previous is not None and persisted_fields is not None:
                 if "is_active" not in persisted_fields:
                     active = previous.is_active
                 if "report_key" not in persisted_fields:
                     report_key = previous.report_key
+                if "field_type" not in persisted_fields:
+                    field_type = previous.field_type
+                if "sensitivity" not in persisted_fields:
+                    level = previous.sensitivity
             validate_report_key_activation(self, report_key, is_active=active)
-            level = self.sensitivity
-            if (
-                previous is not None
-                and kwargs.get("update_fields") is not None
-                and "sensitivity" not in kwargs["update_fields"]
-            ):
-                level = previous.sensitivity
             document_types = (
                 DocumentType.objects.for_facility(self.facility_id)
                 .filter(fields__field_template_id=self.pk)
@@ -353,10 +347,11 @@ class FieldTemplate(ReportKeyMixin, SluggedModel):
             )
             self._validate_explicit_high_types(level, document_types=document_types)
             # Refs #1270, #2525: normalize before persistence and the rewrite.
-            if self.field_type == self.FieldType.FILE or level == DocumentType.Sensitivity.HIGH:
+            if field_type == self.FieldType.FILE or level == DocumentType.Sensitivity.HIGH:
                 self.is_encrypted = True
                 if kwargs.get("update_fields") is not None:
                     kwargs["update_fields"] = {*kwargs["update_fields"], "is_encrypted"}
+            validate_field_condition_source_change(self, previous, update_fields=kwargs.get("update_fields"))
             super().save(*args, **kwargs)
             persisted_encrypted = self.is_encrypted
             if (
@@ -371,7 +366,7 @@ class FieldTemplate(ReportKeyMixin, SluggedModel):
                     .filter(fields__field_template=self)
                     .order_by("pk")
                 )
-            if (
+            elif (
                 previous is not None
                 and (persisted_fields is None or "is_searchable" in persisted_fields)
                 and previous.is_searchable != self.is_searchable

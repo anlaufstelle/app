@@ -13,7 +13,6 @@ unveraendert.{% endcomment %}
             <thead>
                 <tr>
                     <th scope="col">{% trans "Zeitstempel" %}</th>
-                    <th scope="col">ID</th>
                     <th scope="col">{% trans "Benutzer" %}</th>
                     <th scope="col">{% trans "Aktion" %}</th>
                     {% if show_facility_col %}
@@ -29,12 +28,12 @@ unveraendert.{% endcomment %}
             </thead>
             <tbody>
                 {% for entry in page_obj %}
-                {% url detail_url_name pk=entry.pk as detail_url %}
                 <tr class="hover:bg-canvas" data-testid="audit-row" data-action="{{ entry.action }}">
                     <td data-label="{% trans 'Zeitstempel' %}" class="whitespace-nowrap">
-                        <span class="text-[13px] font-mono">{{ entry.timestamp|date:"DATETIME_FORMAT" }}</span>
+                        <a href="{% url detail_url_name pk=entry.pk %}"
+                           class="text-[13px] font-mono text-accent hover:underline"
+                           data-testid="audit-detail-link">{{ entry.timestamp|date:"DATETIME_FORMAT" }}</a>
                     </td>
-                    <td data-label="ID">{% include "components/_list_id.html" with pk=entry.pk url=detail_url label=entry.get_action_display testid="audit-detail-link" only %}</td>
                     <td data-label="{% trans 'Benutzer' %}" class="whitespace-nowrap">
                         {% if entry.user %}{{ entry.user }}{% else %}<span class="text-ink-muted">–</span>{% endif %}
                     </td>
@@ -63,10 +62,12 @@ unveraendert.{% endcomment %}
     {# Mobile Cards #}
     <div class="sm:hidden p-2 space-y-2">
         {% for entry in page_obj %}
-        {% url detail_url_name pk=entry.pk as detail_url %}
-        <div class="bg-surface border border-subtle rounded-[10px] p-3" data-action="{{ entry.action }}">
+        <a href="{% url detail_url_name pk=entry.pk %}"
+           class="block bg-surface border border-subtle rounded-[10px] p-3 hover:border-accent/30"
+           data-testid="audit-detail-link"
+           data-action="{{ entry.action }}">
             <div class="flex items-center justify-between">
-                <span class="text-sm font-medium text-ink">{{ entry.timestamp|date:"DATETIME_FORMAT" }}</span>
+                <span class="text-sm font-medium text-accent">{{ entry.timestamp|date:"DATETIME_FORMAT" }}</span>
                 <span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-accent-light text-accent">
                     {{ entry.get_action_display }}
                 </span>
@@ -77,8 +78,7 @@ unveraendert.{% endcomment %}
                 {% endif %}
                 · {{ entry.target_type|default:"–" }}
             </div>
-            <div class="text-xs text-ink-muted">ID: {% include "components/_list_id.html" with pk=entry.pk url=detail_url label=entry.get_action_display testid="audit-detail-link" only %}</div>
-        </div>
+        </a>
         {% endfor %}
     </div>
 

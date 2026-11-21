@@ -388,13 +388,13 @@ class QuickTemplateAdmin(FacilityScopedAdminMixin, ModelAdmin):
 
     @transaction.atomic
     def save_model(self, request, obj, form, change):
-        from core.services.dashboard.quick_templates import filter_template_data
+        from core.services.dashboard import filter_prefilled_data
 
         if not request.user.is_super_admin and (facility := getattr(request, "current_facility", None)) is not None:
             obj.facility = facility
         lock_dynamic_protection(obj.facility_id)
         obj.document_type = DocumentType.objects.for_facility(obj.facility_id).get(pk=obj.document_type_id)
-        obj.prefilled_data = filter_template_data(obj.document_type, obj.prefilled_data or {})
+        obj.prefilled_data = filter_prefilled_data(obj.document_type, obj.prefilled_data or {})
         if not change and obj.created_by_id is None:
             obj.created_by = request.user
         super().save_model(request, obj, form, change)
