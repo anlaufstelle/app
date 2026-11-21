@@ -616,7 +616,7 @@ def _desired_template_values(template_def: FieldTemplateDef) -> dict[str, Any]:
     # seinem Konstruktor-Default (ebenfalls ``None``), das Verhalten ist also
     # für Neuanlagen deckungsgleich, unabhängig davon, ob der Schlüssel fehlt
     # oder explizit ``null`` ist.
-    for key in ("show_in_read_views", "show_as_badge", "is_searchable", "is_filterable"):
+    for key in ("stopwatch_enabled", "show_in_read_views", "show_as_badge", "is_searchable", "is_filterable"):
         value = getattr(template_def, key)
         if value is not KEY_MISSING:
             desired[key] = value

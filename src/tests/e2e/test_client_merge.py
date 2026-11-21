@@ -211,7 +211,9 @@ class TestDirectMergeByTheLead:
         page.goto(f"{base_url}/clients/?q={quelle}")
         page.wait_for_load_state("domcontentloaded")
         page.locator("#client-table").wait_for(state="visible", timeout=30000)
-        assert page.locator(f"#client-table a:has-text('{quelle}')").count() == 0
+        # Refs #2946: the pseudonym is plain text; the ID link names it.
+        source_link = page.locator("#client-table").get_by_role("link", name=re.compile(rf" · {re.escape(quelle)}$"))
+        assert source_link.count() == 0
 
         # Das Ereignis der Quelle hängt jetzt an der Ziel-Akte.
         page.goto(f"{base_url}/events/{event_pk}/")

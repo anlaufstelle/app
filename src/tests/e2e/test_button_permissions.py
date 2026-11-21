@@ -6,6 +6,7 @@ Schnellzugriffe auf Detail-Seiten nur für berechtigte Rollen sichtbar sind.
 
 import re
 import uuid
+from datetime import datetime, timedelta
 
 import pytest
 from playwright.sync_api import expect
@@ -47,7 +48,8 @@ def _create_event_and_go_to_detail(page, base_url):
     page.goto(f"{base_url}/events/new/", wait_until="domcontentloaded")
     page.select_option("select[name='document_type']", label="Kontakt")
     page.wait_for_load_state("domcontentloaded")
-    fill_date(page, "input[name='occurred_at']", "2026-03-20T10:00")
+    # Yesterday: an anonymous contact past its retention deadline is refused (Refs #3029).
+    fill_date(page, "input[name='occurred_at']", f"{datetime.now() - timedelta(days=1):%Y-%m-%d}T10:00")
 
     # No client selected → automatically anonymous
 

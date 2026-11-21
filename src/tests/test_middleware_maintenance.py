@@ -5,6 +5,7 @@ import tempfile
 
 import pytest
 from django.test import RequestFactory, override_settings
+from django.urls import reverse
 
 from core.middleware.maintenance import MaintenanceModeMiddleware
 
@@ -176,3 +177,47 @@ class TestMaintenanceModeCache:
                 "Cache muss den Flag-Status fuer TTL-Sekunden festhalten — "
                 "sonst hammern wir den Filesystem bei hohem Traffic."
             )
+
+
+@pytest.mark.django_db
+class TestMaintenanceOffSwitchReachable:
+    """Refs #3029: the way back to ``/system/maintenance/`` stays open."""
+
+    def test_expired_sudo_leads_to_a_reachable_sudo_page(self, client, super_admin_user, settings, flag_file):
+        open(flag_file, "w").close()
+        settings.MAINTENANCE_FLAG_FILE = flag_file
+        settings.SUDO_MODE_ENABLED = True
+        client.force_login(super_admin_user)
+
+        response = client.get(reverse("core:system_maintenance"))
+
+        assert response.status_code == 302
+        assert response.url.startswith(reverse("sudo_mode"))
+        assert client.get(response.url).status_code == 200
+        assert client.get(reverse("core:system_dashboard")).status_code == 503
+
+    @pytest.mark.parametrize(
+        ("path", "passes"),
+        [
+            ("/login/", True),
+            ("/logout/", True),
+            ("/sudo/", True),
+            ("/mfa/verify/", True),
+            ("/webauthn/authentication/begin/", True),
+            ("/webauthn/authentication/complete/", True),
+            ("/webauthn/jsi18n/", True),
+            ("/auth/offline-key-salt/", True),
+            ("/mfa/settings/", False),
+            ("/mfa/disable/", False),
+            ("/webauthn/registration/begin/", False),
+            ("/password-reset/", False),
+            ("/system/", False),
+            ("/", False),
+        ],
+    )
+    def test_only_the_reauthentication_chain_passes(self, flag_file, path, passes):
+        open(flag_file, "w").close()
+        sentinel = object()
+        with override_settings(MAINTENANCE_FLAG_FILE=flag_file):
+            response = MaintenanceModeMiddleware(lambda r: sentinel)(RequestFactory().get(path))
+        assert (response is sentinel) is passes

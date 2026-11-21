@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% load i18n nav_tags %}
+
+{% block title %}{% trans "Schnellvorlage löschen" %} – Anlaufstelle{% endblock %}
+
+{% block content %}
+<div class="max-w-lg">
+    {% back_link %}
+    <h1 class="text-[22px] font-bold text-ink mb-2">{% trans "Schnellvorlage löschen" %}</h1>
+    <p class="text-sm text-ink-muted mb-5">
+        {% blocktrans with name=template.name %}Sie sind dabei, <strong>{{ name }}</strong> dauerhaft zu löschen.{% endblocktrans %}
+    </p>
+    <div class="card p-5 mb-5">
+        <p class="text-[13px] text-ink-soft">
+            {% trans "Bereits dokumentierte Einträge bleiben unverändert. Wenn Sie die Vorlage nur vorübergehend nicht anbieten möchten, deaktivieren Sie sie stattdessen." %}
+        </p>
+    </div>
+    <form method="post" class="flex flex-col sm:flex-row items-start sm:items-center gap-3">
+        {% csrf_token %}
+        <button type="submit" class="min-h-11 px-4 py-2 bg-red-600 text-white text-sm font-medium rounded-md hover:bg-red-700" data-testid="quick-template-delete-confirm">
+            {% trans "Endgültig löschen" %}
+        </button>
+        <a href="{% url 'core:config_quick_template_update' template.pk %}" class="inline-flex items-center min-h-11 px-4 py-2 border border-subtle text-sm font-medium rounded-md hover:bg-canvas">{% trans "Abbrechen" %}</a>
+    </form>
+</div>
+{% endblock %}

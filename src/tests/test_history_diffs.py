@@ -392,6 +392,48 @@ class TestComputeDiffFieldMetadata:
         assert "Dauer" in labels
         assert "Dauer (Minuten)" not in labels
 
+    def test_later_raised_level_masks_old_history(self, facility, staff_user, assistant_user, doc_type_contact):
+        """Refs #3029: a level raised after the write also masks the frozen entry."""
+        from core.models import DocumentType, FieldTemplate
+
+        event = create_event(
+            facility=facility,
+            user=staff_user,
+            document_type=doc_type_contact,
+            occurred_at=timezone.now(),
+            data_json={"notiz": "Klartext"},
+        )
+        update_event(event, staff_user, {"notiz": "Neu"})
+        entry = EventHistory.objects.filter(event=event, action=EventHistory.Action.UPDATE).first()
+        assert entry.field_metadata["notiz"]["sensitivity"] == ""
+
+        FieldTemplate.objects.filter(facility=facility, slug="notiz").update(
+            sensitivity=DocumentType.Sensitivity.ELEVATED
+        )
+
+        masked = compute_diff(entry, user=assistant_user)["fields"][0]
+        assert (masked["old_value"], masked["new_value"]) == (RESTRICTED_PLACEHOLDER, RESTRICTED_PLACEHOLDER)
+        visible = compute_diff(entry, user=staff_user)["fields"][0]
+        assert (visible["label"], visible["old_value"], visible["new_value"]) == ("Notiz", "Klartext", "Neu")
+
+    def test_later_lowered_level_keeps_old_history_masked(self, facility, staff_user, assistant_user, doc_type_contact):
+        """A snapshot stricter than today's level stays masked."""
+        from core.models import DocumentType, FieldTemplate
+
+        notiz = FieldTemplate.objects.filter(facility=facility, slug="notiz")
+        notiz.update(sensitivity=DocumentType.Sensitivity.ELEVATED)
+        event = create_event(
+            facility=facility,
+            user=staff_user,
+            document_type=doc_type_contact,
+            occurred_at=timezone.now(),
+            data_json={"notiz": "Klartext"},
+        )
+        entry = EventHistory.objects.filter(event=event, action=EventHistory.Action.CREATE).first()
+        notiz.update(sensitivity="")
+
+        assert compute_diff(entry, user=assistant_user)["fields"][0]["value"] == RESTRICTED_PLACEHOLDER
+
     def test_legacy_entry_without_metadata_falls_back(self, facility, staff_user, doc_type_contact):
         """Legacy entries without field_metadata fall back to live FieldTemplates."""
         from core.models import Event

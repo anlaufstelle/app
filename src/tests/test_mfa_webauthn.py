@@ -16,6 +16,7 @@ from unittest import mock
 import pytest
 from django.http import JsonResponse
 from django.test import RequestFactory
+from django.urls import reverse
 from django_otp import DEVICE_ID_SESSION_KEY
 from django_otp.oath import totp
 
@@ -73,8 +74,9 @@ class TestMFAMiddlewareWithPasskey:
         """Ein bestätigter Passkey zählt als Faktor: unverifizierte Session → /mfa/verify/."""
         _make_passkey(staff_user, confirmed=True)
         client.login(username="teststaff", password="testpass123")
-        # Session ist nach Login nicht mfa_verified → Middleware leitet auf Verify.
-        response = client.get("/")
+        # The session is not mfa_verified after login, so the middleware redirects
+        # to verify; the start page is the default target and carries no ``next``.
+        response = client.get(reverse("core:dashboard"))
         assert response.status_code == 302
         assert response.url == "/mfa/verify/"
 

@@ -11,6 +11,7 @@ from core.models import (
     AuditLog,
     DocumentType,
     DocumentTypeField,
+    FieldCondition,
     FieldGroup,
     FieldTemplate,
 )
@@ -43,7 +44,11 @@ def save_document_type(request, form, *, creating: bool) -> DocumentType:
                 field = assignment.field_template
                 validate_explicit_high_field(form.instance.sensitivity, field.sensitivity, field.name)
         obj = form.save()
-        if not creating:
+        if creating and obj.entity_type == DocumentType.EntityType.KNOWLEDGE:
+            from core.services.knowledge_schema import assign_knowledge_core_fields
+
+            assign_knowledge_core_fields(obj)
+        elif not creating:
             from core.services.system.ban_revision import bump_ban_revision_for_document_type_change
 
             bump_ban_revision_for_document_type_change(
@@ -67,7 +72,7 @@ def _has_incompatible_single_line_values(template: FieldTemplate) -> bool:
 
     from django.db.models import Q
 
-    from core.models import EventHistory, QuickTemplate
+    from core.models import EventHistory, KnowledgeArticleRevision, QuickTemplate
     from core.services.file_vault import safe_decrypt
 
     current_payloads = (
@@ -75,7 +80,7 @@ def _has_incompatible_single_line_values(template: FieldTemplate) -> bool:
         .filter(data_json__has_key=template.slug)
         .values_list("data_json", flat=True)
         .iterator()
-        for model in DYNAMIC_DATA_MODELS
+        for model in (*DYNAMIC_DATA_MODELS, KnowledgeArticleRevision)
     )
     history_rows = (
         EventHistory.objects.filter(event__facility_id=template.facility_id)
@@ -110,11 +115,11 @@ def validate_field_type_change(template: FieldTemplate, previous, *, update_fiel
         return
     from django.db.models import Q
 
-    from core.models import EventHistory, QuickTemplate
+    from core.models import EventHistory, KnowledgeArticleRevision, QuickTemplate
 
     used = any(
         model.objects.for_facility(template.facility_id).filter(data_json__has_key=previous.slug).exists()
-        for model in DYNAMIC_DATA_MODELS
+        for model in (*DYNAMIC_DATA_MODELS, KnowledgeArticleRevision)
     )
     used = (
         used
@@ -134,6 +139,48 @@ def validate_field_type_change(template: FieldTemplate, previous, *, update_fiel
                 "field_type": _(
                     "Diese Feldvorlage enthält bereits gespeicherte Werte, die mit dem gewünschten Feldtyp "
                     "nicht sicher bearbeitet werden können. Deaktivieren Sie die Vorlage und legen Sie eine neue an."
+                )
+            }
+        )
+
+
+def validate_active_choice_options(field_type, options, *, is_active) -> None:
+    """An active selection field needs at least one selectable option."""
+    from core.services.system.field_types import active_option_slugs
+
+    if (
+        is_active
+        and field_type in (FieldTemplate.FieldType.SELECT, FieldTemplate.FieldType.MULTI_SELECT)
+        and not active_option_slugs(options or [])
+    ):
+        raise ValidationError({"options_json": _("Aktive Auswahlfelder brauchen mindestens eine aktive Option.")})
+
+
+def validate_field_condition_source_change(template, previous, *, update_fields=None):
+    """Keep existing conditions valid when their source configuration changes."""
+    if previous is None:
+        return
+    field_type = template.field_type
+    encrypted = template.is_encrypted
+    if update_fields is not None:
+        if "field_type" not in update_fields:
+            field_type = previous.field_type
+        if "is_encrypted" not in update_fields:
+            encrypted = previous.is_encrypted
+    incompatible = field_type != previous.field_type and {field_type, previous.field_type} != {
+        FieldTemplate.FieldType.TEXT,
+        FieldTemplate.FieldType.TEXTAREA,
+    }
+    if not incompatible and (not encrypted or previous.is_encrypted):
+        return
+    if FieldCondition.objects.filter(
+        depends_on_field__field_template=previous,
+        depends_on_field__document_type__facility_id=previous.facility_id,
+    ).exists():
+        raise ValidationError(
+            {
+                "field_type" if incompatible else "is_encrypted": _(
+                    "Diese Feldvorlage ist Auslöser einer Feldbedingung. Passen Sie die Bedingung zuerst an."
                 )
             }
         )
@@ -161,6 +208,9 @@ def save_field_template(request, form, *, creating: bool, facility) -> FieldTemp
             )
             for doc_type in document_types:
                 validate_explicit_high_field(doc_type.sensitivity, obj.sensitivity, obj.name)
+            for field_name in ("is_encrypted", "is_searchable", "is_filterable"):
+                if field_name not in changed_fields and getattr(current, field_name) != getattr(obj, field_name):
+                    changed_fields.append(field_name)
         # Validate the report binding even for callers outside the configuration UI.
         conflict = conflicting_report_key_assignment(obj, obj.report_key, is_active=obj.is_active)
         if conflict is not None:
@@ -230,6 +280,7 @@ def set_field_template_active(request, field_template: FieldTemplate, active: bo
         )
         if field_template.is_active == active:
             return field_template
+        validate_active_choice_options(field_template.field_type, field_template.options_json, is_active=active)
         field_template.is_active = active
         field_template.save(update_fields=["is_active"])
         log_audit_event(
@@ -499,6 +550,8 @@ def remove_field_from_doctype(request, dtf: DocumentTypeField) -> None:
     was_ungrouped = dtf.field_group_id is None
     doc_type = dtf.document_type
     with transaction.atomic():
+        if doc_type.entity_type == DocumentType.EntityType.KNOWLEDGE:
+            lock_dynamic_protection(doc_type.facility_id, exclusive=True)
         dtf.delete()
         if was_ungrouped:
             _compact_block_positions(doc_type)

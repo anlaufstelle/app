@@ -14,7 +14,14 @@ import time
 import pytest
 from playwright.sync_api import expect
 
-from ._helpers import SHELL_TIMEOUT_SECONDS, run_child, tally_tile, wait_until, wait_until_htmx_bound
+from ._helpers import (
+    SHELL_TIMEOUT_SECONDS,
+    django_shell,
+    run_child,
+    tally_tile,
+    wait_until,
+    wait_until_htmx_bound,
+)
 
 pytestmark = pytest.mark.e2e
 
@@ -567,3 +574,85 @@ class TestTallyPanel:
 
         expect(row.locator(f'[data-testid="tally-count-{dt_id}"]')).to_have_text(str(before + 1), timeout=5000)
         expect(page.locator(f'[data-testid="tally-inline-form-{dt_id}"]')).to_have_count(0)
+
+
+class TestStopwatch:
+    """Stopwatch at the duration field of a new contact (Refs #2783)."""
+
+    # A measurement is a start time in localStorage; moving it back stands in for
+    # the minutes that pass in a real conversation.
+    _JS_MOVE_START_BACK = """(minutes) => {
+        const all = JSON.parse(localStorage.getItem('anlaufstelle.stopwatch'));
+        all.dauer.start -= minutes * 60000;
+        localStorage.setItem('anlaufstelle.stopwatch', JSON.stringify(all));
+    }"""
+
+    def _open_contact_form(self, page, base_url):
+        page.goto(f"{base_url}/events/new/", wait_until="domcontentloaded")
+        page.evaluate("localStorage.removeItem('anlaufstelle.stopwatch')")
+        page.select_option("select[name='document_type']", label="Kontakt")
+        expect(page.locator("[data-testid='stopwatch-start']")).to_be_visible()
+
+    def _saved_duration(self, page, e2e_env):
+        page.wait_for_url(re.compile(r"/events/[0-9a-f-]+/$"))
+        event_id = page.url.rstrip("/").rsplit("/", 1)[-1]
+        script = (
+            f"from core.models import Event; print('DAUER|', Event.objects.get(pk={event_id!r}).data_json.get('dauer'))"
+        )
+        line = next(ln for ln in django_shell(e2e_env, script) if ln.startswith("DAUER|"))
+        return event_id, line.removeprefix("DAUER|").strip()
+
+    def test_measurement_survives_a_reload_and_the_result_can_be_corrected(self, authenticated_page, base_url, e2e_env):
+        page = authenticated_page
+        self._open_contact_form(page, base_url)
+        duration = page.locator("input[name='dauer']")
+        expect(duration).to_have_value("15")
+
+        page.locator("[data-testid='stopwatch-start']").click()
+        page.locator("[data-testid='stopwatch-pause']").click()
+        page.evaluate(self._JS_MOVE_START_BACK, 23)
+        page.reload(wait_until="domcontentloaded")
+
+        expect(page.locator("[data-stopwatch-time]")).to_have_text(re.compile(r"^23:0\d$"))
+        page.locator("[data-testid='stopwatch-resume']").click()
+        expect(page.locator("[data-stopwatch-since]")).to_contain_text("läuft seit")
+        page.locator("[data-testid='stopwatch-stop']").click()
+        expect(duration).to_have_value("23")
+        expect(duration).to_be_focused()
+        assert page.evaluate("localStorage.getItem('anlaufstelle.stopwatch')") is None
+
+        duration.fill("25")
+        page.locator("#event-submit-btn").click()
+
+        assert self._saved_duration(page, e2e_env)[1] == "25"
+
+    def test_saving_stops_a_running_measurement_and_editing_offers_no_stopwatch(
+        self, authenticated_page, base_url, e2e_env
+    ):
+        page = authenticated_page
+        self._open_contact_form(page, base_url)
+
+        page.locator("[data-testid='stopwatch-start']").click()
+        page.evaluate(self._JS_MOVE_START_BACK, 47)
+        expect(page.locator("[data-stopwatch-time]")).to_have_text(re.compile(r"^47:\d\d$"))
+        page.locator("#event-submit-btn").click()
+
+        event_id, saved = self._saved_duration(page, e2e_env)
+        assert saved == "47"
+        assert page.evaluate("localStorage.getItem('anlaufstelle.stopwatch')") is None
+
+        page.goto(f"{base_url}/events/{event_id}/edit/", wait_until="domcontentloaded")
+        expect(page.locator("input[name='dauer']")).to_have_value("47")
+        expect(page.locator("[data-stopwatch]")).to_have_count(0)
+
+    def test_number_typed_during_the_measurement_is_kept_on_saving(self, authenticated_page, base_url, e2e_env):
+        page = authenticated_page
+        self._open_contact_form(page, base_url)
+
+        page.locator("[data-testid='stopwatch-start']").click()
+        page.evaluate(self._JS_MOVE_START_BACK, 47)
+        page.locator("input[name='dauer']").fill("30")
+        page.locator("#event-submit-btn").click()
+
+        assert self._saved_duration(page, e2e_env)[1] == "30"
+        assert page.evaluate("localStorage.getItem('anlaufstelle.stopwatch')") is None

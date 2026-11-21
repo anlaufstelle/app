@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load i18n %}
+{% load i18n core_tags %}
 
 {% block title %}{% trans "Papierkorb — Fälle" %} – Anlaufstelle{% endblock %}
 
@@ -12,6 +12,8 @@
         {% trans "Hier erscheinen Fälle, sobald sie gelöscht wurden — bei Personen mit Zusatzangaben erst nach bestätigter Löschung (Vier-Augen-Prinzip), sonst sofort. Nach Ablauf der Papierkorb-Frist werden sie automatisch anonymisiert; bis dahin lassen sie sich wiederherstellen. Zugeordnete Kontakte bleiben in der Personenakte und verlieren erst bei der Anonymisierung ihre Fallzuordnung." %}
     </p>
 
+    <div class="mb-4">{% include "components/_creator_columns_link.html" %}</div>
+
     {% if cases %}
         <div class="list-frame">
         <div class="overflow-x-auto rounded-b-[9px]">
@@ -20,6 +22,8 @@
                 <tr>
                     <th scope="col">{% trans "Titel" %}</th>
                     <th scope="col">{% trans "Person" %}</th>
+                    <th scope="col">ID</th>
+                    {% if show_creator %}<th scope="col">{% trans "Erstellt von" %}</th>{% endif %}
                     <th scope="col">{% trans "Gelöscht am" %}</th>
                     <th scope="col">{% trans "Gelöscht von" %}</th>
                     <th scope="col" class="text-right">{% trans "Aktion" %}</th>
@@ -30,8 +34,10 @@
                 <tr>
                     <td data-label="{% trans 'Titel' %}" class="font-medium text-ink">{{ case.title }}</td>
                     <td data-label="{% trans 'Person' %}">{{ case.client.pseudonym|default:"–" }}</td>
+                    <td data-label="ID">{% include "components/_list_id.html" with pk=case.pk only %}</td>
+                    {% if show_creator %}<td data-label="{% trans 'Erstellt von' %}">{% include "components/_record_creator.html" with record=case only %}</td>{% endif %}
                     <td data-label="{% trans 'Gelöscht am' %}">{{ case.deleted_at|date:"DATETIME_FORMAT" }}</td>
-                    <td data-label="{% trans 'Gelöscht von' %}">{% if case.deleted_by %}{{ case.deleted_by.display_name|default:case.deleted_by.username }}{% else %}–{% endif %}</td>
+                    <td data-label="{% trans 'Gelöscht von' %}">{% record_user case.deleted_by case.facility_id %}</td>
                     <td class="sm:text-right sm:whitespace-nowrap">
                         {# Refs #1818: „wiederherstellbar" und „endgültig getilgt" sind #}
                         {# zwei Zustände. Ohne ``anonymized_at`` böte die Zeile einen  #}

@@ -84,6 +84,7 @@ field_templates:
     report_key: dauer_minuten
     field_type: number
     default_value: "15"
+    stopwatch_enabled: true
     is_encrypted: false
     sensitivity: ""
     help_text: Dauer in Minuten

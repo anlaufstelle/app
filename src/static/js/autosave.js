@@ -497,7 +497,11 @@
         // Serial-entry prefill keeps an unsaved draft; prefill alone never
         // acknowledges a previous submission. Refs #625, #2561.
         var draftDiscarded = false;
-        if (form.hasAttribute("data-autosave-template-prefilled")) {
+        // A template opened next to a filled-in form (keep_draft) leaves the
+        // draft of that form alone: this tab neither discards, restores nor
+        // writes the shared draft. Refs #2843.
+        var keepsOtherDraft = form.hasAttribute("data-autosave-keep-draft");
+        if (!keepsOtherDraft && form.hasAttribute("data-autosave-template-prefilled")) {
             try {
                 await window.offlineStore.deleteRow("drafts", storageKey);
                 draftDiscarded = true;
@@ -506,7 +510,7 @@
                 console.warn("[autosave] Draft removal failed", error);
             }
         }
-        if (!draftDiscarded) {
+        if (!draftDiscarded && !keepsOtherDraft) {
             try {
                 var existing = await window.offlineStore.getDecrypted("drafts", storageKey);
                 if (existing && existing.data) storedDraftJson = JSON.stringify(existing.data);
@@ -559,6 +563,7 @@
         saveContext.personPk = getPersonPk(form);
         saveContext.inputBaseline = JSON.stringify(buildDraftPayload(form, saveContext.personPk));
         saveContext.userEdited = false;
+        saveContext.discarded = keepsOtherDraft;
         function markEdited() { saveContext.userEdited = true; }
         form.addEventListener("input", markEdited);
         form.addEventListener("change", markEdited);
@@ -607,7 +612,7 @@
         // further save starts. Refs #625.
         document.addEventListener("click", function (e) {
             var link = e.target.closest("[data-autosave-clear-link]");
-            if (!link || e.defaultPrevented) return;
+            if (!link || e.defaultPrevented || keepsOtherDraft) return;
             e.preventDefault();
             var target = link.getAttribute("href") || link.href;
             saveContext.discarded = true;

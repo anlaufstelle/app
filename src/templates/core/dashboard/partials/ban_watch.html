@@ -1,0 +1,4 @@
+<div id="dashboard-ban-watch" hidden{% if ban_oob %} hx-swap-oob="true"{% endif %}
+     hx-get="{% url 'core:dashboard' %}?partial=bans" hx-trigger="every 12s, focus from:window"
+     hx-headers='{"X-Dashboard-Bans-Revision":"{{ dashboard_bans_revision }}","X-Dashboard-Layout-Revision":"{{ dashboard_layout_revision }}"}'
+     hx-swap="none" hx-sync="#dashboard-ban-details-form:drop"></div>

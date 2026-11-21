@@ -47,7 +47,14 @@ def test_contact_columns_and_toggle_are_shared(client, staff_user, sample_event,
     assert sample_event.client.pseudonym in "".join(list(toggle)[3].itertext())
     detail = next(n for n in root.iter() if n.get("id") == toggle.get("aria-controls"))
     assert detail.get("x-show") == "expanded"
-    assert any(n.get("href") == reverse("core:event_detail", args=[sample_event.pk]) for n in detail.iter("a"))
+    detail_url = reverse("core:event_detail", args=[sample_event.pk])
+    if path == "contacts":
+        # Refs #2946: the contact list opens the entry from its ID link outside the disclosure.
+        id_links = [n for n in root.iter("a") if n.get("data-testid") == "event-detail-id-link"]
+        assert [n.get("href") for n in id_links] == [detail_url]
+        assert not any(n.get("href") == detail_url for n in detail.iter("a"))
+    else:
+        assert any(n.get("href") == detail_url for n in detail.iter("a"))
 
 
 def test_mixed_feed_uses_the_same_columns_for_all_card_kinds(client, staff_user, facility, sample_event):

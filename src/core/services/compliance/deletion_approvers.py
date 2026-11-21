@@ -15,8 +15,6 @@ from django.utils.translation import gettext as _
 from core.models import Facility
 from core.services.compliance._types import ComplianceCategory, ComplianceCheck, ComplianceStatus
 
-MIN_APPROVERS = 2
-
 
 def _deletion_approver_checks() -> list[ComplianceCheck]:
     """One card: the facility with the fewest active approvers decides the status."""

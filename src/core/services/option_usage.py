@@ -45,7 +45,9 @@ def option_slugs_in_use(template: FieldTemplate, *, include_default: bool = True
     values cannot be counted; this is not a database or concurrency guarantee.
     """
     used: set[str] = set()
-    for model in DYNAMIC_DATA_MODELS:
+    from core.models import KnowledgeArticleRevision
+
+    for model in (*DYNAMIC_DATA_MODELS, KnowledgeArticleRevision):
         for value in _dynamic_values(model, template):
             _collect_option_values(used, value)
 

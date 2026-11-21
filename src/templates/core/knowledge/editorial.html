@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load i18n nav_tags %}
+{% load i18n nav_tags static %}
 
 {% block title %}{% trans "Redaktion" %} – Anlaufstelle{% endblock %}
 
@@ -8,18 +8,18 @@
 {% trans "Wissen durchsuchen" as search_label %}
 {% include "partials/_search_field.html" with variant="header" list_search=1 list_search_action=search_url list_search_placeholder=search_label %}
 {% endblock %}
+{% block extra_js %}<script src="{% static 'js/field-filters.js' %}" defer></script>{% endblock %}
 
 {% block content %}
 {% back_link %}
 <div data-mobile-heading-wrapper class="flex flex-wrap items-baseline gap-x-2.5 min-w-0 mb-5">
     <h1 data-mobile-heading class="text-[22px] font-bold text-ink min-w-0 truncate">{% trans "Redaktion" %}</h1>
+    {% include "components/_list_loading.html" with spinner_id="knowledge-filters-spinner" %}
 </div>
-{% include "core/knowledge/_search_status.html" %}
-<div class="list-frame" data-list-frame hx-history="false">
-    <div class="list-toolbar" data-list-toolbar>
-        {% if q %}<noscript><a href="{% url 'core:knowledge_editorial' %}" class="text-sm text-accent underline">{% trans "Suche zurücksetzen" %}</a></noscript>{% endif %}
-        <a href="{% url 'core:knowledge_create' %}" class="ml-auto btn-primary inline-flex min-h-[44px] md:min-h-9 items-center px-3.5">{% trans "Artikel anlegen" %}</a>
-    </div>
+<div class="list-frame" data-list-frame hx-history="false" hx-sync="#knowledge-results:replace">
+    {% include "core/knowledge/_editorial_filters.html" %}
+    {% include "core/knowledge/_editorial_status.html" %}
+    {% include "components/_list_error.html" %}
     <div id="knowledge-results" data-list-table data-hx-no-focus>
         {% include "core/knowledge/_editorial_table.html" %}
     </div>

@@ -1007,6 +1007,23 @@ class TestBlockFieldConditionCounters:
             f"3 Typen => {full_count} Queries. Das deutet auf N+1 pro Zeile hin."
         )
 
+    def test_event_count_does_not_join_all_events(self, client, admin_user, facility):
+        """``Count("events")`` verband jede Typ-Zeile mit dem ganzen
+        Ereignisbestand und gruppierte danach; auf einem grossen Bestand lief
+        die Liste in den Lese-Timeout (Refs #2944). Die Zaehlung bleibt eine
+        korrelierte Subquery wie die anderen Zaehler."""
+        _build_zaehler_mehrfach(facility)
+        client.force_login(admin_user)
+
+        with CaptureQueriesContext(connection) as ctx:
+            response = client.get(reverse("core:config_doctype_list"))
+        assert response.status_code == 200
+        response.content  # noqa: B018
+
+        list_queries = [q["sql"] for q in ctx.captured_queries if 'FROM "core_documenttype"' in q["sql"]]
+        assert list_queries
+        assert not [sql for sql in list_queries if 'JOIN "core_event"' in sql]
+
 
 # ---------------------------------------------------------------------------
 # „Erscheint in …" — Registry-Auskunft in Detail + Formular (E2, Refs #1848)

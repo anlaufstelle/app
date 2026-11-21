@@ -18,7 +18,7 @@ from django.views import View
 
 from core.constants import RATELIMIT_FREQUENT, RATELIMIT_MUTATION, WORKITEM_INBOX_CAP
 from core.forms.workitems import WorkItemForm
-from core.models import WorkItem
+from core.models import DocumentType, WorkItem
 from core.services.case import (
     DEFAULT_ASSIGNED_SCOPE,
     InvalidAssignedFilterError,
@@ -31,6 +31,7 @@ from core.services.case import (
 )
 from core.services.case.workitems import filter_completed_workitems, workitem_form_state_token
 from core.services.client import resolve_writable_client
+from core.services.dashboard.quick_templates import apply_template, get_template_for_user
 from core.services.entity_details import entity_details_context
 from core.services.scoping import get_scoped_object
 from core.services.workitem_visibility import workitems_for_read
@@ -44,6 +45,7 @@ from core.views._json_contracts import (
     _wants_raw_json_response,
 )
 from core.views._offline_replay import saved_confirmation
+from core.views._quick_template_choices import quick_template_initial, render_quick_template_form
 from core.views.mixins import (
     AssistantOrAboveRequiredMixin,
     IdempotentCreateMixin,
@@ -299,7 +301,14 @@ class WorkItemCreateView(StaffRequiredMixin, IdempotentCreateMixin, View):
 
     def get(self, request):
         facility = request.current_facility
-        form = WorkItemForm(facility=facility, user=request.user)
+        entity = DocumentType.EntityType.WORKITEM
+        template = get_template_for_user(request.user, facility, request.GET.get("template"), entity_type=entity)
+        form = WorkItemForm(
+            facility=facility,
+            user=request.user,
+            initial=quick_template_initial(template),
+            initial_data=apply_template(template) if template else None,
+        )
 
         client_id = request.GET.get("client")
         client_pseudonym = ""
@@ -323,7 +332,7 @@ class WorkItemCreateView(StaffRequiredMixin, IdempotentCreateMixin, View):
             "client_pseudonym": client_pseudonym,
         }
         context.update(entity_details_context(form))
-        return render(request, "core/workitems/form.html", context)
+        return render_quick_template_form(request, "core/workitems/form.html", context, entity, applied=template)
 
     @method_decorator(ratelimit(key="user", rate=RATELIMIT_MUTATION, method="POST", block=True))
     def post(self, request):
@@ -353,6 +362,10 @@ class WorkItemCreateView(StaffRequiredMixin, IdempotentCreateMixin, View):
                 .first()
             )
             if existing_pk:
+                # Already committed, same as on_idempotent_hit: without the marker the replay retries forever.
+                confirmation = saved_confirmation(request, existing_pk)
+                if confirmation is not None:
+                    return confirmation
                 return redirect("core:workitem_inbox")
 
         form = WorkItemForm(request.POST, facility=facility, user=request.user)
@@ -435,7 +448,9 @@ class WorkItemCreateView(StaffRequiredMixin, IdempotentCreateMixin, View):
             "client_pseudonym": "",
         }
         context.update(entity_details_context(form))
-        return render(request, "core/workitems/form.html", context)
+        return render_quick_template_form(
+            request, "core/workitems/form.html", context, DocumentType.EntityType.WORKITEM
+        )
 
 
 @method_decorator(

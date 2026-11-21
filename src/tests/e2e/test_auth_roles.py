@@ -315,8 +315,8 @@ class TestZZAccountLockout:
             page.fill('input[name="username"]', "lena")
             page.fill('input[name="password"]', SEED_PASSWORD)
             page.click('#login-form button[type="submit"]')
-            page.wait_for_url(f"{base_url}/")
-            assert page.url == f"{base_url}/"
+            page.wait_for_url(f"{base_url}/start/")
+            assert page.url == f"{base_url}/start/"
         finally:
             context.close()
 
