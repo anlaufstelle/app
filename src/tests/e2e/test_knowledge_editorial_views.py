@@ -1,6 +1,7 @@
 """Personal editorial views and reviewable article actions in Chromium."""
 
 import json
+import re
 from urllib.parse import urlencode
 from uuid import uuid4
 
@@ -21,11 +22,14 @@ def editorial_articles(e2e_env):
 import json
 from core.models import DocumentType, DocumentTypeField, Facility, FieldTemplate, User
 from core.services.knowledge import save_article
-from core.services.knowledge_schema import assign_knowledge_core_fields
+from core.services.knowledge_schema import FIELD_TYPES, assign_knowledge_core_fields
 facility = Facility.objects.get(name="Hauptstelle")
 editor = User.objects.get(facility=facility, role="lead")
 doc = DocumentType.objects.create(facility=facility, entity_type="knowledge", name="Ablauftyp {suffix}")
+core_templates = FieldTemplate.objects.for_facility(facility).filter(slug__in=FIELD_TYPES)
+existing_core_ids = list(core_templates.values_list("pk", flat=True))
 assign_knowledge_core_fields(doc)
+created_core_ids = [str(pk) for pk in core_templates.exclude(pk__in=existing_core_ids).values_list("pk", flat=True)]
 flag = FieldTemplate.objects.create(
     facility=facility, name="Freigegeben {suffix}", field_type="boolean", is_filterable=True
 )
@@ -39,7 +43,9 @@ for prefix, flag_value in (("Alpha", True), ("Beta", False)):
         document_type=doc,
         publish=True,
     )
-print("EDITORIAL " + json.dumps({{"type": str(doc.pk), "slug": flag.slug, "editor": str(editor.pk)}}))
+print("EDITORIAL " + json.dumps({{
+    "type": str(doc.pk), "slug": flag.slug, "editor": str(editor.pk), "core_ids": created_core_ids,
+}}))
 """
     lines = django_shell(e2e_env, script)
     values = json.loads(next(line.removeprefix("EDITORIAL ") for line in lines if line.startswith("EDITORIAL ")))
@@ -56,6 +62,7 @@ PersonalListColumns.objects.filter(owner_id={values["editor"]!r}, list_kind="kno
 KnowledgeArticle.objects.filter(document_type_id={values["type"]!r}).delete()
 DocumentType.objects.filter(pk={values["type"]!r}).delete()
 FieldTemplate.objects.filter(slug={values["slug"]!r}, facility__name="Hauptstelle").delete()
+FieldTemplate.objects.filter(pk__in={values["core_ids"]!r}, document_type_fields__isnull=True).delete()
 """,
     )
 
@@ -101,3 +108,40 @@ def test_personal_editorial_view_retains_fields_and_reviews_bulk_actions(lead_pa
         expect(page.get_by_role("status").filter(has_text="ausgeführt")).to_contain_text("1 ausgeführt")
         page.get_by_role("link", name="Zurück zur Liste", exact=True).click()
         expect(alpha).to_contain_text(expected)
+
+
+def test_editorial_column_links_and_mobile_open_action(lead_page, base_url, editorial_articles):
+    page = lead_page
+    _data, suffix, _view_name = editorial_articles
+    title = f"Alpha {suffix}"
+    page.goto(f"{base_url}/wissen/redaktion/?{urlencode({'q': title})}")
+    table = page.get_by_role("table", name="Redaktion")
+    row = table.get_by_role("row").filter(has_text=title)
+    expect(table.get_by_role("columnheader").last).to_have_text("Aktionen")
+    expect(row.get_by_role("link", name=title, exact=True)).to_have_attribute("href", re.compile("/bearbeiten/$"))
+    expect(row.get_by_role("link", name=f"Veröffentlichte Fassung · {title}")).to_be_visible()
+
+    views_menu(page)
+    page.get_by_test_id("configure-list-columns").click()
+    title_link = page.get_by_role("checkbox", name="Artikel verlinken · Titel")
+    category_link = page.get_by_role("checkbox", name="Artikel verlinken · Kategorie")
+    expect(title_link).to_be_checked()
+    expect(category_link).not_to_be_checked()
+    title_link.uncheck()
+    category_link.check()
+    page.get_by_role("button", name="Speichern", exact=True).click()
+    expect(row.get_by_test_id("editorial-column-link")).to_have_text("Abläufe")
+    expect(row.get_by_test_id("editorial-open")).to_have_count(0)
+
+    views_menu(page)
+    page.get_by_test_id("configure-list-columns").click()
+    expect(category_link).to_be_checked()
+    category_link.uncheck()
+    page.get_by_role("button", name="Speichern", exact=True).click()
+    expect(row.get_by_test_id("editorial-column-link")).to_have_count(0)
+    page.set_viewport_size({"width": 390, "height": 844})
+    open_action = row.get_by_role("link", name=f"Öffnen · {title}")
+    expect(open_action).to_be_visible()
+    open_action.focus()
+    open_action.press("Enter")
+    expect(page).to_have_url(re.compile("/bearbeiten/$"))
