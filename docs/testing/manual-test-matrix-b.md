@@ -4410,14 +4410,14 @@
 <details open>
 <summary><strong>🤝 HOV — Übergabe (5 Cases)</strong></summary>
 
-**Routen:** `/uebergabe/` (Redirect auf `/?view=uebergabe`); Druckvorschau über den Browser, kein eigener Print-Endpunkt  
+**Routen:** `/?view=uebergabe`; Druckvorschau über den Browser, kein eigener Print-Endpunkt  
 **Views:** `src/core/views/zeitstrom.py`  
 **Services:** `src/core/services/case/handover.py`  
 **E2E-Coverage:** `test_handover.py`
 
 ---
 
-### TC-ID: ENT-HOV-01 — Übergabe-View `/uebergabe/` mit Stats-Grid
+### TC-ID: ENT-HOV-01 — Übergabe-View `/?view=uebergabe` mit Stats-Grid
 
 | Bereich | Rolle | Browser | Mobile | E2E |
 |---------|-------|---------|--------|-----|
@@ -4429,7 +4429,7 @@
 - Mit `fachkraft` einloggen.
 
 **Schritte:**
-1. `/uebergabe/` aufrufen.
+1. `/?view=uebergabe` aufrufen.
 2. Stats-Grid (offene Cases, geplante Events, akute Hinweise) prüfen.
 3. Sektionen lesen.
 
@@ -4454,7 +4454,7 @@
 **Voraussetzung:** ENT-HOV-01, Cases mit Schichtzuordnung.
 
 **Vorbereitung:**
-- `/uebergabe/` offen.
+- `/?view=uebergabe` offen.
 
 **Schritte:**
 1. Filter „Schicht = Vormittag" wählen.
@@ -4484,7 +4484,7 @@
 **Voraussetzung:** ENT-HOV-01
 
 **Vorbereitung:**
-- `/uebergabe/` offen.
+- `/?view=uebergabe` offen.
 
 **Schritte:**
 1. `Strg+P` drücken (oder Print-Button klicken).
@@ -4518,7 +4518,7 @@
 - Eingeloggt als `fachkraft`.
 
 **Schritte:**
-1. `/uebergabe/` aufrufen.
+1. `/?view=uebergabe` aufrufen.
 2. Stats-Grid + Top-3-Hinweise sichtbar?
 3. Akkordeons aufklappen (Cases / Hinweise).
 4. „Anrufen"-Link an Klient prüfen (sofern vorhanden) — `tel:` öffnet Wählvorgang.
@@ -4531,7 +4531,7 @@
 - `tel:`-Link funktioniert (Stand-by-Anruf möglich).
 
 **DSGVO/Security-Note:**
-- Mobile-Caching deaktiviert (`Cache-Control: no-store`) für `/uebergabe/`.
+- Mobile-Caching deaktiviert (`Cache-Control: no-store`) für `/?view=uebergabe`.
 
 **Status:** ☐ Offen
 
@@ -4549,7 +4549,7 @@
 - Neue Testeinrichtung ohne Vorgänge vorbereiten; `seed` hat kein Profil `empty` und liefert für diese Probe keinen leeren Zustand.
 
 **Schritte:**
-1. `/uebergabe/` aufrufen.
+1. `/?view=uebergabe` aufrufen.
 2. Inhalte beobachten.
 
 **Erwartetes Ergebnis:**
