@@ -918,9 +918,9 @@ def section(key: str) -> NavSection:
 # * Welche Seiten haben als Heimat ein **Objekt** statt einer Liste
 #   (``VIEW_PROVIDED_BACKLINK``)?
 #
-# Abgrenzung zu ``?next=`` (Regel R3): ``safe_redirect_path()`` beantwortet
-# „wohin nach dem Absenden", der Rücklink „wo bin ich zuhause". Beide dürfen
-# dasselbe Ziel haben, werden aber nie voneinander abgeleitet.
+# Independent of ``?next=`` (rule R3): ``safe_redirect_path()`` answers
+# "where to after submitting", the back link "back to the reading page the user
+# came from (``BACKLINK_SOURCES``), else to the registered home".
 
 
 @dataclass(frozen=True)

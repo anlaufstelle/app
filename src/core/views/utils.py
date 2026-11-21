@@ -29,11 +29,11 @@ def object_back_link(url_name: str, label, **kwargs) -> dict[str, str]:
     Feldgruppe unter einem Dokumentationstyp. Das Objekt liegt in der View
     ohnehin vor; die Registry kann es nicht kennen.
 
-    **Kein Verwandter von** ``safe_redirect_path`` (Regel R3): ``?next=``
-    beantwortet „wohin nach dem Absenden", der Rücklink „wo bin ich zuhause".
-    Beide dürfen dasselbe Ziel haben, werden aber nie voneinander abgeleitet —
-    deshalb nimmt dieser Helfer einen ``url_name``, nie einen rohen Pfad aus
-    der Anfrage.
+    Independent of ``?next=`` (rule R3): ``next`` answers "where to after
+    submitting", the back link "back to the reading page I came from, else to
+    the page's registered home". This helper only registers that fallback, by
+    ``url_name`` and never from a raw request path; the ``back_link`` tag may
+    replace it with a checked origin from ``nav.BACKLINK_SOURCES``.
     """
     return {"url": reverse(url_name, kwargs=kwargs), "label": label}
 

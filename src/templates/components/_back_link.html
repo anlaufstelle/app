@@ -16,9 +16,10 @@ steht, und behauptete eine Kette, wo genau ein Rückweg gemeint ist.
 Live-Seiten verwenden den Inclusion-Tag "back_link", der das Ziel und Label
 bestimmt. Offline-Hüllen binden dieses Partial direkt mit ihrem Standardziel ein.
 
-Der Rücklink ist KEIN "?next=" (Regel R3): "next" beantwortet "wohin nach dem
-Absenden", der Rücklink "wo bin ich zuhause". Hub-/Subnav-Seiten (R5) bekommen
-gar keinen — die Registry liefert dort None.
+The back link is not "?next=" (rule R3): "next" answers "where to after
+submitting", the back link returns to the reading page the user came from
+(only pages in nav.BACKLINK_SOURCES) or else to the registered home. Hub and
+subnav pages (R5) get none; the registry returns None there.
 {% endcomment %}
 {% if url %}
 <div class="flex items-center mb-5" data-page-back>

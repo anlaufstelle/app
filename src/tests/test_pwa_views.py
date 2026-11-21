@@ -868,7 +868,9 @@ class TestPrecachedShellBumpGuard:
     # mobile menu fix is part of the same unpublished v70 generation.
     # Contextual back links add attributes only to live pages. Offline shells
     # render exactly the same HTML, so only the template source hash changes.
-    _PINNED_SHELL_HASH = "6d5ba24176c1a32a483434ab9bbbe4d9434a79c2b8cbf2592ad9aed41fb4b251"
+    # The {% comment %} block of _back_link.html now states the origin rule; a
+    # template comment never reaches the wire, so only this hash moves.
+    _PINNED_SHELL_HASH = "b1b8d5d77d44662434fc0006c5e7f68df08093a9b3aba52cf17bd9840e8ffa81"
     # Refs #1904: SHA-256 over the Content-Security-Policy headers the server
     # delivers with the precached offline home (see _policy_fingerprint). Every
     # precached shell and every runtime entry keeps the policy it was stored
