@@ -371,6 +371,11 @@ EXPECTATIONS = (
     # ---- facility-read (Assistenz aufwärts; super_admin AUSGESCHLOSSEN) -
     E("core:zeitstrom", "facility-read", get=ASSISTANT_PLUS),
     E("core:activity_list", "facility-read", get=ASSISTANT_PLUS),
+    # Refs #1124: /uebergabe/ ist ein permanenter Redirect auf
+    # /?view=uebergabe (RedirectView, keine eigene AuthZ). 301 für alle
+    # Akteure inkl. anonym — der Übergabe-Inhalt selbst ist über
+    # ZeitstromView (ASSISTANT_PLUS) gegated.
+    E("core:handover", "public", get=ALL_AUTH, anonymous_ok=True),
     # Refs #2042: Schichtnotiz — POST-only, StaffRequiredMixin (Fachkraft, Leitung, Anwendungsbetreuung).
     E("core:handover_note", "facility-write", post=STAFF_PLUS),
     # Refs #2935: privater Notizblock — Freitext wie die Schichtnotiz erst ab Fachkraft.
@@ -712,6 +717,7 @@ EXPECTATIONS = (
     E("core:retention_bulk_reject", "lead-admin", get=LEAD_PLUS, post=LEAD_PLUS),
     E("core:statistics", "lead-admin", get=LEAD_PLUS),
     E("core:statistics_chart_data", "lead-admin", get=LEAD_PLUS),
+    E("core:statistics_external_report", "lead-admin", get=LEAD_PLUS),
     E("core:statistics_report_panel", "lead-admin", get=LEAD_PLUS),
     # K4a (Refs #1770): Freigabe-Uebersicht — Rollen-Guard wie das Panel selbst.
     # Zeigt Herausgabe-Metadaten (Zeitraum, Format, Empfaenger/Zweck), keine

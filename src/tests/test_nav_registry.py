@@ -93,8 +93,7 @@ NAV_ROUTE_PREFIXES = (
 # #94 adds redirects for the eight legacy knowledge routes: 210 -> 218.
 # The dashboard layout adds one route: 218 -> 219.
 # #2843 adds deleting a quick template: 219 -> 220.
-# #3030 removes the four former-address redirects and the eight legacy knowledge redirects: 220 -> 208.
-_EXPECTED_TOTAL_PATTERNS = 208
+_EXPECTED_TOTAL_PATTERNS = 220
 
 
 def _prefixed_route_names() -> dict[str, str]:

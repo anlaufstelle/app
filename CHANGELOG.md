@@ -61,10 +61,6 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **Messung des Demo-Einstiegs** (#2940) — Öffentliche Reichweite und bestätigte Demo-Einstiege lassen sich getrennt von der Einwilligungsanalyse nach dem Login messen. In der Datenschutzerklärung kann man die öffentliche Messung abschalten und die Einwilligung widerrufen.
 - **Spalten beim Tippen finden** (#2948) — Der Spalteneditor grenzt die verfügbaren Angaben direkt nach Feldname oder Dokumentationstyp ein. Auf den Unterseiten von „Ansichten“ entfällt die Kopfsuche.
 
-### Removed
-
-- ⚠️ **Weiterleitungen früherer Adressen** (#3030) — `/uebergabe/`, `/aktivitaetslog/`, `/timeline/`, `/statistics/external/` und alle Adressen unter `/wissen/` antworten mit 404. Lesezeichen und Links müssen auf `/?view=uebergabe`, `/`, `/statistics/` und `/knowledge/` umgestellt werden.
-
 ### Fixed
 
 - **Tabellen in Wissensartikeln** (#2992) — Markdown-Tabellen erscheinen mit Spaltenausrichtung. Breite Tabellen lassen sich innerhalb des Artikels seitlich scrollen.

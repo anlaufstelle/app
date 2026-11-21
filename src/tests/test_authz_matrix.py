@@ -25,8 +25,19 @@ EXCLUDED_NAMESPACES = {"admin", "djdt"}
 # Django-i18n-Include (URLResolver auf i18n/); der eigene set_language-Wrapper
 # auf i18n/setlang/ ist ein benannter URLPattern und separat deklariert.
 EXCLUDED_ROUTE_PREFIXES = ("i18n/",)
-# Unbenannte Routen sind nicht vorgesehen; jede neue braucht hier eine Begruendung.
-UNNAMED_ALLOWLIST: set[str] = set()
+# Permanente Redirects ohne eigene AuthZ-Logik (RedirectView, Refs core/urls.py).
+UNNAMED_ALLOWLIST = {
+    "aktivitaetslog/",
+    "timeline/",
+    "wissen/",
+    "wissen/redaktion/",
+    "wissen/neu/",
+    "wissen/<uuid:pk>/",
+    "wissen/<uuid:pk>/bearbeiten/",
+    "wissen/<uuid:pk>/versionen/",
+    "wissen/<uuid:pk>/archivieren/",
+    "wissen/<uuid:pk>/reaktivieren/",
+}
 
 # Frueher stand hier ``LIVE_AUDIT_UNHARVESTED`` — eine benannte Allowlist mit
 # den zehn Konfigurations-Fixture-Namen (Dokumentationstyp, Feldvorlage,
