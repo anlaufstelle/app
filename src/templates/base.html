@@ -97,8 +97,9 @@
     </a>
 
     {# The quick-exit button is first after the skip link, also when shown on the desktop right. #}
+    {# With less than 9rem left beside the button the search wraps to its own row instead of overflowing (WCAG 1.4.10). #}
     <div class="sticky top-0 z-30 md:ml-60">
-        <div id="quick-exit-bar" class="flex items-center gap-2 bg-canvas px-4 md:px-8 py-2">
+        <div id="quick-exit-bar" class="flex flex-wrap items-center gap-2 bg-canvas px-4 md:px-8 py-2">
             {% if show_quick_exit_button != False %}
                 <div class="shrink-0 cursor-pointer md:order-last md:ml-auto">
                     <button type="button" id="quick-exit-button" data-testid="quick-exit-button"
@@ -114,7 +115,7 @@
             {% endif %}
             {% if session_fully_authenticated and user.is_assistant_or_above %}
             {% block header_search_region %}
-            <div id="application-header-search" class="flex-1 min-w-0" data-testid="header-search">
+            <div id="application-header-search" class="flex-[1_1_9rem] min-w-0" data-testid="header-search">
                 {% if request.resolver_match.url_name == 'search' %}
                     {% include "partials/_search_field.html" with variant="page" %}
                 {% else %}

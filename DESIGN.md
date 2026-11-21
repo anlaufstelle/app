@@ -111,7 +111,8 @@ immer beim Einstieg in den Eintrag, auch bei älteren gespeicherten Spalten.
 Die Header-Suche steht neben **Schnell verlassen**. Der Knopf ist standardmäßig
 sichtbar und kann im Profil unter **Mitschauen-Schutz** ausgeblendet werden. Wenn
 er sichtbar ist, folgt er in der Tastaturreihenfolge direkt auf den Skip-Link.
-Mobil steht **Verlassen** links vom Suchfeld. Der Titel der Hauptlisten und die
+Mobil steht **Verlassen** links vom Suchfeld; bleiben daneben keine 9rem, etwa bei
+200 % Zoom, rückt die Suche in eine eigene Zeile darunter. Der Titel der Hauptlisten und die
 Rücknavigation stehen unter dieser Zeile. Auf Listenseiten (`list_search`) filtert
 das Header-Feld die Liste; die Vorschläge der globalen Suche öffnen erst über
 **Überall suchen** oder Pfeil-nach-unten. Unter 400 px zeigt der Knopf zum
