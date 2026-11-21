@@ -106,8 +106,6 @@ def document_type_label(document_type: DocumentType) -> str:
     M2 P8 (Refs #1058): aus ``forms/clients.py`` hierher gezogen — die
     Beschriftung ist nicht personen-spezifisch und wird von jedem Formular mit
     editierbarem ``document_type`` gebraucht (Person P7, Fall P8).
-    ``forms/clients.py`` behaelt den Alt-Namen ``_document_type_label`` als
-    Import-Alias (Muster P3/P7: Umzug + Alias-Re-Export).
     """
     if document_type.is_active:
         return document_type.name
