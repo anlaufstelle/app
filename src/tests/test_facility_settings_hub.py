@@ -16,6 +16,14 @@ from core.models import AuditLog, DocumentType, DocumentTypeField, Settings
 from core.services.system import update_settings
 from core.services.system.settings import get_default_document_type
 
+DEFAULT_TYPE_FIELDS = {
+    "event": "default_document_type",
+    "client": "default_client_document_type",
+    "case": "default_case_document_type",
+    "episode": "default_episode_document_type",
+    "workitem": "default_workitem_document_type",
+}
+
 EDITABLE_FIELDS = {
     "facility_full_name",
     "default_document_type",
@@ -144,6 +152,61 @@ class TestFacilitySettingsForm:
         form = form_class(facility=facility, user=staff_user)
 
         assert form["document_type"].value() is None
+
+    @pytest.mark.parametrize(
+        ("entity_type", "form_class"),
+        [("client", ClientForm), ("case", CaseForm), ("episode", EpisodeForm), ("workitem", WorkItemForm)],
+    )
+    def test_bound_form_without_type_key_gets_no_default(
+        self, facility, staff_user, settings_obj, entity_type, form_class
+    ):
+        """Guards ``not form.is_bound``: a queued offline payload omits the key."""
+        chosen = DocumentType.objects.create(facility=facility, name="Vorauswahl", entity_type=entity_type)
+        DocumentType.objects.create(facility=facility, name="Alternative", entity_type=entity_type)
+        field_name = DEFAULT_TYPE_FIELDS[entity_type]
+        setattr(settings_obj, field_name, chosen)
+        settings_obj.save(update_fields=[field_name])
+
+        bound = form_class({"title": "Ohne Typ"}, facility=facility, user=staff_user)
+
+        assert bound.initial.get("document_type") is None
+        assert "document_type" not in bound.changed_data
+
+    @pytest.mark.parametrize(
+        ("entity_type", "form_class", "record_fixture"),
+        [
+            ("client", ClientForm, "client_identified"),
+            ("case", CaseForm, "case_open"),
+            ("episode", EpisodeForm, "episode"),
+            ("workitem", WorkItemForm, "sample_workitem"),
+        ],
+    )
+    def test_edit_form_of_record_without_type_gets_no_default(
+        self, request, facility, staff_user, settings_obj, entity_type, form_class, record_fixture
+    ):
+        """Guards ``"document_type" not in form.initial`` for edit forms: the instance's empty type stays."""
+        record = request.getfixturevalue(record_fixture)
+        assert record.document_type_id is None
+        chosen = DocumentType.objects.create(facility=facility, name="Vorauswahl", entity_type=entity_type)
+        DocumentType.objects.create(facility=facility, name="Alternative", entity_type=entity_type)
+        field_name = DEFAULT_TYPE_FIELDS[entity_type]
+        setattr(settings_obj, field_name, chosen)
+        settings_obj.save(update_fields=[field_name])
+
+        form = form_class(instance=record, facility=facility, user=staff_user)
+
+        assert form["document_type"].value() is None
+
+    def test_caller_initial_type_wins_over_the_default(self, facility, staff_user, settings_obj):
+        """Guards ``"document_type" not in form.initial``: a preselected type is kept."""
+        chosen = DocumentType.objects.create(facility=facility, name="Vorauswahl", entity_type="client")
+        requested = DocumentType.objects.create(facility=facility, name="Angefragt", entity_type="client")
+        settings_obj.default_client_document_type = chosen
+        settings_obj.save(update_fields=["default_client_document_type"])
+
+        form = ClientForm(initial={"document_type": requested.pk}, facility=facility, user=staff_user)
+
+        assert form["document_type"].value() == requested.pk
 
     def test_carrier_without_standard_is_ignored(self, facility, settings_obj):
         assert get_default_document_type(facility, DocumentType.EntityType.KNOWLEDGE) is None
@@ -301,6 +364,29 @@ class TestFacilitySettingsView:
 
         assert "default_client_document_type" in response.context["form"].errors
         assert not AuditLog.objects.filter(action=AuditLog.Action.SETTINGS_CHANGE).exists()
+
+    def test_personal_notes_retention_is_saved_and_audited_next_to_a_default(
+        self, client, admin_user, facility, settings_obj
+    ):
+        """Refs #2998 (C-1): the new group must not drop the personal-notes period."""
+        chosen = DocumentType.objects.create(facility=facility, name="Personentyp", entity_type="client")
+        old_period = settings_obj.retention_personal_notes_days
+        client.force_login(admin_user)
+        data = _post_data(settings_obj)
+        data["retention_personal_notes_days"] = str(old_period + 5)
+        data["default_client_document_type"] = str(chosen.pk)
+
+        response = client.post(reverse("core:facility_settings"), data)
+
+        assert response.status_code == 302
+        settings_obj.refresh_from_db()
+        assert settings_obj.retention_personal_notes_days == old_period + 5
+        assert settings_obj.default_client_document_type == chosen
+        entry = AuditLog.objects.get(action=AuditLog.Action.SETTINGS_CHANGE)
+        assert entry.detail["changed_fields"] == ["default_client_document_type", "retention_personal_notes_days"]
+        assert entry.detail["changes"] == {
+            "retention_personal_notes_days": {"old": old_period, "new": old_period + 5},
+        }
 
     def test_stale_form_is_rejected_without_overwriting_newer_value(self, client, admin_user, settings_obj):
         stale_token = settings_obj.updated_at.isoformat()
