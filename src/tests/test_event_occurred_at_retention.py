@@ -38,6 +38,18 @@ class TestOccurredAtBeyondRetention:
         assert response.context["meta_form"].has_error("occurred_at", code="retention_expired")
         assert not Event.objects.filter(document_type=doc_type_contact).exists()
 
+    def test_type_requiring_a_person_reports_the_missing_person_instead(self, client, staff_user, doc_type_contact):
+        # Without a person this contact is refused anyway; the period of anonymous contacts does not apply.
+        doc_type_contact.min_contact_stage = "identified"
+        doc_type_contact.save(update_fields=["min_contact_stage"])
+        client.force_login(staff_user)
+
+        response = _create(client, doc_type_contact, 400)
+
+        assert response.status_code == 200
+        assert not response.context["meta_form"].has_error("occurred_at")
+        assert "muss eine Person ausgewählt werden" in response.content.decode()
+
     def test_anonymous_contact_within_the_period_is_created(self, client, staff_user, doc_type_contact):
         client.force_login(staff_user)
 

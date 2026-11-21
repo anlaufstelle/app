@@ -268,6 +268,9 @@ class EventMetaForm(TailwindFormMixin, PinnedClientMixin, forms.Form):
             return
         client = cleaned.get("client")
         if client is None:
+            # A type that requires a person refuses this contact anyway, with its own message.
+            if getattr(cleaned.get("document_type"), "min_contact_stage", ""):
+                return
             category = "anonymous"
         elif client.contact_stage == Client.ContactStage.IDENTIFIED:
             category = "identified"
