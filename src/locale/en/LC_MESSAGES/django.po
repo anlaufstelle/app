@@ -16557,8 +16557,8 @@ msgstr "Load additional fields"
 msgid "Feld zuordnen"
 msgstr "Assign field"
 
-msgid "Legt den Träger des Typs fest. Nach dem Anlegen bleibt diese Wahl fest."
-msgstr "Sets the record type. You cannot change it after creation."
+msgid "Legt fest, wofür der Typ gilt: Ereignis, Person, Fall, Episode, Aufgabe oder Wissensartikel. Nach dem Anlegen nicht änderbar."
+msgstr "Specifies what the type applies to: event, person, case, episode, task or knowledge article. Cannot be changed after creation."
 
 #: src/core/services/list_bulk_actions.py:70
 msgid "Ausgewählte Artikel archivieren"

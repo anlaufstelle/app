@@ -16645,8 +16645,8 @@ msgstr "Zusatzfelder laden"
 msgid "Feld zuordnen"
 msgstr "Feld zuordnen"
 
-msgid "Legt den Träger des Typs fest. Nach dem Anlegen bleibt diese Wahl fest."
-msgstr "Legt den Träger des Typs fest. Nach dem Anlegen bleibt diese Wahl fest."
+msgid "Legt fest, wofür der Typ gilt: Ereignis, Person, Fall, Episode, Aufgabe oder Wissensartikel. Nach dem Anlegen nicht änderbar."
+msgstr "Legt fest, wofür der Typ gilt: Ereignis, Person, Fall, Episode, Aufgabe oder Wissensartikel. Nach dem Anlegen nicht änderbar."
 
 #: src/core/services/list_bulk_actions.py:70
 msgid "Ausgewählte Artikel archivieren"
