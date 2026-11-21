@@ -131,6 +131,7 @@ registrierte Standardziel.
 native Filter für Aktion, Objekttyp, Datum und Schicht. Die Beschreibung
 öffnet Details mit einem nativen Aufklappelement in derselben Zelle, auch
 per Tastatur und ohne JavaScript. Die Tabelle ist serverseitig paginiert.
+
 **Schnellvorlagen.** Die Vorlagen stehen oberhalb des Anlageformulars und
 sind nach Träger und Leserecht ausgewählt. Eine weitere Vorlage öffnet nach
 einer Änderung oder fehlgeschlagenen Prüfung einen neuen Tab. Ohne JavaScript
