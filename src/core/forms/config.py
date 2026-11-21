@@ -607,6 +607,7 @@ class FieldTemplateForm(ReportKeyFormMixin, TailwindFormMixin, forms.ModelForm):
             "field_type",
             "min_value",
             "max_value",
+            "stopwatch_enabled",
             "is_required",
             "is_encrypted",
             "show_in_read_views",

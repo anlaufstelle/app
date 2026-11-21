@@ -9,9 +9,14 @@ from django.urls import reverse, reverse_lazy
 from django.utils.translation import gettext_lazy as _
 
 from core.forms.dynamic import DynamicDataForm, configure_entity_document_type
+from core.forms.dynamic import document_type_label as _document_type_label  # noqa: F401
 from core.forms.mixins import TailwindFormMixin
 from core.models import Client, DocumentType
 from core.services.entity_details import changes_hidden_source_values, visible_stored_details
+
+# M2 P8 (Refs #1058): ``_document_type_label`` ist nach ``forms/dynamic.py``
+# gezogen (der Fall-Picker braucht dieselbe Beschriftung). Der Alt-Name bleibt
+# als Import-Alias erhalten — Muster P3/P7 (Umzug + Alias-Re-Export).
 
 
 class DynamicClientDataForm(DynamicDataForm):

@@ -20,6 +20,7 @@ from __future__ import annotations
 from core.services.file_vault.audit import (
     filename_audit_fields,
     filename_fingerprint,
+    log_attachment_violation,
 )
 from core.services.file_vault.cleanup import (
     DEFAULT_ORPHAN_CLEANUP_BUDGET,
@@ -64,6 +65,9 @@ from core.services.file_vault.virus_scan import (
     scan_file,
     signature_info,
 )
+from core.services.file_vault.virus_scan import (
+    ping as clamav_ping,
+)
 
 __all__ = [
     "CHUNK_SIZE",
@@ -75,6 +79,7 @@ __all__ = [
     "ScanResult",
     "StagedUpload",
     "VirusScannerUnavailableError",
+    "clamav_ping",
     "cleanup_orphan_storage_files",
     "commit_staged_upload",
     "decrypt_field",
@@ -92,6 +97,7 @@ __all__ = [
     "get_fernet",
     "get_original_filename",
     "is_encrypted_value",
+    "log_attachment_violation",
     "ping",
     "prepare_encrypted_upload",
     "rotate_all",

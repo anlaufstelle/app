@@ -362,10 +362,6 @@ class WorkItemCreateView(StaffRequiredMixin, IdempotentCreateMixin, View):
                 .first()
             )
             if existing_pk:
-                # Already committed, same as on_idempotent_hit: without the marker the replay retries forever.
-                confirmation = saved_confirmation(request, existing_pk)
-                if confirmation is not None:
-                    return confirmation
                 return redirect("core:workitem_inbox")
 
         form = WorkItemForm(request.POST, facility=facility, user=request.user)

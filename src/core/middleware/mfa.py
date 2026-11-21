@@ -70,17 +70,8 @@ class MFAEnforcementMiddleware:
 
     def __call__(self, request):
         user = getattr(request, "user", None)
-        if user is not None and user.is_authenticated:
-            if request.path.startswith("/password-change/"):
-                # Exempt for setup only: with a confirmed factor the password
-                # alone must not be enough to set a new one (Refs #3029).
-                # Read-only: this page must not start a grace period.
-                step = decide_mfa_step(read_mfa_state(user, request.session), now=timezone.now())
-                redirect_url = _REDIRECTS[step] if step is MFAStep.VERIFY else None
-            elif any(request.path.startswith(url) for url in EXEMPT_URLS):
-                redirect_url = None
-            else:
-                redirect_url = self._required_redirect(request, user)
+        if user is not None and user.is_authenticated and not any(request.path.startswith(url) for url in EXEMPT_URLS):
+            redirect_url = self._required_redirect(request, user)
             if redirect_url is not None:
                 target = request.get_full_path()
                 # ``next`` only for GET targets worth preserving. No separate

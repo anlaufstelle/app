@@ -9,7 +9,7 @@ vorherige ueberlebende Zeile (MITTIGE Loeschung/Einschub), wobei nur von einem
 toleriert werden (ein gefaelschter Checkpoint ohne gueltigen ``entry_hash``
 legitimiert keine Luecke).
 
-Gibt jeden Bruch mit Zeilen-ID aus und beendet sich mit Exit-Code != 0,
+Gibt den ersten Bruch mit Zeilen-ID aus und beendet sich mit Exit-Code != 0,
 sobald irgendeine Kette gebrochen ist — damit ein Cron-Job das Finding
 eskalieren kann.
 
@@ -375,23 +375,15 @@ class Command(BaseCommand):
                 self.stdout.write(self.style.SUCCESS(f"OK   {label}: {result.rows_checked} Zeile(n) intakt."))
             else:
                 broken += 1
-                # Refs #3029: every break is printed, so a new one changes the output.
-                for row_id, reason in result.breaks:
-                    self.stderr.write(self.style.ERROR(f"FAIL {label}: Bruch bei Zeile {row_id} — {reason}"))
                 self.stderr.write(
                     self.style.ERROR(
-                        f"FAIL {label}: {result.break_count} Bruch/Brüche in {result.rows_checked} geprüften "
-                        f"Zeilen, {len(result.breaks)} aufgelistet."
+                        f"FAIL {label}: Bruch bei Zeile {result.first_break_id} — {result.reason} "
+                        f"(nach {result.rows_checked} geprüften Zeilen)."
                     )
                 )
 
         if broken:
-            total = sum(result.break_count for _, result in results)
-            self.stderr.write(
-                self.style.ERROR(
-                    f"Audit-Kette gebrochen in {broken} Kette(n), {total} Bruch/Brüche insgesamt — Tamper-Verdacht."
-                )
-            )
+            self.stderr.write(self.style.ERROR(f"Audit-Kette gebrochen in {broken} Kette(n) — Tamper-Verdacht."))
             sys.exit(1)
 
         # Nur nach durchgehend gruenem Lauf den Anker fortschreiben.

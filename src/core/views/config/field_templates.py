@@ -136,6 +136,7 @@ class ConfigFieldTemplateCreateView(FacilityAdminRequiredMixin, View):
                     "field_type",
                     "min_value",
                     "max_value",
+                    "stopwatch_enabled",
                     "is_required",
                     "is_encrypted",
                     "show_as_badge",

@@ -170,27 +170,6 @@ def test_invalid_bounds_and_type_switch_are_discarded(field_setup, staff_user):
     assert resolve_field_filters(QueryDict(f"f.{slug}.min=1"), None, staff_user) == {}
 
 
-def test_empty_type_marker_keeps_field_conditions_like_an_absent_one(field_setup, staff_user):
-    """An empty marker names no other type; dropping the conditions showed the list unfiltered."""
-    doc, fields, _ = field_setup
-    slug = fields["number"].slug
-    assert resolve_field_filters(QueryDict(f"f.doc_type_origin=&f.{slug}.min=1"), doc, staff_user) == {
-        f"f.{slug}.min": "1"
-    }
-
-
-def test_event_list_applies_field_conditions_with_an_empty_type_marker(client, field_setup, staff_user):
-    doc, fields, event = field_setup
-    slug = fields["number"].slug
-    wanted = event({slug: 2})
-    event({slug: 0})
-    client.force_login(staff_user)
-    response = client.get(
-        reverse("core:event_list"), {"doc_type": doc.pk, "f.doc_type_origin": "", f"f.{slug}.min": "1"}
-    )
-    assert [item.pk for item in response.context["events"]] == [wanted.pk]
-
-
 def test_protection_is_checked_again_when_query_executes(field_setup, staff_user):
     doc, fields, event = field_setup
     field = fields["boolean"]

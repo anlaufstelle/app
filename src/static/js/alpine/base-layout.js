@@ -401,6 +401,34 @@ document.addEventListener("alpine:init", () => {
     /** Sidebar-Suche mit Dropdown. */
     Alpine.data("globalSearch", searchFieldState);
 
+    /** Sidebar + Mobile „Neu erstellen"-Dropdown. */
+    Alpine.data("createMenu", () => ({
+        createOpen: false,
+        toggle() {
+            this.createOpen = !this.createOpen;
+        },
+        close() {
+            this.createOpen = false;
+        },
+        // Refs #1059 (A11Y-028): Escape schliesst das Menue und gibt den Fokus
+        // an den Ausloeser zurueck (``x-ref="trigger"`` am Knopf). Bewusst
+        // getrennt von ``close()``, das auch an ``@click.away`` haengt — dort
+        // waere eine Fokusruecknahme Fokus-Diebstahl.
+        closeWithFocus() {
+            if (!this.createOpen) {
+                return;
+            }
+            this.createOpen = false;
+            if (this.$refs.trigger) {
+                this.$refs.trigger.focus();
+            }
+        },
+        // CSP-Build erlaubt nur Property-Pfade — String-Getter statt Inline.
+        get ariaExpanded() {
+            return this.createOpen ? "true" : "false";
+        },
+    }));
+
     /** Mobile „Mehr"-Dropdown inkl. eingebettetem Search-Overlay. */
     Alpine.data("mobileMore", () => ({
         moreOpen: false,

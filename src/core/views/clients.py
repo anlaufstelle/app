@@ -526,11 +526,6 @@ class ClientInlineCreateView(StaffRequiredMixin, View):
                 pseudonym=form.cleaned_data["pseudonym"],
                 contact_stage=form.cleaned_data["contact_stage"],
             )
-        except ValidationError as e:
-            # The modal has no type or dynamic fields; the service refusal becomes a form error.
-            for message in e.messages:
-                form.add_error(None, message)
-            return render(request, self.template_name, {"form": form})
         except IntegrityError as exc:
             # A concurrent request took the pseudonym between the form check and the write.
             if not is_pseudonym_conflict(exc):

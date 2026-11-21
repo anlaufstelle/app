@@ -765,8 +765,7 @@ class TallyIncrementView(AssistantOrAboveRequiredMixin, View):
         anchor's own ``href``, or a native form submit) showed the same plain
         text as the entire page instead of returning to the Zeitstrom view.
         """
-        # The offline queue replays with "Accept: application/json" and counts a followed redirect as synced.
-        if request.headers.get("HX-Request") or _wants_raw_json_response(request):
+        if request.headers.get("HX-Request"):
             return htmx_absage(message, status=400)
         messages.error(request, message)
         return redirect(safe_redirect_path(params.get("next")))
