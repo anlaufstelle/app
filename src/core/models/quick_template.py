@@ -15,8 +15,8 @@ from core.models.managers import FacilityScopedManager
 class QuickTemplate(models.Model):
     """Vorlage mit vorbefüllten Feldwerten für einen DocumentType.
 
-    Verwendet im Event-Create-Formular zur Beschleunigung wiederkehrender
-    Dokumentationen (z.B. "Beratungsgespräch 30 Min", "Standard-Check-in").
+    Anlegeformulare verwenden die Vorlage für wiederkehrende Dokumentationen
+    (z.B. "Beratungsgespräch 30 Min", "Beratungsfall" oder "Checkliste").
 
     Sensitivitäts-Filter: Templates sind nur sichtbar, wenn
     :func:`core.services.compliance.sensitivity.user_can_see_document_type` für den

@@ -1,0 +1,15 @@
+{% load i18n %}
+<section class="rounded-[10px] border border-subtle bg-surface p-4" aria-labelledby="dashboard-administration-heading">
+    <h2 id="dashboard-administration-heading" class="mb-2 text-base font-bold">{% trans "Verwaltung" %}</h2>
+    <dl class="grid gap-1 text-[13px]">
+        <div class="flex justify-between gap-2">
+            <dt class="text-ink-muted">{% trans "Benutzer ohne MFA" %}</dt>
+            <dd class="font-semibold tabular-nums">{{ users_without_mfa }}</dd>
+        </div>
+        <div class="flex justify-between gap-2">
+            <dt class="text-ink-muted">{% trans "Konfigurations-Warnungen" %}</dt>
+            <dd class="font-semibold tabular-nums">{{ settings_warnings|length }}</dd>
+        </div>
+    </dl>
+    <a href="{% url 'core:verwaltung_uebersicht' %}" class="mt-2 inline-flex min-h-[44px] items-center text-[13px] font-semibold text-accent hover:underline focus-visible:outline focus-visible:outline-offset-2">{% trans "Verwaltung öffnen" %}</a>
+</section>

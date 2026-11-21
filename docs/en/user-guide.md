@@ -15,6 +15,7 @@ This guide and the [FAQ](../faq.md) ([English offline excerpt](faq.md)) are link
    - [Tally](#tally)
    - [Work Center](#2a-work-center)
    - [Personal list views](#2b-personal-list-views)
+   - [Knowledge base](#2c-knowledge-base)
 3. [Documenting a Contact (Creating an Event)](#3-documenting-a-contact-creating-an-event)
    - [Files Overview](#3a-files-overview)
 4. [Managing People](#4-managing-people)
@@ -121,7 +122,11 @@ Click **Log out** at the foot of the sidebar (mobile: under **More**). For data 
 
 ### Quick Exit
 
-A compact red button sits at the top right: **Quick exit** on a wide screen, **Leave** on a phone. It stays reachable while scrolling and does not occupy a separate bar. It is meant for situations where someone is reading along or unexpectedly standing next to you -- at a reception desk, in a women's shelter, when documenting in a public place.
+The red **Quick exit** button sits on the right side of the desktop header. On a phone, **Leave** sits to the left of the search field. The button stays reachable while scrolling. It is meant for situations where someone is reading along or unexpectedly standing next to you, such as at a reception desk, in a women's shelter, or while documenting in a public place.
+
+The button is visible by default. Go to **My profile → Shoulder-surfing protection** to turn **Show the ‘Leave’ button** off or on. The keyboard shortcuts work in both settings. On devices without a keyboard, there is no quick exit left once the button is hidden.
+
+The button is always visible in offline views.
 
 One click does three things, in this order:
 
@@ -169,7 +174,7 @@ Invalid calendar dates (such as `2026-02-30`) and values outside the permitted b
 
 ## 2. Home — Timeline
 
-After signing in, you land on the **Timeline** (`/`) -- a chronological daily feed that unifies contacts, system activities, tasks, and entry bans in a single view.
+The **Timeline** (`/`) brings contacts, system activities, tasks and entry bans together in a chronological daily feed. Open the [home page for your role](#2a-work-center) separately.
 
 On a phone, the main list title sits next to the exit button. On pages with a back link, the link appears in that spot. Use the search button to open the search field. Press **Esc** to close it and return to the button.
 
@@ -326,19 +331,29 @@ On this page the header search field searches the Contacts list: the list filter
 
 **Visibility:** Assistant, Social worker, Manager and Application support see contacts within their own facility, including entries by other team members, with the same sensitivity limit as the Timeline: Assistant sees **Normal**, Social worker up to **Elevated**, Manager and Application support also **High**. Deleted contacts and contacts in the trash are absent. System administration has no access to this working list.
 
-**Results:** In the default order, newest contacts appear first, with 25 entries per page. The total number of filtered results appears beside the heading and updates when filtering. Day headings show the locale-specific short date (for example “Fri, Oct 23” in English, “Fr, 23. Okt” in German) and the number of all filtered results for that day, even when the day spans several pages. The local calendar day of the contact timestamp in the application’s time zone applies, rather than the start of an overnight shift. In this default view, the time column shows only the time. Beside it are type, person or “Anonymous”, preview details, case from Social worker upwards, and “Recorded by”; a desktop header labels the columns, while mobile entries remain on two lines. Click the row or focus its row button and press Enter or Space to expand and collapse the details. The visible field values follow the same role permissions as the Timeline. **Go to entry** still opens the detail view. Filters remain in the address when sharing, changing pages and using Back/Forward, including the form values.
+**Results:** In the default order, newest contacts appear first, with 25 entries per page. The total number of filtered results appears beside the heading and updates when filtering. Day headings show the locale-specific short date (for example “Fri, Oct 23” in English, “Fr, 23. Okt” in German) and the number of all filtered results for that day, even when the day spans several pages. The local calendar day of the contact timestamp in the application’s time zone applies, rather than the start of an overnight shift. In this default view, the time column shows only the time. Beside it are type, person or “Anonymous”, preview details, case from Social worker upwards, and “Recorded by”; a desktop header labels the columns, while mobile entries remain on two lines. Click the row or focus its row button and press Enter or Space to expand and collapse the details. The visible field values follow the same role permissions as the Timeline. The **ID** above the row opens the detail view. Filters remain in the address when sharing, changing pages and using Back/Forward, including the form values.
 
 The list offers no export; export options remain under [Statistics and Export](#7-statistics-and-export). [Personal list views](#2b-personal-list-views) explains personal columns, saved filters and permitted bulk actions. Contact field filters alone create no access audit. Delivering selected dynamic person or case columns does create their separate aggregate audit; opening a detail view follows that view's access rules.
 
+### Activity list
+
+The **activity list** (`/activities/`) shows the Timeline's activities across several days. Open it through **Activities** in the sidebar, **More → Activities** on mobile, or in the Timeline with the **Activities** filter through **Open activity list**; the list then carries over the day and a selected shift. The toolbar filters by **Action**, **Object type**, period (**From** / **To**) and **Shift**; the header search field finds activities by the person's pseudonym or the name of the account that performed them.
+
+The newest activities come first, split into pages. Clicking the **Description** expands the details in the same row, also with the keyboard and without JavaScript; **Go to object** opens the affected entry if you may open it. You see the same activities as in the Timeline; assistants see no activities on cases and milestones.
+
 ## 2a. Work Center
 
-The **Work Center** (`/start/`) is the landing page of the **Manager** role -- an overview page that condenses existing data into compact tiles. The sidebar link **"Work Center"** (above the Timeline) therefore only appears for Managers. The Timeline at `/` remains unchanged.
+If you sign in without a direct link, you open the overview for your role. In the menu, your overview sits above the Timeline.
 
-All other roles are redirected from `/start/` straight to their own workplace:
+- **Social workers, assistants and application support** open **Home** (`/start/`). It includes quick actions, the tally, a short feed preview, handover and tasks. Application support can open the administration overview from the **Management** widget.
+- **Managers** open the **Work Center** (`/start/`).
+- **System administrators** open the **system area** (`/system/`).
 
-- **Social worker / Assistant** -- to the Timeline (`/`); contacts and your own tasks appear in the key figures row above the feed (see [What the Timeline shows](#what-the-timeline-shows)).
-- **Application support** (`facility_admin`) -- to the administration overview (`/verwaltung/`).
-- **System administration** (`super_admin`) -- to the system area (`/system/`).
+Use **Customize dashboard** to choose and rearrange the widgets for your role. The preference belongs to your account within the facility. **Restore role defaults** resets the layout.
+
+The home page offers widgets for reminders, your recent edits and quick templates for contacts. To pin a shortcut to the home page, open the details of a saved view or filter. Your home page shows up to ten pinned views. If a view can no longer be used, its shortcut opens the view details, where you can adjust or unpin it.
+
+Expand or collapse the details in the **Entry bans** widget. Changes to visible entry bans bring the updated notice back. You can still open the visible count if you hide the widget.
 
 **Manager** -- title "Lead work center", GDPR workflows, retention, and statistics:
 
@@ -361,6 +376,10 @@ Below the entries, the footer states the range shown, for example “1–25 of 4
 While the list reloads, the previous rows stay dimmed and “Updating list …” appears beside the heading. If reloading fails, the notice “The list could not be updated. The last loaded state is shown.” with **Try again** appears above the table.
 
 The other tables, such as the audit log, files, trash and statistics, use the same frame; on smartphones each of their rows becomes a card with labelled lines.
+
+In People, Contacts, Cases, field templates, documentation types, **Quick templates**, the audit log, data import, **Access**, **Editorial** and **Files**, the **ID** opens the entry; titles, pseudonyms and names appear as text in the row. The ID shows the first eight characters of the identifier; the full identifier appears when you hover over it with the mouse. In **Access** it is a sequential number. Screen readers announce the shortened ID together with the entry, for example with the pseudonym or “Contact on …”. In **Files** the ID opens the person, case or event the file belongs to; the download remains a separate button. In the trash lists and the system administration tables the ID is not a link.
+
+**Back to where you came from:** If you open an entry from a list, a detail page, search, Knowledge, Help or an overview in Data protection, Statistics, Management or the system area, the back link at the top of the page returns there, with that page's filters. If that page is the previous entry in the browser history, you also return to your earlier scroll position. If you came from a form or from outside the application, the back link leads to the page's fixed target, for example to the Timeline after saving a contact.
 
 ### Sorting the complete results list
 
@@ -394,7 +413,9 @@ Loading and saving recheck conditions, field type and assignment, columns, sorti
 
 **Views → Customize columns** is available on Contacts, People and Cases and the field-template overview and opens the **Customize view** page. At the top, the page says whether you are editing your default columns for this list or the columns of a loaded view. **Add columns** holds a searchable list grouped by source, documentation type and field group; every item has its own **Add** button, and a status line states how many items are available. Move selected items with **Up/Down** or remove them. Without an active named view, **Save** applies the order to your account, facility and list kind; **Restore default** restores the original output. The selection survives filtering and pagination and also works without JavaScript. Mobile rows show the same selected, labelled values. Entry navigation and mandatory processing-restriction, ban, pending-workflow and offline controls remain available.
 
-In a customized view, **Entry and notices** comes first. Select **Pseudonym**, **Time**, **Title** or **Name**, depending on the list, to use that label for the entry link. When the label is hidden, **Details** opens the entry. You can add the technical **ID** as a separate column. It is hidden by default.
+In a customized view, **Entry and notices** comes first. There the **ID** opens the entry; it stays visible in every view and cannot be chosen as a separate column. Select **Pseudonym**, **Time**, **Title** or **Name**, depending on the list, to show that label as readable text beside the ID.
+
+People and case lists offer the basic item **Created by** to every role that can see the list. Files, data import and the trash for people and cases have no column catalogue: there, **Customize columns** above the table only shows or hides the **Created by** column for your account and then returns to the list with its filters. Data import shows the column at first, the other lists hide it. It shows the display name, otherwise first and last name, otherwise the username; in People and Cases the column sorts in the same order. If the account belongs to another facility, the cell shows **Unavailable**; without an account, for example after it was deleted, it shows **Not specified**. The same rule applies to **Created by** on an import run and to **Deleted by** in the trash lists.
 
 Dynamic fields can apply to **all matching types** or **one specific type**. The record's actual field assignment always determines applicability. Contacts also offer data from their directly linked person and, from Social worker upwards, their directly linked case; Cases offer their person's data and the responsible worker's name. There is no automatic Contact → Case → Person traversal. Anonymous contacts never reconstruct a person. The field-template overview offers usage counts and at most five readable type names, with a remaining-count hint.
 
@@ -418,6 +439,24 @@ The preview names each entry's effect. **Contacts belonging to people at “With
 
 Your own deletion requests, merges and stage downgrades require individual review or another authorized reviewer. Confirmation is valid for at most 15 minutes and only for the reviewed state. Changed, restricted or unavailable entries are not modified blindly. Results show **performed**, **already done** or the error per row: successful actions remain committed even if other rows fail. **Review entry individually** helps with refused rows; **Back to list** returns to the list. Existing role, processing-restriction, deletion and audit rules still apply to every object.
 
+## 2c. Knowledge base
+
+Under **Knowledge**, every role from Assistant upwards reads the facility's published articles. Managers and Application support write, publish and archive articles under **Knowledge → Editorial**.
+
+### Tables in articles
+
+Articles are written in Markdown. A table consists of a header row, a separator row and the data rows; separate columns with `|`. Colons in the separator row align a column: `:--` left, `:-:` centred, `--:` right. Empty cells stay empty. If a table is wider than the article, it scrolls horizontally inside the article, also with the keyboard once you have reached the table with **Tab**. The private note in your profile does not display tables; there the input stays text.
+
+### Article types and additional fields
+
+If the facility has several article types, first choose the **Document type** when you create an article. The additional fields of that type then appear below the title, category and content fields; without JavaScript, **Load additional fields** loads them. If you save before the fields of the chosen type have loaded, the application loads these fields first and does not save yet. Without a chosen type it does not save either, also when a second article type was added while you were writing; your input stays in the form. When you change the type, title, category, content and shared additional fields keep their input. If filled additional fields would be dropped, the application names them and asks first: **Keep type** keeps the type and your input, **Change type** discards the fields it names. A saved article keeps its type. In the reading view, filled additional fields appear below the content; empty fields and an unticked yes/no field are not shown there.
+
+### Editorial: filters, views and bulk actions
+
+**Knowledge → Editorial** filters by status, category and documentation type. The **Filters** panel offers **Last modified on** as a quick selection or with your own date bounds and, once a type is chosen, its field filters. Through the **Views** menu you save filters and views with columns, including **Created by**, and sorting as in the other lists (see [Personal list views](#2b-personal-list-views)).
+
+In the details of a saved filter with conditions, **Pin filter** adds it as a button to the Editorial toolbar; a click loads it, and **Unpin filter** removes it again. Selected articles on the current page can be archived or reactivated together after the review page (see [Working on several entries](#working-on-several-entries)).
+
 ## 3. Documenting a Contact (Creating an Event)
 
 An **event** is a single documented contact -- for example, a counseling session, a syringe exchange, or an anonymous visit.
@@ -438,17 +477,30 @@ You will be redirected to the detail view of the newly created entry. A success 
 
 > **Tip:** If you create a contact from the person detail page, the person is already pre-filled.
 
+### Measuring the Duration with the Stopwatch
+
+If your facility has enabled the stopwatch on the **Duration** field, **Start**, **Pause**, **Stop** and **Reset** appear below the field when you create a contact.
+
+1. Press **Start** when the conversation begins. The stopwatch shows the running time and since when it has been running.
+2. **Pause** and **Resume** interrupt the measurement.
+3. **Stop** enters the duration in whole minutes into the field. You can change the number by hand afterwards.
+
+- **Saving stops it too:** if you save while the stopwatch is running or paused, the measured duration is entered. A number you typed yourself during the measurement is kept.
+- **The measurement continues** when you change or reload the page, lock the device or lose the connection. It is there again when you reopen the form. **Reset** discards it.
+- **Signing out ends the measurement:** it is removed when you sign out and on "Quick exit".
+- There is no stopwatch when you **edit** a saved contact or in the **tally**.
+
 ### Quick Templates
 
-If your administrator has set up **quick templates** for recurring documentation patterns (e.g., "Counseling 30 min", "Standard check-in"), they appear as buttons at the top of the "Document contact" page.
+If application support has set up **quick templates** for recurring patterns (e.g., "Counseling 30 min", "Standard check-in"), they appear at the top of the create form for contacts, people, cases, episodes, tasks and knowledge articles. Templates for contacts are also offered by a [home page](#2a-work-center) widget.
 
-- **Click a template button** to pre-fill the form with the template's saved values and documentation type.
+- **Click a template** to open the form with the matching documentation type and the template's saved values.
 - **You can still edit every field** before saving -- the template provides defaults, not a locked form.
-- **Fields you have already filled in are not overwritten** -- the template only populates empty fields.
-- **Sensitivity filter:** You only see templates whose documentation type you are allowed to access according to your role. Assistants therefore do not see templates for elevated- or high-sensitivity types.
+- **Your input is kept:** If you have already entered something in the form, a further template opens in a new tab; the current form stays unchanged. Without JavaScript, templates always open in a new tab.
+- **Role filter:** You only see templates whose documentation type you are allowed to access according to your role. Assistants therefore do not see templates for elevated- or high-sensitivity types. Contact templates are available from Assistant upwards, templates for people, cases, episodes and tasks from Social worker upwards, and templates for knowledge articles to Managers and Application support.
 - **Self-healing:** If an administrator has deactivated a selection option after the template was created, the corresponding value is silently dropped when you apply the template -- no error, you simply pick an active option yourself.
 
-> **Note:** Templates are created and maintained by administrators in the Django admin interface. If you find yourself repeating the same documentation pattern, ask your admin to add a quick template.
+> **Note:** Application support maintains templates under **Management > Quick templates**. If you find yourself repeating the same documentation pattern, ask them to add a quick template.
 
 ### File Attachments
 
@@ -747,7 +799,7 @@ As soon as you set such a task to **"Done"**, a **follow-up task** with the same
 
 ### Global Search (Quick Search)
 
-The shared search field is **always visible in the header** on signed-in online pages, on desktop and smartphones. It is shown to roles with access to application search. **Quick exit** remains reachable on the right and immediately after the skip link in keyboard order.
+The shared search field is **always visible in the header** on signed-in online pages, on desktop and smartphones. It is shown to roles with access to application search. When **Quick exit** is hidden, search takes up the full row.
 
 1. Start typing in the search field. After a short delay, results appear as a dropdown.
 2. A maximum of **5 people** and **5 events** are displayed.
@@ -907,7 +959,7 @@ Clicking a time period does not discard your report selection -- the card and pr
 
 The **Releases** tab shows no statistics, but your facility's marked releases: timestamp, artifact, format, reporting period, recipient and purpose. Display is limited to **50 entries per page**, regardless of the selected statistics period. That period is kept when switching tabs.
 
-**A release is** a successful download of the internal event list or a dataset report as CSV, JSON, XML or PDF with a reporting period and a release marker in the audit log. **Not recorded here** are report previews or sharing outside the application, such as forwarded files and screenshots. The `/statistics/external/` address redirects to the **General key figures** card even with `?format=json`; this request is not a release and creates no export audit entry.
+**A release is** a successful download of the internal event list or a dataset report as CSV, JSON, XML or PDF with a reporting period and a release marker in the audit log. **Not recorded here** are report previews or sharing outside the application, such as forwarded files and screenshots.
 
 **Overlap warning:** The page marks distinct, overlapping reporting periods of the same artifact. Registered counting dimensions determine related reports: the event family includes **General key figures**, **Sum of number fields**, **Example: Events by documentation type**, **Sample activity report**, monthly trend, counseling hours, needle exchange balance, ban overview and service distribution, including their categories and subsets. **Client metrics** additionally shares the person dimension with general key figures; case metrics is outside the event family. Across related reports, identical periods also trigger a warning. A relationship means neither equal populations or units nor complete protection against reconstruction across all reports. File format and recipient do not affect this comparison; repeated downloads of the same report for an identical period remain excluded. Older entries without a backend key are grouped by format, falling back to target. Checks consider **all matching releases still recorded** for the facility, including those outside the displayed page and beyond 500 entries. The notice at the top counts only affected releases on the current page. `RELEASE_LOG_LIMIT = 500` is a service-call default, neither the page size nor a limit on this period check.
 
@@ -1323,5 +1375,5 @@ Phone, email, date and address patterns are detected heuristically and locally o
 
 <!-- translation-source: docs/user-guide.md -->
 <!-- translation-version: v0.99.11 -->
-<!-- source-hash: 74fa5f000a4ab7c9691ceb5e684ec51501bf5df9 -->
-<!-- translation-date: 2026-11-20 -->
+<!-- source-hash: f6eaab09ddfd95e4ac1db642f2bdff8ec8bf7fe7 -->
+<!-- translation-date: 2026-11-21 -->

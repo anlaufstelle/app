@@ -323,6 +323,27 @@ describe("Tab storage on logout", () => {
         expect(window.sessionStorage.getItem("filters:/events/")).toBeNull();
     });
 
+    it("ends a running stopwatch measurement, also when sessionStorage access throws", async () => {
+        window.localStorage.setItem("anlaufstelle.stopwatch", JSON.stringify({ dauer: { start: 1, paused: 0, pausedAt: null } }));
+        const descriptor = Object.getOwnPropertyDescriptor(window, "sessionStorage");
+        Object.defineProperty(window, "sessionStorage", {
+            configurable: true,
+            get() {
+                throw new DOMException("denied", "SecurityError");
+            },
+        });
+        try {
+            const form = makeLogoutForm();
+            dispatchSubmit(form);
+            await vi.waitFor(() => expect(form.submit).toHaveBeenCalledTimes(1));
+        } finally {
+            if (descriptor) Object.defineProperty(window, "sessionStorage", descriptor);
+            else delete window.sessionStorage;
+        }
+
+        expect(window.localStorage.getItem("anlaufstelle.stopwatch")).toBeNull();
+    });
+
     it("still submits the logout when sessionStorage access throws", async () => {
         const descriptor = Object.getOwnPropertyDescriptor(window, "sessionStorage");
         Object.defineProperty(window, "sessionStorage", {

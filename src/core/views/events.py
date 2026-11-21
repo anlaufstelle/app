@@ -166,6 +166,14 @@ def _stage_excludes_client(document_type, client):
     return stage_index(client.contact_stage) < stage_index(document_type.min_contact_stage)
 
 
+def _keeps_other_draft(request):
+    """Whether this form was opened in a further tab next to a filled-in form.
+
+    Such a tab leaves the autosaved draft of the other tab alone (Refs #2843).
+    """
+    return request.GET.get("keep_draft") == "1"
+
+
 def _resolve_event_client(facility, client_id):
     """Person nur übernehmen, wenn sie im Schreibpfad noch zulässig ist."""
     if client_id:
@@ -255,6 +263,8 @@ class EventCreateView(AssistantOrAboveRequiredMixin, IdempotentCreateMixin, View
             return _invalid_form_response(form)
         self._restore_case_context(request, context)
         context["reselect_files"] = bool(request.FILES)
+        context["quick_templates"] = list_templates_for_user(request.user, request.current_facility)
+        context["keep_draft"] = _keeps_other_draft(request)
         return render(request, "core/events/create.html", context)
 
     def _confirmed_redirect(self, request, *args, message=None, **kwargs):
@@ -286,7 +296,7 @@ class EventCreateView(AssistantOrAboveRequiredMixin, IdempotentCreateMixin, View
     def get(self, request):
         facility = request.current_facility
 
-        default_doc_type, initial = resolve_default_document_type(facility)
+        default_doc_type, initial = resolve_default_document_type(facility, user=request.user)
         meta_form = EventMetaForm(facility=facility, user=request.user, initial=initial)
 
         # Pre-select client/case (?client= und ?case=, Refs #1813 T4 — bei
@@ -402,6 +412,7 @@ class EventCreateView(AssistantOrAboveRequiredMixin, IdempotentCreateMixin, View
             # als bewusster Server-Prefill — der autosave-Draft desselben Pfads
             # darf das vorbelegte Formular beim Laden NICHT überschreiben (#625).
             "serienerfassung": serienerfassung,
+            "keep_draft": _keeps_other_draft(request),
         }
 
         if client:
@@ -754,7 +765,8 @@ class TallyIncrementView(AssistantOrAboveRequiredMixin, View):
         anchor's own ``href``, or a native form submit) showed the same plain
         text as the entire page instead of returning to the Zeitstrom view.
         """
-        if request.headers.get("HX-Request"):
+        # The offline queue replays with "Accept: application/json" and counts a followed redirect as synced.
+        if request.headers.get("HX-Request") or _wants_raw_json_response(request):
             return htmx_absage(message, status=400)
         messages.error(request, message)
         return redirect(safe_redirect_path(params.get("next")))

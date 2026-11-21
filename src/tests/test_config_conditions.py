@@ -520,9 +520,10 @@ class TestBoardDisplayValue:
         FieldCondition.objects.create(
             target_field=notiz, depends_on_field=select_dtf, operator="equals", value="verschwunden", group_index=0
         )
-        # Build a legacy reference before introducing the selection constraint.
-        select_dtf.field_template.field_type = FieldTemplate.FieldType.SELECT
-        select_dtf.field_template.save(update_fields=["field_type"])
+        # Construct a legacy reference without performing a supported type change.
+        FieldTemplate.objects.for_facility(facility).filter(pk=select_dtf.field_template_id).update(
+            field_type=FieldTemplate.FieldType.SELECT
+        )
         client.force_login(admin_user)
         body = self._board(client, doc_type_contact)
         assert '<span class="font-medium">verschwunden</span>' in body

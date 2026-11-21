@@ -41,7 +41,9 @@ ENTITY = {
     "field_templates": "field_template",
     "knowledge": "knowledge",
 }
+IDENTIFIER_COLUMN = "own:base:id"
 CREATOR_COLUMN = "own:base:created_by"
+EDITORIAL_TITLE_COLUMN = "own:base:title"
 CREATOR_LABEL = gettext_lazy("Erstellt von")
 CREATOR_ONLY_LISTS = frozenset({"attachments", "imports", "clients_trash", "cases_trash"})
 BASE_FIELDS = {
@@ -114,7 +116,7 @@ DEFAULT_KEYS = {
         "own:base:is_active",
     ],
     "attachments": [],
-    "knowledge": ["own:base:title", "own:base:category", "own:base:status", "own:base:updated_at"],
+    "knowledge": [EDITORIAL_TITLE_COLUMN, "own:base:category", "own:base:status", "own:base:updated_at"],
     "imports": [CREATOR_COLUMN],
     "clients_trash": [],
     "cases_trash": [],
@@ -238,7 +240,13 @@ def _preference(facility, user, kind):
     return PersonalListColumns.objects.for_facility(facility).filter(owner=user, list_kind=kind)
 
 
-def save_columns(facility, user, kind, columns, *, preference_id, revision, reset=False):
+def editorial_linked_columns(columns, selected=None):
+    if not isinstance(selected, list):
+        selected = [EDITORIAL_TITLE_COLUMN]
+    return [key for key in columns if key in selected]
+
+
+def save_columns(facility, user, kind, columns, *, preference_id, revision, reset=False, linked_columns=None):
     preferences = _preference(facility, user, kind)
     catalogue = column_catalogue(facility, user, kind)
     if (
@@ -264,6 +272,10 @@ def save_columns(facility, user, kind, columns, *, preference_id, revision, rese
             else:
                 current.revision += 1
             current.columns = columns
+            if kind == "knowledge" and linked_columns is not None:
+                current.linked_columns = editorial_linked_columns(
+                    [key for key in columns if key in catalogue], linked_columns
+                )
             current.save()
             return current
     except IntegrityError as exc:
@@ -273,9 +285,9 @@ def save_columns(facility, user, kind, columns, *, preference_id, revision, rese
 def column_configuration(request, kind, *, editor=False):
     facility, user = request.current_facility, request.user
     preference = _preference(facility, user, kind).first()
-    from core.services.saved_list_filters import read_saved_filter, view_columns
+    from core.services.saved_list_filters import read_saved_filter, view_column_configuration
 
-    overlay = view_columns(request, kind) if kind not in CREATOR_ONLY_LISTS else None
+    overlay = view_column_configuration(request, kind) if kind not in CREATOR_ONLY_LISTS else None
     active = (
         read_saved_filter(facility, user, kind, request.GET.get("saved") or request.GET.get("adjust_saved"))
         if overlay is not None
@@ -283,17 +295,22 @@ def column_configuration(request, kind, *, editor=False):
     )
     catalogue = column_catalogue(facility, user, kind) if preference or editor or active else {}
     keys = (
-        overlay
+        overlay["columns"]
         if active
         else preference.columns
         if preference
         else [key for key in DEFAULT_KEYS[kind] if key in catalogue]
     )
     columns = [catalogue.get(key, {"key": key, "kind": "unavailable", "label": _("Nicht verfügbar")}) for key in keys]
+    linked_columns = []
+    if kind == "knowledge":
+        stored_links = overlay.get("linked_columns") if active else preference.linked_columns if preference else None
+        linked_columns = editorial_linked_columns([key for key in keys if key in catalogue], stored_links)
     return {
         "customized": preference is not None or active is not None,
         "active_view": active,
         "columns": columns,
+        "linked_columns": linked_columns,
         "catalogue": catalogue,
         "preference": preference,
         "revision": active.revision if active else preference.revision if preference else 0,
@@ -399,10 +416,9 @@ def _base_cell(target, column, user, usage, *, categories=None):
         if value is not None:
             value = formats.date_format(timezone.localtime(value), "DATETIME_FORMAT")
     elif key in ("created_by", "lead_user"):
-        value = getattr(target, key)
-        if value and value.facility_id != target.facility_id:
-            return _empty("unavailable")
-        value = account_label(value, target.facility_id)
+        state, value = account_label(getattr(target, key), target.facility_id)
+        if state != "value":
+            return _empty(state)
     elif key in ("is_anonymous", "show_in_read_views", "is_searchable", "is_filterable"):
         value = _("Ja") if getattr(target, key) else _("Nein")
     elif key == "is_active":
@@ -454,8 +470,13 @@ def list_column_context(request, kind, page_rows, *, configuration=None):
     columns = [
         fresh.get(column["key"], {"key": column["key"], "kind": "unavailable", "label": _("Nicht verfügbar")})
         for column in config["columns"]
+        if column["key"] != IDENTIFIER_COLUMN
     ]
-    entry_column = next((column for column in columns if column["key"] == DEFAULT_KEYS[kind][0]), None)
+    entry_column = (
+        None
+        if kind == "knowledge"
+        else next((column for column in columns if column["key"] == DEFAULT_KEYS[kind][0]), None)
+    )
     if entry_column:
         columns.remove(entry_column)
     sources = _sources(kind, user)
@@ -541,12 +562,15 @@ def list_column_context(request, kind, page_rows, *, configuration=None):
                     audited_sources.add(source + ":" + column["entity"])
                     audited_records.add((column["entity"], target.pk))
             cell["label"] = column["label"]
+            if kind == "knowledge":
+                cell["article_link"] = column["key"] in config["linked_columns"] and cell["state"] == "value"
             cells.append(cell)
         rows.append(
             {
                 "object": item,
                 "pk": item.pk,
                 "cells": cells,
+                "show_open_action": kind == "knowledge" and not any(cell.get("article_link") for cell in cells),
                 "navigation_label": (
                     item.pseudonym
                     if kind == "clients"

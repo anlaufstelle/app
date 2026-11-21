@@ -9,6 +9,7 @@ aktuellen Zeitpunkt abdeckt), sonst der komplette heutige Tag.
 """
 
 import uuid
+from copy import copy
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
 from enum import StrEnum
@@ -18,9 +19,10 @@ from django.db.models.functions import Coalesce
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 
-from core.models import DocumentType, DocumentTypeField, Event, FieldCondition, FieldTemplate, TimeFilter
+from core.models import DocumentType, DocumentTypeField, Event, FieldCondition, FieldTemplate, TimeFilter, User
 from core.packages.catalog import translate_standard_field_label
 from core.services.compliance import allowed_sensitivities_for_user, user_can_see_document_type, user_can_see_field
+from core.services.compliance.sensitivity import ROLE_MAX_SENSITIVITY
 from core.services.events.feed import get_time_range, shift_window_covers
 from core.services.events.idempotency import normalize_idempotency_key
 
@@ -247,6 +249,29 @@ def evaluate_tally_eligibility(document_type, user=None) -> TallyEligibility:
         required_fields=supported_fields,
         reasons=reason_tuple,
     )
+
+
+def tally_configuration_preview(document_type):
+    """Describe field and role eligibility independently of the form's live toggles."""
+    draft = copy(document_type)
+    draft.entity_type = DocumentType.EntityType.EVENT
+    draft.tally_enabled = True
+    draft.is_active = True
+    draft.min_contact_stage = ""
+    draft.system_type = None
+    draft._tally_policy_assignments = () if draft._state.adding else _assignments_for_policy(document_type)
+    reasons = [str(message) for message in evaluate_tally_eligibility(draft).reason_messages]
+    if reasons:
+        return {"reasons": reasons, "roles": {}}
+
+    users = [User(role=role) for role in User.Role if role in ROLE_MAX_SENSITIVITY]
+    roles = {}
+    for sensitivity in DocumentType.Sensitivity.values:
+        draft.sensitivity = sensitivity
+        roles[sensitivity] = [
+            str(User.Role(user.role).label) for user in users if evaluate_tally_eligibility(draft, user).eligible
+        ]
+    return {"reasons": reasons, "roles": roles}
 
 
 def _tally_static_candidate_queryset(facility, user):

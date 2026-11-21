@@ -205,12 +205,12 @@ class TestHubTabRoleFilter:
 
         assert len(_pills(content)) == 7
 
-    def test_verwaltung_subnav_has_six_tabs_for_admin(self, client, admin_user):
-        """Einstellungen und Zugänge erweitern den Hub auf sechs Reiter (#1885/#1871)."""
+    def test_verwaltung_subnav_includes_quick_templates_for_admin(self, client, admin_user):
         client.force_login(admin_user)
         content = client.get(reverse("core:verwaltung_uebersicht")).content.decode()
 
-        assert len(_pills(content)) == 6
+        assert len(_pills(content)) == 7
+        assert 'data-testid="subnav-tab-config-quick-templates"' in content
 
     def test_lead_overview_body_links_no_admin_only_route(self, client, lead_user):
         """Ergänzt ``test_authz_template_links`` punktuell — der Kennzahlen-Service

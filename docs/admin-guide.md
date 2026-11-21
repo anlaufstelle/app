@@ -590,7 +590,7 @@ Anschließend sind Organisation, Einrichtung, Standardeinstellungen, der **Stand
 
 > **Hinweis:** Sollte eine Organisation oder Einrichtung mit dem angegebenen Namen bereits existieren, wird sie wiederverwendet. Ein bestehender Benutzername wird nicht überschrieben.
 
-> **Zweite Einrichtung im Django-Admin (#1970):** Weitere Einrichtungen legen Sie im laufenden Betrieb unter **Anlaufstelle Core → Einrichtungen → Einrichtung hinzufügen** an — das ist der einzige Weg an der Oberfläche und `super_admin` vorbehalten. Im Feld **„Paket"** wählen Sie den mitgelieferten Katalog; ohne Änderung ist `default` vorausgewählt. Das Speichern erzeugt **dieselbe paketbezogene Grundausstattung** wie `setup_facility --package <name>`: Einstellungssatz, gewählter Katalog, passende Zeitfenster und die für dieses Paket deklarierten Schnellvorlagen. Die neue Einrichtung ist damit sofort dokumentierbar; zu tun bleibt nur noch, ihr unter **Anlaufstelle Core → Benutzer** mindestens ein Konto zuzuordnen. Der Startbestand entsteht **genau einmal, beim Anlegen**: Beim späteren Ändern fehlt das Paketfeld, und ein Speichern (z. B. Umbenennen oder „Aktiv" umschalten) rührt den Bestand nicht an — auch dann nicht, wenn er leer ist. Im Admin angelegte, leer gebliebene Einrichtungen rüsten Sie deshalb ausdrücklich nach: den Standardkatalog mit `manage.py load_package --default --facility <uuid>` (Befehl samt Rollen-Override oben), Zeitfenster und Schnellvorlagen von Hand unter **Anlaufstelle Core → Zeitfilter** (technische Pflege) bzw. **Anlaufstelle Core → Quick-Templates**.
+> **Zweite Einrichtung im Django-Admin (#1970):** Weitere Einrichtungen legen Sie im laufenden Betrieb unter **Anlaufstelle Core → Einrichtungen → Einrichtung hinzufügen** an — das ist der einzige Weg an der Oberfläche und `super_admin` vorbehalten. Im Feld **„Paket"** wählen Sie den mitgelieferten Katalog; ohne Änderung ist `default` vorausgewählt. Das Speichern erzeugt **dieselbe paketbezogene Grundausstattung** wie `setup_facility --package <name>`: Einstellungssatz, gewählter Katalog, passende Zeitfenster und die für dieses Paket deklarierten Schnellvorlagen. Die neue Einrichtung ist damit sofort dokumentierbar; zu tun bleibt nur noch, ihr unter **Anlaufstelle Core → Benutzer** mindestens ein Konto zuzuordnen. Der Startbestand entsteht **genau einmal, beim Anlegen**: Beim späteren Ändern fehlt das Paketfeld, und ein Speichern (z. B. Umbenennen oder „Aktiv" umschalten) rührt den Bestand nicht an — auch dann nicht, wenn er leer ist. Im Admin angelegte, leer gebliebene Einrichtungen rüsten Sie deshalb ausdrücklich nach: den Standardkatalog mit `manage.py load_package --default --facility <uuid>` (Befehl samt Rollen-Override oben), Zeitfenster und Schnellvorlagen von Hand unter **Anlaufstelle Core → Zeitfilter** (technische Pflege) bzw. **Verwaltung → Schnellvorlagen**.
 
 > **Organization als Branding-Hülse:** Die Organisation dient nur dem Träger-Branding (Logo, Name in Berichten). Es gibt keinen Org-Admin und keinen Cross-Facility-Effekt durch sie — facility-übergreifender Zugriff läuft ausschließlich über `super_admin` und `/system/`. Architektur-Entscheidung: [ADR-018](adr/018-rollenmodell-superadmin.md).
 
@@ -645,12 +645,13 @@ Schließt ein Standort, ist **Archivieren** der vorgesehene Weg, nicht das Lösc
 
 ### 2.3 Einstellungen pro Einrichtung
 
-Unter **Verwaltung → Einstellungen** (Gruppen „Allgemein und Komfort“, „Sicherheit“ sowie „Datenschutz und Fristen“) können Sie unter anderem die folgenden wichtigsten Felder konfigurieren; die vollständige Feldliste steht direkt im Einstellungsformular:
+Unter **Verwaltung → Einstellungen** (Gruppen „Allgemein und Komfort“, „Dokumentationstypen“, „Sicherheit“ sowie „Datenschutz und Fristen“) können Sie unter anderem die folgenden wichtigsten Felder konfigurieren; die vollständige Feldliste steht direkt im Einstellungsformular:
 
 | Feld | Standardwert | Beschreibung |
 |---|---|---|
 | Vollständiger Name | – | Wird in Berichten angezeigt |
-| Standard-Dokumentationstyp | – | Vorausgewählter Typ bei neuem Eintrag |
+| Standard-Dokumentationstyp für Kontakte und Ereignisse | – | Vorauswahl beim Dokumentieren |
+| Standard-Dokumentationstyp für Personen, Fälle, Episoden oder Aufgaben | – | Eigene Vorauswahl je Anlageformular. Die Rolle muss den Typ nutzen dürfen. |
 | Session-Timeout (Minuten) | 30 | Automatischer Logout nach Inaktivität |
 | Maximale Sitzungsdauer (Stunden) | 12 | Obergrenze ab der Anmeldung, unabhängig von der Aktivität: Nach dieser Zeit endet die Sitzung in jedem Fall und es ist eine neue Anmeldung nötig. Zulässig 1–168; muss **größer** sein als das Session-Timeout (in Minuten gerechnet), sonst lehnt das Formular die Eingabe ab. Eine Änderung greift erst beim **nächsten** Login — bereits laufende Sitzungen behalten ihre beim Anmelden festgelegte Frist |
 | Aufbewahrung anonym (Tage) | 90 | Löschfrist für anonyme Kontakte |
@@ -673,9 +674,9 @@ Unter **Verwaltung → Einstellungen** (Gruppen „Allgemein und Komfort“, „
 > |---|---|---|
 > | Standardkatalog der Dokumentationstypen | Verwaltung → Dokumentationstypen | **Blockierend:** Ohne Ereignistyp bleibt die Typ-Auswahl in „Kontakt dokumentieren" leer, es lässt sich nichts dokumentieren |
 > | Standardschichten Frühdienst (08–16), Spätdienst (16–22), Nachtdienst (22–08) | Anlaufstelle Core → Zeitfilter (technische Pflege) | Komfort: Der Zeitstrom wertet dann den vollen Tag aus statt ein Schichtfenster; Übergabe-Ansicht und Live-Zähler haben keinen Schichtbezug |
-> | Schnellvorlagen „Kurzkontakt" und „Beratungskontakt" am Typ „Kontakt" | Anlaufstelle Core → Quick-Templates | Komfort: Wiederkehrende Kontakte werden von Hand ausgefüllt (siehe [§ 2.8](#28-schnell-vorlagen-quick-templates)) |
+> | Schnellvorlagen „Kurzkontakt" und „Beratungskontakt" am Typ „Kontakt" | Verwaltung → Schnellvorlagen | Komfort: Wiederkehrende Kontakte werden von Hand ausgefüllt (siehe [§ 2.8](#28-schnell-vorlagen-quick-templates)) |
 >
-> **Einmalig beim Anlegen, nicht bei jedem Speichern:** Bringt eine Einrichtung im Moment des Anlegens bereits eigene Dokumentationstypen, Zeitfenster oder Schnellvorlagen mit, bleibt die jeweilige Gruppe **unangetastet** — geprüft wird je Gruppe, ein einziges vorhandenes Objekt genügt. Jedes spätere Speichern der Einrichtung im Admin lässt alle drei Gruppen ohnehin unberührt: Im Admin gepflegte Bezeichnungen und Sortierungen werden nie still auf den Auslieferungsstand zurückgesetzt, und gelöschte Standardschichten kommen nicht von selbst zurück. Nachziehen ist ausdrücklich: den Auslieferungsstand des Katalogs holt `manage.py load_package --default` (siehe [§ 2.2](#22-einrichtung-und-anwendungsbetreuung-anlegen)); Zeitfenster und Schnellvorlagen legen Sie unter **Anlaufstelle Core → Zeitfilter** (technische Pflege) bzw. **Anlaufstelle Core → Quick-Templates** selbst an. Einzige Ausnahme: Ein erneuter Lauf der Ersteinrichtung `setup_facility` mit **denselben** Namen für Organisation und Einrichtung stattet aus, was zu diesem Zeitpunkt leer ist — wer alle Zeitfenster gelöscht hat, bekommt dort die drei Standardschichten wieder; der Befehl schreibt zu jedem Bestand hin, ob er ihn angelegt oder unberührt gelassen hat.
+> **Einmalig beim Anlegen, nicht bei jedem Speichern:** Bringt eine Einrichtung im Moment des Anlegens bereits eigene Dokumentationstypen, Zeitfenster oder Schnellvorlagen mit, bleibt die jeweilige Gruppe **unangetastet** — geprüft wird je Gruppe, ein einziges vorhandenes Objekt genügt. Jedes spätere Speichern der Einrichtung im Admin lässt alle drei Gruppen ohnehin unberührt: Im Admin gepflegte Bezeichnungen und Sortierungen werden nie still auf den Auslieferungsstand zurückgesetzt, und gelöschte Standardschichten kommen nicht von selbst zurück. Nachziehen ist ausdrücklich: den Auslieferungsstand des Katalogs holt `manage.py load_package --default` (siehe [§ 2.2](#22-einrichtung-und-anwendungsbetreuung-anlegen)); Zeitfenster und Schnellvorlagen legen Sie unter **Anlaufstelle Core → Zeitfilter** (technische Pflege) bzw. **Verwaltung → Schnellvorlagen** selbst an. Einzige Ausnahme: Ein erneuter Lauf der Ersteinrichtung `setup_facility` mit **denselben** Namen für Organisation und Einrichtung stattet aus, was zu diesem Zeitpunkt leer ist — wer alle Zeitfenster gelöscht hat, bekommt dort die drei Standardschichten wieder; der Befehl schreibt zu jedem Bestand hin, ob er ihn angelegt oder unberührt gelassen hat.
 
 > **Jede Einrichtung hat genau einen Einstellungssatz.** Die Zeile entsteht automatisch, sobald die Einrichtung angelegt wird — beim interaktiven `setup_facility`, beim Anlegen im Admin unter **Anlaufstelle Core → Einrichtungen** und (nachträglich, für Altbestände) bei jedem `migrate`-Lauf. Das ist keine Formsache: `enforce_retention` und `create_statistics_snapshots` **überspringen** eine Einrichtung ohne Einstellungssatz — für sie würde also keine Aufbewahrungsfrist durchgesetzt und es entstünden keine Statistik-Snapshots. Beide Jobs protokollieren einen solchen Fall auf `WARNING`-Ebene (`No settings for …, skipping.`); taucht die Meldung im Log auf, ist das ein Betriebsfehler und kein Rauschen.
 
@@ -690,7 +691,7 @@ Der reguläre Weg für die Anwendungsbetreuung ist **Verwaltung → Zugänge →
 - **2FA erforderlich:** erzwingt einen zweiten Faktor für dieses einzelne Konto
 - **Löschbestätigung:** nimmt das Konto in den Genehmiger-Pool für Löschanträge auf
 
-Bestehende Zugänge lassen sich dort bearbeiten, deaktivieren oder reaktivieren. Der eigene Administrationszugang kann weder deaktiviert noch herabgestuft werden. Die Fach-UI löscht Konten nicht endgültig: Deaktivieren ist der reguläre Lebenszyklus; eine endgültige Löschung bleibt ein geprüfter technischer Sonderfall. `super_admin`, Bootstrap und Notfälle verbleiben unter **Anlaufstelle Core → Benutzer** im Django-Admin; dort kann ein `super_admin` auch das Feld **2FA erforderlich** für diese Konten umschalten; das Feld liegt im selben Formular und ist damit auch beim regulären Bearbeiten eines Kontos der eigenen Einrichtung durch eine Anwendungsbetreuung sichtbar (zusätzlich zum Weg über Verwaltung → Zugänge). Jede solche Änderung erscheint im Audit-Log als `USER_ACCESS_UPDATED` mit `mfa_required` in den geänderten Feldern. Quick-Templates und Zeitfenster bleiben ebenfalls bewusst technische Admin-Funktionen.
+Bestehende Zugänge lassen sich dort bearbeiten, deaktivieren oder reaktivieren. Der eigene Administrationszugang kann weder deaktiviert noch herabgestuft werden. Die Fach-UI löscht Konten nicht endgültig: Deaktivieren ist der reguläre Lebenszyklus; eine endgültige Löschung bleibt ein geprüfter technischer Sonderfall. `super_admin`, Bootstrap und Notfälle verbleiben unter **Anlaufstelle Core → Benutzer** im Django-Admin; dort kann ein `super_admin` auch das Feld **2FA erforderlich** für diese Konten umschalten; das Feld liegt im selben Formular und ist damit auch beim regulären Bearbeiten eines Kontos der eigenen Einrichtung durch eine Anwendungsbetreuung sichtbar (zusätzlich zum Weg über Verwaltung → Zugänge). Jede solche Änderung erscheint im Audit-Log als `USER_ACCESS_UPDATED` mit `mfa_required` in den geänderten Feldern. Zeitfenster bleiben ebenfalls bewusst eine technische Admin-Funktion; Schnellvorlagen pflegt die Anwendungsbetreuung unter **Verwaltung → Schnellvorlagen** ([§ 2.8](#28-schnell-vorlagen-quick-templates)).
 
 #### Konflikt beim Bearbeiten eines Zugangs
 
@@ -803,6 +804,12 @@ Die Sensibilitätsstufe steuert, welche Rollen auf Einträge dieses Typs zugreif
 - Hat der Typ ein Pflichtfeld eines anderen Typs (etwa Text, Auswahl, Datum, Ja/Nein oder Datei), erscheint er nicht in der Strichliste.
 
 Die Freigabe hebt keine Sichtbarkeitsregeln auf: Ein Typ erscheint nur für Rollen, die den Typ und alle seine Pflichtfelder sehen dürfen. Prüfen Sie daher auch die Sensibilitätsstufen der zugeordneten Feldvorlagen, bevor Sie einen Typ freigeben.
+
+#### Artikeltypen der Wissensdatenbank
+
+Mit dem Entitätstyp **Wissensartikel** legen Sie Artikeltypen an, z. B. „Anleitung“ und „Checkliste“. Jeder neue Typ erhält die geschützten Kernfelder Titel, Kategorie und Inhalt, die alle Artikeltypen gemeinsam nutzen. Weitere Feldvorlagen ordnen Sie auf der Detailseite des Typs mit **Feld zuordnen** zu und entfernen sie dort wieder. Angeboten werden nur aktive, unverschlüsselte Feldvorlagen der Stufe Normal ohne Dateiupload, weil alle Rollen ab Assistenz Artikel lesen. Artikeltypen sind immer aktiv und haben die Stufe Normal; im Bearbeitungsformular sind beide Einstellungen gesperrt. Sie gehören in keinen Bericht und lassen sich weder deaktivieren noch löschen. Eine Feldvorlage mit gespeicherten Artikelwerten lässt sich nicht vom Typ entfernen; deaktivieren Sie sie stattdessen, dann bleiben die Werte erhalten. Leer gespeicherte Felder und nicht angehakte Ja/Nein-Felder zählen nicht als gespeicherte Werte. Hat eine Einrichtung mehrere Artikeltypen, wählt die Redaktion den Typ beim Anlegen eines Artikels ([Benutzerhandbuch § 2c](user-guide.md#2c-wissensdatenbank)).
+
+> **Rückweg beim Update:** Die Migration `0213_knowledge_article_types` hebt die Beschränkung auf einen Artikeltyp je Einrichtung auf. Ein Zurückrollen hinter diese Migration bricht mit einer Meldung ab, solange eine Einrichtung mehrere Artikeltypen hat. Die Anwendung kann Artikeltypen weder löschen noch zusammenführen: Vor einem Zurückrollen müssen Sie nach einem Backup die Artikel überzähliger Typen direkt in der Datenbank einem verbleibenden Typ zuordnen und die überzähligen Typen samt ihren Feldzuordnungen dort löschen. Werte ihrer Zusatzfelder bleiben dann gespeichert, werden aber nicht mehr angezeigt.
 
 #### Systemtyp
 
@@ -1065,6 +1072,16 @@ Ist eine Grenze verschärft, prüft der zentrale Validator **jeden** Schreibvorg
 
 Erweist sich eine Grenze als zu eng, nehmen Sie sie an derselben Stelle zurück: **Minimalwert**/**Maximalwert** an der Feldvorlage lockern oder leeren. Das wirkt sofort auf künftige Schreibvorgänge; zuvor blockierte Datensätze lassen sich wieder normal speichern, sobald ihr Bestandswert innerhalb der (jetzt weiteren) Grenze liegt — ohne dass dafür ein Wert nachträglich verändert werden müsste. Pflegen Sie die Grenze stattdessen über ein Konfigurationspaket, gilt dort ein eigenes Tri-State-Verhalten (fehlender Schlüssel lässt eine bestehende Grenze unangetastet, erst ein explizites `null` entfernt sie) — siehe [docs/packages.md](packages.md).
 
+#### Stoppuhr an Zahlenfeldern
+
+Bei Feldvorlagen vom Typ **Zahl** schaltet **Stoppuhr anbieten** (**Verwaltung → Feldvorlagen**) eine Stoppuhr am Feld ein (#2783). Sie erscheint beim **Anlegen eines Kontakts**, online und im Offline-Formular, und misst die Dauer. Gespeichert wird weiter nur die Zahl in ganzen Minuten; Berichte, Statistik und Exporte ändern sich nicht. Für andere Feldtypen lehnt das Formular die Option ab.
+
+- **Wo sie nicht erscheint:** beim Bearbeiten eines gespeicherten Kontakts, in der Strichliste, in Schnellvorlagen sowie in Personen- und Fallformularen.
+- **Wo die Messung liegt:** Startzeitpunkt und Pausenzeit stehen nur im Browser des Geräts, nicht auf dem Server. Abmelden und „Schnell verlassen“ löschen die Messung, der Ablauf der Sitzung nicht. Je Feld gibt es eine Messung je Browser; nach 12 Stunden verfällt sie.
+- **Speichern:** Speichern stoppt eine laufende Messung und trägt ihre Minuten ein. Eine während der Messung von Hand eingetippte Zahl bleibt stehen.
+- **Grenzen und Vorbelegung:** **Minimalwert**, **Maximalwert** und die Vorbelegung gelten unverändert. Liegt die gemessene Dauer außerhalb der Grenzen, hält das Formular das Speichern an und zeigt die Grenze.
+- **Pakete:** Die mitgelieferten Pakete schalten die Stoppuhr am Feld `dauer` ein (`stopwatch_enabled: true`). Bestehende Einrichtungen setzen das Häkchen selbst oder wenden ihr Paket erneut an; ein Paketlauf schaltet eine abgeschaltete Stoppuhr wieder ein (siehe [Paket-Referenz](packages.md#was-der-loader-anfasst--und-was-nicht)).
+
 ### 2.6b Fuzzy-Suche (pg_trgm)
 
 Die globale Suche nach Personen (Pseudonymen) nutzt zusätzlich zur exakten Teilstring-Suche eine **Trigramm-basierte Fuzzy-Suche** — tolerant gegenüber Tippfehlern und phonetischen Varianten (z. B. „Schmidt" ↔ „Schmitt"). Implementierung: [`src/core/services/dashboard/search.py`](https://github.com/anlaufstelle/app/blob/main/src/core/services/dashboard/search.py), Funktion `search_similar_clients`.
@@ -1203,29 +1220,34 @@ Vom Ratelimit abgewiesene Anfragen (HTTP 429) schreiben höchstens eine `RATE_LI
 
 ### 2.8 Schnell-Vorlagen (Quick-Templates)
 
-**Schnell-Vorlagen** sind vorbefüllte Dokumentvorlagen für wiederkehrende Muster (z. B. „Beratungsgespräch 30 Min", „Standard-Check-in"). Fachkräfte wenden sie per Klick auf der Seite „Kontakt dokumentieren" an.
+**Schnell-Vorlagen** sind Vorbelegungen für wiederkehrende Muster (z. B. „Beratungsgespräch 30 Min", „Standard-Check-in"). Das Team wählt sie oben im Anlageformular von Kontakten, Personen, Fällen, Episoden, Aufgaben und Wissensartikeln; Kontaktvorlagen bietet zusätzlich ein Baustein der Startseite.
 
 **Benutzerseitige Doku:** [User-Guide § 3 — Schnell-Vorlagen](user-guide.md#schnell-vorlagen-quick-templates).
 
 #### Vorlagen verwalten
 
-Vorlagen werden im Django-Admin unter **Anlaufstelle Core → Quick-Templates** gepflegt.
+Die Anwendungsbetreuung (`facility_admin`) pflegt die Vorlagen der eigenen Einrichtung unter **Verwaltung → Schnellvorlagen** (`/config/quick-templates/`). Die Detailseite eines Dokumentationstyps führt über **Schnellvorlagen dieses Typs** direkt zur gefilterten Liste. Die Ansicht **Anlaufstelle Core → Quick-Templates** im Django-Admin bleibt als technischer Fallback erhalten.
 
-| Feld | Beschreibung |
+| Spalte | Bedeutung |
 |---|---|
-| `facility` | Mandantenisolation — jede Vorlage gehört zu genau einer Einrichtung |
-| `document_type` | Dokumentationstyp, der beim Anwenden vorausgewählt wird |
-| `name` | Anzeigename auf dem Button (z. B. „Beratungsgespräch 30 Min") |
-| `prefilled_data` | JSON-Objekt `{slug: wert}` — mappt Feld-Slugs auf Standardwerte |
-| `sort_order` | Reihenfolge der Buttons auf „Kontakt dokumentieren" |
-| `is_active` | Nur aktive Vorlagen erscheinen zur Anwendung |
-| `created_by` | User, der die Vorlage angelegt hat (nur informativ) |
+| **Name** | Anzeigename der Vorlage im Anlageformular |
+| **ID** | Öffnet die Vorlage zum Bearbeiten; einziger Link der Zeile |
+| **Bereich** | Ereignis, Person, Fall, Episode, Aufgabe oder Wissensartikel, abgeleitet aus dem Dokumentationstyp |
+| **Dokumentationstyp** | Typ, den die Vorlage vorauswählt |
+| **Vorbelegte Felder** | Zahl der Felder, die die Vorlage nach der heutigen Konfiguration noch vorbelegt; inzwischen deaktivierte oder nicht mehr zulässige Felder zählen nicht |
+| **Status** | **Aktiv** nur, wenn Vorlage und Dokumentationstyp aktiv sind |
+
+Über der Tabelle grenzt **Dokumentationstyp** die Liste auf einen Typ ein. **Neue Schnellvorlage** fragt zuerst den aktiven Dokumentationstyp ab (**Weiter**); er lässt sich später nicht ändern. Danach legen Sie **Name**, Sortierung und **Aktiv** fest und unter **Vorbelegte Werte** die Vorbelegungen. Ja/Nein-Felder bieten zusätzlich **— Ohne Vorbelegung —**. Neben den Feldern des Typs lassen sich feste Angaben vorbelegen: bei Personen die Kontaktstufe, bei Fällen, Episoden und Aufgaben der Titel, bei Aufgaben auch Art und Priorität. Vorbelegen lassen sich nur unverschlüsselte Angaben mit wirksamer Sensitivität Normal, keine Dateien; bei Typen der Stufe Erhöht oder Hoch entfällt der Abschnitt deshalb. Enthält eine bestehende Vorlage Werte, die für den Typ nicht mehr zulässig sind, nennt das Formular das; beim Speichern entfallen sie.
+
+**Löschen:** Im Bearbeitungsformular führt **Löschen** zu einer Bestätigungsseite; erst **Endgültig löschen** entfernt die Vorlage. Bereits dokumentierte Einträge bleiben unverändert. Wer eine Vorlage nur vorübergehend nicht anbieten möchte, deaktiviert sie. Solange ein Dokumentationstyp Schnellvorlagen hat, lässt er sich nicht löschen.
+
+Anlegen, Ändern und Löschen erscheinen im Audit-Log als `CONFIG_CREATE`, `CONFIG_UPDATE` und `CONFIG_DELETE` mit dem Namen der Vorlage und den Namen der geänderten Felder, ohne die vorbelegten Werte.
 
 #### `prefilled_data` — Filterregeln
 
 Der Service-Layer wendet vor dem Speichern und erneut beim Anwenden eine **Whitelist** an ([`src/core/services/dashboard/quick_templates.py`](https://github.com/anlaufstelle/app/blob/main/src/core/services/dashboard/quick_templates.py)). Werte bleiben nur erhalten, wenn:
 
-- der Slug zum gewählten Dokumentationstyp gehört,
+- der Slug zu einem aktiven Feld des gewählten Dokumentationstyps gehört,
 - die **effektive Sensitivität** des Feldes `NORMAL` ist (kein Prefill für `ELEVATED`/`HIGH`),
 - das Feld nicht verschlüsselt ist (`is_encrypted=False`) und kein `FILE`-Feld ist,
 - bei `SELECT`/`MULTI_SELECT` der Wert einer **aktiven** Option des aktuellen FieldTemplates entspricht.
@@ -1234,20 +1256,19 @@ Dadurch sind Vorlagen **selbstheilend**: Wird eine Auswahl-Option später deakti
 
 #### Rollen- und Sensitivitäts-Sichtbarkeit
 
-Schnell-Vorlagen werden pro User über [`user_can_see_document_type`](https://github.com/anlaufstelle/app/blob/main/src/core/services/compliance/sensitivity.py) gefiltert. Eine Assistenz, die `ELEVATED`/`HIGH`-Dokumentationstypen nicht sehen darf, sieht dafür auch keine Vorlagen. So taucht keine Vorlage in der Button-Liste auf, die der User anschließend gar nicht anwenden könnte.
+Angeboten werden nur aktive Vorlagen aktiver Dokumentationstypen der eigenen Einrichtung. Kontaktvorlagen sehen alle Rollen ab Assistenz, Vorlagen für Personen, Fälle, Episoden und Aufgaben alle ab Fachkraft, Vorlagen für Wissensartikel nur Leitung und Anwendungsbetreuung. Zusätzlich filtert [`allowed_sensitivities_for_user`](https://github.com/anlaufstelle/app/blob/main/src/core/services/compliance/sensitivity.py) nach der Sensitivität des Typs: Eine Assistenz, die `ELEVATED`/`HIGH`-Dokumentationstypen nicht sehen darf, sieht dafür auch keine Vorlagen. So taucht keine Vorlage auf, die der User anschließend gar nicht anwenden könnte.
 
 #### Operative Hinweise
 
-- Vorlagen sind ein **Bequemlichkeits-Layer**, keine Datenquelle — das Ereignis wird weiter explizit vom User gespeichert, alle Felder bleiben editierbar.
-- Anwenden einer Vorlage **überschreibt bestehende Werte nicht**; gefüllt werden nur leere Felder.
-- Aktuell gibt es **keine Custom-UI** für die Vorlagen-Verwaltung außerhalb des Django-Admin. Nur User mit der Rolle `facility_admin` können Vorlagen pflegen (in der eigenen Einrichtung).
+- Vorlagen sind ein **Bequemlichkeits-Layer**, keine Datenquelle — der Eintrag wird weiter explizit vom User gespeichert, alle Felder bleiben editierbar.
+- Eine Vorlage öffnet das Anlageformular vorbelegt. Hat der User dort schon etwas eingegeben, öffnet eine weitere Vorlage einen neuen Tab; die bisherigen Eingaben bleiben erhalten.
 
 #### Relevante Dateien
 
 - Modell: [`src/core/models/quick_template.py`](https://github.com/anlaufstelle/app/blob/main/src/core/models/quick_template.py)
-- Service: [`src/core/services/dashboard/quick_templates.py`](https://github.com/anlaufstelle/app/blob/main/src/core/services/dashboard/quick_templates.py)
-- View-Integration: [`src/core/views/events.py`](https://github.com/anlaufstelle/app/blob/main/src/core/views/events.py) (`EventCreateView`)
-- Tracking-Issue: #494
+- Service: [`src/core/services/dashboard/quick_templates.py`](https://github.com/anlaufstelle/app/blob/main/src/core/services/dashboard/quick_templates.py), Pflege: [`src/core/services/config/quick_templates.py`](https://github.com/anlaufstelle/app/blob/main/src/core/services/config/quick_templates.py)
+- Verwaltung: [`src/core/views/config/quick_templates.py`](https://github.com/anlaufstelle/app/blob/main/src/core/views/config/quick_templates.py)
+- Tracking-Issues: #494, #2843
 
 ### 2.9 Encrypted File Vault & Virus-Scanning
 

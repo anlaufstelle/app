@@ -12,7 +12,6 @@ from core.models import AuditLog, Case, Client, DocumentType, Event
 from core.services.audit import hmac_hash_value, log_audit_event
 from core.services.compliance import allowed_sensitivities_for_user
 from core.services.events.feed import get_time_range
-from core.services.events.list_filters import _date_value
 from core.services.field_filters import (
     apply_field_filters,
     field_filter_chips,
@@ -21,6 +20,7 @@ from core.services.field_filters import (
     resolve_field_filters,
     without_chip,
 )
+from core.services.list_periods import period_date as _date_value
 from core.services.system.bans import active_ban_client_ids
 from core.services.workitem_visibility import readable_person_filter
 

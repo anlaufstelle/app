@@ -49,9 +49,12 @@ Parameter: ``variant`` ``alpine`` ``live_url`` ``results_id`` ``spinner_id``
     {% endif %}
     {% if list_search %}
     {# Refs #2946: on a list page the dropdown of the global search opens only on request. #}
-    <button type="button" x-show="showGlobalHint" x-cloak @click="toggleGlobal" :aria-expanded="ariaExpanded" aria-controls="{{ results_id }}" aria-label="{% trans 'Überall suchen' %}"
-            class="absolute right-1 top-1/2 -translate-y-1/2 inline-flex items-center gap-1 min-h-[44px] md:min-h-8 px-2.5 btn-secondary text-[12px] font-semibold text-accent" data-testid="global-search-open"><span class="md:hidden">{% trans "Überall" %}</span><span class="hidden md:inline">{% trans "Überall suchen" %}</span> <span aria-hidden="true">↓</span></button>
-    {% include "components/_htmx_spinner.html" with spinner_id=spinner_id position_class="absolute right-32 top-1/2 -translate-y-1/2" %}
+    <button type="button" x-show="showGlobalHint" x-cloak @click="toggleGlobal" :aria-expanded="ariaExpanded" aria-controls="{{ results_id }}" aria-label="{% trans 'Überall suchen' %}" title="{% trans 'Überall suchen' %}"
+            class="absolute right-1 top-1/2 -translate-y-1/2 inline-flex items-center justify-center gap-1 min-h-[44px] min-w-[44px] md:min-h-8 px-2.5 btn-secondary text-[12px] font-semibold text-accent" data-testid="global-search-open">
+        <svg aria-hidden="true" class="size-4 min-[400px]:hidden" fill="none" stroke="currentColor" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a15 15 0 0 1 0 18 15 15 0 0 1 0-18Z"/></svg>
+        <span class="hidden min-[400px]:inline md:hidden">{% trans "Überall" %}</span><span class="hidden md:inline">{% trans "Überall suchen" %}</span> <span aria-hidden="true" class="hidden min-[400px]:inline">↓</span>
+    </button>
+    {% include "components/_htmx_spinner.html" with spinner_id=spinner_id position_class="absolute left-2 top-1/2 -translate-y-1/2" %}
     {% else %}
     {% include "components/_htmx_spinner.html" with spinner_id=spinner_id position_class="absolute right-3 top-1/2 -translate-y-1/2" %}
     {% endif %}

@@ -17,39 +17,36 @@
         <thead>
             <tr>
                 {% if bulk and rows %}<th scope="col" class="w-11">{% include "components/_list_bulk_master.html" %}</th>{% endif %}
+                <th scope="col">ID</th>
                 {% for column in list_ordering.columns %}
                 <th scope="col" aria-sort="{% if column.base == 'title' and not list_ordering.value %}ascending{% else %}{{ column.aria_sort }}{% endif %}">
                     {% include "components/_list_sort_link.html" with column=column only %}
                 </th>
                 {% endfor %}
+                <th scope="col">{% trans "Aktionen" %}</th>
             </tr>
         </thead>
         <tbody>
             {% for article, category, status_label in rows %}
             <tr class="hover:bg-canvas has-[[data-list-bulk-item]:checked]:bg-accent-light/40">
                 {% if bulk %}<td>{% include "components/_list_bulk_checkbox.html" with object=article label=article.latest_revision.title %}</td>{% endif %}
-                <td data-label="{% trans 'Titel' %}">
-                    <a href="{% if article.archived_at %}{% url 'core:knowledge_detail' article.pk %}{% else %}{% url 'core:knowledge_edit' article.pk %}{% endif %}"
-                       class="inline-flex items-center min-h-[44px] md:min-h-0 text-[14px] font-semibold text-accent hover:underline [overflow-wrap:anywhere]">{{ article.latest_revision.title }}</a>
+                <td data-label="ID">
+                    {% if article.archived_at %}{% url 'core:knowledge_detail' article.pk as detail_url %}{% else %}{% url 'core:knowledge_edit' article.pk as detail_url %}{% endif %}
+                    {% include "components/_list_id.html" with pk=article.pk url=detail_url label=article.latest_revision.title testid="article-detail-id-link" only %}
                 </td>
+                <td data-label="{% trans 'Titel' %}" class="text-[14px] font-semibold text-ink [overflow-wrap:anywhere]">{{ article.latest_revision.title }}</td>
                 <td data-label="{% trans 'Kategorie' %}">{{ category|default:_("Ohne Kategorie") }}</td>
-                <td data-label="{% trans 'Status' %}">
-                    {% if article.archived_at %}
-                        <div class="flex flex-wrap items-center gap-x-3">
-                            <span>{{ status_label }}</span>
-                            <a href="{% url 'core:knowledge_reactivate' article.pk %}" class="inline-flex items-center min-h-[44px] md:min-h-0 text-accent hover:underline">{% trans "Reaktivieren" %}</a>
-                        </div>
-                    {% else %}{{ status_label }}{% endif %}
-                </td>
+                <td data-label="{% trans 'Status' %}">{{ status_label }}</td>
                 <td data-label="{% trans 'Zuletzt geändert am' %}">
                     {% with changed_at=article.archived_at|default:article.latest_revision.created_at %}
                     <time datetime="{{ changed_at|date:'c' }}" class="font-mono text-ink-muted whitespace-nowrap">{{ changed_at|date:"DATE_FORMAT" }}</time>
                     {% endwith %}
                 </td>
+                <td data-label="{% trans 'Aktionen' %}"{% if not article.archived_at and not article.published_revision_id %} class="max-sm:hidden"{% endif %}>{% include "core/knowledge/_editorial_actions.html" with article=article only %}</td>
             </tr>
             {% empty %}
             <tr>
-                <td colspan="4">
+                <td colspan="5">
                     {% if editorial_filters %}{% trans "Keine passenden Artikel gefunden." %}{% else %}{% trans "Es gibt noch keine Artikel." %}{% endif %}
                 </td>
             </tr>

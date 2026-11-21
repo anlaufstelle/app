@@ -23,7 +23,7 @@ import hashlib
 import hmac
 import json
 import threading
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 
 from django.db import connection
@@ -267,6 +267,8 @@ class ChainResult:
     """Ergebnis von :func:`verify_chain` fuer eine Facility-Kette."""
 
     ok: bool
+    # Hashed rows walked, also behind a break (Refs #3029); unhashed rows are
+    # reported as breaks and not counted.
     rows_checked: int
     first_break_id: str | None = None
     reason: str = ""
@@ -278,7 +280,15 @@ class ChainResult:
     # anchor stores it so that a later prune of the anchored row can be told
     # apart from a truncation (see ``HighWaterMarkStore.check``).
     last_entry_at: datetime | None = None
+    # Refs #3029: every break as ``(row id, reason)`` in chain order, the first
+    # one equals ``first_break_id``/``reason``. The list is bounded by
+    # ``_MAX_LISTED_BREAKS``; ``break_count`` is the full number.
+    breaks: list[tuple[str | None, str]] = field(default_factory=list)
+    break_count: int = 0
 
+
+# Breaks listed per chain; a wrong key makes every row a break (Refs #3029).
+_MAX_LISTED_BREAKS = 100
 
 # Rows fetched per round trip while streaming a chain (Refs #2717, no. 17).
 _VERIFY_CHUNK_SIZE = 2000
@@ -363,7 +373,12 @@ def _checkpoint_boundaries(rows) -> set[str]:
 
 
 def verify_chain(facility, *, hwm=None) -> ChainResult:
-    """Verifiziert die HMAC-Kette einer Facility und meldet den ersten Bruch.
+    """Verifiziert die HMAC-Kette einer Facility und meldet jeden Bruch.
+
+    The walk does not stop at a break (Refs #3029): a chain with an old, known
+    break would otherwise give the same result for ever, whatever happens to
+    the rows behind it. After a break the walk goes on from the stored
+    ``entry_hash`` of the current row, so one missing row is reported once.
 
     Pro ueberlebender Zeile (in ``(timestamp, id)``-Reihenfolge):
 
@@ -429,29 +444,32 @@ def verify_chain(facility, *, hwm=None) -> ChainResult:
     anchor = anchor_entry.get("last_entry_hash") if isinstance(anchor_entry, dict) else None
     anchor_seen = False
 
+    breaks: list[tuple[str | None, str]] = []
+    break_count = 0
+
+    def report(row_id, reason):
+        nonlocal break_count
+        break_count += 1
+        if len(breaks) < _MAX_LISTED_BREAKS:
+            breaks.append((row_id, reason))
+
     prev_entry: str | None = None
     prev_at = None
     checked = 0
     for row in chain.order_by("timestamp", "id").iterator(chunk_size=_VERIFY_CHUNK_SIZE):
         if not row.entry_hash:
             where = "after" if checked else "before"
-            return ChainResult(
-                False,
-                checked,
-                str(row.pk),
-                f"unhashed row {where} chain start (inserted without hash)",
-                last_entry_hash=prev_entry,
-                last_entry_at=prev_at,
-            )
+            report(str(row.pk), f"unhashed row {where} chain start (inserted without hash)")
+            continue
         checked += 1
         expected = compute_entry_hash(row, row.prev_hash or "")
         if not hmac.compare_digest(expected, row.entry_hash):
-            return ChainResult(False, checked, str(row.pk), "entry_hash mismatch (in-place tampering)")
+            report(str(row.pk), "entry_hash mismatch (in-place tampering)")
 
         pv = row.prev_hash or ""
         linked = pv == prev_entry if prev_entry is not None else pv == ""
         if not linked and pv not in boundaries:
-            return ChainResult(False, checked, str(row.pk), "prev_hash linkage break (row deleted/inserted)")
+            report(str(row.pk), "prev_hash linkage break (row deleted/inserted)")
         prev_entry = row.entry_hash
         prev_at = row.timestamp
         if anchor and row.entry_hash == anchor:
@@ -459,20 +477,23 @@ def verify_chain(facility, *, hwm=None) -> ChainResult:
         if evidence.get(row.pk) == row.entry_hash:
             del evidence[row.pk]
 
-    if evidence:
-        return ChainResult(
-            False,
-            checked,
-            str(next(iter(evidence))),
-            "prune checkpoint missing from the checked rows (deleted during verification)",
-            last_entry_hash=prev_entry,
-            last_entry_at=prev_at,
-        )
+    for missing in evidence:
+        report(str(missing), "prune checkpoint missing from the checked rows (deleted during verification)")
 
     if hwm is not None:
         present_hashes = {anchor} if anchor_seen and anchor else set()
         reason = hwm.check(facility_id, present_hashes, pruned_before=_pruned_before(checkpoints))
         if reason:
-            return ChainResult(False, checked, None, reason, last_entry_hash=prev_entry, last_entry_at=prev_at)
+            report(None, reason)
 
+    if breaks:
+        return ChainResult(
+            False,
+            checked,
+            *breaks[0],
+            last_entry_hash=prev_entry,
+            last_entry_at=prev_at,
+            breaks=breaks,
+            break_count=break_count,
+        )
     return ChainResult(True, checked, last_entry_hash=prev_entry, last_entry_at=prev_at)

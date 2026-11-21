@@ -25,6 +25,7 @@ from django.apps import apps as global_apps
 from django.core.management import call_command
 from django.db import connection
 from django.test import override_settings
+from django.urls import reverse
 from django_otp.oath import totp as oath_totp
 from django_otp.plugins.otp_totp.models import TOTPDevice
 
@@ -150,7 +151,7 @@ class TestVerifyLoginPath:
         client.login(username="teststaff", password="testpass123")
         resp = client.post("/mfa/verify/", {"token": _valid_token(device)})
         assert resp.status_code == 302
-        assert resp.url == "/"
+        assert resp.url == reverse("core:dashboard")
         assert client.session.get("mfa_verified") is True
 
     def test_legacy_plaintext_device_still_verifies(self, client, staff_user):

@@ -1,0 +1,5 @@
+<li id="dashboard-ban-kpi"{% if ban_oob %} hx-swap-oob="true"{% elif kpi_oob %} hx-preserve{% endif %}{% if not active_bans %} hidden{% endif %}>
+    {% if active_bans %}
+    {% include "core/dashboard/partials/ban_toggle.html" with toggle_id="dashboard-ban-kpi-toggle" %}
+    {% endif %}
+</li>

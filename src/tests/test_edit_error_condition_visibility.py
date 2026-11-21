@@ -86,6 +86,8 @@ def test_policy_change_removes_condition_metadata_but_preserves_readable_conditi
     original_data = target.data_json.copy()
 
     def reject_after_policy_change(*args, **kwargs):
+        if restricted_endpoint == "source":
+            FieldCondition.objects.filter(depends_on_field__field_template=source).delete()
         restricted.sensitivity = "high"
         restricted.save(update_fields=["sensitivity"])
         raise ValidationError("Save rejected", code="version_conflict" if failure == "conflict" else "invalid")
@@ -143,7 +145,7 @@ def test_locked_document_type_clears_all_condition_metadata(client, conditional_
 
     def reject_after_type_change(*args, **kwargs):
         for field in (source, destination):
-            field.sensitivity = "high"
+            field.sensitivity = "elevated"
             field.save(update_fields=["sensitivity"])
         document_type.sensitivity = "high"
         document_type.save(update_fields=["sensitivity"])

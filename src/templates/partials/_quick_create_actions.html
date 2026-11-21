@@ -25,6 +25,7 @@
         {% trans "Aufgabe" as pin_label %}
         {% include "partials/_quick_create_pin.html" with kind="workitem" label=pin_label %}
     </div>
+    {% if variant != "dashboard" %}
     <div class="quick-create-row" data-quick-create-row>
     <a href="{% url 'core:case_create' %}" class="quick-create-action" data-quick-create-action="case" data-quick-label="{% trans 'Fall' %}" data-testid="{{ variant }}-create-case">
         <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path stroke-linecap="round" stroke-linejoin="round" d="M3 7v12a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-7l-2-3H5a2 2 0 00-2 2v1z"/></svg>
@@ -33,6 +34,7 @@
         {% trans "Fall" as pin_label %}
         {% include "partials/_quick_create_pin.html" with kind="case" label=pin_label %}
     </div>
+    {% endif %}
     {% endif %}
 </div>
 <label class="quick-create-order" x-cloak>

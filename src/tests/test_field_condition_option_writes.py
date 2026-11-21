@@ -114,7 +114,8 @@ def test_condition_writes_preserve_unchanged_legacy_value(facility, admin_user, 
         if selection[4] == FieldCondition.Operator.EQUALS
         else FieldTemplate.FieldType.MULTI_SELECT
     )
-    template.save(update_fields=["field_type"])
+    # Construct a legacy reference without performing a supported type change.
+    FieldTemplate.objects.for_facility(facility).filter(pk=template.pk).update(field_type=template.field_type)
 
     condition = write_condition(request, selection, path, existing=existing, group_index=1)
 

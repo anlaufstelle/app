@@ -841,6 +841,7 @@ HARVEST_SQL = {
           AND EXISTS (SELECT 1 FROM core_documenttypefield f WHERE f.field_template_id = t.id)
         ORDER BY t.id LIMIT 1
     """,
+    "authz_quick_template": "SELECT id FROM core_quicktemplate WHERE facility_id = %(fac)s ORDER BY id LIMIT 1",
     "audit_entry": "SELECT id FROM core_auditlog WHERE facility_id = %(fac)s ORDER BY id LIMIT 1",
     "retention_proposal": (
         "SELECT id FROM core_retentionproposal WHERE facility_id = %(fac)s AND status = 'pending' ORDER BY id LIMIT 1"
@@ -916,6 +917,7 @@ FOREIGN_ALIASES = {
     "foreign_field_group": "field_group",
     "foreign_field_condition": "field_condition",
     "foreign_field_template": "field_template",
+    "foreign_quick_template": "authz_quick_template",
     # M4 Import (Refs #1060).
     "foreign_import_job": "import_job",
 }

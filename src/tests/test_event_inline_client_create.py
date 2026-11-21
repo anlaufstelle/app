@@ -5,7 +5,7 @@ import json
 import pytest
 from django.urls import reverse
 
-from core.models import AuditLog, Client
+from core.models import AuditLog, Client, DocumentType
 from tests._standard_text import record_text
 
 
@@ -210,3 +210,25 @@ class TestClientInlineCreateView:
 
         assert response.status_code == 200
         assert Client.objects.filter(pseudonym="Facility-lokal").count() == 2
+
+    def test_ambiguous_person_document_type_rerenders_error_without_creating(self, client, staff_user, facility):
+        """Refs #3029: two active person types make the default ambiguous; no 500."""
+        for name in ("Profil A", "Profil B"):
+            DocumentType.objects.create(facility=facility, entity_type=DocumentType.EntityType.CLIENT, name=name)
+        client.force_login(staff_user)
+
+        response = client.post(
+            reverse("core:client_inline_create"),
+            {
+                "pseudonym": "Inline-3029",
+                "contact_stage": Client.ContactStage.QUALIFIED,
+                "min_stage": Client.ContactStage.QUALIFIED,
+            },
+            HTTP_HX_REQUEST="true",
+        )
+
+        assert response.status_code == 200
+        assert response.context["form"].non_field_errors()
+        assert 'role="dialog"' in response.content.decode()
+        assert not Client.objects.filter(pseudonym="Inline-3029").exists()
+        assert "HX-Trigger-After-Swap" not in response

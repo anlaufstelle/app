@@ -137,11 +137,15 @@ def test_active_legal_hold_is_visible_on_the_case_in_both_languages(authenticate
 
 
 def _case_rows(page, base_url, titel):
-    """Zeilen der Fallliste zu genau diesem Titel."""
+    """ID-Links der Fallliste zu genau diesem Titel.
+
+    Refs #2946: the title is plain text and the ID link carries it in its accessible
+    name, so a missing row also means a missing link (the negative checks stay meaningful).
+    """
     page.goto(f"{base_url}/cases/?q={titel}")
     page.wait_for_load_state("domcontentloaded")
     page.locator("#case-table").wait_for(state="visible", timeout=30000)
-    return page.locator(f"#case-table a:has-text('{titel}')")
+    return page.locator("#case-table").get_by_role("link", name=re.compile(rf" · {re.escape(titel)}$"))
 
 
 def _delete_via_ui(page, base_url, case_pk, *, reason=None):
