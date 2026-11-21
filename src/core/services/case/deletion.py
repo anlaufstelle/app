@@ -360,9 +360,8 @@ def reject_case_deletion(deletion_request, reviewer):
     Der Fall bleibt unveraendert erreichbar; ein erneuter Antrag ist moeglich
     (die Unique-Constraint greift nur fuer PENDING-Zeilen).
 
-    Derselbe PENDING-Re-Check wie in :func:`approve_case_deletion` — anders als
-    im Personen-Pfad (``reject_client_deletion``), und aus einem Grund, den es
-    dort nicht gibt: dieser Weg schreibt zusaetzlich eine
+    Derselbe PENDING-Re-Check wie in :func:`approve_case_deletion` und im
+    Personen-Pfad (``reject_client_deletion``): dieser Weg schreibt eine
     ``DELETION_REJECTED``-Zeile in das append-only AuditLog. Ohne den Guard
     liesse sich ein bereits genehmigter Antrag auf REJECTED zurueckdrehen,
     waehrend der Fall im Papierkorb liegen bleibt — der widerspruechliche
