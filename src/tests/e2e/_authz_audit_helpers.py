@@ -689,6 +689,14 @@ def prepare_audit_objects(conn, fac_id):
 # (Owner = lead, NORMAL-Sensitivität, kein QUALIFIED-Client) — siehe
 # prepare_audit_objects, das je ein solches Objekt garantiert.
 HARVEST_SQL = {
+    "authz_held_knowledge_article": (
+        "SELECT target_id FROM core_legalhold WHERE facility_id = %(fac)s "
+        "AND target_type = 'KnowledgeArticle' AND dismissed_at IS NULL ORDER BY id LIMIT 1"
+    ),
+    "authz_article_hold_key": (
+        "SELECT id FROM core_legalhold WHERE facility_id = %(fac)s "
+        "AND target_type = 'KnowledgeArticle' AND dismissed_at IS NULL ORDER BY id LIMIT 1"
+    ),
     "authz_knowledge_article": (
         "SELECT id FROM core_knowledgearticle WHERE facility_id = %(fac)s "
         "AND archived_at IS NULL AND deleted_at IS NULL AND published_revision_id IS NOT NULL ORDER BY id LIMIT 1"

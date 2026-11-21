@@ -90,7 +90,8 @@ NAV_ROUTE_PREFIXES = (
 # #2991 adds redirects for the eight legacy knowledge routes: 205 -> 213.
 # Four canonical routes for the article trash: 213 -> 217.
 # Article holds add a management list, a protected view and a POST dismissal.
-_EXPECTED_TOTAL_PATTERNS = 220
+# Facility Legal Hold overview adds one route.
+_EXPECTED_TOTAL_PATTERNS = 221
 
 
 def _prefixed_route_names() -> dict[str, str]:

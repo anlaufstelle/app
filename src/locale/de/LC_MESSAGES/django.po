@@ -16821,9 +16821,6 @@ msgstr "Legal Hold wurde aufgehoben. Der Artikel liegt im Archiv."
 msgid "Legal Holds für Artikel"
 msgstr "Legal Holds für Artikel"
 
-msgid "Legal Holds für Artikel verwalten"
-msgstr "Legal Holds für Artikel verwalten"
-
 msgid "Legal Holds konfigurieren"
 msgstr "Legal Holds konfigurieren"
 
@@ -16859,3 +16856,12 @@ msgstr "Zu den Artikel-Holds"
 
 msgid "Zu den gesicherten Fassungen"
 msgstr "Zu den gesicherten Fassungen"
+
+msgid "Datensatz"
+msgstr "Datensatz"
+
+msgid "Legal Holds verwalten"
+msgstr "Legal Holds verwalten"
+
+msgid "Wiedervorlage oder Ablauf"
+msgstr "Wiedervorlage oder Ablauf"

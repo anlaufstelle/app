@@ -1278,6 +1278,11 @@ def authz_held_knowledge_article(authz_knowledge_article, admin_user):
 
 
 @pytest.fixture
+def authz_article_hold_key(authz_held_knowledge_article):
+    return authz_held_knowledge_article
+
+
+@pytest.fixture
 def foreign_knowledge_article(other_facility):
     owner = User.objects.create_user(username="foreign-article-owner", role=User.Role.LEAD, facility=other_facility)
     return _published_knowledge_article(owner)

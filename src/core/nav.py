@@ -623,6 +623,14 @@ ZUGAENGE = NavItem(
     icon="admin",
 )
 
+FACILITY_LEGAL_HOLDS = NavItem(
+    key="facility-legal-holds",
+    label=_("Legal Holds"),
+    url_name="core:facility_legal_hold_list",
+    family=frozenset({"facility_legal_hold_list"}),
+    gates=("is_facility_admin",),
+)
+
 DATENSCHUTZ = NavSection(
     key="datenschutz",
     label=_("Datenschutz"),
@@ -634,6 +642,7 @@ DATENSCHUTZ = NavSection(
         LOESCHANTRAEGE,
         BERICHTIGUNGEN,
         LOESCHFRISTEN,
+        FACILITY_LEGAL_HOLDS,
         FREE_TEXT_REVIEW,
         AUDIT_LOG,
         DSGVO_PAKET,

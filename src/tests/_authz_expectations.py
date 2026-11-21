@@ -80,8 +80,8 @@ EXPECTATIONS = (
         "core:knowledge_hold_dismiss",
         "knowledge",
         post=ADMIN_ONLY,
-        url_kwargs=(("pk", "authz_held_knowledge_article.target_id"), ("hold_pk", "authz_held_knowledge_article.pk")),
-        idor=(("pk", "foreign_knowledge_article.pk"), ("hold_pk", "authz_held_knowledge_article.pk")),
+        url_kwargs=(("pk", "authz_held_knowledge_article.target_id"), ("hold_pk", "authz_article_hold_key.pk")),
+        idor=(("pk", "foreign_knowledge_article.pk"), ("hold_pk", "authz_article_hold_key.pk")),
     ),
     E("core:knowledge_create", "knowledge", get=LEAD_PLUS, post=LEAD_PLUS),
     E(
@@ -736,6 +736,7 @@ EXPECTATIONS = (
     # mx_staff/mx_assistant haben keinen eigenen Antrag → 403; mx_super hat
     # facility=None → 403.
     E("core:datenschutz_uebersicht", "lead-admin", get=LEAD_PLUS),
+    E("core:facility_legal_hold_list", "lead-admin", get=ADMIN_ONLY),
     E("core:retention_dashboard", "lead-admin", get=LEAD_PLUS),
     E("core:retention_bulk_approve", "lead-admin", get=LEAD_PLUS, post=LEAD_PLUS),
     E("core:retention_bulk_defer", "lead-admin", get=LEAD_PLUS, post=LEAD_PLUS),

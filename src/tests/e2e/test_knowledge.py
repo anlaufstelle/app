@@ -154,6 +154,10 @@ def test_article_hold_survives_disabling_new_holds(base_url, lead_page, assistan
 
     enter_sudo_mode(admin, base_url)
     admin.goto(f"{base_url}/datenschutz/")
+    admin.get_by_role("link", name="Legal Holds", exact=True).click()
+    overview_url = f"{base_url}/datenschutz/legal-holds/"
+    expect(admin).to_have_url(overview_url)
+    assert lead_page.goto(overview_url).status == 403
     admin.get_by_role("link", name="Legal Holds konfigurieren").click()
     settings_url = f"{base_url}/verwaltung/einstellungen/"
     switch = admin.get_by_label("Neue Holds für Knowledgebase-Artikel")
@@ -183,7 +187,11 @@ def test_article_hold_survives_disabling_new_holds(base_url, lead_page, assistan
         switch.uncheck()
         save.click()
         expect(admin.get_by_text("Bestehende Legal Holds bleiben aktiv.", exact=False)).to_be_visible()
-        admin.get_by_role("link", name="Legal Holds für Artikel verwalten").click()
+        admin.get_by_role("link", name="Legal Holds verwalten", exact=True).click()
+        admin.get_by_label("Zieltyp").select_option("KnowledgeArticle")
+        admin.get_by_role("button", name="Filtern").click()
+        expect(admin.get_by_role("table", name="Legal Holds")).to_be_visible()
+        assert admin.locator("body").evaluate("el => el.scrollWidth") <= 390
         admin.locator(f'a[href="{hold_url.removeprefix(base_url)}"]').click()
         admin.locator('a[href*="?version="]').filter(has_text="Veröffentlicht").click()
         expect(admin.get_by_text(title, exact=True)).to_be_visible()

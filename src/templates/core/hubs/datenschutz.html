@@ -10,9 +10,6 @@
 </div>
 
 {% subnav "datenschutz" %}
-{% if user.is_facility_admin %}
-<a href="{% url 'core:facility_settings' %}#legal-holds" class="btn-secondary inline-flex min-h-[44px] items-center px-3.5 mb-4">{% trans "Legal Holds konfigurieren" %}</a>
-{% endif %}
 
 {# Statusliste statt Kachelwand (Konzept §4.2): eine Frage, hoechstens sechs Zeilen. #}
 <section class="bg-surface border border-subtle rounded-[10px] overflow-hidden mb-6" data-testid="datenschutz-metrics">

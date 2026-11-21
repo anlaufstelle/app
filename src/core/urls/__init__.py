@@ -92,6 +92,7 @@ from core.views.events import (
     TallyIncrementView,
     TallyUndoView,
 )
+from core.views.facility_legal_holds import FacilityLegalHoldListView
 from core.views.facility_settings import FacilitySettingsView
 from core.views.free_text_review import FreeTextReviewListView, FreeTextReviewTargetView
 from core.views.hubs import DatenschutzUebersichtView, VerwaltungUebersichtView
@@ -210,6 +211,7 @@ urlpatterns = [
     # alle Mitgliedsseiten behalten ihre Pfade (null Redirects, null
     # Bookmark-Bruch, null Aenderung an Service-Worker-Routen).
     path("datenschutz/", DatenschutzUebersichtView.as_view(), name="datenschutz_uebersicht"),
+    path("datenschutz/legal-holds/", FacilityLegalHoldListView.as_view(), name="facility_legal_hold_list"),
     path("verwaltung/", VerwaltungUebersichtView.as_view(), name="verwaltung_uebersicht"),
     path("verwaltung/einstellungen/", FacilitySettingsView.as_view(), name="facility_settings"),
     path("verwaltung/zugaenge/", UserAccessListView.as_view(), name="user_access_list"),
