@@ -16475,3 +16475,103 @@ msgstr "Personal note retention (days)"
 
 msgid "Nach wie vielen Tagen ohne Änderung private Notizen endgültig gelöscht werden."
 msgstr "Number of days without a change before personal notes are permanently deleted."
+
+#: src/core/services/config/mutations.py:152
+msgid "Aktive Auswahlfelder brauchen mindestens eine aktive Option."
+msgstr "Active choice fields need at least one active option."
+
+#: src/templates/core/config/field_templates/form.html:29
+msgid "Aktuelle Vorgabe ist nicht verfügbar"
+msgstr "Current default is unavailable"
+
+#: src/templates/core/config/field_templates/form.html:26
+msgid "Ausgeblendete Werte können weiterhin über die Suche oder Feldfilter auffindbar sein."
+msgstr "Hidden values can still be found through search or field filters."
+
+#: src/templates/core/config/field_templates/form.html:25
+msgid "Badges erscheinen in eingeblendeten Feldspalten."
+msgstr "Badges appear in visible field columns."
+
+#: src/templates/core/config/field_templates/form.html:71
+msgid "Beim Speichern werden Angaben entfernt, die für den gewählten Feldtyp nicht gelten."
+msgstr "Saving removes settings that do not apply to the selected field type."
+
+#: src/templates/core/config/field_templates/form.html:90
+msgid "Beim Speichern wird der Schutz für die zugeordneten Dokumentationstypen aktualisiert."
+msgstr "Saving updates protection for the assigned documentation types."
+
+#: src/templates/core/config/field_templates/form.html:17
+msgid "Dateien werden immer verschlüsselt."
+msgstr "Files are always encrypted."
+
+#: src/core/forms/config.py:832
+msgid "Der Standardwert für Text muss einzeilig sein."
+msgstr "The default for a text field must be a single line."
+
+#: src/templates/core/config/field_templates/form.html:34
+msgid "Der gewählte Berichtsschlüssel passt nicht zu diesem Feldtyp."
+msgstr "The selected report key does not apply to this field type."
+
+#: src/templates/core/config/field_templates/form.html:27
+msgid "Diese Einstellung gehört zu einem geschützten Kernfeld der Wissensdatenbank."
+msgstr "This setting belongs to a protected core field in the knowledge base."
+
+#: src/core/services/config/mutations.py:179
+msgid "Diese Feldvorlage ist Auslöser einer Feldbedingung. Passen Sie die Bedingung zuerst an."
+msgstr "This field template triggers a field condition. Update the condition first."
+
+#: src/core/forms/config.py:775
+msgid "Dieser Berichtsschlüssel passt nicht zum gewählten Feldtyp."
+msgstr "This report key does not apply to the selected field type."
+
+#: src/core/forms/config.py:777
+msgid "Dieser Feldtyp passt nicht zum festgelegten Berichtsschlüssel."
+msgstr "This field type does not apply to the existing report key."
+
+#: src/templates/core/config/field_templates/form.html:18
+msgid "Felder mit Sensibilität Hoch müssen verschlüsselt sein."
+msgstr "Fields with High sensitivity must be encrypted."
+
+#: src/templates/core/config/field_templates/form.html:24
+msgid "Feldfilter sind erst nach der Aktivierung verfügbar."
+msgstr "Field filters are available once this template is active."
+
+#: src/templates/core/config/field_templates/form.html:23
+msgid "Für diesen Feldtyp gibt es keinen Feldfilter."
+msgstr "Field filters are unavailable for this field type."
+
+#: src/templates/core/config/field_templates/form.html:82
+msgid "Im regulären Erfassungsformular muss eine verpflichtende Ja/Nein-Checkbox angekreuzt werden."
+msgstr "A required Yes/No checkbox must be ticked on the standard entry form."
+
+#: src/templates/core/config/field_templates/form.html:28
+msgid "Keine Vorgabe"
+msgstr "No default"
+
+#: src/templates/core/config/field_templates/form.html:30
+msgid "Legen Sie zuerst eine aktive Option an."
+msgstr "Add an active option first."
+
+#: src/templates/core/config/field_templates/form.html:20
+msgid "Nur Werte mit wirksamer Sensibilität Normal werden durchsucht."
+msgstr "Search includes values with an effective sensitivity of Normal."
+
+#: src/templates/core/config/field_templates/form.html:33
+msgid "Sie können mehrere Optionen auswählen."
+msgstr "You can select multiple options."
+
+#: src/templates/core/config/field_templates/form.html:22
+msgid "Verschlüsselte Werte werden nicht als Feldfilter angeboten."
+msgstr "Field filters are unavailable for encrypted values."
+
+#: src/templates/core/config/field_templates/form.html:19
+msgid "Verschlüsselte Werte werden nicht in der Freitextsuche berücksichtigt."
+msgstr "Full-text search excludes encrypted values."
+
+#: src/templates/core/config/field_templates/form.html:21
+msgid "Wirkt nur bei Dokumentationstypen mit Sensibilität Normal."
+msgstr "Applies to documentation types with Normal sensitivity."
+
+#: src/core/services/config/conditions.py:36
+msgid "Das Quellfeld wurde geändert. Wählen Sie die Bedingung erneut."
+msgstr "The source field changed. Choose its condition again."
