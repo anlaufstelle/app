@@ -82,8 +82,11 @@ def test_card_values_match_timeline_and_never_leak_hidden_fields(
     if event.pk in expected_events:
         html = Elements(response.content)
         assert html.find("button", **{"aria-controls": f"event-detail-{event.pk}", "aria-expanded": "false"})
-        assert html.find("a", href=reverse("core:event_detail", args=[event.pk]))
-        assert "Zum Eintrag" in body
+        detail_url = reverse("core:event_detail", args=[event.pk])
+        # Refs #2946: the ID is the row's only link and sits outside the disclosure.
+        assert html.find("a", href=detail_url, **{"data-testid": "event-detail-id-link"})
+        assert body.count(f'href="{detail_url}"') == 1
+        assert body.index(f'href="{detail_url}"') < body.index(f'id="event-detail-{event.pk}"')
         assert "[Datei]" in body
         card = next(e for e in response.context["events"] if e.pk == event.pk)
         assert card.expanded_fields == expected_events[event.pk].expanded_fields
