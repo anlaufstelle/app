@@ -1,5 +1,6 @@
 """The knowledge views distinguish drafts, publications and facility access."""
 
+import re
 from html import unescape
 
 import pytest
@@ -296,6 +297,66 @@ def test_unticked_checkbox_is_neither_stored_nor_lost_on_a_type_change(client, f
     article = KnowledgeArticle.objects.for_facility(facility).get()
     assert flag.slug not in article.published_revision.data_json
     assignment.delete()
+
+
+def test_a_field_saved_empty_can_still_leave_the_type(client, admin_user, lead_user, facility):
+    """Refs #2994: an article saved with an untouched field does not pin that field to its type."""
+    article_type = ensure_knowledge_schema(facility)
+    note = FieldTemplate.objects.create(facility=facility, name="Hinweis", field_type="text")
+    detail = reverse("core:config_doctype_detail", args=[article_type.pk])
+    client.force_login(admin_user)
+    add = reverse("core:config_doctype_field_add", args=[article_type.pk])
+    assert client.post(add, {"field_template": note.pk}).url == detail
+    assignment = article_type.fields.get(field_template=note)
+
+    client.force_login(lead_user)
+    response = client.post(reverse("core:knowledge_create"), {**ARTICLE_CORE, note.slug: "", "action": "publish"})
+    assert response.status_code == 303
+    assert note.slug not in KnowledgeArticle.objects.for_facility(facility).get().published_revision.data_json
+
+    client.force_login(admin_user)
+    remove = reverse("core:config_doctype_field_remove", args=[article_type.pk, assignment.pk])
+    client.post(remove)
+    assert not article_type.fields.filter(field_template=note).exists()
+
+
+def test_a_second_type_created_while_writing_keeps_the_input_unsaved(client, facility, lead_user):
+    """Refs #2994: the form was opened with one type; saving now asks for a type instead of guessing."""
+    first = ensure_knowledge_schema(facility)
+    note = FieldTemplate.objects.create(facility=facility, name="Notiz", field_type="text")
+    DocumentTypeField.objects.create(document_type=first, field_template=note)
+    client.force_login(lead_user)
+    url = reverse("core:knowledge_create")
+    assert 'name="document_type"' not in client.get(url).content.decode()
+    second = DocumentType.objects.create(facility=facility, name="Checkliste", entity_type="knowledge")
+    assign_knowledge_core_fields(second)
+
+    response = client.post(
+        url, {**ARTICLE_CORE, note.slug: "Wichtig", "__article_fields_type": first.pk, "action": "publish"}
+    )
+
+    assert response.status_code == 400
+    assert not KnowledgeArticle.objects.for_facility(facility).exists()
+    assert response.context["form"][note.slug].value() == "Wichtig"
+    assert response.context["form"]["artikel-titel"].value() == ARTICLE_CORE["artikel-titel"]
+    assert 'name="document_type"' in response.content.decode()
+
+
+@pytest.mark.parametrize("several_types", [False, True])
+def test_enter_in_the_editor_saves_a_draft(client, facility, lead_user, several_types):
+    """Refs #2994: browsers submit with the first submit button, so it must save, not reload the fields."""
+    ensure_knowledge_schema(facility)
+    if several_types:
+        second = DocumentType.objects.create(facility=facility, name="Checkliste", entity_type="knowledge")
+        assign_knowledge_core_fields(second)
+    client.force_login(lead_user)
+
+    content = client.get(reverse("core:knowledge_create")).content.decode()
+    form = content[content.index('id="knowledge-editor"') :]
+    form = form[: form.index("</form>")]
+
+    assert re.search(r'<button type="submit" name="action" value="(\w+)"', form)[1] == "draft"
+    assert ('value="load_fields"' in form) is several_types
 
 
 @pytest.mark.parametrize("publish", [False, True])
