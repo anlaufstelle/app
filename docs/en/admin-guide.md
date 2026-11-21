@@ -1071,6 +1071,16 @@ Once a bound is tightened, the central validator checks **every** write -- inclu
 
 If a bound turns out too tight, retract it at the same location: loosen or clear **Minimum Value**/**Maximum Value** on the field template. That takes effect immediately for future writes; previously blocked records become saveable again as soon as their stored value fits the (now wider) bound -- without anyone having to change a value after the fact. If the bound is instead maintained through a configuration package, a separate tri-state rule applies there (an omitted key leaves an existing bound untouched; only an explicit `null` removes it) -- see [docs/packages.md](../packages.md).
 
+#### Stopwatch on Number Fields
+
+On field templates of type **Number**, **Offer stopwatch** (**Management → Field templates**) adds a stopwatch to the field (#2783). It appears when a **contact is created**, online and in the offline form, and measures the duration. Only the number in whole minutes is stored, as before; reports, statistics and exports do not change. The form rejects the option for other field types.
+
+- **Where it does not appear:** when editing a saved contact, in the tally, in quick templates, and in person and case forms.
+- **Where the measurement lives:** start time and paused time are kept in the browser of the device only, not on the server. Signing out and "Quick exit" remove the measurement; an expired session does not. There is one measurement per field per browser; it lapses after 12 hours.
+- **Saving:** saving stops a running measurement and enters its minutes. A number typed by hand during the measurement is kept.
+- **Bounds and default:** **Minimum Value**, **Maximum Value** and the default apply unchanged. If the measured duration is outside the bounds, the form holds the save back and shows the bound.
+- **Packages:** the shipped packages enable the stopwatch on the `dauer` field (`stopwatch_enabled: true`). Existing facilities tick the checkbox themselves or apply their package again; a package run switches a disabled stopwatch back on. See [docs/packages.md](../packages.md) (German).
+
 ### 2.6b Fuzzy Search (pg_trgm)
 
 In addition to exact substring matching, the global person (pseudonym) search uses a **trigram-based fuzzy search** -- tolerant of typos and phonetic variants (e.g. "Schmidt" ↔ "Schmitt"). Implementation: [`src/core/services/dashboard/search.py`](https://github.com/anlaufstelle/app/blob/main/src/core/services/dashboard/search.py), function `search_similar_clients`.
@@ -2627,5 +2637,5 @@ Person anonymization clears these dynamic fields as well as related titles and g
 
 <!-- translation-source: docs/admin-guide.md -->
 <!-- translation-version: v0.99.11 -->
-<!-- source-hash: f99fa0d113511aae4048545b66d9824e8381354c -->
+<!-- source-hash: 9c49deaf670404d1130b7543bf579ab90fc7d9fc -->
 <!-- translation-date: 2026-11-21 -->

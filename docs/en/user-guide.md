@@ -477,6 +477,19 @@ You will be redirected to the detail view of the newly created entry. A success 
 
 > **Tip:** If you create a contact from the person detail page, the person is already pre-filled.
 
+### Measuring the Duration with the Stopwatch
+
+If your facility has enabled the stopwatch on the **Duration** field, **Start**, **Pause**, **Stop** and **Reset** appear below the field when you create a contact.
+
+1. Press **Start** when the conversation begins. The stopwatch shows the running time and since when it has been running.
+2. **Pause** and **Resume** interrupt the measurement.
+3. **Stop** enters the duration in whole minutes into the field. You can change the number by hand afterwards.
+
+- **Saving stops it too:** if you save while the stopwatch is running or paused, the measured duration is entered. A number you typed yourself during the measurement is kept.
+- **The measurement continues** when you change or reload the page, lock the device or lose the connection. It is there again when you reopen the form. **Reset** discards it.
+- **Signing out ends the measurement:** it is removed when you sign out and on "Quick exit".
+- There is no stopwatch when you **edit** a saved contact or in the **tally**.
+
 ### Quick Templates
 
 If application support has set up **quick templates** for recurring patterns (e.g., "Counseling 30 min", "Standard check-in"), they appear at the top of the create form for contacts, people, cases, episodes, tasks and knowledge articles. Templates for contacts are also offered by a [home page](#2a-work-center) widget.
@@ -1362,5 +1375,5 @@ Phone, email, date and address patterns are detected heuristically and locally o
 
 <!-- translation-source: docs/user-guide.md -->
 <!-- translation-version: v0.99.11 -->
-<!-- source-hash: e6c6afc6078a52e6285ebf8d73f0e8b795718067 -->
+<!-- source-hash: 1a5f5d7bda5943e0e0b69a34b2c4c1a037d913c6 -->
 <!-- translation-date: 2026-11-21 -->

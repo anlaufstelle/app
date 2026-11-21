@@ -475,6 +475,19 @@ Sie werden zur Detailansicht des neu erstellten Eintrags weitergeleitet. Eine Er
 
 > **Tipp:** Wenn Sie von der Detailseite der Person aus einen Kontakt erfassen, ist die Person bereits vorausgefüllt.
 
+### Dauer mit der Stoppuhr messen
+
+Hat Ihre Einrichtung am Feld **Dauer** die Stoppuhr eingeschaltet, stehen beim Anlegen eines Kontakts unter dem Feld **Start**, **Pause**, **Stopp** und **Zurücksetzen**.
+
+1. Drücken Sie zu Beginn des Gesprächs **Start**. Die Stoppuhr zeigt die laufende Zeit und seit wann sie läuft.
+2. Mit **Pause** und **Fortsetzen** unterbrechen Sie die Messung.
+3. **Stopp** trägt die Dauer in ganzen Minuten in das Feld ein. Sie können die Zahl danach von Hand ändern.
+
+- **Speichern stoppt mit:** Speichern Sie, während die Stoppuhr noch läuft oder pausiert ist, wird die gemessene Dauer eingetragen. Haben Sie während der Messung selbst eine Zahl eingetippt, bleibt Ihre Zahl stehen.
+- **Die Messung läuft weiter**, wenn Sie die Seite wechseln oder neu laden, das Gerät sperren oder die Verbindung abbricht. Öffnen Sie das Formular erneut, ist sie wieder da. **Zurücksetzen** verwirft sie.
+- **Abmelden beendet die Messung:** Beim Abmelden und bei „Schnell verlassen“ wird sie gelöscht.
+- Beim **Bearbeiten** eines gespeicherten Kontakts und in der **Strichliste** gibt es keine Stoppuhr.
+
 ### Schnell-Vorlagen (Quick-Templates)
 
 Wenn die Anwendungsbetreuung für wiederkehrende Muster **Schnell-Vorlagen** eingerichtet hat (z. B. „Beratungsgespräch 30 Min", „Standard-Check-in"), erscheinen sie oben im Anlageformular für Kontakte, Personen, Fälle, Episoden, Aufgaben und Wissensartikel. Vorlagen für Kontakte bietet außerdem ein Baustein der [Startseite](#2a-arbeitszentrale).

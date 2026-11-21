@@ -99,6 +99,29 @@ HELP_PAGES = {
                         _("Listen- und Filteraufrufe erzeugen keinen Audit-Eintrag."),
                     ),
                 ),
+                HelpSection(
+                    anchor="stoppuhr",
+                    heading=_("Dauer mit der Stoppuhr messen"),
+                    paragraphs=(
+                        _(
+                            "Hat die Einrichtung am Feld „Dauer“ die Stoppuhr eingeschaltet, stehen beim Anlegen "
+                            "eines Kontakts unter dem Feld „Start“, „Pause“, „Stopp“ und „Zurücksetzen“. "
+                            "„Stopp“ trägt die Dauer in ganzen Minuten ein; die Zahl lässt sich danach ändern."
+                        ),
+                    ),
+                    items=(
+                        _(
+                            "Speichern stoppt eine laufende Messung und trägt ihre Minuten ein. "
+                            "Eine Zahl, die Sie während der Messung selbst eintippen, bleibt stehen."
+                        ),
+                        _(
+                            "Die Messung läuft weiter, wenn Sie die Seite wechseln oder neu laden, "
+                            "das Gerät sperren oder offline sind. „Zurücksetzen“ verwirft sie."
+                        ),
+                        _("Abmelden und „Schnell verlassen“ löschen die Messung."),
+                        _("Beim Bearbeiten eines Kontakts und in der Strichliste gibt es keine Stoppuhr."),
+                    ),
+                ),
             ),
         ),
         HelpPage(
@@ -299,6 +322,21 @@ HELP_PAGES = {
                             "dieses Dokumentationstyps und ändern Sie den Wert im Quellfeld — "
                             "das Zielfeld muss erscheinen und wieder verschwinden."
                         ),
+                    ),
+                ),
+                HelpSection(
+                    anchor="stoppuhr-zahlenfelder",
+                    heading=_("Stoppuhr an Zahlenfeldern"),
+                    paragraphs=(
+                        _(
+                            "„Stoppuhr anbieten“ an einer Feldvorlage vom Typ Zahl zeigt beim Anlegen eines Kontakts "
+                            "eine Stoppuhr am Feld, online und offline. Gespeichert wird weiter nur die Zahl in "
+                            "ganzen Minuten; Berichte und Exporte ändern sich nicht."
+                        ),
+                    ),
+                    items=(
+                        _("Minimalwert, Maximalwert und Vorbelegung des Felds gelten unverändert."),
+                        _("Start und Pausen der Messung liegen nur im Browser des Geräts, nicht auf dem Server."),
                     ),
                 ),
             ),

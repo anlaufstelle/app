@@ -140,6 +140,29 @@ class TestHelpPages:
         ):
             assert guidance in body
 
+    def test_timeline_help_explains_the_stopwatch_at_the_duration_field(self, client, staff_user):
+        """Refs #2783: what Stop and saving do, and where the measurement ends."""
+        client.force_login(staff_user)
+
+        body = client.get(reverse("core:help_page", kwargs={"slug": "zeitstrom"})).content.decode()
+
+        assert 'id="stoppuhr"' in body
+        for guidance in (
+            "Dauer mit der Stoppuhr messen",
+            "trägt die Dauer in ganzen Minuten ein",
+            "Speichern stoppt eine laufende Messung",
+            "Abmelden und „Schnell verlassen“ löschen die Messung",
+        ):
+            assert guidance in body
+
+    def test_administration_help_names_the_stopwatch_option(self, client, admin_user):
+        client.force_login(admin_user)
+
+        body = client.get(reverse("core:help_page", kwargs={"slug": "verwaltung"})).content.decode()
+
+        assert 'id="stoppuhr-zahlenfelder"' in body
+        assert "„Stoppuhr anbieten“" in body
+
     def test_timeline_help_names_current_contact_entry_and_expandable_fields(self, client, staff_user):
         """Explain the figures-row entry and field expansion through the public help page."""
         client.force_login(staff_user)

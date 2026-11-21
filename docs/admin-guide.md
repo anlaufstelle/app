@@ -1072,6 +1072,16 @@ Ist eine Grenze verschärft, prüft der zentrale Validator **jeden** Schreibvorg
 
 Erweist sich eine Grenze als zu eng, nehmen Sie sie an derselben Stelle zurück: **Minimalwert**/**Maximalwert** an der Feldvorlage lockern oder leeren. Das wirkt sofort auf künftige Schreibvorgänge; zuvor blockierte Datensätze lassen sich wieder normal speichern, sobald ihr Bestandswert innerhalb der (jetzt weiteren) Grenze liegt — ohne dass dafür ein Wert nachträglich verändert werden müsste. Pflegen Sie die Grenze stattdessen über ein Konfigurationspaket, gilt dort ein eigenes Tri-State-Verhalten (fehlender Schlüssel lässt eine bestehende Grenze unangetastet, erst ein explizites `null` entfernt sie) — siehe [docs/packages.md](packages.md).
 
+#### Stoppuhr an Zahlenfeldern
+
+Bei Feldvorlagen vom Typ **Zahl** schaltet **Stoppuhr anbieten** (**Verwaltung → Feldvorlagen**) eine Stoppuhr am Feld ein (#2783). Sie erscheint beim **Anlegen eines Kontakts**, online und im Offline-Formular, und misst die Dauer. Gespeichert wird weiter nur die Zahl in ganzen Minuten; Berichte, Statistik und Exporte ändern sich nicht. Für andere Feldtypen lehnt das Formular die Option ab.
+
+- **Wo sie nicht erscheint:** beim Bearbeiten eines gespeicherten Kontakts, in der Strichliste, in Schnellvorlagen sowie in Personen- und Fallformularen.
+- **Wo die Messung liegt:** Startzeitpunkt und Pausenzeit stehen nur im Browser des Geräts, nicht auf dem Server. Abmelden und „Schnell verlassen“ löschen die Messung, der Ablauf der Sitzung nicht. Je Feld gibt es eine Messung je Browser; nach 12 Stunden verfällt sie.
+- **Speichern:** Speichern stoppt eine laufende Messung und trägt ihre Minuten ein. Eine während der Messung von Hand eingetippte Zahl bleibt stehen.
+- **Grenzen und Vorbelegung:** **Minimalwert**, **Maximalwert** und die Vorbelegung gelten unverändert. Liegt die gemessene Dauer außerhalb der Grenzen, hält das Formular das Speichern an und zeigt die Grenze.
+- **Pakete:** Die mitgelieferten Pakete schalten die Stoppuhr am Feld `dauer` ein (`stopwatch_enabled: true`). Bestehende Einrichtungen setzen das Häkchen selbst oder wenden ihr Paket erneut an; ein Paketlauf schaltet eine abgeschaltete Stoppuhr wieder ein (siehe [Paket-Referenz](packages.md#was-der-loader-anfasst--und-was-nicht)).
+
 ### 2.6b Fuzzy-Suche (pg_trgm)
 
 Die globale Suche nach Personen (Pseudonymen) nutzt zusätzlich zur exakten Teilstring-Suche eine **Trigramm-basierte Fuzzy-Suche** — tolerant gegenüber Tippfehlern und phonetischen Varianten (z. B. „Schmidt" ↔ „Schmitt"). Implementierung: [`src/core/services/dashboard/search.py`](https://github.com/anlaufstelle/app/blob/main/src/core/services/dashboard/search.py), Funktion `search_similar_clients`.
