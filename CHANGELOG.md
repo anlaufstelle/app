@@ -13,22 +13,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Security
 
 - **Personen- und Fallsuchindizes vorbereiten** (#2865) — Neue abgeleitete Indizes speichern geeignete unverschlüsselte Feldwerte der Stufe Normal im Klartext und werden bei Schutzänderungen, Löschung und Schlüsselrotation gepflegt. Die Erweiterung der Suchabfragen bleibt bis zur Entscheidung über die Protokollierung offen.
-- **Anmeldesperre, zweiter Faktor und Historie** (#3029) — Die Anmeldesperre greift auch unter der Laufzeit-Datenbankrolle, und ein Passwortwechsel setzt bei eingerichteter 2FA den zweiten Faktor voraus. Die Änderungshistorie verbirgt Werte, deren Feld nachträglich höher eingestuft wurde; die Kettenprüfung meldet jeden Bruch statt nur den ersten.
 
 ### Added
 
-- **Aktivitätenliste** (#2996) — Sichtbare Aktivitäten nach Aktion, Objekttyp, Zeitraum oder Schicht filtern und nach Personenpseudonym oder Kontoname suchen. Details lassen sich direkt in der Liste öffnen.
-- **Standard-Dokumentationstyp je Träger** (#2998) — Einrichtungen können unter „Dokumentationstypen“ je einen Standard für Kontakte und Ereignisse, Personen, Fälle, Episoden und Aufgaben wählen. Die Vorauswahl berücksichtigt die Sensitivitätsrechte der Rolle.
-- **Erstellt von und Datensatz-IDs** (#2997) — In Personen, Fällen, Dateien, Importen und Papierkörben lässt sich „Erstellt von“ als persönliche Spalte wählen, Konten anderer Einrichtungen erscheinen dort, im Importlauf und bei „Gelöscht von“ als „Nicht verfügbar“. Verwaltungstabellen zeigen die ID des Eintrags.
-- **Schnellvorlagen für Anlageformulare** (#2843) — Die Anwendungsbetreuung pflegt und löscht wiederkehrende Vorbelegungen in der Konfiguration. Bei der Anlage eines Eintrags kann das Team eine passende Vorlage laden.
-- **Arbeitsbausteine auf der Startseite** (#3014) — Das Layout bietet aktive Hausverbote, Wiedervorlagen, eigene letzte Bearbeitungen, Kontakt-Schnellvorlagen und angeheftete Ansichten. Kritische Ereignisse verlinken ihre Einträge.
-- **Persönliche Startseite** (#1813) — Assistenz, Fachkraft und Anwendungsbetreuung öffnen eine eigene Übersicht. Sie erscheint nach der Anmeldung und nach einem Passwortwechsel. Die Bausteine der Startseiten lassen sich pro Konto einblenden und anordnen.
+- **Erstellt von und Datensatz-IDs** (#2997) — In Personen, Fällen, Dateien, Importen und Papierkörben lässt sich „Erstellt von“ als persönliche Spalte wählen. Verwaltungstabellen zeigen die ID des Eintrags.
 - **Feldvorlagen aus Kopie** (#2837) — Ähnliche Feldvorlagen lassen sich aus bestehenden Vorlagen anlegen. Das Formular übernimmt die Feldeinstellungen und lässt die Berichtszuordnung frei.
 - **Direktlinks zu kritischen Audit-Ereignissen** (#2921) — System- und Compliance-Dashboard verlinken ihre kritischen Ereignisse der letzten 24 Stunden. Die Filter bleiben beim Blättern und beim Export erhalten.
 - **Aktive Aufbewahrungssperren erkennen** (#2920) — Personen, Fälle und Ereignisse zeigen im Kopfbereich einen Hinweis auf wirksame Aufbewahrungssperren. In der Fallliste markiert ein Badge betroffene Fälle.
 - **Kalender und Uhrzeitauswahl** (#2845) — Datums- und Zeitfelder bieten neben der lokalisierten Eingabe eine Browser-Auswahl. Die Auswahl steht auch in Offline-Formularen zur Verfügung.
 - **Startzustand für Feldgruppen** (#2905) — Bei einklappbaren Feldgruppen lässt sich festlegen, ob sie im Formular und in der Vorschau geschlossen starten. Feldfehler öffnen die betreffende Gruppe.
-- **Wissensdatenbank für Einrichtungen** (#94) — Das Team findet unter `/knowledge/` veröffentlichte Markdown-Artikel über die Volltextsuche und nach Kategorien. Die Redaktion verwaltet Artikel in einer Tabelle und kann archivierte Artikel lesen und reaktivieren.
+- **Wissensdatenbank für Einrichtungen** (#94) — Das Team findet veröffentlichte Markdown-Artikel über die Volltextsuche und nach Kategorien. Die Redaktion verwaltet Artikel in einer Tabelle und kann archivierte Artikel lesen und reaktivieren.
 - **Filter für die Redaktion** (#2993) — Wissensartikel lassen sich nach Status und Kategorie filtern. Die Redaktion sieht die Trefferzahl und kann einzelne Filter direkt entfernen.
 - **Dokumentationstypen für Wissensartikel** (#2994) — Einrichtungen können mehrere Artikeltypen mit eigenen Zusatzfeldern anlegen. Vor einem Typwechsel zeigt das Anlageformular die ausgefüllten Felder an, deren Angaben dabei verworfen würden.
 - **Persönliche Ansichten der Wissensredaktion** (#2995) — Die Redaktion filtert nach Typ, Zusatzfeldern und Änderungszeitraum, wählt Spalten einschließlich „Erstellt von“, sortiert und speichert Ansichten. Angeheftete Filter sind direkt erreichbar und markierte Artikel lassen sich gemeinsam archivieren oder reaktivieren.
@@ -45,29 +39,20 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **Sammelaktionen mit Prüfseite** (#2923) — Für markierte Zeilen der aktuellen Seite stehen Personen-Löschanträge, Kontaktlöschungen oder -anträge, Fallverantwortung und Fallstatus sowie Löschentscheidungen bereit. Eine Prüfseite zeigt die Folgen; jeder Eintrag erhält ein eigenes Ergebnis unter den bisherigen Rechten und Vier-Augen-Regeln.
 - **Schnellaktionen mit Favoriten** (#2870) — Am Desktop klappt „Neu erstellen“ die für die Rolle verfügbaren Aktionen auf, mobil öffnet die bevorzugte Aktion direkt das Formular. Favoriten und die Reihenfolge bleiben je Konto und Einrichtung auf diesem Gerät gespeichert.
 - **Privater Schmierzettel** (#2935) — Im eigenen Profil steht ab Fachkraft eine private, verschlüsselte Markdown-Notiz zur Verfügung. Die Einrichtung kann die Löschfrist einstellen.
-- **Stoppuhr an Zahlenfeldern** (#2783) — Zahlenfelder können beim Anlegen eines Kontakts eine Stoppuhr anbieten, die die Dauer misst und in ganzen Minuten einträgt, auch offline. Bestehende Einrichtungen schalten sie in der Feldvorlage „Dauer“ mit „Stoppuhr anbieten“ ein; die Pakete bringen sie für neue Einrichtungen mit.
 
 ### Changed
 
-- **„Verlassen“ persönlich anzeigen** (#2971) — Mobil steht der Knopf links neben der Suche, bei starker Vergrößerung steht die Suche in einer eigenen Zeile darunter. Im Profil lässt er sich ausblenden, die Tastenkürzel bleiben verfügbar. Auf Geräten ohne Tastatur gibt es dann keinen Schnellausstieg mehr.
-- **Rücklink zur Ausgangsseite** (#3016) — Wer ein Objekt aus einer internen Leseseite öffnet, kann zu ihr mit ihren Filtern zurückkehren. Nach dem Speichern führt der Rücklink zum Standardziel, wenn das Bearbeitungsformular die Ausgangsseite war.
-- **Passende Einstellungen für Feldvorlagen** (#3018) — Feldtyp und Schutz bestimmen Eingaben und Vorgaben. Gesperrte Schalter erklären ihren Grund. Verschlüsselung schaltet Freitextsuche und Feldfilter aus.
 - **Ereignisse in der Navigation** (#2958) — Die Liste der dokumentierten Kontakte ist in der Seitenleiste und im mobilen Mehr-Menü als „Ereignisse“ erreichbar.
 - **Hilfe zum aktuellen Bereich** (#2101) — „Hilfe“ in Navigation und Fußzeile öffnet direkt das passende Thema. Für Seiten ohne eigenes Thema öffnet sich die Übersicht.
 - **Rückwege für Offline-Formulare** (#1844) — Ohne Netz führt ein Rücklink von der Personenansicht zu Personen, von der Kontakterfassung zum Zeitstrom und vom Aufgabenformular zu Aufgaben.
 - **Mobile Aufgabenfilter einklappen** (#2869) — Auf dem Handy beginnt die Aufgabenliste mit einer kompakten Filterzeile. Sie zeigt aktive Filter und lässt sich aufklappen.
-- **Kompakte mobile Kopfzeile** (#2868) — Auf kleinen Bildschirmen stehen die Titel der Hauptlisten und die Rücklinks in der feststehenden Kopfzeile.
+- **Kompakte mobile Kopfzeile** (#2868) — Auf kleinen Bildschirmen stehen die Titel der Hauptlisten und Rücklinks neben „Verlassen“. Ein Suchknopf öffnet das vertraute Suchfeld.
 - **Feldwerte als Badge in Listen** (#2904) — Feldvorlagen bieten eine Checkbox für die Darstellung ihrer Werte in eingeblendeten Spalten der Personen-, Kontakt- und Falllisten.
 - **Anzeige, Suche und Filter getrennt steuern** (#2884) — Feldvorlagen bieten getrennte Schalter für Leseanzeige, Suchindex und Feldfilter. Ausgeblendete Lesewerte bleiben in Bearbeitung, Auskunft und Auswertungen erhalten; Rollenrechte, Verschlüsselung und Feldart begrenzen die Nutzung weiterhin.
 - **Suche dauerhaft in der Kopfzeile** (#2866) — Die globale Suche ist auf Desktop und Mobilgeräten über die Kopfzeile erreichbar. In Listen filtert dasselbe Feld die Einträge und öffnet über „Überall suchen“ die globalen Vorschläge.
-- **Aufgeräumte Tabellen** (#2946) — Eine Werkzeugleiste bündelt Filter und Ansichten, die Kopfsuche filtert die Liste und bietet **Überall suchen**, die Auswahl zeigt die Sammelaktion und Spaltenköpfe sortieren in drei Schritten. Die ID öffnet den Eintrag. Titel und Pseudonyme bleiben in der Zeile lesbar.
+- **Aufgeräumte Tabellen** (#2946) — Eine Werkzeugleiste bündelt Filter und Ansichten, die Kopfsuche filtert die Liste und bietet **Überall suchen**, die Auswahl zeigt die Sammelaktion und Spaltenköpfe sortieren in drei Schritten. In angepassten Ansichten stehen Detail-Link und Hinweise zuerst, die technische ID ist optional.
 - **Messung des Demo-Einstiegs** (#2940) — Öffentliche Reichweite und bestätigte Demo-Einstiege lassen sich getrennt von der Einwilligungsanalyse nach dem Login messen. In der Datenschutzerklärung kann man die öffentliche Messung abschalten und die Einwilligung widerrufen.
 - **Spalten beim Tippen finden** (#2948) — Der Spalteneditor grenzt die verfügbaren Angaben direkt nach Feldname oder Dokumentationstyp ein. Auf den Unterseiten von „Ansichten“ entfällt die Kopfsuche.
-- **Löschlauf und Kontaktdatum** (#3029) — Der Löschlauf anonymisiert eine Person nicht mehr, wenn ihre Kontakte von Hand gelöscht wurden, und meldet einen wegen Kettenbruch ausgelassenen Audit-Abbau als Fehler. Ein Kontaktdatum jenseits der Aufbewahrungsfrist wird beim Anlegen abgelehnt.
-
-### Removed
-
-- ⚠️ **Weiterleitungen früherer Adressen** (#3030) — `/uebergabe/`, `/aktivitaetslog/`, `/timeline/`, `/statistics/external/` und alle Adressen unter `/wissen/` antworten mit 404. Lesezeichen und Links müssen auf `/?view=uebergabe`, `/`, `/statistics/` und `/knowledge/` umgestellt werden.
 
 ### Fixed
 
@@ -79,9 +64,6 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **„Notiz“ entfällt in neuen Strichlisten** (#2953) — Neue Einrichtungen erfassen Notizen mit Freitext in der Kontaktdokumentation. Bestehende Einrichtungen behalten ihre Kacheleinstellung auch beim erneuten Paketimport.
 - **Codefeld der 2FA-Anmeldung automatisch fokussieren** (#2918) — Authenticator- und Backup-Codes lassen sich nach dem Laden, beim Methodenwechsel und nach einem ungültigen Code direkt eintippen.
 - **Rückmeldungen zur Offline-Mitnahme** (#2630) — Auch bei schnell aufeinanderfolgenden Aktionen bleibt die jeweils neueste Meldung für ihre volle Anzeigedauer sichtbar.
-- **Lange Listen laden vollständig** (#2942) — Eine große Tabelle bleibt nicht mehr unten leer, wenn ihre Übertragung länger als acht Sekunden dauert. Die Wartegrenze der App gilt nur noch, bis der Server zu antworten beginnt; bleibt die Antwort ganz aus, erscheint wie bisher die Offline-Ansicht.
-- **Dokumentationstyp-Liste lädt auch bei vielen Ereignissen** (#2944) — Die Liste unter Konfiguration → Dokumentationstypen landet bei einem großen Ereignisbestand nicht mehr in der Offline-Ansicht. Die angezeigten Ereigniszahlen bleiben gleich.
-- **Korrekturen aus der Qualitätsprüfung** (#3029) — „Person anlegen“ im Kontaktformular, Berichtigungsanträge, Werte entfernter Felder, gespeicherte Zeitraumfilter, CSV-Zeilennummern und die Offline-Nachsendung von Strichliste und Aufgaben verlieren keine Eingaben mehr. Der Wartungsmodus lässt sich auch nach abgelaufener Bestätigung wieder beenden.
 
 ### Docs
 

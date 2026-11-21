@@ -73,9 +73,8 @@ Den Vorschlag legt der Lauf an. Die manuelle Freigabe braucht zwei verschiedene 
   und Fälle bei „Mit Zusatzangaben“. Die Herabstufung auf „Nur Pseudonym“ braucht
   bei vorhandenen Ereignissen ebenfalls Antrag und zweite berechtigte Person.
   Datei-Sofortlöschung bleibt eine Einzelentscheidung (§ 3.2).
-- Hat der Löschlauf alle Ereignisse einer Person gelöscht, anonymisiert derselbe Lauf die
-  Person; er wartet nicht auf die Papierkorb-Frist. Von Hand gelöschte Ereignisse zählen dabei
-  nicht. Ohne Ereignis gilt die Inaktivitätsfrist
+- Sind alle Ereignisse einer Person gelöscht, anonymisiert derselbe Lauf die
+  Person; er wartet nicht auf die Papierkorb-Frist. Ohne Ereignis gilt die Inaktivitätsfrist
   von {{ retention_identified_days }} Tagen nur für „Nur Pseudonym“ ohne offene Fälle.
   Der Anker ist der jüngste Zeitpunkt aus Personenänderung (`updated_at`), fachlicher
   Fallaktivität (`last_activity_at`), Aufgabenänderung und Anhangsänderung an Person

@@ -29,11 +29,11 @@ def object_back_link(url_name: str, label, **kwargs) -> dict[str, str]:
     Feldgruppe unter einem Dokumentationstyp. Das Objekt liegt in der View
     ohnehin vor; die Registry kann es nicht kennen.
 
-    Independent of ``?next=`` (rule R3): ``next`` answers "where to after
-    submitting", the back link "back to the reading page I came from, else to
-    the page's registered home". This helper only registers that fallback, by
-    ``url_name`` and never from a raw request path; the ``back_link`` tag may
-    replace it with a checked origin from ``nav.BACKLINK_SOURCES``.
+    **Kein Verwandter von** ``safe_redirect_path`` (Regel R3): ``?next=``
+    beantwortet „wohin nach dem Absenden", der Rücklink „wo bin ich zuhause".
+    Beide dürfen dasselbe Ziel haben, werden aber nie voneinander abgeleitet —
+    deshalb nimmt dieser Helfer einen ``url_name``, nie einen rohen Pfad aus
+    der Anfrage.
     """
     return {"url": reverse(url_name, kwargs=kwargs), "label": label}
 
@@ -116,12 +116,6 @@ def is_get_navigable(path: str) -> bool:
         methods = _declared_http_methods(match.func)
         return methods is None or "GET" in methods
     return True
-
-
-def is_read_only_page(match) -> bool:
-    """Confirm that a resolved origin does not also accept a form submission."""
-    methods = _declared_http_methods(match.func)
-    return methods is not None and "GET" in methods and methods <= {"GET", "HEAD", "OPTIONS"}
 
 
 def safe_page_param(request, default=1, max_page=None):

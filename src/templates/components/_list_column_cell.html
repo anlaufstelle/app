@@ -6,5 +6,7 @@
     {% endfor %}
 </ul>
 {% else %}
+{% if cell.article_link %}<a href="{{ row.url }}" class="inline-flex min-h-11 items-center text-accent hover:underline" data-testid="editorial-column-link">{% endif %}
 <span class="break-words {% if cell.state != 'value' %}text-ink-muted{% endif %}" data-cell-state="{{ cell.state }}">{% if cell.show_as_badge %}{% include "components/_badge.html" with text=cell.value|display_dynamic_value color="gray" only %}{% else %}{{ cell.value|display_dynamic_value }}{% endif %}</span>
+{% if cell.article_link %}</a>{% endif %}
 {% endif %}

@@ -16,7 +16,7 @@
     abgeschnittene Vorlage gelesen). `force_escape` escapt auch Safe-Werte.{% endcomment %}
     {% trans 'Für diesen Dokumentationstyp sind nur Personen ab der Kontaktstufe „%(stage)s" auswählbar.' as min_stage_hint %}
     {# Refs #1489: data-offline-enctype-downgrade — ohne gewaehlte Datei wird der Submit auf urlencoded umgestellt, damit der SW ihn offline queuen kann (multipart wird bewusst nie gequeued). #}
-    <form method="post" enctype="multipart/form-data" class="space-y-4" id="event-create-form" data-quick-template-form data-offline-enctype-downgrade data-autosave{% if meta_form.is_bound %} data-autosave-bound{% endif %}{% if applied_template or serienerfassung %} data-autosave-server-prefilled{% endif %}{% if applied_template %} data-autosave-template-prefilled{% endif %}{% if keep_draft %} data-autosave-keep-draft{% endif %} data-i18n-draft-other-person="{% trans 'Ein Entwurf für eine andere Person wurde behalten. Öffnen Sie das Formular für diese Person, um ihn wiederherzustellen. Dieses Formular überschreibt den Entwurf nicht.' %}" data-i18n-draft-possibly-saved="{% trans 'Dieser Entwurf wurde möglicherweise bereits gespeichert. Das Zwischenspeichern ist angehalten. Bitte erst prüfen, dann verwenden.' %}" data-i18n-use-draft="{% trans 'Entwurf trotzdem verwenden' %}" data-i18n-draft-restored="{% trans 'Entwurf wiederhergestellt' %}" data-i18n-discard="{% trans 'Verwerfen' %}" data-i18n-close="{% trans 'Schließen' %}" data-i18n-autosave-failed="{% trans 'Der Entwurf konnte nicht zwischengespeichert werden. Bitte den Text sichern und die Seite neu laden.' %}" data-i18n-autosave-quota="{% trans 'Speicher voll — der Entwurf wird nicht mehr zwischengespeichert. Bitte lokalen Speicher freigeben.' %}"
+    <form method="post" enctype="multipart/form-data" class="space-y-4" id="event-create-form" data-offline-enctype-downgrade data-autosave{% if meta_form.is_bound %} data-autosave-bound{% endif %}{% if applied_template or serienerfassung %} data-autosave-server-prefilled{% endif %}{% if applied_template %} data-autosave-template-prefilled{% endif %} data-i18n-draft-other-person="{% trans 'Ein Entwurf für eine andere Person wurde behalten. Öffnen Sie das Formular für diese Person, um ihn wiederherzustellen. Dieses Formular überschreibt den Entwurf nicht.' %}" data-i18n-draft-possibly-saved="{% trans 'Dieser Entwurf wurde möglicherweise bereits gespeichert. Das Zwischenspeichern ist angehalten. Bitte erst prüfen, dann verwenden.' %}" data-i18n-use-draft="{% trans 'Entwurf trotzdem verwenden' %}" data-i18n-draft-restored="{% trans 'Entwurf wiederhergestellt' %}" data-i18n-discard="{% trans 'Verwerfen' %}" data-i18n-close="{% trans 'Schließen' %}" data-i18n-autosave-failed="{% trans 'Der Entwurf konnte nicht zwischengespeichert werden. Bitte den Text sichern und die Seite neu laden.' %}" data-i18n-autosave-quota="{% trans 'Speicher voll — der Entwurf wird nicht mehr zwischengespeichert. Bitte lokalen Speicher freigeben.' %}"
           x-data="eventClientAutocomplete"
           @submit="guardSubmit"
           data-initial-pseudonym="{{ client_pseudonym|default:'' }}"
@@ -38,9 +38,6 @@
           und der Hinweis „Kein offener Fall" behauptete etwas Falsches.{% endcomment %}
           {% if user.is_staff_or_above %}data-cases-for-client-url="{% url 'core:cases_for_client' %}"{% endif %}>
         {% csrf_token %}
-        {% if keep_draft %}
-        <p role="status" data-testid="autosave-keep-draft" class="text-sm text-ink-muted">{% trans "Dieser Tab speichert keinen Entwurf zwischen, damit der Entwurf im anderen Tab erhalten bleibt." %}</p>
-        {% endif %}
         {% if case_selection_reset %}
         <p role="alert" class="text-sm text-yellow-700">{% trans "Die Fallauswahl wurde zurückgesetzt: Der Fall ist für diese Person nicht mehr verfügbar oder nicht zugänglich." %}</p>
         {% endif %}
@@ -53,23 +50,20 @@
 
         {# Schnell-Vorlagen (Quick-Templates, Refs #494) #}
         {% if quick_templates %}
-        <div class="bg-accent-light border border-accent/20 rounded-[10px] p-4 space-y-2" data-testid="quick-templates" data-quick-template-choices{% if meta_form.is_bound %} data-quick-template-preserve-input{% endif %}>
+        <div class="bg-accent-light border border-accent/20 rounded-[10px] p-4 space-y-2" data-testid="quick-templates">
             <h2 class="text-[12px] font-bold text-accent uppercase tracking-wider">{% trans "Schnell-Vorlagen" %}</h2>
             {% if applied_template %}
             <p class="text-[12px] text-accent">
                 {% blocktrans with name=applied_template.name %}Vorlage angewendet: <strong>{{ name }}</strong>{% endblocktrans %}
-                — <a href="{% url 'core:event_create' %}{% if keep_draft %}?keep_draft=1{% if client_id %}&amp;client={{ client_id }}{% endif %}{% elif client_id %}?client={{ client_id }}{% endif %}{% if client_id and case_id %}&amp;case={{ case_id }}{% endif %}" @click="updateContextLink" class="underline" data-autosave-clear-link data-testid="template-remove-link">{% trans "Vorlage entfernen" %}</a>
+                — <a href="{% url 'core:event_create' %}{% if client_id %}?client={{ client_id }}{% if case_id %}&amp;case={{ case_id }}{% endif %}{% endif %}" @click="updateContextLink" class="underline" data-autosave-clear-link data-testid="template-remove-link">{% trans "Vorlage entfernen" %}</a>
             </p>
             {% else %}
             <p class="text-[12px] text-accent">{% trans "Wählen Sie eine Vorlage, um Felder automatisch vorzubefüllen." %}</p>
             {% endif %}
-            <p {% if not meta_form.is_bound %}hidden{% endif %} class="text-xs text-accent" role="status" data-quick-template-new-tab>{% trans "Die neue Vorlage öffnet sich in einem weiteren Tab. Ihre Eingaben bleiben hier erhalten." %}</p>
-            {% if not meta_form.is_bound %}<noscript><p class="text-xs text-accent">{% trans "Vorlagen öffnen sich in einem weiteren Tab." %}</p></noscript>{% endif %}
             <div class="flex flex-wrap gap-2">
                 {% for tpl in quick_templates %}
-                <a href="{% url 'core:event_create' %}?template={{ tpl.pk }}&amp;keep_draft=1{% if client_id %}&amp;client={{ client_id }}{% endif %}{% if case_id %}&amp;case={{ case_id }}{% endif %}" @click="updateContextLink"
-                   target="_blank" rel="noopener" data-quick-template-link
-                   class="inline-flex items-center min-h-11 px-3 py-1.5 text-[13px] rounded-md border border-accent/30 bg-surface text-accent hover:bg-accent-light"
+                <a href="{% url 'core:event_create' %}?template={{ tpl.pk }}{% if client_id %}&amp;client={{ client_id }}{% endif %}{% if case_id %}&amp;case={{ case_id }}{% endif %}" @click="updateContextLink"
+                   class="inline-flex items-center px-3 py-1.5 text-[13px] rounded-md border border-accent/30 bg-surface text-accent hover:bg-accent-light"
                    data-template-id="{{ tpl.pk }}"
                    data-template-name="{{ tpl.name }}">
                     <span class="font-semibold">{{ tpl.name }}</span>
@@ -78,7 +72,6 @@
                 {% endfor %}
             </div>
         </div>
-        <script src="{% static 'js/quick-template-choices.js' %}" defer></script>
         {% endif %}
 
         {# Sektion 1: Meta — kompaktes Layout #}

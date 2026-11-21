@@ -1,9 +1,8 @@
 """Orientierungs-Guards: der Rücklink jeder Objektseite (Refs #1802, Konzept #1801).
 
 Das Subkonzept #1802 legt fest, dass **jede Objektseite mit genau einem
-Rücklink beginnt** (R1). Ist keine zulässige Herkunft bekannt, führt er zur
-*Heimat* (R2). ``?next=`` steuert separat das Ziel nach dem Absenden (R3).
-Vor diesem Guard existierten
+Rücklink beginnt** — nie mit einer Kette (R1), immer zur *Heimat* statt zur
+Herkunft (R2), nie als Ersatz für ``?next=`` (R3). Vor diesem Guard existierten
 fünf Pfeil-Dialekte an drei Positionen; die Zuordnung „welche Seite gehört zu
 welcher Liste" lag mehrfach und gedriftet in den Templates.
 
@@ -459,44 +458,3 @@ def test_personal_list_backlink_preserves_its_list_kind_and_filter_query(
     html = response.content.decode()
     assert html.count(BACK_LINK_MARKER) == 1
     assert html.index(BACK_LINK_MARKER) < html.index("<h1")
-
-
-def _named_core_callbacks():
-    """``url_name -> view callback`` for every named route in the ``core`` namespace."""
-    from django.urls import URLPattern, URLResolver, get_resolver
-
-    def walk(patterns, namespace):
-        for entry in patterns:
-            if isinstance(entry, URLResolver):
-                yield from walk(entry.url_patterns, entry.namespace or namespace)
-            elif isinstance(entry, URLPattern) and entry.name and namespace == "core":
-                yield entry.name, entry.callback
-
-    return dict(walk(get_resolver().url_patterns, ""))
-
-
-def test_backlink_sources_are_labelled_read_only_pages():
-    """The allowlist of back link origins names only reading pages the tag can label."""
-    from types import SimpleNamespace
-
-    from core.views.utils import is_read_only_page
-
-    callbacks = _named_core_callbacks()
-    problems = []
-    for name in sorted(nav.BACKLINK_SOURCES):
-        callback = callbacks.get(name)
-        if callback is None:
-            problems.append(f"{name}: no named core route")
-            continue
-        if name in nav.BACKLINK_NON_PAGE or name in nav.KNOWN_NON_NAV_ROUTES:
-            problems.append(f"{name}: classified as a non-page route")
-        if not is_read_only_page(SimpleNamespace(func=callback)):
-            problems.append(f"{name}: the view also accepts a form submission")
-        if not (name in nav.BACKLINK_EXEMPT or name in nav.VIEW_PROVIDED_BACKLINK or nav.back_link_for(name)):
-            problems.append(f"{name}: no back link role, the tag could not label it")
-    assert not problems, "nav.BACKLINK_SOURCES:\n" + "\n".join(problems)
-
-
-@pytest.mark.parametrize("name", ["import_preview", "quick_template_episode_case", "statistics_csv_export"])
-def test_work_steps_and_downloads_are_no_backlink_sources(name):
-    assert name not in nav.BACKLINK_SOURCES

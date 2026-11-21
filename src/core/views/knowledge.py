@@ -10,10 +10,11 @@ from django.core.exceptions import PermissionDenied, ValidationError
 from django.core.paginator import Paginator
 from django.db.models import Q
 from django.forms import DateTimeField, UUIDField
-from django.http import Http404, HttpResponseBadRequest
+from django.http import Http404, HttpResponse, HttpResponseBadRequest
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
+from django.utils.cache import patch_cache_control
 from django.utils.decorators import method_decorator
 from django.utils.translation import gettext as _
 from django.views import View
@@ -22,8 +23,7 @@ from django.views.generic import TemplateView
 
 from core.constants import DEFAULT_PAGE_SIZE, RATELIMIT_MUTATION
 from core.forms.knowledge import KnowledgeArticleForm, KnowledgeTypeForm
-from core.models import DocumentType, KnowledgeArticle, KnowledgeArticleRevision
-from core.services.dashboard.quick_templates import apply_template, get_template_for_user
+from core.models import KnowledgeArticle, KnowledgeArticleRevision
 from core.services.field_filters import field_filter_controls
 from core.services.knowledge import (
     EDITORIAL_STATUSES,
@@ -46,13 +46,16 @@ from core.services.list_columns import list_column_context
 from core.services.list_ordering import apply_list_ordering, preserve_ordering, preserve_ordering_links
 from core.services.list_periods import period_segments, period_url_params
 from core.services.saved_list_filters import (
+    list_url,
+    personal_filters,
     preserve_saved_filter_chips,
     preserve_saved_selection,
+    restore_saved_definition,
     saved_filter_context,
     saved_filter_guard,
+    saved_filter_name,
 )
 from core.utils.ratelimit import ratelimit
-from core.views._quick_template_choices import render_quick_template_form
 from core.views.mixins import AssistantOrAboveRequiredMixin, LeadOrAdminRequiredMixin
 
 
@@ -148,9 +151,42 @@ class KnowledgeEditorialView(LeadOrAdminRequiredMixin, KnowledgeListView):
     results_template_name = "core/knowledge/_editorial_table.html"
 
     def get(self, request, *args, **kwargs):
+        if "pins" in request.GET or "toggle_pin" in request.GET:
+            return self._legacy_pins()
         if response := saved_filter_guard(request, "knowledge", load_default=True):
             return response
         return super().get(request, *args, **kwargs)
+
+    def _legacy_pins(self):
+        request = self.request
+        identifiers = {key for value in request.GET.getlist("pins") for key in value.split(",")}
+        identifiers.update(request.GET.getlist("toggle_pin"))
+        candidates = [
+            item
+            for item in personal_filters(self.facility, request.user, "knowledge").filter(is_pinned=True)
+            if str(item.pk) in identifiers
+            and restore_saved_definition(item, "knowledge", self.facility, request.user)[1]
+        ]
+        single = len(identifiers) == len(candidates) == 1 and request.GET.keys() <= {"pins", "no_default"}
+        if single:
+            destination = reverse("core:saved_filter_load", args=["knowledge", candidates[0].pk])
+        else:
+            destination = request.get_full_path()
+        if self.is_result_request:
+            response = HttpResponse(headers={"HX-Redirect": destination})
+        elif single:
+            response = redirect(destination)
+        else:
+            response = render(
+                request,
+                "core/knowledge/legacy_filters.html",
+                {
+                    "pins": [{"id": item.pk, "name": saved_filter_name(item)} for item in candidates],
+                    "reset_url": list_url("knowledge"),
+                },
+            )
+        patch_cache_control(response, private=True, no_store=True)
+        return response
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
@@ -211,7 +247,7 @@ def _see_other(view_name, **kwargs):
     return response
 
 
-@method_decorator(vary_on_headers("HX-Request", "HX-Target"), name="get")
+@method_decorator(vary_on_headers("HX-Request", "HX-Target"), name="dispatch")
 class KnowledgeEditView(LeadOrAdminRequiredMixin, KnowledgeScopeMixin, View):
     template_name = "core/knowledge/edit.html"
 
@@ -231,58 +267,38 @@ class KnowledgeEditView(LeadOrAdminRequiredMixin, KnowledgeScopeMixin, View):
     def _selection(self, *, data=None, document_type=None):
         return KnowledgeTypeForm(data, facility=self.facility, initial={"document_type": document_type})
 
-    def _render(
-        self, form, *, document_type=None, selection=None, change=None, status=200, current=None, template=None
-    ):
+    def _render(self, form, *, document_type=None, selection=None, change=None, status=200, current=None):
         partial = (
             self.request.headers.get("HX-Request") == "true"
             and self.request.headers.get("HX-Target") == "knowledge-editor"
         )
-        context = {
-            "form": form,
-            "article": self.article,
-            "current": current,
-            "document_type": document_type,
-            "type_selection": selection,
-            "type_change": change,
-        }
-        if partial:
-            return render(self.request, "core/knowledge/_editor.html", context)
-        if not self.article:
-            return render_quick_template_form(
-                self.request,
-                self.template_name,
-                context,
-                DocumentType.EntityType.KNOWLEDGE,
-                applied=template,
-                status=status,
-            )
-        return render(self.request, self.template_name, context, status=status)
+        return render(
+            self.request,
+            "core/knowledge/_editor.html" if partial else self.template_name,
+            {
+                "form": form,
+                "article": self.article,
+                "current": current,
+                "document_type": document_type,
+                "type_selection": selection,
+                "type_change": change,
+            },
+            status=200 if partial else status,
+        )
 
     def get(self, request, **kwargs):
         revision = self.article.latest_revision if self.article else None
-        template = None
         if self.article:
             document_type = self.article.document_type
         else:
-            template = get_template_for_user(
-                request.user, self.facility, request.GET.get("template"), entity_type=DocumentType.EntityType.KNOWLEDGE
-            )
-            document_type = template.document_type if template else None
-            if document_type is None and len(self._available_types) == 1:
-                document_type = self._available_types[0]
+            document_type = self._available_types[0] if len(self._available_types) == 1 else None
         selection = (
             self._selection(document_type=document_type)
             if not self.article and len(self._available_types) > 1
             else None
         )
-        form = KnowledgeArticleForm(
-            facility=self.facility,
-            revision=revision,
-            document_type=document_type,
-            initial=apply_template(template) if template else None,
-        )
-        return self._render(form, document_type=document_type, selection=selection, template=template)
+        form = KnowledgeArticleForm(facility=self.facility, revision=revision, document_type=document_type)
+        return self._render(form, document_type=document_type, selection=selection)
 
     def _create_type(self, data, action):
         if len(self._available_types) < 2:
@@ -309,10 +325,7 @@ class KnowledgeEditView(LeadOrAdminRequiredMixin, KnowledgeScopeMixin, View):
             return loaded_type, selection, change
         return target, selection, None
 
-    # The limit stays outermost so TestRateLimitOnAllMutations can prove it; a vary
-    # wrapper around dispatch would hide it. Vary is applied per handler instead.
     @method_decorator(ratelimit(key="user", rate=RATELIMIT_MUTATION, method="POST", block=True))
-    @method_decorator(vary_on_headers("HX-Request", "HX-Target"))
     def post(self, request, **kwargs):
         article = self.article
         action = request.POST.get("action", "draft")

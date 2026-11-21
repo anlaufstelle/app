@@ -37,7 +37,6 @@ HINT = {
     "en": "Keep it brief: no real names or information covered by Art. 9 GDPR. This field is stored unencrypted.",
 }
 HELP_SLUGS = [
-    "startseite",
     "arbeitszentrale",
     "zeitstrom",
     "aufgaben",

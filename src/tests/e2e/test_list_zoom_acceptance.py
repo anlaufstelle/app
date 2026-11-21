@@ -130,11 +130,8 @@ def test_list_fields_reflow_and_keep_boundaries_and_keyboard_focus(browser, base
             }
             assert focus_keys, fields
             reached = set()
-            # Opening a panel moves focus to its first field (filter-persistence.js), so that
-            # stop counts too; a full page cycle back to it grows with every row link (#2946).
-            for step in range(121):
-                if step:
-                    page.keyboard.press("Tab")
+            for _ in range(120):
+                page.keyboard.press("Tab")
                 focus = page.evaluate(
                     """selector => {
                     const el = document.activeElement;
@@ -263,7 +260,7 @@ def test_opened_contact_cards_keep_their_targets_at_200_percent(browser, base_ur
         assert metrics["dpr"] == 2 and metrics["scroll"] <= metrics["viewport"], metrics
         assert not metrics["clipped"], metrics["clipped"]
         _assert_targets(targets, f"{count} opened contact cards")
-        assert any(t["testid"] == "event-detail-id-link" for t in targets), "contact rows must offer their ID link"
+        assert any(t["name"] == "Zum Eintrag" for t in targets), "the opened cards must offer their entry link"
     finally:
         context.close()
 

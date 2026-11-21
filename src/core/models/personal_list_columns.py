@@ -17,6 +17,7 @@ class PersonalListColumns(models.Model):
     facility = models.ForeignKey("core.Facility", on_delete=models.CASCADE, related_name="list_column_preferences")
     list_kind = models.CharField(max_length=20)
     columns = models.JSONField(default=list)
+    linked_columns = models.JSONField(null=True, blank=True)
     revision = models.PositiveIntegerField(default=1)
     updated_at = models.DateTimeField(auto_now=True)
 

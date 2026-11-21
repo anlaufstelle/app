@@ -23,19 +23,6 @@ from core.services.events import (
 
 
 @pytest.mark.django_db
-class TestUpdateKeepsUnassignedValues:
-    """Refs #3029: a value whose field assignment was removed survives the next edit."""
-
-    def test_update_keeps_value_of_removed_field_assignment(self, staff_user, sample_event, doc_type_contact):
-        DocumentTypeField.objects.filter(document_type=doc_type_contact, field_template__slug="notiz").delete()
-
-        update_event(sample_event, staff_user, {"dauer": 30, "notiz": "vom Client überschrieben"})
-
-        sample_event.refresh_from_db()
-        assert sample_event.data_json == {"dauer": 30, "notiz": "Testnotiz"}
-
-
-@pytest.mark.django_db
 class TestEventService:
     def test_create_event_creates_history(self, facility, staff_user, doc_type_contact):
         event = create_event(

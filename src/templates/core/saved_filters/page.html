@@ -12,7 +12,7 @@
         {% for item in saved_filters %}
         <li class="card p-4 flex flex-wrap items-center gap-3">
             <div class="flex-1 basis-60 min-w-0">
-                <div class="text-[15px] font-semibold break-words">{{ item.name }}{% if item.saved.is_default %} · {% trans "Standardansicht" %}{% endif %}{% if dashboard_pinning and item.saved.is_dashboard_pinned %} · {% trans "Angeheftet" %}{% endif %}</div>
+                <div class="text-[15px] font-semibold break-words">{{ item.name }}{% if item.saved.is_default %} · {% trans "Standardansicht" %}{% endif %}</div>
                 <div class="mt-0.5 text-[13px] text-ink-soft">{% if item.saved.is_view %}{% trans "Ansicht · Bedingungen, Spalten und Sortierung" %}{% else %}{% trans "Filter · nur die Bedingungen" %}{% endif %}</div>
             </div>
             <a class="inline-flex items-center px-3.5 btn-secondary min-h-11" href="{% url 'core:saved_filter_load' list_kind=list_kind pk=item.saved.pk %}" aria-label="{% blocktrans with name=item.name %}{{ name }} laden{% endblocktrans %}">{% trans "Laden" %}</a>
@@ -79,16 +79,6 @@
         {% endif %}
     </form>
     {% endif %}
-    {% endif %}
-    {% if dashboard_pinning %}
-    <form method="post" class="card p-5" novalidate>
-        {% csrf_token %}<input type="hidden" name="revision" value="{{ saved.revision }}">
-        {% if saved.is_dashboard_pinned %}
-        <button name="operation" value="unpin_dashboard" class="inline-flex items-center px-3 py-2 btn-secondary min-h-11" data-testid="saved-filter-dashboard-pin">{% trans "Von der Startseite lösen" %}</button>
-        {% else %}
-        <button name="operation" value="pin_dashboard" class="inline-flex items-center px-3 py-2 btn-secondary min-h-11 disabled:opacity-50" data-testid="saved-filter-dashboard-pin" {% if not valid %}disabled{% endif %}>{% trans "Auf der Startseite anheften" %}</button>
-        {% endif %}
-    </form>
     {% endif %}
     {% if is_view %}
     <form method="post" class="card p-5 space-y-3" novalidate>

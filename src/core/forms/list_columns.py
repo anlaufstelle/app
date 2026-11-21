@@ -14,12 +14,14 @@ class ListColumnsForm(TailwindFormMixin, forms.Form):
     preference_id = forms.UUIDField(required=False, widget=forms.HiddenInput)
     revision = forms.IntegerField(min_value=0, widget=forms.HiddenInput)
 
-    def __init__(self, *args, catalogue, stored_columns, **kwargs):
+    def __init__(self, *args, catalogue, stored_columns, choose_links=False, **kwargs):
         super().__init__(*args, **kwargs)
         choices = [(key, item["label"]) for key, item in catalogue.items()]
         cast(forms.MultipleChoiceField, self.fields["columns"]).choices = choices + [
             (key, _("Nicht verfügbar")) for key in stored_columns if key not in catalogue
         ]
+        if choose_links:
+            self.fields["linked_columns"] = forms.MultipleChoiceField(choices=choices, required=False)
 
     def clean_columns(self):
         values = self.cleaned_data["columns"]
