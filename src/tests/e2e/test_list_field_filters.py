@@ -280,8 +280,11 @@ def test_person_saved_filter_and_personal_columns(browser, staff_page, base_url,
         row = page.get_by_test_id("column-row")
         expect(row).to_have_count(1)
         entry = row.locator("td").first.get_by_test_id("column-row-open")
-        expect(entry).to_have_text(row.get_attribute("data-pk"))
-        expect(entry).to_have_accessible_name(f"{row.get_attribute('data-pk')} · {PREFIX} Person")
+        pk = row.get_attribute("data-pk")
+        # Refs #2946: the ID link shows the first eight characters and keeps the full ID in title.
+        expect(entry).to_have_text(pk[:8] + "…")
+        expect(entry).to_have_attribute("title", pk)
+        expect(entry).to_have_accessible_name(f"{pk[:8]} · {PREFIX} Person")
         page.set_viewport_size({"width": 390, "height": 844})
         expect(entry).to_be_visible()
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")

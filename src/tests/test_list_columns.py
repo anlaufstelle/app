@@ -471,15 +471,16 @@ def test_saved_id_column_reuses_the_required_detail_link(client, facility, staff
     first_cell = html.split("<tbody", 1)[1].split("</td>", 1)[0]
     assert reverse("core:client_detail", args=[client_identified.pk]) in first_cell
     assert client_identified.pseudonym in first_cell
-    assert html.count(f">{client_identified.pk}</a>") == 1
-    assert f'aria-label="{client_identified.pk} · {client_identified.pseudonym}"' in first_cell
+    assert html.count(f'data-record-id="{client_identified.pk}"') == 1
+    assert f'aria-label="{str(client_identified.pk)[:8]} · {client_identified.pseudonym}"' in first_cell
     offered_keys = client.get(editor_url).context["draft_keys"]
     assert offered_keys[0] == title_key
     assert id_key not in offered_keys
 
     save_columns(facility, staff_user, "clients", [], preference_id=preference.pk, revision=1)
     html = client.get(path).content.decode().split('data-testid="custom-list-columns"', 1)[1]
-    assert f'data-testid="column-row-open">{client_identified.pk}</a>' in html
+    link = re.search(rf'<a [^>]*data-record-id="{client_identified.pk}"[^>]*>', html)[0]
+    assert 'data-testid="column-row-open"' in link
 
 
 def test_foreign_facility_and_owner_cannot_modify_preferences(facility, other_facility, staff_user, lead_user):

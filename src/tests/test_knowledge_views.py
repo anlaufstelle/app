@@ -107,7 +107,7 @@ def test_editorial_default_table_lists_current_titles_and_keeps_search_scoped(
     editor = reverse("core:knowledge_edit", args=[draft.pk])
     html = overview.content.decode()
     assert html.count(f'href="{editor}"') == 1
-    assert f'aria-label="{draft.pk} · Erster Artikel"' in html
+    assert f'aria-label="{str(draft.pk)[:8]} · Erster Artikel"' in html
     assert "data-list-bulk-item" in html
     assert b'data-testid="list-footer"' in overview.content
     assert str(foreign_knowledge_article.pk).encode() not in overview.content

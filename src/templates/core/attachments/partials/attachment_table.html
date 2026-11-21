@@ -24,6 +24,9 @@
         </thead>
         <tbody>
             {% for item in attachments %}
+            {% comment %} Refs #2946: the attachment ID opens the record the file belongs to,
+            so its accessible name names that record, not only the file. {% endcomment %}
+            {% blocktranslate with owner=item.owner_label name=item.original_filename asvar owner_link_label %}{{ owner }} zur Datei {{ name }}{% endblocktranslate %}
             <tr class="hover:bg-canvas">
                 <td data-label="{% trans 'Dateiname' %}">
                     <span class="text-sm font-medium text-ink flex items-center">
@@ -39,7 +42,7 @@
                           title="{% blocktrans with count=item.version_count %}{{ count }} Versionen dieser Datei — angezeigt wird die aktuelle{% endblocktrans %}">{% blocktrans with count=item.version_count %}{{ count }} Versionen{% endblocktrans %}</span>
                     {% endif %}
                 </td>
-                <td data-label="ID">{% include "components/_list_id.html" with pk=item.attachment.pk url=item.owner_url label=item.original_filename testid="attachment-owner-id-link" only %}</td>
+                <td data-label="ID">{% include "components/_list_id.html" with pk=item.attachment.pk url=item.owner_url label=owner_link_label testid="attachment-owner-id-link" only %}</td>
                 <td data-label="{% trans 'Größe' %}" class="text-ink-muted">{{ item.file_size_display }}</td>
                 <td data-label="{% trans 'Typ' %}" class="text-ink-muted hidden md:table-cell">{{ item.attachment.mime_type }}</td>
                 <td data-label="{% trans 'Dokumentationstyp' %}" class="text-ink-muted hidden md:table-cell">{{ item.doc_type_name }}</td>
@@ -83,6 +86,7 @@
 {# Mobile: Card layout #}
 <div class="sm:hidden p-2 space-y-2">
     {% for item in attachments %}
+    {% blocktranslate with owner=item.owner_label name=item.original_filename asvar owner_link_label %}{{ owner }} zur Datei {{ name }}{% endblocktranslate %}
     <div class="bg-surface border border-subtle rounded-[10px] p-3">
         <div class="flex items-center justify-between">
             <span class="text-sm font-medium text-ink flex items-center min-w-0">
@@ -115,7 +119,7 @@
             {{ item.file_size_display }} · {{ item.doc_type_name }} · {{ item.client_pseudonym }}
         </div>
         <div class="mt-1 text-xs text-ink-muted">
-            ID: {% include "components/_list_id.html" with pk=item.attachment.pk url=item.owner_url label=item.original_filename testid="attachment-owner-id-link" only %}
+            ID: {% include "components/_list_id.html" with pk=item.attachment.pk url=item.owner_url label=owner_link_label testid="attachment-owner-id-link" only %}
             {% if show_creator %}<div>{% trans "Erstellt von" %}: {% include "components/_record_creator.html" with record=item.attachment only %}</div>{% endif %}
             {# Siehe Desktop-Zeile (B4, Refs #1781); eigener testid, damit der Selektor eindeutig bleibt. #}
             {% if item.version_count > 1 %}

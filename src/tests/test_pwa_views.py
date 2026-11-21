@@ -870,7 +870,9 @@ class TestPrecachedShellBumpGuard:
     # render exactly the same HTML, so only the template source hash changes.
     # The {% comment %} block of _back_link.html now states the origin rule; a
     # template comment never reaches the wire, so only this hash moves.
-    _PINNED_SHELL_HASH = "b1b8d5d77d44662434fc0006c5e7f68df08093a9b3aba52cf17bd9840e8ffa81"
+    # Refs #2946: the offline person list shows the short ID link of the online
+    # list; v74 is still unreleased and already refreshes that shell.
+    _PINNED_SHELL_HASH = "4ddae06be22b759b16eef4f553cca0c19696531b0468e5fc9c97c8b1ee1b233d"
     # Refs #1904: SHA-256 over the Content-Security-Policy headers the server
     # delivers with the precached offline home (see _policy_fingerprint). Every
     # precached shell and every runtime entry keeps the policy it was stored

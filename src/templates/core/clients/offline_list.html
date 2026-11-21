@@ -100,7 +100,8 @@
                                         {% trans "deaktiviert" %}
                                     </span>
                                 </div>
-                                <a :href="c.href" class="inline-flex min-h-11 max-w-full items-center font-mono text-xs font-semibold text-accent hover:underline focus-visible:outline [overflow-wrap:anywhere]" data-testid="client-detail-link"><span x-text="c.pk"></span><span class="sr-only"> · <span x-text="c.pseudonym"></span></span></a>
+                                {# Refs #2946: same short ID link as components/_list_id.html, built in offline-client-list.js. #}
+                                <a :href="c.href" class="inline-flex min-h-11 min-w-11 items-center whitespace-nowrap font-mono text-xs font-semibold text-accent hover:underline focus-visible:outline" :title="c.pk" translate="no" :data-record-id="c.pk" :aria-label="c.idLabel" data-testid="client-detail-link" x-text="c.idShort"></a>
                             </div>
                             {# Mobile-Only: Stufe + Alter + Datum inline unter dem Pseudonym. #}
                             <div class="sm:hidden mt-1">

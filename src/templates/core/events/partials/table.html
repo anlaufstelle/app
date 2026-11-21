@@ -31,7 +31,8 @@
             {% include "components/_list_bulk_checkbox.html" with bulk=bulk object=event label=event.document_type.name %}
             <div class="flex-1 min-w-0">
                 {% url 'core:event_detail' event.pk as detail_url %}
-                <div class="px-3">{% include "components/_list_id.html" with pk=event.pk url=detail_url label=event.document_type.name testid="event-detail-id-link" only %}</div>
+                {% blocktranslate with time=event.occurred_at|date:"DATETIME_FORMAT" asvar id_label %}Kontakt vom {{ time }}{% endblocktranslate %}
+                <div class="px-3">{% include "components/_list_id.html" with pk=event.pk url=detail_url label=id_label testid="event-detail-id-link" only %}</div>
                 {% include "components/_event_card.html" with time_only=event_list_time_only show_date=True show_client=True show_case=show_cases ignore_global_collapse=True id_detail_link=True %}
             </div>
         </div>

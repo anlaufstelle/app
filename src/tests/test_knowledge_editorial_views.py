@@ -56,7 +56,7 @@ def test_editorial_views_filter_sort_and_show_custom_fields_and_creators(client,
     for article in (higher, lower):
         target = reverse("core:knowledge_edit", args=[article.pk])
         assert body.count(f'href="{target}"') == 1
-        assert f'aria-label="{article.pk} · {article.latest_revision.title}"' in body
+        assert f'aria-label="{str(article.pk)[:8]} · {article.latest_revision.title}"' in body
 
 
 def test_editorial_saved_conditions_reject_unavailable_fields_and_non_editors(facility, lead_user, assistant_user):
