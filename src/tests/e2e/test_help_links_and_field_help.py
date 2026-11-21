@@ -42,6 +42,17 @@ def _open_new_form(page, base_url):
     expect(page.locator("select#id_entity_type")).to_be_visible(timeout=15000)
 
 
+def _open_help_from_mobile_more(page):
+    # A click before Alpine has bound the menu is lost; after a navigation the
+    # help page can be visible before that happens.
+    page.wait_for_function(
+        "() => document.querySelector('[data-testid=\"mobile-nav-more\"]')"
+        "?.closest('[x-data]')?._x_dataStack !== undefined"
+    )
+    page.get_by_test_id("mobile-nav-more").click()
+    page.get_by_test_id("mobile-nav-help").click()
+
+
 def _scan(page, base_url, page_key):
     result = run_axe(page, base_url)
     assert_within_baseline(page_key, result, load_baseline(BASELINE_PATH))
@@ -54,8 +65,18 @@ class TestFieldConditionsHelpLink:
         page.goto(f"{base_url}/cases/", wait_until="domcontentloaded")
 
         expect(page.get_by_test_id("footer-help")).to_have_attribute("href", "/hilfe/faelle/")
-        page.get_by_test_id("mobile-nav-more").click()
-        page.get_by_test_id("mobile-nav-help").click()
+        _open_help_from_mobile_more(page)
+        expect(page.locator('[data-help-slug="faelle"]')).to_be_visible()
+        # The back link returns to the reading page the help was opened from (#1802).
+        back = page.get_by_test_id("back-link")
+        expect(back).to_have_attribute("href", "/cases/")
+        expect(back).to_have_text("Fälle")
+        # On a help page the help entry opens the overview, and an area page opened
+        # from there leads back to it.
+        _open_help_from_mobile_more(page)
+        overview = page.get_by_test_id("help-overview")
+        expect(overview).to_be_visible()
+        overview.locator('a[href="/hilfe/faelle/"]').click()
         expect(page.locator('[data-help-slug="faelle"]')).to_be_visible()
         page.get_by_role("link", name="Hilfe-Übersicht").click()
         expect(page.get_by_test_id("help-overview")).to_be_visible()
