@@ -142,7 +142,7 @@ def test_concurrent_business_write_still_wins_over_rotation(
     monkeypatch.setattr(rotation_module, "_reencrypt_data_json", write_in_between)
     output = _rotate(keys)
 
-    assert "1 Zeilen wegen paralleler Änderung übersprungen" in output
+    assert "1 Zeilen wegen paralleler Änderung oder einer aktiven Artikel-Aufbewahrungssperre übersprungen" in output
     assert "0 clients" in output
     person.refresh_from_db()
     assert person.data_json["wohnsituation"] == "Own flat"
