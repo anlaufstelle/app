@@ -673,7 +673,10 @@ def lock_owner_rows_in_facility_order(owner) -> None:
     if owner.__class__.__name__ == "Client":
         Client.objects.for_facility(facility_id).filter(pk=owner.pk).select_for_update().only("pk").first()
         return
-    _lock_current_owner_person_then_owner(owner, facility_id)
+    if hasattr(owner, "client_id"):
+        _lock_current_owner_person_then_owner(owner, facility_id)
+        return
+    type(owner).objects.filter(pk=owner.pk, facility=facility_id).select_for_update().only("pk").first()
 
 
 def _owner_changed_message(owner):
