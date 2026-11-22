@@ -277,6 +277,7 @@ def annotate_deletion_targets(requests, facility, user) -> None:
 
         if dr.target_type == DeletionRequest.TargetType.ARTICLE:
             target = articles.get(dr.target_id)
+            dr.target_article = target
             dr.target_label = _("Artikel")
             dr.target_url = ""
             if target is not None:

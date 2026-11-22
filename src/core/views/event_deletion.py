@@ -23,7 +23,7 @@ from django.utils.translation import gettext_lazy as _
 from django.views import View
 
 from core.constants import RATELIMIT_MUTATION
-from core.models import Client, DeletionRequest
+from core.models import Client, DeletionRequest, KnowledgeArticle
 from core.services.case import approve_case_deletion, cases_with_live_client, reject_case_deletion
 from core.services.client import (
     approve_client_deletion,
@@ -40,7 +40,7 @@ from core.services.deletion import (
     withdraw_deletion_request,
 )
 from core.services.events import approve_deletion, reject_deletion
-from core.services.knowledge_deletion import review_article_deletion
+from core.services.knowledge_deletion import article_review_version, review_article_deletion
 from core.services.scoping import get_scoped_object
 from core.utils.ratelimit import ratelimit
 from core.views.mixins import DeletionConfirmerRequiredMixin, DeletionRequestListAccessMixin
@@ -217,6 +217,14 @@ class DeletionRequestReviewView(DeletionConfirmerRequiredMixin, View):
             return render(request, "core/cases/deletion_review.html", context)
 
         if dr.target_type == DeletionRequest.TargetType.ARTICLE:
+            # A confirmer can review the request even without access to its article.
+            article = dr.target_article or (
+                KnowledgeArticle.objects.for_facility(request.current_facility)
+                .filter(pk=dr.target_id, deleted_at__isnull=True)
+                .first()
+            )
+            if article is not None:
+                context["article_review_version"] = article_review_version(article, dr.pk)
             return render(request, "core/knowledge/deletion_review.html", context)
 
         event = None
@@ -257,7 +265,11 @@ class DeletionRequestReviewView(DeletionConfirmerRequiredMixin, View):
             DeletionRequest.TargetType.CLIENT: (approve_client_deletion, reject_client_deletion),
             DeletionRequest.TargetType.CASE: (approve_case_deletion, reject_case_deletion),
             DeletionRequest.TargetType.ARTICLE: (
-                partial(review_article_deletion, approve=True),
+                partial(
+                    review_article_deletion,
+                    approve=True,
+                    expected_version=request.POST.get("article_review_version", ""),
+                ),
                 partial(review_article_deletion, approve=False),
             ),
         }

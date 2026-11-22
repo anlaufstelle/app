@@ -36,6 +36,7 @@ in den Seiten-Templates.{% endcomment %}
 <form method="post" class="flex flex-wrap items-center gap-3">
     {% csrf_token %}
     {% if next_url %}<input type="hidden" name="next" value="{{ next_url }}">{% endif %}
+    {% if article_review_version %}<input type="hidden" name="article_review_version" value="{{ article_review_version }}">{% endif %}
     <button type="submit" name="action" value="approve" class="px-4 py-2 bg-red-600 text-white text-sm font-medium rounded-md hover:bg-red-700">
         {% trans "Genehmigen" %}
     </button>

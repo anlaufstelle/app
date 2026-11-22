@@ -80,11 +80,47 @@ def test_pending_request_survives_mode_switch(client, facility, lead_user, admin
     assert DeletionRequest.objects.filter(target_id=article.pk).count() == 1
     assert client.get(detail).status_code == 200
     client.force_login(admin_user)
-    assert client.get(review).status_code == 200
-    client.post(review, {"action": "approve"})
+    page = client.get(review)
+    assert page.status_code == 200
+    client.post(review, {"action": "approve", "article_review_version": page.context["article_review_version"]})
     deletion.refresh_from_db()
     assert deletion.status == DeletionRequest.Status.APPROVED
     assert client.get(detail).status_code == 404
+
+
+@pytest.mark.parametrize("publish", [False, True])
+def test_deletion_review_rejects_an_updated_article(client, facility, lead_user, admin_user, publish):
+    article = save_article(facility, lead_user, VALUES, publish=True)
+    client.force_login(lead_user)
+    assert _action(client, "delete", article, reason="Der Ablauf wurde ersetzt.").status_code == 303
+    deletion = DeletionRequest.objects.get(target_id=article.pk)
+    review_url = reverse("core:deletion_review", args=[deletion.pk])
+    client.force_login(admin_user)
+    review = client.get(review_url)
+    old_version = review.context.get("article_review_version", "")
+    updated = {**VALUES, "artikel-titel": "Aktualisierte Rufbereitschaft"}
+    save_article(
+        facility, lead_user, updated, article=article, publish=publish, expected_revision=article.latest_revision_id
+    )
+
+    response = client.post(review_url, {"action": "approve", "article_review_version": old_version}, follow=True)
+
+    deletion.refresh_from_db()
+    article.refresh_from_db()
+    assert deletion.status == DeletionRequest.Status.PENDING
+    assert article.deleted_at is None
+    assert "Bitte erneut prüfen" in response.content.decode()
+    fresh_review = client.get(review_url)
+    version = fresh_review.context["article_review_version"]
+    assert version != old_version
+    assert f'name="article_review_version" value="{version}"' in fresh_review.content.decode()
+
+    client.post(review_url, {"action": "approve", "article_review_version": version})
+
+    deletion.refresh_from_db()
+    article.refresh_from_db()
+    assert deletion.status == DeletionRequest.Status.APPROVED
+    assert article.deleted_at is not None
 
 
 def test_retention_dry_run_and_purge(client, facility, lead_user, admin_user, settings_obj):

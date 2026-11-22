@@ -5,6 +5,7 @@ from datetime import timedelta
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
 from django.utils import timezone
+from django.utils.crypto import salted_hmac
 from django.utils.translation import gettext as _
 
 from core.models import AuditLog, DeletionRequest, KnowledgeArticle
@@ -113,8 +114,19 @@ def lock_article_then_deletion_request(deletion_request):
     return article, request
 
 
+def article_review_version(article, deletion_request_id):
+    snapshot = (
+        deletion_request_id,
+        article.pk,
+        article.draft_revision_id,
+        article.published_revision_id,
+        article.archived_at,
+    )
+    return salted_hmac("article-deletion-review", str(snapshot), algorithm="sha256").hexdigest()
+
+
 @transaction.atomic
-def review_article_deletion(deletion_request, reviewer, *, approve):
+def review_article_deletion(deletion_request, reviewer, *, approve, expected_version=None):
     if not reviewer.can_confirm_deletion or reviewer.facility_id != deletion_request.facility_id:
         raise PermissionDenied
     if deletion_request.target_type != DeletionRequest.TargetType.ARTICLE:
@@ -127,6 +139,9 @@ def review_article_deletion(deletion_request, reviewer, *, approve):
     if approve:
         if article is None:
             raise ValidationError(_("Der Artikel ist nicht mehr verfügbar."))
+        # Bulk approval has already compared its preview under the same lock.
+        if expected_version is not None and expected_version != article_review_version(article, deletion_request.pk):
+            raise KnowledgeConflictError(_("Der Eintrag wurde inzwischen geändert. Bitte erneut prüfen."))
         _move_to_trash(article, reviewer, "deletion_approved")
     deletion_request.status = DeletionRequest.Status.APPROVED if approve else DeletionRequest.Status.REJECTED
     deletion_request.reviewed_by = reviewer
