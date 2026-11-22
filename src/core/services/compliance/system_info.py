@@ -38,7 +38,8 @@ def _migration_checks() -> list[ComplianceCheck]:
             detail=listing,
             action_hint=_(
                 "Migrationen über den Wartungsdienst ausführen. "
-                "Betriebshandbuch, Abschnitt 1.2: docker compose run --rm --entrypoint=/app/docker-migrate.sh maintenance"
+                "Betriebshandbuch, Abschnitt 1.2: docker compose run --rm "
+                "--entrypoint=/app/docker-migrate.sh maintenance"
             ),  # pragma: no mutate
         )
     ]

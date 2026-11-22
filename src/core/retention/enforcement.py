@@ -365,8 +365,8 @@ def _soft_delete_events(
         deleted_event_ids.extend(event.pk for events in pending.values() for event in events)
         return True
 
-    for _month, group in groupby(rows, key=itemgetter(0)):
-        for batch in batched((pk for _month, pk in group), 100):
+    for _, group in groupby(rows, key=itemgetter(0)):
+        for batch in batched((pk for _, pk in group), 100, strict=False):
             if delete_batch(batch):
                 continue
             for pk in batch:
