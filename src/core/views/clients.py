@@ -28,14 +28,9 @@ from core.models import AuditLog, Client, DocumentType, Event, RectificationRequ
 from core.models import Case as CaseModel
 from core.retention.legal_holds import client_has_active_hold
 from core.services.attachments import (
-    apply_attachment_changes,
     build_attachment_context,
-    discard_type_switch_file_chains,
     finalize_staged_files,
-    lock_attachment_batch_before_audit,
-    preserve_file_markers,
     quota_backstop_audit_boundary,
-    stage_attachment_uploads,
     stage_uploads,
 )
 from core.services.audit import log_audit_event
@@ -53,7 +48,6 @@ from core.services.client import (
     update_client,
 )
 from core.services.client.history_status import pending_history_count
-from core.services.client.restriction import PROCESSING_RESTRICTED_MESSAGE
 from core.services.compliance import user_can_see_document_type
 from core.services.dashboard.quick_templates import apply_template, get_template_for_user
 from core.services.dynamic_data import (
@@ -85,18 +79,7 @@ from core.services.security import RequireSudoModeMixin
 from core.services.system import active_ban_client_ids, get_active_bans_for_client
 from core.utils.downloads import safe_download_response
 from core.utils.ratelimit import ratelimit
-from core.views._dynamic_errors import add_dynamic_service_errors
-from core.views._edit_errors import (
-    edit_error_context,
-    file_reselection_context,
-    is_version_conflict,
-    refresh_edit_visibility,
-)
-from core.views._owner_dynamic_fields import (
-    _file_field_slugs,
-    _lock_invisible_document_type,
-    _values_at_risk,
-)
+from core.views._owner_update import OwnerUpdateView
 from core.views._quick_template_choices import quick_template_initial, render_quick_template_form
 from core.views.mixins import (
     AssistantOrAboveRequiredMixin,
@@ -606,349 +589,38 @@ class ClientRenameWarningView(StaffRequiredMixin, View):
     ratelimit(key="user", rate=RATELIMIT_MUTATION, method="POST", block=True),
     name="post",
 )
-class ClientUpdateView(StaffRequiredMixin, View):
-    """Edit a client.
+class ClientUpdateView(StaffRequiredMixin, OwnerUpdateView):
+    template_name = "core/clients/form.html"
+    owner_context_key = "client"
+    detail_url_name = "core:client_detail"
+    update_url_name = "core:client_update"
+    success_message = _("Person wurde aktualisiert.")
+    empty_dynamic_form = DynamicClientDataForm
+    dynamic_form = staticmethod(_client_data_form)
+    rerender_dynamic_form = staticmethod(_rerender_data_form)
 
-    Refs #1737 (Nebenbefund E): ``is_deleted=False`` gilt hier genauso wie in
-    Detail- und Antrags-View. Ohne den Scope war ``/clients/<pk>/edit/`` die
-    einzige Client-View, die am Papierkorb vorbei schrieb — Detail antwortete
-    404, das Bearbeiten-Formular aber 200. Der Weg raus aus einer Lösch-
-    Blockade fuehrt seitdem ueber den Papierkorb (Wiederherstellen bzw.
-    „Jetzt endgueltig anonymisieren"), nicht ueber einen Deep-Link.
+    def get_owner(self, request, pk):
+        return get_scoped_object(Client, request, pk=pk, is_deleted=False, is_active=True)
 
-    Refs #1771: ``is_active=True`` kommt dazu — der zweite Widerrufs-Zustand.
-    Eine anonymisierte Person muss NICHT im Papierkorb liegen: die K-Anon-
-    Bridge (``retention/anonymization.py``) redigiert jede Person, deren
-    Ereignisse alle soft-geloescht sind, und laesst ``is_deleted=False``. Die
-    Zeile passierte damit jedes Papierkorb-Gate, und seit M24 (#1738) traegt
-    ein Edit-POST hier zusaetzlich Datei-Uploads (``Attachment``-Zeile +
-    ``.enc`` auf Disk).
-    """
+    def owner_form(self, request, client, *, data=None):
+        return ClientForm(data, instance=client, facility=request.current_facility, user=request.user)
 
-    def _render_context(
-        self,
-        client,
-        form,
-        data_form,
-        *,
-        data_json,
-        original_document_type_id,
-        type_locked,
-        expected_updated_at,
-    ):
-        """Render-Kontext des Bearbeiten-Formulars (Refs #1830).
+    def owner_context(self, request, client, form, *, submitted):
+        return {"pseudonym_changed": form.is_bound and "pseudonym" in form.changed_data}
 
-        Reine Zusammenfassung der vormals drei wortgleichen Kontext-Bloecke
-        dieser View (GET, Re-Render bei ungueltigem Stammformular, Re-Render bei
-        ungueltigem Dynamik-Formular) — dieselben Schluessel, dieselben Werte,
-        verhaltensneutral.
+    def update_options(self, request, client):
+        return {**super().update_options(request, client), "old_stage": client.contact_stage}
 
-        ``data_json`` und ``original_document_type_id`` kommen bewusst als
-        Argument statt aus ``client``:
-
-        * ``data_json`` — der POST-Re-Render braucht den DB-Stand VOR der
-          ``ModelForm._post_clean``-Mutation (Refs #1613).
-        * Refs #1785 (Review): Baseline der Verlust-Rueckfrage ist der
-          GESPEICHERTE Typ. Im GET ist ``client.document_type_id`` unberuehrt;
-          im POST-Re-Render darf er NICHT gelesen werden (``_post_clean`` hat
-          ihn dann auf den geposteten Wert mutiert) — dort steht der vor
-          ``is_valid()`` gesicherte ``old_doc_type_id``.
-        """
-        return {
-            "form": form,
-            "data_form": data_form,
-            "client": client,
-            "is_edit": True,
-            "expected_updated_at": expected_updated_at,
-            "dynamic_values_at_risk": _values_at_risk(client, data_json, type_locked=type_locked),
-            "original_document_type_id": original_document_type_id,
-            # M24/AP4 (Refs #1738): bestehende Anhaenge samt Ersetzen-/Entfernen-
-            # Steuerung. In JEDEM Render-Zweig noetig — sonst verschwinden die
-            # Zeilen beim Re-Render eines ungueltigen Formulars aus dem Formular
-            # (Refs #1056 P4, Event-Lehre).
-            "existing_attachments": build_attachment_context(client),
-            "pseudonym_changed": form.is_bound and "pseudonym" in form.changed_data,
-        }
-
-    def get(self, request, pk):
-        client = get_scoped_object(Client, request, pk=pk, is_deleted=False, is_active=True)
-        form = ClientForm(instance=client, facility=request.current_facility, user=request.user)
-        type_locked = _lock_invisible_document_type(request, client, form)
-        # Update-GET zeigt Klartext (Event-Muster ``EventUpdateView.get``): die
-        # encrypted-Slugs liegen als Fernet-Token im JSONB.
-        data_form, _restricted = _client_data_form(
-            request,
-            None
-            if type_locked
-            else form.fields["document_type"].queryset.filter(pk=form["document_type"].value()).first(),
-            initial_data=decrypt_dynamic_text_data(client.data_json),
-            existing_file_slugs=file_marker_slugs(client.data_json),
-        )
-        context = self._render_context(
-            client,
-            form,
-            data_form,
-            data_json=client.data_json,
-            original_document_type_id=client.document_type_id,
-            type_locked=type_locked,
-            expected_updated_at=client.updated_at.isoformat(),
-        )
-        return render(request, "core/clients/form.html", context)
-
-    def post(self, request, pk):
-        client = get_scoped_object(Client, request, pk=pk, is_deleted=False, is_active=True)
-        old_stage = client.contact_stage
-        # VOR ``is_valid()`` sichern: ``ModelForm._post_clean`` mutiert die
-        # Instanz bereits (Refs #1613 — dieselbe Falle wie beim Stage-Diff).
-        # Das gilt auch fuer ``document_type``: ist NUR das Pseudonym ungueltig,
-        # traegt ``client.document_type_id`` im Re-Render-Zweig schon den neuen
-        # Wert — die Inaktiv-Ausnahme braucht aber den DB-Stand.
-        old_data = dict(client.data_json or {})
-        old_doc_type_id = client.document_type_id
-
-        form = ClientForm(request.POST, instance=client, facility=request.current_facility, user=request.user)
-        type_locked = _lock_invisible_document_type(request, client, form)
-
-        if not form.is_valid():
-            data_form = (
-                DynamicClientDataForm()
-                if type_locked
-                else _rerender_data_form(
-                    request,
-                    request.POST.get("document_type"),
-                    allow_inactive_pk=old_doc_type_id,
-                    # Wie im Valid-Pfad (und im Event-Pfad): bestehende, auch
-                    # deaktivierte SELECT-Werte bleiben waehlbar (Refs #1058).
-                    initial_data=decrypt_dynamic_text_data(old_data),
-                    files=request.FILES,
-                    # E17 (Refs #1738): wie im Valid-Pfad — sonst verlangt der
-                    # gebundene Re-Render eine bereits hochgeladene Datei erneut.
-                    existing_file_slugs=file_marker_slugs(old_data),
-                )
-            )
-            context = self._render_context(
-                client,
-                form,
-                data_form,
-                data_json=old_data,
-                original_document_type_id=old_doc_type_id,
-                type_locked=type_locked,
-                expected_updated_at=request.POST.get("expected_updated_at", ""),
-            )
-            context.update(file_reselection_context(data_form))
-            return render(request, "core/clients/form.html", context)
-
-        fields = dict(form.cleaned_data)
-        doc_type = None if type_locked else form.cleaned_data.get("document_type")
-        file_fields: dict[str, list] = {}
-        # #1938: Bei gesperrtem Typ entsteht kein dynamisches Formular. Die
-        # Vorbelegung haelt den Fehler-Helfer unten fail-closed: ohne Formular
-        # gilt jeder feldbezogene Schluessel als unsichtbar.
-        data_form = None
-        restricted: list[str] = []
-        # ADR-039 §7: Ein Typwechsel (auch das Entfernen des Typs) verwirft das
-        # ``data_json`` komplett — die Versionsketten blieben sonst als
-        # UI-unsichtbare Waisen liegen. Bewusst SOFT-Delete, im selben atomic
-        # wie der Update und VOR ``apply_attachment_changes`` (Uploads des
-        # NEUEN Typs sollen nicht mit verworfen werden). Der Wert steht hier
-        # oben, weil schon der Merge ihn braucht (``preserve_file_markers``).
-        type_switched = not type_locked and (doc_type.pk if doc_type is not None else None) != old_doc_type_id
-        if not type_locked:
-            data_form, restricted = _client_data_form(
-                request,
-                doc_type,
-                data=request.POST,
-                files=request.FILES,
-                # Wie im Event-Pfad: bestehende (auch deaktivierte)
-                # SELECT-Werte bleiben fuer die Validierung waehlbar.
-                initial_data=decrypt_dynamic_text_data(old_data),
-                existing_file_slugs=file_marker_slugs(old_data),
-            )
-            if not data_form.is_valid():
-                context = self._render_context(
-                    client,
-                    form,
-                    data_form,
-                    data_json=old_data,
-                    original_document_type_id=old_doc_type_id,
-                    type_locked=type_locked,
-                    expected_updated_at=request.POST.get("expected_updated_at", ""),
-                )
-                context.update(file_reselection_context(data_form))
-                return render(request, "core/clients/form.html", context)
-            file_fields, text_data = split_file_and_text_data(data_form.cleaned_data)
-
-        # Refs #1956: Staging-Buchfuehrung fuer den ``finally``-Cleanup unten.
-        committed = False
-        staged_all: list = []
+    def update_owner(self, client, user, **fields):
         try:
-            if not type_locked:
-                # P4b-Review (fail-closed-Vertrag): ``update_client`` weist
-                # ``document_type=None`` bei befuelltem ``data_json``-Altbestand ab.
-                # Typ und Daten gehen deshalb IMMER als Paar raus — beim Entfernen
-                # des Typs also ``document_type=None`` + ``data_json={}``.
-                merged = (
-                    merge_dynamic_data(
-                        doc_type,
-                        text_data,
-                        old_data=old_data,
-                        restricted_slugs=restricted,
-                    )
-                    if doc_type is not None
-                    else {}
-                )
-                # M24/AP4 (Refs #1738): FILE-Felder tragen keinen Formularwert — ihr
-                # Wert IST der Marker auf die ``Attachment``-Zeilen. Ohne diese
-                # Re-Injektion wuerde bereits der erste reine Text-Edit still ALLE
-                # Bestandsanhaenge aus dem ``data_json`` werfen.
-                #
-                # Beim TYPWECHSEL bleibt sie aus (Integrations-Review Refs #1738):
-                # Feldvorlagen sind mehrfach zuordenbar — traegt der Ziel-Typ
-                # dieselbe FILE-Vorlage, stuende ihr Slug in
-                # ``_file_field_slugs(doc_type)`` und der Marker des ALTEN Typs
-                # kaeme zurueck, waehrend ``discard_type_switch_file_chains`` im
-                # selben atomic alle Ketten soft-loescht. Das ``data_json`` zeigte
-                # dann dauerhaft auf ``deleted_at``-Zeilen — Widerspruch zu
-                # ADR-039 §7 („Typwechsel verwirft das data_json").
-                if not type_switched:
-                    preserve_file_markers(client, merged, old_data, _file_field_slugs(doc_type))
-                fields["data_json"] = merged
+            return update_client(client, user, **fields)
+        except IntegrityError as error:
+            if not is_pseudonym_conflict(error):
+                raise
+            raise ValidationError(PSEUDONYM_TAKEN_MESSAGE) from error
 
-            # Refs #1956: Scan + Fernet-Verschluesselung VOR die Transaktion.
-            # ``update_client`` schreibt ueber ``audit_client_event`` eine
-            # AuditLog-Zeile, deren INSERT den per-Facility
-            # ``pg_advisory_xact_lock`` der Hashkette bis zum Commit haelt. Lag
-            # der (bis ``CLAMAV_TIMEOUT`` je Datei dauernde) Scan mit im selben
-            # ``atomic``, serialisierte er jede andere audit-schreibende Aktion
-            # derselben Einrichtung. ``fields.get("data_json")`` gibt die
-            # kuenftige Markerlage vor — beim Typwechsel ist sie leer, dort
-            # wird also (wie in ``apply_attachment_changes``) kein REPLACE
-            # gestagt.
-            staged_by_key: dict = {}
-            if doc_type is not None:
-                staged_by_key, staged_all = stage_attachment_uploads(
-                    client,
-                    request.user,
-                    request.FILES,
-                    file_fields,
-                    doc_type,
-                    data_json=fields.get("data_json"),
-                )
-
-            expected_updated_at = request.POST.get("expected_updated_at") or None
-            # Refs #2178: Der Rand fuer die Kontingent-Rechenschaft liegt UM die
-            # Transaktion. Reisst das Speicherkontingent erst im Commit, rollt der
-            # ValidationError den ganzen Vorgang zurueck — die
-            # ATTACHMENT_QUOTA_EXCEEDED-Zeile entsteht deshalb erst hier, nach dem
-            # Rollback, statt mit ihm zu verschwinden.
-            with quota_backstop_audit_boundary():
-                with transaction.atomic():
-                    # Refs #2260: einrichtungsweite Sperr-Reihenfolge — die
-                    # Bestandszeilen dieses Batches werden VOR dem ersten
-                    # Audit-Write gesperrt. ``update_client`` nimmt mit seiner
-                    # AuditLog-Zeile den Ketten-Advisory-Lock der Einrichtung,
-                    # der bis zum Commit haelt; die Zeilensperren des
-                    # ``apply_attachment_changes`` darunter fielen sonst
-                    # dahinter und bildeten mit den Pfaden, die zuerst die
-                    # Zeile und danach den Ketten-Lock nehmen, einen Zyklus.
-                    lock_attachment_batch_before_audit(
-                        client,
-                        request.user,
-                        request.POST,
-                        staged_by_key,
-                        doc_type,
-                        data_json=fields.get("data_json"),
-                        # Beim Typwechsel verwirft der naechste Schritt die
-                        # komplette alte Anhangsmenge und nimmt mit seiner
-                        # Bulk-Audit-Zeile den Ketten-Lock. Die Sperrmenge
-                        # dieses Vorgangs ist deshalb groesser als sein Batch:
-                        # sie umfasst die Bestandsketten, die im kuenftigen Typ
-                        # gar nicht mehr vorkommen.
-                        discards_existing_chains=type_switched,
-                    )
-                    if type_switched:
-                        discard_type_switch_file_chains(client, request.user)
-                    try:
-                        client = update_client(
-                            client,
-                            request.user,
-                            old_stage=old_stage,
-                            expected_updated_at=expected_updated_at,
-                            **fields,
-                        )
-                    except IntegrityError as exc:
-                        # A concurrent request took the pseudonym between the form
-                        # check and the write: report it like the form check does.
-                        if not is_pseudonym_conflict(exc):
-                            raise
-                        raise ValidationError(PSEUDONYM_TAKEN_MESSAGE) from exc
-                    if doc_type is not None:
-                        apply_attachment_changes(
-                            client,
-                            request.user,
-                            request.POST,
-                            request.FILES,
-                            file_fields,
-                            doc_type,
-                            staged_by_key=staged_by_key,
-                        )
-                committed = True
-        except ValidationError as e:
-            # #1938: Fehler an einem fuer diese Rolle unsichtbaren Feld duerfen
-            # weder Slug noch Grenze nennen — derselbe Vertrag wie im
-            # Ereignis-Pfad (#1936).
-            if request.headers.get("HX-Request"):
-                safe_messages = add_dynamic_service_errors(data_form, e, restricted)
-                messages.error(request, "; ".join(safe_messages))
-                return redirect("core:client_update", pk=client.pk)
-            # Re-authorize after rollback before rendering any current contents.
-            current = get_scoped_object(Client, request, pk=pk, is_deleted=False, is_active=True)
-            if current.processing_restricted:
-                messages.error(request, PROCESSING_RESTRICTED_MESSAGE)
-                return redirect("core:client_detail", pk=pk)
-            current_form = ClientForm(instance=current, facility=request.current_facility, user=request.user)
-            current_locked = _lock_invisible_document_type(request, current, current_form)
-            if current_locked:
-                form.fields.pop("document_type", None)
-                if data_form is not None:
-                    data_form.fields.clear()
-            restricted = [*restricted, *refresh_edit_visibility(request.user, data_form)]
-            comparison = {}
-            if is_version_conflict(e):
-                current_data_form, current_restricted = _client_data_form(
-                    request,
-                    None if current_locked else current.document_type,
-                    initial_data=decrypt_dynamic_text_data(current.data_json),
-                    existing_file_slugs=file_marker_slugs(current.data_json),
-                )
-                current_data_form._edit_file_state = current.data_json
-                current_data_form._edit_attachments = build_attachment_context(current)
-                if data_form is not None:
-                    data_form._edit_file_state = old_data
-                comparison = {
-                    "current_forms": [(form, current_form), (data_form, current_data_form)],
-                    "current_version": current.updated_at.isoformat(),
-                }
-            context = self._render_context(
-                current,
-                form,
-                data_form,
-                data_json=current.data_json,
-                original_document_type_id=current.document_type_id,
-                type_locked=current_locked,
-                expected_updated_at=request.POST.get("expected_updated_at", ""),
-            )
-            context.update(edit_error_context(e, data_form, restricted, **comparison))
-            return render(request, "core/clients/form.html", context)
-        finally:
-            # Refs #1345/#1956: Committet die Transaktion nicht (Rollback,
-            # Policy-Reject, unerwartete Exception), sind die vorab
-            # verschluesselten ``.enc`` Waisen — restlos entfernen (#662).
-            if not committed:
-                for staged in staged_all:
-                    staged.output_path.unlink(missing_ok=True)
-        messages.success(request, _("Person wurde aktualisiert."))
-        return redirect("core:client_detail", pk=client.pk)
+    def processing_restricted(self, client):
+        return client.processing_restricted
 
 
 @method_decorator(

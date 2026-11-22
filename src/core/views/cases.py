@@ -23,14 +23,9 @@ from core.forms.cases import CaseForm, DynamicCaseDataForm
 from core.models import Case, DocumentType, Event
 from core.retention.legal_holds import active_hold_case_ids, case_has_active_hold
 from core.services.attachments import (
-    apply_attachment_changes,
     build_attachment_context,
-    discard_type_switch_file_chains,
     finalize_staged_files,
-    lock_attachment_batch_before_audit,
-    preserve_file_markers,
     quota_backstop_audit_boundary,
-    stage_attachment_uploads,
     stage_uploads,
 )
 from core.services.case import (
@@ -46,7 +41,6 @@ from core.services.case import (
 )
 from core.services.case.cases import EventNotOnExpectedCaseError
 from core.services.client import resolve_writable_client
-from core.services.client.restriction import PROCESSING_RESTRICTED_MESSAGE
 from core.services.compliance import get_visible_event_or_404, user_can_see_document_type
 from core.services.dashboard.quick_templates import apply_template, get_template_for_user
 from core.services.dynamic_data import (
@@ -74,18 +68,10 @@ from core.services.saved_list_filters import (
 )
 from core.services.scoping import get_scoped_object
 from core.utils.ratelimit import ratelimit
-from core.views._dynamic_errors import add_dynamic_service_errors
 from core.views._edit_errors import (
-    edit_error_context,
     file_reselection_context,
-    is_version_conflict,
-    refresh_edit_visibility,
 )
-from core.views._owner_dynamic_fields import (
-    _file_field_slugs,
-    _lock_invisible_document_type,
-    _values_at_risk,
-)
+from core.views._owner_update import OwnerUpdateView
 from core.views._quick_template_choices import quick_template_initial, render_quick_template_form
 from core.views.case_goals import _abgelehnt as case_goals_abgelehnt
 from core.views.mixins import (
@@ -452,373 +438,62 @@ class CaseDetailView(StaffRequiredMixin, View):
     ratelimit(key="user", rate=RATELIMIT_MUTATION, method="POST", block=True),
     name="post",
 )
-class CaseUpdateView(StaffRequiredMixin, View):
-    """Edit a case."""
+class CaseUpdateView(StaffRequiredMixin, OwnerUpdateView):
+    template_name = "core/cases/form.html"
+    owner_context_key = "case"
+    detail_url_name = "core:case_detail"
+    update_url_name = "core:case_update"
+    success_message = _("Fall wurde aktualisiert.")
+    empty_dynamic_form = DynamicCaseDataForm
+    dynamic_form = staticmethod(_case_data_form)
+    rerender_dynamic_form = staticmethod(_rerender_data_form)
 
-    def _render_context(
-        self,
-        case,
-        form,
-        data_form,
-        *,
-        data_json,
-        original_document_type_id,
-        type_locked,
-        client_id,
-        client_pseudonym,
-        expected_updated_at,
-    ):
-        """Render-Kontext des Bearbeiten-Formulars (Refs #1830).
+    def get_owner(self, request, pk):
+        return get_scoped_object(cases_with_live_client().select_related("document_type"), request, pk=pk)
 
-        Spiegel aus :meth:`core.views.clients.ClientUpdateView._render_context`:
-        reine Zusammenfassung der vormals drei wortgleichen Kontext-Bloecke
-        dieser View (GET, Re-Render bei ungueltigem Stammformular, Re-Render bei
-        ungueltigem Dynamik-Formular) — dieselben Schluessel, dieselben Werte,
-        verhaltensneutral.
+    def owner_form(self, request, case, *, data=None):
+        form = CaseForm(
+            data, instance=case, facility=request.current_facility, user=request.user, pinned_client=case.client
+        )
+        if request.method in {"GET", "HEAD"} and case.client:
+            form.fields["client"].initial = case.client.pk
+        return form
 
-        Argumente statt Ableitung aus ``case``:
-
-        * ``data_json`` — der POST-Re-Render braucht den DB-Stand VOR der
-          ``ModelForm._post_clean``-Mutation (Refs #1613).
-        * Refs #1785 (Review): Baseline der Verlust-Rueckfrage ist der
-          gespeicherte Typ. Im GET unberuehrt; im POST-Re-Render darf
-          ``case.document_type_id`` NICHT gelesen werden (``_post_clean``) —
-          dort steht der vor ``is_valid()`` gesicherte ``old_doc_type_id``.
-        * ``client_id``/``client_pseudonym`` — im GET aus dem gepinnten
-          ``case.client``, im POST-Re-Render aus ``request.POST`` (die Person
-          ist dort kein Update-Feld mehr, Refs #1786).
-        """
+    def owner_context(self, request, case, form, *, submitted):
         return {
-            "form": form,
-            "data_form": data_form,
-            "case": case,
-            "is_edit": True,
-            # Refs #1786: gepinnte Person — das Template rendert sie read-only
-            # (ohne ``<input name="client">``) statt als Autocomplete.
             "client_locked": bool(case.client),
-            "client_id": client_id,
-            "client_pseudonym": client_pseudonym,
-            "expected_updated_at": expected_updated_at,
-            "dynamic_values_at_risk": _values_at_risk(case, data_json, type_locked=type_locked),
-            "original_document_type_id": original_document_type_id,
-            # M24/AP4 (Refs #1738): in JEDEM Render-Zweig — sonst verschwinden
-            # bestehende Anhang-Zeilen beim Re-Render aus dem Formular.
-            "existing_attachments": build_attachment_context(case),
+            "client_id": request.POST.get("client", "") if submitted else str(case.client_id) if case.client_id else "",
+            "client_pseudonym": case.client.pseudonym if case.client and not submitted else "",
         }
 
-    def get(self, request, pk):
-        facility = request.current_facility
-        case = get_scoped_object(cases_with_live_client().select_related("document_type"), request, pk=pk)
-        form = CaseForm(instance=case, facility=facility, user=request.user, pinned_client=case.client)
-        type_locked = _lock_invisible_document_type(request, case, form)
-        if case.client:
-            form.fields["client"].initial = case.client.pk
+    def update_options(self, request, owner):
+        return {
+            **super().update_options(request, owner),
+            "expected_form_state": request.POST.get("expected_form_state") or None,
+        }
 
-        # Update-GET zeigt Klartext (Event-Muster ``EventUpdateView.get``): die
-        # encrypted-Slugs liegen als Fernet-Token im JSONB.
-        data_form, _restricted = _case_data_form(
-            request,
-            None
-            if type_locked
-            else form.fields["document_type"].queryset.filter(pk=form["document_type"].value()).first(),
-            initial_data=decrypt_dynamic_text_data(case.data_json),
-            existing_file_slugs=file_marker_slugs(case.data_json),
-        )
-        context = self._render_context(
-            case,
-            form,
-            data_form,
-            data_json=case.data_json,
-            original_document_type_id=case.document_type_id,
-            type_locked=type_locked,
-            client_id=str(case.client.pk) if case.client else "",
-            client_pseudonym=case.client.pseudonym if case.client else "",
-            expected_updated_at=case.updated_at.isoformat(),
-        )
-        return render(request, "core/cases/form.html", context)
-
-    def post(self, request, pk):
-        facility = request.current_facility
-        case = get_scoped_object(cases_with_live_client().select_related("document_type"), request, pk=pk)
-        # VOR ``is_valid()`` sichern: ``ModelForm._post_clean`` mutiert die
-        # Instanz bereits (Refs #1613). Das gilt auch fuer ``document_type``:
-        # ist NUR der Titel ungueltig, traegt ``case.document_type_id`` im
-        # Re-Render-Zweig schon den neuen Wert — die Inaktiv-Ausnahme braucht
-        # aber den DB-Stand. Defensiv (P7 § 7.3), nicht als Bugfix.
-        old_data = dict(case.data_json or {})
-        old_doc_type_id = case.document_type_id
-
-        # ``instance=case`` (neu gegenueber dem Bestand): nur damit greifen die
-        # Inaktiv-Ausnahme des Querysets und der ``?case=``-Parameter am
-        # ``hx-get`` auch im POST-Pfad. Der Audit-Diff in ``update_case`` laeuft
-        # deshalb gegen den DB-Stand (Refs #1613) statt gegen die bereits von
-        # ``_post_clean`` mutierte Instanz.
-        form = CaseForm(
-            request.POST,
-            instance=case,
-            facility=facility,
-            user=request.user,
-            pinned_client=case.client,
-        )
-        type_locked = _lock_invisible_document_type(request, case, form)
-
-        if not form.is_valid():
-            data_form = (
-                DynamicCaseDataForm()
-                if type_locked
-                else _rerender_data_form(
-                    request,
-                    request.POST.get("document_type"),
-                    allow_inactive_pk=old_doc_type_id,
-                    # Wie im Valid-Pfad (und im Event-Pfad): bestehende, auch
-                    # deaktivierte SELECT-Werte bleiben waehlbar (Refs #1058).
-                    initial_data=decrypt_dynamic_text_data(old_data),
-                    files=request.FILES,
-                    # E17 (Refs #1738): wie im Valid-Pfad — sonst verlangt der
-                    # gebundene Re-Render eine bereits hochgeladene Datei erneut.
-                    existing_file_slugs=file_marker_slugs(old_data),
-                )
-            )
-            context = self._render_context(
-                case,
-                form,
-                data_form,
-                data_json=old_data,
-                original_document_type_id=old_doc_type_id,
-                type_locked=type_locked,
-                client_id=request.POST.get("client", ""),
-                client_pseudonym="",
-                expected_updated_at=request.POST.get("expected_updated_at", ""),
-            )
-            context.update(file_reselection_context(data_form))
-            return render(request, "core/cases/form.html", context)
-
-        fields = dict(form.cleaned_data)
-        # Ursprungs-Pinning (Refs #1786): ``client`` ist kein Update-Feld mehr —
-        # ``update_case`` weist ihn ab. Das Formular liefert ihn beim Edit aber
-        # weiterhin mit (gemeinsames Create-/Edit-Form), also hier verwerfen.
+    def update_owner(self, case, user, **fields):
+        # The client is pinned by creation, although the shared form still includes it.
         fields.pop("client", None)
-        doc_type = None if type_locked else form.cleaned_data.get("document_type")
-        file_fields: dict[str, list] = {}
-        # #1938: Bei gesperrtem Typ entsteht kein dynamisches Formular. Die
-        # Vorbelegung haelt den Fehler-Helfer unten fail-closed: ohne Formular
-        # gilt jeder feldbezogene Schluessel als unsichtbar.
-        data_form = None
-        restricted: list[str] = []
-        # ADR-039 §7: Typwechsel/-entfernen verwirft das ``data_json`` — die
-        # Versionsketten werden im selben atomic soft-geloescht, VOR den
-        # Neu-Uploads des gewaehlten Typs. Der Wert steht hier oben, weil schon
-        # der Merge ihn braucht (``preserve_file_markers``).
-        type_switched = not type_locked and (doc_type.pk if doc_type is not None else None) != old_doc_type_id
-        if not type_locked:
-            data_form, restricted = _case_data_form(
-                request,
-                doc_type,
-                data=request.POST,
-                files=request.FILES,
-                # Wie im Event-Pfad: bestehende (auch deaktivierte)
-                # SELECT-Werte bleiben fuer die Validierung waehlbar.
-                initial_data=decrypt_dynamic_text_data(old_data),
-                existing_file_slugs=file_marker_slugs(old_data),
-            )
-            if not data_form.is_valid():
-                context = self._render_context(
-                    case,
-                    form,
-                    data_form,
-                    data_json=old_data,
-                    original_document_type_id=old_doc_type_id,
-                    type_locked=type_locked,
-                    client_id=request.POST.get("client", ""),
-                    client_pseudonym="",
-                    expected_updated_at=request.POST.get("expected_updated_at", ""),
-                )
-                context.update(file_reselection_context(data_form))
-                return render(request, "core/cases/form.html", context)
-            file_fields, text_data = split_file_and_text_data(data_form.cleaned_data)
+        update_case(case, user, **fields)
+        return case
 
-        # Refs #1956: Staging-Buchfuehrung fuer den ``finally``-Cleanup unten.
-        committed = False
-        staged_all: list = []
-        try:
-            if not type_locked:
-                # P5/P4b-Review (fail-closed-Vertrag): ``update_case`` weist
-                # ``document_type=None`` bei befuelltem ``data_json``-Altbestand ab.
-                # Typ und Daten gehen deshalb IMMER als Paar raus — beim Entfernen
-                # des Typs also ``document_type=None`` + ``data_json={}``.
-                merged = (
-                    merge_dynamic_data(
-                        doc_type,
-                        text_data,
-                        old_data=old_data,
-                        restricted_slugs=restricted,
-                    )
-                    if doc_type is not None
-                    else {}
-                )
-                # M24/AP4 (Refs #1738): FILE-Marker des aktuellen Typs re-injizieren
-                # — sonst wirft der erste reine Text-Edit alle Bestandsanhaenge aus
-                # dem ``data_json``.
-                #
-                # Beim TYPWECHSEL bleibt sie aus (Integrations-Review Refs #1738):
-                # teilen alter und neuer Typ dieselbe FILE-Feldvorlage, kaeme der
-                # Marker des alten Typs zurueck, waehrend
-                # ``discard_type_switch_file_chains`` im selben atomic alle Ketten
-                # soft-loescht — das ``data_json`` zeigte dauerhaft auf
-                # ``deleted_at``-Zeilen (ADR-039 §7).
-                if not type_switched:
-                    preserve_file_markers(case, merged, old_data, _file_field_slugs(doc_type))
-                fields["data_json"] = merged
+    def unavailable_redirect(self, case):
+        if not cases_with_live_client().filter(pk=case.pk).exists():
+            return redirect("core:case_list")
+        return None
 
-            # Refs #1956: Scan + Fernet-Verschluesselung VOR die Transaktion.
-            # ``update_case`` schreibt ueber ``audit_event`` eine AuditLog-Zeile,
-            # deren INSERT den per-Facility ``pg_advisory_xact_lock`` der
-            # Hashkette bis zum Commit haelt. Lag der (bis ``CLAMAV_TIMEOUT`` je
-            # Datei dauernde) Scan mit im selben ``atomic``, serialisierte er
-            # jede andere audit-schreibende Aktion derselben Einrichtung.
-            # ``fields.get("data_json")`` gibt die kuenftige Markerlage vor —
-            # beim Typwechsel ist sie leer, dort wird also (wie in
-            # ``apply_attachment_changes``) kein REPLACE gestagt.
-            staged_by_key: dict = {}
-            if doc_type is not None:
-                staged_by_key, staged_all = stage_attachment_uploads(
-                    case,
-                    request.user,
-                    request.FILES,
-                    file_fields,
-                    doc_type,
-                    data_json=fields.get("data_json"),
-                )
+    def current_redirect(self, request, current):
+        if current.anonymized_at is not None:
+            return redirect("core:case_list")
+        return super().current_redirect(request, current)
 
-            expected_updated_at = request.POST.get("expected_updated_at") or None
-            # Refs #2359: Fingerabdruck der Formularfelder zum Renderzeitpunkt
-            # (``CaseForm.form_state_token``, versteckt im Formular).
-            expected_form_state = request.POST.get("expected_form_state") or None
-            # Refs #2178: Der Rand fuer die Kontingent-Rechenschaft liegt UM die
-            # Transaktion. Reisst das Speicherkontingent erst im Commit, rollt der
-            # ValidationError den ganzen Vorgang zurueck — die
-            # ATTACHMENT_QUOTA_EXCEEDED-Zeile entsteht deshalb erst hier, nach dem
-            # Rollback, statt mit ihm zu verschwinden.
-            with quota_backstop_audit_boundary():
-                with transaction.atomic():
-                    # Refs #2260: einrichtungsweite Sperr-Reihenfolge — die
-                    # Bestandszeilen dieses Batches werden VOR dem ersten
-                    # Audit-Write gesperrt. ``update_case`` nimmt mit seiner
-                    # AuditLog-Zeile den Ketten-Advisory-Lock der Einrichtung,
-                    # der bis zum Commit haelt; die Zeilensperren des
-                    # ``apply_attachment_changes`` darunter fielen sonst
-                    # dahinter und bildeten mit den Pfaden, die zuerst die
-                    # Zeile und danach den Ketten-Lock nehmen, einen Zyklus.
-                    lock_attachment_batch_before_audit(
-                        case,
-                        request.user,
-                        request.POST,
-                        staged_by_key,
-                        doc_type,
-                        data_json=fields.get("data_json"),
-                        # Beim Typwechsel verwirft der naechste Schritt die
-                        # komplette alte Anhangsmenge und nimmt mit seiner
-                        # Bulk-Audit-Zeile den Ketten-Lock. Die Sperrmenge
-                        # dieses Vorgangs ist deshalb groesser als sein Batch:
-                        # sie umfasst die Bestandsketten, die im kuenftigen Typ
-                        # gar nicht mehr vorkommen.
-                        discards_existing_chains=type_switched,
-                    )
-                    if type_switched:
-                        discard_type_switch_file_chains(case, request.user)
-                    update_case(
-                        case,
-                        request.user,
-                        expected_updated_at=expected_updated_at,
-                        expected_form_state=expected_form_state,
-                        **fields,
-                    )
-                    if doc_type is not None:
-                        apply_attachment_changes(
-                            case,
-                            request.user,
-                            request.POST,
-                            request.FILES,
-                            file_fields,
-                            doc_type,
-                            staged_by_key=staged_by_key,
-                        )
-                committed = True
-        except ValidationError as e:
-            # #1938: Fehler an einem fuer diese Rolle unsichtbaren Feld duerfen
-            # weder Slug noch Grenze nennen — derselbe Vertrag wie im
-            # Ereignis-Pfad (#1936).
-            # Refs #2378: Hat der Zustandsvertrag abgelehnt, weil die Akte
-            # inzwischen im Papierkorb liegt, getilgt ist oder ihre Person
-            # widerrufen wurde, antwortet die Bearbeiten-Seite mit 404 — die
-            # Meldung ginge dort verloren. Dann zur Fallliste.
-            if not cases_with_live_client().filter(pk=case.pk).exists():
-                safe_messages = add_dynamic_service_errors(data_form, e, restricted)
-                messages.error(request, "; ".join(safe_messages))
-                return redirect("core:case_list")
-            if request.headers.get("HX-Request"):
-                safe_messages = add_dynamic_service_errors(data_form, e, restricted)
-                messages.error(request, "; ".join(safe_messages))
-                return redirect("core:case_update", pk=case.pk)
-            current = get_scoped_object(cases_with_live_client().select_related("document_type"), request, pk=pk)
-            if current.anonymized_at is not None:
-                return redirect("core:case_list")
-            if current.client.processing_restricted:
-                messages.error(request, PROCESSING_RESTRICTED_MESSAGE)
-                return redirect("core:case_detail", pk=pk)
-            current_form = CaseForm(
-                instance=current,
-                facility=facility,
-                user=request.user,
-                pinned_client=current.client,
-            )
-            current_locked = _lock_invisible_document_type(request, current, current_form)
-            if current_locked:
-                form.fields.pop("document_type", None)
-                if data_form is not None:
-                    data_form.fields.clear()
-            restricted = [*restricted, *refresh_edit_visibility(request.user, data_form)]
-            comparison = {}
-            if is_version_conflict(e):
-                current_data_form, current_restricted = _case_data_form(
-                    request,
-                    None if current_locked else current.document_type,
-                    initial_data=decrypt_dynamic_text_data(current.data_json),
-                    existing_file_slugs=file_marker_slugs(current.data_json),
-                )
-                current_data_form._edit_file_state = current.data_json
-                current_data_form._edit_attachments = build_attachment_context(current)
-                if data_form is not None:
-                    data_form._edit_file_state = old_data
-                comparison = {
-                    "current_forms": [(form, current_form), (data_form, current_data_form)],
-                    "current_version": current.updated_at.isoformat(),
-                    "current_form_state": current_form.form_state_token,
-                }
-                form.form_state_token = current_form.form_state_token
-            context = self._render_context(
-                current,
-                form,
-                data_form,
-                data_json=current.data_json,
-                original_document_type_id=current.document_type_id,
-                type_locked=current_locked,
-                client_id=str(current.client_id),
-                client_pseudonym=current.client.pseudonym,
-                expected_updated_at=request.POST.get("expected_updated_at", ""),
-            )
-            # The HTML page carries errors inline; keep flashes for redirects only.
-            context.update(edit_error_context(e, data_form, restricted, **comparison))
-            return render(request, "core/cases/form.html", context)
-        finally:
-            # Refs #1345/#1956: Committet die Transaktion nicht (Rollback,
-            # Policy-Reject, unerwartete Exception), sind die vorab
-            # verschluesselten ``.enc`` Waisen — restlos entfernen (#662).
-            if not committed:
-                for staged in staged_all:
-                    staged.output_path.unlink(missing_ok=True)
-        messages.success(request, _("Fall wurde aktualisiert."))
-        return redirect("core:case_detail", pk=case.pk)
+    def processing_restricted(self, case):
+        return case.client.processing_restricted
+
+    def version_context(self, form, current_form):
+        form.form_state_token = current_form.form_state_token
+        return {"current_form_state": current_form.form_state_token}
 
 
 @method_decorator(
