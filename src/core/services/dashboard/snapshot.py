@@ -3,7 +3,6 @@
 import calendar
 import json
 import logging
-from collections import defaultdict
 from datetime import date
 
 from django.core.serializers.json import DjangoJSONEncoder
@@ -153,9 +152,7 @@ def _recompute_locked_row(facility, row, deleted):
     stats.pop("top_clients", None)
 
     if deleted:
-        stats = _merge_stats(
-            [stats, deleted[_DELETED_STATISTICS_KEY]], reference_types=row.data.get("by_document_type", [])
-        )
+        stats = _merge_stats([stats, deleted[_DELETED_STATISTICS_KEY]])
         for slug, summary in payloads.items():
             if slug in deleted:
                 payloads[slug] = _merge_backend_summaries(slug, [summary, deleted[slug]])
@@ -405,7 +402,7 @@ def _accumulate_age_cluster(age_cluster_map, age_persons, entry):
         age_cluster_map[cluster] = {**entry}
 
 
-def _merge_stats(stats_list, *, reference_types=()):
+def _merge_stats(stats_list):
     """Merge multiple statistics dicts into one.
 
     Merge logic per field:
@@ -425,11 +422,6 @@ def _merge_stats(stats_list, *, reference_types=()):
     merged = _empty_stats()
 
     # Accumulators for list-based fields
-    known_type_ids = defaultdict(set)
-    for entries in (reference_types, *(stats.get("by_document_type", []) for stats in stats_list)):
-        for entry in entries:
-            if type_id := entry.get("document_type_id"):
-                known_type_ids[entry.get("name")].add(type_id)
     doc_type_map = {}
     age_cluster_map = {}  # cluster → {label, count}
     age_persons = {}  # cluster → int | None (Maximum, None = unbekannt)
@@ -447,9 +439,7 @@ def _merge_stats(stats_list, *, reference_types=()):
         for entry in stats.get("by_document_type", []):
             name = entry.get("name")
             type_id = entry.get("document_type_id")
-            candidates = known_type_ids.get(name, ())
-            if not type_id and len(candidates) == 1:
-                type_id = next(iter(candidates))
+            # A current matching name cannot establish the identity of an old row.
             key = ("id", type_id) if type_id else ("name", name)
             existing = doc_type_map.get(key)
             if existing is None:
@@ -457,10 +447,8 @@ def _merge_stats(stats_list, *, reference_types=()):
                 doc_type_map[key] = existing
             else:
                 existing["count"] += entry["count"]
-            if type_id:
-                existing["document_type_id"] = type_id
-                if entry.get("document_type_id") and "system_type" in entry:
-                    existing.setdefault("system_type", entry["system_type"])
+            if type_id and "system_type" in entry:
+                existing.setdefault("system_type", entry["system_type"])
 
         # by_age_cluster – merge by cluster
         for entry in stats.get("by_age_cluster", []):

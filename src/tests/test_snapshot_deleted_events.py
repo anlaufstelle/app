@@ -496,3 +496,27 @@ def test_retention_recomputes_month_once_for_multiple_events(facility, staff_use
     assert row.backend_data["sample-report-1"]["total"] == 3
     assert _soft_delete_events(events, facility, "anonymous", 1) == (0, [])
     recompute.assert_called_once()
+
+
+@pytest.mark.django_db
+def test_rebuild_does_not_assign_idless_carry_to_a_reused_type_name(facility, staff_user, doc_type_contact):
+    occurred = _past_month_noon()
+    _delete_and_carry(facility, _event(facility, doc_type_contact, staff_user, occurred))
+    snapshot = StatisticsSnapshot.objects.get(facility=facility)
+    old_counts = snapshot.backend_data["_deleted"]["_statistics"]["by_document_type"]
+    old_counts[0].pop("document_type_id")
+    snapshot.save(update_fields=["backend_data"])
+
+    original_name = doc_type_contact.name
+    doc_type_contact.name = "Umbenannter Typ"
+    doc_type_contact.save(update_fields=["name"])
+    from core.models import DocumentType
+
+    replacement = DocumentType.objects.create(facility=facility, name=original_name)
+    _delete_and_carry(facility, _event(facility, replacement, staff_user, occurred))
+
+    snapshot.refresh_from_db()
+    assert {row["document_type_id"]: row["count"] for row in snapshot.data["by_document_type"]} == {
+        "": 1,
+        str(replacement.pk): 1,
+    }

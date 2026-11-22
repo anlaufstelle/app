@@ -313,15 +313,17 @@ class TestAltSnapshotCategoryTolerance:
         assert all("category" not in row for row in merged["by_document_type"])
 
 
-@pytest.mark.parametrize("known_ids", [("original",), ("original", "replacement")])
-def test_legacy_type_row_uses_only_unambiguous_name_evidence(known_ids):
+@pytest.mark.parametrize("known_ids", [(), ("current",), ("original", "current")])
+def test_legacy_type_rows_keep_their_counts_without_inventing_identity(known_ids):
     legacy = {"by_document_type": [{"name": "Kontakt", "count": 7}]}
+    earlier = {"by_document_type": [{"name": "Kontakt", "count": 1}]}
     identified = {
         "by_document_type": [{"name": "Kontakt", "count": 3, "document_type_id": type_id} for type_id in known_ids]
     }
 
-    merged = _merge_stats([legacy, identified])["by_document_type"]
+    merged = _merge_stats([legacy, earlier, identified])["by_document_type"]
 
-    assert {row.get("document_type_id"): row["count"] for row in merged} == (
-        {"original": 10} if len(known_ids) == 1 else {None: 7, "original": 3, "replacement": 3}
-    )
+    assert {row.get("document_type_id"): row["count"] for row in merged} == {
+        None: 8,
+        **dict.fromkeys(known_ids, 3),
+    }
