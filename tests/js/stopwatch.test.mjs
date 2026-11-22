@@ -29,7 +29,9 @@ const shown = () => [...document.querySelectorAll("[data-stopwatch] button:not([
 const time = () => document.querySelector("[data-stopwatch-time]").textContent;
 const status = () => document.querySelector("[data-stopwatch-status]").textContent;
 
-function field({ value = "15", attrs = "", slug = "dauer", type = "number" } = {}) {
+function field({ value = "15", attrs = "", slug = "dauer", type = "number", language = "de" } = {}) {
+    const stopped = language === "de" ? "Stoppuhr gestoppt, {minutes} Minuten eingetragen." : "Stopwatch stopped, {minutes} minutes entered.";
+    const stoppedSingular = language === "de" ? "Stoppuhr gestoppt, {minutes} Minute eingetragen." : "Stopwatch stopped, {minutes} minute entered.";
     document.body.innerHTML = `<form><label for="f">Dauer</label>
         <input id="f" type="${type}" name="${slug}" value="${value}" ${attrs} x-stopwatch
             ${slug ? `data-stopwatch-slug="${slug}"` : ""}
@@ -37,7 +39,7 @@ function field({ value = "15", attrs = "", slug = "dauer", type = "number" } = {
             data-stopwatch-resume="Fortsetzen" data-stopwatch-stop="Stopp" data-stopwatch-reset="Zurücksetzen"
             data-stopwatch-running="läuft seit {time}" data-stopwatch-paused="pausiert"
             data-stopwatch-msg-started="Stoppuhr läuft." data-stopwatch-msg-paused="Stoppuhr pausiert."
-            data-stopwatch-msg-stopped="Stoppuhr gestoppt, {minutes} Minuten eingetragen."
+            data-stopwatch-msg-stopped="${stopped}" data-stopwatch-msg-stopped-singular="${stoppedSingular}"
             data-stopwatch-msg-reset="Stoppuhr zurückgesetzt."></form>`;
     const input = document.getElementById("f");
     const widget = sw.enhance(input);
@@ -199,6 +201,27 @@ describe("control row", () => {
         expect(shown()).toEqual(["Start"]);
         expect(input.readOnly).toBe(false);
         expect(input.disabled).toBe(false);
+    });
+
+    it.each([
+        ["de", 5000, "1", "Stoppuhr gestoppt, 1 Minute eingetragen."],
+        ["de", 3 * MIN, "3", "Stoppuhr gestoppt, 3 Minuten eingetragen."],
+        ["en", 5000, "1", "Stopwatch stopped, 1 minute entered."],
+        ["en", 3 * MIN, "3", "Stopwatch stopped, 3 minutes entered."],
+    ])("shows and announces the localized stop result in %s for %i ms", (language, elapsed, minutes, message) => {
+        const { input } = field({ language });
+        button("start").click();
+        vi.advanceTimersByTime(elapsed);
+        button("stop").click();
+
+        expect(input.value).toBe(minutes);
+        expect(status()).toBe(message);
+        const visible = document.querySelector("[data-stopwatch-since]");
+        expect(visible.textContent).toBe(message);
+        expect(visible.getAttribute("aria-hidden")).toBe("true");
+        button("start").click();
+        expect(visible.textContent).not.toBe(message);
+        expect(visible.getAttribute("aria-hidden")).toBe("false");
     });
 
     it("discards the measurement on Reset and leaves the value alone", () => {

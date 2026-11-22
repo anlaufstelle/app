@@ -6,10 +6,11 @@ import pytest
 from django.core.exceptions import ValidationError
 from django.template import Context, Template
 from django.urls import reverse
+from django.utils import translation
 
 from core.forms.config import FieldTemplateForm
 from core.forms.dynamic import DynamicDataForm
-from core.forms.events import DynamicEventDataForm
+from core.forms.events import DynamicEventDataForm, stopwatch_attributes
 from core.forms.tally import TallyDataForm
 from core.models import DocumentType, DocumentTypeField, FieldTemplate
 from core.packages.catalog import list_packages, parse_catalog_package
@@ -17,6 +18,21 @@ from core.packages.loader import PackageLoadError, load_package
 from core.packages.schema import KEY_MISSING, PackageValidationError, parse_package
 from core.services.events.tally import evaluate_tally_eligibility
 from core.services.system.offline import _serialize_field_template
+
+
+@pytest.mark.parametrize(
+    ("language", "singular", "plural"),
+    [
+        ("de", "Stoppuhr gestoppt, 1 Minute eingetragen.", "Stoppuhr gestoppt, 3 Minuten eingetragen."),
+        ("en", "Stopwatch stopped, 1 minute entered.", "Stopwatch stopped, 3 minutes entered."),
+    ],
+)
+def test_translated_stopwatch_messages(language, singular, plural):
+    with translation.override(language):
+        attrs = stopwatch_attributes("dauer")
+
+    assert attrs["data-stopwatch-msg-stopped-singular"].format(minutes=1) == singular
+    assert attrs["data-stopwatch-msg-stopped"].format(minutes=3) == plural
 
 
 def _duration_type(facility, *, stopwatch=True, name="Beratung", **template_kwargs):

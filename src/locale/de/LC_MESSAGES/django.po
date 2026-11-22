@@ -17640,3 +17640,8 @@ msgstr "Aggregate mit weniger als %(threshold)s Datensätzen werden unterdrückt
 #: src/core/services/import_engine.py:1245
 msgid "Der Probelauf wurde wiederholt. Bitte prüfen Sie die aktuelle Vorschau."
 msgstr "Der Probelauf wurde wiederholt. Bitte prüfen Sie die aktuelle Vorschau."
+
+#: src/core/forms/events.py:326
+#, python-brace-format
+msgid "Stoppuhr gestoppt, {minutes} Minute eingetragen."
+msgstr "Stoppuhr gestoppt, {minutes} Minute eingetragen."

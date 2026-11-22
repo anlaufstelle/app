@@ -17554,3 +17554,8 @@ msgstr "Aggregates with fewer than %(threshold)s records are suppressed (k-anony
 #: src/core/services/import_engine.py:1245
 msgid "Der Probelauf wurde wiederholt. Bitte prüfen Sie die aktuelle Vorschau."
 msgstr "The trial run was repeated. Please review the current preview."
+
+#: src/core/forms/events.py:326
+#, python-brace-format
+msgid "Stoppuhr gestoppt, {minutes} Minute eingetragen."
+msgstr "Stopwatch stopped, {minutes} minute entered."

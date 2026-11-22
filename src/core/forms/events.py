@@ -323,6 +323,7 @@ def stopwatch_attributes(slug=None):
         "data-stopwatch-paused": gettext("pausiert"),
         "data-stopwatch-msg-started": gettext("Stoppuhr läuft."),
         "data-stopwatch-msg-paused": gettext("Stoppuhr pausiert."),
+        "data-stopwatch-msg-stopped-singular": gettext("Stoppuhr gestoppt, {minutes} Minute eingetragen."),
         "data-stopwatch-msg-stopped": gettext("Stoppuhr gestoppt, {minutes} Minuten eingetragen."),
         "data-stopwatch-msg-reset": gettext("Stoppuhr zurückgesetzt."),
     }

@@ -149,6 +149,7 @@
         statusEl.dataset.stopwatchStatus = "";
         statusEl.setAttribute("role", "status");
 
+        var stoppedMessage = "";
         var buttons = {};
         row.append(timeEl, sinceEl);
         ACTIONS.forEach(function (action) {
@@ -175,7 +176,8 @@
             var state = load(slug);
             var running = Boolean(state) && state.pausedAt === null;
             set(timeEl, format(state ? elapsed(state, Date.now()) : 0));
-            var since = "";
+            if (state) stoppedMessage = "";
+            var since = stoppedMessage;
             if (running) {
                 var clock = new Date(state.start).toLocaleTimeString(document.documentElement.lang || undefined, {
                     hour: "2-digit",
@@ -186,6 +188,9 @@
                 since = text("paused");
             }
             set(sinceEl, since);
+            // The separate status region already announces the stopped text.
+            var hidden = String(Boolean(stoppedMessage));
+            if (sinceEl.getAttribute("aria-hidden") !== hidden) sinceEl.setAttribute("aria-hidden", hidden);
             buttons.start.hidden = Boolean(state);
             buttons.pause.hidden = !running;
             buttons.resume.hidden = !state || running;
@@ -213,11 +218,14 @@
                 var result = minutes(elapsed(state, now));
                 store(slug, null);
                 write(input, result);
-                message = text("msgStopped").replace("{minutes}", result);
+                var singular = result === 1 && text("msgStoppedSingular");
+                message = (singular || text("msgStopped")).replace("{minutes}", result);
+                stoppedMessage = message;
                 // The value is a proposal: put the person where they can correct it.
                 focus = input;
             } else if (action === "reset") {
                 store(slug, null);
+                stoppedMessage = "";
                 message = text("msgReset");
                 focus = buttons.start;
             }

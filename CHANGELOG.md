@@ -109,6 +109,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **Zuweisung von Folgeaufgaben** (#3062) — Folgeaufgaben übernehmen nur aktive Konten, die weiterhin zuweisbar sind.
 - **Späte Termine bei Folgeaufgaben** (#3063) — Folgeaufgaben mit späten Fälligkeits- oder Erinnerungsterminen lassen sich auch nach Ablauf der regulären Datumsgrenze bearbeiten.
 - **Laufende Stoppuhr beim Speichern** (#3064) — Eine laufende oder pausierte Stoppuhr füllt das Dauerfeld vor der Formularprüfung.
+- **Stoppuhr-Rückmeldung bei einer Minute** (#3084) — Die sichtbare und vorgelesene Meldung verwendet im Deutschen und Englischen bei einer Minute den Singular.
 
 ### Performance
 
