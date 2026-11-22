@@ -505,3 +505,21 @@ def test_archived_article_can_be_read_by_editors_before_reactivating_its_previou
     assert client.post(reactivate, expected_archive_time).status_code == 303
     article.refresh_from_db()
     assert article.archived_at is not None
+
+
+@pytest.mark.parametrize(
+    ("language", "message"),
+    [
+        ("de", "Hier erscheinen die veröffentlichten Artikel Ihrer Einrichtung."),
+        ("en", "Published articles for your facility appear here."),
+    ],
+)
+def test_empty_public_knowledge_use_facility_in_the_active_language(client, assistant_user, language, message):
+    assistant_user.preferred_language = language
+    assistant_user.save(update_fields=["preferred_language"])
+    client.force_login(assistant_user)
+
+    response = client.get(reverse("core:knowledge_index"))
+
+    assert response.status_code == 200
+    assert message in response.content.decode()
