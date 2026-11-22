@@ -305,6 +305,20 @@ BACKUP_FILE="${WORK_DIR}/anlaufstelle_${TIMESTAMP}.sql.gz.enc"
 MEDIA_FILE="${WORK_DIR}/anlaufstelle_${TIMESTAMP}_media.tar.gz.enc"
 MANIFEST_FILE="${WORK_DIR}/anlaufstelle_${TIMESTAMP}.manifest"
 
+# The anchor is mandatory with the Compose default, including an unset or empty
+# host variable. Export it from cron before publishing any backup set (Refs #2527).
+DJANGO_AUDIT_HWM_PATH="${DJANGO_AUDIT_HWM_PATH:-/data/audit_hwm.json}"
+HWM_FILE="${WORK_DIR}/audit_hwm-${TIMESTAMP}.json"
+if ! docker compose -f "$COMPOSE_FILE" exec -T cron cat "$DJANGO_AUDIT_HWM_PATH" > "$HWM_FILE"; then
+    echo "ERROR: Audit anchor at ${DJANGO_AUDIT_HWM_PATH} is missing or unreadable; backup aborted." >&2
+    exit 1
+fi
+if [[ ! -s "$HWM_FILE" ]]; then
+    echo "ERROR: Audit anchor at ${DJANGO_AUDIT_HWM_PATH} is empty; backup aborted." >&2
+    exit 1
+fi
+echo "Audit anchor backed up: ${HWM_FILE}"
+
 # Absoluter Referenzstand fuer den Restore-Drill. Der Drill vergleicht den
 # Restore spaeter gegen diese Werte, nicht gegen eine moeglicherweise bereits
 # aus demselben Backup aufgebaute Live-Datenbank. Signiert wird das Manifest
@@ -323,12 +337,17 @@ if ! IFS= read -r snapshot <&"${SNAPSHOT_DB[0]}" || [[ ! "$snapshot" =~ ^[0-9A-F
     echo "ERROR: PostgreSQL could not export the backup snapshot." >&2
     exit 1
 fi
+snapshot_query() {
+    docker compose -f "$COMPOSE_FILE" exec -T -e PGPASSWORD db \
+        psql -XqAt -v ON_ERROR_STOP=1 -U "$DUMP_USER" -d "$POSTGRES_DB" \
+        -c "BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY; SET TRANSACTION SNAPSHOT '$snapshot'; $1"
+}
+snapshot_query "SELECT DISTINCT COALESCE(facility_id::text, 'system') FROM core_auditlog WHERE entry_hash <> '';" \
+    | python3 "${SCRIPT_DIR}/lib/check_anchor_coverage.py" "$HWM_FILE"
 MANIFEST_TABLES=(core_facility core_client core_event core_workitem core_auditlog core_attachment)
 : > "$MANIFEST_FILE"
 for tbl in "${MANIFEST_TABLES[@]}"; do
-    MANIFEST_COUNT=$(docker compose -f "$COMPOSE_FILE" exec -T -e PGPASSWORD db \
-        psql -Xq -v ON_ERROR_STOP=1 -U "$DUMP_USER" -d "$POSTGRES_DB" -t -A \
-        -c "BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY; SET TRANSACTION SNAPSHOT '$snapshot'; SELECT COUNT(*) FROM ${tbl};" | tr -d '[:space:]')
+    MANIFEST_COUNT=$(snapshot_query "SELECT COUNT(*) FROM ${tbl};" | tr -d '[:space:]')
     if [[ ! "$MANIFEST_COUNT" =~ ^[0-9]+$ ]]; then
         echo "ERROR: Zeilenzahl-Manifest ist unvollstaendig (${tbl})."
         exit 1
@@ -382,20 +401,6 @@ fi
 backup_write_hmac "$MEDIA_FILE"
 
 echo "Medien-Backup erstellt: $(du -h "$MEDIA_FILE" | cut -f1)"
-
-# The anchor is mandatory with the Compose default, including an unset or empty
-# host variable. Export it from cron before publishing any backup set (Refs #2527).
-DJANGO_AUDIT_HWM_PATH="${DJANGO_AUDIT_HWM_PATH:-/data/audit_hwm.json}"
-HWM_FILE="${WORK_DIR}/audit_hwm-${TIMESTAMP}.json"
-if ! docker compose -f "$COMPOSE_FILE" exec -T cron cat "$DJANGO_AUDIT_HWM_PATH" > "$HWM_FILE"; then
-    echo "ERROR: Audit anchor at ${DJANGO_AUDIT_HWM_PATH} is missing or unreadable; backup aborted." >&2
-    exit 1
-fi
-if [[ ! -s "$HWM_FILE" ]]; then
-    echo "ERROR: Audit anchor at ${DJANGO_AUDIT_HWM_PATH} is empty; backup aborted." >&2
-    exit 1
-fi
-echo "Audit anchor backed up: ${HWM_FILE}"
 
 # Satzbindung: Die signierte Nutzlast nennt den ausgewaehlten Zeitstempel und
 # bindet mindestens den verschluesselten Dump, daneben auch Medien und HWM,

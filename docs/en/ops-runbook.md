@@ -1785,15 +1785,14 @@ card checks that the anchor copy next to the backup manifest exists and has
 a size greater than zero; it reads neither the live `AUDIT_HWM_PATH` nor the signature. The
 read-only mount alone does not prove an unchanged history.
 
-Create the first anchor immediately after setup and **before the first backup**;
-do not wait for the next sidecar schedule:
+Before the first backup, run the audit check twice. The first successful check creates the first system audit entry. The second anchors it.
 
 ```bash
 docker compose -f docker-compose.prod.yml run --rm -T maintenance verify_audit_chain
+docker compose -f docker-compose.prod.yml run --rm -T maintenance verify_audit_chain
 ```
 
-Only a completely green run writes the anchor. On `FAIL`, investigate the
-audit chain first and do not treat a backup as fully anchored.
+If a nonempty chain has no tail in the copied anchor, backup stops before publication. Run the check again, resolve any integrity error and retry the backup.
 
 A green `verify_audit_chain` run writes the count and last hash for each chain there. The file is HMAC-signed with `DJANGO_AUDIT_HASH_KEY` and contains counts, hash anchors and, where present, entered reasons for retired chains. `scripts/ops/backup.sh` exports it through `docker compose -f docker-compose.prod.yml exec -T cron cat …` as `backups/daily/audit_hwm-<timestamp>.json`, rotates it with the database/media backups, and includes it in all three off-site paths (rclone, S3, SCP). If the file is missing, empty or unreadable through `cron`, the script exits with code 1 before publishing the set. Without a host variable it also uses the Compose default.
 
@@ -3430,4 +3429,4 @@ Check lock-file drift     make deps-check
 <!-- translation-source: docs/ops-runbook.md -->
 <!-- translation-version: v0.99.11 -->
 <!-- translation-date: 2026-11-17 -->
-<!-- source-hash: 7c263a213d08b0641b9fa6d98e3b6945b2393310 -->
+<!-- source-hash: 1a7693fa59623d4af882e6b647f7b2e237c7da89 -->

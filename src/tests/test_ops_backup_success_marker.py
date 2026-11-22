@@ -94,6 +94,7 @@ def _run_backup(tmp_path: Path, root: Path, bindir: Path, **overrides) -> subpro
             "PATH": f"{bindir}:{env['PATH']}",
             "ACTION_LOG": str(tmp_path / "actions.log"),
             "MEDIA_SOURCE": str(tmp_path / "media-source"),
+            "TEST_HWM_JSON": '{"version":1,"chains":{},"sig":"signed"}',
         }
     )
     env.pop("DJANGO_AUDIT_HWM_PATH", None)

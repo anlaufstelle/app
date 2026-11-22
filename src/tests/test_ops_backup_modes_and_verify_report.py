@@ -53,7 +53,7 @@ elif [[ "$*" == *" exec -T cron cat "* ]]; then
         # Simulates a file system that ignores the umask (for example a default ACL).
         chmod "$TEST_ANCHOR_MODE" /dev/stdout
     fi
-    printf '{"version": 1}\\n'
+    printf '{"version": 1,"chains":{}}\\n'
 fi
 exit 0
 """

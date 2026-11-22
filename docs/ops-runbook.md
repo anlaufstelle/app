@@ -1802,15 +1802,14 @@ Karte „Letztes Backup“ prüft die Ankerkopie neben dem Backupmanifest auf Ex
 und eine Dateigröße größer null, **nicht** den laufenden `AUDIT_HWM_PATH` und nicht die
 Signatur. Ein ro-Mount allein beweist keine unveränderte Historie.
 
-Den ersten Anker sofort nach der Einrichtung und **vor dem ersten Backup**
-erzeugen; nicht bis zum naechsten Sidecar-Termin warten:
+Vor dem ersten Backup die Audit-Prüfung zweimal ausführen. Der erste erfolgreiche Lauf erzeugt den ersten System-Auditeintrag, der zweite verankert ihn.
 
 ```bash
 docker compose -f docker-compose.prod.yml run --rm -T maintenance verify_audit_chain
+docker compose -f docker-compose.prod.yml run --rm -T maintenance verify_audit_chain
 ```
 
-Nur ein vollstaendig gruener Lauf schreibt den Anker. Bei einem `FAIL` zuerst die
-Audit-Kette klaeren und kein Backup als vollstaendig verankert behandeln.
+Fehlt einer nicht leeren Kette ihr End-Hash in der Ankerkopie, bricht das Backup vor der Veröffentlichung ab. Die Prüfung erneut ausführen, etwaige Integritätsfehler klären und das Backup wiederholen.
 
 Ein gruener `verify_audit_chain`-Lauf schreibt dort Zaehler und letzten Hash je Kette. Die Datei ist mit `DJANGO_AUDIT_HASH_KEY` HMAC-signiert und enthält Zählstände, Hash-Anker und gegebenenfalls eingegebene Begründungen für stillgelegte Ketten. `scripts/ops/backup.sh` exportiert sie per `docker compose -f docker-compose.prod.yml exec -T cron cat …` als `backups/daily/audit_hwm-<Zeitstempel>.json`, rotiert sie mit DB-/Medienbackups und nimmt sie in alle drei Off-Site-Wege (rclone, S3, SCP) auf. Fehlt die Datei, ist sie leer oder kann `cron` sie nicht lesen, bricht das Skript mit Exit-Code 1 ab, bevor es den Satz veröffentlicht. Auch ohne Hostvariable verwendet es den Compose-Default.
 

@@ -93,14 +93,20 @@ elif [[ "$*" == *" exec -T cron cat "* ]]; then
         exit 0
     fi
     printf '%s\\n' "$TEST_HWM_JSON"
+elif [[ "$*" == *"SELECT DISTINCT COALESCE(facility_id"* ]]; then
+    [[ -z "${TEST_CHAIN:-}" ]] || echo "$TEST_CHAIN"
 elif [[ "$*" == *"SELECT COUNT(*) FROM core_"* ]]; then
     printf '1\\n'
+elif [[ "$*" == *" tar -C "* ]]; then
+    tar -C "$TEST_MEDIA" -cf - media
 elif [[ "$*" == *" exec "* ]]; then
     printf 'FAKE-CONTAINER-OUTPUT\\n'
 fi
 exit 0
 """,
     )
+    (root / "media").mkdir()
+    (root / "media" / "sample").touch()
     return root, bindir
 
 
@@ -112,6 +118,7 @@ def _run_backup(
         {
             "PATH": f"{bindir}:{env['PATH']}",
             "TEST_HWM_JSON": '{"version":1,"chains":{},"sig":"signed"}',
+            "TEST_MEDIA": str(root),
         }
     )
     env.update(extra_env)
@@ -159,3 +166,41 @@ def test_backup_with_configured_anchor_produces_the_full_set(tmp_path: Path) -> 
     assert len(names) == 7, f"Erwartet wird der vollstaendige Satz, gefunden: {names}"
     assert sum(name.startswith(_ANCHOR_ARTEFACT) for name in names) == 1
     assert _CLOSING_HINT not in result.stdout + result.stderr
+
+
+@pytest.mark.django_db
+def test_first_verification_backup_and_required_anchor_retry(settings, tmp_path):
+    from django.core.management import call_command
+
+    from core.models import AuditLog
+
+    settings.AUDIT_HWM_PATH = str(tmp_path / "anchor.json")
+    root, bindir = _sandbox(tmp_path, anchor_path=ANCHOR_PATH)
+    assert not AuditLog.objects.exists()
+    call_command("verify_audit_chain")
+    first = Path(settings.AUDIT_HWM_PATH).read_text()
+    result = _run_backup(root, bindir, expected_returncode=1, TEST_HWM_JSON=first, TEST_CHAIN="system")
+    assert "verify_audit_chain" in result.stderr
+    assert _daily_files(root) == []
+
+    call_command("verify_audit_chain")
+    _run_backup(root, bindir, TEST_HWM_JSON=Path(settings.AUDIT_HWM_PATH).read_text(), TEST_CHAIN="system")
+    copied = next((root / "backups" / "daily").glob("audit_hwm-*.json"))
+    shutil.copyfile(copied, settings.AUDIT_HWM_PATH)
+    call_command("verify_audit_chain", "--require-anchor")
+
+    from tests.test_ops_restore_media_order import _base_env, _make_sandbox
+
+    drill_root, drill_bin, actions, _, _ = _make_sandbox(tmp_path / "drill")
+    env = _base_env(drill_root, drill_bin, actions)
+    env["BACKUP_HOST_DIR"] = str(root / "backups")
+    env["ENV_FILE"] = str(root / ".env")
+    result = subprocess.run(
+        ["bash", str(OPS_DIR / "restore-drill.sh"), "--prod"],
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=30,
+    )
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "mark_restore_verified --note" in actions.read_text()

@@ -67,6 +67,8 @@ if [[ "$*" == *"pg_export_snapshot()"* ]]; then
     cat >/dev/null
 elif [[ "$*" == *" exec -T cron cat /data/audit_hwm.json"* ]]; then
     printf '%s\\n' "$TEST_HWM_JSON"
+elif [[ "$*" == *"SELECT DISTINCT COALESCE(facility_id"* ]]; then
+    exit 0
 elif [[ "$*" == *"SELECT COUNT(*) FROM core_"* ]]; then
     printf '1\\n'
 elif [[ "$*" == *" exec "* ]]; then
