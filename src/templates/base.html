@@ -115,7 +115,8 @@
                     </button>
                 </div>
             {% endif %}
-            {% if session_fully_authenticated and user.is_assistant_or_above %}
+            {% if session_fully_authenticated %}
+            {% if user.is_assistant_or_above or user.is_super_admin and standard_table_search %}
             {% block header_search_region %}
             <div id="application-header-search" class="flex-[1_1_9rem] min-w-0" data-testid="header-search">
                 {% if request.resolver_match.url_name == 'search' %}
@@ -126,6 +127,7 @@
                 {% endif %}
             </div>
             {% endblock %}
+            {% endif %}
             {% endif %}
         </div>
         <div id="mobile-page-orientation" class="hidden"></div>

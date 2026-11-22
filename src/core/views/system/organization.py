@@ -40,6 +40,7 @@ class SystemOrganizationView(SystemAuditMixin, StandardTableMixin, TemplateView)
             {
                 **self.table_context(page, {"is_active": active}),
                 "organization": organization,
+                "standard_table_search": organization is not None,
                 "facilities": page,
                 "no_organization_hint": _(
                     "Es ist noch keine Organisation angelegt. Bitte über die Administration einrichten."

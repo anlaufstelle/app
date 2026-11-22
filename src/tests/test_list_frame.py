@@ -309,3 +309,22 @@ def test_contact_list_exposes_one_id_link_outside_the_disclosure(client, staff_u
     when = formats.date_format(timezone.localtime(sample_event.occurred_at), "DATETIME_FORMAT")
     assert f'aria-label="{str(sample_event.pk)[:8]} · Kontakt vom {when}"' in html
     assert html.index(f'href="{detail}"') < html.index(f'id="event-detail-{sample_event.pk}"')
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    "route",
+    ["system_audit_list", "system_legal_hold_list", "system_lockout_list", "system_organization", "system_retention"],
+)
+@pytest.mark.parametrize(("lang", "label"), [("de", "Liste durchsuchen"), ("en", "Search list")])
+def test_system_header_search_is_list_only(client, super_admin_user, facility, route, lang, label):
+    html = page(client, super_admin_user, route, {"q": "chosen", "lang": lang})
+    form = re.search(r'<form[^>]*role="search"[^>]*>.*?</form>', html, re.S)
+    assert form and f'action="{reverse("core:" + route)}"' in form[0]
+    field = re.search(r'<input type="text" name="q"[^>]*>', form[0], re.S)[0]
+    assert 'value="chosen"' in field and 'aria-controls="standard-table"' in field
+    assert f'placeholder="{label}"' in field and f'aria-label="{label}"' in field
+    assert "hx-get=" not in field and 'role="combobox"' not in field
+    assert '@click="clearListSearch"' in form[0]
+    assert 'data-testid="global-search-open"' not in html and 'data-testid="global-search-dropdown"' not in html
+    assert "data-list-search-query" in html

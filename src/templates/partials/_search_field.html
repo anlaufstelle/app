@@ -43,6 +43,7 @@ das Online-Layout bindet ausschließlich header oder page ein.
     {% else %}
     {% include "partials/_search_field_control.html" with input_class="w-full pl-8 pr-8 py-3 rounded-md border border-subtle bg-canvas text-[13px] text-ink" %}
     {% endif %}
+    {% if not list_only %}
     {# Status and limit stand outside the option list, in their own live regions (#2946). #}
     <p role="status" aria-live="polite" class="sr-only" x-text="status" data-testid="global-search-status"></p>
     <div x-show="hasResults" x-cloak class="absolute left-0 right-0 mt-1 bg-surface shadow-lg rounded-md border border-subtle z-50 max-h-[60vh] overflow-y-auto" data-testid="global-search-dropdown">
@@ -50,6 +51,7 @@ das Online-Layout bindet ausschließlich header oder page ein.
         <div id="global-search-results" role="listbox" aria-label="{% trans 'Suchergebnisse' %}"
              data-testid="global-search-results"></div>
     </div>
+    {% endif %}
 </div>
 {% endwith %}
 {% endif %}
