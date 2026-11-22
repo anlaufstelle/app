@@ -79,31 +79,49 @@ def test_list_fields_reflow_and_keep_boundaries_and_keyboard_focus(browser, base
                 expect(page.locator('#inbox-content [id^="workitem-"]').first).to_be_visible()
             _open_filters(page, key, scale == 2)
             fields = _fields(page)
-            metrics = page.evaluate(r"""() => ({
-                scroll: document.documentElement.scrollWidth, viewport: document.documentElement.clientWidth,
-                dpr: window.devicePixelRatio,
-                clippedLabels: Array.from(document.querySelectorAll(
-                    '#mobile-page-orientation h1, #main-content h1, #main-content label'))
-                    .filter(el => el.checkVisibility() && el.clientWidth > 1 && (el.scrollWidth > el.clientWidth + 1 ||
-                        el.scrollHeight > el.clientHeight + 1)).map(el => el.textContent.trim()),
-                clippedTitles: Array.from(document.querySelectorAll(
-                    '#main-content [id^="workitem-"] a[href^="/workitems/"]'))
-                    .filter(el => el.checkVisibility()).filter(el => {
-                        const text = el.querySelector('span') || el;
-                        return text.scrollWidth > text.clientWidth + 1 || text.scrollHeight > text.clientHeight + 1;
-                    }).map(el => el.textContent.trim()),
-                smallTargets: Array.from(document.querySelectorAll('#main-content a[href], ' +
-                    '#main-content button:not(:disabled), #main-content summary, ' +
-                    '#main-content input[type=checkbox]'))
-                    .filter(el => el.checkVisibility()).map(el => {
-                        const label = el.type === 'checkbox' && (el.closest('label') ||
-                            (el.id && document.querySelector(`label[for="${CSS.escape(el.id)}"]`)));
-                        const r = (label || el).getBoundingClientRect();
-                        return {name: (el.getAttribute('aria-label') || (label || el).textContent).trim()
-                                .replace(/\s+/g, ' '),
-                            width: r.width, height: r.height};
-                    }).filter(r => r.width < 44 || r.height < 44),
-            })""")
+            metrics = page.evaluate(r"""() => {
+                function renderedText(el) {
+                    const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+                    const range = new Range();
+                    const words = [];
+                    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+                        const text = node.textContent.trim();
+                        const parent = node.parentElement;
+                        if (!text || parent.closest('.sr-only') ||
+                            !parent.checkVisibility({visibilityProperty: true, opacityProperty: true})) continue;
+                        range.selectNodeContents(node);
+                        if (range.getClientRects().length) words.push(text);
+                    }
+                    return words.join(' ');
+                }
+                return {
+                    scroll: document.documentElement.scrollWidth, viewport: document.documentElement.clientWidth,
+                    dpr: window.devicePixelRatio,
+                    // A checkbox-only label contributes a hitbox to smallTargets below.
+                    clippedLabels: Array.from(document.querySelectorAll(
+                        '#mobile-page-orientation h1, #main-content h1, #main-content label'))
+                        .filter(el => el.checkVisibility() && el.clientWidth > 1 &&
+                            (el.scrollWidth > el.clientWidth + 1 || el.scrollHeight > el.clientHeight + 1))
+                        .map(renderedText).filter(Boolean),
+                    clippedTitles: Array.from(document.querySelectorAll(
+                        '#main-content [id^="workitem-"] a[href^="/workitems/"]'))
+                        .filter(el => el.checkVisibility()).filter(el => {
+                            const text = el.querySelector('span') || el;
+                            return text.scrollWidth > text.clientWidth + 1 || text.scrollHeight > text.clientHeight + 1;
+                        }).map(el => el.textContent.trim()),
+                    smallTargets: Array.from(document.querySelectorAll('#main-content a[href], ' +
+                        '#main-content button:not(:disabled), #main-content summary, ' +
+                        '#main-content input[type=checkbox]'))
+                        .filter(el => el.checkVisibility()).map(el => {
+                            const label = el.type === 'checkbox' && (el.closest('label') ||
+                                (el.id && document.querySelector(`label[for="${CSS.escape(el.id)}"]`)));
+                            const r = (label || el).getBoundingClientRect();
+                            return {name: (el.getAttribute('aria-label') || (label || el).textContent).trim()
+                                    .replace(/\s+/g, ' '),
+                                width: r.width, height: r.height};
+                        }).filter(r => r.width < 44 || r.height < 44),
+                };
+            }""")
             metrics["fields"] = fields
             snapshots.append(fields)
             _evidence(page, f"{key}-{scale}x", metrics)
