@@ -72,7 +72,7 @@ def test_case_filter_and_card_follow_role(client, request, role, expected, sampl
     html = Elements(list_response(client, request.getfixturevalue(role)).content)
     assert bool(html.find("select", name="case")) is expected
     assert not html.find("table")
-    assert html.find("div", **{"aria-label": "Kontakte"})
+    assert html.find("div", **{"aria-label": "Ereignisse"})
 
 
 def test_shared_cards_show_metadata_and_detail_link(client, staff_user, sample_event):
@@ -303,7 +303,7 @@ def test_compact_filter_bar_and_safe_url_persistence(client, staff_user, sample_
         "Alle Fälle",
         "Alle Erfassenden",
         "Alle Schichten",
-        "Alle Kontakte",
+        "Alle Ereignisse",
     ]:
         assert text in response.content.decode()
     assert html.find("a", **{"data-filter-reset": None})
@@ -337,3 +337,21 @@ def test_list_results_update_the_persistent_live_region(client, staff_user, samp
     partial = Elements(client.get(url, HTTP_HX_REQUEST="true").content)
     assert full.find("p", id="event-list-status", role="status", **{"aria-live": "polite"})
     assert partial.find("p", id="event-list-status", **{"hx-swap-oob": "innerHTML"})
+
+
+@pytest.mark.parametrize(
+    ("lang", "name", "search"), [("de", "Ereignisse", "Ereignisse durchsuchen"), ("en", "Events", "Search events")]
+)
+def test_event_list_uses_its_navigation_name(client, staff_user, sample_event, lang, name, search):
+    from django.utils.translation import override
+
+    from core.models import SavedListFilter
+
+    response = list_response(client, staff_user, {"lang": lang})
+    html = response.content.decode()
+    assert f"<title>{name} – Anlaufstelle</title>" in html
+    assert f">{name}</h1>" in html
+    assert Elements(response.content).find("input", placeholder=search, **{"aria-label": search})
+    assert Elements(response.content).find("div", **{"aria-label": name})
+    with override(lang):
+        assert SavedListFilter.ListKind.EVENTS.label == name

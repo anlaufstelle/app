@@ -39,7 +39,7 @@ das Online-Layout bindet ausschließlich header oder page ein.
     {% if list_search_action %}
     {% include "partials/_search_field_control.html" with placeholder=list_search_placeholder input_class="w-full pl-8 py-3 rounded-md border border-subtle bg-canvas text-[13px] text-ink" %}
     {% elif list_search %}
-    {% include "partials/_search_field_control.html" with input_class="w-full pl-8 pr-14 min-[400px]:pr-32 md:pr-44 py-3 rounded-md border border-subtle bg-canvas text-[13px] text-ink" %}
+    {% include "partials/_search_field_control.html" with placeholder=list_search_placeholder|default:short_placeholder input_class="w-full pl-8 pr-14 min-[400px]:pr-32 md:pr-44 py-3 rounded-md border border-subtle bg-canvas text-[13px] text-ink" %}
     {% else %}
     {% include "partials/_search_field_control.html" with input_class="w-full pl-8 pr-8 py-3 rounded-md border border-subtle bg-canvas text-[13px] text-ink" %}
     {% endif %}

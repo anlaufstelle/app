@@ -62,7 +62,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **„Verlassen“ persönlich anzeigen** (#2971) — Mobil steht der Knopf links neben der Suche, bei starker Vergrößerung steht die Suche in einer eigenen Zeile darunter. Im Profil lässt er sich ausblenden, die Tastenkürzel bleiben verfügbar. Auf Geräten ohne Tastatur gibt es dann keinen Schnellausstieg mehr.
 - **Rücklink zur Ausgangsseite** (#3016) — Wer ein Objekt aus einer internen Leseseite öffnet, kann zu ihr mit ihren Filtern zurückkehren. Nach dem Speichern führt der Rücklink zum Standardziel, wenn das Bearbeitungsformular die Ausgangsseite war.
 - **Passende Einstellungen für Feldvorlagen** (#3018) — Feldtyp und Schutz bestimmen Eingaben und Vorgaben. Gesperrte Schalter erklären ihren Grund. Verschlüsselung schaltet Freitextsuche und Feldfilter aus.
-- **Ereignisse in der Navigation** (#2958) — Die Liste der dokumentierten Kontakte ist in der Seitenleiste und im mobilen Mehr-Menü als „Ereignisse“ erreichbar.
+- **Ereignisliste** (#2958) — Navigation, Überschrift, Suche und gespeicherte Ansichten verwenden durchgehend „Ereignisse“.
 - **Hilfe zum aktuellen Bereich** (#2101) — „Hilfe“ in Navigation und Fußzeile öffnet direkt das passende Thema. Für Seiten ohne eigenes Thema öffnet sich die Übersicht.
 - **Rückwege für Offline-Formulare** (#1844) — Ohne Netz führt ein Rücklink von der Personenansicht zu Personen, von der Kontakterfassung zum Zeitstrom und vom Aufgabenformular zu Aufgaben.
 - **Mobile Aufgabenfilter einklappen** (#2869) — Auf dem Handy beginnt die Aufgabenliste mit einer kompakten Filterzeile. Sie zeigt aktive Filter und lässt sich aufklappen.

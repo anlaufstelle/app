@@ -18,7 +18,7 @@
     {% if request.current_facility %}
     <nav class="flex flex-wrap items-center gap-x-3 text-sm" aria-labelledby="dashboard-pinned-views-manage">
         <span id="dashboard-pinned-views-manage" class="text-ink-soft">{% trans "Ansichten verwalten" %}</span>
-        <a class="inline-flex min-h-11 items-center text-accent hover:underline" href="{% url 'core:saved_filter_manage' list_kind='events' %}">{% trans "Kontakte" %}</a>
+        <a class="inline-flex min-h-11 items-center text-accent hover:underline" href="{% url 'core:saved_filter_manage' list_kind='events' %}">{% trans "Ereignisse" %}</a>
         <a class="inline-flex min-h-11 items-center text-accent hover:underline" href="{% url 'core:saved_filter_manage' list_kind='clients' %}">{% trans "Personen" %}</a>
         {% if user.is_staff_or_above %}<a class="inline-flex min-h-11 items-center text-accent hover:underline" href="{% url 'core:saved_filter_manage' list_kind='cases' %}">{% trans "Fälle" %}</a>{% endif %}
     </nav>

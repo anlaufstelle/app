@@ -13523,10 +13523,6 @@ msgstr "Recorded by"
 msgid "Nur meine"
 msgstr "Only mine"
 
-#: src/templates/core/events/partials/table.html:37
-msgid "Keine Kontakte gefunden."
-msgstr "No contacts found."
-
 #: src/templates/core/partials/_deletion_target_link.html:3
 msgid "Datensatz ansehen (neuer Tab)"
 msgstr "View record (new tab)"
@@ -15302,11 +15298,6 @@ msgstr[1] "%(count)s attachments"
 #, python-format
 msgid " · weitere %(count)s"
 msgstr " · %(count)s more"
-
-#: src/core/services/list_columns.py:445
-#, python-format
-msgid "Kontakt vom %(time)s"
-msgstr "Contact on %(time)s"
 
 #: src/core/services/saved_list_filters.py:51
 msgid "Nicht lesbarer Filter"
@@ -17259,10 +17250,6 @@ msgstr "No activity found."
 msgid "Keine Feldvorlage gefunden."
 msgstr "No field template found."
 
-#: src/templates/core/events/partials/status.html
-msgid "Kein Kontakt gefunden."
-msgstr "No contact found."
-
 #: src/templates/core/activities/partials/status.html
 #, python-format
 msgid "%(total)s Aktivität gefunden, Seite %(current)s von %(pages)s."
@@ -17276,13 +17263,6 @@ msgid "%(total)s Feldvorlage gefunden, Seite %(current)s von %(pages)s."
 msgid_plural "%(total)s Feldvorlagen gefunden, Seite %(current)s von %(pages)s."
 msgstr[0] "%(total)s field template found, page %(current)s of %(pages)s."
 msgstr[1] "%(total)s field templates found, page %(current)s of %(pages)s."
-
-#: src/templates/core/events/partials/status.html
-#, python-format
-msgid "%(total)s Kontakt gefunden, Seite %(current)s von %(pages)s."
-msgid_plural "%(total)s Kontakte gefunden, Seite %(current)s von %(pages)s."
-msgstr[0] "%(total)s contact found, page %(current)s of %(pages)s."
-msgstr[1] "%(total)s contacts found, page %(current)s of %(pages)s."
 
 #, python-format
 msgid "%(filter)s: %(value)s"
@@ -17567,3 +17547,38 @@ msgstr ""
 #: src/templates/core/attachments/list.html:7
 msgid "Dateityp suchen"
 msgstr "Search by file type"
+
+#: src/templates/core/events/partials/day_heading.html:4
+#, python-format
+msgid "%(count)s Ereignis"
+msgid_plural "%(count)s Ereignisse"
+msgstr[0] "%(count)s event"
+msgstr[1] "%(count)s events"
+
+#: src/templates/core/events/partials/table.html:37
+msgid "Keine Ereignisse gefunden."
+msgstr "No events found."
+
+#: src/core/services/list_columns.py:445
+#, python-format
+msgid "Ereignis vom %(time)s"
+msgstr "Event on %(time)s"
+
+#: src/templates/core/events/partials/status.html
+msgid "Kein Ereignis gefunden."
+msgstr "No event found."
+
+#: src/templates/core/events/partials/status.html
+#, python-format
+msgid "%(total)s Ereignis gefunden, Seite %(current)s von %(pages)s."
+msgid_plural "%(total)s Ereignisse gefunden, Seite %(current)s von %(pages)s."
+msgstr[0] "%(total)s event found, page %(current)s of %(pages)s."
+msgstr[1] "%(total)s events found, page %(current)s of %(pages)s."
+
+#: src/templates/core/events/partials/filter_form.html:71
+msgid "Alle Ereignisse"
+msgstr "All events"
+
+#: src/templates/core/events/list.html:21
+msgid "Ereignisse durchsuchen"
+msgstr "Search events"

@@ -202,7 +202,7 @@ def test_contact_type_swap_chip_history_and_empty(staff_page, base_url, field_da
     lower = page.locator(f"#f-{data['number']}-lower")
     lower.fill("1000")
     filter_by(page, lambda: lower.press("Tab"), expected={f"f.{data['number']}.min": ["1000"]})
-    expect(page.locator("#event-table")).to_contain_text("Keine Kontakte gefunden.")
+    expect(page.locator("#event-table")).to_contain_text("Keine Ereignisse gefunden.")
     page.keyboard.press("Escape")
     page.get_by_role("link", name=f"Filter entfernen: Typ: {PREFIX} Kontakt", exact=True).click()
     expect(page.locator(f"#f-{data['flag']}-yes")).to_have_count(0)

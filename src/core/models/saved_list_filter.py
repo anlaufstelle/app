@@ -11,7 +11,7 @@ from core.models.managers import FacilityScopedManager
 
 class SavedListFilter(models.Model):
     class ListKind(models.TextChoices):
-        EVENTS = "events", _("Kontakte")
+        EVENTS = "events", _("Ereignisse")
         CLIENTS = "clients", _("Personen")
         CASES = "cases", _("Fälle")
         FIELD_TEMPLATES = "field_templates", _("Feldvorlagen")

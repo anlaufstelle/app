@@ -45,12 +45,12 @@ def test_split_day_keeps_full_filtered_count_on_both_pages(client, staff_user, f
     first = list_response(client, staff_user)
     second = list_response(client, staff_user, {"page": "2"})
     assert headings(first) == [
-        ("2026-10-24", "Sa, 24. Okt — 1 Kontakt"),
-        ("2026-10-23", "Fr, 23. Okt — 4 Kontakte"),
+        ("2026-10-24", "Sa, 24. Okt — 1 Ereignis"),
+        ("2026-10-23", "Fr, 23. Okt — 4 Ereignisse"),
     ]
     assert headings(second) == [
-        ("2026-10-23", "Fr, 23. Okt — 4 Kontakte"),
-        ("2026-10-22", "Do, 22. Okt — 1 Kontakt"),
+        ("2026-10-23", "Fr, 23. Okt — 4 Ereignisse"),
+        ("2026-10-22", "Do, 22. Okt — 1 Ereignis"),
     ]
     assert first.context["events"].paginator.count == second.context["events"].paginator.count == 6
 
@@ -65,7 +65,7 @@ def test_local_midnight_and_dst_transition_share_calendar_day(client, staff_user
         response = list_response(client, staff_user)
         assert len(headings(response)) == 1
         assert headings(response)[0][0] == day.isoformat()
-        assert headings(response)[0][1].endswith("— 3 Kontakte")
+        assert headings(response)[0][1].endswith("— 3 Ereignisse")
 
 
 def test_day_count_uses_type_and_overnight_multirange_filters(client, staff_user, facility, doc_type_contact):
@@ -86,8 +86,8 @@ def test_day_count_uses_type_and_overnight_multirange_filters(client, staff_user
         },
     )
     assert headings(response) == [
-        ("2026-10-24", "Sa, 24. Okt — 2 Kontakte"),
-        ("2026-10-23", "Fr, 23. Okt — 1 Kontakt"),
+        ("2026-10-24", "Sa, 24. Okt — 2 Ereignisse"),
+        ("2026-10-23", "Fr, 23. Okt — 1 Ereignis"),
     ]
     assert response.context["events"].paginator.count == 3
 
@@ -102,7 +102,7 @@ def test_day_counts_follow_list_role_and_tenant_visibility(client, request, role
     response = list_response(client, request.getfixturevalue(role))
     assert response.context["events"].paginator.count == count
     assert len(headings(response)) == 1
-    assert headings(response)[0][1].endswith(f"— {count} Kontakt" + ("e" if count != 1 else ""))
+    assert headings(response)[0][1].endswith(f"— {count} Ereignis" + ("se" if count != 1 else ""))
     assert foreign_event.pk not in {event.pk for event in response.context["events"]}
 
 

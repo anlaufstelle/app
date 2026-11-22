@@ -97,7 +97,7 @@ def test_contact_delete_without_javascript(browser, staff_page, base_url, bulk_d
         page.get_by_role("button", name="Löschen oder Löschantrag stellen", exact=True).click()
         result_status(page)
         page.get_by_role("link", name="Zurück zur Liste", exact=True).click()
-        expect(page.locator("#event-table")).to_contain_text("Keine Kontakte gefunden.")
+        expect(page.locator("#event-table")).to_contain_text("Keine Ereignisse gefunden.")
     finally:
         context.close()
 

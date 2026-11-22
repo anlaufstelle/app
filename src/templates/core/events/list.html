@@ -1,10 +1,10 @@
 {% extends "base.html" %}
 {% load i18n nav_tags static %}
-{% block title %}{% translate "Kontakte" %} – Anlaufstelle{% endblock %}
+{% block title %}{% translate "Ereignisse" %} – Anlaufstelle{% endblock %}
 {% block content %}
 {% back_link %}
 <div data-mobile-heading-wrapper class="flex flex-wrap items-baseline gap-x-2.5 mb-5">
-    <h1 data-mobile-heading class="text-[22px] font-bold text-ink">{% translate "Kontakte" %}</h1>
+    <h1 data-mobile-heading class="text-[22px] font-bold text-ink">{% translate "Ereignisse" %}</h1>
     {% include "core/events/partials/result_count.html" %}
     {% include "components/_list_loading.html" with spinner_id="event-filters-spinner" %}
 </div>
@@ -17,5 +17,8 @@
     </div>
 </div>
 {% endblock %}
-{% block header_search %}{% include "partials/_search_field.html" with variant="header" list_search=1 %}{% endblock %}
+{% block header_search %}
+{% translate "Ereignisse durchsuchen" as search_label %}
+{% include "partials/_search_field.html" with variant="header" list_search=1 list_search_placeholder=search_label %}
+{% endblock %}
 {% block extra_js %}<script src="{% static 'js/field-filters.js' %}" nonce="{{ request.csp_nonce }}" defer></script>{% endblock %}

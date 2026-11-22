@@ -33,7 +33,7 @@ def test_heading_total_matches_paginator_and_filters(client, staff_user, sample_
     assert form["hx-swap"] == "innerHTML settle:0"
     assert form.get("hx-swap-oob") == ("outerHTML" if htmx else None)
     if expected == 0:
-        assert "Keine Kontakte gefunden." in response.content.decode()
+        assert "Keine Ereignisse gefunden." in response.content.decode()
 
 
 @pytest.mark.parametrize("page_number", [1, 2])

@@ -87,15 +87,15 @@ Client.objects.filter(pseudonym='{marker}').delete()
 
 def _open(page, base_url):
     page.goto(f"{base_url}/events/?{RANGE}", wait_until="domcontentloaded")
-    expect(page.get_by_role("heading", name="Kontakte", exact=True)).to_be_visible()
+    expect(page.get_by_role("heading", name="Ereignisse", exact=True)).to_be_visible()
     page.wait_for_load_state("load")
 
 
 def _count(page, count):
     expect(page.locator("#event-result-count")).to_have_text(f"{count} Treffer")
     status = page.get_by_role("status").and_(page.locator("#event-list-status"))
-    message = f"{count} Kontakt gefunden" if count == 1 else f"{count} Kontakte gefunden"
-    expect(status).to_contain_text(message if count else "Kein Kontakt gefunden.")
+    message = f"{count} Ereignis gefunden" if count == 1 else f"{count} Ereignisse gefunden"
+    expect(status).to_contain_text(message if count else "Kein Ereignis gefunden.")
 
 
 @pytest.mark.parametrize(("role_fixture", "middle_count", "has_case"), ROLES)
@@ -106,7 +106,7 @@ def test_split_middle_day_keeps_complete_role_visible_counts(
     _open(page, base_url)
     _count(page, middle_count + 2)
     headings = page.locator("#event-table").get_by_role("heading", level=2)
-    expect(headings).to_have_text(["Sa, 24. Okt — 1 Kontakt", f"Fr, 23. Okt — {middle_count} Kontakte"])
+    expect(headings).to_have_text(["Sa, 24. Okt — 1 Ereignis", f"Fr, 23. Okt — {middle_count} Ereignisse"])
     toggles = page.get_by_test_id("event-card-toggle")
     expect(toggles).to_have_count(25)
     expect(toggles.first).to_have_accessible_name(
@@ -118,13 +118,13 @@ def test_split_middle_day_keeps_complete_role_visible_counts(
     first_ids = toggles.evaluate_all("els => els.map(el => el.getAttribute('aria-controls'))")
 
     page.get_by_role("link", name="Nächste Seite").click()
-    expect(headings).to_have_text([f"Fr, 23. Okt — {middle_count} Kontakte", "Do, 22. Okt — 1 Kontakt"])
+    expect(headings).to_have_text([f"Fr, 23. Okt — {middle_count} Ereignisse", "Do, 22. Okt — 1 Ereignis"])
     _count(page, middle_count + 2)
     expect(toggles).to_have_count(middle_count + 2 - 25)
     second_ids = toggles.evaluate_all("els => els.map(el => el.getAttribute('aria-controls'))")
     assert len(set(first_ids + second_ids)) == middle_count + 2
     page.get_by_role("link", name="Vorherige Seite").click()
-    expect(headings).to_have_text(["Sa, 24. Okt — 1 Kontakt", f"Fr, 23. Okt — {middle_count} Kontakte"])
+    expect(headings).to_have_text(["Sa, 24. Okt — 1 Ereignis", f"Fr, 23. Okt — {middle_count} Ereignisse"])
 
 
 def test_live_counter_including_zero_and_history(staff_page, base_url, grouped_contacts):
@@ -134,11 +134,11 @@ def test_live_counter_including_zero_and_history(staff_page, base_url, grouped_c
     open_filter_panel(page)
     filter_by(page, lambda: page.locator("#event-doc_type").select_option(grouped_contacts["elevated"]))
     _count(page, 1)
-    expect(page.locator("#event-table").get_by_role("heading", level=2)).to_have_text("Fr, 23. Okt — 1 Kontakt")
+    expect(page.locator("#event-table").get_by_role("heading", level=2)).to_have_text("Fr, 23. Okt — 1 Ereignis")
     filter_by(page, lambda: page.locator("#event-anonymous").select_option("yes"), expected={"anonymous": ["yes"]})
     _count(page, 0)
     expect(page.get_by_test_id("event-card-toggle")).to_have_count(0)
-    expect(page.locator("#event-table").get_by_text("Keine Kontakte gefunden.", exact=True)).to_be_visible()
+    expect(page.locator("#event-table").get_by_text("Keine Ereignisse gefunden.", exact=True)).to_be_visible()
 
     page.go_back()
     _count(page, 1)
@@ -150,7 +150,7 @@ def test_live_counter_including_zero_and_history(staff_page, base_url, grouped_c
     _count(page, 1)
     page.go_forward()
     _count(page, 0)
-    expect(page.locator("#event-table").get_by_text("Keine Kontakte gefunden.", exact=True)).to_be_visible()
+    expect(page.locator("#event-table").get_by_text("Keine Ereignisse gefunden.", exact=True)).to_be_visible()
 
 
 def test_second_filter_immediately_after_oob_updates_counter(staff_page, base_url, grouped_contacts):
@@ -176,7 +176,7 @@ def test_second_filter_immediately_after_oob_updates_counter(staff_page, base_ur
     expect(page).to_have_url(re.compile(rf"doc_type={grouped_contacts['normal']}"))
     _count(page, 28)
     expect(page.locator("#event-table").get_by_role("heading", level=2)).to_have_text(
-        ["Sa, 24. Okt — 1 Kontakt", "Fr, 23. Okt — 26 Kontakte"]
+        ["Sa, 24. Okt — 1 Ereignis", "Fr, 23. Okt — 26 Ereignisse"]
     )
     expect(page.get_by_test_id("event-card-toggle")).to_have_count(25)
 
@@ -365,7 +365,7 @@ def test_english_day_heading_uses_locale_date_order(browser, base_url, _login_st
         expect(page.locator("html")).to_have_attribute("lang", "en")
         heading = page.locator("#event-table").get_by_role("heading", level=2).nth(1)
         expect(heading).to_be_visible()
-        expect(heading).to_have_text("Fri, Oct 23 — 28 contacts")
+        expect(heading).to_have_text("Fri, Oct 23 — 28 events")
         directory = os.environ.get("E2E_EVIDENCE_DIR")
         if directory:
             target = Path(directory)

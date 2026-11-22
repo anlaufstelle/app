@@ -68,7 +68,7 @@ form must set settle:0 itself, or the replaced controls stay unbound for the set
         </select></div>
     <div class="min-w-0"><label for="event-anonymous" class="block text-xs text-ink-soft mb-1">{% translate "Anonym" %}</label>
         <select id="event-anonymous" name="anonymous" class="w-full min-h-[44px] md:min-h-0 bg-surface border border-subtle rounded-[10px] px-3 py-2 text-[13px] text-ink-soft">
-            <option value="">{% translate "Alle Kontakte" %}</option>
+            <option value="">{% translate "Alle Ereignisse" %}</option>
             <option value="yes" {% if filters.anonymous == "yes" %}selected{% endif %}>{% translate "Ja" %}</option>
             <option value="no" {% if filters.anonymous == "no" %}selected{% endif %}>{% translate "Nein" %}</option>
         </select></div>

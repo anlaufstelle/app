@@ -283,7 +283,7 @@ class TestFilterRun:
         page.wait_for_load_state("domcontentloaded")
         open_list(page, base_url, "date_from=2019-04-01&date_to=2019-04-30")
         expect(rows(page)).to_have_count(0)
-        expect(page.locator("#event-table")).to_contain_text("Keine Kontakte gefunden.")
+        expect(page.locator("#event-table")).to_contain_text("Keine Ereignisse gefunden.")
 
 
 class TestSharedUrlAndHistory:
@@ -381,7 +381,7 @@ class TestSharedUrlAndHistory:
         assert missed is True, "the snapshot cache was not missed"
         expect(page).not_to_have_url(re.compile(r"doc_type="))
         expect(page.locator("#event-filters")).to_have_count(1)
-        expect(page.locator("h1")).to_have_text("Kontakte")
+        expect(page.locator("h1")).to_have_text("Ereignisse")
         expect_total(page, PAGE_SIZE, STAFF_TOTAL)
         expect(page.locator("#event-doc_type")).to_have_value("")
 

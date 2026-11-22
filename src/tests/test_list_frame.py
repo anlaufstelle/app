@@ -307,7 +307,7 @@ def test_contact_list_exposes_one_id_link_outside_the_disclosure(client, staff_u
     assert html.count(f'href="{detail}"') == 1
     # Refs #2946 (CRM review B6): the name tells contacts of the same type apart.
     when = formats.date_format(timezone.localtime(sample_event.occurred_at), "DATETIME_FORMAT")
-    assert f'aria-label="{str(sample_event.pk)[:8]} · Kontakt vom {when}"' in html
+    assert f'aria-label="{str(sample_event.pk)[:8]} · Ereignis vom {when}"' in html
     assert html.index(f'href="{detail}"') < html.index(f'id="event-detail-{sample_event.pk}"')
 
 

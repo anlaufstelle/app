@@ -653,7 +653,7 @@ def list_column_context(request, kind, page_rows, *, configuration=None):
                     if kind == "knowledge"
                     else item.name
                     if kind == "field_templates"
-                    else _("Kontakt vom %(time)s")
+                    else _("Ereignis vom %(time)s")
                     % {"time": formats.date_format(timezone.localtime(item.occurred_at), "DATETIME_FORMAT")}
                 ),
                 "url": reverse(
@@ -687,7 +687,7 @@ def list_column_context(request, kind, page_rows, *, configuration=None):
         rows=rows,
         title={
             "clients": _("Personen"),
-            "events": _("Kontakte"),
+            "events": _("Ereignisse"),
             "cases": _("Fälle"),
             "field_templates": _("Feldvorlagen"),
             "knowledge": _("Redaktion"),

@@ -59,7 +59,7 @@ class TestRoleDashboardLanding:
         for widget in ("my-reminders", "pinned-views", "recently-edited", "critical-events"):
             expect(page.get_by_test_id(f"dashboard-{widget}")).to_be_visible()
         pins = page.get_by_test_id("dashboard-pinned-views")
-        pins.get_by_role("link", name="Kontakte", exact=True).click()
+        pins.get_by_role("link", name="Ereignisse", exact=True).click()
         manage = page.get_by_role("link", name="Meine Kontakte für die Startseite verwalten")
         manage.click()
         page.get_by_role("button", name="Auf der Startseite anheften").click()
@@ -70,7 +70,7 @@ class TestRoleDashboardLanding:
         pin.click()
         expect(page).to_have_url(re.compile(r"/events/\?.*mine=1"))
         page.goto(f"{base_url}/start/")
-        pins.get_by_role("link", name="Kontakte", exact=True).click()
+        pins.get_by_role("link", name="Ereignisse", exact=True).click()
         manage.click()
         page.get_by_role("button", name="Von der Startseite lösen").click()
         expect(page.get_by_role("button", name="Auf der Startseite anheften")).to_be_visible()

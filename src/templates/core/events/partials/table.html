@@ -15,7 +15,7 @@
 {% if events %}
 <div class="px-2 pt-1">{% include "components/_list_bulk_master.html" with text=1 %}</div>
 {# Inside the list frame the feed rows drop their own border (#2946). #}
-<div class="feed-rows border-0 rounded-none border-b border-subtle-soft" aria-label="{% translate 'Kontakte' %}">
+<div class="feed-rows border-0 rounded-none border-b border-subtle-soft" aria-label="{% translate 'Ereignisse' %}">
 <div data-event-columns="" class="hidden md:block {% if bulk %}md:ml-[52px]{% endif %}">
     {% translate "Zeit" as sort_time_label %}
     {% translate "Typ" as sort_type_label %}
@@ -34,7 +34,7 @@
             {% include "components/_list_bulk_checkbox.html" with bulk=bulk object=event label=event.document_type.name %}
             <div class="flex-1 min-w-0">
                 {% url 'core:event_detail' event.pk as detail_url %}
-                {% blocktranslate with time=event.occurred_at|date:"DATETIME_FORMAT" asvar id_label %}Kontakt vom {{ time }}{% endblocktranslate %}
+                {% blocktranslate with time=event.occurred_at|date:"DATETIME_FORMAT" asvar id_label %}Ereignis vom {{ time }}{% endblocktranslate %}
                 <div class="px-3">{% include "components/_list_id.html" with pk=event.pk url=detail_url label=id_label testid="event-detail-id-link" only %}</div>
                 {% include "components/_event_card.html" with time_only=event_list_time_only show_date=True show_client=True show_case=show_cases ignore_global_collapse=True id_detail_link=True %}
             </div>
@@ -44,7 +44,7 @@
 </div>
 {% include "components/_pagination.html" with page=events extra_params=pagination_params %}
 {% else %}
-<p class="p-6 text-ink-muted">{% translate "Keine Kontakte gefunden." %}</p>
+<p class="p-6 text-ink-muted">{% translate "Keine Ereignisse gefunden." %}</p>
 {% endif %}
 
 {% endif %}
