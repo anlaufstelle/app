@@ -93,7 +93,12 @@ def test_import_detail_after_the_dry_run_never_points_back_into_it(client, admin
     )
     preview = reverse("core:import_preview", kwargs={"pk": uploaded_job.pk})
     assert client.get(preview).status_code == 200
-    response = client.post(reverse(step, kwargs={"pk": uploaded_job.pk}), HTTP_REFERER=f"http://testserver{preview}")
+    uploaded_job.refresh_from_db()
+    response = client.post(
+        reverse(step, kwargs={"pk": uploaded_job.pk}),
+        {"preview_version": uploaded_job.updated_at.isoformat()},
+        HTTP_REFERER=f"http://testserver{preview}",
+    )
     assert response.status_code == 302
     assert response.url == reverse("core:import_detail", kwargs={"pk": uploaded_job.pk})
 

@@ -17636,3 +17636,7 @@ msgstr "Die Suche prüft Pseudonyme und freigegebene, unverschlüsselte Ereignis
 #, python-format
 msgid "Aggregate mit weniger als %(threshold)s Datensätzen werden unterdrückt (k-Anonymität). Bei Gruppen mit Personenbezug gilt die Mindestzahl auch für verschiedene Personen."
 msgstr "Aggregate mit weniger als %(threshold)s Datensätzen werden unterdrückt (k-Anonymität). Bei Gruppen mit Personenbezug gilt die Mindestzahl auch für verschiedene Personen."
+
+#: src/core/services/import_engine.py:1245
+msgid "Der Probelauf wurde wiederholt. Bitte prüfen Sie die aktuelle Vorschau."
+msgstr "Der Probelauf wurde wiederholt. Bitte prüfen Sie die aktuelle Vorschau."

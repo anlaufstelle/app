@@ -17550,3 +17550,7 @@ msgstr "Search checks pseudonyms and unencrypted event fields enabled for search
 #, python-format
 msgid "Aggregate mit weniger als %(threshold)s Datensätzen werden unterdrückt (k-Anonymität). Bei Gruppen mit Personenbezug gilt die Mindestzahl auch für verschiedene Personen."
 msgstr "Aggregates with fewer than %(threshold)s records are suppressed (k-anonymity). For groups linked to people, the minimum also applies to the number of distinct people."
+
+#: src/core/services/import_engine.py:1245
+msgid "Der Probelauf wurde wiederholt. Bitte prüfen Sie die aktuelle Vorschau."
+msgstr "The trial run was repeated. Please review the current preview."

@@ -1206,6 +1206,7 @@ def _lock_job(job: ImportJob) -> None:
     job.document_type_id = locked.document_type_id
     job._state.fields_cache.pop("document_type", None)
     job.target_type = locked.target_type
+    job.updated_at = locked.updated_at
 
 
 def probe_import(job: ImportJob, user, mapping: dict[str, str]) -> dict:
@@ -1230,12 +1231,20 @@ def probe_import(job: ImportJob, user, mapping: dict[str, str]) -> dict:
         return run_import(job, user, commit=False)
 
 
-def commit_import(job: ImportJob, user) -> ImportJob:
-    """Uebernimmt einen fehlerfrei geprueften Lauf und raeumt die Quelldatei ab."""
+class ImportPreviewConflictError(ValidationError):
+    """The submitted preview is no longer current."""
+
+
+def commit_import(job: ImportJob, user, *, preview_version: str | None = None) -> ImportJob:
+    """Commit a clean run, binding browser confirmations to their preview."""
     with transaction.atomic():
         _lock_job(job)
         if job.status != ImportJob.Status.VALIDATED:
             raise ValidationError(_("Der Importlauf muss zuerst fehlerfrei geprüft werden."))
+        if preview_version is not None and preview_version != job.updated_at.isoformat():
+            raise ImportPreviewConflictError(
+                _("Der Probelauf wurde wiederholt. Bitte prüfen Sie die aktuelle Vorschau.")
+            )
         if job.error_count:
             raise ValidationError(_("Der Importlauf enthält Fehler und kann nicht übernommen werden."))
         # ``run_import`` klammert sich hier als Savepoint ein; sein

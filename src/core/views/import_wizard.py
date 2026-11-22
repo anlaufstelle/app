@@ -211,7 +211,10 @@ class ImportCommitView(FacilityAdminRequiredMixin, View):
     def post(self, request, pk):
         job = get_scoped_object(ImportJob, request, pk=pk)
         try:
-            import_engine.commit_import(job, request.user)
+            import_engine.commit_import(job, request.user, preview_version=request.POST.get("preview_version", ""))
+        except import_engine.ImportPreviewConflictError as exc:
+            messages.error(request, exc.messages[0])
+            return redirect("core:import_preview", pk=job.pk)
         except ValidationError as exc:
             return _error_redirect(request, job, " ".join(exc.messages))
         messages.success(

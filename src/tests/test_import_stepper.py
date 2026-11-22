@@ -124,7 +124,11 @@ class TestDetailStepFourState:
             reverse("core:import_mapping", kwargs={"pk": uploaded_job.pk}),
             {"column-0": "pseudonym", "column-1": "contact_stage", "column-2": job_text_target(uploaded_job)},
         )
-        admin_client_logged_in.post(reverse("core:import_commit", kwargs={"pk": uploaded_job.pk}))
+        uploaded_job.refresh_from_db()
+        admin_client_logged_in.post(
+            reverse("core:import_commit", kwargs={"pk": uploaded_job.pk}),
+            {"preview_version": uploaded_job.updated_at.isoformat()},
+        )
         content = admin_client_logged_in.get(
             reverse("core:import_detail", kwargs={"pk": uploaded_job.pk})
         ).content.decode()

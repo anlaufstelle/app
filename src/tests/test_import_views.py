@@ -14,7 +14,7 @@ from django.urls import reverse
 
 from core.models import Client, FieldTemplate, ImportJob
 from core.services import import_engine
-from tests._standard_text import job_text_target, record_text
+from tests._standard_text import job_text_target
 
 CSV = "Pseudonym;Kontaktstufe;Notizen\nVIEW-01;identified;Erste\nVIEW-02;qualified;Zweite\n"
 
@@ -118,7 +118,11 @@ class TestWizardRoundtrip:
         preview = admin_client_logged_in.get(reverse("core:import_preview", kwargs={"pk": job.pk}))
         assert preview.status_code == 200
 
-        committed = admin_client_logged_in.post(reverse("core:import_commit", kwargs={"pk": job.pk}))
+        version = preview.context["job"].updated_at.isoformat()
+        assert f'name="preview_version" value="{version}"' in preview.content.decode()
+        committed = admin_client_logged_in.post(
+            reverse("core:import_commit", kwargs={"pk": job.pk}), {"preview_version": version}
+        )
         assert committed.url == reverse("core:import_detail", kwargs={"pk": job.pk})
         job.refresh_from_db()
         assert job.status == ImportJob.Status.COMMITTED
@@ -181,7 +185,10 @@ class TestWizardRoundtrip:
         template.is_active = False
         template.save(update_fields=["is_active"])
 
-        response = admin_client_logged_in.post(reverse("core:import_commit", kwargs={"pk": job.pk}))
+        job.refresh_from_db()
+        response = admin_client_logged_in.post(
+            reverse("core:import_commit", kwargs={"pk": job.pk}), {"preview_version": job.updated_at.isoformat()}
+        )
 
         assert response.status_code == 302
         assert response.url == reverse("core:import_detail", kwargs={"pk": job.pk})
@@ -191,7 +198,7 @@ class TestWizardRoundtrip:
         assert job.status == ImportJob.Status.VALIDATED
         assert not Client.objects.filter(facility=facility, pseudonym="VIEW-TPL").exists()
 
-    def test_commit_request_uses_mapping_confirmed_by_second_session(
+    def test_commit_request_rejects_preview_replaced_by_second_session(
         self, facility, admin_user, media_root, monkeypatch
     ):
         first_client = DjangoClient()
@@ -203,33 +210,45 @@ class TestWizardRoundtrip:
             admin_user,
             SimpleUploadedFile(
                 "import.csv",
-                b"Pseudonym;Wert\nVIEW-LOCK;identified\n",
+                b"Erste Spalte;Zweite Spalte\nVIEW-OLD;VIEW-NEW\n",
                 content_type="text/csv",
             ),
             target_type=ImportJob.TargetType.CLIENT,
         )
         mapping_url = reverse("core:import_mapping", kwargs={"pk": job.pk})
-        first_client.post(mapping_url, {"column-0": "pseudonym", "column-1": job_text_target(job)})
+        preview_url = reverse("core:import_preview", kwargs={"pk": job.pk})
+        commit_url = reverse("core:import_commit", kwargs={"pk": job.pk})
+        first_client.post(mapping_url, {"column-0": "pseudonym"})
+        old_preview = first_client.get(preview_url)
+        old_version = old_preview.context["job"].updated_at.isoformat()
         real_commit_import = import_engine.commit_import
         second_responses = []
 
-        def _commit_after_second_session_mapping(stale_job, user):
-            second_responses.append(
-                second_client.post(mapping_url, {"column-0": "pseudonym", "column-1": "contact_stage"})
-            )
-            return real_commit_import(stale_job, user)
+        def _commit_after_second_session_mapping(stale_job, user, **kwargs):
+            second_responses.append(second_client.post(mapping_url, {"column-1": "pseudonym"}))
+            return real_commit_import(stale_job, user, **kwargs)
 
         monkeypatch.setattr(import_engine, "commit_import", _commit_after_second_session_mapping)
 
-        response = first_client.post(reverse("core:import_commit", kwargs={"pk": job.pk}))
+        response = first_client.post(commit_url, {"preview_version": old_version})
 
         assert response.status_code == 302
-        assert second_responses[0].url == reverse("core:import_preview", kwargs={"pk": job.pk})
+        assert second_responses[0].url == preview_url
+        assert response.url == preview_url
+        assert not Client.objects.for_facility(facility).filter(pseudonym__startswith="VIEW-").exists()
+        current_preview = first_client.get(response.url)
+        assert "Probelauf wurde wiederholt" in current_preview.content.decode()
+        current_version = current_preview.context["job"].updated_at.isoformat()
+        assert current_version != old_version
+
+        monkeypatch.setattr(import_engine, "commit_import", real_commit_import)
+        response = first_client.post(commit_url, {"preview_version": current_version})
+
+        assert response.url == reverse("core:import_detail", kwargs={"pk": job.pk})
         job.refresh_from_db()
-        imported = Client.objects.get(facility=facility, pseudonym="VIEW-LOCK")
-        assert job.mapping_json["columns"] == {"Pseudonym": "pseudonym", "Wert": "contact_stage"}
-        assert imported.contact_stage == Client.ContactStage.IDENTIFIED
-        assert record_text(imported) == ""
+        assert job.status == ImportJob.Status.COMMITTED
+        assert Client.objects.for_facility(facility).filter(pseudonym="VIEW-NEW").exists()
+        assert not Client.objects.for_facility(facility).filter(pseudonym="VIEW-OLD").exists()
 
     def test_upload_rejects_an_event_job_without_document_type(self, admin_client_logged_in, facility, media_root):
         response = admin_client_logged_in.post(
@@ -282,6 +301,19 @@ class TestWizardRoundtrip:
 
 @pytest.mark.django_db
 class TestStateMachineGuards:
+    @pytest.mark.parametrize("data", [{}, {"preview_version": "invalid"}])
+    def test_commit_requires_current_preview_version(self, admin_client_logged_in, uploaded_job, data):
+        admin_client_logged_in.post(
+            reverse("core:import_mapping", kwargs={"pk": uploaded_job.pk}), {"column-0": "pseudonym"}
+        )
+
+        response = admin_client_logged_in.post(reverse("core:import_commit", kwargs={"pk": uploaded_job.pk}), data)
+
+        assert response.url == reverse("core:import_preview", kwargs={"pk": uploaded_job.pk})
+        uploaded_job.refresh_from_db()
+        assert uploaded_job.status == ImportJob.Status.VALIDATED
+        assert not Client.objects.filter(pseudonym__startswith="VIEW-").exists()
+
     def test_commit_without_dry_run_redirects_with_message(self, admin_client_logged_in, uploaded_job):
         response = admin_client_logged_in.post(reverse("core:import_commit", kwargs={"pk": uploaded_job.pk}))
         assert response.url == reverse("core:import_detail", kwargs={"pk": uploaded_job.pk})
@@ -340,7 +372,11 @@ class TestDetailCountLabel:
 
     def test_committed_count_keeps_the_factual_label(self, admin_client_logged_in, uploaded_job):
         self._dry_run(admin_client_logged_in, uploaded_job)
-        admin_client_logged_in.post(reverse("core:import_commit", kwargs={"pk": uploaded_job.pk}))
+        uploaded_job.refresh_from_db()
+        admin_client_logged_in.post(
+            reverse("core:import_commit", kwargs={"pk": uploaded_job.pk}),
+            {"preview_version": uploaded_job.updated_at.isoformat()},
+        )
 
         content = admin_client_logged_in.get(
             reverse("core:import_detail", kwargs={"pk": uploaded_job.pk})

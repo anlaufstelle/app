@@ -102,6 +102,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **Restore-Drill mit Anhängen** (#3046) — Der Drill schreibt den Nachweis erst, wenn alle in der wiederhergestellten Datenbank referenzierten Anhangsdateien im Sicherungssatz vorhanden sind.
 - **Rücknahme der Personenindex-Migration** (#3073) — Der Rückweg über 0081 erhält die PostgreSQL-Erweiterung pg_trgm, solange die vorausgehende Migration 0055 angewendet ist.
 - **Konsistente Online-Backups** (#3054) — Zeilenzahlen und Dump werden beim Online-Backup aus demselben PostgreSQL-Snapshot gelesen.
+- **CSV-Importvorschau** (#3047) — Nach einem neuen Probelauf führt die Bestätigung einer älteren Vorschau zuerst zur aktuellen Vorschau.
 
 ### Performance
 
