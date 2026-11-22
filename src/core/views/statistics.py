@@ -26,7 +26,7 @@ from core.reporting.data_source import (
 )
 from core.reporting.db_guard import reporting_statement_timeout
 from core.reporting.export import SUPPORTED_FORMATS, enforce_suppression_contract, export_dataset
-from core.reporting.registry import get_backend_or_404, get_backends
+from core.reporting.registry import get_available_backends, get_backend_or_404
 from core.services.dashboard import (
     InvalidStatisticsPeriodError,
     aggregate_trend_segments,
@@ -85,40 +85,6 @@ def resolve_document_type_filter(facility, query_params):
         return None
 
 
-def backend_is_available(backend, facility) -> bool:
-    """``backend.is_available(facility)`` mit Fehlerisolation (Refs #2070).
-
-    ``is_available`` ist kein reiner Praedikat-Getter: die Default-Ableitung aus
-    :attr:`DatasetBackend.verfuegbarkeit` setzt eine echte DB-Query ab
-    (``Anforderung.erfuellt``). Sie laeuft ueber ``get_available_backends`` auf
-    **jeder** Statistik-Seite und fuer **jedes** registrierte Backend — ein
-    einziges werfendes Backend riss damit die gesamte Uebersicht ab, nicht nur
-    seine eigene Karte.
-
-    Ein Wurf bedeutet hier „nicht verfuegbar": dasselbe Ergebnis wie ein falsy
-    Rueckgabewert, damit Sichtbarkeit (Liste) und Erreichbarkeit (Panel/Export
-    → 404) nicht auseinanderlaufen. Fail-closed ist auch die sichere Richtung —
-    ein Bericht, dessen Verfuegbarkeitspruefung nicht laeuft, ist nicht
-    nachweislich freigegeben.
-    """
-    try:
-        return bool(backend.is_available(facility))
-    except Exception:
-        logger.exception("statistics: is_available des Berichts-Backends %r ist gescheitert", backend.slug)
-        return False
-
-
-def available_report_backends(facility):
-    """``get_available_backends`` mit Fehlerisolation je Backend (Refs #2070).
-
-    Bewusst hier statt in der Registry: die Registry bleibt die schmale,
-    webframework-freie Auskunft, die Fehlerbehandlung gehoert an den Rand
-    (View-Schicht). Praedikat und Reihenfolge sind identisch zu
-    :func:`core.reporting.registry.get_available_backends`.
-    """
-    return [backend for backend in get_backends() if backend_is_available(backend, facility)]
-
-
 def get_backend_or_404_isolated(facility, slug):
     """``get_backend_or_404`` mit derselben Isolation wie die Liste (Refs #2070).
 
@@ -144,14 +110,14 @@ def resolve_report_backend(facility, query_params):
     ``?backend=`` bleibt als Alias lesbar: das ist der Name, den das
     GET-Formular der Export-Schaltflaechen ohnehin traegt.
 
-    Aufgeloest wird gegen ``available_report_backends`` (nicht ``get_backend``):
+    Aufgeloest wird gegen ``get_available_backends`` (nicht ``get_backend``):
     ein fuer diese Einrichtung nicht verfuegbares Backend darf ueber einen
     Deep-Link so wenig erreichbar sein wie ueber die Liste.
     """
     slug = (query_params.get("bericht") or query_params.get("backend") or "").strip()
     if not slug:
         return None
-    return next((backend for backend in available_report_backends(facility) if backend.slug == slug), None)
+    return next((backend for backend in get_available_backends(facility) if backend.slug == slug), None)
 
 
 def build_report_panel_context(facility, backend, period_state) -> dict:
@@ -425,7 +391,7 @@ class StatisticsView(LeadOrAdminRequiredMixin, HTMXPartialMixin, View):
             # fuer die Berichtsliste — nur fuer diese Facility verfuegbare.
             # Refs #2070: fehlerisoliert je Backend, weil dieser Aufruf auf
             # JEDER Statistik-Seite laeuft (auch der reinen KPI-Uebersicht).
-            "report_backends": available_report_backends(facility),
+            "report_backends": get_available_backends(facility),
             "selected_backend": selected_backend,
             # Refs #1804: Der Zeitraum reist an den Karten-Links mit — sonst
             # faellt er beim ersten Berichtswechsel auf die Vorgabe zurueck.
