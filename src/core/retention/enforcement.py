@@ -12,6 +12,7 @@ stdout-Formatierung, Argument-Parsing und Iteration ueber Facilities.
 import logging
 from collections import Counter, defaultdict
 from datetime import timedelta
+from functools import partial
 from itertools import batched, groupby
 from operator import itemgetter
 
@@ -43,7 +44,6 @@ from core.services.audit import audit_retention_decision
 from core.services.dashboard.snapshot import SnapshotCarryError, carry_deleted_events
 from core.services.events import _snapshot_field_metadata, build_redacted_delete_history
 from core.services.file_vault import delete_attachments_for
-from core.services.file_vault.storage import AttachmentFileDeletionError
 from core.services.system.ban_revision import bump_ban_revision_for_event_change
 from core.services.system.settings import lock_current_settings
 
@@ -182,7 +182,7 @@ def _lock_event_and_recheck_hold(facility, pk):
 
 
 class _CarryFailure:
-    """Isolate statistics carry and attachment deletion failures (Refs #2425, #2583).
+    """Isolate statistics carry failures (Refs #2425, #2583).
 
     Entered before the batch transaction. On failure the transaction rolls back
     before the run retries individually to isolate any failing events.
@@ -196,10 +196,10 @@ class _CarryFailure:
         return self
 
     def __exit__(self, exc_type, exc, traceback):
-        if exc_type is None or not issubclass(exc_type, (SnapshotCarryError, AttachmentFileDeletionError)):
+        if exc_type is None or not issubclass(exc_type, SnapshotCarryError):
             return False
         logger.error(
-            "enforce_retention: events %s rolled back after a statistics carry-over or attachment deletion failure",
+            "enforce_retention: events %s rolled back after a statistics carry-over failure",
             self.pks,
             exc_info=(exc_type, exc, traceback),
         )
@@ -217,7 +217,7 @@ def _soft_delete_events(
     now=None,
     settings_obj=None,
     deferred_ids=None,
-    failed_ids=None,
+    failures_by_event=None,
     approval_blocked_ids=None,
     recheck_expiry=False,
 ):
@@ -373,7 +373,10 @@ def _soft_delete_events(
                     data_before=history_payload,
                     field_metadata=field_metadata,
                 )
-                delete_attachments_for(event, defer_file_unlink=True)
+                on_file_error = None
+                if failures_by_event is not None:
+                    on_file_error = partial(failures_by_event.__setitem__, event.pk, "attachment_unlink")
+                delete_attachments_for(event, defer_file_unlink=True, on_file_error=on_file_error)
                 occurred = timezone.localtime(event.occurred_at)
                 pending[occurred.year, occurred.month].append(event)
             # Match manual deletion: target rows, ban revision, snapshot, audit chain.
@@ -395,8 +398,8 @@ def _soft_delete_events(
             if delete_batch(batch):
                 continue
             for pk in batch:
-                if (len(batch) == 1 or not delete_batch((pk,))) and failed_ids is not None:
-                    failed_ids.add(pk)
+                if (len(batch) == 1 or not delete_batch((pk,))) and failures_by_event is not None:
+                    failures_by_event.setdefault(pk, "kept")
 
     if deferred_ids is not None:
         deferred_ids.update(deferred_events)
@@ -442,7 +445,7 @@ def _enforce(
     now=None,
     settings_obj=None,
     deferred_ids=None,
-    failed_ids=None,
+    failures_by_event=None,
     approval_blocked_ids=None,
 ):
     """Zaehlen, bei Bedarf loeschen, Result-Dict — gemeinsamer Rumpf der vier
@@ -470,7 +473,7 @@ def _enforce(
             now=now,
             settings_obj=settings_obj,
             deferred_ids=deferred,
-            failed_ids=failed_ids,
+            failures_by_event=failures_by_event,
             recheck_expiry=True,
             approval_blocked_ids=approval_blocked,
         )
@@ -487,7 +490,7 @@ def _enforce(
 
 
 def enforce_anonymous(
-    facility, settings_obj, now, dry_run, *, deferred_ids=None, failed_ids=None, approval_blocked_ids=None
+    facility, settings_obj, now, dry_run, *, deferred_ids=None, failures_by_event=None, approval_blocked_ids=None
 ):
     """Soft-delete anonymous events older than ``retention_anonymous_days``.
 
@@ -532,7 +535,7 @@ def enforce_anonymous(
         retention_days=settings_obj.retention_anonymous_days,
         dry_run=dry_run,
         deferred_ids=deferred_ids,
-        failed_ids=failed_ids,
+        failures_by_event=failures_by_event,
         approval_blocked_ids=approval_blocked_ids,
         now=now,
         settings_obj=settings_obj,
@@ -540,7 +543,7 @@ def enforce_anonymous(
 
 
 def enforce_identified(
-    facility, settings_obj, now, dry_run, *, deferred_ids=None, failed_ids=None, approval_blocked_ids=None
+    facility, settings_obj, now, dry_run, *, deferred_ids=None, failures_by_event=None, approval_blocked_ids=None
 ):
     """Soft-delete events from IDENTIFIED clients older than ``retention_identified_days``.
 
@@ -585,7 +588,7 @@ def enforce_identified(
         retention_days=settings_obj.retention_identified_days,
         dry_run=dry_run,
         deferred_ids=deferred_ids,
-        failed_ids=failed_ids,
+        failures_by_event=failures_by_event,
         approval_blocked_ids=approval_blocked_ids,
         now=now,
         settings_obj=settings_obj,
@@ -593,7 +596,7 @@ def enforce_identified(
 
 
 def enforce_qualified(
-    facility, settings_obj, now, dry_run, *, deferred_ids=None, failed_ids=None, approval_blocked_ids=None
+    facility, settings_obj, now, dry_run, *, deferred_ids=None, failures_by_event=None, approval_blocked_ids=None
 ):
     """Propose expired qualified events and delete only approved ones.
 
@@ -608,7 +611,7 @@ def enforce_qualified(
         now,
         dry_run,
         deferred_ids=deferred_ids,
-        failed_ids=failed_ids,
+        failures_by_event=failures_by_event,
         approval_blocked_ids=approval_blocked_ids,
     )
     if not dry_run:
@@ -618,7 +621,9 @@ def enforce_qualified(
     return result
 
 
-def _enforce_qualified_events(facility, settings_obj, now, dry_run, *, deferred_ids, failed_ids, approval_blocked_ids):
+def _enforce_qualified_events(
+    facility, settings_obj, now, dry_run, *, deferred_ids, failures_by_event, approval_blocked_ids
+):
     """Propose expired qualified events and delete the approved ones; see :func:`enforce_qualified`."""
     from core.retention.proposals import create_proposals_for_facility
 
@@ -653,7 +658,7 @@ def _enforce_qualified_events(facility, settings_obj, now, dry_run, *, deferred_
         retention_days=settings_obj.retention_qualified_days,
         dry_run=dry_run,
         deferred_ids=deferred_ids,
-        failed_ids=failed_ids,
+        failures_by_event=failures_by_event,
         approval_blocked_ids=approval_blocked_ids,
         now=now,
         settings_obj=settings_obj,
@@ -661,7 +666,7 @@ def _enforce_qualified_events(facility, settings_obj, now, dry_run, *, deferred_
 
 
 def enforce_document_type_retention(
-    facility, now, dry_run, *, deferred_ids=None, failed_ids=None, approval_blocked_ids=None
+    facility, now, dry_run, *, deferred_ids=None, failures_by_event=None, approval_blocked_ids=None
 ):
     """Soft-delete events whose DocumentType has a custom ``retention_days`` that has been exceeded.
 
@@ -726,7 +731,7 @@ def enforce_document_type_retention(
             retention_days=dt.retention_days,
             dry_run=dry_run,
             deferred_ids=type_deferred_ids,
-            failed_ids=failed_ids,
+            failures_by_event=failures_by_event,
             approval_blocked_ids=type_approval_blocked_ids,
             extra_detail={"document_type": dt.name},
             now=now,
@@ -992,7 +997,7 @@ def _enforce_expired_notes(facility, settings_obj, now, dry_run, note_model, per
 def process_facility_retention(facility, settings_obj, now, dry_run):
     """Run event retention; count protected and technically failed targets separately."""
     deferred_ids = set()
-    failed_ids = set()
+    failures_by_event = {}
     approval_blocked_ids = set()
     for strategy in iter_strategies(facility, settings_obj, now):
         deferred_ids.update(strategy.queryset.filter(client__processing_restricted=True).values_list("pk", flat=True))
@@ -1009,7 +1014,7 @@ def process_facility_retention(facility, settings_obj, now, dry_run):
             now,
             dry_run,
             deferred_ids=deferred_ids,
-            failed_ids=failed_ids,
+            failures_by_event=failures_by_event,
             approval_blocked_ids=approval_blocked_ids,
         )["count"]
         count += enforce_identified(
@@ -1018,7 +1023,7 @@ def process_facility_retention(facility, settings_obj, now, dry_run):
             now,
             dry_run,
             deferred_ids=deferred_ids,
-            failed_ids=failed_ids,
+            failures_by_event=failures_by_event,
             approval_blocked_ids=approval_blocked_ids,
         )["count"]
         count += enforce_qualified(
@@ -1027,7 +1032,7 @@ def process_facility_retention(facility, settings_obj, now, dry_run):
             now,
             dry_run,
             deferred_ids=deferred_ids,
-            failed_ids=failed_ids,
+            failures_by_event=failures_by_event,
             approval_blocked_ids=approval_blocked_ids,
         )["count"]
         count += enforce_document_type_retention(
@@ -1035,14 +1040,16 @@ def process_facility_retention(facility, settings_obj, now, dry_run):
             now,
             dry_run,
             deferred_ids=deferred_ids,
-            failed_ids=failed_ids,
+            failures_by_event=failures_by_event,
             approval_blocked_ids=approval_blocked_ids,
         )["count"]
         result = {"count": count}
     if deferred_ids:
         result["deferred"] = len(deferred_ids)
-    if failed_ids:
-        result["failed"] = len(failed_ids)
+    if failures_by_event:
+        failures = Counter(failures_by_event.values())
+        result["failed"] = failures["kept"]
+        result["failed_attachment_unlinks"] = failures["attachment_unlink"]
     if approval_blocked_ids:
         result["approval_blocked"] = len(approval_blocked_ids)
         logger.warning(

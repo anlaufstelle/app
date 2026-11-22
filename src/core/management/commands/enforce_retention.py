@@ -52,6 +52,7 @@ class _RetentionTotals:
     # Facilities whose pipeline stopped with an unexpected error; the run goes on.
     failed_facilities: int = 0
     failed_events: int = 0
+    failed_attachment_unlinks: int = 0
     failed_imports: int = 0
     deferred: int = 0
     deleted: int = 0
@@ -232,6 +233,7 @@ class Command(BaseCommand):
         totals.deleted += events_result["count"]
         totals.deferred += events_result.get("deferred", 0)
         totals.failed_events += events_result.get("failed", 0)
+        totals.failed_attachment_unlinks += events_result.get("failed_attachment_unlinks", 0)
         totals.activities += enforce_activities(facility, settings_obj, now, dry_run)["count"]
         totals.handover_notes += enforce_handover_notes(facility, settings_obj, now, dry_run)["count"]
         totals.personal_notes += enforce_personal_notes(facility, settings_obj, now, dry_run)["count"]
@@ -309,6 +311,8 @@ class Command(BaseCommand):
         )
         if totals.failed_facilities:
             message = f"{totals.failed_facilities} facility/facilities aborted; " + message
+        if totals.failed_attachment_unlinks:
+            message += f" Attachment cleanup failed after deletion of {totals.failed_attachment_unlinks} event(s)."
         return message
 
     def _report_enforce_summary(self, totals, facilities, dry_run, *, full_run=True):
@@ -381,7 +385,9 @@ class Command(BaseCommand):
         # Refs #919: persistenter LastRun-Marker fuer das Compliance-Dashboard.
         # Geschrieben nur nach erfolgreichem (non-dry-run) Lauf. ``facility=None``
         # — der Cron laeuft installationsweit, nicht pro Facility.
-        failed = totals.failed_events + totals.failed_imports + totals.failed_facilities
+        failed = (
+            totals.failed_events + totals.failed_attachment_unlinks + totals.failed_imports + totals.failed_facilities
+        )
         self.stdout.write(
             f"Run coverage: processed={totals.processed_facilities}, "
             f"skipped={totals.skipped_facilities}, failed={failed}, "

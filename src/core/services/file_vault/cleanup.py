@@ -27,7 +27,7 @@ from django.db import transaction
 from core.models.attachment import Attachment
 from core.models.import_job import ImportJob
 from core.services.file_vault.file_locks import attachment_mutation_lock, fsync_directory
-from core.services.file_vault.storage import delete_attachment_file
+from core.services.file_vault.storage import AttachmentFileDeletionError, delete_attachment_file
 
 logger = logging.getLogger(__name__)
 
@@ -35,14 +35,14 @@ DEFAULT_ORPHAN_CLEANUP_BUDGET = 10_000
 _CLEANUP_STATE_FILENAME = ".cleanup-orphan-storage-files-state.json"
 
 
-def delete_attachments_for(owner, *, raise_on_file_error=False, defer_file_unlink=False):
+def delete_attachments_for(owner, *, raise_on_file_error=False, defer_file_unlink=False, on_file_error=None):
     """Delete owner files and rows; strict failures leave the rows retryable.
 
     ``defer_file_unlink`` removes the files only after the outermost commit
     (Refs #3029): a rollback restores the rows, so their files must still be
     there, and a file left behind by a crash after the commit is collected by
-    :func:`cleanup_orphan_storage_files`. Not for strict callers, whose file
-    error has to abort the transaction.
+    :func:`cleanup_orphan_storage_files`. A deferred caller can supply
+    ``on_file_error`` to report a failed unlink after commit.
 
     ``owner`` ist ein ``Event``, ``Client`` oder ``Case``. Harter Rename von
     ``delete_event_attachments`` (AP2, Refs #1738 / ADR-039) — bewusst OHNE
@@ -82,14 +82,23 @@ def delete_attachments_for(owner, *, raise_on_file_error=False, defer_file_unlin
     # die umgebende Loesch-/Anonymisierungskaskade bereits.
     lock_attachment_rows_in_facility_order(owner, None, deletes_rows=True)
     attachments = tuple(owner.attachments.all())
-    if defer_file_unlink:
-        transaction.on_commit(lambda: [delete_attachment_file(attachment) for attachment in attachments])
-    else:
+    strict_unlink = on_file_error is not None or (raise_on_file_error and not defer_file_unlink)
+
+    def unlink_files():
         for attachment in attachments:
-            if raise_on_file_error:
-                delete_attachment_file(attachment, raise_on_error=True)
-            else:
-                delete_attachment_file(attachment)
+            try:
+                delete_attachment_file(attachment, raise_on_error=strict_unlink)
+            except AttachmentFileDeletionError:
+                if on_file_error is None:
+                    raise
+                logger.warning("Attachment %s could not be removed after commit", attachment.pk)
+                on_file_error()
+
+    if defer_file_unlink:
+        if attachments:
+            transaction.on_commit(unlink_files)
+    else:
+        unlink_files()
     owner.attachments.all().delete()
 
 

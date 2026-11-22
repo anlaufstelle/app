@@ -1409,7 +1409,7 @@ _PRIVACY_EN = REPO_ROOT / "docs" / "en" / "data-protection.md"
 
 @pytest.mark.django_db
 def test_premise_manual_case_purge_deletes_attachment_rows_and_files(
-    case_open, authz_case_attachment, staff_user, admin_user
+    case_open, authz_case_attachment, staff_user, admin_user, django_capture_on_commit_callbacks
 ):
     """Behaviour premise for the case purge path in the privacy overview.
 
@@ -1424,8 +1424,10 @@ def test_premise_manual_case_purge_deletes_attachment_rows_and_files(
     path = get_attachment_path(authz_case_attachment)
     assert path.exists()
     soft_delete_case(case_open, staff_user)
-    anonymize_case_now(case_open, admin_user)
-    assert not Attachment.objects.filter(case=case_open).exists()
+    with django_capture_on_commit_callbacks(execute=True):
+        anonymize_case_now(case_open, admin_user)
+        assert not Attachment.objects.filter(case=case_open).exists()
+        assert path.exists()
     assert not path.exists()
 
 

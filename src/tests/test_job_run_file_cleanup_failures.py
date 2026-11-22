@@ -13,6 +13,7 @@ from django.utils import timezone
 from core.models import Attachment, AuditLog, Event, ImportJob, StatisticsSnapshot
 from core.services.compliance import ComplianceStatus
 from core.services.compliance.retention import _retention_checks
+from core.services.file_vault import cleanup_orphan_storage_files
 from core.services.file_vault.storage import get_attachment_path
 from core.services.import_engine import import_file_path
 from core.views.health import _check_stale_jobs
@@ -130,7 +131,8 @@ def test_stale_import_file_failure_is_counted_and_retried(
 
 @pytest.mark.parametrize("custom_retention", [False, True], ids=["facility-period", "document-period"])
 @pytest.mark.parametrize("unlink_fails", [False, True], ids=["healthy", "permission-error"])
-def test_attachment_file_failure_rolls_back_and_retries(
+@pytest.mark.django_db(transaction=True)
+def test_attachment_file_failure_after_commit_is_reported_and_retried_by_orphan_cleanup(
     facility,
     settings_obj,
     settings,
@@ -161,7 +163,6 @@ def test_attachment_file_failure_rolls_back_and_retries(
     upload.parent.mkdir(parents=True, exist_ok=True)
     upload.write_bytes(b"synthetic encrypted-attachment placeholder")
     job, job_upload = _stale_upload(facility, "healthy-upload.enc")
-    event_before = (event.data_json, event.search_text, event.updated_at)
     old = _old_success()
     marker_before = (old.pk, old.timestamp, old.detail)
 
@@ -173,28 +174,22 @@ def test_attachment_file_failure_rolls_back_and_retries(
     assert other.history.count() == 1
     assert job.status == ImportJob.Status.ABORTED
     assert not job_upload.exists()
-    if unlink_fails:
-        _assert_failed_evidence(old, marker_before, command_error, output)
-        assert upload.exists()
-        assert Attachment.objects.filter(pk=attachment.pk, storage_filename=attachment.storage_filename).exists()
-        assert not event.is_deleted
-        assert event.deleted_at is None
-        assert (event.data_json, event.search_text, event.updated_at) == event_before
-        assert not event.history.exists()
-        snapshot = StatisticsSnapshot.objects.get(facility=facility)
-        assert snapshot.backend_data["_deleted"]["_statistics"]["total_contacts"] == 1
-        error, repeated_output = _run_with_file_failure(upload, True)
-        _assert_failed_evidence(old, marker_before, error, repeated_output)
-        assert Attachment.objects.filter(pk=attachment.pk).exists()
-        call_command("enforce_retention", stdout=StringIO())
-        event.refresh_from_db()
-    else:
-        assert command_error is None
-        assert "failed=0" in output
-    assert not upload.exists()
     assert not Attachment.objects.filter(pk=attachment.pk).exists()
     assert event.is_deleted
     assert event.history.count() == 1
     snapshot = StatisticsSnapshot.objects.get(facility=facility)
     assert snapshot.backend_data["_deleted"]["_statistics"]["total_contacts"] == 2
+    if unlink_fails:
+        _assert_failed_evidence(old, marker_before, command_error, output)
+        assert "Attachment cleanup failed after deletion of 1 event(s)" in str(command_error)
+        assert upload.exists()
+        assert cleanup_orphan_storage_files(min_age_seconds=0) == 1
+        call_command("enforce_retention", stdout=StringIO())
+        assert event.history.count() == 1
+        snapshot.refresh_from_db()
+        assert snapshot.backend_data["_deleted"]["_statistics"]["total_contacts"] == 2
+    else:
+        assert command_error is None
+        assert "failed=0" in output
+    assert not upload.exists()
     _assert_recovered(old)
