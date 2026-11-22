@@ -1126,3 +1126,31 @@ class TestDoktypFilterErreichtDieExporte:
 def other_facility(db):
     org = Organization.objects.create(name="Andere Org (Doktyp-Filter)")
     return Facility.objects.create(organization=org, name="Andere Einrichtung")
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("selected", [None, "sample-report-1"])
+def test_reports_tab_skips_overview_and_checks_availability_once(client, admin_user, monkeypatch, selected):
+    from unittest.mock import Mock
+
+    from core.reporting.registry import get_backend
+    from core.views import statistics
+
+    overview = Mock(wraps=statistics.get_statistics_hybrid)
+    monkeypatch.setattr(statistics, "get_statistics_hybrid", overview)
+    backend = get_backend("sample-report-1")
+    available = Mock(wraps=backend.is_available)
+    monkeypatch.setattr(backend, "is_available", available)
+    params = {"ansicht": "datensaetze"}
+    if selected:
+        params["bericht"] = selected
+    client.force_login(admin_user)
+
+    response = client.get(reverse("core:statistics"), params)
+
+    assert response.status_code == 200
+    assert b'id="dashboard-content"' not in response.content
+    assert b'data-testid="report-card-sample-report-1"' in response.content
+    assert bool(response.context["selected_backend"]) is bool(selected)
+    overview.assert_not_called()
+    available.assert_called_once()

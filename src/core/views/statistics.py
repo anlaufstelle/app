@@ -102,7 +102,7 @@ def get_backend_or_404_isolated(facility, slug):
         raise Http404(_("Bericht für diese Einrichtung nicht verfügbar.")) from None
 
 
-def resolve_report_backend(facility, query_params):
+def resolve_report_backend(backends, query_params):
     """``?bericht=<slug>`` → verfuegbares Backend dieser Einrichtung oder ``None``.
 
     Refs #1804 (Konzept §3.3): Die Berichtsauswahl ist URL-Zustand, kein
@@ -117,7 +117,7 @@ def resolve_report_backend(facility, query_params):
     slug = (query_params.get("bericht") or query_params.get("backend") or "").strip()
     if not slug:
         return None
-    return next((backend for backend in get_available_backends(facility) if backend.slug == slug), None)
+    return next((backend for backend in backends if backend.slug == slug), None)
 
 
 def build_report_panel_context(facility, backend, period_state) -> dict:
@@ -310,31 +310,16 @@ class StatisticsView(LeadOrAdminRequiredMixin, HTMXPartialMixin, View):
             # Dashboard durch den Klartext (Fehlerklasse #2358).
             return htmx_absage(str(exc), status=400)
 
-        # Refs #1804 (Entscheid F3): Bei gesetztem Doktyp-Filter faellt der
-        # Snapshot-Pfad weg — Monats-Aggregate kennen keine Zerlegung nach
-        # Dokumentationstyp. Der Preis (langsamer) ist bewusst gewaehlt; die
-        # Alternative waere ein Filter, der Diagramme trifft, KPI und Tabellen
-        # aber nicht — genau die Divergenz, die #1804 schliesst.
-        selected_doc_type = resolve_document_type_filter(facility, request.GET)
-        if selected_doc_type is not None:
-            stats = get_statistics(facility, period_state.date_from, period_state.date_to, selected_doc_type)
-            data_source = LIVE
-        else:
-            stats = get_statistics_hybrid(facility, period_state.date_from, period_state.date_to)
-            data_source = SNAPSHOT_HYBRID
-
-        # Refs #1813 (Konzept #1801 §7.1): der Reiter „Datensatz-Berichte" ist ein
-        # serverseitiger Modus derselben Route — Hausmuster der Bereichs-
-        # Konsolidierung (Zeitstrom ``?view=``, Refs #1124). Eine eigene Route
-        # scheidet aus: ``core:statistics_report_panel`` ist ein HTMX-Partial ohne
-        # ``base.html`` und antwortet ohne ``?backend=`` mit 400.
-        #
-        # Nur ``datensaetze`` ist gültig, alles andere fällt auf das Dashboard
-        # zurück: ein Tippfehler in einem Deep-Link soll eine bekannte Seite
-        # zeigen, keine leere. ``view_query`` hängt den Modus an die
-        # HTMX-Nachladeziele der Zeitraum-Auswahl — ohne ihn spränge der erste
-        # Filterklick zurück ins Dashboard.
         view_mode = parse_statistics_view(request.GET)
+        report_backends = get_available_backends(facility) if view_mode else []
+        selected_doc_type = None if view_mode else resolve_document_type_filter(facility, request.GET)
+        stats = None
+        data_source = LIVE if selected_doc_type is not None else SNAPSHOT_HYBRID
+        if not view_mode:
+            if selected_doc_type is not None:
+                stats = get_statistics(facility, period_state.date_from, period_state.date_to, selected_doc_type)
+            else:
+                stats = get_statistics_hybrid(facility, period_state.date_from, period_state.date_to)
 
         # Refs #1804 (Konzept §3.3): Die Berichtsauswahl ist URL-Zustand und
         # wird serverseitig gerendert — der frueher noetige JS-Workaround gegen
@@ -342,7 +327,7 @@ class StatisticsView(LeadOrAdminRequiredMixin, HTMXPartialMixin, View):
         # entfaellt damit ersatzlos. Das Panel wird nur im Berichte-Modus
         # gebaut: ``build_dataset`` ist teuer und hat auf der Uebersicht nichts
         # zu suchen.
-        selected_backend = resolve_report_backend(facility, request.GET) if view_mode else None
+        selected_backend = resolve_report_backend(report_backends, request.GET)
         # Refs #2070: fehlerisoliert — ein defektes Backend kostet seine eigene
         # Vorschau, nicht die ganze Seite (Kennzahlen, Diagramme, Kartenliste).
         report_panel = (
@@ -389,9 +374,7 @@ class StatisticsView(LeadOrAdminRequiredMixin, HTMXPartialMixin, View):
             "document_types": event_document_types(facility),
             # M5 P5 (Refs #1061): Berichts-Plugins (z. B. "Beispiel-Sachbericht")
             # fuer die Berichtsliste — nur fuer diese Facility verfuegbare.
-            # Refs #2070: fehlerisoliert je Backend, weil dieser Aufruf auf
-            # JEDER Statistik-Seite laeuft (auch der reinen KPI-Uebersicht).
-            "report_backends": get_available_backends(facility),
+            "report_backends": report_backends,
             "selected_backend": selected_backend,
             # Refs #1804: Der Zeitraum reist an den Karten-Links mit — sonst
             # faellt er beim ersten Berichtswechsel auf die Vorgabe zurueck.
