@@ -25,3 +25,24 @@ class TestComplianceCronChecks:
         page.wait_for_load_state("domcontentloaded")
         for key in ("snapshot_last_run", "breach_scan_last_run"):
             expect(page.locator(f"[data-testid='compliance-check-{key}']")).to_be_visible()
+
+
+def test_system_audit_header_search_stays_in_the_list(super_admin_page, base_url):
+    page = super_admin_page
+    page.set_viewport_size({"width": 390, "height": 844})
+    page.goto(f"{base_url}/system/audit/")
+    search = page.get_by_role("search")
+    field = search.get_by_role("textbox", name="Liste durchsuchen")
+    status = page.locator("#standard-table [role=status]").first
+
+    expect(field).to_be_visible()
+    expect(status).not_to_have_text("0 Treffer")
+    expect(page.get_by_test_id("global-search-open")).to_have_count(0)
+    field.fill("nonmatching-system-audit-e2e-term")
+    field.press("Enter")
+    expect(status).to_have_text("0 Treffer")
+    expect(search).to_have_attribute("action", "/system/audit/")
+
+    search.get_by_role("button", name="Suche zurücksetzen").click()
+    expect(status).not_to_have_text("0 Treffer")
+    expect(field).to_be_focused()
