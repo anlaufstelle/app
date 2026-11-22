@@ -921,6 +921,14 @@ class TestTenantModelScopeGuard:
             "``select_for_update()``-Reload des bereits aufgeloesten Users per eigener "
             "PK (Lock-Reihenfolge, Refs #1000) — kein Request-Input."
         ),
+        "security/mfa.py:generate_backup_codes:User": (
+            "Lock and clear the recovery proof for the authenticated account supplied by setup or renewal. "
+            "The primary key comes from the resolved user. Backup codes are account-wide (Refs #2856)."
+        ),
+        "security/mfa.py:issue_backup_recovery_proof:User": (
+            "Write the proof to the same account already locked by the facility-scoped mfa_change_transaction "
+            "after successful verification (Refs #2856)."
+        ),
         # --- (2) Reload/Sperre per bereits serverseitig aufgeloester PK ----
         "client/main.py:_delete_event_attachments_for_client:Event": (
             "``event_ids`` stammt aus der Loeschkaskade der bereits aufgeloesten Person "
