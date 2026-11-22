@@ -17916,3 +17916,7 @@ msgstr "Link"
 #: core/services/system/field_types.py
 msgid "Geben Sie eine vollständige HTTP- oder HTTPS-Adresse ein."
 msgstr "Enter a complete HTTP or HTTPS address."
+
+#: src/core/retention/legal_holds.py:759
+msgid "Für diesen Datensatz besteht eine aktive Aufbewahrungssperre."
+msgstr "An active legal hold protects this record."

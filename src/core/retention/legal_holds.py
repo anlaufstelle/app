@@ -743,18 +743,7 @@ def has_active_hold(facility, target_type, target_id):
     lockstep with ``LegalHold.is_active`` and the dashboard SQL filter near
     midnight (UTC vs. Berlin); see #1191 (Refs #1192).
     """
-    return (
-        LegalHold.objects.filter(
-            facility=facility,
-            target_type=target_type,
-            target_id=target_id,
-            dismissed_at__isnull=True,
-        )
-        .exclude(
-            expires_at__lt=timezone.localdate(),
-        )
-        .exists()
-    )
+    return _active_hold_ids(LegalHold.objects.filter(facility=facility, target_id=target_id), target_type).exists()
 
 
 def event_has_active_hold(event: Event, *, client_id, case_id) -> bool:
@@ -763,6 +752,25 @@ def event_has_active_hold(event: Event, *, client_id, case_id) -> bool:
         for target_type, target_id in (("Event", event.pk), ("Client", client_id), ("Case", case_id))
         if target_id is not None
     )
+
+
+class ActiveLegalHoldError(ValidationError):
+    def __init__(self):
+        super().__init__(_("Für diesen Datensatz besteht eine aktive Aufbewahrungssperre."), code="active_legal_hold")
+
+
+def assert_record_unheld(record):
+    """Reject mutations after the caller locks the current record and its parent rows."""
+    if isinstance(record, Client):
+        held = client_has_active_hold(record)
+    elif isinstance(record, Case):
+        held = case_has_active_hold(record)
+    elif isinstance(record, Event):
+        held = event_has_active_hold(record, client_id=record.client_id, case_id=record.case_id)
+    else:
+        raise ValueError(f"Unsupported Legal Hold record: {type(record).__name__}")
+    if held:
+        raise ActiveLegalHoldError()
 
 
 def _active_hold_ids(queryset, target_type):
@@ -775,11 +783,33 @@ def _active_hold_ids(queryset, target_type):
     wiederholen — eine zweite Kopie liefe auseinander, wie #1756 es fuer die
     Anonymisierungs-Einstiege gezeigt hat.
     """
-    return (
-        queryset.filter(target_type=target_type, dismissed_at__isnull=True)
-        .exclude(expires_at__lt=timezone.localdate())
-        .values_list("target_id", flat=True)
-    )
+    return active_legal_holds(queryset.filter(target_type=target_type)).values_list("target_id", flat=True)
+
+
+def active_legal_holds(queryset):
+    return queryset.filter(dismissed_at__isnull=True).exclude(expires_at__lt=timezone.localdate())
+
+
+def assert_linked_clients_unheld(facility_id, client_ids):
+    """Check direct holds on people already locked for a linked mutation."""
+    client_ids = {client_id for client_id in client_ids if client_id is not None}
+    if (
+        client_ids
+        and _active_hold_ids(
+            LegalHold.objects.filter(facility_id=facility_id, target_id__in=client_ids), "Client"
+        ).exists()
+    ):
+        raise ActiveLegalHoldError()
+
+
+def redact_unheld_activity_context(activities, facility_id):
+    """Keep directly held activities intact during an otherwise permitted redaction."""
+    activity_ids = list(activities.select_for_update().order_by("pk").values_list("pk", flat=True))
+    if activity_ids:
+        held_ids = _active_hold_ids(LegalHold.objects.filter(facility_id=facility_id), "Activity")
+        activities.filter(pk__in=activity_ids).exclude(pk__in=held_ids).update(
+            context={"schema": 1, "action": Activity.Action.REDACTED.value}
+        )
 
 
 def get_active_hold_target_ids(facility, target_type="Event"):
@@ -904,14 +934,7 @@ def case_has_active_hold(case):
 def owner_has_active_hold(owner):
     """Aktiver Legal Hold, der die Anhaenge eines Owners schuetzt (Refs #1874).
 
-    Gebraucht vom **physischen** Anhang-Loeschpfad
-    (:func:`core.services.attachments.crud.purge_attachment_chain`). Der
-    bisherige UI-Entfernen-Pfad fragte gar nicht nach Holds — er brauchte es
-    auch nicht: ``soft_delete_attachment_chain`` setzt nur ``deleted_at``, die
-    verschluesselte Datei und die Zeile bleiben bitgleich erhalten. Ein Legal
-    Hold sichert Beweismittel; genau das leistet ein Soft-Delete noch. Ein
-    Purge dagegen macht die Datei unwiederbringlich — er ist der erste
-    Anhang-Pfad, an dem ein Hold ueberhaupt etwas zu verhindern hat.
+    Anhaenge und ihre Versionsketten bleiben unter einem Hold unveraendert.
 
     ``LegalHold.target_type`` ist ein freies ``CharField`` ohne ``choices``
     (ADR-044 §4); als Werte vergeben ``create_hold_for_target`` und die
@@ -919,8 +942,8 @@ def owner_has_active_hold(owner):
     nie selbst Hold-Ziel. Die Sperre wird deshalb ueber den Owner
     aufgeloest:
 
-    * **Ereignis** — eigener Event-Hold ODER (ueber die Person) der
-      Personen-Zweig unten,
+    * **Ereignis** — eigener Event-Hold, Hold des aktuellen Falls ODER
+      (ueber die Person) der Personen-Zweig unten,
     * **Person** — der Personen-Zweig,
     * **Fall** — eigener Case-Hold ODER der Personen-Zweig ueber ``case.client``.
       Bis #1818 gab es nur die zweite Haelfte, weil ``Case`` kein Hold-Ziel sein
@@ -942,7 +965,10 @@ def owner_has_active_hold(owner):
     """
     model_name = owner._meta.model_name
     if model_name == "event":
-        if has_active_hold(owner.facility, "Event", owner.pk):
+        case_id = (
+            Event.objects.for_facility(owner.facility_id).filter(pk=owner.pk).values_list("case_id", flat=True).first()
+        )
+        if event_has_active_hold(owner, client_id=None, case_id=case_id):
             return True
         client = owner.client
     elif model_name == "client":
@@ -954,6 +980,12 @@ def owner_has_active_hold(owner):
     else:
         raise ValueError(f"Kein zulaessiger Attachment-Owner: {owner._meta.label}")
     return client is not None and client_has_active_hold(client)
+
+
+def assert_attachment_owner_unheld(owner):
+    """Keep the same coverage for attachment changes and permanent deletion."""
+    if owner_has_active_hold(owner):
+        raise ActiveLegalHoldError()
 
 
 def client_has_active_hold(client):

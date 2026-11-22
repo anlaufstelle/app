@@ -71,7 +71,7 @@ class TestMoveCaseToTrashDoppelLoeschMeldung:
         fall.refresh_from_db()
 
         with pytest.raises(ValidationError) as exc_info:
-            _move_case_to_trash(fall, staff_user)
+            _move_case_to_trash(fall, staff_user, expected_client_id=fall.client_id)
 
         assert exc_info.value.messages == ["Der Fall liegt bereits im Papierkorb."]
 

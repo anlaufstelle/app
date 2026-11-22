@@ -37,7 +37,12 @@ from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 
 from core.models import Activity, AuditLog, Case, Client, DeletionRequest
-from core.retention.legal_holds import case_has_active_hold, exclude_cases_with_active_holds
+from core.retention.legal_holds import (
+    assert_record_unheld,
+    case_has_active_hold,
+    exclude_cases_with_active_holds,
+    redact_unheld_activity_context,
+)
 from core.services.audit import audit_event
 from core.services.case.state_contract import _raise_if_clients_revoked
 from core.services.dashboard import log_activity
@@ -155,7 +160,7 @@ def create_or_get_case_deletion_request(case, user, reason):
 CASE_OTHER_FACILITY_MESSAGE = _("Fall gehört zu einer anderen Einrichtung.")
 
 
-def _move_case_to_trash(case, user, **detail):
+def _move_case_to_trash(case, user, *, expected_client_id, **detail):
     """Shared core of both deletion paths (direct and approved).
 
     Sets ``is_deleted`` through the mixin method (which also fills
@@ -184,10 +189,13 @@ def _move_case_to_trash(case, user, **detail):
         # Keine Fallzeile in der Einrichtung — die Grenze melden statt eines
         # ``DoesNotExist`` (Refs #2373).
         raise ValidationError(CASE_OTHER_FACILITY_MESSAGE)
+    if case.client_id != expected_client_id:
+        raise ValidationError(_("Der Fall wurde zwischenzeitlich geändert — bitte die Ansicht neu laden."))
     if case.is_deleted:
         raise ValidationError(_("Der Fall liegt bereits im Papierkorb."))
     if case.anonymized_at is not None:
         raise ValidationError(_("Der Fall wurde bereits endgültig anonymisiert."))
+    assert_record_unheld(case)
     case.soft_delete(user=user)
     # Die Instanz des Aufrufers mitziehen: die View arbeitet nach dem
     # Verschieben mit ihr weiter und bekommt sie zurueck.
@@ -245,7 +253,7 @@ def soft_delete_case(case, user):
     assert_processing_allowed(row["client_id"], lock=True)
     if case_requires_four_eyes(case):
         raise ValidationError(_("Für Fälle einer Person mit Zusatzangaben ist ein Löschantrag mit Bestätigung nötig."))
-    return _move_case_to_trash(case, user, trigger="direct")
+    return _move_case_to_trash(case, user, expected_client_id=row["client_id"], trigger="direct")
 
 
 def _lock_person_and_case_then_request(deletion_request):
@@ -323,7 +331,7 @@ def approve_case_deletion(deletion_request, reviewer):
         # case lock. That person is not locked, and locking it now, behind the
         # case and the request, would reverse the order.
         raise ValidationError(_("Der Fall wurde zwischenzeitlich geändert — bitte die Ansicht neu laden."))
-    _move_case_to_trash(case, reviewer, deletion_request=str(deletion_request.pk))
+    _move_case_to_trash(case, reviewer, expected_client_id=locked_person_id, deletion_request=str(deletion_request.pk))
 
     deletion_request.status = DeletionRequest.Status.APPROVED
     deletion_request.reviewed_by = reviewer
@@ -428,6 +436,7 @@ def restore_case(case, user):
     # trash while its person is trashed or revoked (it would vanish from the
     # case list and the trash alike).
     _raise_if_clients_revoked([locked.client_id], actor_facility_id)
+    assert_record_unheld(locked)
     locked.restore()
     # Die Instanz des Aufrufers bekommt den frischen Stand der Zeile — auch
     # einen zwischenzeitlich geaenderten Personenbezug.
@@ -505,10 +514,11 @@ def _redact_case_activities(case) -> None:
     """Setzt den PII-freien Kontext als Defense-in-Depth zurueck (#1972)."""
     from django.contrib.contenttypes.models import ContentType
 
-    Activity.objects.for_facility(case.facility).filter(
+    activities = Activity.objects.for_facility(case.facility_id).filter(
         target_type=ContentType.objects.get_for_model(Case),
         target_id=case.pk,
-    ).update(context={"schema": 1, "action": Activity.Action.REDACTED.value})
+    )
+    redact_unheld_activity_context(activities, case.facility_id)
 
 
 def _redact_case_deletion_request(case) -> None:
@@ -540,7 +550,7 @@ def _detach_events(case) -> int:
 
 @transaction.atomic
 def anonymize_case(case, user=None, *, trigger):
-    """Endgueltige Tilgung eines Falls im Papierkorb (P3a) — ohne Zugangs-Guards.
+    """Endgueltige Tilgung eines Falls im Papierkorb (P3a) unter der Hold-Sperre.
 
     Anhangszeilen und ``case.data_json`` werden im selben ``atomic`` bereinigt
     (Invariante I-M1, ADR-039 §7). Dateien folgen nach dem Commit (Refs #3036).
@@ -549,6 +559,10 @@ def anonymize_case(case, user=None, *, trigger):
     """
     from core.services.file_vault import delete_attachments_for
 
+    locked = _lock_case_chain(case.facility_id, case.pk)
+    if locked is None or locked.client_id != case.client_id:
+        raise ValidationError(CASE_OTHER_FACILITY_MESSAGE)
+    assert_record_unheld(locked)
     deleted_at = case.deleted_at
     redact_case_content(case)
     redact_case_goals([case.pk])

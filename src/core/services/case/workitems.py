@@ -607,6 +607,7 @@ def _locked_workitems(workitems, user, *, protect_dynamic=False):
     decided at every locked row; any refused item raises
     :class:`WorkItemBatchForbiddenError` for the whole batch.
     """
+    from core.retention.legal_holds import assert_linked_clients_unheld
     from core.services.client.restriction import assert_processing_allowed
 
     for workitem in workitems:
@@ -680,6 +681,7 @@ def _locked_workitems(workitems, user, *, protect_dynamic=False):
     # ``client_id is None`` bleibt zulaessig: ohne Personenbezug gibt es nichts
     # einzuschraenken.
     checked = [item for item in locked if item.client_id is None or item.client_id in set(client_ids)]
+    assert_linked_clients_unheld(facility_id, [item.client_id for item in checked])
     skipped = len(locked) - len(checked)
     if skipped:
         logger.warning(
@@ -701,6 +703,7 @@ def create_workitem(facility, user, *, client=None, **data):
     am Stand der Formularpruefung.
     """
     from core.models import DocumentType
+    from core.retention.legal_holds import assert_linked_clients_unheld
     from core.services.client.restriction import assert_processing_allowed
     from core.services.dynamic_data import clean_dynamic_data, resolve_entity_document_type
     from core.services.dynamic_protection import lock_dynamic_protection
@@ -712,7 +715,9 @@ def create_workitem(facility, user, *, client=None, **data):
     lock_dynamic_protection(facility_id)
     assert_processing_allowed(client, lock=True)
     if client is not None:
-        _raise_if_clients_revoked([getattr(client, "pk", client)], facility_id)
+        client_id = getattr(client, "pk", client)
+        _raise_if_clients_revoked([client_id], facility_id)
+        assert_linked_clients_unheld(facility_id, [client_id])
     data["document_type"] = resolve_entity_document_type(
         facility, data.get("document_type"), entity_type=DocumentType.EntityType.WORKITEM, use_default=True
     )
@@ -777,6 +782,7 @@ def update_workitem(
     prevent those details from being reassigned to another person.
     """
     from core.models import DocumentType
+    from core.retention.legal_holds import assert_linked_clients_unheld
     from core.services.client.restriction import assert_processing_allowed
     from core.services.dynamic_data import clean_dynamic_data, resolve_entity_document_type
     from core.services.dynamic_protection import lock_dynamic_protection
@@ -855,6 +861,7 @@ def update_workitem(
     # before any write or audit row.
     if not can_user_mutate_workitem(user, locked_state):
         raise PermissionDenied(_("Keine Berechtigung für diese Aufgabe."))
+    assert_linked_clients_unheld(workitem.facility_id, locked_client_ids)
     try:
         check_version_conflict(workitem, expected_updated_at, require_token=require_version_token)
     except ValidationError as exc:
@@ -1013,6 +1020,7 @@ def update_workitem_status(workitem, new_status, user, *, expected_updated_at=No
     (``PermissionDenied``), damit die View die Aufgabe nicht vor der Person
     sperren muss.
     """
+    from core.retention.legal_holds import assert_linked_clients_unheld
     from core.services.client.restriction import assert_processing_allowed
     from core.services.security import check_version_conflict
 
@@ -1048,6 +1056,7 @@ def update_workitem_status(workitem, new_status, user, *, expected_updated_at=No
     # einer anderen Person zugewiesene Aufgabe wird hier abgewiesen.
     if not can_user_mutate_workitem(user, locked):
         raise PermissionDenied(_("Keine Berechtigung für diese Aufgabe."))
+    assert_linked_clients_unheld(locked.facility_id, [locked.client_id])
     check_version_conflict(locked, expected_updated_at, require_token=require_version_token)
     old_status = locked.status
 
@@ -1108,6 +1117,7 @@ def duplicate_recurring_workitem(workitem, user):
     Returns the newly created WorkItem, or ``None`` if ``recurrence`` is NONE
     or unknown, or if the source is already marked as duplicated.
     """
+    from core.retention.legal_holds import assert_linked_clients_unheld
     from core.services.client.restriction import assert_processing_allowed
 
     # Einrichtungsgrenze der handelnden Person vor jeder Lesung und Sperre.
@@ -1146,6 +1156,7 @@ def duplicate_recurring_workitem(workitem, user):
     new_due_date = _next_due_date(reference_date, source.recurrence)
     if new_due_date is None:
         return None
+    assert_linked_clients_unheld(source.facility_id, [source.client_id])
 
     new_remind_at = None
     if source.remind_at and source.due_date:

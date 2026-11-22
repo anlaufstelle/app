@@ -14,7 +14,13 @@ from core.models import AuditLog, Client, DocumentType
 from core.models.activity import Activity
 from core.models.recent_client_visit import RecentClientVisit
 from core.models.workitem import DeletionRequest
-from core.retention.legal_holds import client_has_active_hold, exclude_clients_with_active_holds
+from core.retention.legal_holds import (
+    active_legal_holds,
+    assert_record_unheld,
+    client_has_active_hold,
+    exclude_clients_with_active_holds,
+    redact_unheld_activity_context,
+)
 from core.services.audit import (
     apply_allowlisted_update,
     audit_client_event,
@@ -512,18 +518,14 @@ def _redact_legal_holds(client, event_ids: list) -> None:
     :func:`_redact_cases_and_episodes` zurueckgab, aber aus EINER Quelle fuer
     beide Seiten. Der ``Activity``-Zweig kam mit demselben Ticket dazu.
 
-    Hinweis zur Reichweite: ein **aktiver** Hold blockiert die Anonymisierung
-    an beiden Retention-Einstiegen — ``anonymize_eligible_soft_deleted_clients``
-    (Refs #1066) und der K-Anon-Bridge ``anonymize_clients`` (Refs #1756) —,
-    sodass in der Praxis nur aufgehobene/abgelaufene Holds hier ankommen. Der
-    Filter unterscheidet trotzdem nicht nach Aktivitaet: waere ein aktiver Hold
-    vorhanden, waere bereits die Anonymisierung selbst der Fehler — nicht
-    diese Redaktion.
+    Ein direkter Activity-Hold bewahrt die Protokollzeile und seine Begruendung
+    auch beim Anonymisieren der Person.
     """
     from core.models.retention import LegalHold
 
     targets = client_legal_hold_targets_q(client, event_ids)
-    LegalHold.objects.for_facility(client.facility).filter(targets).update(reason="[Anonymisiert]")
+    holds = LegalHold.objects.for_facility(client.facility_id).filter(targets)
+    holds.exclude(pk__in=active_legal_holds(holds).values("pk")).update(reason="[Anonymisiert]")
 
 
 def _delete_recent_visits(client) -> None:
@@ -580,8 +582,8 @@ def _redact_activities(client, event_ids: list) -> None:
     Refs #1067.
     """
     targets = client_activity_targets_q(client, event_ids)
-    Activity.objects.for_facility(client.facility).filter(targets).update(
-        context={"schema": 1, "action": Activity.Action.REDACTED.value}
+    redact_unheld_activity_context(
+        Activity.objects.for_facility(client.facility_id).filter(targets), client.facility_id
     )
 
 
@@ -653,17 +655,19 @@ def _redact_merged_source_references(client) -> None:
     from core.models.event import Event
     from core.models.retention import LegalHold, RetentionProposal
 
-    Activity.objects.for_facility(client.facility).filter(
+    activities = Activity.objects.for_facility(client.facility_id).filter(
         target_type=ContentType.objects.get_for_model(Event),
         target_id__in=moved_event_ids,
         created_at__lte=merged_at,
-    ).update(context={"schema": 1, "action": Activity.Action.REDACTED.value})
+    )
+    redact_unheld_activity_context(activities, client.facility_id)
     DeletionRequest.objects.filter(target_q(TARGET_EVENT, moved_event_ids), created_at__lte=merged_at).update(
         reason="[Anonymisiert]"
     )
-    LegalHold.objects.for_facility(client.facility).filter(
+    holds = LegalHold.objects.for_facility(client.facility_id).filter(
         target_q(TARGET_EVENT, moved_event_ids), created_at__lte=merged_at
-    ).update(reason="[Anonymisiert]")
+    )
+    holds.exclude(pk__in=active_legal_holds(holds).values("pk")).update(reason="[Anonymisiert]")
     proposals = RetentionProposal.objects.filter(target_q(TARGET_EVENT, moved_event_ids), proposed_at__lte=merged_at)
     for proposal in proposals.iterator():
         details = proposal.details or {}
@@ -749,6 +753,11 @@ def anonymize_client(client, user=None):
         bump_ban_revision_for_client_change,
         client_has_ban_banner_entries,
     )
+
+    locked = lock_clients([client.pk], facility=client.facility_id).get(client.pk)
+    if locked is None:
+        raise ValidationError(CLIENT_OTHER_FACILITY_MESSAGE)
+    assert_record_unheld(locked)
 
     had_banner_entries = client_has_ban_banner_entries(client)
     _redact_client_identity(client)
@@ -917,6 +926,7 @@ def update_client(client, user, *, old_stage=None, expected_updated_at=None, **f
         raise ValidationError(_("Diese Person ist bereits zusammengeführt."))
     if locked.is_deleted or not locked.is_active:
         raise ValidationError(CLIENT_WRITE_REVOKED_MESSAGE)
+    assert_record_unheld(locked)
     check_version_conflict(client, expected_updated_at)
     if old_stage is None:
         old_stage = client.contact_stage
@@ -1301,6 +1311,7 @@ def approve_client_deletion(deletion_request, reviewer):
         # Paritaet zu ``_move_case_to_trash``: ein zweiter Soft-Delete setzte
         # ``deleted_at`` neu und verlaengerte die Aufbewahrung um eine volle Frist.
         raise ValidationError(_("Diese Person liegt bereits im Papierkorb."))
+    assert_record_unheld(client)
     client.soft_delete(user=reviewer)
 
     deletion_request.status = DeletionRequest.Status.APPROVED
@@ -1425,6 +1436,7 @@ def restore_client(client, user):
         raise ValidationError("Person ist nicht im Papierkorb.")
     if locked.anonymized_at is not None:
         raise ValidationError(_("Diese Person wurde endgültig anonymisiert und kann nicht wiederhergestellt werden."))
+    assert_record_unheld(locked)
     locked.restore()
     for field in ("is_deleted", "deleted_at", "deleted_by_id", "search_text"):
         setattr(client, field, getattr(locked, field))

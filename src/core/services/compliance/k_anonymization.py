@@ -63,6 +63,11 @@ def k_anonymize_client(client):
     entfernt statt nachtraeglich angewendet, weil ein Anwenden neues Verhalten
     waere (kein Ticket-Auftrag dafuer).
     """
+    from core.retention.legal_holds import assert_record_unheld
+    from core.services.client.locking import lock_clients
+
+    locked = lock_clients([client.pk], facility=client.facility_id)[client.pk]
+    assert_record_unheld(locked)
     client.pseudonym = _pseudonym_hash(client)
     client.data_json = {}
     client.document_type = None

@@ -663,10 +663,7 @@ def lock_owner_rows_in_facility_order(owner) -> None:
     if owner.__class__.__name__ == "Client":
         Client.objects.for_facility(facility_id).filter(pk=owner.pk).select_for_update().only("pk").first()
         return
-    if getattr(owner, "client_id", None):
-        _lock_current_owner_person_then_owner(owner, facility_id)
-        return
-    type(owner).objects.filter(pk=owner.pk, facility=facility_id).select_for_update().only("pk").first()
+    _lock_current_owner_person_then_owner(owner, facility_id)
 
 
 def _owner_changed_message(owner):
@@ -854,14 +851,10 @@ def apply_attachment_changes(owner, user, request_post, request_files, file_fiel
     Aktualisiert anschliessend den Marker im ``owner.data_json``. ``owner`` ist
     ein ``Event``, ``Client`` oder ``Case`` (Refs #1738).
 
-    Sperr-Reihenfolge (Refs #2178): Haelt der Aufrufer eine eigene Transaktion,
-    sperrt :func:`lock_batch_attachment_rows` vor dem ersten Schreibvorgang alle
-    Ketten, die dieser Vorgang ersetzt oder loescht — erst danach laufen
-    REMOVE/REPLACE/ADD und damit der erste Advisory-Lock der Einrichtung. **Ohne
-    aeussere Transaktion entfaellt die Vorsperre**: dort schuetzt
-    jede Storage-Operation ihre Mutation in ihrer eigenen kurzen Transaktion,
-    niemand haelt einen Lock ueber mehrere Operationen, und
-    ``select_for_update`` waere im Autocommit-Modus ein Abbruch.
+    Alle Schreibschritte und der Dateimarker gehoeren in eine Transaktion.
+    Die Owner-Zeilen koordinieren den Hold; ``lock_batch_attachment_rows``
+    sperrt die betroffenen Ketten wie bisher vor dem ersten Advisory-Lock
+    (Refs #2178).
 
     ``staged_by_key`` (Refs #1956) ist das Ergebnis von
     :func:`stage_attachment_uploads`; gestagte Dateien, die hier keine DB-Zeile
@@ -873,6 +866,8 @@ def apply_attachment_changes(owner, user, request_post, request_files, file_fiel
     Cleanup bei Fehlern) und ``file_fields`` bleibt die ADD-Quelle. Mit
     ``staged_by_key`` wird ``file_fields`` nicht mehr gelesen.
     """
+    from core.retention.legal_holds import assert_attachment_owner_unheld
+
     own_staging = staged_by_key is None
     staged_all: list = []
     if own_staging:
@@ -883,42 +878,48 @@ def apply_attachment_changes(owner, user, request_post, request_files, file_fiel
     # raeumt bei ausbleibendem Commit alles weg).
     staged_pending = dict(staged_by_key)
     try:
-        # Einmal materialisieren: dieselbe Feldliste traegt die Sperrmenge und
-        # die Anwendung. Jedes Feld liest und schreibt nur seinen eigenen Slug,
-        # die Vorab-Materialisierung aendert daran nichts.
-        file_field_states = list(_iter_file_fields(owner, user, document_type))
-        # Refs #2178/#2260: Batch-Vertrag — die Owner-/Personenzeile und ALLE
-        # Zeilen, die dieser Vorgang ersetzt oder loescht, VOR dem ersten
-        # Schreibvorgang sperren. Sonst faellt die Zeilensperre des zweiten
-        # Commits hinter den Advisory-Lock des ersten, und die Owner-Zeile
-        # faellt (als aufgeschobene Fremdschluesselpruefung oder als
-        # ``owner.save`` am Ende) noch weiter dahinter. Dieser Einstieg nimmt
-        # die Stufen selbst und bedingungslos — ein Aufrufer, der sie bereits
-        # genommen hat, wird hier nur bestaetigt und nicht aufgehalten.
-        lock_batch_attachment_rows(
-            owner,
-            _batch_entry_ids(file_field_states, request_post, staged_pending),
-            creates_rows=_batch_legt_zeilen_an(file_field_states, staged_pending),
-            user=user,
-            field_templates=_batch_new_row_templates(file_field_states, staged_pending),
-        )
-        for slug, ft, current_entries, attachments_by_pk in file_field_states:
-            current_entries = _apply_remove(slug, current_entries, attachments_by_pk, request_post, owner, user)
-            updated_entries = _apply_replace(slug, current_entries, attachments_by_pk, staged_pending, ft, owner, user)
-            updated_entries = _apply_add(slug, updated_entries, staged_pending, ft, owner, user)
+        with quota_backstop_audit_boundary(), transaction.atomic():
+            # Einmal materialisieren: dieselbe Feldliste traegt die Sperrmenge und
+            # die Anwendung. Jedes Feld liest und schreibt nur seinen eigenen Slug,
+            # die Vorab-Materialisierung aendert daran nichts.
+            file_field_states = list(_iter_file_fields(owner, user, document_type))
+            entry_ids = _batch_entry_ids(file_field_states, request_post, staged_pending)
+            new_row_templates = _batch_new_row_templates(file_field_states, staged_pending)
+            # Refs #2178/#2260: Batch-Vertrag — die Owner-/Personenzeile und ALLE
+            # Zeilen, die dieser Vorgang ersetzt oder loescht, VOR dem ersten
+            # Schreibvorgang sperren. Sonst faellt die Zeilensperre des zweiten
+            # Commits hinter den Advisory-Lock des ersten, und die Owner-Zeile
+            # faellt (als aufgeschobene Fremdschluesselpruefung oder als
+            # ``owner.save`` am Ende) noch weiter dahinter. Dieser Einstieg nimmt
+            # die Stufen selbst und bedingungslos — ein Aufrufer, der sie bereits
+            # genommen hat, wird hier nur bestaetigt und nicht aufgehalten.
+            lock_batch_attachment_rows(owner, entry_ids, user=user, field_templates=new_row_templates)
+            if entry_ids or new_row_templates:
+                assert_attachment_owner_unheld(owner)
+            original_data = dict(owner.data_json or {})
+            for slug, ft, current_entries, attachments_by_pk in file_field_states:
+                current_entries = _apply_remove(slug, current_entries, attachments_by_pk, request_post, owner, user)
+                updated_entries = _apply_replace(
+                    slug, current_entries, attachments_by_pk, staged_pending, ft, owner, user
+                )
+                updated_entries = _apply_add(slug, updated_entries, staged_pending, ft, owner, user)
 
-            _write_file_marker(owner, slug, updated_entries)
+                _write_file_marker(owner, slug, updated_entries)
 
-        owner.save(update_fields=["data_json"])
+            if owner.data_json != original_data:
+                if not entry_ids and not new_row_templates:
+                    lock_owner_rows_in_facility_order(owner)
+                    assert_attachment_owner_unheld(owner)
+                owner.save(update_fields=["data_json"])
 
-        # Refs #1956: Zwischen Staging und Anwendung kann die Markerlage
-        # abweichen (nebenlaeufige Aenderung, Feldzuordnung entfernt). Eine
-        # gestagte Datei ohne DB-Zeile waere dann eine verschluesselte Waise
-        # auf der Disk, die kein Loeschpfad je erfasst — sofort entfernen
-        # statt auf den naechtlichen Orphan-Cleanup zu warten (#662).
-        for leftover in staged_pending.values():
-            for staged in leftover:
-                staged.output_path.unlink(missing_ok=True)
+            # Refs #1956: Zwischen Staging und Anwendung kann die Markerlage
+            # abweichen (nebenlaeufige Aenderung, Feldzuordnung entfernt). Eine
+            # gestagte Datei ohne DB-Zeile waere dann eine verschluesselte Waise
+            # auf der Disk, die kein Loeschpfad je erfasst — sofort entfernen
+            # statt auf den naechtlichen Orphan-Cleanup zu warten (#662).
+            for leftover in staged_pending.values():
+                for staged in leftover:
+                    staged.output_path.unlink(missing_ok=True)
     except Exception:
         # Nur was diese Funktion selbst gestagt hat, raeumt sie auch selbst weg
         # (#662). Beim Aufrufer-Staging haengt das Aufraeumen an dessen
@@ -1010,9 +1011,8 @@ def purge_attachment_chain(owner, entry_id):
     Diese Funktion ist der Gegenpart: sie erfasst die **ganze** Kette, auch
     bereits soft-geloeschte und ersetzte Glieder.
 
-    **Legal Hold ist ein harter Blocker** (:func:`owner_has_active_hold`). Der
-    Soft-Delete-Pfad kommt ohne diese Pruefung aus, weil er nichts vernichtet;
-    hier waere sie das Loeschen von Beweismitteln.
+    **Legal Hold ist ein harter Blocker** (:func:`owner_has_active_hold`).
+    Dieselbe fachliche Reichweite gilt beim Entfernen und Ersetzen.
 
     **Reihenfolge — erst DB, dann Disk.** Ein Prozessabbruch zwischen beiden
     Schritten hinterlaesst so eine referenzlose ``.enc``, die

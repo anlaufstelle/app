@@ -62,10 +62,9 @@ class TestApproveDeletionHonoursHolds:
 
         ``approve_deletion`` lädt das Ereignis selbst und reicht die Instanz an
         ``soft_delete_event`` weiter. Zwischen diesem Laden und dem Erwerb der
-        Ereignissperre liegt ein Fenster; wird das Ereignis darin einem
-        gehaltenen Fall zugeordnet (regulärer Service, kein ORM-Bypass), sah der
-        Guard die alte, fallslose Instanz. Der Wrapper bildet genau dieses
-        Fenster ab und lässt die Guards unangetastet.
+        Ereignissperre liegt ein Fenster. Wird das Ereignis darin einem Fall
+        zugeordnet und anschließend der Hold auf den Fall gesetzt, muss der
+        Guard die inzwischen wirksame Sperre an der frischen Zuordnung erkennen.
         """
         from core.models import Event
         from core.services.case.cases import assign_event_to_case, remove_event_from_case
@@ -75,14 +74,14 @@ class TestApproveDeletionHonoursHolds:
         dr = create_or_get_event_deletion_request(
             Event.objects.get(pk=case_event.pk), staff_user, reason="Auf Wunsch der Person"
         )[0]
-        _hold(facility, admin_user, "Case", case_open.pk)
         original = deletion_module.soft_delete_event
 
-        def _assign_to_the_held_case_first(event, user, **kwargs):
+        def _assign_then_hold(event, user, **kwargs):
             assign_event_to_case(case_open, Event.objects.get(pk=event.pk), staff_user)
+            _hold(facility, admin_user, "Case", case_open.pk)
             return original(event, user, **kwargs)
 
-        monkeypatch.setattr(deletion_module, "soft_delete_event", _assign_to_the_held_case_first)
+        monkeypatch.setattr(deletion_module, "soft_delete_event", _assign_then_hold)
 
         with pytest.raises(ValidationError) as exc_info:
             approve_deletion(dr, admin_user)

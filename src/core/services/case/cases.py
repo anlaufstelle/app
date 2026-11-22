@@ -145,6 +145,9 @@ def create_case(facility, user, client, title, lead_user=None, document_type=Non
     _raise_if_clients_revoked([client.pk], facility.pk)
     if lead_user and lead_user.facility_id != facility.pk:
         raise ValueError(_("Fallverantwortlicher gehört nicht zur Einrichtung."))
+    from core.retention.legal_holds import assert_linked_clients_unheld
+
+    assert_linked_clients_unheld(facility.pk, [client.pk])
 
     document_type = resolve_entity_document_type(
         facility, document_type, entity_type=DocumentType.EntityType.CASE, use_default=True
@@ -495,6 +498,12 @@ def assign_event_to_case(case, event, user):
     if previous_case_id == target.pk:
         event.refresh_from_db()
         return event
+    from core.retention.legal_holds import assert_record_unheld
+
+    assert_record_unheld(locked)
+    assert_record_unheld(target)
+    if previous is not None:
+        assert_record_unheld(previous)
     locked.case = target
     # Nur die Zuordnung (und ihr Zeitstempel): die uebrigen Spalten gehoeren
     # der Bearbeitung und der Tilgung, nicht der Zuordnung.
@@ -567,6 +576,10 @@ def remove_event_from_case(event, user, *, expected_case=None):
     from core.services.events.case_assignment import assert_case_assignable
 
     assert_case_assignable(previous_case, user)
+    from core.retention.legal_holds import assert_record_unheld
+
+    assert_record_unheld(locked)
+    assert_record_unheld(previous_case)
     locked.case = None
     locked.save(update_fields=["case", "updated_at"])
     audit_event(

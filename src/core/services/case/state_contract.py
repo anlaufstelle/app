@@ -153,6 +153,7 @@ def _locked_case(
     *,
     redacted_message=STATUS_CHANGE_REDACTED_MESSAGE,
     gone_message=STATUS_CHANGE_GONE_MESSAGE,
+    check_hold=True,
 ) -> Case:
     """Sperrt Person -> Fall und liefert die frische, gepruefte Fallzeile.
 
@@ -185,6 +186,10 @@ def _locked_case(
     )
     if locked.is_deleted or locked.anonymized_at is not None:
         raise ValidationError(redacted_message)
+    if check_hold:
+        from core.retention.legal_holds import assert_record_unheld
+
+        assert_record_unheld(locked)
     return locked
 
 

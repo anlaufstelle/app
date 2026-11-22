@@ -223,6 +223,7 @@ def create_event(
             facility.pk,
             redacted_message=CASE_WRITE_REDACTED_MESSAGE,
             gone_message=CASE_WRITE_GONE_MESSAGE,
+            check_hold=False,
         )
         # Refs #2533: recheck OPEN and role/type visibility on the locked row,
         # using the same whitelist as the form, picker and redisplay.
@@ -230,9 +231,15 @@ def create_event(
 
         if not assignable_cases(facility, user).filter(pk=case.pk).exists():
             raise CaseAssignmentError({"case": _("Der Fall ist nicht mehr verfügbar oder nicht zugänglich.")})
-
     if user is not None and not user_can_see_document_type(user, document_type):
         raise PermissionDenied(_("Diese Dokumentation darf von Ihrer Rolle nicht erstellt werden."))
+
+    from core.retention.legal_holds import assert_linked_clients_unheld, assert_record_unheld
+
+    if case is not None:
+        assert_record_unheld(case)
+    elif client is not None:
+        assert_linked_clients_unheld(facility.pk, [client.pk])
 
     # The person rule comes from the stored type row. A type instance loaded
     # before this transaction can carry an old system type or stage; the
@@ -401,6 +408,7 @@ def lock_event_for_edit(event):
     and event already held. A second call in the same transaction
     (``update_event``) reads the same binding and locks nothing new.
     """
+    from core.retention.legal_holds import assert_record_unheld
     from core.services.case.state_contract import EVENT_WRITE_GONE_MESSAGE, _raise_if_clients_revoked
     from core.services.client.restriction import assert_processing_allowed
 
@@ -411,16 +419,17 @@ def lock_event_for_edit(event):
     client_id = binding[0]
     assert_processing_allowed(client_id, lock=True)
     _raise_if_clients_revoked([client_id] if client_id is not None else [], event.facility_id)
-    is_deleted = (
+    locked = (
         Event._base_manager.filter(pk=event.pk, facility_id=event.facility_id, client_id=client_id)
         .select_for_update()
-        .values_list("is_deleted", flat=True)
+        .only("is_deleted", "client", "case", "facility")
         .first()
     )
-    if is_deleted is None:
+    if locked is None:
         raise ValidationError(EVENT_WRITE_GONE_MESSAGE)
-    if is_deleted:
+    if locked.is_deleted:
         raise ValidationError(EVENT_EDIT_DELETED_MESSAGE)
+    assert_record_unheld(locked)
     if event.client_id != client_id:
         event.client_id = client_id
 

@@ -313,9 +313,11 @@ def _commit_staged_upload(owner, field_template, staged, user, *, supersedes=Non
         # Batch-Einstieg die Stufe fuer den ganzen Vorgang bereits genommen,
         # findet diese Abfrage die Zeilen gehalten vor und wartet nicht; eine
         # Behauptung des Aufrufers, sie sei erfolgt, liesse sich nicht pruefen.
+        from core.retention.legal_holds import assert_attachment_owner_unheld
         from core.services.attachments.crud import lock_owner_rows_in_facility_order
 
         lock_owner_rows_in_facility_order(owner)
+        assert_attachment_owner_unheld(owner)
         # SPERR-REIHENFOLGE (Refs #2178): (1) Attachment-Zeile, (2) Advisory-Lock
         # der Einrichtung (Kontingent = Audit-Hashkette, ein einziger Key).
         # Dieselbe Reihenfolge haelt ``soft_delete_attachment_chain`` ein (erst
@@ -479,9 +481,11 @@ def soft_delete_attachment_chain(owner, entry_id, user, *, audit=True, field=Non
     Returns: Anzahl der neu soft-deleted Attachments in der Kette.
     """
     with transaction.atomic():
+        from core.retention.legal_holds import assert_attachment_owner_unheld
         from core.services.attachments.crud import lock_attachment_rows_in_facility_order
 
         lock_attachment_rows_in_facility_order(owner, [entry_id], lock_owner_rows=True)
+        assert_attachment_owner_unheld(owner)
         qs = owner.attachments.filter(entry_id=entry_id, deleted_at__isnull=True)
         if audit and field is None:
             field = qs.values_list("field_template__slug", flat=True).first()
