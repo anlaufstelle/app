@@ -4,6 +4,7 @@ import re
 from urllib.parse import urlparse
 
 import pytest
+from playwright.sync_api import expect
 
 from tests.e2e._selectors import (
     find_deletion_approve_button,
@@ -101,7 +102,7 @@ class TestFourEyesPrincipleReview:
         # Refs #1119: Event-Genehmigung führt konsistent zurück in die
         # Löschantragsliste (vorher überraschend in den Zeitstrom).
         lead_page.wait_for_url(re.compile(r"/deletion-requests/$"), timeout=10000)
-        assert lead_page.locator("text=Genehmigt").count() > 0
+        expect(lead_page.get_by_text("Löschantrag wurde genehmigt.", exact=True)).to_be_visible()
 
     def test_lead_can_reject_deletion_request(self, authenticated_page, lead_page, base_url):
         """Lead (emma) lehnt von admin gestellten Löschantrag ab.
@@ -110,7 +111,7 @@ class TestFourEyesPrincipleReview:
 
         Verifiziert:
         - Flash-Message ``Löschantrag wurde abgelehnt.``
-        - Antrag landet in der ``Abgelehnt``-Sektion der Liste mit
+        - Der Statusfilter ``Abgelehnt`` zeigt den Antrag mit
           ``Geprüft von: <reviewer>``.
         - Antragsbegründung (``dr.reason`` vom Antragsteller) bleibt sichtbar.
 
@@ -141,20 +142,16 @@ class TestFourEyesPrincipleReview:
         flash = lead_page.locator("[role='status'] :text-matches('abgelehnt', 'i')").first
         flash.wait_for(state="visible", timeout=5000)
 
-        # Antrag landet in der Abgelehnt-Sektion der Liste.
-        lead_page.goto(f"{base_url}/deletion-requests/")
-        lead_page.wait_for_load_state("domcontentloaded")
+        expect(_find_deletion_request_card(lead_page, event_path)).to_have_count(0)
+        lead_page.locator("#standard-table [data-filter-panel-toggle]").click()
+        lead_page.locator("#table-filter-status").select_option("rejected")
         rejected_section = lead_page.locator("section:has(h2:has-text('Abgelehnt'))")
-        rejected_section.wait_for(state="visible", timeout=5000)
-        # Mind. ein Eintrag in der Abgelehnt-Sektion.
-        rejected_card = rejected_section.locator(".bg-surface").first
-        assert rejected_card.is_visible(), "Kein abgelehnter Antrag in der Liste sichtbar."
-        # Reviewer-Anzeige enthält den Reviewer-Namen oder Username.
-        assert "Geprüft von" in rejected_section.inner_text()
-        # Antragsbegründung bleibt sichtbar (vom Antragsteller bei Antrag gesetzt).
-        assert "E2E-Test" in rejected_section.inner_text(), (
-            "Antragsbegründung sollte in der Abgelehnt-Card sichtbar bleiben."
+        rejected_card = rejected_section.locator(".bg-surface").filter(
+            has=lead_page.locator(f'a[href$="{event_path}"]')
         )
+        expect(rejected_card).to_be_visible()
+        expect(rejected_card).to_contain_text("Geprüft von")
+        expect(rejected_card).to_contain_text("E2E-Test")
 
 
 class TestReviewerNotRequester:
