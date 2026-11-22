@@ -813,22 +813,21 @@ class TestApplyAttachmentChanges:
 
         assert sample_event.attachments.get().created_by == lead_user
 
-    def test_speichert_ausschliesslich_data_json(self, staff_user, sample_event, dt_file, medienordner):
+    def test_speichert_ausschliesslich_data_json(self, staff_user, sample_event, ft_file, dt_file, medienordner):
         """Pin: ``x_apply_attachment_changes__mutmut_70`` —
         ``save(update_fields=["data_json"])`` -> ``save(update_fields=None)``.
 
         Der feld-gescopte Save haelt das Lost-Update-Fenster zu (Refs #584):
         alles ausser ``data_json`` bleibt an der Owner-Zeile unberuehrt. Der
         Voll-Save des Mutanten schriebe den kompletten In-Memory-Stand
-        zurueck. Der reine Text-Edit (weder Uploads noch REMOVE) ist der
-        haeufigste Pfad und erreicht den Save unveraendert.
+        zurueck. Der Upload erzeugt einen neuen Marker und löst den Save aus.
 
         Abweichung beim Mutanten: der Spion sieht
         ``call(update_fields=None)`` statt ``call(update_fields=["data_json"])``.
         """
         spy = _spy_save(sample_event)
 
-        apply_attachment_changes(sample_event, staff_user, {}, {}, {}, dt_file)
+        apply_attachment_changes(sample_event, staff_user, {}, {}, {ft_file.slug: [_upload("neu.pdf")]}, dt_file)
 
         spy.assert_called_once_with(update_fields=["data_json"])
 
