@@ -37,16 +37,9 @@ def test_normal_requests_use_each_individual_approval_workflow(request, staff_us
 
 
 @pytest.mark.parametrize(
-    "target_type,fixture,expected_status",
-    [
-        ("Client", "client_identified", "approved"),
-        ("Event", "sample_event", "pending"),
-        ("Case", "case_open", "approved"),
-    ],
+    "target_type,fixture", [("Client", "client_identified"), ("Event", "sample_event"), ("Case", "case_open")]
 )
-def test_approval_hold_policy_matches_individual_workflow(
-    request, staff_user, lead_user, target_type, fixture, expected_status
-):
+def test_bulk_approval_cannot_trash_a_held_record(request, staff_user, lead_user, target_type, fixture):
     target = request.getfixturevalue(fixture)
     deletion_request = DeletionRequest.objects.create(
         facility=staff_user.facility,
@@ -66,10 +59,10 @@ def test_approval_hold_policy_matches_individual_workflow(
     result = perform_bulk_action(request_for(lead_user), token)
     target.refresh_from_db()
     deletion_request.refresh_from_db()
-    assert deletion_request.status == expected_status
-    assert target.is_deleted == (expected_status == "approved")
-    assert result[0]["status"] == ("done" if expected_status == "approved" else "error")
-    assert result[0]["message"]
+    assert deletion_request.status == DeletionRequest.Status.PENDING
+    assert not target.is_deleted
+    assert result[0]["status"] == "error"
+    assert "Aufbewahrungssperre" in result[0]["message"]
 
 
 def test_cases_can_be_assigned_cleared_closed_and_reopened(staff_user, lead_user, case_open):
