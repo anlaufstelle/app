@@ -875,6 +875,7 @@ class TestMovedEventTraceRedactionKeepsEveryTargetType:
             target_id=merged_source["moved_event"].pk,
             reason="Klartext-Begruendung",
             created_by=lead_user,
+            dismissed_at=timezone.now(),
         )
         decoy = LegalHold.objects.create(
             facility=merged_source["source"].facility,
@@ -882,6 +883,7 @@ class TestMovedEventTraceRedactionKeepsEveryTargetType:
             target_id=merged_source["moved_event"].pk,
             reason="Fremdtyp, ID-Kollision",
             created_by=lead_user,
+            dismissed_at=timezone.now(),
         )
 
         client_main._redact_merged_source_references(merged_source["source"])

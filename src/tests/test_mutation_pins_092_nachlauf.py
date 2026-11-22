@@ -683,16 +683,14 @@ class TestMergeTombstoneRedactionKeepsBothItsAxes:
 
         Der LegalHold-Zweig laeuft ueber ``for_facility(client.facility)`` —
         die Negativkontrolle ist deshalb folgerichtig eine andere PERSON
-        derselben Einrichtung, und zwar mit einem AKTIVEN Hold (Ablauf in der
-        Zukunft): uebrig bliebe
-        ``for_facility(...).filter(target_type="Event", created_at__lte=merged_at)``,
-        also saemtliche Ereignis-Holds der Einrichtung von vor dem Merge.
+        derselben Einrichtung mit einem abgelaufenen Hold. Der Typfilter und
+        die Zeitgrenze allein wuerden den Hold zur Redaktion zulassen.
 
         Original: nur der Hold zum gewanderten Ereignis verliert seine
         Begruendung.
-        Mutant: auch der fremde, aktive Hold. Abweichender Wert:
+        Mutant: auch der fremde Hold. Abweichender Wert:
         ``other.reason`` ist beim Mutanten ``"[Anonymisiert]"`` statt
-        ``"Laufende Aufbewahrungspflicht einer anderen Person"``.
+        ``"Aufbewahrungspflicht einer anderen Person"``.
         """
         source = _make_person(facility, staff_user, "Merge-Quelle-70")
         target = _make_person(facility, staff_user, "Merge-Ziel-70")
@@ -702,8 +700,8 @@ class TestMergeTombstoneRedactionKeepsBothItsAxes:
             facility,
             other_event,
             lead_user,
-            "Laufende Aufbewahrungspflicht einer anderen Person",
-            expires_at=timezone.localdate() + timedelta(days=90),
+            "Aufbewahrungspflicht einer anderen Person",
+            expires_at=timezone.localdate() - timedelta(days=1),
         )
 
         scenario = _build_merge_scenario(facility, source, target, doc_type_contact, staff_user, lead_user)
@@ -713,7 +711,7 @@ class TestMergeTombstoneRedactionKeepsBothItsAxes:
         scenario.hold.refresh_from_db()
         other.refresh_from_db()
         assert scenario.hold.reason == "[Anonymisiert]"
-        assert other.reason == "Laufende Aufbewahrungspflicht einer anderen Person"
+        assert other.reason == "Aufbewahrungspflicht einer anderen Person"
 
     def test_a_legal_hold_ordered_after_the_merge_survives(self, facility, doc_type_contact, staff_user, lead_user):
         """Ein Hold von NACH dem Merge behaelt seine Begruendung.
@@ -723,8 +721,8 @@ class TestMergeTombstoneRedactionKeepsBothItsAxes:
 
         Dieselbe Zeitgrenze wie beim Loeschantrag, nur auf der Hold-Achse: ein
         nach dem Merge angeordneter Hold auf ein gewandertes Ereignis gehoert
-        zur Akte des ZIELS und begruendet dort eine laufende
-        Aufbewahrungspflicht. Er haengt am zweiten gewanderten Ereignis
+        zur Akte des ZIELS. Er ist zum Redaktionszeitpunkt abgelaufen und
+        haengt am zweiten gewanderten Ereignis
         (``spare_event``), weil ``unique_active_legal_hold`` je Ziel nur EINEN
         nicht aufgehobenen Hold zulaesst; im ``moved_events``-Inventar steht es
         genauso.
@@ -744,7 +742,7 @@ class TestMergeTombstoneRedactionKeepsBothItsAxes:
             scenario.spare_event,
             lead_user,
             f"Behoerdenanordnung zur Akte von {target.pseudonym}",
-            expires_at=timezone.localdate() + timedelta(days=90),
+            expires_at=timezone.localdate() - timedelta(days=1),
         )
 
         _redact_merged_source_references(source)
