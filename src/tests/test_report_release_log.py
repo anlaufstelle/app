@@ -658,3 +658,23 @@ class TestExportUeberlebtDieAuditRetention:
         releases = build_release_overview(facility)
 
         assert releases[0].date_from == date(2020, 1, 1)
+
+
+@pytest.mark.django_db
+def test_repeated_releases_reuse_overlaps_with_distinct_reports(facility, lead_user, django_assert_num_queries):
+    for _ in range(8):
+        _backend_export(facility, lead_user, "sample-report-1", "2026-01-01", "2026-01-31")
+        _backend_export(facility, lead_user, "monthly-trend", "2026-01-01", "2026-01-31")
+    for _ in range(5):
+        _backend_export(facility, lead_user, "sample-report-1", "2026-01-01", "2026-12-31")
+
+    with django_assert_num_queries(2):
+        releases = build_release_overview(facility, limit=5)
+
+    assert len(releases) == 5
+    for release in releases:
+        assert set(release.overlaps) == {
+            "sample-report-1 2026-01-01 – 2026-01-31",
+            "monthly-trend 2026-01-01 – 2026-01-31",
+        }
+        assert len(release.overlaps) == 2

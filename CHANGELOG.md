@@ -88,6 +88,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **Dokumentationstyp-Liste lädt auch bei vielen Ereignissen** (#2944) — Die Liste unter Konfiguration → Dokumentationstypen landet bei einem großen Ereignisbestand nicht mehr in der Offline-Ansicht. Die angezeigten Ereigniszahlen bleiben gleich.
 - **Korrekturen aus der Qualitätsprüfung** (#3029) — „Person anlegen“ im Kontaktformular, Berichtigungsanträge, Werte entfernter Felder, gespeicherte Zeitraumfilter, CSV-Zeilennummern und die Offline-Nachsendung von Strichliste und Aufgaben verlieren keine Eingaben mehr. Der Wartungsmodus lässt sich auch nach abgelaufener Bestätigung wieder beenden.
 
+### Performance
+
+- **Überschneidungen in der Freigabeübersicht** (#3066) — Wiederholte Freigaben verwenden dieselbe Zeitraumauswertung. Gleiche Hinweise erscheinen pro Freigabe einmal.
+
 ### Docs
 
 - **Anleitungen für Listen und Datenschutz** (#2825, #2826) — Deutsche und englische Handbücher erläutern Feldfilter, persönliche Ansichten, Sammelaktionen und deren Datenschutzgrenzen. Das Betriebs-Handbuch beschreibt Indexprüfung und Schlüsselrotation; reproduzierbare Filtermessungen dokumentieren die Grenzen lokaler Leistungsnachweise.

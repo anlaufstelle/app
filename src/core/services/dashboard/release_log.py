@@ -219,40 +219,41 @@ def build_release_overview(facility, limit: int = RELEASE_LOG_LIMIT, *, offset: 
     history = release_queryset(facility)
     if entries is None:
         entries = history.only("timestamp", "target_type", "detail")[offset : offset + limit]
+    overlaps_by_period: dict[tuple[str, str, date, date], tuple[str, ...]] = {}
     result = []
     for entry in entries:
         release = _as_release(entry)
         if release.date_from is None or release.date_to is None:
             result.append(release)
             continue
-        artifacts = related_report_slugs(release.backend) if release.backend else {release.artifact}
-        candidates = (
-            history.annotate(
-                release_artifact=Coalesce(
-                    NullIf(KeyTextTransform("backend", "detail"), Value("")),
-                    NullIf(KeyTextTransform("format", "detail"), Value("")),
-                    F("target_type"),
-                    output_field=CharField(),
+        key = (release.artifact, release.backend, release.date_from, release.date_to)
+        if key not in overlaps_by_period:
+            artifacts = related_report_slugs(release.backend) if release.backend else {release.artifact}
+            candidates = (
+                history.annotate(
+                    release_artifact=Coalesce(
+                        NullIf(KeyTextTransform("backend", "detail"), Value("")),
+                        NullIf(KeyTextTransform("format", "detail"), Value("")),
+                        F("target_type"),
+                        output_field=CharField(),
+                    )
+                )
+                .filter(
+                    release_artifact__in=artifacts,
+                    detail__date_from__lte=release.date_to.isoformat(),
+                    detail__date_to__gte=release.date_from.isoformat(),
+                )
+                .exclude(
+                    release_artifact=release.artifact,
+                    detail__date_from=release.date_from.isoformat(),
+                    detail__date_to=release.date_to.isoformat(),
+                )
+                .only("timestamp", "target_type", "detail")
+            )
+            overlaps_by_period[key] = tuple(
+                dict.fromkeys(
+                    other.label for candidate in candidates if _overlaps(release, other := _as_release(candidate))
                 )
             )
-            .filter(
-                release_artifact__in=artifacts,
-                detail__date_from__lte=release.date_to.isoformat(),
-                detail__date_to__gte=release.date_from.isoformat(),
-            )
-            .exclude(
-                release_artifact=release.artifact,
-                detail__date_from=release.date_from.isoformat(),
-                detail__date_to=release.date_to.isoformat(),
-            )
-            .only("timestamp", "target_type", "detail")
-        )
-        result.append(
-            dataclasses.replace(
-                release,
-                overlaps=tuple(
-                    other.label for candidate in candidates if _overlaps(release, other := _as_release(candidate))
-                ),
-            )
-        )
+        result.append(dataclasses.replace(release, overlaps=overlaps_by_period[key]))
     return result
