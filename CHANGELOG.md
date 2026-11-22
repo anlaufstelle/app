@@ -108,6 +108,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Docs
 
 - **Anleitungen für Listen und Datenschutz** (#2825, #2826) — Deutsche und englische Handbücher erläutern Feldfilter, persönliche Ansichten, Sammelaktionen und deren Datenschutzgrenzen. Das Betriebs-Handbuch beschreibt Indexprüfung und Schlüsselrotation; reproduzierbare Filtermessungen dokumentieren die Grenzen lokaler Leistungsnachweise.
+- **Medien-Restore und Backup-Rotation** (#3077) — Die Handbücher beschreiben die separate Sicherung und den Austausch von Medien sowie Fristen und Voraussetzungen der lokalen Rotation.
+
 
 ## [0.99.11] - 2026-11-16
 

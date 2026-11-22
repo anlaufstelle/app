@@ -1457,7 +1457,7 @@ cd /opt/anlaufstelle
 sudo sh -c 'umask 0027 && ./scripts/ops/backup.sh'
 ```
 
-The script loads `.env`, backs up PostgreSQL **and** the encrypted file vault (`MEDIA_ROOT`), compresses both archives, encrypts them with AES-256-CBC, and writes an HMAC-SHA256 sidecar for each archive. Files are stored below `BACKUP_HOST_DIR` in `daily/`, `weekly/`, and `monthly/`; built-in rotation retains them for 7, 28, and 90 days respectively.
+The script loads `.env`, backs up PostgreSQL **and** the encrypted file vault (`MEDIA_ROOT`), compresses both archives, encrypts them with AES-256-CBC, and writes an HMAC-SHA256 sidecar for each archive. Files are stored below `BACKUP_HOST_DIR` in `daily/`, `weekly/`, and `monthly/`; local rotation removes files after 8, 29 and 91 full days respectively on the next successful rotation run. A failed off-site sync suspends local deletion.
 
 Prerequisites in `.env`:
 
@@ -1533,7 +1533,7 @@ Copying only the dump, the media archive and their sidecars is not enough to res
 
 1. Schedule a maintenance window, block public access, and prepare an empty target database with the same role names as the backed-up system. The application role (`POSTGRES_USER`, `NOBYPASSRLS`) and the admin/owner role (`POSTGRES_ADMIN_USER`, `BYPASSRLS`) must exist before data is loaded. The complete destructive procedure for a new host is in (DE: [Disaster Recovery § 6](../disaster-recovery.md#6-wiederherstellung-auf-einem-fabrikfrischen-host)).
 
-2. Ensure that the DB and web containers are running for the database and media restore while Caddy and cron remain stopped.
+2. Before restoring over an existing installation, back up the current media separately. Keep the database running and stop Caddy, web and cron. The restore uses the maintenance service for media operations.
 
 3. Start the restore from the repository root. The second argument is optional, but required for a complete recovery including file attachments. The backup files belong to the account `backup.sh` runs under (root in the recommended setup) and, except for the manifest, are readable only by that account (`0600`, including the `.hmac` signatures). Therefore run `restore.sh` as that owner, with `sudo` in the recommended setup; an operating account that only reads through the group cannot verify the set and aborts. The script reads the `.env` itself, so `sudo` loses no settings:
 
@@ -1547,7 +1547,7 @@ sudo ./scripts/ops/restore.sh \
   "$BACKUP_HOST_DIR/daily/anlaufstelle_YYYY-MM-DD_HHMMSS_media.tar.gz.enc"
 ```
 
-Before even asking for confirmation, the script first verifies the manifest (HMAC), then the set binding (set ID, dump hash, media hash including an existing sidecar), then the database HMAC and, when the second argument was supplied, the media HMAC. It rejects a media archive the manifest does not bind. The script checks the set's audit anchor (`audit_hwm-<timestamp>.json` next to the dump) using the configured path or the Compose default: a missing or empty copy, or a hash that differs from the manifest, aborts the restore. After restoring the database it imports the anchor onto its own volume. Only `--skip-audit-anchor` on a host without a custom path explicitly permits a restore without anchor validation or import; such a run does not prove an anchored chain ((DE: [Disaster Recovery § 6 Step 4b](../disaster-recovery.md#schritt-4b--audit-hwm-zurückspielen-und-kette-prüfen)), German). Only after all preflight checks succeed and the operator enters `ja` does it restore the database; it repeats the corresponding check immediately before each archive is used, then replaces and extracts the media contents. The SQL dump is deliberately loaded through the local bootstrap superuser (`POSTGRES_SUPERUSER`, default `postgres`): only that role can reliably restore the included owner/`FORCE RLS` statements and data copies. If media extraction aborts, the media contents are incomplete and the full media restore must be repeated.
+Before even asking for confirmation, the script first verifies the manifest (HMAC), then the set binding (set ID, dump hash, media hash including an existing sidecar), then the database HMAC and, when the second argument was supplied, the media HMAC. It rejects a media archive the manifest does not bind. The script checks the set's audit anchor (`audit_hwm-<timestamp>.json` next to the dump) using the configured path or the Compose default: a missing or empty copy, or a hash that differs from the manifest, aborts the restore. After restoring the database it imports the anchor onto its own volume. Only `--skip-audit-anchor` on a host without a custom path explicitly permits a restore without anchor validation or import; such a run does not prove an anchored chain ((DE: [Disaster Recovery § 6 Step 4b](../disaster-recovery.md#schritt-4b--audit-hwm-zurückspielen-und-kette-prüfen)), German). Only after all preflight checks succeed and the operator enters `ja` does it restore the database; it repeats the corresponding check immediately before each archive is used, then extracts media into a staging directory and checks the restored attachment paths. With writers stopped, it switches databases and activates the prepared media. After a successful media switch it removes the previous media tree. The SQL dump is deliberately loaded through the local bootstrap superuser (`POSTGRES_SUPERUSER`, default `postgres`): only that role can reliably restore the included owner/`FORCE RLS` statements and data copies. If extraction fails, the previous media tree stays active. Resolve the error and repeat the restore.
 
 4. Run migrations with the admin role, then start the stack:
 
@@ -2639,5 +2639,5 @@ Person anonymization clears these dynamic fields as well as related titles and g
 
 <!-- translation-source: docs/admin-guide.md -->
 <!-- translation-version: v0.99.11 -->
-<!-- source-hash: e75cf2e012de2a73a395522760da2c75534536fc -->
+<!-- source-hash: 7ef1dcf926fb9bf4c391497490e027798b8c74a8 -->
 <!-- translation-date: 2026-11-21 -->
