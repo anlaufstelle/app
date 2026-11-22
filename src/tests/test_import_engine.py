@@ -8,13 +8,16 @@ unterscheidet sie (kein Validierungs-Drift).
 """
 
 import io
+from concurrent.futures import ThreadPoolExecutor
 from datetime import timedelta
+from threading import Event as ThreadEvent
+from time import monotonic, sleep
 from unittest import mock
 
 import pytest
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.core.files.uploadedfile import SimpleUploadedFile
-from django.db import DatabaseError, IntegrityError
+from django.db import DatabaseError, IntegrityError, close_old_connections, connection
 from django.utils import timezone
 
 from core.models import (
@@ -29,6 +32,7 @@ from core.models import (
     Settings,
 )
 from core.services import import_engine
+from core.services.client import create_client
 from core.services.file_vault import decrypt_field, encrypt_file
 from tests._standard_text import job_text_target, record_text
 
@@ -1648,6 +1652,75 @@ class TestCleanupStaleImportJobs:
         assert import_engine.cleanup_stale_import_jobs(second_facility) == 0
         client_job.refresh_from_db()
         assert client_job.status == ImportJob.Status.MAPPED
+
+
+@pytest.mark.django_db(transaction=True)
+def test_parallel_capture_waits_on_audit_chain_and_both_commits_are_consistent(
+    facility, admin_user, media_root, monkeypatch
+):
+    row_count = 12
+    content = "Pseudonym\n" + "".join(f"Parallelimport-{index}\n" for index in range(row_count))
+    job = import_engine.store_import_upload(
+        facility, admin_user, _upload(content), target_type=ImportJob.TargetType.CLIENT
+    )
+    import_engine.probe_import(job, admin_user, {"Pseudonym": "pseudonym"})
+    original = import_engine._execute_import_row
+    first_row_saved = ThreadEvent()
+    finished_import_check = ThreadEvent()
+    capture_started = ThreadEvent()
+    backend_pids = {}
+
+    def import_row(*args):
+        original(*args)
+        if not first_row_saved.is_set():
+            first_row_saved.set()
+            assert finished_import_check.wait(15)
+
+    def run_as(name, action):
+        close_old_connections()
+        try:
+            with connection.cursor() as cursor:
+                cursor.execute("SELECT pg_backend_pid()")
+                backend_pids[name] = cursor.fetchone()[0]
+            if name == "capture":
+                capture_started.set()
+            return action()
+        finally:
+            connection.close()
+
+    monkeypatch.setattr(import_engine, "_execute_import_row", import_row)
+    with ThreadPoolExecutor(max_workers=2) as workers:
+        importer = workers.submit(run_as, "import", lambda: import_engine.commit_import(job, admin_user))
+        try:
+            assert first_row_saved.wait(15)
+            capture = workers.submit(
+                run_as, "capture", lambda: create_client(facility, admin_user, pseudonym="Paralleler Kontakt")
+            )
+            assert capture_started.wait(15)
+            deadline = monotonic() + 15
+            while monotonic() < deadline:
+                with connection.cursor() as cursor:
+                    cursor.execute(
+                        """
+                        SELECT mode, objsubid FROM pg_locks
+                        WHERE pid = %s AND locktype = 'advisory' AND NOT granted
+                          AND %s = ANY(pg_blocking_pids(pid))
+                        """,
+                        [backend_pids["capture"], backend_pids["import"]],
+                    )
+                    waiting_lock = cursor.fetchone()
+                if waiting_lock:
+                    break
+                sleep(0.01)
+            # The audit chain uses one bigint key. The protection gate uses two int keys and is shared.
+            assert waiting_lock == ("ExclusiveLock", 1)
+        finally:
+            finished_import_check.set()
+        assert importer.result(timeout=15).status == ImportJob.Status.COMMITTED
+        assert capture.result(timeout=15).pseudonym == "Paralleler Kontakt"
+
+    assert Client.objects.filter(facility=facility, pseudonym__startswith="Parallelimport-").count() == row_count
+    assert AuditLog.objects.filter(facility=facility, action=AuditLog.Action.CLIENT_CREATE).count() == row_count + 1
 
 
 @pytest.mark.django_db
