@@ -169,3 +169,9 @@ backup_set_verify_artifacts() {
         fi
     fi
 }
+
+# One JSON row per attachment keeps separators and newlines in names unambiguous.
+backup_attachment_rows() {
+    "$@" -v ON_ERROR_STOP=1 -t -A -c \
+        "SELECT json_build_array(facility_id::text, storage_filename) FROM core_attachment;"
+}

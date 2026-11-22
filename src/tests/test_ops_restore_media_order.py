@@ -192,7 +192,7 @@ elif [[ "$*" == *" exec -T db psql "* ]]; then
     fi
 elif [[ "$*" == *" python manage.py mark_restore_verified "* ]]; then
     exit 0
-elif [[ "$*" == *"--entrypoint tar -T maintenance"* || "$*" == *" tar -C "*" -xf -"* ]]; then
+elif [[ "$*" == *"--entrypoint python3 -T maintenance"* || "$*" == *"--entrypoint tar -T maintenance"* || "$*" == *" tar -C "*" -xf -"* ]]; then
     cat >/dev/null
 fi
 exit 0
@@ -548,7 +548,7 @@ if [[ "$*" == *" run --rm --entrypoint sh -T maintenance -c "* && "$*" == *"MEDI
     exit 0
 fi
 if [[ "$*" == *" exec -T db psql "* ]]; then
-    if [[ "$*" == *"SELECT facility_id, storage_filename"* ]]; then
+    if [[ "$*" == *"SELECT json_build_array(facility_id"* ]]; then
         printf '%s\\n' "$ATTACHMENT_ROWS"
     elif [[ "$*" == *"SELECT storage_filename"* ]]; then
         printf '%s\\n' "${ATTACHMENT_ROWS#*|}"
@@ -607,7 +607,7 @@ exit 0
 @pytest.mark.parametrize(
     ("entries", "expected_success"),
     [
-        ((("media/facility-123/document.enc", b"ciphertext"),), True),
+        ((("media/facility-123/document.enc", b"ciphertext"), ("media/facility-123/second.enc", b"two")), True),
         ((("media/document.enc", b"wrong-root"),), False),
     ],
 )
@@ -627,7 +627,7 @@ def test_restore_checks_real_archive_at_facility_path(
     env = _base_env(root, bindir, action_log)
     env.update(
         {
-            "ATTACHMENT_ROWS": "facility-123|document.enc",
+            "ATTACHMENT_ROWS": '["facility-123","document.enc"]\n["facility-123","second.enc"]',
             "HOST_MEDIA_ROOT": str(host_media),
             "CONTAINER_MEDIA_ROOT": "/data/media",
         }
@@ -636,6 +636,7 @@ def test_restore_checks_real_archive_at_facility_path(
     result = _run_restore(root, env, db_backup, media_backup)
 
     assert (result.returncode == 0) is expected_success, f"STDOUT:\n{result.stdout}\nSTDERR:\n{result.stderr}"
+    assert action_log.read_text().count("--entrypoint python3 -T maintenance") == 1
     if expected_success:
         assert (host_media / "facility-123" / "document.enc").read_bytes() == b"ciphertext"
         assert not (host_media / "old.enc").exists()

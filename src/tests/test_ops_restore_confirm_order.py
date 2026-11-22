@@ -162,14 +162,14 @@ printf 'docker %s\\n' "$*" >> "$ACTION_LOG"
 if [[ "$*" == *" run --rm --entrypoint sh -T maintenance -c "* && "$*" == *"MEDIA_ROOT"* ]]; then
     MEDIA_ROOT="${TEST_WEB_MEDIA_ROOT-/data/media}" sh -c "${@: -1}"
 elif [[ "$*" == *" exec -T db psql "* || "$*" == *" exec -T db sh -c "* ]]; then
-    if [[ "$*" == *"SELECT facility_id, storage_filename"* ]]; then
-        printf '1|alpha.bin\\n'
+    if [[ "$*" == *"SELECT json_build_array(facility_id"* ]]; then
+        printf '["1","alpha.bin"]\\n'
     elif [[ "$*" == *"SELECT COUNT(*)"* ]]; then
         printf '1\\n'
     else
         cat >/dev/null
     fi
-elif [[ "$*" == *" exec -T web "* || "$*" == *"--entrypoint tar -T maintenance"* ]]; then
+elif [[ "$*" == *" exec -T web "* || "$*" == *"--entrypoint tar -T maintenance"* || "$*" == *"--entrypoint python3 -T maintenance"* ]]; then
     cat >/dev/null
 fi
 exit 0

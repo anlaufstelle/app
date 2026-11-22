@@ -438,29 +438,9 @@ if [[ -n "$MEDIA_FILE" ]]; then
 
     # Jede restaurierte Anhangzeile muss am konfigurierten App-Pfad eine Datei
     # besitzen. Erst nach diesem fail-closed Abgleich wird der Bestand getauscht.
-    ATTACHMENT_PATHS=$(db_psql -d "$RESTORE_DB" -t -A \
-        -F '|' -c "SELECT facility_id, storage_filename FROM core_attachment ORDER BY facility_id, storage_filename;")
-    while IFS='|' read -r facility_id storage_filename; do
-        [[ -z "$facility_id" && -z "$storage_filename" ]] && continue
-        attachment_path="${facility_id}/${storage_filename}"
-        case "$attachment_path" in
-            /* | ../* | */../* | */..)
-                media_exec rm -rf "$MEDIA_STAGE"
-                echo "FEHLER: Unsicherer Anhangpfad in core_attachment: ${attachment_path}" >&2
-                exit 1
-                ;;
-        esac
-        if [[ -z "$facility_id" || -z "$storage_filename" || "$facility_id" == */* || "$storage_filename" == */* ]]; then
-            media_exec rm -rf "$MEDIA_STAGE"
-            echo "FEHLER: Ungueltiger Anhangpfad in core_attachment: ${attachment_path}" >&2
-            exit 1
-        fi
-        if ! media_exec test -f "${MEDIA_STAGE}/$attachment_path"; then
-            media_exec rm -rf "$MEDIA_STAGE"
-            echo "FEHLER: Datei fuer DB-Anhang fehlt im Medien-Backup: ${attachment_path}" >&2
-            exit 1
-        fi
-    done <<< "$ATTACHMENT_PATHS"
+    checker=$(cat "${SCRIPT_DIR}/lib/check_attachments.py")
+    backup_attachment_rows db_psql -d "$RESTORE_DB" \
+        | "${COMPOSE[@]}" run --rm --entrypoint python3 -T maintenance -c "$checker" "$MEDIA_STAGE"
 fi
 
 # --- Schreibruhe + Umschaltung ---------------------------------------------

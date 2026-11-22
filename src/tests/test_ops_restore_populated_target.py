@@ -87,8 +87,8 @@ elif [[ "$*" == *" exec -T db psql "* ]]; then
         exit 0
     elif [[ "$*" == *"FROM pg_database"* ]]; then
         printf '%s\\n' "${TEST_TARGET_EXISTS-1}"
-    elif [[ "$*" == *"SELECT facility_id, storage_filename"* ]]; then
-        printf '1|alpha.bin\\n'
+    elif [[ "$*" == *"SELECT json_build_array(facility_id"* ]]; then
+        printf '["1","alpha.bin"]\\n'
     elif [[ "$*" == *"SELECT COUNT(*)"* ]]; then
         printf '%s\\n' "${TEST_RESTORED_COUNT-1}"
     elif [[ "$*" == *"--single-transaction"* ]]; then
@@ -247,7 +247,7 @@ def test_attachment_check_runs_against_the_recovery_database(tmp_path: Path) -> 
     result = _run(root, bindir, action_log, db_backup, media_backup)
 
     assert result.returncode == 0, f"STDOUT:\n{result.stdout}\nSTDERR:\n{result.stderr}"
-    attachment_line = next(line for line in _lines(action_log) if "SELECT facility_id, storage_filename" in line)
+    attachment_line = next(line for line in _lines(action_log) if "SELECT json_build_array(facility_id" in line)
     assert f"-d {TARGET_DB}_restore_" in attachment_line
 
 

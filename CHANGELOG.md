@@ -102,6 +102,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **Berichte-Reiter** (#3065) — Der Berichte-Reiter lädt die verfügbaren Berichte und berechnet die ausgewählte Vorschau.
 - **Monatsstatistik im Aufbewahrungslauf** (#3049) — Der Aufbewahrungslauf berechnet die Statistik pro Monatsbatch und schreibt sie gemeinsam mit den Löschungen fest.
 - **Abgeschlossene Löschanträge** (#3051) — Die Arbeitsliste öffnet mit den offenen Anträgen. Abgeschlossene Anträge sind über den Statusfilter seitenweise erreichbar.
+- **Prüfung vieler Anhänge beim Restore** (#3050) — Der Restore prüft die Backup-Dateien gebündelt in einem Wartungscontainer.
 
 ### Docs
 
