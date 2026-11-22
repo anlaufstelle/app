@@ -287,6 +287,16 @@ COLUMN_CLASSIFICATION: tuple[ColRule, ...] = (
     pii("core_eventhistory", "data_after"),
     pii("core_eventhistory", "field_metadata"),
     non_pii("core_eventhistory", "action", reason="Enum (create/update/delete), kein Freitext."),
+    non_pii(
+        "core_eventhistory",
+        "idempotency_key",
+        reason="Formatvalidierter Schlüssel für die Wiederholung eines Bearbeitungsvorgangs.",
+    ),
+    non_pii(
+        "core_eventhistory",
+        "idempotency_payload_hash",
+        reason="Serverseitiger HMAC-SHA-256-Fingerabdruck der Änderung ohne gespeicherten Klartext.",
+    ),
     # ---- core_attachment --------------------------------------------
     pii("core_attachment", "original_filename_encrypted"),
     non_pii("core_attachment", "storage_filename", reason="UUID-basierter Disk-Dateiname (abc.enc), kein Klartext."),
