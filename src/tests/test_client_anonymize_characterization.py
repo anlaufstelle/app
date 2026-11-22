@@ -935,10 +935,13 @@ class TestAnonymizeDeletesFilesAtTransactionEnd:
     am Transaktionsende aus.
     """
 
-    def test_successful_run_removes_rows_and_files_for_every_owner(self, staff_user, anonymize_file_fixture):
+    def test_successful_run_removes_rows_and_files_for_every_owner(
+        self, staff_user, anonymize_file_fixture, django_capture_on_commit_callbacks
+    ):
         from core.models import Attachment
 
-        anonymize_client(anonymize_file_fixture.client, user=staff_user)
+        with django_capture_on_commit_callbacks(execute=True):
+            anonymize_client(anonymize_file_fixture.client, user=staff_user)
 
         assert not Attachment.objects.filter(
             pk__in=[att.pk for att in anonymize_file_fixture.attachments.values()]
@@ -983,6 +986,19 @@ class TestAnonymizeDeletesFilesAtTransactionEnd:
         dr.refresh_from_db()
         assert dr.reason == "[Anonymisiert]"
 
+    def test_abort_after_attachment_cleanup_preserves_every_owner(self, staff_user, anonymize_file_fixture):
+        from core.models import Attachment
+
+        with (
+            patch("core.services.system.ban_revision.bump_ban_revision_for_client_change", side_effect=RuntimeError),
+            pytest.raises(RuntimeError),
+        ):
+            anonymize_client(anonymize_file_fixture.client, user=staff_user)
+
+        for owner_type, attachment in anonymize_file_fixture.attachments.items():
+            assert Attachment.objects.filter(pk=attachment.pk).exists()
+            assert anonymize_file_fixture.paths[owner_type].exists()
+
 
 @pytest.mark.django_db
 class TestKAnonBridgeDeletesFilesAtTransactionEnd:
@@ -993,11 +1009,14 @@ class TestKAnonBridgeDeletesFilesAtTransactionEnd:
     die andere Richtung zieht.
     """
 
-    def test_successful_bridge_run_removes_owned_rows_and_files(self, staff_user, anonymize_file_fixture):
+    def test_successful_bridge_run_removes_owned_rows_and_files(
+        self, staff_user, anonymize_file_fixture, django_capture_on_commit_callbacks
+    ):
         from core.models import Attachment
         from core.retention.anonymization import _k_anonymize_with_cascade
 
-        _k_anonymize_with_cascade(anonymize_file_fixture.client)
+        with django_capture_on_commit_callbacks(execute=True):
+            _k_anonymize_with_cascade(anonymize_file_fixture.client)
 
         for owner_type in ("client", "case"):
             attachment = anonymize_file_fixture.attachments[owner_type]

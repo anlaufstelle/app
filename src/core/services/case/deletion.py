@@ -542,14 +542,8 @@ def _detach_events(case) -> int:
 def anonymize_case(case, user=None, *, trigger):
     """Endgueltige Tilgung eines Falls im Papierkorb (P3a) — ohne Zugangs-Guards.
 
-    Reihenfolge wie im Personen-Pfad (Refs #1782): erst alle DB-Redaktionen,
-    **zuletzt** die physische Datei-Loeschung. Der ``.enc``-Unlink ist nicht
-    rollback-bar — laeuft er vor einer noch ausstehenden Redaktion und bricht
-    diese ab, bleibt eine Zeile ohne Datei zurueck (Download 500 statt 404).
-
-    ``delete_attachments_for(case)`` und das Leeren von ``case.data_json``
-    (in :func:`redact_case_content`) liegen im selben ``atomic`` — Invariante
-    I-M1, ADR-039 §7: kein ``__files__``-Marker ohne Zeile.
+    Anhangszeilen und ``case.data_json`` werden im selben ``atomic`` bereinigt
+    (Invariante I-M1, ADR-039 §7). Dateien folgen nach dem Commit (Refs #3036).
 
     Der Fall bleibt danach soft-geloescht: anonymisiert, nicht auferstanden.
     """
@@ -561,7 +555,7 @@ def anonymize_case(case, user=None, *, trigger):
     _redact_case_activities(case)
     _redact_case_deletion_request(case)
     _detach_events(case)
-    delete_attachments_for(case)
+    delete_attachments_for(case, defer_file_unlink=True)
 
     audit_event(
         AuditLog.Action.CASE_ANONYMIZED,

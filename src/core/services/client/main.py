@@ -201,7 +201,7 @@ def _delete_event_attachments_for_client(client, event_ids: list) -> None:
     if not event_ids:
         return
     for event in Event.objects.filter(pk__in=event_ids).iterator():
-        delete_attachments_for(event)
+        delete_attachments_for(event, defer_file_unlink=True)
 
 
 def _delete_owned_attachments_for_client(client, case_ids: list) -> None:
@@ -228,11 +228,11 @@ def _delete_owned_attachments_for_client(client, case_ids: list) -> None:
     from core.models.case import Case
     from core.services.file_vault import delete_attachments_for
 
-    delete_attachments_for(client)
+    delete_attachments_for(client, defer_file_unlink=True)
     if not case_ids:
         return
     for case in Case.objects.filter(pk__in=case_ids).iterator():
-        delete_attachments_for(case)
+        delete_attachments_for(case, defer_file_unlink=True)
 
 
 def _redact_live_events(client) -> None:
@@ -775,23 +775,8 @@ def anonymize_client(client, user=None):
     _redact_merged_source_references(client)
     _delete_recent_visits(client)
     _revoke_offline_bundles(client)
-    # Refs #1344/#1738/#1782: EIN Datei-Zeitpunkt, ganz am Ende der Kaskade.
-    # Der ``.enc``-Unlink ist nicht rollback-bar — jede physische Loeschung, die
-    # vor einer noch ausstehenden Redaktion laeuft, kann eine Dateiluecke
-    # hinterlassen: die Transaktion rollt die Attachment-Zeilen zurueck, die
-    # Dateien bleiben weg, und die wiederhergestellte Zeile zeigt ins Leere
-    # (Download 500 statt 404).
-    #
-    # Bis #1782 lief der Ereignis-Zweig frueh, weil seine ``event_ids`` die
-    # nachgelagerten Redaktionen speisten; die IDs sammelt jetzt
-    # ``_event_ids_for_client`` getrennt ein. Damit steht der gesamte physische
-    # Block hier: schlaegt eine Redaktion fehl, ist NICHTS geloescht — weder
-    # Zeilen noch Dateien — und der naechste Lauf faengt sauber von vorne an.
-    #
-    # Bleibendes Restrisiko: schlaegt ein Unlink INNERHALB dieses Blocks fehl,
-    # sind die bereits entfernten Dateien weg. Das ist die Loeschrichtung (kein
-    # Datenschutz-, sondern ein Nachweis-Restrisiko) und betrifft nur noch
-    # dieses eine, letzte Fenster.
+    # Refs #3036: Anhangszeilen rollen mit der Redaktion zurueck. Dateien
+    # werden erst nach dem aeussersten Commit entfernt.
     _delete_event_attachments_for_client(client, event_ids)
     _delete_owned_attachments_for_client(client, case_ids)
 

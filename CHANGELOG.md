@@ -87,6 +87,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **Lange Listen laden vollständig** (#2942) — Eine große Tabelle bleibt nicht mehr unten leer, wenn ihre Übertragung länger als acht Sekunden dauert. Die Wartegrenze der App gilt nur noch, bis der Server zu antworten beginnt; bleibt die Antwort ganz aus, erscheint wie bisher die Offline-Ansicht.
 - **Dokumentationstyp-Liste lädt auch bei vielen Ereignissen** (#2944) — Die Liste unter Konfiguration → Dokumentationstypen landet bei einem großen Ereignisbestand nicht mehr in der Offline-Ansicht. Die angezeigten Ereigniszahlen bleiben gleich.
 - **Korrekturen aus der Qualitätsprüfung** (#3029) — „Person anlegen“ im Kontaktformular, Berichtigungsanträge, Werte entfernter Felder, gespeicherte Zeitraumfilter, CSV-Zeilennummern und die Offline-Nachsendung von Strichliste und Aufgaben verlieren keine Eingaben mehr. Der Wartungsmodus lässt sich auch nach abgelaufener Bestätigung wieder beenden.
+- **Anhangsdateien bei Löschvorgängen** (#3036) — Anonymisierung, endgültige Falllöschung und Aufbewahrungslauf entfernen Anhangsdateien nach erfolgreichem Speichern der Datenbankänderungen.
 
 ### Performance
 

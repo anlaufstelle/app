@@ -366,21 +366,11 @@ def _soft_delete_events(
                 data_before=history_payload,
                 field_metadata=field_metadata,
             )
-            # Refs #1344: Anhang-Cleanup MUSS in DERSELBEN Transaktion liegen.
-            # Der physische ``.enc``-Unlink ist zwar nicht rollback-bar, aber die
-            # zugehoerigen ``Attachment``-Record-Deletes UND der Event-Commit
-            # rollen bei einem Crash gemeinsam zurueck: das Event bleibt dann
-            # ``is_deleted=False`` und der naechste Lauf raeumt selbstheilend auf
-            # (``delete_attachment_file`` ist ``unlink(missing_ok)`` -> idempotent).
-            # Laege der Cleanup wie zuvor AUSSERHALB, koennte ein Crash zwischen
-            # Event-Commit und Datei-Unlink eine ``.enc``-Datei MIT Record
-            # hinterlassen; ``cleanup_orphan_storage_files`` ueberspringt Dateien
-            # MIT Record -> PII-Residue bliebe dauerhaft (DSGVO-Blocker).
-            # Refs #2425: the monthly statistics keep counting the event. The
-            # carry-over commits with the deletion or not at all; it runs before
-            # the attachment cleanup, whose file unlink cannot be rolled back.
+            # Refs #2425: Die Statistik und Anhangszeilen committen mit dem Event.
+            # Refs #3036: Ein fehlgeschlagener Unlink hinterlässt eine verwaiste
+            # Datei, die cleanup_orphan_storage_files erneut abräumt.
             carry_deleted_event(facility, event)
-            delete_attachments_for(event, raise_on_file_error=True)
+            delete_attachments_for(event, defer_file_unlink=True)
         if carry.failed:
             if failed_ids is not None:
                 failed_ids.add(pk)

@@ -1137,15 +1137,6 @@ def purge_attachment_chain(owner, entry_id):
         # eine referenzlose ``.enc`` liegen — und die raeumt
         # :func:`~core.services.file_vault.cleanup.cleanup_orphan_storage_files`
         # ab. Eine Zeile ohne Datei raeumt dagegen kein Sweep je weg.
-        #
-        # Erste Verwendung von ``on_commit`` in diesem Projekt: der Bestand
-        # (``delete_attachments_for``) unlinkt weiterhin innerhalb der
-        # Transaktion. Das bleibt bewusst so — jener Helfer laeuft nur in
-        # Owner-Loesch-/Anonymisierungskaskaden, in denen der ganze Owner
-        # ohnehin verschwindet; ihn umzustellen waere ein eigener Eingriff in
-        # fremde Pfade. Der Purge ist der einzige Weg, der eine EINZELNE Datei
-        # aus einem sonst unveraenderten Datensatz nimmt — hier zaehlt die
-        # Rollback-Konsistenz.
         transaction.on_commit(lambda rows=tuple(chain): [delete_attachment_file(row) for row in rows])
     return len(chain)
 

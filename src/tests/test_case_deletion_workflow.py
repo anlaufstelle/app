@@ -435,7 +435,9 @@ class TestTrashExpiryRedaction:
         assert case_event.is_deleted is False
         assert case_event.client_id == trashed_case.client_id
 
-    def test_attachments_and_markers_are_gone(self, facility, settings_obj, trashed_case, authz_case_attachment):
+    def test_attachments_and_markers_are_gone(
+        self, facility, settings_obj, trashed_case, authz_case_attachment, django_capture_on_commit_callbacks
+    ):
         from core.services.file_vault import get_attachment_path
 
         path = get_attachment_path(authz_case_attachment)
@@ -445,13 +447,30 @@ class TestTrashExpiryRedaction:
         )
         _expire(trashed_case, settings_obj)
 
-        anonymize_eligible_soft_deleted_cases(facility, settings_obj)
+        with django_capture_on_commit_callbacks(execute=True):
+            anonymize_eligible_soft_deleted_cases(facility, settings_obj)
 
         trashed_case.refresh_from_db()
         assert Attachment.objects.filter(case=trashed_case).count() == 0
         assert not path.exists()
         # Invariante I-M1 (ADR-039 §7): kein Marker ohne Zeile.
         assert "__files__" not in str(trashed_case.data_json)
+
+    def test_audit_failure_preserves_case_attachment(self, trashed_case, authz_case_attachment, monkeypatch):
+        from core.services.case.deletion import anonymize_case
+        from core.services.file_vault import get_attachment_path
+
+        def fail_audit(*args, **kwargs):
+            raise RuntimeError("audit failure")
+
+        path = get_attachment_path(authz_case_attachment)
+        assert path.exists()
+        monkeypatch.setattr("core.services.case.deletion.audit_event", fail_audit)
+        with pytest.raises(RuntimeError, match="audit failure"):
+            anonymize_case(trashed_case, trigger="retention")
+
+        assert Attachment.objects.filter(pk=authz_case_attachment.pk).exists()
+        assert path.exists()
 
     def test_activity_context_is_defensively_redacted(self, facility, settings_obj, trashed_case, staff_user):
         from core.services.dashboard import log_activity

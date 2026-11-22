@@ -198,7 +198,9 @@ class TestRetentionSoftDeleteAtomicOnCrash:
             created_by=admin_user,
         )
 
-    def test_crash_mid_loop_leaves_no_evidence_gap(self, facility, normal_doc_type, admin_user, client_identified):
+    def test_crash_mid_loop_leaves_no_evidence_gap(
+        self, facility, normal_doc_type, admin_user, client_identified, django_capture_on_commit_callbacks
+    ):
         ft = FieldTemplate.objects.create(facility=facility, name="Anhang", field_type="file")
 
         now = timezone.now()
@@ -227,7 +229,10 @@ class TestRetentionSoftDeleteAtomicOnCrash:
                 raise RuntimeError("simulierter Crash mitten im Retention-Loop")
             return real_build(event)
 
-        with patch.object(enforcement_mod, "build_redacted_delete_history", side_effect=flaky):
+        with (
+            django_capture_on_commit_callbacks(execute=True),
+            patch.object(enforcement_mod, "build_redacted_delete_history", side_effect=flaky),
+        ):
             with pytest.raises(RuntimeError):
                 _soft_delete_events(qs, facility, category="identified", retention_days=365)
 
@@ -275,7 +280,9 @@ class TestRetentionAttachmentCleanupSelfHeals:
     (``delete_attachment_file`` ist ``unlink(missing_ok)`` -> idempotent).
     """
 
-    def test_crash_during_attachment_cleanup_self_heals(self, facility, normal_doc_type, admin_user, client_identified):
+    def test_crash_during_attachment_cleanup_self_heals(
+        self, facility, normal_doc_type, admin_user, client_identified, django_capture_on_commit_callbacks
+    ):
         ft = FieldTemplate.objects.create(facility=facility, name="Anhang", field_type="file")
         event = Event.objects.create(
             facility=facility,
@@ -295,10 +302,10 @@ class TestRetentionAttachmentCleanupSelfHeals:
         calls = {"n": 0}
 
         def flaky_delete(ev, **kwargs):
+            real_delete(ev, **kwargs)
             calls["n"] += 1
             if calls["n"] == 1:
-                raise RuntimeError("simulierter Crash beim Anhang-Unlink")
-            return real_delete(ev, **kwargs)
+                raise RuntimeError("simulierter Crash nach Anhang-Cleanup")
 
         # Produktions-Filter: die ``enforce_*``-Wrapper bauen die qs stets mit
         # ``is_deleted=False`` — ein Re-Run erreicht ein schon geleertes Event nicht.
@@ -320,7 +327,8 @@ class TestRetentionAttachmentCleanupSelfHeals:
             assert path.exists()
 
             # Selbstheilung: der naechste Lauf (2. Aufruf ist real) raeumt vollstaendig auf.
-            _soft_delete_events(prod_qs(), facility, category="identified", retention_days=365)
+            with django_capture_on_commit_callbacks(execute=True):
+                _soft_delete_events(prod_qs(), facility, category="identified", retention_days=365)
 
         event.refresh_from_db()
         assert event.is_deleted is True

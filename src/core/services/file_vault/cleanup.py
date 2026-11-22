@@ -2,8 +2,8 @@
 
 - :func:`delete_attachments_for` ist der Hot-Path-Cleanup, wenn ein Owner
   (Ereignis, Person oder Fall) geloescht wird (Retention, Vier-Augen-
-  Workflow, Anonymisierung): erst Dateien unlinken, dann DB-Records
-  loeschen.
+  Workflow, Anonymisierung). Die Owner-Transaktionen entfernen die Dateien
+  nach dem Commit.
 - :func:`cleanup_orphan_storage_files` ist der periodische Cron-Helper,
   der ``.enc``-Dateien ohne DB-Referenz findet (Race-Conditions zwischen
   ``encrypt_file`` und ``Attachment.create`` koennen Orphans
@@ -37,8 +37,6 @@ _CLEANUP_STATE_FILENAME = ".cleanup-orphan-storage-files-state.json"
 
 def delete_attachments_for(owner, *, raise_on_file_error=False, defer_file_unlink=False):
     """Delete owner files and rows; strict failures leave the rows retryable.
-
-    Retention enables strict deletion inside its owner transaction (Refs #2583).
 
     ``defer_file_unlink`` removes the files only after the outermost commit
     (Refs #3029): a rollback restores the rows, so their files must still be
