@@ -39,7 +39,7 @@ Schriften und die Abstände der Geschwisterlisten. Es entsteht kein zweites Them
 | Form | components/_filter_bar.html (the one toolbar, `list-toolbar`), _list_filter_chips.html, _entity_list_filter_form.html and _field_filters.html | Shared list controls | GET, HTMX, full page without JavaScript; chip row only while filters are active | Unit and browser tests |
 | Field template form | FieldTemplateForm, components/_form_field.html and the options editor | Field type registry, protection rules and report definitions | Anlegen, Kopieren, Bearbeiten; native type-specific controls with server-validated fallback | Form, mobile and keyboard checks |
 | Document type form | DocumentTypeForm, components/_form_field.html and the Strichliste policy | Entity scope, immutable values, field protection and report registry | Anlegen und Bearbeiten; native selections with form validation without JavaScript | Form tests, keyboard, and narrow browser viewport |
-| Search | partials/_search_field_control.html with `list_search` | Header and search page | One visible field; on list pages it filters the list and the global dropdown opens on request; no local case or field-template search field | Search, IME and keyboard tests |
+| Search | partials/_search_field_control.html with `list_search` | Header and search page | One visible field; on list pages it filters the list and the global dropdown opens on request; no local case or field-template search field. System lists use the same header control for the current list only. The file list names the MIME type as its search scope | Search, IME, scope and keyboard tests |
 | Personal filter and named view | components/_saved_list_filters.html (menu „Ansichten“) and core/saved_filters/page.html | SavedListFilter service | Load/save/manage, personal default view on blank entry, encrypted views and legacy filters, no-JS and conflict states | Owner, revalidation and no-JS tests |
 | Table ordering | components/_list_sort_link.html (column header) and _list_sort_select.html (select below md) | list_ordering service and shared column catalogue | One column; header cycle ascending, descending, default order; no-JS, nulls last; flat dated contacts under explicit sorting | Role, typed-value, full-result pagination, keyboard and narrow browser tests |
 | Column selection | core/list_columns/edit.html, reached via „Ansichten › Spalten anpassen“ | Server catalogue | Searchable grouped list with one button per entry, Up/Down, Save/Reset | Role, conflict and no-JS tests |
@@ -72,6 +72,11 @@ Filtern. Filter-Panel und Menü (`list-menu`) öffnen am Desktop unter ihrem Kno
 mobil als Blatt am unteren Rand; Escape schließt sie und gibt den Fokus an den Knopf
 zurück. Leermeldung und Fußzeile gehören zur Ergebnisliste; die Fußzeile nennt den
 angezeigten Bereich auch bei nur einer Seite.
+
+Löschanträge öffnen standardmäßig mit dem Status **Ausstehend**. Der Statusfilter
+wechselt zur jeweiligen paginierten Liste. Sammelaktionen gehören zu den offenen
+Anträgen. Navigation, Überschrift und gespeicherte Ansichten nennen die Liste
+unter `/events/` **Ereignisse**.
 
 ## Persönlicher Zustand und Ausgabe
 

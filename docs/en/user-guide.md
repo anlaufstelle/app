@@ -201,8 +201,8 @@ The feed combines four sources for the current day:
 
 **Key figures row.** In the feed, this row sits directly below the header row (it scrolls sideways on a phone). Figures with an arrow lead to the corresponding lists:
 
-- **Contacts on shift** -- documented contacts of the selected shift and day (without a selected shift the figure reads **Contacts today**, on an earlier day **Contacts on this day**). The link opens the contacts list with the same filters plus "without tally"; tally marks do not count here.
-- **Counted (tally)** -- tally entries in the live window, including entries of types that have since been disabled; visible only when the tally is visible. The link opens the contacts list with "tally only" and the same time window. Tiles continue to count all anonymous contacts of their type, so their sum can differ from this figure.
+- **Contacts on shift** -- documented contacts of the selected shift and day (without a selected shift the figure reads **Contacts today**, on an earlier day **Contacts on this day**). The link opens the events list with the same filters plus "without tally"; tally marks do not count here.
+- **Counted (tally)** -- tally entries in the live window, including entries of types that have since been disabled; visible only when the tally is visible. The link opens the events list with "tally only" and the same time window. Tiles continue to count all anonymous contacts of their type, so their sum can differ from this figure.
 - **My tasks** and **overdue** -- open tasks assigned to you (not the unassigned team tasks); "overdue" is red as soon as the figure is above zero.
 - **Entry bans active** -- visible only while entry bans exist; it comes first in the row so that it is visible on a phone without scrolling sideways. The details are directly below and can be hidden and shown again through this figure (see [Entry Ban banner](#entry-ban-banner)).
 
@@ -297,11 +297,13 @@ In the **people list** (`/clients/`) every person with an active entry ban carri
 
 ---
 
-### Contacts list
+<a id="contacts-list"></a>
 
-The **Contacts list** (`/events/`) is a working list spanning multiple days, for example “all crisis conversations last month” or “my entries this week”. The Timeline remains the daily view with activities, tasks and entry bans.
+### Events list
 
-Contacts list screenshots: [Desktop](../screenshots/kontakte-en.webp) · [Mobile](../screenshots/kontakte-mobil-en.webp).
+The **Events list** (`/events/`) is a working list spanning multiple days, for example “all crisis conversations last month” or “my entries this week”. The Timeline remains the daily view with activities, tasks and entry bans.
+
+Events list screenshots: [Desktop](../screenshots/kontakte-en.webp) · [Mobile](../screenshots/kontakte-mobil-en.webp).
 
 **Open it:** Select **Events** directly below **Timeline** in the sidebar, or **More → Events** on mobile. This entry is active only on `/events/`; contact detail pages remain assigned to the Timeline. The contact figure in the Timeline key figures row also opens the list, carrying over the selected day, documentation type and shift and showing contacts **without tally**. The neighbouring **Counted (tally)** figure opens tally contacts in the live window.
 
@@ -327,7 +329,7 @@ Under **Exclude**, choose which options to leave out. Excluding an option also i
 
 **Entry bans:** **Active: Yes** checks the field value alone and also shows expired bans. **Only valid entry bans** additionally checks the end date, using the banner's rule. The switch and the link in the Timeline's entry-ban block are absent if no active entry-ban type exists or your role cannot see all active entry-ban types; individual ban-field sensitivity levels do not determine this permission.
 
-On this page the header search field searches the Contacts list: the list filters as you type, and the term appears as a **Search: …** chip beside the active filters. The list has no second search field. The search scope matches global search (#1862, [ADR-043](../adr/043-suchraum-volltextsuche.md)): event search text contains only unencrypted fields with effective **Normal** sensitivity. Encrypted, elevated or high field values, case titles and file contents are excluded. Global search suggestions open here only with **Search everywhere ↓** or the Arrow-down key (see [Search](#6-search)). Contacts belonging to people in the trash are excluded when a search term is used. **Reset all** opens the unfiltered list again and also clears the search term.
+On this page the header search field searches the Events list: the list filters as you type, and the term appears as a **Search: …** chip beside the active filters. The list has no second search field. The search scope matches global search (#1862, [ADR-043](../adr/043-suchraum-volltextsuche.md)): event search text contains only unencrypted fields with effective **Normal** sensitivity. Encrypted, elevated or high field values, case titles and file contents are excluded. Global search suggestions open here only with **Search everywhere ↓** or the Arrow-down key (see [Search](#6-search)). Contacts belonging to people in the trash are excluded when a search term is used. **Reset all** opens the unfiltered list again and also clears the search term.
 
 **Visibility:** Assistant, Social worker, Manager and Application support see contacts within their own facility, including entries by other team members, with the same sensitivity limit as the Timeline: Assistant sees **Normal**, Social worker up to **Elevated**, Manager and Application support also **High**. Deleted contacts and contacts in the trash are absent. System administration has no access to this working list.
 
@@ -385,7 +387,7 @@ In People, Contacts, Cases, field templates, documentation types, **Quick templa
 
 Sort People, Contacts, Cases and the field-template overview with the **column headings**, in three steps: the first click on a sortable heading sorts ascending, the second descending, and the third restores the list's **Default order**. Narrow windows and smartphones have no column headings; there the toolbar offers the **Sort order** selection with column, direction and **Default order**. Without JavaScript, a **Sort** button appears beside that selection. Sorting applies to all filtered results before pagination. Filters and the selected personal view are retained; changing the sort starts on the first page.
 
-The list sorts by **one column** at a time. Missing or inapplicable values come last in both directions; equal values have a stable order. Readable text, number, date, boolean and single-choice fields can be sorted where offered. Encrypted fields, time fields, files, multiple-choice fields and usage summaries or counts cannot be sorted and are labelled accordingly. Sorting grants no additional read permissions. An explicit sort removes the Contacts list's day groups; each contact still shows its date and time.
+The list sorts by **one column** at a time. Missing or inapplicable values come last in both directions; equal values have a stable order. Readable text, number, date, boolean and single-choice fields can be sorted where offered. Encrypted fields, time fields, files, multiple-choice fields and usage summaries or counts cannot be sorted and are labelled accordingly. Sorting grants no additional read permissions. An explicit sort removes the Events list's day groups; each contact still shows its date and time.
 
 ### Saving and reusing filters
 
@@ -635,7 +637,7 @@ Each person has a **contact stage**:
 
 ### Searching for People
 
-Use header search to find people by pseudonym; on the **People list** (`/clients/`) it filters the list directly as you type. The toolbar above the list also offers **contact stage**, **age group** and the **filter panel**: choose a person type and its permitted field conditions. When only one person type is offered, the selector is omitted. The [Contacts list](#contacts-list) rules apply; people without the matching type satisfy neither **No** nor **Not filled in**. The explanation of the contact stages is a line below the table.
+Use header search to find people by pseudonym; on the **People list** (`/clients/`) it filters the list directly as you type. The toolbar above the list also offers **contact stage**, **age group** and the **filter panel**: choose a person type and its permitted field conditions. When only one person type is offered, the selector is omitted. The [Events list](#events-list) rules apply; people without the matching type satisfy neither **No** nor **Not filled in**. The explanation of the contact stages is a line below the table.
 
 The **Contact entry** block combines a type, field conditions and a period. The period also works on its own. **Without a visible matching contact** finds people without a directly assigned contact visible to your role that meets every condition, including people with no visible contact.
 
@@ -1108,8 +1110,8 @@ Table covers the four facility-bound roles only -- `super_admin` is excluded her
 | Function | Assistant | Social worker | Manager | Application support |
 |---|---|---|---|---|
 | View Timeline / home page | Yes | Yes | Yes | Yes |
-| Filter and expand Contacts list (including others’ entries) | Yes (Normal) | Yes (up to Elevated) | Yes (including High) | Yes (including High) |
-| Case filter and case display in Contacts list | No | Yes | Yes | Yes |
+| Filter and expand Events list (including others’ entries) | Yes (Normal) | Yes (up to Elevated) | Yes (including High) | Yes (including High) |
+| Case filter and case display in Events list | No | Yes | Yes | Yes |
 | Document anonymous contacts | Yes | Yes | Yes | Yes |
 | Document contacts for people at the "Pseudonym only" level | Yes | Yes | Yes | Yes |
 | View and search for people | Yes (both contact stages) | Yes | Yes | Yes |
@@ -1157,7 +1159,7 @@ A case is a **bracket** around thematically related contacts. Case management is
 3. **Search:** Enter a title in the header search field -- the list filters automatically as you type. The case list no longer has a search field of its own.
 4. **Status filter:** Select "Open", "Closed", or "All statuses" in the toolbar above the list to narrow the display.
 
-In the **filter panel**, choose a visible active **case type**, then its field conditions. If only one case type is offered, the type selector is omitted. The same field kinds, AND/OR rules, ranges and empty values apply as in the [Contacts list](#contacts-list). A case without that type never satisfies a field condition, including **No** or **Not filled in**. Search and status apply as additional conditions; changing the type clears its field conditions.
+In the **filter panel**, choose a visible active **case type**, then its field conditions. If only one case type is offered, the type selector is omitted. The same field kinds, AND/OR rules, ranges and empty values apply as in the [Events list](#events-list). A case without that type never satisfies a field condition, including **No** or **Not filled in**. Search and status apply as additional conditions; changing the type clears its field conditions.
 
 In the **Contact entry** block, choose a type, its field conditions or a period. The type and period work independently. **Without a visible matching contact** finds cases with no live contact you can see that meets every condition. Conditions on the case itself also apply. Active conditions appear as removable chips above the list.
 
@@ -1375,5 +1377,5 @@ Phone, email, date and address patterns are detected heuristically and locally o
 
 <!-- translation-source: docs/user-guide.md -->
 <!-- translation-version: v0.99.11 -->
-<!-- source-hash: e3d8f9261710fc2b7871cc7fbd346d97df49c2cb -->
+<!-- source-hash: e105544995ff871fc57852586058418fa579ada3 -->
 <!-- translation-date: 2026-11-21 -->

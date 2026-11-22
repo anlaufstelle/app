@@ -199,8 +199,8 @@ Der Feed fasst vier Quellen des aktuellen Tages zusammen:
 
 **Kennzahlenzeile.** Im Feed steht direkt unter der Kopfzeile eine Zeile mit Zahlen (am Handy seitlich scrollbar). Die Zahlen mit Pfeil führen zu den zugehörigen Listen:
 
-- **Kontakte im Dienst** — dokumentierte Kontakte der gewählten Schicht und des gewählten Tages (ohne gewählte Schicht heißt die Zahl **Kontakte heute**, an einem früheren Tag **Kontakte an diesem Tag**). Der Link öffnet die Kontakte-Liste mit denselben Filtern und dem Zusatz „ohne Strichliste“; Striche zählen hier nicht mit.
-- **gezählt (Strichliste)** — Strichlisten-Einträge im Live-Fenster, einschließlich Einträgen inzwischen deaktivierter Typen; nur sichtbar, wenn die Strichliste sichtbar ist. Der Link öffnet die Kontakte-Liste mit „nur Strichliste“ und demselben Zeitfenster. Die Kacheln zählen weiterhin alle anonymen Kontakte ihres Typs; ihre Summe kann deshalb von dieser Zahl abweichen.
+- **Kontakte im Dienst** — dokumentierte Kontakte der gewählten Schicht und des gewählten Tages (ohne gewählte Schicht heißt die Zahl **Kontakte heute**, an einem früheren Tag **Kontakte an diesem Tag**). Der Link öffnet die Ereignisliste mit denselben Filtern und dem Zusatz „ohne Strichliste“; Striche zählen hier nicht mit.
+- **gezählt (Strichliste)** — Strichlisten-Einträge im Live-Fenster, einschließlich Einträgen inzwischen deaktivierter Typen; nur sichtbar, wenn die Strichliste sichtbar ist. Der Link öffnet die Ereignisliste mit „nur Strichliste“ und demselben Zeitfenster. Die Kacheln zählen weiterhin alle anonymen Kontakte ihres Typs; ihre Summe kann deshalb von dieser Zahl abweichen.
 - **meine Aufgaben** und **überfällig** — offene Aufgaben, die Ihnen zugewiesen sind (nicht die unzugewiesenen Teamaufgaben); „überfällig“ steht rot, sobald die Zahl größer als null ist.
 - **Hausverbote aktiv** — nur sichtbar, wenn Hausverbote bestehen; sie steht ganz vorn in der Zeile, damit sie auch am Handy ohne seitliches Scrollen zu sehen ist. Die Einzelheiten stehen direkt darunter und lassen sich über diese Zahl aus- und einblenden (siehe [Hausverbot-Banner](#hausverbot-banner)).
 
@@ -295,11 +295,13 @@ In der **Personenliste** (`/clients/`) trägt jede Person mit aktivem Hausverbot
 
 ---
 
-### Kontakte-Liste
+<a id="kontakte-liste"></a>
 
-Die **Kontakte-Liste** (`/events/`) ist die Arbeitsliste für Kontakte über mehrere Tage, zum Beispiel „alle Krisengespräche im letzten Monat“ oder „meine Erfassungen diese Woche“. Der Zeitstrom bleibt die Tagesansicht mit Aktivitäten, Aufgaben und Hausverboten.
+### Ereignisliste
 
-Screenshots der Kontakte-Liste: [Desktop](screenshots/kontakte.webp) · [Mobil](screenshots/kontakte-mobil.webp).
+Die **Ereignisliste** (`/events/`) ist die Arbeitsliste für Kontakte über mehrere Tage, zum Beispiel „alle Krisengespräche im letzten Monat“ oder „meine Erfassungen diese Woche“. Der Zeitstrom bleibt die Tagesansicht mit Aktivitäten, Aufgaben und Hausverboten.
+
+Screenshots der Ereignisliste: [Desktop](screenshots/kontakte.webp) · [Mobil](screenshots/kontakte-mobil.webp).
 
 **Öffnen:** Wählen Sie **Ereignisse** direkt unter **Zeitstrom** in der Seitenleiste, mobil **Mehr → Ereignisse**. Nur auf `/events/` ist dieser Eintrag aktiv; Kontakt-Detailseiten bleiben dem Zeitstrom zugeordnet. Auch die Kontaktzahl in der Kennzahlenzeile des Zeitstroms führt zur Liste: Sie übernimmt den ausgewählten Tag, Dokumentationstyp und die Schicht und zeigt Kontakte **ohne Strichliste**. Die benachbarte Zahl **gezählt (Strichliste)** öffnet die Strichlisten-Kontakte im Live-Fenster.
 
@@ -321,11 +323,11 @@ Screenshots der Kontakte-Liste: [Desktop](screenshots/kontakte.webp) · [Mobil](
 
 **Feldbedingungen:** Verschiedene Felder gelten zusammen (**UND**); mehrere ausgewählte Werte desselben Felds gelten alternativ (**ODER**). Zahlen- und Datumsgrenzen sind einschließlich. **Nein** umfasst auch `null` und einen fehlenden Schlüssel. **Nicht ausgefüllt** bei Auswahl, Mehrfachauswahl, Zahl und Datum umfasst fehlende Werte, `null`, `""` und `[]`; es kann mit Optionen oder einem Bereich kombiniert werden. Angeboten werden nur aktive, dem gewählten Typ zugeordnete, unverschlüsselte Felder innerhalb Ihrer Rollenstufe, für die **Als Feldfilter anbieten** eingeschaltet ist. Text- und Dateifelder sind nicht filterbar; deaktivierte Auswahloptionen bleiben für alte Einträge auswählbar. Ein Typwechsel oder das Entfernen des Typ-Chips entfernt dessen Feldbedingungen. Chips zeigen aktive Bedingungen und lassen sich einzeln entfernen. Ohne JavaScript zuerst den Typ mit **Filtern** übernehmen, dann die Felder wählen und erneut **Filtern**.
 
-Unter **Ausschließen** lassen sich Optionen weglassen. „Ohne Option“ schließt auch Einträge mit leerem Feld ein. Um nur ausgefüllte Felder zu sehen, schließen Sie **nicht ausgefüllt** bzw. **ohne Datum** aus. Das funktioniert auch in der Personen- und Fallliste sowie innerhalb eines gewählten Kontakt-Typs. Die Kontakte-Liste bietet zusätzlich **Dokumentationstyp ausschließen** und **Erfassendes Konto ausschließen**.
+Unter **Ausschließen** lassen sich Optionen weglassen. „Ohne Option“ schließt auch Einträge mit leerem Feld ein. Um nur ausgefüllte Felder zu sehen, schließen Sie **nicht ausgefüllt** bzw. **ohne Datum** aus. Das funktioniert auch in der Personen- und Fallliste sowie innerhalb eines gewählten Kontakt-Typs. Die Ereignisliste bietet zusätzlich **Dokumentationstyp ausschließen** und **Erfassendes Konto ausschließen**.
 
 **Hausverbote:** **Aktiv: Ja** prüft nur den Feldwert und zeigt auch abgelaufene Hausverbote. **Nur gültige Hausverbote** prüft zusätzlich das Enddatum wie das Banner. Der Schalter und der Link im Hausverbotsblock des Zeitstroms fehlen, wenn kein aktiver Hausverbots-Typ besteht oder Ihre Rolle nicht alle aktiven Hausverbots-Typen sehen darf; die Stufen einzelner Hausverbotsfelder sind für diese Freigabe nicht maßgeblich.
 
-Das Suchfeld der Kopfzeile durchsucht auf dieser Seite die Kontakte-Liste: Die Liste filtert sich während der Eingabe, und der Begriff steht als Chip **Suche: …** bei den aktiven Filtern. Ein zweites Suchfeld in der Liste gibt es nicht. Der Suchraum entspricht der globalen Suche (#1862, [ADR-043](adr/043-suchraum-volltextsuche.md)): Der Ereignis-Suchtext enthält nur unverschlüsselte Felder mit wirksamer Sensibilität **Normal**. Verschlüsselte, erhöht oder hoch eingestufte Feldwerte, Falltitel und Dateiinhalte werden nicht durchsucht. Die Vorschläge der globalen Suche öffnen sich hier erst über **Überall suchen ↓** oder die Pfeil-nach-unten-Taste (siehe [Suche](#6-suche)). Kontakte von Personen im Papierkorb sind bei einer Suchbegriffsabfrage ausgeschlossen. **Alle zurücksetzen** öffnet wieder die ungefilterte Liste und leert auch den Suchbegriff.
+Das Suchfeld der Kopfzeile durchsucht auf dieser Seite die Ereignisliste: Die Liste filtert sich während der Eingabe, und der Begriff steht als Chip **Suche: …** bei den aktiven Filtern. Ein zweites Suchfeld in der Liste gibt es nicht. Der Suchraum entspricht der globalen Suche (#1862, [ADR-043](adr/043-suchraum-volltextsuche.md)): Der Ereignis-Suchtext enthält nur unverschlüsselte Felder mit wirksamer Sensibilität **Normal**. Verschlüsselte, erhöht oder hoch eingestufte Feldwerte, Falltitel und Dateiinhalte werden nicht durchsucht. Die Vorschläge der globalen Suche öffnen sich hier erst über **Überall suchen ↓** oder die Pfeil-nach-unten-Taste (siehe [Suche](#6-suche)). Kontakte von Personen im Papierkorb sind bei einer Suchbegriffsabfrage ausgeschlossen. **Alle zurücksetzen** öffnet wieder die ungefilterte Liste und leert auch den Suchbegriff.
 
 **Sichtbarkeit:** Assistenz, Fachkraft, Leitung und Anwendungsbetreuung sehen Kontakte der eigenen Einrichtung, auch Erfassungen anderer Mitarbeitender, mit derselben Sensibilitätsgrenze wie im Zeitstrom: Assistenz nur **Normal**, Fachkraft bis **Erhöht**, Leitung und Anwendungsbetreuung auch **Hoch**. Gelöschte Kontakte und Kontakte im Papierkorb fehlen. Die Systemadministration hat keinen Zugang zu dieser Arbeitsliste.
 
@@ -383,7 +385,7 @@ In Personen, Kontakten, Fällen, Feldvorlagen, Dokumentationstypen, **Schnellvor
 
 Personen, Kontakte, Fälle und die Feldvorlagen-Übersicht sortieren Sie über die **Spaltenüberschriften**, in drei Schritten: Der erste Klick auf eine sortierbare Überschrift sortiert aufsteigend, der zweite absteigend, der dritte stellt die **Standardreihenfolge** der Liste wieder her. Bei schmalem Fenster und auf dem Smartphone gibt es keine Spaltenüberschriften; dort steht in der Leiste das Auswahlfeld **Sortierung** mit Spalte, Richtung und **Standardreihenfolge**. Ohne JavaScript erscheint neben diesem Auswahlfeld der Knopf **Sortieren**. Die Sortierung gilt für alle Filtertreffer vor der Aufteilung auf Seiten. Filter und ausgewählte persönliche Ansicht bleiben erhalten; ein Wechsel der Sortierung beginnt auf der ersten Seite.
 
-Es wird jeweils nach **einer Spalte** sortiert. Fehlende oder nicht anwendbare Werte stehen in beiden Richtungen zuletzt; bei gleichen Werten bleibt die Reihenfolge stabil. Lesbare Text-, Zahlen-, Datums-, Ja/Nein- und einfache Auswahlfelder sind sortierbar, soweit sie angeboten werden. Verschlüsselte Felder, Uhrzeitfelder, Dateien, Mehrfachauswahl und Verwendungsübersichten oder -zahlen sind nicht sortierbar und entsprechend beschriftet. Die Sortierung gibt keine zusätzlichen Leserechte. In der Kontakte-Liste entfallen bei ausdrücklich gewählter Sortierung die Tagesgruppen; Datum und Uhrzeit bleiben am Kontakt sichtbar.
+Es wird jeweils nach **einer Spalte** sortiert. Fehlende oder nicht anwendbare Werte stehen in beiden Richtungen zuletzt; bei gleichen Werten bleibt die Reihenfolge stabil. Lesbare Text-, Zahlen-, Datums-, Ja/Nein- und einfache Auswahlfelder sind sortierbar, soweit sie angeboten werden. Verschlüsselte Felder, Uhrzeitfelder, Dateien, Mehrfachauswahl und Verwendungsübersichten oder -zahlen sind nicht sortierbar und entsprechend beschriftet. Die Sortierung gibt keine zusätzlichen Leserechte. In der Ereignisliste entfallen bei ausdrücklich gewählter Sortierung die Tagesgruppen; Datum und Uhrzeit bleiben am Kontakt sichtbar.
 
 ### Filter speichern und wiederverwenden
 
@@ -633,7 +635,7 @@ Jede Person hat eine **Kontaktstufe**:
 
 ### Personen suchen
 
-Nutzen Sie die Suche in der Kopfzeile, um Personen nach Pseudonym zu finden; auf der **Personenliste** (`/clients/`) filtert sie die Liste direkt während der Eingabe. Die Leiste über der Liste bietet zusätzlich **Kontaktstufe**, **Altersgruppe** und das **Filter-Panel**: Wählen Sie den Personentyp und seine zulässigen Feldbedingungen. Bei nur einem angebotenen Personentyp entfällt die Typauswahl. Es gelten die Regeln der [Kontakte-Liste](#kontakte-liste); Personen ohne passenden Typ erfüllen auch **Nein** und **Nicht ausgefüllt** nicht. Die Erklärung der Kontaktstufen steht als Zeile unter der Tabelle.
+Nutzen Sie die Suche in der Kopfzeile, um Personen nach Pseudonym zu finden; auf der **Personenliste** (`/clients/`) filtert sie die Liste direkt während der Eingabe. Die Leiste über der Liste bietet zusätzlich **Kontaktstufe**, **Altersgruppe** und das **Filter-Panel**: Wählen Sie den Personentyp und seine zulässigen Feldbedingungen. Bei nur einem angebotenen Personentyp entfällt die Typauswahl. Es gelten die Regeln der [Ereignisliste](#ereignisliste); Personen ohne passenden Typ erfüllen auch **Nein** und **Nicht ausgefüllt** nicht. Die Erklärung der Kontaktstufen steht als Zeile unter der Tabelle.
 
 Im Block **Kontakt-Eintrag** können Sie einen Typ, Feldbedingungen und einen Zeitraum kombinieren. Der Zeitraum funktioniert auch ohne Typ. **Ohne sichtbaren passenden Kontakt** zeigt Personen, bei denen kein direkt zugeordneter, für Ihre Rolle sichtbarer Kontakt alle Bedingungen erfüllt. Personen ohne einen sichtbaren Kontakt erscheinen ebenfalls.
 
@@ -1108,8 +1110,8 @@ Tabelle nur für die vier facility-gebundenen Rollen — `super_admin` ist hier 
 | Funktion | Assistenz | Fachkraft | Leitung | Anwendungsbetreuung |
 |---|---|---|---|---|
 | Zeitstrom / Startseite einsehen | Ja | Ja | Ja | Ja |
-| Kontakte-Liste filtern und aufklappen (auch fremde Erfassungen) | Ja (Normal) | Ja (bis Erhöht) | Ja (auch Hoch) | Ja (auch Hoch) |
-| Fallfilter und Fallanzeige in der Kontakte-Liste | Nein | Ja | Ja | Ja |
+| Ereignisliste filtern und aufklappen (auch fremde Erfassungen) | Ja (Normal) | Ja (bis Erhöht) | Ja (auch Hoch) | Ja (auch Hoch) |
+| Fallfilter und Fallanzeige in der Ereignisliste | Nein | Ja | Ja | Ja |
 | Anonyme Kontakte dokumentieren | Ja | Ja | Ja | Ja |
 | Kontakte zu Personen der Stufe „Nur Pseudonym" dokumentieren | Ja | Ja | Ja | Ja |
 | Personen einsehen und suchen | Ja (beide Kontaktstufen) | Ja | Ja | Ja |
@@ -1157,7 +1159,7 @@ Ein Fall ist eine **Klammer** um thematisch zusammengehörige Kontakte. Das Fall
 3. **Suche:** Geben Sie im Suchfeld der Kopfzeile einen Titel ein – die Liste filtert sich automatisch während der Eingabe. Ein eigenes Suchfeld hat die Fallliste nicht mehr.
 4. **Status-Filter:** Wählen Sie in der Leiste über der Liste „Offen", „Geschlossen" oder „Alle Status", um die Anzeige einzuschränken.
 
-Im **Filter-Panel** wählen Sie einen sichtbaren aktiven **Falltyp** und anschließend dessen Feldbedingungen. Bei nur einem angebotenen Falltyp entfällt die Typauswahl. Es gelten dieselben Feldarten, UND-/ODER-Regeln, Bereiche und Leerwerte wie in der [Kontakte-Liste](#kontakte-liste). Ein Fall ohne diesen Typ erfüllt keine Feldbedingung, auch nicht **Nein** oder **Nicht ausgefüllt**. Suche und Status wirken zusätzlich; ein Typwechsel entfernt die zugehörigen Feldbedingungen.
+Im **Filter-Panel** wählen Sie einen sichtbaren aktiven **Falltyp** und anschließend dessen Feldbedingungen. Bei nur einem angebotenen Falltyp entfällt die Typauswahl. Es gelten dieselben Feldarten, UND-/ODER-Regeln, Bereiche und Leerwerte wie in der [Ereignisliste](#ereignisliste). Ein Fall ohne diesen Typ erfüllt keine Feldbedingung, auch nicht **Nein** oder **Nicht ausgefüllt**. Suche und Status wirken zusätzlich; ein Typwechsel entfernt die zugehörigen Feldbedingungen.
 
 Im Block **Kontakt-Eintrag** können Sie einen Kontakttyp, dessen Feldbedingungen und einen Zeitraum wählen. Typ und Zeitraum funktionieren auch einzeln. **Ohne sichtbaren passenden Kontakt** zeigt Fälle, bei denen kein sichtbarer, lebender Kontakt alle Bedingungen erfüllt. Die Bedingungen des Falls gelten zusätzlich. Aktive Bedingungen erscheinen als entfernbare Chips.
 
