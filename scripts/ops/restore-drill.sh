@@ -544,7 +544,7 @@ if [[ "$DRILL_FORMAT" == "prod" ]]; then
     LATEST_MEDIA="$MEDIA_FILE"
     if [[ ! -f "$LATEST_MEDIA" ]]; then
         if check_drill_attachments /dev/null; then
-            echo "INFO - Schritt 6: Keine DB-Anhaenge (DB-only-Backup zulaessig)"
+            echo "INFO - Schritt 6: Kein passendes Medien-Archiv — uebersprungen, keine DB-Anhaenge (DB-only-Backup zulaessig)"
         else
             fail "Schritt 6: Anhangspruefung ohne Medienarchiv fehlgeschlagen"
         fi
