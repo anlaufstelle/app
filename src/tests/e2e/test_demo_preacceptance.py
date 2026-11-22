@@ -137,7 +137,9 @@ def _check_page(page, base_url, key, width, role, *, require_banner=True):
         e = metrics["exit"]
         assert e is not None and metrics["bannerText"], f"{name}: {metrics}"
         for t in metrics["bannerText"]:
-            assert t["bottom"] <= e["top"] or t["right"] <= e["left"] or e["right"] <= t["left"], (
+            vertical_overlap = t["top"] < e["bottom"] and e["top"] < t["bottom"]
+            horizontal_overlap = t["left"] < e["right"] and e["left"] < t["right"]
+            assert not (vertical_overlap and horizontal_overlap), (
                 f"{name}: the demo notice text overlaps the quick-exit button {t} {e}"
             )
     return metrics
