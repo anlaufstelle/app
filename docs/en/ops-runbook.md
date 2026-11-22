@@ -306,9 +306,9 @@ docker compose "${compose_files[@]}" exec web \
   python manage.py showmigrations core
 
 # 2. Roll back to a specific migration
-#    Example: back to migration 0042
+#    Example: from 0081 back to 0054. At 0080 the client index and pg_trgm remain; reverting 0055 removes both.
 docker compose "${compose_files[@]}" run --rm maintenance \
-  migrate core 0042
+  migrate core 0054
 
 # 3. Then deploy the old image and start cron again (see 2.1)
 ```
@@ -3414,4 +3414,4 @@ Check lock-file drift     make deps-check
 <!-- translation-source: docs/ops-runbook.md -->
 <!-- translation-version: v0.99.11 -->
 <!-- translation-date: 2026-11-17 -->
-<!-- source-hash: e56ea728d5358b166fca3edb00081b462c062159 -->
+<!-- source-hash: 48db778c12e14b97f977d88b741c290ba8b733ae -->

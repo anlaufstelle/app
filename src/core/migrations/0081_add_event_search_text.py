@@ -7,7 +7,6 @@ gesetzt wird. GIN-trgm-Index macht ``icontains`` schnell. Backfill
 laeuft fuer bestehende Events.
 """
 
-from django.contrib.postgres.operations import TrigramExtension
 from django.db import migrations, models
 
 from core.utils.migration_guards import assert_migration_role_bypasses_rls
@@ -70,7 +69,6 @@ class Migration(migrations.Migration):
     ]
 
     operations = [
-        TrigramExtension(),
         migrations.AddField(
             model_name="event",
             name="search_text",

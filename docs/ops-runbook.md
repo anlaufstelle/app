@@ -304,9 +304,9 @@ docker compose "${compose_files[@]}" exec web \
   python manage.py showmigrations core
 
 # 2. Auf eine bestimmte Migration zurueckrollen
-#    Beispiel: zurueck auf Migration 0042
+#    Beispiel: von 0081 zurück auf 0054. 0080 behält den Personenindex und pg_trgm; erst der Rückweg über 0055 entfernt beide.
 docker compose "${compose_files[@]}" run --rm maintenance \
-  migrate core 0042
+  migrate core 0054
 
 # 3. Danach altes Image deployen und cron wieder starten (siehe 2.1)
 ```
