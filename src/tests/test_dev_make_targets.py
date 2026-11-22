@@ -53,12 +53,17 @@ def test_lock_default_is_shared_and_portable(tmp_path):
     assert result.stdout.strip() == str(tmp_path / "anlaufstelle-ci.lock")
 
 
+@pytest.mark.parametrize("timeout", [None, "1800"])
 @pytest.mark.parametrize("target", ["docs-screens", "e2e-server"])
-def test_e2e_resource_targets_acquire_shared_lock(tmp_path, target):
+def test_e2e_resource_targets_acquire_shared_lock(tmp_path, target, timeout):
     shutil.copyfile(ROOT / "Makefile", tmp_path / "Makefile")
+    env = _make_env()
+    env.pop("CI_LOCK_TIMEOUT", None)
+    if timeout is not None:
+        env["CI_LOCK_TIMEOUT"] = timeout
     result = subprocess.run(
         ["make", "-n", target, "CI_LOCK=/shared/ci.lock"],
-        env=_make_env(),
+        env=env,
         cwd=tmp_path,
         capture_output=True,
         text=True,
@@ -66,7 +71,7 @@ def test_e2e_resource_targets_acquire_shared_lock(tmp_path, target):
     )
     assert result.returncode == 0, result.stdout + result.stderr
     assert 'exec 9>"/shared/ci.lock"' in result.stdout
-    assert "flock -w 14400 9" in result.stdout
+    assert f"flock -w {timeout or 14400} 9" in result.stdout
     assert "pkill" not in result.stdout
     assert 'kill "$server_pid"' in result.stdout
 
