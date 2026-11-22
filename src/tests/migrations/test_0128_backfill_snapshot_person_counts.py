@@ -49,8 +49,8 @@ class TestMigrate0128BackfillSnapshotPersonCounts(MigratorTestCase):
         user = User.objects.create(username="mig-0128", facility=fac, role="staff")
         doc_type = DocumentType.objects.create(facility=fac, name="Kontakt")
 
-        # Zwei Personen, drei Ereignisse im Januar 2025 — die Personenzahl des
-        # Buckets ist damit 2, die Ereigniszahl 3.
+        # Im historischen Januar gehören alle drei Ereignisse zu einer Person.
+        # Nach Löschen und Nacherfassen stimmt die Kontaktzahl trotz anderer Personenzahl noch überein.
         personen = [
             Client.objects.create(
                 facility=fac,
@@ -61,21 +61,24 @@ class TestMigrate0128BackfillSnapshotPersonCounts(MigratorTestCase):
             )
             for index in range(2)
         ]
+        live_events = []
         for occurred, person in (
             (datetime(2025, 1, 5, 10, 0, tzinfo=UTC), personen[0]),
             (datetime(2025, 1, 6, 10, 0, tzinfo=UTC), personen[0]),
-            (datetime(2025, 1, 7, 10, 0, tzinfo=UTC), personen[1]),
+            (datetime(2025, 1, 7, 10, 0, tzinfo=UTC), personen[0]),
         ):
-            Event.objects.create(
-                facility=fac,
-                client=person,
-                document_type=doc_type,
-                occurred_at=occurred,
-                data_json={},
-                created_by=user,
+            live_events.append(
+                Event.objects.create(
+                    facility=fac,
+                    client=person,
+                    document_type=doc_type,
+                    occurred_at=occurred,
+                    data_json={},
+                    created_by=user,
+                )
             )
 
-        # (a) Rekonstruierbar: Snapshot-Zahlen decken sich mit dem Bestand.
+        # (a) Die Anzahl der Kontakte im Snapshot stimmt später weiter überein.
         self.exakt_pk = StatisticsSnapshot.objects.create(
             facility=fac,
             year=2025,
@@ -86,10 +89,21 @@ class TestMigrate0128BackfillSnapshotPersonCounts(MigratorTestCase):
                     "total": 3,
                     "by_category": [["Kontakte", 3]],
                     "by_age_cluster": [{"cluster": "18_26", "label": "18–26", "count": 3}],
-                    "unique_clients": 2,
+                    "unique_clients": 1,
                 }
             },
         ).pk
+
+        live_events[-1].is_deleted = True
+        live_events[-1].save(update_fields=["is_deleted"])
+        Event.objects.create(
+            facility=fac,
+            client=personen[1],
+            document_type=doc_type,
+            occurred_at=live_events[-1].occurred_at,
+            data_json={},
+            created_by=user,
+        )
 
         # (b) Nicht rekonstruierbar: der Snapshot zaehlt mehr Ereignisse, als
         # die DB noch hergibt (retention-bereinigter Februar ohne Ereignisse).
@@ -125,26 +139,24 @@ class TestMigrate0128BackfillSnapshotPersonCounts(MigratorTestCase):
 
     # --- Rekonstruierbarer Monat --------------------------------------------
 
-    def test_altersgruppe_bekommt_die_echte_personenzahl(self):
+    def test_gleiche_ereigniszahl_belegt_keine_personenzahl_der_altersgruppe(self):
         StatisticsSnapshot = self.new_state.apps.get_model("core", "StatisticsSnapshot")
         snap = StatisticsSnapshot.objects.get(pk=self.exakt_pk)
 
-        assert snap.data["by_age_cluster"] == [{"cluster": "18_26", "label": "18–26", "count": 3, "persons": 2}], (
-            "Drei Ereignisse von zwei Personen ⇒ persons = 2"
-        )
+        assert snap.data["by_age_cluster"] == [{"cluster": "18_26", "label": "18–26", "count": 3, "persons": None}]
 
-    def test_kontaktstufen_bekommen_die_echte_personenzahl(self):
+    def test_gleiche_ereigniszahl_belegt_keine_personenzahl_der_kontaktstufe(self):
         StatisticsSnapshot = self.new_state.apps.get_model("core", "StatisticsSnapshot")
         snap = StatisticsSnapshot.objects.get(pk=self.exakt_pk)
 
-        assert snap.data["persons_by_contact_stage"] == {"anonym": 0, "identifiziert": 2, "qualifiziert": 0}
+        assert snap.data["persons_by_contact_stage"] == {"anonym": 0, "identifiziert": None, "qualifiziert": 0}
 
     def test_sachbericht_aggregat_wird_mitgezogen(self):
         StatisticsSnapshot = self.new_state.apps.get_model("core", "StatisticsSnapshot")
         snap = StatisticsSnapshot.objects.get(pk=self.exakt_pk)
 
         assert snap.backend_data["sample-report-1"]["by_age_cluster"] == [
-            {"cluster": "18_26", "label": "18–26", "count": 3, "persons": 2}
+            {"cluster": "18_26", "label": "18–26", "count": 3, "persons": None}
         ]
         # Fremde Schluessel des Aggregats bleiben unangetastet.
         assert snap.backend_data["sample-report-1"]["total"] == 3

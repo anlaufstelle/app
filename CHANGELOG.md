@@ -14,6 +14,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - **Personen- und Fallsuchindizes vorbereiten** (#2865) — Neue abgeleitete Indizes speichern geeignete unverschlüsselte Feldwerte der Stufe Normal im Klartext und werden bei Schutzänderungen, Löschung und Schlüsselrotation gepflegt. Die Erweiterung der Suchabfragen bleibt bis zur Entscheidung über die Protokollierung offen.
 - **Anmeldesperre, zweiter Faktor und Historie** (#3029) — Die Anmeldesperre greift auch unter der Laufzeit-Datenbankrolle, und ein Passwortwechsel setzt bei eingerichteter 2FA den zweiten Faktor voraus. Die Änderungshistorie verbirgt Werte, deren Feld nachträglich höher eingestuft wurde; die Kettenprüfung meldet jeden Bruch statt nur den ersten.
+- **Historische Personenzahlen** (#3074) — Berichte unterdrücken Gruppen, wenn ihre historische Personenzahl nur aus gleich großen Ereignisbeständen abgeleitet wurde.
 
 ### Added
 
