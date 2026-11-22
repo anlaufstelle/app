@@ -194,7 +194,8 @@ elif [[ "$*" == *" exec -T db psql "* ]]; then
     fi
 elif [[ "$*" == *" python manage.py mark_restore_verified "* ]]; then
     exit 0
-elif [[ "$*" == *"--entrypoint python3 -T maintenance"* || "$*" == *"--entrypoint tar -T maintenance"* || "$*" == *" tar -C "*" -xf -"* ]]; then
+elif [[ "$*" == *"--entrypoint python3 -T maintenance"* || "$*" == *"--entrypoint tar -T maintenance"*
+      || "$*" == *" tar -C "*" -xf -"* ]]; then
     cat >/dev/null
 fi
 exit 0
@@ -397,6 +398,29 @@ def test_restore_drill_extracts_and_reports_matching_media_archive(tmp_path: Pat
     assert result.returncode == 0, f"STDOUT:\n{result.stdout}\nSTDERR:\n{result.stderr}"
     assert "anlaufstelle_2026-09-10_020000_media.tar.gz.enc: 2 Dateien, 9 Bytes, HMAC ok" in result.stdout
     assert list(media_tmp.iterdir()) == []
+
+
+def test_drill_accepts_an_empty_media_directory_without_references(tmp_path):
+    root, bindir, actions, _, media = _make_sandbox(tmp_path)
+    payload = io.BytesIO()
+    with tarfile.open(fileobj=payload, mode="w") as archive:
+        entry = tarfile.TarInfo("media/")
+        entry.type = tarfile.DIRTYPE
+        archive.addfile(entry)
+    _encrypt(gzip.compress(payload.getvalue()), media)
+    manifest = next(media.parent.glob("*.manifest"))
+    _rewrite_manifest_media_hash(manifest, hashlib.sha256(media.read_bytes()).hexdigest())
+
+    result = subprocess.run(
+        ["bash", str(OPS_DIR / "restore-drill.sh"), "--prod"],
+        env=_base_env(root, bindir, actions),
+        capture_output=True,
+        text=True,
+        timeout=30,
+    )
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "0 Dateien, 0 Bytes" in result.stdout
+    assert "mark_restore_verified --note" in actions.read_text()
 
 
 def test_restore_drill_rejects_manifest_media_when_archive_is_missing(tmp_path: Path) -> None:

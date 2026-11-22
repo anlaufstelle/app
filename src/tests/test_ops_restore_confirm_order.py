@@ -169,7 +169,8 @@ elif [[ "$*" == *" exec -T db psql "* || "$*" == *" exec -T db sh -c "* ]]; then
     else
         cat >/dev/null
     fi
-elif [[ "$*" == *" exec -T web "* || "$*" == *"--entrypoint tar -T maintenance"* || "$*" == *"--entrypoint python3 -T maintenance"* ]]; then
+elif [[ "$*" == *" exec -T web "* || "$*" == *"--entrypoint tar -T maintenance"*
+      || "$*" == *"--entrypoint python3 -T maintenance"* ]]; then
     cat >/dev/null
 fi
 exit 0

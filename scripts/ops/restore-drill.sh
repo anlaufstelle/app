@@ -566,7 +566,8 @@ if [[ "$DRILL_FORMAT" == "prod" ]]; then
         else
             openssl enc -d -aes-256-cbc -pbkdf2 -pass env:BACKUP_ENCRYPTION_KEY -in "$LATEST_MEDIA" \
                 | gunzip \
-                | tar -C "$MEDIA_TMP_DIR" --strip-components=1 -xvf - >"$MEDIA_LIST_FILE"
+                | tar -C "$MEDIA_TMP_DIR" --no-overwrite-dir \
+                    --transform='flags=rh;s,^[^/]*,.,' --show-transformed-names -xvf - >"$MEDIA_LIST_FILE"
             MEDIA_EXTRACT_RC=("${PIPESTATUS[@]}")
             if [[ "${MEDIA_EXTRACT_RC[0]}" -ne 0 || "${MEDIA_EXTRACT_RC[1]}" -ne 0 || "${MEDIA_EXTRACT_RC[2]}" -ne 0 ]]; then
                 fail "Schritt 6: Medien-Archiv konnte nicht vollstaendig probeentpackt werden"
@@ -576,7 +577,6 @@ if [[ "$DRILL_FORMAT" == "prod" ]]; then
                 while IFS= read -r MEDIA_ENTRY; do
                     [[ -z "$MEDIA_ENTRY" ]] && continue
                     MEDIA_LISTED_COUNT=$((MEDIA_LISTED_COUNT + 1))
-                    MEDIA_ENTRY="${MEDIA_ENTRY#*/}"
                     if [[ -e "$MEDIA_TMP_DIR/$MEDIA_ENTRY" || -L "$MEDIA_TMP_DIR/$MEDIA_ENTRY" ]]; then
                         MEDIA_MATCHED_COUNT=$((MEDIA_MATCHED_COUNT + 1))
                     fi
