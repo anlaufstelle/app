@@ -900,3 +900,27 @@ class TestZeitstromBansPartial:
 
         content = response.content.decode()
         assert f'data-bans-url="{reverse("core:zeitstrom_bans_partial")}"' in content
+
+
+@pytest.mark.django_db
+def test_retention_batch_locks_all_events_before_bumping_facility_ban_revision(
+    facility, staff_user, client_identified, ban_doc_type, monkeypatch
+):
+    from core.models import Event
+    from core.retention import enforcement
+
+    events = [
+        create_event(facility, staff_user, ban_doc_type, timezone.now(), {"aktiv": True}, client=client_identified)
+        for _ in range(2)
+    ]
+    queryset = Event.objects.filter(pk__in=[event.pk for event in events])
+    bump = enforcement.bump_ban_revision_for_event_change
+    baseline = _revisions(facility)
+
+    def bump_after_events(*args):
+        assert not queryset.filter(is_deleted=False).exists()
+        return bump(*args)
+
+    monkeypatch.setattr(enforcement, "bump_ban_revision_for_event_change", bump_after_events)
+    assert enforcement._soft_delete_events(queryset, facility, "identified", 30)[0] == 2
+    assert _revisions(facility)[0] == baseline[0] + 2

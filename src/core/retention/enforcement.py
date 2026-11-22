@@ -44,6 +44,7 @@ from core.services.dashboard.snapshot import SnapshotCarryError, carry_deleted_e
 from core.services.events import _snapshot_field_metadata, build_redacted_delete_history
 from core.services.file_vault import delete_attachments_for
 from core.services.file_vault.storage import AttachmentFileDeletionError
+from core.services.system.ban_revision import bump_ban_revision_for_event_change
 from core.services.system.settings import lock_current_settings
 
 logger = logging.getLogger(__name__)
@@ -251,7 +252,7 @@ def _soft_delete_events(
 
     rows = list(
         qs.annotate(retention_month=TruncMonth("occurred_at"))
-        .order_by("retention_month", "client_id", "pk")
+        .order_by("retention_month", "pk")
         .values_list("retention_month", "pk")
     )
     deleted_event_ids = []
@@ -259,12 +260,34 @@ def _soft_delete_events(
     approval_blocked = set()
 
     def delete_batch(pks):
+        from core.retention.proposals import approval_deadline_reset_reason, reopen_for_new_review
+
         carry = _CarryFailure(pks)
         pending = defaultdict(list)
         deferred_in_batch = set()
         blocked_in_batch = set()
+        ban_changes = []
+        approval_resets = []
         with carry, transaction.atomic():
             locked_settings = lock_current_settings(facility)
+            if len(pks) > 1:
+                # Lock all clients before any events, and skip bindings that changed while waiting.
+                batch = Event.objects.for_facility(facility).filter(pk__in=pks)
+                bindings = dict(batch.values_list("pk", "client_id"))
+                locked_clients = set(
+                    Client.objects.for_facility(facility)
+                    .filter(pk__in={client_id for client_id in bindings.values() if client_id is not None})
+                    .order_by("pk")
+                    .select_for_update()
+                    .values_list("pk", flat=True)
+                )
+                pks = [
+                    pk
+                    for pk, client_id in batch.order_by("pk").select_for_update().values_list("pk", "client_id")
+                    if pk in bindings
+                    and bindings[pk] == client_id
+                    and (client_id is None or client_id in locked_clients)
+                ]
             for pk in pks:
                 # Refs #2107: Sperre und Hold-Lesung liegen INNERHALB derselben
                 # Transaktion wie die Mutation — eine Pruefung davor waere wieder
@@ -301,9 +324,10 @@ def _soft_delete_events(
                     if current_settings is not None:
                         if is_qualified:
                             # The approval covers only the deadline it was given for (Refs #2714).
-                            from core.retention.proposals import reset_approval_if_deadline_moved
-
-                            if reset_approval_if_deadline_moved(latest, current_settings, now or timezone.now()):
+                            checked_at = now or timezone.now()
+                            reason = approval_deadline_reset_reason(latest, current_settings, checked_at)
+                            if reason is not None:
+                                approval_resets.append((latest, current_settings, checked_at, reason))
                                 continue
                         if (
                             not collect_doomed_events(facility, current_settings, now or timezone.now())
@@ -322,12 +346,8 @@ def _soft_delete_events(
                 # VOR der Mutation lesen (danach ist ``data_json`` leer).
                 history_payload = build_redacted_delete_history(event)
                 field_metadata = _snapshot_field_metadata(event.document_type)
-                # Refs #1917: dieser Pfad läuft bewusst an ``soft_delete_event``
-                # vorbei — die Hausverbots-Revision muss deshalb hier ebenso VOR
-                # dem Wipe bumpen (nur aktive Bans erzeugen ein Existenz-Delta).
-                from core.services.system.ban_revision import bump_ban_revision_for_event_change
-
-                bump_ban_revision_for_event_change(facility, event.document_type, event.data_json, {})
+                if event.document_type.system_type == DocumentType.SystemType.BAN:
+                    ban_changes.append((event.document_type, event.data_json))
                 event.is_deleted = True
                 # Refs #2157: Papierkorb-Metadaten auch im Systempfad. ``deleted_by``
                 # bleibt bewusst ``None`` — der Aufbewahrungslauf hat keine handelnde
@@ -356,8 +376,13 @@ def _soft_delete_events(
                 delete_attachments_for(event, defer_file_unlink=True)
                 occurred = timezone.localtime(event.occurred_at)
                 pending[occurred.year, occurred.month].append(event)
+            # Match manual deletion: target rows, ban revision, snapshot, audit chain.
+            for document_type, data_before in ban_changes:
+                bump_ban_revision_for_event_change(facility, document_type, data_before, {})
             for month in sorted(pending):
                 carry_deleted_events(facility, pending[month])
+            for proposal, settings, checked_at, reason in approval_resets:
+                reopen_for_new_review(proposal, settings, checked_at, reason=reason)
         if carry.failed:
             return False
         deferred_events.update(deferred_in_batch)

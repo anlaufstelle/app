@@ -563,3 +563,34 @@ def test_locking_the_current_settings_keeps_the_cached_facility_settings(facilit
     assert locked.pk == qualified_period.pk
     assert locked.retention_qualified_days == 30
     assert facility.settings is cached
+
+
+def test_retention_batch_carries_deletions_before_writing_approval_reset_to_audit(
+    facility, client_qualified, case, doc_type_contact, lead_user, admin_user, qualified_period, monkeypatch
+):
+    from core.retention import enforcement, proposals
+
+    events, approvals = _approved_events(
+        facility, client_qualified, case, doc_type_contact, lead_user, admin_user, count=2
+    )
+    RetentionProposal.objects.filter(pk=approvals[0].pk).update(first_approved_at=_old())
+    order = []
+    carry = enforcement.carry_deleted_events
+    reopen = proposals.reopen_for_new_review
+
+    def record_carry(*args):
+        order.append("snapshot")
+        return carry(*args)
+
+    def record_reopen(*args, **kwargs):
+        order.append("approval reset")
+        return reopen(*args, **kwargs)
+
+    monkeypatch.setattr(enforcement, "carry_deleted_events", record_carry)
+    monkeypatch.setattr(proposals, "reopen_for_new_review", record_reopen)
+
+    queryset = Event.objects.filter(pk__in=[event.pk for event in events])
+    assert _soft_delete_events(queryset, facility, "qualified", 30) == (1, [events[1].pk])
+    assert order == ["snapshot", "approval reset"]
+    assert _reset_rows(approvals[0]).exists()
+    assert queryset.filter(is_deleted=False).values_list("pk", flat=True).get() == events[0].pk

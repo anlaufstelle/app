@@ -600,7 +600,7 @@ def _current_deadline(facility, settings_obj, now, event_id):
     return timezone.localdate(min(deadlines)) if deadlines else None
 
 
-def _reopen_for_new_review(proposal, settings_obj, now, *, reason):
+def reopen_for_new_review(proposal, settings_obj, now, *, reason):
     """Return a proposal to review and discard every approval, with audit evidence.
 
     The caller holds the target and proposal locks. A two-person approval only
@@ -685,8 +685,8 @@ def _earliest_approval_at(proposal):
     return min(stamps, default=None)
 
 
-def reset_approval_if_deadline_moved(proposal, settings_obj, now):
-    """Discard the approvals of a locked event proposal if its deadline moved.
+def approval_deadline_reset_reason(proposal, settings_obj, now):
+    """Find whether a locked event proposal needs a new approval.
 
     The one decision point for the reset sweep and the deletion loop; the
     caller holds the Settings row behind ``settings_obj``, the target rows and
@@ -699,24 +699,27 @@ def reset_approval_if_deadline_moved(proposal, settings_obj, now):
     Reopening a case is no such reason: it does not write the case activity
     time, so it does not move the anchor later.
     Only the deadline counts here: holds and processing restrictions keep a due
-    event from deletion without voiding its approval. Returns ``True`` when the
-    approval was discarded.
+    event from deletion without voiding its approval.
     """
     if not _has_approval(proposal):
-        return False
+        return None
     if not Event.objects.filter(pk=proposal.target_id, facility=proposal.facility_id, is_deleted=False).exists():
-        return False
+        return None
     target = [proposal.target_id]
     if proposal.target_id not in _is_expired(proposal.facility, settings_obj, now, target):
-        reason = "no_longer_due"
-    else:
-        approved_at = _earliest_approval_at(proposal)
-        if approved_at is None or proposal.target_id in _is_expired(
-            proposal.facility, settings_obj, approved_at, target
-        ):
-            return False
-        reason = "approved_before_current_deadline"
-    _reopen_for_new_review(proposal, settings_obj, now, reason=reason)
+        return "no_longer_due"
+    approved_at = _earliest_approval_at(proposal)
+    if approved_at is None or proposal.target_id in _is_expired(proposal.facility, settings_obj, approved_at, target):
+        return None
+    return "approved_before_current_deadline"
+
+
+def reset_approval_if_deadline_moved(proposal, settings_obj, now):
+    """Discard approval if the currently applicable deadline has moved."""
+    reason = approval_deadline_reset_reason(proposal, settings_obj, now)
+    if reason is None:
+        return False
+    reopen_for_new_review(proposal, settings_obj, now, reason=reason)
     return True
 
 
