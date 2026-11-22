@@ -447,3 +447,36 @@ def test_benchmark_queryset_orders_numeric_values_before_page_slice(
     assert source_scans
     if source == "own":
         assert all(node["Actual Loops"] <= 1 for node in source_scans)
+
+
+@pytest.mark.parametrize("content_type", ["application/pdf", "text/html; charset=utf-8"])
+def test_pdf_export_uses_report_route_and_checks_response(content_type):
+    from datetime import date, timedelta
+
+    response = FakeResponse(
+        "", url="http://testserver/statistics/reports/export/", headers={"Content-Type": content_type}
+    )
+    client = FakeClient(FakeResponse(""), authenticated_response=response)
+    user = object.__new__(locustfile.HeavyExportUser)
+    user.client = client
+
+    user.pdf_export()
+
+    today = date.today()
+    assert client.requests == [
+        (
+            "/statistics/reports/export/",
+            {
+                "catch_response": True,
+                "name": "/statistics/reports/export/ (PDF)",
+                "params": {
+                    "backend": "sample-report-1",
+                    "format": "pdf",
+                    "date_from": (today - timedelta(days=30)).isoformat(),
+                    "date_to": today.isoformat(),
+                },
+            },
+        )
+    ]
+    assert bool(response.failure_messages) is (content_type != "application/pdf")
+    assert locustfile._read_budgets()["/statistics/reports/export/ (PDF)"] == 5000

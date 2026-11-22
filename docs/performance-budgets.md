@@ -11,7 +11,7 @@ Diese Budgets sind Ziel- und Referenzwerte für Self-Hoster und Beitragende. Gem
 | WorkItem-Inbox | `GET /workitems/` | **500 ms** | Drei Listen, jeweils auf `WORKITEM_INBOX_CAP` |
 | Suche | `GET /search/?q=...` | **500 ms** | seit Refs #827 auf `search_text`-GIN-Index |
 | Statistik-Dashboard | `GET /statistics/?zeitraum=letzte30` | **1000 ms** | MV-Hybrid — Refs #544 |
-| PDF-Export | `GET /statistics/export/pdf/...` | **5000 ms** | WeasyPrint — synchron |
+| PDF-Export | `GET /statistics/reports/export/?backend=sample-report-1&format=pdf` | **5000 ms** | WeasyPrint — synchron |
 | CSV-Export | `GET /statistics/export/csv/...` | **2000 ms** | Stream, aber alle Events ein Halbjahr |
 
 ## Lokale Prüfung

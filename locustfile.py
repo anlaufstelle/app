@@ -21,6 +21,7 @@ from __future__ import annotations
 
 import json
 import re
+from datetime import date, timedelta
 from urllib.parse import urlsplit
 
 from locust import HttpUser, between, task
@@ -60,10 +61,12 @@ class AuthenticatedUser(HttpUser):
 
     abstract = True
 
-    def _get_authenticated(self, path: str, **kwargs: object) -> None:
+    def _get_authenticated(self, path: str, *, content_type: str | None = None, **kwargs: object) -> None:
         with self.client.get(path, catch_response=True, **kwargs) as response:
             if urlsplit(response.url).path.rstrip("/") == "/login":
                 response.failure("authenticated request was redirected to login")
+            elif content_type and response.headers.get("Content-Type", "").split(";", 1)[0] != content_type:
+                response.failure(f"expected {content_type}")
 
 
 class StaffUser(AuthenticatedUser):
@@ -162,10 +165,17 @@ class HeavyExportUser(AuthenticatedUser):
 
     @task
     def pdf_export(self):
-        # date_from/date_to als heutiges Halbjahr (siehe statistics-View).
+        today = date.today()
         self._get_authenticated(
-            "/statistics/export/pdf/?date_from=2026-01-01&date_to=2026-06-30",
-            name="/statistics/export/pdf",
+            "/statistics/reports/export/",
+            name="/statistics/reports/export/ (PDF)",
+            content_type="application/pdf",
+            params={
+                "backend": "sample-report-1",
+                "format": "pdf",
+                "date_from": (today - timedelta(days=30)).isoformat(),
+                "date_to": today.isoformat(),
+            },
         )
 
     @task
