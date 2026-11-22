@@ -927,7 +927,7 @@ def case_has_active_hold(case):
     """
     return not exclude_cases_with_active_holds(
         Case.objects.filter(pk=case.pk),
-        case.facility,
+        case.facility_id,
     ).exists()
 
 

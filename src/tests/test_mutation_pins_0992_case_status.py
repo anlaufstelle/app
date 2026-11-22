@@ -265,7 +265,8 @@ class TestAbfrageBudgetDerStatuswechsel:
     part of these workflow budgets. Keep every budget exact. Closing and
     reopening also record business case activity (Refs #2524): one snapshot
     read of the case fields and two scoped ``last_activity_at`` updates (status
-    save and activity entry), so their exact count is 16 + 3.
+    save and activity entry). The hold check adds one read after the case
+    lock so it observes a hold that committed while that lock was pending.
     """
 
     def _assert_gate_before_rows_without_configuration_scans(self, captured):
@@ -274,6 +275,12 @@ class TestAbfrageBudgetDerStatuswechsel:
         row = next(index for index, sql in enumerate(queries) if "FOR UPDATE" in sql)
         assert gate < row
         assert not any("FOR SHARE" in sql for sql in queries)
+        case_lock = next(
+            index for index, sql in enumerate(queries) if 'FROM "core_case"' in sql and "FOR UPDATE" in sql
+        )
+        hold_reads = [index for index, sql in enumerate(queries) if 'FROM "core_legalhold"' in sql]
+        assert len(hold_reads) == 1
+        assert case_lock < hold_reads[0]
 
     @pytest.fixture(autouse=True)
     def _content_type_cache(self, db):
@@ -284,29 +291,29 @@ class TestAbfrageBudgetDerStatuswechsel:
     def test_close_case_budget(self, case_open, staff_user):
         with CaptureQueriesContext(connection) as captured:
             close_case(case_open, staff_user)
-        assert len(_fachliche_abfragen(captured)) == 19
+        assert len(_fachliche_abfragen(captured)) == 20
         self._assert_gate_before_rows_without_configuration_scans(captured)
 
     def test_reopen_case_budget(self, case_closed, staff_user):
         with CaptureQueriesContext(connection) as captured:
             reopen_case(case_closed, staff_user)
-        assert len(_fachliche_abfragen(captured)) == 19
+        assert len(_fachliche_abfragen(captured)) == 20
         self._assert_gate_before_rows_without_configuration_scans(captured)
 
     def test_achieve_goal_budget(self, outcome_goal, staff_user):
         with CaptureQueriesContext(connection) as captured:
             achieve_goal(outcome_goal, staff_user)
-        assert len(_fachliche_abfragen(captured)) == 12
+        assert len(_fachliche_abfragen(captured)) == 13
         self._assert_gate_before_rows_without_configuration_scans(captured)
 
     def test_unachieve_goal_budget(self, outcome_goal, staff_user):
         with CaptureQueriesContext(connection) as captured:
             unachieve_goal(outcome_goal, staff_user)
-        assert len(_fachliche_abfragen(captured)) == 12
+        assert len(_fachliche_abfragen(captured)) == 13
         self._assert_gate_before_rows_without_configuration_scans(captured)
 
     def test_toggle_milestone_budget(self, milestone, staff_user):
         with CaptureQueriesContext(connection) as captured:
             toggle_milestone(milestone, staff_user)
-        assert len(_fachliche_abfragen(captured)) == 13
+        assert len(_fachliche_abfragen(captured)) == 14
         self._assert_gate_before_rows_without_configuration_scans(captured)
