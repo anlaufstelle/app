@@ -406,6 +406,7 @@ def test_drill_accepts_an_empty_media_directory_without_references(tmp_path):
     with tarfile.open(fileobj=payload, mode="w") as archive:
         entry = tarfile.TarInfo("media/")
         entry.type = tarfile.DIRTYPE
+        entry.mode = 0o750
         archive.addfile(entry)
     _encrypt(gzip.compress(payload.getvalue()), media)
     manifest = next(media.parent.glob("*.manifest"))

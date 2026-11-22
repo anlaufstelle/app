@@ -566,8 +566,7 @@ if [[ "$DRILL_FORMAT" == "prod" ]]; then
         else
             openssl enc -d -aes-256-cbc -pbkdf2 -pass env:BACKUP_ENCRYPTION_KEY -in "$LATEST_MEDIA" \
                 | gunzip \
-                | tar -C "$MEDIA_TMP_DIR" --no-overwrite-dir \
-                    --transform='flags=rh;s,^[^/]*,.,' --show-transformed-names -xvf - >"$MEDIA_LIST_FILE"
+                | tar -C "$MEDIA_TMP_DIR" -xvf - >"$MEDIA_LIST_FILE"
             MEDIA_EXTRACT_RC=("${PIPESTATUS[@]}")
             if [[ "${MEDIA_EXTRACT_RC[0]}" -ne 0 || "${MEDIA_EXTRACT_RC[1]}" -ne 0 || "${MEDIA_EXTRACT_RC[2]}" -ne 0 ]]; then
                 fail "Schritt 6: Medien-Archiv konnte nicht vollstaendig probeentpackt werden"
@@ -585,9 +584,12 @@ if [[ "$DRILL_FORMAT" == "prod" ]]; then
                     -exec sh -c 'printf "%s\n" "$#"' sh {} + \
                     | awk '{total += $1} END {print total + 0}')
                 MEDIA_BYTES=$(find "$MEDIA_TMP_DIR" -type f -exec cat {} + | wc -c | tr -d '[:space:]')
+                # backup.sh archives the configured media directory with its basename.
+                IFS= read -r first_entry < "$MEDIA_LIST_FILE"
+                archive_root="$MEDIA_TMP_DIR/${first_entry%%/*}"
                 if [[ "$MEDIA_LISTED_COUNT" -eq 0 || "$MEDIA_MATCHED_COUNT" -ne "$MEDIA_LISTED_COUNT" ]]; then
                     fail "Schritt 6: Probeentpackung stimmt nicht mit tar-Listing ueberein (${MEDIA_MATCHED_COUNT}/${MEDIA_LISTED_COUNT} Eintraege)"
-                elif ! check_drill_attachments "$MEDIA_TMP_DIR"; then
+                elif [[ ! -d "$archive_root" || -L "$archive_root" ]] || ! check_drill_attachments "$archive_root"; then
                     fail "Schritt 6: Anhangspruefung gegen die wiederhergestellte Datenbank fehlgeschlagen"
                 else
                     ok "Schritt 6: Medien ${LATEST_MEDIA##*/}: ${MEDIA_FILE_COUNT} Dateien, ${MEDIA_BYTES} Bytes, HMAC ok"
