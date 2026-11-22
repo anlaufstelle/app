@@ -41,12 +41,12 @@ def test_media_restore_stages_archive_at_app_path_and_checks_every_attachment() 
     assert 'MEDIA_STAGE="${MEDIA_ROOT_CONTAINER}.restore.$$"' in restore
     # Refs #2577: tar runs as the maintenance container entrypoint.
     assert '--entrypoint tar -T maintenance -C "$MEDIA_STAGE" --strip-components=1 -xf -' in restore
-    assert "SELECT facility_id, storage_filename FROM core_attachment" in restore
-    assert 'test -f "${MEDIA_STAGE}/$attachment_path"' in restore
+    assert 'backup_attachment_rows db_psql -d "$RESTORE_DB"' in restore
+    assert 'maintenance -c "$checker" "$MEDIA_STAGE"' in restore
     # Refs #2290: der Tausch laeuft als ein sh-Aufruf im maintenance-Container.
     switch = restore.split("# Medien-Aktivierung", maxsplit=1)[1]
     assert switch.index('mv "$stage" "$live"') < switch.index('rm -rf "$old"')
-    assert restore.index("SELECT facility_id, storage_filename") < restore.index("# Medien-Aktivierung")
+    assert restore.index("backup_attachment_rows db_psql") < restore.index("# Medien-Aktivierung")
 
 
 def test_offsite_sync_covers_all_retention_tiers_before_rotation() -> None:
@@ -119,9 +119,14 @@ def test_empty_expected_tables_and_audit_probe_keep_drill_open() -> None:
 def test_restore_checks_attachment_at_facility_relative_path() -> None:
     restore = _script("restore.sh")
 
-    assert "SELECT facility_id, storage_filename FROM core_attachment" in restore
-    assert 'attachment_path="${facility_id}/${storage_filename}"' in restore
-    assert 'test -f "${MEDIA_STAGE}/$attachment_path"' in restore
+    assert 'backup_attachment_rows db_psql -d "$RESTORE_DB"' in restore
+    assert "SELECT json_build_array(facility_id::text, storage_filename) FROM core_attachment" in _script(
+        "lib/backup-set.sh"
+    )
+    checker = _script("lib/check_attachments.py")
+    assert "path = root / facility / name" in checker
+    assert "path.is_file()" in checker
+    assert 'maintenance -c "$checker" "$MEDIA_STAGE"' in restore
 
 
 def test_drill_verifies_audit_chain_in_maintenance_context_and_logs_error() -> None:

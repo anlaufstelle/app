@@ -1862,7 +1862,7 @@ class TestRestoreHmacBeforeDestructiveActions:
         media_decrypt_pos = flat.find(
             'openssl enc -d -aes-256-cbc -pbkdf2 -pass env:BACKUP_ENCRYPTION_KEY -in "$MEDIA_FILE"'
         )
-        attachment_check_pos = flat.find("SELECT facility_id, storage_filename FROM core_attachment")
+        attachment_check_pos = flat.find('backup_attachment_rows db_psql -d "$RESTORE_DB"')
         # Refs #2290: der Bestandstausch laeuft als ein sh-Aufruf unter Schreibruhe.
         media_swap_pos = flat.find('mv "$stage" "$live"')
 
@@ -1910,8 +1910,10 @@ class TestRestoreHmacBeforeDestructiveActions:
             "Der destruktive Bestandstausch (mv MEDIA_STAGE -> MEDIA_ROOT_CONTAINER) darf erst nach "
             "der unmittelbaren Vor-Nutzung-HMAC-Pruefung erfolgen (Refs #2195, #2221)."
         )
-        assert 'attachment_path="${facility_id}/${storage_filename}"' in flat
-        assert 'test -f "${MEDIA_STAGE}/$attachment_path"' in flat
+        assert 'maintenance -c "$checker" "$MEDIA_STAGE"' in flat
+        checker = Path("scripts/ops/lib/check_attachments.py").read_text()
+        assert "path = root / facility / name" in checker
+        assert "path.is_file()" in checker
 
         bare_db_calls = re.findall(r'(?m)^[ \t]*backup_verify_hmac "\$BACKUP_FILE"[ \t]*$', flat)
         bare_media_calls = re.findall(r'(?m)^[ \t]*backup_verify_hmac "\$MEDIA_FILE"[ \t]*$', flat)
