@@ -5434,16 +5434,6 @@ msgstr "Cancel and sign out"
 msgid "Passwort ändern"
 msgstr "Change Password"
 
-#: src/templates/auth/password_change.html:34
-#, python-brace-format
-msgid ""
-"Sie haben {count} nicht synchronisierte Offline-Einträge. Nach dem "
-"Passwortwechsel sind diese unwiederbringlich verloren. Erst synchronisieren "
-"und abbrechen, oder trotzdem fortfahren?"
-msgstr ""
-"You have {count} unsynced offline entries. After the password change they "
-"are irretrievably lost. Sync first and cancel, or continue anyway?"
-
 #: src/templates/auth/password_change.html:37
 msgid "Aktuelles Passwort"
 msgstr "Current password"
@@ -17561,3 +17551,15 @@ msgid ""
 msgstr ""
 "File uploads require a connection. When you are back online, the app sends "
 "pending changes."
+
+#: src/templates/auth/password_change.html:50
+msgid ""
+"{count} Offline-Einträge warten auf die Übertragung. Wählen Sie Abbrechen. "
+"Melden Sie sich bei Bedarf online an, synchronisieren Sie die Einträge und "
+"starten Sie den Passwortwechsel erneut. Wenn Sie jetzt bestätigen, gehen "
+"die ungesendeten Einträge auf diesem Gerät unwiederbringlich verloren."
+msgstr ""
+"{count} offline entries are waiting to be sent. Choose Cancel. Sign in "
+"online if needed, sync the entries, then start the password change again. "
+"If you confirm now, the unsent entries on this device will be permanently "
+"lost."

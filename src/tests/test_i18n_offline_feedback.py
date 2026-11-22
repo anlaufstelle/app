@@ -29,3 +29,25 @@ def test_maintenance_and_offline_home_explain_recovery_without_promising_a_save(
         with override(language):
             assert recovery in render_to_string("503.html")
             assert replay in render_to_string("offline.html")
+
+
+def test_password_change_warns_in_action_order():
+    from django.contrib.auth.forms import PasswordChangeForm
+    from django.template.loader import render_to_string
+    from django.test import RequestFactory
+    from django.utils.translation import override
+
+    from core.models import User
+
+    for language, steps in (
+        ("de", ("Abbrechen", "synchronisieren", "Passwortwechsel erneut", "unwiederbringlich verloren")),
+        ("en", ("Cancel", "sync", "start the password change again", "permanently lost")),
+    ):
+        with override(language):
+            html = render_to_string(
+                "auth/password_change.html", {"form": PasswordChangeForm(User())}, request=RequestFactory().get("/")
+            )
+        warning = html.split('data-unsynced-confirm-text="', 1)[1].split('"', 1)[0]
+        assert "{count}" in warning
+        offsets = [warning.index(step) for step in steps]
+        assert offsets == sorted(offsets)
