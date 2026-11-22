@@ -200,3 +200,20 @@ def test_manifest_without_its_artifacts_is_not_a_complete_set(tmp_path: Path) ->
     info = system_health.last_backup_info(tmp_path / "backups")
     assert info is not None
     assert Path(info["path"]).name == manifest.name
+
+
+def test_media_rename_failure_preserves_previous_backups(tmp_path):
+    root, bindir = _sandbox(tmp_path)
+    daily = _backup_dir(root) / "daily"
+    daily.mkdir(parents=True)
+    old = daily / "previous.sql.gz.enc"
+    old.touch()
+    os.utime(old, (1, 1))
+    stub = bindir / "mv"
+    stub.write_text('#!/bin/sh\ncase "$2" in *_media.tar.gz.enc) exit 1;; esac\nexec /bin/mv "$@"\n')
+    stub.chmod(0o755)
+
+    result = _run_backup(tmp_path, root, bindir)
+    assert result.returncode != 0
+    assert not list(daily.glob("*.manifest"))
+    assert old.exists()

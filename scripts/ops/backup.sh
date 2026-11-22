@@ -411,7 +411,7 @@ check_file_modes "backup set" "${SET_ARTIFACTS[@]}"
 # als nicht erfolgreich (Refs #2291).
 publish_artifact() {
     local source="$1"
-    mv -f "$source" "${DAILY_DIR}/${source##*/}"
+    mv -f "$source" "${DAILY_DIR}/${source##*/}" || return 1
     printf '%s/%s\n' "$DAILY_DIR" "${source##*/}"
 }
 BACKUP_FILE_HMAC="$(publish_artifact "${BACKUP_FILE}.hmac")"
