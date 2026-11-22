@@ -2,7 +2,7 @@
 msgid ""
 msgstr ""
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-22 13:41+0100\n"
+"POT-Creation-Date: 2026-11-22 17:28+0100\n"
 "Language: en\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
@@ -4590,10 +4590,6 @@ msgstr "Two-factor authentication enabled."
 msgid "Backup-Codes gespeichert."
 msgstr "Backup codes saved."
 
-#: src/core/views/mfa.py:372
-msgid "TOTP-Code fehlt oder ist ungültig."
-msgstr "TOTP code is missing or invalid."
-
 #: src/core/views/mfa.py:402
 msgid "Zwei-Faktor-Authentifizierung ist für dein Konto verpflichtend."
 msgstr "Two-factor authentication is required for your account."
@@ -5327,18 +5323,6 @@ msgstr "Few backup codes left. Generate a fresh set now."
 #: src/templates/auth/mfa_settings.html:64
 msgid "Neue Backup-Codes generieren"
 msgstr "Generate new backup codes"
-
-#: src/templates/auth/mfa_settings.html:69
-msgid ""
-"Zur Bestätigung einen aktuellen 6-stelligen TOTP-Code eingeben. Der "
-"bisherige Satz wird sofort ungültig."
-msgstr ""
-"Enter a current 6-digit TOTP code to confirm. The previous set becomes "
-"invalid immediately."
-
-#: src/templates/auth/mfa_settings.html:74
-msgid "TOTP-Code"
-msgstr "TOTP code"
 
 #: src/templates/auth/mfa_settings.html:83
 msgid "Generieren"
