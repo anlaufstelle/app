@@ -717,11 +717,22 @@ def retention_proposal(facility, sample_event):
 
 
 @pytest.fixture
-def legal_hold(facility, sample_event, lead_user):
+def authz_held_event(facility, doc_type_contact, lead_user):
+    return Event.objects.create(
+        facility=facility,
+        document_type=doc_type_contact,
+        occurred_at=timezone.now(),
+        created_by=lead_user,
+        is_anonymous=True,
+    )
+
+
+@pytest.fixture
+def legal_hold(facility, authz_held_event, lead_user):
     return LegalHold.objects.create(
         facility=facility,
         target_type="Event",
-        target_id=sample_event.pk,
+        target_id=authz_held_event.pk,
         reason="AuthZ-Matrix-Test",
         created_by=lead_user,
     )

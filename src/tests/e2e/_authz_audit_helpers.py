@@ -872,8 +872,9 @@ HARVEST_SQL = {
     ),
     "legal_hold": (
         "SELECT id FROM core_legalhold WHERE facility_id = %(fac)s AND dismissed_at IS NULL "
-        "AND target_type <> 'KnowledgeArticle' ORDER BY id LIMIT 1"
+        "AND target_type = 'Event' ORDER BY id LIMIT 1"
     ),
+    "authz_held_event": ("SELECT target_id FROM core_legalhold WHERE facility_id = %(fac)s AND id = %(legal_hold)s"),
     "deletion_request": (
         "SELECT id FROM core_deletionrequest WHERE facility_id = %(fac)s AND status = 'pending' ORDER BY id LIMIT 1"
     ),
@@ -899,6 +900,7 @@ HARVEST_SQL = {
 # Drift-Guard darunter pinnt die Reihenfolge im Dict.
 _CHAINED_PARENTS = {
     "case_open": ("case_event", "episode", "outcome_goal", "milestone", "authz_case_attachment"),
+    "legal_hold": ("authz_held_event",),
     # Refs #1783: die drei Kinder des Konfigurations-Ankers.
     "doc_type_contact": ("doc_type_field", "field_group", "field_condition"),
 }

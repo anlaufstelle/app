@@ -286,7 +286,7 @@ EXPECTATIONS = (
         "core:event_legal_hold_dismiss",
         "retention",
         post=LEAD_PLUS,
-        url_kwargs=(("pk", "sample_event.pk"), ("hold_pk", "legal_hold.pk")),
+        url_kwargs=(("pk", "authz_held_event.pk"), ("hold_pk", "legal_hold.pk")),
         idor=(("pk", "foreign_event.pk"), ("hold_pk", "foreign_legal_hold.pk")),
         extra_ok=(404, 409),
     ),
