@@ -1338,7 +1338,7 @@ MultiFernet accepts a list of keys. To rotate:
 
 For events, persons and cases, **soft-deleted records are rotated too**. That is deliberate: a record waiting in the trash must not stay behind under a retired key just because it is pending deletion (#1724).
 
-> **Operational note:** The run protects every row it changes with a row lock and compare-and-swap. If a concurrent domain edit wins, the rotation skips its stale state and warns: "N Zeilen wegen paralleler Änderung übersprungen — Lauf wiederholen" (N rows skipped due to a concurrent change -- repeat the run). The rotation never overwrites an interim change, including redaction or anonymization runs that do not advance `updated_at`. This also covers the **event history** (#2177): if the nightly retention run or an Art. 17 GDPR anonymization redacts a history row while the rotation is running, the rotation skips that row and reports it as skipped -- the redacted state stands. Rows that are already redacted are no longer rotation candidates at all: they carry no encrypted values, only the redaction marker. Repeat the run until it completes without this warning; the old key stays in the ring until file rotation, full verification and backup expiry are complete (steps 3–4). A maintenance window remains advisable to reduce database load, but it is no longer required to prevent lost updates.
+> **Operational note:** The run protects every row it changes with a row lock and compare-and-swap. If a concurrent domain edit wins, the rotation skips its stale state and warns: "N Zeilen wegen paralleler Änderung oder einer aktiven Artikel-Aufbewahrungssperre übersprungen" (N rows skipped due to a concurrent change or an active article legal hold). The rotation never overwrites an interim change, including redaction or anonymization runs that do not advance `updated_at`. This also covers the **event history** (#2177): if the nightly retention run or an Art. 17 GDPR anonymization redacts a history row while the rotation is running, the rotation skips that row and reports it as skipped -- the redacted state stands. Rows that are already redacted are no longer rotation candidates at all: they carry no encrypted values, only the redaction marker. Article revisions under an active legal hold retain their existing values. Once the hold is lifted, another run processes their encrypted fields. Repeat the run until it completes without this warning; the old key stays in the ring until file rotation, full verification and backup expiry are complete (steps 3–4). A maintenance window remains advisable to reduce database load, but it is no longer required to prevent lost updates.
 
 #### Upload Limit
 
@@ -2646,5 +2646,5 @@ Person anonymization clears these dynamic fields as well as related titles and g
 
 <!-- translation-source: docs/admin-guide.md -->
 <!-- translation-version: v0.99.11 -->
-<!-- source-hash: 607cd7750efda44f8f95b5c0939b62b2c4386ac2 -->
+<!-- source-hash: fa13a10b24d45e0c04323e615fbadfcf4289e94a -->
 <!-- translation-date: 2026-11-21 -->
