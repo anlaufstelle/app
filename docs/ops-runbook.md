@@ -1858,9 +1858,12 @@ Schrittfolge steht in [disaster-recovery.md § 6 Schritt 4b](disaster-recovery.m
 Ein geplanter Wechsel verwendet die gesicherte signierte Originaldatei des bisherigen Volumes oder die Ankerdatei des ausgewählten, authentifizierten Restore-Satzes. Bei einer unerklärten Abweichung zwischen Anker und Datenbank beide Stände für die Untersuchung sichern und den Vorfall offen lassen.
 
 1. Web und automatische Zeitpläne anhalten. Auf das Ende bereits gestarteter Wartungsläufe warten. Umgebung, Anlass, Quellsatz, Zielpfad und verantwortliche Betriebsfreigabe im Restore- oder Incident-Protokoll festhalten. Die Freigabe bezieht sich auf genau diesen Quellsatz.
-2. Den bisherigen Anker separat exportieren. `compose_files` enthält die Optionen der Zielumgebung, `HWM_SOURCE` zeigt auf die freigegebene Quelldatei und `RESTORE_LOG_DIR` auf ein zugriffsgeschütztes Host-Verzeichnis. Ist der bisherige Anker nachweislich nicht vorhanden, stattdessen diesen Zustand protokollieren. Bei einem Lesefehler abbrechen.
+2. Den bisherigen Anker aus dem Compose-Verzeichnis der Zielinstallation separat exportieren. `HWM_SOURCE` zeigt auf die freigegebene Quelldatei und `RESTORE_LOG_DIR` auf ein zugriffsgeschütztes Host-Verzeichnis. Ist der bisherige Anker nachweislich nicht vorhanden, stattdessen diesen Zustand protokollieren. Bei einem Lesefehler abbrechen.
 
    ```bash
+   compose_files=(-f docker-compose.prod.yml)
+   [[ ! -f compose.legal.yml ]] || compose_files+=(-f compose.legal.yml)
+   [[ ! -f compose.override.yml ]] || compose_files+=(-f compose.override.yml)
    umask 077
    PREVIOUS_HWM="$(mktemp "${RESTORE_LOG_DIR:?}/audit_hwm.previous.XXXXXX")" && \
    docker compose "${compose_files[@]}" run --rm --entrypoint sh -T maintenance \

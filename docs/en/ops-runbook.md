@@ -1839,9 +1839,12 @@ the operational file, so retain the off-site original separately and unchanged. 
 A planned replacement uses the signed original saved from the previous volume or the anchor from the selected authenticated restore set. If the database and anchor disagree for an unexplained reason, preserve both for investigation and keep the incident open.
 
 1. Stop the web service and automatic schedules. Wait for active maintenance runs to finish. Record the environment, reason, source set, target path and operator approval in the restore or incident log. The approval covers that specific source set.
-2. Export the previous anchor separately. `compose_files` contains the destination's Compose options, `HWM_SOURCE` points to the approved source file, and `RESTORE_LOG_DIR` points to a restricted host directory. If you confirm that the previous anchor is absent, record that outcome instead. Stop on a read error.
+2. Export the previous anchor separately from the destination's Compose directory. `HWM_SOURCE` points to the approved source file and `RESTORE_LOG_DIR` points to a restricted host directory. If you confirm that the previous anchor is absent, record that outcome instead. Stop on a read error.
 
    ```bash
+   compose_files=(-f docker-compose.prod.yml)
+   [[ ! -f compose.legal.yml ]] || compose_files+=(-f compose.legal.yml)
+   [[ ! -f compose.override.yml ]] || compose_files+=(-f compose.override.yml)
    umask 077
    PREVIOUS_HWM="$(mktemp "${RESTORE_LOG_DIR:?}/audit_hwm.previous.XXXXXX")" && \
    docker compose "${compose_files[@]}" run --rm --entrypoint sh -T maintenance \
@@ -3463,4 +3466,4 @@ Check lock-file drift     make deps-check
 <!-- translation-source: docs/ops-runbook.md -->
 <!-- translation-version: v0.99.11 -->
 <!-- translation-date: 2026-11-22 -->
-<!-- source-hash: b8265a651dc482f9e3ec76803e4ee71e781497d4 -->
+<!-- source-hash: e564b2ff7738d18d8d1a16ca8b797ad6ffe0ba8a -->
