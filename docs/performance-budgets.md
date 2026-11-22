@@ -5,7 +5,7 @@ Diese Budgets sind Ziel- und Referenzwerte für Self-Hoster und Beitragende. Gem
 | Endpoint | Aufruf | Budget (p95) | Begründung |
 |---|---|---|---|
 | Zeitstrom | `GET /` | **500 ms** | Hauptlandeseite — Refs #740 Sidebar-Prefetch |
-| Personen-Liste | `GET /clients/` | **500 ms** | Pagination + Annotation `last_contact=Max(...)` |
+| Personen-Liste | `GET /clients/` | **500 ms** | Pagination und Zeitpunkt des letzten sichtbaren Kontakts |
 | Kontakte-Liste | `GET /events/` | **500 ms** | Rollenbegrenzte Feldfilter und Hausverbots-Schalter — Refs #2825 |
 | Fall-Liste | `GET /cases/` | **500 ms** | Select-related auf `client` und `lead_user` |
 | WorkItem-Inbox | `GET /workitems/` | **500 ms** | Drei Listen, jeweils auf `WORKITEM_INBOX_CAP` |
@@ -268,3 +268,97 @@ der Konfiguration, die Weiterleitung und der Listenaufruf in der Zeit enthalten.
 
 Der vollständige Ladeweg der Kontaktansicht lag in diesem Lauf knapp über 500 ms.
 Der direkte Listenaufruf hatte 253 ms Reserve zum Budget.
+
+### Feldfilter und Sortierung am 22. November 2026
+
+Auf Stand `e5513c10184877f2fcdd4700940298ba69732e59` und nach der Abfrageänderung
+blieben alle 27 warmen Listenprofile unter 500 ms p95. Der passende Kontakt in der
+Personenliste sank von 399,6 auf 189,6 ms (20. November: 544,1 ms). Die Datumssortierung
+der Kontakte lag in den beiden Läufen bei 361,2 und 426,0 ms (20. November: 534,7 ms).
+Vorheriger Lauf und Suchprofile #2825
+
+Die Messung lief mit Python 3.14.6 auf einem AMD Ryzen 7 PRO 5850U mit zwölf
+für die Anwendung verfügbaren logischen CPUs. Der PostgreSQL-18.7-Container hatte
+vier CPUs, 3 GiB RAM, `shared_buffers=64MB`, `work_mem=4MB` und höchstens zwei
+parallele Worker pro Gather. Im Mandanten der Laufzeitrolle ohne Superuser- und
+RLS-Bypass-Rechte waren 70.900 Kontakte (60.000 vom Benchmark-Typ), 1.000 Personen,
+550 Fälle und 135 gültige Hausverbote sichtbar.
+
+Je Profil liefen unter dem gemeinsamen Test-Lock ein Aufwärmaufruf und 20 gemessene
+Django-Aufrufe ohne Netzwerkstrecke. Die Datenbankpuffer wurden zwischen den Profilen
+beibehalten. Die SQL-Spalten sind Einzelmessungen mit
+`EXPLAIN (ANALYZE, BUFFERS)` für Zählung und erste Seite (25 Einträge). Die sieben Personenprofile wurden nach der letzten
+Vereinfachung ihrer Unterabfrage einzeln im selben Bestand wiederholt.
+
+| Profil | p95 vorher (ms) | p95 danach (ms) | Zählung danach (ms) | Erste Seite danach (ms) |
+|---|---:|---:|---:|---:|
+| `contacts_boolean` | 301,1 | 296,2 | 64,4 | 71,4 |
+| `contacts_select` | 334,9 | 326,2 | 70,5 | 72,3 |
+| `contacts_multiselect` | 399,1 | 316,8 | 57,7 | 61,8 |
+| `contacts_number` | 314,9 | 258,3 | 44,3 | 47,3 |
+| `contacts_date` | 363,5 | 391,0 | 71,6 | 74,4 |
+| `contacts_exclude_option` | 368,2 | 373,2 | 89,8 | 87,7 |
+| `contacts_exclude_type` | 205,1 | 272,7 | 25,6 | 28,6 |
+| `contacts_empty` | 295,2 | 413,8 | 56,7 | 59,1 |
+| `contacts_period` | 255,6 | 256,0 | 43,5 | 49,2 |
+| `contacts_active_bans` | 167,5 | 185,6 | 0,9 | 0,8 |
+| `persons_equality` | 148,7 | 65,7 | 3,0 | 4,2 |
+| `persons_range` | 147,3 | 67,8 | 2,9 | 3,8 |
+| `persons_contact` | 399,6 | 189,6 | 53,1 | 53,9 |
+| `persons_contact_period` | 354,1 | 119,9 | 19,1 | 25,4 |
+| `persons_active_bans` | 223,7 | 102,4 | 0,2 | 4,0 |
+| `persons_without_contact` | 51,3 | 53,3 | 9,9 | 11,2 |
+| `cases_equality` | 77,2 | 105,5 | 3,7 | 6,0 |
+| `cases_range` | 81,5 | 100,8 | 7,2 | 9,0 |
+| `cases_without_contact` | 47,8 | 52,1 | 9,5 | 9,0 |
+| `cases_contact` | 152,7 | 157,2 | 42,4 | 44,7 |
+| `cases_contact_period` | 139,6 | 168,2 | 27,8 | 30,9 |
+| `contacts_order_time` | 304,6 | 360,3 | 82,7 | 102,6 |
+| `contacts_order_number` | 303,3 | 388,1 | 82,5 | 113,4 |
+| `contacts_order_date` | 361,2 | 426,0 | 74,8 | 136,5 |
+| `contacts_order_person_number` | 293,7 | 317,3 | 77,8 | 90,2 |
+| `persons_order_number` | 181,9 | 91,5 | 0,4 | 2,3 |
+| `cases_order_number` | 110,7 | 110,4 | 6,2 | 11,6 |
+
+- **Kontakte.** Der parallele Scan für den Ja/Nein-Filter verarbeitete 30.000 Treffer.
+  Die Datumssortierung bewertete 60.000 Kontakte und benötigte für die erste Seite
+  136,5 ms. Bei dieser Verteilung rechtfertigen die Zeiten keinen zusätzlichen
+  JSON-Index. Ein GIN-Index für Enthaltensein liefert weder eine sortierte Datumsfolge
+  noch einen geordneten Zahlenbereich.
+- **Personen.** Die Gleichheitsabfrage fand über den vorhandenen Dokumentationstyp-Index
+  250 Personen. Beim passenden Kontakt nutzte der Plan den Fremdschlüsselindex
+  auf der Person des Kontakts. Die Liste ermittelt den letzten sichtbaren Kontakt
+  über dieselbe Unterabfrage wie die anpassbaren Spalten. Die erste Seite des
+  Kontaktfilters benötigte damit 53,9 statt 202,9 ms und 48.651 statt 85.345
+  Zugriffe auf bereits gepufferte Blöcke. Ein zusätzlicher JSON-Index auf Personen
+  würde die Ermittlung des letzten Kontakts nicht beschleunigen.
+- **Fälle.** Der Scan zählte 250 Fälle mit passendem Ja/Nein-Feld in 3,7 ms.
+  Auch der Bereichsfilter und der passende Kontakt blieben deutlich unter Budget.
+  Für die gemessenen Fallzahlen ergibt sich kein Bedarf für einen JSON-Index.
+
+Die separate Python-Auswertung der Hausverbote dauerte im Gesamtlauf 42,8 ms, im Personennachlauf 28,0 ms. Die vollständigen
+Listenaufrufe mit dem Schalter lagen bei 185,6 ms für Kontakte und 102,4 ms für
+Personen (jeweils p95). Die späteren Suchprofile aus
+#2865 sind zurückgestellt.
+
+Die gespeicherte Kontaktansicht nutzte in beiden Varianten denselben Ja/Nein-Filter,
+dieselbe Zahlenfeldsortierung sowie dieselben Standardspalten plus Zahlenfeld. Der
+direkte Aufruf verwendete dafür die persönliche Spalteneinstellung. Nach zwei
+Aufwärmrunden wechselte die Reihenfolge von direktem und gespeichertem Aufruf in
+30 gemessenen Runden. Der vollständige Ladeweg umfasst auch die Weiterleitung.
+
+| Ladeweg | p95 vorher (ms) | p95 danach, Lauf 1 (ms) | p95 danach, Lauf 2 (ms) |
+|---|---:|---:|---:|
+| Direkter Listenaufruf | 415,9 | 344,6 | 379,3 |
+| Gespeicherte Kontaktansicht | 615,5 | 461,5 | 483,5 |
+
+Der Listenaufruf nutzt seine bereits ermittelte Spaltenkonfiguration auch für den
+Vergleich mit der gespeicherten Ansicht. Die Validierung prüft die Sortierung im
+bereits geladenen Spaltenkatalog. Dieser übersetzt die Gruppenbezeichnung einmal
+je Quelle. Der zweite Lauf lag mit 16,5 ms Reserve unter dem Ziel.
+
+Der gezielte HTTP-Vergleich des Kontaktfilters in der Personenliste verwendete die
+Locust-Aufgabe `/clients/ contact entries`, zwei Gunicorn-Worker mit je zwei Threads
+und fünf angemeldete Sitzungen mit je einer Sekunde Pause. In jeweils 35 Sekunden
+sank der p95 von 600 ms (102 Anfragen) auf 290 ms (127 Anfragen). Beide Durchläufe
+blieben ohne Fehler.
