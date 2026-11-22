@@ -145,8 +145,9 @@ class TestMigrationChecksCriticalFewPending:
         assert check.message == "3 ausstehende Migration(en)."
         assert check.detail == "core.0201_test, core.0202_test, core.0203_test"
         assert check.action_hint == (
-            "Migrationen über den Wartungsdienst ausführen. "
-            "Betriebshandbuch, Abschnitt 1.2: docker compose run --rm --entrypoint=/app/docker-migrate.sh maintenance"
+            "Migrationen im Wartungsdienst mit docker compose run --rm "
+            "--entrypoint=/app/docker-migrate.sh maintenance ausführen. "
+            "Der Ablauf steht in Abschnitt 1.2 des Betriebshandbuchs."
         )
 
 

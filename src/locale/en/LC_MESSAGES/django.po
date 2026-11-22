@@ -17464,8 +17464,8 @@ msgid "Nur Leitung und Anwendungsbetreuung dürfen Berichtigungsanträge prüfen
 msgstr "Only managers and application support may review rectification requests."
 
 #: src/core/services/compliance/system_info.py:40
-msgid "Migrationen über den Wartungsdienst ausführen. Betriebshandbuch, Abschnitt 1.2: docker compose run --rm --entrypoint=/app/docker-migrate.sh maintenance"
-msgstr "Run migrations through the maintenance service. Operations runbook, section 1.2: docker compose run --rm --entrypoint=/app/docker-migrate.sh maintenance"
+msgid "Migrationen im Wartungsdienst mit docker compose run --rm --entrypoint=/app/docker-migrate.sh maintenance ausführen. Der Ablauf steht in Abschnitt 1.2 des Betriebshandbuchs."
+msgstr "Run migrations in the maintenance service with docker compose run --rm --entrypoint=/app/docker-migrate.sh maintenance. See section 1.2 of the operations runbook for the full procedure."
 
 #: src/core/services/compliance/vvt.py:448
 msgid "Automatische Datenpakete (JSON, PDF) mit den der Person zugeordneten Datenkategorien der Anwendung"
