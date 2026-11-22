@@ -1605,6 +1605,13 @@ docker compose "${compose_files[@]}" ps --all --format '{{.Name}} {{.Status}}' m
 # 2. Neue Images herunterladen (web, cron und maintenance nutzen dasselbe Image)
 docker compose "${compose_files[@]}" pull web cron maintenance
 
+# 0203 sperrt Lesezugriffe während des Backfills. Alte Worker können nach dem Commit
+# keine Personen und Fälle anlegen. Ist 0203 offen, Wartungsfenster bis Schritt 4 einplanen.
+migration_state=$(docker compose "${compose_files[@]}" run --rm -T maintenance showmigrations core) || exit 1
+if grep -Eq '\[ \][[:space:]]+0203_entity_search_indexes' <<< "$migration_state"; then
+    docker compose "${compose_files[@]}" stop web || exit 1
+fi
+
 # 3. Migrationen als One-Shot-Job ausführen
 docker compose "${compose_files[@]}" run --rm \
     --entrypoint=/app/docker-migrate.sh maintenance

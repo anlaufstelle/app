@@ -504,3 +504,25 @@ def test_queryset_update_does_not_leave_newly_matching_rows_with_stale_index(ind
     type(record).objects.filter(document_type=record.document_type).update(data_json={field.slug: "New value"})
     late_record.refresh_from_db()
     assert late_record.search_text == compute_record_search_text(late_record)
+
+
+@pytest.mark.django_db(transaction=True)
+@pytest.mark.parametrize("indexed_record", ["client"], indirect=True)
+def test_0203_maintenance_upgrade_backfills_and_requires_new_workers(indexed_record):
+    from django.db import IntegrityError, connection
+    from django.db.migrations.executor import MigrationExecutor
+
+    record, _ = indexed_record
+    leaves = MigrationExecutor(connection).loader.graph.leaf_nodes()
+    try:
+        old = MigrationExecutor(connection).migrate([("core", "0202_saved_list_filters")])
+        old_client = old.apps.get_model("core", "Client")
+        old_client.objects.create(facility_id=record.facility_id, pseudonym="Before migration")
+        new = MigrationExecutor(connection).migrate([("core", "0203_entity_search_indexes")])
+        client_model = new.apps.get_model("core", "Client")
+        assert client_model.objects.get(pk=record.pk).search_text == "Needle Company"
+        with pytest.raises(IntegrityError, match="search_text"), transaction.atomic():
+            old_client.objects.create(facility_id=record.facility_id, pseudonym="Obsolete worker")
+        client_model.objects.create(facility_id=record.facility_id, pseudonym="New worker")
+    finally:
+        MigrationExecutor(connection).migrate(leaves)

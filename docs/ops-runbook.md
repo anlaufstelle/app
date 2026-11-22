@@ -153,8 +153,15 @@ docker compose "${compose_files[@]}" ps --all --format '{{.Name}} {{.Status}}' m
 # 2. Neue Images ziehen: web, cron und maintenance nutzen dasselbe App-Image.
 docker compose "${compose_files[@]}" pull web cron maintenance
 
+# 0203 sperrt Lesezugriffe während des Backfills. Alte Worker können nach dem Commit
+# keine Personen und Fälle anlegen. Ist 0203 offen, Wartungsfenster bis Schritt 4 einplanen.
+migration_state=$(docker compose "${compose_files[@]}" run --rm -T maintenance showmigrations core) || exit 1
+if grep -Eq '\[ \][[:space:]]+0203_entity_search_indexes' <<< "$migration_state"; then
+    docker compose "${compose_files[@]}" stop web || exit 1
+fi
+
 # 3. Migrationen als One-Shot-Job ausführen (advisory lock hält
-#    parallele Jobs zurück, lange RunPython blockiert keine Worker).
+#    parallele Jobs zurück, bei ausstehender 0203 ist web angehalten).
 docker compose "${compose_files[@]}" run --rm \
     --entrypoint=/app/docker-migrate.sh maintenance
 
@@ -1539,6 +1546,13 @@ docker compose "${compose_files[@]}" exec -T web touch /media/anlaufstelle.maint
 # gegen das alte Schema.
 docker compose "${compose_files[@]}" stop cron
 docker compose "${compose_files[@]}" pull web cron maintenance
+
+# 0203 sperrt Lesezugriffe während des Backfills. Alte Worker können nach dem Commit
+# keine Personen und Fälle anlegen. Ist 0203 offen, Wartungsfenster bis Schritt 4 einplanen.
+migration_state=$(docker compose "${compose_files[@]}" run --rm -T maintenance showmigrations core) || exit 1
+if grep -Eq '\[ \][[:space:]]+0203_entity_search_indexes' <<< "$migration_state"; then
+    docker compose "${compose_files[@]}" stop web || exit 1
+fi
 docker compose "${compose_files[@]}" run --rm \
     --entrypoint=/app/docker-migrate.sh maintenance
 docker compose "${compose_files[@]}" up -d web cron caddy

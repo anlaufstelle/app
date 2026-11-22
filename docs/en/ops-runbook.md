@@ -156,8 +156,15 @@ docker compose "${compose_files[@]}" ps --all --format '{{.Name}} {{.Status}}' m
 # 2. Pull the new images: web, cron and maintenance use the same app image.
 docker compose "${compose_files[@]}" pull web cron maintenance
 
+# 0203 blocks reads during its backfill and old workers cannot insert after commit.
+# Schedule downtime until step 4 if this migration is pending.
+migration_state=$(docker compose "${compose_files[@]}" run --rm -T maintenance showmigrations core) || exit 1
+if grep -Eq '\[ \][[:space:]]+0203_entity_search_indexes' <<< "$migration_state"; then
+    docker compose "${compose_files[@]}" stop web || exit 1
+fi
+
 # 3. Run migrations as a one-shot job (an advisory lock holds back
-#    parallel jobs; a long-running RunPython does not block any worker).
+#    parallel jobs; web is stopped for a pending 0203).
 docker compose "${compose_files[@]}" run --rm \
     --entrypoint=/app/docker-migrate.sh maintenance
 
@@ -1525,6 +1532,13 @@ docker compose "${compose_files[@]}" exec -T web touch /media/anlaufstelle.maint
 # the old schema.
 docker compose "${compose_files[@]}" stop cron
 docker compose "${compose_files[@]}" pull web cron maintenance
+
+# 0203 blocks reads during its backfill and old workers cannot insert after commit.
+# Schedule downtime until step 4 if this migration is pending.
+migration_state=$(docker compose "${compose_files[@]}" run --rm -T maintenance showmigrations core) || exit 1
+if grep -Eq '\[ \][[:space:]]+0203_entity_search_indexes' <<< "$migration_state"; then
+    docker compose "${compose_files[@]}" stop web || exit 1
+fi
 docker compose "${compose_files[@]}" run --rm \
     --entrypoint=/app/docker-migrate.sh maintenance
 docker compose "${compose_files[@]}" up -d web cron caddy
@@ -3416,4 +3430,4 @@ Check lock-file drift     make deps-check
 <!-- translation-source: docs/ops-runbook.md -->
 <!-- translation-version: v0.99.11 -->
 <!-- translation-date: 2026-11-17 -->
-<!-- source-hash: b663a7426d7dc31dc22804b61ab4e469bf968173 -->
+<!-- source-hash: 7c263a213d08b0641b9fa6d98e3b6945b2393310 -->

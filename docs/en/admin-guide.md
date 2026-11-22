@@ -1606,6 +1606,13 @@ docker compose "${compose_files[@]}" ps --all --format '{{.Name}} {{.Status}}' m
 # 2. Download the new images (web, cron and maintenance use the same image)
 docker compose "${compose_files[@]}" pull web cron maintenance
 
+# 0203 blocks reads during its backfill and old workers cannot insert after commit.
+# Schedule downtime until step 4 if this migration is pending.
+migration_state=$(docker compose "${compose_files[@]}" run --rm -T maintenance showmigrations core) || exit 1
+if grep -Eq '\[ \][[:space:]]+0203_entity_search_indexes' <<< "$migration_state"; then
+    docker compose "${compose_files[@]}" stop web || exit 1
+fi
+
 # 3. Run migrations as a one-shot job
 docker compose "${compose_files[@]}" run --rm \
     --entrypoint=/app/docker-migrate.sh maintenance
@@ -2639,5 +2646,5 @@ Person anonymization clears these dynamic fields as well as related titles and g
 
 <!-- translation-source: docs/admin-guide.md -->
 <!-- translation-version: v0.99.11 -->
-<!-- source-hash: 7ef1dcf926fb9bf4c391497490e027798b8c74a8 -->
+<!-- source-hash: a47d5760eadf624158ec36b6f5f1e2c20ac505fc -->
 <!-- translation-date: 2026-11-21 -->
