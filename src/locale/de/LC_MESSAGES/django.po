@@ -2,7 +2,7 @@
 msgid ""
 msgstr ""
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-22 17:28+0100\n"
+"POT-Creation-Date: 2026-11-22 17:33+0100\n"
 "Language: de\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
@@ -560,8 +560,8 @@ msgid "gelöscht"
 msgstr "gelöscht"
 
 #: src/core/models/activity.py:24
-msgid "qualifiziert"
-msgstr "qualifiziert"
+msgid "Zusatzangaben ergänzt"
+msgstr "Zusatzangaben ergänzt"
 
 #: src/core/models/activity.py:25
 msgid "erledigt"
@@ -2316,12 +2316,12 @@ msgid "Aufbewahrung anonym (Tage)"
 msgstr "Aufbewahrung anonym (Tage)"
 
 #: src/core/models/settings.py:83
-msgid "Aufbewahrung identifiziert (Tage)"
-msgstr "Aufbewahrung identifiziert (Tage)"
+msgid "Aufbewahrung bei „Nur Pseudonym“ (Tage)"
+msgstr "Aufbewahrung bei „Nur Pseudonym“ (Tage)"
 
 #: src/core/models/settings.py:88
-msgid "Aufbewahrung qualifiziert (Tage)"
-msgstr "Aufbewahrung qualifiziert (Tage)"
+msgid "Aufbewahrung bei „Mit Zusatzangaben“ (Tage)"
+msgstr "Aufbewahrung bei „Mit Zusatzangaben“ (Tage)"
 
 #: src/core/models/settings.py:93
 msgid "Aufbewahrung Aktivitäten (Tage)"
@@ -3693,8 +3693,8 @@ msgstr ""
 "(Betroffenenrechte). SGB X § 83 (Auskunft an Betroffene)."
 
 #: src/core/services/compliance/vvt.py:261
-msgid "Antragsteller:in (sofern identifiziert)"
-msgstr "Antragsteller:in (sofern identifiziert)"
+msgid "Antragstellende Person (sofern ihre Identität bekannt ist)"
+msgstr "Antragstellende Person (sofern ihre Identität bekannt ist)"
 
 #: src/core/services/compliance/vvt.py:263
 msgid "Bearbeitungs-Status und -datum"
@@ -14581,8 +14581,8 @@ msgid "Beratungspraxis Lindenhof"
 msgstr "Beratungspraxis Lindenhof"
 
 #: src/core/seed/scenarios.py:118
-msgid "Allein arbeitende Fachkraft mit eigener Klientel — Kontakte, Aufgaben/Wiedervorlagen, Verläufe und Auswertung ohne Team-Schichtbetrieb. Eine Vertretung sichert Freigaben (z. B. Löschbestätigungen) ab, ohne im Tagesgeschäft mitzuarbeiten."
-msgstr "Allein arbeitende Fachkraft mit eigener Klientel — Kontakte, Aufgaben/Wiedervorlagen, Verläufe und Auswertung ohne Team-Schichtbetrieb. Eine Vertretung sichert Freigaben (z. B. Löschbestätigungen) ab, ohne im Tagesgeschäft mitzuarbeiten."
+msgid "Allein arbeitende Fachkraft mit eigenen betreuten Personen — Kontakte, Aufgaben/Wiedervorlagen, Verläufe und Auswertung ohne Team-Schichtbetrieb. Eine Vertretung sichert Freigaben (z. B. Löschbestätigungen) ab, ohne im Tagesgeschäft mitzuarbeiten."
+msgstr "Allein arbeitende Fachkraft mit eigenen betreuten Personen — Kontakte, Aufgaben/Wiedervorlagen, Verläufe und Auswertung ohne Team-Schichtbetrieb. Eine Vertretung sichert Freigaben (z. B. Löschbestätigungen) ab, ohne im Tagesgeschäft mitzuarbeiten."
 
 #: src/core/seed/scenarios.py:129
 msgid "Zeigt den Solo-Betrieb: eine Fachkraft führt Beratung, Dokumentation und Auswertung allein; eine Vertretung mit Freigabebefugnis bleibt sichtbar, aber im Hintergrund."
@@ -17524,8 +17524,8 @@ msgid "[Dateianhang – Angaben unter „Dateianhänge“]"
 msgstr "[Dateianhang – Angaben unter „Dateianhänge“]"
 
 #: src/core/services/client/main.py:931
-msgid "Nur Leitung und Anwendungsbetreuung dürfen eine qualifizierte Person herabstufen."
-msgstr "Nur Leitung und Anwendungsbetreuung dürfen eine qualifizierte Person herabstufen."
+msgid "Nur Leitung und Anwendungsbetreuung dürfen die Stufe „Mit Zusatzangaben“ herabsetzen."
+msgstr "Nur Leitung und Anwendungsbetreuung dürfen die Stufe „Mit Zusatzangaben“ herabsetzen."
 
 #: src/core/services/client/rectification.py:310
 msgid "Nur Leitung und Anwendungsbetreuung dürfen Berichtigungsanträge prüfen."

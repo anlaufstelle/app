@@ -442,7 +442,7 @@ PROCESSING_ACTIVITIES = [
             "(Auskunft an Betroffene)."
         ),
         "data_categories": [
-            _("Antragsteller:in (sofern identifiziert)"),
+            _("Antragstellende Person (sofern ihre Identität bekannt ist)"),
             _("Antrags-Typ (Auskunft, Berichtigung, Löschung, ...)"),
             _("Bearbeitungs-Status und -datum"),
             _("Automatische Datenpakete (JSON, PDF) mit den der Person zugeordneten Datenkategorien der Anwendung"),

@@ -27,8 +27,8 @@ def seed_deletion_requests(facility: Facility, users: list[User], cfg: dict) -> 
         return 0
 
     reasons = [
-        "Klientel hat Löschung gemäß Art. 17 DSGVO beantragt.",
-        "Fehlerhafter Eintrag — falscher Klientel zugeordnet.",
+        "Die Person hat Löschung gemäß Art. 17 DSGVO beantragt.",
+        "Fehlerhafter Eintrag — der falschen Person zugeordnet.",
         "Doppelter Eintrag — bereits unter anderem Datum erfasst.",
         "Aufbewahrungsfrist abgelaufen.",
     ]
@@ -166,7 +166,7 @@ def seed_retention_proposals(facility: Facility, users: list[User], cfg: dict) -
                             [
                                 "Laufendes Gerichtsverfahren.",
                                 "Überprüfung durch die Fachbehörde noch nicht abgeschlossen.",
-                                "Klientel hat Widerspruch eingelegt.",
+                                "Die Person hat Widerspruch eingelegt.",
                                 "Anfrage der Aufsichtsbehörde.",
                             ]
                         ),

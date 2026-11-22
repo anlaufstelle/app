@@ -115,7 +115,7 @@ SCENARIOS: tuple[DemoScenario, ...] = (
         display_name=gettext_noop("Beratungspraxis Lindenhof"),
         description=(
             gettext_noop(
-                "Allein arbeitende Fachkraft mit eigener Klientel — Kontakte, "
+                "Allein arbeitende Fachkraft mit eigenen betreuten Personen — Kontakte, "
                 "Aufgaben/Wiedervorlagen, Verläufe und Auswertung ohne Team-"
                 "Schichtbetrieb. Eine Vertretung sichert Freigaben (z. B. "
                 "Löschbestätigungen) ab, ohne im Tagesgeschäft mitzuarbeiten."

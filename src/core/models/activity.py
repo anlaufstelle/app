@@ -21,7 +21,7 @@ class Activity(models.Model):
         CREATED = "created", _("erstellt")
         UPDATED = "updated", _("aktualisiert")
         DELETED = "deleted", _("gelöscht")
-        QUALIFIED = "qualified", _("qualifiziert")
+        QUALIFIED = "qualified", _("Zusatzangaben ergänzt")
         COMPLETED = "completed", _("erledigt")
         REOPENED = "reopened", _("wiedereröffnet")
 

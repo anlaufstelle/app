@@ -2,7 +2,7 @@
 msgid ""
 msgstr ""
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-22 17:28+0100\n"
+"POT-Creation-Date: 2026-11-22 17:33+0100\n"
 "Language: en\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
@@ -548,8 +548,8 @@ msgid "gelöscht"
 msgstr "deleted"
 
 #: src/core/models/activity.py:24
-msgid "qualifiziert"
-msgstr "qualified"
+msgid "Zusatzangaben ergänzt"
+msgstr "Added additional details"
 
 #: src/core/models/activity.py:25
 msgid "erledigt"
@@ -2298,12 +2298,12 @@ msgid "Aufbewahrung anonym (Tage)"
 msgstr "Retention anonymous (days)"
 
 #: src/core/models/settings.py:83
-msgid "Aufbewahrung identifiziert (Tage)"
-msgstr "Retention identified (days)"
+msgid "Aufbewahrung bei „Nur Pseudonym“ (Tage)"
+msgstr "Retention for “Pseudonym only” (days)"
 
 #: src/core/models/settings.py:88
-msgid "Aufbewahrung qualifiziert (Tage)"
-msgstr "Retention qualified (days)"
+msgid "Aufbewahrung bei „Mit Zusatzangaben“ (Tage)"
+msgstr "Retention for “With additional details” (days)"
 
 #: src/core/models/settings.py:93
 msgid "Aufbewahrung Aktivitäten (Tage)"
@@ -3661,8 +3661,8 @@ msgstr ""
 "subject rights). SGB X § 83 (information to data subjects)."
 
 #: src/core/services/compliance/vvt.py:261
-msgid "Antragsteller:in (sofern identifiziert)"
-msgstr "Requester (if identified)"
+msgid "Antragstellende Person (sofern ihre Identität bekannt ist)"
+msgstr "Requester (if their identity is known)"
 
 #: src/core/services/compliance/vvt.py:263
 msgid "Bearbeitungs-Status und -datum"
@@ -14497,8 +14497,8 @@ msgid "Beratungspraxis Lindenhof"
 msgstr "Lindenhof counselling practice"
 
 #: src/core/seed/scenarios.py:118
-msgid "Allein arbeitende Fachkraft mit eigener Klientel — Kontakte, Aufgaben/Wiedervorlagen, Verläufe und Auswertung ohne Team-Schichtbetrieb. Eine Vertretung sichert Freigaben (z. B. Löschbestätigungen) ab, ohne im Tagesgeschäft mitzuarbeiten."
-msgstr "A professional working alone with their own clients — contacts, tasks/follow-ups, histories and evaluation without team shifts. A deputy handles approvals (e.g. deletion confirmations) without taking part in day-to-day work."
+msgid "Allein arbeitende Fachkraft mit eigenen betreuten Personen — Kontakte, Aufgaben/Wiedervorlagen, Verläufe und Auswertung ohne Team-Schichtbetrieb. Eine Vertretung sichert Freigaben (z. B. Löschbestätigungen) ab, ohne im Tagesgeschäft mitzuarbeiten."
+msgstr "A professional working alone with the people they support — contacts, tasks/follow-ups, histories and evaluation without team shifts. A deputy handles approvals (e.g. deletion confirmations) without taking part in day-to-day work."
 
 #: src/core/seed/scenarios.py:129
 msgid "Zeigt den Solo-Betrieb: eine Fachkraft führt Beratung, Dokumentation und Auswertung allein; eine Vertretung mit Freigabebefugnis bleibt sichtbar, aber im Hintergrund."
@@ -17440,8 +17440,8 @@ msgid "[Dateianhang – Angaben unter „Dateianhänge“]"
 msgstr "[Attachment – see “File Attachments” for details]"
 
 #: src/core/services/client/main.py:931
-msgid "Nur Leitung und Anwendungsbetreuung dürfen eine qualifizierte Person herabstufen."
-msgstr "Only managers and application support may downgrade a qualified person."
+msgid "Nur Leitung und Anwendungsbetreuung dürfen die Stufe „Mit Zusatzangaben“ herabsetzen."
+msgstr "Only managers and application support may lower the “With additional details” stage."
 
 #: src/core/services/client/rectification.py:310
 msgid "Nur Leitung und Anwendungsbetreuung dürfen Berichtigungsanträge prüfen."

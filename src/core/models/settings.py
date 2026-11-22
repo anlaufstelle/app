@@ -154,12 +154,12 @@ class Settings(models.Model):
     retention_identified_days = models.IntegerField(
         default=DEFAULT_RETENTION_IDENTIFIED_DAYS,
         validators=[MinValueValidator(1)],
-        verbose_name=_("Aufbewahrung identifiziert (Tage)"),
+        verbose_name=_("Aufbewahrung bei „Nur Pseudonym“ (Tage)"),
     )
     retention_qualified_days = models.IntegerField(
         default=DEFAULT_RETENTION_QUALIFIED_DAYS,
         validators=[MinValueValidator(1)],
-        verbose_name=_("Aufbewahrung qualifiziert (Tage)"),
+        verbose_name=_("Aufbewahrung bei „Mit Zusatzangaben“ (Tage)"),
     )
     retention_activities_days = models.IntegerField(
         default=365,

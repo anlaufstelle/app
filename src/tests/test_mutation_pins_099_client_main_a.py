@@ -371,7 +371,7 @@ class TestUpdateClientGuardMessage:
             update_client(client_qualified, staff_user, contact_stage=Client.ContactStage.IDENTIFIED)
 
         assert exc.value.messages == [
-            "Nur Leitung und Anwendungsbetreuung dürfen eine qualifizierte Person herabstufen."
+            "Nur Leitung und Anwendungsbetreuung dürfen die Stufe „Mit Zusatzangaben“ herabsetzen."
         ]
 
 

@@ -654,8 +654,8 @@ Under **Management → Settings** (groups "General and convenience", "Document t
 | Session timeout (minutes) | 30 | Automatic logout after inactivity |
 | Maximum session duration (hours) | 12 | Upper bound from sign-in, regardless of activity: after this time the session always ends and a new login is required. Allowed range 1-168; must be **greater** than the session timeout (converted to minutes), otherwise the form rejects the input. A change only takes effect at the **next** login -- sessions already running keep the deadline set when they signed in |
 | Retention anonymous (days) | 90 | Deletion period for anonymous contacts |
-| Retention identified (days) | 365 | Deletion period for contacts of clients at the "Pseudonym only" level |
-| Retention qualified (days) | 3650 | Period for events with additional details: from case closure, without a case from the event date, for an open case from last substantive case activity (fallback creation); proposal and approval before deletion (§ 7.3) |
+| Retention for “Pseudonym only” (days) | 365 | Deletion period for contacts of clients at the "Pseudonym only" level |
+| Retention for “With additional details” (days) | 3650 | Period for events with additional details: from case closure, without a case from the event date, for an open case from last substantive case activity (fallback creation); proposal and approval before deletion (§ 7.3) |
 | Retention handover notes (days) | 90 | Deletion period for the manual shift notes in the handover (#2042). Deliberately short: a duty note is not a case record. The run deletes them **permanently** (no trash) |
 | 2FA enforced for all users | false | Enforces TOTP 2FA for **all** users of this facility (see [Section 2.7](#27-two-factor-authentication-2fa)) |
 | Quick-exit target | `https://www.wikipedia.org/` | Address opened by the **Quick exit** button and the shortcuts `Ctrl`+`Shift`+`X` / `Shift`+`Esc`. Required field, `http`/`https` only. Pick an innocuous public page without a cookie banner -- it ends up in the device history afterwards, and a consent dialog costs exactly the seconds the action is meant to save. The target does not learn where the visitor came from (no `Referer`) |
@@ -2646,5 +2646,5 @@ Person anonymization clears these dynamic fields as well as related titles and g
 
 <!-- translation-source: docs/admin-guide.md -->
 <!-- translation-version: v0.99.11 -->
-<!-- source-hash: 2da0698adb161380a99c6ceafc17d3646d3cc09b -->
+<!-- source-hash: 607cd7750efda44f8f95b5c0939b62b2c4386ac2 -->
 <!-- translation-date: 2026-11-21 -->

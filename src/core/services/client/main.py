@@ -930,7 +930,7 @@ def update_client(client, user, *, old_stage=None, expected_updated_at=None, **f
             )
         if not user.is_lead_or_admin:
             raise ValidationError(
-                _("Nur Leitung und Anwendungsbetreuung dürfen eine qualifizierte Person herabstufen.")
+                _("Nur Leitung und Anwendungsbetreuung dürfen die Stufe „Mit Zusatzangaben“ herabsetzen.")
             )
 
     # Allowlist (Refs #734): Verhindert Mass-Assignment durch versehentlich
