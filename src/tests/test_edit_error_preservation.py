@@ -219,7 +219,7 @@ def test_uploaded_file_is_named_for_reselection_and_staging_is_cleaned(client, e
         return {}, [SimpleNamespace(output_path=staged_path)]
 
     with (
-        patch(f"{module}.stage_attachment_uploads", side_effect=stage),
+        patch("core.views._owner_update.stage_attachment_uploads", side_effect=stage),
         patch(f"{module}.update_{kind}", side_effect=ValidationError("Service rejected")),
     ):
         response = client.post(url, payload)
@@ -301,7 +301,7 @@ def test_service_time_access_loss_is_not_rerendered(client, edit_target, state):
         raise ValidationError("Access rejected")
 
     with patch(
-        f"{_update_module(kind)}.stage_attachment_uploads",
+        "core.views._owner_update.stage_attachment_uploads",
         side_effect=refuse,
     ):
         response = client.post(url, payload)
@@ -332,7 +332,7 @@ def test_field_restricted_during_submission_is_not_reflected(client, edit_target
         raise ValidationError({secret.slug: "Secret minimum 99"})
 
     with patch(
-        f"{_update_module(kind)}.stage_attachment_uploads",
+        "core.views._owner_update.stage_attachment_uploads",
         side_effect=refuse,
     ):
         response = client.post(url, payload)

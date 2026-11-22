@@ -271,9 +271,9 @@ class TestFallBearbeitungNachZusammenfuehrung:
         case.data_json = {ft_file.slug: {"__files__": True, "entries": [{"id": str(attachment.pk), "sort": 0}]}}
         case.save(update_fields=["data_json"])
 
-        import core.views.cases as cases_view
+        from core.views import _owner_update as owner_update_view
 
-        original = cases_view.stage_attachment_uploads
+        original = owner_update_view.stage_attachment_uploads
         ab_index: list[int] = []
 
         with CaptureQueriesContext(connection) as ctx:
@@ -286,7 +286,7 @@ class TestFallBearbeitungNachZusammenfuehrung:
                 return original(*args, **kwargs)
 
             client.force_login(staff_user)
-            with patch.object(cases_view, "stage_attachment_uploads", _merge_dann_stagen):
+            with patch.object(owner_update_view, "stage_attachment_uploads", _merge_dann_stagen):
                 resp = client.post(
                     reverse("core:case_update", kwargs={"pk": case.pk}),
                     {

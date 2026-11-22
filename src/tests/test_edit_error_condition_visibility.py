@@ -92,12 +92,7 @@ def test_policy_change_removes_condition_metadata_but_preserves_readable_conditi
         restricted.save(update_fields=["sensitivity"])
         raise ValidationError("Save rejected", code="version_conflict" if failure == "conflict" else "invalid")
 
-    # The event update stages through its workflow service (Refs #2569).
-    module = {
-        "client": "core.views.clients",
-        "case": "core.views.cases",
-        "event": "core.services.events.update_workflow",
-    }[owner_kind]
+    module = "core.services.events.update_workflow" if owner_kind == "event" else "core.views._owner_update"
     with patch(f"{module}.stage_attachment_uploads", side_effect=reject_after_policy_change) as staging:
         response = client.post(url, payload)
     staging.assert_called_once()
@@ -136,7 +131,7 @@ def test_policy_change_removes_condition_metadata_but_preserves_readable_conditi
 @pytest.mark.parametrize("conditional_edit", ["client", "case"], indirect=True)
 @pytest.mark.parametrize("failure", ["service", "conflict"])
 def test_locked_document_type_clears_all_condition_metadata(client, conditional_edit, facility, failure):
-    owner_kind, target, document_type, url, payload = conditional_edit
+    _, target, document_type, url, payload = conditional_edit
     source, destination = add_condition(document_type, facility, "Hidden type condition", 918263)
     loaded = client.get(url)
     assert loaded.status_code == 200
@@ -151,8 +146,7 @@ def test_locked_document_type_clears_all_condition_metadata(client, conditional_
         document_type.save(update_fields=["sensitivity"])
         raise ValidationError("Save rejected", code="version_conflict" if failure == "conflict" else "invalid")
 
-    module = {"client": "clients", "case": "cases"}[owner_kind]
-    with patch(f"core.views.{module}.stage_attachment_uploads", side_effect=reject_after_type_change) as staging:
+    with patch("core.views._owner_update.stage_attachment_uploads", side_effect=reject_after_type_change) as staging:
         response = client.post(url, payload)
     staging.assert_called_once()
     assert response.status_code == 200
