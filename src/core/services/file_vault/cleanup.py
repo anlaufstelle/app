@@ -161,19 +161,21 @@ class CleanupCursorWriteError(Exception):
         self.cause = cause
 
 
-def _iter_encrypted_files(directory: Path, relative_directory: Path = Path()) -> Iterator[tuple[str, Path]]:
+def _iter_encrypted_files(directory: Path, relative_directory: Path = Path()) -> Iterator[tuple[str, Path | None]]:
     """Liefere ``.enc``-Dateien in stabiler, komponentenweise sortierter Reihenfolge.
 
     ``Path.rglob`` garantiert keine Dateisystem-unabhaengige Reihenfolge. Die
     rekursive Sortierung ist Voraussetzung dafuer, dass ein persistierter
     relativer Pfad auch dann ein fairer Cursor bleibt, wenn seine Datei vor dem
     naechsten Lauf verschwunden ist. Verzeichnis-Symlinks werden nicht verfolgt.
+    Ein nicht lesbarer Pfad wird mit ``None`` als Unterbrechung gemeldet.
     """
     try:
         with os.scandir(directory) as directory_entries:
             entries = sorted(directory_entries, key=lambda entry: entry.name)
     except OSError as exc:
         logger.warning("cleanup_orphan_storage_files: %s -> %s", directory, exc)
+        yield relative_directory.as_posix(), None
         return
 
     for entry in entries:
@@ -186,6 +188,7 @@ def _iter_encrypted_files(directory: Path, relative_directory: Path = Path()) ->
                 yield relative_path.as_posix(), path
         except OSError as exc:
             logger.warning("cleanup_orphan_storage_files: %s -> %s", path, exc)
+            yield relative_path.as_posix(), None
 
 
 def _cursor_key(relative_path: str) -> tuple[str, ...]:
@@ -274,7 +277,9 @@ def cleanup_orphan_storage_files(
         raise ValueError("budget muss mindestens 1 sein")
 
     media_root = Path(django_settings.MEDIA_ROOT)
-    if not media_root.exists():
+    try:
+        media_root.stat()
+    except FileNotFoundError:
         return OrphanCleanupResult(
             checked_paths=(),
             deleted=0,
@@ -288,6 +293,9 @@ def cleanup_orphan_storage_files(
             state_warning=None,
             dry_run=dry_run,
         )
+    except OSError:
+        # The walker reports an inaccessible root as an incomplete scan.
+        pass
 
     state_path = media_root / _CLEANUP_STATE_FILENAME
     cursor, state_warning = _read_cleanup_cursor(state_path)
@@ -312,8 +320,16 @@ def cleanup_orphan_storage_files(
     skipped_young = 0
     errors = 0
     next_start: str | None = None
+    after = cursor
 
     for relative_path, enc_file in _iter_encrypted_files(media_root):
+        if enc_file is None:
+            errors += 1
+            next_start = relative_path
+            # If the previous cursor is inside or past this path, restart the sweep.
+            if cursor_key is not None and _cursor_key(relative_path) <= cursor_key:
+                after = None
+            break
         if cursor_key is not None and _cursor_key(relative_path) <= cursor_key:
             continue
         if len(checked_paths) >= budget:
@@ -321,6 +337,7 @@ def cleanup_orphan_storage_files(
             break
 
         checked_paths.append(relative_path)
+        after = relative_path
         try:
             if enc_file.name in known:
                 skipped_referenced += 1
@@ -355,9 +372,8 @@ def cleanup_orphan_storage_files(
         dry_run=dry_run,
     )
     if not dry_run:
-        after = None if tree_complete else checked_paths[-1]
         try:
-            _write_cleanup_cursor(state_path, after)
+            _write_cleanup_cursor(state_path, None if tree_complete else after)
         except OSError as exc:
             raise CleanupCursorWriteError(state_path, result, exc) from exc
 

@@ -5,11 +5,15 @@ from __future__ import annotations
 import json
 import os
 import time
+from io import StringIO
 from pathlib import Path
 from unittest.mock import MagicMock
 
 import pytest
+from django.core.management import call_command
+from django.core.management.base import CommandError
 
+from core.management.commands import cleanup_orphan_storage_files as cleanup_command
 from core.services.file_vault import cleanup as cleanup_module
 
 STATE_FILENAME = ".cleanup-orphan-storage-files-state.json"
@@ -176,3 +180,39 @@ def test_trockenlauf_loescht_nichts_und_aendert_den_cursor_nicht(settings, tmp_p
     assert dry_run.deleted == 0
     assert second_path.exists()
     assert state_path.read_bytes() == state_before
+
+
+def test_unreadable_directory_fails_command_and_stays_in_resume_range(settings, tmp_path, monkeypatch):
+    settings.MEDIA_ROOT = str(tmp_path)
+    _write_enc(tmp_path, "a.enc")
+    orphan = _write_enc(tmp_path, "b/orphan.enc")
+    _write_enc(tmp_path, "c.enc")
+    assert _run_cleanup(budget=1).checked_paths == ("a.enc",)
+    state_path = tmp_path / STATE_FILENAME
+    state_before = state_path.read_bytes()
+    scandir = os.scandir
+
+    def deny_directory(path):
+        if path == orphan.parent:
+            raise PermissionError("permission denied")
+        return scandir(path)
+
+    monkeypatch.setattr(cleanup_command, "_has_rls_bypass_context", lambda: True)
+    failed = StringIO()
+    with monkeypatch.context() as m:
+        m.setattr(os, "scandir", deny_directory)
+        with pytest.raises(CommandError, match="Fehler"):
+            call_command("cleanup_orphan_storage_files", stdout=failed)
+
+    assert "Fehler: 1" in failed.getvalue()
+    assert "Baum vollständig durchlaufen" not in failed.getvalue()
+    assert orphan.exists()
+    assert state_path.read_bytes() == state_before
+
+    recovered = StringIO()
+    call_command("cleanup_orphan_storage_files", stdout=recovered)
+
+    assert "Baum vollständig durchlaufen" in recovered.getvalue()
+    assert "Fehler: 0" in recovered.getvalue()
+    assert not orphan.exists()
+    assert json.loads(state_path.read_text(encoding="utf-8")) == {"after": None}

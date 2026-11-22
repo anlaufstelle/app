@@ -109,3 +109,5 @@ class Command(BaseCommand):
             self.stdout.write(
                 "Trockenlauf: Es wurden keine Dateien gelöscht und der Fortsetzungspunkt wurde nicht verändert."
             )
+        if result.errors:
+            raise CommandError("Fehler beim Bereinigen verwaister Dateien.")
