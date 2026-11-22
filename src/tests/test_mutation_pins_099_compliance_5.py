@@ -144,7 +144,10 @@ class TestMigrationChecksCriticalFewPending:
         assert check.status == ComplianceStatus.CRITICAL
         assert check.message == "3 ausstehende Migration(en)."
         assert check.detail == "core.0201_test, core.0202_test, core.0203_test"
-        assert check.action_hint == "docker compose exec web python manage.py migrate ausführen."
+        assert check.action_hint == (
+            "Migrationen über den Wartungsdienst ausführen. "
+            "Betriebshandbuch, Abschnitt 1.2: docker compose run --rm --entrypoint=/app/docker-migrate.sh maintenance"
+        )
 
 
 class TestMigrationChecksBoundaryFivePending:

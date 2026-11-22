@@ -36,7 +36,10 @@ def _migration_checks() -> list[ComplianceCheck]:
             status=ComplianceStatus.CRITICAL,
             message=_("%(count)s ausstehende Migration(en).") % {"count": len(pending)},  # pragma: no mutate
             detail=listing,
-            action_hint=_("docker compose exec web python manage.py migrate ausführen."),  # pragma: no mutate
+            action_hint=_(
+                "Migrationen über den Wartungsdienst ausführen. "
+                "Betriebshandbuch, Abschnitt 1.2: docker compose run --rm --entrypoint=/app/docker-migrate.sh maintenance"
+            ),  # pragma: no mutate
         )
     ]
 

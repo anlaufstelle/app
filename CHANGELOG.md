@@ -90,6 +90,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **Korrekturen aus der Qualitätsprüfung** (#3029) — „Person anlegen“ im Kontaktformular, Berichtigungsanträge, Werte entfernter Felder, gespeicherte Zeitraumfilter, CSV-Zeilennummern und die Offline-Nachsendung von Strichliste und Aufgaben verlieren keine Eingaben mehr. Der Wartungsmodus lässt sich auch nach abgelaufener Bestätigung wieder beenden.
 - **Anhangsdateien bei Löschvorgängen** (#3036) — Anonymisierung, endgültige Falllöschung und Aufbewahrungslauf entfernen Anhangsdateien nach erfolgreichem Speichern der Datenbankänderungen.
 - **Historische Dokumentationstypen** (#3057) — Umbenannte Dokumentationstypen behalten ihre historischen Ereigniszahlen, wenn ihr alter Name erneut vergeben wird.
+- **Hinweis auf ausstehende Migrationen** (#3078) — Die Compliance-Übersicht verweist für die Migrationen auf den Wartungsdienst und den dokumentierten Deploy-Ablauf.
 
 ### Performance
 
