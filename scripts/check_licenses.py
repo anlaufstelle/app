@@ -31,6 +31,7 @@ ALLOWED_LICENSES: frozenset[str] = frozenset(
     {
         # MIT family
         "MIT",
+        "MIT-0",  # https://spdx.org/licenses/MIT-0.html
         "MIT License",
         "MIT-CMU",
         "MIT AND PSF-2.0",

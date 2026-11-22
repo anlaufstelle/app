@@ -16,7 +16,7 @@ allowlist nor on the per-package override list.
 
 | Family | Examples |
 |---|---|
-| MIT | `MIT`, `MIT License`, `MIT-CMU`, `MIT AND PSF-2.0` |
+| MIT | `MIT`, [`MIT-0`](https://spdx.org/licenses/MIT-0.html), `MIT License`, `MIT-CMU`, `MIT AND PSF-2.0` |
 | BSD | `BSD`, `BSD-2-Clause`, `BSD-3-Clause`, `BSD License` |
 | Apache 2.0 | `Apache-2.0`, `Apache Software License`, `Apache-2.0 OR BSD-3-Clause` |
 | ISC | `ISC`, `ISC License (ISCL)` |
