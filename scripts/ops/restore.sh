@@ -229,7 +229,15 @@ validate_or_install_hwm() {
             python -c '\''import json, sys
 data = json.load(open(sys.argv[1], encoding="utf-8"))
 chains = data.get("chains")
-valid_chain = lambda value: isinstance(value, dict) and isinstance(value.get("count"), int) and isinstance(value.get("last_entry_hash"), str)
+def valid_chain(value):
+    if not isinstance(value, dict):
+        return False
+    if "retired" in value:
+        return (isinstance(value["retired"], str) and bool(value["retired"])
+                and isinstance(value.get("reason"), str) and bool(value["reason"])
+                and ("count" not in value or type(value["count"]) is int)
+                and "last_entry_hash" not in value)
+    return type(value.get("count")) is int and isinstance(value.get("last_entry_hash"), str)
 if data.get("version") != 1 or not isinstance(chains, dict) or not all(valid_chain(value) for value in chains.values()):
     raise SystemExit("Audit-HWM: Pflichtfelder oder Feldtypen ungueltig")'\'' "$HWM_CHECK"
             if test "$mode" = validate; then

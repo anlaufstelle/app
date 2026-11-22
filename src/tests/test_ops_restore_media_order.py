@@ -740,7 +740,10 @@ def _run_hwm_restore(
 def _signed_hwm_payload(tmp_path: Path) -> bytes:
     payload_path = tmp_path / "signed-hwm.json"
     with override_settings(AUDIT_HASH_KEY=AUDIT_KEY):
-        HighWaterMarkStore(path=str(payload_path), chains={}).save()
+        store = HighWaterMarkStore(path=str(payload_path))
+        store.record(None, count=1, last_entry_hash="active")
+        store.retire("old", reason="closed", at="2026-11-22T10:00:00Z")
+        store.save()
     payload = json.loads(payload_path.read_text(encoding="utf-8"))
     assert payload["sig"] != "signed"
     return payload_path.read_bytes()

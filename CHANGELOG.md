@@ -94,6 +94,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **Umfang und Hinweise der Datenauskunft** (#3082) — Dateiverweise folgen der Sprache des PDF. Die Auskunft weist Aufbewahrungssperren und Einschränkungen nach Art. 18 getrennt aus.
 - **Rollen, Suchumfang und Berichtsschwelle** (#3083) — Hinweise verwenden die tatsächlichen Berechtigungen, Suchfelder und Mindestzahlen verschiedener Personen. Die englische Wissensbasis nennt die Einrichtung.
 - **Fehler bei der Backup-Veröffentlichung** (#3055) — Scheitert die Veröffentlichung einer Sicherungsdatei, meldet der Backup-Lauf den Fehler und setzt die Rotation aus.
+- **Restore mit stillgelegten Einrichtungen** (#3053) — Ein signierter Audit-Anker mit stillgelegten Einrichtungen lässt sich wiederherstellen.
 
 ### Performance
 
