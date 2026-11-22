@@ -25,7 +25,10 @@ def test_perf_budget_check(tmp_path, from_repo, stats, exit_code, message):
     csv.write_text(stats)
     workflow = ROOT / ".github/workflows/perf-nightly.yml"
     if not workflow.exists():
-        pytest.skip("Nightly performance checks are dev-only")
+        pytest.skip(".github/workflows/perf-nightly.yml is excluded from the public snapshot")
+    script = ROOT / "scripts/dev/check_perf_budgets.py"
+    if not script.exists():
+        pytest.skip("scripts/dev/ is excluded from the public snapshot")
     jobs = yaml.safe_load(workflow.read_text())["jobs"]
     commands = next(step["run"] for job in jobs.values() for step in job["steps"] if step.get("id") == "budgets")
     commands = commands.replace("python scripts/dev/check_perf_budgets.py perf_stats.csv", '"$1" "$2" "$3"')
@@ -37,7 +40,7 @@ def test_perf_budget_check(tmp_path, from_repo, stats, exit_code, message):
             commands,
             "check-perf",
             sys.executable,
-            ROOT / "scripts/dev/check_perf_budgets.py",
+            script,
             csv,
             tmp_path / "budget-report.md",
         ],
