@@ -178,6 +178,8 @@ elif [[ "$*" == *" exec -T db psql "* ]]; then
     elif [[ "$*" == *"UPDATE core_auditlog"* ]]; then
         printf 'auditlog is immutable\\n' >&2
         exit 1
+    elif [[ "$*" == *"SELECT json_build_array(facility_id"* ]]; then
+        [[ -z "${ATTACHMENT_ROWS:-}" ]] || printf '%s\\n' "$ATTACHMENT_ROWS"
     elif [[ "$*" == *"SELECT COUNT(*)"* ]]; then
         printf '1\\n'
     else
@@ -367,9 +369,11 @@ def test_database_restore_error_stops_before_hwm_or_media_changes(tmp_path: Path
     assert " mv /data/media.restore." not in actions
 
 
-def test_restore_drill_extracts_and_reports_matching_media_archive(tmp_path: Path) -> None:
+@pytest.mark.parametrize("name", ["beta.txt", "missing.txt"])
+def test_restore_drill_extracts_and_reports_matching_media_archive(tmp_path: Path, name: str) -> None:
     root, bindir, action_log, _, _ = _make_sandbox(tmp_path)
     env = _base_env(root, bindir, action_log)
+    env["ATTACHMENT_ROWS"] = json.dumps(["nested", name])
     media_tmp = root / "media-tmp"
     media_tmp.mkdir()
     env["TMPDIR"] = str(media_tmp)
@@ -385,6 +389,11 @@ def test_restore_drill_extracts_and_reports_matching_media_archive(tmp_path: Pat
     )
 
     # The fixture carries the production default anchor, so the drill is complete.
+    assert ("mark_restore_verified --note" in action_log.read_text()) == (name == "beta.txt")
+    if name == "missing.txt":
+        assert result.returncode == 1
+        assert "nested/missing.txt" in result.stderr
+        return
     assert result.returncode == 0, f"STDOUT:\n{result.stdout}\nSTDERR:\n{result.stderr}"
     assert "anlaufstelle_2026-09-10_020000_media.tar.gz.enc: 2 Dateien, 9 Bytes, HMAC ok" in result.stdout
     assert list(media_tmp.iterdir()) == []

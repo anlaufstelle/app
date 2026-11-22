@@ -95,6 +95,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **Rollen, Suchumfang und Berichtsschwelle** (#3083) — Hinweise verwenden die tatsächlichen Berechtigungen, Suchfelder und Mindestzahlen verschiedener Personen. Die englische Wissensbasis nennt die Einrichtung.
 - **Fehler bei der Backup-Veröffentlichung** (#3055) — Scheitert die Veröffentlichung einer Sicherungsdatei, meldet der Backup-Lauf den Fehler und setzt die Rotation aus.
 - **Restore mit stillgelegten Einrichtungen** (#3053) — Ein signierter Audit-Anker mit stillgelegten Einrichtungen lässt sich wiederherstellen.
+- **Restore-Drill mit Anhängen** (#3046) — Der Drill schreibt den Nachweis erst, wenn alle in der wiederhergestellten Datenbank referenzierten Anhangsdateien im Sicherungssatz vorhanden sind.
 
 ### Performance
 

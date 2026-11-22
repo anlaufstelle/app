@@ -536,10 +536,18 @@ fi
 # demselben Zeitstempel. Ein fehlendes Medien-Archiv ist nur zulaessig, wenn
 # das authentifizierte Manifest keinen Medien-Hash enthaelt und damit einen
 # DB-only-Satz beschreibt.
+check_drill_attachments() {
+    backup_attachment_rows psql_su -d "$DRILL_DB" \
+        | python3 "${SCRIPT_DIR}/lib/check_attachments.py" "$1"
+}
 if [[ "$DRILL_FORMAT" == "prod" ]]; then
     LATEST_MEDIA="$MEDIA_FILE"
     if [[ ! -f "$LATEST_MEDIA" ]]; then
-        echo "INFO - Schritt 6: Kein passendes Medien-Archiv — uebersprungen (DB-only-Backup zulaessig)"
+        if check_drill_attachments /dev/null; then
+            echo "INFO - Schritt 6: Keine DB-Anhaenge (DB-only-Backup zulaessig)"
+        else
+            fail "Schritt 6: Anhangspruefung ohne Medienarchiv fehlgeschlagen"
+        fi
     elif ! backup_verify_hmac "$LATEST_MEDIA"; then
         fail "Schritt 6: Medien-HMAC-Verifikation fehlgeschlagen — Archiv manipuliert/beschaedigt oder Sidecar fehlt"
     elif [[ ! -d "${TMPDIR:-/tmp}" || ! -w "${TMPDIR:-/tmp}" ]]; then
@@ -558,7 +566,7 @@ if [[ "$DRILL_FORMAT" == "prod" ]]; then
         else
             openssl enc -d -aes-256-cbc -pbkdf2 -pass env:BACKUP_ENCRYPTION_KEY -in "$LATEST_MEDIA" \
                 | gunzip \
-                | tar -C "$MEDIA_TMP_DIR" -xvf - >"$MEDIA_LIST_FILE"
+                | tar -C "$MEDIA_TMP_DIR" --strip-components=1 -xvf - >"$MEDIA_LIST_FILE"
             MEDIA_EXTRACT_RC=("${PIPESTATUS[@]}")
             if [[ "${MEDIA_EXTRACT_RC[0]}" -ne 0 || "${MEDIA_EXTRACT_RC[1]}" -ne 0 || "${MEDIA_EXTRACT_RC[2]}" -ne 0 ]]; then
                 fail "Schritt 6: Medien-Archiv konnte nicht vollstaendig probeentpackt werden"
@@ -568,6 +576,7 @@ if [[ "$DRILL_FORMAT" == "prod" ]]; then
                 while IFS= read -r MEDIA_ENTRY; do
                     [[ -z "$MEDIA_ENTRY" ]] && continue
                     MEDIA_LISTED_COUNT=$((MEDIA_LISTED_COUNT + 1))
+                    MEDIA_ENTRY="${MEDIA_ENTRY#*/}"
                     if [[ -e "$MEDIA_TMP_DIR/$MEDIA_ENTRY" || -L "$MEDIA_TMP_DIR/$MEDIA_ENTRY" ]]; then
                         MEDIA_MATCHED_COUNT=$((MEDIA_MATCHED_COUNT + 1))
                     fi
@@ -578,6 +587,8 @@ if [[ "$DRILL_FORMAT" == "prod" ]]; then
                 MEDIA_BYTES=$(find "$MEDIA_TMP_DIR" -type f -exec cat {} + | wc -c | tr -d '[:space:]')
                 if [[ "$MEDIA_LISTED_COUNT" -eq 0 || "$MEDIA_MATCHED_COUNT" -ne "$MEDIA_LISTED_COUNT" ]]; then
                     fail "Schritt 6: Probeentpackung stimmt nicht mit tar-Listing ueberein (${MEDIA_MATCHED_COUNT}/${MEDIA_LISTED_COUNT} Eintraege)"
+                elif ! check_drill_attachments "$MEDIA_TMP_DIR"; then
+                    fail "Schritt 6: Anhangspruefung gegen die wiederhergestellte Datenbank fehlgeschlagen"
                 else
                     ok "Schritt 6: Medien ${LATEST_MEDIA##*/}: ${MEDIA_FILE_COUNT} Dateien, ${MEDIA_BYTES} Bytes, HMAC ok"
                 fi
