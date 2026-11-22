@@ -131,7 +131,7 @@ class TestHelpPages:
         body = response.content.decode()
         assert 'id="kontakte-liste"' in body
         for guidance in (
-            "Kontakte-Liste",
+            "Ereignisliste",
             "direkt unter „Zeitstrom“",
             "Mehr → Ereignisse",
             "Pseudonym und Ereignis-Suchtext",

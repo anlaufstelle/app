@@ -68,7 +68,7 @@ HELP_PAGES = {
             sections=(
                 HelpSection(
                     anchor="kontakte-liste",
-                    heading=_("Kontakte-Liste"),
+                    heading=_("Ereignisliste"),
                     paragraphs=(
                         _(
                             "„Ereignisse“ steht direkt unter „Zeitstrom“ in der Seitenleiste, mobil unter "

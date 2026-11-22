@@ -13377,8 +13377,8 @@ msgid "Löschantrag wurde gestellt und muss von einer anderen Person mit dem Rec
 msgstr "Löschantrag wurde gestellt und muss von einer anderen Person mit dem Recht „Löschbestätigung“ genehmigt werden."
 
 #: src/core/views/help.py:59
-msgid "Kontakte-Liste"
-msgstr "Kontakte-Liste"
+msgid "Ereignisliste"
+msgstr "Ereignisliste"
 
 #: src/core/views/help.py:67
 msgid "Die Liste filtert Kontakte über mehrere Tage, auch Erfassungen anderer Mitarbeitender. Ab Assistenz gelten dieselben Sichtbarkeitsgrenzen wie im Zeitstrom; Fallfilter und Fallanzeige gibt es erst ab Fachkraft. Die Filter bleiben in der Adresse, beim Seitenwechsel und über Zurück/Vorwärts erhalten."
@@ -15605,8 +15605,8 @@ msgid "Filter endgültig löschen"
 msgstr "Filter endgültig löschen"
 
 #: src/templates/core/zeitstrom/partials/bans_slot.html:35
-msgid "Gültige Hausverbote in der Kontakte-Liste anzeigen"
-msgstr "Gültige Hausverbote in der Kontakte-Liste anzeigen"
+msgid "Gültige Hausverbote in der Ereignisliste anzeigen"
+msgstr "Gültige Hausverbote in der Ereignisliste anzeigen"
 
 #: src/templates/partials/_navigation_mobile.html:22
 msgid "Ereignis erstellen"
