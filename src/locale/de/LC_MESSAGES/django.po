@@ -4977,16 +4977,6 @@ msgstr "Wartungsmodus"
 msgid "Wartungsarbeiten"
 msgstr "Wartungsarbeiten"
 
-#: src/templates/503.html:62
-msgid ""
-"Bitte in wenigen Minuten erneut versuchen. Eingegebene Daten werden vom "
-"Service-Worker zwischengespeichert und automatisch gesendet, sobald die App "
-"wieder online ist."
-msgstr ""
-"Bitte in wenigen Minuten erneut versuchen. Eingegebene Daten werden vom "
-"Service-Worker zwischengespeichert und automatisch gesendet, sobald die App "
-"wieder online ist."
-
 #: src/templates/503.html:66 src/templates/core/events/conflict_list.html:108
 #: src/templates/core/events/conflict_list.html:144
 #: src/templates/core/events/conflict_list.html:164
@@ -9814,14 +9804,6 @@ msgstr ""
 #: src/templates/offline.html:167
 msgid "Startseite"
 msgstr "Startseite"
-
-#: src/templates/offline.html:171
-msgid ""
-"Datei-Uploads benötigen eine Verbindung. Sobald Sie wieder online sind, "
-"schließt die App offene Aufgaben automatisch ab."
-msgstr ""
-"Datei-Uploads benötigen eine Verbindung. Sobald Sie wieder online sind, "
-"schließt die App offene Aufgaben automatisch ab."
 
 #: src/templates/partials/_mfa_setup_reminder.html:7
 #: src/tests/test_mfa_grace.py:279 src/tests/test_mfa_grace.py:290
@@ -17645,3 +17627,23 @@ msgstr "Der Probelauf wurde wiederholt. Bitte prüfen Sie die aktuelle Vorschau.
 #, python-brace-format
 msgid "Stoppuhr gestoppt, {minutes} Minute eingetragen."
 msgstr "Stoppuhr gestoppt, {minutes} Minute eingetragen."
+
+#: src/templates/503.html:95
+msgid ""
+"Falls Sie ein Formular ausgefüllt haben, gehen Sie zurück. Sichern Sie "
+"noch sichtbare Eingaben an einem dafür vorgesehenen geschützten Ort. "
+"Versuchen Sie es in wenigen Minuten erneut und wählen Sie Dateien bei "
+"Bedarf noch einmal aus."
+msgstr ""
+"Falls Sie ein Formular ausgefüllt haben, gehen Sie zurück. Sichern Sie "
+"noch sichtbare Eingaben an einem dafür vorgesehenen geschützten Ort. "
+"Versuchen Sie es in wenigen Minuten erneut und wählen Sie Dateien bei "
+"Bedarf noch einmal aus."
+
+#: src/templates/offline.html:288
+msgid ""
+"Datei-Uploads benötigen eine Verbindung. Sobald Sie wieder online sind, "
+"überträgt die App wartende Änderungen."
+msgstr ""
+"Datei-Uploads benötigen eine Verbindung. Sobald Sie wieder online sind, "
+"überträgt die App wartende Änderungen."

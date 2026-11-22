@@ -4939,15 +4939,6 @@ msgstr "Maintenance mode"
 msgid "Wartungsarbeiten"
 msgstr "Maintenance"
 
-#: src/templates/503.html:62
-msgid ""
-"Bitte in wenigen Minuten erneut versuchen. Eingegebene Daten werden vom "
-"Service-Worker zwischengespeichert und automatisch gesendet, sobald die App "
-"wieder online ist."
-msgstr ""
-"Please try again in a few minutes. Entered data is cached by the service "
-"worker and sent automatically as soon as the app is back online."
-
 #: src/templates/503.html:66 src/templates/core/events/conflict_list.html:108
 #: src/templates/core/events/conflict_list.html:144
 #: src/templates/core/events/conflict_list.html:164
@@ -9733,14 +9724,6 @@ msgstr ""
 #: src/templates/offline.html:167
 msgid "Startseite"
 msgstr "Home"
-
-#: src/templates/offline.html:171
-msgid ""
-"Datei-Uploads benötigen eine Verbindung. Sobald Sie wieder online sind, "
-"schließt die App offene Aufgaben automatisch ab."
-msgstr ""
-"File uploads require a connection. As soon as you are back online, the app "
-"completes open tasks automatically."
 
 #: src/templates/partials/_mfa_setup_reminder.html:7
 #: src/tests/test_mfa_grace.py:279 src/tests/test_mfa_grace.py:290
@@ -17559,3 +17542,22 @@ msgstr "The trial run was repeated. Please review the current preview."
 #, python-brace-format
 msgid "Stoppuhr gestoppt, {minutes} Minute eingetragen."
 msgstr "Stopwatch stopped, {minutes} minute entered."
+
+#: src/templates/503.html:95
+msgid ""
+"Falls Sie ein Formular ausgefüllt haben, gehen Sie zurück. Sichern Sie "
+"noch sichtbare Eingaben an einem dafür vorgesehenen geschützten Ort. "
+"Versuchen Sie es in wenigen Minuten erneut und wählen Sie Dateien bei "
+"Bedarf noch einmal aus."
+msgstr ""
+"If you filled out a form, go back. Save any entries you can still see in "
+"an approved secure location. Try again in a few minutes and select your "
+"files again if needed."
+
+#: src/templates/offline.html:288
+msgid ""
+"Datei-Uploads benötigen eine Verbindung. Sobald Sie wieder online sind, "
+"überträgt die App wartende Änderungen."
+msgstr ""
+"File uploads require a connection. When you are back online, the app sends "
+"pending changes."
