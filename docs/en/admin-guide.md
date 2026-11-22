@@ -1509,7 +1509,7 @@ Entry for a daily backup at 02:00, before retention jobs:
 
 `/etc/crontab` additionally requires the username `root` after the five time fields; do not copy the five-field line there unchanged. Also configure weekly rotation for `/var/log/anlaufstelle-backup.log` (for example eight compressed rotations with `copytruncate`) under `/etc/logrotate.d/`.
 
-`backup.sh` creates all files of a run in a hidden work directory below `daily/` and moves them into the daily directory only after the run has completed — the signed manifest last. An aborted run therefore leaves no artifact behind; the “Last backup” state in the system overview and in the compliance area counts complete sets only (a manifest together with the files it names) and otherwise stays on “missing”.
+`backup.sh` creates all files of a run in a hidden work directory below `daily/` and moves them into the daily directory only after the run has completed — the signed manifest last. If a move fails, individual files can remain in the daily directory without a success manifest. Rotation is skipped. The “Last backup” state in the system overview and in the compliance area counts complete sets only (a manifest together with the files it names) and otherwise stays on “missing”.
 
 Do not add a separate `find ... -delete` job: `backup.sh` rotates database, media, and HMAC files together. Verify the latest backup regularly:
 
@@ -2646,5 +2646,5 @@ Person anonymization clears these dynamic fields as well as related titles and g
 
 <!-- translation-source: docs/admin-guide.md -->
 <!-- translation-version: v0.99.11 -->
-<!-- source-hash: bd16f8bc9c659cb9ad6258cf5066c1069367695e -->
+<!-- source-hash: 2da0698adb161380a99c6ceafc17d3646d3cc09b -->
 <!-- translation-date: 2026-11-21 -->
