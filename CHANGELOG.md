@@ -95,6 +95,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - **Überschneidungen in der Freigabeübersicht** (#3066) — Wiederholte Freigaben verwenden dieselbe Zeitraumauswertung. Gleiche Hinweise erscheinen pro Freigabe einmal.
 - **Berichte-Reiter** (#3065) — Der Berichte-Reiter lädt die verfügbaren Berichte und berechnet die ausgewählte Vorschau.
+- **Monatsstatistik im Aufbewahrungslauf** (#3049) — Der Aufbewahrungslauf berechnet die Statistik pro Monatsbatch und schreibt sie gemeinsam mit den Löschungen fest.
 
 ### Docs
 

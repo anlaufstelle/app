@@ -471,3 +471,28 @@ def test_rebuilt_snapshot_keeps_historical_type_after_name_reuse(facility, staff
         str(doc_type_contact.pk): ("Beratung", 2),
         str(replacement.pk): (original_name, 1),
     }
+
+
+@pytest.mark.django_db
+def test_retention_recomputes_month_once_for_multiple_events(facility, staff_user, doc_type_contact, monkeypatch):
+    from unittest.mock import Mock
+
+    from core.retention.enforcement import _soft_delete_events
+    from core.services.dashboard import snapshot
+
+    first = _past_month_noon()
+    for offset in (0, 1, 2):
+        _event(facility, doc_type_contact, staff_user, first + timedelta(days=offset))
+    recompute = Mock(wraps=snapshot._recompute_locked_row)
+    monkeypatch.setattr(snapshot, "_recompute_locked_row", recompute)
+
+    events = Event.objects.filter(facility=facility, is_deleted=False)
+    count, _ = _soft_delete_events(events, facility, "anonymous", 1)
+
+    assert count == 3
+    recompute.assert_called_once()
+    row = StatisticsSnapshot.objects.get(facility=facility, year=first.year, month=first.month)
+    assert row.data["total_contacts"] == 3
+    assert row.backend_data["sample-report-1"]["total"] == 3
+    assert _soft_delete_events(events, facility, "anonymous", 1) == (0, [])
+    recompute.assert_called_once()

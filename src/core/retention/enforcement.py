@@ -10,12 +10,15 @@ stdout-Formatierung, Argument-Parsing und Iteration ueber Facilities.
 """
 
 import logging
-from collections import Counter
+from collections import Counter, defaultdict
 from datetime import timedelta
+from itertools import batched, groupby
+from operator import itemgetter
 
 from django.contrib.contenttypes.models import ContentType
 from django.db import transaction
 from django.db.models import Q
+from django.db.models.functions import TruncMonth
 from django.utils import timezone
 
 # Refs #818 — Inline-Imports an Modulkopf gehoben. Nach den Submodul-Schnitten
@@ -37,7 +40,7 @@ from core.models import (
 from core.retention.legal_holds import get_active_hold_target_ids, has_active_hold, resolve_activity_client_id
 from core.retention.strategies import iter_strategies
 from core.services.audit import audit_retention_decision
-from core.services.dashboard.snapshot import SnapshotCarryError, carry_deleted_event
+from core.services.dashboard.snapshot import SnapshotCarryError, carry_deleted_events
 from core.services.events import _snapshot_field_metadata, build_redacted_delete_history
 from core.services.file_vault import delete_attachments_for
 from core.services.file_vault.storage import AttachmentFileDeletionError
@@ -180,13 +183,12 @@ def _lock_event_and_recheck_hold(facility, pk):
 class _CarryFailure:
     """Isolate statistics carry and attachment deletion failures (Refs #2425, #2583).
 
-    Entered before the event's transaction: the transaction rolls the deletion
-    back first, then this logs the error and suppresses it, so the run goes on
-    with the next event and a later run tries this one again.
+    Entered before the batch transaction. On failure the transaction rolls back
+    before the run retries individually to isolate any failing events.
     """
 
-    def __init__(self, pk):
-        self.pk = pk
+    def __init__(self, pks):
+        self.pks = pks
         self.failed = False
 
     def __enter__(self):
@@ -196,8 +198,8 @@ class _CarryFailure:
         if exc_type is None or not issubclass(exc_type, (SnapshotCarryError, AttachmentFileDeletionError)):
             return False
         logger.error(
-            "enforce_retention: event %s kept after a statistics carry-over or attachment deletion failure",
-            self.pk,
+            "enforce_retention: events %s rolled back after a statistics carry-over or attachment deletion failure",
+            self.pks,
             exc_info=(exc_type, exc, traceback),
         )
         self.failed = True
@@ -223,13 +225,9 @@ def _soft_delete_events(
 
     Callers must pre-compute ``qs.count()`` before calling and skip if zero.
 
-    Refs #1344: Jedes Event wird in einer eigenen ``transaction.atomic()``
-    geleert (``save`` + ``EventHistory(DELETE)`` + Anhang-Cleanup). Bricht der
-    Lauf mitten drin ab, bleibt das betroffene Event vollstaendig unangetastet
-    und wird beim naechsten Lauf erneut verarbeitet (kein Halb-Zustand ohne
-    Nachweis, keine verwaiste ``.enc``-Residue). ``count`` im ``AuditLog``
-    zaehlt daher nur tatsaechlich committete Events; zwischenzeitlich bereits
-    geloeschte Events werden defensiv uebersprungen.
+    Refs #1344, #3049: Die Ereignisse werden in begrenzten Monatsbatches
+    transaktional mit Löschhistorie und Statistikübertrag gespeichert.
+    Bei einem Fehler im Übertrag werden die Ereignisse einzeln erneut versucht.
 
     Refs #2107: Der Legal Hold wird je Ereignis UNTER der Zeilensperre erneut
     gelesen (:func:`_lock_event_and_recheck_hold`) — die Hold-Mengen der
@@ -242,147 +240,150 @@ def _soft_delete_events(
     „nicht angeschaut" muessen fuer die Spoliationsfrage unterscheidbar
     bleiben.
 
-    Refs #2425: each event is carried into its monthly statistics snapshot
-    inside the same transaction (:func:`carry_deleted_event`). If that fails,
-    the deletion is rolled back and logged as an error; the event stays live,
-    does not count in ``count`` and the next run tries again.
-
     Refs #2714: the expiry recheck and the approval check read the facility's
-    Settings afresh in the event's transaction and keep the row locked until
+    Settings afresh in the batch's transaction and keep the row locked until
     the mutation commits, so a period changed while the run is underway
     governs the deletion; ``settings_obj`` and the preselected ``qs`` only
-    reflect the period the run started with. Lock order per event: protection
+    reflect the period the run started with. Lock order: protection
     gate, Settings, person, event, proposal, the same prefix as
     :func:`core.services.system.settings.update_settings`.
     """
 
-    # Refs #1344: DSGVO-Nachweiskette — jedes Event MUSS atomar mit seiner
-    # ``EventHistory(DELETE)``-Zeile geleert werden. Frueher wurden alle Events
-    # einzeln (autocommittet) geleert und die History erst NACH der Schleife per
-    # ``bulk_create`` geschrieben; ein Crash mitten im Loop hinterliess geleerte
-    # Events OHNE Nachweis (Re-Runs uebersprangen sie wegen ``is_deleted``-Filter).
-    # Deshalb: pk-Liste vorab materialisieren (bounded, wie zuvor), dann pro Event
-    # in einer eigenen ``transaction.atomic()`` mutieren + Nachweis schreiben.
-    # Muster: ``core.retention.audit_pruning`` (atomic pro Loesch-Schnitt).
-    event_pks = list(qs.values_list("pk", flat=True))
+    rows = list(
+        qs.annotate(retention_month=TruncMonth("occurred_at"))
+        .order_by("retention_month", "client_id", "pk")
+        .values_list("retention_month", "pk")
+    )
     deleted_event_ids = []
-    deferred_count = 0
+    deferred_events = set()
     approval_blocked = set()
-    for pk in event_pks:
-        carry = _CarryFailure(pk)
+
+    def delete_batch(pks):
+        carry = _CarryFailure(pks)
+        pending = defaultdict(list)
+        deferred_in_batch = set()
+        blocked_in_batch = set()
         with carry, transaction.atomic():
-            # The deadline is decided on the period in force now, not on the one
-            # the run started with (Refs #2714); the Settings lock comes before
-            # the target rows, see :func:`lock_current_settings`.
             locked_settings = lock_current_settings(facility)
-            # Refs #2107: Sperre und Hold-Lesung liegen INNERHALB derselben
-            # Transaktion wie die Mutation — eine Pruefung davor waere wieder
-            # nur eine Momentaufnahme.
-            event, deferred = _lock_event_and_recheck_hold(facility, pk)
-            if deferred:
-                deferred_count += 1
-                if deferred_ids is not None:
-                    deferred_ids.add(pk)
-            if event is None:
-                continue
-            is_qualified = bool(event.client_id and event.client.contact_stage == Client.ContactStage.QUALIFIED)
-            if is_qualified:
-                latest = (
-                    RetentionProposal.objects.filter(facility=facility, target_type="Event", target_id=event.pk)
-                    .select_for_update()
-                    .order_by("-proposed_at", "-pk")
-                    .first()
-                )
-                if latest is None or latest.status != RetentionProposal.Status.APPROVED:
+            for pk in pks:
+                # Refs #2107: Sperre und Hold-Lesung liegen INNERHALB derselben
+                # Transaktion wie die Mutation — eine Pruefung davor waere wieder
+                # nur eine Momentaufnahme.
+                event, deferred = _lock_event_and_recheck_hold(facility, pk)
+                if deferred:
+                    deferred_in_batch.add(pk)
+                if event is None:
                     continue
-                if not latest.has_approval_evidence:
-                    approval_blocked.add(pk)
-                    if approval_blocked_ids is not None:
-                        approval_blocked_ids.add(pk)
-                    logger.warning(
-                        "enforce_retention: event %s skipped due to missing approval evidence (proposal %s)",
-                        pk,
-                        latest.pk,
+                is_qualified = bool(event.client_id and event.client.contact_stage == Client.ContactStage.QUALIFIED)
+                if is_qualified:
+                    latest = (
+                        RetentionProposal.objects.filter(facility=facility, target_type="Event", target_id=event.pk)
+                        .select_for_update()
+                        .order_by("-proposed_at", "-pk")
+                        .first()
                     )
-                    continue
-            # Strategy callers recheck expiry; direct callers supply a preselected set.
-            if recheck_expiry or is_qualified:
-                # A concurrent edit can postpone expiry for any contact stage (Refs #2524).
-                current_settings = locked_settings or settings_obj
-                if current_settings is None and is_qualified:
-                    raise Settings.DoesNotExist(f"Facility {facility.pk} has no settings")
-                if current_settings is not None:
-                    if is_qualified:
-                        # The approval covers only the deadline it was given for (Refs #2714).
-                        from core.retention.proposals import reset_approval_if_deadline_moved
+                    if latest is None or latest.status != RetentionProposal.Status.APPROVED:
+                        continue
+                    if not latest.has_approval_evidence:
+                        blocked_in_batch.add(pk)
+                        logger.warning(
+                            "enforce_retention: event %s skipped due to missing approval evidence (proposal %s)",
+                            pk,
+                            latest.pk,
+                        )
+                        continue
+                # Strategy callers recheck expiry; direct callers supply a preselected set.
+                if recheck_expiry or is_qualified:
+                    # A concurrent edit can postpone expiry for any contact stage (Refs #2524).
+                    current_settings = locked_settings or settings_obj
+                    if current_settings is None and is_qualified:
+                        raise Settings.DoesNotExist(f"Facility {facility.pk} has no settings")
+                    if current_settings is not None:
+                        if is_qualified:
+                            # The approval covers only the deadline it was given for (Refs #2714).
+                            from core.retention.proposals import reset_approval_if_deadline_moved
 
-                        if reset_approval_if_deadline_moved(latest, current_settings, now or timezone.now()):
+                            if reset_approval_if_deadline_moved(latest, current_settings, now or timezone.now()):
+                                continue
+                        if (
+                            not collect_doomed_events(facility, current_settings, now or timezone.now())
+                            .filter(pk=pk)
+                            .exists()
+                        ):
                             continue
-                    if (
-                        not collect_doomed_events(facility, current_settings, now or timezone.now())
-                        .filter(pk=pk)
-                        .exists()
-                    ):
-                        continue
-                else:
-                    # Direct callers may supply an explicit period without facility settings.
-                    days = event.document_type.retention_days if category == "document_type" else retention_days
-                    if not days or days < 1 or event.occurred_at >= (now or timezone.now()) - timedelta(days=days):
-                        continue
-            # Refs #714: Beide Soft-Delete-Pfade muessen redaktiert sein — frueher
-            # kopierte Retention den Klartext in EventHistory und die append-only-
-            # Trigger machten ihn unloeschbar (DSGVO-Blocker). Payload + Metadaten
-            # VOR der Mutation lesen (danach ist ``data_json`` leer).
-            history_payload = build_redacted_delete_history(event)
-            field_metadata = _snapshot_field_metadata(event.document_type)
-            # Refs #1917: dieser Pfad läuft bewusst an ``soft_delete_event``
-            # vorbei — die Hausverbots-Revision muss deshalb hier ebenso VOR
-            # dem Wipe bumpen (nur aktive Bans erzeugen ein Existenz-Delta).
-            from core.services.system.ban_revision import bump_ban_revision_for_event_change
+                    else:
+                        # Direct callers may supply an explicit period without facility settings.
+                        days = event.document_type.retention_days if category == "document_type" else retention_days
+                        if not days or days < 1 or event.occurred_at >= (now or timezone.now()) - timedelta(days=days):
+                            continue
+                # Refs #714: Beide Soft-Delete-Pfade muessen redaktiert sein — frueher
+                # kopierte Retention den Klartext in EventHistory und die append-only-
+                # Trigger machten ihn unloeschbar (DSGVO-Blocker). Payload + Metadaten
+                # VOR der Mutation lesen (danach ist ``data_json`` leer).
+                history_payload = build_redacted_delete_history(event)
+                field_metadata = _snapshot_field_metadata(event.document_type)
+                # Refs #1917: dieser Pfad läuft bewusst an ``soft_delete_event``
+                # vorbei — die Hausverbots-Revision muss deshalb hier ebenso VOR
+                # dem Wipe bumpen (nur aktive Bans erzeugen ein Existenz-Delta).
+                from core.services.system.ban_revision import bump_ban_revision_for_event_change
 
-            bump_ban_revision_for_event_change(facility, event.document_type, event.data_json, {})
-            event.is_deleted = True
-            # Refs #2157: Papierkorb-Metadaten auch im Systempfad. ``deleted_by``
-            # bleibt bewusst ``None`` — der Aufbewahrungslauf hat keine handelnde
-            # Person; dasselbe Muster wie ``EventHistory.changed_by=None`` beim
-            # Nachweis-INSERT weiter unten. ``_username(None)`` liefert im Export ``null``,
-            # ohne Sonderlogik.
-            event.deleted_at = timezone.now()
-            event.deleted_by = None
-            event.data_json = {}
-            # Refs #1092: ``search_text`` MUSS in ``update_fields`` stehen, sonst
-            # persistiert Django den vom ``pre_save``-Signal
-            # (``_refresh_event_search_text``) berechneten Leerwert nicht und der
-            # Klartext-PII leakt in der search_text-Spalte (DSGVO-Residue).
-            event.save(
-                update_fields=["is_deleted", "deleted_at", "deleted_by", "data_json", "search_text", "updated_at"]
-            )
-            # EventHistory ist trigger-append-only (Migration 0012) — INSERT in
-            # atomic ist konform; genau ein DELETE-Nachweis pro geleertem Event.
-            EventHistory.objects.create(
-                event=event,
-                changed_by=None,
-                action=EventHistory.Action.DELETE,
-                data_before=history_payload,
-                field_metadata=field_metadata,
-            )
-            # Refs #2425: Die Statistik und Anhangszeilen committen mit dem Event.
-            # Refs #3036: Ein fehlgeschlagener Unlink hinterlässt eine verwaiste
-            # Datei, die cleanup_orphan_storage_files erneut abräumt.
-            carry_deleted_event(facility, event)
-            delete_attachments_for(event, defer_file_unlink=True)
+                bump_ban_revision_for_event_change(facility, event.document_type, event.data_json, {})
+                event.is_deleted = True
+                # Refs #2157: Papierkorb-Metadaten auch im Systempfad. ``deleted_by``
+                # bleibt bewusst ``None`` — der Aufbewahrungslauf hat keine handelnde
+                # Person; dasselbe Muster wie ``EventHistory.changed_by=None`` beim
+                # Nachweis-INSERT weiter unten. ``_username(None)`` liefert im Export ``null``,
+                # ohne Sonderlogik.
+                event.deleted_at = timezone.now()
+                event.deleted_by = None
+                event.data_json = {}
+                # Refs #1092: ``search_text`` MUSS in ``update_fields`` stehen, sonst
+                # persistiert Django den vom ``pre_save``-Signal
+                # (``_refresh_event_search_text``) berechneten Leerwert nicht und der
+                # Klartext-PII leakt in der search_text-Spalte (DSGVO-Residue).
+                event.save(
+                    update_fields=["is_deleted", "deleted_at", "deleted_by", "data_json", "search_text", "updated_at"]
+                )
+                # EventHistory ist trigger-append-only (Migration 0012) — INSERT in
+                # atomic ist konform; genau ein DELETE-Nachweis pro geleertem Event.
+                EventHistory.objects.create(
+                    event=event,
+                    changed_by=None,
+                    action=EventHistory.Action.DELETE,
+                    data_before=history_payload,
+                    field_metadata=field_metadata,
+                )
+                delete_attachments_for(event, defer_file_unlink=True)
+                occurred = timezone.localtime(event.occurred_at)
+                pending[occurred.year, occurred.month].append(event)
+            for month in sorted(pending):
+                carry_deleted_events(facility, pending[month])
         if carry.failed:
-            if failed_ids is not None:
-                failed_ids.add(pk)
-            continue
-        deleted_event_ids.append(pk)
+            return False
+        deferred_events.update(deferred_in_batch)
+        approval_blocked.update(blocked_in_batch)
+        deleted_event_ids.extend(event.pk for events in pending.values() for event in events)
+        return True
+
+    for _month, group in groupby(rows, key=itemgetter(0)):
+        for batch in batched((pk for _month, pk in group), 100):
+            if delete_batch(batch):
+                continue
+            for pk in batch:
+                if (len(batch) == 1 or not delete_batch((pk,))) and failed_ids is not None:
+                    failed_ids.add(pk)
+
+    if deferred_ids is not None:
+        deferred_ids.update(deferred_events)
+    if approval_blocked_ids is not None:
+        approval_blocked_ids.update(approval_blocked)
 
     extra = dict(extra_detail) if extra_detail else {}
-    if deferred_count:
+    if deferred_events:
         # Refs #2107: Nur setzen, wenn es etwas zu melden gibt — ein
         # ``deferred: 0`` an jeder Zeile des naechtlichen Laufs waere Rauschen.
         # Dieselbe Zaehl-Semantik wie am EventHistory-Sweep (ADR-050 D5.3).
-        extra["deferred"] = deferred_count
+        extra["deferred"] = len(deferred_events)
     if approval_blocked:
         extra["approval_blocked"] = len(approval_blocked)
     audit_retention_decision(

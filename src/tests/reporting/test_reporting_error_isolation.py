@@ -387,13 +387,13 @@ class TestSnapshotUeberspringtDefektesBackend:
         for month in (1, 2, 3):
             self._event(facility, staff_user, client_identified, timezone.make_aware(datetime(2025, month, 15, 10, 0)))
         attempted = []
-        carry = enforcement.carry_deleted_event
+        carry = enforcement.carry_deleted_events
 
-        def recording_carry(facility_arg, event):
-            attempted.append(timezone.localtime(event.occurred_at).month)
-            return carry(facility_arg, event)
+        def recording_carry(facility_arg, events):
+            attempted.extend(timezone.localtime(event.occurred_at).month for event in events)
+            return carry(facility_arg, events)
 
-        monkeypatch.setattr(enforcement, "carry_deleted_event", recording_carry)
+        monkeypatch.setattr(enforcement, "carry_deleted_events", recording_carry)
         count, _ = enforcement._soft_delete_events(
             Event.objects.filter(facility=facility), facility=facility, category="identified", retention_days=1
         )

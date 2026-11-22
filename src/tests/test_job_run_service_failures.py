@@ -73,7 +73,7 @@ def test_retention_carry_failure_does_not_refresh_global_success(
 ):
     from core.models import Event
     from core.services.compliance.retention import _retention_checks
-    from core.services.dashboard.snapshot import SnapshotCarryError, carry_deleted_event
+    from core.services.dashboard.snapshot import SnapshotCarryError, carry_deleted_events
 
     old = AuditLog.objects.create(
         action=AuditLog.Action.RETENTION_RUN_COMPLETED,
@@ -103,15 +103,15 @@ def test_retention_carry_failure_does_not_refresh_global_success(
     )
     output = StringIO()
 
-    def carry_or_fail(current_facility, current_event):
-        if current_event.pk == event.pk:
+    def carry_or_fail(current_facility, current_events):
+        if any(current_event.pk == event.pk for current_event in current_events):
             raise SnapshotCarryError("carry unavailable")
-        return carry_deleted_event(current_facility, current_event)
+        return carry_deleted_events(current_facility, current_events)
 
-    with patch("core.retention.enforcement.carry_deleted_event", side_effect=carry_or_fail) as carry:
+    with patch("core.retention.enforcement.carry_deleted_events", side_effect=carry_or_fail) as carry:
         with pytest.raises(CommandError, match=r"1 event\(s\) kept"):
             call_command("enforce_retention", stdout=output, stderr=StringIO())
-    assert carry.call_count == (3 if custom_retention else 2)
+    assert carry.call_count == (4 if custom_retention else 3)
     assert "failed=1" in output.getvalue()
     assert "Deferred 0 event/person/case target(s)" in output.getvalue()
     event.refresh_from_db()

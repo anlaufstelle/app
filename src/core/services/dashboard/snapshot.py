@@ -213,36 +213,25 @@ def _to_json(value):
 
 
 def carry_deleted_event(facility, event):
-    """Carry an event a retention run is deleting into its month's snapshot.
+    """Carry one event from a manual deletion into its monthly snapshot."""
+    carry_deleted_events(facility, (event,))
 
-    Refs #2425: the monthly snapshot is the anonymous remainder of deleted
-    events. Call this inside the transaction that marks ``event`` deleted,
-    after the mutation: the deletion and the carry-over then commit together
-    or not at all, so an aborted run neither loses the count nor leaves it to a
-    later step. Only the session that actually flips the event to deleted gets
-    here, so every event is carried exactly once.
 
-    The month's row is locked first, then recomputed from the remaining live
-    events and the extended carry-over. Late entries become visible in the
-    same transaction; the previous published sum is never added again. A
-    backend that fails during this recomputation aborts the carry-over.
-
-    Raises :class:`SnapshotCarryError` for any failure, including a backend
-    that cannot summarise the event or rebuild the month; the caller rolls
-    the deletion back.
-    """
+def carry_deleted_events(facility, events):
+    """Carry deleted events from one local month in the deletion transaction."""
+    first = events[0]
     try:
-        occurred = timezone.localtime(event.occurred_at)
+        occurred = timezone.localtime(first.occurred_at)
         row = _lock_snapshot_row(facility, occurred.year, occurred.month)
         deleted = _add_deleted_events(
             dict(row.backend_data.get(SNAPSHOT_DELETED_KEY) or {}),
-            Event.objects.for_facility(facility).filter(pk=event.pk),
+            Event.objects.for_facility(facility).filter(pk__in=[event.pk for event in events]),
         )
         _recompute_locked_row(facility, row, deleted)
         if row.backend_data.get(SNAPSHOT_BACKEND_ERRORS_KEY):
             raise SnapshotCarryError("monthly snapshot backend recomputation failed")
     except Exception as exc:
-        raise SnapshotCarryError(f"monthly statistics carry-over failed for event {event.pk}") from exc
+        raise SnapshotCarryError(f"monthly statistics carry-over failed for event {first.pk}") from exc
 
 
 def _add_deleted_events(deleted, events):
