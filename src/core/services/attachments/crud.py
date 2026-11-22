@@ -29,6 +29,7 @@ from __future__ import annotations
 
 from collections.abc import Iterator
 from contextlib import contextmanager
+from contextvars import ContextVar
 
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import connection, transaction
@@ -39,6 +40,8 @@ from django.utils.translation import gettext_lazy as _
 from core.models import Client, FieldTemplate
 from core.services.dynamic_data import build_field_template_lookup, is_file_marker, normalize_file_marker
 from core.services.fk_locks import fk_lock_targets, lock_fk_targets
+
+_quota_audit_boundary_active: ContextVar[bool] = ContextVar("quota_audit_boundary_active", default=False)
 
 
 @contextmanager
@@ -69,16 +72,23 @@ def quota_backstop_audit_boundary() -> Iterator[None]:
 
     Anschliessend wird dieselbe Ausnahme weitergereicht — sie IST der
     ``ValidationError`` mit dem Text des Vorab-Checks, Views und Formulare
-    reagieren also unveraendert. ``write_audit`` ist idempotent; ein
-    verschachtelter zweiter Rand schreibt nichts doppelt.
+    reagieren also unveraendert. Ein verschachtelter Rand wartet auf den
+    Rollback der äußersten Grenze.
     """
+    if _quota_audit_boundary_active.get():
+        yield
+        return
+
     from core.services.file_vault.policy import StorageQuotaBackstopError  # noqa: PLC0415 — Zyklus vermeiden
 
+    token = _quota_audit_boundary_active.set(True)
     try:
         yield
     except StorageQuotaBackstopError as exc:
         exc.write_audit()
         raise
+    finally:
+        _quota_audit_boundary_active.reset(token)
 
 
 class AttachmentPurgeBlockedError(PermissionDenied):
