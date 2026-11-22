@@ -8,15 +8,21 @@
 <div data-list-bulk-region x-data="listBulkSelect">
 {% include "components/_list_bulk_toolbar.html" %}
 {% include "components/_list_filter_chips.html" with filter_target="#knowledge-results" filter_spinner="knowledge-filters-spinner" %}
-{% if list_columns.customized %}
+{% if not rows %}
+{% if editorial_filters %}
+    {% include "components/_empty_state.html" with icon="search" message=_("Keine passenden Artikel gefunden.") only %}
+{% else %}
+    {% include "components/_empty_state.html" with message=_("Es gibt noch keine Artikel.") only %}
+{% endif %}
+{% elif list_columns.customized %}
 {% include "components/_list_columns_table.html" %}
 {% else %}
 <div class="sm:overflow-x-auto">
-    {% if rows %}<div class="sm:hidden px-2 pt-1">{% include "components/_list_bulk_master.html" with text=1 %}</div>{% endif %}
+    <div class="sm:hidden px-2 pt-1">{% include "components/_list_bulk_master.html" with text=1 %}</div>
     <table class="list-table" aria-label="{% trans 'Redaktion' %}">
         <thead>
             <tr>
-                {% if bulk and rows %}<th scope="col" class="w-11">{% include "components/_list_bulk_master.html" %}</th>{% endif %}
+                {% if bulk %}<th scope="col" class="w-11">{% include "components/_list_bulk_master.html" %}</th>{% endif %}
                 <th scope="col">ID</th>
                 {% for column in list_ordering.columns %}
                 <th scope="col" aria-sort="{% if column.base == 'title' and not list_ordering.value %}ascending{% else %}{{ column.aria_sort }}{% endif %}">
@@ -43,12 +49,6 @@
                     {% endwith %}
                 </td>
                 <td data-label="{% trans 'Aktionen' %}"{% if not article.archived_at and not article.published_revision_id %} class="max-sm:hidden"{% endif %}>{% include "core/knowledge/_editorial_actions.html" with article=article only %}</td>
-            </tr>
-            {% empty %}
-            <tr>
-                <td colspan="5">
-                    {% if editorial_filters %}{% trans "Keine passenden Artikel gefunden." %}{% else %}{% trans "Es gibt noch keine Artikel." %}{% endif %}
-                </td>
             </tr>
             {% endfor %}
         </tbody>

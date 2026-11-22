@@ -2,10 +2,11 @@
 
 import pytest
 from django.core.exceptions import ValidationError
+from django.db import connection, transaction
 from django.urls import reverse
 from django.utils import timezone
 
-from core.models import Case, DocumentType, Event
+from core.models import Activity, AuditLog, Case, DocumentType, Event
 from core.services.case import (
     assign_event_to_case,
     close_case,
@@ -87,6 +88,22 @@ class TestCaseService:
         assert case.created_by == staff_user
         assert case.client == client_identified
         assert case.facility == facility
+        activity = Activity.objects.get(target_id=case.pk, context__action=Activity.Action.CASE_CREATED)
+        assert activity.target == case
+        assert activity.facility == facility
+        assert activity.actor == staff_user
+        assert activity.verb == Activity.Verb.CREATED
+        assert activity.occurred_at >= case.created_at
+        assert AuditLog.objects.filter(action=AuditLog.Action.CASE_CREATE, target_id=str(case.pk)).count() == 1
+
+    def test_rolled_back_case_creation_leaves_no_activity(self, facility, staff_user, client_identified):
+        with transaction.atomic():
+            case = create_case(facility, staff_user, client_identified, title="Abgebrochener Fall")
+            transaction.set_rollback(True)
+
+        assert not Case.objects.filter(pk=case.pk).exists()
+        assert not Activity.objects.filter(target_id=case.pk).exists()
+        assert not AuditLog.objects.filter(action=AuditLog.Action.CASE_CREATE, target_id=str(case.pk)).exists()
 
     def test_create_case_with_lead_user(self, facility, staff_user, lead_user, client_identified):
         case = create_case(
@@ -360,7 +377,7 @@ class TestCaseCreateView:
         assert response.status_code == 200
         assert "Fall anlegen" in response.content.decode()
 
-    def test_case_create_post(self, client, staff_user, client_identified):
+    def test_case_create_post(self, client, staff_user, client_identified, assistant_user, second_facility_user):
         client.force_login(staff_user)
         response = client.post(
             reverse("core:case_create"),
@@ -371,7 +388,22 @@ class TestCaseCreateView:
             },
         )
         assert response.status_code == 302
-        assert Case.objects.filter(title="Neuer Testfall").exists()
+        case = Case.objects.get(title="Neuer Testfall")
+        feed_url = reverse("core:zeitstrom_feed_partial")
+        feed_filters = {"type": "activities", "time_filter": "all"}
+        summary = "Fall eröffnet: Neuer Testfall"
+        case_url = reverse("core:case_detail", args=[case.pk])
+        feed = client.get(feed_url, feed_filters)
+        assert feed.status_code == 200
+        assert feed.content.decode().count(summary) == 1
+        assert f'href="{case_url}"' in feed.content.decode()
+
+        for user in (assistant_user, second_facility_user):
+            client.force_login(user)
+            feed = client.get(feed_url, feed_filters)
+            assert feed.status_code == 200
+            assert summary not in feed.content.decode()
+            assert case_url not in feed.content.decode()
 
     def test_case_create_with_client_preselection(self, client, staff_user, client_identified):
         client.force_login(staff_user)
@@ -383,6 +415,56 @@ class TestCaseCreateView:
         client.force_login(assistant_user)
         response = client.get(reverse("core:case_create"))
         assert response.status_code == 403
+
+
+@pytest.mark.postgres
+@pytest.mark.django_db(transaction=True)
+def test_case_creation_retries_after_configuration_lock(
+    client, staff_user, client_identified, doc_type_case_form, caplog
+):
+    client.force_login(staff_user)
+    url = reverse("core:case_create")
+    form_data = {
+        "title": "Fall mit Wartezeit",
+        "client": str(client_identified.pk),
+        "document_type": str(doc_type_case_form.pk),
+        "anlass": "Eingetragener Anlass",
+    }
+
+    with transaction.atomic(), connection.cursor() as cursor:
+        cursor.execute("SET LOCAL lock_timeout = '10s'")
+        with connection.Database.connect(**connection.get_connection_params()) as blocking_connection:
+            with blocking_connection.cursor() as blocker:
+                blocker.execute("SELECT pg_advisory_xact_lock(2525, hashtext(%s))", [str(staff_user.facility_id)])
+            response = client.post(url, form_data)
+            cursor.execute("SHOW lock_timeout")
+            assert cursor.fetchone()[0] == "10s"
+
+        assert response.status_code == 200
+        assert (
+            "Die Fallanlage ist gerade blockiert. Bitte versuchen Sie es erneut."
+            in response.context["form"].non_field_errors()
+        )
+        assert response.context["form"]["title"].value() == form_data["title"]
+        assert response.context["data_form"]["anlass"].value() == form_data["anlass"]
+        assert response.context["client_pseudonym"] == client_identified.pseudonym
+        assert not Case.objects.filter(client=client_identified).exists()
+        assert not Activity.objects.filter(context__action=Activity.Action.CASE_CREATED).exists()
+        assert not AuditLog.objects.filter(action=AuditLog.Action.CASE_CREATE).exists()
+        [timeout] = [row.args for row in caplog.records if row.msg.startswith("case creation protection lock")]
+        cursor.execute("SELECT pg_backend_pid()")
+        assert timeout[0] == cursor.fetchone()[0]
+        assert 4000 <= timeout[1] < 9000
+        assert form_data["title"] not in caplog.text
+        assert form_data["anlass"] not in caplog.text
+
+        assert client.post(url, form_data).status_code == 302
+        cursor.execute("SHOW lock_timeout")
+        assert cursor.fetchone()[0] == "10s"
+
+    assert (
+        Case.objects.get(client=client_identified, title=form_data["title"]).data_json["anlass"] == form_data["anlass"]
+    )
 
 
 @pytest.mark.django_db

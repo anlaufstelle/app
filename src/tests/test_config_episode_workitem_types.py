@@ -25,15 +25,16 @@ def test_detail_counts_the_own_carrier(client, admin_user, typed_record):
     assert label in response.content.decode()
 
 
-def test_preview_uses_the_matching_partial(client, admin_user, typed_record):
+def test_preview_and_editor_use_the_configured_fields(client, admin_user, typed_record):
     client.force_login(admin_user)
     response = client.get(reverse("core:config_doctype_detail", kwargs={"pk": typed_record.document_type_id}))
     assert response.status_code == 200
+    field = f'name="test-details-{typed_record._meta.model_name}"'
+    assert field in response.content.decode()
     endpoint = reverse(f"core:{typed_record._meta.model_name}_fields_partial")
-    assert f'hx-get="{endpoint}?document_type={typed_record.document_type_id}"' in response.content.decode()
     preview = client.get(endpoint, {"document_type": str(typed_record.document_type_id)}, HTTP_HX_REQUEST="true")
     assert preview.status_code == 200
-    assert f'name="test-details-{typed_record._meta.model_name}"' in preview.content.decode()
+    assert field in preview.content.decode()
 
 
 def test_delete_dialog_counts_the_own_carrier_and_blocks_submission(client, admin_user, typed_record):

@@ -193,6 +193,10 @@ def activities_for_feed_read(facility, user):
     from core.services.case.cases import cases_with_live_client
 
     activities = Activity.objects.for_facility(facility)
+    if user is not None and not user.is_staff_or_above:
+        activities = activities.exclude(target_type__model__in=("case", "milestone")).exclude(
+            Q(context__has_key="action") & Q(context__action=Activity.Action.MILESTONE_DELETED)
+        )
     visible_event_ids = event_targets_for_activity(facility, user).values_list("pk", flat=True)
     visible_person_ids = (
         Client.objects.for_facility(facility).filter(is_deleted=False, is_active=True).values_list("pk", flat=True)

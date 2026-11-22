@@ -17,7 +17,7 @@ from core.packages.schema import parse_package
 from core.services import dynamic_protection
 from core.services.file_vault import is_encrypted_value, safe_decrypt
 from tests._factories import make_client, make_document_type, make_event
-from tests.test_sensitivity_transitions import make_record
+from tests.test_sensitivity_transitions import fail_event_rewrite, make_record
 
 pytestmark = pytest.mark.django_db
 
@@ -283,17 +283,15 @@ def test_loader_rollback_clears_batch_and_keeps_savepoints(facility, lead_user, 
                 cursor.execute("INSERT INTO core_fieldgroup (id) VALUES (%s)", [self.pk])
 
         monkeypatch.setattr(FieldGroup, "save", fail_group)
-    if outcome == "rewrite":
 
-        def fail_record(*args, **kwargs):
-            raise RuntimeError("Injected rewrite failure")
+    def fail_record():
+        raise RuntimeError("Injected rewrite failure")
 
-        monkeypatch.setattr(Event, "save", fail_record)
     if outcome == "dry_run":
         load_package(facility, package, dry_run=True)
     else:
         expected = RuntimeError if outcome == "rewrite" else PackageLoadError
-        with pytest.raises(expected):
+        with fail_event_rewrite(fail_record) if outcome == "rewrite" else nullcontext(), pytest.raises(expected):
             load_package(facility, package)
     assert configuration_snapshot(facility) == before
     record.refresh_from_db()
@@ -468,16 +466,15 @@ def test_concurrent_writer_waits_until_package_rewrite_and_commit(facility, lead
     assert counts["exclusive_gate"] == 1
 
 
-def test_caught_batch_rewrite_failure_rolls_back_before_outer_commit(facility, lead_user, monkeypatch):
+def test_caught_batch_rewrite_failure_rolls_back_before_outer_commit(facility, lead_user):
     record, field = make_record(facility, lead_user, "event")
 
-    def fail_record(*args, **kwargs):
+    def fail_record():
         raise RuntimeError("Injected flush failure")
 
     with transaction.atomic():
         dynamic_protection.lock_dynamic_protection(facility.pk, exclusive=True)
-        monkeypatch.setattr(Event, "save", fail_record)
-        with pytest.raises(RuntimeError, match="Injected flush failure"):
+        with fail_event_rewrite(fail_record), pytest.raises(RuntimeError, match="Injected flush failure"):
             with batch(facility):
                 field.is_encrypted = True
                 field.save()
@@ -489,7 +486,7 @@ def test_caught_batch_rewrite_failure_rolls_back_before_outer_commit(facility, l
 
 
 @pytest.mark.parametrize("failure", ["validation", "integrity"])
-def test_deferred_rewrite_errors_keep_the_package_error_contract(facility, lead_user, monkeypatch, failure):
+def test_deferred_rewrite_errors_keep_the_package_error_contract(facility, lead_user, failure):
     record, field = make_record(facility, lead_user, "event")
     # Bypass the bulk guard only to reproduce legacy protection state.
     QuerySet.update(FieldTemplate.objects.filter(pk=field.pk), is_encrypted=True)
@@ -497,14 +494,13 @@ def test_deferred_rewrite_errors_keep_the_package_error_contract(facility, lead_
     package = package_for([record], field)
     before = configuration_snapshot(facility)
 
-    def fail_record(self, *args, **kwargs):
+    def fail_record():
         if failure == "validation":
             raise ValidationError("Injected deferred rewrite validation")
         with connection.cursor() as cursor:
-            cursor.execute("INSERT INTO core_event (id) VALUES (%s)", [self.pk])
+            cursor.execute("INSERT INTO core_event (id) VALUES (%s)", [record.pk])
 
-    monkeypatch.setattr(Event, "save", fail_record)
-    with pytest.raises(PackageLoadError) as error:
+    with fail_event_rewrite(fail_record), pytest.raises(PackageLoadError) as error:
         load_package(facility, package)
     assert error.value.report.errors
     if failure == "validation":
@@ -513,7 +509,6 @@ def test_deferred_rewrite_errors_keep_the_package_error_contract(facility, lead_
     record.refresh_from_db()
     assert record.data_json == {field.slug: "SecretToken"}
     assert record.search_text == "SecretToken"
-    monkeypatch.undo()
     field.sensitivity = "elevated"
     with sql_counts() as (counts, _):
         field.save()

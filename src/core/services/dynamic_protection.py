@@ -1,13 +1,18 @@
 """One transaction lock order for dynamic protection and persistence (Refs #2525)."""
 
+from collections import defaultdict
 from contextlib import contextmanager
 from contextvars import ContextVar
+from copy import copy
 from dataclasses import dataclass, field
+from os import environ
 from threading import get_ident
+from time import monotonic
 from uuid import UUID
 
 from django.core.exceptions import ValidationError
-from django.db import connection, transaction
+from django.db import OperationalError, connection, transaction
+from django.db.models import QuerySet
 from django.utils.translation import gettext_lazy as _
 
 
@@ -22,6 +27,53 @@ class _ConfigurationBatch:
 
 
 _configuration_batch: ContextVar[_ConfigurationBatch | None] = ContextVar("configuration_batch", default=None)
+_INTERACTIVE_REWRITE_TIMEOUT_MS = 10_000
+_interactive_rewrite_deadline: ContextVar[float | None] = ContextVar("interactive_rewrite_deadline", default=None)
+
+
+class ConfigurationRewriteTimeoutError(ValidationError):
+    def __init__(self):
+        super().__init__(
+            _(
+                "Die Schutzänderung dauert für diesen Datenbestand zu lange. "
+                "Bitte wenden Sie sich an die Betriebsbetreuung."
+            )
+        )
+
+
+def _check_rewrite_deadline(deadline):
+    if deadline is not None and monotonic() >= deadline:
+        raise ConfigurationRewriteTimeoutError()
+
+
+@contextmanager
+def interactive_configuration_rewrite():
+    """Keep blocking SQL and cumulative rewrite time within the web request budget."""
+    # The cumulative rewrite and its last blocked statement must both fit under
+    # the worker timeout. Keep the existing maintenance-window tuning usable.
+    worker_timeout = int(environ.get("GUNICORN_TIMEOUT", "30")) or 30
+    budget_ms = _INTERACTIVE_REWRITE_TIMEOUT_MS * worker_timeout // 30
+    deadline = monotonic() + budget_ms / 1000
+    token = _interactive_rewrite_deadline.set(deadline)
+    try:
+        with transaction.atomic(), connection.cursor() as cursor:
+            cursor.execute(
+                "SELECT current_setting('statement_timeout'), setting::integer "
+                "FROM pg_settings WHERE name = 'statement_timeout'"
+            )
+            previous, previous_ms = cursor.fetchone()
+            timeout_ms = min(previous_ms or budget_ms, budget_ms)
+            cursor.execute("SELECT set_config('statement_timeout', %s, true)", [f"{timeout_ms}ms"])
+            yield
+            _check_rewrite_deadline(deadline)
+            # Rolling the enclosing atomic block back also restores SET LOCAL.
+            cursor.execute("SELECT set_config('statement_timeout', %s, true)", [previous])
+    except OperationalError as exc:
+        if getattr(exc.__cause__, "sqlstate", None) not in {"57014", "55P03"}:
+            raise
+        raise ConfigurationRewriteTimeoutError() from exc
+    finally:
+        _interactive_rewrite_deadline.reset(token)
 
 
 def _batch_for(facility_id):
@@ -42,6 +94,18 @@ def _batch_for(facility_id):
     return batch if batch.facility_id == UUID(str(facility_id)) else None
 
 
+def _has_exclusive_gate(facility_id):
+    with connection.cursor() as cursor:
+        cursor.execute(
+            "SELECT EXISTS (SELECT 1 FROM pg_locks WHERE locktype = 'advisory' "
+            "AND pid = pg_backend_pid() AND classid = 2525 "
+            "AND objid = (hashtext(%s)::bigint & 4294967295) AND objsubid = 2 "
+            "AND mode = 'ExclusiveLock' AND granted)",
+            [str(facility_id)],
+        )
+        return cursor.fetchone()[0]
+
+
 @contextmanager
 def configuration_batch(facility_id):
     """Defer package rewrites only within the same facility and transaction under an already-held exclusive gate.
@@ -57,16 +121,8 @@ def configuration_batch(facility_id):
         raise transaction.TransactionManagementError("Configuration batch requires an enclosing transaction")
     facility_id = UUID(str(facility_id))
     # Refs #2598: verify the actual lock, never infer exclusivity from an atomic block.
-    with connection.cursor() as cursor:
-        cursor.execute(
-            "SELECT EXISTS (SELECT 1 FROM pg_locks WHERE locktype = 'advisory' "
-            "AND pid = pg_backend_pid() AND classid = 2525 "
-            "AND objid = (hashtext(%s)::bigint & 4294967295) AND objsubid = 2 "
-            "AND mode = 'ExclusiveLock' AND granted)",
-            [str(facility_id)],
-        )
-        if not cursor.fetchone()[0]:
-            raise transaction.TransactionManagementError("Configuration batch requires an already-held exclusive gate")
+    if not _has_exclusive_gate(facility_id):
+        raise transaction.TransactionManagementError("Configuration batch requires an already-held exclusive gate")
     with transaction.atomic():
         batch = _ConfigurationBatch(facility_id, connection.connection, connection.atomic_blocks[-1], get_ident())
         token = _configuration_batch.set(batch)
@@ -253,11 +309,14 @@ def remove_encrypted_field_reviews(document_types):
     from core.models import FieldTemplate
     from core.services.free_text_review import remove_target_reviews
 
+    deadline = _interactive_rewrite_deadline.get()
     for document_type in document_types:
+        _check_rewrite_deadline(deadline)
         fields = FieldTemplate.objects.for_facility(document_type.facility_id).filter(
             document_type_fields__document_type=document_type, is_encrypted=True
         )
         for field_template in fields:
+            _check_rewrite_deadline(deadline)
             remove_target_reviews(field_template)
 
 
@@ -267,8 +326,13 @@ def rewrite_dynamic_records(document_types):
     Historical snapshots keep their separate rotation contract; no append-only
     trigger is bypassed by normal configuration writes.
     """
+    from core.models import Client, DocumentTypeField, Episode, Event
     from core.services.dynamic_records import DYNAMIC_DATA_MODELS
+    from core.services.free_text_review import remove_unavailable_rewrite_reviews
+    from core.services.search_index import compute_record_search_text
 
+    deadline = _interactive_rewrite_deadline.get()
+    _check_rewrite_deadline(deadline)
     document_types = list(document_types)
     if not document_types:
         return
@@ -280,15 +344,44 @@ def rewrite_dynamic_records(document_types):
     if batch is not None and not batch.flushing:
         batch.document_type_ids.update(type_ids)
         return
-    for model in DYNAMIC_DATA_MODELS:
-        records = (
-            model.objects.for_facility(facility_id)
-            .filter(document_type_id__in=type_ids)
-            .order_by("pk")
-            .select_related("document_type")
-            .select_for_update(of=("self",))
+    if batch is None and (not connection.in_atomic_block or not _has_exclusive_gate(facility_id)):
+        raise transaction.TransactionManagementError("Protection rewrite requires an already-held exclusive gate")
+
+    assignments = defaultdict(list)
+    search_fields = defaultdict(dict)
+    for assignment in DocumentTypeField.objects.filter(
+        document_type_id__in=type_ids,
+        document_type__facility_id=facility_id,
+        field_template__facility_id=facility_id,
+    ).select_related("document_type", "field_template"):
+        _check_rewrite_deadline(deadline)
+        field = assignment.field_template
+        level = assignment.document_type.sensitivity
+        assignments[assignment.document_type_id].append(
+            (field.slug, field.is_encrypted, field.sensitivity, field.name, level)
         )
+        search_fields[assignment.document_type_id][field.slug] = (level, field)
+
+    for model in DYNAMIC_DATA_MODELS:
+        _check_rewrite_deadline(deadline)
+        scoped = model.objects.for_facility(facility_id).filter(document_type_id__in=type_ids)
+        records = scoped.order_by("pk").select_related("document_type").select_for_update(of=("self",))
+        if model is Episode:
+            records = records.select_related("case")
         for record in records.iterator(chunk_size=500):
-            fields = ["data_json", "search_text"] if hasattr(record, "search_text") else ["data_json"]
-            record.save(update_fields=fields)
+            _check_rewrite_deadline(deadline)
+            previous_data = copy(record.data_json)
+            record._encrypt_sensitive_fields(assignments=assignments[record.document_type_id])
+            updates = {}
+            if previous_data != record.data_json:
+                updates["data_json"] = record.data_json
+            if hasattr(record, "search_text"):
+                index = compute_record_search_text(record, field_meta=search_fields[record.document_type_id])
+                if index != record.search_text:
+                    updates["search_text"] = index
+            if updates:
+                # Preserve the case's activity clock during protection maintenance.
+                QuerySet.update(scoped.filter(pk=record.pk), **updates)
+        if model in (Client, Event):
+            remove_unavailable_rewrite_reviews(scoped, facility_id)
     remove_encrypted_field_reviews(document_types)

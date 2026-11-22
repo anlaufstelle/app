@@ -2,9 +2,10 @@
 
 import json
 import logging
+from time import monotonic
 
 from django.core.exceptions import ValidationError
-from django.db import transaction
+from django.db import OperationalError, connection, transaction
 from django.utils import timezone
 from django.utils.crypto import constant_time_compare, salted_hmac
 from django.utils.translation import gettext_lazy as _
@@ -81,6 +82,34 @@ def get_case_or_none(facility, case_id):
         return None
 
 
+def _lock_case_creation_protection(facility_id):
+    with connection.cursor() as cursor:
+        cursor.execute(
+            "SELECT current_setting('lock_timeout'), setting::integer, pg_backend_pid() "
+            "FROM pg_settings WHERE name = 'lock_timeout'"
+        )
+        previous, previous_ms, backend_pid = cursor.fetchone()
+        timeout_ms = min(previous_ms or 5000, 5000)
+        cursor.execute("SELECT set_config('lock_timeout', %s, true)", [f"{timeout_ms}ms"])
+        started = monotonic()
+        try:
+            lock_dynamic_protection(facility_id)
+        except OperationalError as exc:
+            if getattr(exc.__cause__, "sqlstate", None) != "55P03":
+                raise
+            logger.warning(
+                "case creation protection lock timed out backend_pid=%s wait_ms=%d",
+                backend_pid,
+                (monotonic() - started) * 1000,
+            )
+            raise ValidationError(
+                _("Die Fallanlage ist gerade blockiert. Bitte versuchen Sie es erneut."),
+                code="case_creation_blocked",
+            ) from exc
+        # On failure the enclosing create_case transaction rolls SET LOCAL back.
+        cursor.execute("SELECT set_config('lock_timeout', %s, true)", [previous])
+
+
 @transaction.atomic
 def create_case(facility, user, client, title, lead_user=None, document_type=None, data_json=None):
     """Create a new Case with status OPEN.
@@ -106,7 +135,7 @@ def create_case(facility, user, client, title, lead_user=None, document_type=Non
 
     # Art.-18-Gate (Refs #2045): ein neuer Fall ist neue inhaltliche
     # Verarbeitung, nicht Speicherung des Bestands.
-    lock_dynamic_protection(facility.pk)
+    _lock_case_creation_protection(facility.pk)
     assert_processing_allowed(client, lock=True)
     # Widerruf der Person auf der eben gesperrten Zeile: die Instanz stammt
     # aus einem Lesevorgang vor der Sperre. Eine Person im Papierkorb (auch
@@ -143,6 +172,13 @@ def create_case(facility, user, client, title, lead_user=None, document_type=Non
         user=user,
         facility=facility,
         target_obj=case,
+    )
+    log_activity(
+        facility=facility,
+        actor=user,
+        verb=Activity.Verb.CREATED,
+        target=case,
+        action=Activity.Action.CASE_CREATED,
     )
     return case
 

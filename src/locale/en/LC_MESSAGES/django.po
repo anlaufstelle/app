@@ -17740,3 +17740,73 @@ msgstr "Youth work"
 #: src/core/packages/catalog.py
 msgid "mobile und offene Jugendarbeit"
 msgstr "mobile and open youth work"
+
+#: src/core/views/clients.py:536
+msgid "Für Ihre Rolle ist kein Dokumentationstyp für Personen verfügbar."
+msgstr "No document type for people is available to your role."
+
+#: src/core/views/clients.py:541
+msgid "Dieser Personentyp erfordert zusätzliche Pflichtangaben."
+msgstr "This person type requires additional information."
+
+#: src/templates/core/clients/partials/_inline_create_modal.html:25
+msgid "Vollständige Personenerfassung in neuem Tab öffnen"
+msgstr "Open the full person form in a new tab"
+
+#: src/core/services/client/dsgvo_package.py:29
+msgid "Verzeichnis von Verarbeitungstätigkeiten"
+msgstr "Record of processing activities"
+
+#: src/core/services/client/dsgvo_package.py:34
+msgid "Datenschutz-Folgenabschätzung"
+msgstr "Data protection impact assessment"
+
+#: src/core/services/client/dsgvo_package.py:39
+msgid "Löschkonzept"
+msgstr "Deletion concept"
+
+#: src/core/services/client/dsgvo_package.py:44
+msgid "Auftragsverarbeitungsvertrag"
+msgstr "Data processing agreement"
+
+#: src/core/services/client/dsgvo_package.py:49
+msgid "Technische und Organisatorische Maßnahmen"
+msgstr "Technical and organisational measures"
+
+#: src/core/services/client/dsgvo_package.py:54
+msgid "Informationspflichten"
+msgstr "Information obligations"
+
+#: src/core/services/client/dsgvo_package.py:59
+msgid "Informationspflichten für Beschäftigte"
+msgstr "Information obligations for employees"
+
+#: src/templates/core/dsgvo/package.html:21
+msgid "Die Vorlagen liegen auf Deutsch vor."
+msgstr "The templates are available in German."
+
+msgid "Die Fallanlage ist gerade blockiert. Bitte versuchen Sie es erneut."
+msgstr "Case creation is temporarily blocked. Try again in a moment."
+
+msgid "Die Schutzänderung dauert für diesen Datenbestand zu lange. Bitte wenden Sie sich an die Betriebsbetreuung."
+msgstr "This protection change is taking too long for the current dataset. Contact the system operator."
+
+#: src/core/views/config/document_types.py:240
+msgid "Ungültige Vorschau-Rolle."
+msgstr "Invalid preview role."
+
+#: src/templates/core/config/document_types/detail.html:206
+msgid "Vorschau anzeigen"
+msgstr "Show preview"
+
+#: src/templates/core/config/document_types/partials/role_preview.html:5
+msgid "Dieser Dokumentationstyp ist für die gewählte Rolle nicht verfügbar."
+msgstr "This documentation type is unavailable for the selected role."
+
+#: src/templates/core/config/document_types/partials/role_preview.html:10
+msgid "Für die gewählte Rolle sind keine Felder sichtbar."
+msgstr "No fields are visible to the selected role."
+
+#: src/templates/core/config/document_types/partials/role_preview.html:14
+msgid "Für diese Rolle ausgeblendete Felder"
+msgstr "Fields hidden from this role"

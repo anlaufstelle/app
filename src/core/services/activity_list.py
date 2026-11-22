@@ -23,10 +23,6 @@ def active_time_filters(facility):
 def activity_list(facility, user, params):
     queryset = activities_for_feed_read(facility, user)
     object_types = activity_object_types(user)
-    if not user.is_staff_or_above:
-        queryset = queryset.exclude(target_type__model__in=("case", "milestone")).exclude(
-            Q(context__has_key="action") & Q(context__action=Activity.Action.MILESTONE_DELETED)
-        )
 
     shifts = list(active_time_filters(facility))
     filters = {}

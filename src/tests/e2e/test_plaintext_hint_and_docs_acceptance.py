@@ -253,6 +253,14 @@ class TestHelpAndDsgvoPages:
             page.set_default_timeout(20000)
             response = page.goto(f"{base_url}/dsgvo/", wait_until="domcontentloaded")
             assert response is not None and response.status == 200
+            title, notice = (
+                ("Record of processing activities", "The templates are available in German.")
+                if language == "en"
+                else ("Verzeichnis von Verarbeitungstätigkeiten", "Die Vorlagen liegen auf Deutsch vor.")
+            )
+            main = page.locator("#main-content")
+            expect(main.get_by_role("cell", name=title, exact=True)).to_be_visible()
+            expect(main.get_by_text(notice)).to_be_visible()
             links = page.locator("#main-content a[href^='/dsgvo/']").evaluate_all(
                 "els => els.map(e => e.getAttribute('href'))"
             )

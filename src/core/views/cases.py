@@ -405,6 +405,9 @@ class CaseCreateView(StaffRequiredMixin, View):
                 "client_id": request.POST.get("client", ""),
                 "client_pseudonym": "",
             }
+            if getattr(e, "code", None) == "case_creation_blocked":
+                context.update(file_reselection_context(data_form))
+                context["client_pseudonym"] = form.cleaned_data["client"].pseudonym
             return render_quick_template_form(request, "core/cases/form.html", context, DocumentType.EntityType.CASE)
 
         messages.success(request, _("Fall wurde erstellt."))

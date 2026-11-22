@@ -7,10 +7,12 @@ durch eine Person im Papierkorb ohne Datenresurrektion (Wiederherstellen) oder
 """
 
 from contextlib import contextmanager
+from datetime import timedelta
 
 import pytest
 from django.core.exceptions import ValidationError
 from django.db import connection
+from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils import timezone
 
@@ -18,6 +20,7 @@ from core.models import AuditLog, Client, DocumentType, Event, LegalHold
 from core.models.event_history import EventHistory
 from core.services.client import anonymize_client_now
 from core.services.events.history_diff import build_anonymization_marker
+from core.views.client_deletion import ClientTrashView
 from tests._standard_text import record_text, set_record_text
 from tests.conftest import xdist_role_suffix
 
@@ -161,6 +164,45 @@ class TestTrashTemplateAction:
 
         assert response.status_code == 200
         assert reverse("core:client_anonymize", args=[trashed_client.pk]) in response.content.decode()
+
+    def test_counts_retained_versions_for_the_visible_page_in_one_query(
+        self,
+        client,
+        admin_user,
+        facility,
+        doc_type_contact,
+        monkeypatch,
+    ):
+        monkeypatch.setattr(ClientTrashView, "page_size", 2)
+        now = timezone.now()
+        for index in range(3):
+            person = Client.objects.create(
+                facility=facility,
+                pseudonym=f"Papierkorb {index}",
+                is_deleted=True,
+                deleted_at=now - timedelta(days=index),
+                anonymized_at=now,
+            )
+            event = Event.objects.create(
+                facility=facility, client=person, document_type=doc_type_contact, occurred_at=now
+            )
+            EventHistory.objects.create(event=event, action=EventHistory.Action.CREATE, data_after={"notiz": "Alt"})
+            EventHistory.objects.create(
+                event=event, action=EventHistory.Action.UPDATE, data_after=build_anonymization_marker()
+            )
+        client.force_login(admin_user)
+
+        with CaptureQueriesContext(connection) as queries:
+            response = client.get(reverse("core:client_trash"))
+
+        assert response.status_code == 200
+        page = response.context["clients"]
+        assert page.has_next()
+        assert [(person.pseudonym, person.history_deferred) for person in page] == [
+            ("Papierkorb 0", 1),
+            ("Papierkorb 1", 1),
+        ]
+        assert len([query for query in queries if 'FROM "core_eventhistory"' in query["sql"]]) == 1
 
 
 # ---------------------------------------------------------------------------

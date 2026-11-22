@@ -924,7 +924,20 @@ class TestNoFStringInGettextCallsGuard:
     _SRC_DIR = Path("src/core")
     # Greift ``_(f"…")`` und ``gettext(_lazy)?(f"…")`` mit ein- oder doppelten
     # Anfuehrungszeichen, ueber whitespace (auch newline) hinweg.
-    _PATTERN = re.compile(r"(?:gettext(?:_lazy)?|_)\(\s*f[\"\']", re.IGNORECASE)
+    _PATTERN = re.compile(r"\b(?:gettext(?:_lazy)?|_)\(\s*f[\"\']", re.IGNORECASE)
+
+    @pytest.mark.parametrize(
+        ("source", "matched"),
+        [
+            ('super().__init__(f"{value}")', False),
+            ('somegettext(f"{value}")', False),
+            ('_(f"{value}")', True),
+            ("gettext(\n f'{value}')", True),
+            ('translation.gettext_lazy(F"{value}")', True),
+        ],
+    )
+    def test_gettext_pattern_matches_translation_calls_only(self, source, matched):
+        assert bool(self._PATTERN.search(source)) is matched
 
     def test_no_fstring_in_gettext_calls(self):
         if not self._SRC_DIR.exists():

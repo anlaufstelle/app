@@ -19,6 +19,37 @@ from tests.test_a11y_board_navigation import TreeParser
 pytestmark = pytest.mark.django_db
 
 
+@pytest.mark.parametrize("custom_columns", [False, True])
+@pytest.mark.parametrize("partial", [False, True])
+@pytest.mark.parametrize(
+    ("filters", "message"),
+    [
+        ({}, "Es gibt noch keine Artikel."),
+        ({"q": "fehlender Artikel"}, "Keine passenden Artikel gefunden."),
+        ({"status": "draft"}, "Keine passenden Artikel gefunden."),
+    ],
+)
+def test_editorial_empty_state(client, facility, lead_user, custom_columns, partial, filters, message):
+    if custom_columns:
+        save_columns(facility, lead_user, "knowledge", ["own:base:title"], preference_id=None, revision=0)
+    if filters:
+        save_article(
+            facility,
+            lead_user,
+            {"artikel-titel": "Veröffentlicht", "artikel-kategorie": "ablaeufe", "artikel-inhalt": "Inhalt"},
+            publish=True,
+        )
+    client.force_login(lead_user)
+    headers = {"HX-Request": "true", "HX-Target": "knowledge-results"} if partial else {}
+    response = client.get(reverse("core:knowledge_editorial"), filters, headers=headers)
+
+    assert response.status_code == 200
+    assert b'<table class="list-table' not in response.content
+    assert message in response.content.decode()
+    assert reverse("core:knowledge_create").encode() in response.content
+    assert (b"data-filter-clear-all=" in response.content) is bool(filters)
+
+
 def test_editorial_views_filter_sort_and_show_custom_fields_and_creators(client, facility, lead_user, admin_user):
     document_type = ensure_knowledge_schema(facility)
     priority = FieldTemplate.objects.create(

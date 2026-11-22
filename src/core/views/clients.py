@@ -63,6 +63,7 @@ from core.services.dynamic_data import (
     merge_dynamic_data,
     remove_restricted_fields,
 )
+from core.services.dynamic_protection import lock_dynamic_protection
 from core.services.entity_list_filters import (
     apply_entity_list_filters,
     audit_entity_list_filters,
@@ -499,27 +500,48 @@ class ClientInlineCreateView(StaffRequiredMixin, View):
         form = ClientInlineCreateForm(
             facility=request.current_facility,
             min_stage=request.GET.get("min_stage", "").strip(),
+            user=request.user,
         )
         return render(request, self.template_name, {"form": form})
 
+    @transaction.atomic
     def post(self, request):
+        facility = request.current_facility
+        # Keep type visibility and required fields stable through creation.
+        lock_dynamic_protection(facility.pk)
         form = ClientInlineCreateForm(
             request.POST,
-            facility=request.current_facility,
+            facility=facility,
             min_stage=request.POST.get("min_stage"),
+            user=request.user,
         )
         if not form.is_valid():
             return render(request, self.template_name, {"form": form})
 
+        document_type = form.cleaned_data["document_type"]
+        if (
+            document_type is None
+            and DocumentType.objects.for_facility(facility)
+            .filter(entity_type=DocumentType.EntityType.CLIENT, is_active=True)
+            .exists()
+        ):
+            form.add_error(None, _("Für Ihre Rolle ist kein Dokumentationstyp für Personen verfügbar."))
+            return render(request, self.template_name, {"form": form})
+        if document_type is not None:
+            data_form, _restricted = _client_data_form(request, document_type, data={})
+            if not data_form.is_valid():
+                form.add_error(None, _("Dieser Personentyp erfordert zusätzliche Pflichtangaben."))
+                return render(request, self.template_name, {"form": form, "full_create_required": True})
+
         try:
             client = create_client(
-                facility=request.current_facility,
+                facility=facility,
                 user=request.user,
                 pseudonym=form.cleaned_data["pseudonym"],
                 contact_stage=form.cleaned_data["contact_stage"],
+                document_type=document_type,
             )
         except ValidationError as e:
-            # The modal has no type or dynamic fields; the service refusal becomes a form error.
             for message in e.messages:
                 form.add_error(None, message)
             return render(request, self.template_name, {"form": form})

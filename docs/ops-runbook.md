@@ -464,7 +464,7 @@ Spalte **Wo**: `Sidecar` = laeuft ab Werk im `cron`-Container ([§3.2](#32-cron-
 | `create_statistics_snapshots` | Monatlich 1. Tag 04:00 | Sidecar | Monats-Aggregate je Einrichtung neu berechnen; durch einen Retention-Lauf geloeschte Ereignisse bleiben als Uebertrag (`_deleted`) im Monatsaggregat erhalten |
 | `cleanup_orphan_storage_files` | Taeglich 04:30 (nach Snapshots) | Sidecar | Verwaiste `.enc`-Dateien ohne `Attachment`- **und ohne offenen `ImportJob`-Record** loeschen (owner-unabhaengig: Ereignis-, Personen- und Fall-Anhaenge; CSV-Import-Uploads unter `<facility>/imports/` sind ueber `ImportJob.storage_filename` geschuetzt und zählen bei der Kontingent-Durchsetzung mit, solange der Lauf offen ist — `commit_import`/`abort_import` leeren das Feld, finale Laeufe schuetzen nicht). Pro Lauf werden standardmaessig hoechstens 10.000 Dateien geprueft; `--budget N` setzt ein positives eigenes Limit, der gespeicherte Fortsetzungspunkt setzt den naechsten Lauf fair fort. `--dry-run` meldet nur Loeschkandidaten und veraendert weder Dateien noch Fortsetzungspunkt. Die Ausgabe nennt gepruefte und getrennt uebersprungene Dateien, Loeschkandidaten, tatsaechliche Loeschungen, Fehler, den Fortsetzungsort und den naechsten Start beziehungsweise den vollstaendigen Baumdurchlauf. MUSS als Admin-DB-Rolle (BYPASSRLS) laufen, sonst Fail-Loud — ohne Bypass saehe der Lauf zudem 0 `ImportJob`-Zeilen und loeschte die offenen Uploads aller Einrichtungen (Refs #662, #1554, #1738, #1060, #2180, #2376) |
 | `clearsessions` | Taeglich 05:00 | Sidecar | Abgelaufene Zeilen aus `django_session` entfernen (Speicherbegrenzung nach Art. 5 Abs. 1 lit. e DSGVO) |
-| `detect_breaches` | Stuendlich :30 | Sidecar | Heuristik-basierte Breach-Detection (acht Arten, [§ 6.5b](#65b-dsgvo-art-3334--breach-notification-refs-685)) → AuditLog SECURITY_VIOLATION + optionaler Webhook (Refs #685) |
+| `detect_breaches` | Stuendlich :30 | Sidecar | Heuristik-basierte Breach-Detection (neun Arten, [§ 6.5b](#65b-dsgvo-art-3334--breach-notification-refs-685)) → AuditLog SECURITY_VIOLATION + optionaler Webhook (Refs #685) |
 | Invite-Token-Audit | Woechentlich So 05:00 | Host | Verwaiste Invite-User-Konten aufspueren (siehe [10](#10-invite-token-hygiene)); reine `psql`-Abfrage, der App-Container hat keinen psql-Client |
 | Health-Check | Alle 5 Minuten | Host | Verfuegbarkeit pruefen (externes Monitoring, gehoert nicht in den ueberwachten Stack) |
 
@@ -1105,6 +1105,17 @@ docker compose "${compose_files[@]}" up -d web
 
 **Root Cause suchen:** Lang laufende Requests deuten auf langsame DB-Queries. Django Debug Toolbar (nur Dev) oder `EXPLAIN ANALYZE` nutzen.
 
+Bei der Fallanlage endet die Wartezeit am Schutz-Gate nach höchstens fünf Sekunden. Das Web-Log meldet `case creation protection lock timed out` mit Datenbank-PID und Wartezeit in Millisekunden. Für die Diagnose während einer Wartesituation in derselben Datenbank lässt sich die Blockierkette über die PIDs verfolgen. Die Abfrage gibt keine fachlichen Werte oder SQL-Texte aus. #2924
+
+```sql
+SELECT l.pid, pg_blocking_pids(l.pid) AS blocked_by,
+       clock_timestamp() - l.waitstart AS wait_duration
+FROM pg_locks l JOIN pg_stat_activity a USING (pid)
+WHERE a.datname = current_database() AND NOT l.granted;
+```
+
+Schutzänderungen an Dokumentationstypen und Feldvorlagen können gespeicherte Werte oder ihren Suchindex neu schreiben. Die Verwaltungsoberfläche bricht eine zu lange Änderung ab und setzt sie vollständig zurück. Für einen größeren Bestand kann die Betriebsbetreuung in einem Wartungsfenster `GUNICORN_TIMEOUT` vorübergehend erhöhen, den Web-Container wie oben neu erstellen, die Änderung speichern und den Wert anschließend zurücksetzen. Andere Schreibzugriffe derselben Einrichtung warten während der Änderung. #2863
+
 ### 5.4a Cache-Backend / Multi-Worker (Refs #795, #2002)
 
 Sobald `GUNICORN_WORKERS > 1` läuft (siehe [5.4](#54-gunicorn-timeout)), brauchen `django-ratelimit` (Login/Sudo/Health-Bruteforce-Schutz) und das Health-Detail-Caching einen **prozessübergreifenden** Cache. Andernfalls (Django-Default `LocMemCache`) hält jeder Worker seinen eigenen Zähler und die effektiven Rate-Limits ver-N-fachen sich mit der Worker-Zahl.
@@ -1453,9 +1464,13 @@ Die Meldepflicht nach Art. 33/34 DSGVO trifft den **Verantwortlichen**, also den
    | `distributed_login_attack` | distinkte Quell-IPs gegen **einen** Account (Distributed-Bruteforce) | `BREACH_DISTRIBUTED_LOGIN_IP_THRESHOLD` (10) | — | je Benutzer |
    | `anonymous_login_burst` | fehlgeschlagene Logins gegen **unbekannte** Benutzernamen, je Quell-IP | `BREACH_ANON_LOGIN_IP_THRESHOLD` (20) | — | Quell-IP |
    | `anonymous_login_flood` | dasselbe, installationsweites Gesamtvolumen | `BREACH_ANON_LOGIN_TOTAL_THRESHOLD` (100) | — | Installation |
+   | `super_admin_bruteforce` | fehlgeschlagene Logins für ein bekanntes Systemadmin-Konto | `LOCKOUT_THRESHOLD` (10 in 15 min) | — | Konto und Quell-IP |
 
    Die MFA-Schwelle liegt bewusst unter der von `failed_login_burst`: wer am zweiten Faktor scheitert, hat den ersten bereits — die ernstere Angreifer-Position, und OTP-Fehler sind per Design selten.
 3. **Optionaler Webhook** — `BREACH_NOTIFICATION_WEBHOOK_URL` env-Var; bekommt POST mit JSON-Payload (kind, count, threshold, audit_id) bei jedem neuen Finding.
+
+   Der Login protokolliert `super_admin_bruteforce` sofort. Der nächste vollständige Scan übernimmt den Webhook-Versand innerhalb von 24 Stunden unter derselben `audit_id`.
+
 4. **Deduplikation** — innerhalb von 24h wird derselbe Tatbestand nur einmal in `AuditLog` gemeldet: je Art und Benutzer, bei den anonymen Findings je Art und Quell-IP.
 5. **Die Detection warnt, sie sperrt nicht** — jede Heuristik ist Monitor-only: ein Treffer schreibt eine `SECURITY_VIOLATION`-Zeile und feuert ggf. den Webhook, er entzieht **keinen** Zugang und aendert kein Passwort. Deshalb sind False Positives eingeplant und tolerierbar: Eine Nutzerin mit einer Tippfehler-Serie am Authenticator oder ein Passkey, den der Browser wiederholt ablehnt, kann `mfa_failure_burst` ausloesen (die 10er-Schwelle liegt bewusst niedrig) — die Folge ist ein pruefbarer Eintrag, nie ein Aussperr-Effekt. Das harte Aussperren bleibt dem davon unabhaengigen Account-Lockout (10 Fehl-**logins** in 15 min, `manage.py unlock <username>`) und den Ratelimits vorbehalten. Praktisch heisst das bei der Triage in § „Manueller Prozess": zuerst die Art des Findings lesen. Bei Findings mit Benutzer (`failed_login_burst`, `mfa_failure_burst`, `mass_export`, `distributed_login_attack`) pruefen, ob die Zeitreihe der Fehlversuche je Benutzer wie ein Mensch aussieht (wenige Minuten, eine Quell-IP, danach Erfolg) oder wie ein Automat (gleichmaessig ueber Stunden, kein Erfolg, ggf. mehrere IPs). Einrichtungsweite Findings (`mass_delete`, `mass_client_destruction`) tragen keinen Benutzer: dort die `AuditLog`-Eintraege der Einrichtung im Fenster nach Benutzer und Zielobjekten aufschluesseln. Die anonymen Findings (`anonymous_login_burst`, `anonymous_login_flood`) tragen weder Benutzer noch Einrichtung, nur die Quell-IP bzw. das Gesamtvolumen: Sie zeigen Credential-Stuffing oder Benutzernamen-Raten; solange kein Login gelingt, ist kein Konto betroffen — Quell-IPs am Reverse-Proxy sperren. Wer die Schwelle dauerhaft anhebt, verliert genau das Signal aus Szenario A7 (geduldiges Raten des zweiten Faktors mit gestohlener Passwort-Session) — Schwellen daher lieber pro Instanz nachjustieren als die Heuristik abschalten.
 

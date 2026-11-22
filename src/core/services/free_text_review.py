@@ -333,6 +333,18 @@ def remove_target_reviews(instance):
     FreeTextReview.objects.for_facility(facility_id).filter(targets).delete()
 
 
+def remove_unavailable_rewrite_reviews(records, facility_id):
+    """Keep the per-save review cleanup when maintenance writes bypass signals."""
+    if records.model is Client:
+        people = records.filter(Q(is_deleted=True) | Q(is_active=False) | Q(anonymized_at__isnull=False))
+        events = Event.objects.for_facility(facility_id).filter(client__in=people)
+    else:
+        events = records.filter(is_deleted=True)
+    FreeTextReview.objects.for_facility(facility_id).filter(
+        target_type=TARGET_EVENT, target_id__in=events.values("pk")
+    ).delete()
+
+
 def filter_entries(entries, *, changed_before=None, editor_id=None, risk=""):
     """Filter already-authorized entries without copying text to another store."""
     return [

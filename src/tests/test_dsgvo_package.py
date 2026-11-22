@@ -423,6 +423,22 @@ class TestVerarbeitungsverzeichnisAuditLogFrist:
 class TestDSGVOPackageView:
     """View-level tests for package overview."""
 
+    @pytest.mark.parametrize(
+        ("language", "title", "notice"),
+        [
+            ("de", "Verzeichnis von Verarbeitungstätigkeiten", "Die Vorlagen liegen auf Deutsch vor."),
+            ("en", "Record of processing activities", "The templates are available in German."),
+        ],
+    )
+    def test_localized_overview(self, admin_user, language, title, notice):
+        client = DjangoClient()
+        client.force_login(admin_user)
+        response = client.get("/dsgvo/", {"lang": language})
+
+        assert response.status_code == 200
+        assert response.context["documents"][0]["name"] == title
+        assert notice in response.content.decode()
+
     def test_admin_can_access(self, admin_user):
         client = DjangoClient()
         client.force_login(admin_user)
@@ -463,14 +479,17 @@ class TestDSGVODocumentDownload:
     def test_creates_audit_log(self, admin_user, facility):
         client = DjangoClient()
         client.force_login(admin_user)
-        client.get("/dsgvo/toms/")
-        assert AuditLog.objects.filter(
+        response = client.get("/dsgvo/toms/", {"lang": "en"})
+        assert response.status_code == 200
+        assert "toms.md" in response["Content-Disposition"]
+        entry = AuditLog.objects.get(
             facility=facility,
             user=admin_user,
             action=AuditLog.Action.EXPORT,
             target_type="DSGVO-Dokument",
             target_id="toms",
-        ).exists()
+        )
+        assert entry.detail["name"] == "Technische und Organisatorische Maßnahmen"
 
     def test_unknown_document_404(self, admin_user):
         client = DjangoClient()

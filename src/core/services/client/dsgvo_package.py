@@ -7,6 +7,7 @@ from pathlib import Path
 
 from django.conf import settings as django_settings
 from django.utils import timezone
+from django.utils.translation import gettext, gettext_noop
 
 from core.models import DocumentType, Settings
 from core.services.facility import resolve_facility_display_name
@@ -25,37 +26,37 @@ DEFAULT_BACKUP_RETENTION_DAYS = 90
 
 DOCUMENTS = {
     "verarbeitungsverzeichnis": {
-        "name": "Verzeichnis von Verarbeitungstätigkeiten",
+        "name": gettext_noop("Verzeichnis von Verarbeitungstätigkeiten"),
         "article": "Art. 30 DSGVO",
         "filename": "verarbeitungsverzeichnis.md",
     },
     "dsfa": {
-        "name": "Datenschutz-Folgenabschätzung",
+        "name": gettext_noop("Datenschutz-Folgenabschätzung"),
         "article": "Art. 35 DSGVO",
         "filename": "dsfa.md",
     },
     "loeschkonzept": {
-        "name": "Löschkonzept",
+        "name": gettext_noop("Löschkonzept"),
         "article": "Art. 5 Abs. 1 lit. e / Art. 17 DSGVO",
         "filename": "loeschkonzept.md",
     },
     "av-vertrag": {
-        "name": "Auftragsverarbeitungsvertrag",
+        "name": gettext_noop("Auftragsverarbeitungsvertrag"),
         "article": "Art. 28 DSGVO",
         "filename": "av-vertrag.md",
     },
     "toms": {
-        "name": "Technische und Organisatorische Maßnahmen",
+        "name": gettext_noop("Technische und Organisatorische Maßnahmen"),
         "article": "Art. 32 DSGVO",
         "filename": "toms.md",
     },
     "informationspflichten": {
-        "name": "Informationspflichten",
+        "name": gettext_noop("Informationspflichten"),
         "article": "Art. 13/14 DSGVO",
         "filename": "informationspflichten.md",
     },
     "mitarbeiter-informationspflichten": {
-        "name": "Informationspflichten für Beschäftigte",
+        "name": gettext_noop("Informationspflichten für Beschäftigte"),
         "article": "Art. 13/14 DSGVO / § 26 BDSG",
         "filename": "mitarbeiter_informationspflichten.md",
     },
@@ -250,4 +251,4 @@ def render_document(slug, facility):
 
 def get_document_list():
     """Return list of available documents for display."""
-    return [{"slug": slug, "name": doc["name"], "article": doc["article"]} for slug, doc in DOCUMENTS.items()]
+    return [{"slug": slug, "name": gettext(doc["name"]), "article": doc["article"]} for slug, doc in DOCUMENTS.items()]

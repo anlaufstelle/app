@@ -271,29 +271,18 @@ class TestSeedDemoScale:
 
 @pytest.mark.django_db
 def test_seed_demo_is_idempotent():
-    """Zweiter Lauf ohne --flush verändert Facilities/Users/Events nicht
-    (analog den bestehenden Idempotenz-Tests in test_seed.py, hier für
-    ``demo``). ``Event`` ist zielzahl-gebunden (``seed_events_bulk`` bricht
-    ab, sobald ``existing_count >= target``) und damit robust idempotent.
-
-    Bewusst NICHT geprüft: die ``Client``-Zahl — vorbestehendes, dokumentiertes
-    Verhalten (siehe ``test_seed_medium_doppellauf_ist_idempotent_fuer_zweigstelle_nord``
-    in ``test_seed.py``): ``seed_clients_bulk`` mischt ihren Pseudonym-Pool bei
-    jedem Lauf neu und dedupliziert nur gegen bereits VORHANDENE Namen: weil
-    andere Seed-Schritte zwischen zwei Läufen unterschiedlich viele
-    ``random.*()``-Aufrufe konsumieren, driftet der Zufallsstand vor dem
-    Mischen auseinander und ein zweiter Lauf kann zusätzliche Personen
-    anlegen. Nicht Teil von #2279 (``clients.py`` ist nicht in der
-    Aenderungsumfang dieses Tickets) — hier nur reproduziert, nicht "gefixt"."""
+    """Ein zweiter Demo-Seed ohne ``--flush`` lässt die Bestandszahlen unverändert."""
     call_command("seed", scale="demo")
     facilities_first = Facility.objects.count()
     users_first = User.objects.count()
+    clients_first = Client.objects.count()
     events_first = Event.objects.count()
 
     call_command("seed", scale="demo")
 
     assert Facility.objects.count() == facilities_first
     assert User.objects.count() == users_first
+    assert Client.objects.count() == clients_first
     assert Event.objects.count() == events_first
 
 
@@ -305,20 +294,6 @@ def test_seed_demo_flush_reseed_is_deterministic():
     die Eigenschaft, auf der der stündliche Demo-Reset beruht (Ticket-
     Punkt 7: nach Reset sind alle Bereiche wieder vollständig UND
     gleichwertig nutzbar).
-
-    Bewusst ANDERS als ``test_seed_demo_is_idempotent`` oben: dieser Test
-    prüft NICHT den bekannten, in ``test_seed.py``
-    (``test_seed_medium_doppellauf_ist_idempotent_fuer_zweigstelle_nord``)
-    dokumentierten Random-Drift, der nur bei einem ZWEITEN Lauf OHNE
-    ``--flush`` auf denselben (nicht geleerten) Bestand auftritt — dort
-    weichen die Zufallsaufrufe zwischen den Läufen ab, weil idempotente
-    Schritte beim zweiten Mal Arbeit überspringen. Hier startet JEDER Lauf
-    von einer geleerten DB (``--flush``): ``random.seed(42)`` läuft beide
-    Male durch dieselbe Aufrufsequenz, inklusive ``seed_clients_bulk``s
-    Pseudonym-Shuffle — die ``Client``-Zahl ist deshalb hier (anders als im
-    No-Flush-Fall) ebenfalls deterministisch und wird bewusst MIT geprüft
-    (empirisch verifiziert: 99/99 Clients, 660/660 Events über beide Läufe
-    identisch).
     """
     from core.models import Case
 

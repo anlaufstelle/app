@@ -1,12 +1,8 @@
 """Tests für die Live-Formularvorschau in der Config-UI (M0 P11, Refs #1056).
 
-Die Vorschau lädt das ECHTE Event-Formular-Partial ``core:event_fields_partial``
-für den DocumentType per HTMX-GET und aktualisiert sich nach jeder Board-Mutation
-über den ``HX-Trigger: refresh-preview``-Response-Header (CSP-konform, kein
-Inline-JS). Deckt: Vorschau-Pane auf der Detailseite (aktiver Typ), Hinweis statt
-Pane bei inaktivem Typ, die additive ``board_response``-Header-Erweiterung (ohne
-sonstige Verhaltensänderung), den AuthZ-Pfad des Partials für facility_admin
-sowie die CSP-Ladereihenfolge von ``alpine/config.js`` in ``base.html``.
+Die Vorschau verwendet den gemeinsamen dynamischen Formularaufbau, zeigt die
+Felder für eine ausgewählte Rolle und bleibt auf die Anwendungsbetreuung der
+Einrichtung beschränkt. Board-Mutationen aktualisieren sie per HTMX.
 """
 
 from __future__ import annotations
@@ -16,7 +12,7 @@ from pathlib import Path
 import pytest
 from django.urls import reverse
 
-from core.models import DocumentType, DocumentTypeField, FieldGroup, FieldTemplate
+from core.models import DocumentType, DocumentTypeField, FieldGroup, FieldTemplate, User
 
 BOARD_PARTIAL = "core/config/document_types/partials/field_board.html"
 
@@ -32,15 +28,16 @@ def _template_names(response):
 
 @pytest.mark.django_db
 class TestDetailPreviewPane:
-    def test_detail_renders_preview_pane_with_hx_get_and_document_type_param(
-        self, client, admin_user, doc_type_contact
-    ):
+    def test_detail_renders_default_role_and_native_get_fallback(self, client, admin_user, doc_type_contact):
         client.force_login(admin_user)
-        response = client.get(reverse("core:config_doctype_detail", kwargs={"pk": doc_type_contact.pk}))
+        url = reverse("core:config_doctype_detail", kwargs={"pk": doc_type_contact.pk})
+        response = client.get(url)
         assert response.status_code == 200
         body = response.content.decode()
-        expected_url = f"{reverse('core:event_fields_partial')}?document_type={doc_type_contact.pk}"
-        assert f'hx-get="{expected_url}"' in body
+        assert f'hx-get="{url}"' in body
+        assert f'action="{url}#config-preview"' in body
+        assert 'name="preview_role"' in body
+        assert 'value="facility_admin" selected' in body
         assert 'data-testid="config-preview-pane"' in body
 
     def test_preview_pane_refreshes_on_board_mutation_via_trigger(self, client, admin_user, doc_type_contact):
@@ -49,8 +46,8 @@ class TestDetailPreviewPane:
         client.force_login(admin_user)
         response = client.get(reverse("core:config_doctype_detail", kwargs={"pk": doc_type_contact.pk}))
         body = response.content.decode()
-        assert "load" in body
         assert "refresh-preview from:body" in body
+        assert 'hx-sync="this:replace"' in body
 
     def test_preview_uses_configpreview_alpine_component(self, client, admin_user, doc_type_contact):
         client.force_login(admin_user)
@@ -145,12 +142,76 @@ class TestPreviewPartialAuthZ:
             sort_order=5,
         )
         client.force_login(admin_user)
-        url = f"{reverse('core:event_fields_partial')}?document_type={doc_type_contact.pk}"
-        response = client.get(url, HTTP_HX_REQUEST="true")
+        url = reverse("core:config_doctype_detail", kwargs={"pk": doc_type_contact.pk})
+        response = client.get(url, {"preview_role": User.Role.FACILITY_ADMIN}, HTTP_HX_REQUEST="true")
         assert response.status_code == 200
         body = response.content.decode()
         assert "Vorschau-Gruppe" in body
         assert "Gruppenfeld-Preview" in body
+
+    def test_roles_use_the_same_field_visibility_without_loading_values(
+        self, client, admin_user, assistant_user, doc_type_contact, facility
+    ):
+        visible = FieldTemplate.objects.create(
+            facility=facility,
+            name="Sichtbare Angabe",
+            field_type=FieldTemplate.FieldType.TEXT,
+            default_value="PREVIEW_DEFAULT_VALUE",
+        )
+        restricted = FieldTemplate.objects.create(
+            facility=facility,
+            name="Geschütztes Pflichtfeld",
+            field_type=FieldTemplate.FieldType.TEXT,
+            sensitivity=DocumentType.Sensitivity.ELEVATED,
+            is_required=True,
+        )
+        for field in (visible, restricted):
+            DocumentTypeField.objects.create(document_type=doc_type_contact, field_template=field)
+
+        client.force_login(admin_user)
+        url = reverse("core:config_doctype_detail", kwargs={"pk": doc_type_contact.pk})
+        assistant_params = {"preview_role": User.Role.ASSISTANT}
+        response = client.get(url, assistant_params, HTTP_HX_REQUEST="true")
+        body = response.content.decode()
+        assert f'name="{visible.slug}"' in body
+        assert f'name="{restricted.slug}"' not in body
+        assert "Geschütztes Pflichtfeld" in body
+        assert 'data-testid="preview-hidden-required"' in body
+        assert "PREVIEW_DEFAULT_VALUE" not in body
+
+        full_page = client.get(url, assistant_params)
+        assert f'name="{visible.slug}"' in full_page.content.decode()
+        assert f'name="{restricted.slug}"' not in full_page.content.decode()
+        lead = client.get(url, {"preview_role": User.Role.LEAD}, HTTP_HX_REQUEST="true")
+        assert f'name="{restricted.slug}"' in lead.content.decode()
+
+        client.force_login(assistant_user)
+        assert client.get(url, assistant_params, HTTP_HX_REQUEST="true").status_code == 403
+        real_form = client.get(
+            reverse("core:event_fields_partial"),
+            {"document_type": doc_type_contact.pk, "preview_role": User.Role.FACILITY_ADMIN},
+            HTTP_HX_REQUEST="true",
+        )
+        assert f'name="{restricted.slug}"' not in real_form.content.decode()
+
+    def test_assistant_preview_rejects_staff_only_entities(self, client, admin_user, facility):
+        doc_type = DocumentType.objects.create(facility=facility, name="Falltyp", entity_type="case")
+        client.force_login(admin_user)
+        url = reverse("core:config_doctype_detail", kwargs={"pk": doc_type.pk})
+        response = client.get(url, {"preview_role": User.Role.ASSISTANT}, HTTP_HX_REQUEST="true")
+        assert response.status_code == 200
+        assert 'data-testid="preview-type-unavailable"' in response.content.decode()
+
+    def test_preview_rejects_foreign_type_and_unrecognized_role(
+        self, client, admin_user, doc_type_contact, second_facility
+    ):
+        foreign = DocumentType.objects.create(facility=second_facility, name="Fremder Typ")
+        client.force_login(admin_user)
+        url = reverse("core:config_doctype_detail", kwargs={"pk": doc_type_contact.pk})
+        foreign_url = reverse("core:config_doctype_detail", kwargs={"pk": foreign.pk})
+        params = {"preview_role": User.Role.ASSISTANT}
+        assert client.get(foreign_url, params, HTTP_HX_REQUEST="true").status_code == 404
+        assert client.get(url, {"preview_role": User.Role.SUPER_ADMIN}, HTTP_HX_REQUEST="true").status_code == 400
 
 
 # ---------------------------------------------------------------------------

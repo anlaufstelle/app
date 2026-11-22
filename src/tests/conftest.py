@@ -2,6 +2,7 @@
 
 import datetime
 import os
+from pathlib import Path
 from unittest import mock
 
 import pytest
@@ -1147,6 +1148,16 @@ def foreign_rectification_request(second_facility, foreign_client, foreign_staff
     )
 
 
+_REPORTING_TESTS_DIR = Path(__file__).parent / "reporting"
+
+
+@pytest.fixture(autouse=True)
+def _isolated_registry(request):
+    # Nested autouse fixtures can be lost when pytest collects another directory between reporting files.
+    if request.node.path.parent == _REPORTING_TESTS_DIR:
+        isolate_reporting_registry(request.getfixturevalue("monkeypatch"))
+
+
 def isolate_reporting_registry(monkeypatch, *, empty: bool = False) -> None:
     """Kernlogik der Reporting-Registry-Isolation je Test (Refs #1829).
 
@@ -1159,12 +1170,8 @@ def isolate_reporting_registry(monkeypatch, *, empty: bool = False) -> None:
     bleiben. ``empty=True`` (nur ``test_reporting_registry.py::TestDiscovery``
     -Muster) isoliert stattdessen mit einem leeren Dict.
 
-    Bewusst eine **Funktion**, keine Conftest-Fixture: die 14 Aufrufer
-    binden sie ``autouse=True`` — als Conftest-Autouse-Fixture liefe sie fuer
-    die GESAMTE Testsuite statt nur fuer Reporting-Tests (Performance- und
-    Isolations-Ueberraschung fuer reporting-fremde Tests). Jede Datei behaelt
-    deshalb ihre eigene, jetzt einzeilige ``autouse``-Fixture, die diese
-    Funktion aufruft.
+    Die pfadgebundene Autouse-Fixture nutzt die Funktion nur unter
+    ``tests/reporting/``. Tests anderer Module können sie gezielt aufrufen.
     """
     from core.reporting import registry
 

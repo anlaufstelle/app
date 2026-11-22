@@ -1,5 +1,8 @@
 """Tests fuer ``core.reporting.registry`` — Decorator, Lookup, Lazy-Discovery (M5 P1, Refs #1061)."""
 
+import subprocess
+import sys
+from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
@@ -47,6 +50,38 @@ def _isolated_registry(monkeypatch):
 
 
 _NO_FACILITY_CHECK = object()
+
+
+@pytest.mark.architecture
+def test_registry_isolation_across_non_reporting_test_module():
+    # Select files, not node IDs, to exercise pytest's directory collection.
+    result = subprocess.run(
+        [
+            sys.executable,
+            "-m",
+            "pytest",
+            "-q",
+            "-x",
+            "-p",
+            "no:cacheprovider",
+            "-p",
+            "no:playwright",
+            "src/tests/reporting/test_reporting_base.py",
+            "src/tests/test_mutation_followup_export.py",
+            "src/tests/reporting/test_reporting_bindung.py",
+            "-k",
+            "test_konstruktion or test_dict_without_marker_returns_value_unchanged "
+            "or test_gleicher_schluessel_mit_gleichem_label_ist_erlaubt "
+            "or test_verhaltens_bindung_steht_nicht_im_report_key_vokabular",
+        ],
+        cwd=Path(__file__).resolve().parents[3],
+        capture_output=True,
+        text=True,
+        check=False,
+        timeout=30,
+    )
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "4 passed" in result.stdout
 
 
 def _make_backend_cls(

@@ -469,19 +469,7 @@ class TestSharedMediumSeed:
 @pytest.mark.slow
 @pytest.mark.django_db
 def test_seed_medium_doppellauf_ist_idempotent_fuer_zweigstelle_nord():
-    """R-L5c-5: ein zweiter Lauf ohne ``--flush`` aendert weder Dokumentations-
-    typen/Feldvorlagen noch die Ereignis-/Komfort-Objekt-Zahl der Zweigstelle
-    Nord.
-
-    Bewusst NICHT geprueft: die ``Client``-Zahl. ``seed_clients_bulk``
-    (``core/seed/clients.py``, außerhalb der L5c-Aenderungen — Diff gegen
-    ``main`` leer) waehlt ihre Pseudonyme ueber einen bei jedem Lauf neu
-    gemischten Pool und dedupliziert nur ueber bereits VORHANDENE Namen; weil
-    andere Seed-Schritte zwischen zwei Laeufen unterschiedlich viele
-    ``random.*()``-Aufrufe konsumieren (idempotente Schritte ueberspringen
-    beim zweiten Lauf Arbeit), driftet der Zufallszustand vor dem Mischen
-    auseinander und der zweite Lauf legt zusaetzliche Personen an. Das ist
-    **vorbestehendes** Verhalten, nicht Teil von #2148."""
+    """Ein zweiter Medium-Lauf ohne ``--flush`` lässt den Bestand unverändert."""
     from core.models import Event, QuickTemplate
 
     call_command("seed", scale="medium")
@@ -489,6 +477,7 @@ def test_seed_medium_doppellauf_ist_idempotent_fuer_zweigstelle_nord():
 
     def _counts():
         return (
+            Client.objects.filter(facility=nord).count(),
             DocumentType.objects.filter(facility=nord).count(),
             FieldTemplate.objects.filter(facility=nord).count(),
             Event.objects.filter(facility=nord).count(),

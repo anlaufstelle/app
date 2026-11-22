@@ -4,7 +4,7 @@ from io import StringIO
 from unittest.mock import patch
 
 import pytest
-from django.core.management import call_command
+from django.core.management import CommandError, call_command
 from django.test import override_settings
 
 from core.models import AuditLog, User
@@ -46,6 +46,33 @@ def test_scan_detects_each_known_facility_less_account_and_deduplicates(super_ad
     assert set(alarms.values_list("user_id", flat=True)) == {super_admin_user.pk, other.pk}
     assert alarms.count() == 2
     assert "super_admin_bruteforce" in output.getvalue()
+
+
+@pytest.mark.parametrize("first_attempt_succeeds", [True, False])
+@override_settings(RATELIMIT_ENABLE=False, BREACH_NOTIFICATION_WEBHOOK_URL="https://webhook.example.org/")
+def test_full_scan_delivers_existing_login_alarm(client, super_admin_user, first_attempt_succeeds):
+    service = "core.services.compliance.breach_detection"
+    with patch(f"{service}._post_webhook", side_effect=[first_attempt_succeeds, True]) as send:
+        for _ in range(10):
+            client.post("/login/", {"username": super_admin_user.username, "password": "wrong"})
+
+        alarms = AuditLog.objects.filter(action=AuditLog.Action.SECURITY_VIOLATION, user=super_admin_user)
+        alarm = alarms.get()
+        send.assert_not_called()
+
+        with (
+            patch("core.management.commands.detect_breaches._has_rls_bypass_context", return_value=True),
+            patch(f"{service}.detect_super_admin_login_bursts", return_value=[]),
+        ):
+            if not first_attempt_succeeds:
+                with pytest.raises(CommandError, match="Breach webhook delivery failed"):
+                    call_command("detect_breaches", stdout=StringIO())
+            call_command("detect_breaches", stdout=StringIO())
+            call_command("detect_breaches", stdout=StringIO())
+
+        assert alarms.get().pk == alarm.pk
+        assert send.call_count == (1 if first_attempt_succeeds else 2)
+        assert all(call.args[0]["audit_id"] == str(alarm.pk) for call in send.call_args_list)
 
 
 @override_settings(RATELIMIT_ENABLE=False)

@@ -6,7 +6,7 @@ from django.db import transaction
 from django.db.models import QuerySet
 from django.utils import timezone
 
-from core.models import AuditLog, DocumentTypeField, FieldTemplate, FreeTextReview, User
+from core.models import AuditLog, DocumentTypeField, Event, FieldTemplate, FreeTextReview, User
 from core.services.file_vault import is_encrypted_value, safe_decrypt
 from core.services.free_text_review import get_entry, mark_review
 from tests._factories import make_document_type, make_event
@@ -65,6 +65,16 @@ def test_marked_event_soft_delete_removes_metadata(facility, staff_user, lead_us
     mark_review(facility, lead_user, "Event", sample_event.pk, "notiz", timezone.localdate(), entry.fingerprint)
     soft_delete_event(sample_event, staff_user)
     assert not FreeTextReview.objects.for_facility(facility).filter(target_type="Event").exists()
+
+
+def test_type_rewrite_removes_stale_review_of_trashed_event(facility, marked_event):
+    Event.objects.for_facility(facility).filter(pk=marked_event.pk).update(is_deleted=True)
+    assert FreeTextReview.objects.for_facility(facility).filter(target_id=marked_event.pk).exists()
+
+    marked_event.document_type.sensitivity = "elevated"
+    marked_event.document_type.save(update_fields=["sensitivity"])
+
+    assert not FreeTextReview.objects.for_facility(facility).filter(target_id=marked_event.pk).exists()
 
 
 @pytest.fixture

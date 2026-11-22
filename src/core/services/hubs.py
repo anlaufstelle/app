@@ -47,12 +47,11 @@ from core.models import (
     DocumentType,
     FieldTemplate,
     ImportJob,
-    RectificationRequest,
     RetentionProposal,
 )
-from core.models.workitem import DeletionRequest
 from core.services.dashboard import facility_admin_dashboard_context
 from core.services.file_vault.quota import facility_storage_usage
+from core.services.review_counts import PendingReviewCounts
 
 
 @dataclass(frozen=True)
@@ -86,7 +85,7 @@ def _date_line(moment: datetime | None, present: str, absent: str) -> str:
 # ---------------------------------------------------------------------------
 
 
-def datenschutz_overview(facility: Any, user: Any) -> list[HubMetric]:
+def datenschutz_overview(facility: Any, user: Any, *, pending: PendingReviewCounts | None = None) -> list[HubMetric]:
     """Statuszeilen der Datenschutz-Übersicht (max. 5 Zeilen, max. 5 Queries).
 
     Drei Zeilen für Leitung und Anwendungsbetreuung, zwei weitere nur für die
@@ -96,9 +95,8 @@ def datenschutz_overview(facility: Any, user: Any) -> list[HubMetric]:
     metrics: list[HubMetric] = []
 
     if user.is_lead_or_admin:
-        pending_deletions = (
-            DeletionRequest.objects.for_facility(facility).filter(status=DeletionRequest.Status.PENDING).count()
-        )
+        pending = pending if pending is not None else PendingReviewCounts(facility)
+        pending_deletions = pending.deletions
         metrics.append(
             HubMetric(
                 key="deletion-requests",
@@ -113,15 +111,7 @@ def datenschutz_overview(facility: Any, user: Any) -> list[HubMetric]:
 
         # Filter wörtlich wie ``RectificationListView``: Anträge widerrufener
         # oder inaktiver Personen sind kein prüfbarer Vorgang mehr.
-        pending_rectifications = (
-            RectificationRequest.objects.for_facility(facility)
-            .filter(
-                status=RectificationRequest.Status.PENDING,
-                target_client__is_deleted=False,
-                target_client__is_active=True,
-            )
-            .count()
-        )
+        pending_rectifications = pending.rectifications
         metrics.append(
             HubMetric(
                 key="rectification-requests",

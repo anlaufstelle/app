@@ -17833,3 +17833,73 @@ msgstr "Jugendarbeit"
 #: src/core/packages/catalog.py
 msgid "mobile und offene Jugendarbeit"
 msgstr "mobile und offene Jugendarbeit"
+
+#: src/core/views/clients.py:536
+msgid "Für Ihre Rolle ist kein Dokumentationstyp für Personen verfügbar."
+msgstr "Für Ihre Rolle ist kein Dokumentationstyp für Personen verfügbar."
+
+#: src/core/views/clients.py:541
+msgid "Dieser Personentyp erfordert zusätzliche Pflichtangaben."
+msgstr "Dieser Personentyp erfordert zusätzliche Pflichtangaben."
+
+#: src/templates/core/clients/partials/_inline_create_modal.html:25
+msgid "Vollständige Personenerfassung in neuem Tab öffnen"
+msgstr "Vollständige Personenerfassung in neuem Tab öffnen"
+
+#: src/core/services/client/dsgvo_package.py:29
+msgid "Verzeichnis von Verarbeitungstätigkeiten"
+msgstr "Verzeichnis von Verarbeitungstätigkeiten"
+
+#: src/core/services/client/dsgvo_package.py:34
+msgid "Datenschutz-Folgenabschätzung"
+msgstr "Datenschutz-Folgenabschätzung"
+
+#: src/core/services/client/dsgvo_package.py:39
+msgid "Löschkonzept"
+msgstr "Löschkonzept"
+
+#: src/core/services/client/dsgvo_package.py:44
+msgid "Auftragsverarbeitungsvertrag"
+msgstr "Auftragsverarbeitungsvertrag"
+
+#: src/core/services/client/dsgvo_package.py:49
+msgid "Technische und Organisatorische Maßnahmen"
+msgstr "Technische und Organisatorische Maßnahmen"
+
+#: src/core/services/client/dsgvo_package.py:54
+msgid "Informationspflichten"
+msgstr "Informationspflichten"
+
+#: src/core/services/client/dsgvo_package.py:59
+msgid "Informationspflichten für Beschäftigte"
+msgstr "Informationspflichten für Beschäftigte"
+
+#: src/templates/core/dsgvo/package.html:21
+msgid "Die Vorlagen liegen auf Deutsch vor."
+msgstr "Die Vorlagen liegen auf Deutsch vor."
+
+msgid "Die Fallanlage ist gerade blockiert. Bitte versuchen Sie es erneut."
+msgstr "Die Fallanlage ist gerade blockiert. Bitte versuchen Sie es erneut."
+
+msgid "Die Schutzänderung dauert für diesen Datenbestand zu lange. Bitte wenden Sie sich an die Betriebsbetreuung."
+msgstr "Die Schutzänderung dauert für diesen Datenbestand zu lange. Bitte wenden Sie sich an die Betriebsbetreuung."
+
+#: src/core/views/config/document_types.py:240
+msgid "Ungültige Vorschau-Rolle."
+msgstr "Ungültige Vorschau-Rolle."
+
+#: src/templates/core/config/document_types/detail.html:206
+msgid "Vorschau anzeigen"
+msgstr "Vorschau anzeigen"
+
+#: src/templates/core/config/document_types/partials/role_preview.html:5
+msgid "Dieser Dokumentationstyp ist für die gewählte Rolle nicht verfügbar."
+msgstr "Dieser Dokumentationstyp ist für die gewählte Rolle nicht verfügbar."
+
+#: src/templates/core/config/document_types/partials/role_preview.html:10
+msgid "Für die gewählte Rolle sind keine Felder sichtbar."
+msgstr "Für die gewählte Rolle sind keine Felder sichtbar."
+
+#: src/templates/core/config/document_types/partials/role_preview.html:14
+msgid "Für diese Rolle ausgeblendete Felder"
+msgstr "Für diese Rolle ausgeblendete Felder"

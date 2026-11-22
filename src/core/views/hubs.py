@@ -18,6 +18,7 @@ from django.views.generic import TemplateView
 
 from core import nav
 from core.services.hubs import datenschutz_overview, verwaltung_overview
+from core.services.review_counts import PendingReviewCounts
 from core.views.mixins import FacilityAdminRequiredMixin
 
 
@@ -52,7 +53,9 @@ class DatenschutzUebersichtView(LoginRequiredMixin, UserPassesTestMixin, Templat
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
-        context["metrics"] = datenschutz_overview(_facility(self.request), self.request.user)
+        facility = _facility(self.request)
+        pending = PendingReviewCounts.for_request(self.request, facility)
+        context["metrics"] = datenschutz_overview(facility, self.request.user, pending=pending)
         return context
 
 

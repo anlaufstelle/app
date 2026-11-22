@@ -17,7 +17,6 @@ from django.utils.translation import gettext as _
 
 from core.models import (
     AuditLog,
-    DeletionRequest,
     EncryptedTOTPDevice,
     Facility,
     RetentionProposal,
@@ -28,6 +27,7 @@ from core.models import (
 )
 from core.services.audit.filters import SYSTEM_CRITICAL_ACTIONS
 from core.services.file_vault.quota import facility_storage_usage, storage_warning
+from core.services.review_counts import PendingReviewCounts
 from core.services.workitem_visibility import workitems_for_read
 
 
@@ -45,7 +45,7 @@ def zeitstrom_workitem_counts(user, facility, *, today=None) -> dict[str, int]:
     )
 
 
-def lead_dashboard_context(user, facility) -> dict:
+def lead_dashboard_context(user, facility, *, pending: PendingReviewCounts | None = None) -> dict:
     """Daten fuer die Leitungs-Arbeitszentrale.
 
     Karten: ausstehende Loeschantraege, Retention-Vorschlaege, juengste
@@ -55,9 +55,7 @@ def lead_dashboard_context(user, facility) -> dict:
     hier mitgelieferte ``active_legal_holds``-Kachel war fuer die Leitung
     hinter dem #1735-Guard immer unsichtbar und ist entfernt (Refs #1759).
     """
-    pending_deletion_requests = (
-        DeletionRequest.objects.for_facility(facility).filter(status=DeletionRequest.Status.PENDING).count()
-    )
+    pending = pending if pending is not None else PendingReviewCounts(facility)
 
     pending_retention_proposals = (
         RetentionProposal.objects.for_facility(facility).filter(status=RetentionProposal.Status.PENDING).count()
@@ -81,7 +79,7 @@ def lead_dashboard_context(user, facility) -> dict:
     storage_usage = facility_storage_usage(facility)
 
     return {
-        "pending_deletion_requests": pending_deletion_requests,
+        "pending_deletion_requests": pending.deletions,
         "pending_retention_proposals": pending_retention_proposals,
         "last_snapshot": last_snapshot,
         "storage_usage": storage_usage,

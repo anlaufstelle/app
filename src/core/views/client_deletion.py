@@ -27,6 +27,7 @@ from core.services.client import (
     get_pending_deletion_request,
     restore_client,
 )
+from core.services.client.history_status import pending_history_counts
 from core.services.deletion import eligible_deletion_confirmers
 from core.services.list_columns import creator_column_context
 from core.services.scoping import get_scoped_object
@@ -236,11 +237,10 @@ class ClientTrashView(FacilityAdminRequiredMixin, StandardTableMixin, View):
         )
         if columns["show_creator"]:
             clients = clients.select_related("created_by")
-        from core.services.client.history_status import pending_history_count
-
         page = self.paginate(self.table_queryset(clients), request)
+        counts = pending_history_counts(facility.pk, page)
         for person in page:
-            person.history_deferred = pending_history_count(person)
+            person.history_deferred = counts[person.pk]
         return render(
             request,
             "core/clients/trash.html",

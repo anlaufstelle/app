@@ -19,7 +19,7 @@ def clears_search_index(record, update_fields):
     )
 
 
-def compute_search_text(data_json, document_type):
+def compute_search_text(data_json, document_type, *, field_meta=None):
     """Build the plaintext dynamic index using effective sensitivity (ADR-016/043).
 
     Only unencrypted fields whose effective sensitivity is Normal are indexed:
@@ -41,13 +41,14 @@ def compute_search_text(data_json, document_type):
     # Refs #2525: read type and field protection in one current DB snapshot.
     # A loaded event/type relation may predate a configuration transaction.
     # Missing scoped types yield no assignments and therefore an empty index.
-    field_meta = {
-        dtf.field_template.slug: (dtf.document_type.sensitivity, dtf.field_template)
-        for dtf in document_type.fields.filter(
-            document_type__facility_id=document_type.facility_id,
-            field_template__facility_id=document_type.facility_id,
-        ).select_related("document_type", "field_template")
-    }
+    if field_meta is None:
+        field_meta = {
+            dtf.field_template.slug: (dtf.document_type.sensitivity, dtf.field_template)
+            for dtf in document_type.fields.filter(
+                document_type__facility_id=document_type.facility_id,
+                field_template__facility_id=document_type.facility_id,
+            ).select_related("document_type", "field_template")
+        }
 
     parts: list[str] = []
     for slug, value in data_json.items():
@@ -67,7 +68,7 @@ def compute_search_text(data_json, document_type):
     return " ".join(parts)
 
 
-def compute_record_search_text(record):
+def compute_record_search_text(record, *, field_meta=None):
     """Deletion state and facility ownership bound every index entry point."""
     if (
         record.is_deleted
@@ -77,7 +78,7 @@ def compute_record_search_text(record):
         or record.document_type.facility_id != record.facility_id
     ):
         return ""
-    return compute_search_text(record.data_json, record.document_type)
+    return compute_search_text(record.data_json, record.document_type, field_meta=field_meta)
 
 
 @transaction.atomic

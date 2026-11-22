@@ -30,6 +30,7 @@ from core.services import config as config_service
 from core.services.compliance.sensitivity import field_protection
 from core.services.config import ConfigDeleteBlocked
 from core.services.config.copy_name import unique_copy_name
+from core.services.dynamic_protection import interactive_configuration_rewrite
 from core.services.list_columns import list_column_context
 from core.services.list_ordering import apply_list_ordering, preserve_ordering
 from core.services.option_usage import option_slugs_in_use
@@ -222,7 +223,8 @@ class ConfigFieldTemplateUpdateView(FacilityAdminRequiredMixin, View):
         )
         if form.is_valid():
             try:
-                config_service.save_field_template(request, form, creating=False, facility=request.current_facility)
+                with interactive_configuration_rewrite():
+                    config_service.save_field_template(request, form, creating=False, facility=request.current_facility)
             except ValidationError as error:
                 if hasattr(error, "error_dict"):
                     for field_name, errors in error.error_dict.items():

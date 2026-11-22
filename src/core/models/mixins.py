@@ -195,7 +195,7 @@ class DynamicDataEncryptionMixin(models.Model):
         if expected and self.document_type_id and self.document_type.entity_type != expected:
             raise ValidationError({"document_type": _("Der Dokumentationstyp passt nicht zur Entität.")})
 
-    def _encrypt_sensitive_fields(self):
+    def _encrypt_sensitive_fields(self, *, assignments=None):
         """Encrypt fields that are marked as encrypted in the field template."""
         from core.services.compliance.sensitivity import validate_explicit_high_field
         from core.services.file_vault import encrypt_field, is_encrypted_value
@@ -206,13 +206,14 @@ class DynamicDataEncryptionMixin(models.Model):
 
         # Refs #2525: template encryption can change without changing the type ID.
         # Read current protection on every save, including reused model instances.
-        assignments = self.document_type.fields.filter(document_type__facility_id=self.facility_id).values_list(
-            "field_template__slug",
-            "field_template__is_encrypted",
-            "field_template__sensitivity",
-            "field_template__name",
-            "document_type__sensitivity",
-        )
+        if assignments is None:
+            assignments = self.document_type.fields.filter(document_type__facility_id=self.facility_id).values_list(
+                "field_template__slug",
+                "field_template__is_encrypted",
+                "field_template__sensitivity",
+                "field_template__name",
+                "document_type__sensitivity",
+            )
         for key, encrypted, field_level, field_name, type_level in assignments:
             value = self.data_json.get(key)
             if value is not None and value != "":

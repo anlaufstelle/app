@@ -28,9 +28,15 @@ def seed_clients_small(facility: Facility, users: list[User]) -> None:
 def seed_clients_bulk(facility: Facility, users: list[User], cfg: dict) -> list[Client]:
     """Create clients via ``bulk_create``. Returns all clients for the facility."""
     count = cfg["clients_per_facility"]
-    existing = set(Client.objects.filter(facility=facility).values_list("pseudonym", flat=True))
+    clients = Client.objects.filter(facility=facility)
+    existing = set(clients.values_list("pseudonym", flat=True))
     admin = users[0]
     document_type, field = standard_field(facility, "client")
+    # The shared RNG can choose a different name subset on a rerun.
+    missing = count - len(existing)
+    if missing <= 0:
+        return list(clients)
+
     stages = list(Client.ContactStage.values)
     ages = list(Client.AgeCluster.values)
 
@@ -57,8 +63,9 @@ def seed_clients_bulk(facility: Facility, users: list[User], cfg: dict) -> list[
                 data_json={field.slug: f"Demo note for {pseudonym}."},
             )
         )
+        if len(to_create) == missing:
+            break
 
-    if to_create:
-        Client.objects.bulk_create(to_create, batch_size=1000)
+    Client.objects.bulk_create(to_create, batch_size=1000)
 
-    return list(Client.objects.filter(facility=facility))
+    return list(clients)

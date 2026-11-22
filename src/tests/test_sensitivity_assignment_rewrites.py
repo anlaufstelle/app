@@ -6,7 +6,7 @@ from django.core.management import call_command
 from core.models import DocumentTypeField, Event, EventHistory, FieldTemplate
 from core.services.config import add_field_to_doctype, remove_field_from_doctype, save_field_template
 from core.services.file_vault import is_encrypted_value, safe_decrypt
-from tests.test_sensitivity_transitions import field_form, make_record, request_for
+from tests.test_sensitivity_transitions import fail_event_rewrite, field_form, make_record, request_for
 
 pytestmark = pytest.mark.django_db
 
@@ -48,7 +48,7 @@ def test_encrypted_assignment_rewrites_deleted_records_but_not_another_facility(
     assert (foreign_event.data_json, foreign_event.search_text) == before
 
 
-def test_failed_assignment_rewrite_rolls_back_assignment_values_and_audit(facility, lead_user, rf, monkeypatch):
+def test_failed_assignment_rewrite_rolls_back_assignment_values_and_audit(facility, lead_user, rf):
     from core.models import AuditLog
 
     record, field = make_record(facility, lead_user, "event")
@@ -57,11 +57,10 @@ def test_failed_assignment_rewrite_rolls_back_assignment_values_and_audit(facili
     save_field_template(request, field_form(field, facility), creating=False, facility=facility)
     audit_count = AuditLog.objects.for_facility(facility).count()
 
-    def fail_save(*args, **kwargs):
+    def fail_rewrite():
         raise RuntimeError("Injected assignment rewrite failure")
 
-    monkeypatch.setattr(Event, "save", fail_save)
-    with pytest.raises(RuntimeError, match="Injected assignment rewrite failure"):
+    with fail_event_rewrite(fail_rewrite), pytest.raises(RuntimeError, match="Injected assignment rewrite failure"):
         add_field_to_doctype(request, record.document_type, field)
     assert not record.document_type.fields.filter(field_template=field).exists()
     record.refresh_from_db()

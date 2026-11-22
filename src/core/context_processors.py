@@ -11,6 +11,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from core.models import WorkItem
+from core.services.review_counts import PendingReviewCounts
 from core.services.workitem_visibility import workitems_for_read
 
 
@@ -171,26 +172,15 @@ def review_counts(request):
     if not facility:
         return {}
 
-    from core.models import RectificationRequest
-    from core.models.workitem import DeletionRequest
-
     user = request.user
     counts = {}
+    pending = PendingReviewCounts.for_request(request, facility)
     if user.can_access_deletion_requests:
-        deletion_qs = DeletionRequest.objects.for_facility(facility).filter(status=DeletionRequest.Status.PENDING)
-        if not user.sees_all_deletion_requests:
-            deletion_qs = deletion_qs.filter(requested_by=user)
-        counts["open_deletion_requests_count"] = deletion_qs.count()
-    if user.is_lead_or_admin:
-        counts["open_rectification_requests_count"] = (
-            RectificationRequest.objects.for_facility(facility)
-            .filter(
-                status=RectificationRequest.Status.PENDING,
-                target_client__is_deleted=False,
-                target_client__is_active=True,
-            )
-            .count()
+        counts["open_deletion_requests_count"] = (
+            pending.deletions if user.sees_all_deletion_requests else pending.own_deletions(user)
         )
+    if user.is_lead_or_admin:
+        counts["open_rectification_requests_count"] = pending.rectifications
     if counts:
         counts["datenschutz_review_count"] = sum(counts.values())
     return counts

@@ -11,7 +11,9 @@ gehaertete Aufgaben-Badge das Partial tatsaechlich speisen.
 import uuid
 
 import pytest
+from django.db import connection
 from django.template.loader import render_to_string
+from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 
 from core.models import Client, RectificationRequest
@@ -212,3 +214,20 @@ class TestBadgeMatchesListContext:
 
         assert len(response.context["pending_requests"]) == 1
         assert response.context["open_rectification_requests_count"] == 1
+
+
+@pytest.mark.parametrize("view_name", ["core:datenschutz_uebersicht", "core:dashboard"])
+def test_overviews_share_review_counts(view_name, client, facility, lead_user, staff_user, client_identified):
+    _pending_deletion(facility, staff_user)
+    _pending_rectification(facility, client_identified, staff_user)
+    client.force_login(lead_user)
+
+    with CaptureQueriesContext(connection) as captured:
+        response = client.get(reverse(view_name))
+
+    assert response.status_code == 200
+    assert response.context["open_deletion_requests_count"] == 1
+    assert response.context["open_rectification_requests_count"] == 1
+    for table in (DeletionRequest._meta.db_table, RectificationRequest._meta.db_table):
+        counts = [query["sql"] for query in captured if "COUNT(" in query["sql"] and f'FROM "{table}"' in query["sql"]]
+        assert len(counts) == 1, counts

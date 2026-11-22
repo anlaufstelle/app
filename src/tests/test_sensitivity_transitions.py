@@ -5,11 +5,15 @@ from uuid import uuid4
 
 import pytest
 from django.core.management import call_command
+from django.db import connection, transaction
 from django.db.models import QuerySet
+from django.test.utils import CaptureQueriesContext
+from django.urls import reverse
 from django.utils import timezone
 
 from core.forms.config import DocumentTypeForm, FieldTemplateForm
 from core.models import Case, Client, DocumentType, DocumentTypeField, Event, EventHistory, FieldTemplate
+from core.services import dynamic_protection
 from core.services.config import save_document_type, save_field_template
 from core.services.file_vault import encrypt_dynamic_data, is_encrypted_value, safe_decrypt
 
@@ -50,11 +54,89 @@ def field_form(field, facility, *, level="high", encrypted=False):
     return form
 
 
+def fail_event_rewrite(failure, *, on_write=1):
+    writes = 0
+
+    def fail_on_write(execute, sql, params, many, context):
+        nonlocal writes
+        if sql.startswith('UPDATE "core_event" SET '):
+            writes += 1
+            if writes == on_write:
+                failure()
+        return execute(sql, params, many, context)
+
+    return connection.execute_wrapper(fail_on_write)
+
+
+@pytest.mark.parametrize("already_encrypted", [True, False])
+def test_person_protection_rewrites_only_changed_rows(facility, lead_user, already_encrypted):
+    person, field = make_record(facility, lead_user, "client")
+    document_type = person.document_type
+    Client.objects.bulk_create(
+        Client(facility=facility, document_type=document_type, pseudonym=f"P-{i}", data_json={field.slug: "secret"})
+        for i in range(12)
+    )
+    records = Client.objects.for_facility(facility).filter(document_type=document_type)
+    if already_encrypted:
+        field.is_encrypted = True
+        field.save()
+
+    with CaptureQueriesContext(connection) as queries:
+        if already_encrypted:
+            document_type.sensitivity = "elevated"
+            document_type.save(update_fields=["sensitivity"])
+        else:
+            field.is_encrypted = True
+            field.save(update_fields=["is_encrypted"])
+
+    statements = [entry["sql"] for entry in queries]
+    assert len([sql for sql in statements if sql.startswith('UPDATE "core_client"')]) == (
+        0 if already_encrypted else 13
+    )
+    assert sum('FROM "core_documenttypefield"' in sql for sql in statements) <= 3
+    assert sum(sql.startswith("SAVEPOINT") for sql in statements) <= 3
+    assert not records.exclude(search_text="").exists()
+    assert all(is_encrypted_value(data[field.slug]) for data in records.values_list("data_json", flat=True))
+
+
+def test_configuration_timeout_renders_error_and_preserves_protection(client, facility, admin_user, monkeypatch):
+    record, field = make_record(facility, admin_user, "client")
+    document_type = record.document_type
+    client.force_login(admin_user)
+    monkeypatch.setattr(dynamic_protection, "_INTERACTIVE_REWRITE_TIMEOUT_MS", 0, raising=False)
+
+    response = client.post(
+        reverse("core:config_doctype_update", args=[document_type.pk]),
+        {"name": document_type.name, "sensitivity": "elevated", "is_active": "on"},
+    )
+
+    assert response.status_code == 200
+    assert response.context["form"].non_field_errors()
+    assert response.context["form"]["sensitivity"].value() == "elevated"
+    document_type.refresh_from_db()
+    record.refresh_from_db()
+    assert document_type.sensitivity == "normal"
+    assert record.data_json == {field.slug: "SecretToken"}
+    assert record.search_text == "SecretToken"
+
+
+@pytest.mark.postgres
+def test_protection_rewrite_keeps_shorter_database_statement_timeout():
+    with transaction.atomic(), connection.cursor() as cursor:
+        cursor.execute("SET LOCAL statement_timeout = '100ms'")
+        with pytest.raises(dynamic_protection.ConfigurationRewriteTimeoutError):
+            with dynamic_protection.interactive_configuration_rewrite():
+                cursor.execute("SELECT pg_sleep(0.5)")
+        cursor.execute("SHOW statement_timeout")
+        assert cursor.fetchone()[0] == "100ms"
+
+
 @pytest.mark.parametrize("change", ["high", "encrypted", "elevated"])
 def test_field_change_rewrites_all_assigned_entities_in_its_facility(facility, lead_user, foreign_event, rf, change):
     event, field = make_record(facility, lead_user, "event")
     person, _ = make_record(facility, lead_user, "client", field=field)
     case, _ = make_record(facility, lead_user, "case", field=field)
+    activity_at = case.last_activity_at
     other_event, _ = make_record(facility, lead_user, "event", field=field)
     Event.objects.filter(pk=other_event.pk).update(is_deleted=True)
     foreign_source = foreign_event.data_json.copy()
@@ -73,6 +155,7 @@ def test_field_change_rewrites_all_assigned_entities_in_its_facility(facility, l
     foreign_event.refresh_from_db()
     assert foreign_event.data_json == foreign_source
     assert foreign_event.search_text == foreign_index
+    assert case.last_activity_at == activity_at
 
 
 @pytest.mark.parametrize("entity", ["event", "client", "case"])
@@ -96,7 +179,7 @@ def test_type_change_rewrites_values_and_index(facility, lead_user, rf, entity, 
 
 
 @pytest.mark.parametrize("change", ["field", "type"])
-def test_configuration_change_rolls_back_after_a_mid_run_failure(facility, lead_user, rf, monkeypatch, change):
+def test_configuration_change_rolls_back_after_a_mid_run_failure(facility, lead_user, rf, change):
     first, field = make_record(facility, lead_user, "event")
     second = Event.objects.create(
         facility=facility,
@@ -105,18 +188,12 @@ def test_configuration_change_rolls_back_after_a_mid_run_failure(facility, lead_
         occurred_at=timezone.now(),
         data_json={field.slug: "SecondToken"},
     )
-    original_save = Event.save
-    writes = []
 
-    def fail_on_second_save(self, *args, **kwargs):
-        writes.append(self.pk)
-        if len(writes) == 2:
-            raise RuntimeError("Injected rewrite failure")
-        return original_save(self, *args, **kwargs)
+    def fail_rewrite():
+        raise RuntimeError("Injected rewrite failure")
 
-    monkeypatch.setattr(Event, "save", fail_on_second_save)
     request = request_for(rf, facility, lead_user)
-    with pytest.raises(RuntimeError, match="Injected rewrite failure"):
+    with fail_event_rewrite(fail_rewrite, on_write=2), pytest.raises(RuntimeError, match="Injected rewrite failure"):
         if change == "field":
             save_field_template(request, field_form(field, facility), creating=False, facility=facility)
         else:

@@ -1,0 +1,24 @@
+{% load i18n %}
+{% if not doc_type.is_active %}
+    <p class="text-[13px] text-ink-muted">{% trans "Vorschau nur für aktive Typen." %}</p>
+{% elif not data_form %}
+    <p class="text-[13px] text-ink-muted" data-testid="preview-type-unavailable">{% trans "Dieser Dokumentationstyp ist für die gewählte Rolle nicht verfügbar." %}</p>
+{% else %}
+    {% if data_form.fields %}
+        {% include "core/partials/dynamic_fields.html" with data_form=data_form only %}
+    {% else %}
+        <p class="text-[13px] text-ink-muted">{% trans "Für die gewählte Rolle sind keine Felder sichtbar." %}</p>
+    {% endif %}
+    {% if hidden_fields %}
+        <div class="mt-4 text-[13px] text-ink-muted">
+            <p class="font-medium">{% trans "Für diese Rolle ausgeblendete Felder" %}</p>
+            <ul class="list-disc pl-5 mt-1">
+                {% for field in hidden_fields %}
+                    <li>{{ field.label }}{% if field.required or field.is_conditionally_required %}
+                        <strong data-testid="preview-hidden-required">({% trans "Pflichtfeld" %})</strong>
+                    {% endif %}</li>
+                {% endfor %}
+            </ul>
+        </div>
+    {% endif %}
+{% endif %}

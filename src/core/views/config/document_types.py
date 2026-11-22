@@ -15,13 +15,16 @@ from django.contrib import messages
 from django.core.exceptions import ValidationError
 from django.db.models import Count, IntegerField, OuterRef, ProtectedError, Subquery, Value
 from django.db.models.functions import Coalesce
+from django.http import HttpResponseBadRequest
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils.decorators import method_decorator
 from django.utils.translation import gettext_lazy as _
 from django.views import View
+from django.views.decorators.vary import vary_on_headers
 
 from core.constants import RATELIMIT_MUTATION
 from core.forms.config import DocumentTypeFieldAddForm, DocumentTypeForm
+from core.forms.dynamic import DynamicDataForm
 from core.models import (
     Case,
     Client,
@@ -32,11 +35,15 @@ from core.models import (
     FieldCondition,
     FieldGroup,
     QuickTemplate,
+    User,
     WorkItem,
 )
 from core.reporting.registry import describe_type_bindings, diagnose_type_bindings
 from core.services import config as config_service
+from core.services.compliance import user_can_see_document_type
 from core.services.config import ConfigDeleteBlocked
+from core.services.dynamic_data import remove_restricted_fields
+from core.services.dynamic_protection import ConfigurationRewriteTimeoutError, interactive_configuration_rewrite
 from core.services.events import evaluate_tally_eligibility
 from core.services.knowledge_schema import FIELD_TYPES
 from core.utils.ratelimit import ratelimit
@@ -52,6 +59,8 @@ logger = logging.getLogger(__name__)
 
 FORM_TEMPLATE = "core/config/document_types/form.html"
 BOARD_TEMPLATE = "core/config/document_types/partials/field_board.html"
+PREVIEW_TEMPLATE = "core/config/document_types/partials/role_preview.html"
+PREVIEW_ROLES = (User.Role.ASSISTANT, User.Role.STAFF, User.Role.LEAD, User.Role.FACILITY_ADMIN)
 
 
 def board_response(request, doc_type, *, add_form=None, group_form=None, retarget=False, message=None, error=None):
@@ -211,6 +220,7 @@ class ConfigDocumentTypeCreateView(FacilityAdminRequiredMixin, View):
 class ConfigDocumentTypeDetailView(FacilityAdminRequiredMixin, View):
     """Stammdaten + interaktives Feld-Board (Feld-Zuordnung + FieldGroup-Verwaltung)."""
 
+    @method_decorator(vary_on_headers("HX-Request"))
     def get(self, request, pk):
         doc_type = get_object_or_404(DocumentType, pk=pk, facility=request.current_facility)
         if doc_type.entity_type == DocumentType.EntityType.KNOWLEDGE:
@@ -226,6 +236,13 @@ class ConfigDocumentTypeDetailView(FacilityAdminRequiredMixin, View):
                 .count(),
             }
             return render(request, "core/config/document_types/detail.html", context)
+        role = request.GET.get("preview_role", User.Role.FACILITY_ADMIN)
+        if role not in PREVIEW_ROLES:
+            return HttpResponseBadRequest(_("Ungültige Vorschau-Rolle."))
+        preview = self._role_preview_context(doc_type, User.Role(role))
+        if "preview_role" in request.GET and request.headers.get("HX-Request") == "true":
+            return render(request, PREVIEW_TEMPLATE, preview)
+
         # #1728: Nutzungszähler folgt der entity_type-Weiche (Muster
         # ConfigDocumentTypeDeleteView) statt fest auf Event zu zählen — sonst
         # zeigt ein Client-/Case-Typ hier immer „Ereignisse: 0".
@@ -244,11 +261,27 @@ class ConfigDocumentTypeDetailView(FacilityAdminRequiredMixin, View):
         context = {
             **board_context(doc_type),
             **condition_board_context(doc_type),
+            **preview,
+            "preview_roles": PREVIEW_ROLES,
             "usage_count": usage_count,
             "tally_eligibility": evaluate_tally_eligibility(doc_type),
             **report_bindings_context(doc_type, request.current_facility),
         }
         return render(request, "core/config/document_types/detail.html", context)
+
+    def _role_preview_context(self, doc_type, role):
+        # The role is for a blank form only; the request retains the real administrator.
+        simulated_user = User(role=role)
+        context = {"doc_type": doc_type, "preview_role": role}
+        if not doc_type.is_active or not user_can_see_document_type(simulated_user, doc_type):
+            return context
+        # The other editor types require at least staff; events also allow assistants.
+        if doc_type.entity_type != DocumentType.EntityType.EVENT and not simulated_user.is_staff_or_above:
+            return context
+        data_form = DynamicDataForm(document_type=doc_type, apply_defaults=False)
+        all_fields = data_form.fields.copy()
+        restricted = remove_restricted_fields(simulated_user, doc_type, data_form)
+        return {**context, "data_form": data_form, "hidden_fields": [all_fields[name] for name in restricted]}
 
 
 class ConfigDocumentTypeUpdateView(FacilityAdminRequiredMixin, View):
@@ -271,7 +304,8 @@ class ConfigDocumentTypeUpdateView(FacilityAdminRequiredMixin, View):
         form = DocumentTypeForm(request.POST, instance=copy(doc_type), facility=request.current_facility)
         if form.is_valid():
             try:
-                config_service.save_document_type(request, form, creating=False)
+                with interactive_configuration_rewrite():
+                    config_service.save_document_type(request, form, creating=False)
             except ValidationError as error:
                 form.add_error(None, error)
             else:
@@ -395,7 +429,8 @@ class ConfigDocTypeFieldAddView(FacilityAdminRequiredMixin, View):
         field_template = form.cleaned_data["field_template"]
         field_group = form.cleaned_data.get("field_group")
         try:
-            config_service.add_field_to_doctype(request, doc_type, field_template, field_group=field_group)
+            with interactive_configuration_rewrite():
+                config_service.add_field_to_doctype(request, doc_type, field_template, field_group=field_group)
         except ValueError as exc:
             return _field_add_error_response(request, doc_type, str(exc))
         except ValidationError as exc:
@@ -418,7 +453,10 @@ class ConfigDocTypeFieldRemoveView(FacilityAdminRequiredMixin, View):
         dtf = get_object_or_404(DocumentTypeField, pk=dtf_pk, document_type=doc_type)
         name = dtf.field_template.name
         try:
-            config_service.remove_field_from_doctype(request, dtf)
+            with interactive_configuration_rewrite():
+                config_service.remove_field_from_doctype(request, dtf)
+        except ConfigurationRewriteTimeoutError as error:
+            return board_response(request, doc_type, error=error.messages[0])
         except ProtectedError as error:
             return board_response(request, doc_type, error=error.args[0])
         return board_response(request, doc_type, message=_("Feld „%(name)s“ wurde entfernt.") % {"name": name})

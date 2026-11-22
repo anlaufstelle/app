@@ -62,7 +62,7 @@ DYNAMIC_FIELD_PLAINTEXT_HINT = _(
 
 
 def configure_entity_document_type(form, facility, entity_type, *, user=None, filter_choices_by_user=True):
-    """Scope type choices and apply the active-type default and requirement."""
+    """Scope type choices, apply defaults, and return up to two active choices."""
     field = cast(forms.ModelChoiceField, form.fields["document_type"])
     field.empty_label = _("— Kein Typ —")
     field.label_from_instance = document_type_label  # type: ignore[method-assign, assignment]
@@ -93,6 +93,7 @@ def configure_entity_document_type(form, facility, entity_type, *, user=None, fi
             # Stored offline payloads omit this key; explicit blanks must still fail.
             form.data = form.data.copy()
             form.data[field_name] = default_pk
+    return active
 
 
 def document_type_label(document_type: DocumentType) -> str:

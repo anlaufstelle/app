@@ -40,6 +40,7 @@ import subprocess
 import sys
 from contextlib import contextmanager
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 from django.http import HttpResponse
@@ -582,10 +583,12 @@ class TestEarlyAnswers:
         assert_base_and_form_locked(response, "unknown host, no redirect")
 
     @pytest.mark.parametrize("kind", ["https redirect", "unknown host", "login page", "unknown path"])
-    def test_moving_the_chain_changes_no_other_header(self, kind):
+    def test_moving_the_chain_changes_no_other_header(self, kind, monkeypatch):
         """Only the policy is new; every other header is identical and single."""
         from django.conf import settings
 
+        # Django derives Expires from wall time, independently of middleware order.
+        monkeypatch.setattr("django.utils.cache.time", SimpleNamespace(time=lambda: 1_800_000_000))
         with override_settings(**_EARLY_ANSWER_SETTINGS):
             current = _probe(kind)
             with override_settings(MIDDLEWARE=layout_with_policy_behind_clickjacking(list(settings.MIDDLEWARE))):

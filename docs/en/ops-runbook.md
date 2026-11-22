@@ -466,7 +466,7 @@ Column **Where**: `Sidecar` = runs out of the box in the `cron` container ([§3.
 | `create_statistics_snapshots` | Monthly, day 1, 04:00 | Sidecar | Recompute the monthly aggregates per facility; events deleted by a retention run stay in the monthly aggregate as a carry-over (`_deleted`) |
 | `cleanup_orphan_storage_files` | Daily 04:30 (after snapshots) | Sidecar | Delete orphaned `.enc` files with no `Attachment` **and no open `ImportJob` record** (owner-independent: event, person, and case attachments; CSV import uploads under `<facility>/imports/` are protected via `ImportJob.storage_filename` and count during quota enforcement while the run is open — `commit_import`/`abort_import` clear the field, finished runs do not protect it any longer). By default, each run checks at most 10,000 files; `--budget N` sets a positive custom limit, and the stored continuation point fairly resumes the next run. `--dry-run` only reports deletion candidates and changes neither files nor the continuation point. Output lists checked and separately skipped files, deletion candidates, actual deletions, errors, the continuation location, and either the next start or a complete tree traversal. MUST run as the admin DB role (BYPASSRLS), otherwise fail-loud — without the bypass the run would also see 0 `ImportJob` rows and would delete the open uploads of every facility (Refs #662, #1554, #1738, #1060, #2180, #2376) |
 | `clearsessions` | Daily 05:00 | Sidecar | Delete expired rows from `django_session` (storage limitation under Art. 5(1)(e) GDPR) |
-| `detect_breaches` | Hourly at :30 | Sidecar | Heuristics-based breach detection (eight kinds, [§ 6.5b](#65b-gdpr-art-3334--breach-notification-refs-685)) → AuditLog SECURITY_VIOLATION + optional webhook (Refs #685) |
+| `detect_breaches` | Hourly at :30 | Sidecar | Heuristics-based breach detection (nine kinds, [§ 6.5b](#65b-gdpr-art-3334--breach-notification-refs-685)) → AuditLog SECURITY_VIOLATION + optional webhook (Refs #685) |
 | Invite token audit | Weekly, Sun 05:00 | Host | Track down orphaned invite user accounts (see [10](#10-invite-token-hygiene)); a plain `psql` query — the app container has no psql client |
 | Health check | Every 5 minutes | Host | Check availability (external monitoring, does not belong inside the monitored stack) |
 
@@ -1096,6 +1096,17 @@ docker compose "${compose_files[@]}" up -d web
 
 **Finding the root cause:** Long-running requests point to slow DB queries. Use the Django Debug Toolbar (dev only) or `EXPLAIN ANALYZE`.
 
+Case creation waits up to five seconds for the dynamic protection lock. The web log reports `case creation protection lock timed out` with the database PID and wait time in milliseconds. During a wait in the same database, use the PIDs to follow the chain of blockers. This query returns no case data or SQL text. #2924
+
+```sql
+SELECT l.pid, pg_blocking_pids(l.pid) AS blocked_by,
+       clock_timestamp() - l.waitstart AS wait_duration
+FROM pg_locks l JOIN pg_stat_activity a USING (pid)
+WHERE a.datname = current_database() AND NOT l.granted;
+```
+
+Changing the protection of a document type or field template can rewrite stored values or their search index. The configuration screen cancels and rolls back changes that take too long. For larger datasets, operators can temporarily raise `GUNICORN_TIMEOUT` during a maintenance window, recreate the web container as shown above, save the change, and restore the original timeout. Other writes for the same facility wait while the change is in progress. #2863
+
 ### 5.4a Cache Backend / Multi-Worker (Refs #795, #2002)
 
 As soon as `GUNICORN_WORKERS > 1` is running (see [5.4](#54-gunicorn-timeout)), `django-ratelimit` (login/sudo/health brute-force protection) and the health detail caching need a **cross-process** cache. Otherwise (Django's default `LocMemCache`), each worker holds its own counter and the effective rate limits multiply by the worker count.
@@ -1439,9 +1450,13 @@ The reporting duty under Art. 33/34 GDPR lies with the **controller**, i.e. the 
    | `distributed_login_attack` | distinct source IPs against **one** account (distributed brute force) | `BREACH_DISTRIBUTED_LOGIN_IP_THRESHOLD` (10) | — | per user |
    | `anonymous_login_burst` | failed logins against **unknown** usernames, per source IP | `BREACH_ANON_LOGIN_IP_THRESHOLD` (20) | — | source IP |
    | `anonymous_login_flood` | the same, installation-wide total volume | `BREACH_ANON_LOGIN_TOTAL_THRESHOLD` (100) | — | installation |
+   | `super_admin_bruteforce` | failed logins for a known system administrator account | `LOCKOUT_THRESHOLD` (10 in 15 min) | — | account and source IP |
 
    The MFA threshold is deliberately lower than the one for `failed_login_burst`: whoever fails at the second factor already has the first one — the more serious attacker position, and OTP errors are rare by design.
 3. **Optional webhook** — `BREACH_NOTIFICATION_WEBHOOK_URL` env var; receives a POST with a JSON payload (kind, count, threshold, audit_id) on every new finding.
+
+   Sign-in records `super_admin_bruteforce` immediately. The next full scan sends the webhook within 24 hours using the same `audit_id`.
+
 4. **Deduplication** — within 24h, the same finding is only reported once in the `AuditLog`: per kind and user, for the anonymous findings per kind and source IP.
 5. **Detection warns, it does not lock out** — every heuristic is monitor-only: a hit writes a `SECURITY_VIOLATION` entry and optionally fires the webhook; it revokes **no** access and changes no password. False positives are therefore planned for and tolerable: a user with a series of typos on the authenticator, or a passkey the browser keeps rejecting, can trigger `mfa_failure_burst` (the threshold of 10 is deliberately low) — the consequence is a reviewable entry, never a lockout. Hard lockout remains the job of the independent account lockout (10 failed **logins** in 15 min, `manage.py unlock <username>`) and of the rate limits. In practice this means during triage in § "Manual Process": first read the kind of the finding. For findings with a user (`failed_login_burst`, `mfa_failure_burst`, `mass_export`, `distributed_login_attack`), check whether the time series of failures per user looks human (a few minutes, one source IP, success afterwards) or automated (evenly spread over hours, no success, possibly several IPs). Facility-wide findings (`mass_delete`, `mass_client_destruction`) carry no user: break down the facility's `AuditLog` entries in the window by user and target objects. The anonymous findings (`anonymous_login_burst`, `anonymous_login_flood`) carry neither user nor facility, only the source IP or the total volume: they indicate credential stuffing or username guessing; as long as no login succeeds, no account is affected — block source IPs at the reverse proxy. Whoever permanently raises the threshold loses exactly the signal from scenario A7 (patient guessing of the second factor with a stolen password session) — so prefer tuning thresholds per instance over disabling the heuristic.
 
@@ -3429,4 +3444,4 @@ Check lock-file drift     make deps-check
 <!-- translation-source: docs/ops-runbook.md -->
 <!-- translation-version: v0.99.11 -->
 <!-- translation-date: 2026-11-17 -->
-<!-- source-hash: 8fa971c2fd1159f109d146cee412d7ef0e2d6f9e -->
+<!-- source-hash: 55d623c1ff024e6f93af226e73787417d24a9ec7 -->

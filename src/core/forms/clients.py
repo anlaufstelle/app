@@ -71,12 +71,18 @@ class ClientInlineCreateForm(_FacilityScopedPseudonymMixin, TailwindFormMixin, f
 
     class Meta:
         model = Client
-        fields = ["pseudonym", "contact_stage"]
-        widgets = {"pseudonym": forms.TextInput(attrs={"autofocus": True})}
+        fields = ["pseudonym", "contact_stage", "document_type"]
+        widgets = {
+            "pseudonym": forms.TextInput(attrs={"autofocus": True}),
+            "document_type": forms.Select(attrs={"id": "id_inline_client_document_type"}),
+        }
 
-    def __init__(self, *args, facility=None, min_stage=None, **kwargs):
+    def __init__(self, *args, facility=None, min_stage=None, user=None, **kwargs):
         super().__init__(*args, **kwargs)
         self.facility = facility
+        active_types = configure_entity_document_type(self, facility, DocumentType.EntityType.CLIENT, user=user)
+        if len(active_types) < 2:
+            self.fields["document_type"].widget = forms.HiddenInput()
         if self.is_bound:
             self.fields["pseudonym"].widget.attrs.pop("autofocus", None)
 
@@ -105,11 +111,11 @@ class ClientInlineCreateForm(_FacilityScopedPseudonymMixin, TailwindFormMixin, f
 
     def clean(self):
         cleaned_data = super().clean()
-        # ``min_stage`` ist versteckt und sein Feldfehler waere im Modal nicht
-        # sichtbar. Als Non-Field-Error erreicht dieselbe Validierung den
-        # gemeinsamen Fehlerblock mit ``role=alert`` (Refs #2039).
-        for error in self.errors.as_data().get("min_stage", ()):
-            self.add_error(None, error)
+        # Hidden fields need the modal's shared error block with role=alert.
+        errors = self.errors.as_data()
+        for field in self.hidden_fields():
+            for error in errors.get(field.name, ()):
+                self.add_error(None, error)
         return cleaned_data
 
 

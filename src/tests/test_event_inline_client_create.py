@@ -5,7 +5,7 @@ import json
 import pytest
 from django.urls import reverse
 
-from core.models import AuditLog, Client, DocumentType
+from core.models import AuditLog, Client, DocumentType, DocumentTypeField, FieldTemplate
 from tests._standard_text import record_text
 
 
@@ -228,7 +228,88 @@ class TestClientInlineCreateView:
         )
 
         assert response.status_code == 200
-        assert response.context["form"].non_field_errors()
+        assert "document_type" in response.context["form"].errors
         assert 'role="dialog"' in response.content.decode()
         assert not Client.objects.filter(pseudonym="Inline-3029").exists()
         assert "HX-Trigger-After-Swap" not in response
+
+    def test_modal_selects_a_person_type_when_several_are_available(self, client, staff_user, facility, other_facility):
+        def person_type(name, **kwargs):
+            return DocumentType.objects.create(entity_type=DocumentType.EntityType.CLIENT, name=name, **kwargs)
+
+        first = person_type("Profil A", facility=facility)
+        second = person_type("Profil B", facility=facility)
+        invalid_types = [
+            person_type("Fremdes Profil", facility=other_facility),
+            person_type("Vertrauliches Profil", facility=facility, sensitivity=DocumentType.Sensitivity.HIGH),
+            person_type("Inaktives Profil", facility=facility, is_active=False),
+            DocumentType.objects.create(facility=facility, entity_type=DocumentType.EntityType.CASE, name="Falltyp"),
+        ]
+        client.force_login(staff_user)
+        url = reverse("core:client_inline_create")
+        response = client.get(url, HTTP_HX_REQUEST="true")
+        html = response.content.decode()
+        assert 'id="id_inline_client_document_type"' in html
+        assert f'value="{first.pk}"' in html and f'value="{second.pk}"' in html
+        payload = {"pseudonym": "Inline-Typ", "contact_stage": Client.ContactStage.IDENTIFIED, "min_stage": ""}
+        for unavailable in invalid_types:
+            assert unavailable.name not in html
+            invalid = client.post(url, {**payload, "document_type": str(unavailable.pk)}, HTTP_HX_REQUEST="true")
+            assert "document_type" in invalid.context["form"].errors
+            assert "HX-Trigger-After-Swap" not in invalid
+            assert not Client.objects.filter(pseudonym="Inline-Typ").exists()
+
+        created_response = client.post(url, {**payload, "document_type": str(second.pk)}, HTTP_HX_REQUEST="true")
+        created = Client.objects.get(pseudonym="Inline-Typ")
+        assert created.document_type == second
+        assert json.loads(created_response["HX-Trigger-After-Swap"])["client-inline-created"]["id"] == str(created.pk)
+
+    def test_sole_person_type_needs_no_select(self, client, staff_user, facility):
+        document_type = DocumentType.objects.create(
+            facility=facility, entity_type=DocumentType.EntityType.CLIENT, name="Profil"
+        )
+        client.force_login(staff_user)
+        url = reverse("core:client_inline_create")
+        assert b'name="document_type"' not in client.get(url).content
+
+        payload = {"pseudonym": "Inline-Typ", "contact_stage": Client.ContactStage.IDENTIFIED, "min_stage": ""}
+        response = client.post(url, payload)
+        assert response.content == b""
+        assert Client.objects.get(pseudonym="Inline-Typ").document_type == document_type
+
+    def test_required_fields_link_to_full_form_without_saving_inline(self, client, staff_user, facility):
+        document_type = DocumentType.objects.create(
+            facility=facility, entity_type=DocumentType.EntityType.CLIENT, name="Profil"
+        )
+        required = FieldTemplate.objects.create(facility=facility, name="Pflichtangabe", is_required=True)
+        DocumentTypeField.objects.create(document_type=document_type, field_template=required)
+        client.force_login(staff_user)
+
+        response = client.post(
+            reverse("core:client_inline_create"),
+            {"pseudonym": "Inline-Pflicht", "contact_stage": Client.ContactStage.IDENTIFIED, "min_stage": ""},
+        )
+
+        assert response.status_code == 200
+        assert f'href="{reverse("core:client_create")}" target="_blank"' in response.content.decode()
+        assert "HX-Trigger-After-Swap" not in response
+        assert not Client.objects.filter(pseudonym="Inline-Pflicht").exists()
+
+    def test_inaccessible_sole_person_type_is_not_used_as_default(self, client, staff_user, facility):
+        DocumentType.objects.create(
+            facility=facility,
+            entity_type=DocumentType.EntityType.CLIENT,
+            name="Vertrauliches Profil",
+            sensitivity=DocumentType.Sensitivity.HIGH,
+        )
+        client.force_login(staff_user)
+        response = client.post(
+            reverse("core:client_inline_create"),
+            {"pseudonym": "Inline-Geschützt", "contact_stage": Client.ContactStage.IDENTIFIED, "min_stage": ""},
+        )
+
+        assert response.status_code == 200
+        assert response.context["form"].non_field_errors()
+        assert b"Vertrauliches Profil" not in response.content
+        assert "HX-Trigger-After-Swap" not in response
+        assert not Client.objects.filter(pseudonym="Inline-Geschützt").exists()

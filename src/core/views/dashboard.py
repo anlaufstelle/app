@@ -14,6 +14,7 @@ from core.constants import RATELIMIT_MUTATION
 from core.services.dashboard import lead_dashboard_context
 from core.services.dashboard.layout import dashboard_widgets
 from core.services.dashboard.widgets import dashboard_widget_context
+from core.services.review_counts import PendingReviewCounts
 from core.services.system import can_filter_active_bans, get_active_bans
 from core.utils.ratelimit import ratelimit
 from core.views.zeitstrom import OperationalDashboardView
@@ -56,7 +57,8 @@ class RoleDashboardView(LoginRequiredMixin, TemplateView):
             (is_storage, tuple(group)) for is_storage, group in groupby(widgets, key=lambda widget: widget == "storage")
         ]
         if {"deletion_requests", "retention", "statistics", "storage"}.intersection(widgets):
-            context.update(lead_dashboard_context(user, facility))
+            pending = PendingReviewCounts.for_request(self.request, facility)
+            context.update(lead_dashboard_context(user, facility, pending=pending))
         context.update(dashboard_widget_context(widgets, facility, user))
         if facility is not None:
             context["active_bans"] = get_active_bans(facility, user=user)

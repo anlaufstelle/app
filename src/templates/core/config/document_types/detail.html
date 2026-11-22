@@ -174,25 +174,11 @@
     </div>
 
     {% comment %}
-    Live-Formularvorschau (P11, Refs #1056; entity_type-Weiche P9-Nachtrag,
-    Refs #1058, V-1): einklappbare Sektion, die das ECHTE Formular-Partial für
-    diesen Typ per HTMX lädt (kein JS-Duplikat der Feld-Renderer). Die
-    hx-get-URL wird nach ``doc_type.entity_type`` gewählt — event nutzt
-    ``event_fields_partial``, client/case die P7/P8-Pendants
-    ``client_fields_partial``/``case_fields_partial``. Alle drei rendern
-    dasselbe geteilte Partial ``core/partials/dynamic_fields.html`` und liefern
-    bei einem reinen ``?document_type=`` (ohne ``client=``/``case=``) ein
-    ungebundenes Formular — exakt der Vorschau-Vertrag hier (kein Person-/
-    Fall-Kontext verfügbar/nötig). Aktualisiert sich nach jeder Board-Mutation
-    über das am Body gebubbelte ``refresh-preview``-Event (HX-Trigger-Header aus
-    board_response) — CSP-konform, kein Inline-JS. Der Ein-/Ausklapp-Zustand
-    liegt in der ``configPreview``-Alpine-Komponente (nur benannte Property-/
-    Methoden-Pfade). Inaktive Typen filtert das Partial (is_active=True) weg →
-    Hinweis statt Pane. ``data-hx-no-focus`` on the pane: reloading the preview must
-    not pull the focus to the end of the page (``focus-management.js``) while the person
-    works on the field board (Refs #2688).
+    Die Vorschau verwendet ein leeres Formular mit der Feldstruktur der
+    gewählten Rolle. Das Rollenformular bleibt beim HTMX-Tausch stehen.
+    data-hx-no-focus hält den Fokus bei Änderungen am Feld-Board (Refs #2688).
     {% endcomment %}
-    <div class="mt-8" x-data="configPreview" data-start-open="true" data-testid="config-preview">
+    <div id="config-preview" class="mt-8" x-data="configPreview" data-start-open="true" data-testid="config-preview">
         <button type="button" @click="toggle" aria-expanded="true" :aria-expanded="ariaExpanded"
                 class="w-full flex items-center justify-between gap-2 text-left mb-3" data-testid="config-preview-toggle">
             <span class="text-[13px] font-bold uppercase tracking-wider text-ink-muted">{% trans "Live-Vorschau" %}</span>
@@ -203,22 +189,25 @@
         </button>
         <div x-show="open">
             {% if doc_type.is_active %}
-            {% if doc_type.entity_type == "client" %}
-            {% url 'core:client_fields_partial' as preview_partial_url %}
-            {% elif doc_type.entity_type == "case" %}
-            {% url 'core:case_fields_partial' as preview_partial_url %}
-            {% elif doc_type.entity_type == "episode" %}
-            {% url 'core:episode_fields_partial' as preview_partial_url %}
-            {% elif doc_type.entity_type == "workitem" %}
-            {% url 'core:workitem_fields_partial' as preview_partial_url %}
-            {% else %}
-            {% url 'core:event_fields_partial' as preview_partial_url %}
-            {% endif %}
-            <div class="card p-5" data-testid="config-preview-pane" data-hx-no-focus
-                 hx-get="{{ preview_partial_url }}?document_type={{ doc_type.pk }}"
-                 hx-trigger="load, refresh-preview from:body"
-                 hx-swap="innerHTML">
-                <p class="text-[13px] text-ink-muted">{% trans "Vorschau wird geladen …" %}</p>
+            {% url 'core:config_doctype_detail' doc_type.pk as preview_url %}
+            <form method="get" action="{{ preview_url }}#config-preview"
+                  hx-get="{{ preview_url }}" hx-target="#config-role-preview" hx-swap="innerHTML"
+                  hx-trigger="change, submit, refresh-preview from:body" hx-sync="this:replace"
+                  class="flex flex-wrap items-end gap-3 mb-3">
+                <div>
+                    <label for="preview-role" class="block text-[13px] font-medium text-ink mb-1">{% trans "Rolle" %}</label>
+                    <select id="preview-role" name="preview_role"
+                            class="min-h-11 px-3 bg-surface border border-subtle rounded-md text-[13px] text-ink cursor-pointer">
+                        {% for role in preview_roles %}
+                        <option value="{{ role }}"{% if role == preview_role %} selected{% endif %}>{{ role.label }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <button type="submit" class="btn-secondary min-h-11 px-3 text-[13px]">{% trans "Vorschau anzeigen" %}</button>
+                <span role="status" class="htmx-indicator text-[13px] text-ink-muted">{% trans "Vorschau wird geladen …" %}</span>
+            </form>
+            <div id="config-role-preview" class="card p-5" data-testid="config-preview-pane" data-hx-no-focus aria-live="polite">
+                {% include "core/config/document_types/partials/role_preview.html" %}
             </div>
             {% else %}
             <div class="card p-5" data-testid="config-preview-inactive">

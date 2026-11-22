@@ -614,8 +614,7 @@ def _notify(entry: AuditLog, payload: dict, *, run_id: str | None = None) -> boo
 
 
 def _open_deliveries(facility) -> list[AuditLog]:
-    """Findings of ``facility`` (``None``: system scope) whose delivery failed
-    and never succeeded since (Refs #2719).
+    """Find unacknowledged webhook deliveries in the requested scope.
 
     Bounded by the 24-hour dedup window of ``_already_reported``: inside it the
     finding row stands for the ongoing pattern and suppresses a new one; after
@@ -634,14 +633,18 @@ def _open_deliveries(facility) -> list[AuditLog]:
     ).values_list("target_id", "detail__result"):
         (delivered if result == WEBHOOK_DELIVERED else failed).add(target_id)
     pending = failed - delivered
-    if not pending:
+    if facility is not None and not pending:
         return []
+    eligible = Q(pk__in=pending)
+    if facility is None:
+        # The login path logs this finding immediately and leaves delivery to the scan.
+        eligible |= Q(target_type="System", detail__kind="super_admin_bruteforce") & ~Q(pk__in=delivered)
     return list(
         AuditLog.objects.filter(
+            eligible,
             facility=facility,
             action=AuditLog.Action.SECURITY_VIOLATION,
             timestamp__gte=cutoff,
-            pk__in=pending,
         )
         .select_related("facility")
         .order_by("timestamp")
@@ -853,6 +856,9 @@ def run_system_detections(*, run_id: str | None = None) -> list[AuditLog]:
         cur.execute("SELECT current_setting('app.is_super_admin', true)")
         previous = cur.fetchone()[0] or ""
     with transaction.atomic(), connection.cursor() as cur:
+        if _webhook_configured():
+            # Overlapping scans must read delivery state after the first scan commits.
+            cur.execute("SELECT pg_advisory_xact_lock(hashtextextended(%s, 0))", ["system-breach-delivery"])
         cur.execute("SELECT set_config('app.is_super_admin', 'true', true)")
         try:
             return _run_system_detections(run_id=run_id)
