@@ -433,6 +433,8 @@ def update_event(
     expected_updated_at=None,
     require_version_token=False,
     expected_form_state=None,
+    *,
+    idempotency=None,
     **kwargs,
 ):
     """Update an event + EventHistory(UPDATE).
@@ -521,6 +523,8 @@ def update_event(
         data_before=data_before,
         data_after=data_json,
         field_metadata=_snapshot_field_metadata(event.document_type),
+        idempotency_key=idempotency.key if idempotency else None,
+        idempotency_payload_hash=idempotency.payload_hashes[0] if idempotency else None,
     )
     # Refs #1917: Banner-relevantes Delta (aktiv/bis → Stratum 0, Grund →
     # Doc-Type-Stratum) in derselben Transaktion signalisieren.

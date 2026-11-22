@@ -16,7 +16,7 @@ import pytest
 from django.test import Client as HttpClient
 from django.urls import reverse
 
-from core.models import Event
+from core.models import AuditLog, Event, EventHistory
 from core.services.events import update_event
 
 
@@ -58,6 +58,36 @@ def _payload(hidden, **overrides):
 
 @pytest.mark.django_db
 class TestEventEditSurvivesParallelCaseLink:
+    def test_repeating_the_successful_form_returns_the_same_success(self, client, staff_user, sample_event):
+        client.force_login(staff_user)
+        hidden = _render(client, sample_event)
+        edit_url = reverse("core:event_update", kwargs={"pk": sample_event.pk})
+        detail_url = reverse("core:event_detail", kwargs={"pk": sample_event.pk})
+
+        first = client.post(edit_url, _payload(hidden), HTTP_X_IDEMPOTENCY_KEY="old-worker-first")
+        assert first.status_code == 302
+        second = client.post(edit_url, _payload(hidden), HTTP_X_IDEMPOTENCY_KEY="old-worker-retry")
+
+        assert second.status_code == 302
+        assert second["Location"] == detail_url
+        assert hidden.get("idempotency_key")
+        assert EventHistory.objects.filter(event=sample_event, action=EventHistory.Action.UPDATE).count() == 1
+        assert AuditLog.objects.filter(action=AuditLog.Action.EVENT_UPDATE, target_id=str(sample_event.pk)).count() == 1
+
+    def test_changed_submission_on_the_same_key_rerenders_conflict(self, client, staff_user, sample_event):
+        client.force_login(staff_user)
+        hidden = _render(client, sample_event)
+        edit_url = reverse("core:event_update", kwargs={"pk": sample_event.pk})
+        assert client.post(edit_url, _payload(hidden)).status_code == 302
+
+        response = client.post(edit_url, _payload(hidden, notiz="Andere Eingabe"))
+
+        assert response.status_code == 200
+        assert response.context["has_edit_conflict"]
+        assert response.context["data_form"]["notiz"].value() == "Andere Eingabe"
+        assert response.context["idempotency_key"] != hidden["idempotency_key"]
+        assert Event.objects.get(pk=sample_event.pk).data_json["notiz"] == "Neue Notiz aus Tab A"
+
     @pytest.mark.parametrize("direction", ["assign", "remove"])
     def test_edit_is_saved_and_link_kept(self, client, staff_user, sample_event, case_open, direction):
         if direction == "remove":

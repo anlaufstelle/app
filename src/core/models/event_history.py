@@ -42,6 +42,8 @@ class EventHistory(models.Model):
     )
     data_before = models.JSONField(null=True, blank=True, verbose_name=_("Daten vorher"))
     data_after = models.JSONField(null=True, blank=True, verbose_name=_("Daten nachher"))
+    idempotency_key = models.CharField(max_length=64, null=True, editable=False)
+    idempotency_payload_hash = models.CharField(max_length=64, null=True, editable=False)
     field_metadata = models.JSONField(
         default=dict,
         blank=True,
@@ -66,6 +68,13 @@ class EventHistory(models.Model):
         verbose_name = _("Ereignis-Historie")
         verbose_name_plural = _("Ereignis-Historien")
         ordering = ["-changed_at"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["event", "changed_by", "idempotency_key"],
+                condition=models.Q(idempotency_key__isnull=False),
+                name="eventhistory_unique_edit_key",
+            ),
+        ]
         indexes = [
             # ADR-050 D6: Teilindex fuer den altersbasierten Sweep. ``changed_at``
             # hatte bisher gar keinen Index (Migration 0006 indiziert nur

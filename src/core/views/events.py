@@ -5,6 +5,7 @@ import math
 from contextlib import suppress
 from datetime import date, timedelta
 from urllib.parse import urlencode
+from uuid import uuid4
 
 from django.contrib import messages
 from django.core.exceptions import PermissionDenied, ValidationError
@@ -76,6 +77,7 @@ from core.services.events import (
 )
 from core.services.events.crud import event_form_state_token
 from core.services.events.fields import file_marker_slugs, stage_index
+from core.services.events.idempotency import EventEditIdempotency
 from core.services.events.tally import TALLY_FIELD_PREFIX
 from core.services.events.update_workflow import EventUpdateInput, removal_actions, update_event_with_attachments
 from core.services.scoping import get_scoped_object
@@ -1318,6 +1320,7 @@ class EventUpdateView(AssistantOrAboveRequiredMixin, View):
             "event": event,
             "data_form": data_form,
             "expected_updated_at": event.updated_at.isoformat(),
+            "idempotency_key": uuid4().hex,
             "existing_attachments": build_attachment_context(event),
             "back_link": _event_back_link(event),
             # Refs #2359: Stand des Ereignisses zum Renderzeitpunkt — damit ein
@@ -1330,6 +1333,7 @@ class EventUpdateView(AssistantOrAboveRequiredMixin, View):
         event = self.event
         facility = request.current_facility
         original_data = dict(event.data_json or {})
+        form_key = normalize_idempotency_key(request.POST.get("idempotency_key")) or uuid4().hex
 
         # Pass existing data so inactive options stay in choices for validation.
         # Refs #1160: gemeinsame Service-Helfer (vorher dupliziert mit get()).
@@ -1379,6 +1383,7 @@ class EventUpdateView(AssistantOrAboveRequiredMixin, View):
                 # version token (no more silent last-write-wins). The classic
                 # HTML form path stays unchanged.
                 require_version_token=wants_json,
+                idempotency=EventEditIdempotency.from_request(request),
             )
             try:
                 update_event_with_attachments(event, request.user, update)
@@ -1421,6 +1426,7 @@ class EventUpdateView(AssistantOrAboveRequiredMixin, View):
                 restricted_keys = [*restricted_keys, *refresh_edit_visibility(request.user, data_form)]
                 comparison = {}
                 if is_version_conflict(e):
+                    form_key = uuid4().hex
                     current_data_form = DynamicEventDataForm(
                         document_type=current.document_type,
                         initial_data=decrypt_event_text_data(current),
@@ -1442,6 +1448,7 @@ class EventUpdateView(AssistantOrAboveRequiredMixin, View):
                     "event": current,
                     "data_form": data_form,
                     "expected_updated_at": request.POST.get("expected_updated_at", ""),
+                    "idempotency_key": form_key,
                     "form_state_token": request.POST.get("expected_form_state", ""),
                     "existing_attachments": build_attachment_context(current),
                     "back_link": _event_back_link(current),
@@ -1474,6 +1481,7 @@ class EventUpdateView(AssistantOrAboveRequiredMixin, View):
             # Den Stand aus dem fehlgeschlagenen Versuch beibehalten: die
             # Instanz kann bereits eine parallele Änderung enthalten.
             "expected_updated_at": request.POST.get("expected_updated_at", ""),
+            "idempotency_key": form_key,
             # Refs #1056 (P4): wie im GET-Pfad — sonst verschwinden bestehende
             # Anhang-Zeilen beim invalid-POST-Re-Render aus dem Formular.
             "existing_attachments": build_attachment_context(event),

@@ -370,6 +370,8 @@ def _redact_event_history(event_ids: list) -> None:
         history_qs.update(
             data_before=_REDACTED_HISTORY_MARKER,
             data_after=_REDACTED_HISTORY_MARKER,
+            idempotency_key=None,
+            idempotency_payload_hash=None,
         )
 
 

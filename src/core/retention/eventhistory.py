@@ -370,6 +370,8 @@ def _run_batch(facility, batch_pks, *, category, cutoff, delete, period=None):
                     EventHistory.objects.filter(pk=row.pk).update(
                         data_before=redaction_marker(row.data_before),
                         data_after=redaction_marker(row.data_after),
+                        idempotency_key=None,
+                        idempotency_payload_hash=None,
                         redacted_at=now,
                     )
         result.processed = len(target_rows)

@@ -39,14 +39,23 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field
 from typing import Any
 
+from django.core.exceptions import ValidationError
 from django.db import transaction
+from django.utils.translation import gettext_lazy as _
 
+from core.models import EventHistory
 from core.services.attachments import (
     lock_attachment_batch_before_audit,
     quota_backstop_audit_boundary,
     stage_attachment_uploads,
 )
-from core.services.events.crud import apply_attachment_changes, lock_event_for_edit, update_event
+from core.services.events.crud import (
+    _assert_actor_in_facility,
+    apply_attachment_changes,
+    lock_event_for_edit,
+    update_event,
+)
+from core.services.events.idempotency import EventEditIdempotency
 
 
 @dataclass(frozen=True)
@@ -74,11 +83,34 @@ class EventUpdateInput:
     expected_updated_at: str | None = None
     expected_form_state: str | None = None
     require_version_token: bool = False
+    idempotency: EventEditIdempotency | None = None
 
 
 def removal_actions(form_data: Mapping[str, Any]) -> dict[str, str]:
     """The ``<slug>__remove`` entries of a submitted form — the only form keys the batch reads."""
     return {key: form_data.get(key) or "" for key in form_data if key.endswith("__remove")}
+
+
+def _committed_payload_hash(event, user, idempotency):
+    return (
+        EventHistory.objects.filter(event=event, changed_by=user, idempotency_key=idempotency.key)
+        .values_list("idempotency_payload_hash", flat=True)
+        .first()
+    )
+
+
+def _completed_edit(event, user, idempotency):
+    if idempotency is None:
+        return False
+    stored_hash = _committed_payload_hash(event, user, idempotency)
+    if stored_hash is None:
+        return False
+    if not idempotency.matches(stored_hash):
+        raise ValidationError(
+            _("Der Datensatz wurde zwischenzeitlich bearbeitet. Bitte laden Sie die Seite neu."),
+            code="version_conflict",
+        )
+    return True
 
 
 def update_event_with_attachments(event, user, update: EventUpdateInput):
@@ -89,6 +121,14 @@ def update_event_with_attachments(event, user, update: EventUpdateInput):
     is the caller's job. Any exception leaves neither database changes nor
     prepared files behind.
     """
+    if update.idempotency is not None:
+        _assert_actor_in_facility(user, event.facility_id)
+        # A retry after commit doesn't need to scan or write its files again.
+        if _committed_payload_hash(event, user, update.idempotency) is not None:
+            with transaction.atomic():
+                lock_event_for_edit(event)
+                if _completed_edit(event, user, update.idempotency):
+                    return event
     document_type = event.document_type
     committed = False
     staged_all: list = []
@@ -110,6 +150,10 @@ def update_event_with_attachments(event, user, update: EventUpdateInput):
                 # the FIRST lock; the attachment pre-lock below then finds both
                 # rows held.
                 lock_event_for_edit(event)
+                # Concurrent submissions may have staged files before the first committed.
+                # Leave `committed` false on a replay so those staged files get discarded.
+                if _completed_edit(event, user, update.idempotency):
+                    return event
                 # Refs #2260: the rows of this batch are locked before the
                 # first audit write takes the facility's chain lock.
                 lock_attachment_batch_before_audit(
@@ -127,6 +171,7 @@ def update_event_with_attachments(event, user, update: EventUpdateInput):
                     expected_updated_at=update.expected_updated_at,
                     expected_form_state=update.expected_form_state,
                     require_version_token=update.require_version_token,
+                    idempotency=update.idempotency,
                 )
                 apply_attachment_changes(
                     event,

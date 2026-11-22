@@ -16,13 +16,16 @@ version token, conflict body, field errors and the offline success marker.
 
 from __future__ import annotations
 
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from threading import Barrier
 from unittest.mock import patch
 
 import pytest
 from django.core.exceptions import ValidationError
 from django.core.files.uploadedfile import SimpleUploadedFile
-from django.db import connection
+from django.db import close_old_connections, connection
+from django.test import Client
 from django.urls import reverse
 from django.utils import timezone
 
@@ -169,6 +172,59 @@ def _post(http, setup, data, headers=None):
 
 @pytest.mark.django_db
 class TestSuccess:
+    def test_retried_upload_skips_staging_and_compares_bytes(self, client, staff_user, setup):
+        client.force_login(staff_user)
+        headers = {**REPLAY_CONFIRMED, "HTTP_X_IDEMPOTENCY_KEY": "attachment-retry"}
+        assert _post(client, setup, setup.payload(token=setup.token, add=True), headers).status_code == 200
+        committed = setup.snapshot()
+
+        with patch(NO_SCAN, side_effect=AssertionError("a completed replay must not scan files")):
+            repeated = client.post(setup.url, setup.payload(token=setup.token, add=True), **headers)
+            changed = setup.payload(token=setup.token, add=True)
+            changed[setup.ft_file.slug] = SimpleUploadedFile(
+                "added.pdf", PDF_MINIMAL.replace(b"startxref\n9", b"startxref\n8"), content_type="application/pdf"
+            )
+            conflict = client.post(setup.url, changed, **headers)
+
+        assert repeated.status_code == 200
+        assert repeated["X-Offline-Replay-Result"] == "saved"
+        assert conflict.status_code == 409
+        assert conflict.json()["error"] == "conflict"
+        _assert_untouched(setup, committed)
+
+    @pytest.mark.django_db(transaction=True)
+    def test_concurrent_retries_commit_event_and_files_once(self, staff_user, setup):
+        from core.services.events import update_workflow
+
+        parallel = Barrier(2, timeout=5)
+        real_stage = update_workflow.stage_attachment_uploads
+
+        def synchronized_stage(*args, **kwargs):
+            staged = real_stage(*args, **kwargs)
+            parallel.wait()
+            return staged
+
+        def submit(_):
+            close_old_connections()
+            try:
+                http = Client()
+                http.force_login(staff_user)
+                return http.post(setup.url, setup.payload(token=setup.token, idempotency_key="same-edit")).status_code
+            finally:
+                close_old_connections()
+
+        with (
+            patch(NO_SCAN, lambda *args, **kwargs: None),
+            patch.object(update_workflow, "stage_attachment_uploads", synchronized_stage),
+            ThreadPoolExecutor(max_workers=2) as pool,
+        ):
+            statuses = list(pool.map(submit, range(2)))
+
+        assert statuses == [302, 302]
+        assert EventHistory.objects.filter(event=setup.event, action=EventHistory.Action.UPDATE).count() == 1
+        assert len(setup.files_in_db()) == 2
+        assert setup.files_on_disk() == setup.files_in_db()
+
     def test_html_saves_event_and_attachments_together(self, client, staff_user, setup):
         client.force_login(staff_user)
         history_before = EventHistory.objects.filter(event=setup.event).count()

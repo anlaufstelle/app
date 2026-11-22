@@ -97,6 +97,7 @@ import hashlib
 import hmac
 import json
 import re
+from dataclasses import dataclass
 from typing import NamedTuple
 
 from django.core.cache import cache
@@ -378,6 +379,46 @@ def payload_fingerprint(request) -> str:
     verglichen wird ohnehin nur innerhalb derselben (scope, user, key)-Kette.
     """
     return _fingerprint_for_pepper(_fingerprint_pepper(), _canonical_payload(request))
+
+
+@dataclass(frozen=True)
+class EventEditIdempotency:
+    key: str
+    payload_hashes: tuple[str, ...]
+
+    @classmethod
+    def from_request(cls, request):
+        # Existing service workers add an independent header to normal form posts.
+        key = normalize_idempotency_key(request.POST.get(IDEMPOTENCY_FORM_FIELD)) or normalize_idempotency_key(
+            request.headers.get("X-Idempotency-Key")
+        )
+        if not key:
+            return None
+        fields = sorted(
+            (name, values) for name, values in request.POST.lists() if name not in PAYLOAD_FINGERPRINT_EXCLUDED_FIELDS
+        )
+        files = sorted(
+            (name, [(upload.name, upload.content_type, _upload_digest(upload)) for upload in uploads])
+            for name, uploads in request.FILES.lists()
+        )
+        canonical = json.dumps({"post": fields, "files": files}, ensure_ascii=False, separators=(",", ":"))
+        peppers = [_fingerprint_pepper(), *(_pepper_from_key(key) for key in _get_keys()[1:])]
+        return cls(key, tuple(_fingerprint_for_pepper(pepper, canonical) for pepper in peppers))
+
+    def matches(self, stored_hash: str) -> bool:
+        return any(hmac.compare_digest(stored_hash, candidate) for candidate in self.payload_hashes)
+
+
+def _upload_digest(upload):
+    """Hash the actual bytes without consuming the stream used by file staging."""
+    offset = upload.tell()
+    digest = hashlib.sha256()
+    try:
+        for chunk in upload.chunks():
+            digest.update(chunk)
+    finally:
+        upload.seek(offset)
+    return digest.hexdigest()
 
 
 def get_idempotent_result(scope: str, user_id, idempotency_key: str | None) -> IdempotentHit | None:
