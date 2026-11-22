@@ -689,10 +689,9 @@ def test_behaviour_test_accepts_an_unmarked_test(monkeypatch):
 def _settings_retention_fields() -> list[str]:
     """Retention periods read from the ``Settings`` model, not from the hash.
 
-    Every integer ``Settings`` field counted in days or months is a retention
-    period; the hours/minutes fields are session limits and the remaining
-    integers are counts or sizes. Deriving the list here keeps the inventory
-    independent of ``_retention_values``, which the hash test below checks.
+    Integer day and month fields represent a retention period unless they
+    configure a review or warning. This inventory stays independent of
+    ``_retention_values``, which the hash test below checks.
     """
     from django.db import models as dj_models
 
@@ -703,8 +702,13 @@ def _settings_retention_fields() -> list[str]:
         for field in Settings._meta.get_fields()
         if isinstance(field, dj_models.IntegerField)
         and field.name.endswith(("_days", "_months"))
-        # Refs #2524: review/reminder intervals neither retain nor purge data.
-        and field.name not in {"retention_rejected_retry_days", "retention_open_case_inactive_days"}
+        and field.name
+        not in {
+            "retention_open_case_inactive_days",
+            "retention_rejected_retry_days",
+            "retention_urgency_red_days",
+            "retention_urgency_yellow_days",
+        }
     ]
 
 
