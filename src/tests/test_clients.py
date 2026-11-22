@@ -4,6 +4,8 @@ from datetime import timedelta
 
 import pytest
 from django.core.exceptions import ValidationError
+from django.db import connection
+from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils import timezone
 
@@ -95,7 +97,11 @@ class TestClientList:
         client.force_login(staff_user)
 
         response = client.get(reverse("core:client_list"))
-
+        clients = response.context["clients"]
+        with CaptureQueriesContext(connection) as queries:
+            clients.paginator.object_list.all().count()
+        assert len(queries) == 1
+        assert '"core_event"' not in queries[0]["sql"]
         listed_client = next(item for item in response.context["clients"] if item.pk == client_identified.pk)
         assert listed_client.last_contact == visible_at
 

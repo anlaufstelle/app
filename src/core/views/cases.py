@@ -262,7 +262,7 @@ class CaseListView(StaffRequiredMixin, FilteredPaginatedListMixin, HTMXPartialMi
         preserve_ordering_links(request, active_filters)
         context = {
             **list_column_context(request, "cases", cases, configuration=column_config),
-            **saved_filter_context(request, "cases", field_context["filters"]),
+            **saved_filter_context(request, "cases", field_context["filters"], configuration=column_config),
             "cases": cases,
             "q": self.get_search_term(request),
             "selected_status": request.GET.get("status"),

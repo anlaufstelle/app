@@ -66,7 +66,7 @@ class EventListView(AssistantOrAboveRequiredMixin, PaginatedListMixin, HTMXParti
             {
                 **options,
                 **list_column_context(request, "events", events, configuration=column_config),
-                **saved_filter_context(request, "events", filters),
+                **saved_filter_context(request, "events", filters, configuration=column_config),
                 "events": events,
                 "event_list_time_only": not request.list_sort,
                 "day_groups": (

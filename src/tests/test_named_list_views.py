@@ -386,3 +386,24 @@ def test_unselected_view_context_only_reads_saved_choices(
         context = saved_filter_context(request, kind, params)
     assert context["saved_filter_ui"]["selected"] is None
     assert context["saved_filter_ui"]["dirty"] is False
+
+
+@pytest.mark.parametrize(("kind", "column"), [("events", "occurred_at"), ("clients", "pseudonym"), ("cases", "title")])
+def test_saved_list_renders_from_one_column_configuration(client, facility, staff_user, kind, column):
+    from django.db import connection
+    from django.test.utils import CaptureQueriesContext
+
+    saved = mutate_saved_filter(
+        facility,
+        staff_user,
+        kind,
+        "create",
+        name="Ansicht",
+        definition=make_view_definition(kind, {}, facility, staff_user, ["own:base:" + column]),
+    )
+    client.force_login(staff_user)
+    with CaptureQueriesContext(connection) as queries:
+        response = client.get(f"/{kind}/", {"saved": saved.pk, "saved_revision": saved.revision})
+    assert response.status_code == 200
+    assert not response.context["saved_filter_ui"]["dirty"]
+    assert sum('FROM "core_personallistcolumns"' in query["sql"] for query in queries) == 1

@@ -4,7 +4,7 @@ from datetime import UTC, datetime, time, timedelta
 from urllib.parse import urlencode
 
 from django.contrib.contenttypes.models import ContentType
-from django.db.models import Count, Q
+from django.db.models import Count, OuterRef, Q, Subquery
 from django.db.models.functions import TruncHour
 from django.urls import reverse
 from django.utils import timezone
@@ -169,6 +169,17 @@ def get_time_range(target_date, time_filter=None):
 def events_for_feed_read(facility, user):
     """Share the event/person read boundary between feed cards and watch projections."""
     return event_targets_for_activity(facility, user).filter(is_deleted=False)
+
+
+def last_contact_time(facility, user):
+    """Annotate an already scoped, active person with their latest visible contact."""
+    contacts = (
+        Event.objects.for_facility(facility)
+        .visible_to(user)
+        .filter(client_id=OuterRef("pk"), is_deleted=False)
+        .order_by("-occurred_at")
+    )
+    return Subquery(contacts.values("occurred_at")[:1])
 
 
 def event_targets_for_activity(facility, user):

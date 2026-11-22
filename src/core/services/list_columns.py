@@ -5,7 +5,7 @@ from urllib.parse import urlencode
 
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import IntegrityError, transaction
-from django.db.models import Count, OuterRef, Q, Subquery
+from django.db.models import Count, Q
 from django.db.models.fields.json import KeyTransform
 from django.db.models.functions import JSONObject
 from django.http import Http404
@@ -21,7 +21,7 @@ from core.services.audit import log_audit_event
 from core.services.case import cases_with_live_client
 from core.services.compliance import user_can_see_document_type, user_can_see_field
 from core.services.dynamic_data import _display_entry
-from core.services.events.feed import events_for_feed_read
+from core.services.events.feed import events_for_feed_read, last_contact_time
 from core.services.extended_list_tables import EXTENDED_LISTS, table_layout
 
 LIST_ROUTES = {
@@ -191,6 +191,7 @@ def column_catalogue(facility, user, kind):
             }
         }
     sources = _sources(kind, user)
+    labels = {source: _source_label(source) for source in sources}
     catalogue = {}
     for source, entity in sources.items():
         fields = [*BASE_FIELDS[entity], ("id", _("ID"))] if source == "own" else BASE_FIELDS[entity]
@@ -198,7 +199,7 @@ def column_catalogue(facility, user, kind):
             if source != "own" and key in ("lead_user", "last_contact", "created_by"):
                 continue
             token = f"{source}:base:{key}"
-            title = label if source == "own" else f"{_source_label(source)} · {label}"
+            title = label if source == "own" else f"{labels[source]} · {label}"
             catalogue[token] = {
                 "key": token,
                 "source": source,
@@ -206,7 +207,7 @@ def column_catalogue(facility, user, kind):
                 "kind": "base",
                 "base": key,
                 "label": title,
-                "group": _source_label(source),
+                "group": labels[source],
                 "current": source != "own",
                 "linkable": True,
             }
@@ -239,9 +240,9 @@ def column_catalogue(facility, user, kind):
             label = translate_standard_field_label(field.name)
             for bound in (False, True):
                 token = f"{source}:field:{field.pk}" + (f":{doc.pk}" if bound else "")
-                title = f"{_source_label(source)} · " + (f"{doc.name} · " if bound else "") + str(label)
+                title = f"{labels[source]} · " + (f"{doc.name} · " if bound else "") + str(label)
                 group_label = doc.name if bound else _("Alle passenden Typen")
-                group = f"{_source_label(source)} · {group_label}"
+                group = f"{labels[source]} · {group_label}"
                 if bound and assignment.field_group:
                     group += f" · {assignment.field_group.name}"
                 catalogue[token] = {
@@ -435,8 +436,7 @@ def _load_source(facility, user, entity, ids, columns):
         if fields:
             queryset = queryset.annotate(_column_values=JSONObject(**fields))
     if entity == "client" and any(column.get("base") == "last_contact" for column in columns):
-        contacts = events_for_feed_read(facility, user).filter(client_id=OuterRef("pk")).order_by("-occurred_at")
-        queryset = queryset.annotate(last_contact=Subquery(contacts.values("occurred_at")[:1]))
+        queryset = queryset.annotate(last_contact=last_contact_time(facility, user))
     return {item.pk: item for item in queryset}
 
 

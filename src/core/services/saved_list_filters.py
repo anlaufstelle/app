@@ -648,7 +648,7 @@ def _view_field_schema(keys, catalogue, facility):
 
 def make_view_definition(kind, params, facility, user, columns, *, linked_columns=None, layout=None):
     from core.services.list_columns import column_catalogue, editorial_linked_columns
-    from core.services.list_ordering import resolve_ordering
+    from core.services.list_ordering import catalogue_ordering
 
     filters = make_definition(kind, params, facility, user)
     _restored, valid = restore_definition(filters, kind, facility, user)
@@ -661,8 +661,8 @@ def make_view_definition(kind, params, facility, user, columns, *, linked_column
         or len(columns) != len(set(columns))
     ):
         raise ValidationError(_("Wählen Sie höchstens 100 unterschiedliche Spalten."))
-    sort = resolve_ordering(facility, user, kind, params.get("sort", ""), strict=True)
     catalogue = column_catalogue(facility, user, kind)
+    sort = catalogue_ordering(catalogue, params.get("sort", ""), strict=True)
     schema = _view_field_schema([*columns, *([sort.lstrip("-")] if sort else [])], catalogue, facility)
     definition = {"version": 2, "filters": filters, "columns": columns, "sort": sort, "schema": schema}
     if kind == "knowledge" and linked_columns is not None:

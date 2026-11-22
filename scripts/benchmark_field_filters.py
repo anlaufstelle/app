@@ -213,11 +213,10 @@ def _prepare():
 
 
 def _queryset(path, params, user):
-    from django.db.models import Max, Q
-
-    from core.models import Client, DocumentType, Event
+    from core.models import Client, DocumentType
     from core.services.case import cases_with_live_client
     from core.services.entity_list_filters import apply_entity_list_filters, resolve_entity_list_filters
+    from core.services.events.feed import last_contact_time
     from core.services.events.list_filters import event_list_queryset, resolve_event_list_filters
     from core.services.list_ordering import apply_list_ordering
 
@@ -232,12 +231,7 @@ def _queryset(path, params, user):
         queryset = apply_entity_list_filters(
             Client.objects.for_facility(facility).filter(is_active=True, is_deleted=False), facility, user, context
         )
-        queryset = queryset.annotate(
-            last_contact=Max(
-                "events__occurred_at",
-                filter=Q(events__in=Event.objects.for_facility(facility).visible_to(user).filter(is_deleted=False)),
-            )
-        ).order_by("pseudonym")
+        queryset = queryset.annotate(last_contact=last_contact_time(facility, user)).order_by("pseudonym")
         return apply_list_ordering(queryset, request, "clients")
     context = resolve_entity_list_filters(params, facility, user, DocumentType.EntityType.CASE)
     queryset = (

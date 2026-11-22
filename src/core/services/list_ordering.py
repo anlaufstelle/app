@@ -3,7 +3,7 @@
 from urllib.parse import parse_qs, urlencode, urlsplit, urlunsplit
 
 from django.core.exceptions import ValidationError
-from django.db.models import Case, CharField, F, Func, OuterRef, Q, Subquery, Value, When
+from django.db.models import Case, CharField, F, Func, Q, Value, When
 from django.db.models.fields.json import KeyTextTransform, KeyTransform
 from django.db.models.functions import Coalesce, Concat, NullIf, Trim
 from django.db.models.lookups import Exact
@@ -14,7 +14,7 @@ from core.models import AuditLog, DocumentTypeField
 from core.services.audit import log_audit_event
 from core.services.compliance.sensitivity import allowed_sensitivities_for_user
 from core.services.dynamic_data import option_label_map
-from core.services.events.feed import events_for_feed_read
+from core.services.events.feed import last_contact_time
 from core.services.extended_list_tables import EXTENDED_LISTS
 from core.services.field_filters import _TypedFieldValue
 from core.services.list_columns import BASE_FIELDS, DEFAULT_KEYS, ENTITY, _sources, column_catalogue
@@ -67,7 +67,12 @@ def resolve_ordering(facility, user, kind, value, *, strict=False):
     """Return a canonical sort token; an empty token means the existing default."""
     if value == "":
         return ""
-    catalogue = column_catalogue(facility, user, kind)
+    return catalogue_ordering(column_catalogue(facility, user, kind), value, strict=strict)
+
+
+def catalogue_ordering(catalogue, value, *, strict=False):
+    if value == "":
+        return ""
     column = catalogue.get(value.removeprefix("-")) if isinstance(value, str) else None
     if column is not None and sortable(column):
         return value
@@ -193,8 +198,7 @@ def apply_list_ordering(qs, request, kind):
         key = column["base"]
         model = qs.model if not prefix else qs.model._meta.get_field(column["source"]).related_model
         if key == "last_contact":
-            contacts = events_for_feed_read(facility, user).filter(client_id=OuterRef("pk")).order_by("-occurred_at")
-            expression = Subquery(contacts.values("occurred_at")[:1])
+            expression = last_contact_time(facility, user)
         elif kind == "knowledge" and key in KNOWLEDGE_BASE_LOOKUPS:
             from core.services.knowledge import EDITORIAL_STATUSES, category_choices
 

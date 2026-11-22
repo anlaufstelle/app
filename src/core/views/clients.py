@@ -70,6 +70,7 @@ from core.services.entity_list_filters import (
     resolve_entity_list_filters,
 )
 from core.services.events import split_file_and_text_data
+from core.services.events.feed import last_contact_time
 from core.services.list_columns import column_configuration, list_column_context
 from core.services.list_ordering import apply_list_ordering, preserve_ordering, preserve_ordering_links
 from core.services.saved_list_filters import (
@@ -228,16 +229,7 @@ class ClientListView(AssistantOrAboveRequiredMixin, FilteredPaginatedListMixin, 
         field_context = resolve_entity_list_filters(request.GET, facility, request.user, DocumentType.EntityType.CLIENT)
         qs = apply_entity_list_filters(qs, facility, request.user, field_context)
 
-        qs = qs.annotate(
-            last_contact=Max(
-                "events__occurred_at",
-                filter=Q(
-                    events__in=Event.objects.for_facility(request.current_facility)
-                    .visible_to(request.user)
-                    .filter(is_deleted=False)
-                ),
-            ),
-        ).order_by("pseudonym")
+        qs = qs.annotate(last_contact=last_contact_time(facility, request.user)).order_by("pseudonym")
 
         qs = apply_list_ordering(qs, request, "clients")
         request.list_ordering_params = preserve_ordering(
@@ -255,7 +247,7 @@ class ClientListView(AssistantOrAboveRequiredMixin, FilteredPaginatedListMixin, 
 
         context = {
             **list_column_context(request, "clients", clients, configuration=column_config),
-            **saved_filter_context(request, "clients", field_context["filters"]),
+            **saved_filter_context(request, "clients", field_context["filters"], configuration=column_config),
             "clients": clients,
             # Refs #1736 (A): Badge „Löschung beantragt" in der Liste — eine
             # Query fuer die gerade sichtbare Seite, nicht je Zeile.
