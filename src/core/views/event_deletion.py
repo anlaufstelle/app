@@ -88,40 +88,29 @@ class DeletionRequestListView(DeletionRequestListAccessMixin, StandardTableMixin
             key: control.normalize(request.GET.get(key), facility, request.user)
             for key, control in self.table_spec.filters.items()
         }
+        status = filters["status"] or self.table_spec.filters["status"].default
         all_requests = self.table_queryset(
-            all_requests.filter(**{key: value for key, value in filters.items() if value}).order_by("-created_at", "pk")
+            all_requests.filter(
+                status=status,
+                **({"target_type": filters["target_type"]} if filters["target_type"] else {}),
+            ).order_by("-created_at", "pk")
         )
-        pending_page = self.paginate(all_requests.filter(status=DeletionRequest.Status.PENDING), request)
-        pending = list(pending_page.object_list)
-        approved = list(all_requests.filter(status=DeletionRequest.Status.APPROVED))
-        rejected = list(all_requests.filter(status=DeletionRequest.Status.REJECTED))
-        # Refs #2040: vierter Endstatus. Bewusst eine eigene Sektion und nicht
-        # zu „Abgelehnt" geschlagen — abgelehnt hat hier niemand, und der
-        # Genehmiger-Pool muss sehen, warum ein Antrag aus seiner Liste
-        # verschwunden ist.
-        withdrawn = list(all_requests.filter(status=DeletionRequest.Status.WITHDRAWN))
+        page = self.paginate(all_requests, request)
+        requests = list(page.object_list)
+        if status == DeletionRequest.Status.PENDING:
+            confirmer_ids = set(eligible_deletion_confirmers(facility).values_list("pk", flat=True))
+            for dr in requests:
+                dr.no_eligible_reviewer = not (confirmer_ids - {dr.requested_by_id})
 
-        # Setup-Guard (Refs #1053): ein Antrag ohne möglichen Genehmiger
-        # (kein aktiver Träger des Rechts „Löschbestätigung" außer der
-        # Antragsteller:in) darf nicht still blocken — Warnung rendern.
-        confirmer_ids = set(eligible_deletion_confirmers(facility).values_list("pk", flat=True))
-        for dr in pending:
-            dr.no_eligible_reviewer = not (confirmer_ids - {dr.requested_by_id})
-
-        # Refs #1736 (E): Ziel mit Pseudonym/Titel + Link statt „Client"/„Event".
-        for bucket in (pending, approved, rejected, withdrawn):
-            annotate_deletion_targets(bucket, facility, request.user)
-
+        annotate_deletion_targets(requests, facility, request.user)
         context = {
-            **self.table_context(pending_page, filters),
-            "standard_table_count": pending_page.paginator.count + len(approved) + len(rejected) + len(withdrawn),
+            **self.table_context(page, filters),
             "list_sort_all_sizes": True,
-            "request_status": filters["status"],
-            "pending_requests": pending,
-            "pending_page": pending_page,
-            "approved_requests": approved,
-            "rejected_requests": rejected,
-            "withdrawn_requests": withdrawn,
+            "request_status": status,
+            "pending_requests": requests if status == DeletionRequest.Status.PENDING else [],
+            "approved_requests": requests if status == DeletionRequest.Status.APPROVED else [],
+            "rejected_requests": requests if status == DeletionRequest.Status.REJECTED else [],
+            "withdrawn_requests": requests if status == DeletionRequest.Status.WITHDRAWN else [],
         }
         return render(request, "core/deletion_requests/list.html", context)
 

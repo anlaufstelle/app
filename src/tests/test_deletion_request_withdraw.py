@@ -285,7 +285,7 @@ class TestWithdrawUi:
         """
         withdraw_deletion_request(own_request, staff_user)
         client.force_login(lead_user)
-        response = client.get(reverse("core:deletion_request_list"))
+        response = client.get(reverse("core:deletion_request_list"), {"status": "withdrawn"})
         content = response.content.decode()
 
         assert "deletion-withdrawn-section" in content

@@ -43,6 +43,7 @@ class TableFilter:
     choices: Iterable[tuple[object, str | Promise]] | Callable = ()
     date: bool = False
     validator: Callable | None = None
+    default: str = ""
 
     def options(self, facility, user):
         if callable(self.choices):
@@ -371,7 +372,7 @@ EXTENDED_LISTS = {
             "reviewed_at": TableColumn(_("Geprüft am"), "reviewed_at"),
         },
         {
-            "status": TableFilter(_("Status"), DeletionRequest.Status.choices),
+            "status": TableFilter(_("Status"), DeletionRequest.Status.choices, default=DeletionRequest.Status.PENDING),
             "target_type": TableFilter(_("Zieltyp"), DeletionRequest.TargetType.choices),
         },
     ),

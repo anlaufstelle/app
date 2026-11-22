@@ -104,7 +104,8 @@ class StandardTableMixin(FilteredPaginatedListMixin):
                     "label": field.label,
                     "choices": choices,
                     "date": field.date,
-                    "selected": selected,
+                    "selected": selected or field.default,
+                    "required": bool(field.default),
                     "quick": key in self.table_configuration["layout"].get("quick_filters", []),
                 }
             )

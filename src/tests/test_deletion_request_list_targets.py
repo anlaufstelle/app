@@ -49,7 +49,7 @@ class TestClientTargets:
         dr = create_or_get_client_deletion_request(client_identified, staff_user, "Grund")[0]
         approve_client_deletion(dr, lead_user)
         client.force_login(admin_user)
-        approved = list(client.get(reverse(LIST_URL_NAME)).context["approved_requests"])[0]
+        approved = list(client.get(reverse(LIST_URL_NAME), {"status": "approved"}).context["approved_requests"])[0]
         assert approved.target_label == client_identified.pseudonym
         assert approved.target_url == ""
 

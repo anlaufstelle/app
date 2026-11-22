@@ -3,7 +3,7 @@
     <span {% if control.quick %}class="sr-only"{% endif %}>{{ control.label }}</span>
     {% if control.choices is not None %}
     <select id="table-filter-{{ control.key }}" name="{{ control.key }}" data-standard-table-filter class="block w-full min-h-11 rounded-md border border-subtle bg-surface px-3">
-        <option value="">{% trans "Alle" %}{% if control.quick %} · {{ control.label }}{% endif %}</option>
+        {% if not control.required %}<option value="">{% trans "Alle" %}{% if control.quick %} · {{ control.label }}{% endif %}</option>{% endif %}
         {% for value, label in control.choices %}<option value="{{ value }}"{% if value == control.selected %} selected{% endif %}>{{ label }}</option>{% endfor %}
     </select>
     {% else %}
