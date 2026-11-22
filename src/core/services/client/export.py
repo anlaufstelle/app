@@ -4,6 +4,7 @@ import weasyprint
 from django.db.models import Prefetch, Q
 from django.template.loader import render_to_string
 from django.utils import timezone
+from django.utils.translation import gettext_noop
 
 from core.models import (
     Activity,
@@ -61,7 +62,7 @@ def _soft_delete_meta(obj):
 # Verweis auf die Attachment-Zeilen (``__file__``/``__files__``-Marker). Das rohe
 # Marker-Dict waere in einem Auskunftsdokument technischer Ausschuss samt
 # Attachment-UUIDs; die lesbaren Angaben stehen im jeweiligen Anhang-Abschnitt.
-ATTACHMENT_FIELD_PLACEHOLDER = "[Dateianhang – Angaben unter „Dateianhänge“]"
+ATTACHMENT_FIELD_PLACEHOLDER = gettext_noop("[Dateianhang – Angaben unter „Dateianhänge“]")
 
 
 def _ordered_attachments(queryset):
@@ -318,6 +319,12 @@ def _gather_client_fields(client):
         "created_by": _username(client.created_by),
         **_soft_delete_meta(client),
     }
+    if client.processing_restricted:
+        fields["processing_restriction"] = {
+            "reason": client.get_processing_restriction_reason_display(),
+            "set_at": _isoformat(client.processing_restricted_at),
+            "set_by": _username(client.processing_restricted_by),
+        }
     # M2 P7 (Refs #1058): dynamische Felder gehoeren in die Auskunft, sobald der
     # Datensatz einen Typ traegt (P4b-Befund). Ohne Typ bleibt das Dict exakt so
     # wie vor M2 — Bestandstests pinnen genau diesen Schluesselsatz.

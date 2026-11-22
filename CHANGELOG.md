@@ -91,6 +91,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **Anhangsdateien bei Löschvorgängen** (#3036) — Anonymisierung, endgültige Falllöschung und Aufbewahrungslauf entfernen Anhangsdateien nach erfolgreichem Speichern der Datenbankänderungen.
 - **Historische Dokumentationstypen** (#3057) — Umbenannte Dokumentationstypen behalten ihre historischen Ereigniszahlen, wenn ihr alter Name erneut vergeben wird.
 - **Hinweis auf ausstehende Migrationen** (#3078) — Die Compliance-Übersicht verweist für die Migrationen auf den Wartungsdienst und den dokumentierten Deploy-Ablauf.
+- **Umfang und Hinweise der Datenauskunft** (#3082) — Dateiverweise folgen der Sprache des PDF. Die Auskunft weist Aufbewahrungssperren und Einschränkungen nach Art. 18 getrennt aus.
 
 ### Performance
 

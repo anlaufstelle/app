@@ -2983,3 +2983,53 @@ class TestAnonymizationRedactsOnlyOwnCaseRequests:
         # ... der fremde PENDING-Antrag bleibt wortgleich stehen.
         assert fremd_dr.reason == "Fremder Antrag"
         assert fremd_dr.status == DeletionRequest.Status.PENDING
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    ("language", "attachments", "hold_title", "restriction_title"),
+    [
+        ("de", "Dateianhänge", "Aufbewahrungssperren (Legal Holds)", "Sperrvermerk nach Art. 18 DSGVO"),
+        ("en", "File Attachments", "Retention holds (legal holds)", "Restriction of processing under Art. 18 GDPR"),
+    ],
+)
+def test_pdf_localizes_file_reference_and_separates_retention_hold_from_restriction(
+    sample_client,
+    sample_event,
+    file_field_template,
+    facility,
+    admin_user,
+    language,
+    attachments,
+    hold_title,
+    restriction_title,
+):
+    from django.utils.translation import override
+
+    from core.services.client.export import render_client_export_html
+
+    sample_event.data_json[file_field_template.slug] = {"__files__": True, "entries": []}
+    sample_event.save(update_fields=["data_json"])
+    LegalHold.objects.create(
+        facility=facility, target_type="Client", target_id=sample_client.pk, reason="Hold 123", created_by=admin_user
+    )
+    with override(language):
+        data = export_client_data(sample_client, facility, admin_user)
+        html = render_client_export_html(sample_client, facility, admin_user)
+    assert f"2. {attachments}" in html
+    assert f"“{attachments}”" in html if language == "en" else ATTACHMENT_FIELD_PLACEHOLDER in html
+    assert data["events"][0]["data"][file_field_template.slug] == ATTACHMENT_FIELD_PLACEHOLDER
+    assert hold_title in html and "Hold 123" in html
+    assert restriction_title not in html
+
+    sample_client.processing_restricted = True
+    sample_client.processing_restriction_reason = Client.RestrictionReason.ACCURACY_DISPUTED
+    sample_client.processing_restricted_at = timezone.now()
+    sample_client.processing_restricted_by = admin_user
+    sample_client.save()
+    with override(language):
+        data = export_client_data(sample_client, facility, admin_user)
+        html = render_client_export_html(sample_client, facility, admin_user)
+    assert hold_title in html and restriction_title in html
+    assert data["client"]["processing_restriction"]["set_by"] == admin_user.username
+    assert len(data["legal_holds"]) == 1

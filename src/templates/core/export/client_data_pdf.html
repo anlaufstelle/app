@@ -1,4 +1,4 @@
-{% load i18n %}
+{% load i18n core_tags %}
 <!DOCTYPE html>
 <html lang="de">
 <head>
@@ -69,15 +69,23 @@
         Feldwert ausgibt (Faelle, Faelle im Papierkorb, Spalte „Daten" der
         Kontakte). ``default_if_none`` und nicht ``default``: eine gespeicherte 0
         ist ein echter Wert und muss in der Auskunft stehen bleiben.{% endcomment %}
+        {% if client.processing_restriction %}
+        <tr><th>{% trans "Sperrvermerk nach Art. 18 DSGVO" %}</th>
+            <td>{{ client.processing_restriction.reason }}
+                {% if client.processing_restriction.set_at %}<br>{% trans "Eingeschränkt am" %} {{ client.processing_restriction.set_at }}{% endif %}
+                {% if client.processing_restriction.set_by %}<br>{% trans "Erstellt von" %} {{ client.processing_restriction.set_by }}{% endif %}
+            </td>
+        </tr>
+        {% endif %}
         {% if client.document_type %}
         <tr><th>{% trans "Dokumentationstyp" %}</th><td>{{ client.document_type }}</td></tr>
         {% for entry in client.dynamic_data %}
-        <tr><th>{{ entry.label }}</th><td>{{ entry.value|default_if_none:""|linebreaksbr }}</td></tr>
+        <tr><th>{{ entry.label }}</th><td>{{ entry.value|client_export_value|default_if_none:""|linebreaksbr }}</td></tr>
         {% endfor %}
         {% comment %}Refs #1725(a): verwaiste Felder (Slug nicht mehr am Typ) gehoeren
         zur Auskunft; separater Unterabschnitt aus ``client.dynamic_data_orphaned``.{% endcomment %}
         {% for entry in client.dynamic_data_orphaned %}
-        <tr><th>{{ entry.label }} <em>({% trans "nicht mehr zugeordnet" %})</em></th><td>{{ entry.value|default_if_none:""|linebreaksbr }}</td></tr>
+        <tr><th>{{ entry.label }} <em>({% trans "nicht mehr zugeordnet" %})</em></th><td>{{ entry.value|client_export_value|default_if_none:""|linebreaksbr }}</td></tr>
         {% endfor %}
         {% endif %}
     </table>
@@ -159,11 +167,11 @@
                     {% if case.document_type %}
                     <strong>{{ case.document_type }}</strong>
                     {% for entry in case.dynamic_data %}
-                        <br>{{ entry.label }}: {{ entry.value|default_if_none:""|linebreaksbr }}
+                        <br>{{ entry.label }}: {{ entry.value|client_export_value|default_if_none:""|linebreaksbr }}
                     {% endfor %}
                     {% comment %}Refs #1725(a): verwaiste Fall-Felder separat.{% endcomment %}
                     {% for entry in case.dynamic_data_orphaned %}
-                        <br>{{ entry.label }} <em>({% trans "nicht mehr zugeordnet" %})</em>: {{ entry.value|default_if_none:""|linebreaksbr }}
+                        <br>{{ entry.label }} <em>({% trans "nicht mehr zugeordnet" %})</em>: {{ entry.value|client_export_value|default_if_none:""|linebreaksbr }}
                     {% endfor %}
                     {% else %}-{% endif %}
                 </td>
@@ -220,10 +228,10 @@
                     {% if case.document_type %}
                     <strong>{{ case.document_type }}</strong>
                     {% for entry in case.dynamic_data %}
-                        <br>{{ entry.label }}: {{ entry.value|default_if_none:""|linebreaksbr }}
+                        <br>{{ entry.label }}: {{ entry.value|client_export_value|default_if_none:""|linebreaksbr }}
                     {% endfor %}
                     {% for entry in case.dynamic_data_orphaned %}
-                        <br>{{ entry.label }} <em>({% trans "nicht mehr zugeordnet" %})</em>: {{ entry.value|default_if_none:""|linebreaksbr }}
+                        <br>{{ entry.label }} <em>({% trans "nicht mehr zugeordnet" %})</em>: {{ entry.value|client_export_value|default_if_none:""|linebreaksbr }}
                     {% endfor %}
                     {% else %}-{% endif %}
                 </td>
@@ -260,7 +268,7 @@
             <tr>
                 <td>{{ episode.case }}</td>
                 <td>{{ episode.title }}</td>
-                <td>{% for entry in episode.dynamic_data %}<p>{{ entry.label }}: {{ entry.value|default_if_none:"" }}</p>{% endfor %}{% for entry in episode.dynamic_data_orphaned %}<p>{{ entry.label }}: {{ entry.value|default_if_none:"" }}</p>{% endfor %}</td>
+                <td>{% for entry in episode.dynamic_data %}<p>{{ entry.label }}: {{ entry.value|client_export_value|default_if_none:"" }}</p>{% endfor %}{% for entry in episode.dynamic_data_orphaned %}<p>{{ entry.label }}: {{ entry.value|client_export_value|default_if_none:"" }}</p>{% endfor %}</td>
                 <td>{{ episode.started_at }}</td>
                 <td>{{ episode.ended_at|default:"-" }}</td>
                 <td>{{ episode.created_by|default:"-" }}</td>
@@ -332,7 +340,7 @@
                 Python-Literal „None" bei leeren Bestandswerten.{% endcomment %}
                 <td>
                     {% for key, value in event.data.items %}
-                        <strong>{{ key }}:</strong> {{ value|default_if_none:"" }}{% if not forloop.last %}, {% endif %}
+                        <strong>{{ key }}:</strong> {{ value|client_export_value|default_if_none:"" }}{% if not forloop.last %}, {% endif %}
                     {% endfor %}
                 </td>
                 {% comment %}Refs #1738: ereignis-eigene Anhaenge — bis M24 fehlten
@@ -519,8 +527,8 @@
     {% comment %}Refs #1752 (Art. 18): Legal Hold erklaert, warum Daten trotz
     abgelaufener Frist noch existieren; der Loeschvorschlag benennt die anstehende
     Loeschung samt Frist.{% endcomment %}
-    <h2>{% trans "12. Aufbewahrung: Sperrvermerke und Löschvorschläge" %}</h2>
-    <h3>{% trans "Sperrvermerke (Legal Holds)" %}</h3>
+    <h2>{% trans "12. Aufbewahrungssperren und Löschvorschläge" %}</h2>
+    <h3>{% trans "Aufbewahrungssperren (Legal Holds)" %}</h3>
     {% if legal_holds %}
     <table>
         <thead>
@@ -547,7 +555,7 @@
         </tbody>
     </table>
     {% else %}
-    <p>{% trans "Keine Sperrvermerke vorhanden." %}</p>
+    <p>{% trans "Keine Aufbewahrungssperren vorhanden." %}</p>
     {% endif %}
 
     <h3>{% trans "Löschvorschläge" %}</h3>
@@ -600,7 +608,7 @@
             {% for wi in work_items %}
             <tr>
                 <td>{{ wi.title }}</td>
-                <td>{% for entry in wi.dynamic_data %}<p>{{ entry.label }}: {{ entry.value|default_if_none:"" }}</p>{% endfor %}{% for entry in wi.dynamic_data_orphaned %}<p>{{ entry.label }}: {{ entry.value|default_if_none:"" }}</p>{% endfor %}</td>
+                <td>{% for entry in wi.dynamic_data %}<p>{{ entry.label }}: {{ entry.value|client_export_value|default_if_none:"" }}</p>{% endfor %}{% for entry in wi.dynamic_data_orphaned %}<p>{{ entry.label }}: {{ entry.value|client_export_value|default_if_none:"" }}</p>{% endfor %}</td>
                 <td>{{ wi.item_type }}</td>
                 <td>{{ wi.status }}</td>
                 <td>{{ wi.priority }}</td>

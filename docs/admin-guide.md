@@ -2424,6 +2424,8 @@ Die Darstellung gilt **rückwirkend für den gesamten Bestand**. Damit können b
 
 Die Auskunft wird in der Personenansicht als **JSON** (maschinenlesbar, Art. 20) oder als **PDF** (lesbares Dokument) erzeugt. Beide Formate decken dieselben Kategorien ab; das PDF fasst zusammen. Dokumentationstypnamen von Episoden und Aufgaben stehen nur in der JSON-Auskunft, nicht im PDF. Auslösen dürfen die Rollen mit Export-Recht (Leitung, Anwendungsbetreuung); der Aufruf verlangt eine Re-Authentifizierung (Sudo-Mode), ist ratelimitiert und wird selbst im Audit-Log protokolliert.
 
+Der automatische Export umfasst die unten aufgeführten Datenkategorien. Einschlägige Inhalte privater Arbeitsnotizen prüft der Träger bei einem Auskunftsersuchen gesondert.
+
 Enthalten sind (Refs #1752):
 
 | Kategorie | Inhalt |

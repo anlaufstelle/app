@@ -2424,6 +2424,8 @@ This display rule applies **retroactively to the entire existing history**. Auth
 
 The access record is generated from the client view as **JSON** (machine-readable, Art. 20) or as **PDF** (human-readable document). Both formats cover the same categories; the PDF summarizes. Documentation type names for episodes and tasks appear only in the JSON access record, not in the PDF. Only roles with export permission (lead, application support) may trigger it; the request requires re-authentication (sudo mode), is rate-limited, and is itself recorded in the audit log.
 
+The automatic export covers the data categories listed below. The operator reviews relevant private notes separately when responding to an access request.
+
 Included (Refs #1752):
 
 | Category | Content |
@@ -2637,5 +2639,5 @@ Person anonymization clears these dynamic fields as well as related titles and g
 
 <!-- translation-source: docs/admin-guide.md -->
 <!-- translation-version: v0.99.11 -->
-<!-- source-hash: 9c49deaf670404d1130b7543bf579ab90fc7d9fc -->
+<!-- source-hash: e75cf2e012de2a73a395522760da2c75534536fc -->
 <!-- translation-date: 2026-11-21 -->

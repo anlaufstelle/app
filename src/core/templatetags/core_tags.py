@@ -13,6 +13,13 @@ from core.services.account_labels import ACCOUNT_STATE_TEXT, account_label
 register = template.Library()
 
 
+@register.filter
+def client_export_value(value):
+    from core.services.client.export import ATTACHMENT_FIELD_PLACEHOLDER
+
+    return _(ATTACHMENT_FIELD_PLACEHOLDER) if value == ATTACHMENT_FIELD_PLACEHOLDER else value
+
+
 @register.simple_tag
 def stopwatch_attrs():
     """Stopwatch marker and labels for the shared input of the offline form (Refs #2783)."""

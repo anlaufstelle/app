@@ -445,7 +445,8 @@ PROCESSING_ACTIVITIES = [
             _("Antragsteller:in (sofern identifiziert)"),
             _("Antrags-Typ (Auskunft, Berichtigung, Löschung, ...)"),
             _("Bearbeitungs-Status und -datum"),
-            _("Erzeugte Datenpakete (JSON, PDF) mit allen personenbezogenen Daten der Person"),
+            _("Automatische Datenpakete (JSON, PDF) mit den der Person zugeordneten Datenkategorien der Anwendung"),
+            _("Gesonderte Prüfung einschlägiger Inhalte privater Arbeitsnotizen durch den Träger"),
             _("Korrespondenz / Aktenvermerke der Anwendungsbetreuung"),
         ],
         "recipients": [
