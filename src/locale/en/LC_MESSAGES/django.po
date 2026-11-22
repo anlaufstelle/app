@@ -2,7 +2,7 @@
 msgid ""
 msgstr ""
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-21 23:49+0100\n"
+"POT-Creation-Date: 2026-11-22 13:41+0100\n"
 "Language: en\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
@@ -3455,10 +3455,6 @@ msgstr "Please specify the document type only once (object or ID, not both)."
 msgid "Der Dokumentationstyp existiert nicht."
 msgstr "The document type does not exist."
 
-#: src/core/services/client/main.py:694
-msgid "Nur die Leitung darf eine qualifizierte Person herabstufen."
-msgstr "Only the lead may downgrade a qualified person."
-
 #: src/core/services/client/main.py:771
 msgid ""
 "Diese Person wurde gelöscht oder anonymisiert — es können keine Daten mehr "
@@ -3508,10 +3504,6 @@ msgid ""
 "Prinzip)."
 msgstr ""
 "You cannot review your own rectification request (four-eyes principle)."
-
-#: src/core/services/client/rectification.py:243
-msgid "Nur die Leitung darf Berichtigungsanträge prüfen."
-msgstr "Only the lead may review rectification requests."
 
 #: src/core/services/client/rectification.py:300
 msgid ""
@@ -3675,12 +3667,6 @@ msgstr "Requester (if identified)"
 #: src/core/services/compliance/vvt.py:263
 msgid "Bearbeitungs-Status und -datum"
 msgstr "Processing status and date"
-
-#: src/core/services/compliance/vvt.py:264
-msgid ""
-"Erzeugte Datenpakete (JSON, PDF) mit allen personenbezogenen Daten der Person"
-msgstr ""
-"Generated data packages (JSON, PDF) with all personal data of the person"
 
 #: src/core/services/compliance/vvt.py:265
 msgid "Korrespondenz / Aktenvermerke der Anwendungsbetreuung"
@@ -7796,21 +7782,9 @@ msgstr "Review note"
 msgid "Keine Berichtigungsanträge vorhanden."
 msgstr "No rectification requests."
 
-#: src/templates/core/export/client_data_pdf.html:441
-msgid "12. Aufbewahrung: Sperrvermerke und Löschvorschläge"
-msgstr "12. Retention: Legal Holds and Deletion Proposals"
-
-#: src/templates/core/export/client_data_pdf.html:442
-msgid "Sperrvermerke (Legal Holds)"
-msgstr "Legal holds"
-
 #: src/templates/core/export/client_data_pdf.html:450
 msgid "Läuft ab am"
 msgstr "Expires on"
-
-#: src/templates/core/export/client_data_pdf.html:469
-msgid "Keine Sperrvermerke vorhanden."
-msgstr "No legal holds available."
 
 #: src/templates/core/export/client_data_pdf.html:499
 msgid "Keine Löschvorschläge vorhanden."
@@ -8604,12 +8578,6 @@ msgstr "Please enter at least 2 characters."
 msgid "Keine Ergebnisse für „%(term)s\""
 msgstr "No results for \"%(term)s\""
 
-#: src/templates/core/search/partials/_empty.html:32
-msgid ""
-"Geprüft wurden Pseudonyme und die offen gespeicherten Inhalte von "
-"Ereignissen."
-msgstr "Pseudonyms and unprotected event contents were checked."
-
 #: src/templates/core/search/partials/_empty.html:44
 msgid "Neue Personen legt eine Fachkraft an."
 msgstr "New people are created by a staff member."
@@ -8652,10 +8620,6 @@ msgstr "Show all %(count)s people"
 #: src/templates/core/search/partials/results.html:42
 msgid "Tippfehler-tolerante Treffer – könnten gemeint sein."
 msgstr "Typo-tolerant matches – might be what you meant."
-
-#: src/templates/core/search/partials/results.html:61
-msgid "Gesucht wird in den offen gespeicherten Feldinhalten der Ereignisse."
-msgstr "Searches the unprotected field contents of events."
 
 #: src/templates/core/search/partials/results.html:71
 #, python-format
@@ -13301,10 +13265,6 @@ msgstr "All migrations applied."
 msgid "%(count)s ausstehende Migration(en)."
 msgstr "%(count)s pending migration(s)."
 
-#: src/core/services/compliance/system_info.py:39
-msgid "docker compose exec web python manage.py migrate ausführen."
-msgstr "Run docker compose exec web python manage.py migrate."
-
 #: src/core/services/compliance/system_info.py:49
 #, python-format
 msgid "App %(app_version)s, Django %(django_version)s, Python %(python_version)s"
@@ -16163,7 +16123,7 @@ msgstr "No matching articles found."
 
 #: src/templates/core/knowledge/_results.html:28
 msgid "Hier erscheinen die veröffentlichten Artikel Ihrer Einrichtung."
-msgstr "Published articles for your organisation appear here."
+msgstr "Published articles for your facility appear here."
 
 #: src/templates/core/knowledge/_search_status.html:3
 #, python-format
@@ -16681,10 +16641,6 @@ msgstr "%(owner)s for file %(name)s"
 #: src/core/forms/events.py
 msgid "Dieser Zeitpunkt liegt außerhalb der Aufbewahrungsfrist; der Kontakt würde beim nächsten Löschlauf entfernt. Bitte das Datum prüfen."
 msgstr "This date is outside the retention period; the contact would be removed by the next deletion run. Please check the date."
-
-#: src/core/forms/rectification.py
-msgid "Dieser Wert passt nicht zum Feld. Datum als JJJJ-MM-TT, Uhrzeit als HH:MM, Zahl ohne Komma und Ja/Nein als true oder false eingeben."
-msgstr "This value does not fit the field. Enter a date as YYYY-MM-DD, a time as HH:MM, a number without a comma and yes/no as true or false."
 
 #: src/core/forms/events.py:264
 msgid "Stoppuhr"
@@ -17537,3 +17493,60 @@ msgstr "Quick tally offers active, enabled event types without a minimum contact
 
 msgid "Ein Tipp auf „Telefon“ zählt einen anonymen Kurzkontakt und speichert den gewählten Kontaktweg."
 msgstr "Tap “Phone” to count a brief anonymous contact and record the contact channel."
+
+#: src/core/forms/rectification.py:15
+msgid "Dieser Wert passt nicht zum Feld. Datum als JJJJ-MM-TT, Uhrzeit als HH:MM, eine Ganzzahl und Ja/Nein als true oder false eingeben."
+msgstr "This value does not fit the field. Enter a date as YYYY-MM-DD, a time as HH:MM, an integer, and yes/no as true or false."
+
+#: src/core/services/client/export.py:65
+msgid "[Dateianhang – Angaben unter „Dateianhänge“]"
+msgstr "[Attachment – see “File Attachments” for details]"
+
+#: src/core/services/client/main.py:931
+msgid "Nur Leitung und Anwendungsbetreuung dürfen eine qualifizierte Person herabstufen."
+msgstr "Only managers and application support may downgrade a qualified person."
+
+#: src/core/services/client/rectification.py:310
+msgid "Nur Leitung und Anwendungsbetreuung dürfen Berichtigungsanträge prüfen."
+msgstr "Only managers and application support may review rectification requests."
+
+#: src/core/services/compliance/system_info.py:40
+msgid "Migrationen über den Wartungsdienst ausführen. Betriebshandbuch, Abschnitt 1.2: docker compose run --rm --entrypoint=/app/docker-migrate.sh maintenance"
+msgstr "Run migrations through the maintenance service. Operations runbook, section 1.2: docker compose run --rm --entrypoint=/app/docker-migrate.sh maintenance"
+
+#: src/core/services/compliance/vvt.py:448
+msgid "Automatische Datenpakete (JSON, PDF) mit den der Person zugeordneten Datenkategorien der Anwendung"
+msgstr "Automatic data packages (JSON, PDF) with the application's data categories linked to the person"
+
+#: src/core/services/compliance/vvt.py:449
+msgid "Gesonderte Prüfung einschlägiger Inhalte privater Arbeitsnotizen durch den Träger"
+msgstr "Separate review of relevant private notes by the operator"
+
+#: src/templates/core/export/client_data_pdf.html:77
+msgid "Sperrvermerk nach Art. 18 DSGVO"
+msgstr "Restriction of processing under Art. 18 GDPR"
+
+#: src/templates/core/export/client_data_pdf.html:551
+msgid "12. Aufbewahrungssperren und Löschvorschläge"
+msgstr "12. Retention Holds and Deletion Proposals"
+
+#: src/templates/core/export/client_data_pdf.html:552
+msgid "Aufbewahrungssperren (Legal Holds)"
+msgstr "Retention holds (legal holds)"
+
+#: src/templates/core/export/client_data_pdf.html:579
+msgid "Keine Aufbewahrungssperren vorhanden."
+msgstr "No retention holds."
+
+#: src/templates/core/search/partials/_empty.html:32
+msgid "Geprüft wurden Pseudonyme und freigegebene, unverschlüsselte Ereignisfelder der Schutzstufe „Normal“."
+msgstr "The search checked pseudonyms and unencrypted event fields enabled for search at the Normal protection level."
+
+#: src/templates/core/search/partials/results.html:65
+msgid "Die Suche prüft Pseudonyme und freigegebene, unverschlüsselte Ereignisfelder der Schutzstufe „Normal“. Sie zeigt nur Treffer, die deine Rolle öffnen darf."
+msgstr "Search checks pseudonyms and unencrypted event fields enabled for search at the Normal protection level. It only shows results your role can open."
+
+#: src/templates/core/statistics/partials/report_panel.html:76
+#, python-format
+msgid "Aggregate mit weniger als %(threshold)s Datensätzen werden unterdrückt (k-Anonymität). Bei Gruppen mit Personenbezug gilt die Mindestzahl auch für verschiedene Personen."
+msgstr "Aggregates with fewer than %(threshold)s records are suppressed (k-anonymity). For groups linked to people, the minimum also applies to the number of distinct people."

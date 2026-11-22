@@ -2,7 +2,7 @@
 msgid ""
 msgstr ""
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-21 23:49+0100\n"
+"POT-Creation-Date: 2026-11-22 13:41+0100\n"
 "Language: de\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
@@ -3484,10 +3484,6 @@ msgstr ""
 msgid "Der Dokumentationstyp existiert nicht."
 msgstr "Der Dokumentationstyp existiert nicht."
 
-#: src/core/services/client/main.py:694
-msgid "Nur die Leitung darf eine qualifizierte Person herabstufen."
-msgstr "Nur die Leitung darf eine qualifizierte Person herabstufen."
-
 #: src/core/services/client/main.py:771
 msgid ""
 "Diese Person wurde gelöscht oder anonymisiert — es können keine Daten mehr "
@@ -3539,10 +3535,6 @@ msgid ""
 msgstr ""
 "Sie können Ihren eigenen Berichtigungsantrag nicht prüfen (Vier-Augen-"
 "Prinzip)."
-
-#: src/core/services/client/rectification.py:243
-msgid "Nur die Leitung darf Berichtigungsanträge prüfen."
-msgstr "Nur die Leitung darf Berichtigungsanträge prüfen."
 
 #: src/core/services/client/rectification.py:300
 msgid ""
@@ -3707,12 +3699,6 @@ msgstr "Antragsteller:in (sofern identifiziert)"
 #: src/core/services/compliance/vvt.py:263
 msgid "Bearbeitungs-Status und -datum"
 msgstr "Bearbeitungs-Status und -datum"
-
-#: src/core/services/compliance/vvt.py:264
-msgid ""
-"Erzeugte Datenpakete (JSON, PDF) mit allen personenbezogenen Daten der Person"
-msgstr ""
-"Erzeugte Datenpakete (JSON, PDF) mit allen personenbezogenen Daten der Person"
 
 #: src/core/services/compliance/vvt.py:265
 msgid "Korrespondenz / Aktenvermerke der Anwendungsbetreuung"
@@ -7863,21 +7849,9 @@ msgstr "Prüfvermerk"
 msgid "Keine Berichtigungsanträge vorhanden."
 msgstr "Keine Berichtigungsanträge vorhanden."
 
-#: src/templates/core/export/client_data_pdf.html:441
-msgid "12. Aufbewahrung: Sperrvermerke und Löschvorschläge"
-msgstr "12. Aufbewahrung: Sperrvermerke und Löschvorschläge"
-
-#: src/templates/core/export/client_data_pdf.html:442
-msgid "Sperrvermerke (Legal Holds)"
-msgstr "Sperrvermerke (Legal Holds)"
-
 #: src/templates/core/export/client_data_pdf.html:450
 msgid "Läuft ab am"
 msgstr "Läuft ab am"
-
-#: src/templates/core/export/client_data_pdf.html:469
-msgid "Keine Sperrvermerke vorhanden."
-msgstr "Keine Sperrvermerke vorhanden."
 
 #: src/templates/core/export/client_data_pdf.html:499
 msgid "Keine Löschvorschläge vorhanden."
@@ -8680,14 +8654,6 @@ msgstr "Bitte mindestens 2 Zeichen eingeben."
 msgid "Keine Ergebnisse für „%(term)s\""
 msgstr "Keine Ergebnisse für „%(term)s\""
 
-#: src/templates/core/search/partials/_empty.html:32
-msgid ""
-"Geprüft wurden Pseudonyme und die offen gespeicherten Inhalte von "
-"Ereignissen."
-msgstr ""
-"Geprüft wurden Pseudonyme und die offen gespeicherten Inhalte von "
-"Ereignissen."
-
 #: src/templates/core/search/partials/_empty.html:44
 msgid "Neue Personen legt eine Fachkraft an."
 msgstr "Neue Personen legt eine Fachkraft an."
@@ -8730,10 +8696,6 @@ msgstr "Alle %(count)s Personen anzeigen"
 #: src/templates/core/search/partials/results.html:42
 msgid "Tippfehler-tolerante Treffer – könnten gemeint sein."
 msgstr "Tippfehler-tolerante Treffer – könnten gemeint sein."
-
-#: src/templates/core/search/partials/results.html:61
-msgid "Gesucht wird in den offen gespeicherten Feldinhalten der Ereignisse."
-msgstr "Gesucht wird in den offen gespeicherten Feldinhalten der Ereignisse."
 
 #: src/templates/core/search/partials/results.html:71
 #, python-format
@@ -13389,10 +13351,6 @@ msgstr "Alle Migrationen angewendet."
 msgid "%(count)s ausstehende Migration(en)."
 msgstr "%(count)s ausstehende Migration(en)."
 
-#: src/core/services/compliance/system_info.py:39
-msgid "docker compose exec web python manage.py migrate ausführen."
-msgstr "docker compose exec web python manage.py migrate ausführen."
-
 #: src/core/services/compliance/system_info.py:49
 #, python-format
 msgid "App %(app_version)s, Django %(django_version)s, Python %(python_version)s"
@@ -16770,10 +16728,6 @@ msgstr "%(owner)s zur Datei %(name)s"
 msgid "Dieser Zeitpunkt liegt außerhalb der Aufbewahrungsfrist; der Kontakt würde beim nächsten Löschlauf entfernt. Bitte das Datum prüfen."
 msgstr "Dieser Zeitpunkt liegt außerhalb der Aufbewahrungsfrist; der Kontakt würde beim nächsten Löschlauf entfernt. Bitte das Datum prüfen."
 
-#: src/core/forms/rectification.py
-msgid "Dieser Wert passt nicht zum Feld. Datum als JJJJ-MM-TT, Uhrzeit als HH:MM, Zahl ohne Komma und Ja/Nein als true oder false eingeben."
-msgstr "Dieser Wert passt nicht zum Feld. Datum als JJJJ-MM-TT, Uhrzeit als HH:MM, Zahl ohne Komma und Ja/Nein als true oder false eingeben."
-
 #: src/core/forms/events.py:264
 msgid "Stoppuhr"
 msgstr "Stoppuhr"
@@ -17625,3 +17579,60 @@ msgstr "Die Strichliste bietet aktive, freigegebene Ereignistypen ohne Mindest-K
 
 msgid "Ein Tipp auf „Telefon“ zählt einen anonymen Kurzkontakt und speichert den gewählten Kontaktweg."
 msgstr "Ein Tipp auf „Telefon“ zählt einen anonymen Kurzkontakt und speichert den gewählten Kontaktweg."
+
+#: src/core/forms/rectification.py:15
+msgid "Dieser Wert passt nicht zum Feld. Datum als JJJJ-MM-TT, Uhrzeit als HH:MM, eine Ganzzahl und Ja/Nein als true oder false eingeben."
+msgstr "Dieser Wert passt nicht zum Feld. Datum als JJJJ-MM-TT, Uhrzeit als HH:MM, eine Ganzzahl und Ja/Nein als true oder false eingeben."
+
+#: src/core/services/client/export.py:65
+msgid "[Dateianhang – Angaben unter „Dateianhänge“]"
+msgstr "[Dateianhang – Angaben unter „Dateianhänge“]"
+
+#: src/core/services/client/main.py:931
+msgid "Nur Leitung und Anwendungsbetreuung dürfen eine qualifizierte Person herabstufen."
+msgstr "Nur Leitung und Anwendungsbetreuung dürfen eine qualifizierte Person herabstufen."
+
+#: src/core/services/client/rectification.py:310
+msgid "Nur Leitung und Anwendungsbetreuung dürfen Berichtigungsanträge prüfen."
+msgstr "Nur Leitung und Anwendungsbetreuung dürfen Berichtigungsanträge prüfen."
+
+#: src/core/services/compliance/system_info.py:40
+msgid "Migrationen über den Wartungsdienst ausführen. Betriebshandbuch, Abschnitt 1.2: docker compose run --rm --entrypoint=/app/docker-migrate.sh maintenance"
+msgstr "Migrationen über den Wartungsdienst ausführen. Betriebshandbuch, Abschnitt 1.2: docker compose run --rm --entrypoint=/app/docker-migrate.sh maintenance"
+
+#: src/core/services/compliance/vvt.py:448
+msgid "Automatische Datenpakete (JSON, PDF) mit den der Person zugeordneten Datenkategorien der Anwendung"
+msgstr "Automatische Datenpakete (JSON, PDF) mit den der Person zugeordneten Datenkategorien der Anwendung"
+
+#: src/core/services/compliance/vvt.py:449
+msgid "Gesonderte Prüfung einschlägiger Inhalte privater Arbeitsnotizen durch den Träger"
+msgstr "Gesonderte Prüfung einschlägiger Inhalte privater Arbeitsnotizen durch den Träger"
+
+#: src/templates/core/export/client_data_pdf.html:77
+msgid "Sperrvermerk nach Art. 18 DSGVO"
+msgstr "Sperrvermerk nach Art. 18 DSGVO"
+
+#: src/templates/core/export/client_data_pdf.html:551
+msgid "12. Aufbewahrungssperren und Löschvorschläge"
+msgstr "12. Aufbewahrungssperren und Löschvorschläge"
+
+#: src/templates/core/export/client_data_pdf.html:552
+msgid "Aufbewahrungssperren (Legal Holds)"
+msgstr "Aufbewahrungssperren (Legal Holds)"
+
+#: src/templates/core/export/client_data_pdf.html:579
+msgid "Keine Aufbewahrungssperren vorhanden."
+msgstr "Keine Aufbewahrungssperren vorhanden."
+
+#: src/templates/core/search/partials/_empty.html:32
+msgid "Geprüft wurden Pseudonyme und freigegebene, unverschlüsselte Ereignisfelder der Schutzstufe „Normal“."
+msgstr "Geprüft wurden Pseudonyme und freigegebene, unverschlüsselte Ereignisfelder der Schutzstufe „Normal“."
+
+#: src/templates/core/search/partials/results.html:65
+msgid "Die Suche prüft Pseudonyme und freigegebene, unverschlüsselte Ereignisfelder der Schutzstufe „Normal“. Sie zeigt nur Treffer, die deine Rolle öffnen darf."
+msgstr "Die Suche prüft Pseudonyme und freigegebene, unverschlüsselte Ereignisfelder der Schutzstufe „Normal“. Sie zeigt nur Treffer, die deine Rolle öffnen darf."
+
+#: src/templates/core/statistics/partials/report_panel.html:76
+#, python-format
+msgid "Aggregate mit weniger als %(threshold)s Datensätzen werden unterdrückt (k-Anonymität). Bei Gruppen mit Personenbezug gilt die Mindestzahl auch für verschiedene Personen."
+msgstr "Aggregate mit weniger als %(threshold)s Datensätzen werden unterdrückt (k-Anonymität). Bei Gruppen mit Personenbezug gilt die Mindestzahl auch für verschiedene Personen."
