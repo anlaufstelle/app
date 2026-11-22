@@ -10,7 +10,7 @@ import sys
 import pytest
 from playwright.sync_api import expect
 
-from ._helpers import SEED_PASSWORD, SHELL_TIMEOUT_SECONDS, run_child
+from ._helpers import SEED_PASSWORD, SHELL_TIMEOUT_SECONDS, django_shell, run_child
 
 pytestmark = pytest.mark.e2e
 
@@ -297,8 +297,27 @@ class TestZZMFASettingsBackupSection:
                 page.wait_for_url(f"{base_url}/start/")
 
                 page.goto(f"{base_url}/mfa/settings/")
-                assert page.locator("[data-testid='backup-codes-regenerate-toggle']").is_visible()
-                assert page.locator("[data-testid='backup-codes-counter']").is_visible()
+                expect(page.get_by_test_id("backup-codes-counter")).to_be_visible()
+                regenerate = page.get_by_test_id("backup-codes-regenerate-toggle")
+                expect(regenerate).to_have_count(0)
+                expect(page.get_by_text("eine gültige E-Mail-Adresse für dein Konto")).to_be_visible()
+
+                django_shell(
+                    e2e_env,
+                    "from core.models import User; "
+                    "User.objects.filter(username='admin', email='').update(email='recovery@example.org')",
+                )
+                try:
+                    page.reload(wait_until="domcontentloaded")
+                    expect(regenerate).to_be_visible()
+                    regenerate.click()
+                    expect(page.get_by_test_id("backup-codes-regenerate-token")).to_be_visible()
+                finally:
+                    django_shell(
+                        e2e_env,
+                        "from core.models import User; "
+                        "User.objects.filter(username='admin', email='recovery@example.org').update(email='')",
+                    )
             finally:
                 context.close()
         finally:
