@@ -106,6 +106,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **Löschfreigabe für Wissensartikel** (#3058) — Änderungen am Artikel erfordern eine erneute Prüfung des offenen Löschantrags.
 - **Löschfrist beim Schließen von Fällen** (#3059) — Wiederholtes Schließen eines bereits geschlossenen Falls verschiebt seine Löschfrist nicht mehr.
 - **Bereinigung verwaister Dateien** (#3061) — Nicht lesbare Verzeichnisse führen zu einem Fehlerstatus. Der nächste Bereinigungslauf prüft sie erneut.
+- **Zuweisung von Folgeaufgaben** (#3062) — Folgeaufgaben übernehmen nur aktive Konten, die weiterhin zuweisbar sind.
 
 ### Performance
 

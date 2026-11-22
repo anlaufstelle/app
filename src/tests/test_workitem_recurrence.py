@@ -101,6 +101,17 @@ class TestWorkItemRecurrence:
         # Due date advanced by one interval.
         assert new_wi.due_date == date(2026, 5, 30)
 
+    def test_completion_does_not_copy_a_disabled_assignee(self, staff_user, lead_user, recurring_monthly_workitem):
+        staff_user.is_active = False
+        staff_user.save(update_fields=["is_active"])
+
+        update_workitem_status(recurring_monthly_workitem, WorkItem.Status.DONE, lead_user)
+
+        follow_up = WorkItem.objects.get(title=recurring_monthly_workitem.title, status=WorkItem.Status.OPEN)
+        assert follow_up.assigned_to_id is None
+        recurring_monthly_workitem.refresh_from_db()
+        assert recurring_monthly_workitem.assigned_to_id == staff_user.pk
+
     def test_weekly_adds_7_days_to_due_date(self, staff_user, recurring_weekly_workitem):
         update_workitem_status(recurring_weekly_workitem, WorkItem.Status.DONE, staff_user)
 

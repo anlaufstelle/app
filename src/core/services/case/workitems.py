@@ -1153,11 +1153,20 @@ def duplicate_recurring_workitem(workitem, user):
         offset = source.due_date - source.remind_at
         new_remind_at = new_due_date - offset
 
+    assignee_id = source.assigned_to_id
+    if assignee_id is not None:
+        assignee_id = (
+            assignable_workitem_users(source.facility_id)
+            .select_for_update(no_key=True)
+            .filter(pk=assignee_id)
+            .values_list("pk", flat=True)
+            .first()
+        )
     new_workitem = WorkItem.objects.create(
         facility_id=source.facility_id,
         created_by=user,
         client_id=source.client_id,
-        assigned_to_id=source.assigned_to_id,
+        assigned_to_id=assignee_id,
         item_type=source.item_type,
         title=source.title,
         document_type=source.document_type,
