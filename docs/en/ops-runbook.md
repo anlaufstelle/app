@@ -315,6 +315,8 @@ docker compose "${compose_files[@]}" run --rm maintenance \
 
 **Important:** Not all migrations are backward-compatible. `RunPython` operations without `reverse_code` cannot be rolled back. Always check the changelog for irreversible migrations before an update.
 
+**Global list preferences (0224).** Reverting to 0219 requires all personal columns and saved filters to belong to a facility. If either table contains a global preference, 0224 stops before changing the schema. Keep the current version or restore the verified pre-upgrade backup with its matching application version. Restoring that backup discards subsequent changes.
+
 #### Special Case: Attachment Chain `0129`–`0131` (Owner-Generic File Attachments) + Hardening `0133`
 
 Milestone 24 (#1738,
@@ -3414,4 +3416,4 @@ Check lock-file drift     make deps-check
 <!-- translation-source: docs/ops-runbook.md -->
 <!-- translation-version: v0.99.11 -->
 <!-- translation-date: 2026-11-17 -->
-<!-- source-hash: 48db778c12e14b97f977d88b741c290ba8b733ae -->
+<!-- source-hash: b663a7426d7dc31dc22804b61ab4e469bf968173 -->

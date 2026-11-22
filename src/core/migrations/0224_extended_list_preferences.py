@@ -2,6 +2,20 @@
 
 import django.db.models.deletion
 from django.db import migrations, models
+from django.db.migrations.exceptions import IrreversibleError
+
+from core.utils.migration_guards import assert_migration_role_bypasses_rls
+
+
+def guard_global_preferences(apps, schema_editor):
+    assert_migration_role_bypasses_rls(schema_editor)
+    for name in ("PersonalListColumns", "SavedListFilter"):
+        model = apps.get_model("core", name)
+        if model.objects.using(schema_editor.connection.alias).filter(facility_id=None).exists():
+            raise IrreversibleError(
+                f"Cannot reverse 0224 with global {name} preferences. Keep the current schema "
+                "or restore the verified pre-upgrade backup with its matching application version."
+            )
 
 
 class Migration(migrations.Migration):
@@ -91,4 +105,5 @@ class Migration(migrations.Migration):
                 nulls_distinct=False,
             ),
         ),
+        migrations.RunPython(migrations.RunPython.noop, guard_global_preferences),
     ]

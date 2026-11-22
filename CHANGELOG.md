@@ -9,6 +9,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Erforderliche Betreiber-Aktionen
 
 - **PostgreSQL-Image aktualisieren** (#2915) — Nach einem Backup das neue `postgres:18-alpine`-Image für `db` beziehen und den Dienst mit den Compose-Dateien des eigenen Stacks neu erstellen. Die Schritte stehen im [Ops-Runbook § 1.2](docs/ops-runbook.md#12-deploy-schritte).
+- **Rückweg bei globalen Listenpräferenzen** (#3071) — Enthält der Bestand globale Listenpräferenzen, für den Rückweg über 0224 die passende Vorgängerversion aus dem geprüften Vorab-Backup wiederherstellen. Die Schritte stehen im [Ops-Runbook § 2](docs/ops-runbook.md#2-rollback-prozedur).
 
 ### Security
 

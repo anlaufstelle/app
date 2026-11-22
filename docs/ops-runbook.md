@@ -313,6 +313,8 @@ docker compose "${compose_files[@]}" run --rm maintenance \
 
 **Wichtig:** Nicht alle Migrationen sind rueckwaerts-kompatibel. `RunPython`-Operationen ohne `reverse_code` koennen nicht zurueckgerollt werden. Vor einem Update immer das Changelog auf irreversible Migrationen pruefen.
 
+**Globale Listenpräferenzen (0224).** Nur mit ausschließlich einrichtungsbezogenen Spalteneinstellungen und gespeicherten Filtern ist der Rückweg auf 0219 möglich. Existiert eine globale Einstellung in einer der beiden Tabellen, bricht 0224 vor dem Schemawechsel ab. Behalten Sie die aktuelle Version oder stellen Sie den geprüften Satz von vor dem Upgrade mit der passenden Anwendungsversion wieder her. Dabei gehen seit dem Backup entstandene Änderungen verloren.
+
 #### Sonderfall: Attachment-Kette `0129`–`0131` (owner-generische Dateianhaenge) + Haertung `0133`
 
 Milestone 24 (#1738,
