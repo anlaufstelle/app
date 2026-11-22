@@ -62,7 +62,10 @@ def _backup_sandbox(tmp_path: Path) -> tuple[Path, Path, Path]:
         bindir / "docker",
         """#!/usr/bin/env bash
 printf '%s\\n' "$*" >> "$DOCKER_LOG"
-if [[ "$*" == *" exec -T cron cat /data/audit_hwm.json"* ]]; then
+if [[ "$*" == *"pg_export_snapshot()"* ]]; then
+    echo '00000001-00000002-1'
+    cat >/dev/null
+elif [[ "$*" == *" exec -T cron cat /data/audit_hwm.json"* ]]; then
     printf '%s\\n' "$TEST_HWM_JSON"
 elif [[ "$*" == *"SELECT COUNT(*) FROM core_"* ]]; then
     printf '1\\n'

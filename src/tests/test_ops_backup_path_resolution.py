@@ -46,6 +46,9 @@ elif [[ "$*" == *"FROM pg_trigger"* ]]; then
 elif [[ "$*" == *"UPDATE core_auditlog"* ]]; then
     printf 'auditlog is immutable\\n' >&2
     exit 1
+elif [[ "$*" == *"pg_export_snapshot()"* ]]; then
+    echo '00000001-00000002-1'
+    cat >/dev/null
 elif [[ "$*" == *"SELECT COUNT(*)"* ]]; then
     printf '1\\n'
 elif [[ "$*" == *" exec -T cron cat "* ]]; then

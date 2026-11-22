@@ -82,7 +82,10 @@ def _sandbox(tmp_path: Path, *, anchor_path: str | None) -> tuple[Path, Path]:
     _write_executable(
         bindir / "docker",
         """#!/usr/bin/env bash
-if [[ "$*" == *" exec -T cron cat "* ]]; then
+if [[ "$*" == *"pg_export_snapshot()"* ]]; then
+    echo '00000001-00000002-1'
+    cat >/dev/null
+elif [[ "$*" == *" exec -T cron cat "* ]]; then
     if [[ "${TEST_HWM_MODE:-ok}" == "missing" ]]; then
         exit 1
     fi

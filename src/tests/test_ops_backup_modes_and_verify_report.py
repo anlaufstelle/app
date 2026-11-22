@@ -35,7 +35,10 @@ pytestmark = [pytest.mark.architecture, pytest.mark.skipif(REAL_OPENSSL is None,
 
 RUN_STUB = """#!/usr/bin/env bash
 printf 'docker %s\\n' "$*" >> "$ACTION_LOG"
-if [[ "$*" == *"SELECT COUNT(*) FROM core_"* ]]; then
+if [[ "$*" == *"pg_export_snapshot()"* ]]; then
+    echo '00000001-00000002-1'
+    cat >/dev/null
+elif [[ "$*" == *"SELECT COUNT(*) FROM core_"* ]]; then
     printf '3\\n'
 elif [[ "$*" == *" pg_dump "* ]]; then
     printf -- '-- dump\\nSELECT 1;\\n'

@@ -311,12 +311,24 @@ MANIFEST_FILE="${WORK_DIR}/anlaufstelle_${TIMESTAMP}.manifest"
 # erst nach Erzeugung aller Satzartefakte, damit es deren Kennung und Hashes
 # kryptografisch bindet. Die Betriebsanleitung fordert fuer den Satz weiterhin
 # Schreibruhe; das Manifest ersetzt keinen Snapshot ueber DB und Medien.
+# Keep the exporting transaction open until all readers have finished.
+coproc SNAPSHOT_DB {
+    docker compose -f "$COMPOSE_FILE" exec -T -e PGPASSWORD db \
+        psql -XqAt -v ON_ERROR_STOP=1 -U "$DUMP_USER" -d "$POSTGRES_DB" \
+        -c 'BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY; SELECT pg_export_snapshot();' -f -
+}
+snapshot_pid=$SNAPSHOT_DB_PID
+snapshot_input=${SNAPSHOT_DB[1]}
+if ! IFS= read -r snapshot <&"${SNAPSHOT_DB[0]}" || [[ ! "$snapshot" =~ ^[0-9A-Fa-f]+-[0-9A-Fa-f]+-[0-9]+$ ]]; then
+    echo "ERROR: PostgreSQL could not export the backup snapshot." >&2
+    exit 1
+fi
 MANIFEST_TABLES=(core_facility core_client core_event core_workitem core_auditlog core_attachment)
 : > "$MANIFEST_FILE"
 for tbl in "${MANIFEST_TABLES[@]}"; do
     MANIFEST_COUNT=$(docker compose -f "$COMPOSE_FILE" exec -T -e PGPASSWORD db \
-        psql -v ON_ERROR_STOP=1 -U "$DUMP_USER" -d "$POSTGRES_DB" -t -A \
-        -c "SELECT COUNT(*) FROM ${tbl};" | tr -d '[:space:]')
+        psql -Xq -v ON_ERROR_STOP=1 -U "$DUMP_USER" -d "$POSTGRES_DB" -t -A \
+        -c "BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY; SET TRANSACTION SNAPSHOT '$snapshot'; SELECT COUNT(*) FROM ${tbl};" | tr -d '[:space:]')
     if [[ ! "$MANIFEST_COUNT" =~ ^[0-9]+$ ]]; then
         echo "ERROR: Zeilenzahl-Manifest ist unvollstaendig (${tbl})."
         exit 1
@@ -330,10 +342,13 @@ chmod 0640 "$MANIFEST_FILE"
 # DB-Backup
 echo "Erstelle DB-Backup: ${BACKUP_FILE}"
 docker compose -f "$COMPOSE_FILE" exec -T -e PGPASSWORD db \
-    pg_dump -U "$DUMP_USER" "$POSTGRES_DB" \
+    pg_dump -U "$DUMP_USER" --snapshot="$snapshot" "$POSTGRES_DB" \
     | gzip \
     | openssl enc -aes-256-cbc -salt -pbkdf2 -pass env:BACKUP_ENCRYPTION_KEY \
     > "$BACKUP_FILE"
+
+exec {snapshot_input}>&-
+wait "$snapshot_pid"
 
 if [ ! -s "$BACKUP_FILE" ]; then
     echo "ERROR: DB-Backup-Datei ist leer oder fehlt."

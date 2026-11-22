@@ -7,6 +7,7 @@ Python-Funktionen (`last_backup_info`, Compliance-Check) aus.
 
 from __future__ import annotations
 
+import gzip
 import os
 import shutil
 import subprocess
@@ -27,7 +28,10 @@ BACKUP_KEY = "backup-marker-key-0123456789abcdef"
 DOCKER_STUB = """#!/usr/bin/env bash
 printf 'docker %s\\n' "$*" >> "$ACTION_LOG"
 mode="${TEST_FAIL_MODE:-none}"
-if [[ "$*" == *"SELECT COUNT(*) FROM core_"* ]]; then
+if [[ "$*" == *"pg_export_snapshot()"* ]]; then
+    echo '00000001-00000002-1'
+    cat >/dev/null
+elif [[ "$*" == *"SELECT COUNT(*) FROM core_"* ]]; then
     if [[ "$mode" == "counts" ]]; then
         printf 'FATAL: konnte nicht mit Datenbank verbinden\\n' >&2
         exit 1
@@ -217,3 +221,54 @@ def test_media_rename_failure_preserves_previous_backups(tmp_path):
     assert result.returncode != 0
     assert not list(daily.glob("*.manifest"))
     assert old.exists()
+
+
+def test_concurrent_write_between_count_and_dump_preserves_manifest_count(tmp_path):
+    root, bindir = _sandbox(tmp_path)
+    live_rows = tmp_path / "rows"
+    live_rows.write_text("first\n")
+    stub = bindir / "docker"
+    # Represent the exported snapshot by its contents and keep it alive until the exporter exits.
+    stub.write_text(
+        DOCKER_STUB.replace(
+            'mode="${TEST_FAIL_MODE:-none}"',
+            """if [[ "$*" == *"pg_export_snapshot()"* ]]; then
+    cp "$ROWS" "$ROWS.snapshot"
+    echo '00000001-00000002-1'
+    cat >/dev/null
+    rm "$ROWS.snapshot"
+    exit 0
+elif [[ "$*" == *"SELECT COUNT(*) FROM core_"* ]]; then
+    file="$ROWS"
+    [[ "$*" != *"SET TRANSACTION SNAPSHOT '00000001-00000002-1'"* ]] || file="$ROWS.snapshot"
+    wc -l < "$file"
+    exit 0
+elif [[ "$*" == *" pg_dump "* ]]; then
+    echo second >> "$ROWS"
+    file="$ROWS"
+    [[ "$*" != *"--snapshot=00000001-00000002-1"* ]] || file="$ROWS.snapshot"
+    cat "$file"
+    exit 0
+fi""",
+        )
+    )
+    result = _run_backup(tmp_path, root, bindir, ROWS=str(live_rows))
+    assert result.returncode == 0, result.stderr
+    daily = _backup_dir(root) / "daily"
+    dump = subprocess.check_output(
+        [
+            "openssl",
+            "enc",
+            "-d",
+            "-aes-256-cbc",
+            "-pbkdf2",
+            "-pass",
+            f"pass:{BACKUP_KEY}",
+            "-in",
+            str(next(daily.glob("*.sql.gz.enc"))),
+        ]
+    )
+
+    restored_count = len(gzip.decompress(dump).splitlines())
+    assert live_rows.read_text().splitlines() == ["first", "second"]
+    assert f"table_core_client={restored_count}\n" in next(daily.glob("*.manifest")).read_text()
