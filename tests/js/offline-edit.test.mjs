@@ -72,6 +72,30 @@ describe("Selection arrays survive an offline edit and reconnect replay", () => 
     );
 });
 
+it("reuses an edit key after network loss and issues a new key for a changed edit", async () => {
+    let saved;
+    offlineStore.getOfflineEvent = vi.fn(async () => saved || null);
+    offlineStore.saveOfflineEdit = vi.fn(async (record) => {
+        saved = JSON.parse(JSON.stringify(record));
+    });
+    const token = "2026-10-09T10:00:00+00:00";
+    const first = await window.offlineEdit.markEventModified(eventPk, { notiz: "first" }, { expectedUpdatedAt: token });
+    const request = vi.fn()
+        .mockRejectedValueOnce(new Error("response lost"))
+        .mockResolvedValue({ status: 200, headers: new Headers({ "X-Offline-Replay-Result": "saved" }) });
+    vi.stubGlobal("fetch", request);
+
+    expect(first.data.editIdempotencyKey).toBeTruthy();
+    expect(await window.offlineEdit.replayModifiedEvent(saved)).toEqual({ status: "network-error" });
+    expect(await window.offlineEdit.replayModifiedEvent(saved)).toEqual({ status: "synced" });
+    expect(request.mock.calls.map(([, init]) => init.headers["X-Idempotency-Key"]))
+        .toEqual([first.data.editIdempotencyKey, first.data.editIdempotencyKey]);
+
+    const changed = await window.offlineEdit.markEventModified(eventPk, { notiz: "changed" }, { expectedUpdatedAt: token });
+    expect(changed.data.editIdempotencyKey).toBeTruthy();
+    expect(changed.data.editIdempotencyKey).not.toBe(first.data.editIdempotencyKey);
+});
+
 beforeEach(() => {
     vi.clearAllMocks();
 });

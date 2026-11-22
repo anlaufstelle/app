@@ -492,16 +492,14 @@
             lastEditedAt: Date.now(),
         };
         if (wasNew) {
-            // Refs #1351: der Idempotenzschutz der urspruenglichen Neuanlage
-            // (F-09, #1109) muss ueber den Re-Edit hinweg erhalten bleiben —
-            // sonst schickt der naechste Replay ein ANDERES Idempotency-Key
-            // mit und der Doppel-Anlage-Schutz fuer den ORIGINAL-Request
-            // greift nicht mehr.
+            // Refs #1351: eine noch offene Neuanlage behält ihren ursprünglichen Schlüssel.
             data.idempotencyKey = previous.idempotencyKey || _uuid();
             // Refs #2293: Fall-Zuordnung der Neuanlage erhalten. Ein leerer
             // Wert bleibt leer — ein Ereignis ohne Fall bekommt durch einen
             // Re-Edit keinen.
             data.casePk = opts.casePk || previous.casePk || "";
+        } else {
+            data.editIdempotencyKey = _uuid();
         }
         const record = {
             pk: pk,
@@ -896,8 +894,11 @@
         // haengt am `kind` (WorkItem: /workitems/<pk>/edit/, Event:
         // /events/<pk>/edit/); Klassifikation + Store-Side-Effects darunter
         // sind fuer beide identisch (HTTP-Replay-Contract, ADR-030).
-        const editUrl = _isWorkItemRecord(record) ? _workItemEditUrl(record.pk) : _eventEditUrl(record.pk);
-        const response = await _postFormWithCsrfRetry(editUrl, form.toString(), csrf);
+        const isWorkItem = _isWorkItemRecord(record);
+        const editUrl = isWorkItem ? _workItemEditUrl(record.pk) : _eventEditUrl(record.pk);
+        const key = record.data?.editIdempotencyKey;
+        const headers = !isWorkItem && key ? { "X-Idempotency-Key": key } : undefined;
+        const response = await _postFormWithCsrfRetry(editUrl, form.toString(), csrf, headers);
         if (!response) {
             return { status: "network-error" };
         }
