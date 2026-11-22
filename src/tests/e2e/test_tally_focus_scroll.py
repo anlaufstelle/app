@@ -141,15 +141,33 @@ def test_undo_button_shows_a_space_before_the_countdown(staff_page, base_url, vi
 
 
 def _settle_first_watch_cycle(page):
-    """Wait for the live watch's first cycle, which always replaces the feed list.
+    """Finish the first watch check before using feed geometry.
 
-    The watch starts without a validator for the feed, so its first cycle swaps
-    ``#feed-list`` after the load. A scroll position taken before that swap is lost
-    when it lands (the page ends up at the top), so specs that scroll the feed wait
-    for it first (Refs #2846).
+    Before HTMX initializes, the watch hook can return a resolved promise without
+    polling. Window load and the feed binding ensure the hook joins or starts a
+    real check (Refs #2846, #2912).
     """
+    page.wait_for_load_state("load")
+    wait_until_htmx_bound(page, page.locator("#feed-list"))
     page.wait_for_function("() => !!window.zeitstromWatch")
-    page.evaluate("() => window.zeitstromWatch.checkNow()")
+    page.evaluate("async () => { await window.zeitstromWatch.checkNow(); }")
+
+
+def _focus_scrolled_feed_card(card):
+    """Put the card at the top of the viewport even if it was already visible."""
+    card.wait_for(state="visible")
+    geometry = card.evaluate(
+        """card => {
+            card.scrollIntoView({block: "start", behavior: "instant"});
+            return {scroll: window.scrollY, cardTop: card.getBoundingClientRect().top,
+                viewport: window.innerHeight, pageHeight: document.documentElement.scrollHeight};
+        }"""
+    )
+    assert geometry["scroll"] > 0, f"the feed did not scroll to the lower card: {geometry}"
+    expect(card).to_be_in_viewport()
+    card.evaluate("card => card.focus({preventScroll: true})")
+    expect(card).to_be_focused()
+    return geometry["scroll"]
 
 
 @pytest.mark.parametrize("viewport_name", sorted(VIEWPORTS))
@@ -224,22 +242,17 @@ class TestTallyStrokeKeepsPlace:
         page = staff_page
         self._open(page, base_url, viewport_name)
         controls = f"event-detail-{long_feed[LOWER_CARD_INDEX]}"
-        selector = f'#feed-list button[aria-controls="{controls}"]'
+        card = page.locator(f'#feed-list button[aria-controls="{controls}"]')
         # The live watch refreshes the feed once right after the page load; focus the card after that.
         _settle_first_watch_cycle(page)
         self._wait_until_scrollable(page, viewport_name)
-        page.locator(selector).scroll_into_view_if_needed()
-        scroll_before = _settled_scroll_y(page)
-        assert scroll_before > 0
-        page.evaluate(
-            "(selector) => document.querySelector(selector).focus({ preventScroll: true })",
-            selector,
-        )
-        assert page.evaluate("(selector) => document.activeElement === document.querySelector(selector)", selector)
+        scroll_before = _focus_scrolled_feed_card(card)
+        old_card = card.element_handle()
 
         _wait_for_feed_reload(
             page, lambda: page.evaluate("() => document.body.dispatchEvent(new CustomEvent('zeitstrom-changed'))")
         )
+        page.wait_for_function("card => !card.isConnected", arg=old_card)
 
         assert _scroll_y(page) == scroll_before, "the page moved after the background reload"
         focused = page.evaluate(
@@ -251,7 +264,7 @@ class TestTallyStrokeKeepsPlace:
                 };
             }"""
         )
-        assert focused == {"inFeed": True, "controls": f"event-detail-{long_feed[LOWER_CARD_INDEX]}"}, focused
+        assert focused == {"inFeed": True, "controls": controls}, focused
 
     def test_live_watch_swap_replacing_the_focused_card_keeps_the_focus_in_the_feed(
         self, staff_page, base_url, e2e_env, long_feed, viewport_name
@@ -260,18 +273,11 @@ class TestTallyStrokeKeepsPlace:
         page = staff_page
         self._open(page, base_url, viewport_name)
         controls = f"event-detail-{long_feed[LOWER_CARD_INDEX]}"
-        selector = f'#feed-list button[aria-controls="{controls}"]'
+        card = page.locator(f'#feed-list button[aria-controls="{controls}"]')
         # The first check settles the baseline the later check compares against.
         _settle_first_watch_cycle(page)
         self._wait_until_scrollable(page, viewport_name)
-        page.locator(selector).scroll_into_view_if_needed()
-        scroll_before = _settled_scroll_y(page)
-        assert scroll_before > 0
-        page.evaluate(
-            "(selector) => document.querySelector(selector).focus({ preventScroll: true })",
-            selector,
-        )
-        assert page.evaluate("(selector) => document.activeElement === document.querySelector(selector)", selector)
+        scroll_before = _focus_scrolled_feed_card(card)
 
         # A new event changes the feed, so the next check swaps the whole feed.
         extra = _add_feed_events(e2e_env, 1)
