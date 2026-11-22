@@ -488,10 +488,9 @@ def update_event(
     # Mass-Assignment-Prüfung darf weder vom Diff noch von der
     # ``data_json``-Validierung abhängen — ein abgewiesener Kwarg darf
     # keinen Teil-Write hinterlassen.
-    allowed: set[str] = set()
-    for key in kwargs:
-        if key not in allowed:
-            raise ValueError(f"Feld '{key}' darf nicht aktualisiert werden.")
+    if kwargs:
+        key = next(iter(kwargs))
+        raise ValueError(f"Feld '{key}' darf nicht aktualisiert werden.")
 
     previous_data = Event.objects.for_facility(event.facility_id).values_list("data_json", flat=True).get(pk=event.pk)
     # An event never changes its type, so values of removed assignments stay (Refs #3029).
@@ -508,18 +507,13 @@ def update_event(
     data_before = event.data_json.copy() if event.data_json else {}
     event.data_json = data_json
     event.search_text = compute_event_search_text(data_json, event.document_type)
-    # Solange ``allowed`` leer ist, laeuft diese Schleife nie — sie bleibt als
-    # Write-Pfad stehen, damit das Eintragen eines Feldes in ``allowed`` eine
-    # Ein-Zeilen-Aenderung ist (Symmetrie zu den drei Geschwister-Services).
-    for k, v in kwargs.items():  # pragma: no cover
-        setattr(event, k, v)
     # Refs #2359: nur die Spalten dieser Bearbeitung schreiben. Die Instanz
     # stammt aus einem Lesevorgang VOR der Sperre; ein voller ``save()`` setzte
     # eine dazwischen committete Fallzuordnung (oder ihr Loesen) still auf den
     # alten Stand zurueck. ``search_text`` muss in der Liste stehen, sonst
     # persistiert Django den neu berechneten Suchindex nicht (Muster
     # ``soft_delete_event``).
-    event.save(update_fields=["data_json", "search_text", "updated_at", *kwargs])
+    event.save(update_fields=["data_json", "search_text", "updated_at"])
     EventHistory.objects.create(
         event=event,
         changed_by=user,
