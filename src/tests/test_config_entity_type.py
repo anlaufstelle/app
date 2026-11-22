@@ -394,42 +394,33 @@ class TestEntityTypeBadge:
 
 @pytest.mark.django_db
 class TestLivePreviewEntityTypeAware:
-    """Ersetzt die vormals dokumentierte Lücke (ehem.
-    ``TestLivePreviewEntityTypeGapDocumented`` — 404 für client/case, s. P9-
-    Report/V-1): Die Live-Vorschau wählt die hx-get-URL jetzt nach
-    ``doc_type.entity_type`` — ``client_fields_partial``/``case_fields_partial``
-    (P7/P8) statt hart ``event_fields_partial``. Alle drei Partials rendern
-    dasselbe geteilte Template (``core/partials/dynamic_fields.html``) und
-    liefern bei einem reinen ``?document_type=`` (ohne ``client=``/``case=``)
-    anstandslos ein ungebundenes Formular — kein Kontext-Vertragsbruch, daher
-    kein Fallback-Hinweis nötig (Entscheidung s. Report).
-    """
+    """The shared role preview renders the assigned fields for each entity type."""
 
-    def test_detail_uses_client_partial_for_client_type(self, client, admin_user, doc_type_client_profile):
+    @pytest.mark.parametrize(
+        ("fixture_name", "field_slug", "legacy_partial"),
+        [
+            ("doc_type_client_profile", "wohnsituation", "core:client_fields_partial"),
+            ("doc_type_case_form", "anlass", "core:case_fields_partial"),
+            ("doc_type_contact", "dauer", "core:event_fields_partial"),
+        ],
+    )
+    def test_role_preview_renders_the_document_type_fields(
+        self, client, admin_user, request, fixture_name, field_slug, legacy_partial
+    ):
+        doc_type = request.getfixturevalue(fixture_name)
         client.force_login(admin_user)
-        response = client.get(reverse("core:config_doctype_detail", kwargs={"pk": doc_type_client_profile.pk}))
-        body = response.content.decode()
-        client_partial_url = reverse("core:client_fields_partial")
-        assert f'hx-get="{client_partial_url}?document_type={doc_type_client_profile.pk}"' in body
-        # KEIN hx-get auf event_fields_partial mehr im Markup (V-1-Vorgabe) —
-        # sonst käme weiterhin der 404-Toast aus htmx-errors.js.
-        assert reverse("core:event_fields_partial") not in body
+        url = reverse("core:config_doctype_detail", kwargs={"pk": doc_type.pk})
 
-    def test_detail_uses_case_partial_for_case_type(self, client, admin_user, doc_type_case_form):
-        client.force_login(admin_user)
-        response = client.get(reverse("core:config_doctype_detail", kwargs={"pk": doc_type_case_form.pk}))
-        body = response.content.decode()
-        case_partial_url = reverse("core:case_fields_partial")
-        assert f'hx-get="{case_partial_url}?document_type={doc_type_case_form.pk}"' in body
-        assert reverse("core:event_fields_partial") not in body
+        detail = client.get(url)
+        assert detail.status_code == 200
+        assert f'hx-get="{url}"' in detail.content.decode()
+        assert 'name="preview_role"' in detail.content.decode()
+        assert f'hx-get="{reverse(legacy_partial)}' not in detail.content.decode()
 
-    def test_detail_still_uses_event_partial_for_event_type(self, client, admin_user, doc_type_contact):
-        # Regression: Event-Typen zeigen weiterhin auf event_fields_partial.
-        client.force_login(admin_user)
-        response = client.get(reverse("core:config_doctype_detail", kwargs={"pk": doc_type_contact.pk}))
-        body = response.content.decode()
-        event_partial_url = reverse("core:event_fields_partial")
-        assert f'hx-get="{event_partial_url}?document_type={doc_type_contact.pk}"' in body
+        preview = client.get(url, {"preview_role": "facility_admin"}, headers={"HX-Request": "true"})
+        assert preview.status_code == 200
+        assert f'name="{field_slug}"' in preview.content.decode()
+        assert preview.context["data_form"][field_slug].value() is None
 
     def test_client_partial_returns_200_with_field_markup(self, client, admin_user, doc_type_client_profile):
         client.force_login(admin_user)
