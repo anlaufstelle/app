@@ -17958,3 +17958,23 @@ msgstr "Zeitfenster gelöscht."
 #: src/templates/core/config/time_filters/confirm_delete.html:14
 msgid "Bereits erfasste Kontakte bleiben erhalten. Wenn Sie das Zeitfenster vorübergehend ausblenden möchten, deaktivieren Sie es stattdessen."
 msgstr "Bereits erfasste Kontakte bleiben erhalten. Wenn Sie das Zeitfenster vorübergehend ausblenden möchten, deaktivieren Sie es stattdessen."
+
+#: src/core/models/settings.py:172
+msgid "Rote Warnschwelle (Tage)"
+msgstr "Rote Warnschwelle (Tage)"
+
+#: src/core/models/settings.py:173
+msgid "Vorschläge mit höchstens dieser Restfrist erscheinen in der Löschfristen-Übersicht rot."
+msgstr "Vorschläge mit höchstens dieser Restfrist erscheinen in der Löschfristen-Übersicht rot."
+
+#: src/core/models/settings.py:178
+msgid "Gelbe Warnschwelle (Tage)"
+msgstr "Gelbe Warnschwelle (Tage)"
+
+#: src/core/models/settings.py:179
+msgid "Vorschläge innerhalb dieser Restfrist erscheinen gelb, bis sie die rote Warnschwelle erreichen."
+msgstr "Vorschläge innerhalb dieser Restfrist erscheinen gelb, bis sie die rote Warnschwelle erreichen."
+
+#: src/core/models/settings.py:496
+msgid "Die gelbe Warnschwelle muss größer als die rote sein."
+msgstr "Die gelbe Warnschwelle muss größer als die rote sein."

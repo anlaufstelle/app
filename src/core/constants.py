@@ -129,7 +129,7 @@ RATELIMIT_OFFLINE_BUNDLE = "120/h"
 # View-Methode ab) — hier geht es um den WERT, nicht um die Trennung.
 RATELIMIT_OFFLINE_REVOCATIONS = "600/h"
 
-# Retention — Schwellen (in Tagen) für Urgency-Markierung
+# Retention — Standardwerte für die Warnschwellen in der Übersicht
 # `red`: Löschung in <= RETENTION_URGENCY_RED_DAYS Tagen fällig
 # `yellow`: Löschung in <= RETENTION_URGENCY_YELLOW_DAYS Tagen fällig
 RETENTION_URGENCY_RED_DAYS = 7

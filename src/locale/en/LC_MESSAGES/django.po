@@ -17865,3 +17865,23 @@ msgstr "Time window deleted."
 #: src/templates/core/config/time_filters/confirm_delete.html:14
 msgid "Bereits erfasste Kontakte bleiben erhalten. Wenn Sie das Zeitfenster vorübergehend ausblenden möchten, deaktivieren Sie es stattdessen."
 msgstr "Existing contacts are kept. To hide the time window temporarily, deactivate it instead."
+
+#: src/core/models/settings.py:172
+msgid "Rote Warnschwelle (Tage)"
+msgstr "Red warning threshold (days)"
+
+#: src/core/models/settings.py:173
+msgid "Vorschläge mit höchstens dieser Restfrist erscheinen in der Löschfristen-Übersicht rot."
+msgstr "Proposals with this many days or fewer until due are shown in red in the retention overview."
+
+#: src/core/models/settings.py:178
+msgid "Gelbe Warnschwelle (Tage)"
+msgstr "Yellow warning threshold (days)"
+
+#: src/core/models/settings.py:179
+msgid "Vorschläge innerhalb dieser Restfrist erscheinen gelb, bis sie die rote Warnschwelle erreichen."
+msgstr "Proposals within this many days of their due date are shown in yellow until they reach the red threshold."
+
+#: src/core/models/settings.py:496
+msgid "Die gelbe Warnschwelle muss größer als die rote sein."
+msgstr "The yellow warning threshold must be greater than the red threshold."

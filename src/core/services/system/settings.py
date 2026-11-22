@@ -50,6 +50,8 @@ _AUDIT_FIELDS = (
     "retention_max_defer_count",
     "retention_rejected_retry_days",
     "retention_open_case_inactive_days",
+    "retention_urgency_red_days",
+    "retention_urgency_yellow_days",
     # K-Anonymisierung
     "retention_use_k_anonymization",
     "k_anonymity_threshold",
@@ -111,6 +113,8 @@ _AUDIT_VALUE_FIELDS = frozenset(
         "retention_max_defer_count",
         "retention_rejected_retry_days",
         "retention_open_case_inactive_days",
+        "retention_urgency_red_days",
+        "retention_urgency_yellow_days",
         "retention_use_k_anonymization",
         "k_anonymity_threshold",
         "search_trigram_threshold",

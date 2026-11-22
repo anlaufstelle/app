@@ -50,6 +50,8 @@ _FIELD_GROUPS = (
             "retention_max_defer_count",
             "retention_rejected_retry_days",
             "retention_open_case_inactive_days",
+            "retention_urgency_red_days",
+            "retention_urgency_yellow_days",
             "retention_use_k_anonymization",
             "k_anonymity_threshold",
         ),

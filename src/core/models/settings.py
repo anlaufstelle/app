@@ -5,7 +5,11 @@ from django.core.validators import MaxValueValidator, MinValueValidator, URLVali
 from django.db import models
 from django.utils.translation import gettext_lazy as _
 
-from core.constants import DEFAULT_SETTINGS_ALLOWED_FILE_TYPES
+from core.constants import (
+    DEFAULT_SETTINGS_ALLOWED_FILE_TYPES,
+    RETENTION_URGENCY_RED_DAYS,
+    RETENTION_URGENCY_YELLOW_DAYS,
+)
 from core.models.document_type import DocumentType
 from core.models.managers import FacilityScopedManager
 
@@ -161,6 +165,18 @@ class Settings(models.Model):
         default=365,
         validators=[MinValueValidator(1)],
         verbose_name=_("Aufbewahrung Aktivitäten (Tage)"),
+    )
+    retention_urgency_red_days = models.IntegerField(
+        default=RETENTION_URGENCY_RED_DAYS,
+        validators=[MinValueValidator(1)],
+        verbose_name=_("Rote Warnschwelle (Tage)"),
+        help_text=_("Vorschläge mit höchstens dieser Restfrist erscheinen in der Löschfristen-Übersicht rot."),
+    )
+    retention_urgency_yellow_days = models.IntegerField(
+        default=RETENTION_URGENCY_YELLOW_DAYS,
+        validators=[MinValueValidator(1)],
+        verbose_name=_("Gelbe Warnschwelle (Tage)"),
+        help_text=_("Vorschläge innerhalb dieser Restfrist erscheinen gelb, bis sie die rote Warnschwelle erreichen."),
     )
     # Refs #2042: eigene, bewusst KURZE Frist fuer die Uebergabenotiz. Sie ist
     # eine fluechtige Dienstnotiz und kein Fallvorgang — 90 Tage decken den
@@ -407,6 +423,13 @@ class Settings(models.Model):
                 name="settings_retention_review_min_1",
             ),
             models.CheckConstraint(
+                condition=models.Q(
+                    retention_urgency_red_days__gte=1,
+                    retention_urgency_red_days__lt=models.F("retention_urgency_yellow_days"),
+                ),
+                name="settings_retention_urgency_order",
+            ),
+            models.CheckConstraint(
                 condition=models.Q(search_trigram_threshold__gte=0.0) & models.Q(search_trigram_threshold__lte=1.0),
                 name="settings_trigram_threshold_range",
             ),
@@ -467,6 +490,10 @@ class Settings(models.Model):
                 "Session-Timeout (%(idle)s Minuten). Sonst endet jede "
                 "Sitzung, bevor der Inaktivitäts-Timeout greifen kann."
             ) % {"idle": idle_minutes}
+        red_days = self.retention_urgency_red_days
+        yellow_days = self.retention_urgency_yellow_days
+        if isinstance(red_days, int) and isinstance(yellow_days, int) and 1 <= yellow_days <= red_days:
+            errors["retention_urgency_yellow_days"] = _("Die gelbe Warnschwelle muss größer als die rote sein.")
         if errors:
             raise ValidationError(errors)
 

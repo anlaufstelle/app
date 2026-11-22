@@ -507,6 +507,32 @@ class TestEnforcementLocaldateBoundary:
 
 @pytest.mark.django_db
 class TestRetentionProposalLocaldateBoundary:
+    @pytest.mark.parametrize(("days_left", "color"), [(3, "red"), (4, "yellow"), (8, "yellow"), (9, "gray")])
+    def test_urgency_uses_facility_thresholds(self, proposal, settings_obj, days_left, color):
+        settings_obj.retention_urgency_red_days = 3
+        settings_obj.retention_urgency_yellow_days = 8
+        settings_obj.save(update_fields=["retention_urgency_red_days", "retention_urgency_yellow_days"])
+        proposal.deletion_due_at = _BERLIN_DATE + timedelta(days=days_left)
+
+        assert annotate_urgency(proposal, today=_BERLIN_DATE).urgency == color
+
+    def test_dashboard_and_hold_partial_match_facility_threshold(self, client, lead_user, proposal, settings_obj):
+        settings_obj.retention_urgency_red_days = 3
+        settings_obj.retention_urgency_yellow_days = 8
+        settings_obj.save(update_fields=["retention_urgency_red_days", "retention_urgency_yellow_days"])
+        due_at = timezone.localdate() + timedelta(days=4)
+        proposal.deletion_due_at = due_at
+        proposal.save(update_fields=["deletion_due_at"])
+        client.force_login(lead_user)
+
+        dashboard = client.get(reverse("core:retention_dashboard"))
+        assert b"border-yellow-400" in dashboard.content
+        partial = client.post(reverse("core:retention_hold", args=[proposal.pk]), {"reason": "Noch benötigt"})
+        assert partial.status_code == 200
+        assert b"border-yellow-400" in partial.content
+        proposal.refresh_from_db()
+        assert proposal.deletion_due_at == due_at
+
     def test_urgency_uses_berlin_local_date(self, proposal):
         proposal.deletion_due_at = _BERLIN_DATE + timedelta(days=RETENTION_URGENCY_RED_DAYS)
 

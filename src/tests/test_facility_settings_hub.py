@@ -6,6 +6,7 @@ from html.parser import HTMLParser
 from urllib.parse import parse_qs, urlsplit
 
 import pytest
+from django.db import IntegrityError, transaction
 from django.test import override_settings
 from django.urls import reverse
 
@@ -37,6 +38,8 @@ EDITABLE_FIELDS = {
     "retention_identified_days",
     "retention_qualified_days",
     "retention_activities_days",
+    "retention_urgency_red_days",
+    "retention_urgency_yellow_days",
     # Refs #2042: die Frist der manuellen Schichtnotiz gehoert in dieselbe
     # Formular-Gruppe "Datenschutz und Fristen"; der Drift-Guard unten
     # erzwingt ihre Aufnahme ins Formular.
@@ -97,6 +100,18 @@ def _post_data(settings_obj: Settings) -> dict[str, str]:
 
 @pytest.mark.django_db
 class TestFacilitySettingsForm:
+    @pytest.mark.parametrize(("red", "yellow", "field"), [(0, 30, "red"), (7, 0, "yellow"), (15, 15, "yellow")])
+    def test_rejects_invalid_retention_warning_thresholds(self, facility, settings_obj, red, yellow, field):
+        data = _post_data(settings_obj) | {"retention_urgency_red_days": red, "retention_urgency_yellow_days": yellow}
+        form = FacilitySettingsForm(data, instance=settings_obj, facility=facility)
+
+        assert not form.is_valid()
+        assert f"retention_urgency_{field}_days" in form.errors
+
+    def test_retention_warning_threshold_order_is_enforced_by_database(self, settings_obj):
+        with pytest.raises(IntegrityError, match="settings_retention_urgency_order"), transaction.atomic():
+            Settings.objects.filter(pk=settings_obj.pk).update(retention_urgency_red_days=30)
+
     def test_exposes_every_editable_settings_field(self, facility, settings_obj):
         form = FacilitySettingsForm(instance=settings_obj, facility=facility)
         editable_model_fields = {
@@ -234,6 +249,19 @@ class TestFacilitySettingsForm:
 
 @pytest.mark.django_db
 class TestFacilitySettingsView:
+    def test_retention_warning_thresholds_are_saved_and_audited(self, client, admin_user, settings_obj):
+        client.force_login(admin_user)
+        data = _post_data(settings_obj) | {"retention_urgency_red_days": 10, "retention_urgency_yellow_days": 40}
+
+        assert client.post(reverse("core:facility_settings"), data).status_code == 302
+        settings_obj.refresh_from_db()
+        assert (settings_obj.retention_urgency_red_days, settings_obj.retention_urgency_yellow_days) == (10, 40)
+        entry = AuditLog.objects.get(action=AuditLog.Action.SETTINGS_CHANGE)
+        assert entry.detail["changes"] == {
+            "retention_urgency_red_days": {"old": 7, "new": 10},
+            "retention_urgency_yellow_days": {"old": 30, "new": 40},
+        }
+
     def test_admin_sees_grouped_accessible_form(self, client, admin_user, settings_obj):
         client.force_login(admin_user)
 

@@ -7,7 +7,7 @@ fuer den ``--propose``-Lauf des ``enforce_retention``-Commands.
 """
 
 import logging
-from datetime import timedelta
+from datetime import date, timedelta
 
 from django.core.exceptions import ValidationError
 from django.db import transaction
@@ -41,32 +41,39 @@ DASHBOARD_CATEGORY_LABELS = {
 }
 
 
-def _urgency_for(days_until):
+def _urgency_thresholds(settings_obj):
+    if settings_obj is None:
+        return RETENTION_URGENCY_RED_DAYS, RETENTION_URGENCY_YELLOW_DAYS
+    return settings_obj.retention_urgency_red_days, settings_obj.retention_urgency_yellow_days
+
+
+def _urgency_for(days_until, thresholds):
     """Return ``"red" | "yellow" | "gray"`` based on days until deletion.
 
     Shared by the dashboard list and the per-card re-renders in
-    :mod:`core.views.retention` after a status change — the 7/30-day
-    thresholds used to live in four places.
+    :mod:`core.views.retention` after a status change.
     """
-    if days_until <= RETENTION_URGENCY_RED_DAYS:
+    red_days, yellow_days = thresholds
+    if days_until <= red_days:
         return "red"
-    if days_until <= RETENTION_URGENCY_YELLOW_DAYS:
+    if days_until <= yellow_days:
         return "yellow"
     return "gray"
 
 
-def annotate_urgency(proposal, *, today=None):
+def annotate_urgency(proposal, *, today=None, thresholds=None):
     """Set ``proposal.urgency`` in-place from ``deletion_due_at`` relative to today.
 
-    Returns the proposal for convenience. Used by the per-card view handlers
-    to avoid duplicating the 7/30-day thresholds.
+    Grid rendering passes the facility thresholds once for all proposals.
     """
     today = today or timezone.localdate()
-    proposal.urgency = _urgency_for((proposal.deletion_due_at - today).days)
+    if thresholds is None:
+        thresholds = _urgency_thresholds(getattr(proposal.facility, "settings", None))
+    proposal.urgency = _urgency_for((proposal.deletion_due_at - today).days, thresholds)
     return proposal
 
 
-def _attach_holds_and_urgency(facility, proposals_by_category, today):
+def _attach_holds_and_urgency(facility, proposals_by_category, today, thresholds):
     """Annotate each proposal in-place with its active hold and urgency colour.
 
     Looks up the active :class:`LegalHold` for every HELD proposal in a single
@@ -93,7 +100,7 @@ def _attach_holds_and_urgency(facility, proposals_by_category, today):
     for proposals in proposals_by_category.values():
         for p in proposals:
             p.active_hold = holds_by_target.get(p.target_id)
-            annotate_urgency(p, today=today)
+            annotate_urgency(p, today=today, thresholds=thresholds)
 
 
 def _status_counts(proposals_by_category):
@@ -209,7 +216,8 @@ def build_retention_dashboard_context(facility, user=None):
     proposals_by_category = get_dashboard_proposals(facility)
     today = timezone.localdate()
 
-    _attach_holds_and_urgency(facility, proposals_by_category, today)
+    thresholds = _urgency_thresholds(settings_obj)
+    _attach_holds_and_urgency(facility, proposals_by_category, today, thresholds)
     counts = _status_counts(proposals_by_category)
 
     return {
@@ -224,7 +232,7 @@ def build_retention_dashboard_context(facility, user=None):
         "rejected_count": counts["rejected"],
         "retention_settings": _retention_settings_for(facility),
         "today": today,
-        "soon_threshold": today + timedelta(days=7),
+        "soon_threshold": today + timedelta(days=min(thresholds[0], (date.max - today).days)),
     }
 
 
