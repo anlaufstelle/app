@@ -24,7 +24,8 @@ class TimeFilterForm(TailwindFormMixin, forms.ModelForm):
         return label
 
     def clean(self):
-        cleaned = super().clean()
+        super().clean()
+        cleaned = self.cleaned_data
         start = cleaned.get("start_time")
         if start is not None and start == cleaned.get("end_time"):
             self.add_error("end_time", _("Die Endzeit muss sich von der Startzeit unterscheiden."))
