@@ -234,12 +234,11 @@ def create_event(
     if user is not None and not user_can_see_document_type(user, document_type):
         raise PermissionDenied(_("Diese Dokumentation darf von Ihrer Rolle nicht erstellt werden."))
 
-    from core.retention.legal_holds import assert_linked_clients_unheld, assert_record_unheld
-
+    # A new standalone contact leaves the held person's record intact.
     if case is not None:
+        from core.retention.legal_holds import assert_record_unheld
+
         assert_record_unheld(case)
-    elif client is not None:
-        assert_linked_clients_unheld(facility.pk, [client.pk])
 
     # The person rule comes from the stored type row. A type instance loaded
     # before this transaction can carry an old system type or stage; the
