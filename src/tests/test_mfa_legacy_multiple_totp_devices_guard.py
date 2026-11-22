@@ -135,17 +135,17 @@ class TestSudo:
 
 @pytest.mark.django_db
 class TestBackupCodeRegeneration:
-    def test_code_of_the_oldest_device_regenerates(self, client, staff_user, legacy_devices):
+    def test_code_of_the_oldest_device_regenerates(self, client, staff_user, legacy_devices, backup_regeneration_data):
         oldest, _younger = legacy_devices
         _verified(client, staff_user)
-        response = client.post(REGENERATE_URL, {"token": _code(oldest)})
+        response = client.post(REGENERATE_URL, backup_regeneration_data(staff_user, _code(oldest)))
         assert response.status_code == 302
         assert response.url == "/mfa/backup-codes/"
 
-    def test_code_of_the_younger_device_is_refused(self, client, staff_user, legacy_devices):
+    def test_code_of_the_younger_device_is_refused(self, client, staff_user, legacy_devices, backup_regeneration_data):
         _oldest, younger = legacy_devices
         _verified(client, staff_user)
-        response = client.post(REGENERATE_URL, {"token": _code(younger)})
+        response = client.post(REGENERATE_URL, backup_regeneration_data(staff_user, _code(younger)))
         assert response.status_code == 302
         assert response.url == "/mfa/settings/"
 

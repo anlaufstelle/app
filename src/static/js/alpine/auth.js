@@ -40,6 +40,9 @@ document.addEventListener("alpine:init", () => {
     /** Regenerate-Backup-Codes Toggle (auth/mfa_settings.html). */
     Alpine.data("regenerateBackupCodes", () => ({
         regenOpen: false,
+        init() {
+            this.regenOpen = this.$el.hasAttribute("data-open-regeneration");
+        },
         toggle() {
             this.regenOpen = !this.regenOpen;
         },

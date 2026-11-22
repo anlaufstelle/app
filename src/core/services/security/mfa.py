@@ -8,10 +8,13 @@ import re
 import secrets
 from contextlib import contextmanager
 from dataclasses import dataclass
+from datetime import timedelta
 
-from django.core.exceptions import PermissionDenied
+from django.core.exceptions import PermissionDenied, ValidationError
+from django.core.validators import validate_email
 from django.db import transaction
-from django.utils.crypto import salted_hmac
+from django.utils import timezone
+from django.utils.crypto import constant_time_compare, salted_hmac
 from django_otp.plugins.otp_static.models import StaticDevice, StaticToken
 
 # TOTP access uses the proxy model with an encrypted secret (ADR-031).
@@ -25,6 +28,7 @@ BACKUP_DEVICE_NAME = "backup"
 # The 128-bit input has 22 URL-safe characters; legacy 32-bit codes are rejected.
 _CODE_BYTES = 16
 _BACKUP_CODE_FORM = re.compile(r"[A-Za-z0-9_-]{22}")
+_BACKUP_RECOVERY_WINDOW = timedelta(minutes=5)
 
 
 def _generate_code() -> str:
@@ -43,7 +47,7 @@ def _hash_code(code: str) -> str:
 
 
 def _get_or_create_device(user) -> StaticDevice:
-    device, _created = StaticDevice.objects.get_or_create(
+    device, _created = StaticDevice.objects.select_for_update().get_or_create(
         user=user,
         name=BACKUP_DEVICE_NAME,
         defaults={"confirmed": True},
@@ -64,10 +68,14 @@ def generate_backup_codes(user) -> list[str]:
     the caller must display them exactly once and not persist them anywhere
     else. Only server-keyed digests are stored in the database.
     """
-    device = _get_or_create_device(user)
+    # Serialize account/device creation and lock the device before its tokens.
+    locked = User.objects.select_for_update().get(pk=user.pk)
+    device = _get_or_create_device(locked)
     device.token_set.all().delete()
     codes = [_generate_code() for _ in range(BACKUP_CODES_COUNT)]
     StaticToken.objects.bulk_create([StaticToken(device=device, token=_hash_code(code)) for code in codes])
+    if locked.mfa_backup_recovery_digest:
+        User.objects.filter(pk=locked.pk).update(mfa_backup_recovery_digest="", mfa_backup_recovery_expires_at=None)
     return codes
 
 
@@ -79,6 +87,7 @@ def remaining_backup_codes(user) -> int:
     return device.token_set.count()
 
 
+@transaction.atomic
 def verify_backup_code(user, token: str, *, throttle_failures: bool = True) -> bool:
     """Consume one valid-format code atomically, returning whether it matched.
 
@@ -87,7 +96,7 @@ def verify_backup_code(user, token: str, *, throttle_failures: bool = True) -> b
     """
     if not token:
         return False
-    device = StaticDevice.objects.filter(user=user, name=BACKUP_DEVICE_NAME, confirmed=True).first()
+    device = StaticDevice.objects.select_for_update().filter(user=user, name=BACKUP_DEVICE_NAME, confirmed=True).first()
     if device is None:
         return False
     # Throttle-Pruefung wie in StaticDevice.verify_token.
@@ -109,9 +118,7 @@ def verify_backup_code(user, token: str, *, throttle_failures: bool = True) -> b
 
     device.throttle_reset(commit=False)
     device.set_last_used_timestamp(commit=False)
-    # Refs #2355: nur die Spalten, die die beiden Helfer setzen. Die Instanz
-    # ist nicht gesperrt gelesen; ein voller ``save()`` schriebe jede weitere
-    # Spalte des Geraets mit dem Stand von vor dem Lesen zurueck.
+    # Refs #2355: persist only the fields changed by the two helpers.
     device.save(update_fields=["throttling_failure_timestamp", "throttling_failure_count", "last_used_at"])
     return True
 
@@ -146,7 +153,7 @@ def _has_backup_code_form(token: str) -> bool:
     return _BACKUP_CODE_FORM.fullmatch(token) is not None
 
 
-def verify_totp_or_backup(user, token: str) -> bool:
+def verify_totp_or_backup(user, token: str, *, on_backup_used=None) -> bool:
     """Verifiziert einen frischen TOTP-Token ODER Backup-Code (A3.2, Refs #1024).
 
     Genutzt vom Sudo-Mode-Re-Auth, wenn der User 2FA aktiv hat — ein über eine
@@ -167,7 +174,11 @@ def verify_totp_or_backup(user, token: str) -> bool:
     if not token:
         return False
     if _has_backup_code_form(token):
-        return verify_backup_code(user, token)
+        if not verify_backup_code(user, token):
+            return False
+        if on_backup_used is not None:
+            on_backup_used()
+        return True
     device = current_totp_device(user)
     if device is not None and _has_totp_form(token, device):
         return device.verify_token(token)
@@ -186,6 +197,41 @@ def mfa_change_transaction(user: User, *, require_current_session: bool = False)
         if require_current_session and (not locked.is_active or locked.password != user.password):
             raise PermissionDenied("The account authentication changed during the second-factor operation.")
         yield locked
+
+
+def backup_notification_address(user: User) -> str | None:
+    address = user.email.strip()
+    try:
+        validate_email(address)
+    except ValidationError:
+        return None
+    return address
+
+
+def _backup_recovery_digest(user: User, session_key: str) -> str:
+    return salted_hmac(
+        "core.security.mfa.backup_regeneration",
+        f"{user.pk}:{session_key}:{user.get_session_auth_hash()}",
+        algorithm="sha256",
+    ).hexdigest()
+
+
+def issue_backup_recovery_proof(locked: User, session_key: str) -> None:
+    """Bind the continuation to the session rotated after the last-code login."""
+    User.objects.filter(pk=locked.pk).update(
+        mfa_backup_recovery_digest=_backup_recovery_digest(locked, session_key),
+        mfa_backup_recovery_expires_at=timezone.now() + _BACKUP_RECOVERY_WINDOW,
+    )
+
+
+def has_backup_recovery_proof(user: User, session_key: str | None) -> bool:
+    expiry = user.mfa_backup_recovery_expires_at
+    return bool(
+        session_key
+        and expiry
+        and expiry > timezone.now()
+        and constant_time_compare(user.mfa_backup_recovery_digest, _backup_recovery_digest(user, session_key))
+    )
 
 
 def revoke_mfa_sessions(locked: User) -> None:

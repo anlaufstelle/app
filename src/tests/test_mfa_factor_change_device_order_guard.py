@@ -146,7 +146,7 @@ def _passes_sudo_service(user, code: str) -> bool:
 def _regenerates_backup_codes(user, code: str) -> bool:
     client = Client()
     _verified(client, user)
-    response = client.post(REGENERATE_URL, {"token": code})
+    response = client.post(REGENERATE_URL, {"token": code, "password": PASSWORD, "confirm_regeneration": "on"})
     return response.status_code == 302 and response.url == BACKUP_CODES_URL
 
 
@@ -217,7 +217,10 @@ class TestAfterTheAcknowledgement:
         assert not TOTPDevice.objects.filter(pk__in=[old.pk for old in old_devices]).exists()
 
     @pytest.mark.parametrize("check_point", list(CHECK_POINTS))
-    def test_codes_of_the_replaced_devices_are_refused(self, admin_user, old_devices, new_device, check_point):
+    def test_codes_of_the_replaced_devices_are_refused(
+        self, admin_user, old_devices, new_device, check_point, backup_regeneration_data
+    ):
+        backup_regeneration_data(admin_user, "")
         for old in old_devices:
             # The next window: not yet used by any device, within the tolerance.
             assert CHECK_POINTS[check_point](admin_user, _code(old, steps_ahead=1)) is False

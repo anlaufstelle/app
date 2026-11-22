@@ -257,6 +257,11 @@ MAILERS = {
         },
     }
 }
+# Bound the time spent notifying the account before publishing the successor session.
+MAILERS["mfa_backup_regeneration"] = {
+    **MAILERS["default"],
+    "OPTIONS": {**MAILERS["default"]["OPTIONS"], "timeout": 3},
+}
 DEFAULT_FROM_EMAIL = os.environ.get("DEFAULT_FROM_EMAIL", "noreply@anlaufstelle.app")
 
 # --- Shared Cache (A5.1, Refs #1024 / #1016; Redis-Service Refs #795 / #1657) ---

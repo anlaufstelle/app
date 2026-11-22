@@ -363,14 +363,14 @@ class TestMFARegenerate:
         session["mfa_verified"] = True
         session.save()
 
-    def test_regenerate_rejected_on_invalid_totp(self, client, staff_user):
+    def test_regenerate_rejected_on_invalid_totp(self, client, staff_user, backup_regeneration_data):
         TOTPDevice.objects.create(user=staff_user, name="default", confirmed=True)
         first = generate_backup_codes(staff_user)
         self._login_verified(client)
 
         response = client.post(
             "/mfa/backup-codes/regenerate/",
-            {"token": "000000"},
+            backup_regeneration_data(staff_user, "000000"),
         )
         # Ungültiger Token → Redirect zurück in die Settings ohne Neugenerierung.
         assert response.status_code == 302
@@ -381,7 +381,7 @@ class TestMFARegenerate:
         still = StaticDevice.objects.get(user=staff_user, name="backup").token_set.values_list("token", flat=True)
         assert set(still) == {_hash_code(c) for c in first}
 
-    def test_regenerate_rotates_codes_on_valid_totp(self, client, staff_user):
+    def test_regenerate_rotates_codes_on_valid_totp(self, client, staff_user, backup_regeneration_data):
         device = TOTPDevice.objects.create(user=staff_user, name="default", confirmed=True)
         first = generate_backup_codes(staff_user)
         self._login_verified(client)
@@ -389,7 +389,7 @@ class TestMFARegenerate:
         token = oath_totp(device.bin_key, step=device.step, t0=device.t0, digits=device.digits)
         response = client.post(
             "/mfa/backup-codes/regenerate/",
-            {"token": f"{token:0{device.digits}d}"},
+            backup_regeneration_data(staff_user, f"{token:0{device.digits}d}"),
         )
         assert response.status_code == 302
         assert response.url == "/mfa/backup-codes/"

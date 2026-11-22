@@ -20,6 +20,7 @@ import base64
 import io
 import json
 import logging
+from functools import partial
 from urllib.parse import urlsplit
 
 import qrcode
@@ -27,6 +28,9 @@ from django.conf import settings as django_settings
 from django.contrib import messages
 from django.contrib.auth import update_session_auth_hash
 from django.contrib.auth.mixins import LoginRequiredMixin
+from django.core.exceptions import PermissionDenied
+from django.core.mail import mailers, send_mail
+from django.db import transaction
 from django.shortcuts import redirect
 from django.urls import reverse, reverse_lazy
 from django.utils.decorators import method_decorator
@@ -52,8 +56,17 @@ from core.services.security import (
     generate_backup_codes,
     remaining_backup_codes,
     verify_backup_code,
+    verify_totp_or_backup,
 )
-from core.services.security.mfa import confirm_totp_setup, disable_mfa, remove_passkey
+from core.services.security.mfa import (
+    backup_notification_address,
+    confirm_totp_setup,
+    disable_mfa,
+    has_backup_recovery_proof,
+    issue_backup_recovery_proof,
+    mfa_change_transaction,
+    remove_passkey,
+)
 from core.services.security.mfa_session import mfa_completion_session
 from core.services.security.session_rotation import rotate_session_after_privilege_gain
 from core.services.security.sudo_mode import is_sudo_required, sudo_redirect_if_required, sudo_url
@@ -75,6 +88,37 @@ _SESSION_SETUP_DEVICE_KEY = "mfa_setup_device_pk"
 # session was shown. A pending secret belongs to exactly one session; another
 # session of the same account gets a fresh one.
 _SESSION_PENDING_DEVICE_KEY = "mfa_pending_device_pk"
+
+
+def _audit_backup_use(request, user) -> int:
+    remaining = remaining_backup_codes(user)
+    log_audit_event(
+        request,
+        AuditLog.Action.BACKUP_CODES_USED,
+        target_obj=user,
+        detail={"remaining": remaining},
+        facility=user.facility,
+    )
+    return remaining
+
+
+def _send_regeneration_notice(address):
+    try:
+        mailer = "mfa_backup_regeneration" if "mfa_backup_regeneration" in mailers else "default"
+        send_mail(
+            str(_("Deine Backup-Codes wurden erneuert")),
+            str(
+                _(
+                    "Die Backup-Codes für dein Anlaufstelle-Konto wurden erneuert. "
+                    "Wenn du das nicht selbst warst, wende dich an die Administration."
+                )
+            ),
+            None,
+            [address],
+            using=mailer,
+        )
+    except Exception:  # noqa: BLE001 -- transport errors can include the recipient address
+        logger.error("The MFA backup code regeneration notification could not be sent.")
 
 
 def _store_session_backup_codes(request, codes: list[str]) -> None:
@@ -331,20 +375,26 @@ class MFAVerifyView(LoginRequiredMixin, TemplateView):
 
         if mode == "backup":
             # Backup codes are case-sensitive; weak legacy formats are rejected.
-            if token and verify_backup_code(request.user, token):
+            with mfa_change_transaction(request.user, require_current_session=True) as locked:
+                remaining = _audit_backup_use(request, locked) if verify_backup_code(locked, token) else None
+            if remaining is not None:
                 # Refs #2034: erst rotieren, dann anheben — ein vor dem Verify
                 # entwendetes ``sessionid``-Cookie erbt die verifizierte Sitzung
                 # sonst mit.
                 rotate_session_after_privilege_gain(request)
                 otp_login(request, device)
                 request.session["mfa_verified"] = True
-                log_audit_event(
-                    request,
-                    AuditLog.Action.BACKUP_CODES_USED,
-                    target_obj=request.user,
-                    detail={"remaining": remaining_backup_codes(request.user)},
-                    facility=facility,
-                )
+                if remaining == 0 and request.session.session_key:
+                    with mfa_change_transaction(request.user, require_current_session=True) as locked:
+                        if backup_notification_address(locked) and remaining_backup_codes(locked) == 0:
+                            issue_backup_recovery_proof(locked, request.session.session_key)
+                            messages.info(
+                                request,
+                                _(
+                                    "Du hast deinen letzten Backup-Code verwendet. Öffne jetzt die "
+                                    "2FA-Einstellungen, um innerhalb von fünf Minuten neue Codes zu erstellen."
+                                ),
+                            )
                 return redirect(self._success_url(request))
         elif token and device.verify_token(token):
             # Refs #2034: Rotation vor dem Anheben (siehe Backup-Zweig oben).
@@ -409,6 +459,8 @@ class MFASettingsView(LoginRequiredMixin, TemplateView):
         context["backup_codes_remaining"] = remaining_backup_codes(user)
         context["backup_codes_total"] = BACKUP_CODES_COUNT
         context["backup_codes_low"] = context["backup_codes_remaining"] <= 3
+        context["can_regenerate_backup_codes"] = bool(backup_notification_address(user))
+        context["can_continue_backup_recovery"] = has_backup_recovery_proof(user, self.request.session.session_key)
         # Passkeys/WebAuthn (ADR-032, Refs #1492): Liste + Verfuegbarkeit der
         # Registrierung. Ein Passkey ist nur ZUSAETZLICH zu TOTP moeglich —
         # ``can_add_passkey`` gated die Registrierungs-UI entsprechend.
@@ -556,11 +608,7 @@ class MFABackupCodesView(LoginRequiredMixin, TemplateView):
     name="dispatch",
 )
 class MFARegenerateBackupCodesView(LoginRequiredMixin, View):
-    """Neue Backup-Codes erzeugen — alter Satz wird invalidiert.
-
-    Nur per POST; TOTP-Code-Bestätigung ist im Frontend Teil des Flows
-    (über den Regenerate-Dialog in mfa_settings.html).
-    """
+    """Replace backup codes after password and second-factor confirmation."""
 
     def dispatch(self, request, *args, **kwargs):
         """Refs #2328: Berechtigung fuer ALLE HTTP-Methoden gemeinsam pruefen.
@@ -595,38 +643,81 @@ class MFARegenerateBackupCodesView(LoginRequiredMixin, View):
             facility=getattr(request.user, "facility", None),
         )
 
+    def _deny(self, request, reason, message, *, token_error=False):
+        self._audit_denial(request, reason)
+        messages.error(request, message, extra_tags="mfa-token-error" if token_error else "")
+        return redirect("mfa_settings")
+
     def post(self, request, *args, **kwargs):
         user = request.user
-        if not user.has_confirmed_totp_device:
-            self._audit_denial(request, "missing_totp")
-            return redirect("mfa_setup")
-        token = (request.POST.get("token") or "").strip().replace(" ", "")
-        device = current_totp_device(user)
-        if device is None or not token or not device.verify_token(token):
-            self._audit_denial(request, "invalid_totp")
+        session_key = request.session.session_key
+        use_recovery_proof = request.POST.get("method") == "last_backup"
+        try:
+            with mfa_change_transaction(user, require_current_session=True) as locked:
+                if not locked.has_confirmed_totp_device:
+                    self._audit_denial(request, "missing_totp")
+                    return redirect("mfa_setup")
+                if request.POST.get("confirm_regeneration") != "on":
+                    return self._deny(request, "missing_confirmation", _("Bestätige die Erneuerung der Backup-Codes."))
+                address = backup_notification_address(locked)
+                if address is None:
+                    return self._deny(
+                        request,
+                        "missing_notification_address",
+                        _("Bitte die Administration, eine gültige E-Mail-Adresse für dein Konto zu hinterlegen."),
+                    )
+                if not locked.check_password(request.POST.get("password", ""), rehash=False):
+                    return self._deny(request, "invalid_password", _("Das eingegebene Passwort ist ungültig."))
+                if not use_recovery_proof and not verify_totp_or_backup(
+                    locked,
+                    request.POST.get("token", ""),
+                    on_backup_used=lambda: _audit_backup_use(request, locked),
+                ):
+                    return self._deny(
+                        request,
+                        "invalid_factor",
+                        _("Der Authenticator- oder Backup-Code fehlt oder ist ungültig."),
+                        token_error=True,
+                    )
+
+            # Commit the single-use code and its audit before preparing the new set and session.
+            response = redirect("mfa_backup_codes")
+            with (
+                mfa_completion_session(request, response),
+                mfa_change_transaction(user, require_current_session=True) as locked,
+            ):
+                if not locked.has_confirmed_totp_device or backup_notification_address(locked) != address:
+                    raise PermissionDenied
+                if use_recovery_proof and not has_backup_recovery_proof(locked, session_key):
+                    raise PermissionDenied
+
+                codes = generate_backup_codes(locked)
+                _store_session_backup_codes(request, codes)
+                log_audit_event(
+                    request,
+                    AuditLog.Action.BACKUP_CODES_REGENERATED,
+                    target_obj=locked,
+                    detail={"count": len(codes)},
+                    facility=locked.facility,
+                )
+                transaction.on_commit(
+                    partial(_send_regeneration_notice, address),
+                    robust=True,
+                )
+            return response
+        except PermissionDenied:
+            return self._deny(
+                request,
+                "invalid_recovery_proof" if use_recovery_proof else "account_changed",
+                _("Die Bestätigung ist nicht mehr gültig. Verwende einen aktuellen Authenticator- oder Backup-Code."),
+            )
+        except Exception:  # noqa: BLE001 -- a failed replacement keeps the previously unused codes
+            logger.error("MFA backup code regeneration could not be committed.")
             messages.error(
                 request,
-                _("TOTP-Code fehlt oder ist ungültig."),
-                extra_tags="mfa-token-error",
+                _("Die Backup-Codes konnten nicht erneuert werden. Bitte versuche es erneut."),
             )
             return redirect("mfa_settings")
-        # Refs #2034 (Ort 7): Der frische TOTP-Nachweis ist eine Rechteanhebung —
-        # rotieren, BEVOR die neuen Klartext-Codes in der Sitzung landen. Ohne
-        # das laese ein vor der Regenerierung entwendetes, noch nicht
-        # ``mfa_verified``-Cookie die Codes ueber ``/mfa/backup-codes/`` mit und
-        # koennte sich mit einem davon selbst auf ``mfa_verified`` heben —
-        # ``/mfa/`` ist von der MFA-Enforcement ausgenommen.
-        rotate_session_after_privilege_gain(request)
-        codes = generate_backup_codes(user)
-        _store_session_backup_codes(request, codes)
-        log_audit_event(
-            request,
-            AuditLog.Action.BACKUP_CODES_REGENERATED,
-            target_obj=user,
-            detail={"count": len(codes)},
-            facility=getattr(user, "facility", None),
-        )
-        return redirect("mfa_backup_codes")
 
 
 @method_decorator(

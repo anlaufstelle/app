@@ -44,7 +44,8 @@
             {% endif %}
 
             {# Backup-Codes (Refs #588) #}
-            <div class="mt-6 pt-4 border-t border-subtle" x-data="regenerateBackupCodes">
+            <div class="mt-6 pt-4 border-t border-subtle" x-data="regenerateBackupCodes"
+                 {% if can_continue_backup_recovery %}data-open-regeneration{% endif %}>
                 <h2 class="text-sm font-semibold text-ink-soft mb-1">{% trans "Backup-Codes" %}</h2>
                 <p class="text-xs text-ink-muted mb-2">
                     {% trans "Ersatz-Codes für den Fall, dass dein Authenticator-Gerät nicht verfügbar ist. Jeder Code ist einmalig." %}
@@ -59,6 +60,7 @@
                     {% trans "Wenige Backup-Codes übrig. Am besten jetzt einen neuen Satz generieren." %}
                 </p>
                 {% endif %}
+                {% if can_regenerate_backup_codes %}
                 <button type="button" @click="toggle"
                         aria-expanded="false" :aria-expanded="regenOpen.toString()"
                         aria-controls="backup-codes-regenerate-panel"
@@ -69,18 +71,36 @@
 
                 <div id="backup-codes-regenerate-panel" x-show="regenOpen" x-cloak x-transition class="mt-3 p-3 bg-canvas border border-subtle rounded-[10px]">
                     <p class="text-xs text-ink-soft mb-2">
-                        {% trans "Zur Bestätigung einen aktuellen 6-stelligen TOTP-Code eingeben. Der bisherige Satz wird sofort ungültig." %}
+                        {% if can_continue_backup_recovery %}
+                            {% trans "Du hast gerade deinen letzten Backup-Code verwendet. Bestätige die Erneuerung jetzt mit deinem Passwort." %}
+                        {% else %}
+                            {% trans "Gib dein Passwort und einen aktuellen Authenticator-Code oder einen unbenutzten Backup-Code ein." %}
+                        {% endif %}
                     </p>
-                    <form method="post" action="{% url 'mfa_backup_codes_regenerate' %}" class="flex flex-wrap items-end gap-2">
+                    <form method="post" action="{% url 'mfa_backup_codes_regenerate' %}" class="space-y-3">
                         {% csrf_token %}
-                        <div class="flex-1 min-w-[8rem]">
-                            <label for="id_regen_token" class="block text-xs font-medium text-ink-soft mb-1">{% trans "TOTP-Code" %}</label>
-                            <input type="text" name="token" id="id_regen_token" required
-                                   {% for message in messages %}{% if 'mfa-token-error' in message.tags %}aria-invalid="true" aria-describedby="mfa-settings-message"{% endif %}{% endfor %}
-                                   inputmode="numeric" pattern="[0-9 ]*" autocomplete="one-time-code"
-                                   data-testid="backup-codes-regenerate-token"
-                                   class="w-full rounded-md border-subtle text-sm focus:border-accent focus:ring-accent px-3 py-2 border">
+                        <div class="flex flex-wrap gap-3">
+                            <div class="flex-1 min-w-[12rem]">
+                                <label for="id_regen_password" class="block text-xs font-medium text-ink-soft mb-1">{% trans "Aktuelles Passwort" %}</label>
+                                {% include "components/_password_input.html" with name="password" input_id="id_regen_password" autocomplete="current-password" required=True input_class="w-full rounded-md border-subtle text-sm focus:border-accent focus:ring-accent px-3 py-2 border" only %}
+                            </div>
+                            {% if can_continue_backup_recovery %}
+                                <input type="hidden" name="method" value="last_backup">
+                            {% else %}
+                            <div class="flex-1 min-w-[12rem]">
+                                <label for="id_regen_token" class="block text-xs font-medium text-ink-soft mb-1">{% trans "Authenticator- oder Backup-Code" %}</label>
+                                <input type="text" name="token" id="id_regen_token" required
+                                       {% for message in messages %}{% if 'mfa-token-error' in message.tags %}aria-invalid="true" aria-describedby="mfa-settings-message"{% endif %}{% endfor %}
+                                       autocomplete="one-time-code" autocapitalize="none" spellcheck="false"
+                                       data-testid="backup-codes-regenerate-token"
+                                       class="w-full rounded-md border-subtle text-sm focus:border-accent focus:ring-accent px-3 py-2 border">
+                            </div>
+                            {% endif %}
                         </div>
+                        <label class="flex items-start gap-2 text-sm">
+                            <input type="checkbox" name="confirm_regeneration" value="on" required class="mt-0.5 rounded border-subtle text-accent focus:ring-accent">
+                            <span>{% trans "Ich möchte neue Backup-Codes erstellen. Der bisherige Satz wird dadurch ungültig." %}</span>
+                        </label>
                         <button type="submit"
                                 data-testid="backup-codes-regenerate-submit"
                                 class="inline-flex items-center px-3 py-2 bg-accent text-white text-xs font-medium rounded-md hover:bg-accent">
@@ -88,6 +108,9 @@
                         </button>
                     </form>
                 </div>
+                {% else %}
+                <p class="text-sm text-ink-soft">{% trans "Bitte die Administration, eine gültige E-Mail-Adresse für dein Konto zu hinterlegen." %}</p>
+                {% endif %}
             </div>
 
             {# Passkeys/WebAuthn als zusätzlicher zweiter Faktor (ADR-032, Refs #1492) #}

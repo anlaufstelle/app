@@ -72,7 +72,7 @@ def test_passkey_assertion_result_is_audited_once(client, staff_user, success):
 
 
 @pytest.mark.parametrize("token", ["", "invalid-secret"])
-def test_rejected_regeneration_is_audited_without_replacing_codes(client, staff_user, token):
+def test_rejected_regeneration_is_audited_without_replacing_codes(client, staff_user, token, backup_regeneration_data):
     _totp(staff_user)
     generate_backup_codes(staff_user)
     staff_user.refresh_from_db()
@@ -81,10 +81,10 @@ def test_rejected_regeneration_is_audited_without_replacing_codes(client, staff_
     session = client.session
     session["mfa_verified"] = True
     session.save()
-    response = client.post("/mfa/backup-codes/regenerate/", {"token": token})
+    response = client.post("/mfa/backup-codes/regenerate/", backup_regeneration_data(staff_user, token))
     assert response.status_code == 302
     entry = AuditLog.objects.get(action="mfa_backup_regenerate_denied", user=staff_user)
-    assert entry.detail == {"reason": "invalid_totp"}
+    assert entry.detail == {"reason": "invalid_factor"}
     staff_user.refresh_from_db()
     assert list(StaticToken.objects.filter(device__user=staff_user).values_list("token", flat=True)) == before
 

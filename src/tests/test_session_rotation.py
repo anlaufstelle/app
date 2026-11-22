@@ -346,7 +346,7 @@ class TestRotationAtMfaSetupCompletion:
         assert client.session.get("mfa_setup_pending") is True
         assert TOTPDevice.objects.filter(user=staff_user, confirmed=True).exists() is False
 
-    def test_regenerate_acknowledgement_does_not_rotate(self, client, staff_user):
+    def test_regenerate_acknowledgement_does_not_rotate(self, client, staff_user, backup_regeneration_data):
         """Gegenprobe: die Quittung im Regenerate-Flow ist KEINE Rechteanhebung.
 
         Das Geraet ist dort laengst bestaetigt, die Session laengst verifiziert —
@@ -356,7 +356,9 @@ class TestRotationAtMfaSetupCompletion:
         device = _confirmed_totp(staff_user)
         _login(client, "teststaff", STAFF_PASSWORD)
         _mark_verified(client)
-        response = client.post("/mfa/backup-codes/regenerate/", {"token": _valid_token(device)})
+        response = client.post(
+            "/mfa/backup-codes/regenerate/", backup_regeneration_data(staff_user, _valid_token(device))
+        )
         assert response.status_code == 302
         old_key = client.session.session_key
 
@@ -874,7 +876,7 @@ class TestRotationBeforeStoringFreshBackupCodes:
     ``mfa_verified`` zu heben, ohne den TOTP-Faktor je besessen zu haben.
     """
 
-    def test_regenerate_rotates_before_storing_codes(self, client, staff_user):
+    def test_regenerate_rotates_before_storing_codes(self, client, staff_user, backup_regeneration_data):
         """Ort 7 — ``MFARegenerateBackupCodesView.post``."""
         device = _confirmed_totp(staff_user)
         old_key = _login(client, "teststaff", STAFF_PASSWORD)
@@ -886,7 +888,9 @@ class TestRotationBeforeStoringFreshBackupCodes:
         _mark_mfa_verified(client)
         stolen = _client_with_stolen_cookie(old_key)
 
-        response = client.post("/mfa/backup-codes/regenerate/", {"token": _valid_token(device)})
+        response = client.post(
+            "/mfa/backup-codes/regenerate/", backup_regeneration_data(staff_user, _valid_token(device))
+        )
 
         assert response.status_code == 302
         assert response.url == "/mfa/backup-codes/"
@@ -920,13 +924,13 @@ class TestRotationBeforeStoringFreshBackupCodes:
         assert client.session.get("mfa_setup_pending") is True
         assert stolen.session.get("mfa_setup_pending") is not True
 
-    def test_failed_regenerate_neither_rotates_nor_stores(self, client, staff_user):
+    def test_failed_regenerate_neither_rotates_nor_stores(self, client, staff_user, backup_regeneration_data):
         """Gegenprobe: ohne gueltigen TOTP-Code kein Recht, keine Codes, keine Rotation."""
         _confirmed_totp(staff_user)
         old_key = _login(client, "teststaff", STAFF_PASSWORD)
         _mark_mfa_verified(client)
 
-        response = client.post("/mfa/backup-codes/regenerate/", {"token": "000000"})
+        response = client.post("/mfa/backup-codes/regenerate/", backup_regeneration_data(staff_user, "000000"))
 
         assert response.status_code == 302
         assert response.url == "/mfa/settings/"

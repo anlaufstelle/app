@@ -183,12 +183,12 @@ class TestOldCodeIsRefusedEverywhere:
         assert response.status_code == 403
         assert "sudo_until" not in client.session
 
-    def test_regenerate_backup_codes(self, client, staff_user, alt, gewechselt):
+    def test_regenerate_backup_codes(self, client, staff_user, alt, gewechselt, backup_regeneration_data):
         _password_only(client, staff_user)
         session = client.session
         session["mfa_verified"] = True
         session.save()
-        response = client.post(REGENERATE_URL, {"token": _code(alt)})
+        response = client.post(REGENERATE_URL, backup_regeneration_data(staff_user, _code(alt)))
         assert response.url == "/mfa/settings/"
 
     def test_service(self, staff_user, alt, gewechselt):

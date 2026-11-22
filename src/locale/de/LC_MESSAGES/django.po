@@ -17978,3 +17978,42 @@ msgstr "Vorschläge innerhalb dieser Restfrist erscheinen gelb, bis sie die rote
 #: src/core/models/settings.py:496
 msgid "Die gelbe Warnschwelle muss größer als die rote sein."
 msgstr "Die gelbe Warnschwelle muss größer als die rote sein."
+
+msgid "Du hast deinen letzten Backup-Code verwendet. Öffne jetzt die 2FA-Einstellungen, um innerhalb von fünf Minuten neue Codes zu erstellen."
+msgstr "Du hast deinen letzten Backup-Code verwendet. Öffne jetzt die 2FA-Einstellungen, um innerhalb von fünf Minuten neue Codes zu erstellen."
+
+msgid "Deine Backup-Codes wurden erneuert"
+msgstr "Deine Backup-Codes wurden erneuert"
+
+msgid "Die Backup-Codes für dein Anlaufstelle-Konto wurden erneuert. Wenn du das nicht selbst warst, wende dich an die Administration."
+msgstr "Die Backup-Codes für dein Anlaufstelle-Konto wurden erneuert. Wenn du das nicht selbst warst, wende dich an die Administration."
+
+msgid "Bestätige die Erneuerung der Backup-Codes."
+msgstr "Bestätige die Erneuerung der Backup-Codes."
+
+msgid "Bitte die Administration, eine gültige E-Mail-Adresse für dein Konto zu hinterlegen."
+msgstr "Bitte die Administration, eine gültige E-Mail-Adresse für dein Konto zu hinterlegen."
+
+msgid "Das eingegebene Passwort ist ungültig."
+msgstr "Das eingegebene Passwort ist ungültig."
+
+msgid "Der Authenticator- oder Backup-Code fehlt oder ist ungültig."
+msgstr "Der Authenticator- oder Backup-Code fehlt oder ist ungültig."
+
+msgid "Die Bestätigung ist nicht mehr gültig. Verwende einen aktuellen Authenticator- oder Backup-Code."
+msgstr "Die Bestätigung ist nicht mehr gültig. Verwende einen aktuellen Authenticator- oder Backup-Code."
+
+msgid "Die Backup-Codes konnten nicht erneuert werden. Bitte versuche es erneut."
+msgstr "Die Backup-Codes konnten nicht erneuert werden. Bitte versuche es erneut."
+
+msgid "Du hast gerade deinen letzten Backup-Code verwendet. Bestätige die Erneuerung jetzt mit deinem Passwort."
+msgstr "Du hast gerade deinen letzten Backup-Code verwendet. Bestätige die Erneuerung jetzt mit deinem Passwort."
+
+msgid "Gib dein Passwort und einen aktuellen Authenticator-Code oder einen unbenutzten Backup-Code ein."
+msgstr "Gib dein Passwort und einen aktuellen Authenticator-Code oder einen unbenutzten Backup-Code ein."
+
+msgid "Authenticator- oder Backup-Code"
+msgstr "Authenticator- oder Backup-Code"
+
+msgid "Ich möchte neue Backup-Codes erstellen. Der bisherige Satz wird dadurch ungültig."
+msgstr "Ich möchte neue Backup-Codes erstellen. Der bisherige Satz wird dadurch ungültig."

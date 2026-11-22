@@ -87,6 +87,8 @@ class User(AbstractUser):
             "Einrichtung gesperrt (Refs #689)."
         ),
     )
+    mfa_backup_recovery_digest = models.CharField(max_length=64, blank=True, default="", editable=False)
+    mfa_backup_recovery_expires_at = models.DateTimeField(null=True, editable=False)
     preferred_language = models.CharField(
         max_length=5,
         choices=settings.LANGUAGES,
@@ -187,7 +189,7 @@ class User(AbstractUser):
             algorithm="sha256",
         ).hexdigest()
 
-    def check_password(self, raw_password):
+    def check_password(self, raw_password, *, rehash=True):
         """Verify and upgrade only the stored hash that was actually checked.
 
         A revocation wrapper is permanent until the next password change.
@@ -199,7 +201,7 @@ class User(AbstractUser):
             verified = self.password
             inner = self._revoked_password_hash()
             valid, outdated = hashers.verify_password(raw_password, verified if inner is None else inner)
-            if not valid or self.pk is None:
+            if not valid or self.pk is None or not rehash:
                 return valid
             if inner is None and not outdated:
                 return True

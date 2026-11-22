@@ -191,6 +191,18 @@ def staff_user(facility):
 
 
 @pytest.fixture
+def backup_regeneration_data(settings):
+    """Prepare the account and required form fields for backup-code replacement."""
+    settings.MAILERS = {"default": {"BACKEND": "django.core.mail.backends.locmem.EmailBackend"}}
+
+    def make_data(user, token):
+        User.objects.filter(pk=user.pk).update(email="backup@example.invalid")
+        return {"password": "testpass123", "confirm_regeneration": "on", "token": token}
+
+    return make_data
+
+
+@pytest.fixture
 def assistant_user(facility):
     user = User.objects.create_user(
         username="testassistant",

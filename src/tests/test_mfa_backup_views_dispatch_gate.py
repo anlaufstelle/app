@@ -220,12 +220,12 @@ class TestRegularPathsUnchanged:
         assert client.session.get("mfa_verified") is True
         assert _audit_count(staff_user, AuditLog.Action.MFA_ENABLED) == 1
 
-    def test_verified_session_regenerates_codes(self, client, staff_user, bestandsfaktor):
+    def test_verified_session_regenerates_codes(self, client, staff_user, bestandsfaktor, backup_regeneration_data):
         generate_backup_codes(staff_user)
         vorher = _stored_backup_tokens(staff_user)
         _verified(client, staff_user)
 
-        response = client.post(REGENERATE_URL, {"token": _valid_token(bestandsfaktor)})
+        response = client.post(REGENERATE_URL, backup_regeneration_data(staff_user, _valid_token(bestandsfaktor)))
 
         assert response.status_code == 302
         assert response.url == BACKUP_CODES_URL
@@ -259,13 +259,15 @@ class TestBackupCodeWritesUnderProdRole:
         client,
         staff_user,
         rls_test_role,  # noqa: F811
+        backup_regeneration_data,
     ):
         device = TOTPDevice.objects.create(user=staff_user, name="bestand", confirmed=True)
         generate_backup_codes(staff_user)
         _verified(client, staff_user)
 
+        data = backup_regeneration_data(staff_user, _valid_token(device))
         with as_rls_role(rls_test_role, facility_id=staff_user.facility_id):
-            response = client.post(REGENERATE_URL, {"token": _valid_token(device)})
+            response = client.post(REGENERATE_URL, data)
 
         assert response.status_code == 302
         assert response.url == BACKUP_CODES_URL
@@ -277,13 +279,15 @@ class TestBackupCodeWritesUnderProdRole:
         client,
         super_admin_user,
         rls_test_role,  # noqa: F811
+        backup_regeneration_data,
     ):
         device = TOTPDevice.objects.create(user=super_admin_user, name="bestand", confirmed=True)
         generate_backup_codes(super_admin_user)
         _verified(client, super_admin_user)
 
+        data = backup_regeneration_data(super_admin_user, _valid_token(device))
         with as_rls_role(rls_test_role, facility_id=""):
-            response = client.post(REGENERATE_URL, {"token": _valid_token(device)})
+            response = client.post(REGENERATE_URL, data)
 
         assert response.status_code == 302
         assert response.url == BACKUP_CODES_URL
