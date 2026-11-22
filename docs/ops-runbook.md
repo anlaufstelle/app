@@ -1853,6 +1853,25 @@ Pruefung vor der Kettenpruefung zwingend ist. Der erste gruene Lauf schreibt die
 Betriebsdatei fort; das Off-Site-Original deshalb separat und unveraendert aufbewahren. Die ausfuehrbare
 Schrittfolge steht in [disaster-recovery.md § 6 Schritt 4b](disaster-recovery.md#schritt-4b--audit-hwm-zurückspielen-und-kette-prüfen).
 
+#### Anker bewusst ersetzen
+
+Ein geplanter Wechsel verwendet die gesicherte signierte Originaldatei des bisherigen Volumes oder die Ankerdatei des ausgewählten, authentifizierten Restore-Satzes. Bei einer unerklärten Abweichung zwischen Anker und Datenbank beide Stände für die Untersuchung sichern und den Vorfall offen lassen.
+
+1. Web und automatische Zeitpläne anhalten. Auf das Ende bereits gestarteter Wartungsläufe warten. Umgebung, Anlass, Quellsatz, Zielpfad und verantwortliche Betriebsfreigabe im Restore- oder Incident-Protokoll festhalten. Die Freigabe bezieht sich auf genau diesen Quellsatz.
+2. Den bisherigen Anker separat exportieren. `compose_files` enthält die Optionen der Zielumgebung, `HWM_SOURCE` zeigt auf die freigegebene Quelldatei und `RESTORE_LOG_DIR` auf ein zugriffsgeschütztes Host-Verzeichnis. Ist der bisherige Anker nachweislich nicht vorhanden, stattdessen diesen Zustand protokollieren. Bei einem Lesefehler abbrechen.
+
+   ```bash
+   umask 077
+   PREVIOUS_HWM="$(mktemp "${RESTORE_LOG_DIR:?}/audit_hwm.previous.XXXXXX")" && \
+   docker compose "${compose_files[@]}" run --rm --entrypoint sh -T maintenance \
+     -c 'test -s "$DJANGO_AUDIT_HWM_PATH" && cat "$DJANGO_AUDIT_HWM_PATH"' > "$PREVIOUS_HWM" && \
+   sha256sum "$PREVIOUS_HWM" "$HWM_SOURCE"
+   ```
+
+3. Die Signatur der Quelle mit `HighWaterMarkStore.load()` unter dem ursprünglichen Audit-Schlüssel prüfen. `restore.sh` erledigt diese Prüfung für einen signierten Restore-Satz vor dem Umschalten. Dann die Quelle wie in [Schritt 4b](disaster-recovery.md#schritt-4b--audit-hwm-zurückspielen-und-kette-prüfen) über eine temporäre Datei im Zielvolume installieren und die Byte-Identität per SHA-256 prüfen. Beide Hashes, Ergebnis und Ablageort des alten Ankers im Protokoll festhalten.
+4. Im `maintenance`-Dienst `verify_audit_chain --require-anchor` ausführen und das Ergebnis protokollieren. Ein grüner Lauf schreibt den Betriebsanker fort und erzeugt den Systemeintrag `AUDIT_CHAIN_VERIFIED`. Der Befehl hat keinen Nur-Lese-Modus. Die Jobs und Web erst nach Erfolg wieder starten. Bei einem Bruch das System im Wartungszustand lassen und die gesicherten Dateien behalten.
+
+
 ---
 
 ## 7. ClamAV-Virenscan

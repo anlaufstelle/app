@@ -1834,6 +1834,25 @@ this check before chain verification is mandatory. The first green run advances
 the operational file, so retain the off-site original separately and unchanged. The executable sequence is in
 (DE: [disaster-recovery.md § 6 step 4b](../disaster-recovery.md#schritt-4b--audit-hwm-zurückspielen-und-kette-prüfen)).
 
+#### Deliberately replace an anchor
+
+A planned replacement uses the signed original saved from the previous volume or the anchor from the selected authenticated restore set. If the database and anchor disagree for an unexplained reason, preserve both for investigation and keep the incident open.
+
+1. Stop the web service and automatic schedules. Wait for active maintenance runs to finish. Record the environment, reason, source set, target path and operator approval in the restore or incident log. The approval covers that specific source set.
+2. Export the previous anchor separately. `compose_files` contains the destination's Compose options, `HWM_SOURCE` points to the approved source file, and `RESTORE_LOG_DIR` points to a restricted host directory. If you confirm that the previous anchor is absent, record that outcome instead. Stop on a read error.
+
+   ```bash
+   umask 077
+   PREVIOUS_HWM="$(mktemp "${RESTORE_LOG_DIR:?}/audit_hwm.previous.XXXXXX")" && \
+   docker compose "${compose_files[@]}" run --rm --entrypoint sh -T maintenance \
+     -c 'test -s "$DJANGO_AUDIT_HWM_PATH" && cat "$DJANGO_AUDIT_HWM_PATH"' > "$PREVIOUS_HWM" && \
+   sha256sum "$PREVIOUS_HWM" "$HWM_SOURCE"
+   ```
+
+3. Use `HighWaterMarkStore.load()` to validate the source signature with the original audit key. `restore.sh` performs this check on a signed restore set before switching. Install the source through a temporary file on the destination volume as in step 4b and verify its SHA-256 digest. Record both digests, the result and the location of the previous anchor. (DE: [Step 4b](../disaster-recovery.md#schritt-4b--audit-hwm-zurückspielen-und-kette-prüfen).)
+4. Run `verify_audit_chain --require-anchor` in `maintenance` and record the result. A successful run advances the operational anchor and adds the `AUDIT_CHAIN_VERIFIED` system entry. The command has no read-only mode. Restart jobs and the web service after success. If verification finds a break, keep the system in maintenance and preserve the saved files.
+
+
 ---
 
 ## 7. ClamAV Virus Scanning
@@ -3443,5 +3462,5 @@ Check lock-file drift     make deps-check
 
 <!-- translation-source: docs/ops-runbook.md -->
 <!-- translation-version: v0.99.11 -->
-<!-- translation-date: 2026-11-17 -->
-<!-- source-hash: 55d623c1ff024e6f93af226e73787417d24a9ec7 -->
+<!-- translation-date: 2026-11-22 -->
+<!-- source-hash: b8265a651dc482f9e3ec76803e4ee71e781497d4 -->

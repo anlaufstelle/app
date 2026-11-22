@@ -322,6 +322,8 @@ Bevor irgendein Hintergrundjob startet, das zum gewählten Restore-Satz gehören
 
 Enthält der gewählte Satz keine `audit_hwm-<Zeitstempel>.json`, ist dieser Schritt **nicht ausführbar** — die Wiederherstellung ist dann unvollständig, nicht „grün ohne Anker" (#2315). Solche Sätze können aus älteren Skriptständen stammen. Das aktuelle `scripts/ops/backup.sh` veröffentlicht bei fehlendem, leerem oder unlesbarem Anker keinen Satz und bricht mit Exit-Code 1 ab. Prüfen Sie deshalb vor dem Restore, ob die Datei im Satz liegt, und greifen Sie andernfalls auf einen älteren, vollständigen Satz zurück. Auf der neu aufgebauten Installation gehört der Pflichtschritt aus [admin-guide § 3.1](admin-guide.md#31-verschlüsselte-datenbank--und-mediensicherung) vor das erste eigene Backup.
 
+**Schreibender Prüflauf.** Ein erfolgreicher `verify_audit_chain`-Lauf schreibt den konfigurierten Anker fort und fügt der Systemkette `AUDIT_CHAIN_VERIFIED` hinzu. Auch `--require-anchor` schreibt. Das Kommando hat keinen Nur-Lese-Modus. Den Originalsatz und den alten Betriebsanker vor dem Prüflauf sichern.
+
 ```bash
 HWM_SOURCE="$RESTORE_SET_DIR/audit_hwm-${RESTORE_TIMESTAMP}.json"
 # Vollständige Compose-Dateiliste in fester Reihenfolge (admin-guide.md § 1).
@@ -394,6 +396,7 @@ docker compose "${compose_files[@]}" run --rm -T maintenance \
 ```
 
 Der Lauf nennt den zurückgenommenen Nachweis mit Zeitpunkt und Begründung im Protokoll; die Kette gilt danach wieder als Erstlauf und wird vom nächsten grünen Lauf neu verankert.
+
 
 ### Schritt 5 — Migrationen + Stack hochfahren
 
