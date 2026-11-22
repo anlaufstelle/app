@@ -337,6 +337,9 @@ def close_case(case, user):
     if getattr(user, "facility_id", None) != case.facility_id:
         raise ValidationError(_("Fall gehört zu einer anderen Einrichtung."))
     locked = lock_case_for_status_change(case)
+    if locked.status == Case.Status.CLOSED:
+        case.refresh_from_db()
+        return case
     locked.status = Case.Status.CLOSED
     locked.closed_at = timezone.now()
     locked.save(update_fields=["status", "closed_at", "updated_at"])
@@ -373,6 +376,9 @@ def reopen_case(case, user):
     if getattr(user, "facility_id", None) != case.facility_id:
         raise ValidationError(_("Fall gehört zu einer anderen Einrichtung."))
     locked = lock_case_for_status_change(case)
+    if locked.status == Case.Status.OPEN:
+        case.refresh_from_db()
+        return case
     locked.status = Case.Status.OPEN
     locked.closed_at = None
     locked.save(update_fields=["status", "closed_at", "updated_at"])

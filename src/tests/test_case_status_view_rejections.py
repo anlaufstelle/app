@@ -31,7 +31,7 @@ from django.contrib.messages import get_messages
 from django.urls import reverse
 from django.utils import timezone
 
-from core.models import Case
+from core.models import Activity, AuditLog, Case
 from core.models.outcome import Milestone, OutcomeGoal
 from core.services.case.state_contract import STATUS_CHANGE_REDACTED_MESSAGE
 from core.services.client.restriction import PROCESSING_RESTRICTED_MESSAGE
@@ -65,6 +65,45 @@ def _tilgen_ohne_papierkorb(case):
     bleibt.
     """
     Case.objects.filter(pk=case.pk).update(anonymized_at=timezone.now())
+
+
+@pytest.mark.django_db
+def test_repeated_status_changes_keep_the_original_timestamp_and_audit(client, lead_user, case_open):
+    client.force_login(lead_user)
+    close = reverse("core:case_close", args=[case_open.pk])
+    reopen = reverse("core:case_reopen", args=[case_open.pk])
+    closes = AuditLog.objects.filter(action=AuditLog.Action.CASE_CLOSE, target_id=str(case_open.pk))
+    reopens = AuditLog.objects.filter(action=AuditLog.Action.CASE_REOPEN, target_id=str(case_open.pk))
+    activities = Activity.objects.filter(target_id=case_open.pk)
+
+    assert client.post(close).status_code == 302
+    case_open.refresh_from_db()
+    first_closed_at = case_open.closed_at
+    first_updated_at = case_open.updated_at
+    activity_count = activities.count()
+
+    assert client.post(close).status_code == 302
+    case_open.refresh_from_db()
+    assert case_open.closed_at == first_closed_at
+    assert case_open.updated_at == first_updated_at
+    assert closes.count() == 1
+    assert activities.count() == activity_count
+
+    assert client.post(reopen).status_code == 302
+    case_open.refresh_from_db()
+    assert case_open.closed_at is None
+    reopened_at = case_open.updated_at
+    activity_count = activities.count()
+    assert client.post(reopen).status_code == 302
+    case_open.refresh_from_db()
+    assert case_open.updated_at == reopened_at
+    assert reopens.count() == 1
+    assert activities.count() == activity_count
+
+    assert client.post(close).status_code == 302
+    case_open.refresh_from_db()
+    assert case_open.closed_at > first_closed_at
+    assert closes.count() == 2
 
 
 @pytest.mark.django_db
