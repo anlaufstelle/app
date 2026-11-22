@@ -90,7 +90,7 @@ def test_dynamic_link_opens_without_referrer_or_opener(browser):
         assert requests[control]["referer"] == source
 
         page.goto(source)
-        link = page.get_by_role("link", name=re.compile(re.escape(target)))
+        link = page.get_by_role("link", name=target)
         with context.expect_page() as opened:
             link.press("Enter")
         popup = opened.value
