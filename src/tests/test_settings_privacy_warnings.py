@@ -190,7 +190,7 @@ class TestAuditRetentionShorterThanFieldRetention:
 
         assert len(warnings) == 1
         assert "720 Tage" in warnings[0]
-        assert "Aufbewahrung qualifiziert (Tage)" in warnings[0]
+        assert "Aufbewahrung bei „Mit Zusatzangaben“ (Tage)" in warnings[0]
         assert "3650 Tage" in warnings[0]
 
     def test_audit_period_covering_every_period_is_silent(self, settings_obj):
@@ -262,7 +262,7 @@ class TestAuditRetentionShorterThanDocumentTypeRetention:
         warnings = _audit_warnings(_form(settings_obj, auditlog_retention_months=24))
 
         assert len(warnings) == 1
-        assert "Aufbewahrung qualifiziert (Tage)" in warnings[0]
+        assert "Aufbewahrung bei „Mit Zusatzangaben“ (Tage)" in warnings[0]
         assert "Mittlere Akte" not in warnings[0]
 
     def test_person_type_period_is_ignored(self, settings_obj):
@@ -361,7 +361,7 @@ class TestRejectedValueDoesNotChangeTheWarnings:
         assert response.status_code == 200
         assert "retention_qualified_days" in response.context["form"].errors
         content = response.content.decode()
-        assert "Aufbewahrung qualifiziert (Tage)" in content
+        assert "Aufbewahrung bei „Mit Zusatzangaben“ (Tage)" in content
         assert "(3650 Tage)" in content
 
     def test_valid_value_beside_a_rejected_one_still_previews(self, client, admin_user, settings_obj):
