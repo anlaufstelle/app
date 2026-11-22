@@ -728,7 +728,7 @@ class TestQueryBudget:
         assert delta == expected, f"Query growth when replacing: {delta} instead of {expected}"
 
 
-VIEW_MODULE_NAMES = ("events.py", "clients.py", "cases.py")
+VIEW_MODULE_NAMES = ("events.py", "clients.py", "cases.py", "_owner_update.py")
 #: Workflow services that own a view's commit block (Refs #2569: the event
 #: update runs through ``update_event_with_attachments``).
 WORKFLOW_MODULE_PATHS = (("services", "events", "update_workflow.py"),)
@@ -751,11 +751,11 @@ def _with_context_names(node: ast.With) -> list[str]:
 
 def _commit_call_sites(tree: ast.AST):
     """``(name, zeile, [with-Namen von aussen nach innen])`` je Aufrufstelle."""
-    sites: list[tuple[str, int, list[list[str]]]] = []
+    sites: list[tuple[str, int, list[str]]] = []
 
     def walk(node, stack):
         if isinstance(node, ast.With):
-            stack = [*stack, _with_context_names(node)]
+            stack = [*stack, *_with_context_names(node)]
         for child in ast.iter_child_nodes(node):
             if isinstance(child, ast.Call):
                 func = child.func
@@ -775,8 +775,8 @@ class TestAudRandAnJederAufrufstelle:
     Ein Aufrufer, der ``finalize_staged_files``/``apply_attachment_changes`` in
     einer eigenen ``atomic()`` haelt und den Rand vergisst, verliert die
     ``ATTACHMENT_QUOTA_EXCEEDED``-Zeile wieder (die Ablehnung selbst bleibt —
-    die Ausnahme IST ein ``ValidationError``). Der Guard scannt die drei
-    Anlage-/Aenderungs-Views statt nur den Vertrag zu beschreiben.
+    die Ausnahme IST ein ``ValidationError``). Der Guard scannt die Views
+    und die gemeinsamen Aenderungsablaeufe.
     """
 
     def test_jede_view_aufrufstelle_liegt_in_einem_audit_rand(self):
@@ -789,18 +789,16 @@ class TestAudRandAnJederAufrufstelle:
             tree = ast.parse(quelle.read_text(encoding="utf-8"))
             for aufruf, zeile, stack in _commit_call_sites(tree):
                 gefunden += 1
-                atomic_at = [i for i, namen in enumerate(stack) if "atomic" in namen]
-                rand_at = [i for i, namen in enumerate(stack) if "quota_backstop_audit_boundary" in namen]
-                assert atomic_at, f"{name}:{zeile} — {aufruf} ohne umgebende transaction.atomic()"
-                assert rand_at, (
+                assert "atomic" in stack, f"{name}:{zeile} — {aufruf} ohne umgebende transaction.atomic()"
+                assert "quota_backstop_audit_boundary" in stack, (
                     f"{name}:{zeile} — {aufruf} ohne quota_backstop_audit_boundary(); "
                     "ohne den Rand geht die ATTACHMENT_QUOTA_EXCEEDED-Zeile im Rollback verloren"
                 )
-                assert min(rand_at) < min(atomic_at), (
+                assert stack.index("quota_backstop_audit_boundary") < stack.index("atomic"), (
                     f"{name}:{zeile} — der Audit-Rand muss AUSSERHALB der Transaktion liegen, "
                     "sonst rollt die Audit-Zeile mit zurueck"
                 )
-        assert gefunden == 6, f"erwartet werden sechs View-Aufrufstellen, gefunden: {gefunden}"
+        assert gefunden == 5, f"erwartet werden fuenf Aufrufstellen, gefunden: {gefunden}"
 
 
 @pytest.mark.django_db
