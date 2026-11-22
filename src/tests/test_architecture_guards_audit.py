@@ -137,8 +137,8 @@ class TestAuditLogCreationAllowlist:
             # Refs #2524: the request period shifts the existing write sites by
             # two more lines; no new write site is allowed.
             # Settings for personal notes, default types, article trash and Legal Holds shift these writes.
-            215: "update_settings body — settings diff helper",
-            244: "log_settings_change body — second create call",
+            219: "update_settings body — settings diff helper",
+            248: "log_settings_change body — second create call",
         },
         # Signal-Handler: kein Request, RLS-Session-State explizit gesetzt.
         "core/signals/audit.py": {
