@@ -110,12 +110,12 @@ def test_full_four_eyes_workflow(staff_page, lead_page, authenticated_page, base
 
     # 4. Admin sieht die Person im Papierkorb und stellt GENAU SIE wieder her
     admin = authenticated_page
-    admin.goto(f"{base_url}/clients/trash/")
+    admin.goto(f"{base_url}/clients/trash/?q={pseudonym}")
     row = admin.locator(f"tr:has-text('{pseudonym}')").first
     row.wait_for(state="visible", timeout=5000)
     row.locator("button:has-text('Wiederherstellen')").click()
     admin.wait_for_url(re.compile(r"/clients/[0-9a-f-]+/$"))
 
     # 5. Person ist wieder in der Liste sichtbar
-    admin.goto(f"{base_url}/clients/")
+    admin.goto(f"{base_url}/clients/?q={pseudonym}")
     assert admin.locator(f"text={pseudonym}").first.is_visible()
