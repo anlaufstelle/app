@@ -72,6 +72,9 @@ def test_handwritten_target_filter_inventory_has_no_new_entries():
             # Activity filters through its real ContentType foreign key and a
             # UUID target_id, not the free CharField triple (Refs #2991).
             ("dashboard/recently_edited.py", "content_types[model]"): 1,
+            # Maintenance cleanup keeps the scoped event IDs in a SQL subquery
+            # instead of materializing them in target_q (Refs #2863).
+            ("free_text_review.py", "TARGET_EVENT"): 1,
         }
     )
 
