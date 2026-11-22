@@ -29,8 +29,8 @@ def test_only_current_published_revision_is_listed_and_searchable(facility, lead
     )
 
     assert article.draft_revision.data_json == _values("Überarbeitet", "Sitzungsraum")
-    assert published_articles(facility, query="Empfang").get().published_revision_id == first.pk
-    assert not published_articles(facility, query="Sitzungsraum").exists()
+    assert published_articles(facility, lead_user, query="Empfang").get().published_revision_id == first.pk
+    assert not published_articles(facility, lead_user, query="Sitzungsraum").exists()
 
     article = save_article(
         facility,
@@ -41,8 +41,10 @@ def test_only_current_published_revision_is_listed_and_searchable(facility, lead
         publish=True,
     )
     assert article.draft_revision is None
-    assert published_articles(facility, query="Sitzungsraum").get().published_revision.title == "Überarbeitet"
-    assert not published_articles(facility, query="Empfang").exists()
+    assert (
+        published_articles(facility, lead_user, query="Sitzungsraum").get().published_revision.title == "Überarbeitet"
+    )
+    assert not published_articles(facility, lead_user, query="Empfang").exists()
     assert list(article.revisions.order_by("created_at").values_list("data_json", flat=True)) == [
         _values("Erste"),
         _values("Überarbeitet", "Sitzungsraum"),
@@ -74,7 +76,7 @@ def test_stale_edit_and_archive_preserve_latest_revision(facility, lead_user):
     assert article.latest_revision_id == updated.latest_revision_id
 
     archive_article(article, lead_user, expected_revision=updated.latest_revision_id)
-    assert not published_articles(facility).exists()
+    assert not published_articles(facility, lead_user).exists()
     with pytest.raises(KnowledgeConflictError):
         save_article(
             facility, lead_user, _values(), article=article, expected_revision=updated.latest_revision_id, publish=True
@@ -83,7 +85,7 @@ def test_stale_edit_and_archive_preserve_latest_revision(facility, lead_user):
 
 def test_other_facility_and_non_editors_are_refused(facility, other_facility, lead_user, staff_user):
     article = save_article(facility, lead_user, _values(), publish=True)
-    assert not published_articles(other_facility).exists()
+    assert not published_articles(other_facility, lead_user).exists()
     with pytest.raises(PermissionDenied):
         save_article(other_facility, lead_user, _values())
     with pytest.raises(PermissionDenied):
@@ -101,7 +103,7 @@ def test_forms_read_core_templates_and_validate_values(facility, lead_user):
     assert form.is_valid()
     assert form.values == _values()
     article = save_article(facility, lead_user, form.values)
-    assert not published_articles(facility).exists()
+    assert not published_articles(facility, lead_user).exists()
     form = KnowledgeArticleForm(facility=facility, revision=article.draft_revision)
     assert form["artikel-titel"].value() == "Checkliste"
     assert form["revision"].value() == str(article.draft_revision_id)
@@ -157,7 +159,7 @@ def test_article_cannot_use_another_facility_document_type(facility, other_facil
 def test_both_tables_enforce_facility_rls(facility, other_facility, lead_user, rls_test_role):  # noqa: F811
     with as_rls_role(rls_test_role, facility.pk):
         article = save_article(facility, lead_user, _values(), publish=True)
-        assert published_articles(facility).get().published_revision.title == "Checkliste"
+        assert published_articles(facility, lead_user).get().published_revision.title == "Checkliste"
 
     with as_rls_role(rls_test_role, other_facility.pk):
         assert not KnowledgeArticle.objects.filter(pk=article.pk).exists()

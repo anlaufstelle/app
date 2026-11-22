@@ -26,6 +26,7 @@ from core.constants import DEFAULT_PAGE_SIZE, RATELIMIT_MUTATION
 from core.forms.dynamic import document_type_label
 from core.forms.knowledge import KnowledgeArticleForm, KnowledgeStatisticForm, KnowledgeTypeForm
 from core.models import DocumentType, KnowledgeArticleRevision, Settings
+from core.services.compliance.sensitivity import allowed_sensitivities_for_user
 from core.services.dashboard.quick_templates import apply_template, get_template_for_user
 from core.services.facility import ensure_settings_for_facility
 from core.services.field_filters import field_filter_controls
@@ -76,8 +77,11 @@ class KnowledgeScopeMixin:
     def editorial_articles(self):
         return (
             articles_without_hold(self.facility)
-            .filter(deleted_at__isnull=True)
-            .select_related("draft_revision", "published_revision")
+            .filter(
+                deleted_at__isnull=True,
+                document_type__sensitivity__in=allowed_sensitivities_for_user(self.request.user),
+            )
+            .select_related("draft_revision", "published_revision", "document_type")
         )
 
     @cached_property
@@ -127,7 +131,7 @@ class KnowledgeIndexView(AssistantOrAboveRequiredMixin, KnowledgeListView):
         q = context["q"]
         by_category = defaultdict(list)
         definitions = category_choices(self.facility)
-        for article in published_articles(self.facility, query=q):
+        for article in published_articles(self.facility, self.request.user, query=q):
             by_category[article.published_revision.category].append(article)
         groups = [
             (definitions.get(category, category) or _("Ohne Kategorie"), articles)
@@ -177,14 +181,14 @@ class KnowledgeStatisticView(LeadOrAdminRequiredMixin, KnowledgeScopeMixin, Temp
         return {**context, "statistic": statistic, "date_from": statistic["date_from"], "date_to": date_to}
 
 
-def _rendered(article, revision):
+def _rendered(article, revision, user):
     html, toc = render_article_markdown(revision.body)
     return {
         "revision": revision,
         "html": html,
         "toc": toc,
         "category": revision.category_label,
-        "additional_fields": article_extra_fields(article, revision),
+        "additional_fields": article_extra_fields(article, revision, user),
     }
 
 
@@ -197,10 +201,14 @@ class KnowledgeArticleView(AssistantOrAboveRequiredMixin, KnowledgeScopeMixin, T
                 Q(archived_at__isnull=False) | Q(published_revision__published_at__isnull=False)
             )
         else:
-            articles = published_articles(self.facility)
+            articles = published_articles(self.facility, self.request.user)
         article = get_object_or_404(articles, pk=self.kwargs["pk"])
         revision = article.latest_revision if article.archived_at else article.published_revision
-        return {**super().get_context_data(**kwargs), "article": article, **_rendered(article, revision)}
+        return {
+            **super().get_context_data(**kwargs),
+            "article": article,
+            **_rendered(article, revision, self.request.user),
+        }
 
 
 class KnowledgeEditorialView(LeadOrAdminRequiredMixin, KnowledgeListView):
@@ -457,7 +465,7 @@ class KnowledgeHistoryView(LeadOrAdminRequiredMixin, KnowledgeScopeMixin, Templa
             **super().get_context_data(**kwargs),
             "article": article,
             "history": history,
-            **_rendered(article, revision),
+            **_rendered(article, revision, self.request.user),
         }
 
 

@@ -73,7 +73,7 @@ class DocumentTypeField(models.Model):
                 self, self.document_type.facility_id, facility_lookup="document_type__facility_id"
             )
         if self.document_type_id and self.field_template_id:
-            from core.services.compliance.sensitivity import validate_explicit_high_field
+            from core.services.compliance.sensitivity import is_article_core_field, validate_explicit_high_field
 
             current_type = (
                 DocumentType.objects.for_facility(self.document_type.facility_id).get(pk=self.document_type_id)
@@ -96,7 +96,9 @@ class DocumentTypeField(models.Model):
             if current_type.sensitivity == DocumentType.Sensitivity.HIGH:
                 level = current_type.sensitivity
             try:
-                validate_explicit_high_field(level, field.sensitivity, field.name)
+                validate_explicit_high_field(
+                    level, field.sensitivity, field.name, article_core=is_article_core_field(current_type, field)
+                )
             except ValidationError as error:
                 raise ValidationError({"field_template": error.messages}) from error
         # M0 (Refs #1056): Eine zugeordnete Feldgruppe muss zum selben
@@ -120,7 +122,7 @@ class DocumentTypeField(models.Model):
         if kwargs.get("update_fields") is not None:
             kwargs["update_fields"] = frozenset(kwargs["update_fields"])
         with configuration_write(self.document_type.facility_id):
-            from core.services.compliance.sensitivity import validate_explicit_high_field
+            from core.services.compliance.sensitivity import is_article_core_field, validate_explicit_high_field
             from core.services.knowledge_schema import validate_knowledge_assignment
 
             previous = type(self).objects.filter(pk=self.pk).first()
@@ -145,7 +147,12 @@ class DocumentTypeField(models.Model):
             if field is None:
                 raise ValidationError(_("Die Feldvorlage gehört zu einer anderen Einrichtung."))
             validate_knowledge_assignment(current_type, field, previous)
-            validate_explicit_high_field(current_type.sensitivity, field.sensitivity, field.name)
+            validate_explicit_high_field(
+                current_type.sensitivity,
+                field.sensitivity,
+                field.name,
+                article_core=is_article_core_field(current_type, field),
+            )
             super().save(*args, **kwargs)
             if previous is None or (previous.document_type_id, previous.field_template_id) != (
                 self.document_type_id,

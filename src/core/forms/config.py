@@ -42,7 +42,7 @@ from core.reporting.registry import (
     get_field_key_vocabulary,
     get_report_key_vocabulary,
 )
-from core.services.compliance.sensitivity import validate_explicit_high_field
+from core.services.compliance.sensitivity import is_article_core_field, validate_explicit_high_field
 from core.services.conditions import (
     ALLOWED_SOURCE_FIELD_TYPES,
     OPERATORS_BY_FIELD_TYPE,
@@ -209,7 +209,7 @@ class ReportKeyFormMixin:
         return self.cleaned_data.get("report_key") or None
 
 
-ARTICLE_TYPE_FIXED_HINT = _("Artikeltypen sind immer aktiv und für alle Rollen sichtbar.")
+ARTICLE_TYPE_FIXED_HINT = _("Artikeltypen bleiben aktiv.")
 
 
 class DocumentTypeForm(ReportKeyFormMixin, TailwindFormMixin, forms.ModelForm):
@@ -309,11 +309,8 @@ class DocumentTypeForm(ReportKeyFormMixin, TailwindFormMixin, forms.ModelForm):
             self.fields["system_type"].disabled = True
             self.fields["entity_type"].disabled = True
             if self.instance.entity_type == DocumentType.EntityType.KNOWLEDGE:
-                # Every role reads articles, so the database pins article types to
-                # normal and active (Refs #2994); the form shows the fixed values.
-                for name in ("sensitivity", "is_active"):
-                    self.fields[name].disabled = True
-                    self.fields[name].help_text = ARTICLE_TYPE_FIXED_HINT
+                self.fields["is_active"].disabled = True
+                self.fields["is_active"].help_text = ARTICLE_TYPE_FIXED_HINT
         # ``report_key`` folgt bewusst NICHT dem Pauschalblock darüber: gesperrt
         # wird nur ein bereits gesetzter Wert (Entscheid E-K, Konzept #1847
         # §2.1). Das Vokabular ist das der **Typ**-Ebene.
@@ -406,7 +403,11 @@ class DocumentTypeForm(ReportKeyFormMixin, TailwindFormMixin, forms.ModelForm):
 
     @property
     def high_inheriting_templates(self) -> list[str]:
-        return [field.name for field in self._assigned_field_templates if field.sensitivity == ""]
+        return [
+            field.name
+            for field in self._assigned_field_templates
+            if field.sensitivity == "" and not is_article_core_field(self.instance, field)
+        ]
 
     @cached_property
     def used_as_default(self) -> bool:
@@ -555,8 +556,6 @@ class DocumentTypeForm(ReportKeyFormMixin, TailwindFormMixin, forms.ModelForm):
                     cleaned[field_name] = getattr(self.instance, field_name)
 
         if entity_type == DocumentType.EntityType.KNOWLEDGE:
-            if cleaned.get("sensitivity") != DocumentType.Sensitivity.NORMAL:
-                self.add_error("sensitivity", _("Artikel verwenden die Sensibilitätsstufe Normal."))
             if not cleaned.get("is_active"):
                 self.add_error("is_active", _("Artikeltypen müssen aktiv sein."))
             cleaned["report_key"] = EXCLUDED
@@ -570,7 +569,12 @@ class DocumentTypeForm(ReportKeyFormMixin, TailwindFormMixin, forms.ModelForm):
         if cleaned.get("sensitivity") == DocumentType.Sensitivity.HIGH and not creating:
             for field in self._assigned_field_templates:
                 try:
-                    validate_explicit_high_field(DocumentType.Sensitivity.HIGH, field.sensitivity, field.name)
+                    validate_explicit_high_field(
+                        DocumentType.Sensitivity.HIGH,
+                        field.sensitivity,
+                        field.name,
+                        article_core=is_article_core_field(self.instance, field),
+                    )
                 except ValidationError as error:
                     self.add_error("sensitivity", error)
 
@@ -796,7 +800,10 @@ class FieldTemplateForm(ReportKeyFormMixin, TailwindFormMixin, forms.ModelForm):
             ).select_related("document_type"):
                 try:
                     validate_explicit_high_field(
-                        assignment.document_type.sensitivity, "", cleaned.get("name") or self.instance.name
+                        assignment.document_type.sensitivity,
+                        "",
+                        cleaned.get("name") or self.instance.name,
+                        article_core=is_article_core_field(assignment.document_type, self.instance),
                     )
                 except ValidationError as error:
                     self.add_error("sensitivity", error)
@@ -1001,15 +1008,12 @@ class DocumentTypeFieldAddForm(TailwindFormMixin, forms.Form):
             if doc_type.entity_type == DocumentType.EntityType.KNOWLEDGE:
                 from core.services.knowledge_schema import (
                     ARTICLE_FIELD_ERROR,
-                    ARTICLE_FIELD_LEVELS,
                     ARTICLE_FORM_FIELDS,
                     FIELD_TYPES,
                 )
 
                 self.fields["field_template"].help_text = ARTICLE_FIELD_ERROR
-                templates = templates.filter(
-                    sensitivity__in=ARTICLE_FIELD_LEVELS, is_active=True, is_encrypted=False
-                ).exclude(
+                templates = templates.filter(is_active=True).exclude(
                     Q(field_type=FieldTemplate.FieldType.FILE) | Q(slug__in=set(FIELD_TYPES) | ARTICLE_FORM_FIELDS)
                 )
             else:
@@ -1035,7 +1039,12 @@ class DocumentTypeFieldAddForm(TailwindFormMixin, forms.Form):
         current_level = (
             DocumentType.objects.for_facility(self.doc_type.facility_id).get(pk=self.doc_type.pk).sensitivity
         )
-        validate_explicit_high_field(current_level, field_template.sensitivity, field_template.name)
+        validate_explicit_high_field(
+            current_level,
+            field_template.sensitivity,
+            field_template.name,
+            article_core=is_article_core_field(self.doc_type, field_template),
+        )
         konflikt = conflicting_report_key_field(self.doc_type, field_template)
         if konflikt is not None:
             raise ValidationError(

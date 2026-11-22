@@ -16,6 +16,7 @@ from core.services.dashboard.statistics import (
     InvalidStatisticsPeriodError,
     validate_statistics_range,
 )
+from core.services.dynamic_data import decrypt_dynamic_text_data
 from core.services.knowledge_schema import (
     KNOWLEDGE_BODY,
     KNOWLEDGE_CATEGORY,
@@ -121,7 +122,7 @@ class KnowledgeArticleForm(forms.Form):
 
     def __init__(self, data=None, *, facility, revision=None, document_type=None, initial=None):
         super().__init__(data, initial=initial)
-        initial_values = revision.data_json if revision else {}
+        initial_values = decrypt_dynamic_text_data(revision.data_json) if revision else {}
         if revision:
             self.initial["revision"] = revision.pk
         if revision and document_type is None:

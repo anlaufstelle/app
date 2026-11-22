@@ -22,8 +22,8 @@ class Command(BaseCommand):
         "Attachment.original_filename_encrypted (Refs #783), TOTP-Secrets "
         "(Refs #1362), Client.data_json, Case.data_json (Refs #1058), "
         "RectificationRequest-Wertpaare (Refs #1060), ShiftHandoverNote.note "
-        "(Refs #2042), PersonalNote.body (Refs #2935). Heilt zusätzlich "
-        "Plaintext-PII in Event/Client/Case.data_json (Refs #1024 A4.4, #1058)."
+        "(Refs #2042), PersonalNote.body (Refs #2935) and KnowledgeArticleRevision.data_json (Refs #3041). "
+        "Heilt zusätzlich Plaintext-PII in Event/Client/Case.data_json und in Artikelfassungen."
     )
 
     def add_arguments(self, parser):
@@ -61,7 +61,8 @@ class Command(BaseCommand):
         if counts["contended"]:
             self.stderr.write(
                 self.style.WARNING(
-                    f"{counts['contended']} Zeilen wegen paralleler Änderung übersprungen — Lauf wiederholen "
+                    f"{counts['contended']} Zeilen wegen paralleler Änderung oder einer aktiven "
+                    "Artikel-Aufbewahrungssperre übersprungen — Lauf anschließend wiederholen "
                     "und den Alt-Schlüssel bis zu einem Lauf ohne diese Meldung behalten."
                 )
             )
@@ -76,6 +77,6 @@ class Command(BaseCommand):
                 f"{counts['rectification_requests']} rectification requests, "
                 f"{counts['shift_handover_notes']} handover notes, "
                 f"{counts['saved_list_filters']} saved list filters, "
-                f"{counts['personal_notes']} personal notes."
+                f"{counts['personal_notes']} personal notes, {counts['article_revisions']} article revisions."
             )
         )

@@ -142,9 +142,17 @@ def field_protection(document_type: DocumentType | None, field_template: FieldTe
     }
 
 
-def validate_explicit_high_field(doc_type_sensitivity: str, field_sensitivity: str, field_name: str) -> None:
+def is_article_core_field(document_type, field_template) -> bool:
+    from core.services.knowledge_schema import FIELD_TYPES
+
+    return document_type.entity_type == DocumentType.EntityType.KNOWLEDGE and field_template.slug in FIELD_TYPES
+
+
+def validate_explicit_high_field(
+    doc_type_sensitivity: str, field_sensitivity: str, field_name: str, *, article_core: bool = False
+) -> None:
     """Reject inheriting fields in High types across configuration entry points."""
-    if doc_type_sensitivity == DocumentType.Sensitivity.HIGH and field_sensitivity == "":
+    if doc_type_sensitivity == DocumentType.Sensitivity.HIGH and field_sensitivity == "" and not article_core:
         raise ValidationError(
             _(
                 "Feldvorlage „%(field)s“ darf in einem Dokumentationstyp mit Stufe „Hoch“ nicht erben. "

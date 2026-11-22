@@ -41,10 +41,24 @@ from django.db import transaction
 from django.db.models import QuerySet
 from django.utils import timezone
 
-from core.models import Event, EventHistory, FieldTemplate, RectificationRequest, ShiftHandoverNote
+from core.models import (
+    Event,
+    EventHistory,
+    FieldTemplate,
+    KnowledgeArticle,
+    KnowledgeArticleRevision,
+    RectificationRequest,
+    ShiftHandoverNote,
+)
 from core.models.attachment import Attachment
 from core.services.dynamic_records import DYNAMIC_DATA_MODELS, dynamic_facility_lookup
-from core.services.file_vault.encryption import encrypt_dynamic_data, encrypt_field, is_encrypted_value, safe_decrypt
+from core.services.file_vault.encryption import (
+    encrypt_dynamic_data,
+    encrypt_dynamic_fields,
+    encrypt_field,
+    is_encrypted_value,
+    safe_decrypt,
+)
 
 # Identity sentinel for "token could not be decrypted". A string fallback would
 # collide with legitimate plaintext (e.g. the display placeholder itself), and
@@ -231,6 +245,37 @@ def _rotate_dynamic_json_model(model, *, dry_run: bool, on_contended: Callable[[
                 updated += 1
             elif on_contended is not None:
                 on_contended()
+    return updated
+
+
+def _rotate_article_revisions(*, dry_run, on_contended):
+    """Rotate draft and published revisions under the same article lock as holds."""
+    from core.services.dynamic_protection import lock_dynamic_protection
+    from core.services.knowledge_holds import article_holds
+
+    updated = 0
+    candidates = KnowledgeArticleRevision.objects.order_by("pk").values_list("facility_id", "article_id", "pk")
+    for facility_id, article_id, revision_id in candidates.iterator(chunk_size=500):
+        with transaction.atomic():
+            lock_dynamic_protection(facility_id)
+            if not KnowledgeArticle.objects.for_facility(facility_id).select_for_update().filter(pk=article_id).first():
+                continue
+            revisions = KnowledgeArticleRevision.objects.for_facility(facility_id).filter(article_id=article_id)
+            revision = revisions.filter(pk=revision_id).first()
+            if revision is None or not isinstance(revision.data_json, dict):
+                continue
+            values, rotated = _reencrypt_data_json(revision.data_json)
+            # Templates still protect historical values after their assignment is removed.
+            slugs = FieldTemplate.objects.for_facility(facility_id).filter(is_encrypted=True, slug__in=values)
+            healed = encrypt_dynamic_fields(values, slugs.values_list("slug", flat=True))
+            if not rotated and healed == revision.data_json:
+                continue
+            if article_holds(facility_id).filter(target_id=article_id).exists():
+                on_contended()
+                continue
+            if not dry_run:
+                revisions.filter(pk=revision_id).update(data_json=healed)
+            updated += 1
     return updated
 
 
@@ -645,6 +690,7 @@ def rotate_all(*, dry_run: bool, on_totp_contended: Callable[[list[int]], None] 
 
     saved_filters_updated = _reencrypt_saved_list_filters(dry_run, on_contended=_count_contended)
     personal_notes_updated = _reencrypt_personal_notes(dry_run, on_contended=_count_contended)
+    article_revisions_updated = _rotate_article_revisions(dry_run=dry_run, on_contended=_count_contended)
 
     return {
         "saved_list_filters": saved_filters_updated,
@@ -656,5 +702,6 @@ def rotate_all(*, dry_run: bool, on_totp_contended: Callable[[list[int]], None] 
         "rectification_requests": rectifications_updated,
         "shift_handover_notes": handover_notes_updated,
         "personal_notes": personal_notes_updated,
+        "article_revisions": article_revisions_updated,
         "contended": contended,
     }

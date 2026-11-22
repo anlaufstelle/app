@@ -190,15 +190,20 @@ def encrypt_dynamic_data(document_type: DocumentType, data_json: dict[str, Any] 
     ``DynamicDataEncryptionMixin._encrypt_sensitive_fields``, die diesen Skip
     im Save-Pfad schon immer hatte — der Bulk-Pfad hier holt das nach).
     """
+    if not data_json:
+        return data_json
+    encrypted_slugs = document_type.fields.filter(field_template__is_encrypted=True).values_list(
+        "field_template__slug", flat=True
+    )
+    return encrypt_dynamic_fields(data_json, encrypted_slugs)
+
+
+def encrypt_dynamic_fields(data_json, encrypted_slugs):
+    """Encrypt values for an already resolved set of protected templates."""
     from core.services.events.fields import _is_file_marker
 
     if not data_json:
         return data_json
-    encrypted_slugs = set(
-        document_type.fields.filter(
-            field_template__is_encrypted=True,
-        ).values_list("field_template__slug", flat=True)
-    )
     result = data_json.copy()
     for key in encrypted_slugs:
         value = result.get(key)

@@ -365,7 +365,7 @@ class TestRotateAll:
     zu durchlaufen.
     """
 
-    def test_dict_shape_has_all_nine_counters(self, facility):
+    def test_dict_shape_has_all_rotation_counters(self, facility):
         """Acht Pfade plus Kontention landen unter stabilen Schluesseln.
 
         Refs #2042: ``shift_handover_notes`` ist der achte Pfad — der Pin ist
@@ -385,6 +385,7 @@ class TestRotateAll:
             "saved_list_filters": 0,
             "shift_handover_notes": 0,
             "personal_notes": 0,
+            "article_revisions": 0,
             "contended": 0,
         }
 
@@ -506,6 +507,7 @@ class TestRotateAll:
             "saved_list_filters": 0,
             "shift_handover_notes": 1,
             "personal_notes": 0,
+            "article_revisions": 0,
             "contended": 0,
         }
 
@@ -532,6 +534,7 @@ class TestRotateAll:
             "saved_list_filters": 0,
             "shift_handover_notes": 0,
             "personal_notes": 0,
+            "article_revisions": 0,
             "contended": 7,
         }
         calls_by_model = {model: (pk, expected, updates) for model, pk, expected, updates in calls}
@@ -696,6 +699,7 @@ class TestRotateAll:
             "saved_list_filters": 0,
             "shift_handover_notes": 0,
             "personal_notes": 0,
+            "article_revisions": 0,
             "contended": 0,
         }
         assert _rewrap_one_totp_device(2_147_483_647, lambda value: value, lambda value: value) == "empty"
@@ -1268,6 +1272,7 @@ def test_command_warns_about_contended_rows_and_exits_successfully(monkeypatch):
             "saved_list_filters": 0,
             "shift_handover_notes": 0,
             "personal_notes": 0,
+            "article_revisions": 0,
             "contended": 2,
         },
     )
@@ -1275,7 +1280,7 @@ def test_command_warns_about_contended_rows_and_exits_successfully(monkeypatch):
 
     call_command("reencrypt_fields", stdout=StringIO(), stderr=stderr)
 
-    assert "2 Zeilen wegen paralleler Änderung übersprungen — Lauf wiederholen" in stderr.getvalue()
+    assert "2 Zeilen wegen paralleler Änderung oder einer aktiven Artikel-Aufbewahrungssperre" in stderr.getvalue()
 
 
 @pytest.mark.django_db
@@ -1405,6 +1410,7 @@ class TestShiftHandoverNoteRotation:
                 "saved_list_filters": 0,
                 "shift_handover_notes": 3,
                 "personal_notes": 0,
+                "article_revisions": 0,
                 "contended": 0,
             },
         )

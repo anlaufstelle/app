@@ -16303,17 +16303,14 @@ msgstr "No matching activities found."
 msgid "Es gibt noch keine Aktivitäten."
 msgstr "There are no activities yet."
 
-msgid "Artikel verwenden die Sensibilitätsstufe Normal."
-msgstr "Articles use the normal sensitivity level."
-
 msgid "Artikeltypen müssen aktiv sein."
 msgstr "Article types must be active."
 
-msgid "Artikeltypen sind immer aktiv und für alle Rollen sichtbar."
-msgstr "Article types are always active and visible to every role."
+msgid "Artikeltypen bleiben aktiv."
+msgstr "Article types remain active."
 
-msgid "Für Artikel können Sie normale, unverschlüsselte Felder ohne Dateiupload zuordnen."
-msgstr "Assign unencrypted fields with normal sensitivity and no file uploads to articles."
+msgid "Wissensartikel unterstützen Zusatzfelder ohne Dateiupload und mit eigener Feldkennung."
+msgstr "Knowledge articles support custom fields with their own identifier and without file uploads."
 
 msgid "Wählen Sie einen gültigen Dokumentationstyp für diesen Artikel."
 msgstr "Select a valid document type for this article."
@@ -16841,8 +16838,8 @@ msgid "Ein normaler Typ mit einer erhöhten Feldvorlage zeigt dieses Feld ab der
 msgstr "A Normal type with an Elevated field template shows that field to staff and higher roles."
 
 #: src/templates/core/config/document_types/form.html:65
-msgid "Bei Hoch braucht jede zugeordnete Vorlage eine ausdrücklich gewählte Feldstufe."
-msgstr "High requires an explicit sensitivity on every assigned field template."
+msgid "Bei Hoch braucht jede zugeordnete Vorlage eine eigene Feldstufe. Die Kernfelder eines Wissensartikels übernehmen die Artikelstufe."
+msgstr "High requires an explicit sensitivity for each assigned field template. The core fields in a knowledge article inherit the article's sensitivity."
 
 #: src/templates/core/config/document_types/form.html:67
 msgid "Diese Feldvorlagen erben noch. Wählen Sie zuerst dort eine Feldstufe."
@@ -17336,8 +17333,8 @@ msgid "Legt fest, welche Rollen die Inhalte sehen dürfen. Verschlüsselt wird j
 msgstr "Defines which roles may see the content. Encryption is set per field template, not through this level."
 
 #: src/templates/core/config/document_types/form.html:62
-msgid "Normal sehen alle Rollen einschließlich Assistenz, Erhöht Fachkraft, Leitung und Anwendungsbetreuung, Hoch nur Leitung und Anwendungsbetreuung. Zusätzlich hat jede Feldvorlage eine eigene Stufe; für ein einzelnes Feld gilt die höhere der beiden Stufen. Diese Stufe steuert nur die Sichtbarkeit: Ob ein Feld verschlüsselt gespeichert wird, legt die Feldvorlage fest (Option „Verschlüsselt“; bei Stufe „Hoch“ an der Feldvorlage ist sie Pflicht)."
-msgstr "Normal is visible to all roles including assistants, Elevated to staff, leads and application administrators, High only to leads and application administrators. In addition, each field template has its own level; for a single field the higher of the two levels applies. This level only controls visibility: whether a field is stored encrypted is determined by the field template (option \"Encrypted\"; it is mandatory when the field template has level \"High\")."
+msgid "Normal sehen alle Rollen einschließlich Assistenz, Erhöht Fachkraft, Leitung und Anwendungsbetreuung, Hoch nur Leitung und Anwendungsbetreuung. Zusätzlich hat jede Feldvorlage eine eigene Stufe; für ein einzelnes Feld gilt die höhere der beiden Stufen. Diese Stufe steuert nur die Sichtbarkeit: Ob ein Feld verschlüsselt gespeichert wird, legt die Feldvorlage fest (Option „Verschlüsselt“; bei Stufe „Hoch“ an der Feldvorlage ist sie Pflicht). Bei Wissensartikeln bleiben Titel, Kategorie und Inhalt durchsuchbar für die berechtigten Rollen."
+msgstr "Normal is visible to all roles including assistants, Elevated to staff, leads and application administrators, and High to leads and application administrators. The higher sensitivity of the type and the individual field governs visibility. The field template controls encryption. High field sensitivity requires encryption. Authorized roles can search knowledge article titles, categories and content."
 
 #: src/templates/core/config/document_types/form.html:66
 msgid "Steuert besondere App-Funktionen wie Hausverbot oder Krisen-Hervorhebung. Nach dem Anlegen nicht mehr änderbar."

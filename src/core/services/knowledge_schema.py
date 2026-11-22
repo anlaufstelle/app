@@ -30,10 +30,9 @@ CATEGORIES = {
     "internes": gettext_noop("Internes"),
 }
 PROTECTED_KNOWLEDGE_SCHEMA = _("Die Kernfelder der Wissensdatenbank sind geschützt.")
-ARTICLE_FIELD_ERROR = _("Für Artikel können Sie normale, unverschlüsselte Felder ohne Dateiupload zuordnen.")
+ARTICLE_FIELD_ERROR = _("Wissensartikel unterstützen Zusatzfelder ohne Dateiupload und mit eigener Feldkennung.")
 ARTICLE_FORM_FIELDS = {"action", "revision"}
-ARTICLE_FIELD_LEVELS = ("", DocumentType.Sensitivity.NORMAL)
-ARTICLE_FIELD_PROTECTION = {"field_type", "is_encrypted", "sensitivity"}
+ARTICLE_FIELD_PROTECTION = {"field_type"}
 PROTECTED_FIELDS = {
     "field_type",
     "is_active",
@@ -91,12 +90,7 @@ def validate_knowledge_template(field, previous, update_fields=None):
 
 
 def article_field_supported(template):
-    return (
-        template.sensitivity in ARTICLE_FIELD_LEVELS
-        and not template.is_encrypted
-        and template.field_type != FieldTemplate.FieldType.FILE
-        and template.slug not in ARTICLE_FORM_FIELDS
-    )
+    return template.field_type != FieldTemplate.FieldType.FILE and template.slug not in ARTICLE_FORM_FIELDS
 
 
 def knowledge_types(facility):
@@ -108,7 +102,10 @@ def validate_knowledge_assignment(document_type, field_template, previous=None):
         if not article_field_supported(field_template):
             raise ValidationError(ARTICLE_FIELD_ERROR)
         if field_template.slug in FIELD_TYPES and (
-            FIELD_TYPES[field_template.slug] != field_template.field_type or not field_template.is_required
+            FIELD_TYPES[field_template.slug] != field_template.field_type
+            or not field_template.is_required
+            or field_template.is_encrypted
+            or field_template.sensitivity
         ):
             raise ValidationError(PROTECTED_KNOWLEDGE_SCHEMA)
     if (

@@ -230,13 +230,21 @@ def annotate_deletion_targets(requests, facility, user) -> None:
 
     article_ids = [r.target_id for r in requests if r.target_type == DeletionRequest.TargetType.ARTICLE]
     articles = {}
-    if article_ids and user is not None and user.is_assistant_or_above:
+    if article_ids and user is not None and user.is_assistant_or_above and user.facility_id == facility.pk:
+        from core.services.compliance.sensitivity import allowed_sensitivities_for_user
+        from core.services.knowledge import published_articles
         from core.services.knowledge_holds import articles_without_hold
 
-        visible = articles_without_hold(facility).filter(pk__in=article_ids, deleted_at__isnull=True)
-        if not user.is_lead_or_admin:
-            visible = visible.filter(archived_at__isnull=True, published_revision__published_at__isnull=False)
-        articles = {a.pk: a for a in visible.select_related("draft_revision", "published_revision")}
+        visible = (
+            articles_without_hold(facility).filter(
+                deleted_at__isnull=True, document_type__sensitivity__in=allowed_sensitivities_for_user(user)
+            )
+            if user.is_lead_or_admin
+            else published_articles(facility, user)
+        )
+        articles = {
+            a.pk: a for a in visible.filter(pk__in=article_ids).select_related("draft_revision", "published_revision")
+        }
 
     for dr in requests:
         # Merge-Ziel (Refs #1876): Label + Link fuer „→ <Ziel>" in der Liste;

@@ -82,7 +82,7 @@ def ensure_knowledge_articles() -> None:
             "artikel-kategorie": "ablaeufe",
             "artikel-inhalt": "Access boundary sample.",
         }
-        if not published_articles(facility).exists():
+        if not published_articles(facility, owner).exists():
             save_article(facility, owner, values, publish=True)
         holds = LegalHold.objects.for_facility(facility).filter(target_type=ARTICLE_HOLD, dismissed_at__isnull=True)
         if not holds.exists():

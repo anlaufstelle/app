@@ -6,6 +6,7 @@ from django.utils.translation import gettext as _
 from core.models import FieldTemplate, KnowledgeArticle, LegalHold
 from core.services.compliance.sensitivity import user_can_see_field
 from core.services.dynamic_data import format_dynamic_display_value, option_label_map
+from core.services.file_vault.encryption import safe_decrypt
 
 ARTICLE_HOLD = "KnowledgeArticle"
 
@@ -38,6 +39,7 @@ def capture_article_schema(article):
             )
             if field.field_type in (FieldTemplate.FieldType.SELECT, FieldTemplate.FieldType.MULTI_SELECT):
                 labels = option_label_map(field.options_json)
+                value = safe_decrypt(value, default=None)
                 selections = value if isinstance(value, list) else [value]
                 metadata["options"].update(
                     {option: labels[option] for option in selections if isinstance(option, str) and option in labels}
@@ -67,6 +69,7 @@ def held_field_values(schema, revision, user, article):
             user, schema["document_type"]["sensitivity"], metadata["sensitivity"] if metadata else "high"
         ) or not user_can_see_field(user, article.document_type.sensitivity, current_fields.get(slug, "high")):
             continue
+        value = safe_decrypt(value, default=_("[verschlüsselt]"))
         if not metadata:
             values.append((slug, value, True))
         elif metadata["field_type"] in (FieldTemplate.FieldType.SELECT, FieldTemplate.FieldType.MULTI_SELECT):

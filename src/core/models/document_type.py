@@ -183,7 +183,7 @@ class DocumentType(ReportKeyMixin, SluggedModel):
             ),
             models.CheckConstraint(
                 condition=~models.Q(entity_type="knowledge")
-                | models.Q(is_active=True, sensitivity="normal", system_type__isnull=True, tally_enabled=False),
+                | models.Q(is_active=True, system_type__isnull=True, tally_enabled=False),
                 name="documenttype_knowledge_public_active",
             ),
         ]
@@ -273,14 +273,16 @@ class DocumentType(ReportKeyMixin, SluggedModel):
 
     def _validate_explicit_high_fields(self, sensitivity=None):
         """Use the shared rule for model saves and admin form validation."""
-        from core.services.compliance.sensitivity import validate_explicit_high_field
+        from core.services.compliance.sensitivity import is_article_core_field, validate_explicit_high_field
 
         level = self.sensitivity if sensitivity is None else sensitivity
         if level == self.Sensitivity.HIGH and self.pk is not None:
             for assignment in self.fields.select_related("field_template"):
                 field = assignment.field_template
                 try:
-                    validate_explicit_high_field(level, field.sensitivity, field.name)
+                    validate_explicit_high_field(
+                        level, field.sensitivity, field.name, article_core=is_article_core_field(self, field)
+                    )
                 except ValidationError as error:
                     raise ValidationError({"sensitivity": error.messages}) from error
 

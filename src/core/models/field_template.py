@@ -284,7 +284,7 @@ class FieldTemplate(ReportKeyMixin, SluggedModel):
 
     def _validate_explicit_high_types(self, sensitivity=None, *, document_types=None):
         """Reject inheritance using current assigned types or the caller's locked rows."""
-        from core.services.compliance.sensitivity import validate_explicit_high_field
+        from core.services.compliance.sensitivity import is_article_core_field, validate_explicit_high_field
 
         level = self.sensitivity if sensitivity is None else sensitivity
         if level != "":
@@ -297,7 +297,9 @@ class FieldTemplate(ReportKeyMixin, SluggedModel):
             )
         for doc_type in document_types:
             try:
-                validate_explicit_high_field(doc_type.sensitivity, level, self.name)
+                validate_explicit_high_field(
+                    doc_type.sensitivity, level, self.name, article_core=is_article_core_field(doc_type, self)
+                )
             except ValidationError as error:
                 raise ValidationError({"sensitivity": error.messages}) from error
 

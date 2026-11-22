@@ -384,4 +384,38 @@ def rewrite_dynamic_records(document_types):
                 QuerySet.update(scoped.filter(pk=record.pk), **updates)
         if model in (Client, Event):
             remove_unavailable_rewrite_reviews(scoped, facility_id)
+    from core.models import DocumentType
+
+    article_type_ids = [
+        doc_type.pk for doc_type in document_types if doc_type.entity_type == DocumentType.EntityType.KNOWLEDGE
+    ]
+    if article_type_ids:
+        _rewrite_article_revisions(facility_id, article_type_ids, assignments, deadline)
     remove_encrypted_field_reviews(document_types)
+
+
+def _rewrite_article_revisions(facility_id, article_type_ids, assignments, deadline):
+    """Lock each article first, as hold creation and revision writes do."""
+    from core.models import KnowledgeArticleRevision
+    from core.services.file_vault.encryption import encrypt_dynamic_fields
+    from core.services.knowledge_holds import article_holds, articles_without_hold
+
+    encrypted = {
+        type_id: {slug for slug, encrypted, *_ in assignments[type_id] if encrypted} for type_id in article_type_ids
+    }
+    articles = articles_without_hold(facility_id).filter(
+        document_type_id__in=[pk for pk, slugs in encrypted.items() if slugs]
+    )
+    for article in articles.select_for_update().order_by("pk").iterator(chunk_size=500):
+        _check_rewrite_deadline(deadline)
+        if article_holds(facility_id).filter(target_id=article.pk).exists():
+            continue
+        slugs = encrypted[article.document_type_id]
+        revisions = KnowledgeArticleRevision.objects.for_facility(facility_id).filter(
+            article=article, data_json__has_any_keys=list(slugs)
+        )
+        for revision in revisions.iterator(chunk_size=500):
+            _check_rewrite_deadline(deadline)
+            values = encrypt_dynamic_fields(revision.data_json, slugs)
+            if values != revision.data_json:
+                revisions.filter(pk=revision.pk).update(data_json=values)

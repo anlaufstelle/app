@@ -49,8 +49,12 @@
                 <p class="mt-1 text-[12px] text-ink-muted">{% trans "Stabile Paketkennung aus dem ursprünglichen Namen. Beim Umbenennen bleibt sie erhalten." %}</p>
             </div>
             {% endif %}
+            {% if form.is_active.field.disabled %}
+            {% include "components/_form_field.html" with field=form.is_active %}
+            {% else %}
             {% trans "Inaktive Typen entfallen in der regulären Neuanlage und als Standard. Bestehende Datensätze behalten ihren Typ. Historische Werte können weiter in Berichte eingehen." as active_help %}
             {% include "components/_form_field.html" with field=form.is_active inline_help=active_help %}
+            {% endif %}
             {% if form.used_as_default or form.active_quick_template_count %}
             <ul class="text-[13px] text-ink">
                 {% if form.used_as_default %}<li>{% trans "Dieser Typ ist als Standard hinterlegt. Die Auswahl pausiert bei Deaktivierung." %}</li>{% endif %}
@@ -60,12 +64,12 @@
             </ul>
             {% endif %}
             {% trans "Legt fest, welche Rollen die Inhalte sehen dürfen. Verschlüsselt wird je Feldvorlage, nicht über diese Stufe." as sensitivity_help %}
-            {% trans "Normal sehen alle Rollen einschließlich Assistenz, Erhöht Fachkraft, Leitung und Anwendungsbetreuung, Hoch nur Leitung und Anwendungsbetreuung. Zusätzlich hat jede Feldvorlage eine eigene Stufe; für ein einzelnes Feld gilt die höhere der beiden Stufen. Diese Stufe steuert nur die Sichtbarkeit: Ob ein Feld verschlüsselt gespeichert wird, legt die Feldvorlage fest (Option „Verschlüsselt“; bei Stufe „Hoch“ an der Feldvorlage ist sie Pflicht)." as sensitivity_effect %}
+            {% trans "Normal sehen alle Rollen einschließlich Assistenz, Erhöht Fachkraft, Leitung und Anwendungsbetreuung, Hoch nur Leitung und Anwendungsbetreuung. Zusätzlich hat jede Feldvorlage eine eigene Stufe; für ein einzelnes Feld gilt die höhere der beiden Stufen. Diese Stufe steuert nur die Sichtbarkeit: Ob ein Feld verschlüsselt gespeichert wird, legt die Feldvorlage fest (Option „Verschlüsselt“; bei Stufe „Hoch“ an der Feldvorlage ist sie Pflicht). Bei Wissensartikeln bleiben Titel, Kategorie und Inhalt durchsuchbar für die berechtigten Rollen." as sensitivity_effect %}
             {% trans "Eine Änderung wirkt auf bestehende Werte und aktualisiert die Suchindizes. Die Freitextsuche kann bei den unterstützten Datensatzarten nur suchbare, unverschlüsselte Felder mit wirksamer Stufe Normal verwenden." as sensitivity_change %}
             {% trans "Ein normaler Typ mit einer erhöhten Feldvorlage zeigt dieses Feld ab der Rolle Fachkraft." as sensitivity_example %}
             {% include "components/_form_field.html" with field=form.sensitivity inline_help=sensitivity_help deep_help_effect=sensitivity_effect deep_help_change=sensitivity_change deep_help_example=sensitivity_example %}
             <div data-high-rules {% if form.sensitivity.value != form.high_sensitivity_value %}hidden{% endif %} class="text-[13px] text-ink" role="status">
-                <p>{% trans "Bei Hoch braucht jede zugeordnete Vorlage eine ausdrücklich gewählte Feldstufe." %}</p>
+                <p>{% trans "Bei Hoch braucht jede zugeordnete Vorlage eine eigene Feldstufe. Die Kernfelder eines Wissensartikels übernehmen die Artikelstufe." %}</p>
                 {% if form.high_inheriting_templates %}
                 <p class="mt-1">{% trans "Diese Feldvorlagen erben noch. Wählen Sie zuerst dort eine Feldstufe." %}</p>
                 <ul class="list-disc pl-5">

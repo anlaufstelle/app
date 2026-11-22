@@ -143,7 +143,7 @@ class DocumentTypeAdmin(ConfigurationSelectionAdminMixin, ModelAdmin):
     def get_readonly_fields(self, request, obj=None):
         readonly = self.readonly_fields
         if obj and obj.entity_type == DocumentType.EntityType.KNOWLEDGE:
-            readonly = (*readonly, "is_active", "sensitivity", "system_type", "tally_enabled")
+            readonly = (*readonly, "is_active", "system_type", "tally_enabled")
         if obj and obj.system_type:
             readonly = (*readonly, "system_type")
         if obj and obj.report_key:

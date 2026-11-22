@@ -120,11 +120,11 @@ def test_seed_idempotent_no_duplicate_field_templates():
 def test_seed_publishes_markdown_example_with_local_links_and_keeps_edits(client):
     call_command("seed")
     facility = Facility.objects.get(name="Hauptstelle")
-    articles = {article.published_revision.title: article for article in published_articles(facility)}
+    editor = User.objects.get(username="admin", facility=facility)
+    articles = {article.published_revision.title: article for article in published_articles(facility, editor)}
     sample = articles["Markdown und interne Links"]
     guide = articles["Beispiel – Wissensbereich verwenden"]
     assert sample.published_revision.category == "internes"
-    editor = User.objects.get(username="admin", facility=facility)
     client.force_login(editor)
 
     response = client.get(reverse("core:knowledge_detail", args=[sample.pk]))
@@ -147,7 +147,7 @@ def test_seed_publishes_markdown_example_with_local_links_and_keeps_edits(client
         publish=True,
     )
     call_command("seed")
-    assert {article.pk: article.published_revision_id for article in published_articles(facility)} == {
+    assert {article.pk: article.published_revision_id for article in published_articles(facility, editor)} == {
         sample.pk: updated.published_revision_id,
         guide.pk: guide.published_revision_id,
     }

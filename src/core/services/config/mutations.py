@@ -17,7 +17,7 @@ from core.models import (
 )
 from core.models.slug import _RESERVED_SLUGS
 from core.services.audit import log_audit_event
-from core.services.compliance.sensitivity import validate_explicit_high_field
+from core.services.compliance.sensitivity import is_article_core_field, validate_explicit_high_field
 from core.services.config.block_order import _compact_block_positions, _next_block_position
 from core.services.dynamic_protection import configuration_write, lock_dynamic_protection
 from core.services.dynamic_records import DYNAMIC_DATA_MODELS
@@ -42,7 +42,12 @@ def save_document_type(request, form, *, creating: bool) -> DocumentType:
             # Refs #2525: validation may predate a concurrent field assignment.
             for assignment in current.fields.select_related("field_template"):
                 field = assignment.field_template
-                validate_explicit_high_field(form.instance.sensitivity, field.sensitivity, field.name)
+                validate_explicit_high_field(
+                    form.instance.sensitivity,
+                    field.sensitivity,
+                    field.name,
+                    article_core=is_article_core_field(current, field),
+                )
         obj = form.save()
         if creating and obj.entity_type == DocumentType.EntityType.KNOWLEDGE:
             from core.services.knowledge_schema import assign_knowledge_core_fields
@@ -207,7 +212,9 @@ def save_field_template(request, form, *, creating: bool, facility) -> FieldTemp
                 .select_for_update(no_key=True, of=("self",))
             )
             for doc_type in document_types:
-                validate_explicit_high_field(doc_type.sensitivity, obj.sensitivity, obj.name)
+                validate_explicit_high_field(
+                    doc_type.sensitivity, obj.sensitivity, obj.name, article_core=is_article_core_field(doc_type, obj)
+                )
             for field_name in ("is_encrypted", "is_searchable", "is_filterable"):
                 if field_name not in changed_fields and getattr(current, field_name) != getattr(obj, field_name):
                     changed_fields.append(field_name)
@@ -438,7 +445,12 @@ def add_field_to_doctype(
         .select_for_update(no_key=True, of=("self",))
         .get(pk=doc_type.pk)
     )
-    validate_explicit_high_field(doc_type.sensitivity, field_template.sensitivity, field_template.name)
+    validate_explicit_high_field(
+        doc_type.sensitivity,
+        field_template.sensitivity,
+        field_template.name,
+        article_core=is_article_core_field(doc_type, field_template),
+    )
     # Befund A (Refs #1056): Zugehörigkeit der Ziel-Gruppe hier prüfen, weil
     # .create() den Modell-clean()-Guard umgeht. Fehlerklasse konsistent zu
     # move_field (ValueError → HTTP 400).

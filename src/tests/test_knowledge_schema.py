@@ -163,23 +163,27 @@ def test_filled_values_still_protect_their_field(facility, lead_user, field_type
         assignment.delete()
 
 
-def test_article_type_edit_form_shows_sensitivity_and_active_as_fixed(client, admin_user, facility):
-    """Refs #2994: the database pins article types to normal and active, so the form must not offer a change."""
+def test_article_type_edit_form_changes_sensitivity_and_keeps_active(client, admin_user, facility):
     from core.forms.config import ARTICLE_TYPE_FIXED_HINT
 
     ensure_knowledge_schema(facility)
-    guide, _, _ = _article_type_with_field(facility)
+    guide, field, _ = _article_type_with_field(facility)
     client.force_login(admin_user)
     update = reverse("core:config_doctype_update", args=[guide.pk])
 
     response = client.get(update)
     form = response.context["form"]
-    for name in ("sensitivity", "is_active"):
-        assert form.fields[name].disabled, name
-        assert form.fields[name].help_text == ARTICLE_TYPE_FIXED_HINT
+    assert not form.fields["sensitivity"].disabled
+    assert form.fields["is_active"].disabled
+    assert form.fields["is_active"].help_text == ARTICLE_TYPE_FIXED_HINT
     assert str(ARTICLE_TYPE_FIXED_HINT) in response.content.decode()
 
-    response = client.post(update, {"name": "Anleitungen", "sensitivity": "high", "description": "Schritt für Schritt"})
+    changes = {"name": "Anleitungen", "sensitivity": "high", "description": "Schritt für Schritt"}
+    response = client.post(update, changes)
+    assert "nicht erben" in str(response.context["form"].errors["sensitivity"])
+    field.sensitivity = "elevated"
+    field.save(update_fields=["sensitivity"])
+    response = client.post(update, changes)
     assert response.status_code == 302
     guide.refresh_from_db()
-    assert (guide.name, guide.sensitivity, guide.is_active) == ("Anleitungen", "normal", True)
+    assert (guide.name, guide.sensitivity, guide.is_active) == ("Anleitungen", "high", True)

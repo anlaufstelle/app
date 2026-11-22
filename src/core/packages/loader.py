@@ -90,7 +90,7 @@ from core.models.field_group import FieldGroup
 from core.models.field_template import FieldTemplate
 from core.models.organization import Facility
 from core.packages.schema import KEY_MISSING, ConditionDef, DocumentTypeDef, FieldTemplateDef, PackageV1
-from core.services.compliance.sensitivity import validate_explicit_high_field
+from core.services.compliance.sensitivity import is_article_core_field, validate_explicit_high_field
 from core.services.config import conflicting_report_key_field
 
 if TYPE_CHECKING:
@@ -251,7 +251,12 @@ def _apply_package(facility: Facility, package: PackageV1, report: PackageReport
         for assignment in doc_type.fields.all():
             template = assignment.field_template
             try:
-                validate_explicit_high_field(doc_type.sensitivity, template.sensitivity, template.name)
+                validate_explicit_high_field(
+                    doc_type.sensitivity,
+                    template.sensitivity,
+                    template.name,
+                    article_core=is_article_core_field(doc_type, template),
+                )
             except ValidationError as error:
                 report.errors.append((f"{doc_type.slug}/{template.slug}", _validation_message(error)))
 

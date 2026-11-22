@@ -8,7 +8,7 @@ from django.contrib.postgres.search import SearchQuery, SearchVector
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.core.signing import BadSignature, dumps, loads
 from django.db import transaction
-from django.db.models import Case, F, Q, Value, When
+from django.db.models import Case, F, Q, TextField, Value, When
 from django.db.models.fields.json import KeyTextTransform
 from django.db.models.functions import Coalesce, Lower
 from django.urls import reverse
@@ -18,6 +18,7 @@ from django.utils.translation import gettext_lazy
 
 from core.forms.knowledge import KnowledgeArticleForm
 from core.models import KnowledgeArticle, KnowledgeArticleRevision
+from core.services.compliance.sensitivity import allowed_sensitivities_for_user, user_can_see_field
 from core.services.dynamic_data import format_dynamic_display_value, validate_data_json
 from core.services.dynamic_protection import lock_dynamic_protection
 from core.services.events.feed import get_time_range
@@ -28,6 +29,7 @@ from core.services.field_filters import (
     resolve_field_filters,
     without_chip,
 )
+from core.services.file_vault.encryption import encrypt_dynamic_data, safe_decrypt
 from core.services.knowledge_holds import articles_without_hold, assert_article_unheld
 from core.services.knowledge_schema import (
     FIELD_TYPES,
@@ -55,22 +57,42 @@ EDITORIAL_STATUSES = {
 }
 
 
-def published_articles(facility, *, query=""):
+def published_articles(facility, user, *, query=""):
     title = KeyTextTransform(KNOWLEDGE_TITLE, "published_revision__data_json")
+    if getattr(user, "facility_id", None) != getattr(facility, "pk", facility) or not getattr(
+        user, "is_assistant_or_above", False
+    ):
+        return KnowledgeArticle.objects.none()
     articles = (
         articles_without_hold(facility)
-        .filter(deleted_at__isnull=True, archived_at__isnull=True, published_revision__published_at__isnull=False)
-        .select_related("published_revision")
+        .filter(
+            deleted_at__isnull=True,
+            archived_at__isnull=True,
+            published_revision__published_at__isnull=False,
+            document_type__sensitivity__in=allowed_sensitivities_for_user(user),
+        )
+        .select_related("published_revision", "document_type")
         .order_by(title, "pk")
     )
     if query := query.strip()[:200]:
-        articles = articles.alias(
-            terms=SearchVector(
-                title,
-                KeyTextTransform(KNOWLEDGE_BODY, "published_revision__data_json"),
-                config="simple",
+        category_key = KeyTextTransform(KNOWLEDGE_CATEGORY, "published_revision__data_json")
+        category = Case(
+            *(When(category_key=slug, then=Value(label)) for slug, label in category_choices(facility).items()),
+            default=category_key,
+            output_field=TextField(),
+        )
+        articles = (
+            articles.alias(category_key=category_key)
+            .alias(
+                terms=SearchVector(
+                    title,
+                    KeyTextTransform(KNOWLEDGE_BODY, "published_revision__data_json"),
+                    category,
+                    config="simple",
+                )
             )
-        ).filter(terms=SearchQuery(query, config="simple"))
+            .filter(terms=SearchQuery(query, config="simple"))
+        )
     return articles
 
 
@@ -187,20 +209,24 @@ def article_assignment_has_values(document_type, slug):
         .filter(Q(article__draft_revision_id=F("pk")) | Q(article__published_revision_id=F("pk")))
         .values_list("data_json", flat=True)
     )
-    return any(has_article_value(values.get(slug)) for values in revisions.iterator())
+    return any(has_article_value(safe_decrypt(values.get(slug), default=True)) for values in revisions.iterator())
 
 
-def article_extra_fields(article, revision):
-    values = revision.data_json
-    return [
-        (field.name, format_dynamic_display_value(values[field.slug], field))
-        for field in knowledge_field_templates(revision.facility, article.document_type)
-        if field.slug not in FIELD_TYPES
-        and field.is_active
-        and field.show_in_read_views
-        and article_field_supported(field)
-        and has_article_value(values.get(field.slug))
-    ]
+def article_extra_fields(article, revision, user):
+    fields = []
+    for field in knowledge_field_templates(revision.facility_id, article.document_type):
+        if (
+            field.slug in FIELD_TYPES
+            or not field.is_active
+            or not field.show_in_read_views
+            or not article_field_supported(field)
+            or not user_can_see_field(user, article.document_type.sensitivity, field.sensitivity)
+        ):
+            continue
+        value = safe_decrypt(revision.data_json.get(field.slug), default=_("[verschlüsselt]"))
+        if has_article_value(value):
+            fields.append((field.name, format_dynamic_display_value(value, field)))
+    return fields
 
 
 @dataclass(frozen=True)
@@ -288,11 +314,12 @@ def save_article(facility, user, values, *, article=None, document_type=None, ex
     old_data = latest.data_json if latest else {}
     data = {key: value for key, value in old_data.items() if key not in form.fields}
     data.update(validate_data_json(article.document_type, form.values, old_data=old_data))
+    data = {key: value for key, value in data.items() if has_article_value(value)}
     revision = KnowledgeArticleRevision.objects.create(
         article=article,
         facility=facility,
         created_by=user,
-        data_json={key: value for key, value in data.items() if has_article_value(value)},
+        data_json=encrypt_dynamic_data(article.document_type, data),
         published_at=timezone.now() if publish else None,
     )
     if publish:

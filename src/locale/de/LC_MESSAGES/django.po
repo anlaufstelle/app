@@ -16387,17 +16387,14 @@ msgstr "Keine passenden Aktivitäten gefunden."
 msgid "Es gibt noch keine Aktivitäten."
 msgstr "Es gibt noch keine Aktivitäten."
 
-msgid "Artikel verwenden die Sensibilitätsstufe Normal."
-msgstr "Artikel verwenden die Sensibilitätsstufe Normal."
-
 msgid "Artikeltypen müssen aktiv sein."
 msgstr "Artikeltypen müssen aktiv sein."
 
-msgid "Artikeltypen sind immer aktiv und für alle Rollen sichtbar."
-msgstr "Artikeltypen sind immer aktiv und für alle Rollen sichtbar."
+msgid "Artikeltypen bleiben aktiv."
+msgstr "Artikeltypen bleiben aktiv."
 
-msgid "Für Artikel können Sie normale, unverschlüsselte Felder ohne Dateiupload zuordnen."
-msgstr "Für Artikel können Sie normale, unverschlüsselte Felder ohne Dateiupload zuordnen."
+msgid "Wissensartikel unterstützen Zusatzfelder ohne Dateiupload und mit eigener Feldkennung."
+msgstr "Wissensartikel unterstützen Zusatzfelder ohne Dateiupload und mit eigener Feldkennung."
 
 msgid "Wählen Sie einen gültigen Dokumentationstyp für diesen Artikel."
 msgstr "Wählen Sie einen gültigen Dokumentationstyp für diesen Artikel."
@@ -16925,8 +16922,8 @@ msgid "Ein normaler Typ mit einer erhöhten Feldvorlage zeigt dieses Feld ab der
 msgstr "Ein normaler Typ mit einer erhöhten Feldvorlage zeigt dieses Feld ab der Rolle Fachkraft."
 
 #: src/templates/core/config/document_types/form.html:65
-msgid "Bei Hoch braucht jede zugeordnete Vorlage eine ausdrücklich gewählte Feldstufe."
-msgstr "Bei Hoch braucht jede zugeordnete Vorlage eine ausdrücklich gewählte Feldstufe."
+msgid "Bei Hoch braucht jede zugeordnete Vorlage eine eigene Feldstufe. Die Kernfelder eines Wissensartikels übernehmen die Artikelstufe."
+msgstr "Bei Hoch braucht jede zugeordnete Vorlage eine eigene Feldstufe. Die Kernfelder eines Wissensartikels übernehmen die Artikelstufe."
 
 #: src/templates/core/config/document_types/form.html:67
 msgid "Diese Feldvorlagen erben noch. Wählen Sie zuerst dort eine Feldstufe."
@@ -17420,8 +17417,8 @@ msgid "Legt fest, welche Rollen die Inhalte sehen dürfen. Verschlüsselt wird j
 msgstr "Legt fest, welche Rollen die Inhalte sehen dürfen. Verschlüsselt wird je Feldvorlage, nicht über diese Stufe."
 
 #: src/templates/core/config/document_types/form.html:62
-msgid "Normal sehen alle Rollen einschließlich Assistenz, Erhöht Fachkraft, Leitung und Anwendungsbetreuung, Hoch nur Leitung und Anwendungsbetreuung. Zusätzlich hat jede Feldvorlage eine eigene Stufe; für ein einzelnes Feld gilt die höhere der beiden Stufen. Diese Stufe steuert nur die Sichtbarkeit: Ob ein Feld verschlüsselt gespeichert wird, legt die Feldvorlage fest (Option „Verschlüsselt“; bei Stufe „Hoch“ an der Feldvorlage ist sie Pflicht)."
-msgstr "Normal sehen alle Rollen einschließlich Assistenz, Erhöht Fachkraft, Leitung und Anwendungsbetreuung, Hoch nur Leitung und Anwendungsbetreuung. Zusätzlich hat jede Feldvorlage eine eigene Stufe; für ein einzelnes Feld gilt die höhere der beiden Stufen. Diese Stufe steuert nur die Sichtbarkeit: Ob ein Feld verschlüsselt gespeichert wird, legt die Feldvorlage fest (Option „Verschlüsselt“; bei Stufe „Hoch“ an der Feldvorlage ist sie Pflicht)."
+msgid "Normal sehen alle Rollen einschließlich Assistenz, Erhöht Fachkraft, Leitung und Anwendungsbetreuung, Hoch nur Leitung und Anwendungsbetreuung. Zusätzlich hat jede Feldvorlage eine eigene Stufe; für ein einzelnes Feld gilt die höhere der beiden Stufen. Diese Stufe steuert nur die Sichtbarkeit: Ob ein Feld verschlüsselt gespeichert wird, legt die Feldvorlage fest (Option „Verschlüsselt“; bei Stufe „Hoch“ an der Feldvorlage ist sie Pflicht). Bei Wissensartikeln bleiben Titel, Kategorie und Inhalt durchsuchbar für die berechtigten Rollen."
+msgstr "Normal sehen alle Rollen einschließlich Assistenz, Erhöht Fachkraft, Leitung und Anwendungsbetreuung, Hoch nur Leitung und Anwendungsbetreuung. Zusätzlich hat jede Feldvorlage eine eigene Stufe; für ein einzelnes Feld gilt die höhere der beiden Stufen. Diese Stufe steuert nur die Sichtbarkeit: Ob ein Feld verschlüsselt gespeichert wird, legt die Feldvorlage fest (Option „Verschlüsselt“; bei Stufe „Hoch“ an der Feldvorlage ist sie Pflicht). Bei Wissensartikeln bleiben Titel, Kategorie und Inhalt durchsuchbar für die berechtigten Rollen."
 
 #: src/templates/core/config/document_types/form.html:66
 msgid "Steuert besondere App-Funktionen wie Hausverbot oder Krisen-Hervorhebung. Nach dem Anlegen nicht mehr änderbar."
