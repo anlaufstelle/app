@@ -6,6 +6,25 @@
  */
 
 document.addEventListener("alpine:init", () => {
+    Alpine.data("activityListDetails", () => ({
+        allExpanded: false,
+        toggleRow(event) {
+            if (event.target.closest("summary, a, button, input, select, textarea, label")) return;
+            if (window.getSelection()?.isCollapsed === false) return;
+            const details = event.currentTarget.querySelector("[data-activity-details]");
+            details.open = !details.open;
+        },
+        sync() {
+            const details = this.$root.querySelectorAll("[data-activity-details]");
+            this.allExpanded = details.length > 0 && Array.from(details).every((entry) => entry.open);
+        },
+        toggleAll() {
+            const open = !this.allExpanded;
+            for (const entry of this.$root.querySelectorAll("[data-activity-details]")) entry.open = open;
+            this.allExpanded = open;
+        },
+    }));
+
     // Refs #1588: Persistierter, globaler Auf-/Zuklapp-Zustand des Zeitstroms.
     // Der Schluessel spiegelt `allExpanded` in localStorage — die Wahl
     // ueberdauert Reload/Navigation/erneuten Login. Default (kein Eintrag)

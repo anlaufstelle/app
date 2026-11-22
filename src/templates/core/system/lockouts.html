@@ -3,6 +3,8 @@
 
 {% block title %}{% trans "Sperrkonten (System)" %} – Anlaufstelle{% endblock %}
 
+{% block header_search %}{% include "components/_standard_table_search.html" %}{% endblock %}
+
 {% block content %}
 {% include "core/system/_banner.html" %}
 
@@ -19,32 +21,37 @@
     {% endblocktrans %}
 </section>
 
-<section class="list-frame" data-testid="system-lockout-list">
+<section id="standard-table" class="list-frame" data-list-frame data-list-table hx-select="#standard-table" hx-history="false" data-testid="system-lockout-list">
+    {% include "components/_standard_table_controls.html" %}
     {% if locked_rows %}
     <div class="overflow-x-auto rounded-b-[9px]">
     <table class="list-table">
         <thead>
             <tr>
-                <th scope="col">ID</th>
-                <th scope="col">{% trans "Benutzer" %}</th>
-                <th scope="col">{% trans "Einrichtung" %}</th>
-                <th scope="col" class="text-right">{% trans "Fehlversuche" %}</th>
-                <th scope="col">{% trans "Letzter Versuch" %}</th>
-                <th scope="col">{% trans "IP" %}</th>
-                <th scope="col" class="text-right">{% trans "Aktion" %}</th>
+                {% include "components/_standard_table_headers.html" %}
+                <th scope="col">{% trans "Aktion" %}</th>
             </tr>
         </thead>
         <tbody>
             {% for row in locked_rows %}
             <tr class="hover:bg-canvas" data-testid="system-lockout-row-{{ row.user.username }}">
+                {% for column in list_columns.columns %}
+                {% if column.base == "id" %}
                 <td data-label="ID">{% include "components/_list_id.html" with pk=row.user.pk only %}</td>
+                {% elif column.base == "user" %}
                 <td data-label="{% trans 'Benutzer' %}" class="font-medium text-ink">{{ row.user.username }}</td>
+                {% elif column.base == "facility" %}
                 <td data-label="{% trans 'Einrichtung' %}">
                     {% if row.facility %}{{ row.facility.name }}{% else %}<span class="text-ink-muted">{% trans "(ohne Einrichtung)" %}</span>{% endif %}
                 </td>
+                {% elif column.base == "fail_count" %}
                 <td data-label="{% trans 'Fehlversuche' %}" class="font-mono sm:text-right">{{ row.fail_count }}</td>
+                {% elif column.base == "last_attempt" %}
                 <td data-label="{% trans 'Letzter Versuch' %}" class="whitespace-nowrap">{{ row.last_attempt|date:"DATETIME_FORMAT" }}</td>
+                {% elif column.base == "last_ip" %}
                 <td data-label="{% trans 'IP' %}" class="text-[12px] font-mono text-ink-muted">{{ row.last_ip|default:"–" }}</td>
+                {% endif %}
+                {% endfor %}
                 <td class="sm:text-right">
                     <form method="post" action="{% url 'core:system_unlock' %}" class="inline-block"
                           data-confirm="{% trans 'Sperre wirklich aufheben?' %}">
@@ -65,5 +72,6 @@
     {% else %}
     {% include "components/_empty_state.html" with icon="check" message=_("Aktuell sind keine Konten gesperrt.") %}
     {% endif %}
+{% include "components/_pagination.html" with page=standard_table_page extra_params=pagination_params %}
 </section>
 {% endblock %}

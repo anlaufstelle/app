@@ -177,7 +177,7 @@ def base_url(request, tmp_path_factory):
     db_name = "anlaufstelle_e2e" if worker_num == 0 else f"anlaufstelle_e2e_{worker_num}"
 
     python = ".venv/bin/python" if os.path.exists(".venv/bin/python") else sys.executable
-    worker_env = {**_E2E_ENV, "E2E_DATABASE_NAME": db_name}
+    worker_env = {**_E2E_ENV, "E2E_DATABASE_NAME": db_name, "E2E_PORT_BASE": str(port)}
 
     # collectstatic nur einmal je Stand (filelock über shared tmp-Verzeichnis).
     # Der Marker traegt einen Fingerabdruck von ``src/static`` (Dateizahl +
@@ -266,7 +266,7 @@ def e2e_env(base_url):
     port = urlparse(base_url).port
     worker_num = port - int(os.environ.get("E2E_PORT_BASE", "8844"))
     db_name = "anlaufstelle_e2e" if worker_num == 0 else f"anlaufstelle_e2e_{worker_num}"
-    return {**_E2E_ENV, "E2E_DATABASE_NAME": db_name}
+    return {**_E2E_ENV, "E2E_DATABASE_NAME": db_name, "E2E_PORT_BASE": str(port)}
 
 
 _SNAPSHOT_ACTIVE_TYPES = (
@@ -336,7 +336,7 @@ def enforced_base_url(request, base_url):
     port = int(os.environ.get("E2E_PORT_BASE", "8844")) + max(100, worker_count) + worker_num
     db_name = "anlaufstelle_e2e" if worker_num == 0 else f"anlaufstelle_e2e_{worker_num}"
     python = ".venv/bin/python" if os.path.exists(".venv/bin/python") else sys.executable
-    env = {**_E2E_ENV, "E2E_DATABASE_NAME": db_name, "E2E_MFA_ENFORCE_ROLES": "1"}
+    env = {**_E2E_ENV, "E2E_DATABASE_NAME": db_name, "E2E_PORT_BASE": str(port), "E2E_MFA_ENFORCE_ROLES": "1"}
 
     _kill_port(port)
     proc = subprocess.Popen(

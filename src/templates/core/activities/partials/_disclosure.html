@@ -1,0 +1,7 @@
+{% load core_tags %}
+<details class="group" data-activity-details>
+    <summary aria-controls="activity-detail-{{ activity.pk }}" class="flex items-center gap-1.5 min-h-[44px] md:min-h-0 list-none cursor-pointer text-accent font-semibold hover:underline [&::-webkit-details-marker]:hidden">
+        <svg aria-hidden="true" class="h-4 w-4 shrink-0 group-open:rotate-180" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5"><path stroke-linecap="round" stroke-linejoin="round" d="m5 8 5 5 5-5"/></svg>
+        <span class="min-w-0 [overflow-wrap:anywhere]">{% if label %}{{ label }}{% else %}{{ activity|activity_summary }}{% endif %}</span>
+    </summary>
+</details>

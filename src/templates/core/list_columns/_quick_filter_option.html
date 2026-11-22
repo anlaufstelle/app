@@ -1,0 +1,5 @@
+{% load i18n %}
+<label for="{{ column.quick_filter.id_for_label }}" class="inline-flex min-h-11 items-center gap-2 text-sm text-ink-soft cursor-pointer">
+    {{ column.quick_filter.tag }}
+    {% trans "Schnellfilter" %}<span class="sr-only"> · {{ column.label }}</span>
+</label>

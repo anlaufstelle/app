@@ -1,0 +1,7 @@
+{% for column in list_columns.columns %}
+<th scope="col" {% if column.sortable %}aria-sort="{{ column.aria_sort }}"{% endif %}>
+    {% include "components/_list_sort_link.html" %}
+</th>
+{% endfor %}
+{% load i18n %}
+{% if list_columns.show_open or has_actions %}<th scope="col">{% trans "Aktionen" %}</th>{% endif %}

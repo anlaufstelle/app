@@ -1,5 +1,5 @@
 {% load core_tags %}
-{% load i18n date_tags %}
+{% load i18n date_tags table_links %}
 {% if compact %}
 {# Compact mode: title + badges + due-date, no status buttons #}
 <a href="{% url 'core:workitem_detail' pk=wi.pk %}"
@@ -40,10 +40,12 @@ kann.
      id="workitem-{{ wi.pk }}"
      aria-live="polite"
      {% if forbidden_ids and wi.pk|stringformat:'s' in forbidden_ids %}data-forbidden-id="{{ wi.pk }}"{% endif %}>
-    <div class="flex items-center justify-between mb-2">
-        <div class="flex items-center gap-2 min-w-0">
-            {% if selectable %}
-            <label class="inline-flex items-center justify-center min-h-[44px] min-w-[44px] md:min-h-0 md:min-w-0">
+    {% url 'core:workitem_detail' pk=wi.pk as detail_url %}
+    {% url 'core:workitem_status_update' pk=wi.pk as status_url %}
+    {% table_record detail_url wi.title as row_link %}
+    <div class="flex flex-wrap items-center gap-x-3 gap-y-1 mb-2">
+        {% if selectable %}
+        <label class="inline-flex items-center justify-center min-h-[44px] min-w-[44px] md:min-h-0 md:min-w-0">
             <input type="checkbox"
                 name="workitem_ids"
                 value="{{ wi.pk }}"
@@ -51,58 +53,36 @@ kann.
                 class="h-4 w-4 rounded border-subtle text-accent"
                 {% if forbidden_ids and wi.pk|stringformat:'s' in forbidden_ids %}checked{% endif %}
                 @change="onToggleItem">
-            </label>
-            {% endif %}
-            <a href="{% url 'core:workitem_detail' pk=wi.pk %}" class="inline-flex items-center min-h-[44px] min-w-[44px] md:min-h-0 md:min-w-0 text-[14px] font-semibold text-ink hover:text-accent"><span class="min-w-0 whitespace-normal wrap-anywhere md:truncate">{{ wi.title }}</span></a>
-        </div>
-        <div class="flex items-center gap-2">
-            {% due_date_info wi as ddi %}
-            {% if ddi %}
-            {# Refs #1133: Frist eindeutig benennen — sichtbares Präfix + Tooltip, damit die Liste das Fälligkeitsdatum (nicht das Erstellungsdatum) zeigt. #}
-            <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[12px] font-semibold {{ ddi.css_class }}" title="{% trans 'Zu erledigen bis' %}"><span class="text-ink-muted font-normal mr-1">{% trans "Fällig:" %}</span>{{ ddi.text }}</span>
-            {% endif %}
-            {% remind_at_info wi as rai %}
-            {% if rai %}
-            <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[12px] font-semibold {{ rai.css_class }}" title="{% trans 'Wiedervorlage' %}">{% trans "WV" %}: {{ rai.text }}</span>
-            {% endif %}
-            {% if wi.recurrence and wi.recurrence != "none" %}
-            <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[12px] font-semibold bg-accent-light text-accent" title="{% trans 'Wiederkehrend' %}">&#x21bb; {{ wi.get_recurrence_display }}</span>
-            {% endif %}
-            {% if wi.priority == "urgent" %}
-            <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[12px] font-semibold bg-red-100 text-red-700">{% trans "Dringend" %}</span>
-            {% elif wi.priority == "important" %}
-            <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[12px] font-semibold bg-yellow-100 text-yellow-700">{% trans "Wichtig" %}</span>
-            {% endif %}
-            <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[12px] font-semibold bg-canvas border border-subtle text-ink-muted">{{ wi.get_item_type_display }}</span>
-        </div>
-    </div>
-
-    {# Refs #1133: Erstellungsdatum aus der Übersicht entfernt (missverständlich); es bleibt in der Einzelansicht erhalten. Meta-Zeile nur, wenn es noch etwas zu zeigen gibt. #}
-    {% if wi.client or wi.assigned_to %}
-    <div class="flex items-center text-[12px] text-ink-muted gap-3 mb-3">
-        {% if wi.client %}
-        <a href="{% url 'core:client_detail' pk=wi.client.pk %}" class="inline-flex items-center min-h-[44px] min-w-[44px] md:min-h-0 md:min-w-0 text-accent hover:underline font-semibold">{{ wi.client.pseudonym }}</a>
+        </label>
         {% endif %}
-        {% if wi.assigned_to %}
-        <span>{% trans "Zugewiesen:" %} {{ wi.assigned_to }}</span>
-        {% endif %}
+        {% for column in list_columns.columns %}
+            {% if column.base == "title" %}
+                <span class="min-w-0 text-[14px] font-semibold whitespace-normal wrap-anywhere{% if not list_columns.customized %} mr-auto{% endif %}">{% table_value row_link column.linked %}{{ wi.title }}{% endtable_value %}</span>
+            {% elif column.base == "client" %}
+                {% if wi.client %}
+                <a href="{% url 'core:client_detail' pk=wi.client.pk %}" class="inline-flex items-center min-h-11 md:min-h-0 text-[12px] text-accent hover:underline font-semibold">{{ wi.client.pseudonym }}</a>
+                {% endif %}
+            {% else %}
+                {% table_value row_link column.linked %}{% include "core/workitems/partials/_card_column.html" %}{% endtable_value %}
+            {% endif %}
+        {% endfor %}
     </div>
-    {% endif %}
 
     {% entity_dynamic_details wi request.user %}
 
     {# Status-Buttons. Refs #1419: expected_updated_at gehoert in jeden Status-POST — es ist das Optimistic-Lock-Token des Offline-Payloads (der SW friert den Button-Body beim Queueing ein); online wertet der Server es bewusst nicht aus (Status-LWW bleibt). #}
     <div class="flex flex-wrap md:flex-nowrap items-center gap-2">
+        {% include "components/_table_record_open.html" %}
         {% if wi.status == "open" %}
         {# Refs #1146: Tabellenaktionen mit der Einzelansicht (#1130/#1147) vereinheitlicht — „Übernehmen" (in_progress), direkter „Als erledigt markieren"-Pfad und „Als nicht relevant schließen" statt „Verwerfen". Die abschließenden Aktionen (erledigt/verworfen) fragen vor dem Statuswechsel per hx-confirm nach (HTMX-Buttons, wie bei Goals/Retention). #}
-        <button hx-post="{% url 'core:workitem_status_update' pk=wi.pk %}"
+        <button hx-post="{{ status_url }}"
                 hx-vals='{"status": "in_progress", "expected_updated_at": "{{ wi.updated_at.isoformat }}"}'
                 hx-target="#workitem-{{ wi.pk }}"
                 hx-swap="outerHTML"
                 class="min-h-[44px] min-w-[44px] md:min-h-0 md:min-w-0 px-3 py-1 text-[12px] font-semibold rounded-md bg-blue-50 text-blue-700 hover:bg-blue-100">
             {% trans "Übernehmen" %}
         </button>
-        <button hx-post="{% url 'core:workitem_status_update' pk=wi.pk %}"
+        <button hx-post="{{ status_url }}"
                 hx-vals='{"status": "done", "expected_updated_at": "{{ wi.updated_at.isoformat }}"{% if hide_on_complete %}, "hide": "1"{% endif %}{% if recent_done_target %}, "recent_done_target": "1", "filter_status": "{{ selected_status }}"{% endif %}}'
                 hx-confirm="{% trans 'Aufgabe als erledigt markieren? Die Aufgabe wird als erledigt gespeichert und erscheint nicht mehr bei offenen Aufgaben.' %}"
                 hx-target="#workitem-{{ wi.pk }}"
@@ -111,7 +91,7 @@ kann.
                 class="min-h-[44px] min-w-[44px] md:min-h-0 md:min-w-0 px-3 py-1 text-[12px] font-semibold rounded-md bg-green-50 text-green-700 hover:bg-green-100">
             {% trans "Als erledigt markieren" %}
         </button>
-        <button hx-post="{% url 'core:workitem_status_update' pk=wi.pk %}"
+        <button hx-post="{{ status_url }}"
                 hx-vals='{"status": "dismissed", "expected_updated_at": "{{ wi.updated_at.isoformat }}"{% if hide_on_complete %}, "hide": "1"{% endif %}{% if recent_done_target %}, "recent_done_target": "1", "filter_status": "{{ selected_status }}"{% endif %}}'
                 hx-confirm="{% trans 'Aufgabe als nicht relevant schließen? Sie wird als verworfen markiert und erscheint nicht mehr bei den offenen Aufgaben. Sie wird nicht gelöscht und bleibt weiterhin nachvollziehbar.' %}"
                 hx-target="#workitem-{{ wi.pk }}"
@@ -122,7 +102,7 @@ kann.
         </button>
         {% elif wi.status == "in_progress" %}
         {# Refs #1147: Bestätigung vor dem Statuswechsel auf erledigt — abschließende Wirkung. HTMX-Button, daher hx-confirm (wie Goals/Retention) statt data-confirm. #}
-        <button hx-post="{% url 'core:workitem_status_update' pk=wi.pk %}"
+        <button hx-post="{{ status_url }}"
                 hx-vals='{"status": "done", "expected_updated_at": "{{ wi.updated_at.isoformat }}"{% if hide_on_complete %}, "hide": "1"{% endif %}{% if recent_done_target %}, "recent_done_target": "1", "filter_status": "{{ selected_status }}"{% endif %}}'
                 hx-confirm="{% trans 'Aufgabe als erledigt markieren? Die Aufgabe wird als erledigt gespeichert und erscheint nicht mehr bei offenen Aufgaben.' %}"
                 hx-target="#workitem-{{ wi.pk }}"
@@ -131,7 +111,7 @@ kann.
                 class="min-h-[44px] min-w-[44px] md:min-h-0 md:min-w-0 px-3 py-1 text-[12px] font-semibold rounded-md bg-green-50 text-green-700 hover:bg-green-100">
             {% trans "Erledigt" %}
         </button>
-        <button hx-post="{% url 'core:workitem_status_update' pk=wi.pk %}"
+        <button hx-post="{{ status_url }}"
                 hx-vals='{"status": "open", "expected_updated_at": "{{ wi.updated_at.isoformat }}"}'
                 hx-target="#workitem-{{ wi.pk }}"
                 hx-swap="outerHTML"

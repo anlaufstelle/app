@@ -3,6 +3,8 @@
 
 {% block title %}{% trans "Organisation (System)" %} – Anlaufstelle{% endblock %}
 
+{% block header_search %}{% include "components/_standard_table_search.html" %}{% endblock %}
+
 {% block content %}
 {% include "core/system/_banner.html" %}
 
@@ -27,26 +29,28 @@
     </dl>
 </section>
 
-<section class="list-frame">
+<section id="standard-table" class="list-frame" data-list-frame data-list-table hx-select="#standard-table" hx-history="false">
+    {% include "components/_standard_table_controls.html" %}
     <h2 class="text-[15px] font-semibold text-ink px-4 py-3 border-b border-subtle-soft">{% trans "Einrichtungen" %}</h2>
     {% if facilities %}
     <div class="overflow-x-auto rounded-b-[9px]">
     <table class="list-table">
         <thead>
             <tr>
-                <th scope="col">ID</th>
-                <th scope="col" class="rounded-none">{% trans "Name" %}</th>
-                <th scope="col">{% trans "Beschreibung" %}</th>
-                <th scope="col">{% trans "Aktiv" %}</th>
-                <th scope="col" class="rounded-none">{% trans "Erstellt am" %}</th>
+                {% include "components/_standard_table_headers.html" %}
             </tr>
         </thead>
         <tbody>
             {% for facility in facilities %}
             <tr class="hover:bg-canvas">
+                {% for column in list_columns.columns %}
+                {% if column.base == "id" %}
                 <td data-label="ID">{% include "components/_list_id.html" with pk=facility.pk only %}</td>
+                {% elif column.base == "name" %}
                 <td data-label="{% trans 'Name' %}" class="font-medium text-ink">{{ facility.name }}</td>
+                {% elif column.base == "description" %}
                 <td data-label="{% trans 'Beschreibung' %}">{{ facility.description|default:"–" }}</td>
+                {% elif column.base == "is_active" %}
                 <td data-label="{% trans 'Aktiv' %}">
                     {% if facility.is_active %}
                     <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[12px] font-semibold bg-green-100 text-green-800">{% trans "Aktiv" %}</span>
@@ -54,7 +58,10 @@
                     <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[12px] font-semibold bg-gray-100 text-gray-800">{% trans "Inaktiv" %}</span>
                     {% endif %}
                 </td>
+                {% elif column.base == "created_at" %}
                 <td data-label="{% trans 'Erstellt am' %}">{{ facility.created_at|date:"DATETIME_FORMAT" }}</td>
+                {% endif %}
+                {% endfor %}
             </tr>
             {% endfor %}
         </tbody>
@@ -63,6 +70,7 @@
     {% else %}
     {% include "components/_empty_state.html" with icon="users" message=_("Keine Einrichtungen vorhanden.") %}
     {% endif %}
+{% include "components/_pagination.html" with page=standard_table_page extra_params=pagination_params %}
 </section>
 {% else %}
 <div class="bg-surface border border-subtle rounded-[10px] p-6">

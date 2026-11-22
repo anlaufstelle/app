@@ -1,36 +1,46 @@
 {% extends "base.html" %}
-{% load i18n %}
+{% load i18n core_tags nav_tags %}
 
 {% block title %}{% trans "Papierkorb für Artikel" %} – Anlaufstelle{% endblock %}
 
+{% block header_search %}{% include "components/_standard_table_search.html" %}{% endblock %}
+
 {% block content %}
+{% url 'core:knowledge_editorial' as back_url %}
+{% trans "Zur Redaktion" as back_label %}
+{% back_link back_url back_label %}
 <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
     <h1 data-mobile-heading class="text-[22px] font-bold text-ink">{% trans "Papierkorb für Artikel" %}</h1>
-    <a href="{% url 'core:knowledge_editorial' %}" class="btn-secondary inline-flex min-h-[44px] items-center px-3.5">{% trans "Zur Redaktion" %}</a>
 </div>
 <p class="text-sm text-ink-muted mb-5">{% trans "Nach Fristablauf löscht der nächste Wartungslauf die Artikel endgültig." %}</p>
-{% if rows %}
-<div class="list-frame">
+
+<div id="standard-table" class="list-frame" data-list-frame data-list-table hx-select="#standard-table" hx-history="false">
+    {% include "components/_standard_table_controls.html" %}
+    {% if rows %}
     <div class="overflow-x-auto">
         <table class="list-table">
             <thead>
-                <tr>
-                    <th scope="col">{% trans "Titel" %}</th>
-                    <th scope="col">{% trans "Vorheriger Status" %}</th>
-                    <th scope="col">{% trans "Gelöscht am" %}</th>
-                    <th scope="col">{% trans "Gelöscht von" %}</th>
-                    <th scope="col">{% trans "Fristablauf" %}</th>
-                    <th scope="col">{% trans "Aktionen" %}</th>
-                </tr>
-            </thead>
+            <tr>
+                {% include "components/_standard_table_headers.html" %}
+                <th scope="col">{% trans "Aktionen" %}</th>
+            </tr>
+        </thead>
             <tbody>
                 {% for article, status, deadline in rows %}
                 <tr>
-                    <td data-label="{% trans 'Titel' %}" class="font-medium text-ink [overflow-wrap:anywhere]">{{ article.latest_revision.title }}</td>
-                    <td data-label="{% trans 'Vorheriger Status' %}">{{ status }}</td>
-                    <td data-label="{% trans 'Gelöscht am' %}">{{ article.deleted_at|date:"DATETIME_FORMAT" }}</td>
-                    <td data-label="{% trans 'Gelöscht von' %}">{% if article.deleted_by %}{{ article.deleted_by.display_name|default:article.deleted_by.username }}{% else %}–{% endif %}</td>
-                    <td data-label="{% trans 'Fristablauf' %}">{% if deadline %}{{ deadline|date:"DATETIME_FORMAT" }}{% else %}–{% endif %}</td>
+                    {% for column in list_columns.columns %}
+                {% if column.base == "title" %}
+                <td data-label="{% trans 'Titel' %}" class="font-medium text-ink [overflow-wrap:anywhere]">{{ article.latest_revision.title }}</td>
+                {% elif column.base == "status" %}
+                <td data-label="{% trans 'Vorheriger Status' %}">{{ status }}</td>
+                {% elif column.base == "deleted_at" %}
+                <td data-label="{% trans 'Gelöscht am' %}">{{ article.deleted_at|date:"DATETIME_FORMAT" }}</td>
+                {% elif column.base == "deleted_by" %}
+                <td data-label="{% trans 'Gelöscht von' %}">{% record_user article.deleted_by article.facility_id %}</td>
+                {% elif column.base == "deadline" %}
+                <td data-label="{% trans 'Fristablauf' %}">{% if deadline %}{{ deadline|date:"DATETIME_FORMAT" }}{% else %}–{% endif %}</td>
+                {% endif %}
+                {% endfor %}
                     <td data-label="{% trans 'Aktionen' %}">
                         <div class="flex flex-wrap items-center gap-x-3">
                             <form method="post" action="{% url 'core:knowledge_restore' article.pk %}" novalidate>
@@ -49,9 +59,10 @@
             </tbody>
         </table>
     </div>
-    {% include "components/_pagination.html" with page=page only %}
-</div>
+    {% include "components/_pagination.html" with page=page extra_params=pagination_params only %}
+
 {% else %}
 <p class="text-sm text-ink-muted">{% trans "Papierkorb ist leer." %}</p>
 {% endif %}
+</div>
 {% endblock %}

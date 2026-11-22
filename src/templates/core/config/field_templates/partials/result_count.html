@@ -1,0 +1,2 @@
+{% load i18n %}
+<span id="fieldtemplate-list-count" class="text-[13px] text-ink-soft"{% if filter_form_oob %} hx-swap-oob="true"{% endif %}>{% blocktrans count total=field_templates.paginator.count %}{{ total }} Feldvorlage{% plural %}{{ total }} Feldvorlagen{% endblocktrans %}</span>

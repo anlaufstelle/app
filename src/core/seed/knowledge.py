@@ -61,6 +61,7 @@ def seed_knowledge_articles(facility, users):
     body = Path(__file__).with_name("knowledge_markdown.md").read_text(encoding="utf-8")
     body = body.format(
         knowledge_index=index_url,
+        tables_anchor="#abschnitt-tabellen",
         related_title=related_title,
         related_url=related_url,
         **{

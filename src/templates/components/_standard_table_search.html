@@ -1,0 +1,5 @@
+{% load i18n %}
+{% if standard_table_search %}
+    {% trans "Liste durchsuchen" as search_label %}
+    {% include "partials/_search_field.html" with variant="header" list_search=1 list_search_action=list_search_url list_search_placeholder=standard_table_search_label|default:search_label list_search_param_pairs=standard_table_search_params %}
+{% endif %}

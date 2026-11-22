@@ -4,7 +4,6 @@ import logging
 from urllib.parse import urlencode
 
 from django.core.exceptions import ValidationError
-from django.core.paginator import Paginator
 from django.http import Http404, HttpResponse, JsonResponse
 from django.shortcuts import render
 from django.urls import reverse
@@ -42,6 +41,7 @@ from core.services.system import export_events_csv
 from core.utils.downloads import safe_download_response
 from core.utils.ratelimit import ratelimit
 from core.views.mixins import ExportRangeMixin, HTMXPartialMixin, LeadOrAdminRequiredMixin, htmx_absage, log_export
+from core.views.standard_table import StandardTableMixin
 
 logger = logging.getLogger(__name__)
 
@@ -654,7 +654,7 @@ class DatasetReportPanelView(LeadOrAdminRequiredMixin, View):
         return render(request, template, context)
 
 
-class ReportReleaseLogView(LeadOrAdminRequiredMixin, View):
+class ReportReleaseLogView(LeadOrAdminRequiredMixin, StandardTableMixin, View):
     """Freigabe-Uebersicht herausgegebener Berichtszeitraeume (K4a, Refs #1770).
 
     Flankierende Massnahme zu einer **akzeptierten Definitionsgrenze**: die
@@ -678,28 +678,25 @@ class ReportReleaseLogView(LeadOrAdminRequiredMixin, View):
     """
 
     template_name = "core/statistics/report_releases.html"
+    table_kind = "report_releases"
+    page_size = RELEASE_PAGE_SIZE
+    search_fields = ["target_type", "detail__backend", "detail__format", "detail__recipient", "detail__purpose"]
 
     @method_decorator(ratelimit(key="user", rate=RATELIMIT_FREQUENT, method="GET", block=True))
     def get(self, request):
-        pagination_params = request.GET.copy()
-        pagination_params.pop("page", None)
-        paginator = Paginator(release_queryset(request.current_facility), RELEASE_PAGE_SIZE)
-        page = paginator.get_page(request.GET.get("page"))
-        releases = build_release_overview(
-            request.current_facility,
-            limit=RELEASE_PAGE_SIZE,
-            offset=(page.number - 1) * RELEASE_PAGE_SIZE,
-        )
+        queryset = self.table_queryset(release_queryset(request.current_facility))
+        page = self.paginate(queryset.only("timestamp", "target_type", "detail"), request)
+        releases = build_release_overview(request.current_facility, entries=page.object_list)
         return render(
             request,
             self.template_name,
             {
+                **self.table_context(page),
                 "releases": releases,
                 "overlap_count": sum(1 for release in releases if release.overlaps),
                 "page_obj": page,
-                "paginator": paginator,
-                "is_paginated": paginator.num_pages > 1,
-                "pagination_params": pagination_params.urlencode(),
+                "paginator": page.paginator,
+                "is_paginated": page.has_other_pages(),
             },
         )
 

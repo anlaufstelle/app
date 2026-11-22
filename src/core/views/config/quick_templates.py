@@ -1,7 +1,5 @@
 """Facility-scoped quick template lists and authoring."""
 
-from urllib.parse import urlencode
-
 from django.contrib import messages
 from django.core.exceptions import ValidationError
 from django.db import transaction
@@ -12,7 +10,7 @@ from django.views import View
 
 from core.constants import RATELIMIT_MUTATION
 from core.forms.quick_templates import QuickTemplateForm, QuickTemplateTypeForm
-from core.models import QuickTemplate
+from core.models import DocumentType, QuickTemplate
 from core.services.config.quick_templates import (
     delete_quick_template,
     prefilled_field_count,
@@ -20,7 +18,8 @@ from core.services.config.quick_templates import (
 )
 from core.services.dynamic_protection import lock_dynamic_protection
 from core.utils.ratelimit import ratelimit
-from core.views.mixins import FacilityAdminRequiredMixin, PaginatedListMixin
+from core.views.mixins import FacilityAdminRequiredMixin
+from core.views.standard_table import StandardTableMixin
 
 FORM_TEMPLATE = "core/config/quick_templates/form.html"
 LIST_ROUTE = "core:config_quick_template_list"
@@ -37,7 +36,10 @@ def _facility_template(request, pk, *, lock=False):
     return get_object_or_404(templates, pk=pk)
 
 
-class ConfigQuickTemplateListView(FacilityAdminRequiredMixin, PaginatedListMixin, View):
+class ConfigQuickTemplateListView(FacilityAdminRequiredMixin, StandardTableMixin, View):
+    table_kind = "quick_templates"
+    search_fields = ["name", "document_type__name"]
+
     def get(self, request):
         templates = (
             QuickTemplate.objects.for_facility(request.current_facility)
@@ -53,18 +55,29 @@ class ConfigQuickTemplateListView(FacilityAdminRequiredMixin, PaginatedListMixin
             templates = templates.filter(document_type=selected)
         elif not valid:
             templates = templates.none()
-        page = self.paginate(templates, request)
+        active = request.GET.get("is_active", "")
+        if active == "true":
+            templates = templates.filter(is_active=True, document_type__is_active=True)
+        elif active == "false":
+            templates = templates.exclude(is_active=True, document_type__is_active=True)
+        else:
+            active = ""
+        entity_type = request.GET.get("entity_type", "")
+        if entity_type in DocumentType.EntityType.values:
+            templates = templates.filter(document_type__entity_type=entity_type)
+        else:
+            entity_type = ""
+        page = self.paginate(self.table_queryset(templates), request)
         for template in page:
             template.prefilled_count = prefilled_field_count(template)
+        context = self.table_context(
+            page,
+            {"is_active": active, "entity_type": entity_type, "document_type": str(selected.pk) if selected else ""},
+        )
         return render(
             request,
             "core/config/quick_templates/list.html",
-            {
-                "page": page,
-                "type_filter": type_filter,
-                "selected_type": selected,
-                "extra_params": urlencode({"document_type": selected.pk}) if selected else "",
-            },
+            {**context, "page": page, "type_filter": type_filter, "selected_type": selected},
             status=200 if valid else 400,
         )
 

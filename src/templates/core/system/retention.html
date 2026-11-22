@@ -3,6 +3,8 @@
 
 {% block title %}{% trans "Retention (System)" %} – Anlaufstelle{% endblock %}
 
+{% block header_search %}{% include "components/_standard_table_search.html" %}{% endblock %}
+
 {% block content %}
 {% include "core/system/_banner.html" %}
 
@@ -25,34 +27,36 @@
     {% endif %}
 </section>
 
-<section class="list-frame" data-testid="system-retention-overview">
+<section id="standard-table" class="list-frame" data-list-frame data-list-table hx-select="#standard-table" hx-history="false" data-testid="system-retention-overview">
+    {% include "components/_standard_table_controls.html" %}
     {% if rows %}
     <div class="overflow-x-auto rounded-b-[9px]">
     <table class="list-table">
         <thead>
             <tr>
-                <th scope="col">ID</th>
-                <th scope="col">{% trans "Einrichtung" %}</th>
-                <th scope="col" class="text-right">{% trans "Ausstehend" %}</th>
-                <th scope="col" class="text-right">{% trans "Freigegeben" %}</th>
-                <th scope="col" class="text-right">{% trans "Legal Hold" %}</th>
-                <th scope="col" class="text-right">{% trans "Zurückgestellt" %}</th>
-                <th scope="col" class="text-right">{% trans "Abgelehnt" %}</th>
-                <th scope="col">{% trans "Nächste Frist" %}</th>
-                <th scope="col" class="text-right">{% trans "Überfällig" %}</th>
+                {% include "components/_standard_table_headers.html" %}
             </tr>
         </thead>
         <tbody>
             {% for row in rows %}
             <tr class="hover:bg-canvas {% if row.is_critical %}bg-red-50{% endif %}"
                 data-testid="system-retention-row-{{ row.facility.pk }}">
+                {% for column in list_columns.columns %}
+                {% if column.base == "id" %}
                 <td data-label="ID">{% include "components/_list_id.html" with pk=row.facility.pk only %}</td>
+                {% elif column.base == "facility" %}
                 <td data-label="{% trans 'Einrichtung' %}" class="font-medium text-ink">{{ row.facility.name }}</td>
+                {% elif column.base == "count_pending" %}
                 <td data-label="{% trans 'Ausstehend' %}" class="font-mono sm:text-right">{{ row.count_pending }}</td>
+                {% elif column.base == "count_approved" %}
                 <td data-label="{% trans 'Freigegeben' %}" class="font-mono sm:text-right">{{ row.count_approved }}</td>
+                {% elif column.base == "count_held" %}
                 <td data-label="{% trans 'Legal Hold' %}" class="font-mono sm:text-right">{{ row.count_held }}</td>
+                {% elif column.base == "count_deferred" %}
                 <td data-label="{% trans 'Zurückgestellt' %}" class="font-mono sm:text-right">{{ row.count_deferred }}</td>
+                {% elif column.base == "count_rejected" %}
                 <td data-label="{% trans 'Abgelehnt' %}" class="font-mono sm:text-right">{{ row.count_rejected }}</td>
+                {% elif column.base == "next_due_date" %}
                 <td data-label="{% trans 'Nächste Frist' %}" class="whitespace-nowrap">
                     {% if row.next_due_date %}
                         {{ row.next_due_date|date:"DATE_FORMAT" }}
@@ -60,6 +64,7 @@
                         <span class="text-ink-muted">–</span>
                     {% endif %}
                 </td>
+                {% elif column.base == "overdue_count" %}
                 <td data-label="{% trans 'Überfällig' %}" class="font-mono sm:text-right whitespace-nowrap">
                     {% if row.overdue_count > 0 %}
                         <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[12px] font-semibold bg-red-100 text-red-800"
@@ -72,18 +77,30 @@
                         </span>
                     {% endif %}
                 </td>
+                {% endif %}
+                {% endfor %}
             </tr>
             {% endfor %}
             {# Totals as the last body row: .list-table lays out body rows only (cards on phones). #}
             <tr class="font-semibold bg-canvas" data-testid="system-retention-totals">
+                {% for column in list_columns.columns %}
+                {% if column.base == "id" %}
                 <td class="hidden sm:table-cell"></td>
+                {% elif column.base == "facility" %}
                 <td data-label="{% trans 'Einrichtung' %}" class="text-ink">{% trans "Summe" %}</td>
+                {% elif column.base == "count_pending" %}
                 <td data-label="{% trans 'Ausstehend' %}" class="font-mono sm:text-right text-ink">{{ totals.count_pending }}</td>
+                {% elif column.base == "count_approved" %}
                 <td data-label="{% trans 'Freigegeben' %}" class="font-mono sm:text-right text-ink">{{ totals.count_approved }}</td>
+                {% elif column.base == "count_held" %}
                 <td data-label="{% trans 'Legal Hold' %}" class="font-mono sm:text-right text-ink">{{ totals.count_held }}</td>
+                {% elif column.base == "count_deferred" %}
                 <td data-label="{% trans 'Zurückgestellt' %}" class="font-mono sm:text-right text-ink">{{ totals.count_deferred }}</td>
+                {% elif column.base == "count_rejected" %}
                 <td data-label="{% trans 'Abgelehnt' %}" class="font-mono sm:text-right text-ink">{{ totals.count_rejected }}</td>
+                {% elif column.base == "next_due_date" %}
                 <td data-label="{% trans 'Nächste Frist' %}" class="text-ink-muted">—</td>
+                {% elif column.base == "overdue_count" %}
                 <td data-label="{% trans 'Überfällig' %}" class="font-mono sm:text-right whitespace-nowrap">
                     {% if totals.overdue_count > 0 %}
                         <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[12px] font-semibold bg-red-100 text-red-800">
@@ -95,6 +112,8 @@
                         </span>
                     {% endif %}
                 </td>
+                {% endif %}
+                {% endfor %}
             </tr>
         </tbody>
     </table>
@@ -102,5 +121,6 @@
     {% else %}
     {% include "components/_empty_state.html" with icon="check" message=_("Keine Einrichtungen vorhanden.") %}
     {% endif %}
+{% include "components/_pagination.html" with page=standard_table_page extra_params=pagination_params %}
 </section>
 {% endblock %}

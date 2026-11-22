@@ -1,0 +1,2 @@
+{% load i18n %}
+<span id="activity-result-count" class="text-[13px] text-ink-soft"{% if partial %} hx-swap-oob="true"{% endif %}>{% blocktrans count total=page.paginator.count %}{{ total }} Aktivität{% plural %}{{ total }} Aktivitäten{% endblocktrans %}</span>

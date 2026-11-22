@@ -216,9 +216,10 @@ def test_field_templates_use_the_frame_and_the_header_search(client, admin_user)
 def test_deletion_requests_show_the_selection_bar_inside_their_frame(client, lead_user, deletion_request):
     html = page(client, lead_user, "deletion_request_list")
     frame = html[html.index("data-list-frame") :]
+    assert toolbar(html) in frame
+    assert frame.index("data-list-toolbar") < frame.index("data-list-selbar")
     assert frame.index("data-list-selbar") < frame.index('data-testid="deletion-request-card"')
     assert "data-list-bulk-master" in frame and 'data-testid="list-footer"' in frame
-    assert "data-list-toolbar" not in html
 
 
 @pytest.mark.django_db

@@ -4,8 +4,9 @@ from django.db import migrations, models
 
 # All storage writers and hold creation serialize on the article row. Keep the
 # predicate independent of the feature switch and the review date.
+# Trigger functions can survive when migration tests rebuild only the tables.
 PROTECT_ARTICLES = """
-CREATE FUNCTION core_guard_held_article() RETURNS trigger LANGUAGE plpgsql AS $$
+CREATE OR REPLACE FUNCTION core_guard_held_article() RETURNS trigger LANGUAGE plpgsql AS $$
 DECLARE
     article_uuid uuid;
     facility_uuid uuid;
@@ -48,7 +49,7 @@ CREATE TRIGGER core_guard_held_article_revision
     BEFORE INSERT OR UPDATE OR DELETE ON core_knowledgearticlerevision
     FOR EACH ROW EXECUTE FUNCTION core_guard_held_article();
 
-CREATE FUNCTION core_guard_article_hold() RETURNS trigger LANGUAGE plpgsql AS $$
+CREATE OR REPLACE FUNCTION core_guard_article_hold() RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN
     IF TG_OP = 'INSERT' AND NEW.target_type = 'KnowledgeArticle' THEN
         PERFORM 1 FROM core_settings
@@ -90,7 +91,7 @@ CREATE TRIGGER core_guard_article_hold
     BEFORE INSERT OR UPDATE OR DELETE ON core_legalhold
     FOR EACH ROW EXECUTE FUNCTION core_guard_article_hold();
 
-CREATE FUNCTION core_archive_released_article() RETURNS trigger LANGUAGE plpgsql AS $$
+CREATE OR REPLACE FUNCTION core_archive_released_article() RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN
     UPDATE core_knowledgearticle SET archived_at = NEW.dismissed_at, deleted_at = NULL, deleted_by_id = NULL
         WHERE id = NEW.target_id AND facility_id = NEW.facility_id;

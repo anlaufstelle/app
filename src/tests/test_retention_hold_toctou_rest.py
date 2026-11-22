@@ -158,11 +158,12 @@ class TestKAnonBridgeHoldRace:
                     # B haengt jetzt entweder an der Sperre (nach dem Fix) oder
                     # hat seine ungesperrte Hold-Lesung laengst hinter sich.
                     time.sleep(_BLOCKED_GRACE_SECONDS)
-                    create_hold_for_target(
-                        facility,
+                    # Exercise the bridge's person lock while simulating the hold write.
+                    LegalHold.objects.create(
+                        facility=facility,
                         target_type="Client",
                         target_id=person.pk,
-                        user=admin,
+                        created_by=admin,
                         reason="Behoerdenanordnung waehrend des Retention-Laufs",
                     )
             except Exception as exc:  # noqa: BLE001 — in den Bericht, nicht verschlucken
@@ -1409,8 +1410,8 @@ class TestEreignisHoldAnlageSperrtDiePersonenzeile:
             f"kanonische Ordnung verdreht (core_client vor core_event): {sequence}"
         )
 
-    def test_anonymous_event_locks_event_then_proposals(self, facility, staff_user, lead_user):
-        """No client anchor; record holds also lock proposals before audit (Refs #2590)."""
+    def test_anonymous_event_hold_lock_order(self, facility, settings_obj, staff_user, lead_user):
+        """Hold creation pins the setting before it locks the target and its proposals."""
         ereignis = make_event(
             facility=facility,
             client=None,
@@ -1433,4 +1434,4 @@ class TestEreignisHoldAnlageSperrtDiePersonenzeile:
                 reason="Anordnung",
             )
         sequence = _lock_sequence(captured)
-        assert sequence == ["core_event", "core_retentionproposal"], sequence
+        assert sequence == ["core_settings", "core_event", "core_retentionproposal"], sequence

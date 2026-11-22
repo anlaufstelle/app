@@ -296,7 +296,7 @@ class TestOwnerGenericOverview:
         for filename, row in rows.items():
             short = str(row["attachment"].pk)[:8]
             name = f"{short} · {row['owner_label']} zur Datei {filename}"
-            assert [href for href, label in links if label == name] == [row["owner_url"], row["owner_url"]]
+            assert [href for href, label in links if label == name] == [row["owner_url"]]
             # Der dedizierte Download-Link bleibt bestehen.
             assert row["download_url"] in content
 
@@ -306,6 +306,12 @@ class TestOwnerGenericOverview:
         html = render_to_string(
             "core/attachments/partials/attachment_table.html",
             {
+                "list_columns": {
+                    "columns": [
+                        {"base": "id", "label": "ID", "linked": True},
+                        {"base": "filename", "label": "Dateiname"},
+                    ]
+                },
                 "attachments": [
                     {
                         "attachment": SimpleNamespace(
@@ -322,7 +328,7 @@ class TestOwnerGenericOverview:
                         "client_pseudonym": "P",
                         "download_url": "/attachments/x/download/",
                     }
-                ]
+                ],
             },
         )
         names = {label for _href, label in _owner_id_links(html)}
@@ -335,9 +341,17 @@ class TestOwnerGenericOverview:
         html = render_to_string(
             "core/attachments/partials/attachment_table.html",
             {
+                "list_columns": {
+                    "columns": [
+                        {"base": "id", "label": "ID", "linked": True},
+                        {"base": "filename", "label": "Dateiname"},
+                    ]
+                },
                 "attachments": [
                     {
-                        "attachment": SimpleNamespace(mime_type="application/pdf", created_at=timezone.now()),
+                        "attachment": SimpleNamespace(
+                            pk="751efe21", mime_type="application/pdf", created_at=timezone.now()
+                        ),
                         "owner_type": "case",
                         "owner_label": "Fall",
                         "owner_url": "",
@@ -347,9 +361,10 @@ class TestOwnerGenericOverview:
                         "client_pseudonym": "—",
                         "download_url": "/attachments/x/download/",
                     }
-                ]
+                ],
             },
         )
+        assert 'data-record-id="751efe21"' in html
         assert "ohne_ziel.pdf" in html
         assert 'data-testid="attachment-owner-id-link"' not in html
 

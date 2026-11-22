@@ -199,11 +199,12 @@ class TestHubTabRoleFilter:
         assert 'data-testid="subnav-tab-audit"' not in content
         assert 'data-testid="subnav-tab-dsgvo"' not in content
 
-    def test_facility_admin_datenschutz_subnav_has_seven_tabs(self, client, admin_user):
+    def test_facility_admin_datenschutz_subnav_includes_legal_holds(self, client, admin_user):
         client.force_login(admin_user)
         content = client.get(reverse("core:datenschutz_uebersicht")).content.decode()
 
-        assert len(_pills(content)) == 7
+        assert len(_pills(content)) == 8
+        assert 'data-testid="subnav-tab-facility-legal-holds"' in content
 
     def test_verwaltung_subnav_includes_quick_templates_for_admin(self, client, admin_user):
         client.force_login(admin_user)
@@ -219,7 +220,8 @@ class TestHubTabRoleFilter:
         client.force_login(lead_user)
         content = client.get(reverse("core:datenschutz_uebersicht")).content.decode()
 
-        for admin_only in (reverse("core:audit_log"), reverse("core:dsgvo_package")):
+        for route in ("audit_log", "dsgvo_package", "facility_legal_hold_list"):
+            admin_only = reverse(f"core:{route}")
             assert f'href="{admin_only}"' not in content, f"ADMIN_ONLY-Link {admin_only} auf einer LEAD_PLUS-Seite"
 
 

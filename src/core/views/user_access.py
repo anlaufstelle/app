@@ -16,7 +16,7 @@ from django_ratelimit import UNSAFE
 from core.constants import RATELIMIT_MUTATION
 from core.forms.user_access import UserAccessCreateForm, UserAccessUpdateForm
 from core.middleware.demo_guard import refuse_demo_change
-from core.models.user import SessionRevocationError
+from core.models.user import SessionRevocationError, User
 from core.services.form_state import FormStateConflictError
 from core.services.security import RequireSudoModeMixin, is_locked
 from core.services.user_access import (
@@ -32,6 +32,7 @@ from core.services.user_access import (
 from core.signals.audit import get_client_ip
 from core.utils.ratelimit import ratelimit
 from core.views.mixins import FacilityAdminRequiredMixin
+from core.views.standard_table import StandardTableMixin
 
 
 class _NoStoreMixin:
@@ -42,12 +43,26 @@ class _NoStoreMixin:
 
 
 @method_decorator(require_http_methods(["GET", "HEAD", "OPTIONS"]), name="dispatch")
-class UserAccessListView(FacilityAdminRequiredMixin, _NoStoreMixin, TemplateView):
+class UserAccessListView(FacilityAdminRequiredMixin, _NoStoreMixin, StandardTableMixin, TemplateView):
     template_name = "core/user_access/list.html"
+
+    table_kind = "user_access"
+    table_search_paths = ("user.display_name", "user.username", "user.email")
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
-        context["access_rows"] = list_user_access(self.request.current_facility)
+        rows = list_user_access(self.request.current_facility)
+        filters = {}
+        role = self.request.GET.get("role", "")
+        if role in User.Role.values and role != User.Role.SUPER_ADMIN:
+            filters["role"] = role
+            rows = [row for row in rows if row.user.role == role]
+        active = self.request.GET.get("is_active", "")
+        if active in ("true", "false"):
+            filters["is_active"] = active
+            rows = [row for row in rows if row.user.is_active == (active == "true")]
+        page = self.table_row_page(rows)
+        context.update(self.table_context(page, filters), access_rows=page)
         return context
 
 

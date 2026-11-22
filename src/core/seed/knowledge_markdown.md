@@ -9,7 +9,7 @@ Diese Seite zeigt, wie Markdown in der Wissensbasis aussieht. Die Codeblöcke en
 - Ereignisse
 - [Aufgaben][aufgaben]
 - {related_title}
-- [Zum Abschnitt „Tabellen“](#abschnitt-tabellen)
+- Zum Abschnitt „Tabellen“
 
 ```markdown
 [Wissensbasis]({knowledge_index})
@@ -19,7 +19,7 @@ Diese Seite zeigt, wie Markdown in der Wissensbasis aussieht. Die Codeblöcke en
 [Ereignisse]({event_list})
 [Aufgaben][aufgaben]
 [{related_title}]({related_url})
-[Zum Abschnitt „Tabellen“](#abschnitt-tabellen)
+[Zum Abschnitt „Tabellen“]({tables_anchor})
 
 [aufgaben]: {workitem_inbox}
 ```
@@ -174,7 +174,7 @@ Das Inhaltsverzeichnis entsteht aus den Überschriften. Verwende für Hauptabsch
 
 Eine Zeile mit `=` unter der Überschrift entspricht `#`. Eine mit `-` entspricht `##`.
 
-Ein Link kann zur Überschrift auf derselben Seite führen. Das Ziel für „Tabellen“ lautet `#abschnitt-tabellen`. Dieselbe Sprungmarke lässt sich auch an die URL dieses Artikels anhängen.
+Ein Link kann zur Überschrift auf derselben Seite führen. Das Ziel für „Tabellen“ lautet `{tables_anchor}`. Dieselbe Sprungmarke lässt sich auch an die URL dieses Artikels anhängen.
 
 ## Syntax ohne Sonderdarstellung
 

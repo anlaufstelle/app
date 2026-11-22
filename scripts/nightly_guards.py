@@ -54,6 +54,7 @@ STAMP_RE = re.compile(
 #: Files whose content decides what ``manage.py seed`` generates; a change forces a reseed.
 SEED_CODE_GLOBS = (
     "src/core/seed/*.py",
+    "src/core/seed/knowledge_markdown.md",
     "src/core/management/commands/seed.py",
     # What the seed imports and the data it loads: package catalogues (YAML + loader), the facility
     # bootstrap, the demo scenario module, file encryption, contact-stage ordering and constants.
@@ -61,6 +62,8 @@ SEED_CODE_GLOBS = (
     "src/core/packages/**/*.py",
     "src/core/services/facility_bootstrap.py",
     "src/core/services/dynamic_protection.py",
+    "src/core/services/knowledge.py",
+    "src/core/services/knowledge_schema.py",
     "src/core/services/file_vault/**/*.py",
     "src/core/services/events/fields.py",
     # The tally events decide their types and values through this eligibility check.

@@ -1,6 +1,6 @@
 """Cross-Facility-Legal-Hold-Uebersicht fuer super_admin (Refs #877)."""
 
-from urllib.parse import urlencode
+from uuid import UUID
 
 from django.contrib import messages
 from django.core.exceptions import ValidationError
@@ -21,12 +21,12 @@ from core.models.retention import LegalHold
 from core.retention.legal_holds import dismiss_legal_hold
 from core.services.security import RequireSudoModeMixin
 from core.utils.ratelimit import ratelimit
-from core.views.mixins import PaginatedListMixin
+from core.views.standard_table import StandardTableMixin
 from core.views.system.mixins import SystemAuditMixin
 
 
 @method_decorator(require_http_methods(["GET", "HEAD", "OPTIONS"]), name="dispatch")
-class SystemLegalHoldListView(SystemAuditMixin, PaginatedListMixin, TemplateView):
+class SystemLegalHoldListView(SystemAuditMixin, StandardTableMixin, TemplateView):
     """List holds across facilities, newest first, with pagination.
 
     The active filter excludes dismissed and expired holds. The dismissed
@@ -40,6 +40,10 @@ class SystemLegalHoldListView(SystemAuditMixin, PaginatedListMixin, TemplateView
     # eigene ``get``-Methode reicht, da ``request`` ueber ``self.request``
     # erreichbar ist und der ``PaginatedListMixin`` per ``self.paginate``
     # damit umgeht.
+
+    table_kind = "system_holds"
+    search_fields = ["target_type", "facility__name", "created_by__username"]
+
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
         request = self.request
@@ -51,7 +55,10 @@ class SystemLegalHoldListView(SystemAuditMixin, PaginatedListMixin, TemplateView
         # Filter: facility
         facility_id = request.GET.get("facility", "")
         if facility_id:
-            queryset = queryset.filter(facility_id=facility_id)
+            try:
+                queryset = queryset.filter(facility_id=UUID(facility_id))
+            except ValueError:
+                queryset = queryset.none()
 
         # Filter: status (active/dismissed)
         status = request.GET.get("status", "")
@@ -60,11 +67,9 @@ class SystemLegalHoldListView(SystemAuditMixin, PaginatedListMixin, TemplateView
         elif status == "dismissed":
             queryset = queryset.filter(dismissed_at__isnull=False)
 
-        page = self.paginate(queryset, request)
+        page = self.paginate(self.table_queryset(queryset), request)
 
         all_facilities = Facility.objects.order_by("name")
-
-        pagination_params = urlencode({k: v for k, v in [("facility", facility_id), ("status", status)] if v})
 
         context.update(
             {
@@ -72,7 +77,7 @@ class SystemLegalHoldListView(SystemAuditMixin, PaginatedListMixin, TemplateView
                 "all_facilities": all_facilities,
                 "filter_facility": facility_id,
                 "filter_status": status,
-                "pagination_params": pagination_params,
+                **self.table_context(page, {"facility": facility_id, "status": status}),
             }
         )
         return context

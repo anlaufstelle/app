@@ -105,10 +105,15 @@ def test_existing_ban_tally_is_locked_and_preserved(facility):
     assert saved.tally_enabled
 
 
-def test_knowledge_type_provisioning_remains_separate(facility):
+def test_knowledge_types_remain_active_and_normal(facility):
     form = DocumentTypeForm(type_data(entity_type="knowledge"), facility=facility)
-    assert not form.is_valid()
-    assert "entity_type" in form.errors
+    assert form.is_valid(), form.errors
+
+    protected = DocumentTypeForm(
+        type_data(entity_type="knowledge", sensitivity="high", is_active=""), facility=facility
+    )
+    assert not protected.is_valid()
+    assert {"sensitivity", "is_active"} <= protected.errors.keys()
 
 
 def test_inheriting_field_names_and_tally_role_preview(facility):

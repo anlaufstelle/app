@@ -1,5 +1,8 @@
 {% load i18n list_bulk_tags %}
-{% if result_count_oob %}{% include "core/events/partials/result_count.html" %}{% endif %}
+{% if result_count_oob %}
+{% include "core/events/partials/result_count.html" %}
+{% include "core/events/partials/status.html" %}
+{% endif %}
 {% if filter_form_oob %}{% include "core/events/partials/filter_form.html" %}{% endif %}
 {% list_bulk_config 'events' as bulk %}
 <div data-list-bulk-region x-data="listBulkSelect">

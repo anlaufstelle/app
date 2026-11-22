@@ -18,6 +18,8 @@ from django.db import connection
 from core.models import Facility, FieldTemplate, User
 from core.seed.attachments import OWNER_FILE_TEMPLATE_SLUG, attach_files_to_client_and_case
 
+ARTICLE_HOLD_REASON = "AuthZ audit article hold"
+
 
 def ensure_owner_attachments() -> int:
     """Create the missing person/case sample attachments; return how many."""
@@ -63,11 +65,13 @@ def ensure_saved_filters() -> int:
 
 
 def ensure_knowledge_articles() -> None:
-    """Provide published and trashed articles per facility for the live route probes."""
+    """Provide distinct published, held, and trashed articles for the live route probes."""
     from django.utils import timezone
 
-    from core.models import KnowledgeArticle
+    from core.models import KnowledgeArticle, LegalHold, Settings
+    from core.retention.legal_holds import create_hold_for_target
     from core.services.knowledge import published_articles, save_article
+    from core.services.knowledge_holds import ARTICLE_HOLD
 
     for facility in Facility.objects.order_by("name"):
         owner = User.objects.filter(facility=facility, role=User.Role.LEAD).order_by("pk").first()
@@ -80,6 +84,20 @@ def ensure_knowledge_articles() -> None:
         }
         if not published_articles(facility).exists():
             save_article(facility, owner, values, publish=True)
+        holds = LegalHold.objects.for_facility(facility).filter(target_type=ARTICLE_HOLD, dismissed_at__isnull=True)
+        if not holds.exists():
+            administrator = User.objects.filter(facility=facility, role=User.Role.FACILITY_ADMIN).order_by("pk").first()
+            if administrator is not None:
+                Settings.objects.update_or_create(facility=facility, defaults={"legal_hold_article_enabled": True})
+                held = save_article(facility, owner, {**values, "artikel-titel": ARTICLE_HOLD_REASON}, publish=True)
+                create_hold_for_target(
+                    facility,
+                    target_type=ARTICLE_HOLD,
+                    target_id=held.pk,
+                    user=administrator,
+                    reason=ARTICLE_HOLD_REASON,
+                    review_on=timezone.localdate(),
+                )
         if not KnowledgeArticle.objects.for_facility(facility).filter(deleted_at__isnull=False).exists():
             article = save_article(facility, owner, values)
             article.deleted_at = timezone.now()

@@ -471,7 +471,8 @@ class TestClientTargetQueries:
             DeletionRequest.TargetType.EVENT: sample_event.pk,
             DeletionRequest.TargetType.CASE: sample_case.pk,
         }
-        assert set(targets) == set(DeletionRequest.TargetType), (
+        article_target = DeletionRequest.TargetType.ARTICLE
+        assert set(targets) | {article_target} == set(DeletionRequest.TargetType), (
             "Neuer DeletionRequest-Zieltyp: hier ein Ziel der Person eintragen und "
             "pruefen, dass ihn sowohl _gather_deletion_requests (Art. 15) als auch "
             "die Redaktions-Kaskade in core/services/client/main.py (Art. 17) fassen."
@@ -504,6 +505,7 @@ class TestClientTargetQueries:
         for target_type, target_id in (
             (DeletionRequest.TargetType.CLIENT, other_client.pk),
             (DeletionRequest.TargetType.CASE, other_case.pk),
+            (article_target, sample_client.pk),
             # Kreuzprobe: eigene Personen-ID unter dem Fall-Zieltyp.
             (DeletionRequest.TargetType.CASE, sample_client.pk),
         ):

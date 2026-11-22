@@ -3,6 +3,8 @@
 
 {% block title %}{% trans "Papierkorb — Personen" %} – Anlaufstelle{% endblock %}
 
+{% block header_search %}{% include "components/_standard_table_search.html" %}{% endblock %}
+
 {% block content %}
 <div class="max-w-3xl">
     <h1 class="text-[22px] font-bold text-ink mb-2">{% trans "Papierkorb — Personen" %}</h1>
@@ -12,26 +14,26 @@
         {% trans "Hier erscheinen Personen erst nach bestätigter Löschung (Vier-Augen-Prinzip) — ein laufender Löschantrag allein genügt nicht. Nach Ablauf der Papierkorb-Frist werden die Datensätze automatisch anonymisiert; bis dahin lassen sie sich wiederherstellen." %}
     </p>
 
-    <div class="mb-4">{% include "components/_creator_columns_link.html" %}</div>
 
+        <div id="standard-table" class="list-frame" data-list-frame data-list-table hx-select="#standard-table" hx-history="false">
+    {% include "components/_standard_table_controls.html" %}
     {% if clients %}
-        <div class="list-frame">
         <div class="overflow-x-auto rounded-b-[9px]">
         <table class="list-table">
             <thead>
-                <tr>
-                    <th scope="col">{% trans "Pseudonym" %}</th>
-                    <th scope="col">ID</th>
-                    {% if show_creator %}<th scope="col">{% trans "Erstellt von" %}</th>{% endif %}
-                    <th scope="col">{% trans "Gelöscht am" %}</th>
-                    <th scope="col">{% trans "Gelöscht von" %}</th>
-                    <th scope="col" class="text-right">{% trans "Aktion" %}</th>
-                </tr>
-            </thead>
+            <tr>
+                {% include "components/_standard_table_headers.html" %}
+                <th scope="col">{% trans "Aktionen" %}</th>
+            </tr>
+        </thead>
             <tbody>
                 {% for client in clients %}
                 <tr>
-                    <td data-label="{% trans 'Pseudonym' %}" class="font-medium text-ink">
+                    {% for column in list_columns.columns %}
+                {% if column.base == "id" %}
+                <td data-label="ID">{% include "components/_list_id.html" with pk=client.pk only %}</td>
+                {% elif column.base == "pseudonym" %}
+                <td data-label="{% trans 'Pseudonym' %}" class="font-medium text-ink">
                         {{ client.pseudonym }}
                         {% include "core/clients/partials/_history_status.html" with history_deferred=client.history_deferred %}
                         {% comment %}Refs #1876: ein Merge-Tombstone ist keine
@@ -48,10 +50,14 @@
                         </span>
                         {% endif %}
                     </td>
-                    <td data-label="ID">{% include "components/_list_id.html" with pk=client.pk only %}</td>
-                    {% if show_creator %}<td data-label="{% trans 'Erstellt von' %}">{% include "components/_record_creator.html" with record=client only %}</td>{% endif %}
-                    <td data-label="{% trans 'Gelöscht am' %}">{{ client.deleted_at|date:"DATETIME_FORMAT" }}</td>
-                    <td data-label="{% trans 'Gelöscht von' %}">{% record_user client.deleted_by client.facility_id %}</td>
+                {% elif column.base == "created_by" %}
+                <td data-label="{% trans 'Erstellt von' %}">{% include "components/_record_creator.html" with record=client only %}</td>
+                {% elif column.base == "deleted_at" %}
+                <td data-label="{% trans 'Gelöscht am' %}">{{ client.deleted_at|date:"DATETIME_FORMAT" }}</td>
+                {% elif column.base == "deleted_by" %}
+                <td data-label="{% trans 'Gelöscht von' %}">{% record_user client.deleted_by client.facility_id %}</td>
+                {% endif %}
+                {% endfor %}
                     <td class="sm:text-right sm:whitespace-nowrap">
                         {% if client.merged_into_id %}
                         {% comment %}Kein „Wiederherstellen" fuer Tombstones —
@@ -94,9 +100,11 @@
             </tbody>
         </table>
         </div>
-        </div>
+
     {% else %}
         <p class="text-sm text-ink-muted italic">{% trans "Papierkorb ist leer." %}</p>
     {% endif %}
+{% include "components/_pagination.html" with page=standard_table_page extra_params=pagination_params %}
+</div>
 </div>
 {% endblock %}

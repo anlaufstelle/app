@@ -49,8 +49,12 @@ def test_load_retains_filter_columns_sort_and_selection(client, facility, admin_
     assert not response.context["saved_filter_ui"]["dirty"]
     assert [row.pk for row in response.context["field_templates"]] == [rows[1].pk]
     columns = response.context["list_columns"]
-    assert columns["entry_column"]["key"] == "own:base:name"
-    assert [column["key"] for column in columns["columns"]] == ["own:base:field_type"]
+    assert [column["key"] for column in columns["columns"]] == [
+        "own:base:id",
+        "own:base:name",
+        "own:base:field_type",
+    ]
+    assert [cell["is_id"] for cell in columns["rows"][0]["cells"] if cell["linked"]] == [True]
     query = parse_qs(response.context["pagination_params"])
     assert query == {
         "field_type": ["number"],
@@ -65,7 +69,7 @@ def test_load_retains_filter_columns_sort_and_selection(client, facility, admin_
     assert '<option value="-own:base:name" selected>' in response.content.decode()
     page_two = client.get(loaded.url + "&page=2", HTTP_HX_REQUEST="true")
     assert [row.pk for row in page_two.context["field_templates"]] == [rows[0].pk]
-    assert Elements(page_two.content).find("div", id="saved-list-filters", **{"hx-swap-oob": "outerHTML"})
+    assert Elements(page_two.content).find("form", id="fieldtemplate-filters", **{"hx-swap-oob": "outerHTML"})
 
 
 @pytest.mark.parametrize("selection", ["saved", "adjust_saved"])
@@ -129,3 +133,21 @@ def test_filter_requests_push_url_and_share_request_scope(client, admin_user):
         assert control["hx-include"] == "#fieldtemplate-filters"
         assert "hx-push-url" not in control
         assert "hx-sync" not in control
+
+
+def test_filter_chips_keep_sort_and_other_conditions(client, admin_user):
+    client.force_login(admin_user)
+    response = client.get(
+        reverse("core:config_fieldtemplate_list"),
+        {"field_type": "number", "is_active": "false", "q": "Messung", "sort": "-own:base:name"},
+        HTTP_HX_REQUEST="true",
+    )
+    html = Elements(response.content)
+    link = html.find("a", **{"data-filter-key": "field_type"})[0]
+    assert parse_qs(urlsplit(link["href"]).query) == {
+        "is_active": ["false"],
+        "q": ["Messung"],
+        "sort": ["-own:base:name"],
+    }
+    assert html.find("form", id="fieldtemplate-filters", **{"hx-swap-oob": "outerHTML"})
+    assert html.find("p", id="fieldtemplate-list-status", **{"hx-swap-oob": "innerHTML"})

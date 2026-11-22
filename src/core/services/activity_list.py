@@ -8,16 +8,27 @@ from core.services.events.feed import activities_for_feed_read, event_targets_fo
 from core.services.events.list_filters import _date_value, filter_occurrence_window
 
 
+def activity_object_types(user):
+    return {
+        key: label
+        for key, label in TARGET_TYPE_LABELS.items()
+        if user.is_staff_or_above or key not in ("case", "milestone")
+    }
+
+
+def active_time_filters(facility):
+    return TimeFilter.objects.for_facility(facility).filter(is_active=True)
+
+
 def activity_list(facility, user, params):
     queryset = activities_for_feed_read(facility, user)
-    object_types = dict(TARGET_TYPE_LABELS)
+    object_types = activity_object_types(user)
     if not user.is_staff_or_above:
         queryset = queryset.exclude(target_type__model__in=("case", "milestone")).exclude(
             Q(context__has_key="action") & Q(context__action=Activity.Action.MILESTONE_DELETED)
         )
-        del object_types["case"], object_types["milestone"]
 
-    shifts = list(TimeFilter.objects.for_facility(facility).filter(is_active=True))
+    shifts = list(active_time_filters(facility))
     filters = {}
     start = _date_value(params.get("date_from"))
     end = _date_value(params.get("date_to"))
@@ -59,6 +70,7 @@ def activity_list(facility, user, params):
         "verbs": Activity.Verb.choices,
         "object_types": object_types,
         "shifts": shifts,
+        "selected_shift": shift,
         "invalid_dates": invalid_dates,
         "filter_entity": "activity",
     }

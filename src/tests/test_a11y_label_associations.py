@@ -4,11 +4,13 @@ import copy
 import uuid
 from collections import Counter
 from html.parser import HTMLParser
+from types import SimpleNamespace
 
 import pytest
 from django.template.loader import render_to_string
 from django.urls import reverse
 
+from tests.test_event_list_templates import Elements
 from tests.test_retention_two_person_approval import proposal as proposal  # noqa: F401
 
 pytestmark = pytest.mark.django_db
@@ -72,11 +74,15 @@ def test_offline_contact_selects_are_named_by_their_visible_labels(client, staff
     assert not [i for i, n in Counter(dom.ids).items() if n > 1]
 
 
-def test_hold_reason_label_targets_the_textarea_of_each_proposal(proposal):  # noqa: F811
+def test_hold_reason_label_targets_the_textarea_of_each_proposal(proposal, settings_obj):  # noqa: F811
     other = copy.copy(proposal)
     other.pk = uuid.uuid4()
+    request = SimpleNamespace(current_facility=settings_obj.facility)
     html = "".join(
-        render_to_string("core/retention/partials/proposal_card.html", {"proposal": p, "retention_approver_count": 2})
+        render_to_string(
+            "core/retention/partials/proposal_card.html",
+            {"proposal": p, "retention_approver_count": 2, "request": request},
+        )
         for p in (proposal, other)
     )
     dom = _dom(html)
@@ -92,7 +98,6 @@ def test_hold_reason_label_targets_the_textarea_of_each_proposal(proposal):  # n
 @pytest.mark.parametrize(
     ("url_name", "input_id", "label"),
     [
-        ("core:config_doctype_list", "doctype-search", "Dokumentationstypen durchsuchen"),
         ("core:config_fieldtemplate_list", "fieldtemplate-search", "Feldvorlagen durchsuchen"),
     ],
 )
@@ -102,6 +107,17 @@ def test_config_searches_have_an_explicit_label(client, admin_user, url_name, in
     tag, attrs = dom.tags[input_id]
     assert tag == "input" and attrs["name"] == "q"
     assert _label_for(dom, input_id) == label
+
+
+def test_document_type_header_search_identifies_its_list(client, admin_user):
+    client.force_login(admin_user)
+    url = reverse("core:config_doctype_list")
+    page = Elements(client.get(url).content)
+
+    assert any("data-local-search" in form for form in page.find("form", action=url, role="search"))
+    assert page.find(
+        "input", name="q", **{"data-testid": "global-search-input", "aria-label": "Dokumentationstypen durchsuchen"}
+    )
 
 
 @pytest.mark.parametrize(

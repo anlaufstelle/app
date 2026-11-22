@@ -28,6 +28,7 @@ from core.services.case import (
     bulk_update_workitem_status,
 )
 from core.services.case.workitems import WorkItemBatchForbiddenError, workitems_for_read
+from core.services.saved_list_filters import preserve_saved_selection
 from core.utils.ratelimit import ratelimit
 from core.views.mixins import AssistantOrAboveRequiredMixin
 from core.views.utils import parse_uuid_list
@@ -127,6 +128,8 @@ class _BulkActionMixin(AssistantOrAboveRequiredMixin):
             value = request.POST.get(post_key, "").strip()
             if value or post_key in self.FILTER_KEYS_KEEP_EMPTY:
                 params[get_key] = value
+        if request.GET.get("saved") or request.GET.get("adjust_saved"):
+            params = preserve_saved_selection(request, params)
         url = reverse("core:workitem_inbox")
         # Je blockierende PK ein eigenes ``forbidden=<pk>``-Paar (Liste von
         # Tupeln statt dict, damit der Schluessel mehrfach vorkommen darf); die

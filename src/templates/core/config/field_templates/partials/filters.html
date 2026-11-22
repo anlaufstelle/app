@@ -1,0 +1,39 @@
+{% load i18n %}
+{# Toolbar: the header field searches this list (#2946); without JavaScript the search field and "Filtern" below take over. #}
+<form id="fieldtemplate-filters" method="get" novalidate action="{% url 'core:config_fieldtemplate_list' %}"
+      hx-get="{% url 'core:config_fieldtemplate_list' %}" hx-target="#fieldtemplate-table" hx-push-url="true" hx-sync="this:replace" hx-indicator="#fieldtemplate-table-spinner"
+      class="list-toolbar no-print" data-list-toolbar{% if filter_form_oob %} hx-swap-oob="outerHTML"{% endif %}>
+    {% include "components/_saved_list_filter_selection.html" %}
+    <input id="fieldtemplate-list-query" type="hidden" name="q" value="{{ q }}" data-list-search-query
+           hx-get="{% url 'core:config_fieldtemplate_list' %}" hx-trigger="list-search" hx-target="#fieldtemplate-table" hx-include="#fieldtemplate-filters" hx-indicator="#fieldtemplate-table-spinner">
+    <select id="fieldtemplate-field-type" name="field_type" aria-label="{% trans 'Feldtyp filtern' %}" class="min-h-[44px] md:min-h-9 bg-surface border border-subtle rounded-[10px] px-3 text-[13px] text-ink-soft cursor-pointer"
+            hx-get="{% url 'core:config_fieldtemplate_list' %}"
+            hx-trigger="change"
+            hx-target="#fieldtemplate-table"
+            hx-include="#fieldtemplate-filters"
+            hx-indicator="#fieldtemplate-table-spinner">
+        <option value="">{% trans "Alle Feldtypen" %}</option>
+        {% for value, label in field_types %}
+        <option value="{{ value }}" {% if value == selected_field_type %}selected{% endif %}>{{ label }}</option>
+        {% endfor %}
+    </select>
+    <select id="fieldtemplate-active" name="is_active" aria-label="{% trans 'Status filtern' %}" class="min-h-[44px] md:min-h-9 bg-surface border border-subtle rounded-[10px] px-3 text-[13px] text-ink-soft cursor-pointer"
+            hx-get="{% url 'core:config_fieldtemplate_list' %}"
+            hx-trigger="change"
+            hx-target="#fieldtemplate-table"
+            hx-include="#fieldtemplate-filters"
+            hx-indicator="#fieldtemplate-table-spinner">
+        <option value="">{% trans "Alle Status" %}</option>
+        <option value="true" {% if selected_active == "true" %}selected{% endif %}>{% trans "Nur aktive" %}</option>
+        <option value="false" {% if selected_active == "false" %}selected{% endif %}>{% trans "Nur inaktive" %}</option>
+    </select>
+    {% include "components/_list_sort_select.html" %}
+    {# This field comes after the hidden one, so its value wins. #}
+    <noscript>
+        <label for="fieldtemplate-search" class="sr-only">{% trans "Feldvorlagen durchsuchen" %}</label>
+        <input type="search" id="fieldtemplate-search" name="q" value="{{ q }}" data-filter-persist-exclude placeholder="{% trans 'Name suchen...' %}" class="min-h-[44px] bg-surface border border-subtle rounded-[10px] px-3 text-[13px] text-ink">
+        <button type="submit" class="btn-secondary min-h-[44px] px-3">{% trans "Filtern" %}</button>
+    </noscript>
+    <span class="flex-1" aria-hidden="true"></span>
+    {% include "components/_saved_list_filters.html" %}
+</form>

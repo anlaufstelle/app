@@ -31,6 +31,7 @@
   "test_client_export.py": 22.767,
   "test_client_merge.py": 75.895,
   "test_clients_search.py": 16.381,
+  "test_column_links_browser_acceptance.py": 5.376,
   "test_compact_mobile_header.py": 27.034,
   "test_condition_parity.py": 4.372,
   "test_config_template_guards.py": 29.256,
@@ -202,7 +203,7 @@
     "fallback": {
       "seconds_per_test": 2.9885,
       "test_counts": {
-        "test_activity_list.py": 3,
+        "test_activity_list.py": 6,
         "test_passkey_removal_takeover.py": 4,
         "test_quick_exit_geometry.py": 171
       }
@@ -277,6 +278,15 @@
         "test_knowledge_editorial_views.py",
         "test_knowledge_markdown_tables.py",
         "test_quick_template_forms.py"
+      ]
+    },
+    "column_links_measurement": {
+      "source": "crm-column-local-duration.xml",
+      "measured_at": "2026-11-22T02:09:13.666218+00:00",
+      "tree": "b53957a580fc168f5865bb34d91d6796fef981d3",
+      "scale": 1.0,
+      "files": [
+        "test_column_links_browser_acceptance.py"
       ]
     }
   }

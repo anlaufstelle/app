@@ -74,6 +74,7 @@ def _retention_values(settings_obj) -> dict[str, int]:
         "retention_qualified_days": getattr(settings_obj, "retention_qualified_days", 3650),
         "retention_activities_days": getattr(settings_obj, "retention_activities_days", 365),
         "client_trash_days": getattr(settings_obj, "client_trash_days", 30),
+        "knowledge_trash_days": getattr(settings_obj, "knowledge_trash_days", 30),
         "auditlog_retention_months": getattr(settings_obj, "auditlog_retention_months", 24),
         "auditlog_system_retention_months": django_settings.AUDITLOG_SYSTEM_RETENTION_MONTHS,
         "deletion_request_retention_days": getattr(settings_obj, "deletion_request_retention_days", 1095),
@@ -223,6 +224,7 @@ def render_document(slug, facility):
         # dsfa.md § 2.3 Zeilen 4-7, jetzt echte Ist-Wert-Platzhalter.
         "{{ retention_activities_days }}": str(retention["retention_activities_days"]),
         "{{ client_trash_days }}": str(retention["client_trash_days"]),
+        "{{ knowledge_trash_days }}": str(retention["knowledge_trash_days"]),
         "{{ auditlog_retention_months }}": str(retention["auditlog_retention_months"]),
         "{{ auditlog_system_retention_months }}": str(retention["auditlog_system_retention_months"]),
         "{{ deletion_request_retention_days }}": str(retention["deletion_request_retention_days"]),

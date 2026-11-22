@@ -38,6 +38,10 @@ STAFF_PLUS = frozenset({"facility_admin", "lead", "staff"})
 LEAD_PLUS = frozenset({"facility_admin", "lead"})
 ADMIN_ONLY = frozenset({"facility_admin"})
 SUPER_ONLY = frozenset({"super_admin"})
+SYSTEM_LIST_KINDS = frozenset(
+    {"system_audit", "system_holds", "system_lockouts", "system_organization", "system_retention"}
+)
+
 # Account links (invite, reset, unlock) and the forms requesting them are
 # processed only in a session that is not signed in; every signed-in role gets
 # a 403 notice (Refs #2391).

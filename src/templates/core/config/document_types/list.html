@@ -3,6 +3,11 @@
 
 {% block title %}{% trans "Dokumentationstypen" %} – Anlaufstelle{% endblock %}
 
+{% block header_search %}
+{% trans "Dokumentationstypen durchsuchen" as search_label %}
+{% include "components/_standard_table_search.html" with standard_table_search_label=search_label %}
+{% endblock %}
+
 {% block content %}
 <div class="flex items-center justify-between mb-6">
     <div>
@@ -17,37 +22,10 @@
 
 {% subnav "verwaltung" %}
 
-{# Suchleiste + Filter #}
-<div class="mb-4 flex flex-col sm:flex-row gap-2.5 no-print">
-    <div class="relative flex-1">
-        <svg aria-hidden="true" class="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-ink-muted pointer-events-none" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
-        <label for="doctype-search" class="sr-only">{% trans "Dokumentationstypen durchsuchen" %}</label>
-        <input type="text"
-               id="doctype-search"
-               name="q"
-               value="{{ q }}"
-               placeholder="{% trans 'Name suchen...' %}"
-               class="w-full bg-surface border border-subtle rounded-[10px] pl-8 pr-3 py-2 text-[13px] text-ink"
-               hx-get="{% url 'core:config_doctype_list' %}"
-               hx-trigger="keyup changed delay:300ms"
-               hx-target="#doctype-table"
-               hx-include="[name='is_active']"
-               hx-indicator="#doctype-table-spinner">
-        {% include "components/_htmx_spinner.html" with spinner_id="doctype-table-spinner" position_class="absolute right-2.5 top-1/2 -translate-y-1/2" %}
-    </div>
-    <select name="is_active" aria-label="{% trans 'Status filtern' %}" class="bg-surface border border-subtle rounded-[10px] px-3 py-2 text-[13px] text-ink-soft cursor-pointer"
-            hx-get="{% url 'core:config_doctype_list' %}"
-            hx-trigger="change"
-            hx-target="#doctype-table"
-            hx-include="#doctype-search"
-            hx-indicator="#doctype-table-spinner">
-        <option value="">{% trans "Alle Status" %}</option>
-        <option value="true" {% if selected_active == "true" %}selected{% endif %}>{% trans "Nur aktive" %}</option>
-        <option value="false" {% if selected_active == "false" %}selected{% endif %}>{% trans "Nur inaktive" %}</option>
-    </select>
-</div>
-
-<div id="doctype-table">
+<div id="standard-table" class="list-frame" data-list-frame data-list-table hx-select="#standard-table" hx-history="false">
+    {% include "components/_standard_table_controls.html" %}
+    <div id="doctype-table">
     {% include "core/config/document_types/partials/table.html" %}
+</div>
 </div>
 {% endblock %}

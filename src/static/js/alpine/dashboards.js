@@ -77,25 +77,11 @@ document.addEventListener("alpine:init", () => {
             // Warnmeldung verloere den Bezug zur konkreten Aufgabe.
             this.syncFromDom();
         },
+        allItemBoxes() {
+            return Array.from(document.querySelectorAll("#inbox-content input[type=checkbox][name=workitem_ids]"));
+        },
         itemBoxes() {
-            // Nur die sichtbaren Item-Checkboxen — NICHT die versteckten
-            // ``workitem_ids``-Inputs, die die Bulk-Forms per ``x-for`` aus
-            // ``selected`` rendern. Sonst zaehlte ``syncFromDom`` die eigenen
-            // Form-Inputs mit und der Zaehler liefe hoch (Refs #1132).
-            //
-            // Refs #1149: "Kuerzlich erledigt" liegt jetzt in einem
-            // einklappbaren <details>. Checkboxen in einem *geschlossenen*
-            // <details> sind im DOM, aber nicht sichtbar — "Alle sichtbaren
-            // auswaehlen" darf sie daher nicht erfassen, sonst waeren Aufgaben
-            // ausgewaehlt, die niemand sieht (nicht nachvollziehbar). Wir
-            // filtern Checkboxen heraus, deren Vorfahr-<details> zugeklappt ist.
-            const all = document.querySelectorAll(
-                "input[type=checkbox][name=workitem_ids]"
-            );
-            return Array.from(all).filter((box) => {
-                // Every ancestor must be open, including the outer recent-done section.
-                return !box.closest("details:not([open])");
-            });
+            return this.allItemBoxes().filter((box) => !box.disabled && !box.closest("details:not([open])"));
         },
         // Auswahl IMMER aus dem DOM ableiten — die Item-Checkboxen sind die
         // einzige Wahrheitsquelle. So bleiben Zaehler/Toolbar/Hidden-Inputs
@@ -111,6 +97,7 @@ document.addEventListener("alpine:init", () => {
             const master = document.getElementById("workitem-select-all");
             if (master) {
                 master.checked = boxes.length > 0 && next.length === boxes.length;
+                master.indeterminate = next.length > 0 && !master.checked;
             }
         },
         toggleAll(checked) {
@@ -120,10 +107,12 @@ document.addEventListener("alpine:init", () => {
             this.syncFromDom();
         },
         clear() {
-            this.itemBoxes().forEach((b) => (b.checked = false));
-            const master = document.getElementById("workitem-select-all");
-            if (master) master.checked = false;
-            this.selected = [];
+            this.allItemBoxes().forEach((box) => { box.checked = false; });
+            this.syncFromDom();
+        },
+        clearAndFocus() {
+            this.clear();
+            document.getElementById("workitem-select-all")?.focus();
         },
         get hasSelection() {
             return this.selected.length > 0;
@@ -167,25 +156,18 @@ document.addEventListener("alpine:init", () => {
             });
         },
         confirmBulkStatus(event) {
-            // Status-Bulk-Submit (Refs #1147): erst die Filter wie gehabt
-            // synchronisieren (Refs #1132), dann — und nur dann — eine
-            // Bestaetigung verlangen, wenn der gewaehlte Zielstatus
-            // *erledigt* ist. Der Effekt entspricht dem Einzel-Erledigen,
-            // betrifft hier aber potentiell mehrere Aufgaben gleichzeitig;
-            // der allgemeine "Anwenden"-Button erklaert die Folge nicht.
-            // Andere Zielstatus (offen/in Bearbeitung/verworfen) bleiben ohne
-            // Rueckfrage, damit nur die abschliessende Aktion abgesichert ist.
             this.syncFilters(event);
-            const form = event && event.target;
-            if (!form || typeof form.querySelector !== "function") return;
-            const select = form.querySelector("select[name=status]");
-            if (!select || select.value !== "done") return;
-            // Bestaetigungstext kommt uebersetzbar aus dem Template
-            // (data-confirm-done) — JS bleibt sprachneutral. Fehlt das
-            // Attribut, lieber abschicken als blockieren.
-            const msg = form.getAttribute("data-confirm-done");
-            if (msg && !window.confirm(msg)) {
-                event.preventDefault();
+            const form = event.target;
+            if (form.elements.status.value !== "done") return;
+
+            event.preventDefault();
+            const dialog = this.$refs.bulkDoneDialog;
+            dialog.returnValue = "";
+            dialog.showModal();
+        },
+        submitConfirmedStatus(event) {
+            if (event.target.returnValue === "confirm" && this.hasSelection) {
+                document.getElementById("workitem-bulk-status-form").submit();
             }
         },
     }));

@@ -188,15 +188,20 @@ def test_client_merge_matrices_have_row_headers() -> None:
 
 
 def test_shared_list_controls_have_specific_names() -> None:
-    attachments = _source("core/attachments/list.html")
+    from core.views.attachments import AttachmentListView
+
+    standard_filter = _source("components/_standard_table_filter.html")
     pagination = _source("components/_pagination.html")
     access = _source("core/user_access/list.html")
-    assert "aria-label=\"{% trans 'Person-ID filtern...' %}\"" in attachments
+    assert 'for="table-filter-{{ control.key }}"' in standard_filter
+    assert 'id="table-filter-{{ control.key }}"' in standard_filter
+    assert "{{ control.label }}" in standard_filter
+    assert str(AttachmentListView.table_extra_filter_labels["client"]) == "Person-ID"
     assert "aria-label=\"{% trans 'Vorherige Seite' %}\"" in pagination
     assert "aria-label=\"{% trans 'Nächste Seite' %}\"" in pagination
     # Refs #2946: the ID link replaced "Verwalten"; it carries the person's name as its label.
     assert (
-        "with pk=row.user.pk url=detail_url label=row.user.display_name|default:row.user.username "
+        "with pk=row.user.pk url=cell_url label=row.user.display_name|default:row.user.username "
         'testid="user-access-detail-link"'
     ) in access
 

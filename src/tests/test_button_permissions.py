@@ -438,12 +438,12 @@ class TestActionTargetGuards:
     def test_assistant_workitem_inbox_has_no_create_button(self, client, assistant_user):
         client.force_login(assistant_user)
         content = client.get(reverse("core:workitem_inbox")).content.decode()
-        assert reverse("core:workitem_create") not in content
+        assert f'href="{reverse("core:workitem_create")}"' not in content
 
     def test_staff_workitem_inbox_keeps_create_button(self, client, staff_user):
         client.force_login(staff_user)
         content = client.get(reverse("core:workitem_inbox")).content.decode()
-        assert reverse("core:workitem_create") in content
+        assert f'href="{reverse("core:workitem_create")}"' in content
 
     def test_assistant_client_detail_hides_case_section(self, client, assistant_user, client_identified, case_open):
         """Der Fall-Bereich ist für die Assistenz komplett gesperrt — die Links

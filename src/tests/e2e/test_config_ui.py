@@ -80,7 +80,8 @@ class TestFacilitySettingsHub:
         expect(warning_links).to_have_count(2)
 
         page.goto(f"{base_url}/verwaltung/einstellungen/", wait_until="domcontentloaded")
-        expect(page.locator("fieldset")).to_have_count(6)
+        expect(page.locator("fieldset")).to_have_count(7)
+        expect(page.get_by_role("group", name="Legal Holds", exact=True)).to_be_visible()
         defaults = page.get_by_role("group", name="Dokumentationstypen", exact=True)
         expect(defaults.get_by_role("combobox")).to_have_count(5)
         expect(page.locator('input[name="facility_full_name"]')).to_be_visible()
@@ -294,6 +295,24 @@ class TestConfigRolePermissions:
 class TestDocumentTypeCrud:
     """Anlegen → Liste → Bearbeiten (system_type disabled) → Löschen."""
 
+    def test_document_type_search_uses_the_shared_table_frame(self, authenticated_page, base_url):
+        page = authenticated_page
+        for width in (1440, 390):
+            page.set_viewport_size({"width": width, "height": 900})
+            page.goto(f"{base_url}{DOCTYPE_LIST}", wait_until="domcontentloaded")
+            table = page.locator("#standard-table")
+            name = table.get_by_test_id("doctype-name").first.inner_text()
+            search = page.get_by_test_id("global-search-input")
+            search.fill(name)
+            expect(table.locator('[data-filter-chip="q"]')).to_contain_text(name)
+            expect(table.get_by_test_id("doctype-name").first).to_have_text(name)
+            table.locator("[data-chip-remove]").click()
+            expect(table.locator('[data-filter-chip="q"]')).to_have_count(0)
+            expect(search).to_be_focused()
+            table.get_by_test_id("list-views-menu").click()
+            table.get_by_test_id("configure-list-columns").click()
+            expect(page.get_by_role("heading", name="Ansicht anpassen")).to_be_visible()
+
     def test_doctype_crud_roundtrip(self, authenticated_page, base_url):
         page = authenticated_page
         name = _cfg_name("DT")
@@ -337,6 +356,8 @@ class TestDocumentTypeCrud:
         report = page.locator("#id_report_key")
 
         entity.focus()
+        page.keyboard.press("Tab")
+        expect(page.locator('[data-field-help="entity_type"] summary')).to_be_focused()
         page.keyboard.press("Tab")
         expect(page.locator("#id_name")).to_be_focused()
         retention.fill("60")
@@ -719,6 +740,7 @@ class TestFieldTemplateCrud:
         page.set_viewport_size({"width": 390, "height": 844})
         page.goto(f"{base_url}{FIELDTEMPLATE_LIST}new/")
         field_type = page.locator("#id_field_type")
+        stopwatch = page.locator("#id_stopwatch_enabled")
         searchable = page.locator("#id_is_searchable")
         filterable = page.locator("#id_is_filterable")
         encrypted = page.locator("#id_is_encrypted")
@@ -735,6 +757,7 @@ class TestFieldTemplateCrud:
         ):
             field_type.select_option(kind)
             expect(page.locator("[data-template-field=min_value]")).to_be_visible(visible=kind == "number")
+            expect(stopwatch).to_be_visible(visible=kind == "number")
             expect(page.get_by_test_id("options-editor")).to_be_visible(visible=kind in ("select", "multi_select"))
             expect(page.locator("[data-template-field=default_value]")).to_be_visible(visible=kind != "file")
             expect(searchable).to_be_enabled(enabled=kind != "file")
@@ -743,11 +766,13 @@ class TestFieldTemplateCrud:
 
         field_type.select_option("number")
         page.locator("#id_min_value").fill("0")
+        stopwatch.check()
         default = page.locator("#field-template-default-control")
         default.fill("0")
         field_type.select_option("file")
         field_type.select_option("number")
         expect(page.locator("#id_min_value")).to_have_value("0")
+        expect(stopwatch).to_be_checked()
         expect(default).to_have_value("0")
 
         sensitivity = page.locator("#id_sensitivity")

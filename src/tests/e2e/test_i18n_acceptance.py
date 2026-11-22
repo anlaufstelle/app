@@ -15,6 +15,7 @@ import pytest
 
 from ._date_helpers import expect_date_value, fill_date
 from ._helpers import django_shell
+from .test_event_list import open_filter_panel
 
 pytestmark = pytest.mark.e2e
 
@@ -108,8 +109,9 @@ class TestDateFieldsInAppLanguage:
         admin_language(app_language)
         page = authenticated_page
         page.goto(f"{base_url}/audit/?date_from=2026-03-05&date_to=2026-03-20", wait_until="domcontentloaded")
-        expect_date_value(page, "#filter-date-from", "2026-03-05")
-        expect_date_value(page, "#filter-date-to", "2026-03-20")
+        open_filter_panel(page, "standard-table")
+        expect_date_value(page, "#table-filter-date_from", "2026-03-05")
+        expect_date_value(page, "#table-filter-date_to", "2026-03-20")
 
 
 class TestEpisodeEditEnglish:

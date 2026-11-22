@@ -114,7 +114,7 @@ def test_editorial_column_links_and_mobile_open_action(lead_page, base_url, edit
     page = lead_page
     _data, suffix, _view_name = editorial_articles
     title = f"Alpha {suffix}"
-    page.goto(f"{base_url}/wissen/redaktion/?{urlencode({'q': title})}")
+    page.goto(f"{base_url}/knowledge/redaktion/?{urlencode({'q': title})}")
     table = page.get_by_role("table", name="Redaktion")
     row = table.get_by_role("row").filter(has_text=title)
     expect(table.get_by_role("columnheader").last).to_have_text("Aktionen")

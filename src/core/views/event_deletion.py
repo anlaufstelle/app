@@ -43,7 +43,8 @@ from core.services.events import approve_deletion, reject_deletion
 from core.services.knowledge_deletion import review_article_deletion
 from core.services.scoping import get_scoped_object
 from core.utils.ratelimit import ratelimit
-from core.views.mixins import DeletionConfirmerRequiredMixin, DeletionRequestListAccessMixin, PaginatedListMixin
+from core.views.mixins import DeletionConfirmerRequiredMixin, DeletionRequestListAccessMixin
+from core.views.standard_table import StandardTableMixin
 from core.views.utils import safe_redirect_path
 
 logger = logging.getLogger(__name__)
@@ -57,8 +58,20 @@ REVIEW_WITHDRAWN_MESSAGE = _(
 )
 
 
-class DeletionRequestListView(DeletionRequestListAccessMixin, PaginatedListMixin, View):
-    """List of all deletion requests."""
+class DeletionRequestListView(DeletionRequestListAccessMixin, StandardTableMixin, View):
+    """List the deletion requests available to this account."""
+
+    table_kind = "deletion_requests"
+    search_fields = [
+        "requested_by__username",
+        "requested_by__display_name",
+        "requested_by__first_name",
+        "requested_by__last_name",
+        "reviewed_by__username",
+        "reviewed_by__display_name",
+        "reviewed_by__first_name",
+        "reviewed_by__last_name",
+    ]
 
     def get(self, request):
         facility = request.current_facility
@@ -71,9 +84,14 @@ class DeletionRequestListView(DeletionRequestListAccessMixin, PaginatedListMixin
         if not request.user.sees_all_deletion_requests:
             all_requests = all_requests.filter(requested_by=request.user)
 
-        pending_page = self.paginate(
-            all_requests.filter(status=DeletionRequest.Status.PENDING).order_by("-created_at", "pk"), request
+        filters = {
+            key: control.normalize(request.GET.get(key), facility, request.user)
+            for key, control in self.table_spec.filters.items()
+        }
+        all_requests = self.table_queryset(
+            all_requests.filter(**{key: value for key, value in filters.items() if value}).order_by("-created_at", "pk")
         )
+        pending_page = self.paginate(all_requests.filter(status=DeletionRequest.Status.PENDING), request)
         pending = list(pending_page.object_list)
         approved = list(all_requests.filter(status=DeletionRequest.Status.APPROVED))
         rejected = list(all_requests.filter(status=DeletionRequest.Status.REJECTED))
@@ -95,6 +113,10 @@ class DeletionRequestListView(DeletionRequestListAccessMixin, PaginatedListMixin
             annotate_deletion_targets(bucket, facility, request.user)
 
         context = {
+            **self.table_context(pending_page, filters),
+            "standard_table_count": pending_page.paginator.count + len(approved) + len(rejected) + len(withdrawn),
+            "list_sort_all_sizes": True,
+            "request_status": filters["status"],
             "pending_requests": pending,
             "pending_page": pending_page,
             "approved_requests": approved,

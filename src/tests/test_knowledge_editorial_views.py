@@ -14,6 +14,7 @@ from core.services.saved_list_filters import (
     make_view_definition,
     mutate_saved_filter,
 )
+from tests.test_a11y_board_navigation import TreeParser
 
 pytestmark = pytest.mark.django_db
 
@@ -60,10 +61,13 @@ def test_editorial_views_filter_sort_and_show_custom_fields_and_creators(client,
     assert "Fachübersicht" in body
     assert "Auswahl prüfen" in body
     assert body.count("data-list-bulk-item") >= 2
+    rendered = TreeParser(body).root
     for article in (higher, lower):
         target = reverse("core:knowledge_edit", args=[article.pk])
         assert body.count(f'href="{target}"') == 1
-        assert f'aria-label="{str(article.pk)[:8]} · {article.latest_revision.title}"' in body
+        link = rendered.find(f'.//a[@href="{target}"][@data-testid="editorial-column-link"]')
+        assert link is not None
+        assert "".join(link.itertext()).strip() == article.latest_revision.title
 
 
 def test_editorial_saved_conditions_reject_unavailable_fields_and_non_editors(facility, lead_user, assistant_user):

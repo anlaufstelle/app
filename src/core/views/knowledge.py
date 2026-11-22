@@ -25,7 +25,7 @@ from django.views.generic import TemplateView
 from core.constants import DEFAULT_PAGE_SIZE, RATELIMIT_MUTATION
 from core.forms.dynamic import document_type_label
 from core.forms.knowledge import KnowledgeArticleForm, KnowledgeStatisticForm, KnowledgeTypeForm
-from core.models import DocumentType, KnowledgeArticle, KnowledgeArticleRevision, Settings
+from core.models import DocumentType, KnowledgeArticleRevision, Settings
 from core.services.dashboard.quick_templates import apply_template, get_template_for_user
 from core.services.facility import ensure_settings_for_facility
 from core.services.field_filters import field_filter_controls
@@ -62,6 +62,7 @@ from core.services.saved_list_filters import (
 from core.utils.ratelimit import ratelimit
 from core.views._quick_template_choices import render_quick_template_form
 from core.views.mixins import AssistantOrAboveRequiredMixin, FacilityAdminRequiredMixin, LeadOrAdminRequiredMixin
+from core.views.standard_table import StandardTableMixin
 
 
 class KnowledgeScopeMixin:
@@ -525,13 +526,16 @@ def _confirmed(request, action, *values):
 class KnowledgeDeleteView(LeadOrAdminRequiredMixin, KnowledgeScopeMixin, View):
     def _render(self, request, article, requires_approval, *, status=200, error=""):
         cancel_route = "core:knowledge_detail" if article.archived_at else "core:knowledge_edit"
+        pending = pending_article_request(article)
+        heading = _("Artikel-Löschantrag") if requires_approval or pending else _("In den Papierkorb verschieben")
         return render(
             request,
             "core/knowledge/delete_confirm.html",
             {
                 "article": article,
                 "requires_approval": requires_approval,
-                "pending": pending_article_request(article),
+                "pending": pending,
+                "heading": heading,
                 "action_token": _action_token(
                     request, "trash", article.pk, article.latest_revision_id, article.archived_at, requires_approval
                 ),
@@ -579,13 +583,16 @@ class KnowledgeDeleteView(LeadOrAdminRequiredMixin, KnowledgeScopeMixin, View):
         return _see_other("core:knowledge_editorial")
 
 
-class KnowledgeTrashView(FacilityAdminRequiredMixin, KnowledgeScopeMixin, TemplateView):
+class KnowledgeTrashView(FacilityAdminRequiredMixin, KnowledgeScopeMixin, StandardTableMixin, TemplateView):
     template_name = "core/knowledge/trash.html"
+
+    table_kind = "knowledge_trash"
+    search_fields = ["draft_revision__title", "published_revision__title"]
 
     def get_context_data(self, **kwargs):
         days = self.facility_settings.knowledge_trash_days
         articles = annotate_editorial_values(self.trashed_articles()).order_by("-deleted_at", "pk")
-        page = Paginator(articles, DEFAULT_PAGE_SIZE).get_page(self.request.GET.get("page"))
+        page = self.paginate(self.table_queryset(articles), self.request)
         rows = []
         for article in page:
             try:
@@ -593,7 +600,7 @@ class KnowledgeTrashView(FacilityAdminRequiredMixin, KnowledgeScopeMixin, Templa
             except OverflowError:
                 deadline = None
             rows.append((article, EDITORIAL_STATUSES[article.editorial_status], deadline))
-        return {**super().get_context_data(**kwargs), "page": page, "rows": rows}
+        return {**super().get_context_data(**kwargs), **self.table_context(page), "page": page, "rows": rows}
 
 
 class KnowledgeRestoreView(FacilityAdminRequiredMixin, KnowledgeScopeMixin, View):
@@ -624,6 +631,7 @@ class KnowledgePurgeView(FacilityAdminRequiredMixin, KnowledgeScopeMixin, View):
                 "article": article,
                 "action_token": _action_token(request, "purge", pk, article.deleted_at),
                 "purge": True,
+                "heading": _("Artikel endgültig löschen"),
             },
         )
 

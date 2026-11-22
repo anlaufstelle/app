@@ -6,7 +6,11 @@
 {% block content %}
 <div class="flex items-center justify-between mb-6">
     <div>
-        <h1 class="text-[22px] font-bold text-ink">{% trans "Feldvorlagen" %} {% include "components/_list_loading.html" with spinner_id="fieldtemplate-table-spinner" %}</h1>
+        <div data-mobile-heading-wrapper class="flex flex-wrap items-baseline gap-x-2.5 min-w-0">
+            <h1 data-mobile-heading class="text-[22px] font-bold text-ink">{% trans "Feldvorlagen" %}</h1>
+            {% include "core/config/field_templates/partials/result_count.html" %}
+            {% include "components/_list_loading.html" with spinner_id="fieldtemplate-table-spinner" %}
+        </div>
         <p class="text-[13px] text-ink-muted mt-1">{% trans "Wiederverwendbare Formularfelder Ihrer Einrichtung" %}</p>
     </div>
     <a href="{% url 'core:config_fieldtemplate_create' %}" class="inline-flex items-center gap-1.5 btn-primary px-3.5 py-2" data-testid="fieldtemplate-create-link">
@@ -16,47 +20,11 @@
 </div>
 
 {% subnav "verwaltung" %}
+{% include "core/config/field_templates/partials/status.html" %}
 <div class="list-frame" data-list-frame>
-{# Toolbar: the header field searches this list (#2946); without JavaScript the search field and "Filtern" below take over. #}
-<form id="fieldtemplate-filters" method="get" novalidate action="{% url 'core:config_fieldtemplate_list' %}"
-      hx-get="{% url 'core:config_fieldtemplate_list' %}" hx-target="#fieldtemplate-table" hx-push-url="true" hx-sync="this:replace" hx-indicator="#fieldtemplate-table-spinner"
-      class="list-toolbar no-print" data-list-toolbar>
-    {% include "components/_saved_list_filter_selection.html" %}
-    <input id="fieldtemplate-list-query" type="hidden" name="q" value="{{ q }}" data-list-search-query
-           hx-get="{% url 'core:config_fieldtemplate_list' %}" hx-trigger="list-search" hx-target="#fieldtemplate-table" hx-include="#fieldtemplate-filters" hx-indicator="#fieldtemplate-table-spinner">
-    <select name="field_type" aria-label="{% trans 'Feldtyp filtern' %}" class="min-h-[44px] md:min-h-9 bg-surface border border-subtle rounded-[10px] px-3 text-[13px] text-ink-soft cursor-pointer"
-            hx-get="{% url 'core:config_fieldtemplate_list' %}"
-            hx-trigger="change"
-            hx-target="#fieldtemplate-table"
-            hx-include="#fieldtemplate-filters"
-            hx-indicator="#fieldtemplate-table-spinner">
-        <option value="">{% trans "Alle Feldtypen" %}</option>
-        {% for value, label in field_types %}
-        <option value="{{ value }}" {% if value == selected_field_type %}selected{% endif %}>{{ label }}</option>
-        {% endfor %}
-    </select>
-    <select name="is_active" aria-label="{% trans 'Status filtern' %}" class="min-h-[44px] md:min-h-9 bg-surface border border-subtle rounded-[10px] px-3 text-[13px] text-ink-soft cursor-pointer"
-            hx-get="{% url 'core:config_fieldtemplate_list' %}"
-            hx-trigger="change"
-            hx-target="#fieldtemplate-table"
-            hx-include="#fieldtemplate-filters"
-            hx-indicator="#fieldtemplate-table-spinner">
-        <option value="">{% trans "Alle Status" %}</option>
-        <option value="true" {% if selected_active == "true" %}selected{% endif %}>{% trans "Nur aktive" %}</option>
-        <option value="false" {% if selected_active == "false" %}selected{% endif %}>{% trans "Nur inaktive" %}</option>
-    </select>
-    {% include "components/_list_sort_select.html" %}
-    {# This field comes after the hidden one, so its value wins. #}
-    <noscript>
-        <label for="fieldtemplate-search" class="sr-only">{% trans "Feldvorlagen durchsuchen" %}</label>
-        <input type="search" id="fieldtemplate-search" name="q" value="{{ q }}" data-filter-persist-exclude placeholder="{% trans 'Name suchen...' %}" class="min-h-[44px] bg-surface border border-subtle rounded-[10px] px-3 text-[13px] text-ink">
-        <button type="submit" class="btn-secondary min-h-[44px] px-3">{% trans "Filtern" %}</button>
-    </noscript>
-    <span class="flex-1" aria-hidden="true"></span>
-    {% include "components/_saved_list_filters.html" %}
-</form>
+{% include "core/config/field_templates/partials/filters.html" %}
 {% include "components/_list_error.html" %}
-<div id="fieldtemplate-table" data-list-table>
+<div id="fieldtemplate-table" data-list-table data-hx-no-focus hx-sync="#fieldtemplate-filters:replace">
     {% include "core/config/field_templates/partials/table.html" %}
 </div>
 </div>

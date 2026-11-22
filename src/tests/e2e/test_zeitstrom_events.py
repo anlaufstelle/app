@@ -478,9 +478,8 @@ class TestQualifiedClientEventDeletion:
         open_desktop_overflow(page, "event").locator("[data-testid='event-action-delete']").click()
         page.wait_for_url(re.compile(r"/events/[0-9a-f-]+/delete/$"))
 
-        reason_field = page.locator("textarea[name='reason']")
-        if reason_field.count() > 0:
-            reason_field.fill("E2E-Test: Qualifizierter Klientel")
+        reason = "E2E-Test: Qualifizierter Klientel"
+        page.locator("textarea[name='reason']").fill(reason)
 
         page.locator(SUBMIT).click()
         page.wait_for_url(lambda url: "/delete/" not in url)
@@ -492,8 +491,9 @@ class TestQualifiedClientEventDeletion:
         page.goto(f"{base_url}/deletion-requests/")
         page.wait_for_load_state("domcontentloaded")
 
-        assert page.locator("h1").inner_text() == "Löschanträge"
-        assert page.locator("text=Ausstehend").first.is_visible()
+        expect(page.get_by_role("heading", name="Löschanträge", exact=True)).to_be_visible()
+        request_card = page.get_by_test_id("deletion-request-card").filter(has_text=reason).first
+        expect(request_card.get_by_text("Ausstehend", exact=True)).to_be_visible()
 
 
 def _create_event_for_blitz08(page, base_url, doc_type_label: str = "Kontakt") -> str:

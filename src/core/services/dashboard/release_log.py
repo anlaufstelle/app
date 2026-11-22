@@ -210,14 +210,15 @@ def release_queryset(facility):
     return AuditLog.objects.for_facility(facility).filter(RELEASE_EXPORT_Q).order_by("-timestamp", "-pk")
 
 
-def build_release_overview(facility, limit: int = RELEASE_LOG_LIMIT, *, offset: int = 0) -> list[Release]:
+def build_release_overview(facility, limit: int = RELEASE_LOG_LIMIT, *, offset: int = 0, entries=None) -> list[Release]:
     """Compare the display window with every matching artifact-family period.
 
     Bound queries by period, never display count. Identical periods of another
     report remain candidates; repeated downloads of one artifact do not.
     """
     history = release_queryset(facility)
-    entries = history.only("timestamp", "target_type", "detail")[offset : offset + limit]
+    if entries is None:
+        entries = history.only("timestamp", "target_type", "detail")[offset : offset + limit]
     result = []
     for entry in entries:
         release = _as_release(entry)

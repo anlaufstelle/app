@@ -280,6 +280,8 @@ def build_inbox_sections(facility, user, params: QueryDict) -> dict[str, object]
     )
 
     raw_assigned_to = params.get("assigned_to")
+    if raw_assigned_to == "all":
+        raw_assigned_to = ""
     assigned_to = "" if raw_assigned_to == DEFAULT_ASSIGNED_SCOPE else raw_assigned_to or ""
     base_qs = apply_workitem_filters(
         base_qs,

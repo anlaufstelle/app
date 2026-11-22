@@ -95,6 +95,8 @@ def test_activity_list_keeps_shift_and_record_access(client, facility, staff_use
     assert response.context["page"].paginator.count == 1
     assert b"NurFachkraft" not in response.content
     assert response.content.count(b"data-activity-details") == 1
+    assert response.content.count(b"data-activity-detail-row") == 1
+    assert b'colspan="6"' in response.content
     assert b"<summary" in response.content
     assert client.get(url, {**params, "time_filter": ""}).context["page"].paginator.count == 0
 
@@ -297,3 +299,123 @@ def test_activity_list_is_its_own_home_without_a_back_link(client, staff_user):
         response = client.get(reverse("core:activity_list"), HTTP_REFERER=referer)
         assert response.status_code == 200
         assert b'data-testid="back-link"' not in response.content
+
+
+def test_activity_filter_chips_keep_the_other_conditions(client, staff_user):
+    client.force_login(staff_user)
+    url = reverse("core:activity_list")
+    response = client.get(
+        url,
+        {"q": "Person", "verb": "qualified", "object_type": "client"},
+        HTTP_HX_REQUEST="true",
+        HTTP_HX_TARGET="activity-results",
+    )
+    html = response.content.decode()
+    assert 'data-filter-chip="verb"' in html
+    assert f"{url}?object_type=client&amp;q=Person" in html
+    assert 'id="activity-filters"' in html
+    assert 'hx-swap-oob="outerHTML"' in html
+
+
+def test_activity_link_preserves_disclosure_and_falls_back_for_an_empty_person(
+    client, facility, staff_user, client_identified
+):
+    from core.models import PersonalListColumns
+    from tests.test_a11y_board_navigation import TreeParser
+
+    person_activity = log_activity(
+        facility=facility,
+        actor=staff_user,
+        verb=Activity.Verb.CREATED,
+        target=client_identified,
+        action=Activity.Action.CLIENT_CREATED,
+    )
+    case = Case.objects.create(facility=facility, client=client_identified, title="Beratung")
+    case_activity = log_activity(
+        facility=facility,
+        actor=staff_user,
+        verb=Activity.Verb.CREATED,
+        target=case,
+        action=Activity.Action.CASE_CREATED,
+    )
+    PersonalListColumns.objects.create(
+        facility=facility,
+        owner=staff_user,
+        list_kind="activities",
+        columns=["own:base:person", "own:base:description"],
+        layout={"linked_columns": ["own:base:person"]},
+    )
+    client.force_login(staff_user)
+    response = client.get(reverse("core:activity_list"))
+    table = TreeParser(response.content.decode()).root.find('.//table[@aria-label="Aktivitäten"]')
+    for activity, target, route, location in (
+        (person_activity, client_identified, "core:client_detail", "Person"),
+        (case_activity, case, "core:case_detail", "Aktionen"),
+    ):
+        row = next(
+            row
+            for row in table.findall("tbody/tr[@data-activity-row]")
+            if row.find(f'.//summary[@aria-controls="activity-detail-{activity.pk}"]') is not None
+        )
+        url = reverse(route, args=[target.pk])
+        assert row.find(f'td[@data-label="{location}"]//a[@href="{url}"]') is not None
+        assert len(row.findall(f'.//a[@href="{url}"]')) == 1
+    assert b'colspan="3"' in response.content
+
+
+def test_activity_saved_view_keeps_expansion_and_orders_visible_activities(
+    client, facility, staff_user, client_identified
+):
+    from core.services.saved_list_filters import make_view_definition, mutate_saved_filter
+
+    for verb in (Activity.Verb.CREATED, Activity.Verb.QUALIFIED):
+        log_activity(
+            facility=facility,
+            actor=staff_user,
+            verb=verb,
+            target=client_identified,
+            action=Activity.Action.CLIENT_CREATED,
+        )
+    saved = mutate_saved_filter(
+        facility,
+        staff_user,
+        "activities",
+        "create",
+        name="Neu zuerst",
+        definition=make_view_definition(
+            "activities",
+            {"object_type": "client", "sort": "own:base:occurred_at"},
+            facility,
+            staff_user,
+            ["own:base:verb"],
+        ),
+    )
+    client.force_login(staff_user)
+    response = client.get(
+        reverse("core:saved_filter_load", kwargs={"list_kind": "activities", "pk": saved.pk}),
+        follow=True,
+    )
+    assert response.status_code == 200
+    assert [row.verb for row in response.context["page"]] == [Activity.Verb.CREATED, Activity.Verb.QUALIFIED]
+    assert [col["base"] for col in response.context["list_columns"]["columns"]] == ["verb"]
+    assert response.content.count(b"data-activity-details") == 2
+    assert b'colspan="2"' in response.content
+    assert b'data-testid="saved-active-name"' in response.content
+
+
+def test_activity_filters_reject_unavailable_object_types_shifts_and_dates(facility, other_facility, assistant_user):
+    from django.core.exceptions import ValidationError
+
+    from core.services.saved_list_filters import make_definition
+
+    other_shift = TimeFilter.objects.create(
+        facility=other_facility, label="Andere Einrichtung", start_time=time(22), end_time=time(8)
+    )
+    for params in (
+        {"object_type": "case"},
+        {"time_filter": str(other_shift.pk)},
+        {"date_from": "0001-01-01"},
+        {"date_from": "2026-02-02", "date_to": "2026-02-01"},
+    ):
+        with pytest.raises(ValidationError):
+            make_definition("activities", params, facility, assistant_user)

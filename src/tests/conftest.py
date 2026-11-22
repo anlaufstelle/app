@@ -1254,14 +1254,14 @@ def authz_saved_filter(facility, matrix_users):
     )
 
 
-def _published_knowledge_article(owner):
+def _published_knowledge_article(owner, title="AuthZ audit article"):
     from core.services.knowledge import save_article
 
     return save_article(
         owner.facility,
         owner,
         {
-            "artikel-titel": "AuthZ audit article",
+            "artikel-titel": title,
             "artikel-kategorie": "ablaeufe",
             "artikel-inhalt": "Access boundary sample.",
         },
@@ -1275,12 +1275,12 @@ def authz_knowledge_article(lead_user):
 
 
 @pytest.fixture
-def authz_held_knowledge_article(authz_knowledge_article, admin_user):
+def authz_held_knowledge_article(lead_user, admin_user):
     from django.utils import timezone
 
     from core.retention.legal_holds import create_hold_for_target
 
-    article = authz_knowledge_article
+    article = _published_knowledge_article(lead_user, "AuthZ article on hold")
     Settings.objects.update_or_create(facility=article.facility, defaults={"legal_hold_article_enabled": True})
     return create_hold_for_target(
         article.facility,
@@ -1304,16 +1304,19 @@ def foreign_knowledge_article(other_facility):
 
 
 @pytest.fixture
-def authz_trashed_article(authz_knowledge_article, lead_user):
-    authz_knowledge_article.deleted_at = timezone.now()
-    authz_knowledge_article.deleted_by = lead_user
-    authz_knowledge_article.save(update_fields=["deleted_at", "deleted_by"])
-    return authz_knowledge_article
+def authz_trashed_article(lead_user):
+    article = _published_knowledge_article(lead_user, "AuthZ trashed article")
+    article.deleted_at = timezone.now()
+    article.deleted_by = lead_user
+    article.save(update_fields=["deleted_at", "deleted_by"])
+    return article
 
 
 @pytest.fixture
 def foreign_trashed_article(foreign_knowledge_article):
-    foreign_knowledge_article.deleted_at = timezone.now()
-    foreign_knowledge_article.deleted_by = foreign_knowledge_article.created_by
-    foreign_knowledge_article.save(update_fields=["deleted_at", "deleted_by"])
-    return foreign_knowledge_article
+    owner = foreign_knowledge_article.created_by
+    article = _published_knowledge_article(owner, "AuthZ foreign trashed article")
+    article.deleted_at = timezone.now()
+    article.deleted_by = owner
+    article.save(update_fields=["deleted_at", "deleted_by"])
+    return article

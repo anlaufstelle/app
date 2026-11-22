@@ -698,8 +698,11 @@ HARVEST_SQL = {
         "AND target_type = 'KnowledgeArticle' AND dismissed_at IS NULL ORDER BY id LIMIT 1"
     ),
     "authz_knowledge_article": (
-        "SELECT id FROM core_knowledgearticle WHERE facility_id = %(fac)s "
-        "AND archived_at IS NULL AND deleted_at IS NULL AND published_revision_id IS NOT NULL ORDER BY id LIMIT 1"
+        "SELECT article.id FROM core_knowledgearticle AS article WHERE article.facility_id = %(fac)s "
+        "AND archived_at IS NULL AND deleted_at IS NULL AND published_revision_id IS NOT NULL "
+        "AND NOT EXISTS (SELECT 1 FROM core_legalhold AS hold WHERE hold.facility_id = article.facility_id "
+        "AND hold.target_id = article.id AND hold.target_type = 'KnowledgeArticle' AND hold.dismissed_at IS NULL) "
+        "ORDER BY article.id LIMIT 1"
     ),
     "authz_trashed_article": (
         "SELECT id FROM core_knowledgearticle WHERE facility_id = %(fac)s "
@@ -855,7 +858,8 @@ HARVEST_SQL = {
         "SELECT id FROM core_retentionproposal WHERE facility_id = %(fac)s AND status = 'pending' ORDER BY id LIMIT 1"
     ),
     "legal_hold": (
-        "SELECT id FROM core_legalhold WHERE facility_id = %(fac)s AND dismissed_at IS NULL ORDER BY id LIMIT 1"
+        "SELECT id FROM core_legalhold WHERE facility_id = %(fac)s AND dismissed_at IS NULL "
+        "AND target_type <> 'KnowledgeArticle' ORDER BY id LIMIT 1"
     ),
     "deletion_request": (
         "SELECT id FROM core_deletionrequest WHERE facility_id = %(fac)s AND status = 'pending' ORDER BY id LIMIT 1"

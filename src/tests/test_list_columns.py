@@ -23,6 +23,42 @@ def field_key(source, field, document_type=None):
     return f"{source}:field:{field.pk}" + (f":{document_type.pk}" if document_type else "")
 
 
+def test_open_setting_uses_usable_value_and_falls_back_per_row(
+    client, facility, staff_user, client_qualified, client_identified, doc_type_client_profile
+):
+    number = FieldTemplate.objects.create(facility=facility, name="Zahl", field_type="number")
+    DocumentTypeField.objects.create(document_type=doc_type_client_profile, field_template=number)
+    client_qualified.document_type = doc_type_client_profile
+    client_qualified.data_json = {number.slug: 0}
+    client_qualified.save()
+    key = field_key("own", number)
+    client.force_login(staff_user)
+    editor = reverse("core:list_columns", kwargs={"list_kind": "clients"})
+    assert (
+        client.post(
+            editor,
+            {
+                "columns": [key],
+                "revision": 0,
+                "operation": "save",
+                "linked_columns_present": "1",
+                "linked_columns": [key],
+            },
+        ).status_code
+        == 302
+    )
+    from tests.test_a11y_board_navigation import TreeParser
+
+    response = client.get(reverse("core:client_list"))
+    rows = TreeParser(response.content.decode()).root
+    filled = rows.find(f".//tr[@data-pk='{client_qualified.pk}']")
+    empty = rows.find(f".//tr[@data-pk='{client_identified.pk}']")
+    assert filled.find("td[@data-label]/a/span[@data-cell-state='value']").text == "0"
+    assert filled.find("td[@data-label]/a").get("href") == reverse("core:client_detail", args=[client_qualified.pk])
+    assert empty.find("td[@data-label]/a") is None
+    assert empty.find(".//a[@data-testid='column-row-open']").text == "Öffnen"
+
+
 def test_personal_order_is_saved_and_other_accounts_keep_defaults(facility, staff_user, lead_user):
     save_columns(facility, staff_user, "clients", ["own:base:age", "own:base:stage"], preference_id=None, revision=0)
     preference = PersonalListColumns.objects.get(owner=staff_user)
@@ -80,7 +116,7 @@ def test_zero_and_false_are_values_and_only_selected_values_are_decrypted(
         revision=0,
     )
     context = list_column_context(req(staff_user, facility), "clients", [client_qualified])["list_columns"]
-    cells = context["rows"][0]["cells"]
+    cells = [cell for cell in context["rows"][0]["cells"] if not cell.get("is_id")]
     assert str(cells[0]["value"]) == "0"
     assert str(cells[1]["value"]) == "Nein"
     assert "PRIVATE UNSELECTED" not in str(cells)
@@ -152,6 +188,7 @@ def test_anonymous_contacts_never_reconstruct_person_from_case(
         facility, staff_user, "events", [field_key("client", field), "case:base:title"], preference_id=None, revision=0
     )
     cells = list_column_context(req(staff_user, facility), "events", [event])["list_columns"]["rows"][0]["cells"]
+    cells = [cell for cell in cells if not cell.get("is_id")]
     assert cells[0]["state"] == "not_applicable"
     assert cells[1]["value"] == "Fall"
     assert "PERSON SECRET" not in str(cells)
@@ -176,8 +213,8 @@ def test_stale_configuration_hides_labels_and_never_decrypts(
     field.save()
     with patch("core.services.file_vault.safe_decrypt", side_effect=AssertionError("Forbidden decryption")):
         output = list_column_context(request, "clients", [client_qualified], configuration=config)["list_columns"]
-    assert output["columns"][0]["label"] == "Nicht verfügbar"
-    assert output["rows"][0]["cells"][0]["state"] == "unavailable"
+    assert next(column for column in output["columns"] if column["key"] != "own:base:id")["label"] == "Nicht verfügbar"
+    assert next(cell for cell in output["rows"][0]["cells"] if not cell.get("is_id"))["state"] == "unavailable"
     assert "CONFIDENTIAL LABEL" not in str(output["columns"])
 
 
@@ -186,8 +223,8 @@ def test_role_change_hides_direct_case_columns(facility, staff_user, assistant_u
         facility=facility, owner=assistant_user, list_kind="events", columns=["case:base:title"]
     )
     output = list_column_context(req(assistant_user, facility), "events", [sample_event])["list_columns"]
-    assert output["columns"][0]["kind"] == "unavailable"
-    assert output["rows"][0]["cells"][0]["state"] == "unavailable"
+    assert next(column for column in output["columns"] if column["key"] != "own:base:id")["kind"] == "unavailable"
+    assert next(cell for cell in output["rows"][0]["cells"] if not cell.get("is_id"))["state"] == "unavailable"
 
 
 def test_dynamic_output_audit_has_only_technical_metadata_and_repeats(
@@ -352,7 +389,7 @@ def test_reference_base_values_do_not_reveal_hidden_target_type(
     )
     save_columns(facility, staff_user, "events", ["client:base:pseudonym"], preference_id=None, revision=0)
     output = list_column_context(req(staff_user, facility), "events", [event])["list_columns"]
-    assert output["rows"][0]["cells"][0]["state"] == "unavailable"
+    assert next(cell for cell in output["rows"][0]["cells"] if not cell.get("is_id"))["state"] == "unavailable"
     assert client_qualified.pseudonym not in str(output["rows"][0]["cells"])
 
 
@@ -421,6 +458,7 @@ def test_type_binding_removed_assignment_and_renamed_field_keep_identity(
     cells = list_column_context(req(staff_user, facility), "clients", [client_qualified])["list_columns"]["rows"][0][
         "cells"
     ]
+    cells = [cell for cell in cells if not cell.get("is_id")]
     assert cells[0]["value"] == "Bestandswert"
     assert "Neuer Name" in cells[0]["label"]
     assert cells[1]["state"] == "not_applicable"
@@ -428,6 +466,7 @@ def test_type_binding_removed_assignment_and_renamed_field_keep_identity(
     cells = list_column_context(req(staff_user, facility), "clients", [client_qualified])["list_columns"]["rows"][0][
         "cells"
     ]
+    cells = [cell for cell in cells if not cell.get("is_id")]
     assert cells[0]["state"] == "not_applicable"
     assert "Bestandswert" not in str(cells)
 
@@ -450,37 +489,56 @@ def test_custom_output_replaces_default_cells_and_preserves_controls(client, fac
     assert 'data-testid="column-row-open"' in html
 
 
-def test_saved_id_column_reuses_the_required_detail_link(client, facility, staff_user, client_identified):
-    from django.urls import reverse
+def test_id_column_can_be_reordered_and_hidden(client, staff_user, client_identified):
+    from tests.test_a11y_board_navigation import TreeParser, find
 
-    title_key = "own:base:pseudonym"
     id_key = "own:base:id"
     client.force_login(staff_user)
     path = reverse("core:client_list")
     editor_url = reverse("core:list_columns", kwargs={"list_kind": "clients"})
     editor = client.get(editor_url).context
-    assert id_key not in {column["key"] for _, columns in editor["groups"] for column in columns}
-    assert id_key not in editor["draft_keys"]
+    assert editor["draft_keys"][0] == id_key
 
-    preference = save_columns(
-        facility, staff_user, "clients", ["own:base:age", title_key, id_key], preference_id=None, revision=0
-    )
-    response = client.get(path)
-    html = response.content.decode().split('data-testid="custom-list-columns"', 1)[1]
-    assert "Eintrag und Hinweise" in html.split("</th>", 1)[0]
-    first_cell = html.split("<tbody", 1)[1].split("</td>", 1)[0]
-    assert reverse("core:client_detail", args=[client_identified.pk]) in first_cell
-    assert client_identified.pseudonym in first_cell
-    assert html.count(f'data-record-id="{client_identified.pk}"') == 1
-    assert f'aria-label="{str(client_identified.pk)[:8]} · {client_identified.pseudonym}"' in first_cell
-    offered_keys = client.get(editor_url).context["draft_keys"]
-    assert offered_keys[0] == title_key
-    assert id_key not in offered_keys
+    def change(operation, columns):
+        form = client.get(editor_url).context["form"]
+        return client.post(
+            editor_url,
+            {
+                "columns": columns,
+                "revision": form["revision"].value(),
+                "preference_id": form["preference_id"].value() or "",
+                "operation": operation,
+                "linked_columns_present": "1",
+                "linked_columns": [id_key],
+            },
+        )
 
-    save_columns(facility, staff_user, "clients", [], preference_id=preference.pk, revision=1)
-    html = client.get(path).content.decode().split('data-testid="custom-list-columns"', 1)[1]
-    link = re.search(rf'<a [^>]*data-record-id="{client_identified.pk}"[^>]*>', html)[0]
-    assert 'data-testid="column-row-open"' in link
+    def row_after_saving(columns):
+        assert change("save", columns).status_code == 302
+        response = client.get(path)
+        assert [column["key"] for column in response.context["list_columns"]["columns"]] == columns
+        table = find(TreeParser(response.content.decode()).root, "data-testid", "custom-list-columns").find("table")
+        return table.find("tbody/tr")
+
+    age = "own:base:age"
+    href = reverse("core:client_detail", args=[client_identified.pk])
+    moved = change("down:0", [id_key, age]).context["draft_keys"]
+    assert moved == [age, id_key]
+    row = row_after_saving(moved)
+    assert [cell.get("data-label") for cell in row if cell.get("data-label")] == ["Alter", "ID", "Aktionen"]
+    link = row.find("td[@data-label='ID']/a")
+    assert link.find("span").text == str(client_identified.pk)[:8] + "…"
+    assert link.get("href") == href
+    assert len(list(row.iter("a"))) == 1
+
+    hidden = change("remove:1", moved).context["draft_keys"]
+    assert hidden == [age]
+    row = row_after_saving(hidden)
+    assert row.find("td[@data-label='ID']") is None
+    link = find(row, "data-testid", "column-row-open")
+    assert link.text == "Öffnen"
+    assert link.get("href") == href
+    assert change(f"add:{id_key}", hidden).context["draft_keys"] == moved
 
 
 def test_foreign_facility_and_owner_cannot_modify_preferences(facility, other_facility, staff_user, lead_user):
@@ -579,9 +637,10 @@ def test_file_columns_resolve_only_their_owner_and_field(
     client_qualified.data_json = {field.slug: {"__files__": True, "entries": [{"id": str(file.pk)} for file in files]}}
     client_qualified.save()
     save_columns(facility, staff_user, "clients", [field_key("own", field)], preference_id=None, revision=0)
-    cell = list_column_context(req(staff_user, facility), "clients", [client_qualified])["list_columns"]["rows"][0][
+    cells = list_column_context(req(staff_user, facility), "clients", [client_qualified])["list_columns"]["rows"][0][
         "cells"
-    ][0]
+    ]
+    cell = next(cell for cell in cells if cell.get("is_file"))
     assert cell["is_file"]
     assert [entry["original_filename"] for entry in cell["entries"]] == ["richtig.pdf"]
     assert str(client_qualified.pk) in cell["entries"][0]["download_url"]
@@ -835,7 +894,11 @@ def test_creator_labels_sort_by_the_visible_name_and_hide_foreign_accounts(
     assert response.status_code == 200
     rows = response.context["list_columns"]["rows"]
     assert [row["pk"] for row in rows] == [client_qualified.pk, client_identified.pk, foreign.pk]
-    assert [row["cells"][0]["value"] for row in rows] == ["Alpha Creator", "Zulu Creator", "Nicht verfügbar"]
+    assert [next(cell for cell in row["cells"] if cell["label"] == "Erstellt von")["value"] for row in rows] == [
+        "Alpha Creator",
+        "Zulu Creator",
+        "Nicht verfügbar",
+    ]
     assert b"Foreign Creator" not in response.content and b"foreign-creator" not in response.content
 
 
@@ -849,7 +912,10 @@ def test_creator_column_queries_are_batched(facility, staff_user, client_identif
         request = req(staff_user, facility)
         with CaptureQueriesContext(connection) as captured:
             context = list_column_context(request, "clients", records)
-        assert all(row["cells"][0]["state"] == "value" for row in context["list_columns"]["rows"])
+        assert all(
+            next(cell for cell in row["cells"] if not cell.get("is_id"))["state"] == "value"
+            for row in context["list_columns"]["rows"]
+        )
         counts.append(len(captured))
     assert counts[0] == counts[1]
 
@@ -873,10 +939,9 @@ def test_import_creator_column_preserves_default_and_handles_deleted_accounts(cl
 
 
 @pytest.mark.parametrize("kind", ["attachments", "imports", "clients_trash", "cases_trash"])
-def test_creator_switch_editor_describes_the_switch_not_standard_columns(client, admin_user, kind):
+def test_extended_columns_editor_describes_the_personal_scope(client, admin_user, kind):
     client.force_login(admin_user)
     html = client.get(reverse("core:list_columns", kwargs={"list_kind": kind})).content.decode()
     scope = html.split('data-testid="columns-scope">', 1)[1].split("</p>", 1)[0]
-    assert scope == (
-        "Hier blenden Sie für Ihr Konto in dieser Einrichtung ein oder aus, wer die Einträge dieser Liste erstellt hat."
-    )
+    assert scope == "Diese Darstellung gilt für Ihr Konto in dieser Einrichtung."
+    assert "Erstellt von" in html

@@ -17,6 +17,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- **Artikelpapierkorb und Artikelstatistik** (#2991) — Einrichtungen wählen, ob die Redaktion Artikel direkt in den Papierkorb verschiebt oder eine zweite Person zustimmen muss. Die Artikelstatistik wertet Erstveröffentlichungen nach Zeitraum, Kategorie und Typ aus.
+- **Aufbewahrungssperren je Einrichtung** (#2979) — Unter Datenschutz stehen Legal Holds aller unterstützten Zieltypen mit Wiedervorlagen. Die Anwendungsbetreuung kann neue Sperren je Zieltyp zulassen und gesicherte Artikelfassungen in einer protokollierten Ansicht öffnen.
+- **Markdown-Musterartikel für die Demo** (#3025) — Die Beispieldaten enthalten einen Wissensartikel mit kopierbaren Markdown-Beispielen und einem internen Querverweis. Erneutes Seeden lässt redaktionelle Änderungen erhalten.
 - **Aktivitätenliste** (#2996) — Sichtbare Aktivitäten nach Aktion, Objekttyp, Zeitraum oder Schicht filtern und nach Personenpseudonym oder Kontoname suchen. Details lassen sich direkt in der Liste öffnen.
 - **Standard-Dokumentationstyp je Träger** (#2998) — Einrichtungen können unter „Dokumentationstypen“ je einen Standard für Kontakte und Ereignisse, Personen, Fälle, Episoden und Aufgaben wählen. Die Vorauswahl berücksichtigt die Sensitivitätsrechte der Rolle.
 - **Erstellt von und Datensatz-IDs** (#2997) — In Personen, Fällen, Dateien, Importen und Papierkörben lässt sich „Erstellt von“ als persönliche Spalte wählen, Konten anderer Einrichtungen erscheinen dort, im Importlauf und bei „Gelöscht von“ als „Nicht verfügbar“. Verwaltungstabellen zeigen die ID des Eintrags.
@@ -49,6 +52,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- **Passende Einstellungen für Dokumentationstypen** (#3024) — Die Entität bestimmt, welche Einstellungen gelten. Bei Ereignissen zeigt das Formular, welche Rollen die Strichliste nutzen können, und welche Berichte der gewählte Schlüssel speist.
+- **Spalten als Links zum Eintrag** (#2973) — Geeignete Listenspalten können den Eintrag öffnen. Wenn eine Zeile keinen verlinkten Wert hat, führt „Öffnen“ unter „Aktionen“ zum Eintrag.
 - **„Verlassen“ persönlich anzeigen** (#2971) — Mobil steht der Knopf links neben der Suche, bei starker Vergrößerung steht die Suche in einer eigenen Zeile darunter. Im Profil lässt er sich ausblenden, die Tastenkürzel bleiben verfügbar. Auf Geräten ohne Tastatur gibt es dann keinen Schnellausstieg mehr.
 - **Rücklink zur Ausgangsseite** (#3016) — Wer ein Objekt aus einer internen Leseseite öffnet, kann zu ihr mit ihren Filtern zurückkehren. Nach dem Speichern führt der Rücklink zum Standardziel, wenn das Bearbeitungsformular die Ausgangsseite war.
 - **Passende Einstellungen für Feldvorlagen** (#3018) — Feldtyp und Schutz bestimmen Eingaben und Vorgaben. Gesperrte Schalter erklären ihren Grund. Verschlüsselung schaltet Freitextsuche und Feldfilter aus.

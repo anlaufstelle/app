@@ -125,6 +125,7 @@ class TestSettingsHash:
             retention_qualified_days=3650,
             retention_activities_days=365,
             client_trash_days=30,
+            knowledge_trash_days=28,
             auditlog_retention_months=24,
             # Refs #2065 (ADR-050): die beiden Historien-Fristen sind Teil des
             # Stempels — aendert eine Einrichtung sie, muss das Loeschkonzept
@@ -141,6 +142,7 @@ class TestSettingsHash:
             "retention_qualified_days": 3650,
             "retention_activities_days": 365,
             "client_trash_days": 30,
+            "knowledge_trash_days": 28,
             "auditlog_retention_months": 24,
             "auditlog_system_retention_months": 24,
             "deletion_request_retention_days": 1095,

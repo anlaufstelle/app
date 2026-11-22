@@ -107,6 +107,7 @@ def test_seed_code_hash_follows_the_seed_modules(nightly, tmp_path, monkeypatch)
 
 SEED_DETERMINING_FILES = [
     "src/core/seed/events.py",
+    "src/core/seed/knowledge_markdown.md",
     "src/core/management/commands/seed.py",
     "src/core/packages/default.yaml",
     "src/core/packages/loader.py",

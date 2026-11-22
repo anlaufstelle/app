@@ -85,13 +85,13 @@ def test_draft_publication_search_and_archive(base_url, lead_page, assistant_pag
     expect(lead_page).to_have_url(f"{base_url}/knowledge/redaktion/")
     editorial = lead_page.get_by_role("table", name="Redaktion")
     expect(editorial.get_by_role("columnheader")).to_have_text(
-        ["", "ID", "Titel", "Kategorie", "Status", "Zuletzt geändert am"]
+        ["", "ID", "Titel", "Kategorie", "Status", "Zuletzt geändert am", "Aktionen"]
     )
     expect(editorial.locator("[data-list-bulk-master]")).to_be_visible()
     row = editorial.get_by_role("row").filter(has_text=title)
     expect(row).to_contain_text("Archiviert")
     assert assistant_page.goto(article_url).status == 404
-    row.get_by_test_id("article-detail-id-link").click()
+    row.get_by_test_id("editorial-column-link").click()
     expect(lead_page).to_have_url(article_url)
     expect(lead_page.get_by_role("heading", name=title)).to_be_visible()
     expect(lead_page.get_by_role("link", name="Bearbeiten")).to_have_count(0)
@@ -100,7 +100,7 @@ def test_draft_publication_search_and_archive(base_url, lead_page, assistant_pag
     lead_page.goto(article_url)
     lead_page.get_by_role("link", name="Reaktivieren").click()
     lead_page.get_by_role("button", name="Reaktivieren").click()
-    expect(row.get_by_test_id("article-detail-id-link")).to_be_visible()
+    expect(row.get_by_test_id("editorial-column-link")).to_be_visible()
     assistant_page.goto(article_url)
     expect(assistant_page.get_by_role("heading", name=title)).to_be_visible()
 
@@ -192,6 +192,7 @@ def test_article_hold_survives_disabling_new_holds(base_url, lead_page, assistan
     save = admin.get_by_role("button", name="Speichern", exact=True)
     original = switch.is_checked()
     hold_url = article_url + "legal-hold/"
+    hold_created = False
     try:
         switch.check()
         save.click()
@@ -208,6 +209,7 @@ def test_article_hold_survives_disabling_new_holds(base_url, lead_page, assistan
             review.fill(tomorrow.strftime("%d.%m.%Y"))
         admin.get_by_role("button", name="Legal Hold setzen").click()
         expect(admin.get_by_role("heading", name="Aktiver Legal Hold")).to_be_visible()
+        hold_created = True
         assert assistant_page.goto(article_url).status == 404
         assert lead_page.goto(hold_url).status == 403
 
@@ -216,8 +218,9 @@ def test_article_hold_survives_disabling_new_holds(base_url, lead_page, assistan
         save.click()
         expect(admin.get_by_text("Bestehende Legal Holds bleiben aktiv.", exact=False)).to_be_visible()
         admin.get_by_role("link", name="Legal Holds verwalten", exact=True).click()
+        admin.locator("[data-filter-panel-toggle]").click()
         admin.get_by_label("Zieltyp").select_option("KnowledgeArticle")
-        admin.get_by_role("button", name="Filtern").click()
+        expect(admin).to_have_url(re.compile(r"[?&]target_type=KnowledgeArticle(?:&|$)"))
         expect(admin.get_by_role("table", name="Legal Holds")).to_be_visible()
         assert admin.locator("body").evaluate("el => el.scrollWidth") <= 390
         admin.locator(f'a[href="{hold_url.removeprefix(base_url)}"]').click()
@@ -229,10 +232,18 @@ def test_article_hold_survives_disabling_new_holds(base_url, lead_page, assistan
         admin.get_by_label("Begründung").fill("Verfahren abgeschlossen")
         admin.get_by_role("button", name="Legal Hold aufheben").click()
         expect(admin.get_by_text("Legal Hold wurde aufgehoben. Der Artikel liegt im Archiv.")).to_be_visible()
+        hold_created = False
         assert assistant_page.goto(article_url).status == 404
         admin.goto(article_url)
         expect(admin.get_by_text("Archiviert", exact=True)).to_be_visible()
     finally:
+        if hold_created:
+            admin.goto(hold_url)
+            dismiss = admin.get_by_role("button", name="Legal Hold aufheben")
+            if dismiss.count():
+                admin.get_by_label("Begründung").fill("Browsertest abgeschlossen")
+                dismiss.click()
+                expect(admin.get_by_text("Legal Hold wurde aufgehoben.", exact=False)).to_be_visible()
         admin.goto(settings_url)
         switch.set_checked(original)
         save.click()

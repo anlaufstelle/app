@@ -1,5 +1,7 @@
 {% load i18n %}
-<p id="activity-search-status" role="status" data-list-status data-loading-text="{% trans 'Liste wird aktualisiert …' %}" class="sr-only"{% if partial %} hx-swap-oob="innerHTML"{% endif %}>
+<p id="activity-search-status" role="status" aria-live="polite" data-list-status data-loading-text="{% trans 'Liste wird aktualisiert …' %}" class="sr-only"{% if partial %} hx-swap-oob="innerHTML"{% endif %}>
     {% if invalid_dates %}{% trans "Das Bis-Datum liegt vor dem Von-Datum." %}
-    {% else %}{% blocktrans count count=page.paginator.count %}{{ count }} Aktivität gefunden.{% plural %}{{ count }} Aktivitäten gefunden.{% endblocktrans %}{% endif %}
+    {% elif page.paginator.count %}
+    {% blocktrans count total=page.paginator.count with current=page.number pages=page.paginator.num_pages %}{{ total }} Aktivität gefunden, Seite {{ current }} von {{ pages }}.{% plural %}{{ total }} Aktivitäten gefunden, Seite {{ current }} von {{ pages }}.{% endblocktrans %}
+    {% else %}{% trans "Keine Aktivität gefunden." %}{% endif %}
 </p>

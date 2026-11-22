@@ -54,6 +54,7 @@ from core.views.mixins import (
     StaffRequiredMixin,
     is_pending_deletion_request_conflict,
 )
+from core.views.standard_table import StandardTableMixin
 from core.views.utils import object_back_link
 
 logger = logging.getLogger(__name__)
@@ -263,7 +264,7 @@ class CaseAnonymizeView(FacilityAdminRequiredMixin, View):
         return redirect("core:case_trash")
 
 
-class CaseTrashView(FacilityAdminRequiredMixin, View):
+class CaseTrashView(FacilityAdminRequiredMixin, StandardTableMixin, View):
     """Papierkorb-Liste: alle soft-geloeschten Faelle einer Einrichtung.
 
     Zeigt beide Zustaende getrennt aus (``anonymized_at``): ein Fall im
@@ -272,6 +273,9 @@ class CaseTrashView(FacilityAdminRequiredMixin, View):
     einzige Heuristik — und „Wiederherstellen" ein Knopf, der eine leere Huelle
     zurueckholt.
     """
+
+    table_kind = "cases_trash"
+    search_fields = ["title", "client__pseudonym"]
 
     def get(self, request):
         columns = creator_column_context(request, "cases_trash")
@@ -283,4 +287,5 @@ class CaseTrashView(FacilityAdminRequiredMixin, View):
         )
         if columns["show_creator"]:
             cases = cases.select_related("created_by")
-        return render(request, "core/cases/trash.html", {**columns, "cases": cases})
+        page = self.paginate(self.table_queryset(cases), request)
+        return render(request, "core/cases/trash.html", {**columns, **self.table_context(page), "cases": page})

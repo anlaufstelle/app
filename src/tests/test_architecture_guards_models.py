@@ -860,6 +860,14 @@ class TestTenantModelScopeGuard:
     # Eintrag wurde einzeln am Code geprueft; ein echter Cross-Facility-Zugriff
     # ist NICHT darunter (sonst waere er ein Befund, kein Allowlist-Eintrag).
     _SERVICES_ALLOWLIST = {
+        "extended_list_tables.py:_users:User": (
+            "The system audit filter includes accounts from all facilities only for an installation administrator "
+            "outside facility mode. The facility branch filters by the administrator's own facility."
+        ),
+        "extended_list_tables.py:_facilities:Facility": (
+            "The system audit and Legal Hold filters list every facility only for an installation administrator "
+            "outside facility mode."
+        ),
         "compliance/retention_approvers.py:_retention_approver_checks:Facility": (
             "Installation-wide compliance card for the super admin: counts active reviewers with "
             "the retention roles and deletion right in every facility under rls_bypass_for_read."

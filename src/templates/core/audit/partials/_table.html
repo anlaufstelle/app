@@ -1,4 +1,4 @@
-{% load i18n core_tags %}
+{% load i18n core_tags table_links %}
 {% comment %}Refs #1836: gemeinsame Audit-Tabelle fuer Facility- und System-Ebene.
 Parameter: ``table_id`` (HTMX-Swap-Ziel), ``detail_url_name``, und
 ``show_facility_col`` (nur System-Ebene: Einrichtung statt Ziel-ID/Details).
@@ -7,53 +7,56 @@ bzw. ``system/partials/auditlog_table.html`` — die View-Pfade bleiben
 unveraendert.{% endcomment %}
 <div id="{{ table_id }}">
     {% if page_obj.object_list %}
-    <div class="list-frame">
-    <div class="hidden sm:block overflow-x-auto">
+    <div class="overflow-x-auto">
         <table class="list-table">
             <thead>
-                <tr>
-                    <th scope="col">{% trans "Zeitstempel" %}</th>
-                    <th scope="col">ID</th>
-                    <th scope="col">{% trans "Benutzer" %}</th>
-                    <th scope="col">{% trans "Aktion" %}</th>
-                    {% if show_facility_col %}
-                    <th scope="col">{% trans "Einrichtung" %}</th>
-                    {% endif %}
-                    <th scope="col">{% trans "Zieltyp" %}</th>
-                    {% if not show_facility_col %}
-                    <th scope="col">{% trans "Ziel-ID" %}</th>
-                    <th scope="col">{% trans "Details" %}</th>
-                    {% endif %}
-                    <th scope="col">{% trans "IP" %}</th>
-                </tr>
-            </thead>
+            <tr>
+                {% include "components/_standard_table_headers.html" %}
+            </tr>
+        </thead>
             <tbody>
                 {% for entry in page_obj %}
                 {% url detail_url_name pk=entry.pk as detail_url %}
                 <tr class="hover:bg-canvas" data-testid="audit-row" data-action="{{ entry.action }}">
-                    <td data-label="{% trans 'Zeitstempel' %}" class="whitespace-nowrap">
-                        <span class="text-[13px] font-mono">{{ entry.timestamp|date:"DATETIME_FORMAT" }}</span>
+                    {% url detail_url_name pk=entry.pk as row_url %}
+                    {% table_record row_url entry.timestamp|date:"DATETIME_FORMAT" as row_link %}
+                {% for column in list_columns.columns %}
+                {% if column.base == "id" %}
+                {% table_cell_url row_link column.linked as cell_url %}
+                <td data-label="ID">{% include "components/_list_id.html" with pk=entry.pk url=cell_url label=entry.get_action_display testid="audit-detail-link" only %}</td>
+                {% elif column.base == "timestamp" %}
+                <td data-label="{% trans 'Zeitstempel' %}" class="whitespace-nowrap font-mono">
+                        {% table_value row_link column.linked %}{{ entry.timestamp|date:"DATETIME_FORMAT" }}{% endtable_value %}
                     </td>
-                    <td data-label="ID">{% include "components/_list_id.html" with pk=entry.pk url=detail_url label=entry.get_action_display testid="audit-detail-link" only %}</td>
-                    <td data-label="{% trans 'Benutzer' %}" class="whitespace-nowrap">
-                        {% if entry.user %}{{ entry.user }}{% else %}<span class="text-ink-muted">–</span>{% endif %}
+                {% elif column.base == "user" %}
+                <td data-label="{% trans 'Benutzer' %}" class="whitespace-nowrap">
+                        {% if entry.user %}{% table_value row_link column.linked %}{{ entry.user }}{% endtable_value %}{% else %}<span class="text-ink-muted">–</span>{% endif %}
                     </td>
-                    <td data-label="{% trans 'Aktion' %}" class="whitespace-nowrap">
+                {% elif column.base == "action" %}
+                <td data-label="{% trans 'Aktion' %}" class="whitespace-nowrap">
+                        {% table_value row_link column.linked %}
                         <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[12px] font-semibold bg-accent-light text-accent">
                             {{ entry.get_action_display }}
                         </span>
+                        {% endtable_value %}
                     </td>
-                    {% if show_facility_col %}
-                    <td data-label="{% trans 'Einrichtung' %}">
+                {% elif column.base == "facility" %}
+                <td data-label="{% trans 'Einrichtung' %}">
+                        {% table_value row_link column.linked %}
                         {% if entry.facility %}{{ entry.facility.name }}{% else %}<span class="text-ink-muted">{% trans "(System)" %}</span>{% endif %}
+                        {% endtable_value %}
                     </td>
-                    {% endif %}
-                    <td data-label="{% trans 'Zieltyp' %}">{{ entry.target_type|default:"–" }}</td>
-                    {% if not show_facility_col %}
-                    <td data-label="{% trans 'Ziel-ID' %}" class="text-[12px] font-mono text-ink-muted">{{ entry.target_id|default:"–" }}</td>
-                    <td data-label="{% trans 'Details' %}" class="max-w-xs truncate">{{ entry.detail|json_summary }}</td>
-                    {% endif %}
-                    <td data-label="{% trans 'IP' %}" class="text-[12px] font-mono text-ink-muted whitespace-nowrap">{{ entry.ip_address|default:"–" }}</td>
+                {% elif column.base == "target_type" %}
+                <td data-label="{% trans 'Zieltyp' %}">{% table_value row_link column.linked %}{{ entry.target_type|default:"–" }}{% endtable_value %}</td>
+                {% elif column.base == "target_id" %}
+                <td data-label="{% trans 'Ziel-ID' %}" class="text-[12px] font-mono text-ink-muted">{% table_value row_link column.linked %}{{ entry.target_id|default:"–" }}{% endtable_value %}</td>
+                {% elif column.base == "detail" %}
+                <td data-label="{% trans 'Details' %}" class="max-w-xs truncate">{% table_value row_link column.linked %}{{ entry.detail|json_summary }}{% endtable_value %}</td>
+                {% elif column.base == "ip_address" %}
+                <td data-label="{% trans 'IP' %}" class="text-[12px] font-mono text-ink-muted whitespace-nowrap">{% table_value row_link column.linked %}{{ entry.ip_address|default:"–" }}{% endtable_value %}</td>
+                {% endif %}
+                {% endfor %}
+                {% include "components/_standard_table_open.html" %}
                 </tr>
                 {% endfor %}
             </tbody>
@@ -61,30 +64,7 @@ unveraendert.{% endcomment %}
     </div>
 
     {# Mobile Cards #}
-    <div class="sm:hidden p-2 space-y-2">
-        {% for entry in page_obj %}
-        {% url detail_url_name pk=entry.pk as detail_url %}
-        <div class="bg-surface border border-subtle rounded-[10px] p-3" data-action="{{ entry.action }}">
-            <div class="flex items-center justify-between">
-                <span class="text-sm font-medium text-ink">{{ entry.timestamp|date:"DATETIME_FORMAT" }}</span>
-                <span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-accent-light text-accent">
-                    {{ entry.get_action_display }}
-                </span>
-            </div>
-            <div class="mt-1 text-xs text-ink-muted">
-                {% if entry.user %}{{ entry.user }}{% else %}–{% endif %}
-                {% if show_facility_col %}· {% if entry.facility %}{{ entry.facility.name }}{% else %}{% trans "(System)" %}{% endif %}
-                {% endif %}
-                · {{ entry.target_type|default:"–" }}
-            </div>
-            <div class="text-xs text-ink-muted">ID: {% include "components/_list_id.html" with pk=entry.pk url=detail_url label=entry.get_action_display testid="audit-detail-link" only %}</div>
-        </div>
-        {% endfor %}
-    </div>
-
     {% include "components/_pagination.html" with page=page_obj extra_params=pagination_params %}
-    </div>
-
     {% else %}
     {% include "components/_empty_state.html" with icon="check" message=_("Keine Einträge gefunden.") %}
     {% endif %}

@@ -620,7 +620,7 @@ class TestDomainConceptRetentionAndRls:
 # inventory, third-country transfers and history redaction.
 # ---------------------------------------------------------------------------
 
-_NUMBER_WORDS = {7: "sieben", 8: "acht", 9: "neun", 10: "zehn", 11: "elf", 12: "zwölf"}
+_NUMBER_WORDS = {7: "sieben", 8: "acht", 9: "neun", 10: "zehn", 11: "elf", 12: "zwölf", 13: "dreizehn"}
 _DSFA_ROW_RE = re.compile(r"^\|\s*(\d+)\s*\|\s*([^|]*?)\s*\|\s*([^|]*?)\s*\|\s*`([^`|]+)`\s*\|", re.MULTILINE)
 _SENTENCE_SPLIT_RE = re.compile(r"(?<=[.;:])\s+")
 
@@ -755,6 +755,7 @@ class TestRetentionInventory:
                 "retention_handover_notes_days",
                 "retention_personal_notes_days",
                 "client_trash_days",
+                "knowledge_trash_days",
                 "auditlog_retention_months",
                 "deletion_request_retention_days",
                 "eventhistory_detail_months",

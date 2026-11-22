@@ -16,8 +16,10 @@ from django.urls import reverse
 from django.utils.translation import gettext as _
 
 from core.models import Case, Client, DocumentType, FieldTemplate, SavedListFilter
+from core.services.extended_list_tables import EXTENDED_LISTS, table_layout
 from core.services.field_filters import _values, filterable_fields
 from core.services.file_vault.encryption import encrypt_field, safe_decrypt
+from core.services.list_columns import IDENTIFIER_COLUMN, RECORD_LINK_LISTS, record_link_layout
 from core.services.list_periods import PERIOD_KEYS, PERIOD_PRESETS, period_url_params
 
 DASHBOARD_PINNABLE_KINDS = ("events", "clients", "cases")
@@ -32,6 +34,9 @@ class SavedFilterConflictError(Exception):
 
 
 def _check_access(facility, user, kind):
+    if kind in EXTENDED_LISTS:
+        EXTENDED_LISTS[kind].check_access(facility, user)
+        return
     if kind not in SavedListFilter.ListKind.values:
         raise Http404
     if not facility or user.facility_id != facility.pk:
@@ -111,6 +116,15 @@ def dashboard_pinned_views(facility, user):
 
 def resolve_list_filter_state(kind, params, facility, user, *, today=None):
     _check_access(facility, user, kind)
+    if kind in EXTENDED_LISTS:
+        state = {
+            key: value
+            for key, field in EXTENDED_LISTS[kind].saved_filters.items()
+            if (value := field.normalize(params.get(key), facility, user))
+        }
+        if kind == "activities" and {"date_from", "date_to"} <= state.keys() and state["date_from"] > state["date_to"]:
+            return {}
+        return state
     if kind == "field_templates":
         choices = {"field_type": FieldTemplate.FieldType.values, "is_active": ("true", "false")}
         return {key: params[key] for key, values in choices.items() if params.get(key) in values}
@@ -166,6 +180,12 @@ def make_definition(kind, params, facility, user):
         raise ValidationError(_("Entfernen Sie die Freitextsuche, bevor Sie den Filter speichern."))
     resolved = resolve_list_filter_state(kind, params, facility, user)
     state = _relative_params(resolved)
+    if kind in EXTENDED_LISTS:
+        fields = EXTENDED_LISTS[kind].saved_filters
+        meta = {"q", "sort", "saved", "adjust_saved", "saved_revision", "no_default", "page", "definition_kind", "cols"}
+        if any(params.get(key) and (key not in fields or key not in state) for key in set(params) - meta):
+            raise ValidationError(_("Dieser Filter muss angepasst werden."))
+        return {"version": 1, "params": state, "fields": []}
     filter_keys = {"stage", "age", "status", "field_type", "is_active", "doc_type", "e.doc_type", "e.not"}
     if kind == "knowledge":
         filter_keys.add("category")
@@ -245,6 +265,13 @@ def restore_definition(definition, kind, facility, user, *, today=None):
         return {}, False
     if "q" in params or any(key.startswith(("f.", "e.f.")) for key in params):
         return {}, False
+    if kind in EXTENDED_LISTS:
+        resolved = resolve_list_filter_state(kind, params, facility, user)
+        return resolved, not definition["fields"] and set(definition) == {
+            "version",
+            "params",
+            "fields",
+        } and resolved == params
     available = {
         prefix: {str(field.pk): field for field in fields} for prefix, fields in _field_blocks(params, facility, user)
     }
@@ -382,16 +409,9 @@ def mutate_saved_filter(facility, user, kind, operation, *, pk=None, revision=No
 
 
 def list_url(kind, filters=None, *, saved=None, revision=None):
-    url = reverse(
-        "core:"
-        + {
-            "events": "event_list",
-            "clients": "client_list",
-            "cases": "case_list",
-            "field_templates": "config_fieldtemplate_list",
-            "knowledge": "knowledge_editorial",
-        }[kind]
-    )
+    from core.services.list_columns import LIST_ROUTES
+
+    url = reverse("core:" + LIST_ROUTES[kind])
     params = period_url_params(filters or {})
     if saved:
         params.update(saved=str(saved), saved_revision=str(revision))
@@ -441,7 +461,7 @@ def saved_filter_guard(request, kind, *, load_default=False):
     return None
 
 
-def saved_filter_context(request, kind, filters):
+def saved_filter_context(request, kind, filters, *, configuration=None):
     facility, user = request.current_facility, request.user
     selected = None
     selection_key = "adjust_saved" if request.GET.get("adjust_saved") else "saved"
@@ -453,7 +473,7 @@ def saved_filter_context(request, kind, filters):
         if selected and selected.is_view:
             from core.services.list_columns import column_configuration
 
-            config = column_configuration(request, kind, editor=True)
+            config = configuration or column_configuration(request, kind, editor=True)
             current = make_view_definition(
                 kind,
                 state,
@@ -461,10 +481,22 @@ def saved_filter_context(request, kind, filters):
                 user,
                 [column["key"] for column in config["columns"]],
                 linked_columns=config["linked_columns"],
+                layout=config["layout"],
             )
         elif selected:
             current = make_definition(kind, state, facility, user)
-        dirty = bool(selected and decode_definition(selected) != current)
+        stored = decode_definition(selected) if selected else None
+        if (
+            kind in RECORD_LINK_LISTS
+            and selected
+            and selected.is_view
+            and isinstance(stored, dict)
+            and "layout" not in stored
+            and IDENTIFIER_COLUMN not in (stored.get("columns") or [])
+            and current.get("columns", [None])[0:1] == [IDENTIFIER_COLUMN]
+        ):
+            current["columns"] = current["columns"][1:]
+        dirty = bool(selected and stored != current)
     except ValidationError:
         dirty = True
     dirty = dirty or bool(selected and filters.get("q"))
@@ -501,6 +533,17 @@ def saved_filter_context(request, kind, filters):
         "manage_url": reverse("core:saved_filter_manage", kwargs={"list_kind": kind}) + ("?" + query if query else ""),
         "reset_url": list_url(kind, {"no_default": "1"}),
     }
+    if kind in EXTENDED_LISTS and configuration is not None:
+        by_id = {str(item.pk): item for item in personal if not item.is_view}
+        ui["pins"] = [
+            {
+                "id": item.pk,
+                "name": saved_filter_name(item),
+                "url": reverse("core:saved_filter_load", kwargs={"list_kind": kind, "pk": item.pk}),
+            }
+            for identifier in configuration["layout"]["pinned_filters"]
+            if (item := by_id.get(identifier)) is not None and restore_saved_definition(item, kind, facility, user)[1]
+        ]
     if selected:
         ui["edit_url"] = (
             reverse("core:saved_filter_edit", kwargs={"list_kind": kind, "pk": selected.pk})
@@ -537,6 +580,12 @@ def preserve_saved_filter_chips(request, chips, *, url_key="remove_url"):
 
 
 def saved_filter_preview(kind, state, facility, user):
+    if kind in EXTENDED_LISTS:
+        return [
+            {"label": f"{item.label} · {item.value_label(state[key], facility, user)}"}
+            for key, item in EXTENDED_LISTS[kind].saved_filters.items()
+            if key in state
+        ]
     if kind == "knowledge":
         from core.services.knowledge import editorial_fields, editorial_filter_chips, editorial_filter_state
 
@@ -597,7 +646,7 @@ def _view_field_schema(keys, catalogue, facility):
     return result
 
 
-def make_view_definition(kind, params, facility, user, columns, *, linked_columns=None):
+def make_view_definition(kind, params, facility, user, columns, *, linked_columns=None, layout=None):
     from core.services.list_columns import column_catalogue, editorial_linked_columns
     from core.services.list_ordering import resolve_ordering
 
@@ -623,14 +672,29 @@ def make_view_definition(kind, params, facility, user, columns, *, linked_column
         # Omit the default so existing snapshots keep their original identity.
         if selection != editorial_linked_columns(columns):
             definition["linked_columns"] = selection
+    if layout is not None and kind in EXTENDED_LISTS:
+        definition["layout"] = table_layout(kind, layout)
+        definition["layout"]["pinned_filters"] = []
+    elif kind in RECORD_LINK_LISTS and layout is not None:
+        normalized = record_link_layout(layout)
+        if normalized != record_link_layout():
+            definition["layout"] = normalized
     return definition
 
 
 def valid_view_definition(definition, kind, facility, user):
-    keys = set(definition)
-    if kind == "knowledge":
-        keys -= {"linked_columns"}
-    if keys != {"version", "filters", "columns", "sort", "schema"}:
+    keys = {"version", "filters", "columns", "sort", "schema"}
+    if "layout" in definition and kind in EXTENDED_LISTS:
+        if definition["layout"] != table_layout(kind, definition["layout"]) or definition["layout"]["pinned_filters"]:
+            return False
+        keys.add("layout")
+    if "linked_columns" in definition and kind == "knowledge":
+        keys.add("linked_columns")
+    if kind in RECORD_LINK_LISTS and "layout" in definition:
+        if definition["layout"] != record_link_layout(definition["layout"]):
+            return False
+        keys.add("layout")
+    if set(definition) != keys:
         return False
     try:
         candidate = make_view_definition(
@@ -640,6 +704,7 @@ def valid_view_definition(definition, kind, facility, user):
             user,
             definition["columns"],
             linked_columns=definition.get("linked_columns"),
+            layout=definition.get("layout"),
         )
     except (ValidationError, TypeError, AttributeError):
         return False
@@ -647,6 +712,7 @@ def valid_view_definition(definition, kind, facility, user):
         set(candidate) == set(definition)
         and candidate["schema"] == definition["schema"]
         and candidate.get("linked_columns") == definition.get("linked_columns")
+        and candidate.get("layout") == definition.get("layout")
     )
 
 
@@ -670,10 +736,17 @@ def view_column_configuration(request, kind):
         if valid
         else repair_view_columns(definition, kind, request.current_facility, request.user)
     )
-    return {
+    result = {
         "columns": columns,
         "linked_columns": definition.get("linked_columns") if isinstance(definition, dict) else None,
     }
+    if kind in EXTENDED_LISTS:
+        stored_layout = definition.get("layout") if isinstance(definition, dict) else None
+        result["layout"] = table_layout(kind, stored_layout)
+    elif kind in RECORD_LINK_LISTS:
+        stored_layout = definition.get("layout") if isinstance(definition, dict) else None
+        result["layout"] = record_link_layout(stored_layout) if stored_layout is not None else None
+    return result
 
 
 def repair_view_columns(definition, kind, facility, user):
@@ -717,31 +790,37 @@ def _schema_fingerprint(definition):
 
 def _view_draft(request, kind, saved):
     draft = getattr(request, "session", {}).get("list_view_columns", {}).get(kind, {})
-    identity = [str(request.current_facility.pk), str(saved.pk), str(saved.revision)]
+    identity = [str(saved.facility_id), str(saved.pk), str(saved.revision)]
     if draft.get("identity") != identity:
         return None
     definition = make_view_definition(kind, {}, request.current_facility, request.user, draft.get("columns"))
     if draft.get("schema") != _schema_fingerprint(definition):
         raise ValidationError(_("Der Spaltenentwurf muss neu geladen werden."))
+    if kind in EXTENDED_LISTS and "layout" in draft and draft["layout"] != table_layout(kind, draft["layout"]):
+        raise ValidationError(_("Der Spaltenentwurf muss neu geladen werden."))
+    if kind in RECORD_LINK_LISTS and "layout" in draft and draft["layout"] != record_link_layout(draft["layout"]):
+        raise ValidationError(_("Der Spaltenentwurf muss neu geladen werden."))
     return draft
 
 
-def set_view_columns(request, kind, columns, revision, *, linked_columns=None):
+def set_view_columns(request, kind, columns, revision, *, linked_columns=None, layout=None):
     saved = read_saved_filter(
         request.current_facility, request.user, kind, request.GET.get("saved") or request.GET.get("adjust_saved")
     )
     if not saved.is_view or saved.revision != revision:
         raise SavedFilterConflictError
     definition = make_view_definition(
-        kind, {}, request.current_facility, request.user, columns, linked_columns=linked_columns
+        kind, {}, request.current_facility, request.user, columns, linked_columns=linked_columns, layout=layout
     )
     drafts = request.session.get("list_view_columns", {})
     drafts[kind] = {
-        "identity": [str(request.current_facility.pk), str(saved.pk), str(saved.revision)],
+        "identity": [str(saved.facility_id), str(saved.pk), str(saved.revision)],
         "columns": columns,
         "schema": _schema_fingerprint(definition),
     }
     if "linked_columns" in definition:
         drafts[kind]["linked_columns"] = definition["linked_columns"]
+    if "layout" in definition:
+        drafts[kind]["layout"] = definition["layout"]
     request.session["list_view_columns"] = drafts
     return saved

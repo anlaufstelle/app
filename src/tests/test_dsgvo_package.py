@@ -282,13 +282,14 @@ class TestDsfaExtendedRetentionPlaceholders:
         assert rows[8] == ("Inhalte früherer Fassungen eines Ereignisses", "24 Monate")
         assert rows[9] == ("Chronologie früherer Fassungen (nach ihrer Redaktion)", "24 Monate")
         assert rows[10] == ("Übergabenotizen (Schichtnotizen)", "90 Tage")
+        assert rows[13] == ("Papierkorb-Frist für gelöschte Wissensartikel", "30 Tage")
 
     def test_check_prosa_is_removed(self, facility):
         """Jede Fristenzeile enthält den konfigurierten Ist-Wert (Refs #1775)."""
         content, _ = render_document("dsfa", facility)
         rows = _retention_rows(content)
 
-        assert sorted(rows) == list(range(1, 13)), f"§ 2.3 no longer lists twelve periods: {rows}"
+        assert sorted(rows) == list(range(1, 14)), f"§ 2.3 no longer lists thirteen periods: {rows}"
         for nr, (frist, wert) in rows.items():
             assert "{{" not in wert, f"Frist {nr} ({frist}) traegt einen ungerenderten Platzhalter: {wert!r}"
             # Zeile 4 ist die einzige nicht-numerische ("keine" bzw.
@@ -299,7 +300,7 @@ class TestDsfaExtendedRetentionPlaceholders:
         # Die alte Prosa-Fassung im Einleitungssatz ("die uebrigen vier stehen
         # mit ihrem Standardwert und sind vor Freigabe zu pruefen").
         assert "Standardwert" not in content
-        assert "Alle zwölf sind unten mit dem für diese Einrichtung **tatsächlich konfigurierten** Wert" in content
+        assert "Alle dreizehn sind unten mit dem für diese Einrichtung **tatsächlich konfigurierten** Wert" in content
 
     def test_document_type_override_placeholder_is_replaced(self, facility):
         content, _ = render_document("dsfa", facility)

@@ -1,0 +1,36 @@
+{% extends "components/_filter_bar.html" %}
+{% load i18n %}
+{% block filter_attributes %}id="standard-table-filters" method="get" action="{{ list_search_url }}" novalidate
+    hx-get="{{ list_search_url }}" hx-trigger="submit, change target:[data-standard-table-filter]" hx-target="#standard-table" hx-select="#standard-table"
+    hx-swap="outerHTML" hx-push-url="true" hx-sync="#standard-table:replace" hx-indicator="#standard-table-spinner"{% endblock %}
+{% block filter_search %}
+    {% if standard_table_search %}
+    <input type="hidden" name="q" value="{{ q }}" data-list-search-query
+           hx-get="{{ list_search_url }}" hx-trigger="list-search" hx-include="#standard-table-filters">
+    {% endif %}
+    {% for key, value in standard_table_hidden.items %}<input type="hidden" name="{{ key }}" value="{{ value }}">{% endfor %}
+{% endblock %}
+{% block filter_disclosure %}
+    {% if standard_table_controls or standard_table_search %}{{ block.super }}{% endif %}
+{% endblock %}
+{% block filter_fallback_search %}{% endblock %}
+{% block filter_segment %}
+    <div id="standard-table-quick" class="contents">
+        {% for control in standard_table_controls %}{% if control.quick %}
+            {% include "components/_standard_table_filter.html" %}
+        {% endif %}{% endfor %}
+    </div>
+{% endblock %}
+{% block filter_panel %}
+    <div class="grid gap-3">
+        {% for control in standard_table_controls %}{% if not control.quick %}
+            {% include "components/_standard_table_filter.html" %}
+        {% endif %}{% endfor %}
+    </div>
+{% endblock %}
+{% block filter_actions %}
+    {% for item in saved_filter_ui.pins %}
+    <a href="{{ item.url }}" class="btn-secondary inline-flex min-h-11 items-center px-3">{{ item.name }}</a>
+    {% endfor %}
+    {% include "components/_saved_list_filters.html" %}
+{% endblock %}

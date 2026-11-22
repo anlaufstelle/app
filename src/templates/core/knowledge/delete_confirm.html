@@ -1,13 +1,15 @@
 {% extends "base.html" %}
-{% load i18n %}
+{% load i18n nav_tags %}
 
-{% block title %}{% trans "Artikel löschen" %} – Anlaufstelle{% endblock %}
+{% block title %}{{ heading }} – Anlaufstelle{% endblock %}
 
 {% block content %}
 <div class="max-w-lg space-y-4">
-    <h1 data-mobile-heading class="text-[22px] font-bold text-ink">
-        {% if purge %}{% trans "Artikel endgültig löschen" %}{% elif requires_approval or pending %}{% trans "Artikel-Löschantrag" %}{% else %}{% trans "In den Papierkorb verschieben" %}{% endif %}
-    </h1>
+    {% if purge %}{% url 'core:knowledge_trash' as back_url %}
+    {% else %}{% url cancel_route article.pk as back_url %}{% endif %}
+    {% trans "Abbrechen" as back_label %}
+    {% back_link back_url back_label %}
+    <h1 data-mobile-heading class="text-[22px] font-bold text-ink">{{ heading }}</h1>
     <p class="font-semibold text-ink break-words">{{ article.latest_revision.title }}</p>
     {% if error %}<p id="knowledge-delete-error" role="alert" class="text-sm text-red-700">{{ error }}</p>{% endif %}
     {% if pending %}
@@ -34,7 +36,6 @@
         </div>
         {% endif %}
         <div class="flex flex-wrap gap-2">
-            <a href="{% if purge %}{% url 'core:knowledge_trash' %}{% else %}{% url cancel_route article.pk %}{% endif %}" class="btn-secondary inline-flex min-h-[44px] items-center px-3.5">{% trans "Abbrechen" %}</a>
             <button type="submit" class="min-h-[44px] rounded-md bg-red-700 px-3.5 text-sm font-medium text-white hover:bg-red-800">
                 {% if purge %}{% trans "Endgültig löschen" %}{% elif requires_approval %}{% trans "Löschantrag stellen" %}{% else %}{% trans "In den Papierkorb verschieben" %}{% endif %}
             </button>

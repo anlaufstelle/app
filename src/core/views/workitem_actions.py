@@ -54,6 +54,7 @@ from core.views.mixins import (
     is_idempotency_conflict,
 )
 from core.views.utils import safe_redirect_path
+from core.views.workitems import workitem_card_context
 
 
 def _workitem_conflict_response(workitem, client_expected, *, error="conflict"):
@@ -136,7 +137,7 @@ def _build_recent_done_oob(request, workitem):
     )
     card_html = render_to_string(
         "core/workitems/partials/item_card.html",
-        {"wi": workitem},
+        {"wi": workitem, **workitem_card_context(request)},
         request=request,
     )
     return empty_oob + count_html + f'<div hx-swap-oob="afterbegin:#recent-done-items">{card_html}</div>'
@@ -275,7 +276,11 @@ class WorkItemStatusUpdateView(AssistantOrAboveRequiredMixin, IdempotentCreateMi
         if request.headers.get("HX-Request") == "true":
             if request.POST.get("hide"):
                 return HttpResponse(_build_recent_done_oob(request, workitem))
-            return render(request, "core/workitems/partials/item_card.html", {"wi": workitem})
+            return render(
+                request,
+                "core/workitems/partials/item_card.html",
+                {"wi": workitem, **workitem_card_context(request)},
+            )
 
         messages.success(request, _("Status aktualisiert."))
         next_url = safe_redirect_path(request.POST.get("next"))

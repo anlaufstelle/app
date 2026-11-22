@@ -967,6 +967,7 @@ BACKLINK_EXEMPT: frozenset[str] = frozenset(
         "statistics",
         "statistics_report_releases",
         "dsgvo_package",
+        "facility_legal_hold_list",
         # Operative Listen (die Heimat selbst — ein Rücklink zeigte auf sich)
         "zeitstrom",
         "activity_list",
@@ -1012,6 +1013,11 @@ BACKLINK_EXEMPT: frozenset[str] = frozenset(
 VIEW_PROVIDED_BACKLINK: dict[str, str] = {
     "dashboard_layout": "The editor returns to the dashboard for the signed-in role.",
     "knowledge_statistic": "Article statistics return to the editorial list.",
+    "knowledge_hold_list": "Article holds return to the editorial list.",
+    "knowledge_hold": "The hold view returns to the holds list or the current article's protected versions.",
+    "knowledge_trash": "The article trash returns to the editorial list.",
+    "knowledge_delete": "The confirmation returns to the article's readable or editable view.",
+    "knowledge_purge": "The purge confirmation returns to the article trash.",
     "list_columns": "The view resolves the list kind and preserves the validated return query.",
     "saved_filter_manage": "The view resolves the list kind and preserves the normalized filter query.",
     "saved_filter_create": "The view resolves the list kind and preserves the normalized filter query.",

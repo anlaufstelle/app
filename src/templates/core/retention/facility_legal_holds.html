@@ -1,7 +1,9 @@
 {% extends "base.html" %}
-{% load i18n nav_tags %}
+{% load i18n nav_tags table_links %}
 
 {% block title %}{% trans "Legal Holds" %} – Anlaufstelle{% endblock %}
+
+{% block header_search %}{% include "components/_standard_table_search.html" %}{% endblock %}
 
 {% block content %}
 <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
@@ -10,68 +12,53 @@
 </div>
 {% subnav "datenschutz" %}
 
-<form method="get" class="card p-4 mb-4 flex flex-wrap items-end gap-3" novalidate>
-    <div>
-        <label for="hold-target-type" class="block mb-1 text-sm font-medium">{% trans "Zieltyp" %}</label>
-        <select id="hold-target-type" name="target_type" class="rounded-md border-subtle bg-surface text-sm">
-            <option value="">{% trans "Alle" %}</option>
-            {% for value, label in target_types.items %}
-            <option value="{{ value }}"{% if selected_type == value %} selected{% endif %}>{{ label }}</option>
-            {% endfor %}
-        </select>
-    </div>
-    <div>
-        <label for="hold-status" class="block mb-1 text-sm font-medium">{% trans "Status" %}</label>
-        <select id="hold-status" name="status" class="rounded-md border-subtle bg-surface text-sm">
-            {% for value, label in statuses.items %}
-            <option value="{{ value }}"{% if selected_status == value %} selected{% endif %}>{{ label }}</option>
-            {% endfor %}
-        </select>
-    </div>
-    <button type="submit" class="btn-primary min-h-[44px] px-3.5">{% trans "Filtern" %}</button>
-    {% if selected_type or selected_status != "active" %}
-    <a href="{% url 'core:facility_legal_hold_list' %}" class="btn-secondary inline-flex min-h-[44px] items-center px-3.5">{% trans "Zurücksetzen" %}</a>
-    {% endif %}
-</form>
-
-<div class="list-frame">
+<div id="standard-table" class="list-frame" data-list-frame data-list-table hx-select="#standard-table" hx-history="false">
+    {% include "components/_standard_table_controls.html" %}
     {% if page.object_list %}
     <div class="overflow-x-auto">
         <table class="list-table" aria-label="{% trans 'Legal Holds' %}">
-            <thead><tr>
-                <th scope="col">{% trans "Zieltyp" %}</th>
-                <th scope="col">{% trans "Datensatz" %}</th>
-                <th scope="col">{% trans "Status" %}</th>
-                <th scope="col">{% trans "Wiedervorlage oder Ablauf" %}</th>
-                <th scope="col">{% trans "Gesetzt von" %}</th>
-                <th scope="col">{% trans "Gesetzt am" %}</th>
-            </tr></thead>
+            <thead>
+            <tr>
+                {% include "components/_standard_table_headers.html" %}
+            </tr>
+        </thead>
             <tbody>
                 {% for hold in page %}
                 <tr>
-                    <td data-label="{% trans 'Zieltyp' %}">{{ hold.target_type_label }}</td>
-                    <td data-label="{% trans 'Datensatz' %}" class="[overflow-wrap:anywhere]">
-                        {% if hold.target_url %}
-                        <a href="{{ hold.target_url }}" class="text-accent hover:underline">{{ hold.target_label }}</a>
-                        {% else %}
-                        {{ hold.target_label }}
-                        {% endif %}
+                    {% table_record hold.target_url hold.target_label as row_link %}
+                {% for column in list_columns.columns %}
+                {% if column.base == "target_type" %}
+                <td data-label="{% trans 'Zieltyp' %}">{% table_value row_link column.linked %}{{ hold.target_type_label }}{% endtable_value %}</td>
+                {% elif column.base == "target_id" %}
+                <td data-label="{% trans 'Datensatz' %}" class="[overflow-wrap:anywhere]">
+                        {% table_value row_link column.linked %}{{ hold.target_label }}{% endtable_value %}
                     </td>
-                    <td data-label="{% trans 'Status' %}">
+                {% elif column.base == "status" %}
+                <td data-label="{% trans 'Status' %}">
+                        {% table_value row_link column.linked %}
                         {% if hold.dismissed_at %}{% trans "Aufgehoben" %}
                         {% elif hold.is_active %}{% trans "Aktiv" %}
                         {% else %}{% trans "Abgelaufen" %}{% endif %}
+                        {% endtable_value %}
                     </td>
-                    <td data-label="{% trans 'Wiedervorlage oder Ablauf' %}">
+                {% elif column.base == "review_on" %}
+                <td data-label="{% trans 'Wiedervorlage oder Ablauf' %}">
+                        {% table_value row_link column.linked %}
                         {% if hold.review_on %}
                         {% trans "Wiedervorlage" %} · {{ hold.review_on|date:"DATE_FORMAT" }}
                         {% if hold.overdue %}<span class="block font-semibold">{% trans "Überfällig" %}</span>{% endif %}
                         {% elif hold.expires_at %}
                         {% trans "Ablauf" %} · {{ hold.expires_at|date:"DATE_FORMAT" }}
                         {% else %}–{% endif %}
+                        {% endtable_value %}
                     </td>
-                    <td data-label="{% trans 'Gesetzt von' %}">{{ hold.created_by }}</td>
-                    <td data-label="{% trans 'Gesetzt am' %}">{{ hold.created_at|date:"DATETIME_FORMAT" }}</td>
+                {% elif column.base == "created_by" %}
+                <td data-label="{% trans 'Gesetzt von' %}">{% table_value row_link column.linked hold.created_by %}{{ hold.created_by }}{% endtable_value %}</td>
+                {% elif column.base == "created_at" %}
+                <td data-label="{% trans 'Gesetzt am' %}">{% table_value row_link column.linked %}{{ hold.created_at|date:"DATETIME_FORMAT" }}{% endtable_value %}</td>
+                {% endif %}
+                {% endfor %}
+                {% include "components/_standard_table_open.html" %}
                 </tr>
                 {% endfor %}
             </tbody>

@@ -1,33 +1,37 @@
 {% load i18n %}
-{% if filter_form_oob %}{% include "components/_saved_list_filters.html" with saved_oob=1 %}{% endif %}
+{% if filter_form_oob %}
+{% include "core/config/field_templates/partials/filters.html" %}
+{% include "core/config/field_templates/partials/result_count.html" %}
+{% include "core/config/field_templates/partials/status.html" %}
+{% endif %}
+{% include "components/_list_filter_chips.html" with filter_target="#fieldtemplate-table" filter_spinner="fieldtemplate-table-spinner" %}
 {% if list_columns.customized %}
 {% include "components/_list_columns_table.html" %}
 {% include "components/_pagination.html" with page=field_templates extra_params=pagination_params %}
 {% else %}
 {% if field_templates %}
-<div class="overflow-x-auto">
-    <table class="w-full text-left" aria-label="{% trans 'Feldvorlagen' %}">
+<div class="sm:overflow-x-auto">
+    <table class="list-table" aria-label="{% trans 'Feldvorlagen' %}">
         <thead>
             <tr class="text-[12px] font-bold text-ink-muted uppercase tracking-wider bg-canvas border-b border-subtle-soft">
+                <th scope="col" class="px-4 py-0.5 w-40">ID</th>
                 <th scope="col" class="px-4 py-0.5" aria-sort="{{ list_ordering.columns.0.aria_sort }}">{% include "components/_list_sort_link.html" with column=list_ordering.columns.0 %}</th>
-                <th scope="col" class="px-4 py-0.5 hidden sm:table-cell" aria-sort="{{ list_ordering.columns.1.aria_sort }}">{% include "components/_list_sort_link.html" with column=list_ordering.columns.1 %}</th>
+                <th scope="col" class="px-4 py-0.5" aria-sort="{{ list_ordering.columns.1.aria_sort }}">{% include "components/_list_sort_link.html" with column=list_ordering.columns.1 %}</th>
                 <th scope="col" class="px-4 py-0.5" aria-sort="{{ list_ordering.columns.2.aria_sort }}">{% include "components/_list_sort_link.html" with column=list_ordering.columns.2 %}</th>
                 <th scope="col" class="px-4 py-0.5" aria-sort="{{ list_ordering.columns.3.aria_sort }}">{% include "components/_list_sort_link.html" with column=list_ordering.columns.3 %}</th>
-                <th scope="col" class="px-4 py-0.5 hidden md:table-cell">{% include "components/_list_sort_link.html" with column=list_ordering.columns.4 %}</th>
+                <th scope="col" class="px-4 py-0.5">{% include "components/_list_sort_link.html" with column=list_ordering.columns.4 %}</th>
                 <th scope="col" class="px-4 py-0.5" aria-sort="{{ list_ordering.columns.5.aria_sort }}">{% include "components/_list_sort_link.html" with column=list_ordering.columns.5 %}</th>
-                <th scope="col" class="px-4 py-0.5">ID</th>
                 <th scope="col" class="px-4 py-0.5 text-right">{% trans "Aktionen" %}</th>
             </tr>
         </thead>
         <tbody class="divide-y divide-subtle-soft border-b border-subtle-soft">
             {% for ft in field_templates %}
             <tr class="hover:bg-canvas transition-colors" data-testid="fieldtemplate-row">
-                <td class="px-4 py-3">
-                    <span class="text-[14px] font-semibold text-ink">{{ ft.name }}</span>
-                </td>
-                <td class="px-4 py-3 text-[13px] font-mono text-ink-muted hidden sm:table-cell">{{ ft.slug }}</td>
-                <td class="px-4 py-3 text-[13px] text-ink-soft">{{ ft.get_field_type_display }}</td>
-                <td class="px-4 py-3">
+                <td data-label="ID" class="px-4">{% url 'core:config_fieldtemplate_update' ft.pk as detail_url %}{% include "components/_list_id.html" with pk=ft.pk url=detail_url label=ft.name testid="fieldtemplate-edit-link" only %}</td>
+                <td data-label="{% trans 'Name' %}" class="font-semibold text-ink">{{ ft.name }}</td>
+                <td data-label="{% trans 'Slug' %}" class="font-mono text-ink-muted">{{ ft.slug }}</td>
+                <td data-label="{% trans 'Typ' %}">{{ ft.get_field_type_display }}</td>
+                <td data-label="{% trans 'Stufe' %}">
                     {% include "core/config/partials/field_protection.html" with protection=ft.protection show_roles=False show_origin=False show_index=False %}
                     {% for item in ft.protection_by_type %}
                     <div class="text-[12px] text-ink-muted" data-testid="field-index-status">
@@ -35,20 +39,19 @@
                     </div>
                     {% empty %}<span class="text-[12px] text-ink-muted">{% trans "Nicht zugeordnet; kein Suchindex" %}</span>{% endfor %}
                 </td>
-                <td class="px-4 py-3 text-[13px] text-ink-muted hidden md:table-cell" data-testid="fieldtemplate-usage">
+                <td data-label="{% trans 'Verwendung' %}" class="text-ink-muted" data-testid="fieldtemplate-usage">
                     {% blocktrans count n=ft.doctype_count %}{{ n }} Typ{% plural %}{{ n }} Typen{% endblocktrans %}
                     ·
                     {% blocktrans count n=ft.attachment_count %}{{ n }} Anhang{% plural %}{{ n }} Anhänge{% endblocktrans %}
                 </td>
-                <td class="px-4 py-3">
+                <td data-label="{% trans 'Status' %}">
                     {% if ft.is_active %}
                     {% include "components/_badge.html" with text=_("Aktiv") color="green" %}
                     {% else %}
                     {% include "components/_badge.html" with text=_("Inaktiv") color="gray" %}
                     {% endif %}
                 </td>
-                <td data-label="ID">{% url 'core:config_fieldtemplate_update' ft.pk as detail_url %}{% include "components/_list_id.html" with pk=ft.pk url=detail_url label=ft.name testid="fieldtemplate-edit-link" only %}</td>
-                <td class="px-4 py-3 text-right whitespace-nowrap">
+                <td data-label="{% trans 'Aktionen' %}" class="sm:text-right sm:whitespace-nowrap">
                     {% include "core/config/field_templates/partials/_copy_link.html" with source=ft only %}
                     <form method="post" action="{% url 'core:config_fieldtemplate_toggle' ft.pk %}" class="inline">
                         {% csrf_token %}

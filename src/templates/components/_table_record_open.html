@@ -1,0 +1,4 @@
+{% load i18n %}
+{% if row_link.url and not row_link.has_link %}
+<a href="{{ row_link.url }}" class="inline-flex min-h-11 items-center text-accent underline underline-offset-2 hover:no-underline" data-testid="table-record-open">{% trans "Öffnen" %}{% if row_link.label %}<span class="sr-only"> · {{ row_link.label }}</span>{% endif %}</a>
+{% endif %}

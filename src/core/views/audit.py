@@ -11,12 +11,13 @@ from core.models.user import User
 from core.services.audit.filters import day_bounds
 from core.services.scoping import get_scoped_object
 from core.utils.formatting import parse_date
-from core.views.mixins import FacilityAdminRequiredMixin, FilteredPaginatedListMixin, HTMXPartialMixin
+from core.views.mixins import FacilityAdminRequiredMixin, HTMXPartialMixin
+from core.views.standard_table import StandardTableMixin
 
 logger = logging.getLogger(__name__)
 
 
-class AuditLogListView(FacilityAdminRequiredMixin, FilteredPaginatedListMixin, HTMXPartialMixin, View):
+class AuditLogListView(FacilityAdminRequiredMixin, StandardTableMixin, HTMXPartialMixin, View):
     """Audit log list for admins with filters and pagination.
 
     Refs #1164: Equality-Filter (action, user) und ``pagination_params``
@@ -29,6 +30,9 @@ class AuditLogListView(FacilityAdminRequiredMixin, FilteredPaginatedListMixin, H
     partial_template_name = "core/audit/partials/table.html"
     page_size = AUDIT_PAGE_SIZE
     filter_fields = {"action": "action", "user": "user_id"}
+
+    table_kind = "audit"
+    search_fields = ["user__username", "target_type"]
 
     def get(self, request):
         facility = request.current_facility
@@ -49,15 +53,17 @@ class AuditLogListView(FacilityAdminRequiredMixin, FilteredPaginatedListMixin, H
             _, end = day_bounds(date_to)
             queryset = queryset.filter(timestamp__lt=end)
 
-        page = self.paginate(queryset, request)
+        page = self.paginate(self.table_queryset(queryset), request)
 
         # Users of the facility for dropdown
         facility_users = User.objects.filter(facility=facility).order_by("last_name", "first_name", "username")
 
-        pagination_params = self.pagination_params(
-            request,
-            extra_params={"date_from": date_from_str, "date_to": date_to_str},
-        )
+        filters = {
+            "action": request.GET.get("action", ""),
+            "user": request.GET.get("user", ""),
+            "date_from": date_from_str if date_from else "",
+            "date_to": date_to_str if date_to else "",
+        }
 
         context = {
             "page_obj": page,
@@ -67,7 +73,7 @@ class AuditLogListView(FacilityAdminRequiredMixin, FilteredPaginatedListMixin, H
             "filter_user": request.GET.get("user", ""),
             "filter_date_from": date_from_str,
             "filter_date_to": date_to_str,
-            "pagination_params": pagination_params,
+            **self.table_context(page, filters),
         }
 
         return self.render_htmx_or_full(context)

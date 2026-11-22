@@ -92,10 +92,10 @@ def _open(page, base_url):
 
 
 def _count(page, count):
-    counter = page.locator("#event-result-count")
-    expect(counter).to_have_count(1)
-    expect(counter).to_have_attribute("role", "status")
-    expect(counter).to_have_text(f"{count} Treffer")
+    expect(page.locator("#event-result-count")).to_have_text(f"{count} Treffer")
+    status = page.get_by_role("status").and_(page.locator("#event-list-status"))
+    message = f"{count} Kontakt gefunden" if count == 1 else f"{count} Kontakte gefunden"
+    expect(status).to_contain_text(message if count else "Kein Kontakt gefunden.")
 
 
 @pytest.mark.parametrize(("role_fixture", "middle_count", "has_case"), ROLES)

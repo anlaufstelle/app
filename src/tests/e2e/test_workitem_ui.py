@@ -3,6 +3,7 @@
 import re
 
 import pytest
+from playwright.sync_api import expect
 
 from tests.e2e._helpers import python_bin as _python
 from tests.e2e._helpers import wait_until
@@ -122,14 +123,15 @@ class TestWorkItemStatusHTMX:
 
     def test_accept_workitem_via_htmx(self, authenticated_page, base_url):
         page = authenticated_page
-        self._create_task(page, base_url)
+        title = "HTMX-Statustest"
+        self._create_task(page, base_url, title)
+        card = page.locator('div[id^="workitem-"]').filter(has=page.get_by_text(title, exact=True))
 
-        # "Übernehmen" klickt → Status wechselt zu In Bearbeitung (Refs #1146)
-        accept_btn = page.locator("button:has-text('Übernehmen')").first
-        accept_btn.click()
+        with page.expect_response(_ist_status_post):
+            card.get_by_role("button", name="Übernehmen", exact=True).click()
 
-        # Nach HTMX swap sollte "Erledigt"-Button sichtbar sein
-        page.locator("button:has-text('Erledigt')").first.wait_for(state="visible", timeout=5000)
+        expect(card.get_by_role("button", name="Erledigt", exact=True)).to_be_visible()
+        expect(card.get_by_role("button", name="Zurücksetzen", exact=True)).to_be_visible()
 
 
 class TestWorkItemBadge:
@@ -836,12 +838,12 @@ class TestWorkItemDoneConfirmation:
             row1.get_by_role("checkbox", name="Auswählen").check()
 
             page.select_option("#bulk-status", value="done")
-            page.once("dialog", lambda dialog: dialog.accept())
             page.locator("#bulk-status ~ button[type='submit']").click()
+            confirmation = page.get_by_role("dialog", name="Als erledigt markieren", exact=True)
+            expect(confirmation.get_by_text("Ausgewählte Aufgaben als erledigt markieren?")).to_be_visible()
+            confirmation.get_by_role("button", name="Als erledigt markieren", exact=True).click()
 
-            page.wait_for_url(re.compile(r"/workitems/"))
-            page.wait_for_load_state("domcontentloaded")
-            assert page.locator("[role='alert']:has-text('Aufgaben aktualisiert')").first.is_visible()
+            expect(page.locator("[role='alert']:has-text('Aufgaben aktualisiert')").first).to_be_visible()
             assert _status_of_done_confirm_item(e2e_env, 0) == "done"
             assert _status_of_done_confirm_item(e2e_env, 1) == "done"
         finally:
@@ -863,9 +865,12 @@ class TestWorkItemDoneConfirmation:
             row1.get_by_role("checkbox", name="Auswählen").check()
 
             page.select_option("#bulk-status", value="done")
-            gesehen = _erwarte_bestaetigung(page)
             page.locator("#bulk-status ~ button[type='submit']").click()
-            _warte_auf_abgewiesenen_dialog(page, gesehen)
+            confirmation = page.get_by_role("dialog", name="Als erledigt markieren", exact=True)
+            confirmation.get_by_role("button", name="Abbrechen", exact=True).click()
+            expect(confirmation).to_be_hidden()
+            expect(row0.get_by_role("checkbox", name="Auswählen")).to_be_checked()
+            expect(row1.get_by_role("checkbox", name="Auswählen")).to_be_checked()
             assert _status_of_done_confirm_item(e2e_env, 0) == "open"
             assert _status_of_done_confirm_item(e2e_env, 1) == "open"
         finally:

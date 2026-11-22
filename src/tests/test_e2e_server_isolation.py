@@ -56,6 +56,7 @@ def test_enforced_server_uses_separate_port_range(e2e_servers, monkeypatch, port
             assert enforced_ports.isdisjoint(clamav_ports)
         command = start.call_args.args[0]
         assert command[command.index("--bind") + 1] == f"127.0.0.1:{port}"
+        assert start.call_args.kwargs["env"]["E2E_PORT_BASE"] == str(port)
         assert start.call_args.kwargs["env"]["E2E_MFA_ENFORCE_ROLES"] == "1"
         cleanup.assert_called_once_with(port)
         ready.assert_called_once_with(url, process)

@@ -3,15 +3,17 @@
 
 {% block title %}{% trans "Audit-Log" %} – Anlaufstelle{% endblock %}
 
+{% block header_search %}{% include "components/_standard_table_search.html" %}{% endblock %}
+
 {% block content %}
 <h1 class="text-[22px] font-bold text-ink mb-6">{% trans "Audit-Log" %}</h1>
 
 {% subnav "datenschutz" %}
 
-{# Filter form (Refs #1836: gemeinsames Partial mit der System-Ebene) #}
-{% include "core/audit/partials/_filter_form.html" with form_id="audit-filter-form" filter_url_name="core:audit_log" target_id="audit-table" user_choices=facility_users %}
-
+<div id="standard-table" class="list-frame" data-list-frame data-list-table hx-select="#standard-table" hx-history="false">
+    {% include "components/_standard_table_controls.html" %}
 {# Table (swapped by HTMX) #}
 {% include "core/audit/partials/table.html" %}
 
+</div>
 {% endblock %}

@@ -1,6 +1,9 @@
 """E2E-Tests: Audit-Log — Zugang, Filter, Zugriffskontrolle."""
 
 import pytest
+from playwright.sync_api import expect
+
+from .test_event_list import open_filter_panel
 
 pytestmark = pytest.mark.e2e
 
@@ -34,9 +37,10 @@ class TestAuditLogAccess:
         assert page.locator("h1").filter(has_text="Audit-Log").is_visible()
 
         # Filter-Dropdown ist sichtbar und auf "login" voreingestellt
-        assert page.locator("select[name='action']").is_visible()
-        selected = page.locator("select[name='action']").input_value()
-        assert selected == "login", f"Erwarteter Filter 'login', bekam '{selected}'"
+        open_filter_panel(page, "standard-table")
+        action = page.locator("select[name='action']")
+        expect(action).to_be_visible()
+        expect(action).to_have_value("login")
 
         # Entweder Einträge mit action=login oder Leer-Zustand
         has_table = page.locator("#audit-table table").count() > 0

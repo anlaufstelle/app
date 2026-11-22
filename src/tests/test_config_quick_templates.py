@@ -205,7 +205,7 @@ def test_quick_template_row_opens_from_id_with_accessible_name(client, admin_use
     assert f'aria-label="{str(template.pk)[:8]} · Kurzkontakt"' in link
     assert f'title="{template.pk}"' in link
     assert 'data-testid="quick-template-edit-link"' in link
-    assert '<th scope="col">ID</th>' in html
+    assert '<td data-label="ID">' in html
     # The name stays visible as plain text next to the ID.
     assert 'data-testid="quick-template-name">Kurzkontakt</span>' in html
 

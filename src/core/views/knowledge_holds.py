@@ -20,16 +20,26 @@ from core.retention.legal_holds import create_hold_for_target, dismiss_legal_hol
 from core.services.audit import audit_retention_decision
 from core.services.knowledge_holds import ARTICLE_HOLD, article_holds, held_field_values
 from core.utils.ratelimit import ratelimit
+from core.views.facility_legal_holds import attach_hold_target_links
 from core.views.knowledge import KnowledgeScopeMixin
 from core.views.mixins import FacilityAdminRequiredMixin
+from core.views.standard_table import StandardTableMixin
 
 
-class KnowledgeHoldListView(FacilityAdminRequiredMixin, KnowledgeScopeMixin, ListView):
+class KnowledgeHoldListView(FacilityAdminRequiredMixin, KnowledgeScopeMixin, StandardTableMixin, ListView):
     template_name = "core/knowledge/hold_list.html"
     paginate_by = DEFAULT_PAGE_SIZE
 
+    table_kind = "knowledge_holds"
+    search_fields = ["target_id"]
+
     def get_queryset(self):
-        return article_holds(self.facility).order_by("review_on", "pk")
+        return self.table_queryset(article_holds(self.facility).order_by("review_on", "pk"))
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        attach_hold_target_links(context["object_list"], self.request)
+        return {**context, **self.table_context(context["page_obj"])}
 
 
 @method_decorator(ratelimit(key="user", rate=RATELIMIT_MUTATION, method="POST", block=True), name="post")

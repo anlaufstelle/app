@@ -40,7 +40,6 @@ from core.services.file_vault import (
     get_decrypted_file_stream,
     get_original_filename,
 )
-from core.services.list_columns import creator_column_context
 from core.services.scoping import get_scoped_object
 from core.utils.downloads import safe_download_response
 from core.utils.formatting import format_file_size
@@ -51,6 +50,7 @@ from core.views.mixins import (
     LeadOrAdminRequiredMixin,
     StaffRequiredMixin,
 )
+from core.views.standard_table import StandardTableMixin
 
 logger = logging.getLogger(__name__)
 
@@ -182,7 +182,7 @@ def _attachment_disposition(mime_type, force_download):
     return "attachment"
 
 
-class AttachmentListView(AssistantOrAboveRequiredMixin, HTMXPartialMixin, View):
+class AttachmentListView(AssistantOrAboveRequiredMixin, StandardTableMixin, HTMXPartialMixin, View):
     """Zentrale Datei-Uebersicht einer Einrichtung — owner-generisch.
 
     M24/AP4 (Refs #1738, ADR-039): Anhaenge haengen an Ereignis, Person ODER
@@ -229,6 +229,10 @@ class AttachmentListView(AssistantOrAboveRequiredMixin, HTMXPartialMixin, View):
         "client": "core:client_detail",
         "case": "core:case_detail",
     }
+
+    table_kind = "attachments"
+    search_fields = ["mime_type"]
+    table_extra_filter_labels = {"client": _("Person-ID"), "case": _("Fall-ID"), "event": _("Ereignis-ID")}
 
     def get(self, request):
         facility = request.current_facility
@@ -293,13 +297,17 @@ class AttachmentListView(AssistantOrAboveRequiredMixin, HTMXPartialMixin, View):
         if event_id:
             attachments = self._filter_by_uuid(attachments, event_id, lambda value: Q(event_id=value))
 
-        columns = creator_column_context(request, "attachments")
-        if columns["show_creator"]:
-            attachments = attachments.select_related("created_by")
-        visible = [self._build_row(user, att) for att in attachments[:200]]
-
+        page = self.paginate(self.table_queryset(attachments.select_related("created_by")), request)
+        visible = [self._build_row(user, attachment) for attachment in page]
+        filters = {
+            "document_type": doc_type_id,
+            "client": client_id,
+            "case": case_id,
+            "event": event_id,
+            "removed": "1" if show_removed else "",
+        }
         context = {
-            **columns,
+            **self.table_context(page, filters),
             "creator_columns_oob": self.is_htmx(),
             "attachments": visible,
             "doc_types": self._filter_doc_types(facility, user, allowed),

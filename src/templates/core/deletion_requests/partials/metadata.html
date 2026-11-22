@@ -1,0 +1,31 @@
+{% load i18n %}
+<dl class="flex flex-wrap gap-x-3 gap-y-1 text-xs text-ink-muted">
+    {% for column in list_columns.columns %}
+    {% if column.base == "reason" %}
+    <div class="basis-full text-sm">
+        <dt class="sr-only">{{ column.label }}</dt>
+        <dd>{{ dr.reason|truncatewords:30 }}</dd>
+    </div>
+    {% elif column.base == "requested_by" and dr.status != "approved" and dr.status != "rejected" %}
+    <div>
+        <dt class="inline">{% trans "Beantragt von:" %}</dt>
+        <dd class="inline">{% if dr.requested_by %}{{ dr.requested_by.get_full_name|default:dr.requested_by.username }}{% else %}–{% endif %}</dd>
+    </div>
+    {% elif column.base == "created_at" and dr.status == "pending" %}
+    <div>
+        <dt class="inline">{{ column.label }}</dt>
+        <dd class="inline">{{ dr.created_at|date:"DATETIME_FORMAT" }}</dd>
+    </div>
+    {% elif column.base == "reviewed_by" and dr.reviewed_by %}
+    <div>
+        <dt class="inline">{% trans "Geprüft von:" %}</dt>
+        <dd class="inline">{{ dr.reviewed_by.get_full_name|default:dr.reviewed_by.username }}</dd>
+    </div>
+    {% elif column.base == "reviewed_at" and dr.reviewed_at %}
+    <div>
+        <dt class="inline">{% if dr.status == "withdrawn" %}{% trans "Zurückgezogen am:" %}{% else %}{{ column.label }}{% endif %}</dt>
+        <dd class="inline">{{ dr.reviewed_at|date:"DATETIME_FORMAT" }}</dd>
+    </div>
+    {% endif %}
+    {% endfor %}
+</dl>

@@ -1,0 +1,12 @@
+{% load i18n %}
+{% include "components/_standard_table_toolbar.html" %}
+<div hx-select="#standard-table" hx-swap="outerHTML" hx-sync="#standard-table:replace">
+    {% include "components/_list_filter_chips.html" with filter_target="#standard-table" filter_spinner="standard-table-spinner" %}
+</div>
+{% include "components/_list_error.html" %}
+<div class="flex min-h-9 items-center gap-2 px-3">
+    <span role="status" class="text-sm text-ink-muted">
+        {% blocktrans count count=standard_table_count|default:standard_table_page.paginator.count %}{{ count }} Treffer{% plural %}{{ count }} Treffer{% endblocktrans %}
+    </span>
+    {% include "components/_list_loading.html" with spinner_id="standard-table-spinner" %}
+</div>

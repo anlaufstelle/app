@@ -38,7 +38,7 @@ import re
 import pytest
 from django.urls import Resolver404, resolve, reverse
 
-from tests._authz_expectations import EXPECTATIONS, ROLES
+from tests._authz_expectations import EXPECTATIONS, ROLES, SUPER_ONLY, SYSTEM_LIST_KINDS
 from tests._rbac_helpers import resolve_fixture_kwargs
 
 # Kategorien, die nie eine HTML-Seite mit Links liefern (Downloads, JSON-APIs).
@@ -246,14 +246,6 @@ def _iter_link_targets(html: str):
         yield attr, method, path
 
 
-def _target_endpoint(path: str) -> str | None:
-    """Namespaced Endpoint-Name eines Pfads (``None``, wenn nicht aufloesbar)."""
-    try:
-        return resolve(path).view_name
-    except Resolver404:
-        return None
-
-
 def violations_in_html(page_url_name: str, html: str, role: str) -> list[str]:
     """Befunde einer gerenderten Seite: Links auf fuer ``role`` engere Routen.
 
@@ -263,15 +255,19 @@ def violations_in_html(page_url_name: str, html: str, role: str) -> list[str]:
     """
     found: list[str] = []
     for attr, method, path in _iter_link_targets(html):
-        target = _target_endpoint(path)
-        if target is None:
+        try:
+            match = resolve(path)
+        except Resolver404:
             continue
+        target = match.view_name
         target_exp = EXPECTATION_BY_NAME.get(target)
         if target_exp is None:
             # Nicht deklarierte Namespaces (z. B. Django-Admin) — die
             # Vollstaendigkeit der eigenen URLconf erzwingt test_authz_matrix.
             continue
         target_allowed = dict(target_exp.methods).get(method)
+        if target_allowed is not None and match.kwargs.get("list_kind") in SYSTEM_LIST_KINDS:
+            target_allowed = SUPER_ONLY
         if target_allowed is None or role in target_allowed:
             continue
         if (page_url_name, target, role) in EXEMPTIONS or (page_url_name, target, "*") in EXEMPTIONS:
@@ -316,6 +312,11 @@ class TestGuardMechanics:
         html = '<a href="/clients/new/">Neue Person</a>'
         assert violations_in_html("core:client_list", html, "assistant")
         assert not violations_in_html("core:client_list", html, "staff")
+
+    def test_system_list_preferences_use_the_system_role(self):
+        html = '<a href="/list-columns/system_audit/">Ansicht anpassen</a>'
+        assert not violations_in_html("core:system_audit_list", html, "super_admin")
+        assert violations_in_html("core:system_audit_list", html, "facility_admin")
 
     def test_detects_a_form_action_to_a_narrower_route(self):
         html = '<form method="post" action="/clients/new/"></form>'

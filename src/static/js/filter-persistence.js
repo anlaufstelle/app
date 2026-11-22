@@ -445,9 +445,13 @@
     if (!retry) return;
     var error = retry.closest("[data-list-error]");
     var frame = retry.closest("[data-list-frame]");
-    var table = frame ? frame.querySelector(LIST_TABLE) : null;
+    var table = frame && (frame.matches(LIST_TABLE) ? frame : frame.querySelector(LIST_TABLE));
     if (table && error && error.dataset.retryPath) {
-      htmx.ajax("GET", error.dataset.retryPath, { target: table, swap: "innerHTML" });
+      if (table === frame) {
+        htmx.ajax("GET", error.dataset.retryPath, { source: table, target: table, select: "#" + table.id, swap: "outerHTML", push: true });
+      } else {
+        htmx.ajax("GET", error.dataset.retryPath, { target: table, swap: "innerHTML" });
+      }
     }
   });
 
@@ -463,7 +467,8 @@
   });
   document.addEventListener("htmx:afterSettle", function (event) {
     if (!chipFocus || !listTable(event)) return;
-    var next = chipFocus.search || chipFocus.frame.querySelector("[data-filter-panel-toggle]");
+    var frame = document.getElementById(chipFocus.frame.id) || chipFocus.frame;
+    var next = chipFocus.search || frame.querySelector("[data-filter-panel-toggle]");
     chipFocus = null;
     if (next) next.focus();
   });

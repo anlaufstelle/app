@@ -6,15 +6,15 @@
 <div class="max-w-3xl space-y-5" hx-history="false">
     {% back_link %}
     <h1 class="text-[22px] font-bold text-ink">{% trans "Ansicht anpassen" %}</h1>
-    {# Refs #2946: the page says whose columns are being edited. Refs #2997: lists without a column catalogue only switch "Erstellt von". #}
-    <p class="text-sm text-ink-soft" data-testid="columns-scope">{% if not entry_key %}{% trans "Hier blenden Sie für Ihr Konto in dieser Einrichtung ein oder aus, wer die Einträge dieser Liste erstellt hat." %}{% elif active_view %}{% trans "Sie bearbeiten die Spalten der geladenen Ansicht. Ihre Standardspalten für diese Liste bleiben unverändert. Dauerhaft wird die Änderung erst mit „Änderungen speichern“ in der Liste." %}{% else %}{% trans "Das sind Ihre Standardspalten für diese Liste. Sie gelten nur für Ihr Konto in dieser Einrichtung, solange keine gespeicherte Ansicht geladen ist. Verknüpfte Angaben zeigen den aktuellen Stand, auch neben älteren Kontakten." %}{% endif %}</p>
-    {% if entry_key %}<p class="text-sm text-ink-soft">{% trans "Die ID öffnet den Eintrag und bleibt in jeder Ansicht sichtbar." %}</p>{% endif %}
+    {# Refs #2946: the page says whose columns are being edited. #}
+    <p class="text-sm text-ink-soft" data-testid="columns-scope">{% if system_list and not active_view %}{% trans "Diese Darstellung gilt für Ihr Konto in der Systemverwaltung." %}{% elif list_kind == "knowledge" or extended_list %}{% if active_view %}{% trans "Übernehmen Sie die Darstellung und speichern Sie anschließend die Änderungen an Ihrer benannten Ansicht." %}{% else %}{% trans "Diese Darstellung gilt für Ihr Konto in dieser Einrichtung." %}{% endif %}{% elif active_view %}{% trans "Sie bearbeiten die Spalten der geladenen Ansicht. Ihre Standardspalten für diese Liste bleiben unverändert. Dauerhaft wird die Änderung erst mit „Änderungen speichern“ in der Liste." %}{% else %}{% trans "Das sind Ihre Standardspalten für diese Liste. Sie gelten nur für Ihr Konto in dieser Einrichtung, solange keine gespeicherte Ansicht geladen ist. Verknüpfte Angaben zeigen den aktuellen Stand, auch neben älteren Kontakten." %}{% endif %}</p>
     <form method="post" class="space-y-5" novalidate>
         {% csrf_token %}
         {% include "core/_form_errors.html" %}
         {{ form.preference_id }}
         {{ form.revision }}
         {{ form.columns }}
+        {% if form.linked_columns %}<input type="hidden" name="linked_columns_present" value="1">{{ form.linked_columns.errors }}{% endif %}
         {% for error in form.columns.errors %}<p role="alert" class="text-red-700">{{ error }}</p>{% endfor %}
         <div class="flex flex-wrap gap-3">
             <button name="operation" value="save" class="inline-flex items-center min-h-11 px-4 py-2 btn-primary">{% trans "Speichern" %}</button>
@@ -22,19 +22,40 @@
             <a href="{{ editor_url }}" class="inline-flex items-center min-h-11 px-4 py-2 btn-secondary">{% trans "Aktuellen Stand laden" %}</a>
         </div>
         <section class="card p-4 space-y-3" aria-labelledby="selected-columns-title">
-            <h2 id="selected-columns-title" class="font-semibold text-ink">{% trans "Gewählte Angaben in Ausgabereihenfolge" %}</h2>
-            {% if list_kind == "knowledge" %}
-                <input type="hidden" name="linked_columns_present" value="1">
-                {{ form.linked_columns.errors }}
+            <h2 id="selected-columns-title" class="font-semibold text-ink">{% if list_kind == "knowledge" %}{% trans "Spalten" %}{% else %}{% trans "Gewählte Angaben in Ausgabereihenfolge" %}{% endif %}</h2>
+            {% if choose_links %}
+            <input type="hidden" name="linked_columns_present" value="1">
+            {{ form.linked_columns.errors }}
+            {% endif %}
+            {% if extended_list %}
+            <input type="hidden" name="layout_present" value="1">
+            {{ form.quick_filters.errors }}
+            {% if form.pinned_filters.field %}
+            <fieldset class="border-b border-subtle pb-2 text-sm text-ink [&_label]:inline-flex [&_label]:min-h-11 [&_label]:items-center [&_label]:gap-2">
+                <legend class="px-1 font-semibold">{% trans "Angeheftete Filter" %}</legend>
+                {{ form.pinned_filters.errors }}
+                {% if form.pinned_filters.field.choices %}
+                    {{ form.pinned_filters }}
+                {% else %}
+                    <p class="text-ink-soft">{% trans "Speichern Sie im Menü „Ansichten“ einen Filter, um ihn hier anzuheften." %}</p>
+                {% endif %}
+            </fieldset>
+            {% endif %}
             {% endif %}
             <ol class="space-y-2">
             {% for column in selected %}
                 <li class="flex flex-wrap items-center gap-2 border-b border-subtle pb-2" data-column-key="{{ column.key }}">
                     <span class="flex-1 min-w-0 break-words text-sm">{{ column.label }}</span>
-                    {% if list_kind == "knowledge" and column.kind %}
-                    <label class="inline-flex min-h-11 items-center gap-2 text-sm text-ink">
-                        <input type="checkbox" name="linked_columns" value="{{ column.key }}" class="rounded border-subtle text-accent focus:ring-accent" {% if column.key in linked_columns %}checked{% endif %}>
+                    {% if column.quick_filter %}{% include "core/list_columns/_quick_filter_option.html" %}{% endif %}
+                    {% if list_kind == "knowledge" and column.kind != "unavailable" %}
+                    <label class="inline-flex min-h-11 items-center gap-2 text-sm text-ink-soft cursor-pointer">
+                        <input type="checkbox" name="linked_columns" value="{{ column.key }}"{% if column.key in linked_columns %} checked{% endif %}>
                         {% trans "Artikel verlinken" %}<span class="sr-only"> · {{ column.label }}</span>
+                    </label>
+                    {% elif column.link_option %}
+                    <label class="inline-flex min-h-11 items-center gap-2 text-sm text-ink-soft cursor-pointer">
+                        {{ column.link_option.tag }}
+                        {% if list_kind == "knowledge" %}{% trans "Artikel öffnen" %}{% else %}{% trans "Eintrag öffnen" %}{% endif %}<span class="sr-only"> · {{ column.label }}</span>
                     </label>
                     {% endif %}
                     <button name="operation" value="up:{{ forloop.counter0 }}" class="min-h-11 px-3 py-2 btn-secondary disabled:opacity-50" {% if forloop.first or forloop.counter0 == 1 and selected.0.key == entry_key %}disabled{% endif %} aria-label="{% blocktrans with label=column.label %}{{ label }} nach oben{% endblocktrans %}">{% trans "Nach oben" %}</button>
@@ -62,7 +83,8 @@
                     {% for column in items %}
                     <li class="flex items-center gap-2 py-1.5 border-b border-subtle-soft" data-catalogue-key="{{ column.key }}" {% if not column.matches_query %}hidden{% endif %}>
                         <span class="flex-1 min-w-0 break-words text-sm" data-catalogue-label>{{ column.label }}</span>
-                        <button name="operation" value="add:{{ column.key }}" class="min-h-11 px-3 btn-secondary" aria-label="{% blocktrans with label=column.label %}{{ label }} hinzufügen{% endblocktrans %}">{% trans "Hinzufügen" %}</button>
+                        {% if column.quick_filter %}{% include "core/list_columns/_quick_filter_option.html" %}{% endif %}
+                        {% if not column.filter_only %}<button name="operation" value="add:{{ column.key }}" class="min-h-11 px-3 btn-secondary" aria-label="{% blocktrans with label=column.label %}{{ label }} hinzufügen{% endblocktrans %}">{% trans "Hinzufügen" %}</button>{% endif %}
                     </li>
                     {% endfor %}
                 </ul>

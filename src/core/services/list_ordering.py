@@ -15,6 +15,7 @@ from core.services.audit import log_audit_event
 from core.services.compliance.sensitivity import allowed_sensitivities_for_user
 from core.services.dynamic_data import option_label_map
 from core.services.events.feed import events_for_feed_read
+from core.services.extended_list_tables import EXTENDED_LISTS
 from core.services.field_filters import _TypedFieldValue
 from core.services.list_columns import BASE_FIELDS, DEFAULT_KEYS, ENTITY, _sources, column_catalogue
 
@@ -49,6 +50,8 @@ KNOWLEDGE_BASE_LOOKUPS = {
 
 
 def sortable(column):
+    if "order_by" in column:
+        return bool(column["order_by"])
     if column.get("kind") == "field":
         field = column["field"]
         return not field.is_encrypted and field.field_type in SCALAR_TYPES
@@ -175,6 +178,11 @@ def apply_list_ordering(qs, request, kind):
     if not request.list_sort:
         return qs
     request.list_sort_column = column
+    if kind in EXTENDED_LISTS:
+        ordering = F(column["order_by"])
+        return qs.order_by(
+            ordering.desc(nulls_last=True) if value.startswith("-") else ordering.asc(nulls_last=True), "pk"
+        )
     facility, user = request.current_facility, request.user
     prefix = "" if column["source"] == "own" else column["source"] + "__"
     condition = _source_condition(facility, user, column, prefix)
@@ -241,6 +249,8 @@ def preserve_ordering(request, params):
 
 def ordering_context(request, kind, columns=None, *, page_rows=None):
     """Decorate displayed columns without querying the catalogue on default lists."""
+    if columns is None and kind in EXTENDED_LISTS:
+        columns = list(column_catalogue(request.current_facility, request.user, kind).values())
     if columns is None:
         labels = {f"own:base:{key}": label for key, label in BASE_FIELDS[ENTITY[kind]]}
         labels.update({"client:base:pseudonym": _("Person"), "case:base:title": _("Fall")})

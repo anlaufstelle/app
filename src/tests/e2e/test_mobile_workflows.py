@@ -123,20 +123,20 @@ class TestMobileWorkItemInbox:
         Erledigt-Button wird sichtbar (HTMX-Swap).
         """
         page = mobile_authenticated_page
+        title = "Mobile-Statustest"
         # Aufgabe erzeugen, damit garantiert eine offene Karte da ist.
         page.goto(f"{base_url}/workitems/new/", wait_until="domcontentloaded")
         page.select_option("select[name='item_type']", value="task")
-        page.fill("input[name='title']", "Mobile-Statustest")
+        page.fill("input[name='title']", title)
         page.select_option("select[name='priority']", value="normal")
         page.click("button:has-text('Speichern')")
         page.wait_for_url(re.compile(r"/workitems/$"), timeout=10000)
 
         url_before = page.url
-        accept_btn = page.locator("button:has-text('Übernehmen')").first
-        accept_btn.wait_for(state="visible", timeout=5000)
-        accept_btn.click()
+        card = page.locator('div[id^="workitem-"]').filter(has=page.get_by_text(title, exact=True))
+        card.get_by_role("button", name="Übernehmen", exact=True).click()
         # HTMX-Swap: kein Full-Reload, URL bleibt gleich.
-        page.locator("button:has-text('Erledigt')").first.wait_for(state="visible", timeout=5000)
+        expect(card.get_by_role("button", name="Erledigt", exact=True)).to_be_visible()
         assert page.url == url_before, "HTMX-Swap darf nicht zu Voll-Navigation führen."
 
 

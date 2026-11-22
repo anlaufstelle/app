@@ -1,0 +1,6 @@
+{% load i18n %}
+<p id="fieldtemplate-list-status" role="status" data-list-status data-loading-text="{% trans 'Liste wird aktualisiert.' %}" aria-live="polite" class="sr-only"{% if filter_form_oob %} hx-swap-oob="innerHTML"{% endif %}>
+    {% if field_templates.paginator.count %}
+    {% blocktrans count total=field_templates.paginator.count with current=field_templates.number pages=field_templates.paginator.num_pages %}{{ total }} Feldvorlage gefunden, Seite {{ current }} von {{ pages }}.{% plural %}{{ total }} Feldvorlagen gefunden, Seite {{ current }} von {{ pages }}.{% endblocktrans %}
+    {% else %}{% trans "Keine Feldvorlage gefunden." %}{% endif %}
+</p>

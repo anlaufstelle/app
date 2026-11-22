@@ -34,6 +34,7 @@ from core.services.list_columns import list_column_context
 from core.services.list_ordering import apply_list_ordering, preserve_ordering
 from core.services.option_usage import option_slugs_in_use
 from core.services.saved_list_filters import (
+    list_url,
     preserve_saved_selection,
     resolve_list_filter_state,
     saved_filter_context,
@@ -101,8 +102,31 @@ class ConfigFieldTemplateListView(FacilityAdminRequiredMixin, PaginatedListMixin
             ]
 
         request.list_ordering_params = preserve_ordering(request, preserve_saved_selection(request, params))
+        chip_labels = {
+            "q": _("Suche: %(query)s") % {"query": q},
+            "field_type": dict(FieldTemplate.FieldType.choices).get(field_type),
+            "is_active": _("Aktiv") if active == "true" else _("Inaktiv"),
+        }
+        active_filters = [
+            {
+                "key": key,
+                "text": label,
+                "remove_url": list_url(
+                    "field_templates",
+                    preserve_ordering(
+                        request,
+                        preserve_saved_selection(
+                            request, {name: value for name, value in params.items() if name != key}
+                        ),
+                    ),
+                ),
+            }
+            for key, label in chip_labels.items()
+            if params.get(key)
+        ]
         context = {
             "field_templates": field_templates,
+            "active_filters": active_filters,
             **list_column_context(request, "field_templates", field_templates),
             **saved_filter_context(request, "field_templates", params),
             "q": q,

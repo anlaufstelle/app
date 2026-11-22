@@ -1,25 +1,25 @@
-{% load i18n %}
+{% load i18n table_links %}
 
 {% if doc_types %}
-<div class="list-frame">
 <div class="overflow-x-auto">
     <table class="list-table" aria-label="{% trans 'Dokumentationstypen' %}">
         <thead>
             <tr>
-                <th scope="col">{% trans "Name" %}</th>
-                <th scope="col">ID</th>
-                <th scope="col">{% trans "Slug" %}</th>
-                <th scope="col">{% trans "Entität" %}</th>
-                <th scope="col">{% trans "Systemtyp" %}</th>
-                <th scope="col">{% trans "Ereignisse" %}</th>
-                <th scope="col">{% trans "Status" %}</th>
+                {% include "components/_standard_table_headers.html" %}
             </tr>
         </thead>
         <tbody>
             {% for dt in doc_types %}
             <tr class="hover:bg-canvas transition-colors" data-testid="doctype-row">
+                {% url 'core:config_doctype_detail' dt.pk as row_url %}
+                {% table_record row_url dt.name as row_link %}
+                {% for column in list_columns.columns %}
+                {% if column.base == "id" %}
+                {% table_cell_url row_link column.linked as cell_url %}
+                <td data-label="ID">{% include "components/_list_id.html" with pk=dt.pk url=cell_url label=dt.name testid="doctype-detail-link" only %}</td>
+                {% elif column.base == "name" %}
                 <td data-label="{% trans 'Name' %}">
-                    <span class="text-[14px] font-semibold text-ink" data-testid="doctype-name">{{ dt.name }}</span>
+                    <span class="text-[14px] font-semibold text-ink" data-testid="doctype-name">{% table_value row_link column.linked %}{{ dt.name }}{% endtable_value %}</span>
                     {% comment %}
                     Bedingungs-Teil bei 0 weggelassen — auf den meisten Typen gibt es (noch) keine
                     Bedingung, „0 Bedingungen" auf jeder Zeile wäre reines Rauschen (Refs #1813, §F.2).
@@ -33,9 +33,11 @@
                         {% endif %}
                     </p>
                 </td>
-                <td data-label="ID">{% url 'core:config_doctype_detail' dt.pk as detail_url %}{% include "components/_list_id.html" with pk=dt.pk url=detail_url label=dt.name testid="doctype-detail-link" only %}</td>
-                <td data-label="{% trans 'Slug' %}" class="font-mono text-ink-muted" data-testid="doctype-slug">{{ dt.slug }}</td>
+                {% elif column.base == "slug" %}
+                <td data-label="{% trans 'Slug' %}" class="font-mono text-ink-muted" data-testid="doctype-slug">{% table_value row_link column.linked %}{{ dt.slug }}{% endtable_value %}</td>
+                {% elif column.base == "entity_type" %}
                 <td data-label="{% trans 'Entität' %}" data-testid="doctype-entity-type-badge">
+                    {% table_value row_link column.linked %}
                     {% if dt.entity_type == "client" %}
                     {% include "components/_badge.html" with text=dt.get_entity_type_display color="purple" %}
                     {% elif dt.entity_type == "case" %}
@@ -43,25 +45,33 @@
                     {% else %}
                     {% include "components/_badge.html" with text=dt.get_entity_type_display color="blue" %}
                     {% endif %}
+                    {% endtable_value %}
                 </td>
+                {% elif column.base == "system_type" %}
                 <td data-label="{% trans 'Systemtyp' %}" class="text-ink-muted">
-                    {% if dt.system_type %}{{ dt.get_system_type_display }}{% else %}<span class="text-ink-muted">–</span>{% endif %}
+                    {% if dt.system_type %}{% table_value row_link column.linked %}{{ dt.get_system_type_display }}{% endtable_value %}{% else %}–{% endif %}
                 </td>
-                <td data-label="{% trans 'Ereignisse' %}" class="font-mono text-ink-muted">{{ dt.event_count }}</td>
+                {% elif column.base == "event_count" %}
+                <td data-label="{% trans 'Ereignisse' %}" class="font-mono text-ink-muted">{% table_value row_link column.linked %}{{ dt.event_count }}{% endtable_value %}</td>
+                {% elif column.base == "is_active" %}
                 <td data-label="{% trans 'Status' %}">
+                    {% table_value row_link column.linked %}
                     {% if dt.is_active %}
                     {% include "components/_badge.html" with text=_("Aktiv") color="green" %}
                     {% else %}
                     {% include "components/_badge.html" with text=_("Inaktiv") color="gray" %}
                     {% endif %}
+                    {% endtable_value %}
                 </td>
-            </tr>
+                {% endif %}
+                {% endfor %}
+            {% include "components/_standard_table_open.html" %}
+                </tr>
             {% endfor %}
         </tbody>
     </table>
 </div>
 {% include "components/_pagination.html" with page=doc_types extra_params=pagination_params %}
-</div>
 
 {% else %}
 {% include "components/_empty_state.html" with icon="search" message=_("Keine Dokumentationstypen gefunden") %}

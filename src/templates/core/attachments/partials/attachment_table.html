@@ -1,25 +1,12 @@
-{% load i18n %}
-
-{% if creator_columns_oob %}{% include "components/_creator_columns_link.html" %}{% endif %}
+{% load i18n table_links %}
 
 {% if attachments %}
 {# Desktop: Table #}
-<div class="list-frame">
-<div class="hidden sm:block overflow-x-auto rounded-b-[9px]">
+<div class="overflow-x-auto rounded-b-[9px]">
     <table class="list-table">
         <thead>
             <tr>
-                <th scope="col">{% trans "Dateiname" %}</th>
-                <th scope="col">ID</th>
-                <th scope="col">{% trans "Größe" %}</th>
-                <th scope="col" class="hidden md:table-cell">{% trans "Typ" %}</th>
-                <th scope="col" class="hidden md:table-cell">{% trans "Dokumentationstyp" %}</th>
-                {# M24/AP4 (Refs #1738): Anhänge hängen an Ereignis, Person oder Fall — die Spalte macht den Owner sichtbar. #}
-                <th scope="col" class="hidden md:table-cell">{% trans "Zugeordnet zu" %}</th>
-                <th scope="col" class="hidden lg:table-cell">{% trans "Person" %}</th>
-                <th scope="col" class="hidden lg:table-cell">{% trans "Datum" %}</th>
-                {% if show_creator %}<th scope="col">{% trans "Erstellt von" %}</th>{% endif %}
-                <th scope="col" class="text-right">{% trans "Aktion" %}</th>
+                {% include "components/_standard_table_headers.html" with has_actions=True %}
             </tr>
         </thead>
         <tbody>
@@ -28,10 +15,16 @@
             so its accessible name names that record, not only the file. {% endcomment %}
             {% blocktranslate with owner=item.owner_label name=item.original_filename asvar owner_link_label %}{{ owner }} zur Datei {{ name }}{% endblocktranslate %}
             <tr class="hover:bg-canvas">
+                {% table_record item.owner_url item.original_filename as row_link %}
+                {% for column in list_columns.columns %}
+                {% if column.base == "id" %}
+                {% table_cell_url row_link column.linked as cell_url %}
+                <td data-label="ID">{% include "components/_list_id.html" with pk=item.attachment.pk url=cell_url label=owner_link_label testid="attachment-owner-id-link" only %}</td>
+                {% elif column.base == "filename" %}
                 <td data-label="{% trans 'Dateiname' %}">
                     <span class="text-sm font-medium text-ink flex items-center">
                         <svg aria-hidden="true" class="w-4 h-4 mr-1.5 text-ink-muted flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.172 7l-6.586 6.586a2 2 0 102.828 2.828l6.414-6.586a4 4 0 00-5.656-5.656l-6.415 6.585a6 6 0 108.486 8.486L20.5 13"/></svg>
-                        <span class="truncate max-w-[200px]">{{ item.original_filename }}</span>
+                        <span class="break-all">{% table_value row_link column.linked %}{{ item.original_filename }}{% endtable_value %}</span>
                     </span>
                     {% comment %} B4 (Refs #1781): Die Liste zeigt nur Ketten-Spitzen. Der Badge
                     macht sichtbar, dass es aeltere Versionen gibt — erst ab 2, darunter waere er
@@ -42,17 +35,26 @@
                           title="{% blocktrans with count=item.version_count %}{{ count }} Versionen dieser Datei — angezeigt wird die aktuelle{% endblocktrans %}">{% blocktrans with count=item.version_count %}{{ count }} Versionen{% endblocktrans %}</span>
                     {% endif %}
                 </td>
-                <td data-label="ID">{% include "components/_list_id.html" with pk=item.attachment.pk url=item.owner_url label=owner_link_label testid="attachment-owner-id-link" only %}</td>
-                <td data-label="{% trans 'Größe' %}" class="text-ink-muted">{{ item.file_size_display }}</td>
-                <td data-label="{% trans 'Typ' %}" class="text-ink-muted hidden md:table-cell">{{ item.attachment.mime_type }}</td>
-                <td data-label="{% trans 'Dokumentationstyp' %}" class="text-ink-muted hidden md:table-cell">{{ item.doc_type_name }}</td>
-                <td data-label="{% trans 'Zugeordnet zu' %}" class="text-ink-muted hidden md:table-cell">
-                    {{ item.owner_label }}
+                {% elif column.base == "file_size" %}
+                <td data-label="{% trans 'Größe' %}" class="text-ink-muted">{% table_value row_link column.linked %}{{ item.file_size_display }}{% endtable_value %}</td>
+                {% elif column.base == "mime_type" %}
+                <td data-label="{% trans 'Typ' %}" class="text-ink-muted">{% table_value row_link column.linked %}{{ item.attachment.mime_type }}{% endtable_value %}</td>
+                {% elif column.base == "document_type" %}
+                <td data-label="{% trans 'Dokumentationstyp' %}" class="text-ink-muted">{% table_value row_link column.linked %}{{ item.doc_type_name }}{% endtable_value %}</td>
+                {% elif column.base == "owner" %}
+                <td data-label="{% trans 'Zugeordnet zu' %}" class="text-ink-muted ">
+                    {% if item.owner_url %}<a href="{{ item.owner_url }}" class="text-accent hover:text-accent hover:underline">{{ item.owner_label }}</a>{% else %}{{ item.owner_label }}{% endif %}
                 </td>
-                <td data-label="{% trans 'Person' %}" class="text-ink-muted hidden lg:table-cell">{{ item.client_pseudonym }}</td>
-                <td data-label="{% trans 'Datum' %}" class="text-ink-muted hidden lg:table-cell"><span class="font-mono">{{ item.attachment.created_at|date:"DATETIME_FORMAT" }}</span></td>
-                {% if show_creator %}<td data-label="{% trans 'Erstellt von' %}">{% include "components/_record_creator.html" with record=item.attachment only %}</td>{% endif %}
+                {% elif column.base == "client" %}
+                <td data-label="{% trans 'Person' %}" class="text-ink-muted">{% table_value row_link column.linked %}{{ item.client_pseudonym }}{% endtable_value %}</td>
+                {% elif column.base == "created_at" %}
+                <td data-label="{% trans 'Datum' %}" class="font-mono text-ink-muted">{% table_value row_link column.linked %}{{ item.attachment.created_at|date:"DATETIME_FORMAT" }}{% endtable_value %}</td>
+                {% elif column.base == "created_by" %}
+                <td data-label="{% trans 'Erstellt von' %}">{% table_value row_link column.linked %}{% include "components/_record_creator.html" with record=item.attachment only %}{% endtable_value %}</td>
+                {% endif %}
+                {% endfor %}
                 <td class="text-right whitespace-nowrap">
+                    {% include "components/_table_record_open.html" %}
                     {% comment %} Refs #1874: In der Entfernt-Ansicht traegt die Zeile keinen
                     Download-Einstieg — der Download-View antwortet auf ``deleted_at`` mit 404
                     (Stufe 3, Refs #1375), ein Anker waere ein garantiert toter Link. {% endcomment %}
@@ -83,59 +85,7 @@
     </table>
 </div>
 
-{# Mobile: Card layout #}
-<div class="sm:hidden p-2 space-y-2">
-    {% for item in attachments %}
-    {% blocktranslate with owner=item.owner_label name=item.original_filename asvar owner_link_label %}{{ owner }} zur Datei {{ name }}{% endblocktranslate %}
-    <div class="bg-surface border border-subtle rounded-[10px] p-3">
-        <div class="flex items-center justify-between">
-            <span class="text-sm font-medium text-ink flex items-center min-w-0">
-                <svg aria-hidden="true" class="w-4 h-4 mr-1.5 text-ink-muted flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.172 7l-6.586 6.586a2 2 0 102.828 2.828l6.414-6.586a4 4 0 00-5.656-5.656l-6.415 6.585a6 6 0 108.486 8.486L20.5 13"/></svg>
-                <span class="truncate">{{ item.original_filename }}</span>
-            </span>
-            <div class="ml-2 flex-shrink-0 flex items-center gap-2">
-                {# Siehe Desktop-Zeile (Refs #1874): entfernte Zeilen ohne Download-Anker. #}
-                {% if item.download_url %}
-                <a href="{{ item.download_url }}"
-                   class="text-accent hover:text-accent"
-                   title="{% trans 'Herunterladen' %}">
-                    <svg aria-hidden="true" class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
-                </a>
-                {% else %}
-                <span class="text-xs text-ink-muted" data-testid="mobile-attachment-removed-at">{% blocktrans with removed=item.removed_at|date:"SHORT_DATE_FORMAT" %}entfernt {{ removed }}{% endblocktrans %}</span>
-                {% endif %}
-                {# Siehe Desktop-Zeile (Refs #1874); eigener testid, damit der Selektor eindeutig bleibt. #}
-                {% if item.delete_url %}
-                <a href="{{ item.delete_url }}"
-                   data-testid="mobile-attachment-delete-link"
-                   class="text-red-600 hover:text-red-700"
-                   title="{% trans 'Endgültig löschen' %}">
-                    <svg aria-hidden="true" class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
-                </a>
-                {% endif %}
-            </div>
-        </div>
-        <div class="mt-1 text-xs text-ink-muted">
-            {{ item.file_size_display }} · {{ item.doc_type_name }} · {{ item.client_pseudonym }}
-        </div>
-        <div class="mt-1 text-xs text-ink-muted">
-            ID: {% include "components/_list_id.html" with pk=item.attachment.pk url=item.owner_url label=owner_link_label testid="attachment-owner-id-link" only %}
-            {% if show_creator %}<div>{% trans "Erstellt von" %}: {% include "components/_record_creator.html" with record=item.attachment only %}</div>{% endif %}
-            {# Siehe Desktop-Zeile (B4, Refs #1781); eigener testid, damit der Selektor eindeutig bleibt. #}
-            {% if item.version_count > 1 %}
-            · <span data-testid="mobile-attachment-version-count" class="font-medium">{% blocktrans with count=item.version_count %}{{ count }} Versionen{% endblocktrans %}</span>
-            {% endif %}
-        </div>
-        <div class="mt-0.5 text-xs text-ink-muted">
-            {% trans "Zugeordnet zu" %}: {{ item.owner_label }}
-        </div>
-        <div class="mt-0.5 text-xs text-ink-muted">
-            <span class="font-mono">{{ item.attachment.created_at|date:"DATETIME_FORMAT" }}</span>
-        </div>
-    </div>
-    {% endfor %}
-</div>
-</div>
+{% include "components/_pagination.html" with page=standard_table_page extra_params=pagination_params %}
 
 {% else %}
 {# Refs #1874: eigene Leermeldung fuer die Entfernt-Ansicht — „Keine Dateien gefunden" #}

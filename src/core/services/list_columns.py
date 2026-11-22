@@ -22,6 +22,7 @@ from core.services.case import cases_with_live_client
 from core.services.compliance import user_can_see_document_type, user_can_see_field
 from core.services.dynamic_data import _display_entry
 from core.services.events.feed import events_for_feed_read
+from core.services.extended_list_tables import EXTENDED_LISTS, table_layout
 
 LIST_ROUTES = {
     "clients": "client_list",
@@ -42,10 +43,13 @@ ENTITY = {
     "knowledge": "knowledge",
 }
 IDENTIFIER_COLUMN = "own:base:id"
+RECORD_LINK_LISTS = frozenset(ENTITY) - {"knowledge"}
 CREATOR_COLUMN = "own:base:created_by"
 EDITORIAL_TITLE_COLUMN = "own:base:title"
 CREATOR_LABEL = gettext_lazy("Erstellt von")
-CREATOR_ONLY_LISTS = frozenset({"attachments", "imports", "clients_trash", "cases_trash"})
+LEGACY_CREATOR_LISTS = frozenset(LIST_ROUTES).difference(ENTITY)
+CREATOR_ONLY_LISTS = LEGACY_CREATOR_LISTS.difference(EXTENDED_LISTS)
+LIST_ROUTES.update({kind: spec.route for kind, spec in EXTENDED_LISTS.items()})
 BASE_FIELDS = {
     "client": [
         ("pseudonym", gettext_lazy("Pseudonym")),
@@ -128,6 +132,9 @@ class ColumnsConflictError(Exception):
 
 
 def _access(facility, user, kind):
+    if kind in EXTENDED_LISTS:
+        EXTENDED_LISTS[kind].check_access(facility, user)
+        return
     if kind not in LIST_ROUTES or not facility or user.facility_id != facility.pk:
         raise Http404
     if (
@@ -157,6 +164,21 @@ def _source_label(source):
 
 def column_catalogue(facility, user, kind):
     _access(facility, user, kind)
+    if kind in EXTENDED_LISTS:
+        spec = EXTENDED_LISTS[kind]
+        linkable = spec.linkable_columns
+        return {
+            f"own:base:{key}": {
+                "key": f"own:base:{key}",
+                "kind": "base",
+                "base": key,
+                "label": column.label,
+                "group": _source_label("own"),
+                "order_by": column.order_by,
+                "linkable": key in linkable,
+            }
+            for key, column in spec.columns.items()
+        }
     if kind in CREATOR_ONLY_LISTS:
         return {
             CREATOR_COLUMN: {
@@ -186,6 +208,7 @@ def column_catalogue(facility, user, kind):
                 "label": title,
                 "group": _source_label(source),
                 "current": source != "own",
+                "linkable": True,
             }
     if kind == "field_templates":
         return catalogue
@@ -231,6 +254,7 @@ def column_catalogue(facility, user, kind):
                     "label": title,
                     "group": group,
                     "current": source != "own",
+                    "linkable": field.field_type != FieldTemplate.FieldType.FILE,
                 }
     return catalogue
 
@@ -246,7 +270,9 @@ def editorial_linked_columns(columns, selected=None):
     return [key for key in columns if key in selected]
 
 
-def save_columns(facility, user, kind, columns, *, preference_id, revision, reset=False, linked_columns=None):
+def save_columns(
+    facility, user, kind, columns, *, preference_id, revision, reset=False, linked_columns=None, layout=None
+):
     preferences = _preference(facility, user, kind)
     catalogue = column_catalogue(facility, user, kind)
     if (
@@ -276,10 +302,22 @@ def save_columns(facility, user, kind, columns, *, preference_id, revision, rese
                 current.linked_columns = editorial_linked_columns(
                     [key for key in columns if key in catalogue], linked_columns
                 )
+            if layout is not None and kind in EXTENDED_LISTS:
+                current.layout = table_layout(kind, layout)
+            if layout is not None and kind in RECORD_LINK_LISTS:
+                current.layout = record_link_layout(layout)
             current.save()
             return current
     except IntegrityError as exc:
         raise ColumnsConflictError from exc
+
+
+def record_link_layout(layout=None):
+    keys = layout.get("linked_columns") if isinstance(layout, dict) else None
+    if not isinstance(keys, list):
+        keys = [IDENTIFIER_COLUMN]
+    valid = dict.fromkeys(key for key in keys if isinstance(key, str) and len(key) <= 300)
+    return {"linked_columns": list(valid)[:100]}
 
 
 def column_configuration(request, kind, *, editor=False):
@@ -293,28 +331,61 @@ def column_configuration(request, kind, *, editor=False):
         if overlay is not None
         else None
     )
-    catalogue = column_catalogue(facility, user, kind) if preference or editor or active else {}
+    catalogue = (
+        column_catalogue(facility, user, kind) if preference or editor or active or kind in EXTENDED_LISTS else {}
+    )
     keys = (
         overlay["columns"]
         if active
         else preference.columns
         if preference
-        else [key for key in DEFAULT_KEYS[kind] if key in catalogue]
+        else [key for key in default_column_keys(kind) if key in catalogue]
     )
+    if kind in RECORD_LINK_LISTS:
+        stored_layout = overlay.get("layout") if active else preference.layout if preference else None
+        if not stored_layout and IDENTIFIER_COLUMN not in keys and IDENTIFIER_COLUMN in catalogue:
+            keys = [IDENTIFIER_COLUMN, *keys]
+    if kind in EXTENDED_LISTS:
+        defaults = default_column_keys(kind)
+        # Keep creator-only preferences made before these lists exposed their full catalogue.
+        if kind in LEGACY_CREATOR_LISTS and preference and not active and "linked_columns" not in preference.layout:
+            keys = [key for key in defaults if key != CREATOR_COLUMN or key in keys] + [
+                key for key in keys if key not in defaults
+            ]
+        if not editor:
+            keys = [key for key in keys if key in catalogue] or defaults
     columns = [catalogue.get(key, {"key": key, "kind": "unavailable", "label": _("Nicht verfügbar")}) for key in keys]
     linked_columns = []
+    layout = None
     if kind == "knowledge":
         stored_links = overlay.get("linked_columns") if active else preference.linked_columns if preference else None
         linked_columns = editorial_linked_columns([key for key in keys if key in catalogue], stored_links)
+    elif kind in EXTENDED_LISTS:
+        layout = table_layout(kind, preference.layout if preference else None)
+        if overlay:
+            layout = {**overlay.get("layout", table_layout(kind)), "pinned_filters": layout["pinned_filters"]}
+    elif kind in RECORD_LINK_LISTS:
+        layout = (
+            (overlay.get("layout") or record_link_layout())
+            if overlay
+            else record_link_layout(preference.layout if preference else None)
+        )
     return {
         "customized": preference is not None or active is not None,
         "active_view": active,
         "columns": columns,
         "linked_columns": linked_columns,
+        "layout": layout,
         "catalogue": catalogue,
         "preference": preference,
         "revision": active.revision if active else preference.revision if preference else 0,
     }
+
+
+def default_column_keys(kind):
+    if kind in EXTENDED_LISTS:
+        return [f"own:base:{key}" for key, column in EXTENDED_LISTS[kind].columns.items() if column.visible]
+    return DEFAULT_KEYS[kind]
 
 
 def creator_column_context(request, kind):
@@ -458,6 +529,12 @@ def list_column_context(request, kind, page_rows, *, configuration=None):
         editor_params["saved_revision"] = active.revision
     configure_url = reverse("core:list_columns", kwargs={"list_kind": kind}) + "?" + urlencode(editor_params)
     result = {"list_columns": {"customized": config["customized"], "configure_url": configure_url}}
+    if kind in EXTENDED_LISTS:
+        linked = set(config["layout"]["linked_columns"])
+        columns = [{**column, "linked": column["key"] in linked} for column in config["columns"]]
+        result["list_columns"].update(columns=columns, layout=config["layout"])
+        result.update(ordering_context(request, kind, columns, page_rows=page_rows))
+        return result
     if not config["customized"]:
         result.update(ordering_context(request, kind, page_rows=page_rows))
         return result
@@ -468,15 +545,9 @@ def list_column_context(request, kind, page_rows, *, configuration=None):
     columns = [
         fresh.get(column["key"], {"key": column["key"], "kind": "unavailable", "label": _("Nicht verfügbar")})
         for column in config["columns"]
-        if column["key"] != IDENTIFIER_COLUMN
+        if kind != "knowledge" or column["key"] != IDENTIFIER_COLUMN
     ]
-    entry_column = (
-        None
-        if kind == "knowledge"
-        else next((column for column in columns if column["key"] == DEFAULT_KEYS[kind][0]), None)
-    )
-    if entry_column:
-        columns.remove(entry_column)
+    linked = set(config["layout"]["linked_columns"]) if kind in RECORD_LINK_LISTS else set()
     sources = _sources(kind, user)
     own = _load_source(
         facility, user, ENTITY[kind], [item.pk for item in originals], [c for c in columns if c.get("source") == "own"]
@@ -562,6 +633,9 @@ def list_column_context(request, kind, page_rows, *, configuration=None):
             cell["label"] = column["label"]
             if kind == "knowledge":
                 cell["article_link"] = column["key"] in config["linked_columns"] and cell["state"] == "value"
+            elif kind in RECORD_LINK_LISTS:
+                cell["is_id"] = column["key"] == IDENTIFIER_COLUMN
+                cell["linked"] = cell["state"] == "value" and column["key"] in linked and column.get("linkable", False)
             cells.append(cell)
         rows.append(
             {
@@ -569,6 +643,7 @@ def list_column_context(request, kind, page_rows, *, configuration=None):
                 "pk": item.pk,
                 "cells": cells,
                 "show_open_action": kind == "knowledge" and not any(cell.get("article_link") for cell in cells),
+                "show_open": not any(cell.get("linked") for cell in cells),
                 "navigation_label": (
                     item.pseudonym
                     if kind == "clients"
@@ -607,8 +682,8 @@ def list_column_context(request, kind, page_rows, *, configuration=None):
         )
     result["list_columns"].update(
         kind=kind,
-        entry_column=entry_column,
         columns=columns,
+        show_controls=kind != "events" or any(row["show_open"] for row in rows),
         rows=rows,
         title={
             "clients": _("Personen"),
@@ -618,9 +693,7 @@ def list_column_context(request, kind, page_rows, *, configuration=None):
             "knowledge": _("Redaktion"),
         }[kind],
     )
-    result.update(
-        ordering_context(request, kind, [entry_column, *columns] if entry_column else columns, page_rows=page_rows)
-    )
+    result.update(ordering_context(request, kind, columns, page_rows=page_rows))
     return result
 
 

@@ -1,7 +1,9 @@
 {% extends "base.html" %}
-{% load i18n nav_tags %}
+{% load i18n nav_tags table_links %}
 
 {% block title %}{% trans "Zugänge" %} – Anlaufstelle{% endblock %}
+
+{% block header_search %}{% include "components/_standard_table_search.html" %}{% endblock %}
 
 {% block content %}
 <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-4">
@@ -17,37 +19,50 @@
 
 {% subnav "verwaltung" %}
 
-<div class="list-frame" data-testid="user-access-list">
+<div id="standard-table" class="list-frame" data-list-frame data-list-table hx-select="#standard-table" hx-history="false" data-testid="user-access-list">
+    {% include "components/_standard_table_controls.html" %}
     {% if access_rows %}
     <div class="overflow-x-auto rounded-b-[9px]">
         <table class="list-table">
             <thead>
-                <tr>
-                    <th scope="col">ID</th>
-                    <th scope="col">{% trans "Person" %}</th>
-                    <th scope="col">{% trans "Rolle" %}</th>
-                    <th scope="col">{% trans "Status" %}</th>
-                    <th scope="col">{% trans "Sicherheit" %}</th>
-                </tr>
-            </thead>
+            <tr>
+                {% include "components/_standard_table_headers.html" %}
+            </tr>
+        </thead>
             <tbody>
                 {% for row in access_rows %}
                 <tr data-user-id="{{ row.user.pk }}">
-                    <td data-label="ID">{% url 'core:user_access_update' row.user.pk as detail_url %}{% include "components/_list_id.html" with pk=row.user.pk url=detail_url label=row.user.display_name|default:row.user.username testid="user-access-detail-link" only %}</td>
-                    <td data-label="{% trans 'Person' %}">
-                        <div class="font-semibold text-ink">{{ row.user.display_name|default:row.user.username }}</div>
+                    {% url 'core:user_access_update' row.user.pk as row_url %}
+                    {% table_record row_url row.user.display_name|default:row.user.username as row_link %}
+                {% for column in list_columns.columns %}
+                {% if column.base == "id" %}
+                {% table_cell_url row_link column.linked as cell_url %}
+                <td data-label="ID">{% include "components/_list_id.html" with pk=row.user.pk url=cell_url label=row.user.display_name|default:row.user.username testid="user-access-detail-link" only %}</td>
+                {% elif column.base == "user" %}
+                <td data-label="{% trans 'Person' %}">
+                        <div class="font-semibold text-ink">{% table_value row_link column.linked %}{{ row.user.display_name|default:row.user.username }}{% endtable_value %}</div>
                         <div class="text-[12px] text-ink-muted">{{ row.user.username }}{% if row.user.email %} · {{ row.user.email }}{% endif %}</div>
                     </td>
-                    <td data-label="{% trans 'Rolle' %}" class="text-ink">{{ row.user.get_role_display }}</td>
-                    <td data-label="{% trans 'Status' %}">
+                {% elif column.base == "role" %}
+                <td data-label="{% trans 'Rolle' %}" class="text-ink">{% table_value row_link column.linked %}{{ row.user.get_role_display }}{% endtable_value %}</td>
+                {% elif column.base == "status" %}
+                <td data-label="{% trans 'Status' %}">
+                        {% table_value row_link column.linked %}
                         {% if row.user.is_active %}<span class="badge badge-success">{% trans "Aktiv" %}</span>{% else %}<span class="badge">{% trans "Deaktiviert" %}</span>{% endif %}
                         {% if row.is_locked %}<span class="badge badge-warning ml-1">{% trans "Gesperrt" %}</span>{% endif %}
+                        {% endtable_value %}
                     </td>
-                    <td data-label="{% trans 'Sicherheit' %}" class="text-[12px]">
+                {% elif column.base == "security" %}
+                <td data-label="{% trans 'Sicherheit' %}" class="text-[12px]">
+                        {% table_value row_link column.linked %}
                         {% if row.user.mfa_required %}{% trans "2FA verpflichtend" %}{% else %}{% trans "2FA nicht zusätzlich erzwungen" %}{% endif %}
                         {% if row.user.can_confirm_deletion %}<br>{% trans "Löschbestätigung erlaubt" %}{% endif %}
                         {% if row.can_resend_invite %}<br>{% trans "Einrichtung ausstehend" %}{% endif %}
+                        {% endtable_value %}
                     </td>
+                {% endif %}
+                {% endfor %}
+                {% include "components/_standard_table_open.html" %}
                 </tr>
                 {% endfor %}
             </tbody>
@@ -56,6 +71,7 @@
     {% else %}
     <p class="p-6 text-[13px] text-ink-muted">{% trans "Noch keine Zugänge vorhanden." %}</p>
     {% endif %}
+{% include "components/_pagination.html" with page=standard_table_page extra_params=pagination_params %}
 </div>
 
 <p class="mt-4 text-[12px] text-ink-muted">{% trans "Anlage und Änderungen erfordern zur Sicherheit eine erneute Bestätigung im Sudo-Modus." %}</p>

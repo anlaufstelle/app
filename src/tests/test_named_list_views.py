@@ -44,7 +44,10 @@ def test_complete_view_roundtrip_preserves_fallback(client, facility, staff_user
     assert "sort=-own%3Abase%3Apseudonym" in response.url
     request = RequestFactory().get(response.url)
     request.current_facility, request.user, request.session = facility, staff_user, client.session
-    assert [c["key"] for c in column_configuration(request, "clients")["columns"]] == definition["columns"]
+    assert [c["key"] for c in column_configuration(request, "clients")["columns"]] == [
+        "own:base:id",
+        *definition["columns"],
+    ]
     fallback.refresh_from_db()
     assert fallback.columns == ["own:base:age"]
 
@@ -135,8 +138,7 @@ def test_column_editor_drafts_view_without_touching_fallback(client, facility, s
     assert response.context["saved_filter_ui"]["dirty"]
     assert draft["columns"] == ["own:base:stage", "own:base:pseudonym"]
     output = response.context["list_columns"]
-    assert output["entry_column"]["key"] == "own:base:pseudonym"
-    assert [col["key"] for col in output["columns"]] == ["own:base:stage"]
+    assert [col["key"] for col in output["columns"]] == ["own:base:id", "own:base:stage", "own:base:pseudonym"]
     client.get(reverse("core:saved_filter_load", kwargs={"list_kind": "clients", "pk": saved.pk}))
     assert "clients" not in client.session["list_view_columns"]
 
@@ -153,6 +155,42 @@ def test_named_view_create_uses_columns_and_sort_not_legacy_format(client, facil
     saved = SavedListFilter.objects.get(owner=staff_user)
     assert saved.is_view and decode_definition(saved)["sort"] == "-own:base:pseudonym"
     assert decode_definition(saved)["columns"]
+
+
+@pytest.mark.parametrize("linked", [[], ["own:base:pseudonym"]])
+def test_named_view_persists_explicit_links_without_changing_personal_default(client, facility, staff_user, linked):
+    from urllib.parse import urlencode
+
+    columns = ["own:base:id", "own:base:pseudonym"]
+    definition = make_view_definition("clients", {}, facility, staff_user, columns)
+    saved = mutate_saved_filter(facility, staff_user, "clients", "create", name="Meine Ansicht", definition=definition)
+    client.force_login(staff_user)
+    args = {"list_kind": "clients", "pk": saved.pk}
+    query = urlencode({"saved": saved.pk, "saved_revision": 1})
+    path = reverse("core:client_list")
+    editor = reverse("core:list_columns", kwargs={"list_kind": "clients"}) + "?" + query
+    assert (
+        client.post(
+            editor,
+            {
+                "operation": "save",
+                "revision": 1,
+                "columns": columns,
+                "linked_columns_present": "1",
+                "linked_columns": linked,
+            },
+        ).status_code
+        == 302
+    )
+    assert decode_definition(saved) == definition
+    assert client.get(path + "?" + query).context["saved_filter_ui"]["dirty"]
+    edit = reverse("core:saved_filter_edit", kwargs=args) + "?" + query
+    assert client.post(edit, {"operation": "overwrite", "revision": 1, "name": "Meine Ansicht"}).status_code == 302
+    saved.refresh_from_db()
+    assert decode_definition(saved)["layout"] == {"linked_columns": linked}
+    loaded = client.get(reverse("core:saved_filter_load", kwargs=args), follow=True)
+    assert not loaded.context["saved_filter_ui"]["dirty"]
+    assert not PersonalListColumns.objects.filter(owner=staff_user).exists()
 
 
 def test_stale_view_repair_removes_changed_fields_only(client, facility, staff_user, doc_type_contact):
@@ -176,7 +214,10 @@ def test_stale_view_repair_removes_changed_fields_only(client, facility, staff_u
     assert parse_qs(urlsplit(response.url).query)["sort"] == ["-own:base:occurred_at"]
     request = RequestFactory().get(response.url)
     request.current_facility, request.user, request.session = facility, staff_user, client.session
-    assert [c["key"] for c in column_configuration(request, "events")["columns"]] == ["own:base:occurred_at"]
+    assert [c["key"] for c in column_configuration(request, "events")["columns"]] == [
+        "own:base:id",
+        "own:base:occurred_at",
+    ]
     saved.refresh_from_db()
     assert decode_definition(saved) == definition
 

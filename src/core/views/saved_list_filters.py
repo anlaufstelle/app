@@ -3,6 +3,7 @@
 from urllib.parse import urlencode
 
 from django.contrib import messages
+from django.contrib.auth.mixins import LoginRequiredMixin
 from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.http import Http404
@@ -37,7 +38,6 @@ from core.services.saved_list_filters import (
     saved_filter_preview,
 )
 from core.utils.ratelimit import ratelimit
-from core.views.mixins import AssistantOrAboveRequiredMixin
 
 
 @method_decorator(
@@ -53,7 +53,7 @@ from core.views.mixins import AssistantOrAboveRequiredMixin
     ],
     name="dispatch",
 )
-class SavedFilterView(AssistantOrAboveRequiredMixin, View):
+class SavedFilterView(LoginRequiredMixin, View):
     mode = "manage"
 
     def dispatch(self, request, *args, **kwargs):
@@ -104,6 +104,7 @@ class SavedFilterView(AssistantOrAboveRequiredMixin, View):
                         user,
                         [column["key"] for column in config["columns"]],
                         linked_columns=config["linked_columns"],
+                        layout=config["layout"],
                     )
                 else:
                     context["definition"] = make_definition(list_kind, request.GET, facility, user)

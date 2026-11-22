@@ -1,7 +1,6 @@
 """Read-only legal hold register for the current facility."""
 
 from collections import defaultdict
-from urllib.parse import urlencode
 
 from django.core.exceptions import PermissionDenied
 from django.db.models import Case, Q, Value, When
@@ -15,7 +14,8 @@ from core.models import Client, Event, KnowledgeArticle, LegalHold
 from core.services.case import cases_with_live_client
 from core.services.knowledge_holds import ARTICLE_HOLD, article_holds
 from core.services.workitem_visibility import readable_person_filter
-from core.views.mixins import FacilityAdminRequiredMixin, PaginatedListMixin
+from core.views.mixins import FacilityAdminRequiredMixin
+from core.views.standard_table import StandardTableMixin
 
 TARGET_TYPES = {
     ARTICLE_HOLD: _("Artikel"),
@@ -32,7 +32,7 @@ STATUSES = {
 }
 
 
-def _attach_target_links(holds, request):
+def attach_hold_target_links(holds, request):
     facility = request.current_facility
     ids_by_type = defaultdict(list)
     for hold in holds:
@@ -40,7 +40,7 @@ def _attach_target_links(holds, request):
 
     targets = {}
     for target_type, model, route in (
-        ("Client", Client.objects.filter(is_active=True), "client_legal_hold"),
+        ("Client", Client.objects.for_facility(facility).filter(is_active=True), "client_legal_hold"),
         ("Case", cases_with_live_client(), "case_legal_hold"),
         (
             "Event",
@@ -77,8 +77,11 @@ def _attach_target_links(holds, request):
         hold.target_label, hold.target_url = targets.get(hold.target_type, {}).get(hold.target_id, (hold.target_id, ""))
 
 
-class FacilityLegalHoldListView(FacilityAdminRequiredMixin, PaginatedListMixin, View):
+class FacilityLegalHoldListView(FacilityAdminRequiredMixin, StandardTableMixin, View):
     http_method_names = ["get", "head", "options"]
+
+    table_kind = "facility_holds"
+    search_fields = ["target_type", "created_by__username"]
 
     def get(self, request):
         facility = request.current_facility
@@ -89,7 +92,9 @@ class FacilityLegalHoldListView(FacilityAdminRequiredMixin, PaginatedListMixin, 
         if target_type not in TARGET_TYPES:
             target_type = ""
         status = request.GET.get("status", "active")
-        if status not in STATUSES:
+        if status == "":
+            status = "all"
+        elif status not in STATUSES:
             status = "active"
 
         active = Q(dismissed_at__isnull=True) & ~Q(expires_at__lt=today)
@@ -107,17 +112,19 @@ class FacilityLegalHoldListView(FacilityAdminRequiredMixin, PaginatedListMixin, 
         holds = holds.annotate(overdue=Case(When(overdue, then=Value(True)), default=Value(False))).order_by(
             "-overdue", Case(When(overdue, then="review_on")), "-created_at", "pk"
         )
-        page = self.paginate(holds, request)
-        _attach_target_links(page.object_list, request)
+        page = self.paginate(self.table_queryset(holds), request)
+        attach_hold_target_links(page.object_list, request)
         return render(
             request,
             "core/retention/facility_legal_holds.html",
             {
                 "page": page,
+                **self.table_context(
+                    page, {"target_type": target_type, "status": "all" if request.GET.get("status") == "" else status}
+                ),
                 "target_types": TARGET_TYPES,
                 "statuses": STATUSES,
                 "selected_type": target_type,
                 "selected_status": status,
-                "pagination_params": urlencode({"target_type": target_type, "status": status}),
             },
         )

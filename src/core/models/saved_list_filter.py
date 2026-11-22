@@ -16,11 +16,33 @@ class SavedListFilter(models.Model):
         CASES = "cases", _("Fälle")
         FIELD_TEMPLATES = "field_templates", _("Feldvorlagen")
         KNOWLEDGE = "knowledge", _("Redaktion")
+        DOCTYPE = "doctype", _("Dokumentationstypen")
+        QUICK_TEMPLATES = "quick_templates", _("Schnellvorlagen")
+        AUDIT = "audit", _("Audit-Log")
+        SYSTEM_AUDIT = "system_audit", _("System-Audit-Log")
+        ATTACHMENTS = "attachments", _("Dateien")
+        IMPORTS = "imports", _("Importe")
+        ACTIVITIES = "activities", _("Aktivitäten")
+        WORKITEMS = "workitems", _("Aufgaben")
+        CLIENTS_TRASH = "clients_trash", _("Personenpapierkorb")
+        CASES_TRASH = "cases_trash", _("Fallpapierkorb")
+        KNOWLEDGE_TRASH = "knowledge_trash", _("Artikelpapierkorb")
+        DELETION_REQUESTS = "deletion_requests", _("Löschanträge")
+        KNOWLEDGE_HOLDS = "knowledge_holds", _("Legal Holds für Artikel")
+        FACILITY_HOLDS = "facility_holds", _("Legal Holds")
+        SYSTEM_HOLDS = "system_holds", _("Systemweite Legal Holds")
+        REPORT_RELEASES = "report_releases", _("Berichtsfreigaben")
+        USER_ACCESS = "user_access", _("Benutzerzugänge")
+        SYSTEM_LOCKOUTS = "system_lockouts", _("Gesperrte Konten")
+        SYSTEM_ORGANIZATION = "system_organization", _("Organisationen")
+        SYSTEM_RETENTION = "system_retention", _("Löschfristen")
 
     objects = FacilityScopedManager()
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     owner = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="saved_list_filters")
-    facility = models.ForeignKey("core.Facility", on_delete=models.CASCADE, related_name="saved_list_filters")
+    facility = models.ForeignKey(
+        "core.Facility", on_delete=models.CASCADE, null=True, related_name="saved_list_filters"
+    )
     list_kind = models.CharField(max_length=20, choices=ListKind.choices)
     is_view = models.BooleanField(default=False)
     is_default = models.BooleanField(default=False, db_default=False)
@@ -39,6 +61,7 @@ class SavedListFilter(models.Model):
             models.UniqueConstraint(
                 fields=["facility", "owner", "list_kind"],
                 condition=models.Q(is_default=True),
+                nulls_distinct=False,
                 name="saved_filter_one_default",
             ),
             models.CheckConstraint(

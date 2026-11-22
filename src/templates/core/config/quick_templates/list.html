@@ -1,7 +1,9 @@
 {% extends "base.html" %}
-{% load i18n nav_tags %}
+{% load i18n nav_tags table_links %}
 
 {% block title %}{% trans "Schnellvorlagen" %} – Anlaufstelle{% endblock %}
+
+{% block header_search %}{% include "components/_standard_table_search.html" %}{% endblock %}
 
 {% block content %}
 <div class="flex flex-wrap items-center justify-between gap-3 mb-6">
@@ -11,47 +13,59 @@
     </a>
 </div>
 {% subnav "verwaltung" %}
-<form method="get" novalidate class="flex flex-wrap items-end gap-2 mb-4">
-    <div class="min-w-0">{% include "components/_form_field.html" with field=type_filter.document_type %}</div>
-    <button type="submit" class="min-h-11 px-4 btn-secondary">{% trans "Filtern" %}</button>
-    {% if selected_type %}<a href="{% url 'core:config_quick_template_list' %}" class="inline-flex items-center min-h-11 px-4 btn-secondary">{% trans "Alle zurücksetzen" %}</a>{% endif %}
-</form>
-{% if page %}
-<div class="list-frame">
+<div id="standard-table" class="list-frame" data-list-frame data-list-table hx-select="#standard-table" hx-history="false">
+    {% include "components/_standard_table_controls.html" %}
+    <form method="get" class="flex flex-wrap items-end gap-2 border-b border-subtle px-3 py-2">
+        {% for key, value in standard_table_search_params %}{% if key != "document_type" %}<input type="hidden" name="{{ key }}" value="{{ value }}">{% endif %}{% endfor %}
+        {% if q %}<input type="hidden" name="q" value="{{ q }}">{% endif %}
+        {% include "components/_form_field.html" with field=type_filter.document_type %}
+        <button type="submit" class="btn-secondary min-h-11 px-3">{% trans "Anwenden" %}</button>
+    </form>
+    {% if page %}
     <div class="overflow-x-auto">
         <table class="list-table" aria-label="{% trans 'Schnellvorlagen' %}">
             <thead>
-                <tr>
-                    <th scope="col">{% trans "Name" %}</th>
-                    <th scope="col">ID</th>
-                    <th scope="col">{% trans "Bereich" %}</th>
-                    <th scope="col">{% trans "Dokumentationstyp" %}</th>
-                    <th scope="col">{% trans "Vorbelegte Felder" %}</th>
-                    <th scope="col">{% trans "Status" %}</th>
-                </tr>
-            </thead>
+            <tr>
+                {% include "components/_standard_table_headers.html" %}
+            </tr>
+        </thead>
             <tbody>
                 {% for template in page %}
                 <tr class="hover:bg-canvas">
-                    <td data-label="{% trans 'Name' %}"><span class="text-[14px] font-semibold text-ink" data-testid="quick-template-name">{{ template.name }}</span></td>
-                    <td data-label="ID">{% url 'core:config_quick_template_update' template.pk as edit_url %}{% include "components/_list_id.html" with pk=template.pk url=edit_url label=template.name testid="quick-template-edit-link" only %}</td>
-                    <td data-label="{% trans 'Bereich' %}">{{ template.document_type.get_entity_type_display }}</td>
-                    <td data-label="{% trans 'Dokumentationstyp' %}">{{ template.document_type.name }}</td>
-                    <td data-label="{% trans 'Vorbelegte Felder' %}" data-testid="quick-template-prefilled-count">{{ template.prefilled_count }}</td>
-                    <td data-label="{% trans 'Status' %}">
+                    {% url 'core:config_quick_template_update' template.pk as row_url %}
+                    {% table_record row_url template.name as row_link %}
+                {% for column in list_columns.columns %}
+                {% if column.base == "name" %}
+                <td data-label="{% trans 'Name' %}"{% if column.linked %} class="font-semibold"{% endif %}>
+                        <span data-testid="quick-template-name">{% table_value row_link column.linked %}{{ template.name }}{% endtable_value %}</span>
+                    </td>
+                {% elif column.base == "id" %}
+                <td data-label="ID">{% table_cell_url row_link column.linked as cell_url %}{% include "components/_list_id.html" with pk=template.pk url=cell_url label=template.name testid="quick-template-edit-link" only %}</td>
+                {% elif column.base == "prefilled_count" %}
+                <td data-label="{% trans 'Vorbelegte Felder' %}" data-testid="quick-template-prefilled-count">{{ template.prefilled_count }}</td>
+                {% elif column.base == "entity_type" %}
+                <td data-label="{% trans 'Bereich' %}">{% table_value row_link column.linked %}{{ template.document_type.get_entity_type_display }}{% endtable_value %}</td>
+                {% elif column.base == "document_type" %}
+                <td data-label="{% trans 'Dokumentationstyp' %}">{% table_value row_link column.linked %}{{ template.document_type.name }}{% endtable_value %}</td>
+                {% elif column.base == "is_active" %}
+                <td data-label="{% trans 'Status' %}">
+                        {% table_value row_link column.linked %}
                         {% if template.is_active and template.document_type.is_active %}
                         {% include "components/_badge.html" with text=_("Aktiv") color="green" %}
                         {% else %}
                         {% include "components/_badge.html" with text=_("Inaktiv") color="gray" %}
                         {% endif %}
+                        {% endtable_value %}
                     </td>
+                {% endif %}
+                {% endfor %}
+                {% include "components/_standard_table_open.html" %}
                 </tr>
                 {% endfor %}
             </tbody>
         </table>
     </div>
-    {% include "components/_pagination.html" %}
-</div>
+    {% include "components/_pagination.html" with extra_params=pagination_params %}
 {% else %}
 {% if selected_type %}
 {% include "components/_empty_state.html" with message=_("Für diesen Typ gibt es noch keine Schnellvorlagen.") %}
@@ -59,4 +73,5 @@
 {% include "components/_empty_state.html" with message=_("Es gibt noch keine Schnellvorlagen.") %}
 {% endif %}
 {% endif %}
+</div>
 {% endblock %}

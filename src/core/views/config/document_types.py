@@ -10,7 +10,6 @@ Anwendungsbetreuung; jeder Objekt-Lookup ist über
 import logging
 import uuid
 from copy import copy
-from urllib.parse import urlencode
 
 from django.contrib import messages
 from django.core.exceptions import ValidationError
@@ -45,9 +44,9 @@ from core.views.config._context import board_context, condition_board_context
 from core.views.mixins import (
     FacilityAdminRequiredMixin,
     HTMXPartialMixin,
-    PaginatedListMixin,
     htmx_absage,
 )
+from core.views.standard_table import StandardTableMixin
 
 logger = logging.getLogger(__name__)
 
@@ -142,18 +141,17 @@ def _count_sub(qs, group_field="document_type"):
     )
 
 
-class ConfigDocumentTypeListView(FacilityAdminRequiredMixin, PaginatedListMixin, HTMXPartialMixin, View):
+class ConfigDocumentTypeListView(FacilityAdminRequiredMixin, StandardTableMixin, HTMXPartialMixin, View):
     """Liste der Dokumentationstypen mit Suche (Name) + Filter (aktiv)."""
 
     template_name = "core/config/document_types/list.html"
     partial_template_name = "core/config/document_types/partials/table.html"
 
+    table_kind = "doctype"
+    search_fields = ["name", "slug"]
+
     def get(self, request):
         qs = DocumentType.objects.for_facility(request.current_facility)
-
-        q = request.GET.get("q", "").strip()
-        if q:
-            qs = qs.filter(name__icontains=q)
 
         active = request.GET.get("is_active", "")
         if active == "true":
@@ -172,14 +170,19 @@ class ConfigDocumentTypeListView(FacilityAdminRequiredMixin, PaginatedListMixin,
                 group_field="target_field__document_type",
             ),
         ).order_by("sort_order", "name")
-        doc_types = self.paginate(qs, request)
+        entity_type = request.GET.get("entity_type", "")
+        if entity_type in DocumentType.EntityType.values:
+            qs = qs.filter(entity_type=entity_type)
+        else:
+            entity_type = ""
+        doc_types = self.paginate(self.table_queryset(qs), request)
 
-        params = {k: v for k, v in (("q", q), ("is_active", active)) if v}
         context = {
+            **self.table_context(
+                doc_types, {"is_active": active if active in ("true", "false") else "", "entity_type": entity_type}
+            ),
             "doc_types": doc_types,
-            "q": q,
             "selected_active": active,
-            "pagination_params": urlencode(params),
         }
         return self.render_htmx_or_full(context)
 

@@ -8,8 +8,8 @@
 import csv
 import json
 from datetime import timedelta
-from urllib.parse import urlencode
 
+from django.db.models import Q
 from django.shortcuts import get_object_or_404, render
 from django.utils import timezone
 from django.utils.decorators import method_decorator
@@ -28,12 +28,13 @@ from core.signals.audit import _set_session_vars
 from core.utils.downloads import safe_download_response
 from core.utils.formatting import parse_date
 from core.utils.ratelimit import ratelimit
-from core.views.mixins import HTMXPartialMixin, PaginatedListMixin
+from core.views.mixins import HTMXPartialMixin
+from core.views.standard_table import StandardTableMixin
 from core.views.system.mixins import SystemAuditMixin
 
 
 @method_decorator(require_http_methods(["GET", "HEAD", "OPTIONS"]), name="dispatch")
-class SystemAuditLogListView(SystemAuditMixin, PaginatedListMixin, HTMXPartialMixin, View):
+class SystemAuditLogListView(SystemAuditMixin, StandardTableMixin, HTMXPartialMixin, View):
     """Cross-Facility-Audit-Log fuer super_admin.
 
     Im Gegensatz zur Facility-Audit-View (``core.views.audit``) wird
@@ -52,19 +53,20 @@ class SystemAuditLogListView(SystemAuditMixin, PaginatedListMixin, HTMXPartialMi
     # zweiten, expliziten Wert fuer den NULL-Branch.
     FACILITY_NULL_SENTINEL = "__null__"
 
+    table_kind = "system_audit"
+    table_has_search = True
+
     def get(self, request):
         # Refs #1022 (B3): Filter-Logik zentral in ``_apply_auditlog_filters``
         # (Single Source of Truth mit dem Export). ``raw`` liefert die
         # Roh-GET-Werte fuer Context + ``pagination_params``.
         queryset, raw, _applied = _apply_auditlog_filters(request)
 
-        page = self.paginate(queryset, request)
+        page = self.paginate(self.table_queryset(queryset), request)
 
         # Cross-facility User- und Facility-Listen fuer Dropdowns.
         all_users = User.objects.order_by("last_name", "first_name", "username")
         all_facilities = Facility.objects.order_by("name")
-
-        pagination_params = urlencode({k: v for k, v in raw.items() if v})
 
         context = {
             "page_obj": page,
@@ -79,7 +81,7 @@ class SystemAuditLogListView(SystemAuditMixin, PaginatedListMixin, HTMXPartialMi
             "filter_date_to": raw["date_to"],
             "filter_critical": raw["critical"],
             "filter_hours": raw["hours"],
-            "pagination_params": pagination_params,
+            **self.table_context(page, raw),
         }
 
         return self.render_htmx_or_full(context)
@@ -128,6 +130,7 @@ def _apply_auditlog_filters(request) -> tuple:
         "date_to": request.GET.get("date_to", ""),
         "critical": critical if critical in critical_actions else "",
         "hours": "24" if request.GET.get("hours") == "24" else "",
+        "q": request.GET.get("q", "").strip(),
     }
     applied = {}
 
@@ -164,6 +167,12 @@ def _apply_auditlog_filters(request) -> tuple:
         _, end = day_bounds(date_to)
         queryset = queryset.filter(timestamp__lt=end)
         applied["date_to"] = str(date_to)
+
+    if q := raw["q"]:
+        queryset = queryset.filter(
+            Q(user__username__icontains=q) | Q(actor__username__icontains=q) | Q(target_type__icontains=q)
+        )
+        applied["q"] = True
 
     return queryset, raw, applied
 

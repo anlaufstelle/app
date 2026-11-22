@@ -353,6 +353,9 @@
     .list-toolbar {
         @apply relative flex flex-wrap items-center min-w-0 gap-2 min-h-[56px] px-3 py-2.5 border-b border-subtle-soft;
     }
+    .list-selection-bar {
+        @apply flex-wrap items-center gap-3 min-h-[56px] px-3 py-2.5 bg-accent-light border-b border-subtle-soft md:rounded-t-[9px] max-md:fixed max-md:inset-x-0 max-md:bottom-[calc(5rem+env(safe-area-inset-bottom))] max-md:z-30 max-md:rounded-t-[16px] max-md:border max-md:border-accent max-md:shadow-lg;
+    }
     .list-footer {
         @apply flex flex-wrap items-center justify-between gap-2 min-h-[52px] px-3 py-2 text-[13px] text-ink-muted;
     }
@@ -376,6 +379,16 @@
     .list-table > tbody > tr > td {
         @apply px-4 py-3 text-[13px] text-ink-soft align-top;
     }
+    /* The native disclosure controls the adjacent detail row without JavaScript. */
+    .list-table > tbody > [data-activity-detail-row] {
+        display: none;
+    }
+    .list-table > tbody > [data-activity-row]:has([data-activity-details][open]) {
+        border-bottom-width: 0;
+    }
+    .list-table > tbody > [data-activity-row]:has([data-activity-details][open]) + [data-activity-detail-row] {
+        display: table-row;
+    }
     @media (max-width: 639px) {
         .list-table, .list-table > tbody, .list-table > tbody > tr, .list-table > tbody > tr > td {
             display: block;
@@ -395,6 +408,38 @@
         .list-table > tbody > tr > td[data-label]::before {
             content: attr(data-label);
             @apply block text-[12px] text-ink-muted;
+        }
+        .knowledge-editorial-table > tbody > tr {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            column-gap: .75rem;
+        }
+        .knowledge-editorial-table > tbody > tr > td {
+            overflow-wrap: anywhere;
+        }
+        .knowledge-editorial-table > tbody > tr > [data-knowledge-card-heading] {
+            grid-column: 1 / -1;
+            grid-row: 1;
+            order: -1;
+        }
+        .knowledge-editorial-table > tbody > tr:has(> [data-knowledge-card-status]) > [data-knowledge-card-heading] {
+            grid-column: 1;
+        }
+        .knowledge-editorial-table > tbody > tr > [data-knowledge-card-status] {
+            grid-column: 2;
+            grid-row: 1;
+            order: -1;
+            place-self: center end;
+        }
+        .knowledge-editorial-table > tbody > tr > :is([data-knowledge-card-heading], [data-knowledge-card-status])::before {
+            content: none;
+        }
+        .list-table > tbody > [data-activity-row]:has([data-activity-details][open]) {
+            @apply rounded-b-none;
+            margin-block-end: 0;
+        }
+        .list-table > tbody > [data-activity-row]:has([data-activity-details][open]) + [data-activity-detail-row] {
+            @apply block rounded-t-none border-t-0 pt-0;
         }
     }
 }
@@ -416,7 +461,8 @@
     }
 }
 @media (max-width: 767px) {
-    [data-list-frame]:has([data-list-bulk-item]:checked) {
+    [data-list-frame]:has([data-list-bulk-item]:checked),
+    [data-list-frame][data-workitem-selection] {
         margin-bottom: 12rem;
     }
 }

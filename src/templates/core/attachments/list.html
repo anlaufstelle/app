@@ -3,49 +3,15 @@
 
 {% block title %}{% trans "Dateien" %} – Anlaufstelle{% endblock %}
 
+{% block header_search %}{% include "components/_standard_table_search.html" %}{% endblock %}
+
 {% block content %}
 <div class="flex items-center justify-between mb-6">
     <h1 class="text-[22px] font-bold text-ink">{% trans "Dateien" %}</h1>
 </div>
 
-{# Filter bar #}
-<div class="mb-4 flex flex-col sm:flex-row gap-2.5 no-print" data-filter-persist>
-    <select name="document_type"
-            aria-label="{% trans 'Dokumentationstyp filtern' %}"
-            class="bg-surface border border-subtle rounded-[10px] px-3 py-2 text-[13px] text-ink-soft cursor-pointer"
-            hx-get="{% url 'core:attachment_list' %}"
-            hx-trigger="change"
-            hx-target="#attachment-table"
-            hx-include="[name='client'],[name='case'],[name='event'],[name='removed']">
-        <option value="">{% trans "Alle Dokumentationstypen" %}</option>
-        {% for dt in doc_types %}
-        <option value="{{ dt.pk }}" {% if selected_doc_type == dt.pk|slugify %}selected{% endif %}>{{ dt.name }}</option>
-        {% endfor %}
-    </select>
-    <input type="text"
-           name="client"
-           aria-label="{% trans 'Person-ID filtern...' %}"
-           value="{{ selected_client }}"
-           placeholder="{% trans 'Person-ID filtern...' %}"
-           class="bg-surface border border-subtle rounded-[10px] px-3 py-2 text-[13px] text-ink"
-           hx-get="{% url 'core:attachment_list' %}"
-           hx-trigger="keyup changed delay:300ms"
-           hx-target="#attachment-table"
-           hx-include="[name='document_type'],[name='case'],[name='event'],[name='removed']">
-    {# §6.5 Kontextregel (Refs #1813 T4): ?case=/?event= kommen ausschließlich #}
-    {# per Deep-Link von den Detailseiten (Person/Fall/Ereignis) — kein eigenes #}
-    {# Eingabefeld, aber als hidden Inputs am HTMX-Nachladen der anderen Filter #}
-    {# beteiligt, sonst geht der Filter beim ersten Dropdown-/Tipp-Wechsel verloren. #}
-    <input type="hidden" name="case" value="{{ selected_case }}">
-    <input type="hidden" name="event" value="{{ selected_event }}">
-    {# Refs #1874: ohne dieses Feld kippt die Entfernt-Ansicht beim ersten #}
-    {# Filtergriff auf die aktiven Dateien zurueck, waehrend Badge und #}
-    {# Ruecklink stehen bleiben — die Tabelle zeigte dann etwas anderes an, #}
-    {# als die Ueberschrift verspricht. #}
-    {% if show_removed %}<input type="hidden" name="removed" value="1">{% endif %}
-    {% include "components/_creator_columns_link.html" %}
-</div>
-
+<div id="standard-table" class="list-frame" data-list-frame data-list-table hx-select="#standard-table" hx-history="false">
+    {% include "components/_standard_table_controls.html" %}
 {% comment %} Refs #1874: Zweite Ansicht derselben Liste — die über die Checkbox
 „Entfernen" aus der Dokumentation genommenen Ketten. Ohne sie war der Anlassfall des
 Tickets eine Sackgasse: die irrtümlich hochgeladene Datei, die zuerst nur entfernt
@@ -67,7 +33,8 @@ kein zweiter Rechercheeinstieg. {% endcomment %}
 </div>
 {% endif %}
 
-<div id="attachment-table">
+    <div id="attachment-table">
     {% include "core/attachments/partials/attachment_table.html" %}
+</div>
 </div>
 {% endblock %}

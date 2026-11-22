@@ -8,11 +8,12 @@ from django.views.generic import TemplateView
 
 from core.models import Facility
 from core.models.retention import RetentionProposal
+from core.views.standard_table import StandardTableMixin
 from core.views.system.mixins import SystemAuditMixin
 
 
 @method_decorator(require_http_methods(["GET", "HEAD", "OPTIONS"]), name="dispatch")
-class SystemRetentionView(SystemAuditMixin, TemplateView):
+class SystemRetentionView(SystemAuditMixin, StandardTableMixin, TemplateView):
     """Cross-Facility-Aggregation der ``RetentionProposal``-Statistik.
 
     Zeigt pro Einrichtung die Anzahl Vorschlaege je Status, das naechste
@@ -30,6 +31,9 @@ class SystemRetentionView(SystemAuditMixin, TemplateView):
     """
 
     template_name = "core/system/retention.html"
+
+    table_kind = "system_retention"
+    table_search_paths = ("facility.name",)
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
@@ -96,9 +100,11 @@ class SystemRetentionView(SystemAuditMixin, TemplateView):
                 totals[key] += row[key]
             rows.append(row)
 
+        page = self.table_row_page(rows)
         context.update(
             {
-                "rows": rows,
+                **self.table_context(page),
+                "rows": page,
                 "totals": totals,
                 "critical_count": critical_count,
                 "today": today,

@@ -3,18 +3,23 @@
 
 {% block title %}{% trans "Löschanträge" %} – Anlaufstelle{% endblock %}
 
+{% block header_search %}{% include "components/_standard_table_search.html" %}{% endblock %}
+
 {% block content %}
 <h1 class="text-[22px] font-bold text-ink mb-6">{% trans "Löschanträge" %}</h1>
 
 {% subnav "datenschutz" %}
 
+<div id="standard-table" class="list-frame" data-list-frame hx-history="false">
+{% include "components/_standard_table_controls.html" %}
+<div data-list-table class="px-3 pb-3">
+
 {# Ausstehend #}
 {% list_bulk_config 'deletion_requests' as bulk %}
+{% if not request_status or request_status == 'pending' %}
 <section class="mb-8" data-list-bulk-region x-data="listBulkSelect">
     <h2 class="text-[12px] font-bold uppercase tracking-wider text-ink-muted mb-3">{% trans "Ausstehend" %} ({{ pending_page.paginator.count }})</h2>
     {% if pending_requests %}
-    {# Refs #2946: same frame as the lists — the selection bar appears with the first selected request. #}
-    <div class="list-frame" data-list-frame>
     {% include "components/_list_bulk_toolbar.html" with bulk=bulk %}
     <div class="px-2 pt-1">{% include "components/_list_bulk_master.html" with text=1 %}</div>
     <div class="p-2 space-y-2">
@@ -54,21 +59,20 @@
                 {% trans "Kein möglicher Genehmiger: Außer der antragstellenden Person trägt niemand das Recht 'Löschbestätigung'. Die Anwendungsbetreuung kann es in der Benutzerverwaltung vergeben." %}
             </p>
             {% endif %}
-            <p class="text-sm text-ink-muted mb-1">{{ dr.reason|truncatewords:30 }}</p>
-            <div class="text-xs text-ink-muted">
-                {% trans "Beantragt von:" %} {% if dr.requested_by %}{{ dr.requested_by.get_full_name|default:dr.requested_by.username }}{% else %}–{% endif %} – {{ dr.created_at|date:"DATETIME_FORMAT" }}
-            </div>
+            {% include "core/deletion_requests/partials/metadata.html" %}
         </div>
         {% endfor %}
     </div>
-    {% include "components/_pagination.html" with page=pending_page %}
-    </div>
+    {% include "components/_pagination.html" with page=pending_page extra_params=pagination_params %}
     {% else %}
     <p class="text-sm text-ink-muted">{% trans "Keine ausstehenden Löschanträge" %}</p>
     {% endif %}
 </section>
 
+{% endif %}
+
 {# Genehmigt #}
+{% if not request_status or request_status == 'approved' %}
 <section class="mb-8">
     <h2 class="text-[12px] font-bold uppercase tracking-wider text-ink-muted mb-3">{% trans "Genehmigt" %} ({{ approved_requests|length }})</h2>
     {% if approved_requests %}
@@ -79,10 +83,7 @@
                 <span class="flex items-center gap-2 flex-wrap">{% include "core/deletion_requests/partials/target.html" %}</span>
                 <span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-green-100 text-green-800">{% trans "Genehmigt" %}</span>
             </div>
-            <p class="text-sm text-ink-muted mb-1">{{ dr.reason|truncatewords:30 }}</p>
-            <div class="text-xs text-ink-muted">
-                {% trans "Geprüft von:" %} {{ dr.reviewed_by.get_full_name|default:dr.reviewed_by.username }} – {{ dr.reviewed_at|date:"DATETIME_FORMAT" }}
-            </div>
+            {% include "core/deletion_requests/partials/metadata.html" %}
         </div>
         {% endfor %}
     </div>
@@ -91,7 +92,10 @@
     {% endif %}
 </section>
 
+{% endif %}
+
 {# Abgelehnt #}
+{% if not request_status or request_status == 'rejected' %}
 <section class="mb-8">
     <h2 class="text-[12px] font-bold uppercase tracking-wider text-ink-muted mb-3">{% trans "Abgelehnt" %} ({{ rejected_requests|length }})</h2>
     {% if rejected_requests %}
@@ -102,10 +106,7 @@
                 <span class="flex items-center gap-2 flex-wrap">{% include "core/deletion_requests/partials/target.html" %}</span>
                 <span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-red-100 text-red-800">{% trans "Abgelehnt" %}</span>
             </div>
-            <p class="text-sm text-ink-muted mb-1">{{ dr.reason|truncatewords:30 }}</p>
-            <div class="text-xs text-ink-muted">
-                {% trans "Geprüft von:" %} {{ dr.reviewed_by.get_full_name|default:dr.reviewed_by.username }} – {{ dr.reviewed_at|date:"DATETIME_FORMAT" }}
-            </div>
+            {% include "core/deletion_requests/partials/metadata.html" %}
         </div>
         {% endfor %}
     </div>
@@ -114,12 +115,15 @@
     {% endif %}
 </section>
 
+{% endif %}
+
 {% comment %}Zurückgezogen (Refs #2040) — eigener Endstatus, bewusst nicht unter
 „Abgelehnt" einsortiert: abgelehnt hat hier niemand. Die Sektion ist auch für den
 Genehmiger-Pool sichtbar, damit erklärbar bleibt, warum ein Antrag aus
 „Ausstehend" verschwunden ist. Kein „Geprüft von" — ``reviewed_by`` bleibt beim
 Rückzug NULL (Vier-Augen-Constraint); ``reviewed_at`` trägt den Zeitpunkt und
 heißt hier deshalb „Zurückgezogen am".{% endcomment %}
+{% if not request_status or request_status == 'withdrawn' %}
 <section data-testid="deletion-withdrawn-section">
     <h2 class="text-[12px] font-bold uppercase tracking-wider text-ink-muted mb-3">{% trans "Zurückgezogen" %} ({{ withdrawn_requests|length }})</h2>
     {% if withdrawn_requests %}
@@ -130,11 +134,7 @@ heißt hier deshalb „Zurückgezogen am".{% endcomment %}
                 <span class="flex items-center gap-2 flex-wrap">{% include "core/deletion_requests/partials/target.html" %}</span>
                 <span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-gray-100 text-gray-700">{% trans "Zurückgezogen" %}</span>
             </div>
-            <p class="text-sm text-ink-muted mb-1">{{ dr.reason|truncatewords:30 }}</p>
-            <div class="text-xs text-ink-muted">
-                {% trans "Zurückgezogen am:" %} {{ dr.reviewed_at|date:"DATETIME_FORMAT" }}
-                – {% trans "Beantragt von:" %} {% if dr.requested_by %}{{ dr.requested_by.get_full_name|default:dr.requested_by.username }}{% else %}–{% endif %}
-            </div>
+            {% include "core/deletion_requests/partials/metadata.html" %}
         </div>
         {% endfor %}
     </div>
@@ -142,4 +142,7 @@ heißt hier deshalb „Zurückgezogen am".{% endcomment %}
     <p class="text-sm text-ink-muted">{% trans "Keine zurückgezogenen Löschanträge" %}</p>
     {% endif %}
 </section>
+{% endif %}
+</div>
+</div>
 {% endblock %}

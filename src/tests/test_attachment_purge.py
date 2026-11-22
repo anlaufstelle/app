@@ -866,16 +866,14 @@ class TestRemovedOverviewIsReachable:
         )
         assert nachgeladen.context["show_removed"] is True
 
-    def test_every_filter_control_forwards_the_removed_flag(self, client, lead_user, event_chain):
-        """Jede ``hx-include``-Liste der Filterleiste muss ``removed`` fuehren."""
+    def test_shared_filter_form_forwards_the_removed_flag(self, client, lead_user, event_chain):
+        """Die geteilte Filterleiste sendet ``removed`` bei jeder Änderung mit."""
         client.force_login(lead_user)
         content = client.get(reverse(LIST_URL_NAME), {"removed": "1"}).content.decode()
-        # Nur die Filterleiste dieser Seite; das globale Suchfeld der Navigation
-        # traegt ebenfalls ein hx-include, zielt aber auf /search/.
-        leiste = content.split("data-filter-persist", 1)[1].split("</div>", 1)[0]
-        includes = [z for z in leiste.splitlines() if "hx-include=" in z]
-        assert includes, "Filterleiste ohne hx-include gefunden"
-        assert all("[name='removed']" in z for z in includes), includes
+        leiste = content.split('<form id="standard-table-filters"', 1)[1].split("</form>", 1)[0]
+        assert 'hx-trigger="submit, change target:[data-standard-table-filter]"' in leiste
+        assert 'hx-include="#standard-table-filters"' in leiste
+        assert '<input type="hidden" name="removed" value="1">' in leiste
 
 
 # ---------------------------------------------------------------------------

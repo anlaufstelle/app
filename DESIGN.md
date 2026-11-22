@@ -43,7 +43,7 @@ Schriften und die Abstände der Geschwisterlisten. Es entsteht kein zweites Them
 | Personal filter and named view | components/_saved_list_filters.html (menu „Ansichten“) and core/saved_filters/page.html | SavedListFilter service | Load/save/manage, personal default view on blank entry, encrypted views and legacy filters, no-JS and conflict states | Owner, revalidation and no-JS tests |
 | Table ordering | components/_list_sort_link.html (column header) and _list_sort_select.html (select below md) | list_ordering service and shared column catalogue | One column; header cycle ascending, descending, default order; no-JS, nulls last; flat dated contacts under explicit sorting | Role, typed-value, full-result pagination, keyboard and narrow browser tests |
 | Column selection | core/list_columns/edit.html, reached via „Ansichten › Spalten anpassen“ | Server catalogue | Searchable grouped list with one button per entry, Up/Down, Save/Reset | Role, conflict and no-JS tests |
-| Responsive table | components/_list_columns_table.html, _list_column_cell.html, _list_column_controls.html | Shared column context | Same cells on mobile/desktop; mandatory navigation/status/offline controls | Render and batched-query tests |
+| Responsive table | components/_list_columns_table.html, _list_id.html, _list_column_cell.html, _list_column_controls.html | Shared column context | Selected values open the row record. If a row has no usable value among the linked columns, the actions area offers Öffnen. | Render, narrow browser viewport and batched-query tests |
 | Table selection | components/_list_bulk_toolbar.html, _list_bulk_master.html and _list_bulk_checkbox.html | Existing domain-action matrix | Selection bar shown by CSS `:has(:checked)` in input.css, also without JavaScript; replaces the toolbar from md, sheet on phones; current page only; separate POST preview/confirmation | Role, stale-state, partial-result and keyboard tests |
 | Facility legal holds | Existing list frame, native selects and Datenschutz subnav | Facility-wide register under Datenschutz, configuration under facility settings | Active holds by default, overdue reviews first, target links respect record visibility | Role, filters and narrow browser viewport |
 | Article holds | Existing settings fieldsets, list frame, and article cards | Legal Holds in facility settings and the Knowledgebase editorial area | Accessible checkboxes, separate hold form, protected read view, dated review and justified release | Role, keyboard and narrow browser viewport |
@@ -196,3 +196,26 @@ bezeichnen dieselben Objekte, ohne doppelte Ausführung.
 **Startseiten.** Operative Rollen sehen ihre Bausteine getrennt vom Zeitstrom. Leitung und Systemadministration behalten ihre eigene Übersicht. Das persönliche Layout speichert nur Baustein-Kennungen und Reihenfolge. Verschieben, Ausblenden und Rücksetzen funktionieren über native Formulare mit Tastatur.
 
 **Hausverbote auf der Startseite.** Pro Ansicht steht genau eine Detailliste. Der Zähler öffnet sie auch bei ausgeblendetem Baustein. Der Detailschalter gehört zum gemeinsamen Formular. Er speichert die Wahl für die aktuelle Liste in der Sitzung. Die Live-Aktualisierung richtet sich nach sichtbaren Einträgen und Layout.
+
+### Gemeinsame Tabellen in Fachbereich und Verwaltung
+
+Die Werkzeugleiste der Redaktion ist das Muster für eigenständige Übersichten.
+Persönliche Ansichten verwenden den vorhandenen Spalteneditor und die
+gespeicherten Filter. Die Verwaltung der eigenen Einrichtung und die
+Systemverwaltung speichern ihre Ansichten im jeweiligen Geltungsbereich.
+Suche, Filter und Sortierung werden vor der Seiteneinteilung angewendet.
+Bei Datei- und Auditlisten bleiben Kontextlinks, Berechtigungen und
+Exportpfade an den vorhandenen Fachregeln ausgerichtet.
+
+In **Spalten anpassen** legen Kontrollkästchen **Eintrag öffnen** fest, welche
+sichtbaren Werte zum bestehenden Detailziel ihrer Zeile führen. Die Auswahl
+gehört zu den persönlichen Spalten oder zur benannten Ansicht. Zeilen mit einem
+Detailziel erhalten **Öffnen** unter **Aktionen**, wenn keine gewählte Spalte
+einen verlinkbaren Wert anzeigt. Download, Auswahl und Fachaktionen verwenden
+eigene Bedienelemente. Tabellen mit Summen oder reinen Aktionen zeigen ihre
+vorhandenen Bedienelemente.
+
+Die Aufgabenliste nutzt die gemeinsame Auswahlleiste mit sichtbarer Anzahl
+und einem klaren Geltungsbereich. Der Offline-Vorrat der Personenliste,
+die Tagesgruppen für Kontakte und die Auswertung von Berichtshistorien
+folgen weiterhin den jeweiligen Fachdaten.

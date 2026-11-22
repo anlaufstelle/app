@@ -30,6 +30,7 @@ from psycopg.types.json import Jsonb
 
 from tests._authz_expectations import EXPECTATIONS, MUTATION_PROBE_DATA, ROLES
 from tests.e2e import _authz_audit_helpers as helpers
+from tests.e2e._authz_audit_owner_files import ARTICLE_HOLD_REASON
 
 # Bewusste Wiederverwendung der Unit-IDOR-Sonderfälle (DRY, Refs #1055):
 # NOT_PROBEABLE-GET-Zellen (pauschales 405 vor jedem Lookup) werden auch im
@@ -135,6 +136,16 @@ def medium_seed(request, base_url):
     )
     if owner_files.returncode != 0:
         raise RuntimeError(f"AuthZ audit sample setup failed:\n{owner_files.stdout}\n{owner_files.stderr}")
+
+    try:
+        yield
+    finally:
+        with helpers.db_connection() as conn, helpers._superuser_cursor(conn) as cursor:
+            cursor.execute(
+                "UPDATE core_legalhold SET dismissed_at = now(), dismissed_by_id = created_by_id "
+                "WHERE target_type = 'KnowledgeArticle' AND dismissed_at IS NULL AND reason = %s",
+                (ARTICLE_HOLD_REASON,),
+            )
 
 
 @pytest.fixture(scope="module")

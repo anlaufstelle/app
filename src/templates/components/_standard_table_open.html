@@ -1,0 +1,6 @@
+{% load i18n %}
+{% if list_columns.show_open %}
+<td{% if row_link.url and not row_link.has_link %} data-label="{% trans 'Aktionen' %}"{% else %} class="max-sm:hidden"{% endif %}>
+    {% include "components/_table_record_open.html" %}
+</td>
+{% endif %}

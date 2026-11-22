@@ -328,3 +328,12 @@ def test_active_secondary_filter_is_a_named_chip_and_the_panel_stays_closed(
     assert "open" not in html.find("details")[0]
     assert html.find("li", **{"data-filter-chip": key})
     assert html.find("form", id="event-filters")[0]["hx-swap-oob"] == "outerHTML"
+
+
+def test_list_results_update_the_persistent_live_region(client, staff_user, sample_event):
+    url = reverse("core:event_list")
+    client.force_login(staff_user)
+    full = Elements(client.get(url).content)
+    partial = Elements(client.get(url, HTTP_HX_REQUEST="true").content)
+    assert full.find("p", id="event-list-status", role="status", **{"aria-live": "polite"})
+    assert partial.find("p", id="event-list-status", **{"hx-swap-oob": "innerHTML"})

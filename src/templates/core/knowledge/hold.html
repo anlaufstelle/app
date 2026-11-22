@@ -1,11 +1,18 @@
 {% extends "base.html" %}
-{% load i18n %}
+{% load i18n nav_tags %}
 
 {% block title %}{% trans "Legal Hold" %} – Anlaufstelle{% endblock %}
 
 {% block content %}
 <div class="max-w-3xl space-y-4">
-    <a href="{% url 'core:knowledge_hold_list' %}" class="text-accent hover:underline">{% trans "Zu den Artikel-Holds" %}</a>
+    {% if selected_revision %}
+        {% url 'core:knowledge_hold' article_id as back_url %}
+        {% trans "Zu den gesicherten Fassungen" as back_label %}
+    {% else %}
+        {% url 'core:knowledge_hold_list' as back_url %}
+        {% trans "Zu den Artikel-Holds" as back_label %}
+    {% endif %}
+    {% back_link back_url back_label %}
     <header>
         <h1 data-mobile-heading class="text-[22px] font-bold text-ink">{% trans "Legal Hold" %}</h1>
         <p class="text-sm text-ink-muted [overflow-wrap:anywhere]">{% trans "Artikel-ID" %} {{ article_id }}</p>
@@ -23,7 +30,6 @@
             </div>
             {% endfor %}
         </dl>
-        <a href="{% url 'core:knowledge_hold' article_id %}" class="text-accent hover:underline">{% trans "Zu den gesicherten Fassungen" %}</a>
     </section>
     {% elif hold %}
     <section class="card p-5 space-y-3">

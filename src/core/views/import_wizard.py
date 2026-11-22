@@ -39,7 +39,8 @@ from core.services import import_engine
 from core.services.list_columns import creator_column_context
 from core.services.scoping import get_scoped_object
 from core.utils.ratelimit import ratelimit
-from core.views.mixins import FacilityAdminRequiredMixin, PaginatedListMixin
+from core.views.mixins import FacilityAdminRequiredMixin
+from core.views.standard_table import StandardTableMixin
 
 logger = logging.getLogger(__name__)
 
@@ -54,17 +55,28 @@ def _error_redirect(request, job, message):
     return redirect("core:import_detail", pk=job.pk)
 
 
-class ImportListView(FacilityAdminRequiredMixin, PaginatedListMixin, View):
+class ImportListView(FacilityAdminRequiredMixin, StandardTableMixin, View):
     """Alle Importläufe der eigenen Einrichtung, neueste zuerst."""
+
+    table_kind = "imports"
+    search_fields = ["document_type__name"]
 
     def get(self, request):
         queryset = ImportJob.objects.for_facility(request.current_facility).select_related(
             "created_by", "document_type"
         )
+        filters = {}
+        for field in ("status", "target_type"):
+            value = request.GET.get(field, "")
+            if value in dict(ImportJob._meta.get_field(field).flatchoices):
+                filters[field] = value
+                queryset = queryset.filter(**{field: value})
+        columns = creator_column_context(request, "imports")
+        page = self.paginate(self.table_queryset(queryset), request)
         return render(
             request,
             "core/import/list.html",
-            {**creator_column_context(request, "imports"), "page_obj": self.paginate(queryset, request)},
+            {**columns, **self.table_context(page, filters), "page_obj": page},
         )
 
 

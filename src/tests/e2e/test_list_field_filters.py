@@ -279,7 +279,7 @@ def test_person_saved_filter_and_personal_columns(browser, staff_page, base_url,
         expect(page.get_by_role("columnheader", name="Erstellt von")).to_be_visible()
         row = page.get_by_test_id("column-row")
         expect(row).to_have_count(1)
-        entry = row.locator("td").first.get_by_test_id("column-row-open")
+        entry = row.get_by_test_id("column-row-open")
         pk = row.get_attribute("data-pk")
         # Refs #2946: the ID link shows the first eight characters and keeps the full ID in title.
         expect(entry).to_have_text(pk[:8] + "…")
@@ -492,9 +492,7 @@ def test_field_template_view_keeps_changed_filters_in_history(authenticated_page
     page.get_by_label("Name").fill(PREFIX + " Feldvorlagen")
     page.get_by_role("button", name="Ansicht speichern", exact=True).click()
     page.wait_for_url("**/config/field-templates/?**saved=**")
-    expect(page.get_by_role("columnheader").filter(has_text="Eintrag und Hinweise")).to_have_attribute(
-        "aria-sort", "descending"
-    )
+    expect(page.get_by_role("columnheader").filter(has_text="Name")).to_have_attribute("aria-sort", "descending")
     with page.expect_response(
         lambda response: (
             "/config/field-templates/" in response.url and response.request.headers.get("hx-request") == "true"

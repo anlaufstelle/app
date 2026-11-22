@@ -2,7 +2,7 @@
 {# Selection bar (#2946). input.css shows it only while a row is checked; the check page stays. #}
 {% if bulk %}
 <form id="{{ bulk.form_id }}" method="post" novalidate action="{% url 'core:list_bulk_review' list_kind=bulk.kind %}" data-list-selbar
-      class="flex-wrap items-center gap-3 min-h-[56px] px-3 py-2.5 bg-accent-light border-b border-subtle-soft md:rounded-t-[9px] max-md:fixed max-md:inset-x-0 max-md:bottom-[calc(5rem+env(safe-area-inset-bottom))] max-md:z-30 max-md:rounded-t-[16px] max-md:border max-md:border-accent max-md:shadow-lg no-print"
+      class="list-selection-bar no-print"
       aria-label="{% trans 'Sammelaktionen für die Auswahl' %}">
     {% csrf_token %}<input type="hidden" name="return_to" value="{{ bulk.return_to }}">
     <span class="text-sm font-semibold text-ink" aria-live="polite" x-cloak><span x-text="selectionCount"></span> {% trans "ausgewählt" %}</span>

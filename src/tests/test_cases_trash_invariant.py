@@ -113,8 +113,8 @@ class TestCaseSoftDeleteEntryPoints:
         assert callable(Case.soft_delete)
 
     def test_deletion_request_targets_include_case(self):
-        """Der Vier-Augen-Loeschworkflow kennt Ereignis, Person UND Fall (#1818)."""
-        assert {choice.value for choice in DeletionRequest.TargetType} == {"Event", "Client", "Case"}
+        """Der Vier-Augen-Loeschworkflow deckt auch Fälle und Wissensartikel ab."""
+        assert set(DeletionRequest.TargetType.values) == {"Event", "Client", "Case", "KnowledgeArticle"}
 
     def test_extraction_finds_the_known_soft_deletes(self):
         """Anker gegen einen still gruenen Guard: findet die Ableitung ueberhaupt etwas?

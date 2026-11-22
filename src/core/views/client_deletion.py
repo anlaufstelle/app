@@ -36,6 +36,7 @@ from core.views.mixins import (
     StaffRequiredMixin,
     is_pending_deletion_request_conflict,
 )
+from core.views.standard_table import StandardTableMixin
 from core.views.utils import object_back_link
 
 logger = logging.getLogger(__name__)
@@ -215,8 +216,11 @@ class ClientAnonymizeView(FacilityAdminRequiredMixin, View):
         return redirect("core:client_trash")
 
 
-class ClientTrashView(FacilityAdminRequiredMixin, View):
+class ClientTrashView(FacilityAdminRequiredMixin, StandardTableMixin, View):
     """Papierkorb-Liste: alle soft-deleteten Personen einer Einrichtung."""
+
+    table_kind = "clients_trash"
+    search_fields = ["pseudonym"]
 
     def get(self, request):
         facility = request.current_facility
@@ -234,10 +238,11 @@ class ClientTrashView(FacilityAdminRequiredMixin, View):
             clients = clients.select_related("created_by")
         from core.services.client.history_status import pending_history_count
 
-        for person in clients:
+        page = self.paginate(self.table_queryset(clients), request)
+        for person in page:
             person.history_deferred = pending_history_count(person)
         return render(
             request,
             "core/clients/trash.html",
-            {**columns, "clients": clients},
+            {**columns, **self.table_context(page), "clients": page},
         )

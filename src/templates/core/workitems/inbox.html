@@ -4,6 +4,8 @@
 {% block title %}{% trans "Aufgaben" %} – Anlaufstelle{% endblock %}
 
 {% block content %}
+{% url 'core:workitem_inbox' as inbox_url %}
+
 {# PageHeader (Design: als-screens.jsx WorkitemsScreen) #}
 <div data-mobile-heading-wrapper class="flex items-center justify-between mb-6">
     <h1 data-mobile-heading class="text-[22px] font-bold text-ink">{% trans "Aufgaben" %}</h1>
@@ -42,11 +44,12 @@ vollzuschreiben.
 </button>
 <div id="workitem-filter-panel" :class="panelClass"
      class="flex flex-wrap gap-3 mb-5 px-4 py-3 bg-surface rounded-[10px] border border-subtle" data-filter-persist data-filter-persist-url>
+    {% if saved_filter_ui.selected %}<input type="hidden" name="{{ saved_filter_ui.selection_key }}" value="{{ saved_filter_ui.selected.pk }}">{% endif %}
     <div>
         <label for="filter-item-type" class="block text-[12px] font-bold uppercase tracking-wider text-ink-muted mb-1">{% trans "Typ" %}</label>
         <select id="filter-item-type" name="item_type"
             class="block w-full min-h-[44px] md:min-h-0 bg-surface border border-subtle rounded-[10px] text-[13px] text-ink-soft px-2.5 py-1.5"
-            hx-get="{% url 'core:workitem_inbox' %}"
+            hx-get="{{ inbox_url }}{% if workitem_view_query %}?{{ workitem_view_query }}{% endif %}"
             hx-target="#inbox-content"
             hx-trigger="change"
             hx-replace-url="true"
@@ -64,7 +67,7 @@ vollzuschreiben.
         <label for="filter-priority" class="block text-[12px] font-bold uppercase tracking-wider text-ink-muted mb-1">{% trans "Priorität" %}</label>
         <select id="filter-priority" name="priority"
             class="block w-full min-h-[44px] md:min-h-0 bg-surface border border-subtle rounded-[10px] text-[13px] text-ink-soft px-2.5 py-1.5"
-            hx-get="{% url 'core:workitem_inbox' %}"
+            hx-get="{{ inbox_url }}{% if workitem_view_query %}?{{ workitem_view_query }}{% endif %}"
             hx-target="#inbox-content"
             hx-trigger="change"
             hx-replace-url="true"
@@ -81,7 +84,7 @@ vollzuschreiben.
         <label for="filter-assigned-to" class="block text-[12px] font-bold uppercase tracking-wider text-ink-muted mb-1">{% trans "Zugewiesen an" %}</label>
         <select id="filter-assigned-to" name="assigned_to" data-filter-default="{{ default_assigned_scope }}"
             class="block w-full min-h-[44px] md:min-h-0 bg-surface border border-subtle rounded-[10px] text-[13px] text-ink-soft px-2.5 py-1.5"
-            hx-get="{% url 'core:workitem_inbox' %}"
+            hx-get="{{ inbox_url }}{% if workitem_view_query %}?{{ workitem_view_query }}{% endif %}"
             hx-target="#inbox-content"
             hx-trigger="change"
             hx-replace-url="true"
@@ -101,7 +104,7 @@ vollzuschreiben.
         <label for="filter-due" class="block text-[12px] font-bold uppercase tracking-wider text-ink-muted mb-1">{% trans "Fälligkeit" %}</label>
         <select id="filter-due" name="due"
             class="block w-full min-h-[44px] md:min-h-0 bg-surface border border-subtle rounded-[10px] text-[13px] text-ink-soft px-2.5 py-1.5"
-            hx-get="{% url 'core:workitem_inbox' %}"
+            hx-get="{{ inbox_url }}{% if workitem_view_query %}?{{ workitem_view_query }}{% endif %}"
             hx-target="#inbox-content"
             hx-trigger="change"
             hx-replace-url="true"
@@ -119,7 +122,7 @@ vollzuschreiben.
         <label for="filter-status" class="block text-[12px] font-bold uppercase tracking-wider text-ink-muted mb-1">{% trans "Status" %}</label>
         <select id="filter-status" name="status"
             class="block w-full min-h-[44px] md:min-h-0 bg-surface border border-subtle rounded-[10px] text-[13px] text-ink-soft px-2.5 py-1.5"
-            hx-get="{% url 'core:workitem_inbox' %}"
+            hx-get="{{ inbox_url }}{% if workitem_view_query %}?{{ workitem_view_query }}{% endif %}"
             hx-target="#inbox-content"
             hx-trigger="change"
             hx-replace-url="true"
@@ -137,7 +140,7 @@ vollzuschreiben.
         <label for="filter-done-period" class="block text-[12px] font-bold uppercase tracking-wider text-ink-muted mb-1">{% trans "Zeitraum (Erledigt)" %}</label>
         <select id="filter-done-period" name="done_period"
             class="block w-full min-h-[44px] md:min-h-0 bg-surface border border-subtle rounded-[10px] text-[13px] text-ink-soft px-2.5 py-1.5"
-            hx-get="{% url 'core:workitem_inbox' %}"
+            hx-get="{{ inbox_url }}{% if workitem_view_query %}?{{ workitem_view_query }}{% endif %}"
             hx-target="#inbox-content"
             hx-trigger="change"
             hx-replace-url="true"
@@ -156,6 +159,7 @@ vollzuschreiben.
 {# Bulk-Edit (Refs #267): Alpine-State für Auswahl und Aktions-Forms #}
 <div
     x-data="workitemBulkSelect"
+    class="list-frame" data-list-frame :data-workitem-selection="hasSelection"
     @workitem-bulk-clear.window="clear"
     @htmx:after-settle.window="syncFromDom"
     @toggle.capture="syncFromDom"
@@ -164,79 +168,96 @@ vollzuschreiben.
     <div
         x-show="hasSelection"
         x-cloak
-        class="sticky top-0 z-10 mb-4 flex flex-wrap items-center gap-3 p-3 bg-accent-light border border-accent/20 rounded-[10px] shadow-xs"
+        class="list-selection-bar flex no-print"
+        role="group" aria-label="{% trans 'Sammelaktionen für die Auswahl' %}"
     >
-        <span class="text-[13px] font-semibold text-accent">
+        <span class="text-sm font-semibold text-ink" aria-live="polite">
             <span x-text="selectionCount"></span>
             {% trans "ausgewählt" %}
         </span>
 
         {# Status #}
-        {# Refs #1147: Beim Bulk-Zielstatus „erledigt" vor dem Speichern bestätigen (mehrere Aufgaben möglich) — confirmBulkStatus synchronisiert weiterhin die Filter und fragt nur bei done nach. Der Bestätigungstext kommt übersetzbar aus dem Template (data-confirm-done), JS bleibt generisch. #}
-        <form method="post" action="{% url 'core:workitem_bulk_status' %}" class="flex items-center gap-2"
-              @submit="confirmBulkStatus"
-              data-confirm-done="{% trans 'Ausgewählte Aufgaben als erledigt markieren? Die ausgewählten Aufgaben werden als erledigt gespeichert und erscheinen danach nicht mehr bei offenen Aufgaben.' %}">
+        <form id="workitem-bulk-status-form" method="post" novalidate
+              action="{% url 'core:workitem_bulk_status' %}{% if workitem_view_query %}?{{ workitem_view_query }}{% endif %}" class="flex items-center gap-2" @submit="confirmBulkStatus">
             {% csrf_token %}
             <template x-for="id in selected" :key="id">
                 <input type="hidden" name="workitem_ids" :value="id">
             </template>
             {% include "core/workitems/partials/_bulk_filter_fields.html" %}
             <label class="sr-only" for="bulk-status">{% trans "Status" %}</label>
-            <select id="bulk-status" name="status" class="text-[13px] bg-surface border border-subtle rounded-[10px] px-2 py-1">
+            <select id="bulk-status" name="status" class="min-h-[44px] md:min-h-9 bg-surface border border-subtle rounded-[10px] px-3 text-[13px] text-ink-soft">
                 <option value="">{% trans "Status ändern..." %}</option>
                 {% for value, label in status_choices %}
                 <option value="{{ value }}">{{ label }}</option>
                 {% endfor %}
             </select>
-            <button type="submit" class="px-3 py-1.5 btn-primary">{% trans "Anwenden" %}</button>
+            <button type="submit" class="btn-primary min-h-[44px] md:min-h-9 px-3">{% trans "Anwenden" %}</button>
         </form>
 
         {# Priorität #}
-        <form method="post" action="{% url 'core:workitem_bulk_priority' %}" class="flex items-center gap-2" @submit="syncFilters">
+        <form method="post" novalidate action="{% url 'core:workitem_bulk_priority' %}{% if workitem_view_query %}?{{ workitem_view_query }}{% endif %}" class="flex items-center gap-2" @submit="syncFilters">
             {% csrf_token %}
             <template x-for="id in selected" :key="id">
                 <input type="hidden" name="workitem_ids" :value="id">
             </template>
             {% include "core/workitems/partials/_bulk_filter_fields.html" %}
             <label class="sr-only" for="bulk-priority">{% trans "Priorität" %}</label>
-            <select id="bulk-priority" name="priority" class="text-[13px] bg-surface border border-subtle rounded-[10px] px-2 py-1">
+            <select id="bulk-priority" name="priority" class="min-h-[44px] md:min-h-9 bg-surface border border-subtle rounded-[10px] px-3 text-[13px] text-ink-soft">
                 <option value="">{% trans "Priorität ändern..." %}</option>
                 {% for value, label in priority_choices %}
                 <option value="{{ value }}">{{ label }}</option>
                 {% endfor %}
             </select>
-            <button type="submit" class="px-3 py-1.5 btn-primary">{% trans "Anwenden" %}</button>
+            <button type="submit" class="btn-primary min-h-[44px] md:min-h-9 px-3">{% trans "Anwenden" %}</button>
         </form>
 
         {# Zuweisen #}
-        <form method="post" action="{% url 'core:workitem_bulk_assign' %}" class="flex items-center gap-2" @submit="syncFilters">
+        <form method="post" novalidate action="{% url 'core:workitem_bulk_assign' %}{% if workitem_view_query %}?{{ workitem_view_query }}{% endif %}" class="flex items-center gap-2" @submit="syncFilters">
             {% csrf_token %}
             <template x-for="id in selected" :key="id">
                 <input type="hidden" name="workitem_ids" :value="id">
             </template>
             {% include "core/workitems/partials/_bulk_filter_fields.html" %}
             <label class="sr-only" for="bulk-assign">{% trans "Zuweisen" %}</label>
-            <select id="bulk-assign" name="assigned_to" class="text-[13px] bg-surface border border-subtle rounded-[10px] px-2 py-1">
+            <select id="bulk-assign" name="assigned_to" class="min-h-[44px] md:min-h-9 bg-surface border border-subtle rounded-[10px] px-3 text-[13px] text-ink-soft">
                 <option value="">{% trans "Zuweisung entfernen" %}</option>
                 {% for u in assignable_users %}
                 <option value="{{ u.pk }}">{{ u }}</option>
                 {% endfor %}
             </select>
-            <button type="submit" class="px-3 py-1.5 btn-primary">{% trans "Anwenden" %}</button>
+            <button type="submit" class="btn-primary min-h-[44px] md:min-h-9 px-3">{% trans "Anwenden" %}</button>
         </form>
 
-        <button type="button" @click="clear" class="ml-auto text-[13px] text-accent hover:underline">{% trans "Auswahl löschen" %}</button>
+        <button type="button" @click="clearAndFocus" class="ml-auto text-[13px] text-accent underline min-h-[44px] md:min-h-9 hover:no-underline focus-visible:outline-2 focus-visible:outline-accent">{% trans "Auswahl löschen" %}</button>
     </div>
 
-    {# Select-All-Steuerung oberhalb der Liste #}
-    <div class="flex items-center gap-2 mb-3 text-[13px] text-ink-muted">
-        <input type="checkbox" id="workitem-select-all"
-            class="h-4 w-4 rounded border-subtle text-accent"
-            @change="onToggleAll">
-        <label for="workitem-select-all" class="inline-flex items-center min-h-[44px] md:min-h-0">{% trans "Alle sichtbaren auswählen" %}</label>
+    <dialog x-ref="bulkDoneDialog" @close="submitConfirmedStatus"
+            aria-labelledby="workitem-bulk-done-title" aria-describedby="workitem-bulk-done-description"
+            class="m-auto max-w-sm rounded-md border border-subtle bg-surface p-5 text-ink shadow-xl backdrop:bg-black/50">
+        <h2 id="workitem-bulk-done-title" class="mb-2 font-bold">{% trans "Als erledigt markieren" %}</h2>
+        <p id="workitem-bulk-done-description" class="mb-4 text-sm">{% trans "Ausgewählte Aufgaben als erledigt markieren? Die ausgewählten Aufgaben werden als erledigt gespeichert und erscheinen danach nicht mehr bei offenen Aufgaben." %}</p>
+        <form method="dialog" novalidate class="flex flex-wrap justify-end gap-2">
+            <button type="submit" value="cancel" autofocus class="btn-secondary min-h-11 px-3.5">{% trans "Abbrechen" %}</button>
+            <button type="submit" value="confirm" class="btn-primary min-h-11 px-3.5">{% trans "Als erledigt markieren" %}</button>
+        </form>
+    </dialog>
+
+    <div class="list-toolbar">
+        <div class="inline-flex items-center gap-2" x-cloak>
+            <input type="checkbox" id="workitem-select-all"
+                class="h-4 w-4 rounded border-subtle text-accent"
+                @change="onToggleAll">
+            <label for="workitem-select-all" class="inline-flex items-center min-h-[44px] md:min-h-0">{% trans "Alle sichtbaren auswählen" %}</label>
+        </div>
+        <div class="ml-auto flex flex-wrap items-center gap-2">
+            {% for pin in saved_filter_ui.pins %}
+            <a class="btn-secondary inline-flex items-center min-h-11 md:min-h-9 px-3.5" href="{{ pin.url }}">{{ pin.name }}</a>
+            {% endfor %}
+            {% include "components/_saved_list_filters.html" %}
+        </div>
     </div>
 
-    <div id="inbox-content">
+    <div id="inbox-content" data-list-table class="p-3">
         {% include "core/workitems/partials/inbox_content.html" %}
     </div>
 </div>

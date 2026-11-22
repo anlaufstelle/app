@@ -227,6 +227,8 @@ COLUMN_CLASSIFICATION: tuple[ColRule, ...] = (
     # ---- core_legalhold --------------------------------------------------
     # reason ist freie Begruendung — kann Klientenbezug tragen → konservativ pii.
     pii("core_legalhold", "reason"),
+    # An article snapshot can retain selected option labels from the held version.
+    pii("core_legalhold", "article_schema"),
     non_pii("core_legalhold", "target_type", reason="Modell-Typ-Marker, kein Freitext."),
     # ---- core_statisticssnapshot (aggregierte Zaehlungen) ----------------
     non_pii(
@@ -274,6 +276,11 @@ COLUMN_CLASSIFICATION: tuple[ColRule, ...] = (
         "core_personallistcolumns",
         "linked_columns",
         reason="Validierte Feldkennungen aus dem Spaltenkatalog; keine Zellwerte oder Personen-/Fallkennungen.",
+    ),
+    non_pii(
+        "core_personallistcolumns",
+        "layout",
+        reason="Validierte Spalten- und Filterkennungen der eigenen Ansicht, ohne Zellwerte oder Suchbegriffe.",
     ),
     # ---- core_eventhistory (append-only Aenderungslog) -------------------
     pii("core_eventhistory", "data_before"),

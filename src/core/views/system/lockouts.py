@@ -18,11 +18,12 @@ from core.models.user import User
 from core.services.security import RequireSudoModeMixin, login_lockout
 from core.signals.audit import _set_session_vars, get_client_ip
 from core.utils.ratelimit import ratelimit
+from core.views.standard_table import StandardTableMixin
 from core.views.system.mixins import SystemAuditMixin
 
 
 @method_decorator(require_http_methods(["GET", "HEAD", "OPTIONS"]), name="dispatch")
-class SystemLockoutListView(SystemAuditMixin, TemplateView):
+class SystemLockoutListView(SystemAuditMixin, StandardTableMixin, TemplateView):
     """Cross-Facility-Uebersicht der gesperrten Konten.
 
     Heuristik analog ``core.services.security.login_lockout.is_locked``: ein User
@@ -37,6 +38,9 @@ class SystemLockoutListView(SystemAuditMixin, TemplateView):
     """
 
     template_name = "core/system/lockouts.html"
+
+    table_kind = "system_lockouts"
+    table_search_paths = ("user.username", "facility.name")
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
@@ -122,9 +126,11 @@ class SystemLockoutListView(SystemAuditMixin, TemplateView):
                 }
             )
 
+        page = self.table_row_page(locked_rows)
         context.update(
             {
-                "locked_rows": locked_rows,
+                **self.table_context(page),
+                "locked_rows": page,
                 "lockout_threshold": login_lockout.LOCKOUT_THRESHOLD,
                 "lockout_window_minutes": int(login_lockout.LOCKOUT_WINDOW.total_seconds() // 60),
             }

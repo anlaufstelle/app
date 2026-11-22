@@ -3,11 +3,20 @@
 
 {% block title %}{% trans "Audit-Log (alle Einrichtungen)" %} – Anlaufstelle{% endblock %}
 
+{% block header_search %}{% include "components/_standard_table_search.html" %}{% endblock %}
+
 {% block content %}
 {% include "core/system/_banner.html" %}
 
 <div class="flex items-center justify-between mb-6 gap-3 flex-wrap">
     <h1 class="text-[22px] font-bold text-ink">{% trans "Audit-Log (alle Einrichtungen)" %}</h1>
+
+</div>
+
+{# Sub-Navigation innerhalb /system/ #}
+{% include "core/system/_subnav.html" %}
+
+<div id="standard-table" class="list-frame" data-list-frame data-list-table hx-select="#standard-table" hx-history="false">
     {# Refs #873: Export-Buttons mit aktuellen Filter-Params. #}
     <div class="flex gap-2" data-testid="system-audit-export-buttons">
         <a href="{% url 'core:system_audit_export' %}?format=csv{% if pagination_params %}&{{ pagination_params }}{% endif %}"
@@ -21,15 +30,9 @@
             {% trans "JSON-Export" %}
         </a>
     </div>
-</div>
-
-{# Sub-Navigation innerhalb /system/ #}
-{% include "core/system/_subnav.html" %}
-
-{# Filter form (Refs #1836: gemeinsames Partial mit der Facility-Ebene) #}
-{% include "core/audit/partials/_filter_form.html" with form_id="system-audit-filter-form" filter_url_name="core:system_audit_list" target_id="system-audit-table" user_choices=all_users show_facility_filter=True %}
-
+    {% include "components/_standard_table_controls.html" %}
 {# Table (swapped by HTMX) #}
 {% include "core/system/partials/auditlog_table.html" %}
 
+</div>
 {% endblock %}

@@ -1,6 +1,5 @@
 {% load i18n %}
-{% include "components/_list_id.html" with pk=row.pk url=row.url label=row.navigation_label testid="column-row-open" only %}
-{% if list_columns.entry_column %}<span class="text-sm font-semibold text-ink break-words min-w-0">{{ row.navigation_label }}</span>{% endif %}
+{% if row.show_open %}<a href="{{ row.url }}" class="inline-flex items-center min-h-11 px-2 text-sm font-semibold text-accent hover:underline" data-testid="column-row-open">{% trans "Öffnen" %}<span class="sr-only"> · {{ row.navigation_label }}</span></a>{% endif %}
 {% if list_columns.kind == 'clients' %}
     {% if row.object.pk in banned_client_ids %}<span class="badge bg-ban text-white" data-testid="client-row-ban-badge">{% trans "Hausverbot" %}</span>{% endif %}
     {% if row.object.pk in pending_merge_client_ids %}<span class="badge bg-amber-100 text-amber-800" data-testid="client-row-merge-pending-badge">{% trans "Zusammenführung beantragt" %}</span>

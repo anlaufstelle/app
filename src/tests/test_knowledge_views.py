@@ -6,11 +6,87 @@ from html import unescape
 import pytest
 from django.urls import reverse
 
-from core.models import DocumentType, DocumentTypeField, FieldTemplate, KnowledgeArticle
+from core.models import DocumentType, DocumentTypeField, FieldTemplate, KnowledgeArticle, PersonalListColumns
 from core.services.knowledge import archive_article, save_article
 from core.services.knowledge_schema import assign_knowledge_core_fields, ensure_knowledge_schema
 
 pytestmark = pytest.mark.django_db
+
+
+def test_editorial_creator_is_optional_and_stays_with_the_original_author(
+    client, facility, lead_user, admin_user, assistant_user
+):
+    from tests.test_a11y_board_navigation import TreeParser
+
+    values = {"artikel-titel": "Anleitung", "artikel-kategorie": "ablaeufe", "artikel-inhalt": "Abschnitt"}
+    article = save_article(facility, lead_user, values)
+    previous_draft = article.draft_revision_id
+    save_article(facility, admin_user, values, article=article, expected_revision=previous_draft)
+    assert not article.revisions.filter(pk=previous_draft).exists()
+
+    editorial = reverse("core:knowledge_editorial")
+    editor = reverse("core:list_columns", kwargs={"list_kind": "knowledge"})
+    client.force_login(assistant_user)
+    assert client.get(editor).status_code == 403
+    client.force_login(lead_user)
+    assert 'data-label="Erstellt von"' not in client.get(editorial).content.decode()
+    response = client.post(editor, {"columns": ["own:base:created_by"], "operation": "save", "revision": 0})
+    assert response.status_code == 302
+
+    def author_cell():
+        root = TreeParser(client.get(editorial).content.decode()).root
+        return root.find('.//td[@data-label="Erstellt von"]//span[@data-cell-state]')
+
+    assert author_cell().text.strip() == str(lead_user)
+    article.created_by = None
+    article.save(update_fields=["created_by"])
+    assert author_cell().text.strip() == "Nicht angegeben"
+
+    form = client.get(editor).context["form"]
+    response = client.post(
+        editor,
+        {"operation": "reset", "revision": form["revision"].value(), "preference_id": form["preference_id"].value()},
+    )
+    assert response.status_code == 302
+    assert author_cell() is None
+
+
+def test_editorial_link_falls_back_only_for_rows_with_no_usable_cell(client, facility, lead_user):
+    from tests.test_a11y_board_navigation import TreeParser
+
+    fields = {"artikel-kategorie": "ablaeufe", "artikel-inhalt": "Abschnitt"}
+    with_creator = save_article(facility, lead_user, {**fields, "artikel-titel": "Mit Autor"})
+    without_creator = save_article(facility, lead_user, {**fields, "artikel-titel": "Ohne Autor"})
+    KnowledgeArticle.objects.filter(pk=without_creator.pk).update(created_by=None)
+    PersonalListColumns.objects.create(
+        facility=facility,
+        owner=lead_user,
+        list_kind="knowledge",
+        columns=["own:base:title", "own:base:created_by", "own:base:status"],
+        linked_columns=["own:base:created_by"],
+    )
+    client.force_login(lead_user)
+    response = client.get(reverse("core:knowledge_editorial"))
+    table = TreeParser(response.content.decode()).root.find('.//table[@aria-label="Redaktion"]')
+    assert table is not None
+    rows = table.findall("tbody/tr")
+    for row, article, location in (
+        (rows[0], with_creator, "Erstellt von"),
+        (rows[1], without_creator, "Aktionen"),
+    ):
+        url = reverse("core:knowledge_edit", args=[article.pk])
+        assert row.find(f'td[@data-label="{location}"]//a[@href="{url}"]') is not None
+        assert len(row.findall(f'.//a[@href="{url}"]')) == 1
+
+    preference = PersonalListColumns.objects.get(owner=lead_user, list_kind="knowledge")
+    preference.linked_columns = ["own:base:status"]
+    preference.save(update_fields=["linked_columns"])
+    response = client.get(reverse("core:knowledge_editorial"))
+    table = TreeParser(response.content.decode()).root.find('.//table[@aria-label="Redaktion"]')
+    for row, article in zip(table.findall("tbody/tr"), [with_creator, without_creator], strict=True):
+        url = reverse("core:knowledge_edit", args=[article.pk])
+        assert row.find(f'td[@data-label="Status"]//a[@href="{url}"]') is not None
+        assert len(row.findall(f'.//a[@href="{url}"]')) == 1
 
 
 def test_knowledge_publication_flow(client, lead_user, assistant_user):
@@ -107,7 +183,7 @@ def test_editorial_default_table_lists_current_titles_and_keeps_search_scoped(
     editor = reverse("core:knowledge_edit", args=[draft.pk])
     html = overview.content.decode()
     assert html.count(f'href="{editor}"') == 1
-    assert f'aria-label="{str(draft.pk)[:8]} · Erster Artikel"' in html
+    assert 'data-testid="editorial-column-link">Erster Artikel</a>' in html
     assert "data-list-bulk-item" in html
     assert b'data-testid="list-footer"' in overview.content
     assert str(foreign_knowledge_article.pk).encode() not in overview.content
