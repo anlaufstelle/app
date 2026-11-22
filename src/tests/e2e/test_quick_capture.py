@@ -656,3 +656,29 @@ class TestStopwatch:
 
         assert self._saved_duration(page, e2e_env)[1] == "30"
         assert page.evaluate("localStorage.getItem('anlaufstelle.stopwatch')") is None
+
+    @pytest.mark.parametrize("paused", [False, True])
+    def test_save_required_duration_after_correcting_another_field(self, authenticated_page, base_url, e2e_env, paused):
+        page = authenticated_page
+        self._open_contact_form(page, base_url)
+        duration = page.locator("input[name='dauer']")
+        # The demo type makes duration optional; this case exercises a required duration field.
+        duration.evaluate("(field) => { field.required = true; }")
+        duration.fill("")
+        occurred_at = page.locator("#id_occurred_at")
+        valid_date = occurred_at.input_value()
+        occurred_at.fill("kein Datum")
+
+        page.locator("[data-testid='stopwatch-start']").click()
+        page.evaluate(self._JS_MOVE_START_BACK, 23)
+        if paused:
+            page.locator("[data-testid='stopwatch-pause']").click()
+        page.locator("#event-submit-btn").click()
+
+        expect(duration).to_have_value("23")
+        assert page.evaluate("localStorage.getItem('anlaufstelle.stopwatch')") is not None
+        occurred_at.fill(valid_date)
+        page.locator("#event-submit-btn").click()
+
+        assert self._saved_duration(page, e2e_env)[1] == "23"
+        assert page.evaluate("localStorage.getItem('anlaufstelle.stopwatch')") is None

@@ -294,6 +294,33 @@ describe("control row", () => {
 });
 
 describe("saving the form", () => {
+    it.each([false, true])("fills a required duration before native validation (paused: %s)", (paused) => {
+        const { input, form } = field({ value: "", attrs: "required" });
+        form.insertAdjacentHTML("beforeend", '<input name="other" required><button type="submit">Save</button>');
+        const save = form.querySelector("[type=submit]");
+        const received = vi.fn();
+        form.addEventListener("submit", (event) => {
+            event.preventDefault();
+            received(input.value);
+        });
+        button("start").click();
+        vi.advanceTimersByTime(12 * MIN);
+        if (paused) button("pause").click();
+
+        save.click();
+
+        expect(input.value).toBe("12");
+        expect(received).not.toHaveBeenCalled();
+        expect(stored()).toBeDefined();
+        form.elements.other.value = "valid";
+        vi.advanceTimersByTime(5 * MIN);
+
+        save.click();
+
+        expect(received).toHaveBeenCalledWith(paused ? "12" : "17");
+        expect(stored()).toBeUndefined();
+    });
+
     it("stops a running measurement and enters its minutes", () => {
         const { input, form } = field();
         button("start").click();

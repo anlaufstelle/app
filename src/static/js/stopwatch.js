@@ -244,24 +244,45 @@
         };
     }
 
-    // Saving stops a running or paused measurement and enters its minutes.
-    // Registered after date-input-i18n.js, whose listener may cancel the submit first.
+    function eachMeasuredField(form, callback) {
+        form.querySelectorAll("input[data-stopwatch-slug]").forEach(function (input) {
+            var slug = slugOf(input);
+            var state = slug && load(slug);
+            // A disabled field is being replaced by htmx; keep its measurement.
+            if (state && !input.matches(":disabled")) callback(input, slug, state);
+        });
+    }
+
+    function enterMeasurement(input, state) {
+        if (state.manual && state.manual === input.value) return false;
+        var result = String(minutes(elapsed(state, Date.now())));
+        if (input.value !== result) write(input, result);
+        return true;
+    }
+
+    function prepareSubmit(form) {
+        eachMeasuredField(form, function (input, _slug, state) {
+            enterMeasurement(input, state);
+        });
+    }
+
+    // A submit button's default action validates before the submit event fires.
+    document.addEventListener("click", function (event) {
+        var button = event.target.closest?.("button, input");
+        if (button && button.form && (button.type === "submit" || button.type === "image") && !button.matches(":disabled")) {
+            prepareSubmit(button.form);
+        }
+    }, true);
+
+    // Finish only after native validation and the date control have accepted the submission.
     document.addEventListener(
         "submit",
         function (event) {
             if (!event.target || !event.target.querySelectorAll) return;
             var invalid = null;
-            event.target.querySelectorAll("input[data-stopwatch-slug]").forEach(function (input) {
-                var slug = slugOf(input);
-                var state = slug && load(slug);
-                // Disabled while htmx reloads the fields: this save is cancelled
-                // and the input replaced, so the measurement has to stay.
-                if (!state || input.matches(":disabled")) return;
+            eachMeasuredField(event.target, function (input, slug, state) {
                 store(slug, null);
-                if (state.manual && state.manual === input.value) return;
-                write(input, minutes(elapsed(state, Date.now())));
-                // The browser checked min/max before this event, on the old value.
-                if (!invalid && !input.checkValidity()) invalid = input;
+                if (enterMeasurement(input, state) && !invalid && !input.checkValidity()) invalid = input;
             });
             if (invalid) {
                 event.preventDefault();
@@ -293,6 +314,7 @@
         load: load,
         store: store,
         markManual: markManual,
+        prepareSubmit: prepareSubmit,
         enhance: enhance,
     };
 })();

@@ -10,6 +10,7 @@
             form.addEventListener('keydown', function (e) {
                 if (e.ctrlKey && e.key === 'Enter') {
                     e.preventDefault();
+                    window.stopwatch?.prepareSubmit?.(form);
                     // Ctrl+Shift+Enter: Serienerfassung („Speichern & nächster
                     // Kontakt", Refs #1349) — submittet über den Save-and-new-
                     // Button, damit dessen name/value mitgeht. Fällt auf den
