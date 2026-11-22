@@ -18,6 +18,27 @@ afterEach(() => {
     vi.useRealTimers();
 });
 
+describe("Link fields", () => {
+    it("uses a native URL input and keeps the URL as a string for replay", () => {
+        const url = "https://example.org/?a=1&b=2";
+        const field = helpers.fieldDescriptor(
+            {slug: "website", field_type: "link", is_required: true},
+            {data_fields: {website: url}}
+        );
+        expect(field).toMatchObject({isPlainInput: true, isRequired: true, inputType: "url"});
+        expect(helpers.buildFormData([field], {website: url})).toEqual({website: url});
+        expect(helpers.linkHref(url)).toBe(url);
+    });
+
+    it.each([
+        "//example.org", "https:///example.org", "javascript:alert(1)",
+        "ftp://example.org", "https://example.org:65536", "https://example.org\\path",
+        "https://example.org/a\x00b", "https://example.org/a b", "https://intranet", ""
+    ])("does not link invalid cached values (%j)", (value) => {
+        expect(helpers.linkHref(value)).toBeNull();
+    });
+});
+
 describe("Datums-Input-Helfer (frueher Spiegel-Paare, Refs #1323/#1398)", () => {
     it("nowLocalInput liefert den datetime-local-Wert mit Padding", () => {
         vi.useFakeTimers();

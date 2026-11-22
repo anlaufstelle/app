@@ -42,6 +42,47 @@ class TestGetSpec:
         assert spec.code == field_types.TEXT
 
 
+class TestLinkField:
+    @pytest.mark.parametrize("raw", ["https://example.org/?a=1&b=2", "HTTP://example.org:8000/path"])
+    def test_url_widget_and_string_round_trip(self, raw):
+        spec = get_spec("link")
+        field = spec.form_field_cls(required=False, widget=spec.widget_factory())
+        assert field.widget.input_type == "url"
+        assert field.clean(raw) == raw
+        assert field.clean("") == ""
+        assert spec.coerce_import(None, raw, "link") == raw
+        spec.validate_default(raw, {})
+        assert spec.parse_default(raw) == raw
+
+    @pytest.mark.parametrize(
+        "raw",
+        [
+            "example.org/path",
+            "//example.org",
+            "https:///example.org",
+            "http://",
+            "https://example.org:65536",
+            "https://example.org\\path",
+            "https://example.org/a\x00b",
+            "https://example.org/a b",
+            "javascript:alert(1)",
+            "ftp://example.org",
+            "file:///etc/passwd",
+        ],
+    )
+    def test_rejects_non_http_or_malformed_urls(self, raw):
+        from core.services.import_engine import _CellError
+
+        spec = get_spec("link")
+        with pytest.raises(ValidationError):
+            spec.form_field_cls().clean(raw)
+        with pytest.raises(ValidationError):
+            spec.validate_default(raw, {})
+        with pytest.raises(_CellError):
+            spec.coerce_import(None, raw, "link")
+        assert spec.parse_default(raw) is None
+
+
 class TestWidgetFactory:
     def test_widgets_are_fresh_instances(self):
         spec = get_spec(field_types.DATE)

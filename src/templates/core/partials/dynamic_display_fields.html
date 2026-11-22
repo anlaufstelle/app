@@ -30,7 +30,9 @@
                 </ul>
             </dd>
             {% else %}
-            <dd class="text-[13px] {% if field.restricted %}text-ink-muted italic{% else %}text-ink-soft{% endif %} {% if field.is_sensitive %}font-semibold{% endif %} whitespace-pre-wrap">{{ field.value|display_dynamic_value }}</dd>
+            <dd class="text-[13px] {% if field.restricted %}text-ink-muted italic{% else %}text-ink-soft{% endif %} {% if field.is_sensitive %}font-semibold{% endif %} whitespace-pre-wrap">
+                {% if field.link_url %}{% include "core/partials/_dynamic_link.html" with url=field.link_url only %}{% else %}{{ field.value|display_dynamic_value }}{% endif %}
+            </dd>
             {% endif %}
         </div>
         {% endfor %}

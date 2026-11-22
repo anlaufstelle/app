@@ -140,3 +140,32 @@ it("does not show an empty read section when every stored value is hidden", asyn
         expect(owner.data_fields.hidden).toBe("Kept");
     }
 });
+
+it("links only valid and visible typed URLs on cached person and event details", async () => {
+    const url = "https://example.org/?a=1&b=2";
+    const values = { website: url, invalid: "javascript:legacy()", hidden: url, notes: url };
+    const fields = [
+        { slug: "website", name: "Website", field_type: "link" },
+        { slug: "invalid", name: "Invalid", field_type: "link" },
+        { slug: "hidden", name: "Hidden", field_type: "link", show_in_read_views: false },
+        { slug: "notes", name: "Notes", field_type: "text" },
+    ];
+    const cached = {
+        client: { data_fields: values, field_metadata: fields },
+        documentTypes: [{ pk: "type-1", fields }],
+        events: [{ pk: "event-1", document_type_pk: "type-1", data_fields: values }],
+        lastSynced: Date.now(),
+    };
+    window.offlineClient = { getOfflineClient: vi.fn(async () => cached) };
+    const component = factory();
+    component.$el = document.createElement("div");
+    component._pk = "client-1";
+    await component.load();
+    for (const owner of [component.data.client, component.data.events[0]]) {
+        expect(owner.data_fields_pairs).toEqual([
+            { slug: "website", label: "Website", value_fmt: url, link_href: url },
+            { slug: "invalid", label: "Invalid", value_fmt: "javascript:legacy()", link_href: null },
+            { slug: "notes", label: "Notes", value_fmt: url },
+        ]);
+    }
+});

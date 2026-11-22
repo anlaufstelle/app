@@ -7,6 +7,7 @@ from django.core.exceptions import ValidationError
 from django.utils.translation import gettext_lazy as _
 
 from core.forms.mixins import TailwindFormMixin
+from core.models import FieldTemplate
 from core.services.client.rectification import DATA_JSON_PREFIX, rectifiable_fields
 
 # Field types whose parser turns unreadable input into "no value" (or False).
@@ -91,7 +92,7 @@ class RectificationRequestForm(TailwindFormMixin, forms.Form):
     def _coerce_dynamic_value(self, field_path: str, raw: str) -> Any:
         """String → Feldtyp des ``data_json``-Slugs (Registry-Konvention)."""
         from core.services.dynamic_data import build_field_template_lookup
-        from core.services.system.field_types import get_spec
+        from core.services.system.field_types import get_spec, validate_link_value
 
         document_type = getattr(self.client, "document_type", None)
         if document_type is None:
@@ -102,6 +103,8 @@ class RectificationRequestForm(TailwindFormMixin, forms.Form):
             return raw
         spec = get_spec(field_template.field_type)
         raw = raw.strip()
+        if raw and field_template.field_type == FieldTemplate.FieldType.LINK:
+            validate_link_value(raw)
         if raw and field_template.field_type in _TYPED_FIELD_TYPES:
             # Refs #3029: unparsable input would become ``None`` and erase the entry on approval.
             try:

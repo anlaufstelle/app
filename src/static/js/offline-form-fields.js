@@ -43,6 +43,21 @@
         return field;
     }
 
+    function linkHref(value) {
+        if (
+            typeof value !== "string" || value.length > 2048
+            || !/^https?:\/\/[^/?#]/i.test(value)
+            || /[\s\\\x00-\x1f\x7f]/.test(value)
+        ) return null;
+        try {
+            const { hostname } = new URL(value);
+            if (hostname.includes(".") || hostname.startsWith("[") || hostname === "localhost") return value;
+        } catch {
+            return null;
+        }
+        return null;
+    }
+
     // Refs #1519: 1:1 aus offline-client-view.js `_fieldDescriptor(f, ev)`
     // extrahiert. `fileNote` ersetzt `this._fileNote` (dritter Parameter).
     function fieldDescriptor(f, ev, fileNote) {
@@ -61,10 +76,10 @@
             isBoolean: t === "boolean",
             isSelect: t === "select",
             isMultiSelect: t === "multi_select",
-            // text/number/date/time teilen sich ein <input> mit type-Attr.
-            isPlainInput: t === "text" || t === "number" || t === "date" || t === "time",
+            isPlainInput: ["text", "number", "date", "time", "link"].includes(t),
             inputStep: t === "time" ? "1" : null,
-            inputType: t === "number" ? "number" : t === "date" ? "date" : t === "time" ? "time" : "text",
+            inputType: t === "link" ? "url" : ["number", "date", "time"].includes(t) ? t : "text",
+            inputPattern: t === "link" ? "[Hh][Tt][Tt][Pp][Ss]?://[^\\/?#\\s]\\S*" : null,
             minValue: t === "number" && f.min_value !== null && f.min_value !== undefined ? f.min_value : null,
             maxValue: t === "number" && f.max_value !== null && f.max_value !== undefined ? f.max_value : null,
             // Refs #2783: the slug keys the measurement; null keeps the attribute off the input.
@@ -350,6 +365,7 @@
     window.offlineFormFields = {
         getFieldValue: getFieldValue,
         bindFieldValue: bindFieldValue,
+        linkHref: linkHref,
         fieldDescriptor: fieldDescriptor,
         initialValue: initialValue,
         buildFormData: buildFormData,

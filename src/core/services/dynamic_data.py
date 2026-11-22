@@ -349,6 +349,15 @@ def validate_data_json(
         else:
             serialized = _serialize_json_value(v)
             field_template = field_templates[k]
+            if field_template.field_type == FieldTemplateModel.FieldType.LINK and v not in (None, ""):
+                from core.services.file_vault import is_encrypted_value
+                from core.services.system.field_types import validate_link_value
+
+                if not (field_template.is_encrypted and is_encrypted_value(v) and (old_data or {}).get(k) == v):
+                    try:
+                        validate_link_value(v)
+                    except ValidationError as error:
+                        raise ValidationError({k: error.messages}) from error
             if field_template.field_type == FieldTemplateModel.FieldType.NUMBER and serialized is not None:
                 from core.services.file_vault import is_encrypted_value
                 from core.services.system import validate_number_value
@@ -617,6 +626,10 @@ def _display_entry(
         "is_encrypted": is_encrypted,
         "restricted": False,
     }
+    if ft is not None and ft.field_type == ft.FieldType.LINK:
+        from core.services.system.field_types import safe_link_url
+
+        entry["link_url"] = safe_link_url(decrypted)
     if orphaned:
         entry["orphaned"] = True
     return entry

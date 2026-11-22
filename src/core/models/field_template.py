@@ -19,6 +19,7 @@ class FieldTemplate(ReportKeyMixin, SluggedModel):
     class FieldType(models.TextChoices):
         TEXT = "text", _("Text")
         TEXTAREA = "textarea", _("Textbereich")
+        LINK = "link", _("Link")
         NUMBER = "number", _("Zahl")
         DATE = "date", _("Datum")
         TIME = "time", _("Uhrzeit")

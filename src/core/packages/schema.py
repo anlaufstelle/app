@@ -701,6 +701,13 @@ def _parse_field_template(raw: Any, path: str, errors: Errors) -> FieldTemplateD
     sensitivity = _enum_value(data, "sensitivity", path, errors, _TEMPLATE_SENSITIVITIES, default="")
     help_text = _str_value(data, "help_text", path, errors)
     default_value = _default_value(data, "default_value", path, errors)
+    if field_type == FieldTemplate.FieldType.LINK and isinstance(default_value, str) and default_value.strip():
+        from core.services.system.field_types import validate_link_value
+
+        try:
+            validate_link_value(default_value.strip())
+        except ValidationError as error:
+            errors.append((_join(path, "default_value"), error.messages[0]))
     report_key, normalized_report_keys = _optional_report_key_value(data, "report_key", path, errors)
 
     options = _parse_option_list(data, path, errors, field_type)

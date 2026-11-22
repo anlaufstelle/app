@@ -36,6 +36,7 @@ from core.services.events.fields import (
     build_field_template_lookup,
 )
 from core.services.file_vault import safe_decrypt
+from core.services.system.field_types import safe_link_url
 from core.services.system.settings import get_default_document_type
 
 
@@ -178,13 +179,16 @@ def _build_field_display_entry(
             }
 
     decrypted = safe_decrypt(value, default=_("[verschlüsselt]"))
-    return {
+    entry = {
         "label": ft.name if ft else key.replace("-", " ").title(),
         "value": _format_field_display_value(decrypted, ft),
         "is_encrypted": is_encrypted,
         "is_sensitive": bool(field_sensitivity),
         "orphaned": orphaned,
     }
+    if ft is not None and ft.field_type == FieldTemplate.FieldType.LINK:
+        entry["link_url"] = safe_link_url(decrypted)
+    return entry
 
 
 def _build_history_with_slug_info(event):

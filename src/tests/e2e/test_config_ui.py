@@ -62,6 +62,45 @@ def _settle_after_delete(page) -> None:
     page.wait_for_load_state("load")
 
 
+def test_dynamic_link_opens_without_referrer_or_opener(browser):
+    """A keyboard-activated dynamic field link protects the source URL (#2856)."""
+    from django.template.loader import render_to_string
+
+    source = "https://link-source.example/synthetic-record"
+    target = "https://link-target.example/dynamic-field"
+    control = "https://link-target.example/control"
+    html = '<a href="' + control + '">Control</a>'
+    html += render_to_string("core/partials/_dynamic_link.html", {"url": target})
+    requests = {}
+
+    def record_destination(route):
+        requests[route.request.url] = route.request.all_headers()
+        route.fulfill(content_type="text/html", body="<title>Controlled destination</title>")
+
+    with browser.new_context(locale="de-DE", service_workers="block") as context:
+        context.route(
+            source,
+            lambda route: route.fulfill(content_type="text/html", headers={"Referrer-Policy": "unsafe-url"}, body=html),
+        )
+        context.route("https://link-target.example/**", record_destination)
+        page = context.new_page()
+        page.goto(source)
+        page.get_by_role("link", name="Control").click()
+        page.wait_for_url(control)
+        assert requests[control]["referer"] == source
+
+        page.goto(source)
+        link = page.get_by_role("link", name=re.compile(re.escape(target)))
+        with context.expect_page() as opened:
+            link.press("Enter")
+        popup = opened.value
+        popup.wait_for_load_state("domcontentloaded")
+        assert popup.url == target
+        assert "referer" not in requests[target]
+        assert popup.evaluate("window.opener === null")
+        assert page.url == source
+
+
 class TestFacilitySettingsHub:
     """Der neue Hub-Reiter nutzt Sudo, Gruppen und den Audit-Service (#1885)."""
 

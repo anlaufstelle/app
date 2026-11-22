@@ -247,11 +247,7 @@
                         const hidden = new Set(cached.client.hidden_read_slugs || []);
                         const readSlugs = Object.keys(fields).filter((slug) => !hidden.has(slug) && metadata.get(slug)?.show_in_read_views !== false);
                         cached.client = Object.assign({}, cached.client, {
-                            data_fields_pairs: readSlugs.map((slug) => ({
-                                slug: slug,
-                                label: metadata.get(slug)?.name || slug,
-                                value_fmt: this.formatFieldValue(fields[slug], metadata.get(slug)?.options, metadata.get(slug)?.field_type),
-                            })),
+                            data_fields_pairs: readSlugs.map((slug) => this.displayField(slug, fields[slug], metadata.get(slug))),
                             has_data_fields: readSlugs.length > 0,
                         });
                     }
@@ -279,11 +275,7 @@
                             const readSlugs = Object.keys(fields).filter((slug) => !hidden.has(slug) && metadata.get(slug)?.show_in_read_views !== false);
                             return Object.assign({}, ev, {
                                 occurred_at_fmt: this.formatTs(ev.occurred_at),
-                                data_fields_pairs: readSlugs.map((slug) => ({
-                                    slug: slug,
-                                    label: metadata.get(slug)?.name || slug,
-                                    value_fmt: this.formatFieldValue(fields[slug], metadata.get(slug)?.options, metadata.get(slug)?.field_type),
-                                })),
+                                data_fields_pairs: readSlugs.map((slug) => this.displayField(slug, fields[slug], metadata.get(slug))),
                                 has_data_fields: readSlugs.length > 0,
                                 is_unsynced: isUnsynced,
                                 is_conflict: isConflict,
@@ -446,6 +438,15 @@
                 const exp = Date.parse(expiresAt);
                 if (Number.isNaN(exp)) return false;
                 return exp < Date.now();
+            },
+            displayField(slug, value, metadata) {
+                const field = {
+                    slug: slug,
+                    label: metadata?.name || slug,
+                    value_fmt: this.formatFieldValue(value, metadata?.options, metadata?.field_type),
+                };
+                if (metadata?.field_type === "link") field.link_href = window.offlineFormFields.linkHref(value);
+                return field;
             },
             formatFieldValue(v, options, kind) {
                 // Labels affect display only; stored values remain unchanged.

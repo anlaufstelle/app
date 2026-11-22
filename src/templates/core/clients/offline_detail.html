@@ -128,7 +128,7 @@
                         <template x-for="pair in data.client.data_fields_pairs" :key="pair.slug">
                             <div class="mb-2">
                                 <dt class="text-xs font-medium text-ink-muted" x-text="pair.label"></dt>
-                                <dd class="text-sm text-ink-soft whitespace-pre-wrap" x-text="pair.value_fmt"></dd>
+                                <dd class="text-sm text-ink-soft whitespace-pre-wrap">{% include "core/clients/_offline_field_value.html" %}</dd>
                             </div>
                         </template>
                     </dl>
@@ -263,7 +263,7 @@
                                         <template x-for="pair in event.data_fields_pairs" :key="pair.slug">
                                             <div class="flex">
                                                 <dt class="w-32 text-xs text-ink-muted" x-text="pair.label"></dt>
-                                                <dd class="flex-1" x-text="pair.value_fmt"></dd>
+                                                <dd class="flex-1">{% include "core/clients/_offline_field_value.html" %}</dd>
                                             </div>
                                         </template>
                                     </dl>
@@ -283,7 +283,7 @@
                                                     <p class="text-xs text-ink-muted italic" x-text="field.fileNote"></p>
                                                 </template>
                                                 <template x-if="field.isPlainInput">
-                                                    <input :type="field.inputType" :step="field.inputStep" {% app_date_attrs "date" seconds=True %} x-model="field.value"
+                                                    <input :type="field.inputType" :step="field.inputStep" :pattern="field.inputPattern" {% app_date_attrs "date" seconds=True %} x-model="field.value"
                                                            :id="'offline-edit-field-' + field.slug"
                                                            :required="field.isRequired"
                                                            class="w-full rounded-md border-subtle text-sm"

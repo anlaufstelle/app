@@ -2681,6 +2681,8 @@
 **DSGVO/Security-Note:**
 - Sensitivity-Guard auf Partial-Endpoint verhindert, dass Assistant/Staff Feldlabels für höhere Stufen sehen (Refs #774).
 
+Als Anwendungsbetreuung unter `/config/field-templates/` eine Feldvorlage vom Typ **Link** anlegen und den Testtypen für Person, Fall und Ereignis zuordnen. Als Fachkraft eine kontrollierte HTTPS-Adresse hinterlegen. In allen drei Detailansichten den sichtbaren Link per Tab-Taste fokussieren und mit Enter öffnen. Die Ansicht kündigt den neuen Tab an. Die Zielseite empfängt keinen `Referer`-Header und `window.opener` ist `null`. Einen vorbereiteten Kontakt offline bearbeiten und nach Wiederverbindung synchronisieren. Sein Link öffnet sich nach der Synchronisierung ebenso. In der englischen Oberfläche heißt der Feldtyp **Link** und der Zusatz **opens in a new tab**. #2856
+
 **Status:** ☐ Offen
 
 ---

@@ -18001,3 +18001,11 @@ msgstr "Authenticator- oder Backup-Code"
 
 msgid "Ich möchte neue Backup-Codes erstellen. Der bisherige Satz wird dadurch ungültig."
 msgstr "Ich möchte neue Backup-Codes erstellen. Der bisherige Satz wird dadurch ungültig."
+
+#: core/models/field_template.py
+msgid "Link"
+msgstr "Link"
+
+#: core/services/system/field_types.py
+msgid "Geben Sie eine vollständige HTTP- oder HTTPS-Adresse ein."
+msgstr "Geben Sie eine vollständige HTTP- oder HTTPS-Adresse ein."

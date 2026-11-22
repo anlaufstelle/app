@@ -38,13 +38,16 @@ from __future__ import annotations
 
 import datetime
 import math
+import re
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import date, time
 from typing import TYPE_CHECKING, Any
+from urllib.parse import urlsplit
 
 from django import forms
 from django.core.exceptions import ValidationError
+from django.core.validators import URLValidator
 from django.utils.translation import gettext_lazy as _
 
 from core.utils.date_input import AppDateInput, AppTimeInput
@@ -140,6 +143,44 @@ def _parse_file(raw: str) -> Any:  # noqa: ARG001 — Signaturkonformitaet
 
 def _validate_noop(raw: str, context: dict) -> None:  # noqa: ARG001 — Signaturkonformitaet
     return None
+
+
+_LINK_ERROR = _("Geben Sie eine vollständige HTTP- oder HTTPS-Adresse ein.")
+_LINK_VALIDATOR = URLValidator(schemes=["http", "https"], message=_LINK_ERROR)
+_UNSAFE_URL_CHARACTERS = re.compile(r"[\\\x00-\x20\x7f]")
+
+
+def validate_link_value(value: Any) -> None:
+    """Validate an explicitly schemed URL without rewriting the stored value."""
+    if not isinstance(value, str) or _UNSAFE_URL_CHARACTERS.search(value):
+        raise ValidationError(_LINK_ERROR, code="invalid")
+    _LINK_VALIDATOR(value)
+    try:
+        # URLValidator checks the shape of a port, not its numeric range.
+        _ = urlsplit(value).port
+    except ValueError:
+        raise ValidationError(_LINK_ERROR, code="invalid") from None
+
+
+def safe_link_url(value: Any) -> str | None:
+    """Return a linkable URL or leave the value to the regular display."""
+    try:
+        validate_link_value(value)
+    except ValidationError:
+        return None
+    return value
+
+
+class LinkField(forms.CharField):
+    widget = forms.URLInput
+    default_validators = [validate_link_value]
+
+
+def _validate_link_default(raw: str, context: dict) -> None:  # noqa: ARG001
+    try:
+        validate_link_value(raw)
+    except ValidationError as error:
+        raise ValidationError({"default_value": error}) from error
 
 
 def _validate_number(raw: str, context: dict) -> None:  # noqa: ARG001
@@ -302,6 +343,7 @@ def _multiple_file_field() -> type[forms.Field]:
 # tests/test_architecture.py::TestFieldTypeRegistryCompleteness).
 TEXT = "text"
 TEXTAREA = "textarea"
+LINK = "link"
 NUMBER = "number"
 DATE = "date"
 TIME = "time"
@@ -320,6 +362,16 @@ FILE = "file"
 
 
 def _coerce_import_raw(_template: Any, raw: str, _column: str | None) -> str:
+    return raw
+
+
+def _coerce_import_link(_template: Any, raw: str, column: str | None) -> str:
+    from core.services.import_engine import _CellError
+
+    try:
+        validate_link_value(raw)
+    except ValidationError:
+        raise _CellError("invalid_value", column) from None
     return raw
 
 
@@ -450,6 +502,16 @@ FIELD_TYPE_REGISTRY: dict[str, FieldTypeSpec] = {
         parse_default=_parse_text,
         validate_default=_validate_noop,
         coerce_import=_coerce_import_raw,
+        parse_literal=_parse_literal_raw,
+        format_display=_format_identity,
+    ),
+    LINK: FieldTypeSpec(
+        code=LINK,
+        form_field_cls=LinkField,
+        widget_factory=forms.URLInput,
+        parse_default=safe_link_url,
+        validate_default=_validate_link_default,
+        coerce_import=_coerce_import_link,
         parse_literal=_parse_literal_raw,
         format_display=_format_identity,
     ),
