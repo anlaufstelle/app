@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% load i18n nav_tags %}
+
+{% block title %}{% if editing %}{% trans "Zeitfenster bearbeiten" %}{% else %}{% trans "Neues Zeitfenster" %}{% endif %} – Anlaufstelle{% endblock %}
+
+{% block content %}
+<div class="max-w-2xl">
+    {% back_link %}
+    <h1 class="text-[22px] font-bold text-ink mb-6">
+        {% if editing %}{% trans "Zeitfenster bearbeiten" %}{% else %}{% trans "Neues Zeitfenster" %}{% endif %}
+    </h1>
+    <form method="post" class="space-y-4" novalidate>
+        {% csrf_token %}
+        {% include "core/_form_errors.html" %}
+        <div class="card p-5 space-y-4">
+            {% for field in form %}
+            {% include "components/_form_field.html" %}
+            {% endfor %}
+        </div>
+        <div class="flex flex-col sm:flex-row gap-2.5 pt-2">
+            <button type="submit" class="min-h-11 px-4 py-2 btn-primary">{% trans "Speichern" %}</button>
+            <a href="{% url 'core:config_time_filter_list' %}" class="inline-flex items-center justify-center min-h-11 px-4 py-2 btn-secondary">{% trans "Abbrechen" %}</a>
+            {% if editing %}
+            <a href="{% url 'core:config_time_filter_delete' form.instance.pk %}" class="inline-flex items-center justify-center min-h-11 px-4 py-2 text-sm font-medium text-red-700 underline">{% trans "Löschen" %}</a>
+            {% endif %}
+        </div>
+    </form>
+</div>
+{% endblock %}

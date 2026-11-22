@@ -545,6 +545,22 @@ SCHNELLVORLAGEN = NavItem(
     testid="nav-config-quick-templates",
     icon="fieldtemplates",
 )
+ZEITFENSTER = NavItem(
+    key="config-time-filters",
+    label=_("Zeitfenster"),
+    url_name="core:config_time_filter_list",
+    family=frozenset(
+        {
+            "config_time_filter_list",
+            "config_time_filter_create",
+            "config_time_filter_update",
+            "config_time_filter_delete",
+        }
+    ),
+    gates=("is_facility_admin",),
+    testid="nav-config-time-filters",
+    icon="config",
+)
 SYSTEMBEREICH = NavItem(
     key="system",
     label=_("Systembereich"),
@@ -697,6 +713,7 @@ VERWALTUNG = NavSection(
         KONFIGURATION,
         FELDVORLAGEN,
         SCHNELLVORLAGEN,
+        ZEITFENSTER,
         DATENIMPORT,
     ),
 )
@@ -867,6 +884,7 @@ KNOWN_NON_NAV_ROUTES: dict[str, str] = {
     "config_condition_board": "HTMX-Refresh des Bedingungs-Boards, kein eigenständiges Dokument.",
     "config_condition_value_input": "HTMX-Teilfeld des Regel-Editors, kein eigenständiges Dokument.",
     "config_condition_operator_input": "HTMX-Teilfeld des Regel-Editors, kein eigenständiges Dokument.",
+    "config_time_filter_toggle": "POST-only activation change returns the time window row or redirects to the list.",
     # /import/
     "import_commit": "POST-only Übernahme-Schritt des Assistenten, leitet auf import_detail weiter.",
     "import_abort": "POST-only Abbruch des Assistenten, leitet auf import_list weiter.",
@@ -989,6 +1007,7 @@ BACKLINK_EXEMPT: frozenset[str] = frozenset(
         "config_doctype_list",
         "config_fieldtemplate_list",
         "config_quick_template_list",
+        "config_time_filter_list",
         "import_list",
         # Schritte des Import-Assistenten (R7): Stepper + „Abbrechen", sonst nichts.
         "import_create",
@@ -1117,6 +1136,7 @@ BACKLINK_SOURCES: frozenset[str] = frozenset(
         "config_doctype_detail",
         "config_fieldtemplate_list",
         "config_quick_template_list",
+        "config_time_filter_list",
         "import_list",
         "import_detail",
         # System area

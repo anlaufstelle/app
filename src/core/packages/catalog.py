@@ -95,7 +95,7 @@ def load_package_data(name: str) -> dict[str, Any]:
         raise UnknownPackageError(name, available)
     if name not in _package_data_cache:
         resource = _package_root().joinpath(f"{name}.yaml")
-        data = safe_load_unique(resource.read_text(encoding="utf-8"))
+        data = safe_load_unique(resource.read_bytes())
         if not isinstance(data, dict):
             raise ValueError(f"{_PACKAGE_ANCHOR}/{name}.yaml enthaelt kein Mapping auf oberster Ebene.")
         _package_data_cache[name] = data

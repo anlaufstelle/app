@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% load i18n nav_tags %}
+
+{% block title %}{% trans "Zeitfenster" %} – Anlaufstelle{% endblock %}
+
+{% block content %}
+<div class="flex flex-wrap items-start justify-between gap-3 mb-5">
+    <div>
+        <h1 class="text-[22px] font-bold text-ink">{% trans "Zeitfenster" %}</h1>
+        <p class="mt-1 text-sm text-ink-muted">{% trans "Zeitfenster legen die Schichten für die Zeitstrom-Filter, die Strichliste und die Übergabe fest." %}</p>
+    </div>
+    <a href="{% url 'core:config_time_filter_create' %}" class="inline-flex items-center min-h-11 px-4 btn-primary">{% trans "Neues Zeitfenster" %}</a>
+</div>
+{% subnav "verwaltung" %}
+
+<div class="list-frame" data-list-frame>
+    {% if page %}
+    <div class="sm:overflow-x-auto">
+        <table class="list-table" aria-label="{% trans 'Zeitfenster' %}">
+            <thead>
+                <tr>
+                    <th scope="col">{% trans "Bezeichnung" %}</th>
+                    <th scope="col">{% trans "Zeitraum" %}</th>
+                    <th scope="col">{% trans "Status" %}</th>
+                    <th scope="col" class="sm:text-right">{% trans "Aktionen" %}</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for window in page %}
+                {% include "core/config/time_filters/_row.html" %}
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% include "components/_pagination.html" with page=page only %}
+    {% else %}
+    {% include "components/_empty_state.html" with icon="clock" message=_("Es gibt noch keine Zeitfenster.") only %}
+    {% endif %}
+</div>
+{% endblock %}

@@ -45,6 +45,12 @@ from core.views.config.reorder import (
     ConfigReorderBlocksView,
     ConfigReorderFieldsView,
 )
+from core.views.config.time_filters import (
+    ConfigTimeFilterDeleteView,
+    ConfigTimeFilterEditView,
+    ConfigTimeFilterListView,
+    ConfigTimeFilterToggleActiveView,
+)
 
 urlpatterns = [
     # Config — Formular-Konfiguration (M0, Refs #1056): facility_admin only.
@@ -59,6 +65,17 @@ urlpatterns = [
         "config/quick-templates/<uuid:pk>/delete/",
         ConfigQuickTemplateDeleteView.as_view(),
         name="config_quick_template_delete",
+    ),
+    path("config/time-filters/", ConfigTimeFilterListView.as_view(), name="config_time_filter_list"),
+    path("config/time-filters/new/", ConfigTimeFilterEditView.as_view(), name="config_time_filter_create"),
+    path("config/time-filters/<uuid:pk>/edit/", ConfigTimeFilterEditView.as_view(), name="config_time_filter_update"),
+    path(
+        "config/time-filters/<uuid:pk>/delete/", ConfigTimeFilterDeleteView.as_view(), name="config_time_filter_delete"
+    ),
+    path(
+        "config/time-filters/<uuid:pk>/toggle-active/",
+        ConfigTimeFilterToggleActiveView.as_view(),
+        name="config_time_filter_toggle",
     ),
     path("config/document-types/", ConfigDocumentTypeListView.as_view(), name="config_doctype_list"),
     path("config/document-types/new/", ConfigDocumentTypeCreateView.as_view(), name="config_doctype_create"),

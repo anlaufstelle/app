@@ -1,0 +1,103 @@
+from datetime import time
+
+import pytest
+from django.urls import reverse
+
+from core.models import AuditLog, Event, TimeFilter
+
+pytestmark = pytest.mark.django_db
+
+
+def test_time_filter_crud_and_audit(client, admin_user, facility, sample_event):
+    client.force_login(admin_user)
+    overview = reverse("core:config_time_filter_list")
+    data = {"label": "Nachtdienst", "start_time": "22:00", "end_time": "08:00", "is_active": "on", "sort_order": 2}
+
+    hub = client.get(reverse("core:verwaltung_uebersicht"))
+    assert overview.encode() in hub.content
+    response = client.post(reverse("core:config_time_filter_create"), data)
+    assert response.status_code == 302
+    assert response.url == overview
+    window = TimeFilter.objects.get(facility=facility, label="Nachtdienst")
+    assert window.start_time == time(22) and window.end_time == time(8)
+    assert "22:00–08:00, über Mitternacht" in client.get(overview).content.decode()
+    timeline = client.get(reverse("core:zeitstrom"), {"time_filter": window.pk})
+    assert window in timeline.context["time_filters"]
+
+    edit = reverse("core:config_time_filter_update", args=[window.pk])
+    assert b'value="22:00"' in client.get(edit).content
+    assert client.post(edit, {**data, "end_time": "07:00"}).status_code == 302
+    window.refresh_from_db()
+    assert window.end_time == time(7)
+
+    toggle = reverse("core:config_time_filter_toggle", args=[window.pk])
+    response = client.post(toggle, {"active": "0"}, HTTP_HX_REQUEST="true")
+    assert response.status_code == 200
+    assert b"Inaktiv" in response.content and b"<html" not in response.content
+    assert client.post(toggle, {"active": "0"}).url == overview
+    window.refresh_from_db()
+    assert not window.is_active
+    assert window not in client.get(reverse("core:zeitstrom")).context["time_filters"]
+
+    delete = reverse("core:config_time_filter_delete", args=[window.pk])
+    assert client.get(delete).status_code == 200
+    assert TimeFilter.objects.filter(pk=window.pk).exists()
+    assert client.post(delete).url == overview
+    assert not TimeFilter.objects.filter(pk=window.pk).exists()
+    assert Event.objects.filter(pk=sample_event.pk).exists()
+
+    changes = list(
+        AuditLog.objects.filter(target_type="TimeFilter", target_id=str(window.pk))
+        .order_by("timestamp", "pk")
+        .values_list("action", "detail")
+    )
+    assert changes == [
+        (
+            AuditLog.Action.CONFIG_CREATE,
+            {"name": window.label, "changed_fields": ["label", "start_time", "end_time", "sort_order"]},
+        ),
+        (AuditLog.Action.CONFIG_UPDATE, {"name": window.label, "changed_fields": ["end_time"]}),
+        (AuditLog.Action.CONFIG_UPDATE, {"name": window.label, "changed_fields": ["is_active"]}),
+        (AuditLog.Action.CONFIG_DELETE, {"name": window.label}),
+    ]
+
+
+@pytest.mark.parametrize(
+    ("changes", "invalid_field"), [({}, "label"), ({"label": "Gleich", "end_time": "09:00"}, "end_time")]
+)
+def test_create_time_filter_reports_form_errors(client, admin_user, facility, changes, invalid_field):
+    client.force_login(admin_user)
+    TimeFilter.objects.create(facility=facility, label="Dienst", start_time=time(9), end_time=time(10))
+    response = client.post(
+        reverse("core:config_time_filter_create"),
+        {"label": "Dienst", "start_time": "09:00", "end_time": "10:00", "sort_order": 0, **changes},
+    )
+    assert response.status_code == 400
+    assert invalid_field in response.context["form"].errors
+    assert TimeFilter.objects.for_facility(facility).count() == 1
+    assert not AuditLog.objects.filter(target_type="TimeFilter").exists()
+
+
+def test_time_filter_list_uses_model_order_and_excludes_foreign_windows(client, admin_user, facility, other_facility):
+    for label, start, order in (("Zweite Schicht", 10, 0), ("Erste Schicht", 8, 0), ("Letzte Schicht", 7, 1)):
+        TimeFilter.objects.create(
+            facility=facility, label=label, start_time=time(start), end_time=time(18), sort_order=order
+        )
+    TimeFilter.objects.create(
+        facility=other_facility, label="Andere Einrichtung", start_time=time(8), end_time=time(18)
+    )
+    client.force_login(admin_user)
+    body = client.get(reverse("core:config_time_filter_list")).content.decode()
+    assert body.index("Erste Schicht") < body.index("Zweite Schicht") < body.index("Letzte Schicht")
+    assert "Andere Einrichtung" not in body
+
+
+def test_time_filter_labels_are_unique_only_within_the_facility(client, admin_user, facility, other_facility):
+    TimeFilter.objects.create(facility=other_facility, label="Dienst", start_time=time(9), end_time=time(10))
+    client.force_login(admin_user)
+    response = client.post(
+        reverse("core:config_time_filter_create"),
+        {"label": "Dienst", "start_time": "09:00", "end_time": "10:00", "sort_order": 0},
+    )
+    assert response.status_code == 302
+    assert TimeFilter.objects.for_facility(facility).filter(label="Dienst").exists()

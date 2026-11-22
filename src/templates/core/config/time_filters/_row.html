@@ -1,0 +1,29 @@
+{% load i18n %}
+<tr class="hover:bg-canvas">
+    <td data-label="{% trans 'Bezeichnung' %}" class="font-semibold text-ink break-words">
+        <a href="{% url 'core:config_time_filter_update' window.pk %}" class="inline-flex min-h-11 items-center text-accent underline">{{ window.label }}</a>
+    </td>
+    <td data-label="{% trans 'Zeitraum' %}" class="text-ink-soft">
+        {{ window.start_time|time:"H:i" }}–{{ window.end_time|time:"H:i" }}{% if window.end_time < window.start_time %}, {% trans "über Mitternacht" %}{% endif %}
+    </td>
+    <td data-label="{% trans 'Status' %}">
+        <span role="status">
+            {% if window.is_active %}
+            {% include "components/_badge.html" with text=_("Aktiv") color="green" only %}
+            {% else %}
+            {% include "components/_badge.html" with text=_("Inaktiv") color="gray" only %}
+            {% endif %}
+        </span>
+    </td>
+    <td data-label="{% trans 'Aktionen' %}" class="sm:text-right">
+        {% url 'core:config_time_filter_toggle' window.pk as toggle_url %}
+        <form method="post" action="{{ toggle_url }}" hx-post="{{ toggle_url }}" hx-target="closest tr" hx-swap="outerHTML"
+              hx-disabled-elt="find button" class="inline">
+            {% csrf_token %}
+            <input type="hidden" name="active" value="{% if window.is_active %}0{% else %}1{% endif %}">
+            <button id="time-filter-toggle-{{ window.pk }}" type="submit" class="btn-secondary min-h-11 px-3">
+                {% if window.is_active %}{% trans "Deaktivieren" %}{% else %}{% trans "Aktivieren" %}{% endif %}
+            </button>
+        </form>
+    </td>
+</tr>

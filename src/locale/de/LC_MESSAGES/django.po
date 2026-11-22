@@ -17903,3 +17903,58 @@ msgstr "Für die gewählte Rolle sind keine Felder sichtbar."
 #: src/templates/core/config/document_types/partials/role_preview.html:14
 msgid "Für diese Rolle ausgeblendete Felder"
 msgstr "Für diese Rolle ausgeblendete Felder"
+
+#: src/core/nav.py:550 src/templates/core/config/time_filters/list.html:4
+#: src/templates/core/config/time_filters/list.html:9 src/templates/core/config/time_filters/list.html:19
+msgid "Zeitfenster"
+msgstr "Zeitfenster"
+
+#: src/templates/core/config/time_filters/form.html:4 src/templates/core/config/time_filters/form.html:10
+#: src/templates/core/config/time_filters/list.html:12
+msgid "Neues Zeitfenster"
+msgstr "Neues Zeitfenster"
+
+#: src/templates/core/config/time_filters/form.html:4 src/templates/core/config/time_filters/form.html:10
+msgid "Zeitfenster bearbeiten"
+msgstr "Zeitfenster bearbeiten"
+
+#: src/templates/core/config/time_filters/confirm_delete.html:4
+#: src/templates/core/config/time_filters/confirm_delete.html:9
+msgid "Zeitfenster löschen"
+msgstr "Zeitfenster löschen"
+
+#: src/templates/core/config/time_filters/_row.html:7
+msgid "über Mitternacht"
+msgstr "über Mitternacht"
+
+#: src/templates/core/config/time_filters/list.html:10
+msgid "Zeitfenster legen die Schichten für die Zeitstrom-Filter, die Strichliste und die Übergabe fest."
+msgstr "Zeitfenster legen die Schichten für die Zeitstrom-Filter, die Strichliste und die Übergabe fest."
+
+#: src/templates/core/config/time_filters/list.html:37
+msgid "Es gibt noch keine Zeitfenster."
+msgstr "Es gibt noch keine Zeitfenster."
+
+#: src/core/forms/time_filters.py:23
+msgid "Diese Bezeichnung wird in Ihrer Einrichtung bereits verwendet."
+msgstr "Diese Bezeichnung wird in Ihrer Einrichtung bereits verwendet."
+
+#: src/core/forms/time_filters.py:30
+msgid "Die Endzeit muss sich von der Startzeit unterscheiden."
+msgstr "Die Endzeit muss sich von der Startzeit unterscheiden."
+
+#: src/core/views/config/time_filters.py:59
+msgid "Zeitfenster gespeichert."
+msgstr "Zeitfenster gespeichert."
+
+#: src/core/views/config/time_filters.py:61
+msgid "Das Zeitfenster reicht über Mitternacht."
+msgstr "Das Zeitfenster reicht über Mitternacht."
+
+#: src/core/views/config/time_filters.py:94
+msgid "Zeitfenster gelöscht."
+msgstr "Zeitfenster gelöscht."
+
+#: src/templates/core/config/time_filters/confirm_delete.html:14
+msgid "Bereits erfasste Kontakte bleiben erhalten. Wenn Sie das Zeitfenster vorübergehend ausblenden möchten, deaktivieren Sie es stattdessen."
+msgstr "Bereits erfasste Kontakte bleiben erhalten. Wenn Sie das Zeitfenster vorübergehend ausblenden möchten, deaktivieren Sie es stattdessen."

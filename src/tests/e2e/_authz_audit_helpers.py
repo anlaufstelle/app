@@ -675,6 +675,16 @@ def prepare_audit_objects(conn, fac_id):
     cur.execute(_ENSURE_RECTIFICATION_REQUEST, params)
     # 11. Open import job (core:import_*).
     cur.execute(_ENSURE_IMPORT_JOB, params)
+    cur.execute(
+        """
+        INSERT INTO core_timefilter (id, facility_id, label, start_time, end_time, is_active, sort_order)
+        SELECT gen_random_uuid(), %(fac)s, 'AuthZ time window', '08:00', '09:00', false, 0
+        WHERE NOT EXISTS (
+            SELECT 1 FROM core_timefilter WHERE facility_id = %(fac)s AND label = 'AuthZ time window'
+        )
+        """,
+        params,
+    )
 
 
 # SQL pro Fixture-Name aus der Erwartungs-Tabelle. %(fac)s = Facility-ID.
@@ -853,6 +863,9 @@ HARVEST_SQL = {
         ORDER BY t.id LIMIT 1
     """,
     "authz_quick_template": "SELECT id FROM core_quicktemplate WHERE facility_id = %(fac)s ORDER BY id LIMIT 1",
+    "authz_time_filter": (
+        "SELECT id FROM core_timefilter WHERE facility_id = %(fac)s AND label = 'AuthZ time window' ORDER BY id LIMIT 1"
+    ),
     "audit_entry": "SELECT id FROM core_auditlog WHERE facility_id = %(fac)s ORDER BY id LIMIT 1",
     "retention_proposal": (
         "SELECT id FROM core_retentionproposal WHERE facility_id = %(fac)s AND status = 'pending' ORDER BY id LIMIT 1"
@@ -930,6 +943,7 @@ FOREIGN_ALIASES = {
     "foreign_field_condition": "field_condition",
     "foreign_field_template": "field_template",
     "foreign_quick_template": "authz_quick_template",
+    "foreign_time_filter": "authz_time_filter",
     # M4 Import (Refs #1060).
     "foreign_import_job": "import_job",
 }

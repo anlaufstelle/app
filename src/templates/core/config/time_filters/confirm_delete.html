@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% load i18n nav_tags %}
+
+{% block title %}{% trans "Zeitfenster löschen" %} – Anlaufstelle{% endblock %}
+
+{% block content %}
+<div class="max-w-lg">
+    {% back_link %}
+    <h1 class="text-[22px] font-bold text-ink mb-2">{% trans "Zeitfenster löschen" %}</h1>
+    <p class="text-sm text-ink-muted mb-5">
+        {% blocktrans with name=window.label %}Sie sind dabei, <strong>{{ name }}</strong> dauerhaft zu löschen.{% endblocktrans %}
+    </p>
+    <div class="card p-5 mb-5">
+        <p class="text-[13px] text-ink-soft">{% trans "Bereits erfasste Kontakte bleiben erhalten. Wenn Sie das Zeitfenster vorübergehend ausblenden möchten, deaktivieren Sie es stattdessen." %}</p>
+    </div>
+    <form method="post" class="flex flex-col sm:flex-row items-start sm:items-center gap-3">
+        {% csrf_token %}
+        <button type="submit" class="min-h-11 px-4 py-2 bg-red-600 text-white text-sm font-medium rounded-md hover:bg-red-700">{% trans "Endgültig löschen" %}</button>
+        <a href="{% url 'core:config_time_filter_update' window.pk %}" class="inline-flex items-center min-h-11 px-4 py-2 border border-subtle text-sm font-medium rounded-md hover:bg-canvas">{% trans "Abbrechen" %}</a>
+    </form>
+</div>
+{% endblock %}

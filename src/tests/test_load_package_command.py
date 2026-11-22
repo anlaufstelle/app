@@ -174,6 +174,21 @@ class TestFileErrors:
         with pytest.raises(CommandError):
             _run(file=path, facility=facility.id)
 
+    @pytest.mark.parametrize(
+        ("payload", "message"),
+        [
+            (b"a: &base []\nb: *base\n", r"Alias.*Zeile 2"),
+            (b"#" * (512 * 1024 + 1), "512 KiB"),
+            (b"key: \xff", "UTF-8"),
+        ],
+    )
+    def test_rejects_unsupported_yaml_before_loading(self, tmp_path, facility, payload, message):
+        path = tmp_path / "unsupported.yaml"
+        path.write_bytes(payload)
+
+        with pytest.raises(CommandError, match=message):
+            _run(file=path, facility=facility.id)
+
 
 @pytest.mark.django_db
 class TestFacilityErrors:

@@ -1,0 +1,83 @@
+# ADR-053: Paketformat v2 und Paketweg in der Oberfläche
+
+- **Status:** Proposed
+- **Date:** 2026-11-22
+- **Deciders:** Tobias Nix für die bestätigten Entscheide in #2827
+- **Refs:** #2827, #2828
+
+## Context
+
+Format v1 überträgt Feldvorlagen und Dokumentationstypen. `manage.py load_package` lädt die Paketdatei über die Admin-Datenbankrolle. Der Lader gleicht Konfiguration in einer Transaktion anhand der Slugs innerhalb der Einrichtung ab. Sein Trockenlauf verwendet denselben Pfad und rollt die Änderungen zurück. Bei der Einrichtungserstellung verwendet der Systembereich den Lader bereits im Webrequest mit Super-Admin-Kontext. Ein Paketexport und ein Importpfad für Anwendungsbetreuungen fehlen. [ADR-037](037-konfigurationspakete-dynamische-felder.md)
+
+## Decision
+
+Die Entscheide stammen aus #2827. E-1 bis E-4, E-6 und E-7 sind bestätigt. E-5 bleibt offen. Der Status dieses ADRs bleibt bis zu seiner Freigabe `Proposed`.
+
+| Nr. | Entscheid |
+| --- | --- |
+| **E-1** | Anwendungsbetreuungen können Pakete in der Oberfläche exportieren und importieren. Der Import erfordert eine Vorschau und wird auditiert. `export_package` bietet den Export zusätzlich als Kommando an. |
+| **E-2** | v2 ergänzt den Paketkopf, `is_active`, `description`, `retention_days`, Schnellvorlagen und Zeitfenster. Eine Aufbewahrungsfrist wird nur ausdrücklich bestätigt übernommen. Einrichtungseinstellungen gehören nicht ins Paket. |
+| **E-3** | Ein Dokumentationstyp wird über den Paketpfad kopiert. Der Export liefert die Vorlage, der Umbenennen-Baustein vergibt Name und Slugs neu und schreibt Verweise im Paket um. Anschließend lädt derselbe Dienst das Paket. „Neu aus Kopie“ für eine Feldvorlage öffnet ein vorbelegtes Anlegeformular. |
+| **E-4** | Eigener Meilenstein 0.99.16 nach Zeitbudget 0.99.15 und vor BYOAI. Die vorgezogenen Meilensteine 0.99.12 und 0.99.13 müssen für den Start der Welle integriert sein. |
+| **E-5** | **Offen ist die endgültige Vorauswahl.** „Behalten“, „Als Kopie anlegen“ und „Angleichen“ werden angeboten. „Behalten“ ist vorläufig über eine austauschbare Konstante vorausgewählt. Die Entscheidung fällt anhand der Vorschau. |
+| **E-6** | Eine Kopie eines Dokumentationstyps entsteht inaktiv. Sie übernimmt Systemtyp, Berichtszuordnung, Strichliste und Aufbewahrungsfrist. Für die Fristübernahme gilt die ausdrückliche Bestätigung aus E-2. |
+| **E-7** | Aus dem Katalog lassen sich ganze Pakete oder einzelne Typen und Feldvorlagen übernehmen. Ein Import bietet vor dem Schreiben eine Sicherung und den Modus „Als Kopie anlegen“. Schnellvorlagen und Zeitfenster lassen sich in der Oberfläche pflegen. |
+
+### Vorgeschlagene Setzungen
+
+Die Setzungen sind in #2827 als unbestätigt ausgewiesen.
+
+| Nr. | Vorschlag |
+| --- | --- |
+| **Vorschlag 1** | Der Meilenstein heißt „Konfigurationspakete - 0.99.16“. |
+| **Vorschlag 2** | Der gewählte Umgang mit vorhandenen Objekten gilt für den gesamten Import. |
+| **Vorschlag 3** | Export, Upload und Katalog bieten dieselbe Auswahl einzelner Typen und Feldvorlagen. Ein ausgewählter Typ zieht seine Feldvorlagen mit. |
+| **Vorschlag 4** | Zeitfenster werden über `label` identifiziert, Schnellvorlagen über Typ-Slug und Namen. Die Identität braucht keine Migration. Mehrdeutige Treffer sind Fehler. |
+| **Vorschlag 5** | Der Import erfordert Sudo, der Export nicht. |
+| **Vorschlag 6** | `CONFIG_IMPORT` und `CONFIG_EXPORT` protokollieren Prüfsummen und Zähler. Eine Typkopie verwendet `CONFIG_CREATE` mit `operation: copy`. Namen und Freitext aus dem Paket gehören nicht ins AuditLog. |
+| **Vorschlag 7** | Der Lader liest v1 und v2, der Export schreibt v2. Der v1-Schlüsselsatz wird auf dem Stand nach #2804 eingefroren. Neue Schlüssel sind in einem v1-Paket ein Fehler. Der Paketkopf dient der Information. Er wird weder als Identität genutzt noch in der Einrichtung gespeichert. |
+| **Vorschlag 8** | 512 KiB je Uploaddatei, eine Obergrenze für die Objektzahl und keine YAML-Aliase im Request. Die Vorschau zählt von einer Sensibilitätsänderung betroffene Datensätze. Oberhalb der Schwelle verweist sie auf die Kommandozeile. Die Objektgrenze und die Schwelle sind noch festzulegen. |
+| **Vorschlag 9** | Das vorbelegte Formular „Neu aus Kopie“ für Feldvorlagen füllt die Berichtszuordnung nicht vor. |
+| **Vorschlag 10** | Der Export schließt Vorbelegungen der Schnellvorlagen ein, weist darauf hin und bietet an, sie abzuwählen. |
+| **Vorschlag 11** | Der Lader löscht keine Objekte und gleicht einen Bestand nicht durch Entfernen von Objekten ab. |
+| **Vorschlag 12** | Bestehende Issues zusammenführen und mit den Nachfolgetickets verknüpfen. Der Vorschlag ist noch nicht ausgeführt. Die genaue Zuordnung steht in #2827. |
+| **Vorschlag 13** | Im Modus „Als Kopie anlegen“ entstehen kopierte Dokumentationstypen inaktiv. Neue Typen ohne Slug-Treffer übernehmen `is_active` aus dem Paket. |
+
+### Format und Ausführung
+
+- Der v2-Paketkopf steht unter `package`. Die neuen Abschnitte heißen `time_filters` und `quick_templates`. Bei den neuen dreiwertigen Feldern lässt ein fehlender Schlüssel den Stand unverändert. Ein vorhandener Wert wird angewendet. `retention_days: null` entfernt die Typfrist bei ausdrücklicher Bestätigung. Ohne Bestätigung behält der Bestand seine Frist, bei einer Neuanlage bleibt sie leer. Schema #2830 · Lader #2831
+- Upload, Katalog und Dokumentationstyp-Kopie verwenden die Auswahl, den Trockenlauf und den Lader. Der Bestätigungsschritt verwendet den geprüften Paketstand. Die Anwendung schreibt atomar. Der Kopierbaustein stellt neue Slugs unter der Sperre sicher und schreibt Feldreferenzen, Bedingungen und Schnellvorlagen um. Im Kopiermodus bricht ein `updated` den Vorgang ab. Abweichungen zwischen Vorschau und tatsächlichem Bestätigungsstand verlangen eine erneute Vorschau. #2836 · #2839
+- Der Webdienst arbeitet unter der App-Datenbankrolle mit `NOBYPASSRLS`. Die Zieleinrichtung stammt allein aus dem Request mit `app.current_facility_id`. Alle Abfragen und Schreibzugriffe filtern ausdrücklich auf diese Einrichtung, auch wenn der Super-Admin-Kontext RLS umgeht. Das Kommando behält die Admin-Datenbankrolle und verwendet denselben Dienstkern. #2835 · [Migration 0085](../../src/core/migrations/0085_rls_superadmin_bypass.py) · [Migration 0091](../../src/core/migrations/0091_rls_superadmin_bypass_followup.py)
+
+| Umgang mit gleichem Slug | Wirkung |
+| --- | --- |
+| **Behalten** | Vorhandenes bleibt bestehen. Neue Typen können passende vorhandene Feldvorlagen verwenden. Unvereinbare Bedingungen erscheinen als Vorschaufehler. |
+| **Als Kopie anlegen** | Abweichendes erhält einen neuen Slug und Namen, etwa `slug-2` und „Name (Kopie)“. Ein wiederholter Import kann weitere Kopien anlegen. |
+| **Angleichen** | Das Paket übernimmt für vorhandene Objekte die aufgeführten Werte unter Beachtung der unveränderlichen Eigenschaften und der Fristbestätigung. Dieser Modus dient auch zum Einspielen einer zuvor exportierten Sicherung. |
+
+Inhaltlich gleiche Objekte werden in jedem Modus wiederverwendet und als unverändert gemeldet.
+
+### Offene Punkte
+
+- **Audit bei `load_package` ohne Nutzer.** Offen bleibt, ob der CLI-Lauf einen eigenen Audit-Eintrag erhält und wie er zugeordnet wird. #2835
+- **Audit bei fehlgeschlagenen Importen.** Ein Rollback darf keinen erfolgreichen Import ausweisen. Offen bleiben eigener Fehler-Eintrag und Umfang der protokollierten Metadaten. #2835
+- **`load_package --default` im Bestand.** Offen bleibt, ob der explizite CLI-Aufruf bestehende Zeitfenster und Schnellvorlagen angleicht. Der Vorschlag für den Katalogumbau ist, den Abgleich auszuführen und im Bericht zu zeigen. Der Einrichtungs-Bootstrap legt diese Einträge weiterhin nur an, wenn der jeweilige Bestand leer ist. #2833
+
+## Consequences
+
+Bestehende v1-Pakete bleiben ladbar. Neue Exporte sind v2-Pakete. Eine Sicherung erfasst die Paketkonfiguration vor dem Import. Weil der Lader keine Objekte löscht, entfernt das spätere Einspielen der Sicherung keine beim Import neu angelegten Objekte. Der Formatumfang umfasst weder Einrichtungseinstellungen (`settings_overrides`) noch Träger-Vorlagen oder Fachdatensätze.
+
+Der Schreibpfad muss als Webrequest und als Kommando mit getrennten Datenbankrollen geprüft werden. Trockenlauf, Fehler und zwischenzeitliche Änderungen dürfen keinen teilweise angewendeten Stand hinterlassen. Änderungen an Hausverbot-Typen müssen die Bann-Revision aktualisieren. Betroffene Bestandsdaten können bei großen Sensibilitätsänderungen einen CLI-Lauf erfordern. #2831 · #2835
+
+## Alternatives considered
+
+- **Eigener ORM-Kopierdienst.** Verworfen, weil er neben dem Paketlader einen zweiten Schreibpfad mit eigener Validierung und Konfliktbehandlung schaffen würde. #1856
+- **Importauftrag mit privilegiertem Worker.** Verworfen, weil der Lader im einrichtungsgeschützten App-Request mit den bestehenden Berechtigungen laufen kann. #1814
+- **Kompletter Umstieg auf v2.** Verworfen, weil bestehende v1-Pakete dadurch unladbar würden.
+
+## References
+
+- [ADR-037: Konfigurationspakete und entitätsübergreifende dynamische Felder](037-konfigurationspakete-dynamische-felder.md)
+- [ADR-033: Runtime-Datenbankrolle](033-runtime-owner-role-separation.md)
+- [Schema](../../src/core/packages/schema.py) · [Lader](../../src/core/packages/loader.py) · [Kommando](../../src/core/management/commands/load_package.py)
+- Formatvorschlag #2141 · Request-Dienst #1882

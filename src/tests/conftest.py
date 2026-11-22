@@ -38,6 +38,7 @@ from core.models import (
     QuickTemplate,
     RetentionProposal,
     Settings,
+    TimeFilter,
     User,
     WorkItem,
 )
@@ -818,6 +819,18 @@ def authz_quick_template(doc_type_contact):
 def foreign_quick_template(foreign_doc_type):
     return QuickTemplate.objects.create(
         facility=foreign_doc_type.facility, document_type=foreign_doc_type, name="Fremde Kontaktvorlage"
+    )
+
+
+@pytest.fixture
+def authz_time_filter(facility):
+    return TimeFilter.objects.create(facility=facility, label="AuthZ time window", start_time="08:00", end_time="09:00")
+
+
+@pytest.fixture
+def foreign_time_filter(second_facility):
+    return TimeFilter.objects.create(
+        facility=second_facility, label="AuthZ time window", start_time="08:00", end_time="09:00"
     )
 
 

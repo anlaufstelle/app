@@ -44,7 +44,7 @@ from core.packages.catalog import UnknownPackageError, load_package_data
 from core.packages.default_catalog import DEFAULT_PACKAGE_PATH
 from core.packages.loader import PackageLoadError, PackageReport, load_package
 from core.packages.schema import PackageV1, PackageValidationError, parse_package
-from core.packages.yaml_io import safe_load_unique
+from core.packages.yaml_io import MAX_PACKAGE_BYTES, safe_load_unique
 from core.services.facility_bootstrap import foreign_catalog_slugs
 
 # Refs #1016/#1070/#1512: zentrale Fail-Loud-Pruefung in services/system/_db_admin —
@@ -195,16 +195,13 @@ class Command(BaseCommand):
     def _read_package_file(self, path_str: str) -> dict[str, Any]:
         path = Path(path_str)
         try:
-            text = path.read_text(encoding="utf-8")
+            with path.open("rb") as package_file:
+                source = package_file.read(MAX_PACKAGE_BYTES + 1)
         except OSError as exc:
             raise CommandError(f"Datei {path_str!r} kann nicht gelesen werden: {exc}.") from exc
 
         try:
-            # Härtung Refs #1727: Duplikat-Keys sind ein Fehler (kein stiller
-            # Last-Write-Wins). ``DuplicateKeyError`` ist eine ``yaml.YAMLError``-
-            # Subklasse und wird von derselben except-Klausel als CommandError
-            # gemeldet.
-            data = safe_load_unique(text)
+            data = safe_load_unique(source)
         except yaml.YAMLError as exc:
             raise CommandError(f"YAML-Fehler in {path_str!r}:\n{exc}") from exc
 
