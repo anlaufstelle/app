@@ -1864,6 +1864,10 @@ Ein geplanter Wechsel verwendet die gesicherte signierte Originaldatei des bishe
    compose_files=(-f docker-compose.prod.yml)
    [[ ! -f compose.legal.yml ]] || compose_files+=(-f compose.legal.yml)
    [[ ! -f compose.override.yml ]] || compose_files+=(-f compose.override.yml)
+   # Let Compose read the complete opt-in list from the environment or .env.
+   if [[ -n "${COMPOSE_FILE:-}" ]] || { grep -E '^[[:space:]]*(export[[:space:]]+)?COMPOSE_FILE[[:space:]]*=' .env | tail -n1 | grep -qE "^[^=]*=[[:space:]]*[\"']?[^[:space:]\"'#]"; }; then
+       compose_files=()
+   fi
    umask 077
    PREVIOUS_HWM="$(mktemp "${RESTORE_LOG_DIR:?}/audit_hwm.previous.XXXXXX")" && \
    docker compose "${compose_files[@]}" run --rm --entrypoint sh -T maintenance \

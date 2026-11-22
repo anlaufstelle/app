@@ -1845,6 +1845,10 @@ A planned replacement uses the signed original saved from the previous volume or
    compose_files=(-f docker-compose.prod.yml)
    [[ ! -f compose.legal.yml ]] || compose_files+=(-f compose.legal.yml)
    [[ ! -f compose.override.yml ]] || compose_files+=(-f compose.override.yml)
+   # Let Compose read the complete opt-in list from the environment or .env.
+   if [[ -n "${COMPOSE_FILE:-}" ]] || { grep -E '^[[:space:]]*(export[[:space:]]+)?COMPOSE_FILE[[:space:]]*=' .env | tail -n1 | grep -qE "^[^=]*=[[:space:]]*[\"']?[^[:space:]\"'#]"; }; then
+       compose_files=()
+   fi
    umask 077
    PREVIOUS_HWM="$(mktemp "${RESTORE_LOG_DIR:?}/audit_hwm.previous.XXXXXX")" && \
    docker compose "${compose_files[@]}" run --rm --entrypoint sh -T maintenance \
@@ -3466,4 +3470,4 @@ Check lock-file drift     make deps-check
 <!-- translation-source: docs/ops-runbook.md -->
 <!-- translation-version: v0.99.11 -->
 <!-- translation-date: 2026-11-22 -->
-<!-- source-hash: e564b2ff7738d18d8d1a16ca8b797ad6ffe0ba8a -->
+<!-- source-hash: 5fdd873c42e7fe60eafeb7189072ffa9158c6839 -->
