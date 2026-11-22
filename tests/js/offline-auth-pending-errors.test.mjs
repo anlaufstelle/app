@@ -45,7 +45,7 @@ beforeAll(async () => {
         }]),
         deleteRow: vi.fn(async () => {}),
         putEncrypted: vi.fn(async () => {}),
-        coalescePendingQueueByUrl: vi.fn(async () => false),
+        enqueueStatusChange: vi.fn(async () => false),
         count: vi.fn(async () => 1),
         listOfflineClients: vi.fn(async () => [{ pk: "c1", lastSynced: "t" }]),
         countOfflineClients: vi.fn(async () => 1),

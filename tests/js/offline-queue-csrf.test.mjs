@@ -168,3 +168,34 @@ describe("queued form CSRF after sign-in", () => {
         expect(fetch).not.toHaveBeenCalled();
     });
 });
+
+describe("status changed during replay", () => {
+    it.each([200, 503])("keeps the newer intent after the old request returns %s", async (firstStatus) => {
+        const url = "/partials/workitems/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1/status/";
+        const headers = { "content-type": "application/x-www-form-urlencoded", "hx-request": "true" };
+        const inflight = Promise.withResolvers();
+        const answer = Promise.withResolvers();
+        fetch.mockImplementationOnce(() => {
+            inflight.resolve();
+            return answer.promise;
+        });
+        await queue.enqueueRequest(url, "POST", "status=in_progress", headers);
+        const replay = queue.replayQueue();
+        await inflight.promise;
+        await queue.enqueueRequest(url, "POST", "status=done", headers);
+        answer.resolve(response(firstStatus));
+        await replay;
+
+        const pending = await store.listDecrypted("queue");
+        expect(pending.map(row => row.data.body)).toEqual(["status=done"]);
+        fetch.mockRejectedValueOnce(new TypeError("offline"));
+        await queue.replayQueue();
+        await queue.replayQueue();
+        const requests = fetch.mock.calls.map(([, options]) => options);
+        expect(requests.map(options => options.body)).toEqual(["status=in_progress", "status=done", "status=done"]);
+        const keys = requests.map(options => new Headers(options.headers).get("X-Idempotency-Key"));
+        expect(keys[1]).not.toBe(keys[0]);
+        expect(keys[2]).toBe(keys[1]);
+        expect(await store.count("queue")).toBe(0);
+    });
+});

@@ -69,7 +69,7 @@ const EXPECTED_FACADE_KEYS = [
     "discardDeadEvent",
     "listQueueEntries",
     "listTallyQueueState",
-    "coalescePendingQueueByUrl",
+    "enqueueStatusChange",
     "retryQueueEntry",
     "reapplyQueueEntryWithServerVersion",
     "discardQueueEntry",

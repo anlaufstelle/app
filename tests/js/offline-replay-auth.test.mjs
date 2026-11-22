@@ -124,7 +124,7 @@ beforeAll(async () => {
             if (i >= 0) queueRows[i] = row;
             else queueRows.push(row);
         }),
-        coalescePendingQueueByUrl: vi.fn(async () => false),
+        enqueueStatusChange: vi.fn(async () => false),
     };
     window.offlineStore = store;
     await import("../../src/static/js/url-patterns.js");

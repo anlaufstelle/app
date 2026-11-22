@@ -197,7 +197,8 @@ importScripts("/static/js/url-patterns.js");
 // Refs #2946: refresh the cached person list with accessible ID links.
 // Refs #2783: v74 -> v75 -- precache stopwatch.js, refresh the offline contact
 // form that offers it and quick-exit.js, which ends a running measurement.
-const CACHE_NAME = "anlaufstelle-v75";
+// Refs #3056: refresh the store and queue together for immutable status intents.
+const CACHE_NAME = "anlaufstelle-v76";
 // Refs #1546: Getrennter Laufzeit-Cache fuer den stale-while-revalidate-Zweig,
 // vom Namen des Precache abgeleitet — so benennt ein CACHE_NAME-Bump
 // automatisch auch den Runtime-Cache neu (alte Generation faellt im activate

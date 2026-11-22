@@ -25,7 +25,7 @@ function makeStore(records) {
             if (i >= 0) rows[i] = row;
             else rows.push(row);
         }),
-        coalescePendingQueueByUrl: vi.fn(async () => false),
+        enqueueStatusChange: vi.fn(async () => false),
     };
 }
 
@@ -146,7 +146,8 @@ describe("enqueueRequest (guards)", () => {
         await offlineQueue.enqueueRequest(url, "POST", "x=1", {
             "content-type": "application/x-www-form-urlencoded",
         });
-        expect(store.putEncrypted).toHaveBeenCalledTimes(1);
+        const write = url.endsWith("/status/") ? store.enqueueStatusChange : store.putEncrypted;
+        expect(write).toHaveBeenCalledTimes(1);
     });
 
     it.each(["POST", "PUT"])("erlaubt Write-Methode %s", async (method) => {

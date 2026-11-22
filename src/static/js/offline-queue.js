@@ -274,26 +274,7 @@
                     : "UnsafeQueueUrlError";
             throw err;
         }
-        // Refs #1466: Sequentielle WORKITEM_STATUS-POSTs derselben Aufgabe
-        // (pk == URL) zu EINER Row zusammenfassen (Last-Write-Wins des Offline-
-        // Intents). Beide Klicks tragen denselben eingefrorenen Token T0; mit
-        // einem Token und einem Idempotenz-Key erzeugt der Replay keinen
-        // Phantom-Selbstkonflikt mehr. Nur fuer Status-URLs (idempotenter
-        // Ziel-Status); Edits/Anlagen bleiben eigenstaendige Rows.
-        const patterns = (typeof self !== "undefined" && self.URL_PATTERNS) || null;
-        if (
-            patterns &&
-            patterns.WORKITEM_STATUS &&
-            patterns.matchesPath &&
-            patterns.matchesPath(patterns.WORKITEM_STATUS, url)
-        ) {
-            const coalesced = await _store().coalescePendingQueueByUrl(url, method, body, headers);
-            if (coalesced) {
-                await _updateQueueCount();
-                return;
-            }
-        }
-        await _store().putEncrypted("queue", {
+        const record = {
             url: url,
             createdAt: Date.now(),
             attempts: 0,
@@ -305,7 +286,13 @@
             // Key bevorzugen (geteilte Idempotenz ueber die SW→Queue-Grenze).
             idempotencyKey: _incomingIdempotencyKey(headers) || _newIdempotencyKey(),
             data: { method: method, body: body, headers: headers || {} },
-        });
+        };
+        const patterns = self.URL_PATTERNS;
+        if (patterns.matchesPath(patterns.WORKITEM_STATUS, url)) {
+            await _store().enqueueStatusChange(record);
+        } else {
+            await _store().putEncrypted("queue", record);
+        }
         await _updateQueueCount();
     }
 

@@ -289,6 +289,11 @@
                 return true;
             });
         }
+        // A replay response may arrive after a status intent was superseded
+        // or discarded. Only the original queue entry can receive that result.
+        if (table === "queue" && rest.id !== undefined) {
+            return db.queue.update(rest.id, { ...rest, data: envelope });
+        }
         return db[table].put({ ...rest, data: envelope });
     }
 

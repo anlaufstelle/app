@@ -478,40 +478,19 @@
         });
     }
 
-    /*
-     * Refs #1466: Coalescing eines WORKITEM_STATUS-POST auf dieselbe pk (URL).
-     * Liegt bereits eine replaybare (nicht conflict/dead) Queue-Row fuer die
-     * URL vor, wird deren Body durch den neuen (finalen) Intent ersetzt —
-     * Last-Write-Wins des Offline-Intents: EIN eingefrorener Token T0, EIN
-     * Idempotenz-Key. So erzeugen eine legitime Progression
-     * (open->in_progress->done) oder ein Doppelklick keinen
-     * Phantom-Selbstkonflikt beim Replay. Etwaige Alt-Duplikate derselben URL
-     * werden dabei mit eingesammelt. Rueckgabe: true, wenn coalesced wurde
-     * (Aufrufer legt dann NICHT neu an), sonst false.
-     */
-    async function coalescePendingQueueByUrl(url, method, body, headers) {
-        const all = await db.queue.toArray();
-        const pending = all
-            .filter((r) => r.url === url && r.localStatus !== "conflict" && r.localStatus !== "dead")
-            .sort((a, b) => a.id - b.id);
-        if (pending.length === 0) return false;
-        const keep = await getDecrypted("queue", pending[0].id);
-        if (!keep) return false;
-        const data = { ...(keep.data || {}), method: method, body: body, headers: headers || {} };
-        // Ein etwaiger frueherer 409-Server-Stand ist mit dem neuen Intent hinfaellig.
-        delete data.conflict;
-        await putEncrypted("queue", {
-            ...keep,
-            data: data,
-            localStatus: null,
-            retryAfter: 0,
-            attempts: 0,
-            lastError: "",
+    // Replace pending status intents atomically. A fresh row ID and request key
+    // keep a late response for the previous payload from acknowledging this one.
+    async function enqueueStatusChange(record) {
+        const data = await _crypto().encryptPayload(record.data, _aad("queue"));
+        return db.transaction("rw", db.queue, async () => {
+            const pending = await db.queue.where("url").equals(record.url)
+                .filter(row => row.localStatus !== "conflict" && row.localStatus !== "dead").primaryKeys();
+            for (const id of pending) {
+                // Keep unreadable work visible as a tombstone after key rotation.
+                if (await Dexie.waitFor(getDecrypted("queue", id), 3000)) await db.queue.delete(id);
+            }
+            return db.queue.add({ ...record, data });
         });
-        for (let i = 1; i < pending.length; i += 1) {
-            await db.queue.delete(pending[i].id);
-        }
-        return true;
     }
 
     /*
@@ -722,7 +701,7 @@
         // Refs #1351/#1384 — generische Queue: Listing + Nutzeraktionen (M8/Task 4)
         listQueueEntries: listQueueEntries,
         listTallyQueueState: listTallyQueueState,
-        coalescePendingQueueByUrl: coalescePendingQueueByUrl,
+        enqueueStatusChange: enqueueStatusChange,
         retryQueueEntry: retryQueueEntry,
         reapplyQueueEntryWithServerVersion: reapplyQueueEntryWithServerVersion,
         discardQueueEntry: discardQueueEntry,
