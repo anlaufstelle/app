@@ -16,7 +16,11 @@ from core.services.facility_bootstrap import ensure_facility_baseline
 def _package_choices():
     for name in list_packages():
         info = PACKAGE_INFO.get(name)
-        label = f"{_(info.display_name)} — {_(info.domain)}" if info is not None else name
+        label = name
+        if info is not None:
+            display_name = _(info.display_name)
+            domain = _(info.domain)
+            label = f"{display_name} — {domain}"
         yield name, label
 
 
