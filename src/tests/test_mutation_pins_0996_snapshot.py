@@ -171,7 +171,9 @@ class TestStatisticsForEvents:
             "total_contacts": 2,
             "by_contact_stage": {"anonym": 1, "identifiziert": 1, "qualifiziert": 0},
             "persons_by_contact_stage": {"anonym": 1, "identifiziert": 1, "qualifiziert": 0},
-            "by_document_type": [{"name": doc_type_contact.name, "count": 2}],
+            "by_document_type": [
+                {"document_type_id": str(doc_type_contact.pk), "name": doc_type_contact.name, "count": 2}
+            ],
             "by_age_cluster": [
                 {
                     "cluster": client_identified.age_cluster,
