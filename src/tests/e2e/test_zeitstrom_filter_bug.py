@@ -2,6 +2,7 @@
 
 import re
 import time
+from urllib.parse import parse_qs, urlsplit
 
 import pytest
 from playwright.sync_api import TimeoutError as PlaywrightTimeoutError
@@ -71,6 +72,47 @@ def _record_feed_responses(page):
     return traffic
 
 
+def _track_feed_settles(page):
+    # Programmatic watch swaps have no HTMX requestConfig. Only mark the
+    # settled response from the control that issued the filter request.
+    page.evaluate("""() => {
+        document.addEventListener("htmx:afterSettle", ({detail}) => {
+            const source = detail.requestConfig?.elt?.id;
+            if (detail.target?.id === "feed-list" && source) {
+                window.__zeitstromSettledFilter = source;
+            }
+        });
+    }""")
+
+
+def _select_and_wait_for_feed(page, control, value, feed_traffic, **expected_query):
+    source = control.get_attribute("id")
+
+    def is_expected_response(response):
+        url = urlsplit(response.url)
+        if response.request.resource_type != "xhr" or url.path != FEED_PARTIAL:
+            return False
+        query = parse_qs(url.query)
+        return all(query.get(name) == [expected] for name, expected in expected_query.items())
+
+    try:
+        wait_until_htmx_bound(page, control)
+        with page.expect_response(is_expected_response, timeout=5000) as exchange:
+            control.select_option(value=value)
+        assert exchange.value.status == 200, (
+            f"Filter {source} got HTTP {exchange.value.status}. Feed traffic: {feed_traffic.report()}"
+        )
+        page.wait_for_function(
+            "source => window.__zeitstromSettledFilter === source",
+            arg=source,
+            timeout=5000,
+        )
+    except PlaywrightTimeoutError as error:
+        raise AssertionError(
+            f"Filter {source} did not finish for {value!r}. Feed traffic: {feed_traffic.report()}"
+        ) from error
+
+
 class TestDocTypeFilterPreservedOnTimeFilterSwitch:
     """Bug #298: Zeitfilter-Tabs verlieren den doc_type-Parameter."""
 
@@ -79,39 +121,19 @@ class TestDocTypeFilterPreservedOnTimeFilterSwitch:
         page = staff_page
         feed_traffic = _record_feed_responses(page)
 
-        # Timeline öffnen (Schicht-Tabs + Doc-Type-Filter)
-        page.goto(f"{base_url}/")
-        page.wait_for_load_state("domcontentloaded")
-
-        # Sicherstellen, dass das Doc-Type-Dropdown vorhanden ist
+        page.goto(f"{base_url}/", wait_until="load")
+        _track_feed_settles(page)
         doc_type_select = page.locator("#filter-doc-type")
-        doc_type_select.wait_for(state="visible", timeout=5000)
-
-        # Einen spezifischen Dokumentationstyp auswählen (nicht "Alle")
-        # "Kontakt" ist im Seed immer vorhanden
-        with page.expect_response(
-            lambda response: (
-                response.request.resource_type == "xhr"
-                and response.status == 200
-                and "/partials/zeitstrom/feed/" in response.url
-                and "feed_only=1" in response.url
-            ),
-            timeout=5000,
-        ):
-            doc_type_select.select_option(label="Kontakt")
-        # The response is seen before htmx has swapped it in. ``hx-indicator`` puts the
-        # ``htmx-request`` class on the spinner, not on the select, so wait for the spinner and
-        # for the swap and settle classes of the target; only then is the swap complete.
-        page.wait_for_function(
-            "() => !document.querySelector('#zeitstrom-doc-type-spinner.htmx-request')"
-            " && !document.querySelector("
-            "'#feed-list.htmx-swapping, #feed-list.htmx-settling, #feed-list .htmx-added')",
-            timeout=5000,
+        selected_value = (
+            doc_type_select.locator("option").filter(has_text=re.compile("^Kontakt$")).get_attribute("value")
         )
-
-        # Aktuellen Wert des Dropdowns prüfen
-        selected_value = doc_type_select.input_value()
-        assert selected_value != "", "Doc-Type-Filter sollte einen Wert haben nach Auswahl"
+        assert selected_value, "the seed must offer the Kontakt document type"
+        _select_and_wait_for_feed(
+            page, doc_type_select, selected_value, feed_traffic, feed_only="1", doc_type=selected_value
+        )
+        expect(doc_type_select).to_have_value(selected_value)
+        page.wait_for_function("() => !!window.zeitstromWatch")
+        page.evaluate("() => window.zeitstromWatch.checkNow()")
 
         # The single native shift control replaces the old row of buttons.
         shift = page.get_by_test_id("zeitstrom-shift-select")
@@ -119,37 +141,13 @@ class TestDocTypeFilterPreservedOnTimeFilterSwitch:
         options = shift.locator("option").evaluate_all("els => els.map(el => el.value)")
         assert len(options) >= 3
         target_filter = next(value for value in options if value != shift.input_value() and value != "all")
-        wait_until_htmx_bound(page, shift)
 
-        # Erst ab dem abgeschlossenen Dokumenttyp-Swap darf eine Navigation
-        # dem Zeitfilterwechsel zugerechnet werden.
         page.evaluate("window.__zeitstromFilterNavigationMarker = 'alive'")
-
-        # Der Tab-Wechsel ist ein HTMX-Partial, keine vollständige Navigation.
-        # Die Response explizit abwarten, damit der anschließende Live-Watch-Check
-        # nicht gegen einen noch laufenden Feed-Swap konkurriert (Refs #1928).
-        try:
-            with page.expect_response(
-                lambda response: (
-                    response.request.resource_type == "xhr"
-                    and response.status == 200
-                    and FEED_PARTIAL in response.url
-                    and f"time_filter={target_filter}" in response.url
-                ),
-                timeout=5000,
-            ):
-                shift.select_option(target_filter)
-        except PlaywrightTimeoutError as error:
-            raise AssertionError(
-                f"No 200 answer for the shift change to {target_filter!r}; feed traffic: {feed_traffic.report()}"
-            ) from error
-
+        _select_and_wait_for_feed(
+            page, shift, target_filter, feed_traffic, time_filter=target_filter, doc_type=selected_value
+        )
         page.evaluate("window.zeitstromWatch.checkNow()")
         assert page.evaluate("window.__zeitstromFilterNavigationMarker") == "alive"
-        page.wait_for_function(
-            f"() => document.querySelector('#filter-doc-type')?.value === '{selected_value}'",
-            timeout=5000,
-        )
 
         expect(shift).to_have_value(target_filter)
         expect(doc_type_select).to_have_value(selected_value)
