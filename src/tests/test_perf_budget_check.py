@@ -18,6 +18,7 @@ ROOT = Path(__file__).resolve().parents[2]
         ("Name,95%\n/events/,499\n", 0, "All endpoints within budget."),
         ("Name,95%\n/events/,501\n", 1, "Performance-Budget Overrun"),
         ("Name,wrong-column\n/events/,501\n", 2, "95%"),
+        ("Name,95%\n/unknown/,111\n", 2, "No Locust measurements"),
     ],
 )
 def test_perf_budget_check(tmp_path, from_repo, stats, exit_code, message):
@@ -50,4 +51,4 @@ def test_perf_budget_check(tmp_path, from_repo, stats, exit_code, message):
         check=False,
     )
     assert result.returncode == exit_code, result.stdout + result.stderr
-    assert message in result.stdout + result.stderr
+    assert message in (tmp_path / "budget-report.md").read_text()
