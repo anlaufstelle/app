@@ -20,6 +20,7 @@ Drei Charakterisierungs-Cases plus Trigger-State-Snapshot:
 from __future__ import annotations
 
 from contextlib import contextmanager
+from datetime import timedelta
 from types import SimpleNamespace
 from unittest.mock import patch
 
@@ -765,6 +766,7 @@ class TestAnonymizeClientHelpers:
             target_id=event.pk,
             reason="Ermittlungsverfahren Klartext-Person",
             created_by=staff_user,
+            dismissed_at=timezone.now(),
         )
         client_hold = LegalHold.objects.create(
             facility=facility,
@@ -772,14 +774,24 @@ class TestAnonymizeClientHelpers:
             target_id=client_identified.pk,
             reason="Aufbewahrungspflicht Klartext-Person",
             created_by=staff_user,
+            expires_at=timezone.localdate() - timedelta(days=1),
+        )
+        active_hold = LegalHold.objects.create(
+            facility=facility,
+            target_type="Event",
+            target_id=event.pk,
+            reason="Laufende Aufbewahrungssperre",
+            created_by=staff_user,
         )
 
         _redact_legal_holds(client_identified, [event.pk])
 
         event_hold.refresh_from_db()
         client_hold.refresh_from_db()
+        active_hold.refresh_from_db()
         assert event_hold.reason == "[Anonymisiert]"
         assert client_hold.reason == "[Anonymisiert]"
+        assert active_hold.reason == "Laufende Aufbewahrungssperre"
         # Nachweis-Trail unangetastet: Ziel, Ersteller, Zeitstempel.
         assert event_hold.target_id == event.pk
         assert event_hold.created_by_id == staff_user.pk
@@ -797,6 +809,7 @@ class TestAnonymizeClientHelpers:
             target_id=other.pk,
             reason="Fremde Begruendung",
             created_by=staff_user,
+            dismissed_at=timezone.now(),
         )
 
         _redact_legal_holds(client_identified, [])
