@@ -128,14 +128,14 @@
                     // statt still nichts zu tun.
                     if (window.crypto_session && !window.crypto_session.isSupported()) {
                         this.showMessage(
-                            "Offline hier nicht verfügbar — keine sichere Verbindung. Offline-Daten benötigen HTTPS (oder localhost).",
+                            (document.body.dataset.i18nInsecureOffline || "Offline hier nicht verfügbar — keine sichere Verbindung. Offline-Daten benötigen HTTPS (oder localhost)."),
                             "error"
                         );
                         return;
                     }
                     if (!window.offlineClient) {
                         this.showMessage(
-                            "Offline-Funktion nicht aktiv — bitte neu anmelden, damit der Sitzungsschluessel erzeugt wird.",
+                            (document.body.dataset.i18nInactiveOffline || "Die Offline-Funktion ist nicht aktiv. Bitte melden Sie sich erneut an."),
                             "error"
                         );
                         return;
@@ -153,7 +153,7 @@
                             }
                         }
                         await window.offlineClient.removeClientFromOffline(this._pk);
-                        this.showMessage("Aus Offline-Cache entfernt.", "info");
+                        this.showMessage((document.body.dataset.i18nOfflineRemoved || "Aus Offline-Cache entfernt."), "info");
                     } else {
                         // Refs #2630: a failed registration is retried now, in parallel
                         // to the bundle request; its result decides the message.
@@ -182,7 +182,7 @@
                             // keinen dauerhaften Speicher gewaehrt hat (kein
                             // Blocker fuer die Mitnahme selbst).
                             msg +=
-                                " – Hinweis: Der Browser gewährt keinen dauerhaften Speicher; bei Speicherdruck können Offline-Daten verloren gehen.";
+                                " " + (document.body.dataset.i18nTakeDenied || "Der Browser gewährt keinen dauerhaften Speicher. Bei Speicherdruck können Offline-Daten verloren gehen.");
                         }
                         this.showMessage(msg, workerUnavailable ? "error" : "info");
                         this._claimsAvailable = !workerUnavailable;
@@ -190,7 +190,7 @@
                     await this.refresh();
                 } catch (e) {
                     if (e && e.name === "OfflineLimitError") {
-                        this.showMessage(e.message, "error");
+                        this.showMessage((document.body.dataset.i18nTakeLimit || "Offline-Limit von {limit} Personen erreicht.").replace("{limit}", window.offlineStore.MAX_OFFLINE_CLIENTS), "error");
                     } else if (e && e.name === "NoSessionKeyError") {
                         this.showMessage((document.body.dataset.i18nOfflineKeyInactive || gettext("Offline-Schlüssel nicht aktiv — bitte neu anmelden.")), "error");
                     } else if (e && e.name === "QuotaExceededError") {
@@ -198,11 +198,11 @@
                         // still verschlucken. Der alte Bundle-Stand bleibt
                         // dank atomarem saveClientBundle-Write erhalten.
                         this.showMessage(
-                            "Speicher voll — Offline-Mitnahme nicht möglich. Bitte lokalen Speicher freigeben und erneut versuchen.",
+                            (document.body.dataset.i18nTakeQuota || "Speicher voll — Offline-Mitnahme nicht möglich. Bitte lokalen Speicher freigeben und erneut versuchen."),
                             "error"
                         );
                     } else {
-                        this.showMessage("Offline-Mitnahme fehlgeschlagen. Bitte erneut versuchen.", "error");
+                        this.showMessage((document.body.dataset.i18nTakeFailed || "Offline-Mitnahme fehlgeschlagen. Bitte erneut versuchen."), "error");
                     }
                 } finally {
                     this.busy = false;

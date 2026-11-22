@@ -114,6 +114,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **Offline-Status von Aufgaben** (#3056) — Eine neuere Statusänderung bleibt bis zur Übertragung oder Konfliktklärung erhalten, auch wenn eine vorige Änderung noch übertragen wird.
 - **Hinweise bei Wartung und Wiederverbindung** (#3079) — Die Wartungsseite erklärt, wie sich sichtbare Eingaben sichern lassen. Die Offline-Startseite beschreibt die Übertragung wartender Änderungen.
 - **Passwortwechsel mit wartenden Offline-Änderungen** (#3080) — Der Dialog erklärt die Reihenfolge zum Abbrechen und Synchronisieren und nennt den Datenverlust beim Fortfahren.
+- **Lokalisierte Offline-Rückmeldungen** (#3081) — Konflikte, Erfassung, Bearbeitung und Mitnahme von Personen zeigen Status und Fehler in der gewählten Sprache.
 
 ### Performance
 

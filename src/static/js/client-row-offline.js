@@ -123,14 +123,14 @@
                 // statt still nichts zu tun.
                 if (window.crypto_session && !window.crypto_session.isSupported()) {
                     notify(
-                        "Offline hier nicht verfügbar — keine sichere Verbindung. Offline-Daten benötigen HTTPS (oder localhost).",
+                        (document.body.dataset.i18nInsecureOffline || "Offline hier nicht verfügbar — keine sichere Verbindung. Offline-Daten benötigen HTTPS (oder localhost)."),
                         "error"
                     );
                     return;
                 }
                 if (!window.offlineClient) {
                     notify(
-                        "Offline-Funktion nicht aktiv — bitte neu anmelden, damit der Sitzungsschluessel erzeugt wird.",
+                        (document.body.dataset.i18nInactiveOffline || "Die Offline-Funktion ist nicht aktiv. Bitte melden Sie sich erneut an."),
                         "error"
                     );
                     return;
@@ -150,7 +150,7 @@
                             }
                         }
                         await window.offlineClient.removeClientFromOffline(this._pk);
-                        notify("Aus Offline-Cache entfernt.", "info");
+                        notify((document.body.dataset.i18nOfflineRemoved || "Aus Offline-Cache entfernt."), "info");
                     } else {
                         // Refs #2630: a failed registration is retried now, in parallel
                         // to the bundle request; its result decides the message.
@@ -179,7 +179,7 @@
                             // keinen dauerhaften Speicher gewaehrt hat (kein
                             // Blocker fuer die Mitnahme selbst).
                             msg +=
-                                " – Hinweis: Der Browser gewährt keinen dauerhaften Speicher; bei Speicherdruck können Offline-Daten verloren gehen.";
+                                " " + (document.body.dataset.i18nTakeDenied || "Der Browser gewährt keinen dauerhaften Speicher. Bei Speicherdruck können Offline-Daten verloren gehen.");
                         }
                         notify(msg, workerUnavailable ? "error" : "info");
                         // The claim is only watched for as long as the toast is shown.
@@ -195,17 +195,17 @@
                     if (e && e.name === "NoSessionKeyError") {
                         notify((document.body.dataset.i18nOfflineKeyInactive || gettext("Offline-Schlüssel nicht aktiv — bitte neu anmelden.")), "error");
                     } else if (e && e.name === "OfflineLimitError") {
-                        notify(e.message || "Offline-Limit erreicht.", "error");
+                        notify((document.body.dataset.i18nTakeLimit || "Offline-Limit von {limit} Personen erreicht.").replace("{limit}", window.offlineStore.MAX_OFFLINE_CLIENTS), "error");
                     } else if (e && e.name === "QuotaExceededError") {
                         // Refs #1414: Speicher voll — sichtbar melden statt
                         // still verschlucken. Der alte Bundle-Stand bleibt
                         // dank atomarem saveClientBundle-Write erhalten.
                         notify(
-                            "Speicher voll — Offline-Mitnahme nicht möglich. Bitte lokalen Speicher freigeben und erneut versuchen.",
+                            (document.body.dataset.i18nTakeQuota || "Speicher voll — Offline-Mitnahme nicht möglich. Bitte lokalen Speicher freigeben und erneut versuchen."),
                             "error"
                         );
                     } else {
-                        notify("Offline-Mitnahme fehlgeschlagen. Bitte erneut versuchen.", "error");
+                        notify((document.body.dataset.i18nTakeFailed || "Offline-Mitnahme fehlgeschlagen. Bitte erneut versuchen."), "error");
                     }
                     // eslint-disable-next-line no-console
                     console.error("[client-row-offline]", e);
@@ -231,13 +231,13 @@
                 if (this.busy) return;
                 if (window.crypto_session && !window.crypto_session.isSupported()) {
                     notify(
-                        "Offline hier nicht verfügbar — keine sichere Verbindung. Offline-Daten benötigen HTTPS (oder localhost).",
+                        (document.body.dataset.i18nInsecureOffline || "Offline hier nicht verfügbar — keine sichere Verbindung. Offline-Daten benötigen HTTPS (oder localhost)."),
                         "error"
                     );
                     return;
                 }
                 if (!window.offlineClient) {
-                    notify("Offline-Funktion nicht aktiv — bitte neu anmelden.", "error");
+                    notify(document.body.dataset.i18nInactiveOffline || "Die Offline-Funktion ist nicht aktiv. Bitte melden Sie sich erneut an.", "error");
                     return;
                 }
                 this.busy = true;
@@ -273,7 +273,7 @@
                                 break;
                             }
                             if (e && e.name === "NoSessionKeyError") {
-                                notify("Offline-Schlüssel nicht aktiv — bitte neu anmelden.", "error");
+                                notify(document.body.dataset.i18nOfflineKeyInactive || "Offline-Schlüssel nicht aktiv — bitte neu anmelden.", "error");
                                 return;
                             }
                             if (e && e.name === "QuotaExceededError") {
@@ -281,7 +281,7 @@
                                 // Mitnahme abbrechen und sichtbar melden;
                                 // weitere Takes wuerden ebenfalls scheitern.
                                 notify(
-                                    "Speicher voll — Offline-Mitnahme nicht möglich. Bitte lokalen Speicher freigeben und erneut versuchen.",
+                                    (document.body.dataset.i18nTakeQuota || "Speicher voll — Offline-Mitnahme nicht möglich. Bitte lokalen Speicher freigeben und erneut versuchen."),
                                     "error"
                                 );
                                 return;
@@ -296,20 +296,19 @@
                     if (window.offlineClient.refreshCountBadge) {
                         await window.offlineClient.refreshCountBadge();
                     }
-                    let msg = taken + (taken === 1 ? " Person mitgenommen" : " Personen mitgenommen");
-                    if (skipped) msg += ", " + skipped + " bereits offline";
+                    let msg = (document.body.dataset.i18nTakeCount || "Offline mitgenommen: {count}.").replace("{count}", taken);
+                    if (skipped) msg += " " + (document.body.dataset.i18nTakeSkipped || "Bereits offline: {count}.").replace("{count}", skipped);
                     if (limited) {
                         // Refs #1828: das Limit lebt nur noch in offline-store.js —
                         // kein hartes ``|| 20``-Fallback-Duplikat mehr.
-                        msg += " (Limit " + window.offlineStore.MAX_OFFLINE_CLIENTS + " erreicht)";
+                        msg += " " + (document.body.dataset.i18nTakeLimit || "Offline-Limit von {limit} Personen erreicht.").replace("{limit}", window.offlineStore.MAX_OFFLINE_CLIENTS);
                     }
-                    msg += ".";
                     if (ratelimited && this._labelRatelimited) {
                         msg += " " + this._labelRatelimited;
                     }
                     if (persistDenied) {
                         msg +=
-                            " – Hinweis: Der Browser gewährt keinen dauerhaften Speicher; bei Speicherdruck können Offline-Daten verloren gehen.";
+                            " " + (document.body.dataset.i18nTakeDenied || "Der Browser gewährt keinen dauerhaften Speicher. Bei Speicherdruck können Offline-Daten verloren gehen.");
                     }
                     notify(msg, limited || ratelimited ? "error" : "info");
                 } finally {

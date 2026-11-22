@@ -884,7 +884,7 @@ class TestPrecachedShellBumpGuard:
     # list; v74 is still unreleased and already refreshes that shell.
     # Refs #2783: the shared offline field loop marks number fields for the stopwatch,
     # offline_base.html loads stopwatch.js and APP_SHELL lists it.
-    _PINNED_SHELL_HASH = "c6bf85c8d15990a108c227705b131b42311f0da9cd5c2d1ec5d225ea5a172149"
+    _PINNED_SHELL_HASH = "9d371a32864b81b3301d1d2388803837c4553c5c66bf2dd959c3c62d1043602f"
     # Refs #1904: SHA-256 over the Content-Security-Policy headers the server
     # delivers with the precached offline home (see _policy_fingerprint). Every
     # precached shell and every runtime entry keeps the policy it was stored

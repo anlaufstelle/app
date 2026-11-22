@@ -9,5 +9,5 @@
     "use strict";
 
     window.offlineFormFields.dstAmbiguousMessage =
-        "Diese Uhrzeit gibt es am Tag der Zeitumstellung zweimal. Bitte online erfassen oder eine Uhrzeit außerhalb von 02:00–02:59 wählen.";
+        (document.body.dataset.i18nDstAmbiguous || "Diese Uhrzeit gibt es am Tag der Zeitumstellung zweimal. Bitte online erfassen oder eine Uhrzeit außerhalb von 02:00–02:59 wählen.");
 })();

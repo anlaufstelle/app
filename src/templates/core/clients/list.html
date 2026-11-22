@@ -1,6 +1,8 @@
 {% extends "base.html" %}
 {% load i18n static %}
 
+{% block offline_feedback_attrs %}{% include "core/clients/_offline_take_feedback_attrs.html" %}{% endblock %}
+
 {% block title %}{% trans "Personen" %} – Anlaufstelle{% endblock %}
 
 {% block content %}

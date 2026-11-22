@@ -1,6 +1,8 @@
 {% extends "offline_base.html" %}
 {% load date_input i18n static tz %}
 
+{% block offline_feedback_attrs %}{% include "core/events/_offline_entry_feedback_attrs.html" %}{% endblock %}
+
 {% block title %}{% trans "Offline-Ansicht" %} – Anlaufstelle{% endblock %}
 
 {% block content %}

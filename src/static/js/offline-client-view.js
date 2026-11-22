@@ -594,7 +594,7 @@
                     parts.push(field + " (" + codes.join(", ") + ")");
                 }
                 if (!parts.length) return "";
-                return "Vom Server abgelehnt: " + parts.join("; ");
+                return (document.body.dataset.i18nServerRejected || "Vom Server abgelehnt: {fields}").replace("{fields}", parts.join("; "));
             },
             cancelEdit() {
                 this._setEditing(null);
@@ -699,11 +699,11 @@
                         return;
                     }
                     if (!window.offlineEdit || !window.offlineEdit.markEventNew) {
-                        this.editError = "Offline-Erfassung nicht verfügbar.";
+                        this.editError = (document.body.dataset.i18nCreateUnavailable || "Offline-Erfassung nicht verfügbar.");
                         return;
                     }
                     if (!this.createDocTypePk) {
-                        this.editError = "Bitte einen Dokumentationstyp wählen.";
+                        this.editError = (document.body.dataset.i18nSelectType || "Bitte einen Dokumentationstyp wählen.");
                         return;
                     }
                     // FILE-Felder sind offline nicht erfassbar (kein Blob im
@@ -735,7 +735,7 @@
                 } catch (e) {
                     // eslint-disable-next-line no-console
                     console.error("[offline-viewer] saveCreate", e);
-                    this.editError = "Erfassen fehlgeschlagen: " + (e.message || e);
+                    this.editError = (document.body.dataset.i18nEntryFailed || "Der Eintrag konnte nicht erfasst werden. Bitte versuchen Sie es erneut.");
                 } finally {
                     this.saving = false;
                 }
@@ -747,7 +747,7 @@
                 this.editError = "";
                 try {
                     if (!window.offlineEdit || !window.offlineEdit.markEventModified) {
-                        this.editError = "Offline-Editor nicht verfügbar.";
+                        this.editError = (document.body.dataset.i18nEditorUnavailable || "Offline-Editor nicht verfügbar.");
                         return;
                     }
                     const formData = Object.create(null);
@@ -792,7 +792,7 @@
                 } catch (e) {
                     // eslint-disable-next-line no-console
                     console.error("[offline-viewer] saveEdit", e);
-                    this.editError = "Speichern fehlgeschlagen: " + (e.message || e);
+                    this.editError = (document.body.dataset.i18nSaveFailed || "Die Änderung konnte nicht gespeichert werden. Bitte versuchen Sie es erneut.");
                 } finally {
                     this.saving = false;
                 }
@@ -864,7 +864,7 @@
                 this.wiError = "";
                 try {
                     if (!window.offlineEdit || !window.offlineEdit.markWorkItemNew) {
-                        this.wiError = "Offline-Erfassung nicht verfügbar.";
+                        this.wiError = (document.body.dataset.i18nCreateUnavailable || "Offline-Erfassung nicht verfügbar.");
                         return;
                     }
                     if (!this.validateWorkItem()) {
@@ -889,7 +889,7 @@
                 } catch (e) {
                     // eslint-disable-next-line no-console
                     console.error("[offline-viewer] saveCreateWorkItem", e);
-                    this.wiError = "Erfassen fehlgeschlagen: " + (e.message || e);
+                    this.wiError = (document.body.dataset.i18nEntryFailed || "Der Eintrag konnte nicht erfasst werden. Bitte versuchen Sie es erneut.");
                 } finally {
                     this.saving = false;
                 }
@@ -900,7 +900,7 @@
                 this.wiError = "";
                 try {
                     if (!window.offlineEdit || !window.offlineEdit.markWorkItemModified) {
-                        this.wiError = "Offline-Editor nicht verfügbar.";
+                        this.wiError = (document.body.dataset.i18nEditorUnavailable || "Offline-Editor nicht verfügbar.");
                         return;
                     }
                     if (!this.validateWorkItem()) {
@@ -931,7 +931,7 @@
                 } catch (e) {
                     // eslint-disable-next-line no-console
                     console.error("[offline-viewer] saveEditWorkItem", e);
-                    this.wiError = "Speichern fehlgeschlagen: " + (e.message || e);
+                    this.wiError = (document.body.dataset.i18nSaveFailed || "Die Änderung konnte nicht gespeichert werden. Bitte versuchen Sie es erneut.");
                 } finally {
                     this.saving = false;
                 }
@@ -980,7 +980,7 @@
                 }
             },
             _formatReplayErrors(errors) {
-                if (!errors || typeof errors !== "object") return "Eingabe ungültig.";
+                if (!errors || typeof errors !== "object") return (document.body.dataset.i18nInvalidInput || "Eingabe ungültig.");
                 const parts = [];
                 for (const key of Object.keys(errors)) {
                     const list = errors[key];
@@ -990,7 +990,7 @@
                         parts.push(String(list));
                     }
                 }
-                return parts.join(" ") || "Eingabe ungültig.";
+                return parts.join(" ") || (document.body.dataset.i18nInvalidInput || "Eingabe ungültig.");
             },
             // Refs #2528, #1351: check revocations inside the same origin-wide
             // lock as this direct replay; no earlier run can authorize it.

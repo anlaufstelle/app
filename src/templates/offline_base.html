@@ -72,6 +72,7 @@ WAS BEWUSST NICHT HIER STEHT — und warum es trotzdem funktioniert:
     {% block extra_head %}{% endblock %}
 </head>
 <body class="h-full overflow-x-hidden"
+      {% block offline_feedback_attrs %}{% endblock %}
       data-i18n-offline-client-available="{% trans 'Person ist jetzt offline verfügbar.' %}"
       data-i18n-offline-worker-unavailable="{% trans 'Person lokal gespeichert, aber Offline-Seiten sind auf diesem Gerät derzeit nicht verfügbar.' %}"
       data-i18n-offline-key-inactive="{% trans 'Offline-Schlüssel nicht aktiv — bitte neu anmelden.' %}"

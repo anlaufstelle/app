@@ -51,3 +51,24 @@ def test_password_change_warns_in_action_order():
         assert "{count}" in warning
         offsets = [warning.index(step) for step in steps]
         assert offsets == sorted(offsets)
+
+
+def test_offline_workflows_deliver_english_status_labels(client, staff_user, client_identified):
+    from django.urls import reverse
+
+    for route, label in (
+        ("offline_conflict_shell", 'data-i18n-revocation-pending="Synchronization waiting for revocation check"'),
+        (
+            "offline_conflict_shell",
+            'data-i18n-conflict-network="No network connection. The conflict was saved locally."',
+        ),
+        ("offline_conflict_shell", 'data-i18n-conflict-missing="The local record is no longer available.'),
+        ("offline_event_shell", 'data-i18n-create-unavailable="Offline entry is unavailable."'),
+        ("offline_workitem_shell", 'data-i18n-create-unavailable="Offline entry is unavailable."'),
+        ("offline_client_shell", 'data-i18n-editor-unavailable="Offline editing is unavailable."'),
+    ):
+        assert label in client.get(reverse("core:" + route), {"shell_language": "en"}).content.decode()
+
+    client.force_login(staff_user)
+    for url in (reverse("core:client_list"), reverse("core:client_detail", args=[client_identified.pk])):
+        assert 'data-i18n-take-quota="Storage is full.' in client.get(url, {"lang": "en"}).content.decode()

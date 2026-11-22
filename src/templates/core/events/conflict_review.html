@@ -3,6 +3,17 @@
 
 {% block title %}{% trans "Konflikt auflösen" %} – Anlaufstelle{% endblock %}
 
+{% block offline_feedback_attrs %}
+data-i18n-conflict-absent="{% trans 'Kein lokaler Konflikt-Datensatz gefunden.' %}"
+data-i18n-conflict-inactive="{% trans 'Dieses Ereignis ist nicht im Konfliktstatus.' %}"
+data-i18n-conflict-load="{% trans 'Der Konflikt konnte nicht geladen werden. Bitte versuchen Sie es erneut.' %}"
+data-i18n-conflict-unknown="{% trans 'Unbekannter Fehler beim Replay.' %}"
+data-i18n-revocation-pending="{% trans 'Synchronisation wartet auf Widerrufsprüfung' %}"
+data-i18n-conflict-missing="{% trans 'Der lokale Datensatz ist nicht mehr verfügbar. Bitte die Konfliktübersicht neu laden.' %}"
+data-i18n-conflict-network="{% trans 'Keine Netzwerkverbindung — der Konflikt wurde lokal gespeichert.' %}"
+data-i18n-conflict-replay="{% trans 'Synchronisation fehlgeschlagen ({status}).' %}"
+{% endblock %}
+
 {% block content %}
 <div x-data="conflictResolver" data-event-pk="{{ event_pk }}" x-init="load"
      data-testid="conflict-resolver-view" class="space-y-6">

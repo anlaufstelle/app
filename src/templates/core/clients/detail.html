@@ -1,6 +1,8 @@
 {% extends "base.html" %}
 {% load i18n core_tags static nav_tags %}
 
+{% block offline_feedback_attrs %}{% include "core/clients/_offline_take_feedback_attrs.html" %}{% endblock %}
+
 {% block title %}{{ client.pseudonym }} – Anlaufstelle{% endblock %}
 
 {% block content %}

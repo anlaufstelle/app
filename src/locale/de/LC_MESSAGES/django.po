@@ -17618,6 +17618,7 @@ msgstr ""
 "überträgt die App wartende Änderungen."
 
 #: src/templates/auth/password_change.html:50
+#, python-brace-format
 msgid ""
 "{count} Offline-Einträge warten auf die Übertragung. Wählen Sie Abbrechen. "
 "Melden Sie sich bei Bedarf online an, synchronisieren Sie die Einträge und "
@@ -17667,3 +17668,128 @@ msgstr "Alle Ereignisse"
 #: src/templates/core/events/list.html:21
 msgid "Ereignisse durchsuchen"
 msgstr "Ereignisse durchsuchen"
+
+#: src/templates/core/events/conflict_review.html
+msgid "Kein lokaler Konflikt-Datensatz gefunden."
+msgstr "Kein lokaler Konflikt-Datensatz gefunden."
+
+#: src/templates/core/events/conflict_review.html
+msgid "Dieses Ereignis ist nicht im Konfliktstatus."
+msgstr "Dieses Ereignis ist nicht im Konfliktstatus."
+
+#: src/templates/core/events/conflict_review.html
+msgid "Der Konflikt konnte nicht geladen werden. Bitte versuchen Sie es erneut."
+msgstr "Der Konflikt konnte nicht geladen werden. Bitte versuchen Sie es erneut."
+
+#: src/templates/core/events/conflict_review.html
+msgid "Unbekannter Fehler beim Replay."
+msgstr "Unbekannter Fehler beim Replay."
+
+#: src/templates/core/events/conflict_review.html
+msgid ""
+"Der lokale Datensatz ist nicht mehr verfügbar. Bitte die Konfliktübersicht "
+"neu laden."
+msgstr ""
+"Der lokale Datensatz ist nicht mehr verfügbar. Bitte die Konfliktübersicht "
+"neu laden."
+
+#: src/templates/core/events/conflict_review.html
+msgid "Keine Netzwerkverbindung — der Konflikt wurde lokal gespeichert."
+msgstr "Keine Netzwerkverbindung — der Konflikt wurde lokal gespeichert."
+
+#: src/templates/core/events/conflict_review.html
+#, python-brace-format
+msgid "Synchronisation fehlgeschlagen ({status})."
+msgstr "Synchronisation fehlgeschlagen ({status})."
+
+#: src/templates/core/events/_offline_entry_feedback_attrs.html
+msgid "Offline-Erfassung nicht verfügbar."
+msgstr "Offline-Erfassung nicht verfügbar."
+
+#: src/templates/core/events/_offline_entry_feedback_attrs.html
+msgid "Bitte einen Dokumentationstyp wählen."
+msgstr "Bitte einen Dokumentationstyp wählen."
+
+#: src/templates/core/events/_offline_entry_feedback_attrs.html
+msgid "Offline-Editor nicht verfügbar."
+msgstr "Offline-Editor nicht verfügbar."
+
+#: src/templates/core/events/_offline_entry_feedback_attrs.html
+msgid "Der Eintrag konnte nicht erfasst werden. Bitte versuchen Sie es erneut."
+msgstr "Der Eintrag konnte nicht erfasst werden. Bitte versuchen Sie es erneut."
+
+#: src/templates/core/events/_offline_entry_feedback_attrs.html
+msgid ""
+"Die Änderung konnte nicht gespeichert werden. Bitte versuchen Sie es "
+"erneut."
+msgstr ""
+"Die Änderung konnte nicht gespeichert werden. Bitte versuchen Sie es "
+"erneut."
+
+#: src/templates/core/events/_offline_entry_feedback_attrs.html
+msgid "Eingabe ungültig."
+msgstr "Eingabe ungültig."
+
+#: src/templates/core/events/_offline_entry_feedback_attrs.html
+#, python-brace-format
+msgid "Vom Server abgelehnt: {fields}"
+msgstr "Vom Server abgelehnt: {fields}"
+
+#: src/templates/core/events/_offline_entry_feedback_attrs.html
+msgid ""
+"Diese Uhrzeit gibt es am Tag der Zeitumstellung zweimal. Bitte online "
+"erfassen oder eine Uhrzeit außerhalb von 02:00–02:59 wählen."
+msgstr ""
+"Diese Uhrzeit gibt es am Tag der Zeitumstellung zweimal. Bitte online "
+"erfassen oder eine Uhrzeit außerhalb von 02:00–02:59 wählen."
+
+#: src/templates/core/clients/_offline_take_feedback_attrs.html
+msgid ""
+"Offline hier nicht verfügbar — keine sichere Verbindung. Offline-Daten "
+"benötigen HTTPS (oder localhost)."
+msgstr ""
+"Offline hier nicht verfügbar — keine sichere Verbindung. Offline-Daten "
+"benötigen HTTPS (oder localhost)."
+
+#: src/templates/core/clients/_offline_take_feedback_attrs.html
+msgid "Die Offline-Funktion ist nicht aktiv. Bitte melden Sie sich erneut an."
+msgstr "Die Offline-Funktion ist nicht aktiv. Bitte melden Sie sich erneut an."
+
+#: src/templates/core/clients/_offline_take_feedback_attrs.html
+msgid "Aus Offline-Cache entfernt."
+msgstr "Aus Offline-Cache entfernt."
+
+#: src/templates/core/clients/_offline_take_feedback_attrs.html
+msgid ""
+"Speicher voll — Offline-Mitnahme nicht möglich. Bitte lokalen Speicher "
+"freigeben und erneut versuchen."
+msgstr ""
+"Speicher voll — Offline-Mitnahme nicht möglich. Bitte lokalen Speicher "
+"freigeben und erneut versuchen."
+
+#: src/templates/core/clients/_offline_take_feedback_attrs.html
+msgid "Offline-Mitnahme fehlgeschlagen. Bitte erneut versuchen."
+msgstr "Offline-Mitnahme fehlgeschlagen. Bitte erneut versuchen."
+
+#: src/templates/core/clients/_offline_take_feedback_attrs.html
+#, python-brace-format
+msgid "Offline-Limit von {limit} Personen erreicht."
+msgstr "Offline-Limit von {limit} Personen erreicht."
+
+#: src/templates/core/clients/_offline_take_feedback_attrs.html
+msgid ""
+"Der Browser gewährt keinen dauerhaften Speicher. Bei Speicherdruck können "
+"Offline-Daten verloren gehen."
+msgstr ""
+"Der Browser gewährt keinen dauerhaften Speicher. Bei Speicherdruck können "
+"Offline-Daten verloren gehen."
+
+#: src/templates/core/clients/_offline_take_feedback_attrs.html
+#, python-brace-format
+msgid "Offline mitgenommen: {count}."
+msgstr "Offline mitgenommen: {count}."
+
+#: src/templates/core/clients/_offline_take_feedback_attrs.html
+#, python-brace-format
+msgid "Bereits offline: {count}."
+msgstr "Bereits offline: {count}."

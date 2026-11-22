@@ -130,11 +130,11 @@
                     }
                     const record = await window.offlineStore.getOfflineEvent(this.eventPk);
                     if (!record) {
-                        this.error = "Kein lokaler Konflikt-Datensatz gefunden.";
+                        this.error = (document.body.dataset.i18nConflictAbsent || "Kein lokaler Konflikt-Datensatz gefunden.");
                         return;
                     }
                     if (record.localStatus !== "conflict") {
-                        this.error = "Dieses Ereignis ist nicht im Konfliktstatus.";
+                        this.error = (document.body.dataset.i18nConflictInactive || "Dieses Ereignis ist nicht im Konfliktstatus.");
                         return;
                     }
                     const envelope = record.data || {};
@@ -169,7 +169,7 @@
                 } catch (e) {
                     // eslint-disable-next-line no-console
                     console.error("[conflict-resolver] load failed", e);
-                    this.error = "Fehler beim Laden des Konfliktes: " + (e.message || e);
+                    this.error = (document.body.dataset.i18nConflictLoad || "Der Konflikt konnte nicht geladen werden. Bitte versuchen Sie es erneut.");
                 } finally {
                     this.loading = false;
                 }
@@ -253,9 +253,8 @@
             },
 
             _markResult(result) {
-                const gettext = window.gettext || ((message) => message);
                 if (!result) {
-                    this.error = "Unbekannter Fehler beim Replay.";
+                    this.error = (document.body.dataset.i18nConflictUnknown || "Unbekannter Fehler beim Replay.");
                     return;
                 }
                 if (result.status === "synced") {
@@ -268,11 +267,11 @@
                     return;
                 }
                 if (result.status === "revocation-pending") {
-                    this.statusMessage = gettext("Synchronisation wartet auf Widerrufsprüfung");
+                    this.statusMessage = (document.body.dataset.i18nRevocationPending || "Synchronisation wartet auf Widerrufsprüfung");
                     return;
                 }
                 if (result.status === "missing") {
-                    this.statusMessage = gettext("Der lokale Datensatz ist nicht mehr verfügbar. Bitte die Konfliktübersicht neu laden.");
+                    this.statusMessage = (document.body.dataset.i18nConflictMissing || "Der lokale Datensatz ist nicht mehr verfügbar. Bitte die Konfliktübersicht neu laden.");
                     return;
                 }
                 if (result.status === "conflict") {
@@ -283,10 +282,10 @@
                     return;
                 }
                 if (result.status === "offline" || result.status === "network-error") {
-                    this.error = "Keine Netzwerkverbindung — der Konflikt wurde lokal gespeichert.";
+                    this.error = (document.body.dataset.i18nConflictNetwork || "Keine Netzwerkverbindung — der Konflikt wurde lokal gespeichert.");
                     return;
                 }
-                this.error = "Replay fehlgeschlagen (" + (result.status || "?") + ").";
+                this.error = (document.body.dataset.i18nConflictReplay || "Synchronisation fehlgeschlagen ({status}).").replace("{status}", result.status || "?");
             },
         };
     }

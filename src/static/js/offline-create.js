@@ -187,17 +187,17 @@
                         return;
                     }
                     if (!window.offlineEdit || !window.offlineEdit.markEventNew) {
-                        this.editError = "Offline-Erfassung nicht verfügbar.";
+                        this.editError = (document.body.dataset.i18nCreateUnavailable || "Offline-Erfassung nicht verfügbar.");
                         return;
                     }
                     if (!this.createDocTypePk) {
-                        this.editError = "Bitte einen Dokumentationstyp wählen.";
+                        this.editError = (document.body.dataset.i18nSelectType || "Bitte einen Dokumentationstyp wählen.");
                         return;
                     }
                     // Weicher Vorfilter: Typ mit Mindeststufe braucht eine Person
                     // (Server lehnt anonym sonst mit 422 ab).
                     if (this.anonymousBlocked && !this.clientPk) {
-                        this.editError = "Dieser Dokumentationstyp erfordert eine zugeordnete Person.";
+                        this.editError = (document.body.dataset.i18nPersonRequired || "Dieser Dokumentationstyp erfordert eine zugeordnete Person.");
                         return;
                     }
                     // FILE-Felder sind offline nicht erfassbar (kein Blob im
@@ -218,7 +218,7 @@
                 } catch (e) {
                     // eslint-disable-next-line no-console
                     console.error("[offline-create] saveCreate", e);
-                    this.editError = "Erfassen fehlgeschlagen: " + (e.message || e);
+                    this.editError = (document.body.dataset.i18nEntryFailed || "Der Eintrag konnte nicht erfasst werden. Bitte versuchen Sie es erneut.");
                 } finally {
                     this.saving = false;
                 }
@@ -346,7 +346,7 @@
                 this.wiError = "";
                 try {
                     if (!window.offlineEdit || !window.offlineEdit.markWorkItemNew) {
-                        this.wiError = "Offline-Erfassung nicht verfügbar.";
+                        this.wiError = (document.body.dataset.i18nCreateUnavailable || "Offline-Erfassung nicht verfügbar.");
                         return;
                     }
                     if (!this.validateWorkItem()) {
@@ -365,7 +365,7 @@
                 } catch (e) {
                     // eslint-disable-next-line no-console
                     console.error("[offline-create] saveCreate workitem", e);
-                    this.wiError = "Erfassen fehlgeschlagen: " + (e.message || e);
+                    this.wiError = (document.body.dataset.i18nEntryFailed || "Der Eintrag konnte nicht erfasst werden. Bitte versuchen Sie es erneut.");
                 } finally {
                     this.saving = false;
                 }
