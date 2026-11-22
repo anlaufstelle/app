@@ -169,8 +169,8 @@ class TestGatherActivities:
 
         Drei Aktivitaeten mit **identischem** ``occurred_at``, eingefuegt in der
         Rotation ``B, A, C`` der PK-Reihenfolge. Original: PK-aufsteigend, also
-        ``["erstellt", "aktualisiert", "qualifiziert"]``. Mutant: physische
-        Reihenfolge (``["aktualisiert", "erstellt", "qualifiziert"]``) bzw.
+        ``["erstellt", "aktualisiert", "Zusatzangaben ergänzt"]``. Mutant: physische
+        Reihenfolge (``["aktualisiert", "erstellt", "Zusatzangaben ergänzt"]``) bzw.
         deren Umkehrung — beides ist von der gepinnten Folge verschieden.
         """
         occurred_at = timezone.now()
@@ -181,7 +181,7 @@ class TestGatherActivities:
         with translation.override("de"):
             rows = _gather_activities(facility, client_identified, [])
 
-        assert [row["verb"] for row in rows] == ["erstellt", "aktualisiert", "qualifiziert"]
+        assert [row["verb"] for row in rows] == ["erstellt", "aktualisiert", "Zusatzangaben ergänzt"]
 
     def test_activities_are_gathered_without_n_plus_one(self, facility, client_identified, staff_user):
         """Pin: ``x__gather_activities__mutmut_11`` (``prefetch_related(None)``),

@@ -164,12 +164,12 @@ class TestActivityCards:
         assert "erstellt" not in verbs, f"'erstellt' activity badge in mixed feed: {verbs}"
         # The mixed feed still shows the other activity of that day, so the
         # assertion above is not satisfied by an empty feed.
-        assert "qualifiziert" in verbs, verbs
+        assert "Zusatzangaben ergänzt" in verbs, verbs
 
     def test_activities_filter_shows_created(self, authenticated_page, base_url, feed_fixture):
         """When filtering by 'Aktivitäten', created activities should be visible."""
         verbs = _verbs(authenticated_page, base_url, type="activities")
-        assert sorted(verbs) == ["erstellt", "qualifiziert"], verbs
+        assert sorted(verbs) == sorted(["erstellt", "Zusatzangaben ergänzt"]), verbs
 
     def test_activity_card_has_badge(self, authenticated_page, base_url, feed_fixture):
         """Activity cards should display a colored verb badge."""
