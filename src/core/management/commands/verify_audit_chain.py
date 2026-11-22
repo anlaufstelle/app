@@ -40,6 +40,7 @@ import sys
 
 from django.conf import settings
 from django.core.management.base import BaseCommand, CommandError
+from django.db import connection
 from django.utils import timezone
 
 from core.models import AuditLog, Facility
@@ -337,6 +338,18 @@ class Command(BaseCommand):
         # ruckt den Anker NUR nach vollstaendig gruenem Lauf monoton vor. Eine
         # ungueltige HWM-Signatur ist selbst ein Tamper-Verdacht → fail-loud.
         hwm_path = getattr(settings, "AUDIT_HWM_PATH", "") or ""
+        if not hwm_path:
+            return self._verify(hwm_path, options)
+        # One session lock covers reading, retirement/reactivation and persistence.
+        # A transaction lock would keep a transaction open for the entire scan.
+        with connection.cursor() as cursor:
+            cursor.execute("SELECT pg_advisory_lock(3060, 0)")
+            try:
+                return self._verify(hwm_path, options)
+            finally:
+                cursor.execute("SELECT pg_advisory_unlock(3060, 0)")
+
+    def _verify(self, hwm_path, options):
         hwm = None
         if hwm_path:
             try:

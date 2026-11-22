@@ -444,3 +444,51 @@ class TestAnchoredChainKeys:
         )
 
         assert store.anchored_chain_keys() == ["system", "a"]
+
+
+@pytest.mark.django_db(transaction=True)
+def test_overlapping_verifications_keep_the_newer_system_anchor(settings, tmp_path, monkeypatch):
+    from concurrent.futures import ThreadPoolExecutor, wait
+    from threading import Event
+
+    from django.db import connections
+
+    from core.management.commands import verify_audit_chain as verify
+
+    settings.AUDIT_HWM_PATH = str(tmp_path / "anchor.json")
+    audit_event(AuditLog.Action.LOGIN, user=None, facility=None)
+    older_ready, finish_old, second_started = Event(), Event(), Event()
+    original = verify.verify_chain
+
+    def verified(facility, **kwargs):
+        result = original(facility, **kwargs)
+        if facility is None and not older_ready.is_set():
+            older_ready.set()
+            assert finish_old.wait(10)
+        return result
+
+    def run(started=None):
+        try:
+            if started:
+                started.set()
+            call_command("verify_audit_chain")
+        finally:
+            connections.close_all()
+
+    monkeypatch.setattr(verify, "verify_chain", verified)
+    with ThreadPoolExecutor(2) as pool:
+        old = pool.submit(run)
+        assert older_ready.wait(10)
+        audit_event(AuditLog.Action.LOGIN, user=None, facility=None)
+        new = pool.submit(run, second_started)
+        try:
+            assert second_started.wait(10)
+            # Without serialization the second command commits and the first one overwrites it.
+            wait([new], timeout=0.5)
+        finally:
+            finish_old.set()
+        old.result(timeout=10)
+        new.result(timeout=10)
+    entry = HighWaterMarkStore.load(settings.AUDIT_HWM_PATH).get(None)
+    assert entry["count"] >= 2
+    assert entry["last_entry_hash"] != AuditLog.objects.order_by("timestamp", "id").first().entry_hash
