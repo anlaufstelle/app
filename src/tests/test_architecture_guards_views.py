@@ -626,76 +626,12 @@ class TestDocumentedRoutesGuard:
 
 
 class TestClientCaseViewMirrorParity:
-    """Der 1:1-Spiegel zwischen ``views/clients.py`` und ``views/cases.py`` darf nicht still driften.
+    """Guard the remaining client/case view pairs and the shared edit workflow.
 
-    Refs #1830 (Maintainer-Entscheid Variante B): Die Personen- und die
-    Fall-View sind bewusst Kopien voneinander — eine gemeinsame Fabrik haette
-    die drei Sicherheitsgrenzen (Facility, ``entity_type``, Sensitivity) hinter
-    einer Indirektion versteckt (``views/cases.py``, Modulkommentar). Der Preis
-    dieser Entscheidung ist Doppelpflege: [b27be80b] musste denselben Fix
-    zweimal anwenden. Dieser Guard macht genau diese Drift zum Testfehler statt
-    zum stillen Doppel-Fix.
-
-    **Was der Guard leistet** (und nur das):
-
-    * Er **leitet** die zu vergleichenden Paare aus dem Code ab — es gibt keine
-      gepflegte Namensliste. Verglichen wird jede Top-Level-Funktion und jede
-      Methode beider Module; gepaart wird ueber den entity-normalisierten
-      Qualnamen (``_client_data_form``/``_case_data_form`` →
-      ``_entity_data_form``, ``ClientUpdateView.post``/``CaseUpdateView.post``
-      → ``EntityUpdateView.post``). Ein NEUER gespiegelter Helfer — etwa das
-      ``_render_context`` beider Update-Views — wird dadurch ohne jede
-      Testaenderung mitgeprueft.
-    * Verglichen wird der **normalisierte AST** (``ast.dump``), nicht der Text:
-      Kommentare, Docstrings, Zeilenumbrueche und Zeilennummern sind
-      irrelevant. Normalisiert werden Entity-Token in Bezeichnern, Attributen,
-      Argumentnamen und **String-Konstanten** (``Client``/``Case`` → ``Entity``,
-      ``client``/``case`` → ``entity``, ``CLIENT``/``CASE`` → ``ENTITY``,
-      ``Person``/``Fall`` → ``Entity``). Als Vergleichseinheiten dienen die
-      Signatur samt Dekoratoren plus die Anweisungen erster Ebene.
-    * Paare ohne Eintrag in :attr:`_EXPECTED_DIVERGENCES` muessen **strukturell
-      identisch** sein.
-    * Paare mit Eintrag duerfen abweichen, aber nur in der dort **gezaehlten**
-      Anzahl von Anweisungen und nur mit ausformulierter Begruendung. Eine
-      zusaetzliche abweichende Anweisung reisst den Guard; ein veralteter
-      Eintrag (Paar existiert nicht mehr oder ist inzwischen identisch)
-      ebenfalls.
-
-    **Was der Guard NICHT leistet:**
-
-    * (a) Er sieht nur Abweichungen auf der Ebene ganzer Anweisungen erster
-      Ebene. Aendert sich etwas **innerhalb** einer bereits als abweichend
-      gezaehlten Anweisung (z.B. im grossen ``try``-Block von
-      ``EntityUpdateView.post``), bleibt die Zahl gleich und der Guard still.
-      Deckt der Ausnahme-Eintrag **alle** Slots eines Paares ab — so bei
-      ``EntityUpdateView._render_context`` (Signatur plus die einzige
-      Top-Level-Anweisung ``return {...}``) —, dann vergleicht der Guard an
-      diesem Paar ueberhaupt nichts mehr. Fuer genau dieses Paar haengt die
-      Zusicherung deshalb an einem eigenen Test,
-      :meth:`test_render_context_key_sets_stay_congruent`.
-    * (b) Unpaarige Einheiten (``_get_case_event_context``,
-      ``ClientAutocompleteView``, ``CaseCloseView``, …) vergleicht er gar nicht
-      — sie haben kein Gegenstueck.
-    * (c) Die Entity-Normalisierung macht **vertauschte** Bezeichner
-      unsichtbar, und das reicht weit ueber Meldungstexte hinaus: Routen
-      (``core:client_detail`` und ``core:case_detail`` → beide
-      ``core:entity_detail``), Templates (``core/clients/form.html`` und
-      ``core/cases/form.html`` → beide ``core/entitys/form.html``) und Modelle
-      (``get_scoped_object(Client, …)`` und ``get_scoped_object(Case, …)`` →
-      beide ``get_scoped_object(Entity, …)``) fallen alle zusammen. Wuerde die
-      Personen-View auf die Fall-Route umleiten, das Fall-Template rendern
-      oder das Fall-Model laden, bliebe dieser Guard still — dagegen helfen
-      nur die Verhaltens-Tests aus (d).
-    * (d) Er prueft Struktur, nicht Verhalten: dass die Kopien dasselbe TUN,
-      beweist die Zwillings-Suite ``test_entity_dynamic_ui.py``, nicht dieser
-      Guard.
-
-    **Selbstsicherung gegen Uebernormalisierung:** Wuerde die Normalisierung
-    kaputt zu breit (ein Token-Paar, das echte Unterschiede wegbuegelt), dann
-    wuerden die ausgenommenen Paare identisch — ihre Divergenz-Zahl faellt auf
-    0, und :meth:`test_no_stale_expected_divergences` reisst mit „Paar ist
-    inzwischen identisch". Der Guard kann sich also nicht unbemerkt ins Leere
-    normalisieren, solange ueberhaupt Ausnahmen eingetragen sind.
+    Normalize entity names before comparing signatures and top-level statements.
+    The allowlist records intentional differences by their number of statements.
+    Updates share OwnerUpdateView, while the concrete views supply entity-specific
+    adapters and context fields.
     """
 
     _CLIENT_MODULE = Path("src/core/views/clients.py")
@@ -764,33 +700,6 @@ class TestClientCaseViewMirrorParity:
             "``create_case`` haben verschiedene Pflichtfelder, und die Erfolgsmeldung lautet "
             "``angelegt`` vs. ``erstellt``.",
         ),
-        "EntityUpdateView.get": (
-            5,
-            "Fall-spezifisch: lokale ``facility``-Variable, Queryset ``cases_with_live_client()`` "
-            "(Refs #1777) statt der beiden Personen-Widerrufs-Filter, ``CaseForm(pinned_client=…)`` "
-            "plus ``client``-Initial und die Personen-Pinning-Schluessel im Kontext (Refs #1786). "
-            "Die Personen-View hat zu keinem davon ein Gegenstueck.",
-        ),
-        "EntityUpdateView.post": (
-            7,
-            "Dieselben vier Fall-Eigenheiten wie im GET, dazu drei echte Verhaltensunterschiede: "
-            "die Person fuehrt einen ``old_stage``-Diff fuer den Audit (Kontaktstufen-Wechsel), der "
-            'Fall verwirft ``fields.pop("client")``, weil ``update_case`` die Person nicht mehr '
-            "umhaengt (Refs #1786), und nur ``update_client`` bekommt ``old_stage`` durchgereicht.",
-        ),
-        "EntityUpdateView._render_context": (
-            2,
-            "VOLLSTAENDIG ausgenommen — ehrlich gesagt: das Paar hat nur zwei Slots (Signatur "
-            "und die einzige Top-Level-Anweisung ``return {...}``), und beide weichen ab. Der "
-            "Struktur-Vergleich prueft an diesem Paar also nichts; die gezaehlte 2 ist eine "
-            "Bestandsangabe, keine Zusicherung ueber den Kontext-Inhalt. Sachgrund ist das "
-            "Personen-Pinning des Fall-Formulars: die drei Schluessel "
-            "``client_locked``/``client_id``/``client_pseudonym`` (Refs #1786), deren Quelle "
-            "sich zwischen GET (``case.client``) und POST-Re-Render (``request.POST``) "
-            "unterscheidet — daher zwei zusaetzliche Parameter in der Signatur. Die "
-            "Schluessel-Kongruenz des uebrigen Kontexts pinnt separat "
-            "``test_render_context_key_sets_stay_congruent``.",
-        ),
         "EntityFieldsPartialView._assigned_entity": (
             1,
             "Der Personen-Lookup filtert die beiden Widerrufs-Zustaende explizit "
@@ -800,16 +709,8 @@ class TestClientCaseViewMirrorParity:
         ),
     }
 
-    # Die einzigen Kontext-Schluessel, die ``CaseUpdateView._render_context``
-    # mehr fuehren darf als das Personen-Gegenstueck: das Personen-Pinning des
-    # Fall-Formulars (Refs #1786). Jeder weitere Schluessel auf nur einer Seite
-    # ist Drift — vgl. :meth:`test_render_context_key_sets_stay_congruent`.
-    _RENDER_CONTEXT_CASE_ONLY_KEYS = ("client_locked", "client_id", "client_pseudonym")
-
-    # Bewusste Ausnahme (Refs #2044): Nur Personen besitzen
-    # ein Pseudonym und damit einen Rename-Warnzustand. Der Fall-Zwilling hat
-    # fachlich keinen entsprechenden Kontext-Schluessel.
-    _RENDER_CONTEXT_CLIENT_ONLY_KEYS = ("pseudonym_changed",)
+    _CASE_CONTEXT_KEYS = ("client_locked", "client_id", "client_pseudonym")
+    _CLIENT_CONTEXT_KEYS = ("pseudonym_changed",)
 
     # ------------------------------------------------------------------ Ableitung
 
@@ -910,7 +811,12 @@ class TestClientCaseViewMirrorParity:
     def _pairs(cls) -> dict[str, tuple[list[str], list[str]]]:
         client_units = cls._units(cls._CLIENT_MODULE)
         case_units = cls._units(cls._CASE_MODULE)
-        return {key: (client_units[key], case_units[key]) for key in sorted(client_units.keys() & case_units.keys())}
+        common = client_units.keys() & case_units.keys()
+        return {
+            key: (client_units[key], case_units[key])
+            for key in sorted(common)
+            if not key.startswith("EntityUpdateView.")
+        }
 
     @staticmethod
     def _divergence_count(left: list[str], right: list[str]) -> int:
@@ -925,30 +831,25 @@ class TestClientCaseViewMirrorParity:
         }
 
     @classmethod
-    def _render_context_keys(cls, module: Path) -> set[str]:
-        """Entity-normalisierte Schluessel des Dicts, das ``_render_context`` zurueckgibt.
-
-        Bewusst auf dem NORMALISIERTEN Baum: nur so faellt der Entity-Schluessel
-        selbst (``"client"`` vs. ``"case"``) als ``"entity"`` zusammen, statt als
-        Unterschied durchzuschlagen und die Aussage zu verwaessern.
-        """
+    def _owner_context_keys(cls, module: Path) -> set[str]:
+        """Derive the keys contributed by a concrete update view."""
         tree = cls._normalizer().visit(ast.parse(module.read_text(encoding="utf-8")))
         helpers = [
             child
             for node in tree.body
             if isinstance(node, ast.ClassDef)
             for child in node.body
-            if isinstance(child, ast.FunctionDef) and child.name == "_render_context"
+            if isinstance(child, ast.FunctionDef) and child.name == "owner_context"
         ]
-        assert len(helpers) == 1, f"{module}: genau ein ``_render_context`` erwartet, gefunden {len(helpers)}"
+        assert len(helpers) == 1, f"{module}: genau ein ``owner_context`` erwartet, gefunden {len(helpers)}"
         returns = [
             stmt for stmt in helpers[0].body if isinstance(stmt, ast.Return) and isinstance(stmt.value, ast.Dict)
         ]
-        assert len(returns) == 1, f"{module}: ``_render_context`` gibt kein einzelnes Dict-Literal zurueck"
+        assert len(returns) == 1, f"{module}: ``owner_context`` gibt kein einzelnes Dict-Literal zurueck"
         keys = returns[0].value.keys
         dynamic = [key for key in keys if not (isinstance(key, ast.Constant) and isinstance(key.value, str))]
         assert not dynamic, (
-            f"{module}: ``_render_context`` baut Schluessel dynamisch (z.B. ``**extra``) — "
+            f"{module}: ``owner_context`` baut Schluessel dynamisch (z.B. ``**extra``) — "
             "der Kongruenz-Vergleich kann sie nicht mehr statisch lesen und wuerde still luecken."
         )
         return {key.value for key in keys}
@@ -975,8 +876,8 @@ class TestClientCaseViewMirrorParity:
         # gruen, obwohl er weniger prueft. Diese Zahl macht so einen Schwund zum
         # Testfehler. Beim bewussten Entfernen/Zusammenfuehren eines Paares hier
         # mit anpassen (und pruefen, ob der Zwilling wirklich mit weg soll).
-        assert len(pairs) == 11, (
-            f"Der abgeleitete Paar-Vorrat hat sich geaendert: {len(pairs)} statt 11 Paare "
+        assert len(pairs) == 8, (
+            f"Der abgeleitete Paar-Vorrat hat sich geaendert: {len(pairs)} statt 8 Paare "
             f"({sorted(pairs)}). Entweder ist ein Spiegel-Paar nur in einem der beiden "
             "Module verschwunden/umbenannt — dann im Zwilling nachziehen —, oder die "
             "Aenderung ist gewollt und die Zahl gehoert angepasst."
@@ -999,45 +900,22 @@ class TestClientCaseViewMirrorParity:
             "_EXPECTED_DIVERGENCES mit Anzahl und Begruendung eintragen."
         )
 
-    def test_render_context_key_sets_stay_congruent(self):
-        """Beide ``_render_context``-Zwillinge liefern denselben Schluesselsatz (Refs #1830).
+    def test_update_views_use_the_same_get_and_post(self):
+        from core.views._owner_update import OwnerUpdateView
+        from core.views.cases import CaseUpdateView
+        from core.views.clients import ClientUpdateView
 
-        Warum als EIGENER Test: Der Ausnahme-Eintrag
-        ``EntityUpdateView._render_context`` deckt beide Slots des Paares ab
-        (Signatur + die einzige Anweisung ``return {...}``) — der
-        Struktur-Vergleich prueft an diesem Paar also nichts mehr (Grenze (a)
-        im Klassen-Docstring). Empirisch blieb er gruen, als testweise der
-        Schluessel ``original_document_type_id`` fehlte, ``existing_attachments``
-        fehlte und ``dynamic_values_at_risk`` auf ``None`` stand.
+        for view in (CaseUpdateView, ClientUpdateView):
+            assert view.get is OwnerUpdateView.get
+            assert inspect.unwrap(view.post) is OwnerUpdateView.post
 
-        Dieser Test pinnt genau die motivierende Drift-Klasse aus [b27be80b]:
-        ein Kontext-Schluessel, der nur in EINEM der beiden Zwillinge steht — der
-        Fix wurde in der einen View gemacht und in der anderen vergessen. Werte
-        prueft er bewusst nicht (das tut ``test_entity_dynamic_ui.py``), nur
-        den Bestand der Schluessel.
-        """
-        client_keys = self._render_context_keys(self._CLIENT_MODULE)
-        case_keys = self._render_context_keys(self._CASE_MODULE)
-        allowed_case_extras = {self._normalize_token(key) for key in self._RENDER_CONTEXT_CASE_ONLY_KEYS}
-        allowed_client_extras = {self._normalize_token(key) for key in self._RENDER_CONTEXT_CLIENT_ONLY_KEYS}
-
-        case_only = case_keys - client_keys
-        assert case_only == allowed_case_extras, (
-            "Der Fall-Kontext fuehrt andere Zusatz-Schluessel als zugesichert (Refs #1830):\n"
-            f"  nur im Fall: {sorted(case_only)}\n"
-            f"  zugesichert: {sorted(allowed_case_extras)}\n"
-            "Entweder den Schluessel im Personen-Zwilling nachziehen oder ihn in "
-            "_RENDER_CONTEXT_CASE_ONLY_KEYS mit Begruendung aufnehmen."
-        )
-
-        client_only = client_keys - case_keys
-        assert client_only == allowed_client_extras, (
-            "Der Personen-Kontext fuehrt andere Zusatz-Schluessel als zugesichert (Refs #1830):\n"
-            f"  nur in der Person: {sorted(client_only)}\n"
-            f"  zugesichert: {sorted(allowed_client_extras)}\n"
-            "Entweder den Schluessel im Fall-Zwilling nachziehen oder ihn in "
-            "_RENDER_CONTEXT_CLIENT_ONLY_KEYS mit Begruendung aufnehmen."
-        )
+    def test_update_context_adapters_add_only_their_own_fields(self):
+        assert self._owner_context_keys(self._CASE_MODULE) == {
+            self._normalize_token(key) for key in self._CASE_CONTEXT_KEYS
+        }
+        assert self._owner_context_keys(self._CLIENT_MODULE) == {
+            self._normalize_token(key) for key in self._CLIENT_CONTEXT_KEYS
+        }
 
     def test_no_stale_expected_divergences(self):
         pairs = set(self._pairs())
@@ -1055,22 +933,17 @@ class TestClientCaseViewMirrorParity:
         thin = [key for key, (_count, reason) in self._EXPECTED_DIVERGENCES.items() if len(reason.strip()) < 40]
         assert not thin, f"Diese Ausnahmen tragen keine belastbare Begruendung: {sorted(thin)}"
 
-    @pytest.mark.architecture
     def test_shared_owner_helpers_have_one_implementation(self):
         """Both edit paths must use one implementation of their common helpers."""
-        from pathlib import Path
+        from core.views import _owner_dynamic_fields, _owner_update, cases, clients
 
-        from core.views import _owner_dynamic_fields, cases, clients
-
-        for name in ("_file_field_slugs", "_lock_invisible_document_type", "_values_at_risk"):
-            shared = getattr(_owner_dynamic_fields, name)
-            assert getattr(cases, name) is shared
-            assert getattr(clients, name) is shared
+        helpers = ("_file_field_slugs", "_lock_invisible_document_type", "_values_at_risk")
+        for name in helpers:
+            assert getattr(_owner_update, name) is getattr(_owner_dynamic_fields, name)
+        helpers = (*helpers, "_active_attachment_chains")
         for module in (cases, clients):
             tree = ast.parse(Path(module.__file__).read_text())
-            assert not any(
-                isinstance(node, ast.FunctionDef) and node.name == "_active_attachment_chains" for node in tree.body
-            )
+            assert not any(isinstance(node, ast.FunctionDef) and node.name in helpers for node in tree.body)
 
 
 class TestSystemMutationsRequireSudo:
