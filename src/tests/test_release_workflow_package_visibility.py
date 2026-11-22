@@ -139,3 +139,19 @@ def test_network_error_on_manifest_probe_fails_with_message(tmp_path: Path) -> N
     assert "::error::" in result.stdout
     assert "HTTP 000" in result.stdout
     assert calls.count("/manifests/") == 3
+
+
+def test_only_successful_scan_and_signature_promote_the_index():
+    steps = _build_job()["steps"]
+    build = next(step for step in steps if step.get("id") == "build")
+    assert "tags" not in build["with"]
+    assert "push-by-digest=true" in build["with"]["outputs"]
+    scan = next(i for i, step in enumerate(steps) if "scan_images.py" in step.get("run", ""))
+    sign = next(i for i, step in enumerate(steps) if "cosign sign" in step.get("run", ""))
+    promote = next(i for i, step in enumerate(steps) if "imagetools create" in step.get("run", ""))
+    assert steps.index(build) < scan < sign < promote
+    for i in (scan, sign, promote):
+        assert steps[i].get("if", "success()") == "success()"
+        assert not steps[i].get("continue-on-error")
+        assert steps[i]["env"]["DIGEST"] == "${{ steps.build.outputs.digest }}"
+    assert '--tag "${IMAGE}:${REF_NAME}" --tag "${IMAGE}:latest" "${IMAGE}@${DIGEST}"' in steps[promote]["run"]

@@ -39,7 +39,7 @@ jobs:
         id: build
         with:
           context: .
-          push: true
+          outputs: type=image,name=ghcr.io/${{ github.repository }},push-by-digest=true,name-canonical=true,push=true
           provenance: mode=max
           sbom: true
           # Multi-Arch: amd64 (Server) + arm64 (Raspberry, Apple Silicon)
@@ -50,9 +50,6 @@ jobs:
           # The final stage runs apt-get upgrade; a cached layer would freeze the
           # Debian package state of an earlier build, so it is always rebuilt.
           no-cache-filters: final
-          tags: |
-            ghcr.io/${{ github.repository }}:${{ github.ref_name }}
-            ghcr.io/${{ github.repository }}:latest
           build-args: |
             DJANGO_SECRET_KEY=build-only-collectstatic
             APP_VERSION=${{ github.ref_name }}
@@ -85,6 +82,12 @@ jobs:
           DIGEST: ${{ steps.build.outputs.digest }}
           IMAGE: ghcr.io/${{ github.repository }}
         run: cosign sign --yes "${IMAGE}@${DIGEST}"
+      - name: Promote the signed index to the release tags
+        env:
+          DIGEST: ${{ steps.build.outputs.digest }}
+          IMAGE: ghcr.io/${{ github.repository }}
+          REF_NAME: ${{ github.ref_name }}
+        run: docker buildx imagetools create --tag "${IMAGE}:${REF_NAME}" --tag "${IMAGE}:latest" "${IMAGE}@${DIGEST}"
       # Refs #886: a GHCR package is private when it is first created, even if the
       # source repository is public. GitHub's REST API cannot change package
       # visibility, so this step does not try to; it verifies the result instead:
