@@ -101,6 +101,22 @@ it("preserves native fallback if Alpine never starts", () => {
     expect(new FormData(document.querySelector("form")).get("date_from")).toBe("2026-10-01");
 });
 
+it("accepts a stored late date while enforcing the current maximum for other dates", () => {
+    document.body.innerHTML = `<form><input type="date" name="due_date" data-date-language="en"
+        value="2028-12-31" max="2028-12-31" data-date-max-when-changed="2027-12-31" data-msg-too-late="Too late"></form>`;
+    const { visible } = window.appDateFields.enhance(document.querySelector("input"));
+
+    expect(visible.checkValidity()).toBe(true);
+    visible.value = "2028-01-01";
+    visible.dispatchEvent(new Event("input", { bubbles: true }));
+    expect(visible.validationMessage).toBe("Too late");
+    expect(document.querySelector("[data-app-date-picker-input]").max).toBe("2027-12-31");
+
+    visible.value = "2027-12-31";
+    visible.dispatchEvent(new Event("input", { bubbles: true }));
+    expect(visible.checkValidity()).toBe(true);
+});
+
 it("moves autofocus to the visible date field after enhancement", () => {
     document.body.innerHTML = '<input type="date" autofocus aria-invalid="true" x-app-date>';
     const { visible } = window.appDateFields.enhance(document.querySelector("input"));

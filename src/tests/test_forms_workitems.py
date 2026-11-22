@@ -223,6 +223,31 @@ class TestWorkItemForm:
         form = WorkItemForm(data=data, facility=facility)
         assert_field_error(form, "remind_at", "Die Erinnerung darf höchstens am")
 
+    @pytest.mark.parametrize("field_name", ["due_date", "remind_at"])
+    def test_edit_preserves_only_the_existing_date_after_the_current_max(self, facility, staff_user, field_name):
+        item = WorkItem.objects.create(
+            facility=facility,
+            created_by=staff_user,
+            item_type=WorkItem.ItemType.TASK,
+            title="Jährliche Aufgabe",
+            **{field_name: FAR_FUTURE},
+        )
+        form = WorkItemForm(
+            data=_base_data(due_date=None, title="Neuer Titel") | {field_name: FAR_FUTURE.isoformat()},
+            instance=item,
+            facility=facility,
+        )
+
+        assert_form_valid(form)
+        assert_clean_value(form, field_name, FAR_FUTURE)
+        widget = str(form[field_name])
+        assert f'max="{FAR_FUTURE.isoformat()}"' in widget
+        assert f'data-date-max-when-changed="{max_workitem_date().isoformat()}"' in widget
+
+        data = dict(form.data, **{field_name: (FAR_FUTURE - timedelta(days=1)).isoformat()})
+        changed = WorkItemForm(data=data, instance=item, facility=facility)
+        assert_field_error(changed, field_name, "höchstens am")
+
     # ---------------------------------------------------------------
     # 6. clean() — Untere Schranke (min_workitem_date, Refs #711)
     # ---------------------------------------------------------------

@@ -120,6 +120,10 @@ class WorkItemForm(EntityDetailsMixin, TailwindFormMixin, PinnedClientMixin, for
             attrs = self.fields[field_name].widget.attrs
             attrs["min"] = field_min.isoformat()
             attrs["max"] = max_date.isoformat()
+            if not self.instance._state.adding and existing and existing > max_date:
+                # A recurrence may have created a date beyond the current limit.
+                attrs["max"] = existing.isoformat()
+                attrs["data-date-max-when-changed"] = max_date.isoformat()
 
         # Refs #710: Browser-native HTML5-Validation-Tooltips folgen der
         # Browser-Sprache. Wir reichen lokalisierte Custom-Messages als
@@ -163,11 +167,11 @@ class WorkItemForm(EntityDetailsMixin, TailwindFormMixin, PinnedClientMixin, for
 
         max_date = max_workitem_date()
         max_str = date_format(max_date, "DATE_FORMAT")
-        if due_date and due_date > max_date:
+        if due_date and due_date > max_date and (self.instance._state.adding or "due_date" in self.changed_data):
             raise forms.ValidationError(
                 {"due_date": _("Das Fälligkeitsdatum darf höchstens am %(max)s liegen.") % {"max": max_str}}
             )
-        if remind_at and remind_at > max_date:
+        if remind_at and remind_at > max_date and (self.instance._state.adding or "remind_at" in self.changed_data):
             raise forms.ValidationError(
                 {"remind_at": _("Die Erinnerung darf höchstens am %(max)s liegen.") % {"max": max_str}}
             )

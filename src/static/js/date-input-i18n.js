@@ -123,6 +123,7 @@
                 if (transport.hasAttribute(attr)) picker.setAttribute(attr, transport.getAttribute(attr));
                 else picker.removeAttribute(attr);
             }
+            if (transport.dataset.dateMaxWhenChanged) picker.max = transport.dataset.dateMaxWhenChanged;
             // Use the same step origin as the text field even after repeated picks.
             picker.defaultValue = transport.dataset.appDateStepBase;
             button.disabled = picker.disabled || picker.readOnly;
@@ -224,8 +225,9 @@
             else if (iso) {
                 // Compare numeric wall clocks, never browser-locale or timezone conversions.
                 const n = numeric(iso, kind);
+                const max = iso === transport.max ? transport.max : transport.dataset.dateMaxWhenChanged || transport.max;
                 if (transport.min && n < numeric(transport.min, kind)) message = transport.dataset.msgTooEarly || transport.dataset.dateRange || "Value is too early.";
-                else if (transport.max && n > numeric(transport.max, kind)) message = transport.dataset.msgTooLate || transport.dataset.dateRange || "Value is too late.";
+                else if (max && n > numeric(max, kind)) message = transport.dataset.msgTooLate || transport.dataset.dateRange || "Value is too late.";
                 else if (transport.step !== "any") {
                     const step = Number(transport.step || (kind === "date" ? 1 : 60));
                     const base = numeric(transport.min || transport.dataset.appDateStepBase || (kind === "date" ? "1970-01-01" : kind === "time" ? "00:00" : "1970-01-01T00:00"), kind);
