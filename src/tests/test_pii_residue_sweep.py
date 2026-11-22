@@ -480,7 +480,7 @@ def test_no_residue_after_anonymize(maximal_pii_graph, table):
 
 
 @pytest.mark.django_db
-def test_attachments_deleted_after_anonymize(maximal_pii_graph):
+def test_attachments_deleted_after_anonymize(maximal_pii_graph, django_capture_on_commit_callbacks):
     """Hard-Pfad: alle drei Owner-Sorten fallen — DB-Zeile UND ``.enc`` (Refs #1738)."""
     from core.models import Attachment
     from core.services.file_vault import get_attachment_path
@@ -490,7 +490,8 @@ def test_attachments_deleted_after_anonymize(maximal_pii_graph):
     paths = [get_attachment_path(a) for a in (g.attachment, g.client_attachment, g.case_attachment)]
     assert all(path.exists() for path in paths), "Positiv-Kontrolle: .enc-Dateien muessen vorher liegen"
 
-    g.client.anonymize()
+    with django_capture_on_commit_callbacks(execute=True):
+        g.client.anonymize()
 
     assert Attachment.objects.filter(event=g.event).count() == 0
     assert Attachment.objects.filter(client=g.client).count() == 0
@@ -890,7 +891,9 @@ def test_no_residue_after_retention_k_anonymization(maximal_pii_graph, admin_use
 
 
 @pytest.mark.django_db
-def test_attachments_gone_after_retention_k_anonymization(maximal_pii_graph, admin_user, lead_user):
+def test_attachments_gone_after_retention_k_anonymization(
+    maximal_pii_graph, admin_user, lead_user, django_capture_on_commit_callbacks
+):
     """Invariante: nach dem K-Anon-Retention-Lauf existiert kein Anhang mehr (Refs #1750, #1738).
 
     Zwei verschiedene Mechanismen, ein gemeinsames Ergebnis:
@@ -907,8 +910,7 @@ def test_attachments_gone_after_retention_k_anonymization(maximal_pii_graph, adm
       bleiben verschluesselte Klientendateien dauerhaft liegen (Art. 17).
 
     Geprueft wird beides: DB-Zeile UND ``.enc``-Datei auf Disk — eine geloeschte
-    Zeile ohne Unlink waere die schlimmere Haelfte des Befunds (die Datei fiele
-    danach durch jedes Waisen-Raster).
+    Zeile ohne Unlink wuerde die Dateiloeschung der Waisen-Bereinigung ueberlassen.
     """
     from core.models import Attachment
     from core.services.file_vault import get_attachment_path
@@ -918,10 +920,11 @@ def test_attachments_gone_after_retention_k_anonymization(maximal_pii_graph, adm
     owner_paths = [get_attachment_path(g.client_attachment), get_attachment_path(g.case_attachment)]
     assert all(path.exists() for path in owner_paths), "Positiv-Kontrolle: .enc-Dateien muessen vorher liegen"
 
-    _arm_retention_k_anonymization(g, admin_user, lead_user)
     from core.retention.anonymization import anonymize_clients
 
-    anonymize_clients(g.facility, dry_run=False)
+    with django_capture_on_commit_callbacks(execute=True):
+        _arm_retention_k_anonymization(g, admin_user, lead_user)
+        anonymize_clients(g.facility, dry_run=False)
 
     g.client.refresh_from_db()
     assert g.client.k_anonymized is True
