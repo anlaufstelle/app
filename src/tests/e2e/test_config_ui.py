@@ -110,11 +110,10 @@ class TestFacilitySettingsHub:
         enter_sudo_mode(page, base_url)
 
         page.goto(f"{base_url}/verwaltung/", wait_until="domcontentloaded")
-        # #1871 ergaenzt den Zugaenge-Reiter zum bestehenden Settings-Hub,
-        # #2843 the quick templates tab for facility admins.
-        expect(page.locator('[data-testid^="subnav-tab-"]')).to_have_count(7)
+        expect(page.locator('[data-testid^="subnav-tab-"]')).to_have_count(8)
         expect(page.get_by_test_id("subnav-tab-user-access")).to_be_visible()
         expect(page.get_by_test_id("subnav-tab-config-quick-templates")).to_be_visible()
+        expect(page.get_by_test_id("subnav-tab-config-time-filters")).to_be_visible()
         warning_links = page.locator('[data-testid="settings-warnings-list"] a[href="/verwaltung/einstellungen/"]')
         expect(warning_links).to_have_count(2)
 
