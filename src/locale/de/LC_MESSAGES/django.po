@@ -17793,3 +17793,43 @@ msgstr "Offline mitgenommen: {count}."
 #, python-brace-format
 msgid "Bereits offline: {count}."
 msgstr "Bereits offline: {count}."
+
+#: src/core/packages/catalog.py
+msgid "Standardkatalog"
+msgstr "Standardkatalog"
+
+#: src/core/packages/catalog.py
+msgid "niedrigschwellige Hilfe"
+msgstr "niedrigschwellige Hilfe"
+
+#: src/core/packages/catalog.py
+msgid "Awareness"
+msgstr "Awareness"
+
+#: src/core/packages/catalog.py
+msgid "Awareness-Teams bei Veranstaltungen"
+msgstr "Awareness-Teams bei Veranstaltungen"
+
+#: src/core/packages/catalog.py
+msgid "Beratungsstelle"
+msgstr "Beratungsstelle"
+
+#: src/core/packages/catalog.py
+msgid "offene Sprechstunde / Sozialberatung"
+msgstr "offene Sprechstunde / Sozialberatung"
+
+#: src/core/packages/catalog.py
+msgid "Frauenhaus"
+msgstr "Frauenhaus"
+
+#: src/core/packages/catalog.py
+msgid "Frauenhaus / Gewalt-Fachberatung"
+msgstr "Frauenhaus / Gewalt-Fachberatung"
+
+#: src/core/packages/catalog.py
+msgid "Jugendarbeit"
+msgstr "Jugendarbeit"
+
+#: src/core/packages/catalog.py
+msgid "mobile und offene Jugendarbeit"
+msgstr "mobile und offene Jugendarbeit"

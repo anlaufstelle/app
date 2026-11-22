@@ -17700,3 +17700,43 @@ msgstr "Saved for offline use: {count}."
 #, python-brace-format
 msgid "Bereits offline: {count}."
 msgstr "Already offline: {count}."
+
+#: src/core/packages/catalog.py
+msgid "Standardkatalog"
+msgstr "Standard catalogue"
+
+#: src/core/packages/catalog.py
+msgid "niedrigschwellige Hilfe"
+msgstr "low-threshold support"
+
+#: src/core/packages/catalog.py
+msgid "Awareness"
+msgstr "Awareness"
+
+#: src/core/packages/catalog.py
+msgid "Awareness-Teams bei Veranstaltungen"
+msgstr "awareness teams at events"
+
+#: src/core/packages/catalog.py
+msgid "Beratungsstelle"
+msgstr "Counselling centre"
+
+#: src/core/packages/catalog.py
+msgid "offene Sprechstunde / Sozialberatung"
+msgstr "drop-in sessions / social counselling"
+
+#: src/core/packages/catalog.py
+msgid "Frauenhaus"
+msgstr "Women's shelter"
+
+#: src/core/packages/catalog.py
+msgid "Frauenhaus / Gewalt-Fachberatung"
+msgstr "women's shelter / specialist violence counselling"
+
+#: src/core/packages/catalog.py
+msgid "Jugendarbeit"
+msgstr "Youth work"
+
+#: src/core/packages/catalog.py
+msgid "mobile und offene Jugendarbeit"
+msgstr "mobile and open youth work"

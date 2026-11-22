@@ -49,11 +49,13 @@ class PackageInfo:
 
 
 PACKAGE_INFO: dict[str, PackageInfo] = {
-    "default": PackageInfo("Standardkatalog", "niedrigschwellige Hilfe"),
-    "awareness": PackageInfo("Awareness", "Awareness-Teams bei Veranstaltungen"),
-    "beratungsstelle": PackageInfo("Beratungsstelle", "offene Sprechstunde / Sozialberatung"),
-    "frauenhaus": PackageInfo("Frauenhaus", "Frauenhaus / Gewalt-Fachberatung"),
-    "jugendarbeit": PackageInfo("Jugendarbeit", "mobile und offene Jugendarbeit"),
+    "default": PackageInfo(gettext_noop("Standardkatalog"), gettext_noop("niedrigschwellige Hilfe")),
+    "awareness": PackageInfo(gettext_noop("Awareness"), gettext_noop("Awareness-Teams bei Veranstaltungen")),
+    "beratungsstelle": PackageInfo(
+        gettext_noop("Beratungsstelle"), gettext_noop("offene Sprechstunde / Sozialberatung")
+    ),
+    "frauenhaus": PackageInfo(gettext_noop("Frauenhaus"), gettext_noop("Frauenhaus / Gewalt-Fachberatung")),
+    "jugendarbeit": PackageInfo(gettext_noop("Jugendarbeit"), gettext_noop("mobile und offene Jugendarbeit")),
 }
 
 

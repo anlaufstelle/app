@@ -98,3 +98,32 @@ def test_catalog_reader_exposes_yaml_parse_errors(synthetic_catalog):
 
     with pytest.raises(yaml.YAMLError, match="while parsing"):
         load_package_data("alpha")
+
+
+def test_facility_creation_translates_package_choices_and_preserves_ids():
+    from html import unescape
+
+    from django.utils.translation import override
+
+    from core.admin.organization import FacilityAdminForm
+
+    options = {
+        "default": ("Standardkatalog — niedrigschwellige Hilfe", "Standard catalogue — low-threshold support"),
+        "awareness": ("Awareness — Awareness-Teams bei Veranstaltungen", "Awareness — awareness teams at events"),
+        "beratungsstelle": (
+            "Beratungsstelle — offene Sprechstunde / Sozialberatung",
+            "Counselling centre — drop-in sessions / social counselling",
+        ),
+        "frauenhaus": (
+            "Frauenhaus — Frauenhaus / Gewalt-Fachberatung",
+            "Women's shelter — women's shelter / specialist violence counselling",
+        ),
+        "jugendarbeit": ("Jugendarbeit — mobile und offene Jugendarbeit", "Youth work — mobile and open youth work"),
+    }
+    for index, lang in enumerate(("de", "en")):
+        with override(lang):
+            field = FacilityAdminForm()["package"]
+            assert dict(field.field.choices) == {key: labels[index] for key, labels in options.items()}
+            rendered = unescape(str(field))
+            for key, labels in options.items():
+                assert f'value="{key}"' in rendered and f">{labels[index]}</option>" in rendered
