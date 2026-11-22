@@ -261,7 +261,7 @@ class TestExakteFehlermeldungAnDenGuards:
         with pytest.raises(ValidationError) as exc_info:
             approve_rectification(rr, other_staff)
 
-        assert exc_info.value.messages == ["Nur die Leitung darf Berichtigungsanträge prüfen."]
+        assert exc_info.value.messages == ["Nur Leitung und Anwendungsbetreuung dürfen Berichtigungsanträge prüfen."]
 
     def test_genehmigung_einer_geloeschten_person_meldet_den_exakten_wortlaut(
         self, client_identified, staff_user, lead_user

@@ -13,7 +13,7 @@ from core.services.client.rectification import DATA_JSON_PREFIX, rectifiable_fie
 _TYPED_FIELD_TYPES = frozenset({"number", "date", "time", "boolean"})
 _UNPARSABLE_VALUE_MESSAGE = _(
     "Dieser Wert passt nicht zum Feld. Datum als JJJJ-MM-TT, Uhrzeit als HH:MM, "
-    "Zahl ohne Komma und Ja/Nein als true oder false eingeben."
+    "eine Ganzzahl und Ja/Nein als true oder false eingeben."
 )
 
 

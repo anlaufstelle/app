@@ -307,7 +307,7 @@ def _guard_reviewable(rr: RectificationRequest, reviewer: Any) -> None:
     if rr.requested_by_id is not None and rr.requested_by_id == reviewer.pk:
         raise ValidationError(_("Sie können Ihren eigenen Berichtigungsantrag nicht prüfen (Vier-Augen-Prinzip)."))
     if not reviewer.is_lead_or_admin:
-        raise ValidationError(_("Nur die Leitung darf Berichtigungsanträge prüfen."))
+        raise ValidationError(_("Nur Leitung und Anwendungsbetreuung dürfen Berichtigungsanträge prüfen."))
 
 
 @transaction.atomic

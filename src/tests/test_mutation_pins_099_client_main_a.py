@@ -370,7 +370,9 @@ class TestUpdateClientGuardMessage:
         with pytest.raises(ValidationError) as exc:
             update_client(client_qualified, staff_user, contact_stage=Client.ContactStage.IDENTIFIED)
 
-        assert exc.value.messages == ["Nur die Leitung darf eine qualifizierte Person herabstufen."]
+        assert exc.value.messages == [
+            "Nur Leitung und Anwendungsbetreuung dürfen eine qualifizierte Person herabstufen."
+        ]
 
 
 # ---------------------------------------------------------------------------

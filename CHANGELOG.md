@@ -92,6 +92,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **Historische Dokumentationstypen** (#3057) — Umbenannte Dokumentationstypen behalten ihre historischen Ereigniszahlen, wenn ihr alter Name erneut vergeben wird.
 - **Hinweis auf ausstehende Migrationen** (#3078) — Die Compliance-Übersicht verweist für die Migrationen auf den Wartungsdienst und den dokumentierten Deploy-Ablauf.
 - **Umfang und Hinweise der Datenauskunft** (#3082) — Dateiverweise folgen der Sprache des PDF. Die Auskunft weist Aufbewahrungssperren und Einschränkungen nach Art. 18 getrennt aus.
+- **Rollen, Suchumfang und Berichtsschwelle** (#3083) — Hinweise verwenden die tatsächlichen Berechtigungen, Suchfelder und Mindestzahlen verschiedener Personen. Die englische Wissensbasis nennt die Einrichtung.
 
 ### Performance
 

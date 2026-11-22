@@ -927,7 +927,9 @@ def update_client(client, user, *, old_stage=None, expected_updated_at=None, **f
                 _("Bei vorhandenen Ereignissen ist ein Herabstufungsantrag mit Vier-Augen-Freigabe erforderlich.")
             )
         if not user.is_lead_or_admin:
-            raise ValidationError(_("Nur die Leitung darf eine qualifizierte Person herabstufen."))
+            raise ValidationError(
+                _("Nur Leitung und Anwendungsbetreuung dürfen eine qualifizierte Person herabstufen.")
+            )
 
     # Allowlist (Refs #734): Verhindert Mass-Assignment durch versehentlich
     # durchgereichte Felder (z.B. ``facility``, ``id``, ``created_at``). Liste

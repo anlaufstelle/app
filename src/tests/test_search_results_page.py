@@ -242,7 +242,10 @@ class TestThresholdAndEmptyStates:
         content = client.get(reverse(SEARCH), {"q": "ZZZ-GIBT-ES-NICHT"}).content.decode()
 
         assert "Keine Ergebnisse" in content
-        assert "Geprüft wurden Pseudonyme und die offen gespeicherten Inhalte von Ereignissen." in content
+        assert (
+            "Geprüft wurden Pseudonyme und freigegebene, unverschlüsselte Ereignisfelder der Schutzstufe „Normal“."
+            in content
+        )
 
     def test_zero_hits_offers_a_way_out(self, client, staff_user):
         client.force_login(staff_user)
@@ -453,8 +456,8 @@ class TestEnglishRenderingLock:
     EN = [
         ("Bitte mindestens 2 Zeichen eingeben.", "Please enter at least 2 characters."),
         (
-            "Geprüft wurden Pseudonyme und die offen gespeicherten Inhalte von Ereignissen.",
-            "Pseudonyms and unprotected event contents were checked.",
+            "Geprüft wurden Pseudonyme und freigegebene, unverschlüsselte Ereignisfelder der Schutzstufe „Normal“.",
+            "The search checked pseudonyms and unencrypted event fields enabled for search at the Normal protection level.",
         ),
         ("Neue Personen legt eine Fachkraft an.", "New people are created by a staff member."),
         ("In der Personenliste weitersuchen", "Keep searching in the people list"),
@@ -463,8 +466,8 @@ class TestEnglishRenderingLock:
         ("Nur Ereignisse", "Events only"),
         ("Gesucht wird im Pseudonym.", "Searches the pseudonym."),
         (
-            "Gesucht wird in den offen gespeicherten Feldinhalten der Ereignisse.",
-            "Searches the unprotected field contents of events.",
+            "Die Suche prüft Pseudonyme und freigegebene, unverschlüsselte Ereignisfelder der Schutzstufe „Normal“. Sie zeigt nur Treffer, die deine Rolle öffnen darf.",
+            "Search checks pseudonyms and unencrypted event fields enabled for search at the Normal protection level. It only shows results your role can open.",
         ),
         ("Alle %(count)s Personen anzeigen", "Show all %(count)s people"),
         ("Alle %(count)s Ereignisse anzeigen", "Show all %(count)s events"),

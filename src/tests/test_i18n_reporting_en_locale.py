@@ -95,6 +95,7 @@ class TestBerichtsPanelEnglisch:
         assert "Data source" in content
         assert "Example Activity Report" in content
         assert "Aggregates with fewer than 5 records are suppressed" in content
+        assert "the minimum also applies to the number of distinct people" in content
 
     def test_panel_bleibt_auf_deutsch_ohne_praeferenz(self, client, lead_user, doc_type_contact, sample_event):
         """Gegenprobe: ohne EN-Praeferenz steht dort weiterhin Deutsch.
@@ -110,6 +111,7 @@ class TestBerichtsPanelEnglisch:
         assert "Kategorie" in content
         assert "Anzahl" in content
         assert "Datenquelle" in content
+        assert "Bei Gruppen mit Personenbezug gilt die Mindestzahl auch für verschiedene Personen." in content
 
     def test_kategorienamen_bleiben_sprachunabhaengig(self, client, lead_user, doc_type_contact, sample_event):
         """``CATEGORY_MAP``-Werte sind Daten, keine UI-Strings — sie bleiben deutsch."""
