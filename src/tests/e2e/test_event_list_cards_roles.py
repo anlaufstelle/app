@@ -339,7 +339,9 @@ class TestNarrowViewportAndEnglish:
                 "Nur meine",
             ):
                 assert german not in form.inner_html(), german
-            assert page.locator("[data-testid='global-search-input']").get_attribute("placeholder") == "Search..."
+            search = page.get_by_role("combobox", name="Search events", exact=True)
+            expect(search).to_have_attribute("placeholder", "Search events")
+            expect(page).to_have_title("Events – Anlaufstelle")
             # Date fields are not part of this check (format belongs to the locale work).
             assert _no_horizontal_scroll(page)
         finally:
