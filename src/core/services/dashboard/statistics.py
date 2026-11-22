@@ -298,15 +298,12 @@ def _aggregate_contact_stage(base_qs) -> tuple[dict, dict]:
 
 
 def _aggregate_by_document_type(base_qs) -> list[dict]:
-    """``by_document_type`` — Refs #1827, aus ``get_statistics`` extrahiert.
-
-    Refs #1749 (ADR-040): Gruppierung allein ueber ``name`` — seit dem Wegfall
-    von ``category`` ist der Name je Einrichtung eindeutig (UniqueConstraint
-    ``unique_facility_documenttype_name``), das Paar war nur dessen
-    Zweitschluessel.
-    """
-    rows = base_qs.values("document_type__name").annotate(count=Count("id")).order_by("-count")
-    return [{"name": row["document_type__name"], "count": row["count"]} for row in rows]
+    """Count events by stable documentation type identity."""
+    rows = base_qs.values("document_type_id", "document_type__name").annotate(count=Count("id")).order_by("-count")
+    return [
+        {"name": row["document_type__name"], "count": row["count"], "document_type_id": str(row["document_type_id"])}
+        for row in rows
+    ]
 
 
 def _aggregate_by_age_cluster(base_qs) -> list[dict]:

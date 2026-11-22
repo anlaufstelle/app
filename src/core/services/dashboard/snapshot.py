@@ -3,6 +3,7 @@
 import calendar
 import json
 import logging
+from collections import defaultdict
 from datetime import date
 
 from django.core.serializers.json import DjangoJSONEncoder
@@ -152,7 +153,9 @@ def _recompute_locked_row(facility, row, deleted):
     stats.pop("top_clients", None)
 
     if deleted:
-        stats = _merge_stats([stats, deleted[_DELETED_STATISTICS_KEY]])
+        stats = _merge_stats(
+            [stats, deleted[_DELETED_STATISTICS_KEY]], reference_types=row.data.get("by_document_type", [])
+        )
         for slug, summary in payloads.items():
             if slug in deleted:
                 payloads[slug] = _merge_backend_summaries(slug, [summary, deleted[slug]])
@@ -162,21 +165,18 @@ def _recompute_locked_row(facility, row, deleted):
 
 def _write_snapshot(facility, row, stats, payloads, backend_errors):
     """Enrich, serialise and store one monthly snapshot row."""
-    # Enrich by_document_type with system_type and document_type_id.
-    # Bulk-Lookup statt N+1-Loop (Refs #598): eine einzige Query holt alle
-    # relevanten DocumentTypes. Refs #1749 (ADR-040): Schluessel ist der blosse
-    # ``name`` — er ist je Einrichtung eindeutig, seit ``category`` als
-    # Zweitschluessel entfallen ist.
     entries = stats.get("by_document_type", [])
-    if entries:
-        dt_lookup = {
-            dt.name: dt
-            for dt in DocumentType.objects.for_facility(facility).filter(name__in=[e["name"] for e in entries])
-        }
-        for entry in entries:
-            dt = dt_lookup.get(entry["name"])
-            entry["system_type"] = dt.system_type if dt and dt.system_type else ""
-            entry["document_type_id"] = str(dt.id) if dt else ""
+    type_ids = {entry["document_type_id"] for entry in entries if entry.get("document_type_id")}
+    types = DocumentType.objects.for_facility(facility).in_bulk(type_ids)
+    lookup = {str(type_id): doc_type for type_id, doc_type in types.items()}
+    for entry in entries:
+        type_id = entry.setdefault("document_type_id", "")
+        doc_type = lookup.get(type_id)
+        if doc_type is not None:
+            entry["name"] = doc_type.name
+            entry["system_type"] = doc_type.system_type or ""
+        else:
+            entry.setdefault("system_type", "")
 
     # Force-convert lazy translation strings to plain strings for JSON storage
     stats = _to_json(stats)
@@ -416,13 +416,13 @@ def _accumulate_age_cluster(age_cluster_map, age_persons, entry):
         age_cluster_map[cluster] = {**entry}
 
 
-def _merge_stats(stats_list):
+def _merge_stats(stats_list, *, reference_types=()):
     """Merge multiple statistics dicts into one.
 
     Merge logic per field:
     - ``total_contacts`` – sum
     - ``by_contact_stage`` – sum per key
-    - ``by_document_type`` – merge by ``name``, sum ``count`` (Refs #1749)
+    - ``by_document_type`` – merge by type ID, sum ``count``
     - ``by_age_cluster`` – merge by ``cluster`` key, sum ``count``, keep labels
     - ``persons`` je Cluster und ``persons_by_contact_stage`` – Maximum, nie
       Summe; unbekannt sobald ein Segment die Zahl nicht mitbringt (K0-b)
@@ -436,7 +436,12 @@ def _merge_stats(stats_list):
     merged = _empty_stats()
 
     # Accumulators for list-based fields
-    doc_type_map = {}  # name → entry
+    known_type_ids = defaultdict(set)
+    for entries in (reference_types, *(stats.get("by_document_type", []) for stats in stats_list)):
+        for entry in entries:
+            if type_id := entry.get("document_type_id"):
+                known_type_ids[entry.get("name")].add(type_id)
+    doc_type_map = {}
     age_cluster_map = {}  # cluster → {label, count}
     age_persons = {}  # cluster → int | None (Maximum, None = unbekannt)
     stage_persons = dict.fromkeys(_STAGE_KEYS, 0)
@@ -450,26 +455,23 @@ def _merge_stats(stats_list):
             merged["by_contact_stage"][key] += stats.get("by_contact_stage", {}).get(key, 0)
             stage_persons[key] = _merge_person_count(stage_persons[key], segment_stage_persons.get(key))
 
-        # by_document_type – merge by name (Refs #1749, ADR-040)
-        #
-        # Alt-Snapshots tragen weiter einen ``category``-Schluessel: sie sind
-        # persistierter JSON und werden nicht migriert (der Wert waere fuer die
-        # Anzeige ohnehin bedeutungslos). Deshalb (a) ``.get`` statt
-        # Index-Zugriff — ein fehlender Schluessel darf nie ein ``KeyError``
-        # sein — und (b) ``category`` wird beim Merge **verworfen**: Segmente,
-        # die sich nur darin unterschieden, kollabieren deterministisch auf
-        # EINE Zeile mit summierten Werten statt als Doppelzeile im Bericht zu
-        # erscheinen. Bei den Zusatzfeldern (``system_type``,
-        # ``document_type_id``) gewinnt das erste beitragende Segment; sie
-        # haengen am Namen, nicht an der Kategorie, und sind ueber die
-        # Segmente eines Namens daher ohnehin gleich.
         for entry in stats.get("by_document_type", []):
             name = entry.get("name")
-            existing = doc_type_map.get(name)
-            if existing is not None:
-                existing["count"] += entry["count"]
+            type_id = entry.get("document_type_id")
+            candidates = known_type_ids.get(name, ())
+            if not type_id and len(candidates) == 1:
+                type_id = next(iter(candidates))
+            key = ("id", type_id) if type_id else ("name", name)
+            existing = doc_type_map.get(key)
+            if existing is None:
+                existing = {key: value for key, value in entry.items() if key != "category"}
+                doc_type_map[key] = existing
             else:
-                doc_type_map[name] = {key: value for key, value in entry.items() if key != "category"}
+                existing["count"] += entry["count"]
+            if type_id:
+                existing["document_type_id"] = type_id
+                if entry.get("document_type_id") and "system_type" in entry:
+                    existing.setdefault("system_type", entry["system_type"])
 
         # by_age_cluster – merge by cluster
         for entry in stats.get("by_age_cluster", []):

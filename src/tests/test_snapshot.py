@@ -267,9 +267,7 @@ class TestAltSnapshotCategoryTolerance:
     ``core_statisticssnapshot`` werden bewusst nicht umgeschrieben (der Wert
     wäre für die Anzeige ohnehin bedeutungslos, und ein Rewrite über alle
     Bestands-Snapshots hätte keinen Nutzen). Der Lesepfad muss das aushalten:
-    kein ``KeyError`` beim Merge, keine Doppelzeile im Bericht, und ein
-    Mischbetrieb aus alten und neuen Segmenten muss deterministisch
-    kollabieren.
+    Beim Merge behalten verschiedene Typ-IDs ihre eigenen Summen.
     """
 
     #: Alt-Format: zwei Zeilen desselben Namens, die sich nur in ``category``
@@ -296,25 +294,34 @@ class TestAltSnapshotCategoryTolerance:
         "unique_clients": 2,
     }
 
-    def test_alt_segment_allein_kollabiert_auf_eine_zeile(self):
+    def test_alt_segment_erhaelt_beide_typ_ids(self):
         merged = _merge_stats([self.ALT_SEGMENT])
-        assert merged["by_document_type"] == [
-            {"name": "Notiz", "count": 9, "system_type": "note", "document_type_id": "alt-1"}
+        assert [(row["document_type_id"], row["count"]) for row in merged["by_document_type"]] == [
+            ("alt-1", 6),
+            ("alt-2", 3),
         ]
 
-    def test_mischbetrieb_alt_und_neu_summiert_ohne_doppelzeile(self):
-        merged = _merge_stats([self.ALT_SEGMENT, self.NEUES_SEGMENT])
-        assert merged["by_document_type"] == [
-            {"name": "Notiz", "count": 13, "system_type": "note", "document_type_id": "alt-1"}
-        ]
-
-    def test_reihenfolge_der_segmente_aendert_die_summe_nicht(self):
-        vorwaerts = _merge_stats([self.ALT_SEGMENT, self.NEUES_SEGMENT])["by_document_type"]
-        rueckwaerts = _merge_stats([self.NEUES_SEGMENT, self.ALT_SEGMENT])["by_document_type"]
-        assert [(row["name"], row["count"]) for row in vorwaerts] == [("Notiz", 13)]
-        assert [(row["name"], row["count"]) for row in rueckwaerts] == [("Notiz", 13)]
+    def test_mischbetrieb_alt_und_neu_gruppiert_nach_typ_id(self):
+        expected = {"alt-1": 6, "alt-2": 3, "neu-1": 4}
+        for segments in ([self.ALT_SEGMENT, self.NEUES_SEGMENT], [self.NEUES_SEGMENT, self.ALT_SEGMENT]):
+            merged = _merge_stats(segments)["by_document_type"]
+            assert {row["document_type_id"]: row["count"] for row in merged} == expected
 
     def test_kein_category_key_ueberlebt_den_merge(self):
         """Sonst zeigte der Bericht eine Kategorie, die es nicht mehr gibt."""
         merged = _merge_stats([self.ALT_SEGMENT, self.NEUES_SEGMENT])
         assert all("category" not in row for row in merged["by_document_type"])
+
+
+@pytest.mark.parametrize("known_ids", [("original",), ("original", "replacement")])
+def test_legacy_type_row_uses_only_unambiguous_name_evidence(known_ids):
+    legacy = {"by_document_type": [{"name": "Kontakt", "count": 7}]}
+    identified = {
+        "by_document_type": [{"name": "Kontakt", "count": 3, "document_type_id": type_id} for type_id in known_ids]
+    }
+
+    merged = _merge_stats([legacy, identified])["by_document_type"]
+
+    assert {row.get("document_type_id"): row["count"] for row in merged} == (
+        {"original": 10} if len(known_ids) == 1 else {None: 7, "original": 3, "replacement": 3}
+    )

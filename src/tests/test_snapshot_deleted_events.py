@@ -447,3 +447,27 @@ class TestHistoricalSnapshotRefresh:
         assert row.data == before_data
         assert row.backend_data == before_backends
         assert row.updated_at == before_date
+
+
+@pytest.mark.django_db
+def test_rebuilt_snapshot_keeps_historical_type_after_name_reuse(facility, staff_user, doc_type_contact):
+    from core.models import DocumentType
+    from core.services.dashboard import create_or_update_snapshot
+
+    occurred = timezone.now() - timedelta(days=40)
+    original_name = doc_type_contact.name
+    for _ in range(2):
+        _delete_and_carry(facility, _event(facility, doc_type_contact, staff_user, occurred))
+    doc_type_contact.name = "Beratung"
+    doc_type_contact.save(update_fields=["name"])
+    replacement = DocumentType.objects.create(facility=facility, name=original_name)
+    _event(facility, replacement, staff_user, occurred)
+    month = timezone.localtime(occurred)
+
+    create_or_update_snapshot(facility, month.year, month.month)
+
+    snapshot = StatisticsSnapshot.objects.get(facility=facility, year=month.year, month=month.month)
+    assert {row["document_type_id"]: (row["name"], row["count"]) for row in snapshot.data["by_document_type"]} == {
+        str(doc_type_contact.pk): ("Beratung", 2),
+        str(replacement.pk): (original_name, 1),
+    }
