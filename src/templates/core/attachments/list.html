@@ -3,7 +3,10 @@
 
 {% block title %}{% trans "Dateien" %} – Anlaufstelle{% endblock %}
 
-{% block header_search %}{% include "components/_standard_table_search.html" %}{% endblock %}
+{% block header_search %}
+{% trans "Dateityp suchen" as search_label %}
+{% include "components/_standard_table_search.html" with standard_table_search_label=search_label %}
+{% endblock %}
 
 {% block content %}
 <div class="flex items-center justify-between mb-6">

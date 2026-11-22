@@ -17563,3 +17563,7 @@ msgstr ""
 "online if needed, sync the entries, then start the password change again. "
 "If you confirm now, the unsent entries on this device will be permanently "
 "lost."
+
+#: src/templates/core/attachments/list.html:7
+msgid "Dateityp suchen"
+msgstr "Search by file type"

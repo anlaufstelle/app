@@ -328,3 +328,12 @@ def test_system_header_search_is_list_only(client, super_admin_user, facility, r
     assert '@click="clearListSearch"' in form[0]
     assert 'data-testid="global-search-open"' not in html and 'data-testid="global-search-dropdown"' not in html
     assert "data-list-search-query" in html
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(("lang", "label"), [("de", "Dateityp suchen"), ("en", "Search by file type")])
+def test_file_list_search_names_the_mime_type(client, staff_user, lang, label):
+    html = page(client, staff_user, "attachment_list", {"q": "image", "lang": lang})
+    field = re.search(r'<input type="text" name="q"[^>]*data-testid="global-search-input"', html, re.S)[0]
+    assert f'placeholder="{label}"' in field and f'aria-label="{label}"' in field
+    assert 'value="image"' in field and '@click="clearListSearch"' in html

@@ -74,7 +74,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **Messung des Demo-Einstiegs** (#2940) — Öffentliche Reichweite und bestätigte Demo-Einstiege lassen sich getrennt von der Einwilligungsanalyse nach dem Login messen. In der Datenschutzerklärung kann man die öffentliche Messung abschalten und die Einwilligung widerrufen.
 - **Spalten beim Tippen finden** (#2948) — Der Spalteneditor grenzt die verfügbaren Angaben direkt nach Feldname oder Dokumentationstyp ein. Auf den Unterseiten von „Ansichten“ entfällt die Kopfsuche.
 - **Löschlauf und Kontaktdatum** (#3029) — Der Löschlauf anonymisiert eine Person nicht mehr, wenn ihre Kontakte von Hand gelöscht wurden, und meldet einen wegen Kettenbruch ausgelassenen Audit-Abbau als Fehler. Ein Kontaktdatum jenseits der Aufbewahrungsfrist wird beim Anlegen abgelehnt.
-- **Listensuche im Systembereich** (#2931) — Die Kopfzeile durchsucht Audit-Log, Legal Holds, Sperrkonten, Organisation oder Löschfristen jeweils innerhalb der geöffneten Liste.
+- **Listensuche im Systembereich und bei Dateien** (#2931) — Die Kopfzeile durchsucht Audit-Log, Legal Holds, Sperrkonten, Organisation oder Löschfristen jeweils innerhalb der geöffneten Liste. Die Dateiliste benennt den Dateityp als Suchumfang.
 
 ### Removed
 

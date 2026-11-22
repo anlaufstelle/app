@@ -17648,3 +17648,7 @@ msgstr ""
 "Melden Sie sich bei Bedarf online an, synchronisieren Sie die Einträge und "
 "starten Sie den Passwortwechsel erneut. Wenn Sie jetzt bestätigen, gehen "
 "die ungesendeten Einträge auf diesem Gerät unwiederbringlich verloren."
+
+#: src/templates/core/attachments/list.html:7
+msgid "Dateityp suchen"
+msgstr "Dateityp suchen"
