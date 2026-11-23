@@ -19,11 +19,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **Anmeldesperre, zweiter Faktor und Historie** (#3029) — Die Anmeldesperre greift auch unter der Laufzeit-Datenbankrolle, und ein Passwortwechsel setzt bei eingerichteter 2FA den zweiten Faktor voraus. Die Änderungshistorie verbirgt Werte, deren Feld nachträglich höher eingestuft wurde; die Kettenprüfung meldet jeden Bruch statt nur den ersten.
 - **Historische Personenzahlen** (#3074) — Berichte unterdrücken Gruppen, wenn ihre historische Personenzahl nur aus gleich großen Ereignisbeständen abgeleitet wurde.
 - **Gleichzeitige Audit-Kettenprüfungen** (#3060) — Parallele Prüfungen schreiben externe Audit-Anker, Stilllegungen und Reaktivierungen in derselben Reihenfolge fort.
+- **Schutz für Wissensartikel** (#3041) — Die Sensitivität des Artikeltyps und der Zusatzfelder begrenzt die Sichtbarkeit je Rolle. Zusatzfelder können verschlüsselt gespeichert werden.
+- **2FA-Backup-Codes erneuern** (#2908) — Mit gültiger E-Mail-Adresse lassen sich Backup-Codes mit Passwort und aktuellem Authenticator- oder unbenutztem Backup-Code erneuern. Nach der Anmeldung mit dem letzten Backup-Code genügt in derselben Sitzung für fünf Minuten das Passwort.
+- **Anmeldealarme per Webhook** (#2919) — Der nächste vollständige Datenschutz-Scan versendet bereits protokollierte Alarme für Systemadmin-Konten über den eingerichteten Webhook.
+- **Grenzen beim Einlesen von YAML-Paketen** (#2829) — Der Paketleser weist Aliase sowie Eingaben über seinen Größen- und Strukturgrenzen zurück und liest Uhrzeiten als Text.
 
 ### Added
 
 - **Artikelpapierkorb und Artikelstatistik** (#2991) — Einrichtungen wählen, ob die Redaktion Artikel direkt in den Papierkorb verschiebt oder eine zweite Person zustimmen muss. Die Artikelstatistik wertet Erstveröffentlichungen nach Zeitraum, Kategorie und Typ aus.
-- **Aufbewahrungssperren je Einrichtung** (#2979) — Unter Datenschutz stehen Legal Holds aller unterstützten Zieltypen mit Wiedervorlagen. Die Anwendungsbetreuung kann neue Sperren je Zieltyp zulassen und gesicherte Artikelfassungen in einer protokollierten Ansicht öffnen.
+- **Aufbewahrungssperren je Einrichtung** (#2979) — Unter Datenschutz stehen Legal Holds mit Wiedervorlagen und protokollierter Einsicht in gesicherte Artikelfassungen. Aktive Sperren schützen betroffene Bestandsdaten und Anhänge auch vor Bearbeitung.
 - **Markdown-Musterartikel für die Demo** (#3025) — Die Beispieldaten enthalten einen Wissensartikel mit kopierbaren Markdown-Beispielen und einem internen Querverweis. Erneutes Seeden lässt redaktionelle Änderungen erhalten.
 - **Aktivitätenliste** (#2996) — Sichtbare Aktivitäten nach Aktion, Objekttyp, Zeitraum oder Schicht filtern und nach Personenpseudonym oder Kontoname suchen. Details lassen sich direkt in der Liste öffnen.
 - **Standard-Dokumentationstyp je Träger** (#2998) — Einrichtungen können unter „Dokumentationstypen“ je einen Standard für Kontakte und Ereignisse, Personen, Fälle, Episoden und Aufgaben wählen. Die Vorauswahl berücksichtigt die Sensitivitätsrechte der Rolle.
@@ -54,10 +58,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **Schnellaktionen mit Favoriten** (#2870) — Am Desktop klappt „Neu erstellen“ die für die Rolle verfügbaren Aktionen auf, mobil öffnet die bevorzugte Aktion direkt das Formular. Favoriten und die Reihenfolge bleiben je Konto und Einrichtung auf diesem Gerät gespeichert.
 - **Privater Schmierzettel** (#2935) — Im eigenen Profil steht ab Fachkraft eine private, verschlüsselte Markdown-Notiz zur Verfügung. Die Einrichtung kann die Löschfrist einstellen.
 - **Stoppuhr an Zahlenfeldern** (#2783) — Zahlenfelder können beim Anlegen eines Kontakts eine Stoppuhr anbieten, die die Dauer misst und in ganzen Minuten einträgt, auch offline. Bestehende Einrichtungen schalten sie in der Feldvorlage „Dauer“ mit „Stoppuhr anbieten“ ein; die Pakete bringen sie für neue Einrichtungen mit.
+- **Rollenvorschau für Dokumentationstypen** (#2523) — Die Anwendungsbetreuung sieht im leeren Formular, welche Felder die gewählte Rolle sieht. Die Vorschau kennzeichnet ausgeblendete Pflichtfelder.
+- **Zeitfenster verwalten** (#2842) — Die Anwendungsbetreuung pflegt Zeitfenster in der Verwaltung, auch über Mitternacht und mit vorübergehender Deaktivierung.
+- **Link als Feldtyp** (#2856) — Feldvorlagen können Webadressen speichern und als anklickbare Links anzeigen. Beim Öffnen wird die Adresse der Anlaufstelle-Seite nicht an die Zielseite übertragen.
+- **Warnschwellen für Aufbewahrungsfristen** (#1881) — Die Anwendungsbetreuung stellt die rote und gelbe Vorwarnzeit unter „Datenschutz und Fristen“ ein.
 
 ### Changed
 
 - **Passende Einstellungen für Dokumentationstypen** (#3024) — Die Entität bestimmt, welche Einstellungen gelten. Bei Ereignissen zeigt das Formular, welche Rollen die Strichliste nutzen können, und welche Berichte der gewählte Schlüssel speist.
+- **Einheitliche Begriffe für Kontaktstufen** (#1846) — Einstellungen und Aktivitätsmeldungen verwenden die Bezeichnungen der Kontaktstufen auch für Fristen und Stufenwechsel.
 - **Spalten als Links zum Eintrag** (#2973) — Geeignete Listenspalten können den Eintrag öffnen. Wenn eine Zeile keinen verlinkten Wert hat, führt „Öffnen“ unter „Aktionen“ zum Eintrag.
 - **„Verlassen“ persönlich anzeigen** (#2971) — Mobil steht der Knopf links neben der Suche, bei starker Vergrößerung steht die Suche in einer eigenen Zeile darunter. Im Profil lässt er sich ausblenden, die Tastenkürzel bleiben verfügbar. Auf Geräten ohne Tastatur gibt es dann keinen Schnellausstieg mehr.
 - **Rücklink zur Ausgangsseite** (#3016) — Wer ein Objekt aus einer internen Leseseite öffnet, kann zu ihr mit ihren Filtern zurückkehren. Nach dem Speichern führt der Rücklink zum Standardziel, wenn das Bearbeitungsformular die Ausgangsseite war.
@@ -116,6 +125,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **Passwortwechsel mit wartenden Offline-Änderungen** (#3080) — Der Dialog erklärt die Reihenfolge zum Abbrechen und Synchronisieren und nennt den Datenverlust beim Fortfahren.
 - **Lokalisierte Offline-Rückmeldungen** (#3081) — Konflikte, Erfassung, Bearbeitung und Mitnahme von Personen zeigen Status und Fehler in der gewählten Sprache.
 - **Übersetzte Paketwahl** (#3085) — Beim Anlegen einer Einrichtung erscheinen Paketnamen und Einsatzbereiche in der gewählten Sprache.
+- **Wiederholtes Speichern von Ereignissen** (#2726) — Dieselbe Änderung wird bei wiederholtem Absenden oder erneutem Offline-Abgleich einmal gespeichert.
+- **Schutzänderungen bei großem Bestand** (#2863) — Schutzänderungen schreiben nur betroffene Werte und Suchindizes um. Bei einer Zeitüberschreitung setzt die Anwendung den Schreibvorgang zurück und behält die Eingaben im Formular.
+- **Wartezeit bei der Fallanlage** (#2924) — Ist eine Schutzänderung im Gang, endet die Wartezeit nach wenigen Sekunden mit einem Hinweis im Fallformular.
+- **Personentyp im Kontaktformular wählen** (#3038) — Beim Anlegen einer Person aus einem Kontakt lässt sich zwischen mehreren verfügbaren Personentypen wählen.
+- **Fallanlage im Aktivitätenverlauf** (#2975) — Die Anlage eines Falls erscheint mit Link zum Fall im Aktivitätenverlauf für berechtigte Rollen.
+- **Redaktion ohne Artikel** (#3068) — Die Wissensredaktion zeigt bei leerem Bestand einen Hinweis mit Einstieg zum Anlegen eines Artikels.
+- **Titel im DSGVO-Paket** (#2733) — Dokumenttitel folgen der Oberflächensprache. Ein Hinweis nennt die verfügbare Sprache der Vorlagetexte.
 
 ### Performance
 
@@ -125,11 +141,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **Abgeschlossene Löschanträge** (#3051) — Die Arbeitsliste öffnet mit den offenen Anträgen. Abgeschlossene Anträge sind über den Statusfilter seitenweise erreichbar.
 - **Prüfung vieler Anhänge beim Restore** (#3050) — Der Restore prüft die Backup-Dateien gebündelt in einem Wartungscontainer.
 - **Schnellere Listenfilter und gespeicherte Ansichten** (#2825) — Die Personenliste lädt passende Kontakte und den letzten sichtbaren Kontakt schneller. Gespeicherte Listenansichten verwenden die bereits geladenen Spalteneinstellungen.
+- **Seitenweise Papierkörbe** (#2727) — Papierkörbe laden Einträge seitenweise. Die Personenliste im Papierkorb ermittelt ausstehende Historienarbeiten je Seite gebündelt.
 
 ### Docs
 
 - **Anleitungen für Listen und Datenschutz** (#2825, #2826) — Deutsche und englische Handbücher erläutern Feldfilter, persönliche Ansichten, Sammelaktionen und deren Datenschutzgrenzen. Das Betriebs-Handbuch beschreibt Indexprüfung und Schlüsselrotation; reproduzierbare Filtermessungen dokumentieren die Grenzen lokaler Leistungsnachweise.
 - **Medien-Restore und Backup-Rotation** (#3077) — Die Handbücher beschreiben die separate Sicherung und den Austausch von Medien sowie Fristen und Voraussetzungen der lokalen Rotation.
+- **Restore und Audit-Anker** (#2732) — Das Betriebshandbuch beschreibt die Restore-Wege für Dev, Stage und Demo sowie die Sicherung und Prüfung beim Austausch eines Audit-Ankers.
 
 
 ## [0.99.11] - 2026-11-16
