@@ -11,7 +11,7 @@ name: anlaufstelle-prod
 services:
   db:
     logging: *default-logging
-    image: postgres:18-alpine@sha256:ff64c9e3bdf8e2120107d3559de8db314e8305f7e38c5105903c6295876738ff
+    image: postgres:18.7-alpine3.23@sha256:339a86bf416979bb4d3d2e30a1f9e096e7302564faff4151b804cf53463059d5
     # Container-Runtime-Hardening (Refs #1374): kein Privilege-Escalation,
     # cap_drop ALL. Postgres startet als root (chmod/chown Datadir + Socket,
     # dann Drop auf postgres), daher CHOWN/FOWNER/SETUID/SETGID zurueck
@@ -468,7 +468,7 @@ services:
 
   clamav:
     logging: *default-logging
-    image: clamav/clamav:stable@sha256:6d87c712e3391e13c1ba6e05dfb074d4b1ddb5a6834b23bb9da990d2a4ef042a
+    image: clamav/clamav:stable@sha256:64e30c0bf976198024deb3dc6d5cfe2485fb969c0f73549ba0fdb364b9469614
     # Container-Runtime-Hardening (Refs #1374): kein Privilege-Escalation,
     # cap_drop ALL. clamav startet als root und dropt auf den clamav-User;
     # CHOWN/FOWNER/SETUID/SETGID + DAC_OVERRIDE zurueck (ohne DAC_OVERRIDE

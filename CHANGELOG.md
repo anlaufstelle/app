@@ -8,13 +8,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Erforderliche Betreiber-Aktionen
 
-- **PostgreSQL-Image aktualisieren** (#2915) — Nach einem Backup das neue `postgres:18-alpine`-Image für `db` beziehen und den Dienst mit den Compose-Dateien des eigenen Stacks neu erstellen. Die Schritte stehen im [Ops-Runbook § 1.2](docs/ops-runbook.md#12-deploy-schritte).
+- **PostgreSQL- und ClamAV-Images aktualisieren** (#2915) — Nach einem Backup die neu gepinnten Images für PostgreSQL und ClamAV beziehen und beide Dienste mit den Compose-Dateien des Stacks neu erstellen. Die Schritte stehen im [Ops-Runbook § 1.2](docs/ops-runbook.md#12-deploy-schritte).
 - **Rückweg bei globalen Listenpräferenzen** (#3071) — Enthält der Bestand globale Listenpräferenzen, für den Rückweg über 0224 die passende Vorgängerversion aus dem geprüften Vorab-Backup wiederherstellen. Die Schritte stehen im [Ops-Runbook § 2](docs/ops-runbook.md#2-rollback-prozedur).
 - **Wartungsfenster für Suchindex-Migration** (#3070) — Falls Migration 0203 aussteht, Webdienst und Hintergrundjobs vor dem Datenumbau anhalten. Der [Deploy-Ablauf in § 1.2](docs/ops-runbook.md#12-deploy-schritte) beschreibt den Neustart.
 - **Audit-Anker vor dem ersten Backup** (#3072) — Vor dem ersten Produktionsbackup die Audit-Kettenprüfung für nicht leere Ketten zweimal ausführen. Das [Ops-Runbook § 6.7](docs/ops-runbook.md#67-audit-high-water-mark-sichern-und-pruefen) beschreibt den Nachweis.
 
 ### Security
 
+- **Sicherheitsupdates für PostgreSQL und ClamAV** (#2931) — Die gepinnten Images beheben den libxml2-Befund CVE-2026-86144. PostgreSQL bleibt auf Version 18.7.
 - **Personen- und Fallsuchindizes vorbereiten** (#2865) — Neue abgeleitete Indizes speichern geeignete unverschlüsselte Feldwerte der Stufe Normal im Klartext und werden bei Schutzänderungen, Löschung und Schlüsselrotation gepflegt. Die Erweiterung der Suchabfragen bleibt bis zur Entscheidung über die Protokollierung offen.
 - **Anmeldesperre, zweiter Faktor und Historie** (#3029) — Die Anmeldesperre greift auch unter der Laufzeit-Datenbankrolle, und ein Passwortwechsel setzt bei eingerichteter 2FA den zweiten Faktor voraus. Die Änderungshistorie verbirgt Werte, deren Feld nachträglich höher eingestuft wurde; die Kettenprüfung meldet jeden Bruch statt nur den ersten.
 - **Historische Personenzahlen** (#3074) — Berichte unterdrücken Gruppen, wenn ihre historische Personenzahl nur aus gleich großen Ereignisbeständen abgeleitet wurde.
