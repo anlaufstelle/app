@@ -25,12 +25,10 @@ path = pathlib.Path(os.environ["ACTION_LOG"] + ".state")
 state = json.loads(path.read_text()) if path.exists() else {
     "stopped": False, "db": "original", "media": "original", "anchor": "original"
 }
+initial_state = state.copy()
 with open(os.environ["ACTION_LOG"], "a") as log:
     log.write(command + "\n")
 failure = os.environ.get("FAIL_STAGE", "")
-
-def save():
-    path.write_text(json.dumps(state))
 
 if "stop web cron" in command:
     state["stopped"] = True
@@ -65,7 +63,10 @@ elif "tar" in args:
     sys.stdin.buffer.read()
     if failure == "staging":
         sys.exit("ERROR: media staging failed")
-save()
+if state != initial_state or not path.exists():
+    temporary = path.with_name(f"{path.name}.{os.getpid()}.tmp")
+    temporary.write_text(json.dumps(state))
+    temporary.replace(path)
 """
 
 
