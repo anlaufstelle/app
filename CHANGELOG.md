@@ -11,7 +11,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **PostgreSQL- und ClamAV-Images aktualisieren** (#2915) — Nach einem Backup die neu gepinnten Images für PostgreSQL und ClamAV beziehen und beide Dienste mit den Compose-Dateien des Stacks neu erstellen. Die Schritte stehen im [Ops-Runbook § 1.2](docs/ops-runbook.md#12-deploy-schritte).
 - **Rückweg bei globalen Listenpräferenzen** (#3071) — Enthält der Bestand globale Listenpräferenzen, für den Rückweg über 0224 die passende Vorgängerversion aus dem geprüften Vorab-Backup wiederherstellen. Die Schritte stehen im [Ops-Runbook § 2](docs/ops-runbook.md#2-rollback-prozedur).
 - **Wartungsfenster für Suchindex-Migration** (#3070) — Falls Migration 0203 aussteht, Webdienst und Hintergrundjobs vor dem Datenumbau anhalten. Der [Deploy-Ablauf in § 1.2](docs/ops-runbook.md#12-deploy-schritte) beschreibt den Neustart.
-- **Audit-Anker vor dem ersten Backup** (#3072) — Vor dem ersten Produktionsbackup die Audit-Kettenprüfung für nicht leere Ketten zweimal ausführen. Das [Ops-Runbook § 6.7](docs/ops-runbook.md#67-audit-high-water-mark-sichern-und-pruefen) beschreibt den Nachweis.
+- **Audit-Anker vor dem ersten Backup** (#3072) — Vor dem ersten Produktionsbackup die Audit-Kettenprüfung für nicht leere Ketten zweimal ausführen. Das [Ops-Runbook § 6.7](docs/ops-runbook.md#67-audit-high-water-mark-sichern-und-pruefen-refs-2022) beschreibt den Nachweis.
 
 ### Security
 

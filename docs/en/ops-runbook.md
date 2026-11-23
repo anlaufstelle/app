@@ -245,11 +245,6 @@ Invariants that hold for **every** stack:
 ---
 
 
-### 1.5 Public demo measurement
-
-The regular `.env.demo` can set `UMAMI_PUBLIC_WEBSITE_ID` alongside `UMAMI_WEBSITE_ID`. The public ID covers anonymous selection and confirmed demo starts. The app uses separate consent. Include the current privacy text from `dev-ops/deploy/demo/templates/core/legal/privacy.html` in the regular demo configuration.
-
-If the temporary overlay from #2939 was active, carry the public ID into `.env.demo` during the regular update. Then verify through Compose that neither `hotfix-2939` nor `hotfix-2939-r2` is mounted. Check public selection, the legal pages, both privacy controls and the signed-in consent prompt before removing either temporary directory.
 
 ## 2. Rollback Procedure
 
@@ -3470,4 +3465,4 @@ Check lock-file drift     make deps-check
 <!-- translation-source: docs/ops-runbook.md -->
 <!-- translation-version: v0.99.11 -->
 <!-- translation-date: 2026-11-22 -->
-<!-- source-hash: 5fdd873c42e7fe60eafeb7189072ffa9158c6839 -->
+<!-- source-hash: bebc1dca5bf6eb01e6146d22015525967d971cc4 -->
