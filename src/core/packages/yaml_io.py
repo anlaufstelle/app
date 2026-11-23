@@ -44,6 +44,8 @@ class _UniqueKeySafeLoader(yaml.SafeLoader):
         event = self.peek_event()
         if isinstance(event, yaml.AliasEvent):
             mark = event.start_mark
+            if mark is None:
+                raise AliasNotAllowedError("YAML-Aliase werden in Paketen nicht unterstützt.")
             raise AliasNotAllowedError(f"YAML-Alias in Zeile {mark.line + 1}, Spalte {mark.column + 1}.")
         if self._depth >= MAX_PACKAGE_DEPTH:
             raise PackageYamlLimitError(f"Das Paket überschreitet die maximale YAML-Tiefe von {MAX_PACKAGE_DEPTH}.")
