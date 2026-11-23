@@ -203,7 +203,9 @@ E2E_DEMO_SPECS := \
 .PHONY: test-e2e-demo
 test-e2e-demo:
 	flock -w $(CI_LOCK_TIMEOUT) "$(CI_LOCK)" make tailwind-build
-	flock -w $(CI_LOCK_TIMEOUT) "$(CI_LOCK)" env E2E_DEMO_MODE=1 E2E_SEED_SCALE=demo E2E_PORT_BASE=8854 $(PYTHON) -m pytest $(E2E_DEMO_SPECS) -m e2e --browser chromium --timeout=120 --timeout-method=thread -x -v -rs
+	flock -w $(CI_LOCK_TIMEOUT) "$(CI_LOCK)" env E2E_UMAMI_PUBLIC_WEBSITE_ID=demo-public E2E_UMAMI_WEBSITE_ID=demo-app \
+		E2E_UMAMI_SCRIPT_SRC=https://umami.example.test/script.js \
+		E2E_DEMO_MODE=1 E2E_SEED_SCALE=demo E2E_PORT_BASE=8854 $(PYTHON) -m pytest $(E2E_DEMO_SPECS) -m e2e --browser chromium --timeout=120 --timeout-method=thread -x -v -rs
 
 # --timeout-method=thread ist fuer die E2E-Laeufe Pflicht (Refs #1606): Stirbt
 # Chromium unter CPU-Knappheit weg, dreht die Playwright-Sync-API in einem

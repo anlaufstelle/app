@@ -207,12 +207,12 @@ def _tally_walk(page, base_url, width, role):
     return found
 
 
+@pytest.mark.usefixtures("demo_profile")
 def test_demo_conversion_and_mobile_undo_with_consent_pending(browser, base_url):
     public_id = os.environ.get("E2E_UMAMI_PUBLIC_WEBSITE_ID")
     app_id = os.environ.get("E2E_UMAMI_WEBSITE_ID")
     source = os.environ.get("E2E_UMAMI_SCRIPT_SRC")
-    if not (public_id and app_id and source):
-        pytest.skip("Requires the demo analytics test configuration.")
+    assert public_id and app_id and source, "Demo analytics test configuration is missing"
     origin = urlsplit(source).netloc
     hits = []
 
