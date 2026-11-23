@@ -21,11 +21,8 @@ jobs:
         with:
           python-version: "3.14"
           cache: pip
-      # Refs #819: Ruff-Version aus dem Lockfile ziehen, damit lokale
-      # ``make lint`` und CI dieselbe Version nutzen.
-      - run: pip install -r requirements-dev.txt
-      - run: ruff check src/
-      - run: ruff format --check src/
+      - run: pip install --require-hashes -r requirements-dev.txt
+      - run: make lint PYTHON=python
 
   licenses:
     # Refs #839: pip-licenses prueft jede installierte Dependency gegen die
@@ -94,12 +91,6 @@ jobs:
         with:
           python-version: "3.14"
           cache: pip
-      - run: pip install -r requirements.txt
-      # mypy und django-stubs gemeinsam an den Dev-Lock binden (Refs #2063).
-      - name: Typecheck-Werkzeuge aus dem Dev-Lock installieren
-        run: |
-          MY=$(grep -oE '^mypy==[0-9.]+' requirements-dev.txt)
-          DS=$(grep -oE '^django-stubs\[compatible-mypy\]==[0-9.]+' requirements-dev.txt)
-          test -n "$MY" && test -n "$DS" || { echo "::error::mypy/django-stubs-Pin nicht im Dev-Lock gefunden"; exit 1; }
-          pip install "$MY" "$DS"
-      - run: mypy src/core/services src/core/forms src/core/packages src/core/management/commands
+      # Keep transitive type stubs at the same versions as the local check.
+      - run: pip install --require-hashes -r requirements-dev.txt
+      - run: make typecheck PYTHON=python
