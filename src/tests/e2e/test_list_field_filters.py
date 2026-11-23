@@ -58,6 +58,7 @@ def test_column_catalogue_search_filters_loaded_rows(browser, staff_page, base_u
 
     page.on("request", record_editor_request)
     search.fill(PREFIX + " Kontakt")
+    expect(page.locator('[data-column-catalogue] button[value="search"]')).to_be_hidden()
     assert 0 < choices.count() < total
     for group in page.locator("[data-catalogue-group]:visible h3").all():
         expect(group).to_contain_text(PREFIX + " Kontakt")

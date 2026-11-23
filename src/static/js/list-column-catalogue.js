@@ -42,5 +42,6 @@
     input.addEventListener("keydown", (event) => {
         if (event.key === "Enter" && !event.isComposing) event.preventDefault();
     });
+    if (input.value !== input.defaultValue) filterCatalogue();
     catalogue.querySelector("button[value='search']").hidden = true;
 }());
