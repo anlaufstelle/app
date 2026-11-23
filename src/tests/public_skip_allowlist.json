@@ -2002,6 +2002,13 @@
     "rationale": "The release strip list excludes .env.demo.example; this node checks that excluded artifact."
   },
   {
+    "nodeid": "src/tests/test_perf_budget_check.py",
+    "profile": "public",
+    "reason": ".github/workflows/perf-nightly.yml is excluded from the public snapshot",
+    "exclusion": ".github/workflows/perf-nightly.yml",
+    "rationale": "This module tests the command from the development-only nightly performance workflow."
+  },
+  {
     "nodeid": "src/tests/test_release_checklist_tooling_docs.py",
     "profile": "public",
     "reason": "docs/dev/, scripts/dev/ not in the public snapshot",

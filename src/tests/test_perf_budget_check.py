@@ -9,6 +9,11 @@ import yaml
 
 pytestmark = pytest.mark.architecture
 ROOT = Path(__file__).resolve().parents[2]
+WORKFLOW = ROOT / ".github/workflows/perf-nightly.yml"
+SCRIPT = ROOT / "scripts/dev/check_perf_budgets.py"
+
+if not WORKFLOW.exists():
+    pytest.skip(".github/workflows/perf-nightly.yml is excluded from the public snapshot", allow_module_level=True)
 
 
 @pytest.mark.parametrize("from_repo", [False, True])
@@ -24,13 +29,8 @@ ROOT = Path(__file__).resolve().parents[2]
 def test_perf_budget_check(tmp_path, from_repo, stats, exit_code, message):
     csv = tmp_path / "stats.csv"
     csv.write_text(stats)
-    workflow = ROOT / ".github/workflows/perf-nightly.yml"
-    if not workflow.exists():
-        pytest.skip(".github/workflows/perf-nightly.yml is excluded from the public snapshot")
-    script = ROOT / "scripts/dev/check_perf_budgets.py"
-    if not script.exists():
-        pytest.skip("scripts/dev/ is excluded from the public snapshot")
-    jobs = yaml.safe_load(workflow.read_text())["jobs"]
+    assert SCRIPT.is_file()
+    jobs = yaml.safe_load(WORKFLOW.read_text())["jobs"]
     commands = next(step["run"] for job in jobs.values() for step in job["steps"] if step.get("id") == "budgets")
     commands = commands.replace("python scripts/dev/check_perf_budgets.py perf_stats.csv", '"$1" "$2" "$3"')
     commands = commands.replace("tee budget-report.md", 'tee "$4"')
@@ -41,7 +41,7 @@ def test_perf_budget_check(tmp_path, from_repo, stats, exit_code, message):
             commands,
             "check-perf",
             sys.executable,
-            script,
+            SCRIPT,
             csv,
             tmp_path / "budget-report.md",
         ],
