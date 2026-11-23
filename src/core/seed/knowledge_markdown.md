@@ -2,14 +2,14 @@ Diese Seite zeigt, wie Markdown in der Wissensbasis aussieht. Die Codeblöcke en
 
 ## Interne Links
 
-- Wissensbasis
-- Start
-- Personen
-- Fälle
-- Ereignisse
+- [Wissensbasis][wissen]
+- [Start][start]
+- [Personen][personen]
+- [Fälle][faelle]
+- [Ereignisse][ereignisse]
 - [Aufgaben][aufgaben]
-- {related_title}
-- Zum Abschnitt „Tabellen“
+- [{related_title}][beispielartikel]
+- [Zum Abschnitt „Tabellen“][tabellen]
 
 ```markdown
 [Wissensbasis]({knowledge_index})
@@ -34,7 +34,14 @@ Spitze Klammern machen eine vollständige URL oder eine E-Mail-Adresse zum Autol
 <markdown@example.org>
 ```
 
+[wissen]: {knowledge_index}
+[start]: {dashboard}
+[personen]: {client_list}
+[faelle]: {case_list}
+[ereignisse]: {event_list}
 [aufgaben]: {workitem_inbox}
+[beispielartikel]: {related_url}
+[tabellen]: {tables_anchor}
 
 ## Schrift und Absätze
 
