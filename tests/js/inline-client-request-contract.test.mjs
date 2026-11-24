@@ -31,8 +31,8 @@ it.each([
     expect(result.status, diagnostic).toBe(0);
 });
 
-// Modal focus and validation attributes must survive delayed framework tasks.
-it.each(["validation_then_success", "dialog_network_error", "dialog_timeout"])(
+// Modal interactions must survive delayed framework tasks.
+it.each(["escape_before_settle", "validation_then_success", "dialog_network_error", "dialog_timeout"])(
     "waits for observable completion with delayed tasks: %s", (mode) => {
         const result = spawnSync(process.execPath, ["tests/js/helpers/inline-client-runtime.mjs", mode, "delayed-tasks"], {
             encoding: "utf8", timeout: 20000,

@@ -347,6 +347,9 @@ document.addEventListener("alpine:init", () => {
             if (event.detail.xhr && !this._isCurrentRequest(event.detail.xhr)) return;
             const dialog = this._slot.querySelector('[role="dialog"]');
             if (dialog) {
+                // Escape can click Cancel as soon as the dialog is visible, before HTMX settles.
+                const cancel = dialog.querySelector('[data-inline-client-cancel]');
+                if (cancel) window.htmx.process(cancel);
                 this._open = true;
                 this._makeBackgroundInert();
                 if (!this._backgroundObserver) {

@@ -124,7 +124,26 @@ const selected = async (id) => {
     assert.equal(posted().notes, "Keep draft");
 };
 
-if (mode === "selection") {
+if (mode === "escape_before_settle") {
+    const opener = w.document.getElementById("open");
+    opener.focus();
+    opener.click();
+    const opening = requests.at(-1);
+    opening.respond(modal);
+    assert.ok(pendingSettles.has(w.document.getElementById("client-inline-create-modal")));
+
+    const input = dialogForm().querySelector("input[autofocus]");
+    input.focus();
+    input.dispatchEvent(new w.KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+
+    const closing = requests.at(-1);
+    assert.match(closing.url, /[?&]close=1(?:&|$)/, "Escape must start cancellation before HTMX settles");
+    closing.respond("");
+    await settle();
+    assert.equal(dialogForm(), null);
+    assert.equal(w.document.activeElement, opener);
+    assert.equal(posted().notes, "Keep draft");
+} else if (mode === "selection") {
     c.selectItem({ id: "a", pseudonym: "Person A" });
     await settle();
     c.clientCases = [{ id: "case-a", title: "Case A" }];

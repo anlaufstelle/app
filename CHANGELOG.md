@@ -92,6 +92,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- **Escape in der Inline-Personenanlage** (#2552) — Escape schließt den Dialog schon beim Öffnen und gibt den Fokus an das Kontaktformular zurück.
 - **Tabellen in Wissensartikeln** (#2992) — Markdown-Tabellen erscheinen mit Spaltenausrichtung. Breite Tabellen lassen sich innerhalb des Artikels seitlich scrollen.
 - **Feldgruppen auf Detailseiten** (#2909) — Person, Fall, Episode, Aufgabe und Ereignis zeigen ihre Angaben in den konfigurierten Gruppen. Einklappbare Gruppen lassen sich auf der Detailseite öffnen und schließen.
 - **Hilfetexte für Symbol und Farbe** (#2507) — Die Konfiguration von Dokumentationstypen erklärt Symbol und Farbe als Metadaten für Pakete und Exporte.

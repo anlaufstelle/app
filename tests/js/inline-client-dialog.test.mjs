@@ -6,6 +6,7 @@ const factories = {};
 const controllers = [];
 beforeAll(async () => {
     window.Alpine = Alpine;
+    window.htmx = { process: vi.fn() };
     const register = Alpine.data.bind(Alpine);
     vi.spyOn(Alpine, "data").mockImplementation((name, factory) => {
         factories[name] = factory;
