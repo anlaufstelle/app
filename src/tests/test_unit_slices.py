@@ -74,13 +74,13 @@ def test_weights_include_all_duration_phases(tmp_path):
 @pytest.mark.parametrize(
     "status, missing", [("success", False), ("failure", False), ("cancelled", False), ("success", True)]
 )
-def test_coverage_gate_requires_success_and_all_three_files(tmp_path, status, missing):
-    for index in range(1, 4):
+def test_coverage_gate_requires_success_and_all_five_files(tmp_path, status, missing):
+    for index in range(1, 6):
         directory = tmp_path / f"unit-coverage-{index}"
         directory.mkdir()
-        if not (missing and index == 2):
+        if not (missing and index == 5):
             (directory / f".coverage.{index}").write_bytes(b"coverage")
-    result = invoke("--coverage-dir", tmp_path, "--test-result", status)
+    result = invoke("--coverage-dir", tmp_path, "--slices", 5, "--test-result", status)
     assert result.returncode == (0 if status == "success" and not missing else 2), result.stderr
 
 
@@ -88,19 +88,30 @@ def test_workflow_combines_coverage_after_all_slices():
     import yaml
 
     jobs = yaml.safe_load((ROOT / ".github/workflows/test.yml").read_text())["jobs"]
-    assert jobs["test"]["strategy"]["matrix"]["slice"] == [1, 2, 3]
+    indexes = jobs["test"]["strategy"]["matrix"]["slice"]
+    assert indexes == [1, 2, 3, 4, 5]
     assert jobs["test"]["strategy"]["fail-fast"] is False
     assert jobs["test"]["timeout-minutes"] == 35
     combine = jobs["coverage"]
     assert combine["needs"] == ["test"]
     assert combine["if"] == "always()"
-    commands = "\n".join(step.get("run", "") for step in combine["steps"])
-    assert "needs.test.result" in commands
-    assert "--coverage-dir" in commands
-    assert "coverage combine" in commands
-    assert "coverage report --fail-under=96" in commands
+    gate = next(step for step in combine["steps"] if "make test-unit-combine" in step.get("run", ""))
+    assert gate["env"]["TEST_RESULT"] == "${{ needs.test.result }}"
+    coverage_recipe = subprocess.run(
+        ["make", "--no-print-directory", "-n", "test-unit-combine", "TEST_RESULT=failure"],
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+        check=True,
+    ).stdout
+    validate, combine_coverage, report = coverage_recipe.splitlines()
+    assert f'--coverage-dir unit-coverage --slices {len(indexes)} --test-result "failure"' in validate
+    coverage_dirs = [f"unit-coverage/unit-coverage-{index}" for index in indexes]
+    assert combine_coverage.split()[1:] == ["-m", "coverage", "combine", *coverage_dirs]
+    assert "coverage report --fail-under=96" in report
     slice_commands = "\n".join(step.get("run", "") for step in jobs["test"]["steps"])
     assert "make test-unit-slice" in slice_commands
+    assert "UNIT_SLICES=${{ strategy.job-total }}" in slice_commands
     recipe = subprocess.run(
         ["make", "-n", "test-unit-slice", "INDEX=1"], cwd=ROOT, capture_output=True, text=True, check=True
     )

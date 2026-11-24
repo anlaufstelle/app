@@ -790,7 +790,7 @@ help:
 	@echo "nightly-guards: perf smoke (medium/large seed), complete demo gate, public skip profile, docs screenshots; red at the end, not at the first failure"
 
 # File-based unit slices use the same collection and coverage path as CI (Refs #2598).
-UNIT_SLICES ?= 3
+UNIT_SLICES ?= 5
 UNIT_WORKERS ?= 2
 UNIT_COVERAGE_DIR ?= unit-coverage
 .PHONY: test-unit-slice test-unit-combine test-unit-weights
