@@ -23,7 +23,7 @@ Version 0.99.12 bringt kombinierbare Feldfilter und persönliche Ansichten für 
 
 ### Security
 
-- **Sicherheitsupdates für PostgreSQL und ClamAV** (#2931) — Die gepinnten Images beheben den libxml2-Befund CVE-2026-86144. PostgreSQL bleibt auf Version 18.7.
+- **Sicherheitsupdates für PostgreSQL und ClamAV** (#2931) — Der Stage-Build bleibt auf PostgreSQL 18.7 und verwendet libxml2 2.13.9-r2. Das Startwerkzeug gosu 1.20 wurde mit Go 1.27.4 gebaut.
 - **Suchindizes für Personen und Fälle** (#2865) — Abgeleitete Indizes erfassen zulässige, unverschlüsselte Felder der Stufe Normal im Klartext und folgen Schutzänderungen, Löschung und Schlüsselrotation. Die Freitextsuche über Zusatzfelder ist für 0.99.13 vorgesehen.
 - **Kontoschutz und Änderungshistorie** (#3029, #2908, #2919) — Die Laufzeit-Datenbankrolle berücksichtigt Anmeldesperren. Bei Passwortwechsel greift 2FA. Backup-Codes lassen sich erneut ausstellen, Webhooks melden Anmeldealarme und die Historie verbirgt höher eingestufte Werte.
 - **Prüfung der Audit-Kette** (#3060) — Die Prüfung meldet alle Brüche in der Kette und gleicht Audit-Anker bei parallelen Prüfungen, Stilllegungen und Reaktivierungen geordnet ab.

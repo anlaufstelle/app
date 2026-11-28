@@ -889,7 +889,12 @@ class TestReleaseGatesResult:
 
 
 def _postgres() -> str:
-    return next(ref for ref in _compose_images() if ref.startswith("postgres:"))
+    compose = yaml.safe_load(COMPOSE.read_text(encoding="utf-8"))
+    return compose["services"]["db"]["image"]
+
+
+def _postgres_repository() -> str:
+    return _postgres().split("@")[0].split(":")[0]
 
 
 def _with_go_findings(ref: str, platform: str, targets: list[str]) -> str:
@@ -914,7 +919,7 @@ class TestBinaryScopedExceptions:
     def _entry(self, **overrides):
         return {
             "vulnerability": "CVE-2026-0002",
-            "image": "postgres",
+            "image": _postgres_repository(),
             "package": "stdlib",
             "target": "/usr/local/bin/gosu",
             "reason": "Helper that only runs in the entrypoint.",
@@ -979,7 +984,7 @@ CONTROL = "CVE-2026-0002"  # an eligible finding scanned under the same clock
 
 
 def _third_party_ref() -> str:
-    return next(ref for ref in _compose_images() if ref.startswith("postgres"))
+    return _postgres()
 
 
 def _other_third_party_ref() -> str:
@@ -1191,7 +1196,7 @@ class TestGracePeriodForThirdPartyFixes:
     def test_valid_exception_takes_precedence_over_the_grace_period(self, tmp_path, monkeypatch):
         entry = {
             "vulnerability": "CVE-2026-0001",
-            "image": "postgres",
+            "image": _postgres_repository(),
             "package": "openssl",
             "reason": "Decided case by case.",
             "expires": "2026-12-01",

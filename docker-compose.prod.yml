@@ -11,7 +11,7 @@ name: anlaufstelle-prod
 services:
   db:
     logging: *default-logging
-    image: postgres:18.7-alpine3.23@sha256:339a86bf416979bb4d3d2e30a1f9e096e7302564faff4151b804cf53463059d5
+    image: ghcr.io/anlaufstelle/stage-postgres@sha256:cf2108c3e65ccc6709796fb823c1b8fcd98fcb17953a5d0c9004b4058427a1b2
     # Container-Runtime-Hardening (Refs #1374): kein Privilege-Escalation,
     # cap_drop ALL. Postgres startet als root (chmod/chown Datadir + Socket,
     # dann Drop auf postgres), daher CHOWN/FOWNER/SETUID/SETGID zurueck
