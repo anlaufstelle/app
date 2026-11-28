@@ -23,8 +23,8 @@ erst client-seitig injiziert, NACHDEM der/die Nutzer:in zugestimmt hat
       {% trans "Diese Demo verwendet Umami-Analyse inklusive Sitzungsaufzeichnung (Recording) und Heatmaps." %}
       {% trans "Nach der Anmeldung werden Ihre Interaktionen pseudonym aufgezeichnet und ausgewertet, um die Demo zu verbessern; das geschieht nur mit Ihrer Zustimmung. Ohne Zustimmung bleibt die Demo uneingeschränkt nutzbar." %}
       {% if DEMO_LEGAL_PRIVACY_URL %}
-      <a href="{{ DEMO_LEGAL_PRIVACY_URL }}" rel="noopener" target="_blank" class="text-accent hover:underline">{% trans "Datenschutzerklärung" %}</a>{% if DEMO_LEGAL_IMPRINT_URL %} ·
-      <a href="{{ DEMO_LEGAL_IMPRINT_URL }}" rel="noopener" target="_blank" class="text-accent hover:underline">{% trans "Impressum" %}</a>{% endif %}
+      <a href="{{ DEMO_LEGAL_PRIVACY_URL }}" rel="noopener" target="_blank" class="text-accent underline">{% trans "Datenschutzerklärung" %}</a>{% if DEMO_LEGAL_IMPRINT_URL %} ·
+      <a href="{{ DEMO_LEGAL_IMPRINT_URL }}" rel="noopener" target="_blank" class="text-accent underline">{% trans "Impressum" %}</a>{% endif %}
       {% endif %}
     </p>
     <div class="flex flex-wrap gap-2 shrink-0">
