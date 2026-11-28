@@ -21,7 +21,7 @@ from contextlib import contextmanager
 
 import pytest
 from django.contrib.contenttypes.models import ContentType
-from django.db import connection
+from django.db import connection, transaction
 from django.utils import timezone
 
 from core.models import Activity, AuditLog, Client, DocumentType, Event, FieldCondition, FieldGroup
@@ -69,8 +69,8 @@ def rls_test_role(request, django_db_blocker):
     (``rls_test_role_gw0`` …), weil Postgres-Rollen cluster-global sind und
     zwei Worker sonst beim ``CREATE``/``DROP`` kollidieren (Refs #1479, TST-03).
     Idempotent: bei wiederholtem Lauf wird die Rolle nicht doppelt angelegt.
-    Grants auf schema + alle Tabellen + Sequenzen, damit die Rolle ueberhaupt
-    SELECT/INSERT ausfuehren kann.
+    Grants auf Schema, Tabellen und Sequenzen. Default-Grants gelten auch
+    fuer Tabellen und Sequenzen, die Migrationstests neu anlegen.
 
     Yield-Teardown mit **REVOKE vor DROP**: die Grants erzeugen sonst eine
     Abhaengigkeit (``role cannot be dropped because some objects depend on
@@ -100,6 +100,11 @@ def rls_test_role(request, django_db_blocker):
         cur.execute(f"GRANT USAGE ON SCHEMA public TO {role}")
         cur.execute(f"GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO {role}")
         cur.execute(f"GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO {role}")
+        cur.execute(
+            f"""ALTER DEFAULT PRIVILEGES IN SCHEMA public
+                GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO {role}"""
+        )
+        cur.execute(f"ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT USAGE, SELECT ON SEQUENCES TO {role}")
 
     yield role
 
@@ -109,6 +114,10 @@ def rls_test_role(request, django_db_blocker):
             f"""
                 DO $do$ BEGIN
                     IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = '{role}') THEN
+                        ALTER DEFAULT PRIVILEGES IN SCHEMA public
+                            REVOKE USAGE, SELECT ON SEQUENCES FROM {role};
+                        ALTER DEFAULT PRIVILEGES IN SCHEMA public
+                            REVOKE SELECT, INSERT, UPDATE, DELETE ON TABLES FROM {role};
                         REVOKE USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public FROM {role};
                         REVOKE SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public FROM {role};
                         REVOKE USAGE ON SCHEMA public FROM {role};
@@ -149,6 +158,18 @@ def as_rls_role(role_name, facility_id=None):
             yield cur
         finally:
             cur.execute("RESET ROLE")
+
+
+@pytest.mark.django_db(transaction=True)
+def test_rls_role_receives_grants_on_recreated_tables_and_sequences(rls_test_role):
+    with transaction.atomic(), connection.cursor() as cur:
+        cur.execute("CREATE TABLE rls_fixture_recreated_table (id bigserial PRIMARY KEY)")
+        cur.execute("DROP TABLE rls_fixture_recreated_table")
+        cur.execute("CREATE TABLE rls_fixture_recreated_table (id bigserial PRIMARY KEY)")
+        with as_rls_role(rls_test_role) as role_cursor, transaction.atomic():
+            role_cursor.execute("INSERT INTO rls_fixture_recreated_table DEFAULT VALUES RETURNING id")
+            assert role_cursor.fetchone() == (1,)
+        transaction.set_rollback(True)
 
 
 @pytest.fixture
