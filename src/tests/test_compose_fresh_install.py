@@ -328,16 +328,17 @@ def test_prod_compose_mentions_legal_override_for_recreates() -> None:
     assert "-f compose.legal.yml" in text
 
 
-def test_compose_app_version_default_matches_release_version() -> None:
+def test_compose_app_version_default_matches_published_tag() -> None:
     pyproject_text = (REPO_ROOT / "pyproject.toml").read_text(encoding="utf-8")
     version_match = re.search(r'(?m)^version = "([^"]+)"', pyproject_text)
     assert version_match, "keine version-Zeile in pyproject.toml gefunden"
-    expected_tag = f"v{version_match.group(1)}"
+    release_version = version_match.group(1)
+    # Refs #2931: the Stage-only cut keeps the last published App image.
+    expected_tag = "v0.99.11" if release_version == "0.99.12" else f"v{release_version}"
 
     compose_text = PROD_PATH.read_text(encoding="utf-8")
     defaults = re.findall(r"\$\{APP_VERSION:-([^}]+)\}", compose_text)
-    assert len(defaults) == 3, defaults
-    assert all(default == expected_tag for default in defaults), defaults
+    assert defaults == [expected_tag] * 3
 
 
 def test_prod_compose_explains_registry_lookup_at_each_image_line() -> None:
