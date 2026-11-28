@@ -2004,7 +2004,7 @@
   {
     "nodeid": "src/tests/test_perf_budget_check.py",
     "profile": "public",
-    "reason": ".github/workflows/perf-nightly.yml is excluded from the public snapshot",
+    "reason": "Public snapshot excludes .github/workflows/perf-nightly.yml and scripts/dev/",
     "exclusion": ".github/workflows/perf-nightly.yml",
     "rationale": "This module tests the command from the development-only nightly performance workflow."
   },

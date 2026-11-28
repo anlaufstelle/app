@@ -13,7 +13,7 @@ WORKFLOW = ROOT / ".github/workflows/perf-nightly.yml"
 SCRIPT = ROOT / "scripts/dev/check_perf_budgets.py"
 
 if not WORKFLOW.exists():
-    pytest.skip(".github/workflows/perf-nightly.yml is excluded from the public snapshot", allow_module_level=True)
+    pytest.skip("Public snapshot excludes .github/workflows/perf-nightly.yml and scripts/dev/", allow_module_level=True)
 
 
 @pytest.mark.parametrize("from_repo", [False, True])
