@@ -52,6 +52,6 @@ Field filters remain JSONB queries; no denormalized value table is introduced. P
 - [Threat model](../threat-model.md)
 
 <!-- translation-source: docs/adr/052-strukturierte-feldfilter.md -->
-<!-- translation-version: v0.99.11 -->
+<!-- translation-version: v0.99.12 -->
 <!-- source-hash: 4773aecbb299f902fe4d8fe50b5d6929912cab67 -->
 <!-- translation-date: 2026-11-17 -->

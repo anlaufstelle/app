@@ -8,83 +8,47 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Erforderliche Betreiber-Aktionen
 
+- Keine.
+
+## [0.99.12] - 2026-11-28
+
+Version 0.99.12 bringt kombinierbare Feldfilter und persönliche Ansichten für Kontakte, Personen und Fälle, eine Wissensdatenbank für Einrichtungen sowie eine anpassbare Startseite und verbessert die mobile Bedienung, den Offline-Abgleich, die Verwaltung von Dokumentationstypen und die Nachweise für Datensicherung und Aufbewahrung.
+
+### Erforderliche Betreiber-Aktionen
+
 - **PostgreSQL- und ClamAV-Images aktualisieren** (#2915) — Nach einem Backup die neu gepinnten Images für PostgreSQL und ClamAV beziehen und beide Dienste mit den Compose-Dateien des Stacks neu erstellen. Die Schritte stehen im [Ops-Runbook § 1.2](docs/ops-runbook.md#12-deploy-schritte).
-- **Rückweg bei globalen Listenpräferenzen** (#3071) — Enthält der Bestand globale Listenpräferenzen, für den Rückweg über 0224 die passende Vorgängerversion aus dem geprüften Vorab-Backup wiederherstellen. Die Schritte stehen im [Ops-Runbook § 2](docs/ops-runbook.md#2-rollback-prozedur).
 - **Wartungsfenster für Suchindex-Migration** (#3070) — Falls Migration 0203 aussteht, Webdienst und Hintergrundjobs vor dem Datenumbau anhalten. Der [Deploy-Ablauf in § 1.2](docs/ops-runbook.md#12-deploy-schritte) beschreibt den Neustart.
+- **Rückweg bei globalen Listenpräferenzen** (#3071) — Enthält der Bestand globale Listenpräferenzen, für den Rückweg über 0224 die passende Vorgängerversion aus dem geprüften Vorab-Backup wiederherstellen. Die Schritte stehen im [Ops-Runbook § 2](docs/ops-runbook.md#2-rollback-prozedur).
 - **Audit-Anker vor dem ersten Backup** (#3072) — Vor dem ersten Produktionsbackup die Audit-Kettenprüfung für nicht leere Ketten zweimal ausführen. Das [Ops-Runbook § 6.7](docs/ops-runbook.md#67-audit-high-water-mark-sichern-und-pruefen-refs-2022) beschreibt den Nachweis.
 
 ### Security
 
 - **Sicherheitsupdates für PostgreSQL und ClamAV** (#2931) — Die gepinnten Images beheben den libxml2-Befund CVE-2026-86144. PostgreSQL bleibt auf Version 18.7.
-- **Personen- und Fallsuchindizes vorbereiten** (#2865) — Neue abgeleitete Indizes speichern geeignete unverschlüsselte Feldwerte der Stufe Normal im Klartext und werden bei Schutzänderungen, Löschung und Schlüsselrotation gepflegt. Die Erweiterung der Suchabfragen bleibt bis zur Entscheidung über die Protokollierung offen.
-- **Anmeldesperre, zweiter Faktor und Historie** (#3029) — Die Anmeldesperre greift auch unter der Laufzeit-Datenbankrolle, und ein Passwortwechsel setzt bei eingerichteter 2FA den zweiten Faktor voraus. Die Änderungshistorie verbirgt Werte, deren Feld nachträglich höher eingestuft wurde; die Kettenprüfung meldet jeden Bruch statt nur den ersten.
-- **Historische Personenzahlen** (#3074) — Berichte unterdrücken Gruppen, wenn ihre historische Personenzahl nur aus gleich großen Ereignisbeständen abgeleitet wurde.
-- **Gleichzeitige Audit-Kettenprüfungen** (#3060) — Parallele Prüfungen schreiben externe Audit-Anker, Stilllegungen und Reaktivierungen in derselben Reihenfolge fort.
-- **Schutz für Wissensartikel** (#3041) — Die Sensitivität des Artikeltyps und der Zusatzfelder begrenzt die Sichtbarkeit je Rolle. Zusatzfelder können verschlüsselt gespeichert werden.
-- **2FA-Backup-Codes erneuern** (#2908) — Mit gültiger E-Mail-Adresse lassen sich Backup-Codes mit Passwort und aktuellem Authenticator- oder unbenutztem Backup-Code erneuern. Nach der Anmeldung mit dem letzten Backup-Code genügt in derselben Sitzung für fünf Minuten das Passwort.
-- **Anmeldealarme per Webhook** (#2919) — Der nächste vollständige Datenschutz-Scan versendet bereits protokollierte Alarme für Systemadmin-Konten über den eingerichteten Webhook.
-- **Grenzen beim Einlesen von YAML-Paketen** (#2829) — Der Paketleser weist Aliase sowie Eingaben über seinen Größen- und Strukturgrenzen zurück und liest Uhrzeiten als Text.
+- **Suchindizes für Personen und Fälle** (#2865) — Abgeleitete Indizes erfassen zulässige, unverschlüsselte Felder der Stufe Normal im Klartext und folgen Schutzänderungen, Löschung und Schlüsselrotation. Die Freitextsuche über Zusatzfelder ist für 0.99.13 vorgesehen.
+- **Kontoschutz und Änderungshistorie** (#3029, #2908, #2919) — Die Laufzeit-Datenbankrolle berücksichtigt Anmeldesperren. Bei Passwortwechsel greift 2FA. Backup-Codes lassen sich erneut ausstellen, Webhooks melden Anmeldealarme und die Historie verbirgt höher eingestufte Werte.
+- **Prüfung der Audit-Kette** (#3060) — Die Prüfung meldet alle Brüche in der Kette und gleicht Audit-Anker bei parallelen Prüfungen, Stilllegungen und Reaktivierungen geordnet ab.
+- **Schutz für Wissensartikel** (#3041) — Artikeltypen und Zusatzfelder berücksichtigen Sensitivitätsrechte. Zusatzfelder können verschlüsselt gespeichert werden.
+- **Historische Personenzahlen und Konfigurationspakete** (#3074, #2829) — Berichte unterdrücken Gruppen mit unsicherem historischen Personenbezug. Der YAML-Paketimport begrenzt Größe und Struktur und weist Aliase zurück.
 
 ### Added
 
-- **Artikelpapierkorb und Artikelstatistik** (#2991) — Einrichtungen wählen, ob die Redaktion Artikel direkt in den Papierkorb verschiebt oder eine zweite Person zustimmen muss. Die Artikelstatistik wertet Erstveröffentlichungen nach Zeitraum, Kategorie und Typ aus.
-- **Aufbewahrungssperren je Einrichtung** (#2979) — Unter Datenschutz stehen Legal Holds mit Wiedervorlagen und protokollierter Einsicht in gesicherte Artikelfassungen. Aktive Sperren schützen betroffene Bestandsdaten und Anhänge auch vor Bearbeitung.
-- **Markdown-Musterartikel für die Demo** (#3025) — Die Beispieldaten enthalten einen Wissensartikel mit kopierbaren Markdown-Beispielen und einem internen Querverweis. Erneutes Seeden lässt redaktionelle Änderungen erhalten.
-- **Aktivitätenliste** (#2996) — Sichtbare Aktivitäten nach Aktion, Objekttyp, Zeitraum oder Schicht filtern und nach Personenpseudonym oder Kontoname suchen. Details lassen sich direkt in der Liste öffnen.
-- **Standard-Dokumentationstyp je Träger** (#2998) — Einrichtungen können unter „Dokumentationstypen“ je einen Standard für Kontakte und Ereignisse, Personen, Fälle, Episoden und Aufgaben wählen. Die Vorauswahl berücksichtigt die Sensitivitätsrechte der Rolle.
-- **Erstellt von und Datensatz-IDs** (#2997) — In Personen, Fällen, Dateien, Importen und Papierkörben lässt sich „Erstellt von“ als persönliche Spalte wählen, Konten anderer Einrichtungen erscheinen dort, im Importlauf und bei „Gelöscht von“ als „Nicht verfügbar“. Verwaltungstabellen zeigen die ID des Eintrags.
-- **Schnellvorlagen für Anlageformulare** (#2843) — Die Anwendungsbetreuung pflegt und löscht wiederkehrende Vorbelegungen in der Konfiguration. Bei der Anlage eines Eintrags kann das Team eine passende Vorlage laden.
-- **Arbeitsbausteine auf der Startseite** (#3014) — Das Layout bietet aktive Hausverbote, Wiedervorlagen, eigene letzte Bearbeitungen, Kontakt-Schnellvorlagen und angeheftete Ansichten. Kritische Ereignisse verlinken ihre Einträge.
-- **Persönliche Startseite** (#1813) — Assistenz, Fachkraft und Anwendungsbetreuung öffnen eine eigene Übersicht. Sie erscheint nach der Anmeldung und nach einem Passwortwechsel. Die Bausteine der Startseiten lassen sich pro Konto einblenden und anordnen.
-- **Feldvorlagen aus Kopie** (#2837) — Ähnliche Feldvorlagen lassen sich aus bestehenden Vorlagen anlegen. Das Formular übernimmt die Feldeinstellungen und lässt die Berichtszuordnung frei.
-- **Direktlinks zu kritischen Audit-Ereignissen** (#2921) — System- und Compliance-Dashboard verlinken ihre kritischen Ereignisse der letzten 24 Stunden. Die Filter bleiben beim Blättern und beim Export erhalten.
-- **Aktive Aufbewahrungssperren erkennen** (#2920) — Personen, Fälle und Ereignisse zeigen im Kopfbereich einen Hinweis auf wirksame Aufbewahrungssperren. In der Fallliste markiert ein Badge betroffene Fälle.
-- **Kalender und Uhrzeitauswahl** (#2845) — Datums- und Zeitfelder bieten neben der lokalisierten Eingabe eine Browser-Auswahl. Die Auswahl steht auch in Offline-Formularen zur Verfügung.
-- **Startzustand für Feldgruppen** (#2905) — Bei einklappbaren Feldgruppen lässt sich festlegen, ob sie im Formular und in der Vorschau geschlossen starten. Feldfehler öffnen die betreffende Gruppe.
-- **Wissensdatenbank für Einrichtungen** (#94) — Das Team findet unter `/knowledge/` veröffentlichte Markdown-Artikel über die Volltextsuche und nach Kategorien. Die Redaktion verwaltet Artikel in einer Tabelle und kann archivierte Artikel lesen und reaktivieren.
-- **Filter für die Redaktion** (#2993) — Wissensartikel lassen sich nach Status und Kategorie filtern. Die Redaktion sieht die Trefferzahl und kann einzelne Filter direkt entfernen.
-- **Dokumentationstypen für Wissensartikel** (#2994) — Einrichtungen können mehrere Artikeltypen mit eigenen Zusatzfeldern anlegen. Vor einem Typwechsel zeigt das Anlageformular die ausgefüllten Felder an, deren Angaben dabei verworfen würden.
-- **Persönliche Ansichten der Wissensredaktion** (#2995) — Die Redaktion filtert nach Typ, Zusatzfeldern und Änderungszeitraum, wählt Spalten einschließlich „Erstellt von“, sortiert und speichert Ansichten. Angeheftete Filter sind direkt erreichbar und markierte Artikel lassen sich gemeinsam archivieren oder reaktivieren.
-- **Auswahlwerte in der Strichliste** (#2812) — Die Strichliste erfasst Einfachauswahl und Ja/Nein mit Direktbuttons oder im Kurzformular. Offline erfasste Werte werden beim Abgleich geprüft.
-- **Kontakte nach Feldwerten filtern** (#2821, #2822, #2823, #2824) — Das Filterpanel bietet Ja/Nein, Auswahl, Mehrfachauswahl, Zahlen- und Datumsgrenzen sowie leere Werte für zulässige Felder; aktive Bedingungen lassen sich einzeln entfernen. Gültige Hausverbote sind direkt filterbar und aus dem Zeitstrom erreichbar.
-- **Personen gezielt eingrenzen** (#2857, #2858, #2861) — Personen lassen sich nach eigenen Feldwerten, mindestens einem passenden sichtbaren Kontakt und gültigem Hausverbot filtern. Typ, Kontaktzeitraum, Stufe und Altersgruppe können kombiniert werden.
-- **Fälle nach eigenen und verknüpften Angaben filtern** (#2860, #2859, #2862) — Die Fallliste kombiniert Status, eigene Feldbedingungen und mindestens einen passenden sichtbaren Kontakt samt Zeitraum. Aktive Bedingungen bleiben als einzeln entfernbare Chips sichtbar.
-- **Persönliche Filter speichern** (#2911) — Filter für Kontakte, Personen und Fälle lassen sich ausdrücklich speichern, laden, ändern, kopieren und löschen; Namen und Bedingungen werden verschlüsselt gespeichert. Freitext wird nicht gespeichert, und nach Rechte- oder Feldänderungen wird eine ungültige Definition erst nach ausdrücklicher Anpassung wieder ausgeführt.
-- **Persönliche Listenspalten** (#2904) — Spalten und mobile Angaben für Personen, Kontakte, Fälle und Feldvorlagen lassen sich wählen, ordnen und zurücksetzen; direkte Personen-/Fallbezüge zeigen aktuelle Werte. Ausgegebene dynamische Personen-/Fallangaben werden gesammelt ohne Zellwerte oder Kennungen betroffener Personen und Fälle protokolliert.
-- **Tabellen sortieren** (#2927) — Personen, Kontakte, Fälle und Feldvorlagen lassen sich nach zulässigen Grund- und Feldangaben auf- oder absteigend sortieren. Tabellenköpfe und die mobile Sortierauswahl wirken auf die gesamte gefilterte Liste vor dem Seitenwechsel.
-- **Benannte Gesamtansichten** (#2928) — Persönliche Ansichten speichern Filter, Spaltenreihenfolge und Sortierung gemeinsam und verschlüsselt. Sie lassen sich laden, ausdrücklich überschreiben, als neue Ansicht speichern und nach Feld- oder Rechteänderungen gezielt anpassen.
-- **Persönliche Standardansicht** (#2930) — Eine benannte Ansicht kann pro Liste beim Öffnen automatisch geladen werden. Direkte Listenlinks und „Alle zurücksetzen“ haben Vorrang.
-- **Werte und Kontakte ausschließen** (#2941) — Listen können Auswahlwerte, Dokumentationstypen und erfassende Konten ausschließen und nach ausgefüllten Zahl- und Datumsfeldern filtern. Personen und Fälle lassen sich ohne passenden sichtbaren Kontakt finden, bei Bedarf allein nach Kontaktzeitraum.
-- **Sammelaktionen mit Prüfseite** (#2923) — Für markierte Zeilen der aktuellen Seite stehen Personen-Löschanträge, Kontaktlöschungen oder -anträge, Fallverantwortung und Fallstatus sowie Löschentscheidungen bereit. Eine Prüfseite zeigt die Folgen; jeder Eintrag erhält ein eigenes Ergebnis unter den bisherigen Rechten und Vier-Augen-Regeln.
-- **Schnellaktionen mit Favoriten** (#2870) — Am Desktop klappt „Neu erstellen“ die für die Rolle verfügbaren Aktionen auf, mobil öffnet die bevorzugte Aktion direkt das Formular. Favoriten und die Reihenfolge bleiben je Konto und Einrichtung auf diesem Gerät gespeichert.
-- **Privater Schmierzettel** (#2935) — Im eigenen Profil steht ab Fachkraft eine private, verschlüsselte Markdown-Notiz zur Verfügung. Die Einrichtung kann die Löschfrist einstellen.
-- **Stoppuhr an Zahlenfeldern** (#2783) — Zahlenfelder können beim Anlegen eines Kontakts eine Stoppuhr anbieten, die die Dauer misst und in ganzen Minuten einträgt, auch offline. Bestehende Einrichtungen schalten sie in der Feldvorlage „Dauer“ mit „Stoppuhr anbieten“ ein; die Pakete bringen sie für neue Einrichtungen mit.
-- **Rollenvorschau für Dokumentationstypen** (#2523) — Die Anwendungsbetreuung sieht im leeren Formular, welche Felder die gewählte Rolle sieht. Die Vorschau kennzeichnet ausgeblendete Pflichtfelder.
-- **Zeitfenster verwalten** (#2842) — Die Anwendungsbetreuung pflegt Zeitfenster in der Verwaltung, auch über Mitternacht und mit vorübergehender Deaktivierung.
-- **Link als Feldtyp** (#2856) — Feldvorlagen können Webadressen speichern und als anklickbare Links anzeigen. Beim Öffnen wird die Adresse der Anlaufstelle-Seite nicht an die Zielseite übertragen.
-- **Warnschwellen für Aufbewahrungsfristen** (#1881) — Die Anwendungsbetreuung stellt die rote und gelbe Vorwarnzeit unter „Datenschutz und Fristen“ ein.
+- **Kontakte, Personen und Fälle nach Feldwerten filtern** (#2821, #2857, #2860, #2941) — Filter kombinieren Feld- und Ausschlussbedingungen nach Berechtigung, passende und fehlende sichtbare Kontakte sowie aktive Hausverbote.
+- **Persönliche Filter, Ansichten und Spalten** (#2911, #2904, #2927, #2928, #2930) — Filter, Spaltenreihenfolge und Sortierung lassen sich verschlüsselt in persönlichen Ansichten sichern und als Standard laden. Spalten zeigen zulässige Feldangaben, direkte Personen- und Fallbezüge sowie je nach Liste die erstellenden Konten.
+- **Sammelaktionen mit Prüfseite** (#2923) — Markierte Zeilen lassen sich gesammelt bearbeiten. Die Prüfseite zeigt die Folgen und meldet anschließend je Eintrag, ob die geplante Aktion mit den vorhandenen Rechten möglich war.
+- **Wissensdatenbank je Einrichtung** (#94, #2995, #2991) — Das Team findet Markdown-Artikel per Suche und Kategorie. Die Redaktion konfiguriert Typen und Felder, speichert Ansichten, archiviert gesammelt und wertet Veröffentlichungen aus. Im Papierkorb ist eine Löschfreigabe möglich.
+- **Persönliche Startseite und Schnellaktionen** (#2870, #2843) — Rollenbezogene Startseiten zeigen Wiedervorlagen, Hausverbote, Ansichten und letzte Bearbeitungen. Pro Konto lassen sich Bausteine anordnen und Aktionen favorisieren. Vorlagen beschleunigen die Erfassung.
+- **Aktivitäten und Audit-Ereignisse** (#2996) — Die Aktivitätenliste lässt sich nach Aktion, Objekttyp, Zeitraum und Schicht filtern. Berechtigte Personen gelangen aus den Übersichten zu kritischen Audit-Ereignissen und aus dem Aktivitätenverlauf zu neu angelegten Fällen.
+- **Aufbewahrungssperren und Warnfristen** (#2979, #1881) — Die Übersicht zeigt je Einrichtung wirksame Sperren mit Wiedervorlagen und protokollierter Einsicht. Detailseiten und Falllisten kennzeichnen betroffene Daten. Die Warnschwellen für Aufbewahrungsfristen sind einstellbar.
+- **Dokumentationstypen und Feldvorlagen** (#2998, #2523, #2856) — Einrichtungen können Standardtypen wählen, Feldvorlagen kopieren, Webadressen als Feldtyp nutzen und die Sichtbarkeit eines leeren Formulars für eine gewählte Rolle prüfen.
+- **Strichliste, Zeitangaben und Notizblock** (#2812, #2783, #2842, #2935) — Die Strichliste erfasst Auswahlwerte, Zahlfelder können eine Stoppuhr anbieten und Zeitfenster lassen sich auch über Mitternacht pflegen. Fachkräfte erhalten eine private verschlüsselte Notiz mit einstellbarer Aufbewahrungsfrist.
 
 ### Changed
 
-- **Passende Einstellungen für Dokumentationstypen** (#3024) — Die Entität bestimmt, welche Einstellungen gelten. Bei Ereignissen zeigt das Formular, welche Rollen die Strichliste nutzen können, und welche Berichte der gewählte Schlüssel speist.
-- **Einheitliche Begriffe für Kontaktstufen** (#1846) — Einstellungen und Aktivitätsmeldungen verwenden die Bezeichnungen der Kontaktstufen auch für Fristen und Stufenwechsel.
-- **Spalten als Links zum Eintrag** (#2973) — Geeignete Listenspalten können den Eintrag öffnen. Wenn eine Zeile keinen verlinkten Wert hat, führt „Öffnen“ unter „Aktionen“ zum Eintrag.
-- **„Verlassen“ persönlich anzeigen** (#2971) — Mobil steht der Knopf links neben der Suche, bei starker Vergrößerung steht die Suche in einer eigenen Zeile darunter. Im Profil lässt er sich ausblenden, die Tastenkürzel bleiben verfügbar. Auf Geräten ohne Tastatur gibt es dann keinen Schnellausstieg mehr.
-- **Rücklink zur Ausgangsseite** (#3016) — Wer ein Objekt aus einer internen Leseseite öffnet, kann zu ihr mit ihren Filtern zurückkehren. Nach dem Speichern führt der Rücklink zum Standardziel, wenn das Bearbeitungsformular die Ausgangsseite war.
-- **Passende Einstellungen für Feldvorlagen** (#3018) — Feldtyp und Schutz bestimmen Eingaben und Vorgaben. Gesperrte Schalter erklären ihren Grund. Verschlüsselung schaltet Freitextsuche und Feldfilter aus.
-- **Ereignisliste** (#2958) — Navigation, Überschrift, Suche und gespeicherte Ansichten verwenden durchgehend „Ereignisse“.
-- **Hilfe zum aktuellen Bereich** (#2101) — „Hilfe“ in Navigation und Fußzeile öffnet direkt das passende Thema. Für Seiten ohne eigenes Thema öffnet sich die Übersicht.
-- **Rückwege für Offline-Formulare** (#1844) — Ohne Netz führt ein Rücklink von der Personenansicht zu Personen, von der Kontakterfassung zum Zeitstrom und vom Aufgabenformular zu Aufgaben.
-- **Mobile Aufgabenfilter einklappen** (#2869) — Auf dem Handy beginnt die Aufgabenliste mit einer kompakten Filterzeile. Sie zeigt aktive Filter und lässt sich aufklappen.
-- **Kompakte mobile Kopfzeile** (#2868) — Auf kleinen Bildschirmen stehen die Titel der Hauptlisten und die Rücklinks in der feststehenden Kopfzeile.
-- **Feldwerte als Badge in Listen** (#2904) — Feldvorlagen bieten eine Checkbox für die Darstellung ihrer Werte in eingeblendeten Spalten der Personen-, Kontakt- und Falllisten.
-- **Anzeige, Suche und Filter getrennt steuern** (#2884) — Feldvorlagen bieten getrennte Schalter für Leseanzeige, Suchindex und Feldfilter. Ausgeblendete Lesewerte bleiben in Bearbeitung, Auskunft und Auswertungen erhalten; Rollenrechte, Verschlüsselung und Feldart begrenzen die Nutzung weiterhin.
-- **Suche dauerhaft in der Kopfzeile** (#2866) — Die globale Suche ist auf Desktop und Mobilgeräten über die Kopfzeile erreichbar. In Listen filtert dasselbe Feld die Einträge und öffnet über „Überall suchen“ die globalen Vorschläge.
-- **Aufgeräumte Tabellen** (#2946) — Eine Werkzeugleiste bündelt Filter und Ansichten, die Kopfsuche filtert die Liste und bietet **Überall suchen**, die Auswahl zeigt die Sammelaktion und Spaltenköpfe sortieren in drei Schritten. Die ID öffnet den Eintrag. Titel und Pseudonyme bleiben in der Zeile lesbar.
-- **Messung des Demo-Einstiegs** (#2940) — Öffentliche Reichweite und bestätigte Demo-Einstiege lassen sich getrennt von der Einwilligungsanalyse nach dem Login messen. In der Datenschutzerklärung kann man die öffentliche Messung abschalten und die Einwilligung widerrufen.
-- **Spalten beim Tippen finden** (#2948) — Der Spalteneditor grenzt die verfügbaren Angaben direkt nach Feldname oder Dokumentationstyp ein. Auf den Unterseiten von „Ansichten“ entfällt die Kopfsuche.
-- **Löschlauf und Kontaktdatum** (#3029) — Der Löschlauf anonymisiert eine Person nicht mehr, wenn ihre Kontakte von Hand gelöscht wurden, und meldet einen wegen Kettenbruch ausgelassenen Audit-Abbau als Fehler. Ein Kontaktdatum jenseits der Aufbewahrungsfrist wird beim Anlegen abgelehnt.
-- **Listensuche im Systembereich und bei Dateien** (#2931) — Die Kopfzeile durchsucht Audit-Log, Legal Holds, Sperrkonten, Organisation oder Löschfristen jeweils innerhalb der geöffneten Liste. Die Dateiliste benennt den Dateityp als Suchumfang.
+- **Navigation und Suche** — Die Kopfzeile zeigt mobil Titel und Rücklinks. Die Kopfsuche grenzt Listen ein und öffnet, wo verfügbar, die globale Suche. Der Spalteneditor filtert beim Tippen und die Hilfe öffnet das aktuelle Thema.
+- **Listen und Detailseiten** — Die Werkzeugleiste bündelt Filter, Ansichten und Sammelaktionen. Tabellenköpfe sortieren in drei Schritten. Rücklinks öffnen die Ausgangsansicht, Detailseiten zeigen Feldgruppen und Spalten können Feldwerte als Badge anzeigen.
+- **Formulare und Feldeinstellungen** (#3024) — Felddefinitionen zeigen passende Schalter für Leseanzeige, Suche und Filter. Feldkarten erklären gesperrte Einstellungen, einklappbare Feldgruppen haben einen konfigurierbaren Startzustand und Datums- und Uhrzeitfelder bieten auch offline eine Browser-Auswahl.
+- **Mobile Bedienung** — Der Knopf „Verlassen“ lässt sich je Konto ausblenden, vorhandene Tastenkürzel bleiben verfügbar. Aufgabenfilter starten mobil eingeklappt. Im Offline-Modus führen Rücklinks zu den verfügbaren Listen zurück.
+- **Demo-Einstieg und Datenschutz** (#2940, #2943) — Öffentliche Reichweitenmessung und freiwillige Einwilligungsanalyse sind getrennt steuerbar. Der mobile Einwilligungshinweis lässt die Rückgängig-Aktion der Strichliste und das Mehr-Menü erreichbar.
 
 ### Removed
 
@@ -94,64 +58,21 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - **Erkennbare Links im Einwilligungshinweis der Demo** (#2931) — Impressum und Datenschutzerklärung sind dauerhaft unterstrichen.
 - **Escape in der Inline-Personenanlage** (#2552) — Escape schließt den Dialog schon beim Öffnen und gibt den Fokus an das Kontaktformular zurück.
-- **Tabellen in Wissensartikeln** (#2992) — Markdown-Tabellen erscheinen mit Spaltenausrichtung. Breite Tabellen lassen sich innerhalb des Artikels seitlich scrollen.
-- **Feldgruppen auf Detailseiten** (#2909) — Person, Fall, Episode, Aufgabe und Ereignis zeigen ihre Angaben in den konfigurierten Gruppen. Einklappbare Gruppen lassen sich auf der Detailseite öffnen und schließen.
-- **Hilfetexte für Symbol und Farbe** (#2507) — Die Konfiguration von Dokumentationstypen erklärt Symbol und Farbe als Metadaten für Pakete und Exporte.
-- **Bedienung bei offenem Einwilligungshinweis** (#2943) — In der mobilen Demo bleiben die Rückgängig-Aktion der Strichliste und die Einträge im Mehr-Menü erreichbar.
-- **Passkey-Datum folgt der Oberflächensprache** (#2734) — Die 2FA-Einstellungen zeigen das Registrierungsdatum von Passkeys im Datumsformat der ausgewählten Sprache.
-- **„Notiz“ entfällt in neuen Strichlisten** (#2953) — Neue Einrichtungen erfassen Notizen mit Freitext in der Kontaktdokumentation. Bestehende Einrichtungen behalten ihre Kacheleinstellung auch beim erneuten Paketimport.
-- **Codefeld der 2FA-Anmeldung automatisch fokussieren** (#2918) — Authenticator- und Backup-Codes lassen sich nach dem Laden, beim Methodenwechsel und nach einem ungültigen Code direkt eintippen.
-- **Rückmeldungen zur Offline-Mitnahme** (#2630) — Auch bei schnell aufeinanderfolgenden Aktionen bleibt die jeweils neueste Meldung für ihre volle Anzeigedauer sichtbar.
-- **Lange Listen laden vollständig** (#2942) — Eine große Tabelle bleibt nicht mehr unten leer, wenn ihre Übertragung länger als acht Sekunden dauert. Die Wartegrenze der App gilt nur noch, bis der Server zu antworten beginnt; bleibt die Antwort ganz aus, erscheint wie bisher die Offline-Ansicht.
-- **Dokumentationstyp-Liste lädt auch bei vielen Ereignissen** (#2944) — Die Liste unter Konfiguration → Dokumentationstypen landet bei einem großen Ereignisbestand nicht mehr in der Offline-Ansicht. Die angezeigten Ereigniszahlen bleiben gleich.
-- **Korrekturen aus der Qualitätsprüfung** (#3029) — „Person anlegen“ im Kontaktformular, Berichtigungsanträge, Werte entfernter Felder, gespeicherte Zeitraumfilter, CSV-Zeilennummern und die Offline-Nachsendung von Strichliste und Aufgaben verlieren keine Eingaben mehr. Der Wartungsmodus lässt sich auch nach abgelaufener Bestätigung wieder beenden.
-- **Anhangsdateien bei Löschvorgängen** (#3036) — Anonymisierung, endgültige Falllöschung und Aufbewahrungslauf entfernen Anhangsdateien nach erfolgreichem Speichern der Datenbankänderungen.
-- **Historische Dokumentationstypen** (#3057) — Umbenannte Dokumentationstypen behalten ihre historischen Ereigniszahlen, wenn ihr alter Name erneut vergeben wird.
-- **Hinweis auf ausstehende Migrationen** (#3078) — Die Compliance-Übersicht verweist für die Migrationen auf den Wartungsdienst und den dokumentierten Deploy-Ablauf.
-- **Umfang und Hinweise der Datenauskunft** (#3082) — Dateiverweise folgen der Sprache des PDF. Die Auskunft weist Aufbewahrungssperren und Einschränkungen nach Art. 18 getrennt aus.
-- **Rollen, Suchumfang und Berichtsschwelle** (#3083) — Hinweise verwenden die tatsächlichen Berechtigungen, Suchfelder und Mindestzahlen verschiedener Personen. Die englische Wissensbasis nennt die Einrichtung.
-- **Fehler bei der Backup-Veröffentlichung** (#3055) — Scheitert die Veröffentlichung einer Sicherungsdatei, meldet der Backup-Lauf den Fehler und setzt die Rotation aus.
-- **Restore mit stillgelegten Einrichtungen** (#3053) — Ein signierter Audit-Anker mit stillgelegten Einrichtungen lässt sich wiederherstellen.
-- **Restore-Drill mit Anhängen** (#3046) — Der Drill schreibt den Nachweis erst, wenn alle in der wiederhergestellten Datenbank referenzierten Anhangsdateien im Sicherungssatz vorhanden sind.
-- **Rücknahme der Personenindex-Migration** (#3073) — Der Rückweg über 0081 erhält die PostgreSQL-Erweiterung pg_trgm, solange die vorausgehende Migration 0055 angewendet ist.
-- **Konsistente Online-Backups** (#3054) — Zeilenzahlen und Dump werden beim Online-Backup aus demselben PostgreSQL-Snapshot gelesen.
-- **CSV-Importvorschau** (#3047) — Nach einem neuen Probelauf führt die Bestätigung einer älteren Vorschau zuerst zur aktuellen Vorschau.
-- **Löschfreigabe für Wissensartikel** (#3058) — Änderungen am Artikel erfordern eine erneute Prüfung des offenen Löschantrags.
-- **Löschfrist beim Schließen von Fällen** (#3059) — Wiederholtes Schließen eines bereits geschlossenen Falls verschiebt seine Löschfrist nicht mehr.
-- **Bereinigung verwaister Dateien** (#3061) — Nicht lesbare Verzeichnisse führen zu einem Fehlerstatus. Der nächste Bereinigungslauf prüft sie erneut.
-- **Zuweisung von Folgeaufgaben** (#3062) — Folgeaufgaben übernehmen nur aktive Konten, die weiterhin zuweisbar sind.
-- **Späte Termine bei Folgeaufgaben** (#3063) — Folgeaufgaben mit späten Fälligkeits- oder Erinnerungsterminen lassen sich auch nach Ablauf der regulären Datumsgrenze bearbeiten.
-- **Laufende Stoppuhr beim Speichern** (#3064) — Eine laufende oder pausierte Stoppuhr füllt das Dauerfeld vor der Formularprüfung.
-- **Stoppuhr-Rückmeldung bei einer Minute** (#3084) — Die sichtbare und vorgelesene Meldung verwendet im Deutschen und Englischen bei einer Minute den Singular.
-- **Offline-Status von Aufgaben** (#3056) — Eine neuere Statusänderung bleibt bis zur Übertragung oder Konfliktklärung erhalten, auch wenn eine vorige Änderung noch übertragen wird.
-- **Hinweise bei Wartung und Wiederverbindung** (#3079) — Die Wartungsseite erklärt, wie sich sichtbare Eingaben sichern lassen. Die Offline-Startseite beschreibt die Übertragung wartender Änderungen.
-- **Passwortwechsel mit wartenden Offline-Änderungen** (#3080) — Der Dialog erklärt die Reihenfolge zum Abbrechen und Synchronisieren und nennt den Datenverlust beim Fortfahren.
-- **Lokalisierte Offline-Rückmeldungen** (#3081) — Konflikte, Erfassung, Bearbeitung und Mitnahme von Personen zeigen Status und Fehler in der gewählten Sprache.
-- **Übersetzte Paketwahl** (#3085) — Beim Anlegen einer Einrichtung erscheinen Paketnamen und Einsatzbereiche in der gewählten Sprache.
-- **Wiederholtes Speichern von Ereignissen** (#2726) — Dieselbe Änderung wird bei wiederholtem Absenden oder erneutem Offline-Abgleich einmal gespeichert.
-- **Schutzänderungen bei großem Bestand** (#2863) — Schutzänderungen schreiben nur betroffene Werte und Suchindizes um. Bei einer Zeitüberschreitung setzt die Anwendung den Schreibvorgang zurück und behält die Eingaben im Formular.
-- **Wartezeit bei der Fallanlage** (#2924) — Ist eine Schutzänderung im Gang, endet die Wartezeit nach wenigen Sekunden mit einem Hinweis im Fallformular.
-- **Personentyp im Kontaktformular wählen** (#3038) — Beim Anlegen einer Person aus einem Kontakt lässt sich zwischen mehreren verfügbaren Personentypen wählen.
-- **Fallanlage im Aktivitätenverlauf** (#2975) — Die Anlage eines Falls erscheint mit Link zum Fall im Aktivitätenverlauf für berechtigte Rollen.
-- **Redaktion ohne Artikel** (#3068) — Die Wissensredaktion zeigt bei leerem Bestand einen Hinweis mit Einstieg zum Anlegen eines Artikels.
-- **Titel im DSGVO-Paket** (#2733) — Dokumenttitel folgen der Oberflächensprache. Ein Hinweis nennt die verfügbare Sprache der Vorlagetexte.
+- **Offline-Erfassung und Wiederverbindung** (#3056, #3079, #3080, #3081) — Der Abgleich erhält neuere Aufgabenstände und speichert erneut gesendete Änderungen einmal. Meldungen folgen der Oberflächensprache. Der Passwortwechsel erklärt den Umgang mit ausstehenden Änderungen.
+- **Lange Listen und Konfiguration** — Lange Tabellen laden auch langsam vollständig. Umbenannte Dokumentationstypen behalten historische Ereigniszahlen. Das Kontaktformular bietet die Typwahl an und übernimmt beim Speichern die laufende Stoppuhr.
+- **Anmeldung und Datenschutz** — Das Codefeld der 2FA-Anmeldung erhält den Tastaturfokus, Passkey-Daten folgen dem gewählten Datumsformat. Datenauskünfte unterscheiden Aufbewahrungssperren und Einschränkungen nach Art. 18 und verwenden passende Dateiverweise und Übersetzungen.
+- **Löschen und Aufbewahren** — Anonymisierung, Falllöschung und Aufbewahrungsläufe entfernen Anhangsdateien nach erfolgreicher Datenbankänderung. Wiederholtes Schließen verschiebt die Löschfrist eines Falls nicht. Geänderte Wissensartikel müssen vor der Löschung erneut geprüft werden.
+- **Backups und Wiederherstellung** (#3054, #3055, #3053, #3046) — Zeilenzahlen und Dump verwenden denselben Datenbank-Snapshot. Fehlgeschlagene Veröffentlichung stoppt die Rotation. Der Restore verarbeitet auch signierte Stilllegungen und belegt alle in der Sicherung wiederhergestellten Anhänge.
+- **Schutzwechsel und Import** (#2863) — Schutzänderungen schreiben nur betroffene Werte und Indizes um. Bei Zeitüberschreitung bleiben die Formulareingaben erhalten. Wird nach einer neuen CSV-Prüfung eine alte Importvorschau bestätigt, öffnet sich die aktuelle Vorschau.
 
 ### Performance
 
-- **Überschneidungen in der Freigabeübersicht** (#3066) — Wiederholte Freigaben verwenden dieselbe Zeitraumauswertung. Gleiche Hinweise erscheinen pro Freigabe einmal.
-- **Berichte-Reiter** (#3065) — Der Berichte-Reiter lädt die verfügbaren Berichte und berechnet die ausgewählte Vorschau.
-- **Monatsstatistik im Aufbewahrungslauf** (#3049) — Der Aufbewahrungslauf berechnet die Statistik pro Monatsbatch und schreibt sie gemeinsam mit den Löschungen fest.
-- **Abgeschlossene Löschanträge** (#3051) — Die Arbeitsliste öffnet mit den offenen Anträgen. Abgeschlossene Anträge sind über den Statusfilter seitenweise erreichbar.
-- **Prüfung vieler Anhänge beim Restore** (#3050) — Der Restore prüft die Backup-Dateien gebündelt in einem Wartungscontainer.
-- **Schnellere Listenfilter und gespeicherte Ansichten** (#2825) — Die Personenliste lädt passende Kontakte und den letzten sichtbaren Kontakt schneller. Gespeicherte Listenansichten verwenden die bereits geladenen Spalteneinstellungen.
-- **Seitenweise Papierkörbe** (#2727) — Papierkörbe laden Einträge seitenweise. Die Personenliste im Papierkorb ermittelt ausstehende Historienarbeiten je Seite gebündelt.
+- **Listen, Berichte und Freigaben** (#2825) — Kontaktbedingungen und gespeicherte Ansichten verwenden vorhandene Daten, Papierkörbe und abgeschlossene Löschanträge laden seitenweise. Berichte berechnen die ausgewählte Vorschau und Freigaben verwenden wiederholte Zeitraumprüfungen erneut.
+- **Wartung und Wiederherstellung** (#3050) — Der Aufbewahrungslauf schreibt Monatsstatistiken gemeinsam mit Löschungen fest. Die Wiederherstellung prüft Backup-Dateien gebündelt im Wartungscontainer.
 
 ### Docs
 
-- **Anleitungen für Listen und Datenschutz** (#2825, #2826) — Deutsche und englische Handbücher erläutern Feldfilter, persönliche Ansichten, Sammelaktionen und deren Datenschutzgrenzen. Das Betriebs-Handbuch beschreibt Indexprüfung und Schlüsselrotation; reproduzierbare Filtermessungen dokumentieren die Grenzen lokaler Leistungsnachweise.
-- **Medien-Restore und Backup-Rotation** (#3077) — Die Handbücher beschreiben die separate Sicherung und den Austausch von Medien sowie Fristen und Voraussetzungen der lokalen Rotation.
-- **Restore und Audit-Anker** (#2732) — Das Betriebshandbuch beschreibt die Restore-Wege für Dev, Stage und Demo sowie die Sicherung und Prüfung beim Austausch eines Audit-Ankers.
-
+- **Handbücher für Team und Betrieb** — Die deutschen und englischen Anleitungen erklären Feldfilter, persönliche Ansichten und Sammelaktionen. Das Betriebshandbuch beschreibt Suchindizes, Schlüsselrotation, Medien-Restore und Audit-Anker.
 
 ## [0.99.11] - 2026-11-16
 

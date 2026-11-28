@@ -322,6 +322,12 @@ The largest collective pre-release to date — the configurability milestones M0
 - **Operations signal what they cannot see**: missing backup signals or an unmeasurable disk degrade the health status, audit high-water marks are anchored offsite and checked in the restore drill, host scripts use the host backup path, and compliance warns about unlimited audit retention.
 - **Time and speed**: the nights of the clock change keep their real hours (shift end and event form both explain the doubled or skipped hour), person search uses trigram-friendly matching, and the timeline checks event visibility only within the own facility. The test suite was restructured with identical coverage.
 
+### v0.99.12 (2026-11-28)
+
+- **Structured filters and personal views.** Staff can combine field and exclusion filters in the contact, person and case lists. Personal views save filters, columns and sorting for reuse.
+- **Facility knowledge and private notes.** Facilities can publish knowledge articles with access controls for their types and fields. Staff can keep an encrypted private note in their own profile.
+- **Offline sync and recovery.** Repeated offline updates are applied once, and newer task changes are preserved. Backup reports and database dumps use the same snapshot.
+
 ### v0.99.11 (2026-11-16)
 
 - **Operator actions and security hardening**: operators who run their own statistics refresh schedule remove it, operators who use the breach webhook enable its egress through the additional Compose file (failed deliveries fail the scan and are retried until 24 hours after the finding), all operators pull the new PostgreSQL and Caddy digests after a backup, and operators whose facility ban type has no minimum contact stage set one before updating, otherwise the migration stops. The second factor and unlock mail are bound to account and session, the command that could re-seal the audit chain is gone, unhashed audit rows before the chain start count as a break, and logout and quick exit clear stored page snapshots and filters.
@@ -382,6 +388,6 @@ The largest collective pre-release to date — the configurability milestones M0
 - **Quick exit joins the glossary**: a header-bar action (button + keyboard shortcut) on every signed-in page that hides the content, ends the session and opens a neutral page, kept distinct from the separate opt-in privacy screen shown on window or tab switch.
 
 <!-- translation-source: docs/fachkonzept-anlaufstelle.md -->
-<!-- translation-version: v0.99.11 -->
+<!-- translation-version: v0.99.12 -->
 <!-- source-hash: 3c227bdf43360e6133866ebaca0f5ac8807260c0 -->
 <!-- translation-date: 2026-11-19 -->

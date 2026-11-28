@@ -26,6 +26,6 @@ The optional field template setting `stopwatch_enabled` is valid for number fiel
 `tally_enabled` opts active event types without a minimum contact stage into the tally. The tally can capture unconditional required numbers, single choices, and yes/no answers.
 
 <!-- translation-source: docs/packages.md -->
-<!-- translation-version: v0.99.11 -->
+<!-- translation-version: v0.99.12 -->
 <!-- source-hash: 27359c6f1ac6bcbf2c7f40527c3bdd99a29713c3 -->
 <!-- translation-date: 2026-11-21 -->

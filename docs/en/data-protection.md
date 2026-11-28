@@ -92,6 +92,6 @@ The retention job permanently deletes a private note once it is older than the c
 Definitions (PII, k-anonymity, k-anon retention, pseudonymization, legal hold, storage limitation, soft-delete strategies) → [glossary.md](glossary.md).
 
 <!-- translation-source: docs/datenschutz.md -->
-<!-- translation-version: v0.99.11 -->
+<!-- translation-version: v0.99.12 -->
 <!-- translation-date: 2026-10-07 -->
 <!-- source-hash: bd36085b691e01235ff1ea7ef35eb75598eb60b8 -->
