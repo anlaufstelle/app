@@ -64,9 +64,6 @@ def sortable(column):
     if column.get("kind") == "field":
         field = column["field"]
         return not field.is_encrypted and field.field_type in SCALAR_TYPES
-    if column.get("kind") == "base" and column.get("entity") == "knowledge" and column["base"] == "id":
-        # The editorial list hides the ID, so it must not be offered or accepted as a sort.
-        return False
     return column.get("kind") == "base" and (
         column["base"] in BASE_LOOKUPS
         or column["base"] == "last_contact"

@@ -58,3 +58,95 @@ def test_foreign_template_and_assignment_confirmations_return_404(
     for doc_type in (foreign_type, doc_type_contact):
         url = reverse("core:config_doctype_field_remove", args=[doc_type.pk, assignment.pk])
         assert client.get(url).status_code == 404
+
+
+ARTICLE_CORE = {"artikel-titel": "Titel", "artikel-kategorie": "ablaeufe", "artikel-inhalt": "Text"}
+
+
+def _article_type_with_note(facility):
+    from core.services.knowledge_schema import ensure_knowledge_schema
+
+    article_type = ensure_knowledge_schema(facility)
+    note = FieldTemplate.objects.create(facility=facility, name="Hinweis", field_type="text")
+    assignment = DocumentTypeField.objects.create(document_type=article_type, field_template=note)
+    return article_type, note, assignment
+
+
+def test_article_removal_confirmation_shows_the_block_the_post_enforces(client, admin_user, lead_user, facility):
+    """Refs #3043: the confirmation counts current article values with the rule that blocks the removal."""
+    from core.services.knowledge import save_article
+
+    article_type, note, assignment = _article_type_with_note(facility)
+    save_article(facility, lead_user, {**ARTICLE_CORE, note.slug: "Wert eins"}, publish=True)
+    save_article(facility, lead_user, {**ARTICLE_CORE, "artikel-titel": "Zwei", note.slug: "Wert zwei"})
+    url = reverse("core:config_doctype_field_remove", args=[article_type.pk, assignment.pk])
+    toggle = reverse("core:config_fieldtemplate_toggle", args=[note.pk])
+    client.force_login(admin_user)
+
+    body = client.get(url).content.decode()
+
+    assert "2 Artikel haben in diesem Feld gespeicherte Werte." in body
+    assert "behält" not in body and "behalten" not in body
+    assert 'data-testid="field-remove-confirm"' not in body
+    assert 'data-testid="field-remove-blocked"' in body
+    assert f'href="{toggle}"' in body
+    assert "Wert eins" not in body and "Wert zwei" not in body
+
+    client.post(url)
+    assert DocumentTypeField.objects.filter(pk=assignment.pk).exists()
+
+
+def test_article_removal_confirmation_counts_one_article_in_the_singular(client, admin_user, lead_user, facility):
+    from core.services.knowledge import save_article
+
+    article_type, note, assignment = _article_type_with_note(facility)
+    save_article(facility, lead_user, {**ARTICLE_CORE, note.slug: "Wert"}, publish=True)
+    client.force_login(admin_user)
+
+    body = client.get(reverse("core:config_doctype_field_remove", args=[article_type.pk, assignment.pk])).content
+    assert "Ein Artikel hat in diesem Feld einen gespeicherten Wert." in body.decode()
+
+
+def test_article_removal_ignores_values_only_older_revisions_hold(client, admin_user, lead_user, facility):
+    """An older publication keeps its value, but neither the block nor the count looks at it."""
+    from core.services.config import count_field_removal_impact
+    from core.services.knowledge import save_article
+
+    article_type, note, assignment = _article_type_with_note(facility)
+    article = save_article(facility, lead_user, {**ARTICLE_CORE, note.slug: "Alt"}, publish=True)
+    save_article(
+        facility,
+        lead_user,
+        {**ARTICLE_CORE, note.slug: ""},
+        article=article,
+        expected_revision=article.latest_revision_id,
+        publish=True,
+    )
+    assert article.revisions.filter(data_json__has_key=note.slug).exists()
+    assert count_field_removal_impact(assignment) == 0
+    url = reverse("core:config_doctype_field_remove", args=[article_type.pk, assignment.pk])
+    client.force_login(admin_user)
+
+    body = client.get(url).content.decode()
+
+    assert 'data-testid="field-remove-confirm"' in body
+    assert 'data-testid="field-remove-blocked"' not in body
+    assert "Feldwert" not in body and "gespeicherte Werte" not in body
+    client.post(url)
+    assert not DocumentTypeField.objects.filter(pk=assignment.pk).exists()
+
+
+def test_article_removal_count_stays_inside_the_facility(admin_user, lead_user, facility, second_facility):
+    from core.models import User
+    from core.services.config import count_field_removal_impact
+    from core.services.knowledge import save_article
+
+    article_type, note, assignment = _article_type_with_note(facility)
+    foreign_type, foreign_note, foreign_assignment = _article_type_with_note(second_facility)
+    foreign_lead = User.objects.create_user(
+        username="lead-second", role=User.Role.LEAD, facility=second_facility, password="x"
+    )
+    save_article(second_facility, foreign_lead, {**ARTICLE_CORE, foreign_note.slug: "Fremd"}, publish=True)
+
+    assert count_field_removal_impact(assignment) == 0
+    assert count_field_removal_impact(foreign_assignment) == 1

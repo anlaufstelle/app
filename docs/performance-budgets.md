@@ -1,6 +1,6 @@
 # Performance Budgets (Refs #825)
 
-Diese Budgets sind 95-Perzentil-Antwortzeiten in Millisekunden für einen [Locust](https://locust.io/)-Lauf gegen eine isolierte Testdatenbank mit `seed --scale large`. Im Entwicklungs-Repository prüft ein nächtlicher Lauf (Nightly) sie automatisch: Überschreitet ein Endpunkt sein Budget, endet der Nightly rot und legt ein Issue an. Der Nightly-Workflow und seine Hilfsskripte gibt es nur im Entwicklungs-Repository, der veröffentlichte Quellstand enthält sie nicht. Dort sind die Budgets Referenzwerte für eine eigene Messung.
+Diese Budgets gelten für den nächtlichen [Locust](https://locust.io/)-Lauf gegen eine isolierte Testdatenbank mit `seed --scale large`. Die Werte sind 95-Perzentil-Antwortzeiten in Millisekunden. Überschreitungen markieren den Nightly als fehlgeschlagen und erzeugen ein Issue.
 
 | Endpoint | Aufruf | Budget (p95) | Begründung |
 |---|---|---|---|
@@ -25,16 +25,17 @@ Der Nightly startet Gunicorn mit zwei Workern und je zwei Threads. Locust verwen
 ```bash
 export DJANGO_SETTINGS_MODULE=anlaufstelle.settings.e2e
 export E2E_DATABASE_NAME=anlaufstelle_perf PYTHONPATH=src
+python scripts/dev/prepare_perf_write_fixture.py > perf-fixture.json
+export ANLAUFSTELLE_PERF_WRITE_FIXTURE=perf-fixture.json
 locust -f locustfile.py --host=http://localhost:8000 --headless \
   --users 25 --spawn-rate 5 --run-time 2m --csv perf
 ```
 
-Die Zusatzlast erfasst anonyme Kontakte, aktualisiert eigens angelegte Aufgaben und fragt die Personensuche und Offline-Personenpakete ab. Schreibzugriffe laufen nur mit einer Testdatei in `ANLAUFSTELLE_PERF_WRITE_FIXTURE` und gegen eine Loopback-Adresse. Die Testdatei ist eine JSON-Datei mit den Schlüsseln `document_type` und `client`: die ID eines Dokumentationstyps für anonyme Kontakte und die ID einer aktiven Person in der Einrichtung der Seed-Konten. Ohne Testdatei läuft nur das Leseprofil, auch gegen eine Staging-Instanz mit Seed-Daten.
-
+Die Zusatzlast erfasst anonyme Kontakte, aktualisiert eigens angelegte Aufgaben und fragt die Personensuche und Offline-Personenpakete ab. Schreibzugriffe laufen nur mit der Testdatei und gegen eine Loopback-Adresse. Ohne `ANLAUFSTELLE_PERF_WRITE_FIXTURE` läuft das Leseprofil auch gegen eine Staging-Instanz mit Seed-Daten.
 
 Die Spalte `95%` in `perf_stats.csv` wird mit [`performance-budgets.json`](performance-budgets.json) abgeglichen. Für vergleichbare Messungen Hardware, Datenmenge, Commit-SHA und Profil angeben.
 
-Die Startwerte für die vier neuen Endpunkte verwenden den lokalen Lauf mit 25 Nutzenden und `seed --scale large` vom 29. November 2026. Er maß 1.000 ms für die Kontakterfassung, 150 ms für den Aufgabenstatus, 160 ms für die Formularsuche und 2.000 ms für das Offline-Paket im 95. Perzentil. 590 Aufrufe waren erfolgreich. Im selben lokalen Lauf lagen sechs der bestehenden Lese-Budgets über ihrem Wert. Welche Budgets auf dem Nightly-Runner überschritten werden, stellt dessen erster Lauf fest. Bis dahin bleiben die bisherigen Budgets als Vergleichswerte unverändert stehen. Liegen sie auch dort darüber, endet der Nightly rot; dann wird der Pfad beschleunigt oder das Budget nach [Budget-Updates](#budget-updates) begründet angepasst.
+Die Startwerte für die vier neuen Endpunkte verwenden den lokalen Lauf mit 25 Nutzenden und `seed --scale large` vom 29. November 2026. Er maß 1.000 ms für die Kontakterfassung, 150 ms für den Aufgabenstatus, 160 ms für die Formularsuche und 2.000 ms für das Offline-Paket im 95. Perzentil. 590 Aufrufe waren erfolgreich. Sechs der bestehenden Leseziele wurden in diesem Lauf überschritten. Ihre Werte bleiben als Vergleich für den ersten Lauf auf dem Nightly-Runner bestehen.
 
 ## Budget-Updates
 

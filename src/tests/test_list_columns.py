@@ -865,7 +865,7 @@ def test_creator_column_editor_preserves_list_permissions(
 def test_views_sorted_by_id_stay_valid(facility, admin_user, kind):
     from core.services.saved_list_filters import make_view_definition, valid_view_definition
 
-    # A view saved with an ID sort stays valid.
+    # The shape live CRM rows carry for an ID-sorted view.
     definition = make_view_definition(kind, {"sort": "-own:base:id"}, facility, admin_user, ["own:base:id"])
     assert definition["sort"] == "-own:base:id"
     assert valid_view_definition(definition, kind, facility, admin_user)

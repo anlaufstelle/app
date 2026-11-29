@@ -17947,6 +17947,15 @@ msgid_plural "%(n)s Einträge behalten ihre gespeicherten Feldwerte."
 msgstr[0] "One record keeps its saved field value."
 msgstr[1] "%(n)s records keep their saved field values."
 
+#, python-format
+msgid "Ein Artikel hat in diesem Feld einen gespeicherten Wert."
+msgid_plural "%(n)s Artikel haben in diesem Feld gespeicherte Werte."
+msgstr[0] "One article has a saved value in this field."
+msgstr[1] "%(n)s articles have saved values in this field."
+
+msgid "Die Zuordnung lässt sich deshalb nicht entfernen. Deaktivieren Sie stattdessen die Feldvorlage: Sie verschwindet dann aus den Formularen, die Werte bleiben erhalten."
+msgstr "The assignment therefore cannot be removed. Deactivate the field template instead: it disappears from the forms and the values are kept."
+
 msgid "Einrichtungseinstellungen öffnen"
 msgstr "Open facility settings"
 

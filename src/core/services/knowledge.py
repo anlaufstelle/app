@@ -233,14 +233,30 @@ def has_article_value(value):
     return bool(value.strip()) if isinstance(value, str) else value not in (None, [], {})
 
 
-def article_assignment_has_values(document_type, slug):
+def _articles_with_assignment_values(document_type, slug):
+    """Yield the article of every draft or published revision holding a value under ``slug``.
+
+    Older revisions are not looked at: they keep their value, but no form shows it.
+    """
     revisions = (
         KnowledgeArticleRevision.objects.for_facility(document_type.facility_id)
         .filter(article__document_type=document_type, data_json__has_key=slug)
         .filter(Q(article__draft_revision_id=F("pk")) | Q(article__published_revision_id=F("pk")))
-        .values_list("data_json", flat=True)
+        .values_list("article_id", "data_json")
     )
-    return any(has_article_value(safe_decrypt(values.get(slug), default=True)) for values in revisions.iterator())
+    for article_id, values in revisions.iterator():
+        if has_article_value(safe_decrypt(values.get(slug), default=True)):
+            yield article_id
+
+
+def article_assignment_has_values(document_type, slug):
+    """Such a value blocks removing the assignment (``protect_knowledge_assignment``)."""
+    return next(_articles_with_assignment_values(document_type, slug), None) is not None
+
+
+def article_assignment_value_count(document_type, slug):
+    """Number of articles whose values block removing the assignment."""
+    return len(set(_articles_with_assignment_values(document_type, slug)))
 
 
 def article_extra_fields(article, revision, user):
