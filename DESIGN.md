@@ -38,9 +38,9 @@ Schriften und die Abstände der Geschwisterlisten. Es entsteht kein zweites Them
 | Table frame | `.list-frame`, `.list-toolbar`, `.list-footer`, `.list-menu` and `.list-table` in src/static/css/input.css; components/_pagination.html, _list_error.html and _list_loading.html | input.css component classes | Frame for record lists; `.list-table` rows become labelled cards below sm via `data-label`; footer with entry range and page links; dimmed rows while loading, retry notice on failure | Render and narrow browser viewport tests |
 | Form | components/_filter_bar.html (the one toolbar, `list-toolbar`), _list_filter_chips.html, _entity_list_filter_form.html and _field_filters.html | Shared list controls | GET, HTMX, full page without JavaScript; chip row only while filters are active | Unit and browser tests |
 | Field template form | FieldTemplateForm, components/_form_field.html and the options editor | Field type registry, protection rules and report definitions | Anlegen, Kopieren, Bearbeiten; native type-specific controls with server-validated fallback | Form, mobile and keyboard checks |
-| Verwendung von Feldvorlagen | Gemeinsame Verwendungsansicht auf Bearbeitungs- und Bestätigungsseiten | Feldzuordnungen und Sichtbarkeitsbedingungen | Entfernen bestätigt die einzelne Zuordnung. Deaktivieren bestätigt die Auswirkungen für alle zugeordneten Typen. | Links, Löschsperren und gespeicherte Werte |
+| Field template usage | Shared usage view on the edit, delete and confirmation pages | Field assignments and visibility conditions | Removing confirms the single assignment with the conditions it deletes and the entries that keep their stored value; stored article values block the removal on the confirmation page itself, which points to deactivating. Deactivating confirms the effects for all assigned types. | Links, deletion blocks and stored values |
 | Document type form | DocumentTypeForm, components/_form_field.html and the Strichliste policy | Entity scope, immutable values, field protection and report registry | Anlegen und Bearbeiten; native selections with form validation without JavaScript | Form tests, keyboard, and narrow browser viewport |
-| Change the documentation type | Native type select, shared type-switch dialog and dynamic fields partial | Server-provided field assignments and preserved form input | Keep shared values, confirm named losses, retry failed loading, and return focus to the select | Unit and Chromium checks for dates, file selection, validation and keyboard |
+| Change the documentation type | Native type select, shared type-switch dialog and dynamic fields partial | Server-provided field assignments and preserved form input | Keep shared values, confirm every named loss including values from a quick template or from „Speichern & nächster Kontakt“, retry failed loading, and return focus to the select | Unit checks for dates, file selection, validation and keyboard; Chromium check of the article editor |
 | Document type preview | Shared dynamic fields, native role select and administrator-only config detail | Editor role gates and field visibility policy | Blank preview for the selected role; hidden fields identified separately; GET works without JavaScript | Role, facility, HTMX refresh, and keyboard checks |
 | Search | partials/_search_field_control.html with `list_search` | Header and search page | One visible field; on list pages it filters the list and the global dropdown opens on request; no local case or field-template search field. System lists use the same header control for the current list only. The file list names the MIME type as its search scope | Search, IME, scope and keyboard tests |
 | Personal filter and named view | components/_saved_list_filters.html (menu „Ansichten“) and core/saved_filters/page.html | SavedListFilter service | Load/save/manage, personal default view on blank entry, encrypted views and legacy filters, no-JS and conflict states | Owner, revalidation and no-JS tests |
@@ -169,6 +169,7 @@ Bei mehr als einem Artikeltyp zeigt das Anlageformular eine native Auswahl.
 Die Zusatzfelder erscheinen bei der Auswahl und bleiben per „Zusatzfelder laden“
 auch ohne JavaScript erreichbar. Eine Rückfrage nennt die beim Wechsel zu
 verwerfenden Angaben. Titel, Kategorie und Text bleiben im Formular.
+Die Leseansicht zeigt die Zusatzfelder in Reihenfolge und Feldgruppen des Formulars.
 Die Redaktionsliste übernimmt das gemeinsame Ansichten-Menü, die Spaltenwahl,
 die Sortierung und die Sammelauswahl mit Prüfseite. Das Filterpanel zeigt die sichtbaren
 filterbaren Zusatzfelder der Artikeltypen. Eine Typauswahl begrenzt sie auf diesen Typ.
@@ -188,7 +189,8 @@ zum Konto und stehen in jeder persönlichen Ansicht bereit.
 Die Artikelstatistik in der Redaktion steuert Gesamtzahl, Aufschlüsselungen
 und Zeitverlauf mit einem gemeinsamen GET-Formular. Der Zeitverlauf stellt
 Balken neben lesbare Zahlen. Verschobene Artikel zählen ab der
-Wiederherstellung aus dem Papierkorb erneut.
+Wiederherstellung aus dem Papierkorb erneut. Artikel mit aktiver
+Aufbewahrungssperre zählen nicht mit, nach Aufhebung der Sperre wieder.
 
 Schnellaktionen verwenden serverseitig freigegebene Links. Pins und Sortiermodus
 sind browserlokal je Konto/Einrichtung; automatische Reihenfolge ändert sich erst
