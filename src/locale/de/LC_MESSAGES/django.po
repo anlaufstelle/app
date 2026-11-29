@@ -2,7 +2,7 @@
 msgid ""
 msgstr ""
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-29 19:27+0100\n"
+"POT-Creation-Date: 2026-11-29 19:39+0100\n"
 "Language: de\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
@@ -6491,10 +6491,6 @@ msgstr "Keine Berechtigung"
 msgid "Unerwartete Server-Antwort"
 msgstr "Unerwartete Server-Antwort"
 
-#: src/templates/core/clients/offline_detail.html:24
-msgid "Synchronisiert:"
-msgstr "Synchronisiert:"
-
 #: src/templates/core/clients/offline_detail.html:30
 #: src/templates/core/clients/offline_list.html:66
 #: src/templates/core/events/offline_create.html:20
@@ -6611,19 +6607,11 @@ msgstr "Konflikt"
 msgid "Nicht übertragbar"
 msgstr "Nicht übertragbar"
 
-#: src/templates/core/clients/offline_detail.html:316
-msgid "Keine Fälle"
-msgstr "Keine Fälle"
-
 #: src/templates/core/clients/offline_detail.html:343
 #: src/templates/core/workitems/offline_create.html:4
 #: src/templates/core/workitems/offline_create.html:69
 msgid "Aufgabe erstellen (offline)"
 msgstr "Aufgabe erstellen (offline)"
-
-#: src/templates/core/clients/offline_list.html:38
-msgid "Pseudonym suchen"
-msgstr "Pseudonym suchen"
 
 #: src/templates/core/clients/offline_list.html:71
 #: src/templates/core/clients/partials/table.html:118
@@ -7575,11 +7563,6 @@ msgstr ""
 msgid "Weitere Erfassung"
 msgstr "Weitere Erfassung"
 
-#: src/templates/core/events/offline_create.html:58
-#: src/templates/core/workitems/offline_create.html:75
-msgid "Mitgenommene Person"
-msgstr "Mitgenommene Person"
-
 #: src/templates/core/events/offline_create.html:61
 #: src/templates/core/workitems/offline_create.html:78
 msgid "— ohne Person —"
@@ -8096,14 +8079,6 @@ msgstr "Welches Recht wird wo bearbeitet?"
 #: src/templates/core/hubs/datenschutz.html:29
 msgid "Auskunft (Art. 15)"
 msgstr "Auskunft (Art. 15)"
-
-#: src/templates/core/hubs/datenschutz.html:30
-msgid ""
-"— in der Personenakte: dort liegt die Datenauskunft als JSON- oder PDF-"
-"Export."
-msgstr ""
-"— in der Personenakte: dort liegt die Datenauskunft als JSON- oder PDF-"
-"Export."
 
 #: src/templates/core/hubs/datenschutz.html:33
 msgid "Berichtigung (Art. 16)"
@@ -11542,9 +11517,6 @@ msgstr "Personenakten verbinden Pseudonym, Kontakte, Fälle, Aufgaben und Dateie
 
 msgid "Was ist das?"
 msgstr "Was ist das?"
-
-msgid "Ziele, Meilensteine und Episoden strukturieren den Verlauf eines Falls."
-msgstr "Ziele, Meilensteine und Episoden strukturieren den Verlauf eines Falls."
 
 #, python-format
 msgid "Zu „%(area)s“"
@@ -17716,14 +17688,6 @@ msgstr "Eingabe ungültig."
 msgid "Vom Server abgelehnt: {fields}"
 msgstr "Vom Server abgelehnt: {fields}"
 
-#: src/templates/core/events/_offline_entry_feedback_attrs.html
-msgid ""
-"Diese Uhrzeit gibt es am Tag der Zeitumstellung zweimal. Bitte online "
-"erfassen oder eine Uhrzeit außerhalb von 02:00–02:59 wählen."
-msgstr ""
-"Diese Uhrzeit gibt es am Tag der Zeitumstellung zweimal. Bitte online "
-"erfassen oder eine Uhrzeit außerhalb von 02:00–02:59 wählen."
-
 #: src/templates/core/clients/_offline_take_feedback_attrs.html
 msgid ""
 "Offline hier nicht verfügbar — keine sichere Verbindung. Offline-Daten "
@@ -18010,6 +17974,221 @@ msgstr "Geben Sie eine vollständige HTTP- oder HTTPS-Adresse ein."
 #: src/core/retention/legal_holds.py:759
 msgid "Für diesen Datensatz besteht eine aktive Aufbewahrungssperre."
 msgstr "Für diesen Datensatz besteht eine aktive Aufbewahrungssperre."
+
+msgid "Module"
+msgstr "Module"
+
+msgid "Schichtübersicht und Übergabenotizen anzeigen."
+msgstr "Schichtübersicht und Übergabenotizen anzeigen."
+
+msgid "Übergabenotizen werden auch bei ausgeschaltetem Modul nach dieser Frist gelöscht."
+msgstr "Übergabenotizen werden auch bei ausgeschaltetem Modul nach dieser Frist gelöscht."
+
+msgid "Ausgeschaltete Module werden ausgeblendet. Vorhandene Daten bleiben erhalten und erscheinen beim Wiedereinschalten wieder."
+msgstr "Ausgeschaltete Module werden ausgeblendet. Vorhandene Daten bleiben erhalten und erscheinen beim Wiedereinschalten wieder."
+
+#: src/templates/core/workitems/offline_create.html:12
+msgid "Aktuelle Zuweisung"
+msgstr "Aktuelle Zuweisung"
+
+#: src/templates/core/workitems/offline_workitem_list.html:29
+msgid "Aufgaben filtern"
+msgstr "Aufgaben filtern"
+
+#: src/templates/core/workitems/offline_create.html:42
+msgid "Diese Aufgabe ist auf diesem Gerät offline nicht verfügbar."
+msgstr "Diese Aufgabe ist auf diesem Gerät offline nicht verfügbar."
+
+#: src/templates/core/workitems/offline_create.html:63
+msgid "Diese Aufgabe kann momentan offline nicht bearbeitet werden."
+msgstr "Diese Aufgabe kann momentan offline nicht bearbeitet werden."
+
+#: src/templates/core/workitems/offline_create.html:67
+msgid "Nicht übertragene Änderungen prüfen"
+msgstr "Nicht übertragene Änderungen prüfen"
+
+#: src/templates/core/workitems/offline_workitem_list.html:181
+msgid "Status ändern"
+msgstr "Status ändern"
+
+msgid "Datei (Modul ausgeschaltet)"
+msgstr "Datei (Modul ausgeschaltet)"
+
+msgid "Das Dateimodul ist ausgeschaltet."
+msgstr "Das Dateimodul ist ausgeschaltet."
+
+msgid "Dateien hochladen, anzeigen und herunterladen."
+msgstr "Dateien hochladen, anzeigen und herunterladen."
+
+msgid "Diese Einstellungen gelten bei eingeschaltetem Modul Dateien."
+msgstr "Diese Einstellungen gelten bei eingeschaltetem Modul Dateien."
+
+msgid "Aufgaben und Wiedervorlagen anzeigen und bearbeiten."
+msgstr "Aufgaben und Wiedervorlagen anzeigen und bearbeiten."
+
+msgid "Krisen und Hausverbote"
+msgstr "Krisen und Hausverbote"
+
+msgid "1 Person"
+msgstr "1 Person"
+
+msgid "Aufgaben sind für diese Einrichtung deaktiviert."
+msgstr "Aufgaben sind für diese Einrichtung deaktiviert."
+
+msgid "Bei Verbindung zum Server verfügbar."
+msgstr "Bei Verbindung zum Server verfügbar."
+
+msgid "Diese Ansicht oder einige Filter benötigen eine Verbindung zum Server."
+msgstr "Diese Ansicht oder einige Filter benötigen eine Verbindung zum Server."
+
+msgid "Diese Ziele werden bei Verbindung zum Server geöffnet."
+msgstr "Diese Ziele werden bei Verbindung zum Server geöffnet."
+
+msgid "Globale Suche bei Serververbindung verfügbar"
+msgstr "Globale Suche bei Serververbindung verfügbar"
+
+msgid "Keine Personen für diese Filter gefunden"
+msgstr "Keine Personen für diese Filter gefunden"
+
+msgid "Keine lokalen Personen"
+msgstr "Keine lokalen Personen"
+
+msgid "Lokale Daten sind gesperrt. Melden Sie sich online erneut an."
+msgstr "Lokale Daten sind gesperrt. Melden Sie sich online erneut an."
+
+msgid "Lokalen Bestand anzeigen"
+msgstr "Lokalen Bestand anzeigen"
+
+msgid "Personenliste online öffnen"
+msgstr "Personenliste online öffnen"
+
+msgid "Persönliche Ansichten und Feldfilter sind online verfügbar."
+msgstr "Persönliche Ansichten und Feldfilter sind online verfügbar."
+
+msgid "Server derzeit nicht erreichbar"
+msgstr "Server derzeit nicht erreichbar"
+
+#: src/templates/core/clients/offline_list.html:11
+#, python-brace-format
+msgid "{count} Personen"
+msgstr "{count} Personen"
+
+msgid "Öffnen Sie bei bestehender Verbindung die Personenliste und wählen Sie „Mitnehmen“."
+msgstr "Öffnen Sie bei bestehender Verbindung die Personenliste und wählen Sie „Mitnehmen“."
+
+msgid "Fallakten anzeigen und bearbeiten."
+msgstr "Fallakten anzeigen und bearbeiten."
+
+msgid "Phasen der Fallarbeit dokumentieren."
+msgstr "Phasen der Fallarbeit dokumentieren."
+
+msgid "Wirkungsziele und Meilensteine in Fallakten bearbeiten."
+msgstr "Wirkungsziele und Meilensteine in Fallakten bearbeiten."
+
+msgid "Das zugehörige Modul ist ausgeschaltet. Dieser Dokumentationstyp bleibt gespeichert."
+msgstr "Das zugehörige Modul ist ausgeschaltet. Dieser Dokumentationstyp bleibt gespeichert."
+
+msgid "Episoden gliedern die Fallarbeit in Phasen."
+msgstr "Episoden gliedern die Fallarbeit in Phasen."
+
+msgid "Wirkungsziele und Meilensteine halten die angestrebten Ergebnisse fest."
+msgstr "Wirkungsziele und Meilensteine halten die angestrebten Ergebnisse fest."
+
+msgid "Aus anderen Zeitfenstern"
+msgstr "Aus anderen Zeitfenstern"
+
+msgid "Dateien lassen sich erst online speichern. Ihre Eingaben bleiben erhalten."
+msgstr "Dateien lassen sich erst online speichern. Ihre Eingaben bleiben erhalten."
+
+msgid "Dateien stehen online zur Verfügung."
+msgstr "Dateien stehen online zur Verfügung."
+
+msgid "Der lokale Datenstand ist abgelaufen. Öffnen Sie die Akte online und nehmen Sie die Person erneut offline mit."
+msgstr "Der lokale Datenstand ist abgelaufen. Öffnen Sie die Akte online und nehmen Sie die Person erneut offline mit."
+
+msgid "Die lokale Akte ist gesperrt. Melden Sie sich erneut an."
+msgstr "Die lokale Akte ist gesperrt. Melden Sie sich erneut an."
+
+msgid "Dieses Feld ist erforderlich."
+msgstr "Dieses Feld ist erforderlich."
+
+msgid "Kennzahlen, Übergabe und Schichtwechsel sind online verfügbar."
+msgstr "Kennzahlen, Übergabe und Schichtwechsel sind online verfügbar."
+
+msgid "Lokaler Datenstand"
+msgstr "Lokaler Datenstand"
+
+msgid "Vollständige Fallakten stehen online zur Verfügung."
+msgstr "Vollständige Fallakten stehen online zur Verfügung."
+
+msgid "Das Modul „Fälle“ ist ausgeschaltet."
+msgstr "Das Modul „Fälle“ ist ausgeschaltet."
+
+msgid "Das Modul „Personen“ ist ausgeschaltet."
+msgstr "Das Modul „Personen“ ist ausgeschaltet."
+
+msgid "Das Modul „Personen“ ist ausgeschaltet. Die Zuordnung konnte nicht gespeichert werden."
+msgstr "Das Modul „Personen“ ist ausgeschaltet. Die Zuordnung konnte nicht gespeichert werden."
+
+msgid "Aktive Dokumentationstypen mit Mindest-Kontaktstufe benötigen das Modul „Personen“."
+msgstr "Aktive Dokumentationstypen mit Mindest-Kontaktstufe benötigen das Modul „Personen“."
+
+msgid "Aktive personenbezogene Hausverbote: {}. <a href='{}'>Hausverbote im Zeitstrom prüfen</a>"
+msgstr "Aktive personenbezogene Hausverbote: {}. <a href='{}'>Hausverbote im Zeitstrom prüfen</a>"
+
+msgid "Auskunft und Datenübertragbarkeit"
+msgstr "Auskunft und Datenübertragbarkeit"
+
+msgid "Berichtigung beantragen (Art. 16)"
+msgstr "Berichtigung beantragen (Art. 16)"
+
+msgid "Berichtigung, Löschung und Aufbewahrung"
+msgstr "Berichtigung, Löschung und Aufbewahrung"
+
+msgid "Betroffenenrechte"
+msgstr "Betroffenenrechte"
+
+msgid "Der Kontakt wird anonym erfasst."
+msgstr "Der Kontakt wird anonym erfasst."
+
+msgid "Die Verarbeitung ist eingeschränkt."
+msgstr "Die Verarbeitung ist eingeschränkt."
+
+msgid "Dokumentationstypen mit Mindest-Kontaktstufe: {}. <a href='{}'>Dokumentationstypen bearbeiten</a>"
+msgstr "Dokumentationstypen mit Mindest-Kontaktstufe: {}. <a href='{}'>Dokumentationstypen bearbeiten</a>"
+
+msgid "Einschränkung der Verarbeitung (Art. 18)"
+msgstr "Einschränkung der Verarbeitung (Art. 18)"
+
+msgid "Geprüft wurden freigegebene, unverschlüsselte Ereignisfelder der Schutzstufe „Normal“."
+msgstr "Geprüft wurden freigegebene, unverschlüsselte Ereignisfelder der Schutzstufe „Normal“."
+
+msgid "Löschung beantragen (Art. 17)"
+msgstr "Löschung beantragen (Art. 17)"
+
+msgid "PDF-Auskunft (Art. 15)"
+msgstr "PDF-Auskunft (Art. 15)"
+
+msgid "Person endgültig anonymisieren? Eine Wiederherstellung ist danach nicht mehr möglich."
+msgstr "Person endgültig anonymisieren? Eine Wiederherstellung ist danach nicht mehr möglich."
+
+msgid "Person wiederherstellen"
+msgstr "Person wiederherstellen"
+
+msgid "Personenakten bearbeiten und Kontakte Personen zuordnen. Neue Kontakte bleiben ohne das Modul anonym."
+msgstr "Personenakten bearbeiten und Kontakte Personen zuordnen. Neue Kontakte bleiben ohne das Modul anonym."
+
+msgid "Personenakten sind für diese Einrichtung ausgeschaltet."
+msgstr "Personenakten sind für diese Einrichtung ausgeschaltet."
+
+msgid "Personenbezogene Aufgaben benötigen das Modul „Personen“."
+msgstr "Personenbezogene Aufgaben benötigen das Modul „Personen“."
+
+msgid "Suchbegriff eingeben, um Ereignisse zu finden."
+msgstr "Suchbegriff eingeben, um Ereignisse zu finden."
+
+msgid "— im Reiter „Betroffenenrechte“: Person suchen und Datenauskunft als PDF oder JSON exportieren."
+msgstr "— im Reiter „Betroffenenrechte“: Person suchen und Datenauskunft als PDF oder JSON exportieren."
 
 #, python-format
 msgid "%(name)s auf Position %(position)s von %(total)s."

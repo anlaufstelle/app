@@ -177,7 +177,7 @@ it("keeps stale person tasks out of the offline view when the facility disables 
         lastSynced: Date.now(),
     };
     window.offlineClient = { getOfflineClient: vi.fn(async () => cached) };
-    window.offlineStore = { isModuleEnabled: vi.fn(async () => false) };
+    window.offlineStore = { getOfflineFacility: vi.fn(async () => ({ features: ["handover"] })) };
     const component = factory();
     component.$el = document.createElement("div");
     component._pk = "client-1";
@@ -187,7 +187,7 @@ it("keeps stale person tasks out of the offline view when the facility disables 
     expect(component.data.workitems).toEqual([]);
     expect(cached.workitems[0].title).toBe("Saved task");
 
-    window.offlineStore.isModuleEnabled.mockResolvedValue(true);
+    window.offlineStore.getOfflineFacility.mockResolvedValue(null);
     await component.load();
     expect(component.hasWorkitems).toBe(true);
     expect(component.canCreateWorkItem).toBe(true);

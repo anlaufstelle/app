@@ -3,7 +3,7 @@ from django.db import connection
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 
-from core.models import DocumentTypeField, FieldTemplate
+from core.models import DocumentTypeField, Facility, FieldTemplate
 from core.reporting import registry
 from tests._factories import make_document_type
 
@@ -52,12 +52,15 @@ def test_report_sources_match_existing_binding_descriptions(facility, second_fac
 def test_inventory_query_count_does_not_grow_with_local_sources(facility):
     make_source(facility)
     registry.get_backends()
+    # Use a fresh facility in both measurements because resolving modules caches its settings relation.
+    small_facility = Facility.objects.get(pk=facility.pk)
     with CaptureQueriesContext(connection) as small:
-        registry.describe_report_sources(facility)
+        registry.describe_report_sources(small_facility)
     for number in range(12):
         make_source(facility, f"Counseling type {number}")
+    large_facility = Facility.objects.get(pk=facility.pk)
     with CaptureQueriesContext(connection) as large:
-        registry.describe_report_sources(facility)
+        registry.describe_report_sources(large_facility)
 
     assert len(large) == len(small)
 
