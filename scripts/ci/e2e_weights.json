@@ -53,7 +53,7 @@
   "test_demo_scenario_switch.py": 1.019,
   "test_detail_field_placeholder.py": 5.819,
   "test_document_type_carriers_acceptance.py": 36.977,
-  "test_document_type_switch.py": 141.478,
+  "test_document_type_switch.py": 53.132,
   "test_dsgvo_package.py": 24.164,
   "test_dst_fold.py": 26.744,
   "test_dynamic_carrier_forms_acceptance.py": 88.238,
