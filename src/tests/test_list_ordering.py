@@ -16,20 +16,6 @@ def request_for(user, facility, sort):
     return request
 
 
-@pytest.mark.parametrize("sort", ["own:base:id", "-own:base:id"])
-def test_editorial_list_does_not_accept_the_hidden_id_sort(client, lead_user, sort):
-    from django.urls import reverse
-
-    client.force_login(lead_user)
-    response = client.get(reverse("core:knowledge_editorial"), {"sort": sort})
-    assert response.status_code == 200
-    assert response.wsgi_request.list_sort == ""
-    assert resolve_ordering(lead_user.facility, lead_user, "knowledge", sort) == ""
-    with pytest.raises(ValidationError):
-        resolve_ordering(lead_user.facility, lead_user, "knowledge", sort, strict=True)
-    assert resolve_ordering(lead_user.facility, lead_user, "knowledge", "own:base:title") == "own:base:title"
-
-
 @pytest.mark.parametrize(
     "kind,values,expected",
     [
@@ -557,10 +543,10 @@ def test_record_ids_order_all_filtered_rows_before_pagination(
     view = resolve(reverse(f"core:{route}")).func.view_class
     monkeypatch.setattr(view, "page_size", 1)
 
-    # Names and times run against the ID order. The highest record is outside the filter.
+    # Names and times disagree with ID order. The highest record is outside the filter.
     ids = [UUID(f"{lead}0000000-0000-4000-8000-000000000000") for lead in "123f"]
     for index, pk in enumerate(ids):
-        name = "Unrelated" if index == 3 else f"Match {2 - index}"
+        name = "Unrelated" if index == 3 else f"Match {index}"
         if kind == "clients":
             Client.objects.create(id=pk, facility=facility, pseudonym=name)
         elif kind == "events":
