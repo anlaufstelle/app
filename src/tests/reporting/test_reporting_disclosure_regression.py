@@ -597,6 +597,7 @@ class TestOrdnungAnDerArtefaktgrenze:
             self._rendered(
                 "core/export/sample_report_1_pdf.html",
                 {
+                    "show_person_metrics": True,
                     "stats": suppress_sample_report_1_stats(
                         facility,
                         {
@@ -605,7 +606,7 @@ class TestOrdnungAnDerArtefaktgrenze:
                             "by_category": [("Kontakte", 30), ("Beratung", 5)],
                             "by_age_cluster": welt["by_age_cluster"],
                         },
-                    )
+                    ),
                 },
             )
             for welt in (welt_a, welt_b)
@@ -776,7 +777,7 @@ class TestFailSafePfadIstNichtIrrefuehrend:
         )
         assert leer["total"] is None, "Vorbedingung: R14 hat die Randsumme genullt"
 
-        seite = render_to_string("core/export/sample_report_1_pdf.html", {"stats": leer})
+        seite = render_to_string("core/export/sample_report_1_pdf.html", {"stats": leer, "show_person_metrics": True})
         abschnitt = seite.split("Leistungen nach Kategorie")[-1].split("Altersverteilung")[0]
 
         assert "Keine relevanten Kontakte im Berichtszeitraum." not in abschnitt
@@ -794,7 +795,10 @@ class TestFailSafePfadIstNichtIrrefuehrend:
 
         seite = render_to_string(
             "core/export/sample_report_1_pdf.html",
-            {"stats": {"total": 25, "unique_clients": 20, "by_category": [], "by_age_cluster": []}},
+            {
+                "stats": {"total": 25, "unique_clients": 20, "by_category": [], "by_age_cluster": []},
+                "show_person_metrics": True,
+            },
         )
         abschnitt = seite.split("Leistungen nach Kategorie")[-1].split("Altersverteilung")[0]
 
