@@ -677,3 +677,46 @@ def test_configured_article_default_and_redaktion_type_prefill_the_picker(client
     )
     edit = client.get(reverse("core:knowledge_edit", args=[article.pk])).content.decode()
     assert "Dokumentationstyp · Anleitung" in edit
+
+
+def test_reading_view_follows_the_form_block_order_and_its_groups(client, facility, lead_user, staff_user):
+    """Refs #3043: the reading view lists extra fields in the form's block order with group headings."""
+    from core.forms.knowledge import KnowledgeArticleForm
+    from core.models import FieldGroup
+
+    article_type = ensure_knowledge_schema(facility)
+    group = FieldGroup.objects.create(document_type=article_type, name="Gruppe Vorgehen", sort_order=0)
+    lead_group = FieldGroup.objects.create(document_type=article_type, name="Gruppe Leitung", sort_order=2)
+    values = {}
+    for slug, name, field_group, position, sensitivity in [
+        ("b-gruppe-eins", "B gruppe eins", group, 0, ""),
+        ("c-gruppe-zwei", "C gruppe zwei", group, 1, ""),
+        ("d-gruppe-leitung", "D gruppe leitung", group, 2, "high"),
+        ("a-frei", "A frei", None, 1, ""),
+        ("e-nur-leitung", "E nur leitung", lead_group, 0, "high"),
+    ]:
+        field = FieldTemplate.objects.create(facility=facility, name=name, slug=slug, sensitivity=sensitivity)
+        DocumentTypeField.objects.create(
+            document_type=article_type, field_template=field, field_group=field_group, sort_order=position
+        )
+        values[slug] = f"Wert {name}"
+    article = save_article(facility, lead_user, {**ARTICLE_CORE, **values}, publish=True)
+    form = KnowledgeArticleForm(facility=facility, document_type=article_type)
+    form_order = [name for name in form.fields if name in values]
+    detail = reverse("core:knowledge_detail", args=[article.pk])
+
+    client.force_login(lead_user)
+    html = client.get(detail).content.decode()
+    read_order = sorted(values, key=lambda slug: html.index(values[slug]))
+    assert read_order == form_order == ["b-gruppe-eins", "c-gruppe-zwei", "d-gruppe-leitung", "a-frei", "e-nur-leitung"]
+    assert html.index("Gruppe Vorgehen") < html.index("Wert B gruppe eins")
+    assert html.index("Wert A frei") < html.index("Gruppe Leitung") < html.index("Wert E nur leitung")
+    assert f'data-field-group="{group.pk}"' in html and f'data-field-group="{lead_group.pk}"' in html
+
+    client.force_login(staff_user)
+    html = client.get(detail).content.decode()
+    assert html.index("Gruppe Vorgehen") < html.index("Wert B gruppe eins") < html.index("Wert C gruppe zwei")
+    assert html.index("Wert C gruppe zwei") < html.index("Wert A frei")
+    for hidden in ("D gruppe leitung", "E nur leitung", "Gruppe Leitung"):
+        assert hidden not in html
+    assert f'data-field-group="{lead_group.pk}"' not in html

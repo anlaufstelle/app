@@ -288,10 +288,16 @@ class ConfigFieldTemplateToggleActiveView(FacilityAdminRequiredMixin, View):
 
     def get(self, request, pk):
         field_template = get_object_or_404(FieldTemplate, pk=pk, facility=request.current_facility)
+        usage = field_usage_context(field_template)
+        # Without its source a condition is dropped and its target shows unconditionally (rule E5).
+        is_condition_source = any(
+            condition.depends_on_field.field_template_id == field_template.pk
+            for condition in usage["field_usage_conditions"]
+        )
         return render(
             request,
             "core/config/field_templates/confirm_change.html",
-            {"field_template": field_template, **field_usage_context(field_template)},
+            {"field_template": field_template, "is_condition_source": is_condition_source, **usage},
         )
 
     @method_decorator(ratelimit(key="user", rate=RATELIMIT_MUTATION, method="POST", block=True))
