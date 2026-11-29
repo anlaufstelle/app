@@ -18014,3 +18014,27 @@ msgstr "Geben Sie eine vollständige HTTP- oder HTTPS-Adresse ein."
 #: src/core/retention/legal_holds.py:759
 msgid "Für diesen Datensatz besteht eine aktive Aufbewahrungssperre."
 msgstr "Für diesen Datensatz besteht eine aktive Aufbewahrungssperre."
+
+#: src/core/services/dashboard/layout.py:22
+msgid "Schnellvorlagen Personen"
+msgstr "Schnellvorlagen Personen"
+
+#: src/core/services/dashboard/layout.py:28
+msgid "Schnellvorlagen Fälle"
+msgstr "Schnellvorlagen Fälle"
+
+#: src/core/services/dashboard/layout.py:34
+msgid "Schnellvorlagen Episoden"
+msgstr "Schnellvorlagen Episoden"
+
+#: src/core/services/dashboard/layout.py:36
+msgid "Zum Fallbereich"
+msgstr "Zum Fallbereich"
+
+#: src/core/services/dashboard/layout.py:40
+msgid "Schnellvorlagen Aufgaben"
+msgstr "Schnellvorlagen Aufgaben"
+
+#: src/core/services/dashboard/layout.py:46
+msgid "Schnellvorlagen Artikel"
+msgstr "Schnellvorlagen Artikel"
