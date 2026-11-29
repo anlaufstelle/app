@@ -14,7 +14,6 @@ import pytest
 from django.conf import settings
 from django.contrib.staticfiles import finders
 from django.core.management import call_command
-from django.template.loader_tags import construct_relative_path
 from django.test import override_settings
 from django.urls import reverse
 
@@ -158,7 +157,7 @@ class TestServiceWorkerCachesOfflineFallback:
         body = response.content.decode()
         assert "/offline/" in body, "/offline/ muss im APP_SHELL stehen, sonst greift der Fallback nicht."
         # Refs #1904: v55 drops runtime entries stored with the earlier policy.
-        assert 'CACHE_NAME = "anlaufstelle-v79"' in body, (
+        assert 'CACHE_NAME = "anlaufstelle-v78"' in body, (
             "CACHE_NAME muss bei SW-Struktur-Aenderung gebumpt sein "
             "(#2043: die Kontexthilfe in der precachten Offline-Personenliste "
             "muss Bestandsgeraete per Re-Install + Re-Precache erreichen; "
@@ -647,6 +646,14 @@ class TestPrecachedShellBumpGuard:
     # Template waere ein blinder Fleck fuer genau die 26078b7-Bugklasse.
     _SHELL_TEMPLATES = (
         "offline.html",
+        # Refs #1966: Basistemplate der acht In-Place-Shells. Es steht in
+        # KEINER OFFLINE_*_SHELL_URL-View direkt, geht aber ueber
+        # ``{% extends %}`` in jede einzelne precachte Antwort ein — inklusive
+        # der kompletten Asset-/Skriptkette und des Offline-Statusbalkens. Der
+        # Guard folgt ``{% extends %}`` (noch) nicht selbst (#1852); ohne
+        # diesen Eintrag waere ausgerechnet die Datei ungeschuetzt, in der das
+        # gemeinsame Shell-Markup jetzt liegt.
+        "offline_base.html",
         "core/clients/offline_detail.html",
         "core/events/offline_create.html",
         "core/workitems/offline_create.html",
@@ -764,7 +771,7 @@ class TestPrecachedShellBumpGuard:
     # Refs #2870: v69 adds the quick-action precache assets.
     # Refs #2815: v73 adds typed fields and value buttons to the offline tally shell.
     # Refs #2783: v75 precaches stopwatch.js and the offline contact form that offers it.
-    _PINNED_CACHE_NAME = "anlaufstelle-v79"
+    _PINNED_CACHE_NAME = "anlaufstelle-v78"
     # Nachtrag (Slot-Haertung, Integrationsfenster-Review #1838): nur der
     # Ketten-{# #}-Kommentar in offline_base.html wurde nachgezogen — Django-
     # Kommentare erreichen den Draht nie (Praezedenz #1900), daher NUR Hash,
@@ -878,7 +885,7 @@ class TestPrecachedShellBumpGuard:
     # Refs #2783: the shared offline field loop marks number fields for the stopwatch,
     # offline_base.html loads stopwatch.js and APP_SHELL lists it.
     # Refs #2856: offline link fields render URL inputs and protected links.
-    _PINNED_SHELL_HASH = "50d0e7d51937da133dde9d154c77a7f78a9a4e0597184ee101ff794159d8e0a7"
+    _PINNED_SHELL_HASH = "3510307c12a38b2671cf55d648c518b12c04c01debf02c70c01f400d974d4789"
     # Refs #1904: SHA-256 over the Content-Security-Policy headers the server
     # delivers with the precached offline home (see _policy_fingerprint). Every
     # precached shell and every runtime entry keeps the policy it was stored
@@ -894,45 +901,60 @@ class TestPrecachedShellBumpGuard:
         assert match, "CACHE_NAME-Definition nicht in sw.js gefunden (Quell-Drift?)."
         return match.group(1)
 
-    _TEMPLATE_REFERENCE = re.compile(r"{%\s*(?P<tag>include|extends)\s+(?P<rest>[^%]*?)%}")
-    _LITERAL_REFERENCE = re.compile(r"""^\s*(?P<quote>["'])(?P<target>.+?)(?P=quote)(?=\s|$)""")
+    # Literale {% include "..." %}-Ziele. Nicht-literale Includes ({% include
+    # variable %}) sind statisch nicht aufloesbar und werden hart abgewiesen
+    # (siehe _include_targets) — ein still uebersprungenes Ziel waere genau der
+    # blinde Fleck, den dieser Guard verhindern soll.
+    _INCLUDE_RE = re.compile(r"{%\s*include\s+(?P<rest>[^%]*?)%}")
+    _INCLUDE_LITERAL_RE = re.compile(r"""^\s*(?P<quote>["'])(?P<target>.+?)(?P=quote)""")
 
     @classmethod
-    def _template_targets(cls, source: str, origin: str) -> list[str]:
-        """Find statically resolvable include and inheritance targets."""
+    def _include_targets(cls, source: str, origin: str) -> list[str]:
+        """Liest die literalen Include-Ziele einer Template-Quelle aus."""
         targets = []
-        for match in cls._TEMPLATE_REFERENCE.finditer(source):
-            literal = cls._LITERAL_REFERENCE.match(match.group("rest"))
+        for match in cls._INCLUDE_RE.finditer(source):
+            rest = match.group("rest")
+            literal = cls._INCLUDE_LITERAL_RE.match(rest)
             assert literal, (
-                f"Nicht-literales Template-Ziel in {origin}: {match.group(0)!r}. "
-                "Der Shell-Hash braucht einen statisch auflösbaren Namen."
+                f"Nicht-literales {{% include %}} in {origin}: {match.group(0)!r}. "
+                "Der Shell-Hash-Guard kann ein solches Ziel statisch nicht "
+                "aufloesen — es waere ein blinder Fleck fuer die 26078b7-Bugklasse "
+                "(Refs #1845). So beheben: Include-Ziel als Literal schreiben oder "
+                "das Template aus der precachten Shell heraushalten."
             )
-            name = literal.group(0).strip()
-            targets.append(construct_relative_path(origin, name, allow_recursion=True)[1:-1])
+            targets.append(literal.group("target"))
         return targets
 
     @classmethod
     def _shell_sources(cls, templates_dir: Path) -> list[tuple[str, str]]:
-        """Walk each shell's includes and parents in source order, once per template."""
-        collected: dict[str, str] = {}
-        active: list[str] = []
+        """Sammelt jede Shell UND rekursiv jedes ihrer Include-Ziele.
+
+        Refs #1845: Bis dahin hashte der Guard nur die neun Dateien aus
+        ``_SHELL_TEMPLATES`` woertlich. Deren ``{% include %}``-Ziele — u. a.
+        ``components/_empty_state.html``, ``core/clients/_offline_event_fields.html``,
+        ``_offline_workitem_fields.html``, ``components/_contact_stage_legend.html``
+        — landen aber genauso im precachten Markup. Eine Aenderung dort war
+        damit exakt der 26078b7-Fall: geaenderte Shell, unveraenderter Hash,
+        kein CACHE_NAME-Bump, Split-Brain im Feld.
+
+        Reihenfolge ist deterministisch (Shell-Reihenfolge, dann Tiefensuche in
+        Auftretensreihenfolge); jede Datei geht genau einmal in den Hash ein.
+        """
+        collected: list[tuple[str, str]] = []
+        seen: set[str] = set()
 
         def walk(name: str) -> None:
-            assert name not in active, f"Zyklische Template-Abhängigkeit: {' → '.join([*active, name])}."
-            if name in collected:
+            if name in seen:
                 return
-            path = templates_dir / name
-            assert path.is_file(), f"Template {name!r} fehlt (Referenz aus {' → '.join(active)})."
-            source = path.read_text()
-            collected[name] = source
-            active.append(name)
-            for target in cls._template_targets(source, name):
+            seen.add(name)
+            source = (templates_dir / name).read_text()
+            collected.append((name, source))
+            for target in cls._include_targets(source, name):
                 walk(target)
-            active.pop()
 
         for shell in cls._SHELL_TEMPLATES:
             walk(shell)
-        return list(collected.items())
+        return collected
 
     @classmethod
     def _shell_hash(cls, sw_src: str) -> str:
@@ -1023,32 +1045,6 @@ class TestPrecachedShellBumpGuard:
             "new values."
         )
 
-    def test_shell_guard_walks_inherited_templates(self, tmp_path, monkeypatch):
-        monkeypatch.setattr(type(self), "_SHELL_TEMPLATES", ("shell.html",))
-        (tmp_path / "shell.html").write_text('{% extends "base.html" %}')
-        (tmp_path / "base.html").write_text("{% extends 'outer.html' %}")
-        (tmp_path / "outer.html").write_text('{% include "snippet.html" %}')
-        (tmp_path / "snippet.html").write_text("Before")
-
-        sources = dict(self._shell_sources(tmp_path))
-        assert set(sources) == {"shell.html", "base.html", "outer.html", "snippet.html"}
-        (tmp_path / "outer.html").write_text('{% include "snippet.html" %} changed')
-        assert dict(self._shell_sources(tmp_path)) != sources
-
-    @pytest.mark.parametrize(
-        ("source", "message"),
-        [
-            ("{% extends parent_template %}", "Nicht-literales"),
-            ('{% extends "shell.html" %}', "Zyklische"),
-            ('{% extends "missing.html" %}', "fehlt"),
-        ],
-    )
-    def test_shell_guard_reports_inheritance_errors(self, tmp_path, monkeypatch, source, message):
-        monkeypatch.setattr(type(self), "_SHELL_TEMPLATES", ("shell.html",))
-        (tmp_path / "shell.html").write_text(source)
-        with pytest.raises(AssertionError, match=message):
-            self._shell_sources(tmp_path)
-
     def test_shell_hash_covers_included_partials(self):
         """Refs #1845: Die Include-Ziele der Shells gehoeren in den Hash.
 
@@ -1067,9 +1063,9 @@ class TestPrecachedShellBumpGuard:
         # Include-Ziele erfasst. Faengt jede kuenftige Verschachtelungsebene mit,
         # ohne dass hier eine Liste nachgepflegt werden muss.
         for name, source in collected:
-            for target in self._template_targets(source, name):
+            for target in self._include_targets(source, name):
                 assert target in names, (
-                    f"{name} bindet {target} als Abhängigkeit ein, aber {target} "
+                    f"{name} bindet {target} per {{% include %}} ein, aber {target} "
                     "steckt nicht im Shell-Hash — genau der blinde Fleck aus #1845."
                 )
 

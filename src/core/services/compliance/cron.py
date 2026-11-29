@@ -12,7 +12,11 @@ Jobs unter der Kategorie „Hintergrundjobs".
 
 from __future__ import annotations
 
+from datetime import datetime, timedelta
+
+from django.conf import settings
 from django.db.models import Q
+from django.utils.formats import date_format
 from django.utils.translation import gettext as _
 
 from core.models import AuditLog
@@ -47,19 +51,46 @@ def _age_hours(entry: AuditLog) -> float:
     return (_clock.now() - entry.timestamp).total_seconds() / 3600.0
 
 
+def _snapshot_first_run() -> datetime | None:
+    try:
+        first_run = datetime.fromisoformat(settings.SNAPSHOT_FIRST_RUN_AT)
+    except ValueError:
+        return None
+    return first_run if first_run.tzinfo is not None else None
+
+
 def _snapshot_checks() -> list[ComplianceCheck]:
     """Statistik-Snapshots — monatlicher Cron (1. des Monats)."""
     key, label = "snapshot_last_run", _("Statistik-Snapshots")
     entry = _latest(AuditLog.Action.SNAPSHOT_RUN_COMPLETED)
     if entry is None:
+        first_run = _snapshot_first_run()
+        if first_run is None:
+            return [
+                ComplianceCheck(
+                    key=key,
+                    label=label,
+                    category=_CATEGORY,
+                    status=ComplianceStatus.UNKNOWN,
+                    message=_("Noch kein erfolgreicher Snapshot-Lauf. Der erste geplante Termin ist unbekannt."),
+                    action_hint=_cron_action_hint(),
+                )
+            ]
+        overdue = _clock.now() >= first_run + timedelta(hours=1)
         return [
             ComplianceCheck(
                 key=key,
                 label=label,
                 category=_CATEGORY,
-                status=ComplianceStatus.UNKNOWN,
-                message=_("Noch kein Snapshot-Lauf — Cron lief vielleicht nie."),  # pragma: no mutate
-                action_hint=_cron_action_hint(),
+                status=ComplianceStatus.WARNING if overdue else ComplianceStatus.UNKNOWN,
+                message=(
+                    _("Erster geplanter Termin überschritten. Es gibt noch keinen erfolgreichen Snapshot-Lauf.")
+                    if overdue
+                    else _("Noch kein erfolgreicher Snapshot-Lauf.")
+                ),
+                detail=_("Erster geplanter Lauf am %(date)s (%(zone)s).")
+                % {"date": date_format(first_run, "SHORT_DATETIME_FORMAT"), "zone": first_run.tzname()},
+                action_hint=_cron_action_hint() if overdue else None,
             )
         ]
     age_days = (_clock.now() - entry.timestamp).days
