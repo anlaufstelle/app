@@ -130,6 +130,8 @@ class SessionIdleRefreshMiddleware:
                 # Der Live-Watcher und seine eng markierten Folge-Partials
                 # sind ebenfalls keine Nutzeraktivitaet (#1916).
                 and not _is_zeitstrom_watch_background_request(request)
+                # Die Navigationszähler aktualisieren sich auch ohne Interaktion (#2036).
+                and request.path != "/partials/navigation/badges/"
             ):
                 self._renew_idle_window(request.session)
         return self.get_response(request)

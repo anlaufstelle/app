@@ -11,6 +11,7 @@ from django.db import transaction
 from django.db.models import Case, F, Q, TextField, Value, When
 from django.db.models.fields.json import KeyTextTransform
 from django.db.models.functions import Coalesce, Lower
+from django.forms import BooleanField
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.translation import gettext as _
@@ -57,7 +58,7 @@ EDITORIAL_STATUSES = {
 }
 
 
-def published_articles(facility, user, *, query=""):
+def published_articles(facility, user, *, query="", category=""):
     title = KeyTextTransform(KNOWLEDGE_TITLE, "published_revision__data_json")
     if getattr(user, "facility_id", None) != getattr(facility, "pk", facility) or not getattr(
         user, "is_assistant_or_above", False
@@ -74,9 +75,11 @@ def published_articles(facility, user, *, query=""):
         .select_related("published_revision", "document_type")
         .order_by(title, "pk")
     )
+    if category:
+        articles = articles.filter(**{f"published_revision__data_json__{KNOWLEDGE_CATEGORY}": category})
     if query := query.strip()[:200]:
         category_key = KeyTextTransform(KNOWLEDGE_CATEGORY, "published_revision__data_json")
-        category = Case(
+        category_label = Case(
             *(When(category_key=slug, then=Value(label)) for slug, label in category_choices(facility).items()),
             default=category_key,
             output_field=TextField(),
@@ -87,7 +90,7 @@ def published_articles(facility, user, *, query=""):
                 terms=SearchVector(
                     title,
                     KeyTextTransform(KNOWLEDGE_BODY, "published_revision__data_json"),
-                    category,
+                    category_label,
                     config="simple",
                 )
             )
@@ -111,6 +114,24 @@ def editorial_fields(document_type, user):
     ]
 
 
+def editorial_type(facility, identifier):
+    try:
+        identifier = UUID(str(identifier))
+    except ValueError:
+        return None
+    return knowledge_types(facility).filter(pk=identifier).first()
+
+
+def editorial_field_scopes(facility, user, document_type=None):
+    """Filterable article fields per type: the chosen type, or every article type when none is chosen."""
+    types = [document_type] if document_type else knowledge_types(facility).order_by("name", "pk")
+    return {doc: fields for doc in types if (fields := editorial_fields(doc, user))}
+
+
+def editorial_scope_fields(scopes):
+    return list({field.pk: field for fields in scopes.values() for field in fields}.values())
+
+
 def editorial_filter_state(facility, params, user, *, today=None):
     categories = category_choices(facility)
     filters = resolve_list_period(params, today=today)
@@ -120,18 +141,20 @@ def editorial_filter_state(facility, params, user, *, today=None):
         filters["status"] = status
     if (category := params.get("category")) in categories:
         filters["category"] = category
-    document_type = None
-    if identifier := params.get("doc_type"):
-        try:
-            identifier = UUID(str(identifier))
-        except ValueError:
-            pass
-        else:
-            document_type = knowledge_types(facility).filter(pk=identifier).first()
+    identifier = params.get("doc_type")
+    document_type = editorial_type(facility, identifier) if identifier else None
     if document_type is not None:
         filters["doc_type"] = str(document_type.pk)
-        filters.update(resolve_field_filters(params, document_type, user, fields=editorial_fields(document_type, user)))
-    return filters, categories, document_type
+    scopes = editorial_field_scopes(facility, user, document_type)
+    # Field rules need a known type, or none at all; a changed type (origin marker) drops them.
+    if (document_type or not identifier) and params.get("f.doc_type_origin") in (
+        None,
+        "",
+        filters.get("doc_type", ""),
+    ):
+        for doc, fields in scopes.items():
+            filters.update(resolve_field_filters(params, doc, user, fields=fields))
+    return filters, categories, document_type, scopes
 
 
 def annotate_editorial_values(articles):
@@ -150,7 +173,7 @@ def annotate_editorial_values(articles):
     )
 
 
-def filtered_editorial_articles(articles, filters, document_type, user):
+def filtered_editorial_articles(articles, filters, scopes, user):
     articles = annotate_editorial_values(articles)
     if start := period_date(filters.get("date_from")):
         articles = articles.filter(editorial_updated_at__gte=get_time_range(start)[0])
@@ -162,8 +185,16 @@ def filtered_editorial_articles(articles, filters, document_type, user):
         articles = articles.filter(editorial_status=status)
     if category := filters.get("category"):
         articles = articles.filter(editorial_category=category)
-    if document_type:
-        articles = apply_field_filters(articles.filter(document_type=document_type), document_type, user, filters)
+    if doc_type := filters.get("doc_type"):
+        articles = articles.filter(document_type_id=doc_type)
+    if rules := {key: value for key, value in filters.items() if key.startswith("f.")}:
+        # A rule set matches articles of every type that has all its fields.
+        slugs = {key[2:].split(".", 1)[0] for key in rules}
+        matches = Q(pk__in=[])
+        for doc, fields in scopes.items():
+            if slugs <= {field.slug for field in fields}:
+                matches |= Q(pk__in=apply_field_filters(articles, doc, user, rules).values("pk"))
+        articles = articles.filter(matches)
     return articles.order_by(Lower("editorial_title"), "pk")
 
 
@@ -240,11 +271,15 @@ def change_article_type(facility, previous, target, data, *, confirmation=""):
     old_form = KnowledgeArticleForm(data, facility=facility, document_type=previous)
     values = {field.name: field.value() for field in old_form.visible_fields()}
     next_form = KnowledgeArticleForm(facility=facility, document_type=target, initial=values)
-    lost = {
-        field.name: field.label
-        for field in old_form.visible_fields()
-        if field.name not in next_form.fields and has_article_value(values[field.name])
-    }
+    prefilled = data.get("__article_fields_prefilled") == "1"
+    lost = {}
+    for field in old_form.additional_fields:
+        if field.name in next_form.fields:
+            continue
+        changed = field.field.has_changed(field.initial, field.data)
+        has_value = has_article_value(values[field.name])
+        if (has_value and (changed or prefilled)) or (changed and isinstance(field.field, BooleanField)):
+            lost[field.name] = field.label
     if lost:
         claims = [
             str(facility.pk),

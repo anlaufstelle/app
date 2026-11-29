@@ -140,7 +140,7 @@ def resolve_list_filter_state(kind, params, facility, user, *, today=None):
     if kind == "knowledge":
         from core.services.knowledge import editorial_filter_state
 
-        state, _categories, _document_type = editorial_filter_state(facility, params, user, today=today)
+        state, _categories, _document_type, _scopes = editorial_filter_state(facility, params, user, today=today)
         state.pop("q", None)
         return state
     from core.services.entity_list_filters import resolve_entity_list_filters
@@ -170,7 +170,15 @@ def _relative_params(state):
     return result
 
 
-def _field_blocks(params, facility, user):
+def _field_blocks(params, facility, user, *, kind=None):
+    if kind == "knowledge":
+        from core.services.knowledge import editorial_field_scopes, editorial_scope_fields, editorial_type
+
+        identifier = params.get("doc_type")
+        document_type = editorial_type(facility, identifier) if identifier else None
+        valid_type = document_type or not identifier
+        yield "f.", editorial_scope_fields(editorial_field_scopes(facility, user, document_type)) if valid_type else []
+        return
     for prefix, type_key in [("f.", "doc_type"), ("e.f.", "e.doc_type")]:
         identifier = params.get(type_key)
         document_type = None
@@ -220,7 +228,7 @@ def make_definition(kind, params, facility, user):
     ):
         raise ValidationError(_("Dieser Filter muss angepasst werden."))
     fields = []
-    for prefix, available in _field_blocks(state, facility, user):
+    for prefix, available in _field_blocks(state, facility, user, kind=kind):
         for field in available:
             name = prefix + field.slug
             conditions = {
@@ -278,7 +286,8 @@ def restore_definition(definition, kind, facility, user, *, today=None):
             "fields",
         } and resolved == params
     available = {
-        prefix: {str(field.pk): field for field in fields} for prefix, fields in _field_blocks(params, facility, user)
+        prefix: {str(field.pk): field for field in fields}
+        for prefix, fields in _field_blocks(params, facility, user, kind=kind)
     }
     valid = True
     seen = set()
@@ -592,10 +601,10 @@ def saved_filter_preview(kind, state, facility, user):
             if key in state
         ]
     if kind == "knowledge":
-        from core.services.knowledge import editorial_fields, editorial_filter_chips, editorial_filter_state
+        from core.services.knowledge import editorial_filter_chips, editorial_filter_state, editorial_scope_fields
 
-        filters, categories, document_type = editorial_filter_state(facility, state, user)
-        return editorial_filter_chips(filters, categories, document_type, editorial_fields(document_type, user))
+        filters, categories, document_type, scopes = editorial_filter_state(facility, state, user)
+        return editorial_filter_chips(filters, categories, document_type, editorial_scope_fields(scopes))
     if kind == "field_templates":
         chips = []
         if state.get("field_type"):
