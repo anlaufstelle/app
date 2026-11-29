@@ -843,6 +843,20 @@ Threshold `moderate` rather than `high`, because the advisory that prompted this
 
 All Node packages in this project are `devDependencies` (Tailwind CLI + Vitest toolchain) — hence no `--omit=dev`, which would leave the gate empty. They are, however, also installed during the container build: the Node stage of the [`Dockerfile`](Dockerfile) calls `npm ci` without `--omit=dev`; only the Tailwind CLI is executed there, and only the generated `styles.css` ends up in the final image.
 
+### Test patterns that detect mutations
+
+The analysis of the mutation run for release v0.99.12 shows recurring gaps that remain even in tests with high line coverage (see #3121). When writing tests for services, forms and filters, check them against these patterns:
+
+- **Boundary values on both sides:** one value exactly on the limit and one directly beyond it. `HoldDismissalForm.clean_reason` accepts 4,000 characters and rejects 4,001; a test with only one of the two values cannot tell whether `>` became `>=`. The same applies to deadlines with a controlled clock (`_check_rewrite_deadline` at exactly the same time value).
+- **Date intervals with records before and after:** one record before the from value, one after the to value and one on the edge, not a record without a date. For example for `apply_field_filters` with date fields.
+- **Role permission and facility boundary separately:** a wrong role in the same facility and an authorised role in a foreign facility, each rejected on its own. For example for `review_article_deletion`, whose single condition combines both cases.
+- **Also test objects created at module import directly:** factories, parsers and validators that create an instance on import reach the consumer tests only as a finished object. Call `make_markdown` (creates `MARKDOWN`) and `_attachment_context_filter` themselves.
+- **Test database-free functions directly:** pure functions such as `record_link_layout` (non-strings, keys of 300 and 301 characters) and `table_layout` need neither an HTTP test nor a database; a call through the route does not reach every one of their branches.
+- **Check the error field and rendered attributes:** for error messages, check the field the error is attached to (`form.errors["reason"]`), not just `is_valid()`. If JavaScript reads a server-rendered attribute, check the rendered attribute: `stopwatch_attributes` supplies the `data-stopwatch-*` values that `stopwatch.js` reads.
+- **Prove the narrowing with a second record:** for every query that narrows by facility or type, create a second, unrequested record and check that it is absent. For example for `article_holds`: one active article hold and one person hold of the same facility, and the list shows only the article hold.
+
+The mutation run itself is not part of the pull request process (see next section); the patterns apply whenever you write a test.
+
 ### Mutation Testing (mutmut)
 
 Mutation testing checks how many synthetic code mutations the test suite actually detects. Configuration in `pyproject.toml` (`[tool.mutmut]`). Expected runtime: 3–6 h on `core.services` + `core.forms`. Therefore not a PR requirement, but done selectively per wave issue.
@@ -1060,5 +1074,5 @@ src/
 
 <!-- translation-source: CONTRIBUTING.md -->
 <!-- translation-version: v0.99.12 -->
-<!-- translation-date: 2026-11-14 -->
-<!-- source-hash: 49b85e32b80660ac8ad13b4ed70daa8518526fe6 -->
+<!-- translation-date: 2026-11-29 -->
+<!-- source-hash: 93cc4e1c92cb5dd51e26df8c0f5321ae1a080a00 -->
