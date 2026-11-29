@@ -287,6 +287,7 @@
             </div>
         </fieldset>
 
+        {% include "core/partials/_type_switch_status.html" %}
         <div class="flex flex-col sm:flex-row gap-2.5">
             <button type="submit" id="event-submit-btn"
                     :disabled="submitBlocked"
@@ -319,6 +320,7 @@
             </span>
         </p>
     </form>
+    {% include "core/partials/_type_switch_dialog.html" %}
     <div id="client-inline-create-modal" data-hx-no-focus x-data="inlineClientDialog"
          @htmx:before-swap="beforeSwap" @htmx:after-swap="afterSwap"
          @htmx:before-request.window="beforeRequest"

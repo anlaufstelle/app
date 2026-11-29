@@ -114,7 +114,6 @@ from core.views.lockout_recovery import (
     LockoutRecoveryRequestView,
     LockoutRecoverySentView,
 )
-from core.views.nav_badges import NavigationBadgesView
 from core.views.personal_notes import PersonalNoteView
 from core.views.rectification import (
     RectificationCreateView,
@@ -416,7 +415,6 @@ urlpatterns = [
         name="lockout_recovery_backup_code",
     ),
     # HTMX-Fragmente unter /partials/<feature>/, JSON-APIs unter /api/v1/<feature>/ (Refs #848)
-    path("partials/navigation/badges/", NavigationBadgesView.as_view(), name="nav_badges"),
     path("partials/workitems/<uuid:pk>/status/", WorkItemStatusUpdateView.as_view(), name="workitem_status_update"),
     path("partials/clients/autocomplete/", ClientAutocompleteView.as_view(), name="client_autocomplete"),
     path("partials/clients/inline-create/", ClientInlineCreateView.as_view(), name="client_inline_create"),

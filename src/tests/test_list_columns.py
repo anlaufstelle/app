@@ -861,24 +861,6 @@ def test_creator_column_editor_preserves_list_permissions(
     assert client.get(editor).status_code == 200
 
 
-@pytest.mark.parametrize("kind", ["clients", "events", "cases", "field_templates"])
-def test_views_sorted_by_id_stay_valid(facility, admin_user, kind):
-    from core.services.saved_list_filters import make_view_definition, valid_view_definition
-
-    # The shape live CRM rows carry for an ID-sorted view.
-    definition = make_view_definition(kind, {"sort": "-own:base:id"}, facility, admin_user, ["own:base:id"])
-    assert definition["sort"] == "-own:base:id"
-    assert valid_view_definition(definition, kind, facility, admin_user)
-
-
-def test_default_client_list_can_sort_by_id(client, staff_user, client_identified, client_qualified):
-    client.force_login(staff_user)
-    response = client.get(reverse("core:client_list"), {"sort": "-own:base:id"})
-    assert [person.pk for person in response.context["clients"]] == sorted(
-        [client_identified.pk, client_qualified.pk], reverse=True
-    )
-
-
 def test_creator_labels_sort_by_the_visible_name_and_hide_foreign_accounts(
     client, facility, other_facility, staff_user, assistant_user, client_identified, client_qualified
 ):

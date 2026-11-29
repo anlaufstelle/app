@@ -38,9 +38,9 @@ from core.services.knowledge import (
     article_extra_fields,
     category_choices,
     change_article_type,
+    editorial_fields,
     editorial_filter_chips,
     editorial_filter_state,
-    editorial_scope_fields,
     filtered_editorial_articles,
     published_articles,
     reactivate_article,
@@ -131,9 +131,7 @@ class KnowledgeIndexView(AssistantOrAboveRequiredMixin, KnowledgeListView):
         q = context["q"]
         by_category = defaultdict(list)
         definitions = category_choices(self.facility)
-        category = self.request.GET.get("category", "")
-        category = category if category in definitions else ""
-        for article in published_articles(self.facility, self.request.user, query=q, category=category):
+        for article in published_articles(self.facility, self.request.user, query=q):
             by_category[article.published_revision.category].append(article)
         groups = [
             (definitions.get(category, category) or _("Ohne Kategorie"), articles)
@@ -144,9 +142,6 @@ class KnowledgeIndexView(AssistantOrAboveRequiredMixin, KnowledgeListView):
             articles.sort(key=lambda article: article.published_revision.title.casefold())
         return {
             **context,
-            "categories": definitions,
-            "category": category,
-            "filter_params": {"category": category} if category else {},
             "groups": groups,
             "result_count": sum(len(articles) for _category, articles in groups),
         }
@@ -229,13 +224,13 @@ class KnowledgeEditorialView(LeadOrAdminRequiredMixin, KnowledgeListView):
         context = super().get_context_data(**kwargs)
         request = self.request
         today = timezone.localdate()
-        filters, categories, document_type, scopes = editorial_filter_state(
+        filters, categories, document_type = editorial_filter_state(
             self.facility, request.GET, request.user, today=today
         )
-        articles = filtered_editorial_articles(self.editorial_articles(), filters, scopes, request.user)
+        articles = filtered_editorial_articles(self.editorial_articles(), filters, document_type, request.user)
         articles = apply_list_ordering(articles, request, "knowledge")
         page = Paginator(articles, DEFAULT_PAGE_SIZE).get_page(request.GET.get("page"))
-        fields = editorial_scope_fields(scopes)
+        fields = editorial_fields(document_type, request.user)
         chips = editorial_filter_chips(filters, categories, document_type, fields)
         preserve_saved_filter_chips(request, preserve_ordering_links(request, chips))
         params = preserve_saved_selection(request, preserve_ordering(request, period_url_params(filters)))

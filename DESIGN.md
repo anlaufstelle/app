@@ -39,6 +39,7 @@ Schriften und die Abstände der Geschwisterlisten. Es entsteht kein zweites Them
 | Form | components/_filter_bar.html (the one toolbar, `list-toolbar`), _list_filter_chips.html, _entity_list_filter_form.html and _field_filters.html | Shared list controls | GET, HTMX, full page without JavaScript; chip row only while filters are active | Unit and browser tests |
 | Field template form | FieldTemplateForm, components/_form_field.html and the options editor | Field type registry, protection rules and report definitions | Anlegen, Kopieren, Bearbeiten; native type-specific controls with server-validated fallback | Form, mobile and keyboard checks |
 | Document type form | DocumentTypeForm, components/_form_field.html and the Strichliste policy | Entity scope, immutable values, field protection and report registry | Anlegen und Bearbeiten; native selections with form validation without JavaScript | Form tests, keyboard, and narrow browser viewport |
+| Change the documentation type | Native type select, shared type-switch dialog and dynamic fields partial | Server-provided field assignments and preserved form input | Keep shared values, confirm named losses, retry failed loading, and return focus to the select | Unit and Chromium checks for dates, file selection, validation and keyboard |
 | Document type preview | Shared dynamic fields, native role select and administrator-only config detail | Editor role gates and field visibility policy | Blank preview for the selected role; hidden fields identified separately; GET works without JavaScript | Role, facility, HTMX refresh, and keyboard checks |
 | Search | partials/_search_field_control.html with `list_search` | Header and search page | One visible field; on list pages it filters the list and the global dropdown opens on request; no local case or field-template search field. System lists use the same header control for the current list only. The file list names the MIME type as its search scope | Search, IME, scope and keyboard tests |
 | Personal filter and named view | components/_saved_list_filters.html (menu „Ansichten“) and core/saved_filters/page.html | SavedListFilter service | Load/save/manage, personal default view on blank entry, encrypted views and legacy filters, no-JS and conflict states | Owner, revalidation and no-JS tests |
@@ -152,8 +153,7 @@ Felder, die üblichen Formularmeldungen und den gemeinsamen Tabellenrahmen.
 
 **Wissen.** Der Bereich verwendet dieselbe Kopfzeilensuche, dieselben
 Feldvorlagen und denselben Formularaufbau. Die Übersicht gruppiert Artikel
-nach Kategorie. Kategorieauswahl und Kopfsuche filtern die veröffentlichten Fassungen gemeinsam.
-In der Leseansicht führt ein Inhaltsverzeichnis zu den
+nach Kategorie. In der Leseansicht führt ein Inhaltsverzeichnis zu den
 Überschriften, auf schmalen Ansichten steht es vor dem Artikeltext.
 Markdown-Tabellen behalten ihre Spalten und lassen sich bei Überbreite innerhalb
 des Artikels horizontal scrollen. Die Redaktion verwendet den gemeinsamen Tabellenrahmen mit Titel, Kategorie,
@@ -168,9 +168,8 @@ Die Zusatzfelder erscheinen bei der Auswahl und bleiben per „Zusatzfelder lade
 auch ohne JavaScript erreichbar. Eine Rückfrage nennt die beim Wechsel zu
 verwerfenden Angaben. Titel, Kategorie und Text bleiben im Formular.
 Die Redaktionsliste übernimmt das gemeinsame Ansichten-Menü, die Spaltenwahl,
-die Sortierung und die Sammelauswahl mit Prüfseite. Das Filterpanel zeigt die sichtbaren
-filterbaren Zusatzfelder der Artikeltypen. Eine Typauswahl begrenzt sie auf diesen Typ.
-Eine gespeicherte Ansicht
+die Sortierung und die Sammelauswahl mit Prüfseite. Die Wahl eines Artikeltyps
+öffnet dessen filterbare Zusatzfelder im Filterpanel. Eine gespeicherte Ansicht
 verknüpft die Bedingungen mit der Spaltenreihenfolge und Sortierung.
 In der Redaktion können sichtbare Spalten den Artikel öffnen. Standard ist der
 Titel. Die Spalte **Aktionen** steht am Ende und enthält **Öffnen**, wenn die
