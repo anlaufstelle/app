@@ -93,8 +93,8 @@
      *
      * (1) Erfolg NUR mit Marker ``X-Offline-Replay-Result: saved``, den allein
      *     die Schreib-Endpunkte NACH einem festgeschriebenen Schreibvorgang
-     *     setzen. Fuer Queue-Ziele OHNE Markerunterstuetzung (Status-Wechsel,
-     *     Strichliste, Audit-Notiz-Export) bleibt der bisherige Redirect-/
+     *     setzen. Fuer Queue-Ziele ohne Markerunterstuetzung (etwa Strichliste,
+     *     Audit-Notiz-Export) bleibt der bisherige Redirect-/
      *     HTMX-Kontrakt in Kraft — aber erst NACH der Auth-Klassifikation.
      * (2) Antworten, die auf ``/login/``, ``/mfa/`` (Setup UND Verify),
      *     ``/password-change/`` oder ``/password-reset/`` fuehren — gefolgter
@@ -454,6 +454,33 @@
         await _store().deleteRow("queue", record.id);
     }
 
+    async function _refreshConfirmedStandaloneTask(record, response) {
+        const patterns = window.URL_PATTERNS;
+        if (!patterns?.matchesPath?.(patterns.WORKITEM_STATUS, record.url)) return;
+        const pk = new URL(record.url, window.location.origin).pathname.split("/")[3].toLowerCase();
+        const expected = new URLSearchParams(record.data.body).get("expected_updated_at");
+        const task = await _store().getOfflineEvent(pk);
+        if (task?.localStatus !== "clean" || task.clientPk || task.data?.kind !== "workitem" ||
+            !expected || task.data.expectedUpdatedAt !== expected) return;
+        let confirmation;
+        try {
+            confirmation = await response.json();
+        } catch (_e) {
+            return;
+        }
+        const status = confirmation?.workitem_status;
+        if (confirmation?.pk !== pk || !Number.isFinite(Date.parse(confirmation.updated_at)) ||
+            !["open", "in_progress", "done", "dismissed"].includes(status?.status)) return;
+        await _store().updateEventLocalStatus(pk, "clean", {
+            previousStatus: "clean", previousData: task.data, updatedAt: confirmation.updated_at,
+            fields: {
+                status: status.status,
+                completedAt: status.completed_at,
+                formData: { ...task.data.formData, assigned_to: status.assigned_to_pk || "" },
+            },
+        });
+    }
+
     async function replayQueue() {
         if (!navigator.onLine) return;
         await window.crypto_session?.awaitReady?.();
@@ -525,6 +552,7 @@
                 // kommt von den Create-/Edit-Endpunkten (Ereignis, Aufgabe)
                 // NACH einem festgeschriebenen Schreibvorgang.
                 if (response.ok && _isSavedConfirmed(response)) {
+                    await _refreshConfirmedStandaloneTask(record, response);
                     await _deleteQueueRowAsSuccess(record, true);
                     continue;
                 }
@@ -536,8 +564,8 @@
                 // Netzfehler (die betreffen die gesamte Session/Verbindung).
                 if (response.ok && response.redirected) {
                     // Erfolg (Redirect-Kontrakt) — Refs #2289 nur noch fuer die
-                    // Queue-Ziele OHNE Markerunterstuetzung (Status-Wechsel,
-                    // Strichliste, Audit-Notiz-Export). Jede Weiterleitung zur
+                    // Queue-Ziele ohne Markerunterstuetzung (etwa Strichliste
+                    // oder Audit-Notiz-Export). Jede Weiterleitung zur
                     // Anmeldung, zur Zwei-Faktor-Abfrage oder zum
                     // Passwortwechsel ist oben bereits als "ausstehende
                     // Authentifizierung" abgefangen (Zeile bleibt, Batch haelt

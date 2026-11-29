@@ -13,6 +13,7 @@ from psycopg.types.multirange import Multirange
 from psycopg.types.range import Range
 
 from core.models import Client, DocumentType, Event, TimeFilter, User
+from core.modules import module_enabled
 from core.services.case import cases_with_live_client
 from core.services.compliance import allowed_sensitivities_for_user
 from core.services.dashboard.search import MIN_QUERY_LENGTH, event_search_queryset
@@ -38,8 +39,12 @@ def event_list_options(facility, user):
         .only("id", "name", "sensitivity", "is_active", "facility_id", "system_type"),
         "clients": Client.objects.for_facility(facility)
         .filter(is_deleted=False, is_active=True)
-        .only("id", "pseudonym"),
-        "cases": cases_with_live_client().for_facility(facility).only("id", "title") if user.is_staff_or_above else [],
+        .only("id", "pseudonym")
+        if module_enabled(facility, "clients")
+        else (),
+        "cases": cases_with_live_client().for_facility(facility).only("id", "title")
+        if user.is_staff_or_above and module_enabled(facility, "cases")
+        else [],
         "creators": User.objects.filter(facility=facility).only(
             "id", "username", "display_name", "first_name", "last_name"
         ),
@@ -58,7 +63,7 @@ def resolve_event_list_filters(params, facility, user, *, today=None, options=No
         "created_by": "creators",
         "time_filter": "time_filters",
     }
-    if user.is_staff_or_above:
+    if user.is_staff_or_above and module_enabled(facility, "cases"):
         choices["case"] = "cases"
     for key, option_key in choices.items():
         try:
@@ -76,7 +81,7 @@ def resolve_event_list_filters(params, facility, user, *, today=None, options=No
                 state[key] = selected
     if params.get("mine") == "1":
         state["mine"] = "1"
-    if params.get("anonymous") in ("yes", "no"):
+    if module_enabled(facility, "clients") and params.get("anonymous") in ("yes", "no"):
         state["anonymous"] = params["anonymous"]
     if params.get("created_via") in Event.CreatedVia.values:
         state["created_via"] = params["created_via"]
@@ -148,7 +153,9 @@ def _apply_shift(queryset, shift, start, end):
 
 def event_list_queryset(facility, user, filters, *, options=None):
     """Load list columns only, reusing the feed visibility and global search."""
-    queryset = Event.objects.for_facility(facility).visible_to(user).filter(readable_person_filter(), is_deleted=False)
+    queryset = (
+        Event.objects.for_facility(facility).visible_to(user).filter(readable_person_filter(facility), is_deleted=False)
+    )
     query = filters.get("q", "")
     if query:
         if len(query) < MIN_QUERY_LENGTH:
@@ -161,7 +168,7 @@ def event_list_queryset(facility, user, filters, *, options=None):
     for key, (_option_key, field) in FIXED_EXCLUSIONS.items():
         if filters.get(key):
             queryset = queryset.exclude(**{f"{field}__in": filters[key]})
-    if user.is_staff_or_above and filters.get("case"):
+    if filters.get("case") and user.is_staff_or_above and module_enabled(facility, "cases"):
         queryset = queryset.filter(case_id=filters["case"])
     if filters.get("mine"):
         queryset = queryset.filter(created_by=user)
@@ -199,7 +206,7 @@ def event_list_queryset(facility, user, filters, *, options=None):
         "created_by__first_name",
         "created_by__last_name",
     ]
-    if user.is_staff_or_above:
+    if user.is_staff_or_above and module_enabled(facility, "cases"):
         related.append("case")
         columns.extend(["case__id", "case__title", "case__is_deleted"])
     return queryset.select_related(*related).only(*columns).order_by("-occurred_at", "-pk")

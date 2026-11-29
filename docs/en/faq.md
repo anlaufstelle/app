@@ -64,6 +64,10 @@ Person records and trash show pending history versions after anonymization.
 
 An HTTP/network/processing error fetching revocations (including 500/429), or an invalid response structure, pauses queue and edit replay: “Synchronization is waiting for the revocation check”. The blocking state is stored in local IndexedDB. Each replay run also requires its own fresh, structurally valid, successfully applied and persisted revocation check; an earlier approval never authorizes a later run or another tab, even when metadata writes and fallback deletion both fail. Missing or unreadable metadata blocks replay; recovery from a read failure also requires another successful check. The next sync sequence checks again, as does a direct save from the offline client record. A failed check preserves unsent work in encrypted form. Existing idempotency keys remain intact, and the server gates (422 for revoked people, 409 for status conflicts) remain authoritative. Device encryption does not replace these server checks.
 
+## Can I edit existing tasks offline?
+
+Open a locally available task by its title in the **Tasks** list. With edit permission, you can change tasks with or without a linked person. If you have permission to change status, you can do so in the list. On sync, Anlaufstelle checks whether anyone changed the task in the meantime. If there is a conflict, review it under **Unsynced changes**.
+
 ## Statistics FAQ
 
 ### 18a. Where can I find guidance on reports?
@@ -105,4 +109,4 @@ Decision aid: [User Guide § 7 “The Three Tabs at a Glance”](https://github.
 <!-- translation-source: docs/faq.md -->
 <!-- translation-version: v0.99.12 -->
 <!-- translation-date: 2026-11-29 -->
-<!-- source-hash: 504853ea8254b7a7e9d8f2de73959242cbe46674 -->
+<!-- source-hash: 14d70fe33cd18f71cb56fa84abd4a69542287535 -->

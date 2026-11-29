@@ -1,0 +1,18 @@
+{% load i18n %}
+<section class="rounded-lg border border-subtle bg-surface p-4">
+    <h2 class="font-semibold text-ink">{{ title }}</h2>
+    <dl class="mt-2 divide-y divide-subtle">
+        {% for group in groups %}
+        <div class="py-2" data-testid="report-key-{{ group.key }}">
+            <dt class="text-sm font-semibold text-ink">{{ group.label }} <code class="font-mono font-normal text-ink-muted">{{ group.key }}</code></dt>
+            <dd>
+                {% if group.sources %}
+                    {% include "core/config/reports/_source_links.html" with sources=group.sources route=route only %}
+                {% else %}
+                    <p class="mt-1 rounded-md bg-amber-50 px-2.5 py-1.5 text-sm text-amber-800">{% trans "Zuordnung fehlt." %}</p>
+                {% endif %}
+            </dd>
+        </div>
+        {% endfor %}
+    </dl>
+</section>

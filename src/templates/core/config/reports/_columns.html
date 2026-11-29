@@ -1,0 +1,52 @@
+{% load i18n %}
+
+<section class="rounded-lg border border-subtle bg-surface p-4" aria-labelledby="report-columns-title">
+    <h2 class="font-semibold text-ink" id="report-columns-title">{% trans "Berichtsspalten" %}</h2>
+    <p class="mt-1 text-sm text-ink-muted">{% trans "Die Auswahl gilt für die Tabelle in Vorschau und Download. Zusammenfassung und Schutzhinweise richten sich nach dem gewählten Format." %}</p>
+    <form method="post" novalidate class="mt-3 space-y-3">
+        {% csrf_token %}
+        <input type="hidden" name="revision" value="{{ report_columns_revision }}">
+        {% if report_columns_error %}
+            <p class="rounded-md border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700" role="alert">{{ report_columns_error }}</p>
+        {% endif %}
+        {% if report_chart_fields %}
+            <div class="space-y-1">
+                <label for="report-presentation" class="block text-sm font-semibold text-ink">{% trans "Darstellung der Vorschau" %}</label>
+                <select id="report-presentation" name="presentation" aria-describedby="report-presentation-help"
+                        class="min-h-11 w-full rounded-md border border-subtle bg-surface px-3 text-sm text-ink sm:w-auto">
+                    {% for value, label in report_presentation_choices %}
+                        <option value="{{ value }}"{% if value == report_selected_presentation %} selected{% endif %}>{{ label }}</option>
+                    {% endfor %}
+                </select>
+                <p id="report-presentation-help" class="text-sm text-ink-muted">
+                    {% blocktrans with category=report_chart_fields.0.label value=report_chart_fields.1.label %}Ein Balkendiagramm benötigt die Spalten „{{ category }}“ und „{{ value }}“.{% endblocktrans %}
+                </p>
+            </div>
+        {% endif %}
+        <p id="report-column-announcement" class="sr-only" role="status"
+           data-position-message="{% blocktranslate with name="__name__" position="__position__" total="__total__" %}{{ name }} auf Position {{ position }} von {{ total }}.{% endblocktranslate %}"></p>
+        <ol class="space-y-1" data-order-board data-order-announcement="report-column-announcement">
+            {% for spec in report_columns %}
+                <li class="flex flex-wrap items-center gap-2 border-b border-subtle pb-1" data-order-item>
+                    <input type="hidden" name="order" value="{{ spec.key }}">
+                    <label class="inline-flex min-h-11 min-w-0 grow cursor-pointer items-center gap-2 text-sm text-ink">
+                        <input type="checkbox" name="columns" value="{{ spec.key }}" {% if spec.key in report_selected_columns %}checked{% endif %}>
+                        <span data-order-label>{{ spec.label }}</span>
+                    </label>
+                    <div data-order-controls hidden>
+                        <div class="flex flex-wrap gap-2">
+                            <button type="button" data-board-order="up" disabled class="btn-secondary min-h-11 px-3 text-sm disabled:opacity-50"
+                                    aria-label="{% blocktrans with label=spec.label %}{{ label }} nach oben{% endblocktrans %}">{% trans "Nach oben" %}</button>
+                            <button type="button" data-board-order="down" disabled class="btn-secondary min-h-11 px-3 text-sm disabled:opacity-50"
+                                    aria-label="{% blocktrans with label=spec.label %}{{ label }} nach unten{% endblocktrans %}">{% trans "Nach unten" %}</button>
+                        </div>
+                    </div>
+                </li>
+            {% endfor %}
+        </ol>
+        <div class="flex flex-wrap gap-2">
+            <button class="btn-primary min-h-11 px-4 text-sm" type="submit" name="operation" value="save">{% trans "Änderungen speichern" %}</button>
+            <button class="btn-secondary min-h-11 px-4 text-sm" type="submit" name="operation" value="reset">{% trans "Standard wiederherstellen" %}</button>
+        </div>
+    </form>
+</section>

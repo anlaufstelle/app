@@ -23,6 +23,7 @@ def test_manifest_chart_library_tag_keeps_its_marker(settings):
     manifest = {
         "js/chart.min.js": "js/chart.min.aa284506853a.js",
         "js/statistics-charts.js": "js/statistics-charts.0123456789ab.js",
+        "js/report-charts.js": "js/report-charts.abcdeffedcba.js",
     }
     storages = {
         **settings.STORAGES,
@@ -41,3 +42,7 @@ def test_manifest_chart_library_tag_keeps_its_marker(settings):
     assert library["src"].endswith("/js/chart.min.aa284506853a.js")
     assert "defer" in library
     assert "data-chart-library" in library
+
+    report = next(script for script in parser.scripts if "report-charts." in script.get("src", ""))
+    assert "defer" in report
+    assert parser.scripts.index(library) < parser.scripts.index(report)

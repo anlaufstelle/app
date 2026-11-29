@@ -29,6 +29,10 @@
         </div>
     </div>
 
+    {% if entity_module_disabled %}
+    <p role="status" class="mb-4 text-sm text-ink-muted">{% trans "Das zugehörige Modul ist ausgeschaltet. Dieser Dokumentationstyp bleibt gespeichert." %}</p>
+    {% endif %}
+
     <p class="mb-4">
         <a href="{% url 'core:config_quick_template_list' %}?document_type={{ doc_type.pk }}" class="inline-flex items-center min-h-11 px-4 btn-secondary">{% trans "Schnellvorlagen dieses Typs" %}</a>
     </p>

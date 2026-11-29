@@ -46,6 +46,8 @@ from core.utils.formatting import format_file_size
 from core.utils.ratelimit import ratelimit
 from core.views.mixins import (
     AssistantOrAboveRequiredMixin,
+    ClientsRequiredMixin,
+    FeatureRequiredMixin,
     HTMXPartialMixin,
     LeadOrAdminRequiredMixin,
     StaffRequiredMixin,
@@ -124,6 +126,8 @@ def load_case_owner(request, pk):
     einer entschluesselten Datei soll nicht allein von der Innenlogik eines
     Helfers abhaengen.
     """
+    if "cases" not in request.user.facility_features:
+        raise Http404
     return get_scoped_object(cases_with_live_client().select_related("document_type"), request, pk=pk, is_deleted=False)
 
 
@@ -182,7 +186,13 @@ def _attachment_disposition(mime_type, force_download):
     return "attachment"
 
 
-class AttachmentListView(AssistantOrAboveRequiredMixin, StandardTableMixin, HTMXPartialMixin, View):
+class FileVaultRequiredMixin(FeatureRequiredMixin):
+    required_feature = "file_vault"
+
+
+class AttachmentListView(
+    AssistantOrAboveRequiredMixin, FileVaultRequiredMixin, StandardTableMixin, HTMXPartialMixin, View
+):
     """Zentrale Datei-Uebersicht einer Einrichtung — owner-generisch.
 
     M24/AP4 (Refs #1738, ADR-039): Anhaenge haengen an Ereignis, Person ODER
@@ -263,7 +273,8 @@ class AttachmentListView(AssistantOrAboveRequiredMixin, StandardTableMixin, HTMX
                 ),
             )
 
-        client_id = request.GET.get("client")
+        clients_enabled = "clients" in user.facility_features
+        client_id = request.GET.get("client") if clients_enabled else None
         if client_id:
             # Die Person haengt je nach Owner an drei verschiedenen Stellen:
             # am Ereignis, direkt am Anhang (personen-eigen) oder am Fall.
@@ -277,7 +288,8 @@ class AttachmentListView(AssistantOrAboveRequiredMixin, StandardTableMixin, HTMX
         # analog dem Personen-Filter. Ein Fall-Anhang haengt entweder direkt
         # am Fall ODER an einem seiner Ereignisse — beide Zweige zaehlen fuer
         # "Alle Dateien dieses Falls".
-        case_id = request.GET.get("case")
+        cases_enabled = "cases" in user.facility_features
+        case_id = request.GET.get("case") if cases_enabled else None
         if case_id:
             if user.is_staff_or_above:
                 attachments = self._filter_by_uuid(
@@ -370,7 +382,7 @@ class AttachmentListView(AssistantOrAboveRequiredMixin, StandardTableMixin, HTMX
             .distinct()
             .order_by("name")
         )
-        if not user.is_staff_or_above:
+        if not user.is_staff_or_above or "cases" not in user.facility_features:
             doc_types = doc_types.exclude(entity_type=DocumentType.EntityType.CASE)
         return doc_types
 
@@ -460,6 +472,11 @@ class BaseAttachmentDownloadView(View):
     #: ``"event"`` | ``"client"`` | ``"case"`` — geht ins Audit-Detail und ins
     #: Fehler-Log; identisch zu ``Attachment.owner_type``.
     owner_type: str = ""
+
+    def dispatch(self, request, *args, **kwargs):
+        if "file_vault" not in request.user.facility_features:
+            raise Http404
+        return super().dispatch(request, *args, **kwargs)
 
     def get_owner(self, request, pk):
         """Stufe 1 — Owner facility-gescopt und nicht soft-geloescht laden."""
@@ -560,7 +577,7 @@ class AttachmentDownloadView(AssistantOrAboveRequiredMixin, BaseAttachmentDownlo
         return {**super()._audit_detail(owner, field_template), "event_id": str(owner.pk)}
 
 
-class ClientAttachmentDownloadView(AssistantOrAboveRequiredMixin, BaseAttachmentDownloadView):
+class ClientAttachmentDownloadView(AssistantOrAboveRequiredMixin, ClientsRequiredMixin, BaseAttachmentDownloadView):
     """Download eines **personen**-eigenen Anhangs (M24/AP4, Refs #1738)."""
 
     owner_type = "client"
@@ -587,7 +604,7 @@ class CaseAttachmentDownloadView(StaffRequiredMixin, BaseAttachmentDownloadView)
     ratelimit(key="user", rate=RATELIMIT_MUTATION, method="POST", block=True),
     name="post",
 )
-class AttachmentPurgeView(LeadOrAdminRequiredMixin, View):
+class AttachmentPurgeView(LeadOrAdminRequiredMixin, FileVaultRequiredMixin, View):
     """Ersatzloses (physisches) Loeschen einer Anhang-Versionskette — Refs #1874.
 
     **Was es vorher gab und was nicht.** Das *Entfernen* eines Anhangs existiert
@@ -669,6 +686,8 @@ class AttachmentPurgeView(LeadOrAdminRequiredMixin, View):
             .first()
         )
         if attachment is None:
+            raise Http404("Attachment not found")
+        if attachment.client_id and "clients" not in request.user.facility_features:
             raise Http404("Attachment not found")
         owner = OWNER_LOADERS[attachment.owner_type](request, attachment.owner_id)
         document_type = getattr(owner, "document_type", None)

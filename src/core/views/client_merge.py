@@ -57,6 +57,7 @@ from core.services.deletion import eligible_deletion_confirmers
 from core.services.scoping import get_scoped_object
 from core.utils.ratelimit import ratelimit
 from core.views.mixins import (
+    ClientsRequiredMixin,
     FacilityAdminRequiredMixin,
     HTMXPartialMixin,
     StaffRequiredMixin,
@@ -104,7 +105,7 @@ def merge_facts(person, user):
     ratelimit(key="user", rate=RATELIMIT_MUTATION, method="POST", block=True),
     name="post",
 )
-class ClientMergeView(StaffRequiredMixin, HTMXPartialMixin, View):
+class ClientMergeView(StaffRequiredMixin, ClientsRequiredMixin, HTMXPartialMixin, View):
     """Zielsuche und Bestaetigungsseite der Zusammenfuehrung.
 
     ``?q=`` rendert die Zielsuche (HTMX-nachladend wie die Personenliste,
@@ -271,7 +272,7 @@ class ClientMergeView(StaffRequiredMixin, HTMXPartialMixin, View):
     ratelimit(key="user", rate=RATELIMIT_MUTATION, method="POST", block=True),
     name="post",
 )
-class ClientUnmergeView(FacilityAdminRequiredMixin, View):
+class ClientUnmergeView(FacilityAdminRequiredMixin, ClientsRequiredMixin, View):
     """Admin hebt eine Zusammenfuehrung im Papierkorb auf.
 
     View-Gate wie ``ClientRestoreView``/``ClientAnonymizeView`` (die
@@ -292,7 +293,7 @@ class ClientUnmergeView(FacilityAdminRequiredMixin, View):
         return redirect("core:client_detail", pk=pk)
 
 
-class ClientSimilarHintView(StaffRequiredMixin, View):
+class ClientSimilarHintView(StaffRequiredMixin, ClientsRequiredMixin, View):
     """HTMX-Fragment: „Ähnliche Person existiert" im Anlage-Formular.
 
     Nicht-blockierend (der Hinweis steht NEBEN dem Feld, kein Zwischenschritt,

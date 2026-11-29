@@ -36,6 +36,7 @@ Schriften und die Abstände der Geschwisterlisten. Es entsteht kein zweites Them
 | Select/Listbox | Native select in existing list filter forms | Kontakte-/Fallliste und Wissensredaktion | Platform-owned popup | Keyboard and narrow browser viewport |
 | Date | Native date input with app_date_attrs | date_input template tags | Platform-owned calendar | Locale, keyboard and range tests |
 | Table frame | `.list-frame`, `.list-toolbar`, `.list-footer`, `.list-menu` and `.list-table` in src/static/css/input.css; components/_pagination.html, _list_error.html and _list_loading.html | input.css component classes | Frame for record lists; `.list-table` rows become labelled cards below sm via `data-label`; footer with entry range and page links; dimmed rows while loading, retry notice on failure | Render and narrow browser viewport tests |
+| Report preview | core/statistics/partials/report_panel.html | Protected report projection and facility report settings | Table or optional chart with a native details table containing every chart row | Suppression, no JavaScript, HTMX and keyboard checks |
 | Form | components/_filter_bar.html (the one toolbar, `list-toolbar`), _list_filter_chips.html, _entity_list_filter_form.html and _field_filters.html | Shared list controls | GET, HTMX, full page without JavaScript; chip row only while filters are active | Unit and browser tests |
 | Field template form | FieldTemplateForm, components/_form_field.html and the options editor | Field type registry, protection rules and report definitions | Anlegen, Kopieren, Bearbeiten; native type-specific controls with server-validated fallback | Form, mobile and keyboard checks |
 | Document type form | DocumentTypeForm, components/_form_field.html and the Strichliste policy | Entity scope, immutable values, field protection and report registry | Anlegen und Bearbeiten; native selections with form validation without JavaScript | Form tests, keyboard, and narrow browser viewport |
@@ -49,6 +50,7 @@ Schriften und die Abstände der Geschwisterlisten. Es entsteht kein zweites Them
 | Facility legal holds | Existing list frame, native selects and Datenschutz subnav | Facility-wide register under Datenschutz, configuration under facility settings | Active holds by default, overdue reviews first, target links respect record visibility | Role, filters and narrow browser viewport |
 | Article holds | Existing settings fieldsets, list frame, and article cards | Legal Holds in facility settings and the Knowledgebase editorial area | Accessible checkboxes, separate hold form, protected read view, dated review and justified release | Role, keyboard and narrow browser viewport |
 | Article trash | Shared list frame and pagination, article confirmation page, existing deletion-request review | Papierkorb der Wissensredaktion | Rollenabhängiger Zugriff, Bestätigung auf eigener Seite, Tabellenzeilen mobil mit Feldlabels | Chromium mit beiden Löschverfahren und schmalem Viewport |
+| Home and timeline | `core:home`, `core:dashboard`, `core:zeitstrom` and the shared navigation | Role dashboard and offline navigation | Role-specific home at `/`, timeline online and offline at `/zeitstrom/` | Navigation, legacy link and offline fallback checks |
 | Quick actions | partials/_quick_create_actions.html and _quick_create_pin.html | Existing role-gated links | Desktop disclosure in the scrollable sidebar area; mobile primary action + disclosure; native order select | Pins, focus, storage-failure and role tests |
 | Tally | Zeitstrom tally tiles and value dialog | Central tally eligibility and offline snapshot | One action stretches over the tile; short single choices have separate 44 px targets; mixed values use native controls. Native constraints also guard offline submissions before queueing. | Keyboard, mobile, undo, offline replay and stale options |
 
@@ -225,3 +227,10 @@ Die Aufgabenliste nutzt die gemeinsame Auswahlleiste mit sichtbarer Anzahl
 und einem klaren Geltungsbereich. Der Offline-Vorrat der Personenliste,
 die Tagesgruppen für Kontakte und die Auswertung von Berichtshistorien
 folgen weiterhin den jeweiligen Fachdaten.
+
+**Berichtsspalten.** Berichtskarten und Berichtsspalten nutzen dieselben Schaltflächen zum Verschieben und dieselbe Statusansage. Die Spaltenauswahl verwendet native Checkboxen. Vorschau und Downloads übernehmen die gemeinsame geschützte Datenprojektion.
+
+**Module und Offline-Ansicht.** Navigation und Schnellaktionen folgen den wirksamen
+Einrichtungsmodulen und der Rolle. Der gemeinsame Seitenrahmen kennzeichnet den
+lokalen Datenstand. Lokal verfügbare Filter und Aktionen gehören zum jeweiligen
+Arbeitsbereich und bewahren beim Rückweg den gewählten Ausschnitt.

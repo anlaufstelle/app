@@ -7,6 +7,7 @@
     <div class="text-[28px] font-bold text-ink font-mono leading-none">{{ stats.open_cases }}</div>
     <div class="text-[13px] font-semibold text-ink-soft mt-2">{% trans "Offene Fälle" %}</div>
 </div>
+{% if "workitems" in features %}
 <div class="card p-5">
     <div class="text-[28px] font-bold text-ink font-mono leading-none">{{ stats.my_open_tasks }}</div>
     <div class="text-[13px] font-semibold text-ink-soft mt-2">{% trans "Meine Aufgaben" %}</div>
@@ -15,3 +16,4 @@
     <div class="text-[28px] font-bold text-ink font-mono leading-none">{{ stats.total_open_tasks }}</div>
     <div class="text-[13px] font-semibold text-ink-soft mt-2">{% trans "Aufgaben gesamt" %}</div>
 </div>
+{% endif %}

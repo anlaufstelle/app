@@ -7,12 +7,11 @@ DatasetBackend.render_pdf while receiving only the prepared dataset.
 """
 
 import csv
-import dataclasses
 import io
 import json
 import re
 import xml.etree.ElementTree as ET
-from collections.abc import Iterator, Mapping
+from collections.abc import Iterator
 from typing import Any
 
 from django.core.exceptions import ImproperlyConfigured
@@ -23,6 +22,7 @@ from django.utils.translation import gettext
 
 from core.reporting.base import DatasetBackend, DatasetResult
 from core.reporting.data_source import DATA_SOURCE_NOTES, LIVE, POPULATION_NOTES
+from core.reporting.presentation import apply_display
 
 # Bewusste Wiederverwendung des Formula-Injection-Schutzes (OWASP CSV-
 # Injection, Refs #719) statt einer Neuimplementierung — dieselbe Zelle
@@ -92,7 +92,7 @@ def enforce_suppression_contract(backend: DatasetBackend, result: DatasetResult)
     backend-spezifischen Tests** (``tests/test_reporting_<backend>.py``,
     ``tests/test_reporting_disclosure_regression.py``) und der zentralen
     Suppressionsmaschinerie in
-    :mod:`core.services.dashboard.external_report`, die die
+    :mod:`core.reporting.external_report`, die die
     Architektur-Guards erzwingen. Dieses Gate schliesst genau eine Luecke: das
     **stille Fehlen** jeder Suppression.
 
@@ -119,47 +119,11 @@ def enforce_suppression_contract(backend: DatasetBackend, result: DatasetResult)
             "docs/reporting-plugins.md § 6, Refs #1278/T1, Security R4+R14) — Download und Panel weisen "
             "einen Datensatz ohne diese Angabe deshalb fail-closed ab. Überschreibe `prepare_export`, "
             "suppressiere über `suppress_single_margin(...)` bzw. die zentrale Maschinerie in "
-            "core.services.dashboard.external_report und weise die Schwelle mit `stamp_threshold(...)` "
+            "core.reporting.external_report und weise die Schwelle mit `stamp_threshold(...)` "
             "aus. Der Stempel allein genügt nicht: er ist die Erklärung, nicht die Wirkung — die "
             "prüfen die backend-eigenen Tests."
         )
     return result
-
-
-def _materialize_records(backend: DatasetBackend, result: DatasetResult) -> DatasetResult:
-    """Loest ``records`` eager auf und prueft den Mapping-Vertrag (Refs #2070).
-
-    ``DatasetResult.records`` ist als ``list[dict]`` deklariert, aber nichts
-    erzwang das: ein Backend konnte einen **Generator** liefern oder Eintraege,
-    die keine Mappings sind. Beides fiel erst im CSV-Renderer auf — und der
-    laeuft als Generator, also **nachdem** ``safe_download_response`` HTTP 200
-    und ``Content-Disposition`` gesetzt hat. Der Empfaenger bekam eine
-    abgeschnittene Datei statt eines klaren Fehlers (Cross-Review zu #2070,
-    reproduziert mit einem lazy werfenden ``records``-Generator und mit einem
-    Record ohne ``get``).
-
-    Kein k-Anon-Problem — die Kette ``build_dataset`` -> ``prepare_export`` ->
-    ``enforce_suppression_contract`` ist an dieser Stelle vollstaendig
-    gelaufen, es koennen also nur suppressierte Zeilen betroffen sein. Aber ein
-    Bruch der Zusage „Rendererfehler ⇒ 502, keine halbe Datei". Deshalb steht
-    die Aufloesung **hier**, direkt hinter der Suppressions-Klammer und vor
-    jedem Renderer: der Fehler landet damit im Fang der Export-View.
-
-    Kostenlos in der Datenmenge: ``build_dataset`` baut die Records ohnehin
-    vollstaendig: der Streaming-Gewinn des CSV-Pfads sitzt in der
-    Chunk-Ausgabe, nicht in einer lazy Eingabe.
-    """
-    records = list(result.records)
-    for position, record in enumerate(records):
-        if not isinstance(record, Mapping):
-            raise TypeError(
-                f"Reporting-Backend {backend.slug!r} ({type(backend).__name__}) liefert in "
-                f"`DatasetResult.records` an Position {position} kein Mapping, sondern "
-                f"{type(record).__name__!r}. Die Renderer projizieren ueber `record.get(key)` — "
-                "ein Vertragsbruch faellt sonst erst mitten im Download auf, nachdem Status und "
-                "Download-Header bereits gesendet wurden."
-            )
-    return dataclasses.replace(result, records=records)
 
 
 def export_dataset(
@@ -170,6 +134,14 @@ def export_dataset(
     format: str = "csv",
 ) -> HttpResponse | StreamingHttpResponse:
     """Build and render a protected dataset as a CSV, JSON, XML or PDF download."""
+    response, _ = render_dataset_export(backend, facility, date_from, date_to, format=format)
+    return response
+
+
+def render_dataset_export(
+    backend: DatasetBackend, facility, date_from, date_to, *, format: str
+) -> tuple[HttpResponse | StreamingHttpResponse, list[str] | None]:
+    """Return the download and the columns actually published for its audit entry."""
     if format not in _CONTENT_TYPES:
         raise ValueError(f"Unknown export format {format!r}; expected one of {sorted(SUPPORTED_FORMATS)}.")
 
@@ -185,7 +157,7 @@ def export_dataset(
     # fail-closed, statt Rohzahlen an einen Renderer weiterzureichen.
     result = backend.prepare_export(facility, result)
     result = enforce_suppression_contract(backend, result)
-    result = _materialize_records(backend, result)
+    result = apply_display(backend, facility, result)
     generated_at = timezone.now()
     filename = f"{backend.slug}_{date_from}_{date_to}.{format}"
 
@@ -201,7 +173,8 @@ def export_dataset(
         if not isinstance(content, bytes):
             raise TypeError(f"PDF hook for {backend.slug!r} must return bytes, got {type(content).__name__}")
 
-    return safe_download_response(filename, _CONTENT_TYPES[format], content)
+    keys = [spec.key for spec in result.field_specs] if format != "pdf" or backend.supports_column_settings else None
+    return safe_download_response(filename, _CONTENT_TYPES[format], content), keys
 
 
 def _render_csv(
@@ -225,19 +198,19 @@ def _render_csv(
     von ``streaming_content``, also **nachdem** ``safe_download_response``
     Status 200 und ``Content-Disposition`` gesetzt hat. Alles, was dort noch
     werfen koennte, ergaebe eine abgeschnittene Datei statt eines klaren
-    Fehlers. Backend-eigen sind: ``get_field_specs()``, die ``FieldSpec``-Werte
+    Fehlers. Backend-eigen sind: die projektierten ``FieldSpec``-Werte
     ``label``/``key``, ``backend.slug``/``backend.population`` in der
     Metadatenzeile (``POPULATION_NOTES`` ist ein Dict-Zugriff auf einen vom
     Backend deklarierten Schluessel) und die Projektion ``record.get(key)``.
     Sie alle stehen deshalb **vor** dem ``return`` und landen im Fehlerfang der
     Export-View (HTTP 502). ``records`` selbst ist schon durch
-    :func:`_materialize_records` aufgeloest und vertraglich geprueft.
+    :func:`apply_display` aufgeloest und vertraglich geprueft.
 
     Lazy bleibt genau das, wofuer das Streaming da ist: das Formatieren der
     fertigen Zeilen durch den ``csv.writer``, Chunk fuer Chunk — ueber
     repo-eigene Strings, nicht mehr ueber Backend-Code.
     """
-    field_specs = backend.get_field_specs()
+    field_specs = result.field_specs
     metadata = _csv_metadata_line(backend, facility, date_from, date_to, result, generated_at)
     zeilen = [[_sanitize_csv_cell(metadata)], [_sanitize_csv_cell(spec.label) for spec in field_specs]]
     zeilen += [[_sanitize_csv_cell(record.get(spec.key)) for spec in field_specs] for record in result.records]
@@ -356,7 +329,7 @@ def _render_json(
         "population_note": str(POPULATION_NOTES[backend.population]),
         # ``label`` ist seit #1744 ``gettext_lazy``; der Cast ist — wie bei
         # ``name`` — Explizitheit an der Payload-Grenze, nicht Notwendigkeit.
-        "field_specs": [{"key": spec.key, "label": str(spec.label)} for spec in backend.get_field_specs()],
+        "field_specs": [{"key": spec.key, "label": str(spec.label)} for spec in result.field_specs],
         "summary": result.summary,
         "records": result.records,
         "completeness": [
@@ -413,7 +386,7 @@ def _render_xml(
     records_el = ET.SubElement(root, "records")
     # Vor die Schleife gehoisted statt pro Record neu berechnet — die
     # FieldSpec-Liste ist fuer den gesamten Export identisch.
-    field_specs = backend.get_field_specs()
+    field_specs = result.field_specs
     for record in result.records:
         record_el = ET.SubElement(records_el, "record")
         for spec in field_specs:

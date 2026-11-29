@@ -18,8 +18,8 @@ import { importOfflineStoreModules } from "./_offline_store_modules.mjs";
 
 let store;
 
-// Vor-Split-Fassade (maschinell aus dem Export-Block vor dem Split erhoben) —
-// toEqual haelt BEIDE Richtungen fest: kein Key verloren, keiner dazugekommen.
+// Öffentliche Fassade seit dem Split, ergänzt um dokumentierte APIs.
+// toEqual sichert die vereinbarten Keys in beide Richtungen ab.
 const EXPECTED_FACADE_KEYS = [
     "db",
     "putEncrypted",
@@ -46,6 +46,8 @@ const EXPECTED_FACADE_KEYS = [
     "revalidateCachedClients",
     "saveFacilityBundle",
     "getOfflineFacility",
+    "allowsCachedClients",
+    "isModuleEnabled",
     "revalidateCachedFacility",
     "applyClientRevocations",
     "isRevocationPending",
@@ -116,7 +118,7 @@ describe("#1838 — Verbrauchs-Slot des offline-store-Verbunds", () => {
         expect("__offlineStoreInternals" in window).toBe(false);
     });
 
-    it("(b) die Fassade traegt exakt die Vor-Split-Keys — keine Interna", () => {
+    it("(b) die Fassade traegt exakt die dokumentierten Keys — keine Interna", () => {
         expect(Object.keys(store).sort()).toEqual([...EXPECTED_FACADE_KEYS].sort());
     });
 
@@ -147,6 +149,101 @@ describe("#1838 — Verbrauchs-Slot des offline-store-Verbunds", () => {
         expect(rows[0].data).toEqual({ method: "POST", body: "split=1", headers: {} });
         await store.deleteRow("queue", id);
     });
+
+    it("overlays queued status changes only while their task version is current", async () => {
+        const pk = "11111111-1111-4111-8111-111111111111";
+        const url = `/partials/workitems/${pk}/status/`;
+        const createdAt = Date.now();
+        const writeStatus = expected => store.enqueueStatusChange({
+            url, createdAt, data: { method: "POST", body: `status=done&expected_updated_at=${expected}` },
+        });
+        try {
+            await store.saveOfflineEdit({
+                pk, localStatus: "clean",
+                data: { kind: "workitem", canEdit: true, expectedUpdatedAt: "v1", formData: { title: "Standalone" } },
+            });
+            await writeStatus("outdated");
+            expect(await store.listOfflineWorkItemsAggregated()).toMatchObject([{ pk, statusChange: true, status: "open" }]);
+            await writeStatus("v1");
+            expect(await store.listOfflineWorkItemsAggregated()).toMatchObject([
+                { pk, statusChange: true, status: "done", completed_at: createdAt },
+            ]);
+            await store.db.queue.where("url").equals(url).modify({ localStatus: "conflict" });
+            expect(await store.listOfflineWorkItemsAggregated()).toMatchObject([{ pk, statusChange: true, status: "open" }]);
+        } finally {
+            await store.db.queue.where("url").equals(url).delete();
+            await store.clearOfflineEdit(pk);
+        }
+    });
+
+    it("stores the confirmed version without clearing a newer local edit", async () => {
+        const pk = "22222222-1111-4111-8111-111111111111";
+        const replayed = { kind: "workitem", expectedUpdatedAt: "v1", formData: { title: "First edit" } };
+        const otherEdit = { ...replayed, formData: { title: "Other edit" } };
+        const confirmed = { updatedAt: "v2", previousData: replayed };
+        try {
+            await store.saveOfflineEdit({ pk, localStatus: "modified", data: otherEdit });
+            await store.updateEventLocalStatus(pk, "clean", confirmed);
+            expect(await store.getOfflineEvent(pk)).toMatchObject({ localStatus: "modified", data: otherEdit });
+
+            await store.saveOfflineEdit({ pk, localStatus: "modified", data: replayed });
+            await store.updateEventLocalStatus(pk, "clean", confirmed);
+            expect(await store.getOfflineEvent(pk)).toMatchObject({ localStatus: "clean", data: { expectedUpdatedAt: "v2" } });
+        } finally {
+            await store.clearOfflineEdit(pk);
+        }
+    });
+
+    it.each(["current", "stale", "modified", "linked"])(
+        "refreshes a clean standalone after status replay (%s local envelope)", async (condition) => {
+            await import("../../src/static/js/offline-queue.js");
+            const pk = "33333333-1111-4111-8111-111111111111";
+            const url = `/partials/workitems/${pk}/status/`;
+            const previousVersion = "2026-10-08T10:00:00.000001+00:00";
+            const confirmedVersion = "2026-10-08T10:01:00.000002+00:00";
+            const revocationCheck = vi.spyOn(store, "isRevocationPending").mockResolvedValue(false);
+            vi.stubGlobal("csrfUtils", { fromMeta: () => "current-csrf" });
+            vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({
+                pk, updated_at: confirmedVersion,
+                workitem_status: { status: "in_progress", completed_at: null, assigned_to_pk: "7" },
+            }), { headers: { "X-Offline-Replay-Result": "saved" } })));
+            const original = {
+                pk, clientPk: condition === "linked" ? "person" : "",
+                localStatus: condition === "modified" ? "modified" : "clean",
+                data: {
+                    kind: "workitem", canEdit: true,
+                    expectedUpdatedAt: condition === "stale" ? confirmedVersion : previousVersion,
+                    formData: { title: "Standalone", assigned_to: "" },
+                },
+            };
+            try {
+                await store.saveOfflineEdit(original);
+                await window.offlineQueue.enqueueRequest(url, "POST",
+                    new URLSearchParams({ status: "in_progress", expected_updated_at: previousVersion }).toString(), {});
+                await window.offlineQueue.replayQueue();
+                expect(await store.db.queue.where("url").equals(url).count()).toBe(0);
+
+                if (condition === "current") {
+                    expect(await store.listOfflineWorkItemsAggregated()).toMatchObject([
+                        { pk, status: "in_progress", updated_at: confirmedVersion, assigned_to_pk: "7", localStatus: "clean" },
+                    ]);
+                    expect((await store.db.events.get(pk)).data).not.toHaveProperty("status");
+                    await import("../../src/static/js/offline-edit.js");
+                    await window.offlineEdit.markWorkItemModified(pk, { title: "Revised", assigned_to: "7" });
+                    expect(await store.listOfflineWorkItemsAggregated()).toMatchObject([
+                        { pk, title: "Revised", status: "in_progress", updated_at: confirmedVersion, localStatus: "modified" },
+                    ]);
+                } else {
+                    expect(await store.getOfflineEvent(pk)).toMatchObject(original);
+                }
+            } finally {
+                revocationCheck.mockRestore();
+                vi.unstubAllGlobals();
+                await store.db.queue.where("url").equals(url).delete();
+                await store.clearOfflineEdit(pk);
+            }
+        }
+    );
 
     it("(d) online-Fallback treibt Widerruf + Revalidierung ueber die Fassade", async () => {
         // Regression: the online listener used identifiers from unrelated IIFE

@@ -347,6 +347,8 @@ Ja — es gibt einen sicheren **Offline-Modus** für Streetwork und mobile Eins�
 
 **Einschränkungen:** Datei-Anhänge (siehe FAQ #9) sind offline nicht möglich — das ist eine bewusste Sicherheitsentscheidung. Die Aufgaben-Erfassung ist Fachkräften vorbehalten (Assistenz sieht offline statt der Aufgaben-Maske einen Hinweis). Ist für die Offline-Erfassung noch nichts vorbereitet (Einrichtung nie online geöffnet, leerer Cache, App noch nicht aktualisiert), zeigt die Maske einen kurzen „einmal online öffnen"-Hinweis.
 
+**Kann ich vorhandene Aufgaben offline bearbeiten?** Ja. Öffnen Sie den Titel einer lokal verfügbaren Aufgabe in der **Aufgabenliste**. Mit Bearbeitungsberechtigung können Sie Aufgaben mit und ohne Personenzuordnung ändern. Berechtigte können auch den Status direkt in der Liste ändern. Beim Synchronisieren prüft die App auf zwischenzeitliche Änderungen. Konflikte erscheinen unter **Nicht übertragene Änderungen**.
+
 ---
 
 ### 11. Die Suche findet die Person nicht, obwohl der Name fast passt.

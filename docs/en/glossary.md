@@ -100,7 +100,7 @@ the risk of attributing an aggregate to individual people.
   [`k_anonymity_threshold`](https://github.com/anlaufstelle/app/blob/main/src/core/models/settings.py)
   (**default 5**).
 - Privacy-friendly external reports
-  ([`core/services/dashboard/external_report.py`](https://github.com/anlaufstelle/app/blob/main/src/core/reporting/external_report.py))
+  ([`core/reporting/external_report.py`](https://github.com/anlaufstelle/app/blob/main/src/core/reporting/external_report.py))
   apply the threshold to all aggregates and remove pseudonym rankings entirely.
 - Optionally, the retention path k-anonymizes the person record (setting
   `retention_use_k_anonymization`) if its equivalence class includes at least k
@@ -186,5 +186,5 @@ An HTTP/network/processing error fetching revocations (including 500/429), or an
 
 <!-- translation-source: docs/glossar.md -->
 <!-- translation-version: v0.99.12 -->
-<!-- source-hash: 52035a3aa84549dde919e27c35f10b1dc1f7dcb8 -->
+<!-- source-hash: 1d98065a9ddc6db292afc4b25e052312e868aefa -->
 <!-- translation-date: 2026-11-29 -->

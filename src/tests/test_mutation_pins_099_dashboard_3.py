@@ -77,7 +77,7 @@ from core.models import (
     QuickTemplate,
     Settings,
 )
-from core.services.dashboard.disclosure import (
+from core.reporting.disclosure import (
     Cell,
     Partition,
     _bounds,
@@ -231,7 +231,7 @@ class TestOverlaps:
 
 
 class TestResolvedMargins:
-    """Toetet core.services.dashboard.disclosure.x__resolved_margins__mutmut_3
+    """Toetet core.reporting.disclosure.x__resolved_margins__mutmut_3
     (``continue`` -> ``break``): eine Partition ohne ``margin_key`` VOR einer
     Partition MIT bekanntem Margin darf die spaetere Partition nicht aus der
     Aufloesung werfen."""
@@ -280,7 +280,7 @@ class TestResolvedMargins:
 
 
 class TestBounds:
-    """Toetet core.services.dashboard.disclosure.x__bounds__mutmut_18
+    """Toetet core.reporting.disclosure.x__bounds__mutmut_18
     (``cell.hi or 0`` -> ``cell.hi or 1`` in der ``lower``-Berechnung): nur
     beobachtbar, wenn eine ANDERE Zelle ``hi=0`` traegt und alle anderen
     Zellen beschraenkt sind (sonst greift der ``unbounded``-Kurzschluss)."""
@@ -296,7 +296,7 @@ class TestBounds:
 
 
 class TestFindings:
-    """Toetet core.services.dashboard.disclosure.x_findings__mutmut_8
+    """Toetet core.reporting.disclosure.x_findings__mutmut_8
     (Partitions-Schleife: ``continue`` -> ``break`` bei unbekanntem Margin)
     sowie _23/_26 (Zellen-Schleife: ``continue`` -> ``break`` bei „Spanne noch
     nicht minimal" bzw. „Pin auf 0")."""

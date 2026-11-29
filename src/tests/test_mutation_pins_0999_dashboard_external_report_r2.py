@@ -12,9 +12,9 @@ from unittest.mock import patch
 import pytest
 
 from core.models import Client, Settings
+from core.reporting import external_report
 from core.reporting.base import DatasetResult
 from core.reporting.registry import get_backend
-from core.services.dashboard import external_report
 
 pytestmark = pytest.mark.django_db
 
@@ -113,7 +113,7 @@ def test_external_age_partition_audits_primary_upper_bounds(facility):
         ],
     }
 
-    with patch.object(external_report, "get_statistics", return_value=raw):
+    with patch("core.services.dashboard.statistics.get_statistics", return_value=raw):
         result = external_report.build_external_report(facility, date(2026, 1, 1), date(2026, 1, 31))
 
     rows = {row["cluster"]: row for row in result["by_age_cluster"]}

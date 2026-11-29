@@ -8,6 +8,7 @@ from django.db.models import Count, Q
 from django.utils.translation import gettext_lazy as _
 
 from core.models import Event
+from core.reporting.data_source import PERSONS_KEY
 from core.services.workitem_visibility import readable_person_filter
 from core.utils.formatting import parse_date
 
@@ -202,12 +203,6 @@ def parse_statistics_period(query_params, today: date) -> PeriodState:
 
     return PeriodState(period=period, date_from=date_from, date_to=date_to, selected_year=selected_year)
 
-
-# K0-b (Refs #1770): Schluesselname der DISTINCT-Personenzahl in
-# personenabgeleiteten Aufschluesselungszeilen (``by_age_cluster``). Der
-# Suppressionspfad erkennt personenabgeleitete Zeilen an genau diesem Feld —
-# siehe ``core.services.dashboard.external_report``.
-PERSONS_KEY = "persons"
 
 # Filterbedingungen der drei Kontaktstufen — als Modulkonstanten, damit
 # Ereignis- und Personenzaehlung garantiert dieselbe Grundgesamtheit treffen

@@ -1,0 +1,31 @@
+{% extends "components/_filter_bar.html" %}
+{% load i18n %}
+
+{% block filter_attributes %}data-testid="offline-client-filters" @submit.prevent{% endblock %}
+{% block filter_segment %}
+{% for control in client_metadata %}
+<div>
+    <label for="client-{{ control.name }}" class="sr-only">{{ control.label }}</label>
+    <select id="client-{{ control.name }}" name="{{ control.name }}" x-model="{{ control.model }}" @change="updateFilter"
+            data-testid="offline-client-{{ control.name }}-filter" class="min-h-[44px] md:min-h-9 bg-surface border border-subtle rounded-[10px] px-3 text-[13px] text-ink-soft cursor-pointer">
+        <option value="">{{ control.empty_label }}</option>
+        {% for value, label in control.choices %}<option value="{{ value }}">{{ label }}</option>{% endfor %}
+    </select>
+</div>
+{% endfor %}
+{% endblock %}
+{% block filter_disclosure %}{% endblock %}
+{% block filter_sort %}
+<label for="list-sort" class="sr-only">{% trans "Sortierung" %}</label>
+<select id="list-sort" name="sort" x-model="sort" @change="updateFilter" data-testid="list-ordering"
+        class="md:hidden flex-1 basis-36 min-w-0 min-h-[44px] bg-surface border border-subtle rounded-[10px] px-3 text-[13px] text-ink-soft cursor-pointer">
+    <option value="">{% trans "Standardreihenfolge" %}</option>
+    {% for column in local_sort_columns %}
+    <option value="{{ column.key }}">{{ column.label }} · {% trans "aufsteigend" %}</option>
+    <option value="-{{ column.key }}">{{ column.label }} · {% trans "absteigend" %}</option>
+    {% endfor %}
+</select>
+{% endblock %}
+{% block filter_actions %}
+<span class="text-xs text-ink-muted">{% trans "Persönliche Ansichten und Feldfilter sind online verfügbar." %}</span>
+{% endblock %}

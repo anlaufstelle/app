@@ -68,6 +68,8 @@ class NavItem:
     external: bool = False  # target="_blank" rel="noopener"
     badge: str = ""  # Zähler-Block in partials/_nav_sidebar_items.html
     divider_before: bool = False  # Trennlinie über dem Eintrag (Sidebar-Gliederung)
+    feature: str = ""
+    section: NavSection | None = None
 
 
 @dataclass(frozen=True)
@@ -100,8 +102,12 @@ class NavSection:
 
 
 def is_visible(item: NavItem, user) -> bool:
-    """True, wenn mindestens ein Gate des Eintrags auf ``user`` wahr ist."""
-    return any(getattr(user, gate, False) for gate in item.gates)
+    """The role gate and, where configured, the facility module both apply."""
+    return (
+        any(getattr(user, gate, False) for gate in item.gates)
+        and (not item.feature or item.feature in getattr(user, "facility_features", ()))
+        and (item.section is None or section_is_visible(item.section, user))
+    )
 
 
 def visible_items(items, user) -> tuple[NavItem, ...]:
@@ -119,7 +125,7 @@ def section_gates(section: NavSection) -> tuple[str, ...]:
 
 
 def section_is_visible(section: NavSection, user) -> bool:
-    return any(getattr(user, gate, False) for gate in section_gates(section))
+    return any(is_visible(tab, user) for tab in section.tabs)
 
 
 def section_family(section: NavSection) -> frozenset[str]:
@@ -301,7 +307,7 @@ STARTSEITE = NavItem(
     key="start",
     label=_("Startseite"),
     url_name="core:dashboard",
-    family=frozenset({"dashboard"}),
+    family=frozenset({"dashboard", "home"}),
     gates=("sees_operational_dashboard",),
     testid="nav-start",
     mobile_testid="mobile-nav-start",
@@ -311,7 +317,7 @@ ARBEITSZENTRALE = NavItem(
     key="dashboard",
     label=_("Arbeitszentrale"),
     url_name="core:dashboard",
-    family=frozenset({"dashboard"}),
+    family=frozenset({"dashboard", "home"}),
     gates=("sees_arbeitszentrale",),
     testid="nav-dashboard",
     mobile_testid="mobile-nav-dashboard",
@@ -351,6 +357,7 @@ CONTACTS = NavItem(
 AUFGABEN = NavItem(
     key="workitems",
     label=_("Aufgaben"),
+    feature="workitems",
     url_name="core:workitem_inbox",
     family=frozenset({"workitem_inbox", "workitem_detail", "workitem_create", "workitem_update"}),
     gates=("is_assistant_or_above",),
@@ -373,6 +380,7 @@ PERSONEN = NavItem(
     ),
     gates=("is_assistant_or_above",),
     icon="clients",
+    feature="clients",
 )
 FAELLE = NavItem(
     key="cases",
@@ -383,6 +391,7 @@ FAELLE = NavItem(
     ),
     gates=("is_staff_or_above",),
     icon="cases",
+    feature="cases",
 )
 DATEIEN = NavItem(
     key="attachments",
@@ -394,6 +403,7 @@ DATEIEN = NavItem(
     # dadurch auch waehrend der Bestaetigung aktiv markiert.
     family=frozenset({"attachment_list", "attachment_delete"}),
     gates=("is_assistant_or_above",),
+    feature="file_vault",
     testid="nav-attachments",
     icon="attachments",
 )
@@ -405,6 +415,7 @@ STATISTIK = NavItem(
     # Reiter zieht den Sidebar-Aktivzustand automatisch mit. Vorher fehlten
     # hier die beiden verwaisten Seiten — auf ihnen erlosch die Ortsanzeige.
     family=STATISTIK_FAMILY,
+    section=STATISTIK_SECTION,
     gates=("is_lead_or_admin",),
     # Refs #1804 (§1.10): der einzige Anker seiner Umgebung ohne Marker — der
     # Aktiv-State-Guard greift über ``data-testid`` und sah ihn deshalb nicht.
@@ -529,6 +540,15 @@ FELDVORLAGEN = NavItem(
     testid="nav-config-fieldtemplates",
     icon="fieldtemplates",
 )
+BERICHTE = NavItem(
+    key="config-reports",
+    label=_("Berichte"),
+    url_name="core:config_report_list",
+    family=frozenset({"config_report_list", "config_report_detail", "config_report_reorder"}),
+    gates=("is_facility_admin",),
+    testid="nav-config-reports",
+    icon="statistics",
+)
 SCHNELLVORLAGEN = NavItem(
     key="config-quick-templates",
     label=_("Schnellvorlagen"),
@@ -569,6 +589,7 @@ SYSTEMBEREICH = NavItem(
     # der Punkt der Registry: ein neuer /system/-Reiter zieht den Sidebar-
     # Aktivzustand automatisch mit (Refs #1813).
     family=SYSTEM_FAMILY,
+    section=SYSTEM,
     gates=("is_super_admin",),
     testid="nav-system",
     icon="system",
@@ -638,6 +659,13 @@ DATENSCHUTZ_UEBERSICHT = NavItem(
     family=frozenset({"datenschutz_uebersicht"}),
     gates=("is_lead_or_admin",),
 )
+PRIVACY_CLIENTS = NavItem(
+    key="privacy-clients",
+    label=_("Betroffenenrechte"),
+    url_name="core:privacy_clients",
+    family=frozenset({"privacy_clients", "privacy_client_detail"}),
+    gates=("is_lead_or_admin",),
+)
 VERWALTUNG_UEBERSICHT = NavItem(
     key="verwaltung_uebersicht",
     label=_("Übersicht"),
@@ -689,6 +717,7 @@ DATENSCHUTZ = NavSection(
     testid="subnav-datenschutz",
     tabs=(
         DATENSCHUTZ_UEBERSICHT,
+        PRIVACY_CLIENTS,
         LOESCHANTRAEGE,
         BERICHTIGUNGEN,
         LOESCHFRISTEN,
@@ -712,6 +741,7 @@ VERWALTUNG = NavSection(
         ZUGAENGE,
         KONFIGURATION,
         FELDVORLAGEN,
+        BERICHTE,
         SCHNELLVORLAGEN,
         ZEITFENSTER,
         DATENIMPORT,
@@ -731,6 +761,7 @@ DATENSCHUTZ_HUB = NavItem(
     label=DATENSCHUTZ.label,
     url_name="core:datenschutz_uebersicht",
     family=DATENSCHUTZ_FAMILY,
+    section=DATENSCHUTZ,
     gates=section_gates(DATENSCHUTZ),
     testid="nav-datenschutz",
     mobile_testid="mobile-nav-datenschutz",
@@ -745,6 +776,7 @@ VERWALTUNG_HUB = NavItem(
     label=VERWALTUNG.label,
     url_name="core:verwaltung_uebersicht",
     family=VERWALTUNG_FAMILY,
+    section=VERWALTUNG,
     gates=section_gates(VERWALTUNG),
     testid="nav-verwaltung",
     mobile_testid="mobile-nav-verwaltung",
@@ -821,6 +853,27 @@ MOBILE_MORE: tuple[NavItem, ...] = (
     VERWALTUNG_HUB,
     ADMINISTRATION_SUPER,
     HILFE,
+)
+
+MOBILE_BOTTOM: tuple[NavItem, ...] = (SYSTEMBEREICH, ZEITSTROM, AUFGABEN, PERSONEN)
+
+QUICK_CREATE: tuple[tuple[NavItem, str | Promise], ...] = (
+    (
+        NavItem("event", _("Ereignis"), "core:event_create", gates=("is_assistant_or_above",)),
+        _("Gespräch oder Kontakt dokumentieren"),
+    ),
+    (
+        NavItem("client", _("Person"), "core:client_create", gates=("is_staff_or_above",), feature="clients"),
+        _("Neuen Kontakt anlegen"),
+    ),
+    (
+        NavItem("workitem", _("Aufgabe"), "core:workitem_create", gates=("is_staff_or_above",), feature="workitems"),
+        _("Erinnerung oder nächsten Schritt planen"),
+    ),
+    (
+        NavItem("case", _("Fall"), "core:case_create", gates=("is_staff_or_above",), feature="cases"),
+        _("Zusammengehörige Vorgänge bündeln"),
+    ),
 )
 
 # Routen, die den „Mehr"-Button aktiv machen, ohne aus einem Listeneintrag zu
@@ -912,7 +965,7 @@ def all_items() -> tuple[NavItem, ...]:
 
 
 def item(key: str) -> NavItem:
-    """Ein Eintrag per Schlüssel — für die handgebauten Slots der mobilen Bottom-Bar.
+    """Ein Eintrag per Schlüssel.
 
     Wirft ``KeyError`` statt still ein leeres Ergebnis zu liefern: ein
     Tippfehler im Template soll auffallen, nicht den Aktiv-Zustand verschlucken.
@@ -969,8 +1022,10 @@ class BackLink:
 BACKLINK_EXEMPT: frozenset[str] = frozenset(
     {
         # Hub-Übersichten und Rollen-Arbeitszentrale
+        "home",
         "dashboard",
         "datenschutz_uebersicht",
+        "privacy_clients",
         "verwaltung_uebersicht",
         "system_dashboard",
         # Reiterseiten der Bereiche
@@ -1006,6 +1061,7 @@ BACKLINK_EXEMPT: frozenset[str] = frozenset(
         "user_access_list",
         "config_doctype_list",
         "config_fieldtemplate_list",
+        "config_report_list",
         "config_quick_template_list",
         "config_time_filter_list",
         "import_list",
@@ -1031,6 +1087,7 @@ BACKLINK_EXEMPT: frozenset[str] = frozenset(
 # der Guard muss sie einfrieren.
 VIEW_PROVIDED_BACKLINK: dict[str, str] = {
     "dashboard_layout": "The editor returns to the dashboard for the signed-in role.",
+    "privacy_client_detail": "The data-subject actions return to the privacy lookup.",
     "knowledge_statistic": "Article statistics return to the editorial list.",
     "knowledge_hold_list": "Article holds return to the editorial list.",
     "knowledge_hold": "The hold view returns to the holds list or the current article's protected versions.",
@@ -1135,6 +1192,7 @@ BACKLINK_SOURCES: frozenset[str] = frozenset(
         "config_doctype_list",
         "config_doctype_detail",
         "config_fieldtemplate_list",
+        "config_report_list",
         "config_quick_template_list",
         "config_time_filter_list",
         "import_list",

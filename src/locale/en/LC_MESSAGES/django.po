@@ -2,7 +2,7 @@
 msgid ""
 msgstr ""
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-22 17:33+0100\n"
+"POT-Creation-Date: 2026-11-29 19:27+0100\n"
 "Language: en\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
@@ -17917,3 +17917,107 @@ msgstr "Enter a complete HTTP or HTTPS address."
 #: src/core/retention/legal_holds.py:759
 msgid "Für diesen Datensatz besteht eine aktive Aufbewahrungssperre."
 msgstr "An active legal hold protects this record."
+
+#, python-format
+msgid "%(name)s auf Position %(position)s von %(total)s."
+msgstr "%(name)s at position %(position)s of %(total)s."
+
+msgid "0 Bindungen. Dieser Bericht zeigt nur Nullen."
+msgstr "0 bindings. This report only shows zeros."
+
+msgid "Aktive Ereignistypen ohne Berichtsschlüssel"
+msgstr "Active event types without a report key"
+
+#: src/core/models/report_display.py:12
+msgid "Balkendiagramm"
+msgstr "Bar chart"
+
+#: src/core/views/help.py
+msgid "Beim Bericht „Beispiel: Ereignisse je Dokumentationstyp“ kann die Einrichtung ein Balkendiagramm anzeigen. Eine Lücke mit Gedankenstrich kennzeichnet unterdrückte Werte. „Daten als Tabelle“ zeigt dieselben Werte. Downloads bleiben Tabellen."
+msgstr "The facility can display a bar chart for “Example: events per document type”. A gap marked by a dash indicates a suppressed value. “Data as a table” shows the same values. Downloads use tables."
+
+msgid "Berichte"
+msgstr "Reports"
+
+#: src/core/views/config/reports.py:122
+msgid "Berichtsdarstellung gespeichert."
+msgstr "Report display saved."
+
+msgid "Berichtskarten gespeichert."
+msgstr "Report cards saved."
+
+msgid "Berichtsspalten"
+msgstr "Report columns"
+
+msgid "Berichtsspalten gespeichert."
+msgstr "Report columns saved."
+
+#: src/templates/core/config/reports/_columns.html:14
+msgid "Darstellung der Vorschau"
+msgstr "Preview display"
+
+#: src/templates/core/statistics/partials/report_panel.html:49
+msgid "Daten als Tabelle"
+msgstr "Data as a table"
+
+msgid "Der Bericht ist für diese Einrichtung derzeit nicht verfügbar."
+msgstr "This report is currently unavailable for this facility."
+
+msgid "Die Auswahl gilt für die Tabelle in Vorschau und Download. Zusammenfassung und Schutzhinweise richten sich nach dem gewählten Format."
+msgstr "Your choices apply to the table in previews and downloads. The selected format determines the summary and privacy notes."
+
+msgid "Die Berichtsdarstellung wurde inzwischen geändert. Prüfen Sie den aktuellen Stand."
+msgstr "The report display has since changed. Review the current settings."
+
+msgid "Die Berichtskarten wurden inzwischen geändert. Prüfen Sie den aktuellen Stand."
+msgstr "The report cards have changed. Review the current settings."
+
+msgid "Die Spalten dieses Berichts sind fest vorgegeben."
+msgstr "This report has a fixed set of columns."
+
+msgid "Die übergebenen Berichte stimmen nicht mit der Berichtsliste überein."
+msgstr "The submitted reports do not match the report list."
+
+msgid "Die übergebenen Spalten stimmen nicht mit dem Bericht überein."
+msgstr "The submitted columns do not match this report."
+
+#: src/core/services/config/report_display.py:132
+msgid "Diese Darstellung ist mit den gewählten Berichtsspalten nicht verfügbar."
+msgstr "This display is unavailable with the selected report columns."
+
+#: src/templates/core/config/reports/_columns.html:22
+#, python-format
+msgid "Ein Balkendiagramm benötigt die Spalten „%(category)s“ und „%(value)s“."
+msgstr "A bar chart requires the ‘%(category)s’ and ‘%(value)s’ columns."
+
+msgid "Es gibt noch keine Berichte."
+msgstr "There are no reports yet."
+
+msgid "Im Bereich Statistik ausgeblendet."
+msgstr "Hidden in Statistics."
+
+msgid "In der Statistik werden derzeit keine Berichtskarten angezeigt."
+msgstr "There are currently no report cards shown in Statistics."
+
+msgid "Karte in der Statistik anzeigen"
+msgstr "Show card in Statistics"
+
+msgid "Legen Sie fest, welche Karten in der Statistik erscheinen und in welcher Reihenfolge. Ausgeblendete Berichte bleiben über einen direkten Link erreichbar."
+msgstr "Choose which cards appear in Statistics and in what order. Hidden reports remain accessible via a direct link."
+
+msgid "Speist sich aus"
+msgstr "Draws from"
+
+#: src/core/views/help.py
+msgid "Unter „Berichte“ sieht die Anwendungsbetreuung, welche Typen und Felder einen Bericht speisen. Hier lassen sich Berichtskarten ausblenden und sortieren sowie Spalten und erlaubte Darstellungen wählen."
+msgstr "Under “Reports”, facility administrators can see which types and fields feed each report. They can hide and reorder report cards and choose columns and allowed display formats."
+
+msgid "Wählen Sie mindestens eine Berichtsspalte aus."
+msgstr "Select at least one report column."
+
+msgid "Zuordnung fehlt."
+msgstr "Missing binding."
+
+#: src/templates/core/statistics/partials/report_panel.html:40
+msgid "— Unterdrückter Wert"
+msgstr "— Suppressed value"

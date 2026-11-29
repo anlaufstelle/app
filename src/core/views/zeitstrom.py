@@ -67,7 +67,12 @@ from core.services.zeitstrom_watch import (
     zeitstrom_page_scope_matches,
 )
 from core.utils.ratelimit import ratelimit
-from core.views.mixins import AssistantOrAboveRequiredMixin, StaffRequiredMixin
+from core.views.mixins import (
+    AssistantOrAboveRequiredMixin,
+    FeatureRequiredMixin,
+    StaffRequiredMixin,
+    WorkItemsRequiredMixin,
+)
 from core.views.utils import safe_redirect_path
 
 ZEITSTROM_FILTER_TRANSITION_HEADER = "X-Zeitstrom-Filter-Transition"
@@ -85,7 +90,13 @@ def _kpi_context(facility, user, state, *, tally_summary, active_bans, today=Non
         return {"kpis": None}
     kpis = build_zeitstrom_kpis(facility, user, state, tally_summary=tally_summary, today=today)
     kpis["bans_count"] = len(active_bans)
-    kpis["contacts_url"] = reverse(nav.CONTACTS.url_name) if nav.is_visible(nav.CONTACTS, user) else None
+    same_day = None
+    if "handover" not in user.facility_features:
+        target_day = state.target_date.isoformat()
+        same_day = {"date_from": target_day, "date_to": target_day}
+    kpis["contacts_url"] = (
+        reverse(nav.CONTACTS.url_name, query=same_day) if nav.is_visible(nav.CONTACTS, user) else None
+    )
     return {"kpis": kpis}
 
 
@@ -241,7 +252,11 @@ def _filter_context(facility, user, state, *, today):
         "next_date": state.target_date + timedelta(days=1),
         "today": today,
         "selected_type": state.feed_type,
-        "filter_options": list(_FEED_FILTER_OPTIONS),
+        "filter_options": [
+            (key, label)
+            for key, label in _FEED_FILTER_OPTIONS
+            if key != "workitems" or "workitems" in user.facility_features
+        ],
         "document_types": document_types,
         "selected_doc_type": state.doc_type_id or "",
         "events_partial_url": "core:zeitstrom_feed_partial",
@@ -254,7 +269,7 @@ def _sidebar_context(facility, user):
     return {
         # Team focus box (Refs #1128): open and running tasks grouped by
         # urgency instead of a flat top-5 list.
-        "focus_box": build_focus_box(facility),
+        "focus_box": build_focus_box(facility) if "workitems" in user.facility_features else None,
         "active_bans": get_active_bans(facility, user=user),
     }
 
@@ -299,17 +314,16 @@ class ZeitstromView(AssistantOrAboveRequiredMixin, TemplateView):
 
     template_name = "core/zeitstrom/index.html"
 
+    def get(self, request, *args, **kwargs):
+        if request.GET.get("view") == "uebergabe" and "handover" not in request.user.facility_features:
+            return redirect("core:zeitstrom")
+        return super().get(request, *args, **kwargs)
+
     def get_login_url(self):
         """Use the public scenario selection as the demo entry point."""
         if getattr(settings, "DEMO_MODE", False):
             return reverse("demo_scenario_select")
         return super().get_login_url()
-
-    def get_redirect_field_name(self):
-        # A bare visit to the site should use the role's normal sign-in destination.
-        if self.request.get_full_path() == reverse("core:zeitstrom") and not getattr(settings, "DEMO_MODE", False):
-            return None
-        return super().get_redirect_field_name()
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
@@ -502,7 +516,7 @@ class OperationalDashboardView(AssistantOrAboveRequiredMixin, TemplateView):
         return context
 
 
-class HandoverNoteUpdateView(StaffRequiredMixin, View):
+class HandoverNoteUpdateView(StaffRequiredMixin, FeatureRequiredMixin, View):
     """HTMX-Endpunkt der manuellen Schichtnotiz (Refs #2042).
 
     Bewusst eine eigene, kleine POST-Route statt eines Zweigs in
@@ -523,6 +537,7 @@ class HandoverNoteUpdateView(StaffRequiredMixin, View):
 
     http_method_names = ["get", "post"]
     template_name = "core/handover/partials/_note.html"
+    required_feature = "handover"
 
     def get(self, request):
         """Return the existing note partial as a validated Watch follow-up."""
@@ -732,10 +747,14 @@ def _reload_required(*, json_response):
 
 def _scope_matches_request(request):
     facility = request.current_facility
-    return facility is not None and zeitstrom_page_scope_matches(
-        request.headers.get("X-Zeitstrom-Page-Scope", ""),
-        request.user,
-        facility,
+    return (
+        facility is not None
+        and zeitstrom_page_scope_matches(
+            request.headers.get("X-Zeitstrom-Page-Scope", ""),
+            request.user,
+            facility,
+        )
+        and (request.GET.get("view") != "uebergabe" or "handover" in request.user.facility_features)
     )
 
 
@@ -1070,7 +1089,9 @@ class ZeitstromKpiPartialView(AssistantOrAboveRequiredMixin, ZeitstromWatchFollo
 
 
 @method_decorator(require_http_methods(["GET", "HEAD", "OPTIONS"]), name="dispatch")
-class ZeitstromFocusBoxPartialView(AssistantOrAboveRequiredMixin, ZeitstromWatchFollowupMixin, View):
+class ZeitstromFocusBoxPartialView(
+    AssistantOrAboveRequiredMixin, WorkItemsRequiredMixin, ZeitstromWatchFollowupMixin, View
+):
     template_name = "core/zeitstrom/partials/focus_box_slot.html"
     watch_component = "focus_box"
 

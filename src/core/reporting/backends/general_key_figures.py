@@ -2,10 +2,11 @@
 
 from django.utils.translation import gettext_lazy as _
 
+from core.modules import module_enabled
 from core.reporting.base import CompletenessIssue, DatasetBackend, DatasetResult, FieldSpec
 from core.reporting.data_source import POPULATION_NOTES, TABLE_SPECIFIC
+from core.reporting.external_report import build_external_report
 from core.reporting.registry import register_backend
-from core.services.dashboard.external_report import build_external_report
 
 
 @register_backend("general-key-figures")
@@ -13,6 +14,7 @@ class GeneralKeyFiguresBackend(DatasetBackend):
     name = _("Allgemeine Kennzahlen")
     disclosure_dimensions = frozenset({"event_counts", "person_counts"})
     population = TABLE_SPECIFIC
+    fixed_columns = frozenset({"table", "population"})
     description = _("Zeigt Kontakte und Personen nach Kontaktstufe, Dokumentationstyp und Altersgruppe.")
 
     def get_field_specs(self) -> list[FieldSpec]:
@@ -36,6 +38,10 @@ class GeneralKeyFiguresBackend(DatasetBackend):
     def build_dataset(self, facility, date_from, date_to) -> DatasetResult:
         """Project only counts already protected by build_external_report."""
         report = build_external_report(facility, date_from, date_to)
+        if not module_enabled(facility, "clients"):
+            for key in ("unique_clients", "by_contact_stage", "by_age_cluster"):
+                report.pop(key, None)
+                report["metadata"]["populations"].pop(key, None)
         populations = report["metadata"]["populations"]
         records = []
 
@@ -50,7 +56,8 @@ class GeneralKeyFiguresBackend(DatasetBackend):
             )
 
         append("total_contacts", self.get_table_labels()["total_contacts"], report["total_contacts"])
-        append("unique_clients", self.get_table_labels()["unique_clients"], report["unique_clients"])
+        if "unique_clients" in report:
+            append("unique_clients", self.get_table_labels()["unique_clients"], report["unique_clients"])
         stage_labels = {
             "anonym": _("Anonym"),
             "identifiziert": _("Nur Pseudonym"),
@@ -85,7 +92,7 @@ class GeneralKeyFiguresBackend(DatasetBackend):
                     severity="info",
                 )
             )
-        if not report.get("by_age_cluster") and report["unique_clients"] is None:
+        if "unique_clients" in report and report["unique_clients"] is None and not report.get("by_age_cluster"):
             notes.append(
                 CompletenessIssue(
                     "age_clusters_suppressed",

@@ -40,6 +40,7 @@ from django.utils import timezone
 # Refs #818 — Inline-Imports an Modulkopf gehoben.
 from core.models import Attachment, AuditLog, Case, Client, Settings, WorkItem
 from core.models.settings import K_ANONYMITY_MIN
+from core.reporting.external_report import DEFAULT_K_THRESHOLD, effective_k_threshold
 from core.retention.legal_holds import client_has_active_hold, exclude_clients_with_active_holds
 from core.services.audit import audit_retention_decision
 from core.services.client import (
@@ -64,7 +65,6 @@ from core.services.client import (
 )
 from core.services.client.main import _lock_client_case_rows
 from core.services.compliance import is_k_anonymous, k_anonymize_client
-from core.services.dashboard.external_report import DEFAULT_K_THRESHOLD, effective_k_threshold
 from core.services.system.settings import lock_current_settings
 
 logger = logging.getLogger(__name__)

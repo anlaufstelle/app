@@ -135,7 +135,7 @@ KNOWN_CATALOG_EXTRAS: dict[str, str] = {
 #   eigene Slot der Systemrolle bleibt — damit gilt hier genau die Aussage
 #   dieser Menge, und die vorher noetige Ausnahme in
 #   ``nav.MOBILE_MORE_EXCLUDED_KEYS`` wird ersatzlos ueberfluessig.
-STRUCTURALLY_EXCLUDED_ANCHORS = frozenset({"zeitstrom", "workitems", "clients", "system"})
+STRUCTURALLY_EXCLUDED_ANCHORS = frozenset(item.key for item in nav.MOBILE_BOTTOM)
 
 
 # ---------------------------------------------------------------------------

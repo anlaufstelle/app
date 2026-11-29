@@ -29,7 +29,7 @@ Datei ablegen, ``@register_backend`` setzen, fertig.
 3. **Die Zeilenordnung ist wertunabhaengig.** ``records`` wird nach
    ``(monat, kategorie)`` sortiert, nicht nach Anzahl und nicht in der
    Reihenfolge, in der die Quelltypen zufaellig auftauchen. Nur deshalb darf
-   :data:`~core.services.dashboard.external_report.ORDER_INPUT` verwendet
+   :data:`~core.reporting.external_report.ORDER_INPUT` verwendet
    werden: die Position einer Zeile traegt dann keine Rangaussage (K5,
    Refs #1767). Die Konsolidierungsreihenfolge des Sachberichts ist genau
    deshalb datenabhaengig und braucht ``ORDER_CATEGORY``.
@@ -120,8 +120,8 @@ from core.reporting.backends.sample_report_1 import (
 )
 from core.reporting.base import Anforderung, CompletenessIssue, DatasetBackend, DatasetResult, FieldSpec
 from core.reporting.data_source import MAPPED_EVENTS
+from core.reporting.external_report import ORDER_INPUT, _Breakdown, suppress_single_margin
 from core.reporting.registry import register_backend
-from core.services.dashboard.external_report import ORDER_INPUT, _Breakdown, suppress_single_margin
 
 # Export-Fassung des Vollstaendigkeitshinweises (K6, Refs #1769) — ohne Zahl.
 # Die Formulierung sagt bewusst NICHT, dass es solche Ereignisse gibt: der
@@ -286,7 +286,7 @@ class MonthlyTrendBackend(DatasetBackend):
         Maschinerie ueber :func:`suppress_single_margin` (Refs #1835):
         Randsumme < *k* wird ``None`` (R14), ``_suppress_small`` nullt Zellen
         < *k* inkl. Machbarkeits-Audit (K2, ``margin``/``order`` als
-        Pflicht-Keywords), :func:`~core.services.dashboard.external_report.apply_residual_guard`
+        Pflicht-Keywords), :func:`~core.reporting.external_report.apply_residual_guard`
         (K1) ist der letzte Schritt, danach die Rueckprojektion auf die
         deklarierten FieldSpec-Keys — das interne ``suppressed``-Flag ist
         keine Spalte und landete sonst ungefiltert in CSV/JSON/XML.

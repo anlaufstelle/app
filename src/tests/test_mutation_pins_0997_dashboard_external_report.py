@@ -12,9 +12,9 @@ from datetime import date
 import pytest
 
 from core.models import DocumentType, Settings
+from core.reporting import external_report
 from core.reporting.base import DatasetResult, FieldSpec
 from core.reporting.registry import get_backend
-from core.services.dashboard import external_report
 
 pytestmark = pytest.mark.django_db
 

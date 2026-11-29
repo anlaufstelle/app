@@ -21,6 +21,8 @@
 .quick-create-action small { display: block; margin-top: 2px; color: var(--text-secondary); font-size: 11px; line-height: 1.35; }
 .quick-create-pin { display: flex; align-items: center; justify-content: center; flex: 0 0 44px; min-height: 44px; border: 0; border-radius: 7px; background: transparent; color: var(--text-secondary); cursor: pointer; }
 .quick-create-pin[hidden] { display: none; }
+[data-offline-nav-key][hidden], [data-offline-create-wrapper][hidden], [data-offline-create-key][hidden],
+[data-offline-primary-create][hidden] { display: none !important; }
 .quick-create-pin svg { width: 17px; height: 17px; }
 .quick-create-pin:hover { background: var(--accent-light); color: var(--accent); }
 .quick-create-pin[aria-pressed="true"] { color: var(--accent); }

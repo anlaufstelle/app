@@ -1,6 +1,6 @@
 """Empfaenger-Inferenz ueber die publizierte Sicht (K1/K2, Refs #1770).
 
-Reiner Rechenkern ohne Datenbank: :mod:`core.services.dashboard.disclosure`
+Reiner Rechenkern ohne Datenbank: :mod:`core.reporting.disclosure`
 rechnet genau das nach, was ein Empfaenger eines Berichts-Artefakts aus den
 publizierten Groessen ableiten kann — publizierte Randsumme, sichtbare Zellen,
 Zeilen-Existenz (jede gelistete Zeile traegt mindestens einen Fall) und die
@@ -16,7 +16,7 @@ from __future__ import annotations
 
 import pytest
 
-from core.services.dashboard.disclosure import (
+from core.reporting.disclosure import (
     MIN_FEASIBLE_SPAN,
     Cell,
     Partition,

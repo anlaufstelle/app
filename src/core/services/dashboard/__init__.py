@@ -10,18 +10,18 @@ Module:
 - :mod:`.snapshot`        — Statistik-Snapshot-Persistenz (monatliche Frozen-Werte).
 - :mod:`.activity`        — Activity-Logging fuer Zeitstrom.
 - :mod:`.search`          — Globale Suche (Klienten + Events).
-- :mod:`.external_report` — Externe Berichte mit K-Anon-Schutz.
+- :mod:`core.reporting.external_report` — Externe Berichte mit K-Anon-Schutz.
 - :mod:`.release_log`     — Freigabe-Uebersicht herausgegebener Berichtszeitraeume.
 - :mod:`.quick_templates` — Quick-Template-Dropdown-Daten fuer Event-Form.
 """
 
-from core.services.dashboard.activity import log_activity, render_activity_summary
-from core.services.dashboard.external_report import (
+from core.reporting.external_report import (
     build_external_report,
     k_threshold_warning,
     suppress_report_stats,
     suppress_sample_report_1_stats,
 )
+from core.services.dashboard.activity import log_activity, render_activity_summary
 from core.services.dashboard.focus_box import build_focus_box
 from core.services.dashboard.main import (
     facility_admin_dashboard_context,

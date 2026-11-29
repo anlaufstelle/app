@@ -32,6 +32,22 @@ Vorschau eines Reporting-Backends. Rendert das Ergebnis von
 </div>
 
 {# Vorschau #}
+{% if report_chart %}
+<div data-report-chart-preview>
+<figure class="mb-3 rounded-lg border border-subtle bg-surface px-3 py-2" hidden data-report-chart="{{ report_chart }}">
+    <figcaption class="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-sm">
+        <span class="font-semibold text-ink">{{ report_chart_series_label }}</span>
+        {% if report_chart_has_gaps %}<span class="text-ink-muted">{% trans "— Unterdrückter Wert" %}</span>{% endif %}
+    </figcaption>
+    <div class="max-h-[32rem] overflow-auto" tabindex="0" role="region" aria-label="{{ report_chart_series_label }}">
+        <div class="relative" data-report-chart-plot>
+            <canvas class="text-ink" aria-hidden="true"></canvas>
+        </div>
+    </div>
+</figure>
+<details class="mb-4" open data-report-chart-table>
+    <summary class="cursor-pointer py-2 text-sm font-semibold text-ink">{% trans "Daten als Tabelle" %}</summary>
+{% endif %}
 <div class="mb-2 list-frame">
 <div class="overflow-x-auto rounded-b-[9px]">
     <table class="list-table">
@@ -43,11 +59,10 @@ Vorschau eines Reporting-Backends. Rendert das Ergebnis von
             </tr>
         </thead>
         <tbody>
-            {% for row in preview_rows %}
+            {% for row in preview_cells %}
             <tr>
-                {# data-label: the header label at the cell's position (the template language has no zip). #}
-                {% for cell in row %}
-                <td data-label="{% for spec in field_specs %}{% if forloop.counter == forloop.parentloop.counter %}{{ spec.label }}{% endif %}{% endfor %}" class="text-ink">{% if cell is None %}—{% else %}{{ cell }}{% endif %}</td>
+                {% for spec, value, description in row %}
+                <td data-label="{{ spec.label }}" class="text-ink">{% if value is None %}—{% else %}{{ value }}{% endif %}{% if description %}<span class="block text-sm text-ink-muted"><span class="sr-only">{% trans "Bezeichnung" %} </span>{{ description }}</span>{% endif %}</td>
                 {% endfor %}
             </tr>
             {% empty %}
@@ -60,7 +75,10 @@ Vorschau eines Reporting-Backends. Rendert das Ergebnis von
 </div>
 </div>
 
-{% if result.mode == "rows" %}
+{% if report_chart %}
+</details>
+</div>
+{% elif result.mode == "rows" %}
 <p class="text-[12px] text-ink-muted mb-4">
     {% blocktrans with shown=preview_rows|length total=preview_total %}Zeigt {{ shown }} von {{ total }} Zeilen{% endblocktrans %}
 </p>

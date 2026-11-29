@@ -6,6 +6,7 @@ from django.db import transaction
 from django.shortcuts import redirect, render
 from django.views import View
 
+from core.modules import FILE_VAULT_DISABLED, module_enabled
 from core.services.attachments import (
     apply_attachment_changes,
     build_attachment_context,
@@ -94,6 +95,9 @@ class OwnerUpdateView(View):
         form = self.owner_form(request, owner, data=request.POST)
         type_locked = _lock_invisible_document_type(request, owner, form)
         submitted_data = (old_data, old_type_id)
+        file_vault_enabled = module_enabled(owner.facility, "file_vault")
+        if type_locked and not file_vault_enabled and request.FILES:
+            form.add_error(None, FILE_VAULT_DISABLED)
 
         if not form.is_valid():
             data_form = (
@@ -115,6 +119,7 @@ class OwnerUpdateView(View):
         fields = dict(form.cleaned_data)
         doc_type = None if type_locked else fields.get("document_type")
         type_switched = not type_locked and (doc_type.pk if doc_type is not None else None) != old_type_id
+        discard_files = file_vault_enabled and type_switched
         data_form = None
         restricted = []
         file_fields = {}
@@ -165,9 +170,9 @@ class OwnerUpdateView(View):
                     staged_by_key,
                     doc_type,
                     data_json=fields.get("data_json"),
-                    discards_existing_chains=type_switched,
+                    discards_existing_chains=discard_files,
                 )
-                if type_switched:
+                if discard_files:
                     discard_type_switch_file_chains(owner, request.user)
                 owner = self.update_owner(owner, request.user, **update_options, **fields)
                 if doc_type is not None:

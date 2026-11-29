@@ -17,12 +17,13 @@ pollende ``expect()``-Assertions abgewartet — nie ``networkidle``, nie
 ``wait_for_function`` mit asynchroner Bedingung.
 """
 
+import json
 import re
 
 import pytest
 from playwright.sync_api import expect
 
-from ._helpers import track_console_errors, wait_until_htmx_bound
+from ._helpers import django_shell, track_console_errors, wait_until_htmx_bound
 
 pytestmark = pytest.mark.e2e
 
@@ -64,6 +65,56 @@ def _select_backend(page, slug):
     return panel
 
 
+def test_report_configuration_orders_and_hides_cards_without_blocking_exports(authenticated_page, base_url, e2e_env):
+    page = authenticated_page
+    base_query = (
+        "import json; from core.models import Facility, ReportDisplaySetting;"
+        " facility = Facility.objects.get(name='Hauptstelle');"
+        " rows = ReportDisplaySetting.objects.for_facility(facility);"
+    )
+    previous = json.loads(
+        django_shell(
+            e2e_env, base_query + " print(json.dumps(list(rows.values('report_slug', 'is_visible', 'sort_order'))))"
+        )[-1]
+    )
+    url = f"{base_url}/config/reports/"
+    try:
+        page.set_viewport_size({"width": 1280, "height": 900})
+        page.goto(url, wait_until="domcontentloaded")
+        cards = page.locator("[data-report-slug]")
+        candidate = cards.nth(1).get_attribute("data-report-slug")
+        grip = cards.nth(1).locator(".drag-handle")
+        expect(grip).to_be_visible()
+        source, target = grip.bounding_box(), cards.first.bounding_box()
+        page.mouse.move(source["x"] + source["width"] / 2, source["y"] + source["height"] / 2)
+        page.mouse.down()
+        page.mouse.move(target["x"] + 12, target["y"] + 12, steps=10)
+        page.mouse.up()
+        expect(cards.first).to_have_attribute("data-report-slug", candidate)
+
+        example = page.get_by_test_id("config-report-example").get_by_role("checkbox")
+        example.uncheck()
+        page.get_by_role("button", name="Änderungen speichern").click()
+        expect(page.get_by_text("Berichtskarten gespeichert.")).to_be_visible()
+        page.reload(wait_until="domcontentloaded")
+        expect(cards.first).to_have_attribute("data-report-slug", candidate)
+        expect(example).not_to_be_checked()
+        page.set_viewport_size({"width": 390, "height": 844})
+        assert page.locator("body").evaluate("node => node.scrollWidth <= innerWidth")
+
+        report_cards = _open_statistics(page, base_url)
+        expect(report_cards.get_by_test_id("report-card-example")).to_have_count(0)
+        page.goto(f"{base_url}/statistics/?ansicht=datensaetze&bericht=example", wait_until="domcontentloaded")
+        expect(page.locator("#report-panel")).to_be_visible()
+        expect(page.get_by_role("button", name="PDF-Export")).to_be_visible()
+    finally:
+        restore = (
+            " rows.delete(); ReportDisplaySetting.objects.bulk_create("
+            f"[ReportDisplaySetting(facility=facility, **values) for values in {previous!r}])"
+        )
+        django_shell(e2e_env, base_query + restore)
+
+
 class TestReportSectionVisibility:
     """Berichte-Sektion + Backend-Dropdown auf der Statistik-Seite."""
 
@@ -101,7 +152,7 @@ class TestReportSectionVisibility:
         # Ereignis-Typ, ``needle-exchange-balance`` an beiden Feldvorlagen an
         # EINEM Typ, …). Faellt eines aus dieser Liste, ist entweder die
         # Verfuegbarkeitsregel oder der Seed gewandert — beides gehoert gesehen.
-        assert slugs == [
+        assert set(slugs) == {
             "ban-overview",
             "case-metrics",
             "client-metrics",
@@ -112,7 +163,7 @@ class TestReportSectionVisibility:
             "needle-exchange-balance",
             "sample-report-1",
             "service-distribution",
-        ], f"Unerwartete Backend-Auswahl: {slugs}"
+        }, f"Unerwartete Backend-Auswahl: {slugs}"
 
         for slug, name in [
             ("sample-report-1", "Beispiel-Sachbericht"),

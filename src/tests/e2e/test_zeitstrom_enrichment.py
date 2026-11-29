@@ -103,14 +103,14 @@ def feed_fixture(e2e_env):
 def _verbs(page, base_url, **params):
     """Open ``FEED_DAY`` with the given feed filter and return the activity verb labels shown."""
     query = "&".join(f"{key}={value}" for key, value in {"date": FEED_DAY, **params}.items())
-    page.goto(f"{base_url}/?{query}", wait_until="domcontentloaded")
+    page.goto(f"{base_url}/zeitstrom/?{query}", wait_until="domcontentloaded")
     page.locator("#feed-list").wait_for(state="attached", timeout=10000)
     return [text.strip() for text in page.locator(_ACTIVITY_VERB).all_inner_texts()]
 
 
 def _open_settled_feed(page, base_url, extra_query=""):
     """Finish the initial live-watch replacement before inspecting feed rows."""
-    page.goto(f"{base_url}/?date={FEED_DAY}&time_filter=all{extra_query}", wait_until="load")
+    page.goto(f"{base_url}/zeitstrom/?date={FEED_DAY}&time_filter=all{extra_query}", wait_until="load")
     page.evaluate("() => window.zeitstromWatch.checkNow()")
 
 
@@ -120,7 +120,7 @@ class TestEventCardPreview:
     def test_event_card_shows_preview_fields(self, authenticated_page, base_url):
         """Seed events should display preview fields like Dauer on the card."""
         page = authenticated_page
-        page.goto(f"{base_url}/", wait_until="domcontentloaded")
+        page.goto(f"{base_url}/zeitstrom/", wait_until="domcontentloaded")
 
         # Look for any event card with preview data (e.g. "Dauer:")
         # Seed data creates events with dauer values
@@ -130,7 +130,7 @@ class TestEventCardPreview:
     def test_kind_badges_differ_in_color_by_card_kind(self, authenticated_page, base_url, feed_fixture):
         """Activities and tasks carry distinct badges; contacts use their type column."""
         page = authenticated_page
-        page.goto(f"{base_url}/?date={FEED_DAY}", wait_until="domcontentloaded")
+        page.goto(f"{base_url}/zeitstrom/?date={FEED_DAY}", wait_until="domcontentloaded")
         expect(page.locator(_KIND_BADGE).first).to_be_visible()
 
         # Computed colors, not class strings: two kinds sharing their color
@@ -199,13 +199,13 @@ class TestHandoverPage:
     def test_handover_mode_accessible(self, authenticated_page, base_url):
         """Der ?view=uebergabe-Modus lädt und zeigt die Statistiken-Sektion."""
         page = authenticated_page
-        page.goto(f"{base_url}/?view=uebergabe", wait_until="domcontentloaded")
+        page.goto(f"{base_url}/zeitstrom/?view=uebergabe", wait_until="domcontentloaded")
         assert page.locator("h2:has-text('Statistiken')").is_visible()
 
     def test_uebergabe_tab_visible(self, authenticated_page, base_url):
         """Der 'Übergabe'-Tab ist im Zeitstrom sichtbar."""
         page = authenticated_page
-        page.goto(f"{base_url}/", wait_until="domcontentloaded")
+        page.goto(f"{base_url}/zeitstrom/", wait_until="domcontentloaded")
         tab = page.locator("[data-testid='zeitstrom-tab-uebergabe']")
         assert tab.is_visible()
         assert "Übergabe" in tab.inner_text()
@@ -213,7 +213,7 @@ class TestHandoverPage:
     def test_handover_shows_stats(self, authenticated_page, base_url):
         """Der Übergabe-Modus zeigt die Statistiken-Sektion mit 'Kontakte'."""
         page = authenticated_page
-        page.goto(f"{base_url}/?view=uebergabe", wait_until="domcontentloaded")
+        page.goto(f"{base_url}/zeitstrom/?view=uebergabe", wait_until="domcontentloaded")
         # Stats section should show "Kontakte" label
         assert page.locator("text=Kontakte").count() > 0
 
@@ -223,7 +223,7 @@ class TestZeitstromFigures:
 
     def test_figures_replace_the_current_shift_card(self, authenticated_page, base_url):
         page = authenticated_page
-        page.goto(f"{base_url}/", wait_until="domcontentloaded")
+        page.goto(f"{base_url}/zeitstrom/", wait_until="domcontentloaded")
         expect(page.get_by_test_id("zeitstrom-kpi-slot")).to_be_visible()
         expect(page.get_by_test_id("zeitstrom-contacts-list")).to_be_visible()
         expect(page.get_by_test_id("current-shift")).to_have_count(0)
@@ -232,12 +232,12 @@ class TestZeitstromFigures:
 
     def test_contact_figure_follows_date_and_shift(self, authenticated_page, base_url):
         page = authenticated_page
-        page.goto(f"{base_url}/", wait_until="domcontentloaded")
+        page.goto(f"{base_url}/zeitstrom/", wait_until="domcontentloaded")
         shift = page.get_by_test_id("zeitstrom-shift-select")
         values = shift.locator("option").evaluate_all("els => els.map(el => el.value)")
         other = next(value for value in values if value not in ("all", shift.input_value()))
         yesterday = (date.today() - timedelta(days=1)).isoformat()
-        page.goto(f"{base_url}/?date={yesterday}&time_filter={other}", wait_until="domcontentloaded")
+        page.goto(f"{base_url}/zeitstrom/?date={yesterday}&time_filter={other}", wait_until="domcontentloaded")
         expect(shift).to_have_value(other)
         contacts = page.get_by_test_id("zeitstrom-contacts-list")
         expect(contacts).to_be_visible()
@@ -250,10 +250,10 @@ class TestZeitstromFigures:
 
     def test_tally_and_undo_update_the_figure_in_another_tab(self, staff_page, base_url):
         page = staff_page
-        page.goto(f"{base_url}/", wait_until="domcontentloaded")
+        page.goto(f"{base_url}/zeitstrom/", wait_until="domcontentloaded")
         observer = page.context.new_page()
         try:
-            observer.goto(f"{base_url}/", wait_until="domcontentloaded")
+            observer.goto(f"{base_url}/zeitstrom/", wait_until="domcontentloaded")
             counter = page.get_by_test_id("zeitstrom-kpi-tally")
             before = int(counter.get_attribute("data-count"))
             group_sum = """expected => Array.from(
@@ -291,7 +291,7 @@ class TestFeedCardHeaderToggle:
     def test_clicking_header_text_toggles_details(self, authenticated_page, base_url, feed_fixture):
         """Klick auf den Zeit-Text der Kopfzeile (nicht den Chevron) klappt auf und wieder zu."""
         page = authenticated_page
-        page.goto(f"{base_url}/?date={FEED_DAY}", wait_until="domcontentloaded")
+        page.goto(f"{base_url}/zeitstrom/?date={FEED_DAY}", wait_until="domcontentloaded")
         # The fixed day holds expandable event and activity cards (precondition, not a skip).
         expect(page.locator(self._SEL)).not_to_have_count(0)
 
@@ -439,7 +439,7 @@ class TestFeedRowsAndGroups:
 
     def test_control_and_text_contrast_from_computed_colours(self, authenticated_page, base_url, feed_fixture):
         page = authenticated_page
-        page.goto(f"{base_url}/?date={FEED_DAY}&time_filter=all", wait_until="domcontentloaded")
+        page.goto(f"{base_url}/zeitstrom/?date={FEED_DAY}&time_filter=all", wait_until="domcontentloaded")
         values = page.evaluate("""() => {
             const canvas = document.createElement('canvas'); canvas.width = canvas.height = 1;
             const ctx = canvas.getContext('2d', {willReadFrequently: true});
@@ -471,7 +471,7 @@ class TestFeedRowsAndGroups:
     def test_desktop_shift_change_keeps_focus(self, authenticated_page, base_url):
         page = authenticated_page
         page.set_viewport_size({"width": 1440, "height": 900})
-        page.goto(f"{base_url}/?time_filter=all", wait_until="domcontentloaded")
+        page.goto(f"{base_url}/zeitstrom/?time_filter=all", wait_until="domcontentloaded")
         select = page.get_by_test_id("zeitstrom-shift-select")
         page.evaluate("""() => {
             window.__feedSwapDone = false;
@@ -488,7 +488,7 @@ class TestFeedRowsAndGroups:
     def test_mobile_sheet_traps_tab_and_returns_focus(self, authenticated_page, base_url):
         page = authenticated_page
         page.set_viewport_size({"width": 390, "height": 844})
-        page.goto(f"{base_url}/?time_filter=all", wait_until="domcontentloaded")
+        page.goto(f"{base_url}/zeitstrom/?time_filter=all", wait_until="domcontentloaded")
         trigger = page.get_by_test_id("zeitstrom-selection-trigger")
         trigger.click()
         sheet = page.get_by_test_id("zeitstrom-selection")
@@ -512,7 +512,7 @@ class TestFeedRowsAndGroups:
         )
         try:
             page = context.new_page()
-            page.goto(f"{base_url}/?time_filter=all", wait_until="domcontentloaded")
+            page.goto(f"{base_url}/zeitstrom/?time_filter=all", wait_until="domcontentloaded")
             expect(page.get_by_test_id("zeitstrom-selection-trigger")).to_be_hidden()
             links = page.locator("noscript nav a")
             assert links.count() >= 2
@@ -530,7 +530,7 @@ class TestFeedRowsAndGroups:
 
     def test_feed_has_no_axe_findings(self, authenticated_page, base_url, feed_fixture):
         page = authenticated_page
-        page.goto(f"{base_url}/?date={FEED_DAY}&time_filter=all", wait_until="domcontentloaded")
+        page.goto(f"{base_url}/zeitstrom/?date={FEED_DAY}&time_filter=all", wait_until="domcontentloaded")
         expect(page.get_by_test_id("tally-group")).to_have_count(2)
         result = run_axe(page, base_url)
         assert not result.violations, result.violations
