@@ -97,7 +97,6 @@ Dann wird ein eigenes, minimiertes Notification-/Delivery-Modell entworfen. Zust
 - „Neu zugewiesen" ist nicht von „seit Tagen offen" unterscheidbar; ein Zähler kann nicht belegen, dass jemand einen Vorgang gesehen hat.
 - Fällige Wiedervorlagen lösen keinen zeitgenauen Alarm aus.
 - Live-Zähler erhöhen das Query-Budget jeder Seite mit Navigation und müssen gecacht bzw. zusammengeführt werden.
-- Seit dem Nachtrag vom 29.11.2026 fragt jeder sichtbare Tab die Zähler zusätzlich alle 30 Sekunden ab. Die Last wächst mit der Zahl offener Tabs; gemessen wurden am 29.11.2026 je nach Rolle 10 bis 14 lesende Abfragen je Abruf.
 - Ein voller Zähler kann Aufmerksamkeit erzeugen, ersetzt aber keine organisatorische Vertretungs- oder Reaktionsregel.
 
 ## Alternatives considered
@@ -117,7 +116,3 @@ Dann wird ein eigenes, minimiertes Notification-/Delivery-Modell entworfen. Zust
 ## Nachtrag 2026-10-06: Umgesetzte Navigationszähler (Refs #2450)
 
 Die In-App-Zähler sind umgesetzt. `src/core/context_processors.py`, `review_counts`, ermittelt die offenen Lösch- und Berichtigungsanträge und `datenschutz_review_count` als Summe am Datenschutz-Hub. Berichtigungen zu widerrufenen oder inaktiven Personen gehören nicht zur prüfbaren Menge und werden nicht gezählt. Das Badge bleibt eine aktuelle Anzahl, kein persistenter Gelesen-/Zustellzustand. Beleg: `src/templates/partials/_nav_sidebar_items.html`, Badge-Ausgabe, und `src/core/context_processors.py`, `review_counts`.
-
-## Nachtrag 2026-11-29: Live-Aktualisierung der Navigationszähler (Refs #2036)
-
-Der Rest-Scope aus #2036 ist umgesetzt: Sichtbare Online-Tabs aktualisieren die Navigationszähler alle 30 Sekunden sowie bei Rückkehr in den Tab und nach Wiederherstellung der Verbindung, ohne Seitennavigation. Der Abruf `core:nav_badges` verwendet dieselben Querysets, Gates und Einrichtungsgrenzen wie der Seitenaufruf und liefert nur Anzahlen, wie §3 es verlangt. Er zählt nicht als Aktivität und verlängert die Sitzung nicht, auch bei Betrieb unter einem Unterpfad; das absolute Sitzungs-Maximum beendet die Sitzung weiterhin ([Sicherheitsnotizen, Inaktivitäts-Fenster](../security-notes.md)). Nach der Abmeldung oder bei fehlender Berechtigung endet der Abruf, bei Serverfehlern vergrößert der Browser den Abstand. §4 bleibt unverändert: Der Abruf ist kein Server-Job und keine Zustellung, er erreicht nur offene Tabs. Die Zusatzlast steht unter „Negativ / bewusst akzeptiert“. Beleg: `src/static/js/nav-badges.js`, `src/core/views/nav_badges.py`, `src/core/middleware/session_idle.py` und `src/tests/test_nav_badges.py`.

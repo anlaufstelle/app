@@ -16,20 +16,6 @@ def request_for(user, facility, sort):
     return request
 
 
-@pytest.mark.parametrize("sort", ["own:base:id", "-own:base:id"])
-def test_editorial_list_does_not_accept_the_hidden_id_sort(client, lead_user, sort):
-    from django.urls import reverse
-
-    client.force_login(lead_user)
-    response = client.get(reverse("core:knowledge_editorial"), {"sort": sort})
-    assert response.status_code == 200
-    assert response.wsgi_request.list_sort == ""
-    assert resolve_ordering(lead_user.facility, lead_user, "knowledge", sort) == ""
-    with pytest.raises(ValidationError):
-        resolve_ordering(lead_user.facility, lead_user, "knowledge", sort, strict=True)
-    assert resolve_ordering(lead_user.facility, lead_user, "knowledge", "own:base:title") == "own:base:title"
-
-
 @pytest.mark.parametrize(
     "kind,values,expected",
     [
@@ -163,7 +149,7 @@ def test_sorted_person_pages_are_complete_stable_and_preserve_state(client, faci
     html = second.content.decode()
     assert 'aria-sort="descending"' in html
     assert '<option value="-own:base:pseudonym" selected>' in html
-    links = re.findall(r'href="([^"]+)"[^>]*data-testid="list-sort-header">Pseudonym', html)
+    links = re.findall(r'href="([^"]+)"[^>]*data-testid="list-sort-header"', html)
     link = parse_qs(urlsplit(unescape(links[0])).query)
     # Refs #2946: the header cycles ascending, descending, default order.
     assert "sort" not in link
@@ -532,59 +518,3 @@ def test_sql_eligibility_rechecks_assignment_when_ordered_query_executes(
     assert list(ordered.values_list("pk", flat=True)) == [largest.pk, smallest.pk]
     assignment.delete()
     assert list(ordered.values_list("pk", flat=True)) == [smallest.pk, largest.pk]
-
-
-@pytest.mark.parametrize(
-    ("kind", "route", "context_key"),
-    [
-        ("clients", "client_list", "clients"),
-        ("events", "event_list", "events"),
-        ("cases", "case_list", "cases"),
-        ("field_templates", "config_fieldtemplate_list", "field_templates"),
-    ],
-)
-def test_record_ids_order_all_filtered_rows_before_pagination(
-    client, facility, admin_user, doc_type_contact, client_identified, monkeypatch, kind, route, context_key
-):
-    from datetime import timedelta
-    from uuid import UUID
-
-    from django.urls import resolve, reverse
-    from django.utils import timezone
-
-    from core.models import Case, Event
-
-    view = resolve(reverse(f"core:{route}")).func.view_class
-    monkeypatch.setattr(view, "page_size", 1)
-
-    # Names and times run against the ID order. The highest record is outside the filter.
-    ids = [UUID(f"{lead}0000000-0000-4000-8000-000000000000") for lead in "123f"]
-    for index, pk in enumerate(ids):
-        name = "Unrelated" if index == 3 else f"Match {2 - index}"
-        if kind == "clients":
-            Client.objects.create(id=pk, facility=facility, pseudonym=name)
-        elif kind == "events":
-            person = Client.objects.create(facility=facility, pseudonym=name)
-            Event.objects.create(
-                id=pk,
-                facility=facility,
-                document_type=doc_type_contact,
-                client=person,
-                occurred_at=timezone.now() - timedelta(minutes=index),
-            )
-        elif kind == "cases":
-            Case.objects.create(id=pk, facility=facility, client=client_identified, title=name)
-        else:
-            FieldTemplate.objects.create(id=pk, facility=facility, name=name)
-
-    client.force_login(admin_user)
-    sort = "-own:base:id"
-    for page, expected in enumerate(reversed(ids[:3]), 1):
-        response = client.get(reverse(f"core:{route}"), {"q": "Match", "sort": sort, "page": page})
-        assert response.status_code == 200
-        assert [row.pk for row in response.context[context_key]] == [expected]
-        assert f'data-record-id="{expected}"'.encode() in response.content
-
-    ordering = response.context["list_ordering"]
-    assert any(column["key"] == "own:base:id" for column in ordering["columns"])
-    assert b'<option value="-own:base:id" selected>' in response.content

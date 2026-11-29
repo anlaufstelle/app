@@ -10,9 +10,6 @@ def save_quick_template(request, form):
     template = form.save(commit=False)
     creating = template._state.adding
     changed_fields = [name for name in form.Meta.fields if name in form.changed_data]
-    if template.document_type_id != form.document_type.pk:
-        template.document_type = form.document_type
-        changed_fields.append("document_type")
     old_values = template.prefilled_data
     values = form.prefilled_data()
     if values != old_values:
@@ -45,12 +42,11 @@ def save_quick_template(request, form):
     return template
 
 
-def prefilled_field_status(template):
-    """Return the safe field count and whether any stored values are omitted."""
+def prefilled_field_count(template):
+    """Number of fields the template still prefills under the current configuration."""
     values = filter_template_data(template.document_type, template.prefilled_data or {})
-    stale = values != template.prefilled_data
     core_values = values.pop(CORE_VALUES_KEY, {})
-    return len(values) + len(core_values), stale
+    return len(values) + len(core_values)
 
 
 def delete_quick_template(request, template):

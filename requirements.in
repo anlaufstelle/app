@@ -3,7 +3,7 @@
 # planned no earlier than May 2027 (Refs #1662).
 Django>=6.1.2,<6.2
 psycopg[binary]>=3.3.6
-gunicorn>=27.0.1
+gunicorn>=26.2.0
 whitenoise>=6.5
 django-htmx>=1.29.0
 django-ratelimit>=4.1

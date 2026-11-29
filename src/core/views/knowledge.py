@@ -60,6 +60,7 @@ from core.services.saved_list_filters import (
     saved_filter_context,
     saved_filter_guard,
 )
+from core.services.system.settings import get_default_document_type
 from core.utils.ratelimit import ratelimit
 from core.views._quick_template_choices import render_quick_template_form
 from core.views.mixins import AssistantOrAboveRequiredMixin, FacilityAdminRequiredMixin, LeadOrAdminRequiredMixin
@@ -333,34 +334,29 @@ class KnowledgeEditView(LeadOrAdminRequiredMixin, KnowledgeScopeMixin, View):
         return render(self.request, self.template_name, context, status=status)
 
     def get(self, request, **kwargs):
-        if (
-            self.article is None
-            and request.headers.get("HX-Request") == "true"
-            and request.headers.get("HX-Target") == "knowledge-fields"
-        ):
-            selection = self._selection(data=request.GET)
-            valid = selection.is_valid()
-            if request.GET.get("document_type") and not valid:
-                return HttpResponseBadRequest()
-            document_type = selection.cleaned_data.get("document_type") if valid else None
-            form = KnowledgeArticleForm(facility=self.facility, document_type=document_type)
-            return render(
-                request,
-                "core/knowledge/_type_fields.html",
-                {"form": form, "document_type": document_type, "type_marker": True},
-            )
-
         revision = self.article.latest_revision if self.article else None
         template = None
         if self.article:
             document_type = self.article.document_type
         else:
+            # The Redaktion link passes its type filter as ``doc_type``; ``document_type`` is the alias.
+            requested = self._selection(
+                data={"document_type": request.GET.get("document_type") or request.GET.get("doc_type", "")}
+            )
+            document_type = requested.cleaned_data["document_type"] if requested.is_valid() else None
             template = get_template_for_user(
                 request.user, self.facility, request.GET.get("template"), entity_type=DocumentType.EntityType.KNOWLEDGE
             )
-            document_type = template.document_type if template else None
-            if document_type is None and len(self._available_types) == 1:
+            if template and document_type and template.document_type != document_type:
+                template = None
+            if template:
+                document_type = template.document_type
+            elif document_type is None and len(self._available_types) == 1:
                 document_type = self._available_types[0]
+            elif document_type is None and self._available_types and request.GET.get("choose_type") != "1":
+                document_type = get_default_document_type(
+                    self.facility, DocumentType.EntityType.KNOWLEDGE, user=request.user
+                )
         selection = (
             self._selection(document_type=document_type)
             if not self.article and len(self._available_types) > 1
