@@ -61,16 +61,21 @@ def _block_sort_key(block: dict) -> tuple:
     return (dtf.sort_order, 1, dtf.field_template.name, str(dtf.pk))
 
 
+def _without_article_core_fields(assignments):
+    """Drop the fixed core fields of article types from an assignment queryset."""
+    from core.services.knowledge_schema import FIELD_TYPES
+
+    return assignments.exclude(
+        document_type__entity_type=DocumentType.EntityType.KNOWLEDGE, field_template__slug__in=FIELD_TYPES
+    )
+
+
 def configurable_assignments(doc_type: DocumentType):
     """Assignments the field board manages: all but the fixed core fields of an article type.
 
     Filters in the query because callers pass a document type or its id.
     """
-    from core.services.knowledge_schema import FIELD_TYPES
-
-    return DocumentTypeField.objects.filter(document_type=doc_type).exclude(
-        document_type__entity_type=DocumentType.EntityType.KNOWLEDGE, field_template__slug__in=FIELD_TYPES
-    )
+    return _without_article_core_fields(DocumentTypeField.objects.filter(document_type=doc_type))
 
 
 def iter_blocks_in_order(doc_type: DocumentType) -> list[dict]:
@@ -114,7 +119,7 @@ def iter_fields_in_block_order(doc_type: DocumentType) -> list[DocumentTypeField
 def fields_by_type_in_block_order(doc_type_ids: Iterable[UUID]) -> dict[UUID, list[DocumentTypeField]]:
     """Load the fields of a page of documentation types in a single query."""
     assignments = (
-        DocumentTypeField.objects.filter(document_type_id__in=doc_type_ids)
+        _without_article_core_fields(DocumentTypeField.objects.filter(document_type_id__in=doc_type_ids))
         .filter(Q(field_group__isnull=True) | Q(field_group__document_type_id=F("document_type_id")))
         .select_related("field_group", "field_template")
     )
