@@ -7,9 +7,9 @@ const nextFields = (body) => `<div data-loaded-document-type="b">${body}</div>`;
 const field = (slug, control, label = slug) =>
     `<div data-field-slug="${slug}" data-field-label="${label}">${control}</div>`;
 
-function mount(content, { submitted = false, formAttributes = "" } = {}) {
+function mount(content, { submitted = false } = {}) {
     document.body.innerHTML = `
-        <form ${formAttributes}>
+        <form>
             <select name="document_type" hx-target="#dynamic-fields">
                 <option value="a">A</option>
                 <option value="b">B</option>
@@ -149,25 +149,4 @@ it("makes an empty success response retryable without replacing the old fields",
     expect(form.elements.common.value).toBe("Original");
     expect(form.querySelector("[data-type-switch-error]").hidden).toBe(false);
     expect(submitAllowed()).toBe(false);
-});
-
-it("counts values carried over by the series entry as input", () => {
-    const carried = field("carried", '<input name="carried" value="From the last contact">', "Carried field");
-    mount(carried, { formAttributes: "data-autosave-server-prefilled" });
-    start();
-    receive(nextFields(""));
-    expect(dialog.showModal).toHaveBeenCalledOnce();
-    expect(dialog.textContent).toBe("Carried field");
-    dialog.returnValue = "";
-    dialog.dispatchEvent(new Event("close"));
-    expect(picker.value).toBe("a");
-    expect(form.elements.carried.value).toBe("From the last contact");
-});
-
-it("does not count the same untouched value as input without a server prefill", () => {
-    mount(field("carried", '<input name="carried" value="Template default">', "Carried field"));
-    start();
-    receive(nextFields(""));
-    expect(dialog.showModal).not.toHaveBeenCalled();
-    expect(form.elements.carried).toBeUndefined();
 });

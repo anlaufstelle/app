@@ -17,10 +17,8 @@
         ?? root.querySelector("[data-loaded-document-type]")?.dataset.loadedDocumentType;
     let loadedType = typeOf(fields) ?? picker.value;
     const initialType = loadedType;
-    // Server-rendered values count as input when they come from a template, a saved record
-    // (the series entry carries the last contact over) or a rejected save.
+    // Server-rendered values count as input when they come from a template or a rejected save.
     const prefilled = form.hasAttribute("data-autosave-template-prefilled")
-        || form.hasAttribute("data-autosave-server-prefilled")
         || form.hasAttribute("data-type-switch-prefilled")
         || fields.querySelector("[data-submitted-values]")
         || document.querySelector("[data-quick-template-choices] [aria-current='true']");

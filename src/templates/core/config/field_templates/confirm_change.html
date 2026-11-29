@@ -13,12 +13,7 @@
         {% if doc_type %} · {{ doc_type.name }}{% endif %}
     </p>
     {% include "core/config/field_templates/partials/usage.html" %}
-    {% if removal_blocked %}
-        <div class="bg-amber-50 border border-amber-200 rounded-[10px] p-4 space-y-2 text-sm text-amber-800" role="alert" data-testid="field-remove-blocked">
-            <p class="font-semibold">{% blocktrans count n=removal_impact %}Ein Artikel hat in diesem Feld einen gespeicherten Wert.{% plural %}{{ n }} Artikel haben in diesem Feld gespeicherte Werte.{% endblocktrans %}</p>
-            <p>{% trans "Die Zuordnung lässt sich deshalb nicht entfernen. Deaktivieren Sie stattdessen die Feldvorlage: Sie verschwindet dann aus den Formularen, die Werte bleiben erhalten." %}</p>
-        </div>
-    {% elif doc_type %}
+    {% if doc_type %}
         {% if field_usage_conditions %}
         <p class="text-sm">{% trans "Beim Entfernen der Zuordnung werden die genannten Bedingungen gelöscht." %}</p>
         {% endif %}
@@ -30,20 +25,10 @@
         {% if field_usage_conditions %}
         <p class="text-sm">{% trans "Bedingungen mit dieser Feldvorlage werden bei der Erfassung nicht ausgewertet, solange das Feld inaktiv ist." %}</p>
         {% endif %}
-        {% if is_condition_source %}
-        <p class="text-sm" data-testid="fieldtemplate-deactivate-source-hint">{% trans "Bedingungen, die von dieser Feldvorlage abhängen, entfallen dann. Hängen Felder nur von diesen Bedingungen ab, werden sie immer angezeigt und sind, wenn sie Pflichtfelder sind, immer auszufüllen." %}</p>
-        {% endif %}
     {% endif %}
     <form method="post" novalidate class="flex flex-wrap items-center gap-3">
         {% csrf_token %}
-        {% if removal_blocked %}
-        {% if field_template.is_active %}
-        <a href="{% url 'core:config_fieldtemplate_toggle' field_template.pk %}" class="btn-primary inline-flex items-center min-h-11 px-3.5" data-testid="field-remove-deactivate-link">{% trans "Stattdessen deaktivieren" %}</a>
-        {% else %}
-        <p class="text-sm text-ink-muted">{% trans "Diese Feldvorlage ist bereits deaktiviert." %}</p>
-        {% endif %}
-        <a href="{% url 'core:config_doctype_detail' doc_type.pk %}" class="btn-secondary inline-flex items-center min-h-11 px-3.5">{% trans "Abbrechen" %}</a>
-        {% elif doc_type %}
+        {% if doc_type %}
         <button type="submit" class="btn-primary min-h-11 px-3.5" data-testid="field-remove-confirm">{% trans "Zuordnung entfernen" %}</button>
         <a href="{% url 'core:config_doctype_detail' doc_type.pk %}" class="btn-secondary inline-flex items-center min-h-11 px-3.5">{% trans "Abbrechen" %}</a>
         {% else %}

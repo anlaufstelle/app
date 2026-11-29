@@ -96,14 +96,8 @@ class TestDeactivateUsedRequiredField:
         page.goto(f"{base_url}/config/field-templates/?q={name}", wait_until="domcontentloaded")
         row = page.locator("tr", has_text=name)
         expect(row).to_have_count(1, timeout=10000)
-        toggle = row.locator("[data-testid='fieldtemplate-toggle-btn']")
-        deactivating = toggle.evaluate("element => element.tagName") == "A"
-        toggle.click()
-        if deactivating:
-            # Deactivation asks on a confirmation page first (#3043); activation posts directly.
-            page.wait_for_url(re.compile(r"/config/field-templates/[0-9a-f-]{36}/toggle-active/$"), timeout=10000)
-            page.locator("[data-testid='fieldtemplate-deactivate-btn']").click()
-        page.wait_for_url(re.compile(r"/config/field-templates/$"), timeout=10000)
+        row.locator("[data-testid='fieldtemplate-toggle-btn']").click()
+        page.wait_for_url(re.compile(r"/config/field-templates/"), timeout=10000)
 
     def test_deactivated_required_field_is_missing_but_value_survives_and_returns(
         self, authenticated_page, base_url, e2e_env, occupied_templates
@@ -166,14 +160,8 @@ class TestReactivationRespectsReportKey:
         page.goto(f"{base_url}/config/field-templates/?q={name}", wait_until="domcontentloaded")
         row = page.locator("tr", has_text=name)
         expect(row).to_have_count(1, timeout=10000)
-        toggle = row.locator("[data-testid='fieldtemplate-toggle-btn']")
-        deactivating = toggle.evaluate("element => element.tagName") == "A"
-        toggle.click()
-        if deactivating:
-            # Deactivation asks on a confirmation page first (#3043); activation posts directly.
-            page.wait_for_url(re.compile(r"/config/field-templates/[0-9a-f-]{36}/toggle-active/$"), timeout=10000)
-            page.locator("[data-testid='fieldtemplate-deactivate-btn']").click()
-        page.wait_for_url(re.compile(r"/config/field-templates/$"), timeout=10000)
+        row.locator("[data-testid='fieldtemplate-toggle-btn']").click()
+        page.wait_for_url(re.compile(r"/config/field-templates/"), timeout=10000)
 
     def test_reactivation_is_refused_then_possible_after_replacement_is_deactivated(
         self, authenticated_page, base_url, e2e_env, replaced_report_key

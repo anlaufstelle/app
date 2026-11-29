@@ -20,8 +20,7 @@ from django.utils.translation import gettext_lazy
 from core.forms.knowledge import KnowledgeArticleForm
 from core.models import KnowledgeArticle, KnowledgeArticleRevision
 from core.services.compliance.sensitivity import allowed_sensitivities_for_user, user_can_see_field
-from core.services.config import block_ordered_dtf_queryset
-from core.services.dynamic_data import format_dynamic_display_value, group_display_fields, validate_data_json
+from core.services.dynamic_data import format_dynamic_display_value, validate_data_json
 from core.services.dynamic_protection import lock_dynamic_protection
 from core.services.events.feed import get_time_range
 from core.services.field_filters import (
@@ -234,38 +233,19 @@ def has_article_value(value):
     return bool(value.strip()) if isinstance(value, str) else value not in (None, [], {})
 
 
-def _articles_with_assignment_values(document_type, slug):
-    """Yield the article of every draft or published revision holding a value under ``slug``.
-
-    Older revisions are not looked at: they keep their value, but no form shows it.
-    """
+def article_assignment_has_values(document_type, slug):
     revisions = (
         KnowledgeArticleRevision.objects.for_facility(document_type.facility_id)
         .filter(article__document_type=document_type, data_json__has_key=slug)
         .filter(Q(article__draft_revision_id=F("pk")) | Q(article__published_revision_id=F("pk")))
-        .values_list("article_id", "data_json")
+        .values_list("data_json", flat=True)
     )
-    for article_id, values in revisions.iterator():
-        if has_article_value(safe_decrypt(values.get(slug), default=True)):
-            yield article_id
-
-
-def article_assignment_has_values(document_type, slug):
-    """Such a value blocks removing the assignment (``protect_knowledge_assignment``)."""
-    return next(_articles_with_assignment_values(document_type, slug), None) is not None
-
-
-def article_assignment_value_count(document_type, slug):
-    """Number of articles whose values block removing the assignment."""
-    return len(set(_articles_with_assignment_values(document_type, slug)))
+    return any(has_article_value(safe_decrypt(values.get(slug), default=True)) for values in revisions.iterator())
 
 
 def article_extra_fields(article, revision, user):
-    """Visible extra field values in the form's block order, grouped like the other read views."""
-    assignments = list(block_ordered_dtf_queryset(article.document_type))
-    entries = {}
-    for assignment in assignments:
-        field = assignment.field_template
+    fields = []
+    for field in knowledge_field_templates(revision.facility_id, article.document_type):
         if (
             field.slug in FIELD_TYPES
             or not field.is_active
@@ -276,8 +256,8 @@ def article_extra_fields(article, revision, user):
             continue
         value = safe_decrypt(revision.data_json.get(field.slug), default=_("[verschlüsselt]"))
         if has_article_value(value):
-            entries[field.slug] = {"label": field.name, "value": format_dynamic_display_value(value, field)}
-    return group_display_fields(assignments, entries)
+            fields.append((field.name, format_dynamic_display_value(value, field)))
+    return fields
 
 
 @dataclass(frozen=True)

@@ -606,11 +606,7 @@ document.addEventListener("alpine:init", () => {
                         docTypeSelect.addEventListener("htmx:beforeRequest", () => {
                             this.fieldsPending = true;
                         });
-                        const dynamicFields = this.$el.querySelector("#dynamic-fields");
-                        dynamicFields?.addEventListener("htmx:afterSwap", (event) => {
-                            // htmx:afterSwap bubbles: a swap inside the type fields must not
-                            // clear the chosen person.
-                            if (event.target !== dynamicFields) return;
+                        this.$el.querySelector("#dynamic-fields")?.addEventListener("htmx:afterSwap", () => {
                             this.updateAnonymousAllowed(docTypeSelect);
                         });
                         // Fires after the swap, also for failed requests; a replaced
