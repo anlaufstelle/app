@@ -102,14 +102,6 @@ import dataclasses
 from django.utils.translation import gettext_lazy as _
 
 from core.models import Event
-
-# Die Zahl-Koersion wird bewusst aus dem Referenz-Backend importiert statt
-# kopiert: sie definiert, was „beitragendes Ereignis" heisst, und genau diese
-# Zahl ist die Bezugsgroesse der K-Anon-Regel fuer Summen. Zwei Kopien
-# driften — und eine gedriftete Koersion hiesse: zwei Backends unterdruecken
-# nach verschiedenen Massstaeben. Wer dieses Modul als Vorlage kopiert, nimmt
-# ``as_number`` mit oder importiert es weiter von hier.
-from core.reporting.backends.needle_exchange_balance import as_number
 from core.reporting.base import (
     Anforderung,
     BindungsEintrag,
@@ -131,6 +123,7 @@ from core.reporting.external_report import (
     _suppress_small,
     apply_residual_guard,
 )
+from core.reporting.field_values import DURATION_REPORT_KEY
 from core.reporting.registry import register_backend
 from core.services.file_vault import safe_decrypt
 
@@ -152,7 +145,7 @@ TYP_BINDUNG = TypBindung(
 # Die Feld-Bindung: ohne die Feldvorlage ``dauer`` (Standardpaket
 # ``core/packages/default.yaml``, Feldtyp ``number``, Einheit Minuten) gaebe es
 # nur eine Tabelle mit lauter Nullminuten.
-FELD_DAUER = FeldBindung((BindungsEintrag("dauer_minuten", _("Minuten"), slugs=("dauer",)),), bindet="report_key")
+FELD_DAUER = FeldBindung((BindungsEintrag(DURATION_REPORT_KEY, _("Minuten"), slugs=("dauer",)),), bindet="report_key")
 
 # Bestandsname als Ableitung — eine Wahrheit, mehrere Sichten.
 KATEGORIEN: tuple[str, ...] = TYP_BINDUNG.ziele()
