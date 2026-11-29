@@ -128,9 +128,12 @@ def test_update_audits_changes_including_reshowing_and_exports_settings(client, 
     ReportDisplaySetting.objects.create(facility=second_facility, report_slug="foreign-setting")
     payload = build_facility_export(facility)
     assert payload["schema_version"] == 2
-    assert {"report_slug": HIDDEN_SLUG, "is_visible": False, "sort_order": slugs.index(HIDDEN_SLUG)} in payload[
-        "configuration"
-    ]["report_display_settings"]
+    assert {
+        "report_slug": HIDDEN_SLUG,
+        "is_visible": False,
+        "sort_order": slugs.index(HIDDEN_SLUG),
+        "columns": [],
+    } in payload["configuration"]["report_display_settings"]
     assert "foreign-setting" not in str(payload["configuration"])
 
     assert _post_settings(client, order=slugs[::-1]).status_code == 302

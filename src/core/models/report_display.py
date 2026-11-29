@@ -1,4 +1,4 @@
-"""Facility-specific report card preferences."""
+"""Facility-specific report presentation preferences."""
 
 from django.db import models
 
@@ -11,7 +11,9 @@ class ReportDisplaySetting(models.Model):
     facility = models.ForeignKey("core.Facility", on_delete=models.CASCADE)
     report_slug = models.SlugField(max_length=100)
     is_visible = models.BooleanField(default=True)
-    sort_order = models.PositiveIntegerField(default=0)
+    # A columns-only preference does not opt the card into custom ordering.
+    sort_order = models.PositiveIntegerField(null=True)
+    columns = models.JSONField(default=list)
 
     class Meta:
         constraints = [

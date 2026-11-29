@@ -23,16 +23,16 @@
 <input type="hidden" name="revision" value="{{ report_display_revision }}">
 <p id="report-board-announcement" class="sr-only" role="status"
    data-position-message="{% blocktranslate with name="__name__" position="__position__" total="__total__" %}{{ name }} auf Position {{ position }} von {{ total }}.{% endblocktranslate %}"></p>
-<ul class="grid grid-cols-1 gap-3 lg:grid-cols-2" role="list" data-sortable="reports"
+<ul class="grid grid-cols-1 gap-3 lg:grid-cols-2" role="list" data-order-board data-order-announcement="report-board-announcement"
     data-reorder-url="{% url 'core:config_report_reorder' %}">
     {% for report in reports %}
     <li class="min-w-0 break-words rounded-lg border border-subtle bg-surface px-4 pb-4"
-        data-report-slug="{{ report.backend.slug }}" data-testid="config-report-{{ report.backend.slug }}">
+        data-order-item data-report-slug="{{ report.backend.slug }}" data-testid="config-report-{{ report.backend.slug }}">
         <input type="hidden" name="order" value="{{ report.backend.slug }}">
         <div class="flex items-center gap-2">
             <span class="drag-handle shrink-0 cursor-grab select-none px-2 py-3 text-ink-muted" aria-hidden="true"
                   title="{% trans 'Zum Sortieren ziehen' %}" hidden>⠿</span>
-            <h2 class="min-w-0 text-base font-semibold" id="config-report-title-{{ report.backend.slug }}">
+            <h2 class="min-w-0 text-base font-semibold" id="config-report-title-{{ report.backend.slug }}" data-order-label>
                 <a class="inline-flex min-h-11 items-center text-accent hover:underline" href="{% url 'core:config_report_detail' report.backend.slug %}">{{ report.backend.name }}</a>
             </h2>
         </div>

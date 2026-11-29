@@ -1,12 +1,12 @@
-// The form submits card slugs in DOM order, including cards hidden in statistics.
+// Report and column forms submit every key in DOM order.
 (function () {
   "use strict";
 
-  const board = document.querySelector('[data-sortable="reports"]');
+  const board = document.querySelector("[data-order-board]");
   if (!board) return;
 
-  const cards = () => Array.from(board.querySelectorAll("[data-report-slug]"));
-  const announcement = document.getElementById("report-board-announcement");
+  const cards = () => Array.from(board.querySelectorAll("[data-order-item]"));
+  const announcement = document.getElementById(board.dataset.orderAnnouncement);
 
   function updateControls() {
     for (const card of cards()) {
@@ -20,7 +20,7 @@
     const order = cards();
     announcement.textContent = announcement.dataset.positionMessage
       .replace(/__name__|__position__|__total__/g, (token) => ({
-        __name__: card.querySelector("h2").textContent.trim(),
+        __name__: card.querySelector("[data-order-label]").textContent.trim(),
         __position__: order.indexOf(card) + 1,
         __total__: order.length,
       })[token]);
@@ -30,7 +30,7 @@
     const button = event.target.closest("[data-board-order]");
     if (!button) return;
 
-    const card = button.closest("[data-report-slug]");
+    const card = button.closest("[data-order-item]");
     if (button.dataset.boardOrder === "up") {
       card.previousElementSibling.before(card);
     } else {
@@ -49,7 +49,7 @@
   if (window.Sortable) {
     window.Sortable.create(board, {
       handle: ".drag-handle",
-      draggable: "[data-report-slug]",
+      draggable: "[data-order-item]",
       animation: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 150,
       onEnd: (event) => {
         if (event.oldIndex !== event.newIndex) moved(event.item);

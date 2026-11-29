@@ -43,11 +43,10 @@ Vorschau eines Reporting-Backends. Rendert das Ergebnis von
             </tr>
         </thead>
         <tbody>
-            {% for row in preview_rows %}
+            {% for row in preview_cells %}
             <tr>
-                {# data-label: the header label at the cell's position (the template language has no zip). #}
-                {% for cell in row %}
-                <td data-label="{% for spec in field_specs %}{% if forloop.counter == forloop.parentloop.counter %}{{ spec.label }}{% endif %}{% endfor %}" class="text-ink">{% if cell is None %}—{% else %}{{ cell }}{% endif %}</td>
+                {% for spec, value, description in row %}
+                <td data-label="{{ spec.label }}" class="text-ink">{% if value is None %}—{% else %}{{ value }}{% endif %}{% if description %}<span class="block text-sm text-ink-muted"><span class="sr-only">{% trans "Bezeichnung" %} </span>{{ description }}</span>{% endif %}</td>
                 {% endfor %}
             </tr>
             {% empty %}

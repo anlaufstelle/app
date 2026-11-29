@@ -458,9 +458,7 @@ def _patch_raw_statistics(monkeypatch, raw: dict[str, Any]) -> None:
     Disclosure guard, secondary suppression, residual row and fail-safe all run
     for real; only the database aggregation is replaced.
     """
-    monkeypatch.setattr(
-        "core.services.dashboard.statistics.get_statistics", lambda *args, **kwargs: copy.deepcopy(raw)
-    )
+    monkeypatch.setattr("core.services.dashboard.statistics.get_statistics", lambda *args, **kwargs: copy.deepcopy(raw))
 
 
 def _card_dataset(facility):

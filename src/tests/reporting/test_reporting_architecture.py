@@ -47,3 +47,16 @@ def test_dashboard_import_guard_checks_module_and_function_imports():
         (3, "core.services.dashboard.statistics.PERSONS_KEY"),
         (4, "core.services.dashboard.disclosure"),
     ]
+
+
+def test_preview_and_renderers_use_projected_columns():
+    paths = [REPORTING / "export.py", REPORTING / "pdf.py", Path("src/core/views/statistics.py")]
+    trees = {path: ast.parse(path.read_text()) for path in paths}
+    assert all(tree.body for tree in trees.values())
+    violations = [
+        f"{path}:{node.lineno}"
+        for path, tree in trees.items()
+        for node in ast.walk(tree)
+        if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) and node.func.attr == "get_field_specs"
+    ]
+    assert not violations, "\n".join(violations)

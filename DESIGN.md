@@ -225,3 +225,5 @@ Die Aufgabenliste nutzt die gemeinsame Auswahlleiste mit sichtbarer Anzahl
 und einem klaren Geltungsbereich. Der Offline-Vorrat der Personenliste,
 die Tagesgruppen für Kontakte und die Auswertung von Berichtshistorien
 folgen weiterhin den jeweiligen Fachdaten.
+
+**Berichtsspalten.** Berichtskarten und Berichtsspalten nutzen dieselben Schaltflächen zum Verschieben und dieselbe Statusansage. Die Spaltenauswahl verwendet native Checkboxen. Vorschau und Downloads übernehmen die gemeinsame geschützte Datenprojektion.

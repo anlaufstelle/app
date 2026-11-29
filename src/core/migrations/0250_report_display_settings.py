@@ -36,7 +36,8 @@ class Migration(migrations.Migration):
                 ("id", models.BigAutoField(auto_created=True, primary_key=True, serialize=False, verbose_name="ID")),
                 ("report_slug", models.SlugField(max_length=100)),
                 ("is_visible", models.BooleanField(default=True)),
-                ("sort_order", models.PositiveIntegerField(default=0)),
+                ("sort_order", models.PositiveIntegerField(null=True)),
+                ("columns", models.JSONField(default=list)),
                 ("facility", models.ForeignKey(on_delete=django.db.models.deletion.CASCADE, to="core.facility")),
             ],
             options={

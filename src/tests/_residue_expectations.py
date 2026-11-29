@@ -47,6 +47,7 @@ COLUMN_CLASSIFICATION: tuple[ColRule, ...] = (
     # ---- core_client -----------------------------------------------------
     pii("core_client", "pseudonym"),
     non_pii("core_reportdisplaysetting", "report_slug", reason="Registered report identifier, no personal data."),
+    non_pii("core_reportdisplaysetting", "columns", reason="Registered report column keys, no personal data."),
     non_pii("core_client", "contact_stage", reason="Enum (identified/qualified), kein Freitext."),
     non_pii("core_client", "age_cluster", reason="Generalisierte Altersgruppe (Enum-Bucket), kein Identifikator."),
     # Refs #2045: Art.-18-Sperrvermerk. Bewusst eine Werteliste (die vier

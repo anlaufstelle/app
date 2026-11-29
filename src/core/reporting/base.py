@@ -79,6 +79,7 @@ class DatasetResult:
     records: list[dict]  # tabellarische Projektion; Keys == FieldSpec.key
     summary: dict  # vollständiges Aggregat; Snapshot-Payload
     completeness: list[CompletenessIssue]
+    field_specs: tuple[FieldSpec, ...] = ()
 
 
 # --- Deklarative Typ-/Feld-Bindung (E1, Refs #1824) --------------------------
@@ -608,6 +609,8 @@ class DatasetBackend(ABC):
     # Counting units shared with other reports, including subsets/refinements.
     # Used for disclosure warnings, without equating their populations or sums.
     disclosure_dimensions: frozenset[str] = frozenset()
+    supports_column_settings = True
+    fixed_columns: frozenset[str] = frozenset()
     # E1 (Refs #1824): die deklarative Bindung. **Deklaration und Verfuegbarkeit
     # sind bewusst getrennt** — ``sample_report_1`` deklariert eine Bindung
     # (sie speist Aufloesung, Unmapped-Filter und Vokabular), hat aber

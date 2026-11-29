@@ -952,6 +952,7 @@ EXPECTATIONS = (
         "core:config_report_detail",
         "config",
         get=ADMIN_ONLY,
+        post=ADMIN_ONLY,
         url_kwargs=(("slug", "example"),),
         idor_exempt="The slug identifies a registry entry. Binding sources are scoped to the request facility.",
     ),

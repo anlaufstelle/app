@@ -5,6 +5,7 @@ from hashlib import sha256
 from django.utils.translation import gettext as _
 
 from core.models import AuditLog, ReportDisplaySetting
+from core.reporting.presentation import selectable_columns, stored_columns
 from core.reporting.registry import get_available_backends, get_backends
 from core.services.audit import log_audit_event
 from core.services.dynamic_protection import configuration_write
@@ -19,6 +20,7 @@ def report_display_layout(facility, slugs):
     configured = dict(
         ReportDisplaySetting.objects.for_facility(facility)
         .filter(report_slug__in=slugs)
+        .exclude(sort_order__isnull=True, is_visible=True)
         .order_by("sort_order", "report_slug")
         .values_list("report_slug", "is_visible")
     )
@@ -82,3 +84,44 @@ def save_report_display(request, order, visible, revision):
                 if setting.is_visible:
                     detail["report_card_reshown"] = setting.report_slug
                 log_audit_event(request, AuditLog.Action.CONFIG_UPDATE, target_obj=setting, detail=detail)
+
+
+def report_columns_revision(facility, backend, columns):
+    return sha256(repr((facility.pk, backend.slug, tuple(columns))).encode()).hexdigest()
+
+
+def save_report_columns(request, backend, order, visible, revision, *, reset=False):
+    facility = request.current_facility
+    default_order = [spec.key for spec in selectable_columns(backend)]
+    allowed = set(default_order)
+    if not allowed:
+        raise ValueError(_("Die Spalten dieses Berichts sind fest vorgegeben."))
+    if reset:
+        columns = []
+    else:
+        selected = set(visible)
+        if set(order) != allowed or len(order) != len(allowed) or selected - allowed or len(visible) != len(selected):
+            raise ValueError(_("Die übergebenen Spalten stimmen nicht mit dem Bericht überein."))
+        if not selected:
+            raise ValueError(_("Wählen Sie mindestens eine Berichtsspalte aus."))
+        columns = [key for key in order if key in selected]
+        if columns == default_order:
+            columns = []
+
+    with configuration_write(facility.pk):
+        prior = stored_columns(facility, backend)
+        if revision != report_columns_revision(facility, backend, prior):
+            raise StaleReportDisplayError(
+                _("Die Berichtsspalten wurden inzwischen geändert. Prüfen Sie den aktuellen Stand.")
+            )
+        if prior == columns:
+            return
+        setting, _created = ReportDisplaySetting.objects.update_or_create(
+            facility=facility, report_slug=backend.slug, defaults={"columns": columns}
+        )
+        log_audit_event(
+            request,
+            AuditLog.Action.CONFIG_UPDATE,
+            target_obj=setting,
+            detail={"backend": backend.slug, "changed_fields": ["columns"]},
+        )

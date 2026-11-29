@@ -13,6 +13,7 @@ class GeneralKeyFiguresBackend(DatasetBackend):
     name = _("Allgemeine Kennzahlen")
     disclosure_dimensions = frozenset({"event_counts", "person_counts"})
     population = TABLE_SPECIFIC
+    fixed_columns = frozenset({"table", "population"})
     description = _("Zeigt Kontakte und Personen nach Kontaktstufe, Dokumentationstyp und Altersgruppe.")
 
     def get_field_specs(self) -> list[FieldSpec]:

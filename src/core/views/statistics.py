@@ -14,7 +14,6 @@ from django.views import View
 
 from core.constants import RATELIMIT_FREQUENT
 from core.models import DocumentType
-from core.reporting.base import FieldSpec
 from core.reporting.data_source import (
     ALL_EVENTS,
     DATA_SOURCE_EXPLANATIONS,
@@ -25,7 +24,8 @@ from core.reporting.data_source import (
     table_note,
 )
 from core.reporting.db_guard import reporting_statement_timeout
-from core.reporting.export import SUPPORTED_FORMATS, enforce_suppression_contract, export_dataset
+from core.reporting.export import SUPPORTED_FORMATS, enforce_suppression_contract, render_dataset_export
+from core.reporting.presentation import apply_display
 from core.reporting.registry import get_available_backends, get_backend_or_404
 from core.services.config.report_display import ordered_report_cards
 from core.services.dashboard import (
@@ -142,16 +142,23 @@ def build_report_panel_context(facility, backend, period_state) -> dict:
     )
     result = enforce_suppression_contract(backend, result)
 
-    field_specs = backend.get_field_specs()
+    result = apply_display(backend, facility, result)
+
+    field_specs = result.field_specs
     preview_records = result.records if result.mode == "aggregate" else result.records[:10]
-    # Labels decorate the suppressed preview; export records stay unchanged (Refs #2602).
     metric_labels = getattr(backend, "metric_labels", {})
-    if metric_labels:
-        field_specs = [field_specs[0], FieldSpec("bezeichnung", _("Bezeichnung")), *field_specs[1:]]
-        preview_records = [
-            {**record, "bezeichnung": metric_labels.get(record.get("kennzahl"), "")} for record in preview_records
-        ]
     table_labels = backend.get_table_labels()
+    preview_cells = [
+        [
+            (
+                spec,
+                table_labels.get(record[spec.key], record[spec.key]) if spec.key == "table" else record[spec.key],
+                metric_labels.get(record[spec.key]) if spec.key == "kennzahl" else None,
+            )
+            for spec in field_specs
+        ]
+        for record in preview_records
+    ]
 
     return {
         "backend": backend,
@@ -159,15 +166,8 @@ def build_report_panel_context(facility, backend, period_state) -> dict:
         "date_to": period_state.date_to,
         "field_specs": field_specs,
         "result": result,
-        "preview_rows": [
-            [
-                table_labels.get(record.get(spec.key), record.get(spec.key))
-                if spec.key == "table"
-                else record.get(spec.key)
-                for spec in field_specs
-            ]
-            for record in preview_records
-        ],
+        "preview_rows": [[value for _, value, _ in row] for row in preview_cells],
+        "preview_cells": preview_cells,
         "preview_total": len(result.records),
         "k_anonymity_threshold": result.summary.get("k_anonymity_threshold"),
         "k_threshold_warning": k_threshold_warning(result.summary.get("k_anonymity_threshold")),
@@ -690,12 +690,15 @@ class DatasetExportView(LeadOrAdminRequiredMixin, ExportRangeMixin, View):
         # ``export_dataset``; ein Teilergebnis verlaesst sie nie.
         try:
             with reporting_statement_timeout():
-                response = export_dataset(backend, facility, date_from, date_to, format=fmt)
+                response, columns = render_dataset_export(backend, facility, date_from, date_to, format=fmt)
         except Exception:
             return backend_export_failed_response(f"Export des Berichts-Backends {slug!r}")
 
         # Erst nach dem erfolgreichen Bau: ein gescheiterter Export darf im
         # append-only Audit nicht als Herausgabe stehen.
-        log_export(request, "DatasetExport", format=fmt, date_from=date_from, date_to=date_to, extra={"backend": slug})
+        detail = {"backend": slug}
+        if columns is not None:
+            detail["report_columns"] = columns
+        log_export(request, "DatasetExport", format=fmt, date_from=date_from, date_to=date_to, extra=detail)
 
         return response

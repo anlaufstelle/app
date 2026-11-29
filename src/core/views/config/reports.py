@@ -7,11 +7,14 @@ from django.views.generic import TemplateView
 from django_ratelimit.decorators import ratelimit
 
 from core.constants import RATELIMIT_MUTATION
+from core.reporting.presentation import selectable_columns, stored_columns
 from core.reporting.registry import describe_report_sources, get_backend
 from core.services.config.report_display import (
     StaleReportDisplayError,
+    report_columns_revision,
     report_display_layout,
     report_display_revision,
+    save_report_columns,
     save_report_display,
 )
 from core.views.mixins import FacilityAdminRequiredMixin
@@ -56,5 +59,49 @@ class ConfigReportDetailView(FacilityAdminRequiredMixin, TemplateView):
             backend = get_backend(kwargs["slug"])
         except KeyError as exc:
             raise Http404(_("Unbekanntes Berichts-Backend.")) from exc
-        (report,) = describe_report_sources(self.request.current_facility, backends=(backend,))
-        return {**super().get_context_data(**kwargs), "report": report}
+
+        facility = self.request.current_facility
+        (report,) = describe_report_sources(facility, backends=(backend,))
+        available = {spec.key: spec for spec in selectable_columns(backend)}
+        stored = stored_columns(facility, backend)
+        enabled = [key for key in stored if key in available] or list(available)
+        order = [*enabled, *(key for key in available if key not in enabled)]
+        if kwargs.get("show_submitted_columns"):
+            submitted = self.request.POST.getlist("order")
+            if len(submitted) == len(available) and set(submitted) == set(available):
+                order = submitted
+            enabled = self.request.POST.getlist("columns")
+
+        return {
+            **super().get_context_data(**kwargs),
+            "report": report,
+            "report_columns": [available[key] for key in order],
+            "report_selected_columns": enabled,
+            "report_columns_revision": report_columns_revision(facility, backend, stored),
+        }
+
+    @method_decorator(ratelimit(key="user", rate=RATELIMIT_MUTATION, method="POST", block=True))
+    def post(self, request, slug):
+        try:
+            backend = get_backend(slug)
+        except KeyError as exc:
+            raise Http404(_("Unbekanntes Berichts-Backend.")) from exc
+
+        try:
+            save_report_columns(
+                request,
+                backend,
+                request.POST.getlist("order"),
+                request.POST.getlist("columns"),
+                request.POST.get("revision"),
+                reset=request.POST.get("operation") == "reset",
+            )
+        except StaleReportDisplayError as exc:
+            context = self.get_context_data(slug=slug, report_columns_error=str(exc))
+            return self.render_to_response(context, status=409)
+        except ValueError as exc:
+            context = self.get_context_data(slug=slug, report_columns_error=str(exc), show_submitted_columns=True)
+            return self.render_to_response(context, status=400)
+
+        messages.success(request, _("Berichtsspalten gespeichert."))
+        return redirect("core:config_report_detail", slug=slug)
