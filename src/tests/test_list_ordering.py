@@ -16,6 +16,20 @@ def request_for(user, facility, sort):
     return request
 
 
+@pytest.mark.parametrize("sort", ["own:base:id", "-own:base:id"])
+def test_editorial_list_does_not_accept_the_hidden_id_sort(client, lead_user, sort):
+    from django.urls import reverse
+
+    client.force_login(lead_user)
+    response = client.get(reverse("core:knowledge_editorial"), {"sort": sort})
+    assert response.status_code == 200
+    assert response.wsgi_request.list_sort == ""
+    assert resolve_ordering(lead_user.facility, lead_user, "knowledge", sort) == ""
+    with pytest.raises(ValidationError):
+        resolve_ordering(lead_user.facility, lead_user, "knowledge", sort, strict=True)
+    assert resolve_ordering(lead_user.facility, lead_user, "knowledge", "own:base:title") == "own:base:title"
+
+
 @pytest.mark.parametrize(
     "kind,values,expected",
     [
