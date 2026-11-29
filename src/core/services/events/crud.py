@@ -24,7 +24,7 @@ from django.utils import timezone
 from django.utils.crypto import constant_time_compare, salted_hmac
 from django.utils.translation import gettext_lazy as _
 
-from core.models import Activity, AuditLog, Client, DocumentType, Event, EventHistory, FieldTemplate
+from core.models import Activity, AuditLog, Client, DocumentType, Event, EventHistory, FieldTemplate, Settings
 from core.models.event import is_ban_person_violation
 from core.modules import module_enabled
 from core.services.attachments import crud as attachments_crud
@@ -201,6 +201,9 @@ def create_event(
     )
     if client and client.facility_id != facility.pk:
         raise ValueError("Client gehört nicht zur Facility")
+    # Settings may have changed since the caller built this facility instance.
+    if case is not None and Settings.objects.filter(facility=facility, feature_cases=False).exists():
+        case = None
     _validate_case_assignment(facility, case, client, is_anonymous)
     if case is not None:
         # The case instance stems from a read before this transaction. Lock it

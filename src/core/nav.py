@@ -390,6 +390,7 @@ FAELLE = NavItem(
     ),
     gates=("is_staff_or_above",),
     icon="cases",
+    feature="cases",
 )
 DATEIEN = NavItem(
     key="attachments",
@@ -851,7 +852,7 @@ QUICK_CREATE: tuple[tuple[NavItem, str | Promise], ...] = (
         _("Erinnerung oder nächsten Schritt planen"),
     ),
     (
-        NavItem("case", _("Fall"), "core:case_create", gates=("is_staff_or_above",)),
+        NavItem("case", _("Fall"), "core:case_create", gates=("is_staff_or_above",), feature="cases"),
         _("Zusammengehörige Vorgänge bündeln"),
     ),
 )

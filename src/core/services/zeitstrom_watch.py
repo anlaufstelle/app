@@ -63,6 +63,8 @@ def build_zeitstrom_page_scope(user, facility) -> str:
         "role": user.role,
         "active": user.is_active,
         "workitems": module_enabled(facility, "workitems"),
+        "cases": module_enabled(facility, "cases"),
+        "goals": module_enabled(facility, "goals"),
         "sensitivities": sorted(allowed_sensitivities_for_user(user)),
     }
     return salted_hmac("core.zeitstrom.watch.scope.v1", _json(source), algorithm="sha256").hexdigest()

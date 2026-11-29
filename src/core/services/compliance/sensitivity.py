@@ -13,6 +13,7 @@ from django.utils.translation import gettext_lazy as _
 
 from core.models import Attachment, DocumentType, Event, FieldTemplate
 from core.models.user import User
+from core.modules import module_enabled
 from core.services.workitem_visibility import readable_person_filter
 
 #: Sentinel fuer „Owner ohne ``document_type``" in der Sensitivity-Coalesce
@@ -319,7 +320,7 @@ def visible_attachments_for_user(facility, user, *, removed=False):
     # ADR-039 §12: Faelle sind fuer die Assistenz unsichtbar — fall-eigene
     # Dateien folglich auch. Ohne diesen Filter waere die Uebersicht ein
     # Nebeneingang in die Fall-Dokumentation.
-    if not user.is_staff_or_above:
+    if not user.is_staff_or_above or not module_enabled(facility, "cases"):
         attachments = attachments.filter(case__isnull=True)
     return attachments
 

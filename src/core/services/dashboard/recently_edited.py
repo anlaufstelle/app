@@ -79,7 +79,7 @@ def dashboard_recently_edited(facility, user):
         Event: events_for_feed_read(facility, user),
         Client: Client.objects.for_facility(facility).filter(is_deleted=False, is_active=True),
     }
-    if user.is_staff_or_above:
+    if user.is_staff_or_above and "cases" in user.facility_features:
         targets[Case] = cases_with_live_client().for_facility(facility)
 
     edits = {}

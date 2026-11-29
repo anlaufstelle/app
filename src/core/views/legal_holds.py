@@ -37,6 +37,16 @@ class RecordLegalHoldView(LeadOrAdminRequiredMixin, View):
 
     def _context(self, request, target, form):
         prefix = {"Client": "client", "Case": "case", "Event": "event"}[self.target_type]
+        if self.target_type == "Case" and "cases" not in request.user.facility_features:
+            if request.user.is_facility_admin:
+                back_url = reverse("core:facility_legal_hold_list")
+                back_label = _("Legal Holds")
+            else:
+                back_url = reverse("core:retention_dashboard")
+                back_label = _("Löschfristen")
+        else:
+            back_url = reverse(f"core:{prefix}_detail", args=[target.pk])
+            back_label = _("Zurück zur Akte")
         holds = LegalHold.objects.for_facility(request.current_facility).filter(
             target_type=self.target_type,
             target_id=target.pk,
@@ -46,8 +56,8 @@ class RecordLegalHoldView(LeadOrAdminRequiredMixin, View):
             "can_create_hold": legal_hold_enabled(request.current_facility, self.target_type),
             "target": target,
             "holds": holds,
-            "back_url": reverse(f"core:{prefix}_detail", args=[target.pk]),
-            "back_link": {"label": _("Zurück zur Akte"), "url": reverse(f"core:{prefix}_detail", args=[target.pk])},
+            "back_url": back_url,
+            "back_link": {"label": back_label, "url": back_url},
             "dismiss_url_name": f"core:{prefix}_legal_hold_dismiss",
         }
 

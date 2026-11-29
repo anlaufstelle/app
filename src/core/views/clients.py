@@ -308,15 +308,20 @@ class ClientDetailView(AssistantOrAboveRequiredMixin, View):
         active_bans = get_active_bans_for_client(client, user=request.user)
 
         # Refs #2585: use the same live-person boundary as the owner loader.
+        show_cases = request.user.is_staff_or_above and "cases" in request.user.facility_features
         open_cases = (
-            cases_with_live_client()
-            .filter(
-                facility=facility,
-                client=client,
-                status=CaseModel.Status.OPEN,
+            (
+                cases_with_live_client()
+                .filter(
+                    facility=facility,
+                    client=client,
+                    status=CaseModel.Status.OPEN,
+                )
+                .select_related("lead_user")
+                .order_by("-created_at")
             )
-            .select_related("lead_user")
-            .order_by("-created_at")
+            if show_cases
+            else ()
         )
 
         context = {
@@ -327,6 +332,7 @@ class ClientDetailView(AssistantOrAboveRequiredMixin, View):
             "active_bans": active_bans,
             "history_deferred": pending_history_count(client),
             "open_cases": open_cases,
+            "show_cases": show_cases,
             "hide_qualified_details": not request.user.is_staff_or_above,
             # Refs #1736 (A): ein laufender Vier-Augen-Löschantrag war am
             # Datensatz bisher unsichtbar — Banner, Badge und die

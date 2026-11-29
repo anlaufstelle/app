@@ -78,6 +78,9 @@ class Settings(models.Model):
     )
     feature_file_vault = models.BooleanField(default=True, db_default=True, verbose_name=_("Dateien"))
     feature_workitems = models.BooleanField(default=True, db_default=True, verbose_name=_("Aufgaben"))
+    feature_cases = models.BooleanField(default=True, db_default=True, verbose_name=_("Fälle"))
+    feature_episodes = models.BooleanField(default=True, db_default=True, verbose_name=_("Episoden"))
+    feature_goals = models.BooleanField(default=True, db_default=True, verbose_name=_("Wirkungsziele"))
     feature_handover = models.BooleanField(default=True, db_default=True, verbose_name=_("Übergabe"))
     default_document_type = models.ForeignKey(
         "core.DocumentType",

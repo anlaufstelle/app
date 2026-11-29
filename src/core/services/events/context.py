@@ -243,7 +243,12 @@ def _build_secondary_action_flags(event, user):
     # sonst zeigt die Personenakte weiter den Freitext-Titel eines gelöschten
     # Falls und verlinkt ins Leere. Der Wert trägt beide Flächen: die ⋮-Aktion
     # „Zum Fall" UND das Kontext-Badge im Objektkopf (detail.html).
-    show_to_case = event.case_id is not None and user.is_staff_or_above and not event.case.is_deleted
+    show_to_case = (
+        event.case_id is not None
+        and user.is_staff_or_above
+        and module_enabled(event.facility, "cases")
+        and not event.case.is_deleted
+    )
     can_delete_event = user.is_lead_or_admin or (user.is_staff_or_above and event.created_by_id == user.pk)
     bleibt_im_menue = can_delete_event or (show_to_client and show_to_case)
     return {

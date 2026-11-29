@@ -125,6 +125,8 @@ def load_case_owner(request, pk):
     einer entschluesselten Datei soll nicht allein von der Innenlogik eines
     Helfers abhaengen.
     """
+    if "cases" not in request.user.facility_features:
+        raise Http404
     return get_scoped_object(cases_with_live_client().select_related("document_type"), request, pk=pk, is_deleted=False)
 
 
@@ -284,7 +286,8 @@ class AttachmentListView(
         # analog dem Personen-Filter. Ein Fall-Anhang haengt entweder direkt
         # am Fall ODER an einem seiner Ereignisse — beide Zweige zaehlen fuer
         # "Alle Dateien dieses Falls".
-        case_id = request.GET.get("case")
+        cases_enabled = "cases" in user.facility_features
+        case_id = request.GET.get("case") if cases_enabled else None
         if case_id:
             if user.is_staff_or_above:
                 attachments = self._filter_by_uuid(
@@ -377,7 +380,7 @@ class AttachmentListView(
             .distinct()
             .order_by("name")
         )
-        if not user.is_staff_or_above:
+        if not user.is_staff_or_above or "cases" not in user.facility_features:
             doc_types = doc_types.exclude(entity_type=DocumentType.EntityType.CASE)
         return doc_types
 

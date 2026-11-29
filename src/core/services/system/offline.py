@@ -212,7 +212,9 @@ def _hidden_read_slugs(user, owner) -> list[str]:
     ]
 
 
-def _serialize_event(user, event) -> dict[str, Any]:
+def _serialize_event(user, event, *, features=None) -> dict[str, Any]:
+    if features is None:
+        features = facility_features(event.facility)
     return {
         "pk": str(event.pk),
         "occurred_at": event.occurred_at.isoformat(),
@@ -230,8 +232,8 @@ def _serialize_event(user, event) -> dict[str, Any]:
         "created_by_display": (
             event.created_by.get_full_name() or event.created_by.username if event.created_by else ""
         ),
-        "case_pk": str(event.case_id) if event.case_id else None,
-        "episode_pk": str(event.episode_id) if event.episode_id else None,
+        "case_pk": str(event.case_id) if event.case_id and "cases" in features else None,
+        "episode_pk": str(event.episode_id) if event.episode_id and "episodes" in features else None,
         "is_anonymous": event.is_anonymous,
         "data_fields": _visible_data_fields(user, event),
         "hidden_read_slugs": _hidden_read_slugs(user, event),
@@ -413,7 +415,10 @@ def build_client_offline_bundle(user, facility, client) -> dict[str, Any]:
         .select_related("lead_user", "document_type")
         .order_by("-created_at")
     )
-    if not is_staff_or_above:
+    features = facility_features(facility)
+    if "cases" not in features:
+        cases = cases.none()
+    elif not is_staff_or_above:
         cases = cases.filter(status=CaseModel.Status.OPEN)
     workitems = (
         workitems_for_read(facility)
@@ -456,6 +461,7 @@ def build_client_offline_bundle(user, facility, client) -> dict[str, Any]:
                 )
             ],
             "is_active": client.is_active,
+            "can_view_cases": is_staff_or_above and "cases" in features,
             "last_contact": isoformat_or_none(last_contact),
         },
         "cases": [_serialize_case(user, c) for c in cases],
@@ -465,7 +471,7 @@ def build_client_offline_bundle(user, facility, client) -> dict[str, Any]:
         "assignable_users": (
             _serialize_assignable_users(facility) if is_staff_or_above and module_enabled(facility, "workitems") else []
         ),
-        "events": [_serialize_event(user, ev) for ev in events],
+        "events": [_serialize_event(user, ev, features=features) for ev in events],
         # ``doc_types`` kommt fertig sortiert aus ``_bundle_document_types``
         # (Union + Sortier-Begruendung dort, Refs #1498).
         "document_types": [_serialize_document_type(user, dt) for dt in doc_types],
@@ -567,6 +573,7 @@ def build_facility_offline_bundle(user, facility) -> dict[str, Any]:
         "navigation": {
             "links": sorted({item.key for item in nav.visible_items(nav.SIDEBAR, user) if not item.external}),
             "create": [item.key for item, _description in nav.QUICK_CREATE if nav.is_visible(item, user)],
+            "case_modules": True,
             "has_default_client_view": SavedListFilter.objects.for_facility(facility)
             .filter(owner=user, list_kind="clients", is_default=True)
             .exists(),

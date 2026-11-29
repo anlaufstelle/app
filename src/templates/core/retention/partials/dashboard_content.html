@@ -31,7 +31,7 @@
     <h2 class="text-sm font-semibold mb-2">{% trans "Ruhende Fälle" %}</h2>
     <ul>
     {% for case in inactive_cases %}
-        <li><a href="{% url 'core:case_detail' case.pk %}" class="underline">{{ case.title }}</a> · {% blocktrans with days=case.inactive_days %}Fall seit {{ days }} Tagen ohne Aktivität{% endblocktrans %}</li>
+        <li>{% if "cases" in user.facility_features %}<a href="{% url 'core:case_detail' case.pk %}" class="underline">{{ case.title }}</a>{% else %}{{ case.title }}{% endif %} · {% blocktrans with days=case.inactive_days %}Fall seit {{ days }} Tagen ohne Aktivität{% endblocktrans %}</li>
     {% endfor %}
     </ul>
 </div>

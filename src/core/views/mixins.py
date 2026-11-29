@@ -178,6 +178,18 @@ class WorkItemsRequiredMixin(FeatureRequiredMixin):
     required_feature = "workitems"
 
 
+class CasesRequiredMixin(FeatureRequiredMixin):
+    required_feature = "cases"
+
+
+class EpisodesRequiredMixin(FeatureRequiredMixin):
+    required_feature = "episodes"
+
+
+class GoalsRequiredMixin(FeatureRequiredMixin):
+    required_feature = "goals"
+
+
 def feature_required(feature):
     def decorator(view_func):
         @wraps(view_func)

@@ -36,6 +36,7 @@ from core.forms.dynamic import (  # noqa: F401 — Re-Export, Importpfad-Stabili
 from core.forms.fields import AmbiguousWallClock, DstAwareDateTimeField
 from core.forms.mixins import PinnedClientMixin, TailwindFormMixin
 from core.models import Case, DocumentType, FieldTemplate
+from core.modules import module_enabled
 from core.utils.date_input import AppDateTimeInput
 
 
@@ -135,10 +136,12 @@ class EventMetaForm(TailwindFormMixin, PinnedClientMixin, forms.Form):
             # Refs #2533: the picker whitelist is also the assignment boundary.
             from core.services.events.case_assignment import assignable_cases
 
-            case_qs = assignable_cases(facility, user)
-            case_qs = case_qs.select_related("client")
-            self.fields["case"].queryset = case_qs  # type: ignore[attr-defined]
-            self.fields["case"].label_from_instance = _case_label  # type: ignore[attr-defined]
+            if module_enabled(facility, "cases"):
+                case_qs = assignable_cases(facility, user).select_related("client")
+                self.fields["case"].queryset = case_qs  # type: ignore[attr-defined]
+                self.fields["case"].label_from_instance = _case_label  # type: ignore[attr-defined]
+            else:
+                self.fields.pop("case")
 
     @property
     def show_occurred_at_fold(self) -> bool:

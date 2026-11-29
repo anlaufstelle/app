@@ -487,6 +487,7 @@ EXPECTATIONS = (
     ),
     E("core:search", "facility-read", get=ASSISTANT_PLUS),
     E("core:workitem_inbox", "facility-read", get=ASSISTANT_PLUS),
+    # The module defaults to on here. Disabled case, episode and goal routes are covered by test_case_modules.
     E("core:case_list", "facility-read", get=STAFF_PLUS),
     E(
         "core:case_detail",

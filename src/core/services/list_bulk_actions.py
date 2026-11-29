@@ -62,7 +62,7 @@ def bulk_actions(user, list_kind):
         return [("request_delete", _("Löschantrag stellen"))]
     if list_kind == "events":
         return [("delete", _("Löschen oder Löschantrag stellen"))]
-    if list_kind == "cases":
+    if list_kind == "cases" and "cases" in user.facility_features:
         actions = [("assign", _("Fallverantwortliche Fachkraft ändern"))]
         if user.is_lead_or_admin:
             actions += [("close", _("Fälle schließen")), ("reopen", _("Fälle wiedereröffnen"))]

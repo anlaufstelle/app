@@ -280,7 +280,11 @@ def annotate_deletion_targets(requests, facility, user) -> None:
                 dr.target_url = ""
                 continue
             dr.target_label = target.title
-            dr.target_url = "" if target.is_deleted else reverse("core:case_detail", args=[target.pk])
+            dr.target_url = (
+                reverse("core:case_detail", args=[target.pk])
+                if not target.is_deleted and "cases" in user.facility_features
+                else ""
+            )
             continue
 
         if dr.target_type == DeletionRequest.TargetType.ARTICLE:

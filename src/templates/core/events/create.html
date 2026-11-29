@@ -36,7 +36,7 @@
           assistant+. Ohne Guard lief der Fetch für die Assistenz ins 403 und wurde in
           forms.js still zu ``[]`` geschluckt — die Fall-Auswahl blieb dauerhaft leer
           und der Hinweis „Kein offener Fall" behauptete etwas Falsches.{% endcomment %}
-          {% if user.is_staff_or_above %}data-cases-for-client-url="{% url 'core:cases_for_client' %}"{% endif %}>
+          {% if user.is_staff_or_above and meta_form.case %}data-cases-for-client-url="{% url 'core:cases_for_client' %}"{% endif %}>
         {% csrf_token %}
         {% if keep_draft %}
         <p role="status" data-testid="autosave-keep-draft" class="text-sm text-ink-muted">{% trans "Dieser Tab speichert keinen Entwurf zwischen, damit der Entwurf im anderen Tab erhalten bleibt." %}</p>
@@ -243,6 +243,7 @@
                 </p>
             </div>
 
+            {% if user.is_staff_or_above and meta_form.case %}
             <div x-show="showCaseDropdown" x-cloak>
                 <label for="id_case" class="block text-[12px] font-bold uppercase tracking-[0.05em] text-ink-soft mb-1.5">{% trans "Fall" %}</label>
                 <select name="case" id="id_case" :value="selectedCaseId" @change="setSelectedCaseId"
@@ -272,6 +273,7 @@
             <p x-show="showNoCasesHint" x-cloak class="text-[12px] text-ink-muted" data-testid="no-cases-for-client">
                 {% trans "Kein offener Fall für diese Person vorhanden." %}
             </p>
+            {% endif %}
         </div>
 
         {# Sektion 2: Dynamische Felder #}

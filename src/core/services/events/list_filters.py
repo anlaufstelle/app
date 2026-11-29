@@ -13,6 +13,7 @@ from psycopg.types.multirange import Multirange
 from psycopg.types.range import Range
 
 from core.models import Client, DocumentType, Event, TimeFilter, User
+from core.modules import module_enabled
 from core.services.case import cases_with_live_client
 from core.services.compliance import allowed_sensitivities_for_user
 from core.services.dashboard.search import MIN_QUERY_LENGTH, event_search_queryset
@@ -39,7 +40,9 @@ def event_list_options(facility, user):
         "clients": Client.objects.for_facility(facility)
         .filter(is_deleted=False, is_active=True)
         .only("id", "pseudonym"),
-        "cases": cases_with_live_client().for_facility(facility).only("id", "title") if user.is_staff_or_above else [],
+        "cases": cases_with_live_client().for_facility(facility).only("id", "title")
+        if user.is_staff_or_above and module_enabled(facility, "cases")
+        else [],
         "creators": User.objects.filter(facility=facility).only(
             "id", "username", "display_name", "first_name", "last_name"
         ),
@@ -58,7 +61,7 @@ def resolve_event_list_filters(params, facility, user, *, today=None, options=No
         "created_by": "creators",
         "time_filter": "time_filters",
     }
-    if user.is_staff_or_above:
+    if user.is_staff_or_above and module_enabled(facility, "cases"):
         choices["case"] = "cases"
     for key, option_key in choices.items():
         try:
@@ -161,7 +164,7 @@ def event_list_queryset(facility, user, filters, *, options=None):
     for key, (_option_key, field) in FIXED_EXCLUSIONS.items():
         if filters.get(key):
             queryset = queryset.exclude(**{f"{field}__in": filters[key]})
-    if user.is_staff_or_above and filters.get("case"):
+    if filters.get("case") and user.is_staff_or_above and module_enabled(facility, "cases"):
         queryset = queryset.filter(case_id=filters["case"])
     if filters.get("mine"):
         queryset = queryset.filter(created_by=user)
@@ -199,7 +202,7 @@ def event_list_queryset(facility, user, filters, *, options=None):
         "created_by__first_name",
         "created_by__last_name",
     ]
-    if user.is_staff_or_above:
+    if user.is_staff_or_above and module_enabled(facility, "cases"):
         related.append("case")
         columns.extend(["case__id", "case__title", "case__is_deleted"])
     return queryset.select_related(*related).only(*columns).order_by("-occurred_at", "-pk")

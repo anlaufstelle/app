@@ -55,6 +55,7 @@ class EntityFieldsPartialView(StaffRequiredMixin, FeatureRequiredMixin, View):
 
 
 class EpisodeFieldsPartialView(EntityFieldsPartialView):
+    required_feature = "episodes"
     entity_type = DocumentType.EntityType.EPISODE
     form_class = EpisodeForm
 
