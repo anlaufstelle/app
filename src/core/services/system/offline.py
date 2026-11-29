@@ -606,9 +606,7 @@ def build_facility_offline_bundle(user, facility) -> dict[str, Any]:
         # Refs #1398/#1518: zuweisbare Nutzer:innen nur fuer Staff+ (nur sie
         # legen WorkItems an/weisen zu) — begrenzt die Roster-Exposition und
         # speist den Staff+-Gate der Offline-WorkItem-Shell.
-        "assignable_users": (
-            _serialize_assignable_users(facility) if workitems_available else []
-        ),
+        "assignable_users": (_serialize_assignable_users(facility) if workitems_available else []),
         "tally": {
             "snapshot_at": generated_at.isoformat(),
             "shift_date": tally_summary["shift_date"].isoformat(),

@@ -317,12 +317,14 @@ def _capture_task_offline(page, base_url, title: str) -> None:
     page.context.set_offline(True)
     page.evaluate("window.dispatchEvent(new Event('offline'))")
     page.fill("input[name='title']", title)
-    page.click("button.btn-primary[type=submit]")
+    # Exercise the native submit fallback. Warm enhanced forms use a separate offline store.
+    page.locator("form:has(input[name='title'])").evaluate("(form) => HTMLFormElement.prototype.submit.call(form)")
     page.wait_for_function("() => document.body.innerText.includes('lokal verschlüsselt')", timeout=10000)
     # The offline submit lands on the full task page again, with the notice and the navigation.
     assert page.url == f"{base_url}/workitems/new/", page.url
     expect(page.locator("[data-testid='offline-navigation-notice']")).to_contain_text("lokal verschlüsselt")
-    expect(page.locator("[data-testid='offline-nav']")).to_be_visible()
+    nav = page.get_by_test_id("offline-nav").or_(page.get_by_role("navigation", name="Hauptnavigation"))
+    expect(nav.filter(visible=True)).to_be_visible()
     assert _raw_queue_count(page) == 1, "the offline task must be queued locally"
     # The full page would replay on the browser's 'online' event. Leave it for a same-origin
     # document without app scripts while still offline, so the replay has not run yet when the

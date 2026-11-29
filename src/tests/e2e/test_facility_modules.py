@@ -23,7 +23,9 @@ from core.models import Case, DocumentType, Facility
 from django.core.serializers.json import DjangoJSONEncoder
 f = Facility.objects.get(name="Hauptstelle")
 case = Case.objects.filter(facility=f, is_deleted=False, client__is_deleted=False).select_related("client").first()
-types = list(DocumentType.objects.filter(facility=f, is_active=True).values_list("pk", "min_contact_stage", "system_type"))
+types = list(
+    DocumentType.objects.filter(facility=f, is_active=True).values_list("pk", "min_contact_stage", "system_type")
+)
 print(json.dumps([str(case.pk), str(case.client_id), case.client.pseudonym, types], cls=DjangoJSONEncoder))
 """,
         )[-1]
