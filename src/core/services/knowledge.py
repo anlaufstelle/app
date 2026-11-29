@@ -113,6 +113,24 @@ def editorial_fields(document_type, user):
     ]
 
 
+def editorial_type(facility, identifier):
+    try:
+        identifier = UUID(str(identifier))
+    except ValueError:
+        return None
+    return knowledge_types(facility).filter(pk=identifier).first()
+
+
+def editorial_field_scopes(facility, user, document_type=None):
+    """Filterable article fields per type: the chosen type, or every article type when none is chosen."""
+    types = [document_type] if document_type else knowledge_types(facility).order_by("name", "pk")
+    return {doc: fields for doc in types if (fields := editorial_fields(doc, user))}
+
+
+def editorial_scope_fields(scopes):
+    return list({field.pk: field for fields in scopes.values() for field in fields}.values())
+
+
 def editorial_filter_state(facility, params, user, *, today=None):
     categories = category_choices(facility)
     filters = resolve_list_period(params, today=today)
@@ -122,18 +140,20 @@ def editorial_filter_state(facility, params, user, *, today=None):
         filters["status"] = status
     if (category := params.get("category")) in categories:
         filters["category"] = category
-    document_type = None
-    if identifier := params.get("doc_type"):
-        try:
-            identifier = UUID(str(identifier))
-        except ValueError:
-            pass
-        else:
-            document_type = knowledge_types(facility).filter(pk=identifier).first()
+    identifier = params.get("doc_type")
+    document_type = editorial_type(facility, identifier) if identifier else None
     if document_type is not None:
         filters["doc_type"] = str(document_type.pk)
-        filters.update(resolve_field_filters(params, document_type, user, fields=editorial_fields(document_type, user)))
-    return filters, categories, document_type
+    scopes = editorial_field_scopes(facility, user, document_type)
+    # Field rules need a known type, or none at all; a changed type (origin marker) drops them.
+    if (document_type or not identifier) and params.get("f.doc_type_origin") in (
+        None,
+        "",
+        filters.get("doc_type", ""),
+    ):
+        for doc, fields in scopes.items():
+            filters.update(resolve_field_filters(params, doc, user, fields=fields))
+    return filters, categories, document_type, scopes
 
 
 def annotate_editorial_values(articles):
@@ -152,7 +172,7 @@ def annotate_editorial_values(articles):
     )
 
 
-def filtered_editorial_articles(articles, filters, document_type, user):
+def filtered_editorial_articles(articles, filters, scopes, user):
     articles = annotate_editorial_values(articles)
     if start := period_date(filters.get("date_from")):
         articles = articles.filter(editorial_updated_at__gte=get_time_range(start)[0])
@@ -164,8 +184,16 @@ def filtered_editorial_articles(articles, filters, document_type, user):
         articles = articles.filter(editorial_status=status)
     if category := filters.get("category"):
         articles = articles.filter(editorial_category=category)
-    if document_type:
-        articles = apply_field_filters(articles.filter(document_type=document_type), document_type, user, filters)
+    if doc_type := filters.get("doc_type"):
+        articles = articles.filter(document_type_id=doc_type)
+    if rules := {key: value for key, value in filters.items() if key.startswith("f.")}:
+        # A rule set matches articles of every type that has all its fields.
+        slugs = {key[2:].split(".", 1)[0] for key in rules}
+        matches = Q(pk__in=[])
+        for doc, fields in scopes.items():
+            if slugs <= {field.slug for field in fields}:
+                matches |= Q(pk__in=apply_field_filters(articles, doc, user, rules).values("pk"))
+        articles = articles.filter(matches)
     return articles.order_by(Lower("editorial_title"), "pk")
 
 
