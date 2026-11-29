@@ -8,6 +8,7 @@ from django.views.decorators.vary import vary_on_headers
 
 from core.services.activity_list import activity_list
 from core.services.dashboard.activity import activity_target_prefetch
+from core.services.day_window import list_day_window
 from core.services.events.feed import activity_person_label
 from core.services.extended_list_tables import EXTENDED_LISTS
 from core.services.list_columns import column_configuration, list_column_context
@@ -94,6 +95,7 @@ class ActivityListView(AssistantOrAboveRequiredMixin, PaginatedListMixin, HTMXPa
                 **context,
                 **columns,
                 **saved,
+                "day_window": list_day_window("core:activity_list", page_params, context["shifts"]),
                 "show_creator": "created_by" in visible,
                 "creator_columns_url": reverse("core:list_columns", kwargs={"list_kind": "activities"})
                 + "?"

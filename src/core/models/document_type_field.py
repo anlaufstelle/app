@@ -147,6 +147,19 @@ class DocumentTypeField(models.Model):
             if field is None:
                 raise ValidationError(_("Die Feldvorlage gehört zu einer anderen Einrichtung."))
             validate_knowledge_assignment(current_type, field, previous)
+            if is_article_core_field(current_type, field):
+                from core.services.knowledge_schema import PROTECTED_KNOWLEDGE_SCHEMA
+
+                group_changed = self.field_group_id and (
+                    update_fields is None or {"field_group", "field_group_id"} & update_fields
+                )
+                order_changed = (
+                    previous
+                    and self.sort_order != previous.sort_order
+                    and (update_fields is None or "sort_order" in update_fields)
+                )
+                if group_changed or order_changed:
+                    raise ValidationError(PROTECTED_KNOWLEDGE_SCHEMA)
             validate_explicit_high_field(
                 current_type.sensitivity,
                 field.sensitivity,

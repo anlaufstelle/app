@@ -1,0 +1,31 @@
+{% load i18n %}
+<section class="card mb-5 p-4 space-y-3" aria-labelledby="field-usage-heading">
+    <h2 id="field-usage-heading" class="font-semibold">{% trans "Verwendung" %}</h2>
+    {% if field_usage_assignments %}
+    <ul class="space-y-1 text-sm">
+        {% for assignment in field_usage_assignments %}
+        <li>
+            <a class="inline-flex min-h-11 items-center break-words text-accent underline" href="{% url 'core:config_doctype_detail' assignment.document_type_id %}">{{ assignment.document_type.name }}</a>
+            <span class="text-ink-muted">({{ assignment.document_type.get_entity_type_display }})</span>
+        </li>
+        {% endfor %}
+    </ul>
+    {% else %}
+    <p class="text-sm text-ink-muted">{% trans "Keinem Dokumentationstyp zugeordnet." %}</p>
+    {% endif %}
+    {% if field_usage_conditions %}
+    <h3 class="text-sm font-semibold">{% trans "Sichtbarkeitsbedingungen" %}</h3>
+    <ul class="space-y-1 text-sm">
+        {% for condition in field_usage_conditions %}
+        <li>
+            <a class="inline-flex min-h-11 items-center break-words text-accent underline" href="{% url 'core:config_doctype_detail' condition.target_field.document_type_id %}#condition-rule-{{ condition.pk }}">
+                {{ condition.target_field.document_type.name }} · {{ condition.depends_on_field.field_template.name }} → {{ condition.target_field.field_template.name }}
+            </a>
+            <span class="text-ink-muted">
+                {% if condition.depends_on_field.field_template_id == field_template.pk %}({% trans "Quellfeld" %}){% else %}({% trans "Zielfeld" %}){% endif %}
+            </span>
+        </li>
+        {% endfor %}
+    </ul>
+    {% endif %}
+</section>
