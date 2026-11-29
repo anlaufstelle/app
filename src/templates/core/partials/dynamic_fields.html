@@ -45,7 +45,7 @@ Normalfall). ``x-cloak`` ist hier konsistent, weil in genau diesem Fall ohnehin 
 inneren Felder selbst ``x-cloak`` tragen (siehe unten).
 {% endcomment %}
 
-<div x-data="conditionEvaluator" data-conditional-fields data-loaded-document-type="{{ data_form.document_type.pk|default:'' }}"{% if data_form.is_bound %} data-submitted-values{% endif %}>
+<div x-data="conditionEvaluator">
 {% if data_form.conditions_payload %}{{ data_form.conditions_payload|json_script:"field-conditions" }}{% endif %}
 {% if data_form and data_form.fields %}
 {% with blocks=data_form.grouped_blocks target_slugs=data_form.condition_target_slugs %}
@@ -61,7 +61,7 @@ inneren Felder selbst ``x-cloak`` tragen (siehe unten).
             <path fill-rule="evenodd" d="M5.23 7.21a.75.75 0 011.06.02L10 11.06l3.71-3.83a.75.75 0 111.08 1.04l-4.25 4.39a.75.75 0 01-1.08 0L5.21 8.27a.75.75 0 01.02-1.06z" clip-rule="evenodd"/>
         </svg>
     </button>
-    {% elif block.group or not article_fields %}
+    {% else %}
     <h2 class="text-[12px] font-bold text-ink-muted uppercase tracking-wider">
         {% if block.group %}{{ block.group.name }}{% elif blocks|length > 1 %}{% trans "Weitere Angaben" %}{% else %}{% trans "Angaben" %}{% endif %}
     </h2>
@@ -69,7 +69,7 @@ inneren Felder selbst ``x-cloak`` tragen (siehe unten).
     <div class="space-y-4"{% if block.group.is_collapsible %} x-show="open" x-ref="groupFields"{% endif %}>
         {% for field in block.fields %}
         {# M1/P5 (Refs #1057): conditionalField-Wrapper je Feld; x-show liest den Store. x-cloak NUR an Bedingungs-Zielen (Flacker-Schutz); unkonditionierte/Quellfelder bleiben bei Alpine-Ausfall sichtbar. #}
-        <div x-data="conditionalField" data-field-slug="{{ field.name }}" data-field-label="{{ field.label }}" x-show="visible"{% if field.name in target_slugs %} x-cloak{% endif %}>
+        <div x-data="conditionalField" data-field-slug="{{ field.name }}" x-show="visible"{% if field.name in target_slugs %} x-cloak{% endif %}>
         {# Stufe B (#622): FILE-Felder bekommen pro Entry Ersetzen- und Soft-Delete-Steuerung + Multi-Upload unten. #}
         {# Refs #1143: gezielt auf den Datei-Widget-Typ prüfen — allow_multiple_selected ist auch bei CheckboxSelectMultiple True. #}
         {% if field.field.widget.input_type == "file" %}

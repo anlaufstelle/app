@@ -823,20 +823,11 @@ class TestSystemTypeOnlyForEventTypes:
 
 @pytest.mark.django_db
 class TestFieldRemovalConfirm:
-    """Refs #1725(b): „Entfernen" im Feld-Board führt auf eine Bestätigungsseite.
-    Existieren Werte unter dem Slug, nennt sie die Zahl der Einträge, die ihren
-    Wert behalten; bei 0 Einträgen schlichter Text."""
+    """Refs #1725(b): Das Feld-Board hängt an jedes „Entfernen" ein ``hx-confirm``.
+    Existieren Werte unter dem Slug, warnt der Text mit Zähler, dass sie als
+    „Nicht mehr zugeordnet" erhalten bleiben; bei 0 Einträgen schlichter Text."""
 
-    @staticmethod
-    def _confirmation(client, admin_user, doc_type):
-        client.force_login(admin_user)
-        assignment = doc_type.fields.get(field_template__slug="dauer")
-        url = reverse("core:config_doctype_field_remove", kwargs={"pk": doc_type.pk, "dtf_pk": assignment.pk})
-        board = client.get(reverse("core:config_doctype_detail", kwargs={"pk": doc_type.pk})).content.decode()
-        assert f'href="{url}"' in board
-        return client.get(url).content.decode()
-
-    def test_confirm_shows_count_of_kept_values(
+    def test_confirm_shows_count_and_orphan_warning(
         self, client, admin_user, facility, doc_type_contact, client_identified
     ):
         # Zwei Ereignisse mit einem Wert unter „dauer".
@@ -849,13 +840,20 @@ class TestFieldRemovalConfirm:
                 data_json={"dauer": 15},
                 created_by=admin_user,
             )
-        body = self._confirmation(client, admin_user, doc_type_contact)
-        assert "2 Einträge behalten ihre gespeicherten Feldwerte." in body
+        client.force_login(admin_user)
+        response = client.get(reverse("core:config_doctype_detail", kwargs={"pk": doc_type_contact.pk}))
+        body = response.content.decode()
+        assert "hx-confirm" in body
+        assert "2 Einträge" in body
+        assert "Nicht mehr zugeordnet" in body
 
     def test_confirm_is_plain_without_data(self, client, admin_user, doc_type_contact):
-        body = self._confirmation(client, admin_user, doc_type_contact)
+        client.force_login(admin_user)
+        response = client.get(reverse("core:config_doctype_detail", kwargs={"pk": doc_type_contact.pk}))
+        body = response.content.decode()
+        assert "hx-confirm" in body
         # 0-Fall: schlichter Text ohne Warnton — kein „behalten"/Zähler.
-        assert "Zuordnung entfernen" in body
+        assert "entfernen?" in body
         assert "behalten" not in body
 
 

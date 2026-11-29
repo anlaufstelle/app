@@ -50,8 +50,6 @@
         {% include "core/partials/_dynamic_loss_warning.html" %}
         <div id="dynamic-fields">{% include "core/partials/dynamic_fields.html" %}</div>
 
-        {% if not is_edit %}{% include "core/partials/_type_switch_status.html" %}{% endif %}
-
         <div class="flex flex-col sm:flex-row gap-2.5 pt-2">
             <button type="submit" class="w-full sm:w-auto px-4 py-2 btn-primary">
                 {% if is_edit %}{% trans "Speichern" %}{% else %}{% trans "Episode erstellen" %}{% endif %}
@@ -59,6 +57,5 @@
             <a href="{% url 'core:case_detail' case.pk %}" class="w-full sm:w-auto text-center px-4 py-2 btn-secondary">{% trans "Abbrechen" %}</a>
         </div>
     </form>
-    {% if not is_edit %}{% include "core/partials/_type_switch_dialog.html" %}{% endif %}
 </div>
 {% endblock %}
