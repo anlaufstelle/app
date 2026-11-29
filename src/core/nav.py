@@ -969,6 +969,7 @@ class BackLink:
 BACKLINK_EXEMPT: frozenset[str] = frozenset(
     {
         # Hub-Übersichten und Rollen-Arbeitszentrale
+        "home",
         "dashboard",
         "datenschutz_uebersicht",
         "verwaltung_uebersicht",
