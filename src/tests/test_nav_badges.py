@@ -208,7 +208,8 @@ class TestLiveNavBadges:
         assert "2 offene Löschanträge" in html
         assert 'data-testid="nav-badge-rectification"' in html
 
-    def test_background_request_does_not_renew_session(self, client, staff_user):
+    @pytest.mark.parametrize("script_name", ["", "/sub"], ids=["root", "script-prefix"])
+    def test_background_request_does_not_renew_session(self, client, staff_user, script_name):
         client.force_login(staff_user)
         session = client.session
         last_renewal = timezone.now().timestamp() - 3600
@@ -217,7 +218,7 @@ class TestLiveNavBadges:
         session.save()
         url = reverse("core:nav_badges")
 
-        assert client.get(url).status_code == 200
+        assert client.get(url, SCRIPT_NAME=script_name).status_code == 200
         assert client.session[LAST_RENEWAL_KEY] == last_renewal
         assert client.post(url).status_code == 405
 
