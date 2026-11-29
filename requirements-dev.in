@@ -1,6 +1,6 @@
 -r requirements.in
-ruff>=0.17.6
-pip-tools>=7.7.0
+ruff>=0.16.10
+pip-tools>=7.6.2
 # Abhaengigkeits-Audit im schlanken CI-Audit-Job (Refs #2063).
 pip-audit>=2.10.1
 # Lizenzinventar des ausgelieferten Prod-Stacks im CI-Job (Refs #2063).
@@ -11,8 +11,8 @@ pip-licenses>=5.5.5
 # idna.encode()).
 click>=8.5.0
 idna>=3.20
-pip>=26.3  # CVE-2026-13346 / GHSA-qwm4-qh6w-59xr (Refs #2116)
-pytest>=9.2.0
+pip>=26.2  # CVE-2026-13346 / GHSA-qwm4-qh6w-59xr (Refs #2116)
+pytest>=9.1.1
 pytest-django>=4.13.0
 # Migrations-Harness fuer MigratorTestCase (Refs #1479, TST-02) — direkte
 # Testabdeckung sicherheits-/DSGVO-relevanter RunPython-Datenmigrationen.

@@ -12,6 +12,7 @@ from django.utils.crypto import constant_time_compare, salted_hmac
 
 from core.constants import FEED_MAX_PER_TYPE
 from core.models import Activity, DocumentTypeField, Event, WorkItem
+from core.modules import facility_features
 from core.services.compliance import user_can_see_field
 from core.services.events import build_tally_summary
 from core.services.workitem_visibility import workitems_for_read
@@ -261,7 +262,6 @@ def _feed_projection(facility, user, state: ZeitstromState):
         cap_feed_items,
         events_for_feed_read,
         get_time_range,
-        window_lookups,
     )
 
     start_dt, end_dt = get_time_range(state.target_date, state.time_filter)
@@ -269,7 +269,10 @@ def _feed_projection(facility, user, state: ZeitstromState):
     items: list[dict] = []
 
     if state.feed_type == "events" or include_all:
-        events = events_for_feed_read(facility, user).filter(**window_lookups(start_dt, end_dt))
+        events = events_for_feed_read(facility, user).filter(
+            occurred_at__gte=start_dt,
+            occurred_at__lte=end_dt,
+        )
         if include_all:
             events = events.exclude(document_type__system_type="ban")
         if state.doc_type_id:
@@ -289,7 +292,10 @@ def _feed_projection(facility, user, state: ZeitstromState):
         from core.services.dashboard.activity import activity_target_prefetch, render_activity_summary
         from core.services.events.feed import activity_person_label
 
-        activities = activities_for_feed_read(facility, user).filter(**window_lookups(start_dt, end_dt))
+        activities = activities_for_feed_read(facility, user).filter(
+            occurred_at__gte=start_dt,
+            occurred_at__lte=end_dt,
+        )
         if include_all:
             activities = activities.exclude(verb=Activity.Verb.CREATED)
         activity_rows = (
@@ -606,7 +612,9 @@ def build_zeitstrom_watch_snapshot(
     if state.is_handover:
         from core.services.case.handover_note import can_read_notes
 
-        component_names: tuple[str, ...] = ("handover_note",) if can_read_notes(user) else ()
+        component_names: tuple[str, ...] = (
+            ("handover_note",) if "handover" in facility_features(facility) and can_read_notes(user) else ()
+        )
     else:
         component_names = tuple(
             name

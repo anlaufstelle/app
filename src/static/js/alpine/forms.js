@@ -5,6 +5,20 @@
  * keine Inline-Objekte). Refs #669, #911.
  */
 
+document.addEventListener("alpine:init", () => {
+    Alpine.data("facilityModules", () => ({
+        init() {
+            this.sync();
+        },
+        sync() {
+            for (const input of this.$el.querySelectorAll("[data-module-parents]")) {
+                const parents = input.dataset.moduleParents.split(" ").filter(Boolean);
+                input.disabled = parents.some(name => !input.form.elements.namedItem(name).checked);
+            }
+        },
+    }));
+});
+
 /*
  * Factory of the two person autocompletes (Refs #1016, #2570).
  * ``_createAutocomplete(extension)`` returns a fresh object per Alpine
@@ -577,7 +591,7 @@ document.addEventListener("alpine:init", () => {
                     // Zuordnung (``views/events.py``, derselbe Dokumentations-
                     // typ steht dabei bereits fest). Die volle
                     // ``updateAnonymousAllowed`` mit ihrem Clear-Nebeneffekt
-                    // bleibt dem echten Typwechsel unten (``htmx:afterSwap``)
+                    // bleibt dem echten Typwechsel unten (``htmx:beforeRequest``)
                     // vorbehalten — nur DORT hat der Browser keine Ahnung, ob
                     // die zuvor gewaehlte Person die neu verlangte Stufe
                     // erreicht.
@@ -598,19 +612,15 @@ document.addEventListener("alpine:init", () => {
                     // einmal je REALEM Request (auch bei synthetischen Events
                     // und abgebrochenen Vorgaengern) und kann nicht mehr vom
                     // Swap-Kanal wegdriften.
-                    // The evaluation waits for the swap of the type fields: the
-                    // person can still keep the previous type in the type switch
-                    // dialog (``document-type-switch.js``), and then nothing changes.
+                    // ``htmx:beforeRequest`` feuert synchron am ausloesenden
+                    // Element, BEVOR der Request rausgeht (verifiziert an
+                    // ``static/js/htmx.min.js`` 2.0.10) — also ohne UI-Lag,
+                    // anders als ``htmx:afterSwap``. Muster:
+                    // ``confirmDynamicDataLoss.init()`` weiter oben.
                     const docTypeSelect = this.$refs.docTypeSelect;
                     if (docTypeSelect) {
                         docTypeSelect.addEventListener("htmx:beforeRequest", () => {
                             this.fieldsPending = true;
-                        });
-                        const dynamicFields = this.$el.querySelector("#dynamic-fields");
-                        dynamicFields?.addEventListener("htmx:afterSwap", (event) => {
-                            // htmx:afterSwap bubbles: a swap inside the type fields must not
-                            // clear the chosen person.
-                            if (event.target !== dynamicFields) return;
                             this.updateAnonymousAllowed(docTypeSelect);
                         });
                         // Fires after the swap, also for failed requests; a replaced

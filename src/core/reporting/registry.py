@@ -27,6 +27,7 @@ from collections.abc import Callable
 from django.core.exceptions import ImproperlyConfigured
 from django.utils.translation import gettext as _
 
+from core.modules import facility_features
 from core.reporting.base import EXCLUDED_KEY, DatasetBackend, feld_bindungen, typ_bindungen
 
 logger = logging.getLogger(__name__)
@@ -241,6 +242,9 @@ def backend_is_available(backend: DatasetBackend, facility: object, *, on_error:
     **sichtbar** machen muessen (Kommando-``stderr``), ohne die
     Fail-closed-Semantik zu aendern.
     """
+    required_module = getattr(backend, "required_module", "")
+    if required_module and required_module not in facility_features(facility):
+        return False
     try:
         return bool(backend.is_available(facility))
     except Exception:

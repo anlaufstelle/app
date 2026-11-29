@@ -1,8 +1,8 @@
 {% load i18n nav_tags %}
 {# Desktop-Sidebar (hidden unter md). Refs #867, #911. #}
 <nav class="hidden md:fixed md:inset-y-0 md:flex md:w-60 md:flex-col bg-surface border-r border-subtle" aria-label="{% trans 'Hauptnavigation' %}">
-    {# Org-Header: super_admin -> /system/, sonst /. Refs #867. #}
-    <a href="{% if user.is_super_admin %}{% url 'core:system_dashboard' %}{% else %}{% url 'core:home' %}{% endif %}" class="shrink-0 p-4 border-b border-subtle flex items-center gap-2.5 hover:bg-canvas transition-colors">
+    {# Org-Header: super_admin -> /system/, sonst /zeitstrom/. Refs #867. #}
+    <a href="{% if user.is_super_admin %}{% url 'core:system_dashboard' %}{% else %}{% url 'core:zeitstrom' %}{% endif %}" class="shrink-0 p-4 border-b border-subtle flex items-center gap-2.5 hover:bg-canvas transition-colors">
         <div class="w-8 h-8 rounded-lg bg-accent flex items-center justify-center flex-shrink-0">
             <svg aria-hidden="true" class="w-4 h-4" fill="none" stroke="#fff" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M2.25 12l8.954-8.955c.44-.439 1.152-.439 1.591 0L21.75 12M4.5 9.75v10.125c0 .621.504 1.125 1.125 1.125H9.75v-4.875c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125V21h4.125c.621 0 1.125-.504 1.125-1.125V9.75M8.25 21h8.25"/></svg>
         </div>
@@ -13,7 +13,8 @@
     </a>
     <div class="flex-1 min-h-0 overflow-y-auto">
         {# Quick-create disclosure and personal pins. Refs #2870. #}
-        {% if user.is_assistant_or_above %}
+        {% nav_quick_create "sidebar" as quick_create_actions %}
+        {% if quick_create_actions %}
         <details class="quick-create-panel" x-data="quickCreate" data-facility-id="{{ current_facility.pk }}"
                  @click.outside="close" @focusout="closeOnFocusOut" @keydown.escape="closeWithFocus" data-testid="quick-create-desktop">
             <summary class="btn-primary quick-create-trigger" x-ref="trigger" data-testid="sidebar-create-btn">

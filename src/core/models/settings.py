@@ -19,7 +19,6 @@ DEFAULT_DOCUMENT_TYPE_FIELDS = {
     DocumentType.EntityType.CASE: "default_case_document_type",
     DocumentType.EntityType.EPISODE: "default_episode_document_type",
     DocumentType.EntityType.WORKITEM: "default_workitem_document_type",
-    DocumentType.EntityType.KNOWLEDGE: "default_knowledge_document_type",
 }
 
 # Smallest k-anonymity threshold that can be stored, and the value below which
@@ -77,6 +76,7 @@ class Settings(models.Model):
         blank=True,
         verbose_name=_("Vollständiger Name"),
     )
+    feature_handover = models.BooleanField(default=True, db_default=True, verbose_name=_("Übergabe"))
     default_document_type = models.ForeignKey(
         "core.DocumentType",
         on_delete=models.SET_NULL,
@@ -121,15 +121,6 @@ class Settings(models.Model):
         related_name="+",
         limit_choices_to={"entity_type": DocumentType.EntityType.WORKITEM},
         verbose_name=_("Standard-Dokumentationstyp für Aufgaben"),
-    )
-    default_knowledge_document_type = models.ForeignKey(
-        "core.DocumentType",
-        on_delete=models.SET_NULL,
-        null=True,
-        blank=True,
-        related_name="+",
-        limit_choices_to={"entity_type": DocumentType.EntityType.KNOWLEDGE},
-        verbose_name=_("Standard-Dokumentationstyp für Wissensartikel"),
     )
     # Security N8 (Refs #1445): Untergrenze 1 Tag. 0/negativ erzeugt in
     # core.retention.strategies einen Cutoff >= jetzt und wuerde den

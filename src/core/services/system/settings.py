@@ -4,6 +4,7 @@ from django.db import transaction
 
 from core.models import AuditLog, DocumentType, Settings
 from core.models.settings import DEFAULT_DOCUMENT_TYPE_FIELDS, LEGAL_HOLD_SETTINGS
+from core.modules import MODULES
 from core.services.audit.detail_policy import validate_audit_detail
 from core.services.security import check_version_conflict
 
@@ -15,6 +16,7 @@ from core.services.security import check_version_conflict
 # Retention, K-Anonymisierung und Trigram-Schwelle koennen ohne Audit-Diff
 # nicht unbemerkt bleiben.
 _AUDIT_FIELDS = (
+    *(module.field for module in MODULES.values()),
     # Stammdaten
     "facility_full_name",
     *DEFAULT_DOCUMENT_TYPE_FIELDS.values(),
@@ -87,6 +89,7 @@ _AUDIT_EXEMPT = ("facility", "updated_at")
 # No-Values-Policy und test_settings_audit_does_not_leak_values).
 _AUDIT_VALUE_FIELDS = frozenset(
     {
+        *(module.field for module in MODULES.values()),
         "session_timeout_minutes",
         # Refs #1868: das absolute Sitzungs-Maximum ist ein rein numerischer
         # Sicherheits-Schwellwert ohne PII — ein Hochsetzen (Aufweichen des

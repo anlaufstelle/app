@@ -59,7 +59,6 @@
             client: bundle.client,
             document_types: bundle.document_types || [],
             workitems: bundle.workitems || [],
-            heldEvents: (bundle.events || []).filter((event) => event.active_legal_hold).map((event) => event.pk),
             // Refs #1398 (P3): zuweisbare Nutzer:innen (Staff-Roster, nur
             // fuer Staff+ befuellt) fuers Offline-Create-Dropdown
             // ``assigned_to`` mitspeichern — sonst fehlt der Overlay-
@@ -387,7 +386,6 @@
         // sonst rendert normalizeOfflineEventRecord sie als (kaputte) Events.
         const eventRows = allRows.filter((r) => !_isWorkItemRow(r));
         const workitemRows = allRows.filter((r) => _isWorkItemRow(r));
-        const heldEvents = new Set(envelope.heldEvents || []);
 
         return {
             pk: pk,
@@ -409,14 +407,7 @@
             // payload so the offline-detail template can badge unsynced
             // or conflicting edits without another IndexedDB round-trip.
             events: eventRows
-                .map((r) => {
-                    const event = normalizeOfflineEventRecord(r);
-                    if (heldEvents.has(event.pk)) {
-                        event.active_legal_hold = true;
-                        event.can_edit = false;
-                    }
-                    return event;
-                })
+                .map((r) => normalizeOfflineEventRecord(r))
                 .sort(compareFeedEvents),
         };
     }
@@ -950,6 +941,7 @@
         const envelope = await crypto.encryptPayload({
             document_types: bundle.document_types || [],
             assignable_users: bundle.assignable_users || [],
+            features: bundle.features || null,
             // #1912: Tally-Metadaten + bestaetigte Counts bleiben im selben
             // AES-GCM-Umschlag wie der Facility-Katalog. Keine zweite oder
             // Klartext-Ablage.
@@ -1019,12 +1011,19 @@
             lastSynced: row.lastSynced,
             documentTypes: envelope.document_types || [],
             assignableUsers: envelope.assignable_users || [],
+            features: envelope.features || null,
             tally: envelope.tally || null,
             generatedAt: envelope.generatedAt,
             expiresAt: envelope.expiresAt,
             ttl: envelope.ttl,
             schemaVersion: envelope.schemaVersion,
         };
+    }
+
+    async function isModuleEnabled(key) {
+        const bundle = await getOfflineFacility();
+        // Earlier bundles predate module switches and represented all modules as enabled.
+        return bundle !== null && (bundle.features === null || bundle.features.includes(key));
     }
 
     /*
@@ -1107,6 +1106,7 @@
         // Refs #1520/#1499 — personenloses Facility-Meta-Bundle
         saveFacilityBundle: saveFacilityBundle,
         getOfflineFacility: getOfflineFacility,
+        isModuleEnabled: isModuleEnabled,
         revalidateCachedFacility: revalidateCachedFacility,
     });
 })();

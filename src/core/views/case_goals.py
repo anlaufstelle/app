@@ -13,7 +13,6 @@ from django.views import View
 
 from core.constants import RATELIMIT_FREQUENT
 from core.models.outcome import Milestone, OutcomeGoal
-from core.retention.legal_holds import case_has_active_hold
 from core.services.case import (
     achieve_goal,
     cases_with_live_client,
@@ -32,7 +31,7 @@ from core.views.mixins import StaffRequiredMixin, htmx_absage
 def _goals_context(case):
     """Return goals with prefetched milestones for a case."""
     goals = case.goals.prefetch_related("milestones").all()
-    return {"case": case, "goals": goals, "active_legal_hold": case_has_active_hold(case)}
+    return {"case": case, "goals": goals}
 
 
 def _abgelehnt(exc):

@@ -212,6 +212,27 @@ def nav_mobile_more(context):
     }
 
 
+@register.inclusion_tag("partials/_nav_mobile_bottom_items.html", takes_context=True)
+def nav_mobile_bottom(context):
+    return {
+        "items": _rendered(nav.MOBILE_BOTTOM, context),
+        "overdue_workitems_count": context.get("overdue_workitems_count"),
+    }
+
+
+@register.simple_tag(takes_context=True)
+def nav_quick_create(context, variant):
+    user = _user(context)
+    actions = [
+        (action, description)
+        for action, description in nav.QUICK_CREATE
+        if nav.is_visible(action, user) and (action.key != "case" or variant != "dashboard")
+    ]
+    if variant == "zeitstrom":
+        return [entry for entry in reversed(actions) if entry[0].key in {"client", "workitem"}]
+    return actions
+
+
 @register.inclusion_tag("partials/_subnav.html", takes_context=True)
 def subnav(context, key: str):
     """Die Reiterzeile eines Bereichs (``/system/`` und die Hubs, Refs #1801 §4.5).

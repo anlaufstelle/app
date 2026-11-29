@@ -18,8 +18,8 @@ import { importOfflineStoreModules } from "./_offline_store_modules.mjs";
 
 let store;
 
-// Vor-Split-Fassade (maschinell aus dem Export-Block vor dem Split erhoben) —
-// toEqual haelt BEIDE Richtungen fest: kein Key verloren, keiner dazugekommen.
+// Öffentliche Fassade seit dem Split, ergänzt um dokumentierte APIs.
+// toEqual sichert die vereinbarten Keys in beide Richtungen ab.
 const EXPECTED_FACADE_KEYS = [
     "db",
     "putEncrypted",
@@ -46,6 +46,7 @@ const EXPECTED_FACADE_KEYS = [
     "revalidateCachedClients",
     "saveFacilityBundle",
     "getOfflineFacility",
+    "isModuleEnabled",
     "revalidateCachedFacility",
     "applyClientRevocations",
     "isRevocationPending",
@@ -116,7 +117,7 @@ describe("#1838 — Verbrauchs-Slot des offline-store-Verbunds", () => {
         expect("__offlineStoreInternals" in window).toBe(false);
     });
 
-    it("(b) die Fassade traegt exakt die Vor-Split-Keys — keine Interna", () => {
+    it("(b) die Fassade traegt exakt die dokumentierten Keys — keine Interna", () => {
         expect(Object.keys(store).sort()).toEqual([...EXPECTED_FACADE_KEYS].sort());
     });
 

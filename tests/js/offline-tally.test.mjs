@@ -158,6 +158,16 @@ describe("verschluesselter Tally-Queue-State", () => {
         await expect(store.getOfflineFacility()).resolves.toBeNull();
         expect(await store.db.facility.count()).toBe(0);
     });
+
+    it("applies module switches from the latest facility bundle", async () => {
+        await expect(store.isModuleEnabled("handover")).resolves.toBe(false);
+        await store.saveFacilityBundle(facilityBundle());
+        await expect(store.isModuleEnabled("handover")).resolves.toBe(true);
+        await store.saveFacilityBundle({ ...facilityBundle(), features: [] });
+        await expect(store.isModuleEnabled("handover")).resolves.toBe(false);
+        await store.saveFacilityBundle({ ...facilityBundle(), features: ["handover"] });
+        await expect(store.isModuleEnabled("handover")).resolves.toBe(true);
+    });
 });
 
 describe("warmer Online-Zeitstrom", () => {

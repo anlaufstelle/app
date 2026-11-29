@@ -24,7 +24,6 @@ CARRIERS = {
     DocumentType.EntityType.CASE: "default_case_document_type",
     DocumentType.EntityType.EPISODE: "default_episode_document_type",
     DocumentType.EntityType.WORKITEM: "default_workitem_document_type",
-    DocumentType.EntityType.KNOWLEDGE: "default_knowledge_document_type",
 }
 
 
@@ -38,13 +37,15 @@ def _store(settings_obj, field_name, document_type):
     settings_obj.refresh_from_db()
 
 
-def test_carriers_are_exactly_the_six_creation_forms():
-    """The CRM pre-selects a facility article type on the article form too; no field without effect."""
+def test_carriers_are_exactly_the_five_creation_forms():
+    """Knowledge articles follow with their own article types; no field without effect."""
     assert DEFAULT_DOCUMENT_TYPE_FIELDS == CARRIERS
 
 
 def test_carrier_without_default_field_has_no_default(facility, settings_obj):
-    assert get_default_document_type(facility, "unknown") is None
+    DocumentType.objects.create(facility=facility, name="Artikel", entity_type=DocumentType.EntityType.KNOWLEDGE)
+
+    assert get_default_document_type(facility, DocumentType.EntityType.KNOWLEDGE) is None
 
 
 def test_audit_snapshot_compares_defaults_by_id(facility, settings_obj, django_assert_num_queries):
@@ -86,8 +87,6 @@ class TestGetDefaultDocumentType:
         assert get_default_document_type(facility, entity_type, user=staff_user) == chosen
 
     def test_inactive_type_is_ignored(self, facility, settings_obj, entity_type, field_name):
-        if entity_type == DocumentType.EntityType.KNOWLEDGE:
-            pytest.skip("Article types cannot be inactive (check documenttype_knowledge_public_active).")
         chosen = DocumentType.objects.create(facility=facility, name="Typ", entity_type=entity_type, is_active=False)
         _store(settings_obj, field_name, chosen)
 

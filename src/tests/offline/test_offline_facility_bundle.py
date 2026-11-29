@@ -115,6 +115,7 @@ class TestBuildFacilityOfflineBundleService:
             "expires_at",
             "document_types",
             "assignable_users",
+            "features",
             "tally",
         }
 

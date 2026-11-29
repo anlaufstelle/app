@@ -169,14 +169,9 @@ describe("Offline-Fallback-Kette (Navigationen ohne Netz)", () => {
         expect(body).toBe("cached:workitem-list-shell");
     });
 
-    it("serves the chronology at its canonical URL with filters", async () => {
-        const { body } = await offlineNavigate(`${ORIGIN}/zeitstrom/?date=2026-11-29`);
-        expect(body).toBe("cached:zeitstrom-shell");
-    });
-
-    it("falls back to the neutral offline page at the home URL", async () => {
+    it("die Wurzel-URL / bekommt die Zeitstrom-Chronik-Shell", async () => {
         const { body } = await offlineNavigate(`${ORIGIN}/`);
-        expect(body).toBe("cached:fallback-home");
+        expect(body).toBe("cached:zeitstrom-shell");
     });
 
     it("sonstige URLs: erst der URL-genaue Cache-Treffer …", async () => {

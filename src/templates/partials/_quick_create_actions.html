@@ -1,41 +1,14 @@
 {% load i18n %}
 <div class="quick-create-actions" data-quick-create-actions @click="recordAction" @auxclick="recordAction">
+    {% for action, description in quick_create_actions %}
     <div class="quick-create-row" data-quick-create-row>
-    <a href="{% url 'core:event_create' %}" class="quick-create-action" data-quick-create-action="event" data-quick-label="{% trans 'Ereignis' %}" data-testid="{{ variant }}-create-event">
-        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path stroke-linecap="round" stroke-linejoin="round" d="M8 7h8M8 11h5M6 3h12a2 2 0 012 2v12a2 2 0 01-2 2h-4l-4 3v-3H6a2 2 0 01-2-2V5a2 2 0 012-2z"/></svg>
-        <span><strong>{% trans "Ereignis" %}</strong><small>{% trans "Gespräch oder Kontakt dokumentieren" %}</small></span>
-    </a>
-        {% trans "Ereignis" as pin_label %}
-        {% include "partials/_quick_create_pin.html" with kind="event" label=pin_label %}
+        <a href="{% url action.url_name %}" class="quick-create-action" data-quick-create-action="{{ action.key }}" data-quick-label="{{ action.label }}" data-testid="{{ variant }}-create-{{ action.key }}">
+            {% include "partials/_quick_create_icon.html" with action_key=action.key only %}
+            <span><strong>{{ action.label }}</strong><small>{{ description }}</small></span>
+        </a>
+        {% include "partials/_quick_create_pin.html" with kind=action.key label=action.label %}
     </div>
-    {% if user.is_staff_or_above %}
-    <div class="quick-create-row" data-quick-create-row>
-    <a href="{% url 'core:client_create' %}" class="quick-create-action" data-quick-create-action="client" data-quick-label="{% trans 'Person' %}" data-testid="{{ variant }}-create-client">
-        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path stroke-linecap="round" stroke-linejoin="round" d="M15 7a4 4 0 11-8 0 4 4 0 018 0zM3 21v-2a6 6 0 0112 0v2m4-11v6m-3-3h6"/></svg>
-        <span><strong>{% trans "Person" %}</strong><small>{% trans "Neuen Kontakt anlegen" %}</small></span>
-    </a>
-        {% trans "Person" as pin_label %}
-        {% include "partials/_quick_create_pin.html" with kind="client" label=pin_label %}
-    </div>
-    <div class="quick-create-row" data-quick-create-row>
-    <a href="{% url 'core:workitem_create' %}" class="quick-create-action" data-quick-create-action="workitem" data-quick-label="{% trans 'Aufgabe' %}" data-testid="{{ variant }}-create-workitem">
-        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5V3h6v2H9zm0 9l2 2 4-4"/></svg>
-        <span><strong>{% trans "Aufgabe" %}</strong><small>{% trans "Erinnerung oder nächsten Schritt planen" %}</small></span>
-    </a>
-        {% trans "Aufgabe" as pin_label %}
-        {% include "partials/_quick_create_pin.html" with kind="workitem" label=pin_label %}
-    </div>
-    {% if variant != "dashboard" %}
-    <div class="quick-create-row" data-quick-create-row>
-    <a href="{% url 'core:case_create' %}" class="quick-create-action" data-quick-create-action="case" data-quick-label="{% trans 'Fall' %}" data-testid="{{ variant }}-create-case">
-        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path stroke-linecap="round" stroke-linejoin="round" d="M3 7v12a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-7l-2-3H5a2 2 0 00-2 2v1z"/></svg>
-        <span><strong>{% trans "Fall" %}</strong><small>{% trans "Zusammengehörige Vorgänge bündeln" %}</small></span>
-    </a>
-        {% trans "Fall" as pin_label %}
-        {% include "partials/_quick_create_pin.html" with kind="case" label=pin_label %}
-    </div>
-    {% endif %}
-    {% endif %}
+    {% endfor %}
 </div>
 <label class="quick-create-order" x-cloak>
     <span>{% trans "Reihenfolge" %}</span>

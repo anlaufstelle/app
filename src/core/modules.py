@@ -1,0 +1,39 @@
+"""Facility module definitions and their effective availability."""
+
+from dataclasses import dataclass
+
+from django.utils.functional import Promise
+from django.utils.translation import gettext_lazy as _
+
+
+@dataclass(frozen=True)
+class FacilityModule:
+    field: str
+    label: str | Promise
+    help_text: str | Promise
+    parent: str | None = None
+    default: bool = True
+
+
+MODULES = {
+    "handover": FacilityModule("feature_handover", _("Übergabe"), _("Schichtübersicht und Übergabenotizen anzeigen.")),
+}
+
+
+def module_ancestors(key: str) -> tuple[str, ...]:
+    ancestors = []
+    while parent := MODULES[key].parent:
+        ancestors.append(parent)
+        key = parent
+    return tuple(ancestors)
+
+
+def active_modules(settings) -> frozenset[str]:
+    configured = {key for key, module in MODULES.items() if getattr(settings, module.field, module.default)}
+    return frozenset(key for key in configured if configured.issuperset(module_ancestors(key)))
+
+
+def facility_features(facility) -> frozenset[str]:
+    if facility is None:
+        return frozenset()
+    return active_modules(getattr(facility, "settings", None))

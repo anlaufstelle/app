@@ -68,6 +68,8 @@ class NavItem:
     external: bool = False  # target="_blank" rel="noopener"
     badge: str = ""  # Zähler-Block in partials/_nav_sidebar_items.html
     divider_before: bool = False  # Trennlinie über dem Eintrag (Sidebar-Gliederung)
+    feature: str = ""
+    section: NavSection | None = None
 
 
 @dataclass(frozen=True)
@@ -100,8 +102,12 @@ class NavSection:
 
 
 def is_visible(item: NavItem, user) -> bool:
-    """True, wenn mindestens ein Gate des Eintrags auf ``user`` wahr ist."""
-    return any(getattr(user, gate, False) for gate in item.gates)
+    """The role gate and, where configured, the facility module both apply."""
+    return (
+        any(getattr(user, gate, False) for gate in item.gates)
+        and (not item.feature or item.feature in getattr(user, "facility_features", ()))
+        and (item.section is None or section_is_visible(item.section, user))
+    )
 
 
 def visible_items(items, user) -> tuple[NavItem, ...]:
@@ -119,7 +125,7 @@ def section_gates(section: NavSection) -> tuple[str, ...]:
 
 
 def section_is_visible(section: NavSection, user) -> bool:
-    return any(getattr(user, gate, False) for gate in section_gates(section))
+    return any(is_visible(tab, user) for tab in section.tabs)
 
 
 def section_family(section: NavSection) -> frozenset[str]:
@@ -301,7 +307,7 @@ STARTSEITE = NavItem(
     key="start",
     label=_("Startseite"),
     url_name="core:dashboard",
-    family=frozenset({"dashboard", "home"}),
+    family=frozenset({"dashboard"}),
     gates=("sees_operational_dashboard",),
     testid="nav-start",
     mobile_testid="mobile-nav-start",
@@ -311,7 +317,7 @@ ARBEITSZENTRALE = NavItem(
     key="dashboard",
     label=_("Arbeitszentrale"),
     url_name="core:dashboard",
-    family=frozenset({"dashboard", "home"}),
+    family=frozenset({"dashboard"}),
     gates=("sees_arbeitszentrale",),
     testid="nav-dashboard",
     mobile_testid="mobile-nav-dashboard",
@@ -405,6 +411,7 @@ STATISTIK = NavItem(
     # Reiter zieht den Sidebar-Aktivzustand automatisch mit. Vorher fehlten
     # hier die beiden verwaisten Seiten — auf ihnen erlosch die Ortsanzeige.
     family=STATISTIK_FAMILY,
+    section=STATISTIK_SECTION,
     gates=("is_lead_or_admin",),
     # Refs #1804 (§1.10): der einzige Anker seiner Umgebung ohne Marker — der
     # Aktiv-State-Guard greift über ``data-testid`` und sah ihn deshalb nicht.
@@ -504,7 +511,6 @@ KONFIGURATION = NavItem(
             "config_doctype_detail",
             "config_doctype_update",
             "config_doctype_delete",
-            "config_doctype_field_remove",
             "config_fieldgroup_create",
             "config_fieldgroup_update",
         }
@@ -570,6 +576,7 @@ SYSTEMBEREICH = NavItem(
     # der Punkt der Registry: ein neuer /system/-Reiter zieht den Sidebar-
     # Aktivzustand automatisch mit (Refs #1813).
     family=SYSTEM_FAMILY,
+    section=SYSTEM,
     gates=("is_super_admin",),
     testid="nav-system",
     icon="system",
@@ -732,6 +739,7 @@ DATENSCHUTZ_HUB = NavItem(
     label=DATENSCHUTZ.label,
     url_name="core:datenschutz_uebersicht",
     family=DATENSCHUTZ_FAMILY,
+    section=DATENSCHUTZ,
     gates=section_gates(DATENSCHUTZ),
     testid="nav-datenschutz",
     mobile_testid="mobile-nav-datenschutz",
@@ -746,6 +754,7 @@ VERWALTUNG_HUB = NavItem(
     label=VERWALTUNG.label,
     url_name="core:verwaltung_uebersicht",
     family=VERWALTUNG_FAMILY,
+    section=VERWALTUNG,
     gates=section_gates(VERWALTUNG),
     testid="nav-verwaltung",
     mobile_testid="mobile-nav-verwaltung",
@@ -824,6 +833,27 @@ MOBILE_MORE: tuple[NavItem, ...] = (
     HILFE,
 )
 
+MOBILE_BOTTOM: tuple[NavItem, ...] = (SYSTEMBEREICH, ZEITSTROM, AUFGABEN, PERSONEN)
+
+QUICK_CREATE: tuple[tuple[NavItem, str | Promise], ...] = (
+    (
+        NavItem("event", _("Ereignis"), "core:event_create", gates=("is_assistant_or_above",)),
+        _("Gespräch oder Kontakt dokumentieren"),
+    ),
+    (
+        NavItem("client", _("Person"), "core:client_create", gates=("is_staff_or_above",)),
+        _("Neuen Kontakt anlegen"),
+    ),
+    (
+        NavItem("workitem", _("Aufgabe"), "core:workitem_create", gates=("is_staff_or_above",)),
+        _("Erinnerung oder nächsten Schritt planen"),
+    ),
+    (
+        NavItem("case", _("Fall"), "core:case_create", gates=("is_staff_or_above",)),
+        _("Zusammengehörige Vorgänge bündeln"),
+    ),
+)
+
 # Routen, die den „Mehr"-Button aktiv machen, ohne aus einem Listeneintrag zu
 # stammen: die Suche ist ein Overlay-Button (kein href), „Profil" und
 # „Abmelden" stehen als feste Fußzeile unter der Liste.
@@ -874,6 +904,7 @@ KNOWN_NON_NAV_ROUTES: dict[str, str] = {
     "attachment_download": "Datei-Download-Endpunkt am Ereignis (entschlüsselt, streamt), keine eigene Seite.",
     # /config/
     "config_doctype_field_add": "HTMX-Board-Mutation (POST) im Dokumentationstyp-Detail, kein Seitenaufruf.",
+    "config_doctype_field_remove": "HTMX-Board-Mutation (POST) im Dokumentationstyp-Detail, kein Seitenaufruf.",
     "config_fieldgroup_delete": "POST-only (ConfigFieldGroupDeleteView), antwortet mit dem Board-Partial.",
     "config_reorder_blocks": "Drag-and-Drop-Batch-Reorder (POST), antwortet mit dem Board-Partial.",
     "config_reorder_fields": "Drag-and-Drop-Batch-Reorder (POST), antwortet mit dem Board-Partial.",
@@ -912,7 +943,7 @@ def all_items() -> tuple[NavItem, ...]:
 
 
 def item(key: str) -> NavItem:
-    """Ein Eintrag per Schlüssel — für die handgebauten Slots der mobilen Bottom-Bar.
+    """Ein Eintrag per Schlüssel.
 
     Wirft ``KeyError`` statt still ein leeres Ergebnis zu liefern: ein
     Tippfehler im Template soll auffallen, nicht den Aktiv-Zustand verschlucken.
@@ -969,7 +1000,6 @@ class BackLink:
 BACKLINK_EXEMPT: frozenset[str] = frozenset(
     {
         # Hub-Übersichten und Rollen-Arbeitszentrale
-        "home",
         "dashboard",
         "datenschutz_uebersicht",
         "verwaltung_uebersicht",
@@ -1069,7 +1099,6 @@ VIEW_PROVIDED_BACKLINK: dict[str, str] = {
 # Navigations-Präfixe; beide Listen beantworten dieselbe Frage — „gibt es hier
 # überhaupt eine Seite?" — und werden vom Guard vereinigt gelesen.
 BACKLINK_NON_PAGE: dict[str, str] = {
-    "nav_badges": "Refreshes only the navigation badges; renders no page.",
     "saved_filter_load": "Redirects to the filtered list or the adjustment page; renders no document.",
     "client_attachment_download": "Datei-Download an der Personenakte (entschlüsselt, streamt).",
     "case_attachment_download": "Datei-Download am Fall (entschlüsselt, streamt).",

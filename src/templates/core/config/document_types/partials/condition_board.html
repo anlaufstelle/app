@@ -59,7 +59,7 @@ handling; a blanket `data-hx-no-focus` would be wrong here.
             {% if not forloop.first %}<p class="text-[11px] font-bold uppercase tracking-wider text-ink-muted my-1">{% trans "ODER" %}</p>{% endif %}
             <ul class="space-y-1">
                 {% for row in group.rows %}
-                <li class="flex items-center justify-between gap-3 text-[13px]" id="condition-rule-{{ row.pk }}" data-testid="condition-row">
+                <li class="flex items-center justify-between gap-3 text-[13px]" data-testid="condition-row">
                     <span class="text-ink">
                         {% if not forloop.first %}<span class="text-ink-muted">{% trans "UND" %}</span> {% endif %}
                         {% blocktrans with source=row.depends_on_field.field_template.name op=row.get_operator_display %}Wenn „{{ source }}" {{ op }}{% endblocktrans %}{% if row.display_value is not None %} <span class="font-medium">{{ row.display_value }}</span>{% endif %}

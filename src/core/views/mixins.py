@@ -5,7 +5,7 @@ from functools import wraps
 
 from django.contrib.auth.mixins import LoginRequiredMixin, UserPassesTestMixin
 from django.db import IntegrityError
-from django.http import HttpResponse
+from django.http import Http404, HttpResponse
 from django.shortcuts import render
 
 from core.services.events.idempotency import (
@@ -163,6 +163,28 @@ def anonymous_session_required(view_func):
         return view_func(request, *args, **kwargs)
 
     return _wrapped_view
+
+
+class FeatureRequiredMixin:
+    required_feature: str
+
+    def dispatch(self, request, *args, **kwargs):
+        if self.required_feature not in getattr(request.user, "facility_features", ()):
+            raise Http404
+        return super().dispatch(request, *args, **kwargs)
+
+
+def feature_required(feature):
+    def decorator(view_func):
+        @wraps(view_func)
+        def wrapped(request, *args, **kwargs):
+            if feature not in getattr(request.user, "facility_features", ()):
+                raise Http404
+            return view_func(request, *args, **kwargs)
+
+        return wrapped
+
+    return decorator
 
 
 class AssistantOrAboveRequiredMixin(LoginRequiredMixin, UserPassesTestMixin):
@@ -368,7 +390,7 @@ def htmx_absage(message, status=409) -> HttpResponse:
     Doppel-Klick, Refs #2321), bleibt es beim einfachen 409 ohne diesen
     Header.
     """
-    response = HttpResponse(message, status=status, content_type="text/plain; charset=utf-8")
+    response = HttpResponse(message, status=status)
     response["HX-Reswap"] = "none"
     return response
 

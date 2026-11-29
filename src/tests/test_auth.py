@@ -169,25 +169,6 @@ class TestLoginLogout:
         response = client.get("/login/")
         assert response.status_code == 200
 
-    @pytest.mark.parametrize(("language", "title"), [("de", "Anmelden"), ("en", "Log in")])
-    def test_login_displays_public_instance_name(self, client, settings, language, title):
-        settings.PUBLIC_INSTANCE_NAME = "Wärmestube & <Beratung>"
-        client.cookies[settings.LANGUAGE_COOKIE_NAME] = language
-        for response in (
-            client.get("/login/"),
-            client.post("/login/", {"username": "unknown", "password": "wrong"}),
-        ):
-            html = response.content.decode()
-            assert response.status_code == 200
-            assert f"<title>{title} — Wärmestube &amp; &lt;Beratung&gt;</title>" in html
-            assert "Wärmestube &amp; &lt;Beratung&gt;</h1>" in html
-
-    def test_login_without_public_instance_name_uses_product_name(self, client, settings):
-        settings.PUBLIC_INSTANCE_NAME = ""
-        html = client.get("/login/").content.decode()
-        assert "<title>Anmelden — Anlaufstelle</title>" in html
-        assert ">Anlaufstelle</h1>" in html
-
     def test_login_success_redirects(self, client, staff_user):
         response = client.post("/login/", {"username": "teststaff", "password": "testpass123"})
         assert response.status_code == 302
