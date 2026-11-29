@@ -8,6 +8,7 @@ Integrationstests pinnen, dass Sidebar-Hub, Datenschutz-Reiterzeile und der
 gehaertete Aufgaben-Badge das Partial tatsaechlich speisen.
 """
 
+import re
 import uuid
 from datetime import timedelta
 
@@ -117,6 +118,29 @@ class TestNavBadgeIntegration:
         assert html.count('data-testid="mobile-nav-badge-datenschutz"') == 1
         assert "2 offene Prüfvorgänge" in html
 
+    @pytest.mark.parametrize("pending", [True, False], ids=["count", "no-count"])
+    def test_mobile_more_menu_slot_adds_no_whitespace(
+        self, client, facility, lead_user, staff_user, client_identified, pending
+    ):
+        """The mobile "Mehr" entry is a block link: whitespace inside the
+        ``display: contents`` slot would render as an extra space before the
+        badge (Refs #2036)."""
+        if pending:
+            _pending_deletion(facility, staff_user)
+        client.force_login(lead_user)
+
+        html = client.get("/").content.decode()
+
+        match = re.search(r'<span class="contents" data-nav-badge-slot="mobile-datenschutz">(.*?)</a>', html, re.S)
+        assert match is not None
+        # The file's final line break ends the link and does not render.
+        slot_content = match.group(1).removesuffix("\n")
+        if pending:
+            assert slot_content.startswith('<span class="ml-1.5 ')
+            assert slot_content.endswith("</span></span>")
+        else:
+            assert slot_content == "</span>"
+
     def test_subnav_tabs_show_individual_counts(self, client, facility, lead_user, staff_user, client_identified):
         _pending_deletion(facility, staff_user)
         _pending_rectification(facility, client_identified, staff_user)
@@ -208,7 +232,8 @@ class TestLiveNavBadges:
         assert "2 offene Löschanträge" in html
         assert 'data-testid="nav-badge-rectification"' in html
 
-    def test_background_request_does_not_renew_session(self, client, staff_user):
+    @pytest.mark.parametrize("script_name", ["", "/sub"], ids=["root", "script-prefix"])
+    def test_background_request_does_not_renew_session(self, client, staff_user, script_name):
         client.force_login(staff_user)
         session = client.session
         last_renewal = timezone.now().timestamp() - 3600
@@ -217,9 +242,52 @@ class TestLiveNavBadges:
         session.save()
         url = reverse("core:nav_badges")
 
-        assert client.get(url).status_code == 200
+        assert client.get(url, SCRIPT_NAME=script_name).status_code == 200
         assert client.session[LAST_RENEWAL_KEY] == last_renewal
         assert client.post(url).status_code == 405
+
+    @pytest.mark.parametrize(
+        ("user_fixture", "expected_count"),
+        [("staff_user", "3 überfällige Aufgaben"), ("lead_user", "3 offene Berichtigungsanträge")],
+    )
+    def test_refresh_query_budget(
+        self,
+        request,
+        client,
+        facility,
+        staff_user,
+        client_identified,
+        user_fixture,
+        expected_count,
+        django_assert_num_queries,
+    ):
+        """Query budget of one refresh (ADR-046 §5): every visible tab repeats it
+        every 30 seconds, so it stays flat and read-only. Eleven queries for both
+        roles: session, user, facility, RLS ``set_config``, two second-factor
+        checks, settings, two work item COUNTs, and either the requester EXISTS
+        plus the deletion COUNT (staff) or the deletion and rectification COUNTs
+        (lead)."""
+        due_date = timezone.localdate() - timedelta(days=1)
+        for i in range(3):
+            WorkItem.objects.create(facility=facility, title=f"Task {i}", assigned_to=staff_user, due_date=due_date)
+            _pending_deletion(facility, staff_user)
+            _pending_rectification(facility, client_identified, staff_user, field_path=f"field_{i}")
+        client.force_login(request.getfixturevalue(user_fixture))
+        url = reverse("core:nav_badges")
+        # The first request after force_login writes the one-off session grace stamp.
+        client.get(url)
+
+        with django_assert_num_queries(11) as captured:
+            response = client.get(url)
+
+        assert response.status_code == 200
+        assert expected_count in response.content.decode()
+        writes = [
+            query["sql"]
+            for query in captured.captured_queries
+            if query["sql"].lstrip().upper().startswith(("INSERT", "UPDATE", "DELETE"))
+        ]
+        assert writes == []
 
     def test_anonymous_request_does_not_receive_counts(self, client):
         assert client.get(reverse("core:nav_badges")).status_code == 302
