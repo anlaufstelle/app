@@ -32,7 +32,7 @@ from core.services.scoping import get_scoped_object
 from core.utils.ratelimit import ratelimit
 from core.views._dynamic_errors import add_dynamic_service_errors
 from core.views._quick_template_choices import quick_template_initial, render_quick_template_form
-from core.views.mixins import EpisodesRequiredMixin, PaginatedListMixin, StaffRequiredMixin, htmx_absage
+from core.views.mixins import PaginatedListMixin, StaffRequiredMixin, htmx_absage
 from core.views.utils import object_back_link
 
 
@@ -82,8 +82,8 @@ def _meldung(exc):
     return exc.messages[0] if exc.messages else str(exc)
 
 
-class EpisodeTemplateCaseView(StaffRequiredMixin, EpisodesRequiredMixin, PaginatedListMixin, View):
-    """Pick an open case for an episode template from the dashboard."""
+class EpisodeTemplateCaseView(StaffRequiredMixin, PaginatedListMixin, View):
+    """Pick an open case for an episode template."""
 
     def get(self, request):
         facility = request.current_facility
@@ -107,13 +107,12 @@ class EpisodeTemplateCaseView(StaffRequiredMixin, EpisodesRequiredMixin, Paginat
                 "case_links": [(case, template_url(template, case=case.pk)) for case in page],
                 "query": query,
                 "extra_params": urlencode({"template": template.pk, "q": query}),
-                # The picker is entered from the start-page block "Schnellvorlagen Episoden".
-                "back_link": object_back_link("core:dashboard", _("Startseite")),
+                "back_link": object_back_link("core:case_list", _("Fälle")),
             },
         )
 
 
-class EpisodeCreateView(StaffRequiredMixin, EpisodesRequiredMixin, View):
+class EpisodeCreateView(StaffRequiredMixin, View):
     """Create a new episode for a case."""
 
     def _render(self, request, case, form, *, template=None):
@@ -187,7 +186,7 @@ class EpisodeCreateView(StaffRequiredMixin, EpisodesRequiredMixin, View):
     ratelimit(key="user", rate=RATELIMIT_MUTATION, method="POST", block=True),
     name="post",
 )
-class EpisodeUpdateView(StaffRequiredMixin, EpisodesRequiredMixin, View):
+class EpisodeUpdateView(StaffRequiredMixin, View):
     """Edit an existing episode."""
 
     def get(self, request, case_pk, pk):
@@ -243,7 +242,7 @@ class EpisodeUpdateView(StaffRequiredMixin, EpisodesRequiredMixin, View):
     ratelimit(key="user", rate=RATELIMIT_MUTATION, method="POST", block=True),
     name="post",
 )
-class EpisodeCloseView(StaffRequiredMixin, EpisodesRequiredMixin, View):
+class EpisodeCloseView(StaffRequiredMixin, View):
     """Close an episode (POST only)."""
 
     def post(self, request, case_pk, pk):

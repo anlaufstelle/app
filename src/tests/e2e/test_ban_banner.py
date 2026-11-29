@@ -219,7 +219,7 @@ class TestHausverbotBanner:
         """Aktiver Ban → Banner ist sichtbar und nennt das Pseudonym."""
         _event_pk, pseudonym, restore = _seed_active_ban(e2e_env)
         try:
-            authenticated_page.goto(f"{base_url}/zeitstrom/")
+            authenticated_page.goto(f"{base_url}/")
             authenticated_page.wait_for_load_state("domcontentloaded")
 
             banner = authenticated_page.locator("text=Hausverbot:")
@@ -247,7 +247,7 @@ class TestHausverbotBanner:
         try:
             _deactivate_ban(e2e_env, event_pk)
 
-            authenticated_page.goto(f"{base_url}/zeitstrom/")
+            authenticated_page.goto(f"{base_url}/")
             authenticated_page.wait_for_load_state("domcontentloaded")
 
             # Es können andere Seed-Bans aktiv sein — der gesäte Test-Ban war aber
@@ -302,7 +302,7 @@ class TestHausverbotBannerLiveWatch:
         try:
             # Schritt 1: Zeitstrom zeigt den aktiven Ban (Anchor-first: der
             # stabile Slot, darin der pseudonym-gebundene Banner-Link).
-            watched.goto(f"{base_url}/zeitstrom/", wait_until="domcontentloaded")
+            watched.goto(f"{base_url}/", wait_until="domcontentloaded")
             bans_slot = watched.locator("#zeitstrom-bans-slot")
             ban_link = bans_slot.get_by_role("link", name=pseudonym)
             expect(ban_link).to_be_visible()
@@ -553,7 +553,7 @@ class TestBanDetailsToggle:
             expect(page.locator("#zeitstrom-ban-details")).to_be_hidden()
 
             yesterday = (date.today() - timedelta(days=1)).isoformat()
-            page.goto(f"{base_url}/uebergabe/?date={yesterday}", wait_until="load")
+            page.goto(f"{base_url}/?view=uebergabe&date={yesterday}", wait_until="load")
 
             expect(page.locator("#zeitstrom-ban-details")).to_be_visible()
             expect(page.get_by_role("button", name="Hausverbot-Details ausblenden")).to_have_count(0)
@@ -846,7 +846,7 @@ class TestBanDetailsToggle:
             )
             page = plain.new_page()
             page.set_default_timeout(30000)
-            page.goto(f"{base_url}/zeitstrom/", wait_until="load")
+            page.goto(f"{base_url}/", wait_until="load")
             expect(page.locator("#zeitstrom-ban-details")).to_be_visible()
 
             page.get_by_role("button", name="Hausverbot-Details ausblenden").click()

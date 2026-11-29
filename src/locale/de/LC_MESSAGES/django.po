@@ -2,7 +2,7 @@
 msgid ""
 msgstr ""
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-29 19:50+0100\n"
+"POT-Creation-Date: 2026-11-29 19:27+0100\n"
 "Language: de\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
@@ -6491,6 +6491,10 @@ msgstr "Keine Berechtigung"
 msgid "Unerwartete Server-Antwort"
 msgstr "Unerwartete Server-Antwort"
 
+#: src/templates/core/clients/offline_detail.html:24
+msgid "Synchronisiert:"
+msgstr "Synchronisiert:"
+
 #: src/templates/core/clients/offline_detail.html:30
 #: src/templates/core/clients/offline_list.html:66
 #: src/templates/core/events/offline_create.html:20
@@ -6607,11 +6611,19 @@ msgstr "Konflikt"
 msgid "Nicht übertragbar"
 msgstr "Nicht übertragbar"
 
+#: src/templates/core/clients/offline_detail.html:316
+msgid "Keine Fälle"
+msgstr "Keine Fälle"
+
 #: src/templates/core/clients/offline_detail.html:343
 #: src/templates/core/workitems/offline_create.html:4
 #: src/templates/core/workitems/offline_create.html:69
 msgid "Aufgabe erstellen (offline)"
 msgstr "Aufgabe erstellen (offline)"
+
+#: src/templates/core/clients/offline_list.html:38
+msgid "Pseudonym suchen"
+msgstr "Pseudonym suchen"
 
 #: src/templates/core/clients/offline_list.html:71
 #: src/templates/core/clients/partials/table.html:118
@@ -6978,6 +6990,28 @@ msgstr "Für diesen Operator ist kein Vergleichswert nötig."
 #: src/templates/core/config/document_types/partials/field_board.html:96
 msgid "Zum Sortieren ziehen"
 msgstr "Zum Sortieren ziehen"
+
+#: src/templates/core/config/document_types/partials/field_board.html:79
+#: src/templates/core/config/document_types/partials/field_board.html:105
+#, python-format
+msgid ""
+"Feld „%(name)s“ entfernen? %(n)s Eintrag behält seinen gespeicherten Wert, "
+"der dann als „Nicht mehr zugeordnet“ erscheint."
+msgid_plural ""
+"Feld „%(name)s“ entfernen? %(n)s Einträge behalten ihre gespeicherten Werte, "
+"die dann als „Nicht mehr zugeordnet“ erscheinen."
+msgstr[0] ""
+"Feld „%(name)s“ entfernen? %(n)s Eintrag behält seinen gespeicherten Wert, "
+"der dann als „Nicht mehr zugeordnet“ erscheint."
+msgstr[1] ""
+"Feld „%(name)s“ entfernen? %(n)s Einträge behalten ihre gespeicherten Werte, "
+"die dann als „Nicht mehr zugeordnet“ erscheinen."
+
+#: src/templates/core/config/document_types/partials/field_board.html:79
+#: src/templates/core/config/document_types/partials/field_board.html:105
+#, python-format
+msgid "Feld „%(name)s“ entfernen?"
+msgstr "Feld „%(name)s“ entfernen?"
 
 #: src/templates/core/config/document_types/partials/field_board.html:88
 msgid "Keine Felder in dieser Gruppe."
@@ -7541,6 +7575,11 @@ msgstr ""
 msgid "Weitere Erfassung"
 msgstr "Weitere Erfassung"
 
+#: src/templates/core/events/offline_create.html:58
+#: src/templates/core/workitems/offline_create.html:75
+msgid "Mitgenommene Person"
+msgstr "Mitgenommene Person"
+
 #: src/templates/core/events/offline_create.html:61
 #: src/templates/core/workitems/offline_create.html:78
 msgid "— ohne Person —"
@@ -8057,6 +8096,14 @@ msgstr "Welches Recht wird wo bearbeitet?"
 #: src/templates/core/hubs/datenschutz.html:29
 msgid "Auskunft (Art. 15)"
 msgstr "Auskunft (Art. 15)"
+
+#: src/templates/core/hubs/datenschutz.html:30
+msgid ""
+"— in der Personenakte: dort liegt die Datenauskunft als JSON- oder PDF-"
+"Export."
+msgstr ""
+"— in der Personenakte: dort liegt die Datenauskunft als JSON- oder PDF-"
+"Export."
 
 #: src/templates/core/hubs/datenschutz.html:33
 msgid "Berichtigung (Art. 16)"
@@ -10145,6 +10192,10 @@ msgid_plural "Alle %(n)s Versionen dieser Datei werden vom Datenträger entfernt
 msgstr[0] "Die verschlüsselte Datei wird vom Datenträger entfernt. In der Anwendung gibt es danach keinen Papierkorb und keine Wiederherstellung."
 msgstr[1] "Alle %(n)s Versionen dieser Datei werden vom Datenträger entfernt. In der Anwendung gibt es danach keinen Papierkorb und keine Wiederherstellung."
 
+#: src/templates/core/attachments/confirm_delete.html:27
+msgid "Für diesen Datensatz besteht ein aktiver Legal Hold. Die Datei ist beweissicherungspflichtig und kann nicht vernichtet werden."
+msgstr "Für diesen Datensatz besteht ein aktiver Legal Hold. Die Datei ist beweissicherungspflichtig und kann nicht vernichtet werden."
+
 #: src/templates/core/attachments/confirm_delete.html:53
 msgid "Hinweis: Wer die Datei nur aus der Dokumentation nehmen will, entfernt sie im Bearbeiten-Formular des Datensatzes. Sie verschwindet dann aus der Oberfläche, bleibt aber für die Auskunft nach Art. 15 DSGVO nachweisbar — und lässt sich später weiterhin hier endgültig löschen."
 msgstr "Hinweis: Wer die Datei nur aus der Dokumentation nehmen will, entfernt sie im Bearbeiten-Formular des Datensatzes. Sie verschwindet dann aus der Oberfläche, bleibt aber für die Auskunft nach Art. 15 DSGVO nachweisbar — und lässt sich später weiterhin hier endgültig löschen."
@@ -11492,6 +11543,9 @@ msgstr "Personenakten verbinden Pseudonym, Kontakte, Fälle, Aufgaben und Dateie
 msgid "Was ist das?"
 msgstr "Was ist das?"
 
+msgid "Ziele, Meilensteine und Episoden strukturieren den Verlauf eines Falls."
+msgstr "Ziele, Meilensteine und Episoden strukturieren den Verlauf eines Falls."
+
 #, python-format
 msgid "Zu „%(area)s“"
 msgstr "Zu „%(area)s“"
@@ -12474,10 +12528,6 @@ msgstr "Diese Höchstfrist in Tagen verkürzt nur die Frist der Kontaktstufe; ei
 msgid "Für Auswahl- und Mehrfachauswahl-Felder enthält dieses Feld die wählbaren Werte. Beispiel: [{\"slug\": \"beratung\", \"label\": \"Beratung\"}]. Bei anderen Feldtypen leer lassen. Nicht mehr benötigte Optionen deaktivieren statt entfernen."
 msgstr "Für Auswahl- und Mehrfachauswahl-Felder enthält dieses Feld die wählbaren Werte. Beispiel: [{\"slug\": \"beratung\", \"label\": \"Beratung\"}]. Bei anderen Feldtypen leer lassen. Nicht mehr benötigte Optionen deaktivieren statt entfernen."
 
-#: src/templates/core/knowledge/_editor.html:22
-msgid "Veröffentlichte Artikel sind für Mitarbeitende dieser Einrichtung sichtbar, deren Rolle die Sensibilitätsstufe des Dokumentationstyps umfasst."
-msgstr "Veröffentlichte Artikel sind für Mitarbeitende dieser Einrichtung sichtbar, deren Rolle die Sensibilitätsstufe des Dokumentationstyps umfasst."
-
 #: src/core/forms/legal_holds.py:13
 msgid "Bitte keine Klarnamen oder besonders schützenswerten Angaben eintragen."
 msgstr "Bitte keine Klarnamen oder besonders schützenswerten Angaben eintragen."
@@ -12949,22 +12999,9 @@ msgstr "freshclam-Cron im ClamAV-Container prüfen."
 msgid "docker compose -f docker-compose.prod.yml logs cron prüfen (Ops-Runbook § 3.2)."
 msgstr "docker compose -f docker-compose.prod.yml logs cron prüfen (Ops-Runbook § 3.2)."
 
-#: src/core/services/compliance/cron.py:73
-msgid "Noch kein erfolgreicher Snapshot-Lauf. Der erste geplante Termin ist unbekannt."
-msgstr "Noch kein erfolgreicher Snapshot-Lauf. Der erste geplante Termin ist unbekannt."
-
-#: src/core/services/compliance/cron.py:85
-msgid "Erster geplanter Termin überschritten. Es gibt noch keinen erfolgreichen Snapshot-Lauf."
-msgstr "Erster geplanter Termin überschritten. Es gibt noch keinen erfolgreichen Snapshot-Lauf."
-
-#: src/core/services/compliance/cron.py:87
-msgid "Noch kein erfolgreicher Snapshot-Lauf."
-msgstr "Noch kein erfolgreicher Snapshot-Lauf."
-
-#: src/core/services/compliance/cron.py:89
-#, python-format
-msgid "Erster geplanter Lauf am %(date)s (%(zone)s)."
-msgstr "Erster geplanter Lauf am %(date)s (%(zone)s)."
+#: src/core/services/compliance/cron.py:48
+msgid "Noch kein Snapshot-Lauf — Cron lief vielleicht nie."
+msgstr "Noch kein Snapshot-Lauf — Cron lief vielleicht nie."
 
 #: src/core/services/compliance/cron.py:53
 #: src/core/services/compliance/retention.py:111
@@ -15982,13 +16019,14 @@ msgstr "Letzte 24 Stunden"
 msgid "Der Titel öffnet die gefilterten Einträge im System-Audit."
 msgstr "Der Titel öffnet die gefilterten Einträge im System-Audit."
 
-#: src/templates/core/partials/_legal_hold_status.html:5
-msgid "Aufbewahrungssperre (Legal Hold)"
-msgstr "Aufbewahrungssperre (Legal Hold)"
+msgid "Für diese Person besteht eine Aufbewahrungssperre (Legal Hold)."
+msgstr "Für diese Person besteht eine Aufbewahrungssperre (Legal Hold)."
 
-#: src/templates/core/partials/_legal_hold_status.html:6
-msgid "Schreibgeschützt"
-msgstr "Schreibgeschützt"
+msgid "Für diesen Fall besteht eine Aufbewahrungssperre (Legal Hold)."
+msgstr "Für diesen Fall besteht eine Aufbewahrungssperre (Legal Hold)."
+
+msgid "Für dieses Ereignis besteht eine Aufbewahrungssperre (Legal Hold)."
+msgstr "Für dieses Ereignis besteht eine Aufbewahrungssperre (Legal Hold)."
 
 msgid "Mit passendem Kontakt"
 msgstr "Mit passendem Kontakt"
@@ -16375,6 +16413,9 @@ msgstr "Typ wechseln"
 
 msgid "Zusatzfelder laden"
 msgstr "Zusatzfelder laden"
+
+msgid "Feld zuordnen"
+msgstr "Feld zuordnen"
 
 #: src/core/services/list_bulk_actions.py:70
 msgid "Ausgewählte Artikel archivieren"
@@ -17675,6 +17716,14 @@ msgstr "Eingabe ungültig."
 msgid "Vom Server abgelehnt: {fields}"
 msgstr "Vom Server abgelehnt: {fields}"
 
+#: src/templates/core/events/_offline_entry_feedback_attrs.html
+msgid ""
+"Diese Uhrzeit gibt es am Tag der Zeitumstellung zweimal. Bitte online "
+"erfassen oder eine Uhrzeit außerhalb von 02:00–02:59 wählen."
+msgstr ""
+"Diese Uhrzeit gibt es am Tag der Zeitumstellung zweimal. Bitte online "
+"erfassen oder eine Uhrzeit außerhalb von 02:00–02:59 wählen."
+
 #: src/templates/core/clients/_offline_take_feedback_attrs.html
 msgid ""
 "Offline hier nicht verfügbar — keine sichere Verbindung. Offline-Daten "
@@ -17962,376 +18011,6 @@ msgstr "Geben Sie eine vollständige HTTP- oder HTTPS-Adresse ein."
 msgid "Für diesen Datensatz besteht eine aktive Aufbewahrungssperre."
 msgstr "Für diesen Datensatz besteht eine aktive Aufbewahrungssperre."
 
-msgid "Module"
-msgstr "Module"
-
-msgid "Schichtübersicht und Übergabenotizen anzeigen."
-msgstr "Schichtübersicht und Übergabenotizen anzeigen."
-
-msgid "Übergabenotizen werden auch bei ausgeschaltetem Modul nach dieser Frist gelöscht."
-msgstr "Übergabenotizen werden auch bei ausgeschaltetem Modul nach dieser Frist gelöscht."
-
-msgid "Ausgeschaltete Module werden ausgeblendet. Vorhandene Daten bleiben erhalten und erscheinen beim Wiedereinschalten wieder."
-msgstr "Ausgeschaltete Module werden ausgeblendet. Vorhandene Daten bleiben erhalten und erscheinen beim Wiedereinschalten wieder."
-
-#: src/templates/core/workitems/offline_create.html:12
-msgid "Aktuelle Zuweisung"
-msgstr "Aktuelle Zuweisung"
-
-#: src/templates/core/workitems/offline_workitem_list.html:29
-msgid "Aufgaben filtern"
-msgstr "Aufgaben filtern"
-
-#: src/templates/core/workitems/offline_create.html:42
-msgid "Diese Aufgabe ist auf diesem Gerät offline nicht verfügbar."
-msgstr "Diese Aufgabe ist auf diesem Gerät offline nicht verfügbar."
-
-#: src/templates/core/workitems/offline_create.html:63
-msgid "Diese Aufgabe kann momentan offline nicht bearbeitet werden."
-msgstr "Diese Aufgabe kann momentan offline nicht bearbeitet werden."
-
-#: src/templates/core/workitems/offline_create.html:67
-msgid "Nicht übertragene Änderungen prüfen"
-msgstr "Nicht übertragene Änderungen prüfen"
-
-#: src/templates/core/workitems/offline_workitem_list.html:181
-msgid "Status ändern"
-msgstr "Status ändern"
-
-msgid "Datei (Modul ausgeschaltet)"
-msgstr "Datei (Modul ausgeschaltet)"
-
-msgid "Das Dateimodul ist ausgeschaltet."
-msgstr "Das Dateimodul ist ausgeschaltet."
-
-msgid "Dateien hochladen, anzeigen und herunterladen."
-msgstr "Dateien hochladen, anzeigen und herunterladen."
-
-msgid "Diese Einstellungen gelten bei eingeschaltetem Modul Dateien."
-msgstr "Diese Einstellungen gelten bei eingeschaltetem Modul Dateien."
-
-msgid "Aufgaben und Wiedervorlagen anzeigen und bearbeiten."
-msgstr "Aufgaben und Wiedervorlagen anzeigen und bearbeiten."
-
-msgid "Krisen und Hausverbote"
-msgstr "Krisen und Hausverbote"
-
-msgid "1 Person"
-msgstr "1 Person"
-
-msgid "Aufgaben sind für diese Einrichtung deaktiviert."
-msgstr "Aufgaben sind für diese Einrichtung deaktiviert."
-
-msgid "Bei Verbindung zum Server verfügbar."
-msgstr "Bei Verbindung zum Server verfügbar."
-
-msgid "Diese Ansicht oder einige Filter benötigen eine Verbindung zum Server."
-msgstr "Diese Ansicht oder einige Filter benötigen eine Verbindung zum Server."
-
-msgid "Diese Ziele werden bei Verbindung zum Server geöffnet."
-msgstr "Diese Ziele werden bei Verbindung zum Server geöffnet."
-
-msgid "Globale Suche bei Serververbindung verfügbar"
-msgstr "Globale Suche bei Serververbindung verfügbar"
-
-msgid "Keine Personen für diese Filter gefunden"
-msgstr "Keine Personen für diese Filter gefunden"
-
-msgid "Keine lokalen Personen"
-msgstr "Keine lokalen Personen"
-
-msgid "Lokale Daten sind gesperrt. Melden Sie sich online erneut an."
-msgstr "Lokale Daten sind gesperrt. Melden Sie sich online erneut an."
-
-msgid "Lokalen Bestand anzeigen"
-msgstr "Lokalen Bestand anzeigen"
-
-msgid "Personenliste online öffnen"
-msgstr "Personenliste online öffnen"
-
-msgid "Persönliche Ansichten und Feldfilter sind online verfügbar."
-msgstr "Persönliche Ansichten und Feldfilter sind online verfügbar."
-
-msgid "Server derzeit nicht erreichbar"
-msgstr "Server derzeit nicht erreichbar"
-
-#: src/templates/core/clients/offline_list.html:11
-#, python-brace-format
-msgid "{count} Personen"
-msgstr "{count} Personen"
-
-msgid "Öffnen Sie bei bestehender Verbindung die Personenliste und wählen Sie „Mitnehmen“."
-msgstr "Öffnen Sie bei bestehender Verbindung die Personenliste und wählen Sie „Mitnehmen“."
-
-msgid "Fallakten anzeigen und bearbeiten."
-msgstr "Fallakten anzeigen und bearbeiten."
-
-msgid "Phasen der Fallarbeit dokumentieren."
-msgstr "Phasen der Fallarbeit dokumentieren."
-
-msgid "Wirkungsziele und Meilensteine in Fallakten bearbeiten."
-msgstr "Wirkungsziele und Meilensteine in Fallakten bearbeiten."
-
-msgid "Das zugehörige Modul ist ausgeschaltet. Dieser Dokumentationstyp bleibt gespeichert."
-msgstr "Das zugehörige Modul ist ausgeschaltet. Dieser Dokumentationstyp bleibt gespeichert."
-
-msgid "Episoden gliedern die Fallarbeit in Phasen."
-msgstr "Episoden gliedern die Fallarbeit in Phasen."
-
-msgid "Wirkungsziele und Meilensteine halten die angestrebten Ergebnisse fest."
-msgstr "Wirkungsziele und Meilensteine halten die angestrebten Ergebnisse fest."
-
-msgid "Aus anderen Zeitfenstern"
-msgstr "Aus anderen Zeitfenstern"
-
-msgid "Dateien lassen sich erst online speichern. Ihre Eingaben bleiben erhalten."
-msgstr "Dateien lassen sich erst online speichern. Ihre Eingaben bleiben erhalten."
-
-msgid "Dateien stehen online zur Verfügung."
-msgstr "Dateien stehen online zur Verfügung."
-
-msgid "Der lokale Datenstand ist abgelaufen. Öffnen Sie die Akte online und nehmen Sie die Person erneut offline mit."
-msgstr "Der lokale Datenstand ist abgelaufen. Öffnen Sie die Akte online und nehmen Sie die Person erneut offline mit."
-
-msgid "Die lokale Akte ist gesperrt. Melden Sie sich erneut an."
-msgstr "Die lokale Akte ist gesperrt. Melden Sie sich erneut an."
-
-msgid "Dieses Feld ist erforderlich."
-msgstr "Dieses Feld ist erforderlich."
-
-msgid "Kennzahlen, Übergabe und Schichtwechsel sind online verfügbar."
-msgstr "Kennzahlen, Übergabe und Schichtwechsel sind online verfügbar."
-
-msgid "Lokaler Datenstand"
-msgstr "Lokaler Datenstand"
-
-msgid "Vollständige Fallakten stehen online zur Verfügung."
-msgstr "Vollständige Fallakten stehen online zur Verfügung."
-
-msgid "Das Modul „Fälle“ ist ausgeschaltet."
-msgstr "Das Modul „Fälle“ ist ausgeschaltet."
-
-msgid "Das Modul „Personen“ ist ausgeschaltet."
-msgstr "Das Modul „Personen“ ist ausgeschaltet."
-
-msgid "Das Modul „Personen“ ist ausgeschaltet. Die Zuordnung konnte nicht gespeichert werden."
-msgstr "Das Modul „Personen“ ist ausgeschaltet. Die Zuordnung konnte nicht gespeichert werden."
-
-msgid "Aktive Dokumentationstypen mit Mindest-Kontaktstufe benötigen das Modul „Personen“."
-msgstr "Aktive Dokumentationstypen mit Mindest-Kontaktstufe benötigen das Modul „Personen“."
-
-msgid "Aktive personenbezogene Hausverbote: {}. <a href='{}'>Hausverbote im Zeitstrom prüfen</a>"
-msgstr "Aktive personenbezogene Hausverbote: {}. <a href='{}'>Hausverbote im Zeitstrom prüfen</a>"
-
-msgid "Auskunft und Datenübertragbarkeit"
-msgstr "Auskunft und Datenübertragbarkeit"
-
-msgid "Berichtigung beantragen (Art. 16)"
-msgstr "Berichtigung beantragen (Art. 16)"
-
-msgid "Berichtigung, Löschung und Aufbewahrung"
-msgstr "Berichtigung, Löschung und Aufbewahrung"
-
-msgid "Betroffenenrechte"
-msgstr "Betroffenenrechte"
-
-msgid "Der Kontakt wird anonym erfasst."
-msgstr "Der Kontakt wird anonym erfasst."
-
-msgid "Die Verarbeitung ist eingeschränkt."
-msgstr "Die Verarbeitung ist eingeschränkt."
-
-msgid "Dokumentationstypen mit Mindest-Kontaktstufe: {}. <a href='{}'>Dokumentationstypen bearbeiten</a>"
-msgstr "Dokumentationstypen mit Mindest-Kontaktstufe: {}. <a href='{}'>Dokumentationstypen bearbeiten</a>"
-
-msgid "Einschränkung der Verarbeitung (Art. 18)"
-msgstr "Einschränkung der Verarbeitung (Art. 18)"
-
-msgid "Geprüft wurden freigegebene, unverschlüsselte Ereignisfelder der Schutzstufe „Normal“."
-msgstr "Geprüft wurden freigegebene, unverschlüsselte Ereignisfelder der Schutzstufe „Normal“."
-
-msgid "Löschung beantragen (Art. 17)"
-msgstr "Löschung beantragen (Art. 17)"
-
-msgid "PDF-Auskunft (Art. 15)"
-msgstr "PDF-Auskunft (Art. 15)"
-
-msgid "Person endgültig anonymisieren? Eine Wiederherstellung ist danach nicht mehr möglich."
-msgstr "Person endgültig anonymisieren? Eine Wiederherstellung ist danach nicht mehr möglich."
-
-msgid "Person wiederherstellen"
-msgstr "Person wiederherstellen"
-
-msgid "Personenakten bearbeiten und Kontakte Personen zuordnen. Neue Kontakte bleiben ohne das Modul anonym."
-msgstr "Personenakten bearbeiten und Kontakte Personen zuordnen. Neue Kontakte bleiben ohne das Modul anonym."
-
-msgid "Personenakten sind für diese Einrichtung ausgeschaltet."
-msgstr "Personenakten sind für diese Einrichtung ausgeschaltet."
-
-msgid "Personenbezogene Aufgaben benötigen das Modul „Personen“."
-msgstr "Personenbezogene Aufgaben benötigen das Modul „Personen“."
-
-msgid "Suchbegriff eingeben, um Ereignisse zu finden."
-msgstr "Suchbegriff eingeben, um Ereignisse zu finden."
-
-msgid "— im Reiter „Betroffenenrechte“: Person suchen und Datenauskunft als PDF oder JSON exportieren."
-msgstr "— im Reiter „Betroffenenrechte“: Person suchen und Datenauskunft als PDF oder JSON exportieren."
-
-#: src/core/services/dashboard/layout.py:22
-msgid "Schnellvorlagen Personen"
-msgstr "Schnellvorlagen Personen"
-
-#: src/core/services/dashboard/layout.py:28
-msgid "Schnellvorlagen Fälle"
-msgstr "Schnellvorlagen Fälle"
-
-#: src/core/services/dashboard/layout.py:34
-msgid "Schnellvorlagen Episoden"
-msgstr "Schnellvorlagen Episoden"
-
-#: src/core/services/dashboard/layout.py:36
-msgid "Zum Fallbereich"
-msgstr "Zum Fallbereich"
-
-#: src/core/services/dashboard/layout.py:40
-msgid "Schnellvorlagen Aufgaben"
-msgstr "Schnellvorlagen Aufgaben"
-
-#: src/core/services/dashboard/layout.py:46
-msgid "Schnellvorlagen Artikel"
-msgstr "Schnellvorlagen Artikel"
-
-msgid "Bedingungen mit dieser Feldvorlage werden bei der Erfassung nicht ausgewertet, solange das Feld inaktiv ist."
-msgstr "Bedingungen mit dieser Feldvorlage werden bei der Erfassung nicht ausgewertet, solange das Feld inaktiv ist."
-
-msgid "Bedingungen, die von dieser Feldvorlage abhängen, entfallen dann. Hängen Felder nur von diesen Bedingungen ab, werden sie immer angezeigt und sind, wenn sie Pflichtfelder sind, immer auszufüllen."
-msgstr "Bedingungen, die von dieser Feldvorlage abhängen, entfallen dann. Hängen Felder nur von diesen Bedingungen ab, werden sie immer angezeigt und sind, wenn sie Pflichtfelder sind, immer auszufüllen."
-
-msgid "Beim Entfernen der Zuordnung werden die genannten Bedingungen gelöscht."
-msgstr "Beim Entfernen der Zuordnung werden die genannten Bedingungen gelöscht."
-
-msgid "Beim Wechsel gehen die Eingaben in diesen Zusatzfeldern verloren."
-msgstr "Beim Wechsel gehen die Eingaben in diesen Zusatzfeldern verloren."
-
-msgid "Die Feldvorlage verschwindet aus den Formularen. Gespeicherte Werte bleiben erhalten."
-msgstr "Die Feldvorlage verschwindet aus den Formularen. Gespeicherte Werte bleiben erhalten."
-
-#: src/templates/core/knowledge/_article_editor.html
-msgid "Die Zusatzfelder konnten nicht geladen werden."
-msgstr "Die Zusatzfelder konnten nicht geladen werden."
-
-#: src/templates/core/knowledge/_article_editor.html
-msgid "Dokumentationstyp wechseln?"
-msgstr "Dokumentationstyp wechseln?"
-
-#, python-format
-msgid "Ein Eintrag behält seinen gespeicherten Feldwert."
-msgid_plural "%(n)s Einträge behalten ihre gespeicherten Feldwerte."
-msgstr[0] "Ein Eintrag behält seinen gespeicherten Feldwert."
-msgstr[1] "%(n)s Einträge behalten ihre gespeicherten Feldwerte."
-
-#, python-format
-msgid "Ein Artikel hat in diesem Feld einen gespeicherten Wert."
-msgid_plural "%(n)s Artikel haben in diesem Feld gespeicherte Werte."
-msgstr[0] "Ein Artikel hat in diesem Feld einen gespeicherten Wert."
-msgstr[1] "%(n)s Artikel haben in diesem Feld gespeicherte Werte."
-
-msgid "Die Zuordnung lässt sich deshalb nicht entfernen. Deaktivieren Sie stattdessen die Feldvorlage: Sie verschwindet dann aus den Formularen, die Werte bleiben erhalten."
-msgstr "Die Zuordnung lässt sich deshalb nicht entfernen. Deaktivieren Sie stattdessen die Feldvorlage: Sie verschwindet dann aus den Formularen, die Werte bleiben erhalten."
-
-msgid "Einrichtungseinstellungen öffnen"
-msgstr "Einrichtungseinstellungen öffnen"
-
-msgid "Feldvorlage deaktivieren"
-msgstr "Feldvorlage deaktivieren"
-
-msgid "Feldzuordnung entfernen"
-msgstr "Feldzuordnung entfernen"
-
-msgid "Keinem Dokumentationstyp zugeordnet."
-msgstr "Keinem Dokumentationstyp zugeordnet."
-
-msgid "Kernfelder"
-msgstr "Kernfelder"
-
-msgid "Schnellvorlagen öffnen"
-msgstr "Schnellvorlagen öffnen"
-
-msgid "Sichtbarkeitsbedingungen"
-msgstr "Sichtbarkeitsbedingungen"
-
-msgid "Zuordnung entfernen"
-msgstr "Zuordnung entfernen"
-
-#: src/templates/core/knowledge/_article_editor.html
-msgid "Zusatzfelder werden geladen …"
-msgstr "Zusatzfelder werden geladen …"
-
-#: src/core/services/dashboard/layout.py:85 src/core/services/extended_list_tables.py:309
-#: src/templates/components/_list_day_window.html:9 src/templates/core/dashboard/partials/day_window.html:3
-msgid "Tag und Schicht"
-msgstr "Tag und Schicht"
-
-#: src/templates/components/_list_day_window.html:6
-msgid "Zeitfilter ausschalten"
-msgstr "Zeitfilter ausschalten"
-
-#: src/templates/components/_list_day_window.html:6
-msgid "Aus"
-msgstr "Aus"
-
-#: src/core/services/extended_list_tables.py:309
-msgid "An"
-msgstr "An"
-
-msgid "Der Dokumentationstyp wurde inzwischen geändert. Prüfen Sie den aktuellen Stand."
-msgstr "Der Dokumentationstyp wurde inzwischen geändert. Prüfen Sie den aktuellen Stand."
-
-msgid "Dokumentationstyp wechseln"
-msgstr "Dokumentationstyp wechseln"
-
-msgid "Speichern Sie offene Änderungen vor dem Typwechsel."
-msgstr "Speichern Sie offene Änderungen vor dem Typwechsel."
-
-msgid "Vorbelegungen prüfen"
-msgstr "Vorbelegungen prüfen"
-
-#: src/templates/core/events/partials/filter_form.html:30
-msgid "Alle Quellen"
-msgstr "Alle Quellen"
-
-#: src/templates/core/partials/dynamic_display_fields.html:33
-msgid "Andere Personenakte öffnen"
-msgstr "Andere Personenakte öffnen"
-
-#: src/core/services/source_filter.py:72
-msgid "Bitte mindestens eine gültige Quelle auswählen."
-msgstr "Bitte mindestens eine gültige Quelle auswählen."
-
-#: src/templates/core/clients/list.html:69
-msgid "Dieser Link enthält frühere Personenfilter."
-msgstr "Dieser Link enthält frühere Personenfilter."
-
-#: src/templates/components/_entity_list_filter_form.html:89
-msgid "Personen mit Löschantrag anzeigen"
-msgstr "Personen mit Löschantrag anzeigen"
-
-#: src/core/services/events/list_filters.py
-msgid "Quelle"
-msgstr "Quelle"
-
-#: src/templates/core/events/partials/filter_form.html:29
-msgid "Quelle filtern"
-msgstr "Quelle filtern"
-
-#: src/core/models/settings.py:123
-msgid "Standard-Dokumentationstyp für Wissensartikel"
-msgstr "Standard-Dokumentationstyp für Wissensartikel"
-
-#: src/templates/core/handover/partials/_note.html
-msgid "Zurück zur Übergabe"
-msgstr "Zurück zur Übergabe"
-
 #, python-format
 msgid "%(name)s auf Position %(position)s von %(total)s."
 msgstr "%(name)s auf Position %(position)s von %(total)s."
@@ -18435,3 +18114,47 @@ msgstr "Zuordnung fehlt."
 #: src/templates/core/statistics/partials/report_panel.html:40
 msgid "— Unterdrückter Wert"
 msgstr "— Unterdrückter Wert"
+
+msgid "Zeitbudget in Minuten"
+msgstr "Zeitbudget in Minuten"
+
+msgid "Zeitbudget"
+msgstr "Zeitbudget"
+
+msgid "Soll"
+msgstr "Soll"
+
+msgid "Ist"
+msgstr "Ist"
+
+msgid "Rest"
+msgstr "Rest"
+
+msgid "Lassen Sie beide Felder frei, wenn der Fall kein Zeitbudget hat."
+msgstr "Lassen Sie beide Felder frei, wenn der Fall kein Zeitbudget hat."
+
+#: src/templates/core/cases/detail.html:103
+#: src/templates/core/cases/detail.html:105
+#: src/templates/core/cases/detail.html:106
+#, python-format
+msgid "%(minutes)s Min."
+msgstr "%(minutes)s Min."
+
+msgid "Verbrauchtes Zeitbudget"
+msgstr "Verbrauchtes Zeitbudget"
+
+msgid "Das Zeitbudget ist überschritten."
+msgstr "Das Zeitbudget ist überschritten."
+
+msgid "Für die sichtbaren Kontakttypen ist kein Zeitdauerfeld verfügbar."
+msgstr "Für die sichtbaren Kontakttypen ist kein Zeitdauerfeld verfügbar."
+
+#: src/templates/core/cases/detail.html:112
+#, python-format
+msgid "%(count)s Kontakt ohne Dauer"
+msgid_plural "%(count)s Kontakte ohne Dauer"
+msgstr[0] "%(count)s Kontakt ohne Dauer"
+msgstr[1] "%(count)s Kontakte ohne Dauer"
+
+msgid "Stunden"
+msgstr "Stunden"

@@ -51,7 +51,7 @@ afterEach(() => {
     delete window.csrfUtils;
 });
 
-function queueRow(documentType, localStatus, value = "7", tally = facilityBundle().tally) {
+function queueRow(documentType, localStatus, value = "7") {
     return store.putEncrypted("queue", {
         url: TALLY_URL,
         createdAt: Date.now(),
@@ -63,10 +63,6 @@ function queueRow(documentType, localStatus, value = "7", tally = facilityBundle
                 document_type: documentType,
                 idempotency_key: `key-${documentType.slice(0, 4)}-${localStatus || "pending"}`,
                 anzahl: value,
-                date: tally.shift_date,
-                time_filter: tally.time_filter?.id || "all",
-                tally_window_start: tally.window_start,
-                tally_window_end: tally.window_end,
             }).toString(),
             headers: { "content-type": "application/x-www-form-urlencoded" },
         },
@@ -127,24 +123,6 @@ describe("verschluesselter Tally-Queue-State", () => {
         expect(JSON.stringify(raw)).not.toContain("never-render-this");
     });
 
-    it("keeps old windows separate from a new window for the same type", async () => {
-        const active = facilityBundle().tally;
-        const older = {...active, shift_date: "2026-08-15",
-            window_start: "2026-08-15T00:00:00Z", window_end: "2026-08-15T23:59:59Z"};
-        await queueRow(TYPE_A, null, "1", active);
-        await queueRow(TYPE_A, "dead", "1", older);
-        await queueRow(TYPE_A, "conflict", "1", older);
-
-        const state = await store.listTallyQueueState(active);
-
-        expect(state.byDocumentType[TYPE_A]).toEqual({pending: 1, blocked: 0});
-        expect(state.otherWindows).toEqual([{
-            windowStart: "2026-08-15T00:00:00.000Z",
-            windowEnd: "2026-08-15T23:59:59.000Z",
-            pending: 0, blocked: 2,
-        }]);
-    });
-
     it("behandelt nicht-kanonische und Prototype-Typ-IDs als unzuordenbar", async () => {
         await queueRow("not-a-uuid", null);
         await queueRow("__proto__", "dead");
@@ -179,16 +157,6 @@ describe("verschluesselter Tally-Queue-State", () => {
         await store.saveFacilityBundle(facilityBundle(1));
         await expect(store.getOfflineFacility()).resolves.toBeNull();
         expect(await store.db.facility.count()).toBe(0);
-    });
-
-    it("applies module switches from the latest facility bundle", async () => {
-        await expect(store.isModuleEnabled("handover")).resolves.toBe(false);
-        await store.saveFacilityBundle(facilityBundle());
-        await expect(store.isModuleEnabled("handover")).resolves.toBe(true);
-        await store.saveFacilityBundle({ ...facilityBundle(), features: [] });
-        await expect(store.isModuleEnabled("handover")).resolves.toBe(false);
-        await store.saveFacilityBundle({ ...facilityBundle(), features: ["handover"] });
-        await expect(store.isModuleEnabled("handover")).resolves.toBe(true);
     });
 });
 

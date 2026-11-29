@@ -186,7 +186,7 @@ function buildStatisticsCharts() {
               tension: 0.3,
               pointRadius: 3,
             },
-          ].filter(dataset => Array.isArray(dataset.data)),
+          ],
         },
         options: {
           responsive: true,

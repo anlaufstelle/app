@@ -70,11 +70,13 @@ class TestMobileZeitstromTouchTargets:
 
     def test_zeitstrom_tally_selection_and_chips_are_thumb_sized(self, mobile_page, base_url):
         page = mobile_page
-        page.goto(f"{base_url}/zeitstrom/")
+        page.goto(f"{base_url}/")
         page.wait_for_load_state("domcontentloaded")
 
         self._assert_44px(page.locator('[data-testid^="tally-increment-"]').first, "Strichlisten-Button", width=True)
         self._assert_44px(page.locator('[data-testid^="tally-row-"]').first, "Strichlisten-Kachel", width=True)
+        self._assert_44px(page.locator('[data-testid="zeitstrom-tab-feed"]'), "Feed-Reiter")
+        self._assert_44px(page.locator('[data-testid="zeitstrom-tab-uebergabe"]'), "Übergabe-Reiter")
         self._assert_44px(page.locator('[data-testid="zeitstrom-filter-chip"]').first, "Inhaltsfilter")
 
         trigger = page.get_by_test_id("zeitstrom-selection-trigger")
@@ -115,10 +117,6 @@ class TestMobileNavMore:
         menu = self._open_more(page)
 
         assert menu.locator("[data-testid='mobile-nav-search']").count() == 0
-        handover = menu.get_by_test_id("mobile-nav-handover")
-        expect(handover).to_have_attribute("href", "/uebergabe/")
-        wait_for_settled(menu)
-        assert handover.bounding_box()["height"] >= 44
         assert menu.locator("a[href='/cases/']").is_visible()
         assert menu.locator("a[href='/attachments/']").is_visible()
         assert menu.locator("a[href='/statistics/']").is_visible()
@@ -335,7 +333,7 @@ class TestMobileZeitstrom:
 
     def test_mobile_zeitstrom_loads(self, mobile_page, base_url):
         page = mobile_page
-        page.goto(f"{base_url}/zeitstrom/")
+        page.goto(f"{base_url}/")
         page.wait_for_load_state("domcontentloaded")
 
         assert page.locator("h1").inner_text() == "Zeitstrom"
@@ -343,13 +341,13 @@ class TestMobileZeitstrom:
 
     def test_mobile_zeitstrom_no_overflow(self, mobile_page, base_url):
         page = mobile_page
-        page.goto(f"{base_url}/zeitstrom/")
+        page.goto(f"{base_url}/")
         page.wait_for_load_state("domcontentloaded")
         _assert_no_horizontal_overflow(page)
 
     def test_mobile_zeitstrom_date_navigation_visible(self, mobile_page, base_url):
         page = mobile_page
-        page.goto(f"{base_url}/zeitstrom/")
+        page.goto(f"{base_url}/")
         page.wait_for_load_state("domcontentloaded")
 
         # Datums-Navigation sollte sichtbar und nutzbar sein (Heute-Datum als h2-aehnliches Element).
@@ -362,7 +360,7 @@ class TestMobileZeitstrom:
     def test_mobile_zeitstrom_filter_selects_visible(self, mobile_page, base_url):
         # Type-Filter ist seit Visual-Refresh (#663) als Pills (Alle/Kontakte/Aktivitaeten/...) statt Select.
         page = mobile_page
-        page.goto(f"{base_url}/zeitstrom/")
+        page.goto(f"{base_url}/")
         page.wait_for_load_state("domcontentloaded")
 
         # Mindestens eine Filter-Pill muss sichtbar sein (z.B. "Alle")
@@ -478,7 +476,7 @@ class TestMobileActionButtonsHidden:
     def test_zeitstrom_create_buttons_hidden(self, mobile_page, base_url):
         """The desktop create menu and primary action stay hidden on mobile."""
         page = mobile_page
-        page.goto(f"{base_url}/zeitstrom/")
+        page.goto(f"{base_url}/")
         page.wait_for_load_state("domcontentloaded")
 
         for testid in ("zeitstrom-create-menu", "zeitstrom-create-event"):
@@ -865,7 +863,7 @@ class TestMobileNoHorizontalScroll:
             ("/clients/", "Personen"),
             ("/workitems/", "Aufgaben"),
             ("/events/new/", "Kontakt dokumentieren"),
-            ("/uebergabe/", "Übergabe"),
+            ("/?view=uebergabe", "Zeitstrom"),
         ],
     )
     def test_mobile_no_horizontal_scroll(self, mobile_page, base_url, path, title):
@@ -946,7 +944,7 @@ print(event.pk)
         )
         event_id = lines[-1]
         try:
-            page.goto(f"{base_url}/zeitstrom/", wait_until="load")
+            page.goto(f"{base_url}/", wait_until="load")
             page.evaluate("() => window.zeitstromWatch.checkNow()")
             figures = page.get_by_test_id("zeitstrom-kpi-slot").locator("ul")
             expect(figures).to_be_visible()

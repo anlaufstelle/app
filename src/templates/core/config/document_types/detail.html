@@ -23,15 +23,11 @@
         </div>
         <div class="flex items-center gap-2">
             <a href="{% url 'core:config_doctype_update' doc_type.pk %}" class="px-3.5 py-2 btn-secondary text-[13px]" data-testid="doctype-edit-link">{% trans "Bearbeiten" %}</a>
-            {% if doc_type.entity_type != "knowledge" %}
+            {% if not knowledge_add_form %}
             <a href="{% url 'core:config_doctype_delete' doc_type.pk %}" class="px-3.5 py-2 text-[13px] font-medium rounded-md border border-red-200 text-red-700 hover:bg-red-50" data-testid="doctype-delete-link">{% trans "Löschen" %}</a>
             {% endif %}
         </div>
     </div>
-
-    {% if entity_module_disabled %}
-    <p role="status" class="mb-4 text-sm text-ink-muted">{% trans "Das zugehörige Modul ist ausgeschaltet. Dieser Dokumentationstyp bleibt gespeichert." %}</p>
-    {% endif %}
 
     <p class="mb-4">
         <a href="{% url 'core:config_quick_template_list' %}?document_type={{ doc_type.pk }}" class="inline-flex items-center min-h-11 px-4 btn-secondary">{% trans "Schnellvorlagen dieses Typs" %}</a>
@@ -121,7 +117,7 @@
                 <dt class="text-ink-muted">{% trans "Episoden" %}</dt>
                 {% elif doc_type.entity_type == "workitem" %}
                 <dt class="text-ink-muted">{% trans "Aufgaben" %}</dt>
-                {% elif doc_type.entity_type == "knowledge" %}
+                {% elif knowledge_add_form %}
                 <dt class="text-ink-muted">{% trans "Wissensartikel" %}</dt>
                 {% else %}
                 <dt class="text-ink-muted">{% trans "Ereignisse" %}</dt>
@@ -138,19 +134,32 @@
         {% endif %}
     </div>
 
-    {% if knowledge_core_fields %}
+    {% if knowledge_add_form %}
     <div class="card p-5">
-        <h2 class="text-[13px] font-bold uppercase tracking-wider text-ink-muted">{% trans "Kernfelder" %}</h2>
-        <p class="text-sm text-ink-muted">{% trans "Die Kernfelder der Wissensdatenbank sind geschützt." %}</p>
-        <ul class="mt-2 divide-y divide-subtle-soft text-sm">
-            {% for assignment in knowledge_core_fields %}
-            <li>
-                <a class="inline-flex items-center min-h-11 text-accent underline" href="{% url 'core:config_fieldtemplate_update' assignment.field_template_id %}">{{ assignment.field_template.name }}</a>
+        <h2 class="text-[13px] font-bold uppercase tracking-wider text-ink-muted mb-3">{% trans "Felder dieses Typs" %}</h2>
+        <p class="text-[13px] text-ink-muted mb-3">{% trans "Die Kernfelder der Wissensdatenbank sind geschützt." %}</p>
+        <ul class="divide-y divide-subtle-soft text-sm">
+            {% for assignment in knowledge_assignments %}
+            <li class="flex items-center justify-between gap-3 min-h-11">
+                <a class="text-accent underline break-words" href="{% url 'core:config_fieldtemplate_update' assignment.field_template_id %}">{{ assignment.field_template.name }}</a>
+                {% if assignment.field_template.slug not in knowledge_core_slugs %}
+                <form method="post" novalidate action="{% url 'core:config_doctype_field_remove' doc_type.pk assignment.pk %}">
+                    {% csrf_token %}
+                    <button type="submit" class="btn-secondary px-3 min-h-11" aria-label="{% blocktrans with label=assignment.field_template.name %}{{ label }} entfernen{% endblocktrans %}">{% trans "Entfernen" %}</button>
+                </form>
+                {% endif %}
             </li>
             {% endfor %}
         </ul>
+        <form method="post" novalidate action="{% url 'core:config_doctype_field_add' doc_type.pk %}" class="mt-4 pt-4 border-t border-subtle-soft flex flex-wrap items-end gap-3">
+            {% csrf_token %}
+            <div class="grow min-w-0">
+                {% include "components/_form_field.html" with field=knowledge_add_form.field_template only %}
+            </div>
+            <button type="submit" class="btn-primary px-3 min-h-11">{% trans "Feld zuordnen" %}</button>
+        </form>
     </div>
-    {% endif %}
+    {% else %}
     {# Interaktives Feld-Board (P6): Feld-Zuordnung + FieldGroup-Verwaltung #}
     <div class="mb-2">
         <h2 class="text-[13px] font-bold uppercase tracking-wider text-ink-muted mb-3">{% trans "Felder dieses Typs" %}</h2>
@@ -207,5 +216,6 @@
             {% endif %}
         </div>
     </div>
+    {% endif %}
 </div>
 {% endblock %}

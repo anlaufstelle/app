@@ -1,7 +1,7 @@
 {% extends "base.html" %}
-{% load i18n static core_tags nav_tags %}
+{% load i18n static core_tags %}
 
-{% block title %}{% if uebergabe_mode %}{% trans "Übergabe" %}{% else %}{% trans "Zeitstrom" %}{% endif %} – Anlaufstelle{% endblock %}
+{% block title %}{% trans "Zeitstrom" %} – Anlaufstelle{% endblock %}
 
 {% block content %}
 <div id="zeitstrom-live-watch"
@@ -11,18 +11,18 @@
      data-feed-url="{% url 'core:zeitstrom_feed_partial' %}"
      data-tally-counts-url="{% url 'core:zeitstrom_tally_counts_partial' %}"
      data-kpi-url="{% url 'core:zeitstrom_kpi_partial' %}"
-     {% if "handover" in features %}data-handover-note-url="{% url 'core:handover_note' %}"{% endif %}
-     {% if "workitems" in features %}data-focus-box-url="{% url 'core:zeitstrom_focus_box_partial' %}"{% endif %}
+     data-handover-note-url="{% url 'core:handover_note' %}"
+     data-focus-box-url="{% url 'core:zeitstrom_focus_box_partial' %}"
      data-bans-url="{% url 'core:zeitstrom_bans_partial' %}">
 <form id="zeitstrom-filter-state" class="contents">
     {% for name, value in zeitstrom_filter_state.items %}
     <input type="hidden" name="{{ name }}" value="{{ value }}">
     {% endfor %}
 </form>
-{# Header shared by the Zeitstrom and handover pages. #}
+{# One header row for both modes: title, date, shift, Feed/Übergabe, actions. #}
 {% with chevron_class="p-1.5 min-h-[44px] min-w-[44px] flex items-center justify-center bg-surface border border-subtle rounded-[10px] text-ink-muted hover:text-ink" %}
 <div id="zeitstrom-head" data-testid="zeitstrom-head" class="mb-4 flex flex-wrap items-center gap-x-4 gap-y-3">
-    <h1 data-mobile-heading class="text-[22px] font-bold text-ink">{% if uebergabe_mode %}{% trans "Übergabe" %}{% else %}{% trans "Zeitstrom" %}{% endif %}</h1>
+    <h1 data-mobile-heading class="text-[22px] font-bold text-ink">{% trans "Zeitstrom" %}</h1>
 
     {# Mobile: date and shift are one tap target that opens the sheet below. #}
     {# Keep the returned sheet focus through the feed swap (#2655). #}
@@ -85,19 +85,25 @@
         {% endif %}
     </div>
 
+    {# Feed ⇄ Übergabe (Refs #1124) #}
+    <div class="order-last flex w-full gap-1.5 md:order-none md:w-auto" role="group" aria-label="{% trans 'Ansicht' %}">
+        <a href="{% url 'core:zeitstrom' %}" data-testid="zeitstrom-tab-feed" {% if not uebergabe_mode %}aria-current="page"{% endif %} class="inline-flex items-center min-h-[44px] md:min-h-0 px-3 py-1.5 rounded-md text-[13px] font-medium border {% if not uebergabe_mode %}bg-accent text-white border-accent font-semibold{% else %}bg-surface text-ink-muted border-subtle hover:bg-canvas{% endif %}">{% trans "Feed" %}</a>
+        <a href="?view=uebergabe" data-testid="zeitstrom-tab-uebergabe" {% if uebergabe_mode %}aria-current="page"{% endif %} class="inline-flex items-center min-h-[44px] md:min-h-0 px-3 py-1.5 rounded-md text-[13px] font-medium border {% if uebergabe_mode %}bg-accent text-white border-accent font-semibold{% else %}bg-surface text-ink-muted border-subtle hover:bg-canvas{% endif %}">{% trans "Übergabe" %}</a>
+    </div>
+
     <div class="hidden md:flex md:flex-wrap gap-2 md:ml-auto">
-        {% nav_quick_create "zeitstrom" as create_actions %}
-        {% if create_actions %}
+        {% if user.is_staff_or_above %}
         <details class="relative" data-testid="zeitstrom-create-menu">
             <summary class="inline-flex min-h-[44px] cursor-pointer list-none items-center gap-1.5 rounded-md border border-subtle bg-surface px-3.5 py-2 text-[13px] font-medium text-ink-soft hover:bg-canvas">
                 {% trans "Neu" %} <span aria-hidden="true">▾</span>
             </summary>
             <div class="absolute right-0 z-20 mt-2 w-48 rounded-md border border-subtle bg-surface p-1 shadow-lg">
-                {% for action, description in create_actions %}
-                <a href="{% url action.url_name %}" class="flex min-h-[44px] items-center rounded-md px-3 text-[13px] font-medium text-ink-soft hover:bg-canvas" data-testid="zeitstrom-create-{{ action.key }}">
-                    {% if action.key == "workitem" %}{% trans "Aufgabe erstellen" %}{% else %}{% trans "Person anlegen" %}{% endif %}
+                <a href="{% url 'core:workitem_create' %}" class="flex min-h-[44px] items-center rounded-md px-3 text-[13px] font-medium text-ink-soft hover:bg-canvas" data-testid="zeitstrom-create-workitem">
+                    {% trans "Aufgabe erstellen" %}
                 </a>
-                {% endfor %}
+                <a href="{% url 'core:client_create' %}" class="flex min-h-[44px] items-center rounded-md px-3 text-[13px] font-medium text-ink-soft hover:bg-canvas" data-testid="zeitstrom-create-client">
+                    {% trans "Person anlegen" %}
+                </a>
             </div>
         </details>
         {% endif %}
@@ -132,7 +138,7 @@
 </div>
 
 {# Filter + Feed-Layout: 1fr/220px Grid (Design) #}
-<div class="grid grid-cols-1 {% if "workitems" in features %}lg:grid-cols-[1fr_220px]{% endif %} gap-6 items-start">
+<div class="grid grid-cols-1 lg:grid-cols-[1fr_220px] gap-6 items-start">
     {# Feed-Spalte #}
     <div>
         {# Filter-Pills + DocType-Select #}
@@ -193,7 +199,7 @@
     </div>
 
     {# Right-Sidebar: Team-Fokusbox für Handlungsbedarf (Refs #1128) #}
-    {% if "workitems" in features %}{% include "core/zeitstrom/partials/focus_box_slot.html" %}{% endif %}
+    {% include "core/zeitstrom/partials/focus_box_slot.html" %}
 </div>
 {% endif %}
 </div>

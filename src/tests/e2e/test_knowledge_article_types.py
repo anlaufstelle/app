@@ -44,10 +44,8 @@ def test_switching_article_type_retains_shared_fields_and_names_lost_values(lead
     suffix, first, second = article_types
     lead_page.get_by_test_id("nav-knowledge").click()
     lead_page.get_by_role("link", name="Artikel anlegen").click()
-    lead_page.wait_for_url("**/knowledge/neu/", wait_until="load")
     selector = lead_page.locator('select[name="document_type"]')
-    with lead_page.expect_response(lambda r: r.request.method == "GET" and f"document_type={first}" in r.url):
-        selector.select_option(first)
+    selector.select_option(first)
 
     old_label = f"Alte Angabe {suffix}"
     lead_page.get_by_label(old_label, exact=True).fill("Eingabe der ersten Auswahl")
@@ -55,11 +53,8 @@ def test_switching_article_type_retains_shared_fields_and_names_lost_values(lead
     lead_page.locator('[name="artikel-kategorie"]').select_option("ablaeufe")
     lead_page.locator('[name="artikel-inhalt"]').fill("Gemeinsame Beschreibung")
     selector.select_option(second)
-    # With JavaScript the shared type-switch dialog names the lost field (#3043).
-    dialog = lead_page.locator("#document-type-switch")
-    expect(dialog).to_be_visible()
-    expect(dialog.locator("li")).to_have_text([old_label])
-    dialog.get_by_role("button", name="Typ wechseln").click()
+    expect(lead_page.get_by_role("alert").filter(has_text=old_label)).to_be_visible()
+    lead_page.get_by_role("button", name="Typ wechseln").click()
 
     expect(lead_page.get_by_label(old_label, exact=True)).to_have_count(0)
     expect(lead_page.locator('[name="artikel-titel"]')).to_have_value("Typwechsel im Formular")

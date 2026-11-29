@@ -154,26 +154,7 @@
         return eventsReady > 0;
     }
 
-    async function updateEventLocalStatus(pk, status, confirmedEdit) {
-        if (confirmedEdit) {
-            // Save only against the same local snapshot that the replay confirmed.
-            const previousStatus = confirmedEdit.previousStatus || "modified";
-            const row = await db.events.get(pk);
-            if (row?.localStatus !== previousStatus) return;
-            const crypto = _crypto();
-            const aad = _aad("events", pk);
-            const data = await crypto.decryptPayload(row.data, aad);
-            if (JSON.stringify(data) !== JSON.stringify(confirmedEdit.previousData)) return;
-            const envelope = await crypto.encryptPayload({
-                ...data, ...confirmedEdit.fields, expectedUpdatedAt: confirmedEdit.updatedAt,
-            }, aad);
-            return db.transaction("rw", db.events, async () => {
-                const latest = await db.events.get(pk);
-                if (latest?.localStatus !== previousStatus || latest.clientPk !== row.clientPk ||
-                    latest.data.iv !== row.data.iv) return;
-                return db.events.update(pk, { localStatus: status, data: envelope });
-            });
-        }
+    async function updateEventLocalStatus(pk, status) {
         // Dexie's `update()` only touches the indexed fields; safe because
         // `localStatus` is an index and not inside the encrypted envelope.
         return db.events.update(pk, { localStatus: status });
@@ -338,20 +319,11 @@
      * zurueckgegeben. Permanenter Key-Verlust bleibt ueber den bereits
      * vorhandenen dead-Tombstone als unzuordenbarer Blocker sichtbar.
      */
-    function tallyWindow(windowStart, windowEnd) {
-        const start = Date.parse(windowStart);
-        const end = Date.parse(windowEnd);
-        if (!Number.isFinite(start) || !Number.isFinite(end) || end <= start) return null;
-        return {windowStart: new Date(start).toISOString(), windowEnd: new Date(end).toISOString()};
-    }
-
-    async function listTallyQueueState(snapshot) {
+    async function listTallyQueueState() {
         const rows = await listDecrypted("queue");
         // Null-Prototyp verhindert, dass selbst ein manipulierter Queue-Body
         // Property-Pfade wie __proto__ oder constructor erreichen kann.
         const byDocumentType = Object.create(null);
-        const currentWindow = tallyWindow(snapshot?.window_start, snapshot?.window_end);
-        const otherWindows = new Map();
         let pending = 0;
         let blocked = 0;
         let unassignedPending = 0;
@@ -362,33 +334,17 @@
             if (!_isTallyQueueUrl(row.url || "")) continue;
             decryptedIds.add(row.id);
             let documentType = null;
-            let window = null;
-            let windowFilter = "";
             try {
                 const params = new URLSearchParams((row.data && row.data.body) || "");
                 const candidate = params.get("document_type");
                 documentType = candidate && _CANONICAL_UUID_RE.test(candidate) ? candidate : null;
-                window = tallyWindow(params.get("tally_window_start"), params.get("tally_window_end"));
-                windowFilter = params.get("time_filter") || "all";
             } catch (_e) {
                 /* kaputter Body bleibt als unzuordenbarer Queue-Zustand sichtbar */
             }
             const isBlocked = row.localStatus === "conflict" || row.localStatus === "dead";
             if (isBlocked) blocked += 1;
             else pending += 1;
-            if (currentWindow && window && (
-                currentWindow.windowStart !== window.windowStart ||
-                currentWindow.windowEnd !== window.windowEnd ||
-                (snapshot.time_filter?.id || "all") !== windowFilter
-            )) {
-                const key = JSON.stringify(window);
-                const state = otherWindows.get(key) || {...window, pending: 0, blocked: 0};
-                if (isBlocked) state.blocked += 1;
-                else state.pending += 1;
-                otherWindows.set(key, state);
-                continue;
-            }
-            if (!documentType || (currentWindow && !window)) {
+            if (!documentType) {
                 if (isBlocked) unassignedBlocked += 1;
                 else unassignedPending += 1;
                 continue;
@@ -417,7 +373,6 @@
             blocked: blocked,
             unassignedPending: unassignedPending,
             unassignedBlocked: unassignedBlocked,
-            otherWindows: [...otherWindows.values()].sort((a, b) => b.windowStart.localeCompare(a.windowStart)),
         };
     }
 

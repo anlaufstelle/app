@@ -176,7 +176,7 @@ Alles wird nach Zeitpunkt absteigend sortiert (max. 200 Einträge pro Typ).
 
 #### Wie funktioniert die Schichtfilterung?
 
-Datum und **Schicht** stehen in der Kopfzeile. Sie wählen **Ganzer Tag** oder eine eingerichtete Schicht mit Uhrzeiten; Nachtschichten tragen `(+1)` hinter der Endzeit. Beim Öffnen wird die zur aktuellen Uhrzeit passende Schicht vorausgewählt. Mobil öffnet ein Tipp auf Datum/Schicht das Auswahlblatt; **Esc** schließt es und gibt den Fokus zurück.
+Datum, **Schicht**-Auswahlliste und **Feed | Übergabe** stehen in einer gemeinsamen Kopfzeile. Sie wählen **Ganzer Tag** oder eine eingerichtete Schicht mit Uhrzeiten; Nachtschichten tragen `(+1)` hinter der Endzeit. Beim Öffnen wird die zur aktuellen Uhrzeit passende Schicht vorausgewählt. Mobil öffnet ein Tipp auf Datum/Schicht das Auswahlblatt; **Esc** schließt es und gibt den Fokus zurück.
 
 Unter der Kopfzeile zeigt die **Kennzahlenzeile** Kontakte der gewählten Schicht und des Tages ohne Strichliste, die im Live-Fenster gezählten Striche sowie eigene und überfällige Aufgaben. Zahlen mit Pfeil öffnen die passenden Listen; aktive Hausverbote erscheinen als rote Zahl mit Detailzeilen darunter. Bei einer abweichenden Auswahl führt der Hinweis **zum laufenden Dienst** zurück, außerhalb einer laufenden Schicht **zu heute**. Die separate [Übergabe](#6-wie-funktioniert-die-übergabe-schichtübergabe) enthält die vollständige Schichtzusammenfassung.
 
@@ -184,7 +184,7 @@ Die **Strichliste** zählt per Kachel: **+1** speichert direkt, **+ …** öffne
 
 #### Was ist die Schichtübergabe?
 
-Öffnen Sie **Übergabe** in der Seitenleiste oder auf dem Handy unter **Mehr → Übergabe**. Dort stehen die vollständige Zusammenfassung der gewählten Schicht und ab Fachkraft die Übergabenotiz. Details: [Frage 6](#6-wie-funktioniert-die-übergabe-schichtübergabe).
+Wählen Sie **Übergabe** in der gemeinsamen Kopfzeile. Dort stehen die vollständige Zusammenfassung der gewählten Schicht und — ab Fachkraft — die Übergabenotiz; **Feed** führt zurück zum Tagesfeed mit Kennzahlenzeile. Details: [Frage 6](#6-wie-funktioniert-die-übergabe-schichtübergabe).
 
 #### Was steht in der Sidebar?
 
@@ -192,7 +192,7 @@ In der rechten Seitenspalte steht die Team-Fokusbox **„Team-Aufgaben mit Handl
 
 #### Wo finde ich die Kontakte-Liste, und was kann sie nicht?
 
-**Ereignisse** steht im Arbeitsbereich der Seitenleiste, mobil unter **Mehr → Ereignisse** (`/events/`). Die Kontaktzahl im Zeitstrom übernimmt Tag, Dokumentationstyp und Schicht und öffnet die Liste ohne Strichlisten-Einträge; die Zahl „gezählt“ öffnet die Strichlisten-Kontakte im Live-Fenster. Ab Assistenz können Sie über mehrere Tage filtern und auch Erfassungen anderer Mitarbeitender sehen; Sichtbarkeit und Sensibilitätsgrenze entsprechen dem Zeitstrom, Fallfilter und Fallanzeige beginnen erst ab Fachkraft.
+**Ereignisse** steht direkt unter **Zeitstrom** in der Seitenleiste, mobil unter **Mehr → Ereignisse** (`/events/`). Die Kontaktzahl im Zeitstrom übernimmt Tag, Dokumentationstyp und Schicht und öffnet die Liste ohne Strichlisten-Einträge; die Zahl „gezählt“ öffnet die Strichlisten-Kontakte im Live-Fenster. Ab Assistenz können Sie über mehrere Tage filtern und auch Erfassungen anderer Mitarbeitender sehen; Sichtbarkeit und Sensibilitätsgrenze entsprechen dem Zeitstrom, Fallfilter und Fallanzeige beginnen erst ab Fachkraft.
 
 Die Liste durchsucht nur **Pseudonym und Ereignis-Suchtext** ab zwei Zeichen, keine verschlüsselten oder wirksam erhöht/hoch eingestuften Feldwerte, Falltitel oder Dateiinhalte. Personen und Fälle werden ausgewählt, ohne Autocomplete-Suche oder Suchvorschläge. Die Zeilen lassen sich für rollenberechtigte Feldwerte aufklappen; die **ID** über der Zeile öffnet die Detailseite. Suche, **Heute | Woche | Monat | Zeitraum** und **Filter** stehen in einer Zeile; Änderungen wirken sofort, ohne JavaScript über **Filtern**. Chips entfernen einzelne Filter, **Erfassungsweg** trennt Strichliste und andere Kontakte. Trefferzahl und Tagesköpfe nennen die vollständigen gefilterten Zahlen, auch über Seitengrenzen hinweg. Export und Massenaktionen fehlen; Listen- und Filteraufrufe erzeugen keinen Audit-Eintrag. Filter bleiben in der Adresse, beim Seitenwechsel und über Zurück/Vorwärts erhalten. Anleitung: [User-Guide „Kontakte-Liste“](user-guide.md#kontakte-liste).
 
@@ -346,8 +346,6 @@ Ja — es gibt einen sicheren **Offline-Modus** für Streetwork und mobile Eins�
 **Kann ich offline auch meine Aufgaben und den Zeitstrom sehen? (#1499):** Ja. Neben der Personenliste (`/clients/`) zeigen auch die **Aufgabenliste** (`/workitems/`) und der **Zeitstrom** als Startseite (`/`) offline denselben lokalen Ausschnitt wie online — zusammengestellt aus Ihren offline mitgenommenen Personen, dazu **anonyme bzw. personlose Einträge** (Standalone-Aufgaben, Kontakte ohne Personenbezug), klar markiert. Der Zeitstrom ist bewusst als **„lokale Chronik"** gekennzeichnet: Er zeigt nur die offline verfügbaren Vorgänge, nicht die vollständige Historie der Einrichtung. Die Seite **`/offline/`** ist damit **kein Einstiegspunkt mehr**, sondern nur noch ein technischer Fallback („Keine lokale Ansicht verfügbar") — er erscheint nur, wenn für die aufgerufene Adresse keine lokale Ansicht vorliegt.
 
 **Einschränkungen:** Datei-Anhänge (siehe FAQ #9) sind offline nicht möglich — das ist eine bewusste Sicherheitsentscheidung. Die Aufgaben-Erfassung ist Fachkräften vorbehalten (Assistenz sieht offline statt der Aufgaben-Maske einen Hinweis). Ist für die Offline-Erfassung noch nichts vorbereitet (Einrichtung nie online geöffnet, leerer Cache, App noch nicht aktualisiert), zeigt die Maske einen kurzen „einmal online öffnen"-Hinweis.
-
-**Kann ich vorhandene Aufgaben offline bearbeiten?** Ja. Öffnen Sie den Titel einer lokal verfügbaren Aufgabe in der **Aufgabenliste**. Mit Bearbeitungsberechtigung können Sie Aufgaben mit und ohne Personenzuordnung ändern. Berechtigte können auch den Status direkt in der Liste ändern. Beim Synchronisieren prüft die App auf zwischenzeitliche Änderungen. Konflikte erscheinen unter **Nicht übertragene Änderungen**.
 
 ---
 

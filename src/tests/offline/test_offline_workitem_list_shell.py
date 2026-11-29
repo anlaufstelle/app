@@ -63,21 +63,11 @@ class TestOfflineWorkItemListShellMarkup:
 
     def test_role_table_scaffold_with_x_for(self, body):
         assert 'role="table"' in body
-        assert 'x-for="group in groups"' in body
-        assert 'x-for="wi in group.rows"' in body
+        assert 'x-for="wi in workitems"' in body
         assert 'role="rowgroup"' in body
-
-    def test_filters_and_direct_edit(self, body):
-        for field in ("item_type", "priority", "assigned_to", "due", "status", "done_period"):
-            assert f'name="{field}"' in body
-        assert ':href="wi.editHref"' in body
 
     def test_row_testid_present(self, body):
         assert 'data-testid="offline-workitem-row"' in body
-
-    def test_displays_the_existing_task_id_on_cached_rows(self, body):
-        assert 'role="columnheader">ID</div>' in body
-        assert 'data-label="ID"' in body and 'x-text="wi.pk"' in body
 
     def test_column_headers(self, body):
         for header in ("Aufgabe", "Person", "Status", "Fällig"):

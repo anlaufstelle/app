@@ -229,7 +229,7 @@
 - Optional: facility.settings.session_timeout_minutes anders gesetzt → bestätigen, dass `CustomLoginView.form_valid` `request.session.set_expiry(timeout)` mit dem Facility-Wert aufruft.
 
 **Schritte:**
-1. 31 Min nichts klicken (Schnellvariante: 61 s). Den Tab dabei sichtbar im Vordergrund lassen, damit die Navigationszähler sich im Hintergrund aktualisieren (#2036).
+1. 31 Min nichts klicken (Schnellvariante: 61 s).
 2. Beliebige Seite z.B. `/clients/` aufrufen.
 
 **Erwartetes Ergebnis:**
@@ -237,13 +237,12 @@
 - Vorherige Session ist invalide.
 - Aktivität verlängert die Session: `SessionIdleRefreshMiddleware` (#1858) erneuert das Fenster bei authentifizierten Requests, gedrosselt auf einen Session-Write je 10 % der Laufzeit (Default: alle 3 Min). Wer aktiv arbeitet, bleibt beliebig lange eingeloggt; der Logout kommt erst nach 27–30 Min echter Inaktivität.
 - Gegenprobe: >30 Min aktiv weiterklicken (mind. alle paar Minuten ein Request) → KEIN Logout mitten in der Arbeit.
-- Der sichtbare Tab mit Navigationszählern verlängert die Sitzung nicht: Trotz der Zählerabrufe alle 30 s kommt der Logout nach Schritt 2 wie ohne offenen Tab. Nach dem Logout zeigen die Zähler keine Anmeldeseite und keine falschen Zahlen.
 - Nach Re-Login wird `next` korrekt aufgelöst.
 
 **DSGVO/Security-Note:**
 - Setting `SESSION_COOKIE_AGE=1800` in `src/anlaufstelle/settings/base.py`.
 - `SESSION_SAVE_EVERY_REQUEST=False` reduziert DB-Write-Amplifikation (Refs #733); das Inaktivitäts-Fenster liefert NICHT dieses Flag, sondern allein die `SessionIdleRefreshMiddleware` (#1858).
-- Hintergrund-Sync zählt nicht als Aktivität: Offline-Replays (`X-Offline-Replay`) und die Sync-API (`/api/v1/offline/…`) erneuern das Fenster nicht, ebenso wenig der Live-Watcher des Zeitstroms und der Abruf der Navigationszähler (`/partials/navigation/badges/`).
+- Hintergrund-Sync zählt nicht als Aktivität: Offline-Replays (`X-Offline-Replay`) und die Sync-API (`/api/v1/offline/…`) erneuern das Fenster nicht.
 - Login speichert ggf. `session.set_expiry(facility.settings.session_timeout_minutes * 60)` (override).
 - Das Inaktivitäts-Fenster ist NICHT die einzige Grenze: darüber liegt das absolute Sitzungs-Maximum aus #1868 — eigener Case `ENT-AUTH-11`.
 
@@ -1272,8 +1271,6 @@
 
 ### TC-ID: ENT-PWA-06 — Offline-Tab-Shells (Aufgaben/Zeitstrom kalt-offline in-place) + `/offline/`-Rückbau
 
-Für #2792 schaltet die Anwendungsbetreuung **Aufgaben** unter **Verwaltung → Einstellungen → Module** aus. Nach dem nächsten Bundle-Abruf fehlt der Aufgabeneinstieg in der mobilen Leiste und in einer offline geöffneten Personenakte. `/workitems/` liefert online HTTP 404. Nach Wiedereinschalten und erneuter Synchronisierung sind vorhandene Aufgaben wieder sichtbar. Die Serverprüfungen stehen in `test_workitems_module.py`.
-
 | Bereich | Rolle | Browser | Mobile | E2E |
 |---------|-------|---------|--------|-----|
 | Pwa | fachkraft (`miriam`) | C/F/S | ✓ | `test_pwa_offline.py` |
@@ -1293,10 +1290,10 @@ Für #2792 schaltet die Anwendungsbetreuung **Aufgaben** unter **Verwaltung → 
 
 **Erwartetes Ergebnis:**
 - Schritt 1: SW liefert die pk-lose Aufgabenlisten-Shell **in-place** an `/workitems/` aus (kein Redirect, URL bleibt kanonisch). Gerendert wird `listOfflineWorkItemsAggregated()` — Aufgaben **aller** gültigen mitgenommenen Personen-Bundles **plus** personlose/anonyme Standalone-Aufgaben, klar als „ohne Person"/„Person offline entfernt" markiert; Titel, Status-/Prioritäts-Badges und Fälligkeit spiegeln `inbox_content.html`/`_workitem_row.html`.
-- Schritt 2: SW liefert die pk-lose Zeitstrom-Shell **in-place** an `/zeitstrom/` aus. Gerendert wird `listOfflineEventsAggregated()` als chronologische „lokale Chronik" (neueste zuerst) über alle mitgenommenen Personen **plus** anonyme/personlose Einträge (als „Anonym" markiert); deutlicher Hinweis, dass nur die offline verfügbaren Vorgänge gezeigt werden, nicht die vollständige Historie der Einrichtung.
-- Schritt 3: **Online zeigt `/` die Startseite der Rolle. `/zeitstrom/` zeigt den Zeitstrom mit Tagesauswahl, Kennzahlenzeile und Feed.**
+- Schritt 2: SW liefert die pk-lose Zeitstrom-Shell **in-place** an `/` aus. Gerendert wird `listOfflineEventsAggregated()` als chronologische „lokale Chronik" (neueste zuerst) über alle mitgenommenen Personen **plus** anonyme/personlose Einträge (als „Anonym" markiert); deutlicher Hinweis, dass nur die offline verfügbaren Vorgänge gezeigt werden, nicht die vollständige Historie der Einrichtung.
+- Schritt 3: **Online zeigt `/` den Zeitstrom mit Tagesauswahl, Kennzahlenzeile und Feed** (keine Offline-Shell sichtbar) — der SW-Zweig (`isZeitstromRoot`) greift ausschließlich im `respondWith`-catch (Netzfehler), der Online-Login-Redirect an `/` ist unberührt.
 - Schritt 4: `/reports/` hat keine eigene Shell → Fallback auf `/offline/` (ENT-PWA-04) — die statische Seite „Keine lokale Ansicht verfügbar" mit Links zu `/clients/`, `/workitems/`, `/`.
-- Insgesamt: Mit ENT-PWA-04 (Rückbau) + diesem Test ist das Zielbild „Eine Welt" abgedeckt — Personen (`/clients/`), Aufgaben (`/workitems/`) und Zeitstrom (`/zeitstrom/`) rendern offline in gewohnter Optik an ihrer kanonischen Adresse; `/offline/` ist reiner technischer Fallback ohne Produktpfad.
+- Insgesamt: Mit ENT-PWA-04 (Rückbau) + diesem Test ist das Zielbild „Eine Welt" abgedeckt — Personen (`/clients/`), Aufgaben (`/workitems/`) und Zeitstrom (`/`) rendern offline in gewohnter Optik an ihrer kanonischen Adresse; `/offline/` ist reiner technischer Fallback ohne Produktpfad.
 
 **DSGVO/Security-Note:**
 - Beide Shells sind PII-frei im Markup (Alpine `x-show` auf vorberechneten Booleans, CSP-konform) — die eigentlichen Personendaten kommen ausschließlich client-seitig aus der verschlüsselten IndexedDB, kein Server-Round-Trip.
@@ -1854,8 +1851,6 @@ Für #2792 schaltet die Anwendungsbetreuung **Aufgaben** unter **Verwaltung → 
 ---
 
 ### TC-ID: ENT-CASE-01 — Fall-Liste mit Status-Filter (offen/geschlossen)
-
-Unter **Verwaltung → Einstellungen → Module** schaltet die Anwendungsbetreuung zuerst **Episoden** und **Wirkungsziele** aus. Die Fallakte zeigt weiterhin Kontakte, und die Direktadressen der beiden Untermodule liefern HTTP 404. Danach **Fälle** ausschalten. Fallnavigation, Fallauswahl bei Kontakten und Fall-Kennzahlen entfallen. `/cases/` liefert HTTP 404. Der nächste Offline-Abruf liefert keine Fälle. Nach dem Wiedereinschalten prüfen, dass Fall, Episode und Wirkungsziel wieder sichtbar sind, sobald ihr jeweiliges Modul an ist. #2793 · #2794 · #2795
 
 | Bereich | Rolle | Browser | Mobile | E2E |
 |---------|-------|---------|--------|-----|
@@ -2649,7 +2644,7 @@ Unter **Verwaltung → Einstellungen → Module** schaltet die Anwendungsbetreuu
 - AuditLog-Eintrag `event_create` mit `target_type=Event`, `detail.document_type="Kontakt"`, `detail.is_anonymous=false`.
 - `EventHistory`-Eintrag mit `action=CREATE`.
 - Activity-Log mit `verb=CREATED` und Summary mit Dokumentationstyp „Kontakt“ und Pseudonym.
-- Event erscheint in Klient-Timeline (`/clients/<uuid>/`) und Zeitstrom (`/zeitstrom/`).
+- Event erscheint in Klient-Timeline (`/clients/<uuid>/`) und Zeitstrom (`/`).
 
 **DSGVO/Security-Note:**
 - Sensitivity-Filter steuert Zeitstrom-Sichtbarkeit (Art. 5 DSGVO Zweckbindung).
@@ -2832,7 +2827,7 @@ Als Anwendungsbetreuung unter `/config/field-templates/` eine Feldvorlage vom Ty
 3. UUID notieren, Logout.
 4. Als `fachkraft` (STAFF-Rolle, `ROLE_MAX_SENSITIVITY=1=ELEVATED`) einloggen.
 5. `/events/<uuid>/` aufrufen.
-6. Zeitstrom `/zeitstrom/` aufrufen — prüfen, ob Event in Liste auftaucht.
+6. Zeitstrom `/` aufrufen — prüfen, ob Event in Liste auftaucht.
 
 **Erwartetes Ergebnis:**
 - Schritt 5: HTTP 404 (nicht 403!) — `get_visible_event_or_404` liefert Http404 statt PermissionDenied, damit die Existenz nicht geleakt wird.
@@ -3318,8 +3313,6 @@ Als Anwendungsbetreuung unter `/config/field-templates/` eine Feldvorlage vom Ty
 ---
 
 ### TC-ID: ENT-ATT-10 — Datei an einer Person: hochladen, ersetzen, entfernen
-
-Die Funktion setzt das Modul **Dateien** voraus. Für #2790 schaltet die Anwendungsbetreuung es unter **Verwaltung → Einstellungen → Module** aus. Als Fachkraft fehlen die Übersicht und der Upload. Ein gespeicherter Anhang erscheint ohne Download-Link und seine Adresse antwortet mit HTTP 404. Schaltet die Anwendungsbetreuung das Modul wieder ein, funktioniert der Download der vorhandenen Datei. Der Diensttest steht in `test_file_vault_module.py`.
 
 | Bereich | Rolle | Browser | Mobile | E2E |
 |---------|-------|---------|--------|-----|
@@ -4272,7 +4265,7 @@ Die Funktion setzt das Modul **Dateien** voraus. Für #2790 schaltet die Anwendu
 
 ---
 
-### TC-ID: ENT-ZS-01 — Zeitstrom-Feed (`/zeitstrom/`, neueste Aktivitäten)
+### TC-ID: ENT-ZS-01 — Zeitstrom-Feed (Home `/`, neueste Aktivitäten)
 
 | Bereich | Rolle | Browser | Mobile | E2E |
 |---------|-------|---------|--------|-----|
@@ -4419,14 +4412,14 @@ Die Funktion setzt das Modul **Dateien** voraus. Für #2790 schaltet die Anwendu
 <details open>
 <summary><strong>🤝 HOV — Übergabe (5 Cases)</strong></summary>
 
-**Routen:** `/uebergabe/`; Druckvorschau über den Browser, kein eigener Print-Endpunkt
+**Routen:** `/?view=uebergabe`; Druckvorschau über den Browser, kein eigener Print-Endpunkt  
 **Views:** `src/core/views/zeitstrom.py`  
 **Services:** `src/core/services/case/handover.py`  
 **E2E-Coverage:** `test_handover.py`
 
 ---
 
-### TC-ID: ENT-HOV-01 — Übergabe-View `/uebergabe/` mit Stats-Grid
+### TC-ID: ENT-HOV-01 — Übergabe-View `/?view=uebergabe` mit Stats-Grid
 
 | Bereich | Rolle | Browser | Mobile | E2E |
 |---------|-------|---------|--------|-----|
@@ -4438,7 +4431,7 @@ Die Funktion setzt das Modul **Dateien** voraus. Für #2790 schaltet die Anwendu
 - Mit `fachkraft` einloggen.
 
 **Schritte:**
-1. `/uebergabe/` aufrufen.
+1. `/?view=uebergabe` aufrufen.
 2. Stats-Grid (offene Cases, geplante Events, akute Hinweise) prüfen.
 3. Sektionen lesen.
 
@@ -4463,7 +4456,7 @@ Die Funktion setzt das Modul **Dateien** voraus. Für #2790 schaltet die Anwendu
 **Voraussetzung:** ENT-HOV-01, Cases mit Schichtzuordnung.
 
 **Vorbereitung:**
-- `/uebergabe/` offen.
+- `/?view=uebergabe` offen.
 
 **Schritte:**
 1. Filter „Schicht = Vormittag" wählen.
@@ -4493,7 +4486,7 @@ Die Funktion setzt das Modul **Dateien** voraus. Für #2790 schaltet die Anwendu
 **Voraussetzung:** ENT-HOV-01
 
 **Vorbereitung:**
-- `/uebergabe/` offen.
+- `/?view=uebergabe` offen.
 
 **Schritte:**
 1. `Strg+P` drücken (oder Print-Button klicken).
@@ -4527,7 +4520,7 @@ Die Funktion setzt das Modul **Dateien** voraus. Für #2790 schaltet die Anwendu
 - Eingeloggt als `fachkraft`.
 
 **Schritte:**
-1. `/uebergabe/` aufrufen.
+1. `/?view=uebergabe` aufrufen.
 2. Stats-Grid + Top-3-Hinweise sichtbar?
 3. Akkordeons aufklappen (Cases / Hinweise).
 4. „Anrufen"-Link an Klient prüfen (sofern vorhanden) — `tel:` öffnet Wählvorgang.
@@ -4540,7 +4533,7 @@ Die Funktion setzt das Modul **Dateien** voraus. Für #2790 schaltet die Anwendu
 - `tel:`-Link funktioniert (Stand-by-Anruf möglich).
 
 **DSGVO/Security-Note:**
-- Mobile-Caching deaktiviert (`Cache-Control: no-store`) für `/uebergabe/`.
+- Mobile-Caching deaktiviert (`Cache-Control: no-store`) für `/?view=uebergabe`.
 
 **Status:** ☐ Offen
 
@@ -4558,7 +4551,7 @@ Die Funktion setzt das Modul **Dateien** voraus. Für #2790 schaltet die Anwendu
 - Neue Testeinrichtung ohne Vorgänge vorbereiten; `seed` hat kein Profil `empty` und liefert für diese Probe keinen leeren Zustand.
 
 **Schritte:**
-1. `/uebergabe/` aufrufen.
+1. `/?view=uebergabe` aufrufen.
 2. Inhalte beobachten.
 
 **Erwartetes Ergebnis:**
@@ -6661,7 +6654,7 @@ Die Funktion setzt das Modul **Dateien** voraus. Für #2790 schaltet die Anwendu
 **Voraussetzung:** NVDA (Windows) oder VoiceOver (macOS/iOS) aktiv; Rolle Fachkraft angemeldet.
 
 **Schritte:**
-1. Zeitstrom (`/zeitstrom/`) linear mit dem Screenreader durchlesen: Überschriftennavigation, dann die Zeitfilter-Tabs mit `Tab`/Pfeiltasten (M-02, M-09), Datumsnavigation antesten (M-11).
+1. Zeitstrom-Startseite (`/`) linear mit dem Screenreader durchlesen: Überschriftennavigation, dann die Zeitfilter-Tabs mit `Tab`/Pfeiltasten (M-02, M-09), Datumsnavigation antesten (M-11).
 2. Ein Ereignis öffnen (`/events/<id>/`): Kopfbereich, Verlauf-Details-Umschalter öffnen/schließen (M-03), Statuspunkte in verlinkten Übersichten vorlesen lassen (M-07, sofern auf der Seite vorhanden).
 3. Eine Personen-Detailseite öffnen (`/clients/<id>/`): ⋮-Menü „Weitere Aktionen" öffnen/schließen (M-03), Pagination einer Anhangsliste mit der Linkliste des Screenreaders prüfen (M-12).
 
@@ -6828,7 +6821,7 @@ Die Funktion setzt das Modul **Dateien** voraus. Für #2790 schaltet die Anwendu
 </details>
 
 <details open>
-<summary><strong>🧩 CONFIG — Formular-Konfiguration (27 Cases)</strong></summary>
+<summary><strong>🧩 CONFIG — Formular-Konfiguration (26 Cases)</strong></summary>
 
 **Routen:** `/config/document-types/`, `/config/document-types/new/`, `/config/document-types/<uuid>/`, `/config/document-types/<uuid>/edit/`, `/config/document-types/<uuid>/delete/`, `/config/document-types/<uuid>/fields/add/`, `/config/document-types/<uuid>/fields/<uuid>/remove/`, `/config/document-types/<uuid>/groups/new/`, `/config/document-types/<uuid>/groups/<uuid>/edit/`, `/config/document-types/<uuid>/groups/<uuid>/delete/`, `/config/document-types/<uuid>/reorder/blocks/`, `/config/document-types/<uuid>/reorder/fields/`, `/config/document-types/<uuid>/reorder/move-field/`, `/config/field-templates/`, `/config/field-templates/new/`, `/config/field-templates/<uuid>/edit/`, `/config/field-templates/<uuid>/delete/`, `/config/field-templates/<uuid>/toggle-active/`  
 **Views:** `src/core/views/config/document_types.py` (`ConfigDocumentType{List,Create,Detail,Update,Delete}View`, `ConfigDocTypeField{Add,Remove}View`), `src/core/views/config/field_templates.py` (`ConfigFieldTemplate{List,Create,Update,Delete,Toggle}View`), `src/core/views/config/field_groups.py` (`ConfigFieldGroup{Create,Update,Delete}View`), `src/core/views/config/reorder.py` (`ConfigReorderBlocksView`, `ConfigReorderFieldsView`, `ConfigMoveFieldView`) — alle `FacilityAdminRequiredMixin`  
@@ -7422,23 +7415,6 @@ Die Funktion setzt das Modul **Dateien** voraus. Für #2790 schaltet die Anwendu
 - Vorhandene Rollenprüfung, eingeschränkte Werte, Anhänge und nicht mehr zugeordnete Altwerte bleiben erhalten (Refs #2909).
 
 **Status:** ☐ Offen
-
-
-### TC-ID: ENT-CONFIG-27 — Modulschalter, Anonymbetrieb und Bestand
-
-| Bereich | Rolle | Browser | Mobile | E2E |
-|---|---|---|---|---|
-| Module | Anwendungsbetreuung, Leitung, Fachkraft | C/F/S | ✓ | test_cases.py, test_facility_modules.py |
-
-1. In einer Testeinrichtung mit Person, Fall, Episode, Ziel, Datei, Aufgabe und Übergabenotiz alle Module einschalten. Die gewohnten Einstiege und Datensätze sind erreichbar.
-2. Fälle eingeschaltet lassen und Episoden und Wirkungsziele ausschalten. Die Fallakte ist erreichbar. Einstiege und Direktadressen der Untermodule sind gesperrt.
-3. In einer Awareness-Testeinrichtung Personen, Aufgaben, Dateien und Übergabe abschalten. Als Fachkraft anonymen Kontakt und Strichliste nutzen und den Zeitstrom prüfen. Die Leitung findet die vorhandene Person über **Datenschutz → Betroffenenrechte**. Aktive Mindeststufen und Hausverbote verhindern den Wechsel in den Anonymbetrieb.
-4. Die Einrichtungseinstellungen auf einem vorbereiteten Offline-Profil synchronisieren. Navigation, Formulare und lokale Ansichten folgen den wirksamen Modulen.
-5. Alle Module einschalten. Person, Fall, Episode, Ziel, Datei, Aufgabe und Übergabenotiz sind wieder erreichbar. Audit und Berechtigungen am Bestand prüfen.
-
-**Status:** ☐ Offen
-
----
 
 </details>
 

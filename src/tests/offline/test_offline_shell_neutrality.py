@@ -219,13 +219,7 @@ class TestShellInventoryIsComplete:
     def test_every_offline_shell_view_is_covered(self, client):
         from core.views.offline import OfflineShellView
 
-        subclasses = []
-        pending = OfflineShellView.__subclasses__()
-        while pending:
-            view = pending.pop()
-            pending.extend(view.__subclasses__())
-            if view.template_name:
-                subclasses.append(view)
+        subclasses = OfflineShellView.__subclasses__()
         assert len(subclasses) == len(SHELL_URL_NAMES), (
             "Anzahl der OfflineShellView-Konkretisierungen weicht von SHELL_URL_NAMES ab — "
             f"{[c.__name__ for c in subclasses]}. Neue Shell => hier eintragen, sonst ist sie "

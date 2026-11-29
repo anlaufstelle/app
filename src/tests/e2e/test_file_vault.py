@@ -5,7 +5,7 @@ import os
 import pytest
 from playwright.sync_api import expect
 
-from ._helpers import SHELL_TIMEOUT_SECONDS, run_child, set_facility_module
+from ._helpers import SHELL_TIMEOUT_SECONDS, run_child
 
 pytestmark = pytest.mark.e2e
 
@@ -85,8 +85,7 @@ def _select_qualified_client(page, base_url, e2e_env):
             "--no-imports",
             "-c",
             "from core.models import Client; "
-            + "c = Client.objects.filter(facility__name='Hauptstelle', contact_stage='qualified', "
-            + "is_active=True, is_deleted=False).first(); "
+            + "c = Client.objects.filter(contact_stage='qualified').first(); "
             + "print(c.pk if c else '')",
         ],
         env=e2e_env,
@@ -165,32 +164,6 @@ class TestFileUploadAndDownload:
         download = download_info.value
         with open(download.path(), "rb") as f:
             assert f.read() == _VALID_PDF_BYTES
-
-    def test_switching_files_off_hides_the_form_and_existing_download(
-        self, authenticated_page, lead_page, base_url, e2e_env, _test_pdf
-    ):
-        lead_page.goto(f"{base_url}/events/new/", wait_until="domcontentloaded")
-        select_doc_type_and_wait(lead_page, "Beratungsgespräch", "text=Scan/Bescheid")
-        _select_qualified_client(lead_page, base_url, e2e_env)
-        lead_page.fill('input[name="thema"]', "E2E Dateimodul")
-        lead_page.set_input_files('input[name="scan-bescheid"]', _test_pdf)
-        lead_page.get_by_role("button", name="Speichern", exact=True).click()
-        link = lead_page.get_by_role("link", name="e2e-test.pdf")
-        expect(link).to_be_visible()
-        detail, download = lead_page.url, link.get_attribute("href")
-
-        set_facility_module(authenticated_page, base_url, "feature_file_vault", False)
-        try:
-            lead_page.goto(detail, wait_until="domcontentloaded")
-            expect(link).to_have_count(0)
-            expect(lead_page.get_by_text("Datei (Modul ausgeschaltet)")).to_be_visible()
-            assert lead_page.request.get(f"{base_url}{download}").status == 404
-            assert lead_page.request.get(f"{base_url}/attachments/").status == 404
-            lead_page.goto(f"{detail}edit/", wait_until="domcontentloaded")
-            expect(lead_page.locator('input[name="scan-bescheid"]')).to_have_count(0)
-        finally:
-            set_facility_module(authenticated_page, base_url, "feature_file_vault", True)
-        assert lead_page.request.get(f"{base_url}{download}").body() == _VALID_PDF_BYTES
 
     def test_download_creates_audit_log(self, lead_page, base_url, e2e_env, _test_pdf):
         """Downloading a file creates an AuditLog entry."""

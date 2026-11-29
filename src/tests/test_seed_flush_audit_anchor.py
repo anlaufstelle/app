@@ -27,7 +27,7 @@ import os
 import pytest
 from django.core.management import call_command
 from django.core.management.base import CommandError
-from django.db import DEFAULT_DB_ALIAS, DatabaseError, connection, connections, transaction
+from django.db import DatabaseError, connection, transaction
 
 from core.models import AuditLog, Facility, Organization
 from core.seed.flush import flush_seed_data
@@ -121,7 +121,7 @@ class TestFlushResetsTheAnchor:
             raise DatabaseError("commit failed")
 
         # The file is replaced before the commit; the commit then fails.
-        monkeypatch.setattr(connections[DEFAULT_DB_ALIAS], "commit", failing_commit)
+        monkeypatch.setattr(connection, "commit", failing_commit)
         with pytest.raises(DatabaseError):
             flush_seed_data()
         monkeypatch.undo()

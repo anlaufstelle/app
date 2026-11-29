@@ -330,7 +330,7 @@ class TestPdfVorlage:
             make_event(make_doc_type(f"Typ {key}", key))
 
         stats = backend.prepare_export(facility, backend.build_dataset(facility, DATE_FROM, DATE_TO)).summary
-        seite = render_to_string("core/export/sample_report_1_pdf.html", {"stats": stats, "show_person_metrics": True})
+        seite = render_to_string("core/export/sample_report_1_pdf.html", {"stats": stats})
         abschnitt = seite.split("Leistungen nach Kategorie")[-1].split("Altersverteilung")[0]
 
         for name in ("Kontakte", "Beratung", "Versorgung", "Vermittlung", "Vorfälle", "Schutz", "Gruppenangebote"):

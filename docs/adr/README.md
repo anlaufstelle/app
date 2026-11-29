@@ -92,7 +92,6 @@ Die Index-Titel entsprechen der Titelzeile der Datei ohne `ADR-NNN:`. Erläutern
 | [ADR-051](051-berichte-konfigurierbarkeit-zielbild.md) | Zielbild für Berichte-Konfigurierbarkeit und Kern-Konsolidierung | Accepted |
 | [ADR-052](052-strukturierte-feldfilter.md) | Strukturierte Feldfilter | Accepted |
 | [ADR-053](053-paketformat-v2-und-paketweg.md) | Paketformat v2 und Paketweg in der Oberfläche | Proposed |
-| [ADR-054](054-modulschalter-je-einrichtung.md) | Modulschalter je Einrichtung | Accepted |
 
 ## Backlog — geplante / noch zu schreibende ADRs
 

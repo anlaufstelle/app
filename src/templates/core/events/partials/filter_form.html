@@ -21,7 +21,6 @@ form must set settle:0 itself, or the replaced controls stay unbound for the set
 {% include "components/_saved_list_filter_selection.html" %}
 <input type="hidden" name="range" value="{{ filters.range|default:'' }}">
 {% include "components/_list_period_segments.html" with filter_target="#event-table" filter_spinner="event-filters-spinner" %}
-{% include "components/_list_day_window.html" with day_window=day_window only %}
 {% endblock %}
 {% block filter_panel %}
 {# The links stay outside the element that carries hx-include: they bring their own complete URL. #}
@@ -37,7 +36,6 @@ form must set settle:0 itself, or the replaced controls stay unbound for the set
             <option value="{{ item.pk }}" {% if item.pk|stringformat:"s" == filters.doc_type %}selected{% endif %}>{{ item.name }}</option>
             {% endfor %}
         </select></div>
-    {% if "clients" in features %}
     <div class="min-w-0"><label for="event-client" class="block text-xs text-ink-soft mb-1">{% translate "Person" %}</label>
         <select id="event-client" name="client" data-filter-persist-exclude class="w-full min-h-[44px] md:min-h-0 bg-surface border border-subtle rounded-[10px] px-3 py-2 text-[13px] text-ink-soft">
             <option value="">{% translate "Alle Personen" %}</option>
@@ -45,7 +43,6 @@ form must set settle:0 itself, or the replaced controls stay unbound for the set
             <option value="{{ item.pk }}" {% if item.pk|stringformat:"s" == filters.client %}selected{% endif %}>{{ item.pseudonym }}</option>
             {% endfor %}
         </select></div>
-{% endif %}
 {% if show_cases %}
     <div class="min-w-0"><label for="event-case" class="block text-xs text-ink-soft mb-1">{% translate "Fall" %}</label>
         <select id="event-case" name="case" data-filter-persist-exclude class="w-full min-h-[44px] md:min-h-0 bg-surface border border-subtle rounded-[10px] px-3 py-2 text-[13px] text-ink-soft">
@@ -69,14 +66,12 @@ form must set settle:0 itself, or the replaced controls stay unbound for the set
             <option value="{{ item.pk }}" {% if item.pk|stringformat:"s" == filters.time_filter %}selected{% endif %}>{{ item.label }}</option>
             {% endfor %}
         </select></div>
-    {% if "clients" in features %}
     <div class="min-w-0"><label for="event-anonymous" class="block text-xs text-ink-soft mb-1">{% translate "Anonym" %}</label>
         <select id="event-anonymous" name="anonymous" class="w-full min-h-[44px] md:min-h-0 bg-surface border border-subtle rounded-[10px] px-3 py-2 text-[13px] text-ink-soft">
             <option value="">{% translate "Alle Ereignisse" %}</option>
             <option value="yes" {% if filters.anonymous == "yes" %}selected{% endif %}>{% translate "Ja" %}</option>
             <option value="no" {% if filters.anonymous == "no" %}selected{% endif %}>{% translate "Nein" %}</option>
         </select></div>
-    {% endif %}
     <div class="min-w-0"><label for="event-created_via" class="block text-xs text-ink-soft mb-1">{% translate "Erfassungsweg" %}</label>
         <select id="event-created_via" name="created_via" data-filter-persist-exclude class="w-full min-h-[44px] md:min-h-0 bg-surface border border-subtle rounded-[10px] px-3 py-2 text-[13px] text-ink-soft">
             <option value="">{% translate "Alle Wege" %}</option>

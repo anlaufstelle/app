@@ -15,7 +15,7 @@
 {% subnav "verwaltung" %}
 <div id="standard-table" class="list-frame" data-list-frame data-list-table hx-select="#standard-table" hx-history="false">
     {% include "components/_standard_table_controls.html" %}
-    <form method="get" novalidate class="flex flex-wrap items-end gap-2 border-b border-subtle px-3 py-2">
+    <form method="get" class="flex flex-wrap items-end gap-2 border-b border-subtle px-3 py-2">
         {% for key, value in standard_table_search_params %}{% if key != "document_type" %}<input type="hidden" name="{{ key }}" value="{{ value }}">{% endif %}{% endfor %}
         {% if q %}<input type="hidden" name="q" value="{{ q }}">{% endif %}
         {% include "components/_form_field.html" with field=type_filter.document_type %}
@@ -38,9 +38,6 @@
                 {% if column.base == "name" %}
                 <td data-label="{% trans 'Name' %}"{% if column.linked %} class="font-semibold"{% endif %}>
                         <span data-testid="quick-template-name">{% table_value row_link column.linked %}{{ template.name }}{% endtable_value %}</span>
-                        {% if template.stale_prefill %}
-                        <p class="mt-1 text-sm text-ink-soft" data-testid="quick-template-stale-prefill">{% trans "Vorbelegungen prüfen" %}</p>
-                        {% endif %}
                     </td>
                 {% elif column.base == "id" %}
                 <td data-label="ID">{% table_cell_url row_link column.linked as cell_url %}{% include "components/_list_id.html" with pk=template.pk url=cell_url label=template.name testid="quick-template-edit-link" only %}</td>

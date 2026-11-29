@@ -273,15 +273,14 @@ it.each([null, "replacement-key"])("hides the old record when hydration changes 
     window.crypto_session.awaitReady = async () => {
         window.crypto_session.keyEpoch.mockResolvedValue(epoch);
     };
-    const read = epoch === null ? null : parkRead();
+    const read = parkRead();
     const loading = state.load();
-    if (read) await read.ready;
-    else await loading;
+    await read.ready;
     await Alpine.nextTick();
     expect.soft(root.querySelector("form")).toBeNull();
     expect.soft(root.querySelector("#displayed-note")).toBeNull();
     expect.soft(state.data).toBeNull();
     expect.soft(state.wiValues).toEqual({});
-    read?.resolve(bundle());
+    read.resolve(bundle());
     await loading;
 });

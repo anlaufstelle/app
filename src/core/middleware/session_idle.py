@@ -96,9 +96,9 @@ ZEITSTROM_WATCH_FOLLOWUP_PATHS = frozenset(
 
 
 def _is_zeitstrom_watch_background_request(request) -> bool:
-    if request.path_info == ZEITSTROM_WATCH_PATH:
+    if request.path == ZEITSTROM_WATCH_PATH:
         return True
-    return request.path_info in ZEITSTROM_WATCH_FOLLOWUP_PATHS and request.headers.get("X-Zeitstrom-Watch") == "1"
+    return request.path in ZEITSTROM_WATCH_FOLLOWUP_PATHS and request.headers.get("X-Zeitstrom-Watch") == "1"
 
 
 class SessionIdleRefreshMiddleware:
@@ -120,20 +120,16 @@ class SessionIdleRefreshMiddleware:
                 # laeuft anonym weiter und laeuft in den View-eigenen
                 # Login-Redirect (siehe Modul-Docstring).
                 return self.get_response(request)
-            # Path exemptions compare the routed path (``path_info``), so they
-            # also hold below a ``SCRIPT_NAME`` prefix (#2036).
             if (
                 # Offline-Queue-Replays sind Hintergrund-Sync, keine
                 # Nutzeraktivitaet (vgl. htmx_session.py, Refs #1419) — sie
                 # duerfen das Fenster nicht offen halten.
                 not request.headers.get("X-Offline-Replay")
                 # ... ebenso die restliche Sync-Sequenz (laeuft ohne den Marker).
-                and not request.path_info.startswith(BACKGROUND_SYNC_PATH_PREFIX)
+                and not request.path.startswith(BACKGROUND_SYNC_PATH_PREFIX)
                 # Der Live-Watcher und seine eng markierten Folge-Partials
                 # sind ebenfalls keine Nutzeraktivitaet (#1916).
                 and not _is_zeitstrom_watch_background_request(request)
-                # Navigation badge refreshes run without user interaction (#2036).
-                and request.path_info != "/partials/navigation/badges/"
             ):
                 self._renew_idle_window(request.session)
         return self.get_response(request)

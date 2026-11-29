@@ -6,12 +6,11 @@ from time import monotonic
 
 from django.core.exceptions import ValidationError
 from django.db import OperationalError, connection, transaction
-from django.db.models import Q
 from django.utils import timezone
 from django.utils.crypto import constant_time_compare, salted_hmac
 from django.utils.translation import gettext_lazy as _
 
-from core.models import Activity, AuditLog, Case, DocumentType, Settings
+from core.models import Activity, AuditLog, Case, DocumentType
 from core.services.audit import apply_allowlisted_update, audit_event, check_update_allowlist
 from core.services.case.state_contract import (
     EVENT_WRITE_GONE_MESSAGE,
@@ -112,7 +111,9 @@ def _lock_case_creation_protection(facility_id):
 
 
 @transaction.atomic
-def create_case(facility, user, client, title, lead_user=None, document_type=None, data_json=None):
+def create_case(
+    facility, user, client, title, lead_user=None, document_type=None, data_json=None, *, time_budget_minutes=None
+):
     """Create a new Case with status OPEN.
 
     M2 P5 (Refs #1058): ``document_type``/``data_json`` laufen durch
@@ -137,8 +138,6 @@ def create_case(facility, user, client, title, lead_user=None, document_type=Non
     # Art.-18-Gate (Refs #2045): ein neuer Fall ist neue inhaltliche
     # Verarbeitung, nicht Speicherung des Bestands.
     _lock_case_creation_protection(facility.pk)
-    if Settings.objects.filter(Q(feature_clients=False) | Q(feature_cases=False), facility=facility).exists():
-        raise ValidationError(_("Das Modul „Fälle“ ist ausgeschaltet."))
     assert_processing_allowed(client, lock=True)
     # Widerruf der Person auf der eben gesperrten Zeile: die Instanz stammt
     # aus einem Lesevorgang vor der Sperre. Eine Person im Papierkorb (auch
@@ -171,6 +170,7 @@ def create_case(facility, user, client, title, lead_user=None, document_type=Non
         lead_user=lead_user,
         document_type=document_type,
         data_json=data_json,
+        time_budget_minutes=Case._meta.get_field("time_budget_minutes").clean(time_budget_minutes, None),
     )
     case.save()
     audit_event(
@@ -196,6 +196,7 @@ def create_case(facility, user, client, title, lead_user=None, document_type=Non
 # kein Konflikt mit dem Formular.
 CASE_FORM_STATE_FIELDS = (
     "title",
+    "time_budget_minutes",
     "lead_user_id",
     "document_type_id",
     "data_json",
@@ -303,8 +304,12 @@ def update_case(case, user, *, expected_updated_at=None, expected_form_state=Non
     # versehentlich durchgereichte Felder. Läuft ZUERST — die
     # Mass-Assignment-Prüfung darf nicht vom Diff abhängen (Muster
     # ``update_client``, P4b).
-    allowed = {"title", "lead_user", "document_type", "data_json"}
+    allowed = {"title", "lead_user", "document_type", "data_json", "time_budget_minutes"}
     check_update_allowlist(fields, allowed)
+    if "time_budget_minutes" in fields:
+        fields["time_budget_minutes"] = Case._meta.get_field("time_budget_minutes").clean(
+            fields["time_budget_minutes"], case
+        )
 
     # M2 P5 (Refs #1058): Dynamikdaten gegen den *effektiven* Typ pruefen —
     # also gegen den neu uebergebenen, sonst gegen den bestehenden. Wird nur

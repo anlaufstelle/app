@@ -195,7 +195,6 @@ class ClientMetricsBackend(DatasetBackend):
     """Aktive Personen, Neuaufnahmen und Altersverteilung im Zeitraum."""
 
     name = _("Beispiel: Personen-Kennzahlen")
-    required_module = "clients"
     disclosure_dimensions = frozenset({"person_counts"})
     description = _("Zählt die Personen mit mindestens einem Ereignis im Zeitraum, aufgeschlüsselt nach Altersgruppe.")
     snapshot_enabled = False

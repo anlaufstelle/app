@@ -15,16 +15,15 @@ from django.utils.translation import gettext_lazy as _
 from django.views import View
 
 from core.constants import RATELIMIT_FREQUENT, RATELIMIT_MUTATION
-from core.models import AuditLog, Client, DocumentType, FieldTemplate, LegalHold
+from core.models import AuditLog, Client, DocumentType, FieldTemplate
 from core.models.attachment import Attachment
-from core.retention.legal_holds import active_legal_holds, exclude_clients_with_active_holds, owner_has_active_hold
+from core.retention.legal_holds import owner_has_active_hold
 from core.services.attachments import (
     AttachmentPurgeBlockedError,
     attachment_download_url,
     lock_attachment_rows_in_facility_order,
     purge_attachment_chain,
 )
-from core.services.attachments.crud import AttachmentReferenceBlockedError
 from core.services.audit import log_audit_event
 from core.services.case import cases_with_live_client
 from core.services.client.restriction import assert_processing_allowed, is_processing_restricted
@@ -47,8 +46,6 @@ from core.utils.formatting import format_file_size
 from core.utils.ratelimit import ratelimit
 from core.views.mixins import (
     AssistantOrAboveRequiredMixin,
-    ClientsRequiredMixin,
-    FeatureRequiredMixin,
     HTMXPartialMixin,
     LeadOrAdminRequiredMixin,
     StaffRequiredMixin,
@@ -68,33 +65,6 @@ def _owner_client_id(owner):
     if isinstance(owner, Client):
         return owner.pk
     return getattr(owner, "client_id", None)
-
-
-def _held_attachments(facility, attachments):
-    """Resolve the attachment owner protections for a visible page in bulk."""
-    client_ids = {_owner_client_id(item.owner) for item in attachments} - {None}
-    clients = Client.objects.for_facility(facility).filter(pk__in=client_ids)
-    held_clients = set(
-        clients.exclude(pk__in=exclude_clients_with_active_holds(clients, facility)).values_list("pk", flat=True)
-    )
-    dependencies = {}
-    for item in attachments:
-        targets = set()
-        if item.event_id:
-            targets.add(("Event", item.event_id))
-            if item.event.case_id:
-                targets.add(("Case", item.event.case_id))
-        if item.case_id:
-            targets.add(("Case", item.case_id))
-        dependencies[item.pk] = targets
-    target_ids = {pk for targets in dependencies.values() for _, pk in targets}
-    holds = active_legal_holds(LegalHold.objects.for_facility(facility).filter(target_id__in=target_ids))
-    held_targets = set(holds.values_list("target_type", "target_id"))
-    return {
-        item.pk
-        for item in attachments
-        if _owner_client_id(item.owner) in held_clients or dependencies[item.pk] & held_targets
-    }
 
 
 # MIME types that may be rendered inline in the browser without XSS risk
@@ -154,8 +124,6 @@ def load_case_owner(request, pk):
     einer entschluesselten Datei soll nicht allein von der Innenlogik eines
     Helfers abhaengen.
     """
-    if "cases" not in request.user.facility_features:
-        raise Http404
     return get_scoped_object(cases_with_live_client().select_related("document_type"), request, pk=pk, is_deleted=False)
 
 
@@ -214,13 +182,7 @@ def _attachment_disposition(mime_type, force_download):
     return "attachment"
 
 
-class FileVaultRequiredMixin(FeatureRequiredMixin):
-    required_feature = "file_vault"
-
-
-class AttachmentListView(
-    AssistantOrAboveRequiredMixin, FileVaultRequiredMixin, StandardTableMixin, HTMXPartialMixin, View
-):
+class AttachmentListView(AssistantOrAboveRequiredMixin, StandardTableMixin, HTMXPartialMixin, View):
     """Zentrale Datei-Uebersicht einer Einrichtung — owner-generisch.
 
     M24/AP4 (Refs #1738, ADR-039): Anhaenge haengen an Ereignis, Person ODER
@@ -301,8 +263,7 @@ class AttachmentListView(
                 ),
             )
 
-        clients_enabled = "clients" in user.facility_features
-        client_id = request.GET.get("client") if clients_enabled else None
+        client_id = request.GET.get("client")
         if client_id:
             # Die Person haengt je nach Owner an drei verschiedenen Stellen:
             # am Ereignis, direkt am Anhang (personen-eigen) oder am Fall.
@@ -316,8 +277,7 @@ class AttachmentListView(
         # analog dem Personen-Filter. Ein Fall-Anhang haengt entweder direkt
         # am Fall ODER an einem seiner Ereignisse — beide Zweige zaehlen fuer
         # "Alle Dateien dieses Falls".
-        cases_enabled = "cases" in user.facility_features
-        case_id = request.GET.get("case") if cases_enabled else None
+        case_id = request.GET.get("case")
         if case_id:
             if user.is_staff_or_above:
                 attachments = self._filter_by_uuid(
@@ -338,8 +298,7 @@ class AttachmentListView(
             attachments = self._filter_by_uuid(attachments, event_id, lambda value: Q(event_id=value))
 
         page = self.paginate(self.table_queryset(attachments.select_related("created_by")), request)
-        held = _held_attachments(facility, page) if page and user.is_lead_or_admin else set()
-        visible = [self._build_row(user, attachment, hold_blocked=attachment.pk in held) for attachment in page]
+        visible = [self._build_row(user, attachment) for attachment in page]
         filters = {
             "document_type": doc_type_id,
             "client": client_id,
@@ -411,11 +370,11 @@ class AttachmentListView(
             .distinct()
             .order_by("name")
         )
-        if not user.is_staff_or_above or "cases" not in user.facility_features:
+        if not user.is_staff_or_above:
             doc_types = doc_types.exclude(entity_type=DocumentType.EntityType.CASE)
         return doc_types
 
-    def _build_row(self, user, attachment, *, hold_blocked=False):
+    def _build_row(self, user, attachment):
         """Anzeige-Dict einer Zeile inklusive Owner-Spalte „Zugeordnet zu".
 
         ``attachment.owner`` branch't auf die ``*_id``-Spalten und greift erst
@@ -448,11 +407,8 @@ class AttachmentListView(
             # statt eines Links, den die Rolle ohnehin mit 403 quittiert
             # bekaeme; das Template blendet die Aktion dann komplett aus.
             "delete_url": (
-                reverse("core:attachment_delete", kwargs={"pk": attachment.pk})
-                if user.is_lead_or_admin and not hold_blocked
-                else ""
+                reverse("core:attachment_delete", kwargs={"pk": attachment.pk}) if user.is_lead_or_admin else ""
             ),
-            "hold_blocked": hold_blocked,
             # B4 (Refs #1781): kommt als Annotation mit; das Template zeigt den
             # Badge erst ab 2 — bei genau einer Version waere er nur Rauschen.
             "version_count": attachment.version_count,
@@ -504,11 +460,6 @@ class BaseAttachmentDownloadView(View):
     #: ``"event"`` | ``"client"`` | ``"case"`` — geht ins Audit-Detail und ins
     #: Fehler-Log; identisch zu ``Attachment.owner_type``.
     owner_type: str = ""
-
-    def dispatch(self, request, *args, **kwargs):
-        if "file_vault" not in request.user.facility_features:
-            raise Http404
-        return super().dispatch(request, *args, **kwargs)
 
     def get_owner(self, request, pk):
         """Stufe 1 — Owner facility-gescopt und nicht soft-geloescht laden."""
@@ -609,7 +560,7 @@ class AttachmentDownloadView(AssistantOrAboveRequiredMixin, BaseAttachmentDownlo
         return {**super()._audit_detail(owner, field_template), "event_id": str(owner.pk)}
 
 
-class ClientAttachmentDownloadView(AssistantOrAboveRequiredMixin, ClientsRequiredMixin, BaseAttachmentDownloadView):
+class ClientAttachmentDownloadView(AssistantOrAboveRequiredMixin, BaseAttachmentDownloadView):
     """Download eines **personen**-eigenen Anhangs (M24/AP4, Refs #1738)."""
 
     owner_type = "client"
@@ -636,7 +587,7 @@ class CaseAttachmentDownloadView(StaffRequiredMixin, BaseAttachmentDownloadView)
     ratelimit(key="user", rate=RATELIMIT_MUTATION, method="POST", block=True),
     name="post",
 )
-class AttachmentPurgeView(LeadOrAdminRequiredMixin, FileVaultRequiredMixin, View):
+class AttachmentPurgeView(LeadOrAdminRequiredMixin, View):
     """Ersatzloses (physisches) Loeschen einer Anhang-Versionskette — Refs #1874.
 
     **Was es vorher gab und was nicht.** Das *Entfernen* eines Anhangs existiert
@@ -718,8 +669,6 @@ class AttachmentPurgeView(LeadOrAdminRequiredMixin, FileVaultRequiredMixin, View
             .first()
         )
         if attachment is None:
-            raise Http404("Attachment not found")
-        if attachment.client_id and "clients" not in request.user.facility_features:
             raise Http404("Attachment not found")
         owner = OWNER_LOADERS[attachment.owner_type](request, attachment.owner_id)
         document_type = getattr(owner, "document_type", None)
@@ -879,11 +828,6 @@ class AttachmentPurgeView(LeadOrAdminRequiredMixin, FileVaultRequiredMixin, View
         except AttachmentPurgeBlockedError as exc:
             self._audit_blocked_attempt(request, owner, attachment, audit_names)
             messages.error(request, str(exc))
-            return redirect("core:attachment_list")
-        except AttachmentReferenceBlockedError as exc:
-            if exc.code == "active_legal_hold":
-                self._audit_blocked_attempt(request, owner, attachment, audit_names)
-            messages.error(request, exc.message)
             return redirect("core:attachment_list")
         except ValidationError as exc:
             # Refs #2379: Die Vorsperre in ``_lock_chain`` lehnt ab, wenn der

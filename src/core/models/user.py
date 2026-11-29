@@ -12,8 +12,6 @@ from django.utils.crypto import get_random_string, salted_hmac
 from django.utils.functional import cached_property
 from django.utils.translation import gettext_lazy as _
 
-from core.modules import facility_features
-
 # Sign-in attempts against a hash replaced concurrently before failing closed.
 REHASH_ATTEMPTS = 3
 
@@ -349,10 +347,6 @@ class User(AbstractUser):
         impliziert ein Passkey in der Praxis stets auch ein TOTP-Geraet.
         """
         return self.has_confirmed_totp_device or self.has_confirmed_webauthn_device
-
-    @cached_property
-    def facility_features(self):
-        return facility_features(self.facility)
 
     @property
     def mfa_enforced_deliberately(self):

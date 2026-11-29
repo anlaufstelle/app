@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load i18n nav_tags %}
+{% load i18n l10n nav_tags %}
 
 {% block title %}{{ case.title }} – Anlaufstelle{% endblock %}
 
@@ -10,13 +10,14 @@
 
 {# Rücklink-Konvention (§7.3, Refs #1813 T4, #1802): Ziel und Label kommen aus core.nav. #}
 {% back_link %}
+{% translate "Für diesen Fall besteht eine Aufbewahrungssperre (Legal Hold)." as legal_hold_message %}
+{% include "core/partials/_legal_hold_status.html" %}
 
 {# Header #}
 <div class="mb-5">
     <div class="flex items-start justify-between gap-3 flex-wrap">
-        <div class="min-w-0">
-            <h1 class="text-[26px] font-bold text-ink mb-2 break-words">{{ case.title }}</h1>
-            {% include "core/partials/_legal_hold_status.html" %}
+        <div>
+            <h1 class="text-[26px] font-bold text-ink mb-2">{{ case.title }}</h1>
             <div class="flex items-center gap-2 flex-wrap">
                 {% include "core/cases/partials/status_badge.html" with case=case %}
                 {# Kontext-Badge (Konzept #1802 §3.5): die Person des Falls, verlinkt. #}
@@ -95,6 +96,26 @@
 {# Zusatzfelder (M2/P8, Refs #1058, E18) — gemeinsames Read-only-Partial mit dem Personen-Detail. #}
 {% include "core/partials/dynamic_data_display.html" %}
 
+{% if time_budget %}
+<section class="card p-5 mb-6 space-y-2" aria-labelledby="case-time-budget-heading" data-testid="case-time-budget">
+    <h2 id="case-time-budget-heading" class="text-[12px] font-bold text-ink-muted uppercase tracking-wider">{% trans "Zeitbudget" %}</h2>
+    <dl class="flex flex-wrap gap-x-8 gap-y-2 text-sm">
+        <div><dt class="text-ink-muted">{% trans "Soll" %}</dt><dd>{% blocktranslate with minutes=time_budget.planned %}{{ minutes }} Min.{% endblocktranslate %}</dd></div>
+        {% if time_budget.has_duration_field %}
+        <div><dt class="text-ink-muted">{% trans "Ist" %}</dt><dd>{% blocktranslate with minutes=time_budget.used|floatformat:"-2" %}{{ minutes }} Min.{% endblocktranslate %}</dd></div>
+        <div><dt class="text-ink-muted">{% trans "Rest" %}</dt><dd>{% blocktranslate with minutes=time_budget.remaining|floatformat:"-2" %}{{ minutes }} Min.{% endblocktranslate %}</dd></div>
+        {% endif %}
+    </dl>
+    {% if time_budget.has_duration_field %}
+    <progress class="w-full accent-accent" value="{{ time_budget.progress|unlocalize }}" max="{{ time_budget.planned|unlocalize }}" aria-label="{% trans 'Verbrauchtes Zeitbudget' %}"></progress>
+    {% if time_budget.remaining < 0 %}<p class="text-sm text-ink">{% trans "Das Zeitbudget ist überschritten." %}</p>{% endif %}
+    {% if time_budget.missing %}<p class="text-sm text-ink-muted">{% blocktranslate count count=time_budget.missing %}{{ count }} Kontakt ohne Dauer{% plural %}{{ count }} Kontakte ohne Dauer{% endblocktranslate %}</p>{% endif %}
+    {% else %}
+    <p class="text-sm text-ink-muted">{% trans "Für die sichtbaren Kontakttypen ist kein Zeitdauerfeld verfügbar." %}</p>
+    {% endif %}
+</section>
+{% endif %}
+
 <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
     {# Events #}
     <div class="lg:col-span-2">
@@ -112,12 +133,8 @@
 
     {# Right column: placeholder sections #}
     <div class="space-y-6">
-        {% if "episodes" in user.facility_features %}
         {% include "core/cases/partials/episode_list.html" %}
-        {% endif %}
-        {% if "goals" in user.facility_features %}
         {% include "core/cases/partials/goals_section.html" %}
-        {% endif %}
     </div>
 </div>
 {% endblock %}

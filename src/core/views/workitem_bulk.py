@@ -30,7 +30,7 @@ from core.services.case import (
 from core.services.case.workitems import WorkItemBatchForbiddenError, workitems_for_read
 from core.services.saved_list_filters import preserve_saved_selection
 from core.utils.ratelimit import ratelimit
-from core.views.mixins import AssistantOrAboveRequiredMixin, WorkItemsRequiredMixin
+from core.views.mixins import AssistantOrAboveRequiredMixin
 from core.views.utils import parse_uuid_list
 from core.views.workitems import can_user_mutate_workitem
 
@@ -50,7 +50,7 @@ class BulkValidationError(Exception):
     ratelimit(key="user", rate=RATELIMIT_BULK_ACTION, method="POST", block=True),
     name="post",
 )
-class _BulkActionMixin(AssistantOrAboveRequiredMixin, WorkItemsRequiredMixin):
+class _BulkActionMixin(AssistantOrAboveRequiredMixin):
     """Shared helper for bulk WorkItem actions (Refs #267).
 
     Subclasses implement ``perform_action(request, workitems)`` which applies the

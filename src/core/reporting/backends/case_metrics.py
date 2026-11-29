@@ -169,7 +169,6 @@ class CaseMetricsBackend(DatasetBackend):
     """Neue, geschlossene und offene Faelle sowie betroffene Personen."""
 
     name = _("Beispiel: Fall-Kennzahlen")
-    required_module = "cases"
     disclosure_dimensions = frozenset({"case_counts"})
     description = _("Zählt die im Zeitraum angelegten und abgeschlossenen Fälle sowie den Fallbestand am Stichtag.")
     snapshot_enabled = False

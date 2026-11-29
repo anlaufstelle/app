@@ -27,7 +27,6 @@ from django.utils.text import format_lazy
 from django.utils.translation import gettext_lazy as _
 
 from core.models import Client, Event
-from core.modules import module_enabled
 from core.reporting.base import (
     EXCLUDED_KEY,
     BindungsEintrag,
@@ -462,7 +461,7 @@ class SampleReport1Backend(DatasetBackend):
 
         # (b) Ereignisse ohne Personenbezug — die Luecke in by_age_cluster
         # und unique_clients.
-        if counts["without_client"] and module_enabled(facility, "clients"):
+        if counts["without_client"]:
             share = round(counts["without_client"] * 100 / counts["events_in_period"])
             issues.append(
                 CompletenessIssue(
@@ -513,10 +512,6 @@ class SampleReport1Backend(DatasetBackend):
         # Transparenz analog ``build_external_report``-Metadaten: der Empfaenger
         # soll erkennen, ab welcher Fallzahl unterdrueckt wurde.
         summary = stamp_threshold(summary, threshold)
-        people_enabled = module_enabled(facility, "clients")
-        if not people_enabled:
-            for key in ("by_age_cluster", "unique_clients", "unique_clients_data_source"):
-                summary.pop(key, None)
 
         records = [{"category": row["name"], "count": row["count"]} for row in summary["by_category"]]
 
@@ -528,7 +523,6 @@ class SampleReport1Backend(DatasetBackend):
         completeness = [
             CompletenessIssue(code, _SUPPRESSED_MESSAGES[code], _ISSUE_SEVERITIES[code], count=None)
             for code in _EXPORT_ISSUE_CODES
-            if people_enabled or code != "events_without_client"
         ]
 
         return dataclasses.replace(result, records=records, summary=summary, completeness=completeness)

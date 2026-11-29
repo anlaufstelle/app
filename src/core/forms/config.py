@@ -35,7 +35,6 @@ from core.models import (
 from core.models.document_type import BAN_STAGE_REQUIRED_MESSAGE
 from core.models.report_key import EXCLUDED
 from core.models.slug import _RESERVED_SLUGS, _SLUG_RE, slug_base
-from core.modules import DOCUMENT_TYPE_MODULES, FILE_VAULT_DISABLED, facility_features, module_enabled
 from core.reporting.registry import (
     backends_for_report_key,
     diagnose_type_bindings,
@@ -281,16 +280,6 @@ class DocumentTypeForm(ReportKeyFormMixin, TailwindFormMixin, forms.ModelForm):
             "Die Typ-Höchstfrist beginnt am Ereignisdatum. Leer lässt die Stufenfrist gelten."
         )
         self.fields["entity_type"].required = False
-        features = facility_features(facility)
-        self.entity_module_disabled = False
-        if facility is not None:
-            disabled_types = {kind for kind, module in DOCUMENT_TYPE_MODULES.items() if module not in features}
-            if self.instance._state.adding:
-                entity_type = cast(forms.TypedChoiceField, self.fields["entity_type"])
-                choices = cast(list[tuple[str, str]], entity_type.choices)
-                entity_type.choices = [choice for choice in choices if choice[0] not in disabled_types]
-            else:
-                self.entity_module_disabled = self.instance.entity_type in disabled_types
         # Kompatibel mit bestehenden Ohne-JS-/API-Posts, die das neue Feld aus
         # #1886 noch nicht senden: Anlage nutzt den Modell-Default, Bearbeitung
         # behaelt die vorhandene Position statt sie still auf 0 zu setzen.
@@ -662,14 +651,6 @@ class FieldTemplateForm(ReportKeyFormMixin, TailwindFormMixin, forms.ModelForm):
             "Für andere Feldtypen die Vorlage deaktivieren und eine neue anlegen."
         )
         self.facility = facility
-        if facility is not None and not module_enabled(facility, "file_vault"):
-            field_type = cast(forms.TypedChoiceField, self.fields["field_type"])
-            if not self.instance._state.adding and self.instance.field_type == FieldTemplate.FieldType.FILE:
-                field_type.disabled = True
-                field_type.help_text = str(FILE_VAULT_DISABLED)
-            else:
-                choices = cast(list[tuple[str, str]], field_type.choices)
-                field_type.choices = [choice for choice in choices if choice[0] != FieldTemplate.FieldType.FILE]
         # The editor receives only identifiers from the shared usage service.
         self.used_option_slugs = set(used_option_slugs or ())
         self.used_option_slugs_attr = " ".join(sorted(self.used_option_slugs))
@@ -1035,9 +1016,10 @@ class DocumentTypeFieldAddForm(TailwindFormMixin, forms.Form):
                 templates = templates.filter(is_active=True).exclude(
                     Q(field_type=FieldTemplate.FieldType.FILE) | Q(slug__in=set(FIELD_TYPES) | ARTICLE_FORM_FIELDS)
                 )
-            self.fields["field_group"].queryset = FieldGroup.objects.filter(  # type: ignore[attr-defined]
-                document_type=doc_type
-            ).order_by("sort_order", "name")
+            else:
+                self.fields["field_group"].queryset = FieldGroup.objects.filter(  # type: ignore[attr-defined]
+                    document_type=doc_type
+                ).order_by("sort_order", "name")
             self.fields["field_template"].queryset = templates  # type: ignore[attr-defined]
 
     def clean_field_template(self) -> FieldTemplate:
@@ -1139,13 +1121,15 @@ class FieldConditionForm(TailwindFormMixin, forms.Form):
         self.document_type = document_type
         if document_type is not None:
             from core.services.config import block_ordered_dtf_queryset
-            from core.services.config.block_order import configurable_assignments
 
-            assignments = block_ordered_dtf_queryset(document_type)
-            self.fields["target_field"].queryset = assignments.filter(  # type: ignore[attr-defined]
-                pk__in=configurable_assignments(document_type)
+            # #1713-Folge: Dropdowns in globaler Block-Reihenfolge (wie das
+            # Formular rendert) — flaches sort_order hätte Positions-Ties.
+            self.fields["target_field"].queryset = block_ordered_dtf_queryset(  # type: ignore[attr-defined]
+                document_type
             )
-            self.fields["depends_on_field"].queryset = assignments.filter(  # type: ignore[attr-defined]
+            self.fields["depends_on_field"].queryset = block_ordered_dtf_queryset(  # type: ignore[attr-defined]
+                document_type
+            ).filter(
                 field_template__field_type__in=ALLOWED_SOURCE_FIELD_TYPES,
                 field_template__is_encrypted=False,
             )

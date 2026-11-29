@@ -199,7 +199,7 @@ importScripts("/static/js/url-patterns.js");
 // form that offers it and quick-exit.js, which ends a running measurement.
 // Refs #3056: refresh the store and queue together for immutable status intents.
 // Refs #2931: refresh the cached shells after underlining the consent links.
-const CACHE_NAME = "anlaufstelle-v80";
+const CACHE_NAME = "anlaufstelle-v78";
 // Refs #1546: Getrennter Laufzeit-Cache fuer den stale-while-revalidate-Zweig,
 // vom Namen des Precache abgeleitet — so benennt ein CACHE_NAME-Bump
 // automatisch auch den Runtime-Cache neu (alte Generation faellt im activate
@@ -240,7 +240,7 @@ const OFFLINE_CLIENT_LIST_SHELL_URL = "/offline/clients/";
 // standalone). Muster wie OFFLINE_CLIENT_LIST_SHELL_URL.
 const OFFLINE_WORKITEM_LIST_SHELL_URL = "/offline/workitems/";
 // Refs #1543 (#1499): generische, pk-lose Zeitstrom-Chronik-Shell fuer
-// das In-Place-Rendern an /zeitstrom/ (offline). PII-frei; offline-
+// das In-Place-Rendern an der Wurzel-URL / (offline). PII-frei; offline-
 // zeitstrom.js fuellt sie aus der verschluesselten IndexedDB
 // (listOfflineEventsAggregated, chronologisch inkl. anonymer Eintraege).
 const OFFLINE_ZEITSTROM_SHELL_URL = "/offline/zeitstrom/";
@@ -366,8 +366,6 @@ const APP_SHELL = [
     // Pre-Cache bliebe der Kalt-Offline-Pfad (/clients/) nach einem SW-Update ohne
     // Renderer.
     "/static/js/offline-client-list.js",
-    "/static/js/offline-shell.js",
-    "/static/js/contextual-back-link.js",
     // Refs #1543 (#1499): Die pk-losen Tab-Shells (offline_workitem_list.html
     // /offline_zeitstrom.html) rendern ueber offline-workitem-list.js bzw.
     // offline-zeitstrom.js; die Module werden NUR von ihren Templates geladen
@@ -459,16 +457,8 @@ const APP_SHELL = [
     "/offline/conflicts/",
 ];
 
-function _precacheRequests(paths) {
-    // A disabled facility module can reject an authenticated request. The
-    // per-language public shell remains the same account-neutral scaffold.
-    return paths.map(path => path.includes("?shell_language=")
-        ? new Request(new URL(path, self.location.origin), { credentials: "omit" })
-        : path);
-}
-
 self.addEventListener("install", (event) => {
-    event.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.addAll(_precacheRequests(APP_SHELL))));
+    event.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.addAll(APP_SHELL)));
 });
 
 // Refs #1948, #2556: repair missing public assets without blocking cached
@@ -492,7 +482,7 @@ async function _healPrecache(preferenceOnly = false) {
         for (const url of APP_SHELL) {
             if (!(await cache.match(url))) missing.push(url);
         }
-        if (missing.length > 0) await cache.addAll(_precacheRequests(missing));
+        if (missing.length > 0) await cache.addAll(missing);
     } catch (error) {
         console.warn("[offline] Precache repair failed", error);
     }
@@ -801,8 +791,7 @@ const SHELL_ROUTES = [
         shell: OFFLINE_EVENT_SHELL_URL,
     },
     {
-        matches: (url) => self.URL_PATTERNS.matchesPath(self.URL_PATTERNS.WORKITEM_NEW, url) ||
-            self.URL_PATTERNS.matchesPath(self.URL_PATTERNS.WORKITEM_EDIT, url),
+        matches: (url) => self.URL_PATTERNS.matchesPath(self.URL_PATTERNS.WORKITEM_NEW, url),
         shell: OFFLINE_WORKITEM_SHELL_URL,
     },
     // Refs #1533 (#1499): Personenliste (/clients/) — steht NACH dem
@@ -819,9 +808,13 @@ const SHELL_ROUTES = [
         matches: (url) => self.URL_PATTERNS.WORKITEM_LIST.test(url),
         shell: OFFLINE_WORKITEM_LIST_SHELL_URL,
     },
-    // Use the chronology at its own URL. Home falls back to /offline/.
+    // Refs #1543 (#1499): Zeitstrom-Chronik an der Wurzel-URL — isZeitstromRoot
+    // prueft pathname === "/" EXAKT (nur die Startseite). Der
+    // Online-Login-Redirect bleibt unberuehrt: die Kette greift ausschliesslich
+    // im Netz-Fehlerfall (respondWith-catch), nie online.
     {
-        matches: (url) => self.URL_PATTERNS.matchesPath(self.URL_PATTERNS.ZEITSTROM, url),
+        matches: (url) =>
+            Boolean(self.URL_PATTERNS.isZeitstromRoot && self.URL_PATTERNS.isZeitstromRoot(url)),
         shell: OFFLINE_ZEITSTROM_SHELL_URL,
     },
 ];
@@ -1187,11 +1180,6 @@ self.addEventListener("fetch", (event) => {
         //    Browser-Default „Sie sind offline / Chrome-Dino"
         event.respondWith(
             _fetchRead(request).then((response) => {
-                if ([502, 503, 504].includes(response.status) && !response.headers.has("Retry-After") &&
-                    request.headers.get("HX-Request") !== "true" && SHELL_ROUTES.some(route => route.matches(request.url))) {
-                    return _offlineNavigationAnswer(request)
-                        .then(page => _withNavigationNotice(page, _takeNavigationNotice(request)));
-                }
                 // Refs #2730: the POST may have timed out into the queue even
                 // though this GET succeeds. Show its notice on either document.
                 return _withNavigationNotice(response, _takeNavigationNotice(request));

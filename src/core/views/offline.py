@@ -12,23 +12,19 @@ from __future__ import annotations
 import hashlib
 import json
 
-from django.http import Http404, HttpResponse, JsonResponse
+from django.http import HttpResponse, JsonResponse
 from django.middleware.csrf import get_token
 from django.shortcuts import render
 from django.utils import timezone
 from django.utils.decorators import method_decorator
 from django.utils.http import parse_etags
-from django.utils.translation import gettext_lazy as _
 from django.views import View
 from django.views.decorators.csrf import ensure_csrf_cookie
 from django.views.generic import TemplateView
 
 from core.constants import RATELIMIT_OFFLINE_BUNDLE, RATELIMIT_OFFLINE_REVOCATIONS
-from core.models import AuditLog, Client, WorkItem
+from core.models import AuditLog, Client
 from core.services.audit import log_audit_event
-from core.services.case.workitems import DONE_PERIOD_CHOICES, DUE_FILTER_CHOICES, STATUS_FILTER_CHOICES
-from core.services.list_columns import BASE_FIELDS
-from core.services.list_ordering import LOCAL_CLIENT_SORT_KEYS
 from core.services.scoping import get_scoped_object
 from core.services.system import (
     OFFLINE_REVOCATION_RETENTION_SECONDS,
@@ -37,7 +33,7 @@ from core.services.system import (
     list_offline_client_revocations,
 )
 from core.utils.ratelimit import ratelimit
-from core.views.mixins import AssistantOrAboveRequiredMixin, ClientsRequiredMixin
+from core.views.mixins import AssistantOrAboveRequiredMixin
 
 # Refs #1410 (a): volatile Bundle-Metadaten, die sich pro Request aendern und
 # darum NICHT in den ETag einfliessen duerfen — sonst waere jede Antwort ein
@@ -68,7 +64,7 @@ def _bundle_etag(bundle: dict) -> str:
     return f'"{digest}"'
 
 
-class OfflineClientBundleView(AssistantOrAboveRequiredMixin, ClientsRequiredMixin, View):
+class OfflineClientBundleView(AssistantOrAboveRequiredMixin, View):
     """``GET /api/v1/offline/bundle/client/<uuid>/`` — serializer-filtered snapshot.
 
     Rate-limited per user because building a bundle reads every event the user
@@ -84,14 +80,6 @@ class OfflineClientBundleView(AssistantOrAboveRequiredMixin, ClientsRequiredMixi
     """
 
     http_method_names = ["get"]
-
-    def feature_unavailable(self):
-        # A module switch is reversible, so offline revalidation must not
-        # treat this response like revocation of an individual person.
-        return HttpResponse(
-            status=404,
-            headers={"X-Offline-Module-Disabled": "clients", "Cache-Control": "no-store, private"},
-        )
 
     @method_decorator(ratelimit(key="user", rate=RATELIMIT_OFFLINE_BUNDLE, method="GET", block=True))
     def get(self, request, pk):
@@ -307,7 +295,7 @@ class OfflineCsrfTokenView(View):
         return response
 
 
-class OfflineClientDetailView(AssistantOrAboveRequiredMixin, ClientsRequiredMixin, View):
+class OfflineClientDetailView(AssistantOrAboveRequiredMixin, View):
     """Offline-detail scaffold for ``/offline/clients/<uuid>/``.
 
     This is the link target of the offline workspace (``/offline/``, #1321):
@@ -413,15 +401,7 @@ class OfflineEventCreateShellView(OfflineShellView):
     template_name = "core/events/offline_create.html"
 
 
-class OfflineWorkItemsShellView(OfflineShellView):
-    def get(self, request, *args, **kwargs):
-        # Keep the public scaffold fetchable for anonymous SW precache.
-        if getattr(request, "current_facility", None) is not None and "workitems" not in request.user.facility_features:
-            raise Http404
-        return super().get(request, *args, **kwargs)
-
-
-class OfflineWorkItemCreateShellView(OfflineWorkItemsShellView):
+class OfflineWorkItemCreateShellView(OfflineShellView):
     """Scaffold an der kanonischen ``/workitems/new/``-URL (Refs #1522, #1499).
 
     ``offline-create.js`` (Alpine ``offlineWorkItemCreate``) liest das
@@ -451,31 +431,9 @@ class OfflineClientListShellView(OfflineShellView):
     """
 
     template_name = "core/clients/offline_list.html"
-    extra_context = {
-        "client_metadata": [
-            {
-                "name": "stage",
-                "label": _("Kontaktstufe filtern"),
-                "choices": Client.ContactStage.choices,
-                "empty_label": _("Alle Stufen"),
-                "model": "stageFilter",
-            },
-            {
-                "name": "age",
-                "label": _("Altersgruppe filtern"),
-                "choices": Client.AgeCluster.choices,
-                "empty_label": _("Alle Altersgruppen"),
-                "model": "ageFilter",
-            },
-        ],
-        "local_sort_columns": [
-            {"key": key, "base": key.split(":")[-1], "label": dict(BASE_FIELDS["client"])[key.split(":")[-1]]}
-            for key in LOCAL_CLIENT_SORT_KEYS
-        ],
-    }
 
 
-class OfflineWorkItemListShellView(OfflineWorkItemsShellView):
+class OfflineWorkItemListShellView(OfflineShellView):
     """Scaffold an der kanonischen ``/workitems/``-URL (Refs #1541, #1499).
 
     ``offline-workitem-list.js`` liest die aggregierten Offline-Arbeitsauftraege
@@ -486,13 +444,6 @@ class OfflineWorkItemListShellView(OfflineWorkItemsShellView):
     """
 
     template_name = "core/workitems/offline_workitem_list.html"
-    extra_context = {
-        "item_type_choices": WorkItem.ItemType.choices,
-        "priority_choices": WorkItem.Priority.choices,
-        "due_filter_choices": DUE_FILTER_CHOICES,
-        "status_filter_choices": STATUS_FILTER_CHOICES,
-        "done_period_choices": DONE_PERIOD_CHOICES,
-    }
 
 
 class OfflineZeitstromShellView(OfflineShellView):

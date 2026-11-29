@@ -4,6 +4,7 @@ import uuid
 
 from django.conf import settings
 from django.contrib.postgres.indexes import GinIndex
+from django.core.validators import MinValueValidator
 from django.db import models
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
@@ -39,6 +40,9 @@ class Case(DynamicDataEncryptionMixin, SoftDeletableModel):
         ),
     )
     title = models.CharField(max_length=200, verbose_name=_("Titel"))
+    time_budget_minutes = models.PositiveIntegerField(
+        null=True, blank=True, validators=[MinValueValidator(1)], verbose_name=_("Zeitbudget in Minuten")
+    )
     status = models.CharField(
         max_length=20,
         choices=Status.choices,

@@ -13,7 +13,6 @@ Replay bekommt nach einem festgeschriebenen Schreibvorgang die Antwort
 seinen Redirect, und eine Middleware-Weiterleitung trägt den Marker nie.
 """
 
-import datetime as dt
 import json
 
 import pytest
@@ -96,22 +95,6 @@ class TestEventReplayConfirmation:
         )
         event = Event.objects.get(document_type=doc_type_contact, created_by=staff_user)
         _assert_saved(response, event.pk)
-
-    @pytest.mark.parametrize(("fold", "utc_hour"), [("0", 0), ("1", 1)])
-    def test_replay_stores_both_hours_of_the_dst_fold(
-        self, client, staff_user, doc_type_contact, client_identified, fold, utc_hour
-    ):
-        client.force_login(staff_user)
-        payload = {
-            **_event_payload(doc_type_contact, client_identified),
-            "occurred_at": "2026-10-25T02:30",
-            "occurred_at_fold": fold,
-        }
-        response = client.post(reverse("core:event_create"), payload, **REPLAY_HEADERS)
-
-        event = Event.objects.get(document_type=doc_type_contact, created_by=staff_user)
-        _assert_saved(response, event.pk)
-        assert event.occurred_at.astimezone(dt.UTC) == dt.datetime(2026, 10, 25, utc_hour, 30, tzinfo=dt.UTC)
 
     def test_create_replay_leaves_no_flash_message_behind(
         self, client, staff_user, doc_type_contact, client_identified
@@ -329,41 +312,6 @@ class TestWorkItemReplayConfirmation:
             **REPLAY_HEADERS,
         )
         _assert_saved(response, sample_workitem.pk)
-        sample_workitem.refresh_from_db()
-        assert response.json()["updated_at"] == sample_workitem.updated_at.isoformat()
-
-    @pytest.mark.parametrize("headers", [REPLAY_HEADERS, LEGACY_REPLAY_HEADERS])
-    def test_standalone_status_replay_confirms_current_snapshot(self, client, staff_user, facility, headers):
-        client.force_login(staff_user)
-        workitem = WorkItem.objects.create(facility=facility, created_by=staff_user, title="Aufgabe ohne Person")
-        response = client.post(
-            reverse("core:workitem_status_update", kwargs={"pk": workitem.pk}),
-            {"status": WorkItem.Status.DONE, "expected_updated_at": workitem.updated_at.isoformat()},
-            **headers,
-        )
-        workitem.refresh_from_db()
-        assert workitem.status == WorkItem.Status.DONE
-        if headers == LEGACY_REPLAY_HEADERS:
-            assert response.status_code == 302
-            assert response.headers.get(OFFLINE_REPLAY_RESULT_HEADER) is None
-        else:
-            _assert_saved(response, workitem.pk)
-            assert response.json()["updated_at"] == workitem.updated_at.isoformat()
-            assert response.json()["workitem_status"] == {
-                "status": WorkItem.Status.DONE,
-                "completed_at": workitem.completed_at.isoformat(),
-                "assigned_to_pk": "",
-            }
-
-    def test_status_replay_of_linked_task_keeps_its_redirect(self, client, staff_user, sample_workitem):
-        client.force_login(staff_user)
-        response = client.post(
-            reverse("core:workitem_status_update", kwargs={"pk": sample_workitem.pk}),
-            {"status": WorkItem.Status.DONE, "expected_updated_at": sample_workitem.updated_at.isoformat()},
-            **REPLAY_HEADERS,
-        )
-        assert response.status_code == 302
-        assert response.headers.get(OFFLINE_REPLAY_RESULT_HEADER) is None
 
 
 @pytest.mark.django_db

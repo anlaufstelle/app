@@ -8,7 +8,6 @@ from unittest import mock
 import pytest
 from django.contrib import messages
 from django.contrib.messages import get_messages
-from django.core.exceptions import ValidationError
 from django.core.management import call_command
 from django.db import IntegrityError
 from django.urls import reverse
@@ -697,14 +696,6 @@ class TestRetentionDashboardView:
 
 @pytest.mark.django_db
 class TestRetentionApproveView:
-    def test_conflict_message_is_escaped_before_htmx_swap(self, client, lead_user, proposal):
-        client.force_login(lead_user)
-        with mock.patch("core.views.retention.approve_proposal", side_effect=ValidationError("Wert <Grenze>")):
-            response = client.post(reverse("core:retention_approve", args=[proposal.pk]), HTTP_HX_REQUEST="true")
-
-        assert response.status_code == 409
-        assert response.content.decode() == "Wert &lt;Grenze&gt;"
-
     def test_approve_changes_status(self, client, lead_user, proposal):
         client.force_login(lead_user)
         prime_first_approval(proposal)
