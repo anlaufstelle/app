@@ -8,8 +8,6 @@ Deckt ab:
 - Rate-Limiting (5 fehlgeschlagene Logins)
 """
 
-import os
-
 import pytest
 from playwright.sync_api import expect
 
@@ -19,22 +17,6 @@ from tests.e2e._selectors import find_client_link
 from ._helpers import SEED_PASSWORD, SHELL_TIMEOUT_SECONDS, run_child
 
 pytestmark = pytest.mark.e2e
-
-
-def test_public_instance_name_stays_visible_after_login_error(page, base_url):
-    name = os.environ.get("PUBLIC_INSTANCE_NAME", "").strip() or "Anlaufstelle"
-    page.set_viewport_size({"width": 320, "height": 850})
-    page.goto(f"{base_url}/login/")
-
-    page.locator("#id_username").fill("invalid-local-user")
-    page.locator("#id_password").fill("invalid-local-password")
-    page.locator("#login-form button[type=submit]").click()
-
-    expect(page.locator("#login-errors")).to_be_visible()
-    expect(page).to_have_title(f"Anmelden — {name}")
-    heading = page.get_by_role("heading", name=name, exact=True)
-    expect(heading).to_be_visible()
-    assert heading.evaluate("heading => heading.scrollWidth <= heading.clientWidth")
 
 
 class TestLoginAllRoles:

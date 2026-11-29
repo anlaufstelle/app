@@ -262,8 +262,6 @@ class TestLegalHoldBlocks:
         self, staff_page, lead_page, base_url, e2e_env, purge_data, _test_pdf
     ):
         _upload(staff_page, base_url, purge_data["client_a"], _test_pdf)
-        page = lead_page
-        url = _delete_url(page, base_url, purge_data["client_a"])
         _run_shell(
             "from core.models import Client, LegalHold, User\n"
             'u = User.objects.get(username="emma")\n'
@@ -274,9 +272,8 @@ class TestLegalHoldBlocks:
             e2e_env,
         )
 
-        _open_overview(page, base_url, purge_data["client_a"])
-        page.wait_for_selector("[data-testid='attachment-read-only']", timeout=30000)
-        assert page.locator("[data-testid='attachment-delete-link']").count() == 0
+        page = lead_page
+        url = _delete_url(page, base_url, purge_data["client_a"])
         page.goto(url)
         page.wait_for_selector("[data-testid='attachment-purge-blocker-hold']", timeout=30000)
         assert page.locator("[data-testid='attachment-purge-confirm']").is_disabled()

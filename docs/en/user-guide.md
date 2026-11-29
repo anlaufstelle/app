@@ -174,7 +174,7 @@ Invalid calendar dates (such as `2026-02-30`) and values outside the permitted b
 
 ## 2. Home — Timeline
 
-The **Timeline** (`/`) brings contacts, system activities, tasks and entry bans together in a chronological daily feed. Open the [home page for your role](#2a-work-center) separately.
+The **Timeline** (`/zeitstrom/`) brings contacts, system activities, tasks and entry bans together in a chronological daily feed. Open the [home page for your role](#2a-work-center) at `/`.
 
 On a phone, the main list title sits next to the exit button. On pages with a back link, the link appears in that spot. Use the search button to open the search field. Press **Esc** to close it and return to the button.
 
@@ -309,8 +309,6 @@ Events list screenshots: [Desktop](../screenshots/kontakte-en.webp) · [Mobile](
 
 **Combine filters:** The toolbar at the top of the list (see [How the lists are laid out](#how-the-lists-are-laid-out)) shows the period quick selection **Today | Week | Month | Period** and the **Filters** button on the left. The button opens the filter panel (below the button in a wide window, otherwise as a sheet at the bottom edge) and shows the number of active filters in brackets. While filters are active, each one appears below the toolbar as a chip; **×** on a chip removes exactly that filter, and **Reset all** opens the unfiltered list. Changes apply immediately. Selecting a type adds its permitted field filters to the panel. When the panel opens, focus moves to its first field; **Esc** closes it and returns focus to the button. Without JavaScript the panel can still be expanded and **Filter** replaces immediate filtering.
 
-**Day and shift:** The **Day and shift** button in the toolbar switches on a day selection. It shows a day with arrows to the previous and the next day and, next to it, the choice of **All day** or a configured shift with its times; a night shift reaches into the following day. The list then shows the same contacts for this shift as the Timeline. **Off** removes the day and shift again; search, other filters and sorting stay. The selection also works with the keyboard and without JavaScript. The **Day and shift** widget on the [home page](#2a-work-center) opens the list with the selection switched on.
-
 | Filter | Use |
 |---|---|
 | **Today / Week / Month** | Quick selection for today, the current week (Monday to Sunday) or the current month; selecting the chosen quick selection again clears it. **Last month** is in the panel |
@@ -341,7 +339,7 @@ The list offers no export; export options remain under [Statistics and Export](#
 
 ### Activity list
 
-The **activity list** (`/activities/`) shows the Timeline's activities across several days. Open it through **Activities** in the sidebar, **More → Activities** on mobile, or in the Timeline with the **Activities** filter through **Open activity list**; the list then carries over the day and a selected shift. The toolbar filters by **Action**, **Object type**, period (**From** / **To**) and **Shift**; the header search field finds activities by the person's pseudonym or the name of the account that performed them. As in the event list, **Day and shift** switches on the day selection with arrows and shift choice; the list then shows the same activities for this shift as the Timeline, and **Off** removes the selection again.
+The **activity list** (`/activities/`) shows the Timeline's activities across several days. Open it through **Activities** in the sidebar, **More → Activities** on mobile, or in the Timeline with the **Activities** filter through **Open activity list**; the list then carries over the day and a selected shift. The toolbar filters by **Action**, **Object type**, period (**From** / **To**) and **Shift**; the header search field finds activities by the person's pseudonym or the name of the account that performed them.
 
 The newest activities come first, split into pages. Clicking the **Description** expands the details in the same row, also with the keyboard and without JavaScript; **Go to object** opens the affected entry if you may open it. You see the same activities as in the Timeline; assistants see no activities on cases and milestones.
 
@@ -355,11 +353,7 @@ If you sign in without a direct link, you open the overview for your role. In th
 
 Use **Customize dashboard** to choose and rearrange the widgets for your role. The preference belongs to your account within the facility. **Restore role defaults** resets the layout.
 
-The home page offers widgets for reminders, your recent edits and quick templates. Each area has its own quick template widget: **Contact quick templates** from Assistant upwards, **Person quick templates**, **Case quick templates**, **Episode quick templates** and **Task quick templates** from Social worker upwards, and **Article quick templates** for Managers and Application support. Each widget shows only the templates you may also use in the matching create form. A click opens the form with the template's values; an episode template first asks for the open case the episode belongs to. If an area has no template, the widget shows a link to the create form, for episodes to the cases area.
-
-The **Day and shift** widget leads to the Timeline, events and activities of a given day and shift. The arrows change the day, and the selection next to them offers **All day** and the configured shifts with their times. The **Timeline**, **Events** and **Activities** links then open exactly this day and shift; all three show the same entries for the same shift. Add the widget under **Customize dashboard**.
-
-To pin a shortcut to the home page, open the details of a saved view or filter. Your home page shows up to ten pinned views. If a view can no longer be used, its shortcut opens the view details, where you can adjust or unpin it.
+The home page offers widgets for reminders, your recent edits and quick templates for contacts. To pin a shortcut to the home page, open the details of a saved view or filter. Your home page shows up to ten pinned views. If a view can no longer be used, its shortcut opens the view details, where you can adjust or unpin it.
 
 Expand or collapse the details in the **Entry bans** widget. Changes to visible entry bans bring the updated notice back. You can still open the visible count if you hide the widget.
 
@@ -393,7 +387,7 @@ In People, Contacts, Cases, field templates, documentation types, **Quick templa
 
 Sort People, Contacts, Cases and the field-template overview with the **column headings**, in three steps: the first click on a sortable heading sorts ascending, the second descending, and the third restores the list's **Default order**. Narrow windows and smartphones have no column headings; there the toolbar offers the **Sort order** selection with column, direction and **Default order**. Without JavaScript, a **Sort** button appears beside that selection. Sorting applies to all filtered results before pagination. Filters and the selected personal view are retained; changing the sort starts on the first page.
 
-The list sorts by **one column** at a time. The **ID** can be sorted in all four lists as well. Missing or inapplicable values come last in both directions; equal values have a stable order. Readable text, number, date, boolean and single-choice fields can be sorted where offered. Encrypted fields, time fields, files, multiple-choice fields and usage summaries or counts cannot be sorted and are labelled accordingly. Sorting grants no additional read permissions. An explicit sort removes the Events list's day groups; each contact still shows its date and time.
+The list sorts by **one column** at a time. Missing or inapplicable values come last in both directions; equal values have a stable order. Readable text, number, date, boolean and single-choice fields can be sorted where offered. Encrypted fields, time fields, files, multiple-choice fields and usage summaries or counts cannot be sorted and are labelled accordingly. Sorting grants no additional read permissions. An explicit sort removes the Events list's day groups; each contact still shows its date and time.
 
 ### Saving and reusing filters
 
@@ -449,9 +443,7 @@ Your own deletion requests, merges and stage downgrades require individual revie
 
 ## 2c. Knowledge base
 
-Under **Knowledge**, every role from Assistant upwards reads the facility's published articles, as far as the role covers the sensitivity level of the article type. Managers and Application support write, publish and archive articles under **Knowledge → Editorial**.
-
-The overview groups the articles by category. The category selection above the articles limits it to one category, and **All categories** removes the limit. The category works together with the header search; **Clear search** keeps the chosen category. Without JavaScript, **Filter** applies the selection.
+Under **Knowledge**, every role from Assistant upwards reads the facility's published articles. Managers and Application support write, publish and archive articles under **Knowledge → Editorial**.
 
 ### Tables in articles
 
@@ -459,15 +451,13 @@ Articles are written in Markdown. A table consists of a header row, a separator 
 
 ### Article types and additional fields
 
-If the facility has several article types, first choose the **Document type** when you create an article. The additional fields of that type then appear below the title, category and content fields; without JavaScript, **Load additional fields** loads them. If you save before the fields of the chosen type have loaded, the application loads these fields first and does not save yet. Without a chosen type it does not save either, also when a second article type was added while you were writing; your input stays in the form. When you change the type, title, category, content and shared additional fields keep their input. If input in additional fields would be dropped, the application names them and asks first: **Keep type** keeps the type and your input, **Change type** discards the fields it names (see [Changing the documentation type](#changing-the-documentation-type)). Without JavaScript the application asks the same question after **Load additional fields** or when saving. A saved article keeps its type; the editor names it below the buttons as **Document type**. Above the fields, a note explains that published articles are visible to staff of the facility whose role covers the sensitivity level of the documentation type. The article type can arrange additional fields in groups and show single fields only under conditions. In the reading view, filled additional fields appear below the content, in the same order and with the same groups as in the form; empty fields and an unticked yes/no field are not shown there.
+If the facility has several article types, first choose the **Document type** when you create an article. The additional fields of that type then appear below the title, category and content fields; without JavaScript, **Load additional fields** loads them. If you save before the fields of the chosen type have loaded, the application loads these fields first and does not save yet. Without a chosen type it does not save either, also when a second article type was added while you were writing; your input stays in the form. When you change the type, title, category, content and shared additional fields keep their input. If filled additional fields would be dropped, the application names them and asks first: **Keep type** keeps the type and your input, **Change type** discards the fields it names. A saved article keeps its type. In the reading view, filled additional fields appear below the content; empty fields and an unticked yes/no field are not shown there.
 
 ### Editorial: filters, views and bulk actions
 
-**Knowledge → Editorial** filters by status, category and documentation type. The **Filters** panel offers **Last modified on** as a quick selection or with your own date bounds and the field filters of the article types. Without a chosen type, the panel offers the filterable additional fields of all article types; a condition then matches the articles of every type that has all chosen fields. Choosing a type limits the field filters to that type. If you change the type or remove its chip, the field conditions are dropped. Through the **Views** menu you save filters and views with columns, including **Created by**, and sorting as in the other lists (see [Personal list views](#2b-personal-list-views)).
+**Knowledge → Editorial** filters by status, category and documentation type. The **Filters** panel offers **Last modified on** as a quick selection or with your own date bounds and, once a type is chosen, its field filters. Through the **Views** menu you save filters and views with columns, including **Created by**, and sorting as in the other lists (see [Personal list views](#2b-personal-list-views)).
 
 In the details of a saved filter with conditions, **Pin filter** adds it as a button to the Editorial toolbar; a click loads it, and **Unpin filter** removes it again. Selected articles on the current page can be archived or reactivated together after the review page (see [Working on several entries](#working-on-several-entries)).
-
-The Editorial **Article statistics** do not count articles under an active legal hold, just as the overview and Editorial hide them. Once the hold is released, they count again; the same evaluation can therefore show different figures before and after.
 
 ## 3. Documenting a Contact (Creating an Event)
 
@@ -489,14 +479,6 @@ You will be redirected to the detail view of the newly created entry. A success 
 
 > **Tip:** If you create a contact from the person detail page, the person is already pre-filled.
 
-### Changing the documentation type
-
-When you create a contact, a person, a case, an episode, a task or an article, you can change the documentation type without losing your input. Fixed entries such as time, person or title stay, and so do additional fields that the new type also has.
-
-If input in additional fields would be dropped, the dialog **Change the documentation type?** opens before the change and names every affected field. Values filled in by a quick template, or already in the new form after **Save & next contact**, count as input too. **Keep type** or **Esc** leaves type and input unchanged, **Change type** applies the new type and discards the named fields. Focus then returns to the type selection.
-
-While the fields of the new type load, "Loading additional fields …" is shown and the form does not save yet. If loading fails, the previous fields stay and the message "Could not load the additional fields." offers **Try again**. The dialog requires JavaScript; for articles the application asks the same question without JavaScript too. Offline capture does not offer the dialog. For a type change on a saved person or case, the confirmation described in [File attachments](#file-attachments) applies.
-
 ### Measuring the Duration with the Stopwatch
 
 If your facility has enabled the stopwatch on the **Duration** field, **Start**, **Pause**, **Stop** and **Reset** appear below the field when you create a contact.
@@ -512,7 +494,7 @@ If your facility has enabled the stopwatch on the **Duration** field, **Start**,
 
 ### Quick Templates
 
-If application support has set up **quick templates** for recurring patterns (e.g., "Counseling 30 min", "Standard check-in"), they appear at the top of the create form for contacts, people, cases, episodes, tasks and knowledge articles. On the [home page](#2a-work-center), a separate quick template widget can be added for each of these areas.
+If application support has set up **quick templates** for recurring patterns (e.g., "Counseling 30 min", "Standard check-in"), they appear at the top of the create form for contacts, people, cases, episodes, tasks and knowledge articles. Templates for contacts are also offered by a [home page](#2a-work-center) widget.
 
 - **Click a template** to open the form with the matching documentation type and the template's saved values.
 - **You can still edit every field** before saving -- the template provides defaults, not a locked form.
@@ -738,12 +720,6 @@ Navigate to **Tasks** (`/workitems/`). The inbox shows:
 - **Open:** New tasks and hints assigned to you or not yet assigned to anyone
 - **In Progress:** Tasks that you (or colleagues) have taken on
 - **Completed in the last 7 days:** Items completed or dismissed
-
-### Counters in the navigation
-
-On the **Tasks** navigation item, a counter shows the open tasks assigned to you or not yet assigned to anyone; a red counter next to it names the overdue ones. The **Privacy** area and its **Deletion requests** and **Rectifications** tabs show the open requests you may review there. The counters show numbers only, no content; at zero no counter appears.
-
-The counters update themselves without reloading the page: in a visible tab every 30 seconds, and immediately when you return to the tab or the connection comes back. This update does not count as activity; an open tab does not keep your session alive, and after the automatic sign-out your next click leads to the sign-in page as usual. After signing out, or when you lack the permission, the updates stop. During a disruption, the last numbers shown stay in place.
 
 ### Changing Status
 
@@ -1069,7 +1045,7 @@ For assignments without a reliable internet connection -- for example, outreach 
 
 **During the assignment (offline):**
 
-- **People, tasks, and the timeline stay available at their usual address:** The **person list** (`/clients/`), the **task list** (`/workitems/`), and the **timeline** as the start page (`/`) render offline the same local excerpt as online -- assembled from your taken-along people, in the usual look. The task list and timeline also show **anonymous or person-less entries** (standalone tasks, contacts without a person), clearly marked as such; the timeline is deliberately labeled a "local record" -- it shows only the offline-available activity, not the facility's complete history. You no longer need a separate offline start page for this. Like the online list, the offline task list shows each task's ID, offline in full length and without a link.
+- **People, tasks, and the timeline stay available at their usual address:** The **person list** (`/clients/`), the **task list** (`/workitems/`), and the **timeline** (`/zeitstrom/`) render offline the same local excerpt as online -- assembled from your taken-along people, in the usual look. The task list and timeline also show **anonymous or person-less entries** (standalone tasks, contacts without a person), clearly marked as such; the timeline is deliberately labeled a "local record" -- it shows only the offline-available activity, not the facility's complete history. You no longer need a separate offline start page for this.
 - Open a taken-along person as usual via their detail page -- the view stays at the **normal address** and is built from the encrypted offline store (no separate "offline" link anymore).
 - You can **record new events** (via **"Document contact"**) and **edit existing ones**; entries are stored encrypted locally (AES-GCM-256; the key is derived from your password) and sent automatically once you are back online. **File attachments** cannot be captured offline -- add them once you are back online.
 - **Capture anywhere offline:** you no longer need an **open person dossier**. Offline, tap **"Document contact"** or **"Create task"** in the **"+" menu** (or open the forms `/events/new/` / `/workitems/new/` directly) -- a real capture form opens **at the usual address**: pick a document type, optionally assign a person you took offline, and save.
@@ -1401,5 +1377,5 @@ Phone, email, date and address patterns are detected heuristically and locally o
 
 <!-- translation-source: docs/user-guide.md -->
 <!-- translation-version: v0.99.12 -->
-<!-- source-hash: 962e39d99e8f43c9e58ebfada3b9b450e4f3426e -->
-<!-- translation-date: 2026-11-29 -->
+<!-- source-hash: a12b8d4b32b14a02587f5fe747b042dfffdd9860 -->
+<!-- translation-date: 2026-11-21 -->

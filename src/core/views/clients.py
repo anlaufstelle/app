@@ -26,7 +26,7 @@ from core.forms.clients import (
 )
 from core.models import AuditLog, Client, DocumentType, Event, RectificationRequest, WorkItem
 from core.models import Case as CaseModel
-from core.retention.legal_holds import client_has_active_hold, has_active_hold
+from core.retention.legal_holds import client_has_active_hold
 from core.services.attachments import (
     build_attachment_context,
     finalize_staged_files,
@@ -314,15 +314,10 @@ class ClientDetailView(AssistantOrAboveRequiredMixin, View):
             .order_by("-created_at")
         )
 
-        active_legal_hold = client_has_active_hold(client)
-        active_client_hold = active_legal_hold and has_active_hold(facility, "Client", client.pk)
         context = {
             "client": client,
             "events": events,
-            "active_legal_hold": active_legal_hold,
-            "active_client_hold": active_client_hold,
-            "show_client_action_overflow": request.user.is_staff_or_above
-            and (request.user.is_lead_or_admin or not active_client_hold),
+            "active_legal_hold": client_has_active_hold(client),
             "workitems": workitems,
             "active_bans": active_bans,
             "history_deferred": pending_history_count(client),

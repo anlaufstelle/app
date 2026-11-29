@@ -240,7 +240,7 @@ const OFFLINE_CLIENT_LIST_SHELL_URL = "/offline/clients/";
 // standalone). Muster wie OFFLINE_CLIENT_LIST_SHELL_URL.
 const OFFLINE_WORKITEM_LIST_SHELL_URL = "/offline/workitems/";
 // Refs #1543 (#1499): generische, pk-lose Zeitstrom-Chronik-Shell fuer
-// das In-Place-Rendern an der Wurzel-URL / (offline). PII-frei; offline-
+// das In-Place-Rendern an /zeitstrom/ (offline). PII-frei; offline-
 // zeitstrom.js fuellt sie aus der verschluesselten IndexedDB
 // (listOfflineEventsAggregated, chronologisch inkl. anonymer Eintraege).
 const OFFLINE_ZEITSTROM_SHELL_URL = "/offline/zeitstrom/";
@@ -808,13 +808,9 @@ const SHELL_ROUTES = [
         matches: (url) => self.URL_PATTERNS.WORKITEM_LIST.test(url),
         shell: OFFLINE_WORKITEM_LIST_SHELL_URL,
     },
-    // Refs #1543 (#1499): Zeitstrom-Chronik an der Wurzel-URL — isZeitstromRoot
-    // prueft pathname === "/" EXAKT (nur die Startseite). Der
-    // Online-Login-Redirect bleibt unberuehrt: die Kette greift ausschliesslich
-    // im Netz-Fehlerfall (respondWith-catch), nie online.
+    // Use the chronology at its own URL. Home falls back to /offline/.
     {
-        matches: (url) =>
-            Boolean(self.URL_PATTERNS.isZeitstromRoot && self.URL_PATTERNS.isZeitstromRoot(url)),
+        matches: (url) => self.URL_PATTERNS.matchesPath(self.URL_PATTERNS.ZEITSTROM, url),
         shell: OFFLINE_ZEITSTROM_SHELL_URL,
     },
 ];

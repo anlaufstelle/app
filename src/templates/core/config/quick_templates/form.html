@@ -9,40 +9,24 @@
     <h1 class="text-[22px] font-bold text-ink mb-6">
         {% if template.created_at %}{% trans "Schnellvorlage bearbeiten" %}{% else %}{% trans "Neue Schnellvorlage" %}{% endif %}
     </h1>
-    <div id="quick-template-editor" hx-history="false">
-    {% if choose_type or not template %}
-    <form method="get" action="{{ request.path }}" class="space-y-4" novalidate
-          hx-get="{{ request.path }}" hx-select="#quick-template-editor" hx-target="#quick-template-editor"
-          hx-swap="outerHTML" hx-push-url="true">
+    {% if not template %}
+    <form method="get" class="space-y-4" novalidate>
         {% include "core/_form_errors.html" %}
         <div class="card p-5">
             {% include "components/_form_field.html" with field=form.document_type %}
         </div>
         <button type="submit" class="min-h-11 px-4 py-2 btn-primary">{% trans "Weiter" %}</button>
-        {% if template.created_at %}
-        <a href="{{ request.path }}" class="inline-flex items-center min-h-11 px-4 btn-secondary">{% trans "Abbrechen" %}</a>
-        {% endif %}
     </form>
     {% else %}
     <form method="post" class="space-y-4" novalidate>
         {% csrf_token %}
-        <input type="hidden" name="document_type" value="{{ form.document_type.pk }}">
-        {% if template.created_at %}<input type="hidden" name="expected_type" value="{{ template.document_type_id }}">{% endif %}
+        {% if not template.created_at %}<input type="hidden" name="document_type" value="{{ template.document_type_id }}">{% endif %}
         {% include "core/_form_errors.html" %}
-        {% if type_conflict %}
-        <p role="alert" class="card p-4 text-sm text-ink">{% trans "Der Dokumentationstyp wurde inzwischen geändert. Prüfen Sie den aktuellen Stand." %}</p>
-        {% endif %}
         <div class="card p-5 space-y-4">
             <p class="text-sm text-ink-soft">
-                {{ form.document_type.get_entity_type_display }} · {{ form.document_type.name }}
-                {% if not form.document_type.is_active %}({% trans "deaktiviert" %}){% endif %}
+                {{ template.document_type.get_entity_type_display }} · {{ template.document_type.name }}
+                {% if not template.document_type.is_active %}({% trans "deaktiviert" %}){% endif %}
             </p>
-            {% if template.created_at %}
-            <a href="?change_type=1" class="inline-flex items-center min-h-11 text-sm text-accent underline" aria-describedby="quick-template-type-help">
-                {% trans "Dokumentationstyp wechseln" %}
-            </a>
-            <p id="quick-template-type-help" class="text-sm text-ink-soft">{% trans "Speichern Sie offene Änderungen vor dem Typwechsel." %}</p>
-            {% endif %}
             {% include "components/_form_field.html" with field=form.name %}
             {% include "components/_form_field.html" with field=form.sort_order %}
             {% include "components/_form_field.html" with field=form.is_active %}
@@ -70,6 +54,5 @@
         </div>
     </form>
     {% endif %}
-    </div>
 </div>
 {% endblock %}

@@ -12,7 +12,6 @@
     <p class="mb-4 text-sm text-ink-soft">{% blocktrans with name=copy_source.name %}Kopie von „{{ name }}“. Wählen Sie die Berichtszuordnung bei Bedarf neu. Erst „Anlegen“ speichert die neue Vorlage.{% endblocktrans %}</p>
     {% endif %}
 
-    {% if is_edit %}{% include "core/config/field_templates/partials/usage.html" %}{% endif %}
     <form method="post" class="space-y-4" novalidate x-data="fieldTemplateDependencies"
           data-is-edit="{% if is_edit %}true{% else %}false{% endif %}"
           data-encryption-file="{% trans 'Dateien werden immer verschlüsselt.' %}"

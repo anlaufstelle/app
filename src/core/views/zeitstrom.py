@@ -305,12 +305,6 @@ class ZeitstromView(AssistantOrAboveRequiredMixin, TemplateView):
             return reverse("demo_scenario_select")
         return super().get_login_url()
 
-    def get_redirect_field_name(self):
-        # A bare visit to the site should use the role's normal sign-in destination.
-        if self.request.get_full_path() == reverse("core:zeitstrom") and not getattr(settings, "DEMO_MODE", False):
-            return None
-        return super().get_redirect_field_name()
-
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
         facility = self.request.current_facility
@@ -476,7 +470,7 @@ class OperationalDashboardView(AssistantOrAboveRequiredMixin, TemplateView):
             context["tally_next"] = tally_next
             context["tally_filter_state"] = state.params
             ZeitstromView._add_tally_action_urls(context["tally_summary"], state.params, tally_next)
-        context.update(dashboard_widget_context(widgets, self.request, time_filters=state.time_filters))
+        context.update(dashboard_widget_context(widgets, facility, user))
         if "my_tasks" in widgets:
             context["my_tasks"] = dashboard_my_tasks(facility, user)
         if "tasks" in widgets:

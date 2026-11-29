@@ -229,7 +229,7 @@
 - Optional: facility.settings.session_timeout_minutes anders gesetzt → bestätigen, dass `CustomLoginView.form_valid` `request.session.set_expiry(timeout)` mit dem Facility-Wert aufruft.
 
 **Schritte:**
-1. 31 Min nichts klicken (Schnellvariante: 61 s). Den Tab dabei sichtbar im Vordergrund lassen, damit die Navigationszähler sich im Hintergrund aktualisieren (#2036).
+1. 31 Min nichts klicken (Schnellvariante: 61 s).
 2. Beliebige Seite z.B. `/clients/` aufrufen.
 
 **Erwartetes Ergebnis:**
@@ -237,13 +237,12 @@
 - Vorherige Session ist invalide.
 - Aktivität verlängert die Session: `SessionIdleRefreshMiddleware` (#1858) erneuert das Fenster bei authentifizierten Requests, gedrosselt auf einen Session-Write je 10 % der Laufzeit (Default: alle 3 Min). Wer aktiv arbeitet, bleibt beliebig lange eingeloggt; der Logout kommt erst nach 27–30 Min echter Inaktivität.
 - Gegenprobe: >30 Min aktiv weiterklicken (mind. alle paar Minuten ein Request) → KEIN Logout mitten in der Arbeit.
-- Der sichtbare Tab mit Navigationszählern verlängert die Sitzung nicht: Trotz der Zählerabrufe alle 30 s kommt der Logout nach Schritt 2 wie ohne offenen Tab. Nach dem Logout zeigen die Zähler keine Anmeldeseite und keine falschen Zahlen.
 - Nach Re-Login wird `next` korrekt aufgelöst.
 
 **DSGVO/Security-Note:**
 - Setting `SESSION_COOKIE_AGE=1800` in `src/anlaufstelle/settings/base.py`.
 - `SESSION_SAVE_EVERY_REQUEST=False` reduziert DB-Write-Amplifikation (Refs #733); das Inaktivitäts-Fenster liefert NICHT dieses Flag, sondern allein die `SessionIdleRefreshMiddleware` (#1858).
-- Hintergrund-Sync zählt nicht als Aktivität: Offline-Replays (`X-Offline-Replay`) und die Sync-API (`/api/v1/offline/…`) erneuern das Fenster nicht, ebenso wenig der Live-Watcher des Zeitstroms und der Abruf der Navigationszähler (`/partials/navigation/badges/`).
+- Hintergrund-Sync zählt nicht als Aktivität: Offline-Replays (`X-Offline-Replay`) und die Sync-API (`/api/v1/offline/…`) erneuern das Fenster nicht.
 - Login speichert ggf. `session.set_expiry(facility.settings.session_timeout_minutes * 60)` (override).
 - Das Inaktivitäts-Fenster ist NICHT die einzige Grenze: darüber liegt das absolute Sitzungs-Maximum aus #1868 — eigener Case `ENT-AUTH-11`.
 
@@ -1291,10 +1290,10 @@
 
 **Erwartetes Ergebnis:**
 - Schritt 1: SW liefert die pk-lose Aufgabenlisten-Shell **in-place** an `/workitems/` aus (kein Redirect, URL bleibt kanonisch). Gerendert wird `listOfflineWorkItemsAggregated()` — Aufgaben **aller** gültigen mitgenommenen Personen-Bundles **plus** personlose/anonyme Standalone-Aufgaben, klar als „ohne Person"/„Person offline entfernt" markiert; Titel, Status-/Prioritäts-Badges und Fälligkeit spiegeln `inbox_content.html`/`_workitem_row.html`.
-- Schritt 2: SW liefert die pk-lose Zeitstrom-Shell **in-place** an `/` aus. Gerendert wird `listOfflineEventsAggregated()` als chronologische „lokale Chronik" (neueste zuerst) über alle mitgenommenen Personen **plus** anonyme/personlose Einträge (als „Anonym" markiert); deutlicher Hinweis, dass nur die offline verfügbaren Vorgänge gezeigt werden, nicht die vollständige Historie der Einrichtung.
-- Schritt 3: **Online zeigt `/` den Zeitstrom mit Tagesauswahl, Kennzahlenzeile und Feed** (keine Offline-Shell sichtbar) — der SW-Zweig (`isZeitstromRoot`) greift ausschließlich im `respondWith`-catch (Netzfehler), der Online-Login-Redirect an `/` ist unberührt.
+- Schritt 2: SW liefert die pk-lose Zeitstrom-Shell **in-place** an `/zeitstrom/` aus. Gerendert wird `listOfflineEventsAggregated()` als chronologische „lokale Chronik" (neueste zuerst) über alle mitgenommenen Personen **plus** anonyme/personlose Einträge (als „Anonym" markiert); deutlicher Hinweis, dass nur die offline verfügbaren Vorgänge gezeigt werden, nicht die vollständige Historie der Einrichtung.
+- Schritt 3: **Online zeigt `/` die Startseite der Rolle. `/zeitstrom/` zeigt den Zeitstrom mit Tagesauswahl, Kennzahlenzeile und Feed.**
 - Schritt 4: `/reports/` hat keine eigene Shell → Fallback auf `/offline/` (ENT-PWA-04) — die statische Seite „Keine lokale Ansicht verfügbar" mit Links zu `/clients/`, `/workitems/`, `/`.
-- Insgesamt: Mit ENT-PWA-04 (Rückbau) + diesem Test ist das Zielbild „Eine Welt" abgedeckt — Personen (`/clients/`), Aufgaben (`/workitems/`) und Zeitstrom (`/`) rendern offline in gewohnter Optik an ihrer kanonischen Adresse; `/offline/` ist reiner technischer Fallback ohne Produktpfad.
+- Insgesamt: Mit ENT-PWA-04 (Rückbau) + diesem Test ist das Zielbild „Eine Welt" abgedeckt — Personen (`/clients/`), Aufgaben (`/workitems/`) und Zeitstrom (`/zeitstrom/`) rendern offline in gewohnter Optik an ihrer kanonischen Adresse; `/offline/` ist reiner technischer Fallback ohne Produktpfad.
 
 **DSGVO/Security-Note:**
 - Beide Shells sind PII-frei im Markup (Alpine `x-show` auf vorberechneten Booleans, CSP-konform) — die eigentlichen Personendaten kommen ausschließlich client-seitig aus der verschlüsselten IndexedDB, kein Server-Round-Trip.
@@ -2645,7 +2644,7 @@
 - AuditLog-Eintrag `event_create` mit `target_type=Event`, `detail.document_type="Kontakt"`, `detail.is_anonymous=false`.
 - `EventHistory`-Eintrag mit `action=CREATE`.
 - Activity-Log mit `verb=CREATED` und Summary mit Dokumentationstyp „Kontakt“ und Pseudonym.
-- Event erscheint in Klient-Timeline (`/clients/<uuid>/`) und Zeitstrom (`/`).
+- Event erscheint in Klient-Timeline (`/clients/<uuid>/`) und Zeitstrom (`/zeitstrom/`).
 
 **DSGVO/Security-Note:**
 - Sensitivity-Filter steuert Zeitstrom-Sichtbarkeit (Art. 5 DSGVO Zweckbindung).
@@ -2828,7 +2827,7 @@ Als Anwendungsbetreuung unter `/config/field-templates/` eine Feldvorlage vom Ty
 3. UUID notieren, Logout.
 4. Als `fachkraft` (STAFF-Rolle, `ROLE_MAX_SENSITIVITY=1=ELEVATED`) einloggen.
 5. `/events/<uuid>/` aufrufen.
-6. Zeitstrom `/` aufrufen — prüfen, ob Event in Liste auftaucht.
+6. Zeitstrom `/zeitstrom/` aufrufen — prüfen, ob Event in Liste auftaucht.
 
 **Erwartetes Ergebnis:**
 - Schritt 5: HTTP 404 (nicht 403!) — `get_visible_event_or_404` liefert Http404 statt PermissionDenied, damit die Existenz nicht geleakt wird.
@@ -4266,7 +4265,7 @@ Als Anwendungsbetreuung unter `/config/field-templates/` eine Feldvorlage vom Ty
 
 ---
 
-### TC-ID: ENT-ZS-01 — Zeitstrom-Feed (Home `/`, neueste Aktivitäten)
+### TC-ID: ENT-ZS-01 — Zeitstrom-Feed (`/zeitstrom/`, neueste Aktivitäten)
 
 | Bereich | Rolle | Browser | Mobile | E2E |
 |---------|-------|---------|--------|-----|
@@ -6655,7 +6654,7 @@ Als Anwendungsbetreuung unter `/config/field-templates/` eine Feldvorlage vom Ty
 **Voraussetzung:** NVDA (Windows) oder VoiceOver (macOS/iOS) aktiv; Rolle Fachkraft angemeldet.
 
 **Schritte:**
-1. Zeitstrom-Startseite (`/`) linear mit dem Screenreader durchlesen: Überschriftennavigation, dann die Zeitfilter-Tabs mit `Tab`/Pfeiltasten (M-02, M-09), Datumsnavigation antesten (M-11).
+1. Zeitstrom (`/zeitstrom/`) linear mit dem Screenreader durchlesen: Überschriftennavigation, dann die Zeitfilter-Tabs mit `Tab`/Pfeiltasten (M-02, M-09), Datumsnavigation antesten (M-11).
 2. Ein Ereignis öffnen (`/events/<id>/`): Kopfbereich, Verlauf-Details-Umschalter öffnen/schließen (M-03), Statuspunkte in verlinkten Übersichten vorlesen lassen (M-07, sofern auf der Seite vorhanden).
 3. Eine Personen-Detailseite öffnen (`/clients/<id>/`): ⋮-Menü „Weitere Aktionen" öffnen/schließen (M-03), Pagination einer Anhangsliste mit der Linkliste des Screenreaders prüfen (M-12).
 

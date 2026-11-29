@@ -135,7 +135,8 @@ class EventMetaForm(TailwindFormMixin, PinnedClientMixin, forms.Form):
             # Refs #2533: the picker whitelist is also the assignment boundary.
             from core.services.events.case_assignment import assignable_cases
 
-            case_qs = assignable_cases(facility, user, for_choices=not self.is_bound).select_related("client")
+            case_qs = assignable_cases(facility, user)
+            case_qs = case_qs.select_related("client")
             self.fields["case"].queryset = case_qs  # type: ignore[attr-defined]
             self.fields["case"].label_from_instance = _case_label  # type: ignore[attr-defined]
 

@@ -281,7 +281,7 @@
         <div class="actions">
             <a href="/clients/" class="btn primary">{% trans "Zur Personenliste" %}</a>
             <a href="/workitems/" class="btn">{% trans "Aufgaben" %}</a>
-            <a href="/" class="btn">{% trans "Startseite" %}</a>
+            <a href="{% url 'core:zeitstrom' %}" class="btn">{% trans "Zeitstrom" %}</a>
             <!-- href="" lädt die aktuelle URL neu, CSP-konform ohne Inline-Script. Refs #1016, C1 -->
             <a href="" class="btn">{% trans "Erneut versuchen" %}</a>
         </div>

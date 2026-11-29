@@ -908,15 +908,12 @@ def test_rendered_active_form_submits_target(client, admin_user, facility, activ
     client.force_login(admin_user)
     response = client.get(reverse("core:config_fieldtemplate_list"), headers={"HX-Request": "true"} if htmx else {})
     action = reverse("core:config_fieldtemplate_toggle", args=[field.pk])
+    form = response.content.decode().split(f'action="{action}"', 1)[1].split("</form>", 1)[0]
+    assert f'name="active" value="{0 if active else 1}"' in form
     if active:
-        assert f'href="{action}"' in response.content.decode()
-        assert 'name="active" value="0"' in client.get(action).content.decode()
         response = client.get(reverse("core:config_fieldtemplate_delete", args=[field.pk]))
         form = response.content.decode().split(f'action="{action}"', 1)[1].split("</form>", 1)[0]
         assert 'name="active" value="0"' in form
-    else:
-        form = response.content.decode().split(f'action="{action}"', 1)[1].split("</form>", 1)[0]
-        assert 'name="active" value="1"' in form
 
 
 @pytest.mark.django_db
