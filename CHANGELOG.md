@@ -10,9 +10,24 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - Keine.
 
+### Added
+
+- **Tag und Schicht auf der Startseite und in Listen** (#3124) — Der Startseiten-Baustein „Tag und Schicht“ öffnet Zeitstrom, Ereignisse und Aktivitäten mit denselben Einträgen für den gewählten Tag und die gewählte Schicht. In den Listen „Ereignisse“ und „Aktivitäten“ lässt sich diese Auswahl ein- und ausschalten, übrige Filter und die Sortierung bleiben erhalten.
+- **Navigationszähler aktualisieren sich selbst** (#2036) — Die Zähler für Aufgaben, Löschanträge, Berichtigungen und den Bereich Datenschutz aktualisieren sich in sichtbaren Tabs alle 30 Sekunden und bei Rückkehr in den Tab. Der Abruf zählt nicht als Aktivität und verlängert die Sitzung nicht.
+- **Schnellvorlagen auf der Startseite und Kategorien im Wissen** (#2991) — Unter „Startseite anpassen“ lassen sich Bausteine mit Schnellvorlagen für Personen, Fälle, Episoden und Aufgaben einblenden, für Leitung und Anwendungsbetreuung auch für Artikel. Die Übersicht unter Wissen lässt sich nach Kategorie eingrenzen, auch zusammen mit der Suche.
+- **Dokumentationstyp beim Anlegen wechseln** (#3043) — Beim Anlegen von Kontakten, Personen, Fällen, Episoden, Aufgaben und Artikeln übernimmt ein Typwechsel die gemeinsamen Zusatzfelder, ein Dialog nennt vorher alle wegfallenden Eingaben. Artikeltypen nutzen das gemeinsame Feld-Board mit Feldgruppen, Sichtbarkeitsbedingungen und Rollenvorschau.
+
 ### Changed
 
+- **Verwendung von Feldvorlagen** (#3043) — Feldvorlagen zeigen, in welchen Dokumentationstypen und Sichtbarkeitsbedingungen sie verwendet werden. Deaktivieren und Entfernen einer Zuordnung führen über eine Bestätigungsseite mit den Auswirkungen, die auch nennt, wenn gespeicherte Artikelwerte das Entfernen sperren.
+- **Listen nach ID sortieren** (#2991) — Personen, Kontakte, Fälle und Feldvorlagen lassen sich über die Überschrift „ID“ und auf dem Smartphone über das Auswahlfeld „Sortierung“ nach ID ordnen.
+- **Redaktion und Artikel-Editor** (#2995) — Die Redaktion filtert Zusatzfelder auch ohne Typauswahl, eine Bedingung trifft dann die Artikel aller Typen mit den gewählten Feldern. Der Editor nennt den Dokumentationstyp gespeicherter Artikel und erklärt, für wen veröffentlichte Artikel sichtbar sind.
 - **gunicorn 27.0.1 und Entwicklungswerkzeuge aktualisiert** (#3090, #3091, #3092, #3093, #3094, #3095) — Der Webserver weist Anfragen mit unzulässigem `Transfer-Encoding` jetzt mit 400 ab; sonst ändert sich für Betreiber nichts. pip, pip-tools, pytest, ruff und vitest sind reine Entwicklungswerkzeuge.
+
+### Fixed
+
+- **Aufgaben: Bestätigungsdialog und Offline-Liste** (#2991) — Nach dem Abbrechen lässt sich der Dialog „Als erledigt markieren“ in der Aufgabenübersicht erneut öffnen und bedienen, bisher blieben seine Knöpfe gesperrt. Die offline gespeicherte Aufgabenliste zeigt die Aufgaben-ID wie die Online-Liste.
+- **Artikelstatistik bei Aufbewahrungssperre** (#2979) — Artikel mit aktiver Aufbewahrungssperre zählen in der Artikelstatistik nicht mehr mit, wie schon in Übersicht und Redaktion. Nach Aufhebung der Sperre zählen sie wieder.
 
 ## [0.99.12] - 2026-11-28
 

@@ -17,12 +17,7 @@ from core.services.case import cases_with_live_client
 from core.services.compliance import allowed_sensitivities_for_user
 from core.services.dashboard.search import MIN_QUERY_LENGTH, event_search_queryset
 from core.services.day_window import selected_list_day
-from core.services.events.feed import (
-    enrich_events_with_preview,
-    events_for_feed_read,
-    get_time_range,
-    window_lookups,
-)
+from core.services.events.feed import enrich_events_with_preview, events_for_feed_read, get_time_range
 from core.services.field_filters import apply_field_filters, field_filter_chips, resolve_field_filters, without_chip
 from core.services.list_periods import period_date as _date_value
 from core.services.list_periods import period_segments, period_text, resolve_list_period
@@ -114,8 +109,10 @@ class _InShiftWindows(PostgresOperatorLookup):
 def filter_occurrence_window(queryset, start, end, shift=None, *, day_window=False):
     """Filter an occurrence queryset using calendar dates or a configured shift."""
     if day_window and start is not None and start == end:
-        # Same window and boundary rule as the Zeitstrom for this day and shift.
-        return queryset.filter(**window_lookups(*get_time_range(start, shift)))
+        start_dt, end_dt = get_time_range(start, shift)
+        if shift is None:
+            end_dt, _ = get_time_range(start + timedelta(days=1))
+        return queryset.filter(occurred_at__gte=start_dt, occurred_at__lt=end_dt)
     if shift is not None:
         return _apply_shift(queryset, shift, start, end)
     if start:

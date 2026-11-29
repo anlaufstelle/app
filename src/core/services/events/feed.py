@@ -98,17 +98,6 @@ def shift_window_covers(start_dt, end_dt, moment):
     return start_dt.astimezone(UTC) <= moment_utc <= end_dt.astimezone(UTC)
 
 
-def window_lookups(start_dt, end_dt, field="occurred_at"):
-    """Query lookups for a ``get_time_range`` window, shared by the feed and the list day mode.
-
-    Both ends are closed, like ``shift_window_covers``: an entry at exactly the
-    shift end belongs to the ending shift. The Zeitstrom and the single-day
-    mode of the event and activity lists read this one rule, so the same day
-    and shift show the same entries everywhere (Refs #3124).
-    """
-    return {f"{field}__gte": start_dt, f"{field}__lte": end_dt}
-
-
 def get_time_range(target_date, time_filter=None):
     """Return (start_dt, end_dt) for a given date, optionally scoped by a TimeFilter.
 
@@ -304,7 +293,10 @@ def _feed_events(facility, start_dt, end_dt, user, include_all, document_type_id
     The document-type filter runs in the query, before the cap, so older
     matches are not cut off by newer events of other types.
     """
-    events_qs = events_for_feed_read(facility, user).filter(**window_lookups(start_dt, end_dt))
+    events_qs = events_for_feed_read(facility, user).filter(
+        occurred_at__gte=start_dt,
+        occurred_at__lte=end_dt,
+    )
     if include_all:
         events_qs = events_qs.exclude(document_type__system_type="ban")
     if document_type_id:
@@ -334,7 +326,7 @@ def _feed_activities(facility, start_dt, end_dt, user, include_all):
     """Activity-Zweig des Feeds (Refs #1892, Extraktion aus ``build_feed_items``)."""
     from core.services.dashboard.activity import activity_target_prefetch
 
-    activities_qs = activities_for_feed_read(facility, user).filter(**window_lookups(start_dt, end_dt))
+    activities_qs = activities_for_feed_read(facility, user).filter(occurred_at__gte=start_dt, occurred_at__lte=end_dt)
     # In mixed feed: exclude 'created' activities (redundant with first-class object cards)
     if include_all:
         activities_qs = activities_qs.exclude(verb=Activity.Verb.CREATED)
