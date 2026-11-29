@@ -57,7 +57,7 @@ EDITORIAL_STATUSES = {
 }
 
 
-def published_articles(facility, user, *, query=""):
+def published_articles(facility, user, *, query="", category=""):
     title = KeyTextTransform(KNOWLEDGE_TITLE, "published_revision__data_json")
     if getattr(user, "facility_id", None) != getattr(facility, "pk", facility) or not getattr(
         user, "is_assistant_or_above", False
@@ -74,9 +74,11 @@ def published_articles(facility, user, *, query=""):
         .select_related("published_revision", "document_type")
         .order_by(title, "pk")
     )
+    if category:
+        articles = articles.filter(**{f"published_revision__data_json__{KNOWLEDGE_CATEGORY}": category})
     if query := query.strip()[:200]:
         category_key = KeyTextTransform(KNOWLEDGE_CATEGORY, "published_revision__data_json")
-        category = Case(
+        category_label = Case(
             *(When(category_key=slug, then=Value(label)) for slug, label in category_choices(facility).items()),
             default=category_key,
             output_field=TextField(),
@@ -87,7 +89,7 @@ def published_articles(facility, user, *, query=""):
                 terms=SearchVector(
                     title,
                     KeyTextTransform(KNOWLEDGE_BODY, "published_revision__data_json"),
-                    category,
+                    category_label,
                     config="simple",
                 )
             )

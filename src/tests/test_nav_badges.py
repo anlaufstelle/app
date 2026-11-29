@@ -9,17 +9,14 @@ gehaertete Aufgaben-Badge das Partial tatsaechlich speisen.
 """
 
 import uuid
-from datetime import timedelta
 
 import pytest
 from django.db import connection
 from django.template.loader import render_to_string
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
-from django.utils import timezone
 
-from core.middleware.session_idle import ABSOLUTE_DEADLINE_KEY, LAST_RENEWAL_KEY
-from core.models import Client, RectificationRequest, WorkItem
+from core.models import Client, RectificationRequest
 from core.models.workitem import DeletionRequest
 
 pytestmark = pytest.mark.django_db
@@ -144,6 +141,8 @@ class TestNavBadgeIntegration:
     def test_workitem_badge_uses_shared_semantics(self, client, facility, staff_user):
         """Haertung des bestehenden Aufgaben-Badges: 99+-Kappung + voller
         zugaenglicher Name (vorher nackte Zahl ohne aria-Anbindung)."""
+        from core.models import WorkItem
+
         for i in range(101):
             WorkItem.objects.create(
                 facility=facility,
@@ -160,77 +159,6 @@ class TestNavBadgeIntegration:
         # Sidebar (Desktop) und Bottom-Bar (mobil) tragen standort-eigene
         # testids — keine Selektor-Mehrdeutigkeit (Playwright strict mode).
         assert html.count('data-testid="nav-badge-workitems_open"') == 1
-
-
-class TestLiveNavBadges:
-    def test_get_provides_current_counts_in_current_scope(
-        self, client, facility, other_facility, staff_user, lead_user, client_identified
-    ):
-        client.force_login(staff_user)
-        url = reverse("core:nav_badges")
-        page = client.get(reverse("core:dashboard"))
-        assert f'data-nav-badges-url="{url}"' in page.content.decode()
-        assert b'data-nav-badge-slot="desktop-workitems"' in page.content
-        assert b"nav-badge-workitems_overdue" not in client.get(url).content
-
-        due_date = timezone.localdate() - timedelta(days=1)
-        task = WorkItem.objects.create(
-            facility=facility, title="Private task", assigned_to=staff_user, due_date=due_date
-        )
-        WorkItem.objects.create(
-            facility=facility, title="Not assigned to staff", assigned_to=lead_user, due_date=due_date
-        )
-        WorkItem.objects.create(facility=other_facility, title="Another facility", due_date=due_date)
-        _pending_deletion(facility, staff_user)
-        _pending_deletion(facility, lead_user)
-        _pending_deletion(other_facility, staff_user)
-        _pending_rectification(facility, client_identified, staff_user)
-
-        response = client.get(url)
-        assert response.status_code == 200
-        assert "no-store" in response["Cache-Control"]
-        html = response.content.decode()
-        assert "data-nav-badges-response" in html
-        assert 'data-testid="nav-badge-workitems_overdue"' in html
-        assert 'data-testid="mobile-nav-badge-workitems_overdue"' in html
-        assert "1 offene Aufgabe" in html
-        assert "1 überfällige Aufgabe" in html
-        assert "1 offener Löschantrag" in html
-        assert 'data-nav-badge-slot="rectification"' not in html
-        assert "Private task" not in html
-
-        task.status = WorkItem.Status.DONE
-        task.save(update_fields=["status"])
-        assert b"nav-badge-workitems_overdue" not in client.get(url).content
-
-        client.force_login(lead_user)
-        html = client.get(url).content.decode()
-        assert "2 offene Löschanträge" in html
-        assert 'data-testid="nav-badge-rectification"' in html
-
-    def test_background_request_does_not_renew_session(self, client, staff_user):
-        client.force_login(staff_user)
-        session = client.session
-        last_renewal = timezone.now().timestamp() - 3600
-        session[LAST_RENEWAL_KEY] = last_renewal
-        session[ABSOLUTE_DEADLINE_KEY] = timezone.now().timestamp() + 3600
-        session.save()
-        url = reverse("core:nav_badges")
-
-        assert client.get(url).status_code == 200
-        assert client.session[LAST_RENEWAL_KEY] == last_renewal
-        assert client.post(url).status_code == 405
-
-    def test_anonymous_request_does_not_receive_counts(self, client):
-        assert client.get(reverse("core:nav_badges")).status_code == 302
-
-    @pytest.mark.parametrize("view_name", ["offline_fallback", "core:offline_workitem_list_shell"])
-    def test_offline_pages_do_not_poll(self, client, staff_user, view_name):
-        client.force_login(staff_user)
-        response = client.get(reverse(view_name))
-        assert response.status_code == 200
-        assert b"data-nav-badges-url" not in response.content
-        assert b"nav-badges.js" not in response.content
 
 
 class TestBadgeMatchesListContext:

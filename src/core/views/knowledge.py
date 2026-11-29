@@ -131,7 +131,9 @@ class KnowledgeIndexView(AssistantOrAboveRequiredMixin, KnowledgeListView):
         q = context["q"]
         by_category = defaultdict(list)
         definitions = category_choices(self.facility)
-        for article in published_articles(self.facility, self.request.user, query=q):
+        category = self.request.GET.get("category", "")
+        category = category if category in definitions else ""
+        for article in published_articles(self.facility, self.request.user, query=q, category=category):
             by_category[article.published_revision.category].append(article)
         groups = [
             (definitions.get(category, category) or _("Ohne Kategorie"), articles)
@@ -142,6 +144,9 @@ class KnowledgeIndexView(AssistantOrAboveRequiredMixin, KnowledgeListView):
             articles.sort(key=lambda article: article.published_revision.title.casefold())
         return {
             **context,
+            "categories": definitions,
+            "category": category,
+            "filter_params": {"category": category} if category else {},
             "groups": groups,
             "result_count": sum(len(articles) for _category, articles in groups),
         }
