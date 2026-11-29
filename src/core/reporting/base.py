@@ -597,7 +597,6 @@ class DatasetBackend(ABC):
     # nicht halten kann, bleibt ``snapshot_enabled = False``; sonst wandert PII
     # an der Klassifikation vorbei in den Snapshot.
     snapshot_enabled: bool = False  # True → summary landet in StatisticsSnapshot.backend_data
-    required_module: str = ""
     # K3-A3 (Refs #1770): Grundgesamtheit der ``records``-Projektion — der Code
     # aus :mod:`core.reporting.data_source`. Panel und Export weisen ihn aus
     # ("Grundgesamtheit: … · Quelle: …"), weil ein Bericht ohne diese Angabe
