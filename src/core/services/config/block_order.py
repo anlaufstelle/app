@@ -59,18 +59,6 @@ def _block_sort_key(block: dict) -> tuple:
     return (dtf.sort_order, 1, dtf.field_template.name, str(dtf.pk))
 
 
-def configurable_assignments(doc_type: DocumentType):
-    """Assignments the field board manages: all but the fixed core fields of an article type.
-
-    Filters in the query because callers pass a document type or its id.
-    """
-    from core.services.knowledge_schema import FIELD_TYPES
-
-    return DocumentTypeField.objects.filter(document_type=doc_type).exclude(
-        document_type__entity_type=DocumentType.EntityType.KNOWLEDGE, field_template__slug__in=FIELD_TYPES
-    )
-
-
 def iter_blocks_in_order(doc_type: DocumentType) -> list[dict]:
     """Top-Level-Blöcke eines DocumentType in globaler Sequenz-Reihenfolge.
 
@@ -80,7 +68,7 @@ def iter_blocks_in_order(doc_type: DocumentType) -> list[dict]:
     Felder innerhalb einer Gruppe folgen ihrem Innen-``sort_order``.
     """
     groups = list(FieldGroup.objects.filter(document_type=doc_type))
-    all_fields = list(configurable_assignments(doc_type).select_related("field_template"))
+    all_fields = list(DocumentTypeField.objects.filter(document_type=doc_type).select_related("field_template"))
 
     inner: dict = defaultdict(list)
     free: list = []
@@ -181,9 +169,9 @@ def reorder_blocks(request, doc_type: DocumentType, ordered_blocks) -> None:
         group_ids = [block_id for kind, block_id in ordered_blocks if kind == "group"]
         field_ids = [block_id for kind, block_id in ordered_blocks if kind == "field"]
         existing_group_ids = FieldGroup.objects.filter(document_type=doc_type).values_list("id", flat=True)
-        existing_field_ids = (
-            configurable_assignments(doc_type).filter(field_group__isnull=True).values_list("id", flat=True)
-        )
+        existing_field_ids = DocumentTypeField.objects.filter(
+            document_type=doc_type, field_group__isnull=True
+        ).values_list("id", flat=True)
         _validate_id_set(group_ids, existing_group_ids)
         _validate_id_set(field_ids, existing_field_ids)
 
@@ -209,7 +197,10 @@ def reorder_fields(request, doc_type: DocumentType, group_id, ordered_dtf_ids) -
     ``group_id=None`` adressiert die „Ohne Gruppe"-Menge.
     """
     with configuration_write(doc_type.facility_id):
-        existing_ids = configurable_assignments(doc_type).filter(field_group=group_id).values_list("id", flat=True)
+        existing_ids = DocumentTypeField.objects.filter(
+            document_type=doc_type,
+            field_group=group_id,
+        ).values_list("id", flat=True)
         _validate_id_set(ordered_dtf_ids, existing_ids)
 
         with transaction.atomic():
@@ -246,7 +237,7 @@ def move_field(
     Fremde ``dtf_id`` oder Zielgruppe → ``ValueError`` (View → HTTP 400).
     """
     with configuration_write(doc_type.facility_id):
-        dtf = configurable_assignments(doc_type).filter(pk=dtf_id).first()
+        dtf = DocumentTypeField.objects.filter(pk=dtf_id, document_type=doc_type).first()
         if dtf is None:
             raise ValueError(_("Das zu verschiebende Feld gehört nicht zu diesem Dokumentationstyp."))
 
@@ -270,9 +261,10 @@ def _move_field_into_group(doc_type: DocumentType, dtf: DocumentTypeField, targe
 
         ordered_dtf_ids = list(ordered_dtf_ids or [])
         # Erwartete Zielmenge = aktuelle Felder der Zielgruppe + das verschobene Feld.
-        target_member_ids = (
-            configurable_assignments(doc_type).filter(field_group=target_group_id).values_list("id", flat=True)
-        )
+        target_member_ids = DocumentTypeField.objects.filter(
+            document_type=doc_type,
+            field_group=target_group_id,
+        ).values_list("id", flat=True)
         expected = {str(i) for i in target_member_ids} | {str(dtf.pk)}
         requested = [str(i) for i in ordered_dtf_ids]
         if len(requested) != len(expected) or set(requested) != expected:
@@ -304,7 +296,9 @@ def _move_field_to_top_level(doc_type: DocumentType, dtf: DocumentTypeField, ord
         # Erwartete freie Felder NACH dem Move = aktuelle freie Felder ∪ {bewegtes}.
         existing_field_ids = {
             str(i)
-            for i in configurable_assignments(doc_type).filter(field_group__isnull=True).values_list("id", flat=True)
+            for i in DocumentTypeField.objects.filter(document_type=doc_type, field_group__isnull=True).values_list(
+                "id", flat=True
+            )
         }
         existing_field_ids.add(str(dtf.pk))
         _validate_id_set(group_ids, existing_group_ids)

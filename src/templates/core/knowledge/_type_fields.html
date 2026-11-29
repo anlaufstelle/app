@@ -1,8 +1,0 @@
-{% load i18n %}
-{% if type_marker %}<input type="hidden" name="__article_fields_type" value="{{ document_type.pk|default:'' }}">{% endif %}
-{% if form.additional_fields %}
-<fieldset class="min-w-0 space-y-4">
-    <legend class="mb-3 text-[13px] font-bold uppercase tracking-wider text-ink-muted">{% trans "Zusatzfelder" %}</legend>
-    {% include "core/partials/dynamic_fields.html" with data_form=form article_fields=True only %}
-</fieldset>
-{% endif %}
