@@ -561,12 +561,12 @@ mutation-report:
 mutation-skipped:
 	@if [ -f scripts/dev/mutation_skipped_functions.py ]; then $(PYTHON) scripts/dev/mutation_skipped_functions.py; else echo "mutation-skipped: not available in the public source tree (maintainer tool)"; fi
 
-# Mutationsquote je Datei gegen den Mindestwert (Refs #3121): 70 %, fuer
-# sicherheitsnahe Module 85 % (scripts/dev/mutation_security_modules.txt).
-# Liest Laufmanifest und Rohurteile unter mutants/, startet keinen Lauf.
-# Optional: MUTANTS=<mutants-Verzeichnis>, TRIAGE=<register.tsv>,
-# STRICT=1 (Exit 1 bei Unterschreitung), JSON=1.
-# Maintainer-/dev-only: Das Skript wird aus dem Public-Snapshot gestrippt.
+# Mutation score per file against its minimum (Refs #3121): 70 %, 85 % for
+# security-relevant modules (scripts/dev/mutation_security_modules.txt).
+# Reads the run manifest and raw verdicts under mutants/; starts no run.
+# Optional: MUTANTS=<mutants dir>, TRIAGE=<register.tsv>,
+# STRICT=1 (exit 1 when a file is below), JSON=1.
+# Maintainer/dev only: the script is stripped from the public snapshot.
 mutation-file-scores:
 	@if [ -f scripts/dev/mutation_file_scores.py ]; then $(PYTHON) scripts/dev/mutation_file_scores.py$(if $(MUTANTS), --mutants "$(MUTANTS)",)$(if $(TRIAGE), --triage "$(TRIAGE)",)$(if $(filter 1,$(STRICT)), --strict,)$(if $(filter 1,$(JSON)), --json,); \
 	else echo "mutation-file-scores: not available in the public source tree (maintainer tool)"; fi
