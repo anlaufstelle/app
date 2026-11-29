@@ -1,6 +1,10 @@
 """Test-spezifische Settings — optimiert für schnelle Test-Läufe."""
 
+import atexit
 import os
+import shutil
+import tempfile
+from pathlib import Path
 
 from .dev import *  # noqa: F401, F403
 
@@ -42,6 +46,48 @@ if _mutmut_db_slot >= 0:
             "NAME": f"test_{DATABASES['default']['NAME']}_mut{_mutmut_db_slot}",  # noqa: F405
         },
     }
+
+# Per-process media root (Refs #3121).
+#
+# ``BASE_DIR / "media"`` was shared by every pytest process: by xdist workers,
+# by parallel sessions in one worktree and by every check of a mutation run
+# (``mutants/src/media``). Files and the cursor of the orphan file cleanup
+# (``.cleanup-orphan-storage-files-state.json``) leaked from one process into
+# the next, and a cleanup test failed on unchanged production code. Each
+# process that loads these settings therefore gets a fresh private directory
+# and removes it when it exits.
+#
+# ``ANLAUFSTELLE_TEST_MEDIA_PARENT`` names the directory the process directory
+# is created in. The mutation runner sets it per check and removes it after the
+# check, which also covers a process that is killed before it can clean up.
+# The process exports its own directory as the parent for its descendants
+# (xdist workers, Django subprocesses started by tests), so their leftovers go
+# away with it. Descendants get a sibling of ``media``, never a directory
+# inside the media root. The name is duplicated in
+# ``scripts/dev/run_mutmut.py`` because this module runs in the ``mutants/``
+# tree and must not import from ``scripts/`` (Refs #1600).
+_TEST_MEDIA_PARENT_ENV = "ANLAUFSTELLE_TEST_MEDIA_PARENT"
+
+
+def _fresh_process_directory() -> Path:
+    parent = os.environ.get(_TEST_MEDIA_PARENT_ENV, "").strip()
+    directory = Path(
+        tempfile.mkdtemp(prefix="anlaufstelle-test-", dir=parent if parent and os.path.isdir(parent) else None)
+    )
+    owner = os.getpid()
+
+    def _remove() -> None:
+        # A forked child inherits this handler; only the creating process removes the tree.
+        if os.getpid() == owner:
+            shutil.rmtree(directory, ignore_errors=True)
+
+    atexit.register(_remove)
+    os.environ[_TEST_MEDIA_PARENT_ENV] = str(directory)
+    return directory
+
+
+MEDIA_ROOT = _fresh_process_directory() / "media"
+MEDIA_ROOT.mkdir()
 
 # SudoMode (Refs #683) ist in Tests deaktiviert, damit bestehende RBAC-/
 # Scope-Tests ohne explizite Sudo-Session durchlaufen. Tests, die das

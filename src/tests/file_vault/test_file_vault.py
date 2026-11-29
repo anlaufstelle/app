@@ -865,11 +865,14 @@ class TestStorageOrphanCleanup:
         assert after == before, f"Service hat Orphan zurueckgelassen: {after - before}"
 
     def test_cleanup_orphan_storage_files_removes_unreferenced(
-        self, facility, staff_user, doc_type_with_file, settings
+        self, facility, staff_user, doc_type_with_file, settings, tmp_path
     ):
         """Eine ``.enc``-Datei ohne ``Attachment``-Record und aelter als
         ``min_age_seconds`` wird vom Cleanup-Helper entfernt."""
         from core.services.file_vault import cleanup_orphan_storage_files
+
+        # Own media root: a cursor or old files of another run must not decide the result (Refs #3121).
+        settings.MEDIA_ROOT = tmp_path
 
         # Echte Attachment-Datei legen (referenziert)
         dt, _, ft_file = doc_type_with_file
@@ -899,6 +902,59 @@ class TestStorageOrphanCleanup:
         # Referenz-File: gerade frisch, also unter cutoff aber referenziert -> bleibt.
         deleted = cleanup_orphan_storage_files(min_age_seconds=3600)
         assert deleted >= 1
+        assert not orphan_path.exists()
+        assert ref_path.exists()
+
+    def test_cleanup_resumes_after_an_existing_cursor(
+        self, facility, staff_user, doc_type_with_file, settings, tmp_path
+    ):
+        """Refs #3121: a stored cursor past the facility directory defers its orphan to the next sweep.
+
+        This is the state a shared media root carried into the cleanup test during the 0.99.12
+        mutation run. The first call continues after the cursor, removes only the later old file
+        and resets the cursor at the end of the tree; the second call starts from the beginning
+        and removes the orphan. The referenced file survives both calls.
+        """
+        import json
+        import os
+
+        from core.services import file_vault as fv
+        from core.services.file_vault import cleanup_orphan_storage_files
+
+        settings.MEDIA_ROOT = tmp_path
+        dt, _, ft_file = doc_type_with_file
+        event = Event.objects.create(
+            facility=facility,
+            document_type=dt,
+            occurred_at=timezone.now(),
+            data_json={},
+            created_by=staff_user,
+        )
+        uploaded = SimpleUploadedFile("ref.pdf", PDF_HEADER, content_type="application/pdf")
+        ref_path = get_attachment_path(store_encrypted_file(facility, uploaded, ft_file, event, staff_user))
+
+        orphan_path = fv._facility_dir(facility) / "00000000-deadbeef-cafe-babe-000000000000.enc"
+        later_path = tmp_path / "zz" / "old.enc"
+        later_path.parent.mkdir()
+        for path in (orphan_path, later_path):
+            path.write_bytes(b"orphan-bytes")
+            old = path.stat().st_mtime - 7200
+            os.utime(path, (old, old))
+        state_path = tmp_path / ".cleanup-orphan-storage-files-state.json"
+        state_path.write_text(json.dumps({"after": "zz"}), encoding="utf-8")
+
+        first = cleanup_orphan_storage_files(min_age_seconds=3600)
+
+        assert first.continued_at == "zz/old.enc"
+        assert first.checked_paths == ("zz/old.enc",)
+        assert first.tree_complete is True
+        assert not later_path.exists()
+        assert orphan_path.exists()
+        assert json.loads(state_path.read_text(encoding="utf-8")) == {"after": None}
+
+        second = cleanup_orphan_storage_files(min_age_seconds=3600)
+
+        assert second.deleted == 1
         assert not orphan_path.exists()
         assert ref_path.exists()
 
