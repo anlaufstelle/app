@@ -22,7 +22,17 @@ def _make_env(**overrides):
 
 
 @pytest.mark.parametrize(
-    "target", ["dco-check", "mutation", "mutation-report", "mutation-delta", "mutation-skipped", "mutation-file-scores"]
+    "target",
+    [
+        "dco-check",
+        "mutation",
+        "mutation-report",
+        "mutation-delta",
+        "mutation-skipped",
+        "mutation-file-scores",
+        "mutation-nightly",
+        "mutation-checkpoint-plan",
+    ],
 )
 def test_stripped_dev_targets_report_unavailable(tmp_path, target):
     shutil.copyfile(ROOT / "Makefile", tmp_path / "Makefile")
@@ -159,6 +169,71 @@ def test_file_scores_target_passes_options_to_the_available_report(tmp_path, var
     )
     assert result.returncode == 0, result.stdout + result.stderr
     assert result.stdout.strip() == f"REPORT scripts/dev/mutation_file_scores.py{arguments}"
+
+
+def _with_nightly_tool(tmp_path):
+    shutil.copyfile(ROOT / "Makefile", tmp_path / "Makefile")
+    tool = tmp_path / "scripts" / "dev" / "mutation_nightly.py"
+    tool.parent.mkdir(parents=True)
+    tool.touch()
+
+
+@pytest.mark.parametrize(
+    ("variables", "arguments"),
+    [
+        ([], " run"),
+        (["SINCE=v0.99.11", "FRESH=1"], " run --since v0.99.11 --fresh"),
+        (["FRESH=0"], " run"),
+    ],
+)
+def test_nightly_target_passes_options_to_the_available_tool(tmp_path, variables, arguments):
+    _with_nightly_tool(tmp_path)
+    result = subprocess.run(
+        ["make", "mutation-nightly", "PYTHON=echo NIGHTLY", *variables],
+        env=_make_env(),
+        cwd=tmp_path,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert result.stdout.strip() == f"NIGHTLY scripts/dev/mutation_nightly.py{arguments}"
+
+
+@pytest.mark.parametrize(
+    ("variables", "arguments"),
+    [
+        (["BASE=v0.99.11"], " plan --since v0.99.11"),
+        (["BASE=v0.99.11", "JSON=1"], " plan --since v0.99.11 --json"),
+    ],
+)
+def test_checkpoint_plan_target_passes_options_to_the_available_tool(tmp_path, variables, arguments):
+    _with_nightly_tool(tmp_path)
+    result = subprocess.run(
+        ["make", "mutation-checkpoint-plan", "PYTHON=echo PLAN", *variables],
+        env=_make_env(),
+        cwd=tmp_path,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert result.stdout.strip() == f"PLAN scripts/dev/mutation_nightly.py{arguments}"
+
+
+def test_checkpoint_plan_requires_base_before_calling_the_available_tool(tmp_path):
+    _with_nightly_tool(tmp_path)
+    result = subprocess.run(
+        ["make", "mutation-checkpoint-plan", "PYTHON=echo PLAN_CALLED"],
+        env=_make_env(),
+        cwd=tmp_path,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert result.returncode != 0
+    assert "BASE=<release tag> required" in result.stdout
+    assert "PLAN_CALLED" not in result.stdout
 
 
 def test_public_delta_without_base_reports_unavailable(tmp_path):

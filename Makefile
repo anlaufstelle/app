@@ -571,6 +571,25 @@ mutation-file-scores:
 	@if [ -f scripts/dev/mutation_file_scores.py ]; then $(PYTHON) scripts/dev/mutation_file_scores.py$(if $(MUTANTS), --mutants "$(MUTANTS)",)$(if $(TRIAGE), --triage "$(TRIAGE)",)$(if $(filter 1,$(STRICT)), --strict,)$(if $(filter 1,$(JSON)), --json,); \
 	else echo "mutation-file-scores: not available in the public source tree (maintainer tool)"; fi
 
+# Mutation nightly over the day's delta (Refs #3121): measures the scope files
+# changed since the last successful nightly with the runner and writes the
+# evidence register and a survivor report per ticket outside the work tree
+# (MUTATION_NIGHTLY_DIR). SINCE=<ref> on the first run, FRESH=1 skips the
+# resume of an interrupted run. mutation-checkpoint-plan BASE=<release tag>
+# (JSON=1) lists changed files with and without valid evidence; read-only.
+# Maintainer/dev only: the tool is stripped from the public snapshot.
+.PHONY: mutation-nightly mutation-checkpoint-plan
+mutation-nightly:
+	@if [ -f scripts/dev/mutation_nightly.py ]; then $(PYTHON) scripts/dev/mutation_nightly.py run$(if $(SINCE), --since "$(SINCE)",)$(if $(filter 1,$(FRESH)), --fresh,); \
+	else echo "mutation-nightly: not available in the public source tree (maintainer tool)"; fi
+
+mutation-checkpoint-plan:
+ifneq ($(wildcard scripts/dev/mutation_nightly.py),)
+	@[ -n "$(BASE)" ] || { echo "mutation-checkpoint-plan: BASE=<release tag> required"; exit 2; }
+endif
+	@if [ -f scripts/dev/mutation_nightly.py ]; then $(PYTHON) scripts/dev/mutation_nightly.py plan --since "$(BASE)"$(if $(filter 1,$(JSON)), --json,); \
+	else echo "mutation-checkpoint-plan: not available in the public source tree (maintainer tool)"; fi
+
 # Versions-Stempel des Doc-Sync §1.2 (Refs #1953): schreibt alle "Immer"-
 # Stellen (SECURITY.md-Tabelle, threat-model-Header, README-Banner,
 # compose-APP_VERSION-Fallbacks, Stand-Zeile, …) idempotent auf VERSION —
