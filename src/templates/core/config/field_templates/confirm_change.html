@@ -30,6 +30,9 @@
         {% if field_usage_conditions %}
         <p class="text-sm">{% trans "Bedingungen mit dieser Feldvorlage werden bei der Erfassung nicht ausgewertet, solange das Feld inaktiv ist." %}</p>
         {% endif %}
+        {% if is_condition_source %}
+        <p class="text-sm" data-testid="fieldtemplate-deactivate-source-hint">{% trans "Bedingungen, die von dieser Feldvorlage abhängen, entfallen dann. Hängen Felder nur von diesen Bedingungen ab, werden sie immer angezeigt und sind, wenn sie Pflichtfelder sind, immer auszufüllen." %}</p>
+        {% endif %}
     {% endif %}
     <form method="post" novalidate class="flex flex-wrap items-center gap-3">
         {% csrf_token %}

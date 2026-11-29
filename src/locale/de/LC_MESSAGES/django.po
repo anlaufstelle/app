@@ -18017,6 +18017,9 @@ msgstr "Schnellvorlagen Artikel"
 msgid "Bedingungen mit dieser Feldvorlage werden bei der Erfassung nicht ausgewertet, solange das Feld inaktiv ist."
 msgstr "Bedingungen mit dieser Feldvorlage werden bei der Erfassung nicht ausgewertet, solange das Feld inaktiv ist."
 
+msgid "Bedingungen, die von dieser Feldvorlage abhängen, entfallen dann. Hängen Felder nur von diesen Bedingungen ab, werden sie immer angezeigt und sind, wenn sie Pflichtfelder sind, immer auszufüllen."
+msgstr "Bedingungen, die von dieser Feldvorlage abhängen, entfallen dann. Hängen Felder nur von diesen Bedingungen ab, werden sie immer angezeigt und sind, wenn sie Pflichtfelder sind, immer auszufüllen."
+
 msgid "Beim Entfernen der Zuordnung werden die genannten Bedingungen gelöscht."
 msgstr "Beim Entfernen der Zuordnung werden die genannten Bedingungen gelöscht."
 

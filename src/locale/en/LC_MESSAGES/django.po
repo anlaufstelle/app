@@ -17924,6 +17924,9 @@ msgstr "Article quick templates"
 msgid "Bedingungen mit dieser Feldvorlage werden bei der Erfassung nicht ausgewertet, solange das Feld inaktiv ist."
 msgstr "Forms skip conditions that use this field template while it is inactive."
 
+msgid "Bedingungen, die von dieser Feldvorlage abhängen, entfallen dann. Hängen Felder nur von diesen Bedingungen ab, werden sie immer angezeigt und sind, wenn sie Pflichtfelder sind, immer auszufüllen."
+msgstr "Conditions that depend on this field template no longer apply. Fields that depend only on these conditions are then always shown and, if they are required, must always be filled in."
+
 msgid "Beim Entfernen der Zuordnung werden die genannten Bedingungen gelöscht."
 msgstr "Removing this assignment deletes the listed conditions."
 
