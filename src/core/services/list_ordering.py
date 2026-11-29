@@ -17,10 +17,19 @@ from core.services.dynamic_data import option_label_map
 from core.services.events.feed import last_contact_time
 from core.services.extended_list_tables import EXTENDED_LISTS
 from core.services.field_filters import _TypedFieldValue
-from core.services.list_columns import BASE_FIELDS, DEFAULT_KEYS, ENTITY, _sources, column_catalogue
+from core.services.list_columns import (
+    BASE_FIELDS,
+    DEFAULT_KEYS,
+    ENTITY,
+    IDENTIFIER_COLUMN,
+    RECORD_LINK_LISTS,
+    _sources,
+    column_catalogue,
+)
 
 SCALAR_TYPES = {"text", "textarea", "number", "date", "boolean", "select"}
 BASE_LOOKUPS = {
+    "id": "id",
     "pseudonym": "pseudonym",
     "stage": "contact_stage",
     "age": "age_cluster",
@@ -257,8 +266,10 @@ def ordering_context(request, kind, columns=None, *, page_rows=None):
         columns = list(column_catalogue(request.current_facility, request.user, kind).values())
     if columns is None:
         labels = {f"own:base:{key}": label for key, label in BASE_FIELDS[ENTITY[kind]]}
-        labels.update({"client:base:pseudonym": _("Person"), "case:base:title": _("Fall")})
+        labels.update({IDENTIFIER_COLUMN: _("ID"), "client:base:pseudonym": _("Person"), "case:base:title": _("Fall")})
         sources = _sources(kind, request.user)
+        # The default tables show the record ID inside their first cell; its sort link comes last.
+        keys = [*DEFAULT_KEYS[kind], IDENTIFIER_COLUMN] if kind in RECORD_LINK_LISTS else DEFAULT_KEYS[kind]
         columns = [
             {
                 "key": key,
@@ -267,7 +278,7 @@ def ordering_context(request, kind, columns=None, *, page_rows=None):
                 "base": key.split(":")[-1],
                 "entity": ENTITY[kind],
             }
-            for key in DEFAULT_KEYS[kind]
+            for key in keys
         ]
     value = getattr(request, "list_sort", "")
     params = QueryDict(
