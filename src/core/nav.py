@@ -1068,7 +1068,7 @@ VIEW_PROVIDED_BACKLINK: dict[str, str] = {
 # Navigations-Präfixe; beide Listen beantworten dieselbe Frage — „gibt es hier
 # überhaupt eine Seite?" — und werden vom Guard vereinigt gelesen.
 BACKLINK_NON_PAGE: dict[str, str] = {
-    "nav_badges": "Refreshes only the navigation badges; renders no page.",
+    "nav_badges": "Aktualisiert nur die Nav-Badges; rendert keine Seite.",
     "saved_filter_load": "Redirects to the filtered list or the adjustment page; renders no document.",
     "client_attachment_download": "Datei-Download an der Personenakte (entschlüsselt, streamt).",
     "case_attachment_download": "Datei-Download am Fall (entschlüsselt, streamt).",
