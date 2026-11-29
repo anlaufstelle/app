@@ -2,7 +2,7 @@
 msgid ""
 msgstr ""
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-29 19:36+0100\n"
+"POT-Creation-Date: 2026-11-29 19:50+0100\n"
 "Language: de\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
@@ -18189,3 +18189,27 @@ msgstr "Suchbegriff eingeben, um Ereignisse zu finden."
 
 msgid "— im Reiter „Betroffenenrechte“: Person suchen und Datenauskunft als PDF oder JSON exportieren."
 msgstr "— im Reiter „Betroffenenrechte“: Person suchen und Datenauskunft als PDF oder JSON exportieren."
+
+#: src/core/services/dashboard/layout.py:22
+msgid "Schnellvorlagen Personen"
+msgstr "Schnellvorlagen Personen"
+
+#: src/core/services/dashboard/layout.py:28
+msgid "Schnellvorlagen Fälle"
+msgstr "Schnellvorlagen Fälle"
+
+#: src/core/services/dashboard/layout.py:34
+msgid "Schnellvorlagen Episoden"
+msgstr "Schnellvorlagen Episoden"
+
+#: src/core/services/dashboard/layout.py:36
+msgid "Zum Fallbereich"
+msgstr "Zum Fallbereich"
+
+#: src/core/services/dashboard/layout.py:40
+msgid "Schnellvorlagen Aufgaben"
+msgstr "Schnellvorlagen Aufgaben"
+
+#: src/core/services/dashboard/layout.py:46
+msgid "Schnellvorlagen Artikel"
+msgstr "Schnellvorlagen Artikel"
