@@ -222,6 +222,49 @@ class TestLiveNavBadges:
         assert client.session[LAST_RENEWAL_KEY] == last_renewal
         assert client.post(url).status_code == 405
 
+    @pytest.mark.parametrize(
+        ("user_fixture", "expected_count"),
+        [("staff_user", "3 überfällige Aufgaben"), ("lead_user", "3 offene Berichtigungsanträge")],
+    )
+    def test_refresh_query_budget(
+        self,
+        request,
+        client,
+        facility,
+        staff_user,
+        client_identified,
+        user_fixture,
+        expected_count,
+        django_assert_num_queries,
+    ):
+        """Query budget of one refresh (ADR-046 §5): every visible tab repeats it
+        every 30 seconds, so it stays flat and read-only. Eleven queries for both
+        roles: session, user, facility, RLS ``set_config``, two second-factor
+        checks, settings, two work item COUNTs, and either the requester EXISTS
+        plus the deletion COUNT (staff) or the deletion and rectification COUNTs
+        (lead)."""
+        due_date = timezone.localdate() - timedelta(days=1)
+        for i in range(3):
+            WorkItem.objects.create(facility=facility, title=f"Task {i}", assigned_to=staff_user, due_date=due_date)
+            _pending_deletion(facility, staff_user)
+            _pending_rectification(facility, client_identified, staff_user, field_path=f"field_{i}")
+        client.force_login(request.getfixturevalue(user_fixture))
+        url = reverse("core:nav_badges")
+        # The first request after force_login writes the one-off session grace stamp.
+        client.get(url)
+
+        with django_assert_num_queries(11) as captured:
+            response = client.get(url)
+
+        assert response.status_code == 200
+        assert expected_count in response.content.decode()
+        writes = [
+            query["sql"]
+            for query in captured.captured_queries
+            if query["sql"].lstrip().upper().startswith(("INSERT", "UPDATE", "DELETE"))
+        ]
+        assert writes == []
+
     def test_anonymous_request_does_not_receive_counts(self, client):
         assert client.get(reverse("core:nav_badges")).status_code == 302
 
