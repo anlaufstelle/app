@@ -64,9 +64,9 @@ attachments[] (embedded under client/event/case):
   {id, owner, original_filename, size, content_type, created_at, sha256}
 ```
 
-### Report settings in the CRM implementation
+### Report settings
 
-The [deployed CRM build](../adr/051-berichte-konfigurierbarkeit-zielbild.md#nachtrag-2026-11-29-berichtsdarstellung-und-definitionsprobelauf-im-crm) adds `configuration.report_display_settings` with `report_slug`, `is_visible`, `sort_order`, `columns`, and `presentation`. `columns` lists the ordered column keys. An empty list uses the default columns. `presentation` stores `table` or `bar` for the preview. This export section applies to the public edition after the report settings are integrated.
+Report configuration adds `configuration.report_display_settings` with `report_slug`, `is_visible`, `sort_order`, `columns`, and `presentation`. `columns` lists the ordered column keys. An empty list uses the default columns. `presentation` stores `table` or `bar` for the preview.
 
 ## Attachments
 
@@ -80,5 +80,5 @@ User references (`created_by_id`, `lead_user_id`, `assigned_to_id`) are UUID str
 
 <!-- translation-source: docs/facility-export-schema.md -->
 <!-- translation-version: v0.99.12 -->
-<!-- source-hash: 2a6142391c1dd2883b6efcfe9fd77f9ffe45a25c -->
+<!-- source-hash: 501a6ef64f78257bcb96014a39ac8ace9b9380bd -->
 <!-- translation-date: 2026-11-29 -->

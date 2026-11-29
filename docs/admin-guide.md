@@ -2532,9 +2532,7 @@ Mit der App-Rolle und ohne gesetzte Variablen liefern die geschützten Tabellen 
 
 Statistiken nutzen Live-Abfragen auf Ereignisse und monatliche Snapshots. Ohne Dokumentationstyp-Filter werden vollständige vergangene Monate aus einem vorhandenen Snapshot gelesen; Teilmonate, der laufende Monat und Monate ohne Snapshot werden live berechnet. Die Personenkennzahlen über den Gesamtzeitraum bleiben live. Mit Dokumentationstyp-Filter rechnet die Übersicht vollständig live. Einen separaten materialisierten Statistik-Cache und einen stündlichen Refresh-Job gibt es nicht.
 
-### Berichte je Einrichtung im CRM einstellen
-
-Diese Schritte gelten für den [ausgelieferten CRM-Stand](adr/051-berichte-konfigurierbarkeit-zielbild.md#nachtrag-2026-11-29-berichtsdarstellung-und-definitionsprobelauf-im-crm) sowie für die öffentliche Ausgabe nach Übernahme der Berichtseinstellungen.
+### Berichte je Einrichtung einstellen
 
 Öffnen Sie als Anwendungsbetreuung **Verwaltung → Berichte**. Unter **Speist sich aus** sehen Sie je Bericht, welche Dokumentationstypen oder Felder eingehen. Bei Berichten, die eine Zuordnung brauchen, bedeutet **0 Bindungen**, dass kein passender Typ oder kein passendes Feld verbunden ist. Berichte über eine eigene Grundgesamtheit können ohne Typ- oder Feldbindung rechnen.
 

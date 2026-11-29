@@ -2532,9 +2532,7 @@ With the app role and without the variables set, the protected tables visibly re
 
 Statistics use live queries against events and monthly snapshots. Without a document type filter, complete past months use an available snapshot; partial months, the current month and missing snapshots use live data. The full-period person terms remain live. With a document type filter, the Overview uses live data throughout. There is no separate materialized statistics cache or hourly refresh job.
 
-### Configure Facility Reports in the CRM
-
-These steps apply to the [deployed CRM implementation](../adr/051-berichte-konfigurierbarkeit-zielbild.md#nachtrag-2026-11-29-berichtsdarstellung-und-definitionsprobelauf-im-crm) and to the public edition after the report settings are integrated.
+### Configure Facility Reports
 
 As a facility administrator, open **Management → Reports**. **Draws from** lists the document types or fields used by each report. For reports that need a binding, **0 bindings** means that no suitable type or field is connected. Reports with their own population can calculate results without a type or field binding.
 
@@ -2660,5 +2658,5 @@ Person anonymization clears these dynamic fields as well as related titles and g
 
 <!-- translation-source: docs/admin-guide.md -->
 <!-- translation-version: v0.99.12 -->
-<!-- source-hash: a61a3bce305803787a7676a510b976f2b196b279 -->
+<!-- source-hash: 115d67e213e347c9e22e987e70e41cb6d9340ad8 -->
 <!-- translation-date: 2026-11-29 -->

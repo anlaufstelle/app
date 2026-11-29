@@ -11,7 +11,7 @@
 | Principle | Reference | For |
 |---|---|---|
 | Art. 5(1)(b) Purpose limitation — search scope | [ADR-043](../adr/043-suchraum-volltextsuche.md) — search queries are deliberately **not** logged (rationale + residual risk), the case frame stays deliberately open to every staff member; five rules for any extension of the search scope | [Auditor] [Dev] |
-| Art. 5(1)(c) Data minimization | [ADR-023](../adr/023-k-anonymization-statistik.md) · [`external_report.py`](../../src/core/services/dashboard/external_report.py) · [Report display in the CRM](security-notes.md#report-display-in-the-crm) | [Auditor] [Dev] |
+| Art. 5(1)(c) Data minimization | [ADR-023](../adr/023-k-anonymization-statistik.md) · `external_report.py` · [Report display after disclosure protection](security-notes.md#report-display-after-disclosure-protection) | [Auditor] [Dev] |
 | Art. 5(1)(e) Storage limitation | [ADR-021](../adr/021-retention-modell.md) · **Attachments:** `DocumentType.retention_days` is **event-only** — client- and case-owned files have no retention period of their own, they follow the owner's lifecycle ([ADR-039](../adr/039-owner-generische-dateianhaenge.md)) | [Auditor] [Dev] [Operator] |
 | Art. 5(1)(e) Storage limitation — handover note | **Manual shift note** (#2042): its own, deliberately short period `Settings.retention_handover_notes_days` (default 90 days), **physical** deletion by `enforce_retention` ([`retention/enforcement.py`](../../src/core/retention/enforcement.py)) — no trash, no legal hold. See the "Handover note" section below | [Auditor] [Dev] [Operator] |
 | Art. 5(1)(f) Integrity & confidentiality | [ADR-006](../adr/006-fernet-field-encryption.md) · [ADR-007](../adr/007-auditlog-append-only.md) · [ADR-014](../adr/014-encrypted-file-vault.md) · (DE: [security-notes.md](../security-notes.md)) | [Auditor] [Dev] |
@@ -94,4 +94,4 @@ Definitions (PII, k-anonymity, k-anon retention, pseudonymization, legal hold, s
 <!-- translation-source: docs/datenschutz.md -->
 <!-- translation-version: v0.99.12 -->
 <!-- translation-date: 2026-11-29 -->
-<!-- source-hash: 94968da9b14a0d970dfbd3a2a944b0682f51e188 -->
+<!-- source-hash: f62a79330e429984f796783aa009385df857fcc3 -->

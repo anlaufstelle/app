@@ -206,9 +206,9 @@ K1 ──► Testballon S ──► separater Entscheid ──► V1 … V5
 
 D1–D4 beschreiben ein angenommenes Zielbild für eine spätere Umsetzung. Insbesondere soll `/config/reports/` künftig die wirksamen Bindungen anzeigen; diese Route ist im aktuellen URLconf nicht implementiert. Beleg: `src/core/urls/_config.py`, `urlpatterns`; vorhandene Berichtsfunktionen liegen in `src/core/views/statistics.py`. Die indikative Form in D1 ist als Sollbeschreibung zu lesen.
 
-## Nachtrag 2026-11-29: Berichtsdarstellung und Definitionsprobelauf im CRM
+## Nachtrag 2026-11-29: Berichtsdarstellung und Definitionsprobelauf
 
-Dieser Nachtrag dokumentiert den ausgelieferten CRM-Stand `2425bfa2f` zu #2885. Für die öffentliche Ausgabe gelten die beschriebenen Funktionen nach Übernahme der jeweiligen Umsetzungstickets #2886, #2887, #2888, #2890, #2891 und #2892.
+Dieser Nachtrag dokumentiert die Umsetzung zur Berichtskonfiguration #2885.
 
 | Schritt | Umgesetzter Stand |
 |---|---|
@@ -226,4 +226,4 @@ Der Bericht `example` zählt in `core.reporting.definition_engine` mit 32 Zeilen
 
 Beide Schalterstellungen liefern in den Vergleichstests dieselbe Vorschau, dieselben CSV-, JSON- und XML-Inhalte und denselben normalisierten PDF-Inhalt. Die Tests decken leere Zeiträume, kleine Randsummen, primäre und sekundäre Unterdrückung sowie Einrichtungsgrenzen ab. Beide Wege benötigen eine Datenbankabfrage und ergeben dieselben verwandten Berichte. Das Zweitgutachten bestätigt die Schutzgrenze. Der Mutationslauf erkannte 139 von 143 Varianten. Vier Varianten betrafen Schreibweise oder im zugelassenen Vokabular gleichwertiges Verhalten. Damit besteht der Probelauf das Abbruchkriterium. Eigene Berichte bleiben eine Entscheidung in #2894.
 
-Weiterführend sind das [Admin-Handbuch](../admin-guide.md#berichte-je-einrichtung-im-crm-einstellen), die [Entwickler-Dokumentation](../reporting-plugins.md#darstellung-und-definitionsprobelauf-im-crm) und die [Disclosure-Analyse](../security-notes.md#berichtsdarstellung-im-crm) maßgeblich.
+Weiterführend sind das [Admin-Handbuch](../admin-guide.md#berichte-je-einrichtung-einstellen), die [Entwickler-Dokumentation](../reporting-plugins.md#darstellung-und-definitionsprobelauf-im-crm) und die [Disclosure-Analyse](../security-notes.md#berichtsdarstellung-nach-dem-schutz) maßgeblich.

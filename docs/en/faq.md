@@ -94,7 +94,7 @@ The three tabs serve different tasks:
 
 Switching tabs keeps the period. Releases lists releases regardless of it; the documentation type filter affects only the Overview and its event list.
 
-The deployed CRM build adds settings for report cards, columns and permitted display formats. The example chart marks suppressed values as gaps. These settings apply to the public edition after integration. [Configure facility reports in the CRM](admin-guide.md#configure-facility-reports-in-the-crm).
+Report administration offers settings for report cards, columns and permitted display formats. The example chart marks suppressed values as gaps. [Configure facility reports](admin-guide.md#configure-facility-reports).
 
 Figures can differ due to **suppression**, different **populations** and **data sources**. Live queries see only current records. Monthly aggregates can preserve deleted event counts; the example activity report PDF uses them with live fallback, while its preview and other formats are live. Distinct persons are counted live across the entire period, not added from monthly values. Check source and population for each report and format.
 
@@ -105,4 +105,4 @@ Decision aid: [User Guide § 7 “The Three Tabs at a Glance”](https://github.
 <!-- translation-source: docs/faq.md -->
 <!-- translation-version: v0.99.12 -->
 <!-- translation-date: 2026-11-29 -->
-<!-- source-hash: 2bb997a236e65beb79d775cf9761527284898565 -->
+<!-- source-hash: 504853ea8254b7a7e9d8f2de73959242cbe46674 -->

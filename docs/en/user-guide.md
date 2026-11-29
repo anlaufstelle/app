@@ -957,7 +957,7 @@ Clicking a time period does not discard your report selection -- the card and pr
 
 > **Note:** Every download is recorded in the audit log; the preview is not. An empty period looks like suppression in the preview -- when in doubt, check the selected time period.
 
-**Report display in the CRM.** In the deployed CRM build, the facility administrator can select and reorder columns for configurable reports. They can choose a bar chart preview for **Example: events per document type**. A dash marks a gap where a value was suppressed. **Data as a table** shows the same protected rows. Authorized readers can open available hidden reports at their direct addresses. These settings apply to the public edition after integration. [Configure facility reports in the CRM](admin-guide.md#configure-facility-reports-in-the-crm).
+**Report display after disclosure protection.** The facility administrator can select and reorder columns for configurable reports. They can choose a bar chart preview for **Example: events per document type**. A dash marks a gap where a value was suppressed. **Data as a table** shows the same protected rows. Authorized readers can open available hidden reports at their direct addresses. [Configure facility reports](admin-guide.md#configure-facility-reports).
 
 ### Releases (Manager / Admin)
 
@@ -1379,5 +1379,5 @@ Phone, email, date and address patterns are detected heuristically and locally o
 
 <!-- translation-source: docs/user-guide.md -->
 <!-- translation-version: v0.99.12 -->
-<!-- source-hash: b1545116e84aab61d1337136cc24c0d242bbe3d9 -->
+<!-- source-hash: ce0eba88f53b30af8230faa3dd2174f5a82e1452 -->
 <!-- translation-date: 2026-11-29 -->

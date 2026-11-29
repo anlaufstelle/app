@@ -734,7 +734,7 @@ Die drei Reiter erfüllen unterschiedliche Aufgaben:
 
 Ein Reiterwechsel behält den Zeitraum. Freigaben zeigt Herausgaben unabhängig davon; der Dokumentationstyp-Filter wirkt nur in der Übersicht und deren Ereignisliste.
 
-Der ausgelieferte CRM-Stand ergänzt die Auswahl von Berichtskarten, Spalten und zugelassenen Darstellungen. Das Beispieldiagramm kennzeichnet unterdrückte Werte als Lücken. Die Einstellungen kommen mit der Übernahme in die öffentliche Ausgabe. [Berichte je Einrichtung im CRM einstellen](admin-guide.md#berichte-je-einrichtung-im-crm-einstellen).
+Die Berichtsverwaltung ermöglicht die Auswahl von Berichtskarten, Spalten und zugelassenen Darstellungen. Das Beispieldiagramm kennzeichnet unterdrückte Werte als Lücken. [Berichte je Einrichtung einstellen](admin-guide.md#berichte-je-einrichtung-einstellen).
 
 Zahlen können durch **Unterdrückung**, unterschiedliche **Grundgesamtheiten** und **Datenquellen** abweichen. Live-Abfragen sehen nur den aktuellen Bestand. Monats-Aggregate können gelöschte Ereigniszahlen erhalten; das Beispiel-Sachbericht-PDF nutzt sie mit Live-Fallback, seine Vorschau und anderen Formate rechnen live. Unterschiedliche Personen werden live über den Gesamtzeitraum gezählt, nicht aus Monatswerten addiert. Beachten Sie Quelle und Grundgesamtheit je Bericht und Format.
 

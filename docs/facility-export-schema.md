@@ -64,9 +64,9 @@ attachments[] (eingebettet unter client/event/case):
   {id, owner, original_filename, size, content_type, created_at, sha256}
 ```
 
-### Berichtseinstellungen im CRM-Stand
+### Berichtseinstellungen
 
-Der [ausgelieferte CRM-Stand](adr/051-berichte-konfigurierbarkeit-zielbild.md#nachtrag-2026-11-29-berichtsdarstellung-und-definitionsprobelauf-im-crm) ergänzt `configuration.report_display_settings` um `report_slug`, `is_visible`, `sort_order`, `columns` und `presentation`. `columns` enthält die geordneten Spaltenschlüssel. Eine leere Liste verwendet die Standardspalten. `presentation` speichert `table` oder `bar` für die Vorschau. Dieser Exportzweig gilt für die öffentliche Ausgabe nach Übernahme der Berichtseinstellungen.
+Die Berichtskonfiguration ergänzt `configuration.report_display_settings` um `report_slug`, `is_visible`, `sort_order`, `columns` und `presentation`. `columns` enthält die geordneten Spaltenschlüssel. Eine leere Liste verwendet die Standardspalten. `presentation` speichert `table` oder `bar` für die Vorschau.
 
 ## Anhänge
 

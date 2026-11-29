@@ -440,7 +440,7 @@ The "View" column says nothing about the **source**: panel and download read liv
 
 The reason for the runtime check: the AST guard `test_jedes_backend_mit_randsumme_ruft_den_residual_guard` cannot see a backend **without** an override at all — it produces no `prepare_export` node for the guard to inspect. In addition, `TestJedesBackendUeberschreibtPrepareExport` statically verifies that every class under `core/reporting/backends/` with a direct `DatasetBackend` base defines the method — in its **own class body**. By convention that directory holds only concrete backends with a local override: no abstract intermediate classes, and no suppression inherited from a mixin. For a security-relevant hook the suppression should be visible in the file that builds the report, not at the end of an inheritance chain.
 
-The threshold *k* comes per facility from `Settings.k_anonymity_threshold` (default 5) and is read via `_get_threshold(facility)` from [`core.services.dashboard.external_report`](../../src/core/services/dashboard/external_report.py) — the same module that provides `_suppress_small` and `suppress_sample_report_1_stats` for the PDF path and the external report. `_suppress_small` additionally establishes a **value-independent output order** (#1767): suppressed rows move to the end of the list as a block in canonical order, so that the position does not reveal which cell is the smallest. Set `summary["k_anonymity_threshold"] = threshold` if your backend suppresses: the CSV renderer then appends a note to the metadata line, and the panel shows the suppression notice.
+The threshold *k* comes per facility from `Settings.k_anonymity_threshold` (default 5) and is read via `_get_threshold(facility)` from `core.services.dashboard.external_report` — the same module that provides `_suppress_small` and `suppress_sample_report_1_stats` for the PDF path and the external report. `_suppress_small` additionally establishes a **value-independent output order** (#1767): suppressed rows move to the end of the list as a block in canonical order, so that the position does not reveal which cell is the smallest. Set `summary["k_anonymity_threshold"] = threshold` if your backend suppresses: the CSV renderer then appends a note to the metadata line, and the panel shows the suppression notice.
 
 ### Minimal example — `ExampleBackend`
 
@@ -501,9 +501,9 @@ For these other relationships, the **existing definitional boundary** remains: t
 - **Over-suppression is priced in.** The completeness notices stand there unquantified even when there is no gap at all, and the age distribution disappears completely for just a few persons — both are intended (the alternative would be a data-dependent branch, i.e. exactly the channel that was closed). The direction is safe, the loss of informative value is real.
 - **Suppression never belongs in `build_dataset`.** Otherwise snapshots would be trimmed too — and with them the basis of every later analysis and of the unchanged PDF path.
 - **The error path shows nothing, not "something".** The chain `build_dataset` → `prepare_export` → `enforce_suppression_contract` is **atomic**: either it runs completely and delivers the suppressed view, or there is an error card or an error response **without a single data row** (#2070). `SuppressionContractError` is explicitly **not** a special case here — it is handled like any other backend error. An intermediate state (rendering the raw `build_dataset` result because `prepare_export` failed) would be exactly the regression that [ADR-038 § 5](../adr/038-reporting-plugin-backends.md) rules out.
-### Display settings and definition pilot in the CRM
+### Display settings and definition pilot
 
-In the [deployed CRM implementation](../adr/051-berichte-konfigurierbarkeit-zielbild.md#nachtrag-2026-11-29-berichtsdarstellung-und-definitionsprobelauf-im-crm), shared disclosure protection lives in `core.reporting.external_report`. Display settings project the result protected by `prepare_export`. A bar chart requires both fields declared by `bar_chart_fields` in the effective projection. The browser receives published rows in report order. Suppressed values remain gaps.
+Shared disclosure protection lives in `core.reporting.external_report`. Display settings project the result protected by `prepare_export`. A bar chart requires both fields declared by `bar_chart_fields` in the effective projection. The browser receives published rows in report order. Suppressed values remain gaps.
 
 The `example` definition pilot validates the population, grouping, count and columns. `EXAMPLE_FROM_DEFINITION = False` restores the previous calculation. Both paths share the same hook and renderers. These statements apply to the public edition after the linked implementation tickets are integrated.
 
@@ -693,4 +693,4 @@ Before committing: `make verify-fast` (lint, checks, type check, unit tests). Fo
 <!-- translation-source: docs/reporting-plugins.md -->
 <!-- translation-version: v0.99.12 -->
 <!-- translation-date: 2026-11-29 -->
-<!-- source-hash: 3f57c8169a409112982152cc00e2f10dc45ae6d0 -->
+<!-- source-hash: f35ba6dde68caff342fd050093da8186e5a8a5fc -->
