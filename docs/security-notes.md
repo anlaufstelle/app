@@ -2127,6 +2127,8 @@ Zwei Sicherheitsflächen kommen dazu:
 
 **Nicht als Aktivität zählen:** Offline-Queue-Replays (`X-Offline-Replay`) und die gesamte Offline-Sync-API (`/api/v1/offline/…` — Widerrufsliste, CSRF-Refresh, Bundle-Revalidierung). Die Sync-Sequenz feuert beim `online`-Event ohne Nutzerinteraktion; ohne den Ausschluss hielte ein Gerät mit flappender Verbindung seine Sitzung unbegrenzt offen.
 
+Ebenfalls ausgenommen sind der Live-Watcher des Zeitstroms mit seinen markierten Folgeabrufen (#1916) und der Abruf der Navigationszähler (`/partials/navigation/badges/`, #2036). Jeder sichtbare Tab ruft die Zähler alle 30 Sekunden und bei Rückkehr in den Tab ab; ohne die Ausnahme hielte ein offener, unbenutzter Tab die Sitzung bis zum absoluten Maximum offen. Die Ausnahme gilt auch bei Betrieb unter einem Unterpfad, weil die Middleware den Pfad ohne Präfix vergleicht. Das absolute Sitzungs-Maximum (#1868, nächster Abschnitt) wird vor der Ausnahme geprüft und beendet die Sitzung auch während des Zählerabrufs. Nach der Abmeldung oder bei fehlender Berechtigung beendet der Browser den Abruf; die Antwort enthält nur Anzahlen und wird nicht gecacht.
+
 **Bewusst eingegangene Restrisiken:**
 
 - **Pre-MFA-Sessions** (Passwort passiert, `mfa_verified=False`) werden mitverlängert — ein Gate auf das Flag ist nicht möglich, weil es für Nutzer ohne MFA-Gerät dauerhaft `False` bleibt. Delta gering (Passwort-Besitzer könnten sich jederzeit neu anmelden).
@@ -2137,6 +2139,7 @@ Das Restrisiko **kein absolutes Sitzungs-Maximum** ist mit #1868 aufgelöst (nä
 ### Verifikation
 
 - Erneuerung/Drosselung/Ausnahmen: [`test_middleware_session_idle.py`](../src/tests/test_middleware_session_idle.py) (Unit + Integration über den vollen Middleware-Stack).
+- Navigationszähler ohne Sitzungsverlängerung, Rollen- und Einrichtungsgrenzen: [`test_nav_badges.py`](../src/tests/test_nav_badges.py).
 - Handtest: `ENT-AUTH-07` in [manual-test-matrix-b.md](testing/manual-test-matrix-b.md).
 
 ---
