@@ -12444,6 +12444,10 @@ msgstr "This maximum period in days only shortens the period of the contact stag
 msgid "Für Auswahl- und Mehrfachauswahl-Felder enthält dieses Feld die wählbaren Werte. Beispiel: [{\"slug\": \"beratung\", \"label\": \"Beratung\"}]. Bei anderen Feldtypen leer lassen. Nicht mehr benötigte Optionen deaktivieren statt entfernen."
 msgstr "For single-select and multi-select fields, this field contains the selectable values. Example: [{\"slug\": \"beratung\", \"label\": \"Beratung\"}]. Leave empty for other field types. Deactivate options that are no longer needed instead of removing them."
 
+#: src/templates/core/knowledge/_editor.html:22
+msgid "Veröffentlichte Artikel sind für Mitarbeitende dieser Einrichtung sichtbar, deren Rolle die Sensibilitätsstufe des Dokumentationstyps umfasst."
+msgstr "Published articles are visible to staff of this facility whose role covers the sensitivity level of the documentation type."
+
 #: src/core/forms/legal_holds.py:13
 msgid "Bitte keine Klarnamen oder besonders schützenswerten Angaben eintragen."
 msgstr "Please do not enter real names or particularly sensitive information."
