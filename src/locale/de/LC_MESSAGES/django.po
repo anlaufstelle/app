@@ -2,7 +2,7 @@
 msgid ""
 msgstr ""
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-22 17:33+0100\n"
+"POT-Creation-Date: 2026-11-29 19:27+0100\n"
 "Language: de\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
@@ -18010,3 +18010,107 @@ msgstr "Geben Sie eine vollständige HTTP- oder HTTPS-Adresse ein."
 #: src/core/retention/legal_holds.py:759
 msgid "Für diesen Datensatz besteht eine aktive Aufbewahrungssperre."
 msgstr "Für diesen Datensatz besteht eine aktive Aufbewahrungssperre."
+
+#, python-format
+msgid "%(name)s auf Position %(position)s von %(total)s."
+msgstr "%(name)s auf Position %(position)s von %(total)s."
+
+msgid "0 Bindungen. Dieser Bericht zeigt nur Nullen."
+msgstr "0 Bindungen. Dieser Bericht zeigt nur Nullen."
+
+msgid "Aktive Ereignistypen ohne Berichtsschlüssel"
+msgstr "Aktive Ereignistypen ohne Berichtsschlüssel"
+
+#: src/core/models/report_display.py:12
+msgid "Balkendiagramm"
+msgstr "Balkendiagramm"
+
+#: src/core/views/help.py
+msgid "Beim Bericht „Beispiel: Ereignisse je Dokumentationstyp“ kann die Einrichtung ein Balkendiagramm anzeigen. Eine Lücke mit Gedankenstrich kennzeichnet unterdrückte Werte. „Daten als Tabelle“ zeigt dieselben Werte. Downloads bleiben Tabellen."
+msgstr "Beim Bericht „Beispiel: Ereignisse je Dokumentationstyp“ kann die Einrichtung ein Balkendiagramm anzeigen. Eine Lücke mit Gedankenstrich kennzeichnet unterdrückte Werte. „Daten als Tabelle“ zeigt dieselben Werte. Downloads bleiben Tabellen."
+
+msgid "Berichte"
+msgstr "Berichte"
+
+#: src/core/views/config/reports.py:122
+msgid "Berichtsdarstellung gespeichert."
+msgstr "Berichtsdarstellung gespeichert."
+
+msgid "Berichtskarten gespeichert."
+msgstr "Berichtskarten gespeichert."
+
+msgid "Berichtsspalten"
+msgstr "Berichtsspalten"
+
+msgid "Berichtsspalten gespeichert."
+msgstr "Berichtsspalten gespeichert."
+
+#: src/templates/core/config/reports/_columns.html:14
+msgid "Darstellung der Vorschau"
+msgstr "Darstellung der Vorschau"
+
+#: src/templates/core/statistics/partials/report_panel.html:49
+msgid "Daten als Tabelle"
+msgstr "Daten als Tabelle"
+
+msgid "Der Bericht ist für diese Einrichtung derzeit nicht verfügbar."
+msgstr "Der Bericht ist für diese Einrichtung derzeit nicht verfügbar."
+
+msgid "Die Auswahl gilt für die Tabelle in Vorschau und Download. Zusammenfassung und Schutzhinweise richten sich nach dem gewählten Format."
+msgstr "Die Auswahl gilt für die Tabelle in Vorschau und Download. Zusammenfassung und Schutzhinweise richten sich nach dem gewählten Format."
+
+msgid "Die Berichtsdarstellung wurde inzwischen geändert. Prüfen Sie den aktuellen Stand."
+msgstr "Die Berichtsdarstellung wurde inzwischen geändert. Prüfen Sie den aktuellen Stand."
+
+msgid "Die Berichtskarten wurden inzwischen geändert. Prüfen Sie den aktuellen Stand."
+msgstr "Die Berichtskarten wurden inzwischen geändert. Prüfen Sie den aktuellen Stand."
+
+msgid "Die Spalten dieses Berichts sind fest vorgegeben."
+msgstr "Die Spalten dieses Berichts sind fest vorgegeben."
+
+msgid "Die übergebenen Berichte stimmen nicht mit der Berichtsliste überein."
+msgstr "Die übergebenen Berichte stimmen nicht mit der Berichtsliste überein."
+
+msgid "Die übergebenen Spalten stimmen nicht mit dem Bericht überein."
+msgstr "Die übergebenen Spalten stimmen nicht mit dem Bericht überein."
+
+#: src/core/services/config/report_display.py:132
+msgid "Diese Darstellung ist mit den gewählten Berichtsspalten nicht verfügbar."
+msgstr "Diese Darstellung ist mit den gewählten Berichtsspalten nicht verfügbar."
+
+#: src/templates/core/config/reports/_columns.html:22
+#, python-format
+msgid "Ein Balkendiagramm benötigt die Spalten „%(category)s“ und „%(value)s“."
+msgstr "Ein Balkendiagramm benötigt die Spalten „%(category)s“ und „%(value)s“."
+
+msgid "Es gibt noch keine Berichte."
+msgstr "Es gibt noch keine Berichte."
+
+msgid "Im Bereich Statistik ausgeblendet."
+msgstr "Im Bereich Statistik ausgeblendet."
+
+msgid "In der Statistik werden derzeit keine Berichtskarten angezeigt."
+msgstr "In der Statistik werden derzeit keine Berichtskarten angezeigt."
+
+msgid "Karte in der Statistik anzeigen"
+msgstr "Karte in der Statistik anzeigen"
+
+msgid "Legen Sie fest, welche Karten in der Statistik erscheinen und in welcher Reihenfolge. Ausgeblendete Berichte bleiben über einen direkten Link erreichbar."
+msgstr "Legen Sie fest, welche Karten in der Statistik erscheinen und in welcher Reihenfolge. Ausgeblendete Berichte bleiben über einen direkten Link erreichbar."
+
+msgid "Speist sich aus"
+msgstr "Speist sich aus"
+
+#: src/core/views/help.py
+msgid "Unter „Berichte“ sieht die Anwendungsbetreuung, welche Typen und Felder einen Bericht speisen. Hier lassen sich Berichtskarten ausblenden und sortieren sowie Spalten und erlaubte Darstellungen wählen."
+msgstr "Unter „Berichte“ sieht die Anwendungsbetreuung, welche Typen und Felder einen Bericht speisen. Hier lassen sich Berichtskarten ausblenden und sortieren sowie Spalten und erlaubte Darstellungen wählen."
+
+msgid "Wählen Sie mindestens eine Berichtsspalte aus."
+msgstr "Wählen Sie mindestens eine Berichtsspalte aus."
+
+msgid "Zuordnung fehlt."
+msgstr "Zuordnung fehlt."
+
+#: src/templates/core/statistics/partials/report_panel.html:40
+msgid "— Unterdrückter Wert"
+msgstr "— Unterdrückter Wert"
