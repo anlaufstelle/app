@@ -113,7 +113,12 @@ describe("#1948 — CHECK_PRECACHE heilt einen unvollstaendigen Precache", () =>
         await dispatchMessage(handlers, { type: "CHECK_PRECACHE" });
 
         expect(stub.cache.addAll).toHaveBeenCalledTimes(1);
-        expect(stub.cache.addAll).toHaveBeenCalledWith(missing);
+        const requested = stub.cache.addAll.mock.calls[0][0].map((request) => {
+            if (typeof request === "string") return request;
+            const url = new URL(request.url);
+            return url.pathname + url.search;
+        });
+        expect(requested).toEqual(missing);
     });
 
     it("Nachladen scheitert (offline): Fehler wird still geschluckt", async () => {
