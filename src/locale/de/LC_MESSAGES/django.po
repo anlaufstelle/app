@@ -2,7 +2,7 @@
 msgid ""
 msgstr ""
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-22 17:33+0100\n"
+"POT-Creation-Date: 2026-11-29 19:25+0100\n"
 "Language: de\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
@@ -10192,10 +10192,6 @@ msgid_plural "Alle %(n)s Versionen dieser Datei werden vom Datenträger entfernt
 msgstr[0] "Die verschlüsselte Datei wird vom Datenträger entfernt. In der Anwendung gibt es danach keinen Papierkorb und keine Wiederherstellung."
 msgstr[1] "Alle %(n)s Versionen dieser Datei werden vom Datenträger entfernt. In der Anwendung gibt es danach keinen Papierkorb und keine Wiederherstellung."
 
-#: src/templates/core/attachments/confirm_delete.html:27
-msgid "Für diesen Datensatz besteht ein aktiver Legal Hold. Die Datei ist beweissicherungspflichtig und kann nicht vernichtet werden."
-msgstr "Für diesen Datensatz besteht ein aktiver Legal Hold. Die Datei ist beweissicherungspflichtig und kann nicht vernichtet werden."
-
 #: src/templates/core/attachments/confirm_delete.html:53
 msgid "Hinweis: Wer die Datei nur aus der Dokumentation nehmen will, entfernt sie im Bearbeiten-Formular des Datensatzes. Sie verschwindet dann aus der Oberfläche, bleibt aber für die Auskunft nach Art. 15 DSGVO nachweisbar — und lässt sich später weiterhin hier endgültig löschen."
 msgstr "Hinweis: Wer die Datei nur aus der Dokumentation nehmen will, entfernt sie im Bearbeiten-Formular des Datensatzes. Sie verschwindet dann aus der Oberfläche, bleibt aber für die Auskunft nach Art. 15 DSGVO nachweisbar — und lässt sich später weiterhin hier endgültig löschen."
@@ -16019,14 +16015,13 @@ msgstr "Letzte 24 Stunden"
 msgid "Der Titel öffnet die gefilterten Einträge im System-Audit."
 msgstr "Der Titel öffnet die gefilterten Einträge im System-Audit."
 
-msgid "Für diese Person besteht eine Aufbewahrungssperre (Legal Hold)."
-msgstr "Für diese Person besteht eine Aufbewahrungssperre (Legal Hold)."
+#: src/templates/core/partials/_legal_hold_status.html:5
+msgid "Aufbewahrungssperre (Legal Hold)"
+msgstr "Aufbewahrungssperre (Legal Hold)"
 
-msgid "Für diesen Fall besteht eine Aufbewahrungssperre (Legal Hold)."
-msgstr "Für diesen Fall besteht eine Aufbewahrungssperre (Legal Hold)."
-
-msgid "Für dieses Ereignis besteht eine Aufbewahrungssperre (Legal Hold)."
-msgstr "Für dieses Ereignis besteht eine Aufbewahrungssperre (Legal Hold)."
+#: src/templates/core/partials/_legal_hold_status.html:6
+msgid "Schreibgeschützt"
+msgstr "Schreibgeschützt"
 
 msgid "Mit passendem Kontakt"
 msgstr "Mit passendem Kontakt"
