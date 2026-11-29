@@ -2,7 +2,7 @@
 msgid ""
 msgstr ""
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-22 17:33+0100\n"
+"POT-Creation-Date: 2026-11-29 18:51+0100\n"
 "Language: en\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
@@ -6935,28 +6935,6 @@ msgstr "No comparison value is needed for this operator."
 msgid "Zum Sortieren ziehen"
 msgstr "Drag to reorder"
 
-#: src/templates/core/config/document_types/partials/field_board.html:79
-#: src/templates/core/config/document_types/partials/field_board.html:105
-#, python-format
-msgid ""
-"Feld „%(name)s“ entfernen? %(n)s Eintrag behält seinen gespeicherten Wert, "
-"der dann als „Nicht mehr zugeordnet“ erscheint."
-msgid_plural ""
-"Feld „%(name)s“ entfernen? %(n)s Einträge behalten ihre gespeicherten Werte, "
-"die dann als „Nicht mehr zugeordnet“ erscheinen."
-msgstr[0] ""
-"Remove field \"%(name)s\"? %(n)s entry keeps its stored value, which will "
-"then appear as \"No longer assigned\"."
-msgstr[1] ""
-"Remove field \"%(name)s\"? %(n)s entries keep their stored values, which "
-"will then appear as \"No longer assigned\"."
-
-#: src/templates/core/config/document_types/partials/field_board.html:79
-#: src/templates/core/config/document_types/partials/field_board.html:105
-#, python-format
-msgid "Feld „%(name)s“ entfernen?"
-msgstr "Remove field \"%(name)s\"?"
-
 #: src/templates/core/config/document_types/partials/field_board.html:88
 msgid "Keine Felder in dieser Gruppe."
 msgstr "No fields in this group."
@@ -12444,6 +12422,10 @@ msgstr "This maximum period in days only shortens the period of the contact stag
 msgid "Für Auswahl- und Mehrfachauswahl-Felder enthält dieses Feld die wählbaren Werte. Beispiel: [{\"slug\": \"beratung\", \"label\": \"Beratung\"}]. Bei anderen Feldtypen leer lassen. Nicht mehr benötigte Optionen deaktivieren statt entfernen."
 msgstr "For single-select and multi-select fields, this field contains the selectable values. Example: [{\"slug\": \"beratung\", \"label\": \"Beratung\"}]. Leave empty for other field types. Deactivate options that are no longer needed instead of removing them."
 
+#: src/templates/core/knowledge/_editor.html:22
+msgid "Veröffentlichte Artikel sind für Mitarbeitende dieser Einrichtung sichtbar, deren Rolle die Sensibilitätsstufe des Dokumentationstyps umfasst."
+msgstr "Published articles are visible to staff of this facility whose role covers the sensitivity level of the documentation type."
+
 #: src/core/forms/legal_holds.py:13
 msgid "Bitte keine Klarnamen oder besonders schützenswerten Angaben eintragen."
 msgstr "Please do not enter real names or particularly sensitive information."
@@ -16343,9 +16325,6 @@ msgstr "Change type"
 msgid "Zusatzfelder laden"
 msgstr "Load additional fields"
 
-msgid "Feld zuordnen"
-msgstr "Assign field"
-
 #: src/core/services/list_bulk_actions.py:70
 msgid "Ausgewählte Artikel archivieren"
 msgstr "Archive selected articles"
@@ -17930,6 +17909,113 @@ msgstr "Enter a complete HTTP or HTTPS address."
 #: src/core/retention/legal_holds.py:759
 msgid "Für diesen Datensatz besteht eine aktive Aufbewahrungssperre."
 msgstr "An active legal hold protects this record."
+
+#: src/core/services/dashboard/layout.py:22
+msgid "Schnellvorlagen Personen"
+msgstr "Person quick templates"
+
+#: src/core/services/dashboard/layout.py:28
+msgid "Schnellvorlagen Fälle"
+msgstr "Case quick templates"
+
+#: src/core/services/dashboard/layout.py:34
+msgid "Schnellvorlagen Episoden"
+msgstr "Episode quick templates"
+
+#: src/core/services/dashboard/layout.py:36
+msgid "Zum Fallbereich"
+msgstr "Go to cases"
+
+#: src/core/services/dashboard/layout.py:40
+msgid "Schnellvorlagen Aufgaben"
+msgstr "Task quick templates"
+
+#: src/core/services/dashboard/layout.py:46
+msgid "Schnellvorlagen Artikel"
+msgstr "Article quick templates"
+
+msgid "Bedingungen mit dieser Feldvorlage werden bei der Erfassung nicht ausgewertet, solange das Feld inaktiv ist."
+msgstr "Forms skip conditions that use this field template while it is inactive."
+
+msgid "Beim Entfernen der Zuordnung werden die genannten Bedingungen gelöscht."
+msgstr "Removing this assignment deletes the listed conditions."
+
+msgid "Beim Wechsel gehen die Eingaben in diesen Zusatzfeldern verloren."
+msgstr "Changing the type discards the input in these additional fields."
+
+msgid "Die Feldvorlage verschwindet aus den Formularen. Gespeicherte Werte bleiben erhalten."
+msgstr "The field template is hidden in forms. Saved values are kept."
+
+#: src/templates/core/knowledge/_article_editor.html
+msgid "Die Zusatzfelder konnten nicht geladen werden."
+msgstr "Could not load the additional fields."
+
+#: src/templates/core/knowledge/_article_editor.html
+msgid "Dokumentationstyp wechseln?"
+msgstr "Change the documentation type?"
+
+#, python-format
+msgid "Ein Eintrag behält seinen gespeicherten Feldwert."
+msgid_plural "%(n)s Einträge behalten ihre gespeicherten Feldwerte."
+msgstr[0] "One record keeps its saved field value."
+msgstr[1] "%(n)s records keep their saved field values."
+
+msgid "Einrichtungseinstellungen öffnen"
+msgstr "Open facility settings"
+
+msgid "Feldvorlage deaktivieren"
+msgstr "Deactivate field template"
+
+msgid "Feldzuordnung entfernen"
+msgstr "Remove field assignment"
+
+msgid "Keinem Dokumentationstyp zugeordnet."
+msgstr "This field template has no document type assignments."
+
+msgid "Kernfelder"
+msgstr "Core fields"
+
+msgid "Schnellvorlagen öffnen"
+msgstr "Open quick templates"
+
+msgid "Sichtbarkeitsbedingungen"
+msgstr "Visibility conditions"
+
+msgid "Zuordnung entfernen"
+msgstr "Remove assignment"
+
+#: src/templates/core/knowledge/_article_editor.html
+msgid "Zusatzfelder werden geladen …"
+msgstr "Loading additional fields …"
+
+#: src/core/services/dashboard/layout.py:85 src/core/services/extended_list_tables.py:309
+#: src/templates/components/_list_day_window.html:9 src/templates/core/dashboard/partials/day_window.html:3
+msgid "Tag und Schicht"
+msgstr "Day and shift"
+
+#: src/templates/components/_list_day_window.html:6
+msgid "Zeitfilter ausschalten"
+msgstr "Turn off time filter"
+
+#: src/templates/components/_list_day_window.html:6
+msgid "Aus"
+msgstr "Off"
+
+#: src/core/services/extended_list_tables.py:309
+msgid "An"
+msgstr "On"
+
+msgid "Der Dokumentationstyp wurde inzwischen geändert. Prüfen Sie den aktuellen Stand."
+msgstr "The documentation type has changed. Review the current template."
+
+msgid "Dokumentationstyp wechseln"
+msgstr "Change documentation type"
+
+msgid "Speichern Sie offene Änderungen vor dem Typwechsel."
+msgstr "Save any open edits before changing the type."
+
+msgid "Vorbelegungen prüfen"
+msgstr "Review prefilled values"
 
 #: src/templates/core/events/partials/filter_form.html:30
 msgid "Alle Quellen"

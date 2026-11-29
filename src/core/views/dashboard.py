@@ -59,7 +59,7 @@ class RoleDashboardView(LoginRequiredMixin, TemplateView):
         if {"deletion_requests", "retention", "statistics", "storage"}.intersection(widgets):
             pending = PendingReviewCounts.for_request(self.request, facility)
             context.update(lead_dashboard_context(user, facility, pending=pending))
-        context.update(dashboard_widget_context(widgets, facility, user))
+        context.update(dashboard_widget_context(widgets, self.request))
         if facility is not None:
             context["active_bans"] = get_active_bans(facility, user=user)
             context["can_filter_active_bans"] = can_filter_active_bans(facility, user)
