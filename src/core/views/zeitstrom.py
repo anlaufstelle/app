@@ -67,7 +67,12 @@ from core.services.zeitstrom_watch import (
     zeitstrom_page_scope_matches,
 )
 from core.utils.ratelimit import ratelimit
-from core.views.mixins import AssistantOrAboveRequiredMixin, FeatureRequiredMixin, StaffRequiredMixin
+from core.views.mixins import (
+    AssistantOrAboveRequiredMixin,
+    FeatureRequiredMixin,
+    StaffRequiredMixin,
+    WorkItemsRequiredMixin,
+)
 from core.views.utils import safe_redirect_path
 
 ZEITSTROM_FILTER_TRANSITION_HEADER = "X-Zeitstrom-Filter-Transition"
@@ -247,7 +252,11 @@ def _filter_context(facility, user, state, *, today):
         "next_date": state.target_date + timedelta(days=1),
         "today": today,
         "selected_type": state.feed_type,
-        "filter_options": list(_FEED_FILTER_OPTIONS),
+        "filter_options": [
+            (key, label)
+            for key, label in _FEED_FILTER_OPTIONS
+            if key != "workitems" or "workitems" in user.facility_features
+        ],
         "document_types": document_types,
         "selected_doc_type": state.doc_type_id or "",
         "events_partial_url": "core:zeitstrom_feed_partial",
@@ -260,7 +269,7 @@ def _sidebar_context(facility, user):
     return {
         # Team focus box (Refs #1128): open and running tasks grouped by
         # urgency instead of a flat top-5 list.
-        "focus_box": build_focus_box(facility),
+        "focus_box": build_focus_box(facility) if "workitems" in user.facility_features else None,
         "active_bans": get_active_bans(facility, user=user),
     }
 
@@ -1086,7 +1095,9 @@ class ZeitstromKpiPartialView(AssistantOrAboveRequiredMixin, ZeitstromWatchFollo
 
 
 @method_decorator(require_http_methods(["GET", "HEAD", "OPTIONS"]), name="dispatch")
-class ZeitstromFocusBoxPartialView(AssistantOrAboveRequiredMixin, ZeitstromWatchFollowupMixin, View):
+class ZeitstromFocusBoxPartialView(
+    AssistantOrAboveRequiredMixin, WorkItemsRequiredMixin, ZeitstromWatchFollowupMixin, View
+):
     template_name = "core/zeitstrom/partials/focus_box_slot.html"
     watch_component = "focus_box"
 

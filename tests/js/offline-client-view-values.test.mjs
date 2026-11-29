@@ -169,3 +169,27 @@ it("links only valid and visible typed URLs on cached person and event details",
         ]);
     }
 });
+
+it("keeps stale person tasks out of the offline view when the facility disables them", async () => {
+    const cached = {
+        workitems: [{ pk: "task-1", title: "Saved task" }],
+        assignableUsers: [{ pk: "staff-1" }],
+        lastSynced: Date.now(),
+    };
+    window.offlineClient = { getOfflineClient: vi.fn(async () => cached) };
+    window.offlineStore = { isModuleEnabled: vi.fn(async () => false) };
+    const component = factory();
+    component.$el = document.createElement("div");
+    component._pk = "client-1";
+    await component.load();
+    expect(component.hasWorkitems).toBe(false);
+    expect(component.canCreateWorkItem).toBe(false);
+    expect(component.data.workitems).toEqual([]);
+    expect(cached.workitems[0].title).toBe("Saved task");
+
+    window.offlineStore.isModuleEnabled.mockResolvedValue(true);
+    await component.load();
+    expect(component.hasWorkitems).toBe(true);
+    expect(component.canCreateWorkItem).toBe(true);
+    delete window.offlineStore;
+});

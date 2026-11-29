@@ -15,7 +15,17 @@ class FacilityModule:
     default: bool = True
 
 
+FILE_VAULT_DISABLED_VALUE = _("Datei (Modul ausgeschaltet)")
+FILE_VAULT_DISABLED = _("Das Dateimodul ist ausgeschaltet.")
+
+
 MODULES = {
+    "workitems": FacilityModule(
+        "feature_workitems", _("Aufgaben"), _("Aufgaben und Wiedervorlagen anzeigen und bearbeiten.")
+    ),
+    "file_vault": FacilityModule(
+        "feature_file_vault", _("Dateien"), _("Dateien hochladen, anzeigen und herunterladen.")
+    ),
     "handover": FacilityModule("feature_handover", _("Übergabe"), _("Schichtübersicht und Übergabenotizen anzeigen.")),
 }
 
@@ -37,3 +47,7 @@ def facility_features(facility) -> frozenset[str]:
     if facility is None:
         return frozenset()
     return active_modules(getattr(facility, "settings", None))
+
+
+def module_enabled(facility, key: str) -> bool:
+    return key in facility_features(facility)

@@ -166,12 +166,16 @@ def anonymous_session_required(view_func):
 
 
 class FeatureRequiredMixin:
-    required_feature: str
+    required_feature = ""
 
     def dispatch(self, request, *args, **kwargs):
-        if self.required_feature not in getattr(request.user, "facility_features", ()):
+        if self.required_feature and self.required_feature not in getattr(request.user, "facility_features", ()):
             raise Http404
         return super().dispatch(request, *args, **kwargs)
+
+
+class WorkItemsRequiredMixin(FeatureRequiredMixin):
+    required_feature = "workitems"
 
 
 def feature_required(feature):

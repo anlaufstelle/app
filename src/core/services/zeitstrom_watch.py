@@ -12,7 +12,7 @@ from django.utils.crypto import constant_time_compare, salted_hmac
 
 from core.constants import FEED_MAX_PER_TYPE
 from core.models import Activity, DocumentTypeField, Event, WorkItem
-from core.modules import facility_features
+from core.modules import facility_features, module_enabled
 from core.services.compliance import user_can_see_field
 from core.services.events import build_tally_summary
 from core.services.workitem_visibility import workitems_for_read
@@ -62,6 +62,7 @@ def build_zeitstrom_page_scope(user, facility) -> str:
         "facility": str(facility.pk),
         "role": user.role,
         "active": user.is_active,
+        "workitems": module_enabled(facility, "workitems"),
         "sensitivities": sorted(allowed_sensitivities_for_user(user)),
     }
     return salted_hmac("core.zeitstrom.watch.scope.v1", _json(source), algorithm="sha256").hexdigest()
@@ -619,7 +620,9 @@ def build_zeitstrom_watch_snapshot(
         component_names = tuple(
             name
             for name in WATCH_COMPONENTS
-            if name != "handover_note" and (name != "tally_counts" or state.is_live_tally_context)
+            if name != "handover_note"
+            and (name != "tally_counts" or state.is_live_tally_context)
+            and (name != "focus_box" or module_enabled(facility, "workitems"))
         )
 
     tally_summary = None

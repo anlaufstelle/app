@@ -77,6 +77,7 @@ from core.services.saved_list_filters import (
 from core.services.scoping import get_scoped_object
 from core.services.security import RequireSudoModeMixin
 from core.services.system import active_ban_client_ids, get_active_bans_for_client
+from core.services.workitem_visibility import workitems_for_read
 from core.utils.downloads import safe_download_response
 from core.utils.ratelimit import ratelimit
 from core.views._owner_update import OwnerUpdateView
@@ -280,7 +281,8 @@ class ClientDetailView(AssistantOrAboveRequiredMixin, View):
         )
 
         workitems = (
-            WorkItem.objects.filter(
+            workitems_for_read(facility)
+            .filter(
                 client=client,
                 status__in=[WorkItem.Status.OPEN, WorkItem.Status.IN_PROGRESS],
             )

@@ -12,7 +12,7 @@
      data-tally-counts-url="{% url 'core:zeitstrom_tally_counts_partial' %}"
      data-kpi-url="{% url 'core:zeitstrom_kpi_partial' %}"
      {% if "handover" in features %}data-handover-note-url="{% url 'core:handover_note' %}"{% endif %}
-     data-focus-box-url="{% url 'core:zeitstrom_focus_box_partial' %}"
+     {% if "workitems" in features %}data-focus-box-url="{% url 'core:zeitstrom_focus_box_partial' %}"{% endif %}
      data-bans-url="{% url 'core:zeitstrom_bans_partial' %}">
 <form id="zeitstrom-filter-state" class="contents">
     {% for name, value in zeitstrom_filter_state.items %}
@@ -140,7 +140,7 @@
 </div>
 
 {# Filter + Feed-Layout: 1fr/220px Grid (Design) #}
-<div class="grid grid-cols-1 lg:grid-cols-[1fr_220px] gap-6 items-start">
+<div class="grid grid-cols-1 {% if "workitems" in features %}lg:grid-cols-[1fr_220px]{% endif %} gap-6 items-start">
     {# Feed-Spalte #}
     <div>
         {# Filter-Pills + DocType-Select #}
@@ -201,7 +201,7 @@
     </div>
 
     {# Right-Sidebar: Team-Fokusbox für Handlungsbedarf (Refs #1128) #}
-    {% include "core/zeitstrom/partials/focus_box_slot.html" %}
+    {% if "workitems" in features %}{% include "core/zeitstrom/partials/focus_box_slot.html" %}{% endif %}
 </div>
 {% endif %}
 </div>

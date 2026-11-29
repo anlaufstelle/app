@@ -94,6 +94,7 @@
             _deadReasonText: {},
             // Refs #1398 (P3): Offline-WorkItem-Erfassung/-Bearbeitung. `wiValues`
             // traegt die WorkItemForm-Felder flach (Feldnamen wie im Server-Form).
+            workitemsEnabled: false,
             creatingWorkItem: false,
             wiValues: {},
             wiError: "",
@@ -144,6 +145,7 @@
                 this._onCount = this._onCountChange.bind(this);
                 window.addEventListener("offline-unsynced-count", this._onCount);
                 window.addEventListener("offline-conflict-count", this._onCount);
+                window.addEventListener("offline-sync-finished", this._onCount);
                 // Refs #2382: Widerruf traf bisher an dieser Ansicht vorbei —
                 // applyClientRevocations meldet sein Ergebnis jetzt als eigenes
                 // Ereignis (offline-revocations.js), unabhängig vom Unsynced-/
@@ -154,6 +156,7 @@
             destroy() {
                 window.removeEventListener("offline-unsynced-count", this._onCount);
                 window.removeEventListener("offline-conflict-count", this._onCount);
+                window.removeEventListener("offline-sync-finished", this._onCount);
                 window.removeEventListener("offline-client-revocations-applied", this._onRevoked);
             },
             // CSP-konforme Wrapper-Methoden — kein ``data.events.length`` Inline.
@@ -185,7 +188,7 @@
             // eine leere Liste), es ist damit der Bundle-Level-Staff+-Marker.
             // Assistenz sieht so weder Button noch (via can_edit) Edit.
             get canCreateWorkItem() {
-                return this.assignableUsers.length > 0;
+                return this.workitemsEnabled && this.assignableUsers.length > 0;
             },
             get showLoading() {
                 return this.loading && !this.available;
@@ -225,7 +228,7 @@
                         this._markUnavailable();
                         return;
                     }
-                    const cached = await window.offlineClient.getOfflineClient(this._pk);
+                    let cached = await window.offlineClient.getOfflineClient(this._pk);
                     if (generation !== this._loadGeneration) return;
                     if (!cached) {
                         this._markUnavailable();
@@ -291,6 +294,11 @@
                                 editing: false,
                             });
                         });
+                    }
+                    const workitemsEnabled = (await window.offlineStore?.isModuleEnabled?.("workitems")) ?? true;
+                    if (generation !== this._loadGeneration) return;
+                    if (!workitemsEnabled) {
+                        cached = { ...cached, workitems: [], assignableUsers: [] };
                     }
                     // Refs #1398 (P3): WorkItem-Anzeigefelder vorberechnen
                     // (CSP-Guard verbietet Method-Calls in x-if/x-show — daher
@@ -359,6 +367,7 @@
                     const keepWorkItem = openWorkItem && (cached.workitems || []).find(sameEntry(openWorkItem, WORKITEM_FINGERPRINT_KEYS));
                     if (keepWorkItem) keepWorkItem.editing = true;
                     this.data = cached;
+                    this.workitemsEnabled = workitemsEnabled;
                     this._dataKeyEpoch = keyEpoch;
                     this.lastSynced = cached.lastSynced;
                     this.lastSyncedRel = this.relativeTime(cached.lastSynced);
@@ -817,6 +826,7 @@
                 return today;
             },
             startCreateWorkItem() {
+                if (!this.workitemsEnabled) return;
                 this.wiValidationActive = false;
                 this.wiError = "";
                 this.lastSyncResult = "";
@@ -834,6 +844,7 @@
                 this.wiError = "";
             },
             startEditWorkItem(wi) {
+                if (!this.workitemsEnabled) return;
                 this.wiValidationActive = false;
                 // Refs #2720: a rejected edit opens with the server's field errors.
                 this.wiError = wi.is_dead ? this._deadFieldErrorText(wi.last_error) : "";
@@ -860,7 +871,7 @@
                 this.wiError = "";
             },
             async saveCreateWorkItem() {
-                if (this.saving) return;
+                if (!this.workitemsEnabled || this.saving) return;
                 this.saving = true;
                 this.wiError = "";
                 try {
@@ -896,7 +907,7 @@
                 }
             },
             async saveEditWorkItem(wi) {
-                if (this.saving) return;
+                if (!this.workitemsEnabled || this.saving) return;
                 this.saving = true;
                 this.wiError = "";
                 try {

@@ -136,6 +136,7 @@
         {% endif %}
     </div>
 
+    {% if "workitems" in features %}
     {# Offene Aufgaben #}
     <div class="card p-5 mb-5">
         <h2 class="text-[12px] font-bold uppercase tracking-wider text-ink-muted mb-3">{% trans "Offene Aufgaben" %}</h2>
@@ -177,5 +178,6 @@
         <p class="text-[13px] text-ink-muted">{% trans "Keine erledigten Aufgaben." %}</p>
         {% endif %}
     </div>
+    {% endif %}
 </div>
 {% endblock %}

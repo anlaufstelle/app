@@ -3,6 +3,7 @@
 from django.db.models import Q, QuerySet
 
 from core.models import WorkItem
+from core.modules import module_enabled
 
 
 def readable_person_filter() -> Q:
@@ -12,4 +13,5 @@ def readable_person_filter() -> Q:
 
 def workitems_for_read(facility) -> QuerySet[WorkItem]:
     """Keep personless tasks and tasks whose person is active and outside the trash."""
-    return WorkItem.objects.for_facility(facility).filter(readable_person_filter())
+    scoped = WorkItem.objects.for_facility(facility)
+    return scoped.filter(readable_person_filter()) if module_enabled(facility, "workitems") else scoped.none()

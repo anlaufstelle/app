@@ -94,6 +94,15 @@ WIDGET_LABELS = {
 }
 
 
+WIDGET_MODULES = {
+    "handover": "handover",
+    "storage": "file_vault",
+    "my_tasks": "workitems",
+    "my_reminders": "workitems",
+    "tasks": "workitems",
+}
+
+
 class DashboardLayoutConflictError(Exception):
     """The editor no longer reflects the current scope or stored layout."""
 
@@ -102,7 +111,7 @@ def widget_catalogue(user):
     return {
         key: WIDGET_LABELS[key]
         for key in (*ROLE_DEFAULTS[user.role], *OPTIONAL_WIDGETS.get(user.role, ()))
-        if key != "handover" or "handover" in user.facility_features
+        if key not in WIDGET_MODULES or WIDGET_MODULES[key] in user.facility_features
     }
 
 
@@ -177,11 +186,8 @@ def save_dashboard_layout(user, facility, widgets, *, revision, reset=False):
                     widgets=widgets,
                 )
             else:
-                hidden = (
-                    ["handover"]
-                    if "handover" not in allowed and isinstance(current.widgets, list) and "handover" in current.widgets
-                    else []
-                )
+                stored = current.widgets if isinstance(current.widgets, list) else []
+                hidden = [key for key in WIDGET_MODULES if key not in allowed and key in stored]
                 current.widgets = [*widgets, *hidden]
                 current.revision += 1
                 current.save(update_fields=["widgets", "revision"])

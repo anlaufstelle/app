@@ -12,7 +12,7 @@ from __future__ import annotations
 import hashlib
 import json
 
-from django.http import HttpResponse, JsonResponse
+from django.http import Http404, HttpResponse, JsonResponse
 from django.middleware.csrf import get_token
 from django.shortcuts import render
 from django.utils import timezone
@@ -402,7 +402,15 @@ class OfflineEventCreateShellView(OfflineShellView):
     template_name = "core/events/offline_create.html"
 
 
-class OfflineWorkItemCreateShellView(OfflineShellView):
+class OfflineWorkItemsShellView(OfflineShellView):
+    def get(self, request, *args, **kwargs):
+        # Keep the public scaffold fetchable for anonymous SW precache.
+        if getattr(request, "current_facility", None) is not None and "workitems" not in request.user.facility_features:
+            raise Http404
+        return super().get(request, *args, **kwargs)
+
+
+class OfflineWorkItemCreateShellView(OfflineWorkItemsShellView):
     """Scaffold an der kanonischen ``/workitems/new/``-URL (Refs #1522, #1499).
 
     ``offline-create.js`` (Alpine ``offlineWorkItemCreate``) liest das
@@ -434,7 +442,7 @@ class OfflineClientListShellView(OfflineShellView):
     template_name = "core/clients/offline_list.html"
 
 
-class OfflineWorkItemListShellView(OfflineShellView):
+class OfflineWorkItemListShellView(OfflineWorkItemsShellView):
     """Scaffold an der kanonischen ``/workitems/``-URL (Refs #1541, #1499).
 
     ``offline-workitem-list.js`` liest die aggregierten Offline-Arbeitsauftraege

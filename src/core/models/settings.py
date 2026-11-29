@@ -76,6 +76,8 @@ class Settings(models.Model):
         blank=True,
         verbose_name=_("Vollständiger Name"),
     )
+    feature_file_vault = models.BooleanField(default=True, db_default=True, verbose_name=_("Dateien"))
+    feature_workitems = models.BooleanField(default=True, db_default=True, verbose_name=_("Aufgaben"))
     feature_handover = models.BooleanField(default=True, db_default=True, verbose_name=_("Übergabe"))
     default_document_type = models.ForeignKey(
         "core.DocumentType",

@@ -29,6 +29,7 @@ from typing import TYPE_CHECKING, Any
 from django.core.exceptions import ValidationError
 from django.utils.translation import gettext_lazy as _
 
+from core.modules import FILE_VAULT_DISABLED_VALUE, module_enabled
 from core.packages.catalog import translate_standard_field_label
 from core.services.compliance import user_can_see_document_type, user_can_see_field
 from core.services.config import block_ordered_dtf_queryset
@@ -252,11 +253,18 @@ def clean_dynamic_data(
         entity_type_error=entity_type_error,
         facility_error=facility_error,
     )
+    hidden_files = file_marker_slugs(old_data)
+    preserved = (
+        {slug: old_data[slug] for slug in hidden_files}
+        if old_data and hidden_files and not module_enabled(facility, "file_vault")
+        else {}
+    )
     if document_type is None:
         if data_json:
             raise ValidationError(_("Ohne Dokumentationstyp können keine dynamischen Daten gespeichert werden."))
-        return {}
+        return preserved
     cleaned = validate_data_json(document_type, data_json, old_data=old_data, keep_unassigned=keep_unassigned)
+    cleaned.update(preserved)
     if prevent_data_loss:
         from core.services.file_vault import safe_decrypt
 
@@ -515,7 +523,7 @@ def owner_attachment_index(owner: Any) -> tuple[dict, dict]:
     liefert leere Indizes; der FILE-Zweig zeigt dann gar nichts an, statt das
     rohe Marker-Dict zu rendern.
     """
-    if owner is None:
+    if owner is None or not module_enabled(owner.facility, "file_vault"):
         return {}, {}
     all_attachments = list(owner.attachments.all())
     return (
@@ -608,6 +616,8 @@ def _display_entry(
         return entry
 
     if is_file_marker(value):
+        if "file_vault" not in getattr(user, "facility_features", ("file_vault",)):
+            return {"label": label, "value": FILE_VAULT_DISABLED_VALUE, "orphaned": orphaned}
         return _file_display_entry(
             label,
             value,

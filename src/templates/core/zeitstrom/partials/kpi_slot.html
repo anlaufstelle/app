@@ -36,6 +36,7 @@ The slot is replaced by the live watch (component "kpi") and out-of-band by feed
             </a>
         </li>
         {% endif %}
+        {% if "workitems" in features %}
         <li>
             <a href="{% url 'core:workitem_inbox' %}?assigned_to=me" data-testid="zeitstrom-kpi-mine" data-count="{{ kpis.my_open_count }}" class="{{ link_class }} text-ink">
                 <span class="text-[18px] font-bold tabular-nums">{{ kpis.my_open_count }}</span>
@@ -48,6 +49,7 @@ The slot is replaced by the live watch (component "kpi") and out-of-band by feed
                 <span class="text-[13px] {% if kpis.my_overdue_count %}text-red-600{% else %}text-ink-soft{% endif %}">{% if dashboard_compact %}{% trans "davon überfällig" %}{% else %}{% trans "überfällig" %}{% endif %}</span><span aria-hidden="true" class="{% if kpis.my_overdue_count %}text-red-600{% else %}text-ink-muted{% endif %}">→</span>
             </a>
         </li>
+        {% endif %}
     </ul>
     {% endwith %}
     {% endif %}

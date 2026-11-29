@@ -50,6 +50,7 @@ from core.views.mixins import (
     AssistantOrAboveRequiredMixin,
     IdempotentCreateMixin,
     StaffRequiredMixin,
+    WorkItemsRequiredMixin,
     htmx_absage,
     is_idempotency_conflict,
 )
@@ -143,7 +144,7 @@ def _build_recent_done_oob(request, workitem):
     return empty_oob + count_html + f'<div hx-swap-oob="afterbegin:#recent-done-items">{card_html}</div>'
 
 
-class WorkItemStatusUpdateView(AssistantOrAboveRequiredMixin, IdempotentCreateMixin, View):
+class WorkItemStatusUpdateView(AssistantOrAboveRequiredMixin, WorkItemsRequiredMixin, IdempotentCreateMixin, View):
     """HTMX: update WorkItem status.
 
     Refs #1419: Teil des HTTP-Replay-Contracts (ADR-030), damit
@@ -304,7 +305,7 @@ class WorkItemStatusUpdateView(AssistantOrAboveRequiredMixin, IdempotentCreateMi
         return redirect("core:workitem_inbox")
 
 
-class WorkItemCreateView(StaffRequiredMixin, IdempotentCreateMixin, View):
+class WorkItemCreateView(StaffRequiredMixin, WorkItemsRequiredMixin, IdempotentCreateMixin, View):
     """Create a WorkItem."""
 
     idempotency_scope = "workitem_create"
@@ -477,7 +478,7 @@ class WorkItemCreateView(StaffRequiredMixin, IdempotentCreateMixin, View):
     ratelimit(key="user", rate=RATELIMIT_MUTATION, method="POST", block=True),
     name="post",
 )
-class WorkItemUpdateView(StaffRequiredMixin, View):
+class WorkItemUpdateView(StaffRequiredMixin, WorkItemsRequiredMixin, View):
     """Edit a WorkItem."""
 
     def get(self, request, pk):

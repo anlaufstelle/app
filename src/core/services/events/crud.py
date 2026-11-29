@@ -26,11 +26,12 @@ from django.utils.translation import gettext_lazy as _
 
 from core.models import Activity, AuditLog, Client, DocumentType, Event, EventHistory, FieldTemplate
 from core.models.event import is_ban_person_violation
+from core.modules import module_enabled
 from core.services.attachments import crud as attachments_crud
 from core.services.audit import audit_event, changed_data_json_slugs
 from core.services.compliance import user_can_see_document_type
 from core.services.dashboard import log_activity
-from core.services.dynamic_data import check_document_type
+from core.services.dynamic_data import check_document_type, is_file_marker
 from core.services.dynamic_protection import lock_dynamic_protection
 from core.services.events.fields import (
     _snapshot_field_metadata,
@@ -505,6 +506,8 @@ def update_event(
     previous_data = Event.objects.for_facility(event.facility_id).values_list("data_json", flat=True).get(pk=event.pk)
     # An event never changes its type, so values of removed assignments stay (Refs #3029).
     data_json = _validate_data_json(event.document_type, data_json, old_data=previous_data, keep_unassigned=True)
+    if not module_enabled(event.facility, "file_vault"):
+        data_json.update({slug: marker for slug, marker in (previous_data or {}).items() if is_file_marker(marker)})
     # Refs #1958: Der Slug-Diff MUSS vor dem ``save()`` unten stehen — danach
     # traegt die DB-Zeile bereits den neuen Stand, und ``changed_fields`` bliebe
     # fuer immer leer (Threat-Model-Befund „Bearbeitung ohne Audit-Spur").

@@ -123,6 +123,10 @@
     async function render() {
         if (!window.offlineStore) return;
         try {
+            const workitemsLink = document.querySelector("[data-offline-workitems-link]");
+            if (workitemsLink && (await window.offlineStore.isModuleEnabled?.("workitems"))) {
+                workitemsLink.replaceWith(workitemsLink.content.cloneNode(true));
+            }
             const unsynced = await window.offlineStore.countUnsyncedEvents();
             const conflicts = await window.offlineStore.countConflictEvents();
             const dead = await window.offlineStore.countDeadEvents();

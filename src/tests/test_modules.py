@@ -21,9 +21,10 @@ def test_effective_module_requires_every_ancestor(monkeypatch):
     monkeypatch.setitem(modules.MODULES, "child", modules.FacilityModule("feature_child", "Child", "", "handover"))
     monkeypatch.setitem(modules.MODULES, "leaf", modules.FacilityModule("feature_leaf", "Leaf", "", "child"))
 
-    assert modules.active_modules(None) == {"handover", "child", "leaf"}
-    assert modules.active_modules(SimpleNamespace(**{handover.field: False})) == set()
-    assert modules.active_modules(SimpleNamespace(feature_child=False)) == {"handover"}
+    default_modules = set(modules.MODULES) - {"child", "leaf"}
+    assert modules.active_modules(None) == default_modules | {"child", "leaf"}
+    assert modules.active_modules(SimpleNamespace(**{handover.field: False})) == default_modules - {"handover"}
+    assert modules.active_modules(SimpleNamespace(feature_child=False)) == default_modules
     assert modules.facility_features(None) == set()
 
 
@@ -54,7 +55,7 @@ def test_bottom_bar_and_quick_create_filter_module_slots(monkeypatch):
 def test_user_module_flags_share_the_cached_settings_relation(staff_user, settings_obj, django_assert_num_queries):
     assert staff_user.facility.settings.pk == settings_obj.pk
     with django_assert_num_queries(0):
-        assert staff_user.facility_features == {"handover"}
+        assert staff_user.facility_features == modules.MODULES.keys()
         assert staff_user.facility_features is staff_user.facility_features
 
 
@@ -116,21 +117,22 @@ def test_offline_facility_bundle_refreshes_when_handover_is_disabled(client, sta
     client.force_login(staff_user)
     url = reverse("core:offline_facility_bundle")
     before = client.get(url)
-    assert before.json()["features"] == ["handover"]
+    assert before.json()["features"] == sorted(modules.MODULES)
 
     settings_obj.feature_handover = False
     settings_obj.save(update_fields=["feature_handover"])
     after = client.get(url, HTTP_IF_NONE_MATCH=before.headers["ETag"])
 
     assert after.status_code == 200
-    assert after.json()["features"] == []
+    assert after.json()["features"] == sorted(set(modules.MODULES) - {"handover"})
     assert after.headers["ETag"] != before.headers["ETag"]
 
 
 @pytest.mark.django_db
-def test_settings_exposes_switch_and_audits_actual_boolean(admin_user, settings_obj):
-    assert "feature_handover" in FacilitySettingsForm(instance=settings_obj, facility=settings_obj.facility).fields
-    update_settings(settings_obj, admin_user, feature_handover=False)
+@pytest.mark.parametrize("field", [module.field for module in modules.MODULES.values()])
+def test_settings_exposes_switch_and_audits_actual_boolean(admin_user, settings_obj, field):
+    assert field in FacilitySettingsForm(instance=settings_obj, facility=settings_obj.facility).fields
+    update_settings(settings_obj, admin_user, **{field: False})
 
     audit = AuditLog.objects.get(action=AuditLog.Action.SETTINGS_CHANGE)
-    assert audit.detail["changes"]["feature_handover"] == {"old": True, "new": False}
+    assert audit.detail["changes"][field] == {"old": True, "new": False}

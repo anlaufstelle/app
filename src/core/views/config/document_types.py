@@ -278,7 +278,7 @@ class ConfigDocumentTypeDetailView(FacilityAdminRequiredMixin, View):
         # The other editor types require at least staff; events also allow assistants.
         if doc_type.entity_type != DocumentType.EntityType.EVENT and not simulated_user.is_staff_or_above:
             return context
-        data_form = DynamicDataForm(document_type=doc_type, apply_defaults=False)
+        data_form = DynamicDataForm(document_type=doc_type, facility=doc_type.facility, apply_defaults=False)
         all_fields = data_form.fields.copy()
         restricted = remove_restricted_fields(simulated_user, doc_type, data_form)
         return {**context, "data_form": data_form, "hidden_fields": [all_fields[name] for name in restricted]}

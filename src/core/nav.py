@@ -357,6 +357,7 @@ CONTACTS = NavItem(
 AUFGABEN = NavItem(
     key="workitems",
     label=_("Aufgaben"),
+    feature="workitems",
     url_name="core:workitem_inbox",
     family=frozenset({"workitem_inbox", "workitem_detail", "workitem_create", "workitem_update"}),
     gates=("is_assistant_or_above",),
@@ -400,6 +401,7 @@ DATEIEN = NavItem(
     # dadurch auch waehrend der Bestaetigung aktiv markiert.
     family=frozenset({"attachment_list", "attachment_delete"}),
     gates=("is_assistant_or_above",),
+    feature="file_vault",
     testid="nav-attachments",
     icon="attachments",
 )
@@ -845,7 +847,7 @@ QUICK_CREATE: tuple[tuple[NavItem, str | Promise], ...] = (
         _("Neuen Kontakt anlegen"),
     ),
     (
-        NavItem("workitem", _("Aufgabe"), "core:workitem_create", gates=("is_staff_or_above",)),
+        NavItem("workitem", _("Aufgabe"), "core:workitem_create", gates=("is_staff_or_above",), feature="workitems"),
         _("Erinnerung oder nächsten Schritt planen"),
     ),
     (

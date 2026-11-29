@@ -27,7 +27,9 @@ DEFAULT_TYPE_FIELDS = {
 
 EDITABLE_FIELDS = {
     "facility_full_name",
+    "feature_file_vault",
     "feature_handover",
+    "feature_workitems",
     "default_document_type",
     "default_client_document_type",
     "default_case_document_type",

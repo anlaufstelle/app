@@ -25,12 +25,13 @@ from django.utils import timezone
 
 from core.models import Case as CaseModel
 from core.models import Client, DocumentType, Event, FieldTemplate, User, WorkItem
-from core.modules import facility_features
+from core.modules import facility_features, module_enabled
 from core.packages.catalog import translate_standard_field_label
 from core.services.compliance import allowed_sensitivities_for_user, user_can_see_document_type, user_can_see_field
 from core.services.config import iter_fields_in_block_order
-from core.services.dynamic_data import orphan_gating_sensitivity, resolve_orphan_field_templates
+from core.services.dynamic_data import is_file_marker, orphan_gating_sensitivity, resolve_orphan_field_templates
 from core.services.file_vault import safe_decrypt
+from core.services.workitem_visibility import workitems_for_read
 from core.utils.formatting import isoformat_or_none
 
 # Include at most this many events per client, or all events within the
@@ -80,6 +81,7 @@ def _serialize_field_template(field_template) -> dict[str, Any]:
 
 
 def _serialize_document_type(user, doc_type) -> dict[str, Any]:
+    file_vault_enabled = "file_vault" in getattr(user, "facility_features", ("file_vault",))
     return {
         "pk": str(doc_type.pk),
         "name": doc_type.name,
@@ -110,6 +112,7 @@ def _serialize_document_type(user, doc_type) -> dict[str, Any]:
             _serialize_field_template(dtf.field_template)
             for dtf in iter_fields_in_block_order(doc_type)
             if dtf.field_template.is_active
+            and (file_vault_enabled or dtf.field_template.field_type != FieldTemplate.FieldType.FILE)
             and user_can_see_field(user, doc_type.sensitivity, dtf.field_template.sensitivity or "")
         ],
     }
@@ -184,7 +187,10 @@ def _visible_data_fields(user, event) -> dict[str, Any]:
     orphan_slugs = [slug for slug in event.data_json if slug not in field_templates]
     orphan_templates = resolve_orphan_field_templates(doc_type, orphan_slugs)
     result: dict[str, Any] = {}
+    file_vault_enabled = "file_vault" in getattr(user, "facility_features", ("file_vault",))
     for slug, value in event.data_json.items():
+        if not file_vault_enabled and is_file_marker(value):
+            continue
         field_sensitivity = _field_gate_sensitivity(field_templates, orphan_templates, slug)
         if not user_can_see_field(user, doc_type.sensitivity, field_sensitivity):
             continue
@@ -409,7 +415,7 @@ def build_client_offline_bundle(user, facility, client) -> dict[str, Any]:
     if not is_staff_or_above:
         cases = cases.filter(status=CaseModel.Status.OPEN)
     workitems = (
-        WorkItem.objects.for_facility(facility)
+        workitems_for_read(facility)
         .filter(client=client)
         .filter(status__in=[WorkItem.Status.OPEN, WorkItem.Status.IN_PROGRESS])
         .select_related("assigned_to", "created_by")
@@ -455,7 +461,9 @@ def build_client_offline_bundle(user, facility, client) -> dict[str, Any]:
         "workitems": [_serialize_workitem(user, w) for w in workitems],
         # Refs #1398: zuweisbare Nutzer:innen nur fuer Staff+ (nur sie legen
         # WorkItems an/weisen zu) — begrenzt die Roster-Exposition im Offline-Cache.
-        "assignable_users": _serialize_assignable_users(facility) if is_staff_or_above else [],
+        "assignable_users": (
+            _serialize_assignable_users(facility) if is_staff_or_above and module_enabled(facility, "workitems") else []
+        ),
         "events": [_serialize_event(user, ev) for ev in events],
         # ``doc_types`` kommt fertig sortiert aus ``_bundle_document_types``
         # (Union + Sortier-Begruendung dort, Refs #1498).
@@ -563,7 +571,9 @@ def build_facility_offline_bundle(user, facility) -> dict[str, Any]:
         # Refs #1398/#1518: zuweisbare Nutzer:innen nur fuer Staff+ (nur sie
         # legen WorkItems an/weisen zu) — begrenzt die Roster-Exposition und
         # speist den Staff+-Gate der Offline-WorkItem-Shell.
-        "assignable_users": _serialize_assignable_users(facility) if is_staff_or_above else [],
+        "assignable_users": (
+            _serialize_assignable_users(facility) if is_staff_or_above and module_enabled(facility, "workitems") else []
+        ),
         "tally": {
             "snapshot_at": generated_at.isoformat(),
             "shift_date": tally_summary["shift_date"].isoformat(),

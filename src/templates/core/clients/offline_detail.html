@@ -368,6 +368,7 @@
                         </template>
                     </div>
 
+                    <section x-show="workitemsEnabled" x-cloak>
                     <h2 class="text-[12px] font-bold uppercase tracking-wider text-ink-muted mb-3 mt-6">{% trans "Aufgaben" %}</h2>
 
                     {# Refs #1398 (P3): Offline eine neue Aufgabe erfassen — nur Staff+ (canCreateWorkItem). #}
@@ -475,6 +476,7 @@
                             </div>
                         </template>
                     </div>
+                    </section>
                 </div>
             </div>
         </div>

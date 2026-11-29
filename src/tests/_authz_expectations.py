@@ -429,6 +429,7 @@ EXPECTATIONS = (
         idor=(("pk", "foreign_client.pk"),),
     ),
     E("core:event_list", "facility-read", get=ASSISTANT_PLUS),
+    # The attachment views additionally require the facility’s Files module.
     E("core:attachment_list", "facility-read", get=ASSISTANT_PLUS),
     E(
         "core:event_detail",
@@ -477,6 +478,7 @@ EXPECTATIONS = (
         idor=(("pk", "foreign_attachment.pk"),),
     ),
     E(
+        # The work item views additionally require the facility’s Tasks module.
         "core:workitem_detail",
         "facility-read",
         get=ASSISTANT_PLUS,
@@ -1267,6 +1269,7 @@ EXPECTATIONS = (
     # via SW cache.addAll pre-cachebar sein. Same-commit-as-URL (authz-
     # Completeness-Gate, Risiko #8). Der Staff+-Gate (Risiko #7) sitzt im Client
     # (assignable_users == Staff+-Marker), nicht am Server-Auth des Scaffolds.
+    # Anonymous precache remains public; an authenticated facility may disable Tasks.
     E("core:offline_workitem_shell", "public", get=ALL_AUTH, anonymous_ok=True),
     # Refs #1541 (#1499): pk-lose Offline-Aufgabenlisten-Shell. Public
     # wie offline_client_shell — PII-frei (die aggregierten Aufgaben liegen

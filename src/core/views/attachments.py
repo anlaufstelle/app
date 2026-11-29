@@ -46,6 +46,7 @@ from core.utils.formatting import format_file_size
 from core.utils.ratelimit import ratelimit
 from core.views.mixins import (
     AssistantOrAboveRequiredMixin,
+    FeatureRequiredMixin,
     HTMXPartialMixin,
     LeadOrAdminRequiredMixin,
     StaffRequiredMixin,
@@ -182,7 +183,13 @@ def _attachment_disposition(mime_type, force_download):
     return "attachment"
 
 
-class AttachmentListView(AssistantOrAboveRequiredMixin, StandardTableMixin, HTMXPartialMixin, View):
+class FileVaultRequiredMixin(FeatureRequiredMixin):
+    required_feature = "file_vault"
+
+
+class AttachmentListView(
+    AssistantOrAboveRequiredMixin, FileVaultRequiredMixin, StandardTableMixin, HTMXPartialMixin, View
+):
     """Zentrale Datei-Uebersicht einer Einrichtung — owner-generisch.
 
     M24/AP4 (Refs #1738, ADR-039): Anhaenge haengen an Ereignis, Person ODER
@@ -415,7 +422,7 @@ class AttachmentListView(AssistantOrAboveRequiredMixin, StandardTableMixin, HTMX
         }
 
 
-class BaseAttachmentDownloadView(View):
+class BaseAttachmentDownloadView(FileVaultRequiredMixin, View):
     """Owner-generischer Streaming-Download eines verschluesselten Anhangs.
 
     M24/AP4 (Refs #1738, ADR-039 §12): ein Anhang haengt an genau EINEM Owner
@@ -587,7 +594,7 @@ class CaseAttachmentDownloadView(StaffRequiredMixin, BaseAttachmentDownloadView)
     ratelimit(key="user", rate=RATELIMIT_MUTATION, method="POST", block=True),
     name="post",
 )
-class AttachmentPurgeView(LeadOrAdminRequiredMixin, View):
+class AttachmentPurgeView(LeadOrAdminRequiredMixin, FileVaultRequiredMixin, View):
     """Ersatzloses (physisches) Loeschen einer Anhang-Versionskette — Refs #1874.
 
     **Was es vorher gab und was nicht.** Das *Entfernen* eines Anhangs existiert
