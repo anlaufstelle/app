@@ -81,6 +81,7 @@ from core.reporting.base import (
 from core.reporting.data_source import TYPED_EVENTS
 from core.reporting.external_report import _get_threshold, apply_residual_guard
 from core.reporting.field_values import as_number as as_number
+from core.reporting.field_values import read_number_field
 from core.reporting.registry import register_backend
 
 # Sprachunabhaengiger Code (Vertrag: ``CompletenessIssue.code`` ist Klartext,
@@ -174,8 +175,8 @@ class NeedleExchangeBalanceBackend(DatasetBackend):
         for document_type_id, data in payloads:
             events += 1
             werte = data or {}
-            ausgabe = _feldwert(werte, lese_ausgabe.je_typ.get(document_type_id))
-            rueckgabe = _feldwert(werte, lese_rueckgabe.je_typ.get(document_type_id))
+            ausgabe = read_number_field(werte, lese_ausgabe.je_typ.get(document_type_id))
+            rueckgabe = read_number_field(werte, lese_rueckgabe.je_typ.get(document_type_id))
             if ausgabe is None and rueckgabe is None:
                 # Beide Werte unbrauchbar: das Ereignis traegt zu KEINER Summe
                 # bei und zaehlt deshalb nicht als beitragend. Ein Ereignis mit

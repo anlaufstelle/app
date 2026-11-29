@@ -123,9 +123,8 @@ from core.reporting.external_report import (
     _suppress_small,
     apply_residual_guard,
 )
-from core.reporting.field_values import DURATION_REPORT_KEY
+from core.reporting.field_values import DURATION_REPORT_KEY, read_number_field
 from core.reporting.registry import register_backend
-from core.services.file_vault import safe_decrypt
 
 # Die Typ-Bindung dieses Berichts (E1, Refs #1824). ``ziel`` bleibt der
 # Schluessel selbst — der Zeilenschluessel ``kategorie`` ist eine
@@ -236,7 +235,7 @@ class CounselingHoursBackend(DatasetBackend):
                 continue
             events[kategorie] += 1
             dauer_slug = lese.je_typ.get(document_type_id)
-            dauer = as_number(safe_decrypt((data or {}).get(dauer_slug), default=None)) if dauer_slug else None
+            dauer = read_number_field(data or {}, dauer_slug)
             if dauer is None:
                 ohne_dauer += 1
                 continue
