@@ -8,6 +8,7 @@ den einzelnen Config-View-Modulen ohne lokale Zyklus-Imports genutzt werden.
 import uuid
 
 from django.core.exceptions import ValidationError
+from django.db.models import Q
 from django.utils.translation import gettext_lazy as _
 
 from core.forms.config import DocumentTypeFieldAddForm, FieldConditionForm, FieldGroupForm
@@ -129,22 +130,37 @@ def condition_board_context(doc_type, *, form=None):
     }
 
 
+def field_usage_context(field_template, *, assignment=None):
+    assignments = field_template.document_type_fields.filter(document_type__facility_id=field_template.facility_id)
+    if assignment is not None:
+        assignments = assignments.filter(pk=assignment.pk)
+    return {
+        "field_usage_assignments": assignments.select_related("document_type").order_by("document_type__name"),
+        "field_usage_conditions": (
+            FieldCondition.objects.filter(
+                Q(target_field__in=assignments) | Q(depends_on_field__in=assignments),
+                target_field__document_type__facility_id=field_template.facility_id,
+            )
+            .select_related(
+                "target_field__document_type", "target_field__field_template", "depends_on_field__field_template"
+            )
+            .order_by("target_field__document_type__name", "target_field__field_template__name", "pk")
+        ),
+    }
+
+
 def board_context(doc_type, *, add_form=None, group_form=None):
     """Baut den Kontext des Feld-Boards (globale Block-Sequenz + Formulare, #1713)."""
     # Interleavte Top-Level-Blöcke (Gruppen inkl. Innen-Feldern + freie Felder),
     # sortiert nach globaler Blockposition — gemeinsame Wahrheitsquelle mit
     # Formular/Offline/Feed.
     blocks = config_service.iter_blocks_in_order(doc_type)
-    # Refs #1725(b): je Feld die Zahl der Datensätze, die beim Entfernen einen
-    # „Nicht mehr zugeordnet"-Wert behielten — speist die hx-confirm-Warnung. Ein
-    # Count pro dtf; das Board ist klein.
     higher_field_count = 0
     for block in blocks:
         fields = block["fields"] if block["kind"] == "group" else [block["field"]]
         for dtf in fields:
             dtf.protection = field_protection(doc_type, dtf.field_template)
             higher_field_count += int(dtf.protection["higher"])
-            dtf.removal_impact = config_service.count_field_removal_impact(dtf)
     return {
         "doc_type": doc_type,
         "blocks": blocks,

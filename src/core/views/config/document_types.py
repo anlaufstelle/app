@@ -44,12 +44,13 @@ from core.reporting.registry import describe_type_bindings, diagnose_type_bindin
 from core.services import config as config_service
 from core.services.compliance import user_can_see_document_type
 from core.services.config import ConfigDeleteBlocked
+from core.services.config.block_order import configurable_assignments
 from core.services.dynamic_data import remove_restricted_fields
 from core.services.dynamic_protection import ConfigurationRewriteTimeoutError, interactive_configuration_rewrite
 from core.services.events import evaluate_tally_eligibility
 from core.services.knowledge_schema import FIELD_TYPES
 from core.utils.ratelimit import ratelimit
-from core.views.config._context import board_context, condition_board_context
+from core.views.config._context import board_context, condition_board_context, field_usage_context
 from core.views.mixins import (
     FacilityAdminRequiredMixin,
     HTMXPartialMixin,
@@ -449,7 +450,22 @@ class ConfigDocTypeFieldAddView(FacilityAdminRequiredMixin, View):
 
 
 class ConfigDocTypeFieldRemoveView(FacilityAdminRequiredMixin, View):
-    """Entfernt eine Feld-Zuordnung vom Dokumentationstyp (Board-Mutation)."""
+    """Zeigt die Auswirkungen und entfernt anschließend die Feldzuordnung."""
+
+    def get(self, request, pk, dtf_pk):
+        doc_type = get_object_or_404(DocumentType, pk=pk, facility=request.current_facility)
+        assignment = get_object_or_404(configurable_assignments(doc_type), pk=dtf_pk)
+        field_template = assignment.field_template
+        return render(
+            request,
+            "core/config/field_templates/confirm_change.html",
+            {
+                "doc_type": doc_type,
+                "field_template": field_template,
+                "removal_impact": config_service.count_field_removal_impact(assignment),
+                **field_usage_context(field_template, assignment=assignment),
+            },
+        )
 
     @method_decorator(ratelimit(key="user", rate=RATELIMIT_MUTATION, method="POST", block=True))
     def post(self, request, pk, dtf_pk):
