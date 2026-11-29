@@ -24,7 +24,6 @@ from pathlib import Path
 
 import pytest
 import requests
-from django.conf import settings as django_settings
 from django.urls import reverse
 from psycopg.types.json import Jsonb
 
@@ -383,19 +382,32 @@ def _as_sql_value(value):
 
 
 def _attachment_file_path(row):
-    """Pfad der ``.enc`` einer Snapshot-Zeile.
+    """Path of the ``.enc`` file of a snapshot row on the E2E server.
 
-    ``MEDIA_ROOT`` kommt aus den Django-Settings dieses Prozesses statt aus einem
-    zweiten Pfad-Literal: Test- und E2E-Settings leiten beide aus demselben
-    ``BASE_DIR`` ab (``settings/base.py``), der laufende gunicorn schreibt also in
-    genau dieses Verzeichnis. Ein eigenes Literal hier wäre die Drift, die beim
-    ersten ``MEDIA_ROOT``-Override still einen leeren Restore erzeugt.
+    The media root comes from the server's settings, not from this pytest
+    process: since Refs #3121 the unit test settings give every process its
+    own media root, while the gunicorn server keeps ``BASE_DIR / "media"``
+    (``helpers.e2e_server_media_root``).
     """
     return (
-        Path(django_settings.MEDIA_ROOT)
+        helpers.e2e_server_media_root()
         / str(row[_ATTACHMENT_COL["facility_id"]])
         / row[_ATTACHMENT_COL["storage_filename"]]
     )
+
+
+def _backup_attachment_files(rows, backup_dir):
+    """Copy the ``.enc`` file of every row; a missing file fails the audit (Refs #3121).
+
+    Without the file the restore after ``core:attachment_delete`` would bring
+    the rows back without their file, and later cells would measure that
+    artefact instead of the authorisation.
+    """
+    for row in rows:
+        source = _attachment_file_path(row)
+        if not source.exists():
+            pytest.fail(f"attachment file to back up is missing on the E2E server: {source}", pytrace=False)
+        shutil.copy2(source, backup_dir / row[_ATTACHMENT_COL["storage_filename"]])
 
 
 def _snapshot_attachment_chain(conn, attachment_id):
@@ -438,10 +450,7 @@ def _snapshot_attachment_chain(conn, attachment_id):
         owner_data_json = fetched[0] if fetched else None
 
     backup_dir = Path(tempfile.mkdtemp(prefix="authz-audit-attachment-"))
-    for row in rows:
-        source = _attachment_file_path(row)
-        if source.exists():
-            shutil.copy2(source, backup_dir / row[_ATTACHMENT_COL["storage_filename"]])
+    _backup_attachment_files(rows, backup_dir)
     return {
         "rows": rows,
         "backup_dir": backup_dir,

@@ -1087,3 +1087,19 @@ def write_report(rows, header_findings, meta, path=None):
     ]
 
     return _write_report_file("\n".join(lines) + "\n", path)
+
+
+def e2e_server_media_root() -> Path:
+    """Media root of the E2E server, not of this pytest process (Refs #3121).
+
+    The server runs ``anlaufstelle.settings.e2e``, which takes ``MEDIA_ROOT``
+    unchanged from ``base`` via ``dev``. The pytest process runs
+    ``anlaufstelle.settings.test`` and has its own media root per process, so
+    ``django.conf.settings.MEDIA_ROOT`` here is not where the server keeps its
+    files. ``base`` is read instead of importing ``e2e``: that module rebinds
+    ``DATABASES["default"]`` in the dictionary it shares with ``dev`` and would
+    change the settings of this process.
+    """
+    from anlaufstelle.settings import base
+
+    return Path(base.MEDIA_ROOT)
