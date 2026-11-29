@@ -20,8 +20,10 @@ parst die Locust-CSV und scheitert bei Overrun.
 from __future__ import annotations
 
 import json
+import os
 import re
 from datetime import date, timedelta
+from pathlib import Path
 from urllib.parse import urlsplit
 
 from locust import HttpUser, between, task
@@ -56,10 +58,48 @@ def login_user(user: HttpUser, username: str, password: str) -> None:
         raise RuntimeError(f"login failed for {username}")
 
 
+def _synthetic_fixture(host: str) -> dict[str, str] | None:
+    fixture = os.environ.get("ANLAUFSTELLE_PERF_WRITE_FIXTURE")
+    if not fixture:
+        return None
+    if urlsplit(host).hostname not in {"127.0.0.1", "localhost", "::1"}:
+        raise RuntimeError("The synthetic write profile requires a loopback test server")
+    return json.loads(Path(fixture).read_text(encoding="utf-8"))
+
+
 class AuthenticatedUser(HttpUser):
     """Shared login and response validation for authenticated profiles."""
 
     abstract = True
+
+    def _post(self, path, data, *, name, headers):
+        return self.client.post(
+            path,
+            name=name,
+            data=data,
+            headers={
+                "Referer": f"{self.host}{path}",
+                "X-CSRFToken": self.client.cookies["csrftoken"],
+                **headers,
+            },
+            allow_redirects=False,
+            catch_response=True,
+        )
+
+    def _create_record(self, path, data, *, name=None):
+        with self._post(
+            path,
+            data,
+            name=name or path,
+            headers={"X-Offline-Replay": "2", "Accept": "application/json"},
+        ) as response:
+            if response.status_code != 200 or response.headers.get("X-Offline-Replay-Result") != "saved":
+                response.failure("expected a confirmed write")
+                return None
+            pk = response.json().get("pk")
+            if not pk:
+                response.failure("confirmed write is missing its record ID")
+            return pk
 
     def _get_authenticated(self, path: str, *, content_type: str | None = None, **kwargs: object) -> None:
         with self.client.get(path, catch_response=True, **kwargs) as response:
@@ -75,7 +115,18 @@ class StaffUser(AuthenticatedUser):
     wait_time = between(1, 3)
 
     def on_start(self):
+        self.write_fixture = _synthetic_fixture(self.host)
         login_user(self, STAFF_USERNAME, SEED_PASSWORD)
+        if self.write_fixture:
+            workitem = self._create_record(
+                "/workitems/new/",
+                {"item_type": "task", "title": "Synthetic performance task", "priority": "normal"},
+                name="/workitems/new/ setup",
+            )
+            if workitem is None:
+                raise RuntimeError("could not create the synthetic performance task")
+            self.write_fixture["workitem"] = workitem
+            self.workitem_status = "open"
         from scripts.benchmark_field_filters import CASE_TYPE_ID, EVENT_TYPE_ID, PERSON_TYPE_ID
 
         response = self.client.get("/events/", name="/events/ setup")
@@ -153,6 +204,46 @@ class StaffUser(AuthenticatedUser):
     @task(2)
     def search(self):
         self._get_authenticated("/search/?q=Kontakt", name="/search?q=Kontakt")
+
+    @task
+    def autocomplete(self):
+        self._get_authenticated("/partials/clients/autocomplete/?q=Ma", name="/partials/clients/autocomplete/")
+
+    @task
+    def person_bundle(self):
+        if self.write_fixture:
+            self._get_authenticated(
+                f"/api/v1/offline/bundle/client/{self.write_fixture['client']}/",
+                name="/api/v1/offline/bundle/client/",
+                content_type="application/json",
+            )
+
+    @task
+    def contact_write(self):
+        if self.write_fixture:
+            self._create_record(
+                "/events/new/",
+                {
+                    "document_type": self.write_fixture["document_type"],
+                    "occurred_at": f"{date.today() - timedelta(days=1):%Y-%m-%d}T12:00",
+                    "is_anonymous": "on",
+                },
+            )
+
+    @task
+    def workitem_write(self):
+        if self.write_fixture:
+            status = "in_progress" if self.workitem_status == "open" else "open"
+            with self._post(
+                f"/partials/workitems/{self.write_fixture['workitem']}/status/",
+                {"status": status},
+                name="/partials/workitems/status/",
+                headers={"HX-Request": "true"},
+            ) as response:
+                if response.status_code == 200:
+                    self.workitem_status = status
+                else:
+                    response.failure("expected a successful task status change")
 
 
 class HeavyExportUser(AuthenticatedUser):
