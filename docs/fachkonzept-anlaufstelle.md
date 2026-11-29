@@ -1401,6 +1401,10 @@ Die folgenden Optionen sind nicht implementiert und stehen auch nicht in der Roa
 
 Die Middleware setzt `request.current_facility` und den Einrichtungs-Kontext für direkt gescopte Modelle. FacilityScopedManager begrenzt deren Abfragen; Episoden, Wirkungsziele und Meilensteine werden über Fall beziehungsweise Ziel gescopet. Eine Installation unterstützt mehrere Einrichtungen, die fachlichen Nutzer bleiben ihrer Einrichtung zugeordnet.
 
+### Module je Einrichtung
+
+Die Anwendungsbetreuung schaltet Personen, Fälle, Episoden, Wirkungsziele, Aufgaben, Dateien und Übergabe in den Einrichtungseinstellungen. Fälle setzen Personen voraus. Episoden und Wirkungsziele setzen Fälle voraus. Im Anonymbetrieb wird die Kontaktarbeit über anonyme Einträge geführt. Die Leitung bearbeitet Betroffenenrechte am Bestand im Datenschutz-Bereich. Gespeicherte Einstellungen der Untermodule greifen beim Wiedereinschalten erneut. Die Offline-Ansicht übernimmt die Einrichtungseinstellungen bei der nächsten Synchronisierung.
+
 ### Monitoring und Betrieb
 
 Für die Einrichtungsleitung, die Anwendungsbetreuung (`facility_admin`) oder die Systemadministration (`super_admin`) sollte das System folgende Betriebsinformationen liefern:

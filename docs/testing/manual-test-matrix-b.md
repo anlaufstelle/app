@@ -1271,6 +1271,8 @@
 
 ### TC-ID: ENT-PWA-06 — Offline-Tab-Shells (Aufgaben/Zeitstrom kalt-offline in-place) + `/offline/`-Rückbau
 
+Für #2792 schaltet die Anwendungsbetreuung **Aufgaben** unter **Verwaltung → Einstellungen → Module** aus. Nach dem nächsten Bundle-Abruf fehlt der Aufgabeneinstieg in der mobilen Leiste und in einer offline geöffneten Personenakte. `/workitems/` liefert online HTTP 404. Nach Wiedereinschalten und erneuter Synchronisierung sind vorhandene Aufgaben wieder sichtbar. Die Serverprüfungen stehen in `test_workitems_module.py`.
+
 | Bereich | Rolle | Browser | Mobile | E2E |
 |---------|-------|---------|--------|-----|
 | Pwa | fachkraft (`miriam`) | C/F/S | ✓ | `test_pwa_offline.py` |
@@ -1851,6 +1853,8 @@
 ---
 
 ### TC-ID: ENT-CASE-01 — Fall-Liste mit Status-Filter (offen/geschlossen)
+
+Unter **Verwaltung → Einstellungen → Module** schaltet die Anwendungsbetreuung zuerst **Episoden** und **Wirkungsziele** aus. Die Fallakte zeigt weiterhin Kontakte, und die Direktadressen der beiden Untermodule liefern HTTP 404. Danach **Fälle** ausschalten. Fallnavigation, Fallauswahl bei Kontakten und Fall-Kennzahlen entfallen. `/cases/` liefert HTTP 404. Der nächste Offline-Abruf liefert keine Fälle. Nach dem Wiedereinschalten prüfen, dass Fall, Episode und Wirkungsziel wieder sichtbar sind, sobald ihr jeweiliges Modul an ist. #2793 · #2794 · #2795
 
 | Bereich | Rolle | Browser | Mobile | E2E |
 |---------|-------|---------|--------|-----|
@@ -3313,6 +3317,8 @@ Als Anwendungsbetreuung unter `/config/field-templates/` eine Feldvorlage vom Ty
 ---
 
 ### TC-ID: ENT-ATT-10 — Datei an einer Person: hochladen, ersetzen, entfernen
+
+Die Funktion setzt das Modul **Dateien** voraus. Für #2790 schaltet die Anwendungsbetreuung es unter **Verwaltung → Einstellungen → Module** aus. Als Fachkraft fehlen die Übersicht und der Upload. Ein gespeicherter Anhang erscheint ohne Download-Link und seine Adresse antwortet mit HTTP 404. Schaltet die Anwendungsbetreuung das Modul wieder ein, funktioniert der Download der vorhandenen Datei. Der Diensttest steht in `test_file_vault_module.py`.
 
 | Bereich | Rolle | Browser | Mobile | E2E |
 |---------|-------|---------|--------|-----|
@@ -6821,7 +6827,7 @@ Als Anwendungsbetreuung unter `/config/field-templates/` eine Feldvorlage vom Ty
 </details>
 
 <details open>
-<summary><strong>🧩 CONFIG — Formular-Konfiguration (26 Cases)</strong></summary>
+<summary><strong>🧩 CONFIG — Formular-Konfiguration (27 Cases)</strong></summary>
 
 **Routen:** `/config/document-types/`, `/config/document-types/new/`, `/config/document-types/<uuid>/`, `/config/document-types/<uuid>/edit/`, `/config/document-types/<uuid>/delete/`, `/config/document-types/<uuid>/fields/add/`, `/config/document-types/<uuid>/fields/<uuid>/remove/`, `/config/document-types/<uuid>/groups/new/`, `/config/document-types/<uuid>/groups/<uuid>/edit/`, `/config/document-types/<uuid>/groups/<uuid>/delete/`, `/config/document-types/<uuid>/reorder/blocks/`, `/config/document-types/<uuid>/reorder/fields/`, `/config/document-types/<uuid>/reorder/move-field/`, `/config/field-templates/`, `/config/field-templates/new/`, `/config/field-templates/<uuid>/edit/`, `/config/field-templates/<uuid>/delete/`, `/config/field-templates/<uuid>/toggle-active/`  
 **Views:** `src/core/views/config/document_types.py` (`ConfigDocumentType{List,Create,Detail,Update,Delete}View`, `ConfigDocTypeField{Add,Remove}View`), `src/core/views/config/field_templates.py` (`ConfigFieldTemplate{List,Create,Update,Delete,Toggle}View`), `src/core/views/config/field_groups.py` (`ConfigFieldGroup{Create,Update,Delete}View`), `src/core/views/config/reorder.py` (`ConfigReorderBlocksView`, `ConfigReorderFieldsView`, `ConfigMoveFieldView`) — alle `FacilityAdminRequiredMixin`  
@@ -7415,6 +7421,23 @@ Als Anwendungsbetreuung unter `/config/field-templates/` eine Feldvorlage vom Ty
 - Vorhandene Rollenprüfung, eingeschränkte Werte, Anhänge und nicht mehr zugeordnete Altwerte bleiben erhalten (Refs #2909).
 
 **Status:** ☐ Offen
+
+
+### TC-ID: ENT-CONFIG-27 — Modulschalter, Anonymbetrieb und Bestand
+
+| Bereich | Rolle | Browser | Mobile | E2E |
+|---|---|---|---|---|
+| Module | Anwendungsbetreuung, Leitung, Fachkraft | C/F/S | ✓ | test_cases.py, test_facility_modules.py |
+
+1. In einer Testeinrichtung mit Person, Fall, Episode, Ziel, Datei, Aufgabe und Übergabenotiz alle Module einschalten. Die gewohnten Einstiege und Datensätze sind erreichbar.
+2. Fälle eingeschaltet lassen und Episoden und Wirkungsziele ausschalten. Die Fallakte ist erreichbar. Einstiege und Direktadressen der Untermodule sind gesperrt.
+3. In einer Awareness-Testeinrichtung Personen, Aufgaben, Dateien und Übergabe abschalten. Als Fachkraft anonymen Kontakt und Strichliste nutzen und den Zeitstrom prüfen. Die Leitung findet die vorhandene Person über **Datenschutz → Betroffenenrechte**. Aktive Mindeststufen und Hausverbote verhindern den Wechsel in den Anonymbetrieb.
+4. Die Einrichtungseinstellungen auf einem vorbereiteten Offline-Profil synchronisieren. Navigation, Formulare und lokale Ansichten folgen den wirksamen Modulen.
+5. Alle Module einschalten. Person, Fall, Episode, Ziel, Datei, Aufgabe und Übergabenotiz sind wieder erreichbar. Audit und Berechtigungen am Bestand prüfen.
+
+**Status:** ☐ Offen
+
+---
 
 </details>
 

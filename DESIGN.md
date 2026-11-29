@@ -225,3 +225,8 @@ Die Aufgabenliste nutzt die gemeinsame Auswahlleiste mit sichtbarer Anzahl
 und einem klaren Geltungsbereich. Der Offline-Vorrat der Personenliste,
 die Tagesgruppen für Kontakte und die Auswertung von Berichtshistorien
 folgen weiterhin den jeweiligen Fachdaten.
+
+**Module und Offline-Ansicht.** Navigation und Schnellaktionen folgen den wirksamen
+Einrichtungsmodulen und der Rolle. Der gemeinsame Seitenrahmen kennzeichnet den
+lokalen Datenstand. Lokal verfügbare Filter und Aktionen gehören zum jeweiligen
+Arbeitsbereich und bewahren beim Rückweg den gewählten Ausschnitt.

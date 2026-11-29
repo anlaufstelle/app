@@ -239,7 +239,7 @@ In der Kopfzeile wählen Sie die Schicht in der Auswahlliste **Schicht**: **Ganz
 
 **Die doppelte Stunde erfassen.** Ein Kontakt, der wirklich in dieser doppelten Stunde stattgefunden hat, lässt sich mit seiner echten Uhrzeit dokumentieren — Sie müssen nicht auf 01:59 oder 03:00 ausweichen. Tragen Sie den **Zeitpunkt** beim Anlegen wie gewohnt ein (etwa den 25.10.2026 um 02:30) und speichern Sie. Weil es diese Uhrzeit an diesem Tag zweimal gibt, fragt das Formular einmal nach: direkt unter dem Zeitpunkt erscheint das Auswahlfeld **„Welche der beiden Stunden?"** mit den beiden Möglichkeiten **Sommerzeit — erste Stunde (MESZ)** und **Winterzeit — zweite Stunde (MEZ)**. Wählen Sie die zutreffende Stunde und speichern Sie erneut. Das Auswahlfeld erscheint ausschließlich in diesem Grenzfall; an allen anderen Tagen und zu allen anderen Uhrzeiten sehen Sie es nicht.
 
-**Offline-Erfassung.** Während der Offline-Erfassung steht keine Auswahl zur Verfügung; die Offline-Create-Shell lehnt eine Uhrzeit im Doppelfenster daher mit einem Hinweis ab. Wählen Sie in diesem Fall eine eindeutige Uhrzeit (außerhalb von 02:00–02:59 am Rückfalltag) oder erfassen Sie den Kontakt online.
+**Offline-Erfassung.** Bei der doppelten Stunde wählen Sie auch offline die erste oder zweite Stunde. Die Synchronisation übernimmt diese Auswahl. Liegt der Zeitpunkt in der im Frühjahr übersprungenen Stunde, zeigt das Feld einen Hinweis an.
 
 Die beiden Stunden sind für die Anwendung wirklich verschiedene Zeitpunkte, die eine Stunde auseinanderliegen: der Kontakt landet in der Schicht, in der er stattfand, und die Reihenfolge im Zeitstrom stimmt. Angezeigt wird anschließend in beiden Fällen dieselbe Wanduhrzeit (02:30) — der Unterschied steckt im gespeicherten Zeitpunkt, nicht in der Anzeige.
 
@@ -252,6 +252,8 @@ Zeigt die Auswahl nicht den laufenden Dienst (anderer Tag oder andere Schicht), 
 Screenshots der Übergabe: [Desktop](screenshots/uebergabe.webp) · [Mobil](screenshots/uebergabe-mobil.webp).
 
 #### Übergabenotiz
+
+Der Übergabe-Reiter und die zugehörige Startseiten-Kachel erscheinen, wenn Ihre Einrichtung das Modul aktiviert hat. Die Anwendungsbetreuung kann es unter **Verwaltung → Einstellungen → Module** ein- und ausschalten.
 
 Ganz oben in der Übergabe — noch vor den Statistiken — steht die **Übergabenotiz**: ein Freitextfeld für das, was keine Kennzahl abbildet („B war heute sehr belastbar, bitte nachfassen"). Sie sehen dort zwei Blöcke: die Notiz der **zuletzt abgeschlossenen Schicht**, die Sie gerade übernehmen, und darunter das Feld für die **laufende Schicht**, in der Sie selbst arbeiten. Sind für Ihre Einrichtung **keine Schichten** eingerichtet, gilt der Kalendertag als Schicht: oben steht dann die Notiz von **gestern**, darunter das Feld für **heute**.
 
@@ -504,6 +506,8 @@ Wenn die Anwendungsbetreuung für wiederkehrende Muster **Schnell-Vorlagen** ein
 
 ### Dateianhänge
 
+Dateifelder erscheinen, wenn Ihre Einrichtung das Modul **Dateien** aktiviert hat. Ist es ausgeschaltet, zeigt der Datensatz bei gespeicherten Anhängen „Datei (Modul ausgeschaltet)“.
+
 An jedes Ereignis kann eine Datei angehängt werden – z. B. ein eingescanntes Formular, ein Foto eines Dokuments oder ein PDF.
 
 > **Auch an Personen und Fällen:** Datei-Felder sind nicht mehr auf Ereignisse beschränkt. Hat Ihre Administration ein Datei-Feld an einem **Personen-** oder **Fall-Typ** hinterlegt, erscheint es im Formular der Person bzw. des Falls und funktioniert dort genauso wie hier beschrieben — Hochladen, Ersetzen mit Vorversionen, Herunterladen aus der Detailansicht. Zwei Unterschiede: **Fall-Dateien** sehen und laden nur Fachkräfte, Leitungen und Administration (Assistenzen haben keinen Zugriff auf Fälle), und Dateien an Person oder Fall werden **zusammen mit der Person gelöscht** — sie haben keine eigene Aufbewahrungsfrist.
@@ -548,6 +552,10 @@ An jedes Ereignis kann eine Datei angehängt werden – z. B. ein eingescanntes 
 ---
 
 ## 3a. Dateien-Übersicht
+
+Die Dateien-Übersicht ist verfügbar, wenn Ihre Einrichtung das Modul **Dateien** aktiviert hat.
+
+Die Übersicht steht bei eingeschaltetem Modul **Dateien** zur Verfügung. Nach dem Wiedereinschalten können Sie die noch gespeicherten Dateien wieder öffnen.
 
 Die **Dateien-Seite** (`/attachments/`, Sidebar-Eintrag **Dateien**) zeigt alle Anhänge Ihrer Einrichtung in einer durchsuchbaren Liste — ohne vorher den jeweiligen Datensatz öffnen zu müssen. Sie umfasst Dateien an **Ereignissen, Personen und Fällen**.
 
@@ -689,6 +697,10 @@ Was dabei passiert:
 ---
 
 ## 5. Hinweise und Aufgaben (WorkItems)
+
+Dieser Bereich ist verfügbar, wenn Ihre Einrichtung das Modul **Aufgaben** aktiviert hat.
+
+Aufgaben und Wiedervorlagen erscheinen, wenn Ihre Einrichtung das Modul **Aufgaben** aktiviert hat. Bei ausgeschaltetem Modul entfallen die Aufgabenansichten auch im zuletzt synchronisierten Offline-Modus. Nach dem Wiedereinschalten sind gespeicherte Aufgaben wieder erreichbar.
 
 Aufgaben ohne Person bleiben sichtbar. Aufgaben zu Personen im Papierkorb oder zu inaktiven Personen fehlen in Posteingang, Zeitstrom, Fokus, Profil, Navigationszählern und Übergabe; ihre Detaillinks und für Bearbeitungsberechtigte auch ihre Bearbeitungslinks liefern 404. Auch Kontakte, Hausverbote und Aktivitäten mit Personen-, Ereignis-, Aufgaben- oder Fallziel im Zeitstrom schließen diese Personen aus; Einträge ohne Personenbezug bleiben sichtbar. Nach Wiederherstellung der weiterhin aktiven Person ist der zulässige Aufgabenbestand wieder sichtbar. Auch Favoriten und zuletzt besuchte Personen im Profil schließen gelöschte oder inaktive Personen aus. Ereignislisten und Kontaktzähler im Profil, der Kontaktzähler in der Kennzahlenzeile des Zeitstroms sowie Ereignisse in der Übergabe berücksichtigen nur für die Rolle sichtbare, nicht gelöschte Dokumentation aktiver Personen außerhalb des Papierkorbs oder ohne Personenbezug.
 
@@ -1023,7 +1035,7 @@ Die installierte App verhält sich wie ein normales Programm und ist über das S
 
 ### Offline-Erfassung (Streetwork)
 
-**Offline-Aufgaben:** Aufgaben werden offline ohne Detailfeld erfasst. Details erst online im typgebundenen Standardfeld ergänzen; im Titel wären sie unverschlüsselt.
+**Offline-Aufgaben.** In der Aufgabenanlage sind die lokal vorbereiteten Dokumentationstypen mit ihren Feldern auswählbar. Erfassen Sie Details in den vorgesehenen Feldern. Der Titel wird unverschlüsselt gespeichert.
 
 „Letzter Kontakt“ in Personenliste und Offline-Bundle sowie die Reihenfolge der Personenauswahl berücksichtigen nur nicht gelöschte Kontakte, deren Dokumentationstyp für die eigene Rolle sichtbar ist. Ohne sichtbaren Kontakt bleibt der Wert leer. Auch Kontakte vor dem 90-Tage-Fenster der Bundle-Ereignisliste zählen für diesen Wert.
 
@@ -1045,8 +1057,12 @@ Für Einsätze ohne verlässliche Internetverbindung — etwa bei aufsuchender A
 
 **Während des Einsatzes (offline):**
 
-- **Personen, Aufgaben und Zeitstrom bleiben an ihrer gewohnten Adresse verfügbar:** Die **Personenliste** (`/clients/`), die **Aufgabenliste** (`/workitems/`) und der **Zeitstrom** als Startseite (`/`) rendern offline denselben lokalen Ausschnitt wie online — aus Ihren mitgenommenen Personen zusammengestellt, in gewohnter Optik. Die Aufgabenliste und der Zeitstrom zeigen dabei auch **anonyme bzw. personlose Einträge** (Standalone-Aufgaben, Kontakte ohne Personenbezug), klar als solche markiert; der Zeitstrom ist bewusst als „lokale Chronik" gekennzeichnet — er zeigt nur die offline verfügbaren Vorgänge, nicht die vollständige Historie der Einrichtung. Eine separate Offline-Startseite brauchen Sie dafür nicht mehr.
-- Öffnen Sie eine mitgenommene Person wie gewohnt über ihre Detailseite — die Ansicht bleibt an der **normalen Adresse** und wird aus dem verschlüsselten Offline-Speicher aufgebaut (kein separater „Offline"-Link mehr).
+- **Personen, Aufgaben und Zeitstrom bleiben an ihrer gewohnten Adresse verfügbar:** Die **Personenliste** (`/clients/`), die **Aufgabenliste** (`/workitems/`) und der **Zeitstrom** (`/zeitstrom/`) rendern offline denselben lokalen Ausschnitt wie online — aus Ihren mitgenommenen Personen zusammengestellt, in gewohnter Optik. Die Aufgabenliste und der Zeitstrom zeigen dabei auch **anonyme bzw. personlose Einträge** (Standalone-Aufgaben, Kontakte ohne Personenbezug), klar als solche markiert; der Zeitstrom ist bewusst als „lokale Chronik" gekennzeichnet — er zeigt nur die offline verfügbaren Vorgänge, nicht die vollständige Historie der Einrichtung. Eine separate Offline-Startseite brauchen Sie dafür nicht mehr.
+- Öffnen Sie eine mitgenommene Person wie gewohnt über ihre Detailseite — die Ansicht bleibt an der **normalen Adresse** und wird aus dem verschlüsselten Offline-Speicher aufgebaut. Der Kopf zeigt den lokalen Datenstand. Vollständige Fallakten und Dateien sind online verfügbar.
+- **Zeitstrom offline filtern.** Wählen Sie Datum und Dokumentationstyp für den lokalen Ausschnitt. Die Strichliste zeigt den letzten bestätigten Serverstand und die wartenden oder abgelehnten Zählungen im jeweiligen Zeitfenster.
+- **Personen offline finden.** Die Kopfsuche durchsucht die Pseudonyme der mitgenommenen Personen. Kontaktstufe, Altersgruppe und Sortierung funktionieren auf diesem Vorrat. Eine Suche aus der geöffneten Adresse bleibt beim Rückweg aus dem Dossier erhalten. Neu eingegebener Offline-Suchtext bleibt im geöffneten Tab. Bei einer persönlichen Ansicht oder einem Feldfilter können Sie **Lokalen Bestand anzeigen** wählen. Damit öffnen Sie die Personenliste mit den lokal verfügbaren Filtern.
+- **Offline navigieren.** Die Seitenleiste und die mobile Navigation markieren den aktuellen Bereich. Unter **Neu erstellen** erscheinen die Aktionen, für die Ihre Berechtigung und die vorbereiteten Daten ausreichen. Weitere Ziele öffnen wieder, sobald der Server erreichbar ist. Die Kopfzeile zeigt die Offline-Ansicht, einen Serverausfall und wartende Änderungen an.
+- **Aufgaben offline filtern und bearbeiten:** Die Aufgabenliste gruppiert lokal verfügbare Aufgaben nach **Offen**, **In Bearbeitung** und **Erledigt**. Sie können nach Typ, Priorität, Zuweisung, Fälligkeit und Status filtern. Öffnen Sie eine Aufgabe über ihren Titel, um sie mit der nötigen Bearbeitungsberechtigung zu ändern. Das gilt auch für Aufgaben ohne Personenzuordnung. **Aufgaben** führt zur gefilterten Liste zurück. Berechtigte können den Status direkt in der Liste ändern. Hat jemand dieselbe Aufgabe inzwischen online geändert, erscheint die lokale Änderung unter **Nicht übertragene Änderungen** zur Prüfung.
 - Sie können **neue Ereignisse erfassen** (über **„Kontakt dokumentieren"**) und **bestehende bearbeiten**; die Einträge werden verschlüsselt lokal gespeichert (AES-GCM-256; der Schlüssel wird aus Ihrem Passwort abgeleitet) und bei Verbindung automatisch gesendet. **Datei-Anhänge** können offline nicht erfasst werden — reichen Sie sie nach, sobald Sie online sind.
 - **Erfassung überall offline:** Sie müssen dafür **kein Dossier mehr geöffnet** haben. Tippen Sie offline im **„+"-Menü** auf **„Kontakt dokumentieren"** bzw. **„Aufgabe erstellen"** (oder öffnen Sie die Formulare `/events/new/` / `/workitems/new/` direkt) — es öffnet sich **an der gewohnten Adresse** eine echte Erfassungsmaske: Dokumentationstyp wählen, optional eine „offline mitgenommene" Person zuordnen, speichern. Der Eintrag wird verschlüsselt lokal abgelegt und beim nächsten Netzkontakt automatisch gesendet.
 - **Kontakte ohne Personenbezug** (anonyme Kontakte) und **Aufgaben ohne Person** (Standalone) lassen sich damit jetzt **auch offline neu beginnen** — wählen Sie im Personen-Auswahlfeld **„— ohne Person —"**. Erfordert der gewählte Dokumentationstyp eine Kontaktstufe, ist „ohne Person" deaktiviert; ordnen Sie dann eine mitgenommene Person zu (der Server prüft die Kontaktstufe beim Synchronisieren erneut).
@@ -1148,7 +1164,7 @@ Das Audit-Log (`/audit/`) protokolliert automatisch sicherheitsrelevante Aktione
 
 Nicht jeder Kontakt mit einer Person steht für sich allein. Wenn die Zusammenarbeit mit einer Person über einen längeren Zeitraum läuft – z. B. ein Beratungsprozess, eine Krisenbegleitung oder eine Wohnungsvermittlung – können Sie diese Arbeit in einem **Fall** bündeln.
 
-Ein Fall ist eine **Klammer** um thematisch zusammengehörige Kontakte. Das Fallmanagement ist **optional**: Sie können Anlaufstelle genauso ohne Fälle nutzen, wenn Ihre Einrichtung keine laufenden Beratungsprozesse dokumentiert.
+Ein Fall bündelt thematisch zusammengehörige Kontakte. Die Anwendungsbetreuung kann Fallmanagement für die Einrichtung einschalten. **Episoden** und **Wirkungsziele** erscheinen in der Fallakte, wenn das jeweilige Modul eingeschaltet ist.
 
 > **Zugriff:** Fallmanagement steht **Fachkräften**, **Leitungen** und **Administratoren** zur Verfügung. Assistenzen haben keinen Zugriff.
 
@@ -1263,6 +1279,8 @@ Um einen Kontakt wieder aus dem Fall zu entfernen:
 
 ### Episoden
 
+Dieser Abschnitt erscheint in der Fallakte, wenn Ihre Einrichtung **Episoden** aktiviert hat.
+
 Eine **Episode** ist eine abgrenzbare Phase innerhalb eines Falls. Wenn z. B. eine Person dreimal im Jahr in eine Krisensituation gerät, können diese als drei separate Episoden innerhalb desselben Falls dokumentiert werden.
 
 **Neue Episode erstellen:**
@@ -1288,6 +1306,8 @@ Jede Episode zeigt ihren Status:
 - **abgeschlossen** (grau) – Enddatum gesetzt
 
 ### Wirkungsziele und Meilensteine
+
+Dieser Abschnitt erscheint in der Fallakte, wenn Ihre Einrichtung **Wirkungsziele** aktiviert hat.
 
 **Wirkungsziele** dokumentieren, was die Arbeit am Fall erreichen soll – z. B. „Stabile Wohnsituation" oder „Anbindung an Suchtberatung". Jedes Ziel kann in konkrete **Meilensteine** untergliedert werden.
 

@@ -241,7 +241,7 @@ In the header row you choose the shift in the **Shift** selection list: **All da
 
 **Capturing the doubled hour.** A contact that really did take place during that doubled hour can be documented with its true time -- you do not have to fall back on 01:59 or 03:00. Enter the **timestamp** as usual when creating the contact (25 October 2026 at 02:30, say) and save. Because that clock time exists twice on that day, the form asks once: right below the timestamp the select **"Which of the two hours?"** appears, offering **Daylight-saving time -- first hour (CEST)** and **Standard time -- second hour (CET)**. Pick the hour that applies and save again. The select appears in this edge case only; on every other day and at every other time you will not see it.
 
-**Offline capture.** The offline create shell has no fold selector, so it refuses a timestamp in the doubled hour with an explanatory message. Choose an unambiguous time (outside 02:00-02:59 on the fall-back day) or capture the contact online.
+**Offline capture.** When an hour repeats, select the first or second occurrence, just as you would online. The choice is sent during sync. The time field shows an error for times skipped during the spring change.
 
 For the application the two hours really are different points in time, one hour apart: the contact lands in the shift it took place in, and the order in the Timeline is correct. Afterwards both cases display the same wall-clock time (02:30) -- the difference lives in the stored point in time, not in what is displayed.
 
@@ -254,6 +254,8 @@ If the selection is not the running shift (another day or another shift), a hint
 Handover screenshots: [Desktop](../screenshots/uebergabe-en.webp) · [Mobile](../screenshots/uebergabe-mobil-en.webp).
 
 #### Handover note
+
+The handover tab and dashboard widget appear when your facility has enabled the module. A facility administrator can turn it on or off under **Management → Settings → Modules**.
 
 At the very top of the handover -- before the statistics -- sits the **handover note**: a free-text field for everything no metric captures ("B coped very well today, please follow up"). You see two blocks there: the note of the **shift that just ended**, the one you are taking over, and below it the field for the **current shift** you are working in. If **no shifts** are configured for your facility, the calendar day is the shift: the note from **yesterday** appears at the top, the field for **today** below it.
 
@@ -506,6 +508,8 @@ If application support has set up **quick templates** for recurring patterns (e.
 
 ### File Attachments
 
+File fields appear when your facility has enabled **Files**. If the module is disabled, records with stored attachments show “File (module disabled)”.
+
 A file can be attached to each event -- for example, a scanned form, a photo of a document, or a PDF.
 
 > **On people and cases as well:** File fields are no longer restricted to events. If your administrator has set up a file field on a **person** or **case type**, it appears in the person's or the case's form and works exactly as described here -- upload, replacement with previous versions, download from the detail view. Two differences: **case files** can only be seen and downloaded by social workers, managers, and administrators (assistants have no access to cases), and files on a person or a case are **deleted together with the person** -- they have no retention period of their own.
@@ -550,6 +554,10 @@ A file can be attached to each event -- for example, a scanned form, a photo of 
 ---
 
 ## 3a. Files Overview
+
+The files overview is available when your facility has enabled **Files**.
+
+The overview is available when **Files** is enabled. Turning the module back on makes retained attachments available again.
 
 The **Files page** (`/attachments/`, sidebar entry **Files**) shows all attachments in your facility as a searchable list -- without having to open the respective record first. It covers files on **events, people, and cases**.
 
@@ -691,6 +699,10 @@ What happens:
 ---
 
 ## 5. Hints and Tasks (Work Items)
+
+This area is available when your facility has enabled **Tasks**.
+
+Tasks and reminders appear when your facility has enabled **Tasks**. A disabled module also hides task views in the synchronized offline app. Turning the module back on restores access to saved tasks.
 
 Tasks without a person remain visible. Tasks linked to people in the trash or inactive people are excluded from the inbox, timeline, focus box, profile, navigation counts and handover; their detail links return 404, as do their edit links for users permitted to edit tasks. Timeline contacts, bans and activities targeting people, events, tasks or cases also exclude these people; entries without a person remain visible. Restoring a person who remains active makes the eligible tasks visible again. Profile favorites and recent visits also exclude deleted or inactive people. Profile event lists and contact counts, the contact count in the Timeline key figures row, and handover events include only role-visible documentation that is not deleted and belongs to active people outside the trash or has no person attached.
 
@@ -1023,7 +1035,7 @@ The installed app behaves like a regular program and is accessible via the Start
 
 ### Offline Capture (Streetwork)
 
-**Offline tasks:** Capture tasks without a detail field while offline. Add details online in the type-bound standard field; putting them in the title would leave them unencrypted.
+**Offline tasks.** The task creation form offers locally prepared documentation types and their fields. Use those fields for details. The title is stored unencrypted.
 
 “Last contact” in the person list and offline bundle, and the ordering of person suggestions, use only contacts that are not deleted and whose documentation type is visible to the current role. With no visible contact the value is empty. Contacts older than the bundle event list’s 90-day window still count toward this value.
 
@@ -1047,6 +1059,10 @@ For assignments without a reliable internet connection -- for example, outreach 
 
 - **People, tasks, and the timeline stay available at their usual address:** The **person list** (`/clients/`), the **task list** (`/workitems/`), and the **timeline** as the start page (`/`) render offline the same local excerpt as online -- assembled from your taken-along people, in the usual look. The task list and timeline also show **anonymous or person-less entries** (standalone tasks, contacts without a person), clearly marked as such; the timeline is deliberately labeled a "local record" -- it shows only the offline-available activity, not the facility's complete history. You no longer need a separate offline start page for this.
 - Open a taken-along person as usual via their detail page -- the view stays at the **normal address** and is built from the encrypted offline store (no separate "offline" link anymore).
+- **Filter the timeline offline.** Select the date and documentation type to filter available local records. The tally shows the last confirmed server count and queued or rejected entries for their time window.
+- **Find people offline.** The header search matches pseudonyms from people you took offline. You can filter those records by contact stage and age group and change their sort order. A search from the address you opened stays available when you return from a person's record. Search text you enter offline stays in the open tab. If you open a personal view or a field filter, choose **Show local records** to open the person list with the locally available filters.
+- **Navigate offline.** The sidebar and mobile navigation mark your current section. **Create new** shows the actions your permissions and prepared data allow. Other destinations open when the server is reachable. The header shows the offline view, server outages, and changes waiting to sync.
+- **Filter and edit tasks offline.** The task list groups locally available tasks under **Open**, **In progress**, and **Done**. You can filter by type, priority, assignee, due date, and status. Open a task by its title to edit it if you have permission. This also works for standalone tasks. **Tasks** returns to the filtered list. If you have permission, you can change the status directly in the list. If someone changes the same task online in the meantime, your local changes appear under **Unsynced changes** for review.
 - You can **record new events** (via **"Document contact"**) and **edit existing ones**; entries are stored encrypted locally (AES-GCM-256; the key is derived from your password) and sent automatically once you are back online. **File attachments** cannot be captured offline -- add them once you are back online.
 - **Capture anywhere offline:** you no longer need an **open person dossier**. Offline, tap **"Document contact"** or **"Create task"** in the **"+" menu** (or open the forms `/events/new/` / `/workitems/new/` directly) -- a real capture form opens **at the usual address**: pick a document type, optionally assign a person you took offline, and save.
 - **Contacts without a person** (anonymous contacts) and **standalone tasks** can now be **started offline too** -- choose **"-- no person --"** in the person picker. If the chosen document type requires a contact stage, "no person" is disabled; assign a taken-along person instead (the server re-checks the contact stage on sync).
@@ -1148,7 +1164,7 @@ The audit log (`/audit/`) automatically records security-relevant actions: sign-
 
 Not every contact with a person stands on its own. When collaboration with a person extends over a longer period -- e.g., a counseling process, crisis support, or housing referral -- you can bundle this work into a **case**.
 
-A case is a **bracket** around thematically related contacts. Case management is **optional**: you can use Anlaufstelle just as well without cases if your facility does not document ongoing counseling processes.
+A case groups related contacts. Application support can enable case management for the facility. **Episodes** and **Outcome goals** appear in the case record when the corresponding module is enabled.
 
 > **Access:** Case management is available to **social workers**, **managers**, and **application support**. Assistants do not have access.
 
@@ -1263,6 +1279,8 @@ To remove a contact from the case:
 
 ### Episodes
 
+This section appears in the case record when your facility has enabled **Episodes**.
+
 An **episode** is a distinct phase within a case. For example, if a person enters a crisis situation three times a year, these can be documented as three separate episodes within the same case.
 
 **Creating a new episode:**
@@ -1288,6 +1306,8 @@ Each episode shows its status:
 - **completed** (gray) -- end date set
 
 ### Outcome Goals and Milestones
+
+This section appears in the case record when your facility has enabled **Outcome goals**.
 
 **Outcome goals** document what the work on a case should achieve -- e.g., "Stable housing situation" or "Connection to addiction counseling". Each goal can be broken down into specific **milestones**.
 
@@ -1377,5 +1397,5 @@ Phone, email, date and address patterns are detected heuristically and locally o
 
 <!-- translation-source: docs/user-guide.md -->
 <!-- translation-version: v0.99.12 -->
-<!-- source-hash: e105544995ff871fc57852586058418fa579ada3 -->
+<!-- source-hash: 5c79cb72b21487221bb17e568b693045735f0615 -->
 <!-- translation-date: 2026-11-21 -->
