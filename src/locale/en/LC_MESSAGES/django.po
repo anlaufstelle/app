@@ -2,7 +2,7 @@
 msgid ""
 msgstr ""
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-29 19:36+0100\n"
+"POT-Creation-Date: 2026-11-29 19:40+0100\n"
 "Language: en\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
@@ -18097,3 +18097,7 @@ msgstr "Enter a search term to find events."
 
 msgid "— im Reiter „Betroffenenrechte“: Person suchen und Datenauskunft als PDF oder JSON exportieren."
 msgstr "— in the Data subject rights tab, find the person and export a copy of their data as PDF or JSON."
+
+#: src/templates/core/handover/partials/_note.html
+msgid "Zurück zur Übergabe"
+msgstr "Back to handover"
