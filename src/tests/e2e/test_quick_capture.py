@@ -498,7 +498,7 @@ class TestTallyPanel:
         und rendert den erhöhten Zählerstand als HTMX-Partial zurück."""
         page = staff_page
 
-        page.goto(f"{base_url}/", wait_until="domcontentloaded")
+        page.goto(f"{base_url}/zeitstrom/", wait_until="domcontentloaded")
 
         panel = page.locator('[data-testid="tally-panel"]')
         panel.wait_for(state="visible", timeout=5000)
@@ -524,7 +524,7 @@ class TestTallyPanel:
     def test_number_increment_validates_then_raises_counter(self, staff_page, base_url):
         """Spritzentausch erfasst Pflichtzahlen inline und zählt erst nach gültigem POST."""
         page = staff_page
-        page.goto(f"{base_url}/", wait_until="domcontentloaded")
+        page.goto(f"{base_url}/zeitstrom/", wait_until="domcontentloaded")
 
         panel = page.locator('[data-testid="tally-panel"]')
         row = tally_tile(panel, "Spritzentausch")

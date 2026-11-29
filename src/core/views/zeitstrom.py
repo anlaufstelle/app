@@ -325,12 +325,6 @@ class ZeitstromView(AssistantOrAboveRequiredMixin, TemplateView):
             return reverse("demo_scenario_select")
         return super().get_login_url()
 
-    def get_redirect_field_name(self):
-        # A bare visit to the site should use the role's normal sign-in destination.
-        if self.request.get_full_path() == reverse("core:zeitstrom") and not getattr(settings, "DEMO_MODE", False):
-            return None
-        return super().get_redirect_field_name()
-
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
         facility = self.request.current_facility

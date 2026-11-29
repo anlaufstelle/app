@@ -400,6 +400,12 @@ EXPECTATIONS = (
     # JS-i18n-Katalog fuer das Passkey-Bundle — public, statisch, PII-frei.
     E("otp_webauthn:js-i18n-catalog", "public", get=ALL_AUTH, anonymous_ok=True),
     E(
+        "core:home",
+        "operational-dashboard",
+        get=ALL_AUTH,
+        post=frozenset({"assistant", "staff", "facility_admin"}),
+    ),
+    E(
         "core:dashboard",
         "operational-dashboard",
         get=ALL_AUTH,

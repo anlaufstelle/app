@@ -96,7 +96,7 @@ NAV_ROUTE_PREFIXES = (
 # #3030 removes the four former-address redirects and the eight legacy knowledge redirects: 220 -> 208.
 # #2991 adds four article trash routes: 208 -> 212.
 # Article statistics and Legal Hold views add five routes: 212 -> 217.
-_EXPECTED_TOTAL_PATTERNS = 222
+_EXPECTED_TOTAL_PATTERNS = 223
 
 
 def _prefixed_route_names() -> dict[str, str]:
@@ -271,7 +271,7 @@ def test_section_families_are_pairwise_disjoint():
     """
     for first, second in combinations(nav.SIDEBAR, 2):
         overlap = first.family & second.family
-        if overlap == {"dashboard"} and {first.key, second.key} == {"start", "dashboard"}:
+        if overlap == {"dashboard", "home"} and {first.key, second.key} == {"start", "dashboard"}:
             # The same page has separate links for disjoint roles.
             for role in User.Role.values:
                 user = User(role=role)
@@ -340,12 +340,14 @@ def test_contacts_sidebar_and_mobile_entry_visibility(client, request, role):
         marker = sidebar.index('data-testid="nav-contacts"')
         anchor = sidebar[sidebar.rindex("<a", 0, marker) :]
         assert 'href="/events/" aria-current="page"' in anchor.split(">", 1)[0]
-        assert sidebar.index('href="/"') < sidebar.index('href="/events/"') < sidebar.index('href="/workitems/"')
+        assert (
+            sidebar.index('href="/zeitstrom/"') < sidebar.index('href="/events/"') < sidebar.index('href="/workitems/"')
+        )
         assert '<svg aria-hidden="true"' in anchor
         mobile = html[html.index('aria-label="Mobile Navigation"') :]
         marker = mobile.index('data-testid="mobile-nav-more"')
         assert 'aria-current="true"' in mobile[mobile.rindex("<button", 0, marker) : marker]
-        assert 'href="/" aria-current="page"' not in mobile
+        assert 'href="/zeitstrom/" aria-current="page"' not in mobile
 
 
 @pytest.mark.django_db

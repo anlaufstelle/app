@@ -199,7 +199,7 @@ importScripts("/static/js/url-patterns.js");
 // form that offers it and quick-exit.js, which ends a running measurement.
 // Refs #3056: refresh the store and queue together for immutable status intents.
 // Refs #2931: refresh the cached shells after underlining the consent links.
-const CACHE_NAME = "anlaufstelle-v78";
+const CACHE_NAME = "anlaufstelle-v80";
 // Refs #1546: Getrennter Laufzeit-Cache fuer den stale-while-revalidate-Zweig,
 // vom Namen des Precache abgeleitet — so benennt ein CACHE_NAME-Bump
 // automatisch auch den Runtime-Cache neu (alte Generation faellt im activate
@@ -240,7 +240,7 @@ const OFFLINE_CLIENT_LIST_SHELL_URL = "/offline/clients/";
 // standalone). Muster wie OFFLINE_CLIENT_LIST_SHELL_URL.
 const OFFLINE_WORKITEM_LIST_SHELL_URL = "/offline/workitems/";
 // Refs #1543 (#1499): generische, pk-lose Zeitstrom-Chronik-Shell fuer
-// das In-Place-Rendern an der Wurzel-URL / (offline). PII-frei; offline-
+// das In-Place-Rendern an /zeitstrom/ (offline). PII-frei; offline-
 // zeitstrom.js fuellt sie aus der verschluesselten IndexedDB
 // (listOfflineEventsAggregated, chronologisch inkl. anonymer Eintraege).
 const OFFLINE_ZEITSTROM_SHELL_URL = "/offline/zeitstrom/";
@@ -819,13 +819,9 @@ const SHELL_ROUTES = [
         matches: (url) => self.URL_PATTERNS.WORKITEM_LIST.test(url),
         shell: OFFLINE_WORKITEM_LIST_SHELL_URL,
     },
-    // Refs #1543 (#1499): Zeitstrom-Chronik an der Wurzel-URL — isZeitstromRoot
-    // prueft pathname === "/" EXAKT (nur die Startseite). Der
-    // Online-Login-Redirect bleibt unberuehrt: die Kette greift ausschliesslich
-    // im Netz-Fehlerfall (respondWith-catch), nie online.
+    // Use the chronology at its own URL. Home falls back to /offline/.
     {
-        matches: (url) =>
-            Boolean(self.URL_PATTERNS.isZeitstromRoot && self.URL_PATTERNS.isZeitstromRoot(url)),
+        matches: (url) => self.URL_PATTERNS.matchesPath(self.URL_PATTERNS.ZEITSTROM, url),
         shell: OFFLINE_ZEITSTROM_SHELL_URL,
     },
 ];

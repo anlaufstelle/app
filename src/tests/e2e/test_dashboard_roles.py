@@ -146,7 +146,7 @@ class TestNavLinkDashboard:
 
     @pytest.mark.smoke
     def test_staff_can_open_startseite_from_zeitstrom(self, staff_page, base_url):
-        staff_page.goto(f"{base_url}/")
+        staff_page.goto(f"{base_url}/zeitstrom/")
         expect(staff_page.get_by_test_id("zeitstrom-head")).to_be_visible()
 
         nav = staff_page.get_by_role("navigation", name="Hauptnavigation")

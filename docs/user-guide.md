@@ -172,7 +172,7 @@ Ungültige Kalendertage (zum Beispiel `30.02.2026`) und Werte außerhalb der erl
 
 ## 2. Startseite – Zeitstrom
 
-Der **Zeitstrom** (`/`) führt Kontakte, Systemaktivitäten, Aufgaben und Hausverbote in einem chronologischen Tagesfeed zusammen. Die [Startseite Ihrer Rolle](#2a-arbeitszentrale) erreichen Sie getrennt davon.
+Der **Zeitstrom** (`/zeitstrom/`) führt Kontakte, Systemaktivitäten, Aufgaben und Hausverbote in einem chronologischen Tagesfeed zusammen. Die [Startseite Ihrer Rolle](#2a-arbeitszentrale) öffnet sich unter `/`.
 
 Auf dem Handy steht der Titel der Hauptliste neben **Verlassen**. Auf Seiten mit Rücklink finden Sie dort den Rückweg. Die Lupe öffnet das Suchfeld. Mit **Esc** schließen Sie es und kehren zum Suchknopf zurück.
 

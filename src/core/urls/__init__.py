@@ -74,7 +74,7 @@ from core.views.clients import (
     ClientRestrictProcessingView,
     ClientUpdateView,
 )
-from core.views.dashboard import RoleDashboardView
+from core.views.dashboard import HomeView, RoleDashboardView
 from core.views.dashboard_layout import DashboardLayoutView
 from core.views.dsgvo import DSGVODocumentDownloadView, DSGVOPackageView
 from core.views.entity_details import EpisodeFieldsPartialView, WorkItemFieldsPartialView
@@ -205,11 +205,11 @@ urlpatterns = [
         RecordLegalHoldView.as_view(target_type="Event", dismiss=True),
         name="event_legal_hold_dismiss",
     ),
-    # Zeitstrom (Startseite)
-    path("", ZeitstromView.as_view(), name="zeitstrom"),
     # Rollenbezogene Arbeitszentrale (Refs #920)
+    path("", HomeView.as_view(), name="home"),
     path("start/", RoleDashboardView.as_view(), name="dashboard"),
     path("start/anpassen/", DashboardLayoutView.as_view(), name="dashboard_layout"),
+    path("zeitstrom/", ZeitstromView.as_view(), name="zeitstrom"),
     # Bereichs-Hubs (Refs #1813, Konzept #1801 §4.1): genau zwei neue Routen —
     # alle Mitgliedsseiten behalten ihre Pfade (null Redirects, null
     # Bookmark-Bruch, null Aenderung an Service-Worker-Routen).

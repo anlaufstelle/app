@@ -307,7 +307,7 @@ STARTSEITE = NavItem(
     key="start",
     label=_("Startseite"),
     url_name="core:dashboard",
-    family=frozenset({"dashboard"}),
+    family=frozenset({"dashboard", "home"}),
     gates=("sees_operational_dashboard",),
     testid="nav-start",
     mobile_testid="mobile-nav-start",
@@ -317,7 +317,7 @@ ARBEITSZENTRALE = NavItem(
     key="dashboard",
     label=_("Arbeitszentrale"),
     url_name="core:dashboard",
-    family=frozenset({"dashboard"}),
+    family=frozenset({"dashboard", "home"}),
     gates=("sees_arbeitszentrale",),
     testid="nav-dashboard",
     mobile_testid="mobile-nav-dashboard",
@@ -1012,6 +1012,7 @@ class BackLink:
 BACKLINK_EXEMPT: frozenset[str] = frozenset(
     {
         # Hub-Übersichten und Rollen-Arbeitszentrale
+        "home",
         "dashboard",
         "datenschutz_uebersicht",
         "privacy_clients",
