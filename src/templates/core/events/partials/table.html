@@ -19,6 +19,7 @@
 <div data-event-columns="" class="hidden md:block {% if bulk %}md:ml-[52px]{% endif %}">
     {% translate "Zeit" as sort_time_label %}
     {% translate "Typ" as sort_type_label %}
+    <div class="px-3 text-[12px] text-ink-muted">{% include "components/_list_sort_link.html" with column=list_ordering.columns.5 %}</div>
     <div class="feed-row-header text-ink-muted">
         <span data-feed-column="edge"></span><span data-feed-column="time" class="feed-row-time">{% include "components/_list_sort_link.html" with column=list_ordering.columns.0 label=sort_time_label %}</span>
         <span data-feed-column="type" class="feed-row-type">{% include "components/_list_sort_link.html" with column=list_ordering.columns.1 label=sort_type_label %}</span>
