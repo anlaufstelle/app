@@ -45,7 +45,7 @@ Normalfall). ``x-cloak`` ist hier konsistent, weil in genau diesem Fall ohnehin 
 inneren Felder selbst ``x-cloak`` tragen (siehe unten).
 {% endcomment %}
 
-<div x-data="conditionEvaluator" data-loaded-document-type="{{ data_form.document_type.pk|default:'' }}"{% if data_form.is_bound %} data-submitted-values{% endif %}>
+<div x-data="conditionEvaluator" data-conditional-fields data-loaded-document-type="{{ data_form.document_type.pk|default:'' }}"{% if data_form.is_bound %} data-submitted-values{% endif %}>
 {% if data_form.conditions_payload %}{{ data_form.conditions_payload|json_script:"field-conditions" }}{% endif %}
 {% if data_form and data_form.fields %}
 {% with blocks=data_form.grouped_blocks target_slugs=data_form.condition_target_slugs %}
@@ -61,7 +61,7 @@ inneren Felder selbst ``x-cloak`` tragen (siehe unten).
             <path fill-rule="evenodd" d="M5.23 7.21a.75.75 0 011.06.02L10 11.06l3.71-3.83a.75.75 0 111.08 1.04l-4.25 4.39a.75.75 0 01-1.08 0L5.21 8.27a.75.75 0 01.02-1.06z" clip-rule="evenodd"/>
         </svg>
     </button>
-    {% else %}
+    {% elif block.group or not article_fields %}
     <h2 class="text-[12px] font-bold text-ink-muted uppercase tracking-wider">
         {% if block.group %}{{ block.group.name }}{% elif blocks|length > 1 %}{% trans "Weitere Angaben" %}{% else %}{% trans "Angaben" %}{% endif %}
     </h2>

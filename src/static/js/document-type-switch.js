@@ -19,6 +19,7 @@
     const initialType = loadedType;
     // Server-rendered values count as input when they come from a template or a rejected save.
     const prefilled = form.hasAttribute("data-autosave-template-prefilled")
+        || form.hasAttribute("data-type-switch-prefilled")
         || fields.querySelector("[data-submitted-values]")
         || document.querySelector("[data-quick-template-choices] [aria-current='true']");
     let requestedType = null;

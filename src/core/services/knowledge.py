@@ -11,6 +11,7 @@ from django.db import transaction
 from django.db.models import Case, F, Q, TextField, Value, When
 from django.db.models.fields.json import KeyTextTransform
 from django.db.models.functions import Coalesce, Lower
+from django.forms import BooleanField
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.translation import gettext as _
@@ -240,11 +241,15 @@ def change_article_type(facility, previous, target, data, *, confirmation=""):
     old_form = KnowledgeArticleForm(data, facility=facility, document_type=previous)
     values = {field.name: field.value() for field in old_form.visible_fields()}
     next_form = KnowledgeArticleForm(facility=facility, document_type=target, initial=values)
-    lost = {
-        field.name: field.label
-        for field in old_form.visible_fields()
-        if field.name not in next_form.fields and has_article_value(values[field.name])
-    }
+    prefilled = data.get("__article_fields_prefilled") == "1"
+    lost = {}
+    for field in old_form.additional_fields:
+        if field.name in next_form.fields:
+            continue
+        changed = field.field.has_changed(field.initial, field.data)
+        has_value = has_article_value(values[field.name])
+        if (has_value and (changed or prefilled)) or (changed and isinstance(field.field, BooleanField)):
+            lost[field.name] = field.label
     if lost:
         claims = [
             str(facility.pk),

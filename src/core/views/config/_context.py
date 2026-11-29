@@ -118,7 +118,11 @@ def condition_board_context(doc_type, *, form=None):
         "condition_form": form,
         "condition_id_prefix": prefix,
         "condition_next_group_index": next_group_index,
-        "condition_field_count": DocumentTypeField.objects.filter(document_type=doc_type).count(),
+        "condition_field_count": (
+            DocumentTypeField.objects.filter(document_type=doc_type).count()
+            if form.fields["target_field"].queryset.exists()
+            else 0
+        ),
         # #1715: Operator-Slot des eingebetteten Neu-Formulars (typgefiltert, falls
         # die Quelle im Formularzustand bereits bekannt ist — sonst volle Liste).
         **operator_input_context_for_form(form, doc_type, condition_id_prefix=prefix),

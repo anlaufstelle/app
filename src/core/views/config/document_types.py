@@ -25,6 +25,7 @@ from django.views.decorators.vary import vary_on_headers
 from core.constants import RATELIMIT_MUTATION
 from core.forms.config import DocumentTypeFieldAddForm, DocumentTypeForm
 from core.forms.dynamic import DynamicDataForm
+from core.forms.knowledge import KnowledgeArticleForm
 from core.models import (
     Case,
     Client,
@@ -34,6 +35,7 @@ from core.models import (
     Event,
     FieldCondition,
     FieldGroup,
+    KnowledgeArticle,
     QuickTemplate,
     User,
     WorkItem,
@@ -223,19 +225,6 @@ class ConfigDocumentTypeDetailView(FacilityAdminRequiredMixin, View):
     @method_decorator(vary_on_headers("HX-Request"))
     def get(self, request, pk):
         doc_type = get_object_or_404(DocumentType, pk=pk, facility=request.current_facility)
-        if doc_type.entity_type == DocumentType.EntityType.KNOWLEDGE:
-            from core.models import KnowledgeArticle
-
-            context = {
-                "doc_type": doc_type,
-                "knowledge_core_slugs": FIELD_TYPES,
-                "knowledge_assignments": doc_type.fields.select_related("field_template").order_by("sort_order", "pk"),
-                "knowledge_add_form": DocumentTypeFieldAddForm(doc_type=doc_type),
-                "usage_count": KnowledgeArticle.objects.for_facility(request.current_facility)
-                .filter(document_type=doc_type)
-                .count(),
-            }
-            return render(request, "core/config/document_types/detail.html", context)
         role = request.GET.get("preview_role", User.Role.FACILITY_ADMIN)
         if role not in PREVIEW_ROLES:
             return HttpResponseBadRequest(_("Ungültige Vorschau-Rolle."))
@@ -256,6 +245,10 @@ class ConfigDocumentTypeDetailView(FacilityAdminRequiredMixin, View):
             ).count()
         elif doc_type.entity_type == DocumentType.EntityType.WORKITEM:
             usage_count = WorkItem.objects.for_facility(request.current_facility).filter(document_type=doc_type).count()
+        elif doc_type.entity_type == DocumentType.EntityType.KNOWLEDGE:
+            usage_count = (
+                KnowledgeArticle.objects.for_facility(request.current_facility).filter(document_type=doc_type).count()
+            )
         else:
             usage_count = Event.objects.filter(document_type=doc_type).count()
         context = {
@@ -267,6 +260,12 @@ class ConfigDocumentTypeDetailView(FacilityAdminRequiredMixin, View):
             "tally_eligibility": evaluate_tally_eligibility(doc_type),
             **report_bindings_context(doc_type, request.current_facility),
         }
+        if doc_type.entity_type == DocumentType.EntityType.KNOWLEDGE:
+            context["knowledge_core_fields"] = (
+                doc_type.fields.filter(field_template__slug__in=FIELD_TYPES)
+                .select_related("field_template")
+                .order_by("sort_order", "pk")
+            )
         return render(request, "core/config/document_types/detail.html", context)
 
     def _role_preview_context(self, doc_type, role):
@@ -275,6 +274,11 @@ class ConfigDocumentTypeDetailView(FacilityAdminRequiredMixin, View):
         context = {"doc_type": doc_type, "preview_role": role}
         if not doc_type.is_active or not user_can_see_document_type(simulated_user, doc_type):
             return context
+        if doc_type.entity_type == DocumentType.EntityType.KNOWLEDGE:
+            if not simulated_user.is_lead_or_admin:
+                return context
+            form = KnowledgeArticleForm(document_type=doc_type, facility=doc_type.facility, apply_defaults=False)
+            return {**context, "data_form": form}
         # The other editor types require at least staff; events also allow assistants.
         if doc_type.entity_type != DocumentType.EntityType.EVENT and not simulated_user.is_staff_or_above:
             return context
