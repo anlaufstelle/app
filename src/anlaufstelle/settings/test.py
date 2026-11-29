@@ -5,6 +5,7 @@ import fcntl
 import os
 import shutil
 import tempfile
+import time
 from pathlib import Path
 
 from .dev import *  # noqa: F401, F403
@@ -70,23 +71,24 @@ if _mutmut_db_slot >= 0:
 _TEST_MEDIA_PARENT_ENV = "ANLAUFSTELLE_TEST_MEDIA_PARENT"
 
 # A process killed by a signal never runs ``atexit`` and leaves its directory
-# behind (review of Refs #3121). Each directory therefore carries the process ID
-# in its name and an owner lock that the process holds for its lifetime. When a
-# new directory is created, sibling directories of the same user whose lock can
-# be taken are removed: a held lock means a live owner (or a forked child of
-# it), and the lock works across PID namespaces, unlike a PID check. Directories
-# without a lock file, with an empty one (owner not yet locked) or with a live
-# nested process directory are never touched.
+# behind (Refs #3121). Each directory therefore carries the process ID in its
+# name and an owner lock that the process holds for its lifetime. When a new
+# directory is created, sibling directories of the same user whose lock can be
+# taken are removed: a held lock means a live owner (or a forked child of it),
+# and the lock works across PID namespaces, unlike a PID check. A tree is kept
+# while any process directory nested in it (an xdist worker, a test
+# subprocess) is alive or still being created; a directory without a lock file
+# is kept as well. An empty lock file belongs to an owner between creating and
+# marking it; it is kept for an hour, after that the owner died in that window.
 _OWNER_LOCK_NAME = ".owner.lock"
 _OWNER_LOCKS: list[int] = []
+_UNMARKED_LOCK_GRACE_SECONDS = 3600
 
 
 def _owner_is_alive(directory: Path) -> bool:
     """Is the owner of ``directory`` (or a forked child of it) alive, or can that not be judged?
 
-    The owner writes its PID into the lock file only after it holds the lock
-    (second review of Refs #3121). An empty lock file belongs to a process
-    between creating and locking it and is kept, as is a directory without one.
+    The owner writes its PID into the lock file only after it holds the lock.
     """
     try:
         descriptor = os.open(directory / _OWNER_LOCK_NAME, os.O_RDWR | os.O_NOFOLLOW)
@@ -94,7 +96,7 @@ def _owner_is_alive(directory: Path) -> bool:
         return True
     try:
         if not os.read(descriptor, 32):
-            return True
+            return time.time() - os.fstat(descriptor).st_mtime < _UNMARKED_LOCK_GRACE_SECONDS
         fcntl.flock(descriptor, fcntl.LOCK_EX | fcntl.LOCK_NB)
     except OSError:
         return True
@@ -103,10 +105,18 @@ def _owner_is_alive(directory: Path) -> bool:
     return False
 
 
+def _nested_process_directories(directory: Path) -> list[Path]:
+    """Process directories of descendants: they are created directly inside the parent's directory."""
+    try:
+        return [child for child in directory.glob("anlaufstelle-test-*") if child.is_dir() and not child.is_symlink()]
+    except OSError:
+        return []
+
+
 def _tree_has_live_owner(directory: Path) -> bool:
-    """The owner or any nested process directory (an xdist worker, a test subprocess) is alive."""
+    """The owner or any nested process directory, at any depth, is alive or cannot be judged."""
     return _owner_is_alive(directory) or any(
-        _owner_is_alive(lock.parent) for lock in directory.rglob(_OWNER_LOCK_NAME) if lock.parent != directory
+        _tree_has_live_owner(child) for child in _nested_process_directories(directory)
     )
 
 
@@ -151,7 +161,11 @@ def _fresh_process_directory() -> Path:
 
     def _remove() -> None:
         # A forked child inherits this handler; only the creating process removes the tree.
-        if os.getpid() == owner:
+        # A nested directory of a descendant that outlives this process keeps the tree; the
+        # next process that starts here removes it once that descendant is gone.
+        if os.getpid() == owner and not any(
+            _tree_has_live_owner(child) for child in _nested_process_directories(directory)
+        ):
             shutil.rmtree(directory, ignore_errors=True)
 
     atexit.register(_remove)
