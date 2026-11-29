@@ -2,7 +2,7 @@
 msgid ""
 msgstr ""
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-22 17:33+0100\n"
+"POT-Creation-Date: 2026-11-29 18:51+0100\n"
 "Language: de\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
@@ -6990,28 +6990,6 @@ msgstr "Für diesen Operator ist kein Vergleichswert nötig."
 #: src/templates/core/config/document_types/partials/field_board.html:96
 msgid "Zum Sortieren ziehen"
 msgstr "Zum Sortieren ziehen"
-
-#: src/templates/core/config/document_types/partials/field_board.html:79
-#: src/templates/core/config/document_types/partials/field_board.html:105
-#, python-format
-msgid ""
-"Feld „%(name)s“ entfernen? %(n)s Eintrag behält seinen gespeicherten Wert, "
-"der dann als „Nicht mehr zugeordnet“ erscheint."
-msgid_plural ""
-"Feld „%(name)s“ entfernen? %(n)s Einträge behalten ihre gespeicherten Werte, "
-"die dann als „Nicht mehr zugeordnet“ erscheinen."
-msgstr[0] ""
-"Feld „%(name)s“ entfernen? %(n)s Eintrag behält seinen gespeicherten Wert, "
-"der dann als „Nicht mehr zugeordnet“ erscheint."
-msgstr[1] ""
-"Feld „%(name)s“ entfernen? %(n)s Einträge behalten ihre gespeicherten Werte, "
-"die dann als „Nicht mehr zugeordnet“ erscheinen."
-
-#: src/templates/core/config/document_types/partials/field_board.html:79
-#: src/templates/core/config/document_types/partials/field_board.html:105
-#, python-format
-msgid "Feld „%(name)s“ entfernen?"
-msgstr "Feld „%(name)s“ entfernen?"
 
 #: src/templates/core/config/document_types/partials/field_board.html:88
 msgid "Keine Felder in dieser Gruppe."
@@ -16414,9 +16392,6 @@ msgstr "Typ wechseln"
 msgid "Zusatzfelder laden"
 msgstr "Zusatzfelder laden"
 
-msgid "Feld zuordnen"
-msgstr "Feld zuordnen"
-
 #: src/core/services/list_bulk_actions.py:70
 msgid "Ausgewählte Artikel archivieren"
 msgstr "Ausgewählte Artikel archivieren"
@@ -18010,3 +17985,57 @@ msgstr "Geben Sie eine vollständige HTTP- oder HTTPS-Adresse ein."
 #: src/core/retention/legal_holds.py:759
 msgid "Für diesen Datensatz besteht eine aktive Aufbewahrungssperre."
 msgstr "Für diesen Datensatz besteht eine aktive Aufbewahrungssperre."
+
+msgid "Bedingungen mit dieser Feldvorlage werden bei der Erfassung nicht ausgewertet, solange das Feld inaktiv ist."
+msgstr "Bedingungen mit dieser Feldvorlage werden bei der Erfassung nicht ausgewertet, solange das Feld inaktiv ist."
+
+msgid "Beim Entfernen der Zuordnung werden die genannten Bedingungen gelöscht."
+msgstr "Beim Entfernen der Zuordnung werden die genannten Bedingungen gelöscht."
+
+msgid "Beim Wechsel gehen die Eingaben in diesen Zusatzfeldern verloren."
+msgstr "Beim Wechsel gehen die Eingaben in diesen Zusatzfeldern verloren."
+
+msgid "Die Feldvorlage verschwindet aus den Formularen. Gespeicherte Werte bleiben erhalten."
+msgstr "Die Feldvorlage verschwindet aus den Formularen. Gespeicherte Werte bleiben erhalten."
+
+#: src/templates/core/knowledge/_article_editor.html
+msgid "Die Zusatzfelder konnten nicht geladen werden."
+msgstr "Die Zusatzfelder konnten nicht geladen werden."
+
+#: src/templates/core/knowledge/_article_editor.html
+msgid "Dokumentationstyp wechseln?"
+msgstr "Dokumentationstyp wechseln?"
+
+#, python-format
+msgid "Ein Eintrag behält seinen gespeicherten Feldwert."
+msgid_plural "%(n)s Einträge behalten ihre gespeicherten Feldwerte."
+msgstr[0] "Ein Eintrag behält seinen gespeicherten Feldwert."
+msgstr[1] "%(n)s Einträge behalten ihre gespeicherten Feldwerte."
+
+msgid "Einrichtungseinstellungen öffnen"
+msgstr "Einrichtungseinstellungen öffnen"
+
+msgid "Feldvorlage deaktivieren"
+msgstr "Feldvorlage deaktivieren"
+
+msgid "Feldzuordnung entfernen"
+msgstr "Feldzuordnung entfernen"
+
+msgid "Keinem Dokumentationstyp zugeordnet."
+msgstr "Keinem Dokumentationstyp zugeordnet."
+
+msgid "Kernfelder"
+msgstr "Kernfelder"
+
+msgid "Schnellvorlagen öffnen"
+msgstr "Schnellvorlagen öffnen"
+
+msgid "Sichtbarkeitsbedingungen"
+msgstr "Sichtbarkeitsbedingungen"
+
+msgid "Zuordnung entfernen"
+msgstr "Zuordnung entfernen"
+
+#: src/templates/core/knowledge/_article_editor.html
+msgid "Zusatzfelder werden geladen …"
+msgstr "Zusatzfelder werden geladen …"
