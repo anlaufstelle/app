@@ -557,10 +557,10 @@ def test_record_ids_order_all_filtered_rows_before_pagination(
     view = resolve(reverse(f"core:{route}")).func.view_class
     monkeypatch.setattr(view, "page_size", 1)
 
-    # Names and times disagree with ID order. The highest record is outside the filter.
+    # Names and times run against the ID order. The highest record is outside the filter.
     ids = [UUID(f"{lead}0000000-0000-4000-8000-000000000000") for lead in "123f"]
     for index, pk in enumerate(ids):
-        name = "Unrelated" if index == 3 else f"Match {index}"
+        name = "Unrelated" if index == 3 else f"Match {2 - index}"
         if kind == "clients":
             Client.objects.create(id=pk, facility=facility, pseudonym=name)
         elif kind == "events":
