@@ -81,7 +81,6 @@ class TestSchemaShape:
             "field_templates",
             "field_groups",
             "field_conditions",
-            "report_display_settings",
         }
 
     def test_entities_keys(self, facility):

@@ -37,7 +37,11 @@ Index maintenance for people, cases and events does not activate new queries or 
 
 Selection covers the current page, never every matching record. CSRF-protected POSTs accept at most 200 IDs; a signed 15-minute preview binds account, facility, objects and target revisions. Confirmation rechecks permissions, relation, contact stage and state under domain locks. Every row uses its existing service, individual transaction and audit; actual partial results replace blanket success. Own deletion requests, merges and stage downgrades cannot be approved in bulk. Processing restrictions, four-eyes rules and legal holds remain effective; recoverable trash differs from final erasure. Authorized confirmation can change several records, and successes are not rolled back when other rows fail. Eligible contacts deleted directly are irreversibly redacted.
 
+## Report display in the CRM
+
+The deployed CRM build projects and displays the protected report result. Suppressed values remain gaps in charts. The release audit records the columns reported by the renderer. Inference risks from different populations or combined releases still apply. These statements apply to the public edition after integration. See the [CRM disclosure notes](security-notes.md#report-display-in-the-crm).
+
 <!-- translation-source: docs/threat-model.md -->
 <!-- translation-version: v0.99.12 -->
-<!-- source-hash: 148833cd75021527bb030d99ee7a2f462f7b337f -->
-<!-- translation-date: 2026-11-17 -->
+<!-- source-hash: abf316039ed3b5fd17d29909813d30988821a09b -->
+<!-- translation-date: 2026-11-29 -->

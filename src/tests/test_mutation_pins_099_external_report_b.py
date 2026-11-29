@@ -1,4 +1,4 @@
-"""Mutation regression tests for ``core.reporting.external_report`` (Refs #2174, #2193).
+"""Mutation regression tests for ``core.services.dashboard.external_report`` (Refs #2174, #2193).
 
 Quelle: ``Prüfrunde-0.99/reports/m-scratch/batch-external_report-b.json`` (Triage
 ``reports/m-scratch/pins-external_report-b/triage-099-external_report-b.json``).
@@ -51,7 +51,12 @@ from django.utils import timezone
 
 from core.models import Client, DocumentType, Event, Settings
 from core.reporting.base import DatasetResult, FieldSpec
-from core.reporting.external_report import (
+from core.services.dashboard import (
+    build_external_report,
+    suppress_report_stats,
+    suppress_sample_report_1_stats,
+)
+from core.services.dashboard.external_report import (
     ALL_EVENTS,
     PERSONS,
     _age_cluster_key,
@@ -62,11 +67,6 @@ from core.reporting.external_report import (
     apply_residual_guard,
     suppress_single_margin,
     with_no_person_row,
-)
-from core.services.dashboard import (
-    build_external_report,
-    suppress_report_stats,
-    suppress_sample_report_1_stats,
 )
 
 pytestmark = [pytest.mark.django_db, pytest.mark.usefixtures("_encryption_key")]
@@ -798,7 +798,7 @@ class TestSuppressSingleMarginAudit:
         return DatasetResult(mode="rows", records=records, summary={"total": sum(counts)}, completeness=[])
 
     def _breakdown(self):
-        from core.reporting.external_report import ORDER_INPUT
+        from core.services.dashboard.external_report import ORDER_INPUT
 
         return _Breakdown(key="records", margin_key="total", order=ORDER_INPUT)
 

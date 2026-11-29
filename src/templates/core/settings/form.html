@@ -33,22 +33,14 @@
         {% endif %}
 
         {% for title, fields in form.grouped_fields %}
-        <fieldset {% if fields.0.name == "legal_hold_article_enabled" %}id="legal-holds"{% endif %}{% if title == form.MODULE_GROUP_TITLE %} id="facility-modules" x-data="facilityModules" @change="sync"{% endif %} class="card p-5 space-y-4">
+        <fieldset {% if fields.0.name == "legal_hold_article_enabled" %}id="legal-holds"{% endif %} class="card p-5 space-y-4">
             <legend class="px-1 text-[15px] font-semibold text-ink">{{ title }}</legend>
-            {% if title == form.MODULE_GROUP_TITLE %}
-            <p class="text-sm text-ink-muted">{% trans "Ausgeschaltete Module werden ausgeblendet. Vorhandene Daten bleiben erhalten und erscheinen beim Wiedereinschalten wieder." %}</p>
-            {% endif %}
-            {% if fields.0.name == "allowed_file_types" %}
-            <p class="text-sm text-ink-muted">{% trans "Diese Einstellungen gelten bei eingeschaltetem Modul Dateien." %}</p>
-            {% endif %}
             {% if fields.0.name == "legal_hold_article_enabled" %}
             <p class="text-sm text-ink-muted">{% trans "Die Schalter steuern das Setzen neuer Legal Holds. Bestehende Holds bleiben wirksam." %}</p>
             <a href="{% url 'core:facility_legal_hold_list' %}" class="inline-block text-accent hover:underline">{% trans "Legal Holds verwalten" %}</a>
             {% endif %}
             {% for field in fields %}
-            {% if field.name in form.module_child_fields %}<div class="ms-5">{% endif %}
             {% include "components/_form_field.html" %}
-            {% if field.name in form.module_child_fields %}</div>{% endif %}
             {% endfor %}
         </fieldset>
         {% endfor %}

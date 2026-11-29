@@ -50,9 +50,7 @@ class SearchView(AssistantOrAboveRequiredMixin, PaginatedListMixin, HTMXPartialM
     def get(self, request):
         q = request.GET.get("q", "").strip()
         result_type = request.GET.get("type", "")
-        if result_type not in RESULT_TYPES or (
-            result_type == "person" and "clients" not in request.user.facility_features
-        ):
+        if result_type not in RESULT_TYPES:
             result_type = ""
         facility = request.current_facility
         too_short = bool(q) and len(q) < MIN_QUERY_LENGTH

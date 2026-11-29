@@ -25,8 +25,9 @@ from django.utils.translation import gettext_lazy
 
 from core.models import Client, Settings
 from core.models.settings import K_ANONYMITY_MIN, K_ANONYMITY_WARN_BELOW
-from core.reporting.data_source import ALL_EVENTS, DATA_SOURCE_NOTES, LIVE, PERSONS, PERSONS_KEY
-from core.reporting.disclosure import MAX_GUARD_ITERATIONS, Cell, Partition, findings
+from core.reporting.data_source import ALL_EVENTS, DATA_SOURCE_NOTES, LIVE, PERSONS
+from core.services.dashboard.disclosure import MAX_GUARD_ITERATIONS, Cell, Partition, findings
+from core.services.dashboard.statistics import PERSONS_KEY, get_statistics
 
 logger = logging.getLogger(__name__)
 
@@ -279,7 +280,7 @@ def _audit_feasible_span(
     bestimmt.
 
     Stattdessen wird die Spanne selbst gemessen (siehe
-    :mod:`core.reporting.disclosure`): solange irgendeine unterdrueckte
+    :mod:`core.services.dashboard.disclosure`): solange irgendeine unterdrueckte
     Zelle rueckrechenbar ist, faellt die **kleinste** sichtbare Zelle, danach
     wird neu gerechnet — bis zum Fixpunkt.
 
@@ -348,7 +349,7 @@ def _local_partition(
     Innerhalb der Suppression ist bekannt, warum eine Zelle gefallen ist; die
     a-priori-Schranken werden deshalb aus der tatsaechlichen Herkunft gebildet
     (konservativ, siehe Angreifermodell in
-    :mod:`core.reporting.disclosure`):
+    :mod:`core.services.dashboard.disclosure`):
 
     * Wert < *k* ⇒ ereignisbedingt primaer unterdrueckt ⇒ ``[min_values[i], k-1]``.
     * Wert >= *k* und Sekundaer-Opfer ⇒ **Bedingung X, zwingend an die Opferwahl
@@ -1009,8 +1010,6 @@ def build_external_report(facility, date_from: date, date_to: date) -> dict[str,
     wendet die K-Anon-Schwelle aus ``Settings.k_anonymity_threshold`` an.
     Fuegt einen ``metadata``-Block mit Datenschutzprofil-Informationen hinzu.
     """
-    from core.services.dashboard.statistics import get_statistics
-
     threshold = _get_threshold(facility)
     raw = get_statistics(facility, date_from, date_to)
 

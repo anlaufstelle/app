@@ -55,7 +55,6 @@
         CLIENT_DETAIL: CLIENT_DETAIL_RE,
         CLIENT_LIST: CLIENT_LIST_RE,
         WORKITEM_LIST: WORKITEM_LIST_RE,
-        ZEITSTROM: /^\/zeitstrom\/$/,
         CONFLICT_REVIEW: CONFLICT_REVIEW_RE,
         // Refs #751: Attachment-Downloads liefern Binärdaten, dürfen nicht
         // durch die HTML-Offline-Fallback-Kette ersetzt werden (sonst sieht
@@ -152,5 +151,16 @@
     self.URL_PATTERNS.extractConflictPk = function (url) {
         var m = CONFLICT_REVIEW_RE.exec(url);
         return m ? m[1] : null;
+    };
+    // Refs #1543 (#1499): exakter Wurzel-URL-Test fuer den Zeitstrom-
+    // Fallback (pathname === "/"). Bewusst KEIN Regex auf request.url — nur der
+    // geparste Pfad ist eindeutig "die Startseite" (nicht /clients/ o.ae.). Der
+    // SW serviert offline an / die Zeitstrom-Chronik-Shell IN-PLACE.
+    self.URL_PATTERNS.isZeitstromRoot = function (url) {
+        try {
+            return new URL(url).pathname === "/";
+        } catch (e) {
+            return false;
+        }
     };
 })();

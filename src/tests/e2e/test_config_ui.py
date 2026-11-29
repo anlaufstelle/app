@@ -118,11 +118,10 @@ class TestFacilitySettingsHub:
         expect(warning_links).to_have_count(2)
 
         page.goto(f"{base_url}/verwaltung/einstellungen/", wait_until="domcontentloaded")
-        expect(page.locator("fieldset")).to_have_count(8)
-        expect(page.get_by_role("group", name="Module", exact=True)).to_be_visible()
+        expect(page.locator("fieldset")).to_have_count(7)
         expect(page.get_by_role("group", name="Legal Holds", exact=True)).to_be_visible()
         defaults = page.get_by_role("group", name="Dokumentationstypen", exact=True)
-        expect(defaults.get_by_role("combobox")).to_have_count(6)
+        expect(defaults.get_by_role("combobox")).to_have_count(5)
         expect(page.locator('input[name="facility_full_name"]')).to_be_visible()
         expect(page.locator('input[name="max_file_size_mb"]')).to_be_visible()
 
@@ -528,7 +527,7 @@ class TestDocumentTypeCrud:
             pk = match.group(1)
             expect(admin.locator('[data-testid="doctype-tally-status"]')).to_contain_text("Angeboten")
 
-            staff_page.goto(f"{base_url}/zeitstrom/", wait_until="domcontentloaded")
+            staff_page.goto(f"{base_url}/", wait_until="domcontentloaded")
             tally_row = staff_page.locator(
                 '[data-testid="tally-panel"] [data-testid^="tally-row-"]',
                 has_text=name,
@@ -679,10 +678,8 @@ class TestFieldTemplateCrud:
             expect(page.get_by_role("checkbox", name="Feldwerte in Listen als Badge anzeigen")).to_be_checked()
             page.goto(f"{base_url}{FIELDTEMPLATE_LIST}?q={name}", wait_until="domcontentloaded")
 
-            # Deaktivieren führt auf die Bestätigungsseite (#3043); erst dort wird deaktiviert.
+            # Deaktivieren (Toggle) → Status Inaktiv.
             row.locator('[data-testid="fieldtemplate-toggle-btn"]').click()
-            page.wait_for_url(re.compile(r"/config/field-templates/[0-9a-f-]+/toggle-active/$"))
-            page.locator('[data-testid="fieldtemplate-deactivate-btn"]').click()
             page.wait_for_url(re.compile(r"/config/field-templates/$"))
             page.goto(f"{base_url}{FIELDTEMPLATE_LIST}?q={name}", wait_until="domcontentloaded")
             expect(self._row(page, name)).to_contain_text("Inaktiv", timeout=10000)
@@ -883,12 +880,9 @@ class TestFieldBoard:
             card = page.locator(f'[data-testid="field-group"][data-group-id="{gpk}"]')
             expect(card.locator("h3")).to_contain_text(renamed, timeout=10000)
 
-            # Feld entfernen — seit #3043 über eine Bestätigungsseite statt eines Browser-Dialogs.
+            # Feld entfernen — seit #1725 fragt hx-confirm vorher nach (wie Goals, C6).
+            page.once("dialog", lambda dialog: dialog.accept())
             card.locator('[data-testid="field-row"]:has-text("Dauer") [data-testid="field-remove-btn"]').click()
-            page.wait_for_url(re.compile(r"/config/document-types/[0-9a-f-]+/fields/[0-9a-f-]+/remove/$"))
-            page.locator('[data-testid="field-remove-confirm"]').click()
-            page.wait_for_url(re.compile(rf"/config/document-types/{pk}/$"))
-            card = page.locator(f'[data-testid="field-group"][data-group-id="{gpk}"]')
             expect(card.locator('[data-testid="field-row"]')).to_have_count(0, timeout=10000)
 
             # Gruppe löschen.

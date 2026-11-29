@@ -9,7 +9,5 @@
     "use strict";
 
     window.offlineFormFields.dstAmbiguousMessage =
-        (document.body.dataset.i18nDstAmbiguous || "Diese Uhrzeit gibt es am Rückfalltag zweimal — bitte Sommer- oder Winterzeit wählen.");
-    window.offlineFormFields.dstNonexistentMessage =
-        (document.body.dataset.i18nDstNonexistent || "Diese Uhrzeit gibt es am Tag der Zeitumstellung nicht — die Uhr springt von 02:00 direkt auf 03:00 Uhr. Bitte eine Uhrzeit ab 03:00 Uhr eintragen.");
+        (document.body.dataset.i18nDstAmbiguous || "Diese Uhrzeit gibt es am Tag der Zeitumstellung zweimal. Bitte online erfassen oder eine Uhrzeit außerhalb von 02:00–02:59 wählen.");
 })();

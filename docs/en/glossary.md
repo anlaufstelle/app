@@ -20,6 +20,7 @@
 | AuditLog | Audit log | Technical term for the audit trail. A dedicated entity stored separately from case documentation. Immutable (append-only). |
 | Backup-Codes | Backup codes | Ten single-use recovery codes for 2FA emergencies, each with 128 bits of randomness. Stored as 16 Base64url characters of a purpose-separated HMAC-SHA256 (96 bits), key derived from `SECRET_KEY`; earlier SHA digests and the old input format are rejected, key changes invalidate codes. At 2FA sign-in they replace the TOTP code but do not change devices; “Neues Gerät einrichten” (set up a new device) uses sudo for that. Consumption records `BACKUP_CODES_USED`. Anonymous unlocking: 5/min per IP and 10/h per normalized username, without increasing the device throttle. Without a valid factor or code, the admin reset (`MFA_RESET_BY_ADMIN`) remains. |
 | Benannter Zeitfilter | Named time filter | A saved working period with a label (e.g. "Night shift 21:30–09:00"), start time and end time. The facility-scoped `TimeFilter` model provides quick filtering in the Timeline and statistics. |
+| Berichtsdarstellung | Report display | Facility settings in the CRM build for visible report cards, order, columns, and allowed preview formats. The display uses protected report data. Suppressed cells appear as gaps in charts. [ADR-051 CRM addendum](../adr/051-berichte-konfigurierbarkeit-zielbild.md#nachtrag-2026-11-29-berichtsdarstellung-und-definitionsprobelauf-im-crm). |
 | Betreiber-Empfehlung | Operator recommendation | A recommendation for operating a facility that a package cannot capture (e.g. retention periods, k-threshold, time windows, quick templates, roles). Documented in the respective package guide (`docs/packages-<domain>.md`) rather than in the package itself. |
 | Case | Case | A case — a bracket around related work with a person. Contains episodes, assignments, and optionally outcome goals. |
 | Chronik | Timeline | The chronological sequence of all events documented for a person. The timeline is the primary view of a person in Anlaufstelle. |
@@ -99,7 +100,7 @@ the risk of attributing an aggregate to individual people.
   [`k_anonymity_threshold`](https://github.com/anlaufstelle/app/blob/main/src/core/models/settings.py)
   (**default 5**).
 - Privacy-friendly external reports
-  ([`core/reporting/external_report.py`](https://github.com/anlaufstelle/app/blob/main/src/core/reporting/external_report.py))
+  ([`core/services/dashboard/external_report.py`](https://github.com/anlaufstelle/app/blob/main/src/core/services/dashboard/external_report.py))
   apply the threshold to all aggregates and remove pseudonym rankings entirely.
 - Optionally, the retention path k-anonymizes the person record (setting
   `retention_use_k_anonymization`) if its equivalence class includes at least k
@@ -185,5 +186,5 @@ An HTTP/network/processing error fetching revocations (including 500/429), or an
 
 <!-- translation-source: docs/glossar.md -->
 <!-- translation-version: v0.99.12 -->
-<!-- source-hash: 04a9c03889e8c10c91d8d8aa6531bb832ba339c8 -->
-<!-- translation-date: 2026-11-21 -->
+<!-- source-hash: e672b55454c44f9227261e6023f1d2580e010792 -->
+<!-- translation-date: 2026-11-29 -->

@@ -35,9 +35,9 @@ nicht die Zeilen-Ereigniszahl. Deshalb fuehrt jede Zeile die interne Kennzahl
 weggeworfen. Daraus folgt die Kaskade in :meth:`CounselingHoursBackend.prepare_export`:
 
 1. ``events`` je Zeile laeuft durch die zentrale Suppression
-   (:func:`~core.reporting.external_report._suppress_small`) gegen die
+   (:func:`~core.services.dashboard.external_report._suppress_small`) gegen die
    publizierte Randsumme ``events_gesamt``; anschliessend entscheidet
-   :func:`~core.reporting.external_report.apply_residual_guard`.
+   :func:`~core.services.dashboard.external_report.apply_residual_guard`.
 2. ``minuten`` einer Zeile faellt, sobald ihre ``events``-Zelle unterdrueckt ist
    ODER weniger als *k* Ereignisse zur Summe beigetragen haben.
 3. ``minuten_gesamt`` faellt, sobald **irgendeine** Zeilen-``minuten`` fehlt —
@@ -102,6 +102,14 @@ import dataclasses
 from django.utils.translation import gettext_lazy as _
 
 from core.models import Event
+
+# Die Zahl-Koersion wird bewusst aus dem Referenz-Backend importiert statt
+# kopiert: sie definiert, was „beitragendes Ereignis" heisst, und genau diese
+# Zahl ist die Bezugsgroesse der K-Anon-Regel fuer Summen. Zwei Kopien
+# driften — und eine gedriftete Koersion hiesse: zwei Backends unterdruecken
+# nach verschiedenen Massstaeben. Wer dieses Modul als Vorlage kopiert, nimmt
+# ``as_number`` mit oder importiert es weiter von hier.
+from core.reporting.backends.needle_exchange_balance import as_number
 from core.reporting.base import (
     Anforderung,
     BindungsEintrag,
@@ -116,15 +124,15 @@ from core.reporting.base import (
     stamp_threshold,
 )
 from core.reporting.data_source import TYPED_EVENTS
-from core.reporting.external_report import (
+from core.reporting.registry import register_backend
+from core.services.dashboard.external_report import (
     ORDER_INPUT,
     _Breakdown,
     _get_threshold,
     _suppress_small,
     apply_residual_guard,
 )
-from core.reporting.field_values import DURATION_REPORT_KEY, read_number_field
-from core.reporting.registry import register_backend
+from core.services.file_vault import safe_decrypt
 
 # Die Typ-Bindung dieses Berichts (E1, Refs #1824). ``ziel`` bleibt der
 # Schluessel selbst — der Zeilenschluessel ``kategorie`` ist eine
@@ -144,7 +152,7 @@ TYP_BINDUNG = TypBindung(
 # Die Feld-Bindung: ohne die Feldvorlage ``dauer`` (Standardpaket
 # ``core/packages/default.yaml``, Feldtyp ``number``, Einheit Minuten) gaebe es
 # nur eine Tabelle mit lauter Nullminuten.
-FELD_DAUER = FeldBindung((BindungsEintrag(DURATION_REPORT_KEY, _("Minuten"), slugs=("dauer",)),), bindet="report_key")
+FELD_DAUER = FeldBindung((BindungsEintrag("dauer_minuten", _("Minuten"), slugs=("dauer",)),), bindet="report_key")
 
 # Bestandsname als Ableitung — eine Wahrheit, mehrere Sichten.
 KATEGORIEN: tuple[str, ...] = TYP_BINDUNG.ziele()
@@ -235,7 +243,7 @@ class CounselingHoursBackend(DatasetBackend):
                 continue
             events[kategorie] += 1
             dauer_slug = lese.je_typ.get(document_type_id)
-            dauer = read_number_field(data or {}, dauer_slug)
+            dauer = as_number(safe_decrypt((data or {}).get(dauer_slug), default=None)) if dauer_slug else None
             if dauer is None:
                 ohne_dauer += 1
                 continue
@@ -285,7 +293,7 @@ class CounselingHoursBackend(DatasetBackend):
         kennt (:data:`BEITRAGENDE_KEY`). Das ist keine zweite Suppressionslogik
         neben der zentralen: der Unterdrueckungs-Marker wird ausschliesslich
         gelesen, nie gesetzt — gesetzt wird er nur in
-        :mod:`core.reporting.external_report` (Architektur-Guard
+        :mod:`core.services.dashboard.external_report` (Architektur-Guard
         ``test_kein_artefakt_baut_eigene_unterdrueckung``).
         """
         threshold = _get_threshold(facility)

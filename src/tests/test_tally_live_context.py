@@ -493,7 +493,7 @@ class TestTallyLiveContextView:
         client.force_login(staff_user)
 
         with patch("django.utils.timezone.now", return_value=LOCAL_NIGHT_INSTANT):
-            response = client.get(reverse("core:handover"))
+            response = client.get(reverse("core:zeitstrom"), {"view": "uebergabe"})
 
         assert response.status_code == 200
         assert response.context["show_tally_panel"] is False

@@ -12,9 +12,9 @@ from django.urls import reverse
 from django.utils import timezone
 
 from core.models import AuditLog, Client, DocumentType, Event, StatisticsSnapshot
-from core.reporting.external_report import NO_PERSON_CLUSTER, build_external_report
 from core.reporting.registry import get_backend
 from core.services.dashboard import suppress_sample_report_1_stats
+from core.services.dashboard.external_report import NO_PERSON_CLUSTER, build_external_report
 from core.services.dashboard.release_log import build_release_overview
 from tests.reporting.test_reporting_sample_pdf_integration import END, START
 from tests.reporting.test_reporting_sample_pdf_integration import pdf_text as pdf_text

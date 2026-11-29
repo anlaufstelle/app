@@ -20,9 +20,9 @@ beforeAll(async () => {
 });
 
 describe("isAmbiguousWallClock", () => {
-    it("fordert bei einer doppelten Stunde zur Auswahl auf", () => {
+    it("liefert den zentralen DST-Hinweis unveraendert", () => {
         expect(helpers.dstAmbiguousMessage).toBe(
-            "Diese Uhrzeit gibt es am Rückfalltag zweimal — bitte Sommer- oder Winterzeit wählen.",
+            "Diese Uhrzeit gibt es am Tag der Zeitumstellung zweimal. Bitte online erfassen oder eine Uhrzeit außerhalb von 02:00–02:59 wählen.",
         );
     });
 
@@ -121,77 +121,6 @@ describe("isAmbiguousWallClock", () => {
         expect(component.saved).not.toBe(true);
         expect(document.activeElement).toBe(occurredAt);
         root.remove();
-    });
-
-    it.each(["0", "1"])("speichert Lesart %s der doppelten Stunde", async (fold) => {
-        const form = document.createElement("form");
-        form.dataset.appTimezone = "Europe/Berlin";
-        const component = eventCreateFactory();
-        component.$el = form;
-        component.createDocTypePk = "doctype-1";
-        component.createOccurredAt = "2026-10-25T02:30";
-        component.onOccurredAtInput();
-        expect(component.showDstFold).toBe(true);
-        component.occurredAtFold = fold;
-        const markEventNew = vi.fn(async () => ({}));
-        window.offlineEdit = { markEventNew };
-
-        await component.saveCreate();
-
-        expect(markEventNew).toHaveBeenCalledWith("", "doctype-1", {}, expect.objectContaining({
-            occurredAt: "2026-10-25T02:30", occurredAtFold: fold,
-        }));
-        expect(component.saved).toBe(true);
-    });
-
-    it("acknowledges only the currently visible local submission", () => {
-        const component = eventCreateFactory();
-        component.lastSavedPk = "entry";
-        component.onWriteResult({detail: {pk: "other", status: "synced"}});
-        expect(component.syncWaiting).toBe(true);
-        component.onWriteResult({detail: {pk: "entry", status: "dead"}});
-        expect(component.syncProblem).toBe(true);
-        component.onWriteResult({detail: {pk: "entry", status: "synced"}});
-        expect(component.syncConfirmed).toBe(true);
-    });
-
-    it("markiert die im Frühjahr fehlende Stunde am Zeitfeld", async () => {
-        const form = document.createElement("form");
-        form.dataset.appTimezone = "Europe/Berlin";
-        form.innerHTML = '<input data-testid="offline-event-create-occurred-at">';
-        document.body.append(form);
-        const component = eventCreateFactory();
-        component.$el = form;
-        component.createDocTypePk = "doctype-1";
-        component.createOccurredAt = "2026-03-29T02:30";
-        const markEventNew = vi.fn(async () => ({}));
-        window.offlineEdit = { markEventNew };
-
-        await component.saveCreate();
-
-        expect(component.dstError).toContain("nicht");
-        expect(markEventNew).not.toHaveBeenCalled();
-        expect(document.activeElement).toBe(form.querySelector("input"));
-        form.remove();
-    });
-
-    it("behält nach Speichern & nächster Kontakt nur den anonymfähigen Typ", async () => {
-        const form = document.createElement("form");
-        form.dataset.appTimezone = "Europe/Berlin";
-        const component = eventCreateFactory();
-        component.$el = form;
-        component.facility = { documentTypes: [{pk: "doctype-1", fields: []}] };
-        component.createDocTypePk = "doctype-1";
-        component.clientPk = "person";
-        component.createOccurredAt = "2026-10-25T03:30";
-        window.offlineEdit = { markEventNew: vi.fn(async () => ({})) };
-
-        await component.saveCreate({submitter: {value: "next"}});
-
-        expect(component.saved).toBe(false);
-        expect(component.createDocTypePk).toBe("doctype-1");
-        expect(component.clientPk).toBe("");
-        expect(component.createOccurredAt).not.toBe("2026-10-25T03:30");
     });
 
     it("setzt den Save bei fehlender Intl-Unterstuetzung fort", async () => {

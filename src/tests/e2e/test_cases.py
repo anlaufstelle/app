@@ -4,10 +4,8 @@ import re
 import uuid
 
 import pytest
-from playwright.sync_api import expect
 
 from ._date_helpers import fill_date
-from ._helpers import set_facility_module
 from ._selectors import open_desktop_overflow
 
 pytestmark = pytest.mark.e2e
@@ -588,43 +586,3 @@ class TestCasePermissions:
         # Staff-User sieht keinen "Schließen"-Button
         close_buttons = staff.locator("button:has-text('Schließen')")
         assert close_buttons.count() == 0
-
-
-def test_case_modules_hide_routes_and_restore_case(staff_page, authenticated_page, base_url):
-    staff_page.goto(f"{base_url}/cases/", wait_until="domcontentloaded")
-    staff_page.locator("#case-table table tbody tr a").first.click()
-    staff_page.wait_for_url(re.compile(r"/cases/[0-9a-f-]+/$"))
-    detail = staff_page.url
-    heading = staff_page.get_by_role("heading", level=1)
-    case_title = heading.inner_text()
-    episodes = staff_page.get_by_role("heading", level=2, name="Episoden", exact=True)
-    goals = staff_page.get_by_role("heading", level=2, name="Wirkungsziele", exact=True)
-    expect(episodes).to_be_visible()
-    expect(goals).to_be_visible()
-
-    try:
-        set_facility_module(authenticated_page, base_url, "feature_episodes", False)
-        set_facility_module(authenticated_page, base_url, "feature_goals", False)
-        staff_page.reload(wait_until="domcontentloaded")
-        expect(heading).to_have_text(case_title)
-        expect(episodes).to_have_count(0)
-        expect(goals).to_have_count(0)
-        assert staff_page.request.get(f"{detail}episodes/new/").status == 404
-        assert staff_page.request.get(f"{detail}goals/new/").status == 404
-
-        set_facility_module(authenticated_page, base_url, "feature_cases", False)
-        staff_page.goto(f"{base_url}/events/new/", wait_until="domcontentloaded")
-        expect(
-            staff_page.get_by_role("navigation", name="Hauptnavigation").get_by_role("link", name="Fälle")
-        ).to_have_count(0)
-        expect(staff_page.locator("#id_case")).to_have_count(0)
-        assert staff_page.request.get(detail).status == 404
-    finally:
-        set_facility_module(authenticated_page, base_url, "feature_cases", True)
-        set_facility_module(authenticated_page, base_url, "feature_episodes", True)
-        set_facility_module(authenticated_page, base_url, "feature_goals", True)
-
-    staff_page.goto(detail, wait_until="domcontentloaded")
-    expect(heading).to_have_text(case_title)
-    expect(episodes).to_be_visible()
-    expect(goals).to_be_visible()

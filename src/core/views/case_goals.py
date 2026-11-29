@@ -13,7 +13,6 @@ from django.views import View
 
 from core.constants import RATELIMIT_FREQUENT
 from core.models.outcome import Milestone, OutcomeGoal
-from core.retention.legal_holds import case_has_active_hold
 from core.services.case import (
     achieve_goal,
     cases_with_live_client,
@@ -26,13 +25,13 @@ from core.services.case import (
 )
 from core.services.scoping import get_scoped_object
 from core.utils.ratelimit import ratelimit
-from core.views.mixins import GoalsRequiredMixin, StaffRequiredMixin, htmx_absage
+from core.views.mixins import StaffRequiredMixin, htmx_absage
 
 
 def _goals_context(case):
     """Return goals with prefetched milestones for a case."""
     goals = case.goals.prefetch_related("milestones").all()
-    return {"case": case, "goals": goals, "active_legal_hold": case_has_active_hold(case)}
+    return {"case": case, "goals": goals}
 
 
 def _abgelehnt(exc):
@@ -50,7 +49,7 @@ def _abgelehnt(exc):
     return htmx_absage(exc.messages[0] if exc.messages else str(exc))
 
 
-class GoalCreateView(StaffRequiredMixin, GoalsRequiredMixin, View):
+class GoalCreateView(StaffRequiredMixin, View):
     """HTMX: create a new OutcomeGoal for a case."""
 
     @method_decorator(ratelimit(key="user", rate=RATELIMIT_FREQUENT, method="POST", block=True))
@@ -65,7 +64,7 @@ class GoalCreateView(StaffRequiredMixin, GoalsRequiredMixin, View):
         return render(request, "core/cases/partials/goals_section.html", _goals_context(case))
 
 
-class GoalUpdateView(StaffRequiredMixin, GoalsRequiredMixin, View):
+class GoalUpdateView(StaffRequiredMixin, View):
     """HTMX: update an OutcomeGoal title/description."""
 
     @method_decorator(ratelimit(key="user", rate=RATELIMIT_FREQUENT, method="POST", block=True))
@@ -82,7 +81,7 @@ class GoalUpdateView(StaffRequiredMixin, GoalsRequiredMixin, View):
         return render(request, "core/cases/partials/goals_section.html", _goals_context(case))
 
 
-class GoalToggleView(StaffRequiredMixin, GoalsRequiredMixin, View):
+class GoalToggleView(StaffRequiredMixin, View):
     """HTMX: apply the explicitly requested goal achievement state."""
 
     @method_decorator(ratelimit(key="user", rate=RATELIMIT_FREQUENT, method="POST", block=True))
@@ -102,7 +101,7 @@ class GoalToggleView(StaffRequiredMixin, GoalsRequiredMixin, View):
         return render(request, "core/cases/partials/goals_section.html", _goals_context(case))
 
 
-class MilestoneCreateView(StaffRequiredMixin, GoalsRequiredMixin, View):
+class MilestoneCreateView(StaffRequiredMixin, View):
     """HTMX: create a new Milestone for a goal."""
 
     @method_decorator(ratelimit(key="user", rate=RATELIMIT_FREQUENT, method="POST", block=True))
@@ -120,7 +119,7 @@ class MilestoneCreateView(StaffRequiredMixin, GoalsRequiredMixin, View):
         return render(request, "core/cases/partials/goals_section.html", _goals_context(case))
 
 
-class MilestoneToggleView(StaffRequiredMixin, GoalsRequiredMixin, View):
+class MilestoneToggleView(StaffRequiredMixin, View):
     """HTMX: toggle milestone completion."""
 
     @method_decorator(ratelimit(key="user", rate=RATELIMIT_FREQUENT, method="POST", block=True))
@@ -134,7 +133,7 @@ class MilestoneToggleView(StaffRequiredMixin, GoalsRequiredMixin, View):
         return render(request, "core/cases/partials/goals_section.html", _goals_context(case))
 
 
-class MilestoneDeleteView(StaffRequiredMixin, GoalsRequiredMixin, View):
+class MilestoneDeleteView(StaffRequiredMixin, View):
     """HTMX: delete a milestone."""
 
     @method_decorator(ratelimit(key="user", rate=RATELIMIT_FREQUENT, method="POST", block=True))

@@ -65,7 +65,6 @@ from core.models import (
     FieldTemplate,
     Milestone,
     OutcomeGoal,
-    ReportDisplaySetting,
     WorkItem,
 )
 from core.models.attachment import Attachment, owner_field_name
@@ -273,11 +272,6 @@ def _build_configuration(facility) -> dict:
         "field_templates": [_serialize_field_template(ft) for ft in field_templates],
         "field_groups": [_serialize_field_group(fg) for fg in field_groups],
         "field_conditions": [_serialize_field_condition(fc) for fc in field_conditions],
-        "report_display_settings": list(
-            ReportDisplaySetting.objects.for_facility(facility)
-            .order_by("sort_order", "report_slug")
-            .values("report_slug", "is_visible", "sort_order", "columns", "presentation")
-        ),
     }
 
 
@@ -350,7 +344,6 @@ def _serialize_case(case: CaseModel, facility, *, with_file_hashes: bool) -> dic
         "document_type_id": _uuid_str(case.document_type_id),
         "title": case.title,
         "status": case.status,
-        "time_budget_minutes": case.time_budget_minutes,
         "data_json": _decrypt_data_json(case.data_json),
         "lead_user_id": _uuid_str(case.lead_user_id),
         "created_by_id": _uuid_str(case.created_by_id),

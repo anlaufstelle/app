@@ -205,3 +205,25 @@ K1 ──► Testballon S ──► separater Entscheid ──► V1 … V5
 ## Nachtrag 2026-10-06: Zielbild ist kein vorhandener Endpunkt (Refs #2450)
 
 D1–D4 beschreiben ein angenommenes Zielbild für eine spätere Umsetzung. Insbesondere soll `/config/reports/` künftig die wirksamen Bindungen anzeigen; diese Route ist im aktuellen URLconf nicht implementiert. Beleg: `src/core/urls/_config.py`, `urlpatterns`; vorhandene Berichtsfunktionen liegen in `src/core/views/statistics.py`. Die indikative Form in D1 ist als Sollbeschreibung zu lesen.
+
+## Nachtrag 2026-11-29: Berichtsdarstellung und Definitionsprobelauf im CRM
+
+Dieser Nachtrag dokumentiert den ausgelieferten CRM-Stand `2425bfa2f` zu #2885. Für die öffentliche Ausgabe gelten die beschriebenen Funktionen nach Übernahme der jeweiligen Umsetzungstickets #2886, #2887, #2888, #2890, #2891 und #2892.
+
+| Schritt | Umgesetzter Stand |
+|---|---|
+| D1 | **Verwaltung → Berichte** zeigt der Anwendungsbetreuung die Typ- und Feldbindungen, die Grundgesamtheit und bei zuordnungsabhängigen Berichten gegebenenfalls die Warnung „0 Bindungen“. |
+| D2 | Die Einrichtung speichert Sichtbarkeit und Reihenfolge der Berichtskarten. Berechtigte Personen können verfügbare Berichte weiterhin über die direkte Adresse öffnen. Freigaben bleiben im Protokoll. Änderungen werden auditiert und die Einstellungen im Einrichtungsexport dokumentiert. |
+| D3 | Die Projektion ordnet und begrenzt die Spalten nach `prepare_export` und vor Vorschau und Export. Sie erhält Pflichtspalten und Datenschutzinformationen. Das Export-Protokoll führt die wirksamen Spalten konfigurierbarer Berichte. Den Standardzeitraum je Bericht verfolgt #2889. Bis dahin gilt die gemeinsame Zeitraumwahl. |
+| D4 | Der Beispielbericht „Ereignisse je Dokumentationstyp“ erlaubt ein Balkendiagramm, wenn Dokumentationstyp und Anzahl in der Projektion liegen. Das Diagramm verwendet veröffentlichte Zeilen in Berichtsreihenfolge. Eine unterdrückte Zelle erscheint als Lücke. Downloads behalten die Tabellenform. |
+| K1 | Die gemeinsame Schutzlogik liegt in `core.reporting.external_report`. Die dokumentierten Dashboard-Datenquellen bleiben in ihren Services. Der Vergleichstest aus #2891 prüft die fünf Ausgabewege gegen den Stand vor dem Umzug. |
+
+Die weitere Konsolidierung von Beispiel-Sachbericht, PDF-Quelle und Snapshot-Kern folgt K2–K5. Der Import von Berichtseinstellungen über Konfigurationspakete bleibt eine spätere Aufgabe.
+
+### Ergebnis des Definitionsprobelaufs
+
+Der Bericht `example` zählt in `core.reporting.definition_engine` mit 32 Zeilen Rechenlogik. Der Leser in `core.reporting.definition` validiert Grundgesamtheit, Gruppierung, Anzahl und Spalten. Die Rechenlogik gilt für dieses Vokabular ohne fallweisen Code für `example`. Das Backend behält seinen Slug und seinen bestehenden Schutz in `prepare_export`. `EXAMPLE_FROM_DEFINITION = False` schaltet auf die bisherige Berechnung zurück.
+
+Beide Schalterstellungen liefern in den Vergleichstests dieselbe Vorschau, dieselben CSV-, JSON- und XML-Inhalte und denselben normalisierten PDF-Inhalt. Die Tests decken leere Zeiträume, kleine Randsummen, primäre und sekundäre Unterdrückung sowie Einrichtungsgrenzen ab. Beide Wege benötigen eine Datenbankabfrage und ergeben dieselben verwandten Berichte. Das Zweitgutachten bestätigt die Schutzgrenze. Der Mutationslauf erkannte 139 von 143 Varianten. Vier Varianten betrafen Schreibweise oder im zugelassenen Vokabular gleichwertiges Verhalten. Damit besteht der Probelauf das Abbruchkriterium. Eigene Berichte bleiben eine Entscheidung in #2894.
+
+Weiterführend sind das [Admin-Handbuch](../admin-guide.md#berichte-je-einrichtung-im-crm-einstellen), die [Entwickler-Dokumentation](../reporting-plugins.md#darstellung-und-definitionsprobelauf-im-crm) und die [Disclosure-Analyse](../security-notes.md#berichtsdarstellung-im-crm) maßgeblich.

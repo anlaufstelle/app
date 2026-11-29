@@ -483,7 +483,6 @@ def _gather_cases(client, attachment_index=None, *, is_deleted=False):
         entry = {
             "title": case.title,
             "status": case.get_status_display(),
-            "time_budget_minutes": case.time_budget_minutes,
             "created_at": case.created_at.isoformat(),
             # Refs #1752: ``updated_at`` + Papierkorb-Metadaten fehlten.
             "updated_at": case.updated_at.isoformat(),

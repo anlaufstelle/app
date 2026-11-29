@@ -11,7 +11,6 @@
            hx-get="{% url 'core:activity_list' %}" hx-trigger="list-search" hx-include="#activity-filters">
 {% endblock %}
 {% block filter_segment %}
-    {% include "components/_list_day_window.html" with day_window=day_window only %}
     {% for control in activity_filter_controls %}
     {% if control.quick %}{% include "components/_standard_table_filter.html" %}{% endif %}
     {% endfor %}

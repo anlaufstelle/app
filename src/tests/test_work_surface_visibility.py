@@ -128,8 +128,8 @@ def test_work_surfaces_follow_person_revocation_and_restoration(
             }
         else:
             response = client.get(
-                reverse("core:handover"),
-                {"date": timezone.localdate().isoformat(), "time_filter": "all"},
+                reverse("core:zeitstrom"),
+                {"view": "uebergabe", "date": timezone.localdate().isoformat(), "time_filter": "all"},
             )
             assert response.status_code == 200
             summary = response.context["uebergabe_summary"]
@@ -190,8 +190,8 @@ def test_widgets_exclude_role_hidden_documentation(client, facility, client_iden
         assert response.context["kpis"]["contacts_count"] == len(visible)
     else:
         response = client.get(
-            reverse("core:handover"),
-            {"date": timezone.localdate().isoformat(), "time_filter": "all"},
+            reverse("core:zeitstrom"),
+            {"view": "uebergabe", "date": timezone.localdate().isoformat(), "time_filter": "all"},
         )
         assert response.status_code == 200
         assert response.context["uebergabe_summary"]["stats"]["events_total"] == len(visible)

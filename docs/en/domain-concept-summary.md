@@ -63,17 +63,13 @@ Field values are stored as JSONB in PostgreSQL, keyed by stable `FieldTemplate.s
 
 Not every contact is part of a case. Most interactions at a drop-in center are one-off visits. But when work with a person becomes sustained -- a counseling process, a housing referral spanning months -- a [case](glossary.md) can be opened to group related events. Cases contain [episodes](glossary.md) (distinct phases such as a crisis period or a referral process) and may track [outcome goals](glossary.md) and milestones to measure impact beyond simple activity counts.
 
-### Facility modules
-
-Application support can enable People, Cases, Episodes, Outcome goals, Tasks, Files and Handover per facility. Cases depend on People. Episodes and Outcome goals depend on Cases. In anonymous mode, staff record contacts without linking a person. Facility leads can handle data subject rights for retained records in the Data protection area. Re-enabling a module restores its saved submodule settings. The offline app adopts current module settings when it next synchronizes.
-
 ### Work Items (Arbeitsinfos)
 
 Separate from documentation, [work items](glossary.md) cover the operational layer: notes ("Mail for Maus is in the drawer") and tasks ("Follow up with Frau M. about the appointment"). They support everyday coordination, have their own lifecycle (open, in progress, done, discarded), and appear in each staff member's inbox. Work items have no separate automatic retention period. Personal content is redacted when the linked person is anonymized.
 
 The CSV import wizard supports persons and events (`ImportJob.TargetType`); see the [import guide](admin-guide.md#212-import-wizard).
 
-The Handover page at `/uebergabe/` also includes an encrypted shift note with its own configurable retention period (default: 90 days). It belongs to a shift date and optionally to a time filter.
+The handover view (`/?view=uebergabe`) also includes an encrypted shift note with its own configurable retention period (default: 90 days). It belongs to a shift date and optionally to a time filter.
 
 ## Data Model Overview
 
@@ -393,5 +389,5 @@ The largest collective pre-release to date — the configurability milestones M0
 
 <!-- translation-source: docs/fachkonzept-anlaufstelle.md -->
 <!-- translation-version: v0.99.12 -->
-<!-- source-hash: 5e44383b8b9726c446c1afedd38f26eb55395fe6 -->
+<!-- source-hash: 3c227bdf43360e6133866ebaca0f5ac8807260c0 -->
 <!-- translation-date: 2026-11-19 -->

@@ -114,52 +114,6 @@ def test_inactive_options_are_neither_offered_nor_accepted(client, facility, adm
 
 
 @pytest.mark.django_db
-def test_quick_template_can_switch_type_after_preview(client, facility, admin_user, foreign_doc_type):
-    old_type = DocumentType.objects.create(facility=facility, name="Alt")
-    new_type = DocumentType.objects.create(facility=facility, name="Neu")
-    shared = assign_field(old_type, "Gemeinsame Angabe", "text")
-    removed = assign_field(old_type, "Alte Angabe", "text")
-    DocumentTypeField.objects.create(document_type=new_type, field_template=shared)
-    template = QuickTemplate.objects.create(
-        facility=facility,
-        document_type=old_type,
-        name="Vorlage",
-        prefilled_data={shared.slug: "Mitnehmen", removed.slug: "Entfernen"},
-    )
-    edit = reverse("core:config_quick_template_update", args=[template.pk])
-    client.force_login(admin_user)
-    preview = client.get(edit, {"document_type": new_type.pk})
-    assert preview.status_code == 200
-    assert b"Mitnehmen" in preview.content
-    assert f'name="value-{removed.slug}"'.encode() not in preview.content
-    assert b"entfallen Vorbelegungen" in preview.content
-    template.refresh_from_db()
-    assert template.document_type == old_type
-
-    data = {"name": template.name, "sort_order": 0, "is_active": "on", "expected_type": old_type.pk}
-    assert client.post(edit, {**data, "document_type": foreign_doc_type.pk}).status_code == 400
-    response = client.post(edit, {**data, "document_type": new_type.pk, f"value-{shared.slug}": "Mitnehmen"})
-    assert response.status_code == 302
-    template.refresh_from_db()
-    assert template.document_type == new_type
-    assert template.prefilled_data == {shared.slug: "Mitnehmen"}
-    audit = AuditLog.objects.get(action=AuditLog.Action.CONFIG_UPDATE, target_id=str(template.pk))
-    assert audit.detail == {"name": "Vorlage", "changed_fields": ["document_type"]}
-    assert client.post(edit, {**data, "document_type": old_type.pk}).status_code == 409
-
-
-@pytest.mark.django_db
-def test_quick_template_list_warns_about_unavailable_prefills(client, facility, admin_user, doc_type_contact):
-    QuickTemplate.objects.create(
-        facility=facility, document_type=doc_type_contact, name="Vorlage", prefilled_data={"obsolete": "Alt"}
-    )
-    client.force_login(admin_user)
-    response = client.get(reverse("core:config_quick_template_list"))
-    assert b"Vorbelegungen pr" in response.content
-    assert b'data-testid="quick-template-stale-prefill"' in response.content
-
-
-@pytest.mark.django_db
 def test_document_type_link_filters_quick_templates(client, admin_user, doc_type_contact, doc_type_case_form):
     facility = doc_type_contact.facility
     QuickTemplate.objects.create(facility=facility, document_type=doc_type_contact, name="Typgenaue Vorlage")

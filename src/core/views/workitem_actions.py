@@ -44,13 +44,12 @@ from core.views._json_contracts import (
     _wants_json_response,
     _wants_raw_json_response,
 )
-from core.views._offline_replay import replay_has_person_selection, saved_confirmation
+from core.views._offline_replay import saved_confirmation
 from core.views._quick_template_choices import quick_template_initial, render_quick_template_form
 from core.views.mixins import (
     AssistantOrAboveRequiredMixin,
     IdempotentCreateMixin,
     StaffRequiredMixin,
-    WorkItemsRequiredMixin,
     htmx_absage,
     is_idempotency_conflict,
 )
@@ -144,7 +143,7 @@ def _build_recent_done_oob(request, workitem):
     return empty_oob + count_html + f'<div hx-swap-oob="afterbegin:#recent-done-items">{card_html}</div>'
 
 
-class WorkItemStatusUpdateView(AssistantOrAboveRequiredMixin, WorkItemsRequiredMixin, IdempotentCreateMixin, View):
+class WorkItemStatusUpdateView(AssistantOrAboveRequiredMixin, IdempotentCreateMixin, View):
     """HTMX: update WorkItem status.
 
     Refs #1419: Teil des HTTP-Replay-Contracts (ADR-030), damit
@@ -283,21 +282,6 @@ class WorkItemStatusUpdateView(AssistantOrAboveRequiredMixin, WorkItemsRequiredM
                 {"wi": workitem, **workitem_card_context(request)},
             )
 
-        if workitem.client_id is None and _wants_raw_json_response(request):
-            # A standalone task cannot receive a new version from a client bundle.
-            confirmation = saved_confirmation(
-                request,
-                workitem.pk,
-                updated_at=workitem.updated_at,
-                workitem_status={
-                    "status": workitem.status,
-                    "completed_at": isoformat_or_none(workitem.completed_at),
-                    "assigned_to_pk": str(workitem.assigned_to_id) if workitem.assigned_to_id else "",
-                },
-            )
-            if confirmation is not None:
-                return confirmation
-
         messages.success(request, _("Status aktualisiert."))
         next_url = safe_redirect_path(request.POST.get("next"))
         if next_url != "/":
@@ -305,7 +289,7 @@ class WorkItemStatusUpdateView(AssistantOrAboveRequiredMixin, WorkItemsRequiredM
         return redirect("core:workitem_inbox")
 
 
-class WorkItemCreateView(StaffRequiredMixin, WorkItemsRequiredMixin, IdempotentCreateMixin, View):
+class WorkItemCreateView(StaffRequiredMixin, IdempotentCreateMixin, View):
     """Create a WorkItem."""
 
     idempotency_scope = "workitem_create"
@@ -331,7 +315,7 @@ class WorkItemCreateView(StaffRequiredMixin, WorkItemsRequiredMixin, IdempotentC
             initial_data=apply_template(template) if template else None,
         )
 
-        client_id = request.GET.get("client") if "clients" in request.user.facility_features else None
+        client_id = request.GET.get("client")
         client_pseudonym = ""
         if client_id:
             client = None
@@ -402,7 +386,6 @@ class WorkItemCreateView(StaffRequiredMixin, WorkItemsRequiredMixin, IdempotentC
                         facility=facility,
                         user=request.user,
                         client=form.cleaned_data.get("client"),
-                        preserve_person_link=replay_has_person_selection(request),
                         item_type=form.cleaned_data["item_type"],
                         title=form.cleaned_data["title"],
                         document_type=form.cleaned_data["document_type"],
@@ -479,7 +462,7 @@ class WorkItemCreateView(StaffRequiredMixin, WorkItemsRequiredMixin, IdempotentC
     ratelimit(key="user", rate=RATELIMIT_MUTATION, method="POST", block=True),
     name="post",
 )
-class WorkItemUpdateView(StaffRequiredMixin, WorkItemsRequiredMixin, View):
+class WorkItemUpdateView(StaffRequiredMixin, View):
     """Edit a WorkItem."""
 
     def get(self, request, pk):
@@ -590,7 +573,7 @@ class WorkItemUpdateView(StaffRequiredMixin, WorkItemsRequiredMixin, View):
                     return redirect("core:workitem_update", pk=workitem.pk)
             else:
                 # Confirm a committed update to offline replay clients (Refs #2289).
-                confirmation = saved_confirmation(request, workitem.pk, updated_at=workitem.updated_at)
+                confirmation = saved_confirmation(request, workitem.pk)
                 if confirmation is not None:
                     return confirmation
                 messages.success(request, _("Aufgabe wurde aktualisiert."))

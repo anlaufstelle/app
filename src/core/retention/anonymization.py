@@ -40,9 +40,7 @@ from django.utils import timezone
 # Refs #818 — Inline-Imports an Modulkopf gehoben.
 from core.models import Attachment, AuditLog, Case, Client, Settings, WorkItem
 from core.models.settings import K_ANONYMITY_MIN
-from core.reporting.external_report import DEFAULT_K_THRESHOLD, effective_k_threshold
 from core.retention.legal_holds import client_has_active_hold, exclude_clients_with_active_holds
-from core.services.attachments.crud import AttachmentReferenceBlockedError
 from core.services.audit import audit_retention_decision
 from core.services.client import (
     _delete_owned_attachments_for_client,
@@ -66,6 +64,7 @@ from core.services.client import (
 )
 from core.services.client.main import _lock_client_case_rows
 from core.services.compliance import is_k_anonymous, k_anonymize_client
+from core.services.dashboard.external_report import DEFAULT_K_THRESHOLD, effective_k_threshold
 from core.services.system.settings import lock_current_settings
 
 logger = logging.getLogger(__name__)
@@ -118,13 +117,6 @@ def _k_anonymize_with_cascade(client):
     Kaskade fehlschlugen.
     """
     with transaction.atomic():
-        # Merge-Tombstones (ADR-045, Refs #1876) erreichen die Bridge nicht —
-        # ihre Ereignisse sind zum Ziel gewandert, die Eintrittsbedingung
-        # ``total_events > 0`` schliesst sie aus; der Aufruf ist dann ein
-        # No-op (``merged_into`` unbesetzt). Er steht trotzdem hier, damit
-        # beide Kaskaden identisch bleiben (Paritaets-Guard) und eine spaeter
-        # geaenderte Eintrittsbedingung nicht still zur Luecke wird.
-        _redact_merged_source_references(client)
         event_ids = _event_ids_for_client(client)
         k_anonymize_client(client)
         case_ids = _redact_cases_and_episodes(client)
@@ -145,6 +137,13 @@ def _k_anonymize_with_cascade(client):
         _redact_retention_proposals(event_ids)
         _redact_legal_holds(client, event_ids)
         _redact_activities(client, event_ids)
+        # Merge-Tombstones (ADR-045, Refs #1876) erreichen die Bridge nicht —
+        # ihre Ereignisse sind zum Ziel gewandert, die Eintrittsbedingung
+        # ``total_events > 0`` schliesst sie aus; der Aufruf ist dann ein
+        # No-op (``merged_into`` unbesetzt). Er steht trotzdem hier, damit
+        # beide Kaskaden identisch bleiben (Paritaets-Guard) und eine spaeter
+        # geaenderte Eintrittsbedingung nicht still zur Luecke wird.
+        _redact_merged_source_references(client)
         _delete_recent_visits(client)
         _revoke_offline_bundles(client)
         # Refs #1344/#1738: Datei-Block spaet in der Transaktion — der
@@ -393,18 +392,15 @@ def anonymize_clients(facility, dry_run, *, deferred_ids=None):
             # "k-anonymisiert" eine ehrliche Zusicherung. Unterbesetzte
             # Buckets fallen fail-safe auf Hard-Anonymize zurueck — die
             # Retention-Zusage (PII weg) gilt in beiden Faellen.
-            try:
-                if use_k_anon and is_k_anonymous(locked, k=k):
-                    # The bridge redacts the related data alongside the primitive.
-                    _k_anonymize_with_cascade(locked)
-                    k_count += 1
-                else:
-                    locked.anonymize()
-                    hard_count += 1
-            except AttachmentReferenceBlockedError:
-                if deferred_ids is not None:
-                    deferred_ids.add(client_pk)
-                skipped_holds += 1
+            if use_k_anon and is_k_anonymous(locked, k=k):
+                # Die Primitive bleibt unangetastet — die Kaskade, die den
+                # K-Anon-Modus auf dieselbe PII-Tilgung wie den Hard-Pfad hebt,
+                # liegt im Bridge-Layer (Refs #1094, #1750).
+                _k_anonymize_with_cascade(locked)
+                k_count += 1
+            else:
+                locked.anonymize()
+                hard_count += 1
 
     if k_count:
         audit_retention_decision(

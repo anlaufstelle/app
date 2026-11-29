@@ -9,8 +9,8 @@ from types import SimpleNamespace
 import pytest
 
 from core.reporting.export import export_dataset
-from core.reporting.external_report import build_external_report
 from core.reporting.registry import get_backend
+from core.services.dashboard.external_report import build_external_report
 from core.views.statistics import build_report_panel_context
 
 START = date(2026, 1, 1)

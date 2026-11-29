@@ -37,10 +37,9 @@
             root: null,
             onModeChange: null,
             init() {
-                this.root = this.$el;
-                if (this.root.hasAttribute("data-offline-create-wrapper")) return;
                 const actor = document.body.dataset.userId;
                 this.key = `anlaufstelle:quick-create:v1:${actor}:${this.$el.dataset.facilityId}`;
+                this.root = this.$el;
                 this.rows = Array.from(this.root.querySelectorAll("[data-quick-create-row]"));
                 this.actions = this.rows.map((row) => row.querySelector("a[data-quick-create-action]"));
                 this.applyOrder();
@@ -108,7 +107,6 @@
                 }
             },
             recordAction(event) {
-                if (!this.key) return;
                 if (event.defaultPrevented || (event.button !== undefined && event.button > 1)) return;
                 const action = event.target.closest("a[data-quick-create-action]");
                 if (!action || !this.root.contains(action)) return;

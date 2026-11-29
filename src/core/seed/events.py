@@ -24,7 +24,7 @@ RECENT_BANS_WINDOW_DAYS = 14
 def facility_k_threshold(facility: Facility) -> int:
     """The k-threshold the reports apply to ``facility`` (settings value, else the default)."""
     from core.models import Settings
-    from core.reporting.external_report import DEFAULT_K_THRESHOLD, effective_k_threshold
+    from core.services.dashboard.external_report import DEFAULT_K_THRESHOLD, effective_k_threshold
 
     stored = Settings.objects.filter(facility=facility).values_list("k_anonymity_threshold", flat=True).first()
     return DEFAULT_K_THRESHOLD if stored is None else effective_k_threshold(stored)

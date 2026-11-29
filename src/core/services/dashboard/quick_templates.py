@@ -9,7 +9,6 @@ from django.urls import reverse
 from django.utils.translation import gettext as _
 
 from core.models import Client, DocumentType, FieldTemplate, QuickTemplate, WorkItem
-from core.modules import DOCUMENT_TYPE_MODULES, facility_features
 from core.services.compliance import allowed_sensitivities_for_user, effective_sensitivity, user_can_see_document_type
 from core.services.system.field_types import active_option_slugs
 
@@ -37,13 +36,8 @@ def can_use_templates(user, entity_type):
 def _visible_templates(user, facility, entity_type):
     if facility is None or getattr(user, "facility_id", None) != facility.pk:
         return QuickTemplate.objects.none()
-    features = facility_features(facility)
     allowed = [
-        kind
-        for kind in EntityType
-        if (entity_type is None or kind == entity_type)
-        and can_use_templates(user, kind)
-        and (kind not in DOCUMENT_TYPE_MODULES or DOCUMENT_TYPE_MODULES[kind] in features)
+        kind for kind in EntityType if (entity_type is None or kind == entity_type) and can_use_templates(user, kind)
     ]
     return (
         QuickTemplate.objects.for_facility(facility)

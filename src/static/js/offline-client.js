@@ -136,8 +136,8 @@
         }
     }
 
-    async function getOfflineClient(clientPk, includeStatus = false) {
-        return _store().getOfflineClient(clientPk, includeStatus);
+    async function getOfflineClient(clientPk) {
+        return _store().getOfflineClient(clientPk);
     }
 
     // Resolves to the list, or to null when the local store cannot be read.

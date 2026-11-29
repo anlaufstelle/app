@@ -19,7 +19,7 @@ Dieses Modul haelt dafuer genau zwei Dinge zusammen:
   sichtbaren Artefakte PDF/HTML).
 
 Das Modul importiert bewusst nichts aus der App — es wird sowohl von
-``core.reporting.export`` als auch von ``core.reporting.external_report``
+``core.reporting.export`` als auch von ``core.services.dashboard.external_report``
 und dem PDF-Pfad genutzt und darf keine Importzyklen aufziehen.
 """
 
@@ -66,11 +66,6 @@ ALL_EVENTS = "all_events"
 EVENTS_WITH_PERSON = "events_with_person"
 MAPPED_EVENTS = "mapped_events"
 PERSONS = "persons"
-# K0-b (Refs #1770): Schluesselname der DISTINCT-Personenzahl in
-# personenabgeleiteten Aufschluesselungszeilen (``by_age_cluster``). Der
-# Suppressionspfad erkennt personenabgeleitete Zeilen an genau diesem Feld —
-# siehe ``core.reporting.external_report``.
-PERSONS_KEY = "persons"
 # Refs #1754: Ereignisse der Dokumentationstypen, die ein Bericht selbst
 # benennt — die uebliche Grundgesamtheit eines **Feldwert**-Backends. Es liest
 # einen bestimmten Feld-Template-Slug und filtert dafuer auf die Typen, an denen

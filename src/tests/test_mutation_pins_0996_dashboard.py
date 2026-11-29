@@ -2,7 +2,7 @@
 
 Source: mutation delta of the release-0.99.6 checkpoint, 9 mutants. Groups:
 
-* ``core.reporting.external_report`` (5, Refs #2499) -- at an effective
+* ``core.services.dashboard.external_report`` (5, Refs #2499) -- at an effective
   threshold of 2 the warning names groups of two, not the k = 1 text
   (``x_k_threshold_warning__mutmut_4``); a stored threshold below the minimum is
   logged with the stored value, the facility, the minimum and the threshold the
@@ -29,8 +29,8 @@ from django.utils.translation import gettext
 
 from core.models import Event, Settings, StatisticsSnapshot
 from core.models.settings import K_ANONYMITY_MIN
-from core.reporting.external_report import DEFAULT_K_THRESHOLD, build_external_report, k_threshold_warning
 from core.services.dashboard import carry_deleted_event, create_or_update_snapshot, lead_dashboard_context
+from core.services.dashboard.external_report import DEFAULT_K_THRESHOLD, build_external_report, k_threshold_warning
 from core.services.dashboard.snapshot import SnapshotCarryError
 from tests._mutation_followup_snapshot_helpers import _make_event
 
@@ -77,11 +77,11 @@ class TestStoredThresholdBelowMinimumIsLogged:
         """
         Settings.objects.filter(pk=settings_obj.pk).update(k_anonymity_threshold=stored)
 
-        with caplog.at_level(logging.WARNING, logger="core.reporting.external_report"):
+        with caplog.at_level(logging.WARNING, logger="core.services.dashboard.external_report"):
             report = build_external_report(facility, date(2024, 6, 1), date(2024, 6, 30))
 
         assert report["metadata"]["k_anonymity_threshold"] == effective
-        messages = [r.getMessage() for r in caplog.records if r.name == "core.reporting.external_report"]
+        messages = [r.getMessage() for r in caplog.records if r.name == "core.services.dashboard.external_report"]
         assert messages == [
             f"Stored k-anonymity threshold {stored} for facility {facility.pk} is below the minimum "
             f"{K_ANONYMITY_MIN}; computing with {effective}."

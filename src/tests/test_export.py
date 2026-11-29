@@ -390,7 +390,6 @@ class TestSampleReport1PdfKAnonSuppression:
         html = render_to_string(
             "core/export/sample_report_1_pdf.html",
             {
-                "show_person_metrics": True,
                 "facility_name": "Teststelle",
                 "date_from": date(2025, 8, 1),
                 "date_to": date(2025, 8, 31),
@@ -425,7 +424,6 @@ class TestSampleReport1PdfQuellenausweis:
         html = render_to_string(
             "core/export/sample_report_1_pdf.html",
             {
-                "show_person_metrics": True,
                 "facility_name": "Teststelle",
                 "date_from": date(2025, 8, 1),
                 "date_to": date(2025, 8, 31),

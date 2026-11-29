@@ -130,7 +130,7 @@ def _document_types(facility, user):
         )
         .distinct()
     )
-    if not user.is_staff_or_above or "cases" not in user.facility_features:
+    if not user.is_staff_or_above:
         choices = choices.exclude(entity_type=DocumentType.EntityType.CASE)
     return choices.order_by("name").values_list("pk", "name")
 
@@ -143,7 +143,7 @@ def _attachment_context_filter(model):
             return ""
         if model == "client":
             queryset = Client.objects.for_facility(facility).filter(is_deleted=False, is_active=True)
-        elif model == "case" and user.is_staff_or_above and "cases" in user.facility_features:
+        elif model == "case" and user.is_staff_or_above:
             from core.services.case import cases_with_live_client
 
             queryset = cases_with_live_client().for_facility(facility)
@@ -306,7 +306,6 @@ EXTENDED_LISTS = {
             "date_to": TableFilter(_("Bis"), date=True),
             "time_filter": TableFilter(_("Schicht"), _activity_shifts),
         },
-        context_filters={"day_window": TableFilter(_("Tag und Schicht"), (("1", _("An")),))},
         quick_filters=("verb", "object_type"),
     ),
     "workitems": TableSpec(

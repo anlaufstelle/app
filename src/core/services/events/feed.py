@@ -13,9 +13,8 @@ from django.utils.translation import ngettext
 
 from core.constants import FEED_MAX_PER_TYPE
 from core.models import Activity, Case, Client, Event, WorkItem
-from core.modules import facility_features
 from core.services.compliance import user_can_see_field
-from core.services.config.block_order import fields_by_type_in_block_order
+from core.services.config import iter_fields_in_block_order
 from core.services.dynamic_data import option_label_map
 from core.services.file_vault import safe_decrypt
 from core.services.workitem_visibility import readable_person_filter, workitems_for_read
@@ -97,17 +96,6 @@ def shift_window_covers(start_dt, end_dt, moment):
     """
     moment_utc = moment.astimezone(UTC)
     return start_dt.astimezone(UTC) <= moment_utc <= end_dt.astimezone(UTC)
-
-
-def window_lookups(start_dt, end_dt, field="occurred_at"):
-    """Query lookups for a ``get_time_range`` window, shared by the feed and the list day mode.
-
-    Both ends are closed, like ``shift_window_covers``: an entry at exactly the
-    shift end belongs to the ending shift. The Zeitstrom and the single-day
-    mode of the event and activity lists read this one rule, so the same day
-    and shift show the same entries everywhere (Refs #3124).
-    """
-    return {f"{field}__gte": start_dt, f"{field}__lte": end_dt}
 
 
 def get_time_range(target_date, time_filter=None):
@@ -196,7 +184,7 @@ def last_contact_time(facility, user):
 
 def event_targets_for_activity(facility, user):
     """Activity history keeps readable event targets after they enter the trash."""
-    targets = Event.objects.for_facility(facility).filter(readable_person_filter(facility))
+    targets = Event.objects.for_facility(facility).filter(readable_person_filter())
     return targets.visible_to(user) if user is not None else targets
 
 
@@ -205,14 +193,8 @@ def activities_for_feed_read(facility, user):
     from core.services.case.cases import cases_with_live_client
 
     activities = Activity.objects.for_facility(facility)
-    features = facility_features(facility)
-    staff_visibility = user is None or user.is_staff_or_above
-    if "clients" not in features:
-        activities = activities.exclude(target_type__model="client")
-    if not staff_visibility or "cases" not in features:
-        activities = activities.exclude(target_type__model="case")
-    if not staff_visibility or "goals" not in features:
-        activities = activities.exclude(target_type__model__in=("outcomegoal", "milestone")).exclude(
+    if user is not None and not user.is_staff_or_above:
+        activities = activities.exclude(target_type__model__in=("case", "milestone")).exclude(
             Q(context__has_key="action") & Q(context__action=Activity.Action.MILESTONE_DELETED)
         )
     visible_event_ids = event_targets_for_activity(facility, user).values_list("pk", flat=True)
@@ -239,7 +221,6 @@ def build_tally_feed_groups(facility, start_dt, end_dt, user, document_type_id=N
     disabled types. UTC buckets keep repeated local hours distinct (#2661).
     """
     tallies = Event.objects.visible_to(user).filter(
-        readable_person_filter(facility),
         facility=facility,
         is_deleted=False,
         created_via=Event.CreatedVia.TALLY,
@@ -312,7 +293,10 @@ def _feed_events(facility, start_dt, end_dt, user, include_all, document_type_id
     The document-type filter runs in the query, before the cap, so older
     matches are not cut off by newer events of other types.
     """
-    events_qs = events_for_feed_read(facility, user).filter(**window_lookups(start_dt, end_dt))
+    events_qs = events_for_feed_read(facility, user).filter(
+        occurred_at__gte=start_dt,
+        occurred_at__lte=end_dt,
+    )
     if include_all:
         events_qs = events_qs.exclude(document_type__system_type="ban")
     if document_type_id:
@@ -342,7 +326,7 @@ def _feed_activities(facility, start_dt, end_dt, user, include_all):
     """Activity-Zweig des Feeds (Refs #1892, Extraktion aus ``build_feed_items``)."""
     from core.services.dashboard.activity import activity_target_prefetch
 
-    activities_qs = activities_for_feed_read(facility, user).filter(**window_lookups(start_dt, end_dt))
+    activities_qs = activities_for_feed_read(facility, user).filter(occurred_at__gte=start_dt, occurred_at__lte=end_dt)
     # In mixed feed: exclude 'created' activities (redundant with first-class object cards)
     if include_all:
         activities_qs = activities_qs.exclude(verb=Activity.Verb.CREATED)
@@ -514,10 +498,7 @@ def enrich_events_with_preview(feed_items, user):
     # (identisch zur Formular-Reihenfolge), damit die Feed-Vorschau nicht anders
     # sortiert als das Event-Formular. Ein flaches ``order_by("sort_order")``
     # würde gruppierte Felder unter neuer Semantik scrambeln.
-    dt_fields = {
-        dt_id: [assignment.field_template for assignment in fields]
-        for dt_id, fields in fields_by_type_in_block_order(dt_ids).items()
-    }
+    dt_fields = {dt_id: [dtf.field_template for dtf in iter_fields_in_block_order(dt_id)] for dt_id in dt_ids}
 
     for item in feed_items:
         if item["type"] not in ("event", "ban"):

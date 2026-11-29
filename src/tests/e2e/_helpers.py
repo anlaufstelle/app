@@ -357,19 +357,6 @@ def enter_sudo_mode(page, base_url, password=SEED_PASSWORD):
     page.wait_for_url(lambda url: "/sudo/" not in url, timeout=10000)
 
 
-def set_facility_module(page, base_url, field, enabled):
-    """Toggle a module through the facility settings form."""
-    url = f"{base_url}/verwaltung/einstellungen/"
-    page.goto(url, wait_until="domcontentloaded")
-    switch = page.locator(f'input[name="{field}"]')
-    if not switch.count():
-        enter_sudo_mode(page, base_url)
-        page.goto(url, wait_until="domcontentloaded")
-    switch.set_checked(enabled)
-    page.locator('form:has(input[name="expected_updated_at"]) button[type="submit"]').click()
-    page.get_by_text("Einstellungen wurden gespeichert.").wait_for(state="visible")
-
-
 def do_real_login(page, base_url, username="miriam", password=SEED_PASSWORD):
     """Echter Login-POST inkl. ``crypto_session``-Handshake (kein storage_state).
 

@@ -120,19 +120,6 @@ class TestHelpPages:
         assert "Allgemeine Kennzahlen" in body
         assert "Ereignisliste (intern)" in body
         assert "Unterdrückung, Grundgesamtheit und Datenquelle" in body
-        assert "Balkendiagramm" in body
-        assert "Daten als Tabelle" in body
-        assert "Lücke" in body
-
-    def test_administration_help_explains_report_display_settings(self, client, admin_user):
-        client.force_login(admin_user)
-
-        response = client.get(reverse("core:help_page", kwargs={"slug": "verwaltung"}))
-
-        assert response.status_code == 200
-        body = response.content.decode()
-        assert "welche Typen und Felder einen Bericht speisen" in body
-        assert "Berichtskarten ausblenden" in body
 
     def test_timeline_help_explains_contacts_list_and_search_limits(self, client, staff_user):
         """Explain the contacts entry and its limited search scope (Refs #2521)."""

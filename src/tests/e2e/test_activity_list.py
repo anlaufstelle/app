@@ -10,14 +10,14 @@ pytestmark = pytest.mark.e2e
 
 
 def test_activity_navigation_desktop_and_mobile(base_url, lead_page, mobile_authenticated_page):
-    lead_page.goto(f"{base_url}/zeitstrom/")
+    lead_page.goto(f"{base_url}/")
     desktop_entry = lead_page.get_by_test_id("nav-activities")
     desktop_entry.click()
     expect(lead_page).to_have_url(f"{base_url}/activities/")
     expect(desktop_entry).to_have_attribute("aria-current", "page")
 
     mobile = mobile_authenticated_page
-    mobile.goto(f"{base_url}/zeitstrom/")
+    mobile.goto(f"{base_url}/")
     more = mobile.get_by_test_id("mobile-nav-more")
     more.click()
     mobile.get_by_test_id("mobile-nav-activities").click()
@@ -42,7 +42,7 @@ def test_activity_details_open_with_keyboard_without_javascript(browser, base_ur
 
 
 def _open_activity_list_from_zeitstrom(page, base_url, shift):
-    page.goto(f"{base_url}/zeitstrom/?type=activities&time_filter={shift}")
+    page.goto(f"{base_url}/?type=activities&time_filter={shift}")
     page.get_by_role("link", name="Zur Aktivitätenliste").click()
     url = urlsplit(page.url)
     assert url.path == "/activities/"
@@ -112,7 +112,7 @@ def test_event_back_link_returns_to_filtered_activities(base_url, lead_page, wid
 def test_zeitstrom_activity_list_filters_and_restores_url(base_url, lead_page):
     # A chosen shift travels to the list; the whole day is the list's default
     # and carries no time_filter (Refs #2996).
-    lead_page.goto(f"{base_url}/zeitstrom/?type=activities&time_filter=all")
+    lead_page.goto(f"{base_url}/?type=activities&time_filter=all")
     shift = lead_page.get_by_test_id("zeitstrom-shift-select").locator("option:not([value='all'])").first
     shift_pk = shift.get_attribute("value")
     assert _open_activity_list_from_zeitstrom(lead_page, base_url, shift_pk)["time_filter"] == [shift_pk]

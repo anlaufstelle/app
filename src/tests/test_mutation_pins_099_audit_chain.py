@@ -54,7 +54,7 @@ from datetime import UTC, datetime, timedelta
 from unittest import mock
 
 import pytest
-from django.db import DEFAULT_DB_ALIAS, connection, connections, transaction
+from django.db import connection, transaction
 from django.db.models.query import QuerySet
 from django.utils import timezone
 
@@ -350,7 +350,7 @@ class TestSystemChainLatestLinkRawFlagLifecycle:
                     chain_mod._system_chain_latest_link_raw()
             return original_cursor(*args, **kwargs)
 
-        monkeypatch.setattr(connections[DEFAULT_DB_ALIAS], "cursor", cursor_with_injected_reentrancy)
+        monkeypatch.setattr(connection, "cursor", cursor_with_injected_reentrancy)
 
         # Laeuft trotz des injizierten (abgelehnten) geschachtelten Aufrufs
         # normal durch — die aeussere Elevation bleibt unbeeinflusst.
@@ -358,7 +358,7 @@ class TestSystemChainLatestLinkRawFlagLifecycle:
 
         # Nach Abschluss (flag wieder falsy, ob False oder None) ist ein
         # GEWOEHNLICHER Folgeaufruf erlaubt — kein RuntimeError.
-        monkeypatch.setattr(connections[DEFAULT_DB_ALIAS], "cursor", original_cursor)
+        monkeypatch.setattr(connection, "cursor", original_cursor)
         chain_mod._system_chain_latest_link_raw()
 
 
@@ -432,7 +432,7 @@ class TestSystemChainLatestLinkRawElevationValueCase:
             cur.execute = spy_execute
             return cur
 
-        monkeypatch.setattr(connections[DEFAULT_DB_ALIAS], "cursor", spying_cursor)
+        monkeypatch.setattr(connection, "cursor", spying_cursor)
 
         audit_event(AuditLog.Action.SYSTEM_VIEW, user=staff_user, facility=None)
 

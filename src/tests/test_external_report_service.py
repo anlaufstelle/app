@@ -64,7 +64,7 @@ class TestSecondarySuppression:
         dabei publizierte Obergrenze („das Opfer liegt unter jeder verbliebenen
         sichtbaren Zelle") im Guard-Modell gespiegelt ist.
         """
-        from core.reporting.external_report import ORDER_INPUT, _suppress_small
+        from core.services.dashboard.external_report import ORDER_INPUT, _suppress_small
 
         rows = [{"name": "A", "count": 10}, {"name": "B", "count": 8}, {"name": "C", "count": 3}]
         result = _suppress_small(rows, threshold=5, margin=21, order=ORDER_INPUT)
@@ -75,7 +75,7 @@ class TestSecondarySuppression:
         assert by_name["A"]["suppressed"] is False  # größte bleibt sichtbar
 
     def test_list_two_already_suppressed_no_secondary(self):
-        from core.reporting.external_report import ORDER_INPUT, _suppress_small
+        from core.services.dashboard.external_report import ORDER_INPUT, _suppress_small
 
         rows = [{"name": "A", "count": 10}, {"name": "B", "count": 3}, {"name": "C", "count": 2}]
         result = _suppress_small(rows, threshold=5, margin=15, order=ORDER_INPUT)
@@ -89,7 +89,7 @@ class TestSecondarySuppression:
         """Die Lücke der alten Heuristik: zwei unterdrückte Zellen, die sich
         beide aus dem Residuum ergeben (R = 2, also 1 + 1). `len(suppressed)
         != 1` ließ genau das durchgehen."""
-        from core.reporting.external_report import ORDER_INPUT, _suppress_small
+        from core.services.dashboard.external_report import ORDER_INPUT, _suppress_small
 
         rows = [{"name": "A", "count": 20}, {"name": "B", "count": 1}, {"name": "C", "count": 1}]
         result = _suppress_small(rows, threshold=5, margin=22, order=ORDER_INPUT)
@@ -103,7 +103,7 @@ class TestSecondarySuppression:
         Zeilen (`by_age_cluster`) — ohne Gleichung gibt es nichts
         zurückzurechnen, und jede zusätzliche Unterdrückung wäre reiner
         Utility-Verlust."""
-        from core.reporting.external_report import ORDER_INPUT, _suppress_small
+        from core.services.dashboard.external_report import ORDER_INPUT, _suppress_small
 
         rows = [{"name": "A", "count": 20}, {"name": "B", "count": 1}, {"name": "C", "count": 1}]
         result = _suppress_small(rows, threshold=5, margin=None, order=ORDER_INPUT)
@@ -111,14 +111,14 @@ class TestSecondarySuppression:
         assert by_name["A"]["suppressed"] is False
 
     def test_list_no_suppression_below_count_leaves_all_visible(self):
-        from core.reporting.external_report import ORDER_INPUT, _suppress_small
+        from core.services.dashboard.external_report import ORDER_INPUT, _suppress_small
 
         rows = [{"name": "A", "count": 10}, {"name": "B", "count": 8}]
         result = _suppress_small(rows, threshold=5, margin=18, order=ORDER_INPUT)
         assert all(r["suppressed"] is False for r in result)
 
     def test_stage_dict_single_suppression_triggers_secondary(self):
-        from core.reporting.external_report import _suppress_stage_dict
+        from core.services.dashboard.external_report import _suppress_stage_dict
 
         stages = {"anonym": 10, "identifiziert": 8, "qualifiziert": 3}
         result = _suppress_stage_dict(
@@ -140,7 +140,7 @@ class TestSecondarySuppression:
         Gegenprobe). Dieser Test pinnt die Kopplung direkt an der Stelle, an der
         sie brechen würde.
         """
-        from core.reporting.external_report import _local_partition
+        from core.services.dashboard.external_report import _local_partition
 
         # A = 10 sichtbar, B = 8 Sekundär-Opfer, C = 3 primär unterdrückt.
         partition = _local_partition(
@@ -161,7 +161,7 @@ class TestSecondarySuppression:
         """Ist nichts mehr sichtbar, gibt es keine ableitbare Obergrenze — die
         Opfer beschränken dann nur einander, was ein Box-Modell nicht ausdrückt.
         """
-        from core.reporting.external_report import _local_partition
+        from core.services.dashboard.external_report import _local_partition
 
         partition = _local_partition(
             [20, 1, 1],
@@ -179,7 +179,7 @@ class TestSecondarySuppression:
         ein leerer Bucket ist die Abwesenheit von Fällen, keine
         Kleinstfallzahl. Sonst fiele in jeder Einrichtung ohne anonyme Kontakte
         dauerhaft die gesamte Stufenverteilung."""
-        from core.reporting.external_report import _suppress_stage_dict
+        from core.services.dashboard.external_report import _suppress_stage_dict
 
         stages = {"anonym": 0, "identifiziert": 0, "qualifiziert": 31}
         result = _suppress_stage_dict(
@@ -219,7 +219,7 @@ class TestKanonischeOrdnungUnterdrueckterZeilen:
         return sorted(rows, key=lambda row: row["count"], reverse=True)
 
     def test_unterdrueckte_altersgruppen_stehen_als_block_in_modellreihenfolge(self):
-        from core.reporting.external_report import ORDER_AGE_CLUSTER, _suppress_small
+        from core.services.dashboard.external_report import ORDER_AGE_CLUSTER, _suppress_small
 
         rows = self._age_rows({"27_plus": 20, "unknown": 9, "18_26": 3, "u18": 2})
         result = _suppress_small(rows, threshold=5, margin=None, order=ORDER_AGE_CLUSTER)
@@ -233,7 +233,7 @@ class TestKanonischeOrdnungUnterdrueckterZeilen:
         dieselbe Publikationsreihenfolge erzeugen — sonst ist die Position selbst
         die Aussage, welche Zelle die kleinere ist.
         """
-        from core.reporting.external_report import ORDER_AGE_CLUSTER, _suppress_small
+        from core.services.dashboard.external_report import ORDER_AGE_CLUSTER, _suppress_small
 
         kwargs = {"threshold": 5, "margin": None, "order": ORDER_AGE_CLUSTER}
         welt_a = _suppress_small(self._age_rows({"27_plus": 20, "18_26": 4, "u18": 1}), **kwargs)
@@ -243,7 +243,7 @@ class TestKanonischeOrdnungUnterdrueckterZeilen:
         assert [row["count"] for row in welt_a] == [row["count"] for row in welt_b]
 
     def test_unterdrueckte_dokumenttypen_nach_name(self):
-        from core.reporting.external_report import ORDER_DOCUMENT_TYPE, _suppress_small
+        from core.services.dashboard.external_report import ORDER_DOCUMENT_TYPE, _suppress_small
 
         rows = self._doc_rows(
             {
@@ -259,7 +259,7 @@ class TestKanonischeOrdnungUnterdrueckterZeilen:
         assert [row["suppressed"] for row in result] == [False, False, True, True]
 
     def test_sichtbare_zeilen_bleiben_count_sortiert(self):
-        from core.reporting.external_report import ORDER_DOCUMENT_TYPE, _suppress_small
+        from core.services.dashboard.external_report import ORDER_DOCUMENT_TYPE, _suppress_small
 
         rows = self._doc_rows(
             {
@@ -276,7 +276,7 @@ class TestKanonischeOrdnungUnterdrueckterZeilen:
         assert sichtbar == ["Notiz", "Beratung", "Aufnahme"]
 
     def test_ohne_unterdrueckung_bleibt_die_reihenfolge_unveraendert(self):
-        from core.reporting.external_report import ORDER_AGE_CLUSTER, _suppress_small
+        from core.services.dashboard.external_report import ORDER_AGE_CLUSTER, _suppress_small
 
         rows = self._age_rows({"27_plus": 20, "u18": 9, "18_26": 7})
         result = _suppress_small(rows, threshold=5, margin=None, order=ORDER_AGE_CLUSTER)
@@ -313,7 +313,7 @@ class TestKanonischeOrdnungUnterdrueckterZeilen:
         Empfaenger las daran ab, welcher system_type hinter der unterdrueckten
         Kleinstzelle steckt.
         """
-        from core.reporting.external_report import ORDER_CATEGORY, _suppress_small
+        from core.services.dashboard.external_report import ORDER_CATEGORY, _suppress_small
 
         aus_a = _suppress_small(list(self.WELT_ACCOMPANIMENT), threshold=5, margin=22, order=ORDER_CATEGORY)
         aus_b = _suppress_small(list(self.WELT_REFERRAL), threshold=5, margin=22, order=ORDER_CATEGORY)
@@ -348,7 +348,7 @@ class TestKanonischeOrdnungUnterdrueckterZeilen:
         hier **nicht** aus den publizierten Werten ableitbar (sie ist nicht
         count-sortiert), sondern aus den Rohdaten — also ein eigener Kanal.
         """
-        from core.reporting.external_report import ORDER_CATEGORY, _suppress_small
+        from core.services.dashboard.external_report import ORDER_CATEGORY, _suppress_small
 
         aus_a = _suppress_small(list(self.WELT_ACCOMPANIMENT_SICHTBAR), threshold=5, margin=27, order=ORDER_CATEGORY)
         aus_b = _suppress_small(list(self.WELT_REFERRAL_SICHTBAR), threshold=5, margin=27, order=ORDER_CATEGORY)
@@ -364,7 +364,7 @@ class TestKanonischeOrdnungUnterdrueckterZeilen:
         Klartext stehenden Werten ableitbar — sie zu kanonisieren kostete
         Nutzwert ohne Schutzgewinn (K5-Begruendung, Refs #1767).
         """
-        from core.reporting.external_report import ORDER_DOCUMENT_TYPE, _suppress_small
+        from core.services.dashboard.external_report import ORDER_DOCUMENT_TYPE, _suppress_small
 
         rows = self._doc_rows({"Notiz": 30, "Beratung": 12, "Aufnahme": 7})
         result = _suppress_small(rows, threshold=5, margin=49, order=ORDER_DOCUMENT_TYPE)
@@ -377,7 +377,7 @@ class TestKanonischeOrdnungUnterdrueckterZeilen:
         Pinnt, dass der Fix aus :meth:`test_by_category_vertauschte_system_types_erzeugen_dieselbe_ausgabe`
         wirkt und nicht schon durch die Suppression selbst erfuellt waere.
         """
-        from core.reporting.external_report import ORDER_INPUT, _suppress_small
+        from core.services.dashboard.external_report import ORDER_INPUT, _suppress_small
 
         aus_a = _suppress_small(list(self.WELT_ACCOMPANIMENT), threshold=5, margin=22, order=ORDER_INPUT)
         aus_b = _suppress_small(list(self.WELT_REFERRAL), threshold=5, margin=22, order=ORDER_INPUT)
@@ -967,7 +967,7 @@ class TestPersonenbasiertesZellkriterium:
     """
 
     def test_zelle_mit_vielen_ereignissen_einer_person_wird_unterdrueckt(self):
-        from core.reporting.external_report import ORDER_AGE_CLUSTER, _suppress_small
+        from core.services.dashboard.external_report import ORDER_AGE_CLUSTER, _suppress_small
 
         rows = [
             {"cluster": "27_plus", "label": "27+", "count": 30, "persons": 9},
@@ -980,7 +980,7 @@ class TestPersonenbasiertesZellkriterium:
         assert by_cluster["u18"]["count"] is None
 
     def test_ereigniszahl_bleibt_das_strengere_kriterium_wenn_sie_kleiner_ist(self):
-        from core.reporting.external_report import ORDER_AGE_CLUSTER, _suppress_small
+        from core.services.dashboard.external_report import ORDER_AGE_CLUSTER, _suppress_small
 
         rows = [
             {"cluster": "27_plus", "label": "27+", "count": 30, "persons": 9},
@@ -992,7 +992,7 @@ class TestPersonenbasiertesZellkriterium:
         assert by_cluster["u18"]["suppressed"] is True
 
     def test_zelle_mit_genug_personen_bleibt_sichtbar(self):
-        from core.reporting.external_report import ORDER_AGE_CLUSTER, _suppress_small
+        from core.services.dashboard.external_report import ORDER_AGE_CLUSTER, _suppress_small
 
         rows = [
             {"cluster": "27_plus", "label": "27+", "count": 30, "persons": 9},
@@ -1004,7 +1004,7 @@ class TestPersonenbasiertesZellkriterium:
 
     def test_unbekannte_personenzahl_wird_unterdrueckt(self):
         """``persons=None`` = nicht rekonstruierbar ⇒ fail-safe unterdruecken."""
-        from core.reporting.external_report import ORDER_AGE_CLUSTER, _suppress_small
+        from core.services.dashboard.external_report import ORDER_AGE_CLUSTER, _suppress_small
 
         rows = [
             {"cluster": "27_plus", "label": "27+", "count": 30, "persons": 9},
@@ -1016,7 +1016,7 @@ class TestPersonenbasiertesZellkriterium:
         assert by_cluster["u18"]["suppressed"] is True
 
     def test_personenzahl_verlaesst_die_suppression_nie(self):
-        from core.reporting.external_report import ORDER_AGE_CLUSTER, _suppress_small
+        from core.services.dashboard.external_report import ORDER_AGE_CLUSTER, _suppress_small
 
         rows = [
             {"cluster": "27_plus", "label": "27+", "count": 30, "persons": 9},
@@ -1029,7 +1029,7 @@ class TestPersonenbasiertesZellkriterium:
     def test_ereignisabgeleitete_zeilen_ohne_personenfeld_bleiben_ereignisbasiert(self):
         """``by_document_type``/``by_category`` zaehlen Ereignisse — kein Personenfeld,
         keine Personenpruefung (sonst waere jede Dokumenttyp-Zeile unterdrueckt)."""
-        from core.reporting.external_report import ORDER_DOCUMENT_TYPE, _suppress_small
+        from core.services.dashboard.external_report import ORDER_DOCUMENT_TYPE, _suppress_small
 
         rows = [{"name": "Kontakt", "count": 30}]
         result = _suppress_small(rows, threshold=5, margin=30, order=ORDER_DOCUMENT_TYPE)
@@ -1037,7 +1037,7 @@ class TestPersonenbasiertesZellkriterium:
         assert result[0]["suppressed"] is False
 
     def test_stage_dict_unterdrueckt_bei_zu_wenigen_personen(self):
-        from core.reporting.external_report import _suppress_stage_dict
+        from core.services.dashboard.external_report import _suppress_stage_dict
 
         stages = {"anonym": 40, "identifiziert": 30, "qualifiziert": 20}
         result = _suppress_stage_dict(
@@ -1052,7 +1052,7 @@ class TestPersonenbasiertesZellkriterium:
 
     def test_stage_dict_ohne_personenzahlen_unterdrueckt_alles(self):
         """Alt-Format ohne ``persons_by_contact_stage`` ⇒ unbekannt ⇒ fail-safe."""
-        from core.reporting.external_report import _suppress_stage_dict
+        from core.services.dashboard.external_report import _suppress_stage_dict
 
         stages = {"anonym": 40, "identifiziert": 30, "qualifiziert": 20}
         result = _suppress_stage_dict(stages, threshold=5, persons=None, margin=90)
@@ -1212,7 +1212,7 @@ class TestResidualGuardEskalation:
     """
 
     def _breakdowns(self):
-        from core.reporting.external_report import _EXTERNAL_REPORT_BREAKDOWNS
+        from core.services.dashboard.external_report import _EXTERNAL_REPORT_BREAKDOWNS
 
         return _EXTERNAL_REPORT_BREAKDOWNS
 
@@ -1223,7 +1223,7 @@ class TestResidualGuardEskalation:
         Audit — und rechnet danach neu: zwei Unbekannte aus [1, ∞) mit Summe 15
         sind nicht mehr eindeutig.
         """
-        from core.reporting.external_report import apply_residual_guard
+        from core.services.dashboard.external_report import apply_residual_guard
 
         report = {
             "total_contacts": 15,
@@ -1242,7 +1242,7 @@ class TestResidualGuardEskalation:
         """(b) Fünf unterdrückte Zeilen, Randsumme 5 ⇒ jede Zeile ist zwingend 1
         (Zeilen-Existenz). Es gibt keine sichtbare Zelle mehr zu opfern, also
         fällt die Randsumme — ohne sie gibt es keine Gleichung."""
-        from core.reporting.external_report import apply_residual_guard
+        from core.services.dashboard.external_report import apply_residual_guard
 
         report = {
             "total_contacts": 5,
@@ -1256,7 +1256,7 @@ class TestResidualGuardEskalation:
 
     def test_stufen_dict_opfert_die_kleinste_sichtbare_stufe(self):
         """(a) für die Dict-Variante: dieselbe Leiter, andere Datenform."""
-        from core.reporting.external_report import apply_residual_guard
+        from core.services.dashboard.external_report import apply_residual_guard
 
         report = {
             "total_contacts": 30,
@@ -1277,7 +1277,7 @@ class TestResidualGuardEskalation:
         nichts, weil der Empfänger sie nebenan addiert. Der Guard rechnet das mit
         und eskaliert weiter, bis nichts mehr rückrechenbar ist.
         """
-        from core.reporting.external_report import apply_residual_guard
+        from core.services.dashboard.external_report import apply_residual_guard
 
         report = {
             "total_contacts": 15,
@@ -1333,7 +1333,7 @@ class TestResidualGuardEskalation:
         eine künftige Erweiterung, die diese Monotonie verliert — und genau
         deshalb muss ihr Verhalten geprüft sein und nicht nur behauptet.
         """
-        from core.reporting import external_report
+        from core.services.dashboard import external_report
 
         monkeypatch.setattr(external_report, "MAX_GUARD_ITERATIONS", 1)
         report = {
@@ -1366,8 +1366,8 @@ class TestRestzeileOhnePersonenbezug:
         die Aussage „W >= 1" — genau die datenabhaengige Verzweigung, die K6 im
         Vollstaendigkeitsblock beseitigt hat.
         """
-        from core.reporting.external_report import NO_PERSON_CLUSTER
         from core.services.dashboard import suppress_report_stats
+        from core.services.dashboard.external_report import NO_PERSON_CLUSTER
 
         out = suppress_report_stats(
             facility,
@@ -1387,8 +1387,8 @@ class TestRestzeileOhnePersonenbezug:
         assert rest[0]["suppressed"] is True, "W = 0 liegt unter der Schwelle und wird unterdrueckt"
 
     def test_restzeile_traegt_die_ereignisse_ohne_personenbezug(self, facility):
-        from core.reporting.external_report import NO_PERSON_CLUSTER
         from core.services.dashboard import suppress_report_stats
+        from core.services.dashboard.external_report import NO_PERSON_CLUSTER
 
         out = suppress_report_stats(
             facility,
@@ -1409,8 +1409,8 @@ class TestRestzeileOhnePersonenbezug:
     def test_restzeile_steht_in_der_kanonischen_ordnung_am_ende(self, facility):
         """K5-Kopplung: die Restzeile hat einen **festen** Platz in der
         wertunabhaengigen Ordnung — sonst waere ihre Position eine Rangaussage."""
-        from core.reporting.external_report import NO_PERSON_CLUSTER
         from core.services.dashboard import suppress_report_stats
+        from core.services.dashboard.external_report import NO_PERSON_CLUSTER
 
         out = suppress_report_stats(
             facility,
@@ -1433,7 +1433,7 @@ class TestRestzeileOhnePersonenbezug:
     def test_alterstabelle_deklariert_die_ereignis_randsumme(self):
         """Auflage 3: die Tabelle faellt neu unter K1 — der Guard braucht dafuer
         die Randsumme, gegen die sie sich summiert."""
-        from core.reporting.external_report import _EXTERNAL_REPORT_BREAKDOWNS
+        from core.services.dashboard.external_report import _EXTERNAL_REPORT_BREAKDOWNS
 
         spec = next(item for item in _EXTERNAL_REPORT_BREAKDOWNS if item.key == "by_age_cluster")
         assert spec.margin_key == "total_contacts"
@@ -1442,8 +1442,8 @@ class TestRestzeileOhnePersonenbezug:
         """K2 auf der Alterstabelle: ist W exakt zurueckrechenbar, faellt eine
         weitere sichtbare Zelle — vorher lief das Audit dort mit ``margin=None``
         gar nicht."""
-        from core.reporting.external_report import NO_PERSON_CLUSTER
         from core.services.dashboard import suppress_report_stats
+        from core.services.dashboard.external_report import NO_PERSON_CLUSTER
 
         out = suppress_report_stats(
             facility,
@@ -1469,8 +1469,8 @@ class TestRestzeileOhnePersonenbezug:
     def test_externer_bericht_traegt_die_restzeile(self, facility, doc_type_contact, staff_user, report_period):
         """Der zweite Wrapper mit publizierter Ereignis-Randsumme."""
         from core.models import Client
-        from core.reporting.external_report import NO_PERSON_CLUSTER
         from core.services.dashboard import build_external_report
+        from core.services.dashboard.external_report import NO_PERSON_CLUSTER
 
         for index in range(6):
             person = Client.objects.create(
@@ -1495,8 +1495,8 @@ class TestRestzeileOhnePersonenbezug:
         Artefaktgrenze aus ``total_contacts − Σ`` **synthetisiert**, nie aus dem
         Snapshot uebernommen. Damit gibt es keinen Alt-/Neu-Snapshot-Split.
         """
-        from core.reporting.external_report import NO_PERSON_CLUSTER
         from core.services.dashboard import suppress_report_stats
+        from core.services.dashboard.external_report import NO_PERSON_CLUSTER
 
         # Ein gemergter Alt-Bestand ohne jede Restzeile.
         merged_alt = {
@@ -1517,8 +1517,8 @@ class TestRestzeileOhnePersonenbezug:
         """Idempotenz-Guard: brauchte ein kuenftiger Lesepfad die Zeile schon
         mit, duerfte sie hier nicht ein zweites Mal entstehen (W waere sonst
         doppelt gezaehlt)."""
-        from core.reporting.external_report import NO_PERSON_CLUSTER
         from core.services.dashboard import suppress_report_stats
+        from core.services.dashboard.external_report import NO_PERSON_CLUSTER
 
         out = suppress_report_stats(
             facility,
@@ -1546,11 +1546,11 @@ class TestRestzeileOhnePersonenbezug:
         pinnbar), weil die Sekundaersuppression voraussetzt, dass die Zeilen sich
         auf die publizierte Randsumme summieren.
         """
-        from core.reporting.external_report import (
+        from core.services.dashboard import suppress_sample_report_1_stats
+        from core.services.dashboard.external_report import (
             _SAMPLE_REPORT_1_BREAKDOWNS,
             NO_PERSON_CLUSTER,
         )
-        from core.services.dashboard import suppress_sample_report_1_stats
 
         out = suppress_sample_report_1_stats(
             facility,

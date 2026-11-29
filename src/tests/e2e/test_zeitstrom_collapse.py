@@ -43,7 +43,7 @@ class TestZeitstromCollapseToggle:
     def test_toggle_visible_and_keyboard_focusable(self, authenticated_page, base_url):
         """Der Toggle ist sichtbar, per Tastatur erreichbar und beschriftet."""
         page = authenticated_page
-        page.goto(f"{base_url}/zeitstrom/")
+        page.goto(f"{base_url}/")
         page.wait_for_load_state("domcontentloaded")
 
         toggle = page.locator(TOGGLE)
@@ -61,7 +61,7 @@ class TestZeitstromCollapseToggle:
         page = authenticated_page
         _create_kontakt_event(page, base_url)
 
-        page.goto(f"{base_url}/zeitstrom/")
+        page.goto(f"{base_url}/")
         page.wait_for_load_state("domcontentloaded")
 
         card_button = page.locator(EVENT_CARD_BUTTON).first
@@ -90,7 +90,7 @@ class TestZeitstromCollapseToggle:
         page = authenticated_page
         _create_kontakt_event(page, base_url)
 
-        page.goto(f"{base_url}/zeitstrom/")
+        page.goto(f"{base_url}/")
         page.wait_for_load_state("domcontentloaded")
         toggle = page.locator(TOGGLE)
 
@@ -113,7 +113,7 @@ class TestZeitstromCollapseToggle:
         page = authenticated_page
         _create_kontakt_event(page, base_url)
 
-        page.goto(f"{base_url}/zeitstrom/")
+        page.goto(f"{base_url}/")
         page.wait_for_load_state("domcontentloaded")
         toggle = page.locator(TOGGLE)
         toggle.focus()
@@ -128,7 +128,7 @@ class TestZeitstromCollapseToggle:
         page = authenticated_page
         _create_kontakt_event(page, base_url)
 
-        page.goto(f"{base_url}/zeitstrom/")
+        page.goto(f"{base_url}/")
         page.wait_for_load_state("domcontentloaded")
 
         card_button = page.locator(EVENT_CARD_BUTTON).first
@@ -147,7 +147,7 @@ class TestZeitstromCollapseToggle:
         # selects yesterday. Read that date from the rendered filter state
         # and create the event on that day, at or before 23:59 and never in
         # the future. Use the application's timezone for the datetime field.
-        page.goto(f"{base_url}/zeitstrom/")
+        page.goto(f"{base_url}/")
         page.wait_for_load_state("domcontentloaded")
         target_date = page.locator("#zeitstrom-filter-state input[name='date']").input_value()
         now = datetime.now(ZoneInfo("Europe/Berlin"))
@@ -155,7 +155,7 @@ class TestZeitstromCollapseToggle:
         occurred = min(now, day_end)
         _create_kontakt_event(page, base_url, occurred_at=occurred.strftime("%Y-%m-%dT%H:%M"))
 
-        page.goto(f"{base_url}/zeitstrom/")
+        page.goto(f"{base_url}/")
         page.wait_for_load_state("domcontentloaded")
 
         # Expand all cards globally.

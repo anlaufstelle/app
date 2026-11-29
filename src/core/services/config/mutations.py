@@ -542,11 +542,7 @@ def count_field_removal_impact(dtf: DocumentTypeField) -> int:
     (Refs #1725(a)). Der Zähler speist die Entfern-Bestätigung im Feld-Board.
     """
     if dtf.document_type.entity_type == DocumentType.EntityType.KNOWLEDGE:
-        # Articles count with the rule that blocks the removal, so a non-zero
-        # count means the assignment stays.
-        from core.services.knowledge import article_assignment_value_count
-
-        return article_assignment_value_count(dtf.document_type, dtf.field_template.slug)
+        return 0
     model = next(model for model in DYNAMIC_DATA_MODELS if model._meta.model_name == dtf.document_type.entity_type)
     return model.objects.filter(
         document_type=dtf.document_type,
