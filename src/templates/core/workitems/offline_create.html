@@ -15,10 +15,9 @@
      data-wi-reminder-after-due="{% trans 'Die Erinnerung muss vor oder am Fälligkeitstag liegen.' %}"
      class="max-w-2xl mx-auto">
 
-    <a href="{% url 'core:workitem_inbox' %}" :href="backUrl"
-       class="inline-flex min-h-[44px] items-center gap-2 mb-3 font-semibold text-accent hover:underline">
-        <span aria-hidden="true">←</span> {% trans "Aufgaben" %}
-    </a>
+    {% url "core:workitem_inbox" as back_url %}
+    {% trans "Aufgaben" as back_label %}
+    {% include "components/_back_link.html" with url=back_url label=back_label bound_url="backUrl" contextual=True suppress_referrer=True only %}
 
     <div class="mb-4 flex items-center space-x-2">
         <span class="badge bg-yellow-100 text-yellow-800" x-show="creating">{% trans "Offline-Erfassung" %}</span>
@@ -30,6 +29,8 @@
             {% trans "Lade Offline-Daten..." %}
         </div>
     </template>
+
+    <p x-show="moduleDisabled" x-cloak class="card p-4">{% trans "Aufgaben sind für diese Einrichtung deaktiviert." %}</p>
 
     {# Kein Facility-Meta-Bundle offline vorhanden (noch nie synchronisiert / #}
     {# abgelaufen) — schmaler Edge-Fallback statt Sackgasse. #}

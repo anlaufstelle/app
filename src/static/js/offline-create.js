@@ -250,6 +250,7 @@
                 ? window.location.pathname.split("/")[2].toLowerCase()
                 : "",
             workitem: null,
+            moduleDisabled: false,
             clientRoster: [],
             loading: true,
             // Facility-Meta-Bundle (getOfflineFacility) bzw. null, wenn nicht
@@ -303,6 +304,11 @@
                     const store = window.offlineStore;
                     if (store && store.getOfflineFacility) {
                         this.facility = await store.getOfflineFacility();
+                    }
+                    this.moduleDisabled = Array.isArray(this.facility?.features) && !this.facility.features.includes("workitems");
+                    if (this.moduleDisabled) {
+                        this.loading = false;
+                        return;
                     }
                     if (this.editing) {
                         const rows = await store?.listOfflineWorkItemsAggregated();
@@ -382,13 +388,13 @@
             // oeffnen). Unterscheidet sich absichtlich vom Assistenz-Gate:
             // dort IST ein Bundle da, es fehlt nur die Staff+-Berechtigung.
             get showUnavailable() {
-                return !this.loading && !this.saved && !(this.editing ? this.workitem : this.hasFacility);
+                return !this.moduleDisabled && !this.loading && !this.saved && !(this.editing ? this.workitem : this.hasFacility);
             },
             get showAssistantGate() {
-                return !this.loading && !this.saved && !this.showUnavailable && !this.showForm;
+                return !this.moduleDisabled && !this.loading && !this.saved && !this.showUnavailable && !this.showForm;
             },
             get showForm() {
-                return !this.loading && !this.saved && (this.editing ? this.canEditWorkItem : this.canCreateWorkItem);
+                return !this.moduleDisabled && !this.loading && !this.saved && (this.editing ? this.canEditWorkItem : this.canCreateWorkItem);
             },
             get canEditWorkItem() {
                 const task = this.workitem;
@@ -409,7 +415,7 @@
 
             async saveCreate() {
                 if (window.appDateFields && !window.appDateFields.validate(this.$el)) return;
-                if (this.saving || (this.editing && !this.showForm)) return;
+                if (this.moduleDisabled || this.saving || (this.editing && !this.showForm)) return;
                 this.saving = true;
                 this.wiError = "";
                 try {

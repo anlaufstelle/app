@@ -1,0 +1,1 @@
+{% load i18n %}data-offline-nav-key="{{ item.key }}" data-offline-nav-url="{{ item.href }}" {% if item.key == 'zeitstrom' or item.key == 'clients' %}href="{{ item.href }}"{% else %}hidden{% if item.key != 'workitems' %} aria-describedby="offline-server-navigation" title="{% trans 'Bei Verbindung zum Server verfügbar.' %}"{% endif %}{% endif %}

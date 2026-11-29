@@ -23,8 +23,9 @@ from django.db.models import Max
 from django.http import Http404
 from django.utils import timezone
 
+from core import nav
 from core.models import Case as CaseModel
-from core.models import Client, DocumentType, Event, FieldTemplate, User, WorkItem
+from core.models import Client, DocumentType, Event, FieldTemplate, SavedListFilter, User, WorkItem
 from core.modules import facility_features, module_enabled
 from core.packages.catalog import translate_standard_field_label
 from core.services.compliance import allowed_sensitivities_for_user, user_can_see_document_type, user_can_see_field
@@ -563,6 +564,13 @@ def build_facility_offline_bundle(user, facility) -> dict[str, Any]:
     return {
         "schema_version": FACILITY_BUNDLE_SCHEMA_VERSION,
         "features": sorted(facility_features(facility)),
+        "navigation": {
+            "links": sorted({item.key for item in nav.visible_items(nav.SIDEBAR, user) if not item.external}),
+            "create": [item.key for item, _description in nav.QUICK_CREATE if nav.is_visible(item, user)],
+            "has_default_client_view": SavedListFilter.objects.for_facility(facility)
+            .filter(owner=user, list_kind="clients", is_default=True)
+            .exists(),
+        },
         "user_pk": str(user.pk),
         "generated_at": generated_at.isoformat(),
         "ttl": BUNDLE_TTL_SECONDS,

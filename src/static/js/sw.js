@@ -366,6 +366,8 @@ const APP_SHELL = [
     // Pre-Cache bliebe der Kalt-Offline-Pfad (/clients/) nach einem SW-Update ohne
     // Renderer.
     "/static/js/offline-client-list.js",
+    "/static/js/offline-shell.js",
+    "/static/js/contextual-back-link.js",
     // Refs #1543 (#1499): Die pk-losen Tab-Shells (offline_workitem_list.html
     // /offline_zeitstrom.html) rendern ueber offline-workitem-list.js bzw.
     // offline-zeitstrom.js; die Module werden NUR von ihren Templates geladen
@@ -457,8 +459,16 @@ const APP_SHELL = [
     "/offline/conflicts/",
 ];
 
+function _precacheRequests(paths) {
+    // A disabled facility module can reject an authenticated request. The
+    // per-language public shell remains the same account-neutral scaffold.
+    return paths.map(path => path.includes("?shell_language=")
+        ? new Request(new URL(path, self.location.origin), { credentials: "omit" })
+        : path);
+}
+
 self.addEventListener("install", (event) => {
-    event.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.addAll(APP_SHELL)));
+    event.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.addAll(_precacheRequests(APP_SHELL))));
 });
 
 // Refs #1948, #2556: repair missing public assets without blocking cached
@@ -482,7 +492,7 @@ async function _healPrecache(preferenceOnly = false) {
         for (const url of APP_SHELL) {
             if (!(await cache.match(url))) missing.push(url);
         }
-        if (missing.length > 0) await cache.addAll(missing);
+        if (missing.length > 0) await cache.addAll(_precacheRequests(missing));
     } catch (error) {
         console.warn("[offline] Precache repair failed", error);
     }
@@ -1181,6 +1191,11 @@ self.addEventListener("fetch", (event) => {
         //    Browser-Default „Sie sind offline / Chrome-Dino"
         event.respondWith(
             _fetchRead(request).then((response) => {
+                if ([502, 503, 504].includes(response.status) && !response.headers.has("Retry-After") &&
+                    request.headers.get("HX-Request") !== "true" && SHELL_ROUTES.some(route => route.matches(request.url))) {
+                    return _offlineNavigationAnswer(request)
+                        .then(page => _withNavigationNotice(page, _takeNavigationNotice(request)));
+                }
                 // Refs #2730: the POST may have timed out into the queue even
                 // though this GET succeeds. Show its notice on either document.
                 return _withNavigationNotice(response, _takeNavigationNotice(request));

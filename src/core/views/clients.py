@@ -8,6 +8,7 @@ from django.contrib import messages
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import IntegrityError, transaction
 from django.db.models import Case, F, IntegerField, Max, Q, Value, When
+from django.db.models.functions import Collate
 from django.http import Http404, HttpResponse, JsonResponse
 from django.shortcuts import redirect, render
 from django.utils import timezone
@@ -214,7 +215,9 @@ class ClientListView(AssistantOrAboveRequiredMixin, FilteredPaginatedListMixin, 
         field_context = resolve_entity_list_filters(request.GET, facility, request.user, DocumentType.EntityType.CLIENT)
         qs = apply_entity_list_filters(qs, facility, request.user, field_context)
 
-        qs = qs.annotate(last_contact=last_contact_time(facility, request.user)).order_by("pseudonym")
+        qs = qs.annotate(last_contact=last_contact_time(facility, request.user)).order_by(
+            Collate("pseudonym", "C"), "pk"
+        )
 
         qs = apply_list_ordering(qs, request, "clients")
         request.list_ordering_params = preserve_ordering(

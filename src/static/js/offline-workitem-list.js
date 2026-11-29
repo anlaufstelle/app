@@ -103,6 +103,7 @@
     document.addEventListener("alpine:init", () => {
         Alpine.data("offlineWorkItemList", () => ({
             loading: true,
+            moduleDisabled: false,
             failed: false,
             statusError: false,
             savingStatus: false,
@@ -117,11 +118,9 @@
                 try {
                     await window.crypto_session?.awaitReady?.();
                     const store = window.offlineStore;
-                    const [rows, facility] = await Promise.all([
-                        store.listOfflineWorkItemsAggregated(),
-                        store.getOfflineFacility(),
-                    ]);
-                    this.workitems = rows || [];
+                    const facility = await store.getOfflineFacility();
+                    this.moduleDisabled = Array.isArray(facility?.features) && !facility.features.includes("workitems");
+                    this.workitems = this.moduleDisabled ? [] : (await store.listOfflineWorkItemsAggregated()) || [];
                     this.userPk = facility?.userPk || "";
                     this.assignableUsers = facility?.assignableUsers || [];
                     if (this.filters.assigned_to === "" ||
@@ -140,7 +139,7 @@
                 return !this.userPk;
             },
             get ready() {
-                return !this.loading && !this.failed;
+                return !this.loading && !this.failed && !this.moduleDisabled;
             },
             get showDonePeriod() {
                 return this.filters.status === "done";
@@ -182,7 +181,7 @@
                 ].filter(group => group.rows.length > 0);
             },
             get isEmpty() {
-                return !this.loading && !this.failed && !this.groups.length;
+                return this.ready && !this.groups.length;
             },
             filterChanged(event) {
                 this.filters[event.target.name] = event.target.value;

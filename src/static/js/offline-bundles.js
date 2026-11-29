@@ -971,6 +971,7 @@
             document_types: bundle.document_types || [],
             assignable_users: bundle.assignable_users || [],
             features: bundle.features || null,
+            navigation: bundle.navigation || null,
             user_pk: bundle.user_pk || "",
             // #1912: Tally-Metadaten + bestaetigte Counts bleiben im selben
             // AES-GCM-Umschlag wie der Facility-Katalog. Keine zweite oder
@@ -1042,6 +1043,7 @@
             documentTypes: envelope.document_types || [],
             assignableUsers: envelope.assignable_users || [],
             features: envelope.features || null,
+            navigation: envelope.navigation || null,
             userPk: envelope.user_pk || "",
             tally: envelope.tally || null,
             generatedAt: envelope.generatedAt,

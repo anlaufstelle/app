@@ -1888,9 +1888,9 @@ class TestOfflineShellLegalLinks:
         settings.DEMO_MODE = False
         response = client.get(reverse("core:offline_client_list_shell"))
         assert response.status_code == 200
-        body = response.content.decode()
-        assert "Impressum" not in body
-        assert "Datenschutz" not in body
+        footer = response.content.decode().split("<footer", 1)[1].split("</footer>", 1)[0]
+        assert "Impressum" not in footer
+        assert "Datenschutz" not in footer
 
 
 class TestEmergencyPagesSurviveBrokenStaticManifest:

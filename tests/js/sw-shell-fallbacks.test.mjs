@@ -112,8 +112,8 @@ const ALL_SHELLS = {
     "/offline/zeitstrom/": "zeitstrom-shell",
 };
 
-async function offlineNavigate(url, entries = ALL_SHELLS, headers = {}) {
-    const { handlers } = workerContext(offlineFetch(), cachesWith(entries));
+async function offlineNavigate(url, entries = ALL_SHELLS, headers = {}, fetchImpl = offlineFetch()) {
+    const { handlers } = workerContext(fetchImpl, cachesWith(entries));
     // This route contract starts after the authenticated page reports DE.
     let languageTask;
     handlers.message({ data: { type: "SET_SHELL_LANGUAGE", language: "de" }, waitUntil: value => { languageTask = value; } });
@@ -123,6 +123,27 @@ async function offlineNavigate(url, entries = ALL_SHELLS, headers = {}) {
 }
 
 describe("Offline-Fallback-Kette (Navigationen ohne Netz)", () => {
+    it("serves a known local page during an upstream outage and preserves an explicit maintenance response", async () => {
+        const url = `${ORIGIN}/clients/?stage=qualified`;
+        const outage = await offlineNavigate(url, ALL_SHELLS, {}, async () => new Response("proxy error", { status: 503 }));
+        expect(outage.body).toBe("cached:client-list-shell");
+        const maintenance = await offlineNavigate(url, ALL_SHELLS, {}, async () =>
+            new Response("maintenance", { status: 503, headers: { "Retry-After": "60" } }));
+        expect(maintenance.body).toBe("maintenance");
+    });
+
+    it("precaches both localized neutral shell variants without account credentials", async () => {
+        const addAll = vi.fn(async () => {});
+        const { handlers } = workerContext(offlineFetch(), { open: async () => ({ addAll }) });
+        let install;
+        handlers.install({ waitUntil: job => { install = job; } });
+        await install;
+        const files = addAll.mock.calls[0][0];
+        const shells = files.filter(file => file instanceof Request);
+        expect(shells).toHaveLength(Object.keys(ALL_SHELLS).length * 2 + 2);
+        expect(shells.every(request => request.credentials === "omit")).toBe(true);
+        expect(files).toContain("/static/js/offline-shell.js");
+    });
     it("HX-Partial-GET bekommt das kompakte Banner, NIE eine Voll-Shell", async () => {
         const { status, body } = await offlineNavigate(`${ORIGIN}/clients/`, ALL_SHELLS, {
             "HX-Request": "true",

@@ -71,6 +71,15 @@ describe("the offline work-item form", () => {
 });
 
 describe("the offline work-item inbox", () => {
+    it("keeps stale cached rows hidden after the facility disables work items", async () => {
+        window.offlineStore.getOfflineFacility.mockResolvedValue({ features: ["handover"] });
+        const inbox = components.offlineWorkItemList();
+        inbox.$el = document.createElement("div");
+        await inbox.load();
+        expect(inbox.moduleDisabled).toBe(true);
+        expect(inbox.ready).toBe(false);
+        expect(window.offlineStore.listOfflineWorkItemsAggregated).not.toHaveBeenCalled();
+    });
     it("uses the online mine/team, priority, due and status semantics on the local rows", async () => {
         window.history.replaceState(null, "", "/workitems/?priority=urgent&due=none");
         window.offlineStore.listOfflineWorkItemsAggregated.mockResolvedValue([

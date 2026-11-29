@@ -18,6 +18,7 @@ from django.shortcuts import render
 from django.utils import timezone
 from django.utils.decorators import method_decorator
 from django.utils.http import parse_etags
+from django.utils.translation import gettext_lazy as _
 from django.views import View
 from django.views.decorators.csrf import ensure_csrf_cookie
 from django.views.generic import TemplateView
@@ -26,6 +27,8 @@ from core.constants import RATELIMIT_OFFLINE_BUNDLE, RATELIMIT_OFFLINE_REVOCATIO
 from core.models import AuditLog, Client, WorkItem
 from core.services.audit import log_audit_event
 from core.services.case.workitems import DONE_PERIOD_CHOICES, DUE_FILTER_CHOICES, STATUS_FILTER_CHOICES
+from core.services.list_columns import BASE_FIELDS
+from core.services.list_ordering import LOCAL_CLIENT_SORT_KEYS
 from core.services.scoping import get_scoped_object
 from core.services.system import (
     OFFLINE_REVOCATION_RETENTION_SECONDS,
@@ -440,6 +443,28 @@ class OfflineClientListShellView(OfflineShellView):
     """
 
     template_name = "core/clients/offline_list.html"
+    extra_context = {
+        "client_metadata": [
+            {
+                "name": "stage",
+                "label": _("Kontaktstufe filtern"),
+                "choices": Client.ContactStage.choices,
+                "empty_label": _("Alle Stufen"),
+                "model": "stageFilter",
+            },
+            {
+                "name": "age",
+                "label": _("Altersgruppe filtern"),
+                "choices": Client.AgeCluster.choices,
+                "empty_label": _("Alle Altersgruppen"),
+                "model": "ageFilter",
+            },
+        ],
+        "local_sort_columns": [
+            {"key": key, "base": key.split(":")[-1], "label": dict(BASE_FIELDS["client"])[key.split(":")[-1]]}
+            for key in LOCAL_CLIENT_SORT_KEYS
+        ],
+    }
 
 
 class OfflineWorkItemListShellView(OfflineWorkItemsShellView):

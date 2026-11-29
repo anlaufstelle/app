@@ -30,7 +30,7 @@ Context: ``active_filter_count``, ``clear_filters_url``. Callers supply the tran
         </div>
     </details>
     {% endblock %}
-    {% include "components/_list_sort_select.html" %}
+    {% block filter_sort %}{% include "components/_list_sort_select.html" %}{% endblock %}
     <span class="flex-1" aria-hidden="true"></span>
     {% block filter_actions %}{% include "components/_saved_list_filters.html" %}{% endblock %}
 </form>

@@ -8,7 +8,7 @@
 {% block content %}
 {% url "core:client_list" as back_url %}
 {% trans "Personen" as back_label %}
-{% include "components/_back_link.html" with url=back_url label=back_label only %}
+{% include "components/_back_link.html" with url=back_url label=back_label contextual=True offline_client_back=True suppress_referrer=True only %}
 
 {# Refs #2187: Die Zuweisung MUSS im gerenderten Block stehen. Ein Kind mit  #}
 {# extends rendert ausschliesslich seine Bloecke — Knoten davor fuehrt Django #}

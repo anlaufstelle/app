@@ -1,5 +1,5 @@
 {% for item in items %}
-<a href="{{ item.href }}"{% if item.is_active %} aria-current="page"{% endif %} class="flex relative flex-col items-center gap-0.5 px-3 py-1.5 min-w-[48px] min-h-[44px] justify-center [&_svg]:size-[22px] {% if item.is_active %}text-accent{% else %}text-ink-muted hover:text-accent{% endif %}" data-testid="mobile-nav-{{ item.key }}">
+<a {% if offline_shell %}{% include "partials/_nav_link_href.html" %}{% else %}href="{{ item.href }}"{% endif %}{% if item.is_active %} aria-current="page"{% endif %} class="flex relative flex-col items-center gap-0.5 px-3 py-1.5 min-w-[48px] min-h-[44px] justify-center [&_svg]:size-[22px] {% if item.is_active %}text-accent{% else %}text-ink-muted hover:text-accent{% endif %}" data-testid="mobile-nav-{{ item.key }}">
     {% include "partials/_nav_icons.html" with icon=item.icon only %}
     <span class="text-[12px] font-medium">{{ item.label }}</span>
     {% if item.badge == "workitems" %}

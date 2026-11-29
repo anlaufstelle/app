@@ -21,17 +21,17 @@ Parameter: ``variant`` ``alpine`` ``live_url`` ``results_id`` ``spinner_id``
 ``form_class`` ``input_class`` ``icon_class`` ``input_testid`` ``placeholder``
 ``prefill`` ``push_url`` ``list_search`` ``list_search_params`` or ``list_search_param_pairs``.
 {% endcomment %}
-<form method="get" action="{% if list_search_action %}{{ list_search_action }}{% else %}{% url 'core:search' %}{% endif %}" role="search" class="{{ form_class }}"{% if list_search_action %} data-local-search{% endif %}{% if alpine %} @submit="submitSearch"{% endif %} data-testid="search-field-{{ variant }}">
+<form method="get" action="{% if list_search_action %}{{ list_search_action }}{% elif offline_search %}{% url 'core:client_list' %}{% else %}{% url 'core:search' %}{% endif %}" role="search" class="{{ form_class }}"{% if list_search_action %} data-local-search{% endif %}{% if offline_search %} data-offline-list-search{% endif %}{% if alpine %} @submit="submitSearch"{% endif %} data-testid="search-field-{{ variant }}">
     {% for name, value in list_search_params.items %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}
     {% for name, value in list_search_param_pairs %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}
     <svg aria-hidden="true" class="{{ icon_class }}" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
-    <input type="text" name="q"
+    <input type="text" {% if offline_search %}maxlength="150" enterkeyhint="search"{% else %}name="q"{% endif %}
            {% if alpine %}:value="q" @input="setQ" @compositionend="setQ" x-ref="input"{% if not list_only %} @focus="focus" @keydown="onKey" @keydown.escape="escape" :aria-expanded="ariaExpanded" :aria-activedescendant="activeId" role="combobox" aria-autocomplete="list" aria-haspopup="listbox"{% endif %}{% endif %}
            {% if list_search %}data-list-search{% endif %}
            {% if list_search_action %}value="{{ q }}" maxlength="150" enterkeyhint="search" {% if not list_only %}:class="listSearchPadding"{% endif %}{% elif prefill %}value="{{ q }}" autofocus{% endif %}
            placeholder="{{ placeholder }}"
            aria-label="{% if list_search_placeholder %}{{ list_search_placeholder }}{% else %}{% trans 'Suchfeld' %}{% endif %}"
-           {% if not list_only %}hx-get="{{ live_url }}"
+           {% if not list_only and not offline_search %}hx-get="{{ live_url }}"
            hx-trigger="{% if list_search %}global-search{% else %}input changed delay:400ms{% endif %}"
            hx-target="#{{ results_id }}"
            hx-include="this"
@@ -41,9 +41,9 @@ Parameter: ``variant`` ``alpine`` ``live_url`` ``results_id`` ``spinner_id``
            autocomplete="off"
            aria-controls="{% if list_only %}standard-table{% else %}{{ results_id }}{% endif %}"
            data-testid="{{ input_testid }}">
-    {% if list_search_action %}
-    <button type="button" x-show="q" x-cloak @click="clearListSearch" aria-label="{% trans 'Suche zurücksetzen' %}"
-            {% if not list_only %}:class="listSearchClearPosition"{% endif %} class="{% if list_only %}right-1 {% endif %}absolute top-1/2 -translate-y-1/2 inline-flex items-center justify-center min-h-[44px] min-w-[44px] md:min-h-8 md:min-w-8 rounded-md text-ink-muted hover:bg-surface hover:text-ink">
+    {% if list_search_action or offline_search %}
+    <button type="button" {% if offline_search %}data-offline-search-clear disabled{% else %}x-show="q" x-cloak @click="clearListSearch"{% endif %} aria-label="{% trans 'Suche zurücksetzen' %}"
+            {% if not list_only and not offline_search %}:class="listSearchClearPosition"{% endif %} class="{% if list_only or offline_search %}right-1 {% endif %}absolute top-1/2 -translate-y-1/2 inline-flex items-center justify-center min-h-[44px] min-w-[44px] md:min-h-8 md:min-w-8 rounded-md text-ink-muted hover:bg-surface hover:text-ink disabled:invisible">
         <svg aria-hidden="true" class="size-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></svg>
     </button>
     {% endif %}
@@ -55,7 +55,7 @@ Parameter: ``variant`` ``alpine`` ``live_url`` ``results_id`` ``spinner_id``
         <span class="hidden min-[400px]:inline md:hidden">{% trans "Überall" %}</span><span class="hidden md:inline">{% trans "Überall suchen" %}</span> <span aria-hidden="true" class="hidden min-[400px]:inline">↓</span>
     </button>
     {% include "components/_htmx_spinner.html" with spinner_id=spinner_id position_class="absolute left-2 top-1/2 -translate-y-1/2" %}
-    {% elif not list_only %}
+    {% elif not list_only and not offline_search %}
     {% include "components/_htmx_spinner.html" with spinner_id=spinner_id position_class="absolute right-3 top-1/2 -translate-y-1/2" %}
     {% endif %}
 </form>

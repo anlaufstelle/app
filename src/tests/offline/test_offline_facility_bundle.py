@@ -112,6 +112,7 @@ class TestBuildFacilityOfflineBundleService:
         assert set(bundle.keys()) == {
             "schema_version",
             "user_pk",
+            "navigation",
             "generated_at",
             "ttl",
             "expires_at",
@@ -120,6 +121,15 @@ class TestBuildFacilityOfflineBundleService:
             "features",
             "tally",
         }
+
+    def test_neutral_shell_navigation_uses_the_callers_roles(self, facility, staff_user, assistant_user):
+        staff = build_facility_offline_bundle(staff_user, facility)["navigation"]
+        assistant = build_facility_offline_bundle(assistant_user, facility)["navigation"]
+        assert "workitem" in staff["create"]
+        assert assistant["create"] == ["event"]
+        assert "cases" in staff["links"]
+        assert "cases" not in assistant["links"]
+        assert "clients" in assistant["links"]
 
     def test_bundle_lists_active_document_types(self, facility, staff_user, doc_type_contact):
         inactive = DocumentType.objects.create(
