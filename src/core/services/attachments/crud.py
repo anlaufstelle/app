@@ -37,7 +37,7 @@ from django.db.models import Q
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 
-from core.models import Client, Event, FieldTemplate
+from core.models import Client, FieldTemplate
 from core.modules import FILE_VAULT_DISABLED, module_enabled
 from core.services.dynamic_data import build_field_template_lookup, is_file_marker, normalize_file_marker
 from core.services.fk_locks import fk_lock_targets, lock_fk_targets
@@ -541,54 +541,6 @@ def _new_row_fk_values(owner, user, field_template) -> dict:
     }
 
 
-class AttachmentReferenceBlockedError(ValidationError):
-    """A physical delete cannot update another owner's predecessor safely."""
-
-
-def _changed_attachment_reference():
-    return AttachmentReferenceBlockedError(_("Der Eintrag wurde inzwischen geändert. Bitte erneut prüfen."))
-
-
-def _lock_foreign_attachment_owners(owner, references):
-    from core.retention.legal_holds import owner_has_active_hold
-
-    foreign_owners = {
-        (attachment.owner_type, attachment.owner_id): attachment.owner
-        for attachment in references.select_related("client", "case", "event")
-        if (attachment.owner_type, attachment.owner_id) != (owner._meta.model_name, owner.pk)
-    }
-    # Cascades may already own the deleting person's rows. Do not wait for
-    # an unrelated owner and invert the person/event lock order.
-    for model in (Client, Event):
-        if model is Client:
-            pks = {obj.pk if isinstance(obj, Client) else obj.client_id for obj in foreign_owners.values()} - {None}
-        else:
-            pks = {obj.pk for obj in foreign_owners.values() if isinstance(obj, Event) and obj.client_id is None}
-        if pks:
-            locked = (
-                model.objects.for_facility(owner.facility_id)
-                .filter(pk__in=pks)
-                .order_by("pk")
-                .select_for_update(skip_locked=True)
-                .values_list("pk", flat=True)
-            )
-            if set(locked) != pks:
-                raise _changed_attachment_reference()
-
-    for obj in foreign_owners.values():
-        queryset = type(obj).objects.for_facility(owner.facility_id).filter(pk=obj.pk)
-        if not isinstance(obj, Client):
-            queryset = queryset.filter(client_id=obj.client_id)
-        current = queryset.first()
-        if current is None:
-            raise _changed_attachment_reference()
-        if owner_has_active_hold(current):
-            raise AttachmentReferenceBlockedError(
-                _("Für diesen Datensatz besteht eine aktive Aufbewahrungssperre."), code="active_legal_hold"
-            )
-    return foreign_owners
-
-
 def lock_attachment_rows_in_facility_order(owner, entry_ids, *, lock_owner_rows=False, deletes_rows=False) -> list:
     """Die EINE Umsetzung der einrichtungsweiten Sperr-Reihenfolge (Refs #2260).
 
@@ -650,9 +602,8 @@ def lock_attachment_rows_in_facility_order(owner, entry_ids, *, lock_owner_rows=
     nicht geloescht — sie loesen ihrerseits keine Kaskade aus. Beide Mengen
     werden in EINER gemeinsam nach ``pk`` sortierten Abfrage gesperrt, ueber
     die Einrichtung des Owners gescopt und bewusst owner-uebergreifend. Die
-    Vor der Anhangssperre sichert der gemeinsame Pfad auch die Hold-Anker
-    fremder Owner. Ist ein solcher Anker belegt, wird der Purge zurückgestellt,
-    damit zwei gleichzeitig laufende Kaskaden nicht aufeinander warten.
+    Owner-/Personenzeile des fremden Datensatzes bleibt ungesperrt: die
+    Reihenfolge zweier Personenzeilen ist ein eigener Vorgang.
 
     Liefert die gesperrten Attachment-PKs der EIGENEN Menge in
     Sperr-Reihenfolge — bei ``deletes_rows=True`` also ohne die nur
@@ -676,30 +627,23 @@ def lock_attachment_rows_in_facility_order(owner, entry_ids, *, lock_owner_rows=
     if not deletes_rows:
         return list(rows.select_for_update().order_by("pk").values_list("pk", flat=True))
 
-    from core.models.attachment import OWNER_FIELDS, Attachment  # noqa: PLC0415 — Zyklus vermeiden
+    from core.models.attachment import Attachment  # noqa: PLC0415 — Zyklus vermeiden
 
     eigene = set(rows.values_list("pk", flat=True))
     if not eigene:
         return []
-    attachment_rows = Attachment.objects.filter(facility_id=owner.facility_id)
-    references = attachment_rows.filter(superseded_by_id__in=eigene).exclude(pk__in=eigene)
-    allowed_owners = set(_lock_foreign_attachment_owners(owner, references))
-    allowed_owners.add((owner._meta.model_name, owner.pk))
-    gesperrt = (
-        attachment_rows.filter(Q(pk__in=eigene) | Q(superseded_by_id__in=eigene))
+    gesperrt = list(
+        Attachment.objects.filter(facility_id=owner.facility_id)
+        .filter(Q(pk__in=eigene) | Q(superseded_by_id__in=eigene))
         .select_for_update()
         .order_by("pk")
-        .values_list("pk", *(f"{field}_id" for field in OWNER_FIELDS))
+        .values_list("pk", flat=True)
     )
-    remaining = []
-    for pk, *owner_ids in gesperrt:
-        if pk in eigene:
-            remaining.append(pk)
-        elif any(
-            (field, value) not in allowed_owners for field, value in zip(OWNER_FIELDS, owner_ids, strict=True) if value
-        ):
-            raise _changed_attachment_reference()
-    return remaining
+    # Nur die eigene Menge zurueck — und nur, soweit die Sperrabfrage sie nach
+    # dem Warten noch gesehen hat (``FOR UPDATE`` prueft die Sichtbarkeit
+    # erneut). Ein nebenlaeufig bereits vernichteter Strang faellt damit wie
+    # bisher auf 0.
+    return [pk for pk in gesperrt if pk in eigene]
 
 
 def lock_owner_rows_in_facility_order(owner) -> None:
@@ -1179,8 +1123,6 @@ def purge_attachment_chain(owner, entry_id):
         # Refs #2581: edits committed before the owner lock must survive marker
         # removal. Reload under that lock, including cached protection metadata.
         owner.refresh_from_db(from_queryset=type(owner).objects.filter(facility_id=owner.facility_id))
-        if hasattr(owner, "client_id") and owner.client_id != owner_client_id:
-            raise ValidationError(_owner_changed_message(owner))
 
         if owner_has_active_hold(owner):
             raise AttachmentPurgeBlockedError(

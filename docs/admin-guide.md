@@ -821,7 +821,7 @@ Die Freigabe hebt keine Sichtbarkeitsregeln auf: Ein Typ erscheint nur für Roll
 
 #### Artikeltypen der Wissensdatenbank
 
-Mit dem Entitätstyp **Wissensartikel** legen Sie Artikeltypen an, z. B. „Anleitung“ und „Checkliste“. Jeder neue Typ erhält die geschützten Kernfelder Titel, Kategorie und Inhalt, die alle Artikeltypen gemeinsam nutzen. Die Detailseite des Typs führt sie unter **Kernfelder**; sie lassen sich weder entfernen noch gruppieren, umsortieren oder als Ziel einer Bedingung verwenden. Weitere Feldvorlagen verwalten Sie im selben Feld-Board wie bei den übrigen Dokumentationstypen: Sie ordnen sie zu, fassen sie in Feldgruppen zusammen, zeigen sie über Sichtbarkeitsbedingungen nur bei Bedarf und prüfen das Formular in der Rollenvorschau. Angeboten werden aktive Feldvorlagen ohne Dateiupload. Welche Rollen einen Artikel und seine Zusatzfelder lesen, richtet sich nach der Sensibilitätsstufe des Typs und der Felder; Zusatzfelder können verschlüsselt gespeichert werden. Artikeltypen sind immer aktiv, im Bearbeitungsformular ist diese Einstellung gesperrt. Sie gehören in keinen Bericht und lassen sich weder deaktivieren noch löschen. Eine Feldvorlage mit gespeicherten Artikelwerten lässt sich nicht vom Typ entfernen: Schon die Bestätigungsseite zu **Entfernen** nennt die Sperre und verweist auf das Deaktivieren der Feldvorlage, bei dem die Werte erhalten bleiben (siehe [Verwendung prüfen, deaktivieren und entfernen](#verwendung-prüfen-deaktivieren-und-entfernen)). Leer gespeicherte Felder und nicht angehakte Ja/Nein-Felder zählen nicht als gespeicherte Werte. Hat eine Einrichtung mehrere Artikeltypen, wählt die Redaktion den Typ beim Anlegen eines Artikels ([Benutzerhandbuch § 2c](user-guide.md#2c-wissensdatenbank)). Die Leseansicht zeigt die Zusatzfelder in derselben Reihenfolge und mit denselben Feldgruppen wie das Formular.
+Mit dem Entitätstyp **Wissensartikel** legen Sie Artikeltypen an, z. B. „Anleitung“ und „Checkliste“. Jeder neue Typ erhält die geschützten Kernfelder Titel, Kategorie und Inhalt, die alle Artikeltypen gemeinsam nutzen. Weitere Feldvorlagen ordnen Sie auf der Detailseite des Typs mit **Feld zuordnen** zu und entfernen sie dort wieder. Angeboten werden nur aktive, unverschlüsselte Feldvorlagen der Stufe Normal ohne Dateiupload, weil alle Rollen ab Assistenz Artikel lesen. Artikeltypen sind immer aktiv und haben die Stufe Normal; im Bearbeitungsformular sind beide Einstellungen gesperrt. Sie gehören in keinen Bericht und lassen sich weder deaktivieren noch löschen. Eine Feldvorlage mit gespeicherten Artikelwerten lässt sich nicht vom Typ entfernen; deaktivieren Sie sie stattdessen, dann bleiben die Werte erhalten. Leer gespeicherte Felder und nicht angehakte Ja/Nein-Felder zählen nicht als gespeicherte Werte. Hat eine Einrichtung mehrere Artikeltypen, wählt die Redaktion den Typ beim Anlegen eines Artikels ([Benutzerhandbuch § 2c](user-guide.md#2c-wissensdatenbank)).
 
 > **Rückweg beim Update:** Die Migration `0213_knowledge_article_types` hebt die Beschränkung auf einen Artikeltyp je Einrichtung auf. Ein Zurückrollen hinter diese Migration bricht mit einer Meldung ab, solange eine Einrichtung mehrere Artikeltypen hat. Die Anwendung kann Artikeltypen weder löschen noch zusammenführen: Vor einem Zurückrollen müssen Sie nach einem Backup die Artikel überzähliger Typen direkt in der Datenbank einem verbleibenden Typ zuordnen und die überzähligen Typen samt ihren Feldzuordnungen dort löschen. Werte ihrer Zusatzfelder bleiben dann gespeichert, werden aber nicht mehr angezeigt.
 
@@ -969,26 +969,15 @@ docker compose -f docker-compose.prod.yml run --rm maintenance rebuild_search_te
 docker compose -f docker-compose.prod.yml run --rm maintenance rebuild_search_text --facility <UUID>
 ```
 
-#### Verwendung prüfen, deaktivieren und entfernen
-
-Bearbeitungs- und Löschseite einer Feldvorlage zeigen unter **Verwendung**, welchen Dokumentationstypen sie zugeordnet ist und in welchen **Sichtbarkeitsbedingungen** sie als **Quellfeld** oder **Zielfeld** vorkommt. Jeder Eintrag verlinkt auf den Dokumentationstyp beziehungsweise auf die Bedingung. Im Feld-Board öffnet der Name eines Felds seine Feldvorlage.
-
-**Deaktivieren** in der Feldvorlagen-Übersicht und **Entfernen** im Feld-Board ändern noch nichts, sondern öffnen eine Bestätigungsseite mit derselben Verwendungsübersicht:
-
-- **Feldvorlage deaktivieren** gilt für alle zugeordneten Typen. Die Feldvorlage verschwindet aus den Formularen, gespeicherte Werte bleiben erhalten. Bedingungen mit dieser Feldvorlage werden nicht ausgewertet, solange sie inaktiv ist; entfallen dadurch alle Bedingungen eines Pflichtfelds, gilt es wieder als unbedingt erforderlich. Erst **Deaktivieren** auf der Bestätigungsseite führt die Änderung aus; **Aktivieren** in der Übersicht nimmt sie zurück.
-- **Feldzuordnung entfernen** gilt nur für diesen einen Dokumentationstyp. Die Seite nennt die Bedingungen, die dabei gelöscht werden, und die Zahl der Einträge, die ihren gespeicherten Wert behalten; diese Werte erscheinen danach als „Nicht mehr zugeordnet“ (siehe unten). Bei Artikeltypen mit gespeicherten Artikelwerten in diesem Feld nennt die Seite stattdessen die Sperre und verweist auf das Deaktivieren. Erst **Zuordnung entfernen** führt die Änderung aus, **Abbrechen** kehrt zum Typ zurück.
-
-Beide Bestätigungsseiten stehen nur der Anwendungsbetreuung der eigenen Einrichtung zur Verfügung.
-
 #### Löschschutz bei bestehenden Daten
 
 Felder, zu denen bereits Werte in Ereignissen, Personen oder Fällen existieren, können **nicht ohne Weiteres gelöscht** werden. Beim Versuch, eine Feldvorlage zu entfernen, greift ein Schutzmechanismus, der auf gespeicherte Werte prüft. Wird das Feld dennoch benötigt zu entfernen, muss vorher eine Daten-Migration laufen, die die Werte aufräumt oder in ein anderes Feld überführt.
 
-> **Pragmatische Alternative:** Statt zu löschen, die Feldvorlage deaktivieren (**Deaktivieren** in der Feldvorlagen-Übersicht mit Bestätigungsseite oder Schalter **Aktiv** an der Feldvorlage; die Zuordnung zum Dokumentationstyp hat kein eigenes Aktiv-Flag) — bestehende Daten bleiben erhalten, neue Ereignisse/Personen/Fälle bekommen das Feld nicht mehr angeboten.
+> **Pragmatische Alternative:** Statt zu löschen, die Feldvorlage deaktivieren (Schalter **Aktiv** an der Feldvorlage; die Zuordnung zum Dokumentationstyp hat kein eigenes Aktiv-Flag) — bestehende Daten bleiben erhalten, neue Ereignisse/Personen/Fälle bekommen das Feld nicht mehr angeboten.
 
 ##### Verwaiste Feldwerte („Nicht mehr zugeordnet")
 
-Wird lediglich die **Zuordnung** einer Feldvorlage zu einem Dokumentationstyp entfernt (**Entfernen** im Feld-Board und **Zuordnung entfernen** auf der Bestätigungsseite, nicht die Feldvorlage selbst gelöscht), bleiben die bereits erfassten Werte unter ihrem Slug in den Datensätzen (`data_json`) gespeichert. Solche Werte gelten als **verwaist**: Sie werden bei Personen, Fällen und Ereignissen in der Detailansicht in einer abgesetzten Sektion **„Nicht mehr zugeordnete Felder"** angezeigt und im DSGVO-Auskunfts-Export (Art. 15) unter einem eigenen Abschnitt ausgewiesen — sie verschwinden also nicht unbemerkt. Sichtbarkeit und Verschlüsselung eines verwaisten Werts richten sich weiterhin nach der zugehörigen Feldvorlage (die durch den Löschschutz erhalten bleibt, solange Daten unter ihrem Slug existieren): Ein einst als „hoch"/„erhöht" eingestuftes Feld bleibt auch verwaist entsprechend eingeschränkt sichtbar.
+Wird lediglich die **Zuordnung** einer Feldvorlage zu einem Dokumentationstyp entfernt (nicht die Feldvorlage selbst gelöscht), bleiben die bereits erfassten Werte unter ihrem Slug in den Datensätzen (`data_json`) gespeichert. Solche Werte gelten als **verwaist**: Sie werden bei Personen, Fällen und Ereignissen in der Detailansicht in einer abgesetzten Sektion **„Nicht mehr zugeordnete Felder"** angezeigt und im DSGVO-Auskunfts-Export (Art. 15) unter einem eigenen Abschnitt ausgewiesen — sie verschwinden also nicht unbemerkt. Sichtbarkeit und Verschlüsselung eines verwaisten Werts richten sich weiterhin nach der zugehörigen Feldvorlage (die durch den Löschschutz erhalten bleibt, solange Daten unter ihrem Slug existieren): Ein einst als „hoch"/„erhöht" eingestuftes Feld bleibt auch verwaist entsprechend eingeschränkt sichtbar.
 
 Sollen verwaiste Werte endgültig **entfernt** werden (Datenminimierung, sobald sie fachlich nicht mehr gebraucht werden), dient der Wartungsbefehl **`purge_orphan_field_data`**. Er entfernt bei Personen, Fällen und Ereignissen genau die `data_json`-Schlüssel, die nicht (mehr) zur aktuellen Feldzuordnung ihres Typs gehören; zugeordnete Werte (auch verschlüsselte) bleiben unangetastet, Datensätze ohne Dokumentationstyp werden nur gezählt. `--dry-run` zeigt die Wirkung ohne zu schreiben. Wie die übrigen Wartungskommandos (z. B. `reencrypt_fields`, § 2.9) muss er mit der **Admin-DB-Rolle** laufen und bricht sonst mit einer klaren Meldung ab (Row-Level-Security). Ausführung: siehe `docs/ops-runbook.md` § 3.5.
 
@@ -1245,7 +1234,7 @@ Vom Ratelimit abgewiesene Anfragen (HTTP 429) schreiben höchstens eine `RATE_LI
 
 ### 2.8 Schnell-Vorlagen (Quick-Templates)
 
-**Schnell-Vorlagen** sind Vorbelegungen für wiederkehrende Muster (z. B. „Beratungsgespräch 30 Min", „Standard-Check-in"). Das Team wählt sie oben im Anlageformular von Kontakten, Personen, Fällen, Episoden, Aufgaben und Wissensartikeln. Auf der Startseite kann jedes Konto zusätzlich einen Schnellvorlagen-Baustein je Bereich einblenden (**Schnellvorlagen Kontakte**, **Schnellvorlagen Personen**, **Schnellvorlagen Fälle**, **Schnellvorlagen Episoden**, **Schnellvorlagen Aufgaben** und **Schnellvorlagen Artikel**); angeboten werden nur Bausteine für Bereiche, deren Vorlagen die Rolle nutzen darf.
+**Schnell-Vorlagen** sind Vorbelegungen für wiederkehrende Muster (z. B. „Beratungsgespräch 30 Min", „Standard-Check-in"). Das Team wählt sie oben im Anlageformular von Kontakten, Personen, Fällen, Episoden, Aufgaben und Wissensartikeln; Kontaktvorlagen bietet zusätzlich ein Baustein der Startseite.
 
 **Benutzerseitige Doku:** [User-Guide § 3 — Schnell-Vorlagen](user-guide.md#schnell-vorlagen-quick-templates).
 
@@ -2196,8 +2185,6 @@ optionalem Ablaufdatum und Audit-Spur. Auf Personen/Fälle gesetzte Holds
 schützen auch deren Ereignisse. Die Systemadministration kann Holds in
 `/system/legal-holds/` aufheben. Eine Vorschlagskarte bleibt ein zusätzlicher
 Bedienweg; ein gesonderter Vorschlags-Cron ist nicht nötig.
-
-Geschützte Akten zeigen unter der Überschrift **Aufbewahrungssperre (Legal Hold)** und **Schreibgeschützt**. Leseberechtigte können die gesicherten Inhalte weiter einsehen. Ein aktiver Hold sperrt Änderungen an den geschützten Akten, ihren betroffenen Zuordnungen und Dateifassungen. Entwürfe, die ein Offline-Gerät vor der Synchronisierung erfasst, werden beim Abgleich abgewiesen, wenn ihre Änderung inzwischen gesperrt ist.
 
 Aktive Holds schützen auch Audit-Zeilen zu gesperrten Zielen. Art. 18 schützt
 im Aufbewahrungslauf Ereignisse, Personen-Anonymisierung und Historien-

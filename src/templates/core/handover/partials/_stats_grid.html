@@ -12,10 +12,12 @@
         <div class="text-[12px] text-ink-muted mt-1">{% trans "Neue Aufgaben" %}</div>
     </div>
     {% endif %}
+    {% if "clients" in features %}
     <div class="bg-surface border border-subtle rounded-[10px] px-5 py-4 text-center">
         <div class="text-[28px] font-bold text-ink tabular-nums leading-none">{{ summary.stats.clients_new }}</div>
         <div class="text-[12px] text-ink-muted mt-1">{% trans "Neue Personen" %}</div>
     </div>
+    {% endif %}
 </div>
 
 {% if summary.stats.events_by_type %}

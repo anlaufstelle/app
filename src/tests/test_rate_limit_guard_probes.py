@@ -33,10 +33,7 @@ def registered_endpoint(tmp_path, monkeypatch, settings):
         endpoint = module.__dict__.get("new_endpoint") or module.NewView
         callback = endpoint.as_view() if isinstance(endpoint, type) else endpoint
         module.urlpatterns = [path("probe/", callback, name="probe")]
-        # Assign through pytest-django's wrapper, which restores the value itself.
-        # monkeypatch.setattr() on the wrapper records the delegated attribute as
-        # absent since pytest 9.2 and deletes ROOT_URLCONF for the session on undo.
-        settings.ROOT_URLCONF = module
+        monkeypatch.setattr(settings, "ROOT_URLCONF", module)
         clear_url_caches()
         return callback
 

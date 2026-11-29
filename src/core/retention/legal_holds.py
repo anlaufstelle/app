@@ -21,7 +21,6 @@ from core.models import (
     LegalHold,
     RetentionProposal,
     Settings,
-    WorkItem,
 )
 from core.models.settings import LEGAL_HOLD_SETTINGS
 from core.services.audit import audit_retention_decision
@@ -360,16 +359,16 @@ def resolve_activity_client_id(facility, target_type_id, target_id):
     naehmen beide unterschiedliche Anker, und der gemeinsame Koordinationspunkt
     waere wieder weg. Deshalb hier, einmal, fuer beide Aufrufer.
 
-    Client-Ziel: ``target_id`` **ist** die Personen-PK. Bei Ereignis, Fall
-    und Aufgabe wird deren ``client_id`` gelesen. Ohne Person bleibt es bei
-    der Sperre auf der Aktivitätszeile.
+    Client-Ziel: ``target_id`` **ist** die Personen-pk (keine Query noetig).
+    Ereignis-/Fall-Ziel: deren ``client_id``. Alles andere (WorkItem, Milestone,
+    Facility …) hat keinen Anker — dann bleibt es bei der Aktivitaetszeile.
     """
     model = ContentType.objects.get_for_id(target_type_id).model_class()
     if model is None:
         return None
     if model is Client:
         return target_id
-    if model in (Event, Case, WorkItem):
+    if model in (Event, Case):
         return model.objects.filter(facility=facility, pk=target_id).values_list("client_id", flat=True).first()
     return None
 

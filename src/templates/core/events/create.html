@@ -262,6 +262,13 @@
                     {% trans "Optional: Kontakt einem offenen Fall der ausgewählten Person zuordnen." %}
                 </p>
             </div>
+            {% if meta_form.case.errors %}
+            <div role="alert">
+                <ul id="id_case-error" role="list" class="mt-1 text-sm text-red-600">
+                    {% for error in meta_form.case.errors %}<li>{{ error }}</li>{% endfor %}
+                </ul>
+            </div>
+            {% endif %}
             <p x-show="casesState === 'loading'" x-cloak role="status" class="text-sm text-ink-muted">{% trans "Fälle werden geladen …" %}</p>
             <div x-show="casesState === 'error'" x-cloak role="alert" class="text-sm text-red-600" data-testid="cases-load-error">
                 <p>{% trans "Die Fälle konnten nicht geladen werden. Bitte erneut versuchen." %}</p>
@@ -271,13 +278,6 @@
             <p x-show="showNoCasesHint" x-cloak class="text-[12px] text-ink-muted" data-testid="no-cases-for-client">
                 {% trans "Kein offener Fall für diese Person vorhanden." %}
             </p>
-            {% endif %}
-            {% if meta_form.case.errors %}
-            <div role="alert">
-                <ul id="id_case-error" role="list" class="mt-1 text-sm text-red-600">
-                    {% for error in meta_form.case.errors %}<li>{{ error }}</li>{% endfor %}
-                </ul>
-            </div>
             {% endif %}
         </div>
 
@@ -294,7 +294,6 @@
             </div>
         </fieldset>
 
-        {% include "core/partials/_type_switch_status.html" %}
         {% include "core/partials/_live_offline_status.html" with mode="event" only %}
         <div class="flex flex-col sm:flex-row gap-2.5">
             <button type="submit" id="event-submit-btn"
@@ -328,7 +327,6 @@
             </span>
         </p>
     </form>
-    {% include "core/partials/_type_switch_dialog.html" %}
     {% if "clients" in features %}
     <div id="client-inline-create-modal" data-hx-no-focus x-data="inlineClientDialog"
          @htmx:before-swap="beforeSwap" @htmx:after-swap="afterSwap"

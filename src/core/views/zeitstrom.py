@@ -72,6 +72,7 @@ from core.views.mixins import (
     FeatureRequiredMixin,
     StaffRequiredMixin,
     WorkItemsRequiredMixin,
+    feature_required,
 )
 from core.views.utils import safe_redirect_path
 
@@ -169,12 +170,14 @@ def _feed_context(facility, user, state, *, limit=None):
     return {"feed_items": feed_items}
 
 
+def _handover_page_url(params):
+    return reverse("core:handover", query={key: params[key] for key in ("date", "time_filter") if key in params})
+
+
 def _selection_url(state, day, *, shift=None, keep_shift=True):
-    """Query string for the same view on *day* (and optionally another shift)."""
+    """Navigate to the same view on the selected day and shift."""
     params = {"date": day.isoformat()}
-    if state.is_handover:
-        params["view"] = "uebergabe"
-    else:
+    if not state.is_handover:
         if state.feed_type:
             params["type"] = state.feed_type
         if state.doc_type_id:
@@ -183,7 +186,7 @@ def _selection_url(state, day, *, shift=None, keep_shift=True):
         params["time_filter"] = shift
     elif keep_shift:
         params["time_filter"] = state.time_filter_id
-    return "?" + urlencode(params)
+    return _handover_page_url(params) if state.is_handover else "?" + urlencode(params)
 
 
 def _selection_context(state, *, today):
@@ -215,7 +218,7 @@ def _selection_context(state, *, today):
         "activity_list_url": activity_list_url,
         "prev_url": _selection_url(state, prev_day),
         "next_url": _selection_url(state, next_day) if next_day <= today else None,
-        "today_url": ("?view=uebergabe" if state.is_handover else reverse("core:zeitstrom")),
+        "today_url": reverse("core:handover" if state.is_handover else "core:zeitstrom"),
         "shift_urls": {
             "all": _selection_url(state, state.target_date, shift="all"),
             **{item.pk: _selection_url(state, state.target_date, shift=str(item.pk)) for item in state.time_filters},
@@ -313,10 +316,13 @@ class ZeitstromView(AssistantOrAboveRequiredMixin, TemplateView):
     """Unified activity stream combining Dashboard + Aktivitätslog + Timeline."""
 
     template_name = "core/zeitstrom/index.html"
+    handover_page = False
 
     def get(self, request, *args, **kwargs):
-        if request.GET.get("view") == "uebergabe" and "handover" not in request.user.facility_features:
-            return redirect("core:zeitstrom")
+        if not self.handover_page and request.GET.get("view") == "uebergabe":
+            if "handover" not in request.user.facility_features:
+                return redirect("core:zeitstrom")
+            return redirect(_handover_page_url(request.GET))
         return super().get(request, *args, **kwargs)
 
     def get_login_url(self):
@@ -332,8 +338,12 @@ class ZeitstromView(AssistantOrAboveRequiredMixin, TemplateView):
         # One instant and one resolved state for every context part.
         today = timezone.localdate()
         now = timezone.localtime()
+        params = self.request.GET
+        if self.handover_page:
+            params = {key: params[key] for key in ("date", "time_filter") if key in params}
+            params["view"] = "uebergabe"
         state = resolve_zeitstrom_state(
-            self.request.GET,
+            params,
             facility,
             today=today,
             now=now,
@@ -390,6 +400,13 @@ class ZeitstromView(AssistantOrAboveRequiredMixin, TemplateView):
                     }
                 ),
             )
+
+
+@method_decorator(feature_required("handover"), name="get")
+class HandoverView(ZeitstromView):
+    """The shift handover reuses the shared date, shift, and live-watch state."""
+
+    handover_page = True
 
 
 class OperationalDashboardView(AssistantOrAboveRequiredMixin, TemplateView):
@@ -490,7 +507,7 @@ class OperationalDashboardView(AssistantOrAboveRequiredMixin, TemplateView):
             context["tally_next"] = tally_next
             context["tally_filter_state"] = state.params
             ZeitstromView._add_tally_action_urls(context["tally_summary"], state.params, tally_next)
-        context.update(dashboard_widget_context(widgets, self.request, time_filters=state.time_filters))
+        context.update(dashboard_widget_context(widgets, facility, user))
         if "my_tasks" in widgets:
             context["my_tasks"] = dashboard_my_tasks(facility, user)
         if "tasks" in widgets:
@@ -736,6 +753,10 @@ class HandoverNoteUpdateView(StaffRequiredMixin, FeatureRequiredMixin, View):
             # Refs #2042 (R-E-23): beide Fassungen des Anlagekonflikts.
             "handover_note_conflict": konflikt,
         }
+        if request.headers.get("HX-Request") != "true":
+            context["handover_return_url"] = _handover_page_url(
+                {"date": angezeigt.shift_date.isoformat(), "time_filter": angezeigt.time_filter_id}
+            )
         return render(request, self.template_name, context, status=status)
 
 

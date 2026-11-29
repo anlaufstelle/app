@@ -1035,9 +1035,10 @@ class DocumentTypeFieldAddForm(TailwindFormMixin, forms.Form):
                 templates = templates.filter(is_active=True).exclude(
                     Q(field_type=FieldTemplate.FieldType.FILE) | Q(slug__in=set(FIELD_TYPES) | ARTICLE_FORM_FIELDS)
                 )
-            self.fields["field_group"].queryset = FieldGroup.objects.filter(  # type: ignore[attr-defined]
-                document_type=doc_type
-            ).order_by("sort_order", "name")
+            else:
+                self.fields["field_group"].queryset = FieldGroup.objects.filter(  # type: ignore[attr-defined]
+                    document_type=doc_type
+                ).order_by("sort_order", "name")
             self.fields["field_template"].queryset = templates  # type: ignore[attr-defined]
 
     def clean_field_template(self) -> FieldTemplate:
@@ -1139,13 +1140,15 @@ class FieldConditionForm(TailwindFormMixin, forms.Form):
         self.document_type = document_type
         if document_type is not None:
             from core.services.config import block_ordered_dtf_queryset
-            from core.services.config.block_order import configurable_assignments
 
-            assignments = block_ordered_dtf_queryset(document_type)
-            self.fields["target_field"].queryset = assignments.filter(  # type: ignore[attr-defined]
-                pk__in=configurable_assignments(document_type)
+            # #1713-Folge: Dropdowns in globaler Block-Reihenfolge (wie das
+            # Formular rendert) — flaches sort_order hätte Positions-Ties.
+            self.fields["target_field"].queryset = block_ordered_dtf_queryset(  # type: ignore[attr-defined]
+                document_type
             )
-            self.fields["depends_on_field"].queryset = assignments.filter(  # type: ignore[attr-defined]
+            self.fields["depends_on_field"].queryset = block_ordered_dtf_queryset(  # type: ignore[attr-defined]
+                document_type
+            ).filter(
                 field_template__field_type__in=ALLOWED_SOURCE_FIELD_TYPES,
                 field_template__is_encrypted=False,
             )

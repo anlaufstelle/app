@@ -8,7 +8,7 @@ import pytest
 from django.urls import reverse
 from django.utils import timezone
 
-from core.models import Event, TimeFilter
+from core.models import DocumentType, Event, TimeFilter
 from core.services.events import get_time_range
 
 
@@ -267,7 +267,7 @@ class TestZeitstromView:
     def test_collapse_toggle_absent_in_uebergabe_mode(self, client, staff_user, facility):
         """Refs #1588: Im Übergabe-Modus gibt es keinen Feed und keinen Toggle."""
         client.force_login(staff_user)
-        response = client.get(reverse("core:zeitstrom") + "?view=uebergabe")
+        response = client.get(reverse("core:handover"))
         content = response.content.decode()
         assert 'data-testid="zeitstrom-collapse-toggle"' not in content
 
@@ -413,11 +413,65 @@ class TestZeitstromNoCurrentShiftBox:
 
 @pytest.mark.django_db
 class TestZeitstromUebergabeMode:
-    """Übergabe als ?view=uebergabe-Modus im Zeitstrom (Refs #1124)."""
+    """Standalone handover with its existing selection and summary."""
+
+    def test_legacy_handover_link_preserves_day_and_shift(self, client, staff_user, time_filter_frueh):
+        client.force_login(staff_user)
+        selection = {"date": "2026-04-15", "time_filter": str(time_filter_frueh.pk)}
+        legacy = reverse("core:zeitstrom", query={**selection, "view": "uebergabe", "type": "events"})
+        response = client.get(legacy)
+        assert response.status_code == 302
+        assert response.url == reverse("core:handover", query=selection)
+
+        legacy_home = reverse("core:home", query={**selection, "view": "uebergabe"})
+        followed = client.get(legacy_home, follow=True)
+        assert followed.status_code == 200
+        assert followed.redirect_chain[-1] == (reverse("core:handover", query=selection), 302)
+
+    def test_handover_has_separate_navigation_and_no_feed_tab(self, client, assistant_user):
+        client.force_login(assistant_user)
+        feed = client.get(reverse("core:zeitstrom"))
+        handover = client.get(reverse("core:handover"))
+        assert handover.status_code == 200
+        assert b"zeitstrom-tab-uebergabe" not in feed.content
+        assert b'data-testid="nav-handover"' in feed.content
+        assert b'data-testid="mobile-nav-handover"' in feed.content
+        assert "Übergabe – Anlaufstelle".encode() in handover.content
+        assert b'id="zeitstrom-live-watch"' in handover.content
+        assert handover.context["zeitstrom_filter_state"]["view"] == "uebergabe"
+        bundle = client.get(reverse("core:offline_facility_bundle")).json()
+        assert "handover" not in bundle["navigation"]["links"]
+
+    def test_anonymous_operation_hides_old_people_from_handover(
+        self, client, staff_user, settings_obj, client_identified
+    ):
+        crisis_type = DocumentType.objects.create(
+            facility=settings_obj.facility,
+            name="Krise für die Übergabe",
+            system_type=DocumentType.SystemType.CRISIS,
+        )
+        Event.objects.create(
+            facility=settings_obj.facility,
+            client=client_identified,
+            document_type=crisis_type,
+            occurred_at=timezone.now(),
+            created_by=staff_user,
+        )
+        client.force_login(staff_user)
+        url = reverse("core:handover", query={"date": timezone.localdate().isoformat(), "time_filter": "all"})
+        assert client_identified.pseudonym.encode() in client.get(url).content
+
+        settings_obj.feature_clients = False
+        settings_obj.save(update_fields=["feature_clients"])
+        response = client.get(url)
+        assert response.status_code == 200
+        assert client_identified.pseudonym.encode() not in response.content
+        assert b"Neue Personen" not in response.content
+        assert not response.context["uebergabe_summary"]["highlights"]
 
     def test_uebergabe_mode_has_summary(self, client, staff_user, facility):
         client.force_login(staff_user)
-        response = client.get(reverse("core:zeitstrom"), {"view": "uebergabe"})
+        response = client.get(reverse("core:handover"))
         assert response.status_code == 200
         assert response.context["uebergabe_mode"] is True
         assert response.context["uebergabe_summary"] is not None
@@ -425,8 +479,8 @@ class TestZeitstromUebergabeMode:
     def test_uebergabe_mode_explicit_shift(self, client, staff_user, time_filter_frueh):
         client.force_login(staff_user)
         response = client.get(
-            reverse("core:zeitstrom"),
-            {"view": "uebergabe", "time_filter": str(time_filter_frueh.pk)},
+            reverse("core:handover"),
+            {"time_filter": str(time_filter_frueh.pk)},
         )
         assert response.context["uebergabe_summary"]["shift_label"] == "Frühdienst"
 
@@ -440,20 +494,20 @@ class TestZeitstromUebergabeMode:
             patch("core.views.zeitstrom.timezone.localtime", return_value=mock_now),
         ):
             client.force_login(staff_user)
-            response = client.get(reverse("core:zeitstrom"), {"view": "uebergabe"})
+            response = client.get(reverse("core:handover"))
         assert response.context["selected_filter"] == time_filter_frueh
 
     def test_uebergabe_mode_invalid_date_falls_back_to_today(self, client, staff_user):
         client.force_login(staff_user)
-        response = client.get(reverse("core:zeitstrom"), {"view": "uebergabe", "date": "not-a-date"})
+        response = client.get(reverse("core:handover"), {"date": "not-a-date"})
         assert response.status_code == 200
         assert response.context["target_date"] == timezone.localdate()
 
     def test_uebergabe_mode_invalid_time_filter_ignored(self, client, staff_user, facility):
         client.force_login(staff_user)
         response = client.get(
-            reverse("core:zeitstrom"),
-            {"view": "uebergabe", "time_filter": "00000000-0000-0000-0000-000000000000"},
+            reverse("core:handover"),
+            {"time_filter": "00000000-0000-0000-0000-000000000000"},
         )
         assert response.status_code == 200
         assert response.context["selected_filter"] is None

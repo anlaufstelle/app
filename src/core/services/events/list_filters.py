@@ -17,13 +17,7 @@ from core.modules import module_enabled
 from core.services.case import cases_with_live_client
 from core.services.compliance import allowed_sensitivities_for_user
 from core.services.dashboard.search import MIN_QUERY_LENGTH, event_search_queryset
-from core.services.day_window import selected_list_day
-from core.services.events.feed import (
-    enrich_events_with_preview,
-    events_for_feed_read,
-    get_time_range,
-    window_lookups,
-)
+from core.services.events.feed import enrich_events_with_preview, events_for_feed_read, get_time_range
 from core.services.field_filters import apply_field_filters, field_filter_chips, resolve_field_filters, without_chip
 from core.services.list_periods import period_date as _date_value
 from core.services.list_periods import period_segments, period_text, resolve_list_period
@@ -63,10 +57,6 @@ def resolve_event_list_filters(params, facility, user, *, today=None, options=No
     today = today or timezone.localdate()
     options = options if options is not None else event_list_options(facility, user)
     state = resolve_list_period(params, today=today)
-    day_window = selected_list_day(params)
-    if day_window:
-        state.pop("range", None)
-        state["day_window"] = "1"
     choices = {
         "doc_type": "document_types",
         "client": "clients",
@@ -80,10 +70,7 @@ def resolve_event_list_filters(params, facility, user, *, today=None, options=No
             identifier = int(params.get(key, "")) if key == "created_by" else UUID(params.get(key, ""))
         except (ValueError, TypeError, AttributeError):
             continue
-        if any(
-            item.pk == identifier and (key != "time_filter" or not day_window or item.is_active)
-            for item in options[option_key]
-        ):
+        if any(item.pk == identifier for item in options[option_key]):
             state[key] = str(identifier)
     for key, (option_key, _field) in FIXED_EXCLUSIONS.items():
         supplied = params.getlist(key) if hasattr(params, "getlist") else params.get(key, [])
@@ -116,11 +103,8 @@ class _InShiftWindows(PostgresOperatorLookup):
     postgres_operator = "<@"
 
 
-def filter_occurrence_window(queryset, start, end, shift=None, *, day_window=False):
+def filter_occurrence_window(queryset, start, end, shift=None):
     """Filter an occurrence queryset using calendar dates or a configured shift."""
-    if day_window and start is not None and start == end:
-        # Same window and boundary rule as the Zeitstrom for this day and shift.
-        return queryset.filter(**window_lookups(*get_time_range(start, shift)))
     if shift is not None:
         return _apply_shift(queryset, shift, start, end)
     if start:
@@ -200,16 +184,13 @@ def event_list_queryset(facility, user, filters, *, options=None):
             return queryset.none()
         queryset = apply_field_filters(queryset, document_type, user, filters)
     start, end = _date_value(filters.get("date_from")), _date_value(filters.get("date_to"))
-    day_window = filters.get("day_window") == "1"
-    shift_id = filters.get("time_filter")
-    shift = None
-    if shift_id:
+    if filters.get("time_filter"):
         options = options if options is not None else event_list_options(facility, user)
-        shift = next((item for item in options["time_filters"] if str(item.pk) == shift_id), None)
-    # Legacy service callers can pass an unresolved shift. The quick mode
-    # still has an explicit calendar day to apply when its shift is unavailable.
-    if not shift_id or shift is not None or day_window:
-        queryset = filter_occurrence_window(queryset, start, end, shift, day_window=day_window)
+        shift = next((item for item in options["time_filters"] if str(item.pk) == filters["time_filter"]), None)
+        if shift is not None:
+            queryset = filter_occurrence_window(queryset, start, end, shift)
+    else:
+        queryset = filter_occurrence_window(queryset, start, end)
     related = ["document_type", "client", "created_by"]
     columns = [
         "id",
@@ -239,12 +220,8 @@ def event_list_day_groups(queryset, page_events):
         groups.setdefault(day, {"day": day, "events": []})["events"].append(event)
     if not groups:
         return []
-    # Constrain the raw timestamp so the facility/date index can exclude earlier pages.
-    page_start = get_time_range(min(groups))[0]
-    page_end = get_time_range(max(groups))[1]
     counts = (
         queryset.order_by()
-        .filter(occurred_at__range=(page_start, page_end))
         .annotate(day=TruncDate("occurred_at", tzinfo=timezone.get_current_timezone()))
         .filter(day__in=groups)
         .values("day")

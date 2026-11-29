@@ -38,9 +38,7 @@ Schriften und die Abstände der Geschwisterlisten. Es entsteht kein zweites Them
 | Table frame | `.list-frame`, `.list-toolbar`, `.list-footer`, `.list-menu` and `.list-table` in src/static/css/input.css; components/_pagination.html, _list_error.html and _list_loading.html | input.css component classes | Frame for record lists; `.list-table` rows become labelled cards below sm via `data-label`; footer with entry range and page links; dimmed rows while loading, retry notice on failure | Render and narrow browser viewport tests |
 | Form | components/_filter_bar.html (the one toolbar, `list-toolbar`), _list_filter_chips.html, _entity_list_filter_form.html and _field_filters.html | Shared list controls | GET, HTMX, full page without JavaScript; chip row only while filters are active | Unit and browser tests |
 | Field template form | FieldTemplateForm, components/_form_field.html and the options editor | Field type registry, protection rules and report definitions | Anlegen, Kopieren, Bearbeiten; native type-specific controls with server-validated fallback | Form, mobile and keyboard checks |
-| Field template usage | Shared usage view on the edit, delete and confirmation pages | Field assignments and visibility conditions | Removing confirms the single assignment with the conditions it deletes and the entries that keep their stored value; stored article values block the removal on the confirmation page itself, which points to deactivating. Deactivating confirms the effects for all assigned types. | Links, deletion blocks and stored values |
 | Document type form | DocumentTypeForm, components/_form_field.html and the Strichliste policy | Entity scope, immutable values, field protection and report registry | Anlegen und Bearbeiten; native selections with form validation without JavaScript | Form tests, keyboard, and narrow browser viewport |
-| Change the documentation type | Native type select, shared type-switch dialog and dynamic fields partial | Server-provided field assignments and preserved form input | Keep shared values, confirm every named loss including values from a quick template or from „Speichern & nächster Kontakt“, retry failed loading, and return focus to the select | Unit checks for dates, file selection, validation and keyboard; Chromium check of the article editor |
 | Document type preview | Shared dynamic fields, native role select and administrator-only config detail | Editor role gates and field visibility policy | Blank preview for the selected role; hidden fields identified separately; GET works without JavaScript | Role, facility, HTMX refresh, and keyboard checks |
 | Search | partials/_search_field_control.html with `list_search` | Header and search page | One visible field; on list pages it filters the list and the global dropdown opens on request; no local case or field-template search field. System lists use the same header control for the current list only. The file list names the MIME type as its search scope | Search, IME, scope and keyboard tests |
 | Personal filter and named view | components/_saved_list_filters.html (menu „Ansichten“) and core/saved_filters/page.html | SavedListFilter service | Load/save/manage, personal default view on blank entry, encrypted views and legacy filters, no-JS and conflict states | Owner, revalidation and no-JS tests |
@@ -49,7 +47,6 @@ Schriften und die Abstände der Geschwisterlisten. Es entsteht kein zweites Them
 | Responsive table | components/_list_columns_table.html, _list_id.html, _list_column_cell.html, _list_column_controls.html | Shared column context | Selected values open the row record. If a row has no usable value among the linked columns, the actions area offers Öffnen. | Render, narrow browser viewport and batched-query tests |
 | Table selection | components/_list_bulk_toolbar.html, _list_bulk_master.html and _list_bulk_checkbox.html | Existing domain-action matrix | Selection bar shown by CSS `:has(:checked)` in input.css, also without JavaScript; replaces the toolbar from md, sheet on phones; current page only; separate POST preview/confirmation | Role, stale-state, partial-result and keyboard tests |
 | Facility legal holds | Existing list frame, native selects and Datenschutz subnav | Facility-wide register under Datenschutz, configuration under facility settings | Active holds by default, overdue reviews first, target links respect record visibility | Role, filters and narrow browser viewport |
-| Record legal hold status | `core/partials/_legal_hold_status.html` next to the detail title | Existing active-hold and record visibility checks | Read-only detail keeps reading and authorized hold management available, with protected editing controls omitted | Direct and inherited hold, role, expiry, localization and narrow browser viewport |
 | Article holds | Existing settings fieldsets, list frame, and article cards | Legal Holds in facility settings and the Knowledgebase editorial area | Accessible checkboxes, separate hold form, protected read view, dated review and justified release | Role, keyboard and narrow browser viewport |
 | Article trash | Shared list frame and pagination, article confirmation page, existing deletion-request review | Papierkorb der Wissensredaktion | Rollenabhängiger Zugriff, Bestätigung auf eigener Seite, Tabellenzeilen mobil mit Feldlabels | Chromium mit beiden Löschverfahren und schmalem Viewport |
 | Home and timeline | `core:home`, `core:dashboard`, `core:zeitstrom` and the shared navigation | Role dashboard and offline navigation | Role-specific home at `/`, timeline online and offline at `/zeitstrom/` | Navigation, legacy link and offline fallback checks |
@@ -156,8 +153,7 @@ Felder, die üblichen Formularmeldungen und den gemeinsamen Tabellenrahmen.
 
 **Wissen.** Der Bereich verwendet dieselbe Kopfzeilensuche, dieselben
 Feldvorlagen und denselben Formularaufbau. Die Übersicht gruppiert Artikel
-nach Kategorie. Kategorieauswahl und Kopfsuche filtern die veröffentlichten Fassungen gemeinsam.
-In der Leseansicht führt ein Inhaltsverzeichnis zu den
+nach Kategorie. In der Leseansicht führt ein Inhaltsverzeichnis zu den
 Überschriften, auf schmalen Ansichten steht es vor dem Artikeltext.
 Markdown-Tabellen behalten ihre Spalten und lassen sich bei Überbreite innerhalb
 des Artikels horizontal scrollen. Die Redaktion verwendet den gemeinsamen Tabellenrahmen mit Titel, Kategorie,
@@ -171,11 +167,9 @@ Bei mehr als einem Artikeltyp zeigt das Anlageformular eine native Auswahl.
 Die Zusatzfelder erscheinen bei der Auswahl und bleiben per „Zusatzfelder laden“
 auch ohne JavaScript erreichbar. Eine Rückfrage nennt die beim Wechsel zu
 verwerfenden Angaben. Titel, Kategorie und Text bleiben im Formular.
-Die Leseansicht zeigt die Zusatzfelder in Reihenfolge und Feldgruppen des Formulars.
 Die Redaktionsliste übernimmt das gemeinsame Ansichten-Menü, die Spaltenwahl,
-die Sortierung und die Sammelauswahl mit Prüfseite. Das Filterpanel zeigt die sichtbaren
-filterbaren Zusatzfelder der Artikeltypen. Eine Typauswahl begrenzt sie auf diesen Typ.
-Eine gespeicherte Ansicht
+die Sortierung und die Sammelauswahl mit Prüfseite. Die Wahl eines Artikeltyps
+öffnet dessen filterbare Zusatzfelder im Filterpanel. Eine gespeicherte Ansicht
 verknüpft die Bedingungen mit der Spaltenreihenfolge und Sortierung.
 In der Redaktion können sichtbare Spalten den Artikel öffnen. Standard ist der
 Titel. Die Spalte **Aktionen** steht am Ende und enthält **Öffnen**, wenn die
@@ -191,8 +185,7 @@ zum Konto und stehen in jeder persönlichen Ansicht bereit.
 Die Artikelstatistik in der Redaktion steuert Gesamtzahl, Aufschlüsselungen
 und Zeitverlauf mit einem gemeinsamen GET-Formular. Der Zeitverlauf stellt
 Balken neben lesbare Zahlen. Verschobene Artikel zählen ab der
-Wiederherstellung aus dem Papierkorb erneut. Artikel mit aktiver
-Aufbewahrungssperre zählen nicht mit, nach Aufhebung der Sperre wieder.
+Wiederherstellung aus dem Papierkorb erneut.
 
 Schnellaktionen verwenden serverseitig freigegebene Links. Pins und Sortiermodus
 sind browserlokal je Konto/Einrichtung; automatische Reihenfolge ändert sich erst

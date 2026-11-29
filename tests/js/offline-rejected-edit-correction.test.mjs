@@ -267,25 +267,6 @@ describe("a background-rejected edit of an existing event", () => {
         expect(eventByPk(PK_OTHER).can_edit_ui).toBe(false);
     });
 
-    it("keeps a pending edit but disables editing after a hold is synchronized", async () => {
-        onLine(false);
-        await openPerson();
-        expect(eventByPk(PK_EVENT).can_edit_ui).toBe(true);
-        await component.startEdit(eventByPk(PK_EVENT));
-        component.editValues.dauer = "7";
-        await component.saveEdit(eventByPk(PK_EVENT));
-
-        const refreshed = bundle();
-        refreshed.events[0].active_legal_hold = true;
-        refreshed.events[0].can_edit = false;
-        await store.saveClientBundle(refreshed);
-        await component.load();
-
-        expect(eventByPk(PK_EVENT).localStatus).toBe("modified");
-        expect(eventByPk(PK_EVENT).can_edit_ui).toBe(false);
-        expect(eventByPk(PK_OTHER).can_edit_ui).toBe(true);
-    });
-
     it("stays read-only when the person was not allowed to edit the event", async () => {
         // Server says can_edit=false: no edit button before the rejection ...
         onLine(false);

@@ -25,10 +25,9 @@ from django.utils import timezone
 
 from core import nav
 from core.models import Case as CaseModel
-from core.models import Client, DocumentType, Event, FieldTemplate, LegalHold, SavedListFilter, User, WorkItem
+from core.models import Client, DocumentType, Event, FieldTemplate, SavedListFilter, User, WorkItem
 from core.modules import facility_features, module_enabled
 from core.packages.catalog import translate_standard_field_label
-from core.retention.legal_holds import active_hold_case_ids, active_legal_holds
 from core.services.compliance import allowed_sensitivities_for_user, user_can_see_document_type, user_can_see_field
 from core.services.config import iter_fields_in_block_order
 from core.services.dynamic_data import is_file_marker, orphan_gating_sensitivity, resolve_orphan_field_templates
@@ -213,7 +212,7 @@ def _hidden_read_slugs(user, owner) -> list[str]:
     ]
 
 
-def _serialize_event(user, event, *, held=False, features=None) -> dict[str, Any]:
+def _serialize_event(user, event, *, features=None) -> dict[str, Any]:
     if features is None:
         features = facility_features(event.facility)
     return {
@@ -242,25 +241,20 @@ def _serialize_event(user, event, *, held=False, features=None) -> dict[str, Any
         # (Staff+ darf alles, Assistant nur eigene Events) in den Snapshot, damit
         # der Offline-Viewer die Edit-Affordanz nur dort zeigt, wo der Replay
         # auch durchginge — sonst stranden Assistant-Edits in einem 403.
-        "active_legal_hold": held,
         "can_edit": bool(
-            not held
-            and (
-                getattr(user, "is_staff_or_above", False)
-                or (event.created_by_id is not None and event.created_by_id == getattr(user, "pk", None))
-            )
+            getattr(user, "is_staff_or_above", False)
+            or (event.created_by_id is not None and event.created_by_id == getattr(user, "pk", None))
         ),
     }
 
 
-def _serialize_case(user, case, *, held) -> dict[str, Any]:
+def _serialize_case(user, case) -> dict[str, Any]:
     return {
         "pk": str(case.pk),
         "title": case.title,
         "hidden_read_slugs": _hidden_read_slugs(user, case) if getattr(user, "is_staff_or_above", False) else [],
         "data_fields": _visible_data_fields(user, case) if getattr(user, "is_staff_or_above", False) else {},
         "status": case.status,
-        "active_legal_hold": held,
         "status_display": case.get_status_display(),
         "created_at": case.created_at.isoformat(),
         "closed_at": isoformat_or_none(case.closed_at),
@@ -268,7 +262,7 @@ def _serialize_case(user, case, *, held) -> dict[str, Any]:
     }
 
 
-def _serialize_workitem(user, workitem, *, held) -> dict[str, Any]:
+def _serialize_workitem(user, workitem) -> dict[str, Any]:
     # Refs #1398: ``can_edit`` spiegelt die Online-Mutations-Policy — der
     # Edit-View ist ``StaffRequired`` UND ``can_user_mutate_workitem``
     # (Lead/Admin, Ersteller:in, Zugewiesene:r oder unzugewiesene Teamaufgabe).
@@ -276,8 +270,7 @@ def _serialize_workitem(user, workitem, *, held) -> dict[str, Any]:
     # vermeidet einen Service→View-Import-Zirkel.
     from core.views.workitems import can_user_mutate_workitem
 
-    # A legal hold on the person blocks status changes as well as edits.
-    can_change_status = bool(not held and can_user_mutate_workitem(user, workitem))
+    can_change_status = can_user_mutate_workitem(user, workitem)
     return {
         "pk": str(workitem.pk),
         "title": workitem.title,
@@ -295,7 +288,6 @@ def _serialize_workitem(user, workitem, *, held) -> dict[str, Any]:
         "assigned_to_pk": str(workitem.assigned_to_id) if workitem.assigned_to_id else None,
         "can_edit": bool(getattr(user, "is_staff_or_above", False) and can_change_status),
         "can_change_status": can_change_status,
-        "active_legal_hold": held,
     }
 
 
@@ -444,18 +436,6 @@ def build_client_offline_bundle(user, facility, client) -> dict[str, Any]:
         .aggregate(last_contact=Max("occurred_at"))["last_contact"]
     )
 
-    cases = list(cases)
-    held_case_ids = active_hold_case_ids(facility, cases) if cases else set()
-    holds = set(
-        active_legal_holds(
-            LegalHold.objects.for_facility(facility).filter(
-                Q(target_type="Client", target_id=client.pk)
-                | Q(target_type="Event", target_id__in=[event.pk for event in events])
-                | Q(target_type="Case", target_id__in={event.case_id for event in events if event.case_id})
-            )
-        ).values_list("target_type", "target_id")
-    )
-    person_held = ("Client", client.pk) in holds
     generated_at = timezone.now()
 
     return {
@@ -484,22 +464,14 @@ def build_client_offline_bundle(user, facility, client) -> dict[str, Any]:
             "can_view_cases": is_staff_or_above and "cases" in features,
             "last_contact": isoformat_or_none(last_contact),
         },
-        "cases": [_serialize_case(user, c, held=c.pk in held_case_ids) for c in cases],
-        "workitems": [_serialize_workitem(user, w, held=person_held) for w in workitems],
+        "cases": [_serialize_case(user, c) for c in cases],
+        "workitems": [_serialize_workitem(user, w) for w in workitems],
         # Refs #1398: zuweisbare Nutzer:innen nur fuer Staff+ (nur sie legen
         # WorkItems an/weisen zu) — begrenzt die Roster-Exposition im Offline-Cache.
         "assignable_users": (
             _serialize_assignable_users(facility) if is_staff_or_above and module_enabled(facility, "workitems") else []
         ),
-        "events": [
-            _serialize_event(
-                user,
-                event,
-                held=person_held or ("Case", event.case_id) in holds or ("Event", event.pk) in holds,
-                features=features,
-            )
-            for event in events
-        ],
+        "events": [_serialize_event(user, ev, features=features) for ev in events],
         # ``doc_types`` kommt fertig sortiert aus ``_bundle_document_types``
         # (Union + Sortier-Begruendung dort, Refs #1498).
         "document_types": [_serialize_document_type(user, dt) for dt in doc_types],
@@ -616,7 +588,13 @@ def build_facility_offline_bundle(user, facility) -> dict[str, Any]:
         "schema_version": FACILITY_BUNDLE_SCHEMA_VERSION,
         "features": sorted(features),
         "navigation": {
-            "links": sorted({item.key for item in nav.visible_items(nav.SIDEBAR, user) if not item.external}),
+            "links": sorted(
+                {
+                    item.key
+                    for item in nav.visible_items(nav.SIDEBAR, user)
+                    if not item.external and item is not nav.HANDOVER
+                }
+            ),
             "create": [item.key for item, _description in nav.QUICK_CREATE if nav.is_visible(item, user)],
             "case_modules": True,
             "client_modules": True,

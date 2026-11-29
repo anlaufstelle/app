@@ -61,9 +61,9 @@
             {% endif %}
             {% if form.used_as_default or form.active_quick_template_count %}
             <ul class="text-[13px] text-ink">
-                {% if form.used_as_default %}<li>{% trans "Dieser Typ ist als Standard hinterlegt. Die Auswahl pausiert bei Deaktivierung." %} <a class="underline" href="{% url 'core:facility_settings' %}">{% trans "Einrichtungseinstellungen öffnen" %}</a></li>{% endif %}
+                {% if form.used_as_default %}<li>{% trans "Dieser Typ ist als Standard hinterlegt. Die Auswahl pausiert bei Deaktivierung." %}</li>{% endif %}
                 {% if form.active_quick_template_count %}
-                <li>{% blocktrans count count=form.active_quick_template_count %}Eine aktive Schnellvorlage verweist auf diesen Typ. Die Zuordnung bleibt bei Deaktivierung erhalten.{% plural %}{{ count }} aktive Schnellvorlagen verweisen auf diesen Typ. Die Zuordnungen bleiben bei Deaktivierung erhalten.{% endblocktrans %} <a class="underline" href="{% url 'core:config_quick_template_list' %}">{% trans "Schnellvorlagen öffnen" %}</a></li>
+                <li>{% blocktrans count count=form.active_quick_template_count %}Eine aktive Schnellvorlage verweist auf diesen Typ. Die Zuordnung bleibt bei Deaktivierung erhalten.{% plural %}{{ count }} aktive Schnellvorlagen verweisen auf diesen Typ. Die Zuordnungen bleiben bei Deaktivierung erhalten.{% endblocktrans %}</li>
                 {% endif %}
             </ul>
             {% endif %}

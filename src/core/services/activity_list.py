@@ -4,7 +4,6 @@ from django.db.models import Q
 
 from core.models import Activity, Client, TimeFilter
 from core.services.dashboard.activity import TARGET_TYPE_LABELS
-from core.services.day_window import selected_list_day
 from core.services.events.feed import activities_for_feed_read, event_targets_for_activity
 from core.services.events.list_filters import _date_value, filter_occurrence_window
 
@@ -34,9 +33,6 @@ def activity_list(facility, user, params):
         filters["date_from"] = start.isoformat()
     if end:
         filters["date_to"] = end.isoformat()
-    day_window = selected_list_day(params) is not None
-    if day_window:
-        filters["day_window"] = "1"
     shift = next((shift for shift in shifts if str(shift.pk) == params.get("time_filter")), None)
     if shift:
         filters["time_filter"] = str(shift.pk)
@@ -64,11 +60,7 @@ def activity_list(facility, user, params):
         )
 
     invalid_dates = bool(start and end and start > end)
-    queryset = (
-        queryset.none()
-        if invalid_dates
-        else filter_occurrence_window(queryset, start, end, shift, day_window=day_window)
-    )
+    queryset = queryset.none() if invalid_dates else filter_occurrence_window(queryset, start, end, shift)
     return queryset.order_by("-occurred_at", "-pk"), {
         "filters": filters,
         "q": q,

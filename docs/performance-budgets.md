@@ -1,10 +1,10 @@
 # Performance Budgets (Refs #825)
 
-Diese Budgets sind 95-Perzentil-Antwortzeiten in Millisekunden für einen [Locust](https://locust.io/)-Lauf gegen eine isolierte Testdatenbank mit `seed --scale large`. Im Entwicklungs-Repository prüft ein nächtlicher Lauf (Nightly) sie automatisch: Überschreitet ein Endpunkt sein Budget, endet der Nightly rot und legt ein Issue an. Der Nightly-Workflow und seine Hilfsskripte gibt es nur im Entwicklungs-Repository, der veröffentlichte Quellstand enthält sie nicht. Dort sind die Budgets Referenzwerte für eine eigene Messung.
+Diese Budgets sind Ziel- und Referenzwerte für Self-Hoster und Beitragende. Gemessen wird mit [Locust](https://locust.io/) gegen eine repräsentativ befüllte, isolierte Testumgebung; die Werte sind 95-Perzentil-Antwortzeiten in Millisekunden. Es gibt keine automatisierte CI-Durchsetzung.
 
 | Endpoint | Aufruf | Budget (p95) | Begründung |
 |---|---|---|---|
-| Zeitstrom | `GET /` | **500 ms** | Übersicht über Kontakte und Übergabe |
+| Zeitstrom | `GET /` | **500 ms** | Hauptlandeseite — Refs #740 Sidebar-Prefetch |
 | Personen-Liste | `GET /clients/` | **500 ms** | Pagination und Zeitpunkt des letzten sichtbaren Kontakts |
 | Kontakte-Liste | `GET /events/` | **500 ms** | Rollenbegrenzte Feldfilter und Hausverbots-Schalter — Refs #2825 |
 | Fall-Liste | `GET /cases/` | **500 ms** | Select-related auf `client` und `lead_user` |
@@ -13,28 +13,17 @@ Diese Budgets sind 95-Perzentil-Antwortzeiten in Millisekunden für einen [Locus
 | Statistik-Dashboard | `GET /statistics/?zeitraum=letzte30` | **1000 ms** | MV-Hybrid — Refs #544 |
 | PDF-Export | `GET /statistics/reports/export/?backend=sample-report-1&format=pdf` | **5000 ms** | WeasyPrint — synchron |
 | CSV-Export | `GET /statistics/export/csv/...` | **2000 ms** | Stream, aber alle Events ein Halbjahr |
-| Anonymer Kontakt | `POST /events/new/` | **1500 ms** | Formularprüfung, Speicherung und Audit |
-| Aufgabenstatus | `POST /partials/workitems/<id>/status/` | **400 ms** | HTMX-Aktualisierung einer Testaufgabe |
-| Personensuche im Formular | `GET /partials/clients/autocomplete/?q=Ma` | **750 ms** | Vorschläge im Formular |
-| Offline-Personenpaket | `GET /api/v1/offline/bundle/client/<id>/` | **2500 ms** | JSON-Paket für eine Person |
 
 ## Lokale Prüfung
 
-Der Nightly startet Gunicorn mit zwei Workern und je zwei Threads. Locust verwendet 25 gleichzeitige Nutzer:innen, startet fünf pro Sekunde und misst zwei Minuten. Zum Wiederholen lokal Gunicorn mit denselben Einstellungen starten und die isolierte Datenbank `anlaufstelle_perf` mit dem Django-Modul `anlaufstelle.settings.e2e` migrieren und befüllen.
+Die Referenzmessung verwendet das mitgelieferte `locustfile.py`, fünf gleichzeitige Nutzer:innen, eine Spawn-Rate von eins und zwei Minuten Laufzeit. Gegen eine bereits gestartete lokale Testinstanz lautet der Aufruf:
 
 ```bash
-export DJANGO_SETTINGS_MODULE=anlaufstelle.settings.e2e
-export E2E_DATABASE_NAME=anlaufstelle_perf PYTHONPATH=src
 locust -f locustfile.py --host=http://localhost:8000 --headless \
-  --users 25 --spawn-rate 5 --run-time 2m --csv perf
+  --users 5 --spawn-rate 1 --run-time 2m --csv perf
 ```
 
-Die Zusatzlast erfasst anonyme Kontakte, aktualisiert eigens angelegte Aufgaben und fragt die Personensuche und Offline-Personenpakete ab. Schreibzugriffe laufen nur mit einer Testdatei in `ANLAUFSTELLE_PERF_WRITE_FIXTURE` und gegen eine Loopback-Adresse. Die Testdatei ist eine JSON-Datei mit den Schlüsseln `document_type` und `client`: die ID eines Dokumentationstyps für anonyme Kontakte und die ID einer aktiven Person in der Einrichtung der Seed-Konten. Ohne Testdatei läuft nur das Leseprofil, auch gegen eine Staging-Instanz mit Seed-Daten.
-
-
-Die Spalte `95%` in `perf_stats.csv` wird mit [`performance-budgets.json`](performance-budgets.json) abgeglichen. Für vergleichbare Messungen Hardware, Datenmenge, Commit-SHA und Profil angeben.
-
-Die Startwerte für die vier neuen Endpunkte verwenden den lokalen Lauf mit 25 Nutzenden und `seed --scale large` vom 29. November 2026. Er maß 1.000 ms für die Kontakterfassung, 150 ms für den Aufgabenstatus, 160 ms für die Formularsuche und 2.000 ms für das Offline-Paket im 95. Perzentil. 590 Aufrufe waren erfolgreich. Im selben lokalen Lauf lagen sechs der bestehenden Lese-Budgets über ihrem Wert. Welche Budgets auf dem Nightly-Runner überschritten werden, stellt dessen erster Lauf fest. Bis dahin bleiben die bisherigen Budgets als Vergleichswerte unverändert stehen. Liegen sie auch dort darüber, endet der Nightly rot; dann wird der Pfad beschleunigt oder das Budget nach [Budget-Updates](#budget-updates) begründet angepasst.
+Die Spalte `95%` in `perf_stats.csv` wird anschließend mit der Tabelle oben oder der maschinenlesbaren Datei [`performance-budgets.json`](performance-budgets.json) verglichen. Self-Hoster können dieselbe Messung gegen ihre Staging-Umgebung fahren; Hardware, Datenmenge und Commit-SHA gehören zum Ergebnis, damit Messungen vergleichbar bleiben. Eine Überschreitung ist ein Untersuchungsanlass, kein automatisch erzwungenes Release-Gate.
 
 ## Budget-Updates
 

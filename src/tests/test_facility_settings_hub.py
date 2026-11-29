@@ -23,7 +23,6 @@ DEFAULT_TYPE_FIELDS = {
     "case": "default_case_document_type",
     "episode": "default_episode_document_type",
     "workitem": "default_workitem_document_type",
-    "knowledge": "default_knowledge_document_type",
 }
 
 EDITABLE_FIELDS = {
@@ -40,7 +39,6 @@ EDITABLE_FIELDS = {
     "default_case_document_type",
     "default_episode_document_type",
     "default_workitem_document_type",
-    "default_knowledge_document_type",
     "session_timeout_minutes",
     "session_absolute_hours",
     "retention_anonymous_days",
@@ -240,7 +238,7 @@ class TestFacilitySettingsForm:
         assert form["document_type"].value() == requested.pk
 
     def test_carrier_without_standard_is_ignored(self, facility, settings_obj):
-        assert get_default_document_type(facility, "unknown") is None
+        assert get_default_document_type(facility, DocumentType.EntityType.KNOWLEDGE) is None
 
     def test_prefill_only_applies_to_unbound_new_records(self, facility, settings_obj, staff_user, client_identified):
         configured = DocumentType.objects.create(facility=facility, name="Vorauswahl", entity_type="client")

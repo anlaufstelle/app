@@ -370,7 +370,7 @@ class TestHandoverScope:
         )
 
         client.force_login(staff_user)
-        response = client.get(reverse("core:zeitstrom"), {"view": "uebergabe"})
+        response = client.get(reverse("core:handover"))
 
         assert response.status_code == 200
         summary = response.context["uebergabe_summary"]
@@ -397,7 +397,7 @@ class TestHandoverScope:
         )
 
         client.force_login(staff_user)
-        response = client.get(reverse("core:zeitstrom"), {"view": "uebergabe"})
+        response = client.get(reverse("core:handover"))
 
         assert response.status_code == 200
         summary = response.context["uebergabe_summary"]
