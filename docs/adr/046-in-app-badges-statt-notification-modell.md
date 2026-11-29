@@ -68,7 +68,6 @@ Damit ist ein Badge ein verbesserter Pull-Hinweis, **keine Zustellgarantie**. We
 - Desktop und Mobil verwenden dieselbe Semantik. Die bestehenden 44-Pixel-Touchziele dürfen durch den Zähler nicht schrumpfen.
 - `0` rendert keinen Badge; große Werte dürfen als `99+` verdichtet werden, ohne den vollständigen zugänglichen Text zu verlieren.
 - Desktop- und Mobilnavigation teilen die pro Request berechneten Werte. Ein doppeltes Rendern darf keine doppelten Queries erzeugen; Query-Budgets und Rollen-/IDOR-Proben gehören zur Abnahme.
-- Sichtbare Online-Tabs aktualisieren die Navigationszähler alle 30 Sekunden sowie bei Rückkehr in den Tab oder Wiederherstellung der Verbindung. Die Hintergrundabfrage nutzt dieselben Rollen- und Einrichtungsgrenzen wie der Seitenaufruf. Sie verlängert die Sitzung nicht. #2036
 
 ## Wiedereröffnungs-Bedingungen
 

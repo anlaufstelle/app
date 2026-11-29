@@ -11,7 +11,6 @@ from django.utils.functional import Promise
 
 from core.models import Facility, KnowledgeArticleRevision
 from core.services.dashboard.statistics import STATISTICS_MAX_CUSTOM_RANGE_DAYS
-from core.services.knowledge_holds import articles_without_hold
 from core.services.knowledge_schema import KNOWLEDGE_CATEGORY
 
 UNCATEGORIZED = ":uncategorized"
@@ -71,8 +70,7 @@ def get_knowledge_statistic(
     document_type: str,
 ) -> dict:
     published = KnowledgeArticleRevision.objects.for_facility(facility).filter(published_at__isnull=False)
-    live_articles = articles_without_hold(facility).filter(deleted_at__isnull=True)
-    available = published.filter(article_id__in=live_articles.values("pk"))
+    available = published.filter(article__deleted_at__isnull=True)
     if date_from is None:
         date_from = (
             available.filter(published_at__date__lte=date_to)

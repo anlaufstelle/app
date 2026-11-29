@@ -7,9 +7,5 @@
   "/statistics": 1000,
   "/statistics/reports/export/ (PDF)": 5000,
   "/statistics/export/csv": 2000,
-  "/events/": 500,
-  "/events/new/": 1500,
-  "/partials/workitems/status/": 400,
-  "/partials/clients/autocomplete/": 750,
-  "/api/v1/offline/bundle/client/": 2500
+  "/events/": 500
 }

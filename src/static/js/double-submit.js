@@ -42,7 +42,7 @@
             if (event.defaultPrevented) return; // z.B. confirm-action hat abgebrochen
             var form = event.target;
             if (!(form instanceof HTMLFormElement)) return;
-            if (form.method === "dialog" || _isHtmxForm(form)) return;
+            if (_isHtmxForm(form)) return;
 
             if (form.dataset.submitting === "1") {
                 event.preventDefault(); // läuft bereits → 2. Submit blocken

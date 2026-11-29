@@ -260,8 +260,6 @@ document.addEventListener("alpine:init", () => {
     Alpine.data("conditionEvaluator", () => ({
         fields: {},
         conditions: [],
-        scope: null,
-        onChange: null,
 
         init() {
             const store = Alpine.store("fieldConditions");
@@ -287,8 +285,6 @@ document.addEventListener("alpine:init", () => {
             });
             this.conditions = payload.conditions || [];
 
-            this.scope = this.$el.closest("[data-condition-scope]") || this.$el;
-
             // Store-Map EINMALIG vollständig für alle Slugs befüllen (Alpine-
             // Reaktivität: keine neuen Keys nach der ersten Zuweisung). Die
             // Initial-Auswertung läuft synchron -> Kinder sehen sofort korrekt.
@@ -301,14 +297,8 @@ document.addEventListener("alpine:init", () => {
 
             // Delegierte Listener am Wurzelknoten (input UND change); ein
             // Doppelfeuer ist idempotent (recompute ist rein funktional).
-            this.onChange = (event) => this.onFieldEvent(event);
-            this.scope.addEventListener("input", this.onChange);
-            this.scope.addEventListener("change", this.onChange);
-        },
-
-        destroy() {
-            this.scope?.removeEventListener("input", this.onChange);
-            this.scope?.removeEventListener("change", this.onChange);
+            this.$el.addEventListener("input", (event) => this.onFieldEvent(event));
+            this.$el.addEventListener("change", (event) => this.onFieldEvent(event));
         },
 
         /** Leert Zustand und Store — alle Felder sichtbar (kein Erbe alter DocTypes). */
@@ -351,7 +341,7 @@ document.addEventListener("alpine:init", () => {
          * value) und normalisiert ihn (E11).
          */
         _readFieldValue(slug, fieldType) {
-            const root = this.scope;
+            const root = this.$el;
             const selector = '[name="' + slug + '"]';
             if (fieldType === FT_MULTI_SELECT) {
                 const checked = root.querySelectorAll('input[name="' + slug + '"]:checked');

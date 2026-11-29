@@ -83,7 +83,7 @@ def _meldung(exc):
 
 
 class EpisodeTemplateCaseView(StaffRequiredMixin, PaginatedListMixin, View):
-    """Pick an open case for an episode template from the dashboard."""
+    """Pick an open case for an episode template."""
 
     def get(self, request):
         facility = request.current_facility
@@ -107,8 +107,7 @@ class EpisodeTemplateCaseView(StaffRequiredMixin, PaginatedListMixin, View):
                 "case_links": [(case, template_url(template, case=case.pk)) for case in page],
                 "query": query,
                 "extra_params": urlencode({"template": template.pk, "q": query}),
-                # CRM: the picker is entered from the start-page block "Schnellvorlagen Episoden".
-                "back_link": object_back_link("core:dashboard", _("Startseite")),
+                "back_link": object_back_link("core:case_list", _("Fälle")),
             },
         )
 

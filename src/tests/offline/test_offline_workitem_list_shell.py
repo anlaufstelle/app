@@ -69,10 +69,6 @@ class TestOfflineWorkItemListShellMarkup:
     def test_row_testid_present(self, body):
         assert 'data-testid="offline-workitem-row"' in body
 
-    def test_displays_the_existing_task_id_on_cached_rows(self, body):
-        assert 'role="columnheader">ID</div>' in body
-        assert 'data-label="ID"' in body and 'x-text="wi.pk"' in body
-
     def test_column_headers(self, body):
         for header in ("Aufgabe", "Person", "Status", "Fällig"):
             assert header in body

@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load core_tags i18n %}
+{% load i18n %}
 
 {% block title %}{% trans "Leitungs-Arbeitszentrale" %} – Anlaufstelle{% endblock %}
 
@@ -21,7 +21,6 @@
 {% if not is_storage %}
 <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6" data-testid="lead-dashboard-cards">
     {% for widget in widgets %}
-    {% with template_panel=quick_template_panels|get_item:widget %}
     {% if widget == "deletion_requests" %}
     <a href="{% url 'core:deletion_request_list' %}" class="card p-4 hover:border-accent transition-colors block">
         <div class="text-[12px] text-ink-muted uppercase tracking-wide">{% trans "Löschanträge" %}</div>
@@ -34,9 +33,13 @@
         <div class="text-[28px] font-bold text-ink mt-1" data-testid="card-retention-proposals">{{ pending_retention_proposals }}</div>
         <div class="text-[12px] text-ink-soft mt-1">{% trans "ausstehend" %}</div>
     </a>
-    {% elif template_panel %}
+    {% elif widget == "quick_templates" %}
     <div class="md:col-span-3">
-        {% include "core/dashboard/partials/quick_templates.html" with panel=template_panel only %}
+        {% include "core/dashboard/partials/quick_templates.html" %}
+    </div>
+    {% elif widget == "day_window" %}
+    <div class="md:col-span-3" data-dashboard-widget="{{ widget }}">
+        {% include "core/dashboard/partials/day_window.html" with day_window=day_window only %}
     </div>
     {% elif widget == "statistics" %}
     <a href="{% url 'core:statistics' %}" class="card p-4 hover:border-accent transition-colors block">
@@ -52,7 +55,6 @@
     {% else %}
     {% include "core/dashboard/partials/work_widget.html" %}
     {% endif %}
-    {% endwith %}
     {% endfor %}
 </div>
 {% else %}
