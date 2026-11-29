@@ -129,3 +129,45 @@ def test_dashboard_layout_database_scope(request, staff_user, admin_user, super_
     with as_rls_role(role, other_facility.pk):
         assert list(PersonalDashboardLayout.objects.values_list("pk", flat=True)) == [foreign.pk]
         assert PersonalDashboardLayout.objects.filter(pk=own.pk).update(widgets=["tally"]) == 0
+
+
+def test_existing_template_widgets_survive_saving_their_displayed_order(client, admin_user, facility):
+    stored = ["quick_templates_articles", "metrics", "quick_templates_clients"]
+    preference = PersonalDashboardLayout.objects.create(owner=admin_user, facility=facility, widgets=stored)
+    client.force_login(admin_user)
+    editor_url = reverse("core:dashboard_layout")
+    editor = client.get(editor_url)
+    visible = [row["key"] for row in editor.context["rows"] if row["visible"]]
+
+    assert visible == stored
+    assert client.post(editor_url, editor_data(editor, visible=visible)).status_code == 302
+    preference.refresh_from_db()
+    assert preference.widgets == stored
+
+    body = client.get(reverse("core:home")).content
+    assert body.index(b'data-testid="dashboard-quick-templates-articles"') < body.index(
+        b'data-testid="dashboard-quick-templates-clients"'
+    )
+
+
+def test_saving_while_people_are_off_preserves_their_template_widget_positions(
+    client, admin_user, facility, settings_obj
+):
+    stored = ["quick_templates_episodes", "metrics", "quick_templates_clients", "quick_templates_cases"]
+    preference = PersonalDashboardLayout.objects.create(owner=admin_user, facility=facility, widgets=stored)
+    client.force_login(admin_user)
+    editor_url = reverse("core:dashboard_layout")
+
+    settings_obj.feature_clients = False
+    settings_obj.save(update_fields=["feature_clients"])
+    editor = client.get(editor_url)
+    keys = [row["key"] for row in editor.context["rows"]]
+    assert set(stored).intersection(keys) == {"metrics"}
+    assert client.post(editor_url, editor_data(editor, visible=["metrics"])).status_code == 302
+    preference.refresh_from_db()
+    assert preference.widgets == stored
+
+    settings_obj.feature_clients = True
+    settings_obj.save(update_fields=["feature_clients"])
+    editor = client.get(editor_url)
+    assert [row["key"] for row in editor.context["rows"] if row["visible"]] == stored
