@@ -175,6 +175,11 @@ HELP_PAGES = {
                     "Kleinstfallzahlen werden unterdrückt, Personen-Pseudonyme fehlen."
                 ),
                 _(
+                    "Beim Bericht „Beispiel: Ereignisse je Dokumentationstyp“ kann die Einrichtung ein "
+                    "Balkendiagramm anzeigen. Eine Lücke mit Gedankenstrich kennzeichnet unterdrückte Werte. "
+                    "„Daten als Tabelle“ zeigt dieselben Werte. Downloads bleiben Tabellen."
+                ),
+                _(
                     "Die Ereignisliste (intern) in der Übersicht enthält Einzelereignisse mit "
                     "Pseudonymen; diese bleiben personenbezogen. Unterdrückte Berichtszahlen "
                     "allein garantieren ebenfalls keine Anonymität."
@@ -278,6 +283,11 @@ HELP_PAGES = {
             topics=(
                 _("Hier werden Zugänge, Einstellungen, Dokumentationstypen und Feldvorlagen gepflegt."),
                 _("Bedingungen können Felder abhängig von bereits erfassten Angaben ein- oder ausblenden."),
+                _(
+                    "Unter „Berichte“ sieht die Anwendungsbetreuung, welche Typen und Felder einen Bericht speisen. "
+                    "Hier lassen sich Berichtskarten ausblenden und sortieren sowie Spalten und erlaubte "
+                    "Darstellungen wählen."
+                ),
             ),
             sections=(
                 HelpSection(
