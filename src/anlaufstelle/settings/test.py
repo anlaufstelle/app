@@ -1,6 +1,7 @@
 """Test-spezifische Settings — optimiert für schnelle Test-Läufe."""
 
 import atexit
+import fcntl
 import os
 import shutil
 import tempfile
@@ -68,12 +69,52 @@ if _mutmut_db_slot >= 0:
 # tree and must not import from ``scripts/`` (Refs #1600).
 _TEST_MEDIA_PARENT_ENV = "ANLAUFSTELLE_TEST_MEDIA_PARENT"
 
+# A process killed by a signal never runs ``atexit`` and leaves its directory
+# behind (review of Refs #3121). Each directory therefore carries the process ID
+# in its name and an owner lock that the process holds for its lifetime. When a
+# new directory is created, sibling directories of the same user whose lock can
+# be taken are removed: a held lock means a live owner (or a forked child of
+# it), and the lock works across PID namespaces, unlike a PID check. Directories
+# without a lock file are never touched.
+_OWNER_LOCK_NAME = ".owner.lock"
+_OWNER_LOCKS: list[int] = []
+
+
+def _owner_is_alive(directory: Path) -> bool:
+    try:
+        descriptor = os.open(directory / _OWNER_LOCK_NAME, os.O_RDWR | os.O_NOFOLLOW)
+    except OSError:
+        return True  # no lock file: cannot be judged, keep it
+    try:
+        fcntl.flock(descriptor, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError:
+        return True
+    finally:
+        os.close(descriptor)
+    return False
+
+
+def _remove_orphaned_directories(parent: Path, own: Path) -> None:
+    for candidate in parent.glob("anlaufstelle-test-*-*"):
+        try:
+            if candidate == own or candidate.is_symlink() or not candidate.is_dir():
+                continue
+            if candidate.stat().st_uid != os.getuid() or not candidate.name.split("-")[2].isdigit():
+                continue
+        except OSError:
+            continue
+        if not _owner_is_alive(candidate):
+            shutil.rmtree(candidate, ignore_errors=True)
+
 
 def _fresh_process_directory() -> Path:
     parent = os.environ.get(_TEST_MEDIA_PARENT_ENV, "").strip()
-    directory = Path(
-        tempfile.mkdtemp(prefix="anlaufstelle-test-", dir=parent if parent and os.path.isdir(parent) else None)
-    )
+    base = parent if parent and os.path.isdir(parent) else tempfile.gettempdir()
+    directory = Path(tempfile.mkdtemp(prefix=f"anlaufstelle-test-{os.getpid()}-", dir=base))
+    lock = os.open(directory / _OWNER_LOCK_NAME, os.O_RDWR | os.O_CREAT, 0o600)
+    fcntl.flock(lock, fcntl.LOCK_EX)
+    _OWNER_LOCKS.append(lock)  # held until the process ends
+    _remove_orphaned_directories(Path(base), directory)
     owner = os.getpid()
 
     def _remove() -> None:
