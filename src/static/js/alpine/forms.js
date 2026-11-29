@@ -577,7 +577,7 @@ document.addEventListener("alpine:init", () => {
                     // Zuordnung (``views/events.py``, derselbe Dokumentations-
                     // typ steht dabei bereits fest). Die volle
                     // ``updateAnonymousAllowed`` mit ihrem Clear-Nebeneffekt
-                    // bleibt dem echten Typwechsel unten (``htmx:afterSwap``)
+                    // bleibt dem echten Typwechsel unten (``htmx:beforeRequest``)
                     // vorbehalten — nur DORT hat der Browser keine Ahnung, ob
                     // die zuvor gewaehlte Person die neu verlangte Stufe
                     // erreicht.
@@ -598,19 +598,15 @@ document.addEventListener("alpine:init", () => {
                     // einmal je REALEM Request (auch bei synthetischen Events
                     // und abgebrochenen Vorgaengern) und kann nicht mehr vom
                     // Swap-Kanal wegdriften.
-                    // The evaluation waits for the swap of the type fields: the
-                    // person can still keep the previous type in the type switch
-                    // dialog (``document-type-switch.js``), and then nothing changes.
+                    // ``htmx:beforeRequest`` feuert synchron am ausloesenden
+                    // Element, BEVOR der Request rausgeht (verifiziert an
+                    // ``static/js/htmx.min.js`` 2.0.10) — also ohne UI-Lag,
+                    // anders als ``htmx:afterSwap``. Muster:
+                    // ``confirmDynamicDataLoss.init()`` weiter oben.
                     const docTypeSelect = this.$refs.docTypeSelect;
                     if (docTypeSelect) {
                         docTypeSelect.addEventListener("htmx:beforeRequest", () => {
                             this.fieldsPending = true;
-                        });
-                        const dynamicFields = this.$el.querySelector("#dynamic-fields");
-                        dynamicFields?.addEventListener("htmx:afterSwap", (event) => {
-                            // htmx:afterSwap bubbles: a swap inside the type fields must not
-                            // clear the chosen person.
-                            if (event.target !== dynamicFields) return;
                             this.updateAnonymousAllowed(docTypeSelect);
                         });
                         // Fires after the swap, also for failed requests; a replaced
@@ -659,10 +655,6 @@ document.addEventListener("alpine:init", () => {
                 },
                 updateAnonymousAllowed(selectEl) {
                     if (!selectEl) return;
-                    // The stage is evaluated after the type fields swap, so a search
-                    // typed meanwhile ran with the previous type's contact level:
-                    // repeat it for the new type instead of dropping it.
-                    const repeatSearch = this.show && this.unconfirmedQuery;
                     this.resetSearch();
                     this._updateStageInfo(selectEl);
                     if (this.minStage && this.selectedId) {
@@ -679,7 +671,6 @@ document.addEventListener("alpine:init", () => {
                     } else if (!this.minStage) {
                         this.selectionCleared = false;
                     }
-                    if (repeatSearch) this.fetchResults();
                 },
                 afterSelect(item) {
                     this.loadCasesForClient(item.id);

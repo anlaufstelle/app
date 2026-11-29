@@ -678,10 +678,8 @@ class TestFieldTemplateCrud:
             expect(page.get_by_role("checkbox", name="Feldwerte in Listen als Badge anzeigen")).to_be_checked()
             page.goto(f"{base_url}{FIELDTEMPLATE_LIST}?q={name}", wait_until="domcontentloaded")
 
-            # Deaktivieren führt auf die Bestätigungsseite (#3043); erst dort wird deaktiviert.
+            # Deaktivieren (Toggle) → Status Inaktiv.
             row.locator('[data-testid="fieldtemplate-toggle-btn"]').click()
-            page.wait_for_url(re.compile(r"/config/field-templates/[0-9a-f-]+/toggle-active/$"))
-            page.locator('[data-testid="fieldtemplate-deactivate-btn"]').click()
             page.wait_for_url(re.compile(r"/config/field-templates/$"))
             page.goto(f"{base_url}{FIELDTEMPLATE_LIST}?q={name}", wait_until="domcontentloaded")
             expect(self._row(page, name)).to_contain_text("Inaktiv", timeout=10000)
@@ -882,12 +880,9 @@ class TestFieldBoard:
             card = page.locator(f'[data-testid="field-group"][data-group-id="{gpk}"]')
             expect(card.locator("h3")).to_contain_text(renamed, timeout=10000)
 
-            # Feld entfernen — seit #3043 über eine Bestätigungsseite statt eines Browser-Dialogs.
+            # Feld entfernen — seit #1725 fragt hx-confirm vorher nach (wie Goals, C6).
+            page.once("dialog", lambda dialog: dialog.accept())
             card.locator('[data-testid="field-row"]:has-text("Dauer") [data-testid="field-remove-btn"]').click()
-            page.wait_for_url(re.compile(r"/config/document-types/[0-9a-f-]+/fields/[0-9a-f-]+/remove/$"))
-            page.locator('[data-testid="field-remove-confirm"]').click()
-            page.wait_for_url(re.compile(rf"/config/document-types/{pk}/$"))
-            card = page.locator(f'[data-testid="field-group"][data-group-id="{gpk}"]')
             expect(card.locator('[data-testid="field-row"]')).to_have_count(0, timeout=10000)
 
             # Gruppe löschen.
