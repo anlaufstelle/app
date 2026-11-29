@@ -566,3 +566,25 @@ def test_reader_category_filter_uses_the_published_revision_and_combines_with_se
     empty = client.get(index, {"category": "internes"})
     assert empty.context["result_count"] == 0
     assert "Keine passenden Artikel gefunden." in empty.content.decode()
+
+
+def test_editor_names_the_type_and_explains_publication_visibility(client, facility, lead_user):
+    document_type = DocumentType.objects.create(
+        facility=facility, name="Merkblatt Datenschutz", entity_type=DocumentType.EntityType.KNOWLEDGE
+    )
+    assign_knowledge_core_fields(document_type)
+    article = save_article(
+        facility,
+        lead_user,
+        {"artikel-titel": "Vordruck", "artikel-kategorie": "checklisten", "artikel-inhalt": "Abschnitt"},
+        document_type=document_type,
+    )
+    client.force_login(lead_user)
+    response = client.get(reverse("core:knowledge_edit", args=[article.pk]))
+    assert response.status_code == 200
+    content = response.content.decode()
+    assert "Dokumentationstyp · Merkblatt Datenschutz" in content
+    assert (
+        "Veröffentlichte Artikel sind für Mitarbeitende dieser Einrichtung sichtbar, "
+        "deren Rolle die Sensibilitätsstufe des Dokumentationstyps umfasst."
+    ) in content
