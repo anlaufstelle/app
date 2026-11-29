@@ -21,7 +21,9 @@ def _make_env(**overrides):
     return env
 
 
-@pytest.mark.parametrize("target", ["dco-check", "mutation", "mutation-report", "mutation-delta", "mutation-skipped"])
+@pytest.mark.parametrize(
+    "target", ["dco-check", "mutation", "mutation-report", "mutation-delta", "mutation-skipped", "mutation-file-scores"]
+)
 def test_stripped_dev_targets_report_unavailable(tmp_path, target):
     shutil.copyfile(ROOT / "Makefile", tmp_path / "Makefile")
     result = subprocess.run(
@@ -129,6 +131,34 @@ def test_delta_requires_base_before_calling_available_runner(tmp_path):
     assert result.returncode != 0
     assert "BASE=<tag/ref> required" in result.stdout
     assert "RUNNER_CALLED" not in result.stdout
+
+
+@pytest.mark.parametrize(
+    ("variables", "arguments"),
+    [
+        ([], ""),
+        (
+            ["MUTANTS=run/mutants", "TRIAGE=reg.tsv", "STRICT=1", "JSON=1"],
+            " --mutants run/mutants --triage reg.tsv --strict --json",
+        ),
+        (["STRICT=0"], ""),
+    ],
+)
+def test_file_scores_target_passes_options_to_the_available_report(tmp_path, variables, arguments):
+    shutil.copyfile(ROOT / "Makefile", tmp_path / "Makefile")
+    report = tmp_path / "scripts" / "dev" / "mutation_file_scores.py"
+    report.parent.mkdir(parents=True)
+    report.touch()
+    result = subprocess.run(
+        ["make", "mutation-file-scores", "PYTHON=echo REPORT", *variables],
+        env=_make_env(),
+        cwd=tmp_path,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert result.stdout.strip() == f"REPORT scripts/dev/mutation_file_scores.py{arguments}"
 
 
 def test_public_delta_without_base_reports_unavailable(tmp_path):

@@ -24,7 +24,7 @@ export CI_LOCK CI_LOCK_TIMEOUT
 # Lauf dann am Laufen, ohne dass jemand das Rezept patchen muss.
 AUDIT_LEVEL ?= moderate
 
-.PHONY: dev setup db tailwind migrate run run-http ssl-cert seed ci ci-locked test-e2e-locked test-e2e-halves-locked test-e2e-slice test-e2e-slice-locked verify-fast build lint typecheck test test-js test-e2e test-e2e-halves test-focus test-parallel test-e2e-parallel test-e2e-smoke test-a11y test-a11y-locked check deps-lock deps-check audit-js maintenance-on maintenance-off deploy-dev dev-bootstrap dev-logs dev-shell dev-seed dev-backup dev-status deploy-demo demo-seed demo-status demo-logs clean test-matrix-index test-matrix-index-check verify-matrix-drift verify-translation-versions verify-release-test-guard mutation mutation-report worktree worktree-rm ci-coverage docs-screens release-gates release-preflight release-verify-public release-verify-tags verify-vendor-js-sync verify-agent-docs-sync sync-vendor-js verify-css-fresh ci-release ci-release-locked test-parallel-cov test-e2e-parallel-locked changelog-check release-stamp release-stamp-check mutation-delta mutation-skipped dco-check scan-images
+.PHONY: dev setup db tailwind migrate run run-http ssl-cert seed ci ci-locked test-e2e-locked test-e2e-halves-locked test-e2e-slice test-e2e-slice-locked verify-fast build lint typecheck test test-js test-e2e test-e2e-halves test-focus test-parallel test-e2e-parallel test-e2e-smoke test-a11y test-a11y-locked check deps-lock deps-check audit-js maintenance-on maintenance-off deploy-dev dev-bootstrap dev-logs dev-shell dev-seed dev-backup dev-status deploy-demo demo-seed demo-status demo-logs clean test-matrix-index test-matrix-index-check verify-matrix-drift verify-translation-versions verify-release-test-guard mutation mutation-report worktree worktree-rm ci-coverage docs-screens release-gates release-preflight release-verify-public release-verify-tags verify-vendor-js-sync verify-agent-docs-sync sync-vendor-js verify-css-fresh ci-release ci-release-locked test-parallel-cov test-e2e-parallel-locked changelog-check release-stamp release-stamp-check mutation-delta mutation-skipped mutation-file-scores dco-check scan-images
 
 .PHONY: i18n-check i18n-update
 
@@ -560,6 +560,16 @@ mutation-report:
 # Braucht keinen Mutationslauf; der Bericht liest ausschliesslich den Quelltext.
 mutation-skipped:
 	@if [ -f scripts/dev/mutation_skipped_functions.py ]; then $(PYTHON) scripts/dev/mutation_skipped_functions.py; else echo "mutation-skipped: not available in the public source tree (maintainer tool)"; fi
+
+# Mutationsquote je Datei gegen den Mindestwert (Refs #3121): 70 %, fuer
+# sicherheitsnahe Module 85 % (scripts/dev/mutation_security_modules.txt).
+# Liest Laufmanifest und Rohurteile unter mutants/, startet keinen Lauf.
+# Optional: MUTANTS=<mutants-Verzeichnis>, TRIAGE=<register.tsv>,
+# STRICT=1 (Exit 1 bei Unterschreitung), JSON=1.
+# Maintainer-/dev-only: Das Skript wird aus dem Public-Snapshot gestrippt.
+mutation-file-scores:
+	@if [ -f scripts/dev/mutation_file_scores.py ]; then $(PYTHON) scripts/dev/mutation_file_scores.py$(if $(MUTANTS), --mutants "$(MUTANTS)",)$(if $(TRIAGE), --triage "$(TRIAGE)",)$(if $(filter 1,$(STRICT)), --strict,)$(if $(filter 1,$(JSON)), --json,); \
+	else echo "mutation-file-scores: not available in the public source tree (maintainer tool)"; fi
 
 # Versions-Stempel des Doc-Sync §1.2 (Refs #1953): schreibt alle "Immer"-
 # Stellen (SECURITY.md-Tabelle, threat-model-Header, README-Banner,
