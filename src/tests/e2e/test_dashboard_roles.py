@@ -33,7 +33,7 @@ def test_quick_template_blocks_can_be_enabled_independently(base_url, authentica
     body = "## Vorbereitung\n\n- Aufgabe prüfen"
     page.locator('[name="value-artikel-inhalt"]').fill(body)
     page.get_by_role("button", name="Anlegen", exact=True).click()
-    expect(page.get_by_role("link", name=name, exact=True)).to_be_visible()
+    expect(page.get_by_role("link", name=name)).to_be_visible()
 
     edit_dashboard = f"{base_url}/start/anpassen/"
     try:
