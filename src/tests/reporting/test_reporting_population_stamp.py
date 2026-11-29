@@ -80,6 +80,7 @@ class TestGrundgesamtheitInDenArtefakten:
         seite = render_to_string(
             "core/export/sample_report_1_pdf.html",
             {
+                "show_person_metrics": True,
                 "stats": suppress_sample_report_1_stats(
                     facility,
                     {
