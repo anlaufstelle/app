@@ -247,6 +247,7 @@ AUDIT_DETAIL_KEYS: dict[str, str] = {
     "code": "Fehlerschluessel eines WebAuthn-Vorgangs — feste Slugs",
     "command": "Name des ausloesenden Management-Commands",
     "operation": "Art einer Konfigurations-Umsortierung — feste Slugs",
+    "report_card_reshown": "Registry slug of a report card made visible again",
     "trigger": "Ausloeser eines Loesch-/Entsperr-Vorgangs — feste Slugs",
     "unlocked_by": "Art der Lockout-Aufhebung — feste Slugs",
     "kind": "Art eines Breach-Detection-Treffers — feste Slugs",

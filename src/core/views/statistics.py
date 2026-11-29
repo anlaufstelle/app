@@ -27,6 +27,7 @@ from core.reporting.data_source import (
 from core.reporting.db_guard import reporting_statement_timeout
 from core.reporting.export import SUPPORTED_FORMATS, enforce_suppression_contract, export_dataset
 from core.reporting.registry import get_available_backends, get_backend_or_404
+from core.services.config.report_display import ordered_report_cards
 from core.services.dashboard import (
     InvalidStatisticsPeriodError,
     aggregate_trend_segments,
@@ -311,7 +312,7 @@ class StatisticsView(LeadOrAdminRequiredMixin, HTMXPartialMixin, View):
             return htmx_absage(str(exc), status=400)
 
         view_mode = parse_statistics_view(request.GET)
-        report_backends = get_available_backends(facility) if view_mode else []
+        available_report_backends = get_available_backends(facility) if view_mode else []
         selected_doc_type = None if view_mode else resolve_document_type_filter(facility, request.GET)
         stats = None
         data_source = LIVE if selected_doc_type is not None else SNAPSHOT_HYBRID
@@ -327,7 +328,7 @@ class StatisticsView(LeadOrAdminRequiredMixin, HTMXPartialMixin, View):
         # entfaellt damit ersatzlos. Das Panel wird nur im Berichte-Modus
         # gebaut: ``build_dataset`` ist teuer und hat auf der Uebersicht nichts
         # zu suchen.
-        selected_backend = resolve_report_backend(report_backends, request.GET)
+        selected_backend = resolve_report_backend(available_report_backends, request.GET)
         # Refs #2070: fehlerisoliert — ein defektes Backend kostet seine eigene
         # Vorschau, nicht die ganze Seite (Kennzahlen, Diagramme, Kartenliste).
         report_panel = (
@@ -374,7 +375,12 @@ class StatisticsView(LeadOrAdminRequiredMixin, HTMXPartialMixin, View):
             "document_types": event_document_types(facility),
             # M5 P5 (Refs #1061): Berichts-Plugins (z. B. "Beispiel-Sachbericht")
             # fuer die Berichtsliste — nur fuer diese Facility verfuegbare.
-            "report_backends": report_backends,
+            "report_backends": (
+                ordered_report_cards(facility, available_backends=available_report_backends)
+                if available_report_backends
+                else []
+            ),
+            "has_available_reports": bool(available_report_backends),
             "selected_backend": selected_backend,
             # Refs #1804: Der Zeitraum reist an den Karten-Links mit — sonst
             # faellt er beim ersten Berichtswechsel auf die Vorgabe zurueck.

@@ -1,0 +1,84 @@
+"""Store the card layout separately from reporting availability."""
+
+from hashlib import sha256
+
+from django.utils.translation import gettext as _
+
+from core.models import AuditLog, ReportDisplaySetting
+from core.reporting.registry import get_available_backends, get_backends
+from core.services.audit import log_audit_event
+from core.services.dynamic_protection import configuration_write
+
+
+class StaleReportDisplayError(ValueError):
+    pass
+
+
+def report_display_layout(facility, slugs):
+    """Return {slug: visible} in configured order, then unconfigured slugs."""
+    configured = dict(
+        ReportDisplaySetting.objects.for_facility(facility)
+        .filter(report_slug__in=slugs)
+        .order_by("sort_order", "report_slug")
+        .values_list("report_slug", "is_visible")
+    )
+    for slug in sorted(slugs):
+        configured.setdefault(slug, True)
+    return configured
+
+
+def report_display_revision(facility, layout):
+    return sha256(repr((facility.pk, tuple(layout.items()))).encode()).hexdigest()
+
+
+def ordered_report_cards(facility, *, available_backends=None):
+    if available_backends is None:
+        available_backends = get_available_backends(facility)
+    backends = {backend.slug: backend for backend in available_backends}
+    return [backends[slug] for slug, visible in report_display_layout(facility, backends).items() if visible]
+
+
+def save_report_display(request, order, visible, revision):
+    facility = request.current_facility
+    slugs = {backend.slug for backend in get_backends()}
+    visible_slugs = set(visible)
+    if len(order) != len(slugs) or set(order) != slugs or len(visible) != len(visible_slugs) or visible_slugs - slugs:
+        raise ValueError(_("Die übergebenen Berichte stimmen nicht mit der Berichtsliste überein."))
+
+    with configuration_write(facility.pk):
+        before = report_display_layout(facility, slugs)
+        if revision != report_display_revision(facility, before):
+            raise StaleReportDisplayError(
+                _("Die Berichtskarten wurden inzwischen geändert. Prüfen Sie den aktuellen Stand.")
+            )
+
+        changed_visibility = [slug for slug in order if before[slug] != (slug in visible_slugs)]
+        reordered = list(before) != order
+        if not reordered and not changed_visibility:
+            return
+
+        settings = [
+            ReportDisplaySetting(
+                facility=facility, report_slug=slug, is_visible=slug in visible_slugs, sort_order=index
+            )
+            for index, slug in enumerate(order)
+        ]
+        ReportDisplaySetting.objects.bulk_create(
+            settings,
+            update_conflicts=True,
+            unique_fields=["facility", "report_slug"],
+            update_fields=["is_visible", "sort_order"],
+        )
+        if reordered:
+            log_audit_event(
+                request,
+                AuditLog.Action.CONFIG_UPDATE,
+                target_type="ReportDisplaySetting",
+                detail={"operation": "report_card_order", "changed_fields": ["sort_order"]},
+            )
+        for setting in settings:
+            if setting.report_slug in changed_visibility:
+                detail = {"backend": setting.report_slug, "changed_fields": ["is_visible"]}
+                if setting.is_visible:
+                    detail["report_card_reshown"] = setting.report_slug
+                log_audit_event(request, AuditLog.Action.CONFIG_UPDATE, target_obj=setting, detail=detail)

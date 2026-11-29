@@ -7,5 +7,11 @@
     <p class="mt-2 text-sm text-ink-muted">{% trans "Grundgesamtheit" %} · {{ report.backend.population_label }}</p>
 {% endif %}
 {% if not report.available %}
-    <p class="mt-2 text-sm text-ink-muted">{% trans "Im Bereich Statistik ausgeblendet." %}</p>
+    <p class="mt-2 text-sm text-ink-muted">
+        {% if report_board %}
+            {% trans "Der Bericht ist für diese Einrichtung derzeit nicht verfügbar." %}
+        {% else %}
+            {% trans "Im Bereich Statistik ausgeblendet." %}
+        {% endif %}
+    </p>
 {% endif %}
