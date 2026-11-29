@@ -1,4 +1,4 @@
 {% load i18n %}
 <p id="knowledge-search-status" role="status" aria-live="polite" class="sr-only"{% if partial %} hx-swap-oob="innerHTML"{% endif %}>
-    {% if q %}{% blocktrans count count=result_count %}{{ count }} Artikel gefunden.{% plural %}{{ count }} Artikel gefunden.{% endblocktrans %}{% endif %}
+    {% if q or category %}{% blocktrans count count=result_count %}{{ count }} Artikel gefunden.{% plural %}{{ count }} Artikel gefunden.{% endblocktrans %}{% endif %}
 </p>

@@ -21,6 +21,7 @@
             </div>
         </div>
         {% endif %}
+        <p class="text-sm text-ink-muted">{% trans "Veröffentlichte Artikel sind für Mitarbeitende dieser Einrichtung sichtbar, deren Rolle die Sensibilitätsstufe des Dokumentationstyps umfasst." %}</p>
         <p class="text-sm text-ink-muted">{% trans "Bitte keine Klarnamen oder besonders schützenswerten Angaben eintragen." %}</p>
         {% for field in form.hidden_fields %}
             {{ field }}

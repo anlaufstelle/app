@@ -57,3 +57,10 @@ it("leaves HTMX forms to their own lifecycle", () => {
     expect(target.dataset.submitting).toBeUndefined();
     expect(submit(target).defaultPrevented).toBe(false);
 });
+it("allows a native dialog form to close more than once", () => {
+    const target = form('method="dialog"');
+    expect(submit(target).defaultPrevented).toBe(false);
+    vi.advanceTimersByTime(0);
+    expect(target.querySelector("button").disabled).toBe(false);
+    expect(submit(target).defaultPrevented).toBe(false);
+});

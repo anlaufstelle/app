@@ -12506,6 +12506,10 @@ msgstr "Diese Höchstfrist in Tagen verkürzt nur die Frist der Kontaktstufe; ei
 msgid "Für Auswahl- und Mehrfachauswahl-Felder enthält dieses Feld die wählbaren Werte. Beispiel: [{\"slug\": \"beratung\", \"label\": \"Beratung\"}]. Bei anderen Feldtypen leer lassen. Nicht mehr benötigte Optionen deaktivieren statt entfernen."
 msgstr "Für Auswahl- und Mehrfachauswahl-Felder enthält dieses Feld die wählbaren Werte. Beispiel: [{\"slug\": \"beratung\", \"label\": \"Beratung\"}]. Bei anderen Feldtypen leer lassen. Nicht mehr benötigte Optionen deaktivieren statt entfernen."
 
+#: src/templates/core/knowledge/_editor.html:22
+msgid "Veröffentlichte Artikel sind für Mitarbeitende dieser Einrichtung sichtbar, deren Rolle die Sensibilitätsstufe des Dokumentationstyps umfasst."
+msgstr "Veröffentlichte Artikel sind für Mitarbeitende dieser Einrichtung sichtbar, deren Rolle die Sensibilitätsstufe des Dokumentationstyps umfasst."
+
 #: src/core/forms/legal_holds.py:13
 msgid "Bitte keine Klarnamen oder besonders schützenswerten Angaben eintragen."
 msgstr "Bitte keine Klarnamen oder besonders schützenswerten Angaben eintragen."
@@ -17985,6 +17989,30 @@ msgstr "Geben Sie eine vollständige HTTP- oder HTTPS-Adresse ein."
 #: src/core/retention/legal_holds.py:759
 msgid "Für diesen Datensatz besteht eine aktive Aufbewahrungssperre."
 msgstr "Für diesen Datensatz besteht eine aktive Aufbewahrungssperre."
+
+#: src/core/services/dashboard/layout.py:22
+msgid "Schnellvorlagen Personen"
+msgstr "Schnellvorlagen Personen"
+
+#: src/core/services/dashboard/layout.py:28
+msgid "Schnellvorlagen Fälle"
+msgstr "Schnellvorlagen Fälle"
+
+#: src/core/services/dashboard/layout.py:34
+msgid "Schnellvorlagen Episoden"
+msgstr "Schnellvorlagen Episoden"
+
+#: src/core/services/dashboard/layout.py:36
+msgid "Zum Fallbereich"
+msgstr "Zum Fallbereich"
+
+#: src/core/services/dashboard/layout.py:40
+msgid "Schnellvorlagen Aufgaben"
+msgstr "Schnellvorlagen Aufgaben"
+
+#: src/core/services/dashboard/layout.py:46
+msgid "Schnellvorlagen Artikel"
+msgstr "Schnellvorlagen Artikel"
 
 msgid "Bedingungen mit dieser Feldvorlage werden bei der Erfassung nicht ausgewertet, solange das Feld inaktiv ist."
 msgstr "Bedingungen mit dieser Feldvorlage werden bei der Erfassung nicht ausgewertet, solange das Feld inaktiv ist."

@@ -154,7 +154,8 @@ Felder, die üblichen Formularmeldungen und den gemeinsamen Tabellenrahmen.
 
 **Wissen.** Der Bereich verwendet dieselbe Kopfzeilensuche, dieselben
 Feldvorlagen und denselben Formularaufbau. Die Übersicht gruppiert Artikel
-nach Kategorie. In der Leseansicht führt ein Inhaltsverzeichnis zu den
+nach Kategorie. Kategorieauswahl und Kopfsuche filtern die veröffentlichten Fassungen gemeinsam.
+In der Leseansicht führt ein Inhaltsverzeichnis zu den
 Überschriften, auf schmalen Ansichten steht es vor dem Artikeltext.
 Markdown-Tabellen behalten ihre Spalten und lassen sich bei Überbreite innerhalb
 des Artikels horizontal scrollen. Die Redaktion verwendet den gemeinsamen Tabellenrahmen mit Titel, Kategorie,
@@ -169,8 +170,9 @@ Die Zusatzfelder erscheinen bei der Auswahl und bleiben per „Zusatzfelder lade
 auch ohne JavaScript erreichbar. Eine Rückfrage nennt die beim Wechsel zu
 verwerfenden Angaben. Titel, Kategorie und Text bleiben im Formular.
 Die Redaktionsliste übernimmt das gemeinsame Ansichten-Menü, die Spaltenwahl,
-die Sortierung und die Sammelauswahl mit Prüfseite. Die Wahl eines Artikeltyps
-öffnet dessen filterbare Zusatzfelder im Filterpanel. Eine gespeicherte Ansicht
+die Sortierung und die Sammelauswahl mit Prüfseite. Das Filterpanel zeigt die sichtbaren
+filterbaren Zusatzfelder der Artikeltypen. Eine Typauswahl begrenzt sie auf diesen Typ.
+Eine gespeicherte Ansicht
 verknüpft die Bedingungen mit der Spaltenreihenfolge und Sortierung.
 In der Redaktion können sichtbare Spalten den Artikel öffnen. Standard ist der
 Titel. Die Spalte **Aktionen** steht am Ende und enthält **Öffnen**, wenn die

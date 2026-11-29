@@ -10,6 +10,7 @@
         <div>
             <h1 data-mobile-heading class="text-[22px] font-bold text-ink">{% if article %}{% trans "Artikel bearbeiten" %}{% else %}{% trans "Artikel anlegen" %}{% endif %}</h1>
             {% if article %}<p class="mt-1 text-sm text-ink-muted break-words">{{ article.latest_revision.title }}</p>{% endif %}
+            {% if article and document_type %}<p class="mt-1 text-sm text-ink-muted break-words">{% trans "Dokumentationstyp" %} · {{ document_type.name }}</p>{% endif %}
         </div>
         {% if article and not article.archived_at and not current.archived_at %}
         <div class="flex flex-wrap gap-2">

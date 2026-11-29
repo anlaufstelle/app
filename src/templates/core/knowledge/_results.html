@@ -19,7 +19,7 @@
     </section>
     {% endfor %}
 </div>
-{% elif q %}
+{% elif q or category %}
     {% trans "Keine passenden Artikel gefunden." as empty_message %}
     {% include "components/_empty_state.html" with icon="search" message=empty_message only %}
 {% else %}
