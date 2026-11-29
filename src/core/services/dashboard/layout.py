@@ -5,50 +5,7 @@ from django.db import IntegrityError, transaction
 from django.utils.crypto import salted_hmac
 from django.utils.translation import gettext_lazy as _
 
-from core.models import DocumentType, PersonalDashboardLayout, User
-from core.modules import DOCUMENT_TYPE_MODULES
-from core.services.dashboard.quick_templates import can_use_templates
-
-# Widget key -> (template area, heading, fallback route, fallback label). The
-# Each area has a start-page block; saved layouts use these keys.
-QUICK_TEMPLATE_WIDGETS = {
-    "quick_templates": (
-        DocumentType.EntityType.EVENT,
-        _("Schnellvorlagen Kontakte"),
-        "core:event_create",
-        _("Kontakt dokumentieren"),
-    ),
-    "quick_templates_clients": (
-        DocumentType.EntityType.CLIENT,
-        _("Schnellvorlagen Personen"),
-        "core:client_create",
-        _("Person anlegen"),
-    ),
-    "quick_templates_cases": (
-        DocumentType.EntityType.CASE,
-        _("Schnellvorlagen Fälle"),
-        "core:case_create",
-        _("Fall anlegen"),
-    ),
-    "quick_templates_episodes": (
-        DocumentType.EntityType.EPISODE,
-        _("Schnellvorlagen Episoden"),
-        "core:case_list",
-        _("Zum Fallbereich"),
-    ),
-    "quick_templates_tasks": (
-        DocumentType.EntityType.WORKITEM,
-        _("Schnellvorlagen Aufgaben"),
-        "core:workitem_create",
-        _("Aufgabe erstellen"),
-    ),
-    "quick_templates_articles": (
-        DocumentType.EntityType.KNOWLEDGE,
-        _("Schnellvorlagen Artikel"),
-        "core:knowledge_create",
-        _("Artikel anlegen"),
-    ),
-}
+from core.models import PersonalDashboardLayout, User
 
 ROLE_DEFAULTS = {
     User.Role.ASSISTANT: (
@@ -119,7 +76,7 @@ WIDGET_LABELS = {
     "critical_events": _("Kritische Ereignisse"),
     "tasks": _("Team-Aufgaben"),
     "tally": _("Strichliste"),
-    **{key: label for key, (_entity, label, _route, _fallback) in QUICK_TEMPLATE_WIDGETS.items()},
+    "quick_templates": _("Schnellvorlagen Kontakte"),
     "feed": _("Feed"),
     "handover": _("Übergabe"),
     "administration": _("Verwaltung"),
@@ -155,11 +112,6 @@ def widget_catalogue(user):
         key: WIDGET_LABELS[key]
         for key in (*ROLE_DEFAULTS[user.role], *OPTIONAL_WIDGETS.get(user.role, ()))
         if key not in WIDGET_MODULES or WIDGET_MODULES[key] in user.facility_features
-    } | {
-        key: label
-        for key, (entity_type, label, _route, _fallback) in QUICK_TEMPLATE_WIDGETS.items()
-        if can_use_templates(user, entity_type)
-        and (entity_type not in DOCUMENT_TYPE_MODULES or DOCUMENT_TYPE_MODULES[entity_type] in user.facility_features)
     }
 
 
@@ -235,16 +187,8 @@ def save_dashboard_layout(user, facility, widgets, *, revision, reset=False):
                 )
             else:
                 stored = current.widgets if isinstance(current.widgets, list) else []
-                hidden_widget_keys = WIDGET_MODULES.keys() | QUICK_TEMPLATE_WIDGETS.keys()
-                current.widgets = list(widgets)
-                for index, key in enumerate(stored):
-                    if (
-                        isinstance(key, str)
-                        and key in hidden_widget_keys
-                        and key not in allowed
-                        and key not in current.widgets
-                    ):
-                        current.widgets.insert(index, key)
+                hidden = [key for key in WIDGET_MODULES if key not in allowed and key in stored]
+                current.widgets = [*widgets, *hidden]
                 current.revision += 1
                 current.save(update_fields=["widgets", "revision"])
     except IntegrityError as exc:
