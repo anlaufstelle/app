@@ -1,4 +1,4 @@
-"""Mutation regression tests for ``core.services.dashboard.external_report`` (Refs #2174, #2193).
+"""Mutation regression tests for ``core.reporting.external_report`` (Refs #2174, #2193).
 
 Quelle: ``Prüfrunde-0.99/reports/m-scratch/batch-external_report-c.json`` (Triage
 ``reports/m-scratch/pins-external_report-c/triage-099-external_report-c.json``).
@@ -19,7 +19,7 @@ from __future__ import annotations
 
 import pytest
 
-from core.services.dashboard.external_report import (
+from core.reporting.external_report import (
     ORDER_DOCUMENT_TYPE,
     ORDER_INPUT,
     _audit_feasible_span,
@@ -45,8 +45,8 @@ class TestIsBelowThresholdFehlenderCountKey:
     """
 
     def test_schwelle_null_haelt_zeile_ohne_count_key_fuer_nicht_unterdrueckt(self):
-        """Killt core.services.dashboard.external_report.x__is_below_threshold__mutmut_6
-        und core.services.dashboard.external_report.x__is_below_threshold__mutmut_8:
+        """Killt core.reporting.external_report.x__is_below_threshold__mutmut_6
+        und core.reporting.external_report.x__is_below_threshold__mutmut_8:
         beide ersetzen den Default ``0`` durch ``None`` (``row.get(count_key, None)``
         bzw. das aequivalente ``row.get(count_key, )``). Bei Schwelle 0 ist
         ``_below_threshold(0, 0)`` False, ``_below_threshold(None, 0)`` aber
@@ -58,7 +58,7 @@ class TestIsBelowThresholdFehlenderCountKey:
         assert _is_below_threshold(row, "count", 0) is False
 
     def test_schwelle_eins_unterdrueckt_zeile_ohne_count_key(self):
-        """Killt core.services.dashboard.external_report.x__is_below_threshold__mutmut_9:
+        """Killt core.reporting.external_report.x__is_below_threshold__mutmut_9:
         ersetzt den Default ``0`` durch ``1`` (``row.get(count_key, 1)``). Bei der
         real erreichbaren Schwelle 1 (``k_anonymity_threshold=1`` bleibt nach
         ``_get_threshold`` unveraendert) ist ``_below_threshold(0, 1)`` True
@@ -77,10 +77,10 @@ class TestOrderTiebreakKanonischeOrdnung:
     """
 
     def test_bekannte_ordnung_bindet_wertschluessel_und_index_an_den_tiebreak(self):
-        """Killt core.services.dashboard.external_report.x__order_tiebreak__mutmut_1
+        """Killt core.reporting.external_report.x__order_tiebreak__mutmut_1
         (setzt ``key = None`` fest, ignoriert die tatsaechliche ``order`` — der
         Tiebreak faellt fuer JEDE Ordnung auf reinen Index zurueck) und
-        core.services.dashboard.external_report.x__order_tiebreak__mutmut_4
+        core.reporting.external_report.x__order_tiebreak__mutmut_4
         (der ``key``-aufgeloeste Zweig liefert ``None`` statt
         ``(key(rows[index]), index)`` — der Tiebreak wird unbenutzbar).
         """
@@ -92,7 +92,7 @@ class TestOrderTiebreakKanonischeOrdnung:
         assert tiebreak(1) == (("a",), 1)
 
     def test_eingabeordnung_liefert_reinen_indextupel(self):
-        """Killt core.services.dashboard.external_report.x__order_tiebreak__mutmut_3:
+        """Killt core.reporting.external_report.x__order_tiebreak__mutmut_3:
         im ``key is None``-Zweig (``ORDER_INPUT``, feste Eingabeordnung ohne
         Wertkanal) liefert die Mutante ``None`` statt ``(index,)`` — ein
         nachgelagerter Vergleich zweier Tiebreaks bei Wertgleichstand wuerde
@@ -112,7 +112,7 @@ class TestDocumentTypeUndCategoryKeyOhneNamen:
     """
 
     def test_document_type_key_ohne_namen_faellt_auf_leerstring_zurueck(self):
-        """Killt core.services.dashboard.external_report.x__document_type_key__mutmut_6:
+        """Killt core.reporting.external_report.x__document_type_key__mutmut_6:
         ersetzt den Default ``""`` durch ``"XXXX"`` (``row.get("name") or
         "XXXX"``) — eine Zeile ohne Dokumenttyp-Namen sortierte damit nicht
         mehr kanonisch an den Anfang, sondern irgendwo zwischen ``"X..."`` und
@@ -122,7 +122,7 @@ class TestDocumentTypeUndCategoryKeyOhneNamen:
         assert _document_type_key({"name": ""}) == ("",)
 
     def test_category_key_ohne_namen_faellt_auf_leerstring_zurueck(self):
-        """Killt core.services.dashboard.external_report.x__category_key__mutmut_6:
+        """Killt core.reporting.external_report.x__category_key__mutmut_6:
         identische Default-Aenderung (``""`` → ``"XXXX"``) wie bei
         ``_document_type_key``, hier fuer die Berichtskategorien-Ordnung.
         """
@@ -137,7 +137,7 @@ class TestAuditFeasibleSpanOpferliste:
     """
 
     def test_bereits_unterdrueckte_person_gated_zelle_bekommt_keine_falsche_obergrenze(self):
-        """Killt core.services.dashboard.external_report.x__audit_feasible_span__mutmut_4:
+        """Killt core.reporting.external_report.x__audit_feasible_span__mutmut_4:
         initialisiert ``victims = [True] * len(values)`` statt ``[False] *
         len(values)``. Zelle 2 (Wert 6, bereits primaer unterdrueckt, aber
         personenbedingt — nicht als Sekundaer-Opfer dieses Laufs) bekaeme so
@@ -175,7 +175,7 @@ class TestFinalizeReportReichtAgeRowsDurch:
     """
 
     def test_age_rows_wird_als_keyword_an_apply_residual_guard_weitergereicht(self, monkeypatch):
-        """Killt core.services.dashboard.external_report.x__finalize_report__mutmut_20:
+        """Killt core.reporting.external_report.x__finalize_report__mutmut_20:
         ruft ``apply_residual_guard(report, threshold, breakdowns, )`` — die
         trailing-comma-Variante von ``apply_residual_guard(report, threshold,
         breakdowns)`` — statt ``apply_residual_guard(report, threshold,
@@ -186,7 +186,7 @@ class TestFinalizeReportReichtAgeRowsDurch:
         (Verhaltens-Injektion): die anderen beiden Abschlussschritte werden
         neutralisiert, ``apply_residual_guard`` zeichnet nur seine Aufrufargumente auf.
         """
-        import core.services.dashboard.external_report as external_report_module
+        import core.reporting.external_report as external_report_module
 
         captured: dict[str, object] = {}
 

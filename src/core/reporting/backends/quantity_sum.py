@@ -21,8 +21,7 @@ from core.reporting.base import (
     stamp_threshold,
 )
 from core.reporting.data_source import TYPED_EVENTS
-from core.reporting.registry import register_backend
-from core.services.dashboard.external_report import (
+from core.reporting.external_report import (
     ORDER_INPUT,
     _Breakdown,
     _get_threshold,
@@ -30,6 +29,7 @@ from core.services.dashboard.external_report import (
     apply_residual_guard,
     build_shared_document_type_counts,
 )
+from core.reporting.registry import register_backend
 from core.services.file_vault import safe_decrypt
 
 QUANTITY_FIELD = FeldBindung(

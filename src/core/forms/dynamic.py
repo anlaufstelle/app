@@ -28,7 +28,6 @@ from core.constants import DEFAULT_ALLOWED_FILE_TYPES, DEFAULT_MAX_FILE_SIZE_MB
 from core.forms.widgets import INPUT_CSS
 from core.models import DocumentType, FieldCondition, FieldGroup, FieldTemplate
 from core.models.settings import Settings
-from core.modules import FILE_VAULT_DISABLED, module_enabled
 from core.packages.catalog import translate_standard_field_label
 from core.services.conditions import (
     FILE,
@@ -362,7 +361,6 @@ class DynamicDataForm(forms.Form):
         **kwargs,
     ):
         self.facility = facility
-        self.file_vault_enabled = facility is None or module_enabled(facility, "file_vault")
         self.document_type = document_type
         # M0/P4 (Refs #1056): slug -> FieldGroup | None. Aus dem select_related
         # unten (kein Extra-Query). ``grouped_fields`` liest daraus die Gruppe je
@@ -401,12 +399,10 @@ class DynamicDataForm(forms.Form):
         # verlassen sich z. B. der Serienerfassungs-Autofocus und alle
         # "erstes Feld"-Konsumenten). Ein flaches ``order_by("sort_order")``
         # hätte Ties zwischen Innen-Indizes und Globalpositionen.
-        dtf_qs = self._field_assignments(document_type).filter(field_template__is_active=True)
+        dtf_qs = block_ordered_dtf_queryset(document_type).filter(field_template__is_active=True)
 
         for dtf in dtf_qs:
             ft = dtf.field_template
-            if ft.field_type == FILE and not self.file_vault_enabled:
-                continue
             self.fields[ft.slug] = build_dynamic_form_field(ft, initial_data, apply_defaults=apply_defaults)
             self._field_group_of[ft.slug] = dtf.field_group
             self._field_templates[ft.slug] = ft
@@ -428,9 +424,6 @@ class DynamicDataForm(forms.Form):
             ft = self._field_templates[slug]
             self.fields[slug].required = False
             self.fields[slug].is_conditionally_required = ft.is_required  # type: ignore[attr-defined]
-
-    def _field_assignments(self, document_type):
-        return block_ordered_dtf_queryset(document_type)
 
     def grouped_fields(self) -> list[tuple[FieldGroup | None, list[BoundField]]]:
         """Gebundene Felder als **interleavte Block-Sequenz** (M0/P4 + #1713).
@@ -628,8 +621,6 @@ class DynamicDataForm(forms.Form):
 
     def clean(self):
         cleaned = super().clean() or {}
-        if not self.file_vault_enabled and self.files:
-            raise forms.ValidationError(FILE_VAULT_DISABLED)
         # P7 C-2 (Refs #1730): die Conditional-Required-Pruefung braucht KEIN
         # facility (nur Feld-/Bedingungs-Metadaten) und darf daher nie an einem
         # fehlenden facility scheitern — sonst wird eine Pflichtfeld-Verletzung

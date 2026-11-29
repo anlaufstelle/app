@@ -3,27 +3,25 @@
 
 {% block offline_feedback_attrs %}{% include "core/events/_offline_entry_feedback_attrs.html" %}{% endblock %}
 
-{% block title %}{% trans "Aufgabe erstellen" %} – Anlaufstelle{% endblock %}
+{% block title %}{% trans "Aufgabe erstellen (offline)" %} – Anlaufstelle{% endblock %}
 
 {% block content %}
-<div x-data="offlineWorkItemCreate" @offline-write-result.window="onWriteResult"
+{% url "core:workitem_inbox" as back_url %}
+{% trans "Aufgaben" as back_label %}
+{% include "components/_back_link.html" with url=back_url label=back_label only %}
+
+{# Refs #1522 (#1499): pk-lose WorkItem-Create-Shell. Der Service Worker  #}
+{# serviert sie offline IN-PLACE an /workitems/new/. Kein PII im Scaffold #}
+{# — offlineWorkItemCreate liest Roster + mitgenommene Personen aus IndexedDB.   #}
+<div x-data="offlineWorkItemCreate" x-init="init"
      data-testid="offline-workitem-create"
-     data-wi-field-required="{% trans 'Dieses Feld ist erforderlich.' %}"
-     data-wi-file-required="{% trans 'Dateien lassen sich erst online speichern. Ihre Eingaben bleiben erhalten.' %}"
-     data-wi-edit-title="{% trans 'Aufgabe bearbeiten' %} – Anlaufstelle"
-     data-wi-current-assignment="{% trans 'Aktuelle Zuweisung' %}"
      data-wi-title-required="{% trans 'Bitte einen Titel angeben.' %}"
      data-wi-title-too-long="{% trans 'Der Titel darf höchstens 200 Zeichen enthalten.' %}"
      data-wi-reminder-after-due="{% trans 'Die Erinnerung muss vor oder am Fälligkeitstag liegen.' %}"
      class="max-w-2xl mx-auto">
 
-    {% url "core:workitem_inbox" as back_url %}
-    {% trans "Aufgaben" as back_label %}
-    {% include "components/_back_link.html" with url=back_url label=back_label bound_url="backUrl" contextual=True suppress_referrer=True only %}
-
     <div class="mb-4 flex items-center space-x-2">
-        <span class="badge bg-yellow-100 text-yellow-800" x-show="creating">{% trans "Offline-Erfassung" %}</span>
-        <span class="badge bg-yellow-100 text-yellow-800" x-show="editing" x-cloak>{% trans "Offline-Ansicht" %}</span>
+        <span class="badge bg-yellow-100 text-yellow-800">{% trans "Offline-Erfassung" %}</span>
     </div>
 
     <template x-if="loading">
@@ -32,19 +30,14 @@
         </div>
     </template>
 
-    <p x-show="moduleDisabled" x-cloak class="card p-4">{% trans "Aufgaben sind für diese Einrichtung deaktiviert." %}</p>
-
     {# Kein Facility-Meta-Bundle offline vorhanden (noch nie synchronisiert / #}
     {# abgelaufen) — schmaler Edge-Fallback statt Sackgasse. #}
     <template x-if="showUnavailable">
         <div class="bg-yellow-50 border border-yellow-200 rounded-[10px] p-4" data-testid="offline-workitem-create-unavailable">
-            <p class="text-sm text-yellow-900" x-show="creating">
+            <p class="text-sm text-yellow-900">
                 {% trans "Für die Offline-Erfassung sind noch keine Vorlagen vorbereitet oder der lokale Cache ist leer. Bitte einmal online öffnen." %}
             </p>
-            <p class="text-sm text-yellow-900" x-show="editing">
-                {% trans "Diese Aufgabe ist auf diesem Gerät offline nicht verfügbar." %}
-            </p>
-            <a href="/workitems/new/" x-show="creating" class="mt-2 inline-flex min-h-[44px] items-center text-sm text-accent hover:underline">
+            <a href="/workitems/new/" class="mt-2 inline-flex items-center text-sm text-accent hover:underline">
                 {% trans "Online öffnen" %}
             </a>
         </div>
@@ -56,20 +49,10 @@
     {# Sackgasse wird hier im UI vermieden. #}
     <template x-if="showAssistantGate">
         <div class="bg-yellow-50 border border-yellow-200 rounded-[10px] p-4" data-testid="offline-workitem-create-gate">
-            <p class="text-sm text-yellow-900" x-show="creating">
+            <p class="text-sm text-yellow-900">
                 {% trans "Aufgaben dürfen nur von Mitarbeitenden angelegt werden. Für Ihre Rolle ist die Aufgaben-Erfassung nicht verfügbar." %}
             </p>
-            <p class="text-sm text-yellow-900" x-show="editForbidden">
-                {% trans "Keine Berechtigung für diese Aufgabe." %}
-            </p>
-            <p class="text-sm text-yellow-900" x-show="showConflictLink">
-                {% trans "Diese Aufgabe kann momentan offline nicht bearbeitet werden." %}
-            </p>
-            <a href="/offline/conflicts/" x-show="showConflictLink"
-               class="mt-2 inline-flex min-h-[44px] items-center text-sm text-accent hover:underline">
-                {% trans "Nicht übertragene Änderungen prüfen" %}
-            </a>
-            <a href="/offline/" x-show="creating" class="mt-2 inline-flex min-h-[44px] items-center text-sm text-accent hover:underline">
+            <a href="/offline/" class="mt-2 inline-flex items-center text-sm text-accent hover:underline">
                 {% trans "Zur Offline-Übersicht" %}
             </a>
         </div>
@@ -79,9 +62,11 @@
     {# Startup-Drain repliziert (hier kein Online-Dispatch). #}
     <template x-if="saved">
         <div class="bg-green-50 border border-green-200 rounded-[10px] p-4" data-testid="offline-workitem-create-saved" role="status" aria-live="polite">
-            {% include "core/partials/_offline_create_sync_result.html" %}
-            <button type="button" @click="reset" x-show="creating"
-                    class="mt-2 inline-flex min-h-[44px] items-center text-sm text-accent hover:underline"
+            <p class="text-sm text-green-900">
+                {% trans "Offline gespeichert – wird beim nächsten Online-Kontakt synchronisiert." %}
+            </p>
+            <button type="button" @click="reset"
+                    class="mt-2 inline-flex items-center text-sm text-accent hover:underline"
                     data-testid="offline-workitem-create-again">
                 {% trans "Weitere Aufgabe" %}
             </button>
@@ -89,17 +74,14 @@
     </template>
 
     <template x-if="showForm">
-        <form class="card p-4 space-y-3" @submit.prevent="saveCreate" novalidate data-testid="offline-workitem-create-form">
-            <h1 class="text-[18px] font-bold text-ink" x-show="creating">{% trans "Aufgabe erstellen" %}</h1>
-            <h1 class="text-[18px] font-bold text-ink" x-show="editing">{% trans "Aufgabe bearbeiten" %}</h1>
-
-            {% include "core/clients/_offline_workitem_fields.html" with id_prefix="offline-workitem-create" allow_type=True %}
+        <form class="card p-4 space-y-3" @submit.prevent="saveCreate" data-testid="offline-workitem-create-form">
+            <h1 class="text-[18px] font-bold text-ink">{% trans "Aufgabe erstellen (offline)" %}</h1>
 
             {# Person-Picker: mitgenommene Person | — ohne Person — (Standalone). #}
             {# WorkItems kennen keine Kontaktstufen-Anforderung (kein DocType) —  #}
             {# "ohne Person" ist immer erlaubt. #}
-            <div x-show="showClientPicker" x-cloak>
-                <label for="offline-workitem-client" class="block text-xs font-medium text-ink-soft mb-1">{% trans "Person" %}</label>
+            <div>
+                <label for="offline-workitem-client" class="block text-xs font-medium text-ink-soft mb-1">{% trans "Mitgenommene Person" %}</label>
                 <select id="offline-workitem-client" x-model="clientPk"
                         class="w-full rounded-md border-subtle text-sm" data-testid="offline-workitem-create-client">
                     <option value="">{% trans "— ohne Person —" %}</option>
@@ -109,20 +91,19 @@
                 </select>
             </div>
 
-            {% include "core/clients/_offline_event_fields.html" %}
+            {# Refs #1398/#1522: geteilter WorkItem-Feld-Loop (auch offline_detail.html includet ihn). #}
+            {% include "core/clients/_offline_workitem_fields.html" with id_prefix="offline-workitem-create" %}
+
             <template x-if="wiError">
-                <p role="alert" class="text-sm text-red-600" x-text="wiError" data-testid="offline-workitem-create-error"></p>
+                <p class="text-sm text-red-600" x-text="wiError" data-testid="offline-workitem-create-error"></p>
             </template>
 
             <div class="flex gap-2">
                 <button type="submit" :disabled="saving"
-                        class="min-h-[44px] px-3 py-1.5 bg-accent text-white text-sm font-medium rounded-md hover:bg-accent disabled:opacity-60"
+                        class="px-3 py-1.5 bg-accent text-white text-sm font-medium rounded-md hover:bg-accent disabled:opacity-60"
                         data-testid="offline-workitem-create-save">
                     {% trans "Speichern" %}
                 </button>
-                <a :href="backUrl" class="inline-flex min-h-[44px] items-center px-3 text-sm font-semibold text-accent hover:underline">
-                    {% trans "Abbrechen" %}
-                </a>
             </div>
         </form>
     </template>

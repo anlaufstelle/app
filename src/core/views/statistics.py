@@ -496,10 +496,6 @@ class ChartDataView(LeadOrAdminRequiredMixin, View):
             },
         }
 
-        if "clients" not in request.user.facility_features:
-            data["contacts"] = {"total": totals}
-            data.pop("age_clusters")
-            data["populations"].pop("age_clusters")
         return JsonResponse(data)
 
 

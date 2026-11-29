@@ -1,23 +1,19 @@
 {% load i18n %}
 
 {# KPI cards; digits are tabular (DM Sans), the mono face draws a slashed zero that reads like an empty set. #}
-<div class="grid grid-cols-2 {% if "workitems" in features %}sm:grid-cols-3{% endif %} gap-3">
+<div class="grid grid-cols-2 sm:grid-cols-3 gap-3">
     <div class="bg-surface border border-subtle rounded-[10px] px-5 py-4 text-center">
         <div class="text-[28px] font-bold text-ink tabular-nums leading-none">{{ summary.stats.events_total }}</div>
         <div class="text-[12px] text-ink-muted mt-1">{% trans "Kontakte" %}</div>
     </div>
-    {% if "workitems" in features %}
     <div class="bg-surface border border-subtle rounded-[10px] px-5 py-4 text-center">
         <div class="text-[28px] font-bold text-ink tabular-nums leading-none">{{ summary.stats.workitems_new }}</div>
         <div class="text-[12px] text-ink-muted mt-1">{% trans "Neue Aufgaben" %}</div>
     </div>
-    {% endif %}
-    {% if "clients" in features %}
     <div class="bg-surface border border-subtle rounded-[10px] px-5 py-4 text-center">
         <div class="text-[28px] font-bold text-ink tabular-nums leading-none">{{ summary.stats.clients_new }}</div>
         <div class="text-[12px] text-ink-muted mt-1">{% trans "Neue Personen" %}</div>
     </div>
-    {% endif %}
 </div>
 
 {% if summary.stats.events_by_type %}

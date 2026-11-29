@@ -48,10 +48,10 @@ from django_otp.oath import totp as oath_totp
 
 from core.models import AuditLog, Client, Event, User
 from core.models import EncryptedTOTPDevice as TOTPDevice
+from core.reporting.external_report import ORDER_DOCUMENT_TYPE, _Breakdown, _escalate
 from core.services.audit import log_audit_event
 from core.services.compliance.breach_detection import detect_distributed_login_attack
 from core.services.compliance.k_anonymization import count_clients_in_bucket, is_k_anonymous
-from core.services.dashboard.external_report import ORDER_DOCUMENT_TYPE, _Breakdown, _escalate
 from core.services.events.history_diff import (
     REDACTED_VALUE_TEXT,
     _diff_update,

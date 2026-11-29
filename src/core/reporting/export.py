@@ -92,7 +92,7 @@ def enforce_suppression_contract(backend: DatasetBackend, result: DatasetResult)
     backend-spezifischen Tests** (``tests/test_reporting_<backend>.py``,
     ``tests/test_reporting_disclosure_regression.py``) und der zentralen
     Suppressionsmaschinerie in
-    :mod:`core.services.dashboard.external_report`, die die
+    :mod:`core.reporting.external_report`, die die
     Architektur-Guards erzwingen. Dieses Gate schliesst genau eine Luecke: das
     **stille Fehlen** jeder Suppression.
 
@@ -119,7 +119,7 @@ def enforce_suppression_contract(backend: DatasetBackend, result: DatasetResult)
             "docs/reporting-plugins.md § 6, Refs #1278/T1, Security R4+R14) — Download und Panel weisen "
             "einen Datensatz ohne diese Angabe deshalb fail-closed ab. Überschreibe `prepare_export`, "
             "suppressiere über `suppress_single_margin(...)` bzw. die zentrale Maschinerie in "
-            "core.services.dashboard.external_report und weise die Schwelle mit `stamp_threshold(...)` "
+            "core.reporting.external_report und weise die Schwelle mit `stamp_threshold(...)` "
             "aus. Der Stempel allein genügt nicht: er ist die Erklärung, nicht die Wirkung — die "
             "prüfen die backend-eigenen Tests."
         )

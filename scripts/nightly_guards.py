@@ -72,7 +72,8 @@ SEED_CODE_GLOBS = (
     "src/core/constants.py",
     # The models (defaults, save logic) and the k-threshold helpers the reserve size comes from.
     "src/core/models/**/*.py",
-    "src/core/services/dashboard/external_report.py",
+    "src/core/reporting/external_report.py",
+    "src/core/reporting/disclosure.py",
     # The flush resets the external audit anchor through this store (Refs #2708).
     "src/core/services/audit/hwm.py",
 )

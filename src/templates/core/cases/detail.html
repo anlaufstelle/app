@@ -10,13 +10,14 @@
 
 {# Rücklink-Konvention (§7.3, Refs #1813 T4, #1802): Ziel und Label kommen aus core.nav. #}
 {% back_link %}
+{% translate "Für diesen Fall besteht eine Aufbewahrungssperre (Legal Hold)." as legal_hold_message %}
+{% include "core/partials/_legal_hold_status.html" %}
 
 {# Header #}
 <div class="mb-5">
     <div class="flex items-start justify-between gap-3 flex-wrap">
-        <div class="min-w-0">
-            <h1 class="text-[26px] font-bold text-ink mb-2 break-words">{{ case.title }}</h1>
-            {% include "core/partials/_legal_hold_status.html" %}
+        <div>
+            <h1 class="text-[26px] font-bold text-ink mb-2">{{ case.title }}</h1>
             <div class="flex items-center gap-2 flex-wrap">
                 {% include "core/cases/partials/status_badge.html" with case=case %}
                 {# Kontext-Badge (Konzept #1802 §3.5): die Person des Falls, verlinkt. #}
@@ -112,12 +113,8 @@
 
     {# Right column: placeholder sections #}
     <div class="space-y-6">
-        {% if "episodes" in user.facility_features %}
         {% include "core/cases/partials/episode_list.html" %}
-        {% endif %}
-        {% if "goals" in user.facility_features %}
         {% include "core/cases/partials/goals_section.html" %}
-        {% endif %}
     </div>
 </div>
 {% endblock %}

@@ -9,7 +9,6 @@ from django.http import HttpResponse, HttpResponseNotAllowed, JsonResponse
 from django.shortcuts import redirect, render
 from django.urls import reverse
 from django.utils.decorators import method_decorator
-from django.utils.html import escape
 from django.utils.translation import gettext as _
 from django.utils.translation import ngettext
 from django.views import View
@@ -66,7 +65,7 @@ class RetentionApproveView(LeadOrAdminRequiredMixin, View):
             # unterbleibt in diesem Fall bewusst (ein geswapptes 4xx traegt
             # seine Meldung bereits sichtbar); er erscheint nur, wenn nicht
             # geswappt wurde. Die Antwort bleibt deshalb kurz und markup-frei.
-            return HttpResponse(escape(exc.messages[0] if exc.messages else str(exc)), status=409)
+            return HttpResponse(exc.messages[0] if exc.messages else str(exc), status=409)
 
         annotate_urgency(proposal)
         proposal.active_hold = None
@@ -132,7 +131,7 @@ class RetentionHoldView(LeadOrAdminRequiredMixin, View):
             # Refs #2374: Vorschlag zwischenzeitlich abgelehnt oder schon
             # gehalten — Antwortmuster wie ``RetentionApproveView``: 409 mit
             # kurzem, markup-freiem Klartext statt eines 500.
-            return HttpResponse(escape(exc.messages[0] if exc.messages else str(exc)), status=409)
+            return HttpResponse(exc.messages[0] if exc.messages else str(exc), status=409)
 
         # Refresh proposal from DB
         proposal.refresh_from_db()
@@ -373,7 +372,7 @@ class RetentionDismissHoldView(LeadOrAdminRequiredMixin, View):
             # Refs #2374: Hold zwischenzeitlich bereits aufgehoben (zweiter
             # Klick, zweites Fenster) — Antwortmuster wie ``RetentionApproveView``:
             # 409 mit kurzem, markup-freiem Klartext statt eines 500.
-            return HttpResponse(escape(exc.messages[0] if exc.messages else str(exc)), status=409)
+            return HttpResponse(exc.messages[0] if exc.messages else str(exc), status=409)
 
         # Find the associated proposal
         proposal = (

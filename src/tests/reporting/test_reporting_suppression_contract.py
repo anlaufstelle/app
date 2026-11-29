@@ -29,7 +29,7 @@ import pytest
 from core.reporting import registry
 from core.reporting.base import DatasetBackend, DatasetResult, FieldSpec, stamp_threshold
 from core.reporting.export import SuppressionContractError, export_dataset
-from core.services.dashboard.external_report import _get_threshold
+from core.reporting.external_report import _get_threshold
 
 
 class _Facility:

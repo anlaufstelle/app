@@ -12,7 +12,7 @@
     <div class="card p-5 space-y-4 mb-5">
         <div>
             <h2 class="text-[12px] font-bold uppercase tracking-wider text-ink-muted mb-1">{% trans "Person" %}</h2>
-            <a href="{% if "clients" in features %}{% url 'core:client_detail' client.pk %}{% else %}{% url 'core:privacy_client_detail' client.pk %}{% endif %}" class="text-[13px] font-semibold text-accent hover:underline">{{ client.pseudonym }}</a>
+            <a href="{% url 'core:client_detail' client.pk %}" class="text-[13px] font-semibold text-accent hover:underline">{{ client.pseudonym }}</a>
         </div>
         <div>
             <h2 class="text-[12px] font-bold uppercase tracking-wider text-ink-muted mb-1">{% trans "Feld" %}</h2>

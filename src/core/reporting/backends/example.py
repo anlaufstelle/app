@@ -25,8 +25,8 @@ from django.utils.translation import gettext_lazy as _
 
 from core.models import Event
 from core.reporting.base import DatasetBackend, DatasetResult, FieldSpec
+from core.reporting.external_report import ORDER_INPUT, _Breakdown, suppress_single_margin
 from core.reporting.registry import register_backend
-from core.services.dashboard.external_report import ORDER_INPUT, _Breakdown, suppress_single_margin
 
 
 @register_backend("example")
@@ -96,9 +96,9 @@ class ExampleBackend(DatasetBackend):
         Differenz zu den sichtbaren Zeilen rueckrechenbar. Genau dafuer gibt es
         die **zentrale** Maschinerie, und dieses Backend zeigt ihre Benutzung:
         :func:`suppress_single_margin` (Refs #1835) kapselt Schwelle, R14,
-        :func:`~core.services.dashboard.external_report._suppress_small`
+        :func:`~core.reporting.external_report._suppress_small`
         (``margin``/``order`` als Pflicht-Keywords, K2/K5) und
-        :func:`~core.services.dashboard.external_report.apply_residual_guard`
+        :func:`~core.reporting.external_report.apply_residual_guard`
         (K1, letzter Schritt) fuer Backends mit genau einer Randsumme.
 
         Die fruehere Eigenbau-Regel „faellt eine Zelle, faellt auch ``total``"

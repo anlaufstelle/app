@@ -34,7 +34,7 @@
             {% trans "Papierkorb öffnen" %}
         </a>
         {% endif %}
-        {% if case_trashed_count and "cases" in user.facility_features %}
+        {% if case_trashed_count %}
         <a href="{% url 'core:case_trash' %}" class="text-[13px] text-accent font-semibold hover:underline" data-testid="config-delete-case-trash-link">
             {% trans "Fall-Papierkorb öffnen" %}
         </a>

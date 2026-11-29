@@ -43,11 +43,7 @@ def shifts(facility):
 
 def _get(client, user, params=None, **extra):
     client.force_login(user)
-    response = client.get(
-        reverse("core:handover" if (params or {}).get("view") == "uebergabe" else "core:zeitstrom"),
-        params or {},
-        **extra,
-    )
+    response = client.get(reverse("core:zeitstrom"), params or {}, **extra)
     assert response.status_code == 200
     return response.content.decode()
 
@@ -68,14 +64,14 @@ class TestSingleHeader:
         assert html.count("Nächster Tag") == 1
 
     @pytest.mark.parametrize("params", [{}, {"view": "uebergabe"}])
-    def test_header_has_no_feed_handover_switch(self, client, staff_user, shifts, params):
+    def test_segment_switches_between_feed_and_handover(self, client, staff_user, shifts, params):
         html = _get(client, staff_user, params)
 
-        assert _count_testid(html, "zeitstrom-tab-feed") == 0
-        assert _count_testid(html, "zeitstrom-tab-uebergabe") == 0
-        link = re.search(r'<a[^>]*data-testid="nav-handover"[^>]*>', html)
-        assert link
-        assert ('aria-current="page"' in link.group(0)) is bool(params)
+        assert _count_testid(html, "zeitstrom-tab-feed") == 1
+        assert _count_testid(html, "zeitstrom-tab-uebergabe") == 1
+        pressed = "uebergabe" if params else "feed"
+        match = re.search(rf'<a[^>]*data-testid="zeitstrom-tab-{pressed}"[^>]*>', html)
+        assert match and 'aria-current="page"' in match.group(0)
 
     @pytest.mark.parametrize("role", ["staff_user", "assistant_user"])
     def test_secondary_actions_are_grouped_under_new(self, client, request, role, shifts):
@@ -164,6 +160,14 @@ class TestSingleHeader:
         assert 'aria-expanded="false"' in trigger
         assert 'id="zeitstrom-selection"' in html
 
+    def test_mobile_view_segment_follows_the_date_and_shift_target(self, client, staff_user, shifts):
+        html = _get(client, staff_user)
+        segment = re.search(r'<div[^>]*aria-label="Ansicht"[^>]*>', html).group(0)
+
+        assert "order-last" in segment
+        assert "w-full" in segment
+        assert "md:order-none" in segment
+
     def test_old_tab_strip_and_scroll_hint_are_gone(self, client, staff_user, shifts):
         html = _get(client, staff_user)
 
@@ -214,8 +218,7 @@ class TestDeepLinks:
         html = _get(client, staff_user, {"view": "uebergabe", "time_filter": str(early.pk)})
 
         nav = html[html.index('data-testid="zeitstrom-date-nav"') :]
-        assert f'href="{reverse("core:handover")}?date=' in nav
-        assert "view=uebergabe" not in nav
+        assert "view=uebergabe" in nav.replace("&amp;", "&")
 
 
 @pytest.mark.django_db

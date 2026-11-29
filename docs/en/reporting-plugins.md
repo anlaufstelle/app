@@ -20,7 +20,7 @@ The **Sum of number fields** backend (`quantity-sum`) evaluates events by docume
 
 The population includes only event types with an active, bound number field; types without that field or with the type report key `excluded` remain outside the counts and the “Appears in” information. Excluded types do not make the report available and do not generate missing-field or duplicate-binding notices. Availability requires at least one active, non-excluded event type with a matching number field; historical events of a subsequently deactivated type are still included while its field remains active.
 
-The k-anonymity threshold *k* applies to contributing event counts. A sum is shown only with at least *k* contributing events. The shared decision `build_shared_document_type_counts()` in `core/services/dashboard/external_report.py` respects both the type suppression in **General key figures** and category suppression in the **Sample activity report** for the same period, including secondary and whole-table suppression. All types belonging to a hidden activity-report category remain hidden in the quantity report; the same applies to all types of a visible category if at least one member type is hidden in general key figures; both live and hybrid PDF sources are considered. A contributor lower bound therefore cannot unlock the hidden category using the mapped-event total; quantity units are not subtracted as event counts. If a row or a small missing-value gap is hidden, contributor and quantity totals are withheld. Preview and downloads use the same published values.
+The k-anonymity threshold *k* applies to contributing event counts. A sum is shown only with at least *k* contributing events. The shared decision `build_shared_document_type_counts()` in `core/reporting/external_report.py` respects both the type suppression in **General key figures** and category suppression in the **Sample activity report** for the same period, including secondary and whole-table suppression. All types belonging to a hidden activity-report category remain hidden in the quantity report; the same applies to all types of a visible category if at least one member type is hidden in general key figures; both live and hybrid PDF sources are considered. A contributor lower bound therefore cannot unlock the hidden category using the mapped-event total; quantity units are not subtracted as event counts. If a row or a small missing-value gap is hidden, contributor and quantity totals are withheld. Preview and downloads use the same published values.
 
 ---
 
@@ -175,7 +175,7 @@ from django.utils.translation import gettext_lazy as _
 from core.models import Event
 from core.reporting.base import DatasetBackend, DatasetResult, FieldSpec
 from core.reporting.registry import register_backend
-from core.services.dashboard.external_report import ORDER_INPUT, _Breakdown, suppress_single_margin
+from core.reporting.external_report import ORDER_INPUT, _Breakdown, suppress_single_margin
 
 
 @register_backend("example")
@@ -440,7 +440,7 @@ The "View" column says nothing about the **source**: panel and download read liv
 
 The reason for the runtime check: the AST guard `test_jedes_backend_mit_randsumme_ruft_den_residual_guard` cannot see a backend **without** an override at all — it produces no `prepare_export` node for the guard to inspect. In addition, `TestJedesBackendUeberschreibtPrepareExport` statically verifies that every class under `core/reporting/backends/` with a direct `DatasetBackend` base defines the method — in its **own class body**. By convention that directory holds only concrete backends with a local override: no abstract intermediate classes, and no suppression inherited from a mixin. For a security-relevant hook the suppression should be visible in the file that builds the report, not at the end of an inheritance chain.
 
-The threshold *k* comes per facility from `Settings.k_anonymity_threshold` (default 5) and is read via `_get_threshold(facility)` from [`core.services.dashboard.external_report`](../../src/core/services/dashboard/external_report.py) — the same module that provides `_suppress_small` and `suppress_sample_report_1_stats` for the PDF path and the external report. `_suppress_small` additionally establishes a **value-independent output order** (#1767): suppressed rows move to the end of the list as a block in canonical order, so that the position does not reveal which cell is the smallest. Set `summary["k_anonymity_threshold"] = threshold` if your backend suppresses: the CSV renderer then appends a note to the metadata line, and the panel shows the suppression notice.
+The threshold *k* comes per facility from `Settings.k_anonymity_threshold` (default 5) and is read via `_get_threshold(facility)` from [`core.reporting.external_report`](../../src/core/reporting/external_report.py) — the same module that provides `_suppress_small` and `suppress_sample_report_1_stats` for the PDF path and the external report. `_suppress_small` additionally establishes a **value-independent output order** (#1767): suppressed rows move to the end of the list as a block in canonical order, so that the position does not reveal which cell is the smallest. Set `summary["k_anonymity_threshold"] = threshold` if your backend suppresses: the CSV renderer then appends a note to the metadata line, and the panel shows the suppression notice.
 
 ### Minimal example — `ExampleBackend`
 
@@ -687,4 +687,4 @@ Before committing: `make verify-fast` (lint, checks, type check, unit tests). Fo
 <!-- translation-source: docs/reporting-plugins.md -->
 <!-- translation-version: v0.99.12 -->
 <!-- translation-date: 2026-10-11 -->
-<!-- source-hash: 49c47860c576f70d02442da588c16e665f98bebf -->
+<!-- source-hash: 196fec493b38157a5cc6b873192b76d1c9dc118d -->

@@ -1,34 +1,25 @@
 {% extends "offline_base.html" %}
-{% load date_input i18n static %}
+{% load i18n static %}
 
 {% block title %}{% trans "Zeitstrom" %} – Anlaufstelle{% endblock %}
 
 {% block content %}
 {# Refs #1542 (#1499, W3-D): In-Place-Offline-Rendern des Zeitstrom-    #}
-{# Feeds an der kanonischen Zeitstrom-URL. Kein PII im Scaffold — die    #}
+{# Feeds an der kanonischen URL / (Muster #1322). Kein PII im Scaffold — die    #}
 {# Alpine-Komponente offlineZeitstrom liest die aggregierte lokale Chronik      #}
 {# client-seitig aus IndexedDB (listOfflineEventsAggregated) und spiegelt       #}
 {# feed_list.html/_event_card.html (Zeitstempel, "Kontakt"-Badge, Dokumen-     #}
 {# tationstyp, Person). SW-Precache + Flip kommt W3-E.                          #}
 <div data-testid="offline-zeitstrom"
-     x-data="offlineZeitstrom" x-init="load" @offline-unsynced-count.window="load"
-     @offline-sync-finished.window="load" @offline-client-revocations-applied.window="load"
-     @offline-key-status-changed.window="load">
+     x-data="offlineZeitstrom" x-init="load">
 
-    <div class="mb-4 flex flex-wrap items-center gap-x-4 gap-y-3" data-testid="zeitstrom-head">
-        <h1 data-mobile-heading class="text-[22px] font-bold text-ink">{% trans "Zeitstrom" %}</h1>
-        <a href="{% url 'core:event_create' %}" class="ml-auto btn-primary px-3.5 py-2" data-testid="zeitstrom-create-event">
-            {% trans "Kontakt dokumentieren" %}
-        </a>
+    <div class="mb-3 flex items-center gap-2">
         <span class="badge bg-yellow-100 text-yellow-800">{% trans "Offline-Ansicht" %}</span>
     </div>
     {# Verstaerkter Hinweis: bewusst nur ein Ausschnitt der Chronik (nur die     #}
     {# offline mitgenommenen Vorgaenge, nicht der gesamte Facility-Feed).        #}
     <p class="mb-4 text-[13px] text-ink-muted" data-testid="offline-zeitstrom-hint">
         {% trans "Lokale Chronik — nur die offline mitgenommenen Vorgänge, nicht der vollständige Zeitstrom." %}
-    </p>
-    <p class="mb-4 text-[13px] text-ink-muted">
-        {% trans "Kennzahlen, Übergabe und Schichtwechsel sind online verfügbar." %}
     </p>
 
     {# #1912: PII-freies Tally-Geruest. Typen/Felder/Counts kommen erst nach   #}
@@ -45,8 +36,6 @@
              class="mb-5 bg-surface border border-subtle rounded-[10px] overflow-hidden">
         <div class="px-4 py-3 border-b border-subtle">
             <h2 class="text-[11px] font-bold text-ink-muted uppercase tracking-wider">{% trans "Strichliste" %}</h2>
-            <p x-show="tallyWindowLabel" x-cloak class="text-[13px] font-semibold text-ink-soft"
-               data-testid="offline-tally-window" x-text="tallyWindowLabel"></p>
             <span x-show="hasSnapshotAt" x-cloak class="text-[12px] text-ink-muted"
                   data-testid="offline-tally-snapshot-at"
                   x-text="snapshotAtLabel"></span>
@@ -128,37 +117,9 @@
         <a x-show="hasBlocked" x-cloak :href="conflictHref"
            class="block px-4 py-2 text-[12px] font-semibold text-red-700 underline"
            data-testid="offline-tally-blocked" x-text="blockedLabel">{% trans "Nicht übertragbar" %}</a>
-        <ul x-cloak class="divide-y divide-subtle" aria-label="{% trans 'Aus anderen Zeitfenstern' %}">
-            <template x-for="period in otherWindows" :key="period.key">
-                <li class="flex flex-wrap items-center gap-2 px-4 py-2 text-[12px]" data-testid="offline-tally-other-window">
-                    <span class="font-semibold text-ink-soft" x-text="period.label"></span>
-                    <span class="text-ink-muted" x-show="period.pendingLabel" x-text="period.pendingLabel"></span>
-                    <a :href="conflictHref" x-show="period.blockedLabel" class="font-semibold text-red-700 underline" x-text="period.blockedLabel"></a>
-                </li>
-            </template>
-        </ul>
         <p x-show="hasFeedback" x-cloak role="alert" class="px-4 py-2 text-[12px] text-red-700"
            x-text="feedback"></p>
     </section>
-
-    <div class="mb-3.5 flex flex-wrap items-end gap-2">
-        <div>
-            <label for="offline-zeitstrom-date" class="block text-[12px] text-ink-muted mb-1">{% trans "Datum" %}</label>
-            <input id="offline-zeitstrom-date" type="date" {% app_date_attrs "date" %} x-model="selectedDate"
-                   @change="applyFilters" class="min-h-[44px] rounded-md border border-subtle bg-surface px-2.5 text-[13px]">
-        </div>
-        <div>
-            <label for="offline-zeitstrom-type" class="block text-[12px] text-ink-muted mb-1">{% trans "Dokumentationstyp" %}</label>
-            <select id="offline-zeitstrom-type" name="doc_type" x-model="selectedType" @change="applyFilters"
-                    class="min-h-[44px] rounded-md border border-subtle bg-surface px-2.5 text-[13px]">
-                <option value="">{% trans "Alle Dokumentationstypen" %}</option>
-                <template x-for="type in documentTypes" :key="type.value">
-                    <option :value="type.value" x-text="type.label"></option>
-                </template>
-            </select>
-        </div>
-        <button type="button" class="btn-secondary min-h-[44px] px-3" @click="clearFilters">{% trans "Filter zurücksetzen" %}</button>
-    </div>
 
     {# Ladezustand — nur bis der verschluesselte Store gelesen ist. #}
     <div x-show="loading" x-cloak class="py-8 text-center text-ink-muted" data-testid="offline-zeitstrom-loading">

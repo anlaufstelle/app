@@ -62,7 +62,7 @@ AUTHENTICATED_PAGES = [
     # rollenabhaengig (``core/zeitstrom/index.html:40``) und fuer die
     # Anwendungsbetreuung falsch — Lauf 1 lief hier in den Timeout. Die H1
     # traegt jede Rolle.
-    ("zeitstrom", "/zeitstrom/", "#main-content h1:has-text('Zeitstrom')"),
+    ("zeitstrom", "/", "#main-content h1:has-text('Zeitstrom')"),
     ("start_facility_admin", "/start/", "[data-testid='operational-dashboard']"),
     ("dashboard_layout", "/start/anpassen/", "[data-testid='dashboard-layout-editor']"),
     ("verwaltung", "/verwaltung/", "[data-testid='subnav-verwaltung']"),
@@ -81,9 +81,10 @@ AUTHENTICATED_PAGES = [
     ("dsgvo", "/dsgvo/", "#main-content h1:has-text('DSGVO-Dokumentationspaket')"),
     ("offline_conflicts", "/offline/conflicts/", "[data-testid='conflict-list-view']"),
     # Refs #2042: die Uebergabe hatte bis hierher gar keinen axe-Lauf (die
+    # Route ist ein Redirect auf ``/?view=uebergabe``, kein eigenes Ziel).
     # Ready-Selektor ist der Notiz-Container: er steht erst, wenn der
     # Uebergabe-Zweig gerendert wurde, und ist rollenunabhaengig ab Fachkraft.
-    ("uebergabe", "/uebergabe/", "#handover-note"),
+    ("uebergabe", "/?view=uebergabe", "#handover-note"),
 ]
 
 SUPER_ADMIN_PAGES = [

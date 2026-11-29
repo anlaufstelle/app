@@ -102,7 +102,7 @@ um das Risiko einer Zuordnung zu einzelnen Personen zu verringern.
   [`k_anonymity_threshold`](https://github.com/anlaufstelle/app/blob/main/src/core/models/settings.py)
   konfigurierbar (**Default 5**).
 - Datenschutzfreundliche externe Berichte
-  ([`core/services/dashboard/external_report.py`](https://github.com/anlaufstelle/app/blob/main/src/core/services/dashboard/external_report.py))
+  ([`core/reporting/external_report.py`](https://github.com/anlaufstelle/app/blob/main/src/core/reporting/external_report.py))
   wenden die Schwelle auf alle Aggregate an und entfernen Pseudonym-Rankings vollständig.
 - Optional k-anonymisiert der Retention-Pfad die Personenzeile (Setting
   `retention_use_k_anonymization`), wenn ihre Äquivalenzklasse mindestens k Personen

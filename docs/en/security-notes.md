@@ -44,5 +44,5 @@ Marks contain no source text: only target, field, date, account, timestamp and a
 
 <!-- translation-source: docs/security-notes.md -->
 <!-- translation-version: v0.99.12 -->
-<!-- source-hash: f9ae282d03fb348f4e0eec7ae39ee3fb3e09e7b2 -->
-<!-- translation-date: 2026-11-29 -->
+<!-- source-hash: 34650d2d943cdfa1e2bb92f47a5e760a8c2369af -->
+<!-- translation-date: 2026-11-12 -->

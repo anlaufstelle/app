@@ -25,7 +25,6 @@ from core.models import (
     User,
     WorkItem,
 )
-from core.modules import module_enabled
 from core.services.audit.filters import SYSTEM_CRITICAL_ACTIONS
 from core.services.file_vault.quota import facility_storage_usage, storage_warning
 from core.services.review_counts import PendingReviewCounts
@@ -77,7 +76,7 @@ def lead_dashboard_context(user, facility, *, pending: PendingReviewCounts | Non
     # Verwaltungs-Hub mit derselben Zahl ist ``FacilityAdminRequiredMixin`` und
     # fuer sie unerreichbar. Ohne diese Karte erfuehre sie von einem vollen
     # Kontingent erst, wenn eine Fachkraft eine Datei nicht mehr hochladen kann.
-    storage_usage = facility_storage_usage(facility) if module_enabled(facility, "file_vault") else None
+    storage_usage = facility_storage_usage(facility)
 
     return {
         "pending_deletion_requests": pending.deletions,
@@ -87,7 +86,7 @@ def lead_dashboard_context(user, facility, *, pending: PendingReviewCounts | Non
         # Refs #2129: Der Warnzustand darf nicht allein an der
         # Textfarbe haengen (WCAG 1.4.1) — derselbe Satz wie in der
         # Warnliste der Anwendungsbetreuung, aus einer Quelle.
-        "storage_warning": storage_warning(storage_usage) if storage_usage else None,
+        "storage_warning": storage_warning(storage_usage),
     }
 
 
@@ -131,8 +130,8 @@ def facility_admin_dashboard_context(user, facility) -> dict:
     # eigene UI-Sektion zu bauen — der orange Banner in ``verwaltung.html`` ist
     # bereits die Stelle, an der die Anwendungsbetreuung Konfigurationsprobleme
     # sieht. Bewusst nur bei erreichter Schwelle: eine Dauerwarnung ist keine.
-    storage_usage = facility_storage_usage(facility) if module_enabled(facility, "file_vault") else None
-    quota_warning = storage_warning(storage_usage) if storage_usage else None
+    storage_usage = facility_storage_usage(facility)
+    quota_warning = storage_warning(storage_usage)
     if quota_warning:
         warnings.append(quota_warning)
 

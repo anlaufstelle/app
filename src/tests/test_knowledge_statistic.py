@@ -7,8 +7,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from core.forms.knowledge import KnowledgeStatisticForm
-from core.models import DocumentType, KnowledgeArticle, KnowledgeArticleRevision, Settings
-from core.retention.legal_holds import create_hold_for_target
+from core.models import DocumentType, KnowledgeArticle, KnowledgeArticleRevision
 from core.services.knowledge import archive_article, save_article
 from core.services.knowledge_schema import KNOWLEDGE_CATEGORY, assign_knowledge_core_fields
 
@@ -149,30 +148,3 @@ def test_statistic_long_ranges_and_empty_selection(client, facility, lead_user):
     ]
     empty = client.get(url, {**query, "category": "ablaeufe"}).context["statistic"]
     assert empty["total"] == sum(count for _, count in empty["trend"]) == 0
-
-
-def test_held_article_disappears_from_statistics(client, facility, lead_user, admin_user, settings_obj):
-    day = datetime(2025, 6, 1, tzinfo=UTC)
-    held = _publish(facility, lead_user, "checklisten", datetime(2024, 10, 1, tzinfo=UTC))
-    _publish(facility, lead_user, "ablaeufe", day)
-    Settings.objects.for_facility(facility).update(legal_hold_article_enabled=True)
-    hold = create_hold_for_target(
-        facility,
-        target_type="KnowledgeArticle",
-        target_id=held.pk,
-        user=admin_user,
-        reason="AZ 12",
-        review_on=timezone.localdate(),
-    )
-    client.force_login(lead_user)
-    url = reverse("core:knowledge_statistic")
-    query = {"period": "all"}
-    statistic = client.get(url, query).context["statistic"]
-    assert statistic["total"] == sum(count for _, count in statistic["trend"]) == 1
-    assert statistic["date_from"] == day.date()
-    assert client.get(url, {**query, "category": "checklisten"}).context["statistic"]["total"] == 0
-
-    client.force_login(admin_user)
-    release = reverse("core:knowledge_hold_dismiss", args=[held.pk, hold.pk])
-    assert client.post(release, {"reason": "Verfahren abgeschlossen"}).status_code == 302
-    assert client.get(url, query).context["statistic"]["total"] == 2

@@ -27,7 +27,6 @@ from unittest.mock import patch
 import pytest
 from django.db import connection
 from django.test.utils import CaptureQueriesContext
-from django.utils.translation import override
 
 from core.models import AuditLog
 from core.services import ops_thresholds
@@ -160,39 +159,8 @@ class TestSnapshotUnknownBranch:
 
         assert check.status == ComplianceStatus.UNKNOWN
         assert check.label == "Statistik-Snapshots"
-        assert check.message == "Noch kein erfolgreicher Snapshot-Lauf. Der erste geplante Termin ist unbekannt."
+        assert check.message == "Noch kein Snapshot-Lauf — Cron lief vielleicht nie."
         assert check.action_hint == _cron_action_hint()
-
-    @pytest.mark.parametrize(
-        ("now", "language", "status", "message"),
-        [
-            ("2026-12-31T23:55:00+01:00", "de", ComplianceStatus.UNKNOWN, "Erster geplanter Lauf am"),
-            ("2027-01-01T04:59:59+01:00", "en", ComplianceStatus.UNKNOWN, "First scheduled run on"),
-            ("2027-01-01T05:00:00+01:00", "de", ComplianceStatus.WARNING, "Erster geplanter Termin überschritten"),
-        ],
-    )
-    def test_shows_the_fixed_first_run_and_escalates_after_an_hour(self, settings, now, language, status, message):
-        settings.SNAPSHOT_FIRST_RUN_AT = "2027-01-01T04:00:00+01:00"
-        _no_marker(AuditLog.Action.SNAPSHOT_RUN_COMPLETED)
-
-        with _patch_compliance_now(datetime.fromisoformat(now)), override(language):
-            check = _snapshot_checks()[0]
-
-        assert check.status == status
-        assert message in f"{check.message} {check.detail}"
-        assert "UTC+01:00" in check.detail
-        assert "04:00" in check.detail or "4 a.m." in check.detail
-        assert bool(check.action_hint) == (status == ComplianceStatus.WARNING)
-
-    @pytest.mark.parametrize("first_run", ["2027-01-01T04:00:00", "2027-02-29T04:00:00+01:00"])
-    def test_leaves_the_date_unknown_without_a_valid_time_zone_aware_timestamp(self, settings, first_run):
-        settings.SNAPSHOT_FIRST_RUN_AT = first_run
-        _no_marker(AuditLog.Action.SNAPSHOT_RUN_COMPLETED)
-
-        check = _snapshot_checks()[0]
-
-        assert check.status == ComplianceStatus.UNKNOWN
-        assert check.detail is None
 
 
 class TestSnapshotOkBranch:

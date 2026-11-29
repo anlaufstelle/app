@@ -25,7 +25,7 @@ from core.constants import RATELIMIT_MUTATION
 from core.forms.events import DynamicEventDataForm, EventMetaForm
 from core.forms.tally import TallyDataForm
 from core.models import Client, DocumentType, Event
-from core.retention.legal_holds import event_has_active_hold, has_active_hold
+from core.retention.legal_holds import event_has_active_hold
 from core.services.attachments import (
     quota_backstop_audit_boundary,
     stage_uploads,
@@ -98,7 +98,7 @@ from core.views._json_contracts import (
     _wants_json_response,
     _wants_raw_json_response,
 )
-from core.views._offline_replay import replay_has_person_selection, saved_confirmation
+from core.views._offline_replay import saved_confirmation
 from core.views.mixins import (
     AssistantOrAboveRequiredMixin,
     IdempotentCreateMixin,
@@ -147,9 +147,7 @@ def _prefill_owner(meta_form, facility, client_id, case_id):
     Return the selected or derived ``client_id`` for the remaining context,
     including the pseudonym display and ``context["client_id"]``.
     """
-    if "client" not in meta_form.fields:
-        return None
-    if case_id and "case" in meta_form.fields:
+    if case_id:
         meta_form.fields["case"].initial = case_id
         case = get_case_or_none(facility, case_id)
         if case is not None and case.client_id and not client_id:
@@ -232,15 +230,13 @@ class EventCreateView(AssistantOrAboveRequiredMixin, IdempotentCreateMixin, View
         from core.services.events.case_assignment import assignable_cases
 
         meta_form = context["meta_form"]
-        if "case" not in meta_form.fields:
-            return
         case_id = meta_form["case"].value()
         case = get_case_or_none(request.current_facility, case_id)
         allowed = (
             case is not None
             and not meta_form.has_error("case")
             and str(case.client_id) == context.get("client_id")
-            and assignable_cases(request.current_facility, request.user, for_choices=True).filter(pk=case.pk).exists()
+            and assignable_cases(request.current_facility, request.user).filter(pk=case.pk).exists()
         )
         selected = str(case.pk) if allowed else ""
         if meta_form.is_bound:
@@ -484,7 +480,7 @@ class EventCreateView(AssistantOrAboveRequiredMixin, IdempotentCreateMixin, View
             # anonymisierte und eingeschraenkte Personen durch und belegte sie
             # erneut vor, obwohl der naechste Speicherversuch sie abweist.
             # Nicht aufloesbar ⇒ leere Auswahl, wie in den uebrigen Zweigen.
-            posted_client = request.POST.get("client", "") if "client" in meta_form.fields else ""
+            posted_client = request.POST.get("client", "")
             client_obj = _resolve_event_client(facility, posted_client)
             client_id = str(client_obj.pk) if client_obj else ""
             client_pseudonym = client_obj.pseudonym if client_obj else ""
@@ -590,7 +586,6 @@ class EventCreateView(AssistantOrAboveRequiredMixin, IdempotentCreateMixin, View
                                 case=case,
                                 idempotency_key=idem_key,
                                 idempotency_payload_hash=idem_payload_hash,
-                                preserve_person_link=replay_has_person_selection(request),
                             )
                             finalize_staged_files(event, request.user, staged.by_slug, doc_type)
                         staged.commit()
@@ -1228,14 +1223,8 @@ class EventDetailView(AssistantOrAboveRequiredMixin, View):
             # prueft dessen Papierkorb-Zustand, sonst eine Extra-Query je Aufruf.
             select_related=("document_type", "client", "created_by", "case"),
         )
-        active_legal_hold = event_has_active_hold(event, client_id=event.client_id, case_id=event.case_id)
-        context = build_event_detail_context(event, request.user, active_legal_hold=active_legal_hold)
-        context["active_legal_hold"] = active_legal_hold
-        context["active_client_hold"] = (
-            active_legal_hold
-            and event.client_id is not None
-            and has_active_hold(event.facility_id, "Client", event.client_id)
-        )
+        context = build_event_detail_context(event, request.user)
+        context["active_legal_hold"] = event_has_active_hold(event, client_id=event.client_id, case_id=event.case_id)
         return render(request, "core/events/detail.html", context)
 
 
@@ -1307,8 +1296,6 @@ class EventUpdateView(AssistantOrAboveRequiredMixin, View):
 
     def get(self, request, pk):
         event = self.event
-        if event_has_active_hold(event, client_id=event.client_id, case_id=event.case_id):
-            return redirect("core:event_detail", pk=event.pk)
 
         # Decrypted data as initial_data (skip file markers, both legacy __file__
         # and new __files__ format). Refs #1160: gemeinsame Service-Helfer.

@@ -74,7 +74,7 @@ from core.views.clients import (
     ClientRestrictProcessingView,
     ClientUpdateView,
 )
-from core.views.dashboard import HomeView, RoleDashboardView
+from core.views.dashboard import RoleDashboardView
 from core.views.dashboard_layout import DashboardLayoutView
 from core.views.dsgvo import DSGVODocumentDownloadView, DSGVOPackageView
 from core.views.entity_details import EpisodeFieldsPartialView, WorkItemFieldsPartialView
@@ -114,9 +114,7 @@ from core.views.lockout_recovery import (
     LockoutRecoveryRequestView,
     LockoutRecoverySentView,
 )
-from core.views.nav_badges import NavigationBadgesView
 from core.views.personal_notes import PersonalNoteView
-from core.views.privacy_clients import PrivacyClientDetailView, PrivacyClientsView
 from core.views.rectification import (
     RectificationCreateView,
     RectificationListView,
@@ -164,7 +162,6 @@ from core.views.workitems import (
 )
 from core.views.zeitstrom import (
     HandoverNoteUpdateView,
-    HandoverView,
     ZeitstromBanDetailsView,
     ZeitstromBansPartialView,
     ZeitstromFeedPartialView,
@@ -207,17 +204,15 @@ urlpatterns = [
         RecordLegalHoldView.as_view(target_type="Event", dismiss=True),
         name="event_legal_hold_dismiss",
     ),
+    # Zeitstrom (Startseite)
+    path("", ZeitstromView.as_view(), name="zeitstrom"),
     # Rollenbezogene Arbeitszentrale (Refs #920)
-    path("", HomeView.as_view(), name="home"),
     path("start/", RoleDashboardView.as_view(), name="dashboard"),
     path("start/anpassen/", DashboardLayoutView.as_view(), name="dashboard_layout"),
-    path("zeitstrom/", ZeitstromView.as_view(), name="zeitstrom"),
     # Bereichs-Hubs (Refs #1813, Konzept #1801 §4.1): genau zwei neue Routen —
     # alle Mitgliedsseiten behalten ihre Pfade (null Redirects, null
     # Bookmark-Bruch, null Aenderung an Service-Worker-Routen).
     path("datenschutz/", DatenschutzUebersichtView.as_view(), name="datenschutz_uebersicht"),
-    path("datenschutz/betroffenenrechte/", PrivacyClientsView.as_view(), name="privacy_clients"),
-    path("datenschutz/betroffenenrechte/<uuid:pk>/", PrivacyClientDetailView.as_view(), name="privacy_client_detail"),
     path("datenschutz/legal-holds/", FacilityLegalHoldListView.as_view(), name="facility_legal_hold_list"),
     path("verwaltung/", VerwaltungUebersichtView.as_view(), name="verwaltung_uebersicht"),
     path("verwaltung/einstellungen/", FacilitySettingsView.as_view(), name="facility_settings"),
@@ -239,7 +234,6 @@ urlpatterns = [
         UserAccessMFAResetView.as_view(),
         name="user_access_mfa_reset",
     ),
-    path("uebergabe/", HandoverView.as_view(), name="handover"),
     # Refs #2042: Schreibpfad der manuellen Schichtnotiz (HTMX-POST).
     path("uebergabe/notiz/", HandoverNoteUpdateView.as_view(), name="handover_note"),
     path("knowledge/", include("core.urls._knowledge")),
@@ -421,7 +415,6 @@ urlpatterns = [
         name="lockout_recovery_backup_code",
     ),
     # HTMX-Fragmente unter /partials/<feature>/, JSON-APIs unter /api/v1/<feature>/ (Refs #848)
-    path("partials/navigation/badges/", NavigationBadgesView.as_view(), name="nav_badges"),
     path("partials/workitems/<uuid:pk>/status/", WorkItemStatusUpdateView.as_view(), name="workitem_status_update"),
     path("partials/clients/autocomplete/", ClientAutocompleteView.as_view(), name="client_autocomplete"),
     path("partials/clients/inline-create/", ClientInlineCreateView.as_view(), name="client_inline_create"),

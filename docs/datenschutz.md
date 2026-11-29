@@ -11,7 +11,7 @@
 | Grundsatz | Verweis | Für |
 |---|---|---|
 | Art. 5(1)(b) Zweckbindung — Suchraum | [ADR-043](adr/043-suchraum-volltextsuche.md) — Suchanfragen werden bewusst **nicht** protokolliert (Begründung + Restrisiko), der Fall-Rahmen bleibt bewusst für alle Fachkräfte offen; fünf Regeln für jede Erweiterung des Suchraums | [Auditor] [Dev] |
-| Art. 5(1)(c) Datenminimierung | [ADR-023](adr/023-k-anonymization-statistik.md) · [`external_report.py`](../src/core/services/dashboard/external_report.py) | [Auditor] [Dev] |
+| Art. 5(1)(c) Datenminimierung | [ADR-023](adr/023-k-anonymization-statistik.md) · [`external_report.py`](../src/core/reporting/external_report.py) | [Auditor] [Dev] |
 | Art. 5(1)(e) Speicherbegrenzung | [ADR-021](adr/021-retention-modell.md) · **Dateianhänge:** `DocumentType.retention_days` ist **event-only** — personen- und falleigene Dateien haben keine eigene Frist, sie folgen dem Owner-Lebenszyklus ([ADR-039](adr/039-owner-generische-dateianhaenge.md)) | [Auditor] [Dev] [Träger] |
 | Art. 5(1)(e) Speicherbegrenzung — Übergabenotiz | **Manuelle Schichtnotiz** (#2042): eigene, bewusst kurze Frist `Settings.retention_handover_notes_days` (Vorgabe 90 Tage), **physische** Löschung durch `enforce_retention` ([`retention/enforcement.py`](../src/core/retention/enforcement.py)) — kein Papierkorb, kein Legal Hold. Siehe Abschnitt „Übergabenotiz" unten | [Auditor] [Dev] [Träger] |
 | Art. 5(1)(f) Integrität & Vertraulichkeit | [ADR-006](adr/006-fernet-field-encryption.md) · [ADR-007](adr/007-auditlog-append-only.md) · [ADR-014](adr/014-encrypted-file-vault.md) · [security-notes.md](security-notes.md) | [Auditor] [Dev] |
@@ -67,8 +67,6 @@
 ## D3. Übergabenotiz (manuelle Schichtnotiz, Refs #2042)
 
 Die Übergabe zeigt ein Freitextfeld je Schicht — die subjektive Mitteilung der abgebenden an die übernehmende Kraft. Die Datenschutz-Einordnung steht hier vollständig, weil sie an mehreren Stellen bewusst vom übrigen Datenmodell abweicht.
-
-Schaltet die Anwendungsbetreuung das Modul aus, entfallen Anzeige und Bearbeitung. Vorhandene Notizen bleiben bis zum Fristablauf verschlüsselt. Schlüsselrotation und Bereinigung laufen weiter. Das DSGVO-Paket weist die Frist aus.
 
 | Aspekt | Regelung | Für |
 |---|---|---|

@@ -22,20 +22,16 @@ Die Schaltflaeche „Person anlegen" gibt das Suchwort NICHT als Pseudonym mit
 dauerhaften, einrichtungsweit eindeutigen Pseudonym.
 {% endcomment %}
 {% if not q %}
-{% if "clients" in features %}
 {% include "components/_empty_state.html" with icon="search" message=_("Suchbegriff eingeben, um Personen und Ereignisse zu finden.") %}
-{% else %}
-{% include "components/_empty_state.html" with icon="search" message=_("Suchbegriff eingeben, um Ereignisse zu finden.") %}
-{% endif %}
 {% elif too_short %}
 {% include "components/_empty_state.html" with icon="search" message=_("Bitte mindestens 2 Zeichen eingeben.") %}
 {% else %}
 <div class="py-10 text-center" data-testid="search-empty-no-hits">
     <svg aria-hidden="true" class="w-12 h-12 mx-auto mb-3 text-ink-muted" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
     <p class="text-ink font-semibold">{% blocktrans with term=q %}Keine Ergebnisse für „{{ term }}"{% endblocktrans %}</p>
-    <p class="text-sm text-ink-muted mt-2">{% if "clients" in features %}{% trans "Geprüft wurden Pseudonyme und freigegebene, unverschlüsselte Ereignisfelder der Schutzstufe „Normal“." %}{% else %}{% trans "Geprüft wurden freigegebene, unverschlüsselte Ereignisfelder der Schutzstufe „Normal“." %}{% endif %}</p>
+    <p class="text-sm text-ink-muted mt-2">{% trans "Geprüft wurden Pseudonyme und freigegebene, unverschlüsselte Ereignisfelder der Schutzstufe „Normal“." %}</p>
     <div class="mt-6 flex flex-wrap items-center justify-center gap-3">
-        {% if user.is_staff_or_above and "clients" in features %}
+        {% if user.is_staff_or_above %}
         <a href="{% url 'core:client_create' %}"
            data-testid="search-empty-create-client"
            class="inline-flex items-center justify-center min-h-[44px] btn-primary px-4 py-2">{% trans "Person anlegen" %}</a>
@@ -44,7 +40,6 @@ dauerhaften, einrichtungsweit eindeutigen Pseudonym.
            data-testid="search-empty-create-event"
            class="inline-flex items-center justify-center min-h-[44px] btn-secondary px-4 py-2">{% trans "Kontakt dokumentieren" %}</a>
     </div>
-    {% if "clients" in features %}
     {% if not user.is_staff_or_above %}
     <p class="text-sm text-ink-muted mt-3">{% trans "Neue Personen legt eine Fachkraft an." %}</p>
     {% endif %}
@@ -53,6 +48,5 @@ dauerhaften, einrichtungsweit eindeutigen Pseudonym.
            data-testid="search-empty-client-list"
            class="inline-flex items-center min-h-[44px] text-sm text-accent hover:underline">{% trans "In der Personenliste weitersuchen" %}</a>
     </p>
-    {% endif %}
 </div>
 {% endif %}

@@ -35,9 +35,9 @@ nicht die Zeilen-Ereigniszahl. Deshalb fuehrt jede Zeile die interne Kennzahl
 weggeworfen. Daraus folgt die Kaskade in :meth:`CounselingHoursBackend.prepare_export`:
 
 1. ``events`` je Zeile laeuft durch die zentrale Suppression
-   (:func:`~core.services.dashboard.external_report._suppress_small`) gegen die
+   (:func:`~core.reporting.external_report._suppress_small`) gegen die
    publizierte Randsumme ``events_gesamt``; anschliessend entscheidet
-   :func:`~core.services.dashboard.external_report.apply_residual_guard`.
+   :func:`~core.reporting.external_report.apply_residual_guard`.
 2. ``minuten`` einer Zeile faellt, sobald ihre ``events``-Zelle unterdrueckt ist
    ODER weniger als *k* Ereignisse zur Summe beigetragen haben.
 3. ``minuten_gesamt`` faellt, sobald **irgendeine** Zeilen-``minuten`` fehlt —
@@ -124,14 +124,14 @@ from core.reporting.base import (
     stamp_threshold,
 )
 from core.reporting.data_source import TYPED_EVENTS
-from core.reporting.registry import register_backend
-from core.services.dashboard.external_report import (
+from core.reporting.external_report import (
     ORDER_INPUT,
     _Breakdown,
     _get_threshold,
     _suppress_small,
     apply_residual_guard,
 )
+from core.reporting.registry import register_backend
 from core.services.file_vault import safe_decrypt
 
 # Die Typ-Bindung dieses Berichts (E1, Refs #1824). ``ziel`` bleibt der
@@ -293,7 +293,7 @@ class CounselingHoursBackend(DatasetBackend):
         kennt (:data:`BEITRAGENDE_KEY`). Das ist keine zweite Suppressionslogik
         neben der zentralen: der Unterdrueckungs-Marker wird ausschliesslich
         gelesen, nie gesetzt — gesetzt wird er nur in
-        :mod:`core.services.dashboard.external_report` (Architektur-Guard
+        :mod:`core.reporting.external_report` (Architektur-Guard
         ``test_kein_artefakt_baut_eigene_unterdrueckung``).
         """
         threshold = _get_threshold(facility)

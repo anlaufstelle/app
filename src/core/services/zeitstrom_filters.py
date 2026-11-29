@@ -10,7 +10,6 @@ from uuid import UUID
 from django.utils import timezone
 
 from core.models import TimeFilter
-from core.modules import module_enabled
 from core.services.events.feed import get_time_range
 from core.services.events.tally import TallyLiveContext, current_tally_context
 
@@ -161,9 +160,7 @@ def resolve_zeitstrom_state(
     feed_type = params.get("type", "")
     if feed_type == "all":
         feed_type = ""
-    if feed_type not in ZEITSTROM_FEED_TYPES or (
-        feed_type == "workitems" and not module_enabled(facility, "workitems")
-    ):
+    if feed_type not in ZEITSTROM_FEED_TYPES:
         feed_type = ""
 
     return ZeitstromState(

@@ -85,10 +85,6 @@ class WorkItemForm(EntityDetailsMixin, TailwindFormMixin, PinnedClientMixin, for
         # Maintainer-Entscheid 2026-08-05).
         self.pinned_client = pinned_client
         if facility:
-            from core.modules import module_enabled
-
-            if not module_enabled(facility, "clients"):
-                self.fields.pop("client")
             assignee_field = cast(forms.ModelChoiceField, self.fields["assigned_to"])
             recipients = assignable_workitem_users(facility)
             if not self.instance._state.adding and self.instance.facility_id == facility.pk:

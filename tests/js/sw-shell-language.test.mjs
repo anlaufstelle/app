@@ -118,10 +118,8 @@ describe("account language for cached shells", () => {
         let task;
         handlers.install({ waitUntil: value => { task = value; } });
         await task;
-        const paths = addAll.mock.calls[0][0].filter(request => request instanceof Request)
-            .map(request => request.url);
-        expect(paths).toContain(`${ORIGIN}/offline/event-shell/?shell_language=en`);
-        expect(paths).toContain(`${ORIGIN}/offline/event-shell/?shell_language=de`);
+        expect(addAll.mock.calls[0][0]).toContain("/offline/event-shell/?shell_language=en");
+        expect(addAll.mock.calls[0][0]).toContain("/offline/event-shell/?shell_language=de");
     });
 
     it("uses the latest account language and survives worker restarts", async () => {

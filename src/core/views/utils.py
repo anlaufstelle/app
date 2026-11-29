@@ -20,16 +20,6 @@ from django.utils.http import url_has_allowed_host_and_scheme
 from core.constants import MAX_PAGE
 
 
-def client_record_route(user):
-    return "core:client_detail" if "clients" in user.facility_features else "core:privacy_client_detail"
-
-
-def client_records_route(user, *, trash=False):
-    if "clients" not in user.facility_features:
-        return "core:privacy_clients"
-    return "core:client_trash" if trash else "core:client_list"
-
-
 def object_back_link(url_name: str, label, **kwargs) -> dict[str, str]:
     """Der Rücklink einer Objekt-Eltern-Seite für ``context["back_link"]`` (Refs #1802).
 

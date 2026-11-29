@@ -513,7 +513,7 @@ def test_category_total_cannot_unlock_hidden_quantity_type(client, facility, lea
 
 def test_quantity_rows_follow_complete_type_table_removal(client, backend, facility, lead_user, date_range):
     """A public quantity export must not restore a removed type's existence."""
-    from core.services.dashboard.external_report import build_external_report, build_shared_document_type_counts
+    from core.reporting.external_report import build_external_report, build_shared_document_type_counts
 
     Settings.objects.update_or_create(facility=facility, defaults={"k_anonymity_threshold": 5})
     quantity_type, _field = make_type(facility, "Review type 00", report_key="contact")

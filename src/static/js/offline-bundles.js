@@ -32,7 +32,6 @@
         FACILITY_ROW_KEY,
         FACILITY_BUNDLE_SCHEMA_VERSION,
         listDecrypted,
-        getDecrypted,
         _UNSYNCED_EVENT_STATUS,
     } = _internals;
 
@@ -60,7 +59,6 @@
             client: bundle.client,
             document_types: bundle.document_types || [],
             workitems: bundle.workitems || [],
-            heldEvents: (bundle.events || []).filter((event) => event.active_legal_hold).map((event) => event.pk),
             // Refs #1398 (P3): zuweisbare Nutzer:innen (Staff-Roster, nur
             // fuer Staff+ befuellt) fuers Offline-Create-Dropdown
             // ``assigned_to`` mitspeichern — sonst fehlt der Overlay-
@@ -280,8 +278,6 @@
         return {
             pk: r.pk,
             title: fd.title || "",
-            status: data.status || "open",
-            completed_at: data.completedAt || null,
             priority: fd.priority || "normal",
             item_type: fd.item_type || "task",
             due_date: fd.due_date || "",
@@ -290,7 +286,6 @@
             assigned_to_pk: fd.assigned_to || "",
             updated_at: data.expectedUpdatedAt || "",
             localStatus: r.localStatus || "clean",
-            can_edit: data.canEdit === true,
             deadReason: data.deadReason || "",
             // Refs #2720: rejected field names + codes for the correction form.
             last_error: data.lastError || "",
@@ -335,26 +330,12 @@
         // Bundle-Pendant. Ersteller:in darf sie editieren (``can_edit:true``),
         // Status defaultet auf "open".
         const created = Array.from(overlay.values()).map((ov) =>
-            Object.assign({}, ov, {
-                status: "open",
-                can_edit: ov.localStatus === "new" || ov.can_edit,
-            })
+            Object.assign({}, ov, { status: ov.status || "open", can_edit: true })
         );
         return created.concat(merged);
     }
 
-    let clientsRefusedByServer = false;
-
-    function clientsAllowed(facility) {
-        return !facility?.navigation?.client_modules || Boolean(facility.features?.includes("clients"));
-    }
-
-    async function allowsCachedClients() {
-        return !clientsRefusedByServer && clientsAllowed(await getOfflineFacility({ policyOnly: true }));
-    }
-
-    async function getOfflineClient(pk, includeStatus = false) {
-        if (!(await allowsCachedClients())) return includeStatus ? {unavailableReason: "module_disabled"} : null;
+    async function getOfflineClient(pk) {
         const crypto = _crypto();
         const row = await db.clients.get(pk);
         if (!row) return null;
@@ -365,7 +346,7 @@
             if (_isTransientDecryptError(e)) {
                 // Refs #1352: kein Schluessel geladen — Row behalten, nur
                 // null liefern (Idle-Lock #1324 statt Loeschentscheidung).
-                return includeStatus ? {unavailableReason: "locked"} : null;
+                return null;
             }
             // Permanent unentschluesselbar -> restloser F-03-Purge wie in
             // purgeExpiredBundles, sonst blieben cases dieses Klienten als
@@ -396,7 +377,7 @@
         // sind hier bewusst NICHT Teil von "so tun, als sei nichts gecacht".
         if (_isExpired(envelope.expiresAt)) {
             await removeOfflineClient(pk);
-            return includeStatus ? {unavailableReason: "expired"} : null;
+            return null;
         }
 
         const cases = await listDecrypted("cases", (r) => r.clientPk === pk);
@@ -405,7 +386,6 @@
         // sonst rendert normalizeOfflineEventRecord sie als (kaputte) Events.
         const eventRows = allRows.filter((r) => !_isWorkItemRow(r));
         const workitemRows = allRows.filter((r) => _isWorkItemRow(r));
-        const heldEvents = new Set(envelope.heldEvents || []);
 
         return {
             pk: pk,
@@ -427,20 +407,12 @@
             // payload so the offline-detail template can badge unsynced
             // or conflicting edits without another IndexedDB round-trip.
             events: eventRows
-                .map((r) => {
-                    const event = normalizeOfflineEventRecord(r);
-                    if (heldEvents.has(event.pk)) {
-                        event.active_legal_hold = true;
-                        event.can_edit = false;
-                    }
-                    return event;
-                })
+                .map((r) => normalizeOfflineEventRecord(r))
                 .sort(compareFeedEvents),
         };
     }
 
     async function listOfflineClients() {
-        if (!(await allowsCachedClients())) return [];
         // Return a thin list (pk + lastSynced) without decrypting every
         // bundle — the detail view decrypts on demand.
         const rows = await db.clients.toArray();
@@ -458,7 +430,6 @@
      * uebernehmen getOfflineClient beim Lesen und der online-Re-Validate).
      */
     async function listOfflineClientsDetailed() {
-        if (!(await allowsCachedClients())) return [];
         const crypto = _crypto();
         const rows = await db.clients.toArray();
         const out = [];
@@ -572,13 +543,11 @@
      * Order as in the online feed: shown minute descending, then recording time (Refs #2798).
      */
     async function listOfflineEventsAggregated() {
-        const allowPeople = await allowsCachedClients();
-        const bundles = allowPeople ? await _validClientBundles() : new Map();
+        const bundles = await _validClientBundles();
         const rows = await listDecrypted("events", (r) => !_isWorkItemRow(r));
         const out = [];
         for (const r of rows) {
             const clientPk = r.clientPk || "";
-            if (clientPk && !allowPeople) continue;
             const isUnsynced = _UNSYNCED_STATUSES.indexOf(r.localStatus) !== -1;
             // Stale CLEAN Event eines abgelaufenen/entfernten Bundles: auslassen.
             if (!isUnsynced && clientPk && !bundles.has(clientPk)) continue;
@@ -606,8 +575,7 @@
      * (orphaned) und erscheinen ohne Pseudonym. Read-only (kein Purge).
      */
     async function listOfflineWorkItemsAggregated() {
-        const allowPeople = await allowsCachedClients();
-        const bundles = allowPeople ? await _validClientBundles() : new Map();
+        const bundles = await _validClientBundles();
         const wiRows = await listDecrypted("events", (r) => _isWorkItemRow(r));
         const byClient = new Map();
         const standalone = [];
@@ -617,7 +585,6 @@
                 standalone.push(r);
                 continue;
             }
-            if (!allowPeople) continue;
             if (!byClient.has(clientPk)) byClient.set(clientPk, []);
             byClient.get(clientPk).push(r);
         }
@@ -641,7 +608,7 @@
             out.push(
                 Object.assign({}, wi, {
                     status: wi.status || "open",
-                    can_edit: wi.localStatus === "new" || wi.can_edit,
+                    can_edit: true,
                     clientPk: "",
                     pseudonym: "",
                     isAnonymous: true,
@@ -656,7 +623,7 @@
                 out.push(
                     Object.assign({}, wi, {
                         status: wi.status || "open",
-                        can_edit: wi.localStatus === "new" || wi.can_edit,
+                        can_edit: true,
                         clientPk: clientPk,
                         pseudonym: "",
                         isAnonymous: false,
@@ -664,29 +631,7 @@
                 );
             }
         }
-        await _mergeQueuedWorkItemStatuses(out);
         return out;
-    }
-
-    async function _mergeQueuedWorkItemStatuses(workitems) {
-        const byPk = new Map(workitems.map(task => [task.pk, task]));
-        const patterns = window.URL_PATTERNS;
-        if (!patterns || !byPk.size) return;
-        for (const queued of await db.queue.toArray()) {
-            if (!patterns.matchesPath(patterns.WORKITEM_STATUS, queued.url)) continue;
-            const pk = new URL(queued.url, window.location.origin).pathname.split("/")[3].toLowerCase();
-            const task = byPk.get(pk);
-            if (!task) continue;
-            task.statusChange = true;
-            if (queued.localStatus === "conflict" || queued.localStatus === "dead") continue;
-            const request = await getDecrypted("queue", queued.id);
-            const body = new URLSearchParams(request?.data?.body || "");
-            const status = body.get("status");
-            if (body.get("expected_updated_at") !== task.updated_at ||
-                !["open", "in_progress", "done", "dismissed"].includes(status)) continue;
-            task.status = status;
-            task.completed_at = ["done", "dismissed"].includes(status) ? queued.createdAt : null;
-        }
     }
 
     /*
@@ -721,12 +666,10 @@
     }
 
     async function isClientOffline(pk) {
-        if (!(await allowsCachedClients())) return false;
         return (await db.clients.where("pk").equals(pk).count()) > 0;
     }
 
     async function countOfflineClients() {
-        if (!(await allowsCachedClients())) return 0;
         return db.clients.count();
     }
 
@@ -886,11 +829,6 @@
             return "ratelimited";
         }
 
-        if (response.status === 404 && response.headers?.get("X-Offline-Module-Disabled") === "clients") {
-            clientsRefusedByServer = true;
-            return "module-disabled";
-        }
-
         // F-10 (#1110/#1111): Zugriff entzogen oder Client weg -> IMMER purgen,
         // AUCH bei offenen unsynced Edits. Entschluesselte PII darf nach
         // Rechteentzug nicht offline ueberleben; ein haengender Edit darf den
@@ -946,7 +884,6 @@
                 archived = true;
                 break;
             }
-            if (result === "module-disabled") break;
             if (result === "purged") purged += 1;
             else if (result === "refreshed") refreshed += 1;
             else if (result === "ratelimited") {
@@ -1003,11 +940,7 @@
         // Refs #1414: ALLE WebCrypto-`encrypt()` VOR `db.transaction`.
         const envelope = await crypto.encryptPayload({
             document_types: bundle.document_types || [],
-            workitem_document_types: bundle.workitem_document_types || [],
             assignable_users: bundle.assignable_users || [],
-            features: bundle.features || null,
-            navigation: bundle.navigation || null,
-            user_pk: bundle.user_pk || "",
             // #1912: Tally-Metadaten + bestaetigte Counts bleiben im selben
             // AES-GCM-Umschlag wie der Facility-Katalog. Keine zweite oder
             // Klartext-Ablage.
@@ -1027,7 +960,6 @@
                     data: envelope,
                 });
             });
-            clientsRefusedByServer = false;
         } catch (e) {
             // Refs #1414: QuotaExceededError sichtbar und stabil normalisiert
             // melden (kein stilles Ueberspringen) — die Transaktion ist bereits
@@ -1050,10 +982,10 @@
      * Ein neuer Fetch (revalidateCachedFacility / Login-Bootstrap) schreibt
      * danach ein frisches Bundle.
      */
-    async function getOfflineFacility({ policyOnly = false } = {}) {
+    async function getOfflineFacility() {
+        const crypto = _crypto();
         const row = await db.facility.get(FACILITY_ROW_KEY);
         if (!row) return null;
-        const crypto = _crypto();
         let envelope;
         try {
             envelope = await crypto.decryptPayload(row.data, _aad("facility", FACILITY_ROW_KEY));
@@ -1070,33 +1002,20 @@
             await db.facility.delete(FACILITY_ROW_KEY);
             return null;
         }
-        if (policyOnly) return {features: envelope.features, navigation: envelope.navigation};
         if (_isExpired(envelope.expiresAt)) {
-            // Keep the last known opt-out encrypted until a fresh catalogue
-            // arrives. The expired catalogue is never usable for editing.
-            if (clientsAllowed(envelope)) await db.facility.delete(FACILITY_ROW_KEY);
+            await db.facility.delete(FACILITY_ROW_KEY);
             return null;
         }
         return {
             lastSynced: row.lastSynced,
             documentTypes: envelope.document_types || [],
-            workitemDocumentTypes: envelope.workitem_document_types || [],
             assignableUsers: envelope.assignable_users || [],
-            features: envelope.features || null,
-            navigation: envelope.navigation || null,
-            userPk: envelope.user_pk || "",
             tally: envelope.tally || null,
             generatedAt: envelope.generatedAt,
             expiresAt: envelope.expiresAt,
             ttl: envelope.ttl,
             schemaVersion: envelope.schemaVersion,
         };
-    }
-
-    async function isModuleEnabled(key) {
-        const bundle = await getOfflineFacility();
-        // Earlier bundles predate module switches and represented all modules as enabled.
-        return bundle !== null && (bundle.features === null || bundle.features.includes(key));
     }
 
     /*
@@ -1111,7 +1030,7 @@
      */
     async function revalidateCachedFacility() {
         const existing = await db.facility.get(FACILITY_ROW_KEY);
-        const storedEtag = existing?.etag && await getOfflineFacility() ? existing.etag : null;
+        const storedEtag = existing && existing.etag;
         const headers = { Accept: "application/json" };
         if (storedEtag) headers["If-None-Match"] = storedEtag;
 
@@ -1179,8 +1098,6 @@
         // Refs #1520/#1499 — personenloses Facility-Meta-Bundle
         saveFacilityBundle: saveFacilityBundle,
         getOfflineFacility: getOfflineFacility,
-        allowsCachedClients: allowsCachedClients,
-        isModuleEnabled: isModuleEnabled,
         revalidateCachedFacility: revalidateCachedFacility,
     });
 })();

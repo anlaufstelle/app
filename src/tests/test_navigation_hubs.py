@@ -203,8 +203,7 @@ class TestHubTabRoleFilter:
         client.force_login(admin_user)
         content = client.get(reverse("core:datenschutz_uebersicht")).content.decode()
 
-        assert len(_pills(content)) == 9
-        assert 'data-testid="subnav-tab-privacy-clients"' in content
+        assert len(_pills(content)) == 8
         assert 'data-testid="subnav-tab-facility-legal-holds"' in content
 
     def test_verwaltung_subnav_includes_quick_templates_and_time_windows_for_admin(self, client, admin_user):

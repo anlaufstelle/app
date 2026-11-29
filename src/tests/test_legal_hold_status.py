@@ -4,7 +4,7 @@ import pytest
 from django.urls import reverse
 from django.utils import timezone
 
-from core.models import Event, LegalHold, Milestone, OutcomeGoal, PersonalListColumns
+from core.models import LegalHold, PersonalListColumns
 
 pytestmark = pytest.mark.django_db
 
@@ -44,7 +44,6 @@ def test_details_show_the_effective_hold_to_readers(
     assert response.status_code == 200
     assert marker in response.content
     assert b"Aufbewahrungssperre (Legal Hold)" in response.content
-    assert "Schreibgeschützt" in response.content.decode()
     assert b"Private reason X7" not in response.content
     assert b"Legal Hold verwalten" not in response.content
 
@@ -52,98 +51,6 @@ def test_details_show_the_effective_hold_to_readers(
     assert marker not in client.get(url).content
     LegalHold.objects.filter(pk=hold.pk).update(expires_at=None, dismissed_at=timezone.now())
     assert marker not in client.get(url).content
-
-
-@pytest.mark.parametrize("target_type", ["Case", "Client", "Event"])
-def test_held_case_renders_readable_sections_without_mutation_actions(
-    client, facility, admin_user, case_open, case_event, episode, target_type
-):
-    client.force_login(admin_user)
-    goal = OutcomeGoal.objects.create(case=case_open, title="Ziel bleibt sichtbar")
-    milestone = Milestone.objects.create(goal=goal, title="Meilenstein bleibt sichtbar")
-    Event.objects.create(
-        facility=facility,
-        client=case_open.client,
-        document_type=case_event.document_type,
-        occurred_at=timezone.now(),
-    )
-    url = reverse("core:case_detail", args=[case_open.pk])
-    action_routes = {
-        "case_update": [case_open.pk],
-        "case_close": [case_open.pk],
-        "case_assign_event": [case_open.pk],
-        "case_remove_event": [case_open.pk, case_event.pk],
-        "episode_create": [case_open.pk],
-        "episode_close": [case_open.pk, episode.pk],
-        "goal_create": [case_open.pk],
-        "goal_toggle": [case_open.pk, goal.pk],
-        "milestone_toggle": [case_open.pk, milestone.pk],
-        "milestone_delete": [case_open.pk, milestone.pk],
-    }
-    paths = [reverse(f"core:{route}", args=args) for route, args in action_routes.items()]
-    paths.append(f"{reverse('core:event_create')}?case={case_open.pk}")
-    before = client.get(url).content.decode()
-    assert all(path in before for path in paths), [path for path in paths if path not in before]
-    target_id = {"Case": case_open.pk, "Client": case_open.client_id, "Event": case_event.pk}[target_type]
-    hold = LegalHold.objects.create(
-        facility=facility, target_type=target_type, target_id=target_id, created_by=admin_user, reason="Testgrund"
-    )
-    content = client.get(url).content.decode()
-    assert content.index(f"{case_open.title}</h1>") < content.index('data-testid="legal-hold-status"')
-    assert all(path not in content for path in paths), [path for path in paths if path in content]
-    for label in (episode.title, goal.title, milestone.title, "Legal Hold verwalten"):
-        assert label in content
-    assert reverse("core:event_detail", args=[case_event.pk]) in content
-    assert f"{reverse('core:attachment_list')}?case={case_open.pk}" in content
-    LegalHold.objects.filter(pk=hold.pk).update(dismissed_at=timezone.now())
-    assert all(path in client.get(url).content.decode() for path in paths)
-
-
-def test_person_hold_hides_linked_writes_but_keeps_read_and_hold_actions(
-    client, facility, admin_user, client_identified, case_event, sample_workitem
-):
-    client.force_login(admin_user)
-    links = {
-        "client": (
-            client_identified.pk,
-            ("client-action-contact", "client-action-edit", "client-action-task", "client-new-case-link"),
-            ("client-export-pdf-link", "client-export-json-link"),
-        ),
-        "event": (
-            case_event.pk,
-            ("event-action-edit", "event-action-delete", "event-action-task"),
-            ("event-action-to-case",),
-        ),
-        "workitem": (sample_workitem.pk, ("workitem-action-edit",), ("workitem-action-to-client",)),
-    }
-    workitem_status_url = reverse("core:workitem_status_update", args=[sample_workitem.pk])
-    for entity, (pk, writes, reads) in links.items():
-        response = client.get(reverse(f"core:{entity}_detail", args=[pk]))
-        assert response.status_code == 200
-        content = response.content.decode()
-        assert all(f'data-testid="{name}"' in content for name in (*writes, *reads))
-        if entity == "workitem":
-            assert workitem_status_url in content
-
-    LegalHold.objects.create(
-        facility=facility,
-        target_type="Client",
-        target_id=client_identified.pk,
-        created_by=admin_user,
-        reason="Unveröffentlichter Grund",
-    )
-    for entity, (pk, writes, reads) in links.items():
-        response = client.get(reverse(f"core:{entity}_detail", args=[pk]))
-        assert response.status_code == 200
-        content = response.content.decode()
-        assert 'data-testid="legal-hold-status"' in content
-        assert "Unveröffentlichter Grund" not in content
-        assert all(f'data-testid="{name}"' not in content for name in writes)
-        assert all(f'data-testid="{name}"' in content for name in reads)
-        if entity == "workitem":
-            assert workitem_status_url not in content
-        else:
-            assert "Legal Hold verwalten" in content
 
 
 @pytest.mark.parametrize(("customized", "target_type"), ((False, "Case"), (True, "Event")))

@@ -10,7 +10,7 @@ from datetime import date
 import pytest
 
 from core.models import Client, Settings
-from core.services.dashboard import external_report
+from core.reporting import external_report
 
 pytestmark = pytest.mark.django_db
 
@@ -38,7 +38,7 @@ class TestFinalizeReport:
         }
         original = deepcopy(raw)
         if entry_point == "build_external_report":
-            monkeypatch.setattr(external_report, "get_statistics", lambda *args, **kwargs: raw)
+            monkeypatch.setattr("core.services.dashboard.statistics.get_statistics", lambda *args, **kwargs: raw)
             protected = external_report.build_external_report(facility, date(2026, 1, 1), date(2026, 12, 31))
         else:
             protected = external_report.suppress_report_stats(facility, raw)

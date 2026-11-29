@@ -79,8 +79,8 @@ from core.reporting.base import (
     stamp_threshold,
 )
 from core.reporting.data_source import TYPED_EVENTS
+from core.reporting.external_report import _get_threshold, apply_residual_guard
 from core.reporting.registry import register_backend
-from core.services.dashboard.external_report import _get_threshold, apply_residual_guard
 from core.services.file_vault import safe_decrypt
 
 # Sprachunabhaengiger Code (Vertrag: ``CompletenessIssue.code`` ist Klartext,

@@ -22,6 +22,10 @@ extend-exclude = ["src/core/migrations"]
 select = ["E", "F", "I", "W", "B", "UP", "SIM", "N", "S"]
 
 [tool.ruff.lint.per-file-ignores]
+# Der Release-Sanitizer berechnet git-Blob-Hashes (git hash-object = sha1 ueber
+# "blob <len>\0" + Inhalt) — kein Sicherheitszweck. Die Datei bleibt bewusst
+# byte-identisch, weil ihr Hash Teil der Build-Signatur des Release-Builds ist.
+"dev-ops/release/sanitize_release_tree.py" = ["S324"]
 # Tests duerfen assert-Anweisungen, harte Test-Passwoerter und random()
 # verwenden; pytest.raises(Exception) und assert-False sind gebraeuchliche
 # Test-Patterns; nested-with kommt durch viele patch()-Schichten zustande.
@@ -128,7 +132,7 @@ omit = [
 # ``filterwarnings=error`` fatal → Voll-Lauf zählte null Mutanten. Semantik
 # identisch: ``source_paths = source_paths or paths_to_mutate`` (mutmut/
 # configuration.py), die mutierte Datei-Menge bleibt unverändert.
-source_paths = ["src/core/services/", "src/core/forms/"]
+source_paths = ["src/core/services/", "src/core/forms/", "src/core/reporting/"]
 # Refs #930 / #1388 — Files mit reiner Ops/IO-Logik. Die Pfade folgen dem
 # Subpackage-Umzug (Refs #910), sonst mutiert mutmut die Wrapper wieder mit:
 # ``system/health.py`` ist ``shutil``-/``importlib``-Wrapper;

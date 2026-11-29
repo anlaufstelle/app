@@ -1,0 +1,160 @@
+{
+  "mixed": {
+    "ban-overview": {
+      "csv": "81e21e8de5a45902b901c1238f61eb8950af4d9a2e2af968e310f41eedb6b2b3",
+      "json": "bb487de51fc760c34a3fa9290cf2a2d81e410d5d1433387ca831bdc33d225c83",
+      "pdf": "2c5b1d1d78025bfdaad030f95926858e4b0e641753797904f218379a4c2c9c64",
+      "preview": "c3aab11c0e3d3d25d3ae8895901061e26e63743ab1c4341cb7896eb0a6859d59",
+      "xml": "a1631e09cbfe634fd0a2cae91f103d72570a2603f34db5d0e8ce9323851cc935"
+    },
+    "case-metrics": {
+      "csv": "6b06854eb99fa38a5750018e312856d68ffc4e38bdae9c7505477c3f1a8ff064",
+      "json": "e80bdee4f6e4ba4cdb1360e9b5488e296878bd410c5dca713a9e9ba1d5b1fa3e",
+      "pdf": "6b8782cd14539f6f5f5027740b5fdd583214b3676b548ffec3b61c648eea09a7",
+      "preview": "063e522f8fa078e8312671a331258b2bba857c72ef56119e6206ece5fa8af4d7",
+      "xml": "61aa448bbb91e184b007d39a5519dabf4ade8952ffb5e0ae2126b66c0b24f736"
+    },
+    "client-metrics": {
+      "csv": "b11699628d263a0e7d9b1dbc45148703391e529fae86449574f07f22cc065035",
+      "json": "37d67105344aafab04551dc990259084c77bad9b1947b1d7c66d5e302a834327",
+      "pdf": "80970876ec0d571cba00a20ee948e1646048b4a8ae9dd0bcde69c903c11842f2",
+      "preview": "d2c986ebc813a81a9722ca1a03323b969dcee35b82f6a4ae102004761327367c",
+      "xml": "985e1d03d5e04a4d43379bb45f2f933cb2d7c4dc315c2139395578b2e7744d64"
+    },
+    "counseling-hours": {
+      "csv": "8ce758c534d8ea05fae8ca4f0d4dd6e605823f5ed84a6cb1bb26783f742c5f6f",
+      "json": "d0f51516292b4901121c5e4e2c82137ba63a17d115976d9e2adca0d1d9113dbd",
+      "pdf": "806ec1036f98c7f5763846a195551e8c966366bea1971da75702c10682ba7422",
+      "preview": "90ca7534154b1628f2375e3e6db6d6aad5b054e10f056f2af82114ceab055ed6",
+      "xml": "a1aec39cecd1da1c314f5b20210d1aac8f364b3c7b0c1bd2e52ac1dd8878a5b9"
+    },
+    "example": {
+      "csv": "09cc9643124199418a8f8f6cba98591ab7a61cd2462d98168ab7569cfc2ba221",
+      "json": "798cb7e3d4f8dcd3717e115f3abcc6a25b985ae8bb8fccd9c872aaab76aea8ea",
+      "pdf": "25c3e2bdde82b97a6f1353e1bf2a6700973e61fe8ad9a0ef65765f29ac04c2cc",
+      "preview": "cdc282d04d478b77b01a08a581b6f60e1f0b785324d4be7e4ddf63877def1b79",
+      "xml": "d1a0d99028e628b803856256595597c794fc9e6627797e96c8580601777ec13a"
+    },
+    "general-key-figures": {
+      "csv": "67ad4008c84a2ad63619bbcd60d3aa788be697404d6069e813c6d846262525dc",
+      "json": "13b21ca90e5beb9ad330771dc7c4f22483ddc79cd2ed169ea9c684d85d40e1b8",
+      "pdf": "978782bebf29a5a11de13ba0ff48cab189450c5df97af46e638800cdce36305b",
+      "preview": "7b3c00c3dbdcd60fdfaa0ba0f7ab0061ec5ba0cee27d1f8dbdbca9970d859b72",
+      "xml": "a8598722b39da73ad500e4121a00c706ebe0b5ba1f23329d15651501e82079db"
+    },
+    "monthly-trend": {
+      "csv": "445d83219780e3960bd738ad511a540261f38f30941cace042b33835e9c85c90",
+      "json": "288d185eb63469585f99eb41b3f8bbafba787cbad85a20eebd43a1783a38fd63",
+      "pdf": "1de407af1daa45f5bb10b8287eed19bf9c547e8c2da19da0e20f0839d0557747",
+      "preview": "5244041ab3dffd7af0b6e0fbe03a0acd725af420c29262f8a46781571f67a0a6",
+      "xml": "b6844db7f978768be1a5fe579c250bd93dbb4a7cef7427066039e2726dfaccb8"
+    },
+    "needle-exchange-balance": {
+      "csv": "45ea392dae08cfd1880865b3b2155aad6bfdbdb2da5b969b8307c9db58142a82",
+      "json": "410c4e412b66e3711783075d9dcd0fd3fd5f713af135c5b8c7f1048a72bf1c45",
+      "pdf": "1b4d4a0112023c45f9f355534775b25906e5c8398846979cfa6b81f950261311",
+      "preview": "2536bc2a6ff30e647cdc0f8ed81bf06c431037578af35fe1fb0e84b1a1a51633",
+      "xml": "9c9d62e9b7daeb0c437cca4e253fa1b5b537cca0512900ab89914268d878496c"
+    },
+    "quantity-sum": {
+      "csv": "a336f0b531b0a770d72d2317f118380861c8067989dcfa02dd62ce563367702b",
+      "json": "4b99e7db1a3e5c746e677407ae61b83bf3d6758a387e901e358aea7cfb8d5d4f",
+      "pdf": "9cc8fc0c9a485303a81baaf1dfa33c54a5439d5ea279e2a4a192232e5aabe86b",
+      "preview": "20d01298b2cf359b44952d86f67a0d1519144ec75a1e199603af9e612301be99",
+      "xml": "1ae8374a8b6a4bccd81b4901863652524e0a9defcb28022f416940625ab5eb4e"
+    },
+    "sample-report-1": {
+      "csv": "f4e2233fdc380b89ce07bd982692cbbe1852dd43a09b96beb4dd906dd89aac9d",
+      "json": "c8456b085690d90874eb9890b53562f97bdec4c78fc00b30fc17f558b42776b6",
+      "pdf": "2d8f22863d546b7bd582798f0ed3abec5503b1ab8ff4f51aebeddc1cbeae64b6",
+      "preview": "af331e909e62127678fff05e83de73c05a7d1af34e19ccaeb02a9090edbedd2b",
+      "xml": "78c9205ea1601c2f436bde3122f8efa5ec771be1432b410ae4142825409cca5f"
+    },
+    "service-distribution": {
+      "csv": "1b28d633bf2471c8a20f4a74010695205512d32609ad45ff33db9243bc478351",
+      "json": "4c231783c50eec18763397f4241040b32fabd3c830b30027bc6bb4bed63046a1",
+      "pdf": "a8ab6da5eade2e0b6a1ff286a76a90caa474718406ace29d61ca21302da23dc4",
+      "preview": "0c59ed5ad6efdf5c1a3557a8470cca6dc434bc04fcc0f0ce787964baff83a71c",
+      "xml": "c722978af34d0d052663caaeb30f4532f0876ac81264dde1919dd02689a4c45d"
+    }
+  },
+  "small-margin": {
+    "ban-overview": {
+      "csv": "d24f59922dedbd9bbbb83c734fd4af650e7bddf3b2ae935c5f5f99d1761ae4e9",
+      "json": "424743836315ef4e7391fdfac7510a6ac0be6ecda6addedca98e761ae76d5c86",
+      "pdf": "20f07b3c25aa4a887fa19077a0b2079d6d5ce716ff7287ee75cd09d7b2af338d",
+      "preview": "c3aab11c0e3d3d25d3ae8895901061e26e63743ab1c4341cb7896eb0a6859d59",
+      "xml": "1ba5bd07ed707ad5bf71a6f13f8adc88bd5cbb948aca4200f8c408324194d357"
+    },
+    "case-metrics": {
+      "csv": "b1460706f9872200e802523f304d76a4fb93a10ef78034caa9f9a83627fe189e",
+      "json": "a7e009630b81ace96e3d6da59146993eb7fbf88e1c0857c0fa443b2abf7c5e57",
+      "pdf": "81013f469f94c97c58ad130610cab9ebc99a686747eb7816060f660580525038",
+      "preview": "063e522f8fa078e8312671a331258b2bba857c72ef56119e6206ece5fa8af4d7",
+      "xml": "e4d6fb25d067ad00b4ebba46998c3449c248c1ac29776dc39134aff211822cdf"
+    },
+    "client-metrics": {
+      "csv": "d0ea90be69044072e3e1599fa62e224b98e35fd5fc5492f95cce699be2610a1f",
+      "json": "5a391e9ec9f26df7d4a57100aa40e80b89a55c187cd1505c8d20f727baa74f64",
+      "pdf": "c2652032593bca7459ca424ba0c3cf8b1a8d14b628ded723ba1765f47ea02c23",
+      "preview": "d2c986ebc813a81a9722ca1a03323b969dcee35b82f6a4ae102004761327367c",
+      "xml": "cd1002b6c294f9267dfe8847969f5a3dca270b2463e5e7deb9099a24de3bfebb"
+    },
+    "counseling-hours": {
+      "csv": "9e20c920d7d3e93991b3dd1724bb761d93592d14ad38a9cb198ad13484e2e2a9",
+      "json": "d0e3a0f29f2be706ada95d4aa3e5da3db8b5184b5f5285a98f3d8fb4fc7c7511",
+      "pdf": "6442a77e83570abab1495151051b9a45276d381cbf9d23ce53fc079eeac96c92",
+      "preview": "1b4e274732daabfe5f54a38497ad80800211fb1f204c82e09a33cb090eda4551",
+      "xml": "d10135abd451c6ea0504ae3ffb0a94269e7d151cb323ef28cd4e502b26b24a6e"
+    },
+    "example": {
+      "csv": "773768c1986fb3633636646e7c327e05a4150da2c574862987f83b8f63cee643",
+      "json": "db26a8084835ecfeb8e335b0cf06ef11f6fba143136022020b8552647340b3f2",
+      "pdf": "207a1d5f9c06a1c8c25091038354cb506e91c0593b11529bbf5634889d9e89ba",
+      "preview": "9d48e9c2cc71e5040917c48556c0295e447ef8cc1cb862af2d26036bda21e9d7",
+      "xml": "c10c7484295c9acc630701c5411ccbd36d7574f3b9724cbb5d71c4683c72b239"
+    },
+    "general-key-figures": {
+      "csv": "1e0f7dde5f5c66391b49428f66a32b6eb059afc71e710e5f62c175848f66d55e",
+      "json": "f00827e7ede526f8ebac9aee4c4f8df6f852ec8341a9886980c3144de9866c7b",
+      "pdf": "cb41b4a7ec42f692a3e841fa2dc560630c6d58cd54f427ef33f42a09f3072207",
+      "preview": "228562ce8ae2ba4513c2c0313ee85f5839ac3ffd9bd09c28428d8fd00e0caeb1",
+      "xml": "2bf9918235ae72d6b3d626a5e1955e980718473c851081b64184f0c15b54a535"
+    },
+    "monthly-trend": {
+      "csv": "93440bfe6afaa6d6c35a409fa9df81f80967b842698efa64ee7160fa4ae7262b",
+      "json": "92f7afd2cfcae48e3cf1dae63dba7a42e11c6543b0d223d30fee05227a014a91",
+      "pdf": "7505ec8377da579985deca1bc1bc82da70e0909f14c73d64e6b77adb1c313869",
+      "preview": "5723958243eb9ed180bbb004f9ae038a2bdf0e7b74b4a1ad5478c5f838b736f2",
+      "xml": "9a543b96ab287936ed0710a0960b9e45e34404664cd35c796e8bc09c32150a41"
+    },
+    "needle-exchange-balance": {
+      "csv": "6c923a542cc2316ea9e2c0aac15ef65c09549228cb9e692c2c96a2683733b922",
+      "json": "a47a38ac0d1d34389351b4199c574566e64a951bf3087d789a87916843f2283a",
+      "pdf": "83dcae6cd5f305176f8c94ecc1d65b6b1cb85561dbbfb3834270ffb575d8fb3f",
+      "preview": "2536bc2a6ff30e647cdc0f8ed81bf06c431037578af35fe1fb0e84b1a1a51633",
+      "xml": "13072c65853dddbc4535552a019d37b33d72066ecc912665d0337c5f2dcf742c"
+    },
+    "quantity-sum": {
+      "csv": "69ee62c3e1ce3ac313c03cf0332498e23e38b3a8d90a34465512b0f59cb3ed32",
+      "json": "aab78d1b35b528846bb09f24c3e8bf0a0adb0487541b6fdd9758e144641b64f4",
+      "pdf": "a3e82b11a87f3f07814e51df4cee532eb6ffe86a099cc60013cd3eefba007a84",
+      "preview": "20d01298b2cf359b44952d86f67a0d1519144ec75a1e199603af9e612301be99",
+      "xml": "542798ad22e8281648a23871f6a1f3da7ba5642fa1a4f11fd415665c115b17f9"
+    },
+    "sample-report-1": {
+      "csv": "608dfaffd84b0504902bdfe61bc38b61e6e2a6e7914fc2269b9380b5ead9f1ba",
+      "json": "1d0a66164dda7bf3db880dc9fbfc3fae62d19f480bf0027fe02bc99eb9701d78",
+      "pdf": "91f7b5fe35a213c6b4474ff408f38f519c5a0a3b2b7100e630dd79cc747f82df",
+      "preview": "ef151ff35fc949b12dee187be881c9186c4aa1ced1c364af560c6ee63d2e4ed3",
+      "xml": "f467c5052f53480e6f75c2246d0563761a17cd553344faf96f37e6201dab8991"
+    },
+    "service-distribution": {
+      "csv": "d565aabdcc31ee3b7a15715d4e2a1d855446a8437cc6b952783632e4fb75e0ed",
+      "json": "d2c2e5931c60eff6ad97d34f315396d323661c4379d6db345767b01dea5f5f3a",
+      "pdf": "145977f97e597e1d7c56ad49ec1f0c0b3dab8a4382893463c8fbe3988da299bd",
+      "preview": "0c59ed5ad6efdf5c1a3557a8470cca6dc434bc04fcc0f0ce787964baff83a71c",
+      "xml": "0acb36c79decaf5788801f6334b9d2c8a8f8144e3947277897df2b273438d78e"
+    }
+  }
+}

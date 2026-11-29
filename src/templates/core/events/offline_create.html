@@ -3,7 +3,7 @@
 
 {% block offline_feedback_attrs %}{% include "core/events/_offline_entry_feedback_attrs.html" %}{% endblock %}
 
-{% block title %}{% trans "Kontakt dokumentieren" %} – Anlaufstelle{% endblock %}
+{% block title %}{% trans "Kontakt dokumentieren (offline)" %} – Anlaufstelle{% endblock %}
 
 {% block content %}
 {% url "core:zeitstrom" as back_url %}
@@ -17,7 +17,7 @@
 {# Refs #1521 (#1499): pk-lose Event-Create-Shell. Der Service Worker    #}
 {# serviert sie offline IN-PLACE an /events/new/. Kein PII im Scaffold — #}
 {# offlineEventCreate liest Katalog + mitgenommene Personen aus IndexedDB.      #}
-<div x-data="offlineEventCreate" @offline-write-result.window="onWriteResult" x-init="init"
+<div x-data="offlineEventCreate" x-init="init"
      data-testid="offline-event-create"
      class="max-w-2xl mx-auto">
 
@@ -48,7 +48,9 @@
     {# Startup-Drain repliziert (hier kein Online-Dispatch). #}
     <template x-if="saved">
         <div class="bg-green-50 border border-green-200 rounded-[10px] p-4" data-testid="offline-event-create-saved" role="status" aria-live="polite">
-            {% include "core/partials/_offline_create_sync_result.html" %}
+            <p class="text-sm text-green-900">
+                {% trans "Offline gespeichert – wird beim nächsten Online-Kontakt synchronisiert." %}
+            </p>
             <button type="button" @click="reset"
                     class="mt-2 inline-flex items-center text-sm text-accent hover:underline"
                     data-testid="offline-event-create-again">
@@ -60,26 +62,12 @@
     <template x-if="showForm">
         <form class="card p-4 space-y-3" @submit.prevent="saveCreate" data-testid="offline-event-create-form"
               data-app-timezone="{{ app_timezone }}">
-            <h1 class="text-[18px] font-bold text-ink">{% trans "Kontakt dokumentieren" %}</h1>
-
-            {# Dokumentationstyp — nur aktive Typen aus dem Facility-Bundle. #}
-            <div>
-                <label for="offline-event-doctype" class="block text-xs font-medium text-ink-soft mb-1">{% trans "Dokumentationstyp" %}</label>
-                <select id="offline-event-doctype" x-model="createDocTypePk" @change="onCreateDocTypeChange"
-                        class="w-full rounded-md border-subtle text-sm" data-testid="offline-event-create-doctype">
-                    <option value="">{% trans "– bitte wählen –" %}</option>
-                    <template x-for="opt in documentTypeOptions" :key="opt.value">
-                        <option :value="opt.value" x-text="opt.label"></option>
-                    </template>
-                </select>
-            </div>
-
-            {% include "core/events/partials/_offline_occurrence.html" with input_id="offline-event-occurred-at" testid="offline-event-create-occurred-at" %}
+            <h1 class="text-[18px] font-bold text-ink">{% trans "Kontakt dokumentieren (offline)" %}</h1>
 
             {# Person-Picker: mitgenommene Person | — ohne Person — (anonym). #}
-            <div x-show="clientsEnabled" x-cloak>
-                <label for="offline-event-client" class="block text-xs font-medium text-ink-soft mb-1">{% trans "Person" %}</label>
-                <select id="offline-event-client" x-model="clientPk" @change="onClientChange"
+            <div>
+                <label for="offline-event-client" class="block text-xs font-medium text-ink-soft mb-1">{% trans "Mitgenommene Person" %}</label>
+                <select id="offline-event-client" x-model="clientPk"
                         class="w-full rounded-md border-subtle text-sm" data-testid="offline-event-create-client">
                     <option value="" :disabled="anonymousBlocked">{% trans "— ohne Person —" %}</option>
                     <template x-for="opt in clientOptions" :key="opt.value">
@@ -94,15 +82,30 @@
                 </template>
             </div>
 
-            <div x-show="caseOptions.length" x-cloak>
-                <label for="offline-event-case" class="block text-xs font-medium text-ink-soft mb-1">{% trans "Fall" %}</label>
-                <select id="offline-event-case" x-model="casePk" class="w-full rounded-md border-subtle text-sm"
-                        data-testid="offline-event-create-case">
-                    <option value="">{% trans "– Keinem Fall zuordnen –" %}</option>
-                    <template x-for="opt in caseOptions" :key="opt.value">
+            {# Dokumentationstyp — nur aktive Typen aus dem Facility-Bundle. #}
+            <div>
+                <label for="offline-event-doctype" class="block text-xs font-medium text-ink-soft mb-1">{% trans "Dokumentationstyp" %}</label>
+                <select id="offline-event-doctype" x-model="createDocTypePk" @change="onCreateDocTypeChange"
+                        class="w-full rounded-md border-subtle text-sm" data-testid="offline-event-create-doctype">
+                    <option value="">{% trans "– bitte wählen –" %}</option>
+                    <template x-for="opt in documentTypeOptions" :key="opt.value">
                         <option :value="opt.value" x-text="opt.label"></option>
                     </template>
                 </select>
+            </div>
+
+            <div>
+                <label for="offline-event-occurred-at" class="block text-xs font-medium text-ink-soft mb-1">{% trans "Zeitpunkt" %}</label>
+                <input id="offline-event-occurred-at" type="datetime-local" {% app_date_attrs "datetime-local" %} x-model="createOccurredAt"
+                       @input="onOccurredAtInput" :aria-invalid="dstAriaInvalid"
+                       class="w-full rounded-md border-subtle text-sm" data-testid="offline-event-create-occurred-at"
+                       aria-describedby="offline-event-occurred-at-error">
+                <div id="offline-event-occurred-at-error" x-show="dstError" x-cloak
+                     class="mt-2 text-sm text-red-600" role="alert">
+                    <ul role="list" class="list-disc pl-4">
+                        <li x-text="dstError"></li>
+                    </ul>
+                </div>
             </div>
 
             {# Refs #1521: geteilter pk-loser Feld-Loop (auch offline_detail.html includet ihn). #}
@@ -116,19 +119,12 @@
                 </div>
             </template>
 
-            <div x-show="savedAndContinuing" x-cloak role="status">
-                {% include "core/partials/_offline_create_sync_result.html" %}
-            </div>
-            <div class="flex flex-col sm:flex-row gap-2.5">
-                <button type="submit" :disabled="saving" class="px-4 py-2 btn-primary"
+            <div class="flex gap-2">
+                <button type="submit" :disabled="saving"
+                        class="px-3 py-1.5 bg-accent text-white text-sm font-medium rounded-md hover:bg-accent disabled:opacity-60"
                         data-testid="offline-event-create-save">
                     {% trans "Speichern" %}
                 </button>
-                <button type="submit" value="next" :disabled="saving" x-show="showSaveAndNext" x-cloak
-                        class="px-4 py-2 btn-secondary" data-testid="offline-event-create-save-next">
-                    {% trans "Speichern & nächster Kontakt" %}
-                </button>
-                <a href="{{ back_url }}" class="text-center px-4 py-2 btn-secondary">{% trans "Abbrechen" %}</a>
             </div>
         </form>
     </template>

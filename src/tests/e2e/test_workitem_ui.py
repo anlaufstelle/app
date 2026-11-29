@@ -470,7 +470,7 @@ class TestZeitstromFocusBox:
         try:
             page = authenticated_page
             page.set_viewport_size({"width": 1400, "height": 1000})
-            page.goto(f"{base_url}/zeitstrom/")
+            page.goto(f"{base_url}/")
             page.wait_for_load_state("domcontentloaded")
 
             box = page.locator("[data-testid='zeitstrom-focus-box']")
@@ -507,7 +507,7 @@ class TestZeitstromFocusBox:
         """Link „Zur Aufgabenübersicht" führt in die vollständige Aufgabenliste."""
         page = authenticated_page
         page.set_viewport_size({"width": 1400, "height": 1000})
-        page.goto(f"{base_url}/zeitstrom/")
+        page.goto(f"{base_url}/")
         page.wait_for_load_state("domcontentloaded")
 
         link = page.locator("[data-testid='focus-box-overview-link']")

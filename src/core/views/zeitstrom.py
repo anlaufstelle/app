@@ -67,13 +67,7 @@ from core.services.zeitstrom_watch import (
     zeitstrom_page_scope_matches,
 )
 from core.utils.ratelimit import ratelimit
-from core.views.mixins import (
-    AssistantOrAboveRequiredMixin,
-    FeatureRequiredMixin,
-    StaffRequiredMixin,
-    WorkItemsRequiredMixin,
-    feature_required,
-)
+from core.views.mixins import AssistantOrAboveRequiredMixin, StaffRequiredMixin
 from core.views.utils import safe_redirect_path
 
 ZEITSTROM_FILTER_TRANSITION_HEADER = "X-Zeitstrom-Filter-Transition"
@@ -91,13 +85,7 @@ def _kpi_context(facility, user, state, *, tally_summary, active_bans, today=Non
         return {"kpis": None}
     kpis = build_zeitstrom_kpis(facility, user, state, tally_summary=tally_summary, today=today)
     kpis["bans_count"] = len(active_bans)
-    same_day = None
-    if "handover" not in user.facility_features:
-        target_day = state.target_date.isoformat()
-        same_day = {"date_from": target_day, "date_to": target_day}
-    kpis["contacts_url"] = (
-        reverse(nav.CONTACTS.url_name, query=same_day) if nav.is_visible(nav.CONTACTS, user) else None
-    )
+    kpis["contacts_url"] = reverse(nav.CONTACTS.url_name) if nav.is_visible(nav.CONTACTS, user) else None
     return {"kpis": kpis}
 
 
@@ -170,14 +158,12 @@ def _feed_context(facility, user, state, *, limit=None):
     return {"feed_items": feed_items}
 
 
-def _handover_page_url(params):
-    return reverse("core:handover", query={key: params[key] for key in ("date", "time_filter") if key in params})
-
-
 def _selection_url(state, day, *, shift=None, keep_shift=True):
-    """Navigate to the same view on the selected day and shift."""
+    """Query string for the same view on *day* (and optionally another shift)."""
     params = {"date": day.isoformat()}
-    if not state.is_handover:
+    if state.is_handover:
+        params["view"] = "uebergabe"
+    else:
         if state.feed_type:
             params["type"] = state.feed_type
         if state.doc_type_id:
@@ -186,7 +172,7 @@ def _selection_url(state, day, *, shift=None, keep_shift=True):
         params["time_filter"] = shift
     elif keep_shift:
         params["time_filter"] = state.time_filter_id
-    return _handover_page_url(params) if state.is_handover else "?" + urlencode(params)
+    return "?" + urlencode(params)
 
 
 def _selection_context(state, *, today):
@@ -218,7 +204,7 @@ def _selection_context(state, *, today):
         "activity_list_url": activity_list_url,
         "prev_url": _selection_url(state, prev_day),
         "next_url": _selection_url(state, next_day) if next_day <= today else None,
-        "today_url": reverse("core:handover" if state.is_handover else "core:zeitstrom"),
+        "today_url": ("?view=uebergabe" if state.is_handover else reverse("core:zeitstrom")),
         "shift_urls": {
             "all": _selection_url(state, state.target_date, shift="all"),
             **{item.pk: _selection_url(state, state.target_date, shift=str(item.pk)) for item in state.time_filters},
@@ -255,11 +241,7 @@ def _filter_context(facility, user, state, *, today):
         "next_date": state.target_date + timedelta(days=1),
         "today": today,
         "selected_type": state.feed_type,
-        "filter_options": [
-            (key, label)
-            for key, label in _FEED_FILTER_OPTIONS
-            if key != "workitems" or "workitems" in user.facility_features
-        ],
+        "filter_options": list(_FEED_FILTER_OPTIONS),
         "document_types": document_types,
         "selected_doc_type": state.doc_type_id or "",
         "events_partial_url": "core:zeitstrom_feed_partial",
@@ -272,7 +254,7 @@ def _sidebar_context(facility, user):
     return {
         # Team focus box (Refs #1128): open and running tasks grouped by
         # urgency instead of a flat top-5 list.
-        "focus_box": build_focus_box(facility) if "workitems" in user.facility_features else None,
+        "focus_box": build_focus_box(facility),
         "active_bans": get_active_bans(facility, user=user),
     }
 
@@ -316,20 +298,18 @@ class ZeitstromView(AssistantOrAboveRequiredMixin, TemplateView):
     """Unified activity stream combining Dashboard + Aktivitätslog + Timeline."""
 
     template_name = "core/zeitstrom/index.html"
-    handover_page = False
-
-    def get(self, request, *args, **kwargs):
-        if not self.handover_page and request.GET.get("view") == "uebergabe":
-            if "handover" not in request.user.facility_features:
-                return redirect("core:zeitstrom")
-            return redirect(_handover_page_url(request.GET))
-        return super().get(request, *args, **kwargs)
 
     def get_login_url(self):
         """Use the public scenario selection as the demo entry point."""
         if getattr(settings, "DEMO_MODE", False):
             return reverse("demo_scenario_select")
         return super().get_login_url()
+
+    def get_redirect_field_name(self):
+        # A bare visit to the site should use the role's normal sign-in destination.
+        if self.request.get_full_path() == reverse("core:zeitstrom") and not getattr(settings, "DEMO_MODE", False):
+            return None
+        return super().get_redirect_field_name()
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
@@ -338,12 +318,8 @@ class ZeitstromView(AssistantOrAboveRequiredMixin, TemplateView):
         # One instant and one resolved state for every context part.
         today = timezone.localdate()
         now = timezone.localtime()
-        params = self.request.GET
-        if self.handover_page:
-            params = {key: params[key] for key in ("date", "time_filter") if key in params}
-            params["view"] = "uebergabe"
         state = resolve_zeitstrom_state(
-            params,
+            self.request.GET,
             facility,
             today=today,
             now=now,
@@ -400,13 +376,6 @@ class ZeitstromView(AssistantOrAboveRequiredMixin, TemplateView):
                     }
                 ),
             )
-
-
-@method_decorator(feature_required("handover"), name="get")
-class HandoverView(ZeitstromView):
-    """The shift handover reuses the shared date, shift, and live-watch state."""
-
-    handover_page = True
 
 
 class OperationalDashboardView(AssistantOrAboveRequiredMixin, TemplateView):
@@ -507,7 +476,7 @@ class OperationalDashboardView(AssistantOrAboveRequiredMixin, TemplateView):
             context["tally_next"] = tally_next
             context["tally_filter_state"] = state.params
             ZeitstromView._add_tally_action_urls(context["tally_summary"], state.params, tally_next)
-        context.update(dashboard_widget_context(widgets, self.request, time_filters=state.time_filters))
+        context.update(dashboard_widget_context(widgets, facility, user))
         if "my_tasks" in widgets:
             context["my_tasks"] = dashboard_my_tasks(facility, user)
         if "tasks" in widgets:
@@ -533,7 +502,7 @@ class OperationalDashboardView(AssistantOrAboveRequiredMixin, TemplateView):
         return context
 
 
-class HandoverNoteUpdateView(StaffRequiredMixin, FeatureRequiredMixin, View):
+class HandoverNoteUpdateView(StaffRequiredMixin, View):
     """HTMX-Endpunkt der manuellen Schichtnotiz (Refs #2042).
 
     Bewusst eine eigene, kleine POST-Route statt eines Zweigs in
@@ -554,7 +523,6 @@ class HandoverNoteUpdateView(StaffRequiredMixin, FeatureRequiredMixin, View):
 
     http_method_names = ["get", "post"]
     template_name = "core/handover/partials/_note.html"
-    required_feature = "handover"
 
     def get(self, request):
         """Return the existing note partial as a validated Watch follow-up."""
@@ -753,10 +721,6 @@ class HandoverNoteUpdateView(StaffRequiredMixin, FeatureRequiredMixin, View):
             # Refs #2042 (R-E-23): beide Fassungen des Anlagekonflikts.
             "handover_note_conflict": konflikt,
         }
-        if request.headers.get("HX-Request") != "true":
-            context["handover_return_url"] = _handover_page_url(
-                {"date": angezeigt.shift_date.isoformat(), "time_filter": angezeigt.time_filter_id}
-            )
         return render(request, self.template_name, context, status=status)
 
 
@@ -768,14 +732,10 @@ def _reload_required(*, json_response):
 
 def _scope_matches_request(request):
     facility = request.current_facility
-    return (
-        facility is not None
-        and zeitstrom_page_scope_matches(
-            request.headers.get("X-Zeitstrom-Page-Scope", ""),
-            request.user,
-            facility,
-        )
-        and (request.GET.get("view") != "uebergabe" or "handover" in request.user.facility_features)
+    return facility is not None and zeitstrom_page_scope_matches(
+        request.headers.get("X-Zeitstrom-Page-Scope", ""),
+        request.user,
+        facility,
     )
 
 
@@ -1110,9 +1070,7 @@ class ZeitstromKpiPartialView(AssistantOrAboveRequiredMixin, ZeitstromWatchFollo
 
 
 @method_decorator(require_http_methods(["GET", "HEAD", "OPTIONS"]), name="dispatch")
-class ZeitstromFocusBoxPartialView(
-    AssistantOrAboveRequiredMixin, WorkItemsRequiredMixin, ZeitstromWatchFollowupMixin, View
-):
+class ZeitstromFocusBoxPartialView(AssistantOrAboveRequiredMixin, ZeitstromWatchFollowupMixin, View):
     template_name = "core/zeitstrom/partials/focus_box_slot.html"
     watch_component = "focus_box"
 

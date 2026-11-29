@@ -633,7 +633,7 @@ class TestZentraleSuppressionsfunktion:
     Argument-Reihenfolge; er nennt bei jedem Verstoss Datei und Zeile.
     """
 
-    _CENTRAL_MODULE = Path("src/core/services/dashboard/external_report.py")
+    _CENTRAL_MODULE = Path("src/core/reporting/external_report.py")
     _BACKEND_DIR = Path("src/core/reporting/backends")
     # Fuer die Eigenbau-Suche: der ganze Anwendungsbaum, nicht nur die
     # Backends. Ein neues Artefakt entsteht genauso gut in ``views/`` oder
@@ -654,7 +654,7 @@ class TestZentraleSuppressionsfunktion:
         handgepflegte Kopie erzeugt: eine registrierte Ordnung, die der Guard
         nicht kennt, oder umgekehrt.
         """
-        from core.services.dashboard import external_report
+        from core.reporting import external_report
 
         registriert = set(external_report._CANONICAL_ORDERS)
         return {
@@ -757,7 +757,7 @@ class TestZentraleSuppressionsfunktion:
         ]
         violations = self._eigenbau_unterdrueckungen(kandidaten)
         assert not violations, (
-            "Nur core/services/dashboard/external_report.py darf ueber Unterdrueckung "
+            "Nur core/reporting/external_report.py darf ueber Unterdrueckung "
             "entscheiden. Eine zweite Kopie der Regel driftet garantiert — genau das "
             "war der Befund hinter K2 (``_suppress_stage_dict`` trug eine eigene "
             "Sekundaer-Heuristik):\n" + "\n".join(violations)

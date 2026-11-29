@@ -11,9 +11,6 @@ aria-live="polite"-Bereich (kein Fokusraub), Fehler stehen als role="alert"
 mit role="list" am ul (Refs #2154), und das Textfeld traegt nach dem Swap
 autofocus — der Fokus landet wieder dort, wo er war.{% endcomment %}
 <div id="handover-note" class="mb-5">
-    {% if handover_return_url %}
-    <a href="{{ handover_return_url }}" class="inline-flex min-h-[44px] items-center text-accent hover:underline" data-testid="handover-return-link">{% trans "Zurück zur Übergabe" %}</a>
-    {% endif %}
     {% if handover_note_errors %}
     <div role="alert" class="bg-red-50 border border-red-200 rounded-[10px] p-3 mb-3">
         <ul role="list" class="text-[13px] text-red-700">
