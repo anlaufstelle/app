@@ -154,7 +154,26 @@
         return eventsReady > 0;
     }
 
-    async function updateEventLocalStatus(pk, status) {
+    async function updateEventLocalStatus(pk, status, confirmedEdit) {
+        if (confirmedEdit) {
+            // Save only against the same local snapshot that the replay confirmed.
+            const previousStatus = confirmedEdit.previousStatus || "modified";
+            const row = await db.events.get(pk);
+            if (row?.localStatus !== previousStatus) return;
+            const crypto = _crypto();
+            const aad = _aad("events", pk);
+            const data = await crypto.decryptPayload(row.data, aad);
+            if (JSON.stringify(data) !== JSON.stringify(confirmedEdit.previousData)) return;
+            const envelope = await crypto.encryptPayload({
+                ...data, ...confirmedEdit.fields, expectedUpdatedAt: confirmedEdit.updatedAt,
+            }, aad);
+            return db.transaction("rw", db.events, async () => {
+                const latest = await db.events.get(pk);
+                if (latest?.localStatus !== previousStatus || latest.clientPk !== row.clientPk ||
+                    latest.data.iv !== row.data.iv) return;
+                return db.events.update(pk, { localStatus: status, data: envelope });
+            });
+        }
         // Dexie's `update()` only touches the indexed fields; safe because
         // `localStatus` is an index and not inside the encrypted envelope.
         return db.events.update(pk, { localStatus: status });

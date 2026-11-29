@@ -65,7 +65,7 @@ def wants_saved_confirmation(request) -> bool:
     return request.headers.get(OFFLINE_REPLAY_HEADER) == OFFLINE_REPLAY_PROTOCOL_CONFIRMED
 
 
-def saved_confirmation(request, result_pk):
+def saved_confirmation(request, result_pk, *, updated_at=None, workitem_status=None):
     """Bestätigte Erfolgsantwort für einen Offline-Replay — sonst ``None``.
 
     Aufrufstelle ist jeweils der Punkt, an dem der Schreibvorgang
@@ -76,9 +76,11 @@ def saved_confirmation(request, result_pk):
     """
     if not wants_saved_confirmation(request):
         return None
-    response = JsonResponse(
-        {"status": OFFLINE_REPLAY_RESULT_SAVED, "pk": str(result_pk)},
-        status=200,
-    )
+    body = {"status": OFFLINE_REPLAY_RESULT_SAVED, "pk": str(result_pk)}
+    if updated_at is not None:
+        body["updated_at"] = updated_at.isoformat()
+    if workitem_status is not None:
+        body["workitem_status"] = workitem_status
+    response = JsonResponse(body, status=200)
     response[OFFLINE_REPLAY_RESULT_HEADER] = OFFLINE_REPLAY_RESULT_SAVED
     return response

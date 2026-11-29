@@ -261,7 +261,7 @@ def _serialize_workitem(user, workitem) -> dict[str, Any]:
     # vermeidet einen Service→View-Import-Zirkel.
     from core.views.workitems import can_user_mutate_workitem
 
-    can_edit = bool(getattr(user, "is_staff_or_above", False) and can_user_mutate_workitem(user, workitem))
+    can_change_status = can_user_mutate_workitem(user, workitem)
     return {
         "pk": str(workitem.pk),
         "title": workitem.title,
@@ -269,13 +269,16 @@ def _serialize_workitem(user, workitem) -> dict[str, Any]:
         "priority": workitem.priority,
         "item_type": workitem.item_type,
         "due_date": isoformat_or_none(workitem.due_date),
+        "completed_at": isoformat_or_none(workitem.completed_at),
+        "created_at": workitem.created_at.isoformat(),
         # Refs #1398: Offline-Edit-Metadaten — Konflikt-Token (updated_at, wie
         # Events F-07) + die restlichen editierbaren WorkItemForm-Felder.
         "updated_at": isoformat_or_none(workitem.updated_at),
         "remind_at": isoformat_or_none(workitem.remind_at),
         "recurrence": workitem.recurrence,
         "assigned_to_pk": str(workitem.assigned_to_id) if workitem.assigned_to_id else None,
-        "can_edit": can_edit,
+        "can_edit": bool(getattr(user, "is_staff_or_above", False) and can_change_status),
+        "can_change_status": can_change_status,
     }
 
 
@@ -552,6 +555,7 @@ def build_facility_offline_bundle(user, facility) -> dict[str, Any]:
     return {
         "schema_version": FACILITY_BUNDLE_SCHEMA_VERSION,
         "features": sorted(facility_features(facility)),
+        "user_pk": str(user.pk),
         "generated_at": generated_at.isoformat(),
         "ttl": BUNDLE_TTL_SECONDS,
         "expires_at": (generated_at + timedelta(seconds=BUNDLE_TTL_SECONDS)).isoformat(),

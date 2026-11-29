@@ -799,6 +799,10 @@
             canEdit: canEdit,
             lastEditedAt: Date.now(),
         };
+        if (existing?.data?.status) {
+            data.status = existing.data.status;
+            data.completedAt = existing.data.completedAt;
+        }
         if (wasNew) {
             // Refs #1351 (analog markEventModified): der Idempotenzschutz der
             // urspruenglichen Neuanlage muss den Re-Edit ueberleben — sonst
@@ -932,7 +936,19 @@
             // ueberspringt dann). Auf "clean" markieren: raus aus dem Unsynced-Set,
             // kein Re-Replay, weiter gerendert. Der naechste volle Re-Sync ersetzt
             // es durch das kanonische Server-Event.
-            await _store().updateEventLocalStatus(record.pk, "clean");
+            let updatedAt;
+            if (isWorkItem) {
+                try {
+                    updatedAt = (await response.json()).updated_at;
+                } catch (_e) {
+                    // Older confirmations have no post-save version.
+                }
+            }
+            if (typeof updatedAt === "string" && Number.isFinite(Date.parse(updatedAt))) {
+                await _store().updateEventLocalStatus(record.pk, "clean", { updatedAt, previousData: record.data });
+            } else {
+                await _store().updateEventLocalStatus(record.pk, "clean");
+            }
             _fireCountEvent();
             return { status: "synced" };
         }

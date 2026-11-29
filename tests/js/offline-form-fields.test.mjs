@@ -16,6 +16,7 @@ beforeAll(async () => {
 
 afterEach(() => {
     vi.useRealTimers();
+    delete document.body.dataset.appTimezone;
 });
 
 describe("Link fields", () => {
@@ -44,6 +45,13 @@ describe("Datums-Input-Helfer (frueher Spiegel-Paare, Refs #1323/#1398)", () => 
         vi.useFakeTimers();
         vi.setSystemTime(new Date(2026, 7, 5, 9, 4));
         expect(helpers.nowLocalInput()).toBe("2026-08-05T09:04");
+    });
+
+    it("preselects the time and date in the application time zone", () => {
+        document.body.dataset.appTimezone = "Europe/Berlin";
+        vi.useFakeTimers();
+        vi.setSystemTime(new Date("2026-08-05T22:04:59Z"));
+        expect(helpers.nowLocalInput()).toBe("2026-08-06T00:04");
     });
 
     it("todayInput liefert das heutige Datum als date-Input-Wert", () => {
@@ -164,6 +172,13 @@ describe("Formatter formatTs/formatDate/formatValue", () => {
         const out = helpers.formatTs("2026-08-05T09:04:00");
         expect(out).toContain("05.08.2026");
         expect(out).toContain("09:04");
+    });
+
+    it("shows a server timestamp and a queued wall clock value at the same local time", () => {
+        document.body.dataset.appTimezone = "Europe/Berlin";
+        expect(helpers.formatTs("2026-08-05T22:04:59Z")).toBe("06.08.2026 00:04");
+        expect(helpers.formatTs("2026-08-06T00:04:59")).toBe("06.08.2026 00:04");
+        expect(helpers.formatDate("2026-08-06")).toBe("06.08.2026");
     });
 
     it("formatTs akzeptiert auch Date-Instanzen (Badge-Aufrufer)", () => {

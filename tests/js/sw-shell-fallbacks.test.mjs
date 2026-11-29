@@ -159,6 +159,11 @@ describe("Offline-Fallback-Kette (Navigationen ohne Netz)", () => {
         expect(body).toBe("cached:workitem-shell");
     });
 
+    it("/workitems/<pk>/edit/ bekommt dieselbe neutrale Aufgabenmaske", async () => {
+        const { body } = await offlineNavigate(`${ORIGIN}/workitems/${UUID}/edit/?back=%2Fworkitems%2F`);
+        expect(body).toBe("cached:workitem-shell");
+    });
+
     it("/clients/ bekommt den Personenlisten-Shell", async () => {
         const { body } = await offlineNavigate(`${ORIGIN}/clients/`);
         expect(body).toBe("cached:client-list-shell");

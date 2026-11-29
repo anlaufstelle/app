@@ -32,6 +32,7 @@
         FACILITY_ROW_KEY,
         FACILITY_BUNDLE_SCHEMA_VERSION,
         listDecrypted,
+        getDecrypted,
         _UNSYNCED_EVENT_STATUS,
     } = _internals;
 
@@ -278,6 +279,8 @@
         return {
             pk: r.pk,
             title: fd.title || "",
+            status: data.status || "open",
+            completed_at: data.completedAt || null,
             priority: fd.priority || "normal",
             item_type: fd.item_type || "task",
             due_date: fd.due_date || "",
@@ -286,6 +289,7 @@
             assigned_to_pk: fd.assigned_to || "",
             updated_at: data.expectedUpdatedAt || "",
             localStatus: r.localStatus || "clean",
+            can_edit: data.canEdit === true,
             deadReason: data.deadReason || "",
             // Refs #2720: rejected field names + codes for the correction form.
             last_error: data.lastError || "",
@@ -330,7 +334,10 @@
         // Bundle-Pendant. Ersteller:in darf sie editieren (``can_edit:true``),
         // Status defaultet auf "open".
         const created = Array.from(overlay.values()).map((ov) =>
-            Object.assign({}, ov, { status: ov.status || "open", can_edit: true })
+            Object.assign({}, ov, {
+                status: "open",
+                can_edit: ov.localStatus === "new" || ov.can_edit,
+            })
         );
         return created.concat(merged);
     }
@@ -608,7 +615,7 @@
             out.push(
                 Object.assign({}, wi, {
                     status: wi.status || "open",
-                    can_edit: true,
+                    can_edit: wi.localStatus === "new" || wi.can_edit,
                     clientPk: "",
                     pseudonym: "",
                     isAnonymous: true,
@@ -623,7 +630,7 @@
                 out.push(
                     Object.assign({}, wi, {
                         status: wi.status || "open",
-                        can_edit: true,
+                        can_edit: wi.localStatus === "new" || wi.can_edit,
                         clientPk: clientPk,
                         pseudonym: "",
                         isAnonymous: false,
@@ -631,7 +638,29 @@
                 );
             }
         }
+        await _mergeQueuedWorkItemStatuses(out);
         return out;
+    }
+
+    async function _mergeQueuedWorkItemStatuses(workitems) {
+        const byPk = new Map(workitems.map(task => [task.pk, task]));
+        const patterns = window.URL_PATTERNS;
+        if (!patterns || !byPk.size) return;
+        for (const queued of await db.queue.toArray()) {
+            if (!patterns.matchesPath(patterns.WORKITEM_STATUS, queued.url)) continue;
+            const pk = new URL(queued.url, window.location.origin).pathname.split("/")[3].toLowerCase();
+            const task = byPk.get(pk);
+            if (!task) continue;
+            task.statusChange = true;
+            if (queued.localStatus === "conflict" || queued.localStatus === "dead") continue;
+            const request = await getDecrypted("queue", queued.id);
+            const body = new URLSearchParams(request?.data?.body || "");
+            const status = body.get("status");
+            if (body.get("expected_updated_at") !== task.updated_at ||
+                !["open", "in_progress", "done", "dismissed"].includes(status)) continue;
+            task.status = status;
+            task.completed_at = ["done", "dismissed"].includes(status) ? queued.createdAt : null;
+        }
     }
 
     /*
@@ -942,6 +971,7 @@
             document_types: bundle.document_types || [],
             assignable_users: bundle.assignable_users || [],
             features: bundle.features || null,
+            user_pk: bundle.user_pk || "",
             // #1912: Tally-Metadaten + bestaetigte Counts bleiben im selben
             // AES-GCM-Umschlag wie der Facility-Katalog. Keine zweite oder
             // Klartext-Ablage.
@@ -1012,6 +1042,7 @@
             documentTypes: envelope.document_types || [],
             assignableUsers: envelope.assignable_users || [],
             features: envelope.features || null,
+            userPk: envelope.user_pk || "",
             tally: envelope.tally || null,
             generatedAt: envelope.generatedAt,
             expiresAt: envelope.expiresAt,

@@ -119,19 +119,7 @@
     // Refs #1323/#1828: aktueller Zeitpunkt als datetime-local-Wert
     // (YYYY-MM-DDTHH:MM).
     function nowLocalInput() {
-        const d = new Date();
-        const pad = (n) => String(n).padStart(2, "0");
-        return (
-            d.getFullYear() +
-            "-" +
-            pad(d.getMonth() + 1) +
-            "-" +
-            pad(d.getDate()) +
-            "T" +
-            pad(d.getHours()) +
-            ":" +
-            pad(d.getMinutes())
-        );
+        return dateTimeInput(new Date());
     }
 
     // Refs #2545: Django CharField(strip=True) uses Python's whitespace set.
@@ -244,19 +232,30 @@
         return "Keine Datei";
     }
 
-    // Use the widget's language and formatter; stored timestamps stay ISO.
-    function displayDate(d, kind) {
-        const pad = value => String(value).padStart(2, "0");
-        const date = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-        const iso = kind === "date" ? date : `${date}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
-        return window.appDateFields.format(iso, kind, window.appDateFields.language());
+    let timestampFormatter;
+    let timestampTimeZone;
+    function dateTimeInput(date) {
+        const timeZone = appTimeZone(document.body, null);
+        if (!timestampFormatter || timestampTimeZone !== timeZone) {
+            timestampTimeZone = timeZone;
+            timestampFormatter = new Intl.DateTimeFormat("en-CA", {
+                timeZone: timeZone || undefined,
+                year: "numeric", month: "2-digit", day: "2-digit",
+                hour: "2-digit", minute: "2-digit", hourCycle: "h23",
+            });
+        }
+        const parts = Object.fromEntries(timestampFormatter.formatToParts(date).map(({type, value}) => [type, value]));
+        return `${parts.year}-${parts.month}-${parts.day}T${parts.hour}:${parts.minute}`;
     }
 
     function formatTs(value) {
         if (!value) return "";
         const d = value instanceof Date ? value : new Date(value);
         if (Number.isNaN(d.getTime())) return "";
-        return displayDate(d, "datetime-local");
+        // Queued contacts already carry a wall-clock time in the application zone.
+        const wallTime = typeof value === "string" && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?$/.test(value);
+        const input = wallTime ? value.slice(0, 16) : dateTimeInput(d);
+        return window.appDateFields.format(input, "datetime-local", window.appDateFields.language());
     }
 
     // Refs #2187: Prueft, ob eine Wanduhrzeit ("YYYY-MM-DDTHH:MM[:SS]") in der
@@ -326,20 +325,20 @@
     // "UTC"-Fallback wuerde die Rueckfallstunden-Pruefung still entschaerfen.
     // Deshalb zuerst ``closest`` (schliesst das Element selbst ein), dann
     // ``querySelector`` fuer den Fall, dass ``$el`` die x-data-Wurzel ist.
-    function appTimeZone(el) {
-        if (!el) return "UTC";
+    function appTimeZone(el, fallback = "UTC") {
+        if (!el) return fallback;
         const host =
             (el.closest && el.closest("[data-app-timezone]")) ||
             (el.querySelector && el.querySelector("[data-app-timezone]"));
-        return (host && host.dataset && host.dataset.appTimezone) || "UTC";
+        return (host && host.dataset && host.dataset.appTimezone) || fallback;
     }
 
-    // Preserve callers' existing date/timezone conversion before formatting.
     function formatDate(value) {
         if (!value) return "";
         const d = new Date(value);
         if (Number.isNaN(d.getTime())) return "";
-        return displayDate(d, "date");
+        const calendarDate = typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value);
+        return window.appDateFields.format(calendarDate ? value : dateTimeInput(d).slice(0, 10), "date", window.appDateFields.language());
     }
 
     // Selection labels are display-only; the underlying slug array stays

@@ -1,7 +1,7 @@
 /*
  * Alpine-Komponenten fuer die pk-losen Offline-Create-Shells:
  *   - offlineEventCreate     (Event,    /events/new/,    Refs #1521)
- *   - offlineWorkItemCreate  (WorkItem, /workitems/new/, Refs #1522)
+ *   - offlineWorkItemCreate  (WorkItem, /workitems/new/ and /workitems/<pk>/edit/)
  * Beide unter #1499. Auf Alpine.data() registriert fuer den
  * @alpinejs/csp-Build (Refs #672).
  *
@@ -246,6 +246,11 @@
         // gequeuetes Assistant-WorkItem gegen den StaffRequiredMixin-Create-View
         // zu 403 "revoked" replayt (Risiko #7 der Design-Spec).
         Alpine.data("offlineWorkItemCreate", () => ({
+            editPk: window.URL_PATTERNS?.WORKITEM_EDIT.test(window.location.pathname)
+                ? window.location.pathname.split("/")[2].toLowerCase()
+                : "",
+            workitem: null,
+            clientRoster: [],
             loading: true,
             // Facility-Meta-Bundle (getOfflineFacility) bzw. null, wenn nicht
             // vorbereitet/abgelaufen.
@@ -286,6 +291,9 @@
                 this.wiDueMin = this.wiDateMin;
                 this.wiRemindMin = this.wiDateMin;
                 this.wiValues = window.offlineFormFields.emptyWorkItemValues();
+                if (this.editing && this.$el?.dataset.wiEditTitle) {
+                    document.title = this.$el.dataset.wiEditTitle;
+                }
                 try {
                     // Refs #1524 (#1499): siehe offlineEventCreate.init —
                     // erst auf die Krypto-Hydration warten, dann lesen (sonst
@@ -296,7 +304,17 @@
                     if (store && store.getOfflineFacility) {
                         this.facility = await store.getOfflineFacility();
                     }
-                    if (store && store.listOfflineClientsDetailed) {
+                    if (this.editing) {
+                        const rows = await store?.listOfflineWorkItemsAggregated();
+                        this.workitem = rows?.find(row => row.pk === this.editPk) || null;
+                        if (this.workitem) {
+                            this.prefillEdit();
+                            if (this.workitem.clientPk && !this.facility?.assignableUsers?.length) {
+                                const localClient = await store.getOfflineClient?.(this.workitem.clientPk);
+                                this.clientRoster = localClient?.assignableUsers || [];
+                            }
+                        }
+                    } else if (store && store.listOfflineClientsDetailed) {
                         this.clients = (await store.listOfflineClientsDetailed()) || [];
                     }
                 } catch (e) {
@@ -306,11 +324,50 @@
                 this.loading = false;
             },
 
+            get editing() {
+                return Boolean(this.editPk);
+            },
+            get creating() {
+                return !this.editing;
+            },
+            get backUrl() {
+                try {
+                    const back = new URL(new URLSearchParams(location.search).get("back") || "", location.origin);
+                    if (back.origin === location.origin && back.pathname === "/workitems/") {
+                        return back.pathname + back.search;
+                    }
+                } catch (_e) {
+                    // Fall back to the inbox if the return address is invalid.
+                }
+                return "/workitems/";
+            },
+            prefillEdit() {
+                const task = this.workitem;
+                const dueDate = task.due_date?.slice(0, 10) || "";
+                const remindAt = task.remind_at?.slice(0, 10) || "";
+                this.wiValues = {
+                    item_type: task.item_type || "task",
+                    title: task.title || "",
+                    priority: task.priority || "normal",
+                    due_date: dueDate,
+                    remind_at: remindAt,
+                    recurrence: task.recurrence || "none",
+                    assigned_to: task.assigned_to_pk || "",
+                };
+                this.wiDueMin = dueDate && dueDate < this.wiDateMin ? dueDate : this.wiDateMin;
+                this.wiRemindMin = remindAt && remindAt < this.wiDateMin ? remindAt : this.wiDateMin;
+                this.wiDateMax = [this.wiDateMax, dueDate, remindAt].sort().at(-1);
+            },
+
             // ── Staff+-Gate ─────────────────────────────────────────────────
             // Zuweisbare Nutzer:innen fuers assigned_to-Dropdown (Partial bindet
             // an assignableUsers). Nur fuer Staff+ befuellt — leer bei Assistenz.
             get assignableUsers() {
-                return (this.facility && this.facility.assignableUsers) || [];
+                const users = this.facility?.assignableUsers?.length ? this.facility.assignableUsers : this.clientRoster;
+                const assigned = this.workitem?.assigned_to_pk;
+                return assigned && !users.some(user => user.pk === assigned)
+                    ? [...users, { pk: assigned, name: this.$el.dataset.wiCurrentAssignment }]
+                    : users;
             },
             // Bundle-Level-Staff+-Marker (s. Kopf-Kommentar).
             get canCreateWorkItem() {
@@ -325,13 +382,24 @@
             // oeffnen). Unterscheidet sich absichtlich vom Assistenz-Gate:
             // dort IST ein Bundle da, es fehlt nur die Staff+-Berechtigung.
             get showUnavailable() {
-                return !this.loading && !this.saved && !this.hasFacility;
+                return !this.loading && !this.saved && !(this.editing ? this.workitem : this.hasFacility);
             },
             get showAssistantGate() {
-                return !this.loading && !this.saved && this.hasFacility && !this.canCreateWorkItem;
+                return !this.loading && !this.saved && !this.showUnavailable && !this.showForm;
             },
             get showForm() {
-                return !this.loading && !this.saved && this.canCreateWorkItem;
+                return !this.loading && !this.saved && (this.editing ? this.canEditWorkItem : this.canCreateWorkItem);
+            },
+            get canEditWorkItem() {
+                const task = this.workitem;
+                return task?.can_edit === true && !task.statusChange &&
+                    !["conflict", "dead"].includes(task.localStatus);
+            },
+            get showConflictLink() {
+                return this.workitem?.statusChange || ["conflict", "dead"].includes(this.workitem?.localStatus);
+            },
+            get editForbidden() {
+                return this.editing && this.workitem?.can_edit !== true;
             },
 
             // ── Person-Picker ───────────────────────────────────────────────
@@ -341,11 +409,11 @@
 
             async saveCreate() {
                 if (window.appDateFields && !window.appDateFields.validate(this.$el)) return;
-                if (this.saving) return;
+                if (this.saving || (this.editing && !this.showForm)) return;
                 this.saving = true;
                 this.wiError = "";
                 try {
-                    if (!window.offlineEdit || !window.offlineEdit.markWorkItemNew) {
+                    if (!window.offlineEdit) {
                         this.wiError = (document.body.dataset.i18nCreateUnavailable || "Offline-Erfassung nicht verfügbar.");
                         return;
                     }
@@ -357,10 +425,17 @@
                     // optional; replayNewWorkItem laesst `client` dann weg).
                     // KEIN Online-Dispatch hier: der Startup-Drain repliziert
                     // beim naechsten Online-Kontakt.
-                    await window.offlineEdit.markWorkItemNew(
-                        this.clientPk || "",
-                        window.offlineFormFields.workItemFormData(this.wiValues)
-                    );
+                    const values = window.offlineFormFields.workItemFormData(this.wiValues);
+                    if (this.editing) {
+                        const task = this.workitem;
+                        await window.offlineEdit.markWorkItemModified(task.pk, values, {
+                            clientPk: task.clientPk || "",
+                            expectedUpdatedAt: task.updated_at || "",
+                            canEdit: true,
+                        });
+                    } else {
+                        await window.offlineEdit.markWorkItemNew(this.clientPk || "", values);
+                    }
                     this.saved = true;
                 } catch (e) {
                     // eslint-disable-next-line no-console

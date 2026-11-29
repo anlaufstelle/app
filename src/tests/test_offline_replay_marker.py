@@ -312,6 +312,41 @@ class TestWorkItemReplayConfirmation:
             **REPLAY_HEADERS,
         )
         _assert_saved(response, sample_workitem.pk)
+        sample_workitem.refresh_from_db()
+        assert response.json()["updated_at"] == sample_workitem.updated_at.isoformat()
+
+    @pytest.mark.parametrize("headers", [REPLAY_HEADERS, LEGACY_REPLAY_HEADERS])
+    def test_standalone_status_replay_confirms_current_snapshot(self, client, staff_user, facility, headers):
+        client.force_login(staff_user)
+        workitem = WorkItem.objects.create(facility=facility, created_by=staff_user, title="Aufgabe ohne Person")
+        response = client.post(
+            reverse("core:workitem_status_update", kwargs={"pk": workitem.pk}),
+            {"status": WorkItem.Status.DONE, "expected_updated_at": workitem.updated_at.isoformat()},
+            **headers,
+        )
+        workitem.refresh_from_db()
+        assert workitem.status == WorkItem.Status.DONE
+        if headers == LEGACY_REPLAY_HEADERS:
+            assert response.status_code == 302
+            assert response.headers.get(OFFLINE_REPLAY_RESULT_HEADER) is None
+        else:
+            _assert_saved(response, workitem.pk)
+            assert response.json()["updated_at"] == workitem.updated_at.isoformat()
+            assert response.json()["workitem_status"] == {
+                "status": WorkItem.Status.DONE,
+                "completed_at": workitem.completed_at.isoformat(),
+                "assigned_to_pk": "",
+            }
+
+    def test_status_replay_of_linked_task_keeps_its_redirect(self, client, staff_user, sample_workitem):
+        client.force_login(staff_user)
+        response = client.post(
+            reverse("core:workitem_status_update", kwargs={"pk": sample_workitem.pk}),
+            {"status": WorkItem.Status.DONE, "expected_updated_at": sample_workitem.updated_at.isoformat()},
+            **REPLAY_HEADERS,
+        )
+        assert response.status_code == 302
+        assert response.headers.get(OFFLINE_REPLAY_RESULT_HEADER) is None
 
 
 @pytest.mark.django_db

@@ -282,6 +282,21 @@ class WorkItemStatusUpdateView(AssistantOrAboveRequiredMixin, IdempotentCreateMi
                 {"wi": workitem, **workitem_card_context(request)},
             )
 
+        if workitem.client_id is None and _wants_raw_json_response(request):
+            # A standalone task cannot receive a new version from a client bundle.
+            confirmation = saved_confirmation(
+                request,
+                workitem.pk,
+                updated_at=workitem.updated_at,
+                workitem_status={
+                    "status": workitem.status,
+                    "completed_at": isoformat_or_none(workitem.completed_at),
+                    "assigned_to_pk": str(workitem.assigned_to_id) if workitem.assigned_to_id else "",
+                },
+            )
+            if confirmation is not None:
+                return confirmation
+
         messages.success(request, _("Status aktualisiert."))
         next_url = safe_redirect_path(request.POST.get("next"))
         if next_url != "/":
@@ -573,7 +588,7 @@ class WorkItemUpdateView(StaffRequiredMixin, View):
                     return redirect("core:workitem_update", pk=workitem.pk)
             else:
                 # Confirm a committed update to offline replay clients (Refs #2289).
-                confirmation = saved_confirmation(request, workitem.pk)
+                confirmation = saved_confirmation(request, workitem.pk, updated_at=workitem.updated_at)
                 if confirmation is not None:
                     return confirmation
                 messages.success(request, _("Aufgabe wurde aktualisiert."))

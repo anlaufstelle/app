@@ -23,8 +23,9 @@ from django.views.decorators.csrf import ensure_csrf_cookie
 from django.views.generic import TemplateView
 
 from core.constants import RATELIMIT_OFFLINE_BUNDLE, RATELIMIT_OFFLINE_REVOCATIONS
-from core.models import AuditLog, Client
+from core.models import AuditLog, Client, WorkItem
 from core.services.audit import log_audit_event
+from core.services.case.workitems import DONE_PERIOD_CHOICES, DUE_FILTER_CHOICES, STATUS_FILTER_CHOICES
 from core.services.scoping import get_scoped_object
 from core.services.system import (
     OFFLINE_REVOCATION_RETENTION_SECONDS,
@@ -444,6 +445,13 @@ class OfflineWorkItemListShellView(OfflineShellView):
     """
 
     template_name = "core/workitems/offline_workitem_list.html"
+    extra_context = {
+        "item_type_choices": WorkItem.ItemType.choices,
+        "priority_choices": WorkItem.Priority.choices,
+        "due_filter_choices": DUE_FILTER_CHOICES,
+        "status_filter_choices": STATUS_FILTER_CHOICES,
+        "done_period_choices": DONE_PERIOD_CHOICES,
+    }
 
 
 class OfflineZeitstromShellView(OfflineShellView):

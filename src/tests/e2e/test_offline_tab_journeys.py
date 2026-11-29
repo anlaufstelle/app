@@ -191,7 +191,7 @@ def test_cold_offline_workitem_list_renders_bundle_and_standalone(browser, base_
         assert "/offline/" not in page.url, f"Offline-Bounce statt In-Place: {page.url}"
 
         page.locator("[data-testid='offline-workitem-list']").wait_for(state="visible", timeout=10000)
-        page.get_by_role("table", name="Aufgaben").wait_for(state="visible", timeout=10000)
+        page.get_by_role("table", name="Offen", exact=True).wait_for(state="visible", timeout=10000)
         # Beide Aufgaben als Zeilen: Bundle-WorkItem + anonymes.
         page.wait_for_function(
             "() => document.querySelectorAll('[data-testid=offline-workitem-row]').length === 2",

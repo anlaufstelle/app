@@ -95,6 +95,7 @@ class TestBuildFacilityOfflineBundleService:
     def test_bundle_has_metadata(self, facility, staff_user):
         bundle = build_facility_offline_bundle(staff_user, facility)
         assert bundle["schema_version"] == FACILITY_BUNDLE_SCHEMA_VERSION
+        assert bundle["user_pk"] == str(staff_user.pk)
         assert "generated_at" in bundle
         assert "expires_at" in bundle
         assert bundle["ttl"] == BUNDLE_TTL_SECONDS == 48 * 3600
@@ -110,6 +111,7 @@ class TestBuildFacilityOfflineBundleService:
         assert "workitems" not in bundle
         assert set(bundle.keys()) == {
             "schema_version",
+            "user_pk",
             "generated_at",
             "ttl",
             "expires_at",

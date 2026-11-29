@@ -791,7 +791,8 @@ const SHELL_ROUTES = [
         shell: OFFLINE_EVENT_SHELL_URL,
     },
     {
-        matches: (url) => self.URL_PATTERNS.matchesPath(self.URL_PATTERNS.WORKITEM_NEW, url),
+        matches: (url) => self.URL_PATTERNS.matchesPath(self.URL_PATTERNS.WORKITEM_NEW, url) ||
+            self.URL_PATTERNS.matchesPath(self.URL_PATTERNS.WORKITEM_EDIT, url),
         shell: OFFLINE_WORKITEM_SHELL_URL,
     },
     // Refs #1533 (#1499): Personenliste (/clients/) — steht NACH dem
