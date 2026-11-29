@@ -170,12 +170,26 @@ class FeatureRequiredMixin:
 
     def dispatch(self, request, *args, **kwargs):
         if self.required_feature and self.required_feature not in getattr(request.user, "facility_features", ()):
-            raise Http404
+            return self.feature_unavailable()
         return super().dispatch(request, *args, **kwargs)
+
+    def feature_unavailable(self):
+        raise Http404
 
 
 class WorkItemsRequiredMixin(FeatureRequiredMixin):
     required_feature = "workitems"
+
+
+class ClientsRequiredMixin(FeatureRequiredMixin):
+    required_feature = "clients"
+
+
+class ClientsOrLeadRequiredMixin:
+    def dispatch(self, request, *args, **kwargs):
+        if "clients" not in request.user.facility_features and not request.user.is_lead_or_admin:
+            raise Http404
+        return super().dispatch(request, *args, **kwargs)
 
 
 class CasesRequiredMixin(FeatureRequiredMixin):
@@ -198,6 +212,7 @@ def feature_required(feature):
                 raise Http404
             return view_func(request, *args, **kwargs)
 
+        wrapped.required_feature = feature
         return wrapped
 
     return decorator

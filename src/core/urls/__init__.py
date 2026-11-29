@@ -115,6 +115,7 @@ from core.views.lockout_recovery import (
     LockoutRecoverySentView,
 )
 from core.views.personal_notes import PersonalNoteView
+from core.views.privacy_clients import PrivacyClientDetailView, PrivacyClientsView
 from core.views.rectification import (
     RectificationCreateView,
     RectificationListView,
@@ -213,6 +214,8 @@ urlpatterns = [
     # alle Mitgliedsseiten behalten ihre Pfade (null Redirects, null
     # Bookmark-Bruch, null Aenderung an Service-Worker-Routen).
     path("datenschutz/", DatenschutzUebersichtView.as_view(), name="datenschutz_uebersicht"),
+    path("datenschutz/betroffenenrechte/", PrivacyClientsView.as_view(), name="privacy_clients"),
+    path("datenschutz/betroffenenrechte/<uuid:pk>/", PrivacyClientDetailView.as_view(), name="privacy_client_detail"),
     path("datenschutz/legal-holds/", FacilityLegalHoldListView.as_view(), name="facility_legal_hold_list"),
     path("verwaltung/", VerwaltungUebersichtView.as_view(), name="verwaltung_uebersicht"),
     path("verwaltung/einstellungen/", FacilitySettingsView.as_view(), name="facility_settings"),

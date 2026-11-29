@@ -342,7 +342,18 @@
         return created.concat(merged);
     }
 
+    let clientsRefusedByServer = false;
+
+    function clientsAllowed(facility) {
+        return !facility?.navigation?.client_modules || Boolean(facility.features?.includes("clients"));
+    }
+
+    async function allowsCachedClients() {
+        return !clientsRefusedByServer && clientsAllowed(await getOfflineFacility({ policyOnly: true }));
+    }
+
     async function getOfflineClient(pk, includeStatus = false) {
+        if (!(await allowsCachedClients())) return includeStatus ? {unavailableReason: "module_disabled"} : null;
         const crypto = _crypto();
         const row = await db.clients.get(pk);
         if (!row) return null;
@@ -420,6 +431,7 @@
     }
 
     async function listOfflineClients() {
+        if (!(await allowsCachedClients())) return [];
         // Return a thin list (pk + lastSynced) without decrypting every
         // bundle — the detail view decrypts on demand.
         const rows = await db.clients.toArray();
@@ -437,6 +449,7 @@
      * uebernehmen getOfflineClient beim Lesen und der online-Re-Validate).
      */
     async function listOfflineClientsDetailed() {
+        if (!(await allowsCachedClients())) return [];
         const crypto = _crypto();
         const rows = await db.clients.toArray();
         const out = [];
@@ -550,11 +563,13 @@
      * Order as in the online feed: shown minute descending, then recording time (Refs #2798).
      */
     async function listOfflineEventsAggregated() {
-        const bundles = await _validClientBundles();
+        const allowPeople = await allowsCachedClients();
+        const bundles = allowPeople ? await _validClientBundles() : new Map();
         const rows = await listDecrypted("events", (r) => !_isWorkItemRow(r));
         const out = [];
         for (const r of rows) {
             const clientPk = r.clientPk || "";
+            if (clientPk && !allowPeople) continue;
             const isUnsynced = _UNSYNCED_STATUSES.indexOf(r.localStatus) !== -1;
             // Stale CLEAN Event eines abgelaufenen/entfernten Bundles: auslassen.
             if (!isUnsynced && clientPk && !bundles.has(clientPk)) continue;
@@ -582,7 +597,8 @@
      * (orphaned) und erscheinen ohne Pseudonym. Read-only (kein Purge).
      */
     async function listOfflineWorkItemsAggregated() {
-        const bundles = await _validClientBundles();
+        const allowPeople = await allowsCachedClients();
+        const bundles = allowPeople ? await _validClientBundles() : new Map();
         const wiRows = await listDecrypted("events", (r) => _isWorkItemRow(r));
         const byClient = new Map();
         const standalone = [];
@@ -592,6 +608,7 @@
                 standalone.push(r);
                 continue;
             }
+            if (!allowPeople) continue;
             if (!byClient.has(clientPk)) byClient.set(clientPk, []);
             byClient.get(clientPk).push(r);
         }
@@ -695,10 +712,12 @@
     }
 
     async function isClientOffline(pk) {
+        if (!(await allowsCachedClients())) return false;
         return (await db.clients.where("pk").equals(pk).count()) > 0;
     }
 
     async function countOfflineClients() {
+        if (!(await allowsCachedClients())) return 0;
         return db.clients.count();
     }
 
@@ -858,6 +877,11 @@
             return "ratelimited";
         }
 
+        if (response.status === 404 && response.headers?.get("X-Offline-Module-Disabled") === "clients") {
+            clientsRefusedByServer = true;
+            return "module-disabled";
+        }
+
         // F-10 (#1110/#1111): Zugriff entzogen oder Client weg -> IMMER purgen,
         // AUCH bei offenen unsynced Edits. Entschluesselte PII darf nach
         // Rechteentzug nicht offline ueberleben; ein haengender Edit darf den
@@ -913,6 +937,7 @@
                 archived = true;
                 break;
             }
+            if (result === "module-disabled") break;
             if (result === "purged") purged += 1;
             else if (result === "refreshed") refreshed += 1;
             else if (result === "ratelimited") {
@@ -993,6 +1018,7 @@
                     data: envelope,
                 });
             });
+            clientsRefusedByServer = false;
         } catch (e) {
             // Refs #1414: QuotaExceededError sichtbar und stabil normalisiert
             // melden (kein stilles Ueberspringen) — die Transaktion ist bereits
@@ -1015,10 +1041,10 @@
      * Ein neuer Fetch (revalidateCachedFacility / Login-Bootstrap) schreibt
      * danach ein frisches Bundle.
      */
-    async function getOfflineFacility() {
-        const crypto = _crypto();
+    async function getOfflineFacility({ policyOnly = false } = {}) {
         const row = await db.facility.get(FACILITY_ROW_KEY);
         if (!row) return null;
+        const crypto = _crypto();
         let envelope;
         try {
             envelope = await crypto.decryptPayload(row.data, _aad("facility", FACILITY_ROW_KEY));
@@ -1035,8 +1061,11 @@
             await db.facility.delete(FACILITY_ROW_KEY);
             return null;
         }
+        if (policyOnly) return {features: envelope.features, navigation: envelope.navigation};
         if (_isExpired(envelope.expiresAt)) {
-            await db.facility.delete(FACILITY_ROW_KEY);
+            // Keep the last known opt-out encrypted until a fresh catalogue
+            // arrives. The expired catalogue is never usable for editing.
+            if (clientsAllowed(envelope)) await db.facility.delete(FACILITY_ROW_KEY);
             return null;
         }
         return {
@@ -1073,7 +1102,7 @@
      */
     async function revalidateCachedFacility() {
         const existing = await db.facility.get(FACILITY_ROW_KEY);
-        const storedEtag = existing && existing.etag;
+        const storedEtag = existing?.etag && await getOfflineFacility() ? existing.etag : null;
         const headers = { Accept: "application/json" };
         if (storedEtag) headers["If-None-Match"] = storedEtag;
 
@@ -1141,6 +1170,7 @@
         // Refs #1520/#1499 — personenloses Facility-Meta-Bundle
         saveFacilityBundle: saveFacilityBundle,
         getOfflineFacility: getOfflineFacility,
+        allowsCachedClients: allowsCachedClients,
         isModuleEnabled: isModuleEnabled,
         revalidateCachedFacility: revalidateCachedFacility,
     });

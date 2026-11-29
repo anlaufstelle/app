@@ -17,7 +17,7 @@ from core.constants import RATELIMIT_MUTATION
 from core.models import Case as CaseModel
 from core.models import Event, RecentClientVisit, User, WorkItem
 from core.services.case import cases_with_live_client
-from core.services.workitem_visibility import workitems_for_read
+from core.services.workitem_visibility import readable_person_filter, workitems_for_read
 from core.utils.ratelimit import ratelimit
 
 logger = logging.getLogger(__name__)
@@ -57,8 +57,7 @@ class AccountProfileView(LoginRequiredMixin, TemplateView):
         end_dt = timezone.make_aware(datetime.combine(today, time.max))
         context["stats"] = {
             "events_today": Event.objects.visible_to(user)
-            .exclude(client__is_deleted=True)
-            .exclude(client__is_active=False)
+            .filter(readable_person_filter(facility))
             .filter(
                 facility=facility,
                 is_deleted=False,
@@ -80,19 +79,19 @@ class AccountProfileView(LoginRequiredMixin, TemplateView):
         }
 
         # Recent clients widget (from dashboard)
-        context["recent_clients"] = (
-            RecentClientVisit.objects.filter(
-                user=user, facility=facility, client__is_deleted=False, client__is_active=True
+        if "clients" in user.facility_features:
+            context["recent_clients"] = (
+                RecentClientVisit.objects.filter(
+                    user=user, facility=facility, client__is_deleted=False, client__is_active=True
+                )
+                .select_related("client")
+                .order_by("-is_favorite", "-visited_at")[:8]
             )
-            .select_related("client")
-            .order_by("-is_favorite", "-visited_at")[:8]
-        )
 
         # Last 10 created events (read-only)
         context["recent_events"] = (
             Event.objects.visible_to(user)
-            .exclude(client__is_deleted=True)
-            .exclude(client__is_active=False)
+            .filter(readable_person_filter(facility))
             .filter(created_by=user, is_deleted=False, facility=facility)
             .select_related("document_type", "client")
             .order_by("-occurred_at")[:10]

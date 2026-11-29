@@ -164,6 +164,8 @@ def create_event(
     idempotency_key=None,
     idempotency_payload_hash=None,
     created_via=Event.CreatedVia.STANDARD,
+    *,
+    preserve_person_link=False,
 ):
     """Create an event + EventHistory(CREATE).
 
@@ -186,6 +188,19 @@ def create_event(
     # lock of the gate below and before any target is compared with the facility.
     _assert_actor_in_facility(user, facility.pk)
     lock_dynamic_protection(facility.pk)
+    # Fresh, under the configuration gate: HTML, offline replay and services
+    # may all have prepared a submission while people were still enabled.
+    if client is not None or case is not None or preserve_person_link:
+        modes = Settings.objects.filter(facility=facility).values_list("feature_clients", "feature_cases").first()
+        if modes is not None:
+            if not modes[0]:
+                if preserve_person_link:
+                    raise ValidationError(
+                        _("Das Modul „Personen“ ist ausgeschaltet. Die Zuordnung konnte nicht gespeichert werden.")
+                    )
+                client, case, is_anonymous = None, None, True
+            elif not modes[1]:
+                case = None
     assert_processing_allowed(client, lock=True)
     # Refs #1058 (Review-Haertung, Defense-in-Depth): analog zum Guard in
     # ``create_client``/``create_case`` (core.services.client.main /
@@ -201,9 +216,6 @@ def create_event(
     )
     if client and client.facility_id != facility.pk:
         raise ValueError("Client gehört nicht zur Facility")
-    # Settings may have changed since the caller built this facility instance.
-    if case is not None and Settings.objects.filter(facility=facility, feature_cases=False).exists():
-        case = None
     _validate_case_assignment(facility, case, client, is_anonymous)
     if case is not None:
         # The case instance stems from a read before this transaction. Lock it

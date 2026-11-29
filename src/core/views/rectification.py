@@ -39,8 +39,8 @@ from core.services.client.restriction import restrict_processing
 from core.services.scoping import get_scoped_object
 from core.utils.ratelimit import ratelimit
 from core.views.attachments import load_client_owner
-from core.views.mixins import LeadOrAdminRequiredMixin, StaffRequiredMixin
-from core.views.utils import object_back_link
+from core.views.mixins import ClientsOrLeadRequiredMixin, LeadOrAdminRequiredMixin, StaffRequiredMixin
+from core.views.utils import client_record_route, object_back_link
 
 logger = logging.getLogger(__name__)
 
@@ -58,7 +58,7 @@ def _display_value(value):
     return str(value)
 
 
-def _form_context(client, form) -> dict:
+def _form_context(request, client, form) -> dict:
     """Kontext des Antragsformulars — inklusive Objekt-Ruecklink (Refs #1802).
 
     Die Heimat dieser Seite ist die Personenakte, nicht die Antragsliste: die
@@ -68,7 +68,7 @@ def _form_context(client, form) -> dict:
     return {
         "client": client,
         "form": form,
-        "back_link": object_back_link("core:client_detail", client.pseudonym, pk=client.pk),
+        "back_link": object_back_link(client_record_route(request.user), client.pseudonym, pk=client.pk),
     }
 
 
@@ -76,13 +76,13 @@ def _form_context(client, form) -> dict:
     ratelimit(key="user", rate=RATELIMIT_MUTATION, method="POST", block=True),
     name="post",
 )
-class RectificationCreateView(StaffRequiredMixin, View):
+class RectificationCreateView(StaffRequiredMixin, ClientsOrLeadRequiredMixin, View):
     """Berichtigungsantrag zu einer Person erfassen (Fachkraft und hoeher)."""
 
     def get(self, request, pk):
         client = load_client_owner(request, pk)
         form = RectificationRequestForm(client=client, user=request.user)
-        return render(request, "core/rectification/form.html", _form_context(client, form))
+        return render(request, "core/rectification/form.html", _form_context(request, client, form))
 
     def post(self, request, pk):
         # Lookup VOR der Payload-Validierung — IDOR-Proben muessen deterministisch
@@ -125,8 +125,8 @@ class RectificationCreateView(StaffRequiredMixin, View):
                     request,
                     _("Berichtigungsantrag gestellt — die Leitung prüft ihn (Vier-Augen-Prinzip)."),
                 )
-                return redirect("core:client_detail", pk=client.pk)
-        return render(request, "core/rectification/form.html", _form_context(client, form))
+                return redirect(client_record_route(request.user), pk=client.pk)
+        return render(request, "core/rectification/form.html", _form_context(request, client, form))
 
 
 class RectificationListView(LeadOrAdminRequiredMixin, View):

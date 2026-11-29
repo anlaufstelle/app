@@ -37,7 +37,7 @@ from core.services.system import (
     list_offline_client_revocations,
 )
 from core.utils.ratelimit import ratelimit
-from core.views.mixins import AssistantOrAboveRequiredMixin
+from core.views.mixins import AssistantOrAboveRequiredMixin, ClientsRequiredMixin
 
 # Refs #1410 (a): volatile Bundle-Metadaten, die sich pro Request aendern und
 # darum NICHT in den ETag einfliessen duerfen — sonst waere jede Antwort ein
@@ -68,7 +68,7 @@ def _bundle_etag(bundle: dict) -> str:
     return f'"{digest}"'
 
 
-class OfflineClientBundleView(AssistantOrAboveRequiredMixin, View):
+class OfflineClientBundleView(AssistantOrAboveRequiredMixin, ClientsRequiredMixin, View):
     """``GET /api/v1/offline/bundle/client/<uuid>/`` — serializer-filtered snapshot.
 
     Rate-limited per user because building a bundle reads every event the user
@@ -84,6 +84,14 @@ class OfflineClientBundleView(AssistantOrAboveRequiredMixin, View):
     """
 
     http_method_names = ["get"]
+
+    def feature_unavailable(self):
+        # A module switch is reversible, so offline revalidation must not
+        # treat this response like revocation of an individual person.
+        return HttpResponse(
+            status=404,
+            headers={"X-Offline-Module-Disabled": "clients", "Cache-Control": "no-store, private"},
+        )
 
     @method_decorator(ratelimit(key="user", rate=RATELIMIT_OFFLINE_BUNDLE, method="GET", block=True))
     def get(self, request, pk):
@@ -299,7 +307,7 @@ class OfflineCsrfTokenView(View):
         return response
 
 
-class OfflineClientDetailView(AssistantOrAboveRequiredMixin, View):
+class OfflineClientDetailView(AssistantOrAboveRequiredMixin, ClientsRequiredMixin, View):
     """Offline-detail scaffold for ``/offline/clients/<uuid>/``.
 
     This is the link target of the offline workspace (``/offline/``, #1321):

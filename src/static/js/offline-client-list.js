@@ -161,6 +161,7 @@
             return {
             loading: true,
             locked: false,
+            moduleDisabled: false,
             readError: false,
             unsupported: requiresServer(params),
             clients: [],
@@ -220,6 +221,12 @@
                         this.clients = [];
                         return;
                     }
+                    this.moduleDisabled = (await store.allowsCachedClients?.()) === false;
+                    if (read !== this._readSequence) return;
+                    if (this.moduleDisabled) {
+                        this.clients = [];
+                        return;
+                    }
                     const [rows, facility] = await Promise.all([
                         store.listOfflineClientsDetailed(),
                         params.size === 0 && store.getOfflineFacility?.(),
@@ -270,10 +277,10 @@
                 return this.ready && this.filteredClients.length > 0;
             },
             get ready() {
-                return !this.loading && !this.locked && !this.readError && !this.unsupported;
+                return !this.loading && !this.locked && !this.readError && !this.unsupported && !this.moduleDisabled;
             },
             get showUnsupported() {
-                return !this.loading && !this.locked && !this.readError && this.unsupported;
+                return !this.loading && !this.locked && !this.readError && this.unsupported && !this.moduleDisabled;
             },
             get emptyStock() {
                 return this.ready && !this.hasCachedClients;

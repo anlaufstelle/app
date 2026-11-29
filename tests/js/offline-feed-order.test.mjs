@@ -152,3 +152,41 @@ describe("aggregated Zeitstrom order", () => {
         expect(pks(all)).toEqual(["next-minute", "a-late", "anonymous-new", "b-mid", "a-early"]);
     });
 });
+
+describe("anonymous mode", () => {
+    it("hides retained dossiers, person-linked contacts and offline work until re-enabled", async () => {
+        await store.saveClientBundle(bundle("A", [cleanEvent("retained", MINUTE, at(MINUTE, 8))]));
+        await store.saveOfflineEdit({
+            pk: "unsynced-person",
+            clientPk: "A",
+            localStatus: "new",
+            data: { formData: {}, occurredAt: MINUTE, createdAt: at(MINUTE, 10) },
+        });
+        await store.saveOfflineEdit({
+            pk: "anonymous",
+            clientPk: "",
+            localStatus: "new",
+            data: { formData: {}, occurredAt: MINUTE, createdAt: at(MINUTE, 15) },
+        });
+        const facility = {
+            schema_version: 2,
+            navigation: { client_modules: true },
+            expires_at: new Date(Date.now() + 60_000).toISOString(),
+        };
+        await store.saveFacilityBundle({ ...facility, features: [] });
+
+        await expect(store.getOfflineClient("A", true)).resolves.toEqual({ unavailableReason: "module_disabled" });
+        await expect(store.listOfflineClientsDetailed()).resolves.toEqual([]);
+        expect(pks(await store.listOfflineEventsAggregated())).toEqual(["anonymous"]);
+        expect(await store.db.clients.count()).toBe(1);
+
+        await store.saveFacilityBundle({
+            ...facility, features: [], expires_at: new Date(Date.now() - 60_000).toISOString(),
+        });
+        await expect(store.getOfflineFacility()).resolves.toBeNull();
+        expect(pks(await store.listOfflineEventsAggregated())).toEqual(["anonymous"]);
+
+        await store.saveFacilityBundle({ ...facility, features: ["clients"] });
+        expect(pks(await store.listOfflineEventsAggregated())).toEqual(["anonymous", "unsynced-person", "retained"]);
+    });
+});

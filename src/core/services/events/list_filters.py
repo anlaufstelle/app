@@ -39,7 +39,9 @@ def event_list_options(facility, user):
         .only("id", "name", "sensitivity", "is_active", "facility_id", "system_type"),
         "clients": Client.objects.for_facility(facility)
         .filter(is_deleted=False, is_active=True)
-        .only("id", "pseudonym"),
+        .only("id", "pseudonym")
+        if module_enabled(facility, "clients")
+        else (),
         "cases": cases_with_live_client().for_facility(facility).only("id", "title")
         if user.is_staff_or_above and module_enabled(facility, "cases")
         else [],
@@ -79,7 +81,7 @@ def resolve_event_list_filters(params, facility, user, *, today=None, options=No
                 state[key] = selected
     if params.get("mine") == "1":
         state["mine"] = "1"
-    if params.get("anonymous") in ("yes", "no"):
+    if module_enabled(facility, "clients") and params.get("anonymous") in ("yes", "no"):
         state["anonymous"] = params["anonymous"]
     if params.get("created_via") in Event.CreatedVia.values:
         state["created_via"] = params["created_via"]
@@ -151,7 +153,9 @@ def _apply_shift(queryset, shift, start, end):
 
 def event_list_queryset(facility, user, filters, *, options=None):
     """Load list columns only, reusing the feed visibility and global search."""
-    queryset = Event.objects.for_facility(facility).visible_to(user).filter(readable_person_filter(), is_deleted=False)
+    queryset = (
+        Event.objects.for_facility(facility).visible_to(user).filter(readable_person_filter(facility), is_deleted=False)
+    )
     query = filters.get("q", "")
     if query:
         if len(query) < MIN_QUERY_LENGTH:

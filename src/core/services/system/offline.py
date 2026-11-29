@@ -19,7 +19,7 @@ from __future__ import annotations
 from datetime import timedelta
 from typing import Any
 
-from django.db.models import Max
+from django.db.models import Max, Q
 from django.http import Http404
 from django.utils import timezone
 
@@ -520,6 +520,11 @@ def build_facility_offline_bundle(user, facility) -> dict[str, Any]:
         .order_by("sort_order", "name")
     )
 
+    features = facility_features(facility)
+    if "clients" not in features:
+        doc_types = doc_types.filter(Q(min_contact_stage__isnull=True) | Q(min_contact_stage="")).exclude(
+            system_type=DocumentType.SystemType.BAN
+        )
     is_staff_or_above = getattr(user, "is_staff_or_above", False)
     workitems_available = is_staff_or_above and module_enabled(facility, "workitems")
     task_types = (
@@ -581,12 +586,14 @@ def build_facility_offline_bundle(user, facility) -> dict[str, Any]:
 
     return {
         "schema_version": FACILITY_BUNDLE_SCHEMA_VERSION,
-        "features": sorted(facility_features(facility)),
+        "features": sorted(features),
         "navigation": {
             "links": sorted({item.key for item in nav.visible_items(nav.SIDEBAR, user) if not item.external}),
             "create": [item.key for item, _description in nav.QUICK_CREATE if nav.is_visible(item, user)],
             "case_modules": True,
-            "has_default_client_view": SavedListFilter.objects.for_facility(facility)
+            "client_modules": True,
+            "has_default_client_view": "clients" in features
+            and SavedListFilter.objects.for_facility(facility)
             .filter(owner=user, list_kind="clients", is_default=True)
             .exists(),
         },

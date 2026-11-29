@@ -65,6 +65,12 @@ def wants_saved_confirmation(request) -> bool:
     return request.headers.get(OFFLINE_REPLAY_HEADER) == OFFLINE_REPLAY_PROTOCOL_CONFIRMED
 
 
+def replay_has_person_selection(request) -> bool:
+    return request.headers.get(OFFLINE_REPLAY_HEADER) in ("1", OFFLINE_REPLAY_PROTOCOL_CONFIRMED) and any(
+        request.POST.get(key) for key in ("client", "case")
+    )
+
+
 def saved_confirmation(request, result_pk, *, updated_at=None, workitem_status=None):
     """Bestätigte Erfolgsantwort für einen Offline-Replay — sonst ``None``.
 

@@ -380,6 +380,7 @@ PERSONEN = NavItem(
     ),
     gates=("is_assistant_or_above",),
     icon="clients",
+    feature="clients",
 )
 FAELLE = NavItem(
     key="cases",
@@ -649,6 +650,13 @@ DATENSCHUTZ_UEBERSICHT = NavItem(
     family=frozenset({"datenschutz_uebersicht"}),
     gates=("is_lead_or_admin",),
 )
+PRIVACY_CLIENTS = NavItem(
+    key="privacy-clients",
+    label=_("Betroffenenrechte"),
+    url_name="core:privacy_clients",
+    family=frozenset({"privacy_clients", "privacy_client_detail"}),
+    gates=("is_lead_or_admin",),
+)
 VERWALTUNG_UEBERSICHT = NavItem(
     key="verwaltung_uebersicht",
     label=_("Übersicht"),
@@ -700,6 +708,7 @@ DATENSCHUTZ = NavSection(
     testid="subnav-datenschutz",
     tabs=(
         DATENSCHUTZ_UEBERSICHT,
+        PRIVACY_CLIENTS,
         LOESCHANTRAEGE,
         BERICHTIGUNGEN,
         LOESCHFRISTEN,
@@ -844,7 +853,7 @@ QUICK_CREATE: tuple[tuple[NavItem, str | Promise], ...] = (
         _("Gespräch oder Kontakt dokumentieren"),
     ),
     (
-        NavItem("client", _("Person"), "core:client_create", gates=("is_staff_or_above",)),
+        NavItem("client", _("Person"), "core:client_create", gates=("is_staff_or_above",), feature="clients"),
         _("Neuen Kontakt anlegen"),
     ),
     (
@@ -1005,6 +1014,7 @@ BACKLINK_EXEMPT: frozenset[str] = frozenset(
         # Hub-Übersichten und Rollen-Arbeitszentrale
         "dashboard",
         "datenschutz_uebersicht",
+        "privacy_clients",
         "verwaltung_uebersicht",
         "system_dashboard",
         # Reiterseiten der Bereiche
@@ -1065,6 +1075,7 @@ BACKLINK_EXEMPT: frozenset[str] = frozenset(
 # der Guard muss sie einfrieren.
 VIEW_PROVIDED_BACKLINK: dict[str, str] = {
     "dashboard_layout": "The editor returns to the dashboard for the signed-in role.",
+    "privacy_client_detail": "The data-subject actions return to the privacy lookup.",
     "knowledge_statistic": "Article statistics return to the editorial list.",
     "knowledge_hold_list": "Article holds return to the editorial list.",
     "knowledge_hold": "The hold view returns to the holds list or the current article's protected versions.",

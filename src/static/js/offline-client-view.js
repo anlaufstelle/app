@@ -183,8 +183,14 @@
             get showLockedDossier() {
                 return this.unavailableReason === "locked";
             },
+            get showModuleDisabled() {
+                return this.unavailableReason === "module_disabled";
+            },
+            get showOnlineDossierLink() {
+                return !this.showModuleDisabled;
+            },
             get showMissingDossier() {
-                return !this.showExpiredDossier && !this.showLockedDossier && !this.showDiscarded;
+                return !this.showModuleDisabled && !this.showExpiredDossier && !this.showLockedDossier && !this.showDiscarded;
             },
             get hasWorkitems() {
                 return Boolean(this.data && this.data.workitems && this.data.workitems.length);

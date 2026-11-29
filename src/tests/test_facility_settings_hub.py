@@ -27,6 +27,10 @@ DEFAULT_TYPE_FIELDS = {
 
 EDITABLE_FIELDS = {
     "facility_full_name",
+    "feature_clients",
+    "feature_cases",
+    "feature_episodes",
+    "feature_goals",
     "feature_file_vault",
     "feature_handover",
     "feature_cases",

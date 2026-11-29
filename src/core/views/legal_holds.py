@@ -19,6 +19,7 @@ from core.services.compliance import get_visible_event_or_404
 from core.services.scoping import get_scoped_object
 from core.utils.ratelimit import ratelimit
 from core.views.mixins import LeadOrAdminRequiredMixin
+from core.views.utils import client_record_route
 
 
 @method_decorator(ratelimit(key="user", rate=RATELIMIT_MUTATION, method="POST", block=True), name="post")
@@ -30,7 +31,7 @@ class RecordLegalHoldView(LeadOrAdminRequiredMixin, View):
 
     def _target(self, request, pk):
         if self.target_type == "Event":
-            return get_visible_event_or_404(request.user, request.current_facility, pk)
+            return get_visible_event_or_404(request.user, request.current_facility, pk, for_privacy=True)
         model = Client if self.target_type == "Client" else cases_with_live_client()
         owner_filters = {"is_active": True} if self.target_type == "Client" else {}
         return get_scoped_object(model, request, pk=pk, is_deleted=False, **owner_filters)
@@ -44,8 +45,12 @@ class RecordLegalHoldView(LeadOrAdminRequiredMixin, View):
             else:
                 back_url = reverse("core:retention_dashboard")
                 back_label = _("Löschfristen")
+        elif self.target_type == "Event" and target.client_id and "clients" not in request.user.facility_features:
+            back_url = reverse("core:privacy_client_detail", args=[target.client_id])
+            back_label = _("Betroffenenrechte")
         else:
-            back_url = reverse(f"core:{prefix}_detail", args=[target.pk])
+            route = client_record_route(request.user) if self.target_type == "Client" else f"core:{prefix}_detail"
+            back_url = reverse(route, args=[target.pk])
             back_label = _("Zurück zur Akte")
         holds = LegalHold.objects.for_facility(request.current_facility).filter(
             target_type=self.target_type,

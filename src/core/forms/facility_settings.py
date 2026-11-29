@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import cast
 
 from django import forms
+from django.core.exceptions import ValidationError
 from django.db.models import Q
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
@@ -15,6 +16,7 @@ from core.models import DocumentType, LegalHold, Settings
 from core.models.settings import DEFAULT_DOCUMENT_TYPE_FIELDS, K_ANONYMITY_MIN, LEGAL_HOLD_SETTINGS
 from core.modules import MODULES, module_ancestors
 from core.services.dashboard.external_report import effective_k_threshold, k_threshold_warning
+from core.services.system.settings import validate_clients_disable
 
 _MODULE_GROUP_TITLE = _("Module")
 
@@ -142,6 +144,11 @@ class FacilitySettingsForm(TailwindFormMixin, forms.ModelForm):
         for key, module in MODULES.items():
             if any(not cleaned.get(MODULES[parent].field) for parent in module_ancestors(key)):
                 cleaned[module.field] = getattr(self.instance, module.field)
+        if self.instance.feature_clients and not cleaned.get("feature_clients"):
+            try:
+                validate_clients_disable(self.facility)
+            except ValidationError as exc:
+                self.add_error("feature_clients", exc)
         return cleaned
 
     @property

@@ -44,7 +44,7 @@ from core.views._json_contracts import (
     _wants_json_response,
     _wants_raw_json_response,
 )
-from core.views._offline_replay import saved_confirmation
+from core.views._offline_replay import replay_has_person_selection, saved_confirmation
 from core.views._quick_template_choices import quick_template_initial, render_quick_template_form
 from core.views.mixins import (
     AssistantOrAboveRequiredMixin,
@@ -331,7 +331,7 @@ class WorkItemCreateView(StaffRequiredMixin, WorkItemsRequiredMixin, IdempotentC
             initial_data=apply_template(template) if template else None,
         )
 
-        client_id = request.GET.get("client")
+        client_id = request.GET.get("client") if "clients" in request.user.facility_features else None
         client_pseudonym = ""
         if client_id:
             client = None
@@ -402,6 +402,7 @@ class WorkItemCreateView(StaffRequiredMixin, WorkItemsRequiredMixin, IdempotentC
                         facility=facility,
                         user=request.user,
                         client=form.cleaned_data.get("client"),
+                        preserve_person_link=replay_has_person_selection(request),
                         item_type=form.cleaned_data["item_type"],
                         title=form.cleaned_data["title"],
                         document_type=form.cleaned_data["document_type"],

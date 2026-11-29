@@ -20,7 +20,12 @@ FILE_VAULT_DISABLED = _("Das Dateimodul ist ausgeschaltet.")
 
 
 MODULES = {
-    "cases": FacilityModule("feature_cases", _("Fälle"), _("Fallakten anzeigen und bearbeiten.")),
+    "clients": FacilityModule(
+        "feature_clients",
+        _("Personen"),
+        _("Personenakten bearbeiten und Kontakte Personen zuordnen. Neue Kontakte bleiben ohne das Modul anonym."),
+    ),
+    "cases": FacilityModule("feature_cases", _("Fälle"), _("Fallakten anzeigen und bearbeiten."), parent="clients"),
     "episodes": FacilityModule(
         "feature_episodes", _("Episoden"), _("Phasen der Fallarbeit dokumentieren."), parent="cases"
     ),
@@ -40,7 +45,7 @@ MODULES = {
 }
 
 
-DOCUMENT_TYPE_MODULES = {"case": "cases", "episode": "episodes", "workitem": "workitems"}
+DOCUMENT_TYPE_MODULES = {"client": "clients", "case": "cases", "episode": "episodes", "workitem": "workitems"}
 
 
 def module_ancestors(key: str) -> tuple[str, ...]:

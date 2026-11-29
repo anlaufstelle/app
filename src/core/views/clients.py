@@ -85,11 +85,14 @@ from core.views._owner_update import OwnerUpdateView
 from core.views._quick_template_choices import quick_template_initial, render_quick_template_form
 from core.views.mixins import (
     AssistantOrAboveRequiredMixin,
+    ClientsOrLeadRequiredMixin,
+    ClientsRequiredMixin,
     FilteredPaginatedListMixin,
     HTMXPartialMixin,
     LeadOrAdminRequiredMixin,
     StaffRequiredMixin,
 )
+from core.views.utils import client_record_route
 
 logger = logging.getLogger(__name__)
 
@@ -195,7 +198,9 @@ def _rerender_data_form(
     return data_form
 
 
-class ClientListView(AssistantOrAboveRequiredMixin, FilteredPaginatedListMixin, HTMXPartialMixin, View):
+class ClientListView(
+    AssistantOrAboveRequiredMixin, ClientsRequiredMixin, FilteredPaginatedListMixin, HTMXPartialMixin, View
+):
     """Client list with search, filtering and pagination."""
 
     template_name = "core/clients/list.html"
@@ -262,7 +267,7 @@ class ClientListView(AssistantOrAboveRequiredMixin, FilteredPaginatedListMixin, 
         return self.render_htmx_or_full(context)
 
 
-class ClientDetailView(AssistantOrAboveRequiredMixin, View):
+class ClientDetailView(AssistantOrAboveRequiredMixin, ClientsRequiredMixin, View):
     """Client detail view with event timeline."""
 
     def get(self, request, pk):
@@ -361,7 +366,7 @@ class ClientDetailView(AssistantOrAboveRequiredMixin, View):
     ratelimit(key="user", rate=RATELIMIT_MUTATION, method="POST", block=True),
     name="post",
 )
-class ClientCreateView(StaffRequiredMixin, View):
+class ClientCreateView(StaffRequiredMixin, ClientsRequiredMixin, View):
     """Create a new client."""
 
     def get(self, request):
@@ -476,14 +481,14 @@ class ClientCreateView(StaffRequiredMixin, View):
             )
 
         messages.success(request, _("Person wurde angelegt."))
-        return redirect("core:client_detail", pk=client.pk)
+        return redirect(client_record_route(request.user), pk=client.pk)
 
 
 @method_decorator(
     ratelimit(key="user", rate=RATELIMIT_MUTATION, method="POST", block=True),
     name="post",
 )
-class ClientInlineCreateView(StaffRequiredMixin, View):
+class ClientInlineCreateView(StaffRequiredMixin, ClientsRequiredMixin, View):
     """Create and select a minimal client without leaving the event form."""
 
     template_name = "core/clients/partials/_inline_create_modal.html"
@@ -557,7 +562,7 @@ class ClientInlineCreateView(StaffRequiredMixin, View):
         return response
 
 
-class ClientRenameWarningView(StaffRequiredMixin, View):
+class ClientRenameWarningView(StaffRequiredMixin, ClientsRequiredMixin, View):
     """Read-only HTMX probe for a pending pseudonym rename (Refs #2044)."""
 
     template_name = "core/clients/partials/_rename_warning.html"
@@ -600,7 +605,7 @@ class ClientRenameWarningView(StaffRequiredMixin, View):
     ratelimit(key="user", rate=RATELIMIT_MUTATION, method="POST", block=True),
     name="post",
 )
-class ClientUpdateView(StaffRequiredMixin, OwnerUpdateView):
+class ClientUpdateView(StaffRequiredMixin, ClientsRequiredMixin, OwnerUpdateView):
     template_name = "core/clients/form.html"
     owner_context_key = "client"
     detail_url_name = "core:client_detail"
@@ -638,7 +643,7 @@ class ClientUpdateView(StaffRequiredMixin, OwnerUpdateView):
     ratelimit(key="user", rate=RATELIMIT_MUTATION, method="POST", block=True),
     name="post",
 )
-class ClientRestrictProcessingView(StaffRequiredMixin, View):
+class ClientRestrictProcessingView(StaffRequiredMixin, ClientsOrLeadRequiredMixin, View):
     """Art.-18-Sperrvermerk setzen (Refs #2045).
 
     POST-only: die Einschraenkung wird aus dem Banner bzw. der Aktionsleiste der
@@ -662,14 +667,14 @@ class ClientRestrictProcessingView(StaffRequiredMixin, View):
                 request,
                 _("Die Verarbeitung dieser Person ist jetzt eingeschränkt (Art. 18 DSGVO)."),
             )
-        return redirect("core:client_detail", pk=client.pk)
+        return redirect(client_record_route(request.user), pk=client.pk)
 
 
 @method_decorator(
     ratelimit(key="user", rate=RATELIMIT_MUTATION, method="POST", block=True),
     name="post",
 )
-class ClientLiftProcessingRestrictionView(StaffRequiredMixin, View):
+class ClientLiftProcessingRestrictionView(StaffRequiredMixin, ClientsOrLeadRequiredMixin, View):
     """Sperrvermerk aufheben — vier-aeugig ODER durch die Leitung (Refs #2045).
 
     Das Gate selbst sitzt im Service; die View faengt seinen ``ValidationError``
@@ -686,10 +691,10 @@ class ClientLiftProcessingRestrictionView(StaffRequiredMixin, View):
             messages.error(request, "; ".join(exc.messages))
         else:
             messages.success(request, _("Die Einschränkung der Verarbeitung wurde aufgehoben."))
-        return redirect("core:client_detail", pk=client.pk)
+        return redirect(client_record_route(request.user), pk=client.pk)
 
 
-class ClientFieldsPartialView(StaffRequiredMixin, View):
+class ClientFieldsPartialView(StaffRequiredMixin, ClientsRequiredMixin, View):
     """HTMX-Partial: dynamische Felder eines Personen-Dokumentationstyps.
 
     M2 P7 (Refs #1058), Muster :class:`~core.views.events.EventFieldsPartialView`.
@@ -821,7 +826,7 @@ class ClientFieldsPartialView(StaffRequiredMixin, View):
         )
 
 
-class ClientAutocompleteView(AssistantOrAboveRequiredMixin, View):
+class ClientAutocompleteView(AssistantOrAboveRequiredMixin, ClientsRequiredMixin, View):
     """JSON endpoint for client autocomplete."""
 
     # Refs #737: block=True wirft Ratelimited bei Limit-Verstoss (sonst 200

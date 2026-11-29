@@ -754,6 +754,14 @@ EXPECTATIONS = (
     # mx_staff/mx_assistant haben keinen eigenen Antrag → 403; mx_super hat
     # facility=None → 403.
     E("core:datenschutz_uebersicht", "lead-admin", get=LEAD_PLUS),
+    E("core:privacy_clients", "lead-admin", get=LEAD_PLUS),
+    E(
+        "core:privacy_client_detail",
+        "lead-admin",
+        get=LEAD_PLUS,
+        url_kwargs=(("pk", "client_identified.pk"),),
+        idor=(("pk", "foreign_client.pk"),),
+    ),
     E("core:facility_legal_hold_list", "lead-admin", get=ADMIN_ONLY),
     E("core:retention_dashboard", "lead-admin", get=LEAD_PLUS),
     E("core:retention_bulk_approve", "lead-admin", get=LEAD_PLUS, post=LEAD_PLUS),

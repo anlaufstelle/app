@@ -46,6 +46,7 @@ const EXPECTED_FACADE_KEYS = [
     "revalidateCachedClients",
     "saveFacilityBundle",
     "getOfflineFacility",
+    "allowsCachedClients",
     "isModuleEnabled",
     "revalidateCachedFacility",
     "applyClientRevocations",

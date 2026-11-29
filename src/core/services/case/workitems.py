@@ -692,7 +692,7 @@ def _locked_workitems(workitems, user, *, protect_dynamic=False):
 
 
 @transaction.atomic
-def create_workitem(facility, user, *, client=None, **data):
+def create_workitem(facility, user, *, client=None, preserve_person_link=False, **data):
     """Create a work item with activity and audit logging.
 
     Art.-18-Gate (Refs #2045): eine neue Aufgabe zu einer eingeschraenkten
@@ -702,7 +702,7 @@ def create_workitem(facility, user, *, client=None, **data):
     neue Aufgabe an — entschieden an der eben gesperrten Personenzeile, nicht
     am Stand der Formularpruefung.
     """
-    from core.models import DocumentType
+    from core.models import DocumentType, Settings
     from core.retention.legal_holds import assert_linked_clients_unheld
     from core.services.client.restriction import assert_processing_allowed
     from core.services.dynamic_data import clean_dynamic_data, resolve_entity_document_type
@@ -713,6 +713,14 @@ def create_workitem(facility, user, *, client=None, **data):
     if "document_type_id" in data:
         raise ValueError("Use document_type instead of document_type_id.")
     lock_dynamic_protection(facility_id)
+    if (client is not None or preserve_person_link) and Settings.objects.filter(
+        facility_id=facility_id, feature_clients=False
+    ).exists():
+        if preserve_person_link:
+            raise ValidationError(
+                _("Das Modul „Personen“ ist ausgeschaltet. Die Zuordnung konnte nicht gespeichert werden.")
+            )
+        client = None
     assert_processing_allowed(client, lock=True)
     if client is not None:
         client_id = getattr(client, "pk", client)
@@ -781,7 +789,7 @@ def update_workitem(
     dynamic values may contain personal details, and no later pruning would
     prevent those details from being reassigned to another person.
     """
-    from core.models import DocumentType
+    from core.models import DocumentType, Settings
     from core.retention.legal_holds import assert_linked_clients_unheld
     from core.services.client.restriction import assert_processing_allowed
     from core.services.dynamic_data import clean_dynamic_data, resolve_entity_document_type
@@ -824,6 +832,11 @@ def update_workitem(
     if "client" in fields:
         pending_client_ids.add(_client_pk(fields["client"]))
     locked_client_ids = sorted(cid for cid in pending_client_ids if cid is not None)
+    if locked_client_ids and Settings.objects.filter(facility_id=workitem.facility_id, feature_clients=False).exists():
+        if current_client_id is not None:
+            raise ValidationError(_("Personenbezogene Aufgaben benötigen das Modul „Personen“."))
+        fields.pop("client", None)
+        locked_client_ids = []
     for client_id in locked_client_ids:
         assert_processing_allowed(client_id, lock=True)
     # Widerrufszustand des bisherigen UND des neuen Personenbezugs auf den eben

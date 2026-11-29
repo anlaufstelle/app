@@ -78,6 +78,7 @@ class Settings(models.Model):
     )
     feature_file_vault = models.BooleanField(default=True, db_default=True, verbose_name=_("Dateien"))
     feature_workitems = models.BooleanField(default=True, db_default=True, verbose_name=_("Aufgaben"))
+    feature_clients = models.BooleanField(default=True, db_default=True, verbose_name=_("Personen"))
     feature_cases = models.BooleanField(default=True, db_default=True, verbose_name=_("Fälle"))
     feature_episodes = models.BooleanField(default=True, db_default=True, verbose_name=_("Episoden"))
     feature_goals = models.BooleanField(default=True, db_default=True, verbose_name=_("Wirkungsziele"))

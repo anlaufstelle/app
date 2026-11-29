@@ -23,7 +23,7 @@ from core.views.mixins import AssistantOrAboveRequiredMixin
 @method_decorator(ratelimit(key="user", rate=RATELIMIT_BULK_ACTION, method="POST", block=True), name="post")
 class ListBulkReviewView(AssistantOrAboveRequiredMixin, View):
     def post(self, request, list_kind):
-        if list_kind == "cases" and "cases" not in request.user.facility_features:
+        if list_kind in {"clients", "cases"} and list_kind not in request.user.facility_features:
             raise Http404
         actions = bulk_actions(request.user, list_kind)
         if not actions:
@@ -59,7 +59,7 @@ class ListBulkReviewView(AssistantOrAboveRequiredMixin, View):
 @method_decorator(ratelimit(key="user", rate=RATELIMIT_BULK_ACTION, method="POST", block=True), name="post")
 class ListBulkExecuteView(AssistantOrAboveRequiredMixin, View):
     def post(self, request, list_kind):
-        if list_kind == "cases" and "cases" not in request.user.facility_features:
+        if list_kind in {"clients", "cases"} and list_kind not in request.user.facility_features:
             raise Http404
         try:
             prepared = review_bulk_action(request, request.POST.get("token", ""))

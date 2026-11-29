@@ -98,7 +98,7 @@
             {# Person-Picker: mitgenommene Person | — ohne Person — (Standalone). #}
             {# WorkItems kennen keine Kontaktstufen-Anforderung (kein DocType) —  #}
             {# "ohne Person" ist immer erlaubt. #}
-            <div x-show="creating">
+            <div x-show="showClientPicker" x-cloak>
                 <label for="offline-workitem-client" class="block text-xs font-medium text-ink-soft mb-1">{% trans "Person" %}</label>
                 <select id="offline-workitem-client" x-model="clientPk"
                         class="w-full rounded-md border-subtle text-sm" data-testid="offline-workitem-create-client">

@@ -29,6 +29,9 @@
     <div x-show="loading" x-cloak role="status" class="py-8 text-center text-ink-muted" data-testid="offline-client-list-loading">
         {% trans "Lade Offline-Daten..." %}
     </div>
+    <p x-show="moduleDisabled" x-cloak role="status" class="card p-4">
+        {% trans "Personenakten sind für diese Einrichtung ausgeschaltet." %}
+    </p>
     <p x-show="locked" x-cloak role="status" class="card p-4" data-testid="offline-client-list-locked">
         {% trans "Lokale Daten sind gesperrt. Melden Sie sich online erneut an." %}
     </p>

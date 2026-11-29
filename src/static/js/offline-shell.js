@@ -44,15 +44,20 @@
         if (!document.body.hasAttribute("data-offline-shell")) return;
         const sequence = ++refreshSequence;
         let facility;
+        let allowPeople = true;
         try {
             const session = window.crypto_session;
             await session?.awaitReady?.();
-            if (session?.hasSessionKey?.()) facility = await window.offlineStore?.getOfflineFacility?.();
+            if (session?.hasSessionKey?.()) {
+                facility = await window.offlineStore?.getOfflineFacility?.();
+                allowPeople = await window.offlineStore?.allowsCachedClients?.() ?? true;
+            }
         } catch (_e) { /* A locked or unavailable store leaves only the safe reading destinations. */ }
         if (sequence !== refreshSequence) return;
         if (!window.crypto_session?.hasSessionKey?.()) facility = null;
 
         const links = new Set(["zeitstrom", "clients", ...(facility?.navigation?.links || [])]);
+        if (!allowPeople) links.delete("clients");
         const tasksEnabled = Boolean(facility && (!facility.features || facility.features.includes("workitems")) &&
             (!facility.navigation || links.has("workitems")));
         if (tasksEnabled) links.add("workitems");

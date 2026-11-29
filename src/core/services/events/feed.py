@@ -185,7 +185,7 @@ def last_contact_time(facility, user):
 
 def event_targets_for_activity(facility, user):
     """Activity history keeps readable event targets after they enter the trash."""
-    targets = Event.objects.for_facility(facility).filter(readable_person_filter())
+    targets = Event.objects.for_facility(facility).filter(readable_person_filter(facility))
     return targets.visible_to(user) if user is not None else targets
 
 
@@ -196,6 +196,8 @@ def activities_for_feed_read(facility, user):
     activities = Activity.objects.for_facility(facility)
     features = facility_features(facility)
     staff_visibility = user is None or user.is_staff_or_above
+    if "clients" not in features:
+        activities = activities.exclude(target_type__model="client")
     if not staff_visibility or "cases" not in features:
         activities = activities.exclude(target_type__model="case")
     if not staff_visibility or "goals" not in features:
@@ -226,6 +228,7 @@ def build_tally_feed_groups(facility, start_dt, end_dt, user, document_type_id=N
     disabled types. UTC buckets keep repeated local hours distinct (#2661).
     """
     tallies = Event.objects.visible_to(user).filter(
+        readable_person_filter(facility),
         facility=facility,
         is_deleted=False,
         created_via=Event.CreatedVia.TALLY,

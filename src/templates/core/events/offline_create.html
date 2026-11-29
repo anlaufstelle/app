@@ -77,7 +77,7 @@
             {% include "core/events/partials/_offline_occurrence.html" with input_id="offline-event-occurred-at" testid="offline-event-create-occurred-at" %}
 
             {# Person-Picker: mitgenommene Person | — ohne Person — (anonym). #}
-            <div>
+            <div x-show="clientsEnabled" x-cloak>
                 <label for="offline-event-client" class="block text-xs font-medium text-ink-soft mb-1">{% trans "Person" %}</label>
                 <select id="offline-event-client" x-model="clientPk" @change="onClientChange"
                         class="w-full rounded-md border-subtle text-sm" data-testid="offline-event-create-client">

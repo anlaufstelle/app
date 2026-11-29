@@ -199,9 +199,13 @@ def annotate_deletion_targets(requests, facility, user) -> None:
     event_ids = [r.target_id for r in requests if r.target_type == TARGET_EVENT]
     case_ids = [r.target_id for r in requests if r.target_type == TARGET_CASE]
 
+    show_working_clients = user is not None and "clients" in user.facility_features
+    client_route = "core:client_detail" if show_working_clients else "core:privacy_client_detail"
     clients = (
         {c.pk: c for c in Client.objects.for_facility(facility).filter(pk__in=client_ids)}
-        if client_ids and user is not None and user.is_assistant_or_above
+        if client_ids
+        and user is not None
+        and (show_working_clients and user.is_assistant_or_above or user.is_lead_or_admin)
         else {}
     )
     # Fail-closed: ohne Fall-Sichtbarkeit bleibt die Menge leer, der Zweig
@@ -258,7 +262,9 @@ def annotate_deletion_targets(requests, facility, user) -> None:
             else:
                 dr.merge_target_label = merge_target.pseudonym
                 dr.merge_target_url = (
-                    "" if merge_target.is_deleted else reverse("core:client_detail", args=[merge_target.pk])
+                    ""
+                    if merge_target.is_deleted or merge_target.anonymized_at
+                    else reverse(client_route, args=[merge_target.pk])
                 )
         if dr.target_type == TARGET_CLIENT:
             target = clients.get(dr.target_id)
@@ -267,7 +273,7 @@ def annotate_deletion_targets(requests, facility, user) -> None:
                 dr.target_url = ""
                 continue
             dr.target_label = target.pseudonym
-            dr.target_url = "" if target.is_deleted else reverse("core:client_detail", args=[target.pk])
+            dr.target_url = "" if target.is_deleted or target.anonymized_at else reverse(client_route, args=[target.pk])
             continue
 
         if dr.target_type == TARGET_CASE:

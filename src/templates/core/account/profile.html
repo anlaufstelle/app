@@ -104,7 +104,7 @@
     </div>
 
     {# Zuletzt besuchte Personen #}
-    {% if recent_clients %}
+    {% if "clients" in features and recent_clients %}
     <div class="card p-5 mb-5">
         <div class="flex items-center justify-between mb-3">
             <h2 class="text-[12px] font-bold uppercase tracking-wider text-ink-muted">{% trans "Zuletzt besuchte Personen" %}</h2>

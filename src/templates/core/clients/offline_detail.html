@@ -60,7 +60,10 @@
             <p class="text-sm text-yellow-900" x-show="showLockedDossier" data-testid="offline-client-locked">
                 {% trans "Die lokale Akte ist gesperrt. Melden Sie sich erneut an." %}
             </p>
-            <a href="/clients/{{ client_pk }}/" class="mt-2 inline-flex items-center text-sm text-accent hover:underline">
+            <p class="text-sm text-yellow-900" x-show="showModuleDisabled">
+                {% trans "Personenakten sind für diese Einrichtung ausgeschaltet." %}
+            </p>
+            <a x-show="showOnlineDossierLink" href="/clients/{{ client_pk }}/" class="mt-2 inline-flex items-center text-sm text-accent hover:underline">
                 {% trans "Online öffnen" %}
             </a>
         </div>

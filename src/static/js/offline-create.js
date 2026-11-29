@@ -71,6 +71,7 @@
             clients: [],
             // Auswahl: "" == anonym ("ohne Person"), sonst Klient-pk.
             clientPk: "",
+            clientsEnabled: true,
             casePk: "",
             caseOptions: [],
             _caseSelectionGeneration: 0,
@@ -104,7 +105,8 @@
                     if (store && store.getOfflineFacility) {
                         this.facility = await store.getOfflineFacility();
                     }
-                    if (store && store.listOfflineClientsDetailed) {
+                    this.clientsEnabled = await store?.allowsCachedClients?.() ?? true;
+                    if (this.clientsEnabled && store && store.listOfflineClientsDetailed) {
                         this.clients = (await store.listOfflineClientsDetailed()) || [];
                     }
                     const params = new URLSearchParams(location.search);
@@ -181,7 +183,7 @@
                     const cached = await window.offlineStore?.getOfflineClient?.(this.clientPk);
                     if (generation !== this._caseSelectionGeneration) return;
                     this.caseOptions = (cached?.cases || [])
-                        .filter((record) => record.status === "open" && record.title)
+                        .filter((record) => record.status === "open" && record.title && !record.active_legal_hold)
                         .map((record) => ({value: record.pk, label: record.title}));
                 } catch (_error) {
                     // A missing cached dossier cannot authorize a case selection.
@@ -325,6 +327,7 @@
             // WorkItems kennen keine Kontaktstufen-Anforderung — "ohne Person"
             // ist immer erlaubt (kein DocType-Vorfilter wie bei Events).
             clientPk: "",
+            clientsEnabled: true,
             // WorkItemForm-Felder flach (Feldnamen wie im Server-Form); das
             // geteilte Partial _offline_workitem_fields.html bindet an wiValues.*.
             wiValues: {},
@@ -371,6 +374,7 @@
                     if (store && store.getOfflineFacility) {
                         this.facility = await store.getOfflineFacility();
                     }
+                    this.clientsEnabled = await store?.allowsCachedClients?.() ?? true;
                     if (this.creating && this.workitemDocumentTypes.length === 1) {
                         this.workitemDocumentType = this.workitemDocumentTypes[0].pk;
                         this.onWorkitemTypeChange();
@@ -390,7 +394,7 @@
                                 this.clientRoster = localClient?.assignableUsers || [];
                             }
                         }
-                    } else if (store && store.listOfflineClientsDetailed) {
+                    } else if (this.clientsEnabled && store && store.listOfflineClientsDetailed) {
                         this.clients = (await store.listOfflineClientsDetailed()) || [];
                         const client = new URLSearchParams(location.search).get("client");
                         if (this.clients.some((record) => record.pk === client)) this.clientPk = client;
@@ -400,6 +404,10 @@
                     console.error("[offline-create] init workitem", e);
                 }
                 this.loading = false;
+            },
+
+            get showClientPicker() {
+                return this.creating && this.clientsEnabled;
             },
 
             get workitemDocumentTypes() {

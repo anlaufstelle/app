@@ -132,6 +132,8 @@ class ColumnsConflictError(Exception):
 
 
 def _access(facility, user, kind):
+    if kind in {"clients", "clients_trash"} and "clients" not in user.facility_features:
+        raise Http404
     if kind in {"cases", "cases_trash"} and "cases" not in user.facility_features:
         raise Http404
     if kind in EXTENDED_LISTS:
@@ -153,9 +155,9 @@ def _access(facility, user, kind):
 
 def _sources(kind, user):
     sources = {"own": ENTITY[kind]}
-    if kind in ("events", "cases"):
+    if kind in ("events", "cases") and "clients" in user.facility_features:
         sources["client"] = "client"
-    if kind == "events" and user.is_staff_or_above:
+    if kind == "events" and user.is_staff_or_above and "cases" in user.facility_features:
         sources["case"] = "case"
     return sources
 
@@ -357,6 +359,14 @@ def column_configuration(request, kind, *, editor=False):
             ]
         if not editor:
             keys = [key for key in keys if key in catalogue] or defaults
+    if kind == "events" and not editor:
+        enabled = user.facility_features
+        disabled_sources = tuple(
+            f"{name}:" for name, module in (("client", "clients"), ("case", "cases")) if module not in enabled
+        )
+        keys = [key for key in keys if not key.startswith(disabled_sources)]
+        if catalogue and not keys:
+            keys = [key for key in default_column_keys(kind) if key in catalogue]
     columns = [catalogue.get(key, {"key": key, "kind": "unavailable", "label": _("Nicht verfügbar")}) for key in keys]
     linked_columns = []
     layout = None

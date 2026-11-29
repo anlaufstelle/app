@@ -4,7 +4,7 @@ from unittest.mock import Mock
 
 import pytest
 from django.template import Context
-from django.urls import reverse
+from django.urls import URLResolver, get_resolver, reverse
 
 from core import modules, nav
 from core.forms.facility_settings import FacilitySettingsForm
@@ -14,6 +14,40 @@ from core.services.system.settings import update_settings
 from core.services.zeitstrom_filters import resolve_zeitstrom_state
 from core.services.zeitstrom_watch import build_zeitstrom_page_scope, build_zeitstrom_watch_snapshot
 from core.templatetags.nav_tags import nav_mobile_bottom, nav_quick_create
+from core.views.mixins import FeatureRequiredMixin, feature_required
+
+
+def test_module_required_decorator_declares_its_route_feature():
+    @feature_required("handover")
+    def endpoint(request):
+        raise AssertionError("metadata inspection must not call the view")
+
+    assert endpoint.required_feature == "handover"
+
+
+def test_feature_protected_routes_cover_the_module_registry():
+    def walk(patterns):
+        for pattern in patterns:
+            if isinstance(pattern, URLResolver):
+                yield from walk(pattern.url_patterns)
+            else:
+                yield pattern
+
+    seen = set()
+    for pattern in walk(get_resolver().url_patterns):
+        callback = pattern.callback
+        view = getattr(callback, "view_class", None)
+        mixin_key = view.required_feature if view and issubclass(view, FeatureRequiredMixin) else None
+        for owner in (callback, getattr(view, "dispatch", None)):
+            decorator_key = getattr(owner, "required_feature", None)
+            if decorator_key is not None:
+                assert decorator_key in modules.MODULES, pattern
+                seen.add(decorator_key)
+        if mixin_key is not None:
+            assert mixin_key in modules.MODULES, pattern
+            seen.add(mixin_key)
+
+    assert seen == set(modules.MODULES), f"Modules without guarded routes: {set(modules.MODULES) - seen}"
 
 
 def test_effective_module_requires_every_ancestor(monkeypatch):

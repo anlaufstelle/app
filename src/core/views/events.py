@@ -98,7 +98,7 @@ from core.views._json_contracts import (
     _wants_json_response,
     _wants_raw_json_response,
 )
-from core.views._offline_replay import saved_confirmation
+from core.views._offline_replay import replay_has_person_selection, saved_confirmation
 from core.views.mixins import (
     AssistantOrAboveRequiredMixin,
     IdempotentCreateMixin,
@@ -147,6 +147,8 @@ def _prefill_owner(meta_form, facility, client_id, case_id):
     Return the selected or derived ``client_id`` for the remaining context,
     including the pseudonym display and ``context["client_id"]``.
     """
+    if "client" not in meta_form.fields:
+        return None
     if case_id and "case" in meta_form.fields:
         meta_form.fields["case"].initial = case_id
         case = get_case_or_none(facility, case_id)
@@ -482,7 +484,7 @@ class EventCreateView(AssistantOrAboveRequiredMixin, IdempotentCreateMixin, View
             # anonymisierte und eingeschraenkte Personen durch und belegte sie
             # erneut vor, obwohl der naechste Speicherversuch sie abweist.
             # Nicht aufloesbar ⇒ leere Auswahl, wie in den uebrigen Zweigen.
-            posted_client = request.POST.get("client", "")
+            posted_client = request.POST.get("client", "") if "client" in meta_form.fields else ""
             client_obj = _resolve_event_client(facility, posted_client)
             client_id = str(client_obj.pk) if client_obj else ""
             client_pseudonym = client_obj.pseudonym if client_obj else ""
@@ -588,6 +590,7 @@ class EventCreateView(AssistantOrAboveRequiredMixin, IdempotentCreateMixin, View
                                 case=case,
                                 idempotency_key=idem_key,
                                 idempotency_payload_hash=idem_payload_hash,
+                                preserve_person_link=replay_has_person_selection(request),
                             )
                             finalize_staged_files(event, request.user, staged.by_slug, doc_type)
                         staged.commit()
