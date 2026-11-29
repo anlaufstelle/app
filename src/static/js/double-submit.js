@@ -42,11 +42,7 @@
             if (event.defaultPrevented) return; // z.B. confirm-action hat abgebrochen
             var form = event.target;
             if (!(form instanceof HTMLFormElement)) return;
-            // A dialog-closing submitter (formmethod="dialog") never navigates either.
-            // The attribute is read directly because jsdom lacks ``formMethod``.
-            var submitter = event.submitter;
-            var submitterMethod = submitter ? (submitter.getAttribute("formmethod") || "").toLowerCase() : "";
-            if (form.method === "dialog" || submitterMethod === "dialog" || _isHtmxForm(form)) return;
+            if (_isHtmxForm(form)) return;
 
             if (form.dataset.submitting === "1") {
                 event.preventDefault(); // läuft bereits → 2. Submit blocken

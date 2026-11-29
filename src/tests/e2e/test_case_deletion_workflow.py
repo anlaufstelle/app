@@ -127,13 +127,15 @@ def test_active_legal_hold_is_visible_on_the_case_in_both_languages(authenticate
     page.goto(url + "?lang=de")
     hint = page.get_by_test_id("legal-hold-status")
     expect(hint).to_be_visible()
-    expect(hint).to_have_text("Für diesen Fall besteht eine Aufbewahrungssperre (Legal Hold).")
+    expect(hint.get_by_text("Aufbewahrungssperre (Legal Hold)", exact=True)).to_be_visible()
+    expect(hint.get_by_text("Schreibgeschützt", exact=True)).to_be_visible()
     page.set_viewport_size({"width": 390, "height": 844})
     _case_rows(page, base_url, title)
     expect(badge).to_be_visible()
     page.goto(url + "?lang=en")
     expect(hint).to_be_visible()
-    expect(hint).to_have_text("This case is subject to a legal hold.")
+    expect(hint.get_by_text("Legal hold", exact=True)).to_be_visible()
+    expect(hint.get_by_text("Read-only", exact=True)).to_be_visible()
 
 
 def _case_rows(page, base_url, titel):

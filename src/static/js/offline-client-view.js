@@ -287,7 +287,7 @@
                                 // in x-if/x-show — daher Flags statt canEditEvent(event)/
                                 // isEditing(event). Edit nur wo der Replay durchginge
                                 // (can_edit bzw. bereits unsynced), nie bei Konflikt.
-                                can_edit_ui: Boolean(mayEdit && !isConflict),
+                                can_edit_ui: Boolean(mayEdit && !isConflict && !ev.active_legal_hold),
                                 editing: false,
                             });
                         });
@@ -307,7 +307,7 @@
                                 dead_reason_text: isDead ? this._deadReasonText[wi.deadReason] || "" : "",
                                 // Edit-Affordanz nur wo der Replay durchginge (can_edit
                                 // aus dem Bundle bzw. bereits unsynced), nie bei Konflikt.
-                                can_edit_ui: Boolean((wi.can_edit || isUnsynced) && !isConflict),
+                                can_edit_ui: Boolean((wi.can_edit || isUnsynced) && !isConflict && !wi.active_legal_hold),
                                 editing: false,
                                 item_type_label: this._workItemLabels.itemType[wi.item_type] || "",
                                 priority_label: this._workItemLabels.priority[wi.priority] || "",
@@ -625,7 +625,7 @@
             get caseOptions() {
                 const cases = (this.data && this.data.cases) || [];
                 return cases
-                    .filter((c) => c.status === "open")
+                    .filter((c) => c.status === "open" && !c.active_legal_hold)
                     .map((c) => ({ value: c.pk, label: c.title }));
             },
             get hasCaseOptions() {

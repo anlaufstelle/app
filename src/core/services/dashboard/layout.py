@@ -5,49 +5,7 @@ from django.db import IntegrityError, transaction
 from django.utils.crypto import salted_hmac
 from django.utils.translation import gettext_lazy as _
 
-from core.models import DocumentType, PersonalDashboardLayout, User
-from core.services.dashboard.quick_templates import can_use_templates
-
-# Widget key -> (template area, heading, fallback route, fallback label). One
-# start-page block is offered per template area; stored layouts carry these keys.
-QUICK_TEMPLATE_WIDGETS = {
-    "quick_templates": (
-        DocumentType.EntityType.EVENT,
-        _("Schnellvorlagen Kontakte"),
-        "core:event_create",
-        _("Kontakt dokumentieren"),
-    ),
-    "quick_templates_clients": (
-        DocumentType.EntityType.CLIENT,
-        _("Schnellvorlagen Personen"),
-        "core:client_create",
-        _("Person anlegen"),
-    ),
-    "quick_templates_cases": (
-        DocumentType.EntityType.CASE,
-        _("Schnellvorlagen Fälle"),
-        "core:case_create",
-        _("Fall anlegen"),
-    ),
-    "quick_templates_episodes": (
-        DocumentType.EntityType.EPISODE,
-        _("Schnellvorlagen Episoden"),
-        "core:case_list",
-        _("Zum Fallbereich"),
-    ),
-    "quick_templates_tasks": (
-        DocumentType.EntityType.WORKITEM,
-        _("Schnellvorlagen Aufgaben"),
-        "core:workitem_create",
-        _("Aufgabe erstellen"),
-    ),
-    "quick_templates_articles": (
-        DocumentType.EntityType.KNOWLEDGE,
-        _("Schnellvorlagen Artikel"),
-        "core:knowledge_create",
-        _("Artikel anlegen"),
-    ),
-}
+from core.models import PersonalDashboardLayout, User
 
 ROLE_DEFAULTS = {
     User.Role.ASSISTANT: (
@@ -104,17 +62,9 @@ ROLE_DEFAULTS = {
     ),
 }
 OPTIONAL_WIDGETS = {
-    User.Role.ASSISTANT: ("my_tasks", "day_window"),
-    User.Role.STAFF: ("day_window",),
-    User.Role.FACILITY_ADMIN: ("my_tasks", "day_window"),
-    User.Role.LEAD: (
-        "quick_templates",
-        "my_reminders",
-        "pinned_views",
-        "recently_edited",
-        "critical_events",
-        "day_window",
-    ),
+    User.Role.ASSISTANT: ("my_tasks",),
+    User.Role.FACILITY_ADMIN: ("my_tasks",),
+    User.Role.LEAD: ("quick_templates", "my_reminders", "pinned_views", "recently_edited", "critical_events"),
 }
 WIDGET_LABELS = {
     "bans": _("Hausverbote"),
@@ -124,10 +74,9 @@ WIDGET_LABELS = {
     "pinned_views": _("Angeheftete Ansichten"),
     "recently_edited": _("Zuletzt bearbeitet"),
     "critical_events": _("Kritische Ereignisse"),
-    "day_window": _("Tag und Schicht"),
     "tasks": _("Team-Aufgaben"),
     "tally": _("Strichliste"),
-    **{key: label for key, (_entity, label, _route, _fallback) in QUICK_TEMPLATE_WIDGETS.items()},
+    "quick_templates": _("Schnellvorlagen Kontakte"),
     "feed": _("Feed"),
     "handover": _("Übergabe"),
     "administration": _("Verwaltung"),
@@ -150,12 +99,7 @@ class DashboardLayoutConflictError(Exception):
 
 
 def widget_catalogue(user):
-    keys = (*ROLE_DEFAULTS[user.role], *OPTIONAL_WIDGETS.get(user.role, ()))
-    return {key: WIDGET_LABELS[key] for key in keys} | {
-        key: label
-        for key, (entity_type, label, _route, _fallback) in QUICK_TEMPLATE_WIDGETS.items()
-        if key not in keys and can_use_templates(user, entity_type)
-    }
+    return {key: WIDGET_LABELS[key] for key in (*ROLE_DEFAULTS[user.role], *OPTIONAL_WIDGETS.get(user.role, ()))}
 
 
 def _has_facility_scope(user, facility):

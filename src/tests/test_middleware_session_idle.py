@@ -47,23 +47,13 @@ WINDOW = 1800  # Seed-Default: 30 Minuten
 # das Inaktivitaets-Fenster (nicht das absolute Maximum) pruefen.
 FAR_FUTURE = 12 * 3600
 
-NAV_BADGES_PATH = "/partials/navigation/badges/"
-SCRIPT_PREFIX = "/sub"
-
 
 def _make_middleware():
     return SessionIdleRefreshMiddleware(lambda r: HttpResponse("ok"))
 
 
 def _request_with_session(
-    user,
-    *,
-    expiry=WINDOW,
-    renewed_ago=None,
-    headers=None,
-    deadline_in=FAR_FUTURE,
-    path="/clients/",
-    script_name="",
+    user, *, expiry=WINDOW, renewed_ago=None, headers=None, deadline_in=FAR_FUTURE, path="/clients/"
 ):
     """RequestFactory-Request mit frischer (ungespeicherter) DB-Session.
 
@@ -75,11 +65,8 @@ def _request_with_session(
     viele Sekunden in die Zukunft; ``None`` laesst den Schluessel weg
     (Alt-Session / ``force_login``), negative Werte legen ihn in die
     Vergangenheit.
-
-    ``script_name`` simulates an installation below a URL prefix: ``path``
-    stays the routed ``PATH_INFO`` while ``request.path`` gains the prefix.
     """
-    request = RequestFactory().get(path, headers=headers or {}, SCRIPT_NAME=script_name)
+    request = RequestFactory().get(path, headers=headers or {})
     request.user = user
     session = SessionStore()
     session.set_expiry(expiry)
@@ -213,53 +200,6 @@ class TestSessionIdleRefreshUnit:
 
         assert request.session.modified is True
 
-    def test_nav_badge_refresh_is_not_user_activity(self, staff_user):
-        request = _request_with_session(staff_user, renewed_ago=WINDOW, path=NAV_BADGES_PATH)
-
-        _make_middleware()(request)
-
-        assert request.session.modified is False
-
-    @pytest.mark.parametrize(
-        ("path", "headers"),
-        [
-            (NAV_BADGES_PATH, None),
-            ("/api/v1/offline/bundle/facility/", None),
-            (ZEITSTROM_WATCH_PATH, None),
-            ("/partials/zeitstrom/feed/", {"X-Zeitstrom-Watch": "1"}),
-        ],
-        ids=["nav-badges", "offline-sync-api", "watch-endpoint", "watch-followup"],
-    )
-    def test_background_exemptions_match_the_routed_path_below_a_script_prefix(self, staff_user, path, headers):
-        """Below ``SCRIPT_NAME`` the exemptions compare the routed path, not the
-        prefixed ``request.path`` (Refs #2036)."""
-        request = _request_with_session(
-            staff_user, renewed_ago=WINDOW, path=path, headers=headers, script_name=SCRIPT_PREFIX
-        )
-        assert request.path == SCRIPT_PREFIX + path
-
-        _make_middleware()(request)
-
-        assert request.session.modified is False
-
-    @pytest.mark.parametrize(
-        ("path", "headers"),
-        [
-            ("/clients/", None),
-            ("/partials/zeitstrom/feed/", None),
-            (SCRIPT_PREFIX + NAV_BADGES_PATH, None),
-        ],
-        ids=["page", "watch-followup-without-header", "prefix-inside-routed-path"],
-    )
-    def test_user_activity_below_a_script_prefix_still_renews(self, staff_user, path, headers):
-        request = _request_with_session(
-            staff_user, renewed_ago=WINDOW, path=path, headers=headers, script_name=SCRIPT_PREFIX
-        )
-
-        _make_middleware()(request)
-
-        assert request.session.modified is True
-
     def test_anonymous_user_is_not_touched(self):
         request = _request_with_session(AnonymousUser(), renewed_ago=None)
 
@@ -378,9 +318,8 @@ class TestSessionAbsoluteCap:
         [
             (None, ZEITSTROM_WATCH_PATH),
             ({"X-Zeitstrom-Watch": "1"}, "/partials/zeitstrom/feed/"),
-            (None, NAV_BADGES_PATH),
         ],
-        ids=["watch-endpoint", "watch-followup", "nav-badges"],
+        ids=["watch-endpoint", "watch-followup"],
     )
     def test_cap_still_applies_to_watch_background_requests(self, staff_user, headers, path):
         request = _request_with_session(

@@ -5,12 +5,18 @@ context to include all facilities, live records and deleted records.
 """
 
 from django.core.management.base import BaseCommand, CommandError
+from django.db import transaction
+
+from core.models import Case, Client, Episode, Event, WorkItem
+from core.retention.legal_holds import ActiveLegalHoldError, assert_linked_clients_unheld, assert_record_unheld
+from core.services.client.locking import lock_clients
 
 # Refs #1725: FILE-Marker-Erkennung (Stufe A/B) — verwaiste Datei-Marker werden
 # uebersprungen, nicht geloescht (s. Modul-Docstring). Refs #1738: Der Helfer
 # ist mit der Owner-Generik nach ``services/dynamic_data`` gezogen (SSOT), weil
 # Marker nicht mehr event-gebunden sind.
 from core.services.dynamic_data import is_file_marker
+from core.services.dynamic_protection import lock_dynamic_protection
 from core.services.dynamic_records import DYNAMIC_DATA_MODELS
 
 # Refs #1016/#1554: zentrale Fail-Loud-Pruefung in services/system/_db_admin —
@@ -54,6 +60,45 @@ def _purge_entity_data_json(entity):
     return new_data, removed, skipped_files
 
 
+def _lock_current_record(entity):
+    """Lock in the same order as placing a hold and refuse a changed binding."""
+    model = type(entity)
+    facility_id = entity.facility_id
+    if model is Client:
+        return lock_clients([entity.pk], facility=facility_id).get(entity.pk)
+
+    client_id = entity.case.client_id if model is Episode else entity.client_id
+    lock_dynamic_protection(facility_id)
+    if client_id is not None and client_id not in lock_clients([client_id], facility=facility_id):
+        return None
+
+    records = model.objects.for_facility(facility_id).filter(pk=entity.pk)
+    if model is not Episode:
+        records = records.filter(client_id=client_id)
+    if model in (Episode, Event):
+        records = records.filter(case_id=entity.case_id)
+        if entity.case_id is not None:
+            case = (
+                Case.objects.for_facility(facility_id)
+                .filter(pk=entity.case_id, client_id=client_id)
+                .select_for_update()
+                .only("pk")
+                .first()
+            )
+            if case is None:
+                return None
+    return records.select_for_update(of=("self",)).first()
+
+
+def _assert_unheld(entity):
+    if isinstance(entity, Episode):
+        assert_record_unheld(entity.case)
+    elif isinstance(entity, WorkItem):
+        assert_linked_clients_unheld(entity.facility_id, [entity.client_id])
+    else:
+        assert_record_unheld(entity)
+
+
 class Command(BaseCommand):
     help = (
         "Entferne verwaiste data_json-Keys (nicht mehr am Dokumentationstyp) aus "
@@ -90,15 +135,16 @@ class Command(BaseCommand):
 
         verb = "Würde bereinigen" if dry_run else "Bereinigt"
         parts = [
-            f"{label}: {cleaned}/{checked} bereinigt, {keys} Key(s) entfernt, {files} Datei-Waise(n) übersprungen"
-            for label, (checked, cleaned, keys, files) in results.items()
+            f"{label}: {cleaned}/{checked} bereinigt, {keys} Key(s) entfernt, {files} Datei-Waise(n) übersprungen, "
+            f"{held} durch Aufbewahrungssperre geschützt"
+            for label, (checked, cleaned, keys, files, held) in results.items()
         ]
         self.stdout.write(self.style.SUCCESS(f"{verb} — " + "; ".join(parts) + "."))
 
     def _purge_model(self, model, dry_run: bool):
         """Iteriere ``model`` und bereinige verwaiste Keys.
 
-        Rueckgabe ``(checked, cleaned, keys_removed, files_skipped)``.
+        Rueckgabe ``(checked, cleaned, keys_removed, files_skipped, held)``.
         ``model.objects`` deckt auch soft-geloeschte Zeilen ab
         (``FacilityScopedManager``/``EventManager`` filtern ``is_deleted`` nicht)
         — anders als reencrypt_fields (Event: ``is_deleted=False`` als bekannte
@@ -108,27 +154,32 @@ class Command(BaseCommand):
         Docstring) — auch bei Datensaetzen, bei denen sonst nichts zu bereinigen
         ist.
         """
-        checked = cleaned = keys_removed = files_skipped = 0
+        checked = cleaned = keys_removed = files_skipped = held = 0
         for entity in model.objects.iterator(chunk_size=500):
             checked += 1
-            new_data, removed, skipped_files = _purge_entity_data_json(entity)
-            files_skipped += len(skipped_files)
+            _, removed, skipped_files = _purge_entity_data_json(entity)
             if not removed:
+                files_skipped += len(skipped_files)
                 continue
-            cleaned += 1
-            keys_removed += len(removed)
-            if dry_run:
-                continue
-            entity.data_json = new_data
-            # ``update_fields`` bewusst nur ``data_json``/``updated_at`` (Muster
-            # reencrypt_fields): Fuer Event pflegt das pre_save-Signal
-            # ``search_text`` im Speicher nach, persistiert es hier aber nicht —
-            # verwaiste Werte standen ohnehin nie im Suchindex
-            # (``compute_event_search_text`` nimmt nur Slugs des aktuellen Typs),
-            # ein Resync waere ein unerwuenschter Seiteneffekt auf sonst
-            # unberuehrte Ereignisse.
-            fields = ["data_json"]
-            if hasattr(entity, "updated_at"):
-                fields.append("updated_at")
-            entity.save(update_fields=fields)
-        return checked, cleaned, keys_removed, files_skipped
+            with transaction.atomic():
+                entity = _lock_current_record(entity)
+                if entity is None:
+                    continue
+                new_data, removed, skipped_files = _purge_entity_data_json(entity)
+                files_skipped += len(skipped_files)
+                if not removed:
+                    continue
+                try:
+                    _assert_unheld(entity)
+                except ActiveLegalHoldError:
+                    held += 1
+                    continue
+                cleaned += 1
+                keys_removed += len(removed)
+                if not dry_run:
+                    entity.data_json = new_data
+                    fields = ["data_json"]
+                    if hasattr(entity, "updated_at"):
+                        fields.append("updated_at")
+                    entity.save(update_fields=fields)
+        return checked, cleaned, keys_removed, files_skipped, held

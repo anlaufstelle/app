@@ -199,7 +199,7 @@ importScripts("/static/js/url-patterns.js");
 // form that offers it and quick-exit.js, which ends a running measurement.
 // Refs #3056: refresh the store and queue together for immutable status intents.
 // Refs #2931: refresh the cached shells after underlining the consent links.
-const CACHE_NAME = "anlaufstelle-v79";
+const CACHE_NAME = "anlaufstelle-v82";
 // Refs #1546: Getrennter Laufzeit-Cache fuer den stale-while-revalidate-Zweig,
 // vom Namen des Precache abgeleitet — so benennt ein CACHE_NAME-Bump
 // automatisch auch den Runtime-Cache neu (alte Generation faellt im activate

@@ -254,3 +254,70 @@ def test_update_waiting_on_hold_placement_uses_committed_hold(facility, admin_us
 
     client_identified.refresh_from_db()
     assert client_identified.pseudonym == original
+
+
+@pytest.mark.parametrize(
+    ("fixture", "update_route", "detail_route", "target_type"),
+    [
+        ("case_open", "case_update", "case_detail", "Case"),
+        ("client_identified", "client_update", "client_detail", "Client"),
+        ("case_event", "event_update", "event_detail", "Case"),
+    ],
+)
+def test_held_edit_links_open_the_read_only_record(
+    client, request, facility, admin_user, staff_user, fixture, update_route, detail_route, target_type
+):
+    record = request.getfixturevalue(fixture)
+    target_id = record.case_id if fixture == "case_event" else record.pk
+    hold = create_hold_for_target(
+        facility, target_type=target_type, target_id=target_id, user=admin_user, reason="Sichern"
+    )
+    client.force_login(staff_user)
+
+    update_url = reverse(f"core:{update_route}", args=[record.pk])
+    detail_url = reverse(f"core:{detail_route}", args=[record.pk])
+    response = client.get(update_url)
+    assert response.status_code == 302
+    assert response.url == detail_url
+
+    dismiss_legal_hold(hold, admin_user)
+    assert client.get(update_url).status_code == 200
+
+
+def test_hold_refreshes_offline_edit_permission_and_refuses_the_stale_replay(
+    client, facility, admin_user, staff_user, case_event
+):
+    client.force_login(staff_user)
+    bundle_url = reverse("core:offline_bundle", args=[case_event.client_id])
+    before = client.get(bundle_url)
+    cases_url = reverse("core:cases_for_client")
+    params = {"client": str(case_event.client_id)}
+    case_pk = str(case_event.case_id)
+    assert any(case["id"] == case_pk for case in client.get(cases_url, params).json())
+    pk = str(case_event.pk)
+    assert next(event for event in before.json()["events"] if event["pk"] == pk)["can_edit"]
+    hold = create_hold_for_target(
+        facility, target_type="Case", target_id=case_event.case_id, user=admin_user, reason="Sichern"
+    )
+
+    after = client.get(bundle_url, headers={"If-None-Match": before["ETag"]})
+    assert after.status_code == 200
+    assert next(event for event in after.json()["events"] if event["pk"] == pk)["can_edit"] is False
+    assert next(case for case in after.json()["cases"] if case["pk"] == case_pk)["active_legal_hold"]
+    assert all(case["id"] != case_pk for case in client.get(cases_url, params).json())
+    updated_at = case_event.updated_at
+    replay = client.post(
+        reverse("core:event_update", args=[case_event.pk]),
+        {"expected_updated_at": updated_at.isoformat()},
+        headers={"Accept": "application/json", "X-Offline-Replay": "1"},
+    )
+    assert replay.status_code == 422
+    assert "Aufbewahrungssperre" in replay.content.decode()
+    assert replay.get("X-Offline-Replay-Result") is None
+    case_event.refresh_from_db()
+    assert case_event.updated_at == updated_at
+
+    dismiss_legal_hold(hold, admin_user)
+    latest = client.get(bundle_url, headers={"If-None-Match": after["ETag"]})
+    assert latest.status_code == 200
+    assert next(event for event in latest.json()["events"] if event["pk"] == pk)["can_edit"]

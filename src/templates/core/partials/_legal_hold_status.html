@@ -1,6 +1,8 @@
+{% load i18n %}
 {% if active_legal_hold %}
-<p class="mb-4 px-4 py-2.5 bg-amber-50 border border-amber-200 rounded-[10px] text-[13px] text-amber-800"
-   data-testid="legal-hold-status">
-    {{ legal_hold_message }}
+<p class="my-2 flex flex-wrap items-baseline gap-x-2 gap-y-1 rounded-md border border-subtle bg-canvas px-3 py-2 text-sm text-ink"
+   role="status" data-testid="legal-hold-status">
+    <strong>{% trans "Aufbewahrungssperre (Legal Hold)" %}</strong>
+    <span class="text-ink-soft">{% trans "Schreibgeschützt" %}</span>
 </p>
 {% endif %}

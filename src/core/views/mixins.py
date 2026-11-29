@@ -368,7 +368,7 @@ def htmx_absage(message, status=409) -> HttpResponse:
     Doppel-Klick, Refs #2321), bleibt es beim einfachen 409 ohne diesen
     Header.
     """
-    response = HttpResponse(message, status=status, content_type="text/plain; charset=utf-8")
+    response = HttpResponse(message, status=status)
     response["HX-Reswap"] = "none"
     return response
 
