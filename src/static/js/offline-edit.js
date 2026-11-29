@@ -494,6 +494,9 @@
         if (wasNew) {
             // Refs #1351: eine noch offene Neuanlage behält ihren ursprünglichen Schlüssel.
             data.idempotencyKey = previous.idempotencyKey || _uuid();
+            if (previous.occurredAtFold && occurredAt === previous.occurredAt) {
+                data.occurredAtFold = previous.occurredAtFold;
+            }
             // Refs #2293: Fall-Zuordnung der Neuanlage erhalten. Ein leerer
             // Wert bleibt leer — ein Ereignis ohne Fall bekommt durch einen
             // Re-Edit keinen.
@@ -544,6 +547,7 @@
                 // Replay sendet sie als ``case`` an /events/new/ (wie online).
                 casePk: opts.casePk || "",
                 occurredAt: opts.occurredAt || "",
+                ...(opts.occurredAtFold ? {occurredAtFold: opts.occurredAtFold} : {}),
                 // Refs #2798: Recording time for the feed order, set once.
                 createdAt: new Date().toISOString(),
                 idempotencyKey: opts.idempotencyKey || _uuid(),
@@ -718,6 +722,7 @@
         if (data.casePk) form.set("case", data.casePk);
         if (data.occurredAt) form.set("occurred_at", data.occurredAt);
         _appendFormFields(form, data.formData);
+        if (["0", "1"].includes(data.occurredAtFold)) form.set("occurred_at_fold", data.occurredAtFold);
         const response = await _postFormWithCsrfRetry("/events/new/", form.toString(), csrf, {
             "X-Idempotency-Key": data.idempotencyKey || record.pk,
         });
@@ -794,7 +799,7 @@
         const canEdit = opts.canEdit === true || Boolean(existing && existing.data && existing.data.canEdit === true);
         const data = {
             kind: "workitem",
-            formData: formData,
+            formData: wasNew ? {...existing.data?.formData, ...formData} : formData,
             expectedUpdatedAt: token,
             canEdit: canEdit,
             lastEditedAt: Date.now(),
@@ -1070,6 +1075,9 @@
         const records = await _store().listModifiedEvents();
         for (const record of records) {
             const result = await replayModifiedEvent(record, { replay: true });
+            window.dispatchEvent(new CustomEvent("offline-write-result", {
+                detail: {pk: record.pk, status: result.status},
+            }));
             if (
                 result.status === "network-error" ||
                 result.status === "offline" ||

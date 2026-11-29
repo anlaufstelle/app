@@ -58,8 +58,11 @@
             _loadGeneration: 0,
             available: false,
             data: null,
-            lastSynced: null,
-            lastSyncedRel: "",
+            snapshotAt: "",
+            snapshotAtLabel: "",
+            unavailableReason: "",
+            showCaseSection: false,
+            showOnlineAttachments: false,
             _pk: "",
             // Offline-Edit-Zustand (Refs #1111). Welches Event editiert wird,
             // steht als per-Event ``editing``-Flag in ``data.events`` (CSP-konform).
@@ -67,6 +70,8 @@
             editValues: {},
             editError: "",
             dstError: "",
+            showDstFold: false,
+            occurredAtFold: "",
             saving: false,
             // Letztes Replay-Resultat zur UI-Spiegelung: "" | "pending" |
             // "synced" | "conflict" | "error".
@@ -94,7 +99,7 @@
             _deadReasonText: {},
             // Refs #1398 (P3): Offline-WorkItem-Erfassung/-Bearbeitung. `wiValues`
             // traegt die WorkItemForm-Felder flach (Feldnamen wie im Server-Form).
-            workitemsEnabled: false,
+            workitemsEnabled: true,
             creatingWorkItem: false,
             wiValues: {},
             wiError: "",
@@ -166,6 +171,21 @@
             get hasCases() {
                 return Boolean(this.data && this.data.cases && this.data.cases.length);
             },
+            get contactStageTone() {
+                const stage = this.data?.client?.contact_stage;
+                if (stage === "qualified") return "bg-purple-100 text-purple-800";
+                if (stage === "identified") return "bg-green-100 text-green-800";
+                return "bg-canvas text-ink-soft";
+            },
+            get showExpiredDossier() {
+                return this.unavailableReason === "expired";
+            },
+            get showLockedDossier() {
+                return this.unavailableReason === "locked";
+            },
+            get showMissingDossier() {
+                return !this.showExpiredDossier && !this.showLockedDossier && !this.showDiscarded;
+            },
             get hasWorkitems() {
                 return Boolean(this.data && this.data.workitems && this.data.workitems.length);
             },
@@ -206,6 +226,8 @@
             async load() {
                 const generation = ++this._loadGeneration;
                 this.loading = true;
+                this.unavailableReason = "";
+                let loadKeyEpoch;
                 try {
                     // Refs #2745: release the previous session's decrypted view
                     // as soon as its epoch is lost or replaced, before waiting
@@ -222,16 +244,21 @@
                     if (window.crypto_session) {
                         const readyEpoch = await this._readKeyEpoch();
                         if (generation !== this._loadGeneration) return;
-                        if (readyEpoch === null || readyEpoch !== this._dataKeyEpoch) this._markUnavailable();
+                        if (readyEpoch === null) {
+                            this._markUnavailable("locked");
+                            return;
+                        }
+                        if (readyEpoch !== this._dataKeyEpoch) this._markUnavailable();
+                        loadKeyEpoch = readyEpoch;
                     }
                     if (!window.offlineClient) {
                         this._markUnavailable();
                         return;
                     }
-                    let cached = await window.offlineClient.getOfflineClient(this._pk);
+                    let cached = await window.offlineClient.getOfflineClient(this._pk, true);
                     if (generation !== this._loadGeneration) return;
-                    if (!cached) {
-                        this._markUnavailable();
+                    if (!cached || cached.unavailableReason) {
+                        this._markUnavailable(cached?.unavailableReason);
                         return;
                     }
                     // F-04/F-10 (#1110): Defense-in-Depth — niemals ein
@@ -241,7 +268,7 @@
                     // anderen Pfad doch ein Bundle mit `expiresAt` in der
                     // Vergangenheit zurueckkommt.
                     if (this.isExpired(cached.expiresAt)) {
-                        this._markUnavailable();
+                        this._markUnavailable("expired");
                         return;
                     }
                     if (cached.client) {
@@ -295,8 +322,14 @@
                             });
                         });
                     }
-                    const workitemsEnabled = (await window.offlineStore?.isModuleEnabled?.("workitems")) ?? true;
+                    const facility = await window.offlineStore?.getOfflineFacility?.();
+                    const workitemsEnabled = !Array.isArray(facility?.features) || facility.features.includes("workitems");
+                    const casesEnabled = !facility?.navigation?.case_modules || facility?.features?.includes("cases");
                     if (generation !== this._loadGeneration) return;
+                    if (!casesEnabled) {
+                        cached = { ...cached, cases: [] };
+                        this.createCasePk = "";
+                    }
                     if (!workitemsEnabled) {
                         cached = { ...cached, workitems: [], assignableUsers: [] };
                     }
@@ -335,7 +368,11 @@
                     // a change. An unreadable epoch fails closed.
                     const keyEpoch = await this._readKeyEpoch();
                     if (generation !== this._loadGeneration) return;
-                    if (keyEpoch === null || keyEpoch !== this._dataKeyEpoch) this._discardEditState();
+                    if (window.crypto_session && (!keyEpoch || keyEpoch !== loadKeyEpoch)) {
+                        this._markUnavailable("locked");
+                        return;
+                    }
+                    if (keyEpoch !== this._dataKeyEpoch) this._discardEditState();
                     // Refs #2688: keep an open inline edit across the rebuild.
                     // The sync counter events also fire with unchanged values
                     // right after page load, and the rebuild above resets every
@@ -369,8 +406,10 @@
                     this.data = cached;
                     this.workitemsEnabled = workitemsEnabled;
                     this._dataKeyEpoch = keyEpoch;
-                    this.lastSynced = cached.lastSynced;
-                    this.lastSyncedRel = this.relativeTime(cached.lastSynced);
+                    this.snapshotAt = cached.generatedAt || (cached.lastSynced ? new Date(cached.lastSynced).toISOString() : "");
+                    this.snapshotAtLabel = this.formatTs(this.snapshotAt);
+                    this.showOnlineAttachments = facility?.features?.includes("file_vault") === true;
+                    this.showCaseSection = Boolean(casesEnabled && (cached.client?.can_view_cases ?? cached.cases?.some((record) => record.title)));
                     this.available = true;
                 } catch (e) {
                     if (generation !== this._loadGeneration) return;
@@ -397,8 +436,13 @@
             // the previous session, possibly for another account signed in on
             // this device meanwhile. Hide the available subtree before clearing
             // data so Alpine removes its descendants before updating their bindings.
-            _markUnavailable() {
+            _markUnavailable(reason = "") {
                 this.available = false;
+                this.unavailableReason = reason;
+                this.snapshotAt = "";
+                this.snapshotAtLabel = "";
+                this.showOnlineAttachments = false;
+                this.showCaseSection = false;
                 this.data = null;
                 this._dataKeyEpoch = null;
                 this._discardEditState();
@@ -414,6 +458,9 @@
                 this.createDocTypePk = "";
                 this.createDocTypeName = "";
                 this.createOccurredAt = "";
+                this.showDstFold = false;
+                this.occurredAtFold = "";
+                this.dstError = "";
                 this.createCasePk = "";
                 this.creatingWorkItem = false;
                 this.wiValues = {};
@@ -463,16 +510,6 @@
                     yes: this.$el.dataset.i18nYes || "",
                     no: this.$el.dataset.i18nNo || "",
                 }, kind);
-            },
-            relativeTime(ts) {
-                if (!ts) return "";
-                const diffMin = Math.floor((Date.now() - ts) / 60000);
-                if (diffMin < 1) return "gerade eben";
-                if (diffMin < 60) return "vor " + diffMin + " Min";
-                const diffH = Math.floor(diffMin / 60);
-                if (diffH < 24) return "vor " + diffH + " Std";
-                const diffD = Math.floor(diffH / 24);
-                return "vor " + diffD + " Tg";
             },
             // Refs #1398: reines Datum (YYYY-MM-DD) lokalisiert formatieren.
             // Leerer/ungueltiger Wert -> leerer String (kein "Invalid Date").
@@ -640,6 +677,9 @@
             get hasCaseOptions() {
                 return this.caseOptions.length > 0;
             },
+            _focusAfterRender(selector) {
+                this.$nextTick?.(() => this.$root?.querySelector(selector)?.focus());
+            },
             startCreate() {
                 this.editError = "";
                 this.dstError = "";
@@ -651,22 +691,17 @@
                 this.createDocTypeName = "";
                 this.createCasePk = "";
                 this.createOccurredAt = window.offlineFormFields.nowLocalInput();
+                this.showDstFold = false;
+                this.occurredAtFold = "";
                 this.creating = true;
+                this._focusAfterRender("#offline-create-doctype");
             },
             onCreateDocTypeChange() {
                 this.editError = "";
                 const dt = this._findDocType(this.createDocTypePk);
-                const fields = (dt && dt.fields) || [];
-                const emptyEv = { data_fields: {} };
-                const descriptors = [];
-                const values = Object.create(null);
-                for (const f of fields) {
-                    const desc = window.offlineFormFields.fieldDescriptor(f, emptyEv, window.offlineFormFields.fileNote);
-                    descriptors.push(window.offlineFormFields.bindFieldValue(desc, values));
-                    if (!desc.isFile) values[f.slug] = window.offlineFormFields.initialValue(f.field_type, undefined);
-                }
-                this.editFields = descriptors;
-                this.editValues = values;
+                const details = window.offlineFormFields.emptyDetails(dt);
+                this.editFields = details.fields;
+                this.editValues = details.values;
                 this.createDocTypeName = dt ? dt.name : "";
             },
             cancelCreate() {
@@ -678,23 +713,28 @@
                 this.createCasePk = "";
                 this.editError = "";
                 this.dstError = "";
-            },
-            get _appTimeZone() {
-                return window.offlineFormFields.appTimeZone(this.$el);
-            },
-            _checkOccurredAt() {
-                if (!this.createOccurredAt || !window.offlineFormFields.isAmbiguousWallClock) return "";
-                if (window.offlineFormFields.isAmbiguousWallClock(this.createOccurredAt, this._appTimeZone)) {
-                    return window.offlineFormFields.dstAmbiguousMessage;
-                }
-                return "";
+                this._focusAfterRender('[data-testid="offline-new-event-btn"]');
             },
             get dstAriaInvalid() {
-                return this.dstError ? "true" : "false";
+                return Boolean(this.dstError) && !this.showDstFold;
             },
+
+            get dstFoldAriaInvalid() {
+                return Boolean(this.dstError) && this.showDstFold;
+            },
+
             onOccurredAtInput() {
                 this.dstError = "";
+                this.occurredAtFold = "";
+                this.showDstFold = window.offlineFormFields.isAmbiguousWallClock(
+                    this.createOccurredAt, window.offlineFormFields.appTimeZone(this.$el)
+                );
             },
+
+            onFoldChange() {
+                this.dstError = "";
+            },
+
             async saveCreate() {
                 if (window.appDateFields && !window.appDateFields.validate(this.$el)) return;
                 if (this.saving) return;
@@ -702,16 +742,11 @@
                 this.editError = "";
                 this.dstError = "";
                 try {
-                    const occurredAtError = this._checkOccurredAt();
-                    if (occurredAtError) {
-                        this.dstError = occurredAtError;
-                        this.$el.querySelector('[data-testid="offline-create-occurred-at"]')?.focus();
-                        return;
-                    }
                     if (!window.offlineEdit || !window.offlineEdit.markEventNew) {
                         this.editError = (document.body.dataset.i18nCreateUnavailable || "Offline-Erfassung nicht verfügbar.");
                         return;
                     }
+                    if (!window.offlineFormFields.checkEventWallClock(this, '[data-testid="offline-create-occurred-at"]')) return;
                     if (!this.createDocTypePk) {
                         this.editError = (document.body.dataset.i18nSelectType || "Bitte einen Dokumentationstyp wählen.");
                         return;
@@ -725,6 +760,7 @@
                         formData,
                         {
                             occurredAt: this.createOccurredAt || "",
+                            ...(this.occurredAtFold ? {occurredAtFold: this.occurredAtFold} : {}),
                             documentTypeName: this.createDocTypeName || "",
                             casePk: this.createCasePk || "",
                         }
@@ -832,16 +868,17 @@
                 this.lastSyncResult = "";
                 this._setEditing(null);
                 this._setEditingWorkItem(null);
-                this.creating = false;
                 this.wiValues = window.offlineFormFields.emptyWorkItemValues();
                 this.wiDueMin = this.wiDateMin;
                 this.wiRemindMin = this.wiDateMin;
                 this.creatingWorkItem = true;
+                this._focusAfterRender("#offline-wi-create-title");
             },
             cancelCreateWorkItem() {
                 this.creatingWorkItem = false;
                 this.wiValues = {};
                 this.wiError = "";
+                this._focusAfterRender('[data-testid="offline-new-workitem-btn"]');
             },
             startEditWorkItem(wi) {
                 if (!this.workitemsEnabled) return;

@@ -521,6 +521,18 @@ def build_facility_offline_bundle(user, facility) -> dict[str, Any]:
     )
 
     is_staff_or_above = getattr(user, "is_staff_or_above", False)
+    workitems_available = is_staff_or_above and module_enabled(facility, "workitems")
+    task_types = (
+        DocumentType.objects.for_facility(facility)
+        .filter(
+            is_active=True,
+            entity_type=DocumentType.EntityType.WORKITEM,
+            sensitivity__in=allowed_sensitivities_for_user(user),
+        )
+        .order_by("sort_order", "name")
+        if workitems_available
+        else DocumentType.objects.none()
+    )
 
     # #1912: Der Offline-Tally-Vertrag wird NICHT aus dem breiten Create-
     # Katalog oben abgeleitet. ``build_tally_summary`` ist derselbe zentrale
@@ -583,11 +595,12 @@ def build_facility_offline_bundle(user, facility) -> dict[str, Any]:
         "ttl": BUNDLE_TTL_SECONDS,
         "expires_at": (generated_at + timedelta(seconds=BUNDLE_TTL_SECONDS)).isoformat(),
         "document_types": [_serialize_document_type(user, dt) for dt in doc_types],
+        "workitem_document_types": [_serialize_document_type(user, dt) for dt in task_types],
         # Refs #1398/#1518: zuweisbare Nutzer:innen nur fuer Staff+ (nur sie
         # legen WorkItems an/weisen zu) — begrenzt die Roster-Exposition und
         # speist den Staff+-Gate der Offline-WorkItem-Shell.
         "assignable_users": (
-            _serialize_assignable_users(facility) if is_staff_or_above and module_enabled(facility, "workitems") else []
+            _serialize_assignable_users(facility) if workitems_available else []
         ),
         "tally": {
             "snapshot_at": generated_at.isoformat(),

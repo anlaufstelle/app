@@ -342,7 +342,7 @@
         return created.concat(merged);
     }
 
-    async function getOfflineClient(pk) {
+    async function getOfflineClient(pk, includeStatus = false) {
         const crypto = _crypto();
         const row = await db.clients.get(pk);
         if (!row) return null;
@@ -353,7 +353,7 @@
             if (_isTransientDecryptError(e)) {
                 // Refs #1352: kein Schluessel geladen — Row behalten, nur
                 // null liefern (Idle-Lock #1324 statt Loeschentscheidung).
-                return null;
+                return includeStatus ? {unavailableReason: "locked"} : null;
             }
             // Permanent unentschluesselbar -> restloser F-03-Purge wie in
             // purgeExpiredBundles, sonst blieben cases dieses Klienten als
@@ -384,7 +384,7 @@
         // sind hier bewusst NICHT Teil von "so tun, als sei nichts gecacht".
         if (_isExpired(envelope.expiresAt)) {
             await removeOfflineClient(pk);
-            return null;
+            return includeStatus ? {unavailableReason: "expired"} : null;
         }
 
         const cases = await listDecrypted("cases", (r) => r.clientPk === pk);
@@ -969,6 +969,7 @@
         // Refs #1414: ALLE WebCrypto-`encrypt()` VOR `db.transaction`.
         const envelope = await crypto.encryptPayload({
             document_types: bundle.document_types || [],
+            workitem_document_types: bundle.workitem_document_types || [],
             assignable_users: bundle.assignable_users || [],
             features: bundle.features || null,
             navigation: bundle.navigation || null,
@@ -1041,6 +1042,7 @@
         return {
             lastSynced: row.lastSynced,
             documentTypes: envelope.document_types || [],
+            workitemDocumentTypes: envelope.workitem_document_types || [],
             assignableUsers: envelope.assignable_users || [],
             features: envelope.features || null,
             navigation: envelope.navigation || null,

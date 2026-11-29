@@ -13,6 +13,7 @@ Replay bekommt nach einem festgeschriebenen Schreibvorgang die Antwort
 seinen Redirect, und eine Middleware-Weiterleitung trägt den Marker nie.
 """
 
+import datetime as dt
 import json
 
 import pytest
@@ -95,6 +96,22 @@ class TestEventReplayConfirmation:
         )
         event = Event.objects.get(document_type=doc_type_contact, created_by=staff_user)
         _assert_saved(response, event.pk)
+
+    @pytest.mark.parametrize(("fold", "utc_hour"), [("0", 0), ("1", 1)])
+    def test_replay_stores_both_hours_of_the_dst_fold(
+        self, client, staff_user, doc_type_contact, client_identified, fold, utc_hour
+    ):
+        client.force_login(staff_user)
+        payload = {
+            **_event_payload(doc_type_contact, client_identified),
+            "occurred_at": "2026-10-25T02:30",
+            "occurred_at_fold": fold,
+        }
+        response = client.post(reverse("core:event_create"), payload, **REPLAY_HEADERS)
+
+        event = Event.objects.get(document_type=doc_type_contact, created_by=staff_user)
+        _assert_saved(response, event.pk)
+        assert event.occurred_at.astimezone(dt.UTC) == dt.datetime(2026, 10, 25, utc_hour, 30, tzinfo=dt.UTC)
 
     def test_create_replay_leaves_no_flash_message_behind(
         self, client, staff_user, doc_type_contact, client_identified

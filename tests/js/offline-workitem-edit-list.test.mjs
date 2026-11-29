@@ -32,6 +32,28 @@ beforeEach(() => {
 });
 
 describe("the offline work-item form", () => {
+    it("queues the selected task document type and additional values for replay", async () => {
+        window.history.replaceState(null, "", "/workitems/new/");
+        window.offlineStore.getOfflineFacility.mockResolvedValue({
+            userPk: "7", assignableUsers: [{pk: "7", name: "Team"}],
+            workitemDocumentTypes: [{pk: "dt1", name: "Team", fields: [
+                {slug: "code", name: "Code", field_type: "text", is_required: true},
+            ]}],
+        });
+        const form = components.offlineWorkItemCreate();
+        form.$el = document.createElement("form");
+        await form.init();
+        expect(form.workitemDocumentType).toBe("dt1");
+        form.wiValues.title = "Prepare";
+        form.editValues.code = "desk";
+
+        await form.saveCreate();
+
+        expect(window.offlineEdit.markWorkItemNew).toHaveBeenCalledWith("", expect.objectContaining({
+            title: "Prepare", document_type: "dt1", code: "desk",
+        }));
+    });
+
     it.each(["", "person-a"])("updates the local record at the canonical edit address (person %s)", async clientPk => {
         window.history.replaceState(null, "", `/workitems/${pk}/edit/?back=%2Fworkitems%2F%3Fpriority%3Durgent`);
         window.offlineStore.listOfflineWorkItemsAggregated.mockResolvedValue([

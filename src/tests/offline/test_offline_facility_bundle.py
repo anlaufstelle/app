@@ -117,6 +117,7 @@ class TestBuildFacilityOfflineBundleService:
             "ttl",
             "expires_at",
             "document_types",
+            "workitem_document_types",
             "assignable_users",
             "features",
             "tally",
@@ -142,6 +143,20 @@ class TestBuildFacilityOfflineBundleService:
         pks = {dt["pk"] for dt in bundle["document_types"]}
         assert str(doc_type_contact.pk) in pks
         assert str(inactive.pk) not in pks
+
+    def test_task_document_type_catalogue_is_separate_and_role_limited(self, facility, staff_user, assistant_user):
+        task_type = DocumentType.objects.create(
+            facility=facility,
+            name="Schichtaufgabe",
+            entity_type=DocumentType.EntityType.WORKITEM,
+            sensitivity=DocumentType.Sensitivity.NORMAL,
+        )
+        staff = build_facility_offline_bundle(staff_user, facility)
+        assistant = build_facility_offline_bundle(assistant_user, facility)
+
+        assert str(task_type.pk) in {kind["pk"] for kind in staff["workitem_document_types"]}
+        assert str(task_type.pk) not in {kind["pk"] for kind in staff["document_types"]}
+        assert assistant["workitem_document_types"] == []
 
     def test_bundle_document_types_sorted_by_sort_order_then_name(self, facility, staff_user):
         """Refs #1498 (Regressionsanker): das Facility-Bundle sortiert bereits

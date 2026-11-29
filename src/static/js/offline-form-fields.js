@@ -68,6 +68,7 @@
             slug: f.slug,
             name: f.name,
             helpText: f.help_text || "",
+            error: "",
             isRequired: Boolean(f.is_required),
             options: f.options || [],
             isFile: isFile,
@@ -102,6 +103,16 @@
         // File-Marker o.ae. sind nicht editierbar -> leerer Initialwert.
         if (typeof current === "object") return "";
         return String(current);
+    }
+
+    function emptyDetails(documentType) {
+        const values = Object.create(null);
+        const fields = (documentType?.fields || []).map((field) => {
+            const descriptor = fieldDescriptor(field, {data_fields: {}}, fileNote);
+            if (!descriptor.isFile) values[field.slug] = initialValue(field.field_type);
+            return bindFieldValue(descriptor, values);
+        });
+        return {fields, values};
     }
 
     // Refs #1519: 1:1 aus der skip-isFile-Schleife in offline-client-view.js
@@ -248,73 +259,73 @@
         return `${parts.year}-${parts.month}-${parts.day}T${parts.hour}:${parts.minute}`;
     }
 
-    function formatTs(value) {
+    function wallTimeInput(value) {
         if (!value) return "";
         const d = value instanceof Date ? value : new Date(value);
         if (Number.isNaN(d.getTime())) return "";
         // Queued contacts already carry a wall-clock time in the application zone.
         const wallTime = typeof value === "string" && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?$/.test(value);
-        const input = wallTime ? value.slice(0, 16) : dateTimeInput(d);
-        return window.appDateFields.format(input, "datetime-local", window.appDateFields.language());
+        return wallTime ? value.slice(0, 16) : dateTimeInput(d);
     }
 
-    // Refs #2187: Prueft, ob eine Wanduhrzeit ("YYYY-MM-DDTHH:MM[:SS]") in der
-    // gegebenen Zeitzone zweimal vorkommt (Rueckfalltag). Die Logik baut die
-    // beiden UTC-Kandidaten aus den beiden Offset-Lesarten (vor/nach der
-    // Umstellung) und prueft, ob beide wieder dieselbe Wanduhrzeit ergeben.
-    // Nicht-existente Zeiten (Vorstelltag) und eindeutige Zeiten ergeben
-    // false.
-    function isAmbiguousWallClock(localInput, timeZone) {
-        const match = /^(\d{4}-\d{2}-\d{2})T(\d{2}:\d{2})(?::\d{2}(?:\.\d{1,3})?)?$/.exec(localInput || "");
-        if (!match) return false;
-        const wallDate = match[1];
-        const wallTime = match[2];
-        const wallInput = wallDate + "T" + wallTime;
-        // Die zu pruefende Wanduhrzeit als Basis-UTC-Tag (ohne Zeitzone).
-        const baseDate = new Date(wallDate + "T" + wallTime + "Z");
-        if (Number.isNaN(baseDate.getTime())) return false;
-        const baseMs = baseDate.getTime();
+    function formatTs(value) {
+        const input = wallTimeInput(value);
+        return input ? window.appDateFields?.format(input, "datetime-local", window.appDateFields.language()) || input : "";
+    }
+
+    function wallClockStatus(localInput, timeZone) {
+        const match = /^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2})(?::\d{2}(?:\.\d{1,3})?)?$/.exec(localInput || "");
+        if (!match) return "";
+        const wallTime = match[1];
+        const base = Date.parse(wallTime + "Z");
+        if (!Number.isFinite(base)) return "";
 
         try {
-            const fmt = new Intl.DateTimeFormat("en-CA", {
-                timeZone: timeZone,
-                year: "numeric",
-                month: "2-digit",
-                day: "2-digit",
-                hour: "2-digit",
-                minute: "2-digit",
-                hour12: false,
-                timeZoneName: "longOffset",
+            const format = new Intl.DateTimeFormat("en-CA", {
+                timeZone, hourCycle: "h23",
+                year: "numeric", month: "2-digit", day: "2-digit",
+                hour: "2-digit", minute: "2-digit",
             });
-
-            // UTC-Offsets reichen bis +14 h. Das symmetrische Fenster deckt
-            // deshalb auch Rueckfallstunden in Sydney/Auckland ab.
-            const startMs = baseMs - 14 * 60 * 60 * 1000;
-            const seen = new Set();
-            for (let offset = 0; offset <= 28 * 60 * 60 * 1000; offset += 15 * 60 * 1000) {
-                const d = new Date(startMs + offset);
-                const parts = fmt.formatToParts(d);
-                const asWall =
-                    parts.find((p) => p.type === "year").value +
-                    "-" +
-                    parts.find((p) => p.type === "month").value +
-                    "-" +
-                    parts.find((p) => p.type === "day").value +
-                    "T" +
-                    parts.find((p) => p.type === "hour").value +
-                    ":" +
-                    parts.find((p) => p.type === "minute").value;
-                if (asWall === wallInput) {
-                    const offsetName = (parts.find((p) => p.type === "timeZoneName") || {}).value || "";
-                    seen.add(offsetName);
-                }
-            }
-            return seen.size >= 2;
-        } catch (_e) {
-            // Aeltere Browser kennen longOffset teils nicht. Dann fail-open;
-            // die Server-Validierung beim Replay bleibt die zweite Linie.
-            return false;
+            const project = (ms) => {
+                const {year, month, day, hour, minute} = Object.fromEntries(
+                    format.formatToParts(ms).map(({type, value}) => [type, value])
+                );
+                return `${year}-${month}-${day}T${hour}:${minute}`;
+            };
+            const day = 24 * 60 * 60 * 1000;
+            // Probe both sides of a change, then round-trip the possible UTC offsets.
+            const offsets = new Set([base - day, base, base + day].map(
+                (ms) => Date.parse(project(ms) + "Z") - ms
+            ));
+            const matches = [...offsets].filter((offset) => project(base - offset) === wallTime).length;
+            if (matches > 1) return "ambiguous";
+            return matches ? "" : "nonexistent";
+        } catch (_error) {
+            // The server validates during replay if the device lacks timezone data.
+            return "";
         }
+    }
+
+    function checkEventWallClock(component, timeInputSelector) {
+        const root = component.$el;
+        const status = wallClockStatus(component.createOccurredAt, appTimeZone(root));
+        component.showDstFold = status === "ambiguous";
+        const foldMissing = component.showDstFold && !["0", "1"].includes(component.occurredAtFold);
+        component.dstError = foldMissing ? window.offlineFormFields.dstAmbiguousMessage
+            : status === "nonexistent" ? window.offlineFormFields.dstNonexistentMessage : "";
+        if (!component.showDstFold) component.occurredAtFold = "";
+        if (!component.dstError) return true;
+
+        const timeInput = root.querySelector(timeInputSelector);
+        if (foldMissing) {
+            // Alpine reveals the selector on the next render tick.
+            const focus = () => (root.querySelector("[data-offline-occurred-fold]") || timeInput)?.focus();
+            if (component.$nextTick) component.$nextTick(focus);
+            else focus();
+        } else {
+            timeInput?.focus();
+        }
+        return false;
     }
 
     // Refs #2187: Liest die App-Zeitzone (``data-app-timezone``) aus dem
@@ -368,15 +379,19 @@
         fieldDescriptor: fieldDescriptor,
         initialValue: initialValue,
         buildFormData: buildFormData,
+        emptyDetails: emptyDetails,
         nowLocalInput: nowLocalInput,
         todayInput: todayInput,
         maxWorkItemDateInput: maxWorkItemDateInput,
         emptyWorkItemValues: emptyWorkItemValues,
         workItemFormData: workItemFormData,
         validateWorkItemForm: validateWorkItemForm,
-        isAmbiguousWallClock: isAmbiguousWallClock,
+        wallClockStatus: wallClockStatus,
+        isAmbiguousWallClock: (value, zone) => wallClockStatus(value, zone) === "ambiguous",
+        checkEventWallClock: checkEventWallClock,
         appTimeZone: appTimeZone,
         fileNote: fileNote,
+        wallTimeInput: wallTimeInput,
         formatTs: formatTs,
         formatDate: formatDate,
         formatValue: formatValue,

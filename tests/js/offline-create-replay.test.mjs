@@ -55,6 +55,25 @@ it.each(["new", "modified"])("drops obsolete task details from %s replay", async
     expect(body.has("description")).toBe(false);
 });
 
+it.each(["0", "1", undefined])("replays the occurrence fold %s with old queue support", async (occurredAtFold) => {
+    const fetchMock = vi.fn(async () => ({redirected: false, status: 200}));
+    vi.stubGlobal("fetch", fetchMock);
+
+    await window.offlineEdit.replayModifiedEvent({
+        pk: eventPk,
+        localStatus: "new",
+        data: {
+            occurredAt: "2026-10-25T02:30",
+            ...(occurredAtFold === undefined ? {} : {occurredAtFold}),
+            formData: {},
+        },
+    }, { replay: true });
+
+    const body = new URLSearchParams(fetchMock.mock.calls[0][1].body);
+    expect(body.get("occurred_at")).toBe("2026-10-25T02:30");
+    expect(body.get("occurred_at_fold")).toBe(occurredAtFold ?? null);
+});
+
 describe("#2187 — pk-lose Create-Replay-Klassifikation", () => {
     it("markiert einen 422-Create als dead und meldet Feldfehler", async () => {
         const errors = { occurred_at_fold: [{ message: "Bitte Sommer- oder Winterzeit wählen.", code: "fold_required" }] };

@@ -150,12 +150,12 @@
         };
     }
 
-    async function queueState() {
+    async function queueState(snapshot) {
         const currentStore = store();
         if (!currentStore || !currentStore.listTallyQueueState) {
             return { byDocumentType: {}, pending: 0, blocked: 0 };
         }
-        return currentStore.listTallyQueueState();
+        return currentStore.listTallyQueueState(snapshot);
     }
 
     function triggersZeitstromChanged(response) {
@@ -290,6 +290,43 @@
             minute: "2-digit",
         }).format(date);
         return String(label || "").replace("__timestamp__", timestamp);
+    }
+
+    function formatTallyWindow(start, end) {
+        if (!start || !end) return "";
+        const format = window.offlineFormFields?.formatTs;
+        return format ? format(start) + " – " + format(end) : "";
+    }
+
+    function renderOtherWindows(panel, windows, labels) {
+        let list = panel.querySelector("[data-other-tally-windows]");
+        if (!windows.length) {
+            list?.remove();
+            return;
+        }
+        if (!list) {
+            list = document.createElement("ul");
+            list.dataset.otherTallyWindows = "";
+            list.setAttribute("aria-label", panel.dataset.otherWindowLabel || "");
+            list.className = "px-4 divide-y divide-subtle";
+            panel.append(list);
+        }
+        list.replaceChildren(...windows.map((window) => {
+            const row = document.createElement("li");
+            row.className = "py-2 text-[12px] text-ink-muted";
+            const range = formatTallyWindow(window.windowStart, window.windowEnd)
+                || formattedSnapshotAt(window.windowStart, "__timestamp__") + " – " + formattedSnapshotAt(window.windowEnd, "__timestamp__");
+            row.append(range);
+            if (window.pending) row.append(" · " + replaceCount(labels.pending, window.pending));
+            if (window.blocked) {
+                const link = document.createElement("a");
+                link.href = CONFLICT_URL;
+                link.className = "font-semibold text-red-700 underline";
+                link.textContent = String(window.blocked) + " " + labels.blocked;
+                row.append(" · ", link);
+            }
+            return row;
+        }));
     }
 
     function ensureBlockedLink(row, status) {
@@ -499,13 +536,20 @@
         // the panel is flagged as unclear with a retry until a read succeeds.
         let facility;
         let state;
+        let activeWindow;
         try {
             await ready();
             const currentStore = store();
             facility = currentStore && currentStore.getOfflineFacility
                 ? await currentStore.getOfflineFacility()
                 : null;
-            state = await queueState();
+            const windowStart = panel.dataset.tallyWindowStart;
+            const windowEnd = panel.dataset.tallyWindowEnd;
+            activeWindow = windowStart && windowEnd ? {
+                window_start: windowStart, window_end: windowEnd,
+                time_filter: {id: panel.dataset.tallyTimeFilter || "all"},
+            } : null;
+            state = await queueState(activeWindow);
         } catch (error) {
             // eslint-disable-next-line no-console
             console.warn("[offline-tally] local state unavailable", error);
@@ -515,6 +559,11 @@
         warmTallySnapshot = facility && facility.tally ? facility.tally : null;
         clearLocalStateUnknown(panel);
         const labels = labelSet(document.currentScript);
+        const useActiveSnapshot = useSnapshot && (!activeWindow || (
+            Date.parse(activeWindow.window_start) === Date.parse(warmTallySnapshot?.window_start) &&
+            Date.parse(activeWindow.window_end) === Date.parse(warmTallySnapshot?.window_end) &&
+            activeWindow.time_filter.id === (warmTallySnapshot?.time_filter?.id || "all")
+        ));
         const rows = panel.querySelectorAll('[data-testid^="tally-row-"]');
         let assignedPending = 0;
         let assignedBlocked = 0;
@@ -525,7 +574,7 @@
             if (!confirmedElement.dataset.confirmedCount) {
                 confirmedElement.dataset.confirmedCount = confirmedElement.textContent.trim() || "0";
             }
-            const snapshotRow = useSnapshot ? warmSnapshotRow(documentTypeId) : null;
+            const snapshotRow = useActiveSnapshot ? warmSnapshotRow(documentTypeId) : null;
             if (snapshotRow) {
                 confirmedElement.dataset.confirmedCount = String(Number(snapshotRow.confirmed_count) || 0);
             }
@@ -556,8 +605,12 @@
         // Typ inzwischen deaktiviert/geloescht/unsichtbar: keine Row mehr, die
         // Queue-Aktion bleibt dennoch sichtbar und ueber die bestehende
         // Konflikt-/Dead-Letter-UI explizit loeschbar.
-        const orphanPending = Math.max(0, (state.pending || 0) - assignedPending);
-        const orphanBlocked = Math.max(0, (state.blocked || 0) - assignedBlocked);
+        const otherWindows = state.otherWindows || [];
+        renderOtherWindows(panel, otherWindows, labels);
+        const oldPending = otherWindows.reduce((total, window) => total + window.pending, 0);
+        const oldBlocked = otherWindows.reduce((total, window) => total + window.blocked, 0);
+        const orphanPending = Math.max(0, (state.pending || 0) - assignedPending - oldPending);
+        const orphanBlocked = Math.max(0, (state.blocked || 0) - assignedBlocked - oldBlocked);
         let orphan = panel.querySelector("[data-offline-tally-orphan]");
         if (!orphan && (orphanPending || orphanBlocked)) {
             orphan = document.createElement("a");
@@ -599,6 +652,8 @@
                 loading: true,
                 rows: [],
                 snapshotAtLabel: "",
+                tallyWindowLabel: "",
+                otherWindows: [],
                 blockedCount: 0,
                 pendingOutsideRows: 0,
                 feedback: "",
@@ -621,7 +676,14 @@
                             ? await currentStore.getOfflineFacility()
                             : null;
                         const tally = facility && facility.tally;
-                        const state = await queueState();
+                        const state = await queueState(tally);
+                        this.tallyWindowLabel = formatTallyWindow(tally?.window_start, tally?.window_end);
+                        this.otherWindows = (state.otherWindows || []).map((window) => ({
+                            key: window.windowStart + window.windowEnd,
+                            label: formatTallyWindow(window.windowStart, window.windowEnd),
+                            pendingLabel: window.pending ? replaceCount(this._labels.pending, window.pending) : "",
+                            blockedLabel: window.blocked ? String(window.blocked) + " " + this._labels.blocked : "",
+                        }));
                         this.snapshotAtLabel = tally ? formattedSnapshotAt(tally.snapshot_at, this._labels.snapshotAt) : "";
                         this.rows = tally
                             ? (tally.rows || []).map((row) => rowView(row, state, tally, this._labels))
@@ -630,11 +692,15 @@
                             const local = state.byDocumentType[row.documentTypeId] || {};
                             return total + (Number(local.pending) || 0);
                         }, 0);
-                        this.pendingOutsideRows = Math.max(0, (state.pending || 0) - assignedPending);
-                        this.blockedCount = state.blocked || 0;
+                        const otherPending = (state.otherWindows || []).reduce((total, window) => total + window.pending, 0);
+                        const otherBlocked = (state.otherWindows || []).reduce((total, window) => total + window.blocked, 0);
+                        this.pendingOutsideRows = Math.max(0, (state.pending || 0) - assignedPending - otherPending);
+                        this.blockedCount = Math.max(0, (state.blocked || 0) - otherBlocked);
                     } catch (error) {
                         this.rows = [];
                         this.snapshotAtLabel = "";
+                        this.tallyWindowLabel = "";
+                        this.otherWindows = [];
                         // Loading failures use the existing unavailable state, not a submit error.
                         // eslint-disable-next-line no-console
                         console.error("[offline-tally] load", error);
