@@ -101,6 +101,7 @@ class FieldCondition(models.Model):
                 return super().save(*args, **kwargs)
         with transaction.atomic():
             lock_dynamic_protection(self.target_field.document_type.facility_id)
+            self._validate_knowledge_fields()
             previous = (
                 FieldCondition.objects.filter(pk=self.pk)
                 .select_for_update(of=("self",))
@@ -115,6 +116,7 @@ class FieldCondition(models.Model):
         if not self.target_field_id or not self.depends_on_field_id:
             return
         self._validate_same_document_type()
+        self._validate_knowledge_fields()
         self._validate_source_field_type()
         self._validate_operator_allowed()
         self._validate_value()
@@ -127,6 +129,16 @@ class FieldCondition(models.Model):
             raise ValidationError(
                 {"depends_on_field": _("Ziel- und Quellfeld müssen zum selben Dokumentationstyp gehören.")}
             )
+
+    def _validate_knowledge_fields(self) -> None:
+        from core.models import DocumentType
+        from core.services.knowledge_schema import FIELD_TYPES, PROTECTED_KNOWLEDGE_SCHEMA
+
+        if (
+            self.target_field.document_type.entity_type == DocumentType.EntityType.KNOWLEDGE
+            and self.target_field.field_template.slug in FIELD_TYPES
+        ):
+            raise ValidationError({"target_field": PROTECTED_KNOWLEDGE_SCHEMA})
 
     def _validate_source_field_type(self) -> None:
         from core.services.conditions import ALLOWED_SOURCE_FIELD_TYPES

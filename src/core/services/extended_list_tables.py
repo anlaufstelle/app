@@ -306,6 +306,7 @@ EXTENDED_LISTS = {
             "date_to": TableFilter(_("Bis"), date=True),
             "time_filter": TableFilter(_("Schicht"), _activity_shifts),
         },
+        context_filters={"day_window": TableFilter(_("Tag und Schicht"), (("1", _("An")),))},
         quick_filters=("verb", "object_type"),
     ),
     "workitems": TableSpec(

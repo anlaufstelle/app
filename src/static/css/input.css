@@ -207,6 +207,9 @@
     }
 
     [x-cloak] { display: none !important; }
+    @media (scripting: none) {
+        [data-conditional-fields] [x-cloak] { display: revert !important; }
+    }
 
     a:focus-visible, button:focus-visible, input:focus-visible,
     select:focus-visible, textarea:focus-visible {

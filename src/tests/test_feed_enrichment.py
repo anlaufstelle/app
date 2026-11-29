@@ -705,7 +705,9 @@ class TestPreviewOrderMatchesBlockSequence:
     Blockposition) — ein flaches ``order_by("sort_order")`` würde scrambeln.
     """
 
-    def test_expanded_fields_follow_block_order(self, facility, staff_user, client_identified):
+    def test_expanded_fields_follow_block_order(
+        self, facility, staff_user, client_identified, django_assert_num_queries
+    ):
         from core.models import FieldGroup
         from core.services.config import iter_fields_in_block_order
 
@@ -730,10 +732,22 @@ class TestPreviewOrderMatchesBlockSequence:
             data_json=data,
             created_by=staff_user,
         )
-        feed_items = [{"type": "event", "occurred_at": event.occurred_at, "object": event}]
-        enrich_events_with_preview(feed_items, staff_user)
+        other_type = make_document_type(facility=facility, name="FeedSecondType")
+        DocumentTypeField.objects.create(document_type=other_type, field_template=_ft("Anderes Feld"))
+        other_event = make_event(
+            facility=facility,
+            client=client_identified,
+            document_type=other_type,
+            occurred_at=event.occurred_at,
+            data_json={"anderes-feld": "sichtbar"},
+            created_by=staff_user,
+        )
+        feed_items = [{"type": "event", "occurred_at": row.occurred_at, "object": row} for row in (event, other_event)]
+        with django_assert_num_queries(1):
+            enrich_events_with_preview(feed_items, staff_user)
 
         labels_in_order = [f["label"] for f in event.expanded_fields]
         expected = [dtf.field_template.name for dtf in iter_fields_in_block_order(dt)]
         assert labels_in_order == expected
         assert labels_in_order == ["Frei A", "Innen 1", "Innen 2", "Frei B"]
+        assert [field["label"] for field in other_event.expanded_fields] == ["Anderes Feld"]

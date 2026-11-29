@@ -39,9 +39,10 @@ class QuickTemplateForm(TailwindFormMixin, forms.ModelForm):
         model = QuickTemplate
         fields = ("name", "sort_order", "is_active")
 
-    def __init__(self, *args, **kwargs):
+    def __init__(self, *args, document_type=None, **kwargs):
         super().__init__(*args, **kwargs)
-        document_type = self.instance.document_type
+        self.document_type = document_type or self.instance.document_type
+        document_type = self.document_type
         safe_initial = filter_template_data(document_type, self.instance.prefilled_data)
         self.stale_prefill = safe_initial != self.instance.prefilled_data
         self.prefill_fields = []
@@ -89,6 +90,6 @@ class QuickTemplateForm(TailwindFormMixin, forms.ModelForm):
                 core[field] = _serialize_json_value(value)
         if core:
             dynamic[CORE_VALUES_KEY] = core
-        if dynamic != filter_template_data(self.instance.document_type, dynamic):
+        if dynamic != filter_template_data(self.document_type, dynamic):
             raise ValidationError(_("Eine vorbelegte Angabe ist für diesen Dokumentationstyp nicht verfügbar."))
         return dynamic
