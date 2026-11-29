@@ -20,6 +20,63 @@
 (function () {
     "use strict";
 
+    const SORT_VALUES = {
+        "own:base:pseudonym": row => row.pseudonym || null,
+        "own:base:stage": row => row.stageLabel || null,
+        "own:base:age": row => row.ageClusterDisplay || null,
+        "own:base:last_contact": row => contactOrder(row.lastContact),
+    };
+    const LOCAL_PARAMS = new Set(["q", "stage", "age", "sort", "no_default"]);
+    const SERVER_PARAMS = new Set(["saved", "saved_revision", "adjust_saved", "cols", "doc_type", "show_pending",
+        "active_bans", "source", "audience", "potential", "direction", "needs_review"]);
+
+    function queryValue(params, key) {
+        return params.getAll(key).at(-1) || "";
+    }
+
+    // PostgreSQL's ILIKE folds each code point independently and treats query wildcards as text.
+    function foldCase(text) {
+        return Array.from(text, char => char === "İ" ? "i" : char.toLowerCase()).join("");
+    }
+
+    function contactOrder(value) {
+        const milliseconds = Date.parse(value);
+        if (!Number.isFinite(milliseconds)) return null;
+        const micros = value.match(/\.(\d+)/)?.[1] || "";
+        return milliseconds * 1000 + Number(micros.padEnd(6, "0").slice(3, 6));
+    }
+
+    // The four list columns use PostgreSQL's bytewise ordering (ascending UUID ties).
+    function compareValues(left, right) {
+        if (left === right) return 0;
+        if (typeof left === "number") return left - right;
+        const a = Array.from(left);
+        const b = Array.from(right);
+        for (let i = 0; i < Math.min(a.length, b.length); i++) {
+            const difference = a[i].codePointAt(0) - b[i].codePointAt(0);
+            if (difference) return difference;
+        }
+        return a.length - b.length;
+    }
+
+    function compareRows(left, right, sort) {
+        const key = sort.replace(/^-/, "");
+        const read = SORT_VALUES[Object.hasOwn(SORT_VALUES, key) ? key : "own:base:pseudonym"];
+        const a = read(left);
+        const b = read(right);
+        if (a == null && b != null) return 1;
+        if (b == null && a != null) return -1;
+        const order = compareValues(a, b);
+        return (sort.startsWith("-") ? -order : order) || compareValues(left.pk, right.pk);
+    }
+
+    function requiresServer(params) {
+        const sort = queryValue(params, "sort");
+        return Boolean(sort && !Object.hasOwn(SORT_VALUES, sort.replace(/^-/, ""))) ||
+            Array.from(params).some(([key, value]) => value &&
+                (SERVER_PARAMS.has(key) || key.startsWith("f.") || key.startsWith("e.")));
+    }
+
     // Farbklassen fuer die Kontaktstufe — CSP-konforme Entsprechung von
     // components/_client_badge.html (qualified=purple, identified=green,
     // sonst canvas/anonymous). Der else-Zweig ist wie im Server-Partial
@@ -55,7 +112,7 @@
     // Passthroughs plus der client-seitig gebaute Detail-Link (offline gibt
     // es kein {% url %}); die kanonische /clients/<pk>/-URL wird vom SW
     // ebenfalls in-place gerendert (offline_detail-Shell).
-    function toRow(c) {
+    function toRow(c, labels) {
         return {
             pk: c.pk,
             pseudonym: c.pseudonym || "",
@@ -65,7 +122,7 @@
             // die Online-Liste filtert ueber den Cluster-Wert, nicht den
             // lokalisierten Anzeigetext.
             ageCluster: c.ageCluster || "",
-            ageClusterDisplay: c.ageClusterDisplay || "",
+            ageClusterDisplay: labels.age.get(c.ageCluster) || c.ageClusterDisplay || c.ageCluster || "",
             lastContact: c.lastContact != null ? c.lastContact : null,
             isActive: c.isActive !== false,
             href: "/clients/" + c.pk + "/",
@@ -78,7 +135,7 @@
             // formatierte Kontaktdatum pro Zeile vorberechnen und als Property
             // rendern (:class="c.stageClass" statt :class="stageClass(...)").
             stageClass: stageClass(c.contactStage || ""),
-            stageLabel: stageLabel(c),
+            stageLabel: labels.stage.get(c.contactStage) || stageLabel(c),
             lastContactLabel: lastContactLabel(c),
         };
     }
@@ -90,7 +147,7 @@
     // alles. Reine Funktion (keine Alpine-/DOM-Abhaengigkeit) — leicht via
     // node --check pruefbar und E2E-getestet.
     function matchesFilters(row, q, stage, age) {
-        if (q && (row.pseudonym || "").toLowerCase().indexOf(q) === -1) {
+        if (q && !foldCase(row.pseudonym).includes(q)) {
             return false;
         }
         if (stage && row.contactStage !== stage) return false;
@@ -99,17 +156,53 @@
     }
 
     document.addEventListener("alpine:init", () => {
-        Alpine.data("offlineClientList", () => ({
+        Alpine.data("offlineClientList", () => {
+            const params = new URLSearchParams(location.search);
+            return {
             loading: true,
+            locked: false,
+            moduleDisabled: false,
+            readError: false,
+            unsupported: requiresServer(params),
             clients: [],
-            // reaktive Filterzustaende (an x-model gebunden).
-            searchQuery: "",
-            stageFilter: "",
-            ageFilter: "",
+            searchQuery: queryValue(params, "q"),
+            stageFilter: queryValue(params, "stage"),
+            ageFilter: queryValue(params, "age"),
+            sort: queryValue(params, "sort"),
             _confirmRemoveText: "",
+            _searchListeners: null,
+            _readSequence: 0,
+
+            init() {
+                const form = document.querySelector("[data-offline-list-search]");
+                if (!form) return;
+                const input = form.querySelector("input");
+                const clear = form.querySelector("[data-offline-search-clear]");
+                this._searchListeners = new AbortController();
+                const options = { signal: this._searchListeners.signal };
+                const readInput = event => {
+                    if (!event.isComposing) this.searchQuery = input.value;
+                    clear.disabled = !input.value;
+                };
+                input.value = this.searchQuery;
+                clear.disabled = !input.value;
+                form.addEventListener("submit", event => event.preventDefault(), options);
+                input.addEventListener("input", readInput, options);
+                input.addEventListener("compositionend", readInput, options);
+                clear.addEventListener("click", event => {
+                    input.value = "";
+                    readInput(event);
+                    input.focus();
+                }, options);
+            },
+            destroy() {
+                this._searchListeners?.abort();
+            },
 
             async load() {
+                const read = ++this._readSequence;
                 this.loading = true;
+                this.readError = false;
                 // i18n-Text (data-*-Attribut vom Template) einmal cachen —
                 // kein hartkodiertes deutsches JS-Literal fuer die Warnung.
                 if (!this._confirmRemoveText) {
@@ -122,17 +215,43 @@
                     // offline-create.js.
                     await window.crypto_session?.awaitReady?.();
                     const store = window.offlineStore;
-                    const rows =
-                        store && store.listOfflineClientsDetailed
-                            ? (await store.listOfflineClientsDetailed()) || []
-                            : [];
-                    this.clients = rows.map(toRow);
+                    if (read !== this._readSequence) return;
+                    this.locked = !window.crypto_session?.hasSessionKey?.();
+                    if (this.locked) {
+                        this.clients = [];
+                        return;
+                    }
+                    this.moduleDisabled = (await store.allowsCachedClients?.()) === false;
+                    if (read !== this._readSequence) return;
+                    if (this.moduleDisabled) {
+                        this.clients = [];
+                        return;
+                    }
+                    const [rows, facility] = await Promise.all([
+                        store.listOfflineClientsDetailed(),
+                        params.size === 0 && store.getOfflineFacility?.(),
+                    ]);
+                    if (read !== this._readSequence) return;
+                    if (!window.crypto_session?.hasSessionKey?.()) {
+                        this.locked = true;
+                        this.clients = [];
+                        return;
+                    }
+                    if (facility?.navigation?.has_default_client_view && !location.search) this.unsupported = true;
+                    const labels = {};
+                    for (const field of ["stage", "age"]) {
+                        const select = this.$el.querySelector(`select[name="${field}"]`);
+                        labels[field] = new Map(Array.from(select?.options || [], option => [option.value, option.text]));
+                    }
+                    this.clients = (rows || []).map(row => toRow(row, labels));
                 } catch (e) {
+                    if (read !== this._readSequence) return;
                     this.clients = [];
+                    this.readError = true;
                     // eslint-disable-next-line no-console
                     console.error("[offline-client-list] load", e);
                 } finally {
-                    this.loading = false;
+                    if (read === this._readSequence) this.loading = false;
                 }
             },
 
@@ -140,27 +259,93 @@
             // Liste iteriert sie statt der Rohliste. Ohne aktive Filter wird
             // die Rohliste unveraendert durchgereicht (kein unnoetiges Kopieren).
             get filteredClients() {
-                const q = (this.searchQuery || "").trim().toLowerCase();
-                const stage = this.stageFilter || "";
-                const age = this.ageFilter || "";
-                if (!q && !stage && !age) return this.clients;
-                return this.clients.filter((c) => matchesFilters(c, q, stage, age));
+                const q = foldCase(this.searchQuery.trim());
+                return this.clients.filter(c => c.isActive && matchesFilters(c, q, this.stageFilter, this.ageFilter))
+                    .sort((a, b) => compareRows(a, b, this.sort));
             },
 
             // Filterleiste erst zeigen, sobald ueberhaupt Personen
             // gecacht sind (Rohliste, nicht die gefilterte) — sonst blieben
             // die Controls bei 0 Treffern unbedienbar/verschwaenden.
             get hasCachedClients() {
-                return !this.loading && this.clients.length > 0;
+                return this.ready && this.clients.some(c => c.isActive);
             },
             // hasClients/isEmpty steuern Tabelle vs. Leerzustand und beziehen
             // sich auf die GEFILTERTE Sicht: greift ein Filter alle Zeilen ab,
             // erscheint "Keine Personen gefunden" (wie die Online-Liste).
             get hasClients() {
-                return !this.loading && this.filteredClients.length > 0;
+                return this.ready && this.filteredClients.length > 0;
             },
-            get isEmpty() {
-                return !this.loading && this.filteredClients.length === 0;
+            get ready() {
+                return !this.loading && !this.locked && !this.readError && !this.unsupported && !this.moduleDisabled;
+            },
+            get showUnsupported() {
+                return !this.loading && !this.locked && !this.readError && this.unsupported && !this.moduleDisabled;
+            },
+            get emptyStock() {
+                return this.ready && !this.hasCachedClients;
+            },
+            get noMatches() {
+                return this.hasCachedClients && this.filteredClients.length === 0;
+            },
+            get resultCount() {
+                return this.filteredClients.length;
+            },
+            get resultMessage() {
+                const { resultOneLabel, resultCountLabel } = this.$el.dataset;
+                return this.resultCount === 1 ? resultOneLabel : resultCountLabel?.replace("{count}", this.resultCount);
+            },
+            get sortHeaders() {
+                return Object.fromEntries(Object.keys(SORT_VALUES).map(key => {
+                    const base = key.split(":")[2];
+                    const ascending = this.sort === key;
+                    const descending = this.sort === "-" + key;
+                    const next = ascending ? "-" + key : descending ? "" : key;
+                    const params = this.filterQuery("sort", next);
+                    return [base, { next, href: this.queryPath(params), ascending, descending,
+                        ariaSort: ascending ? "ascending" : descending ? "descending" : "none" }];
+                }));
+            },
+            sortColumn(event) {
+                if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+                event.preventDefault();
+                const next = this.sortHeaders[event.currentTarget.dataset.sortColumn].next;
+                this.sort = next;
+                this.replaceQuery(this.filterQuery("sort", next));
+            },
+            updateFilter(event) {
+                const fields = { stage: "stageFilter", age: "ageFilter", sort: "sort" };
+                const { name, value } = event.target;
+                if (!Object.hasOwn(fields, name)) return;
+                this[fields[name]] = value;
+                this.replaceQuery(this.filterQuery(name, value));
+            },
+            filterQuery(name, value) {
+                const next = new URLSearchParams(location.search);
+                if (value) next.set(name, value);
+                else next.delete(name);
+                next.delete("page");
+                return next;
+            },
+            showLocalStock() {
+                const next = new URLSearchParams(location.search);
+                for (const key of [...next.keys()]) {
+                    if (!LOCAL_PARAMS.has(key) || (key === "sort" && !Object.hasOwn(SORT_VALUES, this.sort.replace(/^-/, "")))) {
+                        next.delete(key);
+                    }
+                }
+                this.sort = queryValue(next, "sort");
+                next.set("no_default", "1");
+                this.replaceQuery(next);
+                this.unsupported = false;
+                document.querySelector("[data-offline-list-search] input")?.focus();
+            },
+            replaceQuery(params) {
+                history.replaceState(history.state, "", this.queryPath(params));
+            },
+            queryPath(params) {
+                const query = params.toString();
+                return location.pathname + (query ? "?" + query : "");
             },
 
             // CSP-konforme Getter (als Methoden aufgerufen) — s. o.
@@ -200,6 +385,7 @@
                     console.error("[offline-client-list] remove", e);
                 }
             },
-        }));
+            };
+        });
     });
 })();

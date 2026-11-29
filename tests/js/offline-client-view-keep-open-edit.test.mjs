@@ -564,6 +564,7 @@ describe("offline client view binds an open form to the key it was read with", (
         window.offlineClient.getOfflineClient.mockImplementationOnce(() => pending.promise);
 
         const loading = component.load();
+        await vi.waitFor(() => expect(window.offlineClient.getOfflineClient).toHaveBeenCalledTimes(2));
         key.set("epoch-2");
         window.dispatchEvent(new CustomEvent("offline-unsynced-count", { detail: { count: 0 } }));
         pending.resolve(bundle());
@@ -572,7 +573,8 @@ describe("offline client view binds an open form to the key it was read with", (
 
         // The signal was dropped: no rebuild after the one in flight.
         expect(window.offlineClient.getOfflineClient).toHaveBeenCalledTimes(2);
-        expect(component.data.events.every((e) => e.editing === false)).toBe(true);
+        expect(component.data).toBeNull();
+        expect(component.showLockedDossier).toBe(true);
         expect(component.editValues).toEqual({});
     });
 
@@ -600,21 +602,17 @@ describe("offline client view binds an open form to the key it was read with", (
         key.set(null);
         await component.load();
 
-        expect(workItemByPk(component, PK_WI_A).editing).toBe(false);
+        expect(component.data).toBeNull();
+        expect(component.showLockedDossier).toBe(true);
         expect(component.wiValues).toEqual({});
     });
 
-    it("closes the form when the crypto session offers no key epoch", async () => {
-        // A stale cached crypto script without keyEpoch next to this view must
-        // not switch the binding off silently.
+    it("does not render a dossier when the crypto session offers no key epoch", async () => {
         window.crypto_session = { awaitReady: async () => {} };
         const component = await makeLoadedComponent();
-        component.startEdit(eventByPk(component, PK_EVENT_A));
-        component.editValues.note = "draft of the previous session";
 
-        await component._reconcile();
-
-        expect(eventByPk(component, PK_EVENT_A).editing).toBe(false);
+        expect(component.data).toBeNull();
+        expect(component.showLockedDossier).toBe(true);
         expect(component.editValues).toEqual({});
     });
 

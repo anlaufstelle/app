@@ -145,7 +145,7 @@ def apply_entity_list_filters(queryset, facility, user, context):
             Event.objects.for_facility(facility)
             .visible_to(user)
             .filter(
-                readable_person_filter(),
+                readable_person_filter(facility),
                 is_deleted=False,
                 **{f"{context['entity_type']}_id": OuterRef("pk")},
             )

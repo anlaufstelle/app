@@ -10,7 +10,7 @@ from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 
 from core.constants import RECENT_VISIT_MAX_AGE_DAYS, RECENT_VISIT_MAX_PER_USER
-from core.models import AuditLog, Client, DocumentType
+from core.models import AuditLog, Client, DocumentType, Settings
 from core.models.activity import Activity
 from core.models.recent_client_visit import RecentClientVisit
 from core.models.workitem import DeletionRequest
@@ -824,6 +824,8 @@ def create_client(facility, user, **data):
     if actor_facility_id is None or actor_facility_id != facility.pk:
         raise ValidationError(CLIENT_OTHER_FACILITY_MESSAGE)
     lock_dynamic_protection(facility.pk)
+    if Settings.objects.filter(facility=facility, feature_clients=False).exists():
+        raise ValidationError(_("Das Modul „Personen“ ist ausgeschaltet."))
     document_type = resolve_entity_document_type(
         facility, _normalize_document_type_kwarg(data), entity_type=DocumentType.EntityType.CLIENT, use_default=True
     )

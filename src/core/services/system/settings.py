@@ -1,9 +1,14 @@
 """Service layer for facility Settings with audit logging."""
 
+from django.core.exceptions import ValidationError
 from django.db import transaction
+from django.urls import reverse
+from django.utils.html import format_html
+from django.utils.translation import gettext as _
 
 from core.models import AuditLog, DocumentType, Settings
 from core.models.settings import DEFAULT_DOCUMENT_TYPE_FIELDS, LEGAL_HOLD_SETTINGS
+from core.modules import MODULES
 from core.services.audit.detail_policy import validate_audit_detail
 from core.services.security import check_version_conflict
 
@@ -15,6 +20,7 @@ from core.services.security import check_version_conflict
 # Retention, K-Anonymisierung und Trigram-Schwelle koennen ohne Audit-Diff
 # nicht unbemerkt bleiben.
 _AUDIT_FIELDS = (
+    *(module.field for module in MODULES.values()),
     # Stammdaten
     "facility_full_name",
     *DEFAULT_DOCUMENT_TYPE_FIELDS.values(),
@@ -87,6 +93,7 @@ _AUDIT_EXEMPT = ("facility", "updated_at")
 # No-Values-Policy und test_settings_audit_does_not_leak_values).
 _AUDIT_VALUE_FIELDS = frozenset(
     {
+        *(module.field for module in MODULES.values()),
         "session_timeout_minutes",
         # Refs #1868: das absolute Sitzungs-Maximum ist ein rein numerischer
         # Sicherheits-Schwellwert ohne PII — ein Hochsetzen (Aufweichen des
@@ -193,6 +200,39 @@ def _changed_values(before, after, changed):
     }
 
 
+def validate_clients_disable(facility):
+    from core.services.system.bans import get_active_bans
+
+    document_types = list(
+        DocumentType.objects.for_facility(facility)
+        .filter(is_active=True)
+        .exclude(min_contact_stage__isnull=True)
+        .exclude(min_contact_stage="")
+        .order_by("name")
+        .values_list("name", flat=True)
+    )
+    person_ban_count = sum(ban["client"] is not None for ban in get_active_bans(facility))
+    errors = []
+    if document_types:
+        errors.append(
+            format_html(
+                _("Dokumentationstypen mit Mindest-Kontaktstufe: {}. <a href='{}'>Dokumentationstypen bearbeiten</a>"),
+                ", ".join(document_types),
+                reverse("core:config_doctype_list"),
+            )
+        )
+    if person_ban_count:
+        errors.append(
+            format_html(
+                _("Aktive personenbezogene Hausverbote: {}. <a href='{}'>Hausverbote im Zeitstrom prüfen</a>"),
+                person_ban_count,
+                reverse("core:zeitstrom") + "#zeitstrom-bans-slot",
+            )
+        )
+    if errors:
+        raise ValidationError(errors)
+
+
 @transaction.atomic
 def update_settings(settings_obj, user, *, expected_updated_at=None, **fields):
     """Update a Settings instance and write a SETTINGS_CHANGE audit entry.
@@ -204,9 +244,16 @@ def update_settings(settings_obj, user, *, expected_updated_at=None, **fields):
     ``expected_updated_at`` enables optimistic locking (Refs #531) — when the
     DB-side ``updated_at`` differs, a ``ValidationError`` is raised.
     """
-    lock_settings_protection(settings_obj, *(fields.get(name) for name in DEFAULT_DOCUMENT_TYPE_FIELDS.values()))
+    client_transition = "feature_clients" in fields and fields["feature_clients"] != settings_obj.feature_clients
+    lock_settings_protection(
+        settings_obj,
+        *(fields.get(name) for name in DEFAULT_DOCUMENT_TYPE_FIELDS.values()),
+        exclusive=client_transition,
+    )
     check_version_conflict(settings_obj, expected_updated_at)
     before = _snapshot(settings_obj)
+    if client_transition and not fields["feature_clients"]:
+        validate_clients_disable(settings_obj.facility)
     for key, value in fields.items():
         if key not in _AUDIT_FIELDS and key != "facility":
             raise ValueError(f"Feld '{key}' darf nicht aktualisiert werden.")
@@ -280,7 +327,7 @@ __all__ = [
 ]
 
 
-def lock_settings_protection(settings_obj, *default_document_types):
+def lock_settings_protection(settings_obj, *default_document_types, exclusive=False):
     """Take shared protection gates before Settings rows and audit (Refs #2525).
 
     PostgreSQL checks the default document type FK at commit, after the audit
@@ -291,7 +338,7 @@ def lock_settings_protection(settings_obj, *default_document_types):
 
     facility_ids = {settings_obj.facility_id}
     facility_ids.update(document_type.facility_id for document_type in default_document_types if document_type)
-    lock_dynamic_protection_many(facility_ids)
+    lock_dynamic_protection_many(facility_ids, exclusive=exclusive)
 
 
 def lock_current_settings(facility):

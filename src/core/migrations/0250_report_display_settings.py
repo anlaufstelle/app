@@ -26,7 +26,7 @@ ALTER TABLE core_reportdisplaysetting DISABLE ROW LEVEL SECURITY;
 
 class Migration(migrations.Migration):
     dependencies = [
-        ("core", "0233_knowledge_article_sensitivity"),
+        ("core", "0244_feature_clients"),
     ]
 
     operations = [

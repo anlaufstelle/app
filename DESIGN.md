@@ -50,6 +50,7 @@ Schriften und die Abstände der Geschwisterlisten. Es entsteht kein zweites Them
 | Facility legal holds | Existing list frame, native selects and Datenschutz subnav | Facility-wide register under Datenschutz, configuration under facility settings | Active holds by default, overdue reviews first, target links respect record visibility | Role, filters and narrow browser viewport |
 | Article holds | Existing settings fieldsets, list frame, and article cards | Legal Holds in facility settings and the Knowledgebase editorial area | Accessible checkboxes, separate hold form, protected read view, dated review and justified release | Role, keyboard and narrow browser viewport |
 | Article trash | Shared list frame and pagination, article confirmation page, existing deletion-request review | Papierkorb der Wissensredaktion | Rollenabhängiger Zugriff, Bestätigung auf eigener Seite, Tabellenzeilen mobil mit Feldlabels | Chromium mit beiden Löschverfahren und schmalem Viewport |
+| Home and timeline | `core:home`, `core:dashboard`, `core:zeitstrom` and the shared navigation | Role dashboard and offline navigation | Role-specific home at `/`, timeline online and offline at `/zeitstrom/` | Navigation, legacy link and offline fallback checks |
 | Quick actions | partials/_quick_create_actions.html and _quick_create_pin.html | Existing role-gated links | Desktop disclosure in the scrollable sidebar area; mobile primary action + disclosure; native order select | Pins, focus, storage-failure and role tests |
 | Tally | Zeitstrom tally tiles and value dialog | Central tally eligibility and offline snapshot | One action stretches over the tile; short single choices have separate 44 px targets; mixed values use native controls. Native constraints also guard offline submissions before queueing. | Keyboard, mobile, undo, offline replay and stale options |
 
@@ -228,3 +229,8 @@ die Tagesgruppen für Kontakte und die Auswertung von Berichtshistorien
 folgen weiterhin den jeweiligen Fachdaten.
 
 **Berichtsspalten.** Berichtskarten und Berichtsspalten nutzen dieselben Schaltflächen zum Verschieben und dieselbe Statusansage. Die Spaltenauswahl verwendet native Checkboxen. Vorschau und Downloads übernehmen die gemeinsame geschützte Datenprojektion.
+
+**Module und Offline-Ansicht.** Navigation und Schnellaktionen folgen den wirksamen
+Einrichtungsmodulen und der Rolle. Der gemeinsame Seitenrahmen kennzeichnet den
+lokalen Datenstand. Lokal verfügbare Filter und Aktionen gehören zum jeweiligen
+Arbeitsbereich und bewahren beim Rückweg den gewählten Ausschnitt.

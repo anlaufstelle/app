@@ -33,12 +33,14 @@ from core.services.list_columns import creator_column_context
 from core.services.scoping import get_scoped_object
 from core.utils.ratelimit import ratelimit
 from core.views.mixins import (
+    ClientsOrLeadRequiredMixin,
+    ClientsRequiredMixin,
     FacilityAdminRequiredMixin,
     StaffRequiredMixin,
     is_pending_deletion_request_conflict,
 )
 from core.views.standard_table import StandardTableMixin
-from core.views.utils import object_back_link
+from core.views.utils import client_record_route, client_records_route, object_back_link
 
 logger = logging.getLogger(__name__)
 
@@ -47,7 +49,7 @@ logger = logging.getLogger(__name__)
     ratelimit(key="user", rate=RATELIMIT_MUTATION, method="POST", block=True),
     name="post",
 )
-class ClientDeleteRequestView(StaffRequiredMixin, View):
+class ClientDeleteRequestView(StaffRequiredMixin, ClientsOrLeadRequiredMixin, View):
     """Fachkraft stellt Vier-Augen-Loeschantrag fuer eine Person."""
 
     def get(self, request, pk):
@@ -66,7 +68,7 @@ class ClientDeleteRequestView(StaffRequiredMixin, View):
                 # Objekt-Eltern (Konzept #1802 §3.4): der Antrag wird AUS der
                 # Personenakte gestellt — bisher gab es einen Rueckweg nur im
                 # Sonderzweig „laeuft schon ein Antrag".
-                "back_link": object_back_link("core:client_detail", client.pseudonym, pk=client.pk),
+                "back_link": object_back_link(client_record_route(request.user), client.pseudonym, pk=client.pk),
                 # Refs #1736 (A): laeuft schon ein Antrag, gibt es hier nichts
                 # mehr zu beantragen — statt eines wirkungslosen Formulars
                 # zeigt die Seite den Wartezustand.
@@ -91,7 +93,7 @@ class ClientDeleteRequestView(StaffRequiredMixin, View):
                     "Es wurde kein neuer Antrag angelegt, die eingegebene Begründung wurde nicht übernommen."
                 ),
             )
-            return redirect("core:client_detail", pk=pk)
+            return redirect(client_record_route(request.user), pk=pk)
         reason = (request.POST.get("reason") or "").strip()
         if not reason:
             messages.error(request, _("Bitte eine Begründung angeben."))
@@ -111,7 +113,7 @@ class ClientDeleteRequestView(StaffRequiredMixin, View):
             # ein 500 (Muster ``ClientRestoreView``). Die Akte selbst ist dann
             # nicht mehr erreichbar — deshalb zurueck auf die Personenliste.
             messages.error(request, exc.messages[0] if exc.messages else str(exc))
-            return redirect("core:client_list")
+            return redirect(client_records_route(request.user))
         except IntegrityError as exc:
             if not is_pending_deletion_request_conflict(exc):
                 raise
@@ -129,7 +131,7 @@ class ClientDeleteRequestView(StaffRequiredMixin, View):
                     "Es wurde kein neuer Antrag angelegt, die eingegebene Begründung wurde nicht übernommen."
                 ),
             )
-            return redirect("core:client_detail", pk=pk)
+            return redirect(client_record_route(request.user), pk=pk)
         if not created:
             # Refs #2015 (Review): Der Service hat den bestehenden Antrag
             # zurueckgeliefert — seit dem Zeilenlock (Refs #2017) der REGELFALL
@@ -143,7 +145,7 @@ class ClientDeleteRequestView(StaffRequiredMixin, View):
                     "Es wurde kein neuer Antrag angelegt, die eingegebene Begründung wurde nicht übernommen."
                 ),
             )
-            return redirect("core:client_detail", pk=pk)
+            return redirect(client_record_route(request.user), pk=pk)
         messages.success(
             request,
             _(
@@ -151,7 +153,7 @@ class ClientDeleteRequestView(StaffRequiredMixin, View):
                 "zweiten Person mit dem Recht „Löschbestätigung“ bestätigt werden."
             ),
         )
-        return redirect("core:client_detail", pk=pk)
+        return redirect(client_record_route(request.user), pk=pk)
 
 
 @method_decorator(
@@ -171,9 +173,9 @@ class ClientRestoreView(FacilityAdminRequiredMixin, View):
             restore_client(client, request.user)
         except ValidationError as exc:
             messages.error(request, exc.messages[0] if exc.messages else str(exc))
-            return redirect("core:client_trash")
+            return redirect(client_records_route(request.user, trash=True))
         messages.success(request, _("Person wiederhergestellt."))
-        return redirect("core:client_detail", pk=pk)
+        return redirect(client_record_route(request.user), pk=pk)
 
 
 @method_decorator(
@@ -195,7 +197,7 @@ class ClientAnonymizeView(FacilityAdminRequiredMixin, View):
             anonymize_client_now(client, request.user)
         except ValidationError as exc:
             messages.error(request, exc.messages[0] if exc.messages else str(exc))
-            return redirect("core:client_trash")
+            return redirect(client_records_route(request.user, trash=True))
         # Refs #2085: the message must not claim that everything is erased
         # already. The person is — pseudonym, notes, extra fields, case and
         # live event contents go within the request. Earlier versions of the
@@ -214,10 +216,10 @@ class ClientAnonymizeView(FacilityAdminRequiredMixin, View):
                 "oder eine gleichzeitige Bearbeitung zurückhält, holt ein späterer Lauf nach."
             ),
         )
-        return redirect("core:client_trash")
+        return redirect(client_records_route(request.user, trash=True))
 
 
-class ClientTrashView(FacilityAdminRequiredMixin, StandardTableMixin, View):
+class ClientTrashView(FacilityAdminRequiredMixin, ClientsRequiredMixin, StandardTableMixin, View):
     """Papierkorb-Liste: alle soft-deleteten Personen einer Einrichtung."""
 
     table_kind = "clients_trash"

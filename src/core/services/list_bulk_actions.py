@@ -58,11 +58,11 @@ def bulk_actions(user, list_kind):
         return [("approve", _("Genehmigen")), ("reject", _("Ablehnen"))]
     if not user.is_staff_or_above:
         return []
-    if list_kind == "clients":
+    if list_kind == "clients" and "clients" in user.facility_features:
         return [("request_delete", _("Löschantrag stellen"))]
     if list_kind == "events":
         return [("delete", _("Löschen oder Löschantrag stellen"))]
-    if list_kind == "cases":
+    if list_kind == "cases" and "cases" in user.facility_features:
         actions = [("assign", _("Fallverantwortliche Fachkraft ändern"))]
         if user.is_lead_or_admin:
             actions += [("close", _("Fälle schließen")), ("reopen", _("Fälle wiedereröffnen"))]
@@ -101,7 +101,7 @@ def _objects(request, kind, ids):
         objects = (
             Event.objects.for_facility(facility)
             .visible_to(user)
-            .filter(readable_person_filter(), is_deleted=False)
+            .filter(readable_person_filter(facility), is_deleted=False)
             .select_related("document_type", "client")
         )
     elif kind == "cases":

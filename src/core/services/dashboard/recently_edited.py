@@ -75,11 +75,10 @@ def dashboard_recently_edited(facility, user):
     if facility is None or user.facility_id != facility.pk or not user.is_assistant_or_above:
         return []
 
-    targets = {
-        Event: events_for_feed_read(facility, user),
-        Client: Client.objects.for_facility(facility).filter(is_deleted=False, is_active=True),
-    }
-    if user.is_staff_or_above:
+    targets = {Event: events_for_feed_read(facility, user)}
+    if "clients" in user.facility_features:
+        targets[Client] = Client.objects.for_facility(facility).filter(is_deleted=False, is_active=True)
+    if user.is_staff_or_above and "cases" in user.facility_features:
         targets[Case] = cases_with_live_client().for_facility(facility)
 
     edits = {}

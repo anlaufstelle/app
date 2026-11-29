@@ -119,11 +119,20 @@ class TestZeitstromView:
         assert response.status_code == 200
         assert "Zeitstrom" in response.content.decode()
 
-    def test_zeitstrom_is_root_url(self, client, staff_user):
+    def test_start_and_zeitstrom_have_separate_routes(self, client, staff_user):
         client.force_login(staff_user)
-        response = client.get("/")
-        assert response.status_code == 200
-        assert "Zeitstrom" in response.content.decode()
+        home = client.get("/")
+        assert home.status_code == 200
+        assert b'data-testid="operational-dashboard"' in home.content
+        assert b'data-testid="zeitstrom-head"' not in home.content
+        assert reverse("core:zeitstrom") == "/zeitstrom/"
+        assert b'data-testid="zeitstrom-head"' in client.get("/zeitstrom/").content
+
+    def test_legacy_root_filter_link_redirects_to_zeitstrom(self, client, staff_user):
+        client.force_login(staff_user)
+        response = client.get("/?date=2026-11-29&time_filter=all&view=feed")
+        assert response.status_code == 302
+        assert response.url == "/zeitstrom/?date=2026-11-29&time_filter=all&view=feed"
 
     def test_zeitstrom_requires_auth(self, client):
         response = client.get(reverse("core:zeitstrom"))

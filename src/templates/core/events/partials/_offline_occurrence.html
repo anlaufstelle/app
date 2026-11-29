@@ -1,0 +1,20 @@
+{% load date_input i18n %}
+<div>
+    <label for="{{ input_id }}" class="block text-xs font-medium text-ink-soft mb-1">{% trans "Zeitpunkt" %}</label>
+    <input id="{{ input_id }}" type="datetime-local" {% app_date_attrs "datetime-local" %} x-model="createOccurredAt"
+           @change="onOccurredAtInput" :aria-invalid="dstAriaInvalid"
+           class="w-full rounded-md border-subtle text-sm" data-testid="{{ testid }}"
+           aria-describedby="{{ input_id }}-error">
+    <div x-show="showDstFold" x-cloak class="mt-2">
+        <label for="{{ input_id }}-fold" class="block text-xs font-medium text-ink-soft mb-1">{% trans "Welche der beiden Stunden?" %}</label>
+        <select id="{{ input_id }}-fold" x-model="occurredAtFold" @change="onFoldChange"
+                aria-describedby="{{ input_id }}-error" :aria-invalid="dstFoldAriaInvalid"
+                class="w-full rounded-md border-subtle text-sm" data-offline-occurred-fold>
+            <option value="">{% trans "– bitte wählen –" %}</option>
+            <option value="0">{% trans "Sommerzeit — erste Stunde (MESZ)" %}</option>
+            <option value="1">{% trans "Winterzeit — zweite Stunde (MEZ)" %}</option>
+        </select>
+    </div>
+    <p id="{{ input_id }}-error" x-show="dstError" x-cloak class="mt-2 text-sm text-red-600"
+       role="alert" x-text="dstError"></p>
+</div>

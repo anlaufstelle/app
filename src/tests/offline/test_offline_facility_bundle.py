@@ -95,6 +95,7 @@ class TestBuildFacilityOfflineBundleService:
     def test_bundle_has_metadata(self, facility, staff_user):
         bundle = build_facility_offline_bundle(staff_user, facility)
         assert bundle["schema_version"] == FACILITY_BUNDLE_SCHEMA_VERSION
+        assert bundle["user_pk"] == str(staff_user.pk)
         assert "generated_at" in bundle
         assert "expires_at" in bundle
         assert bundle["ttl"] == BUNDLE_TTL_SECONDS == 48 * 3600
@@ -110,13 +111,26 @@ class TestBuildFacilityOfflineBundleService:
         assert "workitems" not in bundle
         assert set(bundle.keys()) == {
             "schema_version",
+            "user_pk",
+            "navigation",
             "generated_at",
             "ttl",
             "expires_at",
             "document_types",
+            "workitem_document_types",
             "assignable_users",
+            "features",
             "tally",
         }
+
+    def test_neutral_shell_navigation_uses_the_callers_roles(self, facility, staff_user, assistant_user):
+        staff = build_facility_offline_bundle(staff_user, facility)["navigation"]
+        assistant = build_facility_offline_bundle(assistant_user, facility)["navigation"]
+        assert "workitem" in staff["create"]
+        assert assistant["create"] == ["event"]
+        assert "cases" in staff["links"]
+        assert "cases" not in assistant["links"]
+        assert "clients" in assistant["links"]
 
     def test_bundle_lists_active_document_types(self, facility, staff_user, doc_type_contact):
         inactive = DocumentType.objects.create(
@@ -129,6 +143,20 @@ class TestBuildFacilityOfflineBundleService:
         pks = {dt["pk"] for dt in bundle["document_types"]}
         assert str(doc_type_contact.pk) in pks
         assert str(inactive.pk) not in pks
+
+    def test_task_document_type_catalogue_is_separate_and_role_limited(self, facility, staff_user, assistant_user):
+        task_type = DocumentType.objects.create(
+            facility=facility,
+            name="Schichtaufgabe",
+            entity_type=DocumentType.EntityType.WORKITEM,
+            sensitivity=DocumentType.Sensitivity.NORMAL,
+        )
+        staff = build_facility_offline_bundle(staff_user, facility)
+        assistant = build_facility_offline_bundle(assistant_user, facility)
+
+        assert str(task_type.pk) in {kind["pk"] for kind in staff["workitem_document_types"]}
+        assert str(task_type.pk) not in {kind["pk"] for kind in staff["document_types"]}
+        assert assistant["workitem_document_types"] == []
 
     def test_bundle_document_types_sorted_by_sort_order_then_name(self, facility, staff_user):
         """Refs #1498 (Regressionsanker): das Facility-Bundle sortiert bereits

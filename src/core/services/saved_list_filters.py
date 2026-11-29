@@ -34,6 +34,12 @@ class SavedFilterConflictError(Exception):
 
 
 def _check_access(facility, user, kind):
+    if kind in {"clients", "clients_trash"} and "clients" not in user.facility_features:
+        raise Http404
+    if kind in {"cases", "cases_trash"} and "cases" not in user.facility_features:
+        raise Http404
+    if kind == "workitems" and "workitems" not in user.facility_features:
+        raise Http404
     if kind in EXTENDED_LISTS:
         EXTENDED_LISTS[kind].check_access(facility, user)
         return

@@ -15,6 +15,7 @@ from __future__ import annotations
 from django.utils.translation import gettext_lazy as _
 
 from core.models import DocumentType, FieldTemplate
+from core.modules import FILE_VAULT_DISABLED_VALUE, module_enabled
 from core.services.attachments import context as attachments_context
 from core.services.attachments.context import build_prior_versions, resolve_file_entries
 from core.services.compliance import user_can_see_field
@@ -68,7 +69,9 @@ def filtered_server_data_json(user, event):
         )
         if not user_can_see_field(user, doc_sensitivity, field_sensitivity):
             continue
-        if isinstance(value, dict) and (value.get("__file__") or value.get("__files__")):
+        if _is_file_marker(value):
+            if not module_enabled(event.facility, "file_vault"):
+                continue
             if value.get("__files__"):
                 result[slug] = {
                     "__files__": True,
@@ -163,6 +166,8 @@ def _build_field_display_entry(
         }
 
     if _is_file_marker(value):
+        if "file_vault" not in getattr(user, "facility_features", ("file_vault",)):
+            return {"label": ft.name if ft else key, "value": FILE_VAULT_DISABLED_VALUE, "orphaned": orphaned}
         file_entries = resolve_file_entries(value, attachments_by_pk, predecessor_index)
         if file_entries:
             first = file_entries[0]
@@ -238,7 +243,12 @@ def _build_secondary_action_flags(event, user):
     # sonst zeigt die Personenakte weiter den Freitext-Titel eines gelöschten
     # Falls und verlinkt ins Leere. Der Wert trägt beide Flächen: die ⋮-Aktion
     # „Zum Fall" UND das Kontext-Badge im Objektkopf (detail.html).
-    show_to_case = event.case_id is not None and user.is_staff_or_above and not event.case.is_deleted
+    show_to_case = (
+        event.case_id is not None
+        and user.is_staff_or_above
+        and module_enabled(event.facility, "cases")
+        and not event.case.is_deleted
+    )
     can_delete_event = user.is_lead_or_admin or (user.is_staff_or_above and event.created_by_id == user.pk)
     bleibt_im_menue = can_delete_event or (show_to_client and show_to_case)
     return {
@@ -265,7 +275,7 @@ def build_event_detail_context(event, user):
     doc_sensitivity = event.document_type.sensitivity
     data = event.data_json or {}
 
-    all_attachments = list(event.attachments.all())
+    all_attachments = list(event.attachments.all()) if module_enabled(event.facility, "file_vault") else []
     attachments_by_pk = {att.pk: att for att in all_attachments}
     predecessor_index = {att.superseded_by_id: att for att in all_attachments if att.superseded_by_id is not None}
 

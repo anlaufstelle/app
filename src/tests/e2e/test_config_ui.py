@@ -118,10 +118,11 @@ class TestFacilitySettingsHub:
         expect(warning_links).to_have_count(2)
 
         page.goto(f"{base_url}/verwaltung/einstellungen/", wait_until="domcontentloaded")
-        expect(page.locator("fieldset")).to_have_count(7)
+        expect(page.locator("fieldset")).to_have_count(8)
+        expect(page.get_by_role("group", name="Module", exact=True)).to_be_visible()
         expect(page.get_by_role("group", name="Legal Holds", exact=True)).to_be_visible()
         defaults = page.get_by_role("group", name="Dokumentationstypen", exact=True)
-        expect(defaults.get_by_role("combobox")).to_have_count(5)
+        expect(defaults.get_by_role("combobox")).to_have_count(6)
         expect(page.locator('input[name="facility_full_name"]')).to_be_visible()
         expect(page.locator('input[name="max_file_size_mb"]')).to_be_visible()
 
@@ -527,7 +528,7 @@ class TestDocumentTypeCrud:
             pk = match.group(1)
             expect(admin.locator('[data-testid="doctype-tally-status"]')).to_contain_text("Angeboten")
 
-            staff_page.goto(f"{base_url}/", wait_until="domcontentloaded")
+            staff_page.goto(f"{base_url}/zeitstrom/", wait_until="domcontentloaded")
             tally_row = staff_page.locator(
                 '[data-testid="tally-panel"] [data-testid^="tally-row-"]',
                 has_text=name,

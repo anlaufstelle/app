@@ -38,6 +38,7 @@ from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 
 from core.models import Client, FieldTemplate
+from core.modules import FILE_VAULT_DISABLED, module_enabled
 from core.services.dynamic_data import build_field_template_lookup, is_file_marker, normalize_file_marker
 from core.services.fk_locks import fk_lock_targets, lock_fk_targets
 
@@ -154,6 +155,9 @@ def stage_uploads(facility, user, file_fields) -> Iterator[StagedUploadBatch]:
     """
     from core.services.file_vault import prepare_encrypted_upload
 
+    if any(file_fields.values()) and not module_enabled(facility, "file_vault"):
+        raise ValidationError(FILE_VAULT_DISABLED)
+
     staged_all: list = []
     staged_by_slug: dict[str, list] = {}
     batch: StagedUploadBatch | None = None
@@ -259,6 +263,9 @@ def _iter_file_fields(owner, user, document_type, data_json=None):
     """
     from core.services.compliance import user_can_see_field
 
+    if not module_enabled(owner.facility, "file_vault"):
+        return
+
     field_templates = build_field_template_lookup(document_type)
     doc_sensitivity = document_type.sensitivity
     marker_source = owner.data_json if data_json is None else data_json
@@ -319,6 +326,8 @@ def stage_attachment_uploads(owner, user, request_files, file_fields, document_t
 
     # ADR-039 §2: die Facility kommt aus dem Owner, nie aus dem Request.
     facility = owner.facility
+    if not module_enabled(facility, "file_vault"):
+        raise ValidationError(FILE_VAULT_DISABLED)
     staged_by_key: dict[str, list] = {}
     staged_all: list = []
     # Refs #2129 (R-L7a-5): eine laufende Summe fuer den GANZEN

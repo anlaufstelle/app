@@ -33,13 +33,13 @@ def _active_sidebar_hrefs(page):
 class TestDesktopSidebarContacts:
     def test_entry_sits_directly_below_zeitstrom(self, authenticated_page, base_url):
         page = authenticated_page
-        page.goto(f"{base_url}/", wait_until="domcontentloaded")
+        page.goto(f"{base_url}/zeitstrom/", wait_until="domcontentloaded")
 
         items = sidebar_items(page)
         items.first.wait_for(state="visible", timeout=10000)
         hrefs = items.evaluate_all("els => els.map(a => a.getAttribute('href'))")
 
-        assert hrefs.index("/events/") == hrefs.index("/") + 1
+        assert hrefs.index("/events/") == hrefs.index("/zeitstrom/") + 1
         assert hrefs.index("/events/") < hrefs.index("/workitems/")
         entry = sidebar_item(page, "contacts")
         expect(entry).to_be_visible()
@@ -47,7 +47,7 @@ class TestDesktopSidebarContacts:
 
     def test_click_opens_the_contact_list(self, authenticated_page, base_url):
         page = authenticated_page
-        page.goto(f"{base_url}/", wait_until="domcontentloaded")
+        page.goto(f"{base_url}/zeitstrom/", wait_until="domcontentloaded")
 
         sidebar_item(page, "contacts").click()
         page.wait_for_url(re.compile(r"/events/$"), timeout=10000)
@@ -61,7 +61,7 @@ class TestDesktopSidebarContacts:
         sidebar_item(page, "contacts").wait_for(state="visible", timeout=10000)
         assert _active_sidebar_hrefs(page) == ["/events/"]
 
-        page.goto(f"{base_url}/", wait_until="domcontentloaded")
+        page.goto(f"{base_url}/zeitstrom/", wait_until="domcontentloaded")
         sidebar_item(page, "contacts").wait_for(state="visible", timeout=10000)
         assert _active_sidebar_hrefs(page) == ["/"]
 
@@ -76,7 +76,7 @@ class TestDesktopSidebarContacts:
 
     def test_assistant_sees_the_entry(self, assistant_page, base_url):
         page = assistant_page
-        page.goto(f"{base_url}/", wait_until="domcontentloaded")
+        page.goto(f"{base_url}/zeitstrom/", wait_until="domcontentloaded")
 
         entry = sidebar_item(page, "contacts")
         expect(entry).to_be_visible(timeout=10000)
@@ -97,7 +97,7 @@ class TestDesktopSidebarContacts:
 class TestMobileMoreContacts:
     def test_more_menu_offers_contacts_and_marks_more_as_current(self, mobile_authenticated_page, base_url):
         page = mobile_authenticated_page
-        page.goto(f"{base_url}/", wait_until="domcontentloaded")
+        page.goto(f"{base_url}/zeitstrom/", wait_until="domcontentloaded")
 
         # On the Zeitstrom the "Mehr" slot is not the current place.
         more = page.locator("[data-testid='mobile-nav-more']")
@@ -124,7 +124,7 @@ class TestMobileMoreContacts:
     def test_assistant_sees_the_mobile_entry(self, assistant_page, base_url):
         page = assistant_page
         page.set_viewport_size(MOBILE_VIEWPORT)
-        page.goto(f"{base_url}/", wait_until="domcontentloaded")
+        page.goto(f"{base_url}/zeitstrom/", wait_until="domcontentloaded")
 
         menu = open_mobile_more(page)
         menu.wait_for(state="visible", timeout=10000)
@@ -169,7 +169,7 @@ class TestZeitstromContactFigures:
     )
     def test_number_matches_the_filtered_list(self, staff_page, base_url, contact_figure_entries, testid, origin):
         page = staff_page
-        page.goto(f"{base_url}/", wait_until="domcontentloaded")
+        page.goto(f"{base_url}/zeitstrom/", wait_until="domcontentloaded")
         chip = page.get_by_test_id(testid)
         expect(chip).to_be_visible()
         count = int(chip.get_attribute("data-count"))

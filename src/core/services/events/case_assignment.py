@@ -5,6 +5,7 @@ from django.db.models import Q
 from django.utils.translation import gettext_lazy as _
 
 from core.models import Case
+from core.modules import module_enabled
 from core.services.case import cases_with_live_client
 from core.services.compliance import allowed_sensitivities_for_user
 
@@ -16,7 +17,12 @@ class CaseAssignmentError(ValidationError):
 def assignable_cases(facility, user):
     """Offer live open cases using the existing role and sensitivity policy."""
     cases = cases_with_live_client().for_facility(facility).filter(status=Case.Status.OPEN, anonymized_at__isnull=True)
-    if user is None or not user.is_staff_or_above or user.facility_id != facility.pk:
+    if (
+        user is None
+        or not user.is_staff_or_above
+        or user.facility_id != facility.pk
+        or not module_enabled(facility, "cases")
+    ):
         return cases.none()
     return cases.filter(
         Q(document_type__isnull=True) | Q(document_type__sensitivity__in=allowed_sensitivities_for_user(user))

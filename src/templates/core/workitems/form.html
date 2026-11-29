@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load i18n core_tags nav_tags %}
+{% load i18n static core_tags nav_tags %}
 
 {% block title %}{% if workitem %}{% trans "Aufgabe bearbeiten" %}{% else %}{% trans "Aufgabe erstellen" %}{% endif %} – Anlaufstelle{% endblock %}
 
@@ -10,7 +10,7 @@
     <h1 class="text-[22px] font-bold text-ink mb-6">{% if workitem %}{% trans "Aufgabe bearbeiten" %}{% else %}{% trans "Aufgabe erstellen" %}{% endif %}</h1>
 
     {% include "components/_quick_template_choices.html" %}
-    <form method="post" data-quick-template-form class="space-y-5" {% include "core/partials/_dynamic_loss_confirm_attrs.html" %}>
+    <form method="post" {% if not workitem %}{% include "core/partials/_live_offline_attributes.html" with mode="workitem" only %}{% endif %} data-quick-template-form class="space-y-5" {% include "core/partials/_dynamic_loss_confirm_attrs.html" %}>
         {% csrf_token %}
         {{ form.confirm_data_loss }}
         {% include "core/_form_errors.html" %}
@@ -87,6 +87,7 @@
             Autocomplete-Feld im anderen Zweig. Das verwaiste
             ``id_client-error`` ist entfallen (``aria-describedby``-Ziel ohne
             Referenz); angesagt wird der Fehler über ``role="alert"``.{% endcomment %}
+            {% if "clients" in features %}
             {% if client_locked %}
             <div role="group" aria-labelledby="client-pinned-label">
                 <span id="client-pinned-label" class="block text-[12px] font-bold uppercase tracking-[0.05em] text-ink-soft mb-1.5">{% trans "Person" %}</span>
@@ -111,6 +112,7 @@
             Refs #1786).{% endcomment %}
             {% include "components/_client_autocomplete.html" with autocomplete_component="clientAutocomplete" client_form=form %}
             {% endif %}
+            {% endif %}
 
             {# Zugewiesen an #}
             {% include "components/_form_field.html" with field=form.assigned_to %}
@@ -119,6 +121,7 @@
         {% include "core/partials/_dynamic_loss_warning.html" %}
         <div id="dynamic-fields">{% include "core/partials/dynamic_fields.html" %}</div>
 
+        {% if not workitem %}{% include "core/partials/_live_offline_status.html" %}{% endif %}
         <div class="flex flex-col sm:flex-row gap-2.5">
             <button type="submit" class="w-full sm:w-auto px-4 py-2 btn-primary">
                 {% trans "Speichern" %}
@@ -127,4 +130,9 @@
         </div>
     </form>
 </div>
+{% endblock %}
+
+
+{% block extra_js %}
+{% if not workitem %}<script src="{% static 'js/offline-live-create.js' %}" defer></script>{% endif %}
 {% endblock %}

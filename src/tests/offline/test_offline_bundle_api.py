@@ -1139,7 +1139,10 @@ class TestBundleWorkItemAuthoring:
         assert entry["remind_at"] == "2098-12-01"
         assert entry["recurrence"] == WorkItem.Recurrence.WEEKLY
         assert entry["assigned_to_pk"] == str(staff_user.pk)
+        assert entry["created_at"] == wi.created_at.isoformat()
+        assert entry["completed_at"] is None
         assert entry["can_edit"] is True  # Ersteller
+        assert entry["can_change_status"] is True
 
     def test_workitem_can_edit_unassigned_team_task(self, facility, client_identified, staff_user, lead_user):
         wi = self._mk_workitem(facility, client_identified, lead_user, assigned_to=None)
@@ -1152,12 +1155,14 @@ class TestBundleWorkItemAuthoring:
         bundle = build_client_offline_bundle(staff_user, facility, client_identified)
         entry = next(w for w in bundle["workitems"] if w["pk"] == str(wi.pk))
         assert entry["can_edit"] is False  # weder Ersteller/Zugewiesener/Lead
+        assert entry["can_change_status"] is False
 
     def test_assistant_cannot_edit_workitem(self, facility, client_identified, assistant_user, staff_user):
         wi = self._mk_workitem(facility, client_identified, staff_user, assigned_to=None)
         bundle = build_client_offline_bundle(assistant_user, facility, client_identified)
         entry = next(w for w in bundle["workitems"] if w["pk"] == str(wi.pk))
         assert entry["can_edit"] is False  # StaffRequired schliesst Assistenz aus
+        assert entry["can_change_status"] is True  # unzugewiesene Teamaufgabe
 
     def test_bundle_ships_assignable_users_for_staff(
         self, facility, client_identified, staff_user, lead_user, assistant_user

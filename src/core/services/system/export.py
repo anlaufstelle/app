@@ -11,6 +11,7 @@ from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 
 from core.models import DocumentType, Event, FieldTemplate
+from core.modules import module_enabled
 from core.services.compliance import user_can_see_field
 from core.services.dynamic_data import is_file_marker, option_label_map
 from core.services.facility import resolve_facility_display_name
@@ -72,7 +73,10 @@ def _get_events_queryset(facility, date_from, date_to, user=None, document_type=
     gefilterten Tabelle nicht mehr Zeilen ausgibt, als darueber stehen.
     """
     qs = Event.objects.for_facility(facility).filter(
-        readable_person_filter(), is_deleted=False, occurred_at__date__gte=date_from, occurred_at__date__lte=date_to
+        readable_person_filter(facility if user is not None else None),
+        is_deleted=False,
+        occurred_at__date__gte=date_from,
+        occurred_at__date__lte=date_to,
     )
     if document_type is not None:
         qs = qs.filter(document_type=document_type)
@@ -299,6 +303,7 @@ def render_sample_report_1_pdf(facility, stats, date_from, date_to, *, generated
             "date_from": date_from,
             "date_to": date_to,
             "stats": stats,
+            "show_person_metrics": module_enabled(facility, "clients"),
             "generated_at": generated_at,
             "completeness_messages": completeness_messages,
             # Quellenausweis (Refs #1743): dieses PDF ist das einzige hybrid

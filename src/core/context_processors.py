@@ -9,10 +9,15 @@ from django.conf import settings
 from django.db.models import Q
 from django.urls import reverse
 from django.utils import timezone
+from django.utils.functional import SimpleLazyObject
 
 from core.models import WorkItem
 from core.services.review_counts import PendingReviewCounts
 from core.services.workitem_visibility import workitems_for_read
+
+
+def features(request):
+    return {"features": SimpleLazyObject(lambda: getattr(request.user, "facility_features", frozenset()))}
 
 
 @lru_cache(maxsize=1)

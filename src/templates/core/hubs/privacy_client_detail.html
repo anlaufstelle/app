@@ -1,0 +1,68 @@
+{% extends "base.html" %}
+{% load i18n nav_tags %}
+
+{% block title %}{{ client.pseudonym }} – Anlaufstelle{% endblock %}
+
+{% block content %}
+{% back_link %}
+<h1 class="text-[22px] font-bold text-ink mb-4">{{ client.pseudonym }}</h1>
+{% subnav "datenschutz" %}
+
+<section class="card p-4 mb-4">
+    <h2 class="text-[15px] font-semibold text-ink mb-2">{% trans "Auskunft und Datenübertragbarkeit" %}</h2>
+    <div class="flex flex-wrap gap-2">
+        <a class="btn-secondary inline-flex items-center min-h-[44px] px-3" href="{% url 'core:client_export_pdf' client.pk %}">{% trans "PDF-Auskunft (Art. 15)" %}</a>
+        <a class="btn-secondary inline-flex items-center min-h-[44px] px-3" href="{% url 'core:client_export_json' client.pk %}">{% trans "JSON-Export (Art. 20)" %}</a>
+    </div>
+</section>
+
+{% if client.is_deleted %}
+{% if user.is_facility_admin %}
+<section class="card p-4">
+    <h2 class="text-[15px] font-semibold text-ink mb-2">{% trans "Papierkorb" %}</h2>
+    {% if not client.merged_into_id %}
+    <form method="post" action="{% url 'core:client_restore' client.pk %}">
+        {% csrf_token %}
+        <button type="submit" class="btn-secondary min-h-[44px] px-3">{% trans "Person wiederherstellen" %}</button>
+    </form>
+    {% endif %}
+    <form method="post" action="{% url 'core:client_anonymize' client.pk %}" class="mt-2"
+          data-confirm="{% trans 'Person endgültig anonymisieren? Eine Wiederherstellung ist danach nicht mehr möglich.' %}">
+        {% csrf_token %}
+        <button type="submit" class="btn-secondary min-h-[44px] px-3">{% trans "Jetzt endgültig anonymisieren" %}</button>
+    </form>
+</section>
+{% endif %}
+{% elif client.is_active %}
+<section class="card p-4 mb-4">
+    <h2 class="text-[15px] font-semibold text-ink mb-2">{% trans "Berichtigung, Löschung und Aufbewahrung" %}</h2>
+    <div class="flex flex-wrap gap-2">
+        <a class="btn-secondary inline-flex items-center min-h-[44px] px-3" href="{% url 'core:rectification_create' client.pk %}">{% trans "Berichtigung beantragen (Art. 16)" %}</a>
+        <a class="btn-secondary inline-flex items-center min-h-[44px] px-3" href="{% url 'core:client_delete_request' client.pk %}">{% trans "Löschung beantragen (Art. 17)" %}</a>
+        <a class="btn-secondary inline-flex items-center min-h-[44px] px-3" href="{% url 'core:client_legal_hold' client.pk %}">{% trans "Legal Hold verwalten" %}</a>
+    </div>
+</section>
+
+<section class="card p-4">
+    <h2 class="text-[15px] font-semibold text-ink mb-2">{% trans "Einschränkung der Verarbeitung (Art. 18)" %}</h2>
+    {% if client.processing_restricted %}
+    <form method="post" action="{% url 'core:client_lift_processing_restriction' client.pk %}">
+        {% csrf_token %}
+        <p class="text-ink-soft text-sm mb-2">{% trans "Die Verarbeitung ist eingeschränkt." %}</p>
+        <button type="submit" class="btn-secondary min-h-[44px] px-3">{% trans "Einschränkung aufheben" %}</button>
+    </form>
+    {% else %}
+    <form method="post" action="{% url 'core:client_restrict_processing' client.pk %}">
+        {% csrf_token %}
+        <label for="privacy-restriction-reason" class="block text-sm font-semibold mb-2">{% trans "Grund der Einschränkung" %}</label>
+        <div class="flex flex-wrap gap-2">
+            <select id="privacy-restriction-reason" name="reason" class="input min-h-[44px]">
+                {% for value, label in restriction_reasons %}<option value="{{ value }}">{{ label }}</option>{% endfor %}
+            </select>
+            <button type="submit" class="btn-secondary min-h-[44px] px-3">{% trans "Verarbeitung einschränken" %}</button>
+        </div>
+    </form>
+    {% endif %}
+</section>
+{% endif %}
+{% endblock %}

@@ -1,4 +1,4 @@
-{% load i18n static %}
+{% load i18n static tz %}
 <!DOCTYPE html>
 {% comment %}
 Basistemplate der precachten Offline-Shells (Refs #1966).
@@ -51,6 +51,7 @@ WAS BEWUSST NICHT HIER STEHT — und warum es trotzdem funktioniert:
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>{% block title %}Anlaufstelle{% endblock %}</title>
     <link rel="stylesheet" href="{% static 'css/styles.css' %}">
+    <link rel="stylesheet" href="{% static 'css/quick-create.css' %}">
     {% include "components/_document_head.html" %}
     {# Refs #1660: identische htmx-Konfiguration wie base.html — Begruendung dort. #}
     <meta name="htmx-config" content='{"includeIndicatorStyles": false, "attributesToSettle": ["class", "width", "height"]}'>
@@ -66,12 +67,16 @@ WAS BEWUSST NICHT HIER STEHT — und warum es trotzdem funktioniert:
     <script src="{% static 'js/date-input-i18n.js' %}" defer></script>
     {# Refs #2783: after date-input-i18n.js (its submit listener may cancel a save first), before Alpine starts. #}
     <script src="{% static 'js/stopwatch.js' %}" defer></script>
+    <script src="{% static 'js/quick-create.js' %}" defer></script>
+    <script src="{% static 'js/offline-shell.js' %}" defer></script>
+    <script src="{% static 'js/contextual-back-link.js' %}" defer></script>
     <script src="{% static 'js/alpine-csp.min.js' %}" defer></script>
     {# Umami-Web-Analytics (Refs #1602/#1604) — haengt an der Deploy-Konfiguration, nicht an der Sitzung. #}
     {% include "partials/_umami.html" %}
     {% block extra_head %}{% endblock %}
 </head>
-<body class="h-full overflow-x-hidden"
+{% get_current_timezone as offline_app_timezone %}
+<body class="h-full overflow-x-hidden" data-offline-shell data-app-timezone="{{ offline_app_timezone }}"
       {% block offline_feedback_attrs %}{% endblock %}
       data-i18n-offline-client-available="{% trans 'Person ist jetzt offline verfügbar.' %}"
       data-i18n-offline-worker-unavailable="{% trans 'Person lokal gespeichert, aber Offline-Seiten sind auf diesem Gerät derzeit nicht verfügbar.' %}"
@@ -89,45 +94,19 @@ WAS BEWUSST NICHT HIER STEHT — und warum es trotzdem funktioniert:
         {% trans "Zum Inhalt springen" %}
     </a>
 
-    {% comment %}Refs #2136 (N-2): protection against onlookers / shoulder surfing.
-
-    The button sits directly behind the skip link and is therefore the first
-    focusable element of the page (WCAG 2.1.1) — whoever works in the presence
-    of a threatening person reaches it with one Tab. It sticks to the top right
-    (Refs #2660: 0 px high bar without an opaque surface, "Verlassen" on mobile,
-    the full text from md) and is visible on EVERY signed-in page, on mobile
-    too: the bottom nav keeps its five slots, and inside the "Mehr" menu the
-    button would hide behind a tap. Unlike base.html without the md:ml-60
-    indentation: the shell has no fixed sidebar but the static bar from
-    _offline_navigation.html.
-
-    Space for the button (Refs #2660): the offline navigation is at least 60 px
-    high, so the content below it starts under the button's 48 px. The
-    navigation row itself and the status bars start at y = 0 and keep
-    ``pr-36 md:pr-56`` (144/224 px) free on the right (on the coloured bars
-    themselves via a child variant on ``#offline-status``, never on the sticky
-    wrapper, which would leave a transparent tap-catching strip) — the button needs 136 px
-    (mobile) and 208 px (from md) from the right edge, measured with a wide
-    fallback font.
-
-    The sticky wrapper also encloses the offline status bar (which carried the
-    stickiness itself before, Refs #1495): two separate sticky elements on top-0
-    would overlap instead of stacking. The markup here is deliberately static and
-    WITHOUT session context — the shell must stay byte-identical (Refs #1966);
-    target address and privacy-screen switch are read by quick-exit.js offline
-    from the localStorage mirror of the online pages.
-    {% endcomment %}
-    <div class="sticky top-0 z-50">
-        <div id="quick-exit-bar" class="flex h-0 items-start justify-end px-4 md:px-8">
-            <button type="button" id="quick-exit-button" data-testid="quick-exit-button"
-                    aria-keyshortcuts="Control+Shift+X Shift+Escape"
-                    aria-label="{% trans 'Schnell verlassen' %}"
-                    title="{% trans 'Verdeckt den Inhalt sofort, beendet die Sitzung und öffnet eine neutrale Seite. Ungespeicherte Eingaben gehen dabei verloren. Tastenkürzel: Strg+Umschalt+X oder Umschalt+Esc.' %}"
-                    class="mt-1 inline-flex items-center justify-center gap-1.5 min-h-[44px] min-w-[44px] px-3 rounded-md border border-red-200 bg-red-50 text-[13px] font-semibold text-red-700 hover:bg-red-100">
-                <svg aria-hidden="true" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15.75 9V5.25A2.25 2.25 0 0 0 13.5 3h-6a2.25 2.25 0 0 0-2.25 2.25v13.5A2.25 2.25 0 0 0 7.5 21h6a2.25 2.25 0 0 0 2.25-2.25V15m3 0 3-3m0 0-3-3m3 3H9"/></svg>
-                <span class="md:hidden">{% trans "Verlassen" %}</span>
-                <span class="hidden md:inline">{% trans "Schnell verlassen" %}</span>
-            </button>
+    <div class="sticky top-0 z-30 md:ml-60">
+        <div id="quick-exit-bar" class="flex flex-wrap items-center gap-2 bg-canvas px-4 md:px-8 py-2">
+            <div class="shrink-0 cursor-pointer md:order-last md:ml-auto">
+                {% include "partials/_quick_exit_button.html" %}
+            </div>
+            <div id="application-header-search" class="flex-[1_1_9rem] min-w-0" data-testid="header-search">
+                {% block header_search %}
+                <div class="relative pl-8 pr-3 py-3 rounded-md border border-subtle bg-canvas text-[13px] text-ink-muted">
+                    <svg aria-hidden="true" class="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+                    {% trans "Globale Suche bei Serververbindung verfügbar" %}
+                </div>
+                {% endblock %}
+            </div>
         </div>
         {# Offline-Banner und Sync-Indikator — 1:1 aus base.html (Refs #1495), aber #}
         {# ohne den Rollen-Gate um den Personenlisten-Link: die Shell kennt die #}
@@ -137,6 +116,7 @@ WAS BEWUSST NICHT HIER STEHT — und warum es trotzdem funktioniert:
         {# sticky-Verhalten traegt seit Refs #2136 der gemeinsame Wrapper oben. #}
         <div x-data="offlineStatus"
              @online.window="onOnline"
+             @offline-sync-finished.window="onOfflineShellSync"
              @offline.window="onOffline"
              @offline-queue-count.window="onQueueEvent"
              @offline-queue-count-unknown.window="onQueueUnknownEvent"
@@ -150,18 +130,18 @@ WAS BEWUSST NICHT HIER STEHT — und warum es trotzdem funktioniert:
              data-sync-complete-message="{% trans 'Übertragung beendet.' %}"
              data-queue-unknown-message="{% trans 'Stand der wartenden Änderungen unklar. Bitte erneut versuchen.' %}"
              data-conflict-message="{% trans 'Neuer Konflikt. Öffnen Sie die Seite „Konflikte“ über den Link im Konfliktbanner zur Auflösung.' %}"
-             id="offline-status" class="[&>:not(.sr-only)]:pr-36 md:[&>:not(.sr-only)]:pr-56">
+             id="offline-status">
             <span class="sr-only" role="status" aria-live="polite" aria-atomic="true"
                   data-testid="offline-status-announcer" x-text="announcement"></span>
-            <div x-show="offline" x-cloak
-                 class="bg-yellow-800 text-white text-center text-sm py-2"
+            <div class="bg-yellow-800 text-white text-center text-sm py-2 px-4"
                  data-testid="offline-banner">
-                {% trans "Offline — Daten werden bei Verbindung gespeichert" %}
+                {% trans "Offline-Ansicht" %}
+                <span x-show="serverUnavailable" x-cloak data-testid="offline-server-unavailable"> · {% trans "Server derzeit nicht erreichbar" %}</span>
                 <a href="{% url 'core:client_list' %}" aria-label="{% trans 'Zur Personenliste' %}" x-show="hasCachedClients" x-cloak class="ml-2 text-xs underline" data-testid="offline-cached-count">
                     (<span x-text="cachedClients"></span><span x-show="isSingleCachedClient" x-cloak> {% trans "Person lokal verfügbar" %}</span><span x-show="hasMultipleCachedClients" x-cloak> {% trans "Personen lokal verfügbar" %}</span>)
                 </a>
-                <span x-show="hasUnsynced" x-cloak class="ml-2 text-xs" data-testid="offline-unsynced-count">
-                    · <span x-text="unsyncedCount"></span> {% trans "nicht synchronisiert" %}
+                <span x-show="hasPendingTransfer" x-cloak class="ml-2 text-xs" data-testid="offline-unsynced-count">
+                    · <span x-text="pendingTransferCount"></span> {% trans "nicht synchronisiert" %}
                 </span>
             </div>
             <div x-show="showSyncBanner" x-cloak
@@ -191,9 +171,10 @@ WAS BEWUSST NICHT HIER STEHT — und warum es trotzdem funktioniert:
         </div>
     </div>
 
-    {% include "partials/_offline_navigation.html" %}
+    <p id="offline-server-navigation" class="sr-only">{% trans "Bei Verbindung zum Server verfügbar." %}</p>
+    {% include "partials/_navigation_desktop.html" with offline_shell=True %}
 
-    <main id="main-content" class="min-h-screen overflow-x-hidden">
+    <main id="main-content" class="md:ml-60 pb-20 md:pb-0 min-h-screen overflow-x-hidden">
         <div class="max-w-[1140px] mx-auto px-4 py-5 md:px-8 md:py-7">
             {# Refs #811 (C-44): stabile Live-Region fuer clientseitige Meldungen. #}
             {# Bleibt LEER: serverseitige Flash-Messages sind Sitzungszustand und #}
@@ -210,6 +191,8 @@ WAS BEWUSST NICHT HIER STEHT — und warum es trotzdem funktioniert:
         {# Deploy-Konfiguration statt Sitzungszustand (Refs #1604, #2076). #}
         {% include "components/_public_footer.html" with legal_links_external=True %}
     </main>
+
+    {% include "partials/_navigation_mobile.html" with offline_shell=True %}
 
     {# Umami-Consent-Banner (Opt-in) — nur Demo mit UMAMI_REQUIRE_CONSENT. Refs #1604. #}
     {% include "partials/_umami_consent.html" %}

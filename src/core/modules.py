@@ -1,0 +1,71 @@
+"""Facility module definitions and their effective availability."""
+
+from dataclasses import dataclass
+
+from django.utils.functional import Promise
+from django.utils.translation import gettext_lazy as _
+
+
+@dataclass(frozen=True)
+class FacilityModule:
+    field: str
+    label: str | Promise
+    help_text: str | Promise
+    parent: str | None = None
+    default: bool = True
+
+
+FILE_VAULT_DISABLED_VALUE = _("Datei (Modul ausgeschaltet)")
+FILE_VAULT_DISABLED = _("Das Dateimodul ist ausgeschaltet.")
+
+
+MODULES = {
+    "clients": FacilityModule(
+        "feature_clients",
+        _("Personen"),
+        _("Personenakten bearbeiten und Kontakte Personen zuordnen. Neue Kontakte bleiben ohne das Modul anonym."),
+    ),
+    "cases": FacilityModule("feature_cases", _("Fälle"), _("Fallakten anzeigen und bearbeiten."), parent="clients"),
+    "episodes": FacilityModule(
+        "feature_episodes", _("Episoden"), _("Phasen der Fallarbeit dokumentieren."), parent="cases"
+    ),
+    "goals": FacilityModule(
+        "feature_goals",
+        _("Wirkungsziele"),
+        _("Wirkungsziele und Meilensteine in Fallakten bearbeiten."),
+        parent="cases",
+    ),
+    "workitems": FacilityModule(
+        "feature_workitems", _("Aufgaben"), _("Aufgaben und Wiedervorlagen anzeigen und bearbeiten.")
+    ),
+    "file_vault": FacilityModule(
+        "feature_file_vault", _("Dateien"), _("Dateien hochladen, anzeigen und herunterladen.")
+    ),
+    "handover": FacilityModule("feature_handover", _("Übergabe"), _("Schichtübersicht und Übergabenotizen anzeigen.")),
+}
+
+
+DOCUMENT_TYPE_MODULES = {"client": "clients", "case": "cases", "episode": "episodes", "workitem": "workitems"}
+
+
+def module_ancestors(key: str) -> tuple[str, ...]:
+    ancestors = []
+    while parent := MODULES[key].parent:
+        ancestors.append(parent)
+        key = parent
+    return tuple(ancestors)
+
+
+def active_modules(settings) -> frozenset[str]:
+    configured = {key for key, module in MODULES.items() if getattr(settings, module.field, module.default)}
+    return frozenset(key for key in configured if configured.issuperset(module_ancestors(key)))
+
+
+def facility_features(facility) -> frozenset[str]:
+    if facility is None:
+        return frozenset()
+    return active_modules(getattr(facility, "settings", None))
+
+
+def module_enabled(facility, key: str) -> bool:
+    return key in facility_features(facility)
