@@ -20,7 +20,8 @@ from django.utils.translation import gettext_lazy
 from core.forms.knowledge import KnowledgeArticleForm
 from core.models import KnowledgeArticle, KnowledgeArticleRevision
 from core.services.compliance.sensitivity import allowed_sensitivities_for_user, user_can_see_field
-from core.services.dynamic_data import format_dynamic_display_value, validate_data_json
+from core.services.config import block_ordered_dtf_queryset
+from core.services.dynamic_data import format_dynamic_display_value, group_display_fields, validate_data_json
 from core.services.dynamic_protection import lock_dynamic_protection
 from core.services.events.feed import get_time_range
 from core.services.field_filters import (
@@ -260,8 +261,11 @@ def article_assignment_value_count(document_type, slug):
 
 
 def article_extra_fields(article, revision, user):
-    fields = []
-    for field in knowledge_field_templates(revision.facility_id, article.document_type):
+    """Visible extra field values in the form's block order, grouped like the other read views."""
+    assignments = list(block_ordered_dtf_queryset(article.document_type))
+    entries = {}
+    for assignment in assignments:
+        field = assignment.field_template
         if (
             field.slug in FIELD_TYPES
             or not field.is_active
@@ -272,8 +276,8 @@ def article_extra_fields(article, revision, user):
             continue
         value = safe_decrypt(revision.data_json.get(field.slug), default=_("[verschlüsselt]"))
         if has_article_value(value):
-            fields.append((field.name, format_dynamic_display_value(value, field)))
-    return fields
+            entries[field.slug] = {"label": field.name, "value": format_dynamic_display_value(value, field)}
+    return group_display_fields(assignments, entries)
 
 
 @dataclass(frozen=True)
