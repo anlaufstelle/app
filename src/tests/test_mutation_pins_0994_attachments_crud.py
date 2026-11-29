@@ -207,14 +207,27 @@ def _bedingungen(sql):
     return {(f"{t}.{c}", v) for t, c, v in _BEDINGUNG.findall(where)}
 
 
+# A string literal, a quoted identifier or one of the keywords the helper looks for.
+_SQL_TOKEN = re.compile(r"""'(?:[^']|'')*'|"(?:[^"]|"")*"|\b(FROM|SAVEPOINT)\b""", re.IGNORECASE)
+
+
+def _keyword_ends(sql, keyword):
+    """End offsets of ``keyword`` in ``sql``, in any letter case, outside literals and quoted identifiers."""
+    return [m.end(1) for m in _SQL_TOKEN.finditer(sql) if m.group(1) and m.group(1).upper() == keyword]
+
+
 def _abfragen(ctx):
-    """``(tabelle, sperrt, sql)`` je Abfrage in Reihenfolge, ohne Savepoints."""
+    """``(tabelle, sperrt, sql)`` je Abfrage in Reihenfolge, ohne Savepoints.
+
+    SQL keywords match in any letter case (Refs #3121); table names keep their case.
+    """
     zeilen = []
     for q in ctx.captured_queries:
         sql = q["sql"]
-        if "SAVEPOINT" in sql or " FROM " not in sql:
+        froms = _keyword_ends(sql, "FROM")
+        if _keyword_ends(sql, "SAVEPOINT") or not froms:
             continue
-        tabelle = sql.split(" FROM ", 1)[1].split(" ", 1)[0].strip('"')
+        tabelle = sql[froms[0] :].split(None, 1)[0].strip('"')
         zeilen.append((tabelle, sql.upper().endswith("FOR UPDATE"), sql))
     return zeilen
 
@@ -327,3 +340,42 @@ class TestVorsperreOwnerMitPerson:
         sperren = [sql for tabelle, sperrt, sql in _abfragen(ctx) if sperrt]
         assert ("core_client.id", person_id.hex) in _bedingungen(sperren[0])
         assert sample_event.client_id == person_id
+
+
+class _CapturedQueries:
+    """Stand-in for ``CaptureQueriesContext`` with fixed SQL texts."""
+
+    def __init__(self, *sqls):
+        self.captured_queries = [{"sql": sql} for sql in sqls]
+
+
+class TestQueryHelper:
+    """Refs #3121: ``_abfragen`` reads SQL keywords in any letter case.
+
+    In the 0.99.12 mutation run ``lock_dynamic_protection_many`` #47 lowercased
+    ``SELECT id FROM core_facility WHERE id = %s``. PostgreSQL treats both the
+    same, but the helper only knew `` FROM `` and dropped the query, so the
+    order assertion failed and the mutant counted as killed.
+    """
+
+    def test_keywords_match_in_any_letter_case(self):
+        ctx = _CapturedQueries(
+            "SELECT id FROM core_facility WHERE id = 1",
+            "select id from core_facility where id = 1",
+            'SELECT "core_event"."id" From "core_event" WHERE "core_event"."id" = 1 for update',
+            'savepoint "s1"',
+            'RELEASE SAVEPOINT "s1"',
+        )
+        assert [(table, locks) for table, locks, _sql in _abfragen(ctx)] == [
+            ("core_facility", False),
+            ("core_facility", False),
+            ("core_event", True),
+        ]
+
+    def test_literals_and_quoted_identifiers_are_not_keywords(self):
+        ctx = _CapturedQueries(
+            "SELECT ' FROM decoy ' AS label FROM core_case WHERE note = ' FROM other '",
+            'SELECT "from" FROM "Core_Mixed" WHERE "from" = 1',
+            "SELECT 'savepoint' FROM core_client",
+        )
+        assert [table for table, _locks, _sql in _abfragen(ctx)] == ["core_case", "Core_Mixed", "core_client"]
