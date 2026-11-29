@@ -8,6 +8,7 @@ Integrationstests pinnen, dass Sidebar-Hub, Datenschutz-Reiterzeile und der
 gehaertete Aufgaben-Badge das Partial tatsaechlich speisen.
 """
 
+import re
 import uuid
 from datetime import timedelta
 
@@ -116,6 +117,29 @@ class TestNavBadgeIntegration:
         assert html.count('data-testid="nav-badge-datenschutz"') == 1
         assert html.count('data-testid="mobile-nav-badge-datenschutz"') == 1
         assert "2 offene Prüfvorgänge" in html
+
+    @pytest.mark.parametrize("pending", [True, False], ids=["count", "no-count"])
+    def test_mobile_more_menu_slot_adds_no_whitespace(
+        self, client, facility, lead_user, staff_user, client_identified, pending
+    ):
+        """The mobile "Mehr" entry is a block link: whitespace inside the
+        ``display: contents`` slot would render as an extra space before the
+        badge (Refs #2036)."""
+        if pending:
+            _pending_deletion(facility, staff_user)
+        client.force_login(lead_user)
+
+        html = client.get("/").content.decode()
+
+        match = re.search(r'<span class="contents" data-nav-badge-slot="mobile-datenschutz">(.*?)</a>', html, re.S)
+        assert match is not None
+        # The file's final line break ends the link and does not render.
+        slot_content = match.group(1).removesuffix("\n")
+        if pending:
+            assert slot_content.startswith('<span class="ml-1.5 ')
+            assert slot_content.endswith("</span></span>")
+        else:
+            assert slot_content == "</span>"
 
     def test_subnav_tabs_show_individual_counts(self, client, facility, lead_user, staff_user, client_identified):
         _pending_deletion(facility, staff_user)
