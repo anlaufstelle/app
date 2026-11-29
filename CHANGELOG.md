@@ -10,6 +10,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - Keine.
 
+### Changed
+
+- **gunicorn 27.0.1 und Entwicklungswerkzeuge aktualisiert** (#3090, #3091, #3092, #3093, #3094, #3095) — Der Webserver weist Anfragen mit unzulässigem `Transfer-Encoding` jetzt mit 400 ab; sonst ändert sich für Betreiber nichts. pip, pip-tools, pytest, ruff und vitest sind reine Entwicklungswerkzeuge.
+
 ## [0.99.12] - 2026-11-28
 
 Version 0.99.12 bringt kombinierbare Feldfilter und persönliche Ansichten für Kontakte, Personen und Fälle, eine Wissensdatenbank für Einrichtungen sowie eine anpassbare Startseite und verbessert die mobile Bedienung, den Offline-Abgleich, die Verwaltung von Dokumentationstypen und die Nachweise für Datensicherung und Aufbewahrung.
