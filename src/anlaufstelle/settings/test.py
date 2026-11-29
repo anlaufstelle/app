@@ -75,23 +75,39 @@ _TEST_MEDIA_PARENT_ENV = "ANLAUFSTELLE_TEST_MEDIA_PARENT"
 # new directory is created, sibling directories of the same user whose lock can
 # be taken are removed: a held lock means a live owner (or a forked child of
 # it), and the lock works across PID namespaces, unlike a PID check. Directories
-# without a lock file are never touched.
+# without a lock file, with an empty one (owner not yet locked) or with a live
+# nested process directory are never touched.
 _OWNER_LOCK_NAME = ".owner.lock"
 _OWNER_LOCKS: list[int] = []
 
 
 def _owner_is_alive(directory: Path) -> bool:
+    """Is the owner of ``directory`` (or a forked child of it) alive, or can that not be judged?
+
+    The owner writes its PID into the lock file only after it holds the lock
+    (second review of Refs #3121). An empty lock file belongs to a process
+    between creating and locking it and is kept, as is a directory without one.
+    """
     try:
         descriptor = os.open(directory / _OWNER_LOCK_NAME, os.O_RDWR | os.O_NOFOLLOW)
     except OSError:
-        return True  # no lock file: cannot be judged, keep it
+        return True
     try:
+        if not os.read(descriptor, 32):
+            return True
         fcntl.flock(descriptor, fcntl.LOCK_EX | fcntl.LOCK_NB)
     except OSError:
         return True
     finally:
         os.close(descriptor)
     return False
+
+
+def _tree_has_live_owner(directory: Path) -> bool:
+    """The owner or any nested process directory (an xdist worker, a test subprocess) is alive."""
+    return _owner_is_alive(directory) or any(
+        _owner_is_alive(lock.parent) for lock in directory.rglob(_OWNER_LOCK_NAME) if lock.parent != directory
+    )
 
 
 def _remove_orphaned_directories(parent: Path, own: Path) -> None:
@@ -103,18 +119,34 @@ def _remove_orphaned_directories(parent: Path, own: Path) -> None:
                 continue
         except OSError:
             continue
-        if not _owner_is_alive(candidate):
+        if not _tree_has_live_owner(candidate):
             shutil.rmtree(candidate, ignore_errors=True)
+
+
+def _lock_owner_file(directory: Path) -> bool:
+    """Lock and mark the owner file; ``False`` when the file system offers no working lock."""
+    try:
+        lock = os.open(directory / _OWNER_LOCK_NAME, os.O_RDWR | os.O_CREAT, 0o600)
+    except OSError:
+        return False
+    try:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        os.write(lock, str(os.getpid()).encode("ascii"))
+    except OSError:
+        os.close(lock)
+        return False
+    _OWNER_LOCKS.append(lock)  # held until the process ends
+    return True
 
 
 def _fresh_process_directory() -> Path:
     parent = os.environ.get(_TEST_MEDIA_PARENT_ENV, "").strip()
     base = parent if parent and os.path.isdir(parent) else tempfile.gettempdir()
     directory = Path(tempfile.mkdtemp(prefix=f"anlaufstelle-test-{os.getpid()}-", dir=base))
-    lock = os.open(directory / _OWNER_LOCK_NAME, os.O_RDWR | os.O_CREAT, 0o600)
-    fcntl.flock(lock, fcntl.LOCK_EX)
-    _OWNER_LOCKS.append(lock)  # held until the process ends
-    _remove_orphaned_directories(Path(base), directory)
+    # Without a working lock nobody could tell this directory from an orphan:
+    # then only this process's own cleanup at exit applies, and nothing else is removed.
+    if _lock_owner_file(directory):
+        _remove_orphaned_directories(Path(base), directory)
     owner = os.getpid()
 
     def _remove() -> None:
