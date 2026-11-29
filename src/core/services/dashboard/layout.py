@@ -8,8 +8,8 @@ from django.utils.translation import gettext_lazy as _
 from core.models import DocumentType, PersonalDashboardLayout, User
 from core.services.dashboard.quick_templates import can_use_templates
 
-# Widget key -> (template area, heading, fallback route, fallback label). The
-# CRM offers one start-page block per area; stored layouts carry these keys.
+# Widget key -> (template area, heading, fallback route, fallback label). One
+# start-page block is offered per template area; stored layouts carry these keys.
 QUICK_TEMPLATE_WIDGETS = {
     "quick_templates": (
         DocumentType.EntityType.EVENT,

@@ -1,4 +1,4 @@
-<span class="contents" data-nav-badge-slot="{{ slot }}">
+{% spaceless %}<span class="contents" data-nav-badge-slot="{{ slot }}">
     {% if slot == "desktop-workitems" %}
     {% include "partials/_nav_badge.html" with count=overdue_workitems_count kind="workitems_overdue" variant="alert" suffix="!" extra_classes="ml-auto" only %}
     {% if overdue_workitems_count %}{% include "partials/_nav_badge.html" with count=open_workitems_count kind="workitems_open" only %}{% else %}{% include "partials/_nav_badge.html" with count=open_workitems_count kind="workitems_open" extra_classes="ml-auto" only %}{% endif %}
@@ -13,4 +13,4 @@
     {% elif slot == "rectification" %}
     {% include "partials/_nav_badge.html" with count=open_rectification_requests_count kind="rectification" extra_classes="ml-1.5" only %}
     {% endif %}
-</span>
+</span>{% endspaceless %}

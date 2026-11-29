@@ -515,11 +515,34 @@ def test_status_profile_advances_only_after_a_confirmed_request():
     assert user.workitem_status == "in_progress"
 
 
-def test_load_profile_only_uses_a_write_fixture_on_loopback(tmp_path, monkeypatch):
+@pytest.fixture
+def write_fixture(tmp_path, monkeypatch):
     path = tmp_path / "fixture.json"
     path.write_text('{"document_type":"demo-type","client":"demo-person"}')
     monkeypatch.setenv("ANLAUFSTELLE_PERF_WRITE_FIXTURE", str(path))
 
+
+@pytest.mark.usefixtures("write_fixture")
+@pytest.mark.parametrize(
+    "host",
+    [
+        "https://crm.example",
+        "http://localhost.evil.com",
+        "http://localhost@evil.com",
+        "http://127.0.0.2",
+        "http://0.0.0.0",
+        "localhost:8000",
+        "127.0.0.1",
+    ],
+)
+def test_write_fixture_is_refused_for_non_loopback_hosts(host):
     with pytest.raises(RuntimeError, match="loopback"):
-        locustfile._synthetic_fixture("https://crm.example")
-    assert locustfile._synthetic_fixture("http://127.0.0.1:8000")["client"] == "demo-person"
+        locustfile._synthetic_fixture(host)
+
+
+@pytest.mark.usefixtures("write_fixture")
+@pytest.mark.parametrize(
+    "host", ["http://127.0.0.1:8000", "http://localhost:8000", "http://[::1]:8000", "http://LOCALHOST"]
+)
+def test_write_fixture_is_used_for_loopback_hosts(host):
+    assert locustfile._synthetic_fixture(host)["client"] == "demo-person"
