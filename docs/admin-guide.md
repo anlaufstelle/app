@@ -657,7 +657,7 @@ Alle Module sind bei der Installation eingeschaltet. Änderungen erscheinen im A
 | Wirkungsziele | Fälle | Wirkungsziele und Meilensteine sind in der Fallakte ausgeblendet. |
 | Aufgaben | – | Aufgaben entfallen in der Navigation, auf der Startseite, im Zeitstrom und in der Übergabe. |
 | Dateien | – | Dateifelder, Liste und Downloads entfallen in der Arbeitsoberfläche. |
-| Übergabe | – | Übergabereiter, Startseiten-Kachel und Notizbearbeitung entfallen. Für bereits gespeicherte Notizen gilt ihre Löschfrist. |
+| Übergabe | – | Menüpunkt „Übergabe“, Startseiten-Kachel und Notizbearbeitung entfallen. Für bereits gespeicherte Notizen gilt ihre Löschfrist. |
 
 Die Aufbewahrungsregeln und die vorgesehenen Datenschutz-Exporte gelten für vorhandene Daten. Eine Awareness-Einrichtung kann mit ausgeschalteten Personen, Fällen und Dateien starten. Eine Beratungsstelle mit Fallarbeit lässt Personen und Fälle eingeschaltet.
 

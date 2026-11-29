@@ -73,7 +73,7 @@ Separate from documentation, [work items](glossary.md) cover the operational lay
 
 The CSV import wizard supports persons and events (`ImportJob.TargetType`); see the [import guide](admin-guide.md#212-import-wizard).
 
-The handover view (`/?view=uebergabe`) also includes an encrypted shift note with its own configurable retention period (default: 90 days). It belongs to a shift date and optionally to a time filter.
+The Handover page at `/uebergabe/` also includes an encrypted shift note with its own configurable retention period (default: 90 days). It belongs to a shift date and optionally to a time filter.
 
 ## Data Model Overview
 
@@ -393,5 +393,5 @@ The largest collective pre-release to date — the configurability milestones M0
 
 <!-- translation-source: docs/fachkonzept-anlaufstelle.md -->
 <!-- translation-version: v0.99.12 -->
-<!-- source-hash: b80cf53ecf7fe4423cbe48c697ab4aec5e7532a0 -->
+<!-- source-hash: 5e44383b8b9726c446c1afedd38f26eb55395fe6 -->
 <!-- translation-date: 2026-11-19 -->

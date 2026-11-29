@@ -656,7 +656,7 @@ All modules are enabled by default. Changes appear in the audit log and reach of
 | Outcome goals | Cases | Outcome goals and milestones are hidden from case records. |
 | Tasks | – | Tasks are hidden from navigation, the home page, the timeline and handover. |
 | Files | – | File fields, the list and downloads are hidden from the work area. |
-| Handover | – | The handover tab, home widget and note editor are hidden. Stored notes follow their retention period. |
+| Handover | – | The Handover menu item, Home widget and note editor are hidden. Stored notes follow their retention period. |
 
 Retention rules and the designated data protection exports apply to stored data. An awareness facility can start with People, Cases and Files disabled. A counseling facility that manages cases keeps People and Cases enabled.
 
@@ -2662,5 +2662,5 @@ Person anonymization clears these dynamic fields as well as related titles and g
 
 <!-- translation-source: docs/admin-guide.md -->
 <!-- translation-version: v0.99.12 -->
-<!-- source-hash: 9c78ec0b845117bce753022bd8214b1f5bb98628 -->
+<!-- source-hash: 2f5cd298e143f2cfb55d1e17ff040199d605485e -->
 <!-- translation-date: 2026-11-21 -->

@@ -195,7 +195,7 @@ Der Feed fasst vier Quellen des aktuellen Tages zusammen:
 | **Aufgaben** (WorkItems) | Hinweise und Aufgaben mit Priorität und Status |
 | **Hausverbote** | Aktive Hausverbote — zusätzlich als rote Zeilen oben (siehe [Hausverbot-Banner](#hausverbot-banner)) |
 
-**Kopfzeile.** Ganz oben steht eine einzige Zeile mit dem Titel, dem Datumswechsler, der Schicht-Auswahl und der Umschaltung **Feed | Übergabe**; sie gilt für beide Ansichten. Die Schicht wird nur dort genannt. Am Desktop bündelt **Neu** ab der Rolle Fachkraft die Aktionen **Aufgabe erstellen** und **Person anlegen**. Am Handy sind Datum und Schicht ein gemeinsames Tipp-Ziel, das ein Auswahlblatt von unten öffnet; **Schließen**, die Escape-Taste oder ein Tipp neben das Blatt schließen es wieder, der Fokus kehrt zum Tipp-Ziel zurück.
+**Kopfzeile.** Ganz oben steht eine einzige Zeile mit dem Titel, dem Datumswechsler und der Schicht-Auswahl. Die Schicht wird nur dort genannt. Am Desktop bündelt **Neu** ab der Rolle Fachkraft die Aktionen **Aufgabe erstellen** und **Person anlegen**. Am Handy sind Datum und Schicht ein gemeinsames Tipp-Ziel, das ein Auswahlblatt von unten öffnet; **Schließen**, die Escape-Taste oder ein Tipp neben das Blatt schließen es wieder, der Fokus kehrt zum Tipp-Ziel zurück.
 
 **Kennzahlenzeile.** Im Feed steht direkt unter der Kopfzeile eine Zeile mit Zahlen (am Handy seitlich scrollbar). Die Zahlen mit Pfeil führen zu den zugehörigen Listen:
 
@@ -253,7 +253,7 @@ Screenshots der Übergabe: [Desktop](screenshots/uebergabe.webp) · [Mobil](scre
 
 #### Übergabenotiz
 
-Der Übergabe-Reiter und die zugehörige Startseiten-Kachel erscheinen, wenn Ihre Einrichtung das Modul aktiviert hat. Die Anwendungsbetreuung kann es unter **Verwaltung → Einstellungen → Module** ein- und ausschalten.
+Öffnen Sie **Übergabe** in der Seitenleiste, auf dem Handy unter **Mehr → Übergabe** oder über die Startseiten-Kachel. Der Menüpunkt und die Kachel erscheinen bei aktiviertem Modul. Die Seite öffnet sich unter `/uebergabe/`. Ältere Zeitstrom-Links leiten mit dem gespeicherten Datum und der Schicht zur Übergabe weiter. Die Anwendungsbetreuung kann es unter **Verwaltung → Einstellungen → Module** ein- und ausschalten.
 
 Ganz oben in der Übergabe — noch vor den Statistiken — steht die **Übergabenotiz**: ein Freitextfeld für das, was keine Kennzahl abbildet („B war heute sehr belastbar, bitte nachfassen"). Sie sehen dort zwei Blöcke: die Notiz der **zuletzt abgeschlossenen Schicht**, die Sie gerade übernehmen, und darunter das Feld für die **laufende Schicht**, in der Sie selbst arbeiten. Sind für Ihre Einrichtung **keine Schichten** eingerichtet, gilt der Kalendertag als Schicht: oben steht dann die Notiz von **gestern**, darunter das Feld für **heute**.
 

@@ -197,7 +197,7 @@ The feed combines four sources for the current day:
 | **Tasks** (Work Items) | Hints and tasks with priority and status |
 | **Entry Bans** | Active entry bans -- additionally shown as red rows on top (see [Entry Ban banner](#entry-ban-banner)) |
 
-**Header row.** At the very top, a single row holds the title, the date switcher, the shift selection and the **Feed | Handover** switch; it applies to both views. The shift is named only there. On desktop, **New** groups **Create task** and **Create person** for social workers and higher roles. On a phone, date and shift are one shared tap target that opens a sheet from the bottom; **Close**, the Escape key or a tap beside the sheet closes it again, and the focus returns to the tap target.
+**Header row.** At the very top, a single row holds the title, the date switcher and the shift selection. The shift is named only there. On desktop, **New** groups **Create task** and **Create person** for social workers and higher roles. On a phone, date and shift are one shared tap target that opens a sheet from the bottom; **Close**, the Escape key or a tap beside the sheet closes it again, and the focus returns to the tap target.
 
 **Key figures row.** In the feed, this row sits directly below the header row (it scrolls sideways on a phone). Figures with an arrow lead to the corresponding lists:
 
@@ -255,7 +255,7 @@ Handover screenshots: [Desktop](../screenshots/uebergabe-en.webp) · [Mobile](..
 
 #### Handover note
 
-The handover tab and dashboard widget appear when your facility has enabled the module. A facility administrator can turn it on or off under **Management → Settings → Modules**.
+Open **Handover** from the sidebar, from **More → Handover** on phones, or from the dashboard widget. The menu item and widget appear when the module is enabled. The page is at `/uebergabe/`. Older Timeline links redirect to Handover with the selected date and shift. A facility administrator can turn it on or off under **Management → Settings → Modules**.
 
 At the very top of the handover -- before the statistics -- sits the **handover note**: a free-text field for everything no metric captures ("B coped very well today, please follow up"). You see two blocks there: the note of the **shift that just ended**, the one you are taking over, and below it the field for the **current shift** you are working in. If **no shifts** are configured for your facility, the calendar day is the shift: the note from **yesterday** appears at the top, the field for **today** below it.
 
@@ -1397,5 +1397,5 @@ Phone, email, date and address patterns are detected heuristically and locally o
 
 <!-- translation-source: docs/user-guide.md -->
 <!-- translation-version: v0.99.12 -->
-<!-- source-hash: 39fd42b31b00610b5f34d558ce3299990f5d61a4 -->
+<!-- source-hash: e6bc4fb0a323e4d418683b27ed8b092fc9ef4084 -->
 <!-- translation-date: 2026-11-21 -->
