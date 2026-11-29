@@ -590,6 +590,62 @@ def test_editor_names_the_type_and_explains_publication_visibility(client, facil
     ) in content
 
 
+def test_reader_category_and_count_hide_elevated_articles_from_assistants(
+    client, facility, lead_user, staff_user, assistant_user
+):
+    from core.services.knowledge import category_choices
+
+    article_type = ensure_knowledge_schema(facility)
+    elevated = DocumentType.objects.create(
+        facility=facility,
+        name="Intern",
+        entity_type=DocumentType.EntityType.KNOWLEDGE,
+        sensitivity=DocumentType.Sensitivity.ELEVATED,
+    )
+    assign_knowledge_core_fields(elevated)
+    base = {"artikel-kategorie": "checklisten", "artikel-inhalt": "Anrufen"}
+    normal = save_article(
+        facility, lead_user, {**base, "artikel-titel": "Öffentliche Liste"}, document_type=article_type, publish=True
+    )
+    assert normal.document_type.sensitivity == DocumentType.Sensitivity.NORMAL
+    hidden = save_article(
+        facility, lead_user, {**base, "artikel-titel": "Vertrauliche Liste"}, document_type=elevated, publish=True
+    )
+    only_hidden = save_article(
+        facility,
+        lead_user,
+        {**base, "artikel-kategorie": "internes", "artikel-titel": "Nur intern"},
+        document_type=elevated,
+        publish=True,
+    )
+    index = reverse("core:knowledge_index")
+    results = {"HX-Request": "true", "HX-Target": "knowledge-results"}
+
+    def shown(user, params, **kwargs):
+        client.force_login(user)
+        response = client.get(index, params, **kwargs)
+        assert response.status_code == 200
+        return response, {article.pk for _, articles in response.context["groups"] for article in articles}
+
+    assert shown(staff_user, {"category": "checklisten"})[1] == {normal.pk, hidden.pk}
+    assert shown(staff_user, {"category": "internes"})[1] == {only_hidden.pk}
+
+    response, articles = shown(assistant_user, {"category": "checklisten"})
+    assert articles == {normal.pk}
+    assert response.context["result_count"] == 1
+    assert "Vertrauliche Liste" not in response.content.decode()
+    assert response.context["categories"] == category_choices(facility)
+    partial, articles = shown(assistant_user, {"category": "checklisten", "q": "Anrufen"}, headers=results)
+    assert articles == {normal.pk}
+    assert "1 Artikel gefunden." in partial.content.decode()
+    empty, articles = shown(assistant_user, {"category": "internes"})
+    assert articles == set()
+    assert empty.context["result_count"] == 0
+    assert "Keine passenden Artikel gefunden." in empty.content.decode()
+    assert "Nur intern" not in empty.content.decode()
+    assert shown(assistant_user, {})[1] == {normal.pk}
+
+
 def test_configured_article_default_and_redaktion_type_prefill_the_picker(client, facility, lead_user, settings_obj):
     standard = ensure_knowledge_schema(facility)
     guide = DocumentType.objects.create(facility=facility, name="Anleitung", entity_type="knowledge")

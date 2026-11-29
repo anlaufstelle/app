@@ -12,6 +12,8 @@
         {% blocktrans with name=field_template.name %}Sie sind dabei, <strong>{{ name }}</strong> dauerhaft zu löschen.{% endblocktrans %}
     </p>
 
+    {% include "core/config/field_templates/partials/usage.html" %}
+
     {% if blockers %}
     <div class="bg-amber-50 border border-amber-200 rounded-[10px] p-4 mb-5" role="alert" data-testid="fieldtemplate-delete-blockers">
         <p class="text-[13px] font-semibold text-amber-800 mb-2">{% trans "Löschen nicht möglich — diese Feldvorlage wird noch verwendet:" %}</p>

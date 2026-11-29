@@ -11,6 +11,41 @@ from ._helpers import django_shell
 pytestmark = pytest.mark.e2e
 
 
+def test_template_type_switch_previews_valid_defaults(authenticated_page, base_url, e2e_env):
+    suffix = uuid4().hex[:8]
+    name = f"Vorlagenwechsel {suffix}"
+    script = (
+        "from core.models import DocumentType, Facility, QuickTemplate;"
+        " facility = Facility.objects.get(name='Hauptstelle');"
+        f" old = DocumentType.objects.create(facility=facility, name='Vorlagenart A {suffix}', entity_type='case');"
+        f" new = DocumentType.objects.create(facility=facility, name='Vorlagenart B {suffix}', entity_type='case');"
+        f" template = QuickTemplate.objects.create(facility=facility, document_type=old, name={name!r},"
+        " prefilled_data={'__form__': {'title': 'Erstgespräch'}, 'alt': 'Auslaufender Wert'});"
+        " print(template.pk, new.pk)"
+    )
+    template_id, type_id = django_shell(e2e_env, script)[-1].split()
+    page = authenticated_page
+    page.goto(f"{base_url}/config/quick-templates/", wait_until="domcontentloaded")
+    row = page.get_by_role("row").filter(has_text=name)
+    expect(row.get_by_test_id("quick-template-stale-prefill")).to_be_visible()
+    row.get_by_role("link", name=name).first.click()
+    page.get_by_role("link", name="Dokumentationstyp wechseln").click()
+    page.locator('select[name="document_type"]').select_option(type_id)
+    page.get_by_role("button", name="Weiter", exact=True).click()
+    expect(page.locator('input[name="core-title"]')).to_have_value("Erstgespräch")
+    expect(page.get_by_text("Beim Speichern entfallen Vorbelegungen", exact=False)).to_be_visible()
+    page.get_by_role("button", name="Speichern", exact=True).click()
+    expect(row.get_by_text(f"Vorlagenart B {suffix}")).to_be_visible()
+    assert (
+        django_shell(
+            e2e_env,
+            "from core.models import QuickTemplate;"
+            f" print(QuickTemplate.objects.get(pk={template_id!r}).document_type_id)",
+        )[-1]
+        == type_id
+    )
+
+
 def test_case_template_prefills_new_forms_and_preserves_in_progress_input(
     authenticated_page, staff_page, base_url, e2e_env
 ):

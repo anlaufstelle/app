@@ -334,6 +334,23 @@ class KnowledgeEditView(LeadOrAdminRequiredMixin, KnowledgeScopeMixin, View):
         return render(self.request, self.template_name, context, status=status)
 
     def get(self, request, **kwargs):
+        if (
+            self.article is None
+            and request.headers.get("HX-Request") == "true"
+            and request.headers.get("HX-Target") == "knowledge-fields"
+        ):
+            selection = self._selection(data=request.GET)
+            valid = selection.is_valid()
+            if request.GET.get("document_type") and not valid:
+                return HttpResponseBadRequest()
+            document_type = selection.cleaned_data.get("document_type") if valid else None
+            form = KnowledgeArticleForm(facility=self.facility, document_type=document_type)
+            return render(
+                request,
+                "core/knowledge/_type_fields.html",
+                {"form": form, "document_type": document_type, "type_marker": True},
+            )
+
         revision = self.article.latest_revision if self.article else None
         template = None
         if self.article:

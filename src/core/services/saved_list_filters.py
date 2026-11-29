@@ -122,8 +122,13 @@ def resolve_list_filter_state(kind, params, facility, user, *, today=None):
             for key, field in EXTENDED_LISTS[kind].saved_filters.items()
             if (value := field.normalize(params.get(key), facility, user))
         }
-        if kind == "activities" and {"date_from", "date_to"} <= state.keys() and state["date_from"] > state["date_to"]:
-            return {}
+        if kind == "activities":
+            from core.services.day_window import selected_list_day
+
+            if {"date_from", "date_to"} <= state.keys() and state["date_from"] > state["date_to"]:
+                return {}
+            if not selected_list_day(state):
+                state.pop("day_window", None)
         return state
     if kind == "field_templates":
         choices = {"field_type": FieldTemplate.FieldType.values, "is_active": ("true", "false")}

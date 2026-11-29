@@ -1,10 +1,12 @@
 {% load i18n %}
-    <form id="knowledge-editor" method="post"{% if not article %} data-quick-template-form{% endif %} novalidate class="card p-4 sm:p-5 space-y-4" hx-history="false">
+    <form id="knowledge-editor" method="post"{% if not article %} data-quick-template-form{% endif %} novalidate class="card p-4 sm:p-5 space-y-4" hx-history="false"{% if type_change %} data-type-switch-prefilled{% endif %}>
         {% csrf_token %}
-        {% if not article %}<input type="hidden" name="__article_fields_type" value="{{ document_type.pk|default:'' }}">{% endif %}
+        {% if not article and form.is_bound or type_change or applied_quick_template %}
+        <input type="hidden" name="__article_fields_prefilled" value="1">
+        {% endif %}
         {% if type_selection %}
         {% include "components/_form_field.html" with field=type_selection.document_type only %}
-        {% include "components/_htmx_spinner.html" with spinner_id="knowledge-type-spinner" only %}
+        {% include "core/partials/_type_switch_status.html" %}
         {% endif %}
         {% if type_change.lost_fields %}
         <div role="alert" class="space-y-2 rounded-md border border-subtle bg-canvas p-3">
@@ -26,15 +28,22 @@
             {% if field.errors %}<div role="alert" class="text-sm text-red-600">{{ field.errors }}</div>{% endif %}
         {% endfor %}
         {% if form.non_field_errors %}<div role="alert" class="text-sm text-red-600">{{ form.non_field_errors }}</div>{% endif %}
-        <fieldset id="knowledge-fields" class="min-w-0 space-y-4">
-            {% for field in form.visible_fields %}
+        <div class="space-y-4" data-condition-scope>
+            {% for field in form.core_fields %}
                 {% include "components/_form_field.html" with field=field only %}
             {% endfor %}
-        </fieldset>
+            <fieldset id="knowledge-fields" class="min-w-0" data-hx-no-focus>
+                {% if article %}
+                    {% include "core/knowledge/_type_fields.html" with form=form only %}
+                {% else %}
+                    {% include "core/knowledge/_type_fields.html" with form=form document_type=document_type type_marker=True only %}
+                {% endif %}
+            </fieldset>
+        </div>
         {% if not current %}
         <div class="flex flex-wrap gap-2">
-            <button type="submit" name="action" value="draft" class="btn-secondary min-h-[44px] px-3.5">{% trans "Entwurf speichern" %}</button>
-            <button type="submit" name="action" value="publish" class="btn-primary min-h-[44px] px-3.5">{% trans "Veröffentlichen" %}</button>
+            <button type="submit" name="action" value="draft" data-article-save class="btn-secondary min-h-[44px] px-3.5">{% trans "Entwurf speichern" %}</button>
+            <button type="submit" name="action" value="publish" data-article-save class="btn-primary min-h-[44px] px-3.5">{% trans "Veröffentlichen" %}</button>
             <a href="{% url 'core:knowledge_editorial' %}" class="inline-flex items-center min-h-[44px] px-3.5 text-sm text-ink-muted hover:text-ink hover:underline">{% trans "Abbrechen" %}</a>
         </div>
         {% if type_selection %}
