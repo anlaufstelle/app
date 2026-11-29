@@ -1,13 +1,17 @@
-from datetime import UTC, date, time, timedelta
+from datetime import UTC, date, datetime, time, timedelta
 from urllib.parse import parse_qs, urlsplit
 
 import pytest
 from django.contrib.contenttypes.models import ContentType
+from django.core.exceptions import ValidationError
+from django.db import connection
+from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils import timezone
 
 from core.models import Activity, Event, PersonalDashboardLayout, TimeFilter
 from core.services.events.feed import get_time_range
+from core.services.saved_list_filters import make_definition, restore_definition
 
 pytestmark = pytest.mark.django_db
 
@@ -208,3 +212,147 @@ def test_dashboard_day_window_widget_preserves_saved_order_and_opens_each_destin
             "time_filter": str(night.pk),
         }
     )
+
+
+def _show_day_window(user, facility, widgets):
+    PersonalDashboardLayout.objects.update_or_create(owner=user, facility=facility, defaults={"widgets": widgets})
+
+
+def _dashboard_queries(client, url, params):
+    client.get(url, params)
+    with CaptureQueriesContext(connection) as queries:
+        response = client.get(url, params)
+    assert response.status_code == 200
+    return response, len(queries)
+
+
+def test_lead_work_centre_renders_the_day_window_with_one_extra_query(client, lead_user, facility):
+    night = TimeFilter.objects.create(facility=facility, label="Nacht", start_time=time(22), end_time=time(8))
+    client.force_login(lead_user)
+    url = reverse("core:dashboard")
+    params = {"date": "2026-10-24", "time_filter": str(night.pk)}
+
+    _show_day_window(lead_user, facility, ["statistics"])
+    hidden, without_widget = _dashboard_queries(client, url, params)
+    assert hidden.templates[0].name == "core/dashboard/role_lead.html"
+    assert b'data-dashboard-widget="day_window"' not in hidden.content
+    assert "day_window" not in hidden.context
+
+    _show_day_window(lead_user, facility, ["statistics", "day_window"])
+    shown, one_shift = _dashboard_queries(client, url, params)
+    html = shown.content.decode()
+    assert 'data-dashboard-widget="day_window"' in html
+    assert "Nacht · 22:00–08:00 (+1)" in html
+    assert [link["key"] for link in shown.context["day_window"]["destinations"]] == [
+        "zeitstrom",
+        "events",
+        "activities",
+    ]
+    assert query_of(shown.context["day_window"]["destinations"][1]["url"])["time_filter"] == str(night.pk)
+    assert one_shift == without_widget + 1
+
+    for hour in range(1, 6):
+        TimeFilter.objects.create(facility=facility, label=f"Schicht {hour}", start_time=time(hour), end_time=time(23))
+    many, many_shifts = _dashboard_queries(client, url, params)
+    assert len(many.context["day_window"]["choices"]) == 7
+    assert many_shifts == one_shift
+
+
+@pytest.mark.parametrize(("role_user", "sees_restricted"), [("assistant_user", False), ("admin_user", True)])
+def test_day_window_destinations_keep_the_role_read_limits(
+    request,
+    client,
+    facility,
+    doc_type_contact,
+    doc_type_crisis,
+    client_identified,
+    case_open,
+    role_user,
+    sees_restricted,
+):
+    user = request.getfixturevalue(role_user)
+    day = date(2026, 11, 20)
+    moment = get_time_range(day)[0] + timedelta(hours=10)
+    normal = Event.objects.create(facility=facility, document_type=doc_type_contact, occurred_at=moment)
+    elevated = Event.objects.create(facility=facility, document_type=doc_type_crisis, occurred_at=moment)
+    person_activity = _activity(facility, user, client_identified, moment)
+    case_activity = _activity(facility, user, case_open, moment)
+    _show_day_window(user, facility, ["day_window"])
+    client.force_login(user)
+
+    dashboard = client.get(reverse("core:dashboard"), {"date": day.isoformat(), "time_filter": "all"})
+    assert dashboard.status_code == 200
+    assert 'data-dashboard-widget="day_window"' in dashboard.content.decode()
+    links = {link["key"]: link["url"] for link in dashboard.context["day_window"]["destinations"]}
+    assert set(links) == {"zeitstrom", "events", "activities"}
+    for url in links.values():
+        assert client.get(url).status_code == 200
+
+    events = {item.pk for item in client.get(links["events"]).context["events"]}
+    activities = {item.pk for item in client.get(links["activities"]).context["page"]}
+    assert events == ({normal.pk, elevated.pk} if sees_restricted else {normal.pk})
+    assert activities == ({person_activity.pk, case_activity.pk} if sees_restricted else {person_activity.pk})
+
+
+@pytest.mark.parametrize(
+    ("day", "start_time", "end_time", "utc_start", "utc_end"),
+    [
+        # Spring forward: 02:00-03:00 does not exist, the night keeps its 6 h 45 duration.
+        (date(2026, 3, 28), time(20), time(2, 45), "2026-03-28T19:00", "2026-03-29T01:45"),
+        (date(2026, 3, 29), time(1), time(4), "2026-03-29T00:00", "2026-03-29T02:00"),
+        # Fall back: the window ends on the second 02:45, both 02:xx hours belong to the night.
+        (date(2026, 10, 24), time(20), time(2, 45), "2026-10-24T18:00", "2026-10-25T01:45"),
+        (date(2026, 10, 25), time(1), time(4), "2026-10-24T23:00", "2026-10-25T03:00"),
+    ],
+    ids=["march-night", "march-sunday", "october-night", "october-sunday"],
+)
+def test_day_window_shift_on_dst_change_uses_the_feed_instants(
+    client, staff_user, facility, doc_type_contact, day, start_time, end_time, utc_start, utc_end
+):
+    shift = TimeFilter.objects.create(facility=facility, label="Schicht", start_time=start_time, end_time=end_time)
+    start = datetime.fromisoformat(utc_start).replace(tzinfo=UTC)
+    end = datetime.fromisoformat(utc_end).replace(tzinfo=UTC)
+    second = timedelta(seconds=1)
+    inside = [start, end - timedelta(minutes=30), end]
+    outside = [start - second, end + second]
+    created = {
+        moment: Event.objects.create(facility=facility, document_type=doc_type_contact, occurred_at=moment)
+        for moment in inside + outside
+    }
+    client.force_login(staff_user)
+
+    response = client.get(
+        reverse("core:event_list"),
+        {"day_window": "1", "date_from": day.isoformat(), "date_to": day.isoformat(), "time_filter": shift.pk},
+    )
+
+    assert {item.pk for item in response.context["events"]} == {created[moment].pk for moment in inside}
+
+
+@pytest.mark.parametrize("kind", ["events", "activities"])
+def test_saved_filter_keeps_the_day_window_for_one_day(facility, staff_user, kind):
+    night = TimeFilter.objects.create(facility=facility, label="Nacht", start_time=time(22), end_time=time(8))
+    params = {"day_window": "1", "date_from": "2026-10-24", "date_to": "2026-10-24", "time_filter": str(night.pk)}
+
+    definition = make_definition(kind, params, facility, staff_user)
+    state, valid = restore_definition(definition, kind, facility, staff_user, today=date(2026, 11, 29))
+
+    assert valid
+    assert {key: state[key] for key in params} == params
+
+
+def test_saved_filter_drops_or_rejects_the_day_window_for_a_period(facility, staff_user):
+    params = {"day_window": "1", "date_from": "2026-10-24", "date_to": "2026-10-25"}
+
+    events = make_definition("events", params, facility, staff_user)
+    state, valid = restore_definition(events, "events", facility, staff_user, today=date(2026, 11, 29))
+    assert valid
+    assert "day_window" not in state
+    assert (state["date_from"], state["date_to"]) == ("2026-10-24", "2026-10-25")
+
+    with pytest.raises(ValidationError, match="Dieser Filter muss angepasst werden."):
+        make_definition("activities", params, facility, staff_user)
+    stored = {"version": 1, "params": params, "fields": []}
+    state, valid = restore_definition(stored, "activities", facility, staff_user)
+    assert not valid
+    assert "day_window" not in state
