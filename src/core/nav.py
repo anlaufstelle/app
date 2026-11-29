@@ -504,6 +504,7 @@ KONFIGURATION = NavItem(
             "config_doctype_detail",
             "config_doctype_update",
             "config_doctype_delete",
+            "config_doctype_field_remove",
             "config_fieldgroup_create",
             "config_fieldgroup_update",
         }
@@ -873,7 +874,6 @@ KNOWN_NON_NAV_ROUTES: dict[str, str] = {
     "attachment_download": "Datei-Download-Endpunkt am Ereignis (entschlüsselt, streamt), keine eigene Seite.",
     # /config/
     "config_doctype_field_add": "HTMX-Board-Mutation (POST) im Dokumentationstyp-Detail, kein Seitenaufruf.",
-    "config_doctype_field_remove": "HTMX-Board-Mutation (POST) im Dokumentationstyp-Detail, kein Seitenaufruf.",
     "config_fieldgroup_delete": "POST-only (ConfigFieldGroupDeleteView), antwortet mit dem Board-Partial.",
     "config_reorder_blocks": "Drag-and-Drop-Batch-Reorder (POST), antwortet mit dem Board-Partial.",
     "config_reorder_fields": "Drag-and-Drop-Batch-Reorder (POST), antwortet mit dem Board-Partial.",
@@ -1069,6 +1069,7 @@ VIEW_PROVIDED_BACKLINK: dict[str, str] = {
 # Navigations-Präfixe; beide Listen beantworten dieselbe Frage — „gibt es hier
 # überhaupt eine Seite?" — und werden vom Guard vereinigt gelesen.
 BACKLINK_NON_PAGE: dict[str, str] = {
+    "nav_badges": "Refreshes only the navigation badges; renders no page.",
     "saved_filter_load": "Redirects to the filtered list or the adjustment page; renders no document.",
     "client_attachment_download": "Datei-Download an der Personenakte (entschlüsselt, streamt).",
     "case_attachment_download": "Datei-Download am Fall (entschlüsselt, streamt).",

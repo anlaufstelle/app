@@ -1,0 +1,10 @@
+{% load i18n %}
+<section class="min-w-0 rounded-[10px] border border-subtle bg-surface p-4" aria-labelledby="dashboard-day-window-heading">
+    <h2 id="dashboard-day-window-heading" class="mb-2 text-base font-bold">{% trans "Tag und Schicht" %}</h2>
+    {% include "components/_day_window.html" with day_window=day_window only %}
+    <div class="mt-2 flex flex-wrap items-center gap-x-4">
+        {% for link in day_window.destinations %}
+        <a href="{{ link.url }}" class="inline-flex min-h-[44px] items-center text-[13px] font-semibold text-accent hover:underline" data-testid="dashboard-day-window-{{ link.key }}">{{ link.label }}</a>
+        {% endfor %}
+    </div>
+</section>

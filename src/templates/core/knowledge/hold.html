@@ -15,6 +15,7 @@
     {% back_link back_url back_label %}
     <header>
         <h1 data-mobile-heading class="text-[22px] font-bold text-ink">{% trans "Legal Hold" %}</h1>
+        {% include "core/partials/_legal_hold_status.html" with active_legal_hold=hold only %}
         <p class="text-sm text-ink-muted [overflow-wrap:anywhere]">{% trans "Artikel-ID" %} {{ article_id }}</p>
     </header>
     {% if selected_revision %}

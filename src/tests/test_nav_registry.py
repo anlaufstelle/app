@@ -96,7 +96,10 @@ NAV_ROUTE_PREFIXES = (
 # #3030 removes the four former-address redirects and the eight legacy knowledge redirects: 220 -> 208.
 # #2991 adds four article trash routes: 208 -> 212.
 # Article statistics and Legal Hold views add five routes: 212 -> 217.
-_EXPECTED_TOTAL_PATTERNS = 223
+# Both branches counted 222 -> 223 on their own; merged, the navigation badge
+# refresh core:nav_badges (#3129) and the home route core:home (#3138) add one
+# route each: 222 -> 224.
+_EXPECTED_TOTAL_PATTERNS = 224
 
 
 def _prefixed_route_names() -> dict[str, str]:

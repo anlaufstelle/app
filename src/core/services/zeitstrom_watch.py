@@ -261,6 +261,7 @@ def _feed_projection(facility, user, state: ZeitstromState):
         cap_feed_items,
         events_for_feed_read,
         get_time_range,
+        window_lookups,
     )
 
     start_dt, end_dt = get_time_range(state.target_date, state.time_filter)
@@ -268,10 +269,7 @@ def _feed_projection(facility, user, state: ZeitstromState):
     items: list[dict] = []
 
     if state.feed_type == "events" or include_all:
-        events = events_for_feed_read(facility, user).filter(
-            occurred_at__gte=start_dt,
-            occurred_at__lte=end_dt,
-        )
+        events = events_for_feed_read(facility, user).filter(**window_lookups(start_dt, end_dt))
         if include_all:
             events = events.exclude(document_type__system_type="ban")
         if state.doc_type_id:
@@ -291,10 +289,7 @@ def _feed_projection(facility, user, state: ZeitstromState):
         from core.services.dashboard.activity import activity_target_prefetch, render_activity_summary
         from core.services.events.feed import activity_person_label
 
-        activities = activities_for_feed_read(facility, user).filter(
-            occurred_at__gte=start_dt,
-            occurred_at__lte=end_dt,
-        )
+        activities = activities_for_feed_read(facility, user).filter(**window_lookups(start_dt, end_dt))
         if include_all:
             activities = activities.exclude(verb=Activity.Verb.CREATED)
         activity_rows = (

@@ -6,7 +6,7 @@
 {% block header_search %}
 {% url 'core:knowledge_index' as knowledge_search_url %}
 {% trans "Wissen durchsuchen" as knowledge_search_placeholder %}
-{% include "partials/_search_field.html" with variant="header" list_search=1 list_search_action=knowledge_search_url list_search_placeholder=knowledge_search_placeholder %}
+{% include "partials/_search_field.html" with variant="header" list_search=1 list_search_action=knowledge_search_url list_search_placeholder=knowledge_search_placeholder list_search_params=filter_params %}
 {% endblock %}
 
 {% block content %}
@@ -21,8 +21,21 @@
         {% endif %}
     </div>
     {% if q %}
-    <noscript><p class="mb-3"><a href="{% url 'core:knowledge_index' %}" class="text-accent underline">{% trans "Suche zurücksetzen" %}</a></p></noscript>
+    <noscript><p class="mb-3"><a href="{% url 'core:knowledge_index' %}{% if category %}?category={{ category|urlencode }}{% endif %}" class="text-accent underline">{% trans "Suche zurücksetzen" %}</a></p></noscript>
     {% endif %}
+    {% url 'core:knowledge_index' as index_url %}
+    <form id="knowledge-filters" method="get" action="{{ index_url }}" novalidate class="mb-4 flex flex-wrap items-center gap-2"
+          hx-get="{{ index_url }}" hx-trigger="change" hx-target="#knowledge-results" hx-include="#knowledge-results [data-list-search-query]"
+          hx-push-url="true" hx-sync="#knowledge-results:replace" hx-indicator="#global-search-spinner">
+        <label for="knowledge-filter-category" class="sr-only">{% trans "Kategorie" %}</label>
+        <select id="knowledge-filter-category" name="category" class="min-h-[44px] md:min-h-9 min-w-0 max-w-full bg-surface border border-subtle rounded-[10px] px-3 text-[13px] text-ink-soft cursor-pointer">
+            <option value="">{% trans "Alle Kategorien" %}</option>
+            {% for value, label in categories.items %}
+            <option value="{{ value }}"{% if category == value %} selected{% endif %}>{{ label }}</option>
+            {% endfor %}
+        </select>
+        <noscript>{% if q %}<input type="hidden" name="q" value="{{ q }}">{% endif %}<button type="submit" class="btn-secondary min-h-[44px] px-3.5">{% trans "Filtern" %}</button></noscript>
+    </form>
     {% include "core/knowledge/_search_status.html" %}
     <div id="knowledge-results" data-hx-no-focus>
         {% include "core/knowledge/_results.html" %}

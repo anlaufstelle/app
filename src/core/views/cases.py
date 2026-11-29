@@ -21,7 +21,12 @@ from django.views import View
 from core.constants import RATELIMIT_MUTATION
 from core.forms.cases import CaseForm, DynamicCaseDataForm
 from core.models import Case, DocumentType, Event
-from core.retention.legal_holds import active_hold_case_ids, case_has_active_hold
+from core.retention.legal_holds import (
+    active_hold_case_ids,
+    case_has_active_hold,
+    get_active_hold_target_ids,
+    has_active_hold,
+)
 from core.services.attachments import (
     build_attachment_context,
     finalize_staged_files,
@@ -190,7 +195,8 @@ def _get_case_event_context(case, facility, user):
         .select_related("document_type", "created_by")
         .order_by("-occurred_at")
     )
-    can_change_case_events = assignable_cases(facility, user).filter(pk=case.pk).exists()
+    active_legal_hold = case_has_active_hold(case)
+    can_change_case_events = not active_legal_hold and assignable_cases(facility, user).filter(pk=case.pk).exists()
     unassigned_events = []
     if case.client and can_change_case_events:
         unassigned_events = (
@@ -201,10 +207,12 @@ def _get_case_event_context(case, facility, user):
                 is_deleted=False,
                 facility=facility,
             )
+            .exclude(pk__in=get_active_hold_target_ids(facility))
             .select_related("document_type")
             .order_by("-occurred_at")
         )
     return {
+        "active_legal_hold": active_legal_hold,
         "events": events,
         "unassigned_events": unassigned_events,
         "can_change_case_events": can_change_case_events,
@@ -418,13 +426,17 @@ class CaseDetailView(StaffRequiredMixin, View):
         context = {
             "case": case,
             "episodes": episodes,
-            "active_legal_hold": case_has_active_hold(case),
             "goals": goals,
             # Refs #1818: laufender Vier-Augen-Löschantrag am Datensatz selbst —
             # sonst wäre der Wartezustand nur in der entscheidenden Rolle sichtbar.
             "pending_deletion_request": get_pending_case_deletion_request(case),
             **_get_case_event_context(case, facility, request.user),
         }
+        context["active_client_hold"] = (
+            context["active_legal_hold"]
+            and case.client_id is not None
+            and has_active_hold(facility, "Client", case.client_id)
+        )
         # M2 P8 (Refs #1058, E18): Sektion „Zusatzfelder" — gemeinsames
         # Read-only-Partial mit dem Personen-Detail. Die Aufbereitung
         # (entschluesseln, Labels, ``[Eingeschraenkt]``, Sensitivity-Gate auf
@@ -720,7 +732,9 @@ class CasesForClientView(StaffRequiredMixin, View):
         from core.services.events.case_assignment import assignable_cases
 
         # Refs #2533: only cases that event creation may actually assign.
-        cases = assignable_cases(facility, request.user).filter(client_id=client_id).values("id", "title")
+        cases = (
+            assignable_cases(facility, request.user, for_choices=True).filter(client_id=client_id).values("id", "title")
+        )
 
         data = [{"id": str(c["id"]), "title": c["title"]} for c in cases]
         return JsonResponse(data, safe=False)

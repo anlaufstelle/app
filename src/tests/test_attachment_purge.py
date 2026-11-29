@@ -472,6 +472,27 @@ class TestPurgeRoute:
         response = client.get(reverse(DELETE_URL_NAME, kwargs={"pk": head.pk}))
         assert response.status_code == 200
         assert response.context["hold_blocked"] is True
+        assert b'data-testid="legal-hold-status"' in response.content
+
+    def test_attachment_list_hides_purge_for_hold_inherited_from_the_case(
+        self, client, facility, lead_user, event_chain, case_open
+    ):
+        event, head, _old, _ft = event_chain
+        event.case = case_open
+        event.save(update_fields=["case"])
+        client.force_login(lead_user)
+        url = reverse("core:attachment_list")
+        before = next(row for row in client.get(url).context["attachments"] if row["attachment"].pk == head.pk)
+        assert before["delete_url"] and before["download_url"]
+        LegalHold.objects.create(
+            facility=facility, target_type="Case", target_id=case_open.pk, reason="Testgrund", created_by=lead_user
+        )
+        response = client.get(url)
+        row = next(row for row in response.context["attachments"] if row["attachment"].pk == head.pk)
+        assert row["hold_blocked"] is True
+        assert row["delete_url"] == ""
+        assert row["download_url"] == before["download_url"]
+        assert b'data-testid="attachment-read-only"' in response.content
 
     def test_foreign_facility_attachment_is_404(self, client, lead_user, second_facility, foreign_staff):
         ft = _file_template(second_facility, "Fremde Datei")

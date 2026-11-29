@@ -6,6 +6,7 @@ from django.db import transaction
 from django.shortcuts import redirect, render
 from django.views import View
 
+from core.retention.legal_holds import ActiveLegalHoldError, assert_record_unheld
 from core.services.attachments import (
     apply_attachment_changes,
     build_attachment_context,
@@ -31,6 +32,10 @@ from core.views._owner_dynamic_fields import _file_field_slugs, _lock_invisible_
 class OwnerUpdateView(View):
     def get(self, request, pk):
         owner = self.get_owner(request, pk)
+        try:
+            assert_record_unheld(owner)
+        except ActiveLegalHoldError:
+            return redirect(self.detail_url_name, pk=owner.pk)
         form = self.owner_form(request, owner)
         type_locked = _lock_invisible_document_type(request, owner, form)
         doc_type = (

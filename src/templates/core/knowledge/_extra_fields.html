@@ -1,0 +1,6 @@
+{% load core_tags %}
+<dl class="grid gap-2">
+    {% for field in fields %}
+    <div><dt class="font-semibold">{{ field.label }}</dt><dd class="break-words whitespace-pre-line">{{ field.value|display_dynamic_value }}</dd></div>
+    {% endfor %}
+</dl>

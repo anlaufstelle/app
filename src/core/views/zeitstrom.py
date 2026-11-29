@@ -470,7 +470,7 @@ class OperationalDashboardView(AssistantOrAboveRequiredMixin, TemplateView):
             context["tally_next"] = tally_next
             context["tally_filter_state"] = state.params
             ZeitstromView._add_tally_action_urls(context["tally_summary"], state.params, tally_next)
-        context.update(dashboard_widget_context(widgets, facility, user))
+        context.update(dashboard_widget_context(widgets, self.request, time_filters=state.time_filters))
         if "my_tasks" in widgets:
             context["my_tasks"] = dashboard_my_tasks(facility, user)
         if "tasks" in widgets:

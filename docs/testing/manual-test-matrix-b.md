@@ -229,7 +229,7 @@
 - Optional: facility.settings.session_timeout_minutes anders gesetzt → bestätigen, dass `CustomLoginView.form_valid` `request.session.set_expiry(timeout)` mit dem Facility-Wert aufruft.
 
 **Schritte:**
-1. 31 Min nichts klicken (Schnellvariante: 61 s).
+1. 31 Min nichts klicken (Schnellvariante: 61 s). Den Tab dabei sichtbar im Vordergrund lassen, damit die Navigationszähler sich im Hintergrund aktualisieren (#2036).
 2. Beliebige Seite z.B. `/clients/` aufrufen.
 
 **Erwartetes Ergebnis:**
@@ -237,12 +237,13 @@
 - Vorherige Session ist invalide.
 - Aktivität verlängert die Session: `SessionIdleRefreshMiddleware` (#1858) erneuert das Fenster bei authentifizierten Requests, gedrosselt auf einen Session-Write je 10 % der Laufzeit (Default: alle 3 Min). Wer aktiv arbeitet, bleibt beliebig lange eingeloggt; der Logout kommt erst nach 27–30 Min echter Inaktivität.
 - Gegenprobe: >30 Min aktiv weiterklicken (mind. alle paar Minuten ein Request) → KEIN Logout mitten in der Arbeit.
+- Der sichtbare Tab mit Navigationszählern verlängert die Sitzung nicht: Trotz der Zählerabrufe alle 30 s kommt der Logout nach Schritt 2 wie ohne offenen Tab. Nach dem Logout zeigen die Zähler keine Anmeldeseite und keine falschen Zahlen.
 - Nach Re-Login wird `next` korrekt aufgelöst.
 
 **DSGVO/Security-Note:**
 - Setting `SESSION_COOKIE_AGE=1800` in `src/anlaufstelle/settings/base.py`.
 - `SESSION_SAVE_EVERY_REQUEST=False` reduziert DB-Write-Amplifikation (Refs #733); das Inaktivitäts-Fenster liefert NICHT dieses Flag, sondern allein die `SessionIdleRefreshMiddleware` (#1858).
-- Hintergrund-Sync zählt nicht als Aktivität: Offline-Replays (`X-Offline-Replay`) und die Sync-API (`/api/v1/offline/…`) erneuern das Fenster nicht.
+- Hintergrund-Sync zählt nicht als Aktivität: Offline-Replays (`X-Offline-Replay`) und die Sync-API (`/api/v1/offline/…`) erneuern das Fenster nicht, ebenso wenig der Live-Watcher des Zeitstroms und der Abruf der Navigationszähler (`/partials/navigation/badges/`).
 - Login speichert ggf. `session.set_expiry(facility.settings.session_timeout_minutes * 60)` (override).
 - Das Inaktivitäts-Fenster ist NICHT die einzige Grenze: darüber liegt das absolute Sitzungs-Maximum aus #1868 — eigener Case `ENT-AUTH-11`.
 

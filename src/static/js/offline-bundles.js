@@ -59,6 +59,7 @@
             client: bundle.client,
             document_types: bundle.document_types || [],
             workitems: bundle.workitems || [],
+            heldEvents: (bundle.events || []).filter((event) => event.active_legal_hold).map((event) => event.pk),
             // Refs #1398 (P3): zuweisbare Nutzer:innen (Staff-Roster, nur
             // fuer Staff+ befuellt) fuers Offline-Create-Dropdown
             // ``assigned_to`` mitspeichern — sonst fehlt der Overlay-
@@ -386,6 +387,7 @@
         // sonst rendert normalizeOfflineEventRecord sie als (kaputte) Events.
         const eventRows = allRows.filter((r) => !_isWorkItemRow(r));
         const workitemRows = allRows.filter((r) => _isWorkItemRow(r));
+        const heldEvents = new Set(envelope.heldEvents || []);
 
         return {
             pk: pk,
@@ -407,7 +409,14 @@
             // payload so the offline-detail template can badge unsynced
             // or conflicting edits without another IndexedDB round-trip.
             events: eventRows
-                .map((r) => normalizeOfflineEventRecord(r))
+                .map((r) => {
+                    const event = normalizeOfflineEventRecord(r);
+                    if (heldEvents.has(event.pk)) {
+                        event.active_legal_hold = true;
+                        event.can_edit = false;
+                    }
+                    return event;
+                })
                 .sort(compareFeedEvents),
         };
     }

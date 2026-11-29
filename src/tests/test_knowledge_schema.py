@@ -4,7 +4,16 @@ from django.db import transaction
 from django.db.models import ProtectedError
 from django.urls import reverse
 
-from core.models import DocumentType, DocumentTypeField, FieldTemplate, KnowledgeArticle, KnowledgeArticleRevision
+from core.forms.knowledge import KnowledgeArticleForm
+from core.models import (
+    DocumentType,
+    DocumentTypeField,
+    FieldCondition,
+    FieldGroup,
+    FieldTemplate,
+    KnowledgeArticle,
+    KnowledgeArticleRevision,
+)
 from core.services.knowledge_schema import (
     KNOWLEDGE_BODY,
     KNOWLEDGE_CATEGORY,
@@ -94,7 +103,7 @@ def test_knowledge_document_type_config_shows_the_protected_templates(client, ad
     response = client.get(detail)
     assert response.status_code == 200
     body = response.content.decode()
-    assert 'data-testid="config-preview"' not in body
+    assert 'data-testid="config-preview"' in body
     assert 'data-testid="doctype-delete-link"' not in body
     for field in knowledge_field_templates(facility):
         assert reverse("core:config_fieldtemplate_update", args=[field.pk]) in body
@@ -187,3 +196,85 @@ def test_article_type_edit_form_changes_sensitivity_and_keeps_active(client, adm
     assert response.status_code == 302
     guide.refresh_from_db()
     assert (guide.name, guide.sensitivity, guide.is_active) == ("Anleitungen", "high", True)
+
+
+def test_article_core_field_controls_the_group_and_server_required_check(client, admin_user, facility):
+    article_type = ensure_knowledge_schema(facility)
+    group = FieldGroup.objects.create(document_type=article_type, name="Rückruf")
+    source = article_type.fields.get(field_template__slug=KNOWLEDGE_CATEGORY)
+    field = FieldTemplate.objects.create(facility=facility, name="Rückrufdatum", field_type="date", is_required=True)
+    target = DocumentTypeField.objects.create(document_type=article_type, field_template=field, field_group=group)
+    FieldCondition.objects.create(
+        target_field=target, depends_on_field=source, operator=FieldCondition.Operator.EQUALS, value="ablaeufe"
+    )
+
+    visible = {KNOWLEDGE_TITLE: "Anleitung", KNOWLEDGE_CATEGORY: "ablaeufe", KNOWLEDGE_BODY: "Inhalt"}
+    hidden = {**visible, KNOWLEDGE_CATEGORY: "checklisten"}
+    form = KnowledgeArticleForm(hidden, facility=facility, document_type=article_type)
+    assert form.is_valid(), form.errors
+    assert [block["group"] for block in form.grouped_blocks()] == [group]
+    assert field.slug in KnowledgeArticleForm(visible, facility=facility, document_type=article_type).errors
+
+    client.force_login(admin_user)
+    create = reverse("core:knowledge_create")
+    assert b"field-conditions" in client.get(create).content
+    assert client.post(create, {**visible, "action": "publish"}).status_code == 400
+    assert client.post(create, {**hidden, "action": "publish"}).status_code == 303
+
+    preview = client.get(
+        reverse("core:config_doctype_detail", args=[article_type.pk]),
+        {"preview_role": admin_user.role},
+        HTTP_HX_REQUEST="true",
+    )
+    assert preview.status_code == 200
+    assert b"field-conditions" in preview.content
+    assert f'name="{field.slug}"'.encode() in preview.content
+
+
+def test_article_core_fields_cannot_be_grouped_or_targeted(facility):
+    article_type = ensure_knowledge_schema(facility)
+    group = FieldGroup.objects.create(document_type=article_type, name="Zusatzfelder")
+    title = article_type.fields.get(field_template__slug=KNOWLEDGE_TITLE)
+    title.field_group = group
+    with pytest.raises(ValidationError):
+        title.save(update_fields=["field_group"])
+    category = article_type.fields.get(field_template__slug=KNOWLEDGE_CATEGORY)
+    with pytest.raises(ValidationError):
+        FieldCondition.objects.create(
+            target_field=title, depends_on_field=category, operator=FieldCondition.Operator.EQUALS, value="ablaeufe"
+        )
+
+
+def test_article_type_load_uses_the_shared_fragment_and_keeps_no_js_defaults_quiet(client, admin_user, facility):
+    first = ensure_knowledge_schema(facility)
+    second = DocumentType.objects.create(facility=facility, entity_type="knowledge", name="Weitere Anleitung")
+    assign_knowledge_core_fields(second)
+    default = FieldTemplate.objects.create(facility=facility, name="Antwortweg", default_value="Telefon")
+    next_field = FieldTemplate.objects.create(facility=facility, name="Nächster Abschnitt")
+    DocumentTypeField.objects.create(document_type=first, field_template=default)
+    DocumentTypeField.objects.create(document_type=second, field_template=next_field)
+
+    client.force_login(admin_user)
+    url = reverse("core:knowledge_create")
+    response = client.get(url, {"document_type": second.pk}, HTTP_HX_REQUEST="true", HTTP_HX_TARGET="knowledge-fields")
+    assert response.status_code == 200
+    assert f'name="__article_fields_type" value="{second.pk}"'.encode() in response.content
+    assert f'name="{next_field.slug}"'.encode() in response.content
+    assert f'name="{KNOWLEDGE_TITLE}"'.encode() not in response.content
+
+    post = {
+        "document_type": second.pk,
+        "__article_fields_type": first.pk,
+        "action": "load_fields",
+        KNOWLEDGE_TITLE: "Eingetragener Titel",
+        default.slug: "Telefon",
+    }
+    response = client.post(url, post)
+    assert response.status_code == 200
+    assert b"__article_type_confirmation" not in response.content
+    assert b"Eingetragener Titel" in response.content
+    assert f'name="{next_field.slug}"'.encode() in response.content
+
+    response = client.post(url, {**post, "__article_fields_prefilled": "1"})
+    assert b"__article_type_confirmation" in response.content
+    assert b"Antwortweg" in response.content
