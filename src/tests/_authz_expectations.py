@@ -1133,7 +1133,6 @@ EXPECTATIONS = (
         idor=(("pk", "foreign_doc_type.pk"),),
     ),
     # ---- partials-htmx --------------------------------------------------------
-    E("core:nav_badges", "partials-htmx", get=ASSISTANT_PLUS),
     E(
         "core:workitem_status_update",
         "partials-htmx",

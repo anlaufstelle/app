@@ -852,20 +852,6 @@ Schwelle `moderate` statt `high`, weil die Meldung, die das Gate ausgelöst hat,
 
 Sämtliche Node-Pakete des Projekts sind `devDependencies` (Tailwind-CLI + Vitest-Toolchain) — deshalb kein `--omit=dev`, das Gate wäre sonst leer. Sie werden allerdings auch im Container-Bau installiert: die Node-Stufe des [`Dockerfile`](Dockerfile) ruft `npm ci` ohne `--omit=dev`; ausgeführt wird dort nur die Tailwind-CLI, und ins Endimage wandert allein die erzeugte `styles.css`.
 
-### Testmuster, die Mutationen erkennen
-
-Die Auswertung des Mutationslaufs zum Release v0.99.12 zeigt wiederkehrende Lücken, die auch Tests mit hoher Zeilenabdeckung lassen (siehe #3121). Wer Tests für Services, Formulare und Filter schreibt, prüft sie gegen diese Muster:
-
-- **Grenzwerte auf beiden Seiten:** Ein Wert genau an der Grenze und einer direkt darüber. `HoldDismissalForm.clean_reason` akzeptiert 4.000 Zeichen und lehnt 4.001 ab; ein Test mit nur einem der beiden Werte erkennt nicht, ob `>` zu `>=` wurde. Dasselbe gilt für Fristen mit kontrollierter Uhr (`_check_rewrite_deadline` am exakt gleichen Zeitwert).
-- **Datumsintervalle mit Datensätzen davor und danach:** Je ein Datensatz vor dem Von-Wert, einer nach dem Bis-Wert und einer auf dem Rand, nicht ein Datensatz ohne Datum. So bei `apply_field_filters` mit Datumsfeldern.
-- **Rollenrecht und Einrichtungsgrenze getrennt:** Eine falsche Rolle in derselben Einrichtung und eine berechtigte Rolle in einer fremden Einrichtung, jeweils einzeln abgelehnt. So bei `review_article_deletion`, dessen eine Bedingung beide Fälle verknüpft.
-- **Beim Modulimport angelegte Objekte zusätzlich direkt testen:** Factorys, Parser und Validatoren, die beim Import eine Instanz erzeugen, erreichen die Verbrauchertests nur als fertiges Objekt. `make_markdown` (erzeugt `MARKDOWN`) und `_attachment_context_filter` deshalb selbst aufrufen.
-- **Datenbankfreie Funktionen direkt testen:** Reine Funktionen wie `record_link_layout` (Nicht-Strings, Schlüssel mit 300 und 301 Zeichen) und `table_layout` brauchen keinen HTTP-Test und keine Datenbank; ein Aufruf über die Route erreicht nicht jeden ihrer Zweige.
-- **Fehlerfeld und gerenderte Attribute prüfen:** Bei Fehlermeldungen das Feld prüfen, dem der Fehler zugeordnet ist (`form.errors["reason"]`), nicht nur `is_valid()`. Liest JavaScript ein serverseitig gerendertes Attribut, das gerenderte Attribut prüfen: `stopwatch_attributes` liefert die `data-stopwatch-*`-Werte, die `stopwatch.js` liest.
-- **Eingrenzung mit einem zweiten Datensatz belegen:** Bei jeder Abfrage, die nach Einrichtung oder Typ eingrenzt, einen zweiten, nicht angeforderten Datensatz anlegen und seine Abwesenheit prüfen. So bei `article_holds`: eine aktive Artikelsperre und eine Personensperre derselben Einrichtung, in der Liste steht nur die Artikelsperre.
-
-Der Mutationslauf selbst ist kein Teil des PR-Prozesses (siehe nächster Abschnitt); die Muster gelten beim Schreiben jedes Tests.
-
 ### Mutation-Testing (mutmut)
 
 Mutation-Testing prüft, wie viele synthetische Code-Mutationen die Test-Suite tatsächlich erkennt. Konfiguration in `pyproject.toml` (`[tool.mutmut]`). Erwartete Laufzeit: 3–6 h auf `core.services` + `core.forms`. Daher nicht PR-Pflicht, sondern punktuell pro Wellen-Issue.
