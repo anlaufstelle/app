@@ -5,7 +5,13 @@ from hashlib import sha256
 from django.utils.translation import gettext as _
 
 from core.models import AuditLog, ReportDisplaySetting
-from core.reporting.presentation import selectable_columns, stored_columns
+from core.reporting.presentation import (
+    Presentation,
+    bar_chart_fields,
+    effective_columns,
+    selectable_columns,
+    stored_report_display,
+)
 from core.reporting.registry import get_available_backends, get_backends
 from core.services.audit import log_audit_event
 from core.services.dynamic_protection import configuration_write
@@ -86,11 +92,11 @@ def save_report_display(request, order, visible, revision):
                 log_audit_event(request, AuditLog.Action.CONFIG_UPDATE, target_obj=setting, detail=detail)
 
 
-def report_columns_revision(facility, backend, columns):
-    return sha256(repr((facility.pk, backend.slug, tuple(columns))).encode()).hexdigest()
+def report_columns_revision(facility, backend, columns, presentation):
+    return sha256(repr((facility.pk, backend.slug, tuple(columns), str(presentation))).encode()).hexdigest()
 
 
-def save_report_columns(request, backend, order, visible, revision, *, reset=False):
+def save_report_columns(request, backend, order, visible, revision, *, presentation=None, reset=False):
     facility = request.current_facility
     default_order = [spec.key for spec in selectable_columns(backend)]
     allowed = set(default_order)
@@ -109,19 +115,38 @@ def save_report_columns(request, backend, order, visible, revision, *, reset=Fal
             columns = []
 
     with configuration_write(facility.pk):
-        prior = stored_columns(facility, backend)
-        if revision != report_columns_revision(facility, backend, prior):
+        prior_columns, prior_presentation = stored_report_display(facility, backend)
+        if revision != report_columns_revision(facility, backend, prior_columns, prior_presentation):
             raise StaleReportDisplayError(
-                _("Die Berichtsspalten wurden inzwischen geändert. Prüfen Sie den aktuellen Stand.")
+                _("Die Berichtsdarstellung wurde inzwischen geändert. Prüfen Sie den aktuellen Stand.")
             )
-        if prior == columns:
+
+        allowed_presentations = {Presentation.TABLE}
+        if bar_chart_fields(backend, effective_columns(backend, columns)):
+            allowed_presentations.add(Presentation.BAR)
+        if reset:
+            presentation = Presentation.TABLE
+        elif presentation is None:
+            presentation = prior_presentation if prior_presentation in allowed_presentations else Presentation.TABLE
+        elif presentation not in allowed_presentations:
+            raise ValueError(_("Diese Darstellung ist mit den gewählten Berichtsspalten nicht verfügbar."))
+
+        changed_fields = [
+            field
+            for field, before, after in (
+                ("columns", prior_columns, columns),
+                ("presentation", prior_presentation, presentation),
+            )
+            if before != after
+        ]
+        if not changed_fields:
             return
         setting, _created = ReportDisplaySetting.objects.update_or_create(
-            facility=facility, report_slug=backend.slug, defaults={"columns": columns}
+            facility=facility, report_slug=backend.slug, defaults={"columns": columns, "presentation": presentation}
         )
         log_audit_event(
             request,
             AuditLog.Action.CONFIG_UPDATE,
             target_obj=setting,
-            detail={"backend": backend.slug, "changed_fields": ["columns"]},
+            detail={"backend": backend.slug, "changed_fields": changed_fields},
         )

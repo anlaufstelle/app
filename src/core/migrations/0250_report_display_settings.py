@@ -38,6 +38,14 @@ class Migration(migrations.Migration):
                 ("is_visible", models.BooleanField(default=True)),
                 ("sort_order", models.PositiveIntegerField(null=True)),
                 ("columns", models.JSONField(default=list)),
+                (
+                    "presentation",
+                    models.CharField(
+                        choices=[("table", "Tabelle"), ("bar", "Balkendiagramm")],
+                        default="table",
+                        max_length=10,
+                    ),
+                ),
                 ("facility", models.ForeignKey(on_delete=django.db.models.deletion.CASCADE, to="core.facility")),
             ],
             options={

@@ -276,7 +276,7 @@ def _build_configuration(facility) -> dict:
         "report_display_settings": list(
             ReportDisplaySetting.objects.for_facility(facility)
             .order_by("sort_order", "report_slug")
-            .values("report_slug", "is_visible", "sort_order", "columns")
+            .values("report_slug", "is_visible", "sort_order", "columns", "presentation")
         ),
     }
 

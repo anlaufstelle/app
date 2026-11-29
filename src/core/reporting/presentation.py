@@ -6,6 +6,8 @@ from collections.abc import Mapping
 from core.models import Facility, ReportDisplaySetting
 from core.reporting.base import DatasetBackend, DatasetResult, FieldSpec
 
+Presentation = ReportDisplaySetting.Presentation
+
 
 def selectable_columns(backend: DatasetBackend) -> list[FieldSpec]:
     if not backend.supports_column_settings:
@@ -13,21 +15,24 @@ def selectable_columns(backend: DatasetBackend) -> list[FieldSpec]:
     return [spec for spec in backend.get_field_specs() if spec.key not in backend.fixed_columns]
 
 
-def stored_columns(facility, backend: DatasetBackend) -> list[str]:
+def stored_report_display(facility, backend: DatasetBackend) -> tuple[list[str], str]:
     if not backend.supports_column_settings or not isinstance(facility, Facility) or facility._state.adding:
-        return []
-    columns = (
+        return [], Presentation.TABLE
+    setting = (
         ReportDisplaySetting.objects.for_facility(facility)
         .filter(report_slug=backend.slug)
-        .values_list("columns", flat=True)
+        .values_list("columns", "presentation")
         .first()
     )
+    if setting is None:
+        return [], Presentation.TABLE
+    columns, presentation = setting
     if not isinstance(columns, list):
-        return []
-    return list(dict.fromkeys(key for key in columns if isinstance(key, str)))
+        columns = []
+    return list(dict.fromkeys(key for key in columns if isinstance(key, str))), presentation
 
 
-def _effective_columns(backend: DatasetBackend, configured: list[str]) -> tuple[FieldSpec, ...]:
+def effective_columns(backend: DatasetBackend, configured: list[str]) -> tuple[FieldSpec, ...]:
     specs = backend.get_field_specs()
     selectable = {spec.key: spec for spec in specs if spec.key not in backend.fixed_columns}
     ordered = [selectable[key] for key in configured if key in selectable]
@@ -39,9 +44,13 @@ def _effective_columns(backend: DatasetBackend, configured: list[str]) -> tuple[
     return tuple(ordered)
 
 
-def apply_display(backend: DatasetBackend, facility, result: DatasetResult) -> DatasetResult:
+def apply_display(
+    backend: DatasetBackend, facility, result: DatasetResult, *, columns: list[str] | None = None
+) -> DatasetResult:
     """Run once, after suppression and before handing records to a renderer."""
-    field_specs = _effective_columns(backend, stored_columns(facility, backend))
+    if columns is None:
+        columns, _ = stored_report_display(facility, backend)
+    field_specs = effective_columns(backend, columns)
     records = []
     for position, record in enumerate(result.records):
         if not isinstance(record, Mapping):
@@ -54,3 +63,36 @@ def apply_display(backend: DatasetBackend, facility, result: DatasetResult) -> D
             )
         records.append({spec.key: record.get(spec.key) for spec in field_specs})
     return dataclasses.replace(result, records=records, field_specs=field_specs)
+
+
+def bar_chart_fields(backend: DatasetBackend, field_specs) -> tuple[FieldSpec, FieldSpec] | None:
+    if not backend.supports_column_settings or backend.bar_chart_fields is None:
+        return None
+    category, value = backend.bar_chart_fields
+    if category == value:
+        return None
+    specs = {spec.key: spec for spec in field_specs}
+    if category in specs and value in specs:
+        return specs[category], specs[value]
+    return None
+
+
+def report_bar_chart(backend: DatasetBackend, result: DatasetResult, presentation: str) -> dict | None:
+    """Use only the protected, projected category and count, in published order."""
+    if presentation != Presentation.BAR or result.mode != "rows" or not result.records:
+        return None
+    fields = bar_chart_fields(backend, result.field_specs)
+    if fields is None:
+        return None
+
+    category, value = fields
+    labels = []
+    values = []
+    for row in result.records:
+        label = row[category.key]
+        count = row[value.key]
+        if not isinstance(label, str) or (count is not None and (type(count) is not int or count < 0)):
+            return None
+        labels.append(label)
+        values.append(count)
+    return {"labels": labels, "values": values, "series_label": str(value.label)}

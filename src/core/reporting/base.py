@@ -611,6 +611,8 @@ class DatasetBackend(ABC):
     disclosure_dimensions: frozenset[str] = frozenset()
     supports_column_settings = True
     fixed_columns: frozenset[str] = frozenset()
+    # Opt-in only for an input-ordered category and its protected count.
+    bar_chart_fields: tuple[str, str] | None = None
     # E1 (Refs #1824): die deklarative Bindung. **Deklaration und Verfuegbarkeit
     # sind bewusst getrennt** — ``sample_report_1`` deklariert eine Bindung
     # (sie speist Aufloesung, Unmapped-Filter und Vokabular), hat aber

@@ -133,6 +133,7 @@ def test_update_audits_changes_including_reshowing_and_exports_settings(client, 
         "is_visible": False,
         "sort_order": slugs.index(HIDDEN_SLUG),
         "columns": [],
+        "presentation": "table",
     } in payload["configuration"]["report_display_settings"]
     assert "foreign-setting" not in str(payload["configuration"])
 

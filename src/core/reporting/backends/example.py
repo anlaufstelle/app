@@ -47,6 +47,7 @@ class ExampleBackend(DatasetBackend):
     disclosure_dimensions = frozenset({"event_counts"})
     description = _("Zählt die Ereignisse des Zeitraums je Dokumentationstyp.")
     snapshot_enabled = False
+    bar_chart_fields = ("document_type", "count")
 
     def get_field_specs(self) -> list[FieldSpec]:
         # Labels als ``gettext_lazy`` (Refs #1744) — die Copy-Vorlage macht

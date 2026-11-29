@@ -1,11 +1,16 @@
 """Facility-specific report presentation preferences."""
 
 from django.db import models
+from django.utils.translation import gettext_lazy as _
 
 from core.models.managers import FacilityScopedManager
 
 
 class ReportDisplaySetting(models.Model):
+    class Presentation(models.TextChoices):
+        TABLE = "table", _("Tabelle")
+        BAR = "bar", _("Balkendiagramm")
+
     objects = FacilityScopedManager()
 
     facility = models.ForeignKey("core.Facility", on_delete=models.CASCADE)
@@ -14,6 +19,7 @@ class ReportDisplaySetting(models.Model):
     # A columns-only preference does not opt the card into custom ordering.
     sort_order = models.PositiveIntegerField(null=True)
     columns = models.JSONField(default=list)
+    presentation = models.CharField(max_length=10, choices=Presentation.choices, default=Presentation.TABLE)
 
     class Meta:
         constraints = [
