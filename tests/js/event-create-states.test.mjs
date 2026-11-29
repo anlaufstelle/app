@@ -162,3 +162,39 @@ it("returns the event search to idle on type change and ignores late failure", a
     expect(c.searchState).toBe("idle");
     expect(c.selectedId).toBe("");
 });
+
+describe("contact stage evaluation after the type fields swap", () => {
+    function mounted() {
+        document.body.innerHTML = `
+            <form data-initial-client-id="person-1" data-initial-pseudonym="Person 1">
+                <select>
+                    <option value="open">Open</option>
+                    <option value="strict" data-min-stage="identified" data-min-stage-label="Identified" selected>Strict</option>
+                </select>
+                <section id="dynamic-fields"><div><span id="nested-target"></span></div></section>
+            </form>`;
+        vi.stubGlobal("fetch", vi.fn(() => new Promise(() => {})));
+        const el = document.querySelector("form");
+        const select = el.querySelector("select");
+        const c = factories.eventClientAutocomplete();
+        Object.assign(c, { $el: el, $refs: { docTypeSelect: select }, $watch: () => {} });
+        c.init();
+        return { c, el, select };
+    }
+    const afterSwap = (target) => target.dispatchEvent(new CustomEvent("htmx:afterSwap", { bubbles: true }));
+
+    it("keeps the person when a swap below the type fields bubbles up", () => {
+        const { c, el } = mounted();
+        expect(c.minStage).toBe("identified");
+        afterSwap(el.querySelector("#nested-target"));
+        expect(c.selectedId).toBe("person-1");
+        expect(c.selectionCleared).toBeFalsy();
+    });
+
+    it("re-evaluates the stage when the type fields themselves were swapped", () => {
+        const { c, el } = mounted();
+        afterSwap(el.querySelector("#dynamic-fields"));
+        expect(c.selectedId).toBe("");
+        expect(c.selectionCleared).toBe(true);
+    });
+});

@@ -18017,6 +18017,9 @@ msgstr "Schnellvorlagen Artikel"
 msgid "Bedingungen mit dieser Feldvorlage werden bei der Erfassung nicht ausgewertet, solange das Feld inaktiv ist."
 msgstr "Bedingungen mit dieser Feldvorlage werden bei der Erfassung nicht ausgewertet, solange das Feld inaktiv ist."
 
+msgid "Bedingungen, die von dieser Feldvorlage abhängen, entfallen dann. Hängen Felder nur von diesen Bedingungen ab, werden sie immer angezeigt und sind, wenn sie Pflichtfelder sind, immer auszufüllen."
+msgstr "Bedingungen, die von dieser Feldvorlage abhängen, entfallen dann. Hängen Felder nur von diesen Bedingungen ab, werden sie immer angezeigt und sind, wenn sie Pflichtfelder sind, immer auszufüllen."
+
 msgid "Beim Entfernen der Zuordnung werden die genannten Bedingungen gelöscht."
 msgstr "Beim Entfernen der Zuordnung werden die genannten Bedingungen gelöscht."
 
@@ -18039,6 +18042,15 @@ msgid "Ein Eintrag behält seinen gespeicherten Feldwert."
 msgid_plural "%(n)s Einträge behalten ihre gespeicherten Feldwerte."
 msgstr[0] "Ein Eintrag behält seinen gespeicherten Feldwert."
 msgstr[1] "%(n)s Einträge behalten ihre gespeicherten Feldwerte."
+
+#, python-format
+msgid "Ein Artikel hat in diesem Feld einen gespeicherten Wert."
+msgid_plural "%(n)s Artikel haben in diesem Feld gespeicherte Werte."
+msgstr[0] "Ein Artikel hat in diesem Feld einen gespeicherten Wert."
+msgstr[1] "%(n)s Artikel haben in diesem Feld gespeicherte Werte."
+
+msgid "Die Zuordnung lässt sich deshalb nicht entfernen. Deaktivieren Sie stattdessen die Feldvorlage: Sie verschwindet dann aus den Formularen, die Werte bleiben erhalten."
+msgstr "Die Zuordnung lässt sich deshalb nicht entfernen. Deaktivieren Sie stattdessen die Feldvorlage: Sie verschwindet dann aus den Formularen, die Werte bleiben erhalten."
 
 msgid "Einrichtungseinstellungen öffnen"
 msgstr "Einrichtungseinstellungen öffnen"

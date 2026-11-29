@@ -17924,6 +17924,9 @@ msgstr "Article quick templates"
 msgid "Bedingungen mit dieser Feldvorlage werden bei der Erfassung nicht ausgewertet, solange das Feld inaktiv ist."
 msgstr "Forms skip conditions that use this field template while it is inactive."
 
+msgid "Bedingungen, die von dieser Feldvorlage abhängen, entfallen dann. Hängen Felder nur von diesen Bedingungen ab, werden sie immer angezeigt und sind, wenn sie Pflichtfelder sind, immer auszufüllen."
+msgstr "Conditions that depend on this field template no longer apply. Fields that depend only on these conditions are then always shown and, if they are required, must always be filled in."
+
 msgid "Beim Entfernen der Zuordnung werden die genannten Bedingungen gelöscht."
 msgstr "Removing this assignment deletes the listed conditions."
 
@@ -17946,6 +17949,15 @@ msgid "Ein Eintrag behält seinen gespeicherten Feldwert."
 msgid_plural "%(n)s Einträge behalten ihre gespeicherten Feldwerte."
 msgstr[0] "One record keeps its saved field value."
 msgstr[1] "%(n)s records keep their saved field values."
+
+#, python-format
+msgid "Ein Artikel hat in diesem Feld einen gespeicherten Wert."
+msgid_plural "%(n)s Artikel haben in diesem Feld gespeicherte Werte."
+msgstr[0] "One article has a saved value in this field."
+msgstr[1] "%(n)s articles have saved values in this field."
+
+msgid "Die Zuordnung lässt sich deshalb nicht entfernen. Deaktivieren Sie stattdessen die Feldvorlage: Sie verschwindet dann aus den Formularen, die Werte bleiben erhalten."
+msgstr "The assignment therefore cannot be removed. Deactivate the field template instead: it disappears from the forms and the values are kept."
 
 msgid "Einrichtungseinstellungen öffnen"
 msgstr "Open facility settings"

@@ -456,13 +456,16 @@ class ConfigDocTypeFieldRemoveView(FacilityAdminRequiredMixin, View):
         doc_type = get_object_or_404(DocumentType, pk=pk, facility=request.current_facility)
         assignment = get_object_or_404(configurable_assignments(doc_type), pk=dtf_pk)
         field_template = assignment.field_template
+        removal_impact = config_service.count_field_removal_impact(assignment)
         return render(
             request,
             "core/config/field_templates/confirm_change.html",
             {
                 "doc_type": doc_type,
                 "field_template": field_template,
-                "removal_impact": config_service.count_field_removal_impact(assignment),
+                "removal_impact": removal_impact,
+                # Article values block the removal (protect_knowledge_assignment).
+                "removal_blocked": doc_type.entity_type == DocumentType.EntityType.KNOWLEDGE and removal_impact > 0,
                 **field_usage_context(field_template, assignment=assignment),
             },
         )
