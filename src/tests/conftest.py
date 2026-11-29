@@ -44,7 +44,7 @@ from core.models import (
 )
 from tests._standard_text import text_path
 
-pytest_plugins = ["tests._skip_profile", "tests._stale_test_db"]
+pytest_plugins = ["tests._skip_profile", "tests._stale_test_db", "tests._first_failure"]
 
 
 def pytest_collection_modifyitems(items):
