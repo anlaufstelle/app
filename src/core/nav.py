@@ -529,6 +529,15 @@ FELDVORLAGEN = NavItem(
     testid="nav-config-fieldtemplates",
     icon="fieldtemplates",
 )
+BERICHTE = NavItem(
+    key="config-reports",
+    label=_("Berichte"),
+    url_name="core:config_report_list",
+    family=frozenset({"config_report_list", "config_report_detail"}),
+    gates=("is_facility_admin",),
+    testid="nav-config-reports",
+    icon="statistics",
+)
 SCHNELLVORLAGEN = NavItem(
     key="config-quick-templates",
     label=_("Schnellvorlagen"),
@@ -712,6 +721,7 @@ VERWALTUNG = NavSection(
         ZUGAENGE,
         KONFIGURATION,
         FELDVORLAGEN,
+        BERICHTE,
         SCHNELLVORLAGEN,
         ZEITFENSTER,
         DATENIMPORT,

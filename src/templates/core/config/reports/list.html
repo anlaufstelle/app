@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% load i18n %}
+
+{% block title %}{% trans "Berichte" %} — Anlaufstelle{% endblock %}
+
+{% block content %}
+<h1 class="text-[22px] font-bold text-ink mb-6">{% trans "Berichte" %}</h1>
+<ul class="grid grid-cols-1 gap-3 lg:grid-cols-2" role="list">
+    {% for report in reports %}
+    <li class="min-w-0 break-words rounded-lg border border-subtle bg-surface px-4 pb-4" data-testid="config-report-{{ report.backend.slug }}">
+        <h2 class="text-base font-semibold">
+            <a class="inline-flex min-h-11 items-center text-accent hover:underline" href="{% url 'core:config_report_detail' report.backend.slug %}">{{ report.backend.name }}</a>
+        </h2>
+        {% if report.backend.description %}<p class="text-sm text-ink-muted">{{ report.backend.description }}</p>{% endif %}
+        {% include "core/config/reports/_status.html" %}
+        {% if report.document_types or report.field_templates %}
+            <h3 class="mt-3 text-sm font-semibold text-ink">{% trans "Speist sich aus" %}</h3>
+            <dl class="mt-1 space-y-1 text-sm">
+                {% if report.document_types %}
+                    <div>
+                        <dt class="text-ink-muted">{% trans "Dokumentationstypen" %}</dt>
+                        <dd>{% for source in report.document_types %}{{ source.name }}{% if not forloop.last %}, {% endif %}{% endfor %}</dd>
+                    </div>
+                {% endif %}
+                {% if report.field_templates %}
+                    <div>
+                        <dt class="text-ink-muted">{% trans "Feldvorlagen" %}</dt>
+                        <dd>{% for source in report.field_templates %}{{ source.name }}{% if not forloop.last %}, {% endif %}{% endfor %}</dd>
+                    </div>
+                {% endif %}
+            </dl>
+        {% endif %}
+    </li>
+    {% empty %}
+    <li>{% include "components/_empty_state.html" with message=_("Es gibt noch keine Berichte.") %}</li>
+    {% endfor %}
+</ul>
+{% endblock %}

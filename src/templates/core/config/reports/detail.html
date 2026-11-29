@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% load i18n %}
+
+{% block title %}{{ report.backend.name }} — Anlaufstelle{% endblock %}
+
+{% block content %}
+<header class="mb-6 break-words">
+    <a href="{% url 'core:config_report_list' %}" class="inline-flex min-h-11 items-center text-sm text-accent hover:underline">{% trans "Zur Berichtsübersicht" %}</a>
+    <h1 class="text-[22px] font-bold text-ink">{{ report.backend.name }}</h1>
+    {% if report.backend.description %}<p class="mt-1 text-sm text-ink-muted">{{ report.backend.description }}</p>{% endif %}
+    {% include "core/config/reports/_status.html" %}
+</header>
+
+<div class="space-y-4 break-words">
+    {% if report.type_keys %}
+        {% trans "Dokumentationstypen" as title %}
+        {% include "core/config/reports/_keys.html" with title=title groups=report.type_keys route="core:config_doctype_detail" only %}
+    {% endif %}
+    {% if report.field_keys %}
+        {% trans "Feldvorlagen" as title %}
+        {% include "core/config/reports/_keys.html" with title=title groups=report.field_keys route="core:config_fieldtemplate_update" only %}
+    {% endif %}
+    {% if report.unassigned_types %}
+        <section class="rounded-lg border border-subtle bg-surface p-4">
+            <h2 class="font-semibold text-ink">{% trans "Aktive Ereignistypen ohne Berichtsschlüssel" %}</h2>
+            {% include "core/config/reports/_source_links.html" with sources=report.unassigned_types route="core:config_doctype_detail" only %}
+        </section>
+    {% endif %}
+</div>
+{% endblock %}

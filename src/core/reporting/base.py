@@ -596,6 +596,7 @@ class DatasetBackend(ABC):
     # nicht halten kann, bleibt ``snapshot_enabled = False``; sonst wandert PII
     # an der Klassifikation vorbei in den Snapshot.
     snapshot_enabled: bool = False  # True → summary landet in StatisticsSnapshot.backend_data
+    required_module: str = ""
     # K3-A3 (Refs #1770): Grundgesamtheit der ``records``-Projektion — der Code
     # aus :mod:`core.reporting.data_source`. Panel und Export weisen ihn aus
     # ("Grundgesamtheit: … · Quelle: …"), weil ein Bericht ohne diese Angabe
@@ -662,12 +663,21 @@ class DatasetBackend(ABC):
             return (Anforderung(None, self.feld_bindungen),)
         return tuple(a for a in self.verfuegbarkeit if a.erfuellt(facility))
 
-    def contributions_for_type(self, document_type, facility) -> tuple[Anforderung, ...]:
+    def contributions_for_type(
+        self, document_type, facility, *, requirements=None, read_slugs=None
+    ) -> tuple[Anforderung, ...]:
         """Resolve counted bindings using the same keys and read paths as datasets."""
         if hasattr(document_type, "facility_id") and document_type.facility_id != getattr(facility, "pk", None):
             return ()
+        if requirements is None:
+            requirements = self.counting_requirements(facility)
+        if read_slugs is None:
+
+            def read_slugs(field, binding):
+                return field.leseschluessel(facility, binding).je_typ
+
         contributions = []
-        for requirement in self.counting_requirements(facility):
+        for requirement in requirements:
             if requirement.entity_type is not None and document_type.entity_type != requirement.entity_type:
                 continue
             binding = requirement.typ_bindung
@@ -677,14 +687,13 @@ class DatasetBackend(ABC):
                 if binding.resolve_key(*values) is not None and (
                     self.typ_bindung is not None
                     or all(
-                        getattr(document_type, "pk", None) in field.leseschluessel(facility, binding).je_typ
+                        getattr(document_type, "pk", None) in read_slugs(field, binding)
                         for field in requirement.feld_bindungen
                     )
                 ):
                     contributions.append(requirement)
             elif requirement.feld_bindungen and all(
-                getattr(document_type, "pk", None) in field.leseschluessel(facility).je_typ
-                for field in requirement.feld_bindungen
+                getattr(document_type, "pk", None) in read_slugs(field, None) for field in requirement.feld_bindungen
             ):
                 contributions.append(requirement)
         return tuple(contributions)

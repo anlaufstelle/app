@@ -206,11 +206,12 @@ class TestHubTabRoleFilter:
         assert len(_pills(content)) == 8
         assert 'data-testid="subnav-tab-facility-legal-holds"' in content
 
-    def test_verwaltung_subnav_includes_quick_templates_and_time_windows_for_admin(self, client, admin_user):
+    def test_verwaltung_subnav_includes_reports_quick_templates_and_time_windows_for_admin(self, client, admin_user):
         client.force_login(admin_user)
         content = client.get(reverse("core:verwaltung_uebersicht")).content.decode()
 
-        assert len(_pills(content)) == 8
+        assert len(_pills(content)) == 9
+        assert 'data-testid="subnav-tab-config-reports"' in content
         assert 'data-testid="subnav-tab-config-quick-templates"' in content
         assert 'data-testid="subnav-tab-config-time-filters"' in content
 
