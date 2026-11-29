@@ -564,11 +564,14 @@ mutation-skipped:
 # Mutation score per file against its minimum (Refs #3121): 70 %, 85 % for
 # security-relevant modules (scripts/dev/mutation_security_modules.txt).
 # Reads the run manifest and raw verdicts under mutants/; starts no run.
+# BASE=<release tag> scores every file changed since the tag from the
+# nightly's evidence register instead (REGISTER=<register.json> overrides
+# its default location).
 # Optional: MUTANTS=<mutants dir>, TRIAGE=<register.tsv>,
 # STRICT=1 (exit 1 when a file is below), JSON=1.
 # Maintainer/dev only: the script is stripped from the public snapshot.
 mutation-file-scores:
-	@if [ -f scripts/dev/mutation_file_scores.py ]; then $(PYTHON) scripts/dev/mutation_file_scores.py$(if $(MUTANTS), --mutants "$(MUTANTS)",)$(if $(TRIAGE), --triage "$(TRIAGE)",)$(if $(filter 1,$(STRICT)), --strict,)$(if $(filter 1,$(JSON)), --json,); \
+	@if [ -f scripts/dev/mutation_file_scores.py ]; then $(PYTHON) scripts/dev/mutation_file_scores.py$(if $(BASE), --since "$(BASE)",)$(if $(REGISTER), --register "$(REGISTER)",)$(if $(MUTANTS), --mutants "$(MUTANTS)",)$(if $(TRIAGE), --triage "$(TRIAGE)",)$(if $(filter 1,$(STRICT)), --strict,)$(if $(filter 1,$(JSON)), --json,); \
 	else echo "mutation-file-scores: not available in the public source tree (maintainer tool)"; fi
 
 # Mutation nightly over the day's delta (Refs #3121): measures the scope files

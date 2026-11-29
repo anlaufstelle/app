@@ -152,6 +152,8 @@ def test_delta_requires_base_before_calling_available_runner(tmp_path):
             " --mutants run/mutants --triage reg.tsv --strict --json",
         ),
         (["STRICT=0"], ""),
+        (["BASE=v0.99.11"], " --since v0.99.11"),
+        (["BASE=v0.99.11", "REGISTER=state/register.json"], " --since v0.99.11 --register state/register.json"),
     ],
 )
 def test_file_scores_target_passes_options_to_the_available_report(tmp_path, variables, arguments):
