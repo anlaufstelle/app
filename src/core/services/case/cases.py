@@ -6,11 +6,12 @@ from time import monotonic
 
 from django.core.exceptions import ValidationError
 from django.db import OperationalError, connection, transaction
+from django.db.models import Q
 from django.utils import timezone
 from django.utils.crypto import constant_time_compare, salted_hmac
 from django.utils.translation import gettext_lazy as _
 
-from core.models import Activity, AuditLog, Case, DocumentType
+from core.models import Activity, AuditLog, Case, DocumentType, Settings
 from core.services.audit import apply_allowlisted_update, audit_event, check_update_allowlist
 from core.services.case.state_contract import (
     EVENT_WRITE_GONE_MESSAGE,
@@ -138,6 +139,8 @@ def create_case(
     # Art.-18-Gate (Refs #2045): ein neuer Fall ist neue inhaltliche
     # Verarbeitung, nicht Speicherung des Bestands.
     _lock_case_creation_protection(facility.pk)
+    if Settings.objects.filter(Q(feature_clients=False) | Q(feature_cases=False), facility=facility).exists():
+        raise ValidationError(_("Das Modul „Fälle“ ist ausgeschaltet."))
     assert_processing_allowed(client, lock=True)
     # Widerruf der Person auf der eben gesperrten Zeile: die Instanz stammt
     # aus einem Lesevorgang vor der Sperre. Eine Person im Papierkorb (auch

@@ -8,7 +8,7 @@
 {% block content %}
 {% url "core:client_list" as back_url %}
 {% trans "Personen" as back_label %}
-{% include "components/_back_link.html" with url=back_url label=back_label only %}
+{% include "components/_back_link.html" with url=back_url label=back_label contextual=True offline_client_back=True suppress_referrer=True only %}
 
 {# Refs #2187: Die Zuweisung MUSS im gerenderten Block stehen. Ein Kind mit  #}
 {# extends rendert ausschliesslich seine Bloecke — Knoten davor fuehrt Django #}
@@ -35,9 +35,6 @@
         <span class="badge bg-yellow-100 text-yellow-800">
             {% trans "Offline-Ansicht" %}
         </span>
-        <span x-show="lastSynced" x-cloak class="text-xs text-ink-muted" data-testid="offline-last-synced">
-            {% trans "Synchronisiert:" %} <span x-text="lastSyncedRel"></span>
-        </span>
     </div>
 
     <template x-if="showLoading">
@@ -54,10 +51,19 @@
                     {% trans "Diese Person ist nicht mehr verfügbar. Nicht übertragene Änderungen wurden verworfen." %}
                 </p>
             </template>
-            <p class="text-sm text-yellow-900">
+            <p class="text-sm text-yellow-900" x-show="showMissingDossier">
                 {% trans "Diese Person wurde nicht für die Offline-Nutzung vorbereitet oder der lokale Cache ist leer." %}
             </p>
-            <a href="/clients/{{ client_pk }}/" class="mt-2 inline-flex items-center text-sm text-accent hover:underline">
+            <p class="text-sm text-yellow-900" x-show="showExpiredDossier" data-testid="offline-client-expired">
+                {% trans "Der lokale Datenstand ist abgelaufen. Öffnen Sie die Akte online und nehmen Sie die Person erneut offline mit." %}
+            </p>
+            <p class="text-sm text-yellow-900" x-show="showLockedDossier" data-testid="offline-client-locked">
+                {% trans "Die lokale Akte ist gesperrt. Melden Sie sich erneut an." %}
+            </p>
+            <p class="text-sm text-yellow-900" x-show="showModuleDisabled">
+                {% trans "Personenakten sind für diese Einrichtung ausgeschaltet." %}
+            </p>
+            <a x-show="showOnlineDossierLink" href="/clients/{{ client_pk }}/" class="mt-2 inline-flex items-center text-sm text-accent hover:underline">
                 {% trans "Online öffnen" %}
             </a>
         </div>
@@ -112,12 +118,38 @@
                 </div>
             </template>
 
-            <div class="mb-6">
-                <h1 class="text-[22px] font-bold text-ink" x-text="data.client.pseudonym" data-testid="offline-pseudonym"></h1>
-                <div class="mt-1 flex flex-wrap items-center gap-3">
-                    <span class="badge bg-green-100 text-green-800"
-                          x-text="data.client.contact_stage_display"></span>
-                    <span class="text-sm text-ink-muted" x-text="data.client.age_cluster_display"></span>
+            <div class="mb-5 flex items-start justify-between gap-3 flex-wrap" data-testid="offline-client-header">
+                <div>
+                    <h1 class="text-[26px] font-bold text-ink mb-2" x-text="data.client.pseudonym" data-testid="offline-pseudonym"></h1>
+                    <div class="flex items-center gap-2 flex-wrap">
+                        <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[12px] font-semibold"
+                              :class="contactStageTone" x-text="data.client.contact_stage_display"
+                              data-testid="client-stage-badge"></span>
+                        <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[12px] font-semibold bg-canvas border border-subtle text-ink-soft"
+                              x-show="data.client.age_cluster_display" x-text="data.client.age_cluster_display"></span>
+                        <span x-show="snapshotAtLabel" x-cloak class="text-[12px] text-ink-muted" data-testid="offline-last-synced">
+                            {% trans "Lokaler Datenstand" %}
+                            <time :datetime="snapshotAt" x-text="snapshotAtLabel"></time>
+                        </span>
+                    </div>
+                </div>
+                <div class="flex flex-wrap gap-2 ml-auto">
+                    <template x-if="!creating">
+                        <button type="button" @click="startCreate" x-show="hasDocumentTypes"
+                                class="inline-flex items-center gap-1.5 btn-primary px-3.5 py-2"
+                                data-testid="offline-new-event-btn">
+                            <svg aria-hidden="true" class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/></svg>
+                            {% trans "Kontakt dokumentieren" %}
+                        </button>
+                    </template>
+                    <template x-if="!creatingWorkItem">
+                        <button type="button" @click="startCreateWorkItem" x-show="canCreateWorkItem"
+                                class="inline-flex items-center gap-1.5 btn-secondary px-3.5 py-2"
+                                data-testid="offline-new-workitem-btn">
+                            <svg aria-hidden="true" class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/></svg>
+                            {% trans "Aufgabe erstellen" %}
+                        </button>
+                    </template>
                 </div>
             </div>
 
@@ -136,15 +168,7 @@
             </template>
 
             {# Refs #1323: Offline einen neuen Kontakt/ein neues Ereignis erfassen (Felder aus dem Bundle). #}
-            <div class="mb-6" data-testid="offline-create">
-                <template x-if="!creating">
-                    <button type="button" @click="startCreate" x-show="hasDocumentTypes"
-                            class="inline-flex items-center gap-1.5 btn-primary px-3.5 py-2"
-                            data-testid="offline-new-event-btn">
-                        <svg aria-hidden="true" class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/></svg>
-                        {% trans "Kontakt dokumentieren" %}
-                    </button>
-                </template>
+            <div class="mb-6" x-show="creating" x-cloak data-testid="offline-create">
                 <template x-if="creating">
                     <form class="card p-4 space-y-3" @submit.prevent="saveCreate" data-testid="offline-create-form"
                           data-app-timezone="{{ app_timezone }}">
@@ -159,19 +183,7 @@
                                 </template>
                             </select>
                         </div>
-                        <div>
-                            <label for="offline-create-occurred-at" class="block text-xs font-medium text-ink-soft mb-1">{% trans "Zeitpunkt" %}</label>
-                            <input id="offline-create-occurred-at" type="datetime-local" {% app_date_attrs "datetime-local" %} x-model="createOccurredAt"
-                                   @input="onOccurredAtInput" :aria-invalid="dstAriaInvalid"
-                                   class="w-full rounded-md border-subtle text-sm" data-testid="offline-create-occurred-at"
-                                   aria-describedby="offline-create-occurred-at-error">
-                            <div id="offline-create-occurred-at-error" x-show="dstError" x-cloak
-                                 class="mt-2 text-sm text-red-600" role="alert">
-                                <ul role="list" class="list-disc pl-4">
-                                    <li x-text="dstError"></li>
-                                </ul>
-                            </div>
-                        </div>
+                        {% include "core/events/partials/_offline_occurrence.html" with input_id="offline-create-occurred-at" testid="offline-create-occurred-at" %}
                         <template x-if="hasCaseOptions">
                             <div>
                                 <label for="offline-create-case" class="block text-xs font-medium text-ink-soft mb-1">{% trans "Fall (optional)" %}</label>
@@ -208,11 +220,41 @@
                 </template>
             </div>
 
-            <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
-                <div class="lg:col-span-2">
-                    <h2 class="text-[12px] font-bold uppercase tracking-wider text-ink-muted mb-3">
-                        {% trans "Kontakt-Chronik" %}
-                    </h2>
+            {# Refs #1398 (P3): Offline eine neue Aufgabe erfassen — nur Staff+ (canCreateWorkItem). #}
+            <div class="mb-6" x-show="creatingWorkItem" x-cloak data-testid="offline-wi-create">
+                <template x-if="creatingWorkItem">
+                    <form class="card p-4 space-y-3" @submit.prevent="saveCreateWorkItem" data-testid="offline-wi-create-form">
+                        <h2 class="text-[12px] font-bold uppercase tracking-wider text-ink-muted">{% trans "Aufgabe erstellen (offline)" %}</h2>
+                        {% include "core/clients/_offline_workitem_fields.html" with id_prefix="offline-wi-create" %}
+                        <template x-if="wiError">
+                            <p class="text-sm text-red-600" x-text="wiError" data-testid="offline-wi-create-error"></p>
+                        </template>
+                        <div class="flex gap-2">
+                            <button type="submit" :disabled="saving"
+                                    class="px-3 py-1.5 bg-accent text-white text-sm font-medium rounded-md hover:bg-accent disabled:opacity-60"
+                                    data-testid="offline-wi-create-save">
+                                {% trans "Speichern" %}
+                            </button>
+                            <button type="button" @click="cancelCreateWorkItem"
+                                    class="px-3 py-1.5 border border-subtle text-sm rounded-md hover:bg-canvas"
+                                    data-testid="offline-wi-create-cancel">
+                                {% trans "Abbrechen" %}
+                            </button>
+                        </div>
+                    </form>
+                </template>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-[1fr_220px] gap-6 items-start">
+                <div>
+                    <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+                        <h2 class="text-[12px] font-bold text-ink-muted uppercase tracking-wider">
+                            {% trans "Kontakt-Chronik" %}
+                        </h2>
+                        <p x-show="showOnlineAttachments" class="text-[12px] text-ink-muted">
+                            {% trans "Dateien stehen online zur Verfügung." %}
+                        </p>
+                    </div>
                     <template x-if="noEvents">
                         <p class="text-sm text-ink-muted py-4">{% trans "Noch keine Kontakte dokumentiert." %}</p>
                     </template>
@@ -353,55 +395,8 @@
                 </div>
 
                 <div>
-                    <h2 class="text-[12px] font-bold uppercase tracking-wider text-ink-muted mb-3">{% trans "Fälle" %}</h2>
-                    <template x-if="noCases">
-                        <p class="text-sm text-ink-muted">{% trans "Keine Fälle" %}</p>
-                    </template>
-                    <div class="space-y-2" x-show="hasCases">
-                        <template x-for="caseRec in data.cases" :key="caseRec.pk">
-                            <div class="block bg-surface border border-subtle rounded-[10px] p-3">
-                                <div class="flex items-center justify-between">
-                                    <span class="text-sm font-medium" x-text="caseRec.title"></span>
-                                    <span class="text-xs text-ink-muted" x-text="caseRec.status_display"></span>
-                                </div>
-                            </div>
-                        </template>
-                    </div>
-
-                    <h2 class="text-[12px] font-bold uppercase tracking-wider text-ink-muted mb-3 mt-6">{% trans "Aufgaben" %}</h2>
-
-                    {# Refs #1398 (P3): Offline eine neue Aufgabe erfassen — nur Staff+ (canCreateWorkItem). #}
-                    <div class="mb-3" data-testid="offline-wi-create">
-                        <template x-if="!creatingWorkItem">
-                            <button type="button" @click="startCreateWorkItem" x-show="canCreateWorkItem"
-                                    class="inline-flex items-center gap-1.5 min-h-[44px] md:min-h-0 text-sm text-accent hover:underline"
-                                    data-testid="offline-new-workitem-btn">
-                                <svg aria-hidden="true" class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/></svg>
-                                {% trans "Aufgabe erstellen" %}
-                            </button>
-                        </template>
-                        <template x-if="creatingWorkItem">
-                            <form class="card p-4 space-y-3" @submit.prevent="saveCreateWorkItem" data-testid="offline-wi-create-form">
-                                <h3 class="text-[12px] font-bold uppercase tracking-wider text-ink-muted">{% trans "Aufgabe erstellen (offline)" %}</h3>
-                                {% include "core/clients/_offline_workitem_fields.html" with id_prefix="offline-wi-create" %}
-                                <template x-if="wiError">
-                                    <p class="text-sm text-red-600" x-text="wiError" data-testid="offline-wi-create-error"></p>
-                                </template>
-                                <div class="flex gap-2">
-                                    <button type="submit" :disabled="saving"
-                                            class="px-3 py-1.5 bg-accent text-white text-sm font-medium rounded-md hover:bg-accent disabled:opacity-60"
-                                            data-testid="offline-wi-create-save">
-                                        {% trans "Speichern" %}
-                                    </button>
-                                    <button type="button" @click="cancelCreateWorkItem"
-                                            class="px-3 py-1.5 border border-subtle text-sm rounded-md hover:bg-canvas"
-                                            data-testid="offline-wi-create-cancel">
-                                        {% trans "Abbrechen" %}
-                                    </button>
-                                </div>
-                            </form>
-                        </template>
-                    </div>
+                    <section x-show="workitemsEnabled" x-cloak>
+                    <h2 class="text-[12px] font-bold uppercase tracking-wider text-ink-muted mb-2.5">{% trans "Aufgaben" %}</h2>
 
                     <template x-if="noWorkitems">
                         <p class="text-sm text-ink-muted">{% trans "Keine offenen Aufgaben" %}</p>
@@ -475,6 +470,24 @@
                             </div>
                         </template>
                     </div>
+                    </section>
+                    <section x-show="showCaseSection" x-cloak data-testid="offline-case-section">
+                    <h2 class="text-[12px] font-bold uppercase tracking-wider text-ink-muted mb-2.5 mt-5">{% trans "Fälle" %}</h2>
+                    <template x-if="noCases">
+                        <p class="text-sm text-ink-muted">{% trans "Keine offenen Fälle" %}</p>
+                    </template>
+                    <div class="space-y-2" x-show="hasCases">
+                        <template x-for="caseRec in data.cases" :key="caseRec.pk">
+                            <div class="block bg-surface border border-subtle rounded-[10px] p-3">
+                                <div class="flex items-center justify-between">
+                                    <span class="text-[12px] font-semibold text-ink break-words" x-text="caseRec.title"></span>
+                                    <span class="text-xs text-ink-muted" x-text="caseRec.status_display"></span>
+                                </div>
+                            </div>
+                        </template>
+                    </div>
+                        <p x-show="hasCases" class="mt-2 text-[12px] text-ink-muted">{% trans "Vollständige Fallakten stehen online zur Verfügung." %}</p>
+                    </section>
                 </div>
             </div>
         </div>

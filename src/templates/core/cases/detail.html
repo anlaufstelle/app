@@ -133,8 +133,12 @@
 
     {# Right column: placeholder sections #}
     <div class="space-y-6">
+        {% if "episodes" in user.facility_features %}
         {% include "core/cases/partials/episode_list.html" %}
+        {% endif %}
+        {% if "goals" in user.facility_features %}
         {% include "core/cases/partials/goals_section.html" %}
+        {% endif %}
     </div>
 </div>
 {% endblock %}

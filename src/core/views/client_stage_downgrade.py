@@ -15,11 +15,11 @@ from core.models import Client
 from core.services.client.stage_downgrade import request_stage_downgrade
 from core.services.scoping import get_scoped_object
 from core.utils.ratelimit import ratelimit
-from core.views.mixins import LeadOrAdminRequiredMixin
+from core.views.mixins import ClientsRequiredMixin, LeadOrAdminRequiredMixin
 
 
 @method_decorator(ratelimit(key="user", rate=RATELIMIT_MUTATION, method="POST", block=True), name="post")
-class ClientStageDowngradeView(LeadOrAdminRequiredMixin, View):
+class ClientStageDowngradeView(LeadOrAdminRequiredMixin, ClientsRequiredMixin, View):
     @staticmethod
     def _context(person, form):
         return {

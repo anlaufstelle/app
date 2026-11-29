@@ -644,7 +644,21 @@ When a location closes, **archiving** is the intended route -- not deletion. Und
 
 ### 2.3 Settings per Facility
 
-Under **Management → Settings** (groups "General and convenience", "Document types", "Security" and "Data protection and retention periods"), you can configure the following key fields, among others; the complete field list is shown directly in the settings form:
+**Management → Settings** includes the groups General and convenience, Modules, Document types, Security, Data protection and retention, Shoulder surfing protection, Legal Holds and Files. The settings form lists every field.
+
+All modules are enabled by default. Changes appear in the audit log and reach offline devices at the next synchronization. Re-enabling a module makes stored records and the saved submodule settings available again.
+
+| Module | Prerequisite | Effect of disabling it |
+| --- | --- | --- |
+| People | – | The work area switches to anonymous mode. Resolve active minimum contact stages and entry bans first. Leads can act on retained records under **Data protection → Data subject rights**. |
+| Cases | People | Case records, contact links and case reports are hidden along with the two submodules. |
+| Episodes | Cases | Episode views and assignments are hidden. |
+| Outcome goals | Cases | Outcome goals and milestones are hidden from case records. |
+| Tasks | – | Tasks are hidden from navigation, the home page, the timeline and handover. |
+| Files | – | File fields, the list and downloads are hidden from the work area. |
+| Handover | – | The handover tab, home widget and note editor are hidden. Stored notes follow their retention period. |
+
+Retention rules and the designated data protection exports apply to stored data. An awareness facility can start with People, Cases and Files disabled. A counseling facility that manages cases keeps People and Cases enabled.
 
 | Field | Default | Description |
 |---|---|---|
@@ -1270,6 +1284,8 @@ Only active templates of active documentation types of the user's own facility a
 - Tracking issues: #494, #2843
 
 ### 2.9 Encrypted File Vault & Virus Scanning
+
+Under **Management → Settings → Modules**, you can disable **Files** for your facility. The module defaults to on. Disabling it hides file fields, the overview, downloads and storage quota information. The **Files** settings group retains its values. Retention, key rotation, legal holds and access requests under Article 15 continue.
 
 File attachments (photos, scans, documents) on **events, clients and cases** ([ADR-039](../adr/039-owner-generische-dateianhaenge.md) (German), Refs #1738 -- exactly one owner per file) are stored in an **encrypted vault**: scanned for viruses before being written to `MEDIA_ROOT`, then encrypted chunk-wise with **Fernet** (AES-128-CBC with HMAC-SHA256, [`cryptography.fernet`](https://cryptography.io/en/latest/fernet/)) using the `ENCRYPTION_KEYS` key material. Refs #524.
 
@@ -2648,5 +2664,5 @@ Person anonymization clears these dynamic fields as well as related titles and g
 
 <!-- translation-source: docs/admin-guide.md -->
 <!-- translation-version: v0.99.12 -->
-<!-- source-hash: 421d86a89eded582e0d19c738b315a479adf748f -->
+<!-- source-hash: 7a2719dda61998adf5dc5fb71dc6e3aec62aec7c -->
 <!-- translation-date: 2026-11-21 -->

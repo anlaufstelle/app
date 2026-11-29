@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load i18n %}
+{% load i18n nav_tags %}
 
 {% block title %}{% trans "Startseite" %} – Anlaufstelle{% endblock %}
 
@@ -12,6 +12,8 @@
         </div>
         <div class="ml-auto flex flex-wrap items-center justify-end gap-2">
             {% include "core/dashboard/partials/edit_link.html" %}
+            {% nav_quick_create "dashboard" as quick_create_actions %}
+            {% if quick_create_actions %}
             <details class="relative shrink-0" x-data="quickCreate" data-facility-id="{{ current_facility.pk }}"
                      @click.outside="close" @focusout="closeOnFocusOut" @keydown.escape="closeWithFocus" data-testid="dashboard-new">
                 <summary class="btn-primary quick-create-trigger" x-ref="trigger">
@@ -21,6 +23,7 @@
                     {% include "partials/_quick_create_actions.html" with variant="dashboard" %}
                 </div>
             </details>
+            {% endif %}
         </div>
     </div>
 

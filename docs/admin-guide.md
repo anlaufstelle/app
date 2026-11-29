@@ -645,7 +645,21 @@ Schließt ein Standort, ist **Archivieren** der vorgesehene Weg, nicht das Lösc
 
 ### 2.3 Einstellungen pro Einrichtung
 
-Unter **Verwaltung → Einstellungen** (Gruppen „Allgemein und Komfort“, „Dokumentationstypen“, „Sicherheit“ sowie „Datenschutz und Fristen“) können Sie unter anderem die folgenden wichtigsten Felder konfigurieren; die vollständige Feldliste steht direkt im Einstellungsformular:
+Unter **Verwaltung → Einstellungen** stehen die Gruppen „Allgemein und Komfort“, „Module“, „Dokumentationstypen“, „Sicherheit“, „Datenschutz und Fristen“, „Mitschauen-Schutz“, „Legal Holds“ und „Dateien“. Die vollständige Feldliste steht direkt im Einstellungsformular.
+
+Alle Module sind bei der Installation eingeschaltet. Änderungen erscheinen im Audit-Log und auf Offline-Geräten nach der nächsten Synchronisierung. Beim Einschalten stehen gespeicherte Datensätze und die gewählten Einstellungen der Untermodule wieder zur Verfügung.
+
+| Modul | Voraussetzung | Wirkung beim Ausschalten |
+| --- | --- | --- |
+| Personen | – | Die Arbeitsoberfläche wechselt in den Anonymbetrieb. Aktive Mindeststufen und Hausverbote müssen vorher geklärt sein. Die Leitung erreicht Bestandsaktionen unter **Datenschutz → Betroffenenrechte**. |
+| Fälle | Personen | Fallakten, Kontaktzuordnungen und Fallberichte entfallen zusammen mit den beiden Untermodulen. |
+| Episoden | Fälle | Episodenansichten und Episodenzuordnungen entfallen. |
+| Wirkungsziele | Fälle | Wirkungsziele und Meilensteine sind in der Fallakte ausgeblendet. |
+| Aufgaben | – | Aufgaben entfallen in der Navigation, auf der Startseite, im Zeitstrom und in der Übergabe. |
+| Dateien | – | Dateifelder, Liste und Downloads entfallen in der Arbeitsoberfläche. |
+| Übergabe | – | Übergabereiter, Startseiten-Kachel und Notizbearbeitung entfallen. Für bereits gespeicherte Notizen gilt ihre Löschfrist. |
+
+Die Aufbewahrungsregeln und die vorgesehenen Datenschutz-Exporte gelten für vorhandene Daten. Eine Awareness-Einrichtung kann mit ausgeschalteten Personen, Fällen und Dateien starten. Eine Beratungsstelle mit Fallarbeit lässt Personen und Fälle eingeschaltet.
 
 | Feld | Standardwert | Beschreibung |
 |---|---|---|
@@ -1271,6 +1285,8 @@ Angeboten werden nur aktive Vorlagen aktiver Dokumentationstypen der eigenen Ein
 - Tracking-Issues: #494, #2843
 
 ### 2.9 Encrypted File Vault & Virus-Scanning
+
+Unter **Verwaltung → Einstellungen → Module** können Sie **Dateien** für Ihre Einrichtung ausblenden. Der Schalter ist standardmäßig an. Bei ausgeschaltetem Modul entfallen Datei-Felder, Übersichtsseite, Downloads und die Anzeige zum Speicherkontingent. Die Gruppe **Dateien** behält ihre Einstellungswerte. Aufbewahrung, Schlüsselrotation, Legal Holds und die Datenauskunft nach Art. 15 laufen weiter.
 
 Dateianhänge (Fotos, Scans, Dokumente) an **Ereignissen, Personen und Fällen** ([ADR-039](adr/039-owner-generische-dateianhaenge.md), Refs #1738 — je Datei genau ein Owner) werden in einem **verschlüsselten Vault** abgelegt: vor dem Schreiben in `MEDIA_ROOT` auf Viren geprüft und anschließend chunk-weise per **Fernet** (AES-128-CBC mit HMAC-SHA256, [`cryptography.fernet`](https://cryptography.io/en/latest/fernet/)) mit dem `ENCRYPTION_KEYS`-Schlüsselmaterial verschlüsselt. Implementierung: [`encrypt_file()` in `src/core/services/file_vault/encryption.py`](https://github.com/anlaufstelle/app/blob/main/src/core/services/file_vault/encryption.py). Refs #524.
 

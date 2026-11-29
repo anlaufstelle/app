@@ -17,6 +17,7 @@ import uuid
 
 from django.urls import reverse
 
+from core.modules import module_enabled
 from core.services.dynamic_data import normalize_file_marker
 from core.services.file_vault import get_original_filename
 from core.utils.formatting import format_file_size
@@ -137,7 +138,7 @@ def build_attachment_context(owner):
     (Umzug aus ``events/context.py``, Alias bleibt dort); jeder Eintrag traegt
     zusaetzlich seine ``download_url``.
     """
-    if not owner.data_json:
+    if not owner.data_json or not module_enabled(owner.facility, "file_vault"):
         return {}
 
     attachments_by_pk = {att.pk: att for att in owner.attachments.all()}

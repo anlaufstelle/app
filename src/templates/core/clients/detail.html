@@ -232,6 +232,7 @@ und Badge sagen, WAS beantragt ist (und wohin zusammengeführt würde).{% endcom
 
     {# Side: Tasks + Cases #}
     <div>
+        {% if "workitems" in features %}
         <h2 class="text-[12px] font-bold text-ink-muted uppercase tracking-wider mb-2.5">{% trans "Aufgaben" %}</h2>
         {% if workitems %}
         <div class="space-y-1.5">
@@ -243,11 +244,8 @@ und Badge sagen, WAS beantragt ist (und wohin zusammengeführt würde).{% endcom
         <p class="text-[12px] text-ink-muted">{% trans "Keine offenen Aufgaben" %}</p>
         {% endif %}
 
-        {% comment %}Fälle — Refs #1735: der gesamte Fall-Bereich ist staff+ (``CaseDetailView``
-        trägt ``StaffRequiredMixin``). Ohne Guard rendert die Sektion für die Assistenz Links
-        ins 403 und verrät nebenbei Falltitel und Fallverantwortliche (die View liefert
-        ``open_cases`` rollenunabhängig).{% endcomment %}
-        {% if user.is_staff_or_above %}
+        {% endif %}
+        {% if show_cases %}
         <h2 class="text-[12px] font-bold text-ink-muted uppercase tracking-wider mb-2.5 mt-5">{% trans "Fälle" %}</h2>
         {% if open_cases %}
         <div class="space-y-1.5">

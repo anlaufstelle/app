@@ -1,0 +1,12 @@
+{% load i18n %}
+<p class="text-sm text-green-900" x-show="syncWaiting">
+    {% trans "Offline gespeichert – wird beim nächsten Online-Kontakt synchronisiert." %}
+</p>
+<p class="text-sm text-green-900" x-show="syncConfirmed" x-cloak>
+    {% trans "Änderung synchronisiert." %}
+</p>
+<p class="text-sm text-red-900" x-show="syncProblem" x-cloak>
+    <a href="{% url 'core:offline_conflict_list' %}" class="font-semibold text-accent underline">
+        {% trans "Nicht übertragene Änderungen prüfen" %}
+    </a>
+</p>

@@ -1,0 +1,12 @@
+{% load i18n %}
+data-live-offline-create="{{ mode }}"
+data-local-saved="{% trans 'Offline gespeichert – wird beim nächsten Online-Kontakt synchronisiert.' %}"
+data-local-confirmed="{% trans 'Änderung synchronisiert.' %}"
+data-local-rejected="{% trans 'Nicht übertragbar' %}"
+data-local-sync-problem="{% trans 'Konflikt beim Synchronisieren.' %}"
+data-local-error="{% trans 'Der Eintrag konnte nicht erfasst werden. Bitte versuchen Sie es erneut.' %}"
+data-local-upload-unavailable="{% trans 'Dateien lassen sich erst online speichern. Ihre Eingaben bleiben erhalten.' %}"
+{% if mode == "event" %}
+data-local-time-ambiguous="{% trans 'Diese Uhrzeit gibt es am Rückfalltag zweimal — bitte Sommer- oder Winterzeit wählen.' %}"
+data-local-time-missing="{% trans 'Diese Uhrzeit gibt es am Tag der Zeitumstellung nicht — die Uhr springt von 02:00 direkt auf 03:00 Uhr. Bitte eine Uhrzeit ab 03:00 Uhr eintragen.' %}"
+{% endif %}

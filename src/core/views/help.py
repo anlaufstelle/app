@@ -1,6 +1,6 @@
 """Angemeldete In-App-Hilfe mit fest verdrahteter Slug-Whitelist."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.http import Http404
@@ -146,10 +146,7 @@ HELP_PAGES = {
             slug="faelle",
             nav_key="cases",
             intro=_("Fälle bündeln länger laufende Begleitungen und die zugehörigen Kontakte."),
-            topics=(
-                _("Ziele, Meilensteine und Episoden strukturieren den Verlauf eines Falls."),
-                _("Ein Fall kann geschlossen und bei Bedarf wieder geöffnet werden."),
-            ),
+            topics=(_("Ein Fall kann geschlossen und bei Bedarf wieder geöffnet werden."),),
         ),
         HelpPage(
             slug="dateien",
@@ -401,6 +398,14 @@ class HelpPageView(LoginRequiredMixin, TemplateView):
         # erreichbar. Deshalb duerfen sie keine rolleninternen Informationen
         # enthalten; nur der Sprung in einen Bereich folgt dessen Nav-Gate.
         nav_item = nav.item(page.nav_key)
+        if page.slug == "faelle":
+            features = self.request.user.facility_features
+            topics = page.topics
+            if "episodes" in features:
+                topics += (_("Episoden gliedern die Fallarbeit in Phasen."),)
+            if "goals" in features:
+                topics += (_("Wirkungsziele und Meilensteine halten die angestrebten Ergebnisse fest."),)
+            page = replace(page, topics=topics)
         context.update(
             {
                 "help_page": page,

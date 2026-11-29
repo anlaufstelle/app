@@ -75,6 +75,7 @@ from core.views._owner_update import OwnerUpdateView
 from core.views._quick_template_choices import quick_template_initial, render_quick_template_form
 from core.views.case_goals import _abgelehnt as case_goals_abgelehnt
 from core.views.mixins import (
+    CasesRequiredMixin,
     FilteredPaginatedListMixin,
     HTMXPartialMixin,
     LeadOrAdminRequiredMixin,
@@ -211,7 +212,7 @@ def _get_case_event_context(case, facility, user):
     }
 
 
-class CaseListView(StaffRequiredMixin, FilteredPaginatedListMixin, HTMXPartialMixin, View):
+class CaseListView(StaffRequiredMixin, CasesRequiredMixin, FilteredPaginatedListMixin, HTMXPartialMixin, View):
     """Case list with search, filter by status and pagination."""
 
     template_name = "core/cases/list.html"
@@ -269,7 +270,7 @@ class CaseListView(StaffRequiredMixin, FilteredPaginatedListMixin, HTMXPartialMi
         return self.render_htmx_or_full(context)
 
 
-class CaseCreateView(StaffRequiredMixin, View):
+class CaseCreateView(StaffRequiredMixin, CasesRequiredMixin, View):
     """Create a new case."""
 
     def get(self, request):
@@ -401,7 +402,7 @@ class CaseCreateView(StaffRequiredMixin, View):
         return redirect("core:case_detail", pk=case.pk)
 
 
-class CaseDetailView(StaffRequiredMixin, View):
+class CaseDetailView(StaffRequiredMixin, CasesRequiredMixin, View):
     """Case detail with events list and placeholder sections."""
 
     def get(self, request, pk):
@@ -416,8 +417,9 @@ class CaseDetailView(StaffRequiredMixin, View):
             pk=pk,
         )
 
-        episodes = case.episodes.all()
-        goals = case.goals.prefetch_related("milestones").all()
+        features = request.user.facility_features
+        episodes = case.episodes.all() if "episodes" in features else ()
+        goals = case.goals.prefetch_related("milestones").all() if "goals" in features else ()
         context = {
             "case": case,
             "episodes": episodes,
@@ -442,7 +444,7 @@ class CaseDetailView(StaffRequiredMixin, View):
     ratelimit(key="user", rate=RATELIMIT_MUTATION, method="POST", block=True),
     name="post",
 )
-class CaseUpdateView(StaffRequiredMixin, OwnerUpdateView):
+class CaseUpdateView(StaffRequiredMixin, CasesRequiredMixin, OwnerUpdateView):
     template_name = "core/cases/form.html"
     owner_context_key = "case"
     detail_url_name = "core:case_detail"
@@ -504,7 +506,7 @@ class CaseUpdateView(StaffRequiredMixin, OwnerUpdateView):
     ratelimit(key="user", rate=RATELIMIT_MUTATION, method="POST", block=True),
     name="post",
 )
-class CaseCloseView(LeadOrAdminRequiredMixin, View):
+class CaseCloseView(LeadOrAdminRequiredMixin, CasesRequiredMixin, View):
     """Close a case (Lead or Admin only)."""
 
     def post(self, request, pk):
@@ -526,7 +528,7 @@ class CaseCloseView(LeadOrAdminRequiredMixin, View):
     ratelimit(key="user", rate=RATELIMIT_MUTATION, method="POST", block=True),
     name="post",
 )
-class CaseReopenView(LeadOrAdminRequiredMixin, View):
+class CaseReopenView(LeadOrAdminRequiredMixin, CasesRequiredMixin, View):
     """Reopen a case (Lead or Admin only)."""
 
     def post(self, request, pk):
@@ -545,7 +547,7 @@ class CaseReopenView(LeadOrAdminRequiredMixin, View):
     ratelimit(key="user", rate=RATELIMIT_MUTATION, method="POST", block=True),
     name="post",
 )
-class CaseAssignEventView(StaffRequiredMixin, View):
+class CaseAssignEventView(StaffRequiredMixin, CasesRequiredMixin, View):
     """Assign an event to a case (HTMX)."""
 
     def post(self, request, pk):
@@ -574,7 +576,7 @@ class CaseAssignEventView(StaffRequiredMixin, View):
     ratelimit(key="user", rate=RATELIMIT_MUTATION, method="POST", block=True),
     name="post",
 )
-class CaseRemoveEventView(StaffRequiredMixin, View):
+class CaseRemoveEventView(StaffRequiredMixin, CasesRequiredMixin, View):
     """Remove an event from a case (HTMX)."""
 
     def post(self, request, pk, event_pk):
@@ -602,7 +604,7 @@ class CaseRemoveEventView(StaffRequiredMixin, View):
         return render(request, "core/cases/partials/event_list.html", context)
 
 
-class CaseFieldsPartialView(StaffRequiredMixin, View):
+class CaseFieldsPartialView(StaffRequiredMixin, CasesRequiredMixin, View):
     """HTMX-Partial: dynamische Felder eines Fall-Dokumentationstyps.
 
     M2 P8 (Refs #1058), Muster :class:`~core.views.clients.ClientFieldsPartialView`.
@@ -709,7 +711,7 @@ class CaseFieldsPartialView(StaffRequiredMixin, View):
         )
 
 
-class CasesForClientView(StaffRequiredMixin, View):
+class CasesForClientView(StaffRequiredMixin, CasesRequiredMixin, View):
     """JSON endpoint: returns open cases for a given client UUID."""
 
     @method_decorator(ratelimit(key="user", rate="30/m", method="GET", block=True))

@@ -68,6 +68,8 @@
 
 Die Übergabe zeigt ein Freitextfeld je Schicht — die subjektive Mitteilung der abgebenden an die übernehmende Kraft. Die Datenschutz-Einordnung steht hier vollständig, weil sie an mehreren Stellen bewusst vom übrigen Datenmodell abweicht.
 
+Schaltet die Anwendungsbetreuung das Modul aus, entfallen Anzeige und Bearbeitung. Vorhandene Notizen bleiben bis zum Fristablauf verschlüsselt. Schlüsselrotation und Bereinigung laufen weiter. Das DSGVO-Paket weist die Frist aus.
+
 | Aspekt | Regelung | Für |
 |---|---|---|
 | Datenkategorie | Unstrukturierter Freitext einer Beschäftigten über den Schichtverlauf. **Kein Klientenbezug im Schema** — das Modell `ShiftHandoverNote` trägt keinen Client- oder Fall-Fremdschlüssel; neben Einrichtung, Schichtdatum und Zeitfenster verweist es auf die verfassende und die zuletzt ändernde Beschäftigte (`author`, `updated_by`; beim Löschen des Kontos auf leer gesetzt). Der Text *kann* Personen benennen; Nutzerhandbuch und Feldhinweis verlangen deshalb dieselben Pseudonyme wie in der übrigen Dokumentation | [Auditor] [Träger] |

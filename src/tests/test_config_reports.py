@@ -113,7 +113,8 @@ def test_report_configuration_requires_facility_admin(client, lead_user, admin_u
     client.force_login(lead_user)
     assert client.get(list_url).status_code == 403
     assert client.get(detail_url).status_code == 403
+    assert client.post(detail_url).status_code == 403
 
     client.force_login(admin_user)
     assert client.get(reverse("core:config_report_detail", args=["missing"])).status_code == 404
-    assert client.post(detail_url).status_code == 405
+    assert client.post(detail_url).status_code == 400

@@ -19,6 +19,10 @@
 
 ## B. Data subject rights (Art. 12–22 GDPR)
 
+Under **Data protection → Data subject rights**, leads and facility administrators can find retained people by pseudonym. Access and portability exports, rectification, erasure requests, processing restrictions and legal holds are available here. Access exports require re-authentication. Retention periods and existing holds continue to apply in anonymous operation.
+
+The underlying procedures cover attachments, rectification, search, case deletion, record merging and age groups. [ADR 039](../adr/039-owner-generische-dateianhaenge.md), [ADR 041](../adr/041-berichtigungsworkflow-intern.md), [ADR 043](../adr/043-suchraum-volltextsuche.md), [ADR 044](../adr/044-fall-loeschpfad.md), [ADR 045](../adr/045-personen-merge.md), [ADR 047](../adr/047-altersgruppen-systemweit-fix.md).
+
 | Right | Reference | For |
 |---|---|---|
 | Art. 13/14 Information duties | [Information duties](../../src/core/dsgvo_templates/informationspflichten.md) | [Operator] [Auditor] |
@@ -68,6 +72,8 @@
 
 The handover shows one free-text field per shift -- what the outgoing worker wants the incoming one to know. The data-protection assessment is given here in full because it deliberately deviates from the rest of the data model in several places.
 
+When a facility administrator disables the module, its handover views and editing are hidden. Existing notes remain encrypted until their retention period expires. Key rotation and retention cleanup continue. The GDPR package reports the retention period.
+
 | Aspect | Rule | For |
 |---|---|---|
 | Data category | Unstructured free text written by a staff member about the course of a shift. **No client reference in the schema** -- the `ShiftHandoverNote` model carries no client or case foreign key; besides facility, shift date and time window it refers to the staff member who wrote it and the one who last changed it (`author`, `updated_by`; set to empty when the account is deleted). The text *may* name people; the user guide and the field hint therefore require the same pseudonyms as the rest of the documentation | [Auditor] [Operator] |
@@ -94,4 +100,4 @@ Definitions (PII, k-anonymity, k-anon retention, pseudonymization, legal hold, s
 <!-- translation-source: docs/datenschutz.md -->
 <!-- translation-version: v0.99.12 -->
 <!-- translation-date: 2026-10-07 -->
-<!-- source-hash: f490976fe0383dce8ad3dceec921a594e4d1f303 -->
+<!-- source-hash: c738a02c73839372681ae25bf685f7a54862d45f -->

@@ -400,6 +400,12 @@ EXPECTATIONS = (
     # JS-i18n-Katalog fuer das Passkey-Bundle — public, statisch, PII-frei.
     E("otp_webauthn:js-i18n-catalog", "public", get=ALL_AUTH, anonymous_ok=True),
     E(
+        "core:home",
+        "operational-dashboard",
+        get=ALL_AUTH,
+        post=frozenset({"assistant", "staff", "facility_admin"}),
+    ),
+    E(
         "core:dashboard",
         "operational-dashboard",
         get=ALL_AUTH,
@@ -429,6 +435,7 @@ EXPECTATIONS = (
         idor=(("pk", "foreign_client.pk"),),
     ),
     E("core:event_list", "facility-read", get=ASSISTANT_PLUS),
+    # The attachment views additionally require the facility’s Files module.
     E("core:attachment_list", "facility-read", get=ASSISTANT_PLUS),
     E(
         "core:event_detail",
@@ -477,6 +484,7 @@ EXPECTATIONS = (
         idor=(("pk", "foreign_attachment.pk"),),
     ),
     E(
+        # The work item views additionally require the facility’s Tasks module.
         "core:workitem_detail",
         "facility-read",
         get=ASSISTANT_PLUS,
@@ -485,6 +493,7 @@ EXPECTATIONS = (
     ),
     E("core:search", "facility-read", get=ASSISTANT_PLUS),
     E("core:workitem_inbox", "facility-read", get=ASSISTANT_PLUS),
+    # The module defaults to on here. Disabled case, episode and goal routes are covered by test_case_modules.
     E("core:case_list", "facility-read", get=STAFF_PLUS),
     E(
         "core:case_detail",
@@ -751,6 +760,14 @@ EXPECTATIONS = (
     # mx_staff/mx_assistant haben keinen eigenen Antrag → 403; mx_super hat
     # facility=None → 403.
     E("core:datenschutz_uebersicht", "lead-admin", get=LEAD_PLUS),
+    E("core:privacy_clients", "lead-admin", get=LEAD_PLUS),
+    E(
+        "core:privacy_client_detail",
+        "lead-admin",
+        get=LEAD_PLUS,
+        url_kwargs=(("pk", "client_identified.pk"),),
+        idor=(("pk", "foreign_client.pk"),),
+    ),
     E("core:facility_legal_hold_list", "lead-admin", get=ADMIN_ONLY),
     E("core:retention_dashboard", "lead-admin", get=LEAD_PLUS),
     E("core:retention_bulk_approve", "lead-admin", get=LEAD_PLUS, post=LEAD_PLUS),
@@ -1277,6 +1294,7 @@ EXPECTATIONS = (
     # via SW cache.addAll pre-cachebar sein. Same-commit-as-URL (authz-
     # Completeness-Gate, Risiko #8). Der Staff+-Gate (Risiko #7) sitzt im Client
     # (assignable_users == Staff+-Marker), nicht am Server-Auth des Scaffolds.
+    # Anonymous precache remains public; an authenticated facility may disable Tasks.
     E("core:offline_workitem_shell", "public", get=ALL_AUTH, anonymous_ok=True),
     # Refs #1541 (#1499): pk-lose Offline-Aufgabenlisten-Shell. Public
     # wie offline_client_shell — PII-frei (die aggregierten Aufgaben liegen

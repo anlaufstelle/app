@@ -1,0 +1,5 @@
+{% load i18n %}
+<a {% if offline_shell %}data-offline-create-url="{% url primary.url_name %}" data-offline-primary-create="{{ primary.key }}" hidden{% else %}href="{% url primary.url_name %}"{% endif %} class="quick-create-mobile-primary" data-quick-create-primary data-quick-create-action="{{ primary.key }}" @click="recordAction" @auxclick="recordAction" aria-label="{% if primary.key == 'event' %}{% trans 'Ereignis erstellen' %}{% else %}{{ primary.label }}{% endif %}" data-testid="mobile-create-primary">
+    {% include "partials/_quick_create_icon.html" with action_key=primary.key only %}
+    <span{% if offline_shell and primary.key == "event" %} data-testid="offline-nav-event-create"{% endif %}>{{ primary.label }}</span>
+</a>
