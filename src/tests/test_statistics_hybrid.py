@@ -776,6 +776,7 @@ class TestSachberichtPdfWeistDenLiveTermAus:
         html = render_to_string(
             "core/export/sample_report_1_pdf.html",
             {
+                "show_person_metrics": True,
                 "facility_name": facility.name,
                 "date_from": date(2025, 1, 1),
                 "date_to": date(2025, 6, 30),
