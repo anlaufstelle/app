@@ -192,7 +192,7 @@ class TestSerializeWorkitemCanEditWithoutStaffProperty:
         class _StubNoStaffProperty:
             is_lead_or_admin = False
 
-        result = _serialize_workitem(_StubNoStaffProperty(), sample_workitem)
+        result = _serialize_workitem(_StubNoStaffProperty(), sample_workitem, held=False)
         assert result["can_edit"] is False
 
 
@@ -213,7 +213,7 @@ class TestSerializeCaseDescriptionWithoutStaffProperty:
             status=Case.Status.OPEN,
             created_by=staff_user,
         )
-        result = _serialize_case(object(), case)
+        result = _serialize_case(object(), case, held=False)
         assert result["data_fields"] == {}
         assert "description" not in result
 
@@ -287,6 +287,8 @@ class TestBuildFacilityOfflineBundleAssignableUsersWithoutStaffProperty:
         # damit Teil der zuweisbaren Rollen).
         class _StubNoStaffProperty:
             role = User.Role.ASSISTANT
+            # Refs #2789: the bundle looks up the owner's default person view.
+            pk = None
 
         bundle = build_facility_offline_bundle(_StubNoStaffProperty(), facility)
         assert bundle["assignable_users"] == []

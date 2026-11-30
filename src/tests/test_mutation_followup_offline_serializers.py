@@ -212,6 +212,8 @@ class TestSerializeEvent:
             "hidden_read_slugs",
             # Refs #1111: steuert die Edit-Affordanz im Offline-Viewer.
             "can_edit",
+            # Refs #3139: legal hold marker of the offline record.
+            "active_legal_hold",
         }
 
     def test_can_edit_true_for_staff_on_foreign_event(
@@ -259,7 +261,7 @@ class TestSerializeCase:
             title="t",
             created_by=staff_user,
         )
-        out = _serialize_case(staff_user, c)
+        out = _serialize_case(staff_user, c, held=False)
         assert out["pk"] == str(c.pk)
 
     def test_title_and_description_passthrough(self, facility, client_identified, staff_user):
@@ -270,7 +272,7 @@ class TestSerializeCase:
             **text_fields(facility, "Beschreibung X", entity="case", document_type=None, data_json=None),
             created_by=staff_user,
         )
-        out = _serialize_case(staff_user, c)
+        out = _serialize_case(staff_user, c, held=False)
         assert out["title"] == "Mein Fall"
         assert out["data_fields"].get("standard-description", "") == "Beschreibung X"
 
@@ -291,7 +293,7 @@ class TestSerializeCase:
             ),
             created_by=staff_user,
         )
-        out = _serialize_case(assistant_user, c)
+        out = _serialize_case(assistant_user, c, held=False)
         assert out["data_fields"].get("standard-description", "") == ""
         assert "description" not in out
 
@@ -304,7 +306,7 @@ class TestSerializeCase:
             closed_at=timezone.now(),
             created_by=staff_user,
         )
-        out = _serialize_case(staff_user, c)
+        out = _serialize_case(staff_user, c, held=False)
         assert out["status"] == "closed"
         assert out["status_display"] == "Geschlossen"
 
@@ -315,7 +317,7 @@ class TestSerializeCase:
             title="t",
             created_by=staff_user,
         )
-        out = _serialize_case(staff_user, c)
+        out = _serialize_case(staff_user, c, held=False)
         assert out["created_at"] == c.created_at.isoformat()
 
     def test_closed_at_none_for_open_case(self, facility, client_identified, staff_user):
@@ -328,7 +330,7 @@ class TestSerializeCase:
             status=Case.Status.OPEN,
             created_by=staff_user,
         )
-        out = _serialize_case(staff_user, c)
+        out = _serialize_case(staff_user, c, held=False)
         assert out["closed_at"] is None
 
     def test_closed_at_isoformat_when_set(self, facility, client_identified, staff_user):
@@ -341,7 +343,7 @@ class TestSerializeCase:
             closed_at=when,
             created_by=staff_user,
         )
-        out = _serialize_case(staff_user, c)
+        out = _serialize_case(staff_user, c, held=False)
         # closed_at wird in DB ggf. mit µs-Aufloesung gespeichert → über das
         # Modell lesen statt direkt ``when.isoformat()`` vergleichen.
         c.refresh_from_db()
@@ -355,7 +357,7 @@ class TestSerializeCase:
             created_by=staff_user,
             lead_user=None,
         )
-        out = _serialize_case(staff_user, c)
+        out = _serialize_case(staff_user, c, held=False)
         assert out["lead_user_display"] == ""
 
     def test_lead_user_display_falls_back_to_username(self, facility, client_identified, staff_user, lead_user):
@@ -369,7 +371,7 @@ class TestSerializeCase:
             created_by=staff_user,
             lead_user=lead_user,
         )
-        out = _serialize_case(staff_user, c)
+        out = _serialize_case(staff_user, c, held=False)
         assert out["lead_user_display"] == lead_user.username
 
     def test_lead_user_display_uses_full_name(self, facility, client_identified, staff_user, lead_user):
@@ -383,7 +385,7 @@ class TestSerializeCase:
             created_by=staff_user,
             lead_user=lead_user,
         )
-        out = _serialize_case(staff_user, c)
+        out = _serialize_case(staff_user, c, held=False)
         assert out["lead_user_display"] == "Lea Direktorin"
 
     def test_case_serialized_keys_complete(self, facility, client_identified, staff_user):
@@ -393,7 +395,7 @@ class TestSerializeCase:
             title="t",
             created_by=staff_user,
         )
-        out = _serialize_case(staff_user, c)
+        out = _serialize_case(staff_user, c, held=False)
         assert set(out.keys()) == {
             "pk",
             "title",
@@ -404,6 +406,8 @@ class TestSerializeCase:
             "created_at",
             "closed_at",
             "lead_user_display",
+            # Refs #3139: legal hold marker of the offline record.
+            "active_legal_hold",
         }
 
 
@@ -425,7 +429,7 @@ class TestSerializeWorkitem:
             title="T",
             **entity_details(facility, "workitem", "D"),
         )
-        out = _serialize_workitem(staff_user, wi)
+        out = _serialize_workitem(staff_user, wi, held=False)
         assert set(out.keys()) == {
             "pk",
             "title",
@@ -440,6 +444,12 @@ class TestSerializeWorkitem:
             "recurrence",
             "assigned_to_pk",
             "can_edit",
+            # Refs #2983: done period and creation order of the offline task list.
+            "completed_at",
+            "created_at",
+            # Refs #2983: status changes offline; Refs #3139: legal hold marker.
+            "can_change_status",
+            "active_legal_hold",
         }
 
     def test_workitem_pk_stringified(self, facility, client_identified, staff_user):
@@ -449,7 +459,7 @@ class TestSerializeWorkitem:
             created_by=staff_user,
             title="x",
         )
-        assert _serialize_workitem(staff_user, wi)["pk"] == str(wi.pk)
+        assert _serialize_workitem(staff_user, wi, held=False)["pk"] == str(wi.pk)
 
     def test_workitem_title_and_description(self, facility, client_identified, staff_user):
         wi = WorkItem.objects.create(
@@ -459,7 +469,7 @@ class TestSerializeWorkitem:
             title="MyTitle",
             **entity_details(facility, "workitem", "MyDesc"),
         )
-        out = _serialize_workitem(staff_user, wi)
+        out = _serialize_workitem(staff_user, wi, held=False)
         assert out["title"] == "MyTitle"
         assert "description" not in out
         assert "data_json" not in out
@@ -472,7 +482,7 @@ class TestSerializeWorkitem:
             title="x",
             status=WorkItem.Status.IN_PROGRESS,
         )
-        out = _serialize_workitem(staff_user, wi)
+        out = _serialize_workitem(staff_user, wi, held=False)
         # Mutation ``workitem.status`` → ``workitem.get_status_display()``
         # würde "In Bearbeitung" liefern.
         assert out["status"] == "in_progress"
@@ -485,7 +495,7 @@ class TestSerializeWorkitem:
             title="x",
             priority=WorkItem.Priority.URGENT,
         )
-        out = _serialize_workitem(staff_user, wi)
+        out = _serialize_workitem(staff_user, wi, held=False)
         assert out["priority"] == "urgent"
 
     def test_workitem_item_type_passthrough(self, facility, client_identified, staff_user):
@@ -496,7 +506,7 @@ class TestSerializeWorkitem:
             title="x",
             item_type=WorkItem.ItemType.HINT,
         )
-        out = _serialize_workitem(staff_user, wi)
+        out = _serialize_workitem(staff_user, wi, held=False)
         assert out["item_type"] == "hint"
 
     def test_workitem_due_date_none(self, facility, client_identified, staff_user):
@@ -509,7 +519,7 @@ class TestSerializeWorkitem:
             title="x",
             due_date=None,
         )
-        out = _serialize_workitem(staff_user, wi)
+        out = _serialize_workitem(staff_user, wi, held=False)
         assert out["due_date"] is None
 
     def test_workitem_due_date_isoformat_when_set(self, facility, client_identified, staff_user):
@@ -521,7 +531,7 @@ class TestSerializeWorkitem:
             title="x",
             due_date=when,
         )
-        out = _serialize_workitem(staff_user, wi)
+        out = _serialize_workitem(staff_user, wi, held=False)
         assert out["due_date"] == when.isoformat()
 
 
@@ -887,3 +897,40 @@ class TestSerializeFieldTemplate:
         assert out["slug"] == "my-slug"
         assert out["name"] == "My"
         assert out["field_type"] == "number"
+
+
+# ---------------------------------------------------------------------------
+# Legal hold in the offline records (Refs #3139, #2983)
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.django_db
+class TestSerializeUnderLegalHold:
+    """A held record offers neither edit nor status change offline; the replay
+    would be rejected online and end in the failed changes."""
+
+    def test_event_hold_blocks_edit_for_staff(self, facility, client_identified, doc_type_contact, staff_user):
+        event = _make_event(facility, client_identified, doc_type_contact, staff_user, created_by=staff_user)
+        held = _serialize_event(staff_user, event, held=True)
+        free = _serialize_event(staff_user, event, held=False)
+        assert (held["can_edit"], held["active_legal_hold"]) == (False, True)
+        assert (free["can_edit"], free["active_legal_hold"]) == (True, False)
+
+    def test_workitem_hold_blocks_status_change_and_edit_for_creator(self, facility, client_identified, staff_user):
+        wi = WorkItem.objects.create(facility=facility, client=client_identified, created_by=staff_user, title="T")
+        held = _serialize_workitem(staff_user, wi, held=True)
+        free = _serialize_workitem(staff_user, wi, held=False)
+        assert (held["can_change_status"], held["can_edit"], held["active_legal_hold"]) == (False, False, True)
+        assert (free["can_change_status"], free["can_edit"], free["active_legal_hold"]) == (True, True, False)
+
+    def test_workitem_hold_blocks_status_change_for_assistant_on_team_task(
+        self, facility, client_identified, staff_user, assistant_user
+    ):
+        wi = WorkItem.objects.create(facility=facility, client=client_identified, created_by=staff_user, title="T")
+        assert _serialize_workitem(assistant_user, wi, held=False)["can_change_status"] is True
+        assert _serialize_workitem(assistant_user, wi, held=True)["can_change_status"] is False
+
+    def test_case_marker_follows_hold(self, facility, client_identified, staff_user):
+        case = Case.objects.create(facility=facility, client=client_identified, title="t", created_by=staff_user)
+        assert _serialize_case(staff_user, case, held=True)["active_legal_hold"] is True
+        assert _serialize_case(staff_user, case, held=False)["active_legal_hold"] is False
