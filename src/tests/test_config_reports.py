@@ -72,7 +72,10 @@ def test_report_page_explains_missing_bindings_and_displays_new_ones(client, adm
     response = client.get(url)
     assert response.status_code == 200
     assert b"0 Bindungen" in response.content
-    assert "Im Bereich Statistik ausgeblendet." in response.content.decode()
+    # Unavailable is not the visibility switch: the page must not say "hidden" (Refs #2886).
+    page = response.content.decode()
+    assert "Der Bericht ist für diese Einrichtung derzeit nicht verfügbar und erscheint nicht im Bereich Statistik." in page
+    assert "ausgeblendet" not in page
     assert b"dauer_minuten" in response.content
 
     document_type, duration = make_source(facility)
