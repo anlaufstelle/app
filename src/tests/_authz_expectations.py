@@ -1420,6 +1420,15 @@ MODULE_ROUTES: dict[str, tuple[str, ...]] = {
     "handover": ("core:handover",),
 }
 
+# Modules without a route of their own: module -> reason. They only add fields
+# to routes of an ancestor module, so the ancestor's row closes those routes.
+ROUTELESS_MODULES: dict[str, str] = {
+    "time_budget": (
+        "Adds the budget fields to core:case_detail, core:case_create and core:case_update, "
+        "which the cases row covers (Refs #2807)."
+    ),
+}
+
 _SUBJECT_RIGHTS = (
     "Data subject rights on stored people stay with lead and facility admin while People is off "
     "( of #2788, privacy area of #2796)"

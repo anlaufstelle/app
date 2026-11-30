@@ -16,11 +16,13 @@ from core.services.zeitstrom_filters import resolve_zeitstrom_state
 from core.services.zeitstrom_watch import build_zeitstrom_page_scope, build_zeitstrom_watch_snapshot
 from core.templatetags.nav_tags import nav_mobile_bottom, nav_quick_create
 from core.views.mixins import FeatureRequiredMixin, feature_required
+from tests._authz_expectations import ROUTELESS_MODULES as _ROUTELESS_MODULE_REASONS
 from tests.test_facility_settings_hub import _post_data
 
 DEFAULT_MODULES = frozenset(key for key, module in modules.MODULES.items() if module.default)
-# Modules that only add fields to routes of their parent module and own no route.
-ROUTELESS_MODULES = frozenset({"time_budget"})
+# Modules that only add fields to routes of their parent module and own no route;
+# the reasons sit next to the route-to-module table (``test_module_routes.py``).
+ROUTELESS_MODULES = frozenset(_ROUTELESS_MODULE_REASONS)
 
 
 def test_module_required_decorator_declares_its_route_feature():

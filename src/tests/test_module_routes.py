@@ -18,6 +18,7 @@ from tests._authz_expectations import (
     MODULE_ROUTES,
     MUTATION_PROBE_DATA,
     ROLES,
+    ROUTELESS_MODULES,
 )
 from tests._rbac_helpers import resolve_fixture_kwargs
 
@@ -63,11 +64,22 @@ def _declared_modules(callback):
 
 
 def test_every_module_has_a_route_row_and_routes():
-    assert set(MODULE_ROUTES) == set(modules.MODULES)
+    assert set(MODULE_ROUTES) == set(modules.MODULES) - set(ROUTELESS_MODULES)
     routes = _route_names()
     for module, entries in MODULE_ROUTES.items():
         for entry in entries:
             assert any(route.startswith(entry) for route in routes), f"{module}: no route matches {entry}"
+
+
+def test_routeless_modules_name_a_reason_and_an_ancestor_row():
+    """A module without routes needs a reason and an ancestor whose row closes the routes it extends."""
+    assert not set(ROUTELESS_MODULES) & set(MODULE_ROUTES)
+    declared = {module for callback in _route_names().values() for module in _declared_modules(callback)}
+    for module, reason in ROUTELESS_MODULES.items():
+        assert module in modules.MODULES, module
+        assert reason.strip(), module
+        assert module not in declared, f"{module} guards a route, so it needs a route row"
+        assert set(modules.module_ancestors(module)) & set(MODULE_ROUTES), module
 
 
 def test_exceptions_name_module_routes_with_a_reason():
