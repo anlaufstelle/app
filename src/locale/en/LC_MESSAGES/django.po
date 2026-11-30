@@ -763,7 +763,7 @@ msgstr "Download"
 #: src/core/models/audit.py:31 src/core/models/retention.py:19
 #: src/core/models/retention.py:143 src/templates/core/system/retention.html:36
 msgid "Legal Hold"
-msgstr "Legal Hold"
+msgstr "Legal hold"
 
 #: src/core/models/audit.py:32
 msgid "Offline-Schlüssel abgerufen"
@@ -12880,8 +12880,8 @@ msgstr "No successful snapshot run yet."
 
 #: src/core/services/compliance/cron.py
 #, python-format
-msgid "Erster geplanter Lauf nach der Installation: %(date)s. %(schedule)s"
-msgstr "First scheduled run after installation: %(date)s. %(schedule)s"
+msgid "Erster geplanter Lauf nach der Installation: %(date)s."
+msgstr "First scheduled run after installation: %(date)s."
 
 #: src/core/services/compliance/cron.py
 #, python-format
@@ -12906,11 +12906,6 @@ msgstr ""
 #, python-format
 msgid "Letzter Lauf: %(timestamp)s"
 msgstr "Last run: %(timestamp)s"
-
-#: src/core/services/compliance/cron.py
-#, python-format
-msgid "Letzter Lauf: %(timestamp)s. %(schedule)s"
-msgstr "Last run: %(timestamp)s. %(schedule)s"
 
 #: src/core/services/compliance/cron.py:61
 #, python-format

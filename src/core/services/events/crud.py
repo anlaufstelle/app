@@ -194,7 +194,7 @@ def create_event(
     # A replay that names a person or a case is refused instead of losing the
     # link (``preserve_person_link``/``preserve_case_link``, Refs #2793, #2796).
     if client is not None or case is not None or preserve_person_link or preserve_case_link:
-        modes = Settings.objects.for_facility(facility).values_list("feature_clients", "feature_cases").first()
+        modes = Settings.objects.filter(facility=facility).values_list("feature_clients", "feature_cases").first()
         if modes is not None:
             if not modes[0]:
                 if preserve_person_link or preserve_case_link:

@@ -1,6 +1,6 @@
 """E2E: the contact list has its own navigation entry (Refs #2521).
 
-Desktop sidebar row under "Zeitstrom" and the handover, entry in the mobile "Mehr" menu,
+Desktop sidebar row directly under "Zeitstrom", entry in the mobile "Mehr" menu,
 highlight only on the contact list itself, and the entry is offered to the
 assistant role. The registry/render rules are pinned by the unit tests
 (``test_nav_registry.py``, ``test_navigation_mobile_more.py``); this spec drives
@@ -15,7 +15,7 @@ import pytest
 from playwright.sync_api import expect
 
 from tests.e2e._date_helpers import expect_date_value
-from tests.e2e._helpers import django_shell, set_facility_module
+from tests.e2e._helpers import django_shell
 from tests.e2e._selectors import open_mobile_more, sidebar_item, sidebar_items
 
 pytestmark = pytest.mark.e2e
@@ -31,35 +31,19 @@ def _active_sidebar_hrefs(page):
 
 
 class TestDesktopSidebarContacts:
-    def test_entry_sits_directly_below_the_handover_or_zeitstrom(self, authenticated_page, base_url):
-        """Refs #2791, #3142: the handover entry sits between Zeitstrom and the contact list.
-
-        With the handover module switched off, the contact list follows the
-        Zeitstrom directly again.
-        """
+    def test_entry_sits_directly_below_zeitstrom(self, authenticated_page, base_url):
         page = authenticated_page
+        page.goto(f"{base_url}/timeline/", wait_until="domcontentloaded")
 
-        def sidebar_hrefs():
-            page.goto(f"{base_url}/timeline/", wait_until="domcontentloaded")
-            items = sidebar_items(page)
-            items.first.wait_for(state="visible", timeout=10000)
-            return items.evaluate_all("els => els.map(a => a.getAttribute('href'))")
+        items = sidebar_items(page)
+        items.first.wait_for(state="visible", timeout=10000)
+        hrefs = items.evaluate_all("els => els.map(a => a.getAttribute('href'))")
 
-        hrefs = sidebar_hrefs()
-        assert hrefs.index("/handover/") == hrefs.index("/timeline/") + 1
-        assert hrefs.index("/events/") == hrefs.index("/handover/") + 1
+        assert hrefs.index("/events/") == hrefs.index("/timeline/") + 1
         assert hrefs.index("/events/") < hrefs.index("/workitems/")
         entry = sidebar_item(page, "contacts")
         expect(entry).to_be_visible()
         expect(entry).to_have_text("Ereignisse")
-
-        try:
-            set_facility_module(page, base_url, "feature_handover", False)
-            hrefs = sidebar_hrefs()
-            assert "/handover/" not in hrefs
-            assert hrefs.index("/events/") == hrefs.index("/timeline/") + 1
-        finally:
-            set_facility_module(page, base_url, "feature_handover", True)
 
     def test_click_opens_the_contact_list(self, authenticated_page, base_url):
         page = authenticated_page
@@ -79,7 +63,7 @@ class TestDesktopSidebarContacts:
 
         page.goto(f"{base_url}/timeline/", wait_until="domcontentloaded")
         sidebar_item(page, "contacts").wait_for(state="visible", timeout=10000)
-        assert _active_sidebar_hrefs(page) == ["/timeline/"]
+        assert _active_sidebar_hrefs(page) == ["/"]
 
         # An event record page keeps the Zeitstrom as its home, not the contact list.
         page.goto(f"{base_url}/events/", wait_until="domcontentloaded")
@@ -88,7 +72,7 @@ class TestDesktopSidebarContacts:
         detail_link.click()
         page.wait_for_url(EVENT_DETAIL_URL, timeout=10000)
         sidebar_item(page, "contacts").wait_for(state="visible", timeout=10000)
-        assert _active_sidebar_hrefs(page) == ["/timeline/"]
+        assert _active_sidebar_hrefs(page) == ["/"]
 
     def test_assistant_sees_the_entry(self, assistant_page, base_url):
         page = assistant_page

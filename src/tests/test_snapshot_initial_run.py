@@ -156,10 +156,7 @@ class TestInitialRun:
         assert not _markers().exists()
 
 
-@pytest.mark.architecture
 class TestDeployWiring:
-    """Read deploy files outside the mutation copy, hence the architecture marker."""
-
     def test_migrate_job_runs_the_initial_run_after_migrations_inside_its_lock(self):
         script = (REPO_ROOT / "docker-migrate.sh").read_text(encoding="utf-8")
         call = script.index('"create_statistics_snapshots", "--initial"')

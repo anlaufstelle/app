@@ -18,18 +18,24 @@ from core.models import Client
 
 pytestmark = pytest.mark.django_db
 
-EXPECTED = json.loads((Path(__file__).parent / "data" / "person_list_order.json").read_text())["ascending"]
+DATA = Path(__file__).parent / "data" / "person_list_order.json"
+
+
+def expected_order():
+    """Read the shared order when a test runs, not at import time (Refs #1600)."""
+    return json.loads(DATA.read_text(encoding="utf-8"))["ascending"]
 
 
 @pytest.mark.parametrize(
-    ("sort", "expected"), [("", EXPECTED), ("own:base:pseudonym", EXPECTED), ("-own:base:pseudonym", EXPECTED[::-1])]
+    ("sort", "descending"), [("", False), ("own:base:pseudonym", False), ("-own:base:pseudonym", True)]
 )
-def test_online_person_list_uses_the_shared_order(client, facility, staff_user, sort, expected):
-    names = list(EXPECTED)
+def test_online_person_list_uses_the_shared_order(client, facility, staff_user, sort, descending):
+    expected = expected_order()
+    names = list(expected)
     random.Random(2983).shuffle(names)
     for name in names:
         Client.objects.create(facility=facility, pseudonym=name)
     client.force_login(staff_user)
     response = client.get("/clients/", {"sort": sort} if sort else {})
     assert response.status_code == 200
-    assert [row.pseudonym for row in response.context["clients"]] == expected
+    assert [row.pseudonym for row in response.context["clients"]] == (expected[::-1] if descending else expected)
