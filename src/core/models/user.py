@@ -252,7 +252,7 @@ class User(AbstractUser):
 
     @property
     def sees_arbeitszentrale(self):
-        """Navigation gate for ``/start/`` (rule N3, Refs #1813, concept #1801).
+        """Navigation gate for ``/`` and ``/start/`` (rule N3, Refs #1813, concept #1801).
 
         The lead work centre uses the same address as the operational start
         page.

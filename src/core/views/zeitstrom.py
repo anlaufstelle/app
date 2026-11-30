@@ -430,7 +430,7 @@ class OperationalDashboardView(AssistantOrAboveRequiredMixin, TemplateView):
         response = self._ban_updates(choice)
         if request.headers.get("HX-Request"):
             return response
-        return redirect("core:dashboard")
+        return redirect("core:home")
 
     def _ban_updates(self, choice=None):
         request = self.request
@@ -503,7 +503,7 @@ class OperationalDashboardView(AssistantOrAboveRequiredMixin, TemplateView):
             return context
 
         if "tally" in widgets and context["tally_summary"] is not None:
-            tally_next = reverse("core:dashboard")
+            tally_next = reverse("core:home")
             context["tally_next"] = tally_next
             context["tally_filter_state"] = state.params
             ZeitstromView._add_tally_action_urls(context["tally_summary"], state.params, tally_next)

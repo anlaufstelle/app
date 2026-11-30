@@ -201,7 +201,7 @@ class TestMfaPflichtOhneZweitenFaktor:
         _make_totp(staff_user)
         client.login(username="teststaff", password="testpass123")
 
-        response = client.get("/start/")
+        response = client.get("/")
 
         assert response.status_code == 302
         assert response.url == "/mfa/verify/"
@@ -223,7 +223,7 @@ class TestVerifyNextZiele:
         response = client.get("/mfa/verify/", {"next": ziel})
 
         assert response.status_code == 302
-        assert response.url == "/start/"
+        assert response.url == "/"
 
     @pytest.mark.parametrize(
         "ziel",
@@ -237,7 +237,7 @@ class TestVerifyNextZiele:
         response = client.post("/mfa/verify/", {"token": _valid_totp(device), "next": ziel})
 
         assert response.status_code == 302
-        assert response.url == "/start/"
+        assert response.url == "/"
 
     @pytest.mark.parametrize("target", [GESCHUETZTE_SEITE, "/"])
     def test_internes_ziel_bleibt_erhalten(self, client, staff_user, target):
@@ -258,7 +258,7 @@ class TestVerifyNextZiele:
 
         response = client.post("/mfa/verify/", {"token": _valid_totp(device), "next": ziel})
 
-        assert response.url == "/start/"
+        assert response.url == "/"
 
     def test_next_auf_die_verify_seite_erzeugt_keinen_zusatz_hop(self, client, staff_user):
         """Kein Kreisverkehr: ``next=/mfa/verify/`` landet nicht wieder dort.
@@ -273,7 +273,7 @@ class TestVerifyNextZiele:
         response = client.post("/mfa/verify/?next=/mfa/verify/", {"token": _valid_totp(device)})
 
         assert response.status_code == 302
-        assert response.url == "/start/"
+        assert response.url == "/"
 
     def test_next_auf_die_verify_seite_mit_verschachteltem_ziel(self, client, staff_user):
         device = _make_totp(staff_user)
@@ -284,7 +284,7 @@ class TestVerifyNextZiele:
             {"token": _valid_totp(device), "next": f"/mfa/verify/?next={GESCHUETZTE_SEITE}"},
         )
 
-        assert response.url == "/start/"
+        assert response.url == "/"
 
     def test_bereits_verifizierte_sitzung_springt_nicht_auf_sich_selbst(self, client, staff_user):
         _make_totp(staff_user)
@@ -294,7 +294,7 @@ class TestVerifyNextZiele:
         response = client.get("/mfa/verify/?next=/mfa/verify/")
 
         assert response.status_code == 302
-        assert response.url == "/start/"
+        assert response.url == "/"
 
     def test_super_admin_behaelt_seinen_rollen_default(self, client, super_admin_user):
         device = _make_totp(super_admin_user)

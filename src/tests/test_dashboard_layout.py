@@ -31,7 +31,7 @@ def test_personal_layout_order_visibility_and_reset(client, staff_user, assistan
     assert moved.status_code == 200
     assert dashboard_widgets(staff_user, facility) == defaults
     response = client.post(url, editor_data(moved, visible=["metrics", "my_tasks"]))
-    assert response.url == reverse("core:dashboard")
+    assert response.url == reverse("core:home")
     assert dashboard_widgets(staff_user, facility) == ("my_tasks", "metrics")
     assert dashboard_widgets(assistant_user, facility)[:4] == ("bans", "tally", "quick_templates", "feed")
     page = client.get(url)

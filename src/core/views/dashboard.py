@@ -1,4 +1,4 @@
-"""Role-specific entry point under /start/."""
+"""Role-specific entry point at / and its second address /start/."""
 
 from __future__ import annotations
 

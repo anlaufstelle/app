@@ -108,7 +108,7 @@ class EpisodeTemplateCaseView(StaffRequiredMixin, EpisodesRequiredMixin, Paginat
                 "query": query,
                 "extra_params": urlencode({"template": template.pk, "q": query}),
                 # The picker is entered from the start-page block "Schnellvorlagen Episoden".
-                "back_link": object_back_link("core:dashboard", _("Startseite")),
+                "back_link": object_back_link("core:home", _("Startseite")),
             },
         )
 

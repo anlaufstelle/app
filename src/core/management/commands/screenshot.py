@@ -95,7 +95,7 @@ SHOTS: list[Shot] = [
         wait='body[data-charts-ready="true"]',
     ),
     Shot("personendetail", "core:client_detail", pk_kind="client", full_page=True),
-    Shot("arbeitszentrale", "core:dashboard", mobile=True),
+    Shot("arbeitszentrale", "core:home", mobile=True),
     # --- Gallery ---
     Shot("login", "/login/", role=None, langs=("de",)),
     Shot("ereignis-anlegen", "core:event_create"),

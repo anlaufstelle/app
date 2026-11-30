@@ -127,3 +127,5 @@ def test_episode_template_case_picker_offers_only_open_cases(client, facility, s
     assert response.status_code == 200
     assert f"{path}?template={template.pk}" in response.content.decode()
     assert case_closed.title not in response.content.decode()
+    # The picker is entered from the start page, which lives at / (Refs #2991).
+    assert response.context["back_link"]["url"] == reverse("core:home")
