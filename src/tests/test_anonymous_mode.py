@@ -412,3 +412,20 @@ def test_import_form_offers_no_person_bound_import_while_clients_are_off(facilit
     refused = form()
     assert not refused.is_valid()
     assert "Das Modul „Personen“ ist ausgeschaltet." in refused.non_field_errors()
+
+
+@pytest.mark.parametrize("people_on", [True, False])
+def test_trash_blocker_hint_links_to_a_reachable_person_trash(people_on):
+    """Refs #2796: with People off the person trash answers 404; the privacy area restores and anonymises."""
+    from types import SimpleNamespace
+
+    from django.template.loader import render_to_string
+
+    features = {"clients", "cases"} if people_on else set()
+    html = render_to_string(
+        "core/config/partials/trash_blocker_hint.html",
+        {"client_trashed_count": 1, "case_trashed_count": 1, "user": SimpleNamespace(facility_features=features)},
+    )
+    assert (f'href="{reverse("core:client_trash")}"' in html) is people_on
+    assert (f'href="{reverse("core:privacy_clients")}"' in html) is not people_on
+    assert (f'href="{reverse("core:case_trash")}"' in html) is people_on
