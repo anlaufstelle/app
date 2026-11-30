@@ -1256,14 +1256,14 @@ Application support (`facility_admin`) maintains the templates of their own faci
 
 | Column | Meaning |
 |---|---|
-| **Name** | Display name of the template in the create form |
+| **Name** | Display name of the template in the create form. **Review prefilled values** appears below it when stored prefilled values would be dropped under the current configuration |
 | **ID** | Opens the template for editing; the row's only link |
 | **Area** | Event, person, case, episode, task or knowledge article, derived from the documentation type |
 | **Documentation type** | Type the template preselects |
 | **Prefilled fields** | Number of fields the template still prefills under the current configuration; fields that have since been deactivated or are no longer permitted do not count |
 | **Status** | **Active** only if both the template and its documentation type are active |
 
-Above the table, **Documentation type** narrows the list to one type. **New quick template** first asks for the active documentation type (**Next**); it cannot be changed later. Then set **Name**, sort order and **Active**, and the defaults under **Prefilled values**. Yes/no fields also offer **— No default —**. Besides the type's fields, fixed items can be prefilled: the contact stage for people, the title for cases, episodes and tasks, and type and priority for tasks. Only unencrypted items with effective sensitivity Normal can be prefilled, never files; for types at Elevated or High the section is therefore absent. If an existing template holds values that are no longer permitted for its type, the form says so; saving drops them.
+Above the table, **Documentation type** narrows the list to one type. **New quick template** first asks for the active documentation type (**Next**). For a saved template, change the type with **Change documentation type**: the preview keeps the prefilled values the new type permits, the others are dropped on saving. Save open changes first. If someone else has changed the type in the meantime, the application does not save and asks you to review the current state. Then set **Name**, sort order and **Active**, and the defaults under **Prefilled values**. Yes/no fields also offer **— No default —**. Besides the type's fields, fixed items can be prefilled: the contact stage for people, the title for cases, episodes and tasks, and type and priority for tasks. Only unencrypted items with effective sensitivity Normal can be prefilled, never files; for types at Elevated or High the section is therefore absent. If an existing template holds values that are no longer permitted for its type, the form says so; saving drops them.
 
 **Deleting:** In the edit form, **Delete** opens a confirmation page; only **Delete permanently** removes the template. Entries already documented stay unchanged. To stop offering a template for a while, deactivate it instead. A documentation type cannot be deleted while it still has quick templates.
 
@@ -2693,5 +2693,5 @@ Person anonymization clears these dynamic fields as well as related titles and g
 
 <!-- translation-source: docs/admin-guide.md -->
 <!-- translation-version: v0.99.12 -->
-<!-- source-hash: ab669cc8a647b3d722b7307fab07bec0b4935cc1 -->
+<!-- source-hash: 66a75a785829c1011c1c1ecabac3c6a7f822b474 -->
 <!-- translation-date: 2026-11-30 -->

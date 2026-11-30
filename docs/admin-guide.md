@@ -1257,14 +1257,14 @@ Die Anwendungsbetreuung (`facility_admin`) pflegt die Vorlagen der eigenen Einri
 
 | Spalte | Bedeutung |
 |---|---|
-| **Name** | Anzeigename der Vorlage im Anlageformular |
+| **Name** | Anzeigename der Vorlage im Anlageformular. **Vorbelegungen prüfen** erscheint darunter, wenn gespeicherte Vorbelegungen nach der heutigen Konfiguration entfallen würden |
 | **ID** | Öffnet die Vorlage zum Bearbeiten; einziger Link der Zeile |
 | **Bereich** | Ereignis, Person, Fall, Episode, Aufgabe oder Wissensartikel, abgeleitet aus dem Dokumentationstyp |
 | **Dokumentationstyp** | Typ, den die Vorlage vorauswählt |
 | **Vorbelegte Felder** | Zahl der Felder, die die Vorlage nach der heutigen Konfiguration noch vorbelegt; inzwischen deaktivierte oder nicht mehr zulässige Felder zählen nicht |
 | **Status** | **Aktiv** nur, wenn Vorlage und Dokumentationstyp aktiv sind |
 
-Über der Tabelle grenzt **Dokumentationstyp** die Liste auf einen Typ ein. **Neue Schnellvorlage** fragt zuerst den aktiven Dokumentationstyp ab (**Weiter**); er lässt sich später nicht ändern. Danach legen Sie **Name**, Sortierung und **Aktiv** fest und unter **Vorbelegte Werte** die Vorbelegungen. Ja/Nein-Felder bieten zusätzlich **— Ohne Vorbelegung —**. Neben den Feldern des Typs lassen sich feste Angaben vorbelegen: bei Personen die Kontaktstufe, bei Fällen, Episoden und Aufgaben der Titel, bei Aufgaben auch Art und Priorität. Vorbelegen lassen sich nur unverschlüsselte Angaben mit wirksamer Sensitivität Normal, keine Dateien; bei Typen der Stufe Erhöht oder Hoch entfällt der Abschnitt deshalb. Enthält eine bestehende Vorlage Werte, die für den Typ nicht mehr zulässig sind, nennt das Formular das; beim Speichern entfallen sie.
+Über der Tabelle grenzt **Dokumentationstyp** die Liste auf einen Typ ein. **Neue Schnellvorlage** fragt zuerst den aktiven Dokumentationstyp ab (**Weiter**). Bei einer gespeicherten Vorlage wechseln Sie den Typ über **Dokumentationstyp wechseln**: Die Vorschau übernimmt die Vorbelegungen, die der neue Typ zulässt, die übrigen entfallen beim Speichern. Speichern Sie offene Änderungen vorher. Hat eine andere Person den Typ inzwischen gewechselt, speichert die Anwendung nicht und bittet, den aktuellen Stand zu prüfen. Danach legen Sie **Name**, Sortierung und **Aktiv** fest und unter **Vorbelegte Werte** die Vorbelegungen. Ja/Nein-Felder bieten zusätzlich **— Ohne Vorbelegung —**. Neben den Feldern des Typs lassen sich feste Angaben vorbelegen: bei Personen die Kontaktstufe, bei Fällen, Episoden und Aufgaben der Titel, bei Aufgaben auch Art und Priorität. Vorbelegen lassen sich nur unverschlüsselte Angaben mit wirksamer Sensitivität Normal, keine Dateien; bei Typen der Stufe Erhöht oder Hoch entfällt der Abschnitt deshalb. Enthält eine bestehende Vorlage Werte, die für den Typ nicht mehr zulässig sind, nennt das Formular das; beim Speichern entfallen sie.
 
 **Löschen:** Im Bearbeitungsformular führt **Löschen** zu einer Bestätigungsseite; erst **Endgültig löschen** entfernt die Vorlage. Bereits dokumentierte Einträge bleiben unverändert. Wer eine Vorlage nur vorübergehend nicht anbieten möchte, deaktiviert sie. Solange ein Dokumentationstyp Schnellvorlagen hat, lässt er sich nicht löschen.
 
