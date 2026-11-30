@@ -27,10 +27,23 @@ Betriebshandbuch fuer Anlaufstelle. Ergaenzt das [Admin-Handbuch](admin-guide.md
 ## 1. Deployment-Ablauf
 
 `PUBLIC_INSTANCE_NAME` in `.env` legt die Überschrift und den Browsertitel der
-Anmeldung fest. Anwendungsbetreibende wählen einen öffentlichen Namen für die
-gesamte Installation, der auch bei mehreren Einrichtungen für alle sichtbar ist.
-Bei leerem Wert erscheint „Anlaufstelle“. Nach einer Änderung den Web-Dienst mit
-`docker compose -f docker-compose.prod.yml up -d --no-deps web` neu erstellen.
+Anmeldung fest. Die Angabe ist optional. Anwendungsbetreibende wählen einen
+öffentlichen Namen für die gesamte Installation, der auch bei mehreren
+Einrichtungen für alle sichtbar ist. Bei leerem Wert erscheint „Anlaufstelle“.
+Nach einer Änderung den Web-Dienst mit der vollständigen Compose-Dateiliste
+neu erstellen:
+
+```bash
+# Vollständige Compose-Dateiliste in fester Reihenfolge (admin-guide.md § 1).
+compose_files=(-f docker-compose.prod.yml)
+[[ ! -f compose.legal.yml ]] || compose_files+=(-f compose.legal.yml)
+[[ ! -f compose.override.yml ]] || compose_files+=(-f compose.override.yml)
+# Let Compose read the complete opt-in list from the environment or .env.
+if [[ -n "${COMPOSE_FILE:-}" ]] || { grep -E '^[[:space:]]*(export[[:space:]]+)?COMPOSE_FILE[[:space:]]*=' .env | tail -n1 | grep -qE "^[^=]*=[[:space:]]*[\"']?[^[:space:]\"'#]"; }; then
+    compose_files=()
+fi
+docker compose "${compose_files[@]}" up -d --no-deps web
+```
 
 ### 1.1 Pre-Deploy-Checks
 
@@ -168,6 +181,7 @@ fi
 
 # 3. Migrationen als One-Shot-Job ausführen (advisory lock hält
 #    parallele Jobs zurück, bei ausstehender 0203 ist web angehalten).
+#    Danach der Initiallauf der Statistik-Snapshots, bis einer gelingt (§ 3.2).
 docker compose "${compose_files[@]}" run --rm \
     --entrypoint=/app/docker-migrate.sh maintenance
 
@@ -480,6 +494,42 @@ ab (read-only in den Container gemountet). Nach dem Stack-Start mit der
 vollständigen Compose-Dateiliste ([§ 1.2](#12-deploy-schritte)) laufen
 Retention, Audit-Ketten-Verifikation, Snapshots, Orphan-Cleanup,
 Session-Bereinigung und Breach-Detection ohne weitere Einrichtung.
+
+**Erster Statistik-Snapshot (Initiallauf).** Der Monatslauf der Snapshots
+steht erst am nächsten Monatsersten an. Damit die Compliance-Karte
+„Statistik-Snapshots“ sofort einen echten Erfolg zeigt, ruft der
+Migrationsjob `docker-migrate.sh` nach erfolgreichem `migrate` und der
+Eigentümer-Normalisierung, noch unter seiner Migrationssperre, einmal
+`manage.py create_statistics_snapshots --initial` auf. Das geschieht bei der
+Erstinstallation (Schritt 2 von `scripts/initial-setup.sh`) und bei jedem
+Update. Der Aufruf rechnet nur, solange es noch keinen erfolgreichen
+installationsweiten Snapshot-Lauf gibt; danach endet er sofort mit
+„Initial run skipped“. Neustarts von `web` oder `cron` lösen nichts aus,
+parallele Migrationsjobs und Handaufrufe warten auf eine eigene Sperre und
+überspringen danach. Der Initiallauf wirkt wie der Monatslauf: Er legt
+Snapshots für alle Vormonate mit Ereignissen an oder berechnet sie neu und
+schreibt den Erfolgsmarker „Statistik-Snapshot-Lauf abgeschlossen“. Auf einer
+frischen Installation ohne Einrichtung entsteht nur der Marker. Aufbewahrung,
+Dateibereinigung und andere Jobs laufen dabei nicht.
+
+Schlägt der Initiallauf fehl, etwa bei einer Einrichtung ohne Einstellungssatz,
+entsteht kein Erfolgsmarker. Das Deploy-Log zeigt
+`WARN: Initial statistics snapshot run failed`, das Deployment läuft weiter,
+und der nächste Migrationsjob wiederholt den Lauf. Von Hand nachholen:
+
+```bash
+docker compose -f docker-compose.prod.yml run --rm maintenance create_statistics_snapshots --initial
+```
+
+Die Karte „Statistik-Snapshots“ nennt den Zeitplan laut Standard-Crontab
+(monatlich am 1. um 04:00 Uhr), die Zeitzone (`TIME_ZONE`, Vorgabe
+Europe/Berlin) und den nächsten geplanten Lauf. Eine angepasste Crontab oder
+ein abweichendes `TZ` des `cron`-Dienstes erkennt sie nicht. Ohne
+Erfolgsmarker nennt sie den ersten geplanten Lauf nach der Installation; er
+zählt ab der ersten angewandten Migration, Updates und Neustarts verschieben
+ihn nicht. Bis eine Stunde nach diesem Termin steht die Karte auf
+„unbekannt“ mit dem Hinweis auf den Initiallauf, danach auf „Warnung“ mit
+Verweis auf die Cron-Logs.
 
 **Warum supercronic und nicht `cron`/`crond`:** klassische Cron-Daemons
 daemonisieren sich weg (Container haette keinen Vordergrundprozess), loggen nach

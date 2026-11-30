@@ -413,7 +413,7 @@ The script is **idempotent** (a second run is safe: migrations become no-ops, an
 # 1. Start the database (+ ClamAV) first
 docker compose -f docker-compose.prod.yml up -d db clamav
 
-# 2. Create the schema once via the one-shot job
+# 2. Create the schema once via the one-shot job (then the initial statistics snapshot run, once)
 docker compose -f docker-compose.prod.yml run --rm \
     --entrypoint=/app/docker-migrate.sh maintenance
 
@@ -459,7 +459,7 @@ Expected (anonymous) response -- it contains **only** the `status` field (#1375)
 {"status": "ok"}
 ```
 
-**Normal immediately after installation:** The MFA quota in the compliance dashboard remains critical until every MFA-mandatory account has enrolled its second factor. “Critical audit events (24h)” can also show a warning after a fresh initial setup because the setup itself creates critical audit events. Background jobs that have never run initially appear as `unknown`: the breach scan first runs at its next hourly run at minute 30, retention/audit verification/orphan cleanup daily from 03:00, and statistics snapshots at 04:00 on the next first day of a month. If a state remains past its first scheduled run, inspect `docker compose -f docker-compose.prod.yml logs cron`. An outdated ClamAV signature set is not a normal startup state. The “Admin DB role” card shows the result of the latest role check in the maintenance service; after step 5 of `scripts/initial-setup.sh` it is `ok` and names the time of the check. `unknown` means that no check result has been recorded yet (see § 5.5).
+**Normal immediately after installation:** The MFA quota in the compliance dashboard remains critical until every MFA-mandatory account has enrolled its second factor. “Critical audit events (24h)” can also show a warning after a fresh initial setup because the setup itself creates critical audit events. Background jobs that have never run initially appear as `unknown`: the breach scan first runs at its next hourly run at minute 30, retention/audit verification/orphan cleanup daily from 03:00. The “Statistics snapshots” card is already `ok` after step 2 of `scripts/initial-setup.sh`, because the migrate job runs the initial run once; it shows schedule, time zone and next run ([§ 8](#initial-run-after-installation-and-updates)). If a state remains past its first scheduled run, inspect `docker compose -f docker-compose.prod.yml logs cron`. An outdated ClamAV signature set is not a normal startup state. The “Admin DB role” card shows the result of the latest role check in the maintenance service; after step 5 of `scripts/initial-setup.sh` it is `ok` and names the time of the check. `unknown` means that no check result has been recorded yet (see § 5.5).
 
 ---
 
@@ -1270,7 +1270,7 @@ Above the table, **Documentation type** narrows the list to one type. **New quic
 
 **Deleting:** In the edit form, **Delete** opens a confirmation page; only **Delete permanently** removes the template. Entries already documented stay unchanged. To stop offering a template for a while, deactivate it instead. A documentation type cannot be deleted while it still has quick templates.
 
-Creating, changing and deleting appear in the audit log as `CONFIG_CREATE`, `CONFIG_UPDATE` and `CONFIG_DELETE` with the template name and the names of the changed fields, without the prefilled values.
+Creating, changing and deleting appear in the audit log as `CONFIG_CREATE`, `CONFIG_UPDATE` and `CONFIG_DELETE` with the template name and the names of the changed fields, without the prefilled values. After a type change the entry also names the prefilled values that were dropped.
 
 #### `prefilled_data` -- Filter Rules
 
@@ -2596,6 +2596,12 @@ Snapshots are created automatically whenever `enforce_retention` deletes events:
 
 Recalculation requires the carry-over (`_deleted`) maintained by this version; data from versions before carry-over was introduced is not reconstructed.
 
+### Initial Run After Installation and Updates
+
+The migrate job (`docker-migrate.sh`, at first installation step 2 of `scripts/initial-setup.sh`) runs `create_statistics_snapshots --initial` once after successful migrations. The call only computes while the installation has no successful snapshot run yet and then works like the monthly run; afterwards it skips itself on every update. Restarts trigger nothing. If it fails, the deployment continues, the log shows `WARN: Initial statistics snapshot run failed`, and the next migrate job repeats the run. An installation without a facility only gets the success marker.
+
+The **Statistics snapshots** compliance card shows the schedule according to the default crontab (monthly on the 1st at 04:00), the time zone and the next scheduled run; it does not detect a customised crontab. Without a successful run it names the first scheduled run after installation, shows “unknown” until one hour after it and “warning” afterwards. Details and the command to run it by hand: [Ops Runbook § 3.2](ops-runbook.md#32-cron-sidecar-standard).
+
 ### Periodic Cron Job (Recommended)
 
 It is also recommended to create snapshots regularly via cron:
@@ -2696,5 +2702,5 @@ Person anonymization clears these dynamic fields as well as related titles and g
 
 <!-- translation-source: docs/admin-guide.md -->
 <!-- translation-version: v0.99.12 -->
-<!-- source-hash: 1918f22918a69ab55f3f246ad29327556682d476 -->
+<!-- source-hash: 5c8fdc52817cb4a78a02b11bee5fa7eae46df7dd -->
 <!-- translation-date: 2026-11-30 -->

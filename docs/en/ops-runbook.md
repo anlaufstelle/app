@@ -30,10 +30,22 @@ Operations manual for Anlaufstelle. Complements the [Admin Guide](admin-guide.md
 ## 1. Deployment Procedure
 
 Set `PUBLIC_INSTANCE_NAME` in `.env` to change the sign-in heading and browser
-title. Operators choose one public name for the whole installation, visible to
-everyone even when the installation serves several facilities. An empty value
-shows “Anlaufstelle”. Recreate the web service after changing the value with
-`docker compose -f docker-compose.prod.yml up -d --no-deps web`.
+title. The setting is optional. Operators choose one public name for the whole
+installation, visible to everyone even when the installation serves several
+facilities. An empty value shows “Anlaufstelle”. After changing the value,
+recreate the web service with the complete Compose file list:
+
+```bash
+# Complete Compose file list in a fixed order (admin-guide.md § 1).
+compose_files=(-f docker-compose.prod.yml)
+[[ ! -f compose.legal.yml ]] || compose_files+=(-f compose.legal.yml)
+[[ ! -f compose.override.yml ]] || compose_files+=(-f compose.override.yml)
+# Let Compose read the complete opt-in list from the environment or .env.
+if [[ -n "${COMPOSE_FILE:-}" ]] || { grep -E '^[[:space:]]*(export[[:space:]]+)?COMPOSE_FILE[[:space:]]*=' .env | tail -n1 | grep -qE "^[^=]*=[[:space:]]*[\"']?[^[:space:]\"'#]"; }; then
+    compose_files=()
+fi
+docker compose "${compose_files[@]}" up -d --no-deps web
+```
 
 ### 1.1 Pre-Deploy Checks
 
@@ -171,6 +183,7 @@ fi
 
 # 3. Run migrations as a one-shot job (an advisory lock holds back
 #    parallel jobs; web is stopped for a pending 0203).
+#    Then the initial statistics snapshot run until one succeeds (§ 3.2).
 docker compose "${compose_files[@]}" run --rm \
     --entrypoint=/app/docker-migrate.sh maintenance
 
@@ -482,6 +495,40 @@ inside it instead of Gunicorn, and works through the job definitions from
 full Compose file list ([§ 1.2](#12-deploy-steps)),
 retention, audit chain verification, snapshots, orphan cleanup,
 session cleanup and breach detection run without any further setup.
+
+**First statistics snapshot (initial run).** The monthly snapshot run is only
+due on the next first day of a month. So that the “Statistics snapshots”
+compliance card shows a real success straight away, the one-shot migrate job
+`docker-migrate.sh` calls `manage.py create_statistics_snapshots --initial`
+once after a successful `migrate` and the ownership normalisation, still
+inside its migration lock. This happens at first installation (step 2 of
+`scripts/initial-setup.sh`) and on every update. The call only computes while
+no successful installation-wide snapshot run exists; afterwards it ends at
+once with “Initial run skipped”. Restarts of `web` or `cron` trigger nothing,
+and parallel migrate jobs or manual calls wait on their own lock and skip
+afterwards. The initial run works like the monthly run: it creates or
+recomputes snapshots for all previous months with events and writes the
+success marker “Statistik-Snapshot-Lauf abgeschlossen”. A fresh installation
+without a facility only gets the marker. Retention, file cleanup and other
+jobs do not run.
+
+If the initial run fails, for example because a facility has no settings row,
+no success marker is written. The deploy log shows
+`WARN: Initial statistics snapshot run failed`, the deployment continues, and
+the next migrate job repeats the run. To run it by hand:
+
+```bash
+docker compose -f docker-compose.prod.yml run --rm maintenance create_statistics_snapshots --initial
+```
+
+The “Statistics snapshots” card shows the schedule according to the default
+crontab (monthly on the 1st at 04:00), the time zone (`TIME_ZONE`, default
+Europe/Berlin) and the next scheduled run. It does not detect a customised
+crontab or a different `TZ` of the `cron` service. Without a success marker it
+names the first scheduled run after installation; it counts from the first
+applied migration, and updates and restarts do not move it. Until one hour
+after that time the card shows “unknown” with a pointer to the initial run,
+then “warning” with a pointer to the cron logs.
 
 **Why supercronic and not `cron`/`crond`:** classic cron daemons
 daemonize themselves away (the container would have no foreground process), log to
@@ -3471,4 +3518,4 @@ Check lock-file drift     make deps-check
 <!-- translation-source: docs/ops-runbook.md -->
 <!-- translation-version: v0.99.12 -->
 <!-- translation-date: 2026-11-30 -->
-<!-- source-hash: 130f48e775db2a0ce8bb876fecb02e5365021cdb -->
+<!-- source-hash: b14c93f3a58e4b2393a5bce1ba26c8920b749541 -->

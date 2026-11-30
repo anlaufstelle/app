@@ -27,7 +27,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **Berichte je Einrichtung einstellen** (#2886, #2887, #2888) — Unter „Verwaltung → Berichte“ sieht die Anwendungsbetreuung, woraus sich jeder Bericht speist, und legt Reihenfolge und Sichtbarkeit der Berichtskarten sowie die Spalten je Bericht fest. Vorschau und Downloads zeigen dieselben Spalten, der Schutz kleiner Zahlen wirkt vorher auf der vollständigen Tabelle.
 - **Balkendiagramm in der Berichtsvorschau** (#2890) — Für „Beispiel: Ereignisse je Dokumentationstyp“ kann die Anwendungsbetreuung ein Balkendiagramm wählen, unterdrückte Werte erscheinen darin als gekennzeichnete Lücke. „Daten als Tabelle“ enthält alle Zeilen, Downloads bleiben Tabellen.
 - **Standard-Artikeltyp** (#2994) — Unter „Verwaltung → Einstellungen → Dokumentationstypen“ lässt sich ein Standard für Wissensartikel festlegen, den die Artikelanlage vorauswählt. „Artikel anlegen“ in einer nach Typ gefilterten Redaktion übernimmt den gefilterten Typ.
-- **Typ einer Schnellvorlage wechseln** (#2843) — Unter „Verwaltung → Schnellvorlagen“ lässt sich der Dokumentationstyp einer gespeicherten Vorlage wechseln, zulässige Vorbelegungen bleiben erhalten. Die Liste kennzeichnet Vorlagen mit inzwischen unzulässigen Vorbelegungen mit „Vorbelegungen prüfen“.
+- **Typ einer Schnellvorlage wechseln** (#2843) — Unter „Verwaltung → Schnellvorlagen“ lässt sich der Dokumentationstyp einer gespeicherten Vorlage wechseln, zulässige Vorbelegungen bleiben erhalten, und das Audit nennt die entfallenen. Die Liste kennzeichnet Vorlagen mit inzwischen unzulässigen Vorbelegungen mit „Vorbelegungen prüfen“.
 - **Eigener Name auf der Anmeldeseite** (#2855) — Mit `PUBLIC_INSTANCE_NAME` legen Betreiber einen gemeinsamen öffentlichen Namen für Überschrift und Browsertitel der Anmeldeseite fest. Ohne Angabe bleibt „Anlaufstelle“.
 
 ### Changed
@@ -38,6 +38,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **gunicorn 27.0.1 und Entwicklungswerkzeuge aktualisiert** (#3090, #3091, #3092, #3093, #3094, #3095) — Der Webserver weist Anfragen mit unzulässigem `Transfer-Encoding` jetzt mit 400 ab; sonst ändert sich für Betreiber nichts. pip, pip-tools, pytest, ruff und vitest sind reine Entwicklungswerkzeuge.
 - **Startseite unter `/`, Zeitstrom unter `/timeline/`** (#3138) — Nach der Anmeldung, über „Startseite“ und beim Demo-Einstieg öffnet `/` die Startseite der eigenen Rolle, `/start/` bleibt erreichbar. Der Zeitstrom liegt wieder unter `/timeline/`, ältere Links auf `/` mit Zeitstrom-Filtern leiten samt Filtern dorthin.
 - **Übergabe als eigene Seite** (#2791) — Die Übergabe öffnet sich über einen eigenen Eintrag in der Seitenleiste und mobil unter „Mehr“ unter `/handover/`, der Umschalter „Feed | Übergabe“ im Zeitstrom entfällt. Links mit `?view=uebergabe` öffnen die Übergabe mit Datum und Schicht.
+- **Erster Statistik-Snapshot gleich nach der Installation** (#2922) — Der Migrationsjob führt nach Installation und Updates einen Snapshot-Lauf aus, solange es noch keinen erfolgreichen gibt; ein Fehlschlag hält das Deployment nicht an und wird beim nächsten Migrationsjob wiederholt. Die Compliance-Karte „Statistik-Snapshots“ nennt Zeitplan, Zeitzone und nächsten Lauf.
 
 ### Fixed
 

@@ -414,7 +414,7 @@ Das Skript ist **idempotent** (ein zweiter Lauf ist gefahrlos: Migrationen sind 
 # 1. Datenbank (+ ClamAV) zuerst hochfahren
 docker compose -f docker-compose.prod.yml up -d db clamav
 
-# 2. Schema einmalig per One-Shot-Job anlegen
+# 2. Schema einmalig per One-Shot-Job anlegen (danach einmal der Initiallauf der Statistik-Snapshots)
 docker compose -f docker-compose.prod.yml run --rm \
     --entrypoint=/app/docker-migrate.sh maintenance
 
@@ -460,7 +460,7 @@ Erwartete (anonyme) Antwort — sie enthält **nur** das `status`-Feld (#1375):
 {"status": "ok"}
 ```
 
-**Direkt nach der Installation normal:** Die MFA-Quote im Compliance-Dashboard bleibt kritisch, bis alle MFA-pflichtigen Konten ihren zweiten Faktor eingerichtet haben. Die Anzeige „Kritische Audit-Events (24h)“ kann nach einer frischen Ersteinrichtung ebenfalls warnen, weil die Ersteinrichtung selbst kritische Audit-Events erzeugt. Noch nie gelaufene Hintergrundjobs erscheinen zunächst als `unknown`: Der Breach-Scan läuft erstmals beim nächsten stündlichen Lauf zur 30. Minute, Retention/Audit-Prüfung/Orphan-Cleanup täglich ab 03:00 Uhr und Statistik-Snapshots am nächsten Monatsersten um 04:00 Uhr. Bleibt ein Zustand über seinen ersten planmäßigen Lauf hinaus bestehen, prüfen Sie `docker compose -f docker-compose.prod.yml logs cron`. Ein veralteter ClamAV-Signaturstand ist dagegen kein normaler Anlaufzustand. Die Karte „Admin-DB-Rolle“ zeigt das Ergebnis der letzten Rollenprüfung im Wartungsdienst; nach Schritt 5 von `scripts/initial-setup.sh` steht sie auf `ok` und nennt den Prüfzeitpunkt. `unknown` heißt, dass noch kein Prüfergebnis hinterlegt ist (siehe § 5.5).
+**Direkt nach der Installation normal:** Die MFA-Quote im Compliance-Dashboard bleibt kritisch, bis alle MFA-pflichtigen Konten ihren zweiten Faktor eingerichtet haben. Die Anzeige „Kritische Audit-Events (24h)“ kann nach einer frischen Ersteinrichtung ebenfalls warnen, weil die Ersteinrichtung selbst kritische Audit-Events erzeugt. Noch nie gelaufene Hintergrundjobs erscheinen zunächst als `unknown`: Der Breach-Scan läuft erstmals beim nächsten stündlichen Lauf zur 30. Minute, Retention/Audit-Prüfung/Orphan-Cleanup täglich ab 03:00 Uhr. Die Karte „Statistik-Snapshots“ steht schon nach Schritt 2 von `scripts/initial-setup.sh` auf `ok`, weil der Migrationsjob einmal den Initiallauf ausführt; sie nennt Zeitplan, Zeitzone und nächsten Lauf ([§ 8](#initiallauf-nach-installation-und-updates)). Bleibt ein Zustand über seinen ersten planmäßigen Lauf hinaus bestehen, prüfen Sie `docker compose -f docker-compose.prod.yml logs cron`. Ein veralteter ClamAV-Signaturstand ist dagegen kein normaler Anlaufzustand. Die Karte „Admin-DB-Rolle“ zeigt das Ergebnis der letzten Rollenprüfung im Wartungsdienst; nach Schritt 5 von `scripts/initial-setup.sh` steht sie auf `ok` und nennt den Prüfzeitpunkt. `unknown` heißt, dass noch kein Prüfergebnis hinterlegt ist (siehe § 5.5).
 
 ---
 
@@ -1271,7 +1271,7 @@ Die Anwendungsbetreuung (`facility_admin`) pflegt die Vorlagen der eigenen Einri
 
 **Löschen:** Im Bearbeitungsformular führt **Löschen** zu einer Bestätigungsseite; erst **Endgültig löschen** entfernt die Vorlage. Bereits dokumentierte Einträge bleiben unverändert. Wer eine Vorlage nur vorübergehend nicht anbieten möchte, deaktiviert sie. Solange ein Dokumentationstyp Schnellvorlagen hat, lässt er sich nicht löschen.
 
-Anlegen, Ändern und Löschen erscheinen im Audit-Log als `CONFIG_CREATE`, `CONFIG_UPDATE` und `CONFIG_DELETE` mit dem Namen der Vorlage und den Namen der geänderten Felder, ohne die vorbelegten Werte.
+Anlegen, Ändern und Löschen erscheinen im Audit-Log als `CONFIG_CREATE`, `CONFIG_UPDATE` und `CONFIG_DELETE` mit dem Namen der Vorlage und den Namen der geänderten Felder, ohne die vorbelegten Werte. Beim Typwechsel nennt der Eintrag auch die Namen der Vorbelegungen, die dabei entfallen sind.
 
 #### `prefilled_data` — Filterregeln
 
@@ -2595,6 +2595,12 @@ Anlaufstelle berechnet Statistiken (Dashboard, Halbjahresberichte, Beispiel-Sach
 Snapshots werden automatisch erstellt, wenn `enforce_retention` Events löscht: In derselben Transaktion, in der der Lauf ein Event löscht, rechnet er es dem Aggregat seines Monats hinzu, auch dem laufenden Monat — bricht der Lauf ab, fehlt kein bereits gelöschtes Event im Aggregat, und überschneiden sich zwei Läufe, zählt jedes Event genau einmal. Der Löschlauf erweitert den Übertrag gelöschter Events und berechnet den Monat in derselben Transaktion aus dem Übertrag und den noch vorhandenen Events neu; so werden auch nach dem bisherigen Snapshot nacherfasste Events gezählt, ohne bereits gezählte Beiträge zu verdoppeln. Jede Neuberechnung eines Monats mit `create_statistics_snapshots` zählt die noch vorhandenen Events und addiert die gelöschten. Kann der Lauf ein Event nicht in das Aggregat übernehmen (etwa weil ein Berichtsmodul einen Fehler meldet), löscht er es nicht, schreibt den Fehler als `ERROR` mit der Event-ID ins Anwendungs-Log und versucht es beim nächsten Lauf erneut — bis zur Behebung verzögert sich die Löschung. Auch der Ereignis-Löschdienst (einschließlich Vier-Augen-Freigabe und Strichlisten-Rücknahme) überträgt gelöschte Events in das Monatsaggregat; sie zählen nach einer Neuberechnung weiter. Die Kachel „Statistik“ in der Arbeitszentrale der Leitung nennt als „letzter Snapshot“ den jüngsten abgeschlossenen Monat.
 
 Die Neuberechnung setzt den Übertrag (`_deleted`) dieser Version voraus; Bestände aus Versionen vor Einführung dieses Übertrags werden nicht rekonstruiert.
+
+### Initiallauf nach Installation und Updates
+
+Der Migrationsjob (`docker-migrate.sh`, bei der Erstinstallation Schritt 2 von `scripts/initial-setup.sh`) führt nach erfolgreichen Migrationen einmal `create_statistics_snapshots --initial` aus. Der Aufruf rechnet nur, solange es noch keinen erfolgreichen Snapshot-Lauf der Installation gibt, und wirkt dann wie der Monatslauf; danach überspringt er sich bei jedem Update. Neustarts lösen nichts aus. Schlägt er fehl, läuft das Deployment weiter, das Log zeigt `WARN: Initial statistics snapshot run failed`, und der nächste Migrationsjob wiederholt den Lauf. Auf einer Installation ohne Einrichtung entsteht nur der Erfolgsmarker.
+
+Die Compliance-Karte **Statistik-Snapshots** nennt den Zeitplan laut Standard-Crontab (monatlich am 1. um 04:00 Uhr), die Zeitzone und den nächsten geplanten Lauf; eine angepasste Crontab erkennt sie nicht. Ohne erfolgreichen Lauf nennt sie den ersten geplanten Lauf nach der Installation, steht bis eine Stunde danach auf „unbekannt“ und danach auf „Warnung“. Einzelheiten und der Befehl zum Nachholen: [Ops-Runbook § 3.2](ops-runbook.md#32-cron-sidecar-standard).
 
 ### Periodischer Cron-Job (empfohlen)
 
