@@ -12,10 +12,14 @@ Jobs unter der Kategorie „Hintergrundjobs".
 
 from __future__ import annotations
 
-from datetime import datetime, timedelta
+from datetime import date, datetime, time, timedelta
+from zoneinfo import ZoneInfo
 
 from django.conf import settings
+from django.db import connection
+from django.db.migrations.recorder import MigrationRecorder
 from django.db.models import Q
+from django.utils import timezone
 from django.utils.formats import date_format
 from django.utils.translation import gettext as _
 
@@ -25,6 +29,13 @@ from core.services.compliance import _clock
 from core.services.compliance._types import ComplianceCategory, ComplianceCheck, ComplianceStatus
 
 _CATEGORY = ComplianceCategory.BACKGROUND_JOBS
+
+# Default schedule of ``create_statistics_snapshots`` in ``deploy/crontab`` (``0 4 1 * *``); the cron
+# service runs it in ``TZ``, whose default is ``settings.TIME_ZONE``. A guard keeps both in sync (#2922).
+SNAPSHOT_SCHEDULE_DAY = 1
+SNAPSHOT_SCHEDULE_TIME = time(4, 0)
+# Grace period after a scheduled run before a missing success counts as overdue.
+SNAPSHOT_RUN_GRACE = timedelta(hours=1)
 
 
 def _cron_action_hint() -> str:
@@ -51,21 +62,68 @@ def _age_hours(entry: AuditLog) -> float:
     return (_clock.now() - entry.timestamp).total_seconds() / 3600.0
 
 
-def _snapshot_first_run() -> datetime | None:
-    try:
-        first_run = datetime.fromisoformat(settings.SNAPSHOT_FIRST_RUN_AT)
-    except ValueError:
-        return None
-    return first_run if first_run.tzinfo is not None else None
+def has_successful_snapshot_run() -> bool:
+    """True once a complete installation-wide snapshot run succeeded (#2583 semantics)."""
+    return _latest(AuditLog.Action.SNAPSHOT_RUN_COMPLETED) is not None
+
+
+def _schedule_zone() -> ZoneInfo:
+    return ZoneInfo(settings.TIME_ZONE)
+
+
+def next_snapshot_run(after: datetime) -> datetime:
+    """First scheduled snapshot run strictly after ``after``, in the schedule's time zone."""
+    zone = _schedule_zone()
+    local = after.astimezone(zone)
+    year, month = local.year, local.month
+    while True:
+        candidate = datetime.combine(date(year, month, SNAPSHOT_SCHEDULE_DAY), SNAPSHOT_SCHEDULE_TIME, tzinfo=zone)
+        if candidate > local:
+            return candidate
+        year, month = (year + 1, 1) if month == 12 else (year, month + 1)
+
+
+def _installed_at() -> datetime | None:
+    """Persistent start of the installation: the first applied migration.
+
+    Restarts and deployments add later migration rows only, so the first
+    scheduled run derived from it does not move (#2922).
+    """
+    recorder = MigrationRecorder(connection)
+    return recorder.migration_qs.order_by("applied").values_list("applied", flat=True).first()
+
+
+def _format_run(run: datetime) -> str:
+    return date_format(timezone.localtime(run, _schedule_zone()), "SHORT_DATETIME_FORMAT")
+
+
+def _schedule_detail(now: datetime) -> str:
+    """Schedule, time zone and next scheduled run of the default crontab."""
+    schedule = _("Zeitplan laut Standard-Crontab: monatlich am %(day)s. um %(time)s Uhr (%(zone)s).") % {
+        "day": SNAPSHOT_SCHEDULE_DAY,
+        "time": SNAPSHOT_SCHEDULE_TIME.strftime("%H:%M"),
+        "zone": settings.TIME_ZONE,
+    }
+    upcoming = _("Nächster geplanter Lauf: %(date)s.") % {"date": _format_run(next_snapshot_run(now))}
+    return f"{schedule} {upcoming}"
+
+
+def _initial_run_hint() -> str:
+    return _(
+        "Initiallauf nachholen: docker compose -f docker-compose.prod.yml run --rm maintenance "
+        "create_statistics_snapshots --initial (Ops-Runbook § 3.2)."
+    )
 
 
 def _snapshot_checks() -> list[ComplianceCheck]:
     """Statistik-Snapshots — monatlicher Cron (1. des Monats)."""
     key, label = "snapshot_last_run", _("Statistik-Snapshots")
     entry = _latest(AuditLog.Action.SNAPSHOT_RUN_COMPLETED)
+    now = _clock.now()
+    schedule = _schedule_detail(now)
     if entry is None:
-        first_run = _snapshot_first_run()
-        if first_run is None:
+        installed_at = _installed_at()
+        if installed_at is None:
             return [
                 ComplianceCheck(
                     key=key,
@@ -73,10 +131,13 @@ def _snapshot_checks() -> list[ComplianceCheck]:
                     category=_CATEGORY,
                     status=ComplianceStatus.UNKNOWN,
                     message=_("Noch kein erfolgreicher Snapshot-Lauf. Der erste geplante Termin ist unbekannt."),
+                    detail=schedule,
                     action_hint=_cron_action_hint(),
                 )
             ]
-        overdue = _clock.now() >= first_run + timedelta(hours=1)
+        first_run = next_snapshot_run(installed_at)
+        overdue = now >= first_run + SNAPSHOT_RUN_GRACE
+        first = _("Erster geplanter Lauf nach der Installation: %(date)s.") % {"date": _format_run(first_run)}
         return [
             ComplianceCheck(
                 key=key,
@@ -88,13 +149,13 @@ def _snapshot_checks() -> list[ComplianceCheck]:
                     if overdue
                     else _("Noch kein erfolgreicher Snapshot-Lauf.")
                 ),
-                detail=_("Erster geplanter Lauf am %(date)s (%(zone)s).")
-                % {"date": date_format(first_run, "SHORT_DATETIME_FORMAT"), "zone": first_run.tzname()},
-                action_hint=_cron_action_hint() if overdue else None,
+                detail=f"{first} {schedule}",
+                action_hint=_cron_action_hint() if overdue else _initial_run_hint(),
             )
         ]
-    age_days = (_clock.now() - entry.timestamp).days
-    detail = _("Letzter Lauf: %(timestamp)s") % {"timestamp": f"{entry.timestamp:%Y-%m-%d %H:%M}"}
+    age_days = (now - entry.timestamp).days
+    last_run = _("Letzter Lauf: %(timestamp)s") % {"timestamp": f"{entry.timestamp:%Y-%m-%d %H:%M}"}
+    detail = f"{last_run}. {schedule}"
     if age_days <= 35:
         return [
             ComplianceCheck(
