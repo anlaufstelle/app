@@ -54,6 +54,9 @@ def test_bar_uses_published_counts_and_all_rows(client, lead_user, facility):
     assert len(payload["values"]) == len(panel.context["preview_rows"]) == 13
     assert any(value is not None for value in payload["values"])
     assert b"open data-report-chart-table" in panel.content
+    region = re.search(r'<div[^>]*role="region"[^>]*>(.*?)<canvas', panel.content.decode(), re.DOTALL)
+    assert region is not None
+    assert "Die genauen Werte stehen unten unter „Daten als Tabelle“." in region[1]
     assert "presentation" not in export
     assert "chart" not in export
 
