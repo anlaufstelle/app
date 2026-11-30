@@ -499,11 +499,12 @@ Für diese weiteren Beziehungen bleibt die **bisherige Definitionsgrenze** beste
 - **Übersuppression ist eingepreist.** Die Vollständigkeits-Meldungen stehen auch dann unbeziffert da, wenn es gar keine Lücke gibt, und die Altersverteilung fällt schon bei wenigen Personen komplett — beides ist gewollt (die Alternative wäre eine datenabhängige Verzweigung, also genau der geschlossene Kanal). Die Richtung ist sicher, der Aussagekraftverlust real.
 - **Suppression gehört nie in `build_dataset`.** Sonst wären auch Snapshots beschnitten — und damit die Grundlage jeder späteren Auswertung und des unveränderten PDF-Pfads.
 - **Der Fehlerpfad zeigt nichts, nicht „etwas".** Die Kette `build_dataset` → `prepare_export` → `enforce_suppression_contract` ist **atomar**: Entweder läuft sie komplett und liefert die suppressierte Sicht, oder es gibt eine Fehlerkarte bzw. eine Fehlerantwort **ohne jede Datenzeile** (#2070). `SuppressionContractError` ist dabei ausdrücklich **kein** Sonderfall — sie wird wie jeder andere Backend-Fehler behandelt. Ein Zwischenzustand (das rohe `build_dataset`-Ergebnis rendern, weil `prepare_export` scheiterte) wäre genau die Regression, die [ADR-038 § 5](adr/038-reporting-plugin-backends.md) ausschließt.
+
 ### Darstellung und Definitionsprobelauf
 
-Der gemeinsame Schutz liegt in `core.reporting.external_report`. Die Darstellungsprojektion verwendet das durch `prepare_export` geschützte Ergebnis. Für ein Balkendiagramm müssen beide in `bar_chart_fields` deklarierten Spalten in der Projektion liegen. Der Browser erhält die publizierten Zeilen in Berichtsreihenfolge. Unterdrückte Werte bleiben Lücken.
+Der gemeinsame Schutz liegt in `core.reporting.external_report`. Die Darstellungsprojektion verwendet das durch `prepare_export` geschützte Ergebnis. Für ein Balkendiagramm müssen beide in `bar_chart_fields` deklarierten Spalten in der Projektion liegen. Der Browser erhält die publizierten Zeilen in Berichtsreihenfolge. Unterdrückte Werte bleiben Lücken. Bekommt ein Backend später eine neue Spalte, wird sie an die gespeicherte Spaltenauswahl einer Einrichtung hinten angehängt.
 
-Der Definitionsprobelauf `example` validiert Grundgesamtheit, Gruppierung, Anzahl und Spalten. `EXAMPLE_FROM_DEFINITION = False` schaltet auf die bisherige Berechnung zurück. Beide Wege verwenden denselben Hook und dieselben Renderer.
+Der Definitionsprobelauf `example` validiert Grundgesamtheit, Gruppierung, Anzahl und Spalten. `EXAMPLE_FROM_DEFINITION = False` schaltet auf die bisherige Berechnung zurück. Beide Wege verwenden denselben Hook und dieselben Renderer. Ausgeliefert wird der Probelauf eingeschaltet (`EXAMPLE_FROM_DEFINITION = True`).
 
 
 ---

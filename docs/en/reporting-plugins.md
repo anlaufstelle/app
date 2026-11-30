@@ -501,11 +501,12 @@ For these other relationships, the **existing definitional boundary** remains: t
 - **Over-suppression is priced in.** The completeness notices stand there unquantified even when there is no gap at all, and the age distribution disappears completely for just a few persons — both are intended (the alternative would be a data-dependent branch, i.e. exactly the channel that was closed). The direction is safe, the loss of informative value is real.
 - **Suppression never belongs in `build_dataset`.** Otherwise snapshots would be trimmed too — and with them the basis of every later analysis and of the unchanged PDF path.
 - **The error path shows nothing, not "something".** The chain `build_dataset` → `prepare_export` → `enforce_suppression_contract` is **atomic**: either it runs completely and delivers the suppressed view, or there is an error card or an error response **without a single data row** (#2070). `SuppressionContractError` is explicitly **not** a special case here — it is handled like any other backend error. An intermediate state (rendering the raw `build_dataset` result because `prepare_export` failed) would be exactly the regression that [ADR-038 § 5](../adr/038-reporting-plugin-backends.md) rules out.
+
 ### Display settings and definition pilot
 
-Shared disclosure protection lives in `core.reporting.external_report`. Display settings project the result protected by `prepare_export`. A bar chart requires both fields declared by `bar_chart_fields` in the effective projection. The browser receives published rows in report order. Suppressed values remain gaps.
+Shared disclosure protection lives in `core.reporting.external_report`. Display settings project the result protected by `prepare_export`. A bar chart requires both fields declared by `bar_chart_fields` in the effective projection. The browser receives published rows in report order. Suppressed values remain gaps. If a backend later adds a column, a facility's saved column selection gets it appended at the end.
 
-The `example` definition pilot validates the population, grouping, count and columns. `EXAMPLE_FROM_DEFINITION = False` restores the previous calculation. Both paths share the same hook and renderers. These statements apply to the public edition after the linked implementation tickets are integrated.
+The `example` definition pilot validates the population, grouping, count and columns. `EXAMPLE_FROM_DEFINITION = False` restores the previous calculation. Both paths share the same hook and renderers. The pilot ships switched on (`EXAMPLE_FROM_DEFINITION = True`).
 
 
 ---
@@ -692,5 +693,5 @@ Before committing: `make verify-fast` (lint, checks, type check, unit tests). Fo
 
 <!-- translation-source: docs/reporting-plugins.md -->
 <!-- translation-version: v0.99.12 -->
-<!-- translation-date: 2026-11-29 -->
-<!-- source-hash: 9754308ae7071f8ad16e17215778512f5817524c -->
+<!-- translation-date: 2026-11-30 -->
+<!-- source-hash: e5f153e4e735163925a69948eab6b7569b95197a -->

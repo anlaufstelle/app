@@ -20,7 +20,7 @@
 | AuditLog | Audit log | Technical term for the audit trail. A dedicated entity stored separately from case documentation. Immutable (append-only). |
 | Backup-Codes | Backup codes | Ten single-use recovery codes for 2FA emergencies, each with 128 bits of randomness. Stored as 16 Base64url characters of a purpose-separated HMAC-SHA256 (96 bits), key derived from `SECRET_KEY`; earlier SHA digests and the old input format are rejected, key changes invalidate codes. At 2FA sign-in they replace the TOTP code but do not change devices; “Neues Gerät einrichten” (set up a new device) uses sudo for that. Consumption records `BACKUP_CODES_USED`. Anonymous unlocking: 5/min per IP and 10/h per normalized username, without increasing the device throttle. Without a valid factor or code, the admin reset (`MFA_RESET_BY_ADMIN`) remains. |
 | Benannter Zeitfilter | Named time filter | A saved working period with a label (e.g. "Night shift 21:30–09:00"), start time and end time. The facility-scoped `TimeFilter` model provides quick filtering in the Timeline and statistics. |
-| Berichtsdarstellung | Report display | Facility settings for visible report cards, order, columns, and allowed preview formats. The display uses protected report data. Suppressed cells appear as gaps in charts. [ADR-051 addendum](../adr/051-berichte-konfigurierbarkeit-zielbild.md#nachtrag-2026-11-29-berichtsdarstellung-und-definitionsprobelauf). |
+| Berichtsdarstellung | Report display | Facility settings for visible report cards, order, columns, and allowed preview formats. The display uses protected report data. Suppressed cells appear as gaps in charts. [ADR-051 addendum](../adr/051-berichte-konfigurierbarkeit-zielbild.md#nachtrag-2026-11-29-berichtsdarstellung-und-definitionsprobelauf-refs-2885-2893). |
 | Betreiber-Empfehlung | Operator recommendation | A recommendation for operating a facility that a package cannot capture (e.g. retention periods, k-threshold, time windows, quick templates, roles). Documented in the respective package guide (`docs/packages-<domain>.md`) rather than in the package itself. |
 | Case | Case | A case — a bracket around related work with a person. Contains episodes, assignments, and optionally outcome goals. |
 | Chronik | Timeline | The chronological sequence of all events documented for a person. The timeline is the primary view of a person in Anlaufstelle. |
@@ -186,5 +186,5 @@ An HTTP/network/processing error fetching revocations (including 500/429), or an
 
 <!-- translation-source: docs/glossar.md -->
 <!-- translation-version: v0.99.12 -->
-<!-- source-hash: 395691827239ef112b4d6f1ddae1680c1d1e94e5 -->
+<!-- source-hash: 581f81a4fde59f06ad3b8ea53d54f8a28b016a2d -->
 <!-- translation-date: 2026-11-30 -->

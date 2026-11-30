@@ -1739,7 +1739,7 @@ bräche sie sonst **still**.
 
 ### Berichtsdarstellung nach dem Schutz
 
-Prüfen Vorschau und Export das durch `prepare_export` geschützte Ergebnis vor der Projektion. Das Balkendiagramm erhält die publizierten Kategorien und Werte in Berichtsreihenfolge. Unterdrückte Zellen bleiben als Lücken gekennzeichnet. Der Browser berechnet weder Summen noch Anteile. Erfolgreiche Exporte dokumentieren die ausgegebenen Spaltenschlüssel in `report_columns`, das feste PDF des Beispiel-Sachberichts liefert diesen Eintrag ohne Spaltenliste. Die Restkanäle über unterschiedliche Grundgesamtheiten und mehrere Freigaben gelten weiterhin.
+Vorschau und Export prüfen das durch `prepare_export` geschützte Ergebnis vor der Projektion. Das Balkendiagramm erhält die publizierten Kategorien und Werte in Berichtsreihenfolge. Unterdrückte Zellen bleiben als Lücken gekennzeichnet. Der Browser berechnet weder Summen noch Anteile. Erfolgreiche Exporte dokumentieren die ausgegebenen Spaltenschlüssel in `report_columns`, das feste PDF des Beispiel-Sachberichts liefert diesen Eintrag ohne Spaltenliste. Die Restkanäle über unterschiedliche Grundgesamtheiten und mehrere Freigaben gelten weiterhin.
 
 ---
 

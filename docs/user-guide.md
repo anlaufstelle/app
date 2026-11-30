@@ -991,7 +991,7 @@ Ein Zeitraum-Klick verwirft die Berichtsauswahl nicht — Karte und Vorschau ble
 
 > **Hinweis:** Jeder Download wird im Audit-Log protokolliert; die Vorschau nicht. Ein leerer Zeitraum sieht in der Vorschau aus wie eine Unterdrückung — prüfen Sie im Zweifel den gewählten Zeitraum.
 
-**Berichtsdarstellung nach dem Schutz.** Die Anwendungsbetreuung kann für konfigurierbare Berichte Spalten auswählen und umordnen. Beim Beispiel **Ereignisse je Dokumentationstyp** kann sie ein Balkendiagramm für die Vorschau wählen. Gedankenstriche kennzeichnen Lücken durch unterdrückte Werte. **Daten als Tabelle** zeigt dieselben geschützten Zeilen. Berechtigte Personen erreichen verfügbare, ausgeblendete Berichte über die direkte Adresse. Diese Einstellungen gelten in der öffentlichen Ausgabe nach ihrer Übernahme. [Berichte je Einrichtung einstellen](admin-guide.md#berichte-je-einrichtung-einstellen).
+**Berichtsdarstellung nach dem Schutz.** Die Anwendungsbetreuung kann für konfigurierbare Berichte Spalten auswählen und umordnen. Beim Beispiel **Ereignisse je Dokumentationstyp** kann sie ein Balkendiagramm für die Vorschau wählen. Gedankenstriche kennzeichnen Lücken durch unterdrückte Werte. **Daten als Tabelle** zeigt dieselben geschützten Zeilen. Berechtigte Personen erreichen verfügbare, ausgeblendete Berichte über die direkte Adresse. [Berichte je Einrichtung einstellen](admin-guide.md#berichte-je-einrichtung-einstellen).
 
 ### Freigaben (Leitung / Admin)
 

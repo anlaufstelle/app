@@ -1425,5 +1425,5 @@ Phone, email, date and address patterns are detected heuristically and locally o
 
 <!-- translation-source: docs/user-guide.md -->
 <!-- translation-version: v0.99.12 -->
-<!-- source-hash: 2b9cf547d18971fa8eef7ff0facf38f61a904a71 -->
+<!-- source-hash: 1ce753ce1492d1e7d61c0efd01e3fadb33a2b97f -->
 <!-- translation-date: 2026-11-30 -->

@@ -89,7 +89,7 @@ Die Index-Titel entsprechen der Titelzeile der Datei ohne `ADR-NNN:`. Erläutern
 | [ADR-048](048-fachhoheit-zugaenge-hub.md) | Fachhoheit und Sicherheitsgrenzen des Zugänge-Hubs | Accepted |
 | [ADR-049](049-one-command-local-bootstrap.md) | One-Command-Bootstrap für das lokale Setup | Accepted |
 | [ADR-050](050-eventhistory-retention.md) | EventHistory-Retention — Redaktion nach Ereignis-Lebenszyklus statt Partitionierung | Accepted |
-| [ADR-051](051-berichte-konfigurierbarkeit-zielbild.md) | Berichte-Konfigurierbarkeit und Kern-Konsolidierung mit Nachtrag und Definitionsprobelauf | Accepted |
+| [ADR-051](051-berichte-konfigurierbarkeit-zielbild.md) | Zielbild für Berichte-Konfigurierbarkeit und Kern-Konsolidierung | Accepted |
 | [ADR-052](052-strukturierte-feldfilter.md) | Strukturierte Feldfilter | Accepted |
 | [ADR-053](053-paketformat-v2-und-paketweg.md) | Paketformat v2 und Paketweg in der Oberfläche | Proposed |
 | [ADR-054](054-modulschalter-je-einrichtung.md) | Modulschalter je Einrichtung | Accepted |
