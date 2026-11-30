@@ -93,6 +93,22 @@ def test_user_module_flags_share_the_cached_settings_relation(staff_user, settin
         assert staff_user.facility_features is staff_user.facility_features
 
 
+@pytest.mark.django_db
+@pytest.mark.parametrize("route", ["core:home", "core:client_list", "core:case_list", "core:workitem_inbox"])
+def test_a_request_reads_the_module_settings_once(client, staff_user, settings_obj, sample_event, route):
+    """Refs #2789: every module check of a request shares one settings row read."""
+    from django.db import connection
+    from django.test.utils import CaptureQueriesContext
+
+    client.force_login(staff_user)
+    url = reverse(route)
+    client.get(url)
+    with CaptureQueriesContext(connection) as captured:
+        assert client.get(url).status_code == 200
+    reads = [query["sql"] for query in captured.captured_queries if 'FROM "core_settings"' in query["sql"]]
+    assert len(reads) == 1
+
+
 def test_report_backend_checks_required_module_before_its_own_availability():
     availability = Mock(return_value=True)
     backend = SimpleNamespace(required_module="handover", is_available=availability)
