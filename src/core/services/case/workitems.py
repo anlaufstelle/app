@@ -33,6 +33,7 @@ from django.utils.translation import gettext_lazy as _
 from core.constants import WORKITEM_INBOX_CAP, WORKITEM_RECENT_DONE_PREVIEW
 from core.models import Activity, AuditLog, WorkItem
 from core.models.user import User
+from core.modules import ensure_module_enabled
 from core.services.audit import apply_allowlisted_update, audit_event, check_update_allowlist
 from core.services.case.state_contract import _raise_if_clients_revoked
 from core.services.dashboard import log_activity
@@ -713,6 +714,7 @@ def create_workitem(facility, user, *, client=None, preserve_person_link=False, 
     if "document_type_id" in data:
         raise ValueError("Use document_type instead of document_type_id.")
     lock_dynamic_protection(facility_id)
+    ensure_module_enabled(facility_id, "workitems")
     if (client is not None or preserve_person_link) and Settings.objects.filter(
         facility_id=facility_id, feature_clients=False
     ).exists():

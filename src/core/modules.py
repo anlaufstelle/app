@@ -2,6 +2,7 @@
 
 from dataclasses import dataclass
 
+from django.core.exceptions import ValidationError
 from django.utils.functional import Promise
 from django.utils.translation import gettext_lazy as _
 
@@ -69,3 +70,11 @@ def facility_features(facility) -> frozenset[str]:
 
 def module_enabled(facility, key: str) -> bool:
     return key in facility_features(facility)
+
+
+def ensure_module_enabled(facility_id, key: str) -> None:
+    """Fail closed in a service: read the facility's switches fresh, not from a cached relation."""
+    from core.models import Settings
+
+    if key not in active_modules(Settings.objects.filter(facility_id=facility_id).first()):
+        raise ValidationError(_("Das Modul „%(module)s“ ist ausgeschaltet.") % {"module": MODULES[key].label})

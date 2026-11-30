@@ -8,6 +8,7 @@ from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 
 from core.models import AuditLog, DocumentType, Episode
+from core.modules import ensure_module_enabled
 from core.services.audit import audit_event
 from core.services.case.state_contract import CASE_WRITE_GONE_MESSAGE, lock_case_for_write
 from core.services.dynamic_data import clean_dynamic_data, resolve_entity_document_type
@@ -177,6 +178,7 @@ def create_episode(case, user, *, title, started_at=None, ended_at=None, documen
 
     _assert_actor_facility(user, case.facility_id)
     lock_dynamic_protection(case.facility_id)
+    ensure_module_enabled(case.facility_id, "episodes")
     locked_case = lock_case_for_write(case)
     if locked_case.status != locked_case.Status.OPEN:
         raise ValidationError(EPISODE_CASE_NOT_OPEN_MESSAGE)

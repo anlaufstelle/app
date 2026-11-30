@@ -168,3 +168,44 @@ def test_goals_off_hides_milestone_activity_but_keeps_case_activity(staff_user, 
     assert activities_for_feed_read(facility, staff_user).filter(pk=removed_milestone.pk).exists()
     disable(settings_obj, "goals")
     assert list(activities_for_feed_read(facility, staff_user).values_list("pk", flat=True)) == [case_activity.pk]
+
+
+@pytest.mark.parametrize(
+    "service,switch",
+    [
+        ("episode", "episodes"),
+        ("episode", "cases"),
+        ("episode", "clients"),
+        ("goal", "goals"),
+        ("goal", "cases"),
+        ("milestone", "goals"),
+        ("milestone", "clients"),
+    ],
+)
+def test_case_record_services_refuse_a_switched_off_module(
+    staff_user, settings_obj, case_open, outcome_goal, service, switch
+):
+    """Refs #2793, #2794: the services close the module themselves, not only the views."""
+    from django.core.exceptions import ValidationError
+
+    from core.models import Episode, Milestone, OutcomeGoal
+    from core.services.case.episodes import create_episode
+    from core.services.case.goals import create_goal, create_milestone
+
+    calls = {
+        "episode": lambda: create_episode(case_open, staff_user, title="Phase"),
+        "goal": lambda: create_goal(case_open, staff_user, "Goal"),
+        "milestone": lambda: create_milestone(outcome_goal, staff_user, "Step"),
+    }
+    model = {"episode": Episode, "goal": OutcomeGoal, "milestone": Milestone}[service]
+    before = model.objects.count()
+    disable(settings_obj, switch)
+    with pytest.raises(ValidationError):
+        calls[service]()
+    assert model.objects.count() == before
+
+    field = f"feature_{switch}"
+    setattr(settings_obj, field, True)
+    settings_obj.save(update_fields=[field])
+    calls[service]()
+    assert model.objects.count() == before + 1
