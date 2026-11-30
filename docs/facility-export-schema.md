@@ -66,7 +66,7 @@ attachments[] (eingebettet unter client/event/case):
 
 ### Berichtseinstellungen
 
-Die Berichtskonfiguration ergänzt `configuration.report_display_settings` um `report_slug`, `is_visible`, `sort_order`, `columns` und `presentation`. `columns` enthält die geordneten Spaltenschlüssel. Eine leere Liste verwendet die Standardspalten. `presentation` speichert `table` oder `bar` für die Vorschau.
+Die Berichtskonfiguration ergänzt `configuration.report_display_settings` um `report_slug`, `is_visible`, `sort_order`, `columns` und `presentation`. `columns` ist eine Liste aus Einträgen `{key, shown}` für jede angebotene Spalte in der gespeicherten Reihenfolge; `shown` sagt, ob die Spalte gezeigt wird. Eine leere Liste verwendet die Standardspalten. Spalten, die ein Bericht später erhält, fehlen in der Liste und werden beim Anzeigen angehängt. `presentation` speichert `table` oder `bar` für die Vorschau.
 
 ## Anhänge
 

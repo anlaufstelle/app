@@ -504,7 +504,7 @@ For these other relationships, the **existing definitional boundary** remains: t
 
 ### Display settings and definition pilot
 
-Shared disclosure protection lives in `core.reporting.external_report`. Display settings project the result protected by `prepare_export`. A bar chart requires both fields declared by `bar_chart_fields` in the effective projection. The browser receives published rows in report order. Suppressed values remain gaps. If a backend later adds a column, a facility's saved column selection gets it appended at the end.
+Shared disclosure protection lives in `core.reporting.external_report`. Display settings project the result protected by `prepare_export`. A bar chart requires both fields declared by `bar_chart_fields` in the effective projection. The browser receives published rows in report order. Suppressed values remain gaps. If a backend later adds a column, a facility's saved column selection gets it appended at the end. `value_columns` names a backend's figure columns; the column selection requires at least one of them to stay selected. Backends without this attribute are not checked for a figure column.
 
 The `example` definition pilot validates the population, grouping, count and columns. `EXAMPLE_FROM_DEFINITION = False` restores the previous calculation. Both paths share the same hook and renderers. The pilot ships switched on (`EXAMPLE_FROM_DEFINITION = True`).
 
@@ -694,4 +694,4 @@ Before committing: `make verify-fast` (lint, checks, type check, unit tests). Fo
 <!-- translation-source: docs/reporting-plugins.md -->
 <!-- translation-version: v0.99.12 -->
 <!-- translation-date: 2026-11-30 -->
-<!-- source-hash: e5f153e4e735163925a69948eab6b7569b95197a -->
+<!-- source-hash: a4fdeb06f16c57c6ee9d307b2cc84a7f94d3493b -->

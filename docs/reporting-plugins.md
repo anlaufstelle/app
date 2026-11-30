@@ -502,7 +502,7 @@ Für diese weiteren Beziehungen bleibt die **bisherige Definitionsgrenze** beste
 
 ### Darstellung und Definitionsprobelauf
 
-Der gemeinsame Schutz liegt in `core.reporting.external_report`. Die Darstellungsprojektion verwendet das durch `prepare_export` geschützte Ergebnis. Für ein Balkendiagramm müssen beide in `bar_chart_fields` deklarierten Spalten in der Projektion liegen. Der Browser erhält die publizierten Zeilen in Berichtsreihenfolge. Unterdrückte Werte bleiben Lücken. Bekommt ein Backend später eine neue Spalte, wird sie an die gespeicherte Spaltenauswahl einer Einrichtung hinten angehängt.
+Der gemeinsame Schutz liegt in `core.reporting.external_report`. Die Darstellungsprojektion verwendet das durch `prepare_export` geschützte Ergebnis. Für ein Balkendiagramm müssen beide in `bar_chart_fields` deklarierten Spalten in der Projektion liegen. Der Browser erhält die publizierten Zeilen in Berichtsreihenfolge. Unterdrückte Werte bleiben Lücken. Bekommt ein Backend später eine neue Spalte, wird sie an die gespeicherte Spaltenauswahl einer Einrichtung hinten angehängt. `value_columns` nennt die Zahlenspalten eines Backends; die Spaltenauswahl verlangt, dass mindestens eine davon gewählt bleibt. Backends ohne diese Angabe werden nicht auf eine Zahlenspalte geprüft.
 
 Der Definitionsprobelauf `example` validiert Grundgesamtheit, Gruppierung, Anzahl und Spalten. `EXAMPLE_FROM_DEFINITION = False` schaltet auf die bisherige Berechnung zurück. Beide Wege verwenden denselben Hook und dieselben Renderer. Ausgeliefert wird der Probelauf eingeschaltet (`EXAMPLE_FROM_DEFINITION = True`).
 

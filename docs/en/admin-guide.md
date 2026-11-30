@@ -2576,7 +2576,7 @@ As a facility administrator, open **Management → Reports**. **Draws from** lis
 
 **Report cards for each facility.** Drag the cards or use **Move up** and **Move down** to order them. Choose which cards appear in Statistics and save. Authorized roles can still follow direct links, view previews and export reports that are available to the facility. Changes appear in the audit log and facility export.
 
-**Report columns.** Open a report under **Management → Reports**. Under **Report columns**, select the visible columns and order them with **Move up** and **Move down**. The selection applies to the table in previews and CSV, JSON, XML and PDF downloads. Population, summary, completeness and privacy information follow the selected format. JSON and XML can still include fields in the summary. The columns of the example activity report are fixed, and its PDF has its own layout. **General key figures** always keep the **Table** and **Population** columns. If an update adds a column to a report, the application appends it to a saved selection; you can then deselect or move it.
+**Report columns.** Open a report under **Management → Reports**. Under **Report columns**, select the visible columns and order them with **Move up** and **Move down**. The selection applies to the table in previews and CSV, JSON, XML and PDF downloads. Population, summary, completeness and privacy information follow the selected format. JSON and XML can still include fields in the summary. The columns of the example activity report are fixed, and its PDF has its own layout. **General key figures** always keep the **Table** and **Population** columns. If an update adds a column to a report, the application appends it to a saved selection; you can then deselect or move it. At least one column with figures must stay selected, otherwise the page does not save. If a report is unavailable for the facility, for example because its module is turned off, its detail page says “The report is currently not available for this facility and does not appear in Statistics.”
 
 For **Example: events per document type**, you can preview the data in a bar chart. Enable the **Document type** and **Count** columns. The chart and **Data as a table** show the same protected data. A dash marks suppressed values. Downloads retain the table format.
 
@@ -2702,5 +2702,5 @@ Person anonymization clears these dynamic fields as well as related titles and g
 
 <!-- translation-source: docs/admin-guide.md -->
 <!-- translation-version: v0.99.12 -->
-<!-- source-hash: 28ddc85d521d8fbc5add21bada14045cd2a054bd -->
+<!-- source-hash: bd5d45e7de4b678ae8f38721a004ec767e428f90 -->
 <!-- translation-date: 2026-11-30 -->
