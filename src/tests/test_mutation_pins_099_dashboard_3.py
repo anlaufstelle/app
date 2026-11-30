@@ -77,6 +77,7 @@ from core.models import (
     QuickTemplate,
     Settings,
 )
+from core.modules import facility_features
 from core.reporting.disclosure import (
     Cell,
     Partition,
@@ -458,6 +459,8 @@ class TestListTemplatesForUser:
         laut Aequivalenzregel kein Aequivalenzbeweis)."""
         QuickTemplate.objects.create(facility=facility, document_type=doc_type_all, name="Erste")
         QuickTemplate.objects.create(facility=facility, document_type=doc_type_all, name="Zweite")
+        # Refs #2789: a request reads the module switches once (cached on its facility) before any service.
+        facility_features(facility)
         with CaptureQueriesContext(connection) as ctx:
             result = list_templates_for_user(staff_user, facility)
         assert len(result) == 2
@@ -564,6 +567,8 @@ class TestGetTemplateForUser:
         zweimal gelesen (Sichtbarkeits- und Entity-Type-Pruefung) — ohne Join
         eine Zusatzquery."""
         template = QuickTemplate.objects.create(facility=facility, document_type=doc_type_all, name="Sichtbar")
+        # Refs #2789: a request reads the module switches once (cached on its facility) before any service.
+        facility_features(facility)
         with CaptureQueriesContext(connection) as ctx:
             result = get_template_for_user(staff_user, facility, template.pk)
         assert result == template

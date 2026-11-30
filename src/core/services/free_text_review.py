@@ -75,7 +75,7 @@ def _targets(facility, user, target_type):
     return (
         Event.objects.for_facility(facility)
         .visible_to(user)
-        .filter(readable_person_filter(), is_deleted=False, document_type__facility=facility)
+        .filter(readable_person_filter(facility), is_deleted=False, document_type__facility=facility)
         .select_related("document_type")
     )
 

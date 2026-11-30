@@ -144,8 +144,34 @@ def test_quick_template_can_switch_type_after_preview(client, facility, admin_us
     assert template.document_type == new_type
     assert template.prefilled_data == {shared.slug: "Mitnehmen"}
     audit = AuditLog.objects.get(action=AuditLog.Action.CONFIG_UPDATE, target_id=str(template.pk))
-    assert audit.detail == {"name": "Vorlage", "changed_fields": ["document_type"]}
+    # The dropped prefill is named in the audit (#2843 item 5); the kept one is unchanged; no values.
+    assert audit.detail == {"name": "Vorlage", "changed_fields": sorted(["document_type", removed.slug])}
+    assert "Entfernen" not in str(audit.detail) and "Mitnehmen" not in str(audit.detail)
     assert client.post(edit, {**data, "document_type": old_type.pk}).status_code == 409
+
+
+@pytest.mark.django_db
+def test_quick_template_type_switch_audits_dropped_core_prefills(client, facility, admin_user):
+    old_type = DocumentType.objects.create(facility=facility, entity_type="case", name="Fall offen")
+    new_type = DocumentType.objects.create(
+        facility=facility, entity_type="case", name="Fall vertraulich", sensitivity=DocumentType.Sensitivity.ELEVATED
+    )
+    template = QuickTemplate.objects.create(
+        facility=facility,
+        document_type=old_type,
+        name="Fallvorlage",
+        prefilled_data={"__form__": {"title": "Erstgespräch"}},
+    )
+    edit = reverse("core:config_quick_template_update", args=[template.pk])
+    client.force_login(admin_user)
+    data = {"name": template.name, "sort_order": 0, "is_active": "on", "expected_type": old_type.pk}
+    response = client.post(edit, {**data, "document_type": new_type.pk})
+    assert response.status_code == 302
+    template.refresh_from_db()
+    assert template.prefilled_data == {}
+    audit = AuditLog.objects.get(action=AuditLog.Action.CONFIG_UPDATE, target_id=str(template.pk))
+    assert audit.detail == {"name": "Fallvorlage", "changed_fields": ["document_type", "title"]}
+    assert "Erstgespräch" not in str(audit.detail)
 
 
 @pytest.mark.django_db

@@ -72,8 +72,11 @@ def _get_events_queryset(facility, date_from, date_to, user=None, document_type=
     ist die Voraussetzung dafuer, dass die Export-Schaltflaeche neben einer
     gefilterten Tabelle nicht mehr Zeilen ausgibt, als darueber stehen.
     """
+    # Refs #2796, #1804 R2: without the People module the file keeps the
+    # contacts that "Gesamtkontakte" counts; the rows only lose their person
+    # columns (``_build_event_row``).
     qs = Event.objects.for_facility(facility).filter(
-        readable_person_filter(facility if user is not None else None),
+        readable_person_filter(),
         is_deleted=False,
         occurred_at__date__gte=date_from,
         occurred_at__date__lte=date_to,
@@ -207,16 +210,22 @@ def _sanitize_csv_cell(value):
     return text
 
 
-def _build_event_row(event, all_field_templates, field_slugs, user):
+def _build_event_row(event, all_field_templates, field_slugs, user, *, show_person=True):
     """Build a single CSV row for an event, applying per-event sensitivity checks.
 
     Refs #719: alle dynamischen Zellen laufen durch ``_sanitize_csv_cell``
     gegen Formula-Injection beim Oeffnen in Excel/LibreOffice.
+
+    ``show_person=False`` (People module off, Refs #2796) leaves the person,
+    contact stage and age group cells of a person's contact empty.
     """
-    client_name = event.client.pseudonym if event.client else (_("Anonym") if event.is_anonymous else "–")
+    if event.client and not show_person:
+        client_name = ""
+    else:
+        client_name = event.client.pseudonym if event.client else (_("Anonym") if event.is_anonymous else "–")
     contact_stage = ""
     age_cluster = ""
-    if event.client:
+    if event.client and show_person:
         contact_stage = event.client.get_contact_stage_display()
         age_cluster = event.client.get_age_cluster_display()
 
@@ -280,8 +289,9 @@ def export_events_csv(facility, date_from, date_to, user=None, document_type=Non
     yield _stream_row(writer, output, [_sanitize_csv_cell(metadata)])
     yield _stream_row(writer, output, header)
 
+    show_person = user is None or module_enabled(facility, "clients")
     for event in events:
-        row = _build_event_row(event, all_field_templates, field_slugs, user)
+        row = _build_event_row(event, all_field_templates, field_slugs, user, show_person=show_person)
         yield _stream_row(writer, output, row)
 
 

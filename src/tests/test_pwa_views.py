@@ -1892,9 +1892,15 @@ class TestOfflineShellLegalLinks:
         settings.DEMO_MODE = False
         response = client.get(reverse("core:offline_client_list_shell"))
         assert response.status_code == 200
-        footer = response.content.decode().split("<footer", 1)[1].split("</footer>", 1)[0]
+        body = response.content.decode()
+        footer = body.split("<footer", 1)[1].split("</footer>", 1)[0]
         assert "Impressum" not in footer
         assert "Datenschutz" not in footer
+        # Refs #2983: the shell now carries the full navigation, whose privacy
+        # area ("Datenschutz") is no legal text; only the footer is checked for
+        # that word. The imprint has no navigation entry, so it stays absent
+        # from the whole shell.
+        assert "Impressum" not in body
 
 
 class TestEmergencyPagesSurviveBrokenStaticManifest:

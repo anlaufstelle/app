@@ -32,7 +32,9 @@ OFFLINE_CREATE_EN: list[tuple[str, str]] = [
         "No templates have been prepared for offline entry yet, or the local cache is empty. Please open online once.",
     ),
     ("Weitere Erfassung", "Another entry"),
-    ("Mitgenommene Person", "Person taken offline"),
+    # Refs #2983: the person picker now uses the online label "Person"; the
+    # shell gained the case picker of the online form instead.
+    ("– Keinem Fall zuordnen –", "– Do not assign to any case –"),
     ("— ohne Person —", "— no person —"),
     ("Dieser Dokumentationstyp erfordert eine zugeordnete Person.", "This document type requires an assigned person."),
     (
