@@ -415,8 +415,8 @@ def _sign_in_with_pending_step(client, user, pending_step):
 
 def _pending_step_redirect(pending_step, path):
     if pending_step == PENDING_SECOND_FACTOR:
-        # The start page is the default after the second factor and carries no ``next``.
-        if path == reverse("core:dashboard"):
+        # The home address is the default after the second factor and carries no ``next``.
+        if path == reverse("core:home"):
             return "/mfa/verify/"
         return f"/mfa/verify/?{urlencode({'next': path})}"
     return reverse("password_change")
@@ -669,7 +669,7 @@ class TestLinksInSessionWithPendingStepUnderProdRole:
 
 @pytest.mark.django_db
 class TestPendingStepStillGuardsOrdinaryPages:
-    @pytest.mark.parametrize("route", ["core:account_profile", "core:dashboard"])
+    @pytest.mark.parametrize("route", ["core:account_profile", "core:home", "core:dashboard"])
     @pending_session_steps
     def test_ordinary_page_redirects_to_the_pending_step(self, client, staff_user, pending_step, route):
         path = reverse(route)
