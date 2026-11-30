@@ -546,3 +546,29 @@ class TestPageQueryBudget:
             assert client.get(reverse("core:zeitstrom")).status_code == 200
 
         assert len(queries) <= self.PREVIOUS_BUDGET[role], len(queries)
+
+
+@pytest.mark.parametrize(
+    "features,cards,wide",
+    [
+        ({"clients", "workitems"}, 3, True),
+        ({"workitems"}, 2, False),
+        ({"clients"}, 2, False),
+        (set(), 1, False),
+    ],
+)
+def test_handover_stats_grid_follows_the_modules(features, cards, wide):
+    """Refs #2796: the people card leaves with its module and the grid keeps no empty third column."""
+    from django.template.loader import render_to_string
+
+    html = render_to_string(
+        "core/handover/partials/_stats_grid.html",
+        {
+            "features": features,
+            "summary": {"stats": {"events_total": 3, "workitems_new": 0, "clients_new": 1, "events_by_type": []}},
+        },
+    )
+
+    assert html.count("tabular-nums") == cards
+    assert ("Neue Personen" in html) is ("clients" in features)
+    assert ("sm:grid-cols-3" in html) is wide
