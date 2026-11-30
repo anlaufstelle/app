@@ -902,7 +902,7 @@ Der Bereich **Statistik** hat drei Reiter. Sie unterscheiden sich nach Aufgabe, 
 
 ### CSV-Daten importieren
 
-Der Import-Assistent für Personen und Ereignisse ist nur für die **Anwendungsbetreuung** verfügbar. Sie finden die vollständige Schritt-für-Schritt-Anleitung mit Dateigrenzen, Zuordnung, Probelauf, Übernahme und Abbruch im [Admin-Handbuch § 2.12 „Import-Assistent"](admin-guide.md#212-import-assistent).
+Der Import-Assistent für Personen und Ereignisse ist nur für die **Anwendungsbetreuung** verfügbar und bei ausgeschaltetem Modul **Personen** gesperrt. Sie finden die vollständige Schritt-für-Schritt-Anleitung mit Dateigrenzen, Zuordnung, Probelauf, Übernahme und Abbruch im [Admin-Handbuch § 2.12 „Import-Assistent"](admin-guide.md#212-import-assistent).
 
 ### Statistik-Dashboard
 

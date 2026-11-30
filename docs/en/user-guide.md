@@ -904,7 +904,7 @@ The **Statistics** area has three tabs. They differ by task, protection of the f
 
 ### Import CSV Data
 
-The import wizard for people and events is available only to **application support**. See [Admin Guide § 2.12 "Data import"](admin-guide.md#212-import-wizard) for the complete step-by-step instructions covering file limits, mapping, dry run, commit, and abort.
+The import wizard for people and events is available only to **application support** and is blocked while the **People** module is turned off. See [Admin Guide § 2.12 "Data import"](admin-guide.md#212-import-wizard) for the complete step-by-step instructions covering file limits, mapping, dry run, commit, and abort.
 
 ### Statistics Dashboard
 
@@ -1425,5 +1425,5 @@ Phone, email, date and address patterns are detected heuristically and locally o
 
 <!-- translation-source: docs/user-guide.md -->
 <!-- translation-version: v0.99.12 -->
-<!-- source-hash: 95a3b4ec91f009d53bff77203d0e896abfbf2485 -->
+<!-- source-hash: 4283eb01923f833e8cf4dbab3971e6ec0b075c32 -->
 <!-- translation-date: 2026-11-30 -->

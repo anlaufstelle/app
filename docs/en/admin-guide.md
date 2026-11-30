@@ -660,7 +660,7 @@ All modules except **Time budget** are enabled by default. Changes appear in the
 | Handover | – | The Handover menu item, Home widget and note editor are hidden. Stored notes follow their retention period. |
 | Time budget | Cases | Off by default. Without the module, the case form and case record show no time budget. |
 
-**Turning off People.** The form allows this only when no active document type requires a minimum contact stage and no person has an active entry ban. Entry ban types always carry a minimum stage; deactivate them first. The message names the affected types and entry bans. While the module is off, no type with a minimum stage can be activated. Turning the module back on does not restore deactivated types or changed minimum stages. Contacts and tasks linked to a person are missing from the Timeline, event list, search and handover until the module is turned back on. The statistics event list (CSV) still contains every contact, with empty person columns; “Total contacts” also counts every contact.
+**Turning off People.** The form allows this only when no active document type requires a minimum contact stage and no person has an active entry ban. Entry ban types always carry a minimum stage; deactivate them first. The message names the affected types and entry bans. While the module is off, no type with a minimum stage can be activated. Turning the module back on does not restore deactivated types or changed minimum stages. Contacts and tasks linked to a person are missing from the Timeline, event list, search and handover until the module is turned back on. The statistics event list (CSV) still contains every contact, with empty person columns; “Total contacts” also counts every contact. The import wizard accepts no files, because both the person and the event import need people. If a delete dialog under *Configuration* names people in the trash, its link leads to **Privacy → Data subject rights**, where application support can restore or anonymize them.
 
 Retention rules and the designated data protection exports apply to stored data. An awareness facility can start with People, Cases and Files disabled. A counseling facility that manages cases keeps People and Cases enabled.
 
@@ -1461,7 +1461,7 @@ Relevant files: [`src/core/services/system/export.py`](https://github.com/anlauf
 
 ### 2.12 Import Wizard
 
-The import wizard under **Data import** (`/import/`) imports CSV files as people or events. It is visible only to the **facility admin** role. A file may contain at most 5 MB and 1,000 non-empty data rows; its first row must contain unique, non-empty column headings. UTF-8 and Windows-1252 are supported, as are semicolons, commas, and tabs as delimiters; encoding and delimiter can be detected automatically or selected explicitly. Events require an active documentation type.
+The import wizard under **Data import** (`/import/`) imports CSV files as people or events. It is visible only to the **facility admin** role. If the **People** module is turned off, it refuses every file instead of silently importing rows linked to a person as anonymous contacts. A file may contain at most 5 MB and 1,000 non-empty data rows; its first row must contain unique, non-empty column headings. UTF-8 and Windows-1252 are supported, as are semicolons, commas, and tabs as delimiters; encoding and delimiter can be detected automatically or selected explicitly. Events require an active documentation type.
 
 Each record must contain exactly as many cells as the header; empty optional cells also need their delimiter. Too many or too few cells reject the entire file before any data is imported. A quote may open a field only at its start; quotes inside quoted fields must be doubled, and a closing quote may only be followed by the end of the field or record. Invalid quote positions and unclosed fields also reject the file. The message gives the physical line and logical record (including the header), never cell contents. UTF-8 with a BOM, correctly quoted delimiters and multiline fields remain valid. Preview, dry run and commit check the same complete file structure.
 
@@ -2702,5 +2702,5 @@ Person anonymization clears these dynamic fields as well as related titles and g
 
 <!-- translation-source: docs/admin-guide.md -->
 <!-- translation-version: v0.99.12 -->
-<!-- source-hash: a14dab5e13641635db8d348ffeb1077ac2742e10 -->
+<!-- source-hash: c4227f3547eeb828359c95f8e7c00a687a640664 -->
 <!-- translation-date: 2026-11-30 -->
