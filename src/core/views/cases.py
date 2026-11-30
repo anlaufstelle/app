@@ -86,6 +86,7 @@ from core.views.mixins import (
     LeadOrAdminRequiredMixin,
     StaffRequiredMixin,
 )
+from core.views.utils import refuse_held_form
 
 logger = logging.getLogger(__name__)
 
@@ -305,6 +306,9 @@ class CaseCreateView(StaffRequiredMixin, CasesRequiredMixin, View):
                     client_id,
                     missing_error=_("Person existiert nicht."),
                 )
+            if client_obj and has_active_hold(facility, "Client", client_obj.pk):
+                # Refs #3123: a direct person hold refuses new cases for the person.
+                return refuse_held_form(request, "core:client_detail", pk=client_obj.pk)
             if client_obj:
                 client_id = str(client_obj.pk)
                 form.fields["client"].initial = client_id

@@ -107,7 +107,7 @@ from core.views.mixins import (
     is_idempotency_conflict,
     is_pending_deletion_request_conflict,
 )
-from core.views.utils import object_back_link, safe_redirect_path
+from core.views.utils import object_back_link, refuse_held_form, safe_redirect_path
 
 logger = logging.getLogger(__name__)
 
@@ -1308,7 +1308,7 @@ class EventUpdateView(AssistantOrAboveRequiredMixin, View):
     def get(self, request, pk):
         event = self.event
         if event_has_active_hold(event, client_id=event.client_id, case_id=event.case_id):
-            return redirect("core:event_detail", pk=event.pk)
+            return refuse_held_form(request, "core:event_detail", pk=event.pk)
 
         # Decrypted data as initial_data (skip file markers, both legacy __file__
         # and new __files__ format). Refs #1160: gemeinsame Service-Helfer.

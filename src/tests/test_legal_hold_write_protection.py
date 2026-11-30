@@ -284,6 +284,106 @@ def test_held_edit_links_open_the_read_only_record(
     assert client.get(update_url).status_code == 200
 
 
+def _held_form_route(name, records):
+    """Form URL, expected redirect and hold target of each form a hold refuses on opening."""
+    case, person, event, episode, workitem = (
+        records[key] for key in ("case_open", "client_identified", "case_event", "episode", "sample_workitem")
+    )
+    case_detail = reverse("core:case_detail", args=[case.pk])
+    person_detail = reverse("core:client_detail", args=[person.pk])
+    return {
+        "case_update": (reverse("core:case_update", args=[case.pk]), case_detail, ("Case", case.pk)),
+        "client_update": (reverse("core:client_update", args=[person.pk]), person_detail, ("Event", event.pk)),
+        "event_update": (
+            reverse("core:event_update", args=[event.pk]),
+            reverse("core:event_detail", args=[event.pk]),
+            ("Client", person.pk),
+        ),
+        "episode_create": (reverse("core:episode_create", args=[case.pk]), case_detail, ("Case", case.pk)),
+        "episode_update": (
+            reverse("core:episode_update", args=[case.pk, episode.pk]),
+            case_detail,
+            ("Client", person.pk),
+        ),
+        "workitem_update": (
+            reverse("core:workitem_update", args=[workitem.pk]),
+            reverse("core:workitem_detail", args=[workitem.pk]),
+            ("Client", person.pk),
+        ),
+        "case_create": (f"{reverse('core:case_create')}?client={person.pk}", person_detail, ("Client", person.pk)),
+        "workitem_create": (
+            f"{reverse('core:workitem_create')}?client={person.pk}",
+            person_detail,
+            ("Client", person.pk),
+        ),
+    }[name]
+
+
+@pytest.mark.parametrize(
+    "route",
+    [
+        "case_update",
+        "client_update",
+        "event_update",
+        "episode_create",
+        "episode_update",
+        "workitem_update",
+        "case_create",
+        "workitem_create",
+    ],
+)
+def test_held_forms_refuse_on_opening_with_the_hold_message(
+    client, request, facility, admin_user, staff_user, route, case_open, client_identified, case_event, episode
+):
+    """A form under hold is refused before any input, not only on saving (Refs #3123)."""
+    workitem = WorkItem.objects.create(
+        facility=facility, client=client_identified, created_by=staff_user, title="Aufgabe unter Sperre"
+    )
+    records = {
+        "case_open": case_open,
+        "client_identified": client_identified,
+        "case_event": case_event,
+        "episode": episode,
+        "sample_workitem": workitem,
+    }
+    url, target_url, (target_type, target_id) = _held_form_route(route, records)
+    client.force_login(staff_user)
+    assert client.get(url).status_code == 200
+
+    hold = create_hold_for_target(facility, target_type=target_type, target_id=target_id, user=admin_user, reason="AZ")
+    response = client.get(url, follow=True)
+    assert response.redirect_chain == [(target_url, 302)]
+    assert [str(message) for message in response.context["messages"]] == [
+        "Für diesen Datensatz besteht eine aktive Aufbewahrungssperre."
+    ]
+    assert "AZ" not in response.content.decode()
+
+    dismiss_legal_hold(hold, admin_user)
+    assert client.get(url).status_code == 200
+
+
+@pytest.mark.parametrize("route", ["workitem_update", "case_create", "workitem_create"])
+def test_forms_for_new_linked_records_ignore_holds_on_other_records(
+    client, facility, admin_user, staff_user, route, case_open, client_identified, case_event, episode
+):
+    """Only a direct person hold blocks tasks and new cases; a case or event hold does not."""
+    workitem = WorkItem.objects.create(
+        facility=facility, client=client_identified, created_by=staff_user, title="Aufgabe ohne Sperre"
+    )
+    records = {
+        "case_open": case_open,
+        "client_identified": client_identified,
+        "case_event": case_event,
+        "episode": episode,
+        "sample_workitem": workitem,
+    }
+    url, _target_url, _target = _held_form_route(route, records)
+    create_hold_for_target(facility, target_type="Case", target_id=case_open.pk, user=admin_user, reason="AZ")
+    create_hold_for_target(facility, target_type="Event", target_id=case_event.pk, user=admin_user, reason="AZ")
+    client.force_login(staff_user)
+    assert client.get(url).status_code == 200
+
+
 def test_hold_refreshes_offline_edit_permission_and_refuses_the_stale_replay(
     client, facility, admin_user, staff_user, case_event
 ):
