@@ -42,9 +42,7 @@ class ForcePasswordChangeMiddleware:
             hasattr(request, "user")
             and request.user.is_authenticated
             and request.user.must_change_password
-            # Routed path (``path_info``), so the exemptions also hold below a
-            # ``SCRIPT_NAME`` prefix instead of redirecting to themselves (Refs #2036).
-            and not any(request.path_info.startswith(url) for url in EXEMPT_URLS)
+            and not any(request.path.startswith(url) for url in EXEMPT_URLS)
             and not self._verifies_second_factor(request)
         ):
             return redirect("password_change")
@@ -52,7 +50,7 @@ class ForcePasswordChangeMiddleware:
 
     @staticmethod
     def _verifies_second_factor(request):
-        if not request.path_info.startswith(VERIFY_CEREMONY_URLS):
+        if not request.path.startswith(VERIFY_CEREMONY_URLS):
             return False
         step = decide_mfa_step(read_mfa_state(request.user, request.session), now=timezone.now())
         return step is MFAStep.VERIFY

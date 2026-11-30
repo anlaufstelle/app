@@ -9,7 +9,7 @@ from django.core.management import call_command
 from django.urls import reverse
 from django.utils import timezone
 
-from core.models import Activity, Case, Client, Settings
+from core.models import Activity, Case, Client, LegalHold, Settings
 from core.retention.enforcement import enforce_activities
 from core.retention.legal_holds import create_hold_for_target, dismiss_legal_hold
 from core.services.case.workitems import create_workitem
@@ -71,23 +71,25 @@ def test_activity_sweep_preserves_event_activity_for_inherited_hold(
     assert enforce_activities(facility, settings_obj, now, dry_run=False)["count"] == 1
 
 
-def test_workitem_creation_does_not_touch_held_cases(facility, admin_user, case_open):
+@pytest.mark.parametrize("hold_target", ["case", "event"])
+def test_activity_clock_of_held_cases_keeps_running(hold_target, facility, admin_user, case_open, case_event):
+    """The activity clock is a retention anchor, not held content (Refs #3123).
+
+    It keeps advancing during a hold, as on ``main``; the hold itself defers
+    the deletion while it lasts.
+    """
     old = timezone.now() - timedelta(days=2)
     Case.objects.filter(pk=case_open.pk).update(created_at=old, last_activity_at=old)
     free = Case.objects.create(facility=facility, client=case_open.client, title="Free")
     Case.objects.filter(pk=free.pk).update(created_at=old, last_activity_at=old)
-    hold = _hold(case_open, admin_user)
+    hold = _hold(case_open if hold_target == "case" else case_event, admin_user)
 
     create_workitem(facility, admin_user, client=case_open.client, title="Task")
     case_open.refresh_from_db()
     free.refresh_from_db()
-    assert case_open.last_activity_at == old
-    assert free.last_activity_at > old
-
-    dismiss_legal_hold(hold, admin_user)
-    create_workitem(facility, admin_user, client=case_open.client, title="Task after release")
-    case_open.refresh_from_db()
     assert case_open.last_activity_at > old
+    assert free.last_activity_at > old
+    assert LegalHold.objects.filter(pk=hold.pk, dismissed_at__isnull=True).exists()
 
 
 def test_archive_rejected_by_late_hold_shows_only_the_error(client, facility, admin_user, settings_obj, monkeypatch):
