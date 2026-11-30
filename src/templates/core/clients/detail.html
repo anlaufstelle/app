@@ -244,7 +244,7 @@ und Badge sagen, WAS beantragt ist (und wohin zusammengeführt würde).{% endcom
         {% endif %}
 
         {% endif %}
-        {% if show_cases %}
+        {% if user.is_staff_or_above and "cases" in features %}
         <h2 class="text-[12px] font-bold text-ink-muted uppercase tracking-wider mb-2.5 mt-5">{% trans "Fälle" %}</h2>
         {% if open_cases %}
         <div class="space-y-1.5">

@@ -309,8 +309,8 @@ class ClientDetailView(AssistantOrAboveRequiredMixin, ClientsRequiredMixin, View
 
         active_bans = get_active_bans_for_client(client, user=request.user)
 
+        features = request.user.facility_features
         # Refs #2585: use the same live-person boundary as the owner loader.
-        show_cases = request.user.is_staff_or_above and "cases" in request.user.facility_features
         open_cases = (
             (
                 cases_with_live_client()
@@ -322,7 +322,7 @@ class ClientDetailView(AssistantOrAboveRequiredMixin, ClientsRequiredMixin, View
                 .select_related("lead_user")
                 .order_by("-created_at")
             )
-            if show_cases
+            if request.user.is_staff_or_above and "cases" in features
             else ()
         )
 
@@ -339,7 +339,6 @@ class ClientDetailView(AssistantOrAboveRequiredMixin, ClientsRequiredMixin, View
             "active_bans": active_bans,
             "history_deferred": pending_history_count(client),
             "open_cases": open_cases,
-            "show_cases": show_cases,
             "hide_qualified_details": not request.user.is_staff_or_above,
             # Refs #1736 (A): ein laufender Vier-Augen-Löschantrag war am
             # Datensatz bisher unsichtbar — Banner, Badge und die
@@ -483,7 +482,9 @@ class ClientCreateView(StaffRequiredMixin, ClientsRequiredMixin, View):
             )
 
         messages.success(request, _("Person wurde angelegt."))
-        return redirect(client_record_route(request.user), pk=client.pk)
+        # The person module was on for the view and, under the settings gate,
+        # for ``create_client``; the record route is the detail page (Refs #2796).
+        return redirect("core:client_detail", pk=client.pk)
 
 
 @method_decorator(
