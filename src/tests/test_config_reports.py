@@ -74,7 +74,10 @@ def test_report_page_explains_missing_bindings_and_displays_new_ones(client, adm
     assert b"0 Bindungen" in response.content
     # Unavailable is not the visibility switch: the page must not say "hidden" (Refs #2886).
     page = response.content.decode()
-    assert "Der Bericht ist für diese Einrichtung derzeit nicht verfügbar und erscheint nicht im Bereich Statistik." in page
+    unavailable = (
+        "Der Bericht ist für diese Einrichtung derzeit nicht verfügbar und erscheint nicht im Bereich Statistik."
+    )
+    assert unavailable in page
     assert "ausgeblendet" not in page
     assert b"dauer_minuten" in response.content
 

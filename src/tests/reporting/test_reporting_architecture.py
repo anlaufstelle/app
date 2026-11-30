@@ -76,7 +76,7 @@ def test_preview_and_renderers_use_projected_columns():
     views = sorted(Path("src/core/views").rglob("*.py"))
     assert Path("src/core/views/statistics.py") in views
     paths = [REPORTING / "export.py", REPORTING / "pdf.py", *(path for path in views if path not in COLUMN_NAME_PAGES)]
-    assert COLUMN_NAME_PAGES <= set(views)
+    assert set(views) >= COLUMN_NAME_PAGES
     trees = {path: ast.parse(path.read_text()) for path in paths}
     assert all(tree.body for tree in trees.values())
     violations = [
