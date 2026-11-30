@@ -762,3 +762,36 @@ def test_reading_view_follows_the_form_block_order_and_its_groups(client, facili
     for hidden in ("D gruppe leitung", "E nur leitung", "Gruppe Leitung"):
         assert hidden not in html
     assert f'data-field-group="{lead_group.pk}"' not in html
+
+
+@pytest.mark.parametrize("with_default", [False, True])
+def test_article_create_says_why_it_cannot_be_saved_without_a_type(
+    client, facility, lead_user, settings_obj, with_default
+):
+    """Refs #3043: without a preselected type the locked save buttons point at a visible hint."""
+    ensure_knowledge_schema(facility)
+    guide = DocumentType.objects.create(facility=facility, name="Anleitung", entity_type="knowledge")
+    assign_knowledge_core_fields(guide)
+    if with_default:
+        settings_obj.default_knowledge_document_type = guide
+        settings_obj.save()
+    client.force_login(lead_user)
+
+    page = client.get(reverse("core:knowledge_create")).content.decode()
+
+    hint = re.search(r'<p id="knowledge-type-required" data-article-type-hint[^>]*>([^<]*)</p>', page)
+    assert hint is not None
+    assert hint.group(1) == "Bitte zuerst einen Dokumentationstyp wählen. Danach lässt sich der Artikel speichern."
+    assert (" hidden" in hint.group(0)) is with_default
+    buttons = re.findall(r"<button[^>]*data-article-save[^>]*>", page)
+    assert len(buttons) == 2
+    described = ['aria-describedby="knowledge-type-required"' in button for button in buttons]
+    assert described == [not with_default] * 2
+
+
+def test_article_create_with_a_single_type_shows_no_type_hint(client, facility, lead_user):
+    ensure_knowledge_schema(facility)
+    client.force_login(lead_user)
+    page = client.get(reverse("core:knowledge_create")).content.decode()
+    assert "data-article-type-hint" not in page
+    assert "knowledge-type-required" not in page
