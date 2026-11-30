@@ -213,3 +213,35 @@ def test_unconfigured_or_unreadable_setting_shows_all_columns(facility):
     ReportDisplaySetting.objects.create(facility=facility, report_slug=SLUG, columns=["count"])
     assert stored_report_display(facility, backend)[0] == []
 
+
+def test_every_configurable_report_names_its_value_columns():
+    for backend in get_backends():
+        selectable = {spec.key for spec in backend.get_field_specs()} - backend.fixed_columns
+        if not backend.supports_column_settings:
+            continue
+        assert backend.value_columns, backend.slug
+        assert backend.value_columns <= selectable, backend.slug
+
+
+@pytest.mark.parametrize(
+    ("slug", "columns"),
+    [(SLUG, ["document_type"]), (SLUG, ["system_type", "document_type"]), ("general-key-figures", ["label"])],
+)
+def test_configuration_keeps_at_least_one_value_column(client, admin_user, slug, columns):
+    client.force_login(admin_user)
+    context = _detail(client, slug).context
+    order = [spec.key for spec in context["report_columns"]]
+    data = {"revision": context["report_columns_revision"], "order": order, "columns": columns}
+    response = _detail(client, slug, data=data)
+    assert response.status_code == 400
+    assert "Wählen Sie mindestens eine Spalte mit Zahlen aus." in response.content.decode()
+    assert not ReportDisplaySetting.objects.exists()
+
+
+@pytest.mark.parametrize(("slug", "columns"), [(SLUG, ["count"]), ("general-key-figures", ["count"])])
+def test_configuration_accepts_a_value_column_alone(client, admin_user, slug, columns):
+    client.force_login(admin_user)
+    context = _detail(client, slug).context
+    order = [spec.key for spec in context["report_columns"]]
+    data = {"revision": context["report_columns_revision"], "order": order, "columns": columns}
+    assert _detail(client, slug, data=data).status_code == 302

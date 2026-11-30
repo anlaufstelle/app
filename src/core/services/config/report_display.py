@@ -111,6 +111,8 @@ def save_report_columns(request, backend, order, visible, revision, *, presentat
             raise ValueError(_("Die übergebenen Spalten stimmen nicht mit dem Bericht überein."))
         if not selected:
             raise ValueError(_("Wählen Sie mindestens eine Berichtsspalte aus."))
+        if backend.value_columns and not selected & backend.value_columns:
+            raise ValueError(_("Wählen Sie mindestens eine Spalte mit Zahlen aus."))
         columns = [key for key in order if key in selected]
         if columns == default_order:
             columns = []

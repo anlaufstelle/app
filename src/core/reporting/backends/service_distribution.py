@@ -245,6 +245,7 @@ class ServiceDistributionBackend(DatasetBackend):
 
     name = _("Beispiel: Leistungs- und Krisenarten-Verteilung")
     disclosure_dimensions = frozenset({"event_counts"})
+    value_columns = frozenset({"count"})
     description = _("Zählt, wie oft die Optionen der Leistungs- und Krisenarten-Felder im Zeitraum gewählt wurden.")
     snapshot_enabled = False
     # K3-A3 (Refs #1770/#1754): die Randsummen zaehlen Ereignisse der

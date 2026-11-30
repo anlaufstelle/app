@@ -175,6 +175,7 @@ class CounselingHoursBackend(DatasetBackend):
 
     name = _("Beispiel: Beratungsstunden")
     disclosure_dimensions = frozenset({"event_counts"})
+    value_columns = frozenset({"events", "minuten"})
     description = _("Summiert Ereignisse und dokumentierte Minuten je Beratungskategorie im Zeitraum.")
     snapshot_enabled = False
     # K3-A3 (Refs #1770/#1754): gezaehlt werden nur Ereignisse der drei
