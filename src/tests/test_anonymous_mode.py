@@ -286,3 +286,41 @@ def test_explicit_stale_offline_contact_is_not_silently_detached(
     event = Event.objects.for_facility(settings_obj.facility).get()
     assert event.is_anonymous
     assert event.client_id is None
+
+
+def test_free_text_review_hides_person_contacts_while_clients_are_off(
+    facility, lead_user, settings_obj, sample_event, doc_type_contact, staff_user
+):
+    """Refs #2796: the review list follows the same person boundary as the contact list."""
+    from django.http import Http404
+    from django.utils import timezone
+
+    from core.models import Event
+    from core.services import free_text_review
+
+    sample_event.data_json = {"notiz": "Person text"}
+    sample_event.save(update_fields=["data_json"])
+    anonymous = Event.objects.create(
+        facility=facility,
+        document_type=doc_type_contact,
+        occurred_at=timezone.now(),
+        data_json={"notiz": "Anonymous text"},
+        is_anonymous=True,
+        created_by=staff_user,
+    )
+
+    def listed():
+        return {entry.target_id for entry in free_text_review.list_page(facility, lead_user, "Event").entries}
+
+    assert listed() == {sample_event.pk, anonymous.pk}
+    settings_obj.feature_clients = False
+    settings_obj.save(update_fields=["feature_clients"])
+    lead_user.refresh_from_db()
+    assert listed() == {anonymous.pk}
+    with pytest.raises(Http404):
+        free_text_review.get_entry(facility, lead_user, "Event", sample_event.pk, "notiz")
+    assert free_text_review.get_entry(facility, lead_user, "Event", anonymous.pk, "notiz").target_id == anonymous.pk
+    settings_obj.feature_clients = True
+    settings_obj.save(update_fields=["feature_clients"])
+    lead_user.refresh_from_db()
+    assert listed() == {sample_event.pk, anonymous.pk}
