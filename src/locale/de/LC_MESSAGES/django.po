@@ -12963,8 +12963,8 @@ msgstr "Noch kein erfolgreicher Snapshot-Lauf."
 
 #: src/core/services/compliance/cron.py
 #, python-format
-msgid "Erster geplanter Lauf nach der Installation: %(date)s."
-msgstr "Erster geplanter Lauf nach der Installation: %(date)s."
+msgid "Erster geplanter Lauf nach der Installation: %(date)s. %(schedule)s"
+msgstr "Erster geplanter Lauf nach der Installation: %(date)s. %(schedule)s"
 
 #: src/core/services/compliance/cron.py
 #, python-format
@@ -12989,6 +12989,11 @@ msgstr ""
 #, python-format
 msgid "Letzter Lauf: %(timestamp)s"
 msgstr "Letzter Lauf: %(timestamp)s"
+
+#: src/core/services/compliance/cron.py
+#, python-format
+msgid "Letzter Lauf: %(timestamp)s. %(schedule)s"
+msgstr "Letzter Lauf: %(timestamp)s. %(schedule)s"
 
 #: src/core/services/compliance/cron.py:61
 #, python-format
