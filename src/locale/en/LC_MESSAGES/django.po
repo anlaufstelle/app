@@ -18337,6 +18337,9 @@ msgstr "Under “Reports”, facility administrators can see which types and fie
 msgid "Wählen Sie mindestens eine Berichtsspalte aus."
 msgstr "Select at least one report column."
 
+msgid "Wählen Sie mindestens eine Spalte mit Zahlen aus."
+msgstr "Select at least one column with figures."
+
 msgid "Zuordnung fehlt."
 msgstr "Missing binding."
 

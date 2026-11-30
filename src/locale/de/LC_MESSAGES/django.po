@@ -18429,6 +18429,9 @@ msgstr "Unter „Berichte“ sieht die Anwendungsbetreuung, welche Typen und Fel
 msgid "Wählen Sie mindestens eine Berichtsspalte aus."
 msgstr "Wählen Sie mindestens eine Berichtsspalte aus."
 
+msgid "Wählen Sie mindestens eine Spalte mit Zahlen aus."
+msgstr "Wählen Sie mindestens eine Spalte mit Zahlen aus."
+
 msgid "Zuordnung fehlt."
 msgstr "Zuordnung fehlt."
 
