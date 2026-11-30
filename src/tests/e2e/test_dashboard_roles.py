@@ -204,37 +204,37 @@ class TestNavLinkDashboard:
     @pytest.mark.smoke
     def test_nav_link_visible_for_lead_and_navigates(self, lead_page, base_url):
         page = lead_page
-        page.goto(f"{base_url}/")
+        page.goto(f"{base_url}/timeline/")
         page.wait_for_load_state("domcontentloaded")
 
         nav_link = page.locator("[data-testid='nav-dashboard']").first
         expect(nav_link).to_be_visible()
         nav_link.click()
-        page.wait_for_url(f"{base_url}/start/")
+        page.wait_for_url(f"{base_url}/")
         expect(page.locator("[data-testid='lead-dashboard-cards']")).to_be_visible()
 
     @pytest.mark.smoke
     def test_staff_can_open_startseite_from_zeitstrom(self, staff_page, base_url):
-        staff_page.goto(f"{base_url}/zeitstrom/")
+        staff_page.goto(f"{base_url}/timeline/")
         expect(staff_page.get_by_test_id("zeitstrom-head")).to_be_visible()
 
         nav = staff_page.get_by_role("navigation", name="Hauptnavigation")
         expect(nav.get_by_test_id("nav-dashboard")).to_have_count(0)
         nav.get_by_test_id("nav-start").click()
-        staff_page.wait_for_url(f"{base_url}/start/")
+        staff_page.wait_for_url(f"{base_url}/")
         expect(staff_page.get_by_test_id("operational-dashboard")).to_be_visible()
 
     @pytest.mark.smoke
     def test_facility_admin_start_is_the_first_desktop_sidebar_link(self, authenticated_page, base_url):
         page = authenticated_page
-        page.goto(f"{base_url}/")
+        page.goto(f"{base_url}/timeline/")
         nav = page.get_by_test_id("nav-items")
         first = nav.get_by_role("link").first
         expect(first).to_have_text("Startseite")
-        expect(first).to_have_attribute("href", "/start/")
+        expect(first).to_have_attribute("href", "/")
 
         first.click()
-        expect(page).to_have_url(f"{base_url}/start/")
+        expect(page).to_have_url(f"{base_url}/")
         expect(page.get_by_test_id("operational-dashboard")).to_be_visible()
         expect(first).to_have_attribute("aria-current", "page")
 
@@ -249,7 +249,7 @@ def test_personal_dashboard_after_login_and_reset(browser, base_url):
         page.locator('input[name="username"]').fill("admin")
         page.locator('input[name="password"]').fill(SEED_PASSWORD)
         page.locator('#login-form button[type="submit"]').click()
-        expect(page).to_have_url(f"{base_url}/start/")
+        expect(page).to_have_url(f"{base_url}/")
         widgets = page.locator("[data-dashboard-widget]")
         expect(widgets.first).to_have_attribute("data-dashboard-widget", "bans")
 

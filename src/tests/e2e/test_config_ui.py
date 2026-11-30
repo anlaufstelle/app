@@ -528,7 +528,7 @@ class TestDocumentTypeCrud:
             pk = match.group(1)
             expect(admin.locator('[data-testid="doctype-tally-status"]')).to_contain_text("Angeboten")
 
-            staff_page.goto(f"{base_url}/zeitstrom/", wait_until="domcontentloaded")
+            staff_page.goto(f"{base_url}/timeline/", wait_until="domcontentloaded")
             tally_row = staff_page.locator(
                 '[data-testid="tally-panel"] [data-testid^="tally-row-"]',
                 has_text=name,

@@ -262,7 +262,7 @@ class TestSchichtnotizSichtbarkeit:
             set_handover(False)
             response = staff_page.goto(handover_url, wait_until="domcontentloaded")
             assert response.status == 404
-            staff_page.goto(f"{base_url}/zeitstrom/", wait_until="domcontentloaded")
+            staff_page.goto(f"{base_url}/timeline/", wait_until="domcontentloaded")
             expect(staff_page.get_by_test_id("nav-handover")).to_have_count(0)
             response = staff_page.goto(f"{base_url}/uebergabe/notiz/", wait_until="domcontentloaded")
             assert response.status == 404

@@ -84,7 +84,7 @@ class TestOperativeNavOrder:
         items.first.wait_for(state="visible", timeout=10000)
         hrefs = items.evaluate_all("els => els.map(a => a.getAttribute('href'))")
 
-        idx_zeitstrom = hrefs.index("/zeitstrom/")
+        idx_zeitstrom = hrefs.index("/timeline/")
         idx_aufgaben = hrefs.index("/workitems/")
         idx_personen = hrefs.index("/clients/")
         idx_faelle = hrefs.index("/cases/")

@@ -24,7 +24,7 @@ class TestHandoverPage:
     def test_handover_opens_from_navigation(self, authenticated_page, base_url):
         """Der Eintrag in der Hauptnavigation öffnet die Übergabe."""
         page = authenticated_page
-        page.goto(f"{base_url}/zeitstrom/", wait_until="domcontentloaded")
+        page.goto(f"{base_url}/timeline/", wait_until="domcontentloaded")
         page.locator("[data-testid='nav-handover']").click()
         page.wait_for_url(f"{base_url}/uebergabe/", timeout=10000)
         assert page.locator("h2:has-text('Statistiken')").is_visible()

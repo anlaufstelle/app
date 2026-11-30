@@ -408,7 +408,7 @@ class TestPagination:
 class TestZeitstromLink:
     def test_contacts_link_follows_the_zeitstrom_filter(self, staff_page, base_url, dataset):
         page = staff_page
-        page.goto(f"{base_url}/?date=2019-03-05")
+        page.goto(f"{base_url}/timeline/?date=2019-03-05")
         page.wait_for_load_state("domcontentloaded")
         select = page.locator("#filter-doc-type")
         select.wait_for(state="visible")

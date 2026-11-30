@@ -272,7 +272,7 @@ def _verify_second_factor(page, base_url, secret, e2e_env, username):
     expect(page.locator("#id_token_totp")).to_be_visible(timeout=10000)
     page.locator("#id_token_totp").fill(next_totp_code(e2e_env, username, secret))
     page.locator("[data-testid='mfa-verify-button']").click()
-    page.wait_for_url(f"{base_url}/start/", timeout=20000)
+    page.wait_for_url(f"{base_url}/", timeout=20000)
     expect(page.get_by_test_id("operational-dashboard")).to_be_visible(timeout=10000)
 
 
@@ -340,7 +340,7 @@ class TestInviteOnboardingJourney:
 
                 # (c) TOTP einrichten, Backup-Codes quittieren, Zeitstrom sehen.
                 secret = _complete_mfa_setup(page, base_url)
-                page.goto(f"{base_url}/", wait_until="domcontentloaded")
+                page.goto(f"{base_url}/timeline/", wait_until="domcontentloaded")
                 expect(page.locator("h1")).to_have_text("Zeitstrom", timeout=10000)
 
                 # (d) Zweiter Login: Verify statt Setup, kein Zwangswechsel.
@@ -430,7 +430,7 @@ class TestInitialPasswordOnboardingJourney:
 
                 # Erst jetzt greift das MFA-Gate.
                 secret = _complete_mfa_setup(page, base_url)
-                page.goto(f"{base_url}/", wait_until="domcontentloaded")
+                page.goto(f"{base_url}/timeline/", wait_until="domcontentloaded")
                 expect(page.locator("h1")).to_have_text("Zeitstrom", timeout=10000)
 
                 # Zweiter Login: kein Zwangswechsel mehr, nur noch der zweite Faktor.
