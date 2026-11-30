@@ -2198,7 +2198,7 @@ Person/case holds also protect their events. System administration can lift hold
 at `/system/legal-holds/`. Proposal cards remain an additional path; no separate
 proposal cron is required.
 
-Protected records show **Legal hold** and **Read-only** below the heading. People with read access can still see the protected content. An active hold blocks changes to protected records, affected links and file versions. Synchronization rejects any draft change that became blocked before the offline device reconnected.
+Protected records show **Legal hold** and **Read-only** below the heading. People with read access can still see the protected content. An active hold blocks changes to and deletion of protected records, affected links and file versions. New contacts for a person under hold remain allowed, and the **Contact** button stays visible in the person record; a case under hold accepts no new contacts. Synchronization rejects any draft change that became blocked before the offline device reconnected.
 
 Active holds also protect audit rows of held targets. Art. 18 protects events,
 person anonymization and history redaction in the retention run. Both forms of
@@ -2689,5 +2689,5 @@ Person anonymization clears these dynamic fields as well as related titles and g
 
 <!-- translation-source: docs/admin-guide.md -->
 <!-- translation-version: v0.99.12 -->
-<!-- source-hash: 77aadda880f856ee3233b980eb12377860b1f35b -->
+<!-- source-hash: 73a425c64326420b7290dffb13bf3afcc6c5e565 -->
 <!-- translation-date: 2026-11-30 -->

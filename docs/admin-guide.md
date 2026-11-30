@@ -2197,7 +2197,7 @@ schützen auch deren Ereignisse. Die Systemadministration kann Holds in
 `/system/legal-holds/` aufheben. Eine Vorschlagskarte bleibt ein zusätzlicher
 Bedienweg; ein gesonderter Vorschlags-Cron ist nicht nötig.
 
-Geschützte Akten zeigen unter der Überschrift **Aufbewahrungssperre (Legal Hold)** und **Schreibgeschützt**. Leseberechtigte können die gesicherten Inhalte weiter einsehen. Ein aktiver Hold sperrt Änderungen an den geschützten Akten, ihren betroffenen Zuordnungen und Dateifassungen. Entwürfe, die ein Offline-Gerät vor der Synchronisierung erfasst, werden beim Abgleich abgewiesen, wenn ihre Änderung inzwischen gesperrt ist.
+Geschützte Akten zeigen unter der Überschrift **Aufbewahrungssperre (Legal Hold)** und **Schreibgeschützt**. Leseberechtigte können die gesicherten Inhalte weiter einsehen. Ein aktiver Hold sperrt Änderungen und Löschungen an den geschützten Akten, ihren betroffenen Zuordnungen und Dateifassungen. Neue Kontakte zu einer gesperrten Person bleiben erlaubt, der Knopf **Kontakt** bleibt in der Personenakte sichtbar; ein gesperrter Fall nimmt keine neuen Kontakte auf. Entwürfe, die ein Offline-Gerät vor der Synchronisierung erfasst, werden beim Abgleich abgewiesen, wenn ihre Änderung inzwischen gesperrt ist.
 
 Aktive Holds schützen auch Audit-Zeilen zu gesperrten Zielen. Art. 18 schützt
 im Aufbewahrungslauf Ereignisse, Personen-Anonymisierung und Historien-

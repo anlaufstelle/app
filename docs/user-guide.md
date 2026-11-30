@@ -443,7 +443,7 @@ Kontakte, Personen, Fälle und Löschanträge bieten erlaubte **Sammelaktionen**
 | Fälle | Schließen oder wiedereröffnen | Leitung und Anwendungsbetreuung |
 | Löschanträge | Genehmigen oder ablehnen | Recht **Löschbestätigung**, weiterhin Vier-Augen-Prinzip |
 
-Die Vorschau nennt die Wirkung je Eintrag. **Kontakte mit Personen der Stufe „Mit Zusatzangaben“** benötigen einen Löschantrag; andere zulässig löschbare Kontakte werden **unwiderruflich einschließlich Nutzdaten und Anhängen gelöscht**. Geben Sie für Löschaktionen eine Begründung an und bestätigen Sie erst nach Prüfung. Personen werden hier immer per Antrag behandelt. Genehmigte Personen-/Falllöschungen führen zunächst in den bestehenden Papierkorb; die endgültige Löschung folgt den geltenden Fristen und Sperren. Legal Hold verhindert das endgültige Löschen, aber nicht jeden rückholbaren Papierkorbschritt.
+Die Vorschau nennt die Wirkung je Eintrag. **Kontakte mit Personen der Stufe „Mit Zusatzangaben“** benötigen einen Löschantrag; andere zulässig löschbare Kontakte werden **unwiderruflich einschließlich Nutzdaten und Anhängen gelöscht**. Geben Sie für Löschaktionen eine Begründung an und bestätigen Sie erst nach Prüfung. Personen werden hier immer per Antrag behandelt. Genehmigte Personen-/Falllöschungen führen zunächst in den bestehenden Papierkorb; die endgültige Löschung folgt den geltenden Fristen und Sperren. Ein aktiver Legal Hold sperrt das Verschieben in den Papierkorb und das endgültige Löschen. Ein Löschantrag lässt sich stellen, genehmigt werden kann er erst nach Aufhebung des Holds.
 
 Eigene Löschanträge, Zusammenführungen und Herabstufungen müssen getrennt beziehungsweise von einer anderen berechtigten Person geprüft werden. Die Bestätigung gilt höchstens 15 Minuten und nur für den geprüften Stand. Geänderte, gesperrte oder nicht mehr verfügbare Einträge werden nicht blind bearbeitet. Das Ergebnis nennt **ausgeführt**, **bereits erledigt** oder den Fehler je Zeile: Erfolgreiche Aktionen bleiben bestehen, auch wenn andere Zeilen scheitern. **Eintrag einzeln prüfen** hilft bei abgewiesenen Zeilen; **Zurück zur Liste** kehrt zur Liste zurück. Bestehende Rollen-, Verarbeitungssperr-, Lösch- und Auditregeln gelten für jedes Objekt weiterhin.
 
@@ -1393,6 +1393,8 @@ ein und setzen die Sperre. Dort lässt sie sich auch aufheben; beide Aktionen
 werden protokolliert. Ein Personen-/Fall-Hold schützt auch zugehörige
 Ereignisse und die Audit-Zeilen zu geschützten Zielen. Die Systemadministration
 kann Holds in `/system/legal-holds/` aufheben.
+
+Solange ein Legal Hold aktiv ist, steht unter der Überschrift der Personen-, Fall-, Ereignis- oder Aufgabenseite **Aufbewahrungssperre (Legal Hold) · Schreibgeschützt**. Der Grund des Holds erscheint dort nicht. Lesen und **Legal Hold verwalten** bleiben möglich. Bearbeiten, Löschen und Änderungen an zugehörigen Episoden, Zielen, Aufgaben, Zuordnungen und Dateien sind gesperrt; die entsprechenden Knöpfe fehlen. Neue Kontakte zu einer gesperrten Person können Sie weiter anlegen, der Knopf **Kontakt** bleibt in der Personenakte. Ein gesperrter Fall nimmt keine neuen Kontakte auf. Offline erfasste Änderungen an Datensätzen, die inzwischen gesperrt sind, weist der Abgleich ab; sie bleiben unter **Nicht übertragene Änderungen** zur Prüfung erhalten.
 
 Der Nachtlauf schlägt abgelaufene Ereignisse „Mit Zusatzangaben“ vor; erst zwei verschiedene
 berechtigte Personen mit **Löschbestätigung** geben sie manuell frei. Zurückstellen schützt bis

@@ -445,7 +445,7 @@ Contacts, People, Cases and Deletion requests offer permitted **bulk actions**. 
 | Cases | Close or reopen | Manager and Application support |
 | Deletion requests | Approve or reject | **Deletion confirmation** right, still subject to the four-eyes rule |
 
-The preview names each entry's effect. **Contacts belonging to people at “With additional details” stage** require a deletion request; other eligible contacts are **irreversibly deleted, including contents and attachments**. Provide a reason for deletion actions and confirm only after reviewing the preview. People always use a deletion request here. Approved person/case deletions first enter the existing trash; final erasure follows applicable retention and hold rules. Legal hold prevents final erasure but does not prohibit every recoverable trash step.
+The preview names each entry's effect. **Contacts belonging to people at “With additional details” stage** require a deletion request; other eligible contacts are **irreversibly deleted, including contents and attachments**. Provide a reason for deletion actions and confirm only after reviewing the preview. People always use a deletion request here. Approved person/case deletions first enter the existing trash; final erasure follows applicable retention and hold rules. An active legal hold blocks moving records to the trash and final erasure. A deletion request can still be filed, but it can only be approved after the hold is lifted.
 
 Your own deletion requests, merges and stage downgrades require individual review or another authorized reviewer. Confirmation is valid for at most 15 minutes and only for the reviewed state. Changed, restricted or unavailable entries are not modified blindly. Results show **performed**, **already done** or the error per row: successful actions remain committed even if other rows fail. **Review entry individually** helps with refused rows; **Back to list** returns to the list. Existing role, processing-restriction, deletion and audit rules still apply to every object.
 
@@ -1393,6 +1393,8 @@ can lift it there; both actions are audited. Person/case holds protect related
 events and audit rows of protected targets. System administration can lift
 holds at `/system/legal-holds/`.
 
+While a legal hold is active, the person, case, event or task page shows **Legal hold · Read-only** below its heading. The reason for the hold is not shown there. Reading and **Manage legal hold** remain available. Editing, deleting and changes to related episodes, goals, tasks, links and files are blocked; the corresponding buttons are missing. You can still record new contacts for a person under hold, and the **Contact** button stays in the person record. A case under hold accepts no new contacts. Changes recorded offline for records that have since been put on hold are rejected during synchronization; they remain under **Unsynced changes** for review.
+
 The nightly run proposes expired events with additional details; two different eligible people
 with **deletion confirmation** permission must approve. Deferral protects until
 its date. Rejection deletes nothing; a new proposal can appear after the retry
@@ -1425,5 +1427,5 @@ Phone, email, date and address patterns are detected heuristically and locally o
 
 <!-- translation-source: docs/user-guide.md -->
 <!-- translation-version: v0.99.12 -->
-<!-- source-hash: e335d93dc06b3c7c7f9c7aeaa7b87a4ab2e7c419 -->
+<!-- source-hash: a5ea1da2e0701245004102ae96a0b757ed123a4f -->
 <!-- translation-date: 2026-11-30 -->
