@@ -1287,13 +1287,13 @@ Für #2792 schaltet die Anwendungsbetreuung **Aufgaben** unter **Verwaltung → 
 
 **Schritte:**
 1. Kalt-offline direkt `/workitems/` aufrufen (Reload bzw. neuer Tab, keine vorherige Online-Navigation auf diese URL in dieser Session nötig).
-2. Kalt-offline direkt `/` aufrufen.
+2. Kalt-offline direkt `/` aufrufen, danach `/timeline/`.
 3. Online zurückwechseln und `/` erneut aufrufen (Kontrollprobe).
 4. Eine URL ohne eigene Shell offline aufrufen, z.B. `/reports/` (Kontrollprobe gegen ENT-PWA-04).
 
 **Erwartetes Ergebnis:**
 - Schritt 1: SW liefert die pk-lose Aufgabenlisten-Shell **in-place** an `/workitems/` aus (kein Redirect, URL bleibt kanonisch). Gerendert wird `listOfflineWorkItemsAggregated()` — Aufgaben **aller** gültigen mitgenommenen Personen-Bundles **plus** personlose/anonyme Standalone-Aufgaben, klar als „ohne Person"/„Person offline entfernt" markiert; Titel, Status-/Prioritäts-Badges und Fälligkeit spiegeln `inbox_content.html`/`_workitem_row.html`.
-- Schritt 2: SW liefert die pk-lose Zeitstrom-Shell **in-place** an `/timeline/` aus. Gerendert wird `listOfflineEventsAggregated()` als chronologische „lokale Chronik" (neueste zuerst) über alle mitgenommenen Personen **plus** anonyme/personlose Einträge (als „Anonym" markiert); deutlicher Hinweis, dass nur die offline verfügbaren Vorgänge gezeigt werden, nicht die vollständige Historie der Einrichtung.
+- Schritt 2: SW liefert die pk-lose Zeitstrom-Shell **in-place** an `/` und an `/timeline/` aus (die installierte App startet offline also mit der lokalen Chronik). Gerendert wird `listOfflineEventsAggregated()` als chronologische „lokale Chronik" (neueste zuerst) über alle mitgenommenen Personen **plus** anonyme/personlose Einträge (als „Anonym" markiert); deutlicher Hinweis, dass nur die offline verfügbaren Vorgänge gezeigt werden, nicht die vollständige Historie der Einrichtung.
 - Schritt 3: **Online zeigt `/` die Startseite der Rolle. `/timeline/` zeigt den Zeitstrom mit Tagesauswahl, Kennzahlenzeile und Feed.**
 - Schritt 4: `/reports/` hat keine eigene Shell → Fallback auf `/offline/` (ENT-PWA-04) — die statische Seite „Keine lokale Ansicht verfügbar" mit Links zu `/clients/`, `/workitems/`, `/`.
 - Insgesamt: Mit ENT-PWA-04 (Rückbau) + diesem Test ist das Zielbild „Eine Welt" abgedeckt — Personen (`/clients/`), Aufgaben (`/workitems/`) und Zeitstrom (`/timeline/`) rendern offline in gewohnter Optik an ihrer kanonischen Adresse; `/offline/` ist reiner technischer Fallback ohne Produktpfad.

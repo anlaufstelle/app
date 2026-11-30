@@ -1081,7 +1081,7 @@ For assignments without a reliable internet connection -- for example, outreach 
 
 **During the assignment (offline):**
 
-- **People, tasks, and the timeline stay available at their usual address:** The **person list** (`/clients/`), the **task list** (`/workitems/`), and the **timeline** (`/timeline/`) render offline the same local excerpt as online -- assembled from your taken-along people, in the usual look. The task list and timeline also show **anonymous or person-less entries** (standalone tasks, contacts without a person), clearly marked as such; the timeline is deliberately labeled a "local record" -- it shows only the offline-available activity, not the facility's complete history. You no longer need a separate offline start page for this. Like the online list, the offline task list shows each task's ID, offline in full length and without a link.
+- **People, tasks, and the timeline stay available at their usual address:** The **person list** (`/clients/`), the **task list** (`/workitems/`), and the **timeline** (`/timeline/`) render offline the same local excerpt as online -- assembled from your taken-along people, in the usual look. The task list and timeline also show **anonymous or person-less entries** (standalone tasks, contacts without a person), clearly marked as such; the timeline is deliberately labeled a "local record" -- it shows only the offline-available activity, not the facility's complete history. If the installed app starts without a connection at `/`, it opens the same local chronology. You no longer need a separate offline start page for this. Like the online list, the offline task list shows each task's ID, offline in full length and without a link.
 - Open a taken-along person as usual via their detail page -- the view stays at the **normal address** and is built from the encrypted offline store. The header shows the local data status. Full case records and files are available online.
 - **Filter the timeline offline.** Select the date and documentation type to filter available local records. The tally shows the last confirmed server count and queued or rejected entries for their time window.
 - **Find people offline.** The header search matches pseudonyms from people you took offline. You can filter those records by contact stage and age group and change their sort order; the order matches the online list. A search from the address you opened stays available when you return from a person's record. Search text you enter offline stays in the open tab. If you open a personal view or a field filter, choose **Show local records** to open the person list with the locally available filters.
@@ -1425,5 +1425,5 @@ Phone, email, date and address patterns are detected heuristically and locally o
 
 <!-- translation-source: docs/user-guide.md -->
 <!-- translation-version: v0.99.12 -->
-<!-- source-hash: c6e61f129cf650d0ccaca8b6cee3ad2746243bbd -->
+<!-- source-hash: 95a3b4ec91f009d53bff77203d0e896abfbf2485 -->
 <!-- translation-date: 2026-11-30 -->
