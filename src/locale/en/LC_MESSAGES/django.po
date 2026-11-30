@@ -18367,7 +18367,7 @@ msgstr "Leave both fields blank if the case has no time budget."
 #: src/templates/core/cases/detail.html:106
 #, python-format
 msgid "%(minutes)s Min."
-msgstr "%(minutes)s min."
+msgstr "%(minutes)s min"
 
 msgid "Verbrauchtes Zeitbudget"
 msgstr "Time budget used"
@@ -18387,3 +18387,22 @@ msgstr[1] "%(count)s contacts without duration"
 
 msgid "Stunden"
 msgstr "Hours"
+
+msgid "Geplante Zeit am Fall festhalten und mit der Dauer der Kontakte vergleichen."
+msgstr "Record planned time on cases and compare it with the duration of contacts."
+
+msgid "Das Zeitbudget eines geschlossenen Falls kann nicht geändert werden."
+msgstr "The time budget of a closed case cannot be changed."
+
+#, python-format
+msgid "%(hours)s Std. %(minutes)s Min."
+msgstr "%(hours)s h %(minutes)s min"
+
+msgid "Das Zeitbudget muss mindestens eine Minute betragen."
+msgstr "The time budget must be at least one minute."
+
+msgid "Das Zeitbudget darf höchstens 10.000 Stunden betragen."
+msgstr "The time budget may be at most 10,000 hours."
+
+msgid "Ist und Rest beruhen auf den Kontakten, die Ihre Rolle sehen darf."
+msgstr "Used and remaining time are based on the contacts your role may see."

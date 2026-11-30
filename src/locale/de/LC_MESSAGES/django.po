@@ -18479,3 +18479,22 @@ msgstr[1] "%(count)s Kontakte ohne Dauer"
 
 msgid "Stunden"
 msgstr "Stunden"
+
+msgid "Geplante Zeit am Fall festhalten und mit der Dauer der Kontakte vergleichen."
+msgstr "Geplante Zeit am Fall festhalten und mit der Dauer der Kontakte vergleichen."
+
+msgid "Das Zeitbudget eines geschlossenen Falls kann nicht geändert werden."
+msgstr "Das Zeitbudget eines geschlossenen Falls kann nicht geändert werden."
+
+#, python-format
+msgid "%(hours)s Std. %(minutes)s Min."
+msgstr "%(hours)s Std. %(minutes)s Min."
+
+msgid "Das Zeitbudget muss mindestens eine Minute betragen."
+msgstr "Das Zeitbudget muss mindestens eine Minute betragen."
+
+msgid "Das Zeitbudget darf höchstens 10.000 Stunden betragen."
+msgstr "Das Zeitbudget darf höchstens 10.000 Stunden betragen."
+
+msgid "Ist und Rest beruhen auf den Kontakten, die Ihre Rolle sehen darf."
+msgstr "Ist und Rest beruhen auf den Kontakten, die Ihre Rolle sehen darf."
