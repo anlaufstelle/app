@@ -235,7 +235,7 @@ Dokumentationsfelder haben eine Bedeutung. Sie sind nicht einfach benannte Textf
 
 Nicht alles, was Mitarbeitende festhalten, ist Dokumentation. Hinweise wie „Bitte bei Frau M. nachhaken, ob der Termin beim Sozialamt stattgefunden hat" oder „Herr K. hat seine Jacke hier vergessen" sind operative Informationen mit eigenem Lebenszyklus: offen, in Bearbeitung, erledigt, verworfen. Sie gehören nicht in die Chronik der Person, sondern in ein eigenes operatives System.
 
-*Das bedeutet konkret:* Arbeitsinfos (Hinweise und Aufgaben) sind ein eigener Bereich mit eigenem Status und eigener Sichtbarkeit. Sie können mit Personen verknüpft sein, sind aber keine Dokumentation im fachlichen Sinn. Eine eigene automatische Löschfrist für WorkItems ist nicht implementiert; personenbezogene Inhalte werden bei der Anonymisierung der Person redigiert. Für die Informationsweitergabe zwischen Diensten gibt es außerdem die Übergabe unter `/uebergabe/` mit Kennzahlen, dringenden Aufgaben und verschlüsselter Schichtnotiz. Die Schichtnotiz hat eine eigene konfigurierbare Aufbewahrungsfrist (Vorgabe: 90 Tage).
+*Das bedeutet konkret:* Arbeitsinfos (Hinweise und Aufgaben) sind ein eigener Bereich mit eigenem Status und eigener Sichtbarkeit. Sie können mit Personen verknüpft sein, sind aber keine Dokumentation im fachlichen Sinn. Eine eigene automatische Löschfrist für WorkItems ist nicht implementiert; personenbezogene Inhalte werden bei der Anonymisierung der Person redigiert. Für die Informationsweitergabe zwischen Diensten gibt es außerdem die Übergabe unter `/handover/` mit Kennzahlen, dringenden Aufgaben und verschlüsselter Schichtnotiz. Die Schichtnotiz hat eine eigene konfigurierbare Aufbewahrungsfrist (Vorgabe: 90 Tage).
 
 ### Prinzip 5: Fälle vor losem Eintragshaufen
 
@@ -418,7 +418,7 @@ Neben der fachlichen Dokumentation gibt es eine operative Ebene: Hinweise und Au
 - **Hinweise:** „Für Maus liegt Post in der Schublade." — eine Information, die beim nächsten Kontakt relevant ist. Oder: „Herr S. war heute sehr aufgelöst — bitte ansprechen." — eine Information für die Kolleg:innen, die als nächstes Dienst haben. Hinweise mit hoher Priorität werden in der Inbox hervorgehoben.
 - **Aufgaben:** „Nachhaken bei Frau M.: Termin Sozialamt." — eine konkrete Handlungsaufforderung mit Zuständigkeit.
 
-Hinweise und Aufgaben funktionieren unabhängig von festen Dienstzeiten. Für die Schichtübergabe gibt es eine eigene Seite unter `/uebergabe/` mit Kennzahlen, Krisen, Hausverboten, dringenden Aufgaben und einer verschlüsselten Schichtnotiz. Die Notiz gehört zum Schichtdatum und optional zum Zeitfilter; ohne Zeitfilter gilt der Kalendertag. Ihre eigene Frist ist in Tagen konfigurierbar (Vorgabe: 90 Tage).
+Hinweise und Aufgaben funktionieren unabhängig von festen Dienstzeiten. Für die Schichtübergabe gibt es eine eigene Seite unter `/handover/` mit Kennzahlen, Krisen, Hausverboten, dringenden Aufgaben und einer verschlüsselten Schichtnotiz. Die Notiz gehört zum Schichtdatum und optional zum Zeitfilter; ohne Zeitfilter gilt der Kalendertag. Ihre eigene Frist ist in Tagen konfigurierbar (Vorgabe: 90 Tage).
 
 Arbeitsinfos haben einen eigenen Lebenszyklus: Sie werden erstellt (offen), bearbeitet (in Arbeit), abgeschlossen (erledigt) oder verworfen. Sie können mit einer Person verknüpft sein, müssen es aber nicht. Eine eigene automatische Löschfrist für WorkItems ist nicht implementiert. Personenbezogene Inhalte werden bei der Anonymisierung der verknüpften Person redigiert.
 

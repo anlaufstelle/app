@@ -48,5 +48,5 @@ Preview and export check the result protected by `prepare_export` before project
 
 <!-- translation-source: docs/security-notes.md -->
 <!-- translation-version: v0.99.12 -->
-<!-- source-hash: 62eba2ae518dc9784f2636e25ec63a1309567ab4 -->
+<!-- source-hash: 13d1d92b2f97094b1be088df541de0c9751859a4 -->
 <!-- translation-date: 2026-11-30 -->

@@ -225,7 +225,7 @@ Nach erfolgreichem Submit eines Forms: Browser-Back-Button drücken.
 
 ### B.10 — Print-CSS für Übergabe und Statistik
 
-- `Strg+P` auf Übergabe-Seite (`/uebergabe/`): druckfertige Layout (kein Header, keine Buttons).
+- `Strg+P` auf Übergabe-Seite (`/handover/`): druckfertige Layout (kein Header, keine Buttons).
 - `Strg+P` auf Statistik-Dashboard: Charts werden gedruckt (Canvas → PDF).
 
 ### B.11 — File-Upload-Größenlimit-Grenzfall

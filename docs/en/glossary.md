@@ -15,7 +15,7 @@
 | Altersgruppe | Age group | Coarse age group for a person (under 18, 18–26, 27+, or unknown). The catalog is fixed system-wide and cannot be configured per facility ([ADR-047](../adr/047-altersgruppen-systemweit-fix.md), German). Used for statistics without requiring an exact date of birth. The field is still called `age_cluster` in code (per the language guideline, code stays outside). |
 | Anlaufstelle | Drop-in center | Name of the application. Also colloquial for the facility itself — the place where people come for help. |
 | Arbeitsinfo | Work item | Collective term for notes and tasks — operational entries that are separate from case documentation. See: WorkItem. |
-| Arbeitszentrale | Work center | Home page of the Manager role at `/start/`, with tiles for deletion requests, retention proposals and statistics. Only managers see the “Work Center” sidebar link. Social workers, assistants and Application support see their operational home page at the same address; System administration is redirected to the system area (`/system/`). The Timeline (`/`) remains the default operational view. |
+| Arbeitszentrale | Work center | Home page of the Manager role at `/` (also at `/start/`), with tiles for deletion requests, retention proposals and statistics. Only managers see the “Work Center” sidebar link. Social workers, assistants and Application support see their operational home page at the same address; System administration is redirected to the system area (`/system/`). The Timeline (`/timeline/`) remains the operational daily view. |
 | Audit-Trail | Audit trail | Immutable log of all security-relevant actions in the system: access, changes, deletions, login attempts. Serves GDPR compliance and traceability. See: AuditLog. |
 | AuditLog | Audit log | Technical term for the audit trail. A dedicated entity stored separately from case documentation. Immutable (append-only). |
 | Backup-Codes | Backup codes | Ten single-use recovery codes for 2FA emergencies, each with 128 bits of randomness. Stored as 16 Base64url characters of a purpose-separated HMAC-SHA256 (96 bits), key derived from `SECRET_KEY`; earlier SHA digests and the old input format are rejected, key changes invalidate codes. At 2FA sign-in they replace the TOTP code but do not change devices; “Neues Gerät einrichten” (set up a new device) uses sudo for that. Consumption records `BACKUP_CODES_USED`. Anonymous unlocking: 5/min per IP and 10/h per normalized username, without increasing the device throttle. Without a valid factor or code, the admin reset (`MFA_RESET_BY_ADMIN`) remains. |
@@ -186,5 +186,5 @@ An HTTP/network/processing error fetching revocations (including 500/429), or an
 
 <!-- translation-source: docs/glossar.md -->
 <!-- translation-version: v0.99.12 -->
-<!-- source-hash: 1d98065a9ddc6db292afc4b25e052312e868aefa -->
-<!-- translation-date: 2026-11-29 -->
+<!-- source-hash: 395691827239ef112b4d6f1ddae1680c1d1e94e5 -->
+<!-- translation-date: 2026-11-30 -->

@@ -16,17 +16,17 @@ Use the button next to the field to open the browser’s date or time picker.
 
 ## Timeline and shift selection
 
-The date and **Shift** select share one header. Open **Handover** from the sidebar or from **More → Handover** on phones. Choose **All day** or a configured shift with times; night shifts show `(+1)` after the end time. The shift matching the current time is selected when opening the page. On a phone, tap date/shift to open the selection sheet; **Esc** closes it and returns focus.
+The Timeline is at `/timeline/`; the home page for your role is at `/`. The date and **Shift** select share one header. Open **Handover** from the sidebar or from **More → Handover** on phones. Choose **All day** or a configured shift with times; night shifts show `(+1)` after the end time. The shift matching the current time is selected when opening the page. On a phone, tap date/shift to open the selection sheet; **Esc** closes it and returns focus.
 
 Below it, the **key figures row** shows contacts for the selected day and shift without tally entries, tallies in the live window, and your own open and overdue tasks. Figures with arrows open the corresponding lists; active entry bans appear as a red figure with detail rows below. When viewing a different selection, the hint returns **to the current shift**, or **to today** outside a running shift. The handover holds the full shift summary.
 
-Tap a **tally tile** to count: **+1** saves directly, **+ …** opens the required number fields. **Undo** remains available for 60 seconds after the last tally. In the feed, one expandable row per hour shows the total and counts by type; **Show counted contacts** opens the corresponding contacts list. See the [Timeline user guide](user-guide.md#2-home--timeline).
+Tap a **tally tile** to count: **+1** saves directly, **+ …** opens the required number fields. **Undo** remains available for 60 seconds after the last tally. In the feed, one expandable row per hour shows the total and counts by type; **Show counted contacts** opens the corresponding contacts list. See the [Timeline user guide](user-guide.md#2-timeline).
 
 ## Contacts list
 
 ### Where is the list, and what can it not do?
 
-Select **Events** directly below **Timeline** in the sidebar, or **More → Events** on mobile (`/events/`). The contact figure in the Timeline carries over day, documentation type and shift and excludes tally entries; the counted figure opens tally contacts in the live window. From Assistant upwards, the list supports periods across multiple days and other team members’ entries, with the same facility scope and sensitivity limits as the Timeline. Case selection and display require Social worker or higher.
+Select **Events** in the work area of the sidebar, or **More → Events** on mobile (`/events/`). The contact figure in the Timeline carries over day, documentation type and shift and excludes tally entries; the counted figure opens tally contacts in the live window. From Assistant upwards, the list supports periods across multiple days and other team members’ entries, with the same facility scope and sensitivity limits as the Timeline. Case selection and display require Social worker or higher.
 
 Search covers only **pseudonym and event search text**, from two characters onwards. Encrypted or effectively elevated/high field values, case titles and file contents are excluded. Person and case filters use selection fields without autocomplete or search suggestions. Expand rows to see permitted field values; the **ID** above the row opens the detail page. Search, **Today | Week | Month | Period** and **Filters** share one row; changes apply immediately, or through **Filter** without JavaScript. Chips remove individual filters, and **Entry channel** separates tallies from other contacts. The result count and day headings show full filtered totals, even across page boundaries. The list offers no export or bulk actions. List and filter requests create no audit entry. Filters stay in the address across pagination and Back/Forward. See the [Contacts list user guide](user-guide.md#contacts-list) and its [permissions table](user-guide.md#who-can-do-what).
 
@@ -109,4 +109,4 @@ Decision aid: [User Guide § 7 “The Three Tabs at a Glance”](https://github.
 <!-- translation-source: docs/faq.md -->
 <!-- translation-version: v0.99.12 -->
 <!-- translation-date: 2026-11-30 -->
-<!-- source-hash: 0ff4677df5c458558b7601091b0fa136048e2348 -->
+<!-- source-hash: 3c05f89f97938ead7292a251a0547db175fcf117 -->

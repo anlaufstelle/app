@@ -11,7 +11,7 @@ This guide and the [FAQ](../faq.md) ([English offline excerpt](faq.md)) are link
 ## Table of Contents
 
 1. [Login and Password](#1-login-and-password)
-2. [Home -- Timeline](#2-home--timeline)
+2. [Timeline](#2-timeline)
    - [Tally](#tally)
    - [Work Center](#2a-work-center)
    - [Personal list views](#2b-personal-list-views)
@@ -172,9 +172,9 @@ Use the button by the field to open your browser’s date or time picker. The ch
 
 Invalid calendar dates (such as `2026-02-30`) and values outside the permitted bounds prevent submission. Correct the value using the displayed format. The repeated-hour choice during the daylight-saving transition remains available.
 
-## 2. Home — Timeline
+## 2. Timeline
 
-The **Timeline** (`/zeitstrom/`) brings contacts, system activities, tasks and entry bans together in a chronological daily feed. Open the [home page for your role](#2a-work-center) at `/`.
+The **Timeline** (`/timeline/`) brings contacts, system activities, tasks and entry bans together in a chronological daily feed. Open the [home page for your role](#2a-work-center) at `/`. Older links to `/` with Timeline filters such as date or shift open the Timeline with these filters.
 
 On a phone, the main list title sits next to the exit button. On pages with a back link, the link appears in that spot. Use the search button to open the search field. Press **Esc** to close it and return to the button.
 
@@ -255,7 +255,7 @@ Handover screenshots: [Desktop](../screenshots/uebergabe-en.webp) · [Mobile](..
 
 #### Handover note
 
-Open **Handover** from the sidebar, from **More → Handover** on phones, or from the dashboard widget. The menu item and widget appear when the module is enabled. The page is at `/uebergabe/`. Older Timeline links redirect to Handover with the selected date and shift. A facility administrator can turn it on or off under **Management → Settings → Modules**.
+Open **Handover** from the sidebar, from **More → Handover** on phones, or from the dashboard widget. The menu item and widget appear when the module is enabled. The page is at `/handover/`. Older links with `?view=uebergabe` redirect to Handover with the saved date and shift. A facility administrator can turn it on or off under **Management → Settings → Modules**.
 
 At the very top of the handover -- before the statistics -- sits the **handover note**: a free-text field for everything no metric captures ("B coped very well today, please follow up"). You see two blocks there: the note of the **shift that just ended**, the one you are taking over, and below it the field for the **current shift** you are working in. If **no shifts** are configured for your facility, the calendar day is the shift: the note from **yesterday** appears at the top, the field for **today** below it.
 
@@ -307,7 +307,7 @@ The **Events list** (`/events/`) is a working list spanning multiple days, for e
 
 Events list screenshots: [Desktop](../screenshots/kontakte-en.webp) · [Mobile](../screenshots/kontakte-mobil-en.webp).
 
-**Open it:** Select **Events** directly below **Timeline** in the sidebar, or **More → Events** on mobile. This entry is active only on `/events/`; contact detail pages remain assigned to the Timeline. The contact figure in the Timeline key figures row also opens the list, carrying over the selected day, documentation type and shift and showing contacts **without tally**. The neighbouring **Counted (tally)** figure opens tally contacts in the live window.
+**Open it:** Select **Events** in the work area of the sidebar, or **More → Events** on mobile. This entry is active only on `/events/`; contact detail pages remain assigned to the Timeline. The contact figure in the Timeline key figures row also opens the list, carrying over the selected day, documentation type and shift and showing contacts **without tally**. The neighbouring **Counted (tally)** figure opens tally contacts in the live window.
 
 **Combine filters:** The toolbar at the top of the list (see [How the lists are laid out](#how-the-lists-are-laid-out)) shows the period quick selection **Today | Week | Month | Period** and the **Filters** button on the left. The button opens the filter panel (below the button in a wide window, otherwise as a sheet at the bottom edge) and shows the number of active filters in brackets. While filters are active, each one appears below the toolbar as a chip; **×** on a chip removes exactly that filter, and **Reset all** opens the unfiltered list. Changes apply immediately. Selecting a type adds its permitted field filters to the panel. When the panel opens, focus moves to its first field; **Esc** closes it and returns focus to the button. Without JavaScript the panel can still be expanded and **Filter** replaces immediate filtering.
 
@@ -349,10 +349,10 @@ The newest activities come first, split into pages. Clicking the **Description**
 
 ## 2a. Work Center
 
-If you sign in without a direct link, you open the overview for your role. In the menu, your overview sits above the Timeline.
+If you sign in without a direct link, the overview for your role opens at `/`. In the menu, your overview sits above the Timeline; the logo leads there as well. The address `/start/` shows the same page.
 
-- **Social workers, assistants and application support** open **Home** (`/start/`). It includes quick actions, the tally, a short feed preview, handover and tasks. Application support can open the administration overview from the **Management** widget.
-- **Managers** open the **Work Center** (`/start/`).
+- **Social workers, assistants and application support** open **Home** (`/`). It includes quick actions, the tally, a short feed preview, handover and tasks. Application support can open the administration overview from the **Management** widget.
+- **Managers** open the **Work Center** (`/`).
 - **System administrators** open the **system area** (`/system/`).
 
 Use **Customize dashboard** to choose and rearrange the widgets for your role. The preference belongs to your account within the facility. **Restore role defaults** resets the layout.
@@ -1083,7 +1083,7 @@ For assignments without a reliable internet connection -- for example, outreach 
 
 **During the assignment (offline):**
 
-- **People, tasks, and the timeline stay available at their usual address:** The **person list** (`/clients/`), the **task list** (`/workitems/`), and the **timeline** (`/zeitstrom/`) render offline the same local excerpt as online -- assembled from your taken-along people, in the usual look. The task list and timeline also show **anonymous or person-less entries** (standalone tasks, contacts without a person), clearly marked as such; the timeline is deliberately labeled a "local record" -- it shows only the offline-available activity, not the facility's complete history. You no longer need a separate offline start page for this. Like the online list, the offline task list shows each task's ID, offline in full length and without a link.
+- **People, tasks, and the timeline stay available at their usual address:** The **person list** (`/clients/`), the **task list** (`/workitems/`), and the **timeline** (`/timeline/`) render offline the same local excerpt as online -- assembled from your taken-along people, in the usual look. The task list and timeline also show **anonymous or person-less entries** (standalone tasks, contacts without a person), clearly marked as such; the timeline is deliberately labeled a "local record" -- it shows only the offline-available activity, not the facility's complete history. You no longer need a separate offline start page for this. Like the online list, the offline task list shows each task's ID, offline in full length and without a link.
 - Open a taken-along person as usual via their detail page -- the view stays at the **normal address** and is built from the encrypted offline store (no separate "offline" link anymore).
 - **Filter the timeline offline.** Select the date and documentation type to filter available local records. The tally shows the last confirmed server count and queued or rejected entries for their time window.
 - **Find people offline.** The header search matches pseudonyms from people you took offline. You can filter those records by contact stage and age group and change their sort order. A search from the address you opened stays available when you return from a person's record. Search text you enter offline stays in the open tab. If you open a personal view or a field filter, choose **Show local records** to open the person list with the locally available filters.
@@ -1425,5 +1425,5 @@ Phone, email, date and address patterns are detected heuristically and locally o
 
 <!-- translation-source: docs/user-guide.md -->
 <!-- translation-version: v0.99.12 -->
-<!-- source-hash: 409a6dcd496fc5583780eefb1f06e13c5afe8eed -->
+<!-- source-hash: e335d93dc06b3c7c7f9c7aeaa7b87a4ab2e7c419 -->
 <!-- translation-date: 2026-11-30 -->

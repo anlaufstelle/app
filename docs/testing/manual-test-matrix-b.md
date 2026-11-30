@@ -378,7 +378,7 @@
 
 **Schritte:**
 1. Validierungs-Gegenprobe speichern (Maximum 1 h bei Timeout 60 min).
-2. Nach dem Login **durchgehend aktiv bleiben**: alle ~30 s eine Seite aufrufen (z.B. `/clients/` ↔ `/zeitstrom/`), bis die Stunde ab Login voll ist (bzw. sofort, wenn die Deadline per Shell in die Vergangenheit gesetzt wurde).
+2. Nach dem Login **durchgehend aktiv bleiben**: alle ~30 s eine Seite aufrufen (z.B. `/clients/` ↔ `/timeline/`), bis die Stunde ab Login voll ist (bzw. sofort, wenn die Deadline per Shell in die Vergangenheit gesetzt wurde).
 3. Nächste Seite aufrufen.
 4. Im Admin → Core → Audit-Logs den letzten Eintrag prüfen.
 5. Optional (HTMX-Pfad): statt einer Vollseite eine HTMX-getriebene Aktion auslösen (z.B. Tippen in die Suche der Seitenleiste), während die Deadline überschritten ist.
@@ -1293,10 +1293,10 @@ Für #2792 schaltet die Anwendungsbetreuung **Aufgaben** unter **Verwaltung → 
 
 **Erwartetes Ergebnis:**
 - Schritt 1: SW liefert die pk-lose Aufgabenlisten-Shell **in-place** an `/workitems/` aus (kein Redirect, URL bleibt kanonisch). Gerendert wird `listOfflineWorkItemsAggregated()` — Aufgaben **aller** gültigen mitgenommenen Personen-Bundles **plus** personlose/anonyme Standalone-Aufgaben, klar als „ohne Person"/„Person offline entfernt" markiert; Titel, Status-/Prioritäts-Badges und Fälligkeit spiegeln `inbox_content.html`/`_workitem_row.html`.
-- Schritt 2: SW liefert die pk-lose Zeitstrom-Shell **in-place** an `/zeitstrom/` aus. Gerendert wird `listOfflineEventsAggregated()` als chronologische „lokale Chronik" (neueste zuerst) über alle mitgenommenen Personen **plus** anonyme/personlose Einträge (als „Anonym" markiert); deutlicher Hinweis, dass nur die offline verfügbaren Vorgänge gezeigt werden, nicht die vollständige Historie der Einrichtung.
-- Schritt 3: **Online zeigt `/` die Startseite der Rolle. `/zeitstrom/` zeigt den Zeitstrom mit Tagesauswahl, Kennzahlenzeile und Feed.**
+- Schritt 2: SW liefert die pk-lose Zeitstrom-Shell **in-place** an `/timeline/` aus. Gerendert wird `listOfflineEventsAggregated()` als chronologische „lokale Chronik" (neueste zuerst) über alle mitgenommenen Personen **plus** anonyme/personlose Einträge (als „Anonym" markiert); deutlicher Hinweis, dass nur die offline verfügbaren Vorgänge gezeigt werden, nicht die vollständige Historie der Einrichtung.
+- Schritt 3: **Online zeigt `/` die Startseite der Rolle. `/timeline/` zeigt den Zeitstrom mit Tagesauswahl, Kennzahlenzeile und Feed.**
 - Schritt 4: `/reports/` hat keine eigene Shell → Fallback auf `/offline/` (ENT-PWA-04) — die statische Seite „Keine lokale Ansicht verfügbar" mit Links zu `/clients/`, `/workitems/`, `/`.
-- Insgesamt: Mit ENT-PWA-04 (Rückbau) + diesem Test ist das Zielbild „Eine Welt" abgedeckt — Personen (`/clients/`), Aufgaben (`/workitems/`) und Zeitstrom (`/zeitstrom/`) rendern offline in gewohnter Optik an ihrer kanonischen Adresse; `/offline/` ist reiner technischer Fallback ohne Produktpfad.
+- Insgesamt: Mit ENT-PWA-04 (Rückbau) + diesem Test ist das Zielbild „Eine Welt" abgedeckt — Personen (`/clients/`), Aufgaben (`/workitems/`) und Zeitstrom (`/timeline/`) rendern offline in gewohnter Optik an ihrer kanonischen Adresse; `/offline/` ist reiner technischer Fallback ohne Produktpfad.
 
 **DSGVO/Security-Note:**
 - Beide Shells sind PII-frei im Markup (Alpine `x-show` auf vorberechneten Booleans, CSP-konform) — die eigentlichen Personendaten kommen ausschließlich client-seitig aus der verschlüsselten IndexedDB, kein Server-Round-Trip.
@@ -2649,7 +2649,7 @@ Unter **Verwaltung → Einstellungen → Module** schaltet die Anwendungsbetreuu
 - AuditLog-Eintrag `event_create` mit `target_type=Event`, `detail.document_type="Kontakt"`, `detail.is_anonymous=false`.
 - `EventHistory`-Eintrag mit `action=CREATE`.
 - Activity-Log mit `verb=CREATED` und Summary mit Dokumentationstyp „Kontakt“ und Pseudonym.
-- Event erscheint in Klient-Timeline (`/clients/<uuid>/`) und Zeitstrom (`/zeitstrom/`).
+- Event erscheint in Klient-Timeline (`/clients/<uuid>/`) und Zeitstrom (`/timeline/`).
 
 **DSGVO/Security-Note:**
 - Sensitivity-Filter steuert Zeitstrom-Sichtbarkeit (Art. 5 DSGVO Zweckbindung).
@@ -2832,7 +2832,7 @@ Als Anwendungsbetreuung unter `/config/field-templates/` eine Feldvorlage vom Ty
 3. UUID notieren, Logout.
 4. Als `fachkraft` (STAFF-Rolle, `ROLE_MAX_SENSITIVITY=1=ELEVATED`) einloggen.
 5. `/events/<uuid>/` aufrufen.
-6. Zeitstrom `/zeitstrom/` aufrufen — prüfen, ob Event in Liste auftaucht.
+6. Zeitstrom `/timeline/` aufrufen — prüfen, ob Event in Liste auftaucht.
 
 **Erwartetes Ergebnis:**
 - Schritt 5: HTTP 404 (nicht 403!) — `get_visible_event_or_404` liefert Http404 statt PermissionDenied, damit die Existenz nicht geleakt wird.
@@ -4272,7 +4272,7 @@ Die Funktion setzt das Modul **Dateien** voraus. Für #2790 schaltet die Anwendu
 
 ---
 
-### TC-ID: ENT-ZS-01 — Zeitstrom-Feed (`/zeitstrom/`, neueste Aktivitäten)
+### TC-ID: ENT-ZS-01 — Zeitstrom-Feed (`/timeline/`, neueste Aktivitäten)
 
 | Bereich | Rolle | Browser | Mobile | E2E |
 |---------|-------|---------|--------|-----|
@@ -4419,14 +4419,14 @@ Die Funktion setzt das Modul **Dateien** voraus. Für #2790 schaltet die Anwendu
 <details open>
 <summary><strong>🤝 HOV — Übergabe (5 Cases)</strong></summary>
 
-**Routen:** `/uebergabe/`; Druckvorschau über den Browser, kein eigener Print-Endpunkt
+**Routen:** `/handover/`; Druckvorschau über den Browser, kein eigener Print-Endpunkt
 **Views:** `src/core/views/zeitstrom.py`  
 **Services:** `src/core/services/case/handover.py`  
 **E2E-Coverage:** `test_handover.py`
 
 ---
 
-### TC-ID: ENT-HOV-01 — Übergabe-View `/uebergabe/` mit Stats-Grid
+### TC-ID: ENT-HOV-01 — Übergabe-View `/handover/` mit Stats-Grid
 
 | Bereich | Rolle | Browser | Mobile | E2E |
 |---------|-------|---------|--------|-----|
@@ -4438,7 +4438,7 @@ Die Funktion setzt das Modul **Dateien** voraus. Für #2790 schaltet die Anwendu
 - Mit `fachkraft` einloggen.
 
 **Schritte:**
-1. `/uebergabe/` aufrufen.
+1. `/handover/` aufrufen.
 2. Stats-Grid (offene Cases, geplante Events, akute Hinweise) prüfen.
 3. Sektionen lesen.
 
@@ -4463,7 +4463,7 @@ Die Funktion setzt das Modul **Dateien** voraus. Für #2790 schaltet die Anwendu
 **Voraussetzung:** ENT-HOV-01, Cases mit Schichtzuordnung.
 
 **Vorbereitung:**
-- `/uebergabe/` offen.
+- `/handover/` offen.
 
 **Schritte:**
 1. Filter „Schicht = Vormittag" wählen.
@@ -4493,7 +4493,7 @@ Die Funktion setzt das Modul **Dateien** voraus. Für #2790 schaltet die Anwendu
 **Voraussetzung:** ENT-HOV-01
 
 **Vorbereitung:**
-- `/uebergabe/` offen.
+- `/handover/` offen.
 
 **Schritte:**
 1. `Strg+P` drücken (oder Print-Button klicken).
@@ -4527,7 +4527,7 @@ Die Funktion setzt das Modul **Dateien** voraus. Für #2790 schaltet die Anwendu
 - Eingeloggt als `fachkraft`.
 
 **Schritte:**
-1. `/uebergabe/` aufrufen.
+1. `/handover/` aufrufen.
 2. Stats-Grid + Top-3-Hinweise sichtbar?
 3. Akkordeons aufklappen (Cases / Hinweise).
 4. „Anrufen"-Link an Klient prüfen (sofern vorhanden) — `tel:` öffnet Wählvorgang.
@@ -4540,7 +4540,7 @@ Die Funktion setzt das Modul **Dateien** voraus. Für #2790 schaltet die Anwendu
 - `tel:`-Link funktioniert (Stand-by-Anruf möglich).
 
 **DSGVO/Security-Note:**
-- Mobile-Caching deaktiviert (`Cache-Control: no-store`) für `/uebergabe/`.
+- Mobile-Caching deaktiviert (`Cache-Control: no-store`) für `/handover/`.
 
 **Status:** ☐ Offen
 
@@ -4558,7 +4558,7 @@ Die Funktion setzt das Modul **Dateien** voraus. Für #2790 schaltet die Anwendu
 - Neue Testeinrichtung ohne Vorgänge vorbereiten; `seed` hat kein Profil `empty` und liefert für diese Probe keinen leeren Zustand.
 
 **Schritte:**
-1. `/uebergabe/` aufrufen.
+1. `/handover/` aufrufen.
 2. Inhalte beobachten.
 
 **Erwartetes Ergebnis:**
@@ -6661,7 +6661,7 @@ Die Funktion setzt das Modul **Dateien** voraus. Für #2790 schaltet die Anwendu
 **Voraussetzung:** NVDA (Windows) oder VoiceOver (macOS/iOS) aktiv; Rolle Fachkraft angemeldet.
 
 **Schritte:**
-1. Zeitstrom (`/zeitstrom/`) linear mit dem Screenreader durchlesen: Überschriftennavigation, dann die Zeitfilter-Tabs mit `Tab`/Pfeiltasten (M-02, M-09), Datumsnavigation antesten (M-11).
+1. Zeitstrom (`/timeline/`) linear mit dem Screenreader durchlesen: Überschriftennavigation, dann die Zeitfilter-Tabs mit `Tab`/Pfeiltasten (M-02, M-09), Datumsnavigation antesten (M-11).
 2. Ein Ereignis öffnen (`/events/<id>/`): Kopfbereich, Verlauf-Details-Umschalter öffnen/schließen (M-03), Statuspunkte in verlinkten Übersichten vorlesen lassen (M-07, sofern auf der Seite vorhanden).
 3. Eine Personen-Detailseite öffnen (`/clients/<id>/`): ⋮-Menü „Weitere Aktionen" öffnen/schließen (M-03), Pagination einer Anhangsliste mit der Linkliste des Screenreaders prüfen (M-12).
 

@@ -9,7 +9,7 @@ Dieses Handbuch und die [FAQ](faq.md) sind innerhalb der Anwendung unter „Hilf
 ## Inhaltsverzeichnis
 
 1. [Login und Passwort](#1-login-und-passwort)
-2. [Startseite – Zeitstrom](#2-startseite--zeitstrom)
+2. [Zeitstrom](#2-zeitstrom)
    - [Strichliste](#strichliste)
    - [Arbeitszentrale](#2a-arbeitszentrale)
    - [Persönliche Listenansichten](#2b-persönliche-listenansichten)
@@ -170,9 +170,9 @@ Bei geladenem JavaScript folgen Datumsfelder der gewählten App-Sprache: Deutsch
 
 Ungültige Kalendertage (zum Beispiel `30.02.2026`) und Werte außerhalb der erlaubten Grenzen verhindern das Absenden. Korrigieren Sie den Wert im angezeigten Format. Die Auswahl zur doppelten Stunde bei der Zeitumstellung bleibt erhalten.
 
-## 2. Startseite – Zeitstrom
+## 2. Zeitstrom
 
-Der **Zeitstrom** (`/zeitstrom/`) führt Kontakte, Systemaktivitäten, Aufgaben und Hausverbote in einem chronologischen Tagesfeed zusammen. Die [Startseite Ihrer Rolle](#2a-arbeitszentrale) öffnet sich unter `/`.
+Der **Zeitstrom** (`/timeline/`) führt Kontakte, Systemaktivitäten, Aufgaben und Hausverbote in einem chronologischen Tagesfeed zusammen. Die [Startseite Ihrer Rolle](#2a-arbeitszentrale) öffnet sich unter `/`. Ältere Links auf `/` mit Zeitstrom-Filtern wie Datum oder Schicht führen samt diesen Filtern in den Zeitstrom.
 
 Auf dem Handy steht der Titel der Hauptliste neben **Verlassen**. Auf Seiten mit Rücklink finden Sie dort den Rückweg. Die Lupe öffnet das Suchfeld. Mit **Esc** schließen Sie es und kehren zum Suchknopf zurück.
 
@@ -253,7 +253,7 @@ Screenshots der Übergabe: [Desktop](screenshots/uebergabe.webp) · [Mobil](scre
 
 #### Übergabenotiz
 
-Öffnen Sie **Übergabe** in der Seitenleiste, auf dem Handy unter **Mehr → Übergabe** oder über die Startseiten-Kachel. Der Menüpunkt und die Kachel erscheinen bei aktiviertem Modul. Die Seite öffnet sich unter `/uebergabe/`. Ältere Zeitstrom-Links leiten mit dem gespeicherten Datum und der Schicht zur Übergabe weiter. Die Anwendungsbetreuung kann es unter **Verwaltung → Einstellungen → Module** ein- und ausschalten.
+Öffnen Sie **Übergabe** in der Seitenleiste, auf dem Handy unter **Mehr → Übergabe** oder über die Startseiten-Kachel. Der Menüpunkt und die Kachel erscheinen bei aktiviertem Modul. Die Seite öffnet sich unter `/handover/`. Ältere Links mit `?view=uebergabe` leiten mit dem gespeicherten Datum und der Schicht zur Übergabe weiter. Die Anwendungsbetreuung kann es unter **Verwaltung → Einstellungen → Module** ein- und ausschalten.
 
 Ganz oben in der Übergabe — noch vor den Statistiken — steht die **Übergabenotiz**: ein Freitextfeld für das, was keine Kennzahl abbildet („B war heute sehr belastbar, bitte nachfassen"). Sie sehen dort zwei Blöcke: die Notiz der **zuletzt abgeschlossenen Schicht**, die Sie gerade übernehmen, und darunter das Feld für die **laufende Schicht**, in der Sie selbst arbeiten. Sind für Ihre Einrichtung **keine Schichten** eingerichtet, gilt der Kalendertag als Schicht: oben steht dann die Notiz von **gestern**, darunter das Feld für **heute**.
 
@@ -305,7 +305,7 @@ Die **Ereignisliste** (`/events/`) ist die Arbeitsliste für Kontakte über mehr
 
 Screenshots der Ereignisliste: [Desktop](screenshots/kontakte.webp) · [Mobil](screenshots/kontakte-mobil.webp).
 
-**Öffnen:** Wählen Sie **Ereignisse** direkt unter **Zeitstrom** in der Seitenleiste, mobil **Mehr → Ereignisse**. Nur auf `/events/` ist dieser Eintrag aktiv; Kontakt-Detailseiten bleiben dem Zeitstrom zugeordnet. Auch die Kontaktzahl in der Kennzahlenzeile des Zeitstroms führt zur Liste: Sie übernimmt den ausgewählten Tag, Dokumentationstyp und die Schicht und zeigt Kontakte **ohne Strichliste**. Die benachbarte Zahl **gezählt (Strichliste)** öffnet die Strichlisten-Kontakte im Live-Fenster.
+**Öffnen:** Wählen Sie **Ereignisse** im Arbeitsbereich der Seitenleiste, mobil **Mehr → Ereignisse**. Nur auf `/events/` ist dieser Eintrag aktiv; Kontakt-Detailseiten bleiben dem Zeitstrom zugeordnet. Auch die Kontaktzahl in der Kennzahlenzeile des Zeitstroms führt zur Liste: Sie übernimmt den ausgewählten Tag, Dokumentationstyp und die Schicht und zeigt Kontakte **ohne Strichliste**. Die benachbarte Zahl **gezählt (Strichliste)** öffnet die Strichlisten-Kontakte im Live-Fenster.
 
 **Filter kombinieren:** Die Leiste am oberen Rand der Liste (siehe [Aufbau der Listen](#aufbau-der-listen)) zeigt links die Zeitraum-Schnellwahl **Heute | Woche | Monat | Zeitraum** und den Knopf **Filter**. Der Knopf öffnet das Filter-Panel (bei breitem Fenster unter dem Knopf, sonst als Blatt am unteren Rand) und nennt in Klammern die Zahl der aktiven Filter. Solange Filter aktiv sind, steht unter der Leiste je Filter ein Chip; **×** am Chip entfernt genau diesen Filter, **Alle zurücksetzen** öffnet die ungefilterte Liste. Änderungen wirken sofort. Nach Wahl eines Typs erscheinen im Panel dessen zulässige Feldfilter. Beim Öffnen springt der Fokus auf das erste Feld, **Esc** schließt das Panel und gibt den Fokus an den Knopf zurück. Ohne JavaScript bleibt das Panel aufklappbar und **Filtern** ersetzt das sofortige Filtern.
 
@@ -347,10 +347,10 @@ Die neuesten Aktivitäten stehen zuerst, auf Seiten verteilt. Ein Klick auf die 
 
 ## 2a. Arbeitszentrale
 
-Bei der Anmeldung ohne direktes Ziel öffnet sich die Übersicht Ihrer Rolle. Im Menü finden Sie die Übersicht oberhalb des Zeitstroms.
+Bei der Anmeldung ohne direktes Ziel öffnet sich unter `/` die Übersicht Ihrer Rolle. Im Menü finden Sie die Übersicht oberhalb des Zeitstroms; auch das Logo führt dorthin. Die Adresse `/start/` zeigt dieselbe Seite.
 
-- **Fachkraft, Assistenz und Anwendungsbetreuung** öffnen die **Startseite** (`/start/`). Dort stehen unter anderem Schnellaktionen, die Strichliste, eine kurze Feed-Vorschau, die Übergabe und Aufgaben. Die Anwendungsbetreuung erreicht ihre Verwaltungsübersicht über den Baustein **Verwaltung**.
-- **Leitung** öffnet die **Arbeitszentrale** (`/start/`).
+- **Fachkraft, Assistenz und Anwendungsbetreuung** öffnen die **Startseite** (`/`). Dort stehen unter anderem Schnellaktionen, die Strichliste, eine kurze Feed-Vorschau, die Übergabe und Aufgaben. Die Anwendungsbetreuung erreicht ihre Verwaltungsübersicht über den Baustein **Verwaltung**.
+- **Leitung** öffnet die **Arbeitszentrale** (`/`).
 - **Systemadministration** öffnet den **Systembereich** (`/system/`).
 
 Über **Startseite anpassen** wählen und ordnen Sie die Bausteine Ihrer Rolle. Die Einstellung gehört zu Ihrem Konto und gilt in der jeweiligen Einrichtung. **Rollenstandard wiederherstellen** setzt sie zurück.
@@ -1083,7 +1083,7 @@ Für Einsätze ohne verlässliche Internetverbindung — etwa bei aufsuchender A
 
 **Während des Einsatzes (offline):**
 
-- **Personen, Aufgaben und Zeitstrom bleiben an ihrer gewohnten Adresse verfügbar:** Die **Personenliste** (`/clients/`), die **Aufgabenliste** (`/workitems/`) und der **Zeitstrom** (`/zeitstrom/`) rendern offline denselben lokalen Ausschnitt wie online — aus Ihren mitgenommenen Personen zusammengestellt, in gewohnter Optik. Die Aufgabenliste und der Zeitstrom zeigen dabei auch **anonyme bzw. personlose Einträge** (Standalone-Aufgaben, Kontakte ohne Personenbezug), klar als solche markiert; der Zeitstrom ist bewusst als „lokale Chronik" gekennzeichnet — er zeigt nur die offline verfügbaren Vorgänge, nicht die vollständige Historie der Einrichtung. Eine separate Offline-Startseite brauchen Sie dafür nicht mehr. Die Offline-Aufgabenliste nennt wie die Online-Liste je Aufgabe die ID, offline in voller Länge und ohne Link.
+- **Personen, Aufgaben und Zeitstrom bleiben an ihrer gewohnten Adresse verfügbar:** Die **Personenliste** (`/clients/`), die **Aufgabenliste** (`/workitems/`) und der **Zeitstrom** (`/timeline/`) rendern offline denselben lokalen Ausschnitt wie online — aus Ihren mitgenommenen Personen zusammengestellt, in gewohnter Optik. Die Aufgabenliste und der Zeitstrom zeigen dabei auch **anonyme bzw. personlose Einträge** (Standalone-Aufgaben, Kontakte ohne Personenbezug), klar als solche markiert; der Zeitstrom ist bewusst als „lokale Chronik" gekennzeichnet — er zeigt nur die offline verfügbaren Vorgänge, nicht die vollständige Historie der Einrichtung. Eine separate Offline-Startseite brauchen Sie dafür nicht mehr. Die Offline-Aufgabenliste nennt wie die Online-Liste je Aufgabe die ID, offline in voller Länge und ohne Link.
 - Öffnen Sie eine mitgenommene Person wie gewohnt über ihre Detailseite — die Ansicht bleibt an der **normalen Adresse** und wird aus dem verschlüsselten Offline-Speicher aufgebaut. Der Kopf zeigt den lokalen Datenstand. Vollständige Fallakten und Dateien sind online verfügbar.
 - **Zeitstrom offline filtern.** Wählen Sie Datum und Dokumentationstyp für den lokalen Ausschnitt. Die Strichliste zeigt den letzten bestätigten Serverstand und die wartenden oder abgelehnten Zählungen im jeweiligen Zeitfenster.
 - **Personen offline finden.** Die Kopfsuche durchsucht die Pseudonyme der mitgenommenen Personen. Kontaktstufe, Altersgruppe und Sortierung funktionieren auf diesem Vorrat. Eine Suche aus der geöffneten Adresse bleibt beim Rückweg aus dem Dossier erhalten. Neu eingegebener Offline-Suchtext bleibt im geöffneten Tab. Bei einer persönlichen Ansicht oder einem Feldfilter können Sie **Lokalen Bestand anzeigen** wählen. Damit öffnen Sie die Personenliste mit den lokal verfügbaren Filtern.
