@@ -12,7 +12,7 @@
   "devDependencies": {
     "@alpinejs/csp": "3.17.5",
     "@tailwindcss/cli": "^4.3.5",
-    "chart.js": "4.6.1",
+    "chart.js": "4.6.2",
     "dexie": "4.4.7",
     "esbuild": "0.28.2",
     "fake-indexeddb": "6.2.8",
