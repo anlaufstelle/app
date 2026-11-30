@@ -199,7 +199,14 @@ importScripts("/static/js/url-patterns.js");
 // form that offers it and quick-exit.js, which ends a running measurement.
 // Refs #3056: refresh the store and queue together for immutable status intents.
 // Refs #2931: refresh the cached shells after underlining the consent links.
-const CACHE_NAME = "anlaufstelle-v80";
+// Refs #2789, #2983, #2991, #3123, #2791: v80 -> v81 -- the worker precaches
+// every shell without cookies (also while tasks are off), offline-store.js
+// retries never-created entries through the create route and moves edits made
+// during a replay onto the confirmed version, the home address opens the local
+// chronology and the timeline lives at /timeline/ (url-patterns.js,
+// offline-shell.js), and the navigation gains the handover icon. The bump
+// brings the changed modules and shells to installed devices.
+const CACHE_NAME = "anlaufstelle-v81";
 // Refs #1546: Getrennter Laufzeit-Cache fuer den stale-while-revalidate-Zweig,
 // vom Namen des Precache abgeleitet — so benennt ein CACHE_NAME-Bump
 // automatisch auch den Runtime-Cache neu (alte Generation faellt im activate
