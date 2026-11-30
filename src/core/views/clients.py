@@ -294,6 +294,8 @@ class ClientDetailView(AssistantOrAboveRequiredMixin, ClientsRequiredMixin, View
         client = get_scoped_object(
             Client.objects.select_related("document_type"), request, pk=pk, is_deleted=False, is_active=True
         )
+        # Refs #2789: module switches as in the case detail.
+        features = request.user.facility_features
         track_client_visit(request.user, client, facility)
 
         events = (
@@ -327,7 +329,6 @@ class ClientDetailView(AssistantOrAboveRequiredMixin, ClientsRequiredMixin, View
 
         active_bans = get_active_bans_for_client(client, user=request.user)
 
-        features = request.user.facility_features
         # Refs #2585: use the same live-person boundary as the owner loader.
         open_cases = (
             (
