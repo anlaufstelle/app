@@ -61,10 +61,14 @@ def _first_index(sequence, table):
 #: three statements), including personless tasks. Resolving the active type
 #: adds one required read so a metadata-only update cannot bypass type selection.
 #: The restriction helper keeps its independent cross-facility gate contract.
-#: The legal hold check reads once after the task and its person are locked.
+#: That is 28 statements. Two reads come on top, each pinned in the test:
+#: Refs #3123: the legal hold check reads once after the task and its person
+#: are locked, so a direct person hold refuses the edit (one legal hold read).
 #: Refs #2796: a task with a person reads the People switch fresh under the
 #: configuration gate (one settings read, like create_event and create_case);
 #: the cached settings row of the request may predate a switch.
+#: The case activity clock keeps running under a hold (Refs #3123), so the
+#: two scoped case updates stay as they were.
 EXPECTED_UPDATE_WORKITEM_QUERIES = 30
 
 
