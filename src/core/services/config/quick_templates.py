@@ -17,19 +17,16 @@ def save_quick_template(request, form):
     values = form.prefilled_data()
     if values != old_values:
         old = template.prefilled_data if isinstance(template.prefilled_data, dict) else {}
+        # Field names only, never values. New values only come from the form's fields; a stored
+        # prefill the form no longer offers (type switch, field removed or no longer allowed) is
+        # dropped on save and therefore named as changed as well (#2843).
         changed_fields.extend(
-            key
-            for key in old.keys() | values.keys()
-            if f"value-{key}" in form.fields and old.get(key) != values.get(key)
+            key for key in old.keys() | values.keys() if key != CORE_VALUES_KEY and old.get(key) != values.get(key)
         )
         old_core, core = old.get(CORE_VALUES_KEY, {}), values.get(CORE_VALUES_KEY, {})
         if not isinstance(old_core, dict):
             old_core = {}
-        changed_fields.extend(
-            key
-            for key in old_core.keys() | core.keys()
-            if f"core-{key}" in form.fields and old_core.get(key) != core.get(key)
-        )
+        changed_fields.extend(key for key in old_core.keys() | core.keys() if old_core.get(key) != core.get(key))
         template.prefilled_data = values
     if creating:
         template.created_by = request.user
