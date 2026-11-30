@@ -163,7 +163,20 @@
             const crypto = _crypto();
             const aad = _aad("events", pk);
             const data = await crypto.decryptPayload(row.data, aad);
-            if (JSON.stringify(data) !== JSON.stringify(confirmedEdit.previousData)) return;
+            if (JSON.stringify(data) !== JSON.stringify(confirmedEdit.previousData)) {
+                // Refs #2983: a newer edit made while the replay was in flight
+                // stays unsent. Built on the version just sent, it now builds on
+                // the confirmed one; otherwise it would conflict with itself.
+                const sentToken = confirmedEdit.previousData?.expectedUpdatedAt;
+                if (confirmedEdit.fields || !sentToken || data.expectedUpdatedAt !== sentToken) return;
+                const rebased = await crypto.encryptPayload({ ...data, expectedUpdatedAt: confirmedEdit.updatedAt }, aad);
+                return db.transaction("rw", db.events, async () => {
+                    const latest = await db.events.get(pk);
+                    if (latest?.localStatus !== previousStatus || latest.clientPk !== row.clientPk ||
+                        latest.data.iv !== row.data.iv) return;
+                    return db.events.update(pk, { data: rebased });
+                });
+            }
             const envelope = await crypto.encryptPayload({
                 ...data, ...confirmedEdit.fields, expectedUpdatedAt: confirmedEdit.updatedAt,
             }, aad);
