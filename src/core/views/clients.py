@@ -8,6 +8,7 @@ from django.contrib import messages
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import IntegrityError, transaction
 from django.db.models import Case, F, IntegerField, Max, Q, Value, When
+from django.db.models.functions import Collate
 from django.http import Http404, HttpResponse, JsonResponse
 from django.shortcuts import redirect, render
 from django.utils import timezone
@@ -16,7 +17,7 @@ from django.utils.translation import gettext_lazy as _
 from django.views import View
 from django.views.decorators.http import require_http_methods
 
-from core.constants import RATELIMIT_MUTATION
+from core.constants import PERSON_LIST_COLLATION, RATELIMIT_MUTATION
 from core.forms.clients import (
     PSEUDONYM_TAKEN_MESSAGE,
     ClientForm,
@@ -219,7 +220,9 @@ class ClientListView(
         field_context = resolve_entity_list_filters(request.GET, facility, request.user, DocumentType.EntityType.CLIENT)
         qs = apply_entity_list_filters(qs, facility, request.user, field_context)
 
-        qs = qs.annotate(last_contact=last_contact_time(facility, request.user)).order_by("pseudonym", "pk")
+        qs = qs.annotate(last_contact=last_contact_time(facility, request.user)).order_by(
+            Collate("pseudonym", PERSON_LIST_COLLATION), "pk"
+        )
 
         qs = apply_list_ordering(qs, request, "clients")
         request.list_ordering_params = preserve_ordering(
@@ -886,7 +889,7 @@ class ClientAutocompleteView(AssistantOrAboveRequiredMixin, ClientsRequiredMixin
                     .filter(is_deleted=False)
                 ),
             ),
-        ).order_by(F("last_contact").desc(nulls_last=True), "pseudonym")[:30]
+        ).order_by(F("last_contact").desc(nulls_last=True), Collate("pseudonym", PERSON_LIST_COLLATION))[:30]
 
         data = [
             {

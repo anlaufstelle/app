@@ -1,6 +1,7 @@
 // Refs #2983, decision 6: the offline person list keeps the order of the online
-// list. The server sorts by the database default collation, which on the shipped
-// image (Alpine/musl PostgreSQL) compares code points. The expected order is shared
+// list. The server compares names with the ICU collation de_natural (German rules,
+// numbers by value), the device with Intl.Collator("de", {numeric: true}) and code
+// points where the collator sees two names as equal. The expected order is shared
 // with src/tests/test_person_list_order_parity.py, which pins it against the database.
 import { readFileSync } from "node:fs";
 
@@ -21,11 +22,11 @@ function shuffled(values) {
         .sort((a, b) => a[0] - b[0]).map(([, value]) => value);
 }
 
-async function listAt(url) {
+async function listAt(url, toStoreRow = (pseudonym, pk) => ({ pk, pseudonym })) {
     window.history.replaceState(null, "", url);
     window.crypto_session = { hasSessionKey: () => true };
     window.offlineFormFields = { formatTs: () => "" };
-    const rows = shuffled(EXPECTED).map((pseudonym, index) => ({ pk: String(index).padStart(2, "0"), pseudonym }));
+    const rows = shuffled(EXPECTED).map((pseudonym, index) => toStoreRow(pseudonym, String(index).padStart(2, "0")));
     window.offlineStore = { listOfflineClientsDetailed: vi.fn(async () => rows) };
     const component = factories.offlineClientList();
     component.$el = document.createElement("div");
@@ -43,9 +44,22 @@ describe("offline person list order", () => {
         expect(await listAt("/clients/?sort=-own:base:pseudonym")).toEqual([...EXPECTED].reverse());
     });
 
-    it("differs from a language-aware collator, which the server does not apply", () => {
-        const collated = [...EXPECTED].sort(new Intl.Collator("de", { numeric: true }).compare);
-        expect(collated).not.toEqual(EXPECTED);
-        expect(collated.indexOf("anna")).toBeLessThan(collated.indexOf("Zora"));
+    it("compares the stage and age labels with the same rules", async () => {
+        const byStage = await listAt("/clients/?sort=own:base:stage",
+            (label, pk) => ({ pk, pseudonym: "P" + pk, contactStage: "s" + pk, contactStageDisplay: label }));
+        const byAge = await listAt("/clients/?sort=-own:base:age",
+            (label, pk) => ({ pk, pseudonym: "P" + pk, ageCluster: "a" + pk, ageClusterDisplay: label }));
+        const labelOf = pseudonym => shuffled(EXPECTED)[Number(pseudonym.slice(1))];
+        expect(byStage.map(labelOf)).toEqual(EXPECTED);
+        expect(byAge.map(labelOf)).toEqual([...EXPECTED].reverse());
+    });
+
+    it("breaks a tie on the label by the ascending key in both directions", async () => {
+        const rows = (pseudonym, pk) => ({ pk, pseudonym, contactStage: "x", contactStageDisplay: "Gleich" });
+        const ascending = await listAt("/clients/?sort=own:base:stage", rows);
+        const descending = await listAt("/clients/?sort=-own:base:stage", rows);
+        // The store rows carry the keys "00", "01", ... in the shuffled order.
+        expect(ascending).toEqual(shuffled(EXPECTED));
+        expect(descending).toEqual(shuffled(EXPECTED));
     });
 });
