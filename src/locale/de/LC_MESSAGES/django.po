@@ -18501,3 +18501,6 @@ msgstr "Das Zeitbudget darf höchstens 10.000 Stunden betragen."
 
 msgid "Ist und Rest beruhen auf den Kontakten, die Ihre Rolle sehen darf."
 msgstr "Ist und Rest beruhen auf den Kontakten, die Ihre Rolle sehen darf."
+
+msgid "Bitte zuerst einen Dokumentationstyp wählen. Danach lässt sich der Artikel speichern."
+msgstr "Bitte zuerst einen Dokumentationstyp wählen. Danach lässt sich der Artikel speichern."

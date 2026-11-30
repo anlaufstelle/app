@@ -18409,3 +18409,6 @@ msgstr "The time budget may be at most 10,000 hours."
 
 msgid "Ist und Rest beruhen auf den Kontakten, die Ihre Rolle sehen darf."
 msgstr "Used and remaining time are based on the contacts your role may see."
+
+msgid "Bitte zuerst einen Dokumentationstyp wählen. Danach lässt sich der Artikel speichern."
+msgstr "Choose a document type first. Then the article can be saved."
