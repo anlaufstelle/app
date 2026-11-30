@@ -45,6 +45,7 @@ from core.services.case import (
     update_case,
 )
 from core.services.case.cases import EventNotOnExpectedCaseError
+from core.services.case.time_budget import case_time_budget
 from core.services.client import resolve_writable_client
 from core.services.compliance import get_visible_event_or_404, user_can_see_document_type
 from core.services.dashboard.quick_templates import apply_template, get_template_for_user
@@ -414,8 +415,6 @@ class CaseDetailView(StaffRequiredMixin, CasesRequiredMixin, View):
     """Case detail with events list and placeholder sections."""
 
     def get(self, request, pk):
-        from core.services.case.time_budget import case_time_budget
-
         facility = request.current_facility
         # ``select_related("document_type")``: die Zusatzfelder-Sektion greift
         # auf Name und Sensitivitaet des Typs zu (M2 P8, Refs #1058).

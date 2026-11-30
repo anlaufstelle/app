@@ -122,7 +122,7 @@ class TestTimeBudgetModuleSwitch:
         case_open.save(update_fields=["time_budget_minutes"])
         assert settings_obj.feature_time_budget is False
         computed = []
-        monkeypatch.setattr("core.services.case.time_budget.case_time_budget", lambda *args: computed.append(args))
+        monkeypatch.setattr("core.views.cases.case_time_budget", lambda *args: computed.append(args))
         client.force_login(staff_user)
 
         detail = client.get(reverse("core:case_detail", args=[case_open.pk]))
