@@ -324,3 +324,40 @@ def test_free_text_review_hides_person_contacts_while_clients_are_off(
     settings_obj.save(update_fields=["feature_clients"])
     lead_user.refresh_from_db()
     assert listed() == {sample_event.pk, anonymous.pk}
+
+
+def test_statistics_event_csv_keeps_person_contacts_without_person_columns(
+    facility, lead_user, settings_obj, sample_event, doc_type_contact, staff_user
+):
+    """Refs #2796, #1804 R2: the file keeps every contact counted in the total, only the person columns go."""
+    import csv
+    import io
+
+    from django.utils import timezone
+
+    from core.models import Event
+    from core.services.dashboard.statistics import event_queryset_for_period
+    from core.services.system.export import export_events_csv
+
+    Event.objects.create(
+        facility=facility,
+        document_type=doc_type_contact,
+        occurred_at=timezone.now(),
+        data_json={},
+        is_anonymous=True,
+        created_by=staff_user,
+    )
+    day = timezone.localdate()
+
+    def rows():
+        lines = list(csv.reader(io.StringIO("".join(export_events_csv(facility, day, day, user=lead_user)))))
+        return [line[3:6] for line in lines[2:]]
+
+    assert sorted(rows()) == sorted([["Test-ID-01", "Nur Pseudonym", "Unbekannt"], ["Anonym", "", ""]])
+    settings_obj.feature_clients = False
+    settings_obj.save(update_fields=["feature_clients"])
+    lead_user.refresh_from_db()
+    exported = rows()
+    assert len(exported) == event_queryset_for_period(facility, day, day).count() == 2
+    assert sorted(exported) == sorted([["", "", ""], ["Anonym", "", ""]])
+    assert "Test-ID-01" not in "".join(export_events_csv(facility, day, day, user=lead_user))
