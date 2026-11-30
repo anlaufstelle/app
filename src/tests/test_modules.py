@@ -212,3 +212,35 @@ def test_every_module_switch_ends_the_rendered_zeitstrom_page_scope(staff_user, 
     setattr(settings_obj, field, True)
     settings_obj.save(update_fields=[field])
     assert scope() == before
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    "kind,module",
+    [
+        ("clients", "clients"),
+        ("clients_trash", "clients"),
+        ("cases", "cases"),
+        ("cases_trash", "cases"),
+        ("workitems", "workitems"),
+        ("attachments", "file_vault"),
+    ],
+)
+@pytest.mark.parametrize("editor", ["columns", "filters"])
+def test_list_editors_close_with_the_module_of_their_list(admin_user, settings_obj, kind, module, editor):
+    """Refs #2789: column and saved filter editors of a switched-off list answer 404."""
+    from django.http import Http404
+
+    from core.models import SavedListFilter, User
+    from core.services import list_columns, saved_list_filters
+
+    if editor == "filters" and kind not in SavedListFilter.ListKind.values:
+        pytest.skip("no saved filters for this list")
+    check = list_columns._access if editor == "columns" else saved_list_filters._check_access
+    facility = settings_obj.facility
+    check(facility, admin_user, kind)
+    field = modules.MODULES[module].field
+    setattr(settings_obj, field, False)
+    settings_obj.save(update_fields=[field])
+    with pytest.raises(Http404):
+        check(facility, User.objects.get(pk=admin_user.pk), kind)

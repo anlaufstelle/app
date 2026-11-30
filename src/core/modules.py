@@ -47,6 +47,15 @@ MODULES = {
 
 
 DOCUMENT_TYPE_MODULES = {"client": "clients", "case": "cases", "episode": "episodes", "workitem": "workitems"}
+# Personal list settings (columns, saved filters) follow the module of their list.
+LIST_KIND_MODULES = {
+    "clients": "clients",
+    "clients_trash": "clients",
+    "cases": "cases",
+    "cases_trash": "cases",
+    "workitems": "workitems",
+    "attachments": "file_vault",
+}
 
 
 def module_ancestors(key: str) -> tuple[str, ...]:
