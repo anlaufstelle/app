@@ -98,7 +98,7 @@ from core.views._json_contracts import (
     _wants_json_response,
     _wants_raw_json_response,
 )
-from core.views._offline_replay import replay_has_person_selection, saved_confirmation
+from core.views._offline_replay import replay_has_case_selection, replay_has_person_selection, saved_confirmation
 from core.views.mixins import (
     AssistantOrAboveRequiredMixin,
     IdempotentCreateMixin,
@@ -591,6 +591,7 @@ class EventCreateView(AssistantOrAboveRequiredMixin, IdempotentCreateMixin, View
                                 idempotency_key=idem_key,
                                 idempotency_payload_hash=idem_payload_hash,
                                 preserve_person_link=replay_has_person_selection(request),
+                                preserve_case_link=replay_has_case_selection(request),
                             )
                             finalize_staged_files(event, request.user, staged.by_slug, doc_type)
                         staged.commit()

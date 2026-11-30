@@ -166,6 +166,7 @@ def create_event(
     created_via=Event.CreatedVia.STANDARD,
     *,
     preserve_person_link=False,
+    preserve_case_link=False,
 ):
     """Create an event + EventHistory(CREATE).
 
@@ -190,16 +191,22 @@ def create_event(
     lock_dynamic_protection(facility.pk)
     # Fresh, under the configuration gate: HTML, offline replay and services
     # may all have prepared a submission while people were still enabled.
-    if client is not None or case is not None or preserve_person_link:
+    # A replay that names a person or a case is refused instead of losing the
+    # link (``preserve_person_link``/``preserve_case_link``, Refs #2793, #2796).
+    if client is not None or case is not None or preserve_person_link or preserve_case_link:
         modes = Settings.objects.filter(facility=facility).values_list("feature_clients", "feature_cases").first()
         if modes is not None:
             if not modes[0]:
-                if preserve_person_link:
+                if preserve_person_link or preserve_case_link:
                     raise ValidationError(
                         _("Das Modul „Personen“ ist ausgeschaltet. Die Zuordnung konnte nicht gespeichert werden.")
                     )
                 client, case, is_anonymous = None, None, True
             elif not modes[1]:
+                if preserve_case_link:
+                    raise ValidationError(
+                        _("Das Modul „Fälle“ ist ausgeschaltet. Die Zuordnung konnte nicht gespeichert werden.")
+                    )
                 case = None
     assert_processing_allowed(client, lock=True)
     # Refs #1058 (Review-Haertung, Defense-in-Depth): analog zum Guard in

@@ -5,7 +5,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from core.forms.config import DocumentTypeForm
-from core.models import Activity, Case, Client, DocumentType
+from core.models import Activity, Case, Client, DocumentType, Event
 from core.reporting.backends.case_metrics import CaseMetricsBackend
 from core.reporting.registry import backend_is_available
 from core.retention.proposals import build_retention_dashboard_context
@@ -209,3 +209,55 @@ def test_case_record_services_refuse_a_switched_off_module(
     settings_obj.save(update_fields=[field])
     calls[service]()
     assert model.objects.count() == before + 1
+
+
+def test_offline_replay_with_a_case_is_refused_while_cases_are_off(
+    client, staff_user, settings_obj, case_open, doc_type_contact
+):
+    """Refs #2793: like a person under People off, a chosen case is not silently dropped from a replay."""
+    url = reverse("core:event_create")
+    payload = {
+        "client": str(case_open.client_id),
+        "case": str(case_open.pk),
+        "document_type": str(doc_type_contact.pk),
+        "occurred_at": timezone.localtime().strftime("%Y-%m-%dT%H:%M"),
+    }
+    replay = {"X-Offline-Replay": "2", "Accept": "application/json"}
+    client.force_login(staff_user)
+    disable(settings_obj, "cases")
+
+    response = client.post(url, payload, headers=replay)
+    assert response.status_code == 422
+    assert "X-Offline-Replay-Result" not in response.headers
+    assert "Fälle" in str(response.json())
+    assert not Event.objects.filter(client=case_open.client).exists()
+
+    without_case = client.post(url, {**payload, "case": ""}, headers=replay)
+    assert without_case.status_code == 200
+    assert Event.objects.get(client=case_open.client).case_id is None
+
+    settings_obj.feature_cases = True
+    settings_obj.save(update_fields=["feature_cases"])
+    assert client.post(url, payload, headers=replay).status_code == 200
+    assert Event.objects.filter(client=case_open.client, case=case_open).count() == 1
+
+
+def test_event_service_refuses_a_replayed_case_while_cases_are_off(
+    staff_user, settings_obj, case_open, doc_type_contact
+):
+    from django.core.exceptions import ValidationError
+
+    disable(settings_obj, "cases")
+    with pytest.raises(ValidationError):
+        create_event(
+            facility=settings_obj.facility,
+            user=staff_user,
+            document_type=doc_type_contact,
+            occurred_at=timezone.now(),
+            client=case_open.client,
+            is_anonymous=False,
+            data_json={},
+            preserve_person_link=True,
+            preserve_case_link=True,
+        )
+    assert not Event.objects.filter(client=case_open.client).exists()

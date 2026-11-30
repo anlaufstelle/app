@@ -71,6 +71,13 @@ def replay_has_person_selection(request) -> bool:
     )
 
 
+def replay_has_case_selection(request) -> bool:
+    """The replay names a case; the form drops that field while Cases is off (Refs #2793)."""
+    return request.headers.get(OFFLINE_REPLAY_HEADER) in ("1", OFFLINE_REPLAY_PROTOCOL_CONFIRMED) and bool(
+        request.POST.get("case")
+    )
+
+
 def saved_confirmation(request, result_pk, *, updated_at=None, workitem_status=None):
     """Bestätigte Erfolgsantwort für einen Offline-Replay — sonst ``None``.
 
