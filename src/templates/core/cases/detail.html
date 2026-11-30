@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load i18n l10n nav_tags %}
+{% load core_tags i18n l10n nav_tags %}
 
 {% block title %}{{ case.title }} – Anlaufstelle{% endblock %}
 
@@ -99,10 +99,10 @@
 <section class="card p-5 mb-6 space-y-2" aria-labelledby="case-time-budget-heading" data-testid="case-time-budget">
     <h2 id="case-time-budget-heading" class="text-[12px] font-bold text-ink-muted uppercase tracking-wider">{% trans "Zeitbudget" %}</h2>
     <dl class="flex flex-wrap gap-x-8 gap-y-2 text-sm">
-        <div><dt class="text-ink-muted">{% trans "Soll" %}</dt><dd>{% blocktranslate with minutes=time_budget.planned %}{{ minutes }} Min.{% endblocktranslate %}</dd></div>
+        <div><dt class="text-ink-muted">{% trans "Soll" %}</dt><dd>{{ time_budget.planned|budget_duration }}</dd></div>
         {% if time_budget.has_duration_field %}
-        <div><dt class="text-ink-muted">{% trans "Ist" %}</dt><dd>{% blocktranslate with minutes=time_budget.used|floatformat:"-2" %}{{ minutes }} Min.{% endblocktranslate %}</dd></div>
-        <div><dt class="text-ink-muted">{% trans "Rest" %}</dt><dd>{% blocktranslate with minutes=time_budget.remaining|floatformat:"-2" %}{{ minutes }} Min.{% endblocktranslate %}</dd></div>
+        <div><dt class="text-ink-muted">{% trans "Ist" %}</dt><dd>{{ time_budget.used|budget_duration }}</dd></div>
+        <div><dt class="text-ink-muted">{% trans "Rest" %}</dt><dd>{{ time_budget.remaining|budget_duration }}</dd></div>
         {% endif %}
     </dl>
     {% if time_budget.has_duration_field %}

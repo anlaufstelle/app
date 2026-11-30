@@ -339,3 +339,111 @@ class TestClosedCaseLocksTheBudget:
         assert CLOSED_BUDGET_MESSAGE in response.content.decode()
         case_open.refresh_from_db()
         assert case_open.time_budget_minutes is None
+
+
+@pytest.mark.parametrize(
+    ("minutes", "german", "english"),
+    [
+        (0, "0 Min.", "0 min"),
+        (45, "45 Min.", "45 min"),
+        (59, "59 Min.", "59 min"),
+        (60, "1 Std. 0 Min.", "1 h 0 min"),
+        (75, "1 Std. 15 Min.", "1 h 15 min"),
+        (4500, "75 Std. 0 Min.", "75 h 0 min"),
+        (30.5, "30,5 Min.", "30.5 min"),
+        (119.999, "2 Std. 0 Min.", "2 h 0 min"),
+        (-15, "-15 Min.", "-15 min"),
+        (-75, "-1 Std. 15 Min.", "-1 h 15 min"),
+    ],
+)
+def test_budget_duration_shows_hours_and_minutes(minutes, german, english):
+    from django.utils import translation
+
+    from core.templatetags.core_tags import budget_duration
+
+    with translation.override("de"):
+        assert budget_duration(minutes) == german
+    with translation.override("en"):
+        assert budget_duration(minutes) == english
+
+
+def _budget_case_with_contacts(facility, client_identified, doc_type_contact, staff_user, planned, durations):
+    case = Case.objects.create(
+        facility=facility, client=client_identified, title="Budget", time_budget_minutes=planned, created_by=staff_user
+    )
+    for minutes in durations:
+        Event.objects.create(
+            facility=facility,
+            case=case,
+            client=client_identified,
+            document_type=doc_type_contact,
+            occurred_at=timezone.now(),
+            data_json={} if minutes is None else {"dauer": minutes},
+            created_by=staff_user,
+        )
+    return case
+
+
+def _budget_section(response):
+    html = response.content.decode()
+    match = re.search(r'<section[^>]*data-testid="case-time-budget".*?</section>', html, re.S)
+    assert match, "time budget section missing"
+    return re.sub(r"\s+", " ", match.group(0))
+
+
+@pytest.mark.django_db
+class TestCaseFileRendersTheBudget:
+    def test_remaining_time_in_hours_and_minutes(
+        self, client, staff_user, facility, client_identified, doc_type_contact, time_budget_on
+    ):
+        case = _budget_case_with_contacts(facility, client_identified, doc_type_contact, staff_user, 135, [45, None])
+        client.force_login(staff_user)
+
+        section = _budget_section(client.get(reverse("core:case_detail", args=[case.pk])))
+
+        assert "<dd>2 Std. 15 Min.</dd>" in section
+        assert "<dd>45 Min.</dd>" in section
+        assert "<dd>1 Std. 30 Min.</dd>" in section
+        assert 'value="45" max="135"' in section
+        assert "1 Kontakt ohne Dauer" in section
+        assert "überschritten" not in section
+
+    def test_overrun_is_spelled_out_and_the_bar_is_capped(
+        self, client, staff_user, facility, client_identified, doc_type_contact, time_budget_on
+    ):
+        case = _budget_case_with_contacts(
+            facility, client_identified, doc_type_contact, staff_user, 60, [45, 30.5, None, None]
+        )
+        client.force_login(staff_user)
+
+        section = _budget_section(client.get(reverse("core:case_detail", args=[case.pk])))
+
+        assert "<dd>1 Std. 15,5 Min.</dd>" in section
+        assert "<dd>-15,5 Min.</dd>" in section
+        assert 'value="60" max="60"' in section
+        assert "Das Zeitbudget ist überschritten." in section
+        assert "2 Kontakte ohne Dauer" in section
+
+    def test_exactly_used_up_is_not_an_overrun(
+        self, client, staff_user, facility, client_identified, doc_type_contact, time_budget_on
+    ):
+        case = _budget_case_with_contacts(facility, client_identified, doc_type_contact, staff_user, 60, [60])
+        client.force_login(staff_user)
+
+        section = _budget_section(client.get(reverse("core:case_detail", args=[case.pk])))
+
+        assert "<dd>0 Min.</dd>" in section
+        assert "überschritten" not in section
+        assert "ohne Dauer" not in section
+
+    def test_english_case_file(self, client, staff_user, facility, client_identified, doc_type_contact, time_budget_on):
+        case = _budget_case_with_contacts(facility, client_identified, doc_type_contact, staff_user, 90, [30.5])
+        staff_user.preferred_language = "en"
+        staff_user.save(update_fields=["preferred_language"])
+        client.force_login(staff_user)
+
+        section = _budget_section(client.get(reverse("core:case_detail", args=[case.pk]), HTTP_ACCEPT_LANGUAGE="en"))
+
+        assert "<dd>1 h 30 min</dd>" in section
+        assert "<dd>59.5 min</dd>" in section
+        assert 'value="30.5" max="90"' in section
