@@ -239,9 +239,9 @@ urlpatterns = [
         UserAccessMFAResetView.as_view(),
         name="user_access_mfa_reset",
     ),
-    path("uebergabe/", HandoverView.as_view(), name="handover"),
+    path("handover/", HandoverView.as_view(), name="handover"),
     # Refs #2042: Schreibpfad der manuellen Schichtnotiz (HTMX-POST).
-    path("uebergabe/notiz/", HandoverNoteUpdateView.as_view(), name="handover_note"),
+    path("handover/note/", HandoverNoteUpdateView.as_view(), name="handover_note"),
     path("knowledge/", include("core.urls._knowledge")),
     # Refs #2935: privater Markdown-Notizblock je Konto.
     path("notizen/", PersonalNoteView.as_view(), name="personal_note"),

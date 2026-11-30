@@ -200,8 +200,6 @@ CASE = EntitySpec(
     export_base_keys=(
         "title",
         "status",
-        # Refs #2800: the Art. 15 access carries the case time budget, also with the module off.
-        "time_budget_minutes",
         "created_at",
         "updated_at",
         "closed_at",

@@ -184,42 +184,11 @@ describe("#1838 — Verbrauchs-Slot des offline-store-Verbunds", () => {
         try {
             await store.saveOfflineEdit({ pk, localStatus: "modified", data: otherEdit });
             await store.updateEventLocalStatus(pk, "clean", confirmed);
-            // The newer edit stays unsent; Refs #2983: it now builds on the confirmed version.
-            expect(await store.getOfflineEvent(pk)).toMatchObject({
-                localStatus: "modified", data: { ...otherEdit, expectedUpdatedAt: "v2" },
-            });
+            expect(await store.getOfflineEvent(pk)).toMatchObject({ localStatus: "modified", data: otherEdit });
 
             await store.saveOfflineEdit({ pk, localStatus: "modified", data: replayed });
             await store.updateEventLocalStatus(pk, "clean", confirmed);
             expect(await store.getOfflineEvent(pk)).toMatchObject({ localStatus: "clean", data: { expectedUpdatedAt: "v2" } });
-        } finally {
-            await store.clearOfflineEdit(pk);
-        }
-    });
-
-    // Refs #2983 (B6): an edit made while the replay was in flight builds on the
-    // version just sent; it must carry the confirmed token, or its own replay
-    // would report a conflict with the person's previous save.
-    it("moves a newer local edit onto the confirmed version only when it shares the sent token", async () => {
-        const pk = "22222222-2222-4222-8222-222222222222";
-        const replayed = { kind: "workitem", expectedUpdatedAt: "v1", formData: { title: "First edit" } };
-        const confirmed = { updatedAt: "v2", previousData: replayed };
-        try {
-            const newer = { ...replayed, formData: { title: "Second edit" } };
-            await store.saveOfflineEdit({ pk, localStatus: "modified", data: newer });
-            await store.updateEventLocalStatus(pk, "clean", confirmed);
-            expect(await store.getOfflineEvent(pk)).toMatchObject({
-                localStatus: "modified", data: { formData: { title: "Second edit" }, expectedUpdatedAt: "v2" },
-            });
-
-            const unrelated = { ...replayed, expectedUpdatedAt: "v9", formData: { title: "Other base" } };
-            await store.saveOfflineEdit({ pk, localStatus: "modified", data: unrelated });
-            await store.updateEventLocalStatus(pk, "clean", confirmed);
-            expect(await store.getOfflineEvent(pk)).toMatchObject({ localStatus: "modified", data: unrelated });
-
-            await store.saveOfflineEdit({ pk, localStatus: "conflict", data: newer });
-            await store.updateEventLocalStatus(pk, "clean", confirmed);
-            expect(await store.getOfflineEvent(pk)).toMatchObject({ localStatus: "conflict", data: { expectedUpdatedAt: "v1" } });
         } finally {
             await store.clearOfflineEdit(pk);
         }

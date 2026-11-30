@@ -3,20 +3,14 @@
 import logging
 
 from django.core.management.base import BaseCommand, CommandError
-from django.db import connection
 from django.utils import timezone
 
 from core.models import AuditLog, Event, Facility, Settings, StatisticsSnapshot
 from core.services.audit import audit_event
-from core.services.compliance.cron import has_successful_snapshot_run
 from core.services.dashboard import create_or_update_snapshot
 from core.services.dashboard.snapshot import SNAPSHOT_BACKEND_ERRORS_KEY
 
 logger = logging.getLogger(__name__)
-
-# Session advisory lock of the initial run (#2922): parallel migrate jobs or manual calls wait for
-# each other, and the one that follows sees the success marker of the first.
-INITIAL_RUN_LOCK = (2922, 0)
 
 
 class Command(BaseCommand):
@@ -41,34 +35,8 @@ class Command(BaseCommand):
         )
         parser.add_argument("--year", type=int, default=None, help="Specific year.")
         parser.add_argument("--month", type=int, default=None, help="Specific month (1-12).")
-        parser.add_argument(
-            "--initial",
-            action="store_true",
-            help="Run once after installation: skip if a successful installation run already exists.",
-        )
 
     def handle(self, *args, **options):
-        if options["initial"]:
-            self._handle_initial(options)
-        else:
-            self._snapshot(options)
-
-    def _handle_initial(self, options):
-        """Full run until the installation has its first successful snapshot run (#2922)."""
-        if options["dry_run"] or options["facility"] or options["backfill"] or options["year"] or options["month"]:
-            raise CommandError("--initial cannot be combined with --dry-run, --facility, --backfill, --year, --month.")
-        with connection.cursor() as cursor:
-            cursor.execute("SELECT pg_advisory_lock(%s, %s)", INITIAL_RUN_LOCK)
-            try:
-                if has_successful_snapshot_run():
-                    self.stdout.write("Initial run skipped: a successful installation run already exists.")
-                    return
-                self.stdout.write("Initial run: no successful installation run yet, creating snapshots.")
-                self._snapshot(options)
-            finally:
-                cursor.execute("SELECT pg_advisory_unlock(%s, %s)", INITIAL_RUN_LOCK)
-
-    def _snapshot(self, options):
         dry_run = options["dry_run"]
         facility_name = options["facility"]
         backfill = options["backfill"]

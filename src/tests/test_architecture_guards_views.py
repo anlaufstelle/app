@@ -46,9 +46,8 @@ class TestRateLimitOnAllMutations:
         from django.views.generic.base import RedirectView
 
         from core.utils.ratelimit import RATE_LIMIT_WRAPPER_CODE, AppliedRateLimit, RateLimit
-        from core.views.attachments import BaseAttachmentDownloadView
         from core.views.demo_scenarios import require_demo_mode
-        from core.views.mixins import ClientsOrLeadRequiredMixin, FeatureRequiredMixin, anonymous_session_required
+        from core.views.mixins import anonymous_session_required
 
         def dummy(*args, **kwargs):
             pass
@@ -63,12 +62,6 @@ class TestRateLimitOnAllMutations:
             PermissionRequiredMixin.dispatch: PermissionRequiredMixin,
             PasswordResetDoneView.dispatch: PasswordResetDoneView,
             PasswordResetCompleteView.dispatch: PasswordResetCompleteView,
-            # Module switches (Refs #2789, #2796): these dispatches only answer
-            # 404 for a switched-off module and otherwise call super().dispatch
-            # unchanged, so the limit further down the chain still has to be proven.
-            FeatureRequiredMixin.dispatch: FeatureRequiredMixin,
-            ClientsOrLeadRequiredMixin.dispatch: ClientsOrLeadRequiredMixin,
-            BaseAttachmentDownloadView.dispatch: BaseAttachmentDownloadView,
         }
 
         def function(fn):

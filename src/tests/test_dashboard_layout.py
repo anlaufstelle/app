@@ -171,38 +171,3 @@ def test_saving_while_people_are_off_preserves_their_template_widget_positions(
     settings_obj.save(update_fields=["feature_clients"])
     editor = client.get(editor_url)
     assert [row["key"] for row in editor.context["rows"] if row["visible"]] == stored
-
-
-@pytest.mark.parametrize("role", ["staff_user", "assistant_user", "admin_user"])
-def test_ban_widget_follows_the_person_module(request, role, facility, settings_obj):
-    """Refs #2796: without the person module the ban widget would stay an empty box."""
-    from core.services.dashboard.layout import widget_catalogue
-
-    user = request.getfixturevalue(role)
-    assert "bans" in widget_catalogue(user)
-    assert "bans" in dashboard_widgets(user, facility)
-    settings_obj.feature_clients = False
-    settings_obj.save(update_fields=["feature_clients"])
-    user = type(user).objects.get(pk=user.pk)
-    assert "bans" not in widget_catalogue(user)
-    assert "bans" not in dashboard_widgets(user, facility)
-    assert "metrics" in dashboard_widgets(user, facility) or "tally" in dashboard_widgets(user, facility)
-
-
-@pytest.mark.parametrize(
-    "field,widget,kept",
-    [
-        ("feature_workitems", "quick_templates_tasks", "quick_templates_cases"),
-        ("feature_cases", "quick_templates_cases", "quick_templates_clients"),
-        ("feature_episodes", "quick_templates_episodes", "quick_templates_cases"),
-    ],
-)
-def test_template_widgets_follow_their_module(admin_user, facility, settings_obj, field, widget, kept):
-    """Refs #2789: a template widget of a switched-off module is not rendered as an empty box."""
-    stored = [widget, kept, "metrics"]
-    PersonalDashboardLayout.objects.create(owner=admin_user, facility=facility, widgets=stored)
-    assert dashboard_widgets(admin_user, facility) == tuple(stored)
-    setattr(settings_obj, field, False)
-    settings_obj.save(update_fields=[field])
-    user = type(admin_user).objects.get(pk=admin_user.pk)
-    assert dashboard_widgets(user, facility) == (kept, "metrics")

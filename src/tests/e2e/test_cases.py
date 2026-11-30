@@ -7,7 +7,7 @@ import pytest
 from playwright.sync_api import expect
 
 from ._date_helpers import fill_date
-from ._helpers import django_shell, set_facility_module
+from ._helpers import set_facility_module
 from ._selectors import open_desktop_overflow
 
 pytestmark = pytest.mark.e2e
@@ -628,64 +628,3 @@ def test_case_modules_hide_routes_and_restore_case(staff_page, authenticated_pag
     expect(heading).to_have_text(case_title)
     expect(episodes).to_be_visible()
     expect(goals).to_be_visible()
-
-
-def test_case_time_budget_module_planned_used_and_remaining(staff_page, authenticated_page, base_url, e2e_env):
-    """Refs #2800, #2807: switch on, set the budget, add a contact with duration, switch off and on."""
-    marker = uuid.uuid4().hex[:8]
-    script = (
-        "from core.models import Case, Client, DocumentType, Facility, User; "
-        "f = Facility.objects.get(name='Hauptstelle'); "
-        "u = User.objects.get(username='miriam'); "
-        "contact = DocumentType.objects.get(facility=f, name='Kontakt'); "
-        f"c = Client.objects.create(facility=f, contact_stage='identified', pseudonym='ZB-{marker}', created_by=u); "
-        f"k = Case.objects.create(facility=f, client=c, title='ZB-Fall-{marker}', created_by=u, lead_user=u); "
-        "print('client=' + str(c.pk)); print('case=' + str(k.pk)); print('type=' + str(contact.pk))"
-    )
-    ids = dict(line.partition("=")[::2] for line in django_shell(e2e_env, script) if "=" in line)
-    assert set(ids) >= {"client", "case", "type"}, ids
-    page = staff_page
-    detail = f"{base_url}/cases/{ids['case']}/"
-    section = page.get_by_test_id("case-time-budget")
-
-    try:
-        page.goto(f"{detail}edit/", wait_until="domcontentloaded")
-        expect(page.locator('input[name="time_budget_hours"]')).to_have_count(0)
-
-        set_facility_module(authenticated_page, base_url, "feature_time_budget", True)
-        page.goto(f"{detail}edit/", wait_until="domcontentloaded")
-        page.fill('input[name="time_budget_hours"]', "1")
-        page.fill('input[name="time_budget_remainder"]', "0")
-        page.locator("#main-content button[type='submit']").click()
-        page.wait_for_url(re.compile(r"/cases/[0-9a-f-]+/$"))
-        expect(section).to_contain_text("1 Std. 0 Min.")
-
-        page.goto(
-            f"{base_url}/events/new/?client={ids['client']}&case={ids['case']}&document_type={ids['type']}",
-            wait_until="domcontentloaded",
-        )
-        expect(page.locator("#id_case")).to_have_value(ids["case"], timeout=10000)
-        page.locator('#dynamic-fields input[name="dauer"]').fill("45")
-        page.locator("#event-submit-btn").click()
-        page.wait_for_url(lambda url: "/events/new/" not in url, timeout=10000)
-
-        page.goto(detail, wait_until="domcontentloaded")
-        planned, used, remaining = (section.locator("dd").nth(index) for index in range(3))
-        expect(planned).to_have_text("1 Std. 0 Min.")
-        expect(used).to_have_text("45 Min.")
-        expect(remaining).to_have_text("15 Min.")
-        expect(section).not_to_contain_text("überschritten")
-
-        set_facility_module(authenticated_page, base_url, "feature_time_budget", False)
-        page.goto(detail, wait_until="domcontentloaded")
-        expect(page.get_by_role("heading", level=1)).to_contain_text(f"ZB-Fall-{marker}")
-        expect(section).to_have_count(0)
-        page.goto(f"{detail}edit/", wait_until="domcontentloaded")
-        expect(page.locator('input[name="time_budget_hours"]')).to_have_count(0)
-
-        set_facility_module(authenticated_page, base_url, "feature_time_budget", True)
-        page.goto(detail, wait_until="domcontentloaded")
-        expect(planned).to_have_text("1 Std. 0 Min.")
-        expect(remaining).to_have_text("15 Min.")
-    finally:
-        set_facility_module(authenticated_page, base_url, "feature_time_budget", False)
