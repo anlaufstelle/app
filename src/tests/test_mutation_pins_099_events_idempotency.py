@@ -59,6 +59,7 @@ Test hier tatsaechlich verschluesselt — Standard-Vorgabe der Welle.
 from __future__ import annotations
 
 import pytest
+from django.core.cache import DEFAULT_CACHE_ALIAS, caches
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import RequestFactory
 
@@ -147,7 +148,7 @@ def test_remember_idempotent_result_setzt_die_volle_72h_ttl(monkeypatch):
     def fake_set(key, value, timeout=None):
         calls["timeout"] = timeout
 
-    monkeypatch.setattr("core.services.events.idempotency.cache.set", fake_set)
+    monkeypatch.setattr(caches[DEFAULT_CACHE_ALIAS], "set", fake_set)
     remember_idempotent_result("scope-x", 7, "key-1", "pk-1")
     assert calls["timeout"] == IDEMPOTENCY_TTL_SECONDS
     assert calls["timeout"] == 72 * 3600

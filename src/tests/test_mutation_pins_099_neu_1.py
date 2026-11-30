@@ -79,7 +79,7 @@ from unittest.mock import patch
 import pytest
 from django.core.exceptions import PermissionDenied
 from django.core.files.uploadedfile import SimpleUploadedFile
-from django.db import connection, transaction
+from django.db import DEFAULT_DB_ALIAS, connections, transaction
 from django.db.models.query import QuerySet
 from django.utils import timezone
 
@@ -433,7 +433,10 @@ class TestLockFacilityStorage:
         (zweite Haelfte in GROSSBUCHSTABEN): nicht uebersetzter
         Ausnahmetext (kein ``_()``), den reale Aufrufer im Log/Traceback
         sehen -> volle exakte Zusicherung statt ``match=``."""
-        monkeypatch.setattr(connection, "in_atomic_block", False)
+        # Patch the wrapper behind the proxy: the flag lives in its instance
+        # __dict__, so undo restores it. Through the proxy pytest 9.2 records
+        # it as absent and deletes it for the rest of the worker on undo.
+        monkeypatch.setattr(connections[DEFAULT_DB_ALIAS], "in_atomic_block", False)
 
         with pytest.raises(RuntimeError) as excinfo:
             lock_facility_storage(1)

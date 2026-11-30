@@ -25,7 +25,7 @@ from core.constants import RATELIMIT_MUTATION
 from core.forms.events import DynamicEventDataForm, EventMetaForm
 from core.forms.tally import TallyDataForm
 from core.models import Client, DocumentType, Event
-from core.retention.legal_holds import event_has_active_hold
+from core.retention.legal_holds import event_has_active_hold, has_active_hold
 from core.services.attachments import (
     quota_backstop_audit_boundary,
     stage_uploads,
@@ -240,7 +240,7 @@ class EventCreateView(AssistantOrAboveRequiredMixin, IdempotentCreateMixin, View
             case is not None
             and not meta_form.has_error("case")
             and str(case.client_id) == context.get("client_id")
-            and assignable_cases(request.current_facility, request.user).filter(pk=case.pk).exists()
+            and assignable_cases(request.current_facility, request.user, for_choices=True).filter(pk=case.pk).exists()
         )
         selected = str(case.pk) if allowed else ""
         if meta_form.is_bound:
@@ -1228,8 +1228,14 @@ class EventDetailView(AssistantOrAboveRequiredMixin, View):
             # prueft dessen Papierkorb-Zustand, sonst eine Extra-Query je Aufruf.
             select_related=("document_type", "client", "created_by", "case"),
         )
-        context = build_event_detail_context(event, request.user)
-        context["active_legal_hold"] = event_has_active_hold(event, client_id=event.client_id, case_id=event.case_id)
+        active_legal_hold = event_has_active_hold(event, client_id=event.client_id, case_id=event.case_id)
+        context = build_event_detail_context(event, request.user, active_legal_hold=active_legal_hold)
+        context["active_legal_hold"] = active_legal_hold
+        context["active_client_hold"] = (
+            active_legal_hold
+            and event.client_id is not None
+            and has_active_hold(event.facility_id, "Client", event.client_id)
+        )
         return render(request, "core/events/detail.html", context)
 
 
@@ -1301,6 +1307,8 @@ class EventUpdateView(AssistantOrAboveRequiredMixin, View):
 
     def get(self, request, pk):
         event = self.event
+        if event_has_active_hold(event, client_id=event.client_id, case_id=event.case_id):
+            return redirect("core:event_detail", pk=event.pk)
 
         # Decrypted data as initial_data (skip file markers, both legacy __file__
         # and new __files__ format). Refs #1160: gemeinsame Service-Helfer.

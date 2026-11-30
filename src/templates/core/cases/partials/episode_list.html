@@ -4,7 +4,7 @@
 <div>
     <h2 class="text-[12px] font-bold uppercase tracking-wider text-ink-muted mb-3">{% trans "Episoden" %}</h2>
 
-    {% if case.status == 'open' %}
+    {% if case.status == 'open' and not active_legal_hold %}
     <a href="{% url 'core:episode_create' case_pk=case.pk %}"
        class="inline-flex items-center px-3 py-1.5 mb-3 text-sm bg-accent text-white rounded-md hover:bg-accent">
         {% trans "Neue Episode" %}
@@ -43,6 +43,7 @@
 
             {% entity_dynamic_details episode request.user %}
 
+            {% if not active_legal_hold %}
             <div class="mt-3 flex space-x-2">
                 <a href="{% url 'core:episode_update' case_pk=case.pk pk=episode.pk %}"
                    class="text-sm text-accent hover:text-accent">
@@ -57,6 +58,7 @@
                 </form>
                 {% endif %}
             </div>
+            {% endif %}
         </div>
         {% endfor %}
     </div>

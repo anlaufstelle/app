@@ -10,6 +10,7 @@
         <div>
             <h1 data-mobile-heading class="text-[22px] font-bold text-ink">{% if article %}{% trans "Artikel bearbeiten" %}{% else %}{% trans "Artikel anlegen" %}{% endif %}</h1>
             {% if article %}<p class="mt-1 text-sm text-ink-muted break-words">{{ article.latest_revision.title }}</p>{% endif %}
+            {% if article and document_type %}<p class="mt-1 text-sm text-ink-muted break-words">{% trans "Dokumentationstyp" %} · {{ document_type.name }}</p>{% endif %}
         </div>
         {% if article and not article.archived_at and not current.archived_at %}
         <div class="flex flex-wrap gap-2">
@@ -35,6 +36,7 @@
     {% endif %}
     {% if not article %}{% include "components/_quick_template_choices.html" %}{% endif %}
     {% include "core/knowledge/_editor.html" %}
+    {% if type_selection %}{% include "core/partials/_type_switch_dialog.html" %}{% endif %}
     {% if article and not current %}
     <div class="mt-3 flex flex-wrap gap-x-4">
         <a href="{% url 'core:knowledge_archive' article.pk %}" class="inline-flex min-h-[44px] items-center text-sm text-ink-muted hover:text-ink hover:underline">{% trans "Artikel archivieren" %}</a>

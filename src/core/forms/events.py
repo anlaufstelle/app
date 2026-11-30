@@ -143,7 +143,7 @@ class EventMetaForm(TailwindFormMixin, PinnedClientMixin, forms.Form):
             from core.services.events.case_assignment import assignable_cases
 
             if module_enabled(facility, "cases"):
-                case_qs = assignable_cases(facility, user).select_related("client")
+                case_qs = assignable_cases(facility, user, for_choices=not self.is_bound).select_related("client")
                 self.fields["case"].queryset = case_qs  # type: ignore[attr-defined]
                 self.fields["case"].label_from_instance = _case_label  # type: ignore[attr-defined]
             else:

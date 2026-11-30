@@ -304,6 +304,10 @@
 
     {% block extra_js %}{% endblock %}
 
+    {% if session_fully_authenticated and current_facility %}
+    <script src="{% static 'js/nav-badges.js' %}" data-nav-badges-url="{% url 'core:nav_badges' %}" defer></script>
+    {% endif %}
+
     {# Offline-Modul-Reihenfolge: csrf → csrf-utils → dexie → url-patterns → crypto → offline-db → offline-bundles → offline-revocations → offline-store → offline-queue → offline-client → offline-edit → autosave → sw-register. #}
     {# Refs #1838: offline-store ist ein 4-Datei-Verbund mit EINER Fassade (window.offlineStore); Reihenfolge fix — offline-db legt Fassade + internen Einmal-Kanal an, offline-store (letzte) raeumt ihn ab. #}
     <script src="{% static 'js/csrf.js' %}"></script>
