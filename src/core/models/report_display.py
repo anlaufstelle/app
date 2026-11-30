@@ -18,6 +18,8 @@ class ReportDisplaySetting(models.Model):
     is_visible = models.BooleanField(default=True)
     # A columns-only preference does not opt the card into custom ordering.
     sort_order = models.PositiveIntegerField(null=True)
+    # ``[{"key": ..., "shown": bool}, ...]`` in the chosen order, empty for all
+    # columns; keys missing here are columns added later and get appended.
     columns = models.JSONField(default=list)
     presentation = models.CharField(max_length=10, choices=Presentation.choices, default=Presentation.TABLE)
 

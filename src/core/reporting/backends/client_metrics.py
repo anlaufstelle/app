@@ -197,6 +197,7 @@ class ClientMetricsBackend(DatasetBackend):
     name = _("Beispiel: Personen-Kennzahlen")
     required_module = "clients"
     disclosure_dimensions = frozenset({"person_counts"})
+    value_columns = frozenset({_COUNT_KEY})
     description = _("Zählt die Personen mit mindestens einem Ereignis im Zeitraum, aufgeschlüsselt nach Altersgruppe.")
     snapshot_enabled = False
     # K3-A3 (Refs #1770): Grundgesamtheit sind **Personen** mit mindestens einem

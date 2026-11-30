@@ -490,7 +490,7 @@ class TestRawVisibilityQuerysetCharacterization:
         client.force_login(user)
         # DTO-Bau bewusst neutralisieren: die Assertions laufen auf den vom
         # Queryset gelieferten Attachment-Instanzen samt Annotationen.
-        with patch.object(AttachmentListView, "_build_row", side_effect=lambda _user, attachment: attachment):
+        with patch.object(AttachmentListView, "_build_row", side_effect=lambda _user, attachment, **_flags: attachment):
             return client.get(reverse(LIST_URL_NAME), params or {}).context["attachments"]
 
     def test_staff_raw_queryset_is_owner_scoped_and_sensitivity_filtered(
@@ -765,3 +765,71 @@ class TestOtherViewsKeepTheFullChain:
             )
         )
         assert response.status_code == 200
+
+
+class TestHeldAttachmentsQueryCount:
+    """The hold column for the lead role is resolved per page, not per row (Refs #3123)."""
+
+    def _queries_for_list(self, client):
+        from django.db import connection
+        from django.test.utils import CaptureQueriesContext
+
+        # Warm the session and the login check so both measurements compare page work only.
+        client.get(reverse(LIST_URL_NAME))
+        with CaptureQueriesContext(connection) as queries:
+            response = client.get(reverse(LIST_URL_NAME))
+        assert response.status_code == 200
+        return len(queries), response.context["attachments"]
+
+    def test_hold_column_query_count_is_independent_of_row_count(self, client, facility, lead_user, staff_user):
+        from core.models import LegalHold
+
+        ft = _file_template(facility, "Hold-Datei")
+        event_type = _doc_type(facility, "Ereignis mit Hold-Datei", DocumentType.EntityType.EVENT, file_field=ft)
+        case_type = _doc_type(facility, "Fall mit Hold-Datei", DocumentType.EntityType.CASE, file_field=ft)
+
+        def add_rows(prefix):
+            """One event row of a held case and one case row of another, free person.
+
+            ``owner_has_active_hold`` protects every attachment of a person with a
+            held case, so each batch uses people of its own.
+            """
+            held_person, free_person = (
+                Client.objects.create(facility=facility, pseudonym=f"{prefix}-{name}", created_by=staff_user)
+                for name in ("held", "free")
+            )
+            held = Case.objects.create(
+                facility=facility, client=held_person, title=f"{prefix}-held", document_type=case_type
+            )
+            free = Case.objects.create(
+                facility=facility, client=free_person, title=f"{prefix}-free", document_type=case_type
+            )
+            event = Event.objects.create(
+                facility=facility,
+                client=held_person,
+                case=held,
+                document_type=event_type,
+                occurred_at=timezone.now(),
+                data_json={},
+                created_by=staff_user,
+            )
+            _attach(facility, event, ft, staff_user, f"{prefix}-event.pdf")
+            _attach(facility, free, ft, staff_user, f"{prefix}-case.pdf")
+            LegalHold.objects.create(
+                facility=facility, target_type="Case", target_id=held.pk, created_by=lead_user, reason="AZ"
+            )
+
+        add_rows("first")
+        client.force_login(lead_user)
+        few, rows = self._queries_for_list(client)
+        assert {row["original_filename"]: row["hold_blocked"] for row in rows} == {
+            "first-event.pdf": True,
+            "first-case.pdf": False,
+        }
+
+        add_rows("second")
+        add_rows("third")
+        many, rows = self._queries_for_list(client)
+        assert len(rows) == 6
+        assert sum(row["hold_blocked"] for row in rows) == 3
+        assert many == few

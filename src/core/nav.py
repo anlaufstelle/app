@@ -342,7 +342,7 @@ HANDOVER = NavItem(
     feature="handover",
     testid="nav-handover",
     mobile_testid="mobile-nav-handover",
-    icon="dsgvo",
+    icon="handover",
 )
 ACTIVITIES = NavItem(
     key="activities",
@@ -1169,6 +1169,7 @@ BACKLINK_SOURCES: frozenset[str] = frozenset(
     {
         # Operative lists and their detail pages
         "zeitstrom",
+        "handover",
         "activity_list",
         "event_list",
         "event_detail",

@@ -139,10 +139,53 @@ describe("Offline-Fallback-Kette (Navigationen ohne Netz)", () => {
         handlers.install({ waitUntil: job => { install = job; } });
         await install;
         const files = addAll.mock.calls[0][0];
-        const shells = files.filter(file => file instanceof Request);
+        const shells = files.filter(file => file instanceof Request && file.url.includes("?shell_language="));
         expect(shells).toHaveLength(Object.keys(ALL_SHELLS).length * 2 + 2);
         expect(shells.every(request => request.credentials === "omit")).toBe(true);
         expect(files).toContain("/static/js/offline-shell.js");
+    });
+
+    // Refs #2789: with the task module switched off, the authenticated task
+    // shells answer 404. One credentialed shell would make addAll reject the
+    // whole install, so every shell entry, bare or localized, omits cookies.
+    it("precaches every shell entry, including the bare task shells, without account credentials", async () => {
+        const addAll = vi.fn(async () => {});
+        const { handlers } = workerContext(offlineFetch(), { open: async () => ({ addAll }) });
+        let install;
+        handlers.install({ waitUntil: job => { install = job; } });
+        await install;
+        const files = addAll.mock.calls[0][0];
+        const shellEntries = files.filter(file =>
+            new URL(typeof file === "string" ? file : file.url, ORIGIN).pathname.startsWith("/offline/"));
+        const credentialed = shellEntries.filter(file => !(file instanceof Request) || file.credentials !== "omit");
+        expect(credentialed).toEqual([]);
+        const bare = shellEntries.map(file => file.url).filter(url => !url.includes("?"));
+        expect(bare).toEqual(expect.arrayContaining([
+            `${ORIGIN}/offline/workitem-shell/`,
+            `${ORIGIN}/offline/workitems/`,
+            `${ORIGIN}/offline/`,
+            `${ORIGIN}/offline/conflicts/`,
+        ]));
+        // Static assets keep their plain path; they are public anyway.
+        expect(files).toContain("/static/js/offline-workitem-list.js");
+    });
+
+    it("repairs missing bare task shells without account credentials", async () => {
+        const addAll = vi.fn(async () => {});
+        const cache = { match: async () => undefined, addAll, put: async () => {} };
+        const { handlers } = workerContext(offlineFetch(), {
+            open: async () => cache,
+            match: async () => undefined,
+            keys: async () => [],
+            delete: async () => true,
+        });
+        let task;
+        handlers.message({ data: { type: "CHECK_PRECACHE" }, waitUntil: value => { task = value; } });
+        await task;
+        const requested = addAll.mock.calls.flatMap(call => call[0]);
+        const bareTaskShell = requested.find(file => typeof file !== "string" && file.url === `${ORIGIN}/offline/workitems/`);
+        expect(bareTaskShell?.credentials).toBe("omit");
+        expect(requested).not.toContain("/offline/workitems/");
     });
     it("HX-Partial-GET bekommt das kompakte Banner, NIE eine Voll-Shell", async () => {
         const { status, body } = await offlineNavigate(`${ORIGIN}/clients/`, ALL_SHELLS, {

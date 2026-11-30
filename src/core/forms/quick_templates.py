@@ -9,6 +9,7 @@ from django.utils.translation import gettext_lazy as _
 from core.forms.dynamic import build_dynamic_form_field
 from core.forms.mixins import TailwindFormMixin
 from core.models import DocumentType, FieldTemplate, QuickTemplate
+from core.modules import DOCUMENT_TYPE_MODULES, facility_features
 from core.services.dashboard.quick_templates import (
     CORE_VALUES_KEY,
     filter_template_data,
@@ -29,9 +30,12 @@ class QuickTemplateTypeForm(TailwindFormMixin, forms.Form):
     def __init__(self, *args, facility, active_only=True, **kwargs):
         super().__init__(*args, **kwargs)
         types = DocumentType.objects.for_facility(facility).order_by("entity_type", "name", "pk")
-        cast(forms.ModelChoiceField, self.fields["document_type"]).queryset = (
-            types.filter(is_active=True) if active_only else types
-        )
+        if active_only:
+            # A new choice offers no type of a switched-off module (Refs #2789).
+            features = facility_features(facility)
+            disabled = [kind for kind, module in DOCUMENT_TYPE_MODULES.items() if module not in features]
+            types = types.filter(is_active=True).exclude(entity_type__in=disabled)
+        cast(forms.ModelChoiceField, self.fields["document_type"]).queryset = types
 
 
 class QuickTemplateForm(TailwindFormMixin, forms.ModelForm):

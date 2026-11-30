@@ -460,9 +460,10 @@ const APP_SHELL = [
 ];
 
 function _precacheRequests(paths) {
-    // A disabled facility module can reject an authenticated request. The
-    // per-language public shell remains the same account-neutral scaffold.
-    return paths.map(path => path.includes("?shell_language=")
+    // A disabled facility module can reject an authenticated request. Every
+    // shell, bare or per language, is the same account-neutral scaffold, so
+    // it is fetched without cookies; one 404 would fail the whole addAll.
+    return paths.map(path => SHELL_URLS.includes(path.split("?")[0])
         ? new Request(new URL(path, self.location.origin), { credentials: "omit" })
         : path);
 }

@@ -124,6 +124,7 @@ class NeedleExchangeBalanceBackend(DatasetBackend):
 
     name = _("Beispiel: Spritzentausch-Bilanz")
     disclosure_dimensions = frozenset({"event_counts"})
+    value_columns = frozenset({"events", "summe_ausgabe", "summe_rueckgabe", "saldo"})
     description = _("Summiert Ausgabe und Rückgabe des Spritzentauschs im Zeitraum und bildet den Saldo.")
     snapshot_enabled = False
     # K3-A3 (Refs #1770/#1754): ``events`` zaehlt NICHT alle Ereignisse des

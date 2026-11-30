@@ -199,7 +199,7 @@ class TestHandoverPage:
     def test_handover_mode_accessible(self, authenticated_page, base_url):
         """Die Übergabe zeigt die Statistiken-Sektion."""
         page = authenticated_page
-        page.goto(f"{base_url}/uebergabe/", wait_until="domcontentloaded")
+        page.goto(f"{base_url}/handover/", wait_until="domcontentloaded")
         assert page.locator("h2:has-text('Statistiken')").is_visible()
 
     def test_handover_navigation_visible(self, authenticated_page, base_url):
@@ -213,7 +213,7 @@ class TestHandoverPage:
     def test_handover_shows_stats(self, authenticated_page, base_url):
         """Der Übergabe-Modus zeigt die Statistiken-Sektion mit 'Kontakte'."""
         page = authenticated_page
-        page.goto(f"{base_url}/uebergabe/", wait_until="domcontentloaded")
+        page.goto(f"{base_url}/handover/", wait_until="domcontentloaded")
         # Stats section should show "Kontakte" label
         assert page.locator("text=Kontakte").count() > 0
 

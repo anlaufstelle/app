@@ -83,7 +83,7 @@ AUTHENTICATED_PAGES = [
     # Refs #2042: die Uebergabe hatte bis hierher gar keinen axe-Lauf (die
     # Ready-Selektor ist der Notiz-Container: er steht erst, wenn der
     # Uebergabe-Zweig gerendert wurde, und ist rollenunabhaengig ab Fachkraft.
-    ("uebergabe", "/uebergabe/", "#handover-note"),
+    ("uebergabe", "/handover/", "#handover-note"),
 ]
 
 SUPER_ADMIN_PAGES = [

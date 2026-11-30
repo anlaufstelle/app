@@ -129,3 +129,23 @@ def test_episode_template_case_picker_offers_only_open_cases(client, facility, s
     assert case_closed.title not in response.content.decode()
     # The picker is entered from the start page, which lives at / (Refs #2991).
     assert response.context["back_link"]["url"] == reverse("core:home")
+
+
+def test_episode_template_case_picker_leaves_out_held_cases(client, facility, admin_user, staff_user, case_open):
+    """The picker offers no case whose episodes a legal hold freezes (Refs #3123)."""
+    from core.retention.legal_holds import create_hold_for_target, dismiss_legal_hold
+
+    template = make_template(facility, "episode")
+    free = Case.objects.create(facility=facility, client=case_open.client, title="Freier Fall", created_by=staff_user)
+    client.force_login(staff_user)
+    picker = reverse("core:quick_template_episode_case")
+    held_path = reverse("core:episode_create", kwargs={"case_pk": case_open.pk})
+    free_path = reverse("core:episode_create", kwargs={"case_pk": free.pk})
+    hold = create_hold_for_target(facility, target_type="Case", target_id=case_open.pk, user=admin_user, reason="AZ")
+
+    content = client.get(picker, {"template": template.pk}).content.decode()
+    assert held_path not in content
+    assert free_path in content
+
+    dismiss_legal_hold(hold, admin_user)
+    assert held_path in client.get(picker, {"template": template.pk}).content.decode()

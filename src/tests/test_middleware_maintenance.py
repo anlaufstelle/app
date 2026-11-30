@@ -221,3 +221,47 @@ class TestMaintenanceOffSwitchReachable:
         with override_settings(MAINTENANCE_FLAG_FILE=flag_file):
             response = MaintenanceModeMiddleware(lambda r: sentinel)(RequestFactory().get(path))
         assert (response is sentinel) is passes
+
+
+SCRIPT_PREFIX = "/sub"
+
+
+class TestMaintenanceWhitelistBelowAScriptPrefix:
+    """The whitelist compares the routed path (``path_info``), so it also holds
+    when the app runs below a ``SCRIPT_NAME`` prefix (Refs #2036)."""
+
+    @staticmethod
+    def _call(flag_file, path, script_name=SCRIPT_PREFIX):
+        open(flag_file, "w").close()
+        sentinel = object()
+        request = RequestFactory().get(path, SCRIPT_NAME=script_name)
+        with override_settings(MAINTENANCE_FLAG_FILE=flag_file):
+            response = MaintenanceModeMiddleware(lambda r: sentinel)(request)
+        return request, response is sentinel
+
+    @pytest.mark.parametrize(
+        "path",
+        ["/health/", "/static/css/app.css", "/system/maintenance/", "/sudo/", "/login/", "/mfa/verify/"],
+    )
+    def test_whitelisted_path_passes_below_the_prefix(self, flag_file, path):
+        request, passed = self._call(flag_file, path)
+
+        assert request.path == SCRIPT_PREFIX + path
+        assert passed is True
+
+    @pytest.mark.parametrize(
+        ("path", "script_name"),
+        [
+            ("/clients/", SCRIPT_PREFIX),
+            ("/system/", SCRIPT_PREFIX),
+            # The prefix inside the routed path is no whitelisted path.
+            (SCRIPT_PREFIX + "/health/", SCRIPT_PREFIX),
+            # Mounted at a whitelisted prefix: the mount point exempts nothing.
+            ("/clients/", "/static"),
+        ],
+        ids=["page", "system", "prefix-inside-routed-path", "mounted-at-whitelisted-prefix"],
+    )
+    def test_other_paths_stay_in_maintenance_below_a_prefix(self, flag_file, path, script_name):
+        _, passed = self._call(flag_file, path, script_name)
+
+        assert passed is False

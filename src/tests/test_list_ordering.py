@@ -588,3 +588,26 @@ def test_record_ids_order_all_filtered_rows_before_pagination(
     ordering = response.context["list_ordering"]
     assert any(column["key"] == "own:base:id" for column in ordering["columns"])
     assert b'<option value="-own:base:id" selected>' in response.content
+
+
+@pytest.mark.parametrize("sort", ["", "own:base:pseudonym", "-own:base:pseudonym", "own:base:stage"])
+def test_client_list_orders_with_the_database_collation(client, facility, staff_user, sort):
+    """Refs #2796 (decision 6): the person list keeps the database collation, no forced "C" collation."""
+    from django.db import connection
+    from django.test.utils import CaptureQueriesContext
+
+    for name in ("Zora", "anna", "Ärger"):
+        Client.objects.create(facility=facility, pseudonym=name)
+    client.force_login(staff_user)
+    with CaptureQueriesContext(connection) as queries:
+        response = client.get("/clients/", {"sort": sort} if sort else {})
+    assert response.status_code == 200
+    listing = [
+        q["sql"] for q in queries.captured_queries if 'FROM "core_client"' in q["sql"] and "ORDER BY" in q["sql"]
+    ]
+    assert listing
+    assert not [sql for sql in listing if "COLLATE" in sql.upper()]
+    if sort in ("", "own:base:pseudonym"):
+        ordered = Client.objects.filter(facility=facility).order_by("pseudonym", "pk")
+        expected = list(ordered.values_list("pk", flat=True))
+        assert [row.pk for row in response.context["clients"]] == expected

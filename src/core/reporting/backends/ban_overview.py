@@ -214,6 +214,7 @@ class BanOverviewBackend(DatasetBackend):
 
     name = _("Beispiel: Hausverbots-Übersicht")
     disclosure_dimensions = frozenset({"event_counts"})
+    value_columns = frozenset({_COUNT_KEY})
     description = _("Zählt die im Zeitraum ausgesprochenen und abgelaufenen Hausverbote sowie den Bestand am Stichtag.")
     snapshot_enabled = False
     # K3-A3 (Refs #1770): gezaehlt werden Hausverbots-Ereignisse, nicht Personen

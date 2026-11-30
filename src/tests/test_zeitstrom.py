@@ -413,6 +413,20 @@ class TestZeitstromUebergabeMode:
         assert followed.status_code == 200
         assert followed.redirect_chain[-1] == (reverse("core:handover", query=selection), 302)
 
+    def test_handover_lives_under_english_paths(self, client, staff_user, time_filter_frueh):
+        """Decision 8 (#2791): page under /handover/, note under /handover/note/."""
+        client.force_login(staff_user)
+        assert reverse("core:handover") == "/handover/"
+        assert reverse("core:handover_note") == "/handover/note/"
+        assert client.get("/handover/").status_code == 200
+        assert client.get("/uebergabe/").status_code == 404
+        assert client.get("/uebergabe/notiz/").status_code == 404
+
+        shift = str(time_filter_frueh.pk)
+        followed = client.get(f"/?view=uebergabe&date=2026-04-15&time_filter={shift}&type=events", follow=True)
+        assert followed.status_code == 200
+        assert followed.redirect_chain[-1] == (f"/handover/?date=2026-04-15&time_filter={shift}", 302)
+
     def test_handover_has_separate_navigation_and_no_feed_tab(self, client, assistant_user):
         client.force_login(assistant_user)
         feed = client.get(reverse("core:zeitstrom"))

@@ -316,6 +316,19 @@ def test_contacts_has_its_own_family_and_navigation_entries():
     assert nav.CONTACTS.icon == "contacts"
 
 
+def test_handover_has_its_own_rendered_icon():
+    """The handover entry must not borrow another sidebar entry's symbol (Refs #2791)."""
+    from django.template.loader import render_to_string
+
+    def rendered(icon):
+        return render_to_string("partials/_nav_icons.html", {"icon": icon})
+
+    handover_icon = rendered(nav.HANDOVER.icon)
+    assert "<svg" in handover_icon
+    others = {item.key: rendered(item.icon) for item in nav.all_items() if item is not nav.HANDOVER and item.icon}
+    assert [key for key, icon in others.items() if icon == handover_icon] == []
+
+
 @pytest.mark.parametrize("role", [*User.Role.values, ""])
 def test_contacts_visibility_matches_assistant_gate(role):
     user = User(role=role)

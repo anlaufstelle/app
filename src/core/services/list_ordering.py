@@ -5,7 +5,7 @@ from urllib.parse import parse_qs, urlencode, urlsplit, urlunsplit
 from django.core.exceptions import ValidationError
 from django.db.models import Case, CharField, F, Func, Q, Value, When
 from django.db.models.fields.json import KeyTextTransform, KeyTransform
-from django.db.models.functions import Coalesce, Collate, Concat, NullIf, Trim
+from django.db.models.functions import Coalesce, Concat, NullIf, Trim
 from django.db.models.lookups import Exact
 from django.http import QueryDict
 from django.utils.translation import gettext as _
@@ -247,9 +247,6 @@ def apply_list_ordering(qs, request, kind):
         condition &= Q(is_anonymous=False)
     if condition:
         expression = Case(When(condition, then=expression))
-    if kind == "clients" and column["key"] in LOCAL_CLIENT_SORT_KEYS and column["base"] != "last_contact":
-        # The encrypted local list uses the same Unicode code point order.
-        expression = Collate(expression, "C")
     return qs.alias(_list_sort_value=expression).order_by(
         F("_list_sort_value").desc(nulls_last=True)
         if value.startswith("-")

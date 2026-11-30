@@ -171,6 +171,7 @@ class CaseMetricsBackend(DatasetBackend):
     name = _("Beispiel: Fall-Kennzahlen")
     required_module = "cases"
     disclosure_dimensions = frozenset({"case_counts"})
+    value_columns = frozenset({_COUNT_KEY})
     description = _("Zählt die im Zeitraum angelegten und abgeschlossenen Fälle sowie den Fallbestand am Stichtag.")
     snapshot_enabled = False
     # K3-A3 (Refs #1770): Die Grundgesamtheit sind **Faelle**, nicht Ereignisse
