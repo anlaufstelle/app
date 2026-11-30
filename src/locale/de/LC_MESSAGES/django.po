@@ -18407,8 +18407,8 @@ msgstr "Ein Balkendiagramm benötigt die Spalten „%(category)s“ und „%(val
 msgid "Es gibt noch keine Berichte."
 msgstr "Es gibt noch keine Berichte."
 
-msgid "Im Bereich Statistik ausgeblendet."
-msgstr "Im Bereich Statistik ausgeblendet."
+msgid "Der Bericht ist für diese Einrichtung derzeit nicht verfügbar und erscheint nicht im Bereich Statistik."
+msgstr "Der Bericht ist für diese Einrichtung derzeit nicht verfügbar und erscheint nicht im Bereich Statistik."
 
 msgid "In der Statistik werden derzeit keine Berichtskarten angezeigt."
 msgstr "In der Statistik werden derzeit keine Berichtskarten angezeigt."

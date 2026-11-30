@@ -18315,8 +18315,8 @@ msgstr "A bar chart requires the ‘%(category)s’ and ‘%(value)s’ columns.
 msgid "Es gibt noch keine Berichte."
 msgstr "There are no reports yet."
 
-msgid "Im Bereich Statistik ausgeblendet."
-msgstr "Hidden in Statistics."
+msgid "Der Bericht ist für diese Einrichtung derzeit nicht verfügbar und erscheint nicht im Bereich Statistik."
+msgstr "The report is currently not available for this facility and does not appear in Statistics."
 
 msgid "In der Statistik werden derzeit keine Berichtskarten angezeigt."
 msgstr "There are currently no report cards shown in Statistics."
