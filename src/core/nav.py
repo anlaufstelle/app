@@ -1169,6 +1169,7 @@ BACKLINK_SOURCES: frozenset[str] = frozenset(
     {
         # Operative lists and their detail pages
         "zeitstrom",
+        "handover",
         "activity_list",
         "event_list",
         "event_detail",
