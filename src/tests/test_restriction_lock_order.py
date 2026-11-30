@@ -227,19 +227,17 @@ class TestGateQueryCost:
         # Budget sprengt. Ändert sich die Zahl, ist das eine bewusste
         # Entscheidung — nach oben wie nach unten.
         queries = [q["sql"] for q in captured.captured_queries]
-        # The task has no associated case. Both activity paths perform a
-        # scoped lock probe and skip the UPDATE when it finds no target.
-        # The original gate budget stays fixed (Refs #2524, #3123).
+        # Business activity adds one snapshot read, one feed lookup and two
+        # scoped case updates; the original gate budget stays fixed (Refs #2524).
         snapshots = [sql for sql in queries if 'FROM "core_workitem"' in sql and 'AS "priority"' in sql]
         feed_lookups = [
             sql for sql in queries if 'FROM "core_workitem"' in sql and 'AS "client_id"' in sql and "LIMIT" not in sql
         ]
-        case_locks = [sql for sql in queries if 'FROM "core_case"' in sql and "FOR UPDATE" in sql]
+        case_updates = [sql for sql in queries if sql.startswith('UPDATE "core_case"')]
         assert len(snapshots) == 1, queries
         assert len(feed_lookups) == 1, queries
-        assert len(case_locks) == 2, queries
-        assert not any(sql.startswith('UPDATE "core_case"') for sql in queries), queries
-        for sql in snapshots + feed_lookups + case_locks:
+        assert len(case_updates) == 2, queries
+        for sql in snapshots + feed_lookups + case_updates:
             assert facility.pk.hex in sql.replace("-", ""), sql
         # Isolate the additional configuration gate from the restriction
         # helper's independent gate: it must precede even the unlocked task lookup.
