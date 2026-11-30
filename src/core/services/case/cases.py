@@ -146,7 +146,7 @@ def create_case(
     # Art.-18-Gate (Refs #2045): ein neuer Fall ist neue inhaltliche
     # Verarbeitung, nicht Speicherung des Bestands.
     _lock_case_creation_protection(facility.pk)
-    if Settings.objects.filter(Q(feature_clients=False) | Q(feature_cases=False), facility=facility).exists():
+    if Settings.objects.for_facility(facility).filter(Q(feature_clients=False) | Q(feature_cases=False)).exists():
         raise ValidationError(_("Das Modul „Fälle“ ist ausgeschaltet."))
     assert_processing_allowed(client, lock=True)
     # Widerruf der Person auf der eben gesperrten Zeile: die Instanz stammt
