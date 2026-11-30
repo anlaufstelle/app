@@ -342,7 +342,7 @@ HANDOVER = NavItem(
     feature="handover",
     testid="nav-handover",
     mobile_testid="mobile-nav-handover",
-    icon="dsgvo",
+    icon="handover",
 )
 ACTIVITIES = NavItem(
     key="activities",
