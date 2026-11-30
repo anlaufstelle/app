@@ -659,6 +659,8 @@ Alle Module sind bei der Installation eingeschaltet. Änderungen erscheinen im A
 | Dateien | – | Dateifelder, Liste und Downloads entfallen in der Arbeitsoberfläche. |
 | Übergabe | – | Menüpunkt „Übergabe“, Startseiten-Kachel und Notizbearbeitung entfallen. Für bereits gespeicherte Notizen gilt ihre Löschfrist. |
 
+**Personen ausschalten.** Das Formular lässt das Ausschalten erst zu, wenn kein aktiver Dokumentationstyp eine Mindest-Kontaktstufe verlangt und keine Person ein aktives Hausverbot hat. Hausverbot-Typen tragen immer eine Mindeststufe; deaktivieren Sie sie vorher. Die Meldung nennt die betroffenen Typen und Hausverbote. Solange das Modul aus ist, lässt sich kein Typ mit Mindeststufe aktivieren. Beim Wiedereinschalten kehren deaktivierte Typen und geänderte Mindeststufen nicht von selbst zurück. Kontakte und Aufgaben mit Personenbezug fehlen bis zum Wiedereinschalten in Zeitstrom, Ereignisliste, Suche und Übergabe. Die Ereignisliste (CSV) der Statistik enthält weiter alle Kontakte, die Personenspalten bleiben leer; „Gesamtkontakte“ zählt ebenfalls alle Kontakte.
+
 Die Aufbewahrungsregeln und die vorgesehenen Datenschutz-Exporte gelten für vorhandene Daten. Eine Awareness-Einrichtung kann mit ausgeschalteten Personen, Fällen und Dateien starten. Eine Beratungsstelle mit Fallarbeit lässt Personen und Fälle eingeschaltet.
 
 | Feld | Standardwert | Beschreibung |
@@ -2431,6 +2433,8 @@ Für die Bearbeitung von Anfragen betroffener Personen stehen folgende administr
 | Löschung (Art. 17) | Löschantrag über die Anwendung stellen (4-Augen-Prinzip) |
 | Einschränkung (Art. 18) | **Sperrvermerk** an der Personenakte setzen — siehe unten |
 | Datenportabilität (Art. 20) | Export-Funktion in der Anwendung |
+
+**Ohne Modul Personen.** Ist das Modul **Personen** ausgeschaltet, ist die Personenakte für alle Rollen gesperrt. Leitung und Anwendungsbetreuung öffnen gespeicherte Personen dann unter **Datenschutz → Betroffenenrechte** (`/datenschutz/betroffenenrechte/`). Dort stehen Auskunft als PDF, Datenexport als JSON, Berichtigung, Löschantrag, Einschränkung und Legal Hold bereit, für die Anwendungsbetreuung auch Wiederherstellen und Anonymisieren aus dem Papierkorb. Jede Aktion erscheint im Audit-Log. Die Auskunft führt Anhänge mit ihren Metadaten auf. Die Datei selbst gibt nur der Download in der Akte heraus; ist dafür das Modul **Dateien** oder das Modul des Datensatzes ausgeschaltet, schalten Sie es für die Herausgabe vorübergehend ein.
 
 #### Einschränkung der Verarbeitung: der Sperrvermerk (Art. 18 DSGVO, Refs #2045)
 

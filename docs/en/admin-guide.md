@@ -650,13 +650,15 @@ All modules are enabled by default. Changes appear in the audit log and reach of
 
 | Module | Prerequisite | Effect of disabling it |
 | --- | --- | --- |
-| People | – | The work area switches to anonymous mode. Resolve active minimum contact stages and entry bans first. Leads can act on retained records under **Data protection → Data subject rights**. |
+| People | – | The work area switches to anonymous mode. Resolve active minimum contact stages and entry bans first. Managers can act on retained records under **Privacy → Data subject rights**. |
 | Cases | People | Case records, contact links and case reports are hidden along with the two submodules. |
 | Episodes | Cases | Episode views and assignments are hidden. |
 | Outcome goals | Cases | Outcome goals and milestones are hidden from case records. |
 | Tasks | – | Tasks are hidden from navigation, the home page, the timeline and handover. |
 | Files | – | File fields, the list and downloads are hidden from the work area. |
 | Handover | – | The Handover menu item, Home widget and note editor are hidden. Stored notes follow their retention period. |
+
+**Turning off People.** The form allows this only when no active document type requires a minimum contact stage and no person has an active entry ban. Entry ban types always carry a minimum stage; deactivate them first. The message names the affected types and entry bans. While the module is off, no type with a minimum stage can be activated. Turning the module back on does not restore deactivated types or changed minimum stages. Contacts and tasks linked to a person are missing from the Timeline, event list, search and handover until the module is turned back on. The statistics event list (CSV) still contains every contact, with empty person columns; “Total contacts” also counts every contact.
 
 Retention rules and the designated data protection exports apply to stored data. An awareness facility can start with People, Cases and Files disabled. A counseling facility that manages cases keeps People and Cases enabled.
 
@@ -2432,6 +2434,8 @@ The following administrative capabilities are available for handling requests fr
 | Restriction (Art. 18) | Set a **restriction marker** on the client record — see below |
 | Data portability (Art. 20) | Export function in the application |
 
+**Without the People module.** If the **People** module is turned off, the person record is unavailable to every role. Managers and application support then open stored people under **Privacy → Data subject rights** (`/datenschutz/betroffenenrechte/`). The page offers the access report as PDF, the JSON export, rectification, deletion requests, restriction and legal hold; application support can also restore and anonymize people from the trash. Every action is recorded in the audit log. The access report lists attachments with their metadata. Only the download in the record releases the file itself; if the **Files** module or the record's module is turned off, turn it on temporarily to release the file.
+
 #### Restriction of processing: the restriction marker (Art. 18 GDPR, Refs #2045)
 
 Where a client contests the accuracy of their data, or where any other ground under Art. 18(1) applies, set a **restriction marker** on the client record. Its effect:
@@ -2689,5 +2693,5 @@ Person anonymization clears these dynamic fields as well as related titles and g
 
 <!-- translation-source: docs/admin-guide.md -->
 <!-- translation-version: v0.99.12 -->
-<!-- source-hash: 73a425c64326420b7290dffb13bf3afcc6c5e565 -->
+<!-- source-hash: ab669cc8a647b3d722b7307fab07bec0b4935cc1 -->
 <!-- translation-date: 2026-11-30 -->

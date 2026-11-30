@@ -19,6 +19,10 @@
 
 ## B. Betroffenenrechte (Art. 12–22 DSGVO)
 
+Unter **Datenschutz → Betroffenenrechte** finden Leitung und Anwendungsbetreuung gespeicherte Personen nach Pseudonym, auch wenn das Modul **Personen** ausgeschaltet ist (Anonymbetrieb). Dort stehen Auskunft und Datenexport, Berichtigung, Löschantrag, Einschränkung und Legal Hold bereit; Auskunft und Export verlangen eine erneute Anmeldung. Aufbewahrungsfristen und bestehende Holds gelten im Anonymbetrieb weiter. Die Auskunft führt Anhänge mit ihren Metadaten auf, die Datei selbst gibt nur der Download in der Akte heraus. Ist dafür das Modul **Dateien** oder das Modul des Datensatzes ausgeschaltet, schaltet die Anwendungsbetreuung es für die Herausgabe vorübergehend ein.
+
+Die zugrunde liegenden Verfahren betreffen Anhänge, Berichtigung, Suche, Falllöschung, Zusammenführung und Altersgruppen. [ADR 039](adr/039-owner-generische-dateianhaenge.md), [ADR 041](adr/041-berichtigungsworkflow-intern.md), [ADR 043](adr/043-suchraum-volltextsuche.md), [ADR 044](adr/044-fall-loeschpfad.md), [ADR 045](adr/045-personen-merge.md), [ADR 047](adr/047-altersgruppen-systemweit-fix.md).
+
 | Recht | Verweis | Für |
 |---|---|---|
 | Art. 13/14 Informationspflichten | [Informationspflichten](../src/core/dsgvo_templates/informationspflichten.md) | [Träger] [Auditor] |

@@ -571,9 +571,7 @@ An jedes Ereignis kann eine Datei angehängt werden – z. B. ein eingescanntes 
 
 ## 3a. Dateien-Übersicht
 
-Die Dateien-Übersicht ist verfügbar, wenn Ihre Einrichtung das Modul **Dateien** aktiviert hat.
-
-Die Übersicht steht bei eingeschaltetem Modul **Dateien** zur Verfügung. Nach dem Wiedereinschalten können Sie die noch gespeicherten Dateien wieder öffnen.
+Die Dateien-Übersicht ist verfügbar, wenn Ihre Einrichtung das Modul **Dateien** aktiviert hat. Nach dem Wiedereinschalten können Sie die noch gespeicherten Dateien wieder öffnen.
 
 Die **Dateien-Seite** (`/attachments/`, Sidebar-Eintrag **Dateien**) zeigt alle Anhänge Ihrer Einrichtung in einer durchsuchbaren Liste — ohne vorher den jeweiligen Datensatz öffnen zu müssen. Sie umfasst Dateien an **Ereignissen, Personen und Fällen**.
 
@@ -635,6 +633,8 @@ Neben dem Download trägt jede Zeile für **Leitungen und Administration** ein P
 ## 4. Personen verwalten
 
 Personen sollen in Anlaufstelle unter Pseudonymen erfasst werden. Das Pseudonym ist der primäre Identifikator; die Anwendung kann Klarnamen technisch nicht verhindern.
+
+**Ohne Modul Personen (Anonymbetrieb).** Schaltet die Anwendungsbetreuung das Modul **Personen** aus, entstehen nur noch anonyme Kontakte: Das Kontaktformular hat kein Personenfeld und weist auf die anonyme Erfassung hin. Personenliste, Personenakten und Fälle sind dann nicht erreichbar. Gespeicherte Personen bleiben erhalten; sie und ihre Kontakte und Aufgaben sind bis zum Wiedereinschalten auch in Zeitstrom, Ereignisliste, Suche und Übergabe ausgeblendet. Anfragen betroffener Personen bearbeiten Leitung und Anwendungsbetreuung in dieser Zeit unter **Datenschutz → Betroffenenrechte** (siehe [Admin-Handbuch § 7.6](admin-guide.md#76-betroffenenrechte-art-1520-dsgvo)).
 
 **Pseudonyme und Titel:** Pseudonyme von Personen sowie Titel von Fällen, Episoden und Aufgaben kurz halten. Keine Klarnamen und keine Angaben nach Art. 9 DSGVO eintragen: Diese Navigationsfelder werden unverschlüsselt gespeichert; eine technische Erkennung aller solchen Inhalte gibt es nicht. Details gehören ins passende Zusatzfeld. Die mitgelieferten Standardfelder `client-notes` und `standard-description` sind verschlüsselt und erhöht, `workitem-details` ist verschlüsselt und normal. Das gilt nur, solange die jeweilige Feldverschlüsselung aktiviert bleibt. Assistenz kann Aufgabendetails lesen, nicht die erhöhten Standardfelder von Person, Fall oder Episode.
 
@@ -715,8 +715,6 @@ Was dabei passiert:
 ---
 
 ## 5. Hinweise und Aufgaben (WorkItems)
-
-Dieser Bereich ist verfügbar, wenn Ihre Einrichtung das Modul **Aufgaben** aktiviert hat.
 
 Aufgaben und Wiedervorlagen erscheinen, wenn Ihre Einrichtung das Modul **Aufgaben** aktiviert hat. Bei ausgeschaltetem Modul entfallen die Aufgabenansichten auch im zuletzt synchronisierten Offline-Modus. Nach dem Wiedereinschalten sind gespeicherte Aufgaben wieder erreichbar.
 
@@ -949,7 +947,7 @@ Die Charts aktualisieren sich automatisch beim Wechsel des Zeitraums.
 
 ### Ereignisliste (CSV, intern)
 
-Die Übersicht bietet **„Ereignisliste (CSV, intern, mit Pseudonymen)“**. Die Datei enthält Einzelereignisse des gewählten Zeitraums, bei gewähltem Dokumentationstyp nur diesen Typ. Statische Spalten sind Datum, Uhrzeit, Dokumentationstyp, Person, Kontaktstufe und Altersgruppe; hinzu kommen die für Ihre Rolle sichtbaren dynamischen Felder, ausgenommen Dateifelder (Anhänge bleiben im geschützten Dateidownload). Die Spalte **„Person“** kann ein Pseudonym enthalten. Pseudonyme bleiben personenbezogen: Dies ist **keine anonymisierte Statistik**. Eine Weitergabe setzt eine passende Rechtsgrundlage voraus; für Zahlen nach außen nutzen Sie die Datensatz-Berichte.
+Die Übersicht bietet **„Ereignisliste (CSV, intern, mit Pseudonymen)“**. Die Datei enthält Einzelereignisse des gewählten Zeitraums, bei gewähltem Dokumentationstyp nur diesen Typ. Statische Spalten sind Datum, Uhrzeit, Dokumentationstyp, Person, Kontaktstufe und Altersgruppe; hinzu kommen die für Ihre Rolle sichtbaren dynamischen Felder, ausgenommen Dateifelder (Anhänge bleiben im geschützten Dateidownload). Die Spalte **„Person“** kann ein Pseudonym enthalten. Pseudonyme bleiben personenbezogen: Dies ist **keine anonymisierte Statistik**. Eine Weitergabe setzt eine passende Rechtsgrundlage voraus; für Zahlen nach außen nutzen Sie die Datensatz-Berichte. Ist das Modul **Personen** ausgeschaltet, enthält die Datei weiterhin alle Kontakte des Zeitraums, die Spalten Person, Kontaktstufe und Altersgruppe bleiben dann leer.
 
 1. Wählen Sie im Statistik-Dashboard Zeitraum und gegebenenfalls Dokumentationstyp.
 2. Tragen Sie optional **Empfänger** und **Zweck** in der Exportleiste ein.
@@ -1086,7 +1084,7 @@ Für Einsätze ohne verlässliche Internetverbindung — etwa bei aufsuchender A
 - **Personen, Aufgaben und Zeitstrom bleiben an ihrer gewohnten Adresse verfügbar:** Die **Personenliste** (`/clients/`), die **Aufgabenliste** (`/workitems/`) und der **Zeitstrom** (`/timeline/`) rendern offline denselben lokalen Ausschnitt wie online — aus Ihren mitgenommenen Personen zusammengestellt, in gewohnter Optik. Die Aufgabenliste und der Zeitstrom zeigen dabei auch **anonyme bzw. personlose Einträge** (Standalone-Aufgaben, Kontakte ohne Personenbezug), klar als solche markiert; der Zeitstrom ist bewusst als „lokale Chronik" gekennzeichnet — er zeigt nur die offline verfügbaren Vorgänge, nicht die vollständige Historie der Einrichtung. Eine separate Offline-Startseite brauchen Sie dafür nicht mehr. Die Offline-Aufgabenliste nennt wie die Online-Liste je Aufgabe die ID, offline in voller Länge und ohne Link.
 - Öffnen Sie eine mitgenommene Person wie gewohnt über ihre Detailseite — die Ansicht bleibt an der **normalen Adresse** und wird aus dem verschlüsselten Offline-Speicher aufgebaut. Der Kopf zeigt den lokalen Datenstand. Vollständige Fallakten und Dateien sind online verfügbar.
 - **Zeitstrom offline filtern.** Wählen Sie Datum und Dokumentationstyp für den lokalen Ausschnitt. Die Strichliste zeigt den letzten bestätigten Serverstand und die wartenden oder abgelehnten Zählungen im jeweiligen Zeitfenster.
-- **Personen offline finden.** Die Kopfsuche durchsucht die Pseudonyme der mitgenommenen Personen. Kontaktstufe, Altersgruppe und Sortierung funktionieren auf diesem Vorrat. Eine Suche aus der geöffneten Adresse bleibt beim Rückweg aus dem Dossier erhalten. Neu eingegebener Offline-Suchtext bleibt im geöffneten Tab. Bei einer persönlichen Ansicht oder einem Feldfilter können Sie **Lokalen Bestand anzeigen** wählen. Damit öffnen Sie die Personenliste mit den lokal verfügbaren Filtern.
+- **Personen offline finden.** Die Kopfsuche durchsucht die Pseudonyme der mitgenommenen Personen. Kontaktstufe, Altersgruppe und Sortierung funktionieren auf diesem Vorrat; die Reihenfolge entspricht der Online-Liste. Eine Suche aus der geöffneten Adresse bleibt beim Rückweg aus dem Dossier erhalten. Neu eingegebener Offline-Suchtext bleibt im geöffneten Tab. Bei einer persönlichen Ansicht oder einem Feldfilter können Sie **Lokalen Bestand anzeigen** wählen. Damit öffnen Sie die Personenliste mit den lokal verfügbaren Filtern.
 - **Offline navigieren.** Die Seitenleiste und die mobile Navigation markieren den aktuellen Bereich. Unter **Neu erstellen** erscheinen die Aktionen, für die Ihre Berechtigung und die vorbereiteten Daten ausreichen. Weitere Ziele öffnen wieder, sobald der Server erreichbar ist. Die Kopfzeile zeigt die Offline-Ansicht, einen Serverausfall und wartende Änderungen an.
 - **Aufgaben offline filtern und bearbeiten:** Die Aufgabenliste gruppiert lokal verfügbare Aufgaben nach **Offen**, **In Bearbeitung** und **Erledigt**. Sie können nach Typ, Priorität, Zuweisung, Fälligkeit und Status filtern. Öffnen Sie eine Aufgabe über ihren Titel, um sie mit der nötigen Bearbeitungsberechtigung zu ändern. Das gilt auch für Aufgaben ohne Personenzuordnung. **Aufgaben** führt zur gefilterten Liste zurück. Berechtigte können den Status direkt in der Liste ändern. Hat jemand dieselbe Aufgabe inzwischen online geändert, erscheint die lokale Änderung unter **Nicht übertragene Änderungen** zur Prüfung.
 - Sie können **neue Ereignisse erfassen** (über **„Kontakt dokumentieren"**) und **bestehende bearbeiten**; die Einträge werden verschlüsselt lokal gespeichert (AES-GCM-256; der Schlüssel wird aus Ihrem Passwort abgeleitet) und bei Verbindung automatisch gesendet. **Datei-Anhänge** können offline nicht erfasst werden — reichen Sie sie nach, sobald Sie online sind.
@@ -1190,7 +1188,7 @@ Das Audit-Log (`/audit/`) protokolliert automatisch sicherheitsrelevante Aktione
 
 Nicht jeder Kontakt mit einer Person steht für sich allein. Wenn die Zusammenarbeit mit einer Person über einen längeren Zeitraum läuft – z. B. ein Beratungsprozess, eine Krisenbegleitung oder eine Wohnungsvermittlung – können Sie diese Arbeit in einem **Fall** bündeln.
 
-Ein Fall bündelt thematisch zusammengehörige Kontakte. Die Anwendungsbetreuung kann Fallmanagement für die Einrichtung einschalten. **Episoden** und **Wirkungsziele** erscheinen in der Fallakte, wenn das jeweilige Modul eingeschaltet ist.
+Ein Fall bündelt thematisch zusammengehörige Kontakte. Das Fallmanagement ist eingeschaltet, solange die Anwendungsbetreuung das Modul **Fälle** nicht ausschaltet. **Episoden** und **Wirkungsziele** erscheinen in der Fallakte, wenn das jeweilige Modul eingeschaltet ist.
 
 > **Zugriff:** Fallmanagement steht **Fachkräften**, **Leitungen** und **Administratoren** zur Verfügung. Assistenzen haben keinen Zugriff.
 

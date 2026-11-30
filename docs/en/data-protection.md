@@ -19,7 +19,7 @@
 
 ## B. Data subject rights (Art. 12–22 GDPR)
 
-Under **Data protection → Data subject rights**, leads and facility administrators can find retained people by pseudonym. Access and portability exports, rectification, erasure requests, processing restrictions and legal holds are available here. Access exports require re-authentication. Retention periods and existing holds continue to apply in anonymous operation.
+Under **Privacy → Data subject rights**, managers and application support can find stored people by pseudonym, also while the **People** module is turned off (anonymous mode). Access and portability exports, rectification, erasure requests, processing restrictions and legal holds are available here; both exports require re-authentication. Retention periods and existing holds continue to apply in anonymous mode. The access report lists attachments with their metadata; only the download in the record releases the file itself. If the **Files** module or the record's module is turned off for this, application support turns it on temporarily to release the file.
 
 The underlying procedures cover attachments, rectification, search, case deletion, record merging and age groups. [ADR 039](../adr/039-owner-generische-dateianhaenge.md), [ADR 041](../adr/041-berichtigungsworkflow-intern.md), [ADR 043](../adr/043-suchraum-volltextsuche.md), [ADR 044](../adr/044-fall-loeschpfad.md), [ADR 045](../adr/045-personen-merge.md), [ADR 047](../adr/047-altersgruppen-systemweit-fix.md).
 
@@ -99,5 +99,5 @@ Definitions (PII, k-anonymity, k-anon retention, pseudonymization, legal hold, s
 
 <!-- translation-source: docs/datenschutz.md -->
 <!-- translation-version: v0.99.12 -->
-<!-- translation-date: 2026-11-29 -->
-<!-- source-hash: b25db2c4eb11ef09b0162380e87b0635b16f66e0 -->
+<!-- translation-date: 2026-11-30 -->
+<!-- source-hash: 81876ad46155a1bf79d698a7741f1ad898f94a5f -->

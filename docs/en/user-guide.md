@@ -573,9 +573,7 @@ A file can be attached to each event -- for example, a scanned form, a photo of 
 
 ## 3a. Files Overview
 
-The files overview is available when your facility has enabled **Files**.
-
-The overview is available when **Files** is enabled. Turning the module back on makes retained attachments available again.
+The files overview is available when your facility has enabled **Files**. Turning the module back on makes retained attachments available again.
 
 The **Files page** (`/attachments/`, sidebar entry **Files**) shows all attachments in your facility as a searchable list -- without having to open the respective record first. It covers files on **events, people, and cases**.
 
@@ -637,6 +635,8 @@ Next to the download, every row carries a trash icon for **managers and administ
 ## 4. Managing People
 
 People in Anlaufstelle are intended to be recorded using pseudonyms. The pseudonym is the primary identifier; the application cannot technically prevent real names.
+
+**Without the People module (anonymous mode).** If application support turns off the **People** module, only anonymous contacts are recorded: the contact form has no person field and states that the contact is recorded anonymously. The person list, person records and cases are then unavailable. Stored people are kept; they and their contacts and tasks are also hidden from the Timeline, event list, search and handover until the module is turned back on. During this time, managers and application support handle data subject requests under **Privacy → Data subject rights** (see [Admin Guide § 7.6](admin-guide.md#76-data-subject-rights-art-15--20-gdpr)).
 
 **Pseudonyms and titles:** Keep person pseudonyms and case, episode and task titles short. Do not enter real names or GDPR Art. 9 data: these navigation labels are stored unencrypted, and no technical check detects all such content. Use the appropriate additional field for details. The shipped `client-notes` and `standard-description` fields are encrypted and elevated; `workitem-details` is encrypted and normal. This remains true only while their encryption configuration stays enabled. Assistants can read task details but not the elevated person, case or episode standard fields.
 
@@ -717,8 +717,6 @@ What happens:
 ---
 
 ## 5. Hints and Tasks (Work Items)
-
-This area is available when your facility has enabled **Tasks**.
 
 Tasks and reminders appear when your facility has enabled **Tasks**. A disabled module also hides task views in the synchronized offline app. Turning the module back on restores access to saved tasks.
 
@@ -951,7 +949,7 @@ The charts update automatically when the time period is changed.
 
 ### Event List (CSV, Internal)
 
-The Overview offers **“Event list (CSV, internal, with pseudonyms)”**. The file contains individual events in the selected period, restricted to the selected documentation type if one is chosen. Static columns are date, time, documentation type, person, contact stage and age group, followed by the dynamic fields visible to your role, except file fields (attachments stay in the protected file download). The **“Person”** column can contain a pseudonym. Pseudonyms remain personal data: this is **not anonymised statistics**. Sharing requires an appropriate legal basis; use Dataset reports for figures intended for outside parties.
+The Overview offers **“Event list (CSV, internal, with pseudonyms)”**. The file contains individual events in the selected period, restricted to the selected documentation type if one is chosen. Static columns are date, time, documentation type, person, contact stage and age group, followed by the dynamic fields visible to your role, except file fields (attachments stay in the protected file download). The **“Person”** column can contain a pseudonym. Pseudonyms remain personal data: this is **not anonymised statistics**. Sharing requires an appropriate legal basis; use Dataset reports for figures intended for outside parties. If the **People** module is turned off, the file still contains every contact in the period; the person, contact stage and age group columns are then empty.
 
 1. In the statistics dashboard select the period and, if applicable, documentation type.
 2. Optionally enter **recipient** and **purpose** in the export bar.
@@ -1086,7 +1084,7 @@ For assignments without a reliable internet connection -- for example, outreach 
 - **People, tasks, and the timeline stay available at their usual address:** The **person list** (`/clients/`), the **task list** (`/workitems/`), and the **timeline** (`/timeline/`) render offline the same local excerpt as online -- assembled from your taken-along people, in the usual look. The task list and timeline also show **anonymous or person-less entries** (standalone tasks, contacts without a person), clearly marked as such; the timeline is deliberately labeled a "local record" -- it shows only the offline-available activity, not the facility's complete history. You no longer need a separate offline start page for this. Like the online list, the offline task list shows each task's ID, offline in full length and without a link.
 - Open a taken-along person as usual via their detail page -- the view stays at the **normal address** and is built from the encrypted offline store (no separate "offline" link anymore).
 - **Filter the timeline offline.** Select the date and documentation type to filter available local records. The tally shows the last confirmed server count and queued or rejected entries for their time window.
-- **Find people offline.** The header search matches pseudonyms from people you took offline. You can filter those records by contact stage and age group and change their sort order. A search from the address you opened stays available when you return from a person's record. Search text you enter offline stays in the open tab. If you open a personal view or a field filter, choose **Show local records** to open the person list with the locally available filters.
+- **Find people offline.** The header search matches pseudonyms from people you took offline. You can filter those records by contact stage and age group and change their sort order; the order matches the online list. A search from the address you opened stays available when you return from a person's record. Search text you enter offline stays in the open tab. If you open a personal view or a field filter, choose **Show local records** to open the person list with the locally available filters.
 - **Navigate offline.** The sidebar and mobile navigation mark your current section. **Create new** shows the actions your permissions and prepared data allow. Other destinations open when the server is reachable. The header shows the offline view, server outages, and changes waiting to sync.
 - **Filter and edit tasks offline.** The task list groups locally available tasks under **Open**, **In progress**, and **Done**. You can filter by type, priority, assignee, due date, and status. Open a task by its title to edit it if you have permission. This also works for standalone tasks. **Tasks** returns to the filtered list. If you have permission, you can change the status directly in the list. If someone changes the same task online in the meantime, your local changes appear under **Unsynced changes** for review.
 - You can **record new events** (via **"Document contact"**) and **edit existing ones**; entries are stored encrypted locally (AES-GCM-256; the key is derived from your password) and sent automatically once you are back online. **File attachments** cannot be captured offline -- add them once you are back online.
@@ -1190,7 +1188,7 @@ The audit log (`/audit/`) automatically records security-relevant actions: sign-
 
 Not every contact with a person stands on its own. When collaboration with a person extends over a longer period -- e.g., a counseling process, crisis support, or housing referral -- you can bundle this work into a **case**.
 
-A case groups related contacts. Application support can enable case management for the facility. **Episodes** and **Outcome goals** appear in the case record when the corresponding module is enabled.
+A case groups related contacts. Case management stays enabled unless application support turns off the **Cases** module. **Episodes** and **Outcome goals** appear in the case record when the corresponding module is enabled.
 
 > **Access:** Case management is available to **social workers**, **managers**, and **application support**. Assistants do not have access.
 
@@ -1427,5 +1425,5 @@ Phone, email, date and address patterns are detected heuristically and locally o
 
 <!-- translation-source: docs/user-guide.md -->
 <!-- translation-version: v0.99.12 -->
-<!-- source-hash: a5ea1da2e0701245004102ae96a0b757ed123a4f -->
+<!-- source-hash: 71b4f0e8c1ec8526a4e4f9fb661bc81bb174fd86 -->
 <!-- translation-date: 2026-11-30 -->
