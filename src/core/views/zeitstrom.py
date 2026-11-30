@@ -755,7 +755,9 @@ class HandoverNoteUpdateView(StaffRequiredMixin, FeatureRequiredMixin, View):
         }
         if request.headers.get("HX-Request") != "true":
             context["handover_return_url"] = _handover_page_url(
-                {"date": angezeigt.shift_date.isoformat(), "time_filter": angezeigt.time_filter_id}
+                # "all" keeps the whole-day selection; an empty value would
+                # reopen the last completed shift instead.
+                {"date": angezeigt.shift_date.isoformat(), "time_filter": angezeigt.time_filter_id or "all"}
             )
         return render(request, self.template_name, context, status=status)
 
