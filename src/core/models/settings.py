@@ -83,8 +83,6 @@ class Settings(models.Model):
     feature_cases = models.BooleanField(default=True, db_default=True, verbose_name=_("Fälle"))
     feature_episodes = models.BooleanField(default=True, db_default=True, verbose_name=_("Episoden"))
     feature_goals = models.BooleanField(default=True, db_default=True, verbose_name=_("Wirkungsziele"))
-    # An optional extra: existing facilities get no new case fields (Refs #2807).
-    feature_time_budget = models.BooleanField(default=False, db_default=False, verbose_name=_("Zeitbudget"))
     feature_handover = models.BooleanField(default=True, db_default=True, verbose_name=_("Übergabe"))
     default_document_type = models.ForeignKey(
         "core.DocumentType",

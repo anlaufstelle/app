@@ -35,14 +35,6 @@ MODULES = {
         _("Wirkungsziele und Meilensteine in Fallakten bearbeiten."),
         parent="cases",
     ),
-    # No route of its own: the module adds fields to the case file and form (Refs #2807).
-    "time_budget": FacilityModule(
-        "feature_time_budget",
-        _("Zeitbudget"),
-        _("Geplante Zeit am Fall festhalten und mit der Dauer der Kontakte vergleichen."),
-        parent="cases",
-        default=False,
-    ),
     "workitems": FacilityModule(
         "feature_workitems", _("Aufgaben"), _("Aufgaben und Wiedervorlagen anzeigen und bearbeiten.")
     ),

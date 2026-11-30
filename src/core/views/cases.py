@@ -45,7 +45,6 @@ from core.services.case import (
     update_case,
 )
 from core.services.case.cases import EventNotOnExpectedCaseError
-from core.services.case.time_budget import case_time_budget
 from core.services.client import resolve_writable_client
 from core.services.compliance import get_visible_event_or_404, user_can_see_document_type
 from core.services.dashboard.quick_templates import apply_template, get_template_for_user
@@ -87,7 +86,6 @@ from core.views.mixins import (
     LeadOrAdminRequiredMixin,
     StaffRequiredMixin,
 )
-from core.views.utils import refuse_held_form
 
 logger = logging.getLogger(__name__)
 
@@ -216,10 +214,6 @@ def _get_case_event_context(case, facility, user):
         )
     return {
         "active_legal_hold": active_legal_hold,
-        # Refs #3123: a direct person hold also blocks new tasks for the person.
-        "active_client_hold": active_legal_hold
-        and case.client_id is not None
-        and has_active_hold(facility, "Client", case.client_id),
         "events": events,
         "unassigned_events": unassigned_events,
         "can_change_case_events": can_change_case_events,
@@ -307,9 +301,6 @@ class CaseCreateView(StaffRequiredMixin, CasesRequiredMixin, View):
                     client_id,
                     missing_error=_("Person existiert nicht."),
                 )
-            if client_obj and has_active_hold(facility, "Client", client_obj.pk):
-                # Refs #3123: a direct person hold refuses new cases for the person.
-                return refuse_held_form(request, "core:client_detail", pk=client_obj.pk)
             if client_obj:
                 client_id = str(client_obj.pk)
                 form.fields["client"].initial = client_id
@@ -423,6 +414,8 @@ class CaseDetailView(StaffRequiredMixin, CasesRequiredMixin, View):
     """Case detail with events list and placeholder sections."""
 
     def get(self, request, pk):
+        from core.services.case.time_budget import case_time_budget
+
         facility = request.current_facility
         # ``select_related("document_type")``: die Zusatzfelder-Sektion greift
         # auf Name und Sensitivitaet des Typs zu (M2 P8, Refs #1058).
@@ -438,14 +431,18 @@ class CaseDetailView(StaffRequiredMixin, CasesRequiredMixin, View):
         context = {
             "case": case,
             "episodes": episodes,
-            # Refs #2807: without the module the budget is neither computed nor shown.
-            "time_budget": case_time_budget(case, request.user) if "time_budget" in features else None,
+            "time_budget": case_time_budget(case, request.user),
             "goals": goals,
             # Refs #1818: laufender Vier-Augen-Löschantrag am Datensatz selbst —
             # sonst wäre der Wartezustand nur in der entscheidenden Rolle sichtbar.
             "pending_deletion_request": get_pending_case_deletion_request(case),
             **_get_case_event_context(case, facility, request.user),
         }
+        context["active_client_hold"] = (
+            context["active_legal_hold"]
+            and case.client_id is not None
+            and has_active_hold(facility, "Client", case.client_id)
+        )
         # M2 P8 (Refs #1058, E18): Sektion „Zusatzfelder" — gemeinsames
         # Read-only-Partial mit dem Personen-Detail. Die Aufbereitung
         # (entschluesseln, Labels, ``[Eingeschraenkt]``, Sensitivity-Gate auf

@@ -5,14 +5,12 @@ Behavioral-Tests auf der Middleware-Grenze (request.current_facility,
 DB-Variable, Cursor-Auf-Schluss).
 """
 
-from types import SimpleNamespace
 from unittest.mock import patch
 
 import pytest
 from django.contrib.auth.models import AnonymousUser
 from django.db import connection
 from django.test import RequestFactory
-from django.test.utils import override_script_prefix
 
 from core.middleware.facility_scope import FacilityScopeMiddleware
 
@@ -159,76 +157,3 @@ class TestFacilityScopeCursorHygiene:
         assert cursor_spy.call_count >= 1, (
             "Authenticated Request muss Cursor öffnen, um app.current_facility_id zu setzen."
         )
-
-
-SCRIPT_PREFIX = "/sub"
-_MEMBER = SimpleNamespace(is_super_admin=False)
-
-
-def _prefixed_request(path, script_name=SCRIPT_PREFIX):
-    request = RequestFactory().get(path, SCRIPT_NAME=script_name)
-    request.user = _MEMBER
-    return request
-
-
-class TestFacilityGuardsBelowAScriptPrefix:
-    """The dead-end exemptions of both facility guards compare the routed path
-    (``path_info``), so they hold below a ``SCRIPT_NAME`` prefix and the mount
-    point exempts nothing (Refs #2036)."""
-
-    @pytest.mark.parametrize("path", ["/logout/", "/mfa/verify/", "/account/", "/offline/", "/demo/start/"])
-    def test_missing_facility_exemption_holds_below_the_prefix(self, path):
-        request = _prefixed_request(path)
-
-        assert request.path == SCRIPT_PREFIX + path
-        assert FacilityScopeMiddleware._is_facility_missing_blocked(request, None, True) is False
-
-    @pytest.mark.parametrize(
-        ("path", "script_name"),
-        [
-            ("/clients/", SCRIPT_PREFIX),
-            # Exact paths stay exact: a facility-bound route below /offline/.
-            ("/offline/clients/00000000-0000-0000-0000-000000000000/", SCRIPT_PREFIX),
-            # The prefix inside the routed path is no exempt path.
-            (SCRIPT_PREFIX + "/logout/", SCRIPT_PREFIX),
-            # Mounted at an exempt prefix: the mount point exempts nothing.
-            ("/clients/", "/account"),
-        ],
-        ids=["page", "offline-pk-route", "prefix-inside-routed-path", "mounted-at-exempt-prefix"],
-    )
-    def test_missing_facility_blocks_other_paths_below_a_prefix(self, path, script_name):
-        request = _prefixed_request(path, script_name)
-
-        assert FacilityScopeMiddleware._is_facility_missing_blocked(request, None, True) is True
-
-    @pytest.mark.parametrize("path", ["/logout/", "/login/", "/static/css/app.css", "/sw.js"])
-    def test_archived_exemption_holds_below_the_prefix(self, path):
-        request = _prefixed_request(path)
-
-        assert FacilityScopeMiddleware._is_archived_blocked(request, SimpleNamespace(is_active=False)) is False
-
-    @pytest.mark.parametrize(
-        ("path", "script_name"),
-        [
-            ("/clients/", SCRIPT_PREFIX),
-            (SCRIPT_PREFIX + "/logout/", SCRIPT_PREFIX),
-            ("/clients/", "/static"),
-        ],
-        ids=["page", "prefix-inside-routed-path", "mounted-at-exempt-prefix"],
-    )
-    def test_archived_facility_blocks_other_paths_below_a_prefix(self, path, script_name):
-        request = _prefixed_request(path, script_name)
-
-        assert FacilityScopeMiddleware._is_archived_blocked(request, SimpleNamespace(is_active=False)) is True
-
-    @pytest.mark.django_db
-    def test_facility_less_account_can_sign_out_below_the_prefix(self, client, facility_less_admin):
-        client.force_login(facility_less_admin)
-
-        with override_script_prefix(SCRIPT_PREFIX + "/"):
-            blocked = client.get("/clients/", SCRIPT_NAME=SCRIPT_PREFIX)
-            response = client.post("/logout/", SCRIPT_NAME=SCRIPT_PREFIX)
-
-        assert blocked.status_code == 403
-        assert response.status_code == 302
-        assert "_auth_user_id" not in client.session

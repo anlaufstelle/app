@@ -12961,28 +12961,10 @@ msgstr "Erster geplanter Termin überschritten. Es gibt noch keinen erfolgreiche
 msgid "Noch kein erfolgreicher Snapshot-Lauf."
 msgstr "Noch kein erfolgreicher Snapshot-Lauf."
 
-#: src/core/services/compliance/cron.py
+#: src/core/services/compliance/cron.py:89
 #, python-format
-msgid "Erster geplanter Lauf nach der Installation: %(date)s."
-msgstr "Erster geplanter Lauf nach der Installation: %(date)s."
-
-#: src/core/services/compliance/cron.py
-#, python-format
-msgid ""
-"Zeitplan laut Standard-Crontab: monatlich am %(day)s. um %(time)s Uhr (%(zone)s)."
-msgstr ""
-"Zeitplan laut Standard-Crontab: monatlich am %(day)s. um %(time)s Uhr (%(zone)s)."
-
-#: src/core/services/compliance/cron.py
-#, python-format
-msgid "Nächster geplanter Lauf: %(date)s."
-msgstr "Nächster geplanter Lauf: %(date)s."
-
-#: src/core/services/compliance/cron.py
-msgid ""
-"Initiallauf nachholen: docker compose -f docker-compose.prod.yml run --rm maintenance create_statistics_snapshots --initial (Ops-Runbook § 3.2)."
-msgstr ""
-"Initiallauf nachholen: docker compose -f docker-compose.prod.yml run --rm maintenance create_statistics_snapshots --initial (Ops-Runbook § 3.2)."
+msgid "Erster geplanter Lauf am %(date)s (%(zone)s)."
+msgstr "Erster geplanter Lauf am %(date)s (%(zone)s)."
 
 #: src/core/services/compliance/cron.py:53
 #: src/core/services/compliance/retention.py:111
@@ -18314,6 +18296,34 @@ msgstr "Speichern Sie offene Änderungen vor dem Typwechsel."
 msgid "Vorbelegungen prüfen"
 msgstr "Vorbelegungen prüfen"
 
+#: src/templates/core/events/partials/filter_form.html:30
+msgid "Alle Quellen"
+msgstr "Alle Quellen"
+
+#: src/templates/core/partials/dynamic_display_fields.html:33
+msgid "Andere Personenakte öffnen"
+msgstr "Andere Personenakte öffnen"
+
+#: src/core/services/source_filter.py:72
+msgid "Bitte mindestens eine gültige Quelle auswählen."
+msgstr "Bitte mindestens eine gültige Quelle auswählen."
+
+#: src/templates/core/clients/list.html:69
+msgid "Dieser Link enthält frühere Personenfilter."
+msgstr "Dieser Link enthält frühere Personenfilter."
+
+#: src/templates/components/_entity_list_filter_form.html:89
+msgid "Personen mit Löschantrag anzeigen"
+msgstr "Personen mit Löschantrag anzeigen"
+
+#: src/core/services/events/list_filters.py
+msgid "Quelle"
+msgstr "Quelle"
+
+#: src/templates/core/events/partials/filter_form.html:29
+msgid "Quelle filtern"
+msgstr "Quelle filtern"
+
 #: src/core/models/settings.py:123
 msgid "Standard-Dokumentationstyp für Wissensartikel"
 msgstr "Standard-Dokumentationstyp für Wissensartikel"
@@ -18469,22 +18479,3 @@ msgstr[1] "%(count)s Kontakte ohne Dauer"
 
 msgid "Stunden"
 msgstr "Stunden"
-
-msgid "Geplante Zeit am Fall festhalten und mit der Dauer der Kontakte vergleichen."
-msgstr "Geplante Zeit am Fall festhalten und mit der Dauer der Kontakte vergleichen."
-
-msgid "Das Zeitbudget eines geschlossenen Falls kann nicht geändert werden."
-msgstr "Das Zeitbudget eines geschlossenen Falls kann nicht geändert werden."
-
-#, python-format
-msgid "%(hours)s Std. %(minutes)s Min."
-msgstr "%(hours)s Std. %(minutes)s Min."
-
-msgid "Das Zeitbudget muss mindestens eine Minute betragen."
-msgstr "Das Zeitbudget muss mindestens eine Minute betragen."
-
-msgid "Das Zeitbudget darf höchstens 10.000 Stunden betragen."
-msgstr "Das Zeitbudget darf höchstens 10.000 Stunden betragen."
-
-msgid "Ist und Rest beruhen auf den Kontakten, die Ihre Rolle sehen darf."
-msgstr "Ist und Rest beruhen auf den Kontakten, die Ihre Rolle sehen darf."

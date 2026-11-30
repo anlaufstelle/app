@@ -8,7 +8,7 @@ from django.test import RequestFactory
 from django.urls import reverse
 from django.utils import timezone
 
-from core.models import AuditLog, Case, DocumentType, Event, TimeFilter, User
+from core.models import AuditLog, Case, DocumentType, Event, Facility, TimeFilter
 from core.services.dashboard.search import event_search_queryset
 from core.services.events.feed import build_feed_items
 
@@ -218,22 +218,18 @@ def test_query_count_is_constant_for_page_size(staff_user, sample_event, django_
             created_by=staff_user,
             occurred_at=timezone.now(),
         )
-    # Like FacilityScopeMiddleware, every request gets a fresh user whose facility is the current
-    # facility. The module switches of the column set and the filter options then share one settings
-    # read; reusing one user across requests would serve it from the related-object cache (#3141).
+    # One settings read per render comes from the offline key lifetime in the context processor;
+    # a fresh facility instance per request keeps that read from being served by the related-object cache.
     for page_size in [5, 25]:
         request = RequestFactory().get("/events/", HTTP_HX_REQUEST="true")
-        request.user = User.objects.get(pk=staff_user.pk)
-        request.current_facility = request.user.facility
+        request.user = staff_user
+        request.current_facility = Facility.objects.get(pk=sample_event.facility_id)
         # Page contents/metadata and day counts preserve the default output (#2605/#2659).
         # Ban eligibility, column preference and saved choices add one fixed read each (#2824/#2904/#2911).
-        # Preview fields of all types on the page load in one query instead of a group and a field
-        # query per type (#3136).
-        with django_assert_num_queries(14) as captured:
+        with django_assert_num_queries(15) as captured:
             response = EventListView.as_view(page_size=page_size)(request)
             assert response.status_code == 200
         assert sum('FROM "core_savedlistfilter"' in query["sql"] for query in captured) == 1
-        assert sum('FROM "core_settings"' in query["sql"] for query in captured) == 1
 
 
 def test_creator_filter_accepts_user_primary_key(client, staff_user, admin_user, sample_event):

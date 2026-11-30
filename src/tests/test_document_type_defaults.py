@@ -39,7 +39,7 @@ def _store(settings_obj, field_name, document_type):
 
 
 def test_carriers_are_exactly_the_six_creation_forms():
-    """Knowledge articles pre-select the facility's article type too; no field without effect."""
+    """The CRM pre-selects a facility article type on the article form too; no field without effect."""
     assert DEFAULT_DOCUMENT_TYPE_FIELDS == CARRIERS
 
 
@@ -68,18 +68,6 @@ def test_new_fields_are_empty_for_existing_facilities(settings_obj):
         assert getattr(settings_obj, f"{field_name}_id") is None
 
 
-@pytest.mark.parametrize(
-    ("entity_type", "field_name"),
-    # Article types cannot be inactive (check ``documenttype_knowledge_public_active``).
-    [(entity_type, field_name) for entity_type, field_name in CARRIERS.items() if entity_type != "knowledge"],
-)
-def test_inactive_type_is_ignored(facility, settings_obj, entity_type, field_name):
-    chosen = DocumentType.objects.create(facility=facility, name="Typ", entity_type=entity_type, is_active=False)
-    _store(settings_obj, field_name, chosen)
-
-    assert get_default_document_type(facility, entity_type) is None
-
-
 @pytest.mark.parametrize(("entity_type", "field_name"), CARRIERS.items())
 class TestGetDefaultDocumentType:
     def test_no_settings_row_means_no_default(self, facility, entity_type, field_name):
@@ -96,6 +84,14 @@ class TestGetDefaultDocumentType:
 
         assert get_default_document_type(facility, entity_type) == chosen
         assert get_default_document_type(facility, entity_type, user=staff_user) == chosen
+
+    def test_inactive_type_is_ignored(self, facility, settings_obj, entity_type, field_name):
+        if entity_type == DocumentType.EntityType.KNOWLEDGE:
+            pytest.skip("Article types cannot be inactive (check documenttype_knowledge_public_active).")
+        chosen = DocumentType.objects.create(facility=facility, name="Typ", entity_type=entity_type, is_active=False)
+        _store(settings_obj, field_name, chosen)
+
+        assert get_default_document_type(facility, entity_type) is None
 
     def test_foreign_facility_type_is_ignored(self, facility, second_facility, settings_obj, entity_type, field_name):
         foreign = DocumentType.objects.create(facility=second_facility, name="Fremd", entity_type=entity_type)

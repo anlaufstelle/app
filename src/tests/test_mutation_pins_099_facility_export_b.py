@@ -177,7 +177,6 @@ class TestSerializeCaseFullShapeAndValues:
             lead_user=lead_user,
             created_by=staff_user,
             closed_at=closed_at,
-            time_budget_minutes=137,
         )
 
         export = build_facility_export(facility)
@@ -189,8 +188,6 @@ class TestSerializeCaseFullShapeAndValues:
             "document_type_id",
             "title",
             "status",
-            # Refs #2800: additive key, no new schema version.
-            "time_budget_minutes",
             "data_json",
             "lead_user_id",
             "created_by_id",
@@ -205,7 +202,6 @@ class TestSerializeCaseFullShapeAndValues:
         assert entry["title"] == "Fall-Export-Shape"
         assert entry["data_json"]["standard-description"] == "Beschreibungstext fuer den Shape-Pin"
         assert entry["status"] == Case.Status.CLOSED
-        assert entry["time_budget_minutes"] == 137
         assert entry["data_json"] == {
             "anlass": "Erstkontakt",
             "verlauf": "Vertraulicher Verlauf",
