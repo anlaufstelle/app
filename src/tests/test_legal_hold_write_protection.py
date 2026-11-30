@@ -256,6 +256,42 @@ def test_update_waiting_on_hold_placement_uses_committed_hold(facility, admin_us
     assert client_identified.pseudonym == original
 
 
+@pytest.mark.postgres
+@pytest.mark.django_db(transaction=True)
+def test_person_hold_placement_locks_the_events_of_the_person(facility, admin_user, client_identified, sample_event):
+    """The merge source redaction reads event holds under the event locks (Refs #3123).
+
+    A person hold takes the person's event rows before it writes (in
+    ``_lock_hold_proposals``), like the case hold, so a redaction that already
+    locked a moved event sees the committed hold or makes the placement wait.
+    """
+    assert sample_event.client_id == client_identified.pk
+    worker_pid = Queue()
+
+    def lock_event_in_separate_connection():
+        try:
+            with connection.cursor() as cursor:
+                cursor.execute("SET lock_timeout = '8s'")
+            worker_pid.put(backend_pid())
+            with transaction.atomic():
+                return list(type(sample_event).objects.filter(pk=sample_event.pk).select_for_update())
+        finally:
+            connections.close_all()
+
+    with ThreadPoolExecutor(max_workers=1) as executor:
+        with transaction.atomic():
+            create_hold_for_target(
+                facility, target_type="Client", target_id=client_identified.pk, user=admin_user, reason="Sichern"
+            )
+            locker = executor.submit(lock_event_in_separate_connection)
+            pid = worker_pid.get(timeout=5)
+            deadline = monotonic() + 5
+            while not waits_for_a_lock(pid) and monotonic() < deadline:
+                sleep(0.01)
+            assert waits_for_a_lock(pid)
+        assert len(locker.result(timeout=8)) == 1
+
+
 @pytest.mark.parametrize(
     ("fixture", "update_route", "detail_route", "target_type"),
     [
