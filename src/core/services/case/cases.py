@@ -12,6 +12,7 @@ from django.utils.crypto import constant_time_compare, salted_hmac
 from django.utils.translation import gettext_lazy as _
 
 from core.models import Activity, AuditLog, Case, DocumentType, Settings
+from core.modules import active_modules
 from core.services.audit import apply_allowlisted_update, audit_event, check_update_allowlist
 from core.services.case.state_contract import (
     EVENT_WRITE_GONE_MESSAGE,
@@ -29,6 +30,11 @@ from core.services.security import check_version_conflict
 logger = logging.getLogger(__name__)
 
 _CASE_DOCUMENT_TYPE_ERROR = _("Der Dokumentationstyp ist nicht für Fälle vorgesehen.")
+
+
+def _time_budget_enabled(facility_id) -> bool:
+    """Fresh read of the switch: a request's cached settings may predate a change (Refs #2807)."""
+    return "time_budget" in active_modules(Settings.objects.filter(facility_id=facility_id).first())
 
 
 def cases_with_live_client():
@@ -164,6 +170,9 @@ def create_case(
         entity_type=DocumentType.EntityType.CASE,
         entity_type_error=_CASE_DOCUMENT_TYPE_ERROR,
     )
+    # Fail-closed: without the module a submitted budget is ignored (Refs #2807).
+    if time_budget_minutes is not None and not _time_budget_enabled(facility.pk):
+        time_budget_minutes = None
     case = Case(
         facility=facility,
         client=client,
@@ -309,6 +318,9 @@ def update_case(case, user, *, expected_updated_at=None, expected_form_state=Non
     # ``update_client``, P4b).
     allowed = {"title", "lead_user", "document_type", "data_json", "time_budget_minutes"}
     check_update_allowlist(fields, allowed)
+    # Fail-closed: without the module a submitted budget is ignored and the stored one stays (Refs #2807).
+    if "time_budget_minutes" in fields and not _time_budget_enabled(case.facility_id):
+        del fields["time_budget_minutes"]
     if "time_budget_minutes" in fields:
         fields["time_budget_minutes"] = Case._meta.get_field("time_budget_minutes").clean(
             fields["time_budget_minutes"], case

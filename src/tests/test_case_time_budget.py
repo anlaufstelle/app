@@ -3,9 +3,22 @@ from django.urls import reverse
 from django.utils import timezone
 
 from core.models import AuditLog, Case, DocumentType, Event
-from core.services.case.cases import case_form_state_token, update_case
+from core.services.case.cases import case_form_state_token, create_case, update_case
 from core.services.case.deletion import redact_case_content
 from core.services.client.export import export_client_data, render_client_export_html
+from core.services.system.facility_export import build_facility_export
+
+
+@pytest.fixture
+def time_budget_on(settings_obj):
+    settings_obj.feature_time_budget = True
+    settings_obj.save(update_fields=["feature_time_budget"])
+    return settings_obj
+
+
+def _switch_time_budget(settings_obj, enabled):
+    settings_obj.feature_time_budget = enabled
+    settings_obj.save(update_fields=["feature_time_budget"])
 
 
 @pytest.mark.django_db
@@ -43,7 +56,9 @@ def test_time_budget_counts_visible_live_contacts_in_two_queries(
 
 
 @pytest.mark.django_db
-def test_edit_time_budget_and_audit_uses_the_existing_update_path(client, staff_user, facility, client_identified):
+def test_edit_time_budget_and_audit_uses_the_existing_update_path(
+    client, staff_user, facility, client_identified, time_budget_on
+):
     case = Case.objects.create(facility=facility, client=client_identified, title="Fall")
     client.force_login(staff_user)
     url = reverse("core:case_update", kwargs={"pk": case.pk})
@@ -81,3 +96,144 @@ def test_budget_appears_in_both_access_exports_and_is_redacted(facility, admin_u
     redact_case_content(case_open)
     case_open.refresh_from_db()
     assert case_open.time_budget_minutes is None
+
+
+def _edit_post(case, **extra):
+    return {
+        "title": case.title,
+        "expected_updated_at": case.updated_at.isoformat(),
+        "expected_form_state": case_form_state_token(case),
+        **extra,
+    }
+
+
+@pytest.mark.django_db
+class TestTimeBudgetModuleSwitch:
+    """Decision 12 (Refs #2807): the time budget exists only with its module."""
+
+    def test_switched_off_by_default_hides_every_budget_surface(
+        self, client, staff_user, settings_obj, case_open, monkeypatch
+    ):
+        case_open.time_budget_minutes = 90
+        case_open.save(update_fields=["time_budget_minutes"])
+        assert settings_obj.feature_time_budget is False
+        computed = []
+        monkeypatch.setattr("core.services.case.time_budget.case_time_budget", lambda *args: computed.append(args))
+        client.force_login(staff_user)
+
+        detail = client.get(reverse("core:case_detail", args=[case_open.pk]))
+        edit = client.get(reverse("core:case_update", args=[case_open.pk]))
+        new = client.get(reverse("core:case_create"))
+
+        assert detail.status_code == edit.status_code == new.status_code == 200
+        assert b'data-testid="case-time-budget"' not in detail.content
+        assert detail.context["time_budget"] is None
+        assert computed == []
+        for response in (edit, new):
+            assert b'name="time_budget_hours"' not in response.content
+            assert b'name="time_budget_remainder"' not in response.content
+            assert "time_budget_hours" not in response.context["form"].fields
+
+    def test_switched_on_shows_fields_and_case_file_section(self, client, staff_user, time_budget_on, case_open):
+        case_open.time_budget_minutes = 90
+        case_open.save(update_fields=["time_budget_minutes"])
+        client.force_login(staff_user)
+
+        detail = client.get(reverse("core:case_detail", args=[case_open.pk]))
+        edit = client.get(reverse("core:case_update", args=[case_open.pk]))
+
+        assert b'data-testid="case-time-budget"' in detail.content
+        assert detail.context["time_budget"].planned == 90
+        assert b'name="time_budget_hours"' in edit.content
+        assert b'name="time_budget_remainder"' in edit.content
+        assert b'name="time_budget_hours"' in client.get(reverse("core:case_create")).content
+
+    def test_parent_module_off_also_hides_the_budget(self, client, staff_user, time_budget_on, case_open):
+        # The case file itself is gone with the cases module; the form route answers 404.
+        time_budget_on.feature_cases = False
+        time_budget_on.save(update_fields=["feature_cases"])
+        client.force_login(staff_user)
+
+        assert "time_budget" not in staff_user.facility_features
+        assert client.get(reverse("core:case_update", args=[case_open.pk])).status_code == 404
+
+    @pytest.mark.parametrize("stored", [None, 90])
+    def test_forged_edit_post_is_ignored_while_switched_off(self, client, staff_user, settings_obj, case_open, stored):
+        case_open.time_budget_minutes = stored
+        case_open.save(update_fields=["time_budget_minutes"])
+        client.force_login(staff_user)
+
+        response = client.post(
+            reverse("core:case_update", args=[case_open.pk]),
+            _edit_post(case_open, title="Neuer Titel", time_budget_hours="5", time_budget_remainder="30"),
+        )
+
+        assert response.status_code == 302
+        case_open.refresh_from_db()
+        assert (case_open.title, case_open.time_budget_minutes) == ("Neuer Titel", stored)
+        audit = AuditLog.objects.filter(action=AuditLog.Action.CASE_UPDATE).latest("timestamp")
+        assert audit.detail["changed_fields"] == ["title"]
+
+    def test_forged_create_post_is_ignored_while_switched_off(
+        self, client, staff_user, settings_obj, client_identified
+    ):
+        client.force_login(staff_user)
+
+        response = client.post(
+            reverse("core:case_create"),
+            {"title": "Gefälscht", "client": str(client_identified.pk), "time_budget_hours": "2"},
+        )
+
+        assert response.status_code == 302
+        assert Case.objects.get(title="Gefälscht").time_budget_minutes is None
+
+    def test_services_ignore_the_budget_while_switched_off(self, staff_user, facility, settings_obj, case_open):
+        case_open.time_budget_minutes = 45
+        case_open.save(update_fields=["time_budget_minutes"])
+
+        update_case(case_open, staff_user, time_budget_minutes=300)
+        created = create_case(facility, staff_user, case_open.client, "Dienst", time_budget_minutes=300)
+
+        case_open.refresh_from_db()
+        assert case_open.time_budget_minutes == 45
+        assert created.time_budget_minutes is None
+        assert not AuditLog.objects.filter(action=AuditLog.Action.CASE_UPDATE).exists()
+
+    def test_services_store_the_budget_while_switched_on(self, staff_user, facility, time_budget_on, case_open):
+        update_case(case_open, staff_user, time_budget_minutes=300)
+        created = create_case(facility, staff_user, case_open.client, "Dienst", time_budget_minutes=120)
+
+        case_open.refresh_from_db()
+        assert (case_open.time_budget_minutes, created.time_budget_minutes) == (300, 120)
+
+    def test_switch_change_after_render_is_read_fresh_by_the_service(
+        self, staff_user, facility, time_budget_on, case_open
+    ):
+        # The request's cached settings may predate the switch change.
+        facility.settings  # noqa: B018 - cache the switched-on settings on the instance
+        type(time_budget_on).objects.filter(pk=time_budget_on.pk).update(feature_time_budget=False)
+        case_open.facility = facility
+
+        update_case(case_open, staff_user, time_budget_minutes=300)
+
+        case_open.refresh_from_db()
+        assert case_open.time_budget_minutes is None
+
+    def test_stored_budget_survives_off_and_on_and_stays_in_exports(
+        self, client, staff_user, admin_user, facility, time_budget_on, case_open
+    ):
+        case_open.time_budget_minutes = 137
+        case_open.save(update_fields=["time_budget_minutes"])
+        _switch_time_budget(time_budget_on, False)
+        client.force_login(staff_user)
+        client.post(reverse("core:case_update", args=[case_open.pk]), _edit_post(case_open, title="Aus"))
+
+        case_open.refresh_from_db()
+        assert case_open.time_budget_minutes == 137
+        assert export_client_data(case_open.client, facility, admin_user)["cases"][0]["time_budget_minutes"] == 137
+        exported = build_facility_export(facility, with_file_hashes=False)["entities"]["cases"]
+        assert [entry["time_budget_minutes"] for entry in exported if entry["id"] == str(case_open.pk)] == [137]
+
+        _switch_time_budget(time_budget_on, True)
+        detail = client.get(reverse("core:case_detail", args=[case_open.pk]))
+        assert detail.context["time_budget"].planned == 137

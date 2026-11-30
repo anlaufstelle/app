@@ -19,7 +19,6 @@ from django.views import View
 from core.constants import RATELIMIT_FREQUENT, RATELIMIT_MUTATION, WORKITEM_INBOX_CAP
 from core.forms.workitems import WorkItemForm
 from core.models import DocumentType, WorkItem
-from core.retention.legal_holds import has_active_hold
 from core.services.case import (
     DEFAULT_ASSIGNED_SCOPE,
     InvalidAssignedFilterError,
@@ -55,7 +54,7 @@ from core.views.mixins import (
     htmx_absage,
     is_idempotency_conflict,
 )
-from core.views.utils import refuse_held_form, safe_redirect_path
+from core.views.utils import safe_redirect_path
 from core.views.workitems import workitem_card_context
 
 
@@ -342,9 +341,6 @@ class WorkItemCreateView(StaffRequiredMixin, WorkItemsRequiredMixin, IdempotentC
                     client_id,
                     missing_error=_("Ungültige Person-ID"),  # pragma: no mutate
                 )
-            if client and has_active_hold(facility, "Client", client.pk):
-                # Refs #3123: a direct person hold refuses new tasks for the person.
-                return refuse_held_form(request, "core:client_detail", pk=client.pk)
             if client:
                 client_id = str(client.pk)
                 client_pseudonym = client.pseudonym
@@ -498,8 +494,6 @@ class WorkItemUpdateView(StaffRequiredMixin, WorkItemsRequiredMixin, View):
         # innerhalb ihrer Facility.
         if not can_user_mutate_workitem(request.user, workitem):
             return HttpResponseForbidden(_("Keine Berechtigung für diese Aufgabe."))
-        if workitem.client_id and has_active_hold(workitem.facility_id, "Client", workitem.client_id):
-            return refuse_held_form(request, "core:workitem_detail", pk=workitem.pk)
         form = WorkItemForm(
             instance=workitem, facility=request.current_facility, user=request.user, pinned_client=workitem.client
         )

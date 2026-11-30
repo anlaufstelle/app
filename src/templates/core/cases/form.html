@@ -75,6 +75,7 @@
             {# Fallverantwortlich #}
             {% include "components/_form_field.html" with field=form.lead_user %}
 
+            {% if form.time_budget_enabled %}
             <fieldset aria-describedby="case-time-budget-help">
                 <legend class="text-sm font-semibold text-ink">{% trans "Zeitbudget" %}</legend>
                 <p id="case-time-budget-help" class="text-[13px] text-ink-muted mb-2">{% trans "Lassen Sie beide Felder frei, wenn der Fall kein Zeitbudget hat." %}</p>
@@ -83,6 +84,7 @@
                     {% include "components/_form_field.html" with field=form.time_budget_remainder %}
                 </div>
             </fieldset>
+            {% endif %}
 
             {% comment %}M2/P8 (Refs #1058): Dokumentationstyp-Select. Fehlt das Feld,
             hat ``_lock_invisible_document_type`` es entfernt (Typ fuer diese Rolle

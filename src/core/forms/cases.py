@@ -8,6 +8,7 @@ from django.utils.translation import gettext_lazy as _
 from core.forms.dynamic import DynamicDataForm, configure_entity_document_type
 from core.forms.mixins import PinnedClientMixin, TailwindFormMixin
 from core.models import Case, DocumentType, User
+from core.modules import module_enabled
 from core.services.case.cases import case_form_state_token
 from core.services.entity_details import changes_hidden_source_values, visible_stored_details
 
@@ -66,7 +67,11 @@ class CaseForm(TailwindFormMixin, PinnedClientMixin, forms.ModelForm):
 
     def __init__(self, *args, facility=None, user=None, pinned_client=None, **kwargs):
         super().__init__(*args, **kwargs)
-        if self.instance.time_budget_minutes is not None:
+        # Refs #2807: without the module the form neither shows nor reads the budget.
+        self.time_budget_enabled = module_enabled(facility, "time_budget")
+        if not self.time_budget_enabled:
+            del self.fields["time_budget_hours"], self.fields["time_budget_remainder"]
+        elif self.instance.time_budget_minutes is not None:
             hours, minutes = divmod(self.instance.time_budget_minutes, 60)
             self.initial.setdefault("time_budget_hours", hours)
             self.initial.setdefault("time_budget_remainder", minutes)
@@ -133,6 +138,8 @@ class CaseForm(TailwindFormMixin, PinnedClientMixin, forms.ModelForm):
         hours = data.pop("time_budget_hours", None)
         minutes = data.pop("time_budget_remainder", None)
         keys = ("time_budget_hours", "time_budget_remainder")
+        if not self.time_budget_enabled:
+            return data
         if any(self.add_prefix(key) in self.data for key in keys) and not any(key in self.errors for key in keys):
             budget = (hours or 0) * 60 + (minutes or 0) if hours is not None or minutes is not None else None
             try:

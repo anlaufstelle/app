@@ -658,8 +658,7 @@ def _redact_merged_source_references(client) -> None:
 
     # Moved events belong to another person now. Lock the events before any
     # activity or audit rows. Event, case and person hold placement all lock
-    # the events they protect before writing the hold (the person and case
-    # holds in ``legal_holds._lock_hold_proposals``).
+    # the events they protect before writing the hold.
     moved_events = (
         Event.objects.for_facility(client.facility_id)
         .filter(pk__in=moved_event_ids)

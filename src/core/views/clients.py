@@ -267,24 +267,6 @@ class ClientListView(
         return self.render_htmx_or_full(context)
 
 
-def _client_hold_context(client, user):
-    """Hold flags of the person record (Refs #3123).
-
-    ``active_legal_hold`` is the effective hold (the person, one of its cases
-    or one of its events) and hides edits. ``active_client_hold`` is the direct
-    person hold; it also hides new cases and tasks, while a new standalone
-    contact stays allowed. The overflow menu needs at least two entries
-    (Refs #1864), which a direct hold leaves only to the lead role.
-    """
-    active_legal_hold = client_has_active_hold(client)
-    active_client_hold = active_legal_hold and has_active_hold(client.facility_id, "Client", client.pk)
-    return {
-        "active_legal_hold": active_legal_hold,
-        "active_client_hold": active_client_hold,
-        "show_client_action_overflow": user.is_staff_or_above and (user.is_lead_or_admin or not active_client_hold),
-    }
-
-
 class ClientDetailView(AssistantOrAboveRequiredMixin, ClientsRequiredMixin, View):
     """Client detail view with event timeline."""
 
@@ -347,10 +329,15 @@ class ClientDetailView(AssistantOrAboveRequiredMixin, ClientsRequiredMixin, View
             else ()
         )
 
+        active_legal_hold = client_has_active_hold(client)
+        active_client_hold = active_legal_hold and has_active_hold(facility, "Client", client.pk)
         context = {
             "client": client,
             "events": events,
-            **_client_hold_context(client, request.user),
+            "active_legal_hold": active_legal_hold,
+            "active_client_hold": active_client_hold,
+            "show_client_action_overflow": request.user.is_staff_or_above
+            and (request.user.is_lead_or_admin or not active_client_hold),
             "workitems": workitems,
             "active_bans": active_bans,
             "history_deferred": pending_history_count(client),

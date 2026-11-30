@@ -15,6 +15,11 @@ from core.services.zeitstrom_filters import resolve_zeitstrom_state
 from core.services.zeitstrom_watch import build_zeitstrom_page_scope, build_zeitstrom_watch_snapshot
 from core.templatetags.nav_tags import nav_mobile_bottom, nav_quick_create
 from core.views.mixins import FeatureRequiredMixin, feature_required
+from tests.test_facility_settings_hub import _post_data
+
+DEFAULT_MODULES = frozenset(key for key, module in modules.MODULES.items() if module.default)
+# Modules that only add fields to routes of their parent module and own no route.
+ROUTELESS_MODULES = frozenset({"time_budget"})
 
 
 def test_module_required_decorator_declares_its_route_feature():
@@ -47,7 +52,10 @@ def test_feature_protected_routes_cover_the_module_registry():
             assert mixin_key in modules.MODULES, pattern
             seen.add(mixin_key)
 
-    assert seen == set(modules.MODULES), f"Modules without guarded routes: {set(modules.MODULES) - seen}"
+    assert not seen & ROUTELESS_MODULES
+    assert seen == set(modules.MODULES) - ROUTELESS_MODULES, (
+        f"Modules without guarded routes: {set(modules.MODULES) - ROUTELESS_MODULES - seen}"
+    )
 
 
 def test_effective_module_requires_every_ancestor(monkeypatch):
@@ -55,7 +63,7 @@ def test_effective_module_requires_every_ancestor(monkeypatch):
     monkeypatch.setitem(modules.MODULES, "child", modules.FacilityModule("feature_child", "Child", "", "handover"))
     monkeypatch.setitem(modules.MODULES, "leaf", modules.FacilityModule("feature_leaf", "Leaf", "", "child"))
 
-    default_modules = set(modules.MODULES) - {"child", "leaf"}
+    default_modules = set(DEFAULT_MODULES)
     assert modules.active_modules(None) == default_modules | {"child", "leaf"}
     assert modules.active_modules(SimpleNamespace(**{handover.field: False})) == default_modules - {"handover"}
     assert modules.active_modules(SimpleNamespace(feature_child=False)) == default_modules
@@ -89,7 +97,7 @@ def test_bottom_bar_and_quick_create_filter_module_slots(monkeypatch):
 def test_user_module_flags_share_the_cached_settings_relation(staff_user, settings_obj, django_assert_num_queries):
     assert staff_user.facility.settings.pk == settings_obj.pk
     with django_assert_num_queries(0):
-        assert staff_user.facility_features == modules.MODULES.keys()
+        assert staff_user.facility_features == DEFAULT_MODULES
         assert staff_user.facility_features is staff_user.facility_features
 
 
@@ -151,22 +159,73 @@ def test_offline_facility_bundle_refreshes_when_handover_is_disabled(client, sta
     client.force_login(staff_user)
     url = reverse("core:offline_facility_bundle")
     before = client.get(url)
-    assert before.json()["features"] == sorted(modules.MODULES)
+    assert before.json()["features"] == sorted(DEFAULT_MODULES)
 
     settings_obj.feature_handover = False
     settings_obj.save(update_fields=["feature_handover"])
     after = client.get(url, HTTP_IF_NONE_MATCH=before.headers["ETag"])
 
     assert after.status_code == 200
-    assert after.json()["features"] == sorted(set(modules.MODULES) - {"handover"})
+    assert after.json()["features"] == sorted(DEFAULT_MODULES - {"handover"})
     assert after.headers["ETag"] != before.headers["ETag"]
 
 
 @pytest.mark.django_db
-@pytest.mark.parametrize("field", [module.field for module in modules.MODULES.values()])
-def test_settings_exposes_switch_and_audits_actual_boolean(admin_user, settings_obj, field):
-    assert field in FacilitySettingsForm(instance=settings_obj, facility=settings_obj.facility).fields
-    update_settings(settings_obj, admin_user, **{field: False})
+@pytest.mark.parametrize("module", modules.MODULES.values(), ids=lambda module: module.field)
+def test_settings_exposes_switch_and_audits_actual_boolean(admin_user, settings_obj, module):
+    assert module.field in FacilitySettingsForm(instance=settings_obj, facility=settings_obj.facility).fields
+    assert getattr(settings_obj, module.field) is module.default
+    update_settings(settings_obj, admin_user, **{module.field: not module.default})
 
     audit = AuditLog.objects.get(action=AuditLog.Action.SETTINGS_CHANGE)
-    assert audit.detail["changes"][field] == {"old": True, "new": False}
+    assert audit.detail["changes"][module.field] == {"old": module.default, "new": not module.default}
+
+
+def test_time_budget_is_an_optional_case_module():
+    budget = modules.MODULES["time_budget"]
+
+    assert (budget.field, budget.parent, budget.default) == ("feature_time_budget", "cases", False)
+    assert modules.module_ancestors("time_budget") == ("cases", "clients")
+    assert "time_budget" not in modules.active_modules(None)
+    switched_on = {module.field: True for module in modules.MODULES.values()}
+    assert "time_budget" in modules.active_modules(SimpleNamespace(**switched_on))
+    for parent in ("feature_cases", "feature_clients"):
+        assert "time_budget" not in modules.active_modules(SimpleNamespace(**{**switched_on, parent: False}))
+
+
+@pytest.mark.django_db
+def test_time_budget_switch_sits_under_cases_in_the_settings_form(settings_obj):
+    form = FacilitySettingsForm(instance=settings_obj, facility=settings_obj.facility)
+    fields = list(form.fields)
+
+    assert fields.index("feature_cases") < fields.index("feature_time_budget")
+    assert "feature_time_budget" in form.module_child_fields
+    assert form.fields["feature_time_budget"].widget.attrs["data-module-parents"] == "feature_cases feature_clients"
+    assert form.initial["feature_time_budget"] is False
+
+
+@pytest.mark.django_db
+def test_settings_form_keeps_time_budget_when_cases_are_switched_off(settings_obj):
+    settings_obj.feature_time_budget = True
+    settings_obj.save(update_fields=["feature_time_budget"])
+    data = _post_data(settings_obj)
+    del data["feature_cases"], data["feature_time_budget"]
+    bound = FacilitySettingsForm(data, instance=settings_obj, facility=settings_obj.facility)
+
+    assert bound.is_valid(), bound.errors
+    assert (bound.cleaned_data["feature_cases"], bound.cleaned_data["feature_time_budget"]) == (False, True)
+
+
+@pytest.mark.django_db
+def test_offline_facility_bundle_lists_time_budget_only_when_switched_on(client, staff_user, settings_obj):
+    client.force_login(staff_user)
+    url = reverse("core:offline_facility_bundle")
+    assert "time_budget" not in client.get(url).json()["features"]
+
+    settings_obj.feature_time_budget = True
+    settings_obj.save(update_fields=["feature_time_budget"])
+    assert "time_budget" in client.get(url).json()["features"]
+
+    settings_obj.feature_cases = False
+    settings_obj.save(update_fields=["feature_cases"])
+    assert "time_budget" not in client.get(url).json()["features"]
