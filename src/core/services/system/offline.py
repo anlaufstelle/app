@@ -628,7 +628,7 @@ def build_facility_offline_bundle(user, facility) -> dict[str, Any]:
             "client_modules": True,
             "has_default_client_view": "clients" in features
             and SavedListFilter.objects.for_facility(facility)
-            .filter(owner_id=user.pk, list_kind="clients", is_default=True)
+            .filter(owner=user, list_kind="clients", is_default=True)
             .exists(),
         },
         "user_pk": str(user.pk),

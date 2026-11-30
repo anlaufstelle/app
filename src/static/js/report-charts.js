@@ -38,7 +38,7 @@
           },
           scales: {
             // The numeric axis controls geometry only; exact values are available
-            // in the tooltip and in the table.
+            // in the table and on the bars.
             x: { beginAtZero: true, ticks: { display: false }, grid: { display: false } },
             y: {
               grid: { display: false },

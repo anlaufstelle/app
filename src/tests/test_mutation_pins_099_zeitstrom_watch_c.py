@@ -536,10 +536,6 @@ class TestFeedProjectionActivityQueryBudget:
 
         _make_activity(1)
         state = _state(feed_type="activities")
-        # Refs #2789: one warm-up call loads what a process or request reads once
-        # (module switches, content types of the module filters); the difference
-        # below then shows only per-row growth.
-        zw._feed_projection(facility, staff_user, state)
         with CaptureQueriesContext(connection) as ctx_one:
             zw._feed_projection(facility, staff_user, state)
         n_one = len(ctx_one.captured_queries)

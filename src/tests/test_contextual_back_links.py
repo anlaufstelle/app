@@ -119,16 +119,3 @@ def test_import_list_stays_an_accepted_origin_of_the_import_detail(client, admin
 
     assert f'href="{list_url}"' in unescape(link)
     assert "data-contextual-back" in link
-
-
-def test_event_back_link_returns_to_the_handover_with_day_and_shift(client, staff_user, sample_event):
-    """A crisis opened from the handover leads back to the same day and shift (Refs #2791)."""
-    handover_url = reverse("core:handover") + "?date=2026-04-15&time_filter=all"
-    detail = reverse("core:event_detail", args=[sample_event.pk])
-    client.force_login(staff_user)
-
-    link = _link(client.get(detail, HTTP_REFERER=f"http://testserver{handover_url}"))
-
-    assert f'href="{handover_url}"' in unescape(link)
-    assert "Übergabe" in unescape(link)
-    assert "data-contextual-back" in link

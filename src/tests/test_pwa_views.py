@@ -120,7 +120,7 @@ class TestOfflineFallbackView:
         # Statische Selbsthilfe-Links (reine <a href>, CSP-konform).
         assert 'href="/clients/"' in body
         assert 'href="/workitems/"' in body
-        assert 'href="/zeitstrom/"' in body
+        assert 'href="/timeline/"' in body
         # offline-home.js fuellt weiter die additiven Status-/Storage-Badges.
         assert "offline-home.js" in body
         assert "offline-store.min.js" in body
@@ -144,7 +144,7 @@ class TestOfflineFallbackView:
         # Alle vier Navigations-Buttons stehen statisch (kein JS noetig).
         assert 'href="/clients/"' in body  # Personenliste
         assert 'href="/workitems/"' in body  # Aufgaben
-        assert 'href="/zeitstrom/"' in body  # Zeitstrom
+        assert 'href="/timeline/"' in body  # Zeitstrom
         assert 'href=""' in body  # Erneut versuchen (Reload, CSP-konform)
 
 
@@ -1892,15 +1892,9 @@ class TestOfflineShellLegalLinks:
         settings.DEMO_MODE = False
         response = client.get(reverse("core:offline_client_list_shell"))
         assert response.status_code == 200
-        body = response.content.decode()
-        footer = body.split("<footer", 1)[1].split("</footer>", 1)[0]
+        footer = response.content.decode().split("<footer", 1)[1].split("</footer>", 1)[0]
         assert "Impressum" not in footer
         assert "Datenschutz" not in footer
-        # Refs #2983: the shell now carries the full navigation, whose privacy
-        # area ("Datenschutz") is no legal text; only the footer is checked for
-        # that word. The imprint has no navigation entry, so it stays absent
-        # from the whole shell.
-        assert "Impressum" not in body
 
 
 class TestEmergencyPagesSurviveBrokenStaticManifest:

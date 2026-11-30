@@ -55,7 +55,7 @@ function renderPage(options = {}) {
         <form id="zeitstrom-filter-state"><input name="date" value="2026-08-16"><input name="time_filter" value="all">
             <input name="type" value=""><input name="doc_type" value=""><input name="view" value=""></form>
         <form id="zeitstrom-ban-details-form" method="post" action="/zeitstrom/ban-details/">
-            <input type="hidden" name="csrfmiddlewaretoken" value="token-1"><input type="hidden" name="next" value="/zeitstrom/">
+            <input type="hidden" name="csrfmiddlewaretoken" value="token-1"><input type="hidden" name="next" value="/timeline/">
         </form>
         ${kpiSlot(options)}${bansSlot(options)}<div id="feed-list"></div></main>`;
 }

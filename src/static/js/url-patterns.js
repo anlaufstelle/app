@@ -55,7 +55,7 @@
         CLIENT_DETAIL: CLIENT_DETAIL_RE,
         CLIENT_LIST: CLIENT_LIST_RE,
         WORKITEM_LIST: WORKITEM_LIST_RE,
-        ZEITSTROM: /^\/zeitstrom\/$/,
+        ZEITSTROM: /^\/timeline\/$/,
         CONFLICT_REVIEW: CONFLICT_REVIEW_RE,
         // Refs #751: Attachment-Downloads liefern Binärdaten, dürfen nicht
         // durch die HTML-Offline-Fallback-Kette ersetzt werden (sonst sieht

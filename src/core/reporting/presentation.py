@@ -27,34 +27,9 @@ def stored_report_display(facility, backend: DatasetBackend) -> tuple[list[str],
     if setting is None:
         return [], Presentation.TABLE
     columns, presentation = setting
-    return configured_columns(backend, columns), presentation
-
-
-def stored_columns_value(order: list[str], shown: set[str]) -> list[dict]:
-    """Storage form of a column choice: every offered key in order, shown or omitted."""
-    return [{"key": key, "shown": key in shown} for key in order]
-
-
-def configured_columns(backend: DatasetBackend, stored) -> list[str]:
-    """Shown keys in their saved order, followed by columns the report gained since.
-
-    A column the facility omitted stays omitted. A column the report added after
-    the choice was saved is appended instead of silently missing (maintainer
-    decision of 29.11.2026). An empty or unreadable value means "all columns".
-    """
-    if not isinstance(stored, list):
-        return []
-    entries = [
-        entry
-        for entry in stored
-        if isinstance(entry, dict) and isinstance(entry.get("key"), str) and isinstance(entry.get("shown"), bool)
-    ]
-    if not entries:
-        return []
-    known = {entry["key"] for entry in entries}
-    shown = [entry["key"] for entry in entries if entry["shown"]]
-    added = [spec.key for spec in selectable_columns(backend) if spec.key not in known]
-    return list(dict.fromkeys([*shown, *added]))
+    if not isinstance(columns, list):
+        columns = []
+    return list(dict.fromkeys(key for key in columns if isinstance(key, str))), presentation
 
 
 def effective_columns(backend: DatasetBackend, configured: list[str]) -> tuple[FieldSpec, ...]:

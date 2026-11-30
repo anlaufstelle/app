@@ -333,44 +333,6 @@ def _capture_task_offline(page, base_url, title: str) -> None:
     page.context.set_offline(False)
 
 
-def _raw_new_entry_count(page):
-    """Count never-sent entries of the local entry store (raw IndexedDB API)."""
-    return page.evaluate(
-        """async () => new Promise((resolve) => {
-            const req = indexedDB.open('anlaufstelle-offline');
-            req.onerror = () => resolve('open-error');
-            req.onsuccess = () => {
-                const db = req.result;
-                try {
-                    const rows = db.transaction('events', 'readonly').objectStore('events').getAll();
-                    rows.onsuccess = () => {
-                        db.close();
-                        resolve(rows.result.filter((row) => row.localStatus === 'new').length);
-                    };
-                    rows.onerror = () => { db.close(); resolve('read-error'); };
-                } catch (e) { db.close(); resolve('tx-error: ' + e.message); }
-            };
-        })"""
-    )
-
-
-def _capture_task_offline_by_click(page, base_url, title: str) -> None:
-    """Save the task form offline with its own button, as people do (enhanced form, local entry store)."""
-    page.goto(f"{base_url}/workitems/new/", wait_until="domcontentloaded")
-    _wait_for_active_service_worker(page)
-    page.context.set_offline(True)
-    page.evaluate("window.dispatchEvent(new Event('offline'))")
-    form = page.locator("form[data-live-offline-create='workitem']")
-    form.locator("input[name='title']").fill(title)
-    form.locator("button[type='submit']:not([name])").first.click()
-    expect(page.locator("[data-live-offline-status]")).to_contain_text("Offline gespeichert")
-    assert page.url == f"{base_url}/workitems/new/", page.url
-    assert _raw_new_entry_count(page) == 1, "the task must be stored as a new local entry"
-    assert _raw_queue_count(page) == 0, "the enhanced form must not use the request queue"
-    page.goto(f"{base_url}/manifest.json", wait_until="domcontentloaded")
-    page.context.set_offline(False)
-
-
 def _revoke_via_device_change(browser, base_url, backup_codes, sudo_index) -> tuple[object, str]:
     context_a, page_a = _new_context(browser)
     _login_with_backup_code(page_a, base_url, backup_codes[sudo_index - 1])
@@ -436,40 +398,6 @@ class TestZZOfflineClientKeepsUnsentWorkAcrossRevocation:
             assert not sync["timedOut"], f"sync did not finish after sign-in: {sync!r}"
             assert sync["queue"] == [], f"queue not empty after the replay: {sync!r}"
             assert _workitem_state(e2e_env, title) == "STANDALONE"
-        finally:
-            if context_b is not None:
-                with suppress(Exception):
-                    page_b.evaluate("async () => { if (window.offlineStore) await window.offlineStore.purgeAll(); }")
-            for context in (context_a, context_b):
-                if context is not None:
-                    with suppress(Exception):
-                        context.close()
-            _cleanup(e2e_env)
-
-    def test_task_saved_by_click_is_kept_and_replayed_after_sign_in(self, base_url, browser, e2e_env):
-        """Refs #2983: the click path (enhanced form) survives the revocation like the native submit."""
-        codes = _seed_totp_with_codes(e2e_env)
-        title = f"Revocation-Click {uuid.uuid4().hex[:6]}"
-        context_a = context_b = None
-        try:
-            context_b, page_b = _new_context(browser)
-            _login_with_backup_code(page_b, base_url, codes[0])
-            page_b.evaluate("async () => { await window.crypto_session.ready(); }")
-            _capture_task_offline_by_click(page_b, base_url, title)
-
-            context_a, secret = _revoke_via_device_change(browser, base_url, codes, 2)
-            assert _is_signed_out(page_b, base_url)
-            assert _raw_new_entry_count(page_b) == 1, "the unsent task must stay stored after the revocation"
-            assert _workitem_state(e2e_env, title) == "MISSING"
-
-            _login_with_totp(page_b, base_url, next_totp_code(e2e_env, USERNAME, secret))
-            page_b.evaluate("async () => { await window.crypto_session.ready(); }")
-            page_b.goto(f"{base_url}/", wait_until="domcontentloaded")
-            sync = _dispatch_online_and_await_sync(page_b)
-            assert not sync.get("error"), f"sync runtime missing after sign-in: {sync!r}"
-            assert not sync["timedOut"], f"sync did not finish after sign-in: {sync!r}"
-            assert _workitem_state(e2e_env, title) == "STANDALONE"
-            assert _raw_new_entry_count(page_b) == 0, "the delivered task must leave the local entry store"
         finally:
             if context_b is not None:
                 with suppress(Exception):

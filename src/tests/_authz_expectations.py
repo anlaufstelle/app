@@ -4,7 +4,6 @@ Einzige Soll-Quelle für:
 - test_authz_matrix.py   (vertikale Matrix, Test-Client)
 - test_authz_idor.py     (horizontale Mandantentrennung)
 - e2e/test_authz_audit.py (Live-Audit + Report)
-- test_module_routes.py  (module switches: ``MODULE_ROUTES`` at the end)
 
 Jeder benannte URL-Pattern MUSS hier deklariert sein (Vollständigkeits-Gate).
 Neue Endpoints: Eintrag ergänzen = bewusste AuthZ-Entscheidung dokumentieren.
@@ -1401,59 +1400,4 @@ MUTATION_PROBE_DATA = {
     "core:saved_filter_create": {"operation": "create"},
     "core:saved_filter_detail": {"operation": "rename"},
     "core:saved_filter_edit": {"operation": "overwrite"},
-}
-
-
-# ---- Module switches (Refs #2789, #2796) -------------------------------------
-# Route -> facility module. Every route whose name starts with one of a
-# module's entries answers 404 to every facility role while that module is
-# off (``test_module_routes.py`` requests each of them). A route may belong to
-# several modules (a person's file download needs People and Files). A new
-# module adds one row here; its routes follow from the name prefixes.
-MODULE_ROUTES: dict[str, tuple[str, ...]] = {
-    "clients": ("core:client_", "core:offline_client_", "core:offline_bundle", "core:rectification_create"),
-    "cases": ("core:case_", "core:cases_for_client"),
-    "episodes": ("core:episode_", "core:quick_template_episode_case"),
-    "goals": ("core:goal_", "core:milestone_"),
-    "workitems": ("core:workitem_", "core:offline_workitem_", "core:zeitstrom_focus_box_partial"),
-    "file_vault": ("core:attachment_", "core:client_attachment_download", "core:case_attachment_download"),
-    "handover": ("core:handover",),
-}
-
-# Modules without a route of their own: module -> reason. They only add fields
-# to routes of an ancestor module, so the ancestor's row closes those routes.
-ROUTELESS_MODULES: dict[str, str] = {
-    "time_budget": (
-        "Adds the budget fields to core:case_detail, core:case_create and core:case_update, "
-        "which the cases row covers (Refs #2807)."
-    ),
-}
-
-_SUBJECT_RIGHTS = (
-    "Data subject rights on stored people stay with lead and facility admin while People is off "
-    "( of #2788, privacy area of #2796)"
-)
-# Module routes that deliberately stay reachable while their module is off:
-# route -> (roles keeping access, reason). All other allowed roles get 404.
-MODULE_ROUTE_EXCEPTIONS: dict[str, tuple[frozenset[str], str]] = {
-    "core:client_export_json": (LEAD_PLUS, _SUBJECT_RIGHTS + ": access and portability (Art. 15/20)."),
-    "core:client_export_pdf": (LEAD_PLUS, _SUBJECT_RIGHTS + ": access (Art. 15)."),
-    "core:rectification_create": (LEAD_PLUS, _SUBJECT_RIGHTS + ": rectification (Art. 16)."),
-    "core:client_delete_request": (LEAD_PLUS, _SUBJECT_RIGHTS + ": erasure request (Art. 17)."),
-    "core:client_restrict_processing": (LEAD_PLUS, _SUBJECT_RIGHTS + ": restriction (Art. 18)."),
-    "core:client_lift_processing_restriction": (LEAD_PLUS, _SUBJECT_RIGHTS + ": lifting a restriction (Art. 18)."),
-    "core:client_legal_hold": (LEAD_PLUS, _SUBJECT_RIGHTS + ": legal hold."),
-    "core:client_legal_hold_dismiss": (LEAD_PLUS, _SUBJECT_RIGHTS + ": legal hold."),
-    "core:client_restore": (LEAD_PLUS, _SUBJECT_RIGHTS + ": restore from the trash."),
-    "core:client_anonymize": (LEAD_PLUS, _SUBJECT_RIGHTS + ": anonymisation from the trash."),
-    "core:case_legal_hold": (LEAD_PLUS, "A legal hold on a stored case stays manageable while Cases is off."),
-    "core:case_legal_hold_dismiss": (LEAD_PLUS, "Same as above: legal holds outlive the module switch."),
-    "core:offline_client_shell": (
-        ALL_AUTH,
-        "Public data-free shell precached once by the service worker for every role and facility.",
-    ),
-    "core:offline_client_list_shell": (
-        ALL_AUTH,
-        "Public data-free shell precached once by the service worker for every role and facility.",
-    ),
 }

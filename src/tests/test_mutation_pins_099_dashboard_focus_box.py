@@ -46,7 +46,6 @@ from django.utils import timezone
 from django.utils.translation import gettext as _
 
 from core.models import WorkItem
-from core.modules import facility_features
 from core.services.dashboard import build_focus_box
 
 pytestmark = [pytest.mark.django_db, pytest.mark.usefixtures("_encryption_key")]
@@ -284,8 +283,6 @@ class TestSelectRelatedAvoidsNPlusOne:
                 client=client_identified,
             )
 
-        # Refs #2789: a request reads the module switches once (cached on its facility) before any service.
-        facility_features(facility)
         with django_assert_num_queries(2):
             box = build_focus_box(facility)
             for group in box["groups"]:

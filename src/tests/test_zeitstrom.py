@@ -119,21 +119,6 @@ class TestZeitstromView:
         assert response.status_code == 200
         assert "Zeitstrom" in response.content.decode()
 
-    def test_start_and_zeitstrom_have_separate_routes(self, client, staff_user):
-        client.force_login(staff_user)
-        home = client.get("/")
-        assert home.status_code == 200
-        assert b'data-testid="operational-dashboard"' in home.content
-        assert b'data-testid="zeitstrom-head"' not in home.content
-        assert reverse("core:zeitstrom") == "/zeitstrom/"
-        assert b'data-testid="zeitstrom-head"' in client.get("/zeitstrom/").content
-
-    def test_legacy_root_filter_link_redirects_to_zeitstrom(self, client, staff_user):
-        client.force_login(staff_user)
-        response = client.get("/?date=2026-11-29&time_filter=all&view=feed")
-        assert response.status_code == 302
-        assert response.url == "/zeitstrom/?date=2026-11-29&time_filter=all&view=feed"
-
     def test_zeitstrom_requires_auth(self, client):
         response = client.get(reverse("core:zeitstrom"))
         assert response.status_code == 302
@@ -428,20 +413,6 @@ class TestZeitstromUebergabeMode:
         assert followed.status_code == 200
         assert followed.redirect_chain[-1] == (reverse("core:handover", query=selection), 302)
 
-    def test_handover_lives_under_english_paths(self, client, staff_user, time_filter_frueh):
-        """Decision 8 (#2791): page under /handover/, note under /handover/note/."""
-        client.force_login(staff_user)
-        assert reverse("core:handover") == "/handover/"
-        assert reverse("core:handover_note") == "/handover/note/"
-        assert client.get("/handover/").status_code == 200
-        assert client.get("/uebergabe/").status_code == 404
-        assert client.get("/uebergabe/notiz/").status_code == 404
-
-        shift = str(time_filter_frueh.pk)
-        followed = client.get(f"/?view=uebergabe&date=2026-04-15&time_filter={shift}&type=events", follow=True)
-        assert followed.status_code == 200
-        assert followed.redirect_chain[-1] == (f"/handover/?date=2026-04-15&time_filter={shift}", 302)
-
     def test_handover_has_separate_navigation_and_no_feed_tab(self, client, assistant_user):
         client.force_login(assistant_user)
         feed = client.get(reverse("core:zeitstrom"))
@@ -580,3 +551,94 @@ class TestTimeRangeService:
 
         assert response.context["selected_filter"] == time_filter_nacht
         assert response.context["target_date"] == today - timedelta(days=1)
+
+
+@pytest.mark.django_db
+class TestHomeAndTimelineAddresses:
+    """`/` is the role home, the Zeitstrom page lives at `/timeline/` (Refs #2991)."""
+
+    def test_home_and_timeline_have_separate_routes(self, client, staff_user):
+        client.force_login(staff_user)
+        home = client.get("/")
+        assert home.status_code == 200
+        assert b'data-testid="operational-dashboard"' in home.content
+        assert b'data-testid="zeitstrom-head"' not in home.content
+        assert reverse("core:home") == "/"
+        assert reverse("core:zeitstrom") == "/timeline/"
+        timeline = client.get("/timeline/")
+        assert timeline.status_code == 200
+        assert b'data-testid="zeitstrom-head"' in timeline.content
+
+    def test_former_zeitstrom_page_address_is_not_found(self, client, staff_user):
+        client.force_login(staff_user)
+        assert client.get("/zeitstrom/").status_code == 404
+        assert client.get("/zeitstrom/?date=2026-11-29").status_code == 404
+
+    def test_background_endpoints_keep_their_addresses_and_names(self):
+        assert reverse("core:zeitstrom_watch") == "/api/v1/zeitstrom/watch/"
+        assert reverse("core:zeitstrom_feed_partial") == "/partials/zeitstrom/feed/"
+        assert reverse("core:zeitstrom_ban_details") == "/zeitstrom/ban-details/"
+
+    @pytest.mark.parametrize(
+        "query",
+        ["date=2026-11-29", "time_filter=all", "type=contact", "doc_type=7", "view=feed"],
+    )
+    def test_each_filter_key_on_home_redirects_to_timeline(self, client, staff_user, query):
+        client.force_login(staff_user)
+        response = client.get(f"/?{query}")
+        assert response.status_code == 302
+        assert response.url == f"/timeline/?{query}"
+
+    def test_redirect_keeps_repeated_and_unrelated_parameters(self, client, assistant_user):
+        # QueryDict.urlencode groups repeated keys; every value and its order survive.
+        client.force_login(assistant_user)
+        response = client.get("/?saved=7&type=a&date=2026-11-29&type=b&time_filter=all")
+        assert response.status_code == 302
+        assert response.url == "/timeline/?saved=7&type=a&type=b&date=2026-11-29&time_filter=all"
+
+    def test_home_without_filter_keys_does_not_redirect(self, client, staff_user):
+        client.force_login(staff_user)
+        response = client.get("/?saved=7&dates=2026-11-29")
+        assert response.status_code == 200
+        assert b'data-testid="operational-dashboard"' in response.content
+
+    def test_lead_sees_the_work_centre_at_home_and_follows_old_filter_links(self, client, lead_user):
+        client.force_login(lead_user)
+        home = client.get("/")
+        assert home.status_code == 200
+        assert b'data-testid="lead-dashboard-cards"' in home.content
+        assert b'data-testid="operational-dashboard"' not in home.content
+        legacy = client.get("/?date=2026-11-29&time_filter=all")
+        assert legacy.status_code == 302
+        assert legacy.url == "/timeline/?date=2026-11-29&time_filter=all"
+
+    @pytest.mark.parametrize("path", ["/", "/?date=2026-11-29&time_filter=all"])
+    def test_super_admin_lands_in_the_system_area(self, client, super_admin_user, path):
+        client.force_login(super_admin_user)
+        response = client.get(path)
+        assert response.status_code == 302
+        assert response.url == reverse("core:system_dashboard")
+
+    def test_anonymous_home_asks_to_log_in_without_next(self, client):
+        response = client.get("/")
+        assert response.status_code == 302
+        assert response.url == reverse("login")
+
+    def test_anonymous_filter_link_keeps_the_target_for_after_login(self, client):
+        response = client.get("/?date=2026-11-29")
+        assert response.status_code == 302
+        assert response.url == reverse("login") + "?next=/%3Fdate%3D2026-11-29"
+
+    def test_anonymous_home_in_demo_mode_opens_the_scenario_choice(self, client, settings):
+        settings.DEMO_MODE = True
+        response = client.get("/")
+        assert response.status_code == 302
+        assert response.url.startswith(reverse("demo_scenario_select"))
+
+    def test_second_home_address_keeps_day_window_parameters(self, client, staff_user):
+        # The home day window links to /start/ with date and time_filter; the
+        # Zeitstrom redirect only applies at /, so the day stays on the home page.
+        client.force_login(staff_user)
+        response = client.get("/start/?date=2026-11-29&time_filter=all")
+        assert response.status_code == 200
+        assert b'data-testid="operational-dashboard"' in response.content

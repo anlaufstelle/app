@@ -116,7 +116,7 @@ class TestMobileNavMore:
 
         assert menu.locator("[data-testid='mobile-nav-search']").count() == 0
         handover = menu.get_by_test_id("mobile-nav-handover")
-        expect(handover).to_have_attribute("href", "/handover/")
+        expect(handover).to_have_attribute("href", "/uebergabe/")
         wait_for_settled(menu)
         assert handover.bounding_box()["height"] >= 44
         assert menu.locator("a[href='/cases/']").is_visible()
@@ -865,7 +865,7 @@ class TestMobileNoHorizontalScroll:
             ("/clients/", "Personen"),
             ("/workitems/", "Aufgaben"),
             ("/events/new/", "Kontakt dokumentieren"),
-            ("/handover/", "Übergabe"),
+            ("/uebergabe/", "Übergabe"),
         ],
     )
     def test_mobile_no_horizontal_scroll(self, mobile_page, base_url, path, title):

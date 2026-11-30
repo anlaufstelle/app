@@ -20,7 +20,6 @@ from django.utils import timezone
 from django.utils.functional import Promise
 
 from core.models import Client, DocumentType, Event, Facility, Organization, User
-from core.modules import facility_features
 from core.reporting import backends, registry
 from core.reporting.backends.sample_report_1 import (
     _AGE_LABELS,
@@ -538,13 +537,7 @@ class TestBuildDataset:
         Snapshot-Pfad ruft ``build_dataset`` je Zeitsegment auf — jede zusaetzliche
         Query vervielfacht sich dort.
         """
-        # Refs #2796: the people switch is read once per facility instance (here
-        # the cached settings row), not once per segment of the hybrid path.
-        facility_features(parity_daten)
         with django_assert_num_queries(4):
-            backend.build_dataset(parity_daten, DATE_FROM, DATE_TO)
-        with django_assert_num_queries(8):
-            backend.build_dataset(parity_daten, DATE_FROM, DATE_TO)
             backend.build_dataset(parity_daten, DATE_FROM, DATE_TO)
 
     def test_leerer_zeitraum_liefert_leeres_aggregat(self, backend, parity_daten):

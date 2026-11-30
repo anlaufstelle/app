@@ -29,32 +29,20 @@ def case_time_budget(case: Case, user) -> CaseTimeBudget | None:
     if case.time_budget_minutes is None:
         return None
 
-    # Same binding rule as ``FeldBindung.leseschluessel`` for the report "counseling hours": every
-    # active template with the key counts toward the cardinality, whatever its field type, and an
-    # ambiguous type counts nothing (Refs #2515). Two deliberate differences: types excluded from
-    # reports still belong to the case, and the viewer must be allowed to see the field.
+    # Reporting exclusions do not change which contacts belong to a case.
     assignments = DocumentTypeField.objects.filter(
         field_template__is_active=True,
         field_template__report_key=DURATION_REPORT_KEY,
         document_type__facility_id=case.facility_id,
         document_type__entity_type=DocumentType.EntityType.EVENT,
+        field_template__field_type=FieldTemplate.FieldType.NUMBER,
     ).values_list(
-        "document_type_id",
-        "document_type__sensitivity",
-        "field_template__sensitivity",
-        "field_template__slug",
-        "field_template__field_type",
+        "document_type_id", "document_type__sensitivity", "field_template__sensitivity", "field_template__slug"
     )
-    bindings: dict = {}
-    for type_id, *binding in assignments:
-        bindings.setdefault(type_id, []).append(binding)
     slugs = {}
-    for type_id, candidates in bindings.items():
-        if len(candidates) != 1:
-            continue
-        type_level, field_level, slug, field_type = candidates[0]
-        if field_type == FieldTemplate.FieldType.NUMBER and user_can_see_field(user, type_level, field_level):
-            slugs[type_id] = slug
+    for type_id, type_level, field_level, slug in assignments:
+        # An ambiguous or restricted binding cannot contribute to the sum.
+        slugs[type_id] = slug if type_id not in slugs and user_can_see_field(user, type_level, field_level) else None
     rows = (
         Event.objects.visible_to(user)
         .filter(facility_id=case.facility_id, case=case, is_deleted=False)
@@ -69,4 +57,4 @@ def case_time_budget(case: Case, user) -> CaseTimeBudget | None:
             missing += 1
             continue
         used += minutes
-    return CaseTimeBudget(case.time_budget_minutes, used, contacts, missing, bool(slugs))
+    return CaseTimeBudget(case.time_budget_minutes, used, contacts, missing, any(slugs.values()))

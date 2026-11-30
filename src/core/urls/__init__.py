@@ -211,7 +211,8 @@ urlpatterns = [
     path("", HomeView.as_view(), name="home"),
     path("start/", RoleDashboardView.as_view(), name="dashboard"),
     path("start/anpassen/", DashboardLayoutView.as_view(), name="dashboard_layout"),
-    path("zeitstrom/", ZeitstromView.as_view(), name="zeitstrom"),
+    # The Zeitstrom page; its background endpoints keep their paths (Refs #2991).
+    path("timeline/", ZeitstromView.as_view(), name="zeitstrom"),
     # Bereichs-Hubs (Refs #1813, Konzept #1801 §4.1): genau zwei neue Routen —
     # alle Mitgliedsseiten behalten ihre Pfade (null Redirects, null
     # Bookmark-Bruch, null Aenderung an Service-Worker-Routen).
@@ -239,9 +240,9 @@ urlpatterns = [
         UserAccessMFAResetView.as_view(),
         name="user_access_mfa_reset",
     ),
-    path("handover/", HandoverView.as_view(), name="handover"),
+    path("uebergabe/", HandoverView.as_view(), name="handover"),
     # Refs #2042: Schreibpfad der manuellen Schichtnotiz (HTMX-POST).
-    path("handover/note/", HandoverNoteUpdateView.as_view(), name="handover_note"),
+    path("uebergabe/notiz/", HandoverNoteUpdateView.as_view(), name="handover_note"),
     path("knowledge/", include("core.urls._knowledge")),
     # Refs #2935: privater Markdown-Notizblock je Konto.
     path("notizen/", PersonalNoteView.as_view(), name="personal_note"),
