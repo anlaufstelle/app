@@ -26,7 +26,7 @@
     Downgrade die Voraussetzung dafür ist, dass der Service Worker einen reinen
     Text-Submit später überhaupt annehmen darf (Refs #1489).{% endcomment %}
     {% include "components/_quick_template_choices.html" %}
-    <form method="post" novalidate data-quick-template-form enctype="multipart/form-data" class="space-y-4" data-offline-enctype-downgrade
+    <form method="post" data-quick-template-form enctype="multipart/form-data" class="space-y-4" data-offline-enctype-downgrade
           {% include "core/partials/_dynamic_loss_confirm_attrs.html" %}>
         {% csrf_token %}
         {% include "core/partials/_edit_conflict.html" %}

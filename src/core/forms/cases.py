@@ -26,6 +26,10 @@ class DynamicCaseDataForm(DynamicDataForm):
     """
 
 
+# A plausibility cap for the input; the column itself allows more (Refs #2800).
+MAX_TIME_BUDGET_MINUTES = 10_000 * 60
+
+
 class CaseForm(TailwindFormMixin, PinnedClientMixin, forms.ModelForm):
     """Form for creating and editing cases."""
 
@@ -151,10 +155,17 @@ class CaseForm(TailwindFormMixin, PinnedClientMixin, forms.ModelForm):
             return data
         if any(self.add_prefix(key) in self.data for key in keys) and not any(key in self.errors for key in keys):
             budget = (hours or 0) * 60 + (minutes or 0) if hours is not None or minutes is not None else None
-            try:
-                data["time_budget_minutes"] = Case._meta.get_field("time_budget_minutes").clean(budget, self.instance)
-            except ValidationError as exc:
-                self.add_error("time_budget_hours", exc)
+            if budget == 0:
+                self.add_error("time_budget_hours", _("Das Zeitbudget muss mindestens eine Minute betragen."))
+            elif budget is not None and budget > MAX_TIME_BUDGET_MINUTES:
+                self.add_error("time_budget_hours", _("Das Zeitbudget darf höchstens 10.000 Stunden betragen."))
+            else:
+                try:
+                    data["time_budget_minutes"] = Case._meta.get_field("time_budget_minutes").clean(
+                        budget, self.instance
+                    )
+                except ValidationError as exc:
+                    self.add_error("time_budget_hours", exc)
         return data
 
     def clean_client(self):

@@ -519,3 +519,84 @@ class TestDurationBindingFollowsTheReport:
         )
 
         assert case_time_budget(case, staff_user).used == 45
+
+
+MIN_BUDGET_MESSAGE = "Das Zeitbudget muss mindestens eine Minute betragen."
+MAX_BUDGET_MESSAGE = "Das Zeitbudget darf höchstens 10.000 Stunden betragen."
+
+
+@pytest.mark.django_db
+class TestBudgetFormInput:
+    def _post(self, client, case, **budget):
+        return client.post(reverse("core:case_update", args=[case.pk]), _edit_post(case, **budget))
+
+    @pytest.mark.parametrize(
+        ("hours", "minutes", "stored"),
+        [("1", "0", 60), ("0", "1", 1), ("", "45", 45), ("2", "", 120), ("10000", "0", 600_000)],
+    )
+    def test_valid_hours_and_minutes(self, client, staff_user, time_budget_on, case_open, hours, minutes, stored):
+        client.force_login(staff_user)
+
+        response = self._post(client, case_open, time_budget_hours=hours, time_budget_remainder=minutes)
+
+        assert response.status_code == 302
+        case_open.refresh_from_db()
+        assert case_open.time_budget_minutes == stored
+
+    def test_both_fields_empty_removes_the_budget(self, client, staff_user, time_budget_on, case_open):
+        case_open.time_budget_minutes = 90
+        case_open.save(update_fields=["time_budget_minutes"])
+        client.force_login(staff_user)
+
+        assert self._post(client, case_open, time_budget_hours="", time_budget_remainder="").status_code == 302
+
+        case_open.refresh_from_db()
+        assert case_open.time_budget_minutes is None
+
+    @pytest.mark.parametrize(
+        ("hours", "minutes", "field", "message"),
+        [
+            ("0", "0", "time_budget_hours", MIN_BUDGET_MESSAGE),
+            ("10000", "1", "time_budget_hours", MAX_BUDGET_MESSAGE),
+            ("40000000", "0", "time_budget_hours", MAX_BUDGET_MESSAGE),
+            ("1", "60", "time_budget_remainder", None),
+            ("-1", "0", "time_budget_hours", None),
+            ("0", "-1", "time_budget_remainder", None),
+        ],
+    )
+    def test_invalid_input_keeps_the_stored_budget(
+        self, client, staff_user, time_budget_on, case_open, hours, minutes, field, message
+    ):
+        case_open.time_budget_minutes = 90
+        case_open.save(update_fields=["time_budget_minutes"])
+        client.force_login(staff_user)
+
+        response = self._post(client, case_open, time_budget_hours=hours, time_budget_remainder=minutes)
+
+        assert response.status_code == 200
+        errors = response.context["form"].errors
+        assert set(errors) == {field}
+        if message:
+            assert errors[field] == [message]
+        case_open.refresh_from_db()
+        assert case_open.time_budget_minutes == 90
+
+    def test_concurrent_budget_change_is_a_conflict(self, client, staff_user, lead_user, time_budget_on, case_open):
+        client.force_login(staff_user)
+        stale = _edit_post(case_open, time_budget_hours="1", time_budget_remainder="0")
+        update_case(case_open, lead_user, time_budget_minutes=30)
+
+        response = client.post(reverse("core:case_update", args=[case_open.pk]), stale)
+
+        assert response.status_code == 200
+        assert response.context["has_edit_conflict"]
+        case_open.refresh_from_db()
+        assert case_open.time_budget_minutes == 30
+
+    def test_case_form_keeps_browser_validation(self, client, staff_user, time_budget_on, case_open):
+        client.force_login(staff_user)
+
+        for url in (reverse("core:case_create"), reverse("core:case_update", args=[case_open.pk])):
+            html = client.get(url).content.decode()
+            form_tag = re.search(r"<form[^>]*data-quick-template-form[^>]*>", html).group(0)
+            assert "novalidate" not in form_tag
