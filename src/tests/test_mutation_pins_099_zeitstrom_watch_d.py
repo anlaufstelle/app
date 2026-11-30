@@ -118,6 +118,7 @@ class TestBuildZeitstromPageScope:
         ``__mutmut_22/23`` (Salt umbenannt/großgeschrieben) — die
         Namensraum-Trennung des Scope-Validators ginge verloren.
         """
+        from core.modules import MODULES
         from core.services.compliance import allowed_sensitivities_for_user
 
         facility = staff_user.facility
@@ -126,6 +127,8 @@ class TestBuildZeitstromPageScope:
             "facility": str(facility.pk),
             "role": staff_user.role,
             "active": staff_user.is_active,
+            # Refs #2789: the page scope also binds the facility's active modules.
+            "modules": sorted(MODULES),
             "sensitivities": sorted(allowed_sensitivities_for_user(staff_user)),
         }
         expected = salted_hmac("core.zeitstrom.watch.scope.v1", _json(source), algorithm="sha256").hexdigest()

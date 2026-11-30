@@ -192,3 +192,23 @@ def test_settings_exposes_switch_and_audits_actual_boolean(admin_user, settings_
 
     audit = AuditLog.objects.get(action=AuditLog.Action.SETTINGS_CHANGE)
     assert audit.detail["changes"][field] == {"old": True, "new": False}
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("module", sorted(modules.MODULES))
+def test_every_module_switch_ends_the_rendered_zeitstrom_page_scope(staff_user, settings_obj, module):
+    """Refs #2789: a switch changes navigation, feed and boxes, so an open page reloads (watch answers 409)."""
+    from core.models import Facility
+
+    def scope():
+        facility = Facility.objects.get(pk=settings_obj.facility_id)
+        return build_zeitstrom_page_scope(staff_user, facility)
+
+    field = modules.MODULES[module].field
+    before = scope()
+    setattr(settings_obj, field, False)
+    settings_obj.save(update_fields=[field])
+    assert scope() != before
+    setattr(settings_obj, field, True)
+    settings_obj.save(update_fields=[field])
+    assert scope() == before
