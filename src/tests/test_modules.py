@@ -265,13 +265,14 @@ def test_every_module_switch_ends_the_rendered_zeitstrom_page_scope(staff_user, 
         facility = Facility.objects.get(pk=settings_obj.facility_id)
         return build_zeitstrom_page_scope(staff_user, facility)
 
-    field = modules.MODULES[module].field
+    switch = modules.MODULES[module]
     before = scope()
-    setattr(settings_obj, field, False)
-    settings_obj.save(update_fields=[field])
+    # Flip away from the default: an optional module (time budget) starts off.
+    setattr(settings_obj, switch.field, not switch.default)
+    settings_obj.save(update_fields=[switch.field])
     assert scope() != before
-    setattr(settings_obj, field, True)
-    settings_obj.save(update_fields=[field])
+    setattr(settings_obj, switch.field, switch.default)
+    settings_obj.save(update_fields=[switch.field])
     assert scope() == before
 
 
