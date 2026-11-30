@@ -5,9 +5,10 @@ from django.core.exceptions import ValidationError
 from django.urls import reverse
 from django.utils import timezone
 
-from core.models import AuditLog, Case, DocumentType, Event
+from core.models import AuditLog, Case, DocumentType, DocumentTypeField, Event, FieldTemplate
 from core.services.case.cases import case_form_state_token, close_case, create_case, reopen_case, update_case
 from core.services.case.deletion import redact_case_content
+from core.services.case.time_budget import case_time_budget
 from core.services.client.export import export_client_data, render_client_export_html
 from core.services.system.facility_export import build_facility_export
 
@@ -447,3 +448,74 @@ class TestCaseFileRendersTheBudget:
         assert "<dd>1 h 30 min</dd>" in section
         assert "<dd>59.5 min</dd>" in section
         assert 'value="30.5" max="90"' in section
+
+
+def _add_duration_field(document_type, field_type, *, name, sensitivity=""):
+    template = FieldTemplate.objects.create(
+        facility=document_type.facility,
+        name=name,
+        field_type=field_type,
+        report_key="dauer_minuten",
+        sensitivity=sensitivity,
+    )
+    DocumentTypeField.objects.create(document_type=document_type, field_template=template, sort_order=5)
+    return template
+
+
+@pytest.mark.django_db
+class TestDurationBindingFollowsTheReport:
+    """F5: the budget resolves the duration field by the reporting rule (Refs #2515)."""
+
+    def test_second_binding_of_another_field_type_counts_nothing(
+        self, staff_user, facility, client_identified, doc_type_contact
+    ):
+        _add_duration_field(doc_type_contact, FieldTemplate.FieldType.TEXT, name="Dauer als Text")
+        case = _budget_case_with_contacts(facility, client_identified, doc_type_contact, staff_user, 60, [45])
+
+        budget = case_time_budget(case, staff_user)
+
+        assert (budget.used, budget.contacts, budget.missing, budget.has_duration_field) == (0, 1, 1, False)
+
+    def test_inactive_second_binding_does_not_block_the_field(
+        self, staff_user, facility, client_identified, doc_type_contact
+    ):
+        template = _add_duration_field(doc_type_contact, FieldTemplate.FieldType.TEXT, name="Dauer alt")
+        template.is_active = False
+        template.save(update_fields=["is_active"])
+        case = _budget_case_with_contacts(facility, client_identified, doc_type_contact, staff_user, 60, [45])
+
+        budget = case_time_budget(case, staff_user)
+
+        assert (budget.used, budget.missing, budget.has_duration_field) == (45, 0, True)
+
+    def test_text_field_alone_is_no_duration_field(self, staff_user, facility, client_identified):
+        notes = DocumentType.objects.create(facility=facility, name="Notiz")
+        _add_duration_field(notes, FieldTemplate.FieldType.TEXT, name="Dauer frei")
+        case = Case.objects.create(facility=facility, client=client_identified, title="B", time_budget_minutes=30)
+        Event.objects.create(
+            facility=facility,
+            case=case,
+            client=client_identified,
+            document_type=notes,
+            occurred_at=timezone.now(),
+            data_json={"dauer-frei": "20"},
+        )
+
+        budget = case_time_budget(case, staff_user)
+
+        assert (budget.used, budget.contacts, budget.missing, budget.has_duration_field) == (0, 1, 1, False)
+
+    def test_types_excluded_from_reports_still_count_for_the_case(self, staff_user, facility, client_identified):
+        internal = DocumentType.objects.create(facility=facility, name="Intern", report_key="excluded")
+        _add_duration_field(internal, FieldTemplate.FieldType.NUMBER, name="Dauer intern")
+        case = _budget_case_with_contacts(facility, client_identified, internal, staff_user, 60, [])
+        Event.objects.create(
+            facility=facility,
+            case=case,
+            client=client_identified,
+            document_type=internal,
+            occurred_at=timezone.now(),
+            data_json={"dauer-intern": 45},
+        )
+
+        assert case_time_budget(case, staff_user).used == 45
