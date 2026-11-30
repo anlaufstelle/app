@@ -50,6 +50,75 @@ def test_purge_uses_same_hold_scope_as_record_writes(facility, admin_user, doc_t
     assert held.data_json == {}
 
 
+def _orphan_record(kind, facility, staff_user, case_event, episode):
+    """A record of ``kind`` with one orphan dynamic key, written without signals."""
+    from core.models import DocumentType, Episode, Event, WorkItem
+
+    model, record = {
+        "event": (Event, case_event),
+        "case": (Case, case_event.case),
+        "episode": (Episode, episode),
+        "workitem": (
+            WorkItem,
+            WorkItem.objects.create(facility=facility, client=case_event.client, created_by=staff_user, title="Task"),
+        ),
+    }[kind]
+    document_type = DocumentType.objects.create(
+        facility=facility, name=f"Typ ohne Felder {kind}", entity_type=getattr(DocumentType.EntityType, kind.upper())
+    )
+    model.objects.filter(pk=record.pk).update(document_type=document_type, data_json={"orphan": "Evidence"})
+    return model, record.pk
+
+
+@pytest.mark.parametrize(
+    ("kind", "hold_target"),
+    [("event", "case"), ("case", "event"), ("episode", "client"), ("workitem", "client")],
+)
+def test_purge_keeps_orphan_data_of_every_held_record_type(
+    kind, hold_target, facility, admin_user, staff_user, case_event, episode
+):
+    """Each carrier follows the hold scope of its own writes (Refs #3123)."""
+    model, pk = _orphan_record(kind, facility, staff_user, case_event, episode)
+    hold = _hold({"case": case_event.case, "event": case_event, "client": case_event.client}[hold_target], admin_user)
+
+    output = StringIO()
+    call_command("purge_orphan_field_data", stdout=output)
+    assert model.objects.get(pk=pk).data_json == {"orphan": "Evidence"}
+    assert "1 durch Aufbewahrungssperre geschützt" in output.getvalue()
+
+    dismiss_legal_hold(hold, admin_user)
+    call_command("purge_orphan_field_data", stdout=StringIO())
+    assert model.objects.get(pk=pk).data_json == {}
+
+
+def test_purge_of_a_task_ignores_holds_on_the_cases_of_the_person(
+    facility, admin_user, staff_user, case_event, episode
+):
+    """Task writes check only the direct person hold; so does the purge."""
+    model, pk = _orphan_record("workitem", facility, staff_user, case_event, episode)
+    _hold(case_event.case, admin_user)
+    call_command("purge_orphan_field_data", stdout=StringIO())
+    assert model.objects.get(pk=pk).data_json == {}
+
+
+def test_purge_dry_run_takes_no_locks(facility, admin_user, staff_user, case_event, episode):
+    """A dry run reads only; it must not block writers or configuration changes."""
+    from django.db import connection
+    from django.test.utils import CaptureQueriesContext
+
+    model, pk = _orphan_record("event", facility, staff_user, case_event, episode)
+    _orphan_record("workitem", facility, staff_user, case_event, episode)
+    _hold(case_event, admin_user)
+    output = StringIO()
+    with CaptureQueriesContext(connection) as queries:
+        call_command("purge_orphan_field_data", "--dry-run", stdout=output)
+    statements = [query["sql"] for query in queries.captured_queries]
+    assert not [sql for sql in statements if "FOR UPDATE" in sql or "pg_advisory" in sql]
+    assert "1 Key(s) entfernt" in output.getvalue()
+    assert "1 durch Aufbewahrungssperre geschützt" in output.getvalue()
+    assert model.objects.get(pk=pk).data_json == {"orphan": "Evidence"}
+
+
 @pytest.mark.parametrize("hold_target", ["client", "case"])
 def test_activity_sweep_preserves_event_activity_for_inherited_hold(
     hold_target, facility, admin_user, case_event, settings_obj
