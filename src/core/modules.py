@@ -81,9 +81,14 @@ def module_enabled(facility, key: str) -> bool:
     return key in facility_features(facility)
 
 
-def ensure_module_enabled(facility_id, key: str) -> None:
-    """Fail closed in a service: read the facility's switches fresh, not from a cached relation."""
+def ensure_module_enabled(facility_id, key: str) -> frozenset[str]:
+    """Fail closed in a service: read the facility's switches fresh, not from a cached relation.
+
+    Returns the active modules of that one read, so the caller needs no second one.
+    """
     from core.models import Settings
 
-    if key not in active_modules(Settings.objects.filter(facility_id=facility_id).first()):
+    active = active_modules(Settings.objects.filter(facility_id=facility_id).first())
+    if key not in active:
         raise ValidationError(_("Das Modul „%(module)s“ ist ausgeschaltet.") % {"module": MODULES[key].label})
+    return active

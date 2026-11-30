@@ -703,7 +703,7 @@ def create_workitem(facility, user, *, client=None, preserve_person_link=False, 
     neue Aufgabe an — entschieden an der eben gesperrten Personenzeile, nicht
     am Stand der Formularpruefung.
     """
-    from core.models import DocumentType, Settings
+    from core.models import DocumentType
     from core.retention.legal_holds import assert_linked_clients_unheld
     from core.services.client.restriction import assert_processing_allowed
     from core.services.dynamic_data import clean_dynamic_data, resolve_entity_document_type
@@ -714,10 +714,8 @@ def create_workitem(facility, user, *, client=None, preserve_person_link=False, 
     if "document_type_id" in data:
         raise ValueError("Use document_type instead of document_type_id.")
     lock_dynamic_protection(facility_id)
-    ensure_module_enabled(facility_id, "workitems")
-    if (client is not None or preserve_person_link) and Settings.objects.filter(
-        facility_id=facility_id, feature_clients=False
-    ).exists():
+    active = ensure_module_enabled(facility_id, "workitems")
+    if (client is not None or preserve_person_link) and "clients" not in active:
         if preserve_person_link:
             raise ValidationError(
                 _("Das Modul „Personen“ ist ausgeschaltet. Die Zuordnung konnte nicht gespeichert werden.")
