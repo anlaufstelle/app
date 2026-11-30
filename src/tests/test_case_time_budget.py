@@ -1,9 +1,12 @@
+import re
+
 import pytest
+from django.core.exceptions import ValidationError
 from django.urls import reverse
 from django.utils import timezone
 
 from core.models import AuditLog, Case, DocumentType, Event
-from core.services.case.cases import case_form_state_token, create_case, update_case
+from core.services.case.cases import case_form_state_token, close_case, create_case, reopen_case, update_case
 from core.services.case.deletion import redact_case_content
 from core.services.client.export import export_client_data, render_client_export_html
 from core.services.system.facility_export import build_facility_export
@@ -237,3 +240,102 @@ class TestTimeBudgetModuleSwitch:
         _switch_time_budget(time_budget_on, True)
         detail = client.get(reverse("core:case_detail", args=[case_open.pk]))
         assert detail.context["time_budget"].planned == 137
+
+
+CLOSED_BUDGET_MESSAGE = "Das Zeitbudget eines geschlossenen Falls kann nicht geändert werden."
+
+
+@pytest.mark.django_db
+class TestClosedCaseLocksTheBudget:
+    """Decision 13 ( of #2799): a closed case file locks the budget."""
+
+    @pytest.mark.parametrize("new_budget", [None, 30, 91])
+    def test_service_rejects_a_changed_budget_on_a_closed_case(
+        self, lead_user, time_budget_on, case_closed, new_budget
+    ):
+        case_closed.time_budget_minutes = 90
+        case_closed.save(update_fields=["time_budget_minutes"])
+
+        with pytest.raises(ValidationError) as exc:
+            update_case(case_closed, lead_user, time_budget_minutes=new_budget)
+
+        assert exc.value.messages == [CLOSED_BUDGET_MESSAGE]
+        case_closed.refresh_from_db()
+        assert case_closed.time_budget_minutes == 90
+
+    def test_service_keeps_other_fields_editable_on_a_closed_case(self, lead_user, time_budget_on, case_closed):
+        case_closed.time_budget_minutes = 90
+        case_closed.save(update_fields=["time_budget_minutes"])
+
+        update_case(case_closed, lead_user, title="Nachgetragen", time_budget_minutes=90)
+
+        case_closed.refresh_from_db()
+        assert (case_closed.title, case_closed.time_budget_minutes) == ("Nachgetragen", 90)
+
+    def test_reopened_case_accepts_a_budget_again(self, lead_user, time_budget_on, case_closed):
+        reopen_case(case_closed, lead_user)
+
+        update_case(case_closed, lead_user, time_budget_minutes=30)
+
+        case_closed.refresh_from_db()
+        assert case_closed.time_budget_minutes == 30
+
+    def test_open_case_budget_stays_editable(self, lead_user, time_budget_on, case_open):
+        update_case(case_open, lead_user, time_budget_minutes=30)
+
+        case_open.refresh_from_db()
+        assert case_open.time_budget_minutes == 30
+
+    def test_edit_form_of_a_closed_case_shows_the_lock(self, client, lead_user, time_budget_on, case_closed, case_open):
+        client.force_login(lead_user)
+
+        closed = client.get(reverse("core:case_update", args=[case_closed.pk]))
+        opened = client.get(reverse("core:case_update", args=[case_open.pk]))
+
+        html = closed.content.decode()
+        for name in ("time_budget_hours", "time_budget_remainder"):
+            assert re.search(rf'<input[^>]*name="{name}"[^>]*disabled', html), name
+            assert not re.search(rf'<input[^>]*name="{name}"[^>]*disabled', opened.content.decode()), name
+        assert CLOSED_BUDGET_MESSAGE in html
+        assert CLOSED_BUDGET_MESSAGE not in opened.content.decode()
+
+    def test_closed_case_form_without_budget_inputs_saves_the_title(
+        self, client, lead_user, time_budget_on, case_closed
+    ):
+        # Disabled inputs are not submitted by the browser.
+        case_closed.time_budget_minutes = 90
+        case_closed.save(update_fields=["time_budget_minutes"])
+        client.force_login(lead_user)
+
+        response = client.post(reverse("core:case_update", args=[case_closed.pk]), _edit_post(case_closed, title="Neu"))
+
+        assert response.status_code == 302
+        case_closed.refresh_from_db()
+        assert (case_closed.title, case_closed.time_budget_minutes) == ("Neu", 90)
+
+    def test_forged_budget_on_a_closed_case_is_rejected(self, client, lead_user, time_budget_on, case_closed):
+        case_closed.time_budget_minutes = 90
+        case_closed.save(update_fields=["time_budget_minutes"])
+        client.force_login(lead_user)
+
+        response = client.post(
+            reverse("core:case_update", args=[case_closed.pk]),
+            _edit_post(case_closed, title="Neu", time_budget_hours="9", time_budget_remainder="0"),
+        )
+
+        assert response.status_code == 200
+        assert CLOSED_BUDGET_MESSAGE in response.content.decode()
+        case_closed.refresh_from_db()
+        assert (case_closed.title, case_closed.time_budget_minutes) == ("Geschlossener Fall", 90)
+
+    def test_case_closed_after_rendering_rejects_the_budget_change(self, client, lead_user, time_budget_on, case_open):
+        client.force_login(lead_user)
+        data = _edit_post(case_open, time_budget_hours="2", time_budget_remainder="0")
+        close_case(case_open, lead_user)
+
+        response = client.post(reverse("core:case_update", args=[case_open.pk]), data)
+
+        assert response.status_code == 200
+        assert CLOSED_BUDGET_MESSAGE in response.content.decode()
+        case_open.refresh_from_db()
+        assert case_open.time_budget_minutes is None

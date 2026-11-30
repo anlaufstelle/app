@@ -30,6 +30,7 @@ from core.services.security import check_version_conflict
 logger = logging.getLogger(__name__)
 
 _CASE_DOCUMENT_TYPE_ERROR = _("Der Dokumentationstyp ist nicht für Fälle vorgesehen.")
+CLOSED_CASE_BUDGET_LOCKED = _("Das Zeitbudget eines geschlossenen Falls kann nicht geändert werden.")
 
 
 def _time_budget_enabled(facility_id) -> bool:
@@ -325,6 +326,9 @@ def update_case(case, user, *, expected_updated_at=None, expected_form_state=Non
         fields["time_budget_minutes"] = Case._meta.get_field("time_budget_minutes").clean(
             fields["time_budget_minutes"], case
         )
+        # of #2799: the closed case file locks the budget; ``locked`` is the fresh row under lock.
+        if locked.status == Case.Status.CLOSED and fields["time_budget_minutes"] != locked.time_budget_minutes:
+            raise ValidationError(CLOSED_CASE_BUDGET_LOCKED, code="closed_case_budget_locked")
 
     # M2 P5 (Refs #1058): Dynamikdaten gegen den *effektiven* Typ pruefen —
     # also gegen den neu uebergebenen, sonst gegen den bestehenden. Wird nur

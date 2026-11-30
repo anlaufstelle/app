@@ -9,7 +9,7 @@ from core.forms.dynamic import DynamicDataForm, configure_entity_document_type
 from core.forms.mixins import PinnedClientMixin, TailwindFormMixin
 from core.models import Case, DocumentType, User
 from core.modules import module_enabled
-from core.services.case.cases import case_form_state_token
+from core.services.case.cases import CLOSED_CASE_BUDGET_LOCKED, case_form_state_token
 from core.services.entity_details import changes_hidden_source_values, visible_stored_details
 
 
@@ -69,12 +69,21 @@ class CaseForm(TailwindFormMixin, PinnedClientMixin, forms.ModelForm):
         super().__init__(*args, **kwargs)
         # Refs #2807: without the module the form neither shows nor reads the budget.
         self.time_budget_enabled = module_enabled(facility, "time_budget")
+        self.time_budget_locked = False
+        self.time_budget_locked_message = CLOSED_CASE_BUDGET_LOCKED
         if not self.time_budget_enabled:
             del self.fields["time_budget_hours"], self.fields["time_budget_remainder"]
-        elif self.instance.time_budget_minutes is not None:
-            hours, minutes = divmod(self.instance.time_budget_minutes, 60)
-            self.initial.setdefault("time_budget_hours", hours)
-            self.initial.setdefault("time_budget_remainder", minutes)
+        else:
+            if self.instance.time_budget_minutes is not None:
+                hours, minutes = divmod(self.instance.time_budget_minutes, 60)
+                self.initial.setdefault("time_budget_hours", hours)
+                self.initial.setdefault("time_budget_remainder", minutes)
+            # of #2799: a closed case keeps its budget until it is reopened. The browser
+            # omits disabled inputs; a submitted change is rejected by ``update_case``.
+            self.time_budget_locked = not self.instance._state.adding and self.instance.status == Case.Status.CLOSED
+            if self.time_budget_locked:
+                self.fields["time_budget_hours"].widget.attrs["disabled"] = True
+                self.fields["time_budget_remainder"].widget.attrs["disabled"] = True
         self.facility = facility
         self.user = user
         # Ursprungs-Pinning (Refs #1786): Beim Bearbeiten reicht die View die
