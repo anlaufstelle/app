@@ -63,7 +63,7 @@ class TestDesktopSidebarContacts:
 
         page.goto(f"{base_url}/timeline/", wait_until="domcontentloaded")
         sidebar_item(page, "contacts").wait_for(state="visible", timeout=10000)
-        assert _active_sidebar_hrefs(page) == ["/"]
+        assert _active_sidebar_hrefs(page) == ["/timeline/"]
 
         # An event record page keeps the Zeitstrom as its home, not the contact list.
         page.goto(f"{base_url}/events/", wait_until="domcontentloaded")
@@ -72,7 +72,7 @@ class TestDesktopSidebarContacts:
         detail_link.click()
         page.wait_for_url(EVENT_DETAIL_URL, timeout=10000)
         sidebar_item(page, "contacts").wait_for(state="visible", timeout=10000)
-        assert _active_sidebar_hrefs(page) == ["/"]
+        assert _active_sidebar_hrefs(page) == ["/timeline/"]
 
     def test_assistant_sees_the_entry(self, assistant_page, base_url):
         page = assistant_page
