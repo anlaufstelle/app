@@ -309,12 +309,20 @@ class TestMFAEnforcementBelowAScriptPrefix:
         assert response.status_code == 302
         assert response["Location"] == SCRIPT_PREFIX + "/mfa/verify/?next=%2Fsub%2Fclients%2F%3Fpage%3D2"
 
-    def test_verify_redirect_from_the_start_page_carries_no_next(self, verify_pending):
+    def test_verify_redirect_from_the_home_address_carries_no_next(self, verify_pending):
+        # Refs #2991: the home address is the default target after the second factor.
+        home = reverse("core:home").removeprefix(SCRIPT_PREFIX)
+        _, response = self._call(verify_pending, home)
+
+        assert response.status_code == 302
+        assert response["Location"] == SCRIPT_PREFIX + "/mfa/verify/"
+
+    def test_verify_redirect_from_the_second_start_address_keeps_next(self, verify_pending):
         start_page = reverse("core:dashboard").removeprefix(SCRIPT_PREFIX)
         _, response = self._call(verify_pending, start_page)
 
         assert response.status_code == 302
-        assert response["Location"] == SCRIPT_PREFIX + "/mfa/verify/"
+        assert response["Location"] == SCRIPT_PREFIX + "/mfa/verify/?next=%2Fsub%2Fstart%2F"
 
     def test_password_change_needs_the_pending_factor_below_the_prefix(self, verify_pending):
         _, response = self._call(verify_pending, "/password-change/")
