@@ -763,7 +763,7 @@ msgstr "Download"
 #: src/core/models/audit.py:31 src/core/models/retention.py:19
 #: src/core/models/retention.py:143 src/templates/core/system/retention.html:36
 msgid "Legal Hold"
-msgstr "Legal hold"
+msgstr "Legal Hold"
 
 #: src/core/models/audit.py:32
 msgid "Offline-Schlüssel abgerufen"
