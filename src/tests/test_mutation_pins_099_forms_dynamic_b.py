@@ -124,6 +124,7 @@ from django.test.utils import CaptureQueriesContext
 
 from core.forms.dynamic import DynamicDataForm, MultipleFileField, MultipleFileInput
 from core.models import DocumentType, DocumentTypeField, FieldCondition, FieldTemplate
+from core.modules import facility_features
 
 pytestmark = [pytest.mark.django_db, pytest.mark.usefixtures("_encryption_key")]
 
@@ -429,6 +430,10 @@ class TestDynamicDataFormInitInternals:
         Zusatz-Query mitgezaehlt wird (verifiziert: 2 Queries mit vollstaendigem
         ``select_related``, 4 mit je einer fehlenden Kette).
         """
+        # Refs #2789: a request has read the module switches of this facility
+        # before it builds the data form (``EventMetaForm`` checks ``clients``
+        # and ``cases`` first); the form's ``file_vault`` check reads the cache.
+        facility_features(facility)
         with CaptureQueriesContext(connection) as ctx:
             form = DynamicDataForm(document_type=doc_type_contact, facility=facility)
             assert form._field_conditions, "Fixture muss mindestens eine FieldCondition liefern"
