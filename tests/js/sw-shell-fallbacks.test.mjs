@@ -200,9 +200,21 @@ describe("Offline-Fallback-Kette (Navigationen ohne Netz)", () => {
         expect(body).toBe("cached:zeitstrom-shell");
     });
 
-    it("falls back to the neutral offline page at the home URL", async () => {
+    it("serves the chronology at the home URL, the installed app's start URL", async () => {
         const { body } = await offlineNavigate(`${ORIGIN}/`);
-        expect(body).toBe("cached:fallback-home");
+        expect(body).toBe("cached:zeitstrom-shell");
+    });
+
+    it("serves the chronology at the home URL with a saved filter link", async () => {
+        const { body } = await offlineNavigate(`${ORIGIN}/?date=2026-11-29&time_filter=all`);
+        expect(body).toBe("cached:zeitstrom-shell");
+    });
+
+    it("keeps the former page address and the second home address on the neutral offline page", async () => {
+        for (const path of ["/zeitstrom/", "/start/", "/timeline/extra/"]) {
+            const { body } = await offlineNavigate(`${ORIGIN}${path}`);
+            expect(body).toBe("cached:fallback-home");
+        }
     });
 
     it("sonstige URLs: erst der URL-genaue Cache-Treffer …", async () => {

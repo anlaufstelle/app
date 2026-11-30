@@ -819,9 +819,11 @@ const SHELL_ROUTES = [
         matches: (url) => self.URL_PATTERNS.WORKITEM_LIST.test(url),
         shell: OFFLINE_WORKITEM_LIST_SHELL_URL,
     },
-    // Use the chronology at its own URL. Home falls back to /offline/.
+    // The chronology at its own URL and at the home URL, where the installed
+    // app starts without a connection (Refs #2991).
     {
-        matches: (url) => self.URL_PATTERNS.matchesPath(self.URL_PATTERNS.ZEITSTROM, url),
+        matches: (url) => self.URL_PATTERNS.matchesPath(self.URL_PATTERNS.ZEITSTROM, url) ||
+            self.URL_PATTERNS.matchesPath(self.URL_PATTERNS.HOME, url),
         shell: OFFLINE_ZEITSTROM_SHELL_URL,
     },
 ];
