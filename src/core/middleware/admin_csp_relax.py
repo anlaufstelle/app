@@ -91,7 +91,9 @@ class AdminCSPRelaxMiddleware:
 
     def __call__(self, request):
         response = self.get_response(request)
-        if not request.path.startswith(ADMIN_PREFIX):
+        # Routed path, so the relaxation follows the admin pages below a
+        # ``SCRIPT_NAME`` prefix and a mount point relaxes nothing (Refs #2036).
+        if not request.path_info.startswith(ADMIN_PREFIX):
             return response
 
         # S4 (Refs #1084): Relax nur fuer HTML-Dokumente — JSON-/CSV-Responses
