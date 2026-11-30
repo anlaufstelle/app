@@ -21,20 +21,23 @@ def _make_env(**overrides):
     return env
 
 
-@pytest.mark.parametrize(
-    "target",
-    [
-        "dco-check",
-        "mutation",
-        "mutation-report",
-        "mutation-delta",
-        "mutation-skipped",
-        "mutation-file-scores",
-        "mutation-nightly",
-        "mutation-checkpoint-plan",
-    ],
-)
+@pytest.mark.parametrize("target", ["dco-check", "mutation", "mutation-report", "mutation-delta", "mutation-skipped"])
 def test_stripped_dev_targets_report_unavailable(tmp_path, target):
+    shutil.copyfile(ROOT / "Makefile", tmp_path / "Makefile")
+    result = subprocess.run(
+        ["make", target, "PYTHON=false", "BASE=HEAD"],
+        env=_make_env(),
+        cwd=tmp_path,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "not available" in result.stdout
+
+
+@pytest.mark.parametrize("target", ["mutation-file-scores", "mutation-nightly", "mutation-checkpoint-plan"])
+def test_stripped_mutation_evidence_targets_report_unavailable(tmp_path, target):
     shutil.copyfile(ROOT / "Makefile", tmp_path / "Makefile")
     result = subprocess.run(
         ["make", target, "PYTHON=false", "BASE=HEAD"],
