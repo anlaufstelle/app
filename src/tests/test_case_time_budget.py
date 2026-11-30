@@ -600,3 +600,112 @@ class TestBudgetFormInput:
             html = client.get(url).content.decode()
             form_tag = re.search(r"<form[^>]*data-quick-template-form[^>]*>", html).group(0)
             assert "novalidate" not in form_tag
+
+
+ROLE_NOTE = "Ist und Rest beruhen auf den Kontakten, die Ihre Rolle sehen darf."
+
+
+@pytest.mark.django_db
+class TestBudgetPerRole:
+    """ of #2799: each role sums the contacts and duration fields it may see."""
+
+    @pytest.fixture
+    def case_with_high_contact(self, facility, client_identified, doc_type_contact, staff_user):
+        high = DocumentType.objects.create(facility=facility, name="Hoch", sensitivity=DocumentType.Sensitivity.HIGH)
+        _add_duration_field(high, FieldTemplate.FieldType.NUMBER, name="Dauer hoch", sensitivity="high")
+        case = _budget_case_with_contacts(facility, client_identified, doc_type_contact, staff_user, 60, [30])
+        Event.objects.create(
+            facility=facility,
+            case=case,
+            client=client_identified,
+            document_type=high,
+            occurred_at=timezone.now(),
+            data_json={"dauer-hoch": 45},
+            created_by=staff_user,
+        )
+        return case
+
+    def test_staff_and_lead_see_their_own_sum(self, staff_user, lead_user, case_with_high_contact):
+        staff = case_time_budget(case_with_high_contact, staff_user)
+        lead = case_time_budget(case_with_high_contact, lead_user)
+
+        assert (staff.used, staff.remaining, staff.contacts, staff.missing) == (30, 30, 1, 0)
+        assert (lead.used, lead.remaining, lead.contacts, lead.missing) == (75, -15, 2, 0)
+
+    def test_case_file_names_the_role_basis_without_hinting_at_hidden_contacts(
+        self, client, staff_user, time_budget_on, case_with_high_contact
+    ):
+        client.force_login(staff_user)
+
+        section = _budget_section(client.get(reverse("core:case_detail", args=[case_with_high_contact.pk])))
+
+        assert ROLE_NOTE in section
+        assert "<dd>30 Min.</dd>" in section
+        assert "überschritten" not in section
+        assert "ohne Dauer" not in section
+
+    def test_assistant_has_no_case_file(self, client, assistant_user, time_budget_on, case_with_high_contact):
+        client.force_login(assistant_user)
+
+        assert client.get(reverse("core:case_detail", args=[case_with_high_contact.pk])).status_code == 403
+
+    def test_restricted_duration_field_counts_as_missing(self, staff_user, lead_user, facility, client_identified):
+        elevated = DocumentType.objects.create(
+            facility=facility, name="Erhöht", sensitivity=DocumentType.Sensitivity.ELEVATED
+        )
+        _add_duration_field(elevated, FieldTemplate.FieldType.NUMBER, name="Dauer geheim", sensitivity="high")
+        case = Case.objects.create(facility=facility, client=client_identified, title="B", time_budget_minutes=60)
+        Event.objects.create(
+            facility=facility,
+            case=case,
+            client=client_identified,
+            document_type=elevated,
+            occurred_at=timezone.now(),
+            data_json={"dauer-geheim": 20},
+            created_by=lead_user,
+        )
+
+        staff = case_time_budget(case, staff_user)
+        lead = case_time_budget(case, lead_user)
+
+        assert (staff.used, staff.contacts, staff.missing, staff.has_duration_field) == (0, 1, 1, False)
+        assert (lead.used, lead.contacts, lead.missing, lead.has_duration_field) == (20, 1, 0, True)
+
+
+@pytest.mark.django_db
+def test_facility_without_duration_field_shows_only_the_plan(
+    client, staff_user, facility, client_identified, time_budget_on
+):
+    plain = DocumentType.objects.create(facility=facility, name="Notiz")
+    case = _budget_case_with_contacts(facility, client_identified, plain, staff_user, 90, [None])
+    client.force_login(staff_user)
+
+    budget = case_time_budget(case, staff_user)
+    section = _budget_section(client.get(reverse("core:case_detail", args=[case.pk])))
+
+    assert (budget.has_duration_field, budget.contacts, budget.missing) == (False, 1, 1)
+    assert "<dd>1 Std. 30 Min.</dd>" in section
+    assert "Für die sichtbaren Kontakttypen ist kein Zeitdauerfeld verfügbar." in section
+    assert "Rest" not in section and "<progress" not in section
+    assert ROLE_NOTE not in section
+
+
+@pytest.mark.django_db
+def test_case_without_budget_shows_no_section_and_skips_the_sum(
+    client, staff_user, time_budget_on, case_open, django_assert_num_queries
+):
+    with django_assert_num_queries(0):
+        assert case_time_budget(case_open, staff_user) is None
+    client.force_login(staff_user)
+
+    assert b'data-testid="case-time-budget"' not in client.get(reverse("core:case_detail", args=[case_open.pk])).content
+
+
+@pytest.mark.django_db
+def test_facility_export_carries_the_budget(facility, case_open):
+    case_open.time_budget_minutes = 45
+    case_open.save(update_fields=["time_budget_minutes"])
+
+    entries = build_facility_export(facility, with_file_hashes=False)["entities"]["cases"]
+
+    assert [entry["time_budget_minutes"] for entry in entries if entry["id"] == str(case_open.pk)] == [45]
