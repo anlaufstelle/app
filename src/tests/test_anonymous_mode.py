@@ -361,3 +361,54 @@ def test_statistics_event_csv_keeps_person_contacts_without_person_columns(
     assert len(exported) == event_queryset_for_period(facility, day, day).count() == 2
     assert sorted(exported) == sorted([["", "", ""], ["Anonym", "", ""]])
     assert "Test-ID-01" not in "".join(export_events_csv(facility, day, day, user=lead_user))
+
+
+def test_event_import_does_not_detach_people_while_clients_are_off(
+    settings, tmp_path, facility, admin_user, settings_obj, client_identified, doc_type_contact
+):
+    """Refs #2796: an import row names a person; it is refused instead of saved as an anonymous contact."""
+    from django.core.files.uploadedfile import SimpleUploadedFile
+
+    from core.models import Event, ImportJob
+    from core.services import import_engine
+
+    settings.MEDIA_ROOT = str(tmp_path)
+
+    def run():
+        upload = SimpleUploadedFile("import.csv", b"Datum;Person\n01.03.2026 09:30;Test-ID-01\n", "text/csv")
+        job = import_engine.store_import_upload(
+            facility, admin_user, upload, target_type=ImportJob.TargetType.EVENT, document_type=doc_type_contact
+        )
+        import_engine.apply_mapping(job, {"Datum": "occurred_at", "Person": "client_pseudonym"})
+        return import_engine.run_import(job, admin_user, commit=True)
+
+    settings_obj.feature_clients = False
+    settings_obj.save(update_fields=["feature_clients"])
+    result = run()
+    assert result["errors"]
+    assert "Test-ID-01" not in str(result)
+    assert not Event.objects.for_facility(facility).exists()
+
+    settings_obj.feature_clients = True
+    settings_obj.save(update_fields=["feature_clients"])
+    assert not run()["errors"]
+    assert Event.objects.for_facility(facility).get().client_id == client_identified.pk
+
+
+def test_import_form_offers_no_person_bound_import_while_clients_are_off(facility, settings_obj, doc_type_contact):
+    from django.core.files.uploadedfile import SimpleUploadedFile
+
+    from core.forms.import_data import ImportUploadForm
+    from core.models import ImportJob
+
+    def form():
+        data = {"target_type": ImportJob.TargetType.EVENT, "document_type": str(doc_type_contact.pk)}
+        upload = SimpleUploadedFile("import.csv", b"Datum;Person\n", "text/csv")
+        return ImportUploadForm(data, {"source_file": upload}, facility=facility)
+
+    assert form().is_valid(), form().errors
+    settings_obj.feature_clients = False
+    settings_obj.save(update_fields=["feature_clients"])
+    refused = form()
+    assert not refused.is_valid()
+    assert "Das Modul „Personen“ ist ausgeschaltet." in refused.non_field_errors()
