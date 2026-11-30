@@ -244,3 +244,39 @@ def test_list_editors_close_with_the_module_of_their_list(admin_user, settings_o
     settings_obj.save(update_fields=[field])
     with pytest.raises(Http404):
         check(facility, User.objects.get(pk=admin_user.pk), kind)
+
+
+@pytest.mark.django_db
+def test_new_quick_templates_offer_no_type_of_a_switched_off_module(
+    settings_obj, doc_type_contact, doc_type_client_profile
+):
+    """Refs #2789: like the document type form, the template type choice hides switched-off entities."""
+    from core.forms.quick_templates import QuickTemplateTypeForm
+    from core.models import Facility
+
+    def offered(**kwargs):
+        facility = Facility.objects.get(pk=settings_obj.facility_id)
+        form = QuickTemplateTypeForm(facility=facility, **kwargs)
+        return set(form.fields["document_type"].queryset)
+
+    assert {doc_type_contact, doc_type_client_profile} <= offered()
+    settings_obj.feature_clients = False
+    settings_obj.save(update_fields=["feature_clients"])
+    assert doc_type_contact in offered()
+    assert doc_type_client_profile not in offered()
+    assert doc_type_client_profile in offered(active_only=False)
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("module,label", [("clients", "client"), ("workitems", "workitem"), ("cases", "case")])
+def test_activity_filter_offers_no_object_type_of_a_switched_off_module(staff_user, settings_obj, module, label):
+    from core.models import User
+    from core.services.activity_list import activity_object_types
+
+    assert label in activity_object_types(staff_user)
+    field = modules.MODULES[module].field
+    setattr(settings_obj, field, False)
+    settings_obj.save(update_fields=[field])
+    remaining = activity_object_types(User.objects.get(pk=staff_user.pk))
+    assert label not in remaining
+    assert "event" in remaining
