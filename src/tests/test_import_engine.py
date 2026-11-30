@@ -17,7 +17,7 @@ from unittest import mock
 import pytest
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.core.files.uploadedfile import SimpleUploadedFile
-from django.db import DatabaseError, IntegrityError, close_old_connections, connection
+from django.db import DEFAULT_DB_ALIAS, DatabaseError, IntegrityError, close_old_connections, connection, connections
 from django.utils import timezone
 
 from core.models import (
@@ -1367,7 +1367,7 @@ class TestBrokenTransactionIsNotMaskedAsRowError:
 
         job = self._two_row_job(facility, admin_user)
         monkeypatch.setattr(import_engine, "create_client", _first_row_conflicts)
-        monkeypatch.setattr(connection, "savepoint_rollback", _savepoint_rollback_fails_once)
+        monkeypatch.setattr(connections[DEFAULT_DB_ALIAS], "savepoint_rollback", _savepoint_rollback_fails_once)
 
         with pytest.raises(TransactionManagementError):
             import_engine.run_import(job, admin_user, commit=False)
