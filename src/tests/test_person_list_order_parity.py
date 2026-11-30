@@ -72,3 +72,12 @@ def test_the_person_list_collation_is_german_with_numbers_by_value():
         )
         assert cursor.fetchall() == [("i", "de-u-kn", True)]
 
+
+def test_person_search_hits_use_the_shared_order(client, facility, staff_user):
+    expected = [name for name in expected_order() if "er" in name.lower()]
+    assert len(expected) >= 6
+    create_shuffled(facility, expected_order())
+    client.force_login(staff_user)
+    response = client.get(reverse("core:search"), {"q": "er", "type": "person"})
+    assert response.status_code == 200
+    assert [row.pseudonym for row in response.context["clients"]] == expected
