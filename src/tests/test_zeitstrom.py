@@ -427,6 +427,31 @@ class TestZeitstromUebergabeMode:
         assert followed.status_code == 200
         assert followed.redirect_chain[-1] == (f"/handover/?date=2026-04-15&time_filter={shift}", 302)
 
+    @pytest.mark.parametrize("role_user", ["staff_user", "lead_user"])
+    def test_old_home_handover_link_leads_to_the_handover_in_one_step(
+        self, client, request, time_filter_frueh, role_user
+    ):
+        """Refs #2791, #2991: ``/?view=uebergabe`` goes straight to /handover/ with day and shift."""
+        client.force_login(request.getfixturevalue(role_user))
+        shift = str(time_filter_frueh.pk)
+        followed = client.get(f"/?view=uebergabe&date=2026-04-15&time_filter={shift}&type=events", follow=True)
+        assert followed.status_code == 200
+        assert followed.redirect_chain == [(f"/handover/?date=2026-04-15&time_filter={shift}", 302)]
+        assert followed.context["zeitstrom_filter_state"]["view"] == "uebergabe"
+
+    def test_old_home_handover_link_ends_in_the_timeline_without_the_module(
+        self, client, staff_user, settings_obj, time_filter_frueh
+    ):
+        """Refs #2791: with the handover switched off the old link opens the timeline."""
+        settings_obj.feature_handover = False
+        settings_obj.save(update_fields=["feature_handover"])
+        client.force_login(staff_user)
+        shift = str(time_filter_frueh.pk)
+        followed = client.get(f"/?view=uebergabe&date=2026-04-15&time_filter={shift}", follow=True)
+        assert followed.status_code == 200
+        assert followed.redirect_chain == [("/timeline/", 302)]
+        assert b'data-testid="zeitstrom-head"' in followed.content
+
     def test_handover_has_separate_navigation_and_no_feed_tab(self, client, assistant_user):
         client.force_login(assistant_user)
         feed = client.get(reverse("core:zeitstrom"))

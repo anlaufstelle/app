@@ -168,6 +168,19 @@ def _handover_page_url(params):
     return reverse("core:handover", query={key: params[key] for key in ("date", "time_filter") if key in params})
 
 
+def legacy_handover_redirect(request):
+    """Answer an old ``?view=uebergabe`` link in one step (Refs #2791).
+
+    The handover page takes day and shift; without the handover module the
+    link opens the timeline. ``None`` for any other request.
+    """
+    if request.GET.get("view") != "uebergabe":
+        return None
+    if "handover" not in request.user.facility_features:
+        return redirect("core:zeitstrom")
+    return redirect(_handover_page_url(request.GET))
+
+
 def _selection_url(state, day, *, shift=None, keep_shift=True):
     """Navigate to the same view on the selected day and shift."""
     params = {"date": day.isoformat()}
@@ -313,10 +326,8 @@ class ZeitstromView(AssistantOrAboveRequiredMixin, TemplateView):
     handover_page = False
 
     def get(self, request, *args, **kwargs):
-        if not self.handover_page and request.GET.get("view") == "uebergabe":
-            if "handover" not in request.user.facility_features:
-                return redirect("core:zeitstrom")
-            return redirect(_handover_page_url(request.GET))
+        if not self.handover_page and (response := legacy_handover_redirect(request)):
+            return response
         return super().get(request, *args, **kwargs)
 
     def get_login_url(self):
