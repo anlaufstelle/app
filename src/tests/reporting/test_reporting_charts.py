@@ -11,7 +11,7 @@ from django.urls import reverse
 from core.models import AuditLog, DocumentType, Event, ReportDisplaySetting
 from core.reporting.presentation import selectable_columns
 from core.reporting.registry import get_backend
-from tests.reporting.test_reporting_columns import DATE_FROM, DATE_TO, SLUG, _detail, _export
+from tests.reporting.test_reporting_columns import DATE_FROM, DATE_TO, SLUG, _detail, _export, stored_columns
 
 pytestmark = pytest.mark.django_db
 
@@ -37,7 +37,10 @@ def test_bar_uses_published_counts_and_all_rows(client, lead_user, facility):
     assert b"data-report-chart=" not in _panel(client).content
 
     ReportDisplaySetting.objects.create(
-        facility=facility, report_slug=SLUG, columns=["count", "document_type"], presentation="bar"
+        facility=facility,
+        report_slug=SLUG,
+        columns=stored_columns(["count", "document_type"], ["system_type"]),
+        presentation="bar",
     )
     panel = _panel(client)
     assert panel.status_code == 200
@@ -57,7 +60,11 @@ def test_bar_uses_published_counts_and_all_rows(client, lead_user, facility):
 
 @pytest.mark.parametrize(
     ("slug", "columns", "presentation"),
-    [("example", ["count"], "bar"), ("example", [], "line"), ("general-key-figures", [], "bar")],
+    [
+        ("example", stored_columns(["count"], ["document_type", "system_type"]), "bar"),
+        ("example", [], "line"),
+        ("general-key-figures", [], "bar"),
+    ],
 )
 def test_incompatible_stored_presentation_falls_back_to_table(client, lead_user, facility, slug, columns, presentation):
     document_type = DocumentType.objects.create(facility=facility, name="Published")
