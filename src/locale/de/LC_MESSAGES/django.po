@@ -18117,6 +18117,13 @@ msgstr "Das Modul „Personen“ ist ausgeschaltet."
 msgid "Das Modul „Personen“ ist ausgeschaltet. Die Zuordnung konnte nicht gespeichert werden."
 msgstr "Das Modul „Personen“ ist ausgeschaltet. Die Zuordnung konnte nicht gespeichert werden."
 
+msgid "Das Modul „Fälle“ ist ausgeschaltet. Die Zuordnung konnte nicht gespeichert werden."
+msgstr "Das Modul „Fälle“ ist ausgeschaltet. Die Zuordnung konnte nicht gespeichert werden."
+
+#, python-format
+msgid "Das Modul „%(module)s“ ist ausgeschaltet."
+msgstr "Das Modul „%(module)s“ ist ausgeschaltet."
+
 msgid "Aktive Dokumentationstypen mit Mindest-Kontaktstufe benötigen das Modul „Personen“."
 msgstr "Aktive Dokumentationstypen mit Mindest-Kontaktstufe benötigen das Modul „Personen“."
 

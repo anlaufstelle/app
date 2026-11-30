@@ -18025,6 +18025,13 @@ msgstr "The People module is disabled."
 msgid "Das Modul „Personen“ ist ausgeschaltet. Die Zuordnung konnte nicht gespeichert werden."
 msgstr "The People module is disabled. The association could not be saved."
 
+msgid "Das Modul „Fälle“ ist ausgeschaltet. Die Zuordnung konnte nicht gespeichert werden."
+msgstr "The Cases module is disabled. The association could not be saved."
+
+#, python-format
+msgid "Das Modul „%(module)s“ ist ausgeschaltet."
+msgstr "The %(module)s module is disabled."
+
 msgid "Aktive Dokumentationstypen mit Mindest-Kontaktstufe benötigen das Modul „Personen“."
 msgstr "Active document types with a minimum contact stage require the People module."
 
