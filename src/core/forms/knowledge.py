@@ -5,12 +5,13 @@ from typing import cast
 
 from django import forms
 from django.core.validators import MaxLengthValidator
+from django.db.models import Q
 from django.urls import reverse_lazy
 from django.utils.translation import gettext_lazy as _
 
-from core.forms.dynamic import build_dynamic_form_field, document_type_label
+from core.forms.dynamic import DynamicDataForm, build_dynamic_form_field, document_type_label
 from core.forms.mixins import TailwindFormMixin
-from core.models import DocumentType
+from core.models import DocumentType, FieldTemplate
 from core.services.dashboard.statistics import (
     STATISTICS_MAX_CUSTOM_RANGE_DAYS,
     InvalidStatisticsPeriodError,
@@ -18,10 +19,11 @@ from core.services.dashboard.statistics import (
 )
 from core.services.dynamic_data import decrypt_dynamic_text_data
 from core.services.knowledge_schema import (
+    ARTICLE_FORM_FIELDS,
+    FIELD_TYPES,
     KNOWLEDGE_BODY,
     KNOWLEDGE_CATEGORY,
     KNOWLEDGE_TITLE,
-    article_field_supported,
     knowledge_category_label,
     knowledge_field_templates,
     knowledge_types,
@@ -97,15 +99,10 @@ class KnowledgeTypeForm(TailwindFormMixin, forms.Form):
         empty_label=_("— Bitte auswählen —"),
         widget=forms.Select(
             attrs={
-                "hx-post": reverse_lazy("core:knowledge_create"),
+                "hx-get": reverse_lazy("core:knowledge_create"),
                 "hx-trigger": "change",
-                "hx-target": "#knowledge-editor",
-                "hx-include": "#knowledge-editor",
-                "hx-swap": "outerHTML",
-                "hx-vals": '{"action":"load_fields"}',
-                "hx-sync": "#knowledge-editor:replace",
+                "hx-target": "#knowledge-fields",
                 "hx-disabled-elt": "#knowledge-fields",
-                "hx-indicator": "#knowledge-type-spinner",
             }
         ),
     )
@@ -117,22 +114,32 @@ class KnowledgeTypeForm(TailwindFormMixin, forms.Form):
         field.label_from_instance = document_type_label  # type: ignore[attr-defined]
 
 
-class KnowledgeArticleForm(forms.Form):
+class KnowledgeArticleForm(DynamicDataForm):
     revision = forms.UUIDField(widget=forms.HiddenInput, required=False)
 
-    def __init__(self, data=None, *, facility, revision=None, document_type=None, initial=None):
-        super().__init__(data, initial=initial)
-        initial_values = decrypt_dynamic_text_data(revision.data_json) if revision else {}
-        if revision:
-            self.initial["revision"] = revision.pk
+    def __init__(self, data=None, *, facility, revision=None, document_type=None, initial=None, apply_defaults=True):
         if revision and document_type is None:
             document_type = revision.article.document_type
-        for template in knowledge_field_templates(facility, document_type):
-            if not template.is_active or not article_field_supported(template):
+        initial_values = decrypt_dynamic_text_data(revision.data_json) if revision else {}
+        field_values = {**initial_values, **(initial or {})}
+        use_defaults = apply_defaults and revision is None
+        super().__init__(
+            data,
+            facility=facility,
+            document_type=document_type,
+            initial=initial,
+            initial_data=field_values,
+            apply_defaults=use_defaults,
+        )
+        if revision:
+            self.initial["revision"] = revision.pk
+
+        templates = {template.slug: template for template in knowledge_field_templates(facility, document_type)}
+        for slug in FIELD_TYPES:
+            template = templates.get(slug)
+            if template is None or not template.is_active:
                 continue
-            field = build_dynamic_form_field(
-                template, {**initial_values, **(initial or {})}, apply_defaults=revision is None
-            )
+            field = build_dynamic_form_field(template, field_values, apply_defaults=use_defaults)
             if template.slug == KNOWLEDGE_TITLE:
                 field.validators.append(MaxLengthValidator(200))
                 field.widget.attrs["maxlength"] = 200
@@ -142,7 +149,38 @@ class KnowledgeArticleForm(forms.Form):
                 field.widget.attrs.update({"maxlength": 100_000, "rows": 14})
             elif template.slug == KNOWLEDGE_CATEGORY:
                 field.choices = [(key, knowledge_category_label(key, label)) for key, label in field.choices]
-            self.fields[template.slug] = field
+            self.fields[slug] = field
+            self._field_templates[slug] = template
+        # A legacy rule targeting a core field must not hide or relax it.
+        self._field_conditions = [
+            rule for rule in self._field_conditions if rule.target_field.field_template.slug in self._block_position
+        ]
+        self._condition_target_slugs.intersection_update(self._block_position)
+
+    def _field_assignments(self, document_type):
+        return (
+            super()
+            ._field_assignments(document_type)
+            .exclude(
+                Q(field_template__field_type=FieldTemplate.FieldType.FILE)
+                | Q(field_template__slug__in=set(FIELD_TYPES) | ARTICLE_FORM_FIELDS)
+            )
+        )
+
+    @property
+    def core_fields(self):
+        return [self[slug] for slug in FIELD_TYPES if slug in self.fields]
+
+    @property
+    def additional_fields(self):
+        return [self[slug] for slug in self._block_position if slug in self.fields]
+
+    def grouped_fields(self):
+        blocks = [
+            (group, [field for field in fields if field.name in self._block_position])
+            for group, fields in super().grouped_fields()
+        ]
+        return [block for block in blocks if block[1]]
 
     def clean(self):
         values = super().clean()

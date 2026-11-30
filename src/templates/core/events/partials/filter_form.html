@@ -21,6 +21,7 @@ form must set settle:0 itself, or the replaced controls stay unbound for the set
 {% include "components/_saved_list_filter_selection.html" %}
 <input type="hidden" name="range" value="{{ filters.range|default:'' }}">
 {% include "components/_list_period_segments.html" with filter_target="#event-table" filter_spinner="event-filters-spinner" %}
+{% include "components/_list_day_window.html" with day_window=day_window only %}
 {% endblock %}
 {% block filter_panel %}
 {# The links stay outside the element that carries hx-include: they bring their own complete URL. #}

@@ -480,3 +480,69 @@ def test_pdf_export_uses_report_route_and_checks_response(content_type):
     ]
     assert bool(response.failure_messages) is (content_type != "application/pdf")
     assert locustfile._read_budgets()["/statistics/reports/export/ (PDF)"] == 5000
+
+
+def test_write_profile_checks_the_server_acknowledgement():
+    response = FakeResponse("", url="http://testserver/events/new/")
+    client = FakeClient(response)
+    client.cookies = {"csrftoken": "session-csrf"}
+    user = object.__new__(locustfile.StaffUser)
+    user.client = client
+    user.host = "http://testserver"
+
+    assert user._create_record("/events/new/", {"document_type": "test-type"}) is None
+    assert response.failure_messages == ["expected a confirmed write"]
+    assert client.posts[0]["headers"]["X-CSRFToken"] == "session-csrf"
+    assert client.posts[0]["allow_redirects"] is False
+
+
+def test_status_profile_advances_only_after_a_confirmed_request():
+    response = FakeResponse("", status_code=409, url="http://testserver/partials/workitems/item/status/")
+    client = FakeClient(response)
+    client.cookies = {"csrftoken": "session-csrf"}
+    user = object.__new__(locustfile.StaffUser)
+    user.client = client
+    user.host = "http://testserver"
+    user.write_fixture = {"workitem": "item"}
+    user.workitem_status = "open"
+
+    user.workitem_write()
+    assert response.failure_messages == ["expected a successful task status change"]
+    assert user.workitem_status == "open"
+
+    response.status_code = 200
+    user.workitem_write()
+    assert user.workitem_status == "in_progress"
+
+
+@pytest.fixture
+def write_fixture(tmp_path, monkeypatch):
+    path = tmp_path / "fixture.json"
+    path.write_text('{"document_type":"demo-type","client":"demo-person"}')
+    monkeypatch.setenv("ANLAUFSTELLE_PERF_WRITE_FIXTURE", str(path))
+
+
+@pytest.mark.usefixtures("write_fixture")
+@pytest.mark.parametrize(
+    "host",
+    [
+        "https://crm.example",
+        "http://localhost.evil.com",
+        "http://localhost@evil.com",
+        "http://127.0.0.2",
+        "http://0.0.0.0",
+        "localhost:8000",
+        "127.0.0.1",
+    ],
+)
+def test_write_fixture_is_refused_for_non_loopback_hosts(host):
+    with pytest.raises(RuntimeError, match="loopback"):
+        locustfile._synthetic_fixture(host)
+
+
+@pytest.mark.usefixtures("write_fixture")
+@pytest.mark.parametrize(
+    "host", ["http://127.0.0.1:8000", "http://localhost:8000", "http://[::1]:8000", "http://LOCALHOST"]
+)
+def test_write_fixture_is_used_for_loopback_hosts(host):
+    assert locustfile._synthetic_fixture(host)["client"] == "demo-person"

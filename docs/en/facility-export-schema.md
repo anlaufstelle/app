@@ -51,7 +51,7 @@ entities:
                 updated_at, created_by_id, attachments[]}
   events[]:    {id, client_id, case_id, episode_id, document_type_id, occurred_at,
                 data_json, is_anonymous, created_by_id, created_at, updated_at, attachments[]}
-  cases[]:     {id, client_id, document_type_id, title, status, data_json,
+  cases[]:     {id, client_id, document_type_id, title, status, data_json, time_budget_minutes,
                 lead_user_id, created_by_id, created_at, updated_at, closed_at, attachments[]}
   episodes[]:  {id, case_id, title, document_type_id, data_json, started_at, ended_at, created_by_id, created_at}
   goals[]:     {id, case_id, title, description, is_achieved, achieved_at, created_by_id,
@@ -80,5 +80,5 @@ User references (`created_by_id`, `lead_user_id`, `assigned_to_id`) are UUID str
 
 <!-- translation-source: docs/facility-export-schema.md -->
 <!-- translation-version: v0.99.12 -->
-<!-- source-hash: 501a6ef64f78257bcb96014a39ac8ace9b9380bd -->
-<!-- translation-date: 2026-11-29 -->
+<!-- source-hash: 191ab3c02e4b3e8973c444b5940584fb2f38b14d -->
+<!-- translation-date: 2026-11-30 -->

@@ -350,6 +350,7 @@ def _serialize_case(case: CaseModel, facility, *, with_file_hashes: bool) -> dic
         "document_type_id": _uuid_str(case.document_type_id),
         "title": case.title,
         "status": case.status,
+        "time_budget_minutes": case.time_budget_minutes,
         "data_json": _decrypt_data_json(case.data_json),
         "lead_user_id": _uuid_str(case.lead_user_id),
         "created_by_id": _uuid_str(case.created_by_id),

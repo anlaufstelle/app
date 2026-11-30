@@ -102,6 +102,8 @@ INVITE_TOKEN_TIMEOUT = env_int("DJANGO_INVITE_TOKEN_TIMEOUT", 3 * 24 * 60 * 60)
 SOURCE_CODE_URL = os.environ.get("SOURCE_CODE_URL", "https://github.com/anlaufstelle/app")
 PROJECT_WEBSITE_URL = os.environ.get("PROJECT_WEBSITE_URL", "https://anlaufstelle.app")
 SOURCE_CODE_VERSION = os.environ.get("SOURCE_CODE_VERSION", "")
+PUBLIC_INSTANCE_NAME = os.environ.get("PUBLIC_INSTANCE_NAME", "").strip()
+SNAPSHOT_FIRST_RUN_AT = os.environ.get("SNAPSHOT_FIRST_RUN_AT", "").strip()
 
 DEBUG = False
 

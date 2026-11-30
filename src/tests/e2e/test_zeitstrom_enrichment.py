@@ -194,26 +194,26 @@ class TestActivityCards:
 
 
 class TestHandoverPage:
-    """Übergabe als ?view=uebergabe-Modus im Zeitstrom erreichbar und zeigt Inhalt (Refs #1124)."""
+    """Die eigene Übergabe-Seite ist erreichbar und zeigt die Schichtzusammenfassung (Refs #1124)."""
 
     def test_handover_mode_accessible(self, authenticated_page, base_url):
-        """Der ?view=uebergabe-Modus lädt und zeigt die Statistiken-Sektion."""
+        """Die Übergabe zeigt die Statistiken-Sektion."""
         page = authenticated_page
-        page.goto(f"{base_url}/zeitstrom/?view=uebergabe", wait_until="domcontentloaded")
+        page.goto(f"{base_url}/uebergabe/", wait_until="domcontentloaded")
         assert page.locator("h2:has-text('Statistiken')").is_visible()
 
-    def test_uebergabe_tab_visible(self, authenticated_page, base_url):
-        """Der 'Übergabe'-Tab ist im Zeitstrom sichtbar."""
+    def test_handover_navigation_visible(self, authenticated_page, base_url):
+        """Die Hauptnavigation enthält den Eintrag für die Übergabe."""
         page = authenticated_page
         page.goto(f"{base_url}/zeitstrom/", wait_until="domcontentloaded")
-        tab = page.locator("[data-testid='zeitstrom-tab-uebergabe']")
+        tab = page.locator("[data-testid='nav-handover']")
         assert tab.is_visible()
         assert "Übergabe" in tab.inner_text()
 
     def test_handover_shows_stats(self, authenticated_page, base_url):
         """Der Übergabe-Modus zeigt die Statistiken-Sektion mit 'Kontakte'."""
         page = authenticated_page
-        page.goto(f"{base_url}/zeitstrom/?view=uebergabe", wait_until="domcontentloaded")
+        page.goto(f"{base_url}/uebergabe/", wait_until="domcontentloaded")
         # Stats section should show "Kontakte" label
         assert page.locator("text=Kontakte").count() > 0
 

@@ -26,6 +26,12 @@ Betriebshandbuch fuer Anlaufstelle. Ergaenzt das [Admin-Handbuch](admin-guide.md
 
 ## 1. Deployment-Ablauf
 
+`PUBLIC_INSTANCE_NAME` in `.env` legt die Überschrift und den Browsertitel der
+Anmeldung fest. Anwendungsbetreibende wählen einen öffentlichen Namen für die
+gesamte Installation, der auch bei mehreren Einrichtungen für alle sichtbar ist.
+Bei leerem Wert erscheint „Anlaufstelle“. Nach einer Änderung den Web-Dienst mit
+`docker compose -f docker-compose.prod.yml up -d --no-deps web` neu erstellen.
+
 ### 1.1 Pre-Deploy-Checks
 
 ```bash
@@ -474,6 +480,16 @@ ab (read-only in den Container gemountet). Nach dem Stack-Start mit der
 vollständigen Compose-Dateiliste ([§ 1.2](#12-deploy-schritte)) laufen
 Retention, Audit-Ketten-Verifikation, Snapshots, Orphan-Cleanup,
 Session-Bereinigung und Breach-Detection ohne weitere Einrichtung.
+
+Für die Anzeige des ersten Statistik-Snapshots den bestätigten Termin einmalig
+in `.env` als `SNAPSHOT_FIRST_RUN_AT` hinterlegen, zum Beispiel
+`2027-01-15T08:00:00+01:00`. Maßgeblich sind der tatsächliche Cron-Zeitplan
+und dessen Zeitzone. Den Termin bei Updates und Neustarts beibehalten. Fehlt
+ein erfolgreicher Lauf eine Stunde nach diesem Termin, warnt Compliance und
+verweist auf die Cron-Logs. Ohne gültige Angabe bleibt der Ersttermin unbekannt.
+Die Einstellung startet keine Jobs. Bei Bedarf den Snapshot manuell über
+`docker compose -f docker-compose.prod.yml exec cron python manage.py create_statistics_snapshots`
+nachholen.
 
 **Warum supercronic und nicht `cron`/`crond`:** klassische Cron-Daemons
 daemonisieren sich weg (Container haette keinen Vordergrundprozess), loggen nach

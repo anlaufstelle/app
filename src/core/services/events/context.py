@@ -220,7 +220,7 @@ def _build_history_with_slug_info(event):
     return history
 
 
-def _build_secondary_action_flags(event, user):
+def _build_secondary_action_flags(event, user, *, active_legal_hold=False):
     """Sichtbarkeit und Position der Sekundäraktionen des Ereignis-Details.
 
     Refs #1864: Das ⋮ „Weitere Aktionen" soll nur erscheinen, wenn es
@@ -249,7 +249,9 @@ def _build_secondary_action_flags(event, user):
         and module_enabled(event.facility, "cases")
         and not event.case.is_deleted
     )
-    can_delete_event = user.is_lead_or_admin or (user.is_staff_or_above and event.created_by_id == user.pk)
+    can_delete_event = not active_legal_hold and (
+        user.is_lead_or_admin or (user.is_staff_or_above and event.created_by_id == user.pk)
+    )
     bleibt_im_menue = can_delete_event or (show_to_client and show_to_case)
     return {
         "show_to_client": show_to_client,
@@ -262,7 +264,7 @@ def _build_secondary_action_flags(event, user):
     }
 
 
-def build_event_detail_context(event, user):
+def build_event_detail_context(event, user, *, active_legal_hold=False):
     """Build the template context dict for :class:`EventDetailView`.
 
     Returns a dict with ``event``, ``fields_display`` (list of per-field dicts
@@ -336,5 +338,5 @@ def build_event_detail_context(event, user):
         "fields_display": [field for field in fields_display if field is not None],
         "fields_display_blocks": field_blocks,
         "history": _build_history_with_slug_info(event),
-        **_build_secondary_action_flags(event, user),
+        **_build_secondary_action_flags(event, user, active_legal_hold=active_legal_hold),
     }

@@ -25,6 +25,7 @@ from django.views.decorators.vary import vary_on_headers
 from core.constants import RATELIMIT_MUTATION
 from core.forms.config import DocumentTypeFieldAddForm, DocumentTypeForm
 from core.forms.dynamic import DynamicDataForm
+from core.forms.knowledge import KnowledgeArticleForm
 from core.models import (
     Case,
     Client,
@@ -34,6 +35,7 @@ from core.models import (
     Event,
     FieldCondition,
     FieldGroup,
+    KnowledgeArticle,
     QuickTemplate,
     User,
     WorkItem,
@@ -43,12 +45,13 @@ from core.reporting.registry import describe_type_bindings, diagnose_type_bindin
 from core.services import config as config_service
 from core.services.compliance import user_can_see_document_type
 from core.services.config import ConfigDeleteBlocked
+from core.services.config.block_order import configurable_assignments
 from core.services.dynamic_data import remove_restricted_fields
 from core.services.dynamic_protection import ConfigurationRewriteTimeoutError, interactive_configuration_rewrite
 from core.services.events import evaluate_tally_eligibility
 from core.services.knowledge_schema import FIELD_TYPES
 from core.utils.ratelimit import ratelimit
-from core.views.config._context import board_context, condition_board_context
+from core.views.config._context import board_context, condition_board_context, field_usage_context
 from core.views.mixins import (
     FacilityAdminRequiredMixin,
     HTMXPartialMixin,
@@ -224,19 +227,6 @@ class ConfigDocumentTypeDetailView(FacilityAdminRequiredMixin, View):
     @method_decorator(vary_on_headers("HX-Request"))
     def get(self, request, pk):
         doc_type = get_object_or_404(DocumentType, pk=pk, facility=request.current_facility)
-        if doc_type.entity_type == DocumentType.EntityType.KNOWLEDGE:
-            from core.models import KnowledgeArticle
-
-            context = {
-                "doc_type": doc_type,
-                "knowledge_core_slugs": FIELD_TYPES,
-                "knowledge_assignments": doc_type.fields.select_related("field_template").order_by("sort_order", "pk"),
-                "knowledge_add_form": DocumentTypeFieldAddForm(doc_type=doc_type),
-                "usage_count": KnowledgeArticle.objects.for_facility(request.current_facility)
-                .filter(document_type=doc_type)
-                .count(),
-            }
-            return render(request, "core/config/document_types/detail.html", context)
         role = request.GET.get("preview_role", User.Role.FACILITY_ADMIN)
         if role not in PREVIEW_ROLES:
             return HttpResponseBadRequest(_("Ungültige Vorschau-Rolle."))
@@ -257,6 +247,10 @@ class ConfigDocumentTypeDetailView(FacilityAdminRequiredMixin, View):
             ).count()
         elif doc_type.entity_type == DocumentType.EntityType.WORKITEM:
             usage_count = WorkItem.objects.for_facility(request.current_facility).filter(document_type=doc_type).count()
+        elif doc_type.entity_type == DocumentType.EntityType.KNOWLEDGE:
+            usage_count = (
+                KnowledgeArticle.objects.for_facility(request.current_facility).filter(document_type=doc_type).count()
+            )
         else:
             usage_count = Event.objects.filter(document_type=doc_type).count()
         context = {
@@ -270,6 +264,12 @@ class ConfigDocumentTypeDetailView(FacilityAdminRequiredMixin, View):
             "tally_eligibility": evaluate_tally_eligibility(doc_type),
             **report_bindings_context(doc_type, request.current_facility),
         }
+        if doc_type.entity_type == DocumentType.EntityType.KNOWLEDGE:
+            context["knowledge_core_fields"] = (
+                doc_type.fields.filter(field_template__slug__in=FIELD_TYPES)
+                .select_related("field_template")
+                .order_by("sort_order", "pk")
+            )
         return render(request, "core/config/document_types/detail.html", context)
 
     def _role_preview_context(self, doc_type, role):
@@ -278,6 +278,11 @@ class ConfigDocumentTypeDetailView(FacilityAdminRequiredMixin, View):
         context = {"doc_type": doc_type, "preview_role": role}
         if not doc_type.is_active or not user_can_see_document_type(simulated_user, doc_type):
             return context
+        if doc_type.entity_type == DocumentType.EntityType.KNOWLEDGE:
+            if not simulated_user.is_lead_or_admin:
+                return context
+            form = KnowledgeArticleForm(document_type=doc_type, facility=doc_type.facility, apply_defaults=False)
+            return {**context, "data_form": form}
         # The other editor types require at least staff; events also allow assistants.
         if doc_type.entity_type != DocumentType.EntityType.EVENT and not simulated_user.is_staff_or_above:
             return context
@@ -448,7 +453,25 @@ class ConfigDocTypeFieldAddView(FacilityAdminRequiredMixin, View):
 
 
 class ConfigDocTypeFieldRemoveView(FacilityAdminRequiredMixin, View):
-    """Entfernt eine Feld-Zuordnung vom Dokumentationstyp (Board-Mutation)."""
+    """Zeigt die Auswirkungen und entfernt anschließend die Feldzuordnung."""
+
+    def get(self, request, pk, dtf_pk):
+        doc_type = get_object_or_404(DocumentType, pk=pk, facility=request.current_facility)
+        assignment = get_object_or_404(configurable_assignments(doc_type), pk=dtf_pk)
+        field_template = assignment.field_template
+        removal_impact = config_service.count_field_removal_impact(assignment)
+        return render(
+            request,
+            "core/config/field_templates/confirm_change.html",
+            {
+                "doc_type": doc_type,
+                "field_template": field_template,
+                "removal_impact": removal_impact,
+                # Article values block the removal (protect_knowledge_assignment).
+                "removal_blocked": doc_type.entity_type == DocumentType.EntityType.KNOWLEDGE and removal_impact > 0,
+                **field_usage_context(field_template, assignment=assignment),
+            },
+        )
 
     @method_decorator(ratelimit(key="user", rate=RATELIMIT_MUTATION, method="POST", block=True))
     def post(self, request, pk, dtf_pk):

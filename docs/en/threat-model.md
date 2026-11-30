@@ -44,4 +44,4 @@ The preview projects and displays the protected report result. Suppressed values
 <!-- translation-source: docs/threat-model.md -->
 <!-- translation-version: v0.99.12 -->
 <!-- source-hash: bc5b56fff8e574bf4d23ab1e774c0a2242765215 -->
-<!-- translation-date: 2026-11-29 -->
+<!-- translation-date: 2026-11-30 -->
