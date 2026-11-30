@@ -1192,7 +1192,7 @@ Ein Fall bündelt thematisch zusammengehörige Kontakte. Das Fallmanagement ist 
 
 > **Zugriff:** Fallmanagement steht **Fachkräften**, **Leitungen** und **Administratoren** zur Verfügung. Assistenzen haben keinen Zugriff.
 
-**Zeitbudget.** Beim Anlegen oder Bearbeiten können Sie ein Soll in Stunden und Minuten hinterlegen. Die Fallakte summiert die Dauer sichtbarer, verknüpfter Kontakte. Sie zeigt den Rest und zählt fehlende Dauerangaben.
+**Zeitbudget.** Hat die Anwendungsbetreuung das Modul **Zeitbudget** eingeschaltet (ab Werk ist es aus), können Sie beim Anlegen oder Bearbeiten eines Falls ein Soll in Stunden und Minuten hinterlegen. Die Fallakte zeigt Soll, Ist und Rest in Stunden und Minuten und nennt die Zahl der Kontakte ohne Dauerangabe. Ist und Rest beruhen nur auf den Kontakten des Falls, die Ihre Rolle sehen darf; Fachkraft und Leitung können deshalb verschiedene Werte sehen. Ein Kontakt, dessen Dauerfeld Ihre Rolle nicht sehen darf, zählt als Kontakt ohne Dauer. Bei einem geschlossenen Fall lässt sich das Budget nicht ändern.
 
 ### Fallliste
 

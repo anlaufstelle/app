@@ -647,7 +647,7 @@ When a location closes, **archiving** is the intended route -- not deletion. Und
 
 **Management → Settings** includes the groups General and convenience, Modules, Document types, Security, Data protection and retention, Shoulder surfing protection, Legal Holds and Files. The settings form lists every field.
 
-All modules are enabled by default. Changes appear in the audit log and reach offline devices at the next synchronization. Re-enabling a module makes stored records and the saved submodule settings available again.
+All modules except **Time budget** are enabled by default. Changes appear in the audit log and reach offline devices at the next synchronization. Re-enabling a module makes stored records and the saved submodule settings available again.
 
 | Module | Prerequisite | Effect of disabling it |
 | --- | --- | --- |
@@ -658,6 +658,7 @@ All modules are enabled by default. Changes appear in the audit log and reach of
 | Tasks | – | Tasks are hidden from navigation, the home page, the timeline and handover. |
 | Files | – | File fields, the list and downloads are hidden from the work area. |
 | Handover | – | The Handover menu item, Home widget and note editor are hidden. Stored notes follow their retention period. |
+| Time budget | Cases | Off by default. Without the module, the case form and case record show no time budget. |
 
 **Turning off People.** The form allows this only when no active document type requires a minimum contact stage and no person has an active entry ban. Entry ban types always carry a minimum stage; deactivate them first. The message names the affected types and entry bans. While the module is off, no type with a minimum stage can be activated. Turning the module back on does not restore deactivated types or changed minimum stages. Contacts and tasks linked to a person are missing from the Timeline, event list, search and handover until the module is turned back on. The statistics event list (CSV) still contains every contact, with empty person columns; “Total contacts” also counts every contact.
 
@@ -2695,5 +2696,5 @@ Person anonymization clears these dynamic fields as well as related titles and g
 
 <!-- translation-source: docs/admin-guide.md -->
 <!-- translation-version: v0.99.12 -->
-<!-- source-hash: 32da3010cbe1473b09dc04006923681a58c3709a -->
+<!-- source-hash: df23599232a17c6d8b0bd544d4a127b4b1e549f9 -->
 <!-- translation-date: 2026-11-30 -->

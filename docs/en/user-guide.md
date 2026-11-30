@@ -1192,7 +1192,7 @@ A case groups related contacts. Case management stays enabled unless application
 
 > **Access:** Case management is available to **social workers**, **managers**, and **application support**. Assistants do not have access.
 
-**Time budget.** Set a planned budget in hours and minutes when creating or editing a case. The case details add up the duration of visible linked contacts and show the remaining time and how many contacts have no duration.
+**Time budget.** If application support has turned on the **Time budget** module (it is off by default), you can set a planned budget in hours and minutes when creating or editing a case. The case record shows the planned, used and remaining time in hours and minutes and how many contacts have no duration. Used and remaining time only count the case's contacts your role may see; social workers and managers can therefore see different figures. A contact whose duration field your role may not see counts as a contact without duration. The budget of a closed case cannot be changed.
 
 ### Case List
 
@@ -1425,5 +1425,5 @@ Phone, email, date and address patterns are detected heuristically and locally o
 
 <!-- translation-source: docs/user-guide.md -->
 <!-- translation-version: v0.99.12 -->
-<!-- source-hash: e3f0505a3099f4dcaa6e1fb34c165537e4486746 -->
+<!-- source-hash: 2b9cf547d18971fa8eef7ff0facf38f61a904a71 -->
 <!-- translation-date: 2026-11-30 -->

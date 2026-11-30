@@ -648,7 +648,7 @@ Schließt ein Standort, ist **Archivieren** der vorgesehene Weg, nicht das Lösc
 
 Unter **Verwaltung → Einstellungen** stehen die Gruppen „Allgemein und Komfort“, „Module“, „Dokumentationstypen“, „Sicherheit“, „Datenschutz und Fristen“, „Mitschauen-Schutz“, „Legal Holds“ und „Dateien“. Die vollständige Feldliste steht direkt im Einstellungsformular.
 
-Alle Module sind bei der Installation eingeschaltet. Änderungen erscheinen im Audit-Log und auf Offline-Geräten nach der nächsten Synchronisierung. Beim Einschalten stehen gespeicherte Datensätze und die gewählten Einstellungen der Untermodule wieder zur Verfügung.
+Bis auf **Zeitbudget** sind alle Module bei der Installation eingeschaltet. Änderungen erscheinen im Audit-Log und auf Offline-Geräten nach der nächsten Synchronisierung. Beim Einschalten stehen gespeicherte Datensätze und die gewählten Einstellungen der Untermodule wieder zur Verfügung.
 
 | Modul | Voraussetzung | Wirkung beim Ausschalten |
 | --- | --- | --- |
@@ -659,6 +659,7 @@ Alle Module sind bei der Installation eingeschaltet. Änderungen erscheinen im A
 | Aufgaben | – | Aufgaben entfallen in der Navigation, auf der Startseite, im Zeitstrom und in der Übergabe. |
 | Dateien | – | Dateifelder, Liste und Downloads entfallen in der Arbeitsoberfläche. |
 | Übergabe | – | Menüpunkt „Übergabe“, Startseiten-Kachel und Notizbearbeitung entfallen. Für bereits gespeicherte Notizen gilt ihre Löschfrist. |
+| Zeitbudget | Fälle | Ab Werk aus. Ohne das Modul zeigen Fallformular und Fallakte kein Zeitbudget. |
 
 **Personen ausschalten.** Das Formular lässt das Ausschalten erst zu, wenn kein aktiver Dokumentationstyp eine Mindest-Kontaktstufe verlangt und keine Person ein aktives Hausverbot hat. Hausverbot-Typen tragen immer eine Mindeststufe; deaktivieren Sie sie vorher. Die Meldung nennt die betroffenen Typen und Hausverbote. Solange das Modul aus ist, lässt sich kein Typ mit Mindeststufe aktivieren. Beim Wiedereinschalten kehren deaktivierte Typen und geänderte Mindeststufen nicht von selbst zurück. Kontakte und Aufgaben mit Personenbezug fehlen bis zum Wiedereinschalten in Zeitstrom, Ereignisliste, Suche und Übergabe. Die Ereignisliste (CSV) der Statistik enthält weiter alle Kontakte, die Personenspalten bleiben leer; „Gesamtkontakte“ zählt ebenfalls alle Kontakte.
 
