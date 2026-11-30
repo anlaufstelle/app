@@ -553,7 +553,7 @@ class TestBanDetailsToggle:
             expect(page.locator("#zeitstrom-ban-details")).to_be_hidden()
 
             yesterday = (date.today() - timedelta(days=1)).isoformat()
-            page.goto(f"{base_url}/zeitstrom/?view=uebergabe&date={yesterday}", wait_until="load")
+            page.goto(f"{base_url}/uebergabe/?date={yesterday}", wait_until="load")
 
             expect(page.locator("#zeitstrom-ban-details")).to_be_visible()
             expect(page.get_by_role("button", name="Hausverbot-Details ausblenden")).to_have_count(0)

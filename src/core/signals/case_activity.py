@@ -1,5 +1,6 @@
 """Persist business case activity without using rotation timestamps (Refs #2524)."""
 
+from django.db import transaction
 from django.db.models import F, Q
 from django.db.models.functions import Coalesce, Greatest
 from django.db.models.signals import post_save, pre_save
@@ -38,11 +39,18 @@ _BUSINESS_FIELDS = {
 
 def _touch_cases(facility_id, at, *, case_ids=(), client_ids=()):
     """Advance the anchor monotonically; person tasks apply to their open cases."""
+    from core.retention.legal_holds import exclude_cases_with_active_holds
+
     scope = Q(pk__in=[pk for pk in case_ids if pk is not None])
     scope |= Q(client_id__in=[pk for pk in client_ids if pk is not None], status=Case.Status.OPEN)
-    Case.objects.filter(facility=facility_id, is_deleted=False, anonymized_at__isnull=True).filter(scope).update(
-        last_activity_at=Greatest(Coalesce(F("last_activity_at"), F("created_at")), at)
-    )
+    cases = Case.objects.filter(facility=facility_id, is_deleted=False, anonymized_at__isnull=True).filter(scope)
+    with transaction.atomic(savepoint=False):
+        # The source services already lock the linked people. The case row
+        # also serializes a direct case hold before we read the current holds.
+        locked_ids = list(cases.order_by("pk").select_for_update().values_list("pk", flat=True))
+        exclude_cases_with_active_holds(cases.filter(pk__in=locked_ids), facility_id).update(
+            last_activity_at=Greatest(Coalesce(F("last_activity_at"), F("created_at")), at)
+        )
 
 
 @receiver(pre_save, sender=Case)

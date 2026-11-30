@@ -114,6 +114,7 @@ from core.views.lockout_recovery import (
     LockoutRecoveryRequestView,
     LockoutRecoverySentView,
 )
+from core.views.nav_badges import NavigationBadgesView
 from core.views.personal_notes import PersonalNoteView
 from core.views.privacy_clients import PrivacyClientDetailView, PrivacyClientsView
 from core.views.rectification import (
@@ -163,6 +164,7 @@ from core.views.workitems import (
 )
 from core.views.zeitstrom import (
     HandoverNoteUpdateView,
+    HandoverView,
     ZeitstromBanDetailsView,
     ZeitstromBansPartialView,
     ZeitstromFeedPartialView,
@@ -237,6 +239,7 @@ urlpatterns = [
         UserAccessMFAResetView.as_view(),
         name="user_access_mfa_reset",
     ),
+    path("uebergabe/", HandoverView.as_view(), name="handover"),
     # Refs #2042: Schreibpfad der manuellen Schichtnotiz (HTMX-POST).
     path("uebergabe/notiz/", HandoverNoteUpdateView.as_view(), name="handover_note"),
     path("knowledge/", include("core.urls._knowledge")),
@@ -418,6 +421,7 @@ urlpatterns = [
         name="lockout_recovery_backup_code",
     ),
     # HTMX-Fragmente unter /partials/<feature>/, JSON-APIs unter /api/v1/<feature>/ (Refs #848)
+    path("partials/navigation/badges/", NavigationBadgesView.as_view(), name="nav_badges"),
     path("partials/workitems/<uuid:pk>/status/", WorkItemStatusUpdateView.as_view(), name="workitem_status_update"),
     path("partials/clients/autocomplete/", ClientAutocompleteView.as_view(), name="client_autocomplete"),
     path("partials/clients/inline-create/", ClientInlineCreateView.as_view(), name="client_inline_create"),

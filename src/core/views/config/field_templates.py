@@ -42,6 +42,7 @@ from core.services.saved_list_filters import (
     saved_filter_guard,
 )
 from core.utils.ratelimit import ratelimit
+from core.views.config._context import field_usage_context
 from core.views.mixins import (
     FacilityAdminRequiredMixin,
     HTMXPartialMixin,
@@ -202,6 +203,7 @@ class ConfigFieldTemplateUpdateView(FacilityAdminRequiredMixin, View):
             "form": form,
             "field_template": field_template,
             "is_edit": True,
+            **field_usage_context(field_template),
             # E2 (Refs #1848): OHNE entity_type-Filter — FieldTemplate hat kein
             # entity_type-Feld (facility-weit, M:N über DocumentTypeField), die
             # Ereignis-Einschränkung von DocumentType gilt hier nicht.
@@ -240,6 +242,7 @@ class ConfigFieldTemplateUpdateView(FacilityAdminRequiredMixin, View):
             "form": form,
             "field_template": field_template,
             "is_edit": True,
+            **field_usage_context(field_template),
             "field_bindings": describe_field_bindings(field_template, request.current_facility),
             "report_binding_warnings": diagnose_field_bindings(field_template, request.current_facility),
         }
@@ -258,6 +261,7 @@ class ConfigFieldTemplateDeleteView(FacilityAdminRequiredMixin, View):
             {
                 "field_template": field_template,
                 "blockers": blockers,
+                **field_usage_context(field_template),
                 # Refs #1737 (A): Papierkorb-Anteil der Blockade → Ausweg-Hinweis.
                 "client_trashed_count": config_service.field_template_trashed_client_count(field_template),
                 # Refs #1818: zweiter Papierkorb, zweiter Ausweg-Link.
@@ -280,7 +284,21 @@ class ConfigFieldTemplateDeleteView(FacilityAdminRequiredMixin, View):
 
 
 class ConfigFieldTemplateToggleActiveView(FacilityAdminRequiredMixin, View):
-    """Apply the explicitly requested field template activation state."""
+    """Confirm deactivation and apply the explicitly requested activation state."""
+
+    def get(self, request, pk):
+        field_template = get_object_or_404(FieldTemplate, pk=pk, facility=request.current_facility)
+        usage = field_usage_context(field_template)
+        # Without its source a condition is dropped and its target shows unconditionally (rule E5).
+        is_condition_source = any(
+            condition.depends_on_field.field_template_id == field_template.pk
+            for condition in usage["field_usage_conditions"]
+        )
+        return render(
+            request,
+            "core/config/field_templates/confirm_change.html",
+            {"field_template": field_template, "is_condition_source": is_condition_source, **usage},
+        )
 
     @method_decorator(ratelimit(key="user", rate=RATELIMIT_MUTATION, method="POST", block=True))
     def post(self, request, pk):

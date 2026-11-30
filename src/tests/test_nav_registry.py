@@ -96,7 +96,13 @@ NAV_ROUTE_PREFIXES = (
 # #3030 removes the four former-address redirects and the eight legacy knowledge redirects: 220 -> 208.
 # #2991 adds four article trash routes: 208 -> 212.
 # Article statistics and Legal Hold views add five routes: 212 -> 217.
-_EXPECTED_TOTAL_PATTERNS = 228
+# Both branches counted 222 -> 223 on their own; merged, the navigation badge
+# refresh core:nav_badges (#3129) and the home route core:home (#3138) add one
+# route each: 222 -> 224.
+# The retained-person privacy list and detail (#3141) add two routes: 224 -> 226.
+# Refs #2791: the standalone handover adds its own GET route core:handover (#3142): 226 -> 227.
+# Report configuration list, reorder and detail (#3143) add three routes: 227 -> 230.
+_EXPECTED_TOTAL_PATTERNS = 230
 
 
 def _prefixed_route_names() -> dict[str, str]:
@@ -303,7 +309,8 @@ def test_section_gate_is_union_of_tab_gates():
 def test_contacts_has_its_own_family_and_navigation_entries():
     assert nav.CONTACTS.family == frozenset({"event_list"})
     assert "event_list" not in nav.ZEITSTROM.family
-    assert nav.SIDEBAR[nav.SIDEBAR.index(nav.ZEITSTROM) + 1] is nav.CONTACTS
+    position = nav.SIDEBAR.index(nav.ZEITSTROM)
+    assert nav.SIDEBAR[position : position + 3] == (nav.ZEITSTROM, nav.HANDOVER, nav.CONTACTS)
     assert nav.CONTACTS in nav.MOBILE_MORE
     assert "event_list" in nav.mobile_more_catalog()
     assert nav.CONTACTS.icon == "contacts"

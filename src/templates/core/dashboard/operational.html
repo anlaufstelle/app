@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load i18n nav_tags %}
+{% load core_tags i18n nav_tags %}
 
 {% block title %}{% trans "Startseite" %} – Anlaufstelle{% endblock %}
 
@@ -36,7 +36,8 @@
     {% endif %}
     <div class="grid items-start gap-4 xl:grid-cols-2" data-testid="dashboard-widgets">
         {% for widget in dashboard_layout %}
-        <div class="min-w-0 {% if widget == "bans" or widget == "metrics" or widget == "tally" or widget == "feed" or widget == "my_tasks" or widget == "quick_templates" %}xl:col-span-2{% endif %}" data-dashboard-widget="{{ widget }}">
+        {% with template_panel=quick_template_panels|get_item:widget %}
+        <div class="min-w-0 {% if widget == "bans" or widget == "metrics" or widget == "tally" or widget == "feed" or widget == "my_tasks" or template_panel %}xl:col-span-2{% endif %}" data-dashboard-widget="{{ widget }}">
             {% if widget == "metrics" %}
             {% include "core/zeitstrom/partials/kpi_slot.html" %}
             {% if "bans" not in dashboard_layout %}
@@ -53,8 +54,10 @@
                     <p class="text-[13px] text-ink-muted">{% trans "Für dieses Zeitfenster sind keine Strichlistenaktionen verfügbar." %}</p>
                 </section>
             {% endif %}
-            {% elif widget == "quick_templates" %}
-            {% include "core/dashboard/partials/quick_templates.html" %}
+            {% elif template_panel %}
+            {% include "core/dashboard/partials/quick_templates.html" with panel=template_panel only %}
+            {% elif widget == "day_window" %}
+            {% include "core/dashboard/partials/day_window.html" with day_window=day_window only %}
             {% elif widget == "feed" %}
             <section class="min-w-0 rounded-[10px] border border-subtle bg-surface p-4" aria-labelledby="dashboard-feed-heading">
                 <div class="mb-2 flex flex-wrap items-center justify-between gap-x-4">
@@ -77,7 +80,7 @@
                 {% if has_handover_note is not None %}
                 <p class="mt-1 text-[13px] text-ink-muted">{% if has_handover_note %}{% trans "Schichtnotiz vorhanden" %}{% else %}{% trans "Keine Schichtnotiz" %}{% endif %}</p>
                 {% endif %}
-                <a href="{% url 'core:zeitstrom' %}?view=uebergabe" class="mt-2 inline-flex min-h-[44px] items-center text-[13px] font-semibold text-accent hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{% trans "Übergabe öffnen" %} <span class="ml-1" aria-hidden="true">→</span></a>
+                <a href="{% url 'core:handover' %}" class="mt-2 inline-flex min-h-[44px] items-center text-[13px] font-semibold text-accent hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{% trans "Übergabe öffnen" %} <span class="ml-1" aria-hidden="true">→</span></a>
             </section>
             {% elif widget == "tasks" %}
             {% include "core/zeitstrom/partials/focus_box_slot.html" %}
@@ -89,6 +92,7 @@
             {% include "core/dashboard/partials/work_widget.html" %}
             {% endif %}
         </div>
+        {% endwith %}
         {% empty %}
         {% include "core/dashboard/partials/empty_layout.html" %}
         {% endfor %}

@@ -131,7 +131,7 @@ class RetentionProposal(models.Model):
 
 
 class LegalHold(models.Model):
-    """Explicit postponement of deletion for a specific record."""
+    """Protect a specific record from changes and deletion while the hold is active."""
 
     objects = FacilityScopedManager()
 

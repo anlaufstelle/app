@@ -160,7 +160,7 @@ def _active_keys(items, context) -> set[str]:
 def _rendered(items, context, *, mobile: bool = False, carry: str = "") -> list[RenderedItem]:
     offline_shell = context.get("offline_shell", False)
     visible = (
-        tuple(item for item in items if not item.external)
+        tuple(item for item in items if not item.external and item is not nav.HANDOVER)
         if offline_shell
         else nav.visible_items(items, _user(context))
     )

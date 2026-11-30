@@ -118,6 +118,9 @@ def test_snapshot_and_dismissal(client, facility, second_facility, admin_user, l
 
     Settings.objects.filter(facility=facility).update(legal_hold_article_enabled=False)
     data = client.get(url, {"version": published.pk}).content.decode()
+    assert 'data-testid="legal-hold-status"' in data
+    assert "Schreibgeschützt" in data
+    assert "AZ 12" not in data
     for value in ("Ablaufblatt", "Stationen", "Telefonisch", "Vor Ort", "alte-option", VALUES["artikel-titel"]):
         assert value in data
     assert "Neuer Optionsname" not in data

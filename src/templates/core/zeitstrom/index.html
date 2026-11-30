@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% load i18n static core_tags nav_tags %}
 
-{% block title %}{% trans "Zeitstrom" %} – Anlaufstelle{% endblock %}
+{% block title %}{% if uebergabe_mode %}{% trans "Übergabe" %}{% else %}{% trans "Zeitstrom" %}{% endif %} – Anlaufstelle{% endblock %}
 
 {% block content %}
 <div id="zeitstrom-live-watch"
@@ -19,10 +19,10 @@
     <input type="hidden" name="{{ name }}" value="{{ value }}">
     {% endfor %}
 </form>
-{# One header row for both modes: title, date, shift, Feed/Übergabe, actions. #}
+{# Header shared by the Zeitstrom and handover pages. #}
 {% with chevron_class="p-1.5 min-h-[44px] min-w-[44px] flex items-center justify-center bg-surface border border-subtle rounded-[10px] text-ink-muted hover:text-ink" %}
 <div id="zeitstrom-head" data-testid="zeitstrom-head" class="mb-4 flex flex-wrap items-center gap-x-4 gap-y-3">
-    <h1 data-mobile-heading class="text-[22px] font-bold text-ink">{% trans "Zeitstrom" %}</h1>
+    <h1 data-mobile-heading class="text-[22px] font-bold text-ink">{% if uebergabe_mode %}{% trans "Übergabe" %}{% else %}{% trans "Zeitstrom" %}{% endif %}</h1>
 
     {# Mobile: date and shift are one tap target that opens the sheet below. #}
     {# Keep the returned sheet focus through the feed swap (#2655). #}
@@ -84,14 +84,6 @@
         </div>
         {% endif %}
     </div>
-
-    {# Feed ⇄ Übergabe (Refs #1124) #}
-    {% if "handover" in features %}
-    <div class="order-last flex w-full gap-1.5 md:order-none md:w-auto" role="group" aria-label="{% trans 'Ansicht' %}">
-        <a href="{% url 'core:zeitstrom' %}" data-testid="zeitstrom-tab-feed" {% if not uebergabe_mode %}aria-current="page"{% endif %} class="inline-flex items-center min-h-[44px] md:min-h-0 px-3 py-1.5 rounded-md text-[13px] font-medium border {% if not uebergabe_mode %}bg-accent text-white border-accent font-semibold{% else %}bg-surface text-ink-muted border-subtle hover:bg-canvas{% endif %}">{% trans "Feed" %}</a>
-        <a href="?view=uebergabe" data-testid="zeitstrom-tab-uebergabe" {% if uebergabe_mode %}aria-current="page"{% endif %} class="inline-flex items-center min-h-[44px] md:min-h-0 px-3 py-1.5 rounded-md text-[13px] font-medium border {% if uebergabe_mode %}bg-accent text-white border-accent font-semibold{% else %}bg-surface text-ink-muted border-subtle hover:bg-canvas{% endif %}">{% trans "Übergabe" %}</a>
-    </div>
-    {% endif %}
 
     <div class="hidden md:flex md:flex-wrap gap-2 md:ml-auto">
         {% nav_quick_create "zeitstrom" as create_actions %}

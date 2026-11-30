@@ -16,7 +16,7 @@ Use the button next to the field to open the browser’s date or time picker.
 
 ## Timeline and shift selection
 
-Date, the **Shift** select and **Feed | Handover** share one header. Choose **All day** or a configured shift with times; night shifts show `(+1)` after the end time. The shift matching the current time is selected when opening the page. On a phone, tap date/shift to open the selection sheet; **Esc** closes it and returns focus.
+The date and **Shift** select share one header. Open **Handover** from the sidebar or from **More → Handover** on phones. Choose **All day** or a configured shift with times; night shifts show `(+1)` after the end time. The shift matching the current time is selected when opening the page. On a phone, tap date/shift to open the selection sheet; **Esc** closes it and returns focus.
 
 Below it, the **key figures row** shows contacts for the selected day and shift without tally entries, tallies in the live window, and your own open and overdue tasks. Figures with arrows open the corresponding lists; active entry bans appear as a red figure with detail rows below. When viewing a different selection, the hint returns **to the current shift**, or **to today** outside a running shift. The handover holds the full shift summary.
 
@@ -107,4 +107,4 @@ Decision aid: [User Guide § 7 “The Three Tabs at a Glance”](https://github.
 <!-- translation-source: docs/faq.md -->
 <!-- translation-version: v0.99.12 -->
 <!-- translation-date: 2026-11-21 -->
-<!-- source-hash: 8f27e1e4045b32aad62549f3a1a7c98f619ebc0f -->
+<!-- source-hash: c533709b1bdc255030bfd2d94c8fae8cb57633bd -->

@@ -421,6 +421,7 @@ EXPECTATIONS = (
     E("core:account_profile", "auth-flow", get=ALL_AUTH, post=ALL_AUTH),
     # ---- facility-read (Assistenz aufwärts; super_admin AUSGESCHLOSSEN) -
     E("core:zeitstrom", "facility-read", get=ASSISTANT_PLUS),
+    E("core:handover", "facility-read", get=ASSISTANT_PLUS),
     E("core:activity_list", "facility-read", get=ASSISTANT_PLUS),
     # Refs #2042: Schichtnotiz — POST-only, StaffRequiredMixin (Fachkraft, Leitung, Anwendungsbetreuung).
     E("core:handover_note", "facility-write", post=STAFF_PLUS),
@@ -1038,6 +1039,7 @@ EXPECTATIONS = (
     E(
         "core:config_fieldtemplate_toggle",
         "config",
+        get=ADMIN_ONLY,
         post=ADMIN_ONLY,
         url_kwargs=(("pk", "field_template.pk"),),
         idor=(("pk", "foreign_field_template.pk"),),
@@ -1055,6 +1057,7 @@ EXPECTATIONS = (
     E(
         "core:config_doctype_field_remove",
         "config",
+        get=ADMIN_ONLY,
         post=ADMIN_ONLY,
         url_kwargs=(("pk", "doc_type_contact.pk"), ("dtf_pk", "doc_type_field.pk")),
         idor=(("pk", "foreign_doc_type.pk"), ("dtf_pk", "foreign_doc_type_field.pk")),
@@ -1160,6 +1163,7 @@ EXPECTATIONS = (
         idor=(("pk", "foreign_doc_type.pk"),),
     ),
     # ---- partials-htmx --------------------------------------------------------
+    E("core:nav_badges", "partials-htmx", get=ASSISTANT_PLUS),
     E(
         "core:workitem_status_update",
         "partials-htmx",

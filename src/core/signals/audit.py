@@ -1,6 +1,7 @@
 """Audit logging via Django auth signals."""
 
 import logging
+from ipaddress import ip_address
 
 from django.conf import settings
 from django.contrib.auth.signals import user_logged_in, user_logged_out, user_login_failed
@@ -55,8 +56,7 @@ def get_client_ip(request):
       Bei N=1 (Caddy-only) entspricht das ``split(",")[-1]``; bei N=2
       (z.B. CDN → Caddy) ``split(",")[-2]`` usw.
 
-    Fallback: Sind weniger Einträge als ``TRUSTED_PROXY_HOPS`` vorhanden oder ist
-    der Header leer/fehlt, wird ``REMOTE_ADDR`` zurückgegeben.
+    Bei fehlendem oder ungültigem Hop wird ``REMOTE_ADDR`` zurückgegeben.
     """
     if request is None:
         return None
@@ -77,7 +77,12 @@ def get_client_ip(request):
         # manipuliert sein. Fallback auf REMOTE_ADDR.
         return remote_addr
 
-    return parts[-trusted_hops]
+    forwarded_ip = parts[-trusted_hops]
+    try:
+        address = ip_address(forwarded_ip)
+    except ValueError:
+        return remote_addr
+    return remote_addr if getattr(address, "scope_id", None) else forwarded_ip
 
 
 def client_ip_for_ratelimit(request):

@@ -1,0 +1,10 @@
+{% load i18n %}
+{% if day_window.enabled %}
+<input type="hidden" name="day_window" value="1" data-filter-persist-exclude>
+<div class="flex basis-full flex-wrap items-center gap-2" data-testid="list-day-window">
+    {% include "components/_day_window.html" with day_window=day_window only %}
+    <a href="{{ day_window.off_url }}" class="btn-secondary inline-flex min-h-[44px] items-center px-3 text-[13px]" aria-label="{% trans 'Zeitfilter ausschalten' %}" data-testid="day-window-off">{% trans "Aus" %}</a>
+</div>
+{% else %}
+<a href="{{ day_window.enable_url }}" class="btn-secondary inline-flex min-h-[44px] items-center px-3 text-[13px]" data-testid="day-window-enable">{% trans "Tag und Schicht" %}</a>
+{% endif %}

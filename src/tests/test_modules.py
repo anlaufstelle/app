@@ -108,18 +108,18 @@ def test_report_backend_checks_required_module_before_its_own_availability():
 @pytest.mark.django_db
 def test_disabled_handover_hides_operational_surfaces(client, staff_user, settings_obj):
     client.force_login(staff_user)
-    assert b'data-testid="zeitstrom-tab-uebergabe"' in client.get(reverse("core:zeitstrom")).content
+    assert b'data-testid="nav-handover"' in client.get(reverse("core:zeitstrom")).content
     assert b'data-testid="dashboard-handover"' in client.get(reverse("core:dashboard")).content
 
     settings_obj.feature_handover = False
     settings_obj.save(update_fields=["feature_handover"])
 
-    assert b'data-testid="zeitstrom-tab-uebergabe"' not in client.get(reverse("core:zeitstrom")).content
+    assert b'data-testid="nav-handover"' not in client.get(reverse("core:zeitstrom")).content
     assert b'data-testid="dashboard-handover"' not in client.get(reverse("core:dashboard")).content
     assert client.get(reverse("core:zeitstrom", query={"view": "uebergabe"})).url == reverse("core:zeitstrom")
     assert client.post(reverse("core:handover_note"), {}).status_code == 404
     assert client.get(reverse("core:handover_note")).status_code == 404
-    assert client.get("/uebergabe/").status_code == 404
+    assert client.get(reverse("core:handover")).status_code == 404
     contacts = client.get(reverse("core:zeitstrom")).context["kpis"]["contacts_url"]
     assert "date_from=" in contacts and "date_to=" in contacts
 

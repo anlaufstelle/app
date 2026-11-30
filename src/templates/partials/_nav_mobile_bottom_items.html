@@ -3,7 +3,7 @@
     {% include "partials/_nav_icons.html" with icon=item.icon only %}
     <span class="text-[12px] font-medium">{{ item.label }}</span>
     {% if item.badge == "workitems" %}
-    {% include "partials/_nav_badge.html" with count=overdue_workitems_count kind="workitems_overdue" variant="alert" suffix="!" extra_classes="absolute top-1 right-1.5" padding="px-1" testid_prefix="mobile-nav-badge" only %}
+    {% include "partials/_nav_badge_slot.html" with slot="mobile-workitems" %}
     {% endif %}
 </a>
 {% endfor %}

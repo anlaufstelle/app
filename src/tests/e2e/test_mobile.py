@@ -75,8 +75,6 @@ class TestMobileZeitstromTouchTargets:
 
         self._assert_44px(page.locator('[data-testid^="tally-increment-"]').first, "Strichlisten-Button", width=True)
         self._assert_44px(page.locator('[data-testid^="tally-row-"]').first, "Strichlisten-Kachel", width=True)
-        self._assert_44px(page.locator('[data-testid="zeitstrom-tab-feed"]'), "Feed-Reiter")
-        self._assert_44px(page.locator('[data-testid="zeitstrom-tab-uebergabe"]'), "Übergabe-Reiter")
         self._assert_44px(page.locator('[data-testid="zeitstrom-filter-chip"]').first, "Inhaltsfilter")
 
         trigger = page.get_by_test_id("zeitstrom-selection-trigger")
@@ -117,6 +115,10 @@ class TestMobileNavMore:
         menu = self._open_more(page)
 
         assert menu.locator("[data-testid='mobile-nav-search']").count() == 0
+        handover = menu.get_by_test_id("mobile-nav-handover")
+        expect(handover).to_have_attribute("href", "/uebergabe/")
+        wait_for_settled(menu)
+        assert handover.bounding_box()["height"] >= 44
         assert menu.locator("a[href='/cases/']").is_visible()
         assert menu.locator("a[href='/attachments/']").is_visible()
         assert menu.locator("a[href='/statistics/']").is_visible()
@@ -863,7 +865,7 @@ class TestMobileNoHorizontalScroll:
             ("/clients/", "Personen"),
             ("/workitems/", "Aufgaben"),
             ("/events/new/", "Kontakt dokumentieren"),
-            ("/?view=uebergabe", "Zeitstrom"),
+            ("/uebergabe/", "Übergabe"),
         ],
     )
     def test_mobile_no_horizontal_scroll(self, mobile_page, base_url, path, title):

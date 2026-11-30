@@ -303,7 +303,7 @@ AUDIT_DETAIL_KEYS: dict[str, str] = {
 
 
 RELEASE_FIELD_MAX_LENGTH = 200
-_RELEASE_CONTACT_PATTERN = re.compile(r"[^\s@]+@[^\s@]+|\+?\d[\d ()/.-]{5,}\d")
+_RELEASE_CONTACT_PATTERN = re.compile(r"[^\s@]@[^\s@]|\+?\d[\d ()/.-]{5,}\d")
 _RELEASE_NAME_PATTERN = re.compile(r"\b([A-ZÄÖÜ][a-zäöüß]+)\s+([A-ZÄÖÜ][a-zäöüß]+)\b")
 _INSTITUTION_PREFIXES = frozenset({"Stadt", "Landkreis", "Gemeinde", "Land", "Region", "Stiftung", "Verein"})
 

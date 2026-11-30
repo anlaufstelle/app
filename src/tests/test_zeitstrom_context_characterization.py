@@ -201,7 +201,9 @@ def populated(frozen, facility, shifts, staff_user, client_identified, doc_type_
 
 def _get(client, user, params=None):
     client.force_login(user)
-    response = client.get(reverse("core:zeitstrom"), params or {})
+    response = client.get(
+        reverse("core:handover" if (params or {}).get("view") == "uebergabe" else "core:zeitstrom"), params or {}
+    )
     assert response.status_code == 200
     return response
 
@@ -233,7 +235,8 @@ def _assert_matches_services(response, facility, user, params):
         ("workitems", "Aufgaben"),
         ("bans", "Hausverbote"),
     ]
-    assert ctx["tally_next"] == f"{reverse('core:zeitstrom')}?{urlencode(state.params)}"
+    route = "core:handover" if state.is_handover else "core:zeitstrom"
+    assert ctx["tally_next"] == f"{reverse(route)}?{urlencode(state.params)}"
 
     assert _norm(ctx["focus_box"]) == _norm(build_focus_box(facility))
     assert _norm(ctx["active_bans"]) == _norm(get_active_bans(facility, user=user))
@@ -452,10 +455,14 @@ class TestZeitstromContextQueryBudget:
         user = request.getfixturevalue(role)
         params = {key: (str(shifts[value].pk) if key == "time_filter" else value) for key, value in params.items()}
         client.force_login(user)
-        client.get(reverse("core:zeitstrom"), params)  # warm per-process caches
+        client.get(
+            reverse("core:handover" if (params or {}).get("view") == "uebergabe" else "core:zeitstrom"), params
+        )  # warm per-process caches
 
         with CaptureQueriesContext(connection) as queries:
-            response = client.get(reverse("core:zeitstrom"), params)
+            response = client.get(
+                reverse("core:handover" if (params or {}).get("view") == "uebergabe" else "core:zeitstrom"), params
+            )
 
         assert response.status_code == 200
         assert len(queries) <= budget, f"{len(queries)} queries, budget {budget}"

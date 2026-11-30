@@ -7,24 +7,24 @@ from __future__ import annotations
 
 import uuid
 from contextlib import suppress
+from datetime import UTC, datetime, timedelta
+from zoneinfo import ZoneInfo
 
 import pytest
 from playwright.sync_api import expect
 
-from ._date_helpers import fill_date
+from ._date_helpers import date_field, fill_date
 from ._helpers import SHELL_TIMEOUT_SECONDS, run_child
 from ._helpers import do_real_login as _do_real_login
 from ._helpers import python_bin as _python
 from ._helpers import wait_for_active_service_worker as _wait_for_active_service_worker
+from .test_offline_create_shell_journeys import _wait_until
 
 pytestmark = pytest.mark.e2e
 
 AMBIGUOUS_WALL_CLOCK = "2026-10-25T02:30"
 UNAMBIGUOUS_WALL_CLOCK = "2026-10-25T03:30"
-DST_AMBIGUOUS_MESSAGE = (
-    "Diese Uhrzeit gibt es am Tag der Zeitumstellung zweimal. Bitte online erfassen oder eine Uhrzeit außerhalb von "
-    "02:00–02:59 wählen."
-)
+DST_AMBIGUOUS_MESSAGE = "Diese Uhrzeit gibt es am Rückfalltag zweimal — bitte Sommer- oder Winterzeit wählen."
 
 
 def _shell(e2e_env, script):
@@ -81,9 +81,10 @@ def _cache_client_bundle(page, client_pk):
     )
 
 
-def _open_offline_create_shell(page, base_url):
+def _open_offline_create_shell(page, base_url, *, sign_in=True):
     """Als Seed-Admin der Hauptstelle Bundle cachen und kalt-offline öffnen."""
-    _do_real_login(page, base_url, username="admin")
+    if sign_in:
+        _do_real_login(page, base_url, username="admin")
     cached = _cache_facility_bundle(page)
     assert cached["ok"], f"Facility-Bundle-Cache fehlgeschlagen: {cached!r}"
     assert cached["documentTypes"] > 0, "Hauptstellen-Bundle trägt keine Dokumentationstypen"
@@ -110,8 +111,51 @@ def _purge_offline(page):
         page.evaluate("async () => { await window.offlineStore?.purgeAll?.(); }")
 
 
+@pytest.mark.parametrize("device_timezone", ["UTC", "America/Los_Angeles"])
+def test_offline_contact_uses_application_timezone(browser, base_url, e2e_env, device_timezone):
+    berlin = ZoneInfo("Europe/Berlin")
+    occurred_at = '[data-testid="offline-event-create-occurred-at"]'
+    with browser.new_context(locale="de-DE", timezone_id=device_timezone) as context:
+        page = context.new_page()
+        _do_real_login(page, base_url, username="admin")
+
+        def assert_current_application_time(selector, before):
+            transport = date_field(page, selector).locator("xpath=../following-sibling::input[1]")
+            value = datetime.fromisoformat(transport.input_value()).replace(tzinfo=berlin)
+            assert before.replace(second=0, microsecond=0) <= value <= datetime.now(berlin)
+
+        before = datetime.now(berlin)
+        page.goto(f"{base_url}/events/new/", wait_until="domcontentloaded")
+        assert_current_application_time("#id_occurred_at", before)
+        before = datetime.now(berlin)
+        _open_offline_create_shell(page, base_url, sign_in=False)
+        assert_current_application_time(occurred_at, before)
+
+        assert page.evaluate("window.offlineFormFields.formatTs('2026-08-05T22:04:59Z')") == "06.08.2026 00:04"
+        assert page.evaluate("window.offlineFormFields.formatDate('2026-08-06')") == "06.08.2026"
+        midnight = (datetime.now(berlin) - timedelta(days=1)).date().isoformat() + "T00:04"
+        _fill_and_submit(page, midnight)
+        expect(page.get_by_test_id("offline-event-create-saved")).to_be_visible()
+        queued = page.evaluate(
+            "async () => (await window.offlineStore.listModifiedEvents()).find(row => row.localStatus === 'new').data"
+        )
+        assert queued["occurredAt"] == midnight
+        context.set_offline(False)
+        page.goto(f"{base_url}/", wait_until="domcontentloaded")
+
+        utc = datetime.fromisoformat(midnight).replace(tzinfo=berlin).astimezone(UTC)
+        key = queued["idempotencyKey"]
+        script = (
+            "from datetime import datetime; from core.models import Event;"
+            f" print(Event.objects.filter(idempotency_key={key!r},"
+            f" occurred_at=datetime.fromisoformat({utc.isoformat()!r})).exists())"
+        )
+        _wait_until(lambda: _shell(e2e_env, script)[-1] == "True", desc="der erwartete UTC-Zeitpunkt wurde gespeichert")
+
+
 class TestOfflineDoubleHour:
-    def test_ambiguous_hour_shows_alert_keeps_focus_and_does_not_store(self, browser, base_url):
+    @pytest.mark.parametrize("fold", ["0", "1"])
+    def test_ambiguous_hour_requires_a_choice_and_stores_either_fold(self, browser, base_url, fold):
         context = browser.new_context(locale="de-DE")
         page = context.new_page()
         page.set_default_timeout(30000)
@@ -125,12 +169,17 @@ class TestOfflineDoubleHour:
             expect(alert).to_be_visible()
             expect(alert).to_have_attribute("role", "alert")
             expect(alert).to_have_text(DST_AMBIGUOUS_MESSAGE)
-            occurred_at = page.locator('[data-testid="offline-event-create-occurred-at"]')
-            expect(occurred_at).to_be_focused()
-            expect(occurred_at).to_have_attribute("aria-describedby", "offline-event-occurred-at-error")
-            expect(occurred_at).to_have_attribute("aria-invalid", "true")
-            expect(page.locator('[data-testid="offline-event-create-saved"]')).to_have_count(0)
+            choice = page.get_by_label("Welche der beiden Stunden?")
+            expect(choice).to_be_focused()
+            expect(choice).to_have_attribute("aria-describedby", "offline-event-occurred-at-error")
+            expect(choice).to_have_attribute("aria-invalid", "true")
+            expect(page.get_by_test_id("offline-event-create-saved")).to_have_count(0)
             assert _unsynced_event_count(page) == count_before
+
+            choice.select_option(fold)
+            page.get_by_test_id("offline-event-create-save").click()
+            expect(page.get_by_test_id("offline-event-create-saved")).to_be_visible()
+            assert _unsynced_event_count(page) == count_before + 1
         finally:
             _purge_offline(page)
             context.close()
@@ -152,7 +201,7 @@ class TestOfflineDoubleHour:
             _purge_offline(page)
             context.close()
 
-    def test_ambiguous_hour_is_also_rejected_inside_offline_client_record(self, browser, base_url, e2e_env):
+    def test_ambiguous_hour_offers_a_choice_inside_offline_client_record(self, browser, base_url, e2e_env):
         client_pk = _seed_client(e2e_env)
         context = browser.new_context(locale="de-DE")
         page = context.new_page()
@@ -170,7 +219,6 @@ class TestOfflineDoubleHour:
             count_before = _unsynced_event_count(page)
             page.locator('[data-testid="offline-new-event-btn"]').click()
             page.locator('[data-testid="offline-create-doctype"]').select_option(label="Kontakt")
-            occurred_at = page.locator('[data-testid="offline-create-occurred-at"]')
             fill_date(page, '[data-testid="offline-create-occurred-at"]', AMBIGUOUS_WALL_CLOCK)
             page.locator('[data-testid="offline-create-save"]').click()
 
@@ -178,10 +226,15 @@ class TestOfflineDoubleHour:
             expect(alert).to_be_visible()
             expect(alert).to_have_attribute("role", "alert")
             expect(alert).to_have_text(DST_AMBIGUOUS_MESSAGE)
-            expect(occurred_at).to_be_focused()
-            expect(occurred_at).to_have_attribute("aria-describedby", "offline-create-occurred-at-error")
-            expect(occurred_at).to_have_attribute("aria-invalid", "true")
+            choice = page.get_by_label("Welche der beiden Stunden?")
+            expect(choice).to_be_focused()
+            expect(choice).to_have_attribute("aria-describedby", "offline-create-occurred-at-error")
+            expect(choice).to_have_attribute("aria-invalid", "true")
             assert _unsynced_event_count(page) == count_before
+            choice.select_option("1")
+            page.get_by_test_id("offline-create-save").click()
+            expect(page.get_by_test_id("offline-create-doctype")).to_be_hidden()
+            assert _unsynced_event_count(page) == count_before + 1
         finally:
             _purge_offline(page)
             context.close()

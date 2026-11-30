@@ -8,13 +8,10 @@
 <a {% if offline_shell %}{% include "partials/_nav_link_href.html" %}{% else %}href="{{ item.href }}"{% endif %}{% if item.is_active %} aria-current="page"{% endif %} class="flex items-center gap-2.5 px-2.5 py-2 min-h-[44px] rounded-md text-[13px] font-medium text-ink hover:bg-canvas {% if item.is_active %}bg-accent-light text-accent font-semibold{% endif %}"{% if item.external %} target="_blank" rel="noopener"{% endif %}{% if item.testid %} data-testid="{{ item.testid }}"{% endif %}>
     {% include "partials/_nav_icons.html" with icon=item.icon %}
     {{ item.label }}
-    {# Refs #1984: gemeinsame Zaehler-Semantik (0 = kein Badge, 99+-Kappung, #}
-    {# sr-only-Vollname) lebt in partials/_nav_badge.html. #}
     {% if item.badge == "workitems" %}
-    {% include "partials/_nav_badge.html" with count=overdue_workitems_count kind="workitems_overdue" variant="alert" suffix="!" extra_classes="ml-auto" only %}
-    {% if overdue_workitems_count %}{% include "partials/_nav_badge.html" with count=open_workitems_count kind="workitems_open" only %}{% else %}{% include "partials/_nav_badge.html" with count=open_workitems_count kind="workitems_open" extra_classes="ml-auto" only %}{% endif %}
+    {% include "partials/_nav_badge_slot.html" with slot="desktop-workitems" %}
     {% elif item.badge == "datenschutz_review" %}
-    {% include "partials/_nav_badge.html" with count=datenschutz_review_count kind="datenschutz" extra_classes="ml-auto" only %}
+    {% include "partials/_nav_badge_slot.html" with slot="desktop-datenschutz" %}
     {% endif %}
 </a>
 {% endfor %}

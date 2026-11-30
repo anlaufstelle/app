@@ -59,7 +59,7 @@ def test_disabled_workitems_navigation_cockpit_and_profile(client, staff_user, w
     assert sample_workitem.title not in feed.content.decode()
     assert sample_workitem.title not in client.get(reverse("core:dashboard")).content.decode()
     assert "Offene Aufgaben" not in client.get(reverse("core:account_profile")).content.decode()
-    handover = client.get(reverse("core:zeitstrom", query={"view": "uebergabe"}))
+    handover = client.get(reverse("core:handover"))
     assert "Neue Aufgaben" not in handover.content.decode()
     assert sample_workitem.title not in handover.content.decode()
 
