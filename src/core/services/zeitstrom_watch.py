@@ -62,9 +62,8 @@ def build_zeitstrom_page_scope(user, facility) -> str:
         "facility": str(facility.pk),
         "role": user.role,
         "active": user.is_active,
-        "workitems": module_enabled(facility, "workitems"),
-        "cases": module_enabled(facility, "cases"),
-        "goals": module_enabled(facility, "goals"),
+        # Every switch changes navigation, feed or boxes of the page (Refs #2789).
+        "modules": sorted(facility_features(facility)),
         "sensitivities": sorted(allowed_sensitivities_for_user(user)),
     }
     return salted_hmac("core.zeitstrom.watch.scope.v1", _json(source), algorithm="sha256").hexdigest()

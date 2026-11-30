@@ -217,6 +217,8 @@ class TestWithdrawViewPost:
         response = client.post(reverse("core:deletion_withdraw", kwargs={"pk": own_request.pk}))
 
         assert response.status_code == 302
+        # The own request was the only way into the list, so the way back is home.
+        assert response.url == reverse("core:home")
         own_request.refresh_from_db()
         assert own_request.status == DeletionRequest.Status.WITHDRAWN
         assert own_request.reviewed_by is None
@@ -410,7 +412,8 @@ class TestWithdrawDialogCancelTarget:
         # Auf das konkrete ``href`` prüfen, nicht auf den nackten Pfad: die
         # Withdraw-URL selbst beginnt mit ``/deletion-requests/`` und stünde
         # als Formular-Action in jeder Substring-Suche im Weg.
-        assert f'href="{reverse("core:dashboard")}"' in content
+        assert response.context["cancel_url"] == reverse("core:home")
+        assert f'href="{reverse("core:home")}"' in content
         assert f'href="{reverse("core:deletion_request_list")}"' not in content
 
     def test_confirmer_keeps_the_list_as_cancel_target(self, client, own_request, staff_user, lead_user):

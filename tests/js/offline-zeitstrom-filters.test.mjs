@@ -17,7 +17,7 @@ it("filters the local chronicle by application day and document type from the UR
         {pk: "other", occurred_at: "2026-09-19T08:00", document_type_pk: "meeting", document_type_name: "Termin"},
         {pk: "old", occurred_at: "2026-09-18T11:00:00Z", document_type_pk: "contact", document_type_name: "Kontakt"},
     ] };
-    history.replaceState(null, "", "/zeitstrom/?date=2026-09-19&doc_type=contact");
+    history.replaceState(null, "", "/timeline/?date=2026-09-19&doc_type=contact");
     const page = factory();
 
     await page.load();

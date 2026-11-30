@@ -70,7 +70,7 @@ class TestMobileZeitstromTouchTargets:
 
     def test_zeitstrom_tally_selection_and_chips_are_thumb_sized(self, mobile_page, base_url):
         page = mobile_page
-        page.goto(f"{base_url}/zeitstrom/")
+        page.goto(f"{base_url}/timeline/")
         page.wait_for_load_state("domcontentloaded")
 
         self._assert_44px(page.locator('[data-testid^="tally-increment-"]').first, "Strichlisten-Button", width=True)
@@ -116,7 +116,7 @@ class TestMobileNavMore:
 
         assert menu.locator("[data-testid='mobile-nav-search']").count() == 0
         handover = menu.get_by_test_id("mobile-nav-handover")
-        expect(handover).to_have_attribute("href", "/uebergabe/")
+        expect(handover).to_have_attribute("href", "/handover/")
         wait_for_settled(menu)
         assert handover.bounding_box()["height"] >= 44
         assert menu.locator("a[href='/cases/']").is_visible()
@@ -137,7 +137,7 @@ class TestMobileNavMore:
         page.fill('input[name="username"]', "miriam")
         page.fill('input[name="password"]', SEED_PASSWORD)
         page.click('#login-form button[type="submit"]')
-        page.wait_for_url(f"{base_url}/start/")
+        page.wait_for_url(f"{base_url}/")
 
         page.set_viewport_size({"width": 375, "height": 812})
         page.goto(f"{base_url}/")
@@ -249,7 +249,7 @@ class TestMobileNavigation:
         page.wait_for_load_state("domcontentloaded")
 
         page.locator("[data-testid='mobile-nav-zeitstrom']").click()
-        page.wait_for_url("**/")
+        page.wait_for_url("**/timeline/")
         assert page.locator("h1").inner_text() == "Zeitstrom"
 
     def test_mobile_nav_more_opens_menu(self, mobile_page, base_url):
@@ -335,7 +335,7 @@ class TestMobileZeitstrom:
 
     def test_mobile_zeitstrom_loads(self, mobile_page, base_url):
         page = mobile_page
-        page.goto(f"{base_url}/zeitstrom/")
+        page.goto(f"{base_url}/timeline/")
         page.wait_for_load_state("domcontentloaded")
 
         assert page.locator("h1").inner_text() == "Zeitstrom"
@@ -343,13 +343,13 @@ class TestMobileZeitstrom:
 
     def test_mobile_zeitstrom_no_overflow(self, mobile_page, base_url):
         page = mobile_page
-        page.goto(f"{base_url}/zeitstrom/")
+        page.goto(f"{base_url}/timeline/")
         page.wait_for_load_state("domcontentloaded")
         _assert_no_horizontal_overflow(page)
 
     def test_mobile_zeitstrom_date_navigation_visible(self, mobile_page, base_url):
         page = mobile_page
-        page.goto(f"{base_url}/zeitstrom/")
+        page.goto(f"{base_url}/timeline/")
         page.wait_for_load_state("domcontentloaded")
 
         # Datums-Navigation sollte sichtbar und nutzbar sein (Heute-Datum als h2-aehnliches Element).
@@ -362,7 +362,7 @@ class TestMobileZeitstrom:
     def test_mobile_zeitstrom_filter_selects_visible(self, mobile_page, base_url):
         # Type-Filter ist seit Visual-Refresh (#663) als Pills (Alle/Kontakte/Aktivitaeten/...) statt Select.
         page = mobile_page
-        page.goto(f"{base_url}/zeitstrom/")
+        page.goto(f"{base_url}/timeline/")
         page.wait_for_load_state("domcontentloaded")
 
         # Mindestens eine Filter-Pill muss sichtbar sein (z.B. "Alle")
@@ -478,7 +478,7 @@ class TestMobileActionButtonsHidden:
     def test_zeitstrom_create_buttons_hidden(self, mobile_page, base_url):
         """The desktop create menu and primary action stay hidden on mobile."""
         page = mobile_page
-        page.goto(f"{base_url}/zeitstrom/")
+        page.goto(f"{base_url}/timeline/")
         page.wait_for_load_state("domcontentloaded")
 
         for testid in ("zeitstrom-create-menu", "zeitstrom-create-event"):
@@ -861,11 +861,11 @@ class TestMobileNoHorizontalScroll:
     @pytest.mark.parametrize(
         "path,title",
         [
-            ("/", "Zeitstrom"),
+            ("/timeline/", "Zeitstrom"),
             ("/clients/", "Personen"),
             ("/workitems/", "Aufgaben"),
             ("/events/new/", "Kontakt dokumentieren"),
-            ("/uebergabe/", "Übergabe"),
+            ("/handover/", "Übergabe"),
         ],
     )
     def test_mobile_no_horizontal_scroll(self, mobile_page, base_url, path, title):
@@ -882,7 +882,7 @@ class TestZeitstromHeaderAndFiguresAt390:
 
     def test_sheet_keyboard_close_and_focus_return(self, iphone14_page, base_url):
         page = iphone14_page
-        page.goto(f"{base_url}/?time_filter=all", wait_until="domcontentloaded")
+        page.goto(f"{base_url}/timeline/?time_filter=all", wait_until="domcontentloaded")
         trigger = page.get_by_test_id("zeitstrom-selection-trigger")
         sheet = page.get_by_test_id("zeitstrom-selection")
         close = sheet.locator("[data-sheet-close]")
@@ -917,7 +917,7 @@ class TestZeitstromHeaderAndFiguresAt390:
 
     def test_date_links_preserve_explicit_whole_day(self, iphone14_page, base_url):
         page = iphone14_page
-        page.goto(f"{base_url}/?time_filter=all", wait_until="domcontentloaded")
+        page.goto(f"{base_url}/timeline/?time_filter=all", wait_until="domcontentloaded")
         page.get_by_test_id("zeitstrom-selection-trigger").click()
         page.get_by_test_id("zeitstrom-date-nav").get_by_role("link", name="Vorheriger Tag").click()
         page.wait_for_url(re.compile(r"date=\d{4}-\d{2}-\d{2}.*time_filter=all"))
@@ -946,7 +946,7 @@ print(event.pk)
         )
         event_id = lines[-1]
         try:
-            page.goto(f"{base_url}/zeitstrom/", wait_until="load")
+            page.goto(f"{base_url}/timeline/", wait_until="load")
             page.evaluate("() => window.zeitstromWatch.checkNow()")
             figures = page.get_by_test_id("zeitstrom-kpi-slot").locator("ul")
             expect(figures).to_be_visible()

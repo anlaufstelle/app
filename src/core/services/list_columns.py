@@ -15,6 +15,7 @@ from django.utils.translation import gettext as _
 from django.utils.translation import gettext_lazy, ngettext
 
 from core.models import Attachment, AuditLog, Client, DocumentTypeField, FieldTemplate, PersonalListColumns
+from core.modules import LIST_KIND_MODULES
 from core.packages.catalog import translate_standard_field_label
 from core.services.account_labels import account_label
 from core.services.audit import log_audit_event
@@ -132,9 +133,7 @@ class ColumnsConflictError(Exception):
 
 
 def _access(facility, user, kind):
-    if kind in {"clients", "clients_trash"} and "clients" not in user.facility_features:
-        raise Http404
-    if kind in {"cases", "cases_trash"} and "cases" not in user.facility_features:
+    if kind in LIST_KIND_MODULES and LIST_KIND_MODULES[kind] not in user.facility_features:
         raise Http404
     if kind in EXTENDED_LISTS:
         EXTENDED_LISTS[kind].check_access(facility, user)

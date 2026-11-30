@@ -10,6 +10,7 @@ from core.reporting.presentation import (
     bar_chart_fields,
     effective_columns,
     selectable_columns,
+    stored_columns_value,
     stored_report_display,
 )
 from core.reporting.registry import get_available_backends, get_backends
@@ -103,16 +104,19 @@ def save_report_columns(request, backend, order, visible, revision, *, presentat
     if not allowed:
         raise ValueError(_("Die Spalten dieses Berichts sind fest vorgegeben."))
     if reset:
-        columns = []
+        columns, stored = [], []
     else:
         selected = set(visible)
         if set(order) != allowed or len(order) != len(allowed) or selected - allowed or len(visible) != len(selected):
             raise ValueError(_("Die übergebenen Spalten stimmen nicht mit dem Bericht überein."))
         if not selected:
             raise ValueError(_("Wählen Sie mindestens eine Berichtsspalte aus."))
+        if backend.value_columns and not selected & backend.value_columns:
+            raise ValueError(_("Wählen Sie mindestens eine Spalte mit Zahlen aus."))
         columns = [key for key in order if key in selected]
         if columns == default_order:
             columns = []
+        stored = stored_columns_value(order, selected) if columns else []
 
     with configuration_write(facility.pk):
         prior_columns, prior_presentation = stored_report_display(facility, backend)
@@ -142,7 +146,7 @@ def save_report_columns(request, backend, order, visible, revision, *, presentat
         if not changed_fields:
             return
         setting, _created = ReportDisplaySetting.objects.update_or_create(
-            facility=facility, report_slug=backend.slug, defaults={"columns": columns, "presentation": presentation}
+            facility=facility, report_slug=backend.slug, defaults={"columns": stored, "presentation": presentation}
         )
         log_audit_event(
             request,

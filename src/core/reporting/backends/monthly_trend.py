@@ -155,6 +155,7 @@ class MonthlyTrendBackend(DatasetBackend):
 
     name = _("Beispiel: Monatsverlauf nach Kategorie")
     disclosure_dimensions = frozenset({"event_counts"})
+    value_columns = frozenset({"count"})
     description = _("Zählt die Ereignisse mit Berichtszuordnung Monat für Monat, aufgeschlüsselt nach Kategorie.")
     snapshot_enabled = False
     # K3-A3 (Refs #1770): gezaehlt werden nur Ereignisse **mit**

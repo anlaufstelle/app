@@ -306,7 +306,7 @@ STATISTIK_FAMILY = section_family(STATISTIK_SECTION)
 STARTSEITE = NavItem(
     key="start",
     label=_("Startseite"),
-    url_name="core:dashboard",
+    url_name="core:home",
     family=frozenset({"dashboard", "home"}),
     gates=("sees_operational_dashboard",),
     testid="nav-start",
@@ -316,7 +316,7 @@ STARTSEITE = NavItem(
 ARBEITSZENTRALE = NavItem(
     key="dashboard",
     label=_("Arbeitszentrale"),
-    url_name="core:dashboard",
+    url_name="core:home",
     family=frozenset({"dashboard", "home"}),
     gates=("sees_arbeitszentrale",),
     testid="nav-dashboard",
@@ -342,7 +342,7 @@ HANDOVER = NavItem(
     feature="handover",
     testid="nav-handover",
     mobile_testid="mobile-nav-handover",
-    icon="dsgvo",
+    icon="handover",
 )
 ACTIVITIES = NavItem(
     key="activities",
@@ -1169,6 +1169,7 @@ BACKLINK_SOURCES: frozenset[str] = frozenset(
     {
         # Operative lists and their detail pages
         "zeitstrom",
+        "handover",
         "activity_list",
         "event_list",
         "event_detail",

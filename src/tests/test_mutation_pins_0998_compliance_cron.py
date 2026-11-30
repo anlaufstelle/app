@@ -47,7 +47,12 @@ def test_latest_outcome_preserves_snapshot_age_and_surfaces_breach_failure(actio
     assert card.status == ComplianceStatus.CRITICAL
     message = "Letzter Lauf: %(timestamp)s" if key == "snapshot_last_run" else "Letzter Scan: %(timestamp)s"
     displayed = success if key == "snapshot_last_run" else newer
-    assert card.detail == _(message) % {"timestamp": f"{displayed.timestamp:%Y-%m-%d %H:%M}"}
+    expected = _(message) % {"timestamp": f"{displayed.timestamp:%Y-%m-%d %H:%M}"}
+    if key == "snapshot_last_run":
+        # The snapshot card appends its schedule and next run (#2922).
+        assert card.detail.startswith(f"{expected}. Zeitplan laut Standard-Crontab:")
+    else:
+        assert card.detail == expected
     if key == "breach_scan_last_run":
         assert card.message == _(
             "Letzter vollständiger Breach-Scan fehlgeschlagen — cron-Logs und Zustellzeilen prüfen."

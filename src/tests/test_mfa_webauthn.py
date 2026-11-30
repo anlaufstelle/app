@@ -76,7 +76,7 @@ class TestMFAMiddlewareWithPasskey:
         client.login(username="teststaff", password="testpass123")
         # The session is not mfa_verified after login, so the middleware redirects
         # to verify; the start page is the default target and carries no ``next``.
-        response = client.get(reverse("core:dashboard"))
+        response = client.get(reverse("core:home"))
         assert response.status_code == 302
         assert response.url == "/mfa/verify/"
 

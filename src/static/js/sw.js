@@ -240,7 +240,7 @@ const OFFLINE_CLIENT_LIST_SHELL_URL = "/offline/clients/";
 // standalone). Muster wie OFFLINE_CLIENT_LIST_SHELL_URL.
 const OFFLINE_WORKITEM_LIST_SHELL_URL = "/offline/workitems/";
 // Refs #1543 (#1499): generische, pk-lose Zeitstrom-Chronik-Shell fuer
-// das In-Place-Rendern an /zeitstrom/ (offline). PII-frei; offline-
+// das In-Place-Rendern an /timeline/ (offline). PII-frei; offline-
 // zeitstrom.js fuellt sie aus der verschluesselten IndexedDB
 // (listOfflineEventsAggregated, chronologisch inkl. anonymer Eintraege).
 const OFFLINE_ZEITSTROM_SHELL_URL = "/offline/zeitstrom/";
@@ -460,9 +460,10 @@ const APP_SHELL = [
 ];
 
 function _precacheRequests(paths) {
-    // A disabled facility module can reject an authenticated request. The
-    // per-language public shell remains the same account-neutral scaffold.
-    return paths.map(path => path.includes("?shell_language=")
+    // A disabled facility module can reject an authenticated request. Every
+    // shell, bare or per language, is the same account-neutral scaffold, so
+    // it is fetched without cookies; one 404 would fail the whole addAll.
+    return paths.map(path => SHELL_URLS.includes(path.split("?")[0])
         ? new Request(new URL(path, self.location.origin), { credentials: "omit" })
         : path);
 }
@@ -819,9 +820,11 @@ const SHELL_ROUTES = [
         matches: (url) => self.URL_PATTERNS.WORKITEM_LIST.test(url),
         shell: OFFLINE_WORKITEM_LIST_SHELL_URL,
     },
-    // Use the chronology at its own URL. Home falls back to /offline/.
+    // The chronology at its own URL and at the home URL, where the installed
+    // app starts without a connection (Refs #2991).
     {
-        matches: (url) => self.URL_PATTERNS.matchesPath(self.URL_PATTERNS.ZEITSTROM, url),
+        matches: (url) => self.URL_PATTERNS.matchesPath(self.URL_PATTERNS.ZEITSTROM, url) ||
+            self.URL_PATTERNS.matchesPath(self.URL_PATTERNS.HOME, url),
         shell: OFFLINE_ZEITSTROM_SHELL_URL,
     },
 ];

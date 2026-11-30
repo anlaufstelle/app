@@ -9,7 +9,6 @@ import pytest
     [
         "/uebergabe/",
         "/aktivitaetslog/",
-        "/timeline/",
         "/statistics/external/",
         "/statistics/external/?format=json",
         "/wissen/",
