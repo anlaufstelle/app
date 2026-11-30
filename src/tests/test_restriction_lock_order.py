@@ -62,7 +62,10 @@ def _first_index(sequence, table):
 #: adds one required read so a metadata-only update cannot bypass type selection.
 #: The restriction helper keeps its independent cross-facility gate contract.
 #: The legal hold check reads once after the task and its person are locked.
-EXPECTED_UPDATE_WORKITEM_QUERIES = 29
+#: Refs #2796: a task with a person reads the People switch fresh under the
+#: configuration gate (one settings read, like create_event and create_case);
+#: the cached settings row of the request may predate a switch.
+EXPECTED_UPDATE_WORKITEM_QUERIES = 30
 
 
 @pytest.mark.django_db(transaction=False)
@@ -271,6 +274,9 @@ class TestGateQueryCost:
         hold_reads = [index for index, sql in enumerate(queries) if 'FROM "core_legalhold"' in sql]
         assert len(hold_reads) == 1, queries
         assert task_lock < hold_reads[0], queries
+        switch_reads = [index for index, sql in enumerate(queries) if 'FROM "core_settings"' in sql]
+        assert len(switch_reads) == 1, queries
+        assert queries.index(facility_checks[0]) < switch_reads[0] < first_row_lock, queries
         assert len(queries) == EXPECTED_UPDATE_WORKITEM_QUERIES, queries
 
     def test_gate_costs_no_query_without_a_client(self, facility, staff_user):
