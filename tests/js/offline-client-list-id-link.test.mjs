@@ -64,7 +64,8 @@ describe("offline person list filters", () => {
         expect(list.searchQuery).toBe("_álex");
         expect(list.filteredClients.map(person => person.pk)).toEqual(["1", "2", "3"]);
         list.updateFilter({target: { name: "sort", value: "own:base:pseudonym" }});
-        expect(list.filteredClients.map(person => person.pk)).toEqual(["1", "3", "2"]);
+        // German rules like the online list (Refs #2983): "Ä_Álex" sorts with A, before Y and Z.
+        expect(list.filteredClients.map(person => person.pk)).toEqual(["2", "1", "3"]);
     });
 
     it("does not persist newly typed text when another filter changes", async () => {
