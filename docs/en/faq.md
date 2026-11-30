@@ -6,7 +6,7 @@ and revocation check addendum and the statistics guidance. Other topics remain i
 
 ## How do I set a default document type?
 
-Open **Management → Settings → Document types**. Set **Default document type for contacts and events** or the defaults for people, cases, episodes and tasks. New forms preselect the configured type and load its fields when your role can use it.
+Open **Management → Settings → Document types**. Set **Default document type for contacts and events** or the defaults for people, cases, episodes, tasks and knowledge articles. New forms preselect the configured type and load its fields when your role can use it.
 
 ## Which date format should I enter?
 
@@ -109,4 +109,4 @@ Decision aid: [User Guide § 7 “The Three Tabs at a Glance”](https://github.
 <!-- translation-source: docs/faq.md -->
 <!-- translation-version: v0.99.12 -->
 <!-- translation-date: 2026-11-30 -->
-<!-- source-hash: 3c05f89f97938ead7292a251a0547db175fcf117 -->
+<!-- source-hash: 571d6b1a11dcac9533e30dc50a87a9f9a039fe43 -->
