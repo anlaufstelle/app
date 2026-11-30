@@ -18282,6 +18282,9 @@ msgstr "Preview display"
 msgid "Daten als Tabelle"
 msgstr "Data as a table"
 
+msgid "Die genauen Werte stehen unten unter „Daten als Tabelle“."
+msgstr "The exact values are listed below under “Data as a table”."
+
 msgid "Der Bericht ist für diese Einrichtung derzeit nicht verfügbar."
 msgstr "This report is currently unavailable for this facility."
 

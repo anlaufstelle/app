@@ -18374,6 +18374,9 @@ msgstr "Darstellung der Vorschau"
 msgid "Daten als Tabelle"
 msgstr "Daten als Tabelle"
 
+msgid "Die genauen Werte stehen unten unter „Daten als Tabelle“."
+msgstr "Die genauen Werte stehen unten unter „Daten als Tabelle“."
+
 msgid "Der Bericht ist für diese Einrichtung derzeit nicht verfügbar."
 msgstr "Der Bericht ist für diese Einrichtung derzeit nicht verfügbar."
 
