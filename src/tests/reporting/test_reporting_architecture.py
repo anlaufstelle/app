@@ -24,8 +24,12 @@ def _module_imports(source, package=None):
             yield from ((node.lineno, alias.name) for alias in node.names)
 
 
-def _dashboard_imports(source):
-    for line, path in _module_imports(source):
+def _package_of(path):
+    return ".".join(path.relative_to("src").parent.parts)
+
+
+def _dashboard_imports(source, package=None):
+    for line, path in _module_imports(source, package):
         if (path == DASHBOARD or path.startswith(f"{DASHBOARD}.")) and path not in DASHBOARD_DATA_SOURCES:
             yield line, path
 
@@ -34,7 +38,9 @@ def test_reporting_only_imports_dashboard_data_sources():
     sources = list(REPORTING.rglob("*.py"))
     assert sources
     violations = [
-        f"{source}:{line} {imported}" for source in sources for line, imported in _dashboard_imports(source.read_text())
+        f"{source}:{line} {imported}"
+        for source in sources
+        for line, imported in _dashboard_imports(source.read_text(), _package_of(source))
     ]
     assert not violations, "\n".join(violations)
 
@@ -55,8 +61,22 @@ def test_dashboard_import_guard_checks_module_and_function_imports():
     ]
 
 
+def test_dashboard_import_guard_resolves_relative_imports():
+    assert _package_of(REPORTING / "backends" / "example.py") == "core.reporting.backends"
+    source = "from ...services.dashboard import disclosure\nfrom ..export import render_dataset_export\n"
+    violations = list(_dashboard_imports(source, _package_of(REPORTING / "backends" / "example.py")))
+    assert violations == [(1, "core.services.dashboard.disclosure")]
+
+
+# The report configuration page lists column names to choose from; it renders no report data.
+COLUMN_NAME_PAGES = {Path("src/core/views/config/reports.py")}
+
+
 def test_preview_and_renderers_use_projected_columns():
-    paths = [REPORTING / "export.py", REPORTING / "pdf.py", Path("src/core/views/statistics.py")]
+    views = sorted(Path("src/core/views").rglob("*.py"))
+    assert Path("src/core/views/statistics.py") in views
+    paths = [REPORTING / "export.py", REPORTING / "pdf.py", *(path for path in views if path not in COLUMN_NAME_PAGES)]
+    assert COLUMN_NAME_PAGES <= set(views)
     trees = {path: ast.parse(path.read_text()) for path in paths}
     assert all(tree.body for tree in trees.values())
     violations = [
