@@ -18296,34 +18296,6 @@ msgstr "Speichern Sie offene Änderungen vor dem Typwechsel."
 msgid "Vorbelegungen prüfen"
 msgstr "Vorbelegungen prüfen"
 
-#: src/templates/core/events/partials/filter_form.html:30
-msgid "Alle Quellen"
-msgstr "Alle Quellen"
-
-#: src/templates/core/partials/dynamic_display_fields.html:33
-msgid "Andere Personenakte öffnen"
-msgstr "Andere Personenakte öffnen"
-
-#: src/core/services/source_filter.py:72
-msgid "Bitte mindestens eine gültige Quelle auswählen."
-msgstr "Bitte mindestens eine gültige Quelle auswählen."
-
-#: src/templates/core/clients/list.html:69
-msgid "Dieser Link enthält frühere Personenfilter."
-msgstr "Dieser Link enthält frühere Personenfilter."
-
-#: src/templates/components/_entity_list_filter_form.html:89
-msgid "Personen mit Löschantrag anzeigen"
-msgstr "Personen mit Löschantrag anzeigen"
-
-#: src/core/services/events/list_filters.py
-msgid "Quelle"
-msgstr "Quelle"
-
-#: src/templates/core/events/partials/filter_form.html:29
-msgid "Quelle filtern"
-msgstr "Quelle filtern"
-
 #: src/core/models/settings.py:123
 msgid "Standard-Dokumentationstyp für Wissensartikel"
 msgstr "Standard-Dokumentationstyp für Wissensartikel"

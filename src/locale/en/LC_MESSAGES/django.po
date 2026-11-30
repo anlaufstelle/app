@@ -18204,34 +18204,6 @@ msgstr "Save any open edits before changing the type."
 msgid "Vorbelegungen prüfen"
 msgstr "Review prefilled values"
 
-#: src/templates/core/events/partials/filter_form.html:30
-msgid "Alle Quellen"
-msgstr "All sources"
-
-#: src/templates/core/partials/dynamic_display_fields.html:33
-msgid "Andere Personenakte öffnen"
-msgstr "Open the other person’s record"
-
-#: src/core/services/source_filter.py:72
-msgid "Bitte mindestens eine gültige Quelle auswählen."
-msgstr "Select at least one valid source."
-
-#: src/templates/core/clients/list.html:69
-msgid "Dieser Link enthält frühere Personenfilter."
-msgstr "This link contains former person filters."
-
-#: src/templates/components/_entity_list_filter_form.html:89
-msgid "Personen mit Löschantrag anzeigen"
-msgstr "Show people with a deletion request"
-
-#: src/core/services/events/list_filters.py
-msgid "Quelle"
-msgstr "Source"
-
-#: src/templates/core/events/partials/filter_form.html:29
-msgid "Quelle filtern"
-msgstr "Filter by source"
-
 #: src/core/models/settings.py:123
 msgid "Standard-Dokumentationstyp für Wissensartikel"
 msgstr "Default documentation type for knowledge articles"
