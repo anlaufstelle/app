@@ -255,7 +255,7 @@ Handover screenshots: [Desktop](../screenshots/uebergabe-en.webp) · [Mobile](..
 
 #### Handover note
 
-Open **Handover** from the sidebar, from **More → Handover** on phones, or from the dashboard widget. The menu item and widget appear when the module is enabled. The page is at `/handover/`. Older links with `?view=uebergabe` redirect to Handover with the saved date and shift. A facility administrator can turn it on or off under **Management → Settings → Modules**.
+Open **Handover** from the sidebar, from **More → Handover** on phones, or from the dashboard widget. The menu item and widget appear when the module is enabled. The page is at `/handover/`. Older links with `?view=uebergabe` redirect to Handover with the saved date and shift, or to the Timeline while the module is off. If you open a crisis, an entry ban or a task from the handover, its back link returns to the handover with the same day and shift. A facility administrator can turn it on or off under **Management → Settings → Modules**.
 
 At the very top of the handover -- before the statistics -- sits the **handover note**: a free-text field for everything no metric captures ("B coped very well today, please follow up"). You see two blocks there: the note of the **shift that just ended**, the one you are taking over, and below it the field for the **current shift** you are working in. If **no shifts** are configured for your facility, the calendar day is the shift: the note from **yesterday** appears at the top, the field for **today** below it.
 
@@ -1115,7 +1115,7 @@ If an event was edited online (by someone else) and offline (by you) at the same
 **`/offline/conflicts/`** shows every entry that needs a decision -- the page opens even without a network connection (#1396). Two sections:
 
 - **"Awaiting decision"** -- open conflicts; click through to the side-by-side diff above.
-- **"Undeliverable"** -- entries that could not be sent permanently, each with a reason (e.g. deleted on the server, access revoked, rejected by the server as invalid, no permission). You can **retry** or **discard** these entries -- for undeliverable events you can also **export** the content first, so nothing is lost.
+- **"Undeliverable"** -- entries that could not be sent permanently, each with a reason (e.g. deleted on the server, access revoked, rejected by the server as invalid, no permission). For “Rejected by the server as invalid”, the row lists the affected fields under **Rejected fields** with their technical name and error code, for example when a case chosen offline may no longer be assigned. **Retry** sends an entry created offline as a new entry again, even if it was rejected earlier because a module was switched off. You can **retry** or **discard** these entries -- for undeliverable events you can also **export** the content first, so nothing is lost.
 
 > **Important -- avoid data loss:** **Logout** and **password change** delete the locally stored offline data -- always **sync first** before signing out or changing your password. After a period of inactivity, offline access is **locked** for security reasons; after signing in again, any not-yet-synced entries become available again. Simply **closing the tab**, however, deletes nothing. If you have not-yet-synced entries when changing your password, Anlaufstelle warns you before you submit, showing the number of affected entries.
 
@@ -1425,5 +1425,5 @@ Phone, email, date and address patterns are detected heuristically and locally o
 
 <!-- translation-source: docs/user-guide.md -->
 <!-- translation-version: v0.99.12 -->
-<!-- source-hash: 976895809089a0266a8a0faa0b9cd9f06081f8b7 -->
+<!-- source-hash: 91345d70f5028d6292f4de6234dc13dd3ec474b7 -->
 <!-- translation-date: 2026-11-30 -->
