@@ -23,10 +23,14 @@ from __future__ import annotations
 
 from datetime import datetime, timedelta
 from unittest.mock import patch
+from zoneinfo import ZoneInfo
 
 import pytest
 from django.db import connection
+from django.db.migrations.recorder import MigrationRecorder
 from django.test.utils import CaptureQueriesContext
+from django.utils import timezone
+from django.utils.formats import date_format
 from django.utils.translation import override
 
 from core.models import AuditLog
@@ -38,7 +42,7 @@ from core.services.compliance import (
     _snapshot_checks,
 )
 from core.services.compliance._types import ComplianceCategory
-from core.services.compliance.cron import _age_hours, _cron_action_hint
+from core.services.compliance.cron import _age_hours, _cron_action_hint, _installed_at, next_snapshot_run
 from tests._job_run_helpers import SUCCESSFUL_JOB_RUN
 
 pytestmark = [pytest.mark.django_db, pytest.mark.usefixtures("_encryption_key")]
@@ -144,55 +148,123 @@ class TestSnapshotLabelIsVerbatim:
         assert checks[0].label == "Statistik-Snapshots"
 
 
+def _expected_schedule(now: datetime) -> str:
+    """Exact German schedule sentence the snapshot check appends (#2922)."""
+    upcoming = date_format(timezone.localtime(next_snapshot_run(now), ZoneInfo("Europe/Berlin")), "d.m.Y H:i")
+    schedule = "Zeitplan laut Standard-Crontab: monatlich am 1. um 04:00 Uhr (Europe/Berlin)."
+    return f"{schedule} Nächster geplanter Lauf: {upcoming}."
+
+
 class TestSnapshotUnknownBranch:
     def test_unknown_branch_carries_label_and_message(self):
         """Pin: ``x__snapshot_checks__mutmut_11`` (``label=None``),
         ``x__snapshot_checks__mutmut_14`` (``message=None``).
 
-        Bestandsdeckung (``test_compliance_service.py::
-        test_snapshot_unknown_when_no_entry``) prüft nur ``status`` —
-        ``label``/``message`` blieben ungepinnt.
+        Without a known installation time the first scheduled run stays honestly unknown;
+        the default schedule and its next run are still shown (#2922).
         """
         _no_marker(AuditLog.Action.SNAPSHOT_RUN_COMPLETED)
+        now = datetime.fromisoformat("2026-11-16T12:00:00+01:00")
 
-        checks = _snapshot_checks()
-        check = checks[0]
+        with patch("core.services.compliance.cron._installed_at", return_value=None), _patch_compliance_now(now):
+            check = _snapshot_checks()[0]
 
         assert check.status == ComplianceStatus.UNKNOWN
         assert check.label == "Statistik-Snapshots"
         assert check.message == "Noch kein erfolgreicher Snapshot-Lauf. Der erste geplante Termin ist unbekannt."
+        assert check.detail == (
+            "Zeitplan laut Standard-Crontab: monatlich am 1. um 04:00 Uhr (Europe/Berlin). "
+            "Nächster geplanter Lauf: 01.12.2026 04:00."
+        )
         assert check.action_hint == _cron_action_hint()
 
     @pytest.mark.parametrize(
-        ("now", "language", "status", "message"),
+        ("now", "status", "upcoming"),
         [
-            ("2026-12-31T23:55:00+01:00", "de", ComplianceStatus.UNKNOWN, "Erster geplanter Lauf am"),
-            ("2027-01-01T04:59:59+01:00", "en", ComplianceStatus.UNKNOWN, "First scheduled run on"),
-            ("2027-01-01T05:00:00+01:00", "de", ComplianceStatus.WARNING, "Erster geplanter Termin überschritten"),
+            ("2026-11-30T23:55:00+01:00", ComplianceStatus.UNKNOWN, "01.12.2026 04:00"),
+            ("2026-12-01T04:59:59+01:00", ComplianceStatus.UNKNOWN, "01.01.2027 04:00"),
+            ("2026-12-01T05:00:00+01:00", ComplianceStatus.WARNING, "01.01.2027 04:00"),
         ],
     )
-    def test_shows_the_fixed_first_run_and_escalates_after_an_hour(self, settings, now, language, status, message):
-        settings.SNAPSHOT_FIRST_RUN_AT = "2027-01-01T04:00:00+01:00"
+    def test_derives_the_first_run_from_the_installation_and_escalates_after_an_hour(self, now, status, upcoming):
+        """The case from the ticket: installed on 15.11., first scheduled run 01.12. 04:00."""
         _no_marker(AuditLog.Action.SNAPSHOT_RUN_COMPLETED)
+        installed = datetime.fromisoformat("2026-11-15T10:00:00+01:00")
 
-        with _patch_compliance_now(datetime.fromisoformat(now)), override(language):
+        with (
+            patch("core.services.compliance.cron._installed_at", return_value=installed),
+            _patch_compliance_now(datetime.fromisoformat(now)),
+        ):
             check = _snapshot_checks()[0]
 
         assert check.status == status
-        assert message in f"{check.message} {check.detail}"
-        assert "UTC+01:00" in check.detail
-        assert "04:00" in check.detail or "4 a.m." in check.detail
-        assert bool(check.action_hint) == (status == ComplianceStatus.WARNING)
+        assert check.detail == (
+            "Erster geplanter Lauf nach der Installation: 01.12.2026 04:00. "
+            "Zeitplan laut Standard-Crontab: monatlich am 1. um 04:00 Uhr (Europe/Berlin). "
+            f"Nächster geplanter Lauf: {upcoming}."
+        )
+        if status == ComplianceStatus.WARNING:
+            assert check.message == (
+                "Erster geplanter Termin überschritten. Es gibt noch keinen erfolgreichen Snapshot-Lauf."
+            )
+            assert check.action_hint == _cron_action_hint()
+        else:
+            assert check.message == "Noch kein erfolgreicher Snapshot-Lauf."
+            assert check.action_hint == (
+                "Initiallauf nachholen: docker compose -f docker-compose.prod.yml run --rm maintenance "
+                "create_statistics_snapshots --initial (Ops-Runbook § 3.2)."
+            )
 
-    @pytest.mark.parametrize("first_run", ["2027-01-01T04:00:00", "2027-02-29T04:00:00+01:00"])
-    def test_leaves_the_date_unknown_without_a_valid_time_zone_aware_timestamp(self, settings, first_run):
-        settings.SNAPSHOT_FIRST_RUN_AT = first_run
+    def test_english_labels_name_the_same_run(self):
         _no_marker(AuditLog.Action.SNAPSHOT_RUN_COMPLETED)
+        installed = datetime.fromisoformat("2026-12-15T10:00:00+01:00")
 
-        check = _snapshot_checks()[0]
+        with (
+            patch("core.services.compliance.cron._installed_at", return_value=installed),
+            _patch_compliance_now(datetime.fromisoformat("2026-12-20T10:00:00+01:00")),
+            override("en"),
+        ):
+            check = _snapshot_checks()[0]
 
         assert check.status == ComplianceStatus.UNKNOWN
-        assert check.detail is None
+        assert check.message == "No successful snapshot run yet."
+        assert "First scheduled run after installation: 01/01/2027 4 a.m." in check.detail
+        assert "monthly on day 1 at 04:00 (Europe/Berlin)" in check.detail
+        assert "create_statistics_snapshots --initial" in check.action_hint
+
+    def test_restarts_and_updates_do_not_move_the_installation_time(self):
+        """Later migration rows (updates) leave the first applied migration as the start point."""
+        first = _installed_at()
+        assert first is not None
+        MigrationRecorder.Migration.objects.create(
+            app="core", name="9999_later_update", applied=first + timedelta(days=90)
+        )
+        assert _installed_at() == first
+        earlier = first - timedelta(days=30)
+        MigrationRecorder.Migration.objects.create(app="core", name="0000_earlier_install", applied=earlier)
+        assert _installed_at() == earlier
+
+
+class TestNextSnapshotRun:
+    @pytest.mark.parametrize(
+        ("after", "expected"),
+        [
+            # Before, at and after the run on the first of the month.
+            ("2026-12-01T03:59:59+01:00", "2026-12-01T04:00:00+01:00"),
+            ("2026-12-01T04:00:00+01:00", "2027-01-01T04:00:00+01:00"),
+            ("2026-11-30T23:00:00+00:00", "2026-12-01T04:00:00+01:00"),
+            # Year change.
+            ("2026-12-15T10:00:00+01:00", "2027-01-01T04:00:00+01:00"),
+            # Summer time: 04:00 local is 02:00 UTC.
+            ("2027-03-30T12:00:00+02:00", "2027-04-01T04:00:00+02:00"),
+            # The UTC evening before the first is already the first in Berlin.
+            ("2027-03-31T22:30:00+00:00", "2027-04-01T04:00:00+02:00"),
+        ],
+    )
+    def test_next_run_is_the_first_of_the_month_at_four_in_berlin(self, after, expected):
+        run = next_snapshot_run(datetime.fromisoformat(after))
+        assert run == datetime.fromisoformat(expected)
+        assert str(run.tzinfo) == "Europe/Berlin"
 
 
 class TestSnapshotOkBranch:
@@ -208,7 +280,8 @@ class TestSnapshotOkBranch:
         """
         entry = _marker(AuditLog.Action.SNAPSHOT_RUN_COMPLETED)
 
-        with _patch_compliance_now(entry.timestamp + timedelta(days=35)):
+        now = entry.timestamp + timedelta(days=35)
+        with _patch_compliance_now(now):
             checks = _snapshot_checks()
         check = checks[0]
 
@@ -217,7 +290,7 @@ class TestSnapshotOkBranch:
         assert check.label == "Statistik-Snapshots"
         assert check.category == ComplianceCategory.BACKGROUND_JOBS
         assert check.message == "Letzter Lauf vor 35 Tag(en)."
-        assert check.detail == f"Letzter Lauf: {entry.timestamp:%Y-%m-%d %H:%M}"
+        assert check.detail == f"Letzter Lauf: {entry.timestamp:%Y-%m-%d %H:%M}. {_expected_schedule(now)}"
 
     def test_36_days_is_already_warning(self):
         """Pin: ``x__snapshot_checks__mutmut_26`` — ``<= 35`` -> ``<= 36``.
@@ -246,7 +319,8 @@ class TestSnapshotWarningBranch:
         """
         entry = _marker(AuditLog.Action.SNAPSHOT_RUN_COMPLETED)
 
-        with _patch_compliance_now(entry.timestamp + timedelta(days=65)):
+        now = entry.timestamp + timedelta(days=65)
+        with _patch_compliance_now(now):
             checks = _snapshot_checks()
         check = checks[0]
 
@@ -255,7 +329,7 @@ class TestSnapshotWarningBranch:
         assert check.label == "Statistik-Snapshots"
         assert check.category == ComplianceCategory.BACKGROUND_JOBS
         assert check.message == "Letzter Lauf vor 65 Tagen — Monats-Cron prüfen."
-        assert check.detail == f"Letzter Lauf: {entry.timestamp:%Y-%m-%d %H:%M}"
+        assert check.detail == f"Letzter Lauf: {entry.timestamp:%Y-%m-%d %H:%M}. {_expected_schedule(now)}"
         assert check.action_hint == "Cron muss monatlich laufen (1. des Monats)."
 
     def test_66_days_is_already_critical(self):
@@ -278,7 +352,8 @@ class TestSnapshotCriticalBranch:
         """
         entry = _marker(AuditLog.Action.SNAPSHOT_RUN_COMPLETED)
 
-        with _patch_compliance_now(entry.timestamp + timedelta(days=100)):
+        now = entry.timestamp + timedelta(days=100)
+        with _patch_compliance_now(now):
             checks = _snapshot_checks()
         check = checks[0]
 
@@ -287,7 +362,7 @@ class TestSnapshotCriticalBranch:
         assert check.label == "Statistik-Snapshots"
         assert check.category == ComplianceCategory.BACKGROUND_JOBS
         assert check.message == "Letzter Lauf vor 100 Tagen — Cron ausgefallen?"
-        assert check.detail == f"Letzter Lauf: {entry.timestamp:%Y-%m-%d %H:%M}"
+        assert check.detail == f"Letzter Lauf: {entry.timestamp:%Y-%m-%d %H:%M}. {_expected_schedule(now)}"
         assert check.action_hint == _cron_action_hint()
 
 

@@ -12878,10 +12878,28 @@ msgstr "The first scheduled time has passed. No snapshot run has succeeded yet."
 msgid "Noch kein erfolgreicher Snapshot-Lauf."
 msgstr "No successful snapshot run yet."
 
-#: src/core/services/compliance/cron.py:89
+#: src/core/services/compliance/cron.py
 #, python-format
-msgid "Erster geplanter Lauf am %(date)s (%(zone)s)."
-msgstr "First scheduled run on %(date)s (%(zone)s)."
+msgid "Erster geplanter Lauf nach der Installation: %(date)s."
+msgstr "First scheduled run after installation: %(date)s."
+
+#: src/core/services/compliance/cron.py
+#, python-format
+msgid ""
+"Zeitplan laut Standard-Crontab: monatlich am %(day)s. um %(time)s Uhr (%(zone)s)."
+msgstr ""
+"Schedule per the default crontab: monthly on day %(day)s at %(time)s (%(zone)s)."
+
+#: src/core/services/compliance/cron.py
+#, python-format
+msgid "Nächster geplanter Lauf: %(date)s."
+msgstr "Next scheduled run: %(date)s."
+
+#: src/core/services/compliance/cron.py
+msgid ""
+"Initiallauf nachholen: docker compose -f docker-compose.prod.yml run --rm maintenance create_statistics_snapshots --initial (Ops-Runbook § 3.2)."
+msgstr ""
+"Catch up on the initial run: docker compose -f docker-compose.prod.yml run --rm maintenance create_statistics_snapshots --initial (ops runbook § 3.2)."
 
 #: src/core/services/compliance/cron.py:53
 #: src/core/services/compliance/retention.py:111
