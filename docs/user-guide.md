@@ -195,7 +195,7 @@ Der Feed fasst vier Quellen des aktuellen Tages zusammen:
 | **Aufgaben** (WorkItems) | Hinweise und Aufgaben mit Priorität und Status |
 | **Hausverbote** | Aktive Hausverbote — zusätzlich als rote Zeilen oben (siehe [Hausverbot-Banner](#hausverbot-banner)) |
 
-**Kopfzeile.** Ganz oben steht eine einzige Zeile mit dem Titel, dem Datumswechsler, der Schicht-Auswahl und der Umschaltung **Feed | Übergabe**; sie gilt für beide Ansichten. Die Schicht wird nur dort genannt. Am Desktop bündelt **Neu** ab der Rolle Fachkraft die Aktionen **Aufgabe erstellen** und **Person anlegen**. Am Handy sind Datum und Schicht ein gemeinsames Tipp-Ziel, das ein Auswahlblatt von unten öffnet; **Schließen**, die Escape-Taste oder ein Tipp neben das Blatt schließen es wieder, der Fokus kehrt zum Tipp-Ziel zurück.
+**Kopfzeile.** Ganz oben steht eine einzige Zeile mit dem Titel, dem Datumswechsler und der Schicht-Auswahl. Die Schicht wird nur dort genannt. Am Desktop bündelt **Neu** ab der Rolle Fachkraft die Aktionen **Aufgabe erstellen** und **Person anlegen**. Am Handy sind Datum und Schicht ein gemeinsames Tipp-Ziel, das ein Auswahlblatt von unten öffnet; **Schließen**, die Escape-Taste oder ein Tipp neben das Blatt schließen es wieder, der Fokus kehrt zum Tipp-Ziel zurück.
 
 **Kennzahlenzeile.** Im Feed steht direkt unter der Kopfzeile eine Zeile mit Zahlen (am Handy seitlich scrollbar). Die Zahlen mit Pfeil führen zu den zugehörigen Listen:
 
@@ -253,7 +253,7 @@ Screenshots der Übergabe: [Desktop](screenshots/uebergabe.webp) · [Mobil](scre
 
 #### Übergabenotiz
 
-Der Übergabe-Reiter und die zugehörige Startseiten-Kachel erscheinen, wenn Ihre Einrichtung das Modul aktiviert hat. Die Anwendungsbetreuung kann es unter **Verwaltung → Einstellungen → Module** ein- und ausschalten.
+Öffnen Sie **Übergabe** in der Seitenleiste, auf dem Handy unter **Mehr → Übergabe** oder über die Startseiten-Kachel. Der Menüpunkt und die Kachel erscheinen bei aktiviertem Modul. Die Seite öffnet sich unter `/uebergabe/`. Ältere Zeitstrom-Links leiten mit dem gespeicherten Datum und der Schicht zur Übergabe weiter. Die Anwendungsbetreuung kann es unter **Verwaltung → Einstellungen → Module** ein- und ausschalten.
 
 Ganz oben in der Übergabe — noch vor den Statistiken — steht die **Übergabenotiz**: ein Freitextfeld für das, was keine Kennzahl abbildet („B war heute sehr belastbar, bitte nachfassen"). Sie sehen dort zwei Blöcke: die Notiz der **zuletzt abgeschlossenen Schicht**, die Sie gerade übernehmen, und darunter das Feld für die **laufende Schicht**, in der Sie selbst arbeiten. Sind für Ihre Einrichtung **keine Schichten** eingerichtet, gilt der Kalendertag als Schicht: oben steht dann die Notiz von **gestern**, darunter das Feld für **heute**.
 
@@ -309,6 +309,8 @@ Screenshots der Ereignisliste: [Desktop](screenshots/kontakte.webp) · [Mobil](s
 
 **Filter kombinieren:** Die Leiste am oberen Rand der Liste (siehe [Aufbau der Listen](#aufbau-der-listen)) zeigt links die Zeitraum-Schnellwahl **Heute | Woche | Monat | Zeitraum** und den Knopf **Filter**. Der Knopf öffnet das Filter-Panel (bei breitem Fenster unter dem Knopf, sonst als Blatt am unteren Rand) und nennt in Klammern die Zahl der aktiven Filter. Solange Filter aktiv sind, steht unter der Leiste je Filter ein Chip; **×** am Chip entfernt genau diesen Filter, **Alle zurücksetzen** öffnet die ungefilterte Liste. Änderungen wirken sofort. Nach Wahl eines Typs erscheinen im Panel dessen zulässige Feldfilter. Beim Öffnen springt der Fokus auf das erste Feld, **Esc** schließt das Panel und gibt den Fokus an den Knopf zurück. Ohne JavaScript bleibt das Panel aufklappbar und **Filtern** ersetzt das sofortige Filtern.
 
+**Tag und Schicht:** Der Knopf **Tag und Schicht** in der Leiste schaltet eine Tagesauswahl ein. Sie zeigt einen Tag mit Pfeilen zum vorherigen und zum nächsten Tag und daneben die Auswahl **Ganzer Tag** oder eine eingerichtete Schicht mit ihren Uhrzeiten; eine Nachtschicht reicht bis in den Folgetag. Die Liste zeigt dann für diese Schicht dieselben Kontakte wie der Zeitstrom. **Aus** hebt Tag und Schicht wieder auf; Suche, übrige Filter und Sortierung bleiben erhalten. Die Auswahl funktioniert auch per Tastatur und ohne JavaScript. Der Baustein **Tag und Schicht** der [Startseite](#2a-arbeitszentrale) öffnet die Liste mit eingeschalteter Auswahl.
+
 | Filter | Verwendung |
 |---|---|
 | **Heute / Woche / Monat** | Schnellwahl für den heutigen Tag, die laufende Woche (Montag bis Sonntag) oder den laufenden Monat; ein zweiter Klick auf die gewählte Schnellwahl hebt sie auf. **Letzter Monat** steht im Panel |
@@ -339,7 +341,7 @@ Die Liste bietet keinen Export; Exportmöglichkeiten bleiben im Bereich [Statist
 
 ### Aktivitätenliste
 
-Die **Aktivitätenliste** (`/activities/`) zeigt die Aktivitäten des Zeitstroms über mehrere Tage. Sie öffnen sie über **Aktivitäten** in der Seitenleiste, mobil über **Mehr → Aktivitäten**, oder im Zeitstrom mit dem Filter **Aktivitäten** über **Zur Aktivitätenliste**; dann übernimmt die Liste den Tag und eine gewählte Schicht. Die Leiste filtert nach **Aktion**, **Objekttyp**, Zeitraum (**Von** / **Bis**) und **Schicht**; das Suchfeld der Kopfzeile findet Aktivitäten nach Pseudonym der Person oder Name des ausführenden Kontos.
+Die **Aktivitätenliste** (`/activities/`) zeigt die Aktivitäten des Zeitstroms über mehrere Tage. Sie öffnen sie über **Aktivitäten** in der Seitenleiste, mobil über **Mehr → Aktivitäten**, oder im Zeitstrom mit dem Filter **Aktivitäten** über **Zur Aktivitätenliste**; dann übernimmt die Liste den Tag und eine gewählte Schicht. Die Leiste filtert nach **Aktion**, **Objekttyp**, Zeitraum (**Von** / **Bis**) und **Schicht**; das Suchfeld der Kopfzeile findet Aktivitäten nach Pseudonym der Person oder Name des ausführenden Kontos. Wie in der Ereignisliste schaltet **Tag und Schicht** die Tagesauswahl mit Pfeilen und Schichtauswahl ein; die Liste zeigt dann für diese Schicht dieselben Aktivitäten wie der Zeitstrom, und **Aus** hebt die Auswahl wieder auf.
 
 Die neuesten Aktivitäten stehen zuerst, auf Seiten verteilt. Ein Klick auf die **Beschreibung** klappt die Details in derselben Zeile auf, auch per Tastatur und ohne JavaScript; **Zum Objekt** öffnet den betroffenen Eintrag, wenn Sie ihn öffnen dürfen. Sie sehen dieselben Aktivitäten wie im Zeitstrom; die Assistenz sieht keine Aktivitäten zu Fällen und Meilensteinen.
 
@@ -353,7 +355,11 @@ Bei der Anmeldung ohne direktes Ziel öffnet sich die Übersicht Ihrer Rolle. Im
 
 Über **Startseite anpassen** wählen und ordnen Sie die Bausteine Ihrer Rolle. Die Einstellung gehört zu Ihrem Konto und gilt in der jeweiligen Einrichtung. **Rollenstandard wiederherstellen** setzt sie zurück.
 
-Die Startseite bietet Bausteine für Wiedervorlagen, zuletzt von Ihnen bearbeitete Einträge und Schnellvorlagen für Kontakte. In den Details einer gespeicherten Ansicht oder eines gespeicherten Filters können Sie einen direkten Einstieg auf der Startseite anheften. Die Startseite zeigt bis zu zehn angeheftete Ansichten. Ist eine Ansicht nicht mehr nutzbar, führt ihr Einstieg zu den Details der Ansicht, wo Sie sie anpassen oder lösen können.
+Die Startseite bietet Bausteine für Wiedervorlagen, zuletzt von Ihnen bearbeitete Einträge und Schnellvorlagen. Für jeden Bereich gibt es einen eigenen Schnellvorlagen-Baustein: **Schnellvorlagen Kontakte** ab Assistenz, **Schnellvorlagen Personen**, **Schnellvorlagen Fälle**, **Schnellvorlagen Episoden** und **Schnellvorlagen Aufgaben** ab Fachkraft sowie **Schnellvorlagen Artikel** für Leitung und Anwendungsbetreuung. Jeder Baustein zeigt nur die Vorlagen, die Sie auch im jeweiligen Anlageformular nutzen dürfen. Ein Klick öffnet das Formular vorbelegt; eine Episodenvorlage fragt zuerst nach dem offenen Fall, zu dem die Episode gehört. Gibt es für einen Bereich keine Vorlage, steht im Baustein ein Link zum Anlageformular, bei Episoden zum Fallbereich.
+
+Der Baustein **Tag und Schicht** führt zu Zeitstrom, Ereignissen und Aktivitäten eines bestimmten Tages und einer Schicht. Mit den Pfeilen wechseln Sie den Tag, die Auswahl daneben bietet **Ganzer Tag** und die eingerichteten Schichten mit ihren Uhrzeiten. Die Links **Zeitstrom**, **Ereignisse** und **Aktivitäten** öffnen dann genau diesen Tag und diese Schicht; alle drei zeigen für dieselbe Schicht dieselben Einträge. Den Baustein blenden Sie unter **Startseite anpassen** ein.
+
+In den Details einer gespeicherten Ansicht oder eines gespeicherten Filters können Sie einen direkten Einstieg auf der Startseite anheften. Die Startseite zeigt bis zu zehn angeheftete Ansichten. Ist eine Ansicht nicht mehr nutzbar, führt ihr Einstieg zu den Details der Ansicht, wo Sie sie anpassen oder lösen können.
 
 Im Baustein **Hausverbote** können Sie die Details auf- und zuklappen. Eine Änderung der sichtbaren Hausverbote blendet den aktualisierten Hinweis wieder ein. Eine sichtbare Anzahl bleibt erreichbar, wenn Sie den Baustein ausblenden.
 
@@ -387,7 +393,7 @@ In Personen, Kontakten, Fällen, Feldvorlagen, Dokumentationstypen, **Schnellvor
 
 Personen, Kontakte, Fälle und die Feldvorlagen-Übersicht sortieren Sie über die **Spaltenüberschriften**, in drei Schritten: Der erste Klick auf eine sortierbare Überschrift sortiert aufsteigend, der zweite absteigend, der dritte stellt die **Standardreihenfolge** der Liste wieder her. Bei schmalem Fenster und auf dem Smartphone gibt es keine Spaltenüberschriften; dort steht in der Leiste das Auswahlfeld **Sortierung** mit Spalte, Richtung und **Standardreihenfolge**. Ohne JavaScript erscheint neben diesem Auswahlfeld der Knopf **Sortieren**. Die Sortierung gilt für alle Filtertreffer vor der Aufteilung auf Seiten. Filter und ausgewählte persönliche Ansicht bleiben erhalten; ein Wechsel der Sortierung beginnt auf der ersten Seite.
 
-Es wird jeweils nach **einer Spalte** sortiert. Fehlende oder nicht anwendbare Werte stehen in beiden Richtungen zuletzt; bei gleichen Werten bleibt die Reihenfolge stabil. Lesbare Text-, Zahlen-, Datums-, Ja/Nein- und einfache Auswahlfelder sind sortierbar, soweit sie angeboten werden. Verschlüsselte Felder, Uhrzeitfelder, Dateien, Mehrfachauswahl und Verwendungsübersichten oder -zahlen sind nicht sortierbar und entsprechend beschriftet. Die Sortierung gibt keine zusätzlichen Leserechte. In der Ereignisliste entfallen bei ausdrücklich gewählter Sortierung die Tagesgruppen; Datum und Uhrzeit bleiben am Kontakt sichtbar.
+Es wird jeweils nach **einer Spalte** sortiert. Auch die **ID** ist in allen vier Listen sortierbar. Fehlende oder nicht anwendbare Werte stehen in beiden Richtungen zuletzt; bei gleichen Werten bleibt die Reihenfolge stabil. Lesbare Text-, Zahlen-, Datums-, Ja/Nein- und einfache Auswahlfelder sind sortierbar, soweit sie angeboten werden. Verschlüsselte Felder, Uhrzeitfelder, Dateien, Mehrfachauswahl und Verwendungsübersichten oder -zahlen sind nicht sortierbar und entsprechend beschriftet. Die Sortierung gibt keine zusätzlichen Leserechte. In der Ereignisliste entfallen bei ausdrücklich gewählter Sortierung die Tagesgruppen; Datum und Uhrzeit bleiben am Kontakt sichtbar.
 
 ### Filter speichern und wiederverwenden
 
@@ -443,7 +449,9 @@ Eigene Löschanträge, Zusammenführungen und Herabstufungen müssen getrennt be
 
 ## 2c. Wissensdatenbank
 
-Unter **Wissen** lesen alle Rollen ab Assistenz die veröffentlichten Artikel der Einrichtung. Leitung und Anwendungsbetreuung schreiben, veröffentlichen und archivieren Artikel unter **Wissen → Redaktion**.
+Unter **Wissen** lesen alle Rollen ab Assistenz die veröffentlichten Artikel der Einrichtung, soweit ihre Rolle die Sensibilitätsstufe des Artikeltyps umfasst. Leitung und Anwendungsbetreuung schreiben, veröffentlichen und archivieren Artikel unter **Wissen → Redaktion**.
+
+Die Übersicht gruppiert die Artikel nach Kategorie. Die Kategorieauswahl über den Artikeln grenzt sie auf eine Kategorie ein, **Alle Kategorien** hebt die Eingrenzung auf. Die Kategorie wirkt zusammen mit der Suche in der Kopfzeile; **Suche zurücksetzen** behält die gewählte Kategorie. Ohne JavaScript übernimmt **Filtern** die Auswahl.
 
 ### Tabellen in Artikeln
 
@@ -451,13 +459,15 @@ Artikel werden in Markdown geschrieben. Eine Tabelle besteht aus einer Kopfzeile
 
 ### Artikeltypen und Zusatzfelder
 
-Hat die Einrichtung mehrere Artikeltypen, wählen Sie beim Anlegen eines Artikels zuerst den **Dokumentationstyp**. Danach erscheinen die Zusatzfelder dieses Typs unter den Feldern für Titel, Kategorie und Inhalt; ohne JavaScript lädt **Zusatzfelder laden** sie. Speichern Sie, bevor die Felder des gewählten Typs geladen sind, lädt die Anwendung zuerst diese Felder und speichert noch nicht. Ohne gewählten Typ speichert sie ebenfalls nicht, auch wenn während des Schreibens ein zweiter Artikeltyp hinzugekommen ist; Ihre Eingaben bleiben im Formular. Wechseln Sie den Typ, bleiben Titel, Kategorie, Inhalt und gemeinsame Zusatzfelder erhalten. Würden ausgefüllte Zusatzfelder wegfallen, nennt die Anwendung sie und fragt nach: **Typ beibehalten** behält Typ und Eingaben, **Typ wechseln** verwirft die genannten Felder. Ein gespeicherter Artikel behält seinen Typ. In der Leseansicht stehen ausgefüllte Zusatzfelder unter dem Inhalt; leere Felder und ein nicht angehaktes Ja/Nein-Feld erscheinen dort nicht.
+Hat die Einrichtung mehrere Artikeltypen, wählen Sie beim Anlegen eines Artikels zuerst den **Dokumentationstyp**. Danach erscheinen die Zusatzfelder dieses Typs unter den Feldern für Titel, Kategorie und Inhalt; ohne JavaScript lädt **Zusatzfelder laden** sie. Speichern Sie, bevor die Felder des gewählten Typs geladen sind, lädt die Anwendung zuerst diese Felder und speichert noch nicht. Ohne gewählten Typ speichert sie ebenfalls nicht, auch wenn während des Schreibens ein zweiter Artikeltyp hinzugekommen ist; Ihre Eingaben bleiben im Formular. Wechseln Sie den Typ, bleiben Titel, Kategorie, Inhalt und gemeinsame Zusatzfelder erhalten. Würden Eingaben in Zusatzfeldern wegfallen, nennt die Anwendung sie und fragt nach: **Typ beibehalten** behält Typ und Eingaben, **Typ wechseln** verwirft die genannten Felder (siehe [Dokumentationstyp wechseln](#dokumentationstyp-wechseln)). Ohne JavaScript stellt die Anwendung dieselbe Rückfrage nach **Zusatzfelder laden** oder beim Speichern. Ein gespeicherter Artikel behält seinen Typ; der Editor nennt ihn unter den Knöpfen als **Dokumentationstyp**. Über den Feldern erklärt ein Hinweis, dass veröffentlichte Artikel für Mitarbeitende der Einrichtung sichtbar sind, deren Rolle die Sensibilitätsstufe des Dokumentationstyps umfasst. Der Artikeltyp kann Zusatzfelder in Gruppen ordnen und einzelne Felder nur unter Bedingungen zeigen. In der Leseansicht stehen ausgefüllte Zusatzfelder unter dem Inhalt, in derselben Reihenfolge und mit denselben Gruppen wie im Formular; leere Felder und ein nicht angehaktes Ja/Nein-Feld erscheinen dort nicht.
 
 ### Redaktion: Filter, Ansichten und Sammelaktionen
 
-**Wissen → Redaktion** filtert nach Status, Kategorie und Dokumentationstyp. Im Panel **Filter** stehen **Zuletzt geändert am** als Schnellwahl oder mit eigenen Datumsgrenzen und, nach Wahl eines Typs, dessen Feldfilter. Über das Menü **Ansichten** speichern Sie Filter und Ansichten mit Spalten, auch **Erstellt von**, und Sortierung wie in den anderen Listen (siehe [Persönliche Listenansichten](#2b-persönliche-listenansichten)).
+**Wissen → Redaktion** filtert nach Status, Kategorie und Dokumentationstyp. Im Panel **Filter** stehen **Zuletzt geändert am** als Schnellwahl oder mit eigenen Datumsgrenzen und die Feldfilter der Artikeltypen. Ohne Typauswahl bietet das Panel die filterbaren Zusatzfelder aller Artikeltypen an; eine Bedingung trifft dann die Artikel aller Typen, die alle gewählten Felder führen. Eine Typauswahl begrenzt die Feldfilter auf diesen Typ. Wechseln Sie den Typ oder entfernen Sie seinen Chip, entfallen die Feldbedingungen. Über das Menü **Ansichten** speichern Sie Filter und Ansichten mit Spalten, auch **Erstellt von**, und Sortierung wie in den anderen Listen (siehe [Persönliche Listenansichten](#2b-persönliche-listenansichten)).
 
 Einen gespeicherten Filter mit Bedingungen holen Sie in seinen Details mit **Filter anheften** als Knopf in die Leiste der Redaktion; ein Klick lädt ihn, **Anheftung lösen** nimmt ihn wieder heraus. Markierte Artikel der aktuellen Seite lassen sich nach der Prüfseite gemeinsam archivieren oder reaktivieren (siehe [Mehrere Einträge bearbeiten](#mehrere-einträge-bearbeiten)).
+
+Die **Artikelstatistik** der Redaktion zählt Artikel mit aktiver Aufbewahrungssperre nicht mit, so wie Übersicht und Redaktion sie ausblenden. Nach Aufhebung der Sperre zählen sie wieder; dieselbe Auswertung kann deshalb vorher und nachher verschiedene Zahlen zeigen.
 
 ## 3. Kontakt dokumentieren (Event erstellen)
 
@@ -479,6 +489,14 @@ Sie werden zur Detailansicht des neu erstellten Eintrags weitergeleitet. Eine Er
 
 > **Tipp:** Wenn Sie von der Detailseite der Person aus einen Kontakt erfassen, ist die Person bereits vorausgefüllt.
 
+### Dokumentationstyp wechseln
+
+Beim Anlegen eines Kontakts, einer Person, eines Falls, einer Episode, einer Aufgabe oder eines Artikels können Sie den Dokumentationstyp wechseln, ohne Ihre Eingaben zu verlieren. Feste Angaben wie Zeitpunkt, Person oder Titel bleiben stehen, ebenso Zusatzfelder, die auch der neue Typ führt.
+
+Würden Eingaben in Zusatzfeldern wegfallen, öffnet sich vor dem Wechsel der Dialog **Dokumentationstyp wechseln?** und nennt alle betroffenen Felder. Als Eingabe zählen auch Werte, die eine Schnellvorlage eingetragen hat oder die nach **Speichern & nächster Kontakt** schon im neuen Formular stehen. **Typ beibehalten** oder **Esc** lässt Typ und Eingaben unverändert, **Typ wechseln** übernimmt den neuen Typ und verwirft die genannten Felder. Danach liegt der Fokus wieder auf der Typauswahl.
+
+Während die Felder des neuen Typs laden, steht dort „Zusatzfelder werden geladen …“, und das Formular speichert noch nicht. Schlägt das Laden fehl, bleiben die bisherigen Felder stehen, und die Meldung „Die Zusatzfelder konnten nicht geladen werden.“ bietet **Erneut versuchen** an. Der Dialog setzt JavaScript voraus; bei Artikeln stellt die Anwendung die Rückfrage auch ohne JavaScript. Die Offline-Erfassung bietet den Dialog nicht. Für den Typwechsel an einer gespeicherten Person oder einem gespeicherten Fall gilt die Rückfrage aus [Dateianhänge](#dateianhänge).
+
 ### Dauer mit der Stoppuhr messen
 
 Hat Ihre Einrichtung am Feld **Dauer** die Stoppuhr eingeschaltet, stehen beim Anlegen eines Kontakts unter dem Feld **Start**, **Pause**, **Stopp** und **Zurücksetzen**.
@@ -494,7 +512,7 @@ Hat Ihre Einrichtung am Feld **Dauer** die Stoppuhr eingeschaltet, stehen beim A
 
 ### Schnell-Vorlagen (Quick-Templates)
 
-Wenn die Anwendungsbetreuung für wiederkehrende Muster **Schnell-Vorlagen** eingerichtet hat (z. B. „Beratungsgespräch 30 Min", „Standard-Check-in"), erscheinen sie oben im Anlageformular für Kontakte, Personen, Fälle, Episoden, Aufgaben und Wissensartikel. Vorlagen für Kontakte bietet außerdem ein Baustein der [Startseite](#2a-arbeitszentrale).
+Wenn die Anwendungsbetreuung für wiederkehrende Muster **Schnell-Vorlagen** eingerichtet hat (z. B. „Beratungsgespräch 30 Min", „Standard-Check-in"), erscheinen sie oben im Anlageformular für Kontakte, Personen, Fälle, Episoden, Aufgaben und Wissensartikel. Auf der [Startseite](#2a-arbeitszentrale) lässt sich für jeden dieser Bereiche ein eigener Schnellvorlagen-Baustein einblenden.
 
 - **Klick auf eine Vorlage** öffnet das Formular mit dem passenden Dokumentationstyp und den hinterlegten Werten.
 - **Alle Felder bleiben bearbeitbar** — die Vorlage liefert nur Vorbelegungen, keine Sperre.
@@ -730,6 +748,12 @@ Navigieren Sie zu **Aufgaben** (`/workitems/`). Die Inbox zeigt:
 - **Offen:** Neue Aufgaben und Hinweise, die Ihnen zugewiesen sind oder noch keiner Person zugewiesen wurden
 - **In Bearbeitung:** Aufgaben, die Sie (oder Kolleg:innen) übernommen haben
 - **Erledigt in den letzten 7 Tagen:** Erledigte oder verworfene Einträge
+
+### Zähler in der Navigation
+
+Am Navigationspunkt **Aufgaben** zeigt ein Zähler die offenen Aufgaben, die Ihnen zugewiesen oder noch niemandem zugewiesen sind; ein roter Zähler daneben nennt die überfälligen. Am Bereich **Datenschutz** und an dessen Reitern **Löschanträge** und **Berichtigungen** stehen die offenen Anträge, die Sie dort prüfen dürfen. Die Zähler nennen nur Anzahlen, keine Inhalte; bei null erscheint kein Zähler.
+
+Die Zähler aktualisieren sich selbst, ohne dass Sie die Seite neu laden: in einem sichtbaren Tab alle 30 Sekunden und sofort, wenn Sie in den Tab zurückkehren oder die Verbindung zurückkommt. Diese Aktualisierung zählt nicht als Aktivität; ein offener Tab hält Ihre Sitzung also nicht offen, und nach der automatischen Abmeldung folgt der nächste Klick wie gewohnt zur Anmeldung. Nach der Abmeldung oder wenn Ihnen die Berechtigung fehlt, endet die Aktualisierung. Bei einer Störung bleiben die zuletzt angezeigten Zahlen stehen.
 
 ### Status ändern
 
@@ -1057,7 +1081,7 @@ Für Einsätze ohne verlässliche Internetverbindung — etwa bei aufsuchender A
 
 **Während des Einsatzes (offline):**
 
-- **Personen, Aufgaben und Zeitstrom bleiben an ihrer gewohnten Adresse verfügbar:** Die **Personenliste** (`/clients/`), die **Aufgabenliste** (`/workitems/`) und der **Zeitstrom** (`/zeitstrom/`) rendern offline denselben lokalen Ausschnitt wie online — aus Ihren mitgenommenen Personen zusammengestellt, in gewohnter Optik. Die Aufgabenliste und der Zeitstrom zeigen dabei auch **anonyme bzw. personlose Einträge** (Standalone-Aufgaben, Kontakte ohne Personenbezug), klar als solche markiert; der Zeitstrom ist bewusst als „lokale Chronik" gekennzeichnet — er zeigt nur die offline verfügbaren Vorgänge, nicht die vollständige Historie der Einrichtung. Eine separate Offline-Startseite brauchen Sie dafür nicht mehr.
+- **Personen, Aufgaben und Zeitstrom bleiben an ihrer gewohnten Adresse verfügbar:** Die **Personenliste** (`/clients/`), die **Aufgabenliste** (`/workitems/`) und der **Zeitstrom** (`/zeitstrom/`) rendern offline denselben lokalen Ausschnitt wie online — aus Ihren mitgenommenen Personen zusammengestellt, in gewohnter Optik. Die Aufgabenliste und der Zeitstrom zeigen dabei auch **anonyme bzw. personlose Einträge** (Standalone-Aufgaben, Kontakte ohne Personenbezug), klar als solche markiert; der Zeitstrom ist bewusst als „lokale Chronik" gekennzeichnet — er zeigt nur die offline verfügbaren Vorgänge, nicht die vollständige Historie der Einrichtung. Eine separate Offline-Startseite brauchen Sie dafür nicht mehr. Die Offline-Aufgabenliste nennt wie die Online-Liste je Aufgabe die ID, offline in voller Länge und ohne Link.
 - Öffnen Sie eine mitgenommene Person wie gewohnt über ihre Detailseite — die Ansicht bleibt an der **normalen Adresse** und wird aus dem verschlüsselten Offline-Speicher aufgebaut. Der Kopf zeigt den lokalen Datenstand. Vollständige Fallakten und Dateien sind online verfügbar.
 - **Zeitstrom offline filtern.** Wählen Sie Datum und Dokumentationstyp für den lokalen Ausschnitt. Die Strichliste zeigt den letzten bestätigten Serverstand und die wartenden oder abgelehnten Zählungen im jeweiligen Zeitfenster.
 - **Personen offline finden.** Die Kopfsuche durchsucht die Pseudonyme der mitgenommenen Personen. Kontaktstufe, Altersgruppe und Sortierung funktionieren auf diesem Vorrat. Eine Suche aus der geöffneten Adresse bleibt beim Rückweg aus dem Dossier erhalten. Neu eingegebener Offline-Suchtext bleibt im geöffneten Tab. Bei einer persönlichen Ansicht oder einem Feldfilter können Sie **Lokalen Bestand anzeigen** wählen. Damit öffnen Sie die Personenliste mit den lokal verfügbaren Filtern.

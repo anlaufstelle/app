@@ -37,8 +37,14 @@ from core.models import (
     RetentionProposal,
     Settings,
     ShiftHandoverNote,
+    WorkItem,
 )
-from core.retention.legal_holds import get_active_hold_target_ids, has_active_hold, resolve_activity_client_id
+from core.retention.legal_holds import (
+    event_has_active_hold,
+    get_active_hold_target_ids,
+    has_active_hold,
+    resolve_activity_client_id,
+)
 from core.retention.strategies import iter_strategies
 from core.services.audit import audit_retention_decision
 from core.services.dashboard.snapshot import SnapshotCarryError, carry_deleted_events
@@ -762,8 +768,8 @@ def _lock_activity_and_recheck_hold(facility, pk):
     und unter ``READ COMMITTED`` kann ein Hold zwischen der Mengenlesung und
     dem ``DELETE`` entstehen.
 
-    Bei einem Event-Ziel liegt dessen Zeile zwischen Personen- und
-    Aktivitaetszeile. So teilt der Sweep auch mit der Event-Hold-Anlage einen
+    Bei einem Ereignis- oder Aufgabenziel liegt dessen Zeile zwischen
+    Personen- und Aktivitaetszeile. So teilt der Sweep auch mit der Event-Hold-Anlage einen
     Anker. ``core_activity`` bleibt das **letzte** Glied der kanonischen
     Ordnung (ADR-050 D5.5) — nach ihr sperrt kein Pfad eine andere Tabelle.
 
@@ -783,24 +789,42 @@ def _lock_activity_and_recheck_hold(facility, pk):
         Client.objects.filter(facility=facility, pk=client_id).select_for_update().only("pk").first()
     event_content_type_id = ContentType.objects.get_for_model(Event).pk
     case_content_type_id = ContentType.objects.get_for_model(Case).pk
+    workitem_content_type_id = ContentType.objects.get_for_model(WorkItem).pk
+    event = None
+    binding_changed = False
     if row["target_type_id"] == event_content_type_id:
-        Event.objects.filter(facility=facility, pk=row["target_id"]).select_for_update().only("pk").first()
+        event = (
+            Event.objects.filter(facility=facility, pk=row["target_id"])
+            .select_for_update()
+            .only("pk", "facility", "client", "case")
+            .first()
+        )
+    elif row["target_type_id"] == workitem_content_type_id:
+        current_client = (
+            WorkItem.objects.for_facility(facility)
+            .filter(pk=row["target_id"])
+            .select_for_update()
+            .values_list("client_id", flat=True)
+            .first()
+        )
+        binding_changed = current_client != client_id
     activity = Activity.objects.filter(facility=facility, pk=pk).select_for_update().first()
     if activity is None:
         return None, False
-    if has_active_hold(facility, "Activity", activity.pk):
+    if binding_changed or has_active_hold(facility, "Activity", activity.pk):
         return activity, True
-    # Refs #1376 (I10) unter der Sperre: der Personen-Hold schuetzt die
-    # Aktivitaeten, deren Ziel diese Person IST — exakt die Menge, die der
-    # Vorfilter oben ueber ``target_type=client_content_type`` ausnimmt.
-    ist_personen_ziel = row["target_type_id"] == ContentType.objects.get_for_model(Client).pk
-    if ist_personen_ziel and has_active_hold(facility, "Client", client_id):
-        return activity, True
-    if row["target_type_id"] == event_content_type_id and has_active_hold(facility, "Event", row["target_id"]):
-        return activity, True
-    if row["target_type_id"] == case_content_type_id and has_active_hold(facility, "Case", row["target_id"]):
-        return activity, True
-    return activity, False
+    if row["target_type_id"] == event_content_type_id:
+        if event is None:
+            return activity, has_active_hold(facility, "Event", row["target_id"])
+        # A moved event must be retried with its current person as the first lock.
+        return activity, event.client_id != client_id or event_has_active_hold(
+            event, client_id=client_id, case_id=event.case_id
+        )
+    if row["target_type_id"] == case_content_type_id:
+        current_client = resolve_activity_client_id(facility, case_content_type_id, row["target_id"])
+        if current_client != client_id or has_active_hold(facility, "Case", row["target_id"]):
+            return activity, True
+    return activity, client_id is not None and has_active_hold(facility, "Client", client_id)
 
 
 def _retention_period_evidence(deleted_by_days, deferred_by_days=None):
@@ -842,6 +866,11 @@ def enforce_activities(facility, settings_obj, now, dry_run):
     client_content_type = ContentType.objects.get_for_model(Client)
     event_content_type = ContentType.objects.get_for_model(Event)
     case_content_type = ContentType.objects.get_for_model(Case)
+    events_with_held_parent = Event.objects.for_facility(facility).filter(
+        Q(client_id__in=held_client_ids) | Q(case_id__in=held_case_ids)
+    )
+    cases_with_held_client = Case.objects.for_facility(facility).filter(client_id__in=held_client_ids)
+    workitems_with_held_client = WorkItem.objects.for_facility(facility).filter(client_id__in=held_client_ids)
     qs = (
         Activity.objects.filter(
             facility=facility,
@@ -851,6 +880,12 @@ def enforce_activities(facility, settings_obj, now, dry_run):
         .exclude(target_type=client_content_type, target_id__in=held_client_ids)
         .exclude(target_type=event_content_type, target_id__in=held_event_ids)
         .exclude(target_type=case_content_type, target_id__in=held_case_ids)
+        .exclude(target_type=event_content_type, target_id__in=events_with_held_parent.values("pk"))
+        .exclude(target_type=case_content_type, target_id__in=cases_with_held_client.values("pk"))
+        .exclude(
+            target_type=ContentType.objects.get_for_model(WorkItem),
+            target_id__in=workitems_with_held_client.values("pk"),
+        )
     )
     if dry_run:
         return {"count": qs.count()}

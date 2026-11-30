@@ -33,7 +33,9 @@ def _full_day_shift(facility):
 
 def _page(client, user, params=None):
     client.force_login(user)
-    response = client.get(reverse("core:zeitstrom"), params or {})
+    response = client.get(
+        reverse("core:handover" if (params or {}).get("view") == "uebergabe" else "core:zeitstrom"), params or {}
+    )
     assert response.status_code == 200
     return response.content.decode()
 

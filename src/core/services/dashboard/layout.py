@@ -5,7 +5,50 @@ from django.db import IntegrityError, transaction
 from django.utils.crypto import salted_hmac
 from django.utils.translation import gettext_lazy as _
 
-from core.models import PersonalDashboardLayout, User
+from core.models import DocumentType, PersonalDashboardLayout, User
+from core.modules import DOCUMENT_TYPE_MODULES
+from core.services.dashboard.quick_templates import can_use_templates
+
+# Widget key -> (template area, heading, fallback route, fallback label). One
+# start-page block is offered per template area; stored layouts carry these keys.
+QUICK_TEMPLATE_WIDGETS = {
+    "quick_templates": (
+        DocumentType.EntityType.EVENT,
+        _("Schnellvorlagen Kontakte"),
+        "core:event_create",
+        _("Kontakt dokumentieren"),
+    ),
+    "quick_templates_clients": (
+        DocumentType.EntityType.CLIENT,
+        _("Schnellvorlagen Personen"),
+        "core:client_create",
+        _("Person anlegen"),
+    ),
+    "quick_templates_cases": (
+        DocumentType.EntityType.CASE,
+        _("Schnellvorlagen Fälle"),
+        "core:case_create",
+        _("Fall anlegen"),
+    ),
+    "quick_templates_episodes": (
+        DocumentType.EntityType.EPISODE,
+        _("Schnellvorlagen Episoden"),
+        "core:case_list",
+        _("Zum Fallbereich"),
+    ),
+    "quick_templates_tasks": (
+        DocumentType.EntityType.WORKITEM,
+        _("Schnellvorlagen Aufgaben"),
+        "core:workitem_create",
+        _("Aufgabe erstellen"),
+    ),
+    "quick_templates_articles": (
+        DocumentType.EntityType.KNOWLEDGE,
+        _("Schnellvorlagen Artikel"),
+        "core:knowledge_create",
+        _("Artikel anlegen"),
+    ),
+}
 
 ROLE_DEFAULTS = {
     User.Role.ASSISTANT: (
@@ -62,9 +105,17 @@ ROLE_DEFAULTS = {
     ),
 }
 OPTIONAL_WIDGETS = {
-    User.Role.ASSISTANT: ("my_tasks",),
-    User.Role.FACILITY_ADMIN: ("my_tasks",),
-    User.Role.LEAD: ("quick_templates", "my_reminders", "pinned_views", "recently_edited", "critical_events"),
+    User.Role.ASSISTANT: ("my_tasks", "day_window"),
+    User.Role.STAFF: ("day_window",),
+    User.Role.FACILITY_ADMIN: ("my_tasks", "day_window"),
+    User.Role.LEAD: (
+        "quick_templates",
+        "my_reminders",
+        "pinned_views",
+        "recently_edited",
+        "critical_events",
+        "day_window",
+    ),
 }
 WIDGET_LABELS = {
     "bans": _("Hausverbote"),
@@ -74,9 +125,10 @@ WIDGET_LABELS = {
     "pinned_views": _("Angeheftete Ansichten"),
     "recently_edited": _("Zuletzt bearbeitet"),
     "critical_events": _("Kritische Ereignisse"),
+    "day_window": _("Tag und Schicht"),
     "tasks": _("Team-Aufgaben"),
     "tally": _("Strichliste"),
-    "quick_templates": _("Schnellvorlagen Kontakte"),
+    **{key: label for key, (_entity, label, _route, _fallback) in QUICK_TEMPLATE_WIDGETS.items()},
     "feed": _("Feed"),
     "handover": _("Übergabe"),
     "administration": _("Verwaltung"),
@@ -112,6 +164,11 @@ def widget_catalogue(user):
         key: WIDGET_LABELS[key]
         for key in (*ROLE_DEFAULTS[user.role], *OPTIONAL_WIDGETS.get(user.role, ()))
         if key not in WIDGET_MODULES or WIDGET_MODULES[key] in user.facility_features
+    } | {
+        key: label
+        for key, (entity_type, label, _route, _fallback) in QUICK_TEMPLATE_WIDGETS.items()
+        if can_use_templates(user, entity_type)
+        and (entity_type not in DOCUMENT_TYPE_MODULES or DOCUMENT_TYPE_MODULES[entity_type] in user.facility_features)
     }
 
 
@@ -187,8 +244,16 @@ def save_dashboard_layout(user, facility, widgets, *, revision, reset=False):
                 )
             else:
                 stored = current.widgets if isinstance(current.widgets, list) else []
-                hidden = [key for key in WIDGET_MODULES if key not in allowed and key in stored]
-                current.widgets = [*widgets, *hidden]
+                hidden_widget_keys = WIDGET_MODULES.keys() | QUICK_TEMPLATE_WIDGETS.keys()
+                current.widgets = list(widgets)
+                for index, key in enumerate(stored):
+                    if (
+                        isinstance(key, str)
+                        and key in hidden_widget_keys
+                        and key not in allowed
+                        and key not in current.widgets
+                    ):
+                        current.widgets.insert(index, key)
                 current.revision += 1
                 current.save(update_fields=["widgets", "revision"])
     except IntegrityError as exc:

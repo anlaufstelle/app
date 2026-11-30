@@ -13,7 +13,7 @@ from core.forms.quick_templates import QuickTemplateForm, QuickTemplateTypeForm
 from core.models import DocumentType, QuickTemplate
 from core.services.config.quick_templates import (
     delete_quick_template,
-    prefilled_field_count,
+    prefilled_field_status,
     save_quick_template,
 )
 from core.services.dynamic_protection import lock_dynamic_protection
@@ -69,7 +69,7 @@ class ConfigQuickTemplateListView(FacilityAdminRequiredMixin, StandardTableMixin
             entity_type = ""
         page = self.paginate(self.table_queryset(templates), request)
         for template in page:
-            template.prefilled_count = prefilled_field_count(template)
+            template.prefilled_count, template.stale_prefill = prefilled_field_status(template)
         context = self.table_context(
             page,
             {"is_active": active, "entity_type": entity_type, "document_type": str(selected.pk) if selected else ""},
@@ -86,11 +86,11 @@ class ConfigQuickTemplateEditView(FacilityAdminRequiredMixin, View):
     def _template(self, request, pk, *, lock=False):
         return _facility_template(request, pk, lock=lock)
 
-    def _render(self, request, form, *, template=None, status=200):
+    def _render(self, request, form, *, template=None, choose_type=False, type_conflict=False, status=200):
         return render(
             request,
             FORM_TEMPLATE,
-            {"form": form, "template": template},
+            {"form": form, "template": template, "choose_type": choose_type, "type_conflict": type_conflict},
             status=status,
         )
 
@@ -98,19 +98,26 @@ class ConfigQuickTemplateEditView(FacilityAdminRequiredMixin, View):
         return QuickTemplate(facility=request.current_facility, document_type=form.cleaned_data["document_type"])
 
     def get(self, request, pk=None):
-        if pk is None:
-            type_form = QuickTemplateTypeForm(request.GET or None, facility=request.current_facility)
+        template = self._template(request, pk) if pk is not None else None
+        document_type = None
+        if pk is None or "document_type" in request.GET or request.GET.get("change_type") == "1":
+            data = request.GET if "document_type" in request.GET else None
+            type_form = QuickTemplateTypeForm(data, facility=request.current_facility)
             if not type_form.is_valid():
-                return self._render(request, type_form)
-            template = self._new_template(request, type_form)
-        else:
-            template = self._template(request, pk)
-        return self._render(request, QuickTemplateForm(instance=template), template=template)
+                return self._render(
+                    request, type_form, template=template, choose_type=True, status=400 if data else 200
+                )
+            document_type = type_form.cleaned_data["document_type"]
+            if template is None:
+                template = self._new_template(request, type_form)
+        form = QuickTemplateForm(instance=template, document_type=document_type)
+        return self._render(request, form, template=template)
 
     @method_decorator(ratelimit(key="user", rate=RATELIMIT_MUTATION, method="POST", block=True))
     def post(self, request, pk=None):
         with transaction.atomic():
             lock_dynamic_protection(request.current_facility.pk)
+            document_type = None
             if pk is None:
                 type_form = QuickTemplateTypeForm(request.POST, facility=request.current_facility)
                 if not type_form.is_valid():
@@ -118,7 +125,19 @@ class ConfigQuickTemplateEditView(FacilityAdminRequiredMixin, View):
                 template = self._new_template(request, type_form)
             else:
                 template = self._template(request, pk, lock=True)
-            form = QuickTemplateForm(request.POST, instance=template)
+                submitted_type = request.POST.get("document_type")
+                expected_type = request.POST.get("expected_type")
+                current_type = str(template.document_type_id)
+                changing_type = submitted_type and submitted_type != current_type
+                if expected_type != current_type and (changing_type or expected_type is not None):
+                    form = QuickTemplateForm(instance=template)
+                    return self._render(request, form, template=template, type_conflict=True, status=409)
+                if changing_type:
+                    type_form = QuickTemplateTypeForm(request.POST, facility=request.current_facility)
+                    if not type_form.is_valid():
+                        return self._render(request, type_form, template=template, choose_type=True, status=400)
+                    document_type = type_form.cleaned_data["document_type"]
+            form = QuickTemplateForm(request.POST, instance=template, document_type=document_type)
             if form.is_valid():
                 try:
                     save_quick_template(request, form)

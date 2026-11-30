@@ -13,7 +13,7 @@ pytestmark = pytest.mark.django_db
 
 def test_day_mode_titles_and_empty_note(client, staff_user, facility):
     client.force_login(staff_user)
-    html = client.get(reverse("core:zeitstrom"), {"view": "uebergabe"}).content.decode()
+    html = client.get(reverse("core:handover")).content.decode()
     assert "Übergabenotiz vom Vortag" in html
     assert "Notiz für heute" in html
     assert "Notiz für den Folgetag" in html
@@ -26,7 +26,7 @@ def test_day_mode_titles_and_empty_note(client, staff_user, facility):
 def test_day_mode_older_navigation_is_neutral(client, staff_user, facility):
     client.force_login(staff_user)
     day = timezone.localdate() - timedelta(days=4)
-    html = client.get(reverse("core:zeitstrom"), {"view": "uebergabe", "date": day.isoformat()}).content.decode()
+    html = client.get(reverse("core:handover"), {"date": day.isoformat()}).content.decode()
     assert "Übergabenotiz dieses Tages" in html
     assert "Übergabenotiz vom Vortag" not in html
     assert "Für diesen Tag wurde keine Übergabenotiz hinterlassen." in html
@@ -35,7 +35,7 @@ def test_day_mode_older_navigation_is_neutral(client, staff_user, facility):
 def test_shift_mode_titles_stay_unchanged(client, staff_user, facility):
     TimeFilter.objects.create(facility=facility, label="Day shift", start_time=time(0), end_time=time(23, 59))
     client.force_login(staff_user)
-    html = client.get(reverse("core:zeitstrom"), {"view": "uebergabe"}).content.decode()
+    html = client.get(reverse("core:handover")).content.decode()
     assert "Übergabenotiz der letzten Schicht" in html
     assert "Notiz für die laufende Schicht" in html
     assert "Notiz für heute" not in html

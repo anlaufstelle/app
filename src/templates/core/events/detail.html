@@ -11,8 +11,6 @@
 <div class="max-w-2xl">
     {# Rücklink-Konvention (§7.3, Refs #1813 T4, #1802): Ziel und Label kommen aus core.nav. #}
     {% back_link %}
-    {% translate "Für dieses Ereignis besteht eine Aufbewahrungssperre (Legal Hold)." as legal_hold_message %}
-    {% include "core/partials/_legal_hold_status.html" %}
 
     {# Header #}
     {# Refs #1865: Dasselbe Umbruchverhalten wie Person, Fall und Aufgabe —     #}
@@ -21,7 +19,8 @@
     {# naechste Ueberraschung.                                                  #}
     <div class="flex items-start justify-between gap-3 flex-wrap mb-6">
         <div class="min-w-0">
-            <h1 class="text-[22px] font-bold text-ink">{{ event.document_type.name }}</h1>
+            <h1 class="text-[22px] font-bold text-ink break-words">{{ event.document_type.name }}</h1>
+            {% include "core/partials/_legal_hold_status.html" %}
             <p class="text-sm text-ink-muted mt-1">{{ event.occurred_at|date:"DATETIME_FORMAT" }}</p>
             {# Kontext-Badges (Konzept #1802 §3.5): Beziehungen gehoeren in den Kopf, #}
             {# Metadaten (Dokumentationstyp, Erstellt von/am) bleiben im Block unten.  #}
