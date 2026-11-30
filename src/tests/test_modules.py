@@ -1,3 +1,4 @@
+import re
 from dataclasses import replace
 from types import SimpleNamespace
 from unittest.mock import Mock
@@ -136,8 +137,13 @@ def test_disabled_handover_hides_operational_surfaces(client, staff_user, settin
     assert client.post(reverse("core:handover_note"), {}).status_code == 404
     assert client.get(reverse("core:handover_note")).status_code == 404
     assert client.get(reverse("core:handover")).status_code == 404
-    contacts = client.get(reverse("core:zeitstrom")).context["kpis"]["contacts_url"]
-    assert "date_from=" in contacts and "date_to=" in contacts
+    # Refs #2791: the contacts figure links like with the handover on; its window
+    # travels in ``contacts_params`` only, so the rendered link stays well formed.
+    page = client.get(reverse("core:zeitstrom"))
+    assert page.context["kpis"]["contacts_url"] == reverse("core:event_list")
+    href = re.search(rb'href="([^"]*)" data-testid="zeitstrom-contacts-list"', page.content).group(1)
+    assert href.count(b"?") == 1
+    assert b"date_from=" in href and b"date_to=" in href
 
 
 @pytest.mark.django_db
