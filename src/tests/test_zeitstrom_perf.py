@@ -15,7 +15,6 @@ from django.urls import reverse
 from django.utils import timezone
 
 from core.models import DocumentType, Event, WorkItem
-from core.modules import facility_features
 from core.services.events import build_feed_items
 
 
@@ -181,8 +180,6 @@ def test_hourly_tallies_add_only_one_feed_query(facility, normal_doc_type, staff
             for _ in range(per_type)
         ]
     )
-    # Refs #2789: a request reads the module switches once (cached on its facility) before any service.
-    facility_features(facility)
     with CaptureQueriesContext(connection) as captured:
         items = build_feed_items(facility, timezone.localdate(when), "events", user=staff_user)
     assert len(captured) <= 2  # One standard-event read plus one grouped read.

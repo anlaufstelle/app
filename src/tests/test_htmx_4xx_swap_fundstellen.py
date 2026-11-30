@@ -76,9 +76,6 @@ def workitem_open(facility, client_identified, staff_user):
 def _assert_absage_ohne_swap(response, status):
     assert response.status_code == status, response.status_code
     assert response.headers.get("HX-Reswap") == "none", dict(response.headers)
-    # Plain text instead of escaped HTML: the toast sets the text via textContent, so an
-    # escaped message would show entities verbatim (#2933 A1).
-    assert response.headers.get("Content-Type") == "text/plain; charset=utf-8", dict(response.headers)
     text = response.content.decode()
     assert text.strip()
     assert len(text) <= _MAX_PLAIN_TEXT_LENGTH

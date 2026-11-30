@@ -48,7 +48,7 @@ class TestCollaborativeTally:
     def test_second_staff_page_updates_without_losing_number_form(self, staff_page, browser, base_url):
         """A's tally changes reach B while B's open 17/4 form stays intact."""
         page_a = staff_page
-        page_a.goto(f"{base_url}/timeline/", wait_until="domcontentloaded")
+        page_a.goto(f"{base_url}/zeitstrom/", wait_until="domcontentloaded")
 
         # Use a different seeded staff account and a real login so the test
         # exercises two independent authenticated sessions, not two pages
@@ -63,7 +63,7 @@ class TestCollaborativeTally:
             page_b.locator('input[name="password"]').fill(SEED_PASSWORD)
             page_b.locator('#login-form button[type="submit"]').click()
             page_b.wait_for_url(lambda url: "/login/" not in url, timeout=10000)
-            page_b.goto(f"{base_url}/timeline/", wait_until="domcontentloaded")
+            page_b.goto(f"{base_url}/zeitstrom/", wait_until="domcontentloaded")
 
             syringe_row_b = _row(page_b, "Spritzentausch")
             syringe_button_b = syringe_row_b.locator('[data-testid^="tally-increment-"]')
@@ -125,7 +125,7 @@ class TestTallyWithoutJavaScript:
         page = context.new_page()
         page.set_default_timeout(30000)
         try:
-            page.goto(f"{base_url}/timeline/", wait_until="domcontentloaded")
+            page.goto(f"{base_url}/zeitstrom/", wait_until="domcontentloaded")
             contact_row = _row(page, "Kontakt")
             contact_button = contact_row.locator('[data-testid^="tally-increment-"]')
             before = int(_count(contact_row).inner_text().strip())
@@ -155,7 +155,7 @@ class TestTallyWithoutJavaScript:
         page = context.new_page()
         page.set_default_timeout(30000)
         try:
-            page.goto(f"{base_url}/timeline/", wait_until="domcontentloaded")
+            page.goto(f"{base_url}/zeitstrom/", wait_until="domcontentloaded")
             syringe_row = _row(page, "Spritzentausch")
             before = int(_count(syringe_row).inner_text().strip())
 

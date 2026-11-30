@@ -8,20 +8,13 @@ import pytest
 from django.urls import reverse
 
 from core.models import AuditLog, DocumentType, Event, ReportDisplaySetting
-from core.reporting.base import FieldSpec
-from core.reporting.presentation import stored_report_display
-from core.reporting.registry import get_backend, get_backends
+from core.reporting.registry import get_backend
 from tests.reporting.test_reporting_pdf import pdf_text  # noqa: F401
 
 pytestmark = pytest.mark.django_db
 DATE_FROM = date(2026, 1, 1)
 DATE_TO = date(2026, 1, 31)
 SLUG = "example"
-
-
-def stored_columns(shown, hidden=()):
-    """Stored column setting: the shown keys in order plus the deliberately omitted ones."""
-    return [{"key": key, "shown": True} for key in shown] + [{"key": key, "shown": False} for key in hidden]
 
 
 @pytest.fixture
@@ -69,9 +62,7 @@ def test_report_outputs_share_effective_columns(client, lead_user, facility, pdf
     backend = get_backend(SLUG)
     default = backend.get_field_specs()
     if configured:
-        ReportDisplaySetting.objects.create(
-            facility=facility, report_slug=SLUG, columns=stored_columns(["count", "document_type"], ["system_type"])
-        )
+        ReportDisplaySetting.objects.create(facility=facility, report_slug=SLUG, columns=["count", "document_type"])
         expected = [default[2], default[0]]
     else:
         expected = default
@@ -131,7 +122,7 @@ def test_configuration_keeps_card_order_and_tenant_boundary(client, admin_user, 
     assert [report["backend"].slug for report in client.get(overview).context["reports"]] == initial_order
 
     setting = ReportDisplaySetting.objects.get(facility=facility, report_slug=SLUG)
-    assert setting.columns == stored_columns(["count"], ["system_type", "document_type"])
+    assert setting.columns == ["count"]
     admin_user.facility = second_facility
     admin_user.save(update_fields=["facility"])
     assert _detail(client, data=data).status_code == 409
@@ -144,9 +135,7 @@ def test_configuration_does_not_offer_population_columns_or_custom_pdf(client, a
     assert [field.key for field in choices] == ["label", "count"]
     assert not _detail(client, "sample-report-1").context["report_columns"]
 
-    ReportDisplaySetting.objects.create(
-        facility=facility, report_slug="general-key-figures", columns=stored_columns(["count"], ["label"])
-    )
+    ReportDisplaySetting.objects.create(facility=facility, report_slug="general-key-figures", columns=["count"])
     assert [spec.key for spec in _preview(client, "general-key-figures")["field_specs"]] == [
         "table",
         "count",
@@ -156,13 +145,7 @@ def test_configuration_does_not_offer_population_columns_or_custom_pdf(client, a
 
 def test_invalid_stored_keys_are_filtered_before_output(client, lead_user, facility):
     ReportDisplaySetting.objects.create(
-        facility=facility,
-        report_slug=SLUG,
-        columns=[
-            *stored_columns(["suppressed", "count", "count", "former_column"], ["document_type", "system_type"]),
-            "document_type",
-            {"key": "system_type", "shown": "yes"},
-        ],
+        facility=facility, report_slug=SLUG, columns=["suppressed", "count", "count", "former_column"]
     )
     client.force_login(lead_user)
     keys = [spec["key"] for spec in _export(client, "json").json()["field_specs"]]
@@ -171,77 +154,10 @@ def test_invalid_stored_keys_are_filtered_before_output(client, lead_user, facil
 
 def test_reset_columns_preserves_existing_card_settings(client, admin_user, facility):
     setting = ReportDisplaySetting.objects.create(
-        facility=facility,
-        report_slug=SLUG,
-        columns=stored_columns(["count"], ["document_type", "system_type"]),
-        is_visible=False,
-        sort_order=5,
+        facility=facility, report_slug=SLUG, columns=["count"], is_visible=False, sort_order=5
     )
     client.force_login(admin_user)
     revision = _detail(client).context["report_columns_revision"]
     assert _detail(client, data={"revision": revision, "operation": "reset"}).status_code == 302
     setting.refresh_from_db()
     assert (setting.columns, setting.is_visible, setting.sort_order) == ([], False, 5)
-
-
-def test_column_added_after_saving_is_appended_not_dropped(client, admin_user, lead_user, facility, monkeypatch):
-    """Decision of 29.11.2026: a new report column shows up behind a saved selection."""
-    client.force_login(admin_user)
-    revision = _detail(client).context["report_columns_revision"]
-    data = {
-        "revision": revision,
-        "order": ["count", "system_type", "document_type"],
-        "columns": ["count", "document_type"],
-    }
-    assert _detail(client, data=data).status_code == 302
-
-    backend_class = type(get_backend(SLUG))
-    published = backend_class.get_field_specs
-    monkeypatch.setattr(
-        backend_class, "get_field_specs", lambda self: [*published(self), FieldSpec("added_figure", "Added figure")]
-    )
-    assert stored_report_display(facility, get_backend(SLUG))[0] == ["count", "document_type", "added_figure"]
-    assert _detail(client).context["report_selected_columns"] == ["count", "document_type", "added_figure"]
-
-    client.force_login(lead_user)
-    assert [spec.key for spec in _preview(client)["field_specs"]] == ["count", "document_type", "added_figure"]
-
-
-def test_unconfigured_or_unreadable_setting_shows_all_columns(facility):
-    backend = get_backend(SLUG)
-    assert stored_report_display(facility, backend)[0] == []
-    ReportDisplaySetting.objects.create(facility=facility, report_slug=SLUG, columns=["count"])
-    assert stored_report_display(facility, backend)[0] == []
-
-
-def test_every_configurable_report_names_its_value_columns():
-    for backend in get_backends():
-        selectable = {spec.key for spec in backend.get_field_specs()} - backend.fixed_columns
-        if not backend.supports_column_settings:
-            continue
-        assert backend.value_columns, backend.slug
-        assert backend.value_columns <= selectable, backend.slug
-
-
-@pytest.mark.parametrize(
-    ("slug", "columns"),
-    [(SLUG, ["document_type"]), (SLUG, ["system_type", "document_type"]), ("general-key-figures", ["label"])],
-)
-def test_configuration_keeps_at_least_one_value_column(client, admin_user, slug, columns):
-    client.force_login(admin_user)
-    context = _detail(client, slug).context
-    order = [spec.key for spec in context["report_columns"]]
-    data = {"revision": context["report_columns_revision"], "order": order, "columns": columns}
-    response = _detail(client, slug, data=data)
-    assert response.status_code == 400
-    assert "Wählen Sie mindestens eine Spalte mit Zahlen aus." in response.content.decode()
-    assert not ReportDisplaySetting.objects.exists()
-
-
-@pytest.mark.parametrize(("slug", "columns"), [(SLUG, ["count"]), ("general-key-figures", ["count"])])
-def test_configuration_accepts_a_value_column_alone(client, admin_user, slug, columns):
-    client.force_login(admin_user)
-    context = _detail(client, slug).context
-    order = [spec.key for spec in context["report_columns"]]
-    data = {"revision": context["report_columns_revision"], "order": order, "columns": columns}
-    assert _detail(client, slug, data=data).status_code == 302

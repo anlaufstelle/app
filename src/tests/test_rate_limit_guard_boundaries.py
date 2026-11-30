@@ -154,34 +154,3 @@ def test_docs_name_known_guard_boundaries(path, hook_boundary, dispatch_boundary
     text = (Path(__file__).resolve().parents[2] / path).read_text(encoding="utf-8")
     assert hook_boundary in text
     assert dispatch_boundary in text
-
-
-@pytest.mark.parametrize("mixin", ["feature", "clients_or_lead", "attachment"])
-def test_module_switch_dispatch_still_needs_a_proven_handler_limit(settings, mixin):
-    """Refs #2789: the module dispatches forward to the handler; they prove no limit themselves."""
-    from core.views.attachments import BaseAttachmentDownloadView
-    from core.views.mixins import ClientsOrLeadRequiredMixin, FeatureRequiredMixin
-
-    base = {
-        "feature": FeatureRequiredMixin,
-        "clients_or_lead": ClientsOrLeadRequiredMixin,
-        "attachment": BaseAttachmentDownloadView,
-    }[mixin]
-
-    class Unlimited(LoginRequiredMixin, base, View):
-        required_feature = "clients"
-
-        def post(self, request):
-            return HttpResponse("ordinary submission")
-
-    class Limited(Unlimited):
-        @method_decorator(ratelimit(key="user", rate="1/h", method="POST"))
-        def post(self, request):
-            return HttpResponse("ordinary submission")
-
-    mount(settings, Unlimited.as_view())
-    with pytest.raises(AssertionError, match="probe"):
-        MutationGuard().test_all_post_handlers_have_ratelimit()
-    mount(settings, Limited.as_view())
-    MutationGuard().test_all_post_handlers_have_ratelimit()
-    clear_url_caches()

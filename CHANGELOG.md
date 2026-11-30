@@ -10,12 +10,25 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - Keine.
 
+### Security
+
+- **Härtungen aus der Code-Prüfung** (#2933) — Konfliktmeldungen der Aufbewahrungsübersicht werden maskiert eingesetzt, abgelehnte Aktionen melden ihren Grund als reinen Text. Eine ungültige Absenderadresse aus dem Proxy-Kopf fällt auf die Verbindungsadresse zurück.
+
 ### Added
 
 - **Tag und Schicht auf der Startseite und in Listen** (#3124) — Der Startseiten-Baustein „Tag und Schicht“ öffnet Zeitstrom, Ereignisse und Aktivitäten mit denselben Einträgen für den gewählten Tag und die gewählte Schicht. In den Listen „Ereignisse“ und „Aktivitäten“ lässt sich diese Auswahl ein- und ausschalten, übrige Filter und die Sortierung bleiben erhalten.
 - **Navigationszähler aktualisieren sich selbst** (#2036) — Die Zähler für Aufgaben, Löschanträge, Berichtigungen und den Bereich Datenschutz aktualisieren sich in sichtbaren Tabs alle 30 Sekunden und bei Rückkehr in den Tab. Der Abruf zählt nicht als Aktivität und verlängert die Sitzung nicht.
 - **Schnellvorlagen auf der Startseite und Kategorien im Wissen** (#2991) — Unter „Startseite anpassen“ lassen sich Bausteine mit Schnellvorlagen für Personen, Fälle, Episoden und Aufgaben einblenden, für Leitung und Anwendungsbetreuung auch für Artikel. Die Übersicht unter Wissen lässt sich nach Kategorie eingrenzen, auch zusammen mit der Suche.
 - **Dokumentationstyp beim Anlegen wechseln** (#3043) — Beim Anlegen von Kontakten, Personen, Fällen, Episoden, Aufgaben und Artikeln übernimmt ein Typwechsel die gemeinsamen Zusatzfelder, ein Dialog nennt vorher alle wegfallenden Eingaben. Artikeltypen nutzen das gemeinsame Feld-Board mit Feldgruppen, Sichtbarkeitsbedingungen und Rollenvorschau.
+- **Module je Einrichtung** (#2789, #2790, #2791, #2792, #2793, #2794, #2795) — Die Anwendungsbetreuung schaltet unter „Verwaltung → Einstellungen → Module“ Personen, Fälle, Episoden, Wirkungsziele, Aufgaben, Dateien und Übergabe je Einrichtung ein oder aus, ab Werk sind alle eingeschaltet. Ausgeschaltete Bereiche verschwinden aus Navigation, Startseite, Formularen und Offline-Ansicht, gespeicherte Daten bleiben erhalten.
+- **Anonymbetrieb und Betroffenenrechte** (#2796) — Ohne das Modul Personen entstehen nur anonyme Kontakte, vorhandene Personen und ihre Kontakte bleiben bis zum Wiedereinschalten ausgeblendet. Leitung und Anwendungsbetreuung bearbeiten Auskunft, Berichtigung, Einschränkung, Löschantrag und Legal Hold dann unter „Datenschutz → Betroffenenrechte“.
+- **Offline arbeiten wie online** (#2512, #2983, #2984, #2985, #2986, #2987, #2988) — Personenliste, Dossier, Kontakt- und Aufgabenformulare, Aufgabenliste, Zeitstrom und Strichliste nutzen offline dieselbe Navigation, dieselben Filter und denselben Rückweg wie online. Lokal gespeicherte Aufgaben, auch ohne Person, lassen sich offline bearbeiten und im Status ändern.
+- **Zeitbudget am Fall** (#2800, #2807) — Mit dem Modul „Zeitbudget“, das ab Werk ausgeschaltet ist, erhalten Fälle ein geplantes Zeitbudget in Stunden und Minuten. Die Fallakte zeigt daneben die Dauer der für die eigene Rolle sichtbaren Kontakte, den Rest und die Zahl der Kontakte ohne Dauer; geschlossene Fälle sperren das Budget.
+- **Berichte je Einrichtung einstellen** (#2886, #2887, #2888) — Unter „Verwaltung → Berichte“ sieht die Anwendungsbetreuung, woraus sich jeder Bericht speist, und legt Reihenfolge und Sichtbarkeit der Berichtskarten sowie die Spalten je Bericht fest. Vorschau und Downloads zeigen dieselben Spalten, der Schutz kleiner Zahlen wirkt vorher auf der vollständigen Tabelle.
+- **Balkendiagramm in der Berichtsvorschau** (#2890) — Für „Beispiel: Ereignisse je Dokumentationstyp“ kann die Anwendungsbetreuung ein Balkendiagramm wählen, unterdrückte Werte erscheinen darin als gekennzeichnete Lücke. „Daten als Tabelle“ enthält alle Zeilen, Downloads bleiben Tabellen.
+- **Standard-Artikeltyp** (#2994) — Unter „Verwaltung → Einstellungen → Dokumentationstypen“ lässt sich ein Standard für Wissensartikel festlegen, den die Artikelanlage vorauswählt. „Artikel anlegen“ in einer nach Typ gefilterten Redaktion übernimmt den gefilterten Typ.
+- **Typ einer Schnellvorlage wechseln** (#2843) — Unter „Verwaltung → Schnellvorlagen“ lässt sich der Dokumentationstyp einer gespeicherten Vorlage wechseln, zulässige Vorbelegungen bleiben erhalten. Die Liste kennzeichnet Vorlagen mit inzwischen unzulässigen Vorbelegungen mit „Vorbelegungen prüfen“.
+- **Eigener Name auf der Anmeldeseite** (#2855) — Mit `PUBLIC_INSTANCE_NAME` legen Betreiber einen gemeinsamen öffentlichen Namen für Überschrift und Browsertitel der Anmeldeseite fest. Ohne Angabe bleibt „Anlaufstelle“.
 
 ### Changed
 
@@ -23,11 +36,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **Listen nach ID sortieren** (#2991) — Personen, Kontakte, Fälle und Feldvorlagen lassen sich über die Überschrift „ID“ und auf dem Smartphone über das Auswahlfeld „Sortierung“ nach ID ordnen.
 - **Redaktion und Artikel-Editor** (#2995) — Die Redaktion filtert Zusatzfelder auch ohne Typauswahl, eine Bedingung trifft dann die Artikel aller Typen mit den gewählten Feldern. Der Editor nennt den Dokumentationstyp gespeicherter Artikel und erklärt, für wen veröffentlichte Artikel sichtbar sind.
 - **gunicorn 27.0.1 und Entwicklungswerkzeuge aktualisiert** (#3090, #3091, #3092, #3093, #3094, #3095) — Der Webserver weist Anfragen mit unzulässigem `Transfer-Encoding` jetzt mit 400 ab; sonst ändert sich für Betreiber nichts. pip, pip-tools, pytest, ruff und vitest sind reine Entwicklungswerkzeuge.
+- **Startseite unter `/`, Zeitstrom unter `/timeline/`** (#3138) — Nach der Anmeldung, über „Startseite“ und beim Demo-Einstieg öffnet `/` die Startseite der eigenen Rolle, `/start/` bleibt erreichbar. Der Zeitstrom liegt wieder unter `/timeline/`, ältere Links auf `/` mit Zeitstrom-Filtern leiten samt Filtern dorthin.
+- **Übergabe als eigene Seite** (#2791) — Die Übergabe öffnet sich über einen eigenen Eintrag in der Seitenleiste und mobil unter „Mehr“ unter `/handover/`, der Umschalter „Feed | Übergabe“ im Zeitstrom entfällt. Links mit `?view=uebergabe` öffnen die Übergabe mit Datum und Schicht.
 
 ### Fixed
 
 - **Aufgaben: Bestätigungsdialog und Offline-Liste** (#2991) — Nach dem Abbrechen lässt sich der Dialog „Als erledigt markieren“ in der Aufgabenübersicht erneut öffnen und bedienen, bisher blieben seine Knöpfe gesperrt. Die offline gespeicherte Aufgabenliste zeigt die Aufgaben-ID wie die Online-Liste.
 - **Artikelstatistik bei Aufbewahrungssperre** (#2979) — Artikel mit aktiver Aufbewahrungssperre zählen in der Artikelstatistik nicht mehr mit, wie schon in Übersicht und Redaktion. Nach Aufhebung der Sperre zählen sie wieder.
+- **Legal Hold schützt Akten durchgängig** (#3123) — Gesperrte Personen, Fälle, Kontakte und Aufgaben zeigen „Aufbewahrungssperre (Legal Hold) · Schreibgeschützt“ und bieten keine Bearbeitung mehr an, neue Kontakte zu einer gesperrten Person bleiben möglich. Auch Offline-Abgleich, Bereinigungsläufe und das Löschen älterer Dateifassungen lassen gesperrte Daten unverändert.
+- **Uhrzeiten am Tag der Zeitumstellung** (#2982) — Offline erfasste Kontakte fragen in der doppelten Stunde im Herbst nach Sommer- oder Winterzeit und weisen eine Uhrzeit in der übersprungenen Stunde im Frühjahr zurück.
+- **Kurzer Serverausfall** (#2983) — Antwortet der Server ohne Wartungshinweis mit 502, 503 oder 504, zeigt die installierte App die lokale Ansicht statt einer Fehlerseite.
 
 ## [0.99.12] - 2026-11-28
 

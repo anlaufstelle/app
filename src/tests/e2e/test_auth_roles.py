@@ -46,7 +46,7 @@ class TestLoginAllRoles:
         assert page.locator("h1").inner_text() == "Zeitstrom"
         nav = page.locator("nav[aria-label='Hauptnavigation']")
         # Nav-Link „Zeitstrom" — strict, nicht der Create-Dropdown-Subtitle
-        assert nav.locator("a[href='/timeline/']:has-text('Zeitstrom')").first.is_visible()
+        assert nav.locator("a[href='/']:has-text('Zeitstrom')").first.is_visible()
 
     @pytest.mark.smoke
     def test_lead_login(self, lead_page):
@@ -68,7 +68,7 @@ class TestLoginAllRoles:
         page = assistant_page
         assert page.locator("h1").inner_text() == "Zeitstrom"
         nav = page.locator("nav[aria-label='Hauptnavigation']")
-        assert nav.locator("a[href='/timeline/']:has-text('Zeitstrom')").first.is_visible()
+        assert nav.locator("a[href='/']:has-text('Zeitstrom')").first.is_visible()
 
 
 class TestPasswordChangePage:
@@ -333,8 +333,8 @@ class TestZZAccountLockout:
             page.fill('input[name="username"]', "lena")
             page.fill('input[name="password"]', SEED_PASSWORD)
             page.click('#login-form button[type="submit"]')
-            page.wait_for_url(f"{base_url}/")
-            assert page.url == f"{base_url}/"
+            page.wait_for_url(f"{base_url}/start/")
+            assert page.url == f"{base_url}/start/"
         finally:
             context.close()
 

@@ -147,7 +147,6 @@ WIDGET_LABELS = {
 
 
 WIDGET_MODULES = {
-    "bans": "clients",
     "handover": "handover",
     "storage": "file_vault",
     "my_tasks": "workitems",

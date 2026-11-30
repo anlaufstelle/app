@@ -160,7 +160,7 @@ def test_offline_native_form_post_lands_on_a_full_page(browser, base_url):
 
         # The navigation stays usable offline.
         page.locator('[data-testid="offline-nav-zeitstrom"]').click()
-        page.wait_for_url(f"{base_url}/timeline/")
+        page.wait_for_url(f"{base_url}/")
         expect(page.locator('[data-testid="offline-nav"]')).to_be_visible()
 
         # The offline page loads sw-register.js: back online, a waiting worker is activated on it

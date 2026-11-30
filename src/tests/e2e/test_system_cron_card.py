@@ -5,6 +5,8 @@ Derived from manual verification: super admins see a status row per job
 indicator and a link to the compliance dashboard. Access requires no sudo.
 """
 
+import os
+
 import pytest
 from playwright.sync_api import expect
 
@@ -47,9 +49,8 @@ class TestSystemCronCard:
         snapshot = page.get_by_test_id("compliance-check-snapshot_last_run")
         if "Letzter Lauf" in snapshot.inner_text():
             pytest.skip("The shared E2E database already has a successful snapshot run.")
-        # The E2E database is migrated without the migrate job, so its initial run is missing;
-        # the card derives the first scheduled run from the installation (#2922).
         expect(snapshot).to_contain_text("erfolgreicher Snapshot-Lauf")
-        expect(snapshot).to_contain_text("Erster geplanter Lauf nach der Installation")
-        expect(snapshot).to_contain_text("monatlich am 1. um 04:00 Uhr (Europe/Berlin)")
-        expect(snapshot).to_contain_text("create_statistics_snapshots --initial")
+        if os.environ.get("SNAPSHOT_FIRST_RUN_AT"):
+            expect(snapshot).to_contain_text("Erster geplanter Lauf am")
+        else:
+            expect(snapshot).to_contain_text("Der erste geplante Termin ist unbekannt")

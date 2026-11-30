@@ -196,7 +196,7 @@ class TestRoleDashboardView:
 
     def test_tally_submission_returns_to_start_and_keeps_the_counts_separate(self, client, staff_user, sample_event):
         self._login(client, staff_user)
-        url = reverse("core:home")
+        url = reverse("core:dashboard")
         dashboard = client.get(url)
         state = dashboard.context
         tally = state["tally_summary"]

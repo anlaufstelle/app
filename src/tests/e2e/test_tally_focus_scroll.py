@@ -131,7 +131,7 @@ def test_undo_button_shows_a_space_before_the_countdown(staff_page, base_url, vi
     """The rendered label reads "Rückgängig · 60 s" - the flex button must not swallow the space."""
     page = staff_page
     page.set_viewport_size(VIEWPORTS[viewport_name])
-    page.goto(f"{base_url}/timeline/", wait_until="domcontentloaded")
+    page.goto(f"{base_url}/zeitstrom/", wait_until="domcontentloaded")
     tile = tally_tile(page, "Kontakt")
     _stroke(page, tile)
 
@@ -184,7 +184,7 @@ class TestTallyStrokeKeepsPlace:
 
     def _open(self, page, base_url, viewport_name):
         page.set_viewport_size(VIEWPORTS[viewport_name])
-        page.goto(f"{base_url}/timeline/", wait_until="domcontentloaded")
+        page.goto(f"{base_url}/zeitstrom/", wait_until="domcontentloaded")
         tile = tally_tile(page, "Kontakt")
         expect(tile).to_be_visible()
         page.evaluate("() => window.scrollTo(0, 0)")
@@ -385,7 +385,7 @@ def test_offline_replay_reload_keeps_scroll_and_leaves_the_focus_alone(browser, 
     page.set_default_timeout(30000)
     try:
         do_real_login(page, base_url)
-        page.goto(f"{base_url}/timeline/", wait_until="domcontentloaded")
+        page.goto(f"{base_url}/zeitstrom/", wait_until="domcontentloaded")
         page.wait_for_function(
             "() => !!(window.crypto_session && window.offlineStore"
             " && window.syncOrchestrator && window.offlineTallyUi)",

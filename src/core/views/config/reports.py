@@ -4,6 +4,7 @@ from django.shortcuts import redirect
 from django.utils.decorators import method_decorator
 from django.utils.translation import gettext as _
 from django.views.generic import TemplateView
+from django_ratelimit.decorators import ratelimit
 
 from core.constants import RATELIMIT_MUTATION
 from core.reporting.presentation import (
@@ -22,7 +23,6 @@ from core.services.config.report_display import (
     save_report_columns,
     save_report_display,
 )
-from core.utils.ratelimit import ratelimit
 from core.views.mixins import FacilityAdminRequiredMixin
 
 

@@ -210,7 +210,7 @@ class TestRotationAtMfaVerify:
         response = client.post("/mfa/verify/", {"token": _valid_token(device)})
 
         assert response.status_code == 302
-        assert response.url == "/"
+        assert response.url == "/start/"
         after = dict(client.session.items())
         assert after[LAST_RENEWAL_KEY] == before[LAST_RENEWAL_KEY]
         assert after[ABSOLUTE_DEADLINE_KEY] == before[ABSOLUTE_DEADLINE_KEY]
@@ -246,7 +246,7 @@ class TestRotationAtMfaVerify:
         response = client.post("/mfa/verify/", {"token": codes[0], "mode": "backup"})
 
         assert response.status_code == 302
-        assert response.url == "/"
+        assert response.url == "/start/"
         after = dict(client.session.items())
         assert after[LAST_RENEWAL_KEY] == before[LAST_RENEWAL_KEY]
         assert after[ABSOLUTE_DEADLINE_KEY] == before[ABSOLUTE_DEADLINE_KEY]
@@ -432,7 +432,7 @@ class TestRotationAtWebAuthnAssertion:
         assert response.status_code == 200
         payload = json.loads(response.content)
         assert payload["id"] == credential.pk
-        assert payload["redirect_url"] == "/"
+        assert payload["redirect_url"] == "/start/"
 
         session = client.session
         assert session.get("mfa_verified") is True

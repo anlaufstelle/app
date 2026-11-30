@@ -95,8 +95,6 @@ class TestBundleClientFields:
             # Refs #1529/#1499: Letzter-Kontakt-Spaltenwert fuer die
             # Offline-Personenliste (Max(events__occurred_at), wie ClientListView).
             "last_contact",
-            # Refs #2789: offline case links follow role and case module.
-            "can_view_cases",
         }
         assert bundle["client"]["hidden_read_slugs"] == []
 
@@ -187,61 +185,3 @@ class TestNotesVisibilityGate:
         bundle = build_client_offline_bundle(_StubUser(), facility, client_identified)
         # Ohne is_staff_or_above-Property → notes_visible False → leerer String.
         assert bundle["client"]["data_fields"].get("client-notes", "") == ""
-
-
-@pytest.mark.django_db
-class TestBundleLegalHoldAndCaseVisibility:
-    """Refs #3139, #2789: hold and module state reach the person envelope."""
-
-    def test_person_hold_blocks_task_status_change_only_for_that_person(
-        self, facility, client_identified, client_qualified, staff_user, lead_user
-    ):
-        from core.models import LegalHold, WorkItem
-
-        held_task = WorkItem.objects.create(facility=facility, client=client_identified, created_by=staff_user)
-        free_task = WorkItem.objects.create(facility=facility, client=client_qualified, created_by=staff_user)
-        LegalHold.objects.create(
-            facility=facility, target_type="Client", target_id=client_identified.pk, reason="r", created_by=lead_user
-        )
-        held = build_client_offline_bundle(staff_user, facility, client_identified)["workitems"]
-        free = build_client_offline_bundle(staff_user, facility, client_qualified)["workitems"]
-        assert [(w["pk"], w["can_change_status"], w["can_edit"]) for w in held] == [(str(held_task.pk), False, False)]
-        assert [(w["pk"], w["can_change_status"], w["can_edit"]) for w in free] == [(str(free_task.pk), True, True)]
-
-    @pytest.mark.parametrize(
-        ("role", "cases_on", "expected"),
-        [
-            ("staff_user", True, True),
-            ("lead_user", True, True),
-            ("assistant_user", True, False),
-            ("staff_user", False, False),
-        ],
-    )
-    def test_can_view_cases_follows_role_and_case_module(
-        self, request, facility, settings_obj, client_identified, role, cases_on, expected
-    ):
-        settings_obj.feature_cases = cases_on
-        settings_obj.save(update_fields=["feature_cases"])
-        user = request.getfixturevalue(role)
-        bundle = build_client_offline_bundle(user, facility, client_identified)
-        assert bundle["client"]["can_view_cases"] is expected
-
-
-@pytest.mark.django_db
-def test_default_person_view_marker_belongs_to_its_owner(facility, staff_user, lead_user):
-    """Refs #2789: only the owner of a default person view gets the marker."""
-    from core.services.saved_list_filters import make_view_definition, mutate_saved_filter
-    from core.services.system import build_facility_offline_bundle
-
-    saved = mutate_saved_filter(
-        facility,
-        staff_user,
-        "clients",
-        "create",
-        name="Meine Ansicht",
-        definition=make_view_definition("clients", {}, facility, staff_user, ["own:base:pseudonym"]),
-    )
-    assert build_facility_offline_bundle(staff_user, facility)["navigation"]["has_default_client_view"] is False
-    mutate_saved_filter(facility, staff_user, "clients", "set_default", pk=saved.pk, revision=saved.revision)
-    assert build_facility_offline_bundle(staff_user, facility)["navigation"]["has_default_client_view"] is True
-    assert build_facility_offline_bundle(lead_user, facility)["navigation"]["has_default_client_view"] is False

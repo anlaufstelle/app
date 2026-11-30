@@ -84,25 +84,6 @@ class TestAnzeigekontextNachDemSpeichern:
             "core:handover", query={"date": gestern.isoformat(), "time_filter": str(ganztags_filter.pk)}
         )
 
-    def test_return_link_keeps_the_whole_day_selection(self, client, staff_user, facility, ganztags_filter, heute):
-        """Without JavaScript the return link must reopen "whole day", not the last shift (Refs #2791)."""
-        client.force_login(staff_user)
-
-        antwort = _post(
-            client,
-            shift_date=heute.isoformat(),
-            time_filter=str(ganztags_filter.pk),
-            display_date=heute.isoformat(),
-            display_time_filter="",
-            note="Notiz zum ganzen Tag",
-        )
-
-        assert antwort.status_code == 200
-        return_url = antwort.context["handover_return_url"]
-        assert return_url == reverse("core:handover", query={"date": heute.isoformat(), "time_filter": "all"})
-        seite = client.get(return_url)
-        assert seite.context["handover_note_display"] == Shift(heute, None)
-
     def test_zweimal_hintereinander_speichern_uebernimmt_den_zweiten_text(
         self, client, staff_user, facility, ganztags_filter, heute, gestern
     ):

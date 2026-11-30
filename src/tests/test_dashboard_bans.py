@@ -29,8 +29,7 @@ def test_dashboard_ban_controls_and_live_refresh(client, staff_user, facility, a
     assert response.context["dashboard_bans_open"]
 
     fingerprint = ban_list_fingerprint(staff_user, facility, get_active_bans(facility, user=staff_user))
-    # Without HTMX the form returns to the home address (Refs #2991).
-    assert client.post(url, {"ban_details": f"hide:{fingerprint}"}).url == reverse("core:home")
+    assert client.post(url, {"ban_details": f"hide:{fingerprint}"}).url == url
     assert not client.get(url).context["dashboard_bans_open"]
     assert staff_user.__class__.objects.get(pk=staff_user.pk).ban_details_fingerprint == ""
 

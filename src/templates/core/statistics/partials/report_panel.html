@@ -40,7 +40,6 @@ Vorschau eines Reporting-Backends. Rendert das Ergebnis von
         {% if report_chart_has_gaps %}<span class="text-ink-muted">{% trans "— Unterdrückter Wert" %}</span>{% endif %}
     </figcaption>
     <div class="max-h-[32rem] overflow-auto" tabindex="0" role="region" aria-label="{{ report_chart_series_label }}">
-        <p class="sr-only">{% trans "Die genauen Werte stehen unten unter „Daten als Tabelle“." %}</p>
         <div class="relative" data-report-chart-plot>
             <canvas class="text-ink" aria-hidden="true"></canvas>
         </div>
