@@ -20,21 +20,6 @@ def client_export_value(value):
     return _(ATTACHMENT_FIELD_PLACEHOLDER) if value == ATTACHMENT_FIELD_PLACEHOLDER else value
 
 
-@register.filter
-def budget_duration(minutes):
-    """Minutes as hours and minutes for the case time budget, negative with a sign (Refs #2800)."""
-    from django.utils.formats import number_format
-
-    value = round(minutes, 2)
-    sign = "-" if value < 0 else ""
-    hours, rest = divmod(abs(value), 60)
-    rest = round(rest, 2)
-    rest_text = number_format(int(rest) if rest == int(rest) else rest)
-    if not hours:
-        return sign + _("%(minutes)s Min.") % {"minutes": rest_text}
-    return sign + _("%(hours)s Std. %(minutes)s Min.") % {"hours": int(hours), "minutes": rest_text}
-
-
 @register.simple_tag
 def stopwatch_attrs():
     """Stopwatch marker and labels for the shared input of the offline form (Refs #2783)."""

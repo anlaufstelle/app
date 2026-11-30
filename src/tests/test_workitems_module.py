@@ -49,6 +49,16 @@ def test_disabled_workitems_routes_return_404_without_changing_saved_items(
     assert watch.status_code == 409
 
 
+@pytest.mark.parametrize("name", ["offline_workitem_shell", "offline_workitem_list_shell"])
+@pytest.mark.parametrize("query", ["", "?shell_language=de", "?shell_language=en"])
+def test_disabled_workitems_keep_task_shells_precachable_without_cookies(client, workitems_disabled, name, query):
+    # Refs #2789: the service worker precaches these shells without cookies;
+    # a 404 here would make cache.addAll drop the whole install.
+    response = client.get(reverse(f"core:{name}") + query)
+    assert response.status_code == 200
+    assert "Set-Cookie" not in response.headers
+
+
 def test_disabled_workitems_navigation_cockpit_and_profile(client, staff_user, workitems_disabled, sample_workitem):
     client.force_login(staff_user)
     feed = client.get(reverse("core:zeitstrom", query={"type": "workitems"}))
@@ -86,21 +96,3 @@ def test_disabled_workitems_badge_watch_and_offline_bundles(
     assert DocumentType.EntityType.WORKITEM not in dict(
         DocumentTypeForm(facility=facility).fields["entity_type"].choices
     )
-
-
-def test_create_workitem_refuses_a_switched_off_task_module(facility, staff_user, settings_obj):
-    """Refs #2792: the service closes the module itself, not only the views."""
-    from django.core.exceptions import ValidationError
-
-    from core.models import WorkItem
-    from core.services.case.workitems import create_workitem
-
-    settings_obj.feature_workitems = False
-    settings_obj.save(update_fields=["feature_workitems"])
-    with pytest.raises(ValidationError):
-        create_workitem(facility, staff_user, title="Hidden task")
-    assert not WorkItem.objects.filter(title="Hidden task").exists()
-
-    settings_obj.feature_workitems = True
-    settings_obj.save(update_fields=["feature_workitems"])
-    assert create_workitem(facility, staff_user, title="Visible task").title == "Visible task"

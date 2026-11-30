@@ -162,12 +162,9 @@ class Command(BaseCommand):
                 files_skipped += len(skipped_files)
                 continue
             with transaction.atomic():
-                # A dry run only reads and must not block writers or the
-                # configuration gate; the real run decides under the locks.
-                if not dry_run:
-                    entity = _lock_current_record(entity)
-                    if entity is None:
-                        continue
+                entity = _lock_current_record(entity)
+                if entity is None:
+                    continue
                 new_data, removed, skipped_files = _purge_entity_data_json(entity)
                 files_skipped += len(skipped_files)
                 if not removed:

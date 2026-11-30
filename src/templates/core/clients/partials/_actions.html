@@ -44,8 +44,9 @@ vollen Labels bleiben (WCAG 2.5.3, siehe components/_action_button.html).
 {% trans "Kontakt" as short_contact %}
 {% trans "Aufgabe" as short_task %}
 
-{# Refs #3123: a new standalone contact stays allowed during a person hold (1db5cde21). #}
+{% if not active_client_hold %}
 {% include "components/_action_button.html" with variant=variant position="primary" base_url=event_create_url query_param_name="client" query_param_value=client.pk label=label_contact label_short=short_contact testid="client-action-contact" icon_path="M7 8h10M7 12h4m1 8l-4-4H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-5l-4 4z" highlight=True %}
+{% endif %}
 {% if user.is_staff_or_above %}
 {% if not active_client_hold and "workitems" in features %}
 {% include "components/_action_button.html" with variant=variant position="primary" base_url=workitem_create_url query_param_name="client" query_param_value=client.pk label=label_task label_short=short_task testid="client-action-task" icon_path="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4" %}

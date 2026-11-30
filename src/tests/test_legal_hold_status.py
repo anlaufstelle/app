@@ -106,9 +106,8 @@ def test_person_hold_hides_linked_writes_but_keeps_read_and_hold_actions(
     links = {
         "client": (
             client_identified.pk,
-            ("client-action-edit", "client-action-task", "client-new-case-link"),
-            # A new standalone contact stays allowed during a person hold (Refs #3123, 1db5cde21).
-            ("client-action-contact", "client-export-pdf-link", "client-export-json-link"),
+            ("client-action-contact", "client-action-edit", "client-action-task", "client-new-case-link"),
+            ("client-export-pdf-link", "client-export-json-link"),
         ),
         "event": (
             case_event.pk,
@@ -145,8 +144,6 @@ def test_person_hold_hides_linked_writes_but_keeps_read_and_hold_actions(
             assert workitem_status_url not in content
         else:
             assert "Legal Hold verwalten" in content
-        if entity == "client":
-            assert f"{reverse('core:event_create')}?client={client_identified.pk}" in content
 
 
 @pytest.mark.parametrize(("customized", "target_type"), ((False, "Case"), (True, "Event")))
