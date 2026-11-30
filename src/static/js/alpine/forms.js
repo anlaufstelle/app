@@ -659,6 +659,10 @@ document.addEventListener("alpine:init", () => {
                 },
                 updateAnonymousAllowed(selectEl) {
                     if (!selectEl) return;
+                    // The stage is evaluated after the type fields swap, so a search
+                    // typed meanwhile ran with the previous type's contact level:
+                    // repeat it for the new type instead of dropping it.
+                    const repeatSearch = this.show && this.unconfirmedQuery;
                     this.resetSearch();
                     this._updateStageInfo(selectEl);
                     if (this.minStage && this.selectedId) {
@@ -675,6 +679,7 @@ document.addEventListener("alpine:init", () => {
                     } else if (!this.minStage) {
                         this.selectionCleared = false;
                     }
+                    if (repeatSearch) this.fetchResults();
                 },
                 afterSelect(item) {
                     this.loadCasesForClient(item.id);
