@@ -273,14 +273,14 @@
     }
 
     /*
-     * Refs #1351/#1384 (M8/Task 4): Nutzeraktion "Erneut versuchen" fuer ein
-     * dead Event. Ging das Event serverseitig NIE existieren (Envelope-Flag
-     * `wasNew`) und starb es aus einem Grund, der auf eine reparable
-     * Eingabe hindeutet (`invalid`/`unexpected-response`), geht es zurueck
-     * auf "new" — der naechste Replay laeuft ueber /events/new/. Alle
-     * anderen Faelle (insbesondere `not-found`/`forbidden`, oder ein Event,
-     * das serverseitig bereits existierte) gehen auf "modified" zurueck
-     * (naechster Replay ueber /events/<pk>/edit/).
+     * Refs #1351/#1384 (M8/Task 4): user action "Erneut versuchen" for a
+     * dead entry. An entry the server never had (envelope flag `wasNew`)
+     * goes back to "new", so the next replay uses the create route. An entry
+     * that already existed on the server goes back to "modified" (next
+     * replay via /<pk>/edit/).
+     * Refs #2789: this holds after `not-found` too. A disabled module answers
+     * the create route with 404; the edit route of a local key never exists,
+     * while the create route works again once the module is back on.
      */
     async function retryDeadEvent(pk) {
         const crypto = _crypto();
@@ -294,9 +294,7 @@
             await db.events.delete(pk);
             return null;
         }
-        const backToNew =
-            envelope.wasNew === true &&
-            (envelope.deadReason === "invalid" || envelope.deadReason === "unexpected-response");
+        const backToNew = envelope.wasNew === true;
         const nextStatus = backToNew ? "new" : "modified";
         delete envelope.deadReason;
         await db.events.put({
