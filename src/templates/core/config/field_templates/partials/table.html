@@ -53,13 +53,17 @@
                 </td>
                 <td data-label="{% trans 'Aktionen' %}" class="sm:text-right sm:whitespace-nowrap">
                     {% include "core/config/field_templates/partials/_copy_link.html" with source=ft only %}
+                    {% if ft.is_active %}
+                    <a href="{% url 'core:config_fieldtemplate_toggle' ft.pk %}" class="text-[12px] text-ink-muted hover:text-accent" data-testid="fieldtemplate-toggle-btn">{% trans "Deaktivieren" %}</a>
+                    {% else %}
                     <form method="post" action="{% url 'core:config_fieldtemplate_toggle' ft.pk %}" class="inline">
                         {% csrf_token %}
-                        <input type="hidden" name="active" value="{% if ft.is_active %}0{% else %}1{% endif %}">
+                        <input type="hidden" name="active" value="1">
                         <button type="submit" class="text-[12px] text-ink-muted hover:text-accent" data-testid="fieldtemplate-toggle-btn">
-                            {% if ft.is_active %}{% trans "Deaktivieren" %}{% else %}{% trans "Aktivieren" %}{% endif %}
+                            {% trans "Aktivieren" %}
                         </button>
                     </form>
+                    {% endif %}
                     <a href="{% url 'core:config_fieldtemplate_delete' ft.pk %}" class="text-[12px] text-red-600 hover:underline ml-3" data-testid="fieldtemplate-delete-link">{% trans "Löschen" %}</a>
                 </td>
             </tr>

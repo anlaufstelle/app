@@ -41,10 +41,13 @@ components/_action_button.html).
 {% trans "Kontakt" as short_contact %}
 {% trans "Aufgabe" as short_task %}
 
+{% if not active_legal_hold %}
 {% include "components/_action_button.html" with variant=variant position="primary" base_url=event_create_url query_param_name="case" query_param_value=case.pk label=label_contact label_short=short_contact testid="case-action-contact" icon_path="M7 8h10M7 12h4m1 8l-4-4H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-5l-4 4z" highlight=True %}
-{% if "workitems" in features %}
+{% endif %}
+{% if not active_client_hold and "workitems" in features %}
 {% include "components/_action_button.html" with variant=variant position="primary" base_url=workitem_create_url query_param_name="client" query_param_value=case.client.pk label=label_task label_short=short_task testid="case-action-task" icon_path="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4" %}
 {% endif %}
+{% if not active_legal_hold %}
 {% include "components/_action_button.html" with variant=variant position="primary" base_url=case_update_url label=label_edit testid="case-action-edit" icon_path="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" %}
 
 {# Refs #1059 (A11Y-015): Escape schliesst das Menue und gibt den Fokus an #}
@@ -76,3 +79,4 @@ components/_action_button.html).
         {% include "core/cases/partials/delete_request_action.html" with action_class="flex items-center min-h-[44px] px-4 py-2 text-[13px] text-ink hover:bg-canvas" %}
     </div>
 </div>
+{% endif %}

@@ -401,7 +401,7 @@ class DynamicDataForm(forms.Form):
         # verlassen sich z. B. der Serienerfassungs-Autofocus und alle
         # "erstes Feld"-Konsumenten). Ein flaches ``order_by("sort_order")``
         # hätte Ties zwischen Innen-Indizes und Globalpositionen.
-        dtf_qs = block_ordered_dtf_queryset(document_type).filter(field_template__is_active=True)
+        dtf_qs = self._field_assignments(document_type).filter(field_template__is_active=True)
 
         for dtf in dtf_qs:
             ft = dtf.field_template
@@ -428,6 +428,9 @@ class DynamicDataForm(forms.Form):
             ft = self._field_templates[slug]
             self.fields[slug].required = False
             self.fields[slug].is_conditionally_required = ft.is_required  # type: ignore[attr-defined]
+
+    def _field_assignments(self, document_type):
+        return block_ordered_dtf_queryset(document_type)
 
     def grouped_fields(self) -> list[tuple[FieldGroup | None, list[BoundField]]]:
         """Gebundene Felder als **interleavte Block-Sequenz** (M0/P4 + #1713).

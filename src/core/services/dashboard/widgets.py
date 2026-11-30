@@ -5,11 +5,12 @@ from datetime import timedelta
 from django.urls import reverse
 from django.utils import timezone
 
-from core.models import DocumentType
+from core.models import DocumentType, TimeFilter
 from core.services.dashboard.focus_box import dashboard_my_reminders
 from core.services.dashboard.layout import QUICK_TEMPLATE_WIDGETS
 from core.services.dashboard.quick_templates import list_templates_for_user, template_url
 from core.services.dashboard.recently_edited import dashboard_recently_edited
+from core.services.day_window import dashboard_day_window
 from core.services.events.feed import events_for_feed_read
 from core.services.saved_list_filters import dashboard_pinned_views
 
@@ -55,7 +56,8 @@ def _quick_template_panels(widgets, facility, user):
     return panels
 
 
-def dashboard_widget_context(widgets, facility, user):
+def dashboard_widget_context(widgets, request, *, time_filters=None):
+    facility, user = request.current_facility, request.user
     if facility is None or user.facility_id != facility.pk:
         return {}
 
@@ -68,4 +70,8 @@ def dashboard_widget_context(widgets, facility, user):
         context["recently_edited"] = dashboard_recently_edited(facility, user)
     if "critical_events" in widgets:
         context["critical_events"] = _critical_events(facility, user)
+    if "day_window" in widgets:
+        if time_filters is None:
+            time_filters = TimeFilter.objects.for_facility(facility).filter(is_active=True).order_by("sort_order", "pk")
+        context["day_window"] = dashboard_day_window(request.GET, time_filters)
     return context

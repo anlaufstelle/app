@@ -2009,6 +2009,13 @@
     "rationale": "This module tests the command from the development-only nightly performance workflow."
   },
   {
+    "nodeid": "src/tests/test_perf_write_fixture_guard.py",
+    "profile": "public",
+    "reason": "Public snapshot excludes scripts/dev/prepare_perf_write_fixture.py",
+    "exclusion": "scripts/dev/prepare_perf_write_fixture.py",
+    "rationale": "This module tests the guard of a development-only helper script for the nightly performance run."
+  },
+  {
     "nodeid": "src/tests/test_release_checklist_tooling_docs.py",
     "profile": "public",
     "reason": "docs/dev/, scripts/dev/ not in the public snapshot",

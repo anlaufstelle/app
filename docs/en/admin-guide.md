@@ -819,7 +819,7 @@ Enabling a type does not override visibility rules: it appears only to roles tha
 
 #### Knowledge base article types
 
-With the entity type **Knowledge article** you create article types, for example "Guide" and "Checklist". Every new type receives the protected core fields title, category and content, which all article types share. You assign further field templates on the type's detail page with **Assign field** and remove them there. Only active, unencrypted field templates with sensitivity Normal and without file upload are offered, because every role from Assistant upwards reads articles. Article types are always active and have sensitivity Normal; the edit form locks both settings. They belong to no report and can be neither deactivated nor deleted. A field template that holds saved article values cannot be removed from the type; deactivate it instead, and the values are kept. Fields saved empty and unticked yes/no fields do not count as saved values. If a facility has several article types, editors choose the type when they create an article ([User Guide § 2c](user-guide.md#2c-knowledge-base)).
+With the entity type **Knowledge article** you create article types, for example "Guide" and "Checklist". Every new type receives the protected core fields title, category and content, which all article types share. The type's detail page lists them under **Core fields**; they can be neither removed nor grouped, reordered or used as the target of a condition. You manage further field templates in the same field board as for the other documentation types: you assign them, group them in field groups, show them only when needed through visibility conditions and check the form in the role preview. Active field templates without file upload are offered. Which roles read an article and its additional fields depends on the sensitivity level of the type and of the fields; additional fields can be stored encrypted. Article types are always active; the edit form locks this setting. They belong to no report and can be neither deactivated nor deleted. A field template that holds saved article values cannot be removed from the type: the confirmation page for **Remove** already names the block and points to deactivating the field template, which keeps the values (see [Check usage, deactivate and remove](#check-usage-deactivate-and-remove)). Fields saved empty and unticked yes/no fields do not count as saved values. If a facility has several article types, editors choose the type when they create an article ([User Guide § 2c](user-guide.md#2c-knowledge-base)). The reading view shows the additional fields in the same order and with the same field groups as the form.
 
 > **Rolling back an update:** Migration `0213_knowledge_article_types` lifts the limit of one article type per facility. Rolling back past this migration stops with a message while any facility has several article types. The application can neither delete nor merge article types: before a rollback, take a backup, then reassign the articles of the extra types to a remaining type directly in the database and delete the extra types with their field assignments there. Values of their additional fields stay stored but are no longer displayed.
 
@@ -968,15 +968,26 @@ docker compose -f docker-compose.prod.yml run --rm maintenance rebuild_search_te
 docker compose -f docker-compose.prod.yml run --rm maintenance rebuild_search_text --facility <UUID>
 ```
 
+#### Check usage, deactivate and remove
+
+The edit and delete pages of a field template show under **Usage** which documentation types it is assigned to and in which **Visibility conditions** it appears as **Source field** or **Target field**. Each entry links to the documentation type or to the condition. In the field board, a field's name opens its field template.
+
+**Deactivate** in the field template overview and **Remove** in the field board change nothing yet; they open a confirmation page with the same usage overview:
+
+- **Deactivate field template** applies to all assigned types. The field template disappears from the forms; stored values are kept. Conditions with this field template are not evaluated while it is inactive; if this drops all conditions of a required field, the field is required unconditionally again. Only **Deactivate** on the confirmation page applies the change; **Activate** in the overview reverts it.
+- **Remove field assignment** applies to this one documentation type only. The page names the conditions that will be deleted and the number of entries that keep their stored value; these values then appear as "No longer assigned" (see below). For article types with stored article values in this field, the page names the block instead and points to deactivating. Only **Remove assignment** applies the change; **Cancel** returns to the type.
+
+Both confirmation pages are available only to the application support of the own facility.
+
 #### Deletion Protection for Existing Data
 
 Fields that already have values stored in events, clients or cases **cannot simply be deleted**. Attempting to remove a field template triggers a protection mechanism that checks for stored values. If the field really has to go, a data migration must run first to clean up the values or move them into another field.
 
-> **Pragmatic alternative:** Rather than deleting, disable the field in the document type mapping -- existing data is preserved, new events/clients/cases will no longer be offered the field.
+> **Pragmatic alternative:** Rather than deleting, deactivate the field template (**Deactivate** in the field template overview with its confirmation page, or the **Active** switch on the field template; the assignment to the document type has no active flag of its own) -- existing data is preserved, new events/clients/cases will no longer be offered the field.
 
 ##### Orphaned Field Values ("No longer assigned")
 
-If only the **assignment** of a field template to a document type is removed (rather than the field template itself being deleted), the values already captured remain stored under their slug in the records (`data_json`). Such values are considered **orphaned**: for clients, cases and events they are shown in a separate **"No longer assigned fields"** section in the detail view and are listed in a dedicated section of the GDPR data access export (Art. 15) -- so they do not disappear unnoticed. The visibility and encryption of an orphaned value still follow its field template (which is kept alive by the deletion protection as long as data exists under its slug): a field once classified as "high"/"elevated" remains restricted in visibility even when orphaned.
+If only the **assignment** of a field template to a document type is removed (**Remove** in the field board and **Remove assignment** on the confirmation page, rather than the field template itself being deleted), the values already captured remain stored under their slug in the records (`data_json`). Such values are considered **orphaned**: for clients, cases and events they are shown in a separate **"No longer assigned fields"** section in the detail view and are listed in a dedicated section of the GDPR data access export (Art. 15) -- so they do not disappear unnoticed. The visibility and encryption of an orphaned value still follow its field template (which is kept alive by the deletion protection as long as data exists under its slug): a field once classified as "high"/"elevated" remains restricted in visibility even when orphaned.
 
 To finally **remove** orphaned values (data minimisation, once they are no longer needed), use the maintenance command **`purge_orphan_field_data`**. It removes, from clients, cases and events, exactly those `data_json` keys whose slug no longer belongs to the current field assignment of their type; assigned values (including encrypted ones) are left untouched, and records without a document type are only counted. `--dry-run` shows the effect without writing. Like the other maintenance commands (e.g. `reencrypt_fields`, § 2.9), it must run with the **admin DB role** and otherwise aborts with a clear message (Row Level Security). Execution: see `docs/ops-runbook.md` § 3.5.
 
@@ -1233,7 +1244,7 @@ Requests rejected by the rate limit (HTTP 429) write at most one `RATE_LIMITED` 
 
 ### 2.8 Quick Templates
 
-**Quick templates** are prefilled values for recurring patterns (e.g. "Counseling 30 min", "Standard check-in"). The team picks them at the top of the create form for contacts, people, cases, episodes, tasks and knowledge articles; contact templates are also offered by a home page widget.
+**Quick templates** are prefilled values for recurring patterns (e.g. "Counseling 30 min", "Standard check-in"). The team picks them at the top of the create form for contacts, people, cases, episodes, tasks and knowledge articles. On the home page, every account can also add one quick template widget per area (**Contact quick templates**, **Person quick templates**, **Case quick templates**, **Episode quick templates**, **Task quick templates** and **Article quick templates**); only widgets for areas whose templates the role may use are offered.
 
 **User-facing documentation:** [User Guide § 3 -- Quick Templates](user-guide.md#quick-templates).
 
@@ -2187,6 +2198,8 @@ Person/case holds also protect their events. System administration can lift hold
 at `/system/legal-holds/`. Proposal cards remain an additional path; no separate
 proposal cron is required.
 
+Protected records show **Legal hold** and **Read-only** below the heading. People with read access can still see the protected content. An active hold blocks changes to protected records, affected links and file versions. Synchronization rejects any draft change that became blocked before the offline device reconnected.
+
 Active holds also protect audit rows of held targets. Art. 18 protects events,
 person anonymization and history redaction in the retention run. Both forms of
 protection are checked separately; manual four-eyes deletion under Art. 17 remains
@@ -2662,5 +2675,5 @@ Person anonymization clears these dynamic fields as well as related titles and g
 
 <!-- translation-source: docs/admin-guide.md -->
 <!-- translation-version: v0.99.12 -->
-<!-- source-hash: 9c78ec0b845117bce753022bd8214b1f5bb98628 -->
-<!-- translation-date: 2026-11-21 -->
+<!-- source-hash: cda73c942bee25e449ea2a6ce3221b9daec2eaf4 -->
+<!-- translation-date: 2026-11-29 -->

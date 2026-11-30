@@ -38,6 +38,10 @@
     <div class="md:col-span-3">
         {% include "core/dashboard/partials/quick_templates.html" with panel=template_panel only %}
     </div>
+    {% elif widget == "day_window" %}
+    <div class="md:col-span-3" data-dashboard-widget="{{ widget }}">
+        {% include "core/dashboard/partials/day_window.html" with day_window=day_window only %}
+    </div>
     {% elif widget == "statistics" %}
     <a href="{% url 'core:statistics' %}" class="card p-4 hover:border-accent transition-colors block">
         <div class="text-[12px] text-ink-muted uppercase tracking-wide">{% trans "Statistik" %}</div>

@@ -56,6 +56,8 @@
             {% endif %}
             {% elif template_panel %}
             {% include "core/dashboard/partials/quick_templates.html" with panel=template_panel only %}
+            {% elif widget == "day_window" %}
+            {% include "core/dashboard/partials/day_window.html" with day_window=day_window only %}
             {% elif widget == "feed" %}
             <section class="min-w-0 rounded-[10px] border border-subtle bg-surface p-4" aria-labelledby="dashboard-feed-heading">
                 <div class="mb-2 flex flex-wrap items-center justify-between gap-x-4">

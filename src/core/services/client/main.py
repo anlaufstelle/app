@@ -18,6 +18,7 @@ from core.retention.legal_holds import (
     active_legal_holds,
     assert_record_unheld,
     client_has_active_hold,
+    event_has_active_hold,
     exclude_clients_with_active_holds,
     redact_unheld_activity_context,
 )
@@ -655,6 +656,25 @@ def _redact_merged_source_references(client) -> None:
     from core.models.event import Event
     from core.models.retention import LegalHold, RetentionProposal
 
+    # Moved events belong to another person now. Lock the events before any
+    # activity or audit rows. Event, case and person hold placement all lock
+    # the events they protect before writing the hold.
+    moved_events = (
+        Event.objects.for_facility(client.facility_id)
+        .filter(pk__in=moved_event_ids)
+        .select_for_update()
+        .only("pk", "facility", "client", "case")
+        .order_by("pk")
+    )
+    held_ids = {
+        event.pk
+        for event in moved_events
+        if event_has_active_hold(event, client_id=event.client_id, case_id=event.case_id)
+    }
+    moved_event_ids = [pk for pk in moved_event_ids if pk not in held_ids]
+    if not moved_event_ids:
+        return
+
     activities = Activity.objects.for_facility(client.facility_id).filter(
         target_type=ContentType.objects.get_for_model(Event),
         target_id__in=moved_event_ids,
@@ -758,6 +778,7 @@ def anonymize_client(client, user=None):
     if locked is None:
         raise ValidationError(CLIENT_OTHER_FACILITY_MESSAGE)
     assert_record_unheld(locked)
+    _redact_merged_source_references(locked)
 
     had_banner_entries = client_has_ban_banner_entries(client)
     _redact_client_identity(client)
@@ -780,10 +801,6 @@ def anonymize_client(client, user=None):
     _redact_retention_proposals(event_ids)
     _redact_legal_holds(client, event_ids)
     _redact_activities(client, event_ids)
-    # Merge-Tombstones (ADR-045): die vier Schritte davor sammeln ueber die
-    # QUELLE — nach der Wanderung 0 Zeilen. Die quell-bezogenen Metadaten der
-    # gewanderten Ereignisse holt dieser Schritt ueber das Audit-Inventar nach.
-    _redact_merged_source_references(client)
     _delete_recent_visits(client)
     _revoke_offline_bundles(client)
     # Refs #3036: Anhangszeilen rollen mit der Redaktion zurueck. Dateien
@@ -1665,6 +1682,7 @@ def anonymize_eligible_soft_deleted_clients(facility, settings_obj, *, dry_run=F
     #
     # Die PK-Liste wird vorab materialisiert: der Lauf veraendert genau die
     # Spalte, nach der die Queryset-Bedingung filtert.
+    from core.services.attachments.crud import AttachmentReferenceBlockedError
     from core.services.system.settings import lock_current_settings
 
     count = 0
@@ -1706,7 +1724,12 @@ def anonymize_eligible_soft_deleted_clients(facility, settings_obj, *, dry_run=F
                 continue
             if client_has_active_hold(client):
                 continue
-            anonymize_client(client, user=None)
+            try:
+                anonymize_client(client, user=None)
+            except AttachmentReferenceBlockedError:
+                if deferred_ids is not None:
+                    deferred_ids.add(client.pk)
+                continue
             audit_client_event(
                 client,
                 None,

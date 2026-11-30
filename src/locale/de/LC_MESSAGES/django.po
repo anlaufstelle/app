@@ -6979,28 +6979,6 @@ msgstr "Für diesen Operator ist kein Vergleichswert nötig."
 msgid "Zum Sortieren ziehen"
 msgstr "Zum Sortieren ziehen"
 
-#: src/templates/core/config/document_types/partials/field_board.html:79
-#: src/templates/core/config/document_types/partials/field_board.html:105
-#, python-format
-msgid ""
-"Feld „%(name)s“ entfernen? %(n)s Eintrag behält seinen gespeicherten Wert, "
-"der dann als „Nicht mehr zugeordnet“ erscheint."
-msgid_plural ""
-"Feld „%(name)s“ entfernen? %(n)s Einträge behalten ihre gespeicherten Werte, "
-"die dann als „Nicht mehr zugeordnet“ erscheinen."
-msgstr[0] ""
-"Feld „%(name)s“ entfernen? %(n)s Eintrag behält seinen gespeicherten Wert, "
-"der dann als „Nicht mehr zugeordnet“ erscheint."
-msgstr[1] ""
-"Feld „%(name)s“ entfernen? %(n)s Einträge behalten ihre gespeicherten Werte, "
-"die dann als „Nicht mehr zugeordnet“ erscheinen."
-
-#: src/templates/core/config/document_types/partials/field_board.html:79
-#: src/templates/core/config/document_types/partials/field_board.html:105
-#, python-format
-msgid "Feld „%(name)s“ entfernen?"
-msgstr "Feld „%(name)s“ entfernen?"
-
 #: src/templates/core/config/document_types/partials/field_board.html:88
 msgid "Keine Felder in dieser Gruppe."
 msgstr "Keine Felder in dieser Gruppe."
@@ -10167,10 +10145,6 @@ msgid_plural "Alle %(n)s Versionen dieser Datei werden vom Datenträger entfernt
 msgstr[0] "Die verschlüsselte Datei wird vom Datenträger entfernt. In der Anwendung gibt es danach keinen Papierkorb und keine Wiederherstellung."
 msgstr[1] "Alle %(n)s Versionen dieser Datei werden vom Datenträger entfernt. In der Anwendung gibt es danach keinen Papierkorb und keine Wiederherstellung."
 
-#: src/templates/core/attachments/confirm_delete.html:27
-msgid "Für diesen Datensatz besteht ein aktiver Legal Hold. Die Datei ist beweissicherungspflichtig und kann nicht vernichtet werden."
-msgstr "Für diesen Datensatz besteht ein aktiver Legal Hold. Die Datei ist beweissicherungspflichtig und kann nicht vernichtet werden."
-
 #: src/templates/core/attachments/confirm_delete.html:53
 msgid "Hinweis: Wer die Datei nur aus der Dokumentation nehmen will, entfernt sie im Bearbeiten-Formular des Datensatzes. Sie verschwindet dann aus der Oberfläche, bleibt aber für die Auskunft nach Art. 15 DSGVO nachweisbar — und lässt sich später weiterhin hier endgültig löschen."
 msgstr "Hinweis: Wer die Datei nur aus der Dokumentation nehmen will, entfernt sie im Bearbeiten-Formular des Datensatzes. Sie verschwindet dann aus der Oberfläche, bleibt aber für die Auskunft nach Art. 15 DSGVO nachweisbar — und lässt sich später weiterhin hier endgültig löschen."
@@ -12500,6 +12474,10 @@ msgstr "Diese Höchstfrist in Tagen verkürzt nur die Frist der Kontaktstufe; ei
 msgid "Für Auswahl- und Mehrfachauswahl-Felder enthält dieses Feld die wählbaren Werte. Beispiel: [{\"slug\": \"beratung\", \"label\": \"Beratung\"}]. Bei anderen Feldtypen leer lassen. Nicht mehr benötigte Optionen deaktivieren statt entfernen."
 msgstr "Für Auswahl- und Mehrfachauswahl-Felder enthält dieses Feld die wählbaren Werte. Beispiel: [{\"slug\": \"beratung\", \"label\": \"Beratung\"}]. Bei anderen Feldtypen leer lassen. Nicht mehr benötigte Optionen deaktivieren statt entfernen."
 
+#: src/templates/core/knowledge/_editor.html:22
+msgid "Veröffentlichte Artikel sind für Mitarbeitende dieser Einrichtung sichtbar, deren Rolle die Sensibilitätsstufe des Dokumentationstyps umfasst."
+msgstr "Veröffentlichte Artikel sind für Mitarbeitende dieser Einrichtung sichtbar, deren Rolle die Sensibilitätsstufe des Dokumentationstyps umfasst."
+
 #: src/core/forms/legal_holds.py:13
 msgid "Bitte keine Klarnamen oder besonders schützenswerten Angaben eintragen."
 msgstr "Bitte keine Klarnamen oder besonders schützenswerten Angaben eintragen."
@@ -12971,9 +12949,22 @@ msgstr "freshclam-Cron im ClamAV-Container prüfen."
 msgid "docker compose -f docker-compose.prod.yml logs cron prüfen (Ops-Runbook § 3.2)."
 msgstr "docker compose -f docker-compose.prod.yml logs cron prüfen (Ops-Runbook § 3.2)."
 
-#: src/core/services/compliance/cron.py:48
-msgid "Noch kein Snapshot-Lauf — Cron lief vielleicht nie."
-msgstr "Noch kein Snapshot-Lauf — Cron lief vielleicht nie."
+#: src/core/services/compliance/cron.py:73
+msgid "Noch kein erfolgreicher Snapshot-Lauf. Der erste geplante Termin ist unbekannt."
+msgstr "Noch kein erfolgreicher Snapshot-Lauf. Der erste geplante Termin ist unbekannt."
+
+#: src/core/services/compliance/cron.py:85
+msgid "Erster geplanter Termin überschritten. Es gibt noch keinen erfolgreichen Snapshot-Lauf."
+msgstr "Erster geplanter Termin überschritten. Es gibt noch keinen erfolgreichen Snapshot-Lauf."
+
+#: src/core/services/compliance/cron.py:87
+msgid "Noch kein erfolgreicher Snapshot-Lauf."
+msgstr "Noch kein erfolgreicher Snapshot-Lauf."
+
+#: src/core/services/compliance/cron.py:89
+#, python-format
+msgid "Erster geplanter Lauf am %(date)s (%(zone)s)."
+msgstr "Erster geplanter Lauf am %(date)s (%(zone)s)."
 
 #: src/core/services/compliance/cron.py:53
 #: src/core/services/compliance/retention.py:111
@@ -15991,14 +15982,13 @@ msgstr "Letzte 24 Stunden"
 msgid "Der Titel öffnet die gefilterten Einträge im System-Audit."
 msgstr "Der Titel öffnet die gefilterten Einträge im System-Audit."
 
-msgid "Für diese Person besteht eine Aufbewahrungssperre (Legal Hold)."
-msgstr "Für diese Person besteht eine Aufbewahrungssperre (Legal Hold)."
+#: src/templates/core/partials/_legal_hold_status.html:5
+msgid "Aufbewahrungssperre (Legal Hold)"
+msgstr "Aufbewahrungssperre (Legal Hold)"
 
-msgid "Für diesen Fall besteht eine Aufbewahrungssperre (Legal Hold)."
-msgstr "Für diesen Fall besteht eine Aufbewahrungssperre (Legal Hold)."
-
-msgid "Für dieses Ereignis besteht eine Aufbewahrungssperre (Legal Hold)."
-msgstr "Für dieses Ereignis besteht eine Aufbewahrungssperre (Legal Hold)."
+#: src/templates/core/partials/_legal_hold_status.html:6
+msgid "Schreibgeschützt"
+msgstr "Schreibgeschützt"
 
 msgid "Mit passendem Kontakt"
 msgstr "Mit passendem Kontakt"
@@ -16385,9 +16375,6 @@ msgstr "Typ wechseln"
 
 msgid "Zusatzfelder laden"
 msgstr "Zusatzfelder laden"
-
-msgid "Feld zuordnen"
-msgstr "Feld zuordnen"
 
 #: src/core/services/list_bulk_actions.py:70
 msgid "Ausgewählte Artikel archivieren"
@@ -18213,3 +18200,130 @@ msgstr "Schnellvorlagen Aufgaben"
 #: src/core/services/dashboard/layout.py:46
 msgid "Schnellvorlagen Artikel"
 msgstr "Schnellvorlagen Artikel"
+
+msgid "Bedingungen mit dieser Feldvorlage werden bei der Erfassung nicht ausgewertet, solange das Feld inaktiv ist."
+msgstr "Bedingungen mit dieser Feldvorlage werden bei der Erfassung nicht ausgewertet, solange das Feld inaktiv ist."
+
+msgid "Bedingungen, die von dieser Feldvorlage abhängen, entfallen dann. Hängen Felder nur von diesen Bedingungen ab, werden sie immer angezeigt und sind, wenn sie Pflichtfelder sind, immer auszufüllen."
+msgstr "Bedingungen, die von dieser Feldvorlage abhängen, entfallen dann. Hängen Felder nur von diesen Bedingungen ab, werden sie immer angezeigt und sind, wenn sie Pflichtfelder sind, immer auszufüllen."
+
+msgid "Beim Entfernen der Zuordnung werden die genannten Bedingungen gelöscht."
+msgstr "Beim Entfernen der Zuordnung werden die genannten Bedingungen gelöscht."
+
+msgid "Beim Wechsel gehen die Eingaben in diesen Zusatzfeldern verloren."
+msgstr "Beim Wechsel gehen die Eingaben in diesen Zusatzfeldern verloren."
+
+msgid "Die Feldvorlage verschwindet aus den Formularen. Gespeicherte Werte bleiben erhalten."
+msgstr "Die Feldvorlage verschwindet aus den Formularen. Gespeicherte Werte bleiben erhalten."
+
+#: src/templates/core/knowledge/_article_editor.html
+msgid "Die Zusatzfelder konnten nicht geladen werden."
+msgstr "Die Zusatzfelder konnten nicht geladen werden."
+
+#: src/templates/core/knowledge/_article_editor.html
+msgid "Dokumentationstyp wechseln?"
+msgstr "Dokumentationstyp wechseln?"
+
+#, python-format
+msgid "Ein Eintrag behält seinen gespeicherten Feldwert."
+msgid_plural "%(n)s Einträge behalten ihre gespeicherten Feldwerte."
+msgstr[0] "Ein Eintrag behält seinen gespeicherten Feldwert."
+msgstr[1] "%(n)s Einträge behalten ihre gespeicherten Feldwerte."
+
+#, python-format
+msgid "Ein Artikel hat in diesem Feld einen gespeicherten Wert."
+msgid_plural "%(n)s Artikel haben in diesem Feld gespeicherte Werte."
+msgstr[0] "Ein Artikel hat in diesem Feld einen gespeicherten Wert."
+msgstr[1] "%(n)s Artikel haben in diesem Feld gespeicherte Werte."
+
+msgid "Die Zuordnung lässt sich deshalb nicht entfernen. Deaktivieren Sie stattdessen die Feldvorlage: Sie verschwindet dann aus den Formularen, die Werte bleiben erhalten."
+msgstr "Die Zuordnung lässt sich deshalb nicht entfernen. Deaktivieren Sie stattdessen die Feldvorlage: Sie verschwindet dann aus den Formularen, die Werte bleiben erhalten."
+
+msgid "Einrichtungseinstellungen öffnen"
+msgstr "Einrichtungseinstellungen öffnen"
+
+msgid "Feldvorlage deaktivieren"
+msgstr "Feldvorlage deaktivieren"
+
+msgid "Feldzuordnung entfernen"
+msgstr "Feldzuordnung entfernen"
+
+msgid "Keinem Dokumentationstyp zugeordnet."
+msgstr "Keinem Dokumentationstyp zugeordnet."
+
+msgid "Kernfelder"
+msgstr "Kernfelder"
+
+msgid "Schnellvorlagen öffnen"
+msgstr "Schnellvorlagen öffnen"
+
+msgid "Sichtbarkeitsbedingungen"
+msgstr "Sichtbarkeitsbedingungen"
+
+msgid "Zuordnung entfernen"
+msgstr "Zuordnung entfernen"
+
+#: src/templates/core/knowledge/_article_editor.html
+msgid "Zusatzfelder werden geladen …"
+msgstr "Zusatzfelder werden geladen …"
+
+#: src/core/services/dashboard/layout.py:85 src/core/services/extended_list_tables.py:309
+#: src/templates/components/_list_day_window.html:9 src/templates/core/dashboard/partials/day_window.html:3
+msgid "Tag und Schicht"
+msgstr "Tag und Schicht"
+
+#: src/templates/components/_list_day_window.html:6
+msgid "Zeitfilter ausschalten"
+msgstr "Zeitfilter ausschalten"
+
+#: src/templates/components/_list_day_window.html:6
+msgid "Aus"
+msgstr "Aus"
+
+#: src/core/services/extended_list_tables.py:309
+msgid "An"
+msgstr "An"
+
+msgid "Der Dokumentationstyp wurde inzwischen geändert. Prüfen Sie den aktuellen Stand."
+msgstr "Der Dokumentationstyp wurde inzwischen geändert. Prüfen Sie den aktuellen Stand."
+
+msgid "Dokumentationstyp wechseln"
+msgstr "Dokumentationstyp wechseln"
+
+msgid "Speichern Sie offene Änderungen vor dem Typwechsel."
+msgstr "Speichern Sie offene Änderungen vor dem Typwechsel."
+
+msgid "Vorbelegungen prüfen"
+msgstr "Vorbelegungen prüfen"
+
+#: src/templates/core/events/partials/filter_form.html:30
+msgid "Alle Quellen"
+msgstr "Alle Quellen"
+
+#: src/templates/core/partials/dynamic_display_fields.html:33
+msgid "Andere Personenakte öffnen"
+msgstr "Andere Personenakte öffnen"
+
+#: src/core/services/source_filter.py:72
+msgid "Bitte mindestens eine gültige Quelle auswählen."
+msgstr "Bitte mindestens eine gültige Quelle auswählen."
+
+#: src/templates/core/clients/list.html:69
+msgid "Dieser Link enthält frühere Personenfilter."
+msgstr "Dieser Link enthält frühere Personenfilter."
+
+#: src/templates/components/_entity_list_filter_form.html:89
+msgid "Personen mit Löschantrag anzeigen"
+msgstr "Personen mit Löschantrag anzeigen"
+
+#: src/core/services/events/list_filters.py
+msgid "Quelle"
+msgstr "Quelle"
+
+#: src/templates/core/events/partials/filter_form.html:29
+msgid "Quelle filtern"
+msgstr "Quelle filtern"
+
+#: src/core/models/settings.py:123
+msgid "Standard-Dokumentationstyp für Wissensartikel"
+msgstr "Standard-Dokumentationstyp für Wissensartikel"

@@ -23,3 +23,11 @@ def test_invalid_release_metadata_names_only_the_offending_field(field, value):
     with pytest.raises(InvalidAuditDetailValueError) as caught:
         validate_release_metadata({field: value})
     assert str(caught.value) == f"Invalid release metadata: {field}"
+
+
+def test_short_contact_pattern_rejects_addresses_inside_text():
+    with pytest.raises(InvalidAuditDetailValueError):
+        validate_release_metadata({"recipient": "via example@sample.test office"})
+    assert validate_release_metadata({"recipient": "Stadt Köln @ Fachstelle"}) == {
+        "recipient": "Stadt Köln @ Fachstelle"
+    }

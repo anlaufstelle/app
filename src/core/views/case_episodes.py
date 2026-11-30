@@ -107,7 +107,7 @@ class EpisodeTemplateCaseView(StaffRequiredMixin, EpisodesRequiredMixin, Paginat
                 "case_links": [(case, template_url(template, case=case.pk)) for case in page],
                 "query": query,
                 "extra_params": urlencode({"template": template.pk, "q": query}),
-                # The picker opens from the episode quick-template block.
+                # The picker is entered from the start-page block "Schnellvorlagen Episoden".
                 "back_link": object_back_link("core:dashboard", _("Startseite")),
             },
         )

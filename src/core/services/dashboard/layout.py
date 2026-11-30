@@ -9,8 +9,8 @@ from core.models import DocumentType, PersonalDashboardLayout, User
 from core.modules import DOCUMENT_TYPE_MODULES
 from core.services.dashboard.quick_templates import can_use_templates
 
-# Widget key -> (template area, heading, fallback route, fallback label). The
-# Each area has a start-page block; saved layouts use these keys.
+# Widget key -> (template area, heading, fallback route, fallback label). One
+# start-page block is offered per template area; stored layouts carry these keys.
 QUICK_TEMPLATE_WIDGETS = {
     "quick_templates": (
         DocumentType.EntityType.EVENT,
@@ -105,9 +105,17 @@ ROLE_DEFAULTS = {
     ),
 }
 OPTIONAL_WIDGETS = {
-    User.Role.ASSISTANT: ("my_tasks",),
-    User.Role.FACILITY_ADMIN: ("my_tasks",),
-    User.Role.LEAD: ("quick_templates", "my_reminders", "pinned_views", "recently_edited", "critical_events"),
+    User.Role.ASSISTANT: ("my_tasks", "day_window"),
+    User.Role.STAFF: ("day_window",),
+    User.Role.FACILITY_ADMIN: ("my_tasks", "day_window"),
+    User.Role.LEAD: (
+        "quick_templates",
+        "my_reminders",
+        "pinned_views",
+        "recently_edited",
+        "critical_events",
+        "day_window",
+    ),
 }
 WIDGET_LABELS = {
     "bans": _("Hausverbote"),
@@ -117,6 +125,7 @@ WIDGET_LABELS = {
     "pinned_views": _("Angeheftete Ansichten"),
     "recently_edited": _("Zuletzt bearbeitet"),
     "critical_events": _("Kritische Ereignisse"),
+    "day_window": _("Tag und Schicht"),
     "tasks": _("Team-Aufgaben"),
     "tally": _("Strichliste"),
     **{key: label for key, (_entity, label, _route, _fallback) in QUICK_TEMPLATE_WIDGETS.items()},
