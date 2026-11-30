@@ -21,6 +21,7 @@ because the cron checks only access ``entry.timestamp``."""
 
 from __future__ import annotations
 
+import re
 from datetime import datetime, timedelta
 from unittest.mock import patch
 from zoneinfo import ZoneInfo
@@ -42,7 +43,13 @@ from core.services.compliance import (
     _snapshot_checks,
 )
 from core.services.compliance._types import ComplianceCategory
-from core.services.compliance.cron import _age_hours, _cron_action_hint, _installed_at, next_snapshot_run
+from core.services.compliance.cron import (
+    _age_hours,
+    _cron_action_hint,
+    _format_run,
+    _installed_at,
+    next_snapshot_run,
+)
 from tests._job_run_helpers import SUCCESSFUL_JOB_RUN
 
 pytestmark = [pytest.mark.django_db, pytest.mark.usefixtures("_encryption_key")]
@@ -291,6 +298,29 @@ class TestSnapshotOkBranch:
         assert check.category == ComplianceCategory.BACKGROUND_JOBS
         assert check.message == "Letzter Lauf vor 35 Tag(en)."
         assert check.detail == f"Letzter Lauf: {entry.timestamp:%Y-%m-%d %H:%M}. {_expected_schedule(now)}"
+
+    def test_last_run_detail_is_one_translated_text(self):
+        """Refs #3134: the translator owns the whole detail, including the join.
+
+        A stand-in catalogue returns only the placeholders of each msgid. Gluing
+        the last run and the schedule in code left a German ``". "`` between the
+        two translated parts; one msgid leaves none.
+        """
+        entry = _marker(AuditLog.Action.SNAPSHOT_RUN_COMPLETED)
+        now = entry.timestamp + timedelta(days=1)
+
+        def placeholders_only(message):
+            return "|".join(re.findall(r"%\([a-z_]+\)s", message))
+
+        with (
+            _patch_compliance_now(now),
+            override("en"),
+            patch("django.utils.translation._trans.gettext", side_effect=placeholders_only),
+        ):
+            detail = _snapshot_checks()[0].detail
+            upcoming = _format_run(next_snapshot_run(now))
+
+        assert detail == f"{entry.timestamp:%Y-%m-%d %H:%M}|1|04:00|Europe/Berlin {upcoming}"
 
     def test_36_days_is_already_warning(self):
         """Pin: ``x__snapshot_checks__mutmut_26`` — ``<= 35`` -> ``<= 36``.
