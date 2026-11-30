@@ -1192,7 +1192,7 @@ A case groups related contacts. Case management stays enabled unless application
 
 > **Access:** Case management is available to **social workers**, **managers**, and **application support**. Assistants do not have access.
 
-**Time budget.** If application support has turned on the **Time budget** module (it is off by default), you can set a planned budget in hours and minutes when creating or editing a case. The case record shows the planned, used and remaining time in hours and minutes and how many contacts have no duration. Used and remaining time only count the case's contacts your role may see; social workers and managers can therefore see different figures. A contact whose duration field your role may not see counts as a contact without duration. The budget of a closed case cannot be changed.
+**Time budget.** The time budget is only available if application support has turned on the **Time budget** module (below **Cases**) under **Management → Settings → Modules**; it is off by default. You then set a planned budget in hours and minutes when creating or editing a case, from one minute up to 10,000 hours. The case record shows planned, used and remaining time in hours and minutes, for example “1 h 15 min”; an exceeded budget shows the remaining time with a minus sign. It also shows how many contacts have no duration. Used and remaining time are based on the contacts your role may see; social workers and managers can therefore see different figures. A contact whose duration field your role may not see counts as a contact without duration. For a closed case the budget fields are locked and the reason is shown at the field; reopen the case to change the budget.
 
 ### Case List
 
@@ -1425,5 +1425,5 @@ Phone, email, date and address patterns are detected heuristically and locally o
 
 <!-- translation-source: docs/user-guide.md -->
 <!-- translation-version: v0.99.12 -->
-<!-- source-hash: 4283eb01923f833e8cf4dbab3971e6ec0b075c32 -->
+<!-- source-hash: 976895809089a0266a8a0faa0b9cd9f06081f8b7 -->
 <!-- translation-date: 2026-11-30 -->

@@ -658,7 +658,7 @@ All modules except **Time budget** are enabled by default. Changes appear in the
 | Tasks | – | Tasks are hidden from navigation, the home page, the timeline and handover. |
 | Files | – | File fields, the list and downloads are hidden from the work area. |
 | Handover | – | The Handover menu item, Home widget and note editor are hidden. Stored notes follow their retention period. |
-| Time budget | Cases | Off by default. Without the module, the case form and case record show no time budget. |
+| Time budget | Cases | Off by default; turn it on to use the feature. While off, the case form and case record show no time budget and nothing is calculated; stored budgets are kept and still appear in the access report (Art. 15) and the facility export. |
 
 **Turning off People.** The form allows this only when no active document type requires a minimum contact stage and no person has an active entry ban. Entry ban types always carry a minimum stage; deactivate them first. The message names the affected types and entry bans. While the module is off, no type with a minimum stage can be activated. Turning the module back on does not restore deactivated types or changed minimum stages. Contacts and tasks linked to a person are missing from the Timeline, event list, search and handover until the module is turned back on. The statistics event list (CSV) still contains every contact, with empty person columns; “Total contacts” also counts every contact. The import wizard accepts no files, because both the person and the event import need people. If a delete dialog under *Configuration* names people in the trash, its link leads to **Privacy → Data subject rights**, where application support can restore or anonymize them.
 
@@ -2702,5 +2702,5 @@ Person anonymization clears these dynamic fields as well as related titles and g
 
 <!-- translation-source: docs/admin-guide.md -->
 <!-- translation-version: v0.99.12 -->
-<!-- source-hash: c4227f3547eeb828359c95f8e7c00a687a640664 -->
+<!-- source-hash: 28ddc85d521d8fbc5add21bada14045cd2a054bd -->
 <!-- translation-date: 2026-11-30 -->
