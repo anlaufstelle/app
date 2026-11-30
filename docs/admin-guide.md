@@ -174,6 +174,7 @@ Die folgenden Tabellen dokumentieren App-Settings und Betriebsvariablen (siehe [
 | `ENCRYPTION_KEYS`, `CLAMAV_ENABLED`, `CLAMAV_PORT`, `CLAMAV_TIMEOUT` | aus `.env` an `web` durchgereicht |
 | `SENTRY_DSN`, `SENTRY_TRACES_SAMPLE_RATE`, `EMAIL_*`, `DEFAULT_FROM_EMAIL` | aus `.env` an `web` durchgereicht |
 | `SUPPORT_CONTACT` | aus `.env` an `web` durchgereicht; leer = allgemeiner Verweis auf die Anwendungsbetreuung der Einrichtung auf der Serverfehlerseite |
+| `PUBLIC_INSTANCE_NAME` | aus `.env` an `web` durchgereicht; gemeinsamer öffentlicher Name der Installation für Überschrift und Browsertitel der Anmeldeseite, für alle Einrichtungen gleich; leer = „Anlaufstelle“ ([Ops-Runbook § 1](ops-runbook.md#1-deployment-ablauf)) |
 | `DJANGO_SETTINGS_MODULE`, `POSTGRES_HOST`, `CLAMAV_HOST` | `DJANGO_SETTINGS_MODULE` und `POSTGRES_HOST` sind in `docker-compose.prod.yml` fest auf `anlaufstelle.settings.prod` und `db` gesetzt; `CLAMAV_HOST` ist über `.env` konfigurierbar |
 | `MEDIA_ROOT`, `BACKUP_DIR`, `GUNICORN_WORKERS`, `GUNICORN_TIMEOUT`, `REDIS_URL`, `SOURCE_CODE_URL`, `SOURCE_CODE_VERSION`, `DJANGO_AUDIT_HWM_PATH`, `DJANGO_HEALTH_BACKUP_REQUIRED`, `DJANGO_HEALTH_DISK_REQUIRED` | aus `.env` an `web` durchgereicht; ohne Eintrag gilt der Compose-Fallback aus der Spalte „Default“ der Tabellen unten |
 | `REDIS_PASSWORD` | `redis` (Passwortschutz); Compose bettet den Wert in den `REDIS_URL`-Fallback von `web`, `cron` und `maintenance` ein, `web` erhält die Variable selbst nicht |

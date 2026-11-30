@@ -176,6 +176,7 @@ The following tables document application settings and operating variables (see 
 | `ENCRYPTION_KEYS`, `CLAMAV_ENABLED`, `CLAMAV_PORT`, `CLAMAV_TIMEOUT` | passed from `.env` to `web` |
 | `SENTRY_DSN`, `SENTRY_TRACES_SAMPLE_RATE`, `EMAIL_*`, `DEFAULT_FROM_EMAIL` | passed from `.env` to `web` |
 | `SUPPORT_CONTACT` | passed from `.env` to `web`; empty shows a generic reference to the facility's application support on the server-error page |
+| `PUBLIC_INSTANCE_NAME` | passed from `.env` to `web`; shared public name of the installation for the sign-in heading and browser title, the same for every facility; empty shows “Anlaufstelle” ([Ops Runbook § 1](ops-runbook.md#1-deployment-procedure)) |
 | `DJANGO_SETTINGS_MODULE`, `POSTGRES_HOST`, `CLAMAV_HOST` | `DJANGO_SETTINGS_MODULE` and `POSTGRES_HOST` are fixed in `docker-compose.prod.yml` to `anlaufstelle.settings.prod` and `db`; `CLAMAV_HOST` is configurable through `.env` |
 | `MEDIA_ROOT`, `BACKUP_DIR`, `GUNICORN_WORKERS`, `GUNICORN_TIMEOUT`, `REDIS_URL`, `SOURCE_CODE_URL`, `SOURCE_CODE_VERSION`, `DJANGO_AUDIT_HWM_PATH`, `DJANGO_HEALTH_BACKUP_REQUIRED`, `DJANGO_HEALTH_DISK_REQUIRED` | passed from `.env` to `web`; without an entry the Compose fallback from the "Default" column of the tables below applies |
 | `REDIS_PASSWORD` | `redis` (password protection); Compose embeds the value in the `REDIS_URL` fallback of `web`, `cron` and `maintenance`, `web` does not receive the variable itself |
@@ -2694,5 +2695,5 @@ Person anonymization clears these dynamic fields as well as related titles and g
 
 <!-- translation-source: docs/admin-guide.md -->
 <!-- translation-version: v0.99.12 -->
-<!-- source-hash: 5c691e929f190d25d58455d4dc55a7604abada21 -->
+<!-- source-hash: 32da3010cbe1473b09dc04006923681a58c3709a -->
 <!-- translation-date: 2026-11-30 -->

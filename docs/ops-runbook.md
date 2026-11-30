@@ -481,16 +481,6 @@ vollständigen Compose-Dateiliste ([§ 1.2](#12-deploy-schritte)) laufen
 Retention, Audit-Ketten-Verifikation, Snapshots, Orphan-Cleanup,
 Session-Bereinigung und Breach-Detection ohne weitere Einrichtung.
 
-Für die Anzeige des ersten Statistik-Snapshots den bestätigten Termin einmalig
-in `.env` als `SNAPSHOT_FIRST_RUN_AT` hinterlegen, zum Beispiel
-`2027-01-15T08:00:00+01:00`. Maßgeblich sind der tatsächliche Cron-Zeitplan
-und dessen Zeitzone. Den Termin bei Updates und Neustarts beibehalten. Fehlt
-ein erfolgreicher Lauf eine Stunde nach diesem Termin, warnt Compliance und
-verweist auf die Cron-Logs. Ohne gültige Angabe bleibt der Ersttermin unbekannt.
-Die Einstellung startet keine Jobs. Bei Bedarf den Snapshot manuell über
-`docker compose -f docker-compose.prod.yml exec cron python manage.py create_statistics_snapshots`
-nachholen.
-
 **Warum supercronic und nicht `cron`/`crond`:** klassische Cron-Daemons
 daemonisieren sich weg (Container haette keinen Vordergrundprozess), loggen nach
 Syslog statt stdout (kein `docker compose -f docker-compose.prod.yml logs`) und brauchen setuid-Bits, die

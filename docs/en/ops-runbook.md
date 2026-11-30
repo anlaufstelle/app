@@ -483,15 +483,6 @@ full Compose file list ([§ 1.2](#12-deploy-steps)),
 retention, audit chain verification, snapshots, orphan cleanup,
 session cleanup and breach detection run without any further setup.
 
-To show the first statistics snapshot run, record its confirmed date once in
-`.env` as `SNAPSHOT_FIRST_RUN_AT`, for example `2027-01-15T08:00:00+01:00`.
-Use the actual cron schedule and time zone. Keep this date across updates and
-restarts. If no run has succeeded an hour after the scheduled time, Compliance
-shows a warning and points to the cron logs. Without a valid date, the first
-scheduled time appears as unknown. The setting triggers no jobs. To run a
-snapshot manually, use
-`docker compose -f docker-compose.prod.yml exec cron python manage.py create_statistics_snapshots`.
-
 **Why supercronic and not `cron`/`crond`:** classic cron daemons
 daemonize themselves away (the container would have no foreground process), log to
 syslog instead of stdout (no `docker compose -f docker-compose.prod.yml logs`), and need setuid bits that
@@ -3479,5 +3470,5 @@ Check lock-file drift     make deps-check
 
 <!-- translation-source: docs/ops-runbook.md -->
 <!-- translation-version: v0.99.12 -->
-<!-- translation-date: 2026-11-22 -->
-<!-- source-hash: 8c8821ac2a0eeb957d4e0c23806c7baca308ab44 -->
+<!-- translation-date: 2026-11-30 -->
+<!-- source-hash: 130f48e775db2a0ce8bb876fecb02e5365021cdb -->
