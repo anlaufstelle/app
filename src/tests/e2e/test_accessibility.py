@@ -247,7 +247,7 @@ class TestAxeSeitenMatrix:
 
     def test_assistant_zeitstrom(self, assistant_page, base_url, a11y_baseline, a11y_report_path):
         """Assistenz: dieselbe Seite mit der kleinsten Rechtemenge."""
-        _open(assistant_page, base_url, "/", "[data-testid='zeitstrom-head']")
+        _open(assistant_page, base_url, "/timeline/", "[data-testid='zeitstrom-head']")
         _scan(assistant_page, base_url, "zeitstrom_assistant", a11y_baseline, a11y_report_path)
 
 

@@ -31,6 +31,10 @@ from tests.conftest import PDF_MINIMAL
 
 pytestmark = pytest.mark.django_db
 
+# A short reason such as "AZ" can occur by chance in a CSRF token of the page;
+# the refusal check below looks for the reason in the whole response.
+_UNIQUE_HOLD_REASON = "hold-reason-3123"
+
 
 @pytest.mark.parametrize(
     ("owner", "target"),
@@ -386,13 +390,15 @@ def test_held_forms_refuse_on_opening_with_the_hold_message(
     client.force_login(staff_user)
     assert client.get(url).status_code == 200
 
-    hold = create_hold_for_target(facility, target_type=target_type, target_id=target_id, user=admin_user, reason="AZ")
+    hold = create_hold_for_target(
+        facility, target_type=target_type, target_id=target_id, user=admin_user, reason=_UNIQUE_HOLD_REASON
+    )
     response = client.get(url, follow=True)
     assert response.redirect_chain == [(target_url, 302)]
     assert [str(message) for message in response.context["messages"]] == [
         "Für diesen Datensatz besteht eine aktive Aufbewahrungssperre."
     ]
-    assert "AZ" not in response.content.decode()
+    assert _UNIQUE_HOLD_REASON not in response.content.decode()
 
     dismiss_legal_hold(hold, admin_user)
     assert client.get(url).status_code == 200
@@ -414,8 +420,12 @@ def test_forms_for_new_linked_records_ignore_holds_on_other_records(
         "sample_workitem": workitem,
     }
     url, _target_url, _target = _held_form_route(route, records)
-    create_hold_for_target(facility, target_type="Case", target_id=case_open.pk, user=admin_user, reason="AZ")
-    create_hold_for_target(facility, target_type="Event", target_id=case_event.pk, user=admin_user, reason="AZ")
+    create_hold_for_target(
+        facility, target_type="Case", target_id=case_open.pk, user=admin_user, reason=_UNIQUE_HOLD_REASON
+    )
+    create_hold_for_target(
+        facility, target_type="Event", target_id=case_event.pk, user=admin_user, reason=_UNIQUE_HOLD_REASON
+    )
     client.force_login(staff_user)
     assert client.get(url).status_code == 200
 

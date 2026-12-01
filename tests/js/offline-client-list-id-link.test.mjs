@@ -120,3 +120,26 @@ describe("offline person list filters", () => {
         delete window.crypto_session;
     });
 });
+
+describe("offline person list result count", () => {
+    it("reads its labels from the list root, not from the element showing the count", async () => {
+        window.history.replaceState(null, "", "/clients/");
+        window.crypto_session = { hasSessionKey: () => true };
+        window.offlineFormFields = { formatTs: () => "" };
+        window.offlineStore = { listOfflineClientsDetailed: vi.fn(async () => [
+            { pk: "1", pseudonym: "A" }, { pk: "2", pseudonym: "B" }, { pk: "3", pseudonym: "C", isActive: false },
+        ]) };
+        const list = factories.offlineClientList();
+        list.$el = document.createElement("div");
+        list.$el.dataset.resultOneLabel = "1 Person";
+        list.$el.dataset.resultCountLabel = "{count} Personen";
+        await list.load();
+        // Alpine binds $el to the element of each expression: x-text on the count span.
+        list.$el = document.createElement("span");
+
+        expect(list.resultMessage).toBe("2 Personen");
+        list.searchQuery = "A";
+        expect(list.resultMessage).toBe("1 Person");
+        delete window.crypto_session;
+    });
+});
