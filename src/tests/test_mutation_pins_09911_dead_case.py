@@ -51,7 +51,8 @@ def test_form_state_token_is_a_stable_salted_digest(settings):
         data_json={"k": "v"},
     )
 
-    assert case_form_state_token(case) == "7714dc5735dd305eece4c59298d51c43584a697ed544bd6f0180de8da6fc405a"
+    # Refs #2799: the time budget is a form field and joined the fingerprint (None here).
+    assert case_form_state_token(case) == "31e73e686a7113b0e06b6e8bbbcac4082058109e435ba4ea2b030a60171f6dbc"
 
 
 def test_preview_and_deferral_ignore_cases_inside_the_trash_period(
