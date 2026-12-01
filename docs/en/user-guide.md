@@ -395,6 +395,8 @@ In People, Contacts, Cases, field templates, documentation types, **Quick templa
 
 Sort People, Contacts, Cases and the field-template overview with the **column headings**, in three steps: the first click on a sortable heading sorts ascending, the second descending, and the third restores the list's **Default order**. Narrow windows and smartphones have no column headings; there the toolbar offers the **Sort order** selection with column, direction and **Default order**. Without JavaScript, a **Sort** button appears beside that selection. Sorting applies to all filtered results before pagination. Filters and the selected personal view are retained; changing the sort starts on the first page.
 
+Pseudonyms sort like a dictionary under German rules: upper and lower case sit together, umlauts sort with their base letter (ä like a, ß like ss), and numbers by their value (“Stern-2” before “Stern-10”). This applies to the person list, person search and person selection, online and offline alike; the “Person” column in the contact and case lists and the list under **Privacy → Data subject rights** still follow the previous order, with capitals before lower case and umlauts after “z”.
+
 The list sorts by **one column** at a time. The **ID** can be sorted in all four lists as well. Missing or inapplicable values come last in both directions; equal values have a stable order. Readable text, number, date, boolean and single-choice fields can be sorted where offered. Encrypted fields, time fields, files, multiple-choice fields and usage summaries or counts cannot be sorted and are labelled accordingly. Sorting grants no additional read permissions. An explicit sort removes the Events list's day groups; each contact still shows its date and time.
 
 ### Saving and reusing filters
@@ -663,7 +665,7 @@ Each person has a **contact stage**:
 
 ### Searching for People
 
-Use header search to find people by pseudonym; on the **People list** (`/clients/`) it filters the list directly as you type. The toolbar above the list also offers **contact stage**, **age group** and the **filter panel**: choose a person type and its permitted field conditions. When only one person type is offered, the selector is omitted. The [Events list](#events-list) rules apply; people without the matching type satisfy neither **No** nor **Not filled in**. The explanation of the contact stages is a line below the table.
+Use header search to find people by pseudonym; on the **People list** (`/clients/`) it filters the list directly as you type. Hits appear in the same alphabetical order under German rules as the person list. The toolbar above the list also offers **contact stage**, **age group** and the **filter panel**: choose a person type and its permitted field conditions. When only one person type is offered, the selector is omitted. The [Events list](#events-list) rules apply; people without the matching type satisfy neither **No** nor **Not filled in**. The explanation of the contact stages is a line below the table.
 
 The **Contact entry** block combines a type, field conditions and a period. The period also works on its own. **Without a visible matching contact** finds people without a directly assigned contact visible to your role that meets every condition, including people with no visible contact.
 
@@ -831,7 +833,7 @@ As soon as you set such a task to **"Done"**, a **follow-up task** with the same
 
 ## 6. Search
 
-**Search** simultaneously searches people (by pseudonym) and events (by person pseudonym and content fields). It is accessible in two ways:
+**Search** simultaneously searches people (by pseudonym) and events (by person pseudonym and content fields). Person hits appear in quick search, on the search page and in the merge search alphabetically under German rules, as in the person list. It is accessible in two ways:
 
 ### Global Search (Quick Search)
 
@@ -1084,7 +1086,7 @@ For assignments without a reliable internet connection -- for example, outreach 
 - **People, tasks, and the timeline stay available at their usual address:** The **person list** (`/clients/`), the **task list** (`/workitems/`), and the **timeline** (`/timeline/`) render offline the same local excerpt as online -- assembled from your taken-along people, in the usual look. The task list and timeline also show **anonymous or person-less entries** (standalone tasks, contacts without a person), clearly marked as such; the timeline is deliberately labeled a "local record" -- it shows only the offline-available activity, not the facility's complete history. If the installed app starts without a connection at `/`, it opens the same local chronology. You no longer need a separate offline start page for this. Like the online list, the offline task list shows each task's ID, offline in full length and without a link.
 - Open a taken-along person as usual via their detail page -- the view stays at the **normal address** and is built from the encrypted offline store. The header shows the local data status. Full case records and files are available online.
 - **Filter the timeline offline.** Select the date and documentation type to filter available local records. The tally shows the last confirmed server count and queued or rejected entries for their time window; a tally counted offline shows on its tile as “+1 is being sent”.
-- **Find people offline.** The header search matches pseudonyms from people you took offline. Deactivated people do not appear offline, just as online, and the number of hits is shown above the list. You can filter those records by contact stage and age group and change their sort order; the order matches the online list. A search from the address you opened stays available when you return from a person's record. Search text you enter offline stays in the open tab. If you open a personal view or a field filter, choose **Show local records** to open the person list with the locally available filters.
+- **Find people offline.** The header search matches pseudonyms from people you took offline. Deactivated people do not appear offline, just as online, and the number of hits is shown above the list. You can filter those records by contact stage and age group and change their sort order; the order matches the online list (dictionary order under German rules, also in the person selection of offline forms). A search from the address you opened stays available when you return from a person's record. Search text you enter offline stays in the open tab. If you open a personal view or a field filter, choose **Show local records** to open the person list with the locally available filters.
 - **Navigate offline.** The sidebar and mobile navigation mark your current section. **Create new** shows the actions your permissions and prepared data allow. Other destinations open when the server is reachable. The header shows the offline view, server outages, and changes waiting to sync.
 - **Filter and edit tasks offline.** The task list groups locally available tasks under **Open**, **In progress**, and **Done**. You can filter by type, priority, assignee, due date, and status. Open a task by its title to edit it if you have permission. This also works for standalone tasks. **Tasks** returns to the filtered list. If you have permission, you can change the status directly in the list. If someone changes the same task online in the meantime, your local changes appear under **Unsynced changes** for review.
 - You can **record new events** (via **"Document contact"**) and **edit existing ones**; entries are stored encrypted locally (AES-GCM-256; the key is derived from your password) and sent automatically once you are back online. **File attachments** cannot be captured offline -- add them once you are back online.
@@ -1425,5 +1427,5 @@ Phone, email, date and address patterns are detected heuristically and locally o
 
 <!-- translation-source: docs/user-guide.md -->
 <!-- translation-version: v0.99.12 -->
-<!-- source-hash: 55e872c3141f227489b5066f75d17c3b1e98da3f -->
+<!-- source-hash: f18a7bc43953a24fd1897ad0a98108715afe6ceb -->
 <!-- translation-date: 2026-12-01 -->

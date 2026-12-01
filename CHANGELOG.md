@@ -40,6 +40,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **Startseite unter `/`, Zeitstrom unter `/timeline/`** (#3138) — Nach der Anmeldung, über „Startseite“ und beim Demo-Einstieg öffnet `/` die Startseite der eigenen Rolle, `/start/` bleibt erreichbar. Der Zeitstrom liegt wieder unter `/timeline/`, ältere Links auf `/` mit Zeitstrom-Filtern leiten samt Filtern dorthin, und offline öffnet die installierte App an `/` die lokale Chronik.
 - **Übergabe als eigene Seite** (#2791) — Die Übergabe öffnet sich über einen eigenen Eintrag in der Seitenleiste und mobil unter „Mehr“ unter `/handover/`, der Umschalter „Feed | Übergabe“ im Zeitstrom entfällt. Links mit `?view=uebergabe` öffnen die Übergabe mit Datum und Schicht, `/uebergabe/` antwortet weiter mit 404.
 - **Erster Statistik-Snapshot gleich nach der Installation** (#2922) — Der Migrationsjob führt nach Installation und Updates einen Snapshot-Lauf aus, solange es noch keinen erfolgreichen gibt; ein Fehlschlag hält das Deployment nicht an und wird beim nächsten Migrationsjob wiederholt. Die Compliance-Karte „Statistik-Snapshots“ nennt Zeitplan, Zeitzone und nächsten Lauf.
+- **Personenliste sortiert nach deutschen Regeln** (#2983) — Personenliste, Personensuche und Personenauswahl sortieren Namen jetzt wie ein Wörterbuch, online und offline gleich: Groß- und Kleinbuchstaben stehen beieinander, Umlaute beim Grundbuchstaben und Zahlen nach ihrem Wert. Bisher galt „Zora, anna, Ärger“, jetzt „anna, Ärger, Zora“.
 
 ### Fixed
 

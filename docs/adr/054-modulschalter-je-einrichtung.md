@@ -25,6 +25,8 @@ Einrichtungen arbeiten verschieden: Ein Awareness-Team dokumentiert anonym und o
 
 **Offline und Live-Abgleich.** Das Einrichtungs-Bundle trägt die wirksamen Module, sein ETag ändert sich beim Umschalten. Der Seiten-Scope des Zeitstrom-Abgleichs ist an alle wirksamen Module gebunden; jeder Schalterwechsel lädt offene Zeitstrom-Seiten neu. Bei ausgeschaltetem Modul Personen antwortet das Personen-Bundle mit 404 und einer Kennzeichnung; das Gerät löscht dabei nichts, lokal gespeicherte Daten bleiben verschlüsselt bis zu ihrem regulären Ablauf.
 
+**Personenliste.** Personenliste, Personensuche und Personenauswahl sortieren Pseudonyme online nach der eigenen ICU-Kollation `de_natural` (deutsche Wörterbuchfolge, Zahlen nach ihrem Wert), nicht nach der Standardkollation der Datenbank; das Gerät sortiert mit `Intl.Collator("de", {numeric: true})` gleich und fällt bei Gleichstand auf den Codepunktvergleich und die ID zurück. So zeigen Online- und Offline-Liste dieselbe Reihenfolge.
+
 **Audit und Rechte.** Nur die Anwendungsbetreuung schaltet, mit erneuter Anmeldung. Das Audit hält Alt- und Neuwert jedes Schalters fest.
 
 ## Consequences

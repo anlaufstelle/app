@@ -942,6 +942,8 @@ Persönliche Filter (`SavedListFilter`) speichern Namen und versionierte Definit
 
 Nach einer Rollen-/Katalogänderung ist eine nicht mehr ausführbare gespeicherte Definition erwartetes Verhalten: erst in **Verwalten** die weiterhin sichtbaren Bedingungen prüfen und ausdrücklich anpassen. Nicht durch automatisches Entfernen von Bedingungen oder Ändern der Eigentümerschaft „reparieren“. Spalten zeigen nicht mehr zugängliche Angaben neutral als **Nicht verfügbar**. Änderungen aus einem anderen Browserfenster werden über Versionskonflikte sichtbar, nicht still überschrieben.
 
+**Sortierung der Personenliste (ICU-Kollation).** Personenliste, Personensuche und Personenauswahl sortieren Pseudonyme nach der eigenen Kollation `de_natural` (ICU-Locale `de-u-kn`: deutsche Wörterbuchfolge, Zahlen nach ihrem Wert). Die Migration `0254_person_list_collation` legt sie beim normalen Migrationsjob an. Dafür muss PostgreSQL mit ICU gebaut sein; die ausgelieferten Images sind es. Auf einer eigenen Datenbank ohne ICU bricht `migrate` an dieser Migration mit „ICU is not supported in this build“ ab, bevor die Anwendung startet. Nach einem Image-Wechsel mit neuer ICU-Version meldet PostgreSQL `collation "de_natural" has version mismatch`. Dann mit der Admin-Rolle, mit der auch die Migrationen laufen, `ALTER COLLATION de_natural REFRESH VERSION;` ausführen; die Kollation hängt an keinem Index, ein Neuaufbau ist nicht nötig.
+
 ## 4. Log-Analyse
 
 ### 4.1 Log-Zugriff
