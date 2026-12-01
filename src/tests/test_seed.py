@@ -1649,6 +1649,67 @@ def test_seed_owner_attachments_are_idempotent():
 
 
 @pytest.mark.django_db
+def test_owner_sample_attachments_skip_owners_under_legal_hold(facility, staff_user, client_identified, case_open):
+    """Held owners refuse new attachments, so the sample goes to the first unheld one (Refs #3121).
+
+    The live AuthZ audit runs this helper for the second facility after the
+    seed has placed legal holds. Picking the first owner by random UUID hit a
+    held person or case in about one run of five and aborted the audit with
+    ``ActiveLegalHoldError``. The held owners get the smallest ids here, so the
+    old choice always lands on them.
+    """
+    from uuid import UUID
+
+    from core.models import LegalHold
+    from core.seed.attachments import OWNER_FILE_TEMPLATE_SLUG, attach_files_to_client_and_case
+
+    # The owner document types take the packaged standard fields.
+    doc_types.seed_document_types(facility, package="default")
+    FieldTemplate.objects.get_or_create(
+        facility=facility,
+        slug=OWNER_FILE_TEMPLATE_SLUG,
+        defaults={"name": "Anhang", "field_type": FieldTemplate.FieldType.FILE},
+    )
+    held_client = Client.objects.create(
+        id=UUID(int=1),
+        facility=facility,
+        contact_stage=Client.ContactStage.IDENTIFIED,
+        pseudonym="Held-01",
+        created_by=staff_user,
+    )
+    LegalHold.objects.create(
+        facility=facility,
+        target_type="Client",
+        target_id=held_client.pk,
+        reason="Retention duty",
+        created_by=staff_user,
+    )
+    # The case carries its own hold; its person stays out of the client pick
+    # through the case branch of the hold rule.
+    held_case = Case.objects.create(
+        id=UUID(int=1),
+        facility=facility,
+        client=Client.objects.create(
+            facility=facility,
+            contact_stage=Client.ContactStage.IDENTIFIED,
+            pseudonym="Held-02",
+            created_by=staff_user,
+        ),
+        title="Held case",
+        status=Case.Status.OPEN,
+        created_by=staff_user,
+    )
+    LegalHold.objects.create(
+        facility=facility, target_type="Case", target_id=held_case.pk, reason="Retention duty", created_by=staff_user
+    )
+
+    assert attach_files_to_client_and_case(facility, [staff_user]) == 2
+
+    assert Attachment.objects.get(facility=facility, client__isnull=False).client_id == client_identified.pk
+    assert Attachment.objects.get(facility=facility, case__isnull=False).case_id == case_open.pk
+
+
+@pytest.mark.django_db
 def test_seed_counseling_event_attachments_are_idempotent():
     """Ein zweiter Seed-Lauf haengt keine weiteren Ereignis-Anhaenge an (Refs #1784).
 

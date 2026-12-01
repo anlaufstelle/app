@@ -76,6 +76,8 @@ SEED_CODE_GLOBS = (
     "src/core/reporting/disclosure.py",
     # The flush resets the external audit anchor through this store (Refs #2708).
     "src/core/services/audit/hwm.py",
+    # The owner sample attachments skip owners this hold check reports as frozen (Refs #3121).
+    "src/core/retention/legal_holds.py",
 )
 GUARD_ORDER = ("perf-medium", "perf-large", "demo", "public-skips", "docs-screens")
 PASS, FAIL, SKIP = "PASS", "FAIL", "SKIP"

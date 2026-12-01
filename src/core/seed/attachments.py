@@ -26,6 +26,7 @@ from core.models import (
     FieldTemplate,
     User,
 )
+from core.retention.legal_holds import owner_has_active_hold
 from core.services.file_vault import store_encrypted_file
 
 #: Slug des Beratungstyps aus ``core/packages/default.yaml`` (E4, Refs #1850).
@@ -235,6 +236,21 @@ def _attach_to_owner(facility: Facility, owner, field_template: FieldTemplate, u
     owner.save(update_fields=["data_json"])
 
 
+def _first_unheld_owner(queryset):
+    """First owner by id whose attachments are not frozen by an active legal hold.
+
+    The upload path refuses held owners (``assert_attachment_owner_unheld``).
+    The seed itself places its holds only after this step, but the live AuthZ
+    audit calls the helper again for a facility that already carries them, and
+    the first owner by random UUID was held in about one run of five
+    (Refs #3121). Fixed id order and no ``random`` access, see ``_STATIC_PDF``.
+    """
+    for owner in queryset.order_by("id").iterator(chunk_size=50):
+        if not owner_has_active_hold(owner):
+            return owner
+    return None
+
+
 def attach_files_to_client_and_case(facility: Facility, users: list[User]) -> int:
     """Je einen personen- und fall-eigenen Beispielanhang anlegen (Refs #1738).
 
@@ -245,6 +261,7 @@ def attach_files_to_client_and_case(facility: Facility, users: list[User]) -> in
 
     Idempotent ueber die Existenz-Pruefung je Owner-Art (ein zweiter Lauf legt
     nichts nach). Bewusst OHNE ``random``-Zugriff — siehe ``_STATIC_PDF``.
+    Owner unter aktivem Legal Hold werden uebersprungen (``_first_unheld_owner``).
 
     Returns: Anzahl der angelegten Anhaenge (0-2).
     """
@@ -259,7 +276,7 @@ def attach_files_to_client_and_case(facility: Facility, users: list[User]) -> in
 
     created = 0
     if not Attachment.objects.filter(facility=facility, client__isnull=False).exists():
-        person = Client.objects.filter(facility=facility, is_deleted=False).order_by("id").first()
+        person = _first_unheld_owner(Client.objects.filter(facility=facility, is_deleted=False))
         if person is not None:
             person.document_type = _owner_doc_type(
                 facility, CLIENT_DOC_TYPE_NAME, DocumentType.EntityType.CLIENT, field_template
@@ -269,7 +286,7 @@ def attach_files_to_client_and_case(facility: Facility, users: list[User]) -> in
             created += 1
 
     if not Attachment.objects.filter(facility=facility, case__isnull=False).exists():
-        case = Case.objects.filter(facility=facility, is_deleted=False).order_by("id").first()
+        case = _first_unheld_owner(Case.objects.filter(facility=facility, is_deleted=False))
         if case is not None:
             case.document_type = _owner_doc_type(
                 facility, CASE_DOC_TYPE_NAME, DocumentType.EntityType.CASE, field_template
