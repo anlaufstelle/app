@@ -420,30 +420,46 @@ class TestColdStartShellAssets:
             context.close()
 
     def test_cold_offline_shell_navigation_reaches_the_create_form(self, browser, base_url):
-        """Refs #1966: Die Shell traegt eine STATISCHE Offline-Navigation.
+        """Refs #1966, #2983: the shell carries the shared navigation, account-neutral.
 
-        Vorher hing der Weg zur Erfassung am mobilen "+"-Menue der Bottom-Nav
-        und damit an ``alpine/base-layout.js`` (``createMenu``). Die Bottom-Nav
-        ist personen- und rollenabhaengig und darf deshalb nicht mehr in einer
-        precachten Shell stehen — an ihre Stelle tritt eine feste Leiste. Die
-        gepruefte Eigenschaft ist damit sogar staerker: der Weg zur
-        Offline-Erfassung braucht im Kaltstart ueberhaupt kein JavaScript mehr.
+        The precached shell holds the same navigation as the online pages, but
+        without account controls (language, profile, sign-out). offline-shell.js
+        reveals entries only from the unlocked local facility snapshot: without
+        a sign-in nothing can be captured, so the create entry stays hidden;
+        after a sign-in the mobile create entry leads to the capture form.
         """
         context = _android_context(browser)
         page = context.new_page()
         page.set_default_timeout(30000)
+        nav = page.locator("[data-testid='offline-nav']")
+        create_entry = page.locator("[data-testid='offline-nav-event-create']")
         try:
             _fresh_sw_only(page, base_url)
             page.context.set_offline(True)
             page.goto(f"{base_url}/clients/{uuid.uuid4()}/", wait_until="domcontentloaded")
 
-            page.locator("[data-testid='offline-nav']").wait_for(state="visible", timeout=5000)
-            # Kein Nutzer-Chrome: weder die rollenabhaengige Bottom-Nav noch
-            # die Desktop-Sidebar duerfen in der precachten Shell stehen.
-            assert page.locator("[data-testid='mobile-nav-create']").count() == 0
-            assert page.locator("[data-testid='nav-items']").count() == 0
+            expect(nav).to_be_visible(timeout=5000)
+            expect(page.locator("[data-testid='mobile-nav-language-de']")).to_have_count(0)
+            expect(nav.locator("[data-offline-nav-key='zeitstrom']")).to_have_attribute("href", "/timeline/")
+            expect(page.locator("[data-testid='quick-create-mobile']")).to_be_hidden()
+            expect(create_entry).to_be_hidden()
 
-            page.locator("[data-testid='offline-nav-event-create']").click()
+            page.context.set_offline(False)
+            _do_real_login(page, base_url)
+            page.goto(f"{base_url}/timeline/", wait_until="domcontentloaded")
+            page.wait_for_function("() => !!(window.crypto_session && window.offlineStore)", timeout=10000)
+            page.evaluate("async () => { await window.crypto_session.ready(); }")
+            revalidation = page.evaluate("async () => window.offlineStore.revalidateCachedFacility()")
+            assert revalidation in {"refreshed", "not-modified"}, revalidation
+            _isolate_http_cache(page)
+            page.context.set_offline(True)
+            page.goto(f"{base_url}/clients/{uuid.uuid4()}/", wait_until="domcontentloaded")
+
+            expect(nav).to_be_visible(timeout=5000)
+            expect(page.locator("[data-testid='mobile-nav-language-de']")).to_have_count(0)
+            expect(create_entry).to_be_visible(timeout=10000)
+            create_entry.click()
+            page.wait_for_url(f"{base_url}/events/new/")
             page.locator("[data-testid='offline-event-create']").wait_for(state="attached", timeout=15000)
         finally:
             context.close()
