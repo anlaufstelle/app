@@ -17,7 +17,7 @@ from django.utils.translation import gettext_lazy as _
 from django.views import View
 from django.views.decorators.http import require_http_methods
 
-from core.constants import RATELIMIT_MUTATION
+from core.constants import PERSON_LIST_COLLATION, RATELIMIT_MUTATION
 from core.forms.clients import (
     PSEUDONYM_TAKEN_MESSAGE,
     ClientForm,
@@ -221,7 +221,7 @@ class ClientListView(
         qs = apply_entity_list_filters(qs, facility, request.user, field_context)
 
         qs = qs.annotate(last_contact=last_contact_time(facility, request.user)).order_by(
-            Collate("pseudonym", "C"), "pk"
+            Collate("pseudonym", PERSON_LIST_COLLATION), "pk"
         )
 
         qs = apply_list_ordering(qs, request, "clients")
@@ -267,6 +267,24 @@ class ClientListView(
         return self.render_htmx_or_full(context)
 
 
+def _client_hold_context(client, user):
+    """Hold flags of the person record (Refs #3123).
+
+    ``active_legal_hold`` is the effective hold (the person, one of its cases
+    or one of its events) and hides edits. ``active_client_hold`` is the direct
+    person hold; it also hides new cases and tasks, while a new standalone
+    contact stays allowed. The overflow menu needs at least two entries
+    (Refs #1864), which a direct hold leaves only to the lead role.
+    """
+    active_legal_hold = client_has_active_hold(client)
+    active_client_hold = active_legal_hold and has_active_hold(client.facility_id, "Client", client.pk)
+    return {
+        "active_legal_hold": active_legal_hold,
+        "active_client_hold": active_client_hold,
+        "show_client_action_overflow": user.is_staff_or_above and (user.is_lead_or_admin or not active_client_hold),
+    }
+
+
 class ClientDetailView(AssistantOrAboveRequiredMixin, ClientsRequiredMixin, View):
     """Client detail view with event timeline."""
 
@@ -279,6 +297,8 @@ class ClientDetailView(AssistantOrAboveRequiredMixin, ClientsRequiredMixin, View
         client = get_scoped_object(
             Client.objects.select_related("document_type"), request, pk=pk, is_deleted=False, is_active=True
         )
+        # Refs #2789: module switches as in the case detail.
+        features = request.user.facility_features
         track_client_visit(request.user, client, facility)
 
         events = (
@@ -313,7 +333,6 @@ class ClientDetailView(AssistantOrAboveRequiredMixin, ClientsRequiredMixin, View
         active_bans = get_active_bans_for_client(client, user=request.user)
 
         # Refs #2585: use the same live-person boundary as the owner loader.
-        show_cases = request.user.is_staff_or_above and "cases" in request.user.facility_features
         open_cases = (
             (
                 cases_with_live_client()
@@ -325,24 +344,18 @@ class ClientDetailView(AssistantOrAboveRequiredMixin, ClientsRequiredMixin, View
                 .select_related("lead_user")
                 .order_by("-created_at")
             )
-            if show_cases
+            if request.user.is_staff_or_above and "cases" in features
             else ()
         )
 
-        active_legal_hold = client_has_active_hold(client)
-        active_client_hold = active_legal_hold and has_active_hold(facility, "Client", client.pk)
         context = {
             "client": client,
             "events": events,
-            "active_legal_hold": active_legal_hold,
-            "active_client_hold": active_client_hold,
-            "show_client_action_overflow": request.user.is_staff_or_above
-            and (request.user.is_lead_or_admin or not active_client_hold),
+            **_client_hold_context(client, request.user),
             "workitems": workitems,
             "active_bans": active_bans,
             "history_deferred": pending_history_count(client),
             "open_cases": open_cases,
-            "show_cases": show_cases,
             "hide_qualified_details": not request.user.is_staff_or_above,
             # Refs #1736 (A): ein laufender Vier-Augen-Löschantrag war am
             # Datensatz bisher unsichtbar — Banner, Badge und die
@@ -486,7 +499,9 @@ class ClientCreateView(StaffRequiredMixin, ClientsRequiredMixin, View):
             )
 
         messages.success(request, _("Person wurde angelegt."))
-        return redirect(client_record_route(request.user), pk=client.pk)
+        # The person module was on for the view and, under the settings gate,
+        # for ``create_client``; the record route is the detail page (Refs #2796).
+        return redirect("core:client_detail", pk=client.pk)
 
 
 @method_decorator(
@@ -874,7 +889,7 @@ class ClientAutocompleteView(AssistantOrAboveRequiredMixin, ClientsRequiredMixin
                     .filter(is_deleted=False)
                 ),
             ),
-        ).order_by(F("last_contact").desc(nulls_last=True), "pseudonym")[:30]
+        ).order_by(F("last_contact").desc(nulls_last=True), Collate("pseudonym", PERSON_LIST_COLLATION))[:30]
 
         data = [
             {

@@ -155,7 +155,7 @@ class TestTallyRowRefresh:
         assert 'hx-trigger="zeitstrom-changed from:body"' in page_content
         assert 'hx-sync="this:replace"' in page_content
         assert "#filter-type" not in page_content
-        assert "next=%2F%3Fdate%3D" in page_content
+        assert "next=%2Ftimeline%2F%3Fdate%3D" in page_content
 
         refreshed = client.get(reverse("core:zeitstrom_feed_partial"), {**params, "feed_only": "1"})
         content = refreshed.content.decode()
@@ -328,7 +328,7 @@ class TestTallyContextBoundary:
         assert "date=2026-06-22" in cancel_html
         assert "time_filter=all" in cancel_html
         assert full_page_cancel.status_code == 302
-        assert full_page_cancel["Location"] == "/?date=2026-06-22&time_filter=all&type=&doc_type=&view="
+        assert full_page_cancel["Location"] == "/timeline/?date=2026-06-22&time_filter=all&type=&doc_type=&view="
 
     def test_fresh_post_from_the_previous_context_stays_rejected(self, client, facility, staff_user):
         document_type = DocumentType.objects.create(facility=facility, name="Kontakt", tally_enabled=True)

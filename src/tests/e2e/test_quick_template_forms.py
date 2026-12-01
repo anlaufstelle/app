@@ -28,7 +28,7 @@ def test_template_type_switch_previews_valid_defaults(authenticated_page, base_u
     page.goto(f"{base_url}/config/quick-templates/", wait_until="domcontentloaded")
     row = page.get_by_role("row").filter(has_text=name)
     expect(row.get_by_test_id("quick-template-stale-prefill")).to_be_visible()
-    row.get_by_role("link", name=name).first.click()
+    row.get_by_test_id("quick-template-edit-link").click()
     page.get_by_role("link", name="Dokumentationstyp wechseln").click()
     page.locator('select[name="document_type"]').select_option(type_id)
     page.get_by_role("button", name="Weiter", exact=True).click()

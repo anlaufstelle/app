@@ -5,7 +5,7 @@
     let refreshSequence = 0;
 
     function activeSection(path) {
-        if (path === "/" || path === "/offline/zeitstrom/" || path === "/events/new/") return "zeitstrom";
+        if (path === "/" || path === "/timeline/" || path === "/offline/zeitstrom/" || path === "/events/new/") return "zeitstrom";
         if (path.startsWith("/clients/") || path === "/offline/clients/" || path === "/offline/client-shell/") return "clients";
         if (path.startsWith("/workitems/") || path === "/offline/workitems/" || path === "/offline/workitem-shell/") return "workitems";
         return "";

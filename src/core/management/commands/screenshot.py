@@ -85,7 +85,7 @@ SHOTS: list[Shot] = [
     # --- Highlights ---
     # ?time_filter=all: "Alle"-Tab statt der uhrzeitabhaengigen aktuellen
     # Schicht — sonst zeigt ein Nacht-Lauf einen leeren Nachtdienst-Feed.
-    Shot("zeitstrom", "/zeitstrom/?time_filter=all", mobile=True),
+    Shot("zeitstrom", "/timeline/?time_filter=all", mobile=True),
     Shot("personenliste", "core:client_list"),
     # Refs #1594: die Charts werden clientseitig async gezeichnet — der
     # #main-content-Selektor ist sofort da, die Canvases aber noch leer.
@@ -95,7 +95,7 @@ SHOTS: list[Shot] = [
         wait='body[data-charts-ready="true"]',
     ),
     Shot("personendetail", "core:client_detail", pk_kind="client", full_page=True),
-    Shot("arbeitszentrale", "core:dashboard", mobile=True),
+    Shot("arbeitszentrale", "core:home", mobile=True),
     # --- Gallery ---
     Shot("login", "/login/", role=None, langs=("de",)),
     Shot("ereignis-anlegen", "core:event_create"),
@@ -105,7 +105,7 @@ SHOTS: list[Shot] = [
     # 2026-09-06, siehe docs/screenshots.md "Alltag & Dokumentation").
     Shot("ereignis-anlegen-beratungsstelle", "core:event_create", role="emma_1"),
     Shot("fallakte", "core:case_detail", pk_kind="case", full_page=True),
-    Shot("uebergabe", "/uebergabe/", mobile=True),
+    Shot("uebergabe", "core:handover", mobile=True),
     Shot("kontakte", "core:event_list", mobile=True),
     # Refs #2505: the former external report page is the "Allgemeine Kennzahlen"
     # report card now. The shot keeps its name: docs/screenshots.md links the file.

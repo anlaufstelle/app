@@ -28,6 +28,7 @@ from core.views._edit_errors import (
     refresh_edit_visibility,
 )
 from core.views._owner_dynamic_fields import _file_field_slugs, _lock_invisible_document_type, _values_at_risk
+from core.views.utils import refuse_held_form
 
 
 class OwnerUpdateView(View):
@@ -36,7 +37,7 @@ class OwnerUpdateView(View):
         try:
             assert_record_unheld(owner)
         except ActiveLegalHoldError:
-            return redirect(self.detail_url_name, pk=owner.pk)
+            return refuse_held_form(request, self.detail_url_name, pk=owner.pk)
         form = self.owner_form(request, owner)
         type_locked = _lock_invisible_document_type(request, owner, form)
         doc_type = (

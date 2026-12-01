@@ -67,7 +67,7 @@ class ListBulkExecuteView(AssistantOrAboveRequiredMixin, View):
             return render(
                 request,
                 "core/list_bulk/error.html",
-                {"errors": error.messages, "return_to": reverse("core:" + LIST_ROUTES.get(list_kind, "dashboard"))},
+                {"errors": error.messages, "return_to": reverse("core:" + LIST_ROUTES.get(list_kind, "home"))},
                 status=400,
             )
         if prepared["list_kind"] != list_kind:

@@ -198,3 +198,69 @@ describe("contact stage evaluation after the type fields swap", () => {
         expect(c.selectionCleared).toBe(true);
     });
 });
+
+describe("person search typed while the type fields load", () => {
+    function mounted() {
+        document.body.innerHTML = `
+            <form data-autocomplete-url="/search/">
+                <select>
+                    <option value="open">Open</option>
+                    <option value="strict" data-min-stage="identified" data-min-stage-label="Identified">Strict</option>
+                </select>
+                <section id="dynamic-fields"></section>
+            </form>`;
+        const pending = [];
+        const fetchMock = vi.fn(() => new Promise((resolve) => pending.push(resolve)));
+        vi.stubGlobal("fetch", fetchMock);
+        const el = document.querySelector("form");
+        const select = el.querySelector("select");
+        const c = factories.eventClientAutocomplete();
+        Object.assign(c, { $el: el, $refs: { docTypeSelect: select }, $watch: () => {} });
+        c.init();
+        const swapTypeFields = (value) => {
+            select.value = value;
+            el.querySelector("#dynamic-fields").dispatchEvent(new CustomEvent("htmx:afterSwap", { bubbles: true }));
+        };
+        return { c, fetchMock, pending, swapTypeFields };
+    }
+
+    it("repeats a running search with the new type's contact level instead of dropping it", async () => {
+        const { c, fetchMock, pending, swapTypeFields } = mounted();
+        c.setQuery({ target: { value: "Stern" } });
+        c.onInput();
+        swapTypeFields("strict");
+        expect(fetchMock).toHaveBeenCalledTimes(2);
+        expect(fetchMock.mock.calls[1][0]).toBe("/search/?q=Stern&min_stage=identified");
+        pending[0](ok([{ id: "old", pseudonym: "Stern-1" }]));
+        pending[1](ok([{ id: "new", pseudonym: "Stern-42" }]));
+        await flush();
+        expect(c.results).toEqual([{ id: "new", pseudonym: "Stern-42" }]);
+        expect(c.hasVisibleResults).toBe(true);
+    });
+
+    it("repeats shown results for a type without a contact level", async () => {
+        const { c, fetchMock, pending, swapTypeFields } = mounted();
+        c.setQuery({ target: { value: "Blitz" } });
+        c.onInput();
+        pending[0](ok([{ id: "b", pseudonym: "Blitz-08" }]));
+        await flush();
+        swapTypeFields("open");
+        expect(fetchMock).toHaveBeenCalledTimes(2);
+        expect(fetchMock.mock.calls[1][0]).toBe("/search/?q=Blitz");
+        pending[1](ok([{ id: "b", pseudonym: "Blitz-08" }]));
+        await flush();
+        expect(c.hasVisibleResults).toBe(true);
+    });
+
+    it("does not search again when the list was closed or nothing was typed", () => {
+        const { c, fetchMock, swapTypeFields } = mounted();
+        swapTypeFields("strict");
+        expect(fetchMock).not.toHaveBeenCalled();
+        c.setQuery({ target: { value: "Stern" } });
+        c.onInput();
+        c.hideResults();
+        swapTypeFields("open");
+        expect(fetchMock).toHaveBeenCalledTimes(1);
+        expect(c.show).toBe(false);
+    });
+});

@@ -17,7 +17,7 @@ from ._selectors import find_first_by_exact_testid
 pytestmark = pytest.mark.e2e
 
 PAGES = [
-    pytest.param("/", "timeline", id="timeline"),
+    pytest.param("/timeline/", "timeline", id="timeline"),
     pytest.param("/events/", "contacts", id="contacts"),
     pytest.param("/clients/", "people", id="people"),
     pytest.param("/workitems/?assigned_to=", "inbox", id="inbox"),
@@ -289,7 +289,7 @@ def test_opened_contact_cards_keep_their_targets_at_200_percent(browser, base_ur
 def test_tally_actions_keep_their_targets_at_200_percent(browser, base_url, _staff_storage_state):
     context, page = _zoomed_page(browser, _staff_storage_state)
     try:
-        page.goto(base_url + "/", wait_until="domcontentloaded")
+        page.goto(base_url + "/timeline/", wait_until="domcontentloaded")
         panel = page.get_by_test_id("tally-panel")
         expect(panel).to_be_visible()
         tiles = panel.locator("[data-testid^='tally-row-']")

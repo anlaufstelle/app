@@ -68,6 +68,7 @@ class QuantitySumBackend(DatasetBackend):
 
     name = _("Summe von Zahlenfeldern")
     disclosure_dimensions = frozenset({"event_counts"})
+    value_columns = frozenset({"contributors", "quantity"})
     description = _("Summiert dokumentierte Stückzahlen je Dokumentationstyp im Zeitraum.")
     population = TYPED_EVENTS
     snapshot_enabled = False

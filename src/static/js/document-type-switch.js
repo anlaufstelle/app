@@ -11,6 +11,9 @@
     const loading = form.querySelector("[data-type-switch-loading]");
     const error = form.querySelector("[data-type-switch-error]");
     const articleButtons = form.querySelectorAll("[data-article-save]");
+    // Refs #3043: the save buttons of the create pages; the contact form binds its own state.
+    const saveButtons = form.querySelectorAll("[data-type-switch-save]");
+    const typeHint = form.querySelector("[data-article-type-hint]");
     const list = document.getElementById("document-type-switch-fields");
     const marker = 'input[name="__article_fields_type"]';
     const typeOf = (root) => root.querySelector(marker)?.value
@@ -31,12 +34,28 @@
 
     picker.setAttribute("hx-sync", "this:replace");
 
+    // Point a locked save button at the visible reason, or drop the reference.
+    function describe(button, reason) {
+        if (reason?.id) button.setAttribute("aria-describedby", reason.id);
+        else button.removeAttribute("aria-describedby");
+    }
+
     function update() {
         const busy = request !== null || pending !== null;
+        const reason = request !== null ? loading : null;
         loading.hidden = request === null;
         fields.setAttribute("aria-busy", String(request !== null));
+        // An article without a loaded type cannot be saved; the hint says so while none is chosen.
+        // After a failed load the buttons are free again like the others: the submit guard below
+        // refuses the stale type and shows the error with its retry button.
+        if (typeHint) typeHint.hidden = Boolean(picker.value);
         for (const button of articleButtons) {
-            button.disabled = busy || !loadedType || picker.value !== loadedType;
+            button.disabled = busy || !loadedType;
+            describe(button, reason ?? (picker.value ? null : typeHint));
+        }
+        for (const button of saveButtons) {
+            button.disabled = busy;
+            describe(button, reason);
         }
     }
 

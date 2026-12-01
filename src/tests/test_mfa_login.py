@@ -1,6 +1,9 @@
 """Tests für den TOTP-Verify-Flow beim Login (Issue #521)."""
 
 import pytest
+from django.test import RequestFactory, override_settings
+from django.test.utils import override_script_prefix
+from django.urls import reverse
 from django_otp.oath import totp as oath_totp
 from django_otp.plugins.otp_totp.models import TOTPDevice
 
@@ -40,7 +43,7 @@ class TestMFAVerifyFlow:
         client.login(username="teststaff", password="testpass123")
         response = client.post("/mfa/verify/", {"token": self._valid_token_for(device)})
         assert response.status_code == 302
-        assert response.url == "/start/"
+        assert response.url == "/"
         assert client.session.get("mfa_verified") is True
 
     def test_verify_rejects_invalid_token_and_logs(self, client, staff_user):
@@ -59,7 +62,7 @@ class TestMFAVerifyFlow:
         session.save()
         response = client.get("/mfa/verify/")
         assert response.status_code == 302
-        assert response.url == "/start/"
+        assert response.url == "/"
 
     def test_verify_backup_mode_accepts_new_22char_code(self, client, staff_user):
         """Refs #1291: Neue 22-Zeichen-Backup-Codes (Refs #790) werden vom Verify-View akzeptiert."""
@@ -71,7 +74,7 @@ class TestMFAVerifyFlow:
         client.login(username="teststaff", password="testpass123")
         response = client.post("/mfa/verify/", {"token": codes[0], "mode": "backup"})
         assert response.status_code == 302
-        assert response.url == "/start/"
+        assert response.url == "/"
         assert client.session.get("mfa_verified") is True
 
     def test_verify_page_does_not_advertise_legacy_format(self, client, staff_user):
@@ -240,6 +243,108 @@ class TestForcePasswordChangeMiddleware:
         request.user = staff_user
         response = self._middleware()(request)
         assert response == request
+
+
+SCRIPT_PREFIX = "/sub"
+
+
+@pytest.mark.django_db
+class TestMFAEnforcementBelowAScriptPrefix:
+    """Exemptions compare the routed path (``path_info``) and the redirect
+    targets are reversed, so MFA enforcement works below a ``SCRIPT_NAME``
+    prefix without a redirect loop (Refs #2036)."""
+
+    @pytest.fixture(autouse=True)
+    def _prefix(self):
+        with override_script_prefix(SCRIPT_PREFIX + "/"):
+            yield
+
+    @staticmethod
+    def _call(user, path, *, verified=False, script_name=SCRIPT_PREFIX):
+        request = RequestFactory().get(path, SCRIPT_NAME=script_name)
+        request.user = user
+        request.session = {"mfa_verified": verified}
+        return request, MFAEnforcementMiddleware(lambda r: r)(request)
+
+    @pytest.fixture
+    def setup_required(self, staff_user):
+        staff_user.mfa_required = True
+        staff_user.save(update_fields=["mfa_required"])
+        return staff_user
+
+    @pytest.fixture
+    def verify_pending(self, staff_user):
+        TOTPDevice.objects.create(user=staff_user, name="test", confirmed=True)
+        return staff_user
+
+    @pytest.mark.parametrize(
+        "path", ["/mfa/setup/", "/mfa/verify/", "/login/", "/static/css/app.css", "/webauthn/jsi18n/"]
+    )
+    def test_exempt_path_passes_below_the_prefix(self, setup_required, path):
+        request, response = self._call(setup_required, path)
+
+        assert request.path == SCRIPT_PREFIX + path
+        assert response is request
+
+    @pytest.mark.parametrize(
+        ("path", "script_name"),
+        [
+            ("/clients/", SCRIPT_PREFIX),
+            # The prefix inside the routed path is no exempt path.
+            (SCRIPT_PREFIX + "/mfa/setup/", SCRIPT_PREFIX),
+            # Mounted at an exempt prefix: the mount point exempts nothing.
+            ("/clients/", "/mfa"),
+        ],
+        ids=["page", "prefix-inside-routed-path", "mounted-at-exempt-prefix"],
+    )
+    def test_setup_redirect_targets_the_prefixed_setup_page(self, setup_required, path, script_name):
+        _, response = self._call(setup_required, path, script_name=script_name)
+
+        assert response.status_code == 302
+        assert response["Location"] == SCRIPT_PREFIX + "/mfa/setup/"
+
+    def test_verify_redirect_keeps_the_prefixed_target_as_next(self, verify_pending):
+        _, response = self._call(verify_pending, "/clients/?page=2")
+
+        assert response.status_code == 302
+        assert response["Location"] == SCRIPT_PREFIX + "/mfa/verify/?next=%2Fsub%2Fclients%2F%3Fpage%3D2"
+
+    def test_verify_redirect_from_the_home_address_carries_no_next(self, verify_pending):
+        # Refs #2991: the home address is the default target after the second factor.
+        home = reverse("core:home").removeprefix(SCRIPT_PREFIX)
+        _, response = self._call(verify_pending, home)
+
+        assert response.status_code == 302
+        assert response["Location"] == SCRIPT_PREFIX + "/mfa/verify/"
+
+    def test_verify_redirect_from_the_second_start_address_keeps_next(self, verify_pending):
+        start_page = reverse("core:dashboard").removeprefix(SCRIPT_PREFIX)
+        _, response = self._call(verify_pending, start_page)
+
+        assert response.status_code == 302
+        assert response["Location"] == SCRIPT_PREFIX + "/mfa/verify/?next=%2Fsub%2Fstart%2F"
+
+    def test_password_change_needs_the_pending_factor_below_the_prefix(self, verify_pending):
+        _, response = self._call(verify_pending, "/password-change/")
+
+        assert response.status_code == 302
+        assert response["Location"] == SCRIPT_PREFIX + "/mfa/verify/?next=%2Fsub%2Fpassword-change%2F"
+
+    def test_password_change_stays_open_for_setup_below_the_prefix(self, setup_required):
+        request, response = self._call(setup_required, "/password-change/")
+
+        assert response is request
+
+    def test_verify_page_renders_under_force_script_name(self, client, verify_pending):
+        """With ``FORCE_SCRIPT_NAME`` every request carries the prefix in
+        ``request.path``; a path comparison sent the verify page to itself."""
+        client.force_login(verify_pending)
+
+        with override_settings(FORCE_SCRIPT_NAME=SCRIPT_PREFIX):
+            response = client.get("/mfa/verify/")
+
+        assert response.status_code == 200
+        assert "mfa-token-input" in response.content.decode("utf-8")
 
 
 @pytest.fixture

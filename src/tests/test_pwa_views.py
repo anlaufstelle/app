@@ -120,7 +120,7 @@ class TestOfflineFallbackView:
         # Statische Selbsthilfe-Links (reine <a href>, CSP-konform).
         assert 'href="/clients/"' in body
         assert 'href="/workitems/"' in body
-        assert 'href="/zeitstrom/"' in body
+        assert 'href="/timeline/"' in body
         # offline-home.js fuellt weiter die additiven Status-/Storage-Badges.
         assert "offline-home.js" in body
         assert "offline-store.min.js" in body
@@ -144,7 +144,7 @@ class TestOfflineFallbackView:
         # Alle vier Navigations-Buttons stehen statisch (kein JS noetig).
         assert 'href="/clients/"' in body  # Personenliste
         assert 'href="/workitems/"' in body  # Aufgaben
-        assert 'href="/zeitstrom/"' in body  # Zeitstrom
+        assert 'href="/timeline/"' in body  # Zeitstrom
         assert 'href=""' in body  # Erneut versuchen (Reload, CSP-konform)
 
 
@@ -158,7 +158,7 @@ class TestServiceWorkerCachesOfflineFallback:
         body = response.content.decode()
         assert "/offline/" in body, "/offline/ muss im APP_SHELL stehen, sonst greift der Fallback nicht."
         # Refs #1904: v55 drops runtime entries stored with the earlier policy.
-        assert 'CACHE_NAME = "anlaufstelle-v80"' in body, (
+        assert 'CACHE_NAME = "anlaufstelle-v81"' in body, (
             "CACHE_NAME muss bei SW-Struktur-Aenderung gebumpt sein "
             "(#2043: die Kontexthilfe in der precachten Offline-Personenliste "
             "muss Bestandsgeraete per Re-Install + Re-Precache erreichen; "
@@ -764,7 +764,10 @@ class TestPrecachedShellBumpGuard:
     # Refs #2870: v69 adds the quick-action precache assets.
     # Refs #2815: v73 adds typed fields and value buttons to the offline tally shell.
     # Refs #2783: v75 precaches stopwatch.js and the offline contact form that offers it.
-    _PINNED_CACHE_NAME = "anlaufstelle-v80"
+    # Refs #2789, #2983, #2991, #3123, #2791: v81 -- shells precached without
+    # cookies, the offline store retry and replay paths, the home address and
+    # /timeline/ in the shell routes, the handover navigation icon.
+    _PINNED_CACHE_NAME = "anlaufstelle-v81"
     # Nachtrag (Slot-Haertung, Integrationsfenster-Review #1838): nur der
     # Ketten-{# #}-Kommentar in offline_base.html wurde nachgezogen — Django-
     # Kommentare erreichen den Draht nie (Praezedenz #1900), daher NUR Hash,
@@ -878,7 +881,10 @@ class TestPrecachedShellBumpGuard:
     # Refs #2783: the shared offline field loop marks number fields for the stopwatch,
     # offline_base.html loads stopwatch.js and APP_SHELL lists it.
     # Refs #2856: offline link fields render URL inputs and protected links.
-    _PINNED_SHELL_HASH = "b2504031df77226c7d56b51f252939538ce886ddbaa561a7f3640d7916d5d21a"
+    # Refs #2991: the comment in _navigation_desktop.html names /timeline/; the
+    # rendered timeline links of the shells moved there with the route, which
+    # the v81 bump above carries to installed devices.
+    _PINNED_SHELL_HASH = "6831203b1b3012c9beee10256d264e9cb53fdec66976d4dcaddda884c36ec18d"
     # Refs #1904: SHA-256 over the Content-Security-Policy headers the server
     # delivers with the precached offline home (see _policy_fingerprint). Every
     # precached shell and every runtime entry keeps the policy it was stored
@@ -1892,9 +1898,15 @@ class TestOfflineShellLegalLinks:
         settings.DEMO_MODE = False
         response = client.get(reverse("core:offline_client_list_shell"))
         assert response.status_code == 200
-        footer = response.content.decode().split("<footer", 1)[1].split("</footer>", 1)[0]
+        body = response.content.decode()
+        footer = body.split("<footer", 1)[1].split("</footer>", 1)[0]
         assert "Impressum" not in footer
         assert "Datenschutz" not in footer
+        # Refs #2983: the shell now carries the full navigation, whose privacy
+        # area ("Datenschutz") is no legal text; only the footer is checked for
+        # that word. The imprint has no navigation entry, so it stays absent
+        # from the whole shell.
+        assert "Impressum" not in body
 
 
 class TestEmergencyPagesSurviveBrokenStaticManifest:

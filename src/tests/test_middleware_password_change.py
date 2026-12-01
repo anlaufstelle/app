@@ -12,6 +12,8 @@ import pytest
 from django.contrib.auth.models import AnonymousUser
 from django.http import HttpResponse
 from django.test import RequestFactory
+from django.test.utils import override_script_prefix
+from django_otp.plugins.otp_totp.models import TOTPDevice
 
 from core.middleware.password_change import EXEMPT_URLS, ForcePasswordChangeMiddleware
 
@@ -113,3 +115,68 @@ class TestOfflineKeySaltExempt:
         sentinel = object()
         middleware = ForcePasswordChangeMiddleware(lambda req: sentinel)
         assert middleware(request) is sentinel
+
+
+SCRIPT_PREFIX = "/sub"
+
+
+@pytest.mark.django_db
+class TestForcePasswordChangeBelowAScriptPrefix:
+    """Exemptions compare the routed path (``path_info``), so the forced change
+    stays reachable below a ``SCRIPT_NAME`` prefix instead of redirecting to
+    itself (Refs #2036)."""
+
+    @pytest.fixture(autouse=True)
+    def _prefix(self):
+        with override_script_prefix(SCRIPT_PREFIX + "/"):
+            yield
+
+    @staticmethod
+    def _call(user, path, script_name=SCRIPT_PREFIX, session=None):
+        request = RequestFactory().get(path, SCRIPT_NAME=script_name)
+        request.user = user
+        request.session = session if session is not None else {}
+        return request, _make_middleware()(request)
+
+    @pytest.fixture
+    def must_change_user(self, staff_user):
+        staff_user.must_change_password = True
+        staff_user.save(update_fields=["must_change_password"])
+        return staff_user
+
+    @pytest.mark.parametrize("path", ["/password-change/", "/login/", "/static/css/app.css", "/auth/offline-key-salt/"])
+    def test_exempt_path_passes_below_the_prefix(self, must_change_user, path):
+        request, response = self._call(must_change_user, path)
+
+        assert request.path == SCRIPT_PREFIX + path
+        assert response.status_code == 200
+
+    @pytest.mark.parametrize(
+        ("path", "script_name"),
+        [
+            ("/clients/", SCRIPT_PREFIX),
+            # The prefix inside the routed path is no exempt path.
+            (SCRIPT_PREFIX + "/login/", SCRIPT_PREFIX),
+            # Mounted at an exempt prefix: the mount point exempts nothing.
+            ("/clients/", "/static"),
+        ],
+        ids=["page", "prefix-inside-routed-path", "mounted-at-exempt-prefix"],
+    )
+    def test_other_paths_redirect_to_the_prefixed_password_change(self, must_change_user, path, script_name):
+        _, response = self._call(must_change_user, path, script_name)
+
+        assert response.status_code == 302
+        assert response["Location"] == SCRIPT_PREFIX + "/password-change/"
+
+    def test_verify_ceremony_stays_reachable_below_the_prefix(self, must_change_user):
+        TOTPDevice.objects.create(user=must_change_user, name="test", confirmed=True)
+
+        _, response = self._call(must_change_user, "/mfa/verify/", session={"mfa_verified": False})
+
+        assert response.status_code == 200
+
+    def test_verify_ceremony_is_not_exempt_without_a_pending_factor(self, must_change_user):
+        _, response = self._call(must_change_user, "/mfa/verify/")
+
+        assert response.status_code == 302
+        assert response["Location"] == SCRIPT_PREFIX + "/password-change/"

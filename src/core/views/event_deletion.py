@@ -439,7 +439,7 @@ class DeletionRequestWithdrawView(LoginRequiredMixin, View):
         """
         if request.user.sees_all_deletion_requests:
             return reverse("core:deletion_request_list")
-        return reverse("core:dashboard")
+        return reverse("core:home")
 
     @staticmethod
     def _after_withdraw_redirect(request) -> str:
@@ -457,4 +457,4 @@ class DeletionRequestWithdrawView(LoginRequiredMixin, View):
         request.user.__dict__.pop("has_open_deletion_requests", None)
         if request.user.can_access_deletion_requests:
             return reverse("core:deletion_request_list")
-        return reverse("core:dashboard")
+        return reverse("core:home")

@@ -356,7 +356,7 @@ class KnowledgeEditView(LeadOrAdminRequiredMixin, KnowledgeScopeMixin, View):
         if self.article:
             document_type = self.article.document_type
         else:
-            # The Redaktion link passes its type filter as ``doc_type``; ``document_type`` is the alias.
+            # The editorial list link passes its type filter as ``doc_type``; ``document_type`` is the alias.
             requested = self._selection(
                 data={"document_type": request.GET.get("document_type") or request.GET.get("doc_type", "")}
             )
@@ -364,13 +364,12 @@ class KnowledgeEditView(LeadOrAdminRequiredMixin, KnowledgeScopeMixin, View):
             template = get_template_for_user(
                 request.user, self.facility, request.GET.get("template"), entity_type=DocumentType.EntityType.KNOWLEDGE
             )
-            if template and document_type and template.document_type != document_type:
-                template = None
+            # A quick template is the more explicit choice and keeps its own type.
             if template:
                 document_type = template.document_type
             elif document_type is None and len(self._available_types) == 1:
                 document_type = self._available_types[0]
-            elif document_type is None and self._available_types and request.GET.get("choose_type") != "1":
+            elif document_type is None and self._available_types:
                 document_type = get_default_document_type(
                     self.facility, DocumentType.EntityType.KNOWLEDGE, user=request.user
                 )

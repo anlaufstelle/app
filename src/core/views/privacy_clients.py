@@ -14,20 +14,17 @@ from core.views.mixins import LeadOrAdminRequiredMixin, PaginatedListMixin
 from core.views.utils import object_back_link
 
 
-def _retained_clients():
-    return Client.objects.filter(anonymized_at__isnull=True)
+def _retained_clients(facility):
+    return Client.objects.for_facility(facility).filter(anonymized_at__isnull=True)
 
 
 class PrivacyClientsView(LeadOrAdminRequiredMixin, PaginatedListMixin, View):
     def get(self, request):
         query = request.GET.get("q", "").strip()[:200]
-        results = _retained_clients().none()
+        results = _retained_clients(request.current_facility).none()
         if len(query) >= MIN_QUERY_LENGTH:
             results = (
-                _retained_clients()
-                .for_facility(request.current_facility)
-                .filter(pseudonym__ilike=query)
-                .order_by("pseudonym", "pk")
+                _retained_clients(request.current_facility).filter(pseudonym__ilike=query).order_by("pseudonym", "pk")
             )
         return render(
             request,
@@ -38,7 +35,7 @@ class PrivacyClientsView(LeadOrAdminRequiredMixin, PaginatedListMixin, View):
 
 class PrivacyClientDetailView(LeadOrAdminRequiredMixin, View):
     def get(self, request, pk):
-        person = get_scoped_object(_retained_clients(), request, pk=pk)
+        person = get_scoped_object(_retained_clients(request.current_facility), request, pk=pk)
         if person.contact_stage == Client.ContactStage.QUALIFIED:
             log_audit_event(request, AuditLog.Action.VIEW_QUALIFIED, target_obj=person)
         return render(

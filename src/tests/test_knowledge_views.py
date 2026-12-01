@@ -659,7 +659,6 @@ def test_configured_article_default_and_redaktion_type_prefill_the_picker(client
     assert response.context["document_type"] == guide
     assert "artikel-titel" in response.context["form"].fields
     assert str(response.context["type_selection"]["document_type"].value()) == str(guide.pk)
-    assert client.get(create, {"choose_type": "1"}).context["type_selection"]["document_type"].value() is None
     assert client.get(create, {"doc_type": standard.pk}).context["document_type"] == standard
     assert client.get(create, {"document_type": standard.pk}).context["document_type"] == standard
     assert client.get(create, {"doc_type": "forged"}).context["document_type"] == guide
@@ -677,6 +676,49 @@ def test_configured_article_default_and_redaktion_type_prefill_the_picker(client
     )
     edit = client.get(reverse("core:knowledge_edit", args=[article.pk])).content.decode()
     assert "Dokumentationstyp · Anleitung" in edit
+
+
+@pytest.mark.parametrize("foreign", ["event_type_of_the_facility", "article_type_of_another_facility"])
+def test_requested_type_outside_the_facility_articles_falls_back_to_the_default(
+    client, facility, second_facility, lead_user, settings_obj, foreign
+):
+    """``doc_type`` accepts only article types of the own facility (Refs #2994)."""
+    ensure_knowledge_schema(facility)
+    guide = DocumentType.objects.create(facility=facility, name="Anleitung", entity_type="knowledge")
+    assign_knowledge_core_fields(guide)
+    settings_obj.default_knowledge_document_type = guide
+    settings_obj.save()
+    if foreign == "event_type_of_the_facility":
+        requested = DocumentType.objects.create(facility=facility, name="Kontaktart", entity_type="event")
+    else:
+        requested = DocumentType.objects.create(
+            facility=second_facility, name="Fremde Anleitung", entity_type="knowledge"
+        )
+        assign_knowledge_core_fields(requested)
+    client.force_login(lead_user)
+
+    response = client.get(reverse("core:knowledge_create"), {"doc_type": requested.pk})
+    assert response.status_code == 200
+    assert response.context["document_type"] == guide
+
+
+def test_quick_template_keeps_its_type_over_the_editorial_type_filter(client, facility, lead_user):
+    """The template is the more explicit choice than the type filter of the editorial list (Refs #2994)."""
+    from core.models import QuickTemplate
+
+    standard = ensure_knowledge_schema(facility)
+    guide = DocumentType.objects.create(facility=facility, name="Anleitung", entity_type="knowledge")
+    assign_knowledge_core_fields(guide)
+    template = QuickTemplate.objects.create(
+        facility=facility, document_type=standard, name="Ablaufvorlage", prefilled_data={"artikel-titel": "Ablauf"}
+    )
+    client.force_login(lead_user)
+
+    response = client.get(reverse("core:knowledge_create"), {"doc_type": guide.pk, "template": template.pk})
+    assert response.context["document_type"] == standard
+    assert response.context["applied_quick_template"] == template
+    assert not response.context["quick_template_unavailable"]
+    assert response.context["form"]["artikel-titel"].value() == "Ablauf"
 
 
 def test_reading_view_follows_the_form_block_order_and_its_groups(client, facility, lead_user, staff_user):
@@ -720,3 +762,36 @@ def test_reading_view_follows_the_form_block_order_and_its_groups(client, facili
     for hidden in ("D gruppe leitung", "E nur leitung", "Gruppe Leitung"):
         assert hidden not in html
     assert f'data-field-group="{lead_group.pk}"' not in html
+
+
+@pytest.mark.parametrize("with_default", [False, True])
+def test_article_create_says_why_it_cannot_be_saved_without_a_type(
+    client, facility, lead_user, settings_obj, with_default
+):
+    """Refs #3043: without a preselected type the locked save buttons point at a visible hint."""
+    ensure_knowledge_schema(facility)
+    guide = DocumentType.objects.create(facility=facility, name="Anleitung", entity_type="knowledge")
+    assign_knowledge_core_fields(guide)
+    if with_default:
+        settings_obj.default_knowledge_document_type = guide
+        settings_obj.save()
+    client.force_login(lead_user)
+
+    page = client.get(reverse("core:knowledge_create")).content.decode()
+
+    hint = re.search(r'<p id="knowledge-type-required" data-article-type-hint[^>]*>([^<]*)</p>', page)
+    assert hint is not None
+    assert hint.group(1) == "Bitte zuerst einen Dokumentationstyp wählen. Danach lässt sich der Artikel speichern."
+    assert (" hidden" in hint.group(0)) is with_default
+    buttons = re.findall(r"<button[^>]*data-article-save[^>]*>", page)
+    assert len(buttons) == 2
+    described = ['aria-describedby="knowledge-type-required"' in button for button in buttons]
+    assert described == [not with_default] * 2
+
+
+def test_article_create_with_a_single_type_shows_no_type_hint(client, facility, lead_user):
+    ensure_knowledge_schema(facility)
+    client.force_login(lead_user)
+    page = client.get(reverse("core:knowledge_create")).content.decode()
+    assert "data-article-type-hint" not in page
+    assert "knowledge-type-required" not in page

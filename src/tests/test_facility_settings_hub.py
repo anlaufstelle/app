@@ -32,6 +32,7 @@ EDITABLE_FIELDS = {
     "feature_cases",
     "feature_episodes",
     "feature_goals",
+    "feature_time_budget",
     "feature_file_vault",
     "feature_handover",
     "feature_workitems",

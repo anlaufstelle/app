@@ -22,7 +22,7 @@ const PAGE = `
 <div id="zeitstrom-selection" class="hidden md:flex" data-sheet>
   <button type="button" data-sheet-close>Schließen</button>
   <a id="prev" data-date-nav-link href="?date=2026-10-22&time_filter=old">prev</a>
-  <a id="today" href="/zeitstrom/">today</a>
+  <a id="today" href="/timeline/">today</a>
   <select id="zeitstrom-shift-select" class="time-filter-tab" data-zeitstrom-time-filter="all">
     <option value="all" data-label="Ganzer Tag" data-range="" data-href="?date=2026-10-23&time_filter=all" selected>Ganzer Tag</option>
     <option value="night" data-label="Nachtdienst" data-range="22:00–06:00 (+1)" data-live="1" data-href="?date=2026-10-23&time_filter=night">Nachtdienst</option>
@@ -61,7 +61,7 @@ describe("shift select keeps the filter state in sync", () => {
 
     it("leaves links without the date-link marker alone", () => {
         choose("night");
-        expect(document.getElementById("today").getAttribute("href")).toBe("/zeitstrom/");
+        expect(document.getElementById("today").getAttribute("href")).toBe("/timeline/");
     });
 
     it("updates the mobile trigger text with shift, window and running marker", () => {

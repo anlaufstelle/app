@@ -111,6 +111,23 @@ class TestSidebarActiveState:
         assert ACTIVE_MARKER in _opening_anchor(content, "nav-dashboard")
         assert _active_anchor_count(content) == 1
 
+    @pytest.mark.parametrize("path", ["/", "/start/"])
+    @pytest.mark.parametrize(
+        "user_fixture,testid",
+        [("assistant_user", "nav-start"), ("staff_user", "nav-start"), ("lead_user", "nav-dashboard")],
+    )
+    def test_start_entry_links_the_home_address_and_is_active_on_both_addresses(
+        self, client, request, path, user_fixture, testid
+    ):
+        """Refs #2991: the start entry leads to ``/``; ``/start/`` stays the same page."""
+        client.force_login(request.getfixturevalue(user_fixture))
+        content = client.get(path).content.decode()
+
+        anchor = _opening_anchor(content, testid)
+        assert 'href="/"' in anchor
+        assert ACTIVE_MARKER in anchor
+        assert _active_anchor_count(content) == 1
+
 
 @pytest.mark.django_db
 class TestFeldvorlagenNavActiveState:
