@@ -61,15 +61,8 @@ def _first_index(sequence, table):
 #: three statements), including personless tasks. Resolving the active type
 #: adds one required read so a metadata-only update cannot bypass type selection.
 #: The restriction helper keeps its independent cross-facility gate contract.
-#: That is 28 statements. Two reads come on top, each pinned in the test:
-#: Refs #3123: the legal hold check reads once after the task and its person
-#: are locked, so a direct person hold refuses the edit (one legal hold read).
-#: Refs #2796: a task with a person reads the People switch fresh under the
-#: configuration gate (one settings read, like create_event and create_case);
-#: the cached settings row of the request may predate a switch.
-#: The case activity clock keeps running under a hold (Refs #3123), so the
-#: two scoped case updates stay as they were.
-EXPECTED_UPDATE_WORKITEM_QUERIES = 30
+#: The legal hold check reads once after the task and its person are locked.
+EXPECTED_UPDATE_WORKITEM_QUERIES = 29
 
 
 @pytest.mark.django_db(transaction=False)
@@ -276,9 +269,6 @@ class TestGateQueryCost:
         hold_reads = [index for index, sql in enumerate(queries) if 'FROM "core_legalhold"' in sql]
         assert len(hold_reads) == 1, queries
         assert task_lock < hold_reads[0], queries
-        switch_reads = [index for index, sql in enumerate(queries) if 'FROM "core_settings"' in sql]
-        assert len(switch_reads) == 1, queries
-        assert queries.index(facility_checks[0]) < switch_reads[0] < first_row_lock, queries
         assert len(queries) == EXPECTED_UPDATE_WORKITEM_QUERIES, queries
 
     def test_gate_costs_no_query_without_a_client(self, facility, staff_user):

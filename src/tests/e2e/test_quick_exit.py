@@ -293,7 +293,7 @@ class TestSchnellVerlassen:
         try:
             _do_real_login(page, base_url)
             _stub_exit_target(page)
-            page.goto(f"{base_url}/timeline/", wait_until="domcontentloaded")
+            page.goto(f"{base_url}/", wait_until="domcontentloaded")
             number_tile = page.locator("#tally-panel a[data-testid^='tally-increment-']").first
             expect(number_tile).to_be_visible()
             number_tile.click()
@@ -407,7 +407,7 @@ class TestSchnellVerlassen:
                 lambda route: gehaltene_polls.append(route),
             )
             page.route(EXIT_TARGET_GLOB, lambda route: gehaltenes_ziel.append(route))
-            page.goto(f"{base_url}/timeline/", wait_until="domcontentloaded")
+            page.goto(f"{base_url}/", wait_until="domcontentloaded")
             page.locator("#zeitstrom-live-watch").wait_for(state="attached", timeout=15000)
 
             # Wait until a poll is held by the route; while none is, nudge one

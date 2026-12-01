@@ -3,9 +3,8 @@
 from django.db.models import Count
 
 from core.models import Client, Event
-from core.modules import module_enabled
 from core.services.events import enrich_events_with_preview, get_time_range
-from core.services.workitem_visibility import readable_person_filter, workitems_for_read
+from core.services.workitem_visibility import workitems_for_read
 
 
 def _build_shift_metadata(time_filter, start_dt, end_dt):
@@ -39,8 +38,6 @@ def _collect_stats(facility, visible_events, time_range):
         Client.objects.for_facility(facility)
         .filter(is_deleted=False, is_active=True, created_at__range=time_range)
         .count()
-        if module_enabled(facility, "clients")
-        else 0
     )
 
     return {
@@ -115,11 +112,15 @@ def build_handover_summary(facility, target_date, time_filter, user):
     shift_label, shift_range = _build_shift_metadata(time_filter, start_dt, end_dt)
 
     time_range = (start_dt, end_dt)
-    visible_events = Event.objects.visible_to(user).filter(
-        readable_person_filter(facility),
-        facility=facility,
-        is_deleted=False,
-        occurred_at__range=time_range,
+    visible_events = (
+        Event.objects.visible_to(user)
+        .exclude(client__is_deleted=True)
+        .exclude(client__is_active=False)
+        .filter(
+            facility=facility,
+            is_deleted=False,
+            occurred_at__range=time_range,
+        )
     )
 
     stats = _collect_stats(facility, visible_events, time_range)

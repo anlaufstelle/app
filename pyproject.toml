@@ -128,7 +128,7 @@ omit = [
 # ``filterwarnings=error`` fatal → Voll-Lauf zählte null Mutanten. Semantik
 # identisch: ``source_paths = source_paths or paths_to_mutate`` (mutmut/
 # configuration.py), die mutierte Datei-Menge bleibt unverändert.
-source_paths = ["src/core/services/", "src/core/forms/", "src/core/reporting/"]
+source_paths = ["src/core/services/", "src/core/forms/"]
 # Refs #930 / #1388 — Files mit reiner Ops/IO-Logik. Die Pfade folgen dem
 # Subpackage-Umzug (Refs #910), sonst mutiert mutmut die Wrapper wieder mit:
 # ``system/health.py`` ist ``shutil``-/``importlib``-Wrapper;

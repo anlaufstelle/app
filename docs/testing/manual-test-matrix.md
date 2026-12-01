@@ -225,7 +225,7 @@ Nach erfolgreichem Submit eines Forms: Browser-Back-Button drücken.
 
 ### B.10 — Print-CSS für Übergabe und Statistik
 
-- `Strg+P` auf Übergabe-Seite (`/handover/`): druckfertige Layout (kein Header, keine Buttons).
+- `Strg+P` auf Übergabe-Seite (`/?view=uebergabe`): druckfertige Layout (kein Header, keine Buttons).
 - `Strg+P` auf Statistik-Dashboard: Charts werden gedruckt (Canvas → PDF).
 
 ### B.11 — File-Upload-Größenlimit-Grenzfall
@@ -296,7 +296,6 @@ Methodik:
 | B | Konfiguration / Retention | 1 | 1 | 0 | 100 % |
 | B | MFA | 9 | 9 | 0 | 100 % |
 | B | Meilensteine | 3 | 3 | 0 | 100 % |
-| B | Module | 1 | 0 | 1 | 0 % |
 | B | Offline | 18 | 13 | 5 | 72 % |
 | B | Personen | 13 | 13 | 0 | 100 % |
 | B | Personen / DeletionRequests | 1 | 1 | 0 | 100 % |
@@ -331,10 +330,10 @@ Methodik:
 | Sektion | Cases | mit E2E | Manuell-only | E2E-Quote |
 |---------|------:|--------:|-------------:|----------:|
 | A | 12 | 11 | 1 | 92 % |
-| B | 269 | 183 | 86 | 68 % |
+| B | 268 | 183 | 85 | 68 % |
 | C | 38 | 10 | 28 | 26 % |
 | D | 46 | 14 | 32 | 30 % |
-| **Gesamt** | **365** | **218** | **147** | **60 %** |
+| **Gesamt** | **364** | **218** | **146** | **60 %** |
 
 > Auto-generiert per `python scripts/build_test_matrix_index.py` (#909).
 <!-- ANHANG-C:END -->

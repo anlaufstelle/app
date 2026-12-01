@@ -5,7 +5,6 @@ from __future__ import annotations
 from typing import cast
 
 from django import forms
-from django.core.exceptions import ValidationError
 from django.db.models import Q
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
@@ -14,18 +13,13 @@ from core.forms.dynamic import document_type_label
 from core.forms.mixins import TailwindFormMixin
 from core.models import DocumentType, LegalHold, Settings
 from core.models.settings import DEFAULT_DOCUMENT_TYPE_FIELDS, K_ANONYMITY_MIN, LEGAL_HOLD_SETTINGS
-from core.modules import MODULES, module_ancestors
-from core.reporting.external_report import effective_k_threshold, k_threshold_warning
-from core.services.system.settings import validate_clients_disable
-
-_MODULE_GROUP_TITLE = _("Module")
+from core.services.dashboard.external_report import effective_k_threshold, k_threshold_warning
 
 _FIELD_GROUPS = (
     (
         _("Allgemein und Komfort"),
         ("facility_full_name", "search_trigram_threshold"),
     ),
-    (_MODULE_GROUP_TITLE, tuple(module.field for module in MODULES.values())),
     (_("Dokumentationstypen"), tuple(DEFAULT_DOCUMENT_TYPE_FIELDS.values())),
     (
         _("Sicherheit"),
@@ -82,7 +76,6 @@ AUTO_APPROVE_AFTER_DEFER_HELP = _(
     "Es zählen nur Zurückstellungen durch Personen mit dem Recht „Löschbestätigung“, "
     "wenn kein Aufschub desselben Vorschlags mehr läuft."
 )
-HANDOVER_RETENTION_HELP = _("Übergabenotizen werden auch bei ausgeschaltetem Modul nach dieser Frist gelöscht.")
 
 
 # Retention periods of the settings the audit log period is compared with:
@@ -107,27 +100,15 @@ class FacilitySettingsForm(TailwindFormMixin, forms.ModelForm):
     """Alle fachlich editierbaren ``Settings``-Felder, ohne Facility-Scope."""
 
     FIELD_GROUPS = _FIELD_GROUPS
-    MODULE_GROUP_TITLE = _MODULE_GROUP_TITLE
-    module_child_fields = frozenset(module.field for module in MODULES.values() if module.parent)
 
     class Meta:
         model = Settings
         fields = tuple(field for _title, fields in _FIELD_GROUPS for field in fields)
-        help_texts = {
-            "retention_auto_approve_after_defer": AUTO_APPROVE_AFTER_DEFER_HELP,
-            "retention_handover_notes_days": HANDOVER_RETENTION_HELP,
-        }
+        help_texts = {"retention_auto_approve_after_defer": AUTO_APPROVE_AFTER_DEFER_HELP}
 
     def __init__(self, *args, facility, **kwargs):
         super().__init__(*args, **kwargs)
         self.facility = facility
-        for key, module in MODULES.items():
-            field = self.fields[module.field]
-            field.label = str(module.label)
-            field.help_text = str(module.help_text)
-            field.widget.attrs["data-module-parents"] = " ".join(
-                MODULES[parent].field for parent in module_ancestors(key)
-            )
         self.fields["retention_max_defer_count"].widget.attrs["min"] = 1
         document_types = DocumentType.objects.for_facility(facility).order_by("sort_order", "name")
         for entity_type, field_name in DEFAULT_DOCUMENT_TYPE_FIELDS.items():
@@ -139,22 +120,10 @@ class FacilitySettingsForm(TailwindFormMixin, forms.ModelForm):
             default_field.empty_label = _("Kein Standard-Dokumentationstyp")
             default_field.label_from_instance = document_type_label  # type: ignore[method-assign, assignment]
 
-    def clean(self):
-        cleaned = super().clean() or {}
-        for key, module in MODULES.items():
-            if any(not cleaned.get(MODULES[parent].field) for parent in module_ancestors(key)):
-                cleaned[module.field] = getattr(self.instance, module.field)
-        if self.instance.feature_clients and not cleaned.get("feature_clients"):
-            try:
-                validate_clients_disable(self.facility)
-            except ValidationError as exc:
-                self.add_error("feature_clients", exc)
-        return cleaned
-
     @property
     def grouped_fields(self):
         """Gruppen samt gebundenen Feldern fuer das semantische Fieldset-Markup."""
-        return tuple((title, tuple(self[name] for name in names)) for title, names in self.FIELD_GROUPS if names)
+        return tuple((title, tuple(self[name] for name in names)) for title, names in self.FIELD_GROUPS)
 
     def _current_value(self, name):
         """Value the page is about to save (bound and valid) or the stored value.

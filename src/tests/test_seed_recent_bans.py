@@ -20,11 +20,11 @@ import pytest
 from django.utils import timezone
 
 from core.models import Client, DocumentType, Event
-from core.reporting.external_report import DEFAULT_K_THRESHOLD
 from core.seed import doc_types as seed_doc_types
 from core.seed.events import RECENT_BANS_WINDOW_DAYS, seed_events_bulk
 from core.seed.scale import SCALE_CONFIG
 from core.seed.users import seed_users
+from core.services.dashboard.external_report import DEFAULT_K_THRESHOLD
 
 ROOT = Path(__file__).resolve().parents[2]
 EVENTS = 120

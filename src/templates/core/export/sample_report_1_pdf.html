@@ -45,10 +45,8 @@
     <div class="summary">
         <h2>{% trans "Zusammenfassung" %}</h2>
         <p><strong>{% trans "Gesamtkontakte (ohne Notizen/Hausverbote):" %}</strong> {% if stats.total is None %}{% trans "unterdrückt" %}{% else %}{{ stats.total }}{% endif %}</p>
-        {% if show_person_metrics %}
         {# K4b (Refs #1770): eigener Live-Term ueber den Gesamtzeitraum statt der Summe der Monats-Aggregate — Fussnote im Fuss weist die Quelle dieses Terms aus. #}
         <p><strong>{% trans "Einzigartige Personen:" %}</strong> {% if stats.unique_clients is None %}{% trans "unterdrückt" %}{% else %}{{ stats.unique_clients }}{% endif %}{% if stats.unique_clients_data_source %}<sup>*</sup>{% endif %}</p>
-        {% endif %}
     </div>
 
     <h2>{% trans "Leistungen nach Kategorie" %}</h2>
@@ -78,7 +76,6 @@
     <p>{% trans "Keine relevanten Kontakte im Berichtszeitraum." %}</p>
     {% endif %}
 
-    {% if show_person_metrics %}
     <h2>{% trans "Altersverteilung" %}</h2>
     <p class="population">{{ population_notes.by_age_cluster }}</p>
     {% if stats.by_age_cluster %}
@@ -105,8 +102,6 @@
     <p>{% trans "Keine Altersdaten vorhanden." %}</p>
     {% endif %}
 
-    {% endif %}
-
     {% for message in completeness_messages %}<p>{{ message }}</p>{% endfor %}
 
     <div class="signature">
@@ -120,7 +115,7 @@
         {% if stats.snapshot_as_of %}
         <p class="snapshot-as-of">{% blocktrans with date=stats.snapshot_as_of|date:"d.m.Y H:i" %}Stand der Monats-Aggregate: {{ date }}{% endblocktrans %}</p>
         {% endif %}
-        {% if show_person_metrics and stats.unique_clients_data_source %}
+        {% if stats.unique_clients_data_source %}
         <p class="unique-clients-note">{% trans "* Einzigartige Personen werden über den gesamten Berichtszeitraum eindeutig gezählt (Live-Abfrage) und nicht aus den Monats-Aggregaten summiert. Zeiträume, deren Ereignisse nach Ablauf der Löschfristen entfernt wurden, sind darin nicht enthalten." %}</p>
         {% endif %}
         <p>{% blocktrans with date=generated_at|date:"d.m.Y H:i" %}Erstellt am {{ date }} · Anlaufstelle{% endblocktrans %}</p>

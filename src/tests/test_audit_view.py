@@ -230,15 +230,6 @@ class TestGetClientIp:
         request.META["REMOTE_ADDR"] = "10.0.0.1"
         assert get_client_ip(request) == "2.2.2.2"
 
-    @pytest.mark.parametrize(
-        ("forwarded", "expected"),
-        [("invalid", "10.0.0.1"), ("fe80::1%eth0", "10.0.0.1"), ("2001:db8::c", "2001:db8::c")],
-    )
-    def test_validates_the_selected_proxy_hop(self, settings, forwarded, expected):
-        settings.TRUSTED_PROXY_HOPS = 2
-        request = RequestFactory().get("/", HTTP_X_FORWARDED_FOR=f"{forwarded}, 10.0.0.2", REMOTE_ADDR="10.0.0.1")
-        assert get_client_ip(request) == expected
-
 
 @pytest.mark.django_db
 def test_audit_log_htmx_returns_partial(client, admin_user, facility):

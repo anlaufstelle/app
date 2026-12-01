@@ -70,7 +70,6 @@ from django.utils import timezone
 
 import core.services.zeitstrom_watch as zeitstrom_watch
 from core.models import WorkItem
-from core.modules import facility_features
 from core.services.zeitstrom_watch import _focus_box_projection
 
 pytestmark = [pytest.mark.django_db, pytest.mark.usefixtures("_encryption_key")]
@@ -199,9 +198,6 @@ class TestFocusBoxProjectionOrderByAndLimit:
             calls.append(args)
             return real_order_by(self, *args, **kwargs)
 
-        # Refs #2789: a request has read the module switches before; that read's
-        # ``get()`` clears its own ordering and is no part of the projection.
-        facility_features(facility)
         monkeypatch.setattr(QuerySet, "order_by", spy_order_by)
 
         _focus_box_projection(facility)

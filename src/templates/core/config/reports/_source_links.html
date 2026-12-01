@@ -1,9 +1,0 @@
-{% load i18n %}
-<ul class="text-sm" role="list">
-    {% for source in sources %}
-    <li>
-        <a class="inline-flex min-h-11 max-w-full items-center text-accent hover:underline [overflow-wrap:anywhere]" href="{% url route source.pk %}">{{ source.name }}</a>
-        {% if not source.is_active %}{% include "components/_badge.html" with text=_("Inaktiv") color="gray" %}{% endif %}
-    </li>
-    {% endfor %}
-</ul>

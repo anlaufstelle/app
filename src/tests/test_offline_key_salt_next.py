@@ -42,11 +42,11 @@ class TestHomeUrlHonoursNext:
     def test_foreign_next_falls_back_to_home(self, client, staff_user, target):
         client.force_login(staff_user)
         data = client.post(f"{reverse('offline_key_salt')}?next={target}").json()
-        assert data["home_url"] == "/"
+        assert data["home_url"] == "/start/"
 
     def test_without_next_opens_startseite(self, client, staff_user):
         client.force_login(staff_user)
-        assert client.post(reverse("offline_key_salt")).json()["home_url"] == "/"
+        assert client.post(reverse("offline_key_salt")).json()["home_url"] == "/start/"
 
     def test_super_admin_keeps_system_area_for_implicit_root(self, client, super_admin_user):
         client.force_login(super_admin_user)
@@ -57,7 +57,7 @@ class TestHomeUrlHonoursNext:
         """A mutation endpoint cannot be navigated to; the resume lands on the role default."""
         client.force_login(staff_user)
         data = client.post(f"{reverse('offline_key_salt')}?next={target()}").json()
-        assert data["home_url"] == "/"
+        assert data["home_url"] == "/start/"
 
     def test_post_only_target_for_super_admin_lands_in_system_area(self, client, super_admin_user):
         client.force_login(super_admin_user)
@@ -70,7 +70,7 @@ class TestHomeUrlHonoursNext:
         client.force_login(staff_user)
         assert _navigated_status(client, target) == 405
         data = client.post(f"{reverse('offline_key_salt')}?next={quote(target, safe='')}").json()
-        assert data["home_url"] == "/"
+        assert data["home_url"] == "/start/"
 
     def test_navigable_target_without_end_slash_is_kept(self, client, staff_user):
         """A missing end slash on a navigable page is appended by the server, so the target stays."""
@@ -98,7 +98,7 @@ class TestNativeLoginHonoursNavigability:
 
         request = client.get(reverse("login")).wsgi_request
         request.user = staff_user
-        assert resolve_post_login_url(request, target()) == "/"
+        assert resolve_post_login_url(request, target()) == "/start/"
 
     @pytest.mark.parametrize("target", NON_CANONICAL_SALT_TARGETS)
     def test_non_canonical_post_only_next_is_not_followed(self, client, staff_user, target):
@@ -106,7 +106,7 @@ class TestNativeLoginHonoursNavigability:
 
         request = client.get(reverse("login")).wsgi_request
         request.user = staff_user
-        assert resolve_post_login_url(request, target) == "/"
+        assert resolve_post_login_url(request, target) == "/start/"
 
     def test_navigable_next_is_followed(self, client, staff_user):
         from core.views.auth import resolve_post_login_url
@@ -127,7 +127,7 @@ EMPTY_SEGMENT_TARGETS = [
 
 @pytest.mark.django_db
 @pytest.mark.parametrize("target", EMPTY_SEGMENT_TARGETS)
-@pytest.mark.parametrize("user_fixture,home", [("staff_user", "/"), ("super_admin_user", "/system/")])
+@pytest.mark.parametrize("user_fixture,home", [("staff_user", "/start/"), ("super_admin_user", "/system/")])
 @pytest.mark.parametrize("login_path", ["native", "salt"])
 def test_empty_segment_next_falls_back_to_role_default(client, request, target, user_fixture, home, login_path):
     user = request.getfixturevalue(user_fixture)

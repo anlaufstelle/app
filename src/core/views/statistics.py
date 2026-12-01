@@ -1,6 +1,5 @@
 """Views for statistics dashboard and exports."""
 
-import json
 import logging
 from urllib.parse import urlencode
 
@@ -15,6 +14,7 @@ from django.views import View
 
 from core.constants import RATELIMIT_FREQUENT
 from core.models import DocumentType
+from core.reporting.base import FieldSpec
 from core.reporting.data_source import (
     ALL_EVENTS,
     DATA_SOURCE_EXPLANATIONS,
@@ -25,10 +25,8 @@ from core.reporting.data_source import (
     table_note,
 )
 from core.reporting.db_guard import reporting_statement_timeout
-from core.reporting.export import SUPPORTED_FORMATS, enforce_suppression_contract, render_dataset_export
-from core.reporting.presentation import apply_display, report_bar_chart, stored_report_display
+from core.reporting.export import SUPPORTED_FORMATS, enforce_suppression_contract, export_dataset
 from core.reporting.registry import get_available_backends, get_backend_or_404
-from core.services.config.report_display import ordered_report_cards
 from core.services.dashboard import (
     InvalidStatisticsPeriodError,
     aggregate_trend_segments,
@@ -143,25 +141,16 @@ def build_report_panel_context(facility, backend, period_state) -> dict:
     )
     result = enforce_suppression_contract(backend, result)
 
-    columns, presentation = stored_report_display(facility, backend)
-    result = apply_display(backend, facility, result, columns=columns)
-    chart = report_bar_chart(backend, result, presentation)
-
-    field_specs = result.field_specs
-    preview_records = result.records if chart or result.mode == "aggregate" else result.records[:10]
+    field_specs = backend.get_field_specs()
+    preview_records = result.records if result.mode == "aggregate" else result.records[:10]
+    # Labels decorate the suppressed preview; export records stay unchanged (Refs #2602).
     metric_labels = getattr(backend, "metric_labels", {})
-    table_labels = backend.get_table_labels()
-    preview_cells = [
-        [
-            (
-                spec,
-                table_labels.get(record[spec.key], record[spec.key]) if spec.key == "table" else record[spec.key],
-                metric_labels.get(record[spec.key]) if spec.key == "kennzahl" else None,
-            )
-            for spec in field_specs
+    if metric_labels:
+        field_specs = [field_specs[0], FieldSpec("bezeichnung", _("Bezeichnung")), *field_specs[1:]]
+        preview_records = [
+            {**record, "bezeichnung": metric_labels.get(record.get("kennzahl"), "")} for record in preview_records
         ]
-        for record in preview_records
-    ]
+    table_labels = backend.get_table_labels()
 
     return {
         "backend": backend,
@@ -169,12 +158,16 @@ def build_report_panel_context(facility, backend, period_state) -> dict:
         "date_to": period_state.date_to,
         "field_specs": field_specs,
         "result": result,
-        "preview_rows": [[value for _, value, _ in row] for row in preview_cells],
-        "preview_cells": preview_cells,
+        "preview_rows": [
+            [
+                table_labels.get(record.get(spec.key), record.get(spec.key))
+                if spec.key == "table"
+                else record.get(spec.key)
+                for spec in field_specs
+            ]
+            for record in preview_records
+        ],
         "preview_total": len(result.records),
-        "report_chart": json.dumps(chart) if chart else None,
-        "report_chart_has_gaps": chart and None in chart["values"],
-        "report_chart_series_label": chart and chart["series_label"],
         "k_anonymity_threshold": result.summary.get("k_anonymity_threshold"),
         "k_threshold_warning": k_threshold_warning(result.summary.get("k_anonymity_threshold")),
         # Quellenausweis (Refs #1743): die Vorschau ruft ``build_dataset``,
@@ -318,7 +311,7 @@ class StatisticsView(LeadOrAdminRequiredMixin, HTMXPartialMixin, View):
             return htmx_absage(str(exc), status=400)
 
         view_mode = parse_statistics_view(request.GET)
-        available_report_backends = get_available_backends(facility) if view_mode else []
+        report_backends = get_available_backends(facility) if view_mode else []
         selected_doc_type = None if view_mode else resolve_document_type_filter(facility, request.GET)
         stats = None
         data_source = LIVE if selected_doc_type is not None else SNAPSHOT_HYBRID
@@ -334,7 +327,7 @@ class StatisticsView(LeadOrAdminRequiredMixin, HTMXPartialMixin, View):
         # entfaellt damit ersatzlos. Das Panel wird nur im Berichte-Modus
         # gebaut: ``build_dataset`` ist teuer und hat auf der Uebersicht nichts
         # zu suchen.
-        selected_backend = resolve_report_backend(available_report_backends, request.GET)
+        selected_backend = resolve_report_backend(report_backends, request.GET)
         # Refs #2070: fehlerisoliert — ein defektes Backend kostet seine eigene
         # Vorschau, nicht die ganze Seite (Kennzahlen, Diagramme, Kartenliste).
         report_panel = (
@@ -381,12 +374,7 @@ class StatisticsView(LeadOrAdminRequiredMixin, HTMXPartialMixin, View):
             "document_types": event_document_types(facility),
             # M5 P5 (Refs #1061): Berichts-Plugins (z. B. "Beispiel-Sachbericht")
             # fuer die Berichtsliste — nur fuer diese Facility verfuegbare.
-            "report_backends": (
-                ordered_report_cards(facility, available_backends=available_report_backends)
-                if available_report_backends
-                else []
-            ),
-            "has_available_reports": bool(available_report_backends),
+            "report_backends": report_backends,
             "selected_backend": selected_backend,
             # Refs #1804: Der Zeitraum reist an den Karten-Links mit — sonst
             # faellt er beim ersten Berichtswechsel auf die Vorgabe zurueck.
@@ -508,10 +496,6 @@ class ChartDataView(LeadOrAdminRequiredMixin, View):
             },
         }
 
-        if "clients" not in request.user.facility_features:
-            data["contacts"] = {"total": totals}
-            data.pop("age_clusters")
-            data["populations"].pop("age_clusters")
         return JsonResponse(data)
 
 
@@ -700,15 +684,12 @@ class DatasetExportView(LeadOrAdminRequiredMixin, ExportRangeMixin, View):
         # ``export_dataset``; ein Teilergebnis verlaesst sie nie.
         try:
             with reporting_statement_timeout():
-                response, columns = render_dataset_export(backend, facility, date_from, date_to, format=fmt)
+                response = export_dataset(backend, facility, date_from, date_to, format=fmt)
         except Exception:
             return backend_export_failed_response(f"Export des Berichts-Backends {slug!r}")
 
         # Erst nach dem erfolgreichen Bau: ein gescheiterter Export darf im
         # append-only Audit nicht als Herausgabe stehen.
-        detail = {"backend": slug}
-        if columns is not None:
-            detail["report_columns"] = columns
-        log_export(request, "DatasetExport", format=fmt, date_from=date_from, date_to=date_to, extra=detail)
+        log_export(request, "DatasetExport", format=fmt, date_from=date_from, date_to=date_to, extra={"backend": slug})
 
         return response

@@ -24,14 +24,13 @@ from django.utils import timezone
 from django.utils.crypto import constant_time_compare, salted_hmac
 from django.utils.translation import gettext_lazy as _
 
-from core.models import Activity, AuditLog, Client, DocumentType, Event, EventHistory, FieldTemplate, Settings
+from core.models import Activity, AuditLog, Client, DocumentType, Event, EventHistory, FieldTemplate
 from core.models.event import is_ban_person_violation
-from core.modules import module_enabled
 from core.services.attachments import crud as attachments_crud
 from core.services.audit import audit_event, changed_data_json_slugs
 from core.services.compliance import user_can_see_document_type
 from core.services.dashboard import log_activity
-from core.services.dynamic_data import check_document_type, is_file_marker
+from core.services.dynamic_data import check_document_type
 from core.services.dynamic_protection import lock_dynamic_protection
 from core.services.events.fields import (
     _snapshot_field_metadata,
@@ -164,9 +163,6 @@ def create_event(
     idempotency_key=None,
     idempotency_payload_hash=None,
     created_via=Event.CreatedVia.STANDARD,
-    *,
-    preserve_person_link=False,
-    preserve_case_link=False,
 ):
     """Create an event + EventHistory(CREATE).
 
@@ -189,25 +185,6 @@ def create_event(
     # lock of the gate below and before any target is compared with the facility.
     _assert_actor_in_facility(user, facility.pk)
     lock_dynamic_protection(facility.pk)
-    # Fresh, under the configuration gate: HTML, offline replay and services
-    # may all have prepared a submission while people were still enabled.
-    # A replay that names a person or a case is refused instead of losing the
-    # link (``preserve_person_link``/``preserve_case_link``, Refs #2793, #2796).
-    if client is not None or case is not None or preserve_person_link or preserve_case_link:
-        modes = Settings.objects.for_facility(facility).values_list("feature_clients", "feature_cases").first()
-        if modes is not None:
-            if not modes[0]:
-                if preserve_person_link or preserve_case_link:
-                    raise ValidationError(
-                        _("Das Modul „Personen“ ist ausgeschaltet. Die Zuordnung konnte nicht gespeichert werden.")
-                    )
-                client, case, is_anonymous = None, None, True
-            elif not modes[1]:
-                if preserve_case_link:
-                    raise ValidationError(
-                        _("Das Modul „Fälle“ ist ausgeschaltet. Die Zuordnung konnte nicht gespeichert werden.")
-                    )
-                case = None
     assert_processing_allowed(client, lock=True)
     # Refs #1058 (Review-Haertung, Defense-in-Depth): analog zum Guard in
     # ``create_client``/``create_case`` (core.services.client.main /
@@ -528,8 +505,6 @@ def update_event(
     previous_data = Event.objects.for_facility(event.facility_id).values_list("data_json", flat=True).get(pk=event.pk)
     # An event never changes its type, so values of removed assignments stay (Refs #3029).
     data_json = _validate_data_json(event.document_type, data_json, old_data=previous_data, keep_unassigned=True)
-    if not module_enabled(event.facility, "file_vault"):
-        data_json.update({slug: marker for slug, marker in (previous_data or {}).items() if is_file_marker(marker)})
     # Refs #1958: Der Slug-Diff MUSS vor dem ``save()`` unten stehen — danach
     # traegt die DB-Zeile bereits den neuen Stand, und ``changed_fields`` bliebe
     # fuer immer leer (Threat-Model-Befund „Bearbeitung ohne Audit-Spur").

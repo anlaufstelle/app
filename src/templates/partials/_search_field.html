@@ -12,10 +12,7 @@ das Online-Layout bindet ausschließlich header oder page ein.
 {% url 'core:global_search' as dropdown_url %}
 {% url 'core:search' as full_search_url %}
 {% trans "Suche..." as short_placeholder %}
-{% if offline_search %}
-{% trans "Pseudonym suchen..." as offline_placeholder %}
-{% include "partials/_search_field_control.html" with placeholder=offline_placeholder list_search_placeholder=offline_placeholder variant="header" results_id="client-table" input_testid="offline-client-search" form_class="relative" input_class="w-full pl-8 pr-14 py-3 rounded-md border border-subtle bg-canvas text-[13px] text-ink" icon_class="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-ink-muted pointer-events-none" %}
-{% elif variant == "mobile" %}
+{% if variant == "mobile" %}
 {% with alpine=1 live_url=dropdown_url results_id="mobile-search-results" spinner_id="mobile-search-spinner" input_testid="mobile-search-input" placeholder=short_placeholder form_class="relative flex-1" input_class="w-full pl-9 pr-9 py-2.5 rounded-md border border-subtle text-sm bg-canvas" icon_class="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-ink-muted pointer-events-none" %}
 <div x-data="mobileSearchInput" @click.outside="close" data-option-prefix="mobile-search-option-" data-status-none="{% trans 'Keine Ergebnisse' %}" data-status-count="{% trans '{count} Vorschläge' %}">
     <div class="flex items-center gap-2">

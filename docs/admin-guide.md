@@ -174,7 +174,6 @@ Die folgenden Tabellen dokumentieren App-Settings und Betriebsvariablen (siehe [
 | `ENCRYPTION_KEYS`, `CLAMAV_ENABLED`, `CLAMAV_PORT`, `CLAMAV_TIMEOUT` | aus `.env` an `web` durchgereicht |
 | `SENTRY_DSN`, `SENTRY_TRACES_SAMPLE_RATE`, `EMAIL_*`, `DEFAULT_FROM_EMAIL` | aus `.env` an `web` durchgereicht |
 | `SUPPORT_CONTACT` | aus `.env` an `web` durchgereicht; leer = allgemeiner Verweis auf die Anwendungsbetreuung der Einrichtung auf der Serverfehlerseite |
-| `PUBLIC_INSTANCE_NAME` | aus `.env` an `web` durchgereicht; gemeinsamer öffentlicher Name der Installation für Überschrift und Browsertitel der Anmeldeseite, für alle Einrichtungen gleich; leer = „Anlaufstelle“ ([Ops-Runbook § 1](ops-runbook.md#1-deployment-ablauf)) |
 | `DJANGO_SETTINGS_MODULE`, `POSTGRES_HOST`, `CLAMAV_HOST` | `DJANGO_SETTINGS_MODULE` und `POSTGRES_HOST` sind in `docker-compose.prod.yml` fest auf `anlaufstelle.settings.prod` und `db` gesetzt; `CLAMAV_HOST` ist über `.env` konfigurierbar |
 | `MEDIA_ROOT`, `BACKUP_DIR`, `GUNICORN_WORKERS`, `GUNICORN_TIMEOUT`, `REDIS_URL`, `SOURCE_CODE_URL`, `SOURCE_CODE_VERSION`, `DJANGO_AUDIT_HWM_PATH`, `DJANGO_HEALTH_BACKUP_REQUIRED`, `DJANGO_HEALTH_DISK_REQUIRED` | aus `.env` an `web` durchgereicht; ohne Eintrag gilt der Compose-Fallback aus der Spalte „Default“ der Tabellen unten |
 | `REDIS_PASSWORD` | `redis` (Passwortschutz); Compose bettet den Wert in den `REDIS_URL`-Fallback von `web`, `cron` und `maintenance` ein, `web` erhält die Variable selbst nicht |
@@ -414,7 +413,7 @@ Das Skript ist **idempotent** (ein zweiter Lauf ist gefahrlos: Migrationen sind 
 # 1. Datenbank (+ ClamAV) zuerst hochfahren
 docker compose -f docker-compose.prod.yml up -d db clamav
 
-# 2. Schema einmalig per One-Shot-Job anlegen (danach einmal der Initiallauf der Statistik-Snapshots)
+# 2. Schema einmalig per One-Shot-Job anlegen
 docker compose -f docker-compose.prod.yml run --rm \
     --entrypoint=/app/docker-migrate.sh maintenance
 
@@ -460,7 +459,7 @@ Erwartete (anonyme) Antwort — sie enthält **nur** das `status`-Feld (#1375):
 {"status": "ok"}
 ```
 
-**Direkt nach der Installation normal:** Die MFA-Quote im Compliance-Dashboard bleibt kritisch, bis alle MFA-pflichtigen Konten ihren zweiten Faktor eingerichtet haben. Die Anzeige „Kritische Audit-Events (24h)“ kann nach einer frischen Ersteinrichtung ebenfalls warnen, weil die Ersteinrichtung selbst kritische Audit-Events erzeugt. Noch nie gelaufene Hintergrundjobs erscheinen zunächst als `unknown`: Der Breach-Scan läuft erstmals beim nächsten stündlichen Lauf zur 30. Minute, Retention/Audit-Prüfung/Orphan-Cleanup täglich ab 03:00 Uhr. Die Karte „Statistik-Snapshots“ steht schon nach Schritt 2 von `scripts/initial-setup.sh` auf `ok`, weil der Migrationsjob einmal den Initiallauf ausführt; sie nennt Zeitplan, Zeitzone und nächsten Lauf ([§ 8](#initiallauf-nach-installation-und-updates)). Bleibt ein Zustand über seinen ersten planmäßigen Lauf hinaus bestehen, prüfen Sie `docker compose -f docker-compose.prod.yml logs cron`. Ein veralteter ClamAV-Signaturstand ist dagegen kein normaler Anlaufzustand. Die Karte „Admin-DB-Rolle“ zeigt das Ergebnis der letzten Rollenprüfung im Wartungsdienst; nach Schritt 5 von `scripts/initial-setup.sh` steht sie auf `ok` und nennt den Prüfzeitpunkt. `unknown` heißt, dass noch kein Prüfergebnis hinterlegt ist (siehe § 5.5).
+**Direkt nach der Installation normal:** Die MFA-Quote im Compliance-Dashboard bleibt kritisch, bis alle MFA-pflichtigen Konten ihren zweiten Faktor eingerichtet haben. Die Anzeige „Kritische Audit-Events (24h)“ kann nach einer frischen Ersteinrichtung ebenfalls warnen, weil die Ersteinrichtung selbst kritische Audit-Events erzeugt. Noch nie gelaufene Hintergrundjobs erscheinen zunächst als `unknown`: Der Breach-Scan läuft erstmals beim nächsten stündlichen Lauf zur 30. Minute, Retention/Audit-Prüfung/Orphan-Cleanup täglich ab 03:00 Uhr und Statistik-Snapshots am nächsten Monatsersten um 04:00 Uhr. Bleibt ein Zustand über seinen ersten planmäßigen Lauf hinaus bestehen, prüfen Sie `docker compose -f docker-compose.prod.yml logs cron`. Ein veralteter ClamAV-Signaturstand ist dagegen kein normaler Anlaufzustand. Die Karte „Admin-DB-Rolle“ zeigt das Ergebnis der letzten Rollenprüfung im Wartungsdienst; nach Schritt 5 von `scripts/initial-setup.sh` steht sie auf `ok` und nennt den Prüfzeitpunkt. `unknown` heißt, dass noch kein Prüfergebnis hinterlegt ist (siehe § 5.5).
 
 ---
 
@@ -646,31 +645,13 @@ Schließt ein Standort, ist **Archivieren** der vorgesehene Weg, nicht das Lösc
 
 ### 2.3 Einstellungen pro Einrichtung
 
-Unter **Verwaltung → Einstellungen** stehen die Gruppen „Allgemein und Komfort“, „Module“, „Dokumentationstypen“, „Sicherheit“, „Datenschutz und Fristen“, „Mitschauen-Schutz“, „Legal Holds“ und „Dateien“. Die vollständige Feldliste steht direkt im Einstellungsformular.
-
-Bis auf **Zeitbudget** sind alle Module bei der Installation eingeschaltet. Änderungen erscheinen im Audit-Log und auf Offline-Geräten nach der nächsten Synchronisierung. Beim Einschalten stehen gespeicherte Datensätze und die gewählten Einstellungen der Untermodule wieder zur Verfügung.
-
-| Modul | Voraussetzung | Wirkung beim Ausschalten |
-| --- | --- | --- |
-| Personen | – | Die Arbeitsoberfläche wechselt in den Anonymbetrieb. Aktive Mindeststufen und Hausverbote müssen vorher geklärt sein. Die Leitung erreicht Bestandsaktionen unter **Datenschutz → Betroffenenrechte**. |
-| Fälle | Personen | Fallakten, Kontaktzuordnungen und Fallberichte entfallen zusammen mit den beiden Untermodulen. |
-| Episoden | Fälle | Episodenansichten und Episodenzuordnungen entfallen. |
-| Wirkungsziele | Fälle | Wirkungsziele und Meilensteine sind in der Fallakte ausgeblendet. |
-| Aufgaben | – | Aufgaben entfallen in der Navigation, auf der Startseite, im Zeitstrom und in der Übergabe. |
-| Dateien | – | Dateifelder, Liste und Downloads entfallen in der Arbeitsoberfläche. |
-| Übergabe | – | Menüpunkt „Übergabe“, Startseiten-Kachel und Notizbearbeitung entfallen. Für bereits gespeicherte Notizen gilt ihre Löschfrist. |
-| Zeitbudget | Fälle | Ab Werk aus, für die Funktion einschalten. Ausgeschaltet zeigen Fallformular und Fallakte kein Zeitbudget und berechnen nichts; gespeicherte Budgets bleiben und stehen weiter in Datenauskunft (Art. 15) und Einrichtungsexport. |
-
-**Personen ausschalten.** Das Formular lässt das Ausschalten erst zu, wenn kein aktiver Dokumentationstyp eine Mindest-Kontaktstufe verlangt und keine Person ein aktives Hausverbot hat. Hausverbot-Typen tragen immer eine Mindeststufe; deaktivieren Sie sie vorher. Die Meldung nennt die betroffenen Typen und Hausverbote. Solange das Modul aus ist, lässt sich kein Typ mit Mindeststufe aktivieren. Beim Wiedereinschalten kehren deaktivierte Typen und geänderte Mindeststufen nicht von selbst zurück. Kontakte und Aufgaben mit Personenbezug fehlen bis zum Wiedereinschalten in Zeitstrom, Ereignisliste, Suche und Übergabe. Die Ereignisliste (CSV) der Statistik enthält weiter alle Kontakte, die Personenspalten bleiben leer; „Gesamtkontakte“ zählt ebenfalls alle Kontakte. Der Import-Assistent nimmt keine Dateien an, weil Personen- und Ereignisimport Personen brauchen. Nennt ein Lösch-Dialog unter *Konfiguration* Personen im Papierkorb, führt sein Link zu **Datenschutz → Betroffenenrechte**, wo die Anwendungsbetreuung wiederherstellen oder anonymisieren kann.
-
-Die Aufbewahrungsregeln und die vorgesehenen Datenschutz-Exporte gelten für vorhandene Daten. Eine Awareness-Einrichtung kann mit ausgeschalteten Personen, Fällen und Dateien starten. Eine Beratungsstelle mit Fallarbeit lässt Personen und Fälle eingeschaltet.
+Unter **Verwaltung → Einstellungen** (Gruppen „Allgemein und Komfort“, „Dokumentationstypen“, „Sicherheit“ sowie „Datenschutz und Fristen“) können Sie unter anderem die folgenden wichtigsten Felder konfigurieren; die vollständige Feldliste steht direkt im Einstellungsformular:
 
 | Feld | Standardwert | Beschreibung |
 |---|---|---|
 | Vollständiger Name | – | Wird in Berichten angezeigt |
 | Standard-Dokumentationstyp für Kontakte und Ereignisse | – | Vorauswahl beim Dokumentieren |
 | Standard-Dokumentationstyp für Personen, Fälle, Episoden oder Aufgaben | – | Eigene Vorauswahl je Anlageformular. Die Rolle muss den Typ nutzen dürfen. |
-| Standard-Dokumentationstyp für Wissensartikel | – | Vorauswahl beim Anlegen eines Artikels; die Redaktion kann den Typ ändern. |
 | Session-Timeout (Minuten) | 30 | Automatischer Logout nach Inaktivität |
 | Maximale Sitzungsdauer (Stunden) | 12 | Obergrenze ab der Anmeldung, unabhängig von der Aktivität: Nach dieser Zeit endet die Sitzung in jedem Fall und es ist eine neue Anmeldung nötig. Zulässig 1–168; muss **größer** sein als das Session-Timeout (in Minuten gerechnet), sonst lehnt das Formular die Eingabe ab. Eine Änderung greift erst beim **nächsten** Login — bereits laufende Sitzungen behalten ihre beim Anmelden festgelegte Frist |
 | Aufbewahrung anonym (Tage) | 90 | Löschfrist für anonyme Kontakte |
@@ -826,7 +807,7 @@ Die Freigabe hebt keine Sichtbarkeitsregeln auf: Ein Typ erscheint nur für Roll
 
 #### Artikeltypen der Wissensdatenbank
 
-Mit dem Entitätstyp **Wissensartikel** legen Sie Artikeltypen an, z. B. „Anleitung“ und „Checkliste“. Jeder neue Typ erhält die geschützten Kernfelder Titel, Kategorie und Inhalt, die alle Artikeltypen gemeinsam nutzen. Die Detailseite des Typs führt sie unter **Kernfelder**; sie lassen sich weder entfernen noch gruppieren, umsortieren oder als Ziel einer Bedingung verwenden. Weitere Feldvorlagen verwalten Sie im selben Feld-Board wie bei den übrigen Dokumentationstypen: Sie ordnen sie zu, fassen sie in Feldgruppen zusammen, zeigen sie über Sichtbarkeitsbedingungen nur bei Bedarf und prüfen das Formular in der Rollenvorschau. Angeboten werden aktive Feldvorlagen ohne Dateiupload. Welche Rollen einen Artikel und seine Zusatzfelder lesen, richtet sich nach der Sensibilitätsstufe des Typs und der Felder; Zusatzfelder können verschlüsselt gespeichert werden. Artikeltypen sind immer aktiv, im Bearbeitungsformular ist diese Einstellung gesperrt. Sie gehören in keinen Bericht und lassen sich weder deaktivieren noch löschen. Eine Feldvorlage mit gespeicherten Artikelwerten lässt sich nicht vom Typ entfernen: Schon die Bestätigungsseite zu **Entfernen** nennt die Sperre und verweist auf das Deaktivieren der Feldvorlage, bei dem die Werte erhalten bleiben (siehe [Verwendung prüfen, deaktivieren und entfernen](#verwendung-prüfen-deaktivieren-und-entfernen)). Leer gespeicherte Felder und nicht angehakte Ja/Nein-Felder zählen nicht als gespeicherte Werte. Hat eine Einrichtung mehrere Artikeltypen, wählt die Redaktion den Typ beim Anlegen eines Artikels ([Benutzerhandbuch § 2c](user-guide.md#2c-wissensdatenbank)). Vorausgewählt ist der Standard aus **Verwaltung → Einstellungen → Dokumentationstypen**; **Artikel anlegen** aus einer nach Typ gefilterten Redaktion übernimmt den gefilterten Typ. Die Leseansicht zeigt die Zusatzfelder in derselben Reihenfolge und mit denselben Feldgruppen wie das Formular.
+Mit dem Entitätstyp **Wissensartikel** legen Sie Artikeltypen an, z. B. „Anleitung“ und „Checkliste“. Jeder neue Typ erhält die geschützten Kernfelder Titel, Kategorie und Inhalt, die alle Artikeltypen gemeinsam nutzen. Die Detailseite des Typs führt sie unter **Kernfelder**; sie lassen sich weder entfernen noch gruppieren, umsortieren oder als Ziel einer Bedingung verwenden. Weitere Feldvorlagen verwalten Sie im selben Feld-Board wie bei den übrigen Dokumentationstypen: Sie ordnen sie zu, fassen sie in Feldgruppen zusammen, zeigen sie über Sichtbarkeitsbedingungen nur bei Bedarf und prüfen das Formular in der Rollenvorschau. Angeboten werden aktive Feldvorlagen ohne Dateiupload. Welche Rollen einen Artikel und seine Zusatzfelder lesen, richtet sich nach der Sensibilitätsstufe des Typs und der Felder; Zusatzfelder können verschlüsselt gespeichert werden. Artikeltypen sind immer aktiv, im Bearbeitungsformular ist diese Einstellung gesperrt. Sie gehören in keinen Bericht und lassen sich weder deaktivieren noch löschen. Eine Feldvorlage mit gespeicherten Artikelwerten lässt sich nicht vom Typ entfernen: Schon die Bestätigungsseite zu **Entfernen** nennt die Sperre und verweist auf das Deaktivieren der Feldvorlage, bei dem die Werte erhalten bleiben (siehe [Verwendung prüfen, deaktivieren und entfernen](#verwendung-prüfen-deaktivieren-und-entfernen)). Leer gespeicherte Felder und nicht angehakte Ja/Nein-Felder zählen nicht als gespeicherte Werte. Hat eine Einrichtung mehrere Artikeltypen, wählt die Redaktion den Typ beim Anlegen eines Artikels ([Benutzerhandbuch § 2c](user-guide.md#2c-wissensdatenbank)). Die Leseansicht zeigt die Zusatzfelder in derselben Reihenfolge und mit denselben Feldgruppen wie das Formular.
 
 > **Rückweg beim Update:** Die Migration `0213_knowledge_article_types` hebt die Beschränkung auf einen Artikeltyp je Einrichtung auf. Ein Zurückrollen hinter diese Migration bricht mit einer Meldung ab, solange eine Einrichtung mehrere Artikeltypen hat. Die Anwendung kann Artikeltypen weder löschen noch zusammenführen: Vor einem Zurückrollen müssen Sie nach einem Backup die Artikel überzähliger Typen direkt in der Datenbank einem verbleibenden Typ zuordnen und die überzähligen Typen samt ihren Feldzuordnungen dort löschen. Werte ihrer Zusatzfelder bleiben dann gespeichert, werden aber nicht mehr angezeigt.
 
@@ -1260,18 +1241,18 @@ Die Anwendungsbetreuung (`facility_admin`) pflegt die Vorlagen der eigenen Einri
 
 | Spalte | Bedeutung |
 |---|---|
-| **Name** | Anzeigename der Vorlage im Anlageformular. **Vorbelegungen prüfen** erscheint darunter, wenn gespeicherte Vorbelegungen nach der heutigen Konfiguration entfallen würden |
+| **Name** | Anzeigename der Vorlage im Anlageformular |
 | **ID** | Öffnet die Vorlage zum Bearbeiten; einziger Link der Zeile |
 | **Bereich** | Ereignis, Person, Fall, Episode, Aufgabe oder Wissensartikel, abgeleitet aus dem Dokumentationstyp |
 | **Dokumentationstyp** | Typ, den die Vorlage vorauswählt |
 | **Vorbelegte Felder** | Zahl der Felder, die die Vorlage nach der heutigen Konfiguration noch vorbelegt; inzwischen deaktivierte oder nicht mehr zulässige Felder zählen nicht |
 | **Status** | **Aktiv** nur, wenn Vorlage und Dokumentationstyp aktiv sind |
 
-Über der Tabelle grenzt **Dokumentationstyp** die Liste auf einen Typ ein. **Neue Schnellvorlage** fragt zuerst den aktiven Dokumentationstyp ab (**Weiter**). Bei einer gespeicherten Vorlage wechseln Sie den Typ über **Dokumentationstyp wechseln**: Die Vorschau übernimmt die Vorbelegungen, die der neue Typ zulässt, die übrigen entfallen beim Speichern. Speichern Sie offene Änderungen vorher. Hat eine andere Person den Typ inzwischen gewechselt, speichert die Anwendung nicht und bittet, den aktuellen Stand zu prüfen. Danach legen Sie **Name**, Sortierung und **Aktiv** fest und unter **Vorbelegte Werte** die Vorbelegungen. Ja/Nein-Felder bieten zusätzlich **— Ohne Vorbelegung —**. Neben den Feldern des Typs lassen sich feste Angaben vorbelegen: bei Personen die Kontaktstufe, bei Fällen, Episoden und Aufgaben der Titel, bei Aufgaben auch Art und Priorität. Vorbelegen lassen sich nur unverschlüsselte Angaben mit wirksamer Sensitivität Normal, keine Dateien; bei Typen der Stufe Erhöht oder Hoch entfällt der Abschnitt deshalb. Enthält eine bestehende Vorlage Werte, die für den Typ nicht mehr zulässig sind, nennt das Formular das; beim Speichern entfallen sie.
+Über der Tabelle grenzt **Dokumentationstyp** die Liste auf einen Typ ein. **Neue Schnellvorlage** fragt zuerst den aktiven Dokumentationstyp ab (**Weiter**); er lässt sich später nicht ändern. Danach legen Sie **Name**, Sortierung und **Aktiv** fest und unter **Vorbelegte Werte** die Vorbelegungen. Ja/Nein-Felder bieten zusätzlich **— Ohne Vorbelegung —**. Neben den Feldern des Typs lassen sich feste Angaben vorbelegen: bei Personen die Kontaktstufe, bei Fällen, Episoden und Aufgaben der Titel, bei Aufgaben auch Art und Priorität. Vorbelegen lassen sich nur unverschlüsselte Angaben mit wirksamer Sensitivität Normal, keine Dateien; bei Typen der Stufe Erhöht oder Hoch entfällt der Abschnitt deshalb. Enthält eine bestehende Vorlage Werte, die für den Typ nicht mehr zulässig sind, nennt das Formular das; beim Speichern entfallen sie.
 
 **Löschen:** Im Bearbeitungsformular führt **Löschen** zu einer Bestätigungsseite; erst **Endgültig löschen** entfernt die Vorlage. Bereits dokumentierte Einträge bleiben unverändert. Wer eine Vorlage nur vorübergehend nicht anbieten möchte, deaktiviert sie. Solange ein Dokumentationstyp Schnellvorlagen hat, lässt er sich nicht löschen.
 
-Anlegen, Ändern und Löschen erscheinen im Audit-Log als `CONFIG_CREATE`, `CONFIG_UPDATE` und `CONFIG_DELETE` mit dem Namen der Vorlage und den Namen der geänderten Felder, ohne die vorbelegten Werte. Beim Typwechsel nennt der Eintrag auch die Namen der Vorbelegungen, die dabei entfallen sind.
+Anlegen, Ändern und Löschen erscheinen im Audit-Log als `CONFIG_CREATE`, `CONFIG_UPDATE` und `CONFIG_DELETE` mit dem Namen der Vorlage und den Namen der geänderten Felder, ohne die vorbelegten Werte.
 
 #### `prefilled_data` — Filterregeln
 
@@ -1301,8 +1282,6 @@ Angeboten werden nur aktive Vorlagen aktiver Dokumentationstypen der eigenen Ein
 - Tracking-Issues: #494, #2843
 
 ### 2.9 Encrypted File Vault & Virus-Scanning
-
-Unter **Verwaltung → Einstellungen → Module** können Sie **Dateien** für Ihre Einrichtung ausblenden. Der Schalter ist standardmäßig an. Bei ausgeschaltetem Modul entfallen Datei-Felder, Übersichtsseite, Downloads und die Anzeige zum Speicherkontingent. Die Gruppe **Dateien** behält ihre Einstellungswerte. Aufbewahrung, Schlüsselrotation, Legal Holds und die Datenauskunft nach Art. 15 laufen weiter.
 
 Dateianhänge (Fotos, Scans, Dokumente) an **Ereignissen, Personen und Fällen** ([ADR-039](adr/039-owner-generische-dateianhaenge.md), Refs #1738 — je Datei genau ein Owner) werden in einem **verschlüsselten Vault** abgelegt: vor dem Schreiben in `MEDIA_ROOT` auf Viren geprüft und anschließend chunk-weise per **Fernet** (AES-128-CBC mit HMAC-SHA256, [`cryptography.fernet`](https://cryptography.io/en/latest/fernet/)) mit dem `ENCRYPTION_KEYS`-Schlüsselmaterial verschlüsselt. Implementierung: [`encrypt_file()` in `src/core/services/file_vault/encryption.py`](https://github.com/anlaufstelle/app/blob/main/src/core/services/file_vault/encryption.py). Refs #524.
 
@@ -1462,7 +1441,7 @@ Relevante Dateien: [`src/core/services/system/export.py`](https://github.com/anl
 
 ### 2.12 Import-Assistent
 
-Der Import-Assistent unter **Datenimport** (`/import/`) übernimmt CSV-Dateien in Personen oder Ereignisse. Er ist ausschließlich für die Rolle **Anwendungsbetreuung** sichtbar. Ist das Modul **Personen** ausgeschaltet, lehnt er jede Datei ab, statt Zeilen mit Personenbezug still als anonyme Kontakte zu übernehmen. Eine Datei darf höchstens 5 MB und 1.000 nicht leere Datenzeilen umfassen; die erste Zeile muss eindeutige, nicht leere Spaltenüberschriften enthalten. Unterstützt werden UTF-8 und Windows-1252 sowie Semikolon, Komma oder das Tab-Zeichen als Trennzeichen; Zeichensatz und Trennzeichen lassen sich automatisch erkennen oder ausdrücklich auswählen. Für Ereignisse ist ein aktiver Dokumentationstyp Pflicht.
+Der Import-Assistent unter **Datenimport** (`/import/`) übernimmt CSV-Dateien in Personen oder Ereignisse. Er ist ausschließlich für die Rolle **Anwendungsbetreuung** sichtbar. Eine Datei darf höchstens 5 MB und 1.000 nicht leere Datenzeilen umfassen; die erste Zeile muss eindeutige, nicht leere Spaltenüberschriften enthalten. Unterstützt werden UTF-8 und Windows-1252 sowie Semikolon, Komma oder das Tab-Zeichen als Trennzeichen; Zeichensatz und Trennzeichen lassen sich automatisch erkennen oder ausdrücklich auswählen. Für Ereignisse ist ein aktiver Dokumentationstyp Pflicht.
 
 Jeder Datensatz muss genau so viele Zellen wie die Kopfzeile enthalten; auch leere optionale Zellen brauchen ihr Trennzeichen. Zu viele oder zu wenige Zellen weisen die gesamte Datei ab, bevor Daten übernommen werden. Anführungszeichen dürfen ein Feld nur am Feldanfang öffnen; innerhalb gequoteter Felder müssen sie verdoppelt sein, und nach dem schließenden Anführungszeichen darf nur das Feld- oder Datensatzende folgen. Ungültige Quote-Stellungen und nicht geschlossene Felder weisen die Datei ebenfalls ab. Die Meldung nennt die physische Zeile und den logischen Datensatz (einschließlich Kopfzeile), niemals Zellinhalte. UTF-8 mit BOM sowie korrekt gequotete Trennzeichen und mehrzeilige Felder bleiben zulässig. Vorschau, Probelauf und Übernahme prüfen dieselbe vollständige Dateistruktur.
 
@@ -2202,8 +2181,6 @@ schützen auch deren Ereignisse. Die Systemadministration kann Holds in
 `/system/legal-holds/` aufheben. Eine Vorschlagskarte bleibt ein zusätzlicher
 Bedienweg; ein gesonderter Vorschlags-Cron ist nicht nötig.
 
-Geschützte Akten zeigen unter der Überschrift **Aufbewahrungssperre (Legal Hold)** und **Schreibgeschützt**. Leseberechtigte können die gesicherten Inhalte weiter einsehen. Ein aktiver Hold sperrt Änderungen und Löschungen an den geschützten Akten, ihren betroffenen Zuordnungen und Dateifassungen. Neue Kontakte zu einer gesperrten Person bleiben erlaubt, **Kontakt dokumentieren** bleibt in der Personenakte sichtbar; ein gesperrter Fall nimmt keine neuen Kontakte auf. Gesperrte Formulare weisen schon beim Öffnen ab und führen mit der Meldung zur Aufbewahrungssperre zur Akte zurück. Die Fallaktivität, an der die Fristen qualifizierter Ereignisse hängen, wird während eines Holds weiter fortgeschrieben. Entwürfe, die ein Offline-Gerät vor der Synchronisierung erfasst, werden beim Abgleich abgewiesen, wenn ihre Änderung inzwischen gesperrt ist.
-
 Aktive Holds schützen auch Audit-Zeilen zu gesperrten Zielen. Art. 18 schützt
 im Aufbewahrungslauf Ereignisse, Personen-Anonymisierung und Historien-
 Redaktion. Beide Schutzarten werden unabhängig geprüft; die manuelle
@@ -2437,8 +2414,6 @@ Für die Bearbeitung von Anfragen betroffener Personen stehen folgende administr
 | Einschränkung (Art. 18) | **Sperrvermerk** an der Personenakte setzen — siehe unten |
 | Datenportabilität (Art. 20) | Export-Funktion in der Anwendung |
 
-**Ohne Modul Personen.** Ist das Modul **Personen** ausgeschaltet, ist die Personenakte für alle Rollen gesperrt. Leitung und Anwendungsbetreuung öffnen gespeicherte Personen dann unter **Datenschutz → Betroffenenrechte** (`/datenschutz/betroffenenrechte/`). Dort stehen Auskunft als PDF, Datenexport als JSON, Berichtigung, Löschantrag, Einschränkung und Legal Hold bereit, für die Anwendungsbetreuung auch Wiederherstellen und Anonymisieren aus dem Papierkorb. Jede Aktion erscheint im Audit-Log. Die Auskunft führt Anhänge mit ihren Metadaten auf. Die Datei selbst gibt nur der Download in der Akte heraus; ist dafür das Modul **Dateien** oder das Modul des Datensatzes ausgeschaltet, schalten Sie es für die Herausgabe vorübergehend ein.
-
 #### Einschränkung der Verarbeitung: der Sperrvermerk (Art. 18 DSGVO, Refs #2045)
 
 Bestreitet eine begleitete Person die Richtigkeit ihrer Daten oder liegt einer der übrigen Tatbestände des Art. 18 Abs. 1 vor, setzen Sie in der Personenakte einen **Sperrvermerk**. Er wirkt so:
@@ -2495,8 +2470,6 @@ Enthalten sind (Refs #1752):
 **Zur Struktur der Anhang-Angaben (JSON):** personen-eigene Anhänge stehen unter dem Top-Level-Schlüssel `attachments` — er ist **immer** vorhanden, ggf. als leere Liste. Fall- und Ereignis-Anhänge stehen als `attachments` **im jeweiligen Eintrag** unter `cases[i]` bzw. `events[i]` und erscheinen dort nur, wenn nicht leer (das Bestandsformat für Datensätze ohne Dateien bleibt damit unverändert); gelöschte Ereignisse (`deleted_events`) tragen sie ebenso. Lässt sich ein Dateiname nicht entschlüsseln, steht dort `[verschlüsselt]` — die Auskunft erfindet keinen Namen. Der MIME-Typ ist der beim Upload **verifizierte** Typ; nur für Bestandszeilen ohne Erkennung fällt er auf den vom Browser gemeldeten zurück. In den Zusatzfeldern selbst erscheint statt des technischen Datei-Markers der Platzhalter `[Dateianhang – Angaben unter „Dateianhänge"]`. **Im PDF** stehen die personen-eigenen Anhänge als eigener Abschnitt „Dateianhänge"; Fall- und Ereignis-Anhänge stehen als Spalte „Dateianhänge" in der jeweiligen Tabelle.
 
 **Zur Struktur der gelöschten Fälle (JSON):** sie stehen unter dem Top-Level-Schlüssel `deleted_cases` — er ist **immer** vorhanden, ggf. als leere Liste; `cases` führt ab #1818 nur noch die **lebenden** Fälle. Beide Listen tragen je Eintrag `is_deleted`, `deleted_at`, `deleted_by` und `anonymized_at`. Der letzte Wert beantwortet die Frage, die `is_deleted` allein offen lässt: Ist er gesetzt, sind die Inhalte des Falls **unwiderruflich entfernt** (die Zeile bleibt bewusst stehen, § 7.5); ist er leer, liegt der Fall nur im Papierkorb und ist wiederherstellbar. Episoden und Wirkungsziele eines gelöschten Falls bleiben in **einer** Liste (`episodes`, `outcome_goals`) — sie sind über den Falltitel beiden Abschnitten zuzuordnen. **Im PDF** stehen die Papierkorb-Fälle als eigener Abschnitt „Fälle im Papierkorb" direkt hinter „Fälle".
-
-Die Datenauskunft weist das hinterlegte Zeitbudget pro Fall in Minuten aus.
 
 **Zur Struktur der gelöschten Ereignisse (JSON):** sie stehen unter dem Top-Level-Schlüssel `deleted_events` — er ist **immer** vorhanden, ggf. als leere Liste; `events` führt nur die **lebenden** Ereignisse. Beide Listen tragen je Eintrag `is_deleted`, `deleted_at` und `deleted_by`. Der Ereignis-Verweis innerhalb der Änderungshistorie bleibt dagegen bewusst schmal (Dokumentationstyp, Zeitpunkt, Papierkorb-Kennzeichen) — er ordnet die Änderung nur zu; die Löschangaben stehen im Abschnitt `deleted_events` selbst. Ein `anonymized_at` gibt es hier bewusst **nicht**: anders als beim Fall werden die Inhalte eines Ereignisses schon beim Löschen entfernt, es gibt also keine zweite Frist bis zur Tilgung — was noch vorhanden ist, steht in der Änderungshistorie. **Ereignisse, deren Löschangaben nicht erfasst wurden, tragen bei beiden Feldern `null`**: die Angaben lassen sich nicht rückwirkend rekonstruieren (insbesondere nicht, wer gelöscht hat) — die Auskunft weist die Lücke aus, statt einen Wert zu erfinden. Ist `deleted_at` gesetzt und `deleted_by` leer, hat der Aufbewahrungslauf gelöscht (Fristablauf, keine handelnde Person). **Im PDF** trägt der Abschnitt „Gelöschte Ereignisse (Papierkorb)" dieselben zwei Spalten „Gelöscht am" und „Gelöscht von" wie der Abschnitt „Fälle im Papierkorb"; statt einer leeren Zelle steht dort „Aufbewahrungslauf" (Systemlöschung) bzw. „vor 0.96 nicht erfasst" (Löschangaben fehlen), damit die betroffene Person die drei Fälle unterscheiden kann.
 
@@ -2570,18 +2543,6 @@ Mit der App-Rolle und ohne gesetzte Variablen liefern die geschützten Tabellen 
 
 Statistiken nutzen Live-Abfragen auf Ereignisse und monatliche Snapshots. Ohne Dokumentationstyp-Filter werden vollständige vergangene Monate aus einem vorhandenen Snapshot gelesen; Teilmonate, der laufende Monat und Monate ohne Snapshot werden live berechnet. Die Personenkennzahlen über den Gesamtzeitraum bleiben live. Mit Dokumentationstyp-Filter rechnet die Übersicht vollständig live. Einen separaten materialisierten Statistik-Cache und einen stündlichen Refresh-Job gibt es nicht.
 
-### Berichte je Einrichtung einstellen
-
-Öffnen Sie als Anwendungsbetreuung **Verwaltung → Berichte**. Unter **Speist sich aus** sehen Sie je Bericht, welche Dokumentationstypen oder Felder eingehen. Bei Berichten, die eine Zuordnung brauchen, bedeutet **0 Bindungen**, dass kein passender Typ oder kein passendes Feld verbunden ist. Berichte über eine eigene Grundgesamtheit können ohne Typ- oder Feldbindung rechnen.
-
-**Berichtskarten je Einrichtung.** Verschieben Sie die Karten per Ziehen oder mit **Nach oben** und **Nach unten**. Wählen Sie, welche Karten in der Statistik erscheinen, und speichern Sie. Direkte Adressen, Vorschau und Exporte bleiben für berechtigte Rollen erreichbar, solange der Bericht für die Einrichtung verfügbar ist. Änderungen stehen im Audit-Log und im Einrichtungsexport.
-
-**Berichtsspalten.** Öffnen Sie unter **Verwaltung → Berichte** den gewünschten Bericht. Unter **Berichtsspalten** wählen Sie die sichtbaren Spalten und ändern deren Reihenfolge mit **Nach oben** und **Nach unten**. Die Auswahl gilt für die Tabelle in Vorschau, CSV, JSON, XML und PDF. Grundgesamtheit, Zusammenfassung, Vollständigkeits- und Datenschutzhinweise folgen dem gewählten Format. JSON und XML können Felder der Zusammenfassung weiterhin enthalten. Beim Beispiel-Sachbericht sind die Spalten fest vorgegeben, sein PDF hat ein eigenes Layout. Bei den **Allgemeinen Kennzahlen** bleiben die Spalten **Tabelle** und **Grundgesamtheit** immer enthalten. Bringt ein Update eine neue Spalte für einen Bericht mit, hängt die Anwendung sie an eine gespeicherte Auswahl hinten an; Sie können sie danach abwählen oder verschieben. Mindestens eine Spalte mit Zahlen muss gewählt bleiben, sonst speichert die Seite nicht. Ist ein Bericht für die Einrichtung nicht verfügbar, etwa weil sein Modul ausgeschaltet ist, sagt seine Detailseite „Der Bericht ist für diese Einrichtung derzeit nicht verfügbar und erscheint nicht im Bereich Statistik.“
-
-Beim Bericht **Beispiel: Ereignisse je Dokumentationstyp** können Sie für die Vorschau ein Balkendiagramm auswählen. Aktivieren Sie dafür die Spalten **Dokumentationstyp** und **Anzahl**. Das Diagramm und **Daten als Tabelle** zeigen dieselben geschützten Daten. Ein Strich kennzeichnet unterdrückte Werte. Downloads behalten die Tabellenform.
-
-**Warum zeigt der Bericht nur Nullen?** Prüfen Sie zuerst den Berichtszeitraum und die Grundgesamtheit. Bei **0 Bindungen** prüfen Sie die Berichtsschlüssel der Typen oder Felder in **Speist sich aus**. Ein leerer oder durch Löschfristen bereinigter Zeitraum kann auch bei korrekter Zuordnung keine Live-Zahlen liefern. Unterdrückte Werte erscheinen je nach Ausgabe als Lücke oder Gedankenstrich.
-
 ### Was sind Statistik-Snapshots?
 
 Anlaufstelle berechnet Statistiken (Dashboard, Halbjahresberichte, Beispiel-Sachbericht-PDFs) aus der Event-Tabelle und monatlichen Snapshots. Wenn die automatische Datenlöschung (`enforce_retention`) alte Events entfernt, würden diese aus den Statistiken verschwinden.
@@ -2595,12 +2556,6 @@ Anlaufstelle berechnet Statistiken (Dashboard, Halbjahresberichte, Beispiel-Sach
 Snapshots werden automatisch erstellt, wenn `enforce_retention` Events löscht: In derselben Transaktion, in der der Lauf ein Event löscht, rechnet er es dem Aggregat seines Monats hinzu, auch dem laufenden Monat — bricht der Lauf ab, fehlt kein bereits gelöschtes Event im Aggregat, und überschneiden sich zwei Läufe, zählt jedes Event genau einmal. Der Löschlauf erweitert den Übertrag gelöschter Events und berechnet den Monat in derselben Transaktion aus dem Übertrag und den noch vorhandenen Events neu; so werden auch nach dem bisherigen Snapshot nacherfasste Events gezählt, ohne bereits gezählte Beiträge zu verdoppeln. Jede Neuberechnung eines Monats mit `create_statistics_snapshots` zählt die noch vorhandenen Events und addiert die gelöschten. Kann der Lauf ein Event nicht in das Aggregat übernehmen (etwa weil ein Berichtsmodul einen Fehler meldet), löscht er es nicht, schreibt den Fehler als `ERROR` mit der Event-ID ins Anwendungs-Log und versucht es beim nächsten Lauf erneut — bis zur Behebung verzögert sich die Löschung. Auch der Ereignis-Löschdienst (einschließlich Vier-Augen-Freigabe und Strichlisten-Rücknahme) überträgt gelöschte Events in das Monatsaggregat; sie zählen nach einer Neuberechnung weiter. Die Kachel „Statistik“ in der Arbeitszentrale der Leitung nennt als „letzter Snapshot“ den jüngsten abgeschlossenen Monat.
 
 Die Neuberechnung setzt den Übertrag (`_deleted`) dieser Version voraus; Bestände aus Versionen vor Einführung dieses Übertrags werden nicht rekonstruiert.
-
-### Initiallauf nach Installation und Updates
-
-Der Migrationsjob (`docker-migrate.sh`, bei der Erstinstallation Schritt 2 von `scripts/initial-setup.sh`) führt nach erfolgreichen Migrationen einmal `create_statistics_snapshots --initial` aus. Der Aufruf rechnet nur, solange es noch keinen erfolgreichen Snapshot-Lauf der Installation gibt, und wirkt dann wie der Monatslauf; danach überspringt er sich bei jedem Update. Neustarts lösen nichts aus. Schlägt er fehl, läuft das Deployment weiter, das Log zeigt `WARN: Initial statistics snapshot run failed`, und der nächste Migrationsjob wiederholt den Lauf. Auf einer Installation ohne Einrichtung entsteht nur der Erfolgsmarker.
-
-Die Compliance-Karte **Statistik-Snapshots** nennt den Zeitplan laut Standard-Crontab (monatlich am 1. um 04:00 Uhr), die Zeitzone und den nächsten geplanten Lauf; eine angepasste Crontab erkennt sie nicht. Ohne erfolgreichen Lauf nennt sie den ersten geplanten Lauf nach der Installation, steht bis eine Stunde danach auf „unbekannt“ und danach auf „Warnung“. Einzelheiten und der Befehl zum Nachholen: [Ops-Runbook § 3.2](ops-runbook.md#32-cron-sidecar-standard).
 
 ### Periodischer Cron-Job (empfohlen)
 

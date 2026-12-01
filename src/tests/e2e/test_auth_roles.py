@@ -8,8 +8,6 @@ Deckt ab:
 - Rate-Limiting (5 fehlgeschlagene Logins)
 """
 
-import os
-
 import pytest
 from playwright.sync_api import expect
 
@@ -21,22 +19,6 @@ from ._helpers import SEED_PASSWORD, SHELL_TIMEOUT_SECONDS, run_child
 pytestmark = pytest.mark.e2e
 
 
-def test_public_instance_name_stays_visible_after_login_error(page, base_url):
-    name = os.environ.get("PUBLIC_INSTANCE_NAME", "").strip() or "Anlaufstelle"
-    page.set_viewport_size({"width": 320, "height": 850})
-    page.goto(f"{base_url}/login/")
-
-    page.locator("#id_username").fill("invalid-local-user")
-    page.locator("#id_password").fill("invalid-local-password")
-    page.locator("#login-form button[type=submit]").click()
-
-    expect(page.locator("#login-errors")).to_be_visible()
-    expect(page).to_have_title(f"Anmelden — {name}")
-    heading = page.get_by_role("heading", name=name, exact=True)
-    expect(heading).to_be_visible()
-    assert heading.evaluate("heading => heading.scrollWidth <= heading.clientWidth")
-
-
 class TestLoginAllRoles:
     """Login mit allen 4 Rollen funktioniert (via Session-Fixtures)."""
 
@@ -46,7 +28,7 @@ class TestLoginAllRoles:
         assert page.locator("h1").inner_text() == "Zeitstrom"
         nav = page.locator("nav[aria-label='Hauptnavigation']")
         # Nav-Link „Zeitstrom" — strict, nicht der Create-Dropdown-Subtitle
-        assert nav.locator("a[href='/timeline/']:has-text('Zeitstrom')").first.is_visible()
+        assert nav.locator("a[href='/']:has-text('Zeitstrom')").first.is_visible()
 
     @pytest.mark.smoke
     def test_lead_login(self, lead_page):
@@ -68,7 +50,7 @@ class TestLoginAllRoles:
         page = assistant_page
         assert page.locator("h1").inner_text() == "Zeitstrom"
         nav = page.locator("nav[aria-label='Hauptnavigation']")
-        assert nav.locator("a[href='/timeline/']:has-text('Zeitstrom')").first.is_visible()
+        assert nav.locator("a[href='/']:has-text('Zeitstrom')").first.is_visible()
 
 
 class TestPasswordChangePage:
@@ -333,8 +315,8 @@ class TestZZAccountLockout:
             page.fill('input[name="username"]', "lena")
             page.fill('input[name="password"]', SEED_PASSWORD)
             page.click('#login-form button[type="submit"]')
-            page.wait_for_url(f"{base_url}/")
-            assert page.url == f"{base_url}/"
+            page.wait_for_url(f"{base_url}/start/")
+            assert page.url == f"{base_url}/start/"
         finally:
             context.close()
 

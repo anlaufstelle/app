@@ -198,7 +198,6 @@ class DocumentType(ReportKeyMixin, SluggedModel):
         super().clean()
         validate_configuration_facility(self, self.facility_id)
         self._validate_ban_rules()
-        self._validate_anonymous_mode(self.is_active, self.min_contact_stage)
         self._validate_explicit_high_fields()
 
     @property
@@ -219,18 +218,6 @@ class DocumentType(ReportKeyMixin, SluggedModel):
         if min_contact_stage not in {choice for choice, _label in CONTACT_STAGE_CHOICES}:
             errors["min_contact_stage"] = ValidationError(BAN_STAGE_REQUIRED_MESSAGE)
         return errors
-
-    def _validate_anonymous_mode(self, is_active, min_contact_stage):
-        from core.models.settings import Settings
-
-        if (
-            is_active
-            and min_contact_stage
-            and Settings.objects.filter(facility_id=self.facility_id, feature_clients=False).exists()
-        ):
-            raise ValidationError(
-                _("Aktive Dokumentationstypen mit Mindest-Kontaktstufe benötigen das Modul „Personen“.")
-            )
 
     def _validate_ban_rules(self):
         """A ban names a person: its type needs a stage and must be an event type.
@@ -318,13 +305,6 @@ class DocumentType(ReportKeyMixin, SluggedModel):
                 .first()
             )
             self._validate_ban_rule_on_save(previous, update_fields)
-            if update_fields is None or {"is_active", "min_contact_stage"} & set(update_fields):
-                is_active = self.is_active
-                min_stage = self.min_contact_stage
-                if previous is not None and update_fields is not None:
-                    is_active = is_active if "is_active" in update_fields else previous.is_active
-                    min_stage = min_stage if "min_contact_stage" in update_fields else previous.min_contact_stage
-                self._validate_anonymous_mode(is_active, min_stage)
             if previous is not None:
                 # Under the exclusive configuration gate ``create_event`` cannot
                 # add an event of this facility until commit; any other insert

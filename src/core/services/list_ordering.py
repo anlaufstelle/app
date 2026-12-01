@@ -5,12 +5,11 @@ from urllib.parse import parse_qs, urlencode, urlsplit, urlunsplit
 from django.core.exceptions import ValidationError
 from django.db.models import Case, CharField, F, Func, Q, Value, When
 from django.db.models.fields.json import KeyTextTransform, KeyTransform
-from django.db.models.functions import Coalesce, Collate, Concat, NullIf, Trim
+from django.db.models.functions import Coalesce, Concat, NullIf, Trim
 from django.db.models.lookups import Exact
 from django.http import QueryDict
 from django.utils.translation import gettext as _
 
-from core.constants import PERSON_LIST_COLLATION
 from core.models import AuditLog, DocumentTypeField
 from core.services.audit import log_audit_event
 from core.services.compliance.sensitivity import allowed_sensitivities_for_user
@@ -57,7 +56,6 @@ KNOWLEDGE_BASE_LOOKUPS = {
     "status": "editorial_status",
     "updated_at": "editorial_updated_at",
 }
-LOCAL_CLIENT_SORT_KEYS = tuple(DEFAULT_KEYS["clients"])
 
 
 def sortable(column):
@@ -248,9 +246,6 @@ def apply_list_ordering(qs, request, kind):
         condition &= Q(is_anonymous=False)
     if condition:
         expression = Case(When(condition, then=expression))
-    if kind == "clients" and column["key"] in LOCAL_CLIENT_SORT_KEYS and column["base"] != "last_contact":
-        # The offline person list sorts these text columns with the same rules.
-        expression = Collate(expression, PERSON_LIST_COLLATION)
     return qs.alias(_list_sort_value=expression).order_by(
         F("_list_sort_value").desc(nulls_last=True)
         if value.startswith("-")

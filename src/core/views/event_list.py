@@ -5,7 +5,6 @@ from urllib.parse import urlencode
 from django.urls import reverse
 from django.views import View
 
-from core.modules import module_enabled
 from core.services.day_window import list_day_window
 from core.services.events.list_filters import (
     event_list_active_filters,
@@ -80,7 +79,7 @@ class EventListView(AssistantOrAboveRequiredMixin, PaginatedListMixin, HTMXParti
                 else [],
                 "filters": filters,
                 "day_window": list_day_window("core:event_list", request.list_ordering_params, options["time_filters"]),
-                "show_cases": request.user.is_staff_or_above and module_enabled(facility, "cases"),
+                "show_cases": request.user.is_staff_or_above,
                 "pagination_params": urlencode(
                     preserve_ordering(request, preserve_saved_selection(request, event_list_url_params(filters))),
                     doseq=True,

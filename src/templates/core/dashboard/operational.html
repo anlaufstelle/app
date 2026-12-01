@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load core_tags i18n nav_tags %}
+{% load core_tags i18n %}
 
 {% block title %}{% trans "Startseite" %} – Anlaufstelle{% endblock %}
 
@@ -12,8 +12,6 @@
         </div>
         <div class="ml-auto flex flex-wrap items-center justify-end gap-2">
             {% include "core/dashboard/partials/edit_link.html" %}
-            {% nav_quick_create "dashboard" as quick_create_actions %}
-            {% if quick_create_actions %}
             <details class="relative shrink-0" x-data="quickCreate" data-facility-id="{{ current_facility.pk }}"
                      @click.outside="close" @focusout="closeOnFocusOut" @keydown.escape="closeWithFocus" data-testid="dashboard-new">
                 <summary class="btn-primary quick-create-trigger" x-ref="trigger">
@@ -23,7 +21,6 @@
                     {% include "partials/_quick_create_actions.html" with variant="dashboard" %}
                 </div>
             </details>
-            {% endif %}
         </div>
     </div>
 
@@ -80,7 +77,7 @@
                 {% if has_handover_note is not None %}
                 <p class="mt-1 text-[13px] text-ink-muted">{% if has_handover_note %}{% trans "Schichtnotiz vorhanden" %}{% else %}{% trans "Keine Schichtnotiz" %}{% endif %}</p>
                 {% endif %}
-                <a href="{% url 'core:handover' %}" class="mt-2 inline-flex min-h-[44px] items-center text-[13px] font-semibold text-accent hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{% trans "Übergabe öffnen" %} <span class="ml-1" aria-hidden="true">→</span></a>
+                <a href="{% url 'core:zeitstrom' %}?view=uebergabe" class="mt-2 inline-flex min-h-[44px] items-center text-[13px] font-semibold text-accent hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{% trans "Übergabe öffnen" %} <span class="ml-1" aria-hidden="true">→</span></a>
             </section>
             {% elif widget == "tasks" %}
             {% include "core/zeitstrom/partials/focus_box_slot.html" %}

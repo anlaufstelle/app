@@ -98,7 +98,7 @@ describe("#2382 — Offline-Personenansicht reagiert auf den Widerruf", () => {
         expect(component.showDiscarded).toBe(true);
         expect(component.showPending).toBe(false);
         // Neuaufbau: getOfflineClient fand nichts mehr → nicht mehr verfügbar.
-        expect(window.offlineClient.getOfflineClient).toHaveBeenCalledWith(PK_X, true);
+        expect(window.offlineClient.getOfflineClient).toHaveBeenCalledWith(PK_X);
         expect(component.available).toBe(false);
         expect(component.showUnavailable).toBe(true);
         root.remove();
@@ -120,39 +120,6 @@ describe("#2382 — Offline-Personenansicht reagiert auf den Widerruf", () => {
         expect(component.showPending).toBe(true);
         expect(component.showDiscarded).toBe(false);
         expect(component.available).toBe(true);
-        root.remove();
-    });
-
-    it("zeigt den Ablauf einer Akte ohne Daten oder verfügbare Aktionen", async () => {
-        const root = componentRoot();
-        const component = makeComponent(root, { cachedClient: {unavailableReason: "expired"} });
-
-        await component.load();
-
-        expect(component.showExpiredDossier).toBe(true);
-        expect(component.available).toBe(false);
-        expect(component.data).toBeNull();
-        expect(component.snapshotAtLabel).toBe("");
-        root.remove();
-    });
-
-    it("bietet bei deaktiviertem Fallmodul keine veraltete Fallauswahl an", async () => {
-        const root = componentRoot();
-        const component = makeComponent(root, { cachedClient: {
-            pk: PK_X, client: {can_view_cases: true}, cases: [{pk: "case", title: "Fall", status: "open"}],
-            events: [], workitems: [], documentTypes: [],
-        }});
-        window.offlineStore = {
-            getOfflineFacility: async () => ({navigation: {case_modules: true}, features: ["workitems"]}),
-        };
-
-        await component.load();
-
-        expect(component.available).toBe(true);
-        expect(component.showCaseSection).toBe(false);
-        expect(component.caseOptions).toEqual([]);
-        expect(component.data.cases).toEqual([]);
-        delete window.offlineStore;
         root.remove();
     });
 

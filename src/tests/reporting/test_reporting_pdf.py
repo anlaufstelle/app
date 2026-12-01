@@ -16,8 +16,8 @@ from core.reporting import registry
 from core.reporting.base import CompletenessIssue, DatasetBackend, DatasetResult, FieldSpec, stamp_threshold
 from core.reporting.data_source import ALL_EVENTS, LIVE, table_note
 from core.reporting.export import SuppressionContractError, export_dataset
-from core.reporting.external_report import NO_PERSON_CLUSTER
 from core.services.dashboard import suppress_report_stats
+from core.services.dashboard.external_report import NO_PERSON_CLUSTER
 from core.services.dashboard.release_log import build_release_overview
 
 START = date(2026, 1, 1)

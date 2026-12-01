@@ -80,28 +80,6 @@ class TestAnzeigekontextNachDemSpeichern:
         assert "handover-note-current" in html
         assert "Notiz der Vorschicht" in html
         assert "Notiz der laufenden Schicht" in html
-        assert antwort.context["handover_return_url"] == reverse(
-            "core:handover", query={"date": gestern.isoformat(), "time_filter": str(ganztags_filter.pk)}
-        )
-
-    def test_return_link_keeps_the_whole_day_selection(self, client, staff_user, facility, ganztags_filter, heute):
-        """Without JavaScript the return link must reopen "whole day", not the last shift (Refs #2791)."""
-        client.force_login(staff_user)
-
-        antwort = _post(
-            client,
-            shift_date=heute.isoformat(),
-            time_filter=str(ganztags_filter.pk),
-            display_date=heute.isoformat(),
-            display_time_filter="",
-            note="Notiz zum ganzen Tag",
-        )
-
-        assert antwort.status_code == 200
-        return_url = antwort.context["handover_return_url"]
-        assert return_url == reverse("core:handover", query={"date": heute.isoformat(), "time_filter": "all"})
-        seite = client.get(return_url)
-        assert seite.context["handover_note_display"] == Shift(heute, None)
 
     def test_zweimal_hintereinander_speichern_uebernimmt_den_zweiten_text(
         self, client, staff_user, facility, ganztags_filter, heute, gestern
@@ -133,7 +111,7 @@ class TestAnzeigekontextNachDemSpeichern:
         save_note(facility, Shift(gestern, ganztags_filter), staff_user, "Notiz der Vorschicht")
         client.force_login(staff_user)
 
-        vorher = client.get(reverse("core:handover"))
+        vorher = client.get(reverse("core:zeitstrom"), {"view": "uebergabe"})
         assert vorher.status_code == 200
         assert "Notiz der Vorschicht" in vorher.content.decode()
 
@@ -242,7 +220,7 @@ class TestKalenderfallUeberHttp:
     def test_uebergabe_zeigt_die_notiz_des_vortags(self, client, staff_user, facility, gestern):
         save_note(facility, Shift(gestern, None), staff_user, "Vortagsnotiz ohne Zeitfilter")
         client.force_login(staff_user)
-        antwort = client.get(reverse("core:handover"))
+        antwort = client.get(reverse("core:zeitstrom"), {"view": "uebergabe"})
         assert antwort.status_code == 200
         html = antwort.content.decode()
         assert "Vortagsnotiz ohne Zeitfilter" in html
@@ -655,7 +633,7 @@ class TestSchichtwechselUeberHttp:
 
         self._wechsel_vollziehen(facility, eine_laufende_schicht)
 
-        seite = client.get(reverse("core:handover"))
+        seite = client.get(reverse("core:zeitstrom"), {"view": "uebergabe"})
         html = seite.content.decode()
         assert seite.status_code == 200
         abgebend = html.split("handover-note-previous", 1)
@@ -675,7 +653,7 @@ class TestSchichtwechselUeberHttp:
         gestern = timezone.localdate() - timedelta(days=1)
         save_note(facility, Shift(gestern, None), staff_user, "Kalendernotiz von gestern")
 
-        seite = client.get(reverse("core:handover"))
+        seite = client.get(reverse("core:zeitstrom"), {"view": "uebergabe"})
         html = seite.content.decode()
         teile = html.split("handover-note-previous", 1)
         assert len(teile) == 2
@@ -753,7 +731,7 @@ class TestRevisionsfeldNurImAbgleich:
 
     def test_get_der_uebergabe_traegt_keine_revision(self, client, staff_user, facility, ganztags_filter):
         client.force_login(staff_user)
-        seite = client.get(reverse("core:handover"))
+        seite = client.get(reverse("core:zeitstrom"), {"view": "uebergabe"})
         formulare = _formulare(seite.content.decode())
 
         assert formulare, "Der GET muss mindestens ein Notizformular rendern"

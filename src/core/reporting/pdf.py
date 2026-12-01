@@ -20,7 +20,7 @@ def render_dataset_pdf(
 
     from core.services.system.export import restricted_url_fetcher
 
-    field_specs = result.field_specs
+    field_specs = backend.get_field_specs()
     html = render_to_string(
         "core/export/dataset_pdf.html",
         {

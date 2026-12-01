@@ -16,7 +16,7 @@ class TestSidebarCreateButtons:
 
     def test_create_buttons_open_and_close_with_keyboard_and_pointer(self, authenticated_page, base_url):
         page = authenticated_page
-        page.goto(f"{base_url}/timeline/", wait_until="domcontentloaded")
+        page.goto(f"{base_url}/", wait_until="domcontentloaded")
         trigger = page.get_by_test_id("sidebar-create-btn")
         dropdown = page.get_by_test_id("sidebar-create-dropdown")
         nav = page.get_by_test_id("nav-items")
@@ -84,7 +84,7 @@ class TestOperativeNavOrder:
         items.first.wait_for(state="visible", timeout=10000)
         hrefs = items.evaluate_all("els => els.map(a => a.getAttribute('href'))")
 
-        idx_zeitstrom = hrefs.index("/timeline/")
+        idx_zeitstrom = hrefs.index("/")
         idx_aufgaben = hrefs.index("/workitems/")
         idx_personen = hrefs.index("/clients/")
         idx_faelle = hrefs.index("/cases/")

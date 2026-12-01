@@ -6,7 +6,6 @@ from django.utils.crypto import salted_hmac
 from django.utils.translation import gettext_lazy as _
 
 from core.models import DocumentType, PersonalDashboardLayout, User
-from core.modules import DOCUMENT_TYPE_MODULES
 from core.services.dashboard.quick_templates import can_use_templates
 
 # Widget key -> (template area, heading, fallback route, fallback label). One
@@ -146,30 +145,16 @@ WIDGET_LABELS = {
 }
 
 
-WIDGET_MODULES = {
-    "bans": "clients",
-    "handover": "handover",
-    "storage": "file_vault",
-    "my_tasks": "workitems",
-    "my_reminders": "workitems",
-    "tasks": "workitems",
-}
-
-
 class DashboardLayoutConflictError(Exception):
     """The editor no longer reflects the current scope or stored layout."""
 
 
 def widget_catalogue(user):
-    return {
-        key: WIDGET_LABELS[key]
-        for key in (*ROLE_DEFAULTS[user.role], *OPTIONAL_WIDGETS.get(user.role, ()))
-        if key not in WIDGET_MODULES or WIDGET_MODULES[key] in user.facility_features
-    } | {
+    keys = (*ROLE_DEFAULTS[user.role], *OPTIONAL_WIDGETS.get(user.role, ()))
+    return {key: WIDGET_LABELS[key] for key in keys} | {
         key: label
         for key, (entity_type, label, _route, _fallback) in QUICK_TEMPLATE_WIDGETS.items()
-        if can_use_templates(user, entity_type)
-        and (entity_type not in DOCUMENT_TYPE_MODULES or DOCUMENT_TYPE_MODULES[entity_type] in user.facility_features)
+        if key not in keys and can_use_templates(user, entity_type)
     }
 
 
@@ -187,9 +172,7 @@ def _revision(user, facility, preference):
     revision = preference.revision if preference else 0
     identity = preference.pk if preference else None
     return salted_hmac(
-        "dashboard-layout",
-        f"{user.pk}:{scope}:{user.role}:{identity}:{revision}:{sorted(user.facility_features)}",
-        algorithm="sha256",
+        "dashboard-layout", f"{user.pk}:{scope}:{user.role}:{identity}:{revision}", algorithm="sha256"
     ).hexdigest()
 
 
@@ -208,7 +191,7 @@ def dashboard_layout_state(user, facility):
         # A selection saved under another role may keep no widget of the
         # current one; the role default applies instead of an empty page. A
         # deliberately empty selection stays empty.
-        visible = tuple(key for key in ROLE_DEFAULTS[user.role] if key in allowed)
+        visible = ROLE_DEFAULTS[user.role]
     return visible, _revision(user, facility, preference)
 
 
@@ -244,17 +227,7 @@ def save_dashboard_layout(user, facility, widgets, *, revision, reset=False):
                     widgets=widgets,
                 )
             else:
-                stored = current.widgets if isinstance(current.widgets, list) else []
-                hidden_widget_keys = WIDGET_MODULES.keys() | QUICK_TEMPLATE_WIDGETS.keys()
-                current.widgets = list(widgets)
-                for index, key in enumerate(stored):
-                    if (
-                        isinstance(key, str)
-                        and key in hidden_widget_keys
-                        and key not in allowed
-                        and key not in current.widgets
-                    ):
-                        current.widgets.insert(index, key)
+                current.widgets = widgets
                 current.revision += 1
                 current.save(update_fields=["widgets", "revision"])
     except IntegrityError as exc:

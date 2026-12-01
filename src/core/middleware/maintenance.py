@@ -71,9 +71,7 @@ class MaintenanceModeMiddleware:
         # Whitelist-Pfade: Health-Check + Static-Assets bleiben offen,
         # sonst meldet auch der eigene Health-Check 503 und der Loadbalancer
         # zieht den Container raus.
-        # The routed path (``path_info``) keeps the whitelist valid below a
-        # ``SCRIPT_NAME`` prefix, and the mount point exempts nothing (Refs #2036).
-        if request.path_info.startswith(_DEFAULT_WHITELIST_PREFIXES):
+        if request.path.startswith(_DEFAULT_WHITELIST_PREFIXES):
             return self.get_response(request)
 
         # IP-Whitelist fuer Ops/Admin-Zugriff waehrend der Wartung.

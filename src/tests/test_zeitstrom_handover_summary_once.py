@@ -50,9 +50,7 @@ def _summary_calls(client, user, params):
         patch("core.views.zeitstrom.build_handover_summary", side_effect=spy),
         patch("core.services.case.build_handover_summary", side_effect=spy),
     ):
-        response = client.get(
-            reverse("core:handover" if (params or {}).get("view") == "uebergabe" else "core:zeitstrom"), params
-        )
+        response = client.get(reverse("core:zeitstrom"), params)
     assert response.status_code == 200
     return calls, response.context
 
@@ -96,7 +94,7 @@ class TestHandoverSummaryOncePerRequest:
                 side_effect=AssertionError("tally summary built"),
             ),
         ):
-            response = client.get(reverse("core:handover"))
+            response = client.get(reverse("core:zeitstrom"), {"view": "uebergabe"})
 
         assert response.status_code == 200
         assert response.context["tally_summary"] is None

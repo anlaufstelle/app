@@ -60,7 +60,6 @@ from core.services.saved_list_filters import (
     saved_filter_context,
     saved_filter_guard,
 )
-from core.services.system.settings import get_default_document_type
 from core.utils.ratelimit import ratelimit
 from core.views._quick_template_choices import render_quick_template_form
 from core.views.mixins import AssistantOrAboveRequiredMixin, FacilityAdminRequiredMixin, LeadOrAdminRequiredMixin
@@ -356,23 +355,12 @@ class KnowledgeEditView(LeadOrAdminRequiredMixin, KnowledgeScopeMixin, View):
         if self.article:
             document_type = self.article.document_type
         else:
-            # The editorial list link passes its type filter as ``doc_type``; ``document_type`` is the alias.
-            requested = self._selection(
-                data={"document_type": request.GET.get("document_type") or request.GET.get("doc_type", "")}
-            )
-            document_type = requested.cleaned_data["document_type"] if requested.is_valid() else None
             template = get_template_for_user(
                 request.user, self.facility, request.GET.get("template"), entity_type=DocumentType.EntityType.KNOWLEDGE
             )
-            # A quick template is the more explicit choice and keeps its own type.
-            if template:
-                document_type = template.document_type
-            elif document_type is None and len(self._available_types) == 1:
+            document_type = template.document_type if template else None
+            if document_type is None and len(self._available_types) == 1:
                 document_type = self._available_types[0]
-            elif document_type is None and self._available_types:
-                document_type = get_default_document_type(
-                    self.facility, DocumentType.EntityType.KNOWLEDGE, user=request.user
-                )
         selection = (
             self._selection(document_type=document_type)
             if not self.article and len(self._available_types) > 1
@@ -526,8 +514,7 @@ class KnowledgeArchiveView(LeadOrAdminRequiredMixin, KnowledgeScopeMixin, View):
             return self._render(get_object_or_404(self.editorial_articles(), pk=pk), status=409, conflict=True)
         except ValidationError as exc:
             messages.error(request, exc.message)
-        else:
-            messages.success(request, _("Artikel archiviert."))
+        messages.success(request, _("Artikel archiviert."))
         return _see_other("core:knowledge_editorial")
 
 

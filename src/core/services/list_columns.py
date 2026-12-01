@@ -15,7 +15,6 @@ from django.utils.translation import gettext as _
 from django.utils.translation import gettext_lazy, ngettext
 
 from core.models import Attachment, AuditLog, Client, DocumentTypeField, FieldTemplate, PersonalListColumns
-from core.modules import LIST_KIND_MODULES
 from core.packages.catalog import translate_standard_field_label
 from core.services.account_labels import account_label
 from core.services.audit import log_audit_event
@@ -133,8 +132,6 @@ class ColumnsConflictError(Exception):
 
 
 def _access(facility, user, kind):
-    if kind in LIST_KIND_MODULES and LIST_KIND_MODULES[kind] not in user.facility_features:
-        raise Http404
     if kind in EXTENDED_LISTS:
         EXTENDED_LISTS[kind].check_access(facility, user)
         return
@@ -154,9 +151,9 @@ def _access(facility, user, kind):
 
 def _sources(kind, user):
     sources = {"own": ENTITY[kind]}
-    if kind in ("events", "cases") and "clients" in user.facility_features:
+    if kind in ("events", "cases"):
         sources["client"] = "client"
-    if kind == "events" and user.is_staff_or_above and "cases" in user.facility_features:
+    if kind == "events" and user.is_staff_or_above:
         sources["case"] = "case"
     return sources
 
@@ -358,14 +355,6 @@ def column_configuration(request, kind, *, editor=False):
             ]
         if not editor:
             keys = [key for key in keys if key in catalogue] or defaults
-    if kind == "events" and not editor:
-        enabled = user.facility_features
-        disabled_sources = tuple(
-            f"{name}:" for name, module in (("client", "clients"), ("case", "cases")) if module not in enabled
-        )
-        keys = [key for key in keys if not key.startswith(disabled_sources)]
-        if catalogue and not keys:
-            keys = [key for key in default_column_keys(kind) if key in catalogue]
     columns = [catalogue.get(key, {"key": key, "kind": "unavailable", "label": _("Nicht verfügbar")}) for key in keys]
     linked_columns = []
     layout = None

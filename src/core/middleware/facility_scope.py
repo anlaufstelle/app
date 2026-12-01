@@ -335,11 +335,9 @@ class FacilityScopeMiddleware:
             return False
         if getattr(request.user, "is_super_admin", False):
             return False
-        # Routed path (``path_info``): the exemptions also hold below a
-        # ``SCRIPT_NAME`` prefix, and the mount point exempts nothing (Refs #2036).
-        if request.path_info in FACILITY_MISSING_EXEMPT_PATHS:
+        if request.path in FACILITY_MISSING_EXEMPT_PATHS:
             return False
-        return not request.path_info.startswith(FACILITY_MISSING_EXEMPT_URLS)
+        return not request.path.startswith(FACILITY_MISSING_EXEMPT_URLS)
 
     @staticmethod
     def _is_archived_blocked(request, facility) -> bool:
@@ -362,5 +360,4 @@ class FacilityScopeMiddleware:
             return False
         if getattr(request.user, "is_super_admin", False):
             return False
-        # Routed path, as in ``_is_facility_missing_blocked`` (Refs #2036).
-        return not request.path_info.startswith(ARCHIVED_EXEMPT_URLS)
+        return not request.path.startswith(ARCHIVED_EXEMPT_URLS)

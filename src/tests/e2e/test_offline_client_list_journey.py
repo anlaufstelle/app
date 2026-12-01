@@ -41,7 +41,6 @@ from contextlib import suppress
 from pathlib import Path
 
 import pytest
-from playwright.sync_api import expect
 
 from ._axe import _AXE_RUN, AXE_TAGS, AxeResult, _normalise, assert_within_baseline
 from ._helpers import do_real_login as _do_real_login
@@ -54,7 +53,7 @@ pytestmark = pytest.mark.e2e
 # Seed-Spezifikationen: drei Personen mit bekannten Pseudonymen/Stufen/Altern.
 # Feste UUIDs (8-4-4-4-12, lowercase hex) — matchen CLIENT_DETAIL_RE fuer den
 # In-Place-Detail-Shell beim Dossier-Klick. „Clara" ist serverseitig
-# deaktiviert (is_active=False) und fehlt wie in der Online-Liste (#2984).
+# deaktiviert (is_active=False) und muss sichtbar markiert bleiben.
 
 ANTON_PK = "aaaaaaaa-0000-4000-8000-000000000001"
 BERTA_PK = "bbbbbbbb-0000-4000-8000-000000000002"
@@ -89,7 +88,7 @@ SEED_CLIENTS = [
         "age_cluster": "18_26",
         "age_cluster_display": "18–26",
         "last_contact": "2026-06-15T14:00:00+00:00",
-        "is_active": False,  # deaktiviert -> nicht in der Liste
+        "is_active": False,  # deaktiviert -> client-row-inactive-badge
     },
 ]
 
@@ -200,12 +199,11 @@ def _prepare_cold_offline_list(page, base_url):
     page.locator("[data-testid='offline-client-list']").wait_for(state="visible", timeout=10000)
 
 
-def test_cold_offline_client_list_renders_and_leaves_out_deactivated(browser, base_url):
+def test_cold_offline_client_list_renders_and_marks_deactivated(browser, base_url):
     """Kalt-Offline nach ``/clients/``: die role=table-Shell rendert die
-    mitgenommenen aktiven Personen in Standard-Optik; die serverseitig
-    deaktivierte Person fehlt wie in der Online-Liste (Refs #2984: dieselben
-    Regeln auf dem jeweiligen Bestand); der Detail-Link fuehrt offline
-    in-place ins gecachte Dossier."""
+    mitgenommenen Personen in Standard-Optik; die serverseitig deaktivierte
+    Person bleibt sichtbar mit „deaktiviert"-Markierung; der Detail-Link fuehrt
+    offline in-place ins gecachte Dossier."""
     context = browser.new_context(locale="de-DE")
     page = context.new_page()
     page.set_default_timeout(30000)
@@ -214,17 +212,21 @@ def test_cold_offline_client_list_renders_and_leaves_out_deactivated(browser, ba
 
         # Standard-Optik: die gewohnte role=table-Liste (aria-label „Personen").
         page.get_by_role("table", name="Personen").wait_for(state="visible", timeout=10000)
-        # Die beiden aktiven mitgenommenen Personen als Zeilen (kein Filter aktiv).
+        # Alle drei mitgenommenen Personen als Zeilen (kein Filter aktiv).
         page.wait_for_function(
-            "() => document.querySelectorAll('[data-testid=client-row]').length === 2",
+            "() => document.querySelectorAll('[data-testid=client-row]').length === 3",
             timeout=10000,
         )
-        for pk in (ANTON_PK, BERTA_PK):
-            _row(page, pk).wait_for(state="visible", timeout=10000)
-        expect(page.locator("#client-list-count")).to_have_text("2 Personen")
+        for spec in SEED_CLIENTS:
+            _row(page, spec["pk"]).wait_for(state="visible", timeout=10000)
 
-        # Deaktivierte Person: nicht in der Liste, wie online.
-        expect(_row(page, CLARA_PK)).to_have_count(0)
+        # Deaktivierte Person: sichtbare „deaktiviert"-Markierung; aktive nicht.
+        _row(page, CLARA_PK).locator("[data-testid='client-row-inactive-badge']").wait_for(
+            state="visible", timeout=10000
+        )
+        assert not _row(page, ANTON_PK).locator("[data-testid='client-row-inactive-badge']").is_visible(), (
+            "Aktive Person darf keine Deaktiviert-Markierung tragen"
+        )
 
         # Der Detail-Link zeigt auf die KANONISCHE /clients/<pk>/-URL (In-Place-
         # Dossier, kein /offline/-Split) — das ist der Offline-V2-Vertrag der Liste.
@@ -233,8 +235,8 @@ def test_cold_offline_client_list_renders_and_leaves_out_deactivated(browser, ba
         # TestColdStartShellAssets adversarial abgesichert; hier bewusst NICHT
         # nachgefahren (Playwrights ``set_offline`` blockt die SW-eigenen fetch()
         # eines Link-Klicks aus der Shell nicht, s. dortige Harness-Notiz).
-        href = _row(page, BERTA_PK).locator("[data-testid='client-detail-link']").get_attribute("href")
-        assert href == f"/clients/{BERTA_PK}/", f"Detail-Link nicht kanonisch/in-place: {href!r}"
+        href = _row(page, CLARA_PK).locator("[data-testid='client-detail-link']").get_attribute("href")
+        assert href == f"/clients/{CLARA_PK}/", f"Detail-Link nicht kanonisch/in-place: {href!r}"
     finally:
         with suppress(Exception):
             page.context.set_offline(False)
@@ -245,15 +247,15 @@ def test_cold_offline_client_list_renders_and_leaves_out_deactivated(browser, ba
 def test_cold_offline_client_list_search_and_filters(browser, base_url):
     """Client-seitige Such-Paritaet ueber die gecachten Personen: Pseudonym-
     Substringsuche, Stufe-Filter und Alter-Filter blenden rein lokal (kein
-    Netz/HTMX) die passenden Zeilen ein; ohne Treffer erscheint „Keine
-    Personen für diese Filter gefunden" (#2984)."""
+    Netz/HTMX) die passenden Zeilen ein; ohne Treffer erscheint der Standard-
+    Leerzustand „Keine Personen gefunden"."""
     context = browser.new_context(locale="de-DE")
     page = context.new_page()
     page.set_default_timeout(30000)
     try:
         _prepare_cold_offline_list(page, base_url)
         page.wait_for_function(
-            "() => document.querySelectorAll('[data-testid=client-row]').length === 2",
+            "() => document.querySelectorAll('[data-testid=client-row]').length === 3",
             timeout=10000,
         )
 
@@ -274,12 +276,12 @@ def test_cold_offline_client_list_search_and_filters(browser, base_url):
             "() => document.querySelectorAll('[data-testid=client-row]').length === 0",
             timeout=10000,
         )
-        expect(page.get_by_text("Keine Personen für diese Filter gefunden")).to_be_visible()
+        page.get_by_text("Keine Personen gefunden").wait_for(state="visible", timeout=10000)
 
-        # Suche leeren -> wieder beide aktiven.
+        # Suche leeren -> wieder alle drei.
         search.fill("")
         page.wait_for_function(
-            "() => document.querySelectorAll('[data-testid=client-row]').length === 2",
+            "() => document.querySelectorAll('[data-testid=client-row]').length === 3",
             timeout=10000,
         )
 
@@ -292,7 +294,7 @@ def test_cold_offline_client_list_search_and_filters(browser, base_url):
         _row(page, BERTA_PK).wait_for(state="visible", timeout=10000)
         page.select_option("[data-testid='offline-client-stage-filter']", value="")
         page.wait_for_function(
-            "() => document.querySelectorAll('[data-testid=client-row]').length === 2",
+            "() => document.querySelectorAll('[data-testid=client-row]').length === 3",
             timeout=10000,
         )
 
@@ -303,24 +305,6 @@ def test_cold_offline_client_list_search_and_filters(browser, base_url):
             timeout=10000,
         )
         _row(page, ANTON_PK).wait_for(state="visible", timeout=10000)
-        filters = f"{base_url}/clients/?q=Anton&stage=identified&age=u18&sort=-own%3Abase%3Alast_contact"
-        page.goto(filters, wait_until="domcontentloaded")
-        expect(search).to_have_value("Anton")
-        expect(page.get_by_test_id("client-row")).to_have_count(1)
-        expect(page.locator("#client-list-count")).to_have_text("1 Person")
-        search.fill("kein lokaler Treffer")
-        expect(page.get_by_text("Keine Personen für diese Filter gefunden")).to_be_visible()
-        expect(page).to_have_url(filters)
-        search.fill("Anton")
-        _row(page, ANTON_PK).get_by_test_id("client-detail-link").click()
-        expect(page.get_by_test_id("offline-client-view")).to_be_visible()
-        page.get_by_test_id("back-link").click()
-        expect(page).to_have_url(filters)
-
-        page.goto(f"{base_url}/clients/?saved={ANTON_PK}&f.example=x", wait_until="domcontentloaded")
-        expect(page.get_by_test_id("offline-client-unsupported")).to_be_visible()
-        page.get_by_role("button", name="Lokalen Bestand anzeigen").click()
-        expect(page.get_by_test_id("client-row")).to_have_count(2)
     finally:
         with suppress(Exception):
             page.context.set_offline(False)
@@ -345,7 +329,7 @@ def test_cold_offline_client_list_is_accessible_and_touchable_on_a_phone(browser
     try:
         _prepare_cold_offline_list(page, base_url)
         page.wait_for_function(
-            "() => document.querySelectorAll('[data-testid=client-row]').length === 2 && !!window.axe",
+            "() => document.querySelectorAll('[data-testid=client-row]').length === 3 && !!window.axe",
             timeout=10000,
         )
         page.locator("[data-testid='card-remove-offline-btn']").first.wait_for(state="visible", timeout=10000)

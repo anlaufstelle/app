@@ -5,7 +5,7 @@ from functools import wraps
 
 from django.contrib.auth.mixins import LoginRequiredMixin, UserPassesTestMixin
 from django.db import IntegrityError
-from django.http import Http404, HttpResponse
+from django.http import HttpResponse
 from django.shortcuts import render
 
 from core.services.events.idempotency import (
@@ -163,59 +163,6 @@ def anonymous_session_required(view_func):
         return view_func(request, *args, **kwargs)
 
     return _wrapped_view
-
-
-class FeatureRequiredMixin:
-    required_feature = ""
-
-    def dispatch(self, request, *args, **kwargs):
-        if self.required_feature and self.required_feature not in getattr(request.user, "facility_features", ()):
-            return self.feature_unavailable()
-        return super().dispatch(request, *args, **kwargs)
-
-    def feature_unavailable(self):
-        raise Http404
-
-
-class WorkItemsRequiredMixin(FeatureRequiredMixin):
-    required_feature = "workitems"
-
-
-class ClientsRequiredMixin(FeatureRequiredMixin):
-    required_feature = "clients"
-
-
-class ClientsOrLeadRequiredMixin:
-    def dispatch(self, request, *args, **kwargs):
-        if "clients" not in request.user.facility_features and not request.user.is_lead_or_admin:
-            raise Http404
-        return super().dispatch(request, *args, **kwargs)
-
-
-class CasesRequiredMixin(FeatureRequiredMixin):
-    required_feature = "cases"
-
-
-class EpisodesRequiredMixin(FeatureRequiredMixin):
-    required_feature = "episodes"
-
-
-class GoalsRequiredMixin(FeatureRequiredMixin):
-    required_feature = "goals"
-
-
-def feature_required(feature):
-    def decorator(view_func):
-        @wraps(view_func)
-        def wrapped(request, *args, **kwargs):
-            if feature not in getattr(request.user, "facility_features", ()):
-                raise Http404
-            return view_func(request, *args, **kwargs)
-
-        wrapped.required_feature = feature
-        return wrapped
-
-    return decorator
 
 
 class AssistantOrAboveRequiredMixin(LoginRequiredMixin, UserPassesTestMixin):
@@ -421,7 +368,7 @@ def htmx_absage(message, status=409) -> HttpResponse:
     Doppel-Klick, Refs #2321), bleibt es beim einfachen 409 ohne diesen
     Header.
     """
-    response = HttpResponse(message, status=status, content_type="text/plain; charset=utf-8")
+    response = HttpResponse(message, status=status)
     response["HX-Reswap"] = "none"
     return response
 

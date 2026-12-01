@@ -40,7 +40,6 @@ from core.models import (
     User,
     WorkItem,
 )
-from core.modules import DOCUMENT_TYPE_MODULES
 from core.reporting.registry import describe_type_bindings, diagnose_type_bindings
 from core.services import config as config_service
 from core.services.compliance import user_can_see_document_type
@@ -259,8 +258,6 @@ class ConfigDocumentTypeDetailView(FacilityAdminRequiredMixin, View):
             **preview,
             "preview_roles": PREVIEW_ROLES,
             "usage_count": usage_count,
-            "entity_module_disabled": (module := DOCUMENT_TYPE_MODULES.get(doc_type.entity_type)) is not None
-            and module not in request.user.facility_features,
             "tally_eligibility": evaluate_tally_eligibility(doc_type),
             **report_bindings_context(doc_type, request.current_facility),
         }
@@ -286,7 +283,7 @@ class ConfigDocumentTypeDetailView(FacilityAdminRequiredMixin, View):
         # The other editor types require at least staff; events also allow assistants.
         if doc_type.entity_type != DocumentType.EntityType.EVENT and not simulated_user.is_staff_or_above:
             return context
-        data_form = DynamicDataForm(document_type=doc_type, facility=doc_type.facility, apply_defaults=False)
+        data_form = DynamicDataForm(document_type=doc_type, apply_defaults=False)
         all_fields = data_form.fields.copy()
         restricted = remove_restricted_fields(simulated_user, doc_type, data_form)
         return {**context, "data_form": data_form, "hidden_fields": [all_fields[name] for name in restricted]}

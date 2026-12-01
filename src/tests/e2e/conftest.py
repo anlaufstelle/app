@@ -657,7 +657,7 @@ def authenticated_page(base_url, browser, _login_storage_state, _storage_state_c
     """Playwright-Page mit eingeloggtem Admin-User (wiederverwendete Session)."""
     context = browser.new_context(storage_state=_login_storage_state, locale="de-DE")
     page = _setup_page(context)
-    page.goto(f"{base_url}/timeline/")
+    page.goto(f"{base_url}/")
     try:
         yield page
     finally:
@@ -691,7 +691,7 @@ def mobile_authenticated_page(base_url, browser, _login_storage_state, _storage_
         ),
     )
     page = _setup_page(context)
-    page.goto(f"{base_url}/timeline/")
+    page.goto(f"{base_url}/")
     try:
         yield page
     finally:
@@ -706,7 +706,7 @@ def lead_page(base_url, browser, _lead_storage_state, _storage_state_cache):
     """Playwright-Page mit eingeloggtem Lead-User (emma)."""
     context = browser.new_context(storage_state=_lead_storage_state, locale="de-DE")
     page = _setup_page(context)
-    page.goto(f"{base_url}/timeline/")
+    page.goto(f"{base_url}/")
     try:
         yield page
     finally:
@@ -721,7 +721,7 @@ def staff_page(base_url, browser, _staff_storage_state, _storage_state_cache):
     """Playwright-Page mit eingeloggtem Staff-User (miriam)."""
     context = browser.new_context(storage_state=_staff_storage_state, locale="de-DE")
     page = _setup_page(context)
-    page.goto(f"{base_url}/timeline/")
+    page.goto(f"{base_url}/")
     try:
         yield page
     finally:
@@ -736,7 +736,7 @@ def assistant_page(base_url, browser, _assistant_storage_state, _storage_state_c
     """Playwright-Page mit eingeloggtem Assistant-User (lena)."""
     context = browser.new_context(storage_state=_assistant_storage_state, locale="de-DE")
     page = _setup_page(context)
-    page.goto(f"{base_url}/timeline/")
+    page.goto(f"{base_url}/")
     try:
         yield page
     finally:

@@ -479,9 +479,8 @@ def redact_case_content(case) -> None:
     case.title = f"[Anonymisiert {case.created_at:%Y-%m-%d}]"
     case.data_json = {}
     case.document_type = None
-    case.time_budget_minutes = None
     case.anonymized_at = case.anonymized_at or timezone.now()
-    case.save(update_fields=["title", "data_json", "document_type", "time_budget_minutes", "anonymized_at"])
+    case.save(update_fields=["title", "data_json", "document_type", "anonymized_at"])
     Episode.objects.filter(case_id=case.pk).update(
         title="Episode (anonymisiert)",
         data_json={},

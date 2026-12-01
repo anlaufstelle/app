@@ -151,7 +151,7 @@ class TestVerifyLoginPath:
         client.login(username="teststaff", password="testpass123")
         resp = client.post("/mfa/verify/", {"token": _valid_token(device)})
         assert resp.status_code == 302
-        assert resp.url == reverse("core:home")
+        assert resp.url == reverse("core:dashboard")
         assert client.session.get("mfa_verified") is True
 
     def test_legacy_plaintext_device_still_verifies(self, client, staff_user):

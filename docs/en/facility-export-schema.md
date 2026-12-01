@@ -51,7 +51,7 @@ entities:
                 updated_at, created_by_id, attachments[]}
   events[]:    {id, client_id, case_id, episode_id, document_type_id, occurred_at,
                 data_json, is_anonymous, created_by_id, created_at, updated_at, attachments[]}
-  cases[]:     {id, client_id, document_type_id, title, status, data_json, time_budget_minutes,
+  cases[]:     {id, client_id, document_type_id, title, status, data_json,
                 lead_user_id, created_by_id, created_at, updated_at, closed_at, attachments[]}
   episodes[]:  {id, case_id, title, document_type_id, data_json, started_at, ended_at, created_by_id, created_at}
   goals[]:     {id, case_id, title, description, is_achieved, achieved_at, created_by_id,
@@ -63,10 +63,6 @@ entities:
 attachments[] (embedded under client/event/case):
   {id, owner, original_filename, size, content_type, created_at, sha256}
 ```
-
-### Report settings
-
-Report configuration adds `configuration.report_display_settings` with `report_slug`, `is_visible`, `sort_order`, `columns`, and `presentation`. `columns` is a list of `{key, shown}` entries for every offered column in the saved order; `shown` says whether the column is displayed. An empty list uses the default columns. Columns a report gains later are missing from the list and are appended when displayed. `presentation` stores `table` or `bar` for the preview.
 
 ## Attachments
 
@@ -80,5 +76,5 @@ User references (`created_by_id`, `lead_user_id`, `assigned_to_id`) are UUID str
 
 <!-- translation-source: docs/facility-export-schema.md -->
 <!-- translation-version: v0.99.12 -->
-<!-- source-hash: 50574ce45e84ae8bfe72f682dfdc2b6e546fd6e7 -->
-<!-- translation-date: 2026-11-30 -->
+<!-- source-hash: ae17d4cacbfd0f915b774fa8f1d5926f43ac8e6a -->
+<!-- translation-date: 2026-11-21 -->

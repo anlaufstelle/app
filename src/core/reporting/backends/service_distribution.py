@@ -29,7 +29,7 @@ Anzeigenamen braucht, schlaegt sie ueber ``FieldTemplate.options_json`` nach.
 
 ``art-der-krise`` ist eine **exakte Partition** von ``events_art_der_krise``
 (jedes gezaehlte Ereignis liegt in genau einer Option): die Randsumme wird
-deklariert (``margin=…`` + :class:`~core.reporting.external_report._Breakdown`),
+deklariert (``margin=…`` + :class:`~core.services.dashboard.external_report._Breakdown`),
 Sekundaer-Suppression und Residual-Guard rechnen an dieser Gleichung.
 
 ``leistungen`` ist **keine**: durch Mehrfachnennung gilt nur die Ungleichung
@@ -107,14 +107,14 @@ from core.reporting.base import (
     stamp_threshold,
 )
 from core.reporting.data_source import TYPED_EVENTS
-from core.reporting.external_report import (
+from core.reporting.registry import register_backend
+from core.services.dashboard.external_report import (
     ORDER_INPUT,
     _Breakdown,
     _get_threshold,
     _suppress_small,
     apply_residual_guard,
 )
-from core.reporting.registry import register_backend
 from core.services.file_vault import safe_decrypt
 
 # Feld-Template-Slugs des Standardpakets (``core/packages/default.yaml``).
@@ -245,7 +245,6 @@ class ServiceDistributionBackend(DatasetBackend):
 
     name = _("Beispiel: Leistungs- und Krisenarten-Verteilung")
     disclosure_dimensions = frozenset({"event_counts"})
-    value_columns = frozenset({"count"})
     description = _("Zählt, wie oft die Optionen der Leistungs- und Krisenarten-Felder im Zeitraum gewählt wurden.")
     snapshot_enabled = False
     # K3-A3 (Refs #1770/#1754): die Randsummen zaehlen Ereignisse der
@@ -340,7 +339,7 @@ class ServiceDistributionBackend(DatasetBackend):
     def _drop_margin_on_any_suppression(view: dict, gruppe: Feldgruppe) -> None:
         """Total-Doktrin fuer die Mehrfachnennungs-Randsumme (C1, Refs #1754).
 
-        Analog :func:`~core.reporting.external_report.drop_person_margin_on_person_suppression`:
+        Analog :func:`~core.services.dashboard.external_report.drop_person_margin_on_person_suppression`:
         die Randsumme faellt, sobald **eine** Zelle der Gruppe unterdrueckt ist.
 
         **Warum es nicht ohne geht.** ``Σ Options-Counts >= events_leistungen``

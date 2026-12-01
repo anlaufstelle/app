@@ -379,6 +379,13 @@ class TestShiftSelect:
         selected = re.findall(r"<option[^>]*\bselected\b[^>]*>", self._select(html))
         assert len(selected) == 1 and 'value="all"' in selected[0]
 
+    def test_the_view_switch_names_its_group_and_marks_the_current_view(self, client, staff_user, time_filters):
+        html = _html(client, staff_user, reverse("core:zeitstrom"))
+        group = _tag_with(html, 'aria-label="Ansicht"')
+
+        assert 'role="group"' in group, group
+        assert len(re.findall(r'data-testid="zeitstrom-tab-[a-z]+"[^>]*aria-current="page"', html)) == 1
+
 
 @pytest.mark.django_db
 class TestWorkitemClientAutocomplete:

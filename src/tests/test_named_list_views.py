@@ -382,9 +382,6 @@ def test_unselected_view_context_only_reads_saved_choices(
     params = {"doc_type": str(document_type.pk), "f.freigabe": "1"}
     request = RequestFactory().get("/", params)
     request.current_facility, request.user = facility, staff_user
-    # Refs #2789: the list view's module mixin has read the switches through the
-    # user's facility before; the cached read is no saved filter cost.
-    assert "clients" in staff_user.facility_features
     with django_assert_num_queries(1):
         context = saved_filter_context(request, kind, params)
     assert context["saved_filter_ui"]["selected"] is None

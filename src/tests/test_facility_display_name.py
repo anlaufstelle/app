@@ -50,7 +50,6 @@ class TestExportBuildersUseFacilityName:
 
         from core.reporting.base import DatasetResult
         from core.reporting.pdf import render_dataset_pdf
-        from core.reporting.presentation import apply_display
         from core.reporting.registry import get_backend
 
         Settings.objects.create(facility=facility, facility_full_name="")
@@ -61,14 +60,7 @@ class TestExportBuildersUseFacilityName:
             mock.patch("core.reporting.pdf.render_to_string", return_value="<html></html>") as m,
             mock.patch("weasyprint.HTML"),
         ):
-            render_dataset_pdf(
-                backend,
-                facility,
-                date(2026, 1, 1),
-                date(2026, 6, 30),
-                apply_display(backend, facility, result),
-                datetime(2026, 7, 1),
-            )
+            render_dataset_pdf(backend, facility, date(2026, 1, 1), date(2026, 6, 30), result, datetime(2026, 7, 1))
         assert self._captured_context(m)["facility_name"] == facility.name
 
     def test_sample_report_1_pdf_uses_facility_name_when_full_name_empty(self, facility):

@@ -141,7 +141,7 @@ class TestRoleValueComparison:
         _open_list(page, base_url)
         expect(page.locator("#event-table")).to_contain_text(f"KL-{kl_data['marker']}", timeout=10000)
         list_html = page.content()
-        page.goto(f"{base_url}/timeline/?date=2018-05-10", wait_until="domcontentloaded")
+        page.goto(f"{base_url}/?date=2018-05-10", wait_until="domcontentloaded")
         expect(page.locator("main")).to_contain_text(f"KL-{kl_data['marker']}", timeout=10000)
         feed_html = page.content()
 
@@ -170,7 +170,7 @@ class TestHighSensitivityDocumentType:
         with page.expect_response(
             lambda r: r.request.resource_type == "document" and "date=2018-05-13" in r.url
         ) as feed_response:
-            page.goto(f"{base_url}/timeline/?date=2018-05-13", wait_until="domcontentloaded")
+            page.goto(f"{base_url}/?date=2018-05-13", wait_until="domcontentloaded")
         assert feed_response.value.status == 200, f"{role_fixture}: Zeitstrom answered {feed_response.value.status}"
         feed = page.locator("#feed-list")
         if shown:

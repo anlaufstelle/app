@@ -143,26 +143,11 @@ _PRECACHED_SHELL_PAGES = (
     "core:offline_conflict_shell",
     "core:offline_conflict_list",
 )
-
-
-# Refs #2789, #2982: the shells now carry the whole registered navigation and
-# the "new" menu, every link ``hidden`` without ``href``. ``offline-shell.js``
-# reveals only the links that the per-role navigation in the offline bundle
-# lists, so the targets come from the same registry the shell renders from.
-def _offline_shell_nav_targets():
-    from core import nav
-
-    rendered = (item for item in nav.all_items() if not item.external and item is not nav.HANDOVER)
-    created = (item for item, _description in nav.QUICK_CREATE)
-    return tuple(dict.fromkeys(item.url_name for item in (*rendered, *created) if item.url_name))
-
-
 _OFFLINE_NAV_TARGETS = (
     "core:zeitstrom",
     "core:client_list",
     "core:workitem_inbox",
     "core:event_create",
-    *_offline_shell_nav_targets(),
 )
 _OFFLINE_NAV_REASON = (
     "statische Offline-Navigation in offline_base.html — SW-Precache ist rollenagnostisch (Refs #1966)"

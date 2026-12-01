@@ -21,7 +21,7 @@ Der Knopf neben dem Feld öffnet die Browser-Auswahl für Datum oder Uhrzeit.
 
 **B. Tägliche Arbeit**
 5. [Wie funktioniert der Zeitstrom?](#5-wie-funktioniert-der-zeitstrom)
-5a. [Was zeigt mir die Startseite?](#5a-was-zeigt-mir-die-startseite)
+5a. [Was zeigt mir die Startseite (`/start/`)?](#5a-was-zeigt-mir-die-startseite-start)
 6. [Wie funktioniert die Übergabe (Schichtübergabe)?](#6-wie-funktioniert-die-übergabe-schichtübergabe)
 7. [Was ist der Unterschied zwischen „Hinweis" und „Aufgabe"?](#7-was-ist-der-unterschied-zwischen-hinweis-und-aufgabe)
 8. [Was bedeutet die „Wiedervorlage" bei einer Aufgabe?](#8-was-bedeutet-die-wiedervorlage-bei-einer-aufgabe)
@@ -53,7 +53,7 @@ Der Knopf neben dem Feld öffnet die Browser-Auswahl für Datum oder Uhrzeit.
 
 ### 1. Wie stelle ich den Standard-Dokumentationstyp ein?
 
-**Verwaltung → Einstellungen → Dokumentationstypen** öffnen. Unter **Standard-Dokumentationstyp für Kontakte und Ereignisse** den gewünschten Typ auswählen. Für Personen, Fälle, Episoden, Aufgaben und Wissensartikel gibt es eigene Felder. Das jeweilige Anlageformular wählt einen für die Rolle nutzbaren Typ vor und lädt seine Angaben.
+**Verwaltung → Einstellungen → Dokumentationstypen** öffnen. Unter **Standard-Dokumentationstyp für Kontakte und Ereignisse** den gewünschten Typ auswählen. Für Personen, Fälle, Episoden und Aufgaben gibt es eigene Felder. Das jeweilige Anlageformular wählt einen für die Rolle nutzbaren Typ vor und lädt seine Angaben.
 
 **Relevante Dateien:**
 - [`src/core/models/settings.py`](https://github.com/anlaufstelle/app/blob/main/src/core/models/settings.py) — `default_document_type` ForeignKey
@@ -159,7 +159,7 @@ Jede Entsperrung wird im AuditLog als `LOGIN_UNLOCK` protokolliert.
 
 ### 5. Wie funktioniert der Zeitstrom?
 
-Der Zeitstrom (`/timeline/`) zeigt einen chronologischen Aktivitäts-Feed für den aktuellen Tag und ist die zentrale Tagesansicht. Die Startseite unter `/` zeigt dagegen die Übersicht Ihrer Rolle; ältere Links auf `/` mit Zeitstrom-Filtern führen in den Zeitstrom.
+Der Zeitstrom ist die **Startseite** der Anwendung (`/`). Er zeigt einen chronologischen Aktivitäts-Feed für den aktuellen Tag und ist die zentrale Tagesansicht (früher als separates Dashboard, Aktivitätslog und Timeline getrennt).
 
 #### Welche Daten zeigt der Zeitstrom?
 
@@ -176,15 +176,15 @@ Alles wird nach Zeitpunkt absteigend sortiert (max. 200 Einträge pro Typ).
 
 #### Wie funktioniert die Schichtfilterung?
 
-Datum und **Schicht** stehen in der Kopfzeile. Sie wählen **Ganzer Tag** oder eine eingerichtete Schicht mit Uhrzeiten; Nachtschichten tragen `(+1)` hinter der Endzeit. Beim Öffnen wird die zur aktuellen Uhrzeit passende Schicht vorausgewählt. Mobil öffnet ein Tipp auf Datum/Schicht das Auswahlblatt; **Esc** schließt es und gibt den Fokus zurück.
+Datum, **Schicht**-Auswahlliste und **Feed | Übergabe** stehen in einer gemeinsamen Kopfzeile. Sie wählen **Ganzer Tag** oder eine eingerichtete Schicht mit Uhrzeiten; Nachtschichten tragen `(+1)` hinter der Endzeit. Beim Öffnen wird die zur aktuellen Uhrzeit passende Schicht vorausgewählt. Mobil öffnet ein Tipp auf Datum/Schicht das Auswahlblatt; **Esc** schließt es und gibt den Fokus zurück.
 
 Unter der Kopfzeile zeigt die **Kennzahlenzeile** Kontakte der gewählten Schicht und des Tages ohne Strichliste, die im Live-Fenster gezählten Striche sowie eigene und überfällige Aufgaben. Zahlen mit Pfeil öffnen die passenden Listen; aktive Hausverbote erscheinen als rote Zahl mit Detailzeilen darunter. Bei einer abweichenden Auswahl führt der Hinweis **zum laufenden Dienst** zurück, außerhalb einer laufenden Schicht **zu heute**. Die separate [Übergabe](#6-wie-funktioniert-die-übergabe-schichtübergabe) enthält die vollständige Schichtzusammenfassung.
 
-Die **Strichliste** zählt per Kachel: **+1** speichert direkt, **+ …** öffnet die erforderlichen Zahlenfelder. **Rückgängig** steht nach dem letzten Strich 60 Sekunden bereit. Im Feed fasst eine aufklappbare Zeile pro Stunde die Striche mit Gesamtzahl und Aufschlüsselung nach Typ zusammen; **Gezählte Kontakte anzeigen** öffnet die passende Kontakte-Liste. Details: [Handbuch § 2](user-guide.md#2-zeitstrom).
+Die **Strichliste** zählt per Kachel: **+1** speichert direkt, **+ …** öffnet die erforderlichen Zahlenfelder. **Rückgängig** steht nach dem letzten Strich 60 Sekunden bereit. Im Feed fasst eine aufklappbare Zeile pro Stunde die Striche mit Gesamtzahl und Aufschlüsselung nach Typ zusammen; **Gezählte Kontakte anzeigen** öffnet die passende Kontakte-Liste. Details: [Handbuch § 2](user-guide.md#2-startseite--zeitstrom).
 
 #### Was ist die Schichtübergabe?
 
-Öffnen Sie **Übergabe** in der Seitenleiste oder auf dem Handy unter **Mehr → Übergabe**. Dort stehen die vollständige Zusammenfassung der gewählten Schicht und ab Fachkraft die Übergabenotiz. Details: [Frage 6](#6-wie-funktioniert-die-übergabe-schichtübergabe).
+Wählen Sie **Übergabe** in der gemeinsamen Kopfzeile. Dort stehen die vollständige Zusammenfassung der gewählten Schicht und — ab Fachkraft — die Übergabenotiz; **Feed** führt zurück zum Tagesfeed mit Kennzahlenzeile. Details: [Frage 6](#6-wie-funktioniert-die-übergabe-schichtübergabe).
 
 #### Was steht in der Sidebar?
 
@@ -192,7 +192,7 @@ In der rechten Seitenspalte steht die Team-Fokusbox **„Team-Aufgaben mit Handl
 
 #### Wo finde ich die Kontakte-Liste, und was kann sie nicht?
 
-**Ereignisse** steht im Arbeitsbereich der Seitenleiste, mobil unter **Mehr → Ereignisse** (`/events/`). Die Kontaktzahl im Zeitstrom übernimmt Tag, Dokumentationstyp und Schicht und öffnet die Liste ohne Strichlisten-Einträge; die Zahl „gezählt“ öffnet die Strichlisten-Kontakte im Live-Fenster. Ab Assistenz können Sie über mehrere Tage filtern und auch Erfassungen anderer Mitarbeitender sehen; Sichtbarkeit und Sensibilitätsgrenze entsprechen dem Zeitstrom, Fallfilter und Fallanzeige beginnen erst ab Fachkraft.
+**Ereignisse** steht direkt unter **Zeitstrom** in der Seitenleiste, mobil unter **Mehr → Ereignisse** (`/events/`). Die Kontaktzahl im Zeitstrom übernimmt Tag, Dokumentationstyp und Schicht und öffnet die Liste ohne Strichlisten-Einträge; die Zahl „gezählt“ öffnet die Strichlisten-Kontakte im Live-Fenster. Ab Assistenz können Sie über mehrere Tage filtern und auch Erfassungen anderer Mitarbeitender sehen; Sichtbarkeit und Sensibilitätsgrenze entsprechen dem Zeitstrom, Fallfilter und Fallanzeige beginnen erst ab Fachkraft.
 
 Die Liste durchsucht nur **Pseudonym und Ereignis-Suchtext** ab zwei Zeichen, keine verschlüsselten oder wirksam erhöht/hoch eingestuften Feldwerte, Falltitel oder Dateiinhalte. Personen und Fälle werden ausgewählt, ohne Autocomplete-Suche oder Suchvorschläge. Die Zeilen lassen sich für rollenberechtigte Feldwerte aufklappen; die **ID** über der Zeile öffnet die Detailseite. Suche, **Heute | Woche | Monat | Zeitraum** und **Filter** stehen in einer Zeile; Änderungen wirken sofort, ohne JavaScript über **Filtern**. Chips entfernen einzelne Filter, **Erfassungsweg** trennt Strichliste und andere Kontakte. Trefferzahl und Tagesköpfe nennen die vollständigen gefilterten Zahlen, auch über Seitengrenzen hinweg. Export und Massenaktionen fehlen; Listen- und Filteraufrufe erzeugen keinen Audit-Eintrag. Filter bleiben in der Adresse, beim Seitenwechsel und über Zurück/Vorwärts erhalten. Anleitung: [User-Guide „Kontakte-Liste“](user-guide.md#kontakte-liste).
 
@@ -207,11 +207,11 @@ Filter-Änderungen (Schicht, Typ, Dokumentationstyp) lösen einen HTMX-Request a
 
 ---
 
-### 5a. Was zeigt mir die Startseite?
+### 5a. Was zeigt mir die Startseite (`/start/`)?
 
-Die **Startseite** (`/`, ebenso unter `/start/` erreichbar) öffnet sich nach der Anmeldung ohne direktes Ziel (Refs #920, #1813) — nicht zu verwechseln mit dem **Zeitstrom** (`/timeline/`, der chronologische Tages-Feed, siehe [Frage 5](#5-wie-funktioniert-der-zeitstrom)). Was sie zeigt, hängt von der Rolle ab. Alle Daten sind auf die aktuelle Einrichtung (`current_facility`) gescoped.
+Die **Startseite** (`/start/`) öffnet sich nach der Anmeldung ohne direktes Ziel (Refs #920, #1813) — nicht zu verwechseln mit dem **Zeitstrom** (`/`, der chronologische Tages-Feed, siehe [Frage 5](#5-wie-funktioniert-der-zeitstrom)). Was sie zeigt, hängt von der Rolle ab. Alle Daten sind auf die aktuelle Einrichtung (`current_facility`) gescoped.
 
-| Rolle | Was die Startseite zeigt |
+| Rolle | Was `/start/` zeigt |
 |-------|---------------------|
 | **Fachkraft / Assistenz** (`staff`, `assistant`) | Die operative **Startseite** mit Bausteinen wie Hausverbote, Kennzahlen, Strichliste, Schnellvorlagen, kurzer Feed-Vorschau, Übergabe, Aufgaben und Wiedervorlagen |
 | **Anwendungsbetreuung** (`facility_admin`) | Dieselbe operative Startseite, dazu der Baustein **Verwaltung** (u. a. User ohne MFA und Settings-Warnungen) mit Link zur Verwaltungsübersicht (`/verwaltung/`) |
@@ -251,13 +251,13 @@ Die **Übergabe** ist ein Dashboard für den Schichtwechsel — ersetzt das anal
 
 **Automatisches Verhalten:**
 - Öffnet man die Übergabe **heute**, wird automatisch der **zuletzt abgeschlossene Dienst** mit seinem Schichtdatum vorausgewählt — auch nach Mitternacht und beim Wechsel vom Nachtdienst zum Frühdienst
-- Datums-Navigation (vor/zurück) und Schicht-Auswahl mit „Ganzer Tag"; die Übergabe ist eine eigene Seite unter `/handover/`, ältere Links mit `?view=uebergabe` führen mit Datum und Schicht dorthin
+- Datums-Navigation (vor/zurück) + Tab-Wechsel zwischen Schichten und „Ganzer Tag"
 - Nachtschichten über Mitternacht werden korrekt via `covers_time()`-Logik behandelt
 - Im Zeitstrom stehen Datum und Schicht in der Kopfzeile und die Zahlen zur gewählten Ansicht in der Kennzahlenzeile; die Übergabe selbst enthält keine allgemeine Aufgabenliste. Dafür gibt es die Team-Fokusbox und die Aufgabenübersicht.
 - Hinweise zu Bearbeitungsfrist, Verschlüsselung und Aufbewahrung der Notiz stehen im [Benutzerhandbuch](user-guide.md#übergabenotiz).
 
 **Relevante Dateien:**
-- [`src/core/views/zeitstrom.py`](https://github.com/anlaufstelle/app/blob/main/src/core/views/zeitstrom.py) — Zeitstrom und Übergabe-Seite
+- [`src/core/views/zeitstrom.py`](https://github.com/anlaufstelle/app/blob/main/src/core/views/zeitstrom.py) — Zeitstrom-View mit Übergabe-Modus
 - [`src/core/services/zeitstrom_filters.py`](https://github.com/anlaufstelle/app/blob/main/src/core/services/zeitstrom_filters.py) — Vorwahl von Dienst und Schichtdatum
 - [`src/core/services/case/handover.py`](https://github.com/anlaufstelle/app/blob/main/src/core/services/case/handover.py) — `build_handover_summary()`
 - [`src/core/models/time_filter.py`](https://github.com/anlaufstelle/app/blob/main/src/core/models/time_filter.py) — `TimeFilter` (Schichtdefinition)
@@ -343,11 +343,9 @@ Ja — es gibt einen sicheren **Offline-Modus** für Streetwork und mobile Eins�
 
 **Erfassung überall offline (#1499):** Sie können offline auch **ohne vorher geöffnetes Dossier** erfassen — über das **„+"-Menü** („Kontakt dokumentieren"/„Aufgabe erstellen") öffnet sich an der gewohnten Adresse (`/events/new/` / `/workitems/new/`) eine echte Erfassungsmaske. **Kontakte ohne Personenbezug** (anonyme Kontakte) und **Standalone-Aufgaben** lassen sich damit jetzt **auch offline neu beginnen** (Auswahl „— ohne Person —"); erfordert der Dokumentationstyp eine Kontaktstufe, ordnen Sie eine „mitgenommene" Person zu. Eine Sackgasse ohne geöffnetes Dossier gibt es nicht (#1483/#1485).
 
-**Kann ich offline auch meine Aufgaben und den Zeitstrom sehen? (#1499):** Ja. Neben der Personenliste (`/clients/`) zeigen auch die **Aufgabenliste** (`/workitems/`) und der **Zeitstrom** (`/timeline/`) offline denselben lokalen Ausschnitt wie online; startet die installierte App ohne Netz an `/`, zeigt sie dieselbe lokale Chronik — zusammengestellt aus Ihren offline mitgenommenen Personen, dazu **anonyme bzw. personlose Einträge** (Standalone-Aufgaben, Kontakte ohne Personenbezug), klar markiert. Der Zeitstrom ist bewusst als **„lokale Chronik"** gekennzeichnet: Er zeigt nur die offline verfügbaren Vorgänge, nicht die vollständige Historie der Einrichtung. Die Seite **`/offline/`** ist damit **kein Einstiegspunkt mehr**, sondern nur noch ein technischer Fallback („Keine lokale Ansicht verfügbar") — er erscheint nur, wenn für die aufgerufene Adresse keine lokale Ansicht vorliegt.
+**Kann ich offline auch meine Aufgaben und den Zeitstrom sehen? (#1499):** Ja. Neben der Personenliste (`/clients/`) zeigen auch die **Aufgabenliste** (`/workitems/`) und der **Zeitstrom** als Startseite (`/`) offline denselben lokalen Ausschnitt wie online — zusammengestellt aus Ihren offline mitgenommenen Personen, dazu **anonyme bzw. personlose Einträge** (Standalone-Aufgaben, Kontakte ohne Personenbezug), klar markiert. Der Zeitstrom ist bewusst als **„lokale Chronik"** gekennzeichnet: Er zeigt nur die offline verfügbaren Vorgänge, nicht die vollständige Historie der Einrichtung. Die Seite **`/offline/`** ist damit **kein Einstiegspunkt mehr**, sondern nur noch ein technischer Fallback („Keine lokale Ansicht verfügbar") — er erscheint nur, wenn für die aufgerufene Adresse keine lokale Ansicht vorliegt.
 
 **Einschränkungen:** Datei-Anhänge (siehe FAQ #9) sind offline nicht möglich — das ist eine bewusste Sicherheitsentscheidung. Die Aufgaben-Erfassung ist Fachkräften vorbehalten (Assistenz sieht offline statt der Aufgaben-Maske einen Hinweis). Ist für die Offline-Erfassung noch nichts vorbereitet (Einrichtung nie online geöffnet, leerer Cache, App noch nicht aktualisiert), zeigt die Maske einen kurzen „einmal online öffnen"-Hinweis.
-
-**Kann ich vorhandene Aufgaben offline bearbeiten?** Ja. Öffnen Sie den Titel einer lokal verfügbaren Aufgabe in der **Aufgabenliste**. Mit Bearbeitungsberechtigung können Sie Aufgaben mit und ohne Personenzuordnung ändern. Berechtigte können auch den Status direkt in der Liste ändern. Beim Synchronisieren prüft die App auf zwischenzeitliche Änderungen. Konflikte erscheinen unter **Nicht übertragene Änderungen**.
 
 ---
 
@@ -441,7 +439,7 @@ Jeder User mit Rolle `assistant` / `staff` / `lead` / `facility_admin` gehört z
 Navigation und Aktions-Buttons passen sich automatisch der Rolle an:
 
 - **Sidebar/Navigation** (Ziel-IA, #1813):
-  - „Arbeitszentrale" ausschließlich für die Leitung (siehe [Frage 5a](#5a-was-zeigt-mir-die-startseite))
+  - „Arbeitszentrale" ausschließlich für die Leitung (siehe [Frage 5a](#5a-was-zeigt-mir-die-startseite-start))
   - „Fälle" erscheint erst ab Fachkraft
   - „Statistik" ab Leitung
   - Bereich „Datenschutz" (`/datenschutz/`) erscheint, sobald mindestens einer seiner Reiter sichtbar ist — „Löschanträge" für Leitung/Anwendungsbetreuung, Personen mit Löschbestätigung und Antragstellende mit eigenen offenen Anträgen, „Audit-Log" und „DSGVO-Paket" für die Anwendungsbetreuung
@@ -735,8 +733,6 @@ Die drei Reiter erfüllen unterschiedliche Aufgaben:
 - **Freigaben:** markierte Datei-Herausgaben mit Berichtszeitraum und Warnungen bei nicht identischen, überlappenden Zeiträumen desselben Berichts. Vorschauen und Weitergaben außerhalb der Anwendung fehlen.
 
 Ein Reiterwechsel behält den Zeitraum. Freigaben zeigt Herausgaben unabhängig davon; der Dokumentationstyp-Filter wirkt nur in der Übersicht und deren Ereignisliste.
-
-Die Berichtsverwaltung ermöglicht die Auswahl von Berichtskarten, Spalten und zugelassenen Darstellungen. Das Beispieldiagramm kennzeichnet unterdrückte Werte als Lücken. [Berichte je Einrichtung einstellen](admin-guide.md#berichte-je-einrichtung-einstellen).
 
 Zahlen können durch **Unterdrückung**, unterschiedliche **Grundgesamtheiten** und **Datenquellen** abweichen. Live-Abfragen sehen nur den aktuellen Bestand. Monats-Aggregate können gelöschte Ereigniszahlen erhalten; das Beispiel-Sachbericht-PDF nutzt sie mit Live-Fallback, seine Vorschau und anderen Formate rechnen live. Unterschiedliche Personen werden live über den Gesamtzeitraum gezählt, nicht aus Monatswerten addiert. Beachten Sie Quelle und Grundgesamtheit je Bericht und Format.
 

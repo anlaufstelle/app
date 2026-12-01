@@ -8,7 +8,6 @@ from django.contrib import messages
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import IntegrityError, transaction
 from django.db.models import Case, F, IntegerField, Max, Q, Value, When
-from django.db.models.functions import Collate
 from django.http import Http404, HttpResponse, JsonResponse
 from django.shortcuts import redirect, render
 from django.utils import timezone
@@ -17,7 +16,7 @@ from django.utils.translation import gettext_lazy as _
 from django.views import View
 from django.views.decorators.http import require_http_methods
 
-from core.constants import PERSON_LIST_COLLATION, RATELIMIT_MUTATION
+from core.constants import RATELIMIT_MUTATION
 from core.forms.clients import (
     PSEUDONYM_TAKEN_MESSAGE,
     ClientForm,
@@ -27,7 +26,7 @@ from core.forms.clients import (
 )
 from core.models import AuditLog, Client, DocumentType, Event, RectificationRequest, WorkItem
 from core.models import Case as CaseModel
-from core.retention.legal_holds import client_has_active_hold, has_active_hold
+from core.retention.legal_holds import client_has_active_hold
 from core.services.attachments import (
     build_attachment_context,
     finalize_staged_files,
@@ -78,21 +77,17 @@ from core.services.saved_list_filters import (
 from core.services.scoping import get_scoped_object
 from core.services.security import RequireSudoModeMixin
 from core.services.system import active_ban_client_ids, get_active_bans_for_client
-from core.services.workitem_visibility import workitems_for_read
 from core.utils.downloads import safe_download_response
 from core.utils.ratelimit import ratelimit
 from core.views._owner_update import OwnerUpdateView
 from core.views._quick_template_choices import quick_template_initial, render_quick_template_form
 from core.views.mixins import (
     AssistantOrAboveRequiredMixin,
-    ClientsOrLeadRequiredMixin,
-    ClientsRequiredMixin,
     FilteredPaginatedListMixin,
     HTMXPartialMixin,
     LeadOrAdminRequiredMixin,
     StaffRequiredMixin,
 )
-from core.views.utils import client_record_route
 
 logger = logging.getLogger(__name__)
 
@@ -198,9 +193,7 @@ def _rerender_data_form(
     return data_form
 
 
-class ClientListView(
-    AssistantOrAboveRequiredMixin, ClientsRequiredMixin, FilteredPaginatedListMixin, HTMXPartialMixin, View
-):
+class ClientListView(AssistantOrAboveRequiredMixin, FilteredPaginatedListMixin, HTMXPartialMixin, View):
     """Client list with search, filtering and pagination."""
 
     template_name = "core/clients/list.html"
@@ -220,9 +213,7 @@ class ClientListView(
         field_context = resolve_entity_list_filters(request.GET, facility, request.user, DocumentType.EntityType.CLIENT)
         qs = apply_entity_list_filters(qs, facility, request.user, field_context)
 
-        qs = qs.annotate(last_contact=last_contact_time(facility, request.user)).order_by(
-            Collate("pseudonym", PERSON_LIST_COLLATION), "pk"
-        )
+        qs = qs.annotate(last_contact=last_contact_time(facility, request.user)).order_by("pseudonym")
 
         qs = apply_list_ordering(qs, request, "clients")
         request.list_ordering_params = preserve_ordering(
@@ -267,25 +258,7 @@ class ClientListView(
         return self.render_htmx_or_full(context)
 
 
-def _client_hold_context(client, user):
-    """Hold flags of the person record (Refs #3123).
-
-    ``active_legal_hold`` is the effective hold (the person, one of its cases
-    or one of its events) and hides edits. ``active_client_hold`` is the direct
-    person hold; it also hides new cases and tasks, while a new standalone
-    contact stays allowed. The overflow menu needs at least two entries
-    (Refs #1864), which a direct hold leaves only to the lead role.
-    """
-    active_legal_hold = client_has_active_hold(client)
-    active_client_hold = active_legal_hold and has_active_hold(client.facility_id, "Client", client.pk)
-    return {
-        "active_legal_hold": active_legal_hold,
-        "active_client_hold": active_client_hold,
-        "show_client_action_overflow": user.is_staff_or_above and (user.is_lead_or_admin or not active_client_hold),
-    }
-
-
-class ClientDetailView(AssistantOrAboveRequiredMixin, ClientsRequiredMixin, View):
+class ClientDetailView(AssistantOrAboveRequiredMixin, View):
     """Client detail view with event timeline."""
 
     def get(self, request, pk):
@@ -297,8 +270,6 @@ class ClientDetailView(AssistantOrAboveRequiredMixin, ClientsRequiredMixin, View
         client = get_scoped_object(
             Client.objects.select_related("document_type"), request, pk=pk, is_deleted=False, is_active=True
         )
-        # Refs #2789: module switches as in the case detail.
-        features = request.user.facility_features
         track_client_visit(request.user, client, facility)
 
         events = (
@@ -309,8 +280,7 @@ class ClientDetailView(AssistantOrAboveRequiredMixin, ClientsRequiredMixin, View
         )
 
         workitems = (
-            workitems_for_read(facility)
-            .filter(
+            WorkItem.objects.filter(
                 client=client,
                 status__in=[WorkItem.Status.OPEN, WorkItem.Status.IN_PROGRESS],
             )
@@ -334,24 +304,20 @@ class ClientDetailView(AssistantOrAboveRequiredMixin, ClientsRequiredMixin, View
 
         # Refs #2585: use the same live-person boundary as the owner loader.
         open_cases = (
-            (
-                cases_with_live_client()
-                .filter(
-                    facility=facility,
-                    client=client,
-                    status=CaseModel.Status.OPEN,
-                )
-                .select_related("lead_user")
-                .order_by("-created_at")
+            cases_with_live_client()
+            .filter(
+                facility=facility,
+                client=client,
+                status=CaseModel.Status.OPEN,
             )
-            if request.user.is_staff_or_above and "cases" in features
-            else ()
+            .select_related("lead_user")
+            .order_by("-created_at")
         )
 
         context = {
             "client": client,
             "events": events,
-            **_client_hold_context(client, request.user),
+            "active_legal_hold": client_has_active_hold(client),
             "workitems": workitems,
             "active_bans": active_bans,
             "history_deferred": pending_history_count(client),
@@ -384,7 +350,7 @@ class ClientDetailView(AssistantOrAboveRequiredMixin, ClientsRequiredMixin, View
     ratelimit(key="user", rate=RATELIMIT_MUTATION, method="POST", block=True),
     name="post",
 )
-class ClientCreateView(StaffRequiredMixin, ClientsRequiredMixin, View):
+class ClientCreateView(StaffRequiredMixin, View):
     """Create a new client."""
 
     def get(self, request):
@@ -499,8 +465,6 @@ class ClientCreateView(StaffRequiredMixin, ClientsRequiredMixin, View):
             )
 
         messages.success(request, _("Person wurde angelegt."))
-        # The person module was on for the view and, under the settings gate,
-        # for ``create_client``; the record route is the detail page (Refs #2796).
         return redirect("core:client_detail", pk=client.pk)
 
 
@@ -508,7 +472,7 @@ class ClientCreateView(StaffRequiredMixin, ClientsRequiredMixin, View):
     ratelimit(key="user", rate=RATELIMIT_MUTATION, method="POST", block=True),
     name="post",
 )
-class ClientInlineCreateView(StaffRequiredMixin, ClientsRequiredMixin, View):
+class ClientInlineCreateView(StaffRequiredMixin, View):
     """Create and select a minimal client without leaving the event form."""
 
     template_name = "core/clients/partials/_inline_create_modal.html"
@@ -582,7 +546,7 @@ class ClientInlineCreateView(StaffRequiredMixin, ClientsRequiredMixin, View):
         return response
 
 
-class ClientRenameWarningView(StaffRequiredMixin, ClientsRequiredMixin, View):
+class ClientRenameWarningView(StaffRequiredMixin, View):
     """Read-only HTMX probe for a pending pseudonym rename (Refs #2044)."""
 
     template_name = "core/clients/partials/_rename_warning.html"
@@ -625,7 +589,7 @@ class ClientRenameWarningView(StaffRequiredMixin, ClientsRequiredMixin, View):
     ratelimit(key="user", rate=RATELIMIT_MUTATION, method="POST", block=True),
     name="post",
 )
-class ClientUpdateView(StaffRequiredMixin, ClientsRequiredMixin, OwnerUpdateView):
+class ClientUpdateView(StaffRequiredMixin, OwnerUpdateView):
     template_name = "core/clients/form.html"
     owner_context_key = "client"
     detail_url_name = "core:client_detail"
@@ -663,7 +627,7 @@ class ClientUpdateView(StaffRequiredMixin, ClientsRequiredMixin, OwnerUpdateView
     ratelimit(key="user", rate=RATELIMIT_MUTATION, method="POST", block=True),
     name="post",
 )
-class ClientRestrictProcessingView(StaffRequiredMixin, ClientsOrLeadRequiredMixin, View):
+class ClientRestrictProcessingView(StaffRequiredMixin, View):
     """Art.-18-Sperrvermerk setzen (Refs #2045).
 
     POST-only: die Einschraenkung wird aus dem Banner bzw. der Aktionsleiste der
@@ -687,14 +651,14 @@ class ClientRestrictProcessingView(StaffRequiredMixin, ClientsOrLeadRequiredMixi
                 request,
                 _("Die Verarbeitung dieser Person ist jetzt eingeschränkt (Art. 18 DSGVO)."),
             )
-        return redirect(client_record_route(request.user), pk=client.pk)
+        return redirect("core:client_detail", pk=client.pk)
 
 
 @method_decorator(
     ratelimit(key="user", rate=RATELIMIT_MUTATION, method="POST", block=True),
     name="post",
 )
-class ClientLiftProcessingRestrictionView(StaffRequiredMixin, ClientsOrLeadRequiredMixin, View):
+class ClientLiftProcessingRestrictionView(StaffRequiredMixin, View):
     """Sperrvermerk aufheben — vier-aeugig ODER durch die Leitung (Refs #2045).
 
     Das Gate selbst sitzt im Service; die View faengt seinen ``ValidationError``
@@ -711,10 +675,10 @@ class ClientLiftProcessingRestrictionView(StaffRequiredMixin, ClientsOrLeadRequi
             messages.error(request, "; ".join(exc.messages))
         else:
             messages.success(request, _("Die Einschränkung der Verarbeitung wurde aufgehoben."))
-        return redirect(client_record_route(request.user), pk=client.pk)
+        return redirect("core:client_detail", pk=client.pk)
 
 
-class ClientFieldsPartialView(StaffRequiredMixin, ClientsRequiredMixin, View):
+class ClientFieldsPartialView(StaffRequiredMixin, View):
     """HTMX-Partial: dynamische Felder eines Personen-Dokumentationstyps.
 
     M2 P7 (Refs #1058), Muster :class:`~core.views.events.EventFieldsPartialView`.
@@ -846,7 +810,7 @@ class ClientFieldsPartialView(StaffRequiredMixin, ClientsRequiredMixin, View):
         )
 
 
-class ClientAutocompleteView(AssistantOrAboveRequiredMixin, ClientsRequiredMixin, View):
+class ClientAutocompleteView(AssistantOrAboveRequiredMixin, View):
     """JSON endpoint for client autocomplete."""
 
     # Refs #737: block=True wirft Ratelimited bei Limit-Verstoss (sonst 200
@@ -889,7 +853,7 @@ class ClientAutocompleteView(AssistantOrAboveRequiredMixin, ClientsRequiredMixin
                     .filter(is_deleted=False)
                 ),
             ),
-        ).order_by(F("last_contact").desc(nulls_last=True), Collate("pseudonym", PERSON_LIST_COLLATION))[:30]
+        ).order_by(F("last_contact").desc(nulls_last=True), "pseudonym")[:30]
 
         data = [
             {

@@ -40,8 +40,8 @@ from django.utils import timezone
 from weasyprint.formatting_structure import boxes
 
 from core.models import Client, DocumentType, Event
-from core.reporting.external_report import DEFAULT_K_THRESHOLD
 from core.services.dashboard import suppress_report_stats, suppress_sample_report_1_stats
+from core.services.dashboard.external_report import DEFAULT_K_THRESHOLD
 from core.services.dashboard.release_log import build_release_overview
 
 # Obergrenze der aufgezaehlten Randsumme. Sie ist der Grund fuer die Auflage
@@ -270,8 +270,8 @@ def _single_pass_publish(world: dict[str, int], threshold: int) -> dict[str, Any
     denselben Rechenkern wie die Produktion, damit die Kontrolle wirklich nur
     die fehlende Iteration misst und nicht einen Nachbau.
     """
-    from core.reporting.disclosure import findings
-    from core.reporting.external_report import _local_partition
+    from core.services.dashboard.disclosure import findings
+    from core.services.dashboard.external_report import _local_partition
 
     total = sum(world.values())
     names = list(world)
@@ -458,7 +458,9 @@ def _patch_raw_statistics(monkeypatch, raw: dict[str, Any]) -> None:
     Disclosure guard, secondary suppression, residual row and fail-safe all run
     for real; only the database aggregation is replaced.
     """
-    monkeypatch.setattr("core.services.dashboard.statistics.get_statistics", lambda *args, **kwargs: copy.deepcopy(raw))
+    from core.services.dashboard import external_report
+
+    monkeypatch.setattr(external_report, "get_statistics", lambda *args, **kwargs: copy.deepcopy(raw))
 
 
 def _card_dataset(facility):
@@ -597,7 +599,6 @@ class TestOrdnungAnDerArtefaktgrenze:
             self._rendered(
                 "core/export/sample_report_1_pdf.html",
                 {
-                    "show_person_metrics": True,
                     "stats": suppress_sample_report_1_stats(
                         facility,
                         {
@@ -606,7 +607,7 @@ class TestOrdnungAnDerArtefaktgrenze:
                             "by_category": [("Kontakte", 30), ("Beratung", 5)],
                             "by_age_cluster": welt["by_age_cluster"],
                         },
-                    ),
+                    )
                 },
             )
             for welt in (welt_a, welt_b)
@@ -777,7 +778,7 @@ class TestFailSafePfadIstNichtIrrefuehrend:
         )
         assert leer["total"] is None, "Vorbedingung: R14 hat die Randsumme genullt"
 
-        seite = render_to_string("core/export/sample_report_1_pdf.html", {"stats": leer, "show_person_metrics": True})
+        seite = render_to_string("core/export/sample_report_1_pdf.html", {"stats": leer})
         abschnitt = seite.split("Leistungen nach Kategorie")[-1].split("Altersverteilung")[0]
 
         assert "Keine relevanten Kontakte im Berichtszeitraum." not in abschnitt
@@ -795,10 +796,7 @@ class TestFailSafePfadIstNichtIrrefuehrend:
 
         seite = render_to_string(
             "core/export/sample_report_1_pdf.html",
-            {
-                "stats": {"total": 25, "unique_clients": 20, "by_category": [], "by_age_cluster": []},
-                "show_person_metrics": True,
-            },
+            {"stats": {"total": 25, "unique_clients": 20, "by_category": [], "by_age_cluster": []}},
         )
         abschnitt = seite.split("Leistungen nach Kategorie")[-1].split("Altersverteilung")[0]
 
@@ -1244,7 +1242,7 @@ def _publish_age_table_without_margin(facility, world: dict[str, int], *, with_r
     echten Suppressionskern, damit die Kontrolle die fehlende Randsumme misst
     und nicht einen Nachbau.
     """
-    from core.reporting.external_report import (
+    from core.services.dashboard.external_report import (
         ORDER_AGE_CLUSTER,
         _get_threshold,
         _suppress_small,

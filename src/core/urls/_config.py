@@ -45,7 +45,6 @@ from core.views.config.reorder import (
     ConfigReorderBlocksView,
     ConfigReorderFieldsView,
 )
-from core.views.config.reports import ConfigReportDetailView, ConfigReportListView, ConfigReportReorderView
 from core.views.config.time_filters import (
     ConfigTimeFilterDeleteView,
     ConfigTimeFilterEditView,
@@ -55,9 +54,6 @@ from core.views.config.time_filters import (
 
 urlpatterns = [
     # Config — Formular-Konfiguration (M0, Refs #1056): facility_admin only.
-    path("config/reports/", ConfigReportListView.as_view(), name="config_report_list"),
-    path("config/reports/settings/reorder/", ConfigReportReorderView.as_view(), name="config_report_reorder"),
-    path("config/reports/<slug:slug>/", ConfigReportDetailView.as_view(), name="config_report_detail"),
     path("config/quick-templates/", ConfigQuickTemplateListView.as_view(), name="config_quick_template_list"),
     path("config/quick-templates/new/", ConfigQuickTemplateEditView.as_view(), name="config_quick_template_create"),
     path(

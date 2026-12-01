@@ -16,11 +16,7 @@ durch denselben create_event-Pfad.{% endcomment %}
         <p class="text-[12px] text-ink-muted md:ml-auto" data-testid="tally-hint">{% trans "tippen zählt +1 · anonym" %}</p>
     </div>
     <section id="tally-panel" class="bg-surface border border-subtle-soft rounded-[10px]"
-             data-testid="tally-panel" aria-labelledby="tally-heading"
-             data-tally-window-start="{{ tally_summary.window_start|date:'c' }}"
-             data-tally-window-end="{{ tally_summary.window_end|date:'c' }}"
-             data-other-window-label="{% trans 'Aus anderen Zeitfenstern' %}"
-             data-tally-time-filter="{{ tally_summary.time_filter.pk|default:'all' }}">
+             data-testid="tally-panel" aria-labelledby="tally-heading">
     <div class="px-4 py-3 grid grid-cols-2 md:grid-cols-[repeat(auto-fill,minmax(150px,1fr))] gap-2.5">
         {% for row in tally_summary.rows %}
         {% include "core/zeitstrom/partials/tally_row.html" %}

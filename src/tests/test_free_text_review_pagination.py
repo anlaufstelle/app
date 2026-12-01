@@ -9,7 +9,6 @@ from django.urls import reverse
 from django.utils import timezone
 
 from core.models import DocumentType, DocumentTypeField, Event, FieldTemplate, FreeTextReview
-from core.modules import facility_features
 from core.services import free_text_review as review_service
 
 # The helpers spread change times over the minutes before ``now``; near
@@ -158,9 +157,6 @@ def test_changed_before_and_editor_filters_apply_before_paging(client, facility,
 def test_get_entry_ignores_marks_of_other_targets(facility, staff_user, lead_user, sample_event):
     sample_event.data_json = {"notiz": "Target text"}
     sample_event.save(update_fields=["data_json"])
-    # Refs #2789: the review page has read the module switches of the facility
-    # before; the cached read is no cost of other targets' marks.
-    facility_features(facility)
     with CaptureQueriesContext(connection) as baseline:
         review_service.get_entry(facility, lead_user, "Event", sample_event.pk, "notiz")
     others = make_review_events(facility, staff_user, 25)

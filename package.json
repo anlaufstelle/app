@@ -12,20 +12,20 @@
   "devDependencies": {
     "@alpinejs/csp": "3.17.5",
     "@tailwindcss/cli": "^4.3.5",
-    "chart.js": "4.6.2",
+    "chart.js": "4.6.1",
     "dexie": "4.4.7",
     "esbuild": "0.28.2",
     "fake-indexeddb": "6.2.8",
     "htmx.org": "2.0.11",
     "jsdom": "31.0.1",
     "tailwindcss": "^4.3.5",
-    "vitest": "5.1.2"
+    "vitest": "5.1.1"
   },
   "overrides": {
     "@parcel/watcher": "2.6.0",
     "source-map-js": "1.2.2",
-    "@vitest/mocker": "5.1.2",
-    "@vitest/spy": "5.1.2",
+    "@vitest/mocker": "5.1.1",
+    "@vitest/spy": "5.1.1",
     "why-is-node-running": "3.2.1"
   }
 }

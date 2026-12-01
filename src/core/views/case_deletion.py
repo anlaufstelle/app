@@ -50,7 +50,6 @@ from core.services.list_columns import creator_column_context
 from core.services.scoping import get_scoped_object
 from core.utils.ratelimit import ratelimit
 from core.views.mixins import (
-    CasesRequiredMixin,
     FacilityAdminRequiredMixin,
     StaffRequiredMixin,
     is_pending_deletion_request_conflict,
@@ -65,7 +64,7 @@ logger = logging.getLogger(__name__)
     ratelimit(key="user", rate=RATELIMIT_MUTATION, method="POST", block=True),
     name="post",
 )
-class CaseDeleteRequestView(StaffRequiredMixin, CasesRequiredMixin, View):
+class CaseDeleteRequestView(StaffRequiredMixin, View):
     """Fall loeschen — gestaffelt nach ``Client.contact_stage`` (P1c).
 
     Eine Route fuer beide Wege, wie bei Ereignissen: bei einer Person der Stufe
@@ -221,7 +220,7 @@ class CaseDeleteRequestView(StaffRequiredMixin, CasesRequiredMixin, View):
     ratelimit(key="user", rate=RATELIMIT_MUTATION, method="POST", block=True),
     name="post",
 )
-class CaseRestoreView(FacilityAdminRequiredMixin, CasesRequiredMixin, View):
+class CaseRestoreView(FacilityAdminRequiredMixin, View):
     """Admin holt einen Fall aus dem Papierkorb zurueck.
 
     Scope hart auf ``is_deleted=True`` (Muster ``ClientRestoreView``) — und
@@ -244,7 +243,7 @@ class CaseRestoreView(FacilityAdminRequiredMixin, CasesRequiredMixin, View):
     ratelimit(key="user", rate=RATELIMIT_MUTATION, method="POST", block=True),
     name="post",
 )
-class CaseAnonymizeView(FacilityAdminRequiredMixin, CasesRequiredMixin, View):
+class CaseAnonymizeView(FacilityAdminRequiredMixin, View):
     """Admin tilgt einen Fall im Papierkorb sofort (Muster ``ClientAnonymizeView``).
 
     Ausweg aus einer Loesch-Blockade (ein Papierkorb-Fall haelt seinen
@@ -265,7 +264,7 @@ class CaseAnonymizeView(FacilityAdminRequiredMixin, CasesRequiredMixin, View):
         return redirect("core:case_trash")
 
 
-class CaseTrashView(FacilityAdminRequiredMixin, CasesRequiredMixin, StandardTableMixin, View):
+class CaseTrashView(FacilityAdminRequiredMixin, StandardTableMixin, View):
     """Papierkorb-Liste: alle soft-geloeschten Faelle einer Einrichtung.
 
     Zeigt beide Zustaende getrennt aus (``anonymized_at``): ein Fall im

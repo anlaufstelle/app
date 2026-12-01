@@ -79,10 +79,9 @@ from core.reporting.base import (
     stamp_threshold,
 )
 from core.reporting.data_source import TYPED_EVENTS
-from core.reporting.external_report import _get_threshold, apply_residual_guard
-from core.reporting.field_values import as_number as as_number
-from core.reporting.field_values import read_number_field
 from core.reporting.registry import register_backend
+from core.services.dashboard.external_report import _get_threshold, apply_residual_guard
+from core.services.file_vault import safe_decrypt
 
 # Sprachunabhaengiger Code (Vertrag: ``CompletenessIssue.code`` ist Klartext,
 # nie uebersetzt) und die eine, ziffernfreie Meldung dazu. Die Ziffernfreiheit
@@ -118,13 +117,58 @@ FELD_RUECKGABE = FeldBindung(
 matching_q = TYP_BINDUNG.matching_q
 
 
+def as_number(raw):
+    """Feldwert nach Zahl koerzieren — ``None`` heisst „kein verwertbarer Wert".
+
+    Fail-safe statt fail-fast: ``data_json`` ist ein freies JSONB, in dem alles
+    stehen kann (Alt-Formular, Offline-Bundle, geloeschte Feldvorlage). Ein
+    ``ValueError`` an dieser Stelle wuerde den ganzen Bericht killen, obwohl ein
+    einziges kaputtes Feld die Ursache ist — der Ausschuss wird stattdessen
+    gezaehlt und gemeldet.
+
+    ``bool`` wird ausdruecklich ausgeschlossen, obwohl es in Python ein ``int``
+    ist: ein Ja/Nein-Feld, das versehentlich unter dem Zahl-Slug liegt, ergibt
+    als Stueckzahl 1 bzw. 0 — eine still falsche Summe waere schlimmer als eine
+    gemeldete Luecke.
+
+    Strings kommen von verschluesselten Feldern (``safe_decrypt`` liefert immer
+    ``str``) und aus Alt-Formularen. Nur ein sauber parsbarer Wert zaehlt;
+    Tausenderpunkte, Dezimalkommas und Einheiten sind Ausschuss, weil jede
+    Rate-Regel hier eine still falsche Zahl erzeugen koennte.
+    """
+    if isinstance(raw, bool) or raw is None:
+        return None
+    if isinstance(raw, int | float):
+        return raw
+    if isinstance(raw, str):
+        text = raw.strip()
+        for cast in (int, float):
+            try:
+                return cast(text)
+            except ValueError:
+                continue
+    return None
+
+
+def _feldwert(werte: dict, slug: str | None):
+    """Zahlwert unter ``slug`` — ``None``, wenn der Typ kein solches Feld traegt.
+
+    ``slug is None`` heisst: dieser Dokumentationstyp hat fuer die Bindung keine
+    (eindeutige) Feldvorlage. Der Fall ist nach E3 regulaer — ein Typ kann
+    ``needle_exchange`` tragen und trotzdem nur eines der beiden Zahlenfelder
+    fuehren, und bei einer Doppelbindung zaehlt bewusst keines (E-J).
+    """
+    if not slug:
+        return None
+    return as_number(safe_decrypt(werte.get(slug), default=None))
+
+
 @register_backend("needle-exchange-balance")
 class NeedleExchangeBalanceBackend(DatasetBackend):
     """Ausgabe/Ruecknahme und Saldo je Zeitraum — Referenz fuer Feldwert-Berichte."""
 
     name = _("Beispiel: Spritzentausch-Bilanz")
     disclosure_dimensions = frozenset({"event_counts"})
-    value_columns = frozenset({"events", "summe_ausgabe", "summe_rueckgabe", "saldo"})
     description = _("Summiert Ausgabe und Rückgabe des Spritzentauschs im Zeitraum und bildet den Saldo.")
     snapshot_enabled = False
     # K3-A3 (Refs #1770/#1754): ``events`` zaehlt NICHT alle Ereignisse des
@@ -176,8 +220,8 @@ class NeedleExchangeBalanceBackend(DatasetBackend):
         for document_type_id, data in payloads:
             events += 1
             werte = data or {}
-            ausgabe = read_number_field(werte, lese_ausgabe.je_typ.get(document_type_id))
-            rueckgabe = read_number_field(werte, lese_rueckgabe.je_typ.get(document_type_id))
+            ausgabe = _feldwert(werte, lese_ausgabe.je_typ.get(document_type_id))
+            rueckgabe = _feldwert(werte, lese_rueckgabe.je_typ.get(document_type_id))
             if ausgabe is None and rueckgabe is None:
                 # Beide Werte unbrauchbar: das Ereignis traegt zu KEINER Summe
                 # bei und zaehlt deshalb nicht als beitragend. Ein Ereignis mit

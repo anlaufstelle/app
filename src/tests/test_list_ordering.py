@@ -4,7 +4,6 @@ import pytest
 from django.core.exceptions import ValidationError
 from django.test import RequestFactory
 
-from core.constants import PERSON_LIST_COLLATION
 from core.models import Client, DocumentTypeField, FieldTemplate
 from core.services.list_ordering import apply_list_ordering, resolve_ordering
 
@@ -589,38 +588,3 @@ def test_record_ids_order_all_filtered_rows_before_pagination(
     ordering = response.context["list_ordering"]
     assert any(column["key"] == "own:base:id" for column in ordering["columns"])
     assert b'<option value="-own:base:id" selected>' in response.content
-
-
-@pytest.mark.parametrize(
-    ("sort", "collated"),
-    [
-        ("", True),
-        ("own:base:pseudonym", True),
-        ("-own:base:pseudonym", True),
-        ("own:base:stage", True),
-        ("-own:base:age", True),
-        ("own:base:last_contact", False),
-        ("own:base:created_at", False),
-    ],
-)
-def test_client_list_sorts_text_columns_with_the_german_collation(client, facility, staff_user, sort, collated):
-    """Refs #2796 (decision 6): the person list compares its text columns by German rules, as the device does."""
-    from django.db import connection
-    from django.test.utils import CaptureQueriesContext
-
-    for name in ("Zora", "anna", "Ärger"):
-        Client.objects.create(facility=facility, pseudonym=name)
-    client.force_login(staff_user)
-    with CaptureQueriesContext(connection) as queries:
-        response = client.get("/clients/", {"sort": sort} if sort else {})
-    assert response.status_code == 200
-    listing = [
-        q["sql"] for q in queries.captured_queries if 'FROM "core_client"' in q["sql"] and "ORDER BY" in q["sql"]
-    ]
-    assert listing
-    order_clauses = [sql[sql.rindex("ORDER BY") :] for sql in listing]
-    collation = f'COLLATE "{PERSON_LIST_COLLATION}"'
-    assert any(collation in clause for clause in order_clauses) is collated
-    assert not [clause for clause in order_clauses if 'COLLATE "C"' in clause]
-    if sort in ("", "own:base:pseudonym"):
-        assert [row.pseudonym for row in response.context["clients"]] == ["anna", "Ärger", "Zora"]

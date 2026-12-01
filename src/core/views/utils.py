@@ -14,22 +14,10 @@ import uuid
 from urllib.parse import urlsplit
 
 from django.conf import settings
-from django.contrib import messages
-from django.shortcuts import redirect
 from django.urls import Resolver404, resolve, reverse
 from django.utils.http import url_has_allowed_host_and_scheme
 
 from core.constants import MAX_PAGE
-
-
-def client_record_route(user):
-    return "core:client_detail" if "clients" in user.facility_features else "core:privacy_client_detail"
-
-
-def client_records_route(user, *, trash=False):
-    if "clients" not in user.facility_features:
-        return "core:privacy_clients"
-    return "core:client_trash" if trash else "core:client_list"
 
 
 def object_back_link(url_name: str, label, **kwargs) -> dict[str, str]:
@@ -155,15 +143,3 @@ def safe_page_param(request, default=1, max_page=None):
 def parse_uuid_list(raw_values) -> list[uuid.UUID]:
     """Parse submitted IDs before ORM lookups so malformed values raise ValueError."""
     return [uuid.UUID(str(value)) for value in raw_values]
-
-
-def refuse_held_form(request, url_name, **kwargs):
-    """Refuse a form under legal hold when it opens, not only on saving (Refs #3123).
-
-    The services still decide under the row lock; this only spares the input
-    that the save would refuse. The message names the hold, never its reason.
-    """
-    from core.retention.legal_holds import ActiveLegalHoldError
-
-    messages.error(request, ActiveLegalHoldError().messages[0])
-    return redirect(url_name, **kwargs)

@@ -3,31 +3,19 @@
 {# Bindet an wiValues.* (offline-client-view.js). Enum-Werte statisch — gegen die #}
 {# WorkItem-Model-Choices verifiziert; assigned_to dynamisch aus assignableUsers. #}
 <div>
-    <label for="{{ id_prefix }}-item-type" class="block text-xs font-medium text-ink-soft mb-1">{% trans "Typ" %}</label>
-    <select id="{{ id_prefix }}-item-type" x-model="wiValues.item_type" class="w-full rounded-md border-subtle text-sm" data-testid="offline-wi-input-item_type">
-        <option value="task">{% trans "Aufgabe" %}</option>
-        <option value="hint">{% trans "Hinweis" %}</option>
-    </select>
-</div>
-<div>
     <label for="{{ id_prefix }}-title" class="block text-xs font-medium text-ink-soft mb-1">{% trans "Titel" %} *</label>
     <input id="{{ id_prefix }}-title" type="text" x-model="wiValues.title" required
            class="w-full rounded-md border-subtle text-sm" data-testid="offline-wi-input-title"
            data-wi-field="title" data-wi-error-id="wi-error-{{ id_prefix }}-title" @input="clearWorkItemErrors">
     <p id="wi-error-{{ id_prefix }}-title" role="alert" hidden class="text-sm text-red-600"></p>
 </div>
-{% if allow_type %}
-<div x-show="showWorkitemDocumentType" x-cloak>
-    <label for="{{ id_prefix }}-document-type" class="block text-xs font-medium text-ink-soft mb-1">{% trans "Dokumentationstyp" %} *</label>
-    <select id="{{ id_prefix }}-document-type" x-model="workitemDocumentType" @change="onWorkitemTypeChange"
-            class="w-full rounded-md border-subtle text-sm" data-offline-workitem-document-type>
-        <option value="">{% trans "– bitte wählen –" %}</option>
-        <template x-for="type in workitemDocumentTypes" :key="type.pk">
-            <option :value="type.pk" x-text="type.name"></option>
-        </template>
+<div>
+    <label for="{{ id_prefix }}-item-type" class="block text-xs font-medium text-ink-soft mb-1">{% trans "Typ" %}</label>
+    <select id="{{ id_prefix }}-item-type" x-model="wiValues.item_type" class="w-full rounded-md border-subtle text-sm" data-testid="offline-wi-input-item_type">
+        <option value="task">{% trans "Aufgabe" %}</option>
+        <option value="hint">{% trans "Hinweis" %}</option>
     </select>
 </div>
-{% endif %}
 <div>
     <label for="{{ id_prefix }}-priority" class="block text-xs font-medium text-ink-soft mb-1">{% trans "Priorität" %}</label>
     <select id="{{ id_prefix }}-priority" x-model="wiValues.priority" class="w-full rounded-md border-subtle text-sm" data-testid="offline-wi-input-priority">
@@ -36,7 +24,7 @@
         <option value="urgent">{% trans "Dringend" %}</option>
     </select>
 </div>
-<p class="text-xs text-ink-muted"{% if allow_type %} x-show="!showWorkitemDocumentType" x-cloak{% endif %}>{% trans "Details können Sie online ergänzen." %}</p>
+<p class="text-xs text-ink-muted">{% trans "Details können Sie online ergänzen." %}</p>
 <div>
     <label for="{{ id_prefix }}-due-date" class="block text-xs font-medium text-ink-soft mb-1">{% trans "Zu erledigen bis" %}</label>
     <input id="{{ id_prefix }}-due-date" type="date" {% app_date_attrs "date" seconds=True %} x-model="wiValues.due_date" :min="wiDueMin" :max="wiDateMax"

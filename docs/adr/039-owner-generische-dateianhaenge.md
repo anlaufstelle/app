@@ -20,8 +20,6 @@ Zwänge: RLS-Umbau ist nach Prod-Deploy praktisch irreversibel (DDL + Datenbesta
 
 ## Decision
 
-Der einrichtungsweite Schalter **Dateien** steuert den Zugriff im Arbeitsbereich. Bei ausgeschaltetem Modul bleiben verschlüsselte Dateien und Datei-Marker gespeichert. Fristen, Schlüsselrotation, Legal Holds und die Metadaten der Art.-15-Datenauskunft bleiben wirksam. [ADR-054](054-modulschalter-je-einrichtung.md), #2790
-
 `EventAttachment` wird zu einem generischen **`Attachment`** mit eigener `facility_id` und **genau einem** Owner (Ereignis, Person oder Fall); die RLS-Policy wechselt von der Join- auf die direkte facility-Klausel; die E8-Sperre fällt ersatzlos. Im Einzelnen:
 
 ### 1. Ein Modell, genau ein Owner (Option A)

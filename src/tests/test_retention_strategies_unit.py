@@ -641,10 +641,7 @@ class TestEnforceHandoverNotes:
         ShiftHandoverNote.objects.filter(pk=note.pk).update(updated_at=_at(alter_tage))
         return note
 
-    @pytest.mark.parametrize("feature_handover", [True, False])
-    def test_pos_alte_notiz_wird_geloescht(self, facility, staff_user, settings_obj, feature_handover):
-        settings_obj.feature_handover = feature_handover
-        settings_obj.save(update_fields=["feature_handover"])
+    def test_pos_alte_notiz_wird_geloescht(self, facility, staff_user, settings_obj):
         note = self._notiz(facility, staff_user, alter_tage=120)
         assert enforce_handover_notes(facility, settings_obj, timezone.now(), dry_run=False) == {"count": 1}
         assert not ShiftHandoverNote.objects.filter(pk=note.pk).exists()

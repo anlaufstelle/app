@@ -3,11 +3,6 @@
 from django.db import models
 from django.utils.translation import gettext_lazy as _
 
-# Refs #2983: ICU collation from migration 0254 (German rules, numbers by value)
-# for person names. The offline person list compares with the matching
-# Intl.Collator("de", {numeric: true}).
-PERSON_LIST_COLLATION = "de_natural"
-
 # Contact stage choices — single source of truth.
 # Must match Client.ContactStage values.
 CONTACT_STAGE_CHOICES = [

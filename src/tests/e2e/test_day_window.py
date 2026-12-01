@@ -34,7 +34,7 @@ def _set_block_visible(page, base_url, visible):
     checkbox = editor.locator('input[name="visible"][value="day_window"]')
     checkbox.set_checked(visible)
     editor.get_by_role("button", name="Speichern", exact=True).click()
-    expect(page).to_have_url(f"{base_url}/")
+    expect(page).to_have_url(f"{base_url}/start/")
 
 
 def _open_list_from_block(page, base_url, key, activate):

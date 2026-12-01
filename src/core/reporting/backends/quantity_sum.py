@@ -21,7 +21,8 @@ from core.reporting.base import (
     stamp_threshold,
 )
 from core.reporting.data_source import TYPED_EVENTS
-from core.reporting.external_report import (
+from core.reporting.registry import register_backend
+from core.services.dashboard.external_report import (
     ORDER_INPUT,
     _Breakdown,
     _get_threshold,
@@ -29,7 +30,6 @@ from core.reporting.external_report import (
     apply_residual_guard,
     build_shared_document_type_counts,
 )
-from core.reporting.registry import register_backend
 from core.services.file_vault import safe_decrypt
 
 QUANTITY_FIELD = FeldBindung(
@@ -68,7 +68,6 @@ class QuantitySumBackend(DatasetBackend):
 
     name = _("Summe von Zahlenfeldern")
     disclosure_dimensions = frozenset({"event_counts"})
-    value_columns = frozenset({"contributors", "quantity"})
     description = _("Summiert dokumentierte Stückzahlen je Dokumentationstyp im Zeitraum.")
     population = TYPED_EVENTS
     snapshot_enabled = False

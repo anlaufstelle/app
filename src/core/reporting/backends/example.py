@@ -25,18 +25,8 @@ from django.utils.translation import gettext_lazy as _
 
 from core.models import Event
 from core.reporting.base import DatasetBackend, DatasetResult, FieldSpec
-from core.reporting.data_source import ALL_EVENTS
-from core.reporting.definition_engine import build_definition_dataset
-from core.reporting.external_report import ORDER_INPUT, _Breakdown, suppress_single_margin
 from core.reporting.registry import register_backend
-
-EXAMPLE_FROM_DEFINITION = True
-_REPORT_DEFINITION = {
-    "population": ALL_EVENTS,
-    "group_by": "document_type",
-    "measure": "count",
-    "columns": ["document_type", "system_type", "count"],
-}
+from core.services.dashboard.external_report import ORDER_INPUT, _Breakdown, suppress_single_margin
 
 
 @register_backend("example")
@@ -45,10 +35,8 @@ class ExampleBackend(DatasetBackend):
 
     name = _("Beispiel: Ereignisse je Dokumentationstyp")
     disclosure_dimensions = frozenset({"event_counts"})
-    value_columns = frozenset({"count"})
     description = _("Zählt die Ereignisse des Zeitraums je Dokumentationstyp.")
     snapshot_enabled = False
-    bar_chart_fields = ("document_type", "count")
 
     def get_field_specs(self) -> list[FieldSpec]:
         # Labels als ``gettext_lazy`` (Refs #1744) — die Copy-Vorlage macht
@@ -62,9 +50,6 @@ class ExampleBackend(DatasetBackend):
 
     def build_dataset(self, facility, date_from, date_to) -> DatasetResult:
         """Eine Zeile je Dokumenttyp mit Ereignissen im Zeitraum, Gesamtzahl im Summary."""
-        if EXAMPLE_FROM_DEFINITION:
-            return build_definition_dataset(_REPORT_DEFINITION, facility, date_from, date_to)
-
         rows = (
             Event.objects.for_facility(facility)
             .filter(
@@ -111,9 +96,9 @@ class ExampleBackend(DatasetBackend):
         Differenz zu den sichtbaren Zeilen rueckrechenbar. Genau dafuer gibt es
         die **zentrale** Maschinerie, und dieses Backend zeigt ihre Benutzung:
         :func:`suppress_single_margin` (Refs #1835) kapselt Schwelle, R14,
-        :func:`~core.reporting.external_report._suppress_small`
+        :func:`~core.services.dashboard.external_report._suppress_small`
         (``margin``/``order`` als Pflicht-Keywords, K2/K5) und
-        :func:`~core.reporting.external_report.apply_residual_guard`
+        :func:`~core.services.dashboard.external_report.apply_residual_guard`
         (K1, letzter Schritt) fuer Backends mit genau einer Randsumme.
 
         Die fruehere Eigenbau-Regel „faellt eine Zelle, faellt auch ``total``"

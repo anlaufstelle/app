@@ -1,88 +1,52 @@
-/* The offline inbox applies the online inbox's filters to encrypted local tasks. */
+/*
+ * Alpine-Komponente fuer die In-Place-Offline-Aufgabenliste
+ * (Refs #1541, #1499 W3-C). Auf Alpine.data() registriert fuer den
+ * @alpinejs/csp Build (Refs #672).
+ *
+ * Rendert an der kanonischen URL /workitems/ (offline vom SW aus dem Cache
+ * serviert, W3-E) die aggregierten Offline-Aufgaben aus der verschluesselten
+ * IndexedDB (offlineStore.listOfflineWorkItemsAggregated) als role=table-Liste
+ * — ein lokaler Ausschnitt der offline mitgenommenen/erfassten Aufgaben. Spiegel
+ * von inbox_content.html/_workitem_row.html (Titel, Status-/Prioritaets-Badges,
+ * Faelligkeit, Person). Personlose (anonyme) Aufgaben werden klar markiert.
+ *
+ * CSP-Alpine (@alpinejs/csp, #693/#672) fuehrt weder Method-Calls mit Argumenten
+ * NOCH Binaer-Vergleiche in Direktiven aus -> Status/Prioritaet/Item-Typ werden
+ * pro Zeile als Booleans vorberechnet und im Template per x-show gerendert (der
+ * uebersetzte Anzeigetext bleibt im Django-Template, kein hartkodiertes deutsches
+ * JS-Literal). Das Faelligkeitsdatum wird als fertig formatierte Property
+ * (dueDateLabel) gerendert.
+ */
 (function () {
     "use strict";
 
-    const ACTIVE = ["open", "in_progress"];
-    const COMPLETED = ["done", "dismissed"];
-    const STATUS_TRANSITIONS = {
-        open: ["in_progress", "done", "dismissed"],
-        in_progress: ["open", "done"],
-    };
-    const PRIORITIES = ["urgent", "important", "normal"];
-    const DAY_MS = 86_400_000;
+    // Faelligkeit als Datum (de-DE, ohne Zeit) oder "–" bei fehlendem/unparsbarem
+    // Datum. due_date ist ein Datums-String (Bundle- bzw. Formularfeld).
+    function dueDateLabel(value) {
+        // Refs #1828: gemeinsamer Formatter (offline-form-fields.js).
+        return window.offlineFormFields.formatDate(value) || "–";
+    }
 
-    function filterState() {
-        const params = new URLSearchParams(location.search);
+    // Rohzeile aus dem Store auf die Render-Zeile abbilden: Passthroughs plus die
+    // pro Zeile vorberechneten CSP-tauglichen Booleans/Labels. isAnonymous kommt
+    // vom Store (personlose Standalone-Aufgabe); isOrphaned = Aufgabe einer
+    // Person, deren Bundle abgelaufen/entfernt ist (kein Pseudonym mehr sichtbar,
+    // ueberlebt aber als ungesyncte lokale Arbeit).
+    function toRow(wi) {
+        var status = wi.status || "";
+        var priority = wi.priority || "normal";
+        var itemType = wi.item_type || "task";
+        var pseudonym = wi.pseudonym || "";
+        var clientPk = wi.clientPk || "";
+        var isAnonymous = wi.isAnonymous === true;
+        var hasPerson = Boolean(pseudonym);
         return {
-            item_type: params.get("item_type") || "",
-            priority: params.get("priority") || "",
-            assigned_to: params.get("assigned_to") ?? "mine_team",
-            due: params.get("due") === "week" ? "next7" : params.get("due") || "",
-            status: ["open", "in_progress", "done"].includes(params.get("status")) ? params.get("status") : "",
-            done_period: ["7", "30", "all"].includes(params.get("done_period")) ? params.get("done_period") : "7",
-        };
-    }
-
-    function matchesFilters(task, filters, { userPk, today, lastDay }) {
-        const status = task.status || "open";
-        if (["task", "hint"].includes(filters.item_type) && (task.item_type || "task") !== filters.item_type) return false;
-        if (PRIORITIES.includes(filters.priority) && (task.priority || "normal") !== filters.priority) return false;
-        const assignee = task.assigned_to_pk || "";
-        switch (filters.assigned_to) {
-            case "mine_team":
-                if (userPk && assignee && assignee !== userPk) return false;
-                break;
-            case "me":
-                if (!userPk || assignee !== userPk) return false;
-                break;
-            case "all":
-            case "":
-                break;
-            default:
-                if (assignee !== filters.assigned_to) return false;
-        }
-        const due = task.due_date?.slice(0, 10) || "";
-        switch (filters.due) {
-            case "overdue":
-                return Boolean(due && due < today && ACTIVE.includes(status));
-            case "today":
-                return due === today;
-            case "next7":
-                return due >= today && due <= lastDay;
-            case "none":
-                return !due;
-            default:
-                return true;
-        }
-    }
-
-    function compareTasks(left, right, today) {
-        function bucket(task) {
-            if (!task.due_date) return 9;
-            if (task.due_date < today) return COMPLETED.includes(task.status) ? 5 : 0;
-            return task.due_date === today ? 1 : 2;
-        }
-        return bucket(left) - bucket(right) ||
-            (left.due_date || "").localeCompare(right.due_date || "") ||
-            PRIORITIES.indexOf(left.priority || "normal") - PRIORITIES.indexOf(right.priority || "normal") ||
-            (right.created_at || "").localeCompare(left.created_at || "");
-    }
-
-    function toRow(task, editHref) {
-        const status = task.status || "open";
-        const priority = task.priority || "normal";
-        const hasPerson = Boolean(task.pseudonym);
-        const isAnonymous = task.isAnonymous === true;
-        return {
-            pk: task.pk,
-            title: task.title || "",
-            pseudonym: task.pseudonym || "",
-            href: hasPerson && task.clientPk ? "/clients/" + task.clientPk + "/" : "",
-            editHref: task.can_edit === true ? editHref : "",
-            readOnly: task.can_edit !== true,
-            canChangeStatus: (task.can_change_status ?? task.can_edit) === true &&
-                Boolean(task.updated_at) && Boolean(STATUS_TRANSITIONS[status]) && !task.statusChange &&
-                (!task.localStatus || task.localStatus === "clean"),
+            pk: wi.pk,
+            title: wi.title || "",
+            pseudonym: pseudonym,
+            // Personen-Link auf die (ebenfalls in-place offline gerenderte)
+            // kanonische /clients/<pk>/-URL; leer wenn keine Person haengt.
+            href: clientPk ? "/clients/" + clientPk + "/" : "",
             hasPerson: hasPerson,
             isAnonymous: isAnonymous,
             isOrphaned: !hasPerson && !isAnonymous,
@@ -92,131 +56,47 @@
             statusDismissed: status === "dismissed",
             priorityUrgent: priority === "urgent",
             priorityImportant: priority === "important",
-            itemTypeHint: task.item_type === "hint",
-            isUnsynced: Boolean(task.statusChange) || (task.localStatus || "clean") !== "clean",
-            dueDateLabel: task.due_date ? window.appDateFields.format(
-                task.due_date.slice(0, 10), "date", window.appDateFields.language()
-            ) : "–",
+            itemTypeTask: itemType === "task",
+            itemTypeHint: itemType === "hint",
+            // Nicht uebertragene (offline erfasste/geaenderte) Aufgaben markieren.
+            isUnsynced: (wi.localStatus || "clean") !== "clean",
+            dueDate: wi.due_date || "",
+            dueDateLabel: dueDateLabel(wi.due_date),
         };
     }
 
     document.addEventListener("alpine:init", () => {
         Alpine.data("offlineWorkItemList", () => ({
             loading: true,
-            moduleDisabled: false,
-            failed: false,
-            statusError: false,
-            savingStatus: false,
-            userPk: "",
-            assignableUsers: [],
-            filters: filterState(),
             workitems: [],
 
             async load() {
                 this.loading = true;
-                this.failed = false;
                 try {
+                    // Refs #1524: auf die eager Krypto-Hydration warten, BEVOR aus
+                    // dem verschluesselten Store gelesen wird (sonst TRANSIENT-
+                    // Decrypt im Kalt-Offline-Load). Spiegel von offline-client-list.js.
                     await window.crypto_session?.awaitReady?.();
                     const store = window.offlineStore;
-                    const facility = await store.getOfflineFacility();
-                    this.moduleDisabled = Array.isArray(facility?.features) && !facility.features.includes("workitems");
-                    this.workitems = this.moduleDisabled ? [] : (await store.listOfflineWorkItemsAggregated()) || [];
-                    this.userPk = facility?.userPk || "";
-                    this.assignableUsers = facility?.assignableUsers || [];
-                    if (this.filters.assigned_to === "" ||
-                        (!this.userPk && ["me", "mine_team"].includes(this.filters.assigned_to))) {
-                        this.filters.assigned_to = "all";
-                    }
-                } catch (_e) {
-                    this.failed = true;
+                    const rows =
+                        store && store.listOfflineWorkItemsAggregated
+                            ? (await store.listOfflineWorkItemsAggregated()) || []
+                            : [];
+                    this.workitems = rows.map(toRow);
+                } catch (e) {
                     this.workitems = [];
+                    // eslint-disable-next-line no-console
+                    console.error("[offline-workitem-list] load", e);
                 } finally {
                     this.loading = false;
                 }
             },
 
-            get noAccount() {
-                return !this.userPk;
-            },
-            get ready() {
-                return !this.loading && !this.failed && !this.moduleDisabled;
-            },
-            get showDonePeriod() {
-                return this.filters.status === "done";
-            },
-            get today() {
-                return window.offlineFormFields.nowLocalInput().slice(0, 10);
-            },
-            get filteredTasks() {
-                const today = this.today;
-                const lastDay = new Date(Date.parse(today + "T00:00:00Z") + 6 * DAY_MS).toISOString().slice(0, 10);
-                return this.workitems
-                    .filter(task => matchesFilters(task, this.filters, { userPk: this.userPk, today, lastDay }))
-                    .sort((a, b) => compareTasks(a, b, today));
-            },
-            rowsFor(statuses) {
-                const back = new URLSearchParams({ back: "/workitems/" + location.search });
-                return this.filteredTasks
-                    .filter(task => statuses.includes(task.status || "open"))
-                    .filter(task => {
-                        if (!COMPLETED.includes(task.status)) return true;
-                        const period = this.showDonePeriod ? this.filters.done_period : "7";
-                        return period === "all" || new Date(task.completed_at).getTime() >= Date.now() - Number(period) * DAY_MS;
-                    })
-                    .map(task => toRow(task, "/workitems/" + task.pk + "/edit/?" + back));
-            },
-            get openRows() {
-                return this.filters.status === "" || this.filters.status === "open" ? this.rowsFor(["open"]) : [];
-            },
-            get inProgressRows() {
-                return this.filters.status === "" || this.filters.status === "in_progress" ? this.rowsFor(["in_progress"]) : [];
-            },
-            get groups() {
-                const options = this.$root.dataset;
-                return [
-                    { key: "open", title: options.openLabel, rows: this.openRows },
-                    { key: "in-progress", title: options.inProgressLabel, rows: this.inProgressRows },
-                    { key: "done", title: this.showDonePeriod ? options.doneLabel : options.recentDoneLabel,
-                        rows: this.filters.status === "" || this.filters.status === "done" ? this.rowsFor(COMPLETED) : [] },
-                ].filter(group => group.rows.length > 0);
+            get hasWorkItems() {
+                return !this.loading && this.workitems.length > 0;
             },
             get isEmpty() {
-                return this.ready && !this.groups.length;
-            },
-            filterChanged(event) {
-                this.filters[event.target.name] = event.target.value;
-                const params = new URLSearchParams(location.search);
-                for (const [key, value] of Object.entries(this.filters)) {
-                    if (value && !(key === "done_period" && !this.showDonePeriod)) params.set(key, value);
-                    else params.delete(key);
-                }
-                history.replaceState(history.state, "", "/workitems/?" + params);
-            },
-
-            async changeStatus(event) {
-                const control = event.target;
-                const status = control.value;
-                control.value = "";
-                const task = this.workitems.find(row => row.pk === control.dataset.pk);
-                if (!task || this.savingStatus || !toRow(task, "").canChangeStatus ||
-                    !STATUS_TRANSITIONS[task.status || "open"].includes(status)) return;
-                const confirmation = status === "done" ? this.$root.dataset.confirmDone :
-                    status === "dismissed" ? this.$root.dataset.confirmDismiss : "";
-                if (confirmation && !window.confirm(confirmation)) return;
-                const body = new URLSearchParams({ status, expected_updated_at: task.updated_at });
-                // The encrypted queue uses the person reference when revocation purges pending work.
-                if (task.clientPk) body.set("client", task.clientPk);
-                this.statusError = false;
-                this.savingStatus = true;
-                try {
-                    await window.offlineQueue.enqueueRequest("/partials/workitems/" + task.pk + "/status/", "POST",
-                        body.toString(), { "content-type": "application/x-www-form-urlencoded" });
-                    await this.load();
-                } catch (_e) {
-                    this.statusError = true;
-                } finally {
-                    this.savingStatus = false;
-                }
+                return !this.loading && this.workitems.length === 0;
             },
         }));
     });

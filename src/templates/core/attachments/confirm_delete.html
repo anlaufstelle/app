@@ -8,11 +8,6 @@
     {# Ruecklink aus core.nav (Refs #1802). #}
     {% back_link %}
     <h1 class="text-[22px] font-bold text-ink mb-2">{% trans "Datei endgültig löschen" %}</h1>
-    {% if hold_blocked %}
-    <div data-testid="attachment-purge-blocker-hold">
-        {% include "core/partials/_legal_hold_status.html" with active_legal_hold=hold_blocked only %}
-    </div>
-    {% else %}
     <p class="text-sm text-ink-muted mb-5">
         {% blocktrans with name=original_filename %}Sie sind dabei, <strong>{{ name }}</strong> unwiderruflich zu vernichten.{% endblocktrans %}
     </p>
@@ -37,6 +32,12 @@
         </p>
     </div>
 
+    {% if hold_blocked %}
+    <div class="bg-amber-50 border border-amber-200 rounded-[10px] p-4 mb-5" role="alert" data-testid="attachment-purge-blocker-hold">
+        <p class="text-[13px] text-amber-800">
+            {% trans "Für diesen Datensatz besteht ein aktiver Legal Hold. Die Datei ist beweissicherungspflichtig und kann nicht vernichtet werden." %}
+        </p>
+    </div>
     {% endif %}
 
     {# Refs #2045: Art.-18-Sperrvermerk — derselbe Vertrag wie beim Legal Hold, #}

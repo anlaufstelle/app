@@ -24,7 +24,7 @@ from django.urls import reverse
 from django.urls.resolvers import URLResolver
 from django.utils.translation import override
 
-from core import modules, nav
+from core import nav
 from core.models.user import User
 from core.urls import urlpatterns as core_urlpatterns
 
@@ -96,15 +96,7 @@ NAV_ROUTE_PREFIXES = (
 # #3030 removes the four former-address redirects and the eight legacy knowledge redirects: 220 -> 208.
 # #2991 adds four article trash routes: 208 -> 212.
 # Article statistics and Legal Hold views add five routes: 212 -> 217.
-# Both branches counted 222 -> 223 on their own; merged, the navigation badge
-# refresh core:nav_badges (#3129) and the home route core:home (#3138) add one
-# route each: 222 -> 224.
-# The retained-person privacy list and detail (#3141) add two routes: 224 -> 226.
-# Refs #2791: the standalone handover adds its own GET route core:handover (#3142): 226 -> 227.
-# Report configuration list, reorder and detail (#3143) add three routes: 227 -> 230.
-# The corrections move the handover to /handover/ and /handover/note/ (#3142) and the
-# timeline to /timeline/ (#3138) without adding or removing a route: 230 -> 230.
-_EXPECTED_TOTAL_PATTERNS = 230
+_EXPECTED_TOTAL_PATTERNS = 223
 
 
 def _prefixed_route_names() -> dict[str, str]:
@@ -238,11 +230,6 @@ def test_all_gates_exist_on_user_model():
             assert hasattr(User, gate), f"{item.key}: Gate {gate!r} existiert nicht auf dem User-Modell."
 
 
-def test_all_navigation_module_keys_are_registered():
-    entries = (*nav.all_items(), *nav.MOBILE_BOTTOM, *(item for item, _ in nav.QUICK_CREATE))
-    assert {entry.feature for entry in entries if entry.feature} <= modules.MODULES.keys()
-
-
 def test_families_are_collections_not_strings():
     """Familien sind Mengen, keine CSV-Strings.
 
@@ -279,7 +266,7 @@ def test_section_families_are_pairwise_disjoint():
     """
     for first, second in combinations(nav.SIDEBAR, 2):
         overlap = first.family & second.family
-        if overlap == {"dashboard", "home"} and {first.key, second.key} == {"start", "dashboard"}:
+        if overlap == {"dashboard"} and {first.key, second.key} == {"start", "dashboard"}:
             # The same page has separate links for disjoint roles.
             for role in User.Role.values:
                 user = User(role=role)
@@ -311,24 +298,10 @@ def test_section_gate_is_union_of_tab_gates():
 def test_contacts_has_its_own_family_and_navigation_entries():
     assert nav.CONTACTS.family == frozenset({"event_list"})
     assert "event_list" not in nav.ZEITSTROM.family
-    position = nav.SIDEBAR.index(nav.ZEITSTROM)
-    assert nav.SIDEBAR[position : position + 3] == (nav.ZEITSTROM, nav.HANDOVER, nav.CONTACTS)
+    assert nav.SIDEBAR[nav.SIDEBAR.index(nav.ZEITSTROM) + 1] is nav.CONTACTS
     assert nav.CONTACTS in nav.MOBILE_MORE
     assert "event_list" in nav.mobile_more_catalog()
     assert nav.CONTACTS.icon == "contacts"
-
-
-def test_handover_has_its_own_rendered_icon():
-    """The handover entry must not borrow another sidebar entry's symbol (Refs #2791)."""
-    from django.template.loader import render_to_string
-
-    def rendered(icon):
-        return render_to_string("partials/_nav_icons.html", {"icon": icon})
-
-    handover_icon = rendered(nav.HANDOVER.icon)
-    assert "<svg" in handover_icon
-    others = {item.key: rendered(item.icon) for item in nav.all_items() if item is not nav.HANDOVER and item.icon}
-    assert [key for key, icon in others.items() if icon == handover_icon] == []
 
 
 @pytest.mark.parametrize("role", [*User.Role.values, ""])
@@ -362,14 +335,12 @@ def test_contacts_sidebar_and_mobile_entry_visibility(client, request, role):
         marker = sidebar.index('data-testid="nav-contacts"')
         anchor = sidebar[sidebar.rindex("<a", 0, marker) :]
         assert 'href="/events/" aria-current="page"' in anchor.split(">", 1)[0]
-        assert (
-            sidebar.index('href="/timeline/"') < sidebar.index('href="/events/"') < sidebar.index('href="/workitems/"')
-        )
+        assert sidebar.index('href="/"') < sidebar.index('href="/events/"') < sidebar.index('href="/workitems/"')
         assert '<svg aria-hidden="true"' in anchor
         mobile = html[html.index('aria-label="Mobile Navigation"') :]
         marker = mobile.index('data-testid="mobile-nav-more"')
         assert 'aria-current="true"' in mobile[mobile.rindex("<button", 0, marker) : marker]
-        assert 'href="/timeline/" aria-current="page"' not in mobile
+        assert 'href="/" aria-current="page"' not in mobile
 
 
 @pytest.mark.django_db

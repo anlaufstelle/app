@@ -41,10 +41,12 @@ def test_shift_select_and_date_trigger_have_mobile_touch_height():
     assert "time-filter-scroll-hint" not in source
 
 
-def test_zeitstrom_feed_filters_have_mobile_touch_height():
+def test_zeitstrom_subnav_chips_have_mobile_touch_height():
     source = (ROOT / "src/templates/core/zeitstrom/index.html").read_text()
 
-    assert "min-h-[44px]" in _classes_for_testid(source, "zeitstrom-filter-chip")
+    for testid in ("zeitstrom-tab-feed", "zeitstrom-tab-uebergabe", "zeitstrom-filter-chip"):
+        classes = _classes_for_testid(source, testid)
+        assert "min-h-[44px]" in classes, testid
 
 
 def test_manifest_and_meta_tags_share_the_real_brand_colors():

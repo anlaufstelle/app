@@ -18,7 +18,7 @@ physischen Zeilenreihenfolge (Refs #2166 — die UUID-PK würfelt sie).
 import pytest
 from playwright.sync_api import expect
 
-from ._helpers import django_shell, enter_sudo_mode
+from ._helpers import django_shell
 
 pytestmark = pytest.mark.e2e
 
@@ -52,7 +52,7 @@ def _speichern(page, block_testid, text):
     block = page.locator(f"[data-testid='{block_testid}']")
     expect(block).to_be_visible()
     block.locator("textarea").fill(text)
-    with page.expect_response(lambda r: "/handover/note/" in r.url and r.request.method == "POST"):
+    with page.expect_response(lambda r: "/uebergabe/notiz/" in r.url and r.request.method == "POST"):
         block.locator("button[type='submit']").click()
     page.wait_for_function("node => !node.isConnected", arg=alter_container, timeout=15000)
     expect(page.locator("[data-testid='handover-note-status']")).to_contain_text("Übergabenotiz gespeichert.")
@@ -63,7 +63,7 @@ class TestHandoverHtmxErrorSwap:
     def test_real_400_response_replaces_the_handover_partial(self, authenticated_page, base_url, eine_laufende_schicht):
         """Ein echter 400er zeigt seinen Partial-Fehler im bestehenden HTMX-Ziel."""
         page = authenticated_page
-        page.goto(f"{base_url}/handover/", wait_until="domcontentloaded")
+        page.goto(f"{base_url}/?view=uebergabe", wait_until="domcontentloaded")
         form = page.locator("[data-testid='handover-note-current'] form")
         expect(form).to_be_visible()
         # Der Zeitstrom-Watch pollt beim Start sofort und ersetzt den Notizblock,
@@ -76,7 +76,7 @@ class TestHandoverHtmxErrorSwap:
 
         with page.expect_response(
             lambda response: (
-                "/handover/note/" in response.url and response.request.method == "POST" and response.status == 400
+                "/uebergabe/notiz/" in response.url and response.request.method == "POST" and response.status == 400
             )
         ):
             form.locator("button[type='submit']").click()
@@ -201,7 +201,7 @@ class TestSchichtnotizSichtbarkeit:
         """Prominenz: der Notiz-Block liegt im DOM vor der Statistiken-Überschrift."""
         page = staff_page
         page.goto(
-            f"{base_url}/handover/?date={VERGANGENES_DATUM}&time_filter={alte_notiz}",
+            f"{base_url}/?view=uebergabe&date={VERGANGENES_DATUM}&time_filter={alte_notiz}",
             wait_until="domcontentloaded",
         )
         block = page.locator("[data-testid='handover-note-previous']")
@@ -222,7 +222,7 @@ class TestSchichtnotizSichtbarkeit:
     def test_abgeschlossene_schicht_ist_schreibgeschuetzt(self, staff_page, base_url, alte_notiz):
         page = staff_page
         page.goto(
-            f"{base_url}/handover/?date={VERGANGENES_DATUM}&time_filter={alte_notiz}",
+            f"{base_url}/?view=uebergabe&date={VERGANGENES_DATUM}&time_filter={alte_notiz}",
             wait_until="domcontentloaded",
         )
         block = page.locator("[data-testid='handover-note-previous']")
@@ -233,60 +233,27 @@ class TestSchichtnotizSichtbarkeit:
     def test_assistenz_sieht_die_notiz_nicht(self, assistant_page, base_url, alte_notiz):
         page = assistant_page
         page.goto(
-            f"{base_url}/handover/?date={VERGANGENES_DATUM}&time_filter={alte_notiz}",
+            f"{base_url}/?view=uebergabe&date={VERGANGENES_DATUM}&time_filter={alte_notiz}",
             wait_until="domcontentloaded",
         )
         page.locator("h2:has-text('Statistiken')").wait_for(state="visible", timeout=30000)
         assert page.locator("#handover-note").count() == 0
         assert page.get_by_text("E2E-Altnotiz aus dem Fruehdienst").count() == 0
 
-    def test_handover_switch_hides_and_restores_an_existing_note(
-        self, authenticated_page, staff_page, base_url, alte_notiz
-    ):
-        admin = authenticated_page
-        enter_sudo_mode(admin, base_url)
-        settings_url = f"{base_url}/verwaltung/einstellungen/"
-        handover_url = f"{base_url}/handover/?date={VERGANGENES_DATUM}&time_filter={alte_notiz}"
-
-        def set_handover(enabled):
-            admin.goto(settings_url, wait_until="domcontentloaded")
-            switch = admin.locator('input[name="feature_handover"]')
-            switch.set_checked(enabled)
-            admin.locator('form:has(input[name="expected_updated_at"]) button[type="submit"]').click()
-            expect(admin.get_by_text("Einstellungen wurden gespeichert.")).to_be_visible()
-
-        staff_page.goto(handover_url, wait_until="domcontentloaded")
-        note = staff_page.get_by_test_id("handover-note-previous")
-        expect(note).to_contain_text("E2E-Altnotiz aus dem Fruehdienst")
-        try:
-            set_handover(False)
-            response = staff_page.goto(handover_url, wait_until="domcontentloaded")
-            assert response.status == 404
-            staff_page.goto(f"{base_url}/timeline/", wait_until="domcontentloaded")
-            expect(staff_page.get_by_test_id("nav-handover")).to_have_count(0)
-            response = staff_page.goto(f"{base_url}/handover/note/", wait_until="domcontentloaded")
-            assert response.status == 404
-        finally:
-            set_handover(True)
-
-        staff_page.goto(handover_url, wait_until="domcontentloaded")
-        expect(staff_page.get_by_test_id("nav-handover")).to_be_visible()
-        expect(note).to_contain_text("E2E-Altnotiz aus dem Fruehdienst")
-
 
 class TestSchichtnotizBearbeiten:
     def test_fachkraft_schreibt_und_aendert_die_notiz_der_laufenden_schicht(self, staff_page, base_url, leere_notizen):
         page = staff_page
-        page.goto(f"{base_url}/handover/", wait_until="domcontentloaded")
+        page.goto(f"{base_url}/?view=uebergabe", wait_until="domcontentloaded")
         _speichern(page, "handover-note-current", "E2E-Notiz Runde 1")
         _speichern(page, "handover-note-current", "E2E-Notiz Runde 2")
 
-        page.goto(f"{base_url}/handover/", wait_until="domcontentloaded")
+        page.goto(f"{base_url}/?view=uebergabe", wait_until="domcontentloaded")
         expect(page.locator("[data-testid='handover-note-current'] textarea")).to_have_value("E2E-Notiz Runde 2")
 
     def test_leere_notiz_entfernt_den_eintrag(self, staff_page, base_url, leere_notizen, e2e_env):
         page = staff_page
-        page.goto(f"{base_url}/handover/", wait_until="domcontentloaded")
+        page.goto(f"{base_url}/?view=uebergabe", wait_until="domcontentloaded")
         _speichern(page, "handover-note-current", "E2E-Notiz zum Loeschen")
         _speichern(page, "handover-note-current", "")
 
@@ -300,7 +267,7 @@ class TestSchichtnotizBearbeiten:
 
     def test_audit_zeile_ohne_notiztext(self, staff_page, base_url, leere_notizen, e2e_env):
         page = staff_page
-        page.goto(f"{base_url}/handover/", wait_until="domcontentloaded")
+        page.goto(f"{base_url}/?view=uebergabe", wait_until="domcontentloaded")
         _speichern(page, "handover-note-current", "E2E-Auditprobe-Geheimtext")
 
         zeilen = _shell(
@@ -318,7 +285,7 @@ class TestSchichtnotizBearbeiten:
 class TestSchichtnotizLiveRefresh:
     def test_notiz_einer_zweiten_person_erscheint_ohne_reload(self, staff_page, base_url, leere_notizen, e2e_env):
         page = staff_page
-        page.goto(f"{base_url}/handover/", wait_until="domcontentloaded")
+        page.goto(f"{base_url}/?view=uebergabe", wait_until="domcontentloaded")
         page.evaluate("() => window.zeitstromWatch.checkNow()")
 
         _als_zweite_person_speichern(e2e_env, "E2E-Live-Notiz von Nutzer A")
@@ -332,7 +299,7 @@ class TestSchichtnotizLiveRefresh:
         self, staff_page, base_url, leere_notizen, e2e_env
     ):
         page = staff_page
-        page.goto(f"{base_url}/handover/", wait_until="domcontentloaded")
+        page.goto(f"{base_url}/?view=uebergabe", wait_until="domcontentloaded")
         page.evaluate("() => window.zeitstromWatch.checkNow()")
         textfeld = page.locator("[data-testid='handover-note-current'] textarea")
         textfeld.fill("E2E-Ungespeicherter Entwurf")
@@ -371,7 +338,7 @@ class TestSchreibenBisZurFolgeschicht:
         eingefroren sind (E-01), behaelt die Notiz ihre Identitaet.
         """
         page = staff_page
-        page.goto(f"{base_url}/handover/", wait_until="domcontentloaded")
+        page.goto(f"{base_url}/?view=uebergabe", wait_until="domcontentloaded")
         _speichern(page, "handover-note-current", "E2E-Notiz der abgebenden Schicht")
         expect(page.locator("[data-testid='handover-note-current']")).to_contain_text(
             "E2E-Notiz der abgebenden Schicht"
@@ -397,7 +364,7 @@ class TestSchreibenBisZurFolgeschicht:
             " print('ok')",
         )
 
-        page.goto(f"{base_url}/handover/", wait_until="domcontentloaded")
+        page.goto(f"{base_url}/?view=uebergabe", wait_until="domcontentloaded")
         abgebend = page.locator("[data-testid='handover-note-previous']")
         expect(abgebend).to_be_visible()
         expect(abgebend).to_contain_text("E2E-Notiz der abgebenden Schicht")
@@ -417,14 +384,14 @@ class TestSchreibenBisZurFolgeschicht:
         nach dem Neuladen wieder im abgebenden Block — nicht im laufenden.
         """
         page = staff_page
-        page.goto(f"{base_url}/handover/", wait_until="domcontentloaded")
+        page.goto(f"{base_url}/?view=uebergabe", wait_until="domcontentloaded")
         abgebend = page.locator("[data-testid='handover-note-previous']")
         expect(abgebend).to_be_visible()
 
         expect(abgebend).to_contain_text("Übergabenotiz vom Vortag")
         _speichern(page, "handover-note-previous", "E2E-Kalendernotiz von gestern")
 
-        page.goto(f"{base_url}/handover/", wait_until="domcontentloaded")
+        page.goto(f"{base_url}/?view=uebergabe", wait_until="domcontentloaded")
         expect(page.locator("[data-testid='handover-note-previous']")).to_contain_text("E2E-Kalendernotiz von gestern")
         laufend = page.locator("[data-testid='handover-note-current']")
         assert laufend.locator("textarea").input_value() == ""
@@ -433,7 +400,7 @@ class TestSchreibenBisZurFolgeschicht:
         """E-04 im Browser: der HTMX-Austausch darf den Vortext nicht wegraeumen."""
         page = staff_page
         page.goto(
-            f"{base_url}/handover/?date={VERGANGENES_DATUM}&time_filter={alte_notiz}",
+            f"{base_url}/?view=uebergabe&date={VERGANGENES_DATUM}&time_filter={alte_notiz}",
             wait_until="domcontentloaded",
         )
         expect(page.locator("[data-testid='handover-note-previous']")).to_contain_text(
@@ -452,7 +419,7 @@ class TestSchichtnotizBedienung:
 
     def test_label_ist_an_das_textfeld_gebunden(self, staff_page, base_url, leere_notizen):
         page = staff_page
-        page.goto(f"{base_url}/handover/", wait_until="domcontentloaded")
+        page.goto(f"{base_url}/?view=uebergabe", wait_until="domcontentloaded")
         textfeld = page.locator("[data-testid='handover-note-current'] textarea")
         expect(textfeld).to_be_visible()
         feld_id = textfeld.get_attribute("id")
@@ -461,7 +428,7 @@ class TestSchichtnotizBedienung:
     def test_tastaturweg_vom_textfeld_zum_speichern(self, staff_page, base_url, leere_notizen):
         """Tab führt vom Textfeld direkt auf den Speichern-Knopf (2.1.1)."""
         page = staff_page
-        page.goto(f"{base_url}/handover/", wait_until="domcontentloaded")
+        page.goto(f"{base_url}/?view=uebergabe", wait_until="domcontentloaded")
         textfeld = page.locator("[data-testid='handover-note-current'] textarea")
         textfeld.focus()
         page.keyboard.press("Tab")
@@ -472,7 +439,7 @@ class TestSchichtnotizBedienung:
     def test_fokus_liegt_nach_dem_speichern_wieder_im_textfeld(self, staff_page, base_url, leere_notizen):
         """Nach dem HTMX-Swap kehrt der Fokus an das Ausgangselement zurück (2.4.3)."""
         page = staff_page
-        page.goto(f"{base_url}/handover/", wait_until="domcontentloaded")
+        page.goto(f"{base_url}/?view=uebergabe", wait_until="domcontentloaded")
         _speichern(page, "handover-note-current", "E2E-Fokusprobe")
         # Der Fokus gehoert in das Feld, aus dem gespeichert wurde — nicht in
         # das erste Textfeld der Seite (das waere die abgebende Schicht).
@@ -480,10 +447,10 @@ class TestSchichtnotizBedienung:
 
     def test_statusmeldung_wird_hoeflich_angesagt(self, staff_page, base_url, leere_notizen):
         page = staff_page
-        page.goto(f"{base_url}/handover/", wait_until="domcontentloaded")
+        page.goto(f"{base_url}/?view=uebergabe", wait_until="domcontentloaded")
         block = page.locator("[data-testid='handover-note-current']")
         block.locator("textarea").fill("E2E-Statusprobe")
-        with page.expect_response(lambda r: "/handover/note/" in r.url and r.request.method == "POST"):
+        with page.expect_response(lambda r: "/uebergabe/notiz/" in r.url and r.request.method == "POST"):
             block.locator("button[type='submit']").click()
         expect(page.locator("[data-testid='handover-note-current'] textarea")).to_have_value("E2E-Statusprobe")
         status = page.locator("[data-testid='handover-note-status']")

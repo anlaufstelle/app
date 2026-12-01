@@ -31,10 +31,10 @@ def helper():
     ],
 )
 def test_helper_refuses_other_settings_and_databases(
-    helper, settings, django_assert_num_queries, capsys, seed_allowed, database
+    helper, settings, monkeypatch, django_assert_num_queries, capsys, seed_allowed, database
 ):
     settings.SEED_ALLOWED = seed_allowed
-    settings.DATABASES["default"] = {**settings.DATABASES["default"], "NAME": database}
+    monkeypatch.setitem(settings.DATABASES, "default", {**settings.DATABASES["default"], "NAME": database})
 
     with django_assert_num_queries(0), pytest.raises(SystemExit, match="isolated anlaufstelle_perf"):
         helper.main()

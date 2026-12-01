@@ -13,7 +13,7 @@ brauchen die Rohdaten, die nicht im Datensatz landen (nicht zugeordnete
 Dokumenttypen, Ereignisse ohne Personenbezug).
 
 :meth:`SampleReport1Backend.prepare_export` legt die K-Anon-Suppression des
-PDF-Pfads (:func:`~core.reporting.external_report.suppress_sample_report_1_stats`,
+PDF-Pfads (:func:`~core.services.dashboard.external_report.suppress_sample_report_1_stats`,
 Refs #1278) auf Export und Panel-Vorschau — ``build_dataset`` selbst bleibt
 roh, damit die Snapshot-Payload unveraendert bleibt.
 """
@@ -27,7 +27,6 @@ from django.utils.text import format_lazy
 from django.utils.translation import gettext_lazy as _
 
 from core.models import Client, Event
-from core.modules import module_enabled
 from core.reporting.base import (
     EXCLUDED_KEY,
     BindungsEintrag,
@@ -38,9 +37,14 @@ from core.reporting.base import (
     TypBindung,
     stamp_threshold,
 )
-from core.reporting.data_source import MAPPED_EVENTS, PERSONS_KEY
-from core.reporting.external_report import _get_threshold, suppress_sample_report_1_stats
+from core.reporting.data_source import MAPPED_EVENTS
 from core.reporting.registry import get_report_key_vocabulary, register_backend
+
+# Modul-Ebenen-Import ist zyklusfrei: ``core.services.dashboard`` verweist
+# nirgends zur Importzeit auf ``core.reporting`` — der einzige Rueckverweis
+# (``core.services.system.export``) ist ein lokaler Import in der Funktion.
+from core.services.dashboard.external_report import _get_threshold, suppress_sample_report_1_stats
+from core.services.dashboard.statistics import PERSONS_KEY
 
 # Die Typ-Bindung dieses Berichts (E1, Refs #1824): welcher Dokumentationstyp
 # in welche Berichtskategorie faellt — EINE Deklaration, aus der Aufloesung
@@ -262,7 +266,6 @@ class SampleReport1Backend(DatasetBackend):
     # anpassbare Beispielvorlage, kein Formular einer bestimmten Behoerde.
     name = _("Beispiel-Sachbericht")
     disclosure_dimensions = frozenset({"event_counts"})
-    supports_column_settings = False  # The PDF uses a dedicated layout, not the record columns.
     description = _("Fasst die Ereignisse mit Berichtszuordnung zu den Kategorien eines Sachberichts zusammen.")
     snapshot_enabled = True
     # K3-A3 (Refs #1770): Die ``records``-Projektion sind die Berichtskategorien
@@ -462,7 +465,7 @@ class SampleReport1Backend(DatasetBackend):
 
         # (b) Ereignisse ohne Personenbezug — die Luecke in by_age_cluster
         # und unique_clients.
-        if counts["without_client"] and module_enabled(facility, "clients"):
+        if counts["without_client"]:
             share = round(counts["without_client"] * 100 / counts["events_in_period"])
             issues.append(
                 CompletenessIssue(
@@ -513,10 +516,6 @@ class SampleReport1Backend(DatasetBackend):
         # Transparenz analog ``build_external_report``-Metadaten: der Empfaenger
         # soll erkennen, ab welcher Fallzahl unterdrueckt wurde.
         summary = stamp_threshold(summary, threshold)
-        people_enabled = module_enabled(facility, "clients")
-        if not people_enabled:
-            for key in ("by_age_cluster", "unique_clients", "unique_clients_data_source"):
-                summary.pop(key, None)
 
         records = [{"category": row["name"], "count": row["count"]} for row in summary["by_category"]]
 
@@ -528,7 +527,6 @@ class SampleReport1Backend(DatasetBackend):
         completeness = [
             CompletenessIssue(code, _SUPPRESSED_MESSAGES[code], _ISSUE_SEVERITIES[code], count=None)
             for code in _EXPORT_ISSUE_CODES
-            if people_enabled or code != "events_without_client"
         ]
 
         return dataclasses.replace(result, records=records, summary=summary, completeness=completeness)

@@ -83,26 +83,6 @@ class TestHelpPages:
         assert 'href="/hilfe/arbeitszentrale/"' in body
         assert 'href="/hilfe/startseite/"' not in body
 
-    @pytest.mark.parametrize(
-        "role,href,label",
-        [
-            ("assistant_user", "/", "Startseite"),
-            ("staff_user", "/", "Startseite"),
-            ("admin_user", "/", "Startseite"),
-            ("lead_user", "/", "Arbeitszentrale"),
-            ("super_admin_user", "/system/", "Systembereich"),
-        ],
-    )
-    def test_overview_back_link_returns_to_the_role_home(self, client, request, role, href, label):
-        """Refs #2991: the help returns to the start page like the error pages, not to the timeline."""
-        client.force_login(request.getfixturevalue(role))
-        body = client.get(reverse("core:help_overview")).content.decode()
-        match = re.search(r'<a href="([^"]+)"[^>]*data-testid="back-link"[^>]*>(.*?)</a>', body, re.S)
-        assert match, "back link of the help overview not found"
-        assert match.group(1) == href
-        assert label in unescape(re.sub(r"<[^>]+>", "", match.group(2)))
-        assert "Zeitstrom" not in unescape(re.sub(r"<[^>]+>", "", match.group(2)))
-
     def test_overview_is_login_required(self, client):
         response = client.get(reverse("core:help_overview"))
 
@@ -140,19 +120,6 @@ class TestHelpPages:
         assert "Allgemeine Kennzahlen" in body
         assert "Ereignisliste (intern)" in body
         assert "Unterdrückung, Grundgesamtheit und Datenquelle" in body
-        assert "Balkendiagramm" in body
-        assert "Daten als Tabelle" in body
-        assert "Lücke" in body
-
-    def test_administration_help_explains_report_display_settings(self, client, admin_user):
-        client.force_login(admin_user)
-
-        response = client.get(reverse("core:help_page", kwargs={"slug": "verwaltung"}))
-
-        assert response.status_code == 200
-        body = response.content.decode()
-        assert "welche Typen und Felder einen Bericht speisen" in body
-        assert "Berichtskarten ausblenden" in body
 
     def test_timeline_help_explains_contacts_list_and_search_limits(self, client, staff_user):
         """Explain the contacts entry and its limited search scope (Refs #2521)."""

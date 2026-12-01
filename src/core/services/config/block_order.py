@@ -3,12 +3,10 @@
 from __future__ import annotations
 
 from collections import defaultdict
-from collections.abc import Iterable
-from uuid import UUID
 
 from django.db import transaction
 from django.db.models import Case as CaseExpr
-from django.db.models import F, IntegerField, Max, Q, When
+from django.db.models import IntegerField, Max, When
 from django.db.models.functions import Coalesce
 from django.utils.translation import gettext as _
 
@@ -61,21 +59,16 @@ def _block_sort_key(block: dict) -> tuple:
     return (dtf.sort_order, 1, dtf.field_template.name, str(dtf.pk))
 
 
-def _without_article_core_fields(assignments):
-    """Drop the fixed core fields of article types from an assignment queryset."""
-    from core.services.knowledge_schema import FIELD_TYPES
-
-    return assignments.exclude(
-        document_type__entity_type=DocumentType.EntityType.KNOWLEDGE, field_template__slug__in=FIELD_TYPES
-    )
-
-
 def configurable_assignments(doc_type: DocumentType):
     """Assignments the field board manages: all but the fixed core fields of an article type.
 
     Filters in the query because callers pass a document type or its id.
     """
-    return _without_article_core_fields(DocumentTypeField.objects.filter(document_type=doc_type))
+    from core.services.knowledge_schema import FIELD_TYPES
+
+    return DocumentTypeField.objects.filter(document_type=doc_type).exclude(
+        document_type__entity_type=DocumentType.EntityType.KNOWLEDGE, field_template__slug__in=FIELD_TYPES
+    )
 
 
 def iter_blocks_in_order(doc_type: DocumentType) -> list[dict]:
@@ -113,32 +106,13 @@ def iter_fields_in_block_order(doc_type: DocumentType) -> list[DocumentTypeField
     Reihenfolge (:meth:`DynamicEventDataForm.grouped_fields` flach ausgerollt)
     — gemeinsame Wahrheitsquelle für Offline-Serialisierung und Feed-Vorschau.
     """
-    return fields_by_type_in_block_order([doc_type.pk]).get(doc_type.pk, [])
-
-
-def fields_by_type_in_block_order(doc_type_ids: Iterable[UUID]) -> dict[UUID, list[DocumentTypeField]]:
-    """Load the fields of a page of documentation types in a single query."""
-    assignments = (
-        _without_article_core_fields(DocumentTypeField.objects.filter(document_type_id__in=doc_type_ids))
-        .filter(Q(field_group__isnull=True) | Q(field_group__document_type_id=F("document_type_id")))
-        .select_related("field_group", "field_template")
-    )
-    fields_by_type: dict[UUID, list[DocumentTypeField]] = defaultdict(list)
-    for assignment in assignments:
-        fields_by_type[assignment.document_type_id].append(assignment)
-
-    def order(field):
-        if field.field_group_id is None:
-            return (*_block_sort_key({"kind": "field", "field": field}), 0, "")
-        return (
-            *_block_sort_key({"kind": "group", "group": field.field_group}),
-            field.sort_order,
-            str(field.pk),
-        )
-
-    for fields in fields_by_type.values():
-        fields.sort(key=order)
-    return fields_by_type
+    result: list[DocumentTypeField] = []
+    for block in iter_blocks_in_order(doc_type):
+        if block["kind"] == "group":
+            result.extend(block["fields"])
+        else:
+            result.append(block["field"])
+    return result
 
 
 def block_ordered_dtf_queryset(doc_type: DocumentType):
