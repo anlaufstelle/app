@@ -11,21 +11,79 @@
 {# inbox_content.html/_workitem_row.html (Titel, Status-/Prioritaets-Badges,    #}
 {# Faelligkeit, Person). SW-Precache + Flip kommt W3-E.                         #}
 <div data-testid="offline-workitem-list"
-     x-data="offlineWorkItemList" x-init="load">
+     x-data="offlineWorkItemList" x-init="load"
+     @offline-sync-finished.window="load"
+     data-open-label="{% trans 'Offen' %}"
+     data-in-progress-label="{% trans 'In Bearbeitung' %}"
+     data-done-label="{% trans 'Erledigt' %}"
+     data-confirm-done="{% trans 'Aufgabe als erledigt markieren? Die Aufgabe wird als erledigt gespeichert und erscheint nicht mehr bei offenen Aufgaben.' %}"
+     data-confirm-dismiss="{% trans 'Aufgabe als nicht relevant schließen? Sie wird als verworfen markiert und erscheint nicht mehr bei den offenen Aufgaben. Sie wird nicht gelöscht und bleibt weiterhin nachvollziehbar.' %}"
+     data-recent-done-label="{% trans 'Erledigt in den letzten 7 Tagen' %}">
 
     <div class="mb-3 flex items-center gap-2">
         <span class="badge bg-yellow-100 text-yellow-800">{% trans "Offline-Ansicht" %}</span>
     </div>
     {# Verstaerkter Hinweis: die Liste ist bewusst nur ein Ausschnitt (nur die   #}
     {# offline mitgenommenen/erfassten Aufgaben, nicht der gesamte Bestand).     #}
-    <p class="mb-4 text-[13px] text-ink-muted" data-testid="offline-workitem-list-hint">
+    <p class="mb-4 text-[13px] text-ink-muted" x-show="ready" x-cloak data-testid="offline-workitem-list-hint">
         {% trans "Dies ist ein lokaler Ausschnitt der offline mitgenommenen Aufgaben — nicht der vollständige Aufgabenbestand." %}
     </p>
+
+    <div class="list-toolbar flex flex-wrap gap-3 mb-5" x-show="ready" x-cloak role="group" aria-label="{% trans 'Aufgaben filtern' %}">
+        <label class="min-w-0 text-sm">{% trans "Typ" %}
+            <select name="item_type" class="block min-h-[44px] max-w-full" x-model="filters.item_type" @change="filterChanged">
+                <option value="">{% trans "Alle" %}</option>
+                {% for value, label in item_type_choices %}<option value="{{ value }}">{{ label }}</option>{% endfor %}
+            </select>
+        </label>
+        <label class="min-w-0 text-sm">{% trans "Priorität" %}
+            <select name="priority" class="block min-h-[44px] max-w-full" x-model="filters.priority" @change="filterChanged">
+                <option value="">{% trans "Alle" %}</option>
+                {% for value, label in priority_choices %}<option value="{{ value }}">{{ label }}</option>{% endfor %}
+            </select>
+        </label>
+        <label class="min-w-0 text-sm">{% trans "Zugewiesen an" %}
+            <select name="assigned_to" class="block min-h-[44px] max-w-full" x-model="filters.assigned_to" @change="filterChanged">
+                <option value="mine_team" :disabled="noAccount">{% trans "Mir & unzugewiesene" %}</option>
+                <option value="me" :disabled="noAccount">{% trans "Mir zugewiesen" %}</option>
+                <option value="all">{% trans "Alle" %}</option>
+                <template x-for="user in assignableUsers" :key="user.pk">
+                    <option :value="user.pk" x-text="user.name"></option>
+                </template>
+            </select>
+        </label>
+        <label class="min-w-0 text-sm">{% trans "Fälligkeit" %}
+            <select name="due" class="block min-h-[44px] max-w-full" x-model="filters.due" @change="filterChanged">
+                <option value="">{% trans "Alle" %}</option>
+                {% for value, label in due_filter_choices %}<option value="{{ value }}">{{ label }}</option>{% endfor %}
+            </select>
+        </label>
+        <label class="min-w-0 text-sm">{% trans "Status" %}
+            <select name="status" class="block min-h-[44px] max-w-full" x-model="filters.status" @change="filterChanged">
+                <option value="">{% trans "Alle" %}</option>
+                {% for value, label in status_filter_choices %}<option value="{{ value }}">{{ label }}</option>{% endfor %}
+            </select>
+        </label>
+        <label class="min-w-0 text-sm" x-show="showDonePeriod">{% trans "Zeitraum (Erledigt)" %}
+            <select name="done_period" class="block min-h-[44px] max-w-full" x-model="filters.done_period" @change="filterChanged">
+                {% for value, label in done_period_choices %}<option value="{{ value }}">{{ label }}</option>{% endfor %}
+            </select>
+        </label>
+    </div>
 
     {# Ladezustand — nur bis der verschluesselte Store gelesen ist. #}
     <div x-show="loading" x-cloak class="py-8 text-center text-ink-muted" data-testid="offline-workitem-list-loading">
         {% trans "Lade Offline-Daten..." %}
     </div>
+    <p x-show="moduleDisabled" x-cloak class="card p-4">{% trans "Aufgaben sind für diese Einrichtung deaktiviert." %}</p>
+
+    <div x-show="failed" x-cloak role="alert" class="mb-4 text-sm text-red-600">
+        {% trans "Offline-Speicher nicht verfügbar." %}
+        <button type="button" class="inline-flex min-h-[44px] items-center underline" @click="load">{% trans "Erneut versuchen" %}</button>
+    </div>
+    <p x-show="statusError" x-cloak role="alert" class="mb-4 text-sm text-red-600">
+        {% trans "Die Änderung konnte nicht gespeichert werden. Bitte versuchen Sie es erneut." %}
+    </p>
 
     {# Leerzustand — 1:1 wie die Online-Inbox (_empty_state, icon=clipboard). #}
     <template x-if="isEmpty">
@@ -34,7 +92,10 @@
 
     {# role=table + Pseudo-row/columnheader/cell auf der CSS-Grid-Liste —        #}
     {# gespiegelt aus partials/table.html-Konvention (Refs #812 C-45). #}
-    <div x-show="hasWorkItems" x-cloak class="workitem-list list-frame" role="table" aria-label="{% trans 'Aufgaben' %}">
+    <template x-for="group in groups" :key="group.key">
+    <section x-show="ready" x-cloak class="mb-6" :data-testid="group.key">
+    <h2 class="mb-3 text-[12px] font-bold uppercase tracking-wider text-ink-muted" x-text="group.title"></h2>
+    <div class="workitem-list list-frame" role="table" :aria-label="group.title">
         {# Desktop-Header — nur ab sm: sichtbar. #}
         <div role="row" class="hidden sm:grid sm:grid-cols-[minmax(0,10rem)_minmax(0,2.5fr)_minmax(0,1.5fr)_minmax(0,1fr)_minmax(0,1fr)] gap-4 px-4 py-2.5 text-[12px] font-bold text-ink-muted uppercase tracking-wider bg-canvas border-b border-subtle-soft rounded-t-[9px]">
             <div role="columnheader">ID</div>
@@ -45,7 +106,7 @@
         </div>
 
         <div role="rowgroup" class="p-2 sm:p-0 sm:overflow-hidden sm:rounded-b-[9px] sm:divide-y sm:divide-subtle-soft space-y-2 sm:space-y-0">
-            <template x-for="wi in workitems" :key="wi.pk">
+            <template x-for="wi in group.rows" :key="wi.pk">
                 <div role="row"
                      class="bg-surface border border-subtle-soft rounded-[10px] p-3 sm:p-0 sm:border-0 sm:rounded-none hover:shadow-xs sm:hover:shadow-none sm:hover:bg-canvas transition-colors"
                      data-testid="offline-workitem-row" :data-pk="wi.pk">
@@ -54,7 +115,16 @@
                         {# Aufgabe: Titel + Typ-/Prioritaets-/Sync-Badges. #}
                         <div role="cell" class="min-w-0">
                             <div class="flex items-center gap-2 flex-wrap">
-                                <span class="text-[14px] font-semibold text-ink truncate" x-text="wi.title"></span>
+                                <template x-if="wi.editHref">
+                                    <a :href="wi.editHref" class="inline-flex min-h-[44px] items-center break-words text-[14px] font-semibold text-accent hover:underline"
+                                       data-testid="offline-workitem-edit-link" x-text="wi.title"></a>
+                                </template>
+                                <template x-if="wi.readOnly">
+                                    <div class="min-w-0">
+                                        <span class="break-words text-[14px] font-semibold text-ink" x-text="wi.title"></span>
+                                        <div class="text-[12px] text-ink-muted">{% trans "Keine Berechtigung für diese Aufgabe." %}</div>
+                                    </div>
+                                </template>
                                 {# Item-Typ (Hinweis hebt sich vom Standard-„Aufgabe" ab). #}
                                 <span x-show="wi.itemTypeHint" x-cloak
                                       class="inline-flex items-center px-1.5 py-0.5 rounded-full text-[12px] font-semibold bg-canvas border border-subtle text-ink-muted">
@@ -111,6 +181,16 @@
                                   class="inline-flex items-center px-2 py-0.5 rounded-full text-[12px] font-semibold bg-canvas border border-subtle text-ink-muted">
                                 {% trans "Verworfen" %}
                             </span>
+                            <template x-if="wi.canChangeStatus">
+                                <select class="block min-h-[44px] max-w-full text-sm" :data-pk="wi.pk" data-testid="offline-workitem-status"
+                                        aria-label="{% trans 'Status ändern' %}" :disabled="savingStatus" @change="changeStatus">
+                                    <option value="">{% trans "Status ändern" %}</option>
+                                    <template x-if="wi.statusOpen"><option value="in_progress">{% trans "Übernehmen" %}</option></template>
+                                    <option value="done">{% trans "Als erledigt markieren" %}</option>
+                                    <template x-if="wi.statusOpen"><option value="dismissed">{% trans "Als nicht relevant schließen" %}</option></template>
+                                    <template x-if="wi.statusInProgress"><option value="open">{% trans "Zurücksetzen" %}</option></template>
+                                </select>
+                            </template>
                         </div>
 
                         {# Faelligkeit — vorformatiert (Mono, „–" ohne Datum). #}
@@ -120,6 +200,8 @@
             </template>
         </div>
     </div>
+    </section>
+    </template>
 </div>
 {% endblock %}
 

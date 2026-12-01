@@ -82,6 +82,17 @@ with connection.cursor() as cursor:
             normalize = subprocess.run([sys.executable, "manage.py", "normalize_db_ownership"])
             if normalize.returncode != 0:
                 result = normalize
+        # Refs #2922: one initial statistics snapshot run after installation and migrations,
+        # so the compliance card gets a real success marker right away. The command skips as
+        # soon as a successful installation run exists (from this step or the monthly cron).
+        # A failure does not stop the deploy; the next migrate job repeats the run.
+        if result.returncode == 0:
+            initial = subprocess.run([sys.executable, "manage.py", "create_statistics_snapshots", "--initial"])
+            if initial.returncode != 0:
+                sys.stderr.write(
+                    "WARN: Initial statistics snapshot run failed (Refs #2922) — the deploy continues; "
+                    "the next migrate job repeats the run. Ops runbook § 3.2.\n"
+                )
     finally:
         cursor.execute("SELECT pg_advisory_unlock(1)")
 sys.exit(result.returncode)

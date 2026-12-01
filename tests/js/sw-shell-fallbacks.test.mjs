@@ -112,8 +112,8 @@ const ALL_SHELLS = {
     "/offline/zeitstrom/": "zeitstrom-shell",
 };
 
-async function offlineNavigate(url, entries = ALL_SHELLS, headers = {}) {
-    const { handlers } = workerContext(offlineFetch(), cachesWith(entries));
+async function offlineNavigate(url, entries = ALL_SHELLS, headers = {}, fetchImpl = offlineFetch()) {
+    const { handlers } = workerContext(fetchImpl, cachesWith(entries));
     // This route contract starts after the authenticated page reports DE.
     let languageTask;
     handlers.message({ data: { type: "SET_SHELL_LANGUAGE", language: "de" }, waitUntil: value => { languageTask = value; } });
@@ -123,6 +123,70 @@ async function offlineNavigate(url, entries = ALL_SHELLS, headers = {}) {
 }
 
 describe("Offline-Fallback-Kette (Navigationen ohne Netz)", () => {
+    it("serves a known local page during an upstream outage and preserves an explicit maintenance response", async () => {
+        const url = `${ORIGIN}/clients/?stage=qualified`;
+        const outage = await offlineNavigate(url, ALL_SHELLS, {}, async () => new Response("proxy error", { status: 503 }));
+        expect(outage.body).toBe("cached:client-list-shell");
+        const maintenance = await offlineNavigate(url, ALL_SHELLS, {}, async () =>
+            new Response("maintenance", { status: 503, headers: { "Retry-After": "60" } }));
+        expect(maintenance.body).toBe("maintenance");
+    });
+
+    it("precaches both localized neutral shell variants without account credentials", async () => {
+        const addAll = vi.fn(async () => {});
+        const { handlers } = workerContext(offlineFetch(), { open: async () => ({ addAll }) });
+        let install;
+        handlers.install({ waitUntil: job => { install = job; } });
+        await install;
+        const files = addAll.mock.calls[0][0];
+        const shells = files.filter(file => file instanceof Request && file.url.includes("?shell_language="));
+        expect(shells).toHaveLength(Object.keys(ALL_SHELLS).length * 2 + 2);
+        expect(shells.every(request => request.credentials === "omit")).toBe(true);
+        expect(files).toContain("/static/js/offline-shell.js");
+    });
+
+    // Refs #2789: with the task module switched off, the authenticated task
+    // shells answer 404. One credentialed shell would make addAll reject the
+    // whole install, so every shell entry, bare or localized, omits cookies.
+    it("precaches every shell entry, including the bare task shells, without account credentials", async () => {
+        const addAll = vi.fn(async () => {});
+        const { handlers } = workerContext(offlineFetch(), { open: async () => ({ addAll }) });
+        let install;
+        handlers.install({ waitUntil: job => { install = job; } });
+        await install;
+        const files = addAll.mock.calls[0][0];
+        const shellEntries = files.filter(file =>
+            new URL(typeof file === "string" ? file : file.url, ORIGIN).pathname.startsWith("/offline/"));
+        const credentialed = shellEntries.filter(file => !(file instanceof Request) || file.credentials !== "omit");
+        expect(credentialed).toEqual([]);
+        const bare = shellEntries.map(file => file.url).filter(url => !url.includes("?"));
+        expect(bare).toEqual(expect.arrayContaining([
+            `${ORIGIN}/offline/workitem-shell/`,
+            `${ORIGIN}/offline/workitems/`,
+            `${ORIGIN}/offline/`,
+            `${ORIGIN}/offline/conflicts/`,
+        ]));
+        // Static assets keep their plain path; they are public anyway.
+        expect(files).toContain("/static/js/offline-workitem-list.js");
+    });
+
+    it("repairs missing bare task shells without account credentials", async () => {
+        const addAll = vi.fn(async () => {});
+        const cache = { match: async () => undefined, addAll, put: async () => {} };
+        const { handlers } = workerContext(offlineFetch(), {
+            open: async () => cache,
+            match: async () => undefined,
+            keys: async () => [],
+            delete: async () => true,
+        });
+        let task;
+        handlers.message({ data: { type: "CHECK_PRECACHE" }, waitUntil: value => { task = value; } });
+        await task;
+        const requested = addAll.mock.calls.flatMap(call => call[0]);
+        const bareTaskShell = requested.find(file => typeof file !== "string" && file.url === `${ORIGIN}/offline/workitems/`);
+        expect(bareTaskShell?.credentials).toBe("omit");
+        expect(requested).not.toContain("/offline/workitems/");
+    });
     it("HX-Partial-GET bekommt das kompakte Banner, NIE eine Voll-Shell", async () => {
         const { status, body } = await offlineNavigate(`${ORIGIN}/clients/`, ALL_SHELLS, {
             "HX-Request": "true",
@@ -159,6 +223,11 @@ describe("Offline-Fallback-Kette (Navigationen ohne Netz)", () => {
         expect(body).toBe("cached:workitem-shell");
     });
 
+    it("/workitems/<pk>/edit/ bekommt dieselbe neutrale Aufgabenmaske", async () => {
+        const { body } = await offlineNavigate(`${ORIGIN}/workitems/${UUID}/edit/?back=%2Fworkitems%2F`);
+        expect(body).toBe("cached:workitem-shell");
+    });
+
     it("/clients/ bekommt den Personenlisten-Shell", async () => {
         const { body } = await offlineNavigate(`${ORIGIN}/clients/`);
         expect(body).toBe("cached:client-list-shell");
@@ -169,9 +238,26 @@ describe("Offline-Fallback-Kette (Navigationen ohne Netz)", () => {
         expect(body).toBe("cached:workitem-list-shell");
     });
 
-    it("die Wurzel-URL / bekommt die Zeitstrom-Chronik-Shell", async () => {
+    it("serves the chronology at its canonical URL with filters", async () => {
+        const { body } = await offlineNavigate(`${ORIGIN}/timeline/?date=2026-11-29`);
+        expect(body).toBe("cached:zeitstrom-shell");
+    });
+
+    it("serves the chronology at the home URL, the installed app's start URL", async () => {
         const { body } = await offlineNavigate(`${ORIGIN}/`);
         expect(body).toBe("cached:zeitstrom-shell");
+    });
+
+    it("serves the chronology at the home URL with a saved filter link", async () => {
+        const { body } = await offlineNavigate(`${ORIGIN}/?date=2026-11-29&time_filter=all`);
+        expect(body).toBe("cached:zeitstrom-shell");
+    });
+
+    it("keeps the former page address and the second home address on the neutral offline page", async () => {
+        for (const path of ["/zeitstrom/", "/start/", "/timeline/extra/"]) {
+            const { body } = await offlineNavigate(`${ORIGIN}${path}`);
+            expect(body).toBe("cached:fallback-home");
+        }
     });
 
     it("sonstige URLs: erst der URL-genaue Cache-Treffer …", async () => {

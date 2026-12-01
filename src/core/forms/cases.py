@@ -8,7 +8,8 @@ from django.utils.translation import gettext_lazy as _
 from core.forms.dynamic import DynamicDataForm, configure_entity_document_type
 from core.forms.mixins import PinnedClientMixin, TailwindFormMixin
 from core.models import Case, DocumentType, User
-from core.services.case.cases import case_form_state_token
+from core.modules import module_enabled
+from core.services.case.cases import CLOSED_CASE_BUDGET_LOCKED, case_form_state_token
 from core.services.entity_details import changes_hidden_source_values, visible_stored_details
 
 
@@ -25,6 +26,10 @@ class DynamicCaseDataForm(DynamicDataForm):
     """
 
 
+# A plausibility cap for the input; the column itself allows more (Refs #2800).
+MAX_TIME_BUDGET_MINUTES = 10_000 * 60
+
+
 class CaseForm(TailwindFormMixin, PinnedClientMixin, forms.ModelForm):
     """Form for creating and editing cases."""
 
@@ -36,6 +41,8 @@ class CaseForm(TailwindFormMixin, PinnedClientMixin, forms.ModelForm):
             "required": _("Bitte eine Person auswählen — Fälle müssen einer Person zugeordnet sein."),
         },
     )
+    time_budget_hours = forms.IntegerField(label=_("Stunden"), min_value=0, required=False)
+    time_budget_remainder = forms.IntegerField(label=_("Minuten"), min_value=0, max_value=59, required=False)
 
     class Meta:
         model = Case
@@ -64,6 +71,23 @@ class CaseForm(TailwindFormMixin, PinnedClientMixin, forms.ModelForm):
 
     def __init__(self, *args, facility=None, user=None, pinned_client=None, **kwargs):
         super().__init__(*args, **kwargs)
+        # Refs #2807: without the module the form neither shows nor reads the budget.
+        self.time_budget_enabled = module_enabled(facility, "time_budget")
+        self.time_budget_locked = False
+        self.time_budget_locked_message = CLOSED_CASE_BUDGET_LOCKED
+        if not self.time_budget_enabled:
+            del self.fields["time_budget_hours"], self.fields["time_budget_remainder"]
+        else:
+            if self.instance.time_budget_minutes is not None:
+                hours, minutes = divmod(self.instance.time_budget_minutes, 60)
+                self.initial.setdefault("time_budget_hours", hours)
+                self.initial.setdefault("time_budget_remainder", minutes)
+            # #2799: a closed case keeps its budget until it is reopened. The browser
+            # omits disabled inputs; a submitted change is rejected by ``update_case``.
+            self.time_budget_locked = not self.instance._state.adding and self.instance.status == Case.Status.CLOSED
+            if self.time_budget_locked:
+                self.fields["time_budget_hours"].widget.attrs["disabled"] = True
+                self.fields["time_budget_remainder"].widget.attrs["disabled"] = True
         self.facility = facility
         self.user = user
         # Ursprungs-Pinning (Refs #1786): Beim Bearbeiten reicht die View die
@@ -121,6 +145,28 @@ class CaseForm(TailwindFormMixin, PinnedClientMixin, forms.ModelForm):
         if is_editing:
             partial_url = reverse("core:case_fields_partial")
             doc_type_field.widget.attrs["hx-get"] = f"{partial_url}?case={self.instance.pk}"
+
+    def clean(self):
+        data = super().clean() or self.cleaned_data
+        hours = data.pop("time_budget_hours", None)
+        minutes = data.pop("time_budget_remainder", None)
+        keys = ("time_budget_hours", "time_budget_remainder")
+        if not self.time_budget_enabled:
+            return data
+        if any(self.add_prefix(key) in self.data for key in keys) and not any(key in self.errors for key in keys):
+            budget = (hours or 0) * 60 + (minutes or 0) if hours is not None or minutes is not None else None
+            if budget == 0:
+                self.add_error("time_budget_hours", _("Das Zeitbudget muss mindestens eine Minute betragen."))
+            elif budget is not None and budget > MAX_TIME_BUDGET_MINUTES:
+                self.add_error("time_budget_hours", _("Das Zeitbudget darf höchstens 10.000 Stunden betragen."))
+            else:
+                try:
+                    data["time_budget_minutes"] = Case._meta.get_field("time_budget_minutes").clean(
+                        budget, self.instance
+                    )
+                except ValidationError as exc:
+                    self.add_error("time_budget_hours", exc)
+        return data
 
     def clean_client(self):
         # Pin-Guard und Widerrufs-Gate teilt sich der Fall mit Aufgabe und

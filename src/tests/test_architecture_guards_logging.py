@@ -126,9 +126,11 @@ ALLOWLIST = {
     # Refs #2321 (H-2): erst die Verfolgung der Zwischenvariablen macht diese
     # drei Stellen sichtbar — der Name steht nicht im Aufruf selbst, sondern in
     # der kurz vorher gebauten Meldung.
+    # Refs #3134: the loop moved from ``handle`` to ``_snapshot`` (first run after
+    # installation); same single call, same reason.
     (
         "management/commands/create_statistics_snapshots.py",
-        "Command.handle",
+        "Command._snapshot",
         "name",
     ): {
         "count": 1,

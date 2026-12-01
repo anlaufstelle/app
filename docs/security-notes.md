@@ -731,7 +731,7 @@ pro Einrichtung über [`Settings.k_anonymity_threshold`](../src/core/models/sett
 > Personen- und Ereigniszählung ist als akzeptierte Definitionsgrenze (2) unten dokumentiert.
 
 Verdrahtet in den datenschutzfreundlichen externen Berichten
-([`external_report.py`](../src/core/services/dashboard/external_report.py), Refs #921)
+([`external_report.py`](../src/core/reporting/external_report.py), Refs #921)
 und optional im Retention-Löschpfad (`retention_use_k_anonymization`, Refs #780).
 Konzeptionelle Definition mit Beispiel: [Glossar § K-Anonymität im Detail](glossar.md#k-anonymität-im-detail).
 Hintergrund/Trade-offs: [ADR-023](adr/023-k-anonymization-statistik.md).
@@ -744,15 +744,15 @@ Row-Level-Zugriff auf die Rohdaten haben.
 
 **Suppression aktiv (verdrahtet + getestet):**
 
-- On-Screen-**External-Report** `/statistics/external/` (HTML **und** `?format=json`) — [`build_external_report`](../src/core/services/dashboard/external_report.py), Refs #921.
+- On-Screen-**External-Report** `/statistics/external/` (HTML **und** `?format=json`) — [`build_external_report`](../src/core/reporting/external_report.py), Refs #921.
 - **Beispiel-Sachbericht-PDF** (`generate_sample_report_1_pdf` → `suppress_sample_report_1_stats`) — das am ehesten extern zirkulierende Artefakt, Refs #1278.
 - **Halbjahres-Sachbericht-PDF** im Standard-(externen-)Modus (`generate_report_pdf` → `suppress_report_stats`); `?internal=1` mit INTERN-Banner (Lead/Admin) bleibt roh — Security-Review R4.
 - **Randsummen** (`total_contacts`/`total`) unterhalb der Schwelle sind selbst Kleinstfallzahlen und werden ebenfalls unterdrückt — Security-Review R14.
 
 Gemeinsame Logik (Single Source of Truth): `_suppress_small` / `_suppress_stage_dict` /
 `_audit_feasible_span` / `apply_residual_guard` in
-[`external_report.py`](../src/core/services/dashboard/external_report.py), gestützt auf den reinen
-Inferenz-Rechenkern [`disclosure.py`](../src/core/services/dashboard/disclosure.py); die drei
+[`external_report.py`](../src/core/reporting/external_report.py), gestützt auf den reinen
+Inferenz-Rechenkern [`disclosure.py`](../src/core/reporting/disclosure.py); die drei
 Public-Wrapper (`build_external_report`, `suppress_sample_report_1_stats`, `suppress_report_stats`)
 normalisieren nur die jeweilige Datenform — kein Copy-Paste der Suppression selbst. Seit
 #1770 erzwingt das ein Architektur-Guard
@@ -918,7 +918,7 @@ aber die Annahme, auf der der Guard aus K1/K2 rechnet. Beide Maßnahmen gemeinsa
 
 *Status (a): **mitigiert***
 (#1768). `_drop_person_derived_breakdowns`
-in [`external_report.py`](../src/core/services/dashboard/external_report.py) ist ein einzelner,
+in [`external_report.py`](../src/core/reporting/external_report.py) ist ein einzelner,
 benannter Guard mit **einer** Bedingung (`unique_clients < k`), den alle drei Wrapper aufrufen; er
 entfernt dann `by_age_cluster` **und** `by_contact_stage` vollständig aus dem Artefakt — Key weg, nicht
 nur Werte auf `None`. Eine bloß genullte Alterszeile wäre selbst noch die Aussage „in dieser
@@ -987,7 +987,7 @@ in derselben Umsetzungswelle wie K1/K2):
    bestehenden Randsummen-Regel R14 (`total < k` ⇒ Randsumme selbst unterdrücken) und zur
    Sekundär-Suppression A6.1. Ohne die publizierte Randsumme ist die Partition nicht mehr
    auflösbar. Umgesetzt als `drop_person_margin_on_person_suppression` in
-   [`external_report.py`](../src/core/services/dashboard/external_report.py), aufgerufen von allen
+   [`external_report.py`](../src/core/reporting/external_report.py), aufgerufen von allen
    Wrappern; test-gepinnt in
    `test_external_report_service.py::TestPersonenkriteriumInDenWrappern::test_externer_bericht_unterdrueckt_zelle_einer_einzelnen_person`.
    Die Regel ist bewusst **schärfer** als der Fixpunkt-Guard: dessen Kriterium ist der exakte Pin,
@@ -1037,7 +1037,7 @@ ununterscheidbare Unbekannte zu hinterlassen. **Restrisiko ehrlich ausweisen:** 
 Zellen um Faktor ~47, eliminiert sie aber nicht — die Restfälle brauchen den Guard.
 
 *Status: **mitigiert*** (#1767).
-`_canonicalize_suppressed_order` in [`external_report.py`](../src/core/services/dashboard/external_report.py)
+`_canonicalize_suppressed_order` in [`external_report.py`](../src/core/reporting/external_report.py)
 läuft als **einziger** Eingriffspunkt am Ende von `_suppress_small` — nach der Sekundär-Suppression,
 damit der Snapshot-/Hybrid-Pfad nicht driftet. Sichtbare Zeilen behalten ihre count-sortierte
 Reihenfolge, unterdrückte folgen als Block in kanonischer Ordnung (Altersgruppen aus
@@ -1070,7 +1070,7 @@ bleiben" trägt nur, solange die sichtbare Ordnung aus den publizierten Werten *
 stammt — bei identischen publizierten Werten. Der Kanal ist klein (er betrifft nur die drei
 Kategorien mit mehreren Quell-`report_key`s — Beratung, Versorgung, Vermittlung — und sagt nichts über Fallzahlen), aber er ist derselbe
 Kanaltyp, den K5 schließt, und kostenlos zu schließen. `_ORDERS_CANONICAL_FOR_VISIBLE` in
-[`external_report.py`](../src/core/services/dashboard/external_report.py) benennt die Ordnungen, deren
+[`external_report.py`](../src/core/reporting/external_report.py) benennt die Ordnungen, deren
 sichtbare Zeilen mitsortiert werden — heute genau `ORDER_CATEGORY`. `ORDER_DOCUMENT_TYPE` und
 `ORDER_AGE_CLUSTER` bleiben bewusst draußen: deren `-count`-Ordnung ist aus den Werten ablesbar, und
 die Tabellen werden als Rangliste gelesen. Test-gepinnt in
@@ -1153,10 +1153,10 @@ das ist K1, nicht K2.
 
 *Status: **mitigiert*** (#1770,
 **Produktentscheid: Variante „Spanne ≥ 2"**). `_audit_feasible_span` in
-[`external_report.py`](../src/core/services/dashboard/external_report.py) misst die Machbarkeitsspanne
+[`external_report.py`](../src/core/reporting/external_report.py) misst die Machbarkeitsspanne
 statt der Zellenzahl: solange eine unterdrückte Zelle **exakt** zurückrechenbar ist, fällt die
 **kleinste** sichtbare Zelle, danach wird neu gerechnet — bis zum Fixpunkt. Die Spanne kommt aus
-[`disclosure.py`](../src/core/services/dashboard/disclosure.py) (geschlossene Intervallformel, gegen
+[`disclosure.py`](../src/core/reporting/disclosure.py) (geschlossene Intervallformel, gegen
 eine Brute-Force-Aufzählung nachgeprüft). Sechs Eigenschaften tragen das Ergebnis:
 
 * **Schwelle „Spanne ≥ 2" statt „≥ k−1".** Die strengere Variante unterdrückt in 13,5 % der Welten
@@ -1262,7 +1262,7 @@ Testmodell von 403 auf 151 zurück; K5 **vor** dem Guard ist auch utility-seitig
 bräche sie **still** und verschöbe die Disclosure-Fläche.
 
 *Status: **mitigiert*** (#1770).
-`apply_residual_guard` in [`external_report.py`](../src/core/services/dashboard/external_report.py)
+`apply_residual_guard` in [`external_report.py`](../src/core/reporting/external_report.py)
 läuft als **letzter** Schritt jeder Artefakt-Erzeugung, führt die Empfänger-Inferenz über die fertige
 Sicht selbst aus und eskaliert deterministisch, bis kein Befund mehr bleibt:
 
@@ -1361,7 +1361,7 @@ Grundgesamtheit je Tabelle heute gar nicht — das ist nicht nur ein Leck, sonde
 irreführend.
 
 *Status (A1): **mitigiert*** (#1770).
-`with_no_person_row` in [`external_report.py`](../src/core/services/dashboard/external_report.py) hängt
+`with_no_person_row` in [`external_report.py`](../src/core/reporting/external_report.py) hängt
 die Zeile „Ohne Personenbezug" an `by_age_cluster` an — in `build_external_report` und
 `suppress_report_stats`, also in **jedem** Artefakt, das `total_contacts` publiziert. Die drei Auflagen
 sind einzeln verankert:
@@ -1737,6 +1737,12 @@ bräche sie sonst **still**.
 
 ---
 
+### Berichtsdarstellung nach dem Schutz
+
+Vorschau und Export prüfen das durch `prepare_export` geschützte Ergebnis vor der Projektion. Das Balkendiagramm erhält die publizierten Kategorien und Werte in Berichtsreihenfolge. Unterdrückte Zellen bleiben als Lücken gekennzeichnet. Der Browser berechnet weder Summen noch Anteile. Erfolgreiche Exporte dokumentieren die ausgegebenen Spaltenschlüssel in `report_columns`, das feste PDF des Beispiel-Sachberichts liefert diesen Eintrag ohne Spaltenliste. Die Restkanäle über unterschiedliche Grundgesamtheiten und mehrere Freigaben gelten weiterhin.
+
+---
+
 ## TOTP-Secret at rest Fernet-verschlüsselt (Issue #1362)
 
 **Status:** Design-Entscheidung, produktiv verdrahtet ([ADR-031](adr/031-totp-secret-at-rest.md)).
@@ -1953,7 +1959,7 @@ Der verschlüsselte Offline-Store exportiert seine **entschlüsselnden** Aggrega
 
 Eine Kapselung (Closure statt `window`-Global, oder ein Capability-Token) wurde erwogen und **bewusst verworfen**:
 
-- Die UI selbst — Offline-Viewer, In-Place-Zeitstrom (`/`), Aufgabenliste (`/workitems/`) — braucht genau diese entschlüsselnden Aggregatoren. Sie müssten also für den legitimen App-Code erreichbar bleiben und lägen damit im selben JS-Realm; ein Angreifer mit Skriptausführung im Origin käme über dieselben Referenzen (oder direkt an die IndexedDB) heran.
+- Die UI selbst — Offline-Viewer, In-Place-Zeitstrom (`/timeline/`), Aufgabenliste (`/workitems/`) — braucht genau diese entschlüsselnden Aggregatoren. Sie müssten also für den legitimen App-Code erreichbar bleiben und lägen damit im selben JS-Realm; ein Angreifer mit Skriptausführung im Origin käme über dieselben Referenzen (oder direkt an die IndexedDB) heran.
 - Der reale Schutzwall gegen **fremden** JavaScript-Zugriff ist die strikte Content-Security-Policy `script-src 'self'` (kein `'unsafe-inline'`, kein `'unsafe-eval'`; per Architektur-Tests `test_architecture_guards_*` erzwungen, dazu Verbot von `|safe`/`mark_safe()`/Inline-`<script>`). Ohne Skriptausführung im Origin ruft niemand `window.offlineStore` auf.
 - Eine Closure-Kapselung gegen einen Angreifer, der bereits Code im Origin ausführt, ist **Scheinsicherheit**: er liest die entschlüsselten Daten dann direkt aus der (entsperrten) IndexedDB. Die Kapselung würde eine Schutzwirkung suggerieren, die tatsächlich die CSP trägt.
 
@@ -2285,7 +2291,7 @@ Die Shells erben (#1966) das strikt statische [`offline_base.html`](../src/templ
 
 Daraus folgt zwangsläufig, dass die Shells **kein** `<meta name="csrf-token">` mehr tragen: der maskierte Token unterscheidet sich schon zwischen zwei anonymen Abrufen. Die Replay-Konsumenten holen ihn zur Laufzeit vom dedizierten Endpoint (`csrfUtils.refresh()`, #1408) — der zuvor dokumentierte „eingefrorene CSRF-Token" ist damit keine Eigenschaft der Shells mehr. `crypto.js` fällt ohne `data-session-age` auf seinen dokumentierten Default zurück, und der Boot-Purge in `sw-register.js` gated seither auf den Session-Key statt auf `data-user-id`.
 
-Die Navigation der Shells ist eine **feste** Leiste ([`partials/_offline_navigation.html`](../src/templates/partials/_offline_navigation.html)) mit genau den Zielen, die der Service Worker selbst precacht. Die reguläre Navigation kann dort nicht stehen: sie ist rollen- und personenabhängig, und ein Cache-Eintrag friert die Sicht des Erst-Installierenden ein. Die Rollenschranke greift beim Online-Aufruf am Server und beim Replay der Queue.
+Die Shells nutzen die gemeinsame Navigation der Anwendung im Offline-Modus (#3141). Sie wird ohne Konto- und Personenbezug gerendert: Bis auf Zeitstrom und Personenliste stehen die Einträge verborgen und ohne Linkziel im Markup, die Kontosteuerung fehlt. Erst nach dem Entsperren blendet `offline-shell.js` die Ziele ein, die der verschlüsselte Einrichtungs-Snapshot für Rolle und Module vorsieht. Die rollenabhängige Sicht landet so nie im Cache, und die Byte-Gleichheit der Shell bleibt erhalten. Die Rollenschranke greift beim Online-Aufruf am Server und beim Replay der Queue.
 
 ### Grenzen
 

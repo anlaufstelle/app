@@ -173,7 +173,7 @@ class TestCounterReadErrors:
         page.fill('input[name="password"]', SEED_PASSWORD)
         page.click('#login-form button[type="submit"]')
         page.wait_for_url(lambda url: "/login/" not in url, timeout=10000)
-        page.goto(f"{base_url}/", wait_until="domcontentloaded")
+        page.goto(f"{base_url}/timeline/", wait_until="domcontentloaded")
         return context, page
 
     def test_unreadable_change_counter_shows_the_unclear_banner_and_recovers_on_retry(self, browser, base_url):

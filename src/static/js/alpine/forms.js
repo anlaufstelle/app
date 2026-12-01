@@ -5,6 +5,20 @@
  * keine Inline-Objekte). Refs #669, #911.
  */
 
+document.addEventListener("alpine:init", () => {
+    Alpine.data("facilityModules", () => ({
+        init() {
+            this.sync();
+        },
+        sync() {
+            for (const input of this.$el.querySelectorAll("[data-module-parents]")) {
+                const parents = input.dataset.moduleParents.split(" ").filter(Boolean);
+                input.disabled = parents.some(name => !input.form.elements.namedItem(name).checked);
+            }
+        },
+    }));
+});
+
 /*
  * Factory of the two person autocompletes (Refs #1016, #2570).
  * ``_createAutocomplete(extension)`` returns a fresh object per Alpine

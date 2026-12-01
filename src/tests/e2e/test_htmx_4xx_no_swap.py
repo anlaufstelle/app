@@ -146,7 +146,7 @@ class TestTallyCancelForDisabledTypeStaysInPlace:
         document_type_pk = _ensure_number_tally_type(e2e_env)
         try:
             page = lead_page
-            page.goto(f"{base_url}/", wait_until="domcontentloaded")
+            page.goto(f"{base_url}/timeline/", wait_until="domcontentloaded")
 
             tile = page.locator(f"#tally-row-{document_type_pk}")
             expect(tile).to_be_visible(timeout=5000)

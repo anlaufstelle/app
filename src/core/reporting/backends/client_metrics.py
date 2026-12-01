@@ -113,7 +113,7 @@ und ein Pin auf >= *k* Personen ist keine.
 **K4a — dieses Backend publiziert Zahlen, die der Bestands-Guard als „nie
 publiziert" modelliert** (Refs #1770; #1754).
 
-:func:`~core.services.dashboard.external_report._person_partition_cells` baut die
+:func:`~core.reporting.external_report._person_partition_cells` baut die
 Personen-Partition der Bestandsartefakte mit ``published=None`` fuer **jede**
 Zelle, ausdruecklich begruendet mit „Die Personenzahlen werden **nie**
 publiziert" — sie sind dort reine Suppressions-Eingabe und werden von
@@ -160,8 +160,7 @@ from django.utils.translation import gettext_lazy as _
 from core.models import Client, DocumentType, Event
 from core.reporting.base import DatasetBackend, DatasetResult, FieldSpec, project_records, stamp_threshold
 from core.reporting.data_source import PERSONS
-from core.reporting.registry import register_backend
-from core.services.dashboard.external_report import (
+from core.reporting.external_report import (
     ORDER_INPUT,
     _Breakdown,
     _drop_person_derived_breakdowns,
@@ -170,6 +169,7 @@ from core.services.dashboard.external_report import (
     apply_residual_guard,
     drop_person_margin_on_person_suppression,
 )
+from core.reporting.registry import register_backend
 
 # Zaehlschluessel der Aufschluesselung. Bewusst NICHT ``persons``: das ist der
 # reservierte interne Schluessel der zentralen Suppression, der aus jeder
@@ -195,7 +195,9 @@ class ClientMetricsBackend(DatasetBackend):
     """Aktive Personen, Neuaufnahmen und Altersverteilung im Zeitraum."""
 
     name = _("Beispiel: Personen-Kennzahlen")
+    required_module = "clients"
     disclosure_dimensions = frozenset({"person_counts"})
+    value_columns = frozenset({_COUNT_KEY})
     description = _("Zählt die Personen mit mindestens einem Ereignis im Zeitraum, aufgeschlüsselt nach Altersgruppe.")
     snapshot_enabled = False
     # K3-A3 (Refs #1770): Grundgesamtheit sind **Personen** mit mindestens einem

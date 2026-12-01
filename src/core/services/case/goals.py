@@ -9,6 +9,7 @@ from django.utils.translation import gettext_lazy as _
 
 from core.models import Activity, AuditLog
 from core.models.outcome import Milestone, OutcomeGoal
+from core.modules import ensure_module_enabled
 from core.services.audit import audit_event
 from core.services.audit.diff import changed_fields_vs_db
 from core.services.case.state_contract import (
@@ -50,6 +51,7 @@ def create_goal(case, user, title, description=""):
     (:func:`_assert_actor_facility`, vor jeder Sperre, fail-closed).
     """
     _assert_actor_facility(user, case.facility_id)
+    ensure_module_enabled(case.facility_id, "goals")
     locked_case = lock_case_for_write(case)
     title = _validated_title(title)
     goal = OutcomeGoal(
@@ -207,9 +209,9 @@ def create_milestone(goal, user, title, sort_order=0):
     Papierkorb, eine getilgte Akte und die Akte einer Person im Papierkorb ab.
     Ohne ihn liess sich dort noch Meilenstein-Freitext anlegen.
     """
-    _assert_actor_facility(
-        user, OutcomeGoal.objects.filter(pk=goal.pk).values_list("case__facility_id", flat=True).first()
-    )
+    facility_id = OutcomeGoal.objects.filter(pk=goal.pk).values_list("case__facility_id", flat=True).first()
+    _assert_actor_facility(user, facility_id)
+    ensure_module_enabled(facility_id, "goals")
     locked_goal = lock_goal_for_write(goal)
     title = _validated_title(title)
     milestone = Milestone(

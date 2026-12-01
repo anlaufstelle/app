@@ -102,6 +102,7 @@ INVITE_TOKEN_TIMEOUT = env_int("DJANGO_INVITE_TOKEN_TIMEOUT", 3 * 24 * 60 * 60)
 SOURCE_CODE_URL = os.environ.get("SOURCE_CODE_URL", "https://github.com/anlaufstelle/app")
 PROJECT_WEBSITE_URL = os.environ.get("PROJECT_WEBSITE_URL", "https://anlaufstelle.app")
 SOURCE_CODE_VERSION = os.environ.get("SOURCE_CODE_VERSION", "")
+PUBLIC_INSTANCE_NAME = os.environ.get("PUBLIC_INSTANCE_NAME", "").strip()
 
 DEBUG = False
 
@@ -255,6 +256,7 @@ TEMPLATES = [
                 "django.contrib.auth.context_processors.auth",
                 "django.contrib.messages.context_processors.messages",
                 "core.context_processors.workitem_counts",
+                "core.context_processors.features",
                 "core.context_processors.review_counts",
                 "core.context_processors.source_code",
                 "core.context_processors.demo",

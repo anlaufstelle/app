@@ -121,7 +121,7 @@ class TestDocTypeFilterPreservedOnTimeFilterSwitch:
         page = staff_page
         feed_traffic = _record_feed_responses(page)
 
-        page.goto(f"{base_url}/", wait_until="load")
+        page.goto(f"{base_url}/timeline/", wait_until="load")
         _track_feed_settles(page)
         doc_type_select = page.locator("#filter-doc-type")
         selected_value = (

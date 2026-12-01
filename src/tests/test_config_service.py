@@ -714,6 +714,28 @@ class TestBlockOrderHelpers:
         kinds = [(blk["kind"], blk.get("group").pk if blk["kind"] == "group" else blk["field"].pk) for blk in blocks]
         assert kinds == [("field", a.pk), ("group", grp.pk), ("field", b.pk)]
 
+    def test_batched_block_order_skips_article_core_fields_like_the_blocks(self, facility, doc_type_contact):
+        from core.services.config.block_order import fields_by_type_in_block_order
+        from core.services.knowledge_schema import FIELD_TYPES, ensure_knowledge_schema
+
+        article_type = ensure_knowledge_schema(facility)
+        extra = DocumentTypeField.objects.create(
+            document_type=article_type,
+            field_template=FieldTemplate.objects.create(facility=facility, name="Rueckruf", field_type="text"),
+        )
+        assert article_type.fields.filter(field_template__slug__in=FIELD_TYPES).count() == len(FIELD_TYPES)
+
+        blocks = [blk["field"].pk for blk in iter_blocks_in_order(article_type)]
+        batched = fields_by_type_in_block_order([article_type.pk, doc_type_contact.pk])
+        assert blocks == [extra.pk]
+        assert [d.pk for d in iter_fields_in_block_order(article_type)] == blocks
+        assert [d.pk for d in batched[article_type.pk]] == blocks
+        # Event types keep every assignment, including the second type of the same batch.
+        assert [d.pk for d in batched[doc_type_contact.pk]] == [
+            d.pk for d in iter_fields_in_block_order(doc_type_contact)
+        ]
+        assert len(batched[doc_type_contact.pk]) == doc_type_contact.fields.count()
+
 
 @pytest.mark.django_db
 class TestBlockOrderedQuerysetParity:

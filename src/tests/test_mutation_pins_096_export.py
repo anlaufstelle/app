@@ -327,9 +327,9 @@ class TestExportStream:
         gesehen = []
         original = sys_export._build_event_row
 
-        def spion(event, all_field_templates, field_slugs, user):
+        def spion(event, all_field_templates, field_slugs, user, **kwargs):
             gesehen.append(user)
-            return original(event, all_field_templates, field_slugs, user)
+            return original(event, all_field_templates, field_slugs, user, **kwargs)
 
         monkeypatch.setattr(sys_export, "_build_event_row", spion)
 

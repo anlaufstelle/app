@@ -42,23 +42,24 @@ def resolve_post_login_url(request, redirect_to: str | None) -> str:
     deep link (Refs #970/#2206). A target that cannot be reached by a GET
     navigation is dropped the same way (Refs #2561).
     """
-    is_safe = url_has_allowed_host_and_scheme(
-        url=redirect_to or "",
-        allowed_hosts={request.get_host()},
-        require_https=request.is_secure(),
-    )
-    # A POST-only endpoint (e.g. an HTMX mutation interrupted by an expired
-    # session) cannot be resumed by navigation; it falls back to the role default.
-    safe_redirect_to = redirect_to if is_safe and is_get_navigable(redirect_to or "") else None
-    if getattr(request.user, "is_super_admin", False):
-        if safe_redirect_to and safe_redirect_to not in ("/", settings.LOGIN_REDIRECT_URL):
-            return safe_redirect_to
+    is_super_admin = getattr(request.user, "is_super_admin", False)
+    # POST-only targets cannot be resumed by navigation after login.
+    if (
+        redirect_to
+        and url_has_allowed_host_and_scheme(
+            url=redirect_to,
+            allowed_hosts={request.get_host()},
+            require_https=request.is_secure(),
+        )
+        and is_get_navigable(redirect_to)
+        and (not is_super_admin or redirect_to not in ("/", settings.LOGIN_REDIRECT_URL))
+    ):
+        return redirect_to
+    if is_super_admin:
         return "/system/"
-    if safe_redirect_to:
-        return safe_redirect_to
     if not getattr(request.user, "facility_id", None):
         return settings.LOGIN_REDIRECT_URL
-    return reverse("core:dashboard")
+    return reverse("core:home")
 
 
 def _login_username_key(group, request):
@@ -80,6 +81,9 @@ class CustomLoginView(auth_views.LoginView):
     """
 
     template_name = "auth/login.html"
+
+    def get_context_data(self, **kwargs):
+        return super().get_context_data(instance_name=settings.PUBLIC_INSTANCE_NAME or "Anlaufstelle", **kwargs)
 
     def post(self, request, *args, **kwargs):
         return super().post(request, *args, **kwargs)

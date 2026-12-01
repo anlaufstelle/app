@@ -79,7 +79,7 @@ def tally_groups(e2e_env):
 def test_opened_tally_group_stays_open_after_a_live_swap(authenticated_page, base_url, e2e_env, tally_groups, viewport):
     page = authenticated_page
     page.set_viewport_size(viewport)
-    page.goto(f"{base_url}/?date={SWAP_DAY}&time_filter=all", wait_until="load")
+    page.goto(f"{base_url}/timeline/?date={SWAP_DAY}&time_filter=all", wait_until="load")
     page.wait_for_function("() => !!window.zeitstromWatch")
     # Finish the first watch cycle (it always swaps the feed once) before opening a group.
     page.evaluate("() => window.zeitstromWatch.checkNow()")

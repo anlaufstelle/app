@@ -93,7 +93,7 @@ class TestFacilityUserMFARedirect:
 
         response = client.post("/mfa/verify/", {"token": _valid_token(device)})
 
-        assert response.url == "/start/"
+        assert response.url == "/"
 
     def test_safe_next_is_preserved_from_verify_query(self, client, staff_user):
         device = _confirmed_totp(staff_user)

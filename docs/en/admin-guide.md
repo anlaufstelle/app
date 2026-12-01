@@ -176,6 +176,7 @@ The following tables document application settings and operating variables (see 
 | `ENCRYPTION_KEYS`, `CLAMAV_ENABLED`, `CLAMAV_PORT`, `CLAMAV_TIMEOUT` | passed from `.env` to `web` |
 | `SENTRY_DSN`, `SENTRY_TRACES_SAMPLE_RATE`, `EMAIL_*`, `DEFAULT_FROM_EMAIL` | passed from `.env` to `web` |
 | `SUPPORT_CONTACT` | passed from `.env` to `web`; empty shows a generic reference to the facility's application support on the server-error page |
+| `PUBLIC_INSTANCE_NAME` | passed from `.env` to `web`; shared public name of the installation for the sign-in heading and browser title, the same for every facility; empty shows “Anlaufstelle” ([Ops Runbook § 1](ops-runbook.md#1-deployment-procedure)) |
 | `DJANGO_SETTINGS_MODULE`, `POSTGRES_HOST`, `CLAMAV_HOST` | `DJANGO_SETTINGS_MODULE` and `POSTGRES_HOST` are fixed in `docker-compose.prod.yml` to `anlaufstelle.settings.prod` and `db`; `CLAMAV_HOST` is configurable through `.env` |
 | `MEDIA_ROOT`, `BACKUP_DIR`, `GUNICORN_WORKERS`, `GUNICORN_TIMEOUT`, `REDIS_URL`, `SOURCE_CODE_URL`, `SOURCE_CODE_VERSION`, `DJANGO_AUDIT_HWM_PATH`, `DJANGO_HEALTH_BACKUP_REQUIRED`, `DJANGO_HEALTH_DISK_REQUIRED` | passed from `.env` to `web`; without an entry the Compose fallback from the "Default" column of the tables below applies |
 | `REDIS_PASSWORD` | `redis` (password protection); Compose embeds the value in the `REDIS_URL` fallback of `web`, `cron` and `maintenance`, `web` does not receive the variable itself |
@@ -412,7 +413,7 @@ The script is **idempotent** (a second run is safe: migrations become no-ops, an
 # 1. Start the database (+ ClamAV) first
 docker compose -f docker-compose.prod.yml up -d db clamav
 
-# 2. Create the schema once via the one-shot job
+# 2. Create the schema once via the one-shot job (then the initial statistics snapshot run, once)
 docker compose -f docker-compose.prod.yml run --rm \
     --entrypoint=/app/docker-migrate.sh maintenance
 
@@ -458,7 +459,7 @@ Expected (anonymous) response -- it contains **only** the `status` field (#1375)
 {"status": "ok"}
 ```
 
-**Normal immediately after installation:** The MFA quota in the compliance dashboard remains critical until every MFA-mandatory account has enrolled its second factor. “Critical audit events (24h)” can also show a warning after a fresh initial setup because the setup itself creates critical audit events. Background jobs that have never run initially appear as `unknown`: the breach scan first runs at its next hourly run at minute 30, retention/audit verification/orphan cleanup daily from 03:00, and statistics snapshots at 04:00 on the next first day of a month. If a state remains past its first scheduled run, inspect `docker compose -f docker-compose.prod.yml logs cron`. An outdated ClamAV signature set is not a normal startup state. The “Admin DB role” card shows the result of the latest role check in the maintenance service; after step 5 of `scripts/initial-setup.sh` it is `ok` and names the time of the check. `unknown` means that no check result has been recorded yet (see § 5.5).
+**Normal immediately after installation:** The MFA quota in the compliance dashboard remains critical until every MFA-mandatory account has enrolled its second factor. “Critical audit events (24h)” can also show a warning after a fresh initial setup because the setup itself creates critical audit events. Background jobs that have never run initially appear as `unknown`: the breach scan first runs at its next hourly run at minute 30, retention/audit verification/orphan cleanup daily from 03:00. The “Statistics snapshots” card is already `ok` after step 2 of `scripts/initial-setup.sh`, because the migrate job runs the initial run once; it shows schedule, time zone and next run ([§ 8](#initial-run-after-installation-and-updates)). If a state remains past its first scheduled run, inspect `docker compose -f docker-compose.prod.yml logs cron`. An outdated ClamAV signature set is not a normal startup state. The “Admin DB role” card shows the result of the latest role check in the maintenance service; after step 5 of `scripts/initial-setup.sh` it is `ok` and names the time of the check. `unknown` means that no check result has been recorded yet (see § 5.5).
 
 ---
 
@@ -644,13 +645,31 @@ When a location closes, **archiving** is the intended route -- not deletion. Und
 
 ### 2.3 Settings per Facility
 
-Under **Management → Settings** (groups "General and convenience", "Document types", "Security" and "Data protection and retention periods"), you can configure the following key fields, among others; the complete field list is shown directly in the settings form:
+**Management → Settings** includes the groups General and convenience, Modules, Document types, Security, Data protection and retention, Shoulder surfing protection, Legal Holds and Files. The settings form lists every field.
+
+All modules except **Time budget** are enabled by default. Changes appear in the audit log and reach offline devices at the next synchronization. Re-enabling a module makes stored records and the saved submodule settings available again.
+
+| Module | Prerequisite | Effect of disabling it |
+| --- | --- | --- |
+| People | – | The work area switches to anonymous mode. Resolve active minimum contact stages and entry bans first. Managers can act on retained records under **Privacy → Data subject rights**. |
+| Cases | People | Case records, contact links and case reports are hidden along with the two submodules. |
+| Episodes | Cases | Episode views and assignments are hidden. |
+| Outcome goals | Cases | Outcome goals and milestones are hidden from case records. |
+| Tasks | – | Tasks are hidden from navigation, the home page, the timeline and handover. |
+| Files | – | File fields, the list and downloads are hidden from the work area. |
+| Handover | – | The Handover menu item, Home widget and note editor are hidden. Stored notes follow their retention period. |
+| Time budget | Cases | Off by default; turn it on to use the feature. While off, the case form and case record show no time budget and nothing is calculated; stored budgets are kept and still appear in the access report (Art. 15) and the facility export. |
+
+**Turning off People.** The form allows this only when no active document type requires a minimum contact stage and no person has an active entry ban. Entry ban types always carry a minimum stage; deactivate them first. The message names the affected types and entry bans. While the module is off, no type with a minimum stage can be activated. Turning the module back on does not restore deactivated types or changed minimum stages. Contacts and tasks linked to a person are missing from the Timeline, event list, search and handover until the module is turned back on. The statistics event list (CSV) still contains every contact, with empty person columns; “Total contacts” also counts every contact. The import wizard accepts no files, because both the person and the event import need people. If a delete dialog under *Configuration* names people in the trash, its link leads to **Privacy → Data subject rights**, where application support can restore or anonymize them.
+
+Retention rules and the designated data protection exports apply to stored data. An awareness facility can start with People, Cases and Files disabled. A counseling facility that manages cases keeps People and Cases enabled.
 
 | Field | Default | Description |
 |---|---|---|
 | Full name | -- | Displayed in reports |
 | Default document type for contacts and events | -- | Preselected type when documenting a contact or event |
 | Default document type for people, cases, episodes or tasks | -- | Separate default for each creation form. The user’s role must be permitted to use the type. |
+| Default documentation type for knowledge articles | -- | Preselected type when creating an article; editors can change it. |
 | Session timeout (minutes) | 30 | Automatic logout after inactivity |
 | Maximum session duration (hours) | 12 | Upper bound from sign-in, regardless of activity: after this time the session always ends and a new login is required. Allowed range 1-168; must be **greater** than the session timeout (converted to minutes), otherwise the form rejects the input. A change only takes effect at the **next** login -- sessions already running keep the deadline set when they signed in |
 | Retention anonymous (days) | 90 | Deletion period for anonymous contacts |
@@ -805,7 +824,7 @@ Enabling a type does not override visibility rules: it appears only to roles tha
 
 #### Knowledge base article types
 
-With the entity type **Knowledge article** you create article types, for example "Guide" and "Checklist". Every new type receives the protected core fields title, category and content, which all article types share. The type's detail page lists them under **Core fields**; they can be neither removed nor grouped, reordered or used as the target of a condition. You manage further field templates in the same field board as for the other documentation types: you assign them, group them in field groups, show them only when needed through visibility conditions and check the form in the role preview. Active field templates without file upload are offered. Which roles read an article and its additional fields depends on the sensitivity level of the type and of the fields; additional fields can be stored encrypted. Article types are always active; the edit form locks this setting. They belong to no report and can be neither deactivated nor deleted. A field template that holds saved article values cannot be removed from the type: the confirmation page for **Remove** already names the block and points to deactivating the field template, which keeps the values (see [Check usage, deactivate and remove](#check-usage-deactivate-and-remove)). Fields saved empty and unticked yes/no fields do not count as saved values. If a facility has several article types, editors choose the type when they create an article ([User Guide § 2c](user-guide.md#2c-knowledge-base)). The reading view shows the additional fields in the same order and with the same field groups as the form.
+With the entity type **Knowledge article** you create article types, for example "Guide" and "Checklist". Every new type receives the protected core fields title, category and content, which all article types share. The type's detail page lists them under **Core fields**; they can be neither removed nor grouped, reordered or used as the target of a condition. You manage further field templates in the same field board as for the other documentation types: you assign them, group them in field groups, show them only when needed through visibility conditions and check the form in the role preview. Active field templates without file upload are offered. Which roles read an article and its additional fields depends on the sensitivity level of the type and of the fields; additional fields can be stored encrypted. Article types are always active; the edit form locks this setting. They belong to no report and can be neither deactivated nor deleted. A field template that holds saved article values cannot be removed from the type: the confirmation page for **Remove** already names the block and points to deactivating the field template, which keeps the values (see [Check usage, deactivate and remove](#check-usage-deactivate-and-remove)). Fields saved empty and unticked yes/no fields do not count as saved values. If a facility has several article types, editors choose the type when they create an article; the default from **Management → Settings → Document types** is preselected, and **Create article** in an editorial list filtered by type takes over the filtered type ([User Guide § 2c](user-guide.md#2c-knowledge-base)). The reading view shows the additional fields in the same order and with the same field groups as the form.
 
 > **Rolling back an update:** Migration `0213_knowledge_article_types` lifts the limit of one article type per facility. Rolling back past this migration stops with a message while any facility has several article types. The application can neither delete nor merge article types: before a rollback, take a backup, then reassign the articles of the extra types to a remaining type directly in the database and delete the extra types with their field assignments there. Values of their additional fields stay stored but are no longer displayed.
 
@@ -1240,18 +1259,18 @@ Application support (`facility_admin`) maintains the templates of their own faci
 
 | Column | Meaning |
 |---|---|
-| **Name** | Display name of the template in the create form |
+| **Name** | Display name of the template in the create form. **Review prefilled values** appears below it when stored prefilled values would be dropped under the current configuration |
 | **ID** | Opens the template for editing; the row's only link |
 | **Area** | Event, person, case, episode, task or knowledge article, derived from the documentation type |
 | **Documentation type** | Type the template preselects |
 | **Prefilled fields** | Number of fields the template still prefills under the current configuration; fields that have since been deactivated or are no longer permitted do not count |
 | **Status** | **Active** only if both the template and its documentation type are active |
 
-Above the table, **Documentation type** narrows the list to one type. **New quick template** first asks for the active documentation type (**Next**); it cannot be changed later. Then set **Name**, sort order and **Active**, and the defaults under **Prefilled values**. Yes/no fields also offer **— No default —**. Besides the type's fields, fixed items can be prefilled: the contact stage for people, the title for cases, episodes and tasks, and type and priority for tasks. Only unencrypted items with effective sensitivity Normal can be prefilled, never files; for types at Elevated or High the section is therefore absent. If an existing template holds values that are no longer permitted for its type, the form says so; saving drops them.
+Above the table, **Documentation type** narrows the list to one type. **New quick template** first asks for the active documentation type (**Next**). For a saved template, change the type with **Change documentation type**: the preview keeps the prefilled values the new type permits, the others are dropped on saving. Save open changes first. If someone else has changed the type in the meantime, the application does not save and asks you to review the current state. Then set **Name**, sort order and **Active**, and the defaults under **Prefilled values**. Yes/no fields also offer **— No default —**. Besides the type's fields, fixed items can be prefilled: the contact stage for people, the title for cases, episodes and tasks, and type and priority for tasks. Only unencrypted items with effective sensitivity Normal can be prefilled, never files; for types at Elevated or High the section is therefore absent. If an existing template holds values that are no longer permitted for its type, the form says so; saving drops them.
 
 **Deleting:** In the edit form, **Delete** opens a confirmation page; only **Delete permanently** removes the template. Entries already documented stay unchanged. To stop offering a template for a while, deactivate it instead. A documentation type cannot be deleted while it still has quick templates.
 
-Creating, changing and deleting appear in the audit log as `CONFIG_CREATE`, `CONFIG_UPDATE` and `CONFIG_DELETE` with the template name and the names of the changed fields, without the prefilled values.
+Creating, changing and deleting appear in the audit log as `CONFIG_CREATE`, `CONFIG_UPDATE` and `CONFIG_DELETE` with the template name and the names of the changed fields, without the prefilled values. After a type change the entry also names the prefilled values that were dropped.
 
 #### `prefilled_data` -- Filter Rules
 
@@ -1281,6 +1300,8 @@ Only active templates of active documentation types of the user's own facility a
 - Tracking issues: #494, #2843
 
 ### 2.9 Encrypted File Vault & Virus Scanning
+
+Under **Management → Settings → Modules**, you can disable **Files** for your facility. The module defaults to on. Disabling it hides file fields, the overview, downloads and storage quota information. The **Files** settings group retains its values. Retention, key rotation, legal holds and access requests under Article 15 continue.
 
 File attachments (photos, scans, documents) on **events, clients and cases** ([ADR-039](../adr/039-owner-generische-dateianhaenge.md) (German), Refs #1738 -- exactly one owner per file) are stored in an **encrypted vault**: scanned for viruses before being written to `MEDIA_ROOT`, then encrypted chunk-wise with **Fernet** (AES-128-CBC with HMAC-SHA256, [`cryptography.fernet`](https://cryptography.io/en/latest/fernet/)) using the `ENCRYPTION_KEYS` key material. Refs #524.
 
@@ -1440,7 +1461,7 @@ Relevant files: [`src/core/services/system/export.py`](https://github.com/anlauf
 
 ### 2.12 Import Wizard
 
-The import wizard under **Data import** (`/import/`) imports CSV files as people or events. It is visible only to the **facility admin** role. A file may contain at most 5 MB and 1,000 non-empty data rows; its first row must contain unique, non-empty column headings. UTF-8 and Windows-1252 are supported, as are semicolons, commas, and tabs as delimiters; encoding and delimiter can be detected automatically or selected explicitly. Events require an active documentation type.
+The import wizard under **Data import** (`/import/`) imports CSV files as people or events. It is visible only to the **facility admin** role. If the **People** module is turned off, it refuses every file instead of silently importing rows linked to a person as anonymous contacts. A file may contain at most 5 MB and 1,000 non-empty data rows; its first row must contain unique, non-empty column headings. UTF-8 and Windows-1252 are supported, as are semicolons, commas, and tabs as delimiters; encoding and delimiter can be detected automatically or selected explicitly. Events require an active documentation type.
 
 Each record must contain exactly as many cells as the header; empty optional cells also need their delimiter. Too many or too few cells reject the entire file before any data is imported. A quote may open a field only at its start; quotes inside quoted fields must be doubled, and a closing quote may only be followed by the end of the field or record. Invalid quote positions and unclosed fields also reject the file. The message gives the physical line and logical record (including the header), never cell contents. UTF-8 with a BOM, correctly quoted delimiters and multiline fields remain valid. Preview, dry run and commit check the same complete file structure.
 
@@ -2182,6 +2203,8 @@ Person/case holds also protect their events. System administration can lift hold
 at `/system/legal-holds/`. Proposal cards remain an additional path; no separate
 proposal cron is required.
 
+Protected records show **Legal hold** and **Read-only** below the heading. People with read access can still see the protected content. An active hold blocks changes to and deletion of protected records, affected links and file versions. New contacts for a person under hold remain allowed, and **Document contact** stays visible in the person record; a case under hold accepts no new contacts. Blocked forms already refuse when they open and lead back to the record with the legal hold message. Case activity, which anchors the retention periods of qualified events, keeps being updated during a hold. Synchronization rejects any draft change that became blocked before the offline device reconnected.
+
 Active holds also protect audit rows of held targets. Art. 18 protects events,
 person anonymization and history redaction in the retention run. Both forms of
 protection are checked separately; manual four-eyes deletion under Art. 17 remains
@@ -2414,6 +2437,8 @@ The following administrative capabilities are available for handling requests fr
 | Restriction (Art. 18) | Set a **restriction marker** on the client record — see below |
 | Data portability (Art. 20) | Export function in the application |
 
+**Without the People module.** If the **People** module is turned off, the person record is unavailable to every role. Managers and application support then open stored people under **Privacy → Data subject rights** (`/datenschutz/betroffenenrechte/`). The page offers the access report as PDF, the JSON export, rectification, deletion requests, restriction and legal hold; application support can also restore and anonymize people from the trash. Every action is recorded in the audit log. The access report lists attachments with their metadata. Only the download in the record releases the file itself; if the **Files** module or the record's module is turned off, turn it on temporarily to release the file.
+
 #### Restriction of processing: the restriction marker (Art. 18 GDPR, Refs #2045)
 
 Where a client contests the accuracy of their data, or where any other ground under Art. 18(1) applies, set a **restriction marker** on the client record. Its effect:
@@ -2470,6 +2495,8 @@ Included (Refs #1752):
 **On the structure of the attachment data (JSON):** client-owned attachments live under the top-level key `attachments` -- it is **always** present, possibly as an empty list. Case- and event-owned attachments appear as `attachments` **inside the respective entry** under `cases[i]` or `events[i]`, and only when non-empty (so the existing format for records without files stays unchanged); deleted events (`deleted_events`) carry them too. If a filename cannot be decrypted, the value reads `[verschlüsselt]` -- the record does not invent a name. The MIME type is the type **verified** at upload time; only existing rows without detection fall back to the browser-reported one. In the custom fields themselves, the technical file marker is replaced by the placeholder `[Dateianhang – Angaben unter „Dateianhänge"]`. **In the PDF**, client-owned attachments form their own section "Dateianhänge"; case- and event-owned attachments appear as a "Dateianhänge" column in the respective table.
 
 **On the structure of the deleted cases (JSON):** they live under the top-level key `deleted_cases` -- it is **always** present, possibly as an empty list; `cases` lists only the **live** cases (#1818). Both lists carry `is_deleted`, `deleted_at`, `deleted_by` and `anonymized_at` per entry. The last value answers what `is_deleted` alone leaves open: if it is set, the case contents have been **removed irreversibly** (the row deliberately stays, § 7.5); if it is empty, the case merely sits in the trash and can be restored. Episodes and outcome goals of a deleted case stay in **one** list (`episodes`, `outcome_goals`) -- their case title maps them to either section. **In the PDF**, cases in the trash form their own section "Fälle im Papierkorb" directly after "Fälle".
+
+The access export shows the planned time budget in minutes for each case.
 
 **On the structure of the deleted events (JSON):** they live under the top-level key `deleted_events` -- it is **always** present, possibly as an empty list; `events` lists only the **live** events. Both lists carry `is_deleted`, `deleted_at` and `deleted_by` per entry. The event reference inside the change history deliberately stays narrow (document type, timestamp, trash flag) -- it only maps the change to its event; the deletion data lives in the `deleted_events` section itself. There is deliberately **no** `anonymized_at` here: unlike a case, an event's contents are already removed at deletion time, so there is no second period until the purge -- what remains is in the change history. **Events whose deletion data was not recorded carry `null` in both fields**: the data cannot be reconstructed retroactively (least of all who deleted the event) -- the access record states the gap instead of inventing a value. If `deleted_at` is set and `deleted_by` is empty, the retention run deleted the event (period expired, no acting user). **In the PDF**, the section „Gelöschte Ereignisse (Papierkorb)" carries the same two columns „Gelöscht am" and „Gelöscht von" as the section „Fälle im Papierkorb"; instead of an empty cell it shows „Aufbewahrungslauf" (system deletion) or „vor 0.96 nicht erfasst" (deletion data missing), so the data subject can tell the three cases apart. These fixed placeholders are currently displayed in German in both interface languages.
 
@@ -2543,6 +2570,18 @@ With the app role and without the variables set, the protected tables visibly re
 
 Statistics use live queries against events and monthly snapshots. Without a document type filter, complete past months use an available snapshot; partial months, the current month and missing snapshots use live data. The full-period person terms remain live. With a document type filter, the Overview uses live data throughout. There is no separate materialized statistics cache or hourly refresh job.
 
+### Configure Facility Reports
+
+As a facility administrator, open **Management → Reports**. **Draws from** lists the document types or fields used by each report. For reports that need a binding, **0 bindings** means that no suitable type or field is connected. Reports with their own population can calculate results without a type or field binding.
+
+**Report cards for each facility.** Drag the cards or use **Move up** and **Move down** to order them. Choose which cards appear in Statistics and save. Authorized roles can still follow direct links, view previews and export reports that are available to the facility. Changes appear in the audit log and facility export.
+
+**Report columns.** Open a report under **Management → Reports**. Under **Report columns**, select the visible columns and order them with **Move up** and **Move down**. The selection applies to the table in previews and CSV, JSON, XML and PDF downloads. Population, summary, completeness and privacy information follow the selected format. JSON and XML can still include fields in the summary. The columns of the example activity report are fixed, and its PDF has its own layout. **General key figures** always keep the **Table** and **Population** columns. If an update adds a column to a report, the application appends it to a saved selection; you can then deselect or move it. At least one column with figures must stay selected, otherwise the page does not save. If a report is unavailable for the facility, for example because its module is turned off, its detail page says “The report is currently not available for this facility and does not appear in Statistics.”
+
+For **Example: events per document type**, you can preview the data in a bar chart. Enable the **Document type** and **Count** columns. The chart and **Data as a table** show the same protected data. A dash marks suppressed values. Downloads retain the table format.
+
+**Why does a report show only zeros?** Start with the reporting period and population. If you see **0 bindings**, check the report keys of the document types or fields under **Draws from**. A period without records, including records removed under retention rules, can leave the live report empty even when the bindings are valid. Suppressed values appear as gaps or dashes, depending on the output.
+
 ### What Are Statistics Snapshots?
 
 Anlaufstelle computes statistics (dashboard, half-year reports, example activity report PDFs) from the event table and monthly snapshots. When automatic data deletion (`enforce_retention`) removes old events, those events would disappear from the statistics.
@@ -2556,6 +2595,12 @@ Anlaufstelle computes statistics (dashboard, half-year reports, example activity
 Snapshots are created automatically whenever `enforce_retention` deletes events: in the same transaction in which the run deletes an event, it adds the event to the aggregate of its month, including the current month -- if the run aborts, no event already deleted is missing from the aggregate, and if two runs overlap, every event counts exactly once. The deletion run extends the carry-over of deleted events and recalculates the month from that carry-over and the remaining events in the same transaction. This also counts events recorded after the previous snapshot without doubling contributions already counted. Every recalculation of a month with `create_statistics_snapshots` counts the remaining events and adds the deleted ones. If the run cannot add an event to the aggregate (for example because a report module raises an error), it does not delete the event, writes the error as `ERROR` with the event id to the application log and tries again on the next run -- until the cause is fixed, the deletion is delayed. The event deletion service (including four-eyes approval and tally undo) also carries deleted events into the monthly aggregate; they continue to count after recalculation. The "Statistics" card on the lead's dashboard shows the latest completed month as "last snapshot".
 
 Recalculation requires the carry-over (`_deleted`) maintained by this version; data from versions before carry-over was introduced is not reconstructed.
+
+### Initial Run After Installation and Updates
+
+The migrate job (`docker-migrate.sh`, at first installation step 2 of `scripts/initial-setup.sh`) runs `create_statistics_snapshots --initial` once after successful migrations. The call only computes while the installation has no successful snapshot run yet and then works like the monthly run; afterwards it skips itself on every update. Restarts trigger nothing. If it fails, the deployment continues, the log shows `WARN: Initial statistics snapshot run failed`, and the next migrate job repeats the run. An installation without a facility only gets the success marker.
+
+The **Statistics snapshots** compliance card shows the schedule according to the default crontab (monthly on the 1st at 04:00), the time zone and the next scheduled run; it does not detect a customised crontab. Without a successful run it names the first scheduled run after installation, shows “unknown” until one hour after it and “warning” afterwards. Details and the command to run it by hand: [Ops Runbook § 3.2](ops-runbook.md#32-cron-sidecar-standard).
 
 ### Periodic Cron Job (Recommended)
 
@@ -2657,5 +2702,5 @@ Person anonymization clears these dynamic fields as well as related titles and g
 
 <!-- translation-source: docs/admin-guide.md -->
 <!-- translation-version: v0.99.12 -->
-<!-- source-hash: ca08f9eee53115ee7a2b69602f624436343ee4df -->
-<!-- translation-date: 2026-11-29 -->
+<!-- source-hash: bd5d45e7de4b678ae8f38721a004ec767e428f90 -->
+<!-- translation-date: 2026-11-30 -->

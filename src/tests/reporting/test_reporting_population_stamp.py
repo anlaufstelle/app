@@ -80,6 +80,7 @@ class TestGrundgesamtheitInDenArtefakten:
         seite = render_to_string(
             "core/export/sample_report_1_pdf.html",
             {
+                "show_person_metrics": True,
                 "stats": suppress_sample_report_1_stats(
                     facility,
                     {
@@ -340,10 +341,11 @@ class TestGrundgesamtheitImBerichtsExport:
         from django.utils import timezone
 
         from core.reporting.export import _render_csv, _render_json, _render_xml
+        from core.reporting.presentation import apply_display
         from core.reporting.registry import get_backend
 
         backend = get_backend("sample-report-1")
-        prepared = backend.prepare_export(facility, self._dataset())
+        prepared = apply_display(backend, facility, backend.prepare_export(facility, self._dataset()))
         moment = timezone.now()
         if renderer == "csv":
             return "".join(_render_csv(backend, facility, date(2026, 1, 1), date(2026, 6, 30), prepared, moment))

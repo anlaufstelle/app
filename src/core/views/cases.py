@@ -21,7 +21,12 @@ from django.views import View
 from core.constants import RATELIMIT_MUTATION
 from core.forms.cases import CaseForm, DynamicCaseDataForm
 from core.models import Case, DocumentType, Event
-from core.retention.legal_holds import active_hold_case_ids, case_has_active_hold
+from core.retention.legal_holds import (
+    active_hold_case_ids,
+    case_has_active_hold,
+    get_active_hold_target_ids,
+    has_active_hold,
+)
 from core.services.attachments import (
     build_attachment_context,
     finalize_staged_files,
@@ -40,6 +45,7 @@ from core.services.case import (
     update_case,
 )
 from core.services.case.cases import EventNotOnExpectedCaseError
+from core.services.case.time_budget import case_time_budget
 from core.services.client import resolve_writable_client
 from core.services.compliance import get_visible_event_or_404, user_can_see_document_type
 from core.services.dashboard.quick_templates import apply_template, get_template_for_user
@@ -75,11 +81,13 @@ from core.views._owner_update import OwnerUpdateView
 from core.views._quick_template_choices import quick_template_initial, render_quick_template_form
 from core.views.case_goals import _abgelehnt as case_goals_abgelehnt
 from core.views.mixins import (
+    CasesRequiredMixin,
     FilteredPaginatedListMixin,
     HTMXPartialMixin,
     LeadOrAdminRequiredMixin,
     StaffRequiredMixin,
 )
+from core.views.utils import refuse_held_form
 
 logger = logging.getLogger(__name__)
 
@@ -190,7 +198,8 @@ def _get_case_event_context(case, facility, user):
         .select_related("document_type", "created_by")
         .order_by("-occurred_at")
     )
-    can_change_case_events = assignable_cases(facility, user).filter(pk=case.pk).exists()
+    active_legal_hold = case_has_active_hold(case)
+    can_change_case_events = not active_legal_hold and assignable_cases(facility, user).filter(pk=case.pk).exists()
     unassigned_events = []
     if case.client and can_change_case_events:
         unassigned_events = (
@@ -201,17 +210,23 @@ def _get_case_event_context(case, facility, user):
                 is_deleted=False,
                 facility=facility,
             )
+            .exclude(pk__in=get_active_hold_target_ids(facility))
             .select_related("document_type")
             .order_by("-occurred_at")
         )
     return {
+        "active_legal_hold": active_legal_hold,
+        # Refs #3123: a direct person hold also blocks new tasks for the person.
+        "active_client_hold": active_legal_hold
+        and case.client_id is not None
+        and has_active_hold(facility, "Client", case.client_id),
         "events": events,
         "unassigned_events": unassigned_events,
         "can_change_case_events": can_change_case_events,
     }
 
 
-class CaseListView(StaffRequiredMixin, FilteredPaginatedListMixin, HTMXPartialMixin, View):
+class CaseListView(StaffRequiredMixin, CasesRequiredMixin, FilteredPaginatedListMixin, HTMXPartialMixin, View):
     """Case list with search, filter by status and pagination."""
 
     template_name = "core/cases/list.html"
@@ -269,7 +284,7 @@ class CaseListView(StaffRequiredMixin, FilteredPaginatedListMixin, HTMXPartialMi
         return self.render_htmx_or_full(context)
 
 
-class CaseCreateView(StaffRequiredMixin, View):
+class CaseCreateView(StaffRequiredMixin, CasesRequiredMixin, View):
     """Create a new case."""
 
     def get(self, request):
@@ -292,6 +307,9 @@ class CaseCreateView(StaffRequiredMixin, View):
                     client_id,
                     missing_error=_("Person existiert nicht."),
                 )
+            if client_obj and has_active_hold(facility, "Client", client_obj.pk):
+                # Refs #3123: a direct person hold refuses new cases for the person.
+                return refuse_held_form(request, "core:client_detail", pk=client_obj.pk)
             if client_obj:
                 client_id = str(client_obj.pk)
                 form.fields["client"].initial = client_id
@@ -375,6 +393,7 @@ class CaseCreateView(StaffRequiredMixin, View):
                         lead_user=form.cleaned_data.get("lead_user"),
                         document_type=doc_type,
                         data_json=data_json,
+                        time_budget_minutes=form.cleaned_data.get("time_budget_minutes"),
                     )
                     finalize_staged_files(case, request.user, staged.by_slug, doc_type)
                 staged.commit()
@@ -400,7 +419,7 @@ class CaseCreateView(StaffRequiredMixin, View):
         return redirect("core:case_detail", pk=case.pk)
 
 
-class CaseDetailView(StaffRequiredMixin, View):
+class CaseDetailView(StaffRequiredMixin, CasesRequiredMixin, View):
     """Case detail with events list and placeholder sections."""
 
     def get(self, request, pk):
@@ -413,12 +432,14 @@ class CaseDetailView(StaffRequiredMixin, View):
             pk=pk,
         )
 
-        episodes = case.episodes.all()
-        goals = case.goals.prefetch_related("milestones").all()
+        features = request.user.facility_features
+        episodes = case.episodes.all() if "episodes" in features else ()
+        goals = case.goals.prefetch_related("milestones").all() if "goals" in features else ()
         context = {
             "case": case,
             "episodes": episodes,
-            "active_legal_hold": case_has_active_hold(case),
+            # Refs #2807: without the module the budget is neither computed nor shown.
+            "time_budget": case_time_budget(case, request.user) if "time_budget" in features else None,
             "goals": goals,
             # Refs #1818: laufender Vier-Augen-Löschantrag am Datensatz selbst —
             # sonst wäre der Wartezustand nur in der entscheidenden Rolle sichtbar.
@@ -438,7 +459,7 @@ class CaseDetailView(StaffRequiredMixin, View):
     ratelimit(key="user", rate=RATELIMIT_MUTATION, method="POST", block=True),
     name="post",
 )
-class CaseUpdateView(StaffRequiredMixin, OwnerUpdateView):
+class CaseUpdateView(StaffRequiredMixin, CasesRequiredMixin, OwnerUpdateView):
     template_name = "core/cases/form.html"
     owner_context_key = "case"
     detail_url_name = "core:case_detail"
@@ -500,7 +521,7 @@ class CaseUpdateView(StaffRequiredMixin, OwnerUpdateView):
     ratelimit(key="user", rate=RATELIMIT_MUTATION, method="POST", block=True),
     name="post",
 )
-class CaseCloseView(LeadOrAdminRequiredMixin, View):
+class CaseCloseView(LeadOrAdminRequiredMixin, CasesRequiredMixin, View):
     """Close a case (Lead or Admin only)."""
 
     def post(self, request, pk):
@@ -522,7 +543,7 @@ class CaseCloseView(LeadOrAdminRequiredMixin, View):
     ratelimit(key="user", rate=RATELIMIT_MUTATION, method="POST", block=True),
     name="post",
 )
-class CaseReopenView(LeadOrAdminRequiredMixin, View):
+class CaseReopenView(LeadOrAdminRequiredMixin, CasesRequiredMixin, View):
     """Reopen a case (Lead or Admin only)."""
 
     def post(self, request, pk):
@@ -541,7 +562,7 @@ class CaseReopenView(LeadOrAdminRequiredMixin, View):
     ratelimit(key="user", rate=RATELIMIT_MUTATION, method="POST", block=True),
     name="post",
 )
-class CaseAssignEventView(StaffRequiredMixin, View):
+class CaseAssignEventView(StaffRequiredMixin, CasesRequiredMixin, View):
     """Assign an event to a case (HTMX)."""
 
     def post(self, request, pk):
@@ -570,7 +591,7 @@ class CaseAssignEventView(StaffRequiredMixin, View):
     ratelimit(key="user", rate=RATELIMIT_MUTATION, method="POST", block=True),
     name="post",
 )
-class CaseRemoveEventView(StaffRequiredMixin, View):
+class CaseRemoveEventView(StaffRequiredMixin, CasesRequiredMixin, View):
     """Remove an event from a case (HTMX)."""
 
     def post(self, request, pk, event_pk):
@@ -598,7 +619,7 @@ class CaseRemoveEventView(StaffRequiredMixin, View):
         return render(request, "core/cases/partials/event_list.html", context)
 
 
-class CaseFieldsPartialView(StaffRequiredMixin, View):
+class CaseFieldsPartialView(StaffRequiredMixin, CasesRequiredMixin, View):
     """HTMX-Partial: dynamische Felder eines Fall-Dokumentationstyps.
 
     M2 P8 (Refs #1058), Muster :class:`~core.views.clients.ClientFieldsPartialView`.
@@ -705,7 +726,7 @@ class CaseFieldsPartialView(StaffRequiredMixin, View):
         )
 
 
-class CasesForClientView(StaffRequiredMixin, View):
+class CasesForClientView(StaffRequiredMixin, CasesRequiredMixin, View):
     """JSON endpoint: returns open cases for a given client UUID."""
 
     @method_decorator(ratelimit(key="user", rate="30/m", method="GET", block=True))
@@ -720,7 +741,9 @@ class CasesForClientView(StaffRequiredMixin, View):
         from core.services.events.case_assignment import assignable_cases
 
         # Refs #2533: only cases that event creation may actually assign.
-        cases = assignable_cases(facility, request.user).filter(client_id=client_id).values("id", "title")
+        cases = (
+            assignable_cases(facility, request.user, for_choices=True).filter(client_id=client_id).values("id", "title")
+        )
 
         data = [{"id": str(c["id"]), "title": c["title"]} for c in cases]
         return JsonResponse(data, safe=False)

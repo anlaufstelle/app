@@ -136,3 +136,70 @@ def test_type_switch_names_lost_input_and_keeps_shared_input(kind, lead_page, ba
         expect(shared).to_have_value("Gemeinsame Eingabe")
     finally:
         _cleanup(e2e_env, seed["sfx"])
+
+
+def _wait_until_held(page, held: list) -> None:
+    """Let Playwright deliver the routed field request before releasing it."""
+    for _ in range(100):
+        if held:
+            return
+        page.wait_for_timeout(50)
+    raise AssertionError("the type field request never reached the route")
+
+
+@pytest.mark.parametrize("kind", ["client", "case", "episode", "workitem", "knowledge"])
+def test_save_waits_for_the_type_fields_like_the_contact_form(kind, browser, base_url, e2e_env, _lead_storage_state):
+    """Refs #3043: the save button is locked while the type fields load, also after a failed load.
+
+    The service worker is blocked so that ``page.route`` sees the field request.
+    """
+    seed = _seed(e2e_env, kind)
+    context = browser.new_context(storage_state=_lead_storage_state, locale="de-DE", service_workers="block")
+    page = context.new_page()
+    held: list = []
+    try:
+        page.goto(_create_url(base_url, kind, seed), wait_until="domcontentloaded")
+        save = page.locator("[data-article-save]" if kind == "knowledge" else "[data-type-switch-save]").first
+        loading = page.locator("[data-type-switch-loading]")
+        error = page.locator("[data-type-switch-error]")
+        if kind == "knowledge":
+            # No configured default and several article types: nothing is preselected.
+            hint = page.locator("[data-article-type-hint]")
+            expect(page.locator(TYPE_SELECT)).to_have_value("")
+            expect(hint).to_be_visible()
+            expect(hint).to_have_text(
+                "Bitte zuerst einen Dokumentationstyp wählen. Danach lässt sich der Artikel speichern."
+            )
+            expect(save).to_be_disabled()
+            expect(save).to_have_attribute("aria-describedby", "knowledge-type-required")
+
+        _choose_type(page, seed["a"])
+        expect(save).to_be_enabled()
+        if kind == "knowledge":
+            expect(hint).to_be_hidden()
+
+        def hold(route):
+            held.append(route)
+
+        page.route(lambda url: f"document_type={seed['b']}" in url, hold)
+        page.locator(TYPE_SELECT).select_option(seed["b"])
+        expect(loading).to_be_visible()
+        expect(save).to_be_disabled()
+        expect(save).to_have_attribute("aria-describedby", "type-switch-loading")
+        _wait_until_held(page, held)
+        held.pop().fulfill(status=500, body="boom")
+        expect(error).to_be_visible()
+        expect(loading).to_be_hidden()
+        expect(save).to_be_enabled()
+        expect(save).not_to_have_attribute("aria-describedby", "type-switch-loading")
+
+        page.unroute_all()
+        with page.expect_response(lambda r: f"document_type={seed['b']}" in r.url) as response_info:
+            error.get_by_role("button", name="Erneut versuchen").click()
+        assert response_info.value.status == 200
+        expect(error).to_be_hidden()
+        expect(loading).to_be_hidden()
+        expect(save).to_be_enabled()
+    finally:
+        context.close()
+        _cleanup(e2e_env, seed["sfx"])

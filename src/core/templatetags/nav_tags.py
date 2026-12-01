@@ -158,13 +158,18 @@ def _active_keys(items, context) -> set[str]:
 
 
 def _rendered(items, context, *, mobile: bool = False, carry: str = "") -> list[RenderedItem]:
-    visible = nav.visible_items(items, _user(context))
-    active = _active_keys(visible, context)
+    offline_shell = context.get("offline_shell", False)
+    visible = (
+        tuple(item for item in items if not item.external and item is not nav.HANDOVER)
+        if offline_shell
+        else nav.visible_items(items, _user(context))
+    )
+    active = set() if offline_shell else _active_keys(visible, context)
     return [
         RenderedItem(
             key=item.key,
             label=item.label,
-            href=context_help_url(context) if item.key == nav.HILFE.key else _href(item, carry),
+            href=context_help_url(context) if item.key == nav.HILFE.key and not offline_shell else _href(item, carry),
             testid=item.mobile_testid if mobile else item.testid,
             is_active=item.key in active,
             icon=item.icon,
@@ -192,24 +197,53 @@ def _without_leading_divider(items: list[RenderedItem]) -> list[RenderedItem]:
 @register.inclusion_tag("partials/_nav_sidebar_items.html", takes_context=True)
 def nav_sidebar(context):
     """Die Einträge der Desktop-Sidebar (innerhalb des ``nav-items``-Containers)."""
+    offline_shell = context.get("offline_shell", False)
     return {
         "items": _without_leading_divider(_rendered(nav.SIDEBAR, context)),
-        "overdue_workitems_count": context.get("overdue_workitems_count"),
-        "open_workitems_count": context.get("open_workitems_count"),
+        "offline_shell": offline_shell,
+        "overdue_workitems_count": None if offline_shell else context.get("overdue_workitems_count"),
+        "open_workitems_count": None if offline_shell else context.get("open_workitems_count"),
         # Refs #1984: Summen-Badge am Datenschutz-Hub-Anker.
-        "datenschutz_review_count": context.get("datenschutz_review_count"),
+        "datenschutz_review_count": None if offline_shell else context.get("datenschutz_review_count"),
     }
 
 
 @register.inclusion_tag("partials/_nav_mobile_more_items.html", takes_context=True)
 def nav_mobile_more(context):
     """Die Link-Einträge des mobilen „Mehr"-Menüs."""
+    offline_shell = context.get("offline_shell", False)
     return {
         "items": _rendered(nav.MOBILE_MORE, context, mobile=True),
+        "offline_shell": offline_shell,
         # Refs #1984: Summen-Badge an der Datenschutz-Hub-Zeile (Semantik
         # identisch zur Desktop-Sidebar).
-        "datenschutz_review_count": context.get("datenschutz_review_count"),
+        "datenschutz_review_count": None if offline_shell else context.get("datenschutz_review_count"),
     }
+
+
+@register.inclusion_tag("partials/_nav_mobile_bottom_items.html", takes_context=True)
+def nav_mobile_bottom(context):
+    offline_shell = context.get("offline_shell", False)
+    return {
+        "items": _rendered(nav.MOBILE_BOTTOM, context),
+        "offline_shell": offline_shell,
+        "overdue_workitems_count": None if offline_shell else context.get("overdue_workitems_count"),
+    }
+
+
+@register.simple_tag(takes_context=True)
+def nav_quick_create(context, variant):
+    if context.get("offline_shell", False):
+        return [entry for entry in nav.QUICK_CREATE if entry[0].key in {"event", "workitem"}]
+    user = _user(context)
+    actions = [
+        (action, description)
+        for action, description in nav.QUICK_CREATE
+        if nav.is_visible(action, user) and (action.key != "case" or variant != "dashboard")
+    ]
+    if variant == "zeitstrom":
+        return [entry for entry in reversed(actions) if entry[0].key in {"client", "workitem"}]
+    return actions
 
 
 @register.inclusion_tag("partials/_subnav.html", takes_context=True)
@@ -236,6 +270,22 @@ def subnav(context, key: str):
     }
 
 
+def _routed_path(request, path):
+    """``path`` without the installation's mount point, or ``None`` outside of it (Refs #2036).
+
+    The mount point is what ``request.path`` carries in front of ``path_info``
+    (``SCRIPT_NAME`` or ``FORCE_SCRIPT_NAME``); without one the path is unchanged.
+    """
+    if not request.path.endswith(request.path_info):
+        return None
+    prefix = request.path[: len(request.path) - len(request.path_info)].rstrip("/")
+    if not prefix:
+        return path
+    if not path.startswith(prefix + "/"):
+        return None
+    return path[len(prefix) :]
+
+
 def _source_back_link(request, fallback_url, fallback_label):
     if request is None:
         return None
@@ -244,9 +294,15 @@ def _source_back_link(request, fallback_url, fallback_label):
         if (source.scheme, source.netloc) != (request.scheme, request.get_host()):
             return None
         url = urlunsplit(("", "", source.path, source.query, ""))
-        if safe_redirect_path(url) != url or source.path == request.path or not is_get_navigable(source.path):
+        routed = _routed_path(request, source.path)
+        if (
+            routed is None
+            or safe_redirect_path(url) != url
+            or source.path == request.path
+            or not is_get_navigable(routed)
+        ):
             return None
-        match = resolve(source.path)
+        match = resolve(routed)
     except (ValueError, Resolver404):
         return None
     if (
@@ -295,7 +351,7 @@ def back_link(context, url=None, label=""):
 @register.simple_tag(takes_context=True)
 def nav_mobile_more_active(context) -> bool:
     """True, wenn die aktuelle Seite den „Mehr"-Button hervorheben soll."""
-    return _current_url_name(context) in nav.mobile_more_catalog()
+    return not context.get("offline_shell", False) and _current_url_name(context) in nav.mobile_more_catalog()
 
 
 @register.simple_tag(takes_context=True)

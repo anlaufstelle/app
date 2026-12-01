@@ -26,8 +26,9 @@ import uuid
 from contextlib import suppress
 
 import pytest
+from playwright.sync_api import expect
 
-from ._helpers import SHELL_TIMEOUT_SECONDS, run_child
+from ._helpers import SHELL_TIMEOUT_SECONDS, run_child, wait_until
 from ._helpers import do_real_login as _do_real_login
 from ._helpers import python_bin as _python
 from ._helpers import wait_for_active_service_worker as _wait_for_active_service_worker
@@ -363,6 +364,131 @@ def _poll_server_field(e2e_env, wi_pk, field, expected, timeout_s=20):
             return value
         _time.sleep(1)
     return value
+
+
+class TestOfflineWorkItemInbox:
+    """Open an existing local task without going through a person's dossier."""
+
+    @pytest.mark.parametrize("linked, conflict", [(True, False), (False, False), (False, True)])
+    def test_existing_task_edit_and_replay(self, browser, base_url, e2e_env, linked, conflict):
+        title = f"Offline inbox {uuid.uuid4().hex[:8]}"
+        client_pk = _seed_client(e2e_env) if linked else None
+        wi_pk = _seed_workitem(e2e_env, client_pk, title) if linked else _seed_facility_workitem(e2e_env, title)
+        updated_at = _shell(
+            e2e_env,
+            f"from core.models import WorkItem; print(WorkItem.objects.get(pk='{wi_pk}').updated_at.isoformat())",
+        )[-1]
+
+        context = browser.new_context(locale="de-DE")
+        try:
+            page = context.new_page()
+            _do_real_login(page, base_url)
+            _wait_for_active_service_worker(page)
+            if client_pk:
+                assert _cache_bundle(page, client_pk)["ok"]
+            else:
+                # A clean standalone envelope models a task already in the local store.
+                page.evaluate(
+                    """async ({pk, title, updatedAt}) => {
+                        await window.crypto_session.awaitReady();
+                        await window.offlineStore.saveOfflineEdit({pk, clientPk: '', localStatus: 'clean',
+                            data: {kind: 'workitem', canEdit: true, expectedUpdatedAt: updatedAt,
+                                formData: {title, item_type: 'task', priority: 'normal'}}});
+                    }""",
+                    {"pk": wi_pk, "title": title, "updatedAt": updated_at},
+                )
+            _go_offline(page)
+            page.goto(f"{base_url}/workitems/?priority=normal", wait_until="domcontentloaded")
+            row = page.locator(f'[data-testid="offline-workitem-row"][data-pk="{wi_pk}"]')
+            row.get_by_test_id("offline-workitem-edit-link").click()
+            assert f"/workitems/{wi_pk}/edit/" in page.url
+            input_title = page.get_by_test_id("offline-wi-input-title")
+            expect(input_title).to_have_value(title)
+            new_title = f"{title} edited"
+            input_title.fill(new_title)
+            page.get_by_test_id("offline-workitem-create-save").click()
+            expect(page.get_by_test_id("offline-workitem-create-saved")).to_be_visible()
+            page.get_by_test_id("offline-workitem-create").get_by_role("link", name="Aufgaben", exact=True).click()
+            expect(row.get_by_test_id("offline-workitem-edit-link")).to_have_text(new_title)
+            assert "priority=normal" in page.url
+
+            if conflict:
+                _server_dismiss_workitem(e2e_env, wi_pk)
+            _go_online(page)
+            if conflict:
+                assert wait_until(
+                    page,
+                    lambda: page.evaluate(
+                        """async pk => (await window.offlineStore.getOfflineEvent(pk))?.localStatus === 'conflict'""",
+                        wi_pk,
+                    ),
+                )
+                assert _server_workitem_field(e2e_env, wi_pk, "title") == title
+            else:
+                assert _poll_server_field(e2e_env, wi_pk, "title", new_title) == new_title
+                audit = _shell(
+                    e2e_env,
+                    "from core.models import AuditLog;"
+                    " print(AuditLog.objects.filter(action=AuditLog.Action.WORKITEM_UPDATE,"
+                    f"target_id='{wi_pk}').exists())",
+                )[-1]
+                assert audit == "True"
+        finally:
+            context.close()
+
+    def test_editing_a_new_standalone_task_preserves_create_replay(self, browser, base_url, e2e_env):
+        title = f"New offline inbox {uuid.uuid4().hex[:8]}"
+        context = browser.new_context(locale="de-DE")
+        try:
+            page = context.new_page()
+            _do_real_login(page, base_url)
+            _wait_for_active_service_worker(page)
+            initial = page.evaluate(
+                """async title => window.offlineEdit.markWorkItemNew('',
+                    {title, item_type: 'task', priority: 'normal'})""",
+                title,
+            )
+            _go_offline(page)
+            page.goto(f"{base_url}/workitems/", wait_until="domcontentloaded")
+            page.get_by_role("link", name=title, exact=True).click()
+            edited_title = f"{title} edited"
+            page.get_by_test_id("offline-wi-input-title").fill(edited_title)
+            page.get_by_test_id("offline-workitem-create-save").click()
+            expect(page.get_by_test_id("offline-workitem-create-saved")).to_be_visible()
+            edited = page.evaluate("async pk => window.offlineStore.getOfflineEvent(pk)", initial["pk"])
+            assert edited["localStatus"] == "new"
+            assert edited["data"]["idempotencyKey"] == initial["data"]["idempotencyKey"]
+            _go_online(page)
+            assert wait_until(
+                page,
+                lambda: page.evaluate("async pk => window.offlineStore.getOfflineEvent(pk)", initial["pk"]) is None,
+            )
+            count = _shell(
+                e2e_env,
+                "from core.models import WorkItem;"
+                f" print(WorkItem.objects.filter(title='{edited_title}',client__isnull=True).count())",
+            )[-1]
+            assert count == "1"
+        finally:
+            context.close()
+
+    def test_assistant_sees_the_edit_permission_hint(self, browser, base_url, e2e_env):
+        client_pk = _seed_client(e2e_env)
+        wi_pk = _seed_workitem(e2e_env, client_pk)
+        context = browser.new_context(locale="de-DE")
+        try:
+            page = context.new_page()
+            _do_real_login(page, base_url, username="lena")
+            assert _cache_bundle(page, client_pk)["ok"]
+            _wait_for_active_service_worker(page)
+            _go_offline(page)
+            page.goto(f"{base_url}/workitems/{wi_pk}/edit/", wait_until="domcontentloaded")
+            expect(page.get_by_test_id("offline-workitem-create-gate")).to_contain_text(
+                "Keine Berechtigung für diese Aufgabe."
+            )
+            expect(page.get_by_test_id("offline-workitem-create-form")).to_have_count(0)
+        finally:
+            context.close()
 
 
 class TestOfflineWorkItemStatus:

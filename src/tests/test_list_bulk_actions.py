@@ -429,3 +429,10 @@ def test_invalid_selection_offers_a_direct_return_to_the_owning_list(client, sta
     assert response.status_code == 400
     assert response.context["return_to"] == reverse("core:client_list")
     assert 'data-testid="bulk-error-return"' in response.content.decode()
+
+
+def test_invalid_token_for_an_unknown_list_returns_to_the_home_address(client, staff_user):
+    client.force_login(staff_user)
+    response = client.post(reverse("core:list_bulk_execute", kwargs={"list_kind": "unknown"}), {"token": ""})
+    assert response.status_code == 400
+    assert response.context["return_to"] == reverse("core:home")

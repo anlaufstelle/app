@@ -41,7 +41,7 @@ class TestOperativeNavOrder:
         content = client.get(reverse("core:zeitstrom")).content.decode()
         nav = _desktop_nav(content)
 
-        pos_zeitstrom = nav.index('href="/"')
+        pos_zeitstrom = nav.index('href="/timeline/"')
         pos_aufgaben = nav.index('href="/workitems/"')
         pos_personen = nav.index('href="/clients/"')
         pos_faelle = nav.index('href="/cases/"')
@@ -70,7 +70,8 @@ class TestOperativeNavOrder:
         nav = _desktop_nav(client.get(reverse("core:zeitstrom")).content.decode())
 
         operativ = [
-            nav.index(f'href="{href}"') for href in ("/", "/workitems/", "/clients/", "/cases/", "/attachments/")
+            nav.index(f'href="{href}"')
+            for href in ("/timeline/", "/workitems/", "/clients/", "/cases/", "/attachments/")
         ]
         statistik = nav.index('href="/statistics/"')
         hubs = [nav.index('href="/datenschutz/"'), nav.index('href="/verwaltung/"')]

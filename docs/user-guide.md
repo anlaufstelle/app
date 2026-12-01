@@ -9,7 +9,7 @@ Dieses Handbuch und die [FAQ](faq.md) sind innerhalb der Anwendung unter „Hilf
 ## Inhaltsverzeichnis
 
 1. [Login und Passwort](#1-login-und-passwort)
-2. [Startseite – Zeitstrom](#2-startseite--zeitstrom)
+2. [Zeitstrom](#2-zeitstrom)
    - [Strichliste](#strichliste)
    - [Arbeitszentrale](#2a-arbeitszentrale)
    - [Persönliche Listenansichten](#2b-persönliche-listenansichten)
@@ -170,9 +170,9 @@ Bei geladenem JavaScript folgen Datumsfelder der gewählten App-Sprache: Deutsch
 
 Ungültige Kalendertage (zum Beispiel `30.02.2026`) und Werte außerhalb der erlaubten Grenzen verhindern das Absenden. Korrigieren Sie den Wert im angezeigten Format. Die Auswahl zur doppelten Stunde bei der Zeitumstellung bleibt erhalten.
 
-## 2. Startseite – Zeitstrom
+## 2. Zeitstrom
 
-Der **Zeitstrom** (`/`) führt Kontakte, Systemaktivitäten, Aufgaben und Hausverbote in einem chronologischen Tagesfeed zusammen. Die [Startseite Ihrer Rolle](#2a-arbeitszentrale) erreichen Sie getrennt davon.
+Der **Zeitstrom** (`/timeline/`) führt Kontakte, Systemaktivitäten, Aufgaben und Hausverbote in einem chronologischen Tagesfeed zusammen. Die [Startseite Ihrer Rolle](#2a-arbeitszentrale) öffnet sich unter `/`. Ältere Links auf `/` mit Zeitstrom-Filtern wie Datum oder Schicht führen samt diesen Filtern in den Zeitstrom.
 
 Auf dem Handy steht der Titel der Hauptliste neben **Verlassen**. Auf Seiten mit Rücklink finden Sie dort den Rückweg. Die Lupe öffnet das Suchfeld. Mit **Esc** schließen Sie es und kehren zum Suchknopf zurück.
 
@@ -195,7 +195,7 @@ Der Feed fasst vier Quellen des aktuellen Tages zusammen:
 | **Aufgaben** (WorkItems) | Hinweise und Aufgaben mit Priorität und Status |
 | **Hausverbote** | Aktive Hausverbote — zusätzlich als rote Zeilen oben (siehe [Hausverbot-Banner](#hausverbot-banner)) |
 
-**Kopfzeile.** Ganz oben steht eine einzige Zeile mit dem Titel, dem Datumswechsler, der Schicht-Auswahl und der Umschaltung **Feed | Übergabe**; sie gilt für beide Ansichten. Die Schicht wird nur dort genannt. Am Desktop bündelt **Neu** ab der Rolle Fachkraft die Aktionen **Aufgabe erstellen** und **Person anlegen**. Am Handy sind Datum und Schicht ein gemeinsames Tipp-Ziel, das ein Auswahlblatt von unten öffnet; **Schließen**, die Escape-Taste oder ein Tipp neben das Blatt schließen es wieder, der Fokus kehrt zum Tipp-Ziel zurück.
+**Kopfzeile.** Ganz oben steht eine einzige Zeile mit dem Titel, dem Datumswechsler und der Schicht-Auswahl. Die Schicht wird nur dort genannt. Am Desktop bündelt **Neu** ab der Rolle Fachkraft die Aktionen **Aufgabe erstellen** und **Person anlegen**. Am Handy sind Datum und Schicht ein gemeinsames Tipp-Ziel, das ein Auswahlblatt von unten öffnet; **Schließen**, die Escape-Taste oder ein Tipp neben das Blatt schließen es wieder, der Fokus kehrt zum Tipp-Ziel zurück.
 
 **Kennzahlenzeile.** Im Feed steht direkt unter der Kopfzeile eine Zeile mit Zahlen (am Handy seitlich scrollbar). Die Zahlen mit Pfeil führen zu den zugehörigen Listen:
 
@@ -239,7 +239,7 @@ In der Kopfzeile wählen Sie die Schicht in der Auswahlliste **Schicht**: **Ganz
 
 **Die doppelte Stunde erfassen.** Ein Kontakt, der wirklich in dieser doppelten Stunde stattgefunden hat, lässt sich mit seiner echten Uhrzeit dokumentieren — Sie müssen nicht auf 01:59 oder 03:00 ausweichen. Tragen Sie den **Zeitpunkt** beim Anlegen wie gewohnt ein (etwa den 25.10.2026 um 02:30) und speichern Sie. Weil es diese Uhrzeit an diesem Tag zweimal gibt, fragt das Formular einmal nach: direkt unter dem Zeitpunkt erscheint das Auswahlfeld **„Welche der beiden Stunden?"** mit den beiden Möglichkeiten **Sommerzeit — erste Stunde (MESZ)** und **Winterzeit — zweite Stunde (MEZ)**. Wählen Sie die zutreffende Stunde und speichern Sie erneut. Das Auswahlfeld erscheint ausschließlich in diesem Grenzfall; an allen anderen Tagen und zu allen anderen Uhrzeiten sehen Sie es nicht.
 
-**Offline-Erfassung.** Während der Offline-Erfassung steht keine Auswahl zur Verfügung; die Offline-Create-Shell lehnt eine Uhrzeit im Doppelfenster daher mit einem Hinweis ab. Wählen Sie in diesem Fall eine eindeutige Uhrzeit (außerhalb von 02:00–02:59 am Rückfalltag) oder erfassen Sie den Kontakt online.
+**Offline-Erfassung.** Bei der doppelten Stunde wählen Sie auch offline die erste oder zweite Stunde. Die Synchronisation übernimmt diese Auswahl. Liegt der Zeitpunkt in der im Frühjahr übersprungenen Stunde, zeigt das Feld einen Hinweis an.
 
 Die beiden Stunden sind für die Anwendung wirklich verschiedene Zeitpunkte, die eine Stunde auseinanderliegen: der Kontakt landet in der Schicht, in der er stattfand, und die Reihenfolge im Zeitstrom stimmt. Angezeigt wird anschließend in beiden Fällen dieselbe Wanduhrzeit (02:30) — der Unterschied steckt im gespeicherten Zeitpunkt, nicht in der Anzeige.
 
@@ -252,6 +252,8 @@ Zeigt die Auswahl nicht den laufenden Dienst (anderer Tag oder andere Schicht), 
 Screenshots der Übergabe: [Desktop](screenshots/uebergabe.webp) · [Mobil](screenshots/uebergabe-mobil.webp).
 
 #### Übergabenotiz
+
+Öffnen Sie **Übergabe** in der Seitenleiste, auf dem Handy unter **Mehr → Übergabe** oder über die Startseiten-Kachel. Der Menüpunkt und die Kachel erscheinen bei aktiviertem Modul. Die Seite öffnet sich unter `/handover/`. Ältere Links mit `?view=uebergabe` leiten mit dem gespeicherten Datum und der Schicht zur Übergabe weiter, bei ausgeschaltetem Modul in den Zeitstrom. Öffnen Sie aus der Übergabe eine Krise, ein Hausverbot oder eine Aufgabe, führt der Rücklink dort zurück in die Übergabe mit Tag und Schicht. Die Anwendungsbetreuung kann es unter **Verwaltung → Einstellungen → Module** ein- und ausschalten.
 
 Ganz oben in der Übergabe — noch vor den Statistiken — steht die **Übergabenotiz**: ein Freitextfeld für das, was keine Kennzahl abbildet („B war heute sehr belastbar, bitte nachfassen"). Sie sehen dort zwei Blöcke: die Notiz der **zuletzt abgeschlossenen Schicht**, die Sie gerade übernehmen, und darunter das Feld für die **laufende Schicht**, in der Sie selbst arbeiten. Sind für Ihre Einrichtung **keine Schichten** eingerichtet, gilt der Kalendertag als Schicht: oben steht dann die Notiz von **gestern**, darunter das Feld für **heute**.
 
@@ -303,7 +305,7 @@ Die **Ereignisliste** (`/events/`) ist die Arbeitsliste für Kontakte über mehr
 
 Screenshots der Ereignisliste: [Desktop](screenshots/kontakte.webp) · [Mobil](screenshots/kontakte-mobil.webp).
 
-**Öffnen:** Wählen Sie **Ereignisse** direkt unter **Zeitstrom** in der Seitenleiste, mobil **Mehr → Ereignisse**. Nur auf `/events/` ist dieser Eintrag aktiv; Kontakt-Detailseiten bleiben dem Zeitstrom zugeordnet. Auch die Kontaktzahl in der Kennzahlenzeile des Zeitstroms führt zur Liste: Sie übernimmt den ausgewählten Tag, Dokumentationstyp und die Schicht und zeigt Kontakte **ohne Strichliste**. Die benachbarte Zahl **gezählt (Strichliste)** öffnet die Strichlisten-Kontakte im Live-Fenster.
+**Öffnen:** Wählen Sie **Ereignisse** im Arbeitsbereich der Seitenleiste, mobil **Mehr → Ereignisse**. Nur auf `/events/` ist dieser Eintrag aktiv; Kontakt-Detailseiten bleiben dem Zeitstrom zugeordnet. Auch die Kontaktzahl in der Kennzahlenzeile des Zeitstroms führt zur Liste: Sie übernimmt den ausgewählten Tag, Dokumentationstyp und die Schicht und zeigt Kontakte **ohne Strichliste**. Die benachbarte Zahl **gezählt (Strichliste)** öffnet die Strichlisten-Kontakte im Live-Fenster.
 
 **Filter kombinieren:** Die Leiste am oberen Rand der Liste (siehe [Aufbau der Listen](#aufbau-der-listen)) zeigt links die Zeitraum-Schnellwahl **Heute | Woche | Monat | Zeitraum** und den Knopf **Filter**. Der Knopf öffnet das Filter-Panel (bei breitem Fenster unter dem Knopf, sonst als Blatt am unteren Rand) und nennt in Klammern die Zahl der aktiven Filter. Solange Filter aktiv sind, steht unter der Leiste je Filter ein Chip; **×** am Chip entfernt genau diesen Filter, **Alle zurücksetzen** öffnet die ungefilterte Liste. Änderungen wirken sofort. Nach Wahl eines Typs erscheinen im Panel dessen zulässige Feldfilter. Beim Öffnen springt der Fokus auf das erste Feld, **Esc** schließt das Panel und gibt den Fokus an den Knopf zurück. Ohne JavaScript bleibt das Panel aufklappbar und **Filtern** ersetzt das sofortige Filtern.
 
@@ -345,10 +347,10 @@ Die neuesten Aktivitäten stehen zuerst, auf Seiten verteilt. Ein Klick auf die 
 
 ## 2a. Arbeitszentrale
 
-Bei der Anmeldung ohne direktes Ziel öffnet sich die Übersicht Ihrer Rolle. Im Menü finden Sie die Übersicht oberhalb des Zeitstroms.
+Bei der Anmeldung ohne direktes Ziel öffnet sich unter `/` die Übersicht Ihrer Rolle. Im Menü finden Sie die Übersicht oberhalb des Zeitstroms; auch das Logo führt dorthin. Die Adresse `/start/` zeigt dieselbe Seite.
 
-- **Fachkraft, Assistenz und Anwendungsbetreuung** öffnen die **Startseite** (`/start/`). Dort stehen unter anderem Schnellaktionen, die Strichliste, eine kurze Feed-Vorschau, die Übergabe und Aufgaben. Die Anwendungsbetreuung erreicht ihre Verwaltungsübersicht über den Baustein **Verwaltung**.
-- **Leitung** öffnet die **Arbeitszentrale** (`/start/`).
+- **Fachkraft, Assistenz und Anwendungsbetreuung** öffnen die **Startseite** (`/`). Dort stehen unter anderem Schnellaktionen, die Strichliste, eine kurze Feed-Vorschau, die Übergabe und Aufgaben. Die Anwendungsbetreuung erreicht ihre Verwaltungsübersicht über den Baustein **Verwaltung**.
+- **Leitung** öffnet die **Arbeitszentrale** (`/`).
 - **Systemadministration** öffnet den **Systembereich** (`/system/`).
 
 Über **Startseite anpassen** wählen und ordnen Sie die Bausteine Ihrer Rolle. Die Einstellung gehört zu Ihrem Konto und gilt in der jeweiligen Einrichtung. **Rollenstandard wiederherstellen** setzt sie zurück.
@@ -390,6 +392,8 @@ In Personen, Kontakten, Fällen, Feldvorlagen, Dokumentationstypen, **Schnellvor
 ### Die gesamte Trefferliste sortieren
 
 Personen, Kontakte, Fälle und die Feldvorlagen-Übersicht sortieren Sie über die **Spaltenüberschriften**, in drei Schritten: Der erste Klick auf eine sortierbare Überschrift sortiert aufsteigend, der zweite absteigend, der dritte stellt die **Standardreihenfolge** der Liste wieder her. Bei schmalem Fenster und auf dem Smartphone gibt es keine Spaltenüberschriften; dort steht in der Leiste das Auswahlfeld **Sortierung** mit Spalte, Richtung und **Standardreihenfolge**. Ohne JavaScript erscheint neben diesem Auswahlfeld der Knopf **Sortieren**. Die Sortierung gilt für alle Filtertreffer vor der Aufteilung auf Seiten. Filter und ausgewählte persönliche Ansicht bleiben erhalten; ein Wechsel der Sortierung beginnt auf der ersten Seite.
+
+Pseudonyme sortiert die Anwendung wie ein Wörterbuch nach deutschen Regeln: Groß- und Kleinschreibung stehen beieinander, Umlaute beim Grundbuchstaben (ä wie a, ß wie ss), Zahlen nach ihrem Wert („Stern-2“ vor „Stern-10“). Das gilt für Personenliste, Personensuche und Personenauswahl, online und offline gleich; die Spalte „Person“ in der Kontakt- und Fallliste und die Liste unter **Datenschutz → Betroffenenrechte** folgen noch der bisherigen Reihenfolge, in der Großbuchstaben vor Kleinbuchstaben und Umlaute hinter „z“ stehen.
 
 Es wird jeweils nach **einer Spalte** sortiert. Auch die **ID** ist in allen vier Listen sortierbar. Fehlende oder nicht anwendbare Werte stehen in beiden Richtungen zuletzt; bei gleichen Werten bleibt die Reihenfolge stabil. Lesbare Text-, Zahlen-, Datums-, Ja/Nein- und einfache Auswahlfelder sind sortierbar, soweit sie angeboten werden. Verschlüsselte Felder, Uhrzeitfelder, Dateien, Mehrfachauswahl und Verwendungsübersichten oder -zahlen sind nicht sortierbar und entsprechend beschriftet. Die Sortierung gibt keine zusätzlichen Leserechte. In der Ereignisliste entfallen bei ausdrücklich gewählter Sortierung die Tagesgruppen; Datum und Uhrzeit bleiben am Kontakt sichtbar.
 
@@ -441,7 +445,7 @@ Kontakte, Personen, Fälle und Löschanträge bieten erlaubte **Sammelaktionen**
 | Fälle | Schließen oder wiedereröffnen | Leitung und Anwendungsbetreuung |
 | Löschanträge | Genehmigen oder ablehnen | Recht **Löschbestätigung**, weiterhin Vier-Augen-Prinzip |
 
-Die Vorschau nennt die Wirkung je Eintrag. **Kontakte mit Personen der Stufe „Mit Zusatzangaben“** benötigen einen Löschantrag; andere zulässig löschbare Kontakte werden **unwiderruflich einschließlich Nutzdaten und Anhängen gelöscht**. Geben Sie für Löschaktionen eine Begründung an und bestätigen Sie erst nach Prüfung. Personen werden hier immer per Antrag behandelt. Genehmigte Personen-/Falllöschungen führen zunächst in den bestehenden Papierkorb; die endgültige Löschung folgt den geltenden Fristen und Sperren. Legal Hold verhindert das endgültige Löschen, aber nicht jeden rückholbaren Papierkorbschritt.
+Die Vorschau nennt die Wirkung je Eintrag. **Kontakte mit Personen der Stufe „Mit Zusatzangaben“** benötigen einen Löschantrag; andere zulässig löschbare Kontakte werden **unwiderruflich einschließlich Nutzdaten und Anhängen gelöscht**. Geben Sie für Löschaktionen eine Begründung an und bestätigen Sie erst nach Prüfung. Personen werden hier immer per Antrag behandelt. Genehmigte Personen-/Falllöschungen führen zunächst in den bestehenden Papierkorb; die endgültige Löschung folgt den geltenden Fristen und Sperren. Ein aktiver Legal Hold sperrt das Verschieben in den Papierkorb und das endgültige Löschen. Ein Löschantrag lässt sich stellen, genehmigt werden kann er erst nach Aufhebung des Holds.
 
 Eigene Löschanträge, Zusammenführungen und Herabstufungen müssen getrennt beziehungsweise von einer anderen berechtigten Person geprüft werden. Die Bestätigung gilt höchstens 15 Minuten und nur für den geprüften Stand. Geänderte, gesperrte oder nicht mehr verfügbare Einträge werden nicht blind bearbeitet. Das Ergebnis nennt **ausgeführt**, **bereits erledigt** oder den Fehler je Zeile: Erfolgreiche Aktionen bleiben bestehen, auch wenn andere Zeilen scheitern. **Eintrag einzeln prüfen** hilft bei abgewiesenen Zeilen; **Zurück zur Liste** kehrt zur Liste zurück. Bestehende Rollen-, Verarbeitungssperr-, Lösch- und Auditregeln gelten für jedes Objekt weiterhin.
 
@@ -457,7 +461,7 @@ Artikel werden in Markdown geschrieben. Eine Tabelle besteht aus einer Kopfzeile
 
 ### Artikeltypen und Zusatzfelder
 
-Hat die Einrichtung mehrere Artikeltypen, wählen Sie beim Anlegen eines Artikels zuerst den **Dokumentationstyp**. Danach erscheinen die Zusatzfelder dieses Typs unter den Feldern für Titel, Kategorie und Inhalt; ohne JavaScript lädt **Zusatzfelder laden** sie. Speichern Sie, bevor die Felder des gewählten Typs geladen sind, lädt die Anwendung zuerst diese Felder und speichert noch nicht. Ohne gewählten Typ speichert sie ebenfalls nicht, auch wenn während des Schreibens ein zweiter Artikeltyp hinzugekommen ist; Ihre Eingaben bleiben im Formular. Wechseln Sie den Typ, bleiben Titel, Kategorie, Inhalt und gemeinsame Zusatzfelder erhalten. Würden Eingaben in Zusatzfeldern wegfallen, nennt die Anwendung sie und fragt nach: **Typ beibehalten** behält Typ und Eingaben, **Typ wechseln** verwirft die genannten Felder (siehe [Dokumentationstyp wechseln](#dokumentationstyp-wechseln)). Ohne JavaScript stellt die Anwendung dieselbe Rückfrage nach **Zusatzfelder laden** oder beim Speichern. Ein gespeicherter Artikel behält seinen Typ; der Editor nennt ihn unter den Knöpfen als **Dokumentationstyp**. Über den Feldern erklärt ein Hinweis, dass veröffentlichte Artikel für Mitarbeitende der Einrichtung sichtbar sind, deren Rolle die Sensibilitätsstufe des Dokumentationstyps umfasst. Der Artikeltyp kann Zusatzfelder in Gruppen ordnen und einzelne Felder nur unter Bedingungen zeigen. In der Leseansicht stehen ausgefüllte Zusatzfelder unter dem Inhalt, in derselben Reihenfolge und mit denselben Gruppen wie im Formular; leere Felder und ein nicht angehaktes Ja/Nein-Feld erscheinen dort nicht.
+Hat die Einrichtung mehrere Artikeltypen, wählen Sie beim Anlegen eines Artikels zuerst den **Dokumentationstyp**. Ist in den Einstellungen ein Standard für Wissensartikel festgelegt, ist er vorausgewählt; **Artikel anlegen** aus einer nach Typ gefilterten Redaktion übernimmt diesen Typ. Eine Schnellvorlage bringt ihren eigenen Typ mit, auch wenn die Redaktion nach einem anderen Typ gefiltert war. Die Auswahl bleibt änderbar. Danach erscheinen die Zusatzfelder dieses Typs unter den Feldern für Titel, Kategorie und Inhalt; ohne JavaScript lädt **Zusatzfelder laden** sie. Speichern Sie, bevor die Felder des gewählten Typs geladen sind, lädt die Anwendung zuerst diese Felder und speichert noch nicht. Ohne gewählten Typ speichert sie ebenfalls nicht, auch wenn während des Schreibens ein zweiter Artikeltyp hinzugekommen ist; Ihre Eingaben bleiben im Formular. Solange kein Typ gewählt ist, steht im Editor „Bitte zuerst einen Dokumentationstyp wählen. Danach lässt sich der Artikel speichern.“, und die Knöpfe zum Speichern sind gesperrt. Wechseln Sie den Typ, bleiben Titel, Kategorie, Inhalt und gemeinsame Zusatzfelder erhalten. Würden Eingaben in Zusatzfeldern wegfallen, nennt die Anwendung sie und fragt nach: **Typ beibehalten** behält Typ und Eingaben, **Typ wechseln** verwirft die genannten Felder (siehe [Dokumentationstyp wechseln](#dokumentationstyp-wechseln)). Ohne JavaScript stellt die Anwendung dieselbe Rückfrage nach **Zusatzfelder laden** oder beim Speichern. Ein gespeicherter Artikel behält seinen Typ; der Editor nennt ihn unter den Knöpfen als **Dokumentationstyp**. Über den Feldern erklärt ein Hinweis, dass veröffentlichte Artikel für Mitarbeitende der Einrichtung sichtbar sind, deren Rolle die Sensibilitätsstufe des Dokumentationstyps umfasst. Der Artikeltyp kann Zusatzfelder in Gruppen ordnen und einzelne Felder nur unter Bedingungen zeigen. In der Leseansicht stehen ausgefüllte Zusatzfelder unter dem Inhalt, in derselben Reihenfolge und mit denselben Gruppen wie im Formular; leere Felder und ein nicht angehaktes Ja/Nein-Feld erscheinen dort nicht.
 
 ### Redaktion: Filter, Ansichten und Sammelaktionen
 
@@ -493,7 +497,7 @@ Beim Anlegen eines Kontakts, einer Person, eines Falls, einer Episode, einer Auf
 
 Würden Eingaben in Zusatzfeldern wegfallen, öffnet sich vor dem Wechsel der Dialog **Dokumentationstyp wechseln?** und nennt alle betroffenen Felder. Als Eingabe zählen auch Werte, die eine Schnellvorlage eingetragen hat oder die nach **Speichern & nächster Kontakt** schon im neuen Formular stehen. **Typ beibehalten** oder **Esc** lässt Typ und Eingaben unverändert, **Typ wechseln** übernimmt den neuen Typ und verwirft die genannten Felder. Danach liegt der Fokus wieder auf der Typauswahl.
 
-Während die Felder des neuen Typs laden, steht dort „Zusatzfelder werden geladen …“, und das Formular speichert noch nicht. Schlägt das Laden fehl, bleiben die bisherigen Felder stehen, und die Meldung „Die Zusatzfelder konnten nicht geladen werden.“ bietet **Erneut versuchen** an. Der Dialog setzt JavaScript voraus; bei Artikeln stellt die Anwendung die Rückfrage auch ohne JavaScript. Die Offline-Erfassung bietet den Dialog nicht. Für den Typwechsel an einer gespeicherten Person oder einem gespeicherten Fall gilt die Rückfrage aus [Dateianhänge](#dateianhänge).
+Während die Felder des neuen Typs laden, steht dort „Zusatzfelder werden geladen …“, und das Formular speichert noch nicht; auf den Anlegen-Seiten für Person, Fall, Episode, Aufgabe und Artikel ist der Speichern-Knopf so lange gesperrt und verweist auf diesen Hinweis. Nach dem Laden, auch nach einem Fehler, ist er wieder frei. Schlägt das Laden fehl, bleiben die bisherigen Felder stehen, und die Meldung „Die Zusatzfelder konnten nicht geladen werden.“ bietet **Erneut versuchen** an. Der Dialog setzt JavaScript voraus; bei Artikeln stellt die Anwendung die Rückfrage auch ohne JavaScript. Die Offline-Erfassung bietet den Dialog nicht. Für den Typwechsel an einer gespeicherten Person oder einem gespeicherten Fall gilt die Rückfrage aus [Dateianhänge](#dateianhänge).
 
 ### Dauer mit der Stoppuhr messen
 
@@ -521,6 +525,8 @@ Wenn die Anwendungsbetreuung für wiederkehrende Muster **Schnell-Vorlagen** ein
 > **Hinweis:** Die Anwendungsbetreuung pflegt die Vorlagen unter **Verwaltung → Schnellvorlagen**. Wenn Sie feststellen, dass Sie dasselbe Dokumentationsmuster immer wieder tippen, bitten Sie sie, eine Schnell-Vorlage dafür zu hinterlegen.
 
 ### Dateianhänge
+
+Dateifelder erscheinen, wenn Ihre Einrichtung das Modul **Dateien** aktiviert hat. Ist es ausgeschaltet, zeigt der Datensatz bei gespeicherten Anhängen „Datei (Modul ausgeschaltet)“.
 
 An jedes Ereignis kann eine Datei angehängt werden – z. B. ein eingescanntes Formular, ein Foto eines Dokuments oder ein PDF.
 
@@ -566,6 +572,8 @@ An jedes Ereignis kann eine Datei angehängt werden – z. B. ein eingescanntes 
 ---
 
 ## 3a. Dateien-Übersicht
+
+Die Dateien-Übersicht ist verfügbar, wenn Ihre Einrichtung das Modul **Dateien** aktiviert hat. Nach dem Wiedereinschalten können Sie die noch gespeicherten Dateien wieder öffnen.
 
 Die **Dateien-Seite** (`/attachments/`, Sidebar-Eintrag **Dateien**) zeigt alle Anhänge Ihrer Einrichtung in einer durchsuchbaren Liste — ohne vorher den jeweiligen Datensatz öffnen zu müssen. Sie umfasst Dateien an **Ereignissen, Personen und Fällen**.
 
@@ -628,6 +636,8 @@ Neben dem Download trägt jede Zeile für **Leitungen und Administration** ein P
 
 Personen sollen in Anlaufstelle unter Pseudonymen erfasst werden. Das Pseudonym ist der primäre Identifikator; die Anwendung kann Klarnamen technisch nicht verhindern.
 
+**Ohne Modul Personen (Anonymbetrieb).** Schaltet die Anwendungsbetreuung das Modul **Personen** aus, entstehen nur noch anonyme Kontakte: Das Kontaktformular hat kein Personenfeld und weist auf die anonyme Erfassung hin. Personenliste, Personenakten und Fälle sind dann nicht erreichbar. Gespeicherte Personen bleiben erhalten; sie und ihre Kontakte und Aufgaben sind bis zum Wiedereinschalten auch in Zeitstrom, Ereignisliste, Suche und Übergabe ausgeblendet. Anfragen betroffener Personen bearbeiten Leitung und Anwendungsbetreuung in dieser Zeit unter **Datenschutz → Betroffenenrechte** (siehe [Admin-Handbuch § 7.6](admin-guide.md#76-betroffenenrechte-art-1520-dsgvo)).
+
 **Pseudonyme und Titel:** Pseudonyme von Personen sowie Titel von Fällen, Episoden und Aufgaben kurz halten. Keine Klarnamen und keine Angaben nach Art. 9 DSGVO eintragen: Diese Navigationsfelder werden unverschlüsselt gespeichert; eine technische Erkennung aller solchen Inhalte gibt es nicht. Details gehören ins passende Zusatzfeld. Die mitgelieferten Standardfelder `client-notes` und `standard-description` sind verschlüsselt und erhöht, `workitem-details` ist verschlüsselt und normal. Das gilt nur, solange die jeweilige Feldverschlüsselung aktiviert bleibt. Assistenz kann Aufgabendetails lesen, nicht die erhöhten Standardfelder von Person, Fall oder Episode.
 
 ### Kontaktstufen
@@ -639,7 +649,7 @@ Jede Person hat eine **Kontaktstufe**:
 | **Nur Pseudonym** | Es ist nur das Pseudonym hinterlegt, dazu die Altersgruppe |
 | **Mit Zusatzangaben** | Zusätzliche persönliche Angaben sind hinterlegt (eingeschränkter Zugriff, das Öffnen der Personen-Detailseite (einmal je Seitenaufruf) wird protokolliert) |
 
-> **Hinweis:** Protokolliert (`VIEW_QUALIFIED`) wird das Öffnen der **Detailseite** (`/clients/<id>/`) einer Person der Kontaktstufe „Mit Zusatzangaben" (einmal je Seitenaufruf). Die Freitext-Prüfliste, das Bearbeiten-Formular derselben Person, ein Ereignis, ein Fall und ein Suchtreffer erzeugen keinen solchen `VIEW_QUALIFIED`-Eintrag. Für Personen-/Fall-Feldfilter und ausgegebene dynamische Personen-/Fallspalten bestehen die gesonderten Listen-Audits unten.
+> **Hinweis:** Protokolliert (`VIEW_QUALIFIED`) wird das Öffnen der **Detailseite** (`/clients/<id>/`) einer Person der Kontaktstufe „Mit Zusatzangaben" (einmal je Seitenaufruf), ebenso das Öffnen ihrer Personenseite unter **Datenschutz → Betroffenenrechte** (`/datenschutz/betroffenenrechte/<id>/`). Die Freitext-Prüfliste, das Bearbeiten-Formular derselben Person, ein Ereignis, ein Fall und ein Suchtreffer erzeugen keinen solchen `VIEW_QUALIFIED`-Eintrag. Für Personen-/Fall-Feldfilter und ausgegebene dynamische Personen-/Fallspalten bestehen die gesonderten Listen-Audits unten.
 
 ### Person anlegen
 
@@ -653,7 +663,7 @@ Jede Person hat eine **Kontaktstufe**:
 
 ### Personen suchen
 
-Nutzen Sie die Suche in der Kopfzeile, um Personen nach Pseudonym zu finden; auf der **Personenliste** (`/clients/`) filtert sie die Liste direkt während der Eingabe. Die Leiste über der Liste bietet zusätzlich **Kontaktstufe**, **Altersgruppe** und das **Filter-Panel**: Wählen Sie den Personentyp und seine zulässigen Feldbedingungen. Bei nur einem angebotenen Personentyp entfällt die Typauswahl. Es gelten die Regeln der [Ereignisliste](#ereignisliste); Personen ohne passenden Typ erfüllen auch **Nein** und **Nicht ausgefüllt** nicht. Die Erklärung der Kontaktstufen steht als Zeile unter der Tabelle.
+Nutzen Sie die Suche in der Kopfzeile, um Personen nach Pseudonym zu finden; auf der **Personenliste** (`/clients/`) filtert sie die Liste direkt während der Eingabe. Die Treffer stehen in derselben alphabetischen Reihenfolge nach deutschen Regeln wie die Personenliste. Die Leiste über der Liste bietet zusätzlich **Kontaktstufe**, **Altersgruppe** und das **Filter-Panel**: Wählen Sie den Personentyp und seine zulässigen Feldbedingungen. Bei nur einem angebotenen Personentyp entfällt die Typauswahl. Es gelten die Regeln der [Ereignisliste](#ereignisliste); Personen ohne passenden Typ erfüllen auch **Nein** und **Nicht ausgefüllt** nicht. Die Erklärung der Kontaktstufen steht als Zeile unter der Tabelle.
 
 Im Block **Kontakt-Eintrag** können Sie einen Typ, Feldbedingungen und einen Zeitraum kombinieren. Der Zeitraum funktioniert auch ohne Typ. **Ohne sichtbaren passenden Kontakt** zeigt Personen, bei denen kein direkt zugeordneter, für Ihre Rolle sichtbarer Kontakt alle Bedingungen erfüllt. Personen ohne einen sichtbaren Kontakt erscheinen ebenfalls.
 
@@ -707,6 +717,8 @@ Was dabei passiert:
 ---
 
 ## 5. Hinweise und Aufgaben (WorkItems)
+
+Aufgaben und Wiedervorlagen erscheinen, wenn Ihre Einrichtung das Modul **Aufgaben** aktiviert hat. Bei ausgeschaltetem Modul entfallen die Aufgabenansichten auch im zuletzt synchronisierten Offline-Modus. Nach dem Wiedereinschalten sind gespeicherte Aufgaben wieder erreichbar.
 
 Aufgaben ohne Person bleiben sichtbar. Aufgaben zu Personen im Papierkorb oder zu inaktiven Personen fehlen in Posteingang, Zeitstrom, Fokus, Profil, Navigationszählern und Übergabe; ihre Detaillinks und für Bearbeitungsberechtigte auch ihre Bearbeitungslinks liefern 404. Auch Kontakte, Hausverbote und Aktivitäten mit Personen-, Ereignis-, Aufgaben- oder Fallziel im Zeitstrom schließen diese Personen aus; Einträge ohne Personenbezug bleiben sichtbar. Nach Wiederherstellung der weiterhin aktiven Person ist der zulässige Aufgabenbestand wieder sichtbar. Auch Favoriten und zuletzt besuchte Personen im Profil schließen gelöschte oder inaktive Personen aus. Ereignislisten und Kontaktzähler im Profil, der Kontaktzähler in der Kennzahlenzeile des Zeitstroms sowie Ereignisse in der Übergabe berücksichtigen nur für die Rolle sichtbare, nicht gelöschte Dokumentation aktiver Personen außerhalb des Papierkorbs oder ohne Personenbezug.
 
@@ -819,7 +831,7 @@ Sobald Sie eine solche Aufgabe auf Status **„Erledigt"** setzen, wird automati
 
 ## 6. Suche
 
-Die **Suche** durchsucht gleichzeitig Personen (nach Pseudonym) und Ereignisse (nach Personen-Pseudonym und Inhaltsfeldern). Sie ist auf zwei Wegen erreichbar:
+Die **Suche** durchsucht gleichzeitig Personen (nach Pseudonym) und Ereignisse (nach Personen-Pseudonym und Inhaltsfeldern). Personentreffer stehen in Schnellsuche, Suchseite und Zusammenführen-Suche alphabetisch nach deutschen Regeln wie in der Personenliste. Sie ist auf zwei Wegen erreichbar:
 
 ### Globale Suche (Schnellsuche)
 
@@ -892,7 +904,7 @@ Der Bereich **Statistik** hat drei Reiter. Sie unterscheiden sich nach Aufgabe, 
 
 ### CSV-Daten importieren
 
-Der Import-Assistent für Personen und Ereignisse ist nur für die **Anwendungsbetreuung** verfügbar. Sie finden die vollständige Schritt-für-Schritt-Anleitung mit Dateigrenzen, Zuordnung, Probelauf, Übernahme und Abbruch im [Admin-Handbuch § 2.12 „Import-Assistent"](admin-guide.md#212-import-assistent).
+Der Import-Assistent für Personen und Ereignisse ist nur für die **Anwendungsbetreuung** verfügbar und bei ausgeschaltetem Modul **Personen** gesperrt. Sie finden die vollständige Schritt-für-Schritt-Anleitung mit Dateigrenzen, Zuordnung, Probelauf, Übernahme und Abbruch im [Admin-Handbuch § 2.12 „Import-Assistent"](admin-guide.md#212-import-assistent).
 
 ### Statistik-Dashboard
 
@@ -937,7 +949,7 @@ Die Charts aktualisieren sich automatisch beim Wechsel des Zeitraums.
 
 ### Ereignisliste (CSV, intern)
 
-Die Übersicht bietet **„Ereignisliste (CSV, intern, mit Pseudonymen)“**. Die Datei enthält Einzelereignisse des gewählten Zeitraums, bei gewähltem Dokumentationstyp nur diesen Typ. Statische Spalten sind Datum, Uhrzeit, Dokumentationstyp, Person, Kontaktstufe und Altersgruppe; hinzu kommen die für Ihre Rolle sichtbaren dynamischen Felder, ausgenommen Dateifelder (Anhänge bleiben im geschützten Dateidownload). Die Spalte **„Person“** kann ein Pseudonym enthalten. Pseudonyme bleiben personenbezogen: Dies ist **keine anonymisierte Statistik**. Eine Weitergabe setzt eine passende Rechtsgrundlage voraus; für Zahlen nach außen nutzen Sie die Datensatz-Berichte.
+Die Übersicht bietet **„Ereignisliste (CSV, intern, mit Pseudonymen)“**. Die Datei enthält Einzelereignisse des gewählten Zeitraums, bei gewähltem Dokumentationstyp nur diesen Typ. Statische Spalten sind Datum, Uhrzeit, Dokumentationstyp, Person, Kontaktstufe und Altersgruppe; hinzu kommen die für Ihre Rolle sichtbaren dynamischen Felder, ausgenommen Dateifelder (Anhänge bleiben im geschützten Dateidownload). Die Spalte **„Person“** kann ein Pseudonym enthalten. Pseudonyme bleiben personenbezogen: Dies ist **keine anonymisierte Statistik**. Eine Weitergabe setzt eine passende Rechtsgrundlage voraus; für Zahlen nach außen nutzen Sie die Datensatz-Berichte. Ist das Modul **Personen** ausgeschaltet, enthält die Datei weiterhin alle Kontakte des Zeitraums, die Spalten Person, Kontaktstufe und Altersgruppe bleiben dann leer.
 
 1. Wählen Sie im Statistik-Dashboard Zeitraum und gegebenenfalls Dokumentationstyp.
 2. Tragen Sie optional **Empfänger** und **Zweck** in der Exportleiste ein.
@@ -980,6 +992,8 @@ Ein Zeitraum-Klick verwirft die Berichtsauswahl nicht — Karte und Vorschau ble
 **Datenquelle: Live-Abfrage.** Unter der Vorschau steht, woher die Zahlen kommen. Vorschau und CSV/JSON/XML rechnen die Zahlen bei **jedem Aufruf neu** aus dem aktuellen Datenbestand; das gilt auch für die PDFs der anderen Berichte. Je nach Bericht sind das Ereignisse, Fälle oder Personen. Werte, die auf Ereignissen beruhen, erscheinen für Zeiträume, deren Ereignisse nach Ablauf der Löschfristen entfernt wurden, deshalb leer — anders als im Beispiel-Sachbericht-PDF, das aus den Monats-Auswertungen liest. Zahlen, die Fälle oder Personen selbst zählen (etwa „Beispiel: Fall-Kennzahlen“ oder die Neuaufnahmen in „Beispiel: Personen-Kennzahlen“), ändern sich durch das Löschen von Ereignissen nicht. In den Dateiformaten steht dieselbe Angabe maschinenlesbar: im CSV in der Metadatenzeile am Dateianfang, in JSON und XML als Feld `data_source` (Wert `live`).
 
 > **Hinweis:** Jeder Download wird im Audit-Log protokolliert; die Vorschau nicht. Ein leerer Zeitraum sieht in der Vorschau aus wie eine Unterdrückung — prüfen Sie im Zweifel den gewählten Zeitraum.
+
+**Berichtsdarstellung nach dem Schutz.** Die Anwendungsbetreuung kann für konfigurierbare Berichte Spalten auswählen und umordnen. Beim Beispiel **Ereignisse je Dokumentationstyp** kann sie ein Balkendiagramm für die Vorschau wählen. Gedankenstriche kennzeichnen Lücken durch unterdrückte Werte. **Daten als Tabelle** zeigt dieselben geschützten Zeilen. Berechtigte Personen erreichen verfügbare, ausgeblendete Berichte über die direkte Adresse. [Berichte je Einrichtung einstellen](admin-guide.md#berichte-je-einrichtung-einstellen).
 
 ### Freigaben (Leitung / Admin)
 
@@ -1047,7 +1061,7 @@ Die installierte App verhält sich wie ein normales Programm und ist über das S
 
 ### Offline-Erfassung (Streetwork)
 
-**Offline-Aufgaben:** Aufgaben werden offline ohne Detailfeld erfasst. Details erst online im typgebundenen Standardfeld ergänzen; im Titel wären sie unverschlüsselt.
+**Offline-Aufgaben.** In der Aufgabenanlage sind die lokal vorbereiteten Dokumentationstypen mit ihren Feldern auswählbar. Erfassen Sie Details in den vorgesehenen Feldern. Der Titel wird unverschlüsselt gespeichert.
 
 „Letzter Kontakt“ in Personenliste und Offline-Bundle sowie die Reihenfolge der Personenauswahl berücksichtigen nur nicht gelöschte Kontakte, deren Dokumentationstyp für die eigene Rolle sichtbar ist. Ohne sichtbaren Kontakt bleibt der Wert leer. Auch Kontakte vor dem 90-Tage-Fenster der Bundle-Ereignisliste zählen für diesen Wert.
 
@@ -1069,10 +1083,15 @@ Für Einsätze ohne verlässliche Internetverbindung — etwa bei aufsuchender A
 
 **Während des Einsatzes (offline):**
 
-- **Personen, Aufgaben und Zeitstrom bleiben an ihrer gewohnten Adresse verfügbar:** Die **Personenliste** (`/clients/`), die **Aufgabenliste** (`/workitems/`) und der **Zeitstrom** als Startseite (`/`) rendern offline denselben lokalen Ausschnitt wie online — aus Ihren mitgenommenen Personen zusammengestellt, in gewohnter Optik. Die Aufgabenliste und der Zeitstrom zeigen dabei auch **anonyme bzw. personlose Einträge** (Standalone-Aufgaben, Kontakte ohne Personenbezug), klar als solche markiert; der Zeitstrom ist bewusst als „lokale Chronik" gekennzeichnet — er zeigt nur die offline verfügbaren Vorgänge, nicht die vollständige Historie der Einrichtung. Eine separate Offline-Startseite brauchen Sie dafür nicht mehr. Die Offline-Aufgabenliste nennt wie die Online-Liste je Aufgabe die ID, offline in voller Länge und ohne Link.
-- Öffnen Sie eine mitgenommene Person wie gewohnt über ihre Detailseite — die Ansicht bleibt an der **normalen Adresse** und wird aus dem verschlüsselten Offline-Speicher aufgebaut (kein separater „Offline"-Link mehr).
+- **Personen, Aufgaben und Zeitstrom bleiben an ihrer gewohnten Adresse verfügbar:** Die **Personenliste** (`/clients/`), die **Aufgabenliste** (`/workitems/`) und der **Zeitstrom** (`/timeline/`) rendern offline denselben lokalen Ausschnitt wie online — aus Ihren mitgenommenen Personen zusammengestellt, in gewohnter Optik. Die Aufgabenliste und der Zeitstrom zeigen dabei auch **anonyme bzw. personlose Einträge** (Standalone-Aufgaben, Kontakte ohne Personenbezug), klar als solche markiert; der Zeitstrom ist bewusst als „lokale Chronik" gekennzeichnet — er zeigt nur die offline verfügbaren Vorgänge, nicht die vollständige Historie der Einrichtung. Startet die installierte App ohne Netz an `/`, öffnet sie ebenfalls die lokale Chronik. Eine separate Offline-Startseite brauchen Sie dafür nicht mehr. Die Offline-Aufgabenliste nennt wie die Online-Liste je Aufgabe die ID, offline in voller Länge und ohne Link.
+- Öffnen Sie eine mitgenommene Person wie gewohnt über ihre Detailseite — die Ansicht bleibt an der **normalen Adresse** und wird aus dem verschlüsselten Offline-Speicher aufgebaut. Der Kopf zeigt den lokalen Datenstand. Vollständige Fallakten und Dateien sind online verfügbar.
+- **Zeitstrom offline filtern.** Wählen Sie Datum und Dokumentationstyp für den lokalen Ausschnitt. Die Strichliste zeigt den letzten bestätigten Serverstand und die wartenden oder abgelehnten Zählungen im jeweiligen Zeitfenster; ein offline gezählter Strich steht auf seiner Kachel als „+1 wird gesendet“.
+- **Personen offline finden.** Die Kopfsuche durchsucht die Pseudonyme der mitgenommenen Personen. Deaktivierte Personen erscheinen offline wie online nicht, und über der Liste steht die Zahl der Treffer. Kontaktstufe, Altersgruppe und Sortierung funktionieren auf diesem Vorrat; die Reihenfolge entspricht der Online-Liste (Wörterbuchfolge nach deutschen Regeln, auch in der Personenauswahl der Offline-Formulare). Eine Suche aus der geöffneten Adresse bleibt beim Rückweg aus dem Dossier erhalten. Neu eingegebener Offline-Suchtext bleibt im geöffneten Tab. Bei einer persönlichen Ansicht oder einem Feldfilter können Sie **Lokalen Bestand anzeigen** wählen. Damit öffnen Sie die Personenliste mit den lokal verfügbaren Filtern.
+- **Offline navigieren.** Die Seitenleiste und die mobile Navigation markieren den aktuellen Bereich. Unter **Neu erstellen** erscheinen die Aktionen, für die Ihre Berechtigung und die vorbereiteten Daten ausreichen. Weitere Ziele öffnen wieder, sobald der Server erreichbar ist. Die Kopfzeile zeigt die Offline-Ansicht, einen Serverausfall und wartende Änderungen an.
+- **Später deaktivierte Personen.** Wird eine mitgenommene Person später deaktiviert oder anonymisiert, entfernt die App sie bei der nächsten Prüfung mit Netz vom Gerät, auch mit ihren noch nicht übertragenen Änderungen; ohne Netz verschwindet sie spätestens nach 48 Stunden, wenn die mitgenommenen Daten ablaufen.
+- **Aufgaben offline filtern und bearbeiten:** Die Aufgabenliste gruppiert lokal verfügbare Aufgaben nach **Offen**, **In Bearbeitung** und **Erledigt**. Sie können nach Typ, Priorität, Zuweisung, Fälligkeit und Status filtern. Öffnen Sie eine Aufgabe über ihren Titel, um sie mit der nötigen Bearbeitungsberechtigung zu ändern. Das gilt auch für Aufgaben ohne Personenzuordnung. **Aufgaben** führt zur gefilterten Liste zurück. Berechtigte können den Status direkt in der Liste ändern. Hat jemand dieselbe Aufgabe inzwischen online geändert, erscheint die lokale Änderung unter **Nicht übertragene Änderungen** zur Prüfung.
 - Sie können **neue Ereignisse erfassen** (über **„Kontakt dokumentieren"**) und **bestehende bearbeiten**; die Einträge werden verschlüsselt lokal gespeichert (AES-GCM-256; der Schlüssel wird aus Ihrem Passwort abgeleitet) und bei Verbindung automatisch gesendet. **Datei-Anhänge** können offline nicht erfasst werden — reichen Sie sie nach, sobald Sie online sind.
-- **Erfassung überall offline:** Sie müssen dafür **kein Dossier mehr geöffnet** haben. Tippen Sie offline im **„+"-Menü** auf **„Kontakt dokumentieren"** bzw. **„Aufgabe erstellen"** (oder öffnen Sie die Formulare `/events/new/` / `/workitems/new/` direkt) — es öffnet sich **an der gewohnten Adresse** eine echte Erfassungsmaske: Dokumentationstyp wählen, optional eine „offline mitgenommene" Person zuordnen, speichern. Der Eintrag wird verschlüsselt lokal abgelegt und beim nächsten Netzkontakt automatisch gesendet.
+- **Erfassung überall offline:** Sie müssen dafür **kein Dossier mehr geöffnet** haben. Tippen Sie offline im **„+"-Menü** auf **„Kontakt dokumentieren"** bzw. **„Aufgabe erstellen"** (oder öffnen Sie die Formulare `/events/new/` / `/workitems/new/` direkt) — es öffnet sich **an der gewohnten Adresse** eine echte Erfassungsmaske: Dokumentationstyp wählen, optional eine „offline mitgenommene" Person zuordnen, speichern. Der Eintrag wird verschlüsselt lokal abgelegt und beim nächsten Netzkontakt automatisch gesendet. Ist ein online geöffnetes Kontakt- oder Aufgabenformular beim Speichern ohne Verbindung, speichert es den Eintrag ebenso lokal; die Statuszeile meldet dann „Offline gespeichert – wird beim nächsten Online-Kontakt synchronisiert.“
 - **Kontakte ohne Personenbezug** (anonyme Kontakte) und **Aufgaben ohne Person** (Standalone) lassen sich damit jetzt **auch offline neu beginnen** — wählen Sie im Personen-Auswahlfeld **„— ohne Person —"**. Erfordert der gewählte Dokumentationstyp eine Kontaktstufe, ist „ohne Person" deaktiviert; ordnen Sie dann eine mitgenommene Person zu (der Server prüft die Kontaktstufe beim Synchronisieren erneut).
 - **Aufgaben werden vor dem lokalen Speichern geprüft:** Der Titel darf nach Entfernen äußerer Leerzeichen nicht leer sein und höchstens 200 Zeichen enthalten. Die Wiedervorlage darf nicht nach der Fälligkeit liegen. Feldfehler lassen die Eingaben im Formular; korrigieren Sie sie vor dem Speichern. Lokal gespeicherte Aufgaben warten weiterhin auf die Synchronisation und die Prüfung durch den Server.
 - **Aufgaben-Erfassung ist Fachkräften vorbehalten.** Öffnen Sie als Assistenz offline die Aufgaben-Maske, sehen Sie statt der Felder einen Hinweis — so entsteht kein Eintrag, der beim Senden ohnehin abgelehnt würde.
@@ -1099,7 +1118,7 @@ Wurde ein Ereignis gleichzeitig online (durch jemand anderen) und offline (durch
 Unter **`/offline/conflicts/`** sehen Sie alle Einträge, die eine Entscheidung erfordern — die Seite öffnet sich auch ohne Netzverbindung (#1396). Zwei Bereiche:
 
 - **„Wartet auf Entscheidung"** — offene Konflikte; ein Klick führt zum Side-by-Side-Diff oben.
-- **„Nicht übertragbar"** — Einträge, die dauerhaft nicht gesendet werden konnten, jeweils mit Grund (z. B. auf dem Server gelöscht, Zugriff entzogen, vom Server als ungültig abgelehnt, keine Berechtigung). Sie können diese Einträge **erneut versuchen** oder **verwerfen** — bei nicht übertragbaren Ereignissen zusätzlich vorher **exportieren**, um den Inhalt nicht zu verlieren.
+- **„Nicht übertragbar"** — Einträge, die dauerhaft nicht gesendet werden konnten, jeweils mit Grund (z. B. auf dem Server gelöscht, Zugriff entzogen, vom Server als ungültig abgelehnt, keine Berechtigung). Bei „Vom Server als ungültig abgelehnt“ nennt die Zeile unter **Abgelehnte Felder** die betroffenen Felder mit ihrem technischen Namen und Fehlercode, etwa wenn ein offline gewählter Fall nicht mehr zugeordnet werden darf. **Erneut versuchen** schickt einen offline neu angelegten Eintrag wieder als Neuanlage, auch wenn er zwischenzeitlich abgelehnt wurde, weil ein Modul ausgeschaltet war. Sie können diese Einträge **erneut versuchen** oder **verwerfen** — bei nicht übertragbaren Ereignissen zusätzlich vorher **exportieren**, um den Inhalt nicht zu verlieren.
 
 > **Wichtig — Datenverlust vermeiden:** **Logout** und **Passwort-Änderung** löschen die lokal gespeicherten Offline-Daten — synchronisieren Sie daher **immer zuerst**, bevor Sie sich abmelden oder Ihr Passwort ändern. Bei längerer Inaktivität wird der Offline-Zugriff aus Sicherheitsgründen **gesperrt**; nach erneuter Anmeldung sind noch nicht synchronisierte Einträge wieder verfügbar. Das bloße **Schließen des Tabs** löscht dagegen nichts. Haben Sie beim Passwort-Ändern noch nicht synchronisierte Einträge, warnt Anlaufstelle Sie vor dem Absenden mit der Anzahl der betroffenen Einträge.
 
@@ -1164,7 +1183,7 @@ Die wirksame Sensibilität ist die höhere Stufe aus Dokumentationstyp und Feld.
 
 ### Audit-Log (nur Anwendungsbetreuung)
 
-Das Audit-Log (`/audit/`) protokolliert automatisch sicherheitsrelevante Aktionen: Anmeldungen, das Öffnen der Detailseite einer Person mit Zusatzangaben (`VIEW_QUALIFIED`, einmal je Seitenaufruf), Exporte, Löschungen und Stufenwechsel. Es kann nicht verändert werden und dient der Nachvollziehbarkeit im Sinne der DSGVO. Zugriff hat die Anwendungsbetreuung (`facility_admin`) für die eigene Einrichtung.
+Das Audit-Log (`/audit/`) protokolliert automatisch sicherheitsrelevante Aktionen: Anmeldungen, das Öffnen der Detailseite oder der Personenseite unter Betroffenenrechte einer Person mit Zusatzangaben (`VIEW_QUALIFIED`, einmal je Seitenaufruf), Exporte, Löschungen und Stufenwechsel. Es kann nicht verändert werden und dient der Nachvollziehbarkeit im Sinne der DSGVO. Zugriff hat die Anwendungsbetreuung (`facility_admin`) für die eigene Einrichtung.
 
 ---
 
@@ -1172,9 +1191,11 @@ Das Audit-Log (`/audit/`) protokolliert automatisch sicherheitsrelevante Aktione
 
 Nicht jeder Kontakt mit einer Person steht für sich allein. Wenn die Zusammenarbeit mit einer Person über einen längeren Zeitraum läuft – z. B. ein Beratungsprozess, eine Krisenbegleitung oder eine Wohnungsvermittlung – können Sie diese Arbeit in einem **Fall** bündeln.
 
-Ein Fall ist eine **Klammer** um thematisch zusammengehörige Kontakte. Das Fallmanagement ist **optional**: Sie können Anlaufstelle genauso ohne Fälle nutzen, wenn Ihre Einrichtung keine laufenden Beratungsprozesse dokumentiert.
+Ein Fall bündelt thematisch zusammengehörige Kontakte. Das Fallmanagement ist eingeschaltet, solange die Anwendungsbetreuung das Modul **Fälle** nicht ausschaltet. **Episoden** und **Wirkungsziele** erscheinen in der Fallakte, wenn das jeweilige Modul eingeschaltet ist.
 
 > **Zugriff:** Fallmanagement steht **Fachkräften**, **Leitungen** und **Administratoren** zur Verfügung. Assistenzen haben keinen Zugriff.
+
+**Zeitbudget.** Das Zeitbudget steht nur zur Verfügung, wenn die Anwendungsbetreuung unter **Verwaltung → Einstellungen → Module** das Modul **Zeitbudget** (unter **Fälle**) eingeschaltet hat; ab Werk ist es aus. Dann hinterlegen Sie beim Anlegen oder Bearbeiten eines Falls ein Soll in Stunden und Minuten, mindestens eine Minute und höchstens 10.000 Stunden. Die Fallakte zeigt Soll, Ist und Rest in Stunden und Minuten, etwa „1 Std. 15 Min.“; ein überschrittenes Budget steht als Rest mit Minuszeichen da. Sie nennt außerdem die Zahl der Kontakte ohne Dauerangabe. Ist und Rest beruhen auf den Kontakten, die Ihre Rolle sehen darf; Fachkraft und Leitung können deshalb verschiedene Werte sehen. Ein Kontakt, dessen Dauerfeld Ihre Rolle nicht sehen darf, zählt als Kontakt ohne Dauer. Bei einem geschlossenen Fall sind die Budgetfelder gesperrt, der Grund steht am Feld; öffnen Sie den Fall wieder, um das Budget zu ändern.
 
 ### Fallliste
 
@@ -1287,6 +1308,8 @@ Um einen Kontakt wieder aus dem Fall zu entfernen:
 
 ### Episoden
 
+Dieser Abschnitt erscheint in der Fallakte, wenn Ihre Einrichtung **Episoden** aktiviert hat.
+
 Eine **Episode** ist eine abgrenzbare Phase innerhalb eines Falls. Wenn z. B. eine Person dreimal im Jahr in eine Krisensituation gerät, können diese als drei separate Episoden innerhalb desselben Falls dokumentiert werden.
 
 **Neue Episode erstellen:**
@@ -1312,6 +1335,8 @@ Jede Episode zeigt ihren Status:
 - **abgeschlossen** (grau) – Enddatum gesetzt
 
 ### Wirkungsziele und Meilensteine
+
+Dieser Abschnitt erscheint in der Fallakte, wenn Ihre Einrichtung **Wirkungsziele** aktiviert hat.
 
 **Wirkungsziele** dokumentieren, was die Arbeit am Fall erreichen soll – z. B. „Stabile Wohnsituation" oder „Anbindung an Suchtberatung". Jedes Ziel kann in konkrete **Meilensteine** untergliedert werden.
 
@@ -1369,6 +1394,8 @@ ein und setzen die Sperre. Dort lässt sie sich auch aufheben; beide Aktionen
 werden protokolliert. Ein Personen-/Fall-Hold schützt auch zugehörige
 Ereignisse und die Audit-Zeilen zu geschützten Zielen. Die Systemadministration
 kann Holds in `/system/legal-holds/` aufheben.
+
+Solange ein Legal Hold aktiv ist, steht unter der Überschrift der Personen-, Fall-, Ereignis- oder Aufgabenseite **Aufbewahrungssperre (Legal Hold) · Schreibgeschützt**. Der Grund des Holds erscheint dort nicht. Lesen und **Legal Hold verwalten** bleiben möglich. Bearbeiten, Löschen und Änderungen an zugehörigen Episoden, Zielen, Aufgaben, Zuordnungen und Dateien sind gesperrt; die entsprechenden Knöpfe fehlen. Öffnen Sie ein gesperrtes Formular über eine gespeicherte Adresse, kehren Sie zur Akte zurück, und dort steht „Für diesen Datensatz besteht eine aktive Aufbewahrungssperre.“ Neue Kontakte zu einer gesperrten Person können Sie weiter anlegen, **Kontakt dokumentieren** bleibt in der Personenakte. Ein gesperrter Fall nimmt keine neuen Kontakte auf. Neue Einträge zählen während eines Holds wie sonst als Fallaktivität. Offline erfasste Änderungen an Datensätzen, die inzwischen gesperrt sind, weist der Abgleich ab; sie bleiben unter **Nicht übertragene Änderungen** zur Prüfung erhalten.
 
 Der Nachtlauf schlägt abgelaufene Ereignisse „Mit Zusatzangaben“ vor; erst zwei verschiedene
 berechtigte Personen mit **Löschbestätigung** geben sie manuell frei. Zurückstellen schützt bis

@@ -10,11 +10,16 @@ from core.services.events.list_filters import _date_value, filter_occurrence_win
 
 
 def activity_object_types(user):
-    return {
-        key: label
-        for key, label in TARGET_TYPE_LABELS.items()
-        if user.is_staff_or_above or key not in ("case", "milestone")
-    }
+    labels = TARGET_TYPE_LABELS.copy()
+    if "clients" not in user.facility_features:
+        labels.pop("client")
+    if "workitems" not in user.facility_features:
+        labels.pop("workitem")
+    if not user.is_staff_or_above or "cases" not in user.facility_features:
+        labels.pop("case")
+    if not user.is_staff_or_above or "goals" not in user.facility_features:
+        labels.pop("milestone")
+    return labels
 
 
 def active_time_filters(facility):

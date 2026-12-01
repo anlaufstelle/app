@@ -79,6 +79,7 @@ class DatasetResult:
     records: list[dict]  # tabellarische Projektion; Keys == FieldSpec.key
     summary: dict  # vollständiges Aggregat; Snapshot-Payload
     completeness: list[CompletenessIssue]
+    field_specs: tuple[FieldSpec, ...] = ()
 
 
 # --- Deklarative Typ-/Feld-Bindung (E1, Refs #1824) --------------------------
@@ -596,6 +597,7 @@ class DatasetBackend(ABC):
     # nicht halten kann, bleibt ``snapshot_enabled = False``; sonst wandert PII
     # an der Klassifikation vorbei in den Snapshot.
     snapshot_enabled: bool = False  # True → summary landet in StatisticsSnapshot.backend_data
+    required_module: str = ""
     # K3-A3 (Refs #1770): Grundgesamtheit der ``records``-Projektion — der Code
     # aus :mod:`core.reporting.data_source`. Panel und Export weisen ihn aus
     # ("Grundgesamtheit: … · Quelle: …"), weil ein Bericht ohne diese Angabe
@@ -607,6 +609,13 @@ class DatasetBackend(ABC):
     # Counting units shared with other reports, including subsets/refinements.
     # Used for disclosure warnings, without equating their populations or sums.
     disclosure_dimensions: frozenset[str] = frozenset()
+    supports_column_settings = True
+    fixed_columns: frozenset[str] = frozenset()
+    # Columns that carry the report's figures. A column choice keeps at least
+    # one of them (#2885); empty leaves the check to the backend author.
+    value_columns: frozenset[str] = frozenset()
+    # Opt-in only for an input-ordered category and its protected count.
+    bar_chart_fields: tuple[str, str] | None = None
     # E1 (Refs #1824): die deklarative Bindung. **Deklaration und Verfuegbarkeit
     # sind bewusst getrennt** — ``sample_report_1`` deklariert eine Bindung
     # (sie speist Aufloesung, Unmapped-Filter und Vokabular), hat aber
@@ -662,12 +671,21 @@ class DatasetBackend(ABC):
             return (Anforderung(None, self.feld_bindungen),)
         return tuple(a for a in self.verfuegbarkeit if a.erfuellt(facility))
 
-    def contributions_for_type(self, document_type, facility) -> tuple[Anforderung, ...]:
+    def contributions_for_type(
+        self, document_type, facility, *, requirements=None, read_slugs=None
+    ) -> tuple[Anforderung, ...]:
         """Resolve counted bindings using the same keys and read paths as datasets."""
         if hasattr(document_type, "facility_id") and document_type.facility_id != getattr(facility, "pk", None):
             return ()
+        if requirements is None:
+            requirements = self.counting_requirements(facility)
+        if read_slugs is None:
+
+            def read_slugs(field, binding):
+                return field.leseschluessel(facility, binding).je_typ
+
         contributions = []
-        for requirement in self.counting_requirements(facility):
+        for requirement in requirements:
             if requirement.entity_type is not None and document_type.entity_type != requirement.entity_type:
                 continue
             binding = requirement.typ_bindung
@@ -677,14 +695,13 @@ class DatasetBackend(ABC):
                 if binding.resolve_key(*values) is not None and (
                     self.typ_bindung is not None
                     or all(
-                        getattr(document_type, "pk", None) in field.leseschluessel(facility, binding).je_typ
+                        getattr(document_type, "pk", None) in read_slugs(field, binding)
                         for field in requirement.feld_bindungen
                     )
                 ):
                     contributions.append(requirement)
             elif requirement.feld_bindungen and all(
-                getattr(document_type, "pk", None) in field.leseschluessel(facility).je_typ
-                for field in requirement.feld_bindungen
+                getattr(document_type, "pk", None) in read_slugs(field, None) for field in requirement.feld_bindungen
             ):
                 contributions.append(requirement)
         return tuple(contributions)
@@ -783,7 +800,7 @@ def project_records(rows, field_specs: list[FieldSpec]) -> list[dict]:
 
     Wiederkehrendes Muster in ``prepare_export`` ueber alle Backends: die
     zentralen Suppressionsfunktionen (``_suppress_small`` & Co, siehe
-    :mod:`core.services.dashboard.external_report`) haengen interne Flags wie
+    :mod:`core.reporting.external_report`) haengen interne Flags wie
     ``suppressed``/``persons`` an, die keine eigene Spalte sind und sonst
     ungefiltert in CSV/JSON/XML landen wuerden. Gibt neue Dicts zurueck —
     ``rows`` bleibt unveraendert.

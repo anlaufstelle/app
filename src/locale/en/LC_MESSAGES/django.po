@@ -2,7 +2,7 @@
 msgid ""
 msgstr ""
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-29 18:51+0100\n"
+"POT-Creation-Date: 2026-11-29 19:50+0100\n"
 "Language: en\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
@@ -763,7 +763,7 @@ msgstr "Download"
 #: src/core/models/audit.py:31 src/core/models/retention.py:19
 #: src/core/models/retention.py:143 src/templates/core/system/retention.html:36
 msgid "Legal Hold"
-msgstr "Legal hold"
+msgstr "Legal Hold"
 
 #: src/core/models/audit.py:32
 msgid "Offline-Schlüssel abgerufen"
@@ -6442,10 +6442,6 @@ msgstr "No permission"
 msgid "Unerwartete Server-Antwort"
 msgstr "Unexpected server response"
 
-#: src/templates/core/clients/offline_detail.html:24
-msgid "Synchronisiert:"
-msgstr "Synced:"
-
 #: src/templates/core/clients/offline_detail.html:30
 #: src/templates/core/clients/offline_list.html:66
 #: src/templates/core/events/offline_create.html:20
@@ -6557,19 +6553,11 @@ msgstr "Conflict"
 msgid "Nicht übertragbar"
 msgstr "Non-transferable"
 
-#: src/templates/core/clients/offline_detail.html:316
-msgid "Keine Fälle"
-msgstr "No cases"
-
 #: src/templates/core/clients/offline_detail.html:343
 #: src/templates/core/workitems/offline_create.html:4
 #: src/templates/core/workitems/offline_create.html:69
 msgid "Aufgabe erstellen (offline)"
 msgstr "Create task (offline)"
-
-#: src/templates/core/clients/offline_list.html:38
-msgid "Pseudonym suchen"
-msgstr "Search pseudonym"
 
 #: src/templates/core/clients/offline_list.html:71
 #: src/templates/core/clients/partials/table.html:118
@@ -7489,11 +7477,6 @@ msgstr ""
 msgid "Weitere Erfassung"
 msgstr "Another entry"
 
-#: src/templates/core/events/offline_create.html:58
-#: src/templates/core/workitems/offline_create.html:75
-msgid "Mitgenommene Person"
-msgstr "Person taken offline"
-
 #: src/templates/core/events/offline_create.html:61
 #: src/templates/core/workitems/offline_create.html:78
 msgid "— ohne Person —"
@@ -8007,13 +7990,6 @@ msgstr "Which right is handled where?"
 #: src/templates/core/hubs/datenschutz.html:29
 msgid "Auskunft (Art. 15)"
 msgstr "Access (Art. 15)"
-
-#: src/templates/core/hubs/datenschutz.html:30
-msgid ""
-"— in der Personenakte: dort liegt die Datenauskunft als JSON- oder PDF-"
-"Export."
-msgstr ""
-"— in the person's record: the data export is available there as JSON or PDF."
 
 #: src/templates/core/hubs/datenschutz.html:33
 msgid "Berichtigung (Art. 16)"
@@ -9695,10 +9671,6 @@ msgstr "Set up now"
 msgid "Hauptnavigation"
 msgstr "Main navigation"
 
-#: src/templates/partials/_offline_navigation.html:23
-msgid "Offline-Navigation"
-msgstr "Offline navigation"
-
 #: src/templates/partials/_navigation_desktop.html:23
 #: src/templates/partials/_navigation_desktop.html:25
 #: src/templates/partials/_navigation_mobile.html:21
@@ -10084,10 +10056,6 @@ msgid "Die verschlüsselte Datei wird vom Datenträger entfernt. In der Anwendun
 msgid_plural "Alle %(n)s Versionen dieser Datei werden vom Datenträger entfernt. In der Anwendung gibt es danach keinen Papierkorb und keine Wiederherstellung."
 msgstr[0] "The encrypted file will be removed from disk. Within the application there is no trash bin and no way to restore it afterwards."
 msgstr[1] "All %(n)s versions of this file will be removed from disk. Within the application there is no trash bin and no way to restore them afterwards."
-
-#: src/templates/core/attachments/confirm_delete.html:27
-msgid "Für diesen Datensatz besteht ein aktiver Legal Hold. Die Datei ist beweissicherungspflichtig und kann nicht vernichtet werden."
-msgstr "This record is under an active legal hold. The file must be preserved as evidence and cannot be destroyed."
 
 #: src/templates/core/attachments/confirm_delete.html:53
 msgid "Hinweis: Wer die Datei nur aus der Dokumentation nehmen will, entfernt sie im Bearbeiten-Formular des Datensatzes. Sie verschwindet dann aus der Oberfläche, bleibt aber für die Auskunft nach Art. 15 DSGVO nachweisbar — und lässt sich später weiterhin hier endgültig löschen."
@@ -11436,9 +11404,6 @@ msgstr "Person records connect a pseudonym with contacts, cases, tasks, and file
 
 msgid "Was ist das?"
 msgstr "What is this?"
-
-msgid "Ziele, Meilensteine und Episoden strukturieren den Verlauf eines Falls."
-msgstr "Goals, milestones, and episodes structure the course of a case."
 
 #, python-format
 msgid "Zu „%(area)s“"
@@ -12897,15 +12862,51 @@ msgstr "Check the freshclam cron in the ClamAV container."
 msgid "docker compose -f docker-compose.prod.yml logs cron prüfen (Ops-Runbook § 3.2)."
 msgstr "Check docker compose -f docker-compose.prod.yml logs cron (ops runbook § 3.2)."
 
-#: src/core/services/compliance/cron.py:48
-msgid "Noch kein Snapshot-Lauf — Cron lief vielleicht nie."
-msgstr "No snapshot run yet — cron may never have run."
+#: src/core/services/compliance/cron.py:73
+msgid "Noch kein erfolgreicher Snapshot-Lauf. Der erste geplante Termin ist unbekannt."
+msgstr "No successful snapshot run yet. The first scheduled time is unknown."
+
+#: src/core/services/compliance/cron.py:85
+msgid "Erster geplanter Termin überschritten. Es gibt noch keinen erfolgreichen Snapshot-Lauf."
+msgstr "The first scheduled time has passed. No snapshot run has succeeded yet."
+
+#: src/core/services/compliance/cron.py:87
+msgid "Noch kein erfolgreicher Snapshot-Lauf."
+msgstr "No successful snapshot run yet."
+
+#: src/core/services/compliance/cron.py
+#, python-format
+msgid "Erster geplanter Lauf nach der Installation: %(date)s. %(schedule)s"
+msgstr "First scheduled run after installation: %(date)s. %(schedule)s"
+
+#: src/core/services/compliance/cron.py
+#, python-format
+msgid ""
+"Zeitplan laut Standard-Crontab: monatlich am %(day)s. um %(time)s Uhr (%(zone)s)."
+msgstr ""
+"Schedule per the default crontab: monthly on day %(day)s at %(time)s (%(zone)s)."
+
+#: src/core/services/compliance/cron.py
+#, python-format
+msgid "Nächster geplanter Lauf: %(date)s."
+msgstr "Next scheduled run: %(date)s."
+
+#: src/core/services/compliance/cron.py
+msgid ""
+"Initiallauf nachholen: docker compose -f docker-compose.prod.yml run --rm maintenance create_statistics_snapshots --initial (Ops-Runbook § 3.2)."
+msgstr ""
+"Catch up on the initial run: docker compose -f docker-compose.prod.yml run --rm maintenance create_statistics_snapshots --initial (ops runbook § 3.2)."
 
 #: src/core/services/compliance/cron.py:53
 #: src/core/services/compliance/retention.py:111
 #, python-format
 msgid "Letzter Lauf: %(timestamp)s"
 msgstr "Last run: %(timestamp)s"
+
+#: src/core/services/compliance/cron.py
+#, python-format
+msgid "Letzter Lauf: %(timestamp)s. %(schedule)s"
+msgstr "Last run: %(timestamp)s. %(schedule)s"
 
 #: src/core/services/compliance/cron.py:61
 #, python-format
@@ -15917,14 +15918,13 @@ msgstr "Last 24 hours"
 msgid "Der Titel öffnet die gefilterten Einträge im System-Audit."
 msgstr "Select the title to open the filtered entries in the system audit log."
 
-msgid "Für diese Person besteht eine Aufbewahrungssperre (Legal Hold)."
-msgstr "This person is subject to a legal hold."
+#: src/templates/core/partials/_legal_hold_status.html:5
+msgid "Aufbewahrungssperre (Legal Hold)"
+msgstr "Legal hold"
 
-msgid "Für diesen Fall besteht eine Aufbewahrungssperre (Legal Hold)."
-msgstr "This case is subject to a legal hold."
-
-msgid "Für dieses Ereignis besteht eine Aufbewahrungssperre (Legal Hold)."
-msgstr "This event is subject to a legal hold."
+#: src/templates/core/partials/_legal_hold_status.html:6
+msgid "Schreibgeschützt"
+msgstr "Read-only"
 
 msgid "Mit passendem Kontakt"
 msgstr "With a matching contact"
@@ -17606,14 +17606,6 @@ msgstr "Invalid entry."
 msgid "Vom Server abgelehnt: {fields}"
 msgstr "Rejected by the server: {fields}"
 
-#: src/templates/core/events/_offline_entry_feedback_attrs.html
-msgid ""
-"Diese Uhrzeit gibt es am Tag der Zeitumstellung zweimal. Bitte online "
-"erfassen oder eine Uhrzeit außerhalb von 02:00–02:59 wählen."
-msgstr ""
-"This time occurs twice when the clocks change. Enter it online or choose a "
-"time outside 02:00–02:59."
-
 #: src/templates/core/clients/_offline_take_feedback_attrs.html
 msgid ""
 "Offline hier nicht verfügbar — keine sichere Verbindung. Offline-Daten "
@@ -17897,6 +17889,228 @@ msgstr "Enter a complete HTTP or HTTPS address."
 msgid "Für diesen Datensatz besteht eine aktive Aufbewahrungssperre."
 msgstr "An active legal hold protects this record."
 
+msgid "Module"
+msgstr "Modules"
+
+msgid "Schichtübersicht und Übergabenotizen anzeigen."
+msgstr "Show shift summaries and handover notes."
+
+msgid "Übergabenotizen werden auch bei ausgeschaltetem Modul nach dieser Frist gelöscht."
+msgstr "Handover notes are deleted after this period even when the module is disabled."
+
+msgid "Ausgeschaltete Module werden ausgeblendet. Vorhandene Daten bleiben erhalten und erscheinen beim Wiedereinschalten wieder."
+msgstr "Disabled modules are hidden. Existing data is kept and reappears when you enable the module again."
+
+#: src/templates/core/workitems/offline_create.html:12
+msgid "Aktuelle Zuweisung"
+msgstr "Current assignee"
+
+#: src/templates/core/workitems/offline_workitem_list.html:29
+msgid "Aufgaben filtern"
+msgstr "Filter tasks"
+
+#: src/templates/core/workitems/offline_create.html:42
+msgid "Diese Aufgabe ist auf diesem Gerät offline nicht verfügbar."
+msgstr "This task is unavailable offline on this device."
+
+#: src/templates/core/workitems/offline_create.html:63
+msgid "Diese Aufgabe kann momentan offline nicht bearbeitet werden."
+msgstr "This task cannot currently be edited offline."
+
+#: src/templates/core/workitems/offline_create.html:67
+msgid "Nicht übertragene Änderungen prüfen"
+msgstr "Review unsynced changes"
+
+#: src/templates/core/workitems/offline_workitem_list.html:181
+msgid "Status ändern"
+msgstr "Change status"
+
+msgid "Datei (Modul ausgeschaltet)"
+msgstr "File (module disabled)"
+
+msgid "Das Dateimodul ist ausgeschaltet."
+msgstr "The Files module is disabled."
+
+msgid "Dateien hochladen, anzeigen und herunterladen."
+msgstr "Upload, view and download files."
+
+msgid "Diese Einstellungen gelten bei eingeschaltetem Modul Dateien."
+msgstr "These settings apply when the Files module is enabled."
+
+msgid "Aufgaben und Wiedervorlagen anzeigen und bearbeiten."
+msgstr "Show and edit tasks and reminders."
+
+msgid "Krisen und Hausverbote"
+msgstr "Crises and bans"
+
+msgid "1 Person"
+msgstr "1 person"
+
+msgid "Aufgaben sind für diese Einrichtung deaktiviert."
+msgstr "Tasks are disabled for this facility."
+
+msgid "Bei Verbindung zum Server verfügbar."
+msgstr "Available when connected to the server."
+
+msgid "Diese Ansicht oder einige Filter benötigen eine Verbindung zum Server."
+msgstr "This view or some filters require a connection to the server."
+
+msgid "Diese Ziele werden bei Verbindung zum Server geöffnet."
+msgstr "These destinations open when connected to the server."
+
+msgid "Globale Suche bei Serververbindung verfügbar"
+msgstr "Global search is available when connected to the server"
+
+msgid "Keine Personen für diese Filter gefunden"
+msgstr "No people match these filters"
+
+msgid "Keine lokalen Personen"
+msgstr "No people available offline"
+
+msgid "Lokale Daten sind gesperrt. Melden Sie sich online erneut an."
+msgstr "Local data is locked. Sign in again while online."
+
+msgid "Lokalen Bestand anzeigen"
+msgstr "Show local records"
+
+msgid "Personenliste online öffnen"
+msgstr "Open the person list online"
+
+msgid "Persönliche Ansichten und Feldfilter sind online verfügbar."
+msgstr "Personal views and field filters are available online."
+
+msgid "Server derzeit nicht erreichbar"
+msgstr "Server currently unreachable"
+
+#: src/templates/core/clients/offline_list.html:11
+#, python-brace-format
+msgid "{count} Personen"
+msgstr "{count} people"
+
+msgid "Öffnen Sie bei bestehender Verbindung die Personenliste und wählen Sie „Mitnehmen“."
+msgstr "When connected, open the person list and choose “Take offline”."
+
+msgid "Fallakten anzeigen und bearbeiten."
+msgstr "View and edit case records."
+
+msgid "Phasen der Fallarbeit dokumentieren."
+msgstr "Record stages of casework."
+
+msgid "Wirkungsziele und Meilensteine in Fallakten bearbeiten."
+msgstr "Edit outcome goals and milestones in case records."
+
+msgid "Das zugehörige Modul ist ausgeschaltet. Dieser Dokumentationstyp bleibt gespeichert."
+msgstr "The corresponding module is disabled. This documentation type is still saved."
+
+msgid "Episoden gliedern die Fallarbeit in Phasen."
+msgstr "Episodes divide casework into stages."
+
+msgid "Wirkungsziele und Meilensteine halten die angestrebten Ergebnisse fest."
+msgstr "Outcome goals and milestones record the intended results."
+
+msgid "Aus anderen Zeitfenstern"
+msgstr "From other time windows"
+
+msgid "Dateien lassen sich erst online speichern. Ihre Eingaben bleiben erhalten."
+msgstr "You can save files when you're back online. Your entries are kept."
+
+msgid "Dateien stehen online zur Verfügung."
+msgstr "Files are available online."
+
+msgid "Der lokale Datenstand ist abgelaufen. Öffnen Sie die Akte online und nehmen Sie die Person erneut offline mit."
+msgstr "The local copy has expired. Open the record online and make it available offline again."
+
+msgid "Die lokale Akte ist gesperrt. Melden Sie sich erneut an."
+msgstr "The local record is locked. Sign in again."
+
+msgid "Dieses Feld ist erforderlich."
+msgstr "This field is required."
+
+msgid "Kennzahlen, Übergabe und Schichtwechsel sind online verfügbar."
+msgstr "Metrics, handover and shift selection are available online."
+
+msgid "Lokaler Datenstand"
+msgstr "Local data as of"
+
+msgid "Vollständige Fallakten stehen online zur Verfügung."
+msgstr "Full case records are available online."
+
+msgid "Das Modul „Fälle“ ist ausgeschaltet."
+msgstr "The Cases module is disabled."
+
+msgid "Das Modul „Personen“ ist ausgeschaltet."
+msgstr "The People module is disabled."
+
+msgid "Das Modul „Personen“ ist ausgeschaltet. Die Zuordnung konnte nicht gespeichert werden."
+msgstr "The People module is disabled. The association could not be saved."
+
+msgid "Das Modul „Fälle“ ist ausgeschaltet. Die Zuordnung konnte nicht gespeichert werden."
+msgstr "The Cases module is disabled. The association could not be saved."
+
+#, python-format
+msgid "Das Modul „%(module)s“ ist ausgeschaltet."
+msgstr "The %(module)s module is disabled."
+
+msgid "Aktive Dokumentationstypen mit Mindest-Kontaktstufe benötigen das Modul „Personen“."
+msgstr "Active document types with a minimum contact stage require the People module."
+
+msgid "Aktive personenbezogene Hausverbote: {}. <a href='{}'>Hausverbote im Zeitstrom prüfen</a>"
+msgstr "Active entry bans linked to people: {}. <a href='{}'>Review entry bans in the timeline</a>"
+
+msgid "Auskunft und Datenübertragbarkeit"
+msgstr "Access and data portability"
+
+msgid "Berichtigung beantragen (Art. 16)"
+msgstr "Request rectification (Art. 16)"
+
+msgid "Berichtigung, Löschung und Aufbewahrung"
+msgstr "Rectification, erasure and retention"
+
+msgid "Betroffenenrechte"
+msgstr "Data subject rights"
+
+msgid "Der Kontakt wird anonym erfasst."
+msgstr "The contact will be recorded anonymously."
+
+msgid "Die Verarbeitung ist eingeschränkt."
+msgstr "Processing is restricted."
+
+msgid "Dokumentationstypen mit Mindest-Kontaktstufe: {}. <a href='{}'>Dokumentationstypen bearbeiten</a>"
+msgstr "Document types with a minimum contact stage: {}. <a href='{}'>Edit document types</a>"
+
+msgid "Einschränkung der Verarbeitung (Art. 18)"
+msgstr "Restriction of processing (Art. 18)"
+
+msgid "Geprüft wurden freigegebene, unverschlüsselte Ereignisfelder der Schutzstufe „Normal“."
+msgstr "The search covered eligible, unencrypted event fields with the Normal protection level."
+
+msgid "Löschung beantragen (Art. 17)"
+msgstr "Request erasure (Art. 17)"
+
+msgid "PDF-Auskunft (Art. 15)"
+msgstr "PDF copy of personal data (Art. 15)"
+
+msgid "Person endgültig anonymisieren? Eine Wiederherstellung ist danach nicht mehr möglich."
+msgstr "Permanently anonymize this person? Their record cannot be restored afterwards."
+
+msgid "Person wiederherstellen"
+msgstr "Restore person"
+
+msgid "Personenakten bearbeiten und Kontakte Personen zuordnen. Neue Kontakte bleiben ohne das Modul anonym."
+msgstr "Edit person records and link contacts to people. When disabled, new contacts are anonymous."
+
+msgid "Personenakten sind für diese Einrichtung ausgeschaltet."
+msgstr "Person records are disabled for this facility."
+
+msgid "Personenbezogene Aufgaben benötigen das Modul „Personen“."
+msgstr "Tasks linked to a person require the People module."
+
+msgid "Suchbegriff eingeben, um Ereignisse zu finden."
+msgstr "Enter a search term to find events."
+
+msgid "— im Reiter „Betroffenenrechte“: Person suchen und Datenauskunft als PDF oder JSON exportieren."
+msgstr "— in the Data subject rights tab, find the person and export a copy of their data as PDF or JSON."
+
 #: src/core/services/dashboard/layout.py:22
 msgid "Schnellvorlagen Personen"
 msgstr "Person quick templates"
@@ -18003,3 +18217,199 @@ msgstr "Off"
 #: src/core/services/extended_list_tables.py:309
 msgid "An"
 msgstr "On"
+
+msgid "Der Dokumentationstyp wurde inzwischen geändert. Prüfen Sie den aktuellen Stand."
+msgstr "The documentation type has changed. Review the current template."
+
+msgid "Dokumentationstyp wechseln"
+msgstr "Change documentation type"
+
+msgid "Speichern Sie offene Änderungen vor dem Typwechsel."
+msgstr "Save any open edits before changing the type."
+
+msgid "Vorbelegungen prüfen"
+msgstr "Review prefilled values"
+
+#: src/core/models/settings.py:123
+msgid "Standard-Dokumentationstyp für Wissensartikel"
+msgstr "Default documentation type for knowledge articles"
+
+#: src/templates/core/handover/partials/_note.html
+msgid "Zurück zur Übergabe"
+msgstr "Back to handover"
+
+#, python-format
+msgid "%(name)s auf Position %(position)s von %(total)s."
+msgstr "%(name)s at position %(position)s of %(total)s."
+
+msgid "0 Bindungen. Dieser Bericht zeigt nur Nullen."
+msgstr "0 bindings. This report only shows zeros."
+
+msgid "Aktive Ereignistypen ohne Berichtsschlüssel"
+msgstr "Active event types without a report key"
+
+#: src/core/models/report_display.py:12
+msgid "Balkendiagramm"
+msgstr "Bar chart"
+
+#: src/core/views/help.py
+msgid "Beim Bericht „Beispiel: Ereignisse je Dokumentationstyp“ kann die Einrichtung ein Balkendiagramm anzeigen. Eine Lücke mit Gedankenstrich kennzeichnet unterdrückte Werte. „Daten als Tabelle“ zeigt dieselben Werte. Downloads bleiben Tabellen."
+msgstr "The facility can display a bar chart for “Example: events per document type”. A gap marked by a dash indicates a suppressed value. “Data as a table” shows the same values. Downloads use tables."
+
+msgid "Berichte"
+msgstr "Reports"
+
+#: src/core/views/config/reports.py:122
+msgid "Berichtsdarstellung gespeichert."
+msgstr "Report display saved."
+
+msgid "Berichtskarten gespeichert."
+msgstr "Report cards saved."
+
+msgid "Berichtsspalten"
+msgstr "Report columns"
+
+msgid "Berichtsspalten gespeichert."
+msgstr "Report columns saved."
+
+#: src/templates/core/config/reports/_columns.html:14
+msgid "Darstellung der Vorschau"
+msgstr "Preview display"
+
+#: src/templates/core/statistics/partials/report_panel.html:49
+msgid "Daten als Tabelle"
+msgstr "Data as a table"
+
+msgid "Die genauen Werte stehen unten unter „Daten als Tabelle“."
+msgstr "The exact values are listed below under “Data as a table”."
+
+msgid "Der Bericht ist für diese Einrichtung derzeit nicht verfügbar."
+msgstr "This report is currently unavailable for this facility."
+
+msgid "Die Auswahl gilt für die Tabelle in Vorschau und Download. Zusammenfassung und Schutzhinweise richten sich nach dem gewählten Format."
+msgstr "Your choices apply to the table in previews and downloads. The selected format determines the summary and privacy notes."
+
+msgid "Die Berichtsdarstellung wurde inzwischen geändert. Prüfen Sie den aktuellen Stand."
+msgstr "The report display has since changed. Review the current settings."
+
+msgid "Die Berichtskarten wurden inzwischen geändert. Prüfen Sie den aktuellen Stand."
+msgstr "The report cards have changed. Review the current settings."
+
+msgid "Die Spalten dieses Berichts sind fest vorgegeben."
+msgstr "This report has a fixed set of columns."
+
+msgid "Die übergebenen Berichte stimmen nicht mit der Berichtsliste überein."
+msgstr "The submitted reports do not match the report list."
+
+msgid "Die übergebenen Spalten stimmen nicht mit dem Bericht überein."
+msgstr "The submitted columns do not match this report."
+
+#: src/core/services/config/report_display.py:132
+msgid "Diese Darstellung ist mit den gewählten Berichtsspalten nicht verfügbar."
+msgstr "This display is unavailable with the selected report columns."
+
+#: src/templates/core/config/reports/_columns.html:22
+#, python-format
+msgid "Ein Balkendiagramm benötigt die Spalten „%(category)s“ und „%(value)s“."
+msgstr "A bar chart requires the ‘%(category)s’ and ‘%(value)s’ columns."
+
+msgid "Es gibt noch keine Berichte."
+msgstr "There are no reports yet."
+
+msgid "Der Bericht ist für diese Einrichtung derzeit nicht verfügbar und erscheint nicht im Bereich Statistik."
+msgstr "The report is currently not available for this facility and does not appear in Statistics."
+
+msgid "In der Statistik werden derzeit keine Berichtskarten angezeigt."
+msgstr "There are currently no report cards shown in Statistics."
+
+msgid "Karte in der Statistik anzeigen"
+msgstr "Show card in Statistics"
+
+msgid "Legen Sie fest, welche Karten in der Statistik erscheinen und in welcher Reihenfolge. Ausgeblendete Berichte bleiben über einen direkten Link erreichbar."
+msgstr "Choose which cards appear in Statistics and in what order. Hidden reports remain accessible via a direct link."
+
+msgid "Speist sich aus"
+msgstr "Draws from"
+
+#: src/core/views/help.py
+msgid "Unter „Berichte“ sieht die Anwendungsbetreuung, welche Typen und Felder einen Bericht speisen. Hier lassen sich Berichtskarten ausblenden und sortieren sowie Spalten und erlaubte Darstellungen wählen."
+msgstr "Under “Reports”, facility administrators can see which types and fields feed each report. They can hide and reorder report cards and choose columns and allowed display formats."
+
+msgid "Wählen Sie mindestens eine Berichtsspalte aus."
+msgstr "Select at least one report column."
+
+msgid "Wählen Sie mindestens eine Spalte mit Zahlen aus."
+msgstr "Select at least one column with figures."
+
+msgid "Zuordnung fehlt."
+msgstr "Missing binding."
+
+#: src/templates/core/statistics/partials/report_panel.html:40
+msgid "— Unterdrückter Wert"
+msgstr "— Suppressed value"
+
+msgid "Zeitbudget in Minuten"
+msgstr "Time budget in minutes"
+
+msgid "Zeitbudget"
+msgstr "Time budget"
+
+msgid "Soll"
+msgstr "Planned"
+
+msgid "Ist"
+msgstr "Used"
+
+msgid "Rest"
+msgstr "Remaining"
+
+msgid "Lassen Sie beide Felder frei, wenn der Fall kein Zeitbudget hat."
+msgstr "Leave both fields blank if the case has no time budget."
+
+#: src/templates/core/cases/detail.html:103
+#: src/templates/core/cases/detail.html:105
+#: src/templates/core/cases/detail.html:106
+#, python-format
+msgid "%(minutes)s Min."
+msgstr "%(minutes)s min"
+
+msgid "Verbrauchtes Zeitbudget"
+msgstr "Time budget used"
+
+msgid "Das Zeitbudget ist überschritten."
+msgstr "The time budget has been exceeded."
+
+msgid "Für die sichtbaren Kontakttypen ist kein Zeitdauerfeld verfügbar."
+msgstr "No duration field is available for the contact types you can view."
+
+#: src/templates/core/cases/detail.html:112
+#, python-format
+msgid "%(count)s Kontakt ohne Dauer"
+msgid_plural "%(count)s Kontakte ohne Dauer"
+msgstr[0] "%(count)s contact without duration"
+msgstr[1] "%(count)s contacts without duration"
+
+msgid "Stunden"
+msgstr "Hours"
+
+msgid "Geplante Zeit am Fall festhalten und mit der Dauer der Kontakte vergleichen."
+msgstr "Record planned time on cases and compare it with the duration of contacts."
+
+msgid "Das Zeitbudget eines geschlossenen Falls kann nicht geändert werden."
+msgstr "The time budget of a closed case cannot be changed."
+
+#, python-format
+msgid "%(hours)s Std. %(minutes)s Min."
+msgstr "%(hours)s h %(minutes)s min"
+
+msgid "Das Zeitbudget muss mindestens eine Minute betragen."
+msgstr "The time budget must be at least one minute."
+
+msgid "Das Zeitbudget darf höchstens 10.000 Stunden betragen."
+msgstr "The time budget may be at most 10,000 hours."
+
+msgid "Ist und Rest beruhen auf den Kontakten, die Ihre Rolle sehen darf."
+msgstr "Used and remaining time are based on the contacts your role may see."
+
+msgid "Bitte zuerst einen Dokumentationstyp wählen. Danach lässt sich der Artikel speichern."
+msgstr "Choose a document type first. Then the article can be saved."

@@ -1,7 +1,7 @@
 /*
  * Alpine-Komponenten fuer die pk-losen Offline-Create-Shells:
  *   - offlineEventCreate     (Event,    /events/new/,    Refs #1521)
- *   - offlineWorkItemCreate  (WorkItem, /workitems/new/, Refs #1522)
+ *   - offlineWorkItemCreate  (WorkItem, /workitems/new/ and /workitems/<pk>/edit/)
  * Beide unter #1499. Auf Alpine.data() registriert fuer den
  * @alpinejs/csp-Build (Refs #672).
  *
@@ -40,8 +40,29 @@
     // _emptyWorkItemValues/_workItemFormData) leben jetzt genau einmal in
     // offline-form-fields.js (window.offlineFormFields) — beide
     // Create-Templates laden die Datei vor diesem Modul.
+    const saveResultState = {
+        lastSavedPk: "",
+        syncWaiting: true,
+        syncConfirmed: false,
+        syncProblem: false,
+        trackWrite(record) {
+            this.lastSavedPk = record?.pk || "";
+            this.syncWaiting = true;
+            this.syncConfirmed = false;
+            this.syncProblem = false;
+        },
+        onWriteResult(event) {
+            const result = event.detail;
+            if (!result || !this.lastSavedPk || result.pk !== this.lastSavedPk) return;
+            this.syncConfirmed = result.status === "synced";
+            this.syncProblem = ["conflict", "dead", "revoked"].includes(result.status);
+            this.syncWaiting = !this.syncConfirmed && !this.syncProblem;
+        },
+    };
+
     document.addEventListener("alpine:init", () => {
         Alpine.data("offlineEventCreate", () => ({
+            ...saveResultState,
             loading: true,
             // Facility-Meta-Bundle (getOfflineFacility) bzw. null, wenn nicht
             // vorbereitet/abgelaufen.
@@ -50,6 +71,10 @@
             clients: [],
             // Auswahl: "" == anonym ("ohne Person"), sonst Klient-pk.
             clientPk: "",
+            clientsEnabled: true,
+            casePk: "",
+            caseOptions: [],
+            _caseSelectionGeneration: 0,
             createDocTypePk: "",
             createDocTypeName: "",
             createOccurredAt: "",
@@ -58,8 +83,11 @@
             editValues: {},
             editError: "",
             dstError: "",
+            showDstFold: false,
+            occurredAtFold: "",
             saving: false,
             saved: false,
+            savedAndContinuing: false,
 
             async init() {
                 this.createOccurredAt = window.offlineFormFields.nowLocalInput();
@@ -77,8 +105,20 @@
                     if (store && store.getOfflineFacility) {
                         this.facility = await store.getOfflineFacility();
                     }
-                    if (store && store.listOfflineClientsDetailed) {
+                    this.clientsEnabled = await store?.allowsCachedClients?.() ?? true;
+                    if (this.clientsEnabled && store && store.listOfflineClientsDetailed) {
                         this.clients = (await store.listOfflineClientsDetailed()) || [];
+                    }
+                    const params = new URLSearchParams(location.search);
+                    const requestedType = params.get("document_type");
+                    if (this.documentTypeOptions.some((type) => type.value === requestedType)) {
+                        this.createDocTypePk = requestedType;
+                        this.onCreateDocTypeChange();
+                    }
+                    const client = params.get("client");
+                    if (this.clientOptions.some((record) => record.value === client)) {
+                        this.clientPk = client;
+                        await this.onClientChange();
                     }
                 } catch (e) {
                     // eslint-disable-next-line no-console
@@ -122,6 +162,10 @@
             get anonymousBlocked() {
                 return this._requiredStageIndex >= 0;
             },
+            get showSaveAndNext() {
+                return Boolean(this.createDocTypePk) && !this.anonymousBlocked;
+            },
+
             get clientOptions() {
                 const req = this._requiredStageIndex;
                 return (this.clients || [])
@@ -129,67 +173,71 @@
                     .map((c) => ({ value: c.pk, label: c.pseudonym || c.pk }));
             },
 
+            async onClientChange() {
+                const generation = ++this._caseSelectionGeneration;
+                this.caseOptions = [];
+                this.casePk = "";
+                const facility = this.facility;
+                if (!this.clientPk || (facility?.navigation?.case_modules && !facility.features?.includes("cases"))) return;
+                try {
+                    const cached = await window.offlineStore?.getOfflineClient?.(this.clientPk);
+                    if (generation !== this._caseSelectionGeneration) return;
+                    this.caseOptions = (cached?.cases || [])
+                        .filter((record) => record.status === "open" && record.title && !record.active_legal_hold)
+                        .map((record) => ({value: record.pk, label: record.title}));
+                } catch (_error) {
+                    // A missing cached dossier cannot authorize a case selection.
+                }
+            },
+
             onCreateDocTypeChange() {
                 this.editError = "";
                 const dt = this._findDocType(this.createDocTypePk);
                 this.createDocTypeName = dt ? dt.name : "";
-                const fields = (dt && dt.fields) || [];
-                const emptyEv = { data_fields: {} };
-                const descriptors = [];
-                const values = Object.create(null);
-                for (const f of fields) {
-                    const desc = window.offlineFormFields.fieldDescriptor(f, emptyEv, window.offlineFormFields.fileNote);
-                    descriptors.push(window.offlineFormFields.bindFieldValue(desc, values));
-                    if (!desc.isFile) {
-                        values[f.slug] = window.offlineFormFields.initialValue(f.field_type, undefined);
-                    }
-                }
-                this.editFields = descriptors;
-                this.editValues = values;
+                const details = window.offlineFormFields.emptyDetails(dt);
+                this.editFields = details.fields;
+                this.editValues = details.values;
                 // Eine jetzt (Kontaktstufe) nicht mehr waehlbare Personwahl
                 // zuruecksetzen — weiche UX, kein stiller Zwang.
                 if (this.clientPk && !this.clientOptions.some((o) => o.value === this.clientPk)) {
                     this.clientPk = "";
+                    void this.onClientChange();
                 }
-            },
-
-            get _appTimeZone() {
-                return window.offlineFormFields.appTimeZone(this.$el);
-            },
-
-            _checkOccurredAt() {
-                if (!this.createOccurredAt || !window.offlineFormFields.isAmbiguousWallClock) return "";
-                if (window.offlineFormFields.isAmbiguousWallClock(this.createOccurredAt, this._appTimeZone)) {
-                    return window.offlineFormFields.dstAmbiguousMessage;
-                }
-                return "";
             },
 
             get dstAriaInvalid() {
-                return this.dstError ? "true" : "false";
+                return Boolean(this.dstError) && !this.showDstFold;
+            },
+
+            get dstFoldAriaInvalid() {
+                return Boolean(this.dstError) && this.showDstFold;
             },
 
             onOccurredAtInput() {
                 this.dstError = "";
+                this.occurredAtFold = "";
+                this.showDstFold = window.offlineFormFields.isAmbiguousWallClock(
+                    this.createOccurredAt, window.offlineFormFields.appTimeZone(this.$el)
+                );
             },
 
-            async saveCreate() {
+            onFoldChange() {
+                this.dstError = "";
+            },
+
+            async saveCreate(event) {
                 if (window.appDateFields && !window.appDateFields.validate(this.$el)) return;
                 if (this.saving) return;
                 this.editError = "";
                 this.dstError = "";
+                this.savedAndContinuing = false;
                 this.saving = true;
                 try {
-                    const occurredAtError = this._checkOccurredAt();
-                    if (occurredAtError) {
-                        this.dstError = occurredAtError;
-                        this.$el.querySelector('[data-testid="offline-event-create-occurred-at"]')?.focus();
-                        return;
-                    }
                     if (!window.offlineEdit || !window.offlineEdit.markEventNew) {
                         this.editError = (document.body.dataset.i18nCreateUnavailable || "Offline-Erfassung nicht verfügbar.");
                         return;
                     }
+                    if (!window.offlineFormFields.checkEventWallClock(this, '[data-testid="offline-event-create-occurred-at"]')) return;
                     if (!this.createDocTypePk) {
                         this.editError = (document.body.dataset.i18nSelectType || "Bitte einen Dokumentationstyp wählen.");
                         return;
@@ -203,18 +251,30 @@
                     // FILE-Felder sind offline nicht erfassbar (kein Blob im
                     // Cache) -- buildFormData ueberspringt sie (Refs #1519).
                     const formData = window.offlineFormFields.buildFormData(this.editFields, this.editValues);
-                    await window.offlineEdit.markEventNew(
+                    const record = await window.offlineEdit.markEventNew(
                         this.clientPk || "",
                         this.createDocTypePk,
                         formData,
                         {
                             occurredAt: this.createOccurredAt || "",
+                            ...(this.occurredAtFold ? {occurredAtFold: this.occurredAtFold} : {}),
                             documentTypeName: this.createDocTypeName || "",
+                            ...(this.caseOptions.some((item) => item.value === this.casePk) ? {casePk: this.casePk} : {}),
                         }
                     );
                     // KEIN Online-Dispatch hier: der Startup-Drain/Sync-
                     // Sync-Orchestrator repliziert beim naechsten Online-Kontakt.
-                    this.saved = true;
+                    if (event?.submitter?.value === "next" && !this.anonymousBlocked) {
+                        const documentType = this.createDocTypePk;
+                        this.reset();
+                        this.createDocTypePk = documentType;
+                        this.onCreateDocTypeChange();
+                        this.savedAndContinuing = true;
+                    } else {
+                        this.saved = true;
+                    }
+                    this.trackWrite(record);
+                    if (navigator.onLine) window.syncOrchestrator?.requestSync?.("offline-form");
                 } catch (e) {
                     // eslint-disable-next-line no-console
                     console.error("[offline-create] saveCreate", e);
@@ -226,9 +286,13 @@
 
             reset() {
                 this.saved = false;
+                this.savedAndContinuing = false;
+                this.showDstFold = false;
+                this.occurredAtFold = "";
                 this.editError = "";
                 this.dstError = "";
                 this.clientPk = "";
+                void this.onClientChange();
                 this.createDocTypePk = "";
                 this.createDocTypeName = "";
                 this.editFields = [];
@@ -246,6 +310,13 @@
         // gequeuetes Assistant-WorkItem gegen den StaffRequiredMixin-Create-View
         // zu 403 "revoked" replayt (Risiko #7 der Design-Spec).
         Alpine.data("offlineWorkItemCreate", () => ({
+            ...saveResultState,
+            editPk: window.URL_PATTERNS?.WORKITEM_EDIT.test(window.location.pathname)
+                ? window.location.pathname.split("/")[2].toLowerCase()
+                : "",
+            workitem: null,
+            moduleDisabled: false,
+            clientRoster: [],
             loading: true,
             // Facility-Meta-Bundle (getOfflineFacility) bzw. null, wenn nicht
             // vorbereitet/abgelaufen.
@@ -256,9 +327,13 @@
             // WorkItems kennen keine Kontaktstufen-Anforderung — "ohne Person"
             // ist immer erlaubt (kein DocType-Vorfilter wie bei Events).
             clientPk: "",
+            clientsEnabled: true,
             // WorkItemForm-Felder flach (Feldnamen wie im Server-Form); das
             // geteilte Partial _offline_workitem_fields.html bindet an wiValues.*.
             wiValues: {},
+            workitemDocumentType: "",
+            editFields: [],
+            editValues: {},
             wiError: "",
             wiValidationActive: false,
             validateWorkItem() {
@@ -286,6 +361,9 @@
                 this.wiDueMin = this.wiDateMin;
                 this.wiRemindMin = this.wiDateMin;
                 this.wiValues = window.offlineFormFields.emptyWorkItemValues();
+                if (this.editing && this.$el?.dataset.wiEditTitle) {
+                    document.title = this.$el.dataset.wiEditTitle;
+                }
                 try {
                     // Refs #1524 (#1499): siehe offlineEventCreate.init —
                     // erst auf die Krypto-Hydration warten, dann lesen (sonst
@@ -296,8 +374,30 @@
                     if (store && store.getOfflineFacility) {
                         this.facility = await store.getOfflineFacility();
                     }
-                    if (store && store.listOfflineClientsDetailed) {
+                    this.clientsEnabled = await store?.allowsCachedClients?.() ?? true;
+                    if (this.creating && this.workitemDocumentTypes.length === 1) {
+                        this.workitemDocumentType = this.workitemDocumentTypes[0].pk;
+                        this.onWorkitemTypeChange();
+                    }
+                    this.moduleDisabled = Array.isArray(this.facility?.features) && !this.facility.features.includes("workitems");
+                    if (this.moduleDisabled) {
+                        this.loading = false;
+                        return;
+                    }
+                    if (this.editing) {
+                        const rows = await store?.listOfflineWorkItemsAggregated();
+                        this.workitem = rows?.find(row => row.pk === this.editPk) || null;
+                        if (this.workitem) {
+                            this.prefillEdit();
+                            if (this.workitem.clientPk && !this.facility?.assignableUsers?.length) {
+                                const localClient = await store.getOfflineClient?.(this.workitem.clientPk);
+                                this.clientRoster = localClient?.assignableUsers || [];
+                            }
+                        }
+                    } else if (this.clientsEnabled && store && store.listOfflineClientsDetailed) {
                         this.clients = (await store.listOfflineClientsDetailed()) || [];
+                        const client = new URLSearchParams(location.search).get("client");
+                        if (this.clients.some((record) => record.pk === client)) this.clientPk = client;
                     }
                 } catch (e) {
                     // eslint-disable-next-line no-console
@@ -306,11 +406,88 @@
                 this.loading = false;
             },
 
+            get showClientPicker() {
+                return this.creating && this.clientsEnabled;
+            },
+
+            get workitemDocumentTypes() {
+                return this.facility?.workitemDocumentTypes || [];
+            },
+            get showWorkitemDocumentType() {
+                return this.creating && this.workitemDocumentTypes.length > 0;
+            },
+            onWorkitemTypeChange() {
+                this.wiError = "";
+                const selected = this.workitemDocumentTypes.find((type) => type.pk === this.workitemDocumentType);
+                const details = window.offlineFormFields.emptyDetails(selected);
+                this.editFields = details.fields;
+                this.editValues = details.values;
+            },
+            validateTaskDetails() {
+                if (this.showWorkitemDocumentType && !this.workitemDocumentType) {
+                    this.wiError = document.body.dataset.i18nSelectType;
+                    this.$el.querySelector("[data-offline-workitem-document-type]")?.focus();
+                    return false;
+                }
+                for (const field of this.editFields) {
+                    if (!field.isRequired || (!field.isFile && field.value?.length !== 0 && field.value)) {
+                        field.error = "";
+                        continue;
+                    }
+                    field.error = field.isFile
+                        ? this.$root?.dataset.wiFileRequired || "Bitte online speichern."
+                        : this.$root?.dataset.wiFieldRequired || "Dieses Feld ist erforderlich.";
+                }
+                const firstError = this.editFields.find((field) => field.error);
+                if (!firstError) return true;
+                this.$el.querySelector("[data-testid='offline-create-input-" + CSS.escape(firstError.slug) + "']")?.focus();
+                return false;
+            },
+
+            get editing() {
+                return Boolean(this.editPk);
+            },
+            get creating() {
+                return !this.editing;
+            },
+            get backUrl() {
+                try {
+                    const back = new URL(new URLSearchParams(location.search).get("back") || "", location.origin);
+                    if (back.origin === location.origin && back.pathname === "/workitems/") {
+                        return back.pathname + back.search;
+                    }
+                } catch (_e) {
+                    // Fall back to the inbox if the return address is invalid.
+                }
+                return "/workitems/";
+            },
+            prefillEdit() {
+                const task = this.workitem;
+                const dueDate = task.due_date?.slice(0, 10) || "";
+                const remindAt = task.remind_at?.slice(0, 10) || "";
+                this.wiValues = {
+                    item_type: task.item_type || "task",
+                    title: task.title || "",
+                    priority: task.priority || "normal",
+                    due_date: dueDate,
+                    remind_at: remindAt,
+                    recurrence: task.recurrence || "none",
+                    assigned_to: task.assigned_to_pk || "",
+                };
+                this.wiDueMin = dueDate && dueDate < this.wiDateMin ? dueDate : this.wiDateMin;
+                this.wiRemindMin = remindAt && remindAt < this.wiDateMin ? remindAt : this.wiDateMin;
+                this.wiDateMax = [this.wiDateMax, dueDate, remindAt].sort().at(-1);
+            },
+
             // ── Staff+-Gate ─────────────────────────────────────────────────
             // Zuweisbare Nutzer:innen fuers assigned_to-Dropdown (Partial bindet
             // an assignableUsers). Nur fuer Staff+ befuellt — leer bei Assistenz.
             get assignableUsers() {
-                return (this.facility && this.facility.assignableUsers) || [];
+                const users = this.facility?.assignableUsers?.length ? this.facility.assignableUsers : this.clientRoster;
+                const assigned = this.workitem?.assigned_to_pk;
+                return assigned && !users.some(user => user.pk === assigned)
+                    ? [...users, { pk: assigned, name: this.$el.dataset.wiCurrentAssignment }]
+                    : users;
             },
             // Bundle-Level-Staff+-Marker (s. Kopf-Kommentar).
             get canCreateWorkItem() {
@@ -325,13 +502,24 @@
             // oeffnen). Unterscheidet sich absichtlich vom Assistenz-Gate:
             // dort IST ein Bundle da, es fehlt nur die Staff+-Berechtigung.
             get showUnavailable() {
-                return !this.loading && !this.saved && !this.hasFacility;
+                return !this.moduleDisabled && !this.loading && !this.saved && !(this.editing ? this.workitem : this.hasFacility);
             },
             get showAssistantGate() {
-                return !this.loading && !this.saved && this.hasFacility && !this.canCreateWorkItem;
+                return !this.moduleDisabled && !this.loading && !this.saved && !this.showUnavailable && !this.showForm;
             },
             get showForm() {
-                return !this.loading && !this.saved && this.canCreateWorkItem;
+                return !this.moduleDisabled && !this.loading && !this.saved && (this.editing ? this.canEditWorkItem : this.canCreateWorkItem);
+            },
+            get canEditWorkItem() {
+                const task = this.workitem;
+                return task?.can_edit === true && !task.statusChange &&
+                    !["conflict", "dead"].includes(task.localStatus);
+            },
+            get showConflictLink() {
+                return this.workitem?.statusChange || ["conflict", "dead"].includes(this.workitem?.localStatus);
+            },
+            get editForbidden() {
+                return this.editing && this.workitem?.can_edit !== true;
             },
 
             // ── Person-Picker ───────────────────────────────────────────────
@@ -341,15 +529,15 @@
 
             async saveCreate() {
                 if (window.appDateFields && !window.appDateFields.validate(this.$el)) return;
-                if (this.saving) return;
+                if (this.moduleDisabled || this.saving || (this.editing && !this.showForm)) return;
                 this.saving = true;
                 this.wiError = "";
                 try {
-                    if (!window.offlineEdit || !window.offlineEdit.markWorkItemNew) {
+                    if (!window.offlineEdit) {
                         this.wiError = (document.body.dataset.i18nCreateUnavailable || "Offline-Erfassung nicht verfügbar.");
                         return;
                     }
-                    if (!this.validateWorkItem()) {
+                    if (!this.validateWorkItem() || !this.validateTaskDetails()) {
                         this.saved = false;
                         return;
                     }
@@ -357,11 +545,27 @@
                     // optional; replayNewWorkItem laesst `client` dann weg).
                     // KEIN Online-Dispatch hier: der Startup-Drain repliziert
                     // beim naechsten Online-Kontakt.
-                    await window.offlineEdit.markWorkItemNew(
-                        this.clientPk || "",
-                        window.offlineFormFields.workItemFormData(this.wiValues)
-                    );
+                    const values = {
+                        ...window.offlineFormFields.workItemFormData(this.wiValues),
+                        ...(this.showWorkitemDocumentType ? {
+                            ...window.offlineFormFields.buildFormData(this.editFields, this.editValues),
+                            document_type: this.workitemDocumentType,
+                        } : {}),
+                    };
+                    let record;
+                    if (this.editing) {
+                        const task = this.workitem;
+                        record = await window.offlineEdit.markWorkItemModified(task.pk, values, {
+                            clientPk: task.clientPk || "",
+                            expectedUpdatedAt: task.updated_at || "",
+                            canEdit: true,
+                        });
+                    } else {
+                        record = await window.offlineEdit.markWorkItemNew(this.clientPk || "", values);
+                    }
+                    this.trackWrite(record);
                     this.saved = true;
+                    if (navigator.onLine) window.syncOrchestrator?.requestSync?.("offline-form");
                 } catch (e) {
                     // eslint-disable-next-line no-console
                     console.error("[offline-create] saveCreate workitem", e);
@@ -377,6 +581,8 @@
                 this.wiError = "";
                 this.clientPk = "";
                 this.wiValues = window.offlineFormFields.emptyWorkItemValues();
+                this.workitemDocumentType = this.workitemDocumentTypes.length === 1 ? this.workitemDocumentTypes[0].pk : "";
+                this.onWorkitemTypeChange();
                 this.wiDueMin = this.wiDateMin;
                 this.wiRemindMin = this.wiDateMin;
             },

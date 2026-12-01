@@ -3,83 +3,73 @@
 
 {% block title %}{% trans "Personen" %} – Anlaufstelle{% endblock %}
 
+{% block header_search %}{% include "partials/_search_field.html" with offline_search=True %}{% endblock %}
+
 {% block content %}
-{# Refs #1532 (#1499): In-Place-Offline-Rendern der            #}
-{# Personenliste an der kanonischen URL /clients/ (Muster #1322). Kein PII   #}
-{# im Scaffold — die Alpine-Komponente offlineClientList liest die           #}
-{# mitgenommenen Personen client-seitig aus IndexedDB                        #}
-{# (listOfflineClientsDetailed) und spiegelt partials/table.html 1:1   #}
-{# (Grid-String, hidden sm:/md:-Sichtbarkeit, data-testid client-row/        #}
-{# client-detail-link). Suche/Filter folgen unten im selben Template.       #}
-<div data-testid="offline-client-list"
-     x-data="offlineClientList" x-init="load"
+<div data-testid="offline-client-list" x-data="offlineClientList" x-init="load"
+     data-result-one-label="{% trans '1 Person' %}"
+     data-result-count-label="{% trans '{count} Personen' %}"
      data-confirm-remove-text="{% trans '{count} nicht übertragene Änderungen bleiben lokal erhalten, wenn Sie diese Person jetzt aus dem Offline-Cache entfernen. Trotzdem fortfahren?' %}"
-     @offline-clients-count.window="load">
+     @offline-clients-count.window="load" @offline-sync-finished.window="load" @offline-key-status-changed.window="load">
 
-    <div class="mb-4 flex items-center space-x-2">
-        <span class="badge bg-yellow-100 text-yellow-800">{% trans "Offline-Ansicht" %}</span>
-    </div>
-
-    {# Refs #1534: Client-seitige Suche + Stufe-/Alter-Filter (UND-        #}
-    {# kombiniert) ueber die gecachten Personen — reines Alpine (x-model +   #}
-    {# filteredClients-Getter), kein Netz/HTMX (offline kein JSON-Endpoint). #}
-    {# Parallele zur Online-Filterleiste (clients/list.html); Optionswerte   #}
-    {# = Client.ContactStage/AgeCluster.choices 1:1. Keine Offline-          #}
-    {# Pagination (mitgenommene Personen sind wenige — alle am Stueck).      #}
-    {# Erst sichtbar, sobald >=1 Person geladen ist (x-show).                #}
-    <div x-show="hasCachedClients" x-cloak
-         class="mb-4 flex flex-col sm:flex-row gap-2.5"
-         data-testid="offline-client-filters">
-        <div class="relative flex-1">
-            <svg aria-hidden="true" class="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-ink-muted pointer-events-none" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
-            <input type="text"
-                   x-model="searchQuery"
-                   placeholder="{% trans 'Pseudonym suchen...' %}"
-                   aria-label="{% trans 'Pseudonym suchen' %}"
-                   class="w-full min-h-[44px] md:min-h-0 bg-surface border border-subtle rounded-[10px] pl-8 pr-3 py-2 text-[13px] text-ink"
-                   data-testid="offline-client-search">
+    <div class="flex flex-wrap items-center justify-between gap-2 mb-5">
+        <div data-mobile-heading-wrapper class="flex flex-wrap items-baseline gap-x-2.5 min-w-0">
+            <h1 data-mobile-heading class="text-[22px] font-bold text-ink min-w-0 truncate">{% trans "Personen" %}</h1>
+            <span x-show="ready" x-cloak id="client-list-count" role="status" aria-live="polite"
+                  class="text-[13px] text-ink-soft" x-text="resultMessage"></span>
         </div>
-        <select x-model="stageFilter" aria-label="{% trans 'Kontaktstufe filtern' %}"
-                class="min-h-[44px] md:min-h-0 bg-surface border border-subtle rounded-[10px] px-3 py-2 text-[13px] text-ink-soft cursor-pointer"
-                data-testid="offline-client-stage-filter">
-            <option value="">{% trans "Alle Stufen" %}</option>
-            <option value="identified">{% trans "Nur Pseudonym" %}</option>
-            <option value="qualified">{% trans "Mit Zusatzangaben" %}</option>
-        </select>
-        <select x-model="ageFilter" aria-label="{% trans 'Altersgruppe filtern' %}"
-                class="min-h-[44px] md:min-h-0 bg-surface border border-subtle rounded-[10px] px-3 py-2 text-[13px] text-ink-soft cursor-pointer"
-                data-testid="offline-client-age-filter">
-            <option value="">{% trans "Alle Altersgruppen" %}</option>
-            <option value="u18">{% trans "Unter 18" %}</option>
-            <option value="18_26">{% trans "18–26" %}</option>
-            <option value="27_plus">{% trans "27+" %}</option>
-            <option value="unknown">{% trans "Unbekannt" %}</option>
-        </select>
     </div>
 
-    <div x-show="hasCachedClients" x-cloak class="mb-4">
-        {% include "components/_contact_stage_legend.html" with offline_shell=True %}
+    <div x-show="showUnsupported" x-cloak class="card mb-4 p-4" data-testid="offline-client-unsupported">
+        <p role="status">{% trans "Diese Ansicht oder einige Filter benötigen eine Verbindung zum Server." %}</p>
+        <button type="button" class="btn-secondary mt-2 min-h-11 px-3" @click="showLocalStock">
+            {% trans "Lokalen Bestand anzeigen" %}
+        </button>
     </div>
-
-    {# Ladezustand — nur bis der verschluesselte Store gelesen ist. #}
-    <div x-show="loading" x-cloak class="py-8 text-center text-ink-muted" data-testid="offline-client-list-loading">
+    <div x-show="loading" x-cloak role="status" class="py-8 text-center text-ink-muted" data-testid="offline-client-list-loading">
         {% trans "Lade Offline-Daten..." %}
     </div>
+    <p x-show="moduleDisabled" x-cloak role="status" class="card p-4">
+        {% trans "Personenakten sind für diese Einrichtung ausgeschaltet." %}
+    </p>
+    <p x-show="locked" x-cloak role="status" class="card p-4" data-testid="offline-client-list-locked">
+        {% trans "Lokale Daten sind gesperrt. Melden Sie sich online erneut an." %}
+    </p>
+    <div x-show="readError" x-cloak role="alert" class="card p-4">
+        {% trans "Offline-Speicher nicht verfügbar." %}
+        <button type="button" class="min-h-11 px-2 underline" @click="load">{% trans "Erneut versuchen" %}</button>
+    </div>
+    <template x-if="emptyStock">
+        <div class="list-frame" data-testid="offline-client-list-empty">
+            {% include "components/_empty_state.html" with icon="users" message=_("Keine lokalen Personen") %}
+            <p class="px-4 pb-4 text-center text-sm text-ink-muted">
+                {% trans "Öffnen Sie bei bestehender Verbindung die Personenliste und wählen Sie „Mitnehmen“." %}
+                <a href="{% url 'core:client_list' %}" class="inline-flex min-h-11 items-center text-accent underline">{% trans "Personenliste online öffnen" %}</a>
+            </p>
+        </div>
+    </template>
 
-    {# Leerzustand — 1:1 wie partials/table.html (_empty_state, icon=users). #}
-    <template x-if="isEmpty">
-        {% include "components/_empty_state.html" with icon="users" message=_("Keine Personen gefunden") %}
+    <div x-show="hasCachedClients" x-cloak class="list-frame" data-list-frame id="client-table">
+    {% include "core/clients/partials/offline_filters.html" %}
+    <template x-if="noMatches">
+        {% include "components/_empty_state.html" with icon="users" message=_("Keine Personen für diese Filter gefunden") %}
     </template>
 
     {# role=table + Pseudo-row/columnheader/cell auf der CSS-Grid-Liste —     #}
     {# gespiegelt aus partials/table.html (Refs #812 C-45). #}
-    <div x-show="hasClients" x-cloak class="client-list list-frame" role="table" aria-label="{% trans 'Personen' %}">
+    <div x-show="hasClients" x-cloak class="client-list" role="table" aria-label="{% trans 'Personen' %}">
         {# Desktop-Header — nur ab sm: sichtbar (Tokens wie table.html). #}
-        <div role="row" class="hidden sm:grid sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.5fr)_auto] gap-4 px-4 py-2.5 text-[12px] font-bold text-ink-muted uppercase tracking-wider bg-canvas border-b border-subtle-soft rounded-t-[9px]">
-            <div role="columnheader">{% trans "Pseudonym" %}</div>
-            <div role="columnheader">{% trans "Stufe" %}</div>
-            <div role="columnheader" class="hidden md:block">{% trans "Alter" %}</div>
-            <div role="columnheader" class="hidden md:block">{% trans "Letzter Kontakt" %}</div>
+        <div role="row" class="hidden sm:grid sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.5fr)_7rem] gap-4 px-4 py-2.5 text-[12px] font-bold text-ink-muted uppercase tracking-wider bg-canvas border-b border-subtle-soft rounded-t-[9px]">
+            {% for column in local_sort_columns %}
+            <div role="columnheader" :aria-sort="sortHeaders.{{ column.base }}.ariaSort" {% if column.base == "age" or column.base == "last_contact" %}class="hidden md:block"{% endif %}>
+                <a href="?sort={{ column.key|urlencode }}" :href="sortHeaders.{{ column.base }}.href" @click="sortColumn" data-sort-column="{{ column.base }}" data-testid="list-sort-header"
+                   class="inline-flex min-h-11 min-w-11 items-center gap-1 hover:underline focus-visible:outline-2 focus-visible:outline-accent">
+                    {{ column.label }}
+                    <span aria-hidden="true" x-show="sortHeaders.{{ column.base }}.ascending">↑</span>
+                    <span aria-hidden="true" x-show="sortHeaders.{{ column.base }}.descending">↓</span>
+                </a>
+            </div>
+            {% endfor %}
             <div role="columnheader" class="text-right">{% trans "Offline" %}</div>
         </div>
 
@@ -88,17 +78,12 @@
                 <div role="row"
                      class="bg-surface border border-subtle-soft rounded-[10px] p-3 sm:p-0 sm:border-0 sm:rounded-none hover:shadow-xs sm:hover:shadow-none sm:hover:bg-canvas transition-colors"
                      data-testid="client-row" :data-pk="c.pk" :data-pseudonym="c.pseudonym">
-                    <div class="flex items-start justify-between gap-2 sm:grid sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.5fr)_auto] sm:gap-4 sm:items-center sm:px-4 sm:py-3">
-                        {# Pseudonym + "deaktiviert"-Markierung (is_active=False bleibt sichtbar). #}
+                    <div class="flex items-start justify-between gap-2 sm:grid sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.5fr)_7rem] sm:gap-4 sm:items-center sm:px-4 sm:py-3">
+                        {# Pseudonym. Deactivated people are left out like online (filteredClients, Refs #2984). #}
                         <div role="cell" class="flex-1 min-w-0 sm:flex-auto">
                             <div class="min-w-0">
                                 <div class="flex flex-wrap items-center gap-2">
                                     <span class="text-[14px] font-semibold text-ink break-words min-w-0" x-text="c.pseudonym"></span>
-                                    <span x-show="!c.isActive" x-cloak
-                                          class="inline-flex items-center px-1.5 py-0.5 rounded text-[12px] font-semibold bg-red-100 text-red-800 flex-shrink-0"
-                                          data-testid="client-row-inactive-badge">
-                                        {% trans "deaktiviert" %}
-                                    </span>
                                 </div>
                                 {# Refs #2946: same short ID link as components/_list_id.html, built in offline-client-list.js. #}
                                 <a :href="c.href" class="inline-flex min-h-11 min-w-11 items-center whitespace-nowrap font-mono text-xs font-semibold text-accent hover:underline focus-visible:outline" :title="c.pk" translate="no" :data-record-id="c.pk" :aria-label="c.idLabel" data-testid="client-detail-link" x-text="c.idShort"></a>
@@ -153,6 +138,10 @@
                 </div>
             </template>
         </div>
+    </div>
+    </div>
+    <div x-show="hasCachedClients" x-cloak class="mt-3 max-md:[&_summary]:min-h-[44px]">
+        {% include "components/_contact_stage_legend.html" with offline_shell=True %}
     </div>
 </div>
 {% endblock %}

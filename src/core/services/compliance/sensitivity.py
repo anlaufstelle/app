@@ -13,6 +13,7 @@ from django.utils.translation import gettext_lazy as _
 
 from core.models import Attachment, DocumentType, Event, FieldTemplate
 from core.models.user import User
+from core.modules import module_enabled
 from core.services.workitem_visibility import readable_person_filter
 
 #: Sentinel fuer „Owner ohne ``document_type``" in der Sensitivity-Coalesce
@@ -319,12 +320,14 @@ def visible_attachments_for_user(facility, user, *, removed=False):
     # ADR-039 §12: Faelle sind fuer die Assistenz unsichtbar — fall-eigene
     # Dateien folglich auch. Ohne diesen Filter waere die Uebersicht ein
     # Nebeneingang in die Fall-Dokumentation.
-    if not user.is_staff_or_above:
+    if not module_enabled(facility, "clients"):
+        attachments = attachments.filter(client__isnull=True, event__client__isnull=True)
+    if not user.is_staff_or_above or not module_enabled(facility, "cases"):
         attachments = attachments.filter(case__isnull=True)
     return attachments
 
 
-def get_visible_event_or_404(user, facility, pk, *, select_related=None):
+def get_visible_event_or_404(user, facility, pk, *, select_related=None, for_privacy=False):
     """Load an event scoped to facility and filtered by role visibility.
 
     Raises Http404 when the event does not exist, belongs to another facility,
@@ -336,7 +339,7 @@ def get_visible_event_or_404(user, facility, pk, *, select_related=None):
     sensitivity exists.
     """
     qs = Event.objects.visible_to(user).filter(
-        readable_person_filter(),
+        readable_person_filter(None if for_privacy else facility),
         pk=pk,
         facility=facility,
         is_deleted=False,

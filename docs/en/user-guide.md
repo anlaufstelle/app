@@ -11,7 +11,7 @@ This guide and the [FAQ](../faq.md) ([English offline excerpt](faq.md)) are link
 ## Table of Contents
 
 1. [Login and Password](#1-login-and-password)
-2. [Home -- Timeline](#2-home--timeline)
+2. [Timeline](#2-timeline)
    - [Tally](#tally)
    - [Work Center](#2a-work-center)
    - [Personal list views](#2b-personal-list-views)
@@ -172,9 +172,9 @@ Use the button by the field to open your browser’s date or time picker. The ch
 
 Invalid calendar dates (such as `2026-02-30`) and values outside the permitted bounds prevent submission. Correct the value using the displayed format. The repeated-hour choice during the daylight-saving transition remains available.
 
-## 2. Home — Timeline
+## 2. Timeline
 
-The **Timeline** (`/`) brings contacts, system activities, tasks and entry bans together in a chronological daily feed. Open the [home page for your role](#2a-work-center) separately.
+The **Timeline** (`/timeline/`) brings contacts, system activities, tasks and entry bans together in a chronological daily feed. Open the [home page for your role](#2a-work-center) at `/`. Older links to `/` with Timeline filters such as date or shift open the Timeline with these filters.
 
 On a phone, the main list title sits next to the exit button. On pages with a back link, the link appears in that spot. Use the search button to open the search field. Press **Esc** to close it and return to the button.
 
@@ -197,7 +197,7 @@ The feed combines four sources for the current day:
 | **Tasks** (Work Items) | Hints and tasks with priority and status |
 | **Entry Bans** | Active entry bans -- additionally shown as red rows on top (see [Entry Ban banner](#entry-ban-banner)) |
 
-**Header row.** At the very top, a single row holds the title, the date switcher, the shift selection and the **Feed | Handover** switch; it applies to both views. The shift is named only there. On desktop, **New** groups **Create task** and **Create person** for social workers and higher roles. On a phone, date and shift are one shared tap target that opens a sheet from the bottom; **Close**, the Escape key or a tap beside the sheet closes it again, and the focus returns to the tap target.
+**Header row.** At the very top, a single row holds the title, the date switcher and the shift selection. The shift is named only there. On desktop, **New** groups **Create task** and **Create person** for social workers and higher roles. On a phone, date and shift are one shared tap target that opens a sheet from the bottom; **Close**, the Escape key or a tap beside the sheet closes it again, and the focus returns to the tap target.
 
 **Key figures row.** In the feed, this row sits directly below the header row (it scrolls sideways on a phone). Figures with an arrow lead to the corresponding lists:
 
@@ -241,7 +241,7 @@ In the header row you choose the shift in the **Shift** selection list: **All da
 
 **Capturing the doubled hour.** A contact that really did take place during that doubled hour can be documented with its true time -- you do not have to fall back on 01:59 or 03:00. Enter the **timestamp** as usual when creating the contact (25 October 2026 at 02:30, say) and save. Because that clock time exists twice on that day, the form asks once: right below the timestamp the select **"Which of the two hours?"** appears, offering **Daylight-saving time -- first hour (CEST)** and **Standard time -- second hour (CET)**. Pick the hour that applies and save again. The select appears in this edge case only; on every other day and at every other time you will not see it.
 
-**Offline capture.** The offline create shell has no fold selector, so it refuses a timestamp in the doubled hour with an explanatory message. Choose an unambiguous time (outside 02:00-02:59 on the fall-back day) or capture the contact online.
+**Offline capture.** When an hour repeats, select the first or second occurrence, just as you would online. The choice is sent during sync. The time field shows an error for times skipped during the spring change.
 
 For the application the two hours really are different points in time, one hour apart: the contact lands in the shift it took place in, and the order in the Timeline is correct. Afterwards both cases display the same wall-clock time (02:30) -- the difference lives in the stored point in time, not in what is displayed.
 
@@ -254,6 +254,8 @@ If the selection is not the running shift (another day or another shift), a hint
 Handover screenshots: [Desktop](../screenshots/uebergabe-en.webp) · [Mobile](../screenshots/uebergabe-mobil-en.webp).
 
 #### Handover note
+
+Open **Handover** from the sidebar, from **More → Handover** on phones, or from the dashboard widget. The menu item and widget appear when the module is enabled. The page is at `/handover/`. Older links with `?view=uebergabe` redirect to Handover with the saved date and shift, or to the Timeline while the module is off. If you open a crisis, an entry ban or a task from the handover, its back link returns to the handover with the same day and shift. A facility administrator can turn it on or off under **Management → Settings → Modules**.
 
 At the very top of the handover -- before the statistics -- sits the **handover note**: a free-text field for everything no metric captures ("B coped very well today, please follow up"). You see two blocks there: the note of the **shift that just ended**, the one you are taking over, and below it the field for the **current shift** you are working in. If **no shifts** are configured for your facility, the calendar day is the shift: the note from **yesterday** appears at the top, the field for **today** below it.
 
@@ -305,7 +307,7 @@ The **Events list** (`/events/`) is a working list spanning multiple days, for e
 
 Events list screenshots: [Desktop](../screenshots/kontakte-en.webp) · [Mobile](../screenshots/kontakte-mobil-en.webp).
 
-**Open it:** Select **Events** directly below **Timeline** in the sidebar, or **More → Events** on mobile. This entry is active only on `/events/`; contact detail pages remain assigned to the Timeline. The contact figure in the Timeline key figures row also opens the list, carrying over the selected day, documentation type and shift and showing contacts **without tally**. The neighbouring **Counted (tally)** figure opens tally contacts in the live window.
+**Open it:** Select **Events** in the work area of the sidebar, or **More → Events** on mobile. This entry is active only on `/events/`; contact detail pages remain assigned to the Timeline. The contact figure in the Timeline key figures row also opens the list, carrying over the selected day, documentation type and shift and showing contacts **without tally**. The neighbouring **Counted (tally)** figure opens tally contacts in the live window.
 
 **Combine filters:** The toolbar at the top of the list (see [How the lists are laid out](#how-the-lists-are-laid-out)) shows the period quick selection **Today | Week | Month | Period** and the **Filters** button on the left. The button opens the filter panel (below the button in a wide window, otherwise as a sheet at the bottom edge) and shows the number of active filters in brackets. While filters are active, each one appears below the toolbar as a chip; **×** on a chip removes exactly that filter, and **Reset all** opens the unfiltered list. Changes apply immediately. Selecting a type adds its permitted field filters to the panel. When the panel opens, focus moves to its first field; **Esc** closes it and returns focus to the button. Without JavaScript the panel can still be expanded and **Filter** replaces immediate filtering.
 
@@ -347,10 +349,10 @@ The newest activities come first, split into pages. Clicking the **Description**
 
 ## 2a. Work Center
 
-If you sign in without a direct link, you open the overview for your role. In the menu, your overview sits above the Timeline.
+If you sign in without a direct link, the overview for your role opens at `/`. In the menu, your overview sits above the Timeline; the logo leads there as well. The address `/start/` shows the same page.
 
-- **Social workers, assistants and application support** open **Home** (`/start/`). It includes quick actions, the tally, a short feed preview, handover and tasks. Application support can open the administration overview from the **Management** widget.
-- **Managers** open the **Work Center** (`/start/`).
+- **Social workers, assistants and application support** open **Home** (`/`). It includes quick actions, the tally, a short feed preview, handover and tasks. Application support can open the administration overview from the **Management** widget.
+- **Managers** open the **Work Center** (`/`).
 - **System administrators** open the **system area** (`/system/`).
 
 Use **Customize dashboard** to choose and rearrange the widgets for your role. The preference belongs to your account within the facility. **Restore role defaults** resets the layout.
@@ -392,6 +394,8 @@ In People, Contacts, Cases, field templates, documentation types, **Quick templa
 ### Sorting the complete results list
 
 Sort People, Contacts, Cases and the field-template overview with the **column headings**, in three steps: the first click on a sortable heading sorts ascending, the second descending, and the third restores the list's **Default order**. Narrow windows and smartphones have no column headings; there the toolbar offers the **Sort order** selection with column, direction and **Default order**. Without JavaScript, a **Sort** button appears beside that selection. Sorting applies to all filtered results before pagination. Filters and the selected personal view are retained; changing the sort starts on the first page.
+
+Pseudonyms sort like a dictionary under German rules: upper and lower case sit together, umlauts sort with their base letter (ä like a, ß like ss), and numbers by their value (“Stern-2” before “Stern-10”). This applies to the person list, person search and person selection, online and offline alike; the “Person” column in the contact and case lists and the list under **Privacy → Data subject rights** still follow the previous order, with capitals before lower case and umlauts after “z”.
 
 The list sorts by **one column** at a time. The **ID** can be sorted in all four lists as well. Missing or inapplicable values come last in both directions; equal values have a stable order. Readable text, number, date, boolean and single-choice fields can be sorted where offered. Encrypted fields, time fields, files, multiple-choice fields and usage summaries or counts cannot be sorted and are labelled accordingly. Sorting grants no additional read permissions. An explicit sort removes the Events list's day groups; each contact still shows its date and time.
 
@@ -443,7 +447,7 @@ Contacts, People, Cases and Deletion requests offer permitted **bulk actions**. 
 | Cases | Close or reopen | Manager and Application support |
 | Deletion requests | Approve or reject | **Deletion confirmation** right, still subject to the four-eyes rule |
 
-The preview names each entry's effect. **Contacts belonging to people at “With additional details” stage** require a deletion request; other eligible contacts are **irreversibly deleted, including contents and attachments**. Provide a reason for deletion actions and confirm only after reviewing the preview. People always use a deletion request here. Approved person/case deletions first enter the existing trash; final erasure follows applicable retention and hold rules. Legal hold prevents final erasure but does not prohibit every recoverable trash step.
+The preview names each entry's effect. **Contacts belonging to people at “With additional details” stage** require a deletion request; other eligible contacts are **irreversibly deleted, including contents and attachments**. Provide a reason for deletion actions and confirm only after reviewing the preview. People always use a deletion request here. Approved person/case deletions first enter the existing trash; final erasure follows applicable retention and hold rules. An active legal hold blocks moving records to the trash and final erasure. A deletion request can still be filed, but it can only be approved after the hold is lifted.
 
 Your own deletion requests, merges and stage downgrades require individual review or another authorized reviewer. Confirmation is valid for at most 15 minutes and only for the reviewed state. Changed, restricted or unavailable entries are not modified blindly. Results show **performed**, **already done** or the error per row: successful actions remain committed even if other rows fail. **Review entry individually** helps with refused rows; **Back to list** returns to the list. Existing role, processing-restriction, deletion and audit rules still apply to every object.
 
@@ -459,7 +463,7 @@ Articles are written in Markdown. A table consists of a header row, a separator 
 
 ### Article types and additional fields
 
-If the facility has several article types, first choose the **Document type** when you create an article. The additional fields of that type then appear below the title, category and content fields; without JavaScript, **Load additional fields** loads them. If you save before the fields of the chosen type have loaded, the application loads these fields first and does not save yet. Without a chosen type it does not save either, also when a second article type was added while you were writing; your input stays in the form. When you change the type, title, category, content and shared additional fields keep their input. If input in additional fields would be dropped, the application names them and asks first: **Keep type** keeps the type and your input, **Change type** discards the fields it names (see [Changing the documentation type](#changing-the-documentation-type)). Without JavaScript the application asks the same question after **Load additional fields** or when saving. A saved article keeps its type; the editor names it below the buttons as **Document type**. Above the fields, a note explains that published articles are visible to staff of the facility whose role covers the sensitivity level of the documentation type. The article type can arrange additional fields in groups and show single fields only under conditions. In the reading view, filled additional fields appear below the content, in the same order and with the same groups as in the form; empty fields and an unticked yes/no field are not shown there.
+If the facility has several article types, first choose the **Document type** when you create an article. If the settings define a default for knowledge articles, it is preselected; **Create article** in an editorial list filtered by type takes over that type. A quick template brings its own type, even if the editorial list was filtered by another type. You can still change the selection. The additional fields of that type then appear below the title, category and content fields; without JavaScript, **Load additional fields** loads them. If you save before the fields of the chosen type have loaded, the application loads these fields first and does not save yet. Without a chosen type it does not save either, also when a second article type was added while you were writing; your input stays in the form. As long as no type is chosen, the editor shows “Choose a document type first. Then the article can be saved.” and the save buttons are locked. When you change the type, title, category, content and shared additional fields keep their input. If input in additional fields would be dropped, the application names them and asks first: **Keep type** keeps the type and your input, **Change type** discards the fields it names (see [Changing the documentation type](#changing-the-documentation-type)). Without JavaScript the application asks the same question after **Load additional fields** or when saving. A saved article keeps its type; the editor names it below the buttons as **Document type**. Above the fields, a note explains that published articles are visible to staff of the facility whose role covers the sensitivity level of the documentation type. The article type can arrange additional fields in groups and show single fields only under conditions. In the reading view, filled additional fields appear below the content, in the same order and with the same groups as in the form; empty fields and an unticked yes/no field are not shown there.
 
 ### Editorial: filters, views and bulk actions
 
@@ -495,7 +499,7 @@ When you create a contact, a person, a case, an episode, a task or an article, y
 
 If input in additional fields would be dropped, the dialog **Change the documentation type?** opens before the change and names every affected field. Values filled in by a quick template, or already in the new form after **Save & next contact**, count as input too. **Keep type** or **Esc** leaves type and input unchanged, **Change type** applies the new type and discards the named fields. Focus then returns to the type selection.
 
-While the fields of the new type load, "Loading additional fields …" is shown and the form does not save yet. If loading fails, the previous fields stay and the message "Could not load the additional fields." offers **Try again**. The dialog requires JavaScript; for articles the application asks the same question without JavaScript too. Offline capture does not offer the dialog. For a type change on a saved person or case, the confirmation described in [File attachments](#file-attachments) applies.
+While the fields of the new type load, "Loading additional fields …" is shown and the form does not save yet; on the create pages for people, cases, episodes, tasks and articles the save button is locked meanwhile and refers to this notice. Once loading ends, also after an error, it is available again. If loading fails, the previous fields stay and the message "Could not load the additional fields." offers **Try again**. The dialog requires JavaScript; for articles the application asks the same question without JavaScript too. Offline capture does not offer the dialog. For a type change on a saved person or case, the confirmation described in [File attachments](#file-attachments) applies.
 
 ### Measuring the Duration with the Stopwatch
 
@@ -523,6 +527,8 @@ If application support has set up **quick templates** for recurring patterns (e.
 > **Note:** Application support maintains templates under **Management > Quick templates**. If you find yourself repeating the same documentation pattern, ask them to add a quick template.
 
 ### File Attachments
+
+File fields appear when your facility has enabled **Files**. If the module is disabled, records with stored attachments show “File (module disabled)”.
 
 A file can be attached to each event -- for example, a scanned form, a photo of a document, or a PDF.
 
@@ -568,6 +574,8 @@ A file can be attached to each event -- for example, a scanned form, a photo of 
 ---
 
 ## 3a. Files Overview
+
+The files overview is available when your facility has enabled **Files**. Turning the module back on makes retained attachments available again.
 
 The **Files page** (`/attachments/`, sidebar entry **Files**) shows all attachments in your facility as a searchable list -- without having to open the respective record first. It covers files on **events, people, and cases**.
 
@@ -630,6 +638,8 @@ Next to the download, every row carries a trash icon for **managers and administ
 
 People in Anlaufstelle are intended to be recorded using pseudonyms. The pseudonym is the primary identifier; the application cannot technically prevent real names.
 
+**Without the People module (anonymous mode).** If application support turns off the **People** module, only anonymous contacts are recorded: the contact form has no person field and states that the contact is recorded anonymously. The person list, person records and cases are then unavailable. Stored people are kept; they and their contacts and tasks are also hidden from the Timeline, event list, search and handover until the module is turned back on. During this time, managers and application support handle data subject requests under **Privacy → Data subject rights** (see [Admin Guide § 7.6](admin-guide.md#76-data-subject-rights-art-15--20-gdpr)).
+
 **Pseudonyms and titles:** Keep person pseudonyms and case, episode and task titles short. Do not enter real names or GDPR Art. 9 data: these navigation labels are stored unencrypted, and no technical check detects all such content. Use the appropriate additional field for details. The shipped `client-notes` and `standard-description` fields are encrypted and elevated; `workitem-details` is encrypted and normal. This remains true only while their encryption configuration stays enabled. Assistants can read task details but not the elevated person, case or episode standard fields.
 
 ### Contact Stages
@@ -641,7 +651,7 @@ Each person has a **contact stage**:
 | **Pseudonym only** | Only the pseudonym is stored, plus the age group |
 | **With additional details** | Additional personal details are stored (restricted access, opening the person detail page (once per page request) is logged) |
 
-> **Note:** Opening the **detail page** (`/clients/<id>/`) of a person at the "With additional details" contact stage is logged (`VIEW_QUALIFIED`, once per page request). Free-text review, the edit form for the same person, an event, a case and a search result do not generate this `VIEW_QUALIFIED` entry. Person/case field filters and delivered dynamic person/case columns have the separate list audits described below.
+> **Note:** Opening the **detail page** (`/clients/<id>/`) of a person at the "With additional details" contact stage is logged (`VIEW_QUALIFIED`, once per page request), as is opening that person's page under **Privacy → Data subject rights** (`/datenschutz/betroffenenrechte/<id>/`). Free-text review, the edit form for the same person, an event, a case and a search result do not generate this `VIEW_QUALIFIED` entry. Person/case field filters and delivered dynamic person/case columns have the separate list audits described below.
 
 ### Creating a Person
 
@@ -655,7 +665,7 @@ Each person has a **contact stage**:
 
 ### Searching for People
 
-Use header search to find people by pseudonym; on the **People list** (`/clients/`) it filters the list directly as you type. The toolbar above the list also offers **contact stage**, **age group** and the **filter panel**: choose a person type and its permitted field conditions. When only one person type is offered, the selector is omitted. The [Events list](#events-list) rules apply; people without the matching type satisfy neither **No** nor **Not filled in**. The explanation of the contact stages is a line below the table.
+Use header search to find people by pseudonym; on the **People list** (`/clients/`) it filters the list directly as you type. Hits appear in the same alphabetical order under German rules as the person list. The toolbar above the list also offers **contact stage**, **age group** and the **filter panel**: choose a person type and its permitted field conditions. When only one person type is offered, the selector is omitted. The [Events list](#events-list) rules apply; people without the matching type satisfy neither **No** nor **Not filled in**. The explanation of the contact stages is a line below the table.
 
 The **Contact entry** block combines a type, field conditions and a period. The period also works on its own. **Without a visible matching contact** finds people without a directly assigned contact visible to your role that meets every condition, including people with no visible contact.
 
@@ -709,6 +719,8 @@ What happens:
 ---
 
 ## 5. Hints and Tasks (Work Items)
+
+Tasks and reminders appear when your facility has enabled **Tasks**. A disabled module also hides task views in the synchronized offline app. Turning the module back on restores access to saved tasks.
 
 Tasks without a person remain visible. Tasks linked to people in the trash or inactive people are excluded from the inbox, timeline, focus box, profile, navigation counts and handover; their detail links return 404, as do their edit links for users permitted to edit tasks. Timeline contacts, bans and activities targeting people, events, tasks or cases also exclude these people; entries without a person remain visible. Restoring a person who remains active makes the eligible tasks visible again. Profile favorites and recent visits also exclude deleted or inactive people. Profile event lists and contact counts, the contact count in the Timeline key figures row, and handover events include only role-visible documentation that is not deleted and belongs to active people outside the trash or has no person attached.
 
@@ -821,7 +833,7 @@ As soon as you set such a task to **"Done"**, a **follow-up task** with the same
 
 ## 6. Search
 
-**Search** simultaneously searches people (by pseudonym) and events (by person pseudonym and content fields). It is accessible in two ways:
+**Search** simultaneously searches people (by pseudonym) and events (by person pseudonym and content fields). Person hits appear in quick search, on the search page and in the merge search alphabetically under German rules, as in the person list. It is accessible in two ways:
 
 ### Global Search (Quick Search)
 
@@ -894,7 +906,7 @@ The **Statistics** area has three tabs. They differ by task, protection of the f
 
 ### Import CSV Data
 
-The import wizard for people and events is available only to **application support**. See [Admin Guide § 2.12 "Data import"](admin-guide.md#212-import-wizard) for the complete step-by-step instructions covering file limits, mapping, dry run, commit, and abort.
+The import wizard for people and events is available only to **application support** and is blocked while the **People** module is turned off. See [Admin Guide § 2.12 "Data import"](admin-guide.md#212-import-wizard) for the complete step-by-step instructions covering file limits, mapping, dry run, commit, and abort.
 
 ### Statistics Dashboard
 
@@ -939,7 +951,7 @@ The charts update automatically when the time period is changed.
 
 ### Event List (CSV, Internal)
 
-The Overview offers **“Event list (CSV, internal, with pseudonyms)”**. The file contains individual events in the selected period, restricted to the selected documentation type if one is chosen. Static columns are date, time, documentation type, person, contact stage and age group, followed by the dynamic fields visible to your role, except file fields (attachments stay in the protected file download). The **“Person”** column can contain a pseudonym. Pseudonyms remain personal data: this is **not anonymised statistics**. Sharing requires an appropriate legal basis; use Dataset reports for figures intended for outside parties.
+The Overview offers **“Event list (CSV, internal, with pseudonyms)”**. The file contains individual events in the selected period, restricted to the selected documentation type if one is chosen. Static columns are date, time, documentation type, person, contact stage and age group, followed by the dynamic fields visible to your role, except file fields (attachments stay in the protected file download). The **“Person”** column can contain a pseudonym. Pseudonyms remain personal data: this is **not anonymised statistics**. Sharing requires an appropriate legal basis; use Dataset reports for figures intended for outside parties. If the **People** module is turned off, the file still contains every contact in the period; the person, contact stage and age group columns are then empty.
 
 1. In the statistics dashboard select the period and, if applicable, documentation type.
 2. Optionally enter **recipient** and **purpose** in the export bar.
@@ -980,6 +992,8 @@ Clicking a time period does not discard your report selection -- the card and pr
 **Data source: live query.** Below the preview you can see where the figures come from. The preview and CSV/JSON/XML recalculate the figures from the current data on **every request**; this also applies to other reports' PDFs. Depending on the report, that data is events, cases or persons. Values based on events therefore appear empty for periods whose events were removed after the retention deadlines -- unlike the example activity report PDF, which reads from the monthly aggregates. Figures that count cases or persons themselves (such as “Example: case key figures” or the new intakes in “Example: person key figures”) do not change when events are deleted. The file formats carry the same statement in machine-readable form: in the CSV metadata line at the top of the file, and in JSON and XML as the field `data_source` (value `live`).
 
 > **Note:** Every download is recorded in the audit log; the preview is not. An empty period looks like suppression in the preview -- when in doubt, check the selected time period.
+
+**Report display after disclosure protection.** The facility administrator can select and reorder columns for configurable reports. They can choose a bar chart preview for **Example: events per document type**. A dash marks a gap where a value was suppressed. **Data as a table** shows the same protected rows. Authorized readers can open available hidden reports at their direct addresses. [Configure facility reports](admin-guide.md#configure-facility-reports).
 
 ### Releases (Manager / Admin)
 
@@ -1047,7 +1061,7 @@ The installed app behaves like a regular program and is accessible via the Start
 
 ### Offline Capture (Streetwork)
 
-**Offline tasks:** Capture tasks without a detail field while offline. Add details online in the type-bound standard field; putting them in the title would leave them unencrypted.
+**Offline tasks.** The task creation form offers locally prepared documentation types and their fields. Use those fields for details. The title is stored unencrypted.
 
 “Last contact” in the person list and offline bundle, and the ordering of person suggestions, use only contacts that are not deleted and whose documentation type is visible to the current role. With no visible contact the value is empty. Contacts older than the bundle event list’s 90-day window still count toward this value.
 
@@ -1069,10 +1083,15 @@ For assignments without a reliable internet connection -- for example, outreach 
 
 **During the assignment (offline):**
 
-- **People, tasks, and the timeline stay available at their usual address:** The **person list** (`/clients/`), the **task list** (`/workitems/`), and the **timeline** as the start page (`/`) render offline the same local excerpt as online -- assembled from your taken-along people, in the usual look. The task list and timeline also show **anonymous or person-less entries** (standalone tasks, contacts without a person), clearly marked as such; the timeline is deliberately labeled a "local record" -- it shows only the offline-available activity, not the facility's complete history. You no longer need a separate offline start page for this. Like the online list, the offline task list shows each task's ID, offline in full length and without a link.
-- Open a taken-along person as usual via their detail page -- the view stays at the **normal address** and is built from the encrypted offline store (no separate "offline" link anymore).
+- **People, tasks, and the timeline stay available at their usual address:** The **person list** (`/clients/`), the **task list** (`/workitems/`), and the **timeline** (`/timeline/`) render offline the same local excerpt as online -- assembled from your taken-along people, in the usual look. The task list and timeline also show **anonymous or person-less entries** (standalone tasks, contacts without a person), clearly marked as such; the timeline is deliberately labeled a "local record" -- it shows only the offline-available activity, not the facility's complete history. If the installed app starts without a connection at `/`, it opens the same local chronology. You no longer need a separate offline start page for this. Like the online list, the offline task list shows each task's ID, offline in full length and without a link.
+- Open a taken-along person as usual via their detail page -- the view stays at the **normal address** and is built from the encrypted offline store. The header shows the local data status. Full case records and files are available online.
+- **Filter the timeline offline.** Select the date and documentation type to filter available local records. The tally shows the last confirmed server count and queued or rejected entries for their time window; a tally counted offline shows on its tile as “+1 is being sent”.
+- **Find people offline.** The header search matches pseudonyms from people you took offline. Deactivated people do not appear offline, just as online, and the number of hits is shown above the list. You can filter those records by contact stage and age group and change their sort order; the order matches the online list (dictionary order under German rules, also in the person selection of offline forms). A search from the address you opened stays available when you return from a person's record. Search text you enter offline stays in the open tab. If you open a personal view or a field filter, choose **Show local records** to open the person list with the locally available filters.
+- **Navigate offline.** The sidebar and mobile navigation mark your current section. **Create new** shows the actions your permissions and prepared data allow. Other destinations open when the server is reachable. The header shows the offline view, server outages, and changes waiting to sync.
+- **People deactivated later.** If a person you took offline is later deactivated or anonymized, the app removes them from the device at the next check with a connection, including their unsynced changes; without a connection they disappear after 48 hours at the latest, when the data taken offline expires.
+- **Filter and edit tasks offline.** The task list groups locally available tasks under **Open**, **In progress**, and **Done**. You can filter by type, priority, assignee, due date, and status. Open a task by its title to edit it if you have permission. This also works for standalone tasks. **Tasks** returns to the filtered list. If you have permission, you can change the status directly in the list. If someone changes the same task online in the meantime, your local changes appear under **Unsynced changes** for review.
 - You can **record new events** (via **"Document contact"**) and **edit existing ones**; entries are stored encrypted locally (AES-GCM-256; the key is derived from your password) and sent automatically once you are back online. **File attachments** cannot be captured offline -- add them once you are back online.
-- **Capture anywhere offline:** you no longer need an **open person dossier**. Offline, tap **"Document contact"** or **"Create task"** in the **"+" menu** (or open the forms `/events/new/` / `/workitems/new/` directly) -- a real capture form opens **at the usual address**: pick a document type, optionally assign a person you took offline, and save.
+- **Capture anywhere offline:** you no longer need an **open person dossier**. Offline, tap **"Document contact"** or **"Create task"** in the **"+" menu** (or open the forms `/events/new/` / `/workitems/new/` directly) -- a real capture form opens **at the usual address**: pick a document type, optionally assign a person you took offline, and save. The entry is stored encrypted locally and sent automatically at the next connection. If a contact or task form opened online is saved without a connection, it stores the entry locally as well; the status line then says “Saved offline – will sync the next time you're online.”
 - **Contacts without a person** (anonymous contacts) and **standalone tasks** can now be **started offline too** -- choose **"-- no person --"** in the person picker. If the chosen document type requires a contact stage, "no person" is disabled; assign a taken-along person instead (the server re-checks the contact stage on sync).
 - **Tasks are checked before local saving:** After trimming surrounding whitespace, the title must not be empty and must contain at most 200 characters. The reminder must not be after the due date. Field errors keep your entries in the form; correct them before saving. Locally saved tasks still await synchronization and validation by the server.
 - **Task capture is social workers-only.** As an assistant, opening the task form offline shows a note instead of the fields -- so no entry is created that would be rejected on sync.
@@ -1099,7 +1118,7 @@ If an event was edited online (by someone else) and offline (by you) at the same
 **`/offline/conflicts/`** shows every entry that needs a decision -- the page opens even without a network connection (#1396). Two sections:
 
 - **"Awaiting decision"** -- open conflicts; click through to the side-by-side diff above.
-- **"Undeliverable"** -- entries that could not be sent permanently, each with a reason (e.g. deleted on the server, access revoked, rejected by the server as invalid, no permission). You can **retry** or **discard** these entries -- for undeliverable events you can also **export** the content first, so nothing is lost.
+- **"Undeliverable"** -- entries that could not be sent permanently, each with a reason (e.g. deleted on the server, access revoked, rejected by the server as invalid, no permission). For “Rejected by the server as invalid”, the row lists the affected fields under **Rejected fields** with their technical name and error code, for example when a case chosen offline may no longer be assigned. **Retry** sends an entry created offline as a new entry again, even if it was rejected earlier because a module was switched off. You can **retry** or **discard** these entries -- for undeliverable events you can also **export** the content first, so nothing is lost.
 
 > **Important -- avoid data loss:** **Logout** and **password change** delete the locally stored offline data -- always **sync first** before signing out or changing your password. After a period of inactivity, offline access is **locked** for security reasons; after signing in again, any not-yet-synced entries become available again. Simply **closing the tab**, however, deletes nothing. If you have not-yet-synced entries when changing your password, Anlaufstelle warns you before you submit, showing the number of affected entries.
 
@@ -1164,7 +1183,7 @@ Effective sensitivity is the higher level of documentation type and field. Field
 
 ### Audit Log (Application support Only)
 
-The audit log (`/audit/`) automatically records security-relevant actions: sign-ins, opening detail pages of people with additional details (`VIEW_QUALIFIED`, once per page request), exports, deletions, and contact stage changes. It cannot be modified and serves traceability purposes in accordance with the GDPR. Access is granted to the Application support (`facility_admin`) for their own facility.
+The audit log (`/audit/`) automatically records security-relevant actions: sign-ins, opening the detail page or the data subject rights page of people with additional details (`VIEW_QUALIFIED`, once per page request), exports, deletions, and contact stage changes. It cannot be modified and serves traceability purposes in accordance with the GDPR. Access is granted to the Application support (`facility_admin`) for their own facility.
 
 ---
 
@@ -1172,9 +1191,11 @@ The audit log (`/audit/`) automatically records security-relevant actions: sign-
 
 Not every contact with a person stands on its own. When collaboration with a person extends over a longer period -- e.g., a counseling process, crisis support, or housing referral -- you can bundle this work into a **case**.
 
-A case is a **bracket** around thematically related contacts. Case management is **optional**: you can use Anlaufstelle just as well without cases if your facility does not document ongoing counseling processes.
+A case groups related contacts. Case management stays enabled unless application support turns off the **Cases** module. **Episodes** and **Outcome goals** appear in the case record when the corresponding module is enabled.
 
 > **Access:** Case management is available to **social workers**, **managers**, and **application support**. Assistants do not have access.
+
+**Time budget.** The time budget is only available if application support has turned on the **Time budget** module (below **Cases**) under **Management → Settings → Modules**; it is off by default. You then set a planned budget in hours and minutes when creating or editing a case, from one minute up to 10,000 hours. The case record shows planned, used and remaining time in hours and minutes, for example “1 h 15 min”; an exceeded budget shows the remaining time with a minus sign. It also shows how many contacts have no duration. Used and remaining time are based on the contacts your role may see; social workers and managers can therefore see different figures. A contact whose duration field your role may not see counts as a contact without duration. For a closed case the budget fields are locked and the reason is shown at the field; reopen the case to change the budget.
 
 ### Case List
 
@@ -1287,6 +1308,8 @@ To remove a contact from the case:
 
 ### Episodes
 
+This section appears in the case record when your facility has enabled **Episodes**.
+
 An **episode** is a distinct phase within a case. For example, if a person enters a crisis situation three times a year, these can be documented as three separate episodes within the same case.
 
 **Creating a new episode:**
@@ -1312,6 +1335,8 @@ Each episode shows its status:
 - **completed** (gray) -- end date set
 
 ### Outcome Goals and Milestones
+
+This section appears in the case record when your facility has enabled **Outcome goals**.
 
 **Outcome goals** document what the work on a case should achieve -- e.g., "Stable housing situation" or "Connection to addiction counseling". Each goal can be broken down into specific **milestones**.
 
@@ -1369,6 +1394,8 @@ can lift it there; both actions are audited. Person/case holds protect related
 events and audit rows of protected targets. System administration can lift
 holds at `/system/legal-holds/`.
 
+While a legal hold is active, the person, case, event or task page shows **Legal hold · Read-only** below its heading. The reason for the hold is not shown there. Reading and **Manage legal hold** remain available. Editing, deleting and changes to related episodes, goals, tasks, links and files are blocked; the corresponding buttons are missing. If you open a blocked form from a saved address, you return to the record, which shows “An active legal hold protects this record.” You can still record new contacts for a person under hold, and **Document contact** stays in the person record. A case under hold accepts no new contacts. During a hold, new entries count as case activity as usual. Changes recorded offline for records that have since been put on hold are rejected during synchronization; they remain under **Unsynced changes** for review.
+
 The nightly run proposes expired events with additional details; two different eligible people
 with **deletion confirmation** permission must approve. Deferral protects until
 its date. Rejection deletes nothing; a new proposal can appear after the retry
@@ -1401,5 +1428,5 @@ Phone, email, date and address patterns are detected heuristically and locally o
 
 <!-- translation-source: docs/user-guide.md -->
 <!-- translation-version: v0.99.12 -->
-<!-- source-hash: 962e39d99e8f43c9e58ebfada3b9b450e4f3426e -->
-<!-- translation-date: 2026-11-29 -->
+<!-- source-hash: 5cf17e1a807d3a96d67ab830de6709dd0948a5e2 -->
+<!-- translation-date: 2026-12-01 -->

@@ -29,6 +29,24 @@ Operations manual for Anlaufstelle. Complements the [Admin Guide](admin-guide.md
 
 ## 1. Deployment Procedure
 
+Set `PUBLIC_INSTANCE_NAME` in `.env` to change the sign-in heading and browser
+title. The setting is optional. Operators choose one public name for the whole
+installation, visible to everyone even when the installation serves several
+facilities. An empty value shows “Anlaufstelle”. After changing the value,
+recreate the web service with the complete Compose file list:
+
+```bash
+# Complete Compose file list in a fixed order (admin-guide.md § 1).
+compose_files=(-f docker-compose.prod.yml)
+[[ ! -f compose.legal.yml ]] || compose_files+=(-f compose.legal.yml)
+[[ ! -f compose.override.yml ]] || compose_files+=(-f compose.override.yml)
+# Let Compose read the complete opt-in list from the environment or .env.
+if [[ -n "${COMPOSE_FILE:-}" ]] || { grep -E '^[[:space:]]*(export[[:space:]]+)?COMPOSE_FILE[[:space:]]*=' .env | tail -n1 | grep -qE "^[^=]*=[[:space:]]*[\"']?[^[:space:]\"'#]"; }; then
+    compose_files=()
+fi
+docker compose "${compose_files[@]}" up -d --no-deps web
+```
+
 ### 1.1 Pre-Deploy Checks
 
 ```bash
@@ -165,6 +183,7 @@ fi
 
 # 3. Run migrations as a one-shot job (an advisory lock holds back
 #    parallel jobs; web is stopped for a pending 0203).
+#    Then the initial statistics snapshot run until one succeeds (§ 3.2).
 docker compose "${compose_files[@]}" run --rm \
     --entrypoint=/app/docker-migrate.sh maintenance
 
@@ -476,6 +495,40 @@ inside it instead of Gunicorn, and works through the job definitions from
 full Compose file list ([§ 1.2](#12-deploy-steps)),
 retention, audit chain verification, snapshots, orphan cleanup,
 session cleanup and breach detection run without any further setup.
+
+**First statistics snapshot (initial run).** The monthly snapshot run is only
+due on the next first day of a month. So that the “Statistics snapshots”
+compliance card shows a real success straight away, the one-shot migrate job
+`docker-migrate.sh` calls `manage.py create_statistics_snapshots --initial`
+once after a successful `migrate` and the ownership normalisation, still
+inside its migration lock. This happens at first installation (step 2 of
+`scripts/initial-setup.sh`) and on every update. The call only computes while
+no successful installation-wide snapshot run exists; afterwards it ends at
+once with “Initial run skipped”. Restarts of `web` or `cron` trigger nothing,
+and parallel migrate jobs or manual calls wait on their own lock and skip
+afterwards. The initial run works like the monthly run: it creates or
+recomputes snapshots for all previous months with events and writes the
+success marker “Statistik-Snapshot-Lauf abgeschlossen”. A fresh installation
+without a facility only gets the marker. Retention, file cleanup and other
+jobs do not run.
+
+If the initial run fails, for example because a facility has no settings row,
+no success marker is written. The deploy log shows
+`WARN: Initial statistics snapshot run failed`, the deployment continues, and
+the next migrate job repeats the run. To run it by hand:
+
+```bash
+docker compose -f docker-compose.prod.yml run --rm maintenance create_statistics_snapshots --initial
+```
+
+The “Statistics snapshots” card shows the schedule according to the default
+crontab (monthly on the 1st at 04:00), the time zone (`TIME_ZONE`, default
+Europe/Berlin) and the next scheduled run. It does not detect a customised
+crontab or a different `TZ` of the `cron` service. Without a success marker it
+names the first scheduled run after installation; it counts from the first
+applied migration, and updates and restarts do not move it. Until one hour
+after that time the card shows “unknown” with a pointer to the initial run,
+then “warning” with a pointer to the cron logs.
 
 **Why supercronic and not `cron`/`crond`:** classic cron daemons
 daemonize themselves away (the container would have no foreground process), log to
@@ -876,6 +929,8 @@ docker compose -f docker-compose.prod.yml run --rm maintenance \
 Personal filters (`SavedListFilter`) store encrypted names and versioned definitions; personal columns (`PersonalListColumns`) store only source/field identifiers and order. Both belong to an account, facility and list kind, with facility scoping and RLS; account or facility deletion cascades to them. `reencrypt_fields` also rotates saved-filter names and definitions and reports a separate counter. Include them in the existing key and backup verification in § 9.5. Filter values, names and selected business cell values belong neither in access logs nor technical audit details; continue redacting query strings.
 
 After role or catalogue changes, an unexecutable saved definition is expected: first review its remaining visible conditions in **Manage**, then explicitly adjust it. Do not “repair” it by automatically dropping conditions or changing ownership. Columns display newly inaccessible items neutrally as **Unavailable**. Changes from another browser window produce version conflicts rather than silent overwrites.
+
+**Person list order (ICU collation).** The person list, person search and person selection sort pseudonyms with the custom collation `de_natural` (ICU locale `de-u-kn`: German dictionary order, numbers by their value). Migration `0254_person_list_collation` creates it in the normal migrate job, but only if it is missing. A restore with `pg_restore --clean --if-exists` into the existing database therefore also works with a backup from before this migration: the collation stays, and the next `migrate` takes it over. The collation belongs to the admin role as the database owner; the app role sorts with it but can neither change nor drop it. PostgreSQL must be built with ICU; the shipped images are. On your own database without ICU, `migrate` stops at this migration with “ICU is not supported in this build” before the application starts. After an image change with a new ICU version, PostgreSQL reports `collation "de_natural" has version mismatch`. Then run `ALTER COLLATION de_natural REFRESH VERSION;` with the admin role that also runs the migrations; no index uses the collation, so nothing needs rebuilding.
 
 ## 4. Log Analysis
 
@@ -3440,6 +3495,7 @@ docker compose "${compose_files[@]}" up -d
 - **Image layout/`VOLUME` path** of the new `postgres:<N>-alpine`: if it changes, adjust the mounts in all Compose files.
 - **Availability of `pg_dump`/`pg_restore` of the target major** in the image (cross-version dump compatibility).
 - **Disk space** for the working dump and the volume tarball next to the running volume.
+- **ICU version** of the new image: if it ships a different ICU version, PostgreSQL reports a version mismatch for the person list collation `de_natural` after the jump. Then run `ALTER COLLATION de_natural REFRESH VERSION;` as the admin role ([§ 3.6](#36-list-indexes-and-personal-views)). The same applies to any other change of the database image.
 
 ---
 
@@ -3464,5 +3520,5 @@ Check lock-file drift     make deps-check
 
 <!-- translation-source: docs/ops-runbook.md -->
 <!-- translation-version: v0.99.12 -->
-<!-- translation-date: 2026-11-22 -->
-<!-- source-hash: bebc1dca5bf6eb01e6146d22015525967d971cc4 -->
+<!-- translation-date: 2026-12-01 -->
+<!-- source-hash: 8fe30de9eae531ec48fedd1039fa346ba2065cea -->

@@ -77,7 +77,8 @@ from core.models import (
     QuickTemplate,
     Settings,
 )
-from core.services.dashboard.disclosure import (
+from core.modules import facility_features
+from core.reporting.disclosure import (
     Cell,
     Partition,
     _bounds,
@@ -231,7 +232,7 @@ class TestOverlaps:
 
 
 class TestResolvedMargins:
-    """Toetet core.services.dashboard.disclosure.x__resolved_margins__mutmut_3
+    """Toetet core.reporting.disclosure.x__resolved_margins__mutmut_3
     (``continue`` -> ``break``): eine Partition ohne ``margin_key`` VOR einer
     Partition MIT bekanntem Margin darf die spaetere Partition nicht aus der
     Aufloesung werfen."""
@@ -280,7 +281,7 @@ class TestResolvedMargins:
 
 
 class TestBounds:
-    """Toetet core.services.dashboard.disclosure.x__bounds__mutmut_18
+    """Toetet core.reporting.disclosure.x__bounds__mutmut_18
     (``cell.hi or 0`` -> ``cell.hi or 1`` in der ``lower``-Berechnung): nur
     beobachtbar, wenn eine ANDERE Zelle ``hi=0`` traegt und alle anderen
     Zellen beschraenkt sind (sonst greift der ``unbounded``-Kurzschluss)."""
@@ -296,7 +297,7 @@ class TestBounds:
 
 
 class TestFindings:
-    """Toetet core.services.dashboard.disclosure.x_findings__mutmut_8
+    """Toetet core.reporting.disclosure.x_findings__mutmut_8
     (Partitions-Schleife: ``continue`` -> ``break`` bei unbekanntem Margin)
     sowie _23/_26 (Zellen-Schleife: ``continue`` -> ``break`` bei „Spanne noch
     nicht minimal" bzw. „Pin auf 0")."""
@@ -458,6 +459,8 @@ class TestListTemplatesForUser:
         laut Aequivalenzregel kein Aequivalenzbeweis)."""
         QuickTemplate.objects.create(facility=facility, document_type=doc_type_all, name="Erste")
         QuickTemplate.objects.create(facility=facility, document_type=doc_type_all, name="Zweite")
+        # Refs #2789: a request reads the module switches once (cached on its facility) before any service.
+        facility_features(facility)
         with CaptureQueriesContext(connection) as ctx:
             result = list_templates_for_user(staff_user, facility)
         assert len(result) == 2
@@ -564,6 +567,8 @@ class TestGetTemplateForUser:
         zweimal gelesen (Sichtbarkeits- und Entity-Type-Pruefung) — ohne Join
         eine Zusatzquery."""
         template = QuickTemplate.objects.create(facility=facility, document_type=doc_type_all, name="Sichtbar")
+        # Refs #2789: a request reads the module switches once (cached on its facility) before any service.
+        facility_features(facility)
         with CaptureQueriesContext(connection) as ctx:
             result = get_template_for_user(staff_user, facility, template.pk)
         assert result == template

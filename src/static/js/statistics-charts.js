@@ -14,7 +14,7 @@
 document.addEventListener("htmx:beforeSwap", function (evt) {
   if (typeof Chart === "undefined") return;
   var target = evt && evt.detail && evt.detail.target;
-  if (!target || typeof target.querySelectorAll !== "function") return;
+  if (!target || evt.detail.shouldSwap === false || typeof target.querySelectorAll !== "function") return;
   target.querySelectorAll("canvas").forEach(function (canvas) {
     var existing = Chart.getChart(canvas);
     if (existing) existing.destroy();
@@ -186,7 +186,7 @@ function buildStatisticsCharts() {
               tension: 0.3,
               pointRadius: 3,
             },
-          ],
+          ].filter(dataset => Array.isArray(dataset.data)),
         },
         options: {
           responsive: true,

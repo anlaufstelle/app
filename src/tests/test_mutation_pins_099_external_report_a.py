@@ -1,4 +1,4 @@
-"""Mutation regression tests for ``core.services.dashboard.external_report`` (Refs #2174, #2193).
+"""Mutation regression tests for ``core.reporting.external_report`` (Refs #2174, #2193).
 
 Quelle: ``Prüfrunde-0.99/reports/m-scratch/batch-external_report-a.json`` (Triage
 ``reports/m-scratch/pins-external_report-a/triage-099-external_report-a.json``).
@@ -37,8 +37,8 @@ from __future__ import annotations
 
 import pytest
 
-from core.services.dashboard.disclosure import Cell
-from core.services.dashboard.external_report import (
+from core.reporting.disclosure import Cell
+from core.reporting.external_report import (
     _PERSON_PARTITION,
     NO_PERSON_CLUSTER,
     ORDER_DOCUMENT_TYPE,

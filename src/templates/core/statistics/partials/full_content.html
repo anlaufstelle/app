@@ -43,9 +43,9 @@ seiner Form.
 {% comment %}
 Berichte-Sektion (M5 P5, Refs #1061): Backend-Auswahl + generischer Export.
 Sichtbarkeit wie das Dashboard selbst (die ganze Seite ist LEAD_PLUS-gated) —
-nur rendern, wenn mindestens ein Berichts-Backend registriert/verfügbar ist.
+Karten folgen der Konfiguration. Eine ausgewählte Vorschau bleibt auch ohne sichtbare Karten erreichbar.
 {% endcomment %}
-{% if report_backends %}
+{% if report_backends or selected_backend %}
 <section id="report-section" class="mt-8 no-print">
     <h2 class="text-[15px] font-bold text-ink mb-1">{% trans "Datensatz-Berichte" %}</h2>
     <p class="text-[13px] text-ink-muted mb-4 max-w-3xl">
@@ -53,7 +53,7 @@ nur rendern, wenn mindestens ein Berichts-Backend registriert/verfügbar ist.
     </p>
 
     {% comment %}
-    Refs #1804 (Konzept §3.3): Karten statt <select>. Neun gleich präfigierte
+    Refs #1804 (Konzept §3.3): Berichtskarten. Neun gleich präfigierte
     Namen ohne Beschreibung in einem Dropdown waren keine Auswahl, sondern ein
     Ratespiel — je Bericht steht jetzt da, was er zählt (`description`), worüber
     (`population`) und ob er in die Monats-Aggregate einfließt
@@ -61,6 +61,7 @@ nur rendern, wenn mindestens ein Berichts-Backend registriert/verfügbar ist.
     reload-fest und teilbar. Der HTMX-Swap tauscht die Inhaltszone wie die
     Zeitraum-Pills — dieselbe Mechanik, ein Zustand.
     {% endcomment %}
+    {% if report_backends %}
     <ul class="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-6" data-testid="report-card-list">
         {% for b in report_backends %}
         <li>
@@ -81,6 +82,7 @@ nur rendern, wenn mindestens ein Berichts-Backend registriert/verfügbar ist.
         </li>
         {% endfor %}
     </ul>
+    {% endif %}
 
     {% comment %}
     Export bar (Refs #2505): ONE partial for all export targets of the area.
@@ -104,6 +106,8 @@ nur rendern, wenn mindestens ein Berichts-Backend registriert/verfügbar ist.
         {% if report_error %}{% include "core/statistics/partials/report_panel_error.html" %}{% elif selected_backend %}{% include "core/statistics/partials/report_panel.html" %}{% else %}<p class="text-[13px] text-ink-muted">{% trans "Wählen Sie oben einen Bericht, um Vorschau und Export zu sehen." %}</p>{% endif %}
     </div>
 </section>
+{% elif has_available_reports %}
+<p class="text-[13px] text-ink-muted">{% trans "In der Statistik werden derzeit keine Berichtskarten angezeigt." %}</p>
 {% else %}
 <p class="text-[13px] text-ink-muted">{% trans "Für diese Einrichtung ist derzeit kein Bericht hinterlegt." %}</p>
 {% endif %}

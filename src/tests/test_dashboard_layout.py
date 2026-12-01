@@ -31,7 +31,7 @@ def test_personal_layout_order_visibility_and_reset(client, staff_user, assistan
     assert moved.status_code == 200
     assert dashboard_widgets(staff_user, facility) == defaults
     response = client.post(url, editor_data(moved, visible=["metrics", "my_tasks"]))
-    assert response.url == reverse("core:dashboard")
+    assert response.url == reverse("core:home")
     assert dashboard_widgets(staff_user, facility) == ("my_tasks", "metrics")
     assert dashboard_widgets(assistant_user, facility)[:4] == ("bans", "tally", "quick_templates", "feed")
     page = client.get(url)
@@ -129,3 +129,80 @@ def test_dashboard_layout_database_scope(request, staff_user, admin_user, super_
     with as_rls_role(role, other_facility.pk):
         assert list(PersonalDashboardLayout.objects.values_list("pk", flat=True)) == [foreign.pk]
         assert PersonalDashboardLayout.objects.filter(pk=own.pk).update(widgets=["tally"]) == 0
+
+
+def test_existing_template_widgets_survive_saving_their_displayed_order(client, admin_user, facility):
+    stored = ["quick_templates_articles", "metrics", "quick_templates_clients"]
+    preference = PersonalDashboardLayout.objects.create(owner=admin_user, facility=facility, widgets=stored)
+    client.force_login(admin_user)
+    editor_url = reverse("core:dashboard_layout")
+    editor = client.get(editor_url)
+    visible = [row["key"] for row in editor.context["rows"] if row["visible"]]
+
+    assert visible == stored
+    assert client.post(editor_url, editor_data(editor, visible=visible)).status_code == 302
+    preference.refresh_from_db()
+    assert preference.widgets == stored
+
+    body = client.get(reverse("core:home")).content
+    assert body.index(b'data-testid="dashboard-quick-templates-articles"') < body.index(
+        b'data-testid="dashboard-quick-templates-clients"'
+    )
+
+
+def test_saving_while_people_are_off_preserves_their_template_widget_positions(
+    client, admin_user, facility, settings_obj
+):
+    stored = ["quick_templates_episodes", "metrics", "quick_templates_clients", "quick_templates_cases"]
+    preference = PersonalDashboardLayout.objects.create(owner=admin_user, facility=facility, widgets=stored)
+    client.force_login(admin_user)
+    editor_url = reverse("core:dashboard_layout")
+
+    settings_obj.feature_clients = False
+    settings_obj.save(update_fields=["feature_clients"])
+    editor = client.get(editor_url)
+    keys = [row["key"] for row in editor.context["rows"]]
+    assert set(stored).intersection(keys) == {"metrics"}
+    assert client.post(editor_url, editor_data(editor, visible=["metrics"])).status_code == 302
+    preference.refresh_from_db()
+    assert preference.widgets == stored
+
+    settings_obj.feature_clients = True
+    settings_obj.save(update_fields=["feature_clients"])
+    editor = client.get(editor_url)
+    assert [row["key"] for row in editor.context["rows"] if row["visible"]] == stored
+
+
+@pytest.mark.parametrize("role", ["staff_user", "assistant_user", "admin_user"])
+def test_ban_widget_follows_the_person_module(request, role, facility, settings_obj):
+    """Refs #2796: without the person module the ban widget would stay an empty box."""
+    from core.services.dashboard.layout import widget_catalogue
+
+    user = request.getfixturevalue(role)
+    assert "bans" in widget_catalogue(user)
+    assert "bans" in dashboard_widgets(user, facility)
+    settings_obj.feature_clients = False
+    settings_obj.save(update_fields=["feature_clients"])
+    user = type(user).objects.get(pk=user.pk)
+    assert "bans" not in widget_catalogue(user)
+    assert "bans" not in dashboard_widgets(user, facility)
+    assert "metrics" in dashboard_widgets(user, facility) or "tally" in dashboard_widgets(user, facility)
+
+
+@pytest.mark.parametrize(
+    "field,widget,kept",
+    [
+        ("feature_workitems", "quick_templates_tasks", "quick_templates_cases"),
+        ("feature_cases", "quick_templates_cases", "quick_templates_clients"),
+        ("feature_episodes", "quick_templates_episodes", "quick_templates_cases"),
+    ],
+)
+def test_template_widgets_follow_their_module(admin_user, facility, settings_obj, field, widget, kept):
+    """Refs #2789: a template widget of a switched-off module is not rendered as an empty box."""
+    stored = [widget, kept, "metrics"]
+    PersonalDashboardLayout.objects.create(owner=admin_user, facility=facility, widgets=stored)
+    assert dashboard_widgets(admin_user, facility) == tuple(stored)
+    setattr(settings_obj, field, False)
+    settings_obj.save(update_fields=[field])
+    user = type(admin_user).objects.get(pk=admin_user.pk)
+    assert dashboard_widgets(user, facility) == (kept, "metrics")

@@ -1,7 +1,7 @@
 """Empfaenger-Inferenz ueber die publizierte Sicht (K1/K2, Refs #1770).
 
 Reiner Rechenkern der Disclosure-Analyse aus
-[docs/security-notes.md](../../../../docs/security-notes.md) § Disclosure-Analyse
+[docs/security-notes.md](../../../docs/security-notes.md) § Disclosure-Analyse
 der Berichts-Artefakte: er rechnet nach, was ein Empfaenger aus einem
 Berichts-Artefakt ableiten kann, und ist damit die gemeinsame Grundlage von
 

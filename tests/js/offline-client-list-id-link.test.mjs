@@ -14,12 +14,24 @@ beforeAll(async () => {
 });
 
 async function loadRows(rows) {
+    window.crypto_session = { hasSessionKey: () => true };
     window.offlineFormFields = { formatTs: () => "" };
     window.offlineStore = { listOfflineClientsDetailed: vi.fn(async () => rows) };
     const component = factories.offlineClientList();
     component.$el = document.createElement("div");
     await component.load();
     return component.clients;
+}
+
+async function listAt(url, rows, key = true) {
+    window.history.replaceState(null, "", url);
+    window.crypto_session = { hasSessionKey: () => key };
+    window.offlineFormFields = { formatTs: () => "" };
+    window.offlineStore = { listOfflineClientsDetailed: vi.fn(async () => rows) };
+    const component = factories.offlineClientList();
+    component.$el = document.createElement("div");
+    await component.load();
+    return component;
 }
 
 describe("offline person list ID link", () => {
@@ -36,5 +48,98 @@ describe("offline person list ID link", () => {
 
         expect(row.idShort).toBe("42");
         expect(row.idLabel).toBe("42 · B");
+    });
+});
+
+describe("offline person list filters", () => {
+    const people = [
+        { pk: "3", pseudonym: "Z_Álex", contactStage: "identified", ageCluster: "u18", lastContact: null },
+        { pk: "2", pseudonym: "Ä_Álex", contactStage: "identified", ageCluster: "u18", lastContact: "2026-10-13T11:00:00Z" },
+        { pk: "1", pseudonym: "Y_Álex", contactStage: "identified", ageCluster: "u18", lastContact: "2026-10-13T11:00:00Z" },
+        { pk: "0", pseudonym: "XY Álex", contactStage: "qualified", ageCluster: "u18" },
+    ];
+
+    it("reads q, stage, age and sort from the URL and keeps ties stable and nulls last", async () => {
+        const list = await listAt("/clients/?q=_álex&stage=identified&age=u18&sort=-own:base:last_contact", people);
+        expect(list.searchQuery).toBe("_álex");
+        expect(list.filteredClients.map(person => person.pk)).toEqual(["1", "2", "3"]);
+        list.updateFilter({target: { name: "sort", value: "own:base:pseudonym" }});
+        // German rules like the online list (Refs #2983): "Ä_Álex" sorts with A, before Y and Z.
+        expect(list.filteredClients.map(person => person.pk)).toEqual(["2", "1", "3"]);
+    });
+
+    it("does not persist newly typed text when another filter changes", async () => {
+        const list = await listAt("/clients/?q=initial", people);
+        list.searchQuery = "only in memory";
+        list.updateFilter({target: { name: "age", value: "u18" }});
+        expect(new URL(location.href).searchParams.get("q")).toBe("initial");
+        expect(list.searchQuery).toBe("only in memory");
+    });
+
+    it("waits for composition to finish and keeps form submissions in the current document", async () => {
+        document.body.innerHTML = `<form data-offline-list-search>
+            <input><button type="button" data-offline-search-clear>Clear</button></form>`;
+        const list = await listAt("/clients/?q=initial", people);
+        list.init();
+        try {
+            const input = document.querySelector("input");
+            expect(input.value).toBe("initial");
+            input.value = "neu";
+            input.dispatchEvent(new InputEvent("input", { isComposing: true }));
+            expect(list.searchQuery).toBe("initial");
+            input.dispatchEvent(new Event("compositionend"));
+            expect(list.searchQuery).toBe("neu");
+            expect(input.form.dispatchEvent(new Event("submit", { cancelable: true }))).toBe(false);
+            expect(location.search).toBe("?q=initial");
+        } finally {
+            list.destroy();
+            document.body.replaceChildren();
+        }
+    });
+
+    it("requires choosing the local list before dropping unsupported filters", async () => {
+        const list = await listAt("/clients/?q=_álex&f.test=secret&sort=own:field:test", people);
+        expect(list.unsupported).toBe(true);
+        expect(list.hasClients).toBe(false);
+        list.showLocalStock();
+        expect(list.unsupported).toBe(false);
+        expect(new URL(location.href).searchParams.get("q")).toBe("_álex");
+        expect(new URL(location.href).searchParams.has("f.test")).toBe(false);
+        expect(list.hasClients).toBe(true);
+    });
+
+    it("distinguishes an unreadable store, empty stock and zero results", async () => {
+        const locked = await listAt("/clients/", people, false);
+        expect(locked.locked).toBe(true);
+        expect(window.offlineStore.listOfflineClientsDetailed).not.toHaveBeenCalled();
+        const empty = await listAt("/clients/", []);
+        expect(empty.emptyStock).toBe(true);
+        const noMatch = await listAt("/clients/?q=unmatched", people);
+        expect(noMatch.noMatches).toBe(true);
+        expect(noMatch.emptyStock).toBe(false);
+        delete window.crypto_session;
+    });
+});
+
+describe("offline person list result count", () => {
+    it("reads its labels from the list root, not from the element showing the count", async () => {
+        window.history.replaceState(null, "", "/clients/");
+        window.crypto_session = { hasSessionKey: () => true };
+        window.offlineFormFields = { formatTs: () => "" };
+        window.offlineStore = { listOfflineClientsDetailed: vi.fn(async () => [
+            { pk: "1", pseudonym: "A" }, { pk: "2", pseudonym: "B" }, { pk: "3", pseudonym: "C", isActive: false },
+        ]) };
+        const list = factories.offlineClientList();
+        list.$el = document.createElement("div");
+        list.$el.dataset.resultOneLabel = "1 Person";
+        list.$el.dataset.resultCountLabel = "{count} Personen";
+        await list.load();
+        // Alpine binds $el to the element of each expression: x-text on the count span.
+        list.$el = document.createElement("span");
+
+        expect(list.resultMessage).toBe("2 Personen");
+        list.searchQuery = "A";
+        expect(list.resultMessage).toBe("1 Person");
+        delete window.crypto_session;
     });
 });

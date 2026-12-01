@@ -7,7 +7,7 @@
 
 {% block content %}
 {% include "core/clients/partials/_history_status.html" %}
-{% if request.user.is_lead_or_admin and client.contact_stage == "qualified" and client.is_active %}
+{% if request.user.is_lead_or_admin and client.contact_stage == "qualified" and client.is_active and not active_legal_hold %}
 <a href="{% url 'core:client_stage_downgrade' client.pk %}" class="px-4 py-2 rounded-md text-sm font-medium border border-subtle text-ink-soft hover:bg-canvas">{% trans "Herabstufung beantragen" %}</a>
 {% endif %}
 
@@ -17,8 +17,6 @@
 
 {# Rücklink-Konvention (§7.3, Refs #1813 T4, #1802): Ziel und Label kommen aus core.nav. #}
 {% back_link %}
-{% translate "Für diese Person besteht eine Aufbewahrungssperre (Legal Hold)." as legal_hold_message %}
-{% include "core/partials/_legal_hold_status.html" %}
 
 {# Profil-Header #}
 <div class="mb-5"
@@ -28,8 +26,9 @@
      x-init="refresh"
      @offline-clients-count.window="refresh">
     <div class="flex items-start justify-between gap-3 flex-wrap">
-        <div>
-            <h1 class="text-[26px] font-bold text-ink mb-2">{{ client.pseudonym }}</h1>
+        <div class="min-w-0">
+            <h1 class="text-[26px] font-bold text-ink mb-2 break-words">{{ client.pseudonym }}</h1>
+            {% include "core/partials/_legal_hold_status.html" %}
             <div class="flex items-center gap-2 flex-wrap">
                 {% include "components/_client_badge.html" with client=client %}
                 {% if client.get_age_cluster_display %}
@@ -232,6 +231,7 @@ und Badge sagen, WAS beantragt ist (und wohin zusammengeführt würde).{% endcom
 
     {# Side: Tasks + Cases #}
     <div>
+        {% if "workitems" in features %}
         <h2 class="text-[12px] font-bold text-ink-muted uppercase tracking-wider mb-2.5">{% trans "Aufgaben" %}</h2>
         {% if workitems %}
         <div class="space-y-1.5">
@@ -243,11 +243,8 @@ und Badge sagen, WAS beantragt ist (und wohin zusammengeführt würde).{% endcom
         <p class="text-[12px] text-ink-muted">{% trans "Keine offenen Aufgaben" %}</p>
         {% endif %}
 
-        {% comment %}Fälle — Refs #1735: der gesamte Fall-Bereich ist staff+ (``CaseDetailView``
-        trägt ``StaffRequiredMixin``). Ohne Guard rendert die Sektion für die Assistenz Links
-        ins 403 und verrät nebenbei Falltitel und Fallverantwortliche (die View liefert
-        ``open_cases`` rollenunabhängig).{% endcomment %}
-        {% if user.is_staff_or_above %}
+        {% endif %}
+        {% if user.is_staff_or_above and "cases" in features %}
         <h2 class="text-[12px] font-bold text-ink-muted uppercase tracking-wider mb-2.5 mt-5">{% trans "Fälle" %}</h2>
         {% if open_cases %}
         <div class="space-y-1.5">
@@ -266,12 +263,14 @@ und Badge sagen, WAS beantragt ist (und wohin zusammengeführt würde).{% endcom
         {% else %}
         <p class="text-[12px] text-ink-muted">{% trans "Keine offenen Fälle" %}</p>
         {% endif %}
+        {% if not active_client_hold %}
         <div class="mt-2">
             <a href="{% url 'core:case_create' %}?client={{ client.pk }}" class="inline-flex items-center text-[12px] text-accent hover:underline font-semibold" data-testid="client-new-case-link">
                 <svg aria-hidden="true" class="w-3.5 h-3.5 mr-1" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/></svg>
                 {% trans "Fall anlegen" %}
             </a>
         </div>
+        {% endif %}
         {% endif %}
     </div>
 </div>

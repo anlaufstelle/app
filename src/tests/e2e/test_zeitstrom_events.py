@@ -70,12 +70,12 @@ class TestAktivitaetslogStartseite:
 
     def test_zeitstrom_route_is_available(self, authenticated_page):
         page = authenticated_page
-        assert page.url.endswith("/")
+        assert page.url.endswith("/timeline/")
         assert page.locator("h1").inner_text() == "Zeitstrom"
 
     def test_shift_select_offers_every_shift(self, authenticated_page, base_url):
         page = authenticated_page
-        page.goto(f"{base_url}/")
+        page.goto(f"{base_url}/timeline/")
         page.wait_for_load_state("domcontentloaded")
         shift = page.get_by_test_id("zeitstrom-shift-select")
         expect(shift).to_be_visible()
@@ -117,7 +117,7 @@ class TestZeitstromLiveWatchCsp:
                     response.request.headers.get("x-zeitstrom-watch") == "1" and "feed_only=1" in response.url
                 )
             ):
-                staff_page.goto(f"{base_url}/", wait_until="domcontentloaded")
+                staff_page.goto(f"{base_url}/timeline/", wait_until="domcontentloaded")
             staff_page.evaluate("() => window.zeitstromWatch.checkNow()")
             expect(staff_page.locator("#feed-list")).to_be_visible()
 
@@ -136,7 +136,7 @@ class TestTimeFilterHTMX:
 
     def test_time_filter_switch_updates_event_list(self, authenticated_page, base_url):
         page = authenticated_page
-        page.goto(f"{base_url}/")
+        page.goto(f"{base_url}/timeline/")
         page.wait_for_load_state("domcontentloaded")
         event_list = page.locator("#feed-list")
         assert event_list.is_visible()
@@ -431,7 +431,7 @@ class TestNachtdienstShiftAssignment:
         page.locator("#event-submit-btn").click()
         page.wait_for_url(re.compile(r"/events/[0-9a-f-]+/$"))
         event_id = page.url.rstrip("/").rsplit("/", 1)[1]
-        page.goto(f"{base_url}/", wait_until="domcontentloaded")
+        page.goto(f"{base_url}/timeline/", wait_until="domcontentloaded")
         contact = page.locator(f"#feed-list button[aria-controls='event-detail-{event_id}']")
         expect(contact).to_be_visible()
         shift = page.get_by_test_id("zeitstrom-shift-select")
@@ -484,7 +484,7 @@ class TestQualifiedClientEventDeletion:
         page.locator(SUBMIT).click()
         page.wait_for_url(lambda url: "/delete/" not in url)
 
-        assert page.url == f"{base_url}/"
+        assert page.url == f"{base_url}/timeline/"
         assert page.locator("text=Löschantrag").first.is_visible()
 
         # Löschantrag erscheint in der Liste
@@ -622,7 +622,7 @@ class TestEventHighSensitivityHidden:
         )
 
         # Im Zeitstrom darf das Event nicht in der Liste auftauchen.
-        staff_page.goto(f"{base_url}/", wait_until="domcontentloaded")
+        staff_page.goto(f"{base_url}/timeline/", wait_until="domcontentloaded")
         # Detail-Link mit dieser PK ist nicht im DOM.
         assert staff_page.locator(f"a[href='/events/{event_pk}/']").count() == 0, (
             "HIGH-Sensitivity-Event darf im Zeitstrom für Staff nicht erscheinen."

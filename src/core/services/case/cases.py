@@ -6,11 +6,13 @@ from time import monotonic
 
 from django.core.exceptions import ValidationError
 from django.db import OperationalError, connection, transaction
+from django.db.models import Q
 from django.utils import timezone
 from django.utils.crypto import constant_time_compare, salted_hmac
 from django.utils.translation import gettext_lazy as _
 
-from core.models import Activity, AuditLog, Case, DocumentType
+from core.models import Activity, AuditLog, Case, DocumentType, Settings
+from core.modules import active_modules
 from core.services.audit import apply_allowlisted_update, audit_event, check_update_allowlist
 from core.services.case.state_contract import (
     EVENT_WRITE_GONE_MESSAGE,
@@ -28,6 +30,12 @@ from core.services.security import check_version_conflict
 logger = logging.getLogger(__name__)
 
 _CASE_DOCUMENT_TYPE_ERROR = _("Der Dokumentationstyp ist nicht für Fälle vorgesehen.")
+CLOSED_CASE_BUDGET_LOCKED = _("Das Zeitbudget eines geschlossenen Falls kann nicht geändert werden.")
+
+
+def _time_budget_enabled(facility_id) -> bool:
+    """Fresh read of the switch: a request's cached settings may predate a change (Refs #2807)."""
+    return "time_budget" in active_modules(Settings.objects.filter(facility_id=facility_id).first())
 
 
 def cases_with_live_client():
@@ -111,7 +119,9 @@ def _lock_case_creation_protection(facility_id):
 
 
 @transaction.atomic
-def create_case(facility, user, client, title, lead_user=None, document_type=None, data_json=None):
+def create_case(
+    facility, user, client, title, lead_user=None, document_type=None, data_json=None, *, time_budget_minutes=None
+):
     """Create a new Case with status OPEN.
 
     M2 P5 (Refs #1058): ``document_type``/``data_json`` laufen durch
@@ -136,6 +146,8 @@ def create_case(facility, user, client, title, lead_user=None, document_type=Non
     # Art.-18-Gate (Refs #2045): ein neuer Fall ist neue inhaltliche
     # Verarbeitung, nicht Speicherung des Bestands.
     _lock_case_creation_protection(facility.pk)
+    if Settings.objects.for_facility(facility).filter(Q(feature_clients=False) | Q(feature_cases=False)).exists():
+        raise ValidationError(_("Das Modul „Fälle“ ist ausgeschaltet."))
     assert_processing_allowed(client, lock=True)
     # Widerruf der Person auf der eben gesperrten Zeile: die Instanz stammt
     # aus einem Lesevorgang vor der Sperre. Eine Person im Papierkorb (auch
@@ -159,6 +171,9 @@ def create_case(facility, user, client, title, lead_user=None, document_type=Non
         entity_type=DocumentType.EntityType.CASE,
         entity_type_error=_CASE_DOCUMENT_TYPE_ERROR,
     )
+    # Fail-closed: without the module a submitted budget is ignored (Refs #2807).
+    if time_budget_minutes is not None and not _time_budget_enabled(facility.pk):
+        time_budget_minutes = None
     case = Case(
         facility=facility,
         client=client,
@@ -168,6 +183,7 @@ def create_case(facility, user, client, title, lead_user=None, document_type=Non
         lead_user=lead_user,
         document_type=document_type,
         data_json=data_json,
+        time_budget_minutes=Case._meta.get_field("time_budget_minutes").clean(time_budget_minutes, None),
     )
     case.save()
     audit_event(
@@ -193,6 +209,7 @@ def create_case(facility, user, client, title, lead_user=None, document_type=Non
 # kein Konflikt mit dem Formular.
 CASE_FORM_STATE_FIELDS = (
     "title",
+    "time_budget_minutes",
     "lead_user_id",
     "document_type_id",
     "data_json",
@@ -300,8 +317,18 @@ def update_case(case, user, *, expected_updated_at=None, expected_form_state=Non
     # versehentlich durchgereichte Felder. Läuft ZUERST — die
     # Mass-Assignment-Prüfung darf nicht vom Diff abhängen (Muster
     # ``update_client``, P4b).
-    allowed = {"title", "lead_user", "document_type", "data_json"}
+    allowed = {"title", "lead_user", "document_type", "data_json", "time_budget_minutes"}
     check_update_allowlist(fields, allowed)
+    # Fail-closed: without the module a submitted budget is ignored and the stored one stays (Refs #2807).
+    if "time_budget_minutes" in fields and not _time_budget_enabled(case.facility_id):
+        del fields["time_budget_minutes"]
+    if "time_budget_minutes" in fields:
+        fields["time_budget_minutes"] = Case._meta.get_field("time_budget_minutes").clean(
+            fields["time_budget_minutes"], case
+        )
+        # #2799: the closed case file locks the budget; ``locked`` is the fresh row under lock.
+        if locked.status == Case.Status.CLOSED and fields["time_budget_minutes"] != locked.time_budget_minutes:
+            raise ValidationError(CLOSED_CASE_BUDGET_LOCKED, code="closed_case_budget_locked")
 
     # M2 P5 (Refs #1058): Dynamikdaten gegen den *effektiven* Typ pruefen —
     # also gegen den neu uebergebenen, sonst gegen den bestehenden. Wird nur

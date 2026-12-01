@@ -7,11 +7,14 @@ Django-Form mit zur Laufzeit erzeugten Feldern haette dieselbe Logik ein
 zweites Mal getragen.
 """
 
+from typing import cast
+
 from django import forms
 from django.utils.translation import gettext_lazy as _
 
 from core.forms.mixins import TailwindFormMixin
 from core.models import DocumentType, ImportJob
+from core.modules import module_enabled
 from core.services.import_engine import SUPPORTED_ENCODINGS
 
 #: Delimiter-Auswahl mit **symbolischen** Werten. Der Tabulator darf nicht als
@@ -78,10 +81,16 @@ class ImportUploadForm(TailwindFormMixin, forms.Form):
         super().__init__(*args, **kwargs)
         self.facility = facility
         if facility is not None:
+            targets = [DocumentType.EntityType.EVENT]
+            if module_enabled(facility, "clients"):
+                targets.append(DocumentType.EntityType.CLIENT)
+            else:
+                target_field = cast(forms.ChoiceField, self.fields["target_type"])
+                target_field.choices = [(ImportJob.TargetType.EVENT, ImportJob.TargetType.EVENT.label)]
             self.fields["document_type"].queryset = (  # type: ignore[attr-defined]
                 DocumentType.objects.for_facility(facility)
                 .filter(
-                    entity_type__in=[DocumentType.EntityType.CLIENT, DocumentType.EntityType.EVENT],
+                    entity_type__in=targets,
                     is_active=True,
                 )
                 .order_by("entity_type", "name")
@@ -89,6 +98,9 @@ class ImportUploadForm(TailwindFormMixin, forms.Form):
 
     def clean(self):
         cleaned = super().clean() or {}
+        if self.facility is not None and not module_enabled(self.facility, "clients"):
+            # Both import targets name people; an event row needs a pseudonym (Refs #2796).
+            raise forms.ValidationError(_("Das Modul „Personen“ ist ausgeschaltet."))
         target_type = cleaned.get("target_type")
         document_type = cleaned.get("document_type")
         if target_type == ImportJob.TargetType.EVENT and document_type is None:

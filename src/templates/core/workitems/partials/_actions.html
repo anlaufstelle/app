@@ -51,6 +51,7 @@ mobil ins ⋮ zu schieben haette die Paritaetsregel gebrochen.
 {% trans "Erledigt" as short_done %}
 {% trans "Nicht relevant" as short_dismiss %}
 
+{% if not active_legal_hold %}
 {% if user.is_lead_or_admin or workitem.created_by == user or workitem.assigned_to == user %}
 {% if workitem.status == "open" %}
 {# Refs #1130: zwei getrennte positive Aktionen — übernehmen (in_progress) und direkt erledigen (done ohne Zwischenstatus). #}
@@ -106,6 +107,7 @@ mobil ins ⋮ zu schieben haette die Paritaetsregel gebrochen.
         {% trans "Zurücksetzen" %}
     </button>
 </form>
+{% endif %}
 {% endif %}
 {% endif %}
 

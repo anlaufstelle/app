@@ -130,7 +130,7 @@ def _document_types(facility, user):
         )
         .distinct()
     )
-    if not user.is_staff_or_above:
+    if not user.is_staff_or_above or "cases" not in user.facility_features:
         choices = choices.exclude(entity_type=DocumentType.EntityType.CASE)
     return choices.order_by("name").values_list("pk", "name")
 
@@ -143,7 +143,7 @@ def _attachment_context_filter(model):
             return ""
         if model == "client":
             queryset = Client.objects.for_facility(facility).filter(is_deleted=False, is_active=True)
-        elif model == "case" and user.is_staff_or_above:
+        elif model == "case" and user.is_staff_or_above and "cases" in user.facility_features:
             from core.services.case import cases_with_live_client
 
             queryset = cases_with_live_client().for_facility(facility)

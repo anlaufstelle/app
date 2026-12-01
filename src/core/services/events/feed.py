@@ -13,8 +13,9 @@ from django.utils.translation import ngettext
 
 from core.constants import FEED_MAX_PER_TYPE
 from core.models import Activity, Case, Client, Event, WorkItem
+from core.modules import facility_features
 from core.services.compliance import user_can_see_field
-from core.services.config import iter_fields_in_block_order
+from core.services.config.block_order import fields_by_type_in_block_order
 from core.services.dynamic_data import option_label_map
 from core.services.file_vault import safe_decrypt
 from core.services.workitem_visibility import readable_person_filter, workitems_for_read
@@ -195,7 +196,7 @@ def last_contact_time(facility, user):
 
 def event_targets_for_activity(facility, user):
     """Activity history keeps readable event targets after they enter the trash."""
-    targets = Event.objects.for_facility(facility).filter(readable_person_filter())
+    targets = Event.objects.for_facility(facility).filter(readable_person_filter(facility))
     return targets.visible_to(user) if user is not None else targets
 
 
@@ -204,8 +205,14 @@ def activities_for_feed_read(facility, user):
     from core.services.case.cases import cases_with_live_client
 
     activities = Activity.objects.for_facility(facility)
-    if user is not None and not user.is_staff_or_above:
-        activities = activities.exclude(target_type__model__in=("case", "milestone")).exclude(
+    features = facility_features(facility)
+    staff_visibility = user is None or user.is_staff_or_above
+    if "clients" not in features:
+        activities = activities.exclude(target_type__model="client")
+    if not staff_visibility or "cases" not in features:
+        activities = activities.exclude(target_type__model="case")
+    if not staff_visibility or "goals" not in features:
+        activities = activities.exclude(target_type__model__in=("outcomegoal", "milestone")).exclude(
             Q(context__has_key="action") & Q(context__action=Activity.Action.MILESTONE_DELETED)
         )
     visible_event_ids = event_targets_for_activity(facility, user).values_list("pk", flat=True)
@@ -232,6 +239,7 @@ def build_tally_feed_groups(facility, start_dt, end_dt, user, document_type_id=N
     disabled types. UTC buckets keep repeated local hours distinct (#2661).
     """
     tallies = Event.objects.visible_to(user).filter(
+        readable_person_filter(facility),
         facility=facility,
         is_deleted=False,
         created_via=Event.CreatedVia.TALLY,
@@ -506,7 +514,10 @@ def enrich_events_with_preview(feed_items, user):
     # (identisch zur Formular-Reihenfolge), damit die Feed-Vorschau nicht anders
     # sortiert als das Event-Formular. Ein flaches ``order_by("sort_order")``
     # würde gruppierte Felder unter neuer Semantik scrambeln.
-    dt_fields = {dt_id: [dtf.field_template for dtf in iter_fields_in_block_order(dt_id)] for dt_id in dt_ids}
+    dt_fields = {
+        dt_id: [assignment.field_template for assignment in fields]
+        for dt_id, fields in fields_by_type_in_block_order(dt_ids).items()
+    }
 
     for item in feed_items:
         if item["type"] not in ("event", "ban"):

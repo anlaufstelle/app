@@ -53,6 +53,6 @@ def test_staff_is_not_forced_into_mfa_setup(enforced_base_url, browser):
     try:
         page.wait_for_url(lambda url: "/login/" not in url, timeout=30000)
         assert "/mfa/setup/" not in page.url
-        assert page.url == f"{enforced_base_url}/start/"
+        assert page.url == f"{enforced_base_url}/"
     finally:
         context.close()

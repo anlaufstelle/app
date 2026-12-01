@@ -12,10 +12,10 @@ from core.models import DocumentType, Episode
 from core.services.case import can_user_mutate_workitem, cases_with_live_client
 from core.services.compliance import user_can_see_document_type
 from core.services.workitem_visibility import workitems_for_read
-from core.views.mixins import StaffRequiredMixin
+from core.views.mixins import FeatureRequiredMixin, StaffRequiredMixin
 
 
-class EntityFieldsPartialView(StaffRequiredMixin, View):
+class EntityFieldsPartialView(StaffRequiredMixin, FeatureRequiredMixin, View):
     """Apply the editor's object, type and sensitivity gates before rendering."""
 
     entity_type = ""
@@ -55,10 +55,12 @@ class EntityFieldsPartialView(StaffRequiredMixin, View):
 
 
 class EpisodeFieldsPartialView(EntityFieldsPartialView):
+    required_feature = "episodes"
     entity_type = DocumentType.EntityType.EPISODE
     form_class = EpisodeForm
 
 
 class WorkItemFieldsPartialView(EntityFieldsPartialView):
+    required_feature = "workitems"
     entity_type = DocumentType.EntityType.WORKITEM
     form_class = WorkItemForm

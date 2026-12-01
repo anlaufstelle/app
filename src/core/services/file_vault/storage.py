@@ -23,10 +23,13 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from django.conf import settings as django_settings
+from django.core.exceptions import ValidationError
 from django.db import connection, transaction
 from django.utils import timezone
 
 from core.models.attachment import Attachment, owner_field_name
+from core.models.settings import Settings
+from core.modules import FILE_VAULT_DISABLED, module_enabled
 from core.services.file_vault.encryption import decrypt_file_stream, encrypt_field, encrypt_file, safe_decrypt
 from core.services.file_vault.file_locks import attachment_mutation_lock, fsync_directory
 from core.services.file_vault.policy import (
@@ -108,6 +111,8 @@ def prepare_encrypted_upload(facility, uploaded_file, user, *, owner=None, pendi
     7. UUID-Dateiname + Facility-Unterverzeichnis + Fernet-Encrypt auf Disk
        (Chunks an die Storage-ID gebunden, A4.5 / Refs #1016).
     """
+    if not module_enabled(facility, "file_vault"):
+        raise ValidationError(FILE_VAULT_DISABLED)
     enforce_allowed_file_types(facility, uploaded_file, owner, user)
     # #1268: harte Service-Groessenobergrenze VOR der Voll-Pufferung im Virenscan
     # (Memory-DoS-Schutz). #1363: erzwingt zugleich das per-Facility-Limit als SSOT
@@ -352,6 +357,11 @@ def _commit_staged_upload(owner, field_template, staged, user, *, supersedes=Non
         # eine Lock-Reihenfolge, die die Aufrufer-Transaktionen nicht einhalten
         # koennen (siehe ``quota.storage_lock_name``).
         check_storage_quota_at_commit(owner, user, staged.file_size)
+        # The quota check holds the facility's audit lock. Read the persisted
+        # switch after acquiring it so a simultaneous settings save is ordered
+        # with the attachment commit and a staged upload cannot use a stale flag.
+        if Settings.objects.filter(facility_id=owner.facility_id, feature_file_vault=False).exists():
+            raise ValidationError(FILE_VAULT_DISABLED)
         if supersedes is not None:
             # Replace-Modus: entry_id + sort_order vom Vorgänger übernehmen.
             entry_id = supersedes.entry_id

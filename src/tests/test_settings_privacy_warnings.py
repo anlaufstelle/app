@@ -16,7 +16,7 @@ from django.urls import reverse
 
 from core.forms.facility_settings import FacilitySettingsForm
 from core.models import DocumentType, Facility, Settings
-from core.services.dashboard.external_report import DEFAULT_K_THRESHOLD, _get_threshold
+from core.reporting.external_report import DEFAULT_K_THRESHOLD, _get_threshold
 from tests.test_facility_settings_hub import _post_data
 
 K_WARNING = "Die k-Anonymitäts-Schwelle liegt unter 3."
@@ -136,7 +136,7 @@ class TestStoredThresholdBelowMinimum:
     def test_report_threshold_is_logged(self, facility, settings_obj, stored, effective, caplog):
         Settings.objects.filter(pk=settings_obj.pk).update(k_anonymity_threshold=stored)
 
-        with caplog.at_level(logging.WARNING, logger="core.services.dashboard.external_report"):
+        with caplog.at_level(logging.WARNING, logger="core.reporting.external_report"):
             threshold = _get_threshold(facility)
 
         assert threshold == effective
@@ -145,7 +145,7 @@ class TestStoredThresholdBelowMinimum:
     def test_valid_low_value_is_used_as_stored_without_log(self, facility, settings_obj, caplog):
         Settings.objects.filter(pk=settings_obj.pk).update(k_anonymity_threshold=2)
 
-        with caplog.at_level(logging.WARNING, logger="core.services.dashboard.external_report"):
+        with caplog.at_level(logging.WARNING, logger="core.reporting.external_report"):
             assert _get_threshold(facility) == 2
 
         assert not caplog.records

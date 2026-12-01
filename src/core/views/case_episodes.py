@@ -18,6 +18,7 @@ from core.constants import RATELIMIT_MUTATION
 from core.forms.episodes import EpisodeForm
 from core.models import Case, DocumentType
 from core.models.episode import Episode
+from core.retention.legal_holds import case_has_active_hold
 from core.services.case import cases_with_live_client, update_episode
 from core.services.case.episodes import close_episode, create_episode
 from core.services.dashboard.quick_templates import (
@@ -32,8 +33,8 @@ from core.services.scoping import get_scoped_object
 from core.utils.ratelimit import ratelimit
 from core.views._dynamic_errors import add_dynamic_service_errors
 from core.views._quick_template_choices import quick_template_initial, render_quick_template_form
-from core.views.mixins import PaginatedListMixin, StaffRequiredMixin, htmx_absage
-from core.views.utils import object_back_link
+from core.views.mixins import EpisodesRequiredMixin, PaginatedListMixin, StaffRequiredMixin, htmx_absage
+from core.views.utils import object_back_link, refuse_held_form
 
 
 def _episode_context(case, form, *, is_edit: bool, episode=None) -> dict:
@@ -82,7 +83,7 @@ def _meldung(exc):
     return exc.messages[0] if exc.messages else str(exc)
 
 
-class EpisodeTemplateCaseView(StaffRequiredMixin, PaginatedListMixin, View):
+class EpisodeTemplateCaseView(StaffRequiredMixin, EpisodesRequiredMixin, PaginatedListMixin, View):
     """Pick an open case for an episode template from the dashboard."""
 
     def get(self, request):
@@ -93,7 +94,10 @@ class EpisodeTemplateCaseView(StaffRequiredMixin, PaginatedListMixin, View):
         if template is None:
             raise Http404
 
-        cases = assignable_cases(facility, request.user).filter(client__processing_restricted_at__isnull=True)
+        # Refs #3123: like the event form, the picker offers no case under hold.
+        cases = assignable_cases(facility, request.user, for_choices=True).filter(
+            client__processing_restricted_at__isnull=True
+        )
         query = request.GET.get("q", "").strip()[:200]
         if query:
             cases = cases.filter(Q(title__icontains=query) | Q(client__pseudonym__icontains=query))
@@ -108,12 +112,12 @@ class EpisodeTemplateCaseView(StaffRequiredMixin, PaginatedListMixin, View):
                 "query": query,
                 "extra_params": urlencode({"template": template.pk, "q": query}),
                 # The picker is entered from the start-page block "Schnellvorlagen Episoden".
-                "back_link": object_back_link("core:dashboard", _("Startseite")),
+                "back_link": object_back_link("core:home", _("Startseite")),
             },
         )
 
 
-class EpisodeCreateView(StaffRequiredMixin, View):
+class EpisodeCreateView(StaffRequiredMixin, EpisodesRequiredMixin, View):
     """Create a new episode for a case."""
 
     def _render(self, request, case, form, *, template=None):
@@ -131,6 +135,8 @@ class EpisodeCreateView(StaffRequiredMixin, View):
         if case.status != Case.Status.OPEN:
             messages.error(request, _("Episoden können nur für offene Fälle erstellt werden."))
             return redirect("core:case_detail", pk=case.pk)
+        if case_has_active_hold(case):
+            return refuse_held_form(request, "core:case_detail", pk=case.pk)
 
         facility = request.current_facility
         entity = DocumentType.EntityType.EPISODE
@@ -187,12 +193,14 @@ class EpisodeCreateView(StaffRequiredMixin, View):
     ratelimit(key="user", rate=RATELIMIT_MUTATION, method="POST", block=True),
     name="post",
 )
-class EpisodeUpdateView(StaffRequiredMixin, View):
+class EpisodeUpdateView(StaffRequiredMixin, EpisodesRequiredMixin, View):
     """Edit an existing episode."""
 
     def get(self, request, case_pk, pk):
         case = get_scoped_object(cases_with_live_client(), request, pk=case_pk)
         episode = get_object_or_404(Episode, pk=pk, case=case)
+        if case_has_active_hold(case):
+            return refuse_held_form(request, "core:case_detail", pk=case.pk)
         form = EpisodeForm(instance=episode, facility=request.current_facility, user=request.user)
         context = _episode_context(case, form, is_edit=True, episode=episode)
         return render(request, "core/cases/episode_form.html", context)
@@ -243,7 +251,7 @@ class EpisodeUpdateView(StaffRequiredMixin, View):
     ratelimit(key="user", rate=RATELIMIT_MUTATION, method="POST", block=True),
     name="post",
 )
-class EpisodeCloseView(StaffRequiredMixin, View):
+class EpisodeCloseView(StaffRequiredMixin, EpisodesRequiredMixin, View):
     """Close an episode (POST only)."""
 
     def post(self, request, case_pk, pk):

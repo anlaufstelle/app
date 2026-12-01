@@ -34,10 +34,14 @@ des vollen Labels bleiben (WCAG 2.5.3, siehe components/_action_button.html).
 {% trans "Aufgabe" as short_task %}
 
 {% if user.is_staff_or_above %}
+{% if not active_client_hold and "workitems" in features %}
 {% include "components/_action_button.html" with variant=variant position="primary" base_url=workitem_create_url query_param_name="client" query_param_value=event.client.pk label=label_task label_short=short_task testid="event-action-task" icon_path="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4" highlight=True %}
 {% endif %}
+{% endif %}
+{% if not active_legal_hold %}
 {% if user.is_staff_or_above or event.created_by == user %}
 {% include "components/_action_button.html" with variant=variant position="primary" base_url=event_update_url label=label_edit testid="event-action-edit" icon_path="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" %}
+{% endif %}
 {% endif %}
 
 {# Refs #1864: Die Sichtbarkeits-Flags und die Position kommen aus            #}

@@ -12,6 +12,7 @@
         <div class="text-[13px] font-semibold text-ink-soft mt-2">{% trans "Gesamtkontakte" %}</div>
         <div class="text-[12px] text-ink-muted mt-0.5">{% trans "Dokumentierte Einträge" %}</div>
     </div>
+    {% if "clients" in features %}
     <div class="bg-surface rounded-[10px] border border-subtle p-5">
         <div class="text-[32px] font-bold text-ink font-mono leading-none">{{ stats.by_contact_stage.anonym }}</div>
         <div class="text-[13px] font-semibold text-ink-soft mt-2">{% trans "Anonym" %}</div>
@@ -25,8 +26,10 @@
         <div class="text-[32px] font-bold text-ink font-mono leading-none">{{ stats.by_contact_stage.qualifiziert }}</div>
         <div class="text-[13px] font-semibold text-ink-soft mt-2">{% trans "Mit Zusatzangaben" %}</div>
     </div>
+    {% endif %}
 </div>
 
+{% if "clients" in features %}
 {# Zusätzliche KPIs #}
 <div class="grid grid-cols-2 gap-3.5 mb-7">
     <div class="bg-surface rounded-[10px] border border-subtle p-5">
@@ -45,6 +48,8 @@
         <div class="text-[13px] font-semibold text-ink-soft mt-2">{% trans "Person mit den meisten Kontakten" %}</div>
     </div>
 </div>
+
+{% endif %}
 
 {# Charts #}
 {% comment %}
@@ -150,6 +155,7 @@ nicht.
                 </div>
             </div>
 
+            {% if "clients" in features %}
             {# Doughnut: Altersgruppen #}
             <div class="bg-surface rounded-[10px] border border-subtle p-5">
                 <h2 class="text-[13px] font-bold text-ink-soft mb-3">{% trans "Altersgruppen" %}</h2>
@@ -157,6 +163,7 @@ nicht.
                     <canvas id="chart-age-clusters"></canvas>
                 </div>
             </div>
+            {% endif %}
         </div>
     </div>
 </div>
@@ -204,6 +211,7 @@ nicht.
     {% endif %}
 </div>
 
+{% if "clients" in features %}
 {# Tabelle: Kontakte nach Alterscluster #}
 <div class="mb-7">
     <h2 class="text-[15px] font-bold text-ink mb-1">{% trans "Kontakte nach Altersgruppe" %}</h2>
@@ -243,6 +251,8 @@ nicht.
     <p class="text-[13px] text-ink-muted">{% trans "Keine Daten im gewählten Zeitraum." %}</p>
     {% endif %}
 </div>
+
+{% endif %}
 
 {# K4c (Refs #1770): Stand der Monats-Aggregate — ohne Datum ist "Monats-Aggregate" nur eine halbe Herkunftsangabe. #}
 {% if stats.snapshot_as_of %}

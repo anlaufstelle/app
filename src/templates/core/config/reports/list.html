@@ -1,0 +1,84 @@
+{% extends "base.html" %}
+{% load i18n nav_tags static %}
+
+{% block title %}{% trans "Berichte" %} – Anlaufstelle{% endblock %}
+
+{% block extra_head %}
+{% if reports %}
+<script src="{% static 'js/vendor/sortable.min.js' %}" defer></script>
+<script src="{% static 'js/config-report-board.js' %}" defer></script>
+{% endif %}
+{% endblock %}
+
+{% block content %}
+<h1 class="text-[22px] font-bold text-ink mb-2">{% trans "Berichte" %}</h1>
+{% subnav "verwaltung" %}
+{% if report_display_error %}
+<p class="mb-4 rounded-md border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700" role="alert">{{ report_display_error }}</p>
+{% endif %}
+{% if reports %}
+<p class="mb-6 max-w-3xl text-sm text-ink-muted">{% trans "Legen Sie fest, welche Karten in der Statistik erscheinen und in welcher Reihenfolge. Ausgeblendete Berichte bleiben über einen direkten Link erreichbar." %}</p>
+<form method="post" novalidate action="{% url 'core:config_report_reorder' %}">
+{% csrf_token %}
+<input type="hidden" name="revision" value="{{ report_display_revision }}">
+<p id="report-board-announcement" class="sr-only" role="status"
+   data-position-message="{% blocktranslate with name="__name__" position="__position__" total="__total__" %}{{ name }} auf Position {{ position }} von {{ total }}.{% endblocktranslate %}"></p>
+<ul class="grid grid-cols-1 gap-3 lg:grid-cols-2" role="list" data-order-board data-order-announcement="report-board-announcement"
+    data-reorder-url="{% url 'core:config_report_reorder' %}">
+    {% for report in reports %}
+    <li class="min-w-0 break-words rounded-lg border border-subtle bg-surface px-4 pb-4"
+        data-order-item data-report-slug="{{ report.backend.slug }}" data-testid="config-report-{{ report.backend.slug }}">
+        <input type="hidden" name="order" value="{{ report.backend.slug }}">
+        <div class="flex items-center gap-2">
+            <span class="drag-handle shrink-0 cursor-grab select-none px-2 py-3 text-ink-muted" aria-hidden="true"
+                  title="{% trans 'Zum Sortieren ziehen' %}" hidden>⠿</span>
+            <h2 class="min-w-0 text-base font-semibold" id="config-report-title-{{ report.backend.slug }}" data-order-label>
+                <a class="inline-flex min-h-11 items-center text-accent hover:underline" href="{% url 'core:config_report_detail' report.backend.slug %}">{{ report.backend.name }}</a>
+            </h2>
+        </div>
+        {% if report.backend.description %}<p class="text-sm text-ink-muted">{{ report.backend.description }}</p>{% endif %}
+        {% include "core/config/reports/_status.html" with report_board=True %}
+        {% if report.document_types or report.field_templates %}
+            <h3 class="mt-3 text-sm font-semibold text-ink">{% trans "Speist sich aus" %}</h3>
+            <dl class="mt-1 space-y-1 text-sm">
+                {% if report.document_types %}
+                    <div>
+                        <dt class="text-ink-muted">{% trans "Dokumentationstypen" %}</dt>
+                        <dd>{% for source in report.document_types %}{{ source.name }}{% if not forloop.last %}, {% endif %}{% endfor %}</dd>
+                    </div>
+                {% endif %}
+                {% if report.field_templates %}
+                    <div>
+                        <dt class="text-ink-muted">{% trans "Feldvorlagen" %}</dt>
+                        <dd>{% for source in report.field_templates %}{{ source.name }}{% if not forloop.last %}, {% endif %}{% endfor %}</dd>
+                    </div>
+                {% endif %}
+            </dl>
+        {% endif %}
+        <div class="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-subtle pt-3">
+            <label class="inline-flex min-h-11 items-center gap-2 text-sm">
+                <input type="checkbox" name="visible" value="{{ report.backend.slug }}"
+                       aria-labelledby="config-report-visible-{{ report.backend.slug }} config-report-title-{{ report.backend.slug }}"
+                       {% if report.is_visible %}checked{% endif %}>
+                <span id="config-report-visible-{{ report.backend.slug }}">{% trans "Karte in der Statistik anzeigen" %}</span>
+            </label>
+            <div data-order-controls hidden>
+                <div class="flex flex-wrap gap-2">
+                    <button type="button" data-board-order="up" disabled class="btn-secondary min-h-11 px-3 text-sm disabled:opacity-50"
+                            aria-label="{% blocktranslate with name=report.backend.name %}{{ name }}: Nach oben{% endblocktranslate %}">{% trans "Nach oben" %}</button>
+                    <button type="button" data-board-order="down" disabled class="btn-secondary min-h-11 px-3 text-sm disabled:opacity-50"
+                            aria-label="{% blocktranslate with name=report.backend.name %}{{ name }}: Nach unten{% endblocktranslate %}">{% trans "Nach unten" %}</button>
+                </div>
+            </div>
+        </div>
+    </li>
+    {% endfor %}
+</ul>
+<div class="mt-4">
+    <button type="submit" class="btn-primary min-h-11 px-4 text-sm">{% trans "Änderungen speichern" %}</button>
+</div>
+</form>
+{% else %}
+{% include "components/_empty_state.html" with message=_("Es gibt noch keine Berichte.") %}
+{% endif %}
+{% endblock %}

@@ -1,4 +1,4 @@
-"""E2E: Offline-Tab-Shells an /workitems/ (Aufgaben) und / (Zeitstrom-Chronik).
+"""E2E: Offline-Tab-Shells an /workitems/ (Aufgaben) und /timeline/ (Zeitstrom-Chronik).
 
 Refs #1545 (#1499). Deckt die Kern-Journeys der Welle ab: offline
 rendert der Service Worker die kanonischen Tab-URLs IN-PLACE aus precachten,
@@ -9,10 +9,8 @@ lokalen Daten aus der verschluesselten IndexedDB (``listOfflineWorkItemsAggregat
 / ``listOfflineEventsAggregated``, W3-A/W3-B) — cross-client PLUS personlose
 (anonyme/standalone) Eintraege.
 
-Zusaetzlich der KRITISCHE Negativ-Test: ONLINE bleibt die Wurzel-URL / der echte
-Zeitstrom (der SW-``isZeitstromRoot``-Zweig greift ausschliesslich im
-respondWith-catch/Netz-Fehler, NIE online) — der Online-Login-Redirect bzw. die
-echte Startseite bleiben unberuehrt.
+Online führt die Wurzel-URL zur rollenspezifischen Startseite. Der Zeitstrom
+ist an seiner eigenen Adresse erreichbar.
 
 Test-Technik wie die Offline-V2-Listen-Journey (s. dortiger Docstring + Memory
 „Playwright-SW-Offline-Luecke"): Precache-Beweis ueber den Cache-INHALT (nicht
@@ -154,11 +152,11 @@ def test_cold_offline_links_return_to_the_owning_screens(browser, base_url):
     try:
         _do_real_login(page, base_url)
         _wait_for_active_service_worker(page)
-        _go_cold_offline(page, base_url, "/")
+        _go_cold_offline(page, base_url, "/timeline/")
 
         for path, destination, screen in (
             (f"/clients/{ANTON_PK}/", "/clients/", "offline-client-list"),
-            ("/events/new/", "/", "offline-zeitstrom"),
+            ("/events/new/", "/timeline/", "offline-zeitstrom"),
             ("/workitems/new/", "/workitems/", "offline-workitem-list"),
         ):
             page.goto(f"{base_url}{path}", wait_until="domcontentloaded")
@@ -191,7 +189,7 @@ def test_cold_offline_workitem_list_renders_bundle_and_standalone(browser, base_
         assert "/offline/" not in page.url, f"Offline-Bounce statt In-Place: {page.url}"
 
         page.locator("[data-testid='offline-workitem-list']").wait_for(state="visible", timeout=10000)
-        page.get_by_role("table", name="Aufgaben").wait_for(state="visible", timeout=10000)
+        page.get_by_role("table", name="Offen", exact=True).wait_for(state="visible", timeout=10000)
         # Beide Aufgaben als Zeilen: Bundle-WorkItem + anonymes.
         page.wait_for_function(
             "() => document.querySelectorAll('[data-testid=offline-workitem-row]').length === 2",
@@ -212,7 +210,7 @@ def test_cold_offline_workitem_list_renders_bundle_and_standalone(browser, base_
 
 
 def test_cold_offline_zeitstrom_renders_chronicle_including_anonymous(browser, base_url):
-    """Kalt-Offline nach /: die Zeitstrom-Shell rendert IN-PLACE die lokale Chronik
+    """Kalt-Offline nach /timeline/: die Zeitstrom-Shell rendert IN-PLACE die lokale Chronik
     chronologisch (neueste zuerst) — inkl. des personlosen (anonymen) Eintrags,
     der als „Anonym" markiert ist; kein /offline/-Bounce."""
     context = browser.new_context(locale="de-DE")
@@ -227,8 +225,8 @@ def test_cold_offline_zeitstrom_renders_chronicle_including_anonymous(browser, b
         assert "/offline/zeitstrom/" in cached, f"Zeitstrom-Shell nicht im Precache: {cached}"
         assert "/static/js/offline-zeitstrom.js" in cached, f"Renderer nicht im Precache: {cached}"
 
-        _go_cold_offline(page, base_url, "/")
-        assert page.url.rstrip("/") == base_url.rstrip("/"), f"URL nicht kanonisch (/): {page.url}"
+        _go_cold_offline(page, base_url, "/timeline/")
+        assert page.url == f"{base_url}/timeline/", f"URL nicht kanonisch: {page.url}"
         assert "/offline/" not in page.url, f"Offline-Bounce statt In-Place: {page.url}"
 
         page.locator("[data-testid='offline-zeitstrom']").wait_for(state="visible", timeout=10000)
@@ -252,11 +250,32 @@ def test_cold_offline_zeitstrom_renders_chronicle_including_anonymous(browser, b
         context.close()
 
 
-def test_online_root_serves_real_zeitstrom_not_offline_shell(browser, base_url):
-    """KRITISCH (#1499): ONLINE bleibt / der ECHTE Zeitstrom. Der SW-
-    ``isZeitstromRoot``-Zweig greift ausschliesslich im respondWith-catch
-    (Netz-Fehler) — bei erreichbarem Netz liefert der Server die echte Startseite,
-    der SW reicht sie durch. So bleibt der Online-Login-Redirect/-Flow unberuehrt."""
+def test_cold_offline_home_opens_the_local_chronicle(browser, base_url):
+    """The installed app starts at / without a connection: the chronicle opens in place (Refs #2991)."""
+    context = browser.new_context(locale="de-DE")
+    page = context.new_page()
+    page.set_default_timeout(30000)
+    try:
+        _do_real_login(page, base_url)
+        _seed_events(page)
+        _wait_for_active_service_worker(page)
+
+        _go_cold_offline(page, base_url, "/")
+        assert page.url == f"{base_url}/", f"URL not kept: {page.url}"
+        page.locator("[data-testid='offline-zeitstrom']").wait_for(state="visible", timeout=10000)
+        page.wait_for_function(
+            "() => document.querySelectorAll('[data-testid=offline-zeitstrom-row]').length === 2",
+            timeout=10000,
+        )
+        assert not page.get_by_test_id("offline-home").count(), "neutral offline page instead of the chronicle"
+    finally:
+        with suppress(Exception):
+            page.context.set_offline(False)
+            page.evaluate("async () => { if (window.offlineStore) await window.offlineStore.purgeAll(); }")
+        context.close()
+
+
+def test_online_root_serves_start_and_time_stream_stays_reachable(browser, base_url):
     context = browser.new_context(locale="de-DE")
     page = context.new_page()
     page.set_default_timeout(30000)
@@ -264,14 +283,13 @@ def test_online_root_serves_real_zeitstrom_not_offline_shell(browser, base_url):
         _do_real_login(page, base_url)
         _wait_for_active_service_worker(page)
 
-        # ONLINE (kein set_offline) die Wurzel ansteuern.
         page.goto(f"{base_url}/", wait_until="domcontentloaded")
-        # The online Zeitstrom header is absent from the offline chronology shell.
-        page.locator("[data-testid='zeitstrom-head']").wait_for(state="visible", timeout=10000)
-        assert page.locator("[data-testid='offline-zeitstrom']").count() == 0, (
-            "Online darf der SW / NICHT mit der Offline-Zeitstrom-Shell kapern"
-        )
-        assert "/login/" not in page.url, f"Online-/ darf nicht auf Login umleiten (eingeloggt): {page.url}"
+        page.get_by_test_id("operational-dashboard").wait_for(state="visible")
+        assert not page.get_by_test_id("zeitstrom-head").count()
+        page.goto(f"{base_url}/?time_filter=all", wait_until="domcontentloaded")
+        page.get_by_test_id("zeitstrom-head").wait_for(state="visible")
+        assert page.url == f"{base_url}/timeline/?time_filter=all"
+        assert not page.get_by_test_id("offline-zeitstrom").count()
     finally:
         with suppress(Exception):
             page.evaluate("async () => { if (window.offlineStore) await window.offlineStore.purgeAll(); }")

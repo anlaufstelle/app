@@ -14,6 +14,8 @@ document.addEventListener("alpine:init", () => {
      */
     Alpine.data("offlineStatus", () => ({
         offline: !navigator.onLine,
+        serverUnavailable: navigator.onLine && document.body.hasAttribute("data-offline-shell") &&
+            !location.pathname.startsWith("/offline/"),
         queueCount: 0,
         // Refs #1351/#1385 (M8/Task 4): blockierte Queue-Rows (conflict/dead)
         // getrennt von "pending" — der blaue Sync-Banner darf nicht mehr fuer
@@ -84,9 +86,15 @@ document.addEventListener("alpine:init", () => {
         onOffline() {
             const wasOffline = this.offline;
             this.offline = true;
+            this.serverUnavailable = false;
             if (!wasOffline) {
                 this.announce("offlineMessage");
             }
+        },
+        onOfflineShellSync(event) {
+            const result = event.detail?.facilityRevalidation;
+            if (result === "refreshed" || result === "not-modified") this.serverUnavailable = false;
+            if (result === "error" && navigator.onLine) this.serverUnavailable = true;
         },
         // Any unreadable change counter makes the "unclear" banner show; a
         // client count alone only hides its own number.
@@ -166,8 +174,14 @@ document.addEventListener("alpine:init", () => {
         get hasUnsynced() {
             return !this.unsyncedUnreadable && this.unsyncedCount > 0;
         },
+        get pendingTransferCount() {
+            return this.unsyncedCount + this.queueCount;
+        },
+        get hasPendingTransfer() {
+            return !this.queueUnknown && this.pendingTransferCount > 0;
+        },
         get showSyncBanner() {
-            return !this.offline && !this.queueUnreadable && this.queueCount > 0;
+            return !this.offline && !this.serverUnavailable && !this.queueUnreadable && this.queueCount > 0;
         },
         get isSingleQueued() {
             return this.queueCount === 1;

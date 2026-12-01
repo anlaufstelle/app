@@ -52,9 +52,9 @@ from django.utils import translation
 
 from core.models import StatisticsSnapshot
 from core.reporting.base import DatasetBackend, DatasetResult, FieldSpec
+from core.reporting.data_source import PERSONS_KEY
 from core.reporting.registry import register_backend
 from core.services.dashboard import snapshot as snapshot_mod
-from core.services.dashboard.statistics import PERSONS_KEY
 from tests.conftest import isolate_reporting_registry
 
 MODUL_LOGGER = "core.services.dashboard.snapshot"

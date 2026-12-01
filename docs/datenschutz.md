@@ -11,13 +11,17 @@
 | Grundsatz | Verweis | Für |
 |---|---|---|
 | Art. 5(1)(b) Zweckbindung — Suchraum | [ADR-043](adr/043-suchraum-volltextsuche.md) — Suchanfragen werden bewusst **nicht** protokolliert (Begründung + Restrisiko), der Fall-Rahmen bleibt bewusst für alle Fachkräfte offen; fünf Regeln für jede Erweiterung des Suchraums | [Auditor] [Dev] |
-| Art. 5(1)(c) Datenminimierung | [ADR-023](adr/023-k-anonymization-statistik.md) · [`external_report.py`](../src/core/services/dashboard/external_report.py) | [Auditor] [Dev] |
+| Art. 5(1)(c) Datenminimierung | [ADR-023](adr/023-k-anonymization-statistik.md) · [`external_report.py`](../src/core/reporting/external_report.py) · [Berichtsdarstellung nach dem Schutz](security-notes.md#berichtsdarstellung-nach-dem-schutz) | [Auditor] [Dev] |
 | Art. 5(1)(e) Speicherbegrenzung | [ADR-021](adr/021-retention-modell.md) · **Dateianhänge:** `DocumentType.retention_days` ist **event-only** — personen- und falleigene Dateien haben keine eigene Frist, sie folgen dem Owner-Lebenszyklus ([ADR-039](adr/039-owner-generische-dateianhaenge.md)) | [Auditor] [Dev] [Träger] |
 | Art. 5(1)(e) Speicherbegrenzung — Übergabenotiz | **Manuelle Schichtnotiz** (#2042): eigene, bewusst kurze Frist `Settings.retention_handover_notes_days` (Vorgabe 90 Tage), **physische** Löschung durch `enforce_retention` ([`retention/enforcement.py`](../src/core/retention/enforcement.py)) — kein Papierkorb, kein Legal Hold. Siehe Abschnitt „Übergabenotiz" unten | [Auditor] [Dev] [Träger] |
 | Art. 5(1)(f) Integrität & Vertraulichkeit | [ADR-006](adr/006-fernet-field-encryption.md) · [ADR-007](adr/007-auditlog-append-only.md) · [ADR-014](adr/014-encrypted-file-vault.md) · [security-notes.md](security-notes.md) | [Auditor] [Dev] |
 | Art. 5(2) Rechenschaftspflicht | [ADR-007](adr/007-auditlog-append-only.md) · [VVT](../src/core/dsgvo_templates/verarbeitungsverzeichnis.md) · **was das Audit-Log nicht protokolliert** (gewöhnliche Listen-, Detail- und Suchaufrufe): [ADR-043](adr/043-suchraum-volltextsuche.md), [Admin-Guide § 7.4](admin-guide.md#74-audit-log) | [Auditor] |
 
 ## B. Betroffenenrechte (Art. 12–22 DSGVO)
+
+Unter **Datenschutz → Betroffenenrechte** finden Leitung und Anwendungsbetreuung gespeicherte Personen nach Pseudonym, auch wenn das Modul **Personen** ausgeschaltet ist (Anonymbetrieb). Dort stehen Auskunft und Datenexport, Berichtigung, Löschantrag, Einschränkung und Legal Hold bereit; Auskunft und Export verlangen eine erneute Anmeldung. Aufbewahrungsfristen und bestehende Holds gelten im Anonymbetrieb weiter. Die Auskunft führt Anhänge mit ihren Metadaten auf, die Datei selbst gibt nur der Download in der Akte heraus. Ist dafür das Modul **Dateien** oder das Modul des Datensatzes ausgeschaltet, schaltet die Anwendungsbetreuung es für die Herausgabe vorübergehend ein.
+
+Die zugrunde liegenden Verfahren betreffen Anhänge, Berichtigung, Suche, Falllöschung, Zusammenführung und Altersgruppen. [ADR 039](adr/039-owner-generische-dateianhaenge.md), [ADR 041](adr/041-berichtigungsworkflow-intern.md), [ADR 043](adr/043-suchraum-volltextsuche.md), [ADR 044](adr/044-fall-loeschpfad.md), [ADR 045](adr/045-personen-merge.md), [ADR 047](adr/047-altersgruppen-systemweit-fix.md).
 
 | Recht | Verweis | Für |
 |---|---|---|
@@ -67,6 +71,8 @@
 ## D3. Übergabenotiz (manuelle Schichtnotiz, Refs #2042)
 
 Die Übergabe zeigt ein Freitextfeld je Schicht — die subjektive Mitteilung der abgebenden an die übernehmende Kraft. Die Datenschutz-Einordnung steht hier vollständig, weil sie an mehreren Stellen bewusst vom übrigen Datenmodell abweicht.
+
+Schaltet die Anwendungsbetreuung das Modul aus, entfallen Anzeige und Bearbeitung. Vorhandene Notizen bleiben bis zum Fristablauf verschlüsselt. Schlüsselrotation und Bereinigung laufen weiter. Das DSGVO-Paket weist die Frist aus.
 
 | Aspekt | Regelung | Für |
 |---|---|---|

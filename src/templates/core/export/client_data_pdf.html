@@ -143,6 +143,7 @@
                 <th>{% trans "Erstellt am" %}</th>
                 <th>{% trans "Geschlossen am" %}</th>
                 <th>{% trans "Im Papierkorb" %}</th>
+                <th>{% trans "Zeitbudget in Minuten" %}</th>
                 <th>{% trans "Fallverantwortlich" %}</th>
                 <th>{% trans "Erstellt von" %}</th>
                 <th>{% trans "Zusatzfelder" %}</th>
@@ -157,6 +158,7 @@
                 <td>{{ case.created_at }}</td>
                 <td>{{ case.closed_at|default:"-" }}</td>
                 <td>{% if case.is_deleted %}{% trans "Ja" %}{% else %}{% trans "Nein" %}{% endif %}</td>
+                <td>{{ case.time_budget_minutes|default_if_none:"-" }}</td>
                 <td>{{ case.lead_user|default:"-" }}</td>
                 <td>{{ case.created_by|default:"-" }}</td>
                 {% comment %}M2/P8 (Refs #1058): Zusatzfelder gehoeren zur Auskunft, sobald der
@@ -206,6 +208,7 @@
                 <th>{% trans "Gelöscht am" %}</th>
                 <th>{% trans "Gelöscht von" %}</th>
                 <th>{% trans "Endgültig anonymisiert am" %}</th>
+                <th>{% trans "Zeitbudget in Minuten" %}</th>
                 <th>{% trans "Fallverantwortlich" %}</th>
                 <th>{% trans "Zusatzfelder" %}</th>
                 <th>{% trans "Dateianhänge" %}</th>
@@ -220,6 +223,7 @@
                 <td>{{ case.deleted_at|default:"-" }}</td>
                 <td>{{ case.deleted_by|default:"-" }}</td>
                 <td>{{ case.anonymized_at|default:"-" }}</td>
+                <td>{{ case.time_budget_minutes|default_if_none:"-" }}</td>
                 <td>{{ case.lead_user|default:"-" }}</td>
                 {% comment %}Bis zur Tilgung traegt ein Fall im Papierkorb seine
                 Zusatzfelder weiter — die Auskunft darf sie nicht auslassen, nur weil

@@ -1,6 +1,6 @@
 """Angemeldete In-App-Hilfe mit fest verdrahteter Slug-Whitelist."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.http import Http404
@@ -146,10 +146,7 @@ HELP_PAGES = {
             slug="faelle",
             nav_key="cases",
             intro=_("Fälle bündeln länger laufende Begleitungen und die zugehörigen Kontakte."),
-            topics=(
-                _("Ziele, Meilensteine und Episoden strukturieren den Verlauf eines Falls."),
-                _("Ein Fall kann geschlossen und bei Bedarf wieder geöffnet werden."),
-            ),
+            topics=(_("Ein Fall kann geschlossen und bei Bedarf wieder geöffnet werden."),),
         ),
         HelpPage(
             slug="dateien",
@@ -173,6 +170,11 @@ HELP_PAGES = {
                     "„Datensatz-Berichte“ bietet Auswertungen wie „Allgemeine Kennzahlen“ und "
                     "„Summe von Zahlenfeldern“ mit Vorschau und CSV-, JSON-, XML- oder PDF-Download; "
                     "Kleinstfallzahlen werden unterdrückt, Personen-Pseudonyme fehlen."
+                ),
+                _(
+                    "Beim Bericht „Beispiel: Ereignisse je Dokumentationstyp“ kann die Einrichtung ein "
+                    "Balkendiagramm anzeigen. Eine Lücke mit Gedankenstrich kennzeichnet unterdrückte Werte. "
+                    "„Daten als Tabelle“ zeigt dieselben Werte. Downloads bleiben Tabellen."
                 ),
                 _(
                     "Die Ereignisliste (intern) in der Übersicht enthält Einzelereignisse mit "
@@ -278,6 +280,11 @@ HELP_PAGES = {
             topics=(
                 _("Hier werden Zugänge, Einstellungen, Dokumentationstypen und Feldvorlagen gepflegt."),
                 _("Bedingungen können Felder abhängig von bereits erfassten Angaben ein- oder ausblenden."),
+                _(
+                    "Unter „Berichte“ sieht die Anwendungsbetreuung, welche Typen und Felder einen Bericht speisen. "
+                    "Hier lassen sich Berichtskarten ausblenden und sortieren sowie Spalten und erlaubte "
+                    "Darstellungen wählen."
+                ),
             ),
             sections=(
                 HelpSection(
@@ -357,7 +364,7 @@ HELP_PAGES = {
 def help_slug_for(url_name: str, user=None) -> str | None:
     """Return the help page of the route *url_name*, preferring one *user* can see.
 
-    ``/start/`` belongs to the start page and to the lead work centre; the
+    ``/`` (and ``/start/``) belongs to the start page and to the lead work centre; the
     navigation item visible to the role decides which text opens.
     """
     pages = [page for page in HELP_PAGES.values() if url_name in nav.item(page.nav_key).family]
@@ -391,6 +398,14 @@ class HelpPageView(LoginRequiredMixin, TemplateView):
         # erreichbar. Deshalb duerfen sie keine rolleninternen Informationen
         # enthalten; nur der Sprung in einen Bereich folgt dessen Nav-Gate.
         nav_item = nav.item(page.nav_key)
+        if page.slug == "faelle":
+            features = self.request.user.facility_features
+            topics = page.topics
+            if "episodes" in features:
+                topics += (_("Episoden gliedern die Fallarbeit in Phasen."),)
+            if "goals" in features:
+                topics += (_("Wirkungsziele und Meilensteine halten die angestrebten Ergebnisse fest."),)
+            page = replace(page, topics=topics)
         context.update(
             {
                 "help_page": page,

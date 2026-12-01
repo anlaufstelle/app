@@ -176,7 +176,7 @@ class TestWorkItemClickableAktivitaetslog:
         """Aufgabe im Aktivitätslog-Sidebar anklicken öffnet Detail-Seite."""
         _create_open_workitem(authenticated_page, base_url, "Zeitstrom-Klicktest")
 
-        authenticated_page.goto(f"{base_url}/")
+        authenticated_page.goto(f"{base_url}/timeline/")
         authenticated_page.wait_for_load_state("domcontentloaded")
 
         # Sidebar sollte die Aufgabe als Link enthalten
@@ -470,7 +470,7 @@ class TestZeitstromFocusBox:
         try:
             page = authenticated_page
             page.set_viewport_size({"width": 1400, "height": 1000})
-            page.goto(f"{base_url}/")
+            page.goto(f"{base_url}/timeline/")
             page.wait_for_load_state("domcontentloaded")
 
             box = page.locator("[data-testid='zeitstrom-focus-box']")
@@ -507,7 +507,7 @@ class TestZeitstromFocusBox:
         """Link „Zur Aufgabenübersicht" führt in die vollständige Aufgabenliste."""
         page = authenticated_page
         page.set_viewport_size({"width": 1400, "height": 1000})
-        page.goto(f"{base_url}/")
+        page.goto(f"{base_url}/timeline/")
         page.wait_for_load_state("domcontentloaded")
 
         link = page.locator("[data-testid='focus-box-overview-link']")

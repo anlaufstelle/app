@@ -963,6 +963,11 @@ class TestTenantModelScopeGuard:
             "Revalidierung der Personenzuordnung an der EIGENEN Ereigniszeile nach der "
             "Sperrwartezeit (ADR-050 D2) — ``pk=event.pk``, kein Request-Input."
         ),
+        "config/report_display.py:save_report_display:ReportDisplaySetting": (
+            "Upsert of the rows the function builds itself with ``facility=request.current_facility`` under that "
+            "facility's ``configuration_write`` lock; the conflict target ``facility, report_slug`` updates only "
+            "the own facility's rows, the slugs come from the backend registry (Refs #3143)."
+        ),
         # --- (5) Generic-FK-Ziele aus serverseitig gescopten ID-Mengen ------
         "case/deletion.py:_redact_case_deletion_request:DeletionRequest": (
             "Generic-FK-Redaktion zum EIGENEN, bereits gescopten Fall "

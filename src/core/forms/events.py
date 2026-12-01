@@ -20,6 +20,7 @@ Verbraucher ausserhalb dieses Moduls und ist ersatzlos entfallen.
 """
 
 from django import forms
+from django.db.models import Q
 from django.utils import timezone
 from django.utils.translation import gettext
 from django.utils.translation import gettext_lazy as _
@@ -36,6 +37,7 @@ from core.forms.dynamic import (  # noqa: F401 — Re-Export, Importpfad-Stabili
 from core.forms.fields import AmbiguousWallClock, DstAwareDateTimeField
 from core.forms.mixins import PinnedClientMixin, TailwindFormMixin
 from core.models import Case, DocumentType, FieldTemplate
+from core.modules import module_enabled
 from core.utils.date_input import AppDateTimeInput
 
 
@@ -131,14 +133,21 @@ class EventMetaForm(TailwindFormMixin, PinnedClientMixin, forms.Form):
                 from core.services.compliance import allowed_sensitivities_for_user
 
                 qs = qs.filter(sensitivity__in=allowed_sensitivities_for_user(user))
+            if not module_enabled(facility, "clients"):
+                self.fields.pop("client")
+                qs = qs.filter(Q(min_contact_stage__isnull=True) | Q(min_contact_stage="")).exclude(
+                    system_type=DocumentType.SystemType.BAN
+                )
             self.fields["document_type"].queryset = qs  # type: ignore[attr-defined]
             # Refs #2533: the picker whitelist is also the assignment boundary.
             from core.services.events.case_assignment import assignable_cases
 
-            case_qs = assignable_cases(facility, user)
-            case_qs = case_qs.select_related("client")
-            self.fields["case"].queryset = case_qs  # type: ignore[attr-defined]
-            self.fields["case"].label_from_instance = _case_label  # type: ignore[attr-defined]
+            if module_enabled(facility, "cases"):
+                case_qs = assignable_cases(facility, user, for_choices=not self.is_bound).select_related("client")
+                self.fields["case"].queryset = case_qs  # type: ignore[attr-defined]
+                self.fields["case"].label_from_instance = _case_label  # type: ignore[attr-defined]
+            else:
+                self.fields.pop("case")
 
     @property
     def show_occurred_at_fold(self) -> bool:

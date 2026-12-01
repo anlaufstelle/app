@@ -1,7 +1,9 @@
 """E2E: the quick-exit button covers no control and leaves no tap trap (Refs #2660, #2663).
 
-Online, the button shares an opaque sticky toolbar with the search field.
-Standalone and offline pages retain the floating corner button. The sticky
+Online, the button shares an opaque sticky toolbar with the search field. The
+offline shell shares that toolbar too, with a one-line placeholder instead of
+the search field (Refs #2984). Standalone pages (password change, session-less
+offline fallback) retain the floating corner button. The sticky
 wrapper also holds the offline, sync and conflict bars. This spec measures the
 real boxes in the states a person can end up in:
 
@@ -14,9 +16,9 @@ real boxes in the states a person can end up in:
   session-less offline fallback (both standalone pages with their own copy of
   the button), and the static offline shell with its navigation.
 * **Scrolled** (page scrolled away from the top): the button stays in its corner.
-  The online toolbar keeps search and exit reachable and has no wrapper tap
-  traps outside its bounded, opaque rectangle. Standalone and offline pages
-  allow only the button surface. Sampling with ``elementFromPoint`` retains
+  The toolbar (online and offline shell) keeps exit, and online the search,
+  reachable and has no wrapper tap traps outside its bounded, opaque
+  rectangle. Standalone pages allow only the button surface. Sampling with ``elementFromPoint`` retains
   the transparent-wrapper trap check everywhere outside these explicit surfaces.
 * **Status bars** (online page and offline shell): the offline bar with its
   counter link, the sync, conflict and "unclear" bars, and the static notices
@@ -275,8 +277,8 @@ def _scroll_away(page):
     assert scrolled > 0, "the page did not scroll"
 
 
-def _measure_scrolled(page, label, *, online_toolbar=False):
-    """Only layout-online pages reserve the opaque search toolbar (Refs #2866)."""
+def _measure_scrolled(page, label, *, online_toolbar=False, search_field=True):
+    """Layout pages reserve the opaque toolbar (Refs #2866); the offline shell's has no search field (#2984)."""
     page.locator("#quick-exit-button").wait_for(state="visible")
     result = page.evaluate(_TAP_TRAPS, online_toolbar)
     assert result["scrollY"] > 0, f"{label}: not scrolled"
@@ -292,6 +294,7 @@ def _measure_scrolled(page, label, *, online_toolbar=False):
         assert result["toolbarBackground"] not in ("transparent", "rgba(0, 0, 0, 0)"), (
             f"{label}: the toolbar must have its own opaque surface"
         )
+    if online_toolbar and search_field:
         search = page.locator("[data-testid='header-search'] input[name='q']")
         expect(search).to_be_visible()
         expect(search).to_be_editable()
@@ -360,7 +363,10 @@ def _open_shell(browser, base_url, width, path=OFFLINE_SHELL_PATH):
     response = page.goto(f"{base_url}{path}", wait_until="load")
     assert response is not None and response.ok
     if path == OFFLINE_SHELL_PATH:
-        page.locator("[data-testid='offline-nav']").wait_for(state="visible")
+        # Refs #2984: the shell uses the shared navigation, a bottom bar below md and the sidebar from md.
+        page.locator("[data-testid='offline-nav'], [data-testid='offline-nav-desktop']").locator(
+            "visible=true"
+        ).first.wait_for(state="visible")
     return context, page
 
 
@@ -402,7 +408,9 @@ class TestQuickExitGeometry:
         context, page = _open_shell(browser, base_url, width, path)
         try:
             _scroll_away(page)
-            _measure_scrolled(page, f"{path} scrolled @ {width}px")
+            _measure_scrolled(
+                page, f"{path} scrolled @ {width}px", online_toolbar=path == OFFLINE_SHELL_PATH, search_field=False
+            )
         finally:
             context.close()
 
@@ -437,7 +445,7 @@ class TestStatusBars:
             for width_px, right in bar_widths:
                 assert round(right) == wrapper_right, f"{label}: a bar ends at {right}, not at the page edge"
             _scroll_away(page)
-            _measure_scrolled(page, label + " scrolled", online_toolbar=kind == "online page")
+            _measure_scrolled(page, label + " scrolled", online_toolbar=True, search_field=kind == "online page")
         finally:
             context.close()
 

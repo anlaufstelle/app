@@ -30,7 +30,7 @@ pytestmark = pytest.mark.e2e
 def _open_number_contacts_from_group(page, base_url, document_type_id):
     """Follow the visible hour-group link to its individual number contacts."""
     query = urlencode({"date": timezone.localdate().isoformat(), "time_filter": "all"})
-    page.goto(f"{base_url}/?{query}", wait_until="load")
+    page.goto(f"{base_url}/timeline/?{query}", wait_until="load")
     # The first live-watch cycle always replaces the feed list (it starts without a
     # validator for it). Wait for that cycle, or it collapses the group opened below
     # and the link never becomes visible.
@@ -154,7 +154,7 @@ def _cleanup_offline_state(page):
 def _warm_up_for_cold_shell(page, base_url):
     """Log in, activate the service worker and persist the facility snapshot."""
     _do_real_login(page, base_url)
-    page.goto(f"{base_url}/", wait_until="domcontentloaded")
+    page.goto(f"{base_url}/timeline/", wait_until="domcontentloaded")
     page.wait_for_function(
         "() => !!(window.crypto_session && window.offlineStore && window.offlineTallyUi)",
         timeout=10000,
@@ -178,7 +178,7 @@ def _load_cold_shell(page, base_url):
     cdp.send("Network.enable")
     cdp.send("Network.clearBrowserCache")
     cdp.send("Network.setCacheDisabled", {"cacheDisabled": True})
-    page.goto(f"{base_url}/", wait_until="domcontentloaded")
+    page.goto(f"{base_url}/timeline/", wait_until="domcontentloaded")
     shell = page.locator('[data-testid="offline-zeitstrom"]')
     expect(shell).to_be_visible(timeout=10000)
     page.wait_for_function(
@@ -261,7 +261,7 @@ class TestOfflineTallyReconciliation:
         page.set_default_timeout(30000)
         try:
             _do_real_login(page, base_url)
-            page.goto(f"{base_url}/", wait_until="domcontentloaded")
+            page.goto(f"{base_url}/timeline/", wait_until="domcontentloaded")
             page.wait_for_function(
                 "() => !!(window.crypto_session && window.offlineStore && "
                 "window.syncOrchestrator && window.offlineTallyUi)",
@@ -443,7 +443,7 @@ class TestOfflineTallyReconciliation:
         page.set_default_timeout(30000)
         try:
             _do_real_login(page, base_url)
-            page.goto(f"{base_url}/", wait_until="domcontentloaded")
+            page.goto(f"{base_url}/timeline/", wait_until="domcontentloaded")
             page.wait_for_function(
                 "() => !!(window.crypto_session && window.offlineStore && "
                 "window.syncOrchestrator && window.offlineTallyUi)",
@@ -583,7 +583,7 @@ class TestOfflineTallyReconciliation:
         page.set_default_timeout(30000)
         try:
             _do_real_login(page, base_url)
-            page.goto(f"{base_url}/", wait_until="domcontentloaded")
+            page.goto(f"{base_url}/timeline/", wait_until="domcontentloaded")
             page.wait_for_function(
                 "() => !!(window.crypto_session && window.offlineStore && window.syncOrchestrator)",
                 timeout=10000,
@@ -656,7 +656,7 @@ class TestOfflineTallyReconciliation:
                 timeout=20000,
             )
 
-            page.goto(f"{base_url}/", wait_until="domcontentloaded")
+            page.goto(f"{base_url}/timeline/", wait_until="domcontentloaded")
             reloaded_row = _tally_row(page, "Spritzentausch")
             expect(reloaded_row.locator(f'[data-testid="tally-count-{number_id}"]')).to_have_text(
                 str(number_before + 2), timeout=15000
@@ -673,7 +673,7 @@ class TestOfflineTallyReconciliation:
         page.set_default_timeout(30000)
         try:
             _do_real_login(page, base_url)
-            page.goto(f"{base_url}/", wait_until="domcontentloaded")
+            page.goto(f"{base_url}/timeline/", wait_until="domcontentloaded")
             page.wait_for_function(
                 "() => !!(window.crypto_session && window.offlineStore && window.offlineTallyUi)",
                 timeout=10000,
@@ -710,7 +710,7 @@ class TestOfflineTallyReconciliation:
             cdp.send("Network.enable")
             cdp.send("Network.clearBrowserCache")
             cdp.send("Network.setCacheDisabled", {"cacheDisabled": True})
-            page.goto(f"{base_url}/", wait_until="domcontentloaded")
+            page.goto(f"{base_url}/timeline/", wait_until="domcontentloaded")
 
             shell = page.locator('[data-testid="offline-zeitstrom"]')
             expect(shell).to_be_visible(timeout=10000)

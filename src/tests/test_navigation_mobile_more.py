@@ -103,7 +103,8 @@ class TestMoreMenuPerRole:
         """Assistants see contacts before files in the complete mobile menu."""
         entries = _more_entries(_render(client, assistant_user))
         assert entries == [
-            "/start/",
+            "/",
+            "/handover/",
             "/events/",
             "/activities/",
             "/attachments/",
@@ -118,7 +119,8 @@ class TestMoreMenuPerRole:
         """Staff see contacts before cases; privacy needs an own pending request."""
         entries = _more_entries(_render(client, staff_user))
         assert entries == [
-            "/start/",
+            "/",
+            "/handover/",
             "/events/",
             "/activities/",
             "/cases/",
@@ -142,7 +144,8 @@ class TestMoreMenuPerRole:
         )
         entries = _more_entries(_render(client, staff_user))
         assert entries == [
-            "/start/",
+            "/",
+            "/handover/",
             "/events/",
             "/activities/",
             "/cases/",
@@ -159,7 +162,8 @@ class TestMoreMenuPerRole:
         """Leads see the dashboard, contacts and statistics in the complete menu."""
         entries = _more_entries(_render(client, lead_user))
         assert entries == [
-            "/start/",
+            "/",
+            "/handover/",
             "/events/",
             "/activities/",
             "/cases/",
@@ -180,7 +184,8 @@ class TestMoreMenuPerRole:
         """
         entries = _more_entries(_render(client, admin_user))
         assert entries == [
-            "/start/",
+            "/",
+            "/handover/",
             "/events/",
             "/activities/",
             "/cases/",
@@ -239,10 +244,11 @@ class TestMoreButtonHighlight:
         tag = content[content.rindex("<button", 0, idx) : content.index(">", idx)]
         return "text-ink-muted" not in tag
 
-    def test_more_is_highlighted_on_the_arbeitszentrale(self, client, lead_user):
+    @pytest.mark.parametrize("url_name", ["core:home", "core:dashboard"])
+    def test_more_is_highlighted_on_the_arbeitszentrale(self, client, lead_user, url_name):
         """Refs #1795: die Arbeitszentrale ist mobil neu erreichbar — also muss sie
         auch den Katalog erweitern, sonst erlischt dort die Ortsanzeige."""
-        assert self._more_is_active(_render(client, lead_user, "core:dashboard"))
+        assert self._more_is_active(_render(client, lead_user, url_name))
 
     def test_more_is_highlighted_on_a_hub_page(self, client, admin_user):
         assert self._more_is_active(_render(client, admin_user, "core:verwaltung_uebersicht"))

@@ -95,6 +95,8 @@ def get_active_bans(facility, user=None):
     user's role permits viewing the document type's sensitivity level.
     Without a *user* the reason is redacted.
     """
+    if user is not None and "clients" not in user.facility_features:
+        return []
     ban_doc_types = DocumentType.objects.for_facility(facility).filter(system_type="ban", is_active=True)
 
     if not ban_doc_types.exists():
@@ -172,6 +174,8 @@ def active_ban_event_ids(facility):
 
 def can_filter_active_bans(facility, user, document_type=None):
     """Only offer the banner's full set when every active ban type is readable."""
+    if "clients" not in user.facility_features:
+        return False
     ban_types = list(
         DocumentType.objects.for_facility(facility)
         .filter(system_type=DocumentType.SystemType.BAN, is_active=True)

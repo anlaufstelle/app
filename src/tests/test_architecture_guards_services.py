@@ -633,7 +633,7 @@ class TestZentraleSuppressionsfunktion:
     Argument-Reihenfolge; er nennt bei jedem Verstoss Datei und Zeile.
     """
 
-    _CENTRAL_MODULE = Path("src/core/services/dashboard/external_report.py")
+    _CENTRAL_MODULE = Path("src/core/reporting/external_report.py")
     _BACKEND_DIR = Path("src/core/reporting/backends")
     # Fuer die Eigenbau-Suche: der ganze Anwendungsbaum, nicht nur die
     # Backends. Ein neues Artefakt entsteht genauso gut in ``views/`` oder
@@ -654,7 +654,7 @@ class TestZentraleSuppressionsfunktion:
         handgepflegte Kopie erzeugt: eine registrierte Ordnung, die der Guard
         nicht kennt, oder umgekehrt.
         """
-        from core.services.dashboard import external_report
+        from core.reporting import external_report
 
         registriert = set(external_report._CANONICAL_ORDERS)
         return {
@@ -672,9 +672,16 @@ class TestZentraleSuppressionsfunktion:
             if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id == name
         ]
 
-    def _suppression_modules(self) -> list[Path]:
-        """Zentrales Modul + alle Reporting-Backends (die Artefakt-Erzeuger)."""
-        return [self._CENTRAL_MODULE, *sorted(self._BACKEND_DIR.glob("*.py"))]
+    def _suppression_modules(self, reporting_dir: Path | None = None) -> list[Path]:
+        """Zentrales Modul, Reporting-Backends und Definitionspfad."""
+        reporting_dir = reporting_dir if reporting_dir is not None else self._BACKEND_DIR.parent
+        definitions = sorted(reporting_dir.glob("definition*.py"))
+        assert {"definition.py", "definition_engine.py"} <= {path.name for path in definitions}
+        return [
+            reporting_dir / self._CENTRAL_MODULE.name,
+            *sorted((reporting_dir / "backends").glob("*.py")),
+            *definitions,
+        ]
 
     # --- Guard-Logik, von den Guards UND der Positiv-Kontrolle aufgerufen ---
     # Refs #1775: Vorher stand die Erkennung inline in den Testkoerpern und die
@@ -757,7 +764,7 @@ class TestZentraleSuppressionsfunktion:
         ]
         violations = self._eigenbau_unterdrueckungen(kandidaten)
         assert not violations, (
-            "Nur core/services/dashboard/external_report.py darf ueber Unterdrueckung "
+            "Nur core/reporting/external_report.py darf ueber Unterdrueckung "
             "entscheiden. Eine zweite Kopie der Regel driftet garantiert — genau das "
             "war der Befund hinter K2 (``_suppress_stage_dict`` trug eine eigene "
             "Sekundaer-Heuristik):\n" + "\n".join(violations)
@@ -772,7 +779,9 @@ class TestZentraleSuppressionsfunktion:
         (``summary`` unveraendert durchgereicht) faellt damit automatisch heraus.
         """
         violations = []
-        for module in sorted(self._BACKEND_DIR.glob("*.py")):
+        for module in self._suppression_modules():
+            if module == self._CENTRAL_MODULE:
+                continue
             tree = ast.parse(module.read_text(encoding="utf-8"))
             for node in ast.walk(tree):
                 if not (isinstance(node, ast.FunctionDef) and node.name == "prepare_export"):
@@ -815,7 +824,9 @@ class TestZentraleSuppressionsfunktion:
         Klasse gruen. Jetzt bekommen die Guards ein synthetisches Modul mit
         genau den Verstoessen zu sehen, gegen die sie schuetzen sollen.
         """
-        modul = tmp_path / "verstoss_backend.py"
+        modul = tmp_path / "definition_engine.py"
+        (tmp_path / "definition.py").write_text("", encoding="utf-8")
+        (tmp_path / "external_report.py").write_text("", encoding="utf-8")
         modul.write_text(
             "ORDER_ERFUNDEN = 'an der Aufrufstelle erfunden'\n"
             "rows = _suppress_small(rows, threshold)\n"
@@ -826,16 +837,17 @@ class TestZentraleSuppressionsfunktion:
             encoding="utf-8",
         )
 
-        fehlende = self._fehlende_pflicht_keywords([modul])
+        module = self._suppression_modules(tmp_path)
+        fehlende = self._fehlende_pflicht_keywords(module)
         assert len(fehlende) == 2, fehlende
         assert "_suppress_small() ohne ['margin', 'order']" in fehlende[0]
         assert "_suppress_stage_dict() ohne ['persons']" in fehlende[1]
 
-        fremde = self._fremde_ordnungen([modul])
+        fremde = self._fremde_ordnungen(module)
         assert len(fremde) == 1, fremde
         assert "order=ORDER_ERFUNDEN" in fremde[0]
 
-        eigenbau = self._eigenbau_unterdrueckungen([modul])
+        eigenbau = self._eigenbau_unterdrueckungen(module)
         assert len(eigenbau) == 2, eigenbau
         assert "setzt den Unterdrueckungs-Marker selbst" in eigenbau[0]
         assert "baut eine Zeile mit eigenem ``suppressed``" in eigenbau[1]
@@ -939,8 +951,11 @@ class TestJedesBackendUeberschreibtPrepareExport:
             ]
         return namen
 
-    def _module(self) -> list[Path]:
-        return sorted(self._BACKENDS_DIR.glob("*.py"))
+    def _module(self, reporting_dir: Path | None = None) -> list[Path]:
+        reporting_dir = reporting_dir if reporting_dir is not None else self._BACKENDS_DIR.parent
+        definitions = sorted(reporting_dir.glob("definition*.py"))
+        assert {"definition.py", "definition_engine.py"} <= {path.name for path in definitions}
+        return [*sorted((reporting_dir / "backends").glob("*.py")), *definitions]
 
     def test_kein_backend_bleibt_am_identity_default(self):
         violations = self._backends_ohne_override(self._module())
@@ -961,7 +976,8 @@ class TestJedesBackendUeberschreibtPrepareExport:
         Nie eine Probe in den echten Baum schreiben — ein paralleler Testlauf
         sieht sie sonst als echten Verstoss (xdist-Race).
         """
-        modul = tmp_path / "synthetisches_backend.py"
+        modul = tmp_path / "definition_engine.py"
+        (tmp_path / "definition.py").write_text("", encoding="utf-8")
         modul.write_text(
             "class OhneOverrideBackend(DatasetBackend):\n"
             "    slug = 'ohne-override'\n"
@@ -976,7 +992,7 @@ class TestJedesBackendUeberschreibtPrepareExport:
             encoding="utf-8",
         )
 
-        violations = self._backends_ohne_override([modul])
+        violations = self._backends_ohne_override(self._module(tmp_path))
 
         assert len(violations) == 1, violations
         assert "OhneOverrideBackend ohne prepare_export" in violations[0]

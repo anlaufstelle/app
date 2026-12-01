@@ -22,11 +22,13 @@ import importlib
 import logging
 import pkgutil
 import re
+from collections import defaultdict
 from collections.abc import Callable
 
 from django.core.exceptions import ImproperlyConfigured
 from django.utils.translation import gettext as _
 
+from core.modules import facility_features
 from core.reporting.base import EXCLUDED_KEY, DatasetBackend, feld_bindungen, typ_bindungen
 
 logger = logging.getLogger(__name__)
@@ -241,6 +243,9 @@ def backend_is_available(backend: DatasetBackend, facility: object, *, on_error:
     **sichtbar** machen muessen (Kommando-``stderr``), ohne die
     Fail-closed-Semantik zu aendern.
     """
+    required_module = getattr(backend, "required_module", "")
+    if required_module and required_module not in facility_features(facility):
+        return False
     try:
         return bool(backend.is_available(facility))
     except Exception:
@@ -504,6 +509,87 @@ def describe_field_bindings(field_template, facility) -> list[str]:
                 continue
             descriptions.append(f"{backend.name} ({binding.vokabular()[key]})")
     return descriptions
+
+
+def _declared_sources(bindings, sources, resolve_key):
+    groups = {
+        key: {"key": key, "label": label, "sources": []}
+        for binding in bindings
+        for key, label in binding.vokabular().items()
+    }
+    for source in sources:
+        for key in dict.fromkeys(resolve_key(binding, source) for binding in bindings):
+            if key is not None:
+                groups[key]["sources"].append(source)
+    return list(groups.values())
+
+
+def describe_report_sources(facility, *, backends=None) -> list[dict]:
+    """Load effective report sources and the configuration for each declared key."""
+    from core.models import DocumentType, DocumentTypeField, FieldTemplate
+
+    types = list(DocumentType.objects.for_facility(facility).order_by("name", "pk"))
+    templates = list(FieldTemplate.objects.for_facility(facility).order_by("name", "pk"))
+    template_by_id = {template.pk: template for template in templates}
+    linked: defaultdict[object, dict[str, FieldTemplate]] = defaultdict(dict)
+    links = DocumentTypeField.objects.filter(
+        document_type__facility=facility, field_template__facility=facility
+    ).values_list("document_type_id", "field_template_id")
+    for type_id, template_id in links:
+        if (template := template_by_id.get(template_id)) is not None:
+            linked[type_id][template.slug] = template
+
+    event_type = DocumentType.EntityType.EVENT
+    unassigned_types = [
+        source for source in types if source.entity_type == event_type and source.is_active and not source.report_key
+    ]
+    slugs_by_binding = {}
+
+    def read_slugs(field, binding):
+        # Binding entries can contain unhashable targets. The declarations have stable identity.
+        key = (id(field), id(binding))
+        if key not in slugs_by_binding:
+            slugs_by_binding[key] = field.leseschluessel(facility, binding).je_typ
+        return slugs_by_binding[key]
+
+    reports = []
+    for backend in get_backends() if backends is None else backends:
+        available = backend_is_available(backend, facility)
+        requirements = backend.counting_requirements(facility) if available else ()
+        counted_types = []
+        counted_template_ids = set()
+        for source in types:
+            contributions = backend.contributions_for_type(
+                source, facility, requirements=requirements, read_slugs=read_slugs
+            )
+            if contributions:
+                counted_types.append(source)
+            if source.entity_type != event_type:
+                continue
+            for contribution in contributions:
+                for binding in contribution.feld_bindungen:
+                    slug = read_slugs(binding, contribution.typ_bindung).get(source.pk)
+                    template = linked[source.pk].get(slug)
+                    if template is not None and binding.key_for_template(template) is not None:
+                        counted_template_ids.add(template.pk)
+        reports.append(
+            {
+                "backend": backend,
+                "available": available,
+                "document_types": counted_types,
+                "field_templates": [template for template in templates if template.pk in counted_template_ids],
+                "type_keys": _declared_sources(
+                    typ_bindungen(backend),
+                    types,
+                    lambda binding, source: binding.resolve_key(*_typ_werte(source, binding)),
+                ),
+                "field_keys": _declared_sources(
+                    feld_bindungen(backend), templates, lambda binding, source: binding.key_for_template(source)
+                ),
+                "unassigned_types": unassigned_types,
+            }
+        )
+    return reports
 
 
 def related_report_slugs(slug: str) -> frozenset[str]:

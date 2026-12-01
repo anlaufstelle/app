@@ -1002,7 +1002,9 @@ def _backend_module() -> list[Path]:
     """
     module = sorted(_BACKEND_DIR.glob("*.py"))
     assert len(module) >= 9, f"Nur {len(module)} Backend-Module unter {_BACKEND_DIR} gefunden — Guard liefe leer."
-    return module
+    definitionen = sorted(_BACKEND_DIR.parent.glob("definition*.py"))
+    assert {"definition.py", "definition_engine.py"} <= {pfad.name for pfad in definitionen}
+    return [*module, *definitionen]
 
 
 class TestStrukturLatch:

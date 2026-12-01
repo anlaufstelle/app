@@ -69,7 +69,7 @@ class TestOfflineClientListShellSI4:
 
     def test_grid_string_mirrors_table_partial_1to1(self, body):
         # Muss dem pro-Row-Grid aus partials/table.html exakt entsprechen.
-        assert "sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.5fr)_auto]" in body
+        assert "sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.5fr)_7rem]" in body
 
     def test_visibility_classes_mirrored(self, body):
         # hidden sm:/md:-Sichtbarkeit aus table.html gespiegelt.
@@ -81,7 +81,7 @@ class TestOfflineClientListShellSI4:
         assert 'data-testid="client-detail-link"' in body
 
     def test_column_headers(self, body):
-        for header in ("Pseudonym", "Stufe", "Alter", "Letzter Kontakt"):
+        for header in ("Pseudonym", "Stufe", "Alter", "Letzter sichtbarer Kontakt"):
             assert header in body
 
     def test_badge_getters_referenced(self, body):
@@ -92,17 +92,15 @@ class TestOfflineClientListShellSI4:
         assert 'x-text="c.stageLabel"' in body
         assert 'x-text="c.lastContactLabel"' in body
 
-    def test_deactivated_marker_present(self, body):
-        # is_active=False Klienten bleiben sichtbar mit "deaktiviert"-Markierung.
-        assert "deaktiviert" in body
-
     def test_empty_state_message(self, body):
-        assert "Keine Personen gefunden" in body
+        assert "Keine lokalen Personen" in body
+        assert "Keine Personen für diese Filter gefunden" in body
+        assert 'data-testid="offline-client-list-locked"' in body
 
     def test_only_remove_no_take(self, body):
         # In der Offline-Liste nur "Entfernen" — "Mitnehmen" waere redundant.
         assert "Entfernen" in body
-        assert "Mitnehmen" not in body
+        assert 'data-testid="bulk-take-offline-btn"' not in body
 
     def test_detail_link_is_canonical_string_not_url_tag(self, body):
         # Link auf /clients/<pk>/ als client-seitiger String (kein {% url %}).
@@ -131,9 +129,11 @@ class TestOfflineClientListShellSI6:
     def test_filter_bar_container(self, body):
         assert 'data-testid="offline-client-filters"' in body
 
-    def test_search_input_bound_to_alpine(self, body):
+    def test_search_uses_the_header_and_cannot_serialize_search_text(self, body):
         assert 'data-testid="offline-client-search"' in body
-        assert 'x-model="searchQuery"' in body
+        assert 'id="application-header-search"' in body
+        assert "data-offline-list-search" in body
+        assert 'name="q"' not in body
 
     def test_search_placeholder_matches_online(self, body):
         # Gleiches i18n-msgid wie die Online-Liste (clients/list.html).

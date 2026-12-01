@@ -6,7 +6,7 @@ and revocation check addendum and the statistics guidance. Other topics remain i
 
 ## How do I set a default document type?
 
-Open **Management → Settings → Document types**. Set **Default document type for contacts and events** or the defaults for people, cases, episodes and tasks. New forms preselect the configured type and load its fields when your role can use it.
+Open **Management → Settings → Document types**. Set **Default document type for contacts and events** or the defaults for people, cases, episodes, tasks and knowledge articles. New forms preselect the configured type and load its fields when your role can use it.
 
 ## Which date format should I enter?
 
@@ -16,17 +16,17 @@ Use the button next to the field to open the browser’s date or time picker.
 
 ## Timeline and shift selection
 
-Date, the **Shift** select and **Feed | Handover** share one header. Choose **All day** or a configured shift with times; night shifts show `(+1)` after the end time. The shift matching the current time is selected when opening the page. On a phone, tap date/shift to open the selection sheet; **Esc** closes it and returns focus.
+The Timeline is at `/timeline/`; the home page for your role is at `/`. The date and **Shift** select share one header. Open **Handover** from the sidebar or from **More → Handover** on phones. Choose **All day** or a configured shift with times; night shifts show `(+1)` after the end time. The shift matching the current time is selected when opening the page. On a phone, tap date/shift to open the selection sheet; **Esc** closes it and returns focus.
 
 Below it, the **key figures row** shows contacts for the selected day and shift without tally entries, tallies in the live window, and your own open and overdue tasks. Figures with arrows open the corresponding lists; active entry bans appear as a red figure with detail rows below. When viewing a different selection, the hint returns **to the current shift**, or **to today** outside a running shift. The handover holds the full shift summary.
 
-Tap a **tally tile** to count: **+1** saves directly, **+ …** opens the required number fields. **Undo** remains available for 60 seconds after the last tally. In the feed, one expandable row per hour shows the total and counts by type; **Show counted contacts** opens the corresponding contacts list. See the [Timeline user guide](user-guide.md#2-home--timeline).
+Tap a **tally tile** to count: **+1** saves directly, **+ …** opens the required number fields. **Undo** remains available for 60 seconds after the last tally. In the feed, one expandable row per hour shows the total and counts by type; **Show counted contacts** opens the corresponding contacts list. See the [Timeline user guide](user-guide.md#2-timeline).
 
 ## Contacts list
 
 ### Where is the list, and what can it not do?
 
-Select **Events** directly below **Timeline** in the sidebar, or **More → Events** on mobile (`/events/`). The contact figure in the Timeline carries over day, documentation type and shift and excludes tally entries; the counted figure opens tally contacts in the live window. From Assistant upwards, the list supports periods across multiple days and other team members’ entries, with the same facility scope and sensitivity limits as the Timeline. Case selection and display require Social worker or higher.
+Select **Events** in the work area of the sidebar, or **More → Events** on mobile (`/events/`). The contact figure in the Timeline carries over day, documentation type and shift and excludes tally entries; the counted figure opens tally contacts in the live window. From Assistant upwards, the list supports periods across multiple days and other team members’ entries, with the same facility scope and sensitivity limits as the Timeline. Case selection and display require Social worker or higher.
 
 Search covers only **pseudonym and event search text**, from two characters onwards. Encrypted or effectively elevated/high field values, case titles and file contents are excluded. Person and case filters use selection fields without autocomplete or search suggestions. Expand rows to see permitted field values; the **ID** above the row opens the detail page. Search, **Today | Week | Month | Period** and **Filters** share one row; changes apply immediately, or through **Filter** without JavaScript. Chips remove individual filters, and **Entry channel** separates tallies from other contacts. The result count and day headings show full filtered totals, even across page boundaries. The list offers no export or bulk actions. List and filter requests create no audit entry. Filters stay in the address across pagination and Back/Forward. See the [Contacts list user guide](user-guide.md#contacts-list) and its [permissions table](user-guide.md#who-can-do-what).
 
@@ -64,6 +64,10 @@ Person records and trash show pending history versions after anonymization.
 
 An HTTP/network/processing error fetching revocations (including 500/429), or an invalid response structure, pauses queue and edit replay: “Synchronization is waiting for the revocation check”. The blocking state is stored in local IndexedDB. Each replay run also requires its own fresh, structurally valid, successfully applied and persisted revocation check; an earlier approval never authorizes a later run or another tab, even when metadata writes and fallback deletion both fail. Missing or unreadable metadata blocks replay; recovery from a read failure also requires another successful check. The next sync sequence checks again, as does a direct save from the offline client record. A failed check preserves unsent work in encrypted form. Existing idempotency keys remain intact, and the server gates (422 for revoked people, 409 for status conflicts) remain authoritative. Device encryption does not replace these server checks.
 
+## Can I edit existing tasks offline?
+
+Open a locally available task by its title in the **Tasks** list. With edit permission, you can change tasks with or without a linked person. If you have permission to change status, you can do so in the list. On sync, Anlaufstelle checks whether anyone changed the task in the meantime. If there is a conflict, review it under **Unsynced changes**.
+
 ## Statistics FAQ
 
 ### 18a. Where can I find guidance on reports?
@@ -94,6 +98,8 @@ The three tabs serve different tasks:
 
 Switching tabs keeps the period. Releases lists releases regardless of it; the documentation type filter affects only the Overview and its event list.
 
+Report administration offers settings for report cards, columns and permitted display formats. The example chart marks suppressed values as gaps. [Configure facility reports](admin-guide.md#configure-facility-reports).
+
 Figures can differ due to **suppression**, different **populations** and **data sources**. Live queries see only current records. Monthly aggregates can preserve deleted event counts; the example activity report PDF uses them with live fallback, while its preview and other formats are live. Distinct persons are counted live across the entire period, not added from monthly values. Check source and population for each report and format.
 
 Releases displays 50 entries per page; warning checks consider all matching releases still recorded for the same artifact. Identical periods do not trigger a warning but can differ after changes to records. Different recipients are organisationally less risky only if files are not combined. The history is not a complete record of all sharing.
@@ -102,5 +108,5 @@ Decision aid: [User Guide § 7 “The Three Tabs at a Glance”](https://github.
 
 <!-- translation-source: docs/faq.md -->
 <!-- translation-version: v0.99.12 -->
-<!-- translation-date: 2026-11-21 -->
-<!-- source-hash: a9622befdf0a919f197cac63f9815ccf30e1dc49 -->
+<!-- translation-date: 2026-11-30 -->
+<!-- source-hash: a580d7948b753bdc9df9b9ca78995a0509262a05 -->

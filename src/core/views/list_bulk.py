@@ -1,6 +1,7 @@
 """POST-only preview and execution of bounded list selections."""
 
 from django.core.exceptions import PermissionDenied, ValidationError
+from django.http import Http404
 from django.shortcuts import render
 from django.urls import reverse
 from django.utils.decorators import method_decorator
@@ -22,6 +23,8 @@ from core.views.mixins import AssistantOrAboveRequiredMixin
 @method_decorator(ratelimit(key="user", rate=RATELIMIT_BULK_ACTION, method="POST", block=True), name="post")
 class ListBulkReviewView(AssistantOrAboveRequiredMixin, View):
     def post(self, request, list_kind):
+        if list_kind in {"clients", "cases"} and list_kind not in request.user.facility_features:
+            raise Http404
         actions = bulk_actions(request.user, list_kind)
         if not actions:
             raise PermissionDenied
@@ -56,13 +59,15 @@ class ListBulkReviewView(AssistantOrAboveRequiredMixin, View):
 @method_decorator(ratelimit(key="user", rate=RATELIMIT_BULK_ACTION, method="POST", block=True), name="post")
 class ListBulkExecuteView(AssistantOrAboveRequiredMixin, View):
     def post(self, request, list_kind):
+        if list_kind in {"clients", "cases"} and list_kind not in request.user.facility_features:
+            raise Http404
         try:
             prepared = review_bulk_action(request, request.POST.get("token", ""))
         except ValidationError as error:
             return render(
                 request,
                 "core/list_bulk/error.html",
-                {"errors": error.messages, "return_to": reverse("core:" + LIST_ROUTES.get(list_kind, "dashboard"))},
+                {"errors": error.messages, "return_to": reverse("core:" + LIST_ROUTES.get(list_kind, "home"))},
                 status=400,
             )
         if prepared["list_kind"] != list_kind:

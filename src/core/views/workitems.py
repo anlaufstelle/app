@@ -17,6 +17,7 @@ from django.utils.http import url_has_allowed_host_and_scheme
 from django.utils.translation import gettext as _
 from django.views import View
 
+from core.retention.legal_holds import has_active_hold
 from core.services.case import (
     DEFAULT_ASSIGNED_SCOPE,
     InvalidAssignedFilterError,
@@ -27,7 +28,7 @@ from core.services.list_columns import column_configuration, list_column_context
 from core.services.saved_list_filters import preserve_saved_selection, saved_filter_context, saved_filter_guard
 from core.services.scoping import get_scoped_object
 from core.services.workitem_visibility import workitems_for_read
-from core.views.mixins import AssistantOrAboveRequiredMixin, HTMXPartialMixin
+from core.views.mixins import AssistantOrAboveRequiredMixin, HTMXPartialMixin, WorkItemsRequiredMixin
 
 logger = logging.getLogger(__name__)
 
@@ -56,7 +57,7 @@ def workitem_card_context(request, configuration=None):
     }
 
 
-class WorkItemInboxView(AssistantOrAboveRequiredMixin, HTMXPartialMixin, View):
+class WorkItemInboxView(AssistantOrAboveRequiredMixin, WorkItemsRequiredMixin, HTMXPartialMixin, View):
     """Personal WorkItem inbox with filtering by type, priority, assignment and due date."""
 
     template_name = "core/workitems/inbox.html"
@@ -86,7 +87,7 @@ class WorkItemInboxView(AssistantOrAboveRequiredMixin, HTMXPartialMixin, View):
         return self.render_htmx_or_full(context)
 
 
-class WorkItemDetailView(AssistantOrAboveRequiredMixin, View):
+class WorkItemDetailView(AssistantOrAboveRequiredMixin, WorkItemsRequiredMixin, View):
     """WorkItem detail view."""
 
     def get(self, request, pk):
@@ -97,9 +98,16 @@ class WorkItemDetailView(AssistantOrAboveRequiredMixin, View):
         )
         # Edit-Button-Sichtbarkeit folgt derselben Policy wie WorkItemUpdateView
         # (StaffRequiredMixin + can_user_mutate_workitem). Refs #753.
-        can_edit = request.user.is_staff_or_above and can_user_mutate_workitem(request.user, workitem)
+        active_legal_hold = workitem.client_id is not None and has_active_hold(
+            workitem.facility_id, "Client", workitem.client_id
+        )
+        can_edit = (
+            not active_legal_hold
+            and request.user.is_staff_or_above
+            and can_user_mutate_workitem(request.user, workitem)
+        )
         return render(
             request,
             "core/workitems/detail.html",
-            {"workitem": workitem, "can_edit": can_edit},
+            {"workitem": workitem, "can_edit": can_edit, "active_legal_hold": active_legal_hold},
         )

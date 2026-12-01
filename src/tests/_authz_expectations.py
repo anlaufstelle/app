@@ -4,6 +4,7 @@ Einzige Soll-Quelle für:
 - test_authz_matrix.py   (vertikale Matrix, Test-Client)
 - test_authz_idor.py     (horizontale Mandantentrennung)
 - e2e/test_authz_audit.py (Live-Audit + Report)
+- test_module_routes.py  (module switches: ``MODULE_ROUTES`` at the end)
 
 Jeder benannte URL-Pattern MUSS hier deklariert sein (Vollständigkeits-Gate).
 Neue Endpoints: Eintrag ergänzen = bewusste AuthZ-Entscheidung dokumentieren.
@@ -400,6 +401,12 @@ EXPECTATIONS = (
     # JS-i18n-Katalog fuer das Passkey-Bundle — public, statisch, PII-frei.
     E("otp_webauthn:js-i18n-catalog", "public", get=ALL_AUTH, anonymous_ok=True),
     E(
+        "core:home",
+        "operational-dashboard",
+        get=ALL_AUTH,
+        post=frozenset({"assistant", "staff", "facility_admin"}),
+    ),
+    E(
         "core:dashboard",
         "operational-dashboard",
         get=ALL_AUTH,
@@ -415,6 +422,7 @@ EXPECTATIONS = (
     E("core:account_profile", "auth-flow", get=ALL_AUTH, post=ALL_AUTH),
     # ---- facility-read (Assistenz aufwärts; super_admin AUSGESCHLOSSEN) -
     E("core:zeitstrom", "facility-read", get=ASSISTANT_PLUS),
+    E("core:handover", "facility-read", get=ASSISTANT_PLUS),
     E("core:activity_list", "facility-read", get=ASSISTANT_PLUS),
     # Refs #2042: Schichtnotiz — POST-only, StaffRequiredMixin (Fachkraft, Leitung, Anwendungsbetreuung).
     E("core:handover_note", "facility-write", post=STAFF_PLUS),
@@ -429,6 +437,7 @@ EXPECTATIONS = (
         idor=(("pk", "foreign_client.pk"),),
     ),
     E("core:event_list", "facility-read", get=ASSISTANT_PLUS),
+    # The attachment views additionally require the facility’s Files module.
     E("core:attachment_list", "facility-read", get=ASSISTANT_PLUS),
     E(
         "core:event_detail",
@@ -477,6 +486,7 @@ EXPECTATIONS = (
         idor=(("pk", "foreign_attachment.pk"),),
     ),
     E(
+        # The work item views additionally require the facility’s Tasks module.
         "core:workitem_detail",
         "facility-read",
         get=ASSISTANT_PLUS,
@@ -485,6 +495,7 @@ EXPECTATIONS = (
     ),
     E("core:search", "facility-read", get=ASSISTANT_PLUS),
     E("core:workitem_inbox", "facility-read", get=ASSISTANT_PLUS),
+    # The module defaults to on here. Disabled case, episode and goal routes are covered by test_case_modules.
     E("core:case_list", "facility-read", get=STAFF_PLUS),
     E(
         "core:case_detail",
@@ -751,6 +762,14 @@ EXPECTATIONS = (
     # mx_staff/mx_assistant haben keinen eigenen Antrag → 403; mx_super hat
     # facility=None → 403.
     E("core:datenschutz_uebersicht", "lead-admin", get=LEAD_PLUS),
+    E("core:privacy_clients", "lead-admin", get=LEAD_PLUS),
+    E(
+        "core:privacy_client_detail",
+        "lead-admin",
+        get=LEAD_PLUS,
+        url_kwargs=(("pk", "client_identified.pk"),),
+        idor=(("pk", "foreign_client.pk"),),
+    ),
     E("core:facility_legal_hold_list", "lead-admin", get=ADMIN_ONLY),
     E("core:retention_dashboard", "lead-admin", get=LEAD_PLUS),
     E("core:retention_bulk_approve", "lead-admin", get=LEAD_PLUS, post=LEAD_PLUS),
@@ -946,6 +965,16 @@ EXPECTATIONS = (
         idor=(("pk", "foreign_doc_type.pk"),),
     ),
     E("core:config_fieldtemplate_list", "config", get=ADMIN_ONLY),
+    E("core:config_report_list", "config", get=ADMIN_ONLY),
+    E("core:config_report_reorder", "config", post=ADMIN_ONLY),
+    E(
+        "core:config_report_detail",
+        "config",
+        get=ADMIN_ONLY,
+        post=ADMIN_ONLY,
+        url_kwargs=(("slug", "example"),),
+        idor_exempt="The slug identifies a registry entry. Binding sources are scoped to the request facility.",
+    ),
     E("core:config_quick_template_list", "config", get=ADMIN_ONLY),
     E("core:config_time_filter_list", "config", get=ADMIN_ONLY),
     E("core:config_time_filter_create", "config", get=ADMIN_ONLY, post=ADMIN_ONLY),
@@ -1270,6 +1299,7 @@ EXPECTATIONS = (
     # via SW cache.addAll pre-cachebar sein. Same-commit-as-URL (authz-
     # Completeness-Gate, Risiko #8). Der Staff+-Gate (Risiko #7) sitzt im Client
     # (assignable_users == Staff+-Marker), nicht am Server-Auth des Scaffolds.
+    # Anonymous precache remains public; an authenticated facility may disable Tasks.
     E("core:offline_workitem_shell", "public", get=ALL_AUTH, anonymous_ok=True),
     # Refs #1541 (#1499): pk-lose Offline-Aufgabenlisten-Shell. Public
     # wie offline_client_shell — PII-frei (die aggregierten Aufgaben liegen
@@ -1371,4 +1401,59 @@ MUTATION_PROBE_DATA = {
     "core:saved_filter_create": {"operation": "create"},
     "core:saved_filter_detail": {"operation": "rename"},
     "core:saved_filter_edit": {"operation": "overwrite"},
+}
+
+
+# ---- Module switches (Refs #2789, #2796) -------------------------------------
+# Route -> facility module. Every route whose name starts with one of a
+# module's entries answers 404 to every facility role while that module is
+# off (``test_module_routes.py`` requests each of them). A route may belong to
+# several modules (a person's file download needs People and Files). A new
+# module adds one row here; its routes follow from the name prefixes.
+MODULE_ROUTES: dict[str, tuple[str, ...]] = {
+    "clients": ("core:client_", "core:offline_client_", "core:offline_bundle", "core:rectification_create"),
+    "cases": ("core:case_", "core:cases_for_client"),
+    "episodes": ("core:episode_", "core:quick_template_episode_case"),
+    "goals": ("core:goal_", "core:milestone_"),
+    "workitems": ("core:workitem_", "core:offline_workitem_", "core:zeitstrom_focus_box_partial"),
+    "file_vault": ("core:attachment_", "core:client_attachment_download", "core:case_attachment_download"),
+    "handover": ("core:handover",),
+}
+
+# Modules without a route of their own: module -> reason. They only add fields
+# to routes of an ancestor module, so the ancestor's row closes those routes.
+ROUTELESS_MODULES: dict[str, str] = {
+    "time_budget": (
+        "Adds the budget fields to core:case_detail, core:case_create and core:case_update, "
+        "which the cases row covers (Refs #2807)."
+    ),
+}
+
+_SUBJECT_RIGHTS = (
+    "Data subject rights on stored people stay with lead and facility admin while People is off "
+    "(#2788, privacy area of #2796)"
+)
+# Module routes that deliberately stay reachable while their module is off:
+# route -> (roles keeping access, reason). All other allowed roles get 404.
+MODULE_ROUTE_EXCEPTIONS: dict[str, tuple[frozenset[str], str]] = {
+    "core:client_export_json": (LEAD_PLUS, _SUBJECT_RIGHTS + ": access and portability (Art. 15/20)."),
+    "core:client_export_pdf": (LEAD_PLUS, _SUBJECT_RIGHTS + ": access (Art. 15)."),
+    "core:rectification_create": (LEAD_PLUS, _SUBJECT_RIGHTS + ": rectification (Art. 16)."),
+    "core:client_delete_request": (LEAD_PLUS, _SUBJECT_RIGHTS + ": erasure request (Art. 17)."),
+    "core:client_restrict_processing": (LEAD_PLUS, _SUBJECT_RIGHTS + ": restriction (Art. 18)."),
+    "core:client_lift_processing_restriction": (LEAD_PLUS, _SUBJECT_RIGHTS + ": lifting a restriction (Art. 18)."),
+    "core:client_legal_hold": (LEAD_PLUS, _SUBJECT_RIGHTS + ": legal hold."),
+    "core:client_legal_hold_dismiss": (LEAD_PLUS, _SUBJECT_RIGHTS + ": legal hold."),
+    "core:client_restore": (LEAD_PLUS, _SUBJECT_RIGHTS + ": restore from the trash."),
+    "core:client_anonymize": (LEAD_PLUS, _SUBJECT_RIGHTS + ": anonymisation from the trash."),
+    "core:case_legal_hold": (LEAD_PLUS, "A legal hold on a stored case stays manageable while Cases is off (#2788)."),
+    "core:case_legal_hold_dismiss": (LEAD_PLUS, "Same as above: legal holds outlive the module switch (#2788)."),
+    "core:offline_client_shell": (
+        ALL_AUTH,
+        "Public data-free shell precached once by the service worker for every role and facility.",
+    ),
+    "core:offline_client_list_shell": (
+        ALL_AUTH,
+        "Public data-free shell precached once by the service worker for every role and facility.",
+    ),
 }

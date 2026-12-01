@@ -9,6 +9,7 @@ from django.utils.translation import gettext_lazy as _
 from core.forms.dynamic import build_dynamic_form_field
 from core.forms.mixins import TailwindFormMixin
 from core.models import DocumentType, FieldTemplate, QuickTemplate
+from core.modules import DOCUMENT_TYPE_MODULES, facility_features
 from core.services.dashboard.quick_templates import (
     CORE_VALUES_KEY,
     filter_template_data,
@@ -29,9 +30,12 @@ class QuickTemplateTypeForm(TailwindFormMixin, forms.Form):
     def __init__(self, *args, facility, active_only=True, **kwargs):
         super().__init__(*args, **kwargs)
         types = DocumentType.objects.for_facility(facility).order_by("entity_type", "name", "pk")
-        cast(forms.ModelChoiceField, self.fields["document_type"]).queryset = (
-            types.filter(is_active=True) if active_only else types
-        )
+        if active_only:
+            # A new choice offers no type of a switched-off module (Refs #2789).
+            features = facility_features(facility)
+            disabled = [kind for kind, module in DOCUMENT_TYPE_MODULES.items() if module not in features]
+            types = types.filter(is_active=True).exclude(entity_type__in=disabled)
+        cast(forms.ModelChoiceField, self.fields["document_type"]).queryset = types
 
 
 class QuickTemplateForm(TailwindFormMixin, forms.ModelForm):
@@ -39,9 +43,10 @@ class QuickTemplateForm(TailwindFormMixin, forms.ModelForm):
         model = QuickTemplate
         fields = ("name", "sort_order", "is_active")
 
-    def __init__(self, *args, **kwargs):
+    def __init__(self, *args, document_type=None, **kwargs):
         super().__init__(*args, **kwargs)
-        document_type = self.instance.document_type
+        self.document_type = document_type or self.instance.document_type
+        document_type = self.document_type
         safe_initial = filter_template_data(document_type, self.instance.prefilled_data)
         self.stale_prefill = safe_initial != self.instance.prefilled_data
         self.prefill_fields = []
@@ -89,6 +94,6 @@ class QuickTemplateForm(TailwindFormMixin, forms.ModelForm):
                 core[field] = _serialize_json_value(value)
         if core:
             dynamic[CORE_VALUES_KEY] = core
-        if dynamic != filter_template_data(self.instance.document_type, dynamic):
+        if dynamic != filter_template_data(self.document_type, dynamic):
             raise ValidationError(_("Eine vorbelegte Angabe ist für diesen Dokumentationstyp nicht verfügbar."))
         return dynamic

@@ -23,7 +23,7 @@
 {# Übergabe-relevante Hinweise: schichtbezogene Highlights, keine allgemeine Aufgabenliste mehr (Refs #1121, #1128, #1139). #}
 <div class="mb-6">
     <h2 class="text-[12px] font-bold text-ink-muted uppercase tracking-wider mb-0.5">{% trans "Übergabe-relevante Hinweise" %}</h2>
-    <p class="text-[12px] text-ink-muted mb-2.5">{% trans "Krisen, Hausverbote und dringende Aufgaben" %}</p>
+    <p class="text-[12px] text-ink-muted mb-2.5">{% if "workitems" in features %}{% trans "Krisen, Hausverbote und dringende Aufgaben" %}{% else %}{% trans "Krisen und Hausverbote" %}{% endif %}</p>
     {% include "core/handover/partials/_highlights.html" %}
 </div>
 

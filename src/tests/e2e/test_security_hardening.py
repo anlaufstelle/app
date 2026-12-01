@@ -41,7 +41,7 @@ class TestBanReasonVisibility:
 
     def test_assistant_sees_ban_banner_without_reason(self, assistant_page, base_url):
         """Assistenz sieht das Hausverbot-Banner, aber nicht den Grund."""
-        assistant_page.goto(f"{base_url}/")
+        assistant_page.goto(f"{base_url}/timeline/")
         assistant_page.wait_for_load_state("domcontentloaded")
 
         content = assistant_page.content()
@@ -52,7 +52,7 @@ class TestBanReasonVisibility:
 
     def test_staff_sees_ban_banner_with_reason(self, staff_page, base_url):
         """Staff sieht das Hausverbot-Banner MIT Grund."""
-        staff_page.goto(f"{base_url}/")
+        staff_page.goto(f"{base_url}/timeline/")
         staff_page.wait_for_load_state("domcontentloaded")
 
         content = staff_page.content()

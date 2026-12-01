@@ -13,7 +13,7 @@ iOS-Safari und wird von keiner Offline-Datei genutzt). Refs #1482/#1483/#1484.
 * Kalt-Navigation zu /events/new/ bzw. /workitems/new/ → Offline-Arbeitsplatz
   zeigt einen gezielten Wegweiser statt kommentarlosem Seitentausch (#1483).
 * Mid-Session-Erfassung ohne Personenbezug (/events/new/ war offen, Netz
-  faellt weg) → SW queued; die App synct beim naechsten Seitenstart MIT Netz
+  faellt weg) → die Seite speichert lokal (#2986); die App synct beim naechsten Seitenstart MIT Netz
   ohne ``online``-Event (Startup-Drain, #1484) — Server-Verifikation inkl.
   ``is_anonymous``/``client IS NULL``.
 * Standalone-Aufgabe ueber /workitems/new/ mid-session offline → Reconnect
@@ -102,6 +102,16 @@ def _server_workitem_state(e2e_env, title):
         f" w = WorkItem.objects.filter(title='{title}', is_deleted=False).first();"
         " print('MISSING' if w is None else ('STANDALONE' if w.client_id is None else 'HASCLIENT'))",
     )[-1]
+
+
+def _server_workitem_count(e2e_env, title):
+    return int(
+        _shell(
+            e2e_env,
+            "from core.models import WorkItem;"
+            f" print(WorkItem.objects.filter(title='{title}', is_deleted=False).count())",
+        )[-1]
+    )
 
 
 def _server_workitem_titles(e2e_env, client_pk):
@@ -213,6 +223,43 @@ def _raw_queue_count(page):
             };
         })"""
     )
+
+
+def _raw_new_record_count(page):
+    """Count locally created, not yet sent records through the raw IDB API."""
+    return page.evaluate(
+        """async () => new Promise((resolve) => {
+            const req = indexedDB.open('anlaufstelle-offline');
+            req.onerror = () => resolve('open-error');
+            req.onsuccess = () => {
+                const db = req.result;
+                try {
+                    const all = db.transaction('events', 'readonly').objectStore('events').getAll();
+                    all.onsuccess = () => {
+                        db.close();
+                        resolve(all.result.filter((row) => row.localStatus === 'new').length);
+                    };
+                    all.onerror = () => { db.close(); resolve('read-error'); };
+                } catch (e) { db.close(); resolve('tx-error: ' + e.message); }
+            };
+        })"""
+    )
+
+
+LIVE_CAPTURE_SAVED = "Offline gespeichert – wird beim nächsten Online-Kontakt synchronisiert."
+
+
+def _expect_live_capture_saved(page, path):
+    """Refs #2986: an open form saves an offline submit on the page itself.
+
+    The page stays where it is and names the local save; nothing goes through
+    the worker's queue. Only this exact message counts as success: the error
+    message of the same status line also mentions the capture.
+    """
+    expect(page.locator("[data-live-offline-status]")).to_have_text(LIVE_CAPTURE_SAVED)
+    assert page.url.endswith(path), page.url
+    assert _raw_new_record_count(page) == 1, "the submit must be saved locally exactly once"
+    assert _raw_queue_count(page) == 0, "the open form must not hand the submit to the worker queue"
 
 
 def _dispatch_online_and_await_sync(page):
@@ -373,30 +420,46 @@ class TestColdStartShellAssets:
             context.close()
 
     def test_cold_offline_shell_navigation_reaches_the_create_form(self, browser, base_url):
-        """Refs #1966: Die Shell traegt eine STATISCHE Offline-Navigation.
+        """Refs #1966, #2983: the shell carries the shared navigation, account-neutral.
 
-        Vorher hing der Weg zur Erfassung am mobilen "+"-Menue der Bottom-Nav
-        und damit an ``alpine/base-layout.js`` (``createMenu``). Die Bottom-Nav
-        ist personen- und rollenabhaengig und darf deshalb nicht mehr in einer
-        precachten Shell stehen — an ihre Stelle tritt eine feste Leiste. Die
-        gepruefte Eigenschaft ist damit sogar staerker: der Weg zur
-        Offline-Erfassung braucht im Kaltstart ueberhaupt kein JavaScript mehr.
+        The precached shell holds the same navigation as the online pages, but
+        without account controls (language, profile, sign-out). offline-shell.js
+        reveals entries only from the unlocked local facility snapshot: without
+        a sign-in nothing can be captured, so the create entry stays hidden;
+        after a sign-in the mobile create entry leads to the capture form.
         """
         context = _android_context(browser)
         page = context.new_page()
         page.set_default_timeout(30000)
+        nav = page.locator("[data-testid='offline-nav']")
+        create_entry = page.locator("[data-testid='offline-nav-event-create']")
         try:
             _fresh_sw_only(page, base_url)
             page.context.set_offline(True)
             page.goto(f"{base_url}/clients/{uuid.uuid4()}/", wait_until="domcontentloaded")
 
-            page.locator("[data-testid='offline-nav']").wait_for(state="visible", timeout=5000)
-            # Kein Nutzer-Chrome: weder die rollenabhaengige Bottom-Nav noch
-            # die Desktop-Sidebar duerfen in der precachten Shell stehen.
-            assert page.locator("[data-testid='mobile-nav-create']").count() == 0
-            assert page.locator("[data-testid='nav-items']").count() == 0
+            expect(nav).to_be_visible(timeout=5000)
+            expect(page.locator("[data-testid='mobile-nav-language-de']")).to_have_count(0)
+            expect(nav.locator("[data-offline-nav-key='zeitstrom']")).to_have_attribute("href", "/timeline/")
+            expect(page.locator("[data-testid='quick-create-mobile']")).to_be_hidden()
+            expect(create_entry).to_be_hidden()
 
-            page.locator("[data-testid='offline-nav-event-create']").click()
+            page.context.set_offline(False)
+            _do_real_login(page, base_url)
+            page.goto(f"{base_url}/timeline/", wait_until="domcontentloaded")
+            page.wait_for_function("() => !!(window.crypto_session && window.offlineStore)", timeout=10000)
+            page.evaluate("async () => { await window.crypto_session.ready(); }")
+            revalidation = page.evaluate("async () => window.offlineStore.revalidateCachedFacility()")
+            assert revalidation in {"refreshed", "not-modified"}, revalidation
+            _isolate_http_cache(page)
+            page.context.set_offline(True)
+            page.goto(f"{base_url}/clients/{uuid.uuid4()}/", wait_until="domcontentloaded")
+
+            expect(nav).to_be_visible(timeout=5000)
+            expect(page.locator("[data-testid='mobile-nav-language-de']")).to_have_count(0)
+            expect(create_entry).to_be_visible(timeout=10000)
+            create_entry.click()
+            page.wait_for_url(f"{base_url}/events/new/")
             page.locator("[data-testid='offline-event-create']").wait_for(state="attached", timeout=15000)
         finally:
             context.close()
@@ -464,8 +527,9 @@ class TestMidSessionCaptureRoundtrip:
 
     def test_standalone_workitem_replays_on_reconnect(self, browser, base_url, e2e_env):
         """/workitems/new/ war online offen, Netz faellt weg, Submit ueber die
-        echte UI → SW queued + Feedback-Seite; Reconnect (online-Event) legt
-        die Aufgabe serverseitig OHNE Klientenbezug an."""
+        echte UI → die Seite speichert lokal (Refs #2986); Reconnect
+        (online-Event) legt die Aufgabe serverseitig genau einmal OHNE
+        Klientenbezug an."""
         title = f"Android-Standalone-Aufgabe {uuid.uuid4().hex[:6]}"
         context = _android_context(browser)
         page = context.new_page()
@@ -478,21 +542,7 @@ class TestMidSessionCaptureRoundtrip:
             _go_offline(page)
             page.fill("input[name='title']", title)
             page.click("button.btn-primary[type=submit]")
-            # Nur das exakte Erfolgsfeedback akzeptieren: auch der Fehlerpfad
-            # enthaelt "Offline" und war bis v0.84.0 falsch-gruen.
-            _wait_until(
-                lambda: page.evaluate("() => document.body.innerText.includes('lokal verschlüsselt')"),
-                timeout_s=10,
-                desc="SW-queuedOk-Feedback nach Aufgaben-Submit",
-            )
-            # Refs #2730: the native submit is a navigation; it lands on the full task page with the
-            # notice in the flash slot and the offline navigation, not on a bare fragment.
-            assert page.url == f"{base_url}/workitems/new/", page.url
-            notice = page.locator("[data-testid='offline-navigation-notice']").inner_text()
-            assert notice.count("lokal verschlüsselt") == 1, notice
-            assert page.locator("[data-testid='offline-nav']").is_visible(), "offline navigation missing after submit"
-            queued = _raw_queue_count(page)
-            assert queued == 1, f"Queue-Zeile fehlt nach Offline-Submit: {queued!r}"
+            _expect_live_capture_saved(page, "/workitems/new/")
             assert _server_workitem_state(e2e_env, title) == "MISSING"
 
             page.context.set_offline(False)
@@ -501,9 +551,11 @@ class TestMidSessionCaptureRoundtrip:
             assert not sync.get("error"), f"Sync-Runtime fehlt nach Reconnect: {sync!r}"
             assert not sync["timedOut"], f"Sync-Orchestrator-Abschluss fehlt nach Reconnect: {sync!r}"
             assert sync["queue"] == [], f"Queue nach abgeschlossenem Reconnect nicht leer: {sync!r}"
+            assert _raw_new_record_count(page) == 0, "the local record must be cleared after its replay"
             assert _server_workitem_state(e2e_env, title) == "STANDALONE", (
                 f"Aufgabe '{title}' fehlt nach abgeschlossenem Reconnect: {sync!r}"
             )
+            assert _server_workitem_count(e2e_env, title) == 1
         finally:
             with suppress(Exception):
                 page.evaluate("async () => { if (window.offlineStore) await window.offlineStore.purgeAll(); }")
@@ -602,13 +654,7 @@ class TestMidSessionCaptureRoundtrip:
             _go_offline(page)
             page.fill("input[name='title']", title)
             page.click("button.btn-primary[type=submit]")
-            _wait_until(
-                lambda: page.evaluate("() => document.body.innerText.includes('lokal verschlüsselt')"),
-                timeout_s=10,
-                desc="SW queued feedback after task submit",
-            )
-            queued = _raw_queue_count(page)
-            assert queued == 1, f"Queue row missing after offline submit: {queued!r}"
+            _expect_live_capture_saved(page, "/workitems/new/")
             assert _server_workitem_state(e2e_env, title) == "MISSING"
 
             page.context.set_offline(False)
@@ -625,6 +671,7 @@ class TestMidSessionCaptureRoundtrip:
             assert _server_workitem_state(e2e_env, title) == "STANDALONE", (
                 f"Task '{title}' missing after finished reconnect: {sync!r}"
             )
+            assert _server_workitem_count(e2e_env, title) == 1
             # The delayed boot gate still gets the lock once the sequence ends
             # and releases it again; nothing keeps holding it.
             _wait_until(
@@ -642,10 +689,11 @@ class TestMidSessionCaptureRoundtrip:
 
     def test_anonymous_contact_syncs_via_startup_drain(self, browser, base_url, e2e_env):
         """Refs #1484 (+#1485-Kontext): Anonymer Kontakt (ohne Personenbezug)
-        mid-session offline erfasst. Danach kommt das Netz zurueck, waehrend
-        NUR die inerte SW-Feedback-Seite offen ist (kein ``online``-Listener)
-        — der naechste Seitenstart MIT Netz muss die Queue ohne
-        ``online``-Event drainen (Startup-Drain). Verifiziert serverseitig
+        mid-session offline erfasst; das offene Formular speichert ihn lokal
+        (Refs #2986). Danach kommt das Netz zurueck, waehrend nur eine inerte
+        Seite offen ist (kein ``online``-Listener) — der naechste Seitenstart
+        MIT Netz muss den lokalen Eintrag ohne ``online``-Event senden
+        (Startup-Drain). Verifiziert serverseitig
         ``is_anonymous=True`` + ``client IS NULL`` (beweist zugleich, dass der
         Replay-Contract klientenlose Events akzeptiert)."""
         context = _android_context(browser)
@@ -663,34 +711,19 @@ class TestMidSessionCaptureRoundtrip:
             page.select_option("select[name='document_type']", label="Kontakt")
             page.locator("#dynamic-fields").wait_for(state="attached")
 
-            # Netz faellt weg — KEIN manuelles offline-Event noetig, der SW
-            # queued anhand des scheiternden Netz-Fetches.
+            # Netz faellt weg — KEIN manuelles offline-Event noetig: die Seite
+            # liest navigator.onLine beim Absenden (Refs #2986).
             page.context.set_offline(True)
             page.click("#event-submit-btn")
-            # "lokal verschlüsselt" = queuedOk-Feedback des SW; das
-            # Fehler-Feedback (queuePersistFailed) enthaelt ebenfalls
-            # "Offline" und wuerde sonst faelschlich als Erfolg durchgehen.
-            # Bewusst MIT Umlaut und im echten DOM geprueft: sichert zugleich
-            # die charset=utf-8-Deklaration der SW-Antwort (Refs #1490).
-            _wait_until(
-                lambda: page.evaluate("() => document.body.innerText.includes('lokal verschlüsselt')"),
-                timeout_s=10,
-                desc="SW-queuedOk-Feedback (UTF-8) nach Kontakt-Submit",
-            )
-            # Refs #2730: the notice sits in the full event page reached by the redirect.
-            assert page.url == f"{base_url}/events/new/", page.url
-            assert page.locator("[data-testid='offline-nav']").is_visible(), "offline navigation missing after submit"
+            # Persistence is proven through the raw IndexedDB API before the
+            # drain, independently of the page's loaded modules.
+            _expect_live_capture_saved(page, "/events/new/")
             assert _server_anon_event_count(e2e_env) == count_before
 
-            # Prove persistence before draining: count queue rows through the
-            # raw IndexedDB API, independently of the page's loaded modules.
-            queued = _raw_queue_count(page)
-            assert queued == 1, f"Queue-Zeile fehlt nach Offline-Submit: {queued!r}"
-
-            # Refs #2730: the submit now lands on the full offline page, whose
-            # sync-orchestrator would replay on the browser's 'online' event.
-            # Leave it while still offline so only an inert page is open when
-            # the network returns; the next page start must drain on its own.
+            # The open form's sync-orchestrator would replay on the browser's
+            # 'online' event. Leave it while still offline so only an inert
+            # page is open when the network returns; the next page start must
+            # drain on its own.
             page.goto("about:blank")
             page.context.set_offline(False)
             page.goto(f"{base_url}/", wait_until="domcontentloaded")
@@ -716,7 +749,8 @@ class TestOfflineBannerLayout:
         page.set_default_timeout(30000)
         try:
             _do_real_login(page, base_url)
-            page.goto(f"{base_url}/", wait_until="domcontentloaded")
+            # The Zeitstrom (/timeline/) carries the mobile page orientation; / is the start page.
+            page.goto(f"{base_url}/timeline/", wait_until="domcontentloaded")
             expect(page.locator("#mobile-page-orientation h1")).to_be_visible()
             main_top = page.locator("#main-content").evaluate("el => el.getBoundingClientRect().top")
             page.evaluate("window.dispatchEvent(new Event('offline'))")

@@ -97,14 +97,14 @@ from core.reporting.base import (
     stamp_threshold,
 )
 from core.reporting.data_source import CASES_IN_PERIOD
-from core.reporting.registry import register_backend
-from core.services.dashboard.external_report import (
+from core.reporting.external_report import (
     ORDER_INPUT,
     _Breakdown,
     _get_threshold,
     _suppress_small,
     apply_residual_guard,
 )
+from core.reporting.registry import register_backend
 
 # Kanonische Zeilenreihenfolge — Single Source of Truth fuer den
 # datenunabhaengigen Aufbau der Tabelle.
@@ -169,7 +169,9 @@ class CaseMetricsBackend(DatasetBackend):
     """Neue, geschlossene und offene Faelle sowie betroffene Personen."""
 
     name = _("Beispiel: Fall-Kennzahlen")
+    required_module = "cases"
     disclosure_dimensions = frozenset({"case_counts"})
+    value_columns = frozenset({_COUNT_KEY})
     description = _("Zählt die im Zeitraum angelegten und abgeschlossenen Fälle sowie den Fallbestand am Stichtag.")
     snapshot_enabled = False
     # K3-A3 (Refs #1770): Die Grundgesamtheit sind **Faelle**, nicht Ereignisse

@@ -47,7 +47,7 @@ function renderDom() {
               data-feed-url="/partials/zeitstrom/feed/"
               data-tally-counts-url="/partials/zeitstrom/tally-counts/"
               data-kpi-url="/partials/zeitstrom/kpi/"
-              data-handover-note-url="/uebergabe/notiz/"
+              data-handover-note-url="/handover/note/"
               data-focus-box-url="/partials/zeitstrom/focus-box/">
             <form id="zeitstrom-filter-state">
                 <input name="date" value="2026-08-16">

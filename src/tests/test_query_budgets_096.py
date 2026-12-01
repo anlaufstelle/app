@@ -10,6 +10,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from core.models import Activity, Case, Client, Event, PersonalListColumns, SavedListFilter, WorkItem
+from core.modules import facility_features
 from core.services.client.export import _gather_cases, _gather_deletion_requests, _gather_events, _gather_legal_holds
 from core.services.dashboard.search import search_clients_and_events
 from core.services.deletion import annotate_deletion_targets
@@ -30,6 +31,9 @@ def _warm_content_types():
 def test_dashboard_search_stays_at_two_evaluated_querysets(facility, staff_user, client_identified):
     # Ein Query je Ergebnisgruppe; zusätzliche Treffer dürfen keine N+1-Reads
     # auslösen, weil der Event-Zweig seine Kartenrelationen select_related lädt.
+    # Refs #2789: the search page has read the module switches of this facility
+    # (``search_result_counts``) before it runs; the cached read is no search cost.
+    facility_features(facility)
     with CaptureQueriesContext(connection) as captured:
         clients, events = search_clients_and_events(facility, staff_user, client_identified.pseudonym)
         list(clients)
@@ -89,6 +93,9 @@ def test_deletion_target_annotation_is_three_bulk_queries(facility, staff_user, 
     ]
 
     # Die Kosten wachsen nach Zieltypen (Client/Case/Event), nicht nach Zeilen.
+    # Refs #2789: the module switches are read once per request and cached on the
+    # user's facility; that read is no part of the annotation budget.
+    assert "clients" in staff_user.facility_features
     with CaptureQueriesContext(connection) as captured:
         annotate_deletion_targets(requests, facility, staff_user)
 
@@ -105,6 +112,9 @@ def test_event_feed_uses_one_joined_and_one_grouped_query(facility, staff_user, 
         created_by=staff_user,
     )
 
+    # Refs #2789: the timeline has read the module switches of this facility
+    # before it builds the feed; the cached read is no feed cost.
+    facility_features(facility)
     with CaptureQueriesContext(connection) as captured:
         build_feed_items(facility, timezone.localdate(), "events", user=staff_user)
 

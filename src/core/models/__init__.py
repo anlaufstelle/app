@@ -26,6 +26,7 @@ from .personal_note import PersonalNote
 from .quick_template import QuickTemplate
 from .recent_client_visit import RecentClientVisit
 from .rectification import RectificationRequest
+from .report_display import ReportDisplaySetting
 from .retention import LegalHold, RetentionProposal
 from .saved_list_filter import SavedListFilter
 from .settings import Settings
@@ -66,6 +67,7 @@ __all__ = [
     "QuickTemplate",
     "RecentClientVisit",
     "RectificationRequest",
+    "ReportDisplaySetting",
     "Facility",
     "LegalHold",
     "RetentionProposal",

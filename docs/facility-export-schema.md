@@ -51,7 +51,7 @@ entities:
                 updated_at, created_by_id, attachments[]}
   events[]:    {id, client_id, case_id, episode_id, document_type_id, occurred_at,
                 data_json, is_anonymous, created_by_id, created_at, updated_at, attachments[]}
-  cases[]:     {id, client_id, document_type_id, title, status, data_json,
+  cases[]:     {id, client_id, document_type_id, title, status, data_json, time_budget_minutes,
                 lead_user_id, created_by_id, created_at, updated_at, closed_at, attachments[]}
   episodes[]:  {id, case_id, title, document_type_id, data_json, started_at, ended_at, created_by_id, created_at}
   goals[]:     {id, case_id, title, description, is_achieved, achieved_at, created_by_id,
@@ -63,6 +63,10 @@ entities:
 attachments[] (eingebettet unter client/event/case):
   {id, owner, original_filename, size, content_type, created_at, sha256}
 ```
+
+### Berichtseinstellungen
+
+Die Berichtskonfiguration ergänzt `configuration.report_display_settings` um `report_slug`, `is_visible`, `sort_order`, `columns` und `presentation`. `columns` ist eine Liste aus Einträgen `{key, shown}` für jede angebotene Spalte in der gespeicherten Reihenfolge; `shown` sagt, ob die Spalte gezeigt wird. Eine leere Liste verwendet die Standardspalten. Spalten, die ein Bericht später erhält, fehlen in der Liste und werden beim Anzeigen angehängt. `presentation` speichert `table` oder `bar` für die Vorschau.
 
 ## Anhänge
 

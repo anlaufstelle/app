@@ -29,12 +29,17 @@
         {% trans "Ausweg: im Papierkorb entweder „Jetzt endgültig anonymisieren“ (entfernt die blockierenden Werte unwiderruflich, ohne den Datensatz wieder sichtbar zu machen) oder „Wiederherstellen“ und den Datensatz anschließend bearbeiten. Ohne Eingriff fällt die Blockade nach Ablauf der Papierkorb-Frist von selbst weg." %}
     </p>
     <div class="flex flex-wrap items-center gap-x-4 gap-y-1">
-        {% if client_trashed_count %}
+        {% if client_trashed_count and "clients" in user.facility_features %}
         <a href="{% url 'core:client_trash' %}" class="text-[13px] text-accent font-semibold hover:underline" data-testid="config-delete-trash-link">
             {% trans "Papierkorb öffnen" %}
         </a>
+        {% elif client_trashed_count %}
+        {# Without People the person trash answers 404; restore and anonymise stay in the privacy area (Refs #2796). #}
+        <a href="{% url 'core:privacy_clients' %}" class="text-[13px] text-accent font-semibold hover:underline" data-testid="config-delete-trash-link">
+            {% trans "Betroffenenrechte" %}
+        </a>
         {% endif %}
-        {% if case_trashed_count %}
+        {% if case_trashed_count and "cases" in user.facility_features %}
         <a href="{% url 'core:case_trash' %}" class="text-[13px] text-accent font-semibold hover:underline" data-testid="config-delete-case-trash-link">
             {% trans "Fall-Papierkorb öffnen" %}
         </a>

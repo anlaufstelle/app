@@ -4,8 +4,11 @@ import logging
 
 from django.contrib.postgres.search import TrigramSimilarity
 from django.db.models import Q
+from django.db.models.functions import Collate
 
+from core.constants import PERSON_LIST_COLLATION
 from core.models import Client, Event
+from core.modules import module_enabled
 from core.services.compliance import allowed_sensitivities_for_user
 from core.services.workitem_visibility import readable_person_filter
 
@@ -28,7 +31,12 @@ def client_search_queryset(facility, query):
     kappt. Eine zweite, handgepflegte Filterkette waere genau die Stelle, an
     der der Papierkorb-Filter beim naechsten Mal wieder fehlt.
     """
-    return Client.objects.for_facility(facility).filter(pseudonym__ilike=query, is_active=True, is_deleted=False)
+    # Refs #2983: hits in the order of the person list (German rules).
+    return (
+        Client.objects.for_facility(facility)
+        .filter(pseudonym__ilike=query, is_active=True, is_deleted=False)
+        .order_by(Collate("pseudonym", PERSON_LIST_COLLATION), "pk")
+    )
 
 
 def event_search_queryset(facility, user, query):
@@ -47,7 +55,7 @@ def event_search_queryset(facility, user, query):
     return (
         Event.objects.for_facility(facility)
         .filter(is_deleted=False, document_type__sensitivity__in=allowed_sens)
-        .filter(readable_person_filter())
+        .filter(readable_person_filter(facility))
         .filter(Q(client__pseudonym__ilike=query) | Q(search_text__ilike=query))
         .select_related("document_type", "client")
     )
@@ -66,7 +74,7 @@ def search_result_counts(facility, user, query):
     if not query or len(query) < MIN_QUERY_LENGTH:
         return {"clients": 0, "events": 0}
     return {
-        "clients": client_search_queryset(facility, query).count(),
+        "clients": client_search_queryset(facility, query).count() if module_enabled(facility, "clients") else 0,
         "events": event_search_queryset(facility, user, query).count(),
     }
 
@@ -87,7 +95,7 @@ def search_clients_and_events(facility, user, query, max_clients=20, max_events=
     if not query:
         return [], []
 
-    clients = list(client_search_queryset(facility, query)[:max_clients])
+    clients = list(client_search_queryset(facility, query)[:max_clients]) if module_enabled(facility, "clients") else []
     events = list(event_search_queryset(facility, user, query)[:max_events])
 
     return clients, events
@@ -110,7 +118,7 @@ def search_similar_clients(facility, query, exclude_pks=None, max_results=10, th
     Refs #1803: ``is_deleted=False`` — der Papierkorb ist auch fuer den
     Fuzzy-Zweig unsichtbar (siehe ``search_clients_and_events``).
     """
-    if not query or len(query) < 2:
+    if not query or len(query) < 2 or not module_enabled(facility, "clients"):
         return []
 
     if threshold is None:

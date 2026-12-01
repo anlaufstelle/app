@@ -11,13 +11,17 @@
 | Principle | Reference | For |
 |---|---|---|
 | Art. 5(1)(b) Purpose limitation — search scope | [ADR-043](../adr/043-suchraum-volltextsuche.md) — search queries are deliberately **not** logged (rationale + residual risk), the case frame stays deliberately open to every staff member; five rules for any extension of the search scope | [Auditor] [Dev] |
-| Art. 5(1)(c) Data minimization | [ADR-023](../adr/023-k-anonymization-statistik.md) · [`external_report.py`](../../src/core/services/dashboard/external_report.py) | [Auditor] [Dev] |
+| Art. 5(1)(c) Data minimization | [ADR-023](../adr/023-k-anonymization-statistik.md) · [`external_report.py`](../../src/core/reporting/external_report.py) · [Report display after disclosure protection](security-notes.md#report-display-after-disclosure-protection) | [Auditor] [Dev] |
 | Art. 5(1)(e) Storage limitation | [ADR-021](../adr/021-retention-modell.md) · **Attachments:** `DocumentType.retention_days` is **event-only** — client- and case-owned files have no retention period of their own, they follow the owner's lifecycle ([ADR-039](../adr/039-owner-generische-dateianhaenge.md)) | [Auditor] [Dev] [Operator] |
 | Art. 5(1)(e) Storage limitation — handover note | **Manual shift note** (#2042): its own, deliberately short period `Settings.retention_handover_notes_days` (default 90 days), **physical** deletion by `enforce_retention` ([`retention/enforcement.py`](../../src/core/retention/enforcement.py)) — no trash, no legal hold. See the "Handover note" section below | [Auditor] [Dev] [Operator] |
 | Art. 5(1)(f) Integrity & confidentiality | [ADR-006](../adr/006-fernet-field-encryption.md) · [ADR-007](../adr/007-auditlog-append-only.md) · [ADR-014](../adr/014-encrypted-file-vault.md) · (DE: [security-notes.md](../security-notes.md)) | [Auditor] [Dev] |
 | Art. 5(2) Accountability | [ADR-007](../adr/007-auditlog-append-only.md) · [Processing register](../../src/core/dsgvo_templates/verarbeitungsverzeichnis.md) · **what the audit log does not record** (ordinary list, detail and search requests): [ADR-043](../adr/043-suchraum-volltextsuche.md), [Admin Guide § 7.4](admin-guide.md#74-audit-log) | [Auditor] |
 
 ## B. Data subject rights (Art. 12–22 GDPR)
+
+Under **Privacy → Data subject rights**, managers and application support can find stored people by pseudonym, also while the **People** module is turned off (anonymous mode). Access and portability exports, rectification, erasure requests, processing restrictions and legal holds are available here; both exports require re-authentication. Retention periods and existing holds continue to apply in anonymous mode. The access report lists attachments with their metadata; only the download in the record releases the file itself. If the **Files** module or the record's module is turned off for this, application support turns it on temporarily to release the file.
+
+The underlying procedures cover attachments, rectification, search, case deletion, record merging and age groups. [ADR 039](../adr/039-owner-generische-dateianhaenge.md), [ADR 041](../adr/041-berichtigungsworkflow-intern.md), [ADR 043](../adr/043-suchraum-volltextsuche.md), [ADR 044](../adr/044-fall-loeschpfad.md), [ADR 045](../adr/045-personen-merge.md), [ADR 047](../adr/047-altersgruppen-systemweit-fix.md).
 
 | Right | Reference | For |
 |---|---|---|
@@ -68,6 +72,8 @@
 
 The handover shows one free-text field per shift -- what the outgoing worker wants the incoming one to know. The data-protection assessment is given here in full because it deliberately deviates from the rest of the data model in several places.
 
+When a facility administrator disables the module, its handover views and editing are hidden. Existing notes remain encrypted until their retention period expires. Key rotation and retention cleanup continue. The GDPR package reports the retention period.
+
 | Aspect | Rule | For |
 |---|---|---|
 | Data category | Unstructured free text written by a staff member about the course of a shift. **No client reference in the schema** -- the `ShiftHandoverNote` model carries no client or case foreign key; besides facility, shift date and time window it refers to the staff member who wrote it and the one who last changed it (`author`, `updated_by`; set to empty when the account is deleted). The text *may* name people; the user guide and the field hint therefore require the same pseudonyms as the rest of the documentation | [Auditor] [Operator] |
@@ -93,5 +99,5 @@ Definitions (PII, k-anonymity, k-anon retention, pseudonymization, legal hold, s
 
 <!-- translation-source: docs/datenschutz.md -->
 <!-- translation-version: v0.99.12 -->
-<!-- translation-date: 2026-10-07 -->
-<!-- source-hash: bd36085b691e01235ff1ea7ef35eb75598eb60b8 -->
+<!-- translation-date: 2026-11-30 -->
+<!-- source-hash: 81876ad46155a1bf79d698a7741f1ad898f94a5f -->
