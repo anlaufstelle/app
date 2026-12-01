@@ -39,6 +39,10 @@ STAFF_PLUS = frozenset({"facility_admin", "lead", "staff"})
 LEAD_PLUS = frozenset({"facility_admin", "lead"})
 ADMIN_ONLY = frozenset({"facility_admin"})
 SUPER_ONLY = frozenset({"super_admin"})
+
+#: Text field probed by ``core:free_text_review_target``. The live audit harvests
+#: ``sample_event`` with non-blank text in exactly this field (Refs #3121).
+FREE_TEXT_REVIEW_FIELD_KEY = "notiz"
 SYSTEM_LIST_KINDS = frozenset(
     {"system_audit", "system_holds", "system_lockouts", "system_organization", "system_retention"}
 )
@@ -222,8 +226,12 @@ EXPECTATIONS = (
         "free-text-review",
         get=LEAD_PLUS,
         post=LEAD_PLUS,
-        url_kwargs=(("target_type", "Event"), ("target_id", "sample_event.pk"), ("field_key", "notiz")),
-        idor=(("target_type", "Event"), ("target_id", "foreign_event.pk"), ("field_key", "notiz")),
+        url_kwargs=(
+            ("target_type", "Event"),
+            ("target_id", "sample_event.pk"),
+            ("field_key", FREE_TEXT_REVIEW_FIELD_KEY),
+        ),
+        idor=(("target_type", "Event"), ("target_id", "foreign_event.pk"), ("field_key", FREE_TEXT_REVIEW_FIELD_KEY)),
         extra_ok=(422,),
     ),
     E(

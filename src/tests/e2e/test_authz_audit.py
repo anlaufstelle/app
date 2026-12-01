@@ -164,6 +164,8 @@ def audit_context(base_url, medium_seed):
         helpers.prepare_audit_objects(conn, fac2)
         ids_fac1 = helpers.harvest_ids(conn, fac1)
         ids_fac2 = helpers.harvest_ids(conn, fac2)
+        helpers.require_audit_samples(ids_fac1, fac1)
+        helpers.require_audit_samples(ids_fac2, fac2)
         milestone_snapshot = _snapshot_milestone(conn, ids_fac1["milestone"])
         attachment_snapshot = _snapshot_attachment_chain(conn, ids_fac1["authz_attachment"])
         case_event_case_id = _snapshot_case_event_case(conn, ids_fac1["case_event"])

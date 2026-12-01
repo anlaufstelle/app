@@ -14,7 +14,7 @@ from django.db import DatabaseError, connection
 from django.urls import get_resolver, reverse
 from django.urls.resolvers import URLPattern, URLResolver
 
-from tests._authz_expectations import EXPECTATIONS, MUTATION_PROBE_DATA, ROLES
+from tests._authz_expectations import EXPECTATIONS, FREE_TEXT_REVIEW_FIELD_KEY, MUTATION_PROBE_DATA, ROLES
 from tests._rbac_helpers import resolve_fixture_kwargs
 from tests.e2e import _authz_audit_helpers as helpers
 
@@ -227,6 +227,19 @@ class TestPrepareAuditObjectsEnsuresTheAnchors:
         helpers.prepare_audit_objects(connection, facility.pk)
         return helpers.harvest_ids(connection, facility.pk)
 
+    @staticmethod
+    def _trash_anchor(facility, user):
+        """Person with the smallest id: preparation step 1 trashes it, not the sample's person."""
+        from core.models import Client
+
+        return Client.objects.create(
+            id=uuid.UUID(int=0),
+            facility=facility,
+            contact_stage=Client.ContactStage.IDENTIFIED,
+            pseudonym="Trash-01",
+            created_by=user,
+        )
+
     def test_creates_one_open_import_job_for_the_facility(self, facility, admin_user):
         from core.models import ImportJob
 
@@ -274,6 +287,73 @@ class TestPrepareAuditObjectsEnsuresTheAnchors:
         bound = Event.objects.get(pk=ids["case_event"])
         assert bound.case_id == ids["case_open"]
         assert bound.created_by_id == lead_user.pk
+
+    def test_sample_event_carries_the_reviewed_free_text(
+        self, facility, admin_user, lead_user, sample_event, authz_attachment
+    ):
+        """``free_text_review_target`` reads one field of ``sample_event`` (Refs #3121).
+
+        The review view answers 404 when that field is blank. The seed fills it
+        on only part of the events, so the old pick (attachment first, then the
+        random primary key) produced four false findings in about four runs of
+        ten. Here an event without the text sorts first and holds the
+        attachment, which is exactly what the old pick preferred.
+        """
+        from core.models import Attachment, Client, Event
+        from core.services.free_text_review import get_entry
+
+        # The review hides events of trashed persons, so an event with text of
+        # the person trashed in preparation step 1 must lose too.
+        trashed = self._trash_anchor(facility, lead_user)
+        Event.objects.create(
+            id=uuid.UUID(int=2),
+            facility=facility,
+            client=trashed,
+            document_type=sample_event.document_type,
+            occurred_at=sample_event.occurred_at,
+            data_json={"dauer": 5, FREE_TEXT_REVIEW_FIELD_KEY: "Text of a trashed person"},
+            created_by=lead_user,
+        )
+        bare = Event.objects.create(
+            id=uuid.UUID(int=1),
+            facility=facility,
+            document_type=sample_event.document_type,
+            occurred_at=sample_event.occurred_at,
+            data_json={"dauer": 5},
+            created_by=lead_user,
+        )
+        Attachment.objects.filter(pk=authz_attachment.pk).update(event=bare)
+
+        ids = self._prepare(facility)
+        self._prepare(facility)
+
+        assert Client.objects.get(pk=trashed.pk).is_deleted
+        assert ids["sample_event"] == sample_event.pk
+        # attachment_download combines both ids; they must stay on one event.
+        assert Attachment.objects.get(pk=ids["authz_attachment"]).event_id == sample_event.pk
+        assert Event.objects.get(pk=sample_event.pk).created_by_id == lead_user.pk
+        for user in (admin_user, lead_user):
+            entry = get_entry(facility, user, "Event", ids["sample_event"], FREE_TEXT_REVIEW_FIELD_KEY)
+            assert entry.text == "Testnotiz"
+
+    def test_missing_review_text_stops_the_harvest_with_a_clear_message(self, facility, lead_user, sample_event):
+        """Without a fitting event the audit stops instead of reporting false 404 findings."""
+        from core.models import Event
+
+        self._trash_anchor(facility, lead_user)
+        Event.objects.filter(pk=sample_event.pk).update(data_json={"dauer": 15, FREE_TEXT_REVIEW_FIELD_KEY: "  "})
+
+        ids = self._prepare(facility)
+
+        assert ids["sample_event"] is None
+        with pytest.raises(RuntimeError, match=f"sample_event.*{FREE_TEXT_REVIEW_FIELD_KEY}"):
+            helpers.require_audit_samples(ids, facility.pk)
+
+    def test_harvested_samples_pass_the_check(self, facility, lead_user, sample_event):
+        self._trash_anchor(facility, lead_user)
+        ids = self._prepare(facility)
+
+        assert helpers.require_audit_samples(ids, facility.pk) is None
 
     def test_keeps_an_existing_field_group(self, facility, sample_event, doc_type_field, field_group):
         from core.models import FieldGroup

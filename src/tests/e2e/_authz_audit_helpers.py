@@ -7,6 +7,8 @@ from pathlib import Path
 import psycopg
 import requests
 
+from tests._authz_expectations import FREE_TEXT_REVIEW_FIELD_KEY
+
 from ._helpers import SEED_PASSWORD
 
 PASSWORD = SEED_PASSWORD
@@ -241,17 +243,57 @@ _EVENT_CONTRACT_WHERE = (
     "e.is_deleted = false AND dt.sensitivity = 'normal' AND (e.client_id IS NULL OR cl.contact_stage != 'qualified')"
 )
 
-# Erstes vertragskonformes Event (außer Owner) — Events MIT aktuellem
-# Attachment bevorzugt, damit sample_event und authz_attachment auf dasselbe
-# Event zeigen (attachment_download nutzt beide Kwargs zusammen).
+# sample_event also feeds ``core:free_text_review_target``, which answers 404
+# unless the event holds non-blank text in the probed field (same rule as
+# ``core.services.free_text_review``: unencrypted text/textarea field of the
+# document type, JSON string with a non-space character, no trashed or inactive
+# person — step 1 of the preparation trashes a client). The seed fills that
+# field on only part of the events, so without this condition the pick by
+# random primary key produced false findings (Refs #3121). The key comes from
+# the expectation table and is embedded as a literal, hence the slug check.
+assert FREE_TEXT_REVIEW_FIELD_KEY.replace("-", "").replace("_", "").isalnum()
+_REVIEW_TARGET_WHERE = f"""
+    (e.client_id IS NULL OR (cl.is_deleted = false AND cl.is_active = true))
+    AND jsonb_typeof(e.data_json -> '{FREE_TEXT_REVIEW_FIELD_KEY}') = 'string'
+    AND e.data_json ->> '{FREE_TEXT_REVIEW_FIELD_KEY}' ~ '[^[:space:]]'
+    AND EXISTS (
+        SELECT 1 FROM core_documenttypefield rf
+        JOIN core_fieldtemplate rt ON rt.id = rf.field_template_id
+        WHERE rf.document_type_id = e.document_type_id AND rt.slug = '{FREE_TEXT_REVIEW_FIELD_KEY}'
+          AND rt.field_type IN ('text', 'textarea') AND rt.is_encrypted = false
+    )
+"""
+_SAMPLE_EVENT_WHERE = f"{_EVENT_CONTRACT_WHERE} AND {_REVIEW_TARGET_WHERE}"
+# Events with a current attachment first, so that sample_event and
+# authz_attachment point at the same event (attachment_download combines both
+# kwargs). One fragment for the preparation and both harvest queries.
+_SAMPLE_EVENT_ORDER = """
+    ORDER BY EXISTS (
+        SELECT 1 FROM core_attachment a_cur WHERE a_cur.event_id = e.id AND a_cur.is_current
+    ) DESC, e.id
+"""
+_LEAD_OWNED_EVENT = (
+    "e.created_by_id IN (SELECT u.id FROM core_user u WHERE u.role = 'lead' AND u.facility_id = %(fac)s)"
+)
+
+# Erstes vertragskonformes Event (außer Owner).
 _CONFORMABLE_EVENT = f"""
     SELECT e.id FROM core_event e
     JOIN core_documenttype dt ON dt.id = e.document_type_id
     LEFT JOIN core_client cl ON cl.id = e.client_id
-    WHERE e.facility_id = %(fac)s AND {_EVENT_CONTRACT_WHERE}
-    ORDER BY EXISTS (
-        SELECT 1 FROM core_attachment a WHERE a.event_id = e.id AND a.is_current
-    ) DESC, e.id
+    WHERE e.facility_id = %(fac)s AND {_SAMPLE_EVENT_WHERE}
+    {_SAMPLE_EVENT_ORDER}
+    LIMIT 1
+"""  # noqa: S608 — nur statische Fragmente, keine Userdaten.
+
+# The harvested sample: the conforming event after preparation step 2 set its
+# owner to lead.
+_SAMPLE_EVENT = f"""
+    SELECT e.id FROM core_event e
+    JOIN core_documenttype dt ON dt.id = e.document_type_id
+    LEFT JOIN core_client cl ON cl.id = e.client_id
+    WHERE e.facility_id = %(fac)s AND {_SAMPLE_EVENT_WHERE} AND {_LEAD_OWNED_EVENT}
+    {_SAMPLE_EVENT_ORDER}
     LIMIT 1
 """  # noqa: S608 — nur statische Fragmente, keine Userdaten.
 
@@ -470,8 +512,9 @@ def prepare_audit_objects(conn, fac_id):
        core:event_update (STAFF_PLUS) / core:event_delete (LEAD_PLUS) gelten
        aber nur, wenn der Matrix-Akteur NIE Owner ist und die Sensitivität
        NORMAL ist (Unit-Fixture-Vertrag). Daher: Owner des ersten
-       NORMAL-Events (Attachment bevorzugt, kein QUALIFIED-Client) auf den
-       lead der Facility setzen. Unbedingt (ohne NOT-EXISTS-Guard), damit
+       NORMAL-Events (Attachment bevorzugt, kein QUALIFIED-Client, Text im
+       Prüffeld von core:free_text_review_target) auf den lead der Facility
+       setzen. Unbedingt (ohne NOT-EXISTS-Guard), damit
        garantiert das Attachment-präferierte Event konform ist —
        deterministisches Ziel + fester Wert = idempotent.
     3. Vertragskonformes authz_attachment: der Seed hängt Attachments NUR an
@@ -564,10 +607,7 @@ def prepare_audit_objects(conn, fac_id):
             JOIN core_event e ON e.id = a2.event_id
             JOIN core_documenttype dt ON dt.id = e.document_type_id
             LEFT JOIN core_client cl ON cl.id = e.client_id
-            WHERE a2.is_current AND e.facility_id = %(fac)s AND {_EVENT_CONTRACT_WHERE}
-              AND e.created_by_id IN (
-                  SELECT u.id FROM core_user u WHERE u.role = 'lead' AND u.facility_id = %(fac)s
-              )
+            WHERE a2.is_current AND e.facility_id = %(fac)s AND {_SAMPLE_EVENT_WHERE} AND {_LEAD_OWNED_EVENT}
         )
         """,  # noqa: S608
         params,
@@ -753,17 +793,7 @@ HARVEST_SQL = {
           AND e.created_by_id IN (SELECT u.id FROM core_user u WHERE u.role = 'lead' AND u.facility_id = %(fac)s)
         ORDER BY e.id LIMIT 1
     """,  # noqa: S608
-    "sample_event": f"""
-        SELECT e.id FROM core_event e
-        JOIN core_documenttype dt ON dt.id = e.document_type_id
-        LEFT JOIN core_client cl ON cl.id = e.client_id
-        WHERE e.facility_id = %(fac)s AND {_EVENT_CONTRACT_WHERE}
-          AND e.created_by_id IN (SELECT u.id FROM core_user u WHERE u.role = 'lead' AND u.facility_id = %(fac)s)
-        ORDER BY EXISTS (
-            SELECT 1 FROM core_attachment a WHERE a.event_id = e.id AND a.is_current
-        ) DESC, e.id
-        LIMIT 1
-    """,  # noqa: S608
+    "sample_event": _SAMPLE_EVENT,
     # %(case_open)s: an den geernteten case_open gepinnt (siehe oben) — die
     # Erwartungs-Tabelle baut die URLs aus case_open.pk + Kind-PK zusammen.
     "episode": (
@@ -786,17 +816,7 @@ HARVEST_SQL = {
     # attachment_download kombiniert sample_event.pk + authz_attachment.pk.
     "authz_attachment": f"""
         SELECT a.id FROM core_attachment a
-        WHERE a.is_current AND a.event_id = (
-            SELECT e.id FROM core_event e
-            JOIN core_documenttype dt ON dt.id = e.document_type_id
-            LEFT JOIN core_client cl ON cl.id = e.client_id
-            WHERE e.facility_id = %(fac)s AND {_EVENT_CONTRACT_WHERE}
-              AND e.created_by_id IN (SELECT u.id FROM core_user u WHERE u.role = 'lead' AND u.facility_id = %(fac)s)
-            ORDER BY EXISTS (
-                SELECT 1 FROM core_attachment a2 WHERE a2.event_id = e.id AND a2.is_current
-            ) DESC, e.id
-            LIMIT 1
-        )
+        WHERE a.is_current AND a.event_id = ({_SAMPLE_EVENT})
         ORDER BY a.id LIMIT 1
     """,  # noqa: S608
     # M24 (Refs #1738): personen-/fall-eigene Anhaenge. Beide Downloads
@@ -949,6 +969,22 @@ FOREIGN_ALIASES = {
     # M4 Import (Refs #1060).
     "foreign_import_job": "import_job",
 }
+
+
+#: Samples without which allowed cells would turn into false 404 findings.
+_REQUIRED_SAMPLES = {
+    "sample_event": (
+        "no contract-conforming event with non-blank text in the field "
+        f"{FREE_TEXT_REVIEW_FIELD_KEY!r} (core:free_text_review_target)"
+    ),
+}
+
+
+def require_audit_samples(ids, fac_id):
+    """Stop the audit at harvest time when a required sample is missing (Refs #3121)."""
+    missing = [f"{name}: {reason}" for name, reason in _REQUIRED_SAMPLES.items() if ids.get(name) is None]
+    if missing:
+        raise RuntimeError(f"AuthZ audit harvest for facility {fac_id} found no " + "; ".join(missing))
 
 
 def harvest_ids(conn, fac_id):
