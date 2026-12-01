@@ -137,6 +137,7 @@ def _snapshot_checks() -> list[ComplianceCheck]:
             ]
         first_run = next_snapshot_run(installed_at)
         overdue = now >= first_run + SNAPSHOT_RUN_GRACE
+        first = _("Erster geplanter Lauf nach der Installation: %(date)s.") % {"date": _format_run(first_run)}
         return [
             ComplianceCheck(
                 key=key,
@@ -148,16 +149,13 @@ def _snapshot_checks() -> list[ComplianceCheck]:
                     if overdue
                     else _("Noch kein erfolgreicher Snapshot-Lauf.")
                 ),
-                detail=_("Erster geplanter Lauf nach der Installation: %(date)s. %(schedule)s")
-                % {"date": _format_run(first_run), "schedule": schedule},
+                detail=f"{first} {schedule}",
                 action_hint=_cron_action_hint() if overdue else _initial_run_hint(),
             )
         ]
     age_days = (now - entry.timestamp).days
-    detail = _("Letzter Lauf: %(timestamp)s. %(schedule)s") % {
-        "timestamp": f"{entry.timestamp:%Y-%m-%d %H:%M}",
-        "schedule": schedule,
-    }
+    last_run = _("Letzter Lauf: %(timestamp)s") % {"timestamp": f"{entry.timestamp:%Y-%m-%d %H:%M}"}
+    detail = f"{last_run}. {schedule}"
     if age_days <= 35:
         return [
             ComplianceCheck(

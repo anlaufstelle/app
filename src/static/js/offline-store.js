@@ -380,7 +380,10 @@
                 const candidate = params.get("document_type");
                 documentType = candidate && _CANONICAL_UUID_RE.test(candidate) ? candidate : null;
                 window = tallyWindow(params.get("tally_window_start"), params.get("tally_window_end"));
-                windowFilter = params.get("time_filter") || "all";
+                // The direct form of the full Zeitstrom page sends no time
+                // filter; the server then takes the live shift, so only the
+                // window bounds place such a stroke (Refs #2988).
+                windowFilter = params.get("time_filter") || "";
             } catch (_e) {
                 /* kaputter Body bleibt als unzuordenbarer Queue-Zustand sichtbar */
             }
@@ -390,7 +393,7 @@
             if (currentWindow && window && (
                 currentWindow.windowStart !== window.windowStart ||
                 currentWindow.windowEnd !== window.windowEnd ||
-                (snapshot.time_filter?.id || "all") !== windowFilter
+                (windowFilter && (snapshot.time_filter?.id || "all") !== windowFilter)
             )) {
                 const key = JSON.stringify(window);
                 const state = otherWindows.get(key) || {...window, pending: 0, blocked: 0};

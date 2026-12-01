@@ -362,7 +362,7 @@ def _capture_task_offline_by_click(page, base_url, title: str) -> None:
     page.evaluate("window.dispatchEvent(new Event('offline'))")
     form = page.locator("form[data-live-offline-create='workitem']")
     form.locator("input[name='title']").fill(title)
-    form.get_by_role("button", name="Speichern", exact=True).click()
+    form.locator("button[type='submit']:not([name])").first.click()
     expect(page.locator("[data-live-offline-status]")).to_contain_text("Offline gespeichert")
     assert page.url == f"{base_url}/workitems/new/", page.url
     assert _raw_new_entry_count(page) == 1, "the task must be stored as a new local entry"

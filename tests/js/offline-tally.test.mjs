@@ -145,6 +145,39 @@ describe("verschluesselter Tally-Queue-State", () => {
         }]);
     });
 
+    it("counts a stroke without a time filter in the body for the active shift window", async () => {
+        // The direct form of the full Zeitstrom page carries only the window
+        // bounds; the server takes the shift from the live context.
+        const active = {...facilityBundle().tally, time_filter: {id: "shift-night", label: "Nacht"},
+            window_start: "2026-11-30T22:00:00+01:00", window_end: "2026-12-01T08:00:00+01:00"};
+        const sameWindow = {...active, time_filter: null};
+        const otherShift = {...active, time_filter: {id: "shift-other"}};
+        const olderWindow = {...sameWindow, window_start: "2026-11-29T22:00:00+01:00",
+            window_end: "2026-11-30T08:00:00+01:00"};
+        for (const tally of [sameWindow, otherShift, olderWindow]) {
+            const body = new URLSearchParams({
+                document_type: TYPE_A,
+                idempotency_key: `key-${Math.random().toString(16).slice(2)}`,
+                tally_window_start: tally.window_start,
+                tally_window_end: tally.window_end,
+            });
+            if (tally.time_filter) body.set("time_filter", tally.time_filter.id);
+            await store.putEncrypted("queue", {
+                url: TALLY_URL, createdAt: Date.now(), retryAfter: 0, localStatus: null,
+                data: {method: "POST", body: body.toString(),
+                    headers: {"content-type": "application/x-www-form-urlencoded"}},
+            });
+        }
+
+        const state = await store.listTallyQueueState(active);
+
+        expect(state.byDocumentType[TYPE_A]).toEqual({pending: 1, blocked: 0});
+        expect(state.otherWindows).toEqual([
+            {windowStart: "2026-11-30T21:00:00.000Z", windowEnd: "2026-12-01T07:00:00.000Z", pending: 1, blocked: 0},
+            {windowStart: "2026-11-29T21:00:00.000Z", windowEnd: "2026-11-30T07:00:00.000Z", pending: 1, blocked: 0},
+        ]);
+    });
+
     it("behandelt nicht-kanonische und Prototype-Typ-IDs als unzuordenbar", async () => {
         await queueRow("not-a-uuid", null);
         await queueRow("__proto__", "dead");

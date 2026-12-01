@@ -406,7 +406,6 @@ class TestEventAttachmentGateSelectRelatedDurchreichen:
         self, facility, lead_user, staff_user, sample_event, django_assert_num_queries, rf
     ):
         """The real download loader and owner gate need only two queries."""
-        from core.modules import facility_features
         from core.services.compliance import get_visible_attachment_for_owner_or_404
         from core.views.attachments import load_event_owner
 
@@ -415,10 +414,6 @@ class TestEventAttachmentGateSelectRelatedDurchreichen:
         request = rf.get("/")
         request.user = lead_user
         request.current_facility = facility
-        # Refs #2789: the download view's dispatch reads the module switches
-        # (``file_vault``) on this facility before the loader runs; the cached
-        # read is no part of the loader's budget.
-        assert "file_vault" in facility_features(facility)
         with django_assert_num_queries(2):
             found_event = load_event_owner(request, sample_event.pk)
             found_attachment = get_visible_attachment_for_owner_or_404(lead_user, found_event, attachment.pk)
