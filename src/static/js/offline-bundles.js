@@ -439,25 +439,6 @@
         };
     }
 
-    // Refs #2983: the order of the online person list, German rules with
-    // numbers by value (ICU collation de_natural, locale de-u-kn, migration
-    // 0254); code points where the collator sees two names as equal, like
-    // PostgreSQL's deterministic collation. Same collator in
-    // offline-client-list.js.
-    const PERSON_ORDER = new Intl.Collator("de", { numeric: true });
-
-    function comparePseudonyms(left, right) {
-        const order = PERSON_ORDER.compare(left, right);
-        if (order || left === right) return order;
-        const a = Array.from(left);
-        const b = Array.from(right);
-        for (let i = 0; i < Math.min(a.length, b.length); i++) {
-            const difference = a[i].codePointAt(0) - b[i].codePointAt(0);
-            if (difference) return difference;
-        }
-        return a.length - b.length;
-    }
-
     async function listOfflineClients() {
         if (!(await allowsCachedClients())) return [];
         // Return a thin list (pk + lastSynced) without decrypting every
@@ -529,7 +510,7 @@
                 isActive: client.is_active !== false,
             });
         }
-        out.sort((a, b) => comparePseudonyms(a.pseudonym || "", b.pseudonym || ""));
+        out.sort((a, b) => (a.pseudonym || "").localeCompare(b.pseudonym || "", "de"));
         return out;
     }
 

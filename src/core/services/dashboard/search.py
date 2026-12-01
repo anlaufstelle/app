@@ -4,9 +4,7 @@ import logging
 
 from django.contrib.postgres.search import TrigramSimilarity
 from django.db.models import Q
-from django.db.models.functions import Collate
 
-from core.constants import PERSON_LIST_COLLATION
 from core.models import Client, Event
 from core.modules import module_enabled
 from core.services.compliance import allowed_sensitivities_for_user
@@ -31,12 +29,7 @@ def client_search_queryset(facility, query):
     kappt. Eine zweite, handgepflegte Filterkette waere genau die Stelle, an
     der der Papierkorb-Filter beim naechsten Mal wieder fehlt.
     """
-    # Refs #2983: hits in the order of the person list (German rules).
-    return (
-        Client.objects.for_facility(facility)
-        .filter(pseudonym__ilike=query, is_active=True, is_deleted=False)
-        .order_by(Collate("pseudonym", PERSON_LIST_COLLATION), "pk")
-    )
+    return Client.objects.for_facility(facility).filter(pseudonym__ilike=query, is_active=True, is_deleted=False)
 
 
 def event_search_queryset(facility, user, query):

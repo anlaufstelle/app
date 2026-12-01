@@ -651,7 +651,7 @@ Each person has a **contact stage**:
 | **Pseudonym only** | Only the pseudonym is stored, plus the age group |
 | **With additional details** | Additional personal details are stored (restricted access, opening the person detail page (once per page request) is logged) |
 
-> **Note:** Opening the **detail page** (`/clients/<id>/`) of a person at the "With additional details" contact stage is logged (`VIEW_QUALIFIED`, once per page request). Free-text review, the edit form for the same person, an event, a case and a search result do not generate this `VIEW_QUALIFIED` entry. Person/case field filters and delivered dynamic person/case columns have the separate list audits described below.
+> **Note:** Opening the **detail page** (`/clients/<id>/`) of a person at the "With additional details" contact stage is logged (`VIEW_QUALIFIED`, once per page request), as is opening that person's page under **Privacy → Data subject rights** (`/datenschutz/betroffenenrechte/<id>/`). Free-text review, the edit form for the same person, an event, a case and a search result do not generate this `VIEW_QUALIFIED` entry. Person/case field filters and delivered dynamic person/case columns have the separate list audits described below.
 
 ### Creating a Person
 
@@ -1088,6 +1088,7 @@ For assignments without a reliable internet connection -- for example, outreach 
 - **Filter the timeline offline.** Select the date and documentation type to filter available local records. The tally shows the last confirmed server count and queued or rejected entries for their time window; a tally counted offline shows on its tile as “+1 is being sent”.
 - **Find people offline.** The header search matches pseudonyms from people you took offline. Deactivated people do not appear offline, just as online, and the number of hits is shown above the list. You can filter those records by contact stage and age group and change their sort order; the order matches the online list (dictionary order under German rules, also in the person selection of offline forms). A search from the address you opened stays available when you return from a person's record. Search text you enter offline stays in the open tab. If you open a personal view or a field filter, choose **Show local records** to open the person list with the locally available filters.
 - **Navigate offline.** The sidebar and mobile navigation mark your current section. **Create new** shows the actions your permissions and prepared data allow. Other destinations open when the server is reachable. The header shows the offline view, server outages, and changes waiting to sync.
+- **People deactivated later.** If a person you took offline is later deactivated or anonymized, the app removes them from the device at the next check with a connection, including their unsynced changes; without a connection they disappear after 48 hours at the latest, when the data taken offline expires.
 - **Filter and edit tasks offline.** The task list groups locally available tasks under **Open**, **In progress**, and **Done**. You can filter by type, priority, assignee, due date, and status. Open a task by its title to edit it if you have permission. This also works for standalone tasks. **Tasks** returns to the filtered list. If you have permission, you can change the status directly in the list. If someone changes the same task online in the meantime, your local changes appear under **Unsynced changes** for review.
 - You can **record new events** (via **"Document contact"**) and **edit existing ones**; entries are stored encrypted locally (AES-GCM-256; the key is derived from your password) and sent automatically once you are back online. **File attachments** cannot be captured offline -- add them once you are back online.
 - **Capture anywhere offline:** you no longer need an **open person dossier**. Offline, tap **"Document contact"** or **"Create task"** in the **"+" menu** (or open the forms `/events/new/` / `/workitems/new/` directly) -- a real capture form opens **at the usual address**: pick a document type, optionally assign a person you took offline, and save. The entry is stored encrypted locally and sent automatically at the next connection. If a contact or task form opened online is saved without a connection, it stores the entry locally as well; the status line then says “Saved offline – will sync the next time you're online.”
@@ -1182,7 +1183,7 @@ Effective sensitivity is the higher level of documentation type and field. Field
 
 ### Audit Log (Application support Only)
 
-The audit log (`/audit/`) automatically records security-relevant actions: sign-ins, opening detail pages of people with additional details (`VIEW_QUALIFIED`, once per page request), exports, deletions, and contact stage changes. It cannot be modified and serves traceability purposes in accordance with the GDPR. Access is granted to the Application support (`facility_admin`) for their own facility.
+The audit log (`/audit/`) automatically records security-relevant actions: sign-ins, opening the detail page or the data subject rights page of people with additional details (`VIEW_QUALIFIED`, once per page request), exports, deletions, and contact stage changes. It cannot be modified and serves traceability purposes in accordance with the GDPR. Access is granted to the Application support (`facility_admin`) for their own facility.
 
 ---
 
@@ -1427,5 +1428,5 @@ Phone, email, date and address patterns are detected heuristically and locally o
 
 <!-- translation-source: docs/user-guide.md -->
 <!-- translation-version: v0.99.12 -->
-<!-- source-hash: f18a7bc43953a24fd1897ad0a98108715afe6ceb -->
+<!-- source-hash: 5cf17e1a807d3a96d67ab830de6709dd0948a5e2 -->
 <!-- translation-date: 2026-12-01 -->

@@ -40,7 +40,7 @@ class TestUnifiedLayout:
     def test_mobile_content_visible(self, authenticated_page, base_url):
         page = authenticated_page
         page.set_viewport_size({"width": 375, "height": 812})
-        page.goto(f"{base_url}/timeline/")
+        page.goto(f"{base_url}/")
         assert page.locator("main#main-content").is_visible()
         expect(page.get_by_role("heading", name="Zeitstrom", level=1)).to_be_visible()
 

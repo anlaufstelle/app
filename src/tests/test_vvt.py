@@ -443,9 +443,6 @@ class TestEpisodeAndGoalEditsAreAudited:
 class TestQualifiedAccessClaimStaysScoped:
     """Keep qualified-read promises scoped to the person detail view.
 
-    The person page under privacy rights (``PrivacyClientDetailView``, for the
-    people module switched off, Refs #2796) shows the same person and writes it too.
-
     Event-only free-text reviews do not display qualified-person notes.
     The edit form, person list, review, event, case and search result do not write it.
     UI badges, legends and model help text are covered separately by
@@ -460,10 +457,10 @@ class TestQualifiedAccessClaimStaysScoped:
             and path.name != "audit.py"
             and "tests" not in path.parts
         )
-        assert hits == ["core/views/clients.py", "core/views/privacy_clients.py"], (
+        assert hits == ["core/views/clients.py"], (
             f"VIEW_QUALIFIED writers changed to {hits}; update the scoped promises "
-            "in the user guide, glossary and domain concept if the two person "
-            "detail views are no longer the only writers."
+            "in the user guide, glossary and domain concept if the person detail "
+            "view is no longer the only writer."
         )
 
     @pytest.mark.architecture

@@ -10,21 +10,13 @@ pytestmark = pytest.mark.e2e
 
 
 class TestDashboardStartseite:
-    """The role start page lives at /, the Zeitstrom at /timeline/ (Refs #2991)."""
+    """Zeitstrom ist die neue Startseite."""
 
     @pytest.mark.smoke
-    def test_home_address_opens_the_start_page(self, authenticated_page, base_url):
+    def test_zeitstrom_is_start_page(self, authenticated_page):
         page = authenticated_page
-        page.goto(f"{base_url}/")
-        expect(page.get_by_test_id("operational-dashboard")).to_be_visible()
-        expect(page.locator("main#main-content h1")).to_have_text("Startseite")
-        assert page.url == f"{base_url}/"
-
-    @pytest.mark.smoke
-    def test_zeitstrom_has_its_own_address(self, authenticated_page, base_url):
-        page = authenticated_page
-        page.goto(f"{base_url}/timeline/")
-        expect(page.locator("main#main-content h1")).to_have_text("Zeitstrom")
+        assert page.url.endswith("/")
+        assert page.locator("h1").inner_text() == "Zeitstrom"
 
 
 class TestGlobalSearch:

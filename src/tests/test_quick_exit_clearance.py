@@ -214,10 +214,16 @@ class TestFullWidthNoticesKeepTheRightEdgeFree:
         classes = _classes(page.bar_parent)
         assert {"sticky", "top-0", "md:ml-60"} <= classes
 
-    def test_offline_shell_status_bar(self, client, settings_obj):
-        """Refs #2984: the shell shares the online header and navigation; the bars keep the same reserve."""
-        page = _parse(client.get(reverse("core:offline_client_shell")).content.decode())
+    def test_offline_shell_status_bar_and_navigation(self, client, settings_obj):
+        html = client.get(reverse("core:offline_client_shell")).content.decode()
+        page = _parse(html)
         self._assert_bars_carry_the_reserve(page)
+        nav_inner = re.search(r'<nav[^>]*data-testid="offline-nav".*?<div class="([^"]+)"', html, re.S)
+        assert nav_inner, "the offline shell must render its navigation"
+        self._assert_reserve(set(nav_inner.group(1).split()))
+        # The content below the navigation (>= 60 px high) starts beneath the button.
+        assert "min-h-[44px]" in html[nav_inner.start() : nav_inner.end() + 600]
+        assert "py-2" in nav_inner.group(1)
 
     def test_demo_notice(self, client, staff_user, settings_obj):
         client.force_login(staff_user)

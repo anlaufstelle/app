@@ -45,7 +45,6 @@ class ExampleBackend(DatasetBackend):
 
     name = _("Beispiel: Ereignisse je Dokumentationstyp")
     disclosure_dimensions = frozenset({"event_counts"})
-    value_columns = frozenset({"count"})
     description = _("Zählt die Ereignisse des Zeitraums je Dokumentationstyp.")
     snapshot_enabled = False
     bar_chart_fields = ("document_type", "count")

@@ -59,7 +59,7 @@ def resolve_post_login_url(request, redirect_to: str | None) -> str:
         return "/system/"
     if not getattr(request.user, "facility_id", None):
         return settings.LOGIN_REDIRECT_URL
-    return reverse("core:home")
+    return reverse("core:dashboard")
 
 
 def _login_username_key(group, request):

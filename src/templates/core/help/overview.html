@@ -8,12 +8,9 @@
     {% if user.is_super_admin %}
     {% url 'core:system_dashboard' as help_back_url %}
     {% trans "Systembereich" as help_back_label %}
-    {% elif user.sees_arbeitszentrale %}
-    {% url 'core:home' as help_back_url %}
-    {% trans "Arbeitszentrale" as help_back_label %}
     {% else %}
-    {% url 'core:home' as help_back_url %}
-    {% trans "Startseite" as help_back_label %}
+    {% url 'core:zeitstrom' as help_back_url %}
+    {% trans "Zeitstrom" as help_back_label %}
     {% endif %}
     {% back_link help_back_url help_back_label %}
     <h1 class="text-[26px] font-bold text-ink mb-2">{% trans "Hilfe" %}</h1>

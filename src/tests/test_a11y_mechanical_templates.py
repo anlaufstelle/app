@@ -153,17 +153,7 @@ def test_offline_client_fields_link_labels_to_unique_controls() -> None:
     detail = _source("core/clients/offline_detail.html")
     assert ":for=\"'offline-create-field-' + field.slug\"" in event_fields
     assert event_fields.count(":id=\"'offline-create-field-' + field.slug\"") == 5
-    # Refs #2796: the task document type is a labelled field of its own.
-    expected_fields = (
-        "title",
-        "item-type",
-        "document-type",
-        "priority",
-        "due-date",
-        "remind-at",
-        "recurrence",
-        "assigned-to",
-    )
+    expected_fields = ("title", "item-type", "priority", "due-date", "remind-at", "recurrence", "assigned-to")
     assert workitem_fields.count('for="{{ id_prefix }}-') == len(expected_fields)
     assert workitem_fields.count('id="{{ id_prefix }}-') == len(expected_fields)
     for field in expected_fields:
@@ -231,14 +221,9 @@ def test_event_and_offline_controls_have_accessible_names() -> None:
     offline_event = _source("core/events/offline_create.html")
     offline_workitem = _source("core/workitems/offline_create.html")
     assert "aria-label=\"{% trans 'Version für dieses Feld wählen' %}\"" in conflict
-    for control_id in ("offline-event-client", "offline-event-doctype"):
+    for control_id in ("offline-event-client", "offline-event-doctype", "offline-event-occurred-at"):
         assert f'for="{control_id}"' in offline_event
         assert f'id="{control_id}"' in offline_event
-    # The occurrence field comes from a partial shared with the offline dossier; it names its control by input_id.
-    occurrence = _source("core/events/partials/_offline_occurrence.html")
-    assert 'with input_id="offline-event-occurred-at"' in offline_event
-    assert '<label for="{{ input_id }}"' in occurrence
-    assert '<input id="{{ input_id }}"' in occurrence
     assert 'for="offline-workitem-client"' in offline_workitem
     assert 'id="offline-workitem-client"' in offline_workitem
     assert 'with id_prefix="offline-workitem-create"' in offline_workitem

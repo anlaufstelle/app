@@ -589,8 +589,7 @@ class TestGatherCases:
         vorher sieben Felder — ``updated_at`` und die Papierkorb-Metadaten
         fehlten. Refs #1818 (ADR-044 P3a): dazu ``anonymized_at`` — die Zeile
         eines getilgten Falls bleibt stehen, ``is_deleted`` allein sagt also
-        nicht, ob die Inhalte noch existieren. Refs #2799: plus
-        ``time_budget_minutes``, the stored time budget of the case."""
+        nicht, ob die Inhalte noch existieren."""
         CaseModel.objects.create(
             facility=facility,
             client=client_identified,
@@ -607,7 +606,6 @@ class TestGatherCases:
             "document_type",
             "dynamic_data",
             "status",
-            "time_budget_minutes",
             "created_at",
             "updated_at",
             "closed_at",

@@ -76,7 +76,7 @@ class DashboardLayoutView(LoginRequiredMixin, View):
         if user.is_super_admin:
             return {"url": reverse("core:system_dashboard"), "label": _("Systembereich")}
         return {
-            "url": reverse("core:home"),
+            "url": reverse("core:dashboard"),
             "label": _("Arbeitszentrale") if user.sees_arbeitszentrale else _("Startseite"),
         }
 

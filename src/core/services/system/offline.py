@@ -33,7 +33,6 @@ from core.services.compliance import allowed_sensitivities_for_user, user_can_se
 from core.services.config import iter_fields_in_block_order
 from core.services.dynamic_data import is_file_marker, orphan_gating_sensitivity, resolve_orphan_field_templates
 from core.services.file_vault import safe_decrypt
-from core.services.targets import TARGET_CASE, TARGET_EVENT, target_q
 from core.services.workitem_visibility import workitems_for_read
 from core.utils.formatting import isoformat_or_none
 
@@ -451,8 +450,8 @@ def build_client_offline_bundle(user, facility, client) -> dict[str, Any]:
         active_legal_holds(
             LegalHold.objects.for_facility(facility).filter(
                 Q(target_type="Client", target_id=client.pk)
-                | target_q(TARGET_EVENT, (event.pk for event in events))
-                | target_q(TARGET_CASE, {event.case_id for event in events if event.case_id})
+                | Q(target_type="Event", target_id__in=[event.pk for event in events])
+                | Q(target_type="Case", target_id__in={event.case_id for event in events if event.case_id})
             )
         ).values_list("target_type", "target_id")
     )
@@ -629,7 +628,7 @@ def build_facility_offline_bundle(user, facility) -> dict[str, Any]:
             "client_modules": True,
             "has_default_client_view": "clients" in features
             and SavedListFilter.objects.for_facility(facility)
-            .filter(owner_id=user.pk, list_kind="clients", is_default=True)
+            .filter(owner=user, list_kind="clients", is_default=True)
             .exists(),
         },
         "user_pk": str(user.pk),

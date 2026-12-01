@@ -270,22 +270,6 @@ def subnav(context, key: str):
     }
 
 
-def _routed_path(request, path):
-    """``path`` without the installation's mount point, or ``None`` outside of it (Refs #2036).
-
-    The mount point is what ``request.path`` carries in front of ``path_info``
-    (``SCRIPT_NAME`` or ``FORCE_SCRIPT_NAME``); without one the path is unchanged.
-    """
-    if not request.path.endswith(request.path_info):
-        return None
-    prefix = request.path[: len(request.path) - len(request.path_info)].rstrip("/")
-    if not prefix:
-        return path
-    if not path.startswith(prefix + "/"):
-        return None
-    return path[len(prefix) :]
-
-
 def _source_back_link(request, fallback_url, fallback_label):
     if request is None:
         return None
@@ -294,15 +278,9 @@ def _source_back_link(request, fallback_url, fallback_label):
         if (source.scheme, source.netloc) != (request.scheme, request.get_host()):
             return None
         url = urlunsplit(("", "", source.path, source.query, ""))
-        routed = _routed_path(request, source.path)
-        if (
-            routed is None
-            or safe_redirect_path(url) != url
-            or source.path == request.path
-            or not is_get_navigable(routed)
-        ):
+        if safe_redirect_path(url) != url or source.path == request.path or not is_get_navigable(source.path):
             return None
-        match = resolve(routed)
+        match = resolve(source.path)
     except (ValueError, Resolver404):
         return None
     if (
