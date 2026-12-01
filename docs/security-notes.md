@@ -2291,7 +2291,7 @@ Die Shells erben (#1966) das strikt statische [`offline_base.html`](../src/templ
 
 Daraus folgt zwangsläufig, dass die Shells **kein** `<meta name="csrf-token">` mehr tragen: der maskierte Token unterscheidet sich schon zwischen zwei anonymen Abrufen. Die Replay-Konsumenten holen ihn zur Laufzeit vom dedizierten Endpoint (`csrfUtils.refresh()`, #1408) — der zuvor dokumentierte „eingefrorene CSRF-Token" ist damit keine Eigenschaft der Shells mehr. `crypto.js` fällt ohne `data-session-age` auf seinen dokumentierten Default zurück, und der Boot-Purge in `sw-register.js` gated seither auf den Session-Key statt auf `data-user-id`.
 
-Die Navigation der Shells ist eine **feste** Leiste ([`partials/_offline_navigation.html`](../src/templates/partials/_offline_navigation.html)) mit genau den Zielen, die der Service Worker selbst precacht. Die reguläre Navigation kann dort nicht stehen: sie ist rollen- und personenabhängig, und ein Cache-Eintrag friert die Sicht des Erst-Installierenden ein. Die Rollenschranke greift beim Online-Aufruf am Server und beim Replay der Queue.
+Die Navigation der Shells ist eine **feste** Leiste (`partials/_offline_navigation.html`) mit genau den Zielen, die der Service Worker selbst precacht. Die reguläre Navigation kann dort nicht stehen: sie ist rollen- und personenabhängig, und ein Cache-Eintrag friert die Sicht des Erst-Installierenden ein. Die Rollenschranke greift beim Online-Aufruf am Server und beim Replay der Queue.
 
 ### Grenzen
 
