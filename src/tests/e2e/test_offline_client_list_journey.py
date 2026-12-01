@@ -223,9 +223,8 @@ def test_cold_offline_client_list_renders_and_leaves_out_deactivated(browser, ba
             _row(page, pk).wait_for(state="visible", timeout=10000)
         expect(page.locator("#client-list-count")).to_have_text("2 Personen")
 
-        # Deaktivierte Person: nicht in der Liste, wie online; aktive ohne Markierung.
+        # Deaktivierte Person: nicht in der Liste, wie online.
         expect(_row(page, CLARA_PK)).to_have_count(0)
-        expect(page.locator("[data-testid='client-row-inactive-badge']:visible")).to_have_count(0)
 
         # Der Detail-Link zeigt auf die KANONISCHE /clients/<pk>/-URL (In-Place-
         # Dossier, kein /offline/-Split) — das ist der Offline-V2-Vertrag der Liste.

@@ -92,10 +92,6 @@ class TestOfflineClientListShellSI4:
         assert 'x-text="c.stageLabel"' in body
         assert 'x-text="c.lastContactLabel"' in body
 
-    def test_deactivated_marker_present(self, body):
-        # is_active=False Klienten bleiben sichtbar mit "deaktiviert"-Markierung.
-        assert "deaktiviert" in body
-
     def test_empty_state_message(self, body):
         assert "Keine lokalen Personen" in body
         assert "Keine Personen für diese Filter gefunden" in body
