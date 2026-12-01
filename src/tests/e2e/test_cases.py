@@ -590,11 +590,19 @@ class TestCasePermissions:
         assert close_buttons.count() == 0
 
 
-def test_case_modules_hide_routes_and_restore_case(staff_page, authenticated_page, base_url):
-    staff_page.goto(f"{base_url}/cases/", wait_until="domcontentloaded")
-    staff_page.locator("#case-table table tbody tr a").first.click()
-    staff_page.wait_for_url(re.compile(r"/cases/[0-9a-f-]+/$"))
-    detail = staff_page.url
+def test_case_modules_hide_routes_and_restore_case(staff_page, authenticated_page, base_url, e2e_env):
+    marker = uuid.uuid4().hex[:8]
+    script = (
+        "from core.models import Case, Client, Facility, User; "
+        "f = Facility.objects.get(name='Hauptstelle'); "
+        "u = User.objects.get(username='miriam'); "
+        f"c = Client.objects.create(facility=f, contact_stage='identified', pseudonym='MS-{marker}', created_by=u); "
+        f"k = Case.objects.create(facility=f, client=c, title='MS-Fall-{marker}', created_by=u, lead_user=u); "
+        "print('case=' + str(k.pk))"
+    )
+    case_pk = next(line.partition("=")[2] for line in django_shell(e2e_env, script) if line.startswith("case="))
+    detail = f"{base_url}/cases/{case_pk}/"
+    staff_page.goto(detail, wait_until="domcontentloaded")
     heading = staff_page.get_by_role("heading", level=1)
     case_title = heading.inner_text()
     episodes = staff_page.get_by_role("heading", level=2, name="Episoden", exact=True)

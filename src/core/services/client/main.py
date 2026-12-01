@@ -842,7 +842,7 @@ def create_client(facility, user, **data):
     if actor_facility_id is None or actor_facility_id != facility.pk:
         raise ValidationError(CLIENT_OTHER_FACILITY_MESSAGE)
     lock_dynamic_protection(facility.pk)
-    if Settings.objects.filter(facility=facility, feature_clients=False).exists():
+    if Settings.objects.for_facility(facility).filter(feature_clients=False).exists():
         raise ValidationError(_("Das Modul „Personen“ ist ausgeschaltet."))
     document_type = resolve_entity_document_type(
         facility, _normalize_document_type_kwarg(data), entity_type=DocumentType.EntityType.CLIENT, use_default=True
