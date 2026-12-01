@@ -749,7 +749,8 @@ class TestOfflineBannerLayout:
         page.set_default_timeout(30000)
         try:
             _do_real_login(page, base_url)
-            page.goto(f"{base_url}/", wait_until="domcontentloaded")
+            # The Zeitstrom (/timeline/) carries the mobile page orientation; / is the start page.
+            page.goto(f"{base_url}/timeline/", wait_until="domcontentloaded")
             expect(page.locator("#mobile-page-orientation h1")).to_be_visible()
             main_top = page.locator("#main-content").evaluate("el => el.getBoundingClientRect().top")
             page.evaluate("window.dispatchEvent(new Event('offline'))")
