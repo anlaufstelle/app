@@ -991,6 +991,9 @@ def _import_event_row(
         occurred_at,
         _collect_data_json(job, values, columns, templates),
         client=client,
+        # Every row names a person: with People off the row is refused instead
+        # of being saved as an anonymous contact (Refs #2796).
+        preserve_person_link=True,
     )
 
 

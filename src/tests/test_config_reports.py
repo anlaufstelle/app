@@ -3,8 +3,11 @@ from django.db import connection
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 
+from core.constants import RATELIMIT_MUTATION
 from core.models import DocumentTypeField, Facility, FieldTemplate
 from core.reporting import registry
+from core.utils.ratelimit import RateLimit
+from core.views.config.reports import ConfigReportDetailView, ConfigReportReorderView
 from tests._factories import make_document_type
 
 pytestmark = pytest.mark.django_db
@@ -72,7 +75,13 @@ def test_report_page_explains_missing_bindings_and_displays_new_ones(client, adm
     response = client.get(url)
     assert response.status_code == 200
     assert b"0 Bindungen" in response.content
-    assert "Im Bereich Statistik ausgeblendet." in response.content.decode()
+    # Unavailable is not the visibility switch: the page must not say "hidden" (Refs #2886).
+    page = response.content.decode()
+    unavailable = (
+        "Der Bericht ist für diese Einrichtung derzeit nicht verfügbar und erscheint nicht im Bereich Statistik."
+    )
+    assert unavailable in page
+    assert "ausgeblendet" not in page
     assert b"dauer_minuten" in response.content
 
     document_type, duration = make_source(facility)
@@ -121,3 +130,29 @@ def test_report_configuration_requires_facility_admin(client, lead_user, admin_u
     client.force_login(admin_user)
     assert client.get(reverse("core:config_report_detail", args=["missing"])).status_code == 404
     assert client.post(detail_url).status_code == 400
+
+
+def _declared_rate_limits(view_class):
+    """The limits bound by ``method_decorator`` on ``post``, as the mutation guard reads them."""
+    post = view_class.__dict__["post"]
+    cells = dict(zip(post.__code__.co_freevars, post.__closure__ or (), strict=True))
+    return [decorator for decorator in cells["decorators"].cell_contents if isinstance(decorator, RateLimit)]
+
+
+@pytest.mark.parametrize("view_class", [ConfigReportDetailView, ConfigReportReorderView])
+def test_report_configuration_posts_carry_a_verifiable_rate_limit(view_class):
+    limits = _declared_rate_limits(view_class)
+    assert [limit.covers("POST") for limit in limits] == [True]
+    assert limits[0].rate == RATELIMIT_MUTATION
+
+
+@pytest.mark.parametrize(
+    ("route", "args"), [("core:config_report_detail", ["example"]), ("core:config_report_reorder", [])]
+)
+def test_report_configuration_posts_return_429_after_sixty_requests(client, admin_user, ratelimit_enabled, route, args):
+    client.force_login(admin_user)
+    url = reverse(route, args=args)
+    # Invalid submissions exercise the real limiter without changing the configuration.
+    for _ in range(60):
+        assert client.post(url, {}).status_code == 400
+    assert client.post(url, {}).status_code == 429

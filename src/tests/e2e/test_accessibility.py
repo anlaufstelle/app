@@ -62,7 +62,7 @@ AUTHENTICATED_PAGES = [
     # rollenabhaengig (``core/zeitstrom/index.html:40``) und fuer die
     # Anwendungsbetreuung falsch — Lauf 1 lief hier in den Timeout. Die H1
     # traegt jede Rolle.
-    ("zeitstrom", "/zeitstrom/", "#main-content h1:has-text('Zeitstrom')"),
+    ("zeitstrom", "/timeline/", "#main-content h1:has-text('Zeitstrom')"),
     ("start_facility_admin", "/start/", "[data-testid='operational-dashboard']"),
     ("dashboard_layout", "/start/anpassen/", "[data-testid='dashboard-layout-editor']"),
     ("verwaltung", "/verwaltung/", "[data-testid='subnav-verwaltung']"),
@@ -83,7 +83,7 @@ AUTHENTICATED_PAGES = [
     # Refs #2042: die Uebergabe hatte bis hierher gar keinen axe-Lauf (die
     # Ready-Selektor ist der Notiz-Container: er steht erst, wenn der
     # Uebergabe-Zweig gerendert wurde, und ist rollenunabhaengig ab Fachkraft.
-    ("uebergabe", "/uebergabe/", "#handover-note"),
+    ("uebergabe", "/handover/", "#handover-note"),
 ]
 
 SUPER_ADMIN_PAGES = [
@@ -247,7 +247,7 @@ class TestAxeSeitenMatrix:
 
     def test_assistant_zeitstrom(self, assistant_page, base_url, a11y_baseline, a11y_report_path):
         """Assistenz: dieselbe Seite mit der kleinsten Rechtemenge."""
-        _open(assistant_page, base_url, "/", "[data-testid='zeitstrom-head']")
+        _open(assistant_page, base_url, "/timeline/", "[data-testid='zeitstrom-head']")
         _scan(assistant_page, base_url, "zeitstrom_assistant", a11y_baseline, a11y_report_path)
 
 

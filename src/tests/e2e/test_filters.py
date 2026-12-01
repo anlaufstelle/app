@@ -309,7 +309,7 @@ class TestTimelineDocTypeFilter:
         """Dokumentationstyp-Dropdown ist auf der Timeline-Seite sichtbar."""
         page = authenticated_page
 
-        page.goto(f"{base_url}/zeitstrom/")
+        page.goto(f"{base_url}/timeline/")
         page.wait_for_load_state("domcontentloaded")
 
         doc_type_select = page.locator("#filter-doc-type")
@@ -336,7 +336,7 @@ class TestTimelineDocTypeFilter:
         page.wait_for_url(re.compile(r"/events/[0-9a-f-]+/$"))
 
         # Zeitstrom aufrufen (Doc-Type-Filter ist auf /)
-        page.goto(f"{base_url}/zeitstrom/")
+        page.goto(f"{base_url}/timeline/")
         page.wait_for_load_state("domcontentloaded")
 
         doc_type_select = page.locator("#filter-doc-type")

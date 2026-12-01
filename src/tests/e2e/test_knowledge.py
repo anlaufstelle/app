@@ -7,6 +7,7 @@ from uuid import uuid4
 import pytest
 from playwright.sync_api import expect
 
+from tests.e2e._date_helpers import fill_date
 from tests.e2e._helpers import enter_sudo_mode
 
 pytestmark = pytest.mark.e2e
@@ -20,10 +21,11 @@ def test_article_statistic_filters_and_date_validation(base_url, lead_page):
     expect(lead_page.get_by_role("heading", name="Artikelstatistik")).to_be_visible()
     lead_page.get_by_label("Zeitraum", exact=True).select_option("custom")
     lead_page.get_by_label("Kategorie", exact=True).select_option("checklisten")
-    start = lead_page.get_by_role("textbox", name="Von", exact=True)
     end = lead_page.get_by_role("textbox", name="Bis", exact=True)
-    start.fill("02.01.2000")
-    end.fill("01.01.2000")
+    # fill_date waits for date-input-i18n.js: before it, the native date input answers to
+    # the same label, and filling "02.01.2000" would leave it empty without an error.
+    fill_date(lead_page, "[name='date_from']", "2000-01-02")
+    fill_date(lead_page, "[name='date_to']", "2000-01-01")
     apply = lead_page.get_by_role("button", name="Anwenden")
     apply.press("Enter")
 
@@ -31,7 +33,7 @@ def test_article_statistic_filters_and_date_validation(base_url, lead_page):
     expect(end).to_have_value("01.01.2000")
     expect(end).to_be_focused()
 
-    end.fill("03.01.2000")
+    fill_date(lead_page, "[name='date_to']", "2000-01-03")
     apply.press("Enter")
     expect(lead_page).to_have_url(re.compile(r"period=custom.*date_to=2000-01-03.*category=checklisten"))
     expect(lead_page.get_by_test_id("article-statistic-total")).to_have_text("0")
@@ -201,12 +203,8 @@ def test_article_hold_survives_disabling_new_holds(base_url, lead_page, assistan
         admin.goto(article_url)
         admin.get_by_role("link", name="Legal Hold setzen").press("Enter")
         admin.get_by_label("Begründung").fill("AZ 12")
-        review = admin.get_by_label("Wiedervorlage")
         tomorrow = date.today() + timedelta(days=1)
-        if review.get_attribute("type") == "date":
-            review.fill(tomorrow.isoformat())
-        else:
-            review.fill(tomorrow.strftime("%d.%m.%Y"))
+        fill_date(admin, "[name='review_on']", tomorrow.isoformat())
         admin.get_by_role("button", name="Legal Hold setzen").click()
         expect(admin.get_by_role("heading", name="Aktiver Legal Hold")).to_be_visible()
         hold_created = True

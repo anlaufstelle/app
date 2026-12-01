@@ -238,7 +238,7 @@ def test_demo_conversion_and_mobile_undo_with_consent_pending(browser, base_url)
         assert len(hits) == 1
         assert hits[0]["payload"]["website"] == public_id
         assert hits[0]["payload"]["data"] == {"szenario": "kontaktladen", "rolle": "staff"}
-        page.goto(f"{base_url}/zeitstrom/", wait_until="domcontentloaded")
+        page.goto(f"{base_url}/timeline/", wait_until="domcontentloaded")
         consent = page.get_by_test_id("umami-consent")
         expect(consent).to_be_visible()
         assert consent.get_attribute("data-umami-website-id") == app_id
@@ -269,7 +269,7 @@ def test_demo_pages_hold_up_for_each_role_and_width(browser, base_url, role, lab
         page.goto(f"{base_url}/account/", wait_until="domcontentloaded")
         expect(page.get_by_test_id("profile-role")).to_have_text(re.compile(rf"\s*{label}\s*"))
 
-        page.goto(f"{base_url}/zeitstrom/", wait_until="domcontentloaded")
+        page.goto(f"{base_url}/timeline/", wait_until="domcontentloaded")
         expect(page.get_by_role("heading", level=1)).to_be_visible()
         page.wait_for_load_state("networkidle")
         _check_page(page, base_url, "timeline", width, role)

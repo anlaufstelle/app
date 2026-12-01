@@ -59,7 +59,9 @@ EXEMPT_URLS = [
     "/auth/offline-key-salt/",
 ]
 
-_REDIRECTS = {MFAStep.SETUP: "/mfa/setup/", MFAStep.VERIFY: "/mfa/verify/"}
+# Route names, reversed per request so the targets carry a ``SCRIPT_NAME``
+# prefix (Refs #2036).
+_REDIRECT_ROUTES = {MFAStep.SETUP: "mfa_setup", MFAStep.VERIFY: "mfa_verify"}
 
 
 class MFAEnforcementMiddleware:
@@ -71,32 +73,36 @@ class MFAEnforcementMiddleware:
     def __call__(self, request):
         user = getattr(request, "user", None)
         if user is not None and user.is_authenticated:
-            if request.path.startswith("/password-change/"):
+            # Exemptions compare the routed path (``path_info``), so they also
+            # hold below a ``SCRIPT_NAME`` prefix; the redirect targets are
+            # reversed for the same reason (Refs #2036).
+            if request.path_info.startswith("/password-change/"):
                 # Exempt for setup only: with a confirmed factor the password
                 # alone must not be enough to set a new one (Refs #3029).
                 # Read-only: this page must not start a grace period.
                 step = decide_mfa_step(read_mfa_state(user, request.session), now=timezone.now())
-                redirect_url = _REDIRECTS[step] if step is MFAStep.VERIFY else None
-            elif any(request.path.startswith(url) for url in EXEMPT_URLS):
-                redirect_url = None
+                step = step if step is MFAStep.VERIFY else None
+            elif any(request.path_info.startswith(url) for url in EXEMPT_URLS):
+                step = None
             else:
-                redirect_url = self._required_redirect(request, user)
-            if redirect_url is not None:
+                step = self._required_step(request, user)
+            if step is not None:
+                redirect_url = reverse(_REDIRECT_ROUTES[step])
                 target = request.get_full_path()
                 # ``next`` only for GET targets worth preserving. No separate
                 # ``/mfa/`` exception is needed (Refs #2237): ``EXEMPT_URLS``
-                # contains ``/mfa/``. Only the start page stays without
-                # ``next``: it is the default ``resolve_post_login_url`` uses
-                # after the second factor. A direct call of the timeline
-                # (``/``, also the PWA start URL) keeps ``next=/``.
-                if redirect_url == "/mfa/verify/" and request.method == "GET" and target != reverse("core:dashboard"):
+                # contains ``/mfa/``. Only the home address ``/`` (also the
+                # PWA start URL) stays without ``next``: it is the default
+                # ``resolve_post_login_url`` uses after the second factor
+                # (Refs #2991). The second address ``/start/`` keeps its ``next``.
+                if step is MFAStep.VERIFY and request.method == "GET" and target != reverse("core:home"):
                     redirect_url = f"{redirect_url}?{urlencode({'next': target})}"
                 return redirect(redirect_url)
         return self.get_response(request)
 
     @staticmethod
-    def _required_redirect(request, user):
-        """Return the MFA redirect target for *user*, or ``None`` for access.
+    def _required_step(request, user):
+        """Return the MFA step *user* still has to take, or ``None`` for access.
 
         The decision is the shared policy (Refs #2568). The one write of this
         path happens here and nowhere in the policy: a grace-enforced account
@@ -107,7 +113,8 @@ class MFAEnforcementMiddleware:
         state = read_mfa_state(user, request.session)
         if state.grace_period_missing:
             state = replace(state, setup_deadline=_start_grace_period(user, now))
-        return _REDIRECTS.get(decide_mfa_step(state, now=now))
+        step = decide_mfa_step(state, now=now)
+        return step if step in _REDIRECT_ROUTES else None
 
 
 def _start_grace_period(user, now):

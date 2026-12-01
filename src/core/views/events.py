@@ -98,7 +98,7 @@ from core.views._json_contracts import (
     _wants_json_response,
     _wants_raw_json_response,
 )
-from core.views._offline_replay import replay_has_person_selection, saved_confirmation
+from core.views._offline_replay import replay_has_case_selection, replay_has_person_selection, saved_confirmation
 from core.views.mixins import (
     AssistantOrAboveRequiredMixin,
     IdempotentCreateMixin,
@@ -107,7 +107,7 @@ from core.views.mixins import (
     is_idempotency_conflict,
     is_pending_deletion_request_conflict,
 )
-from core.views.utils import object_back_link, safe_redirect_path
+from core.views.utils import object_back_link, refuse_held_form, safe_redirect_path
 
 logger = logging.getLogger(__name__)
 
@@ -591,6 +591,7 @@ class EventCreateView(AssistantOrAboveRequiredMixin, IdempotentCreateMixin, View
                                 idempotency_key=idem_key,
                                 idempotency_payload_hash=idem_payload_hash,
                                 preserve_person_link=replay_has_person_selection(request),
+                                preserve_case_link=replay_has_case_selection(request),
                             )
                             finalize_staged_files(event, request.user, staged.by_slug, doc_type)
                         staged.commit()
@@ -1308,7 +1309,7 @@ class EventUpdateView(AssistantOrAboveRequiredMixin, View):
     def get(self, request, pk):
         event = self.event
         if event_has_active_hold(event, client_id=event.client_id, case_id=event.case_id):
-            return redirect("core:event_detail", pk=event.pk)
+            return refuse_held_form(request, "core:event_detail", pk=event.pk)
 
         # Decrypted data as initial_data (skip file markers, both legacy __file__
         # and new __files__ format). Refs #1160: gemeinsame Service-Helfer.

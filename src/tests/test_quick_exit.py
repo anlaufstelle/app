@@ -415,4 +415,5 @@ class TestCompactButtonPlacement:
         online_bar = next(a for a in _parse_button_context(online).ancestors if a.get("id") == "quick-exit-bar")
         offline_bar = next(a for a in _parse_button_context(offline).ancestors if a.get("id") == "quick-exit-bar")
         assert "py-2" in _classes(online_bar) and "h-0" not in _classes(online_bar)
-        assert "h-0" in _classes(offline_bar) and "py-2" not in _classes(offline_bar)
+        # Refs #2984: the offline shell shares the online header row (search field and button in flow).
+        assert _classes(offline_bar) == _classes(online_bar)

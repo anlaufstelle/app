@@ -658,7 +658,8 @@ def _redact_merged_source_references(client) -> None:
 
     # Moved events belong to another person now. Lock the events before any
     # activity or audit rows. Event, case and person hold placement all lock
-    # the events they protect before writing the hold.
+    # the events they protect before writing the hold (the person and case
+    # holds in ``legal_holds._lock_hold_proposals``).
     moved_events = (
         Event.objects.for_facility(client.facility_id)
         .filter(pk__in=moved_event_ids)
@@ -841,7 +842,7 @@ def create_client(facility, user, **data):
     if actor_facility_id is None or actor_facility_id != facility.pk:
         raise ValidationError(CLIENT_OTHER_FACILITY_MESSAGE)
     lock_dynamic_protection(facility.pk)
-    if Settings.objects.filter(facility=facility, feature_clients=False).exists():
+    if Settings.objects.for_facility(facility).filter(feature_clients=False).exists():
         raise ValidationError(_("Das Modul „Personen“ ist ausgeschaltet."))
     document_type = resolve_entity_document_type(
         facility, _normalize_document_type_kwarg(data), entity_type=DocumentType.EntityType.CLIENT, use_default=True

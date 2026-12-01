@@ -16,6 +16,7 @@ import re
 import uuid
 
 import pytest
+from playwright.sync_api import expect
 
 # Personen-Dokumentationstypen legt der Seed nicht an (nur entity_type=event) —
 # der etablierte Config-UI-Helfer legt bei Bedarf einen eigenen an.
@@ -194,7 +195,14 @@ class TestConfigBlockerNamesTheWayOut:
         admin.goto(f"{base_url}/clients/new/")
         pseudonym = f"E2E-Blocker-{uuid.uuid4().hex[:6]}"
         admin.fill('input[name="pseudonym"]', pseudonym)
-        admin.locator("select[name='document_type']").select_option(label=doc_type_label)
+        type_select = admin.locator("select[name='document_type']")
+        type_select.select_option(label=doc_type_label)
+        # The form ignores a save while the type fields load (#3043): wait for the
+        # fields of the chosen type and for the end of the request.
+        expect(admin.locator("#dynamic-fields [data-loaded-document-type]")).to_have_attribute(
+            "data-loaded-document-type", type_select.input_value()
+        )
+        expect(admin.locator("[data-type-switch-loading]")).to_be_hidden()
         admin.locator("#main-content button[type='submit']").click()
         admin.wait_for_url(re.compile(r"/clients/[0-9a-f-]+/$"))
         detail_url = admin.url

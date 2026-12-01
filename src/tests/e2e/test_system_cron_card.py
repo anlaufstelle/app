@@ -5,12 +5,29 @@ Derived from manual verification: super admins see a status row per job
 indicator and a link to the compliance dashboard. Access requires no sudo.
 """
 
-import os
-
 import pytest
 from playwright.sync_api import expect
 
+from ._helpers import django_shell
+
 pytestmark = pytest.mark.e2e
+
+# Reads or sets the installation time, which the compliance card takes from the
+# first applied migration. Setting shifts every migration row by the same amount,
+# so the order of the rows and their distances stay as they were.
+_INSTALLED_AT = """
+from datetime import datetime, timedelta
+from django.db.migrations.recorder import MigrationRecorder
+from django.db.models import F, Min
+from django.utils import timezone
+rows = MigrationRecorder.Migration.objects
+first = rows.aggregate(first=Min("applied"))["first"]
+target = {target}
+if target is None:
+    print(first.isoformat())
+else:
+    rows.update(applied=F("applied") + (target - first))
+"""
 
 
 class TestSystemCronCard:
@@ -43,14 +60,33 @@ class TestSystemCronCard:
         expect(link).to_be_visible()
         expect(link).to_have_attribute("href", "/system/compliance/")
 
-    def test_snapshot_card_explains_the_missing_first_run(self, super_admin_page, base_url):
+    def test_snapshot_card_explains_the_missing_first_run(self, super_admin_page, base_url, e2e_env):
+        """The card derives the first scheduled run from the installation (#2922).
+
+        The installation time is the first applied migration of the shared E2E
+        database, so the card text depended on the calendar: from the first run
+        after the database was created the card reported it as overdue. The test
+        sets that time itself (just now, then 40 days ago) and restores it.
+        """
         page = super_admin_page
         page.goto(f"{base_url}/system/compliance/")
         snapshot = page.get_by_test_id("compliance-check-snapshot_last_run")
         if "Letzter Lauf" in snapshot.inner_text():
             pytest.skip("The shared E2E database already has a successful snapshot run.")
-        expect(snapshot).to_contain_text("erfolgreicher Snapshot-Lauf")
-        if os.environ.get("SNAPSHOT_FIRST_RUN_AT"):
-            expect(snapshot).to_contain_text("Erster geplanter Lauf am")
-        else:
-            expect(snapshot).to_contain_text("Der erste geplante Termin ist unbekannt")
+        original = django_shell(e2e_env, _INSTALLED_AT.format(target="None"))[-1]
+        try:
+            django_shell(e2e_env, _INSTALLED_AT.format(target="timezone.now()"))
+            page.reload()
+            expect(snapshot).to_contain_text("Noch kein erfolgreicher Snapshot-Lauf.")
+            expect(snapshot).to_contain_text("Erster geplanter Lauf nach der Installation")
+            expect(snapshot).to_contain_text("monatlich am 1. um 04:00 Uhr (Europe/Berlin)")
+            expect(snapshot).to_contain_text("create_statistics_snapshots --initial")
+
+            django_shell(e2e_env, _INSTALLED_AT.format(target="timezone.now() - timedelta(days=40)"))
+            page.reload()
+            expect(snapshot).to_contain_text(
+                "Erster geplanter Termin überschritten. Es gibt noch keinen erfolgreichen Snapshot-Lauf."
+            )
+            expect(snapshot).not_to_contain_text("create_statistics_snapshots --initial")
+        finally:
+            django_shell(e2e_env, _INSTALLED_AT.format(target=f"datetime.fromisoformat({original!r})"))

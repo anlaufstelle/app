@@ -1,3 +1,4 @@
+import pytest
 from django.contrib.auth.models import AnonymousUser
 from django.http import HttpResponse, JsonResponse
 from django.test import RequestFactory
@@ -205,3 +206,37 @@ class TestAdminCSPRelaxStyleSrc:
         response.headers["Content-Security-Policy"] = original
         out = _make_middleware(response)(request)
         assert out.headers["Content-Security-Policy"] == original
+
+
+SCRIPT_PREFIX = "/sub"
+_STRICT_CSP = "script-src 'self'; style-src 'self' 'sha256-abc='"
+
+
+def _relaxed_below(path, script_name):
+    request = RequestFactory().get(path, SCRIPT_NAME=script_name)
+    response = HttpResponse("ok", content_type="text/html")
+    response.headers["Content-Security-Policy"] = _STRICT_CSP
+    return _make_middleware(response)(request).headers["Content-Security-Policy"] != _STRICT_CSP
+
+
+class TestAdminCSPRelaxBelowAScriptPrefix:
+    """The admin prefix is compared against the routed path (``path_info``),
+    so the relaxation follows the admin pages below a ``SCRIPT_NAME`` prefix
+    and nowhere else (Refs #2036)."""
+
+    def test_admin_page_is_relaxed_below_the_prefix(self):
+        assert _relaxed_below("/admin-mgmt/core/user/", SCRIPT_PREFIX) is True
+
+    @pytest.mark.parametrize(
+        ("path", "script_name"),
+        [
+            ("/clients/", SCRIPT_PREFIX),
+            # The prefix inside the routed path is no admin page.
+            (SCRIPT_PREFIX + "/admin-mgmt/", SCRIPT_PREFIX),
+            # Mounted at the admin prefix: the app pages stay strict.
+            ("/clients/", "/admin-mgmt"),
+        ],
+        ids=["page", "prefix-inside-routed-path", "mounted-at-admin-prefix"],
+    )
+    def test_other_pages_keep_the_strict_policy_below_a_prefix(self, path, script_name):
+        assert _relaxed_below(path, script_name) is False

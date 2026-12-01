@@ -184,6 +184,23 @@ class TestAlpineCspCompatibilityGuard:
         """,
         re.VERBOSE,
     )
+    # A single Django variable without filters, e.g. ``{{ control.model }}``.
+    _DJANGO_VARIABLE = re.compile(r"\{\{\s*[A-Za-z_][\w.]*\s*\}\}")
+
+    @pytest.mark.parametrize(
+        ("value", "exempt"),
+        [
+            ("{{ control.model }}", True),
+            ("{{bound_url}}", True),
+            ("{ 'active': open }", False),
+            ("{{ a }} || b", False),
+            ("{{ value|default:'x' }}", False),
+            ("{{ a }}{{ b }}", False),
+        ],
+    )
+    def test_only_a_bare_django_variable_is_exempt(self, value, exempt):
+        assert bool(self._DJANGO_VARIABLE.fullmatch(value)) is exempt
+
     # ``hx-on::evt`` und ``hx-on:evt`` werden intern via ``Function()``
     # ausgewertet und brauchen ``script-src 'unsafe-eval'``. Refs #692.
     _HTMX_INLINE_HANDLER = re.compile(r"\shx-on:", re.IGNORECASE)
@@ -205,6 +222,11 @@ class TestAlpineCspCompatibilityGuard:
                 # ``@alpinejs/csp`` 3.14.8 kann sie nicht zuverlaessig
                 # tokenisieren (verschluckt das schliessende ``}``).
                 # Bitte ueber String-Property bzw. Getter binden.
+                # Refs #2789 (like #1836 for x-data): a value that is exactly
+                # one Django variable renders to a property name, not to an
+                # object literal; its own text cannot carry an operator.
+                if self._DJANGO_VARIABLE.fullmatch(stripped):
+                    continue
                 if stripped.startswith("{") and stripped.endswith("}"):
                     line = source[: match.start()].count("\n") + 1
                     violations.append(

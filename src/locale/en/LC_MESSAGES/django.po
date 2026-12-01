@@ -763,7 +763,7 @@ msgstr "Download"
 #: src/core/models/audit.py:31 src/core/models/retention.py:19
 #: src/core/models/retention.py:143 src/templates/core/system/retention.html:36
 msgid "Legal Hold"
-msgstr "Legal hold"
+msgstr "Legal Hold"
 
 #: src/core/models/audit.py:32
 msgid "Offline-Schlüssel abgerufen"
@@ -9671,10 +9671,6 @@ msgstr "Set up now"
 msgid "Hauptnavigation"
 msgstr "Main navigation"
 
-#: src/templates/partials/_offline_navigation.html:23
-msgid "Offline-Navigation"
-msgstr "Offline navigation"
-
 #: src/templates/partials/_navigation_desktop.html:23
 #: src/templates/partials/_navigation_desktop.html:25
 #: src/templates/partials/_navigation_mobile.html:21
@@ -12878,16 +12874,39 @@ msgstr "The first scheduled time has passed. No snapshot run has succeeded yet."
 msgid "Noch kein erfolgreicher Snapshot-Lauf."
 msgstr "No successful snapshot run yet."
 
-#: src/core/services/compliance/cron.py:89
+#: src/core/services/compliance/cron.py
 #, python-format
-msgid "Erster geplanter Lauf am %(date)s (%(zone)s)."
-msgstr "First scheduled run on %(date)s (%(zone)s)."
+msgid "Erster geplanter Lauf nach der Installation: %(date)s. %(schedule)s"
+msgstr "First scheduled run after installation: %(date)s. %(schedule)s"
+
+#: src/core/services/compliance/cron.py
+#, python-format
+msgid ""
+"Zeitplan laut Standard-Crontab: monatlich am %(day)s. um %(time)s Uhr (%(zone)s)."
+msgstr ""
+"Schedule per the default crontab: monthly on day %(day)s at %(time)s (%(zone)s)."
+
+#: src/core/services/compliance/cron.py
+#, python-format
+msgid "Nächster geplanter Lauf: %(date)s."
+msgstr "Next scheduled run: %(date)s."
+
+#: src/core/services/compliance/cron.py
+msgid ""
+"Initiallauf nachholen: docker compose -f docker-compose.prod.yml run --rm maintenance create_statistics_snapshots --initial (Ops-Runbook § 3.2)."
+msgstr ""
+"Catch up on the initial run: docker compose -f docker-compose.prod.yml run --rm maintenance create_statistics_snapshots --initial (ops runbook § 3.2)."
 
 #: src/core/services/compliance/cron.py:53
 #: src/core/services/compliance/retention.py:111
 #, python-format
 msgid "Letzter Lauf: %(timestamp)s"
 msgstr "Last run: %(timestamp)s"
+
+#: src/core/services/compliance/cron.py
+#, python-format
+msgid "Letzter Lauf: %(timestamp)s. %(schedule)s"
+msgstr "Last run: %(timestamp)s. %(schedule)s"
 
 #: src/core/services/compliance/cron.py:61
 #, python-format
@@ -18025,6 +18044,13 @@ msgstr "The People module is disabled."
 msgid "Das Modul „Personen“ ist ausgeschaltet. Die Zuordnung konnte nicht gespeichert werden."
 msgstr "The People module is disabled. The association could not be saved."
 
+msgid "Das Modul „Fälle“ ist ausgeschaltet. Die Zuordnung konnte nicht gespeichert werden."
+msgstr "The Cases module is disabled. The association could not be saved."
+
+#, python-format
+msgid "Das Modul „%(module)s“ ist ausgeschaltet."
+msgstr "The %(module)s module is disabled."
+
 msgid "Aktive Dokumentationstypen mit Mindest-Kontaktstufe benötigen das Modul „Personen“."
 msgstr "Active document types with a minimum contact stage require the People module."
 
@@ -18204,34 +18230,6 @@ msgstr "Save any open edits before changing the type."
 msgid "Vorbelegungen prüfen"
 msgstr "Review prefilled values"
 
-#: src/templates/core/events/partials/filter_form.html:30
-msgid "Alle Quellen"
-msgstr "All sources"
-
-#: src/templates/core/partials/dynamic_display_fields.html:33
-msgid "Andere Personenakte öffnen"
-msgstr "Open the other person’s record"
-
-#: src/core/services/source_filter.py:72
-msgid "Bitte mindestens eine gültige Quelle auswählen."
-msgstr "Select at least one valid source."
-
-#: src/templates/core/clients/list.html:69
-msgid "Dieser Link enthält frühere Personenfilter."
-msgstr "This link contains former person filters."
-
-#: src/templates/components/_entity_list_filter_form.html:89
-msgid "Personen mit Löschantrag anzeigen"
-msgstr "Show people with a deletion request"
-
-#: src/core/services/events/list_filters.py
-msgid "Quelle"
-msgstr "Source"
-
-#: src/templates/core/events/partials/filter_form.html:29
-msgid "Quelle filtern"
-msgstr "Filter by source"
-
 #: src/core/models/settings.py:123
 msgid "Standard-Dokumentationstyp für Wissensartikel"
 msgstr "Default documentation type for knowledge articles"
@@ -18282,6 +18280,9 @@ msgstr "Preview display"
 msgid "Daten als Tabelle"
 msgstr "Data as a table"
 
+msgid "Die genauen Werte stehen unten unter „Daten als Tabelle“."
+msgstr "The exact values are listed below under “Data as a table”."
+
 msgid "Der Bericht ist für diese Einrichtung derzeit nicht verfügbar."
 msgstr "This report is currently unavailable for this facility."
 
@@ -18315,8 +18316,8 @@ msgstr "A bar chart requires the ‘%(category)s’ and ‘%(value)s’ columns.
 msgid "Es gibt noch keine Berichte."
 msgstr "There are no reports yet."
 
-msgid "Im Bereich Statistik ausgeblendet."
-msgstr "Hidden in Statistics."
+msgid "Der Bericht ist für diese Einrichtung derzeit nicht verfügbar und erscheint nicht im Bereich Statistik."
+msgstr "The report is currently not available for this facility and does not appear in Statistics."
 
 msgid "In der Statistik werden derzeit keine Berichtskarten angezeigt."
 msgstr "There are currently no report cards shown in Statistics."
@@ -18336,6 +18337,9 @@ msgstr "Under “Reports”, facility administrators can see which types and fie
 
 msgid "Wählen Sie mindestens eine Berichtsspalte aus."
 msgstr "Select at least one report column."
+
+msgid "Wählen Sie mindestens eine Spalte mit Zahlen aus."
+msgstr "Select at least one column with figures."
 
 msgid "Zuordnung fehlt."
 msgstr "Missing binding."
@@ -18367,7 +18371,7 @@ msgstr "Leave both fields blank if the case has no time budget."
 #: src/templates/core/cases/detail.html:106
 #, python-format
 msgid "%(minutes)s Min."
-msgstr "%(minutes)s min."
+msgstr "%(minutes)s min"
 
 msgid "Verbrauchtes Zeitbudget"
 msgstr "Time budget used"
@@ -18387,3 +18391,25 @@ msgstr[1] "%(count)s contacts without duration"
 
 msgid "Stunden"
 msgstr "Hours"
+
+msgid "Geplante Zeit am Fall festhalten und mit der Dauer der Kontakte vergleichen."
+msgstr "Record planned time on cases and compare it with the duration of contacts."
+
+msgid "Das Zeitbudget eines geschlossenen Falls kann nicht geändert werden."
+msgstr "The time budget of a closed case cannot be changed."
+
+#, python-format
+msgid "%(hours)s Std. %(minutes)s Min."
+msgstr "%(hours)s h %(minutes)s min"
+
+msgid "Das Zeitbudget muss mindestens eine Minute betragen."
+msgstr "The time budget must be at least one minute."
+
+msgid "Das Zeitbudget darf höchstens 10.000 Stunden betragen."
+msgstr "The time budget may be at most 10,000 hours."
+
+msgid "Ist und Rest beruhen auf den Kontakten, die Ihre Rolle sehen darf."
+msgstr "Used and remaining time are based on the contacts your role may see."
+
+msgid "Bitte zuerst einen Dokumentationstyp wählen. Danach lässt sich der Artikel speichern."
+msgstr "Choose a document type first. Then the article can be saved."

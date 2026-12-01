@@ -137,20 +137,23 @@ class TestAuditLogCreationAllowlist:
             # Refs #2524: the request period shifts the existing write sites by
             # two more lines; no new write site is allowed.
             # Settings for personal notes, default types, article trash and Legal Holds shift these writes.
-            219: "update_settings body — settings diff helper",
-            248: "log_settings_change body — second create call",
+            # Refs #3141, #2791: the module switches, anonymous work and the handover switch shift
+            # both writes by 47 lines; no new write site.
+            266: "update_settings body — settings diff helper",
+            295: "log_settings_change body — second create call",
         },
         # Signal-Handler: kein Request, RLS-Session-State explizit gesetzt.
+        # Refs #3134: validating the forwarded client address shifts every handler by five lines.
         "core/signals/audit.py": {
-            115: "on_user_logged_in — auth signal, kein Request",
-            134: "on_user_logged_out — auth signal",
-            167: "on_user_login_failed — no-facility branch",
-            185: "on_user_login_failed — with-facility branch",
-            269: "post_save User — request-driven creation (Refs #1871)",
-            297: "post_save User — role change detection (actor attribution, Refs #1369)",
-            316: "post_save User — deactivation detection (actor attribution, Refs #1369)",
-            348: "post_save User — MFA requirement change (Refs #2172)",
-            369: "post_save User — deletion approval permission change (Refs #1053/#1369)",
+            120: "on_user_logged_in — auth signal, kein Request",
+            139: "on_user_logged_out — auth signal",
+            172: "on_user_login_failed — no-facility branch",
+            190: "on_user_login_failed — with-facility branch",
+            274: "post_save User — request-driven creation (Refs #1871)",
+            302: "post_save User — role change detection (actor attribution, Refs #1369)",
+            321: "post_save User — deactivation detection (actor attribution, Refs #1369)",
+            353: "post_save User — MFA requirement change (Refs #2172)",
+            374: "post_save User — deletion approval permission change (Refs #1053/#1369)",
         },
     }
 
@@ -287,6 +290,12 @@ class TestAuditDetailKeyInventory:
             "error_class and reason, both declared in AUDIT_DETAIL_KEYS (Refs #2719)",
         ),
         "core/services/config/conditions.py": (3, "**_condition_detail(...) der Feldbedingungen"),
+        "core/services/config/report_display.py": (
+            1,
+            "Refs #3143: detail variable per report card whose visibility changed — ``backend`` and "
+            "``changed_fields`` always, ``report_card_reshown`` only when a card is shown again; all three "
+            "keys are declared in AUDIT_DETAIL_KEYS and carry registry slugs or field names only.",
+        ),
         "core/services/events/crud.py": (1, "audit_detail-Variable mit optionalem source"),
         # ``log_attachment_violation`` bekommt sein ``**extra`` ueber die
         # Indirektion ``_reject(...)`` in ``services/file_vault/policy.py``.

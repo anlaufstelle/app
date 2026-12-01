@@ -26,7 +26,7 @@
     Downgrade die Voraussetzung dafür ist, dass der Service Worker einen reinen
     Text-Submit später überhaupt annehmen darf (Refs #1489).{% endcomment %}
     {% include "components/_quick_template_choices.html" %}
-    <form method="post" novalidate data-quick-template-form enctype="multipart/form-data" class="space-y-4" data-offline-enctype-downgrade
+    <form method="post" data-quick-template-form enctype="multipart/form-data" class="space-y-4" data-offline-enctype-downgrade
           {% include "core/partials/_dynamic_loss_confirm_attrs.html" %}>
         {% csrf_token %}
         {% include "core/partials/_edit_conflict.html" %}
@@ -75,14 +75,16 @@
             {# Fallverantwortlich #}
             {% include "components/_form_field.html" with field=form.lead_user %}
 
+            {% if form.time_budget_enabled %}
             <fieldset aria-describedby="case-time-budget-help">
                 <legend class="text-sm font-semibold text-ink">{% trans "Zeitbudget" %}</legend>
-                <p id="case-time-budget-help" class="text-[13px] text-ink-muted mb-2">{% trans "Lassen Sie beide Felder frei, wenn der Fall kein Zeitbudget hat." %}</p>
+                <p id="case-time-budget-help" class="text-[13px] text-ink-muted mb-2" data-testid="case-time-budget-help">{% if form.time_budget_locked %}{{ form.time_budget_locked_message }}{% else %}{% trans "Lassen Sie beide Felder frei, wenn der Fall kein Zeitbudget hat." %}{% endif %}</p>
                 <div class="grid grid-cols-2 gap-3">
                     {% include "components/_form_field.html" with field=form.time_budget_hours %}
                     {% include "components/_form_field.html" with field=form.time_budget_remainder %}
                 </div>
             </fieldset>
+            {% endif %}
 
             {% comment %}M2/P8 (Refs #1058): Dokumentationstyp-Select. Fehlt das Feld,
             hat ``_lock_invisible_document_type`` es entfernt (Typ fuer diese Rolle
@@ -110,7 +112,7 @@
         {% if not is_edit %}{% include "core/partials/_type_switch_status.html" %}{% endif %}
 
         <div class="flex flex-col sm:flex-row gap-2.5 pt-2">
-            <button type="submit" class="w-full sm:w-auto px-4 py-2 btn-primary" data-testid="case-form-submit">
+            <button type="submit" class="w-full sm:w-auto px-4 py-2 btn-primary" data-testid="case-form-submit" data-type-switch-save>
                 {% if is_edit %}{% trans "Speichern" %}{% else %}{% trans "Fall anlegen" %}{% endif %}
             </button>
             {% if is_edit %}

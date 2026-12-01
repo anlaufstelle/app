@@ -46,10 +46,12 @@
         return milliseconds * 1000 + Number(micros.padEnd(6, "0").slice(3, 6));
     }
 
-    // The four list columns use PostgreSQL's bytewise ordering (ascending UUID ties).
-    function compareValues(left, right) {
-        if (left === right) return 0;
-        if (typeof left === "number") return left - right;
+    // Refs #2983: German rules with numbers by value, like the server's ICU
+    // collation de_natural (locale de-u-kn, migration 0254). Same collator in
+    // offline-bundles.js (listOfflineClientsDetailed).
+    const PERSON_ORDER = new Intl.Collator("de", { numeric: true });
+
+    function compareCodePoints(left, right) {
         const a = Array.from(left);
         const b = Array.from(right);
         for (let i = 0; i < Math.min(a.length, b.length); i++) {
@@ -57,6 +59,14 @@
             if (difference) return difference;
         }
         return a.length - b.length;
+    }
+
+    // Text columns compare like PostgreSQL's deterministic collation: the
+    // collator first, code points where it sees two texts as equal.
+    function compareValues(left, right) {
+        if (left === right) return 0;
+        if (typeof left === "number") return left - right;
+        return PERSON_ORDER.compare(left, right) || compareCodePoints(left, right);
     }
 
     function compareRows(left, right, sort) {
@@ -67,7 +77,8 @@
         if (a == null && b != null) return 1;
         if (b == null && a != null) return -1;
         const order = compareValues(a, b);
-        return (sort.startsWith("-") ? -order : order) || compareValues(left.pk, right.pk);
+        // Ties go to the ascending key like the server's UUID order.
+        return (sort.startsWith("-") ? -order : order) || compareCodePoints(String(left.pk), String(right.pk));
     }
 
     function requiresServer(params) {
@@ -208,6 +219,8 @@
                 if (!this._confirmRemoveText) {
                     this._confirmRemoveText = this.$el.dataset.confirmRemoveText || "";
                 }
+                // The count span evaluates its own $el: read the labels from the root here.
+                this._resultLabels ??= { one: this.$el.dataset.resultOneLabel, count: this.$el.dataset.resultCountLabel };
                 try {
                     // Refs #1524: auf die eager Krypto-Hydration warten, BEVOR
                     // aus dem verschluesselten Store gelesen wird (sonst
@@ -292,8 +305,8 @@
                 return this.filteredClients.length;
             },
             get resultMessage() {
-                const { resultOneLabel, resultCountLabel } = this.$el.dataset;
-                return this.resultCount === 1 ? resultOneLabel : resultCountLabel?.replace("{count}", this.resultCount);
+                const { one, count } = this._resultLabels || {};
+                return this.resultCount === 1 ? one : count?.replace("{count}", this.resultCount);
             },
             get sortHeaders() {
                 return Object.fromEntries(Object.keys(SORT_VALUES).map(key => {

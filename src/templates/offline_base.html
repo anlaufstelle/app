@@ -76,7 +76,7 @@ WAS BEWUSST NICHT HIER STEHT — und warum es trotzdem funktioniert:
     {% block extra_head %}{% endblock %}
 </head>
 {% get_current_timezone as offline_app_timezone %}
-<body class="h-full overflow-x-hidden" data-offline-shell data-app-timezone="{{ offline_app_timezone }}"
+<body class="min-h-full overflow-x-hidden" data-offline-shell data-app-timezone="{{ offline_app_timezone }}"
       {% block offline_feedback_attrs %}{% endblock %}
       data-i18n-offline-client-available="{% trans 'Person ist jetzt offline verfügbar.' %}"
       data-i18n-offline-worker-unavailable="{% trans 'Person lokal gespeichert, aber Offline-Seiten sind auf diesem Gerät derzeit nicht verfügbar.' %}"
@@ -101,9 +101,10 @@ WAS BEWUSST NICHT HIER STEHT — und warum es trotzdem funktioniert:
             </div>
             <div id="application-header-search" class="flex-[1_1_9rem] min-w-0" data-testid="header-search">
                 {% block header_search %}
-                <div class="relative pl-8 pr-3 py-3 rounded-md border border-subtle bg-canvas text-[13px] text-ink-muted">
+                {# One line like the online search field, so the row and the quick-exit button sit where they sit online. #}
+                <div class="relative flex items-center min-h-[44px] pl-8 pr-3 rounded-md border border-subtle bg-canvas text-[13px] text-ink-muted" data-testid="offline-header-search-placeholder">
                     <svg aria-hidden="true" class="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
-                    {% trans "Globale Suche bei Serververbindung verfügbar" %}
+                    <span class="truncate">{% trans "Globale Suche bei Serververbindung verfügbar" %}</span>
                 </div>
                 {% endblock %}
             </div>
@@ -130,10 +131,10 @@ WAS BEWUSST NICHT HIER STEHT — und warum es trotzdem funktioniert:
              data-sync-complete-message="{% trans 'Übertragung beendet.' %}"
              data-queue-unknown-message="{% trans 'Stand der wartenden Änderungen unklar. Bitte erneut versuchen.' %}"
              data-conflict-message="{% trans 'Neuer Konflikt. Öffnen Sie die Seite „Konflikte“ über den Link im Konfliktbanner zur Auflösung.' %}"
-             id="offline-status">
+             id="offline-status" class="[&>:not(.sr-only)]:pr-36 md:[&>:not(.sr-only)]:pr-56">
             <span class="sr-only" role="status" aria-live="polite" aria-atomic="true"
                   data-testid="offline-status-announcer" x-text="announcement"></span>
-            <div class="bg-yellow-800 text-white text-center text-sm py-2 px-4"
+            <div class="bg-yellow-800 text-white text-center text-sm py-2"
                  data-testid="offline-banner">
                 {% trans "Offline-Ansicht" %}
                 <span x-show="serverUnavailable" x-cloak data-testid="offline-server-unavailable"> · {% trans "Server derzeit nicht erreichbar" %}</span>

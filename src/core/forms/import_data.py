@@ -98,6 +98,9 @@ class ImportUploadForm(TailwindFormMixin, forms.Form):
 
     def clean(self):
         cleaned = super().clean() or {}
+        if self.facility is not None and not module_enabled(self.facility, "clients"):
+            # Both import targets name people; an event row needs a pseudonym (Refs #2796).
+            raise forms.ValidationError(_("Das Modul „Personen“ ist ausgeschaltet."))
         target_type = cleaned.get("target_type")
         document_type = cleaned.get("document_type")
         if target_type == ImportJob.TargetType.EVENT and document_type is None:
