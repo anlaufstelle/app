@@ -930,7 +930,7 @@ Personal filters (`SavedListFilter`) store encrypted names and versioned definit
 
 After role or catalogue changes, an unexecutable saved definition is expected: first review its remaining visible conditions in **Manage**, then explicitly adjust it. Do not “repair” it by automatically dropping conditions or changing ownership. Columns display newly inaccessible items neutrally as **Unavailable**. Changes from another browser window produce version conflicts rather than silent overwrites.
 
-**Person list order (ICU collation).** The person list, person search and person selection sort pseudonyms with the custom collation `de_natural` (ICU locale `de-u-kn`: German dictionary order, numbers by their value). Migration `0254_person_list_collation` creates it in the normal migrate job. PostgreSQL must be built with ICU; the shipped images are. On your own database without ICU, `migrate` stops at this migration with “ICU is not supported in this build” before the application starts. After an image change with a new ICU version, PostgreSQL reports `collation "de_natural" has version mismatch`. Then run `ALTER COLLATION de_natural REFRESH VERSION;` with the admin role that also runs the migrations; no index uses the collation, so nothing needs rebuilding.
+**Person list order (ICU collation).** The person list, person search and person selection sort pseudonyms with the custom collation `de_natural` (ICU locale `de-u-kn`: German dictionary order, numbers by their value). Migration `0254_person_list_collation` creates it in the normal migrate job, but only if it is missing. A restore with `pg_restore --clean --if-exists` into the existing database therefore also works with a backup from before this migration: the collation stays, and the next `migrate` takes it over. The collation belongs to the admin role as the database owner; the app role sorts with it but can neither change nor drop it. PostgreSQL must be built with ICU; the shipped images are. On your own database without ICU, `migrate` stops at this migration with “ICU is not supported in this build” before the application starts. After an image change with a new ICU version, PostgreSQL reports `collation "de_natural" has version mismatch`. Then run `ALTER COLLATION de_natural REFRESH VERSION;` with the admin role that also runs the migrations; no index uses the collation, so nothing needs rebuilding.
 
 ## 4. Log Analysis
 
@@ -3495,6 +3495,7 @@ docker compose "${compose_files[@]}" up -d
 - **Image layout/`VOLUME` path** of the new `postgres:<N>-alpine`: if it changes, adjust the mounts in all Compose files.
 - **Availability of `pg_dump`/`pg_restore` of the target major** in the image (cross-version dump compatibility).
 - **Disk space** for the working dump and the volume tarball next to the running volume.
+- **ICU version** of the new image: if it ships a different ICU version, PostgreSQL reports a version mismatch for the person list collation `de_natural` after the jump. Then run `ALTER COLLATION de_natural REFRESH VERSION;` as the admin role ([§ 3.6](#36-list-indexes-and-personal-views)). The same applies to any other change of the database image.
 
 ---
 
@@ -3520,4 +3521,4 @@ Check lock-file drift     make deps-check
 <!-- translation-source: docs/ops-runbook.md -->
 <!-- translation-version: v0.99.12 -->
 <!-- translation-date: 2026-12-01 -->
-<!-- source-hash: b351d5c6b26211ea00dfd8ed3a04ed3e4233df47 -->
+<!-- source-hash: 8fe30de9eae531ec48fedd1039fa346ba2065cea -->
