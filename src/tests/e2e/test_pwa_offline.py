@@ -9,7 +9,7 @@ from playwright.sync_api import expect
 
 from tests.e2e._selectors import find_first_client_link, open_desktop_overflow
 
-from ._helpers import SEED_PASSWORD, django_shell, wait_until
+from ._helpers import SEED_PASSWORD, wait_until
 from ._helpers import wait_for_active_service_worker as _wait_for_active_service_worker
 from .test_mfa_session_revocation import _raw_queue_count
 
@@ -118,14 +118,12 @@ def test_offline_banner_visible_when_offline(authenticated_page, base_url):
     assert not banner.is_visible()
 
 
-def test_offline_native_form_post_lands_on_a_full_page(browser, base_url, e2e_env):
+def test_offline_native_form_post_lands_on_a_full_page(browser, base_url):
     """Refs #2730: a native <form method="post"> sent offline is a navigation.
 
     The worker queues it and redirects to the form page; the offline shell
     served there carries the notice once, the offline navigation and
     sw-register.js. A reload neither posts again nor repeats the notice.
-    The task edit form posts natively; the create forms save an offline
-    submit on the page itself (Refs #2986, test_offline_android_journeys.py).
     """
     context = browser.new_context(locale="de-DE")
     page = context.new_page()
@@ -135,46 +133,35 @@ def test_offline_native_form_post_lands_on_a_full_page(browser, base_url, e2e_en
     page.fill('input[name="password"]', SEED_PASSWORD)
     page.click('#login-form button[type="submit"]')
     page.wait_for_url(lambda url: "/login/" not in url, timeout=10000)
-    # The desktop viewport shows the shared navigation's sidebar (Refs #2983).
-    offline_nav = page.locator('[data-testid="offline-nav-desktop"]')
     try:
-        title = f"E2E native offline POST {uuid.uuid4().hex[:6]}"
         page.goto(f"{base_url}/workitems/new/", wait_until="domcontentloaded")
-        page.fill("input[name='title']", title)
-        page.click("button.btn-primary[type=submit]")
-        page.wait_for_url(lambda url: "/workitems/new/" not in url, timeout=10000)
-        workitem_pk = django_shell(
-            e2e_env, f"from core.models import WorkItem; print(WorkItem.objects.get(title='{title}').pk)"
-        )[-1]
-        edit_url = f"{base_url}/workitems/{workitem_pk}/edit/"
-        page.goto(edit_url, wait_until="domcontentloaded")
         _wait_for_active_service_worker(page)
         queued_before = _raw_queue_count(page)
 
         page.context.set_offline(True)
         page.evaluate("window.dispatchEvent(new Event('offline'))")
-        page.fill("input[name='title']", f"{title} offline")
+        page.fill("input[name='title']", f"E2E native offline POST {uuid.uuid4().hex[:6]}")
         page.click("button.btn-primary[type=submit]")
 
         notice = page.locator('[data-testid="offline-navigation-notice"]')
         expect(notice).to_contain_text("lokal verschlüsselt")
         expect(notice).to_have_count(1)
-        assert page.url == edit_url, page.url
+        assert page.url == f"{base_url}/workitems/new/", page.url
         expect(page.locator('#flash-messages [data-testid="offline-navigation-notice"]')).to_have_count(1)
-        expect(offline_nav).to_be_visible()
+        expect(page.locator('[data-testid="offline-nav"]')).to_be_visible()
         assert page.evaluate("() => typeof window.offlineWorker") == "object", "sw-register.js missing"
         assert _raw_queue_count(page) == queued_before + 1, "the submit must be queued exactly once"
 
         # 303 instead of a page at the POST: a reload asks for no resubmission and posts nothing.
         page.reload(wait_until="domcontentloaded")
-        expect(offline_nav).to_be_visible()
+        expect(page.locator('[data-testid="offline-nav"]')).to_be_visible()
         expect(notice).to_have_count(0)
         assert _raw_queue_count(page) == queued_before + 1, "a reload must not queue the submit again"
 
         # The navigation stays usable offline.
-        offline_nav.locator('[data-offline-nav-key="zeitstrom"]').click()
-        page.wait_for_url(f"{base_url}/timeline/")
-        expect(offline_nav).to_be_visible()
+        page.locator('[data-testid="offline-nav-zeitstrom"]').click()
+        page.wait_for_url(f"{base_url}/")
+        expect(page.locator('[data-testid="offline-nav"]')).to_be_visible()
 
         # The offline page loads sw-register.js: back online, a waiting worker is activated on it
         # without a navigation (a bare fragment never activated it).
@@ -477,7 +464,7 @@ def test_offline_clients_shell_filters_by_pseudonym(browser, base_url):
     """Refs #1534 (#1499): Die offline in-place gerenderte
     Personenliste an ``/clients/`` bietet client-seitige Suche; die Eingabe
     blendet nicht passende Personen rein lokal (kein Server-/Krypto-Zugriff) aus,
-    ohne Treffer erscheint „Keine Personen für diese Filter gefunden" (#2984).
+    ohne Treffer erscheint der Standard-Leerzustand „Keine Personen gefunden".
     Warm-Session-Pfad ueber zwei gezielt gesetzte Bundles (Schema v2 -> kein
     List-Gate-Purge).
     """
@@ -543,8 +530,7 @@ def test_offline_clients_shell_filters_by_pseudonym(browser, base_url):
 
         # Kein Treffer -> Standard-Leerzustand.
         search.fill("zzz-kein-treffer")
-        # Refs #2984: offline names a filter without hits apart from an empty local stock.
-        page.get_by_text("Keine Personen für diese Filter gefunden").wait_for(state="visible", timeout=5000)
+        page.get_by_text("Keine Personen gefunden").wait_for(state="visible", timeout=5000)
     finally:
         page.context.set_offline(False)
         with suppress(Exception):

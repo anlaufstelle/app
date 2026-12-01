@@ -48,7 +48,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **Legal Hold schützt Akten durchgängig** (#3123) — Gesperrte Personen, Fälle, Kontakte und Aufgaben zeigen „Aufbewahrungssperre (Legal Hold) · Schreibgeschützt“ und bieten keine Bearbeitung mehr an, neue Kontakte zu einer gesperrten Person bleiben möglich. Auch Offline-Abgleich, Bereinigungsläufe und das Löschen älterer Dateifassungen lassen gesperrte Daten unverändert.
 - **Uhrzeiten am Tag der Zeitumstellung** (#2982) — Offline erfasste Kontakte fragen in der doppelten Stunde im Herbst nach Sommer- oder Winterzeit und weisen eine Uhrzeit in der übersprungenen Stunde im Frühjahr zurück.
 - **Kurzer Serverausfall** (#2983) — Antwortet der Server ohne Wartungshinweis mit 502, 503 oder 504, zeigt die installierte App die lokale Ansicht statt einer Fehlerseite.
-- **Installation unter einem Unterpfad** (#2036) — Läuft die Anwendung unter einem Unterpfad, greifen die Ausnahmen für Wartungsmodus und Admin-Oberfläche wieder, und Konten ohne Einrichtung können sich abmelden. Erzwungener Passwortwechsel und zweiter Faktor leiten nicht mehr im Kreis oder aus der Installation hinaus.
+- **Installation unter einem Unterpfad** (#2036) — Läuft die Anwendung unter einem Unterpfad, greifen die Ausnahmen für Wartungsmodus und Admin-Oberfläche wieder, Rücklinks führen zur Herkunftsseite, und Konten ohne Einrichtung können sich abmelden. Erzwungener Passwortwechsel und zweiter Faktor leiten nicht mehr im Kreis oder aus der Installation hinaus.
 
 ## [0.99.12] - 2026-11-28
 

@@ -74,7 +74,6 @@ REVERSE_ALLOWLIST: dict[str, str] = {
     "SENTRY_DSN": BASELINE,
     "SENTRY_TRACES_SAMPLE_RATE": BASELINE,
     "PROJECT_WEBSITE_URL": "optional project link with a working default; no operator action required",
-    "PUBLIC_INSTANCE_NAME": "optional sign-in name with a working default; no operator action required",
     "SOURCE_CODE_URL": BASELINE,
     "SOURCE_CODE_VERSION": BASELINE,
     "SUPPORT_CONTACT": BASELINE,

@@ -91,7 +91,13 @@ def _kpi_context(facility, user, state, *, tally_summary, active_bans, today=Non
         return {"kpis": None}
     kpis = build_zeitstrom_kpis(facility, user, state, tally_summary=tally_summary, today=today)
     kpis["bans_count"] = len(active_bans)
-    kpis["contacts_url"] = reverse(nav.CONTACTS.url_name) if nav.is_visible(nav.CONTACTS, user) else None
+    same_day = None
+    if "handover" not in user.facility_features:
+        target_day = state.target_date.isoformat()
+        same_day = {"date_from": target_day, "date_to": target_day}
+    kpis["contacts_url"] = (
+        reverse(nav.CONTACTS.url_name, query=same_day) if nav.is_visible(nav.CONTACTS, user) else None
+    )
     return {"kpis": kpis}
 
 
@@ -166,19 +172,6 @@ def _feed_context(facility, user, state, *, limit=None):
 
 def _handover_page_url(params):
     return reverse("core:handover", query={key: params[key] for key in ("date", "time_filter") if key in params})
-
-
-def legacy_handover_redirect(request):
-    """Answer an old ``?view=uebergabe`` link in one step (Refs #2791).
-
-    The handover page takes day and shift; without the handover module the
-    link opens the timeline. ``None`` for any other request.
-    """
-    if request.GET.get("view") != "uebergabe":
-        return None
-    if "handover" not in request.user.facility_features:
-        return redirect("core:zeitstrom")
-    return redirect(_handover_page_url(request.GET))
 
 
 def _selection_url(state, day, *, shift=None, keep_shift=True):
@@ -326,8 +319,10 @@ class ZeitstromView(AssistantOrAboveRequiredMixin, TemplateView):
     handover_page = False
 
     def get(self, request, *args, **kwargs):
-        if not self.handover_page and (response := legacy_handover_redirect(request)):
-            return response
+        if not self.handover_page and request.GET.get("view") == "uebergabe":
+            if "handover" not in request.user.facility_features:
+                return redirect("core:zeitstrom")
+            return redirect(_handover_page_url(request.GET))
         return super().get(request, *args, **kwargs)
 
     def get_login_url(self):
@@ -435,7 +430,7 @@ class OperationalDashboardView(AssistantOrAboveRequiredMixin, TemplateView):
         response = self._ban_updates(choice)
         if request.headers.get("HX-Request"):
             return response
-        return redirect("core:home")
+        return redirect("core:dashboard")
 
     def _ban_updates(self, choice=None):
         request = self.request
@@ -508,7 +503,7 @@ class OperationalDashboardView(AssistantOrAboveRequiredMixin, TemplateView):
             return context
 
         if "tally" in widgets and context["tally_summary"] is not None:
-            tally_next = reverse("core:home")
+            tally_next = reverse("core:dashboard")
             context["tally_next"] = tally_next
             context["tally_filter_state"] = state.params
             ZeitstromView._add_tally_action_urls(context["tally_summary"], state.params, tally_next)
@@ -760,9 +755,7 @@ class HandoverNoteUpdateView(StaffRequiredMixin, FeatureRequiredMixin, View):
         }
         if request.headers.get("HX-Request") != "true":
             context["handover_return_url"] = _handover_page_url(
-                # "all" keeps the whole-day selection; an empty value would
-                # reopen the last completed shift instead.
-                {"date": angezeigt.shift_date.isoformat(), "time_filter": angezeigt.time_filter_id or "all"}
+                {"date": angezeigt.shift_date.isoformat(), "time_filter": angezeigt.time_filter_id}
             )
         return render(request, self.template_name, context, status=status)
 

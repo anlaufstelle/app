@@ -41,13 +41,9 @@
             </fieldset>
         </div>
         {% if not current %}
-        {% if type_selection %}
-        {# Refs #3043: the save buttons stay locked until a type is chosen; say why. #}
-        <p id="knowledge-type-required" data-article-type-hint class="text-sm text-ink-muted"{% if document_type %} hidden{% endif %}>{% trans "Bitte zuerst einen Dokumentationstyp wählen. Danach lässt sich der Artikel speichern." %}</p>
-        {% endif %}
         <div class="flex flex-wrap gap-2">
-            <button type="submit" name="action" value="draft" data-article-save{% if type_selection and not document_type %} aria-describedby="knowledge-type-required"{% endif %} class="btn-secondary min-h-[44px] px-3.5">{% trans "Entwurf speichern" %}</button>
-            <button type="submit" name="action" value="publish" data-article-save{% if type_selection and not document_type %} aria-describedby="knowledge-type-required"{% endif %} class="btn-primary min-h-[44px] px-3.5">{% trans "Veröffentlichen" %}</button>
+            <button type="submit" name="action" value="draft" data-article-save class="btn-secondary min-h-[44px] px-3.5">{% trans "Entwurf speichern" %}</button>
+            <button type="submit" name="action" value="publish" data-article-save class="btn-primary min-h-[44px] px-3.5">{% trans "Veröffentlichen" %}</button>
             <a href="{% url 'core:knowledge_editorial' %}" class="inline-flex items-center min-h-[44px] px-3.5 text-sm text-ink-muted hover:text-ink hover:underline">{% trans "Abbrechen" %}</a>
         </div>
         {% if type_selection %}

@@ -1,4 +1,4 @@
-"""Role-specific entry point at / and its second address /start/."""
+"""Role-specific entry point under /start/."""
 
 from __future__ import annotations
 
@@ -20,7 +20,7 @@ from core.services.review_counts import PendingReviewCounts
 from core.services.system import can_filter_active_bans, get_active_bans
 from core.services.zeitstrom_filters import ZEITSTROM_FILTER_KEYS
 from core.utils.ratelimit import ratelimit
-from core.views.zeitstrom import OperationalDashboardView, legacy_handover_redirect
+from core.views.zeitstrom import OperationalDashboardView
 
 
 class RoleDashboardView(LoginRequiredMixin, TemplateView):
@@ -84,6 +84,5 @@ class HomeView(RoleDashboardView):
 
     def get(self, request, *args, **kwargs):
         if request.user.is_assistant_or_above and any(key in request.GET for key in ZEITSTROM_FILTER_KEYS):
-            # An old handover link goes straight to /handover/, not via /timeline/ (Refs #2791).
-            return legacy_handover_redirect(request) or redirect(reverse("core:zeitstrom", query=request.GET))
+            return redirect(reverse("core:zeitstrom", query=request.GET))
         return super().get(request, *args, **kwargs)

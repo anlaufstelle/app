@@ -534,24 +534,16 @@ class TestNextParameter:
         assert response.headers["Location"] == "/mfa/verify/?next=%2Fclients%2F%3Fq%3Da%2520b%26page%3D2"
 
     def test_default_target_has_no_next(self, client, staff_user):
-        """The home page at ``/`` is the default after the second factor, so it needs no ``next``."""
+        """The start page is the default after the second factor, so it needs no ``next``."""
         _totp(staff_user)
         client.force_login(staff_user)
-        assert client.get(reverse("core:home")).headers["Location"] == "/mfa/verify/"
+        assert client.get(reverse("core:dashboard")).headers["Location"] == "/mfa/verify/"
 
-    @pytest.mark.parametrize(
-        "target,location",
-        [
-            ("/start/", "/mfa/verify/?next=%2Fstart%2F"),
-            ("/timeline/", "/mfa/verify/?next=%2Ftimeline%2F"),
-            ("/?date=2026-11-29", "/mfa/verify/?next=%2F%3Fdate%3D2026-11-29"),
-        ],
-    )
-    def test_other_start_targets_keep_their_next(self, client, staff_user, target, location):
-        """The second home address, the timeline and an old filtered root link return there."""
+    def test_root_target_keeps_its_next(self, client, staff_user):
+        """A direct call of the timeline returns there after the second factor."""
         _totp(staff_user)
         client.force_login(staff_user)
-        assert client.get(target).headers["Location"] == location
+        assert client.get("/").headers["Location"] == "/mfa/verify/?next=%2F"
 
     @pytest.mark.parametrize("method", ["post", "head"])
     def test_non_get_methods_have_no_next(self, client, staff_user, method):

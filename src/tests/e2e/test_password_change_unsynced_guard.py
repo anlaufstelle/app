@@ -174,7 +174,7 @@ class TestZZPasswordChangeUnsyncedGuard:
             page.on("dialog", lambda dialog: (dialogs.append(dialog.message), dialog.accept()))
 
             _submit_password_change(page, base_url, _ORIG_PASSWORD, _NEW_PASSWORD)
-            page.wait_for_url(f"{base_url}/", timeout=10000)
+            page.wait_for_url(f"{base_url}/start/", timeout=10000)
 
             assert len(dialogs) == 1
             assert "3" in dialogs[0]
@@ -206,7 +206,7 @@ class TestZZPasswordChangeUnsyncedGuard:
             page.on("dialog", lambda dialog: (dialog_fired.append(True), dialog.dismiss()))
 
             _submit_password_change(page, base_url, _ORIG_PASSWORD, _NEW_PASSWORD)
-            page.wait_for_url(f"{base_url}/", timeout=10000)
+            page.wait_for_url(f"{base_url}/start/", timeout=10000)
 
             assert dialog_fired == []
         finally:

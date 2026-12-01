@@ -80,8 +80,8 @@ class TestTicketwegHilfeRueckweg:
     """Der im Ticket beschriebene Weg, mit ``follow=True``.
 
     ``/hilfe/`` traegt nur ``LoginRequiredMixin`` und ist damit erreichbar; der
-    Rueckweg der Uebersicht zeigt fuer Nicht-Superadmins auf die Startseite
-    (``core:home`` = ``/``, Refs #2991), und ``build_zeitstrom_page_scope`` brach dort an
+    Rueckweg der Uebersicht zeigt fuer Nicht-Superadmins auf ``core:zeitstrom``
+    (= ``/``), und ``build_zeitstrom_page_scope`` bricht dort an
     ``str(facility.pk)``. Die AuthZ-Matrix folgt Redirects NICHT und sah den
     Defekt deshalb nie — ``follow=True`` ist hier Pflicht.
     """
@@ -100,7 +100,7 @@ class TestTicketwegHilfeRueckweg:
         match = re.search(rb'<a href="([^"]+)"[^>]*data-testid="back-link"', overview.content)
         assert match, "Rueckweg der Hilfe-Uebersicht nicht im Markup gefunden"
         back_url = match.group(1).decode()
-        assert back_url == "/", "Rueckweg zeigt fuer Nicht-Superadmins auf die Startseite"
+        assert back_url == "/", "Rueckweg zeigt fuer Nicht-Superadmins auf den Zeitstrom"
 
         response = client.get(back_url, follow=True)
 

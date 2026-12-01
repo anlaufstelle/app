@@ -7,18 +7,17 @@ const nextFields = (body) => `<div data-loaded-document-type="b">${body}</div>`;
 const field = (slug, control, label = slug) =>
     `<div data-field-slug="${slug}" data-field-label="${label}">${control}</div>`;
 
-function mount(content, { submitted = false, formAttributes = "", loaded = "a", buttons = '<button type="submit">Save</button>' } = {}) {
+function mount(content, { submitted = false, formAttributes = "" } = {}) {
     document.body.innerHTML = `
         <form ${formAttributes}>
             <select name="document_type" hx-target="#dynamic-fields">
-                <option value="">Choose</option>
-                <option value="a" ${loaded === "a" ? "selected" : ""}>A</option>
+                <option value="a">A</option>
                 <option value="b">B</option>
             </select>
-            <section id="dynamic-fields"><div data-loaded-document-type="${loaded}" ${submitted ? "data-submitted-values" : ""}>${content}</div></section>
-            <p hidden id="type-switch-loading" role="status" data-type-switch-loading></p>
+            <section id="dynamic-fields"><div data-loaded-document-type="a" ${submitted ? "data-submitted-values" : ""}>${content}</div></section>
+            <p hidden data-type-switch-loading></p>
             <div hidden data-type-switch-error><button type="button" data-type-switch-retry>Retry</button></div>
-            ${buttons}
+            <button type="submit">Save</button>
         </form>
         <dialog id="document-type-switch"><ul id="document-type-switch-fields"></ul></dialog>`;
     form = document.querySelector("form");
@@ -171,89 +170,4 @@ it("does not count the same untouched value as input without a server prefill", 
     receive(nextFields(""));
     expect(dialog.showModal).not.toHaveBeenCalled();
     expect(form.elements.carried).toBeUndefined();
-});
-
-// Refs #3043: the create pages lock their save button while the type fields load, like the contact form.
-it("locks the marked save button while the type fields load and frees it afterwards", () => {
-    mount(field("common", '<input name="common">'), {
-        buttons: '<button type="submit" data-type-switch-save>Save</button><button type="submit" id="unmarked">Other</button>',
-    });
-    const save = form.querySelector("[data-type-switch-save]");
-    const unmarked = form.querySelector("#unmarked");
-    expect(save.disabled).toBe(false);
-    expect(save.hasAttribute("aria-describedby")).toBe(false);
-
-    start();
-    expect(save.disabled).toBe(true);
-    expect(save.getAttribute("aria-describedby")).toBe("type-switch-loading");
-    // A button the switch does not own (the contact form binds its own state) stays untouched.
-    expect(unmarked.disabled).toBe(false);
-    // The silent refusal stays as the second safeguard.
-    expect(submitAllowed()).toBe(false);
-
-    receive(nextFields(field("common", '<input name="common">')));
-    expect(save.disabled).toBe(false);
-    expect(save.hasAttribute("aria-describedby")).toBe(false);
-    expect(submitAllowed()).toBe(true);
-});
-
-it("frees the save button after a failed load and keeps refusing the stale type", () => {
-    mount(field("common", '<input name="common">'), { buttons: '<button type="submit" data-type-switch-save>Save</button>' });
-    const save = form.querySelector("[data-type-switch-save]");
-    start(500);
-    expect(save.disabled).toBe(true);
-    receive("");
-    expect(save.disabled).toBe(false);
-    expect(save.hasAttribute("aria-describedby")).toBe(false);
-    expect(form.querySelector("[data-type-switch-error]").hidden).toBe(false);
-    expect(submitAllowed()).toBe(false);
-});
-
-const articleButtons = `
-    <p hidden id="knowledge-type-required" data-article-type-hint>Choose a type first</p>
-    <button type="submit" name="action" value="draft" data-article-save>Draft</button>
-    <button type="submit" name="action" value="publish" data-article-save>Publish</button>`;
-
-function articleState() {
-    const buttons = [...form.querySelectorAll("[data-article-save]")];
-    return {
-        disabled: buttons.map((button) => button.disabled),
-        describedBy: buttons.map((button) => button.getAttribute("aria-describedby")),
-        hintHidden: form.querySelector("[data-article-type-hint]").hidden,
-    };
-}
-
-it("tells why an article without a type cannot be saved", () => {
-    mount("", { loaded: "", buttons: articleButtons });
-    expect(picker.value).toBe("");
-    expect(articleState()).toEqual({
-        disabled: [true, true],
-        describedBy: ["knowledge-type-required", "knowledge-type-required"],
-        hintHidden: false,
-    });
-
-    start();
-    expect(articleState()).toEqual({
-        disabled: [true, true],
-        describedBy: ["type-switch-loading", "type-switch-loading"],
-        hintHidden: true,
-    });
-
-    receive(nextFields(""));
-    expect(articleState()).toEqual({ disabled: [false, false], describedBy: [null, null], hintHidden: true });
-});
-
-it("shows no type hint when a type is preselected", () => {
-    mount("", { loaded: "a", buttons: articleButtons });
-    expect(articleState()).toEqual({ disabled: [false, false], describedBy: [null, null], hintHidden: true });
-});
-
-it("frees the article buttons after a failed load and keeps refusing the stale type", () => {
-    mount("", { loaded: "a", buttons: articleButtons });
-    start(500);
-    expect(articleState().disabled).toEqual([true, true]);
-    receive("");
-    expect(articleState()).toEqual({ disabled: [false, false], describedBy: [null, null], hintHidden: true });
-    expect(form.querySelector("[data-type-switch-error]").hidden).toBe(false);
-    expect(submitAllowed()).toBe(false);
 });

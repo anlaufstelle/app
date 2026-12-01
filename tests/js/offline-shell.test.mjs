@@ -2,7 +2,6 @@ import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 const markup = `
     <nav data-testid="offline-nav-desktop">
-        <a data-offline-nav-key="zeitstrom" data-offline-nav-url="/timeline/" href="/timeline/">Timeline</a>
         <a data-offline-nav-key="clients" data-offline-nav-url="/clients/">People</a>
         <a data-offline-nav-key="workitems" data-offline-nav-url="/workitems/" hidden>Tasks</a>
         <a data-offline-nav-key="cases" data-offline-nav-url="/cases/" hidden>Cases</a>
@@ -40,22 +39,6 @@ describe("the shared offline frame", () => {
         expect(selector("nav-key", "cases").hasAttribute("href")).toBe(false);
         expect(selector("nav-key", "workitems").hidden).toBe(true);
         expect(selector("primary-create", "workitem").hidden).toBe(true);
-    });
-
-    it.each(["/timeline/", "/timeline/?date=2026-11-29", "/"])("marks the Zeitstrom entry active at %s", async (path) => {
-        window.history.replaceState(null, "", path);
-        window.offlineStore = { getOfflineFacility: async () => ({ navigation: { links: [] } }) };
-        window.dispatchEvent(new Event("pageshow"));
-        await vi.waitFor(() => expect(selector("nav-key", "zeitstrom").getAttribute("aria-current")).toBe("page"));
-        expect(selector("nav-key", "clients").hasAttribute("aria-current")).toBe(false);
-    });
-
-    it("does not mark the Zeitstrom entry active at the former page address", async () => {
-        window.history.replaceState(null, "", "/zeitstrom/");
-        window.offlineStore = { getOfflineFacility: async () => ({ navigation: { links: [] } }) };
-        window.dispatchEvent(new Event("pageshow"));
-        await vi.waitFor(() => expect(selector("nav-key", "clients").getAttribute("href")).toBe("/clients/"));
-        expect(selector("nav-key", "zeitstrom").hasAttribute("aria-current")).toBe(false);
     });
 
     it("keeps a safe return link to the original committed list query", () => {

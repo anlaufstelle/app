@@ -364,7 +364,7 @@ HELP_PAGES = {
 def help_slug_for(url_name: str, user=None) -> str | None:
     """Return the help page of the route *url_name*, preferring one *user* can see.
 
-    ``/`` (and ``/start/``) belongs to the start page and to the lead work centre; the
+    ``/start/`` belongs to the start page and to the lead work centre; the
     navigation item visible to the role decides which text opens.
     """
     pages = [page for page in HELP_PAGES.values() if url_name in nav.item(page.nav_key).family]

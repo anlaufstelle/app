@@ -8,91 +8,77 @@ from uuid import uuid4
 import pytest
 from playwright.sync_api import expect
 
-from ._helpers import SEED_PASSWORD, django_shell, tally_tile, wait_until_htmx_bound
+from ._helpers import SEED_PASSWORD, tally_tile, wait_until_htmx_bound
 
 pytestmark = pytest.mark.e2e
 
-_DELETE_ARTICLE_TYPE = """
-from core.models import DocumentType, KnowledgeArticle, QuickTemplate
-types = DocumentType.objects.filter(entity_type="knowledge", name={name!r})
-QuickTemplate.objects.filter(document_type__in=types).delete()
-KnowledgeArticle.objects.filter(document_type__in=types).delete()
-types.delete()
-print("LEFT|" + str(DocumentType.objects.filter(entity_type="knowledge", name={name!r}).count()))
-"""
 
-
-def test_quick_template_blocks_can_be_enabled_independently(base_url, authenticated_page, e2e_env):
+def test_quick_template_blocks_can_be_enabled_independently(base_url, authenticated_page):
     page = authenticated_page
     page.set_viewport_size({"width": 390, "height": 844})
     name = f"Checkliste {uuid4().hex[:8]}"
+    page.goto(f"{base_url}/config/document-types/new/")
+    page.locator('[name="name"]').fill(name)
+    page.get_by_role("combobox", name="Entitätstyp").select_option("knowledge")
+    page.get_by_role("button", name="Anlegen", exact=True).click()
+    expect(page.get_by_role("heading", name=name, exact=True)).to_be_visible()
+    type_id = page.url.rstrip("/").rsplit("/", 1)[-1]
+
+    page.goto(f"{base_url}/config/quick-templates/new/")
+    page.locator('select[name="document_type"]').select_option(type_id)
+    page.get_by_role("button", name="Weiter", exact=True).click()
+    page.locator('[name="name"]').fill(name)
+    page.locator('[name="value-artikel-titel"]').fill("Team-Checkliste")
+    page.locator('[name="value-artikel-kategorie"]').select_option("checklisten")
+    body = "## Vorbereitung\n\n- Aufgabe prüfen"
+    page.locator('[name="value-artikel-inhalt"]').fill(body)
+    page.get_by_role("button", name="Anlegen", exact=True).click()
+    expect(page.get_by_role("link", name=name)).to_be_visible()
+
+    edit_dashboard = f"{base_url}/start/anpassen/"
     try:
-        page.goto(f"{base_url}/config/document-types/new/")
-        page.locator('[name="name"]').fill(name)
-        page.get_by_role("combobox", name="Entitätstyp").select_option("knowledge")
-        page.get_by_role("button", name="Anlegen", exact=True).click()
-        expect(page.get_by_role("heading", name=name, exact=True)).to_be_visible()
-        type_id = page.url.rstrip("/").rsplit("/", 1)[-1]
+        page.goto(edit_dashboard)
+        contacts = page.get_by_role("checkbox", name="Schnellvorlagen Kontakte", exact=True)
+        articles = page.get_by_role("checkbox", name="Schnellvorlagen Artikel", exact=True)
+        contacts.uncheck()
+        articles.check()
+        page.get_by_role("button", name="Speichern", exact=True).click()
+        expect(page.get_by_test_id("dashboard-quick-templates")).to_have_count(0)
+        panel = page.get_by_test_id("dashboard-quick-templates-articles")
+        panel.get_by_role("link", name=name).press("Enter")
+        expect(page.locator('[name="artikel-titel"]')).to_have_value("Team-Checkliste")
+        expect(page.locator('[name="artikel-inhalt"]')).to_have_value(body)
 
-        page.goto(f"{base_url}/config/quick-templates/new/")
-        page.locator('select[name="document_type"]').select_option(type_id)
-        page.get_by_role("button", name="Weiter", exact=True).click()
-        page.locator('[name="name"]').fill(name)
-        page.locator('[name="value-artikel-titel"]').fill("Team-Checkliste")
-        page.locator('[name="value-artikel-kategorie"]').select_option("checklisten")
-        body = "## Vorbereitung\n\n- Aufgabe prüfen"
-        page.locator('[name="value-artikel-inhalt"]').fill(body)
-        page.get_by_role("button", name="Anlegen", exact=True).click()
-        expect(page.get_by_role("link", name=name)).to_be_visible()
-
-        edit_dashboard = f"{base_url}/start/anpassen/"
-        try:
-            page.goto(edit_dashboard)
-            contacts = page.get_by_role("checkbox", name="Schnellvorlagen Kontakte", exact=True)
-            articles = page.get_by_role("checkbox", name="Schnellvorlagen Artikel", exact=True)
-            contacts.uncheck()
-            articles.check()
-            page.get_by_role("button", name="Speichern", exact=True).click()
-            expect(page.get_by_test_id("dashboard-quick-templates")).to_have_count(0)
-            panel = page.get_by_test_id("dashboard-quick-templates-articles")
-            panel.get_by_role("link", name=name).press("Enter")
-            expect(page.locator('[name="artikel-titel"]')).to_have_value("Team-Checkliste")
-            expect(page.locator('[name="artikel-inhalt"]')).to_have_value(body)
-
-            page.goto(edit_dashboard)
-            contacts.check()
-            articles.uncheck()
-            page.get_by_role("button", name="Speichern", exact=True).click()
-            expect(page.get_by_test_id("dashboard-quick-templates")).to_be_visible()
-            expect(panel).to_have_count(0)
-            page.goto(f"{base_url}/knowledge/neu/")
-            chooser = page.locator("[data-quick-template-choices]")
-            link = chooser.get_by_role("link", name=name)
-            expect(link).to_be_visible()
-            assert chooser.bounding_box()["y"] < page.locator("form[data-quick-template-form]").bounding_box()["y"]
+        page.goto(edit_dashboard)
+        contacts.check()
+        articles.uncheck()
+        page.get_by_role("button", name="Speichern", exact=True).click()
+        expect(page.get_by_test_id("dashboard-quick-templates")).to_be_visible()
+        expect(panel).to_have_count(0)
+        page.goto(f"{base_url}/knowledge/neu/")
+        chooser = page.locator("[data-quick-template-choices]")
+        link = chooser.get_by_role("link", name=name)
+        expect(link).to_be_visible()
+        assert chooser.bounding_box()["y"] < page.locator("form[data-quick-template-form]").bounding_box()["y"]
+        link.click()
+        title = page.locator('[name="artikel-titel"]')
+        article_body = page.locator('[name="artikel-inhalt"]')
+        expect(title).to_have_value("Team-Checkliste")
+        title.fill("")
+        article_body.fill("## Eigener Text")
+        page.get_by_role("button", name="Entwurf speichern", exact=True).click()
+        expect(chooser).to_have_attribute("data-quick-template-preserve-input", "")
+        expect(link).to_have_attribute("target", "_blank")
+        with page.expect_popup() as popup:
             link.click()
-            title = page.locator('[name="artikel-titel"]')
-            article_body = page.locator('[name="artikel-inhalt"]')
-            expect(title).to_have_value("Team-Checkliste")
-            title.fill("")
-            article_body.fill("## Eigener Text")
-            page.get_by_role("button", name="Entwurf speichern", exact=True).click()
-            expect(chooser).to_have_attribute("data-quick-template-preserve-input", "")
-            expect(link).to_have_attribute("target", "_blank")
-            with page.expect_popup() as popup:
-                link.click()
-            expect(popup.value.locator('[name="artikel-titel"]')).to_have_value("Team-Checkliste")
-            expect(article_body).to_have_value("## Eigener Text")
-            popup.value.close()
-        finally:
-            # The layout is stored per user and shared with later tests: restore the role default.
-            page.goto(edit_dashboard)
-            page.get_by_role("button", name="Rollenstandard wiederherstellen").click()
-            expect(page.get_by_test_id("dashboard-quick-templates")).to_be_visible()
+        expect(popup.value.locator('[name="artikel-titel"]')).to_have_value("Team-Checkliste")
+        expect(article_body).to_have_value("## Eigener Text")
+        popup.value.close()
     finally:
-        # Otherwise the article type stays active in the worker database, and a second
-        # article type adds the type choice to every later article form.
-        assert "LEFT|0" in django_shell(e2e_env, _DELETE_ARTICLE_TYPE.format(name=name))
+        # The layout is stored per user and shared with later tests: restore the role default.
+        page.goto(edit_dashboard)
+        page.get_by_role("button", name="Rollenstandard wiederherstellen").click()
+        expect(page.get_by_test_id("dashboard-quick-templates")).to_be_visible()
 
 
 class TestRoleDashboardLanding:
@@ -218,37 +204,37 @@ class TestNavLinkDashboard:
     @pytest.mark.smoke
     def test_nav_link_visible_for_lead_and_navigates(self, lead_page, base_url):
         page = lead_page
-        page.goto(f"{base_url}/timeline/")
+        page.goto(f"{base_url}/")
         page.wait_for_load_state("domcontentloaded")
 
         nav_link = page.locator("[data-testid='nav-dashboard']").first
         expect(nav_link).to_be_visible()
         nav_link.click()
-        page.wait_for_url(f"{base_url}/")
+        page.wait_for_url(f"{base_url}/start/")
         expect(page.locator("[data-testid='lead-dashboard-cards']")).to_be_visible()
 
     @pytest.mark.smoke
     def test_staff_can_open_startseite_from_zeitstrom(self, staff_page, base_url):
-        staff_page.goto(f"{base_url}/timeline/")
+        staff_page.goto(f"{base_url}/zeitstrom/")
         expect(staff_page.get_by_test_id("zeitstrom-head")).to_be_visible()
 
         nav = staff_page.get_by_role("navigation", name="Hauptnavigation")
         expect(nav.get_by_test_id("nav-dashboard")).to_have_count(0)
         nav.get_by_test_id("nav-start").click()
-        staff_page.wait_for_url(f"{base_url}/")
+        staff_page.wait_for_url(f"{base_url}/start/")
         expect(staff_page.get_by_test_id("operational-dashboard")).to_be_visible()
 
     @pytest.mark.smoke
     def test_facility_admin_start_is_the_first_desktop_sidebar_link(self, authenticated_page, base_url):
         page = authenticated_page
-        page.goto(f"{base_url}/timeline/")
+        page.goto(f"{base_url}/")
         nav = page.get_by_test_id("nav-items")
         first = nav.get_by_role("link").first
         expect(first).to_have_text("Startseite")
-        expect(first).to_have_attribute("href", "/")
+        expect(first).to_have_attribute("href", "/start/")
 
         first.click()
-        expect(page).to_have_url(f"{base_url}/")
+        expect(page).to_have_url(f"{base_url}/start/")
         expect(page.get_by_test_id("operational-dashboard")).to_be_visible()
         expect(first).to_have_attribute("aria-current", "page")
 
@@ -263,7 +249,7 @@ def test_personal_dashboard_after_login_and_reset(browser, base_url):
         page.locator('input[name="username"]').fill("admin")
         page.locator('input[name="password"]').fill(SEED_PASSWORD)
         page.locator('#login-form button[type="submit"]').click()
-        expect(page).to_have_url(f"{base_url}/")
+        expect(page).to_have_url(f"{base_url}/start/")
         widgets = page.locator("[data-dashboard-widget]")
         expect(widgets.first).to_have_attribute("data-dashboard-widget", "bans")
 

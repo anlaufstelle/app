@@ -1,6 +1,5 @@
 """Tests fuer die Custom-CSRF-Failure-View (Refs #699, #970)."""
 
-import re
 from unittest.mock import patch
 
 import pytest
@@ -22,17 +21,6 @@ class TestCSRFFailureView:
         # Reload-Button + Startseiten-Link
         assert "Seite neu laden" in body
         assert "Startseite" in body
-
-    @pytest.mark.parametrize("role", [None, "staff_user", "super_admin_user"])
-    def test_start_link_leads_to_the_home_address(self, request, role):
-        """Refs #2991: like 403/404 the link opens ``/``, which sends each role to its own start."""
-        client = Client(enforce_csrf_checks=True)
-        if role:
-            client.force_login(request.getfixturevalue(role))
-        body = client.post("/login/", {"username": "x", "password": "y"}).content.decode()
-        link = re.search(r'<a href="([^"]*)"[^>]*>\s*Zur Startseite\s*</a>', body)
-        assert link, "start link not found"
-        assert link.group(1) == "/"
 
     def test_csrf_failure_view_is_configured(self):
         """``CSRF_FAILURE_VIEW``-Setting zeigt auf unsere View."""

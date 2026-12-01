@@ -64,8 +64,7 @@ describe("offline person list filters", () => {
         expect(list.searchQuery).toBe("_álex");
         expect(list.filteredClients.map(person => person.pk)).toEqual(["1", "2", "3"]);
         list.updateFilter({target: { name: "sort", value: "own:base:pseudonym" }});
-        // German rules like the online list (Refs #2983): "Ä_Álex" sorts with A, before Y and Z.
-        expect(list.filteredClients.map(person => person.pk)).toEqual(["2", "1", "3"]);
+        expect(list.filteredClients.map(person => person.pk)).toEqual(["1", "3", "2"]);
     });
 
     it("does not persist newly typed text when another filter changes", async () => {
@@ -117,29 +116,6 @@ describe("offline person list filters", () => {
         const noMatch = await listAt("/clients/?q=unmatched", people);
         expect(noMatch.noMatches).toBe(true);
         expect(noMatch.emptyStock).toBe(false);
-        delete window.crypto_session;
-    });
-});
-
-describe("offline person list result count", () => {
-    it("reads its labels from the list root, not from the element showing the count", async () => {
-        window.history.replaceState(null, "", "/clients/");
-        window.crypto_session = { hasSessionKey: () => true };
-        window.offlineFormFields = { formatTs: () => "" };
-        window.offlineStore = { listOfflineClientsDetailed: vi.fn(async () => [
-            { pk: "1", pseudonym: "A" }, { pk: "2", pseudonym: "B" }, { pk: "3", pseudonym: "C", isActive: false },
-        ]) };
-        const list = factories.offlineClientList();
-        list.$el = document.createElement("div");
-        list.$el.dataset.resultOneLabel = "1 Person";
-        list.$el.dataset.resultCountLabel = "{count} Personen";
-        await list.load();
-        // Alpine binds $el to the element of each expression: x-text on the count span.
-        list.$el = document.createElement("span");
-
-        expect(list.resultMessage).toBe("2 Personen");
-        list.searchQuery = "A";
-        expect(list.resultMessage).toBe("1 Person");
         delete window.crypto_session;
     });
 });

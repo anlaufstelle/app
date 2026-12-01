@@ -150,9 +150,8 @@ class TestBacklinkRegistry:
         Seite selbst, und die Ausnahme sagt nichts aus. Zeigt die Nav-Familie
         dagegen woanders hin, ist die Ausnahme eine echte Entscheidung und
         muss hier benannt sein. Die drei Schritte des Import-Assistenten sind
-        der eine Fall (Regel R7: Stepper statt Rücklink), ``/start/`` als zweite
-        Adresse der Startseite der andere; jede weitere stille Ausnahme dieser
-        Art bricht den Test.
+        der einzige Fall (Regel R7: Stepper statt Rücklink); jede weitere
+        stille Ausnahme dieser Art bricht den Test.
         """
         fremd = {}
         for name in nav.BACKLINK_EXEMPT:
@@ -160,9 +159,6 @@ class TestBacklinkRegistry:
             if link and _short(link.url_name) != name:
                 fremd[name] = link.url_name
         assert fremd == {
-            # Second address of the same start page (Refs #2991): the entry links
-            # ``/``, a back link would lead to the page itself.
-            "dashboard": "core:home",
             "import_create": "core:import_list",
             "import_mapping": "core:import_list",
             "import_preview": "core:import_list",
