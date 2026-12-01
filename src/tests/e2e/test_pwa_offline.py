@@ -477,7 +477,7 @@ def test_offline_clients_shell_filters_by_pseudonym(browser, base_url):
     """Refs #1534 (#1499): Die offline in-place gerenderte
     Personenliste an ``/clients/`` bietet client-seitige Suche; die Eingabe
     blendet nicht passende Personen rein lokal (kein Server-/Krypto-Zugriff) aus,
-    ohne Treffer erscheint der Standard-Leerzustand „Keine Personen gefunden".
+    ohne Treffer erscheint „Keine Personen für diese Filter gefunden" (#2984).
     Warm-Session-Pfad ueber zwei gezielt gesetzte Bundles (Schema v2 -> kein
     List-Gate-Purge).
     """
@@ -543,7 +543,8 @@ def test_offline_clients_shell_filters_by_pseudonym(browser, base_url):
 
         # Kein Treffer -> Standard-Leerzustand.
         search.fill("zzz-kein-treffer")
-        page.get_by_text("Keine Personen gefunden").wait_for(state="visible", timeout=5000)
+        # Refs #2984: offline names a filter without hits apart from an empty local stock.
+        page.get_by_text("Keine Personen für diese Filter gefunden").wait_for(state="visible", timeout=5000)
     finally:
         page.context.set_offline(False)
         with suppress(Exception):
