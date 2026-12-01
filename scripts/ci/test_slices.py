@@ -13,6 +13,7 @@ ROOT = Path(__file__).resolve().parents[2]
 WEIGHTS = Path(__file__).with_name("test_weights.json")
 SELECTION = ["-m", "not e2e", "--ignore=src/tests/e2e"]
 DEFAULT_WEIGHT = 1.0
+SLOWEST = "slowest"
 
 
 def collected_files(output: str) -> Counter[str]:
@@ -49,6 +50,22 @@ def partition(files: Counter[str], weights: dict[str, float], slices: int) -> li
     return buckets
 
 
+def slice_index(value: str) -> int | str:
+    """A 1-based slice number, or ``slowest`` for the slice with the highest weighted load."""
+    if value == SLOWEST:
+        return value
+    try:
+        return int(value)
+    except ValueError:
+        raise argparse.ArgumentTypeError(f"expected a slice number or {SLOWEST!r}, got {value!r}") from None
+
+
+def slowest_index(buckets: list[list[str]], weights: dict[str, float]) -> int:
+    """1-based index of the slice with the highest weighted load; the lower index wins a tie."""
+    loads = [sum(weights.get(path, DEFAULT_WEIGHT) for path in bucket) for bucket in buckets]
+    return loads.index(max(loads)) + 1
+
+
 def update_weights(paths: list[Path], output: Path) -> None:
     weights: Counter[str] = Counter()
     pattern = re.compile(r"^\s*([\d.]+)s\s+(?:setup|call|teardown)\s+(.+?\.py)::")
@@ -75,7 +92,8 @@ def validate_coverage(directory: Path, result: str | None, slices: int) -> None:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--slices", type=int, default=3)
-    parser.add_argument("--index", type=int)
+    # ``slowest`` runs only the heaviest slice: the Stage smoke run (Refs #3121).
+    parser.add_argument("--index", type=slice_index)
     parser.add_argument("--summary", action="store_true")
     parser.add_argument("--collection", type=Path)
     parser.add_argument("--weights", type=Path, default=WEIGHTS)
@@ -123,6 +141,9 @@ def main() -> int:
                     f"{seconds / 60:.2f} weighted minutes"
                 )
             return 0
+        if args.index == SLOWEST:
+            args.index = slowest_index(buckets, weights)
+            print(f"test_slices: slowest slice: {args.index} of {args.slices}", file=sys.stderr)
         if args.index is None or not 1 <= args.index <= args.slices:
             raise ValueError("Specify --index within the slice count or --summary")
         bucket = buckets[args.index - 1]

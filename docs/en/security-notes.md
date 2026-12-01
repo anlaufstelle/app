@@ -24,7 +24,7 @@ The endpoint guard recursively walks the active URL resolver at runtime for POST
 
 ## Branch protection and maintainer evidence
 
-Branch protection/rulesets are unavailable for the private development repository without GitHub Pro; the substitutes are local gates, signed tags and the release dry run. For the public app repository, the rulesets described below are configured. Evidence of active settings is provided through the maintainer checklist #1597. The local source tree does not prove active GitHub settings; this excerpt makes no claim that the ruleset has been checked.
+Branch protection/rulesets are unavailable for the private development repository without GitHub Pro; the substitutes are local gates, signed tags and the release dry run, which refuses to start anywhere but the private Stage repository `anlaufstelle/stage`. For the public app repository, the rulesets described below are configured. Evidence of active settings is provided through the maintainer checklist #1597. The local source tree does not prove active GitHub settings; this excerpt makes no claim that the ruleset has been checked.
 
 Two rulesets are configured for the default branch (`~DEFAULT_BRANCH`, i.e. `refs/heads/main`), both with `enforcement: active`. `main-integrity` (ID 26607015) restricts deletions and blocks force pushes without any bypass actors, also for admins. `main-protection` (ID 26602264) repeats both rules and adds required linear history and 22 strict required status checks (`lint`, `check`, `typecheck`, `lock-check`, `audit`, `licenses`, `translation-versions`, `translations-coverage`, `test (1)`, `test (2)`, `test (3)`, `coverage`, `E2E-Scheibe 1`, `E2E-Scheibe 2`, `E2E-Scheibe 3`, `E2E-Scheibe 4`, `E2E-Scheibe 5`, `E2E-Scheibe 6`, `E2E-Scheibe 7`, `E2E-Scheibe 8`, `Analyze (javascript)`, `Analyze (python)`), with an “Always” bypass for the “Repository admin” role (`RepositoryRole`, `actor_id: 5`) as the only bypass actor. Neither ruleset has a pull request rule or a restrict-updates rule. The bypass exists because a release is a direct fast-forward push to `main`, not a pull request; in practice it only affects the required checks and linear history. The release push gets past the required checks only through the bypass, because they run on `main` after the push; a fast-forward push keeps linear history anyway. GitHub does not accept individual people as bypass actors in an organization, only roles, teams or apps; hence integrity rules without bypass and the admin bypass only on the ruleset with required checks and linear history. This describes the configured state; the evidence of the active settings remains with #1597.
 
@@ -48,5 +48,5 @@ Preview and export check the result protected by `prepare_export` before project
 
 <!-- translation-source: docs/security-notes.md -->
 <!-- translation-version: v0.99.12 -->
-<!-- source-hash: 94d06e8092dd1a3b4f79939dba40056d1ffc801b -->
+<!-- source-hash: f5de49f0885d03769b95074605bcffa5b303294c -->
 <!-- translation-date: 2026-12-01 -->

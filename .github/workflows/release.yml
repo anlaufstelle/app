@@ -3,9 +3,18 @@ name: Release
 on:
   push:
     tags: ["v*"]
+  # Refs #3121: dry run before the tag push (job dry-run below): build and scan
+  # the candidate on Stage, without signature and without publication.
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Target version X.Y.Z; the dry run builds and scans the release commit chore(release): vX.Y.Z"
+        required: true
+        type: string
 
 jobs:
   build-and-push:
+    if: github.event_name == 'push'
     runs-on: ubuntu-24.04  # Moving label switches to Ubuntu 26 on 2026-10-19; upgrade deliberately after v0.99.8.
     # Ohne Limit laeuft ein Haenger bis in GitHubs 6-Stunden-Default (Refs #1606);
     # 60, weil der arm64-Teil des Multi-Arch-Builds unter QEMU-Emulation langsam ist.
@@ -66,7 +75,9 @@ jobs:
         env:
           DIGEST: ${{ steps.build.outputs.digest }}
           IMAGE: ghcr.io/${{ github.repository }}
-        run: python3 scripts/scan_images.py --require-app-image --app-image "${IMAGE}@${DIGEST}" --out-dir image-scan
+        run: >-
+          python3 scripts/scan_images.py --require-app-image --app-image "${IMAGE}@${DIGEST}" --out-dir image-scan
+          --run-kind release --source-commit "${GITHUB_SHA}"
       - name: Upload the image scan report
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
@@ -120,3 +131,102 @@ jobs:
           done
           echo "::error::ghcr.io/${REPOSITORY}:${REF_NAME} is not publicly pullable (HTTP ${code}). The image and signature were published; set the package visibility to public in the package settings, then re-run this job."
           exit 1
+
+  # Refs #3121: dry run of the job above before the tag push. It builds the
+  # candidate for both platforms and runs the same scan with a fresh database,
+  # so that a new finding in an unchanged third-party image shows up before the
+  # tags exist. It never signs (no id-token permission), never writes a
+  # registry tag and never checks public pullability. The image is pushed by
+  # digest only, because the scan reads it from the registry; it stays an
+  # untagged, unsigned version of the package. In a public repository that
+  # version would be pullable by anyone, so the dry run refuses to start there.
+  # The release run rebuilds the final stage, so its app image (and digest)
+  # differs; its own scan stays the gate for the app image.
+  dry-run:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04  # Moving label switches to Ubuntu 26 on 2026-10-19; upgrade deliberately after v0.99.8.
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      # Bound to the private Stage repository as a step, not as a job condition: a start anywhere
+      # else ends visibly red instead of being skipped.
+      - name: Refuse the dry run outside the private Stage repository
+        env:
+          REPOSITORY_PRIVATE: ${{ github.event.repository.private }}
+          REPOSITORY: ${{ github.repository }}
+        run: |
+          reasons=""
+          if [ "$REPOSITORY_PRIVATE" != "true" ]; then
+            reasons="the repository is not private: it would push an unsigned image by digest that anyone could pull"
+          fi
+          if [ "$REPOSITORY" != "anlaufstelle/stage" ]; then
+            reasons="${reasons:+$reasons; }${REPOSITORY:-the repository} is not anlaufstelle/stage"
+          fi
+          if [ -n "$reasons" ]; then
+            echo "::error::The dry run is refused: $reasons. Run it on Stage."
+            exit 1
+          fi
+      - name: Validate the dry-run version
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          if ! [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::Version '$VERSION' is not X.Y.Z (ADR-028) — dry run aborted."
+            exit 1
+          fi
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      - name: Check that the candidate is the release commit
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          subject=$(git log -1 --format=%s HEAD)
+          if [ "$subject" != "chore(release): v${VERSION}" ]; then
+            echo "::error::${GITHUB_SHA} is '${subject}', not the release commit 'chore(release): v${VERSION}'. The dry run checks the commit that gets the tag."
+            exit 1
+          fi
+          actual=$(sed -n 's/^version = "\(.*\)"$/\1/p' pyproject.toml | head -n 1)
+          if [ "$actual" != "$VERSION" ]; then
+            echo "::error::pyproject.toml of ${GITHUB_SHA} has version '${actual}', not ${VERSION}."
+            exit 1
+          fi
+      - name: Set up QEMU (für Multi-Arch-Emulation)
+        uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1  # v4.4.0
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069  # v4.4.1
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550  # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc  # v7.4.0
+        id: build
+        with:
+          context: .
+          outputs: type=image,name=ghcr.io/${{ github.repository }},push-by-digest=true,name-canonical=true,push=true
+          provenance: mode=max
+          sbom: true
+          platforms: linux/amd64,linux/arm64
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+          no-cache-filters: final
+          build-args: |
+            DJANGO_SECRET_KEY=build-only-collectstatic
+            APP_VERSION=v${{ inputs.version }}
+      - name: Scan the image and the third-party images
+        env:
+          DIGEST: ${{ steps.build.outputs.digest }}
+          IMAGE: ghcr.io/${{ github.repository }}
+        run: >-
+          python3 scripts/scan_images.py --require-app-image --app-image "${IMAGE}@${DIGEST}" --out-dir image-scan
+          --run-kind dry-run --source-commit "${GITHUB_SHA}"
+      - name: Upload the image scan report
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with:
+          name: image-scan-dry-run-v${{ inputs.version }}-${{ github.sha }}
+          path: |
+            image-scan/*.json
+            image-scan/*.txt
+          retention-days: 90

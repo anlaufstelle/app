@@ -84,7 +84,12 @@ expired entry fails the gate even if the finding is gone; an entry without
 image or package or with a longer runtime makes the check incomplete (exit 2).
 
 Reports: ``image-scan-report.json`` (machine-readable), ``image-scan-summary.txt``
-(short text) and the raw Trivy output per scan in ``--out-dir``.
+(short text) and the raw Trivy output per scan in ``--out-dir``. Both name the
+run kind (``--run-kind``: ``local``, ``dry-run`` for the dry run of the release
+workflow before the tag push, ``release``) and the scanned source commit
+(``--source-commit``, a full SHA; a malformed value is exit 2). The pre-tag
+check of the release process accepts a scan only for the candidate commit it
+names.
 
 Usage::
 
@@ -96,6 +101,7 @@ from __future__ import annotations
 
 import argparse
 import datetime as dt
+import hashlib
 import json
 import os
 import re
@@ -126,6 +132,8 @@ GRACE_MAX_SEVERITY = "high"
 # date gives no grace period (the finding blocks as before) and is reported.
 EARLIEST_BUILD_DATE = dt.datetime(2000, 1, 1, tzinfo=dt.UTC)
 DEFAULT_PLATFORMS = ("linux/amd64", "linux/arm64")
+RUN_KINDS = ("local", "dry-run", "release")
+COMMIT_RE = re.compile(r"[0-9a-f]{40}")
 SEVERITIES = ("low", "medium", "high", "critical")
 SUPERCRONIC = "usr/local/bin/supercronic"
 # Trivy ``Status`` values that state there is no fixed version (yet). Only
@@ -480,6 +488,7 @@ def summary_text(report: dict) -> str:
     scope = "" if report["app_image"]["scanned"] else " (third-party images only)"
     lines = [
         f"Image scan: {report['result'].upper()}{scope}",
+        f"Run: {report['run']['kind']}, source commit {report['run']['source_commit'] or 'not recorded'}",
         f"Scanner: trivy {report['scanner']['version']} ({report['scanner']['image']})",
         f"Database: updated {report['database']['updated_at']}, downloaded {report['database'].get('downloaded_at')}",
         f"Scan time: {report['started_at']} – {report['finished_at']}",
@@ -525,6 +534,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--exceptions", type=Path, default=EXCEPTIONS_FILE)
     parser.add_argument("--level", choices=SEVERITIES, default="high", help="lowest blocking severity")
     parser.add_argument("--platform", action="append", dest="platforms", help="repeatable; default amd64 + arm64")
+    parser.add_argument("--run-kind", choices=RUN_KINDS, default="local", help="what the scan is for")
+    parser.add_argument("--source-commit", default="", help="full SHA of the scanned source tree; empty = not recorded")
     args = parser.parse_args(argv)
     platforms = tuple(args.platforms or DEFAULT_PLATFORMS)
     now = _clock()
@@ -532,6 +543,8 @@ def main(argv: list[str] | None = None) -> int:
     started = now.isoformat(timespec="seconds")
 
     try:
+        if args.source_commit and COMMIT_RE.fullmatch(args.source_commit) is None:
+            raise IncompleteScanError(f"source commit {args.source_commit!r} is not a full lowercase commit SHA")
         trivy_image = os.environ.get("IMAGE_SCAN_TRIVY_IMAGE") or TRIVY_IMAGE
         _, trivy_digest = parse_digest_ref(trivy_image, "scanner image")
         if trivy_digest == PLACEHOLDER_DIGEST:
@@ -600,7 +613,15 @@ def main(argv: list[str] | None = None) -> int:
     db = version["VulnerabilityDB"]
     report = {
         "result": overall,
+        "run": {"kind": args.run_kind, "source_commit": args.source_commit or None},
         "threshold": args.level,
+        # The conditions of the scan, for the pre-tag check (Refs #3121): the requested platforms and the
+        # exceptions file it read. The gate decision above does not depend on these fields.
+        "platforms": list(platforms),
+        "exceptions": {
+            "file": str(args.exceptions),
+            "sha256": hashlib.sha256(args.exceptions.read_bytes()).hexdigest(),
+        },
         "grace_days": GRACE_DAYS,
         "started_at": started,
         "finished_at": _clock().isoformat(timespec="seconds"),

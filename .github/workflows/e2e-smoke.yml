@@ -1,0 +1,77 @@
+name: E2E smoke
+
+# Stage smoke run before the release commit (Refs #3121): only the E2E tests marked
+# smoke (make test-e2e-smoke), started by hand on the probe branch. A workflow of its
+# own, so a smoke run never yields a run or job named like the full CI ("E2E").
+# The setup steps are those of the slice job in e2e.yml without its slice check;
+# src/tests/test_e2e_slice.py keeps them in step.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  e2e-smoke:
+    name: E2E smoke tests
+    runs-on: ubuntu-24.04  # Moving label switches to Ubuntu 26 on 2026-10-19; upgrade deliberately after v0.99.8.
+    # Same limit as a slice of e2e.yml; serial like every slice there.
+    timeout-minutes: 40
+    services:
+      postgres:
+        image: postgres:18-alpine
+        env:
+          POSTGRES_DB: anlaufstelle
+          POSTGRES_USER: anlaufstelle
+          POSTGRES_PASSWORD: anlaufstelle
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U anlaufstelle"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: "3.14"
+          cache: pip
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1  # v7.1.0
+        with:
+          node-version: "24"
+          cache: npm
+      - run: pip install -r requirements-dev.txt
+      - run: scripts/ci/apt_install.sh libharfbuzz-subset0
+        timeout-minutes: 8
+      - run: scripts/ci/apt_install.sh --configure-only
+        timeout-minutes: 2
+      - run: npm ci
+      - run: npx @tailwindcss/cli -i src/static/css/input.css -o src/static/css/styles.css --minify
+      - run: cd src && python manage.py collectstatic --noinput
+        env:
+          DJANGO_SETTINGS_MODULE: anlaufstelle.settings.e2e
+          POSTGRES_HOST: localhost
+          ENCRYPTION_KEYS: P2N8yY4cVt1BmHZSvNrkSfkDYIJwEFcftRmO4bE-nZM=
+      - name: Cache Playwright browsers
+        id: playwright-cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('requirements-dev.txt') }}
+      - name: Install Playwright browsers
+        run: python -m playwright install --with-deps chromium
+        timeout-minutes: 20
+        if: steps.playwright-cache.outputs.cache-hit != 'true'
+      - name: Install Playwright system deps only (cache hit)
+        run: python -m playwright install-deps chromium
+        timeout-minutes: 20
+        if: steps.playwright-cache.outputs.cache-hit == 'true'
+      # The make target of the local smoke run; the per-test timeout matches the slice job of e2e.yml.
+      - name: Run the E2E smoke tests
+        run: make test-e2e-smoke PYTHON=python
+        env:
+          DJANGO_SETTINGS_MODULE: anlaufstelle.settings.e2e
+          POSTGRES_HOST: localhost
+          ENCRYPTION_KEYS: P2N8yY4cVt1BmHZSvNrkSfkDYIJwEFcftRmO4bE-nZM=
+          PYTEST_ADDOPTS: --timeout=120 --timeout-method=thread

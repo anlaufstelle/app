@@ -361,6 +361,51 @@ def test_public_snapshot_holds_tracked_files_only_and_no_env_file(nightly, tmp_p
     assert "do-not-copy" not in "".join(p.read_text() for p in snapshot.rglob("*") if p.is_file())
 
 
+def test_the_snapshot_can_take_the_head_commit_instead_of_the_working_tree(nightly, tmp_path, monkeypatch):
+    """The export checks export exactly the committed candidate (Refs #3121)."""
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    git(repo, "init", "-q")
+    (repo / "tracked.py").write_text("X = 1\n")
+    (repo / "hidden.py").write_text("H = 1\n")
+    git(repo, "add", "tracked.py", "hidden.py")
+    git(repo, "commit", "-q", "-m", "init")
+    (repo / "tracked.py").write_text("X = 2\n")  # uncommitted change
+    (repo / "hidden.py").write_text("H = 2\n")
+    git(repo, "update-index", "--skip-worktree", "hidden.py")  # invisible to git status
+    monkeypatch.setattr(nightly, "ROOT", repo)
+    fake_strip_list(monkeypatch, [])
+    head = tmp_path / "head"
+    nightly.Runner.build_public_snapshot(head, from_head=True)
+    assert (head / "tracked.py").read_text() == "X = 1\n"
+    assert (head / "hidden.py").read_text() == "H = 1\n"
+    worktree = tmp_path / "worktree"
+    nightly.Runner.build_public_snapshot(worktree)
+    assert (worktree / "tracked.py").read_text() == "X = 2\n"  # the nightly guards keep the working tree
+
+
+@pytest.mark.parametrize("link", [True, False])
+def test_build_artefacts_are_linked_into_the_snapshot_only_on_request(nightly, tmp_path, monkeypatch, link):
+    """The nightly snapshot reuses the dev tree's build; the export checks install their own (Refs #3121)."""
+    repo = tmp_path / "repo"
+    (repo / "node_modules").mkdir(parents=True)
+    (repo / "src/static/css").mkdir(parents=True)
+    (repo / "src/static/css/styles.css").write_text("body{}\n")
+    git(repo, "init", "-q")
+    (repo / "src/static/css/input.css").write_text("@import 'tailwindcss';\n")
+    git(repo, "add", "src/static/css/input.css")
+    git(repo, "commit", "-q", "-m", "init")
+    monkeypatch.setattr(nightly, "ROOT", repo)
+    fake_strip_list(monkeypatch, [])
+    snapshot = tmp_path / "state" / "public-tree"
+
+    nightly.Runner.build_public_snapshot(snapshot, link_build_artifacts=link)
+
+    for relative in ("node_modules", "src/static/css/styles.css"):
+        assert (snapshot / relative).is_symlink() is link, relative
+        assert (snapshot / relative).exists() is link, relative
+
+
 def test_public_run_takes_its_environment_at_run_time_with_the_test_settings(nightly, tmp_path, monkeypatch):
     (tmp_path / ".env").write_text("DJANGO_SETTINGS_MODULE=anlaufstelle.settings.prod\nFROM_DOTENV=yes\n")
     snapshot = tmp_path / "snapshot"

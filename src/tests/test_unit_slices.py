@@ -231,3 +231,68 @@ def test_workflow_slice_estimates_stay_below_seventy_percent():
     assert workers > 0
     # File weights include both workers' durations; reserve six minutes beyond ideal parallel time.
     assert max(loads) / workers + 6 * 60 < job["timeout-minutes"] * 60 * 0.7
+
+
+def test_slowest_index_names_the_slice_with_the_highest_weighted_load(tmp_path):
+    collection = tmp_path / "collected.txt"
+    collection.write_text("src/tests/test_a.py::t\nsrc/tests/test_b.py::t\nsrc/tests/test_c.py::t\n")
+    weights = tmp_path / "weights.json"
+    # Greedy cut: a (10) fills slice 1, b and c (9 each) share slice 2, which carries 18.
+    weights.write_text(json.dumps({"src/tests/test_a.py": 10, "src/tests/test_b.py": 9, "src/tests/test_c.py": 9}))
+    common = ("--collection", collection, "--weights", weights, "--slices", 2)
+    slowest = invoke(*common, "--index", "slowest")
+    assert slowest.returncode == 0, slowest.stderr
+    assert slowest.stdout == invoke(*common, "--index", 2).stdout
+    assert slowest.stdout.splitlines() == ["src/tests/test_b.py", "src/tests/test_c.py"]
+    assert "slowest slice: 2 of 2" in slowest.stderr
+
+
+@pytest.mark.parametrize("value", ["fastest", "0", "3"])
+def test_an_unknown_or_out_of_range_index_is_refused(tmp_path, value):
+    collection = tmp_path / "collected.txt"
+    collection.write_text("src/tests/test_a.py::t\nsrc/tests/test_b.py::t\n")
+    result = invoke("--collection", collection, "--slices", 2, "--index", value)
+    assert result.returncode == 2
+
+
+def _workflow(name):
+    import yaml
+
+    return yaml.safe_load((ROOT / ".github/workflows" / name).read_text())
+
+
+def test_unit_smoke_workflow_runs_only_the_slowest_slice_with_the_setup_of_the_matrix_job():
+    """Stage smoke run (Refs #3121): a dispatch-only workflow of its own next to the full test.yml."""
+    smoke_workflow, full_workflow = _workflow("test-smoke.yml"), _workflow("test.yml")
+    assert smoke_workflow[True] == {"workflow_dispatch": None}
+    assert smoke_workflow["permissions"] == {"contents": "read"}
+    (smoke,) = smoke_workflow["jobs"].values()
+    matrix = full_workflow["jobs"]["test"]
+    run_at = next(i for i, step in enumerate(matrix["steps"]) if "make test-unit-slice" in step.get("run", ""))
+    assert smoke["steps"][:run_at] == matrix["steps"][:run_at]
+    assert smoke["services"] == matrix["services"]
+    assert smoke["timeout-minutes"] == matrix["timeout-minutes"]
+    assert smoke["runs-on"] == matrix["runs-on"]
+    run = smoke["steps"][run_at]
+    assert run["run"] == "make test-unit-slice INDEX=slowest PYTHON=python"
+    assert run["env"] == {**matrix["steps"][run_at]["env"], "COVERAGE_FILE": ".coverage.slowest"}
+    # Without UNIT_SLICES the Makefile default cuts the suite like the matrix of test.yml does.
+    recipe = subprocess.run(
+        ["make", "-n", "test-unit-slice", "INDEX=slowest"], cwd=ROOT, capture_output=True, text=True, check=True
+    ).stdout
+    assert f"--slices {len(matrix['strategy']['matrix']['slice'])} --index slowest " in recipe
+
+
+def test_smoke_workflows_never_carry_a_name_of_the_full_ci():
+    """A skipped or partial run must never pass for a full one: no shared workflow or job names."""
+    full = [_workflow(name) for name in ("test.yml", "e2e.yml", "lint.yml", "codeql.yml", "release.yml")]
+    smoke = [_workflow(name) for name in ("test-smoke.yml", "e2e-smoke.yml")]
+
+    def job_names(workflow):
+        return {job.get("name") or key for key, job in workflow["jobs"].items()}
+
+    full_names = {workflow["name"] for workflow in full} | set().union(*map(job_names, full))
+    for workflow in smoke:
+        assert workflow["name"] not in full_names
+        assert not job_names(workflow) & full_names
+        assert all(not name.startswith(("test (", "E2E-Scheibe")) for name in job_names(workflow))

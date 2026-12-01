@@ -1,0 +1,66 @@
+name: Test smoke
+
+# Stage smoke run before the release commit (Refs #3121): only the slowest of the
+# unit slices of test.yml, started by hand on the probe branch. A workflow of its
+# own, so a smoke run never yields a run or job named like the full CI ("Test").
+# The setup steps are those of the matrix job in test.yml;
+# src/tests/test_unit_slices.py keeps them in step.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  unit-smoke:
+    name: Unit smoke (slowest slice)
+    runs-on: ubuntu-24.04  # Moving label switches to Ubuntu 26 on 2026-10-19; upgrade deliberately after v0.99.8.
+    # Same limit as a slice of test.yml: the smoke run measures that slice against it.
+    timeout-minutes: 35
+    services:
+      postgres:
+        image: postgres:18-alpine
+        env:
+          POSTGRES_DB: anlaufstelle
+          POSTGRES_USER: anlaufstelle
+          POSTGRES_PASSWORD: anlaufstelle
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U anlaufstelle"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: "3.14"
+          cache: pip
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1  # v7.1.0
+        with:
+          node-version: "24"
+          cache: npm
+      - run: pip install -r requirements-dev.txt
+      - run: scripts/ci/apt_install.sh gettext libharfbuzz-subset0
+        timeout-minutes: 8
+      - run: npm ci
+      - run: npx @tailwindcss/cli -i src/static/css/input.css -o src/static/css/styles.css --minify
+      - name: Verify manual-test-matrix drift
+        run: python scripts/verify_test_matrix_drift.py
+      # INDEX=slowest picks the heaviest slice of the cut; UNIT_SLICES keeps the Makefile
+      # default, which matches the matrix of test.yml.
+      - name: Run the slowest unit slice
+        run: make test-unit-slice INDEX=slowest PYTHON=python
+        env:
+          POSTGRES_HOST: localhost
+          ENCRYPTION_KEYS: P2N8yY4cVt1BmHZSvNrkSfkDYIJwEFcftRmO4bE-nZM=
+          COVERAGE_FILE: .coverage.slowest
+      - name: Upload slice durations
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with:
+          name: unit-durations-slowest
+          path: unit-durations-slowest.txt
+          if-no-files-found: error
+          retention-days: 14

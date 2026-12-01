@@ -714,6 +714,8 @@ class TestWiring:
         recipe = _recipe("scan-images")
         assert "scripts/scan_images.py" in recipe and "$(APP_IMAGE)" in recipe
         assert "|| true" not in recipe
+        # The pre-tag check accepts a local scan only for the commit it names (Refs #3121).
+        assert '--source-commit "$$(git rev-parse HEAD 2>/dev/null)"' in recipe
 
     def test_release_gates_list_the_scan(self):
         gates = REPO_ROOT / "dev-ops" / "release" / "release-gates.sh"
@@ -954,6 +956,68 @@ class TestBinaryScopedExceptions:
         assert result.returncode == 2, result.stdout + result.stderr
         assert "entry 1: target must be a non-empty string" in result.stderr
         assert not _scan_calls(calls)
+
+
+class TestRunContext:
+    """The report names what was scanned for: the run kind and the source commit.
+
+    The release workflow scans the same candidate twice, in its dry run before
+    the tag push and in the release itself; the pre-tag check accepts only a
+    recent green scan of the candidate commit (Refs #3121).
+    """
+
+    SHA = "c" * 40
+
+    def test_report_and_summary_name_run_kind_and_source_commit(self, tmp_path):
+        result, _, out = _run(tmp_path, "--run-kind", "dry-run", "--source-commit", self.SHA)
+        assert result.returncode == 0, result.stdout + result.stderr
+        report = json.loads((out / "image-scan-report.json").read_text())
+        assert report["run"] == {"kind": "dry-run", "source_commit": self.SHA}
+        summary = (out / "image-scan-summary.txt").read_text().splitlines()
+        assert f"Run: dry-run, source commit {self.SHA}" in summary
+
+    def test_release_and_dry_run_reports_differ(self, tmp_path):
+        reports = {}
+        for kind in ("release", "dry-run"):
+            (tmp_path / kind).mkdir()
+            result, _, out = _run(tmp_path / kind, "--run-kind", kind, "--source-commit", self.SHA)
+            assert result.returncode == 0, result.stdout + result.stderr
+            reports[kind] = json.loads((out / "image-scan-report.json").read_text())["run"]
+        assert reports["release"]["kind"] == "release"
+        assert reports["dry-run"]["kind"] == "dry-run"
+
+    def test_default_is_a_local_run_without_recorded_commit(self, tmp_path):
+        result, _, out = _run(tmp_path)
+        assert result.returncode == 0, result.stdout + result.stderr
+        report = json.loads((out / "image-scan-report.json").read_text())
+        assert report["run"] == {"kind": "local", "source_commit": None}
+        assert "Run: local, source commit not recorded" in (out / "image-scan-summary.txt").read_text()
+
+    @pytest.mark.parametrize("commit", ["c" * 39, "C" * 40, "main", "c" * 40 + "\n"])
+    def test_malformed_source_commit_is_incomplete_before_scanning(self, tmp_path, commit):
+        result, calls, _ = _run(tmp_path, "--source-commit", commit)
+        assert result.returncode == 2
+        assert "source commit" in result.stderr
+        assert calls == []
+
+    def test_report_names_the_platforms_and_the_exceptions_it_was_scanned_with(self, tmp_path):
+        """The pre-tag check compares these with the conditions of the release scan (Refs #3121)."""
+        import hashlib
+
+        result, _, out = _run(tmp_path)
+        assert result.returncode == 0, result.stdout + result.stderr
+        report = json.loads((out / "image-scan-report.json").read_text())
+        assert report["platforms"] == ["linux/amd64", "linux/arm64"]
+        exceptions = Path(report["exceptions"]["file"])
+        assert report["exceptions"]["sha256"] == hashlib.sha256(exceptions.read_bytes()).hexdigest()
+        (tmp_path / "one").mkdir()
+        result, _, out = _run(tmp_path / "one", "--platform", "linux/amd64")
+        assert json.loads((out / "image-scan-report.json").read_text())["platforms"] == ["linux/amd64"]
+
+    def test_unknown_run_kind_is_rejected(self, tmp_path):
+        result, calls, _ = _run(tmp_path, "--run-kind", "rehearsal")
+        assert result.returncode == 2
+        assert calls == []
 
 
 class TestNothingScanned:

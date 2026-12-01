@@ -26,12 +26,14 @@ import argparse
 import contextlib
 import fcntl
 import hashlib
+import io
 import json
 import os
 import re
 import shutil
 import subprocess
 import sys
+import tarfile
 import tempfile
 import time
 from collections.abc import Callable, Iterator
@@ -302,14 +304,15 @@ class Runner:
         with log.open("a" if append else "w") as handle:
             handle.write(f"$ {' '.join(command)}\n")
             handle.flush()
-            process = subprocess.Popen(
+            # The context closes the pipe, which an unclosed Popen would leave to the garbage collector.
+            with subprocess.Popen(
                 command, cwd=cwd, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace"
-            )
-            for line in process.stdout or ():
-                handle.write(line)
-                sys.stdout.write(line)
-            sys.stdout.flush()
-            return process.wait()
+            ) as process:
+                for line in process.stdout or ():
+                    handle.write(line)
+                    sys.stdout.write(line)
+                sys.stdout.flush()
+                return process.wait()
 
     def make(self, target: str, log: Path, *extra: str) -> int:
         return self.run(["make", target, f"PYTHON={self.python}", *extra], log, env=dict(os.environ))
@@ -530,27 +533,41 @@ class Runner:
         subprocess.run([*git, "commit", "-q", "-m", "public snapshot"], cwd=snapshot, check=True, capture_output=True)
 
     @staticmethod
-    def build_public_snapshot(snapshot: Path) -> int:
-        """Tracked files (as in the working tree) minus the release strip list: what a release would contain."""
+    def build_public_snapshot(snapshot: Path, *, link_build_artifacts: bool = True, from_head: bool = False) -> int:
+        """Tracked files (as in the working tree) minus the release strip list: what a release would contain.
+
+        ``link_build_artifacts=False`` leaves out the links to the dev tree's ``node_modules`` and
+        stylesheet, and ``from_head=True`` takes the files of the HEAD commit (``git archive``) instead of
+        the working tree: ``scripts/dev/export_checks.py`` checks exactly the committed candidate and
+        installs and builds the artefacts in the snapshot (Refs #3121).
+        """
         sys.path.insert(0, str(SCRIPTS))
         from verify_release_test_guard import parse_stripped_paths_from_build_release
 
         if snapshot.exists():
             shutil.rmtree(snapshot)
         snapshot.mkdir(parents=True)
-        listing = subprocess.run(
-            ["git", "ls-files", "-z"],
-            cwd=ROOT,
-            capture_output=True,
-            check=True,
-        )
-        for relative in filter(None, listing.stdout.decode().split("\0")):
-            source = ROOT / relative
-            if not source.is_file():
-                continue
-            target = snapshot / relative
-            target.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copy2(source, target)
+        if from_head:
+            # The committed tree only: no uncommitted, skip-worktree or assume-unchanged content.
+            archive = subprocess.run(
+                ["git", "archive", "--format=tar", "HEAD"], cwd=ROOT, capture_output=True, check=True
+            )
+            with tarfile.open(fileobj=io.BytesIO(archive.stdout)) as tar:
+                tar.extractall(snapshot, filter="data")
+        else:
+            listing = subprocess.run(
+                ["git", "ls-files", "-z"],
+                cwd=ROOT,
+                capture_output=True,
+                check=True,
+            )
+            for relative in filter(None, listing.stdout.decode().split("\0")):
+                source = ROOT / relative
+                if not source.is_file():
+                    continue
+                target = snapshot / relative
+                target.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(source, target)
         stripped = 0
         for relative in parse_stripped_paths_from_build_release(BUILD_RELEASE):
             path = snapshot / relative
@@ -562,7 +579,7 @@ class Runner:
                 stripped += 1
         # Build artefacts are ignored by git but needed by a few guards. No .env file is copied: the
         # values a run needs come from the environment at run time (see public_run_env).
-        for relative in ("node_modules", "src/static/css/styles.css"):
+        for relative in ("node_modules", "src/static/css/styles.css") if link_build_artifacts else ():
             source = ROOT / relative
             if source.exists():
                 (snapshot / relative).symlink_to(source)

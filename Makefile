@@ -24,7 +24,7 @@ export CI_LOCK CI_LOCK_TIMEOUT
 # Lauf dann am Laufen, ohne dass jemand das Rezept patchen muss.
 AUDIT_LEVEL ?= moderate
 
-.PHONY: dev setup db tailwind migrate run run-http ssl-cert seed ci ci-locked test-e2e-locked test-e2e-halves-locked test-e2e-slice test-e2e-slice-locked verify-fast build lint typecheck test test-js test-e2e test-e2e-halves test-focus test-parallel test-e2e-parallel test-e2e-smoke test-a11y test-a11y-locked check deps-lock deps-check audit-js maintenance-on maintenance-off deploy-dev dev-bootstrap dev-logs dev-shell dev-seed dev-backup dev-status deploy-demo demo-seed demo-status demo-logs clean test-matrix-index test-matrix-index-check verify-matrix-drift verify-translation-versions verify-release-test-guard mutation mutation-report worktree worktree-rm ci-coverage docs-screens release-gates release-preflight release-verify-public release-verify-tags verify-vendor-js-sync verify-agent-docs-sync sync-vendor-js verify-css-fresh ci-release ci-release-locked test-parallel-cov test-e2e-parallel-locked changelog-check release-stamp release-stamp-check mutation-delta mutation-skipped dco-check scan-images
+.PHONY: dev setup db tailwind migrate run run-http ssl-cert seed ci ci-locked test-e2e-locked test-e2e-halves-locked test-e2e-slice test-e2e-slice-locked verify-fast build lint typecheck test test-js test-e2e test-e2e-halves test-focus test-parallel test-e2e-parallel test-e2e-smoke test-a11y test-a11y-locked check deps-lock deps-check audit-js maintenance-on maintenance-off deploy-dev dev-bootstrap dev-logs dev-shell dev-seed dev-backup dev-status deploy-demo demo-seed demo-status demo-logs clean test-matrix-index test-matrix-index-check verify-matrix-drift verify-translation-versions verify-release-test-guard mutation mutation-report worktree worktree-rm ci-coverage docs-screens release-gates release-preflight release-pre-tag-check release-verify-public release-verify-tags verify-vendor-js-sync verify-agent-docs-sync sync-vendor-js verify-css-fresh ci-release ci-release-locked test-parallel-cov test-e2e-parallel-locked changelog-check release-stamp release-stamp-check mutation-delta mutation-skipped dco-check scan-images
 
 .PHONY: i18n-check i18n-update
 
@@ -359,11 +359,13 @@ audit-js:
 # unfixed and does not block; an unclear fix status blocks. In third-party images
 # a finding below critical with a fix whose identifier was published after the
 # image build is listed under grace and blocks only GRACE_DAYS after publication.
-# Reports in IMAGE_SCAN_DIR.
+# Reports in IMAGE_SCAN_DIR; they name the scanned commit (HEAD; not recorded
+# outside a Git checkout), which the pre-tag check compares (Refs #3121).
 IMAGE_SCAN_LEVEL ?= high
 IMAGE_SCAN_DIR ?= $(HOME)/.cache/anlaufstelle-image-scan
 scan-images:
-	$(PYTHON) scripts/scan_images.py --app-image "$(APP_IMAGE)" --level $(IMAGE_SCAN_LEVEL) --out-dir "$(IMAGE_SCAN_DIR)"
+	$(PYTHON) scripts/scan_images.py --app-image "$(APP_IMAGE)" --level $(IMAGE_SCAN_LEVEL) --out-dir "$(IMAGE_SCAN_DIR)" \
+		--source-commit "$$(git rev-parse HEAD 2>/dev/null)"
 
 # --timeout-method=thread wie bei ``test-e2e`` (Refs #1606): harter Kill des
 # Workers gegen den Greenlet-Endlos-Dreher bei totem Chromium — unter -n 2 auf
@@ -639,6 +641,27 @@ release-gates:
 release-preflight:
 	bash dev-ops/release/release-preflight.sh
 
+# Read-only check right before the tag push (Refs #3121): recent green scan of
+# the third-party images for the candidate commit, installed packages equal the
+# lock files, HEAD is chore(release): vX.Y.Z with its tag, probe tool tests green.
+#   make release-pre-tag-check VERSION=X.Y.Z SCAN_REPORT=<report of the dry run> RELEASE_DIR=<public snapshot>
+#   SCAN_FALLBACK=1 accepts a local scan (make scan-images) instead of the dry run; the output names it.
+#   The Stage runs of the candidate are read with GH_TOKEN_STAGE from the environment;
+#   SKIP_STAGE_RUNS=1 skips that section, and the output says so.
+#   Both switches count only on the make command line: one exported for an earlier fallback is ignored.
+#   GNU Make treats variable assignments in MAKEFLAGS or GNUMAKEFLAGS from the environment like the
+#   command line, so a switch can still come in that way. The check does not depend on that origin:
+#   exit 0 (PRE-TAG CHECK OK) only with every section checked, 1 on a finding, 3 (PRE-TAG CHECK
+#   INCOMPLETE, naming each gap) when a switch left a section out. On 1 or 3 make itself ends with 2
+#   and names the code of the check ("Error 1", "Error 3").
+SCAN_REPORT ?= $(IMAGE_SCAN_DIR)/image-scan-report.json
+pre_tag_switch = $(if $(filter command line,$(origin $(1))),$(if $(filter 1,$($(1))), $(2)))
+pre_tag_ignored = $(foreach v,SCAN_FALLBACK SKIP_STAGE_RUNS,$(if $(filter environment%,$(origin $(v))),$(v)))
+release-pre-tag-check:
+	@[ -n "$(VERSION)" ] || { echo "release-pre-tag-check: VERSION=X.Y.Z missing"; exit 2; }
+	@$(foreach v,$(pre_tag_ignored),echo "release-pre-tag-check: $(v) from the environment is ignored; set it on the make command line";) true
+	$(PYTHON) dev-ops/release/pre_tag_check.py --version "$(VERSION)" --scan-report "$(SCAN_REPORT)"$(call pre_tag_switch,SCAN_FALLBACK,--allow-local-scan)$(call pre_tag_switch,SKIP_STAGE_RUNS,--skip-stage-runs)
+
 # Public-Verifikation nach App-Push: make release-verify-public TAG=vX.Y.Z
 release-verify-public:
 	bash dev-ops/release/release-verify-public.sh "$(TAG)"
@@ -811,6 +834,17 @@ NIGHTLY_DIR ?= $(or $(XDG_STATE_HOME),$(HOME)/.local/state)/anlaufstelle-nightly
 nightly-guards:
 	$(PYTHON) scripts/nightly_guards.py --python "$(PYTHON)" --state-dir "$(NIGHTLY_DIR)" \
 		--seed-max-age-days $(NIGHTLY_SEED_MAX_AGE_DAYS) --db-prefix $(NIGHTLY_DB_PREFIX) --perf-limit $(NIGHTLY_PERF_LIMIT) $(NIGHTLY_GUARDS)
+
+# Fast checks in a freshly exported public tree before the Stage smoke run (Refs #3121): npm ci
+# with a lockfile comparison, CSS build, lint, typecheck, seed inputs, the static public skip
+# profile, the tests that read Compose files or export lists, plus the release tool tests of
+# the dev tree. Maintainer tool (scripts/dev/); EXPORT_CHECKS_DIR holds the export outside the tree.
+EXPORT_CHECKS_DIR ?= $(or $(XDG_STATE_HOME),$(HOME)/.local/state)/anlaufstelle-export
+.PHONY: export-checks
+export-checks:
+	@if [ -f scripts/dev/export_checks.py ]; then \
+		$(PYTHON) scripts/dev/export_checks.py --python "$(PYTHON)" --state-dir "$(EXPORT_CHECKS_DIR)"; \
+	else echo "export-checks: not available in the public source tree (maintainer tool)"; fi
 
 # Contributor target overview without counts that drift with the test suite.
 .PHONY: help

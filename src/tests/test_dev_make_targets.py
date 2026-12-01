@@ -21,7 +21,9 @@ def _make_env(**overrides):
     return env
 
 
-@pytest.mark.parametrize("target", ["dco-check", "mutation", "mutation-report", "mutation-delta", "mutation-skipped"])
+@pytest.mark.parametrize(
+    "target", ["dco-check", "export-checks", "mutation", "mutation-report", "mutation-delta", "mutation-skipped"]
+)
 def test_stripped_dev_targets_report_unavailable(tmp_path, target):
     shutil.copyfile(ROOT / "Makefile", tmp_path / "Makefile")
     result = subprocess.run(

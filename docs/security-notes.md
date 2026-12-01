@@ -603,14 +603,17 @@ Alle Workflows unter `.github/workflows/` haben einen expliziten `permissions:`-
 |---|---|---|
 | [`codeql.yml`](../.github/workflows/codeql.yml) | Job | `actions: read`, `contents: read`, `security-events: write` |
 | `dev-image.yml` (dev-only) | Job | `contents: read`, `packages: write` (GHCR-Push) |
+| [`e2e-smoke.yml`](../.github/workflows/e2e-smoke.yml) | Top-Level | `contents: read` |
 | [`e2e.yml`](../.github/workflows/e2e.yml) | Top-Level | `contents: read` |
 | [`lint.yml`](../.github/workflows/lint.yml) | Top-Level | `contents: read` |
 | `mutation-nightly.yml` (dev-only) | Top-Level | `contents: read` |
 | `perf-nightly.yml` (dev-only) | Top-Level | `contents: read`, `issues: write` |
-| [`release.yml`](../.github/workflows/release.yml) | Job | `contents: read`, `id-token: write` (cosign keyless), `packages: write` (GHCR-Push) |
+| [`release.yml`](../.github/workflows/release.yml) | Job `build-and-push` (Tag-Push) | `contents: read`, `id-token: write` (cosign keyless), `packages: write` (GHCR-Push) |
+| [`release.yml`](../.github/workflows/release.yml) | Job `dry-run` (manueller Start, Generalprobe, nur in `anlaufstelle/stage`) | `contents: read`, `packages: write` (Push per Digest in das private Stage-Paket); kein `id-token`, also keine Signatur |
+| [`test-smoke.yml`](../.github/workflows/test-smoke.yml) | Top-Level | `contents: read` |
 | [`test.yml`](../.github/workflows/test.yml) | Top-Level | `contents: read` |
 
-`issues: write` in `perf-nightly` ist nötig, weil [`peter-evans/create-issue-from-file`](https://github.com/peter-evans/create-issue-from-file) bei einer Budget-Regression automatisch ein Issue anlegt. `id-token: write` in `release.yml` braucht der Schritt „Sign the pushed image (cosign keyless)“: Cosign holt sich darüber ein OIDC-Token für die schlüssellose Signatur des Image-Digests. Die als dev-only markierten Workflows entfernt der Release-Build aus dem öffentlichen Baum.
+`issues: write` in `perf-nightly` ist nötig, weil [`peter-evans/create-issue-from-file`](https://github.com/peter-evans/create-issue-from-file) bei einer Budget-Regression automatisch ein Issue anlegt. `id-token: write` in `release.yml` braucht der Schritt „Sign the pushed image (cosign keyless)“ des Jobs `build-and-push`: Cosign holt sich darüber ein OIDC-Token für die schlüssellose Signatur des Image-Digests. Der Job `dry-run` startet nur von Hand, bricht im ersten Schritt ab, wenn das Repository nicht privat ist oder nicht `anlaufstelle/stage` heißt (als Schritt, damit ein Fehlstart sichtbar rot endet), und braucht `packages: write` nur, weil der Scan das Image per Digest aus der Registry liest; er setzt keine Registry-Tags. Die als dev-only markierten Workflows entfernt der Release-Build aus dem öffentlichen Baum.
 
 ### Umgesetzt: SHA-Pinning aller Actions
 

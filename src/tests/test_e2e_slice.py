@@ -307,3 +307,30 @@ def test_workflow_runs_eight_slices_with_a_forty_minute_limit() -> None:
     # ``make test-e2e-slice SLICES=<n>`` defaults to the CI cut, so a failed job number fits locally.
     makefile = (REPO_ROOT / "Makefile").read_text()
     assert "\nSLICES ?= 8\n" in makefile
+
+
+def test_e2e_smoke_workflow_runs_the_smoke_marked_tests_with_the_setup_of_the_slice_job() -> None:
+    """Stage smoke run (Refs #3121): a dispatch-only workflow of its own next to the full e2e.yml."""
+    import yaml
+
+    workflows = REPO_ROOT / ".github" / "workflows"
+    smoke_workflow = yaml.safe_load((workflows / "e2e-smoke.yml").read_text())
+    slices = yaml.safe_load((workflows / "e2e.yml").read_text())["jobs"]["test-e2e"]
+    assert smoke_workflow[True] == {"workflow_dispatch": None}
+    assert smoke_workflow["permissions"] == {"contents": "read"}
+    (smoke,) = smoke_workflow["jobs"].values()
+    # The setup of the slice job without its slice-only steps (matrix check, cut summary, the slice itself).
+    setup = [step for step in slices["steps"] if step.get("name") != "Scheibenzahl gegen die Matrix pruefen"]
+    setup = setup[: next(i for i, step in enumerate(setup) if step.get("name") == "Schnitt protokollieren")]
+    assert smoke["steps"][:-1] == setup
+    assert smoke["services"] == slices["services"]
+    assert smoke["timeout-minutes"] == slices["timeout-minutes"]
+    run = smoke["steps"][-1]
+    assert run["run"] == "make test-e2e-smoke PYTHON=python"
+    slice_step = next(
+        step for step in slices["steps"] if "scripts/e2e_slice.py" in step.get("run", "") and "--index" in step["run"]
+    )
+    assert run["env"] == {**slice_step["env"], "PYTEST_ADDOPTS": "--timeout=120 --timeout-method=thread"}
+    assert "--timeout=120 --timeout-method=thread" in slice_step["run"]
+    makefile = (REPO_ROOT / "Makefile").read_text()
+    assert '\ntest-e2e-smoke:\n\t$(PYTHON) -m pytest -m "e2e and smoke" --browser chromium' in makefile
