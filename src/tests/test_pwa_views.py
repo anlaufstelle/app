@@ -884,7 +884,11 @@ class TestPrecachedShellBumpGuard:
     # Refs #2991: the comment in _navigation_desktop.html names /timeline/; the
     # rendered timeline links of the shells moved there with the route, which
     # the v81 bump above carries to installed devices.
-    _PINNED_SHELL_HASH = "6831203b1b3012c9beee10256d264e9cb53fdec66976d4dcaddda884c36ec18d"
+    # Refs #2789: offline_base.html takes the online header and status classes,
+    # offline_list.html drops the never shown deactivated marker and
+    # offline_detail.html keeps 44 px action buttons; v81 is still unreleased and
+    # covers these shell changes, so only this hash moves.
+    _PINNED_SHELL_HASH = "e485268d70c2986898c49ebf8237ab7927dd981a2844f7e04cbeae063b0a7137"
     # Refs #1904: SHA-256 over the Content-Security-Policy headers the server
     # delivers with the precached offline home (see _policy_fingerprint). Every
     # precached shell and every runtime entry keeps the policy it was stored
