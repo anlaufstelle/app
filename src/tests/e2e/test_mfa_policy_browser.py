@@ -208,12 +208,13 @@ class TestZZMfaVerifyStep:
         page, context = _sign_in(browser, base_url, self.USER)
         try:
             assert _path(page) == "/mfa/verify/"
-            # GET targets keep their return path, the timeline at the root included.
-            for path in ("/clients/", "/events/", "/cases/", "/"):
+            # GET targets keep their return path, the second start address /start/ included.
+            for path in ("/clients/", "/events/", "/cases/", "/start/"):
                 assert _goto_and_path(page, base_url, path) == "/mfa/verify/"
                 assert parse_qs(urlsplit(page.url).query)["next"] == [path]
-            # The start page is the default target after the second factor and carries none.
-            assert _goto_and_path(page, base_url, "/start/") == "/mfa/verify/"
+            # The home address / is the default target after the second factor and carries none
+            # (decision 10, Refs #3138, #2991).
+            assert _goto_and_path(page, base_url, "/") == "/mfa/verify/"
             assert "next" not in parse_qs(urlsplit(page.url).query)
             # The management views under the exempt /mfa/ prefix do not open a way around.
             _assert_confined(page, base_url, "/mfa/verify/", ["/mfa/setup/", "/mfa/settings/"])
