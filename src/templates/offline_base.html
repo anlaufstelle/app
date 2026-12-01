@@ -130,10 +130,10 @@ WAS BEWUSST NICHT HIER STEHT — und warum es trotzdem funktioniert:
              data-sync-complete-message="{% trans 'Übertragung beendet.' %}"
              data-queue-unknown-message="{% trans 'Stand der wartenden Änderungen unklar. Bitte erneut versuchen.' %}"
              data-conflict-message="{% trans 'Neuer Konflikt. Öffnen Sie die Seite „Konflikte“ über den Link im Konfliktbanner zur Auflösung.' %}"
-             id="offline-status">
+             id="offline-status" class="[&>:not(.sr-only)]:pr-36 md:[&>:not(.sr-only)]:pr-56">
             <span class="sr-only" role="status" aria-live="polite" aria-atomic="true"
                   data-testid="offline-status-announcer" x-text="announcement"></span>
-            <div class="bg-yellow-800 text-white text-center text-sm py-2 px-4"
+            <div class="bg-yellow-800 text-white text-center text-sm py-2"
                  data-testid="offline-banner">
                 {% trans "Offline-Ansicht" %}
                 <span x-show="serverUnavailable" x-cloak data-testid="offline-server-unavailable"> · {% trans "Server derzeit nicht erreichbar" %}</span>
