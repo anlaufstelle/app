@@ -208,6 +208,8 @@
                 if (!this._confirmRemoveText) {
                     this._confirmRemoveText = this.$el.dataset.confirmRemoveText || "";
                 }
+                // The count span evaluates its own $el: read the labels from the root here.
+                this._resultLabels ??= { one: this.$el.dataset.resultOneLabel, count: this.$el.dataset.resultCountLabel };
                 try {
                     // Refs #1524: auf die eager Krypto-Hydration warten, BEVOR
                     // aus dem verschluesselten Store gelesen wird (sonst
@@ -292,8 +294,8 @@
                 return this.filteredClients.length;
             },
             get resultMessage() {
-                const { resultOneLabel, resultCountLabel } = this.$el.dataset;
-                return this.resultCount === 1 ? resultOneLabel : resultCountLabel?.replace("{count}", this.resultCount);
+                const { one, count } = this._resultLabels || {};
+                return this.resultCount === 1 ? one : count?.replace("{count}", this.resultCount);
             },
             get sortHeaders() {
                 return Object.fromEntries(Object.keys(SORT_VALUES).map(key => {
