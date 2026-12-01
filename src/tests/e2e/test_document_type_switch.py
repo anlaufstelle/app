@@ -178,7 +178,10 @@ def test_save_waits_for_the_type_fields_like_the_contact_form(kind, browser, bas
         if kind == "knowledge":
             expect(hint).to_be_hidden()
 
-        page.route(lambda url: f"document_type={seed['b']}" in url, held.append)
+        def hold(route):
+            held.append(route)
+
+        page.route(lambda url: f"document_type={seed['b']}" in url, hold)
         page.locator(TYPE_SELECT).select_option(seed["b"])
         expect(loading).to_be_visible()
         expect(save).to_be_disabled()
