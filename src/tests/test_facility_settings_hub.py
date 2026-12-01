@@ -285,6 +285,22 @@ class TestFacilitySettingsView:
             assert f'name="{name}"' in content
             assert f'for="id_{name}"' in content
 
+    @pytest.mark.parametrize("file_vault", [True, False], ids=["files-on", "files-off"])
+    def test_file_group_stays_and_says_it_needs_the_files_module(self, client, admin_user, settings_obj, file_vault):
+        """Refs #2790: the "Dateien" group stays in both module states and names the module it depends on."""
+        settings_obj.feature_file_vault = file_vault
+        settings_obj.save(update_fields=["feature_file_vault"])
+        client.force_login(admin_user)
+
+        content = client.get(reverse("core:facility_settings")).content.decode()
+
+        group = next(part for part in content.split("<fieldset")[1:] if 'name="allowed_file_types"' in part)
+        group = group.split("</fieldset>", 1)[0]
+        assert "Dateien</legend>" in group
+        for name in ("allowed_file_types", "max_file_size_mb", "max_storage_mb"):
+            assert f'name="{name}"' in group
+        assert "Diese Einstellungen gelten bei eingeschaltetem Modul Dateien." in group
+
     @pytest.mark.parametrize("user_fixture", ["lead_user", "staff_user", "assistant_user", "super_admin_user"])
     def test_non_admin_roles_are_forbidden(self, client, request, settings_obj, user_fixture):
         client.force_login(request.getfixturevalue(user_fixture))
