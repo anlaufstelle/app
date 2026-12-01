@@ -109,7 +109,7 @@
     <progress class="w-full accent-accent" value="{{ time_budget.progress|unlocalize }}" max="{{ time_budget.planned|unlocalize }}" aria-label="{% trans 'Verbrauchtes Zeitbudget' %}"></progress>
     {% if time_budget.remaining < 0 %}<p class="text-sm text-ink">{% trans "Das Zeitbudget ist überschritten." %}</p>{% endif %}
     {% if time_budget.missing %}<p class="text-sm text-ink-muted">{% blocktranslate count count=time_budget.missing %}{{ count }} Kontakt ohne Dauer{% plural %}{{ count }} Kontakte ohne Dauer{% endblocktranslate %}</p>{% endif %}
-    {# of #2799: the same sentence for every role, so it says nothing about hidden contacts. #}
+    {# #2799: the same sentence for every role, so it says nothing about hidden contacts. #}
     <p class="text-[12px] text-ink-muted">{% trans "Ist und Rest beruhen auf den Kontakten, die Ihre Rolle sehen darf." %}</p>
     {% else %}
     <p class="text-sm text-ink-muted">{% trans "Für die sichtbaren Kontakttypen ist kein Zeitdauerfeld verfügbar." %}</p>

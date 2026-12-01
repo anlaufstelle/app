@@ -248,7 +248,7 @@ CLOSED_BUDGET_MESSAGE = "Das Zeitbudget eines geschlossenen Falls kann nicht ge√
 
 @pytest.mark.django_db
 class TestClosedCaseLocksTheBudget:
-    """Decision 13 ( of #2799): a closed case file locks the budget."""
+    """Decision 13 (#2799): a closed case file locks the budget."""
 
     @pytest.mark.parametrize("new_budget", [None, 30, 91])
     def test_service_rejects_a_changed_budget_on_a_closed_case(
@@ -607,7 +607,7 @@ ROLE_NOTE = "Ist und Rest beruhen auf den Kontakten, die Ihre Rolle sehen darf."
 
 @pytest.mark.django_db
 class TestBudgetPerRole:
-    """ of #2799: each role sums the contacts and duration fields it may see."""
+    """#2799: each role sums the contacts and duration fields it may see."""
 
     @pytest.fixture
     def case_with_high_contact(self, facility, client_identified, doc_type_contact, staff_user):

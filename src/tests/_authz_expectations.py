@@ -1431,7 +1431,7 @@ ROUTELESS_MODULES: dict[str, str] = {
 
 _SUBJECT_RIGHTS = (
     "Data subject rights on stored people stay with lead and facility admin while People is off "
-    "( of #2788, privacy area of #2796)"
+    "(#2788, privacy area of #2796)"
 )
 # Module routes that deliberately stay reachable while their module is off:
 # route -> (roles keeping access, reason). All other allowed roles get 404.
@@ -1446,8 +1446,8 @@ MODULE_ROUTE_EXCEPTIONS: dict[str, tuple[frozenset[str], str]] = {
     "core:client_legal_hold_dismiss": (LEAD_PLUS, _SUBJECT_RIGHTS + ": legal hold."),
     "core:client_restore": (LEAD_PLUS, _SUBJECT_RIGHTS + ": restore from the trash."),
     "core:client_anonymize": (LEAD_PLUS, _SUBJECT_RIGHTS + ": anonymisation from the trash."),
-    "core:case_legal_hold": (LEAD_PLUS, "A legal hold on a stored case stays manageable while Cases is off."),
-    "core:case_legal_hold_dismiss": (LEAD_PLUS, "Same as above: legal holds outlive the module switch."),
+    "core:case_legal_hold": (LEAD_PLUS, "A legal hold on a stored case stays manageable while Cases is off (#2788)."),
+    "core:case_legal_hold_dismiss": (LEAD_PLUS, "Same as above: legal holds outlive the module switch (#2788)."),
     "core:offline_client_shell": (
         ALL_AUTH,
         "Public data-free shell precached once by the service worker for every role and facility.",

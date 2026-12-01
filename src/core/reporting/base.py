@@ -612,7 +612,7 @@ class DatasetBackend(ABC):
     supports_column_settings = True
     fixed_columns: frozenset[str] = frozenset()
     # Columns that carry the report's figures. A column choice keeps at least
-    # one of them ( of #2885); empty leaves the check to the backend author.
+    # one of them (#2885); empty leaves the check to the backend author.
     value_columns: frozenset[str] = frozenset()
     # Opt-in only for an input-ordered category and its protected count.
     bar_chart_fields: tuple[str, str] | None = None

@@ -326,7 +326,7 @@ def update_case(case, user, *, expected_updated_at=None, expected_form_state=Non
         fields["time_budget_minutes"] = Case._meta.get_field("time_budget_minutes").clean(
             fields["time_budget_minutes"], case
         )
-        # of #2799: the closed case file locks the budget; ``locked`` is the fresh row under lock.
+        # #2799: the closed case file locks the budget; ``locked`` is the fresh row under lock.
         if locked.status == Case.Status.CLOSED and fields["time_budget_minutes"] != locked.time_budget_minutes:
             raise ValidationError(CLOSED_CASE_BUDGET_LOCKED, code="closed_case_budget_locked")
 

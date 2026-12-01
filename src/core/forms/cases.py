@@ -82,7 +82,7 @@ class CaseForm(TailwindFormMixin, PinnedClientMixin, forms.ModelForm):
                 hours, minutes = divmod(self.instance.time_budget_minutes, 60)
                 self.initial.setdefault("time_budget_hours", hours)
                 self.initial.setdefault("time_budget_remainder", minutes)
-            # of #2799: a closed case keeps its budget until it is reopened. The browser
+            # #2799: a closed case keeps its budget until it is reopened. The browser
             # omits disabled inputs; a submitted change is rejected by ``update_case``.
             self.time_budget_locked = not self.instance._state.adding and self.instance.status == Case.Status.CLOSED
             if self.time_budget_locked:
