@@ -29,6 +29,7 @@ from core.reporting.external_report import (
     apply_residual_guard,
     build_shared_document_type_counts,
 )
+from core.reporting.field_values import json_number
 from core.reporting.registry import register_backend
 from core.services.file_vault import safe_decrypt
 
@@ -49,17 +50,6 @@ def _read_quantity(data, slug):
     if number is None or (isinstance(number, float) and not math.isfinite(number)):
         return None
     return Fraction(str(number))
-
-
-def _json_number(value):
-    """Keep integral sums as integers, including totals beyond float range."""
-    if value.denominator == 1:
-        return value.numerator
-    try:
-        number = float(value)
-    except OverflowError:
-        return None
-    return number if math.isfinite(number) else None
 
 
 @register_backend("quantity-sum")
@@ -118,7 +108,7 @@ class QuantitySumBackend(DatasetBackend):
         for row in rows.values():
             if not row["events"]:
                 continue
-            row["quantity"] = _json_number(row["quantity"]) if row["contributors"] else None
+            row["quantity"] = json_number(row["quantity"]) if row["contributors"] else None
             records.append(row)
         return DatasetResult(
             mode="rows",
@@ -127,7 +117,7 @@ class QuantitySumBackend(DatasetBackend):
                 "document_type_counts": published_counts,
                 "events_total": sum(row["events"] for row in records),
                 "contributors_total": sum(row["contributors"] for row in records),
-                "quantity_total": _json_number(total) if all(row["quantity"] is not None for row in records) else None,
+                "quantity_total": json_number(total) if all(row["quantity"] is not None for row in records) else None,
             },
             completeness=(
                 [CompletenessIssue(MISSING_VALUES_CODE, MISSING_VALUES_MESSAGE, "warning", count=missing or None)]

@@ -1,8 +1,8 @@
 {% load core_tags %}
 {% load i18n %}
 
-<div>
-    <h2 class="text-[12px] font-bold uppercase tracking-wider text-ink-muted mb-3">{% trans "Episoden" %}</h2>
+<section id="case-episodes" aria-labelledby="case-episodes-heading">
+    <h2 id="case-episodes-heading" class="text-[12px] font-bold uppercase tracking-wider text-ink-muted mb-3">{% trans "Episoden" %}</h2>
 
     {% if case.status == 'open' and not active_legal_hold %}
     <a href="{% url 'core:episode_create' case_pk=case.pk %}"
@@ -12,6 +12,38 @@
     {% endif %}
 
     {% if episodes %}
+    {% if can_change_case_events and events %}
+    {% if episode_selected_contact %}
+    <form method="post" action="{% url 'core:episode_contact_link' case.pk %}" class="mb-3 flex flex-wrap items-end gap-2">
+        {% csrf_token %}
+        <input type="hidden" name="event_id" value="{{ episode_selected_contact.pk }}">
+        <label class="min-w-0 flex-1 text-sm text-ink">
+            <span class="block text-ink-muted">{{ episode_selected_contact.occurred_at|date:"DATETIME_FORMAT" }} · {{ episode_selected_contact.document_type.name }}</span>
+            {% trans "Episode" %}
+            <select name="episode_id" required class="block w-full rounded-[10px] border border-subtle px-3 py-2">
+                <option value="">{% trans "Episode auswählen" %}</option>
+                {% for episode in episodes %}
+                <option value="{{ episode.pk }}"{% if episode.pk == suggested_episode_id %} selected{% endif %}>{{ episode.title }}</option>
+                {% endfor %}
+            </select>
+        </label>
+        <button type="submit" class="min-h-11 rounded-md bg-accent px-3 py-2 text-sm text-white">{% trans "Kontakt zuordnen" %}</button>
+    </form>
+    {% else %}
+    <form method="get" action="{% url 'core:case_detail' case.pk %}#case-episodes" class="mb-3 flex flex-wrap items-end gap-2">
+        <label class="min-w-0 flex-1 text-sm text-ink">
+            {% trans "Kontakt auswählen" %}
+            <select name="episode_contact" required class="block w-full rounded-[10px] border border-subtle px-3 py-2">
+                <option value="">{% trans "Kontakt auswählen" %}</option>
+                {% for event in events %}
+                <option value="{{ event.pk }}">{{ event.occurred_at|date:"DATETIME_FORMAT" }} · {{ event.document_type.name }}</option>
+                {% endfor %}
+            </select>
+        </label>
+        <button type="submit" class="min-h-11 rounded-md border border-subtle px-3 py-2 text-sm text-accent">{% trans "Episode auswählen" %}</button>
+    </form>
+    {% endif %}
+    {% endif %}
     <div class="space-y-3">
         {% for episode in episodes %}
         <div class="card p-4">
@@ -43,6 +75,28 @@
 
             {% entity_dynamic_details episode request.user %}
 
+            {% if "time_budget" in user.facility_features %}
+            <p class="mt-3 text-sm text-ink-muted">{% blocktrans with minutes=episode.contact_minutes|floatformat:"-1" %}Erfasste Kontaktzeit {{ minutes }} Min.{% endblocktrans %}</p>
+            {% endif %}
+            {% if episode.contacts %}
+            <ul class="mt-2 space-y-1" aria-label="{% trans 'Kontakte' %}">
+                {% for contact in episode.contacts %}
+                <li class="flex flex-wrap items-center justify-between gap-2 text-sm">
+                    <a class="text-accent hover:underline" href="{% url 'core:event_detail' contact.pk %}">
+                        {{ contact.occurred_at|date:"DATETIME_FORMAT" }} · {{ contact.document_type.name }}
+                    </a>
+                    {% if can_change_case_events %}
+                    <form method="post" action="{% url 'core:episode_contact_link' case.pk %}">
+                        {% csrf_token %}
+                        <input type="hidden" name="event_id" value="{{ contact.pk }}">
+                        <button type="submit" class="min-h-11 px-2 text-ink-muted hover:text-ink">{% trans "Von der Episode lösen" %}</button>
+                    </form>
+                    {% endif %}
+                </li>
+                {% endfor %}
+            </ul>
+            {% endif %}
+
             {% if not active_legal_hold %}
             <div class="mt-3 flex space-x-2">
                 <a href="{% url 'core:episode_update' case_pk=case.pk pk=episode.pk %}"
@@ -65,4 +119,4 @@
     {% else %}
     <p class="text-sm text-ink-muted">{% trans "Noch keine Episoden vorhanden." %}</p>
     {% endif %}
-</div>
+</section>

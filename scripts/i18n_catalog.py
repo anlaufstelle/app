@@ -22,6 +22,8 @@ import tempfile
 from dataclasses import dataclass
 from pathlib import Path
 
+import yaml
+
 ROOT = Path(__file__).resolve().parent.parent
 LOCALES = ("de", "en")
 PO_RELATIVE = Path("src/locale")
@@ -171,6 +173,16 @@ def _generated_catalogues() -> tuple[tempfile.TemporaryDirectory[str], Path]:
     temp = tempfile.TemporaryDirectory(prefix="anlaufstelle-i18n-")
     mirror = Path(temp.name) / "repo"
     shutil.copytree(ROOT, mirror, ignore=_ignore_copy)
+    catalog_phrases = []
+    for package in sorted((mirror / "src/core/packages").glob("*.yaml")):
+        data = yaml.safe_load(package.read_text(encoding="utf-8"))
+        header = data.get("package") if isinstance(data, dict) else None
+        if not isinstance(header, dict):
+            continue
+        for key in ("name", "description"):
+            if isinstance(header.get(key), str) and header[key]:
+                catalog_phrases.append(f"gettext_noop({header[key]!r})")
+    (mirror / "_catalog_messages.py").write_text("\n".join(catalog_phrases), encoding="utf-8")
     command = [
         sys.executable,
         "src/manage.py",

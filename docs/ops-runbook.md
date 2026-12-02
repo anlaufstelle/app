@@ -934,6 +934,24 @@ docker compose -f docker-compose.prod.yml run --rm maintenance \
 
 ---
 
+#### Konfiguration exportieren und einspielen
+
+Verwenden Sie den Dienst `maintenance` mit der BYPASSRLS-Rolle aus § 9.
+Legen Sie den Ausgabeordner `exports` auf dem Host an und hängen Sie ihn
+für den Konfigurationsexport ein.
+
+```bash
+docker compose -f docker-compose.prod.yml run --rm \
+  -v "$PWD/exports:/exports" maintenance \
+  export_package --facility <uuid> --output /exports/konfiguration.yaml
+```
+
+Prüfen Sie vor dem Import die Änderungen mit `load_package --dry-run`
+und setzen Sie `--apply-retention` nur für bewusst übernommene
+Aufbewahrungsfristen. Verwenden Sie die Kommandozeile, wenn ein Paket
+mehr als 500 Konfigurationsobjekte enthält oder eine Schutzänderung
+mehr als 1.000 Datensätze betrifft.
+
 ### 3.6 Listenindizes und persönliche Ansichten
 
 `rebuild_search_text` prüft die abgeleiteten Indizes von **Personen, Fällen und Ereignissen**. Der bestehende [Wartungsablauf im Admin-Guide](admin-guide.md#schutzanzeige-und-stufenwechsel) beschreibt `--dry-run` und `--facility <UUID>`. Im Produktivstack über den `maintenance`-Service mit RLS-Bypass ausführen; ein leerer Lauf unter der App-Rolle ist kein Nachweis. Unterstützte Schreib- und Konfigurationspfade halten die Indizes aktuell. Entfernte, anonymisierte oder gelöschte Inhalte bleiben nicht als Suchtext zurück. Der Wiederaufbau verändert keine fachlichen Werte, Zeitstempel oder Historie. Die vorhandenen GIN-Trigramm-Indizes an Personen und Fällen bereiten den Zugriff technisch vor; sie ändern den aktiven Suchraum aus ADR-043 nicht.

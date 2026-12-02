@@ -411,7 +411,10 @@ def _serialize_event(event, attachment_index=None):
         # ``is_deleted`` unterscheidet Live-Datensatz von Papierkorb-Eintrag.
         "case": event.case.title if event.case else None,
         "episode": event.episode.title if event.episode else None,
+        "goal": event.goal.title if event.goal else None,
+        "milestone": event.milestone.title if event.milestone else None,
         "is_anonymous": event.is_anonymous,
+        "is_billable": event.is_billable,
         "is_deleted": event.is_deleted,
         # Refs #2157: Zeitpunkt und Ausloeser des Papierkorb-Eintrags — dieselben
         # Angaben wie bei Person und Fall (``_soft_delete_meta``), nur ohne
@@ -451,7 +454,7 @@ def _gather_events(client, user, attachment_index=None, *, is_deleted=False):
     events = (
         Event.objects.visible_to(user)
         .filter(client=client, is_deleted=is_deleted)
-        .select_related("document_type", "created_by", "case", "episode", "deleted_by")
+        .select_related("document_type", "created_by", "case", "episode", "goal", "milestone", "deleted_by")
         .order_by("-occurred_at", "pk")
     )
     events_data = []
@@ -859,6 +862,7 @@ def _gather_outcome_goals(client):
             "case": goal.case.title,
             "title": goal.title,
             "description": goal.description,
+            "time_budget_minutes": goal.time_budget_minutes,
             "is_achieved": goal.is_achieved,
             "achieved_at": _isoformat(goal.achieved_at),
             "created_at": goal.created_at.isoformat(),
@@ -866,6 +870,7 @@ def _gather_outcome_goals(client):
             "milestones": [
                 {
                     "title": milestone.title,
+                    "time_budget_minutes": milestone.time_budget_minutes,
                     "is_completed": milestone.is_completed,
                     "completed_at": _isoformat(milestone.completed_at),
                     "sort_order": milestone.sort_order,
@@ -1044,6 +1049,7 @@ AUDIT_CATEGORIES = (
     ("DeletionRequest", "Löschantrag"),
     ("Episode", "Episode"),
     ("OutcomeGoal", "Wirkungsziel"),
+    ("Milestone", "Meilenstein"),
 )
 
 
@@ -1192,6 +1198,7 @@ def _gather_audit_trail(facility, client, event_ids):
     if deletion_request_id_strings:
         targets |= Q(target_id__in=deletion_request_id_strings)
     if case_id_strings:
+        targets |= Q(action=AuditLog.Action.MILESTONE_UPDATE, detail__case_id__in=case_id_strings)
         # Refs #1738 (G4): Die Anhang-Domaene setzt ``target_id`` auf die
         # **Owner**-PK (ADR-039 §5, AP2) — bei fall-eigenen Uploads also auf den
         # Fall. Ohne diesen Zweig fiel jede fall-gezielte Zeile (etwa

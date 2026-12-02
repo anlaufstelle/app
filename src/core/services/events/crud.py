@@ -25,8 +25,8 @@ from django.utils.crypto import constant_time_compare, salted_hmac
 from django.utils.translation import gettext_lazy as _
 
 from core.models import Activity, AuditLog, Client, DocumentType, Event, EventHistory, FieldTemplate, Settings
-from core.models.event import is_ban_person_violation
-from core.modules import module_enabled
+from core.models.event import BILLABLE_HISTORY_KEY, is_ban_person_violation
+from core.modules import active_modules, module_enabled
 from core.services.attachments import crud as attachments_crud
 from core.services.audit import audit_event, changed_data_json_slugs
 from core.services.compliance import user_can_see_document_type
@@ -151,6 +151,13 @@ def _validate_contact_stage(document_type, client, is_anonymous):
         )
 
 
+def _billable_override(facility_id, value):
+    """Consider contact-level choices under the shared facility configuration gate."""
+    if value is None or "time_budget" not in active_modules(Settings.objects.filter(facility_id=facility_id).first()):
+        return None
+    return Event._meta.get_field("is_billable").clean(value, None)
+
+
 @transaction.atomic
 def create_event(
     facility,
@@ -167,6 +174,7 @@ def create_event(
     *,
     preserve_person_link=False,
     preserve_case_link=False,
+    is_billable=None,
 ):
     """Create an event + EventHistory(CREATE).
 
@@ -267,7 +275,8 @@ def create_event(
     # before this transaction can carry an old system type or stage; the
     # facility gate above keeps the stored values stable until commit
     # (configuration writes take the exclusive gate).
-    document_type.refresh_from_db(fields=["system_type", "min_contact_stage"])
+    document_type.refresh_from_db(fields=["system_type", "min_contact_stage", "default_billable"])
+    billable = _billable_override(facility.pk, is_billable)
 
     if client is None and not is_anonymous and not document_type.requires_person:
         is_anonymous = True
@@ -281,6 +290,7 @@ def create_event(
         client=client,
         document_type=document_type,
         occurred_at=occurred_at,
+        is_billable=document_type.default_billable if billable is None else billable,
         data_json=data_json,
         search_text=compute_event_search_text(data_json, document_type),
         is_anonymous=is_anonymous,
@@ -308,7 +318,7 @@ def create_event(
         event=event,
         changed_by=user,
         action=EventHistory.Action.CREATE,
-        data_after=data_json,
+        data_after={**data_json, BILLABLE_HISTORY_KEY: True} if event.is_billable else data_json,
         field_metadata=_snapshot_field_metadata(document_type),
     )
     # Refs #1917: Hausverbots-Revision in DERSELBEN Transaktion bumpen —
@@ -346,8 +356,8 @@ EVENT_FORM_STATE_FIELDS = (
     "search_text",
     "document_type_id",
     "client_id",
-    "episode_id",
     "occurred_at",
+    "is_billable",
     "is_anonymous",
     "is_deleted",
 )
@@ -466,6 +476,7 @@ def update_event(
     expected_form_state=None,
     *,
     idempotency=None,
+    is_billable=None,
     **kwargs,
 ):
     """Update an event + EventHistory(UPDATE).
@@ -525,7 +536,9 @@ def update_event(
         key = next(iter(kwargs))
         raise ValueError(f"Feld '{key}' darf nicht aktualisiert werden.")
 
-    previous_data = Event.objects.for_facility(event.facility_id).values_list("data_json", flat=True).get(pk=event.pk)
+    previous_data, previous_billable = (
+        Event.objects.for_facility(event.facility_id).values_list("data_json", "is_billable").get(pk=event.pk)
+    )
     # An event never changes its type, so values of removed assignments stay (Refs #3029).
     data_json = _validate_data_json(event.document_type, data_json, old_data=previous_data, keep_unassigned=True)
     if not module_enabled(event.facility, "file_vault"):
@@ -542,19 +555,28 @@ def update_event(
     data_before = event.data_json.copy() if event.data_json else {}
     event.data_json = data_json
     event.search_text = compute_event_search_text(data_json, event.document_type)
+    billable = _billable_override(event.facility_id, is_billable)
+    update_fields = ["data_json", "search_text", "updated_at"]
+    history_before, history_after = data_before, data_json
+    if billable is not None and billable != previous_billable:
+        event.is_billable = billable
+        update_fields.append("is_billable")
+        changed_slugs = sorted({*changed_slugs, "is_billable"})
+        history_before = {**data_before, BILLABLE_HISTORY_KEY: previous_billable}
+        history_after = {**data_json, BILLABLE_HISTORY_KEY: billable}
     # Refs #2359: nur die Spalten dieser Bearbeitung schreiben. Die Instanz
     # stammt aus einem Lesevorgang VOR der Sperre; ein voller ``save()`` setzte
     # eine dazwischen committete Fallzuordnung (oder ihr Loesen) still auf den
     # alten Stand zurueck. ``search_text`` muss in der Liste stehen, sonst
     # persistiert Django den neu berechneten Suchindex nicht (Muster
     # ``soft_delete_event``).
-    event.save(update_fields=["data_json", "search_text", "updated_at"])
+    event.save(update_fields=update_fields)
     EventHistory.objects.create(
         event=event,
         changed_by=user,
         action=EventHistory.Action.UPDATE,
-        data_before=data_before,
-        data_after=data_json,
+        data_before=history_before,
+        data_after=history_after,
         field_metadata=_snapshot_field_metadata(event.document_type),
         idempotency_key=idempotency.key if idempotency else None,
         idempotency_payload_hash=idempotency.payload_hashes[0] if idempotency else None,

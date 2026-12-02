@@ -361,7 +361,7 @@ def _test_seed_medium_zweigstelle_nord_hat_ereignisse_je_paket_typ(_medium_seed)
 @pytest.mark.django_db
 def _test_seed_medium_zweigstelle_nord_komfort_kommt_aus_package_comfort(_medium_seed):
     """R-L5c-1: Zeitfenster/QuickTemplates der Zweigstelle Nord entsprechen
-    ``PACKAGE_COMFORT["beratungsstelle"]`` — nicht den Hauptstelle-Demo-Inhalten
+    dem Katalogpaket Beratungsstelle — nicht den Hauptstelle-Demo-Inhalten
     (``core/seed/quick_templates.py``/``DEFAULT_TIME_FILTERS``)."""
     from core.models import QuickTemplate
 
@@ -626,16 +626,17 @@ def _seed_one_package_facility(org, facility_name: str, package_name: str, idx: 
     einmal auf, bevor die parametrisierten Assertions ihn gemeinsam lesen.
     """
     from core.models import Event
+    from core.packages.catalog import parse_catalog_package
     from core.seed.clients import seed_clients_bulk
     from core.seed.events import seed_events_bulk
     from core.seed.organization import seed_facility
     from core.seed.users import seed_users
-    from core.services.facility_bootstrap import PACKAGE_COMFORT, ensure_quick_templates, ensure_time_filters
+    from core.services.facility_bootstrap import ensure_quick_templates, ensure_time_filters
 
     facility = seed_facility(org, facility_name)
     doc_types.seed_document_types(facility, package=package_name)
     if package_name != "default":
-        comfort = PACKAGE_COMFORT[package_name]
+        comfort = parse_catalog_package(package_name)
         ensure_quick_templates(facility, comfort.quick_templates)
         ensure_time_filters(facility, comfort.time_filters)
     users = seed_users(facility, idx)
@@ -1330,7 +1331,7 @@ def test_default_package_ships_next_to_the_loader():
     assert resource.is_file(), "core/packages/default.yaml fehlt im ausgelieferten Paket."
 
     data = load_package_data("default")
-    assert data["schema_version"] == 1
+    assert data["schema_version"] == 2
     assert [dt["slug"] for dt in data["document_types"]] == STANDARD_TYPE_SLUGS + list(EXPECTED_DOCUMENT_TYPES)
 
 

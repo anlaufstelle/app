@@ -673,6 +673,13 @@ EXPECTATIONS = (
         idor=(("case_pk", "foreign_case.pk"), ("pk", "foreign_episode.pk")),
     ),
     E(
+        "core:episode_contact_link",
+        "facility-write",
+        post=STAFF_PLUS,
+        url_kwargs=(("case_pk", "case_open.pk"),),
+        idor=(("case_pk", "foreign_case.pk"),),
+    ),
+    E(
         "core:episode_close",
         "facility-write",
         post=STAFF_PLUS,
@@ -681,6 +688,13 @@ EXPECTATIONS = (
     ),
     E(
         "core:goal_create",
+        "facility-write",
+        post=STAFF_PLUS,
+        url_kwargs=(("case_pk", "case_open.pk"),),
+        idor=(("case_pk", "foreign_case.pk"),),
+    ),
+    E(
+        "core:goal_contact_link",
         "facility-write",
         post=STAFF_PLUS,
         url_kwargs=(("case_pk", "case_open.pk"),),
@@ -706,6 +720,13 @@ EXPECTATIONS = (
         post=STAFF_PLUS,
         url_kwargs=(("case_pk", "case_open.pk"), ("goal_pk", "outcome_goal.pk")),
         idor=(("case_pk", "foreign_case.pk"), ("goal_pk", "foreign_goal.pk")),
+    ),
+    E(
+        "core:milestone_update",
+        "facility-write",
+        post=STAFF_PLUS,
+        url_kwargs=(("case_pk", "case_open.pk"), ("pk", "milestone.pk")),
+        idor=(("case_pk", "foreign_case.pk"), ("pk", "foreign_milestone.pk")),
     ),
     E(
         "core:milestone_toggle",
@@ -947,6 +968,27 @@ EXPECTATIONS = (
     E("core:system_legal_hold_list", "system", get=SUPER_ONLY),
     E("core:system_compliance", "system", get=SUPER_ONLY),
     # ---- config (Formular-Konfiguration, M0, Refs #1056; facility_admin only) --
+    E("core:config_package_list", "config", get=ADMIN_ONLY),
+    E("core:config_package_import", "config", get=ADMIN_ONLY, post=ADMIN_ONLY, sudo=True),
+    E("core:config_package_catalog", "config", get=ADMIN_ONLY, sudo=True),
+    E(
+        "core:config_package_catalog_select",
+        "config",
+        get=ADMIN_ONLY,
+        post=ADMIN_ONLY,
+        url_kwargs=(("name", "default"),),
+        idor_exempt="Fester Katalogname. Der Import ist auf die eigene Einrichtung beschränkt.",
+        sudo=True,
+    ),
+    E("core:config_package_export", "config", get=ADMIN_ONLY, post=ADMIN_ONLY),
+    E(
+        "core:config_doctype_copy",
+        "config",
+        get=ADMIN_ONLY,
+        post=ADMIN_ONLY,
+        url_kwargs=(("pk", "doc_type_contact.pk"),),
+        idor=(("pk", "foreign_doc_type.pk"),),
+    ),
     E("core:config_doctype_list", "config", get=ADMIN_ONLY),
     E("core:config_doctype_create", "config", get=ADMIN_ONLY, post=ADMIN_ONLY, sudo=True),
     E(

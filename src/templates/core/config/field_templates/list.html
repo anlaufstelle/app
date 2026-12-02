@@ -4,7 +4,7 @@
 {% block title %}{% trans "Feldvorlagen" %} – Anlaufstelle{% endblock %}
 
 {% block content %}
-<div class="flex items-center justify-between mb-6">
+<div class="mb-6 flex flex-wrap items-center justify-between gap-3">
     <div>
         <div data-mobile-heading-wrapper class="flex flex-wrap items-baseline gap-x-2.5 min-w-0">
             <h1 data-mobile-heading class="text-[22px] font-bold text-ink">{% trans "Feldvorlagen" %}</h1>
@@ -13,10 +13,13 @@
         </div>
         <p class="text-[13px] text-ink-muted mt-1">{% trans "Wiederverwendbare Formularfelder Ihrer Einrichtung" %}</p>
     </div>
-    <a href="{% url 'core:config_fieldtemplate_create' %}" class="inline-flex items-center gap-1.5 btn-primary px-3.5 py-2" data-testid="fieldtemplate-create-link">
-        <svg aria-hidden="true" class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/></svg>
-        {% trans "Neue Feldvorlage" %}
-    </a>
+    <div class="flex flex-wrap items-center gap-2">
+        <a href="{% url 'core:config_package_export' %}" class="btn-secondary inline-flex min-h-11 items-center px-3 py-2">{% trans "Als Paket exportieren" %}</a>
+        <a href="{% url 'core:config_fieldtemplate_create' %}" class="inline-flex items-center gap-1.5 btn-primary px-3.5 py-2" data-testid="fieldtemplate-create-link">
+            <svg aria-hidden="true" class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/></svg>
+            {% trans "Neue Feldvorlage" %}
+        </a>
+    </div>
 </div>
 
 {% subnav "verwaltung" %}

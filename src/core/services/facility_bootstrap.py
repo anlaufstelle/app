@@ -13,20 +13,9 @@ Architektur-Guard (``test_architecture_guards_models.py``) pinnt das.
 Dokumentationstypen und Feldvorlagen kommen aus einem mitgelieferten Paket
 unter ``core/packages/<name>.yaml`` — das ist der einzige Bestand, dessen
 Fehlen die Einrichtung **blockiert**.
-Schichtfenster (``TimeFilter``) und Schnellvorlagen (``QuickTemplate``) sind
-Komfort und stehen als schmale Deklaration in diesem Modul: das Paketformat v1
-kennt ausschliesslich ``schema_version``, ``field_templates`` und
-``document_types`` (``_PACKAGE_KEYS`` in ``core/packages/schema.py``, jeder
-unbekannte Schluessel ist ein harter Validierungsfehler) — die beiden sind dort
-gar nicht ausdrueckbar. Eine Schema-Erweiterung dafuer haette Parser, Loader,
-Report, ``--dry-run`` und die Paket-Doku mitgezogen. Die Komfortdefinitionen
-stehen deshalb je Paket in :data:`PACKAGE_COMFORT`.
-
-Der Startbestand ist bewusst **neu gefasst** und nicht aus ``core/seed/``
-gehoben: die Seed-Schnellvorlagen sind Demo-Inhalte einer fiktiven Einrichtung
-und suchen ihre Dokumentationstypen ueber den **Namen** statt den Slug — ein im
-Admin umbenannter Typ haengt sie still ab. Hier laeuft der Lookup ueber den
-Slug (je Einrichtung eindeutig, im Admin nicht editierbar).
+Schichtfenster und Schnellvorlagen werden aus derselben YAML-Quelle gelesen.
+Der Bootstrap prüft je Liste, ob die Einrichtung schon Einträge hat, bevor er
+den Startbestand anlegt. Schnellvorlagen hängen am stabilen Typ-Slug.
 
 **Nur beim Anlegen.** Der Django-Admin zieht den Einstieg ausschliesslich bei
 ``change=False`` (``FacilityAdmin.save_model``). Die Leer-Pruefungen unten
@@ -69,9 +58,7 @@ ist super_admin-only (Refs #1375).
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
-from datetime import time
-from typing import Any
+from dataclasses import dataclass, replace
 
 from django.db import transaction
 
@@ -80,127 +67,10 @@ from core.models.field_template import FieldTemplate
 from core.models.organization import Facility
 from core.models.quick_template import QuickTemplate
 from core.models.time_filter import TimeFilter
-from core.packages.catalog import UnknownPackageError, list_packages, parse_catalog_package
+from core.packages.catalog import parse_catalog_package
 from core.packages.loader import PackageReport, load_package
-from core.packages.schema import PackageV1
+from core.packages.schema import Package, QuickTemplateDef, TimeFilterDef
 from core.services.dashboard import filter_prefilled_data
-
-
-@dataclass(frozen=True)
-class TimeFilterDef:
-    """Ein Schichtfenster des Startbestands. ``sort_order`` folgt der Deklaration."""
-
-    label: str
-    start_time: time
-    end_time: time
-
-
-@dataclass(frozen=True)
-class QuickTemplateDef:
-    """Eine Schnellvorlage des Startbestands, an einem Katalog-**Slug** haengend."""
-
-    document_type_slug: str
-    name: str
-    prefilled_data: dict[str, Any] = field(default_factory=dict)
-
-
-# Drei Standardschichten mit Mitternachts-Ueberlappung im Nachtdienst
-# (``TimeFilter.covers_time`` traegt den Fall). Ohne Vorauswahl:
-# ``current_tally_context`` faellt ausserhalb jeder Schicht auf den vollen Tag
-# zurueck — das frueher hier gesetzte ``is_default`` wurde nirgends gelesen und
-# ist mit Refs #2068 (e) entfallen.
-DEFAULT_TIME_FILTERS: tuple[TimeFilterDef, ...] = (
-    TimeFilterDef("Frühdienst", time(8, 0), time(16, 0)),
-    TimeFilterDef("Spätdienst", time(16, 0), time(22, 0)),
-    TimeFilterDef("Nachtdienst", time(22, 0), time(8, 0)),
-)
-
-# Knapper Startbestand an Schnellvorlagen — bewusst NICHT die Demo-Vorlagen aus
-# ``core/seed/quick_templates.py`` ("Fruehstueck & Beratung", "Behoerdengang
-# Jobcenter", "Team-Info"): das sind Screenshot-Inhalte einer fiktiven
-# Einrichtung, kein Produktions-Startbestand. Zwei Vorlagen am meistgenutzten
-# Typ zeigen die Mechanik; alles Weitere pflegt die Anwendungsbetreuung selbst.
-#
-# Beide Werte sind gegen den ausgelieferten Katalog so gewaehlt, dass der
-# Sensitivitaets-Whitelist-Filter nichts verwirft: ``dauer`` und ``leistungen``
-# erben vom Typ ``kontakt`` die Sensitivitaet NORMAL und sind unverschluesselt,
-# ``beratung`` ist ein aktiver Options-Slug von ``leistungen``. Verlassen tut
-# sich der Schreibpfad darauf nicht — er filtert (siehe
-# :func:`ensure_quick_templates`), weil der Katalog auch ein fremder
-# sein kann.
-DEFAULT_QUICK_TEMPLATES: tuple[QuickTemplateDef, ...] = (
-    QuickTemplateDef("kontakt", "Kurzkontakt", {"dauer": 5}),
-    QuickTemplateDef("kontakt", "Beratungskontakt", {"dauer": 30, "leistungen": ["beratung"]}),
-)
-
-
-@dataclass(frozen=True)
-class ComfortDefs:
-    """Zeitfenster und Schnellvorlagen ausserhalb des Paketformats v1."""
-
-    time_filters: tuple[TimeFilterDef, ...]
-    quick_templates: tuple[QuickTemplateDef, ...]
-
-
-# Jedes Paket ergaenzt seine QuickTemplates in einem getrennten Block; die
-# Leerzeilen sind deshalb bewusst formatter-stabil und minimieren Merge-Konflikte.
-# fmt: off
-PACKAGE_COMFORT: dict[str, ComfortDefs] = {
-    # Standardkatalog
-    "default": ComfortDefs(DEFAULT_TIME_FILTERS, DEFAULT_QUICK_TEMPLATES),
-
-    # Awareness
-    "awareness": ComfortDefs(
-        (
-            TimeFilterDef("Abend", time(18, 0), time(0, 0)),
-            TimeFilterDef("Nacht", time(0, 0), time(6, 0)),
-        ),
-        (
-            QuickTemplateDef("versorgung", "Wasser gegeben", {"bedarf": ["wasser"]}),
-            QuickTemplateDef("versorgung", "Ruheraum begleitet", {"bedarf": ["ruheraum"]}),
-        ),
-    ),
-
-    # Beratungsstelle
-    "beratungsstelle": ComfortDefs(
-        (
-            TimeFilterDef("Sprechstunde Vormittag", time(8, 0), time(12, 0)),
-            TimeFilterDef("Sprechstunde Nachmittag", time(13, 0), time(17, 0)),
-            TimeFilterDef("Termine", time(17, 0), time(20, 0)),
-        ),
-        (
-            QuickTemplateDef("kurzberatung", "Kurzinfo Sprechstunde", {"dauer": 10, "weiterverweis": "keine"}),
-            QuickTemplateDef("kontakt", "Formularhilfe", {"leistungen": ["formularhilfe"]}),
-            QuickTemplateDef("kurzberatung", "Telefonische Kurzberatung", {"dauer": 15}),
-        ),
-    ),
-
-    # Frauenhaus
-    "frauenhaus": ComfortDefs(
-        DEFAULT_TIME_FILTERS,
-        (
-            QuickTemplateDef(
-                "anfrage",
-                "Telefonische Anfrage Unterbringung",
-                {"kontaktweg": "telefon", "anliegen": ["unterbringung"]},
-            ),
-            QuickTemplateDef("notiz", "Belegstand vermerkt", {}),
-        ),
-    ),
-
-    # Jugendarbeit
-    "jugendarbeit": ComfortDefs(
-        (
-            TimeFilterDef("Nachmittag", time(14, 0), time(18, 0)),
-            TimeFilterDef("Abend", time(18, 0), time(22, 0)),
-        ),
-        (
-            QuickTemplateDef("kontakt", "Kontakt JZ-Raum", {"leistungen": ["aufenthaltsraum"]}),
-            QuickTemplateDef("veranstaltungsteilnahme", "Veranstaltung (Personenzahl)", {"teilnehmende": 10}),
-        ),
-    ),
-}
-# fmt: on
 
 
 @dataclass(frozen=True)
@@ -248,7 +118,7 @@ def has_catalog_objects(facility: Facility) -> bool:
     return document_types.exists() or field_templates.exists()
 
 
-def foreign_catalog_slugs(facility: Facility, package: PackageV1) -> set[str]:
+def foreign_catalog_slugs(facility: Facility, package: Package) -> set[str]:
     """Vorhandene Typ-/Feld-Slugs, die ``package`` nicht deklariert."""
     package_slugs = {item.slug for item in package.document_types} | {item.slug for item in package.field_templates}
     document_types, field_templates = _catalog_objects(facility)
@@ -263,7 +133,7 @@ def ensure_catalog_package(facility: Facility, name: str) -> PackageReport | Non
     with transaction.atomic():
         if has_catalog_objects(facility):
             return None
-        return load_package(facility, package)
+        return load_package(facility, replace(package, time_filters=(), quick_templates=()))
 
 
 def ensure_time_filters(facility: Facility, definitions: tuple[TimeFilterDef, ...]) -> list[TimeFilter] | None:
@@ -276,7 +146,8 @@ def ensure_time_filters(facility: Facility, definitions: tuple[TimeFilterDef, ..
             label=item.label,
             start_time=item.start_time,
             end_time=item.end_time,
-            sort_order=index,
+            sort_order=item.sort_order if isinstance(item.sort_order, int) else index,
+            is_active=item.is_active is not False,
         )
         for index, item in enumerate(definitions)
     ]
@@ -289,12 +160,12 @@ def ensure_quick_templates(facility: Facility, definitions: tuple[QuickTemplateD
     doc_types = {
         doc_type.slug: doc_type
         for doc_type in DocumentType.objects.for_facility(facility).filter(
-            slug__in={item.document_type_slug for item in definitions}
+            slug__in={item.document_type for item in definitions}
         )
     }
     created: list[QuickTemplate] = []
     for item in definitions:
-        doc_type = doc_types.get(item.document_type_slug)
+        doc_type = doc_types.get(item.document_type)
         if doc_type is None:
             continue
         created.append(
@@ -303,7 +174,8 @@ def ensure_quick_templates(facility: Facility, definitions: tuple[QuickTemplateD
                 document_type=doc_type,
                 name=item.name,
                 prefilled_data=filter_prefilled_data(doc_type, dict(item.prefilled_data)),
-                sort_order=len(created),
+                sort_order=item.sort_order if isinstance(item.sort_order, int) else len(created),
+                is_active=item.is_active is not False,
             )
         )
     return created
@@ -326,16 +198,6 @@ def ensure_facility_baseline(facility: Facility, *, package: str | None = "defau
     Schnellvorlagen haengen an Katalog-Slugs und bleiben ohne Katalog
     zwangslaeufig leer.
 
-    Warum Katalog und Rest zwei Mechanismen sind: ``QuickTemplate`` und
-    ``TimeFilter`` sind im Paketformat v1 gar nicht ausdrueckbar — es kennt nur
-    ``schema_version``, ``field_templates`` und ``document_types``
-    (``core/packages/schema.py``), und jeder unbekannte Schluessel ist dort ein
-    harter Validierungsfehler. Ein mitgeliefertes Konfigurationspaket kann die
-    beiden also nicht transportieren. Eine Schema-Erweiterung dafuer haette
-    Parser, Loader, Report, ``--dry-run`` und die Paket-Doku mitgezogen — fuer
-    die Komfort-Objekte zu viel; sie stehen deshalb je Paket als schmale
-    Deklaration in diesem Modul.
-
     Fehler werden nicht geschluckt (siehe :func:`ensure_catalog_package`): die
     Transaktionsklammer nimmt bei einem kaputten Katalog auch Schichtfenster und
     Schnellvorlagen wieder mit, statt eine halb ausgestattete Einrichtung
@@ -344,18 +206,11 @@ def ensure_facility_baseline(facility: Facility, *, package: str | None = "defau
     # Reihenfolge ist bedeutsam: der Katalog zuerst, weil die Schnellvorlagen an
     # seinen Slugs haengen — und weil ein Katalog-Fehler dann abbricht, bevor
     # ueberhaupt etwas anderes entstanden ist.
-    if package is None:
-        comfort = ComfortDefs(DEFAULT_TIME_FILTERS, ())
-    else:
-        try:
-            comfort = PACKAGE_COMFORT[package]
-        except KeyError as exc:
-            available = [name for name in list_packages() if name in PACKAGE_COMFORT]
-            raise UnknownPackageError(package, available) from exc
+    comfort = parse_catalog_package(package or "default")
 
     with transaction.atomic():
         package_report = ensure_catalog_package(facility, package) if package is not None else None
-        quick_templates = ensure_quick_templates(facility, comfort.quick_templates)
+        quick_templates = ensure_quick_templates(facility, comfort.quick_templates if package is not None else ())
         time_filters = ensure_time_filters(facility, comfort.time_filters)
     return FacilityBaseline(
         package=package,

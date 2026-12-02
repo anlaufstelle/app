@@ -1,7 +1,7 @@
 """Idempotenter Paket-Loader mit Report, Savepoints und Dry-Run (M2 P10, Refs #1058).
 
 :func:`load_package` spielt ein validiertes
-:class:`~core.packages.schema.PackageV1` gegen **eine** Einrichtung ein. Der
+:class:`~core.packages.schema.Package` (Schema v1 oder v2) gegen **eine** Einrichtung ein. Der
 Loader ist bewusst als *Upsert von Hand* gebaut, nicht über
 ``update_or_create``:
 
@@ -65,19 +65,17 @@ Semantik-Entscheide (verbindlich, E13–E15):
   silently invalid state.
 * **Dry-Run** nimmt exakt denselben Code-Pfad und rollt am Ende zurück.
 
-Bewusst NICHT enthalten: Audit-Logging (konsistent mit dem Seed — der Loader
-ist ein Betriebswerkzeug ohne Request-Kontext) und das Setzen eines
-RLS-Kontexts. Der Aufrufer MUSS eine Rolle mitbringen, die RLS umgehen darf
-(``POSTGRES_ADMIN_USER``/BYPASSRLS, siehe ``docs/ops-runbook.md`` § 9.5);
-:class:`core.management.commands.load_package.Command` prüft das vorab
-fail-loud (Final-Review A, Refs #1058).
+Der Aufrufer stellt den RLS-Kontext bereit. Der Browserdienst arbeitet
+in der Einrichtung der angemeldeten Anwendungsbetreuung und protokolliert
+bestätigte Importe mit Prüfsummen und Zählern. Das Kommando
+``load_package`` prüft die für die Wartung benötigte BYPASSRLS-Rolle vorab.
 """
 
 from __future__ import annotations
 
 import json
 from dataclasses import dataclass, field
-from typing import TYPE_CHECKING, Any, cast
+from typing import TYPE_CHECKING, Any, Literal, cast
 
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError, models, transaction
@@ -89,9 +87,12 @@ from core.models.field_condition import FieldCondition
 from core.models.field_group import FieldGroup
 from core.models.field_template import FieldTemplate
 from core.models.organization import Facility
-from core.packages.schema import KEY_MISSING, ConditionDef, DocumentTypeDef, FieldTemplateDef, PackageV1
+from core.models.quick_template import QuickTemplate
+from core.models.time_filter import TimeFilter
+from core.packages.schema import KEY_MISSING, ConditionDef, DocumentTypeDef, FieldTemplateDef, GroupDef, Package
 from core.services.compliance.sensitivity import is_article_core_field, validate_explicit_high_field
 from core.services.config import conflicting_report_key_field
+from core.services.dashboard.quick_templates import filter_prefilled_data
 
 if TYPE_CHECKING:
     # Refs #1058 (Review-Haertung, mypy-Schaerfe): nur fuer Typannotationen —
@@ -99,6 +100,8 @@ if TYPE_CHECKING:
     # (Stub-only-Alias), ``from __future__ import annotations`` macht den Import
     # ohnehin lazy.
     from django.utils.functional import _StrOrPromise
+
+    from core.models.user import User
 
 _UNFETCHED = object()
 
@@ -114,10 +117,12 @@ class ObjectReport:
     created: list[str] = field(default_factory=list)
     updated: list[str] = field(default_factory=list)
     unchanged: list[str] = field(default_factory=list)
+    kept: list[str] = field(default_factory=list)
+    changes: dict[str, dict[str, tuple[Any, Any]]] = field(default_factory=dict)
 
     @property
     def total(self) -> int:
-        return len(self.created) + len(self.updated) + len(self.unchanged)
+        return len(self.created) + len(self.updated) + len(self.unchanged) + len(self.kept)
 
 
 @dataclass
@@ -153,9 +158,14 @@ class PackageReport:
     groups: ObjectReport = field(default_factory=ObjectReport)
     field_refs: ObjectReport = field(default_factory=ObjectReport)
     conditions: ObjectReport = field(default_factory=ObjectReport)
+    time_filters: ObjectReport = field(default_factory=ObjectReport)
+    quick_templates: ObjectReport = field(default_factory=ObjectReport)
     errors: list[tuple[str, str]] = field(default_factory=list)
     warnings: list[tuple[str, str]] = field(default_factory=list)
     preserved: list[tuple[str, str]] = field(default_factory=list)
+    held_back: dict[str, tuple[int | None, int | None]] = field(default_factory=dict)
+    rewrite_record_count: int = 0
+    rewrite_limit_exceeded: bool = False
     dry_run: bool = False
 
     def sections(self) -> list[tuple[str, ObjectReport]]:
@@ -166,6 +176,8 @@ class PackageReport:
             ("groups", self.groups),
             ("field_refs", self.field_refs),
             ("conditions", self.conditions),
+            ("time_filters", self.time_filters),
+            ("quick_templates", self.quick_templates),
         ]
 
 
@@ -190,21 +202,67 @@ class _DryRunRollbackError(Exception):
 # ---------------------------------------------------------------------------
 
 
-def load_package(facility: Facility, package: PackageV1, *, dry_run: bool = False) -> PackageReport:
+def load_package(
+    facility: Facility,
+    package: Package,
+    *,
+    dry_run: bool = False,
+    apply_retention: bool = False,
+    on_existing: Literal["keep", "update"] = "update",
+    created_by: User | None = None,
+    rewrite_record_limit: int | None = None,
+    inactive_prefill_slugs: frozenset[str] = frozenset(),
+) -> PackageReport:
     """Load a validated package idempotently, rolling back every row on any error.
 
     Dry runs use the identical write path and force rollback after validation.
     The exclusive gate covers all configuration rows and the final rewrite.
     """
+    if on_existing not in ("keep", "update"):
+        raise ValueError(f"Unknown on_existing mode: {on_existing!r}")
     report = PackageReport(dry_run=dry_run)
+
+    def allow_rewrite(targets: models.QuerySet[DocumentType]) -> bool:
+        from core.services.dynamic_records import DYNAMIC_DATA_MODELS
+
+        type_ids = list(targets.values_list("pk", flat=True))
+        report.rewrite_record_count = sum(
+            model.objects.for_facility(facility).filter(document_type_id__in=type_ids).count()
+            for model in DYNAMIC_DATA_MODELS
+        )
+        report.rewrite_limit_exceeded = (
+            rewrite_record_limit is not None and report.rewrite_record_count > rewrite_record_limit
+        )
+        if not report.rewrite_limit_exceeded:
+            return True
+        message = str(
+            _("Für diese Schutzänderung müssen %(count)s Datensätze neu geprüft werden. Verwenden Sie load_package.")
+            % {"count": report.rewrite_record_count}
+        )
+        if dry_run:
+            report.warnings.append(("dynamic-records", message))
+            return False
+        report.errors.append(("dynamic-records", message))
+        raise PackageLoadError(report)
+
     try:
         with transaction.atomic():
             from core.services.dynamic_protection import configuration_batch, lock_dynamic_protection
 
             lock_dynamic_protection(facility.pk, exclusive=True)
             try:
-                with configuration_batch(facility.pk):
-                    _apply_package(facility, package, report)
+                with configuration_batch(
+                    facility.pk, allow_rewrite=allow_rewrite if rewrite_record_limit is not None else None
+                ):
+                    _apply_package(
+                        facility,
+                        package,
+                        report,
+                        keep=on_existing == "keep",
+                        apply_retention=apply_retention,
+                        created_by=created_by,
+                        inactive_prefill_slugs=inactive_prefill_slugs,
+                    )
                     if report.errors:
                         # Raise inside the transaction and batch: failed packages never flush or commit.
                         raise PackageLoadError(report)
@@ -225,23 +283,36 @@ def load_package(facility: Facility, package: PackageV1, *, dry_run: bool = Fals
 # ---------------------------------------------------------------------------
 
 
-def _apply_package(facility: Facility, package: PackageV1, report: PackageReport) -> None:
-    templates = _apply_field_templates(facility, package, report)
+def _apply_package(
+    facility: Facility,
+    package: Package,
+    report: PackageReport,
+    *,
+    keep: bool,
+    apply_retention: bool,
+    created_by: User | None,
+    inactive_prefill_slugs: frozenset[str],
+) -> None:
+    templates = _apply_field_templates(facility, package, report, keep=keep)
     for doc_def in package.document_types:
-        doc_type = _apply_document_type(facility, doc_def, report)
+        doc_type = _apply_document_type(facility, doc_def, report, keep=keep, apply_retention=apply_retention)
         if doc_type is None:
-            # Der Typ selbst ist gescheitert — seine Kinder zu verarbeiten
-            # brächte nur Folgefehler in den Report (alles rollt ohnehin zurück).
             continue
         groups = _apply_groups(doc_type, doc_def, report)
         fields = _apply_field_refs(doc_type, doc_def, templates, groups, report)
         _apply_conditions(doc_type, doc_def, fields, report)
+    if package.time_filters:
+        _apply_time_filters(facility, package, report, keep=keep)
+    if package.quick_templates:
+        _apply_quick_templates(
+            facility, package, report, keep=keep, created_by=created_by, inactive_slugs=inactive_prefill_slugs
+        )
     # Validate the final configuration, including assignments omitted from the package.
     affected_types = (
         DocumentType.objects.for_facility(facility)
         .filter(
-            models.Q(slug__in=[definition.slug for definition in package.document_types])
-            | models.Q(fields__field_template__slug__in=templates),
+            models.Q(slug__in=report.document_types.created if keep else [d.slug for d in package.document_types])
+            | models.Q(fields__field_template__slug__in=report.field_templates.created if keep else templates),
             sensitivity=DocumentType.Sensitivity.HIGH,
         )
         .distinct()
@@ -259,6 +330,92 @@ def _apply_package(facility: Facility, package: PackageV1, report: PackageReport
                 )
             except ValidationError as error:
                 report.errors.append((f"{doc_type.slug}/{template.slug}", _validation_message(error)))
+
+
+def _apply_comfort_object(
+    model: type[models.Model],
+    lookup: dict[str, Any],
+    desired: dict[str, Any],
+    section: ObjectReport,
+    report: PackageReport,
+    identifier: str,
+    *,
+    keep: bool,
+    create_defaults: dict[str, Any] | None = None,
+) -> None:
+    candidates = list(model._default_manager.filter(**lookup).order_by("pk")[:2])
+    if len(candidates) > 1:
+        report.errors.append((identifier, str(_("Die Zuordnung im Bestand ist mehrdeutig."))))
+        return
+    existing = candidates[0] if candidates else None
+    if keep and existing is not None:
+        _report_kept(section, identifier, _field_changes(existing, desired))
+    else:
+        if create_defaults and existing is None:
+            desired = {**desired, **create_defaults}
+        _upsert(model, lookup, desired, section, report, identifier, existing=existing)
+
+
+def _apply_time_filters(facility: Facility, package: Package, report: PackageReport, *, keep: bool) -> None:
+    for definition in package.time_filters:
+        desired: dict[str, Any] = {"start_time": definition.start_time, "end_time": definition.end_time}
+        if definition.is_active is not KEY_MISSING:
+            desired["is_active"] = definition.is_active
+        if definition.sort_order is not KEY_MISSING:
+            desired["sort_order"] = definition.sort_order
+        _apply_comfort_object(
+            TimeFilter,
+            {"facility": facility, "label": definition.label},
+            desired,
+            report.time_filters,
+            report,
+            definition.label,
+            keep=keep,
+        )
+
+
+def _apply_quick_templates(
+    facility: Facility,
+    package: Package,
+    report: PackageReport,
+    *,
+    keep: bool,
+    created_by: User | None,
+    inactive_slugs: frozenset[str],
+) -> None:
+    doc_types = {
+        document_type.slug: document_type
+        for document_type in DocumentType.objects.for_facility(facility).filter(
+            slug__in={definition.document_type for definition in package.quick_templates}
+        )
+    }
+    for definition in package.quick_templates:
+        identifier = f"{definition.document_type}/{definition.name}"
+        document_type = doc_types.get(definition.document_type)
+        if document_type is None:
+            report.errors.append((identifier, str(_("Der Dokumentationstyp konnte nicht angewendet werden."))))
+            continue
+        prefilled = filter_prefilled_data(document_type, definition.prefilled_data, inactive_slugs=inactive_slugs)
+        for slug, value in definition.prefilled_data.items():
+            if slug not in prefilled or prefilled[slug] != value:
+                report.warnings.append(
+                    (f"{identifier}.{slug}", str(_("Die Vorbelegung wurde ganz oder teilweise verworfen.")))
+                )
+        desired: dict[str, Any] = {"prefilled_data": prefilled}
+        if definition.is_active is not KEY_MISSING:
+            desired["is_active"] = definition.is_active
+        if definition.sort_order is not KEY_MISSING:
+            desired["sort_order"] = definition.sort_order
+        _apply_comfort_object(
+            QuickTemplate,
+            {"facility": facility, "document_type": document_type, "name": definition.name},
+            desired,
+            report.quick_templates,
+            report,
+            identifier,
+            keep=keep,
+            create_defaults={"created_by": created_by},
+        )
 
 
 def _upsert[ModelT: models.Model](
@@ -292,15 +449,22 @@ def _upsert[ModelT: models.Model](
     return current
 
 
-def _apply_field_templates(facility: Facility, package: PackageV1, report: PackageReport) -> dict[str, FieldTemplate]:
+def _apply_field_templates(
+    facility: Facility, package: Package, report: PackageReport, *, keep: bool
+) -> dict[str, FieldTemplate]:
     """Feldvorlagen upserten; liefert die verwendbaren Vorlagen je Slug."""
     templates: dict[str, FieldTemplate] = {}
-    for template_def in package.field_templates:
+    for template_def in sorted(package.field_templates, key=lambda definition: definition.is_active is not False):
         identifier = template_def.slug
         _warn_on_normalized_report_keys(template_def, report, identifier)
         desired = _desired_template_values(template_def)
         lookup = {"facility": facility, "slug": template_def.slug}
         existing = FieldTemplate.objects.filter(**lookup).first()
+
+        if keep and existing is not None:
+            _report_kept(report.field_templates, identifier, _field_changes(existing, desired))
+            templates[identifier] = existing
+            continue
 
         bounds_conflict = _number_default_bounds_conflict(existing, desired)
         if bounds_conflict is not None:
@@ -338,7 +502,9 @@ def _apply_field_templates(facility: Facility, package: PackageV1, report: Packa
     return templates
 
 
-def _apply_document_type(facility: Facility, doc_def: DocumentTypeDef, report: PackageReport) -> DocumentType | None:
+def _apply_document_type(
+    facility: Facility, doc_def: DocumentTypeDef, report: PackageReport, *, keep: bool, apply_retention: bool
+) -> DocumentType | None:
     identifier = doc_def.slug
     _warn_on_ignored_keys(doc_def, report, identifier)
     _warn_on_removed_system_types(doc_def, report, identifier)
@@ -362,14 +528,30 @@ def _apply_document_type(facility: Facility, doc_def: DocumentTypeDef, report: P
     # Refs #1637, E13: Fehlt der Schlüssel, bleibt ein im Admin gepflegtes Opt-in erhalten.
     if doc_def.tally_enabled is not None:
         desired["tally_enabled"] = doc_def.tally_enabled
+    if doc_def.default_billable is not None:
+        desired["default_billable"] = doc_def.default_billable
     # E3 (Refs #1849): NUR aufnehmen, wenn das Paket etwas sagt — siehe
     # ``_report_key_conflicts``.
     if doc_def.report_key is not None:
         desired["report_key"] = doc_def.report_key
     lookup = {"facility": facility, "slug": doc_def.slug}
     existing = DocumentType.objects.filter(**lookup).first()
+    for key in ("is_active", "description"):
+        value = getattr(doc_def, key)
+        if value is not KEY_MISSING:
+            desired[key] = value
+    if doc_def.retention_days is not KEY_MISSING:
+        previous_days = existing.retention_days if existing is not None else None
+        retention_days = cast("int | None", doc_def.retention_days)
+        if apply_retention:
+            desired["retention_days"] = retention_days
+        elif previous_days != retention_days:
+            report.held_back[identifier] = previous_days, retention_days
 
     if existing is not None:
+        if keep:
+            _report_kept_document_type(existing, doc_def, desired, report)
+            return None
         conflicts = _immutable_conflicts(existing, desired, _DOCUMENT_TYPE_IMMUTABLES)
         # ``system_type`` ist die Ausnahme von E13: ein Bestandstyp ohne Systemtyp
         # darf einen bekommen (Kompatibilität mit vor-M2-Daten), ein gesetzter darf
@@ -384,7 +566,7 @@ def _apply_document_type(facility: Facility, doc_def: DocumentTypeDef, report: P
 
         _warn_on_doctype_sensitivity_downgrade(existing, desired["sensitivity"], report, identifier)
 
-    return _upsert(
+    doc_type = _upsert(
         DocumentType,
         lookup,
         desired,
@@ -393,6 +575,69 @@ def _apply_document_type(facility: Facility, doc_def: DocumentTypeDef, report: P
         identifier,
         existing=existing,
     )
+    changes = report.document_types.changes.get(identifier)
+    if doc_type is not None and changes:
+        from core.services.system.ban_revision import bump_ban_revision, bump_ban_revision_for_document_type_change
+
+        previous_sensitivity = changes.get("sensitivity", (doc_type.sensitivity,))[0]
+        bump_ban_revision_for_document_type_change(doc_type, changes, previous_sensitivity=previous_sensitivity)
+        if (
+            (system_type_change := changes.get("system_type"))
+            and not system_type_change[0]
+            and doc_type.system_type == DocumentType.SystemType.BAN
+        ):
+            bump_ban_revision(facility, [0])
+    return doc_type
+
+
+def _group_values(group: GroupDef) -> dict[str, Any]:
+    desired: dict[str, Any] = {
+        "name": group.name,
+        "sort_order": group.sort_order,
+        "is_collapsible": group.is_collapsible,
+    }
+    if group.start_collapsed is not None:
+        desired["start_collapsed"] = group.start_collapsed
+    return desired
+
+
+def _report_kept_document_type(
+    doc_type: DocumentType, doc_def: DocumentTypeDef, desired: dict[str, Any], report: PackageReport
+) -> None:
+    prefix = doc_type.slug
+    changes = _field_changes(doc_type, desired)
+    has_child_changes = False
+    groups = {group.slug: group for group in FieldGroup.objects.filter(document_type=doc_type)}
+    for definition in doc_def.groups:
+        group_changes = _field_changes(groups.get(definition.slug), _group_values(definition))
+        _report_kept(report.groups, f"{prefix}/{definition.slug}", group_changes)
+        has_child_changes = has_child_changes or bool(group_changes)
+
+    assignments = {
+        assignment.field_template.slug: assignment
+        for assignment in DocumentTypeField.objects.filter(document_type=doc_type).select_related(
+            "field_template", "field_group"
+        )
+    }
+    for field_ref in doc_def.field_refs:
+        assignment_changes = _field_changes(
+            assignments.get(field_ref.template_slug),
+            {"field_group": field_ref.group_slug, "sort_order": field_ref.sort_order},
+        )
+        _report_kept(report.field_refs, f"{prefix}/{field_ref.template_slug}", assignment_changes)
+        has_child_changes = has_child_changes or bool(assignment_changes)
+
+    if doc_def.conditions is not None:
+        existing = FieldCondition.objects.filter(target_field__document_type=doc_type).select_related(
+            "target_field__field_template", "depends_on_field__field_template"
+        )
+        before = sorted(_existing_condition_key(condition) for condition in existing)
+        after = sorted(_planned_condition_key(definition) for definition in doc_def.conditions)
+        condition_changes = {"conditions": (before, after)} if before != after else {}
+        _report_kept(report.conditions, prefix, condition_changes)
+        has_child_changes = has_child_changes or bool(condition_changes)
+
+    _report_kept(report.document_types, prefix, changes, has_child_changes=has_child_changes)
 
 
 def _apply_groups(doc_type: DocumentType, doc_def: DocumentTypeDef, report: PackageReport) -> dict[str, FieldGroup]:
@@ -406,17 +651,10 @@ def _apply_groups(doc_type: DocumentType, doc_def: DocumentTypeDef, report: Pack
     groups: dict[str, FieldGroup] = {}
     for group_def in doc_def.groups:
         identifier = f"{doc_def.slug}/{group_def.slug}"
-        desired: dict[str, Any] = {
-            "name": group_def.name,
-            "sort_order": group_def.sort_order,
-            "is_collapsible": group_def.is_collapsible,
-        }
-        if group_def.start_collapsed is not None:
-            desired["start_collapsed"] = group_def.start_collapsed
         group = _upsert(
             FieldGroup,
             {"document_type": doc_type, "slug": group_def.slug},
-            desired,
+            _group_values(group_def),
             report.groups,
             report,
             identifier,
@@ -621,7 +859,14 @@ def _desired_template_values(template_def: FieldTemplateDef) -> dict[str, Any]:
     # seinem Konstruktor-Default (ebenfalls ``None``), das Verhalten ist also
     # für Neuanlagen deckungsgleich, unabhängig davon, ob der Schlüssel fehlt
     # oder explizit ``null`` ist.
-    for key in ("stopwatch_enabled", "show_in_read_views", "show_as_badge", "is_searchable", "is_filterable"):
+    for key in (
+        "is_active",
+        "stopwatch_enabled",
+        "show_in_read_views",
+        "show_as_badge",
+        "is_searchable",
+        "is_filterable",
+    ):
         value = getattr(template_def, key)
         if value is not KEY_MISSING:
             desired[key] = value
@@ -664,14 +909,36 @@ def _apply_diff(
     identifier: str,
 ) -> None:
     """Nur bei echter Abweichung schreiben — sonst ``unchanged`` melden."""
-    changed = {attribute: value for attribute, value in desired.items() if getattr(instance, attribute) != value}
+    changed = _field_changes(instance, desired)
     if not changed:
         section.unchanged.append(identifier)
         return
-    for attribute, value in changed.items():
-        setattr(instance, attribute, value)
+    for attribute in changed:
+        setattr(instance, attribute, desired[attribute])
     if _save(instance, report, identifier):
         section.updated.append(identifier)
+        section.changes[identifier] = changed
+
+
+def _field_changes(instance: models.Model | None, desired: dict[str, Any]) -> dict[str, tuple[Any, Any]]:
+    changes = {}
+    for attribute, value in desired.items():
+        previous = getattr(instance, attribute, None)
+        old = previous.slug if isinstance(previous, FieldGroup) else previous
+        new = value.slug if isinstance(value, FieldGroup) else value
+        if old != new:
+            changes[attribute] = old, new
+    return changes
+
+
+def _report_kept(
+    section: ObjectReport, identifier: str, changes: dict[str, tuple[Any, Any]], *, has_child_changes: bool = False
+) -> None:
+    if changes or has_child_changes:
+        section.kept.append(identifier)
+        section.changes[identifier] = changes
+    else:
+        section.unchanged.append(identifier)
 
 
 def _save(instance: models.Model, report: PackageReport, identifier: str) -> bool:
@@ -856,7 +1123,10 @@ def _warn_on_field_sensitivity_downgrade(
     # Referenzierende Typen (DB-Query im Loader ist ok — er laeuft mit DB-Zugriff
     # und Bypass-Kontext). Distinct auf die Typ-Sensibilitaeten reicht.
     type_sensitivities = list(
-        DocumentType.objects.filter(fields__field_template=existing).values_list("sensitivity", flat=True).distinct()
+        DocumentType.objects.for_facility(existing.facility_id)
+        .filter(fields__field_template=existing)
+        .values_list("sensitivity", flat=True)
+        .distinct()
     )
     if type_sensitivities:
         downgraded = any(

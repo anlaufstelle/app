@@ -167,8 +167,56 @@ class TestStructure:
 
     def test_wrong_schema_version(self) -> None:
         raw = _valid_raw()
-        raw["schema_version"] = 2
+        raw["schema_version"] = 3
         assert "schema_version" in _paths(raw)
+
+    @pytest.mark.parametrize("version", [True, 1.0, "2"])
+    def test_schema_version_must_be_an_integer(self, version):
+        assert _paths({"schema_version": version}) == ["schema_version"]
+
+    def test_v2_package_header_and_optional_metadata(self):
+        raw = _valid_raw()
+        raw["schema_version"] = 2
+        raw["package"] = {"name": "Testpaket", "exported_at": "2026-11-29T10:00:00Z"}
+        raw["field_templates"][0]["is_active"] = False
+        raw["document_types"][0].update(is_active=False, description="", retention_days=None)
+
+        package = parse_package(raw)
+        assert package.schema_version == 2
+        assert package.package.name == "Testpaket"
+        assert package.package.exported_at == "2026-11-29T10:00:00Z"
+        assert package.field_templates[0].is_active is False
+        assert package.document_types[0].is_active is False
+        assert package.document_types[0].description == ""
+        assert package.document_types[0].retention_days is None
+
+        minimal = parse_package({"schema_version": 2, "document_types": [{"slug": "kontakt", "name": "Kontakt"}]})
+        assert minimal.document_types[0].retention_days is KEY_MISSING
+
+    def test_v1_rejects_v2_only_fields_with_their_paths(self):
+        raw = _valid_raw()
+        raw["package"] = {}
+        raw["field_templates"][0]["is_active"] = False
+        raw["document_types"][0]["retention_days"] = 10
+
+        with pytest.raises(PackageValidationError) as raised:
+            parse_package(raw)
+
+        assert {path for path, _ in raised.value.errors} == {
+            "package",
+            "field_templates[0].is_active",
+            "document_types[0].retention_days",
+        }
+        assert all("schema_version: 2" in message for _, message in raised.value.errors)
+
+    @pytest.mark.parametrize("retention_days", [0, -1, True])
+    def test_v2_rejects_invalid_retention_days_and_unknown_header_keys(self, retention_days):
+        raw = {
+            "schema_version": 2,
+            "package": {"unexpected": "value"},
+            "document_types": [{"slug": "test", "name": "Test", "retention_days": retention_days}],
+        }
+        assert set(_paths(raw)) == {"package.unexpected", "document_types[0].retention_days"}
 
     def test_unknown_top_level_key(self) -> None:
         raw = _valid_raw()

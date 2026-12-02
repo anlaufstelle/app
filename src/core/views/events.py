@@ -592,6 +592,7 @@ class EventCreateView(AssistantOrAboveRequiredMixin, IdempotentCreateMixin, View
                                 idempotency_payload_hash=idem_payload_hash,
                                 preserve_person_link=replay_has_person_selection(request),
                                 preserve_case_link=replay_has_case_selection(request),
+                                is_billable=data_form.billable_selection,
                             )
                             finalize_staged_files(event, request.user, staged.by_slug, doc_type)
                         staged.commit()
@@ -1398,6 +1399,7 @@ class EventUpdateView(AssistantOrAboveRequiredMixin, View):
                 # HTML form path stays unchanged.
                 require_version_token=wants_json,
                 idempotency=EventEditIdempotency.from_request(request),
+                is_billable=data_form.billable_selection,
             )
             try:
                 update_event_with_attachments(event, request.user, update)

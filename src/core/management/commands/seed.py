@@ -12,10 +12,17 @@ from django.conf import settings
 from django.core.management.base import BaseCommand, CommandError
 
 from core.models import Case, Client, Event, Facility, User
-from core.packages.catalog import list_packages
+from core.packages.catalog import list_packages, parse_catalog_package
 from core.seed.activities import seed_activities
 from core.seed.attachments import attach_files_to_client_and_case, attach_files_to_counseling_events
-from core.seed.cases import assign_events_to_cases, seed_cases, seed_episodes, seed_goals
+from core.seed.cases import (
+    DEMO_TIME_BUDGETS,
+    assign_events_to_cases,
+    seed_cases,
+    seed_episodes,
+    seed_goals,
+    seed_time_budget_demo,
+)
 from core.seed.clients import seed_clients_bulk, seed_clients_small
 from core.seed.deletions import seed_deletion_requests, seed_retention_proposals
 from core.seed.doc_types import seed_document_types
@@ -29,7 +36,7 @@ from core.seed.scenarios import SCENARIOS
 from core.seed.settings_seed import seed_settings, seed_time_filters
 from core.seed.users import seed_super_admin, seed_users, seed_users_solo
 from core.seed.workitems import seed_work_items
-from core.services.facility_bootstrap import PACKAGE_COMFORT, ensure_quick_templates, ensure_time_filters
+from core.services.facility_bootstrap import ensure_quick_templates, ensure_time_filters
 
 
 class Command(BaseCommand):
@@ -158,16 +165,16 @@ class Command(BaseCommand):
                 # Hauptstelle/Kontaktladen: eigene, reichhaltigere Demo-
                 # Vorlagen/-Schichten (siehe core/seed/quick_templates.py-
                 # Docstring) statt des schmalen Produktions-Startbestands aus
-                # PACKAGE_COMFORT.
+                # Katalog.
                 seed_quick_templates(facility)
                 seed_time_filters(facility)
             else:
                 # Andere Pakete: Komfortobjekte kommen unveraendert aus dem
-                # Produktions-Startbestand (PACKAGE_COMFORT), damit sie nicht
+                # Produktions-Startbestand, damit sie nicht
                 # zweimal gepflegt werden muessen (R-L5c-1 "nichts doppelt
                 # anlegen"). ``seed_document_types`` hat den Katalog bereits
                 # angewendet — hier folgen nur noch die beiden Komfortlisten.
-                comfort = PACKAGE_COMFORT[package_name]
+                comfort = parse_catalog_package(package_name)
                 ensure_quick_templates(facility, comfort.quick_templates)
                 if with_time_filters:
                     ensure_time_filters(facility, comfort.time_filters)
@@ -222,7 +229,11 @@ class Command(BaseCommand):
                     f"  {proposals} RetentionProposals + {holds} LegalHolds für {facility.name} erstellt."
                 )
 
-            cases = list(Case.objects.filter(facility=facility))
+            time_budget_demo = scale == "demo" and package_name == "default"
+            case_rows = Case.objects.filter(facility=facility)
+            if time_budget_demo:
+                case_rows = case_rows.exclude(title__in=DEMO_TIME_BUDGETS)
+            cases = list(case_rows)
             created_episodes = seed_episodes(facility, users, cases, facility_cfg)
             if created_episodes:
                 self.stdout.write(f"  {created_episodes} Episoden für {facility.name} erstellt.")
@@ -235,6 +246,8 @@ class Command(BaseCommand):
             assigned_events = assign_events_to_cases(facility, cases, facility_cfg)
             if assigned_events:
                 self.stdout.write(f"  {assigned_events} Events Cases zugeordnet ({facility.name}).")
+            if time_budget_demo and clients:
+                seed_time_budget_demo(facility, users[0], clients[0])
 
             created_activities = seed_activities(facility, users, facility_cfg)
             if created_activities:

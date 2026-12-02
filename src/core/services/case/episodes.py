@@ -1,6 +1,7 @@
 """Episode writes with signed baselines, state guards and attributed audits."""
 
 import logging
+from collections import defaultdict
 
 from django.core.exceptions import ValidationError
 from django.db import transaction
@@ -17,6 +18,78 @@ from core.services.entity_details import require_confirmed_type_loss
 from core.services.form_state import require_form_state, sign_form_state
 
 logger = logging.getLogger(__name__)
+
+
+def episode_contact_context(case, user, events, selected_contact_id, *, show_duration):
+    """Prepare visible episode contacts and suggest the most recent matching episode."""
+    from core.services.case.time_budget import contact_duration, visible_duration_slugs
+
+    episodes = list(case.episodes.filter(is_deleted=False).order_by("-started_at", "pk"))
+    context = {"episodes": episodes}
+    if not episodes:
+        return context
+
+    contacts = list(events)
+    slugs = visible_duration_slugs(case.facility_id, user) if show_duration else {}
+    by_episode = defaultdict(list)
+    for contact in contacts:
+        if contact.episode_id is not None:
+            if show_duration:
+                contact.duration_minutes = contact_duration(contact.data_json, slugs.get(contact.document_type_id))
+            by_episode[contact.episode_id].append(contact)
+    for episode in episodes:
+        episode.contacts = by_episode[episode.pk]
+        if show_duration:
+            episode.contact_minutes = sum(contact.duration_minutes or 0 for contact in episode.contacts)
+
+    selected_contact = next((contact for contact in contacts if str(contact.pk) == selected_contact_id), None)
+    suggested_episode_id = None
+    if selected_contact is not None:
+        contact_date = timezone.localdate(selected_contact.occurred_at)
+        matching = next(
+            (
+                episode
+                for episode in episodes
+                if episode.started_at <= contact_date and (episode.ended_at is None or episode.ended_at >= contact_date)
+            ),
+            None,
+        )
+        if matching is not None:
+            suggested_episode_id = matching.pk
+    return {
+        **context,
+        "episode_selected_contact": selected_contact,
+        "suggested_episode_id": suggested_episode_id,
+    }
+
+
+@transaction.atomic
+def set_event_episode(case, contact, user, *, episode=None):
+    """Replace the contact's episode link using the shared case-contact lock."""
+    from core.services.case.cases import lock_case_contact_for_link
+
+    locked, current_case = lock_case_contact_for_link(case, contact, user, feature="episodes")
+    episode_id = episode.pk if episode is not None else None
+    if (
+        episode_id is not None
+        and not Episode.objects.filter(pk=episode_id, case=current_case, is_deleted=False).exists()
+    ):
+        raise ValidationError(_("Die Episode gehört nicht zu diesem Fall."))
+    if locked.episode_id == episode_id:
+        return locked
+
+    detail_episode_id = episode_id if episode_id is not None else locked.episode_id
+    locked.episode_id = episode_id
+    locked.save(update_fields=["episode", "updated_at"])
+    audit_event(
+        AuditLog.Action.EVENT_EPISODE_ASSIGNED if episode_id is not None else AuditLog.Action.EVENT_EPISODE_REMOVED,
+        user=user,
+        facility=current_case.facility,
+        target_obj=locked,
+        detail={"case_id": str(current_case.pk), "episode_id": str(detail_episode_id)},
+    )
+    return locked
+
 
 # Wortlaut wie die Vorpruefung der View und die Statuspruefung am Modell.
 EPISODE_CASE_NOT_OPEN_MESSAGE = _("Episoden können nur für offene Fälle erstellt werden.")

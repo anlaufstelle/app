@@ -84,6 +84,7 @@ class EventUpdateInput:
     expected_form_state: str | None = None
     require_version_token: bool = False
     idempotency: EventEditIdempotency | None = None
+    is_billable: bool | None = None
 
 
 def removal_actions(form_data: Mapping[str, Any]) -> dict[str, str]:
@@ -172,6 +173,7 @@ def update_event_with_attachments(event, user, update: EventUpdateInput):
                     expected_form_state=update.expected_form_state,
                     require_version_token=update.require_version_token,
                     idempotency=update.idempotency,
+                    is_billable=update.is_billable,
                 )
                 apply_attachment_changes(
                     event,

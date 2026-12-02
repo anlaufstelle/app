@@ -300,12 +300,12 @@
             {% for goal in outcome_goals %}
             <tr>
                 <td>{{ goal.case }}</td>
-                <td>{{ goal.title }}</td>
+                <td>{{ goal.title }}{% if goal.time_budget_minutes is not None %}<br>{% trans "Zeitbudget" %} · {% blocktranslate with minutes=goal.time_budget_minutes %}{{ minutes }} Min.{% endblocktranslate %}{% endif %}</td>
                 <td>{{ goal.description|default:"-" }}</td>
                 <td>{% if goal.is_achieved %}{% trans "Ja" %}{% else %}{% trans "Nein" %}{% endif %}</td>
                 <td>
                     {% for milestone in goal.milestones %}
-                        {{ milestone.title }}{% if milestone.is_completed %} ({% trans "abgeschlossen" %}){% endif %}{% if not forloop.last %}<br>{% endif %}
+                        {{ milestone.title }}{% if milestone.is_completed %} ({% trans "abgeschlossen" %}){% endif %}{% if milestone.time_budget_minutes is not None %} · {% trans "Zeitbudget" %} {% blocktranslate with minutes=milestone.time_budget_minutes %}{{ minutes }} Min.{% endblocktranslate %}{% endif %}{% if not forloop.last %}<br>{% endif %}
                     {% empty %}-{% endfor %}
                 </td>
             </tr>
@@ -335,7 +335,11 @@
             <tr>
                 <td>{{ event.document_type }}</td>
                 <td>{{ event.occurred_at }}</td>
-                <td>{{ event.case|default:"-" }}</td>
+                <td>
+                    {{ event.case|default:"-" }}
+                    {% if event.goal %}<br>{% trans "Wirkungsziel" %} {{ event.goal }}{% endif %}
+                    {% if event.milestone %}<br>{% trans "Meilenstein" %} {{ event.milestone }}{% endif %}
+                </td>
                 <td>{{ event.episode|default:"-" }}</td>
                 <td>{{ event.created_by|default:"-" }}</td>
                 {% comment %}Der JSON-Export bleibt slug-treu. Fuer das PDF formatiert
@@ -343,6 +347,9 @@
                 Ja/Nein und lesbare Listen). Der ``None``-Filter verhindert weiterhin den
                 Python-Literal „None" bei leeren Bestandswerten.{% endcomment %}
                 <td>
+                    <strong>{% trans "Abrechenbar" %}</strong>
+                    {% if event.is_billable %}{% trans "Ja" %}{% else %}{% trans "Nein" %}{% endif %}
+                    {% if event.data %}<br>{% endif %}
                     {% for key, value in event.data.items %}
                         <strong>{{ key }}:</strong> {{ value|client_export_value|default_if_none:"" }}{% if not forloop.last %}, {% endif %}
                     {% endfor %}

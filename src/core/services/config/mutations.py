@@ -350,7 +350,7 @@ def conflicting_report_key_field(doc_type: DocumentType, field_template: FieldTe
     from core.models.report_key import EXCLUDED
 
     key = field_template.report_key
-    if not key or key == EXCLUDED:
+    if not field_template.is_active or not key or key == EXCLUDED:
         return None
     return (
         FieldTemplate.objects.filter(

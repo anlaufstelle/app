@@ -1,0 +1,13 @@
+{% load i18n %}
+<td class="block sm:table-cell px-3 py-1 text-sm whitespace-nowrap align-top">
+    <span class="sm:hidden text-ink-muted">{% trans "Soll" %} · </span>{% if budget %}{% blocktranslate with minutes=budget.planned %}{{ minutes }} Min.{% endblocktranslate %}{% else %}–{% endif %}
+</td>
+<td class="block sm:table-cell px-3 py-1 text-sm whitespace-nowrap align-top">
+    <span class="sm:hidden text-ink-muted">{% trans "Ist" %} · </span>{% if budget.has_duration_field %}{% blocktranslate with minutes=budget.used|floatformat:"-2" %}{{ minutes }} Min.{% endblocktranslate %}{% else %}–{% endif %}
+</td>
+<td class="block sm:table-cell px-3 py-1 text-sm whitespace-nowrap align-top">
+    <span class="sm:hidden text-ink-muted">{% trans "Rest" %} · </span>{% if budget.has_duration_field %}{% blocktranslate with minutes=budget.remaining|floatformat:"-2" %}{{ minutes }} Min.{% endblocktranslate %}{% else %}–{% endif %}
+</td>
+<td class="block sm:table-cell px-3 py-1 text-sm align-top">
+    {% include "core/cases/partials/budget_state.html" %}
+</td>

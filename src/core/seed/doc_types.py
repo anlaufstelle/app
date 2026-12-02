@@ -31,6 +31,8 @@ nie etwas, das ein Paket nicht mehr erwähnt. Siehe
 
 from __future__ import annotations
 
+from dataclasses import replace
+
 from django.core.management.base import CommandError
 from django.db import transaction
 
@@ -88,7 +90,7 @@ def seed_document_types(facility: Facility, *, package: str = "default") -> Pack
     with transaction.atomic():
         lock_dynamic_protection(facility.pk, exclusive=True)
         _delete_orphan_field_groups(facility, parsed_package)
-        return load_package(facility, parsed_package)
+        return load_package(facility, replace(parsed_package, time_filters=(), quick_templates=()))
 
 
 def _delete_orphan_field_groups(facility: Facility, package: PackageV1) -> None:

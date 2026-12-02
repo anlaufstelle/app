@@ -207,18 +207,18 @@ def test_setup_facility_installs_only_awareness_and_its_comfort_objects():
 
 @pytest.mark.django_db
 def test_quick_templates_reference_existing_fields_and_active_options(facility):
-    from core.services.facility_bootstrap import PACKAGE_COMFORT
+    from core.packages.catalog import parse_catalog_package
 
     package = parse_catalog_package("awareness")
     types = {item.slug: item for item in package.document_types}
     fields = {item.slug: item for item in package.field_templates}
-    assert [item.prefilled_data for item in PACKAGE_COMFORT["awareness"].quick_templates] == [
+    assert [item.prefilled_data for item in parse_catalog_package("awareness").quick_templates] == [
         {"bedarf": ["wasser"]},
         {"bedarf": ["ruheraum"]},
     ]
 
-    for item in PACKAGE_COMFORT["awareness"].quick_templates:
-        doc_type = types[item.document_type_slug]
+    for item in parse_catalog_package("awareness").quick_templates:
+        doc_type = types[item.document_type]
         referenced = {ref.template_slug for ref in doc_type.field_refs}
         for field_slug, value in item.prefilled_data.items():
             assert field_slug in referenced

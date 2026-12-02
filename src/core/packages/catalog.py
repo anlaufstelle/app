@@ -1,9 +1,8 @@
 """Katalog der mitgelieferten Dokumentationspakete (Refs #2134).
 
-Die technisch verfuegbaren Pakete sind die ``*.yaml``-Ressourcen direkt in
-``core.packages``. Anzeige-Metadaten bleiben bewusst ausserhalb des strikten
-Schemas v1: ein Paket beschreibt weiterhin ausschliesslich Feldvorlagen und
-Dokumentationstypen.
+Die ``*.yaml``-Ressourcen in ``core.packages`` enthalten den Paketkopf,
+Feldvorlagen, Dokumentationstypen, Zeitfenster und Schnellvorlagen nach
+Schema v2. Die Paketbeschreibung liefert die Anzeige im Katalog.
 """
 
 from __future__ import annotations
@@ -12,12 +11,13 @@ import copy
 import importlib.resources
 from dataclasses import dataclass
 from importlib.resources.abc import Traversable
-from typing import Any
+from typing import Any, cast
 
 from django.utils import translation
+from django.utils.functional import SimpleLazyObject
 from django.utils.translation import gettext_noop
 
-from core.packages.schema import PackageV1, parse_package
+from core.packages.schema import Package, parse_package
 from core.packages.yaml_io import safe_load_unique
 
 # Keep catalog field labels available to gettext extraction without translating stored configuration.
@@ -48,15 +48,20 @@ class PackageInfo:
     domain: str
 
 
-PACKAGE_INFO: dict[str, PackageInfo] = {
-    "default": PackageInfo(gettext_noop("Standardkatalog"), gettext_noop("niedrigschwellige Hilfe")),
-    "awareness": PackageInfo(gettext_noop("Awareness"), gettext_noop("Awareness-Teams bei Veranstaltungen")),
-    "beratungsstelle": PackageInfo(
-        gettext_noop("Beratungsstelle"), gettext_noop("offene Sprechstunde / Sozialberatung")
-    ),
-    "frauenhaus": PackageInfo(gettext_noop("Frauenhaus"), gettext_noop("Frauenhaus / Gewalt-Fachberatung")),
-    "jugendarbeit": PackageInfo(gettext_noop("Jugendarbeit"), gettext_noop("mobile und offene Jugendarbeit")),
-}
+def _catalog_package_info() -> dict[str, PackageInfo]:
+    entries = {}
+    for name in list_packages():
+        header = load_package_data(name).get("package")
+        if (
+            isinstance(header, dict)
+            and isinstance(header.get("name"), str)
+            and isinstance(header.get("description"), str)
+        ):
+            entries[name] = PackageInfo(header["name"], header["description"])
+    return entries
+
+
+PACKAGE_INFO: dict[str, PackageInfo] = cast("dict[str, PackageInfo]", SimpleLazyObject(_catalog_package_info))
 
 
 class UnknownPackageError(LookupError):
@@ -88,13 +93,22 @@ def list_packages() -> list[str]:
     return sorted(names, key=lambda name: (name != "default", name))
 
 
-def load_package_data(name: str) -> dict[str, Any]:
-    """Rohdaten eines Katalogpakets als tiefe Kopie des Name-Caches."""
+def _catalog_resource(name: str) -> Traversable:
     available = list_packages()
     if name not in available:
         raise UnknownPackageError(name, available)
+    return _package_root().joinpath(f"{name}.yaml")
+
+
+def read_catalog_package(name: str) -> bytes:
+    """Read the exact file for preview and confirmation, including after a deployment."""
+    return _catalog_resource(name).read_bytes()
+
+
+def load_package_data(name: str) -> dict[str, Any]:
+    """Rohdaten eines Katalogpakets als tiefe Kopie des Name-Caches."""
+    resource = _catalog_resource(name)
     if name not in _package_data_cache:
-        resource = _package_root().joinpath(f"{name}.yaml")
         data = safe_load_unique(resource.read_bytes())
         if not isinstance(data, dict):
             raise ValueError(f"{_PACKAGE_ANCHOR}/{name}.yaml enthaelt kein Mapping auf oberster Ebene.")
@@ -102,6 +116,6 @@ def load_package_data(name: str) -> dict[str, Any]:
     return copy.deepcopy(_package_data_cache[name])
 
 
-def parse_catalog_package(name: str) -> PackageV1:
-    """Mitgeliefertes Paket lesen und strikt gegen Schema v1 validieren."""
+def parse_catalog_package(name: str) -> Package:
+    """Mitgeliefertes Paket einschließlich Kopf und Komfortobjekten strikt validieren."""
     return parse_package(load_package_data(name))

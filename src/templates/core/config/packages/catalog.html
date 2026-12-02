@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% load i18n nav_tags %}
+
+{% block title %}{% trans "Aus dem Katalog übernehmen" %} – Anlaufstelle{% endblock %}
+
+{% block content %}
+<h1 class="mb-6 text-[22px] font-bold text-ink">{% trans "Aus dem Katalog übernehmen" %}</h1>
+{% subnav "verwaltung" %}
+<ul class="grid max-w-4xl gap-4 sm:grid-cols-2">
+    {% for slug, package in packages %}
+    <li class="card flex min-w-0 flex-col gap-3 p-5">
+        <h2 class="font-semibold text-ink">{% trans package.package.name %}</h2>
+        <p class="text-sm text-ink-muted">{% trans package.package.description %}</p>
+        <dl class="grid grid-cols-[1fr_auto] gap-x-4 text-sm text-ink">
+            <dt>{% trans "Dokumentationstypen" %}</dt><dd>{{ package.document_types|length }}</dd>
+            <dt>{% trans "Feldvorlagen" %}</dt><dd>{{ package.field_templates|length }}</dd>
+        </dl>
+        <form method="post" action="{% url 'core:config_package_catalog_select' slug %}" class="mt-auto pt-2">
+            {% csrf_token %}
+            <button type="submit" class="btn-primary min-h-11 px-4 py-2">{% trans "Auswählen" %}</button>
+        </form>
+    </li>
+    {% endfor %}
+</ul>
+{% endblock %}

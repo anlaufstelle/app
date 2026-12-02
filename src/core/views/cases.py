@@ -12,8 +12,9 @@ from urllib.parse import urlencode
 from django.contrib import messages
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
-from django.http import Http404, JsonResponse
+from django.http import Http404, HttpResponse, JsonResponse
 from django.shortcuts import redirect, render
+from django.urls import reverse
 from django.utils.decorators import method_decorator
 from django.utils.translation import gettext_lazy as _
 from django.views import View
@@ -45,7 +46,8 @@ from core.services.case import (
     update_case,
 )
 from core.services.case.cases import EventNotOnExpectedCaseError
-from core.services.case.time_budget import case_time_budget
+from core.services.case.episodes import episode_contact_context
+from core.services.case.time_budget import case_time_budget, case_time_budgets
 from core.services.client import resolve_writable_client
 from core.services.compliance import get_visible_event_or_404, user_can_see_document_type
 from core.services.dashboard.quick_templates import apply_template, get_template_for_user
@@ -80,6 +82,7 @@ from core.views._edit_errors import (
 from core.views._owner_update import OwnerUpdateView
 from core.views._quick_template_choices import quick_template_initial, render_quick_template_form
 from core.views.case_goals import _abgelehnt as case_goals_abgelehnt
+from core.views.case_goals import goals_context
 from core.views.mixins import (
     CasesRequiredMixin,
     FilteredPaginatedListMixin,
@@ -195,7 +198,7 @@ def _get_case_event_context(case, facility, user):
     events = (
         Event.objects.visible_to(user)
         .filter(case=case, is_deleted=False)
-        .select_related("document_type", "created_by")
+        .select_related("document_type", "created_by", "goal", "milestone", "episode")
         .order_by("-occurred_at")
     )
     active_legal_hold = case_has_active_hold(case)
@@ -243,6 +246,18 @@ class CaseListView(StaffRequiredMixin, CasesRequiredMixin, FilteredPaginatedList
         # gehoeren nicht in die Liste — sonst verlinkt sie auf 404-Detailseiten.
         qs = cases_with_live_client().for_facility(facility)
 
+        show_budgets = (
+            "time_budget" in request.user.facility_features and qs.filter(time_budget_minutes__isnull=False).exists()
+        )
+        budget_level = request.GET.get("budget") if show_budgets else None
+        budget_order = request.GET.get("budget_order") if show_budgets else None
+        if budget_level not in {"planned", "near", "over"}:
+            budget_level = None
+        if budget_order not in {"asc", "desc"}:
+            budget_order = None
+        if budget_level == "planned":
+            qs = qs.filter(time_budget_minutes__isnull=False)
+
         qs = self.apply_search(qs, request)
         qs = self.apply_filters(qs, request)
 
@@ -251,14 +266,79 @@ class CaseListView(StaffRequiredMixin, CasesRequiredMixin, FilteredPaginatedList
         qs = qs.select_related("client", "lead_user").order_by("-created_at")
 
         qs = apply_list_ordering(qs, request, "cases")
-        request.list_ordering_params = preserve_ordering(
-            request, preserve_saved_selection(request, field_context["filters"])
-        )
+        params = preserve_ordering(request, preserve_saved_selection(request, field_context["filters"]))
+        if budget_level:
+            params["budget"] = budget_level
+        if budget_order:
+            params["budget_order"] = budget_order
+        request.list_ordering_params = {key: value for key, value in params.items() if key != "budget_order"}
         if column_config["customized"]:
-            qs = qs.select_related(None).only("id")
-        cases = self.paginate(qs, request)
+            fields = ("id", "time_budget_minutes") if show_budgets else ("id",)
+            qs = qs.select_related(None).only(*fields)
+
+        budgets = None
+        rows = qs
+        if budget_order or budget_level in {"near", "over"}:
+            plans = dict(qs.filter(time_budget_minutes__isnull=False).values_list("pk", "time_budget_minutes"))
+            budgets = case_time_budgets(facility.pk, request.user, plans)
+            if budget_level in {"near", "over"}:
+                rows = qs.filter(pk__in=[pk for pk, budget in budgets.items() if budget.level == budget_level])
+            if budget_order:
+                direction = 1 if budget_order == "asc" else -1
+                rows = sorted(
+                    rows,
+                    key=lambda case: direction * budgets[case.pk].utilization if case.pk in budgets else float("inf"),
+                )
+        cases = self.paginate(rows, request)
+        if show_budgets:
+            if budgets is None:
+                budgets = case_time_budgets(
+                    facility.pk,
+                    request.user,
+                    {case.pk: case.time_budget_minutes for case in cases if case.time_budget_minutes is not None},
+                )
+            for case in cases:
+                case.list_time_budget = budgets.get(case.pk)
+            field_context["metadata_controls"].extend(
+                [
+                    {
+                        "name": "budget",
+                        "label": _("Zeitbudget"),
+                        "empty_label": _("Alle Zeitbudgets"),
+                        "value": budget_level,
+                        "choices": [
+                            ("planned", _("Mit Zeitbudget")),
+                            ("near", _("Fast aufgebraucht")),
+                            ("over", _("Zeitbudget überschritten")),
+                        ],
+                    },
+                    {
+                        "name": "budget_order",
+                        "label": _("Nach Auslastung sortieren"),
+                        "empty_label": _("Nach Auslastung sortieren"),
+                        "value": budget_order,
+                        "choices": [
+                            ("asc", _("Niedrigste Auslastung zuerst")),
+                            ("desc", _("Höchste Auslastung zuerst")),
+                        ],
+                    },
+                ]
+            )
         audit_entity_list_filters(request, field_context, cases.paginator.count)
         active_filters = preserve_saved_filter_chips(request, entity_list_active_filters(field_context))
+        if budget_level:
+            budget_control = next(
+                control for control in field_context["metadata_controls"] if control["name"] == "budget"
+            )
+            other_params = {key: value for key, value in params.items() if key != "budget"}
+            query = urlencode(other_params, doseq=True)
+            active_filters.append(
+                {
+                    "key": "budget",
+                    "label": dict(budget_control["choices"])[budget_level],
+                    "remove_url": field_context["list_url"] + (f"?{query}" if query else ""),
+                }
+            )
 
         preserve_ordering_links(request, active_filters)
         context = {
@@ -268,9 +348,8 @@ class CaseListView(StaffRequiredMixin, CasesRequiredMixin, FilteredPaginatedList
             "q": self.get_search_term(request),
             "selected_status": request.GET.get("status"),
             "status_choices": Case.Status.choices,
-            "pagination_params": urlencode(
-                preserve_ordering(request, preserve_saved_selection(request, field_context["filters"])), doseq=True
-            ),
+            "pagination_params": urlencode(params, doseq=True),
+            "show_case_budgets": show_budgets,
             "field_filter_context": field_context,
             "active_filters": active_filters,
             "active_filter_count": len(active_filters),
@@ -280,6 +359,10 @@ class CaseListView(StaffRequiredMixin, CasesRequiredMixin, FilteredPaginatedList
             "pending_deletion_case_ids": pending_deletion_case_ids(facility, cases),
             "active_legal_hold_case_ids": active_hold_case_ids(facility, cases),
         }
+
+        if budgets is not None:
+            for row in context["list_columns"].get("rows", []):
+                row["case_time_budget"] = budgets.get(row["object"].pk)
 
         return self.render_htmx_or_full(context)
 
@@ -433,18 +516,32 @@ class CaseDetailView(StaffRequiredMixin, CasesRequiredMixin, View):
         )
 
         features = request.user.facility_features
-        episodes = case.episodes.all() if "episodes" in features else ()
-        goals = case.goals.prefetch_related("milestones").all() if "goals" in features else ()
+        events = _get_case_event_context(case, facility, request.user)
+        episodes = (
+            episode_contact_context(
+                case,
+                request.user,
+                events["events"],
+                request.GET.get("episode_contact"),
+                show_duration="time_budget" in features,
+            )
+            if "episodes" in features
+            else {}
+        )
+        goals = (
+            goals_context(case, request.user, active_legal_hold=events["active_legal_hold"])
+            if "goals" in features
+            else {}
+        )
         context = {
             "case": case,
-            "episodes": episodes,
-            # Refs #2807: without the module the budget is neither computed nor shown.
+            **episodes,
             "time_budget": case_time_budget(case, request.user) if "time_budget" in features else None,
-            "goals": goals,
+            **goals,
             # Refs #1818: laufender Vier-Augen-Löschantrag am Datensatz selbst —
             # sonst wäre der Wartezustand nur in der entscheidenden Rolle sichtbar.
             "pending_deletion_request": get_pending_case_deletion_request(case),
-            **_get_case_event_context(case, facility, request.user),
+            **events,
         }
         # M2 P8 (Refs #1058, E18): Sektion „Zusatzfelder" — gemeinsames
         # Read-only-Partial mit dem Personen-Detail. Die Aufbereitung
@@ -604,6 +701,10 @@ class CaseRemoveEventView(StaffRequiredMixin, CasesRequiredMixin, View):
         # zugeordneten Fall.
         if event.case_id != case.pk:
             raise Http404
+        features = request.user.facility_features
+        reload_case = ("goals" in features and event.goal_id is not None) or (
+            "episodes" in features and event.episode_id is not None
+        )
         try:
             remove_event_from_case(event, request.user, expected_case=case)
         except EventNotOnExpectedCaseError:
@@ -614,6 +715,11 @@ class CaseRemoveEventView(StaffRequiredMixin, CasesRequiredMixin, View):
         except ValidationError as exc:
             # Refs #2329, Spiegel von ``CaseAssignEventView``.
             return case_goals_abgelehnt(exc)
+
+        if reload_case:
+            if request.headers.get("HX-Request") == "true":
+                return HttpResponse(headers={"HX-Refresh": "true"})
+            return redirect(f"{reverse('core:case_detail', kwargs={'pk': case.pk})}#case-event-list")
 
         context = {"case": case, **_get_case_event_context(case, facility, request.user)}
         return render(request, "core/cases/partials/event_list.html", context)

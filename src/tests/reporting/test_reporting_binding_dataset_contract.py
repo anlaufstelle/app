@@ -3,7 +3,7 @@
 import pytest
 from django.utils import timezone
 
-from core.models import Case, DocumentTypeField, FieldTemplate
+from core.models import Case, DocumentTypeField, FieldTemplate, Settings
 from core.reporting import registry
 from core.reporting.base import feld_bindungen, typ_bindungen
 from tests._factories import make_client, make_document_type, make_event
@@ -51,6 +51,8 @@ def counted_events(backend, result):
         return result.summary["neue_faelle"]
     if backend.slug == "quantity-sum":
         return result.summary["events_total"]
+    if backend.slug == "contact-time":
+        return sum(row["events"] for row in result.records)
     assert backend.slug == "general-key-figures", "A new registered backend needs a dataset contract."
     return result.summary["total_contacts"]
 
@@ -62,6 +64,8 @@ def counted_field_values(backend, result, key):
         return result.summary["minuten_gesamt"]
     if backend.slug == "quantity-sum":
         return result.summary["quantity_total"] or 0
+    if backend.slug == "contact-time":
+        return sum(row["minutes"] for row in result.records)
     assert backend.slug == "service-distribution", "A new value backend needs a dataset contract."
     return result.summary.get(f"events_{key}", 0)
 
@@ -74,6 +78,8 @@ def counted_field_values(backend, result, key):
 def test_binding_information_matches_actual_dataset(
     backend, scenario, facility, second_facility, staff_user, date_range
 ):
+    if backend.slug == "contact-time":
+        Settings.objects.update_or_create(facility=facility, defaults={"feature_time_budget": True})
     requirements = backend.verfuegbarkeit
     if not requirements and backend.typ_bindung is not None:
         from core.reporting.base import Anforderung
@@ -125,7 +131,9 @@ def test_binding_information_matches_actual_dataset(
         expected = 0
     if backend.slug == "service-distribution" and scenario in {"other-group", "incomplete-in-configured-group"}:
         expected = 0
-    if backend.slug == "quantity-sum" and scenario == "incomplete-in-configured-group":
+    if backend.slug in {"quantity-sum", "contact-time"} and scenario == "incomplete-in-configured-group":
+        expected = 0
+    if backend.slug == "contact-time" and scenario == "inactive":
         expected = 0
     if backend.slug == "general-key-figures" and scenario == "foreign":
         expected = None  # The exported zero remains suppressed by the existing privacy pipeline.

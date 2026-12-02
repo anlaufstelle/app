@@ -106,6 +106,7 @@ EXPECTED = {
         "sort_order": ("NumberInput", True, {}),
         "is_active": ("CheckboxInput", False, {}),
         "tally_enabled": ("CheckboxInput", False, {}),
+        "default_billable": ("CheckboxInput", False, {}),
     },
     "FieldTemplateForm": {
         "name": ("TextInput", True, {"maxlength": "200"}),

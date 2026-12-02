@@ -9,3 +9,10 @@ dieselbe Feldfläche). Dieser Pfad bleibt bestehen, weil ihn
 kompletten Kontext unverändert durch.
 {% endcomment %}
 {% include "core/partials/dynamic_fields.html" %}
+{% if "time_budget" in features and data_form.document_type %}
+    {% if event %}
+        {% include "core/events/partials/billable.html" with billable=data_form.billable_selection|default_if_none:event.is_billable only %}
+    {% else %}
+        {% include "core/events/partials/billable.html" with billable=data_form.billable_selection|default_if_none:data_form.document_type.default_billable only %}
+    {% endif %}
+{% endif %}

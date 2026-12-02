@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% load i18n nav_tags %}
+
+{% block title %}{% trans "Dokumentationstyp kopieren" %} – Anlaufstelle{% endblock %}
+
+{% block content %}
+{% back_link %}
+<h1 class="mb-6 text-[22px] font-bold text-ink">{% trans "Dokumentationstyp kopieren" %}</h1>
+<form method="post" class="card max-w-xl space-y-4 p-5">
+    {% csrf_token %}
+    <p class="text-sm text-ink-muted">{% blocktranslate with name=source.name %}Vorlage „{{ name }}“. Die Kopie beginnt inaktiv.{% endblocktranslate %}</p>
+    {% if form.non_field_errors %}
+    <div role="alert" class="rounded-md border border-danger p-3 text-sm text-danger">{{ form.non_field_errors }}</div>
+    {% endif %}
+    <div class="space-y-1">
+        <label for="{{ form.name.id_for_label }}" class="text-sm font-semibold text-ink">{{ form.name.label }}</label>
+        {{ form.name }}
+        {{ form.name.errors }}
+    </div>
+    <fieldset class="space-y-1 text-sm">
+        <legend class="mb-1 font-semibold text-ink">{% trans "In die Kopie übernehmen" %}</legend>
+        <label class="flex min-h-9 items-center gap-2">{{ form.include_fields }} {{ form.include_fields.label }}</label>
+        <label class="flex min-h-9 items-center gap-2">{{ form.include_conditions }} {{ form.include_conditions.label }}</label>
+        <label class="flex min-h-9 items-center gap-2">{{ form.include_quick_templates }} {{ form.include_quick_templates.label }}</label>
+        <label class="flex min-h-9 items-center gap-2">{{ form.clone_fields }} {{ form.clone_fields.label }}</label>
+        <p class="text-ink-muted">{{ form.clone_fields.help_text }}</p>
+    </fieldset>
+    <button class="btn-primary min-h-11 px-4 py-2" type="submit">{% trans "Kopie anlegen" %}</button>
+</form>
+{% endblock %}

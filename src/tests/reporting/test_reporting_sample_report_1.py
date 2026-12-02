@@ -1382,6 +1382,7 @@ class TestDiscovery:
             "ban-overview",
             "case-metrics",
             "client-metrics",
+            "contact-time",
             "counseling-hours",
             "example",
             "general-key-figures",

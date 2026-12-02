@@ -1,0 +1,236 @@
+{
+  "default": {
+    "package": {
+      "name": "Standardkatalog",
+      "description": "niedrigschwellige Hilfe",
+      "origin": "catalog"
+    },
+    "time_filters": [
+      {
+        "label": "Frühdienst",
+        "start_time": "08:00",
+        "end_time": "16:00",
+        "sort_order": 0
+      },
+      {
+        "label": "Spätdienst",
+        "start_time": "16:00",
+        "end_time": "22:00",
+        "sort_order": 1
+      },
+      {
+        "label": "Nachtdienst",
+        "start_time": "22:00",
+        "end_time": "08:00",
+        "sort_order": 2
+      }
+    ],
+    "quick_templates": [
+      {
+        "document_type": "kontakt",
+        "name": "Kurzkontakt",
+        "prefilled_data": {
+          "dauer": 5
+        },
+        "sort_order": 0
+      },
+      {
+        "document_type": "kontakt",
+        "name": "Beratungskontakt",
+        "prefilled_data": {
+          "dauer": 30,
+          "leistungen": [
+            "beratung"
+          ]
+        },
+        "sort_order": 1
+      }
+    ]
+  },
+  "awareness": {
+    "package": {
+      "name": "Awareness",
+      "description": "Awareness-Teams bei Veranstaltungen",
+      "origin": "catalog"
+    },
+    "time_filters": [
+      {
+        "label": "Abend",
+        "start_time": "18:00",
+        "end_time": "00:00",
+        "sort_order": 0
+      },
+      {
+        "label": "Nacht",
+        "start_time": "00:00",
+        "end_time": "06:00",
+        "sort_order": 1
+      }
+    ],
+    "quick_templates": [
+      {
+        "document_type": "versorgung",
+        "name": "Wasser gegeben",
+        "prefilled_data": {
+          "bedarf": [
+            "wasser"
+          ]
+        },
+        "sort_order": 0
+      },
+      {
+        "document_type": "versorgung",
+        "name": "Ruheraum begleitet",
+        "prefilled_data": {
+          "bedarf": [
+            "ruheraum"
+          ]
+        },
+        "sort_order": 1
+      }
+    ]
+  },
+  "beratungsstelle": {
+    "package": {
+      "name": "Beratungsstelle",
+      "description": "offene Sprechstunde / Sozialberatung",
+      "origin": "catalog"
+    },
+    "time_filters": [
+      {
+        "label": "Sprechstunde Vormittag",
+        "start_time": "08:00",
+        "end_time": "12:00",
+        "sort_order": 0
+      },
+      {
+        "label": "Sprechstunde Nachmittag",
+        "start_time": "13:00",
+        "end_time": "17:00",
+        "sort_order": 1
+      },
+      {
+        "label": "Termine",
+        "start_time": "17:00",
+        "end_time": "20:00",
+        "sort_order": 2
+      }
+    ],
+    "quick_templates": [
+      {
+        "document_type": "kurzberatung",
+        "name": "Kurzinfo Sprechstunde",
+        "prefilled_data": {
+          "dauer": 10,
+          "weiterverweis": "keine"
+        },
+        "sort_order": 0
+      },
+      {
+        "document_type": "kontakt",
+        "name": "Formularhilfe",
+        "prefilled_data": {
+          "leistungen": [
+            "formularhilfe"
+          ]
+        },
+        "sort_order": 1
+      },
+      {
+        "document_type": "kurzberatung",
+        "name": "Telefonische Kurzberatung",
+        "prefilled_data": {
+          "dauer": 15
+        },
+        "sort_order": 2
+      }
+    ]
+  },
+  "frauenhaus": {
+    "package": {
+      "name": "Frauenhaus",
+      "description": "Frauenhaus / Gewalt-Fachberatung",
+      "origin": "catalog"
+    },
+    "time_filters": [
+      {
+        "label": "Frühdienst",
+        "start_time": "08:00",
+        "end_time": "16:00",
+        "sort_order": 0
+      },
+      {
+        "label": "Spätdienst",
+        "start_time": "16:00",
+        "end_time": "22:00",
+        "sort_order": 1
+      },
+      {
+        "label": "Nachtdienst",
+        "start_time": "22:00",
+        "end_time": "08:00",
+        "sort_order": 2
+      }
+    ],
+    "quick_templates": [
+      {
+        "document_type": "anfrage",
+        "name": "Telefonische Anfrage Unterbringung",
+        "prefilled_data": {
+          "kontaktweg": "telefon",
+          "anliegen": [
+            "unterbringung"
+          ]
+        },
+        "sort_order": 0
+      },
+      {
+        "document_type": "notiz",
+        "name": "Belegstand vermerkt",
+        "prefilled_data": {},
+        "sort_order": 1
+      }
+    ]
+  },
+  "jugendarbeit": {
+    "package": {
+      "name": "Jugendarbeit",
+      "description": "mobile und offene Jugendarbeit",
+      "origin": "catalog"
+    },
+    "time_filters": [
+      {
+        "label": "Nachmittag",
+        "start_time": "14:00",
+        "end_time": "18:00",
+        "sort_order": 0
+      },
+      {
+        "label": "Abend",
+        "start_time": "18:00",
+        "end_time": "22:00",
+        "sort_order": 1
+      }
+    ],
+    "quick_templates": [
+      {
+        "document_type": "kontakt",
+        "name": "Kontakt JZ-Raum",
+        "prefilled_data": {
+          "leistungen": [
+            "aufenthaltsraum"
+          ]
+        },
+        "sort_order": 0
+      },
+      {
+        "document_type": "veranstaltungsteilnahme",
+        "name": "Veranstaltung (Personenzahl)",
+        "prefilled_data": {
+          "teilnehmende": 10
+        },
+        "sort_order": 1
+      }
+    ]
+  }
+}

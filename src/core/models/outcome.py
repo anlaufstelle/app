@@ -3,6 +3,7 @@
 import uuid
 
 from django.conf import settings
+from django.core.validators import MinValueValidator
 from django.db import models
 from django.utils.translation import gettext_lazy as _
 
@@ -13,6 +14,9 @@ class OutcomeGoal(models.Model):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     case = models.ForeignKey("core.Case", on_delete=models.CASCADE, related_name="goals")
     title = models.CharField(max_length=200, verbose_name=_("Titel"))
+    time_budget_minutes = models.PositiveIntegerField(
+        null=True, blank=True, validators=[MinValueValidator(1)], verbose_name=_("Zeitbudget in Minuten")
+    )
     description = models.TextField(blank=True, verbose_name=_("Beschreibung"))
     is_achieved = models.BooleanField(default=False, verbose_name=_("Erreicht"))
     achieved_at = models.DateField(null=True, blank=True, verbose_name=_("Erreicht am"))
@@ -39,6 +43,9 @@ class Milestone(models.Model):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     goal = models.ForeignKey(OutcomeGoal, on_delete=models.CASCADE, related_name="milestones")
     title = models.CharField(max_length=200, verbose_name=_("Titel"))
+    time_budget_minutes = models.PositiveIntegerField(
+        null=True, blank=True, validators=[MinValueValidator(1)], verbose_name=_("Zeitbudget in Minuten")
+    )
     is_completed = models.BooleanField(default=False, verbose_name=_("Abgeschlossen"))
     completed_at = models.DateField(null=True, blank=True, verbose_name=_("Abgeschlossen am"))
     sort_order = models.PositiveIntegerField(default=0, verbose_name=_("Reihenfolge"))

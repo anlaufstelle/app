@@ -4,14 +4,17 @@ Aus :file:`views/cases.py` abgetrennt — alle HTMX-Endpoints, die den
 `goals_section`-Partial neu rendern.
 """
 
+from django.contrib import messages
 from django.core.exceptions import ValidationError
-from django.http import HttpResponseBadRequest
-from django.shortcuts import get_object_or_404, render
+from django.http import Http404, HttpResponseBadRequest
+from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 from django.utils.decorators import method_decorator
 from django.utils.translation import gettext_lazy as _
 from django.views import View
 
 from core.constants import RATELIMIT_FREQUENT
+from core.forms.cases import TIME_BUDGET_PARTS, TimeBudgetForm
 from core.models.outcome import Milestone, OutcomeGoal
 from core.retention.legal_holds import case_has_active_hold
 from core.services.case import (
@@ -24,15 +27,37 @@ from core.services.case import (
     unachieve_goal,
     update_goal,
 )
+from core.services.case.cases import EventNotOnExpectedCaseError
+from core.services.case.goals import goal_contact_context, set_event_goal, update_milestone
+from core.services.compliance import get_visible_event_or_404
 from core.services.scoping import get_scoped_object
 from core.utils.ratelimit import ratelimit
 from core.views.mixins import GoalsRequiredMixin, StaffRequiredMixin, htmx_absage
 
 
-def _goals_context(case):
-    """Return goals with prefetched milestones for a case."""
-    goals = case.goals.prefetch_related("milestones").all()
-    return {"case": case, "goals": goals, "active_legal_hold": case_has_active_hold(case)}
+def goals_context(case, user, *, active_legal_hold=None):
+    if active_legal_hold is None:
+        active_legal_hold = case_has_active_hold(case)
+    show_budget = "time_budget" in user.facility_features
+    context = goal_contact_context(case, user, show_time_budget=show_budget)
+    if active_legal_hold:
+        context["can_change_goal_contacts"] = False
+    if show_budget and case.status == case.Status.OPEN and not active_legal_hold:
+        context["new_time_budget_form"] = TimeBudgetForm()
+        for goal in context["goals"]:
+            goal.time_budget_form = TimeBudgetForm(minutes=goal.time_budget_minutes)
+            for milestone in goal.milestones.all():
+                milestone.time_budget_form = TimeBudgetForm(minutes=milestone.time_budget_minutes)
+    return {"case": case, "active_legal_hold": active_legal_hold, **context}
+
+
+def _budget_fields(request):
+    if "time_budget" not in request.user.facility_features or not any(key in request.POST for key in TIME_BUDGET_PARTS):
+        return {}
+    form = TimeBudgetForm(request.POST)
+    if not form.is_valid():
+        raise ValidationError([message for errors in form.errors.values() for message in errors])
+    return {"time_budget_minutes": form.budget_minutes()}
 
 
 def _abgelehnt(exc):
@@ -58,11 +83,46 @@ class GoalCreateView(StaffRequiredMixin, GoalsRequiredMixin, View):
         case = get_scoped_object(cases_with_live_client(), request, pk=case_pk)
         title = request.POST.get("title", "").strip()
         try:
-            create_goal(case=case, user=request.user, title=title)
+            create_goal(case=case, user=request.user, title=title, **_budget_fields(request))
         except ValidationError as exc:
             # Refs #2329: restricted, deleted or purged case.
             return _abgelehnt(exc)
-        return render(request, "core/cases/partials/goals_section.html", _goals_context(case))
+        return render(request, "core/cases/partials/goals_section.html", goals_context(case, request.user))
+
+
+class GoalContactLinkView(StaffRequiredMixin, GoalsRequiredMixin, View):
+    """Assign or remove a contact link and return to the case."""
+
+    @method_decorator(ratelimit(key="user", rate=RATELIMIT_FREQUENT, method="POST", block=True))
+    def post(self, request, case_pk):
+        case = get_scoped_object(cases_with_live_client(), request, pk=case_pk)
+        event_id = request.POST.get("event_id")
+        if not event_id:
+            messages.error(request, _("Kein Ereignis ausgewählt."))
+            return redirect("core:case_detail", pk=case.pk)
+        goal_id = request.POST.get("goal_id")
+        milestone_id = request.POST.get("milestone_id")
+        try:
+            contact = get_visible_event_or_404(request.user, request.current_facility, event_id)
+            goal = get_object_or_404(OutcomeGoal, pk=goal_id, case=case) if goal_id else None
+            milestone = get_object_or_404(Milestone, pk=milestone_id, goal=goal) if milestone_id else None
+        except ValidationError:
+            raise Http404 from None
+        if contact.case_id != case.pk:
+            raise Http404
+        try:
+            set_event_goal(case, contact, request.user, goal=goal, milestone=milestone)
+        except EventNotOnExpectedCaseError:
+            raise Http404 from None
+        except ValidationError as exc:
+            messages.error(request, exc.messages[0] if exc.messages else str(exc))
+        else:
+            messages.success(
+                request,
+                _("Kontakt wurde zugeordnet.") if goal is not None else _("Kontakt wurde vom Wirkungsziel gelöst."),
+            )
+        section = "goals-section" if goal is not None else "case-event-list"
+        return redirect(f"{reverse('core:case_detail', kwargs={'pk': case.pk})}#{section}")
 
 
 class GoalUpdateView(StaffRequiredMixin, GoalsRequiredMixin, View):
@@ -75,11 +135,11 @@ class GoalUpdateView(StaffRequiredMixin, GoalsRequiredMixin, View):
         title = request.POST.get("title")
         description = request.POST.get("description")
         try:
-            update_goal(goal, request.user, title=title, description=description)
+            update_goal(goal, request.user, title=title, description=description, **_budget_fields(request))
         except ValidationError as exc:
             # Refs #2329: same rejection path as GoalCreateView.
             return _abgelehnt(exc)
-        return render(request, "core/cases/partials/goals_section.html", _goals_context(case))
+        return render(request, "core/cases/partials/goals_section.html", goals_context(case, request.user))
 
 
 class GoalToggleView(StaffRequiredMixin, GoalsRequiredMixin, View):
@@ -99,7 +159,7 @@ class GoalToggleView(StaffRequiredMixin, GoalsRequiredMixin, View):
                 unachieve_goal(goal, request.user)
         except ValidationError as exc:
             return _abgelehnt(exc)
-        return render(request, "core/cases/partials/goals_section.html", _goals_context(case))
+        return render(request, "core/cases/partials/goals_section.html", goals_context(case, request.user))
 
 
 class MilestoneCreateView(StaffRequiredMixin, GoalsRequiredMixin, View):
@@ -112,12 +172,30 @@ class MilestoneCreateView(StaffRequiredMixin, GoalsRequiredMixin, View):
         title = request.POST.get("title", "").strip()
         if title:
             try:
-                create_milestone(goal=goal, user=request.user, title=title)
+                create_milestone(goal=goal, user=request.user, title=title, **_budget_fields(request))
             except ValidationError as exc:
                 # Refs #2358: Absage des Zustandsvertrags wie bei
                 # ``MilestoneToggleView`` — 409 statt HTTP 500.
                 return _abgelehnt(exc)
-        return render(request, "core/cases/partials/goals_section.html", _goals_context(case))
+        return render(request, "core/cases/partials/goals_section.html", goals_context(case, request.user))
+
+
+class MilestoneUpdateView(StaffRequiredMixin, GoalsRequiredMixin, View):
+    @method_decorator(ratelimit(key="user", rate=RATELIMIT_FREQUENT, method="POST", block=True))
+    def post(self, request, case_pk, pk):
+        case = get_scoped_object(cases_with_live_client(), request, pk=case_pk)
+        milestone = get_object_or_404(Milestone, pk=pk, goal__case=case)
+        try:
+            update_milestone(
+                milestone,
+                request.user,
+                title=request.POST.get("title", ""),
+                basis_token=request.POST.get("expected_form_state"),
+                **_budget_fields(request),
+            )
+        except ValidationError as exc:
+            return _abgelehnt(exc)
+        return render(request, "core/cases/partials/goals_section.html", goals_context(case, request.user))
 
 
 class MilestoneToggleView(StaffRequiredMixin, GoalsRequiredMixin, View):
@@ -131,7 +209,7 @@ class MilestoneToggleView(StaffRequiredMixin, GoalsRequiredMixin, View):
             toggle_milestone(milestone, request.user)
         except ValidationError as exc:
             return _abgelehnt(exc)
-        return render(request, "core/cases/partials/goals_section.html", _goals_context(case))
+        return render(request, "core/cases/partials/goals_section.html", goals_context(case, request.user))
 
 
 class MilestoneDeleteView(StaffRequiredMixin, GoalsRequiredMixin, View):
@@ -146,4 +224,4 @@ class MilestoneDeleteView(StaffRequiredMixin, GoalsRequiredMixin, View):
         except ValidationError as exc:
             # Refs #2358, Spiegel von ``MilestoneCreateView``.
             return _abgelehnt(exc)
-        return render(request, "core/cases/partials/goals_section.html", _goals_context(case))
+        return render(request, "core/cases/partials/goals_section.html", goals_context(case, request.user))

@@ -2,10 +2,13 @@
 
 import random
 from datetime import date, timedelta
+from uuid import UUID
 
+from django.db import transaction
 from django.utils import timezone
 
-from core.models import Case, Client, Episode, Event, Facility, Milestone, OutcomeGoal, User
+from core.models import Case, Client, DocumentType, Episode, Event, Facility, Milestone, OutcomeGoal, User
+from core.reporting.field_values import DURATION_REPORT_KEY
 from core.seed.constants import (
     CASE_DESCRIPTIONS,
     CASE_TITLES,
@@ -16,6 +19,70 @@ from core.seed.constants import (
     MILESTONE_TITLES,
 )
 from core.seed.standard_fields import standard_field
+
+DEMO_TIME_BUDGETS = {
+    "Zeitbudget · Erstberatung": 50,
+    "Zeitbudget · Antrag begleiten": 85,
+    "Zeitbudget · Wohnperspektive": 110,
+}
+
+
+@transaction.atomic
+def seed_time_budget_demo(facility: Facility, user: User, client: Client) -> None:
+    """Create stable linked examples for the three case budget levels."""
+    case_type, _ = standard_field(facility, "case")
+    episode_type, _ = standard_field(facility, "episode")
+    contact = DocumentType.objects.for_facility(facility).get(slug="kontakt")
+    contact.default_billable = True
+    contact.save(update_fields=["default_billable"])
+    duration = contact.fields.get(field_template__report_key=DURATION_REPORT_KEY).field_template.slug
+    settings = facility.settings
+    settings.feature_time_budget = True
+    settings.save(update_fields=["feature_time_budget"])
+
+    for title, used in DEMO_TIME_BUDGETS.items():
+        case, _ = Case.objects.get_or_create(
+            facility=facility,
+            title=title,
+            defaults={
+                "client": client,
+                "document_type": case_type,
+                "created_by": user,
+                "lead_user": user,
+                "time_budget_minutes": 100,
+            },
+        )
+        goal, _ = OutcomeGoal.objects.get_or_create(
+            case=case, title="Nächsten Schritt erreichen", defaults={"created_by": user, "time_budget_minutes": 100}
+        )
+        milestone, _ = Milestone.objects.get_or_create(
+            goal=goal, title="Erste Begleitung abgeschlossen", defaults={"time_budget_minutes": 60}
+        )
+        episode, _ = Episode.objects.get_or_create(
+            case=case,
+            title="Erstphase",
+            defaults={
+                "created_by": user,
+                "document_type": episode_type,
+                "started_at": timezone.localdate(case.created_at),
+            },
+        )
+        for index in range(5):
+            Event.objects.get_or_create(
+                facility=facility,
+                case=case,
+                document_type=contact,
+                occurred_at=case.created_at - timedelta(minutes=index),
+                defaults={
+                    "client": case.client,
+                    "goal": goal,
+                    "milestone": milestone,
+                    "episode": episode,
+                    "created_by": user,
+                    "data_json": {duration: used // 5},
+                    "is_billable": True,
+                },
+            )
 
 
 def seed_cases(facility: Facility, users: list[User], clients: list[Client], cfg: dict) -> int:
@@ -161,6 +228,16 @@ def assign_events_to_cases(facility: Facility, cases: list[Case], cfg: dict) -> 
         return 0
 
     cases_with_clients = [c for c in cases if c.client_id is not None]
+    first_episode_by_case: dict[UUID, Episode] = {}
+    for episode in Episode.objects.filter(case__facility=facility, case__in=cases_with_clients).order_by("started_at"):
+        first_episode_by_case.setdefault(episode.case_id, episode)
+    first_goal_by_case: dict[UUID, OutcomeGoal] = {}
+    for goal in (
+        OutcomeGoal.objects.filter(case__facility=facility, case__in=cases_with_clients)
+        .prefetch_related("milestones")
+        .order_by("pk")
+    ):
+        first_goal_by_case.setdefault(goal.case_id, goal)
     assigned_count = 0
     for case in cases_with_clients:
         unassigned = list(
@@ -175,7 +252,12 @@ def assign_events_to_cases(facility: Facility, cases: list[Case], cfg: dict) -> 
         k = min(random.randint(3, 5), len(unassigned))
         for event in unassigned[:k]:
             event.case = case
-        Event.objects.bulk_update(unassigned[:k], ["case"], batch_size=500)
+        if (linked_goal := first_goal_by_case.get(case.pk)) is not None:
+            unassigned[0].goal = linked_goal
+            unassigned[0].milestone = next(iter(linked_goal.milestones.all()), None)
+        if (linked_episode := first_episode_by_case.get(case.pk)) is not None:
+            unassigned[0].episode = linked_episode
+        Event.objects.bulk_update(unassigned[:k], ["case", "goal", "milestone", "episode"], batch_size=500)
         assigned_count += k
 
     return assigned_count

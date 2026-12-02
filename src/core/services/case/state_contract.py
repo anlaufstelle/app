@@ -235,6 +235,15 @@ def lock_milestone_for_status_change(milestone) -> Milestone:
     return _present(Milestone.objects.filter(pk=milestone.pk, goal_id=goal_pk).select_for_update().first())
 
 
+def assert_time_budget_editable(case: Case) -> None:
+    """Check the case already locked by the content write path."""
+    from core.retention.legal_holds import assert_record_unheld
+
+    if case.status != Case.Status.OPEN:
+        raise ValidationError(_("Änderungen am Zeitbudget sind nur bei offenen Fällen möglich."))
+    assert_record_unheld(case)
+
+
 def lock_case_for_write(case) -> Case:
     """Der Fall fuer einen inhaltlichen Schreibvorgang an seiner Akte (Refs #2329).
 

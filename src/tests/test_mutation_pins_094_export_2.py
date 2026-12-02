@@ -396,6 +396,7 @@ class TestGatherOutcomeGoals:
             case=case_open,
             title="Stabile Wohnsituation",
             description="Eigener Mietvertrag bis Jahresende.",
+            time_budget_minutes=120,
             is_achieved=True,
             achieved_at=date(2026, 5, 4),
             created_by=admin_user,
@@ -404,6 +405,7 @@ class TestGatherOutcomeGoals:
             id=_pk(102),
             goal=goal,
             title="Wohnungsangebot geprueft",
+            time_budget_minutes=45,
             is_completed=True,
             completed_at=date(2026, 4, 2),
             sort_order=7,
@@ -415,6 +417,7 @@ class TestGatherOutcomeGoals:
             "case": "Offener Fall",
             "title": "Stabile Wohnsituation",
             "description": "Eigener Mietvertrag bis Jahresende.",
+            "time_budget_minutes": 120,
             "is_achieved": True,
             "achieved_at": "2026-05-04",
             "created_at": goal.created_at.isoformat(),
@@ -422,6 +425,7 @@ class TestGatherOutcomeGoals:
             "milestones": [
                 {
                     "title": "Wohnungsangebot geprueft",
+                    "time_budget_minutes": 45,
                     "is_completed": True,
                     "completed_at": "2026-04-02",
                     "sort_order": 7,

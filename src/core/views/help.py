@@ -146,7 +146,11 @@ HELP_PAGES = {
             slug="faelle",
             nav_key="cases",
             intro=_("Fälle bündeln länger laufende Begleitungen und die zugehörigen Kontakte."),
-            topics=(_("Ein Fall kann geschlossen und bei Bedarf wieder geöffnet werden."),),
+            topics=(
+                _("Ein Fall kann geschlossen und bei Bedarf wieder geöffnet werden."),
+                _("Bei aktivem Zeitbudget zeigt die Fallliste Soll, Ist, Rest und den Budgetstand."),
+                _("Kontakte lassen sich einer Episode, einem Wirkungsziel oder einem Meilenstein zuordnen."),
+            ),
         ),
         HelpPage(
             slug="dateien",

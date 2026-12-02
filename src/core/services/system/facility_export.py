@@ -183,6 +183,7 @@ def _serialize_document_type(document_type: DocumentType) -> dict:
         "min_contact_stage": document_type.min_contact_stage,
         "system_type": document_type.system_type,
         "tally_enabled": document_type.tally_enabled,
+        "default_billable": document_type.default_billable,
         # E3 (Refs #1849): der Berichtsschluessel ersetzt ``statistics_category``
         # an der Vorlage und kommt am Typ neu hinzu — er ist Teil der
         # Konfiguration und muss in einem Vollexport rekonstruierbar sein.
@@ -324,16 +325,23 @@ def _serialize_event(event: Event, facility, *, with_file_hashes: bool, exported
     """
     case_id = _uuid_str(event.case_id)
     episode_id = _uuid_str(event.episode_id)
+    goal_id = _uuid_str(event.goal_id)
+    milestone_id = _uuid_str(event.milestone_id)
     if exported_case_ids is not None and case_id is not None and case_id not in exported_case_ids:
         case_id = None
         episode_id = None
+        goal_id = None
+        milestone_id = None
     return {
         "id": str(event.pk),
         "client_id": _uuid_str(event.client_id),
         "case_id": case_id,
         "episode_id": episode_id,
+        "goal_id": goal_id,
+        "milestone_id": milestone_id,
         "document_type_id": str(event.document_type_id),
         "occurred_at": event.occurred_at.isoformat(),
+        "is_billable": event.is_billable,
         "data_json": _decrypt_data_json(event.data_json),
         "is_anonymous": event.is_anonymous,
         "created_by_id": _uuid_str(event.created_by_id),
@@ -379,6 +387,7 @@ def _serialize_milestone(milestone: Milestone) -> dict:
     return {
         "id": str(milestone.pk),
         "title": milestone.title,
+        "time_budget_minutes": milestone.time_budget_minutes,
         "is_completed": milestone.is_completed,
         "completed_at": _isoformat(milestone.completed_at),
         "sort_order": milestone.sort_order,
@@ -392,6 +401,7 @@ def _serialize_goal(goal: OutcomeGoal) -> dict:
         "case_id": str(goal.case_id),
         "title": goal.title,
         "description": goal.description,
+        "time_budget_minutes": goal.time_budget_minutes,
         "is_achieved": goal.is_achieved,
         "achieved_at": _isoformat(goal.achieved_at),
         "created_by_id": _uuid_str(goal.created_by_id),

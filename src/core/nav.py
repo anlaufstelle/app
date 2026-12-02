@@ -524,6 +524,7 @@ KONFIGURATION = NavItem(
             "config_doctype_list",
             "config_doctype_create",
             "config_doctype_detail",
+            "config_doctype_copy",
             "config_doctype_update",
             "config_doctype_delete",
             "config_doctype_field_remove",
@@ -739,8 +740,22 @@ DATENSCHUTZ = NavSection(
         DSGVO_PAKET,
     ),
 )
-# F1 (Konfigurationspakete + Einrichtungs-Export) ist Folgeticket. #1885
-# ergaenzt den Einstellungen-Reiter ueber den bestehenden Audit-Service.
+KONFIGURATIONSPAKETE = NavItem(
+    key="config-packages",
+    label=_("Konfigurationspakete"),
+    url_name="core:config_package_list",
+    family=frozenset(
+        {
+            "config_package_list",
+            "config_package_export",
+            "config_package_import",
+            "config_package_catalog",
+            "config_package_catalog_select",
+        }
+    ),
+    gates=("is_facility_admin",),
+)
+# Der Einrichtungs-Export nach Art. 20 ist ein Folgeticket. #1885
 VERWALTUNG = NavSection(
     key="verwaltung",
     label=_("Verwaltung"),
@@ -756,6 +771,7 @@ VERWALTUNG = NavSection(
         BERICHTE,
         SCHNELLVORLAGEN,
         ZEITFENSTER,
+        KONFIGURATIONSPAKETE,
         DATENIMPORT,
     ),
 )
@@ -1078,6 +1094,12 @@ BACKLINK_EXEMPT: frozenset[str] = frozenset(
         "config_report_list",
         "config_quick_template_list",
         "config_time_filter_list",
+        # Das Export-Ticket verlangt den aktiven Paketreiter auf allen Paket-Seiten (Refs #2838).
+        "config_package_list",
+        "config_package_export",
+        "config_package_import",
+        "config_package_catalog",
+        "config_package_catalog_select",
         "import_list",
         # Schritte des Import-Assistenten (R7): Stepper + „Abbrechen", sonst nichts.
         "import_create",
@@ -1100,6 +1122,7 @@ BACKLINK_EXEMPT: frozenset[str] = frozenset(
 # ``_authz_expectations.py``), die Liste braucht darum keine Rollenlogik — nur
 # der Guard muss sie einfrieren.
 VIEW_PROVIDED_BACKLINK: dict[str, str] = {
+    "config_doctype_copy": "The copy form returns to the source document type.",
     "dashboard_layout": "The editor returns to the dashboard for the signed-in role.",
     "privacy_client_detail": "The data-subject actions return to the privacy lookup.",
     "knowledge_statistic": "Article statistics return to the editorial list.",

@@ -224,6 +224,7 @@ class DocumentTypeForm(ReportKeyFormMixin, TailwindFormMixin, forms.ModelForm):
         "min_contact_stage",
         "retention_days",
         "tally_enabled",
+        "default_billable",
     )
 
     #: Vorbelegung beim Anlegen (Entscheid E-D/E-I, Konzept #1847 §E3.5).
@@ -255,6 +256,7 @@ class DocumentTypeForm(ReportKeyFormMixin, TailwindFormMixin, forms.ModelForm):
             "system_type",
             "min_contact_stage",
             "tally_enabled",
+            "default_billable",
             "report_key",
             "retention_days",
             "description",
@@ -283,6 +285,8 @@ class DocumentTypeForm(ReportKeyFormMixin, TailwindFormMixin, forms.ModelForm):
         )
         self.fields["entity_type"].required = False
         features = facility_features(facility)
+        if "time_budget" not in features:
+            self.fields["default_billable"].disabled = True
         self.entity_module_disabled = False
         if facility is not None:
             disabled_types = {kind for kind, module in DOCUMENT_TYPE_MODULES.items() if module not in features}
@@ -371,6 +375,11 @@ class DocumentTypeForm(ReportKeyFormMixin, TailwindFormMixin, forms.ModelForm):
     def clean_sort_order(self) -> int:
         value = self.cleaned_data.get("sort_order")
         return self.instance.sort_order if value is None else value
+
+    def clean_default_billable(self) -> bool:
+        if "default_billable" not in self.data and "_default_billable_present" not in self.data:
+            return self.instance.default_billable
+        return self.cleaned_data["default_billable"]
 
     # -- Template-Brücke für die Alpine-Komponente (Refs #1757) --------------
     #
@@ -560,6 +569,7 @@ class DocumentTypeForm(ReportKeyFormMixin, TailwindFormMixin, forms.ModelForm):
             cleaned["min_contact_stage"] = None
             cleaned["retention_days"] = None
             cleaned["tally_enabled"] = False
+            cleaned["default_billable"] = False
             cleaned["report_key"] = None
         elif not creating and entity_type != DocumentType.EntityType.EVENT:
             # Keep original representations, including an old empty report key.

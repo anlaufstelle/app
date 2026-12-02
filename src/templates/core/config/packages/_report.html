@@ -1,0 +1,52 @@
+{% load i18n %}
+{% for name, section in sections %}
+{% if section.total %}
+<details class="rounded-md border border-subtle p-3" {% if section.updated or section.kept %}open{% endif %}>
+    <summary class="cursor-pointer text-sm font-semibold text-ink">
+        {% if name == "field_templates" %}{% trans "Feldvorlagen" %}
+        {% elif name == "document_types" %}{% trans "Dokumentationstypen" %}
+        {% elif name == "groups" %}{% trans "Feldgruppen" %}
+        {% elif name == "field_refs" %}{% trans "Feldzuordnungen" %}
+        {% elif name == "conditions" %}{% trans "Bedingungen" %}
+        {% elif name == "time_filters" %}{% trans "Zeitfenster" %}
+        {% elif name == "quick_templates" %}{% trans "Schnellvorlagen" %}{% endif %}
+        <span class="font-normal text-ink-muted">
+            {% blocktranslate trimmed with created=section.created|length updated=section.updated|length kept=section.kept|length unchanged=section.unchanged|length %}
+            {{ created }} neu · {{ updated }} geändert · {{ kept }} behalten · {{ unchanged }} unverändert
+            {% endblocktranslate %}
+        </span>
+    </summary>
+    {% if section.created %}
+    <p class="mt-2 break-words text-sm text-ink">{% trans "Neu" %} · {{ section.created|join:", " }}</p>
+    {% endif %}
+    {% if name == "document_types" and section.unchanged %}
+    <p class="mt-2 break-words text-sm text-ink-muted">{% trans "Unverändert" %} · {{ section.unchanged|join:", " }}</p>
+    {% endif %}
+    {% for name, changes in section.changes.items %}
+    <p class="mt-2 break-words text-sm font-semibold text-ink">{{ name }}</p>
+    <dl class="space-y-1 text-sm text-ink-muted">
+        {% for field, change in changes.items %}
+        <div class="break-words"><dt class="inline font-medium">{{ field }}</dt> <dd class="inline break-words">{{ change.0|default_if_none:"–" }} → {{ change.1|default_if_none:"–" }}</dd></div>
+        {% endfor %}
+    </dl>
+    {% endfor %}
+</details>
+{% endif %}
+{% endfor %}
+{% if report.held_back %}
+<h2 class="text-sm font-semibold text-ink">{% trans "Zurückgehaltene Aufbewahrungsfristen" %}</h2>
+<ul class="space-y-1 text-sm text-ink-muted">
+    {% for name, limits in report.held_back.items %}
+    <li class="break-words">{{ name }} · {{ limits.0|default_if_none:"–" }} → {{ limits.1|default_if_none:"–" }}</li>
+    {% endfor %}
+</ul>
+{% endif %}
+{% if report.rewrite_record_count %}
+<p class="text-sm text-ink">{% blocktranslate with count=report.rewrite_record_count %}Betroffene Datensätze · {{ count }}{% endblocktranslate %}</p>
+{% endif %}
+{% if report.warnings %}
+<ul class="space-y-1 text-sm text-ink">{% for path, message in report.warnings %}<li class="break-words">{{ path }} · {{ message }}</li>{% endfor %}</ul>
+{% endif %}
+{% if report.errors %}
+<ul role="alert" class="space-y-1 text-sm text-danger">{% for path, message in report.errors %}<li class="break-words">{{ path }} · {{ message }}</li>{% endfor %}</ul>
+{% endif %}

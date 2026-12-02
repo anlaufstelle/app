@@ -6,7 +6,7 @@ import pytest
 from django.conf import settings
 from django.core import mail
 from django.test import override_settings
-from django.urls import reverse
+from django.urls import get_script_prefix, reverse, set_script_prefix
 from django.views import View
 from django_otp_webauthn.models import WebAuthnCredential
 
@@ -191,6 +191,23 @@ def test_system_post_only_actions_return_to_their_list(client, super_admin_user,
     login_verified(client, super_admin_user)
     response = client.post(reverse(f"core:{action}", kwargs=kwargs))
     assert confirm_sudo(client, response) == reverse(f"core:{fallback}")
+
+
+def test_post_only_sudo_return_keeps_installation_prefix(client, super_admin_user):
+    login_verified(client, super_admin_user)
+    target = reverse("core:system_lockout_list")
+    sudo_page = reverse("sudo_mode")
+    action = reverse("core:system_unlock")
+    previous_prefix = get_script_prefix()
+    try:
+        set_script_prefix("/service/")
+        response = client.post(action, SCRIPT_NAME="/service")
+    finally:
+        set_script_prefix(previous_prefix)
+    assert response.status_code == 302
+    redirect = urlsplit(response.url)
+    assert redirect.path == "/service" + sudo_page
+    assert parse_qs(redirect.query)["next"] == ["/service" + target]
 
 
 @pytest.mark.parametrize("language", ["de", "en"])

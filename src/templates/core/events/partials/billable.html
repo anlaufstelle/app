@@ -1,0 +1,9 @@
+{% load i18n %}
+<div class="space-y-1">
+    <input type="hidden" name="_is_billable" value="false">
+    <label class="flex items-center gap-2 text-sm text-ink">
+        <input type="checkbox" name="_is_billable" value="true" aria-describedby="event-billable-help"{% if billable %} checked{% endif %}>
+        {% trans "Abrechenbar" %}
+    </label>
+    <p id="event-billable-help" class="text-xs text-ink-muted">{% trans "Dieses Kennzeichen dient nur der Auswertung." %}</p>
+</div>

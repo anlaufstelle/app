@@ -59,12 +59,14 @@ _SECTION_LABELS: dict[str, str] = {
     "groups": "Feldgruppen",
     "field_refs": "Feldzuordnungen",
     "conditions": "Bedingungen",
+    "time_filters": "Zeitfenster",
+    "quick_templates": "Schnellvorlagen",
 }
 
 
 class Command(BaseCommand):
     help = (
-        "Spielt ein Dokumentationspaket (YAML, Schema v1) idempotent in eine "
+        "Spielt ein Konfigurationspaket (YAML, Schema v1 oder v2) idempotent in eine "
         "Einrichtung ein. Legt Feldvorlagen, Dokumentationstypen, Feldgruppen, "
         "Feldzuordnungen und Bedingungen an bzw. aktualisiert sie."
     )
@@ -85,6 +87,9 @@ class Command(BaseCommand):
             help="Mitgeliefertes Katalogpaket nach Name einspielen.",
         )
         parser.add_argument("--facility", required=True, help="UUID der Ziel-Einrichtung.")
+        parser.add_argument(
+            "--apply-retention", action="store_true", help="Aufbewahrungsfristen aus dem Paket übernehmen."
+        )
         parser.add_argument(
             "--dry-run",
             action="store_true",
@@ -125,7 +130,7 @@ class Command(BaseCommand):
 
         dry_run: bool = bool(options["dry_run"])
         try:
-            report = load_package(facility, package, dry_run=dry_run)
+            report = load_package(facility, package, dry_run=dry_run, apply_retention=options["apply_retention"])
         except PackageLoadError as exc:
             # Trotz Rollback: der (verworfene) Report zeigt, was ohne die
             # Fehler angelegt/aktualisiert worden wäre — für die Fehlersuche
@@ -226,10 +231,17 @@ class Command(BaseCommand):
             self.stdout.write(self.style.WARNING("Dry-Run — es wird nichts geschrieben.\n"))
 
         for name, section in report.sections():
+            if name in {"time_filters", "quick_templates"} and not section.total:
+                continue
             self.stdout.write(self.style.MIGRATE_HEADING(f"{_SECTION_LABELS[name]}:"))
             self._write_bucket("angelegt", section.created)
             self._write_bucket("aktualisiert", section.updated)
             self._write_bucket("unverändert", section.unchanged)
+            if section.kept:
+                self._write_bucket("beibehalten", section.kept)
+            for identifier, changes in section.changes.items():
+                for attribute, (before, after) in changes.items():
+                    self.stdout.write(f"    {identifier} · {attribute}: {before!r} → {after!r}")
 
         # Refs #1934: eigener, neutral
         # eingefaerbter Abschnitt statt einer weiteren Warnung — sonst wuerde
@@ -237,6 +249,11 @@ class Command(BaseCommand):
         # zuspammen. Kein ``style``-Callable: die Zeile ist Information, kein
         # Alarm.
         self._write_messages("Unangetastete Bestandswerte", report.preserved, None)
+        self._write_messages(
+            "Zurückgehaltene Aufbewahrungsfristen",
+            [(slug, f"{before!r} → {after!r}") for slug, (before, after) in report.held_back.items()],
+            None,
+        )
         self._write_messages("Warnungen", report.warnings, self.style.WARNING)
         self._write_messages("Fehler", report.errors, self.style.ERROR)
 

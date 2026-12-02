@@ -655,6 +655,11 @@ def test_case_time_budget_module_planned_used_and_remaining(staff_page, authenti
     page = staff_page
     detail = f"{base_url}/cases/{ids['case']}/"
     section = page.get_by_test_id("case-time-budget")
+    budget_rows = section.locator("dl > div")
+    planned, used, billable, remaining = (
+        budget_rows.filter(has=page.get_by_text(label, exact=True)).locator("dd")
+        for label in ("Soll", "Ist", "Davon abrechenbar", "Rest")
+    )
 
     try:
         page.goto(f"{detail}edit/", wait_until="domcontentloaded")
@@ -678,9 +683,9 @@ def test_case_time_budget_module_planned_used_and_remaining(staff_page, authenti
         page.wait_for_url(lambda url: "/events/new/" not in url, timeout=10000)
 
         page.goto(detail, wait_until="domcontentloaded")
-        planned, used, remaining = (section.locator("dd").nth(index) for index in range(3))
         expect(planned).to_have_text("1 Std. 0 Min.")
         expect(used).to_have_text("45 Min.")
+        expect(billable).to_have_text("0 Min.")
         expect(remaining).to_have_text("15 Min.")
         expect(section).not_to_contain_text("überschritten")
 

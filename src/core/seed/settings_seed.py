@@ -9,7 +9,7 @@ from core.models import DocumentType, Facility, Settings, TimeFilter
 # Richtung wie beim Dokumentationstyp-Katalog (Refs #1883, ``doc_types.py``):
 # der Seed importiert aus dem Produktionscode, nie umgekehrt. Ohne das lagen
 # dieselben drei Schichten in zwei Listen und drifteten auseinander.
-from core.services.facility_bootstrap import DEFAULT_TIME_FILTERS
+from core.packages.catalog import parse_catalog_package
 
 
 def seed_settings(facility: Facility) -> None:
@@ -50,7 +50,7 @@ def seed_time_filters(facility: Facility) -> None:
     je Label einzeln nach — Fixtures sollen einen vollstaendigen, bekannten
     Stand herstellen.
     """
-    for sort_order, item in enumerate(DEFAULT_TIME_FILTERS):
+    for sort_order, item in enumerate(parse_catalog_package("default").time_filters):
         TimeFilter.objects.get_or_create(
             facility=facility,
             label=item.label,

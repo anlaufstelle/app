@@ -14,6 +14,8 @@
 - Nachverfolgung von Beratungsgesprächen und Leistungen
 - Statistische Auswertung für Fördergeber (öffentliche Fördermittelgeber/Behörden)
 - Qualitätssicherung der sozialen Arbeit
+- Bei aktivem Zeitbudget Auswertung dokumentierter Kontaktzeiten für die
+  Fallarbeit, zusammengefasst nach Kontaktart und Fallbezug
 
 ### 1.2 Kategorien betroffener Personen
 - Begleitete Personen der Einrichtung; Zielgruppe: [Zielgruppe eintragen, z. B. Jugendliche und junge Erwachsene, Ratsuchende einer Beratungsstelle, Bewohnerinnen eines Frauenhauses, Gäste einer Veranstaltung]
@@ -26,6 +28,7 @@
 | Altersgruppe | Unter 18, 18–26, 27+, Unbekannt | Nein |
 | Kontaktstufe | Nur Pseudonym, Mit Zusatzangaben | Nein |
 | Kontaktdaten | Dokumentation einzelner Kontakte | Teilweise |
+| Zeitbudget | Kontaktdauer, Fallbudget, Zielbezug und Kennzeichnung als abrechenbar | Kontaktdauer gemäß Feldkonfiguration |
 | Sensible Felder | Felder, die die Einrichtung als verschlüsselt konfiguriert (z. B. Krisen- oder Gesundheitsnotizen) | Ja (Fernet) |
 | Sperrvermerk (Art. 18) | Kennzeichen, Rechtsgrund (Art. 18 Abs. 1 lit. a–d), Zeitpunkt, setzende Person | Nein |
 

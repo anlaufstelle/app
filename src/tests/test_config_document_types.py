@@ -594,14 +594,20 @@ class TestEntityScopedFieldVisibility:
         for field_name in DocumentTypeForm.Meta.fields:
             assert f"field=form.{field_name}" in source, f"{field_name} wird nicht einzeln gerendert"
 
-    def test_form_page_still_renders_all_fields(self, client, admin_user):
+    @pytest.mark.parametrize("time_budget_enabled", [False, True])
+    def test_form_page_still_renders_all_fields(self, client, admin_user, settings_obj, time_budget_enabled):
         """Der Umbau darf kein Feld verlieren (Anlage-Formular, alle editierbar)."""
+        settings_obj.feature_time_budget = time_budget_enabled
+        settings_obj.save(update_fields=["feature_time_budget"])
         client.force_login(admin_user)
         content = client.get(reverse("core:config_doctype_create")).content.decode()
         for field_name in DocumentTypeForm.Meta.fields:
-            assert f'name="{field_name}"' in content, f"{field_name} fehlt im Markup"
+            expected_visible = field_name != "default_billable" or time_budget_enabled
+            assert (f'name="{field_name}"' in content) == expected_visible, field_name
 
-    def test_field_order_matches_form(self, client, admin_user):
+    def test_field_order_matches_form(self, client, admin_user, settings_obj):
+        settings_obj.feature_time_budget = True
+        settings_obj.save(update_fields=["feature_time_budget"])
         client.force_login(admin_user)
         content = client.get(reverse("core:config_doctype_create")).content.decode()
         positions = [content.index(f'name="{name}"') for name in DocumentTypeForm.Meta.fields]
@@ -620,18 +626,18 @@ class TestEntityScopedFieldVisibility:
             "min_contact_stage",
             "retention_days",
             "tally_enabled",
+            "default_billable",
         )
         client.force_login(admin_user)
         content = client.get(reverse("core:config_doctype_create")).content.decode()
-        assert (
-            'data-entity-scoped-fields="system_type report_key min_contact_stage retention_days tally_enabled"'
-            in content
-        )
+        assert f'data-entity-scoped-fields="{" ".join(DocumentTypeForm.EVENT_ONLY_FIELDS)}"' in content
         assert 'data-entity-scope-value="event"' in content
 
-    def test_scoped_fields_stay_real_inputs(self, client, admin_user):
+    def test_scoped_fields_stay_real_inputs(self, client, admin_user, settings_obj):
         """Ausblenden heisst NICHT ``<input type="hidden">`` — sonst waere der Wert
         nicht mehr editierbar, sobald der Entitaetstyp wieder passt."""
+        settings_obj.feature_time_budget = True
+        settings_obj.save(update_fields=["feature_time_budget"])
         client.force_login(admin_user)
         content = client.get(reverse("core:config_doctype_create")).content.decode()
         for field_name in DocumentTypeForm.EVENT_ONLY_FIELDS:
@@ -655,10 +661,7 @@ class TestEntityScopedFieldVisibility:
         client.force_login(admin_user)
         content = client.get(reverse("core:config_doctype_update", args=[doc_type.pk])).content.decode()
         assert 'x-data="documentTypeEntityFields"' in content
-        assert (
-            'data-entity-scoped-fields="system_type report_key min_contact_stage retention_days tally_enabled"'
-            in content
-        )
+        assert f'data-entity-scoped-fields="{" ".join(DocumentTypeForm.EVENT_ONLY_FIELDS)}"' in content
         for field in DocumentTypeForm.EVENT_ONLY_FIELDS:
             assert f'name="{field}"' not in content
 
@@ -699,6 +702,30 @@ class TestEntityScopedFieldVisibility:
         assert response.status_code == 302
         doc_type.refresh_from_db()
         assert doc_type.retention_days == 90
+
+    @pytest.mark.parametrize(
+        ("module_on", "submitted", "expected"),
+        [
+            (True, {}, True),
+            (True, {"_default_billable_present": "1"}, False),
+            (True, {"_default_billable_present": "1", "default_billable": "on"}, True),
+            (False, {"_default_billable_present": "1"}, True),
+        ],
+    )
+    def test_billable_default_unchecking_preserves_compatibility(
+        self, client, admin_user, facility, settings_obj, module_on, submitted, expected
+    ):
+        settings_obj.feature_time_budget = module_on
+        settings_obj.save(update_fields=["feature_time_budget"])
+        doc_type = make_document_type(facility=facility, name="Abrechenbarer Typ", default_billable=True)
+        client.force_login(admin_user)
+        response = client.post(
+            reverse("core:config_doctype_update", args=[doc_type.pk]),
+            _valid_post(name=doc_type.name, **submitted),
+        )
+        assert response.status_code == 302
+        doc_type.refresh_from_db()
+        assert doc_type.default_billable is expected
 
 
 @pytest.mark.django_db

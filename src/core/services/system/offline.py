@@ -92,6 +92,7 @@ def _serialize_document_type(user, doc_type) -> dict[str, Any]:
         # (wie EventMetaForm); inaktiv-referenzierte Typen bleiben im Bundle
         # nur zum Rendern bestehender Events.
         "is_active": doc_type.is_active,
+        "default_billable": doc_type.default_billable,
         "sensitivity": doc_type.sensitivity,
         # Refs #1518 (#1499): Mindest-Kontaktstufe (leer = keine) fuer den
         # weichen Picker-Vorfilter der Offline-Create-Shell — Typen mit einer
@@ -217,6 +218,7 @@ def _hidden_read_slugs(user, owner) -> list[str]:
 def _serialize_event(user, event, *, held=False, features=None) -> dict[str, Any]:
     if features is None:
         features = facility_features(event.facility)
+    can_view_goals = getattr(user, "is_staff_or_above", False) and "goals" in features
     return {
         "pk": str(event.pk),
         "occurred_at": event.occurred_at.isoformat(),
@@ -236,6 +238,8 @@ def _serialize_event(user, event, *, held=False, features=None) -> dict[str, Any
         ),
         "case_pk": str(event.case_id) if event.case_id and "cases" in features else None,
         "episode_pk": str(event.episode_id) if event.episode_id and "episodes" in features else None,
+        "goal_pk": str(event.goal_id) if event.goal_id and can_view_goals else None,
+        "milestone_pk": str(event.milestone_id) if event.milestone_id and can_view_goals else None,
         "is_anonymous": event.is_anonymous,
         "data_fields": _visible_data_fields(user, event),
         "hidden_read_slugs": _hidden_read_slugs(user, event),
@@ -612,7 +616,6 @@ def build_facility_offline_bundle(user, facility) -> dict[str, Any]:
         tally_rows.append(tally_row)
 
     time_filter = tally_summary["time_filter"]
-
     return {
         "schema_version": FACILITY_BUNDLE_SCHEMA_VERSION,
         "features": sorted(features),

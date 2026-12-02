@@ -1,5 +1,7 @@
 """Goal and milestone titles are bounded before database writes."""
 
+import re
+
 import pytest
 from django.core.exceptions import ValidationError
 from django.urls import reverse
@@ -52,7 +54,11 @@ def test_view_title_limit_preserves_section(client, staff_user, case_open, outco
         assert list(Milestone.objects.values()) == milestones
     else:
         assert response.status_code == 200
-        assert response.content.decode().count('maxlength="200"') == (5 if operation == "create" else 3)
+        title_inputs = re.findall(r'<input\b[^>]*\bname="title"[^>]*>', response.content.decode())
+        assert len(title_inputs) == {"create": 5, "update": 3, "milestone": 4}[operation]
+        assert all(
+            'maxlength="200"' in field and 'aria-describedby="goal-title-limit"' in field for field in title_inputs
+        )
 
 
 def test_title_limit_is_explained_at_the_fields(client, staff_user, case_open):

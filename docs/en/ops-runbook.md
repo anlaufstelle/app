@@ -922,6 +922,23 @@ docker compose -f docker-compose.prod.yml run --rm maintenance \
 
 ---
 
+#### Export and apply configuration
+
+Use the `maintenance` service with the BYPASSRLS role from section 9.
+Create an `exports` directory on the host and mount it for the
+configuration export.
+
+```bash
+docker compose -f docker-compose.prod.yml run --rm \
+  -v "$PWD/exports:/exports" maintenance \
+  export_package --facility <uuid> --output /exports/configuration.yaml
+```
+
+Review changes with `load_package --dry-run` before importing. Use
+`--apply-retention` to apply the package's retention periods. Use the
+command line when a package contains more than 500 configuration
+objects or a protection change affects more than 1,000 records.
+
 ### 3.6 List indexes and personal views
 
 `rebuild_search_text` checks derived indexes for **people, cases and events**. The existing [Admin Guide maintenance procedure](admin-guide.md#protection-display-and-sensitivity-changes) describes `--dry-run` and `--facility <UUID>`. In production, use the `maintenance` service with RLS bypass; an empty run under the app role is not evidence. Supported write and configuration paths maintain the indexes. Removed, anonymized or deleted contents do not remain as search text. Rebuilding changes no business values, timestamps or history. The person and case GIN trigram indexes prepare access technically; they do not change the active query scope governed by ADR-043.
@@ -3521,4 +3538,4 @@ Check lock-file drift     make deps-check
 <!-- translation-source: docs/ops-runbook.md -->
 <!-- translation-version: v0.99.12 -->
 <!-- translation-date: 2026-12-01 -->
-<!-- source-hash: 8fe30de9eae531ec48fedd1039fa346ba2065cea -->
+<!-- source-hash: 8a3dd02daa46b036c385372e4c1c2587a43b5dd9 -->

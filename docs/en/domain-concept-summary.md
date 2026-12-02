@@ -63,7 +63,20 @@ Field values are stored as JSONB in PostgreSQL, keyed by stable `FieldTemplate.s
 
 Not every contact is part of a case. Most interactions at a drop-in center are one-off visits. But when work with a person becomes sustained -- a counseling process, a housing referral spanning months -- a [case](glossary.md) can be opened to group related events. Cases contain [episodes](glossary.md) (distinct phases such as a crisis period or a referral process) and may track [outcome goals](glossary.md) and milestones to measure impact beyond simple activity counts.
 
+Facilities transfer document types, field templates, time windows and
+quick templates as a configuration package. Facility administrators
+review the proposed changes, download the previous configuration and
+choose how to handle existing definitions. Copies give variants their
+own slugs. Operational records stay with their facility.
+
 ### Facility modules
+
+Time budget plans contact time in hours and minutes. Cases, outcome goals
+and milestones can each have a budget. Contacts can be linked to an
+episode, a goal or a milestone. The contact time report groups minutes by
+contact type and shows billable and case-linked subtotals. Hourly rates,
+amounts, cost approvals and invoices belong in a billing system. Staff
+performance or conduct monitoring is outside the purpose of the report.
 
 Application support can enable People, Cases, Episodes, Outcome goals, Tasks, Files and Handover per facility. Cases depend on People. Episodes and Outcome goals depend on Cases. In anonymous mode, staff record contacts without linking a person. Facility leads can handle data subject rights for retained records in the Data protection area. Re-enabling a module restores its saved submodule settings. The offline app adopts current module settings when it next synchronizes.
 
@@ -393,5 +406,5 @@ The largest collective pre-release to date — the configurability milestones M0
 
 <!-- translation-source: docs/fachkonzept-anlaufstelle.md -->
 <!-- translation-version: v0.99.12 -->
-<!-- source-hash: 300374ec753d4ad5fb79e0485a6ccc709f7970ad -->
+<!-- source-hash: 0300e8e80c2354ecf26ba2783e7ddad9734f07cd -->
 <!-- translation-date: 2026-12-01 -->

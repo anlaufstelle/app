@@ -341,6 +341,11 @@ def stopwatch_attributes(slug=None):
 class DynamicEventDataForm(DynamicDataForm):
     """Dynamische Felder für Ereignisse und ihre Bearbeitung."""
 
+    @property
+    def billable_selection(self) -> bool | None:
+        value = self.data.get("_is_billable")
+        return {"true": True, "false": False}.get(value) if isinstance(value, str) else None
+
     def __init__(self, *args, allow_tally_answers=False, **kwargs):
         super().__init__(*args, **kwargs)
         # Only while capturing a new contact: saving stops a running measurement,

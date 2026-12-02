@@ -1,18 +1,20 @@
 """Service layer for OutcomeGoal and Milestone CRUD."""
 
 import logging
+from collections import defaultdict
 
 from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 
-from core.models import Activity, AuditLog
+from core.models import Activity, AuditLog, Event, Settings
 from core.models.outcome import Milestone, OutcomeGoal
-from core.modules import ensure_module_enabled
+from core.modules import active_modules, ensure_module_enabled
 from core.services.audit import audit_event
 from core.services.audit.diff import changed_fields_vs_db
 from core.services.case.state_contract import (
+    assert_time_budget_editable,
     lock_case_for_write,
     lock_goal_for_status_change,
     lock_goal_for_write,
@@ -20,8 +22,93 @@ from core.services.case.state_contract import (
     lock_milestone_for_write,
 )
 from core.services.dashboard import log_activity
+from core.services.form_state import require_form_state, sign_form_state
 
 logger = logging.getLogger(__name__)
+
+
+def goal_contact_context(case, user, *, show_time_budget=False) -> dict:
+    """Build the case's goal and contact lists using only visible records."""
+    from core.services.case.time_budget import contact_duration, summarize_contact_time, visible_duration_slugs
+    from core.services.events.case_assignment import assignable_cases
+
+    goals = list(case.goals.prefetch_related("milestones"))
+    if not goals:
+        return {"goals": goals}
+    contacts = list(
+        Event.objects.visible_to(user)
+        .filter(facility_id=case.facility_id, case=case, is_deleted=False)
+        .select_related("document_type")
+        .order_by("-occurred_at", "pk")
+    )
+    slugs = visible_duration_slugs(case.facility_id, user)
+    has_duration_field = any(slugs.values())
+    by_goal = defaultdict(list)
+    by_milestone = defaultdict(list)
+    for contact in contacts:
+        contact.duration_minutes = contact_duration(contact.data_json, slugs.get(contact.document_type_id))
+        if contact.milestone_id is not None:
+            by_milestone[contact.milestone_id].append(contact)
+        elif contact.goal_id is not None:
+            by_goal[contact.goal_id].append(contact)
+    for goal in goals:
+        goal.contacts = by_goal[goal.pk]
+        milestones = goal.milestones.all()
+        for milestone in milestones:
+            milestone.contacts = by_milestone[milestone.pk]
+            milestone.form_state = milestone_form_state_token(milestone, facility_id=case.facility_id)
+            if show_time_budget:
+                milestone.time_budget = summarize_contact_time(
+                    milestone.time_budget_minutes,
+                    ((contact.duration_minutes, contact.is_billable) for contact in milestone.contacts),
+                    has_duration_field=has_duration_field,
+                )
+        if show_time_budget:
+            goal_contacts = goal.contacts + [contact for milestone in milestones for contact in milestone.contacts]
+            goal.time_budget = summarize_contact_time(
+                goal.time_budget_minutes,
+                ((contact.duration_minutes, contact.is_billable) for contact in goal_contacts),
+                has_duration_field=has_duration_field,
+            )
+            goal.milestone_budgets_exceed_plan = (
+                goal.time_budget_minutes is not None
+                and sum(milestone.time_budget_minutes or 0 for milestone in milestones) > goal.time_budget_minutes
+            )
+    can_change = bool(contacts) and assignable_cases(case.facility, user).filter(pk=case.pk).exists()
+    context = {
+        "goals": goals,
+        "goal_candidate_contacts": contacts,
+        "can_change_goal_contacts": can_change,
+    }
+    if show_time_budget:
+        context["goal_budgets_exceed_case_plan"] = (
+            case.time_budget_minutes is not None
+            and sum(goal.time_budget_minutes or 0 for goal in goals) > case.time_budget_minutes
+        )
+    return context
+
+
+_BUDGET_UNSET = object()
+_MILESTONE_FORM_FIELDS = frozenset({"title", "time_budget_minutes"})
+_MILESTONE_FORM_SALT = "core.milestone.form_state"
+
+
+def _budget_change(model, facility_id, value):
+    if value is _BUDGET_UNSET:
+        return {}
+    settings_row = Settings.objects.filter(facility_id=facility_id).select_for_update(no_key=True).first()
+    if not {"time_budget", "goals"} <= active_modules(settings_row):
+        return {}
+    return {"time_budget_minutes": model._meta.get_field("time_budget_minutes").clean(value, None)}
+
+
+def milestone_form_state_token(milestone, *, facility_id=None):
+    return sign_form_state(
+        milestone,
+        fields=_MILESTONE_FORM_FIELDS,
+        salt=_MILESTONE_FORM_SALT,
+        facility_id=facility_id if facility_id is not None else milestone.goal.case.facility_id,
+    )
 
 
 def _validated_title(title):
@@ -35,7 +122,7 @@ def _validated_title(title):
 
 
 @transaction.atomic
-def create_goal(case, user, title, description=""):
+def create_goal(case, user, title, description="", *, time_budget_minutes=_BUDGET_UNSET):
     """Create a new OutcomeGoal for a case.
 
     Art.-18-Gate (Refs #2045): Wirkungsziele und Meilensteine sind Inhalt der
@@ -52,20 +139,24 @@ def create_goal(case, user, title, description=""):
     """
     _assert_actor_facility(user, case.facility_id)
     ensure_module_enabled(case.facility_id, "goals")
+    budget = _budget_change(OutcomeGoal, case.facility_id, time_budget_minutes)
     locked_case = lock_case_for_write(case)
+    if budget.get("time_budget_minutes") is not None:
+        assert_time_budget_editable(locked_case)
     title = _validated_title(title)
     goal = OutcomeGoal(
         case=locked_case,
         title=title,
         description=description,
         created_by=user,
+        **budget,
     )
     goal.save()
     return goal
 
 
 @transaction.atomic
-def update_goal(goal, user, title=None, description=None):
+def update_goal(goal, user, title=None, description=None, *, time_budget_minutes=_BUDGET_UNSET):
     """Update mutable fields on a goal (title, description) + AuditLog.
 
     Refs #1959: ``user`` ist neu und Pflicht — ohne Akteur kann
@@ -94,11 +185,12 @@ def update_goal(goal, user, title=None, description=None):
     Einrichtung der Akte kommt aus einer ungesperrten Wertelesung (Muster
     :func:`create_milestone`).
     """
-    _assert_actor_facility(
-        user, OutcomeGoal.objects.filter(pk=goal.pk).values_list("case__facility_id", flat=True).first()
-    )
-    lock_goal_for_write(goal)
-    fields = {}
+    facility_id = OutcomeGoal.objects.filter(pk=goal.pk).values_list("case__facility_id", flat=True).first()
+    _assert_actor_facility(user, facility_id)
+    fields = _budget_change(OutcomeGoal, facility_id, time_budget_minutes)
+    locked = lock_goal_for_write(goal)
+    if fields.get("time_budget_minutes", locked.time_budget_minutes) != locked.time_budget_minutes:
+        assert_time_budget_editable(locked.case)
     if title is not None:
         fields["title"] = _validated_title(title)
     if description is not None:
@@ -196,7 +288,43 @@ def _assert_actor_facility(user, facility_id) -> None:
 
 
 @transaction.atomic
-def create_milestone(goal, user, title, sort_order=0):
+def set_event_goal(case, event, user, *, goal=None, milestone=None):
+    """Replace a contact's single goal link under the case-link write contract."""
+    from core.services.case.cases import lock_case_contact_for_link
+
+    locked, current_case = lock_case_contact_for_link(case, event, user, feature="goals")
+
+    goal_id = goal.pk if goal is not None else None
+    milestone_id = milestone.pk if milestone is not None else None
+    # The locked case serializes goal and milestone writes.
+    if goal_id is not None and not OutcomeGoal.objects.filter(pk=goal_id, case=current_case).exists():
+        raise ValidationError(_("Das Wirkungsziel gehört nicht zu diesem Fall."))
+    if milestone_id is not None and not Milestone.objects.filter(pk=milestone_id, goal_id=goal_id).exists():
+        raise ValidationError(_("Der Meilenstein gehört nicht zu diesem Wirkungsziel."))
+    if (locked.goal_id, locked.milestone_id) == (goal_id, milestone_id):
+        return locked
+
+    detail_goal_id = goal_id if goal_id is not None else locked.goal_id
+    detail_milestone_id = milestone_id if goal_id is not None else locked.milestone_id
+    locked.goal_id = goal_id
+    locked.milestone_id = milestone_id
+    locked.save(update_fields=["goal", "milestone", "updated_at"])
+    audit_event(
+        AuditLog.Action.EVENT_GOAL_ASSIGNED if goal_id is not None else AuditLog.Action.EVENT_GOAL_REMOVED,
+        user=user,
+        facility=current_case.facility,
+        target_obj=locked,
+        detail={
+            "case_id": str(current_case.pk),
+            "goal_id": str(detail_goal_id),
+            "milestone_id": str(detail_milestone_id) if detail_milestone_id is not None else None,
+        },
+    )
+    return locked
+
+
+@transaction.atomic
+def create_milestone(goal, user, title, sort_order=0, *, time_budget_minutes=_BUDGET_UNSET):
     """Create a new Milestone for a goal.
 
     ``user`` ist der Akteur (Refs #2358): seine Einrichtung wird vor jeder
@@ -212,15 +340,50 @@ def create_milestone(goal, user, title, sort_order=0):
     facility_id = OutcomeGoal.objects.filter(pk=goal.pk).values_list("case__facility_id", flat=True).first()
     _assert_actor_facility(user, facility_id)
     ensure_module_enabled(facility_id, "goals")
+    budget = _budget_change(Milestone, facility_id, time_budget_minutes)
     locked_goal = lock_goal_for_write(goal)
+    if budget.get("time_budget_minutes") is not None:
+        assert_time_budget_editable(locked_goal.case)
     title = _validated_title(title)
     milestone = Milestone(
         goal=locked_goal,
         title=title,
         sort_order=sort_order,
+        **budget,
     )
     milestone.save()
     return milestone
+
+
+@transaction.atomic
+def update_milestone(milestone, user, *, title, basis_token, time_budget_minutes=_BUDGET_UNSET):
+    facility_id = Milestone.objects.filter(pk=milestone.pk).values_list("goal__case__facility_id", flat=True).first()
+    _assert_actor_facility(user, facility_id)
+    budget = _budget_change(Milestone, facility_id, time_budget_minutes)
+    locked = lock_milestone_for_write(milestone)
+    require_form_state(
+        basis_token,
+        locked,
+        fields=_MILESTONE_FORM_FIELDS,
+        salt=_MILESTONE_FORM_SALT,
+        facility_id=facility_id,
+    )
+    fields = {"title": _validated_title(title), **budget}
+    changed = [field for field, value in fields.items() if getattr(locked, field) != value]
+    if "time_budget_minutes" in changed:
+        assert_time_budget_editable(locked.goal.case)
+    if changed:
+        for field in changed:
+            setattr(locked, field, fields[field])
+        locked.save(update_fields=changed)
+        audit_event(
+            AuditLog.Action.MILESTONE_UPDATE,
+            user=user,
+            facility=locked.goal.case.facility,
+            target_obj=locked,
+            detail={"case_id": str(locked.goal.case_id), "changed_fields": changed},
+        )
+    return locked
 
 
 @transaction.atomic
@@ -275,6 +438,10 @@ def delete_milestone(milestone, user):
     locked = lock_milestone_for_write(milestone)
     case = locked.goal.case
     facility = case.facility
+    from core.retention.legal_holds import assert_record_unheld
+
+    for contact in locked.linked_events.for_facility(facility).select_for_update().order_by("pk"):
+        assert_record_unheld(contact)
     milestone_pk = str(locked.pk)
     audit_event(
         AuditLog.Action.MILESTONE_DELETE,

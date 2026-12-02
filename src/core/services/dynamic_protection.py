@@ -107,7 +107,7 @@ def _has_exclusive_gate(facility_id):
 
 
 @contextmanager
-def configuration_batch(facility_id):
+def configuration_batch(facility_id, *, allow_rewrite=None):
     """Defer package rewrites only within the same facility and transaction under an already-held exclusive gate.
 
     The caller takes the exclusive gate before entering and retains it through
@@ -136,8 +136,9 @@ def configuration_batch(facility_id):
                 targets = (
                     DocumentType.objects.for_facility(facility_id).filter(pk__in=batch.document_type_ids).order_by("pk")
                 )
-                batch.flushing = True
-                rewrite_dynamic_records(targets)
+                if allow_rewrite is None or allow_rewrite(targets):
+                    batch.flushing = True
+                    rewrite_dynamic_records(targets)
         finally:
             batch.document_type_ids.clear()
             _configuration_batch.reset(token)

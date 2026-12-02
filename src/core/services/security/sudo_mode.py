@@ -22,7 +22,7 @@ from urllib.parse import urlencode, urlsplit
 from django.conf import settings
 from django.http import HttpRequest, HttpResponse, HttpResponseRedirect
 from django.shortcuts import redirect
-from django.urls import Resolver404, resolve, reverse
+from django.urls import Resolver404, get_script_prefix, resolve, reverse
 
 from core.services.security.session_rotation import rotate_session_after_privilege_gain
 
@@ -131,11 +131,17 @@ def _sudo_return_path(request: HttpRequest, fallback: str | None = None, *, view
         return request.get_full_path()
 
     target = safe_redirect_path(fallback)
+    path = urlsplit(target).path
+    prefix = get_script_prefix().rstrip("/")
+    home = f"{prefix}/"
+    # Reverse returns the installed URL. The resolver sees only PATH_INFO.
+    if prefix and not path.startswith(home):
+        return home
     try:
-        target_view = resolve(urlsplit(target).path).func
+        target_view = resolve(path[len(prefix) :]).func
     except Resolver404:
-        return "/"
-    return target if _supports_get(getattr(target_view, "view_class", None)) else "/"
+        return home
+    return target if _supports_get(getattr(target_view, "view_class", None)) else home
 
 
 def sudo_redirect_if_required(request, *, sudo_return_url: str | None = None, view=None) -> HttpResponseRedirect | None:

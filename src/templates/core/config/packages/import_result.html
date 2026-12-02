@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% load i18n nav_tags %}
+
+{% block title %}{% trans "Paket angewendet" %} – Anlaufstelle{% endblock %}
+
+{% block content %}
+<h1 class="mb-6 text-[22px] font-bold text-ink">{% trans "Paket angewendet" %}</h1>
+{% subnav "verwaltung" %}
+<div class="card max-w-4xl space-y-3 p-5">
+    {% include "core/config/packages/_report.html" %}
+    {% if document_types %}
+    <ul class="space-y-1 text-sm">
+        {% for kind in document_types %}<li><a class="text-accent hover:underline" href="{% url 'core:config_doctype_detail' kind.pk %}">{{ kind.name }}</a></li>{% endfor %}
+    </ul>
+    {% endif %}
+    <a class="inline-flex min-h-11 items-center text-sm text-accent hover:underline" href="{% url 'core:config_package_list' %}">{% trans "Konfigurationspakete" %}</a>
+</div>
+{% endblock %}

@@ -2,7 +2,7 @@
 msgid ""
 msgstr ""
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-29 19:50+0100\n"
+"POT-Creation-Date: 2026-12-01 11:08+0100\n"
 "Language: de\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
@@ -18506,6 +18506,373 @@ msgstr "Ist und Rest beruhen auf den Kontakten, die Ihre Rolle sehen darf."
 msgid "Bitte zuerst einen Dokumentationstyp wählen. Danach lässt sich der Artikel speichern."
 msgstr "Bitte zuerst einen Dokumentationstyp wählen. Danach lässt sich der Artikel speichern."
 
-#: src/core/models/field_template.py:15
+msgid "Das Wirkungsziel gehört nicht zu diesem Fall."
+msgstr "Das Wirkungsziel gehört nicht zu diesem Fall."
+
+msgid "Der Meilenstein gehört nicht zu diesem Wirkungsziel."
+msgstr "Der Meilenstein gehört nicht zu diesem Wirkungsziel."
+
+msgid "Kontakt auswählen"
+msgstr "Kontakt auswählen"
+
+msgid "Kontakt einem Wirkungsziel zugeordnet"
+msgstr "Kontakt einem Wirkungsziel zugeordnet"
+
+msgid "Kontakt vom Wirkungsziel gelöst"
+msgstr "Kontakt vom Wirkungsziel gelöst"
+
+msgid "Kontakt wurde vom Wirkungsziel gelöst."
+msgstr "Kontakt wurde vom Wirkungsziel gelöst."
+
+msgid "Kontakt wurde zugeordnet."
+msgstr "Kontakt wurde zugeordnet."
+
+msgid "Kontakt zuordnen"
+msgstr "Kontakt zuordnen"
+
+msgid "Ohne Meilenstein"
+msgstr "Ohne Meilenstein"
+
+msgid "Vom Wirkungsziel lösen"
+msgstr "Vom Wirkungsziel lösen"
+
+msgid "Die Budgets der Meilensteine überschreiten das Zeitbudget des Wirkungsziels."
+msgstr "Die Budgets der Meilensteine überschreiten das Zeitbudget des Wirkungsziels."
+
+msgid "Die Budgets der Wirkungsziele überschreiten das Zeitbudget des Falls."
+msgstr "Die Budgets der Wirkungsziele überschreiten das Zeitbudget des Falls."
+
+msgid "Meilenstein aktualisiert"
+msgstr "Meilenstein aktualisiert"
+
+msgid "Meilenstein bearbeiten"
+msgstr "Meilenstein bearbeiten"
+
+msgid "Abrechenbar"
+msgstr "Abrechenbar"
+
+msgid "Davon abrechenbar"
+msgstr "Davon abrechenbar"
+
+msgid "Dieses Kennzeichen dient nur der Auswertung."
+msgstr "Dieses Kennzeichen dient nur der Auswertung."
+
+msgid "Neue Kontakte als abrechenbar vorbelegen"
+msgstr "Neue Kontakte als abrechenbar vorbelegen"
+
+msgid "Davon mit Fallbezug"
+msgstr "Davon mit Fallbezug"
+
+msgid "Kontaktart"
+msgstr "Kontaktart"
+
+msgid "Minuten gesamt"
+msgstr "Minuten gesamt"
+
+msgid "Summiert dokumentierte Minuten nach Kontaktart, Abrechenbarkeit und Fallbezug."
+msgstr "Summiert dokumentierte Minuten nach Kontaktart, Abrechenbarkeit und Fallbezug."
+
+msgid "Zeitauswertung"
+msgstr "Zeitauswertung"
+
+msgid "Die Episode gehört nicht zu diesem Fall."
+msgstr "Die Episode gehört nicht zu diesem Fall."
+
+msgid "Episode auswählen"
+msgstr "Episode auswählen"
+
+#: src/templates/core/cases/partials/episode_list.html:79
+#, python-format
+msgid "Erfasste Kontaktzeit %(minutes)s Min."
+msgstr "Erfasste Kontaktzeit %(minutes)s Min."
+
+msgid "Kontakt einer Episode zugeordnet"
+msgstr "Kontakt einer Episode zugeordnet"
+
+msgid "Kontakt von der Episode gelöst"
+msgstr "Kontakt von der Episode gelöst"
+
+msgid "Kontakt wurde von der Episode gelöst."
+msgstr "Kontakt wurde von der Episode gelöst."
+
+msgid "Von der Episode lösen"
+msgstr "Von der Episode lösen"
+
+msgid "Alle Zeitbudgets"
+msgstr "Alle Zeitbudgets"
+
+msgid "Auslastung"
+msgstr "Auslastung"
+
+msgid "Budget verfügbar"
+msgstr "Budget verfügbar"
+
+msgid "Fast aufgebraucht"
+msgstr "Fast aufgebraucht"
+
+msgid "Höchste Auslastung zuerst"
+msgstr "Höchste Auslastung zuerst"
+
+msgid "Keine Dauer verfügbar"
+msgstr "Keine Dauer verfügbar"
+
+msgid "Mit Zeitbudget"
+msgstr "Mit Zeitbudget"
+
+msgid "Nach Auslastung sortieren"
+msgstr "Nach Auslastung sortieren"
+
+msgid "Niedrigste Auslastung zuerst"
+msgstr "Niedrigste Auslastung zuerst"
+
+msgid "Zeitbudget überschritten"
+msgstr "Zeitbudget überschritten"
+
+msgid "Überschritten"
+msgstr "Überschritten"
+
+msgid "Bei aktivem Zeitbudget zeigt die Fallliste Soll, Ist, Rest und den Budgetstand."
+msgstr "Bei aktivem Zeitbudget zeigt die Fallliste Soll, Ist, Rest und den Budgetstand."
+
+msgid "Kontakte lassen sich einer Episode, einem Wirkungsziel oder einem Meilenstein zuordnen."
+msgstr "Kontakte lassen sich einer Episode, einem Wirkungsziel oder einem Meilenstein zuordnen."
+
+msgid "Bei aktivem Zeitbudget dient die Zeitauswertung der Fallarbeit und fasst Kontaktzeiten nach Kontaktart zusammen."
+msgstr "Bei aktivem Zeitbudget dient die Zeitauswertung der Fallarbeit und fasst Kontaktzeiten nach Kontaktart zusammen."
+
+msgid "Bei aktivem Zeitbudget: Kontaktdauer, Fallbudget, Zielbezug und Kennzeichnung als abrechenbar"
+msgstr "Bei aktivem Zeitbudget: Kontaktdauer, Fallbudget, Zielbezug und Kennzeichnung als abrechenbar"
+
+msgid "Änderungen am Zeitbudget sind nur bei offenen Fällen möglich."
+msgstr "Änderungen am Zeitbudget sind nur bei offenen Fällen möglich."
+
+#: src/core/forms/packages.py:53
+#, python-format
+msgid "%(name)s (inaktiv)"
+msgstr "%(name)s (inaktiv)"
+
+#: src/core/forms/packages.py:37
+#, python-format
+msgid "%(type)s mit %(fields)s"
+msgstr "%(type)s mit %(fields)s"
+
+msgid "Als Paket exportieren"
+msgstr "Als Paket exportieren"
+
+msgid "Der Dokumentationstyp konnte nicht angewendet werden."
+msgstr "Der Dokumentationstyp konnte nicht angewendet werden."
+
+msgid "Die Auswahl enthält keine Konfigurationsobjekte."
+msgstr "Die Auswahl enthält keine Konfigurationsobjekte."
+
+msgid "Die Vorbelegung wurde ganz oder teilweise verworfen."
+msgstr "Die Vorbelegung wurde ganz oder teilweise verworfen."
+
+msgid "Die Zuordnung im Bestand ist mehrdeutig."
+msgstr "Die Zuordnung im Bestand ist mehrdeutig."
+
+msgid "Ein Paket enthält Dokumentationstypen, Feldvorlagen, Zeitfenster und Schnellvorlagen."
+msgstr "Ein Paket enthält Dokumentationstypen, Feldvorlagen, Zeitfenster und Schnellvorlagen."
+
+msgid "Einzelne Typen und Feldvorlagen"
+msgstr "Einzelne Typen und Feldvorlagen"
+
+msgid "Fall- und Personendaten sowie Einrichtungseinstellungen gehören zum jeweiligen Einrichtungsbestand."
+msgstr "Fall- und Personendaten sowie Einrichtungseinstellungen gehören zum jeweiligen Einrichtungsbestand."
+
+#: src/core/packages/loader.py:240
+#, python-format
+msgid "Für diese Schutzänderung müssen %(count)s Datensätze neu geprüft werden. Verwenden Sie load_package."
+msgstr "Für diese Schutzänderung müssen %(count)s Datensätze neu geprüft werden. Verwenden Sie load_package."
+
+msgid "Ganze Konfiguration"
+msgstr "Ganze Konfiguration"
+
+#: src/core/services/packages/apply.py:75
+#, python-format
+msgid "Im Browser sind höchstens %(limit)s Konfigurationsobjekte je Paket erlaubt."
+msgstr "Im Browser sind höchstens %(limit)s Konfigurationsobjekte je Paket erlaubt."
+
+msgid "Keine Feldvorlagen vorhanden."
+msgstr "Keine Feldvorlagen vorhanden."
+
+msgid "Konfigurationspaket angewendet"
+msgstr "Konfigurationspaket angewendet"
+
+msgid "Konfigurationspaket exportiert"
+msgstr "Konfigurationspaket exportiert"
+
+msgid "Konfigurationspakete"
+msgstr "Konfigurationspakete"
+
+msgid "Optionen"
+msgstr "Optionen"
+
+msgid "Paket exportieren"
+msgstr "Paket exportieren"
+
+msgid "Schnellvorlagen mitnehmen"
+msgstr "Schnellvorlagen mitnehmen"
+
+msgid "Umfang"
+msgstr "Umfang"
+
+msgid "Vorbelegte Werte mitnehmen"
+msgstr "Vorbelegte Werte mitnehmen"
+
+msgid "Wählen Sie mindestens einen Typ oder eine Feldvorlage aus."
+msgstr "Wählen Sie mindestens einen Typ oder eine Feldvorlage aus."
+
+msgid "YAML herunterladen"
+msgstr "YAML herunterladen"
+
+msgid "Zeitfenster mitnehmen"
+msgstr "Zeitfenster mitnehmen"
+
+#: src/templates/core/config/packages/export.html:58
+#, python-format
+msgid "%(count)s Schnellvorlage Ihrer Einrichtung enthält vorbelegte Werte."
+msgid_plural "%(count)s Schnellvorlagen Ihrer Einrichtung enthalten vorbelegte Werte."
+msgstr[0] "%(count)s Schnellvorlage Ihrer Einrichtung enthält vorbelegte Werte."
+msgstr[1] "%(count)s Schnellvorlagen Ihrer Einrichtung enthalten vorbelegte Werte."
+
+#, python-format
+msgid "%(created)s neu · %(updated)s geändert · %(kept)s behalten · %(unchanged)s unverändert"
+msgstr "%(created)s neu · %(updated)s geändert · %(kept)s behalten · %(unchanged)s unverändert"
+
+msgid "Angleichen"
+msgstr "Angleichen"
+
+msgid "Aufbewahrungsfrist übernehmen"
+msgstr "Aufbewahrungsfrist übernehmen"
+
+msgid "Auswahl ändern"
+msgstr "Auswahl ändern"
+
+msgid "Behalten"
+msgstr "Behalten"
+
+#, python-format
+msgid "Betroffene Datensätze · %(count)s"
+msgstr "Betroffene Datensätze · %(count)s"
+
+msgid "Die Importvorschau ist abgelaufen oder ungültig. Laden Sie das Paket erneut hoch."
+msgstr "Die Importvorschau ist abgelaufen oder ungültig. Laden Sie das Paket erneut hoch."
+
+msgid "Die Konfiguration hat sich geändert. Prüfen Sie die aktualisierte Vorschau."
+msgstr "Die Konfiguration hat sich geändert. Prüfen Sie die aktualisierte Vorschau."
+
+msgid "Feldzuordnungen"
+msgstr "Feldzuordnungen"
+
+msgid "Import auswählen"
+msgstr "Import auswählen"
+
+msgid "Importvorschau"
+msgstr "Importvorschau"
+
+msgid "Paket angewendet"
+msgstr "Paket angewendet"
+
+msgid "Paket anwenden"
+msgstr "Paket anwenden"
+
+msgid "Paket importieren"
+msgstr "Paket importieren"
+
+msgid "Paket prüfen"
+msgstr "Paket prüfen"
+
+#, python-format
+msgid "Paket-YAML ist ungültig. %(reason)s"
+msgstr "Paket-YAML ist ungültig. %(reason)s"
+
+msgid "Paketdatei"
+msgstr "Paketdatei"
+
+msgid "Sicherung herunterladen"
+msgstr "Sicherung herunterladen"
+
+msgid "Vorhandene Konfiguration"
+msgstr "Vorhandene Konfiguration"
+
+msgid "Vorschau erstellen"
+msgstr "Vorschau erstellen"
+
+msgid "YAML-Datei in UTF-8 mit höchstens 512 KiB."
+msgstr "YAML-Datei in UTF-8 mit höchstens 512 KiB."
+
+msgid "Zurückgehaltene Aufbewahrungsfristen"
+msgstr "Zurückgehaltene Aufbewahrungsfristen"
+
+#, python-format
+msgid "%(name)s (Standardtyp)"
+msgstr "%(name)s (Standardtyp)"
+
+#, python-format
+msgid "%(name)s – bereits vorhanden"
+msgstr "%(name)s – bereits vorhanden"
+
+#, python-format
+msgid "%(name)s – neu"
+msgstr "%(name)s – neu"
+
+msgid "Aus dem Katalog übernehmen"
+msgstr "Aus dem Katalog übernehmen"
+
+msgid "Unverändert"
+msgstr "Unverändert"
+
+msgid "Bedingungen und eigene Feldvorlagen benötigen Feldzuordnungen."
+msgstr "Bedingungen und eigene Feldvorlagen benötigen Feldzuordnungen."
+
+msgid "Der Dokumentationstyp ist nicht mehr verfügbar."
+msgstr "Der Dokumentationstyp ist nicht mehr verfügbar."
+
+msgid "Die Kopie würde bestehende Konfiguration ändern."
+msgstr "Die Kopie würde bestehende Konfiguration ändern."
+
+msgid "Dieser Name ist bereits vergeben."
+msgstr "Dieser Name ist bereits vergeben."
+
+msgid "Dokumentationstyp kopieren"
+msgstr "Dokumentationstyp kopieren"
+
+msgid "Feldgruppen und Zuordnungen"
+msgstr "Feldgruppen und Zuordnungen"
+
+msgid "Feldvorlagen als eigene Kopien"
+msgstr "Feldvorlagen als eigene Kopien"
+
+msgid "Geteilte Vorlagen wirken bei Änderungen auf beide Typen. Kopien behalten den Berichtsschlüssel."
+msgstr "Geteilte Vorlagen wirken bei Änderungen auf beide Typen. Kopien behalten den Berichtsschlüssel."
+
+msgid "In die Kopie übernehmen"
+msgstr "In die Kopie übernehmen"
+
+#, python-format
+msgid "Inaktive Kopie mit %(fields)s Feldzuordnungen angelegt."
+msgstr "Inaktive Kopie mit %(fields)s Feldzuordnungen angelegt."
+
+msgid "Kopie anlegen"
+msgstr "Kopie anlegen"
+
+#, python-format
+msgid "Vorlage „%(name)s“. Die Kopie beginnt inaktiv."
+msgstr "Vorlage „%(name)s“. Die Kopie beginnt inaktiv."
+
+msgid "Als Kopie importieren"
+msgstr "Als Kopie importieren"
+
+msgid "Der Name einer kopierten Feldvorlage erscheint als Beschriftung im Formular."
+msgstr "Der Name einer kopierten Feldvorlage erscheint als Beschriftung im Formular."
+
+msgid "Die Werte der beiden Feldvorlagen werden unter eigenen Slugs gespeichert und getrennt ausgewertet."
+msgstr "Die Werte der beiden Feldvorlagen werden unter eigenen Slugs gespeichert und getrennt ausgewertet."
+
+msgid "Wenn Sie ein abweichendes Paket erneut importieren, entstehen weitere Kopien."
+msgstr "Wenn Sie ein abweichendes Paket erneut importieren, entstehen weitere Kopien."
+
+#: src/core/models/field_template.py:14
 msgid "Die Verschlüsselung dieser Feldvorlage kann nicht abgeschaltet werden."
 msgstr "Die Verschlüsselung dieser Feldvorlage kann nicht abgeschaltet werden."

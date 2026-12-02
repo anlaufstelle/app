@@ -19,6 +19,9 @@ Der Templatetag ``core.templatetags.history_tags.compute_diff`` ist nur noch
 ein duenner Wrapper um :func:`compute_event_diff`.
 """
 
+from django.utils.translation import gettext
+
+from core.models.event import BILLABLE_HISTORY_KEY
 from core.services.compliance import effective_sensitivity, user_can_see_field
 from core.services.dynamic_data import is_file_marker
 from core.services.file_vault.encryption import safe_decrypt
@@ -78,6 +81,8 @@ def _display_value(value, is_encrypted, *, restricted=False, may_decrypt=False):
 
 def _resolve_label(slug, slug_info):
     """Resolve a slug to a human-readable label."""
+    if slug == BILLABLE_HISTORY_KEY:
+        return gettext("Abrechenbar")
     info = slug_info.get(slug)
     if info:
         return info["name"]

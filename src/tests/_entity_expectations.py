@@ -211,6 +211,7 @@ CASE = EntitySpec(
         "deleted_at",
         "deleted_by",
         "anonymized_at",
+        "time_budget_minutes",
     ),
     doctype_fixtures=(
         ("form", "doc_type_case_form"),

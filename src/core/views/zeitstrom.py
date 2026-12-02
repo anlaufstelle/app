@@ -375,6 +375,7 @@ class ZeitstromView(AssistantOrAboveRequiredMixin, TemplateView):
 
         # URLs and watch validators stay at the HTTP boundary.
         context["tally_next"] = f"{self.request.path}?{urlencode(state.params)}"
+        context["tally_filter_state"] = state.params
         if context["tally_summary"] is not None:
             self._add_tally_action_urls(context["tally_summary"], state.params, context["tally_next"])
         context["zeitstrom_page_scope"] = build_zeitstrom_page_scope(user, facility)

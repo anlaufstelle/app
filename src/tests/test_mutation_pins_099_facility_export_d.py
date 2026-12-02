@@ -300,8 +300,11 @@ class TestSerializeEvent:
             "client_id",
             "case_id",
             "episode_id",
+            "goal_id",
+            "milestone_id",
             "document_type_id",
             "occurred_at",
+            "is_billable",
             "data_json",
             "is_anonymous",
             "created_by_id",
@@ -310,6 +313,9 @@ class TestSerializeEvent:
             "attachments",
         }
         assert row["occurred_at"] == sample_event.occurred_at.isoformat()
+        assert row["goal_id"] is None
+        assert row["milestone_id"] is None
+        assert row["is_billable"] is sample_event.is_billable
         assert row["is_anonymous"] == sample_event.is_anonymous
         assert row["created_at"] == sample_event.created_at.isoformat()
         assert row["updated_at"] == sample_event.updated_at.isoformat()

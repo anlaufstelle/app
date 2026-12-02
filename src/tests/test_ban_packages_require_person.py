@@ -18,7 +18,7 @@ from django.core.exceptions import ValidationError
 from django.db import IntegrityError, transaction
 from django.utils import timezone
 
-from core.models import Client, DocumentType, Event
+from core.models import Client, DocumentType, Event, QuickTemplate
 from core.packages.catalog import list_packages, parse_catalog_package
 from core.packages.loader import load_package
 from core.seed.events import seed_events_bulk
@@ -264,6 +264,7 @@ def test_seed_creates_no_ban_event_without_a_person(facility, package, slug):
         for i in range(8)
     ]
     load_package(facility, parse_catalog_package(package))
+    QuickTemplate.objects.filter(facility=facility).exclude(document_type__slug=slug).delete()
     DocumentType.objects.filter(facility=facility).exclude(slug=slug).delete()
 
     random.seed(2786)

@@ -77,7 +77,9 @@ _RESERVED_SLUGS: frozenset[str] = frozenset(
 )
 
 
-def generate_unique_slug(name: str, siblings_qs: models.QuerySet, max_length: int = 120) -> str:
+def generate_unique_slug(
+    name: str, siblings_qs: models.QuerySet, max_length: int = 120, *, reserved: frozenset[str] = frozenset()
+) -> str:
     """Generiert einen Slug aus ``name``, eindeutig innerhalb ``siblings_qs``.
 
     Modulweiter Helfer (M2, Refs #1058) — extrahiert aus den vormals fast
@@ -96,7 +98,7 @@ def generate_unique_slug(name: str, siblings_qs: models.QuerySet, max_length: in
         raise ValidationError(_("Name ergibt keinen gültigen Slug."))
     slug = base
     counter = 2
-    while siblings_qs.filter(slug=slug).exists():
+    while slug in reserved or siblings_qs.filter(slug=slug).exists():
         suffix = f"-{counter}"
         slug = f"{base[: max_length - len(suffix)].strip('-')}{suffix}"
         counter += 1

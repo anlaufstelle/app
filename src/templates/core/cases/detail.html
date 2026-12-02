@@ -102,6 +102,7 @@
         <div><dt class="text-ink-muted">{% trans "Soll" %}</dt><dd>{{ time_budget.planned|budget_duration }}</dd></div>
         {% if time_budget.has_duration_field %}
         <div><dt class="text-ink-muted">{% trans "Ist" %}</dt><dd>{{ time_budget.used|budget_duration }}</dd></div>
+        <div><dt class="text-ink-muted">{% trans "Davon abrechenbar" %}</dt><dd>{{ time_budget.billable|budget_duration }}</dd></div>
         <div><dt class="text-ink-muted">{% trans "Rest" %}</dt><dd>{{ time_budget.remaining|budget_duration }}</dd></div>
         {% endif %}
     </dl>

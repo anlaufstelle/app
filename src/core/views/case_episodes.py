@@ -10,6 +10,7 @@ from django.core.exceptions import ValidationError
 from django.db.models import Q
 from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 from django.utils.decorators import method_decorator
 from django.utils.translation import gettext_lazy as _
 from django.views import View
@@ -20,7 +21,9 @@ from core.models import Case, DocumentType
 from core.models.episode import Episode
 from core.retention.legal_holds import case_has_active_hold
 from core.services.case import cases_with_live_client, update_episode
-from core.services.case.episodes import close_episode, create_episode
+from core.services.case.cases import EventNotOnExpectedCaseError
+from core.services.case.episodes import close_episode, create_episode, set_event_episode
+from core.services.compliance import get_visible_event_or_404
 from core.services.dashboard.quick_templates import (
     apply_template,
     get_template_for_user,
@@ -115,6 +118,37 @@ class EpisodeTemplateCaseView(StaffRequiredMixin, EpisodesRequiredMixin, Paginat
                 "back_link": object_back_link("core:home", _("Startseite")),
             },
         )
+
+
+class EpisodeContactLinkView(StaffRequiredMixin, EpisodesRequiredMixin, View):
+    @method_decorator(ratelimit(key="user", rate=RATELIMIT_MUTATION, method="POST", block=True))
+    def post(self, request, case_pk):
+        case = get_scoped_object(cases_with_live_client(), request, pk=case_pk)
+        event_id = request.POST.get("event_id")
+        if not event_id:
+            messages.error(request, _("Kein Ereignis ausgewählt."))
+            return redirect("core:case_detail", pk=case.pk)
+
+        episode_id = request.POST.get("episode_id")
+        try:
+            contact = get_visible_event_or_404(request.user, request.current_facility, event_id)
+            episode = get_object_or_404(Episode, pk=episode_id, case=case, is_deleted=False) if episode_id else None
+        except ValidationError:
+            raise Http404 from None
+        if contact.case_id != case.pk:
+            raise Http404
+        try:
+            set_event_episode(case, contact, request.user, episode=episode)
+        except EventNotOnExpectedCaseError:
+            raise Http404 from None
+        except ValidationError as exc:
+            messages.error(request, _meldung(exc))
+        else:
+            messages.success(
+                request,
+                _("Kontakt wurde zugeordnet.") if episode is not None else _("Kontakt wurde von der Episode gelöst."),
+            )
+        return redirect(f"{reverse('core:case_detail', kwargs={'pk': case.pk})}#case-episodes")
 
 
 class EpisodeCreateView(StaffRequiredMixin, EpisodesRequiredMixin, View):

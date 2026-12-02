@@ -20,6 +20,9 @@ def is_ban_person_violation(exc) -> bool:
     return isinstance(exc, IntegrityError) and BAN_PERSON_TRIGGER_TAG in str(exc)
 
 
+BILLABLE_HISTORY_KEY = ":is_billable"  # Field template slugs cannot contain a colon.
+
+
 class Event(DynamicDataEncryptionMixin):
     """A single documentation event (contact, service, note, etc.)."""
 
@@ -68,6 +71,24 @@ class Event(DynamicDataEncryptionMixin):
         related_name="events",
         verbose_name=_("Episode"),
     )
+    goal = models.ForeignKey(
+        "core.OutcomeGoal",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="linked_events",
+        editable=False,
+        verbose_name=_("Wirkungsziel"),
+    )
+    milestone = models.ForeignKey(
+        "core.Milestone",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="linked_events",
+        editable=False,
+        verbose_name=_("Meilenstein"),
+    )
     created_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.SET_NULL,
@@ -108,6 +129,7 @@ class Event(DynamicDataEncryptionMixin):
         verbose_name=_("Erstellt über"),
     )
     occurred_at = models.DateTimeField(verbose_name=_("Zeitpunkt"))
+    is_billable = models.BooleanField(db_default=False, default=False, verbose_name=_("Abrechenbar"))
     data_json = models.JSONField(default=dict, verbose_name=_("Daten (JSON)"))
     # Refs #827 (C-60): expliziter Suchindex statt JSONB-icontains.
     # Enthaelt nur unverschluesselte Felder mit Default-Sensitivity (ohne

@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% load i18n nav_tags %}
+
+{% block title %}{% trans "Konfigurationspakete" %} – Anlaufstelle{% endblock %}
+
+{% block content %}
+<h1 class="mb-6 text-[22px] font-bold text-ink">{% trans "Konfigurationspakete" %}</h1>
+{% subnav "verwaltung" %}
+<div class="card max-w-3xl space-y-4 p-5">
+    <p class="text-sm text-ink">
+        {% trans "Ein Paket enthält Dokumentationstypen, Feldvorlagen, Zeitfenster und Schnellvorlagen." %}
+        {% trans "Fall- und Personendaten sowie Einrichtungseinstellungen gehören zum jeweiligen Einrichtungsbestand." %}
+    </p>
+    <div class="flex flex-wrap gap-2">
+    <a class="btn-primary inline-flex min-h-11 items-center px-4 py-2" href="{% url 'core:config_package_export' %}">
+        {% trans "Paket exportieren" %}
+    </a>
+    <a class="btn-secondary inline-flex min-h-11 items-center px-4 py-2" href="{% url 'core:config_package_import' %}">
+        {% trans "Paket importieren" %}
+    </a>
+    <a class="btn-secondary inline-flex min-h-11 items-center px-4 py-2" href="{% url 'core:config_package_catalog' %}">
+        {% trans "Aus dem Katalog übernehmen" %}
+    </a>
+    </div>
+</div>
+{% endblock %}

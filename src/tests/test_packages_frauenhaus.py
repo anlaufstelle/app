@@ -260,14 +260,14 @@ def test_setup_facility_installs_only_frauenhaus_and_exact_comfort_objects():
 
 
 def test_quick_templates_reference_only_normal_types_and_valid_active_options():
-    from core.services.facility_bootstrap import PACKAGE_COMFORT
+    from core.packages.catalog import parse_catalog_package
 
     package = parse_catalog_package("frauenhaus")
     types = {item.slug: item for item in package.document_types}
     fields = {item.slug: item for item in package.field_templates}
-    templates = PACKAGE_COMFORT["frauenhaus"].quick_templates
+    templates = parse_catalog_package("frauenhaus").quick_templates
 
-    assert [(item.document_type_slug, item.name, item.prefilled_data) for item in templates] == [
+    assert [(item.document_type, item.name, item.prefilled_data) for item in templates] == [
         (
             "anfrage",
             "Telefonische Anfrage Unterbringung",
@@ -276,7 +276,7 @@ def test_quick_templates_reference_only_normal_types_and_valid_active_options():
         ("notiz", "Belegstand vermerkt", {}),
     ]
     for item in templates:
-        doc_type = types[item.document_type_slug]
+        doc_type = types[item.document_type]
         assert doc_type.sensitivity == "normal"
         referenced = {ref.template_slug for ref in doc_type.field_refs}
         for field_slug, value in item.prefilled_data.items():

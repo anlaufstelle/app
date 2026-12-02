@@ -211,7 +211,8 @@ class TestHubTabRoleFilter:
         client.force_login(admin_user)
         content = client.get(reverse("core:verwaltung_uebersicht")).content.decode()
 
-        assert len(_pills(content)) == 9
+        assert len(_pills(content)) == 10
+        assert 'data-testid="subnav-tab-config-packages"' in content
         assert 'data-testid="subnav-tab-config-reports"' in content
         assert 'data-testid="subnav-tab-config-quick-templates"' in content
         assert 'data-testid="subnav-tab-config-time-filters"' in content

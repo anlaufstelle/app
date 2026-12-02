@@ -2,7 +2,7 @@
 msgid ""
 msgstr ""
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-29 19:50+0100\n"
+"POT-Creation-Date: 2026-12-01 11:08+0100\n"
 "Language: en\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
@@ -18414,6 +18414,373 @@ msgstr "Used and remaining time are based on the contacts your role may see."
 msgid "Bitte zuerst einen Dokumentationstyp wählen. Danach lässt sich der Artikel speichern."
 msgstr "Choose a document type first. Then the article can be saved."
 
-#: src/core/models/field_template.py:15
+msgid "Das Wirkungsziel gehört nicht zu diesem Fall."
+msgstr "The outcome goal does not belong to this case."
+
+msgid "Der Meilenstein gehört nicht zu diesem Wirkungsziel."
+msgstr "The milestone does not belong to this outcome goal."
+
+msgid "Kontakt auswählen"
+msgstr "Select contact"
+
+msgid "Kontakt einem Wirkungsziel zugeordnet"
+msgstr "Contact linked to an outcome goal"
+
+msgid "Kontakt vom Wirkungsziel gelöst"
+msgstr "Contact unlinked from an outcome goal"
+
+msgid "Kontakt wurde vom Wirkungsziel gelöst."
+msgstr "The contact was unlinked from the outcome goal."
+
+msgid "Kontakt wurde zugeordnet."
+msgstr "The contact was linked."
+
+msgid "Kontakt zuordnen"
+msgstr "Link contact"
+
+msgid "Ohne Meilenstein"
+msgstr "Without a milestone"
+
+msgid "Vom Wirkungsziel lösen"
+msgstr "Unlink from the outcome goal"
+
+msgid "Die Budgets der Meilensteine überschreiten das Zeitbudget des Wirkungsziels."
+msgstr "The milestone budgets exceed the outcome goal's time budget."
+
+msgid "Die Budgets der Wirkungsziele überschreiten das Zeitbudget des Falls."
+msgstr "The outcome goal budgets exceed the case's time budget."
+
+msgid "Meilenstein aktualisiert"
+msgstr "Milestone updated"
+
+msgid "Meilenstein bearbeiten"
+msgstr "Edit milestone"
+
+msgid "Abrechenbar"
+msgstr "Billable"
+
+msgid "Davon abrechenbar"
+msgstr "Of which billable"
+
+msgid "Dieses Kennzeichen dient nur der Auswertung."
+msgstr "This setting is used for reporting only."
+
+msgid "Neue Kontakte als abrechenbar vorbelegen"
+msgstr "Mark new contacts as billable by default"
+
+msgid "Davon mit Fallbezug"
+msgstr "Of which linked to a case"
+
+msgid "Kontaktart"
+msgstr "Contact type"
+
+msgid "Minuten gesamt"
+msgstr "Total minutes"
+
+msgid "Summiert dokumentierte Minuten nach Kontaktart, Abrechenbarkeit und Fallbezug."
+msgstr "Sums recorded minutes by contact type, billable setting and case reference."
+
+msgid "Zeitauswertung"
+msgstr "Contact time report"
+
+msgid "Die Episode gehört nicht zu diesem Fall."
+msgstr "The episode does not belong to this case."
+
+msgid "Episode auswählen"
+msgstr "Select episode"
+
+#: src/templates/core/cases/partials/episode_list.html:79
+#, python-format
+msgid "Erfasste Kontaktzeit %(minutes)s Min."
+msgstr "Recorded contact time %(minutes)s min."
+
+msgid "Kontakt einer Episode zugeordnet"
+msgstr "Contact linked to an episode"
+
+msgid "Kontakt von der Episode gelöst"
+msgstr "Contact unlinked from the episode"
+
+msgid "Kontakt wurde von der Episode gelöst."
+msgstr "The contact was unlinked from the episode."
+
+msgid "Von der Episode lösen"
+msgstr "Unlink from the episode"
+
+msgid "Alle Zeitbudgets"
+msgstr "All time budgets"
+
+msgid "Auslastung"
+msgstr "Utilization"
+
+msgid "Budget verfügbar"
+msgstr "Budget available"
+
+msgid "Fast aufgebraucht"
+msgstr "Nearly used"
+
+msgid "Höchste Auslastung zuerst"
+msgstr "Highest utilization first"
+
+msgid "Keine Dauer verfügbar"
+msgstr "No duration available"
+
+msgid "Mit Zeitbudget"
+msgstr "With time budget"
+
+msgid "Nach Auslastung sortieren"
+msgstr "Sort by utilization"
+
+msgid "Niedrigste Auslastung zuerst"
+msgstr "Lowest utilization first"
+
+msgid "Zeitbudget überschritten"
+msgstr "Time budget exceeded"
+
+msgid "Überschritten"
+msgstr "Exceeded"
+
+msgid "Bei aktivem Zeitbudget zeigt die Fallliste Soll, Ist, Rest und den Budgetstand."
+msgstr "With Time budget enabled, the case list shows planned, recorded and remaining time and the budget status."
+
+msgid "Kontakte lassen sich einer Episode, einem Wirkungsziel oder einem Meilenstein zuordnen."
+msgstr "Contacts can be linked to an episode, an outcome goal or a milestone."
+
+msgid "Bei aktivem Zeitbudget dient die Zeitauswertung der Fallarbeit und fasst Kontaktzeiten nach Kontaktart zusammen."
+msgstr "When time budget is enabled, the contact time report supports case work and summarizes recorded time by contact type."
+
+msgid "Bei aktivem Zeitbudget: Kontaktdauer, Fallbudget, Zielbezug und Kennzeichnung als abrechenbar"
+msgstr "With time budget enabled: contact duration, case budget, goal assignment and billable status"
+
+msgid "Änderungen am Zeitbudget sind nur bei offenen Fällen möglich."
+msgstr "Time budgets can be changed only in open cases."
+
+#: src/core/forms/packages.py:53
+#, python-format
+msgid "%(name)s (inaktiv)"
+msgstr "%(name)s (inactive)"
+
+#: src/core/forms/packages.py:37
+#, python-format
+msgid "%(type)s mit %(fields)s"
+msgstr "%(type)s with %(fields)s"
+
+msgid "Als Paket exportieren"
+msgstr "Export as a package"
+
+msgid "Der Dokumentationstyp konnte nicht angewendet werden."
+msgstr "The document type could not be applied."
+
+msgid "Die Auswahl enthält keine Konfigurationsobjekte."
+msgstr "The selection contains no configuration objects."
+
+msgid "Die Vorbelegung wurde ganz oder teilweise verworfen."
+msgstr "The preset was discarded in whole or in part."
+
+msgid "Die Zuordnung im Bestand ist mehrdeutig."
+msgstr "More than one existing entry matches."
+
+msgid "Ein Paket enthält Dokumentationstypen, Feldvorlagen, Zeitfenster und Schnellvorlagen."
+msgstr "A package contains document types, field templates, time windows, and quick templates."
+
+msgid "Einzelne Typen und Feldvorlagen"
+msgstr "Select types and field templates"
+
+msgid "Fall- und Personendaten sowie Einrichtungseinstellungen gehören zum jeweiligen Einrichtungsbestand."
+msgstr "Case records, personal records, and settings stay with the facility."
+
+#: src/core/packages/loader.py:240
+#, python-format
+msgid "Für diese Schutzänderung müssen %(count)s Datensätze neu geprüft werden. Verwenden Sie load_package."
+msgstr "This protection change requires checking %(count)s records again. Use load_package."
+
+msgid "Ganze Konfiguration"
+msgstr "Entire configuration"
+
+#: src/core/services/packages/apply.py:75
+#, python-format
+msgid "Im Browser sind höchstens %(limit)s Konfigurationsobjekte je Paket erlaubt."
+msgstr "The browser accepts up to %(limit)s configuration objects per package."
+
+msgid "Keine Feldvorlagen vorhanden."
+msgstr "No field templates are available."
+
+msgid "Konfigurationspaket angewendet"
+msgstr "Configuration package applied"
+
+msgid "Konfigurationspaket exportiert"
+msgstr "Configuration package exported"
+
+msgid "Konfigurationspakete"
+msgstr "Configuration packages"
+
+msgid "Optionen"
+msgstr "Options"
+
+msgid "Paket exportieren"
+msgstr "Export package"
+
+msgid "Schnellvorlagen mitnehmen"
+msgstr "Include quick templates"
+
+msgid "Umfang"
+msgstr "Scope"
+
+msgid "Vorbelegte Werte mitnehmen"
+msgstr "Include preset values"
+
+msgid "Wählen Sie mindestens einen Typ oder eine Feldvorlage aus."
+msgstr "Select at least one document type or field template."
+
+msgid "YAML herunterladen"
+msgstr "Download YAML"
+
+msgid "Zeitfenster mitnehmen"
+msgstr "Include time windows"
+
+#: src/templates/core/config/packages/export.html:58
+#, python-format
+msgid "%(count)s Schnellvorlage Ihrer Einrichtung enthält vorbelegte Werte."
+msgid_plural "%(count)s Schnellvorlagen Ihrer Einrichtung enthalten vorbelegte Werte."
+msgstr[0] "%(count)s quick template in your facility contains preset values."
+msgstr[1] "%(count)s quick templates in your facility contain preset values."
+
+#, python-format
+msgid "%(created)s neu · %(updated)s geändert · %(kept)s behalten · %(unchanged)s unverändert"
+msgstr "%(created)s new · %(updated)s updated · %(kept)s kept · %(unchanged)s unchanged"
+
+msgid "Angleichen"
+msgstr "Update"
+
+msgid "Aufbewahrungsfrist übernehmen"
+msgstr "Apply retention period"
+
+msgid "Auswahl ändern"
+msgstr "Change selection"
+
+msgid "Behalten"
+msgstr "Keep"
+
+#, python-format
+msgid "Betroffene Datensätze · %(count)s"
+msgstr "Affected records · %(count)s"
+
+msgid "Die Importvorschau ist abgelaufen oder ungültig. Laden Sie das Paket erneut hoch."
+msgstr "The import preview has expired or is invalid. Upload the package again."
+
+msgid "Die Konfiguration hat sich geändert. Prüfen Sie die aktualisierte Vorschau."
+msgstr "The configuration has changed. Review the updated preview."
+
+msgid "Feldzuordnungen"
+msgstr "Field assignments"
+
+msgid "Import auswählen"
+msgstr "Choose what to import"
+
+msgid "Importvorschau"
+msgstr "Import preview"
+
+msgid "Paket angewendet"
+msgstr "Package applied"
+
+msgid "Paket anwenden"
+msgstr "Apply package"
+
+msgid "Paket importieren"
+msgstr "Import package"
+
+msgid "Paket prüfen"
+msgstr "Check package"
+
+#, python-format
+msgid "Paket-YAML ist ungültig. %(reason)s"
+msgstr "The package YAML is invalid. %(reason)s"
+
+msgid "Paketdatei"
+msgstr "Package file"
+
+msgid "Sicherung herunterladen"
+msgstr "Download backup"
+
+msgid "Vorhandene Konfiguration"
+msgstr "Existing configuration"
+
+msgid "Vorschau erstellen"
+msgstr "Create preview"
+
+msgid "YAML-Datei in UTF-8 mit höchstens 512 KiB."
+msgstr "UTF-8 YAML file up to 512 KiB."
+
+msgid "Zurückgehaltene Aufbewahrungsfristen"
+msgstr "Retention periods held back"
+
+#, python-format
+msgid "%(name)s (Standardtyp)"
+msgstr "%(name)s (standard type)"
+
+#, python-format
+msgid "%(name)s – bereits vorhanden"
+msgstr "%(name)s – already exists"
+
+#, python-format
+msgid "%(name)s – neu"
+msgstr "%(name)s – new"
+
+msgid "Aus dem Katalog übernehmen"
+msgstr "Adopt from catalog"
+
+msgid "Unverändert"
+msgstr "Unchanged"
+
+msgid "Bedingungen und eigene Feldvorlagen benötigen Feldzuordnungen."
+msgstr "Conditions and new field templates require field assignments."
+
+msgid "Der Dokumentationstyp ist nicht mehr verfügbar."
+msgstr "The document type is no longer available."
+
+msgid "Die Kopie würde bestehende Konfiguration ändern."
+msgstr "Creating the copy would change existing configuration."
+
+msgid "Dieser Name ist bereits vergeben."
+msgstr "This name is already in use."
+
+msgid "Dokumentationstyp kopieren"
+msgstr "Copy document type"
+
+msgid "Feldgruppen und Zuordnungen"
+msgstr "Field groups and assignments"
+
+msgid "Feldvorlagen als eigene Kopien"
+msgstr "Create separate copies of field templates"
+
+msgid "Geteilte Vorlagen wirken bei Änderungen auf beide Typen. Kopien behalten den Berichtsschlüssel."
+msgstr "Changes to shared templates affect both types. Copies retain their report key."
+
+msgid "In die Kopie übernehmen"
+msgstr "Include in the copy"
+
+#, python-format
+msgid "Inaktive Kopie mit %(fields)s Feldzuordnungen angelegt."
+msgstr "Created an inactive copy with %(fields)s field assignments."
+
+msgid "Kopie anlegen"
+msgstr "Create copy"
+
+#, python-format
+msgid "Vorlage „%(name)s“. Die Kopie beginnt inaktiv."
+msgstr "Source “%(name)s”. The copy starts inactive."
+
+msgid "Als Kopie importieren"
+msgstr "Import as copy"
+
+msgid "Der Name einer kopierten Feldvorlage erscheint als Beschriftung im Formular."
+msgstr "A copied field template's name appears as the field label."
+
+msgid "Die Werte der beiden Feldvorlagen werden unter eigenen Slugs gespeichert und getrennt ausgewertet."
+msgstr "The values for the two field templates are stored and reported separately by slug."
+
+msgid "Wenn Sie ein abweichendes Paket erneut importieren, entstehen weitere Kopien."
+msgstr "Importing a changed package again creates additional copies."
+
+#: src/core/models/field_template.py:14
 msgid "Die Verschlüsselung dieser Feldvorlage kann nicht abgeschaltet werden."
 msgstr "Encryption cannot be turned off for this field template."

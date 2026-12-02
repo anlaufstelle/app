@@ -8,11 +8,17 @@ and ``setup_facility`` must share them rather than duplicate the bootstrap.
 
 from __future__ import annotations
 
+import json
+from pathlib import Path
+
 import pytest
 
 from core.models import DocumentType, FieldTemplate
 from core.packages.catalog import load_package_data, parse_catalog_package
-from core.services.facility_bootstrap import DEFAULT_QUICK_TEMPLATES, DEFAULT_TIME_FILTERS, ensure_catalog_package
+from core.services.facility_bootstrap import ensure_catalog_package
+
+DEFAULT_TIME_FILTERS = parse_catalog_package("default").time_filters
+DEFAULT_QUICK_TEMPLATES = parse_catalog_package("default").quick_templates
 
 
 class TestDefaultCatalogReader:
@@ -161,7 +167,7 @@ class TestEnsureDefaultTimeFilters:
 
     def test_creates_the_standard_shifts_once(self, facility):
         from core.models import TimeFilter
-        from core.services.facility_bootstrap import DEFAULT_TIME_FILTERS, ensure_time_filters
+        from core.services.facility_bootstrap import ensure_time_filters
 
         created = ensure_time_filters(facility, DEFAULT_TIME_FILTERS)
 
@@ -171,7 +177,7 @@ class TestEnsureDefaultTimeFilters:
 
     def test_sort_order_follows_the_declaration(self, facility):
         from core.models import TimeFilter
-        from core.services.facility_bootstrap import DEFAULT_TIME_FILTERS, ensure_time_filters
+        from core.services.facility_bootstrap import ensure_time_filters
 
         ensure_time_filters(facility, DEFAULT_TIME_FILTERS)
 
@@ -220,7 +226,6 @@ class TestEnsureDefaultQuickTemplates:
     def test_templates_hang_on_the_catalog_by_slug(self, facility):
         from core.models import QuickTemplate
         from core.services.facility_bootstrap import (
-            DEFAULT_QUICK_TEMPLATES,
             ensure_catalog_package,
             ensure_quick_templates,
         )
@@ -248,7 +253,6 @@ class TestEnsureDefaultQuickTemplates:
         Vorlagen statt der erwarteten Werte.
         """
         from core.services.facility_bootstrap import (
-            DEFAULT_QUICK_TEMPLATES,
             ensure_catalog_package,
             ensure_quick_templates,
         )
@@ -375,81 +379,35 @@ class TestEnsureFacilityBaseline:
 
         assert not TimeFilter.objects.for_facility(facility).exists()
 
-    def test_missing_comfort_is_not_reported_as_available(self, facility, monkeypatch):
-        from core.packages.catalog import UnknownPackageError
-        from core.services import facility_bootstrap
+    @pytest.mark.parametrize("name", ["default", "awareness", "beratungsstelle", "frauenhaus", "jugendarbeit"])
+    def test_catalog_matches_previous_production_starting_data(self, facility, name):
+        from core.packages.catalog import PACKAGE_INFO
+        from core.services.facility_bootstrap import ensure_facility_baseline
 
-        monkeypatch.setattr(facility_bootstrap, "list_packages", lambda: ["default", "orphan"])
-
-        with pytest.raises(UnknownPackageError) as excinfo:
-            facility_bootstrap.ensure_facility_baseline(facility, package="orphan")
-
-        assert excinfo.value.available == ["default"]
-        assert "Verfügbare Pakete: default." in str(excinfo.value)
-
-    def test_every_shipped_package_has_comfort_definitions(self):
-        from core.packages.catalog import list_packages
-        from core.services.facility_bootstrap import PACKAGE_COMFORT
-
-        assert set(list_packages()) <= set(PACKAGE_COMFORT)
-
-    def test_package_comfort_definitions_are_kept_separate(self):
-        from datetime import time
-
-        from core.services.facility_bootstrap import (
-            DEFAULT_QUICK_TEMPLATES,
-            DEFAULT_TIME_FILTERS,
-            PACKAGE_COMFORT,
-            QuickTemplateDef,
-        )
-
-        assert [(item.label, item.start_time, item.end_time) for item in PACKAGE_COMFORT["awareness"].time_filters] == [
-            ("Abend", time(18, 0), time(0, 0)),
-            ("Nacht", time(0, 0), time(6, 0)),
+        expected = json.loads(Path(__file__).with_name("data").joinpath("catalog-before-schema-v2.json").read_text())[
+            name
         ]
+        report = ensure_facility_baseline(facility, package=name)
+        info = PACKAGE_INFO[name]
+        assert (info.display_name, info.domain) == (expected["package"]["name"], expected["package"]["description"])
         assert [
-            (item.label, item.start_time, item.end_time) for item in PACKAGE_COMFORT["beratungsstelle"].time_filters
-        ] == [
-            ("Sprechstunde Vormittag", time(8, 0), time(12, 0)),
-            ("Sprechstunde Nachmittag", time(13, 0), time(17, 0)),
-            ("Termine", time(17, 0), time(20, 0)),
-        ]
-        assert PACKAGE_COMFORT["default"].time_filters is DEFAULT_TIME_FILTERS
-        assert PACKAGE_COMFORT["default"].quick_templates is DEFAULT_QUICK_TEMPLATES
-        assert PACKAGE_COMFORT["frauenhaus"].time_filters is DEFAULT_TIME_FILTERS
+            {
+                "label": row.label,
+                "start_time": row.start_time.strftime("%H:%M"),
+                "end_time": row.end_time.strftime("%H:%M"),
+                "sort_order": row.sort_order,
+            }
+            for row in report.time_filters
+        ] == expected["time_filters"]
         assert [
-            (item.label, item.start_time, item.end_time) for item in PACKAGE_COMFORT["jugendarbeit"].time_filters
-        ] == [
-            ("Nachmittag", time(14, 0), time(18, 0)),
-            ("Abend", time(18, 0), time(22, 0)),
-        ]
-        assert [
-            (item.document_type_slug, item.name, item.prefilled_data)
-            for item in PACKAGE_COMFORT["awareness"].quick_templates
-        ] == [
-            ("versorgung", "Wasser gegeben", {"bedarf": ["wasser"]}),
-            ("versorgung", "Ruheraum begleitet", {"bedarf": ["ruheraum"]}),
-        ]
-        assert PACKAGE_COMFORT["beratungsstelle"].quick_templates == (
-            QuickTemplateDef("kurzberatung", "Kurzinfo Sprechstunde", {"dauer": 10, "weiterverweis": "keine"}),
-            QuickTemplateDef("kontakt", "Formularhilfe", {"leistungen": ["formularhilfe"]}),
-            QuickTemplateDef("kurzberatung", "Telefonische Kurzberatung", {"dauer": 15}),
-        )
-        assert PACKAGE_COMFORT["frauenhaus"].quick_templates == (
-            QuickTemplateDef(
-                "anfrage",
-                "Telefonische Anfrage Unterbringung",
-                {"kontaktweg": "telefon", "anliegen": ["unterbringung"]},
-            ),
-            QuickTemplateDef("notiz", "Belegstand vermerkt", {}),
-        )
-        assert [
-            (item.document_type_slug, item.name, item.prefilled_data)
-            for item in PACKAGE_COMFORT["jugendarbeit"].quick_templates
-        ] == [
-            ("kontakt", "Kontakt JZ-Raum", {"leistungen": ["aufenthaltsraum"]}),
-            ("veranstaltungsteilnahme", "Veranstaltung (Personenzahl)", {"teilnehmende": 10}),
-        ]
+            {
+                "document_type": row.document_type.slug,
+                "name": row.name,
+                "prefilled_data": row.prefilled_data,
+                "sort_order": row.sort_order,
+            }
+            for row in report.quick_templates
+        ] == expected["quick_templates"]
 
     def test_package_quick_templates_skip_unknown_type_slugs(self, facility):
         from core.services.facility_bootstrap import QuickTemplateDef, ensure_quick_templates

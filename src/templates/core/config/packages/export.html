@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% load i18n nav_tags %}
+
+{% block title %}{% trans "Paket exportieren" %} – Anlaufstelle{% endblock %}
+
+{% block content %}
+<h1 class="mb-6 text-[22px] font-bold text-ink">{% trans "Paket exportieren" %}</h1>
+{% subnav "verwaltung" %}
+<form method="post" data-download-form class="card max-w-4xl space-y-5 p-5">
+    {% csrf_token %}
+    {% if form.errors %}
+    <div role="alert" tabindex="-1" class="rounded-md border border-danger p-3 text-sm text-danger" data-autofocus-error>
+        {{ form.non_field_errors }}
+        {% for field in form %}
+            {% if field.errors %}<p>{{ field.label }}</p>{{ field.errors }}{% endif %}
+        {% endfor %}
+    </div>
+    {% endif %}
+    {% include "core/config/packages/_selection.html" %}
+    <fieldset class="space-y-2 text-sm">
+        <legend class="mb-1 font-semibold text-ink">{% trans "Optionen" %}</legend>
+        <label class="flex min-h-9 items-center gap-2">{{ form.include_time_filters }} {{ form.include_time_filters.label }}</label>
+        <label class="flex min-h-9 items-center gap-2">{{ form.include_quick_templates }} {{ form.include_quick_templates.label }}</label>
+        <label class="flex min-h-9 items-center gap-2">{{ form.include_prefilled }} {{ form.include_prefilled.label }}</label>
+        {% if preset_count %}
+        <p class="text-ink-muted">{% blocktranslate count count=preset_count %}{{ count }} Schnellvorlage Ihrer Einrichtung enthält vorbelegte Werte.{% plural %}{{ count }} Schnellvorlagen Ihrer Einrichtung enthalten vorbelegte Werte.{% endblocktranslate %}</p>
+        {% endif %}
+    </fieldset>
+    <div class="flex flex-wrap items-center gap-3">
+        <button type="submit" class="btn-primary min-h-11 px-4 py-2">{% trans "YAML herunterladen" %}</button>
+        <a href="{% url 'core:config_package_list' %}" class="text-sm text-accent hover:underline">{% trans "Abbrechen" %}</a>
+    </div>
+</form>
+{% endblock %}

@@ -29,6 +29,7 @@ dauerhafte Zeile in ``list.html``).{% endcomment %}
                 <th class="px-4 py-0.5 text-left text-[12px] font-bold uppercase tracking-wider text-ink-muted" aria-sort="{{ list_ordering.columns.2.aria_sort }}">{% include "components/_list_sort_link.html" with column=list_ordering.columns.2 %}</th>
                 <th class="px-4 py-0.5 text-left text-[12px] font-bold uppercase tracking-wider text-ink-muted hidden md:table-cell" aria-sort="{{ list_ordering.columns.3.aria_sort }}">{% include "components/_list_sort_link.html" with column=list_ordering.columns.3 %}</th>
                 <th class="px-4 py-0.5 text-left text-[12px] font-bold uppercase tracking-wider text-ink-muted hidden md:table-cell" aria-sort="{{ list_ordering.columns.4.aria_sort }}">{% include "components/_list_sort_link.html" with column=list_ordering.columns.4 %}</th>
+                {% if show_case_budgets %}{% include "core/cases/partials/budget_headers.html" %}{% endif %}
             </tr>
         </thead>
         <tbody>
@@ -61,6 +62,7 @@ dauerhafte Zeile in ``list.html``).{% endcomment %}
                 <td class="px-4 py-2.5 text-[13px] font-mono text-ink-muted hidden md:table-cell">
                     {{ case.created_at|date:"DATE_FORMAT" }}
                 </td>
+                {% if show_case_budgets %}{% include "core/cases/partials/budget_cells.html" with budget=case.list_time_budget only %}{% endif %}
             </tr>
             {% endfor %}
         </tbody>
@@ -92,6 +94,18 @@ dauerhafte Zeile in ``list.html``).{% endcomment %}
             {% if case.client %}{{ case.client.pseudonym }} · {% endif %}
             <span class="font-mono">{{ case.created_at|date:"DATE_FORMAT" }}</span>
         </div>
+        {% if show_case_budgets and case.list_time_budget %}
+        {% with budget=case.list_time_budget %}
+        <dl class="mt-2 flex flex-wrap gap-x-4 text-xs text-ink">
+            <div><dt class="text-ink-muted">{% trans "Soll" %}</dt><dd>{% blocktranslate with minutes=budget.planned %}{{ minutes }} Min.{% endblocktranslate %}</dd></div>
+            {% if budget.has_duration_field %}
+            <div><dt class="text-ink-muted">{% trans "Ist" %}</dt><dd>{% blocktranslate with minutes=budget.used|floatformat:"-2" %}{{ minutes }} Min.{% endblocktranslate %}</dd></div>
+            <div><dt class="text-ink-muted">{% trans "Rest" %}</dt><dd>{% blocktranslate with minutes=budget.remaining|floatformat:"-2" %}{{ minutes }} Min.{% endblocktranslate %}</dd></div>
+            {% endif %}
+        </dl>
+        <p class="my-1 text-xs">{% include "core/cases/partials/budget_state.html" %}</p>
+        {% endwith %}
+        {% endif %}
         {% url 'core:case_detail' case.pk as detail_url %}
         {% include "components/_list_id.html" with pk=case.pk url=detail_url label=case.title testid="case-detail-id-link" only %}
     </div>

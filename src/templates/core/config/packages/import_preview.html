@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% load i18n nav_tags %}
+
+{% block title %}{% trans "Importvorschau" %} – Anlaufstelle{% endblock %}
+
+{% block content %}
+<h1 class="mb-6 text-[22px] font-bold text-ink">{% trans "Importvorschau" %}</h1>
+{% subnav "verwaltung" %}
+<div class="card max-w-4xl space-y-3 p-5">
+    {% if preview_error %}<p class="break-words text-sm text-danger" role="alert">{{ preview_error }}</p>{% endif %}
+    {% if copy_mode %}
+    <ul class="list-disc space-y-1 pl-5 text-sm text-ink">
+        <li>{% trans "Der Name einer kopierten Feldvorlage erscheint als Beschriftung im Formular." %}</li>
+        <li>{% trans "Die Werte der beiden Feldvorlagen werden unter eigenen Slugs gespeichert und getrennt ausgewertet." %}</li>
+        <li>{% trans "Wenn Sie ein abweichendes Paket erneut importieren, entstehen weitere Kopien." %}</li>
+    </ul>
+    {% endif %}
+    {% include "core/config/packages/_report.html" %}
+    <div class="flex flex-wrap items-center gap-2 pt-2">
+        <form method="post" class="flex flex-wrap items-center gap-2">
+            {% csrf_token %}
+            <input type="hidden" name="draft" value="{{ draft_token }}">
+            {% if can_confirm %}
+            <button type="submit" name="action" value="confirm" class="btn-primary min-h-11 px-4 py-2">{% trans "Paket anwenden" %}</button>
+            {% endif %}
+            <button type="submit" name="action" value="select" class="btn-secondary min-h-11 px-4 py-2">{% trans "Auswahl ändern" %}</button>
+            <button type="submit" name="action" value="cancel" class="min-h-11 px-2 text-sm text-accent">{% trans "Abbrechen" %}</button>
+        </form>
+        {% if has_backup %}
+        <form method="post" data-download-form>
+            {% csrf_token %}
+            <input type="hidden" name="draft" value="{{ draft_token }}">
+            <button type="submit" name="action" value="backup" class="btn-secondary min-h-11 px-4 py-2">{% trans "Sicherung herunterladen" %}</button>
+        </form>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

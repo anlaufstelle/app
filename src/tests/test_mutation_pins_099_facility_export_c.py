@@ -193,6 +193,7 @@ class TestSerializeGoal:
             case=case_open,
             title="Stabile Wohnsituation",
             description="Eigene Wohnung ohne akute Obdachlosigkeit.",
+            time_budget_minutes=120,
             is_achieved=True,
             achieved_at=achieved,
             created_by=staff_user,
@@ -206,6 +207,7 @@ class TestSerializeGoal:
             "case_id": str(case_open.pk),
             "title": "Stabile Wohnsituation",
             "description": "Eigene Wohnung ohne akute Obdachlosigkeit.",
+            "time_budget_minutes": 120,
             "is_achieved": True,
             "achieved_at": achieved.isoformat(),
             "created_by_id": str(staff_user.pk),
@@ -268,6 +270,7 @@ class TestSerializeMilestone:
         milestone = Milestone.objects.create(
             goal=outcome_goal,
             title="Erstkontakt dokumentiert",
+            time_budget_minutes=45,
             is_completed=True,
             completed_at=completed,
             sort_order=2,
@@ -278,6 +281,7 @@ class TestSerializeMilestone:
         assert result == {
             "id": str(milestone.pk),
             "title": "Erstkontakt dokumentiert",
+            "time_budget_minutes": 45,
             "is_completed": True,
             "completed_at": completed.isoformat(),
             "sort_order": 2,

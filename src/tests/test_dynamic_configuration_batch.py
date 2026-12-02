@@ -236,7 +236,11 @@ def test_loader_matches_standalone_configuration_and_protection(facility, other_
         )
     else:
         package = parse_catalog_package("jugendarbeit")
-    with patch.object(dynamic_protection, "configuration_batch", side_effect=lambda facility_id: nullcontext()):
+    with patch.object(
+        dynamic_protection,
+        "configuration_batch",
+        side_effect=lambda facility_id, *, allow_rewrite=None: nullcontext(),
+    ):
         standalone = load_package(other_facility, package)
     with sql_counts() as (counts, _):
         batched = load_package(facility, package)

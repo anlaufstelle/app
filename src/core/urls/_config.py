@@ -35,6 +35,8 @@ from core.views.config.field_templates import (
     ConfigFieldTemplateToggleActiveView,
     ConfigFieldTemplateUpdateView,
 )
+from core.views.config.package_import import PackageCatalogView, PackageImportView
+from core.views.config.packages import DocumentTypeCopyView, PackageExportView, PackageListView
 from core.views.config.quick_templates import (
     ConfigQuickTemplateDeleteView,
     ConfigQuickTemplateEditView,
@@ -55,6 +57,11 @@ from core.views.config.time_filters import (
 
 urlpatterns = [
     # Config — Formular-Konfiguration (M0, Refs #1056): facility_admin only.
+    path("config/packages/", PackageListView.as_view(), name="config_package_list"),
+    path("config/packages/import/", PackageImportView.as_view(), name="config_package_import"),
+    path("config/packages/catalog/", PackageCatalogView.as_view(), name="config_package_catalog"),
+    path("config/packages/catalog/<slug:name>/", PackageCatalogView.as_view(), name="config_package_catalog_select"),
+    path("config/packages/export/", PackageExportView.as_view(), name="config_package_export"),
     path("config/reports/", ConfigReportListView.as_view(), name="config_report_list"),
     path("config/reports/settings/reorder/", ConfigReportReorderView.as_view(), name="config_report_reorder"),
     path("config/reports/<slug:slug>/", ConfigReportDetailView.as_view(), name="config_report_detail"),
@@ -84,6 +91,7 @@ urlpatterns = [
     path("config/document-types/", ConfigDocumentTypeListView.as_view(), name="config_doctype_list"),
     path("config/document-types/new/", ConfigDocumentTypeCreateView.as_view(), name="config_doctype_create"),
     path("config/document-types/<uuid:pk>/", ConfigDocumentTypeDetailView.as_view(), name="config_doctype_detail"),
+    path("config/document-types/<uuid:pk>/copy/", DocumentTypeCopyView.as_view(), name="config_doctype_copy"),
     path("config/document-types/<uuid:pk>/edit/", ConfigDocumentTypeUpdateView.as_view(), name="config_doctype_update"),
     path(
         "config/document-types/<uuid:pk>/delete/",

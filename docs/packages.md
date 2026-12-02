@@ -1,4 +1,4 @@
-# Konfigurationspakete (Schema v1)
+# Konfigurationspakete (Schema v1 und v2)
 
 Ein **Konfigurationspaket** ist eine YAML-Datei, die Feldvorlagen, Dokumentationstypen, Feldgruppen, Feldzuordnungen und Feldbedingungen einer Einrichtung beschreibt. Pakete machen Formular-Konfiguration teilbar: Sie lassen sich versionieren, reviewen, zwischen Trägern austauschen und **idempotent** einspielen — ein zweiter Lauf gegen denselben Stand ändert nichts.
 
@@ -18,7 +18,7 @@ Mitgelieferte Pakete liegen flach unter `core/packages/<name>.yaml`. Der technis
 
 | Name | Domäne | Typen | Besonderheiten | Doku |
 |---|---|---:|---|---|
-| `default` | Niedrigschwellige Hilfe | 13 | Drei Standardschichten und zwei Schnellvorlagen am Typ „Kontakt“ | [Standardkatalog und Schema v1](#1-aufbau) |
+| `default` | Niedrigschwellige Hilfe | 13 | Drei Standardschichten und zwei Schnellvorlagen am Typ „Kontakt“ | [Standardkatalog und Paketstruktur](#1-aufbau) |
 | `beratungsstelle` | Offene Sprechstunde / Sozialberatung | 12 | Anonyme Kurzberatung, Beratungsgespräch ab Pseudonym, deaktivierbares Hausverbot | [Beratungsstelle-Paket](packages-beratungsstelle.md) |
 | `awareness` | Awareness-Teams bei Veranstaltungen | 11 | Anonyme Kurzkontakte, sensibles Vorfallsprofil, kein Datei-Feld | [Awareness-Paket](packages-awareness.md) |
 | `frauenhaus` | Schutzwohnung / Gewalt-Fachberatung | 12 | Pseudonyme Dokumentation, hochsensible Gefährdungslage, Schutzmaßnahmen ohne Hausverbotslogik | [Frauenhaus-Paket](packages-frauenhaus.md) |
@@ -39,19 +39,28 @@ Alle fünf Pakete liefern zusätzlich zu ihren Ereignistypen je einen Typ für `
 | Episode | `standard-description` | `elevated` | ja | nein |
 | Aufgabe | `workitem-details` | `normal` | ja | ja |
 
-Die Verschlüsselungszusage gilt nur bei aktivierter Feldverschlüsselung. `load_package --package <name>` lädt die Standardtypen mit; bei einem einzigen aktiven Typ wird er vorgewählt, bei mehreren ist die Auswahl erforderlich. Ohne Typ gibt es kein Detail-Freitextfeld. Typwechsel mit befüllten, wegfallenden Feldern erfordern eine Verlustbestätigung; sind Ursprungswerte für die handelnde Person unsichtbar, wird der Wechsel abgewiesen. Offline-Aufgaben werden ohne Detailfeld erfasst, Details werden online ergänzt. Pseudonyme und Titel bleiben unverschlüsselt: kurz halten, keine Klarnamen und keine Angaben nach Art. 9 DSGVO. Das Paketformat bleibt Schema v1; der getrennte [Facility-Export](facility-export-schema.md) verwendet Schema v2.
+Die Verschlüsselungszusage gilt nur bei aktivierter Feldverschlüsselung. `load_package --package <name>` lädt die Standardtypen mit; bei einem einzigen aktiven Typ wird er vorgewählt, bei mehreren ist die Auswahl erforderlich. Ohne Typ gibt es kein Detail-Freitextfeld. Typwechsel mit befüllten, wegfallenden Feldern erfordern eine Verlustbestätigung; sind Ursprungswerte für die handelnde Person unsichtbar, wird der Wechsel abgewiesen. Offline-Aufgaben werden ohne Detailfeld erfasst, Details werden online ergänzt. Pseudonyme und Titel bleiben unverschlüsselt: kurz halten, keine Klarnamen und keine Angaben nach Art. 9 DSGVO. Die mitgelieferten Pakete verwenden Schema v2. Der getrennte [Facility-Export](facility-export-schema.md) hat seine eigene Schemaversion.
 
 ## 1. Aufbau
 
-Ein Paket hat drei Top-Level-Schlüssel:
+Ein Paket verwendet die folgenden Schlüssel auf oberster Ebene.
 
 | Schlüssel | Pflicht | Bedeutung |
 |---|---|---|
-| `schema_version` | **ja** | Muss `1` sein. Andere Werte werden abgewiesen. |
+| `schema_version` | **ja** | `1` für das ältere Format, `2` für die vollständigen Konfigurationspakete. |
 | `field_templates` | nein | Feldvorlagen der Einrichtung (facility-weit, wiederverwendbar über mehrere Typen). |
 | `document_types` | nein | Dokumentationstypen mit ihren Gruppen, Feldzuordnungen und Bedingungen. |
+| `package` | nein, ab v2 | Paketkopf mit Name, Domäne und Herkunft. |
+| `time_filters` | nein, ab v2 | Zeitfenster mit Bezeichnung und Uhrzeiten. |
+| `quick_templates` | nein, ab v2 | Schnellvorlagen für deklarierte Typen. |
 
 Unbekannte Schlüssel sind auf **jeder** Ebene ein Fehler — ein Tippfehler wie `sort_oder` soll auffallen, statt still zu verpuffen.
+
+Der YAML-Lader erwartet UTF-8 und begrenzt Dateien auf 512 KiB,
+20 Ebenen und 50.000 YAML-Knoten. Er weist doppelte Schlüssel und
+YAML-Aliase ab. Vorbelegungen müssen sich unverändert als JSON speichern
+lassen. Übergabefähige Pakete können im Kopf `name`, `description`,
+`origin`, `app_version` und `exported_at` führen.
 
 ### Vollständiges Beispiel
 
@@ -158,6 +167,21 @@ document_types:
 
 ## 2. Feld-Referenz
 
+Der Parser erkennt auch `schema_version: 2`. Der optionale Paketkopf
+`package` enthält die Textfelder `name`, `description`, `origin`,
+`app_version` und `exported_at` im ISO-8601-Format. Er beschreibt das Paket.
+
+In v2 kann eine Feldvorlage `is_active` mitführen. Ein Dokumentationstyp
+kann zusätzlich `is_active`, `description` und `retention_days` enthalten.
+Eine fehlende Angabe lässt den Bestandswert stehen. Für `retention_days`
+bedeutet `null` keine eigene Frist. Eine gesetzte Frist ist eine ganze
+Zahl ab 1. Der Lader führt abweichende Fristen als zurückgehaltene Änderungen
+auf. Mit `load_package --apply-retention` übernehmen Sie die Fristen ausdrücklich.
+Im Trockenlauf erscheinen die geplanten Unterschiede, und die Datenbank bleibt
+unverändert. Der Anwendungsdienst kann vorhandene Typen samt Gruppen,
+Feldzuordnungen und Bedingungen sowie vorhandene Feldvorlagen beibehalten.
+Er meldet Abweichungen zwischen Bestand und Paket.
+
 Pflicht sind nur **Identität** und Werte ohne sinnvollen Modell-Default. Alles andere darf fehlen und fällt dann auf den Default zurück — ein Minimal-Eintrag ist `{slug, name}`.
 
 ### `field_templates[]`
@@ -206,6 +230,7 @@ Pflicht sind nur **Identität** und Werte ohne sinnvollen Modell-Default. Alles 
 | `name` | nicht-leerer String | **Pflicht** | muss im Paket eindeutig sein |
 | `entity_type` | `event`, `client`, `case`, `episode`, `workitem` | `event` | **Unveränderlich** nach dem Anlegen |
 | `tally_enabled` | Bool oder Schlüssel weglassen | *(nicht anfassen)* | Explizites Opt-in für die Strichliste. `true`/`false` wird geschrieben; fehlt der Schlüssel, bleibt ein bestehender Konfigurationswert erhalten, bei einem neuen Typ gilt der Modell-Default `false` |
+| `default_billable` | Bool oder Schlüssel weglassen | *(nicht anfassen)* | Vorgabe für neue Kontakte dieses Ereignistyps. Ohne Schlüssel bleibt die Einstellung am vorhandenen Typ erhalten. Bei einem neuen Typ gilt `false`. |
 | `system_type` | `ban`, `crisis` oder `null` | `null` | Nur bei `entity_type: event`. **Unveränderlich**, Ausnahme `null → Wert`. Nur die beiden Werte mit App-Wirkung (#1850) |
 | `sensitivity` | `normal`, `elevated`, `high` | `normal` | steuert Rollen-Sichtbarkeit |
 | `min_contact_stage` | `identified`, `qualified` oder `null` | `null` | Mindest-Kontaktstufe der Person — **wirkt nur bei `entity_type: event`**. **Pflicht bei `system_type: ban`:** Fehlt die Stufe oder steht dort `null`, lehnt das Schema das Paket mit einem Fehler am Pfad `min_contact_stage` ab, denn ein Hausverbot nennt immer eine Person |
@@ -244,6 +269,30 @@ Pflicht sind nur **Identität** und Werte ohne sinnvollen Modell-Default. Alles 
 
 Operatoren: `equals`, `not_equals`, `contains`, `greater_than`, `less_than`, `is_empty`, `is_not_empty`. **Welche Kombination aus Operator und Quell-Feldtyp gültig ist, prüft nicht das Schema, sondern das Modell beim Laden** ([ADR-035](adr/035-evaluator-semantik-bedingte-feldlogik.md) enthält die Matrix). Solche Verstöße erscheinen als Loader-Fehler mit dem Bezeichner `<typ-slug>/<ziel><-<quelle>`, nicht als Schema-Pfadfehler. Innerhalb eines `group_index` gilt UND, über verschiedene `group_index` hinweg ODER.
 
+### `time_filters[]` und `quick_templates[]` ab v2
+
+Zeitfenster werden je Einrichtung über `label` zugeordnet. `start_time` und
+`end_time` stehen als Text im Format `"HH:MM"`. Ein Ende vor dem Beginn
+bezeichnet ein Zeitfenster über Mitternacht.
+
+Schnellvorlagen werden je Einrichtung über `document_type` (Typ-Slug) und
+`name` zugeordnet. Der Typ muss im Paket stehen. `prefilled_data` verweist
+auf dessen `field_refs`. Der Lader prüft die Vorbelegung gegen die tatsächlich
+vorhandene Konfiguration und meldet jedes ganz oder teilweise verworfene Feld.
+
+```yaml
+time_filters:
+  - {label: Nacht, start_time: "22:00", end_time: "08:00", is_active: true}
+quick_templates:
+  - {document_type: beratung, name: Beratung 30 Min, prefilled_data: {dauer: 30}}
+```
+
+Beide Listen können `is_active` und `sort_order` mitführen. Bei fehlendem
+Schlüssel gilt der bisherige Wert oder bei einer Neuanlage der Modell-Default.
+Doppelte Kennungen im Paket oder eine mehrdeutige Zuordnung im Bestand führen
+zum Abbruch des ganzen Laufs. Die Vorschau zeigt Unterschiede für beide
+Objektarten. Der Modus `keep` bewahrt vorhandene Einträge.
+
 ### `sort_order` — eine Zahl, zwei Bedeutungen
 
 Seit [ADR-036](adr/036-globale-block-sequenz-feldordnung.md) teilen sich Feldgruppen und ungruppierte Felder **eine** Sequenz je Dokumentationstyp. Ein **Block** ist entweder eine Gruppe oder ein einzelnes freies Feld:
@@ -268,7 +317,9 @@ So entstehen Layouts wie `Feld_x · Gruppe_A(…) · Feld_a · Gruppe_B(…)`. I
 
 ## 3. Loader-Semantik
 
-Der Loader ist ein Upsert über den Slug mit Diff: nur bei echter Abweichung wird geschrieben.
+Der Loader gleicht Typen und Vorlagen anhand ihrer stabilen Kennungen ab. Er schreibt bei Abweichungen.
+`load_package --default` gleicht auch Zeitfenster und Schnellvorlagen ab und führt sie im Bericht auf.
+Mit `--dry-run` sehen Sie die geplanten Änderungen. Die Ersteinrichtung legt die Komfortobjekte nur an, wenn die entsprechende Liste leer ist.
 
 ### Report-Buckets
 
@@ -304,7 +355,7 @@ Verwaltung → Dokumentationstypen → Notiz tun.
 | `conditions: []` | Alle Bedingungen des Typs werden **gelöscht** |
 | `conditions: [ … ]` | Wholesale-Replace; bei inhaltlicher Gleichheit passiert nichts (`unverändert`) |
 | Gruppe/Feldzuordnung nicht (mehr) erwähnt | bleibt **stehen** — v1 ist additiv und entfernt nie |
-| Feld außerhalb des Schemas | wird nie angefasst: `retention_days`, `description`, `is_active` (Typ); `is_active` (Vorlage) |
+| Schlüsseln aus Schema v2 in einem v1-Paket | Der Parser meldet einen Fehler mit dem Pfad des Schlüssels. |
 
 ### Unveränderliche Werte
 
@@ -405,6 +456,48 @@ Import abgeschlossen.
 ```
 
 ---
+
+## Konfiguration exportieren
+
+```sh
+python src/manage.py export_package --facility <uuid-oder-name> --output konfiguration.yaml
+```
+
+Der Export umfasst die importierbaren Konfigurationsobjekte im Schema v2.
+Er enthält keine Fall- oder Personendaten. Mit `--document-type <slug>` oder
+`--field-template <slug>` wählen Sie einzelne Einträge aus. Ein Typ zieht
+seine Feldvorlagen mit. Schnellvorlagen werden mit ihren zulässigen
+Vorbelegungen exportiert. Bei doppelten Sortierpositionen nummeriert der
+Export die betroffenen Blöcke in ihrer sichtbaren Reihenfolge neu und meldet
+das. Die Datenbank bleibt dabei unverändert. Das Kommando benötigt dieselbe
+Betriebsrolle wie `load_package`.
+
+## Pakete in der Oberfläche anwenden
+
+Unter **Verwaltung → Konfigurationspakete** exportiert die
+Anwendungsbetreuung die gesamte Konfiguration oder eine Auswahl. Beim
+Upload und bei der Übernahme aus dem Katalog bestätigen Sie zuerst Ihr
+Passwort. Die Auswahl eines Typs umfasst seine Feldvorlagen.
+
+| Einstellung | Wirkung auf vorhandene Einträge |
+|---|---|
+| **Behalten** | Vorhandene Definitionen bleiben erhalten. Die Vorschau zeigt Abweichungen. |
+| **Angleichen** | Zulässige Änderungen werden angewendet. Die Vorschau zeigt die bisherigen und neuen Werte. |
+| **Als Kopie importieren** | Gleiche Typen und Feldvorlagen werden wiederverwendet. Abweichungen erhalten eigene Slugs und inaktive Kopien. Verweise im Paket zeigen auf die Kopien. |
+
+Aufbewahrungsfristen übernehmen Sie mit dem eigenen Häkchen. Die
+Vorschau zeigt andernfalls die zurückgehaltenen Fristen. Bei mehr als
+500 Konfigurationsobjekten oder mehr als 1.000 Datensätzen, die wegen
+einer Schutzänderung zu prüfen sind, verwenden Sie `load_package`.
+Laden Sie in der Vorschau die Sicherung des bisherigen Stands herunter.
+Die Sicherung stellt per **Angleichen** Werte vorher vorhandener Objekte
+wieder her. Neu hinzugekommene Objekte bleiben erhalten. Im Audit stehen
+Prüfsummen und Zähler.
+
+Der [Einrichtungsexport](facility-export-schema.md) archiviert
+Einrichtungsdaten und nutzt ein eigenes Format. Konfigurationspakete
+übertragen die hier beschriebenen Konfigurationsobjekte zwischen
+Einrichtungen.
 
 ## 5. Pakete pflegen — die Regeln, die weh tun
 

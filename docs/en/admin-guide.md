@@ -786,6 +786,50 @@ Anlaufstelle has five roles -- four facility-bound, one facility-spanning:
 
 ### 2.5 Configure Documentation Types
 
+Under **Administration → Configuration packages → Export package**, the
+facility administrator downloads the configuration as YAML. Selecting a
+document type includes its field templates. Time windows, quick templates
+and preset values can each be excluded. The audit log records the file's
+SHA-256 checksum and object count.
+
+Under **Administration → Configuration packages → Import package**, the
+facility administrator confirms their password and uploads a YAML file of
+up to 512 KiB. They can select what to import and choose to keep or update
+existing configuration. Select the retention checkbox to apply retention
+periods.
+
+The preview shows changes, warnings and the number of affected records.
+Download the backup there before applying the package. If the configuration
+changes after the preview, confirm the new preview. Import the backup with
+**Update** to restore previous values for existing objects. Objects added by
+the earlier import remain in the facility.
+
+**Adopt from catalog** opens the same import workflow. Choose a whole
+package or select individual document types and field templates. The
+selection identifies standard types and entries with an existing slug.
+Review any differences in the preview.
+
+**Import as copy** gives changed definitions a new slug and a “(Copy)”
+suffix. Matching definitions are reused. An existing type that uses a
+copied field template is copied as well. Copies start inactive. The
+copied field template name appears as the field label. Reports group
+values by slug. Importing the same changed package again creates more
+copies. Changes made while you review the preview can shift the copy
+number before you confirm.
+
+On a document type's detail page, **Create copy** creates an inactive
+copy. Select the field groups, assignments, conditions and quick
+templates to include. Shared templates apply to both types. Independent
+copies retain the report key.
+
+**New from copy** in the field template list opens a prefilled form.
+Choose the new template's report key and select **Save** to create it.
+
+In administration, **Time windows** configure shifts for the timeline,
+tally and handover. An overnight window ends on the following calendar
+day. **Quick templates** store preset values for a document type. After
+changing the type, the form shows which presets will be dropped on save.
+
 > **Starting point:** A facility created via `setup_facility` **or** in the Django admin under **Anlaufstelle Core > Facilities** ([§ 2.2](#22-create-a-facility-and-application-support)) already ships with the bundled **default catalog** -- it is ready for documentation without any further step. The list is empty only if the catalog was declined with `--no-default-package` during setup, or if the facility predates #1970. Either state persists until you change it explicitly -- saving the facility in the admin does **not** pull the catalog in (that would silently override the opt-out). In that case run `manage.py load_package --default --facility <uuid>` (the command including the role override is in [§ 2.2](#22-create-a-facility-and-application-support)). The structure, field reference, and maintenance rules of a configuration package -- including one of your own instead of the bundled one -- are described in [docs/packages.md](../packages.md) (German). The sections below describe how to adjust the resulting set.
 
 Under **Management > Document types** (`/config/document-types/`), you define which kinds of documentation can be recorded in the facility. The matching **Anlaufstelle Core > Document types** view in the Django admin remains available as a technical fallback, but is not the regular configuration path. Each type consists of:
@@ -795,6 +839,12 @@ Under **Management > Document types** (`/config/document-types/`), you define wh
 - **Retention period** in days (event types only; applies in addition to the contact-stage period if specified -- whichever period expires first applies, so a longer type period does not extend the contact-stage period)
 
 > **Age groups are not a field-template setting.** A person's age group always uses exactly **Under 18, 18–26, 27+, and Unknown** throughout the installation. Neither this administration view nor a configuration package can change the boundaries or labels per facility. The similarly named `alterscluster` selection field from the default package belongs to individual events (including anonymous contacts); changing its options does **not** change person age groups or the built-in age-group statistics. See [ADR-047](../adr/047-altersgruppen-systemweit-fix.md) (German) for the rationale and the conditions for revisiting this decision.
+
+With **Time budget** enabled, you can select **Mark new contacts as billable by default** on an event type. The default applies to new contacts entered with the form, a quick template or the tally. Existing contacts retain their saved setting.
+
+Enable **Time budget** for the facility in **Administration → Settings →
+Modules**. The module requires **Cases**. Saved budgets appear again when
+the module is re-enabled.
 
 #### Uniqueness of the Name
 
@@ -2282,7 +2332,7 @@ The audit log is **append-only** and immutable. Among other things, it automatic
 |---|---|
 | Anmeldung, Abmeldung (login, logout) | Every login/logout |
 | Anmeldung fehlgeschlagen (failed login) | Incorrect password |
-| Data at the "With additional details" level viewed | Opening the **person detail page** (`/clients/<id>/`) of a person at that level (`VIEW_QUALIFIED`, once per page request); the person list, edit form, free-text review, event, case and search result do not generate such an entry |
+| Data at the "With additional details" level viewed | Opening the **person detail page** of a person at that level in the work area (`/clients/<id>/`) or under **Data protection → Data subject rights** (`VIEW_QUALIFIED`, once per page request); the person list, edit form, free-text review, event, case and search result do not generate such an entry |
 | List filtered by field values | Valid person/case field conditions or contact block: `LIST_FIELD_FILTER` per normalized session state, without filter values or record IDs |
 | Dynamic list columns read | Actually delivered dynamic person/case values: `LIST_COLUMN_READ` per output with sources, column identifiers and count, without values or person/case identifiers |
 | Export | Data export by a user — including data subject access requests for individual people and on-screen views of the external report. **Released report files** (CSV/PDF/JSON/XML with a reporting period) are a subset: only those are exempt from the retention deadline and appear in the [release overview](#8-statistics-snapshots--materialized-view) |
@@ -2292,13 +2342,17 @@ The audit log is **append-only** and immutable. Among other things, it automatic
 | Download | Downloading an attachment from the file vault |
 | Event updated | A domain edit to an event; details contain only the documentation type and changed field identifiers |
 | Episode updated | A change to an episode's title, additional fields or time period |
-| Outcome goal updated | A change to an outcome goal's title or description |
+| Outcome goal updated | A change to a goal's title, description or time budget |
+| Milestone updated | A change to a milestone's title or time budget. Details contain the case ID and the names of the fields changed. |
+| Contact assigned to or removed from an episode | Assignment in the case record. Details contain the case and episode IDs. |
 | Event linked to case | A new or changed link between an event and a case |
 | Event unlinked from case | Removal of the link between an event and a case |
+| Contact linked to outcome goal | An outcome goal or milestone was set or changed for a contact. Details contain the case ID, goal ID, and milestone ID if applicable. |
+| Contact unlinked from outcome goal | The outcome goal link was removed. Details contain the previous IDs. |
 | Attachment uploaded | Successfully adding or replacing a file on a person, case or event |
 | Attachment deleted | Successfully deleting an attachment version chain; a documentation-type switch produces one aggregate row |
 
-These seven edit, link and attachment actions store **no field contents, free text
+These edit, link and attachment actions store **no field contents, free text
 or plaintext file names**. Edit rows name only the affected field identifiers;
 attachment uploads use an HMAC fingerprint, a safe extension and technical
 metadata. They are routine domain work and are therefore not exempt from
@@ -2480,7 +2534,7 @@ Included (Refs #1752):
 | Deleted cases | Cases in the trash as a **separate section** (Refs #1818): the same fields plus "deleted at/by" and the purge timestamp — until the final anonymization they are stored data and belong in the access record |
 | Episodes | Title, start/end per case, documentation type name (JSON only), decrypted additional fields and orphaned fields (including the standard description) |
 | Outcome goals | Goals with milestones and achievement status |
-| Events | Document type, timestamp, case/episode reference, field data (decrypted) |
+| Events | Document type, timestamp, case/episode reference, outcome goal, milestone, billable setting, field data (decrypted) |
 | Deleted events | Existence of events not yet purged (trash) together with the **deletion timestamp and the user who triggered it** (Refs #2157) -- for a deletion by the retention run the user stays empty, because nobody acts there |
 | Change history | Action, timestamp, editing user **and the before/after contents** -- including for deleted events |
 | Deletion requests | Requests targeting events, cases **and the client record itself**, with reason and four-eyes review |
@@ -2704,5 +2758,5 @@ Person anonymization clears these dynamic fields as well as related titles and g
 
 <!-- translation-source: docs/admin-guide.md -->
 <!-- translation-version: v0.99.12 -->
-<!-- source-hash: 05d91468f2a37a62b0716e95d269c3b555fdd821 -->
+<!-- source-hash: 15e6663ba98f2f6a949867b141fae22e6d56c936 -->
 <!-- translation-date: 2026-11-30 -->

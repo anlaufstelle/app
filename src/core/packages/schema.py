@@ -1,4 +1,4 @@
-"""Paketformat v1 — strikte, DB-freie Validierung (M2 P10, Refs #1058).
+"""Paketformate v1 und v2 mit strikter, DB-freier Validierung (Refs #1058, #2830).
 
 :func:`parse_package` nimmt ein bereits geparstes ``dict`` (YAML/JSON) und
 liefert einen validierten, unveränderlichen :class:`PackageV1`-Baum. Fremder
@@ -52,8 +52,10 @@ Referenzformat siehe ``docs``/Brief; Kurzfassung:
 
 from __future__ import annotations
 
+import json
 import re
 from dataclasses import dataclass
+from datetime import datetime, time
 from typing import Any
 
 from django.core.exceptions import ValidationError
@@ -83,6 +85,13 @@ _OPTION_FIELD_TYPES: frozenset[str] = frozenset(
     {FieldTemplate.FieldType.SELECT.value, FieldTemplate.FieldType.MULTI_SELECT.value}
 )
 _PACKAGE_KEYS = frozenset({"schema_version", "field_templates", "document_types"})
+_PACKAGE_V2_KEYS = frozenset({"package", "time_filters", "quick_templates"})
+_TIME_FILTER_REQUIRED = frozenset({"label", "start_time", "end_time"})
+_QUICK_TEMPLATE_REQUIRED = frozenset({"document_type", "name"})
+_COMFORT_OPTIONAL = frozenset({"is_active", "sort_order"})
+_PACKAGE_HEADER_KEYS = frozenset({"name", "description", "origin", "app_version", "exported_at"})
+_FIELD_TEMPLATE_V2_KEYS = frozenset({"is_active"})
+_DOCUMENT_TYPE_V2_KEYS = frozenset({"is_active", "description", "retention_days"})
 _FIELD_TEMPLATE_KEYS = frozenset(
     {
         "slug",
@@ -153,6 +162,7 @@ _DOCUMENT_TYPE_KEYS = frozenset(
         *_IGNORED_DOCUMENT_TYPE_KEYS,
         "system_type",
         "tally_enabled",
+        "default_billable",
         "sensitivity",
         "min_contact_stage",
         "report_key",
@@ -256,6 +266,7 @@ class FieldTemplateDef:
     default_value: str | _KeyMissing = KEY_MISSING
     report_key: str | None = None
     normalized_report_keys: tuple[tuple[str, str], ...] = ()
+    is_active: bool | _KeyMissing = KEY_MISSING
 
 
 @dataclass(frozen=True)
@@ -327,6 +338,7 @@ class DocumentTypeDef:
     system_type: str | None = None
     # Refs #1637: ``None`` bedeutet E13-konform: Schlüssel fehlt, Bestand unangetastet.
     tally_enabled: bool | None = None
+    default_billable: bool | None = None
     sensitivity: str = DocumentType.Sensitivity.NORMAL.value
     min_contact_stage: str | None = None
     report_key: str | None = None
@@ -342,15 +354,51 @@ class DocumentTypeDef:
     ignored_keys: tuple[str, ...] = ()
     normalized_report_keys: tuple[tuple[str, str], ...] = ()
     removed_system_types: tuple[str, ...] = ()
+    is_active: bool | _KeyMissing = KEY_MISSING
+    description: str | _KeyMissing = KEY_MISSING
+    retention_days: int | None | _KeyMissing = KEY_MISSING
 
 
 @dataclass(frozen=True)
-class PackageV1:
-    """Validiertes Paket der Schemaversion 1."""
+class PackageHeader:
+    name: str = ""
+    description: str = ""
+    origin: str = ""
+    app_version: str = ""
+    exported_at: str = ""
+
+
+@dataclass(frozen=True)
+class TimeFilterDef:
+    label: str
+    start_time: time
+    end_time: time
+    is_active: bool | _KeyMissing = KEY_MISSING
+    sort_order: int | _KeyMissing = KEY_MISSING
+
+
+@dataclass(frozen=True)
+class QuickTemplateDef:
+    document_type: str
+    name: str
+    prefilled_data: dict[str, Any]
+    is_active: bool | _KeyMissing = KEY_MISSING
+    sort_order: int | _KeyMissing = KEY_MISSING
+
+
+@dataclass(frozen=True)
+class Package:
+    """Validated configuration package."""
 
     schema_version: int = SCHEMA_VERSION
     field_templates: tuple[FieldTemplateDef, ...] = ()
     document_types: tuple[DocumentTypeDef, ...] = ()
+    package: PackageHeader | None = None
+    time_filters: tuple[TimeFilterDef, ...] = ()
+    quick_templates: tuple[QuickTemplateDef, ...] = ()
+
+
+PackageV1 = Package
 
 
 # ---------------------------------------------------------------------------
@@ -361,11 +409,21 @@ Errors = list[tuple[str, str]]
 
 
 def _check_keys(
-    data: dict[str, Any], path: str, allowed: frozenset[str], required: frozenset[str], errors: Errors
+    data: dict[str, Any],
+    path: str,
+    allowed: frozenset[str],
+    required: frozenset[str],
+    errors: Errors,
+    *,
+    added_in_v2: frozenset[str] = frozenset(),
+    version: int = SCHEMA_VERSION,
 ) -> None:
     """Unbekannte Schlüssel und fehlende Pflichtschlüssel melden."""
     for key in data:
-        if key not in allowed:
+        if key in added_in_v2:
+            if version == 1:
+                errors.append((_join(path, key), "Dieser Schlüssel ist erst ab schema_version: 2 zulässig."))
+        elif key not in allowed:
             errors.append((_join(path, str(key)), "Unbekannter Schlüssel."))
     for key in sorted(required - set(data)):
         errors.append((_join(path, key), "Pflichtangabe fehlt."))
@@ -465,7 +523,9 @@ def _key_missing_int_value(data: dict[str, Any], key: str, path: str, errors: Er
     return _int_value(data, key, path, errors)
 
 
-def _tri_state_int_value(data: dict[str, Any], key: str, path: str, errors: Errors) -> int | None | _KeyMissing:
+def _tri_state_int_value(
+    data: dict[str, Any], key: str, path: str, errors: Errors, *, minimum: int | None = None
+) -> int | None | _KeyMissing:
     """Ganzzahliges Tri-State-Feld (Refs #1934) — löst :func:`_optional_int_value` ab.
 
     Drei Ausgänge statt zwei: Schlüssel fehlt ⇒ :data:`KEY_MISSING`
@@ -482,6 +542,9 @@ def _tri_state_int_value(data: dict[str, Any], key: str, path: str, errors: Erro
         return None
     if isinstance(value, bool) or not isinstance(value, int):
         errors.append((_join(path, key), "Erwartet wird eine ganze Zahl oder null."))
+        return KEY_MISSING
+    if minimum is not None and value < minimum:
+        errors.append((_join(path, key), f"Wert muss >= {minimum} sein."))
         return KEY_MISSING
     return value
 
@@ -678,11 +741,19 @@ def _parse_option_list(data: dict[str, Any], path: str, errors: Errors, field_ty
     return tuple(options)
 
 
-def _parse_field_template(raw: Any, path: str, errors: Errors) -> FieldTemplateDef | None:
+def _parse_field_template(raw: Any, path: str, errors: Errors, *, version: int) -> FieldTemplateDef | None:
     data = _mapping(raw, path, errors)
     if data is None:
         return None
-    _check_keys(data, path, _FIELD_TEMPLATE_KEYS, frozenset({"slug", "name"}), errors)
+    _check_keys(
+        data,
+        path,
+        _FIELD_TEMPLATE_KEYS,
+        frozenset({"slug", "name"}),
+        errors,
+        added_in_v2=_FIELD_TEMPLATE_V2_KEYS,
+        version=version,
+    )
     slug = _slug_value(data, "slug", path, errors)
     # Reserved-Slug-Guard (Refs #1726): dynamische Felder werden nackt unter
     # ihrem Slug im Formular gerendert — ein Slug, der einen festen
@@ -747,6 +818,7 @@ def _parse_field_template(raw: Any, path: str, errors: Errors) -> FieldTemplateD
     return FieldTemplateDef(
         slug=slug,
         name=name,
+        is_active=_bool_value(data, "is_active", path, errors) if version == 2 and "is_active" in data else KEY_MISSING,
         field_type=field_type,
         min_value=min_value,
         max_value=max_value,
@@ -823,11 +895,19 @@ def _parse_condition(raw: Any, path: str, errors: Errors) -> ConditionDef | None
     )
 
 
-def _parse_document_type(raw: Any, path: str, errors: Errors) -> DocumentTypeDef | None:
+def _parse_document_type(raw: Any, path: str, errors: Errors, *, version: int) -> DocumentTypeDef | None:
     data = _mapping(raw, path, errors)
     if data is None:
         return None
-    _check_keys(data, path, _DOCUMENT_TYPE_KEYS, frozenset({"slug", "name"}), errors)
+    _check_keys(
+        data,
+        path,
+        _DOCUMENT_TYPE_KEYS,
+        frozenset({"slug", "name"}),
+        errors,
+        added_in_v2=_DOCUMENT_TYPE_V2_KEYS,
+        version=version,
+    )
     slug = _slug_value(data, "slug", path, errors)
     name = _required_name(data, "name", path, errors)
     entity_type = _enum_value(
@@ -841,6 +921,9 @@ def _parse_document_type(raw: Any, path: str, errors: Errors) -> DocumentTypeDef
     )
     system_type, removed_system_types = _optional_system_type_value(data, "system_type", path, errors)
     tally_enabled = _bool_value(data, "tally_enabled", path, errors) if "tally_enabled" in data else None
+    default_billable = _bool_value(data, "default_billable", path, errors) if "default_billable" in data else None
+    if default_billable and entity_type != DocumentType.EntityType.EVENT.value:
+        errors.append((_join(path, "default_billable"), "Nur Dokumentationstypen für Ereignisse sind abrechenbar."))
     min_contact_stage = _optional_enum_value(data, "min_contact_stage", path, errors, _CONTACT_STAGES)
     report_key, normalized_report_keys = _optional_report_key_value(data, "report_key", path, errors)
     icon = _key_missing_str_value(data, "icon", path, errors)
@@ -888,9 +971,15 @@ def _parse_document_type(raw: Any, path: str, errors: Errors) -> DocumentTypeDef
     return DocumentTypeDef(
         slug=slug,
         name=name,
+        is_active=_bool_value(data, "is_active", path, errors) if version == 2 and "is_active" in data else KEY_MISSING,
+        description=_key_missing_str_value(data, "description", path, errors) if version == 2 else KEY_MISSING,
+        retention_days=_tri_state_int_value(data, "retention_days", path, errors, minimum=1)
+        if version == 2
+        else KEY_MISSING,
         entity_type=entity_type,
         system_type=system_type,
         tally_enabled=tally_enabled,
+        default_billable=default_billable,
         sensitivity=sensitivity,
         min_contact_stage=min_contact_stage,
         report_key=report_key,
@@ -1154,8 +1243,115 @@ def _cross_check_document_type(
 # ---------------------------------------------------------------------------
 
 
-def parse_package(raw: dict[str, Any]) -> PackageV1:
-    """Validiert ein Paket-Dict und liefert den ``PackageV1``-Baum.
+def _parse_package_header(raw: Any, errors: Errors) -> PackageHeader | None:
+    data = _mapping(raw, "package", errors)
+    if data is None:
+        return None
+    _check_keys(data, "package", _PACKAGE_HEADER_KEYS, frozenset(), errors)
+    fields = {}
+    for key in sorted(_PACKAGE_HEADER_KEYS & data.keys()):
+        value = _str_value(data, key, "package", errors)
+        limit = 2000 if key == "description" else 200
+        if len(value) > limit:
+            errors.append((f"package.{key}", f"Erlaubt sind höchstens {limit} Zeichen."))
+        fields[key] = value
+    if fields.get("exported_at"):
+        try:
+            datetime.fromisoformat(fields["exported_at"])
+        except ValueError:
+            errors.append(("package.exported_at", "Erwartet wird ein Zeitstempel im Format ISO 8601."))
+    return PackageHeader(**fields)
+
+
+def _clock_time(data: dict[str, Any], key: str, path: str, errors: Errors) -> time | None:
+    if key not in data:
+        return None
+    value = data[key]
+    if isinstance(value, str) and re.fullmatch(r"(?:[01][0-9]|2[0-3]):[0-5][0-9]", value):
+        return time.fromisoformat(value)
+    errors.append((_join(path, key), 'Erwartet wird eine Uhrzeit im Format "HH:MM" in Anführungszeichen.'))
+    return None
+
+
+def _parse_time_filters(raw: Any, errors: Errors) -> tuple[TimeFilterDef, ...]:
+    definitions = []
+    seen = set()
+    for index, item in enumerate(_sequence(raw, "time_filters", errors) or []):
+        path = f"time_filters[{index}]"
+        data = _mapping(item, path, errors)
+        if data is None:
+            continue
+        _check_keys(data, path, _TIME_FILTER_REQUIRED | _COMFORT_OPTIONAL, _TIME_FILTER_REQUIRED, errors)
+        label = _required_name(data, "label", path, errors)
+        start = _clock_time(data, "start_time", path, errors)
+        end = _clock_time(data, "end_time", path, errors)
+        active = _bool_value(data, "is_active", path, errors) if "is_active" in data else KEY_MISSING
+        order = _key_missing_int_value(data, "sort_order", path, errors)
+        if label in seen:
+            errors.append((f"{path}.label", f"Doppelte Zeitfenster-Bezeichnung {label!r}."))
+        if label and start is not None and end is not None:
+            definitions.append(TimeFilterDef(label, start, end, active, order))
+        if label:
+            seen.add(label)
+    return tuple(definitions)
+
+
+def _parse_quick_templates(
+    raw: Any,
+    doc_types: list[DocumentTypeDef | None],
+    errors: Errors,
+) -> tuple[QuickTemplateDef, ...]:
+    allowed_fields = {
+        definition.slug: {field_ref.template_slug for field_ref in definition.field_refs}
+        for definition in doc_types
+        if definition is not None
+    }
+    definitions = []
+    seen = set()
+    for index, item in enumerate(_sequence(raw, "quick_templates", errors) or []):
+        path = f"quick_templates[{index}]"
+        data = _mapping(item, path, errors)
+        if data is None:
+            continue
+        _check_keys(
+            data,
+            path,
+            _QUICK_TEMPLATE_REQUIRED | _COMFORT_OPTIONAL | {"prefilled_data"},
+            _QUICK_TEMPLATE_REQUIRED,
+            errors,
+        )
+        document_type = _slug_value(data, "document_type", path, errors)
+        name = _required_name(data, "name", path, errors)
+        active = _bool_value(data, "is_active", path, errors) if "is_active" in data else KEY_MISSING
+        order = _key_missing_int_value(data, "sort_order", path, errors)
+        values = _mapping(data.get("prefilled_data", {}), f"{path}.prefilled_data", errors) or {}
+        try:
+            json_compatible = json.loads(json.dumps(values, allow_nan=False)) == values
+        except (TypeError, ValueError, RecursionError):
+            json_compatible = False
+        if not json_compatible:
+            errors.append((f"{path}.prefilled_data", "Vorbelegungen müssen aus gültigen JSON-Werten bestehen."))
+        if document_type is None or not name:
+            continue
+        if document_type not in allowed_fields:
+            errors.append((f"{path}.document_type", "Der Typ muss im selben Paket deklariert sein."))
+        else:
+            for slug in values:
+                if slug not in allowed_fields[document_type]:
+                    errors.append(
+                        (f"{path}.prefilled_data.{slug}", "Dieses Feld gehört nicht zu den Feldzuordnungen des Typs.")
+                    )
+        identity = (document_type, name)
+        if identity in seen:
+            errors.append((f"{path}.name", f"Doppelte Schnellvorlage {document_type}/{name}."))
+            continue
+        seen.add(identity)
+        definitions.append(QuickTemplateDef(document_type, name, dict(values), active, order))
+    return tuple(definitions)
+
+
+def parse_package(raw: dict[str, Any]) -> Package:
+    """Validiert ein Paket-Dict und liefert den ``Package``-Baum.
 
     :param raw: bereits geparstes Mapping (YAML/JSON) — dieses Modul parst
         selbst **kein** YAML.
@@ -1166,10 +1362,14 @@ def parse_package(raw: dict[str, Any]) -> PackageV1:
     if not isinstance(raw, dict):
         raise PackageValidationError([("<root>", "Erwartet wird ein Mapping auf oberster Ebene.")])
 
-    _check_keys(raw, "", _PACKAGE_KEYS, frozenset({"schema_version"}), errors)
-    version = raw.get("schema_version")
-    if "schema_version" in raw and version != SCHEMA_VERSION:
-        errors.append(("schema_version", f"Nicht unterstützte Schemaversion {version!r} — erwartet: {SCHEMA_VERSION}."))
+    version = raw.get("schema_version", SCHEMA_VERSION)
+    if not isinstance(version, int) or isinstance(version, bool) or version not in {1, 2}:
+        errors.append(("schema_version", f"Nicht unterstützte Schemaversion {version!r}. Erwartet: 1 oder 2."))
+        version = SCHEMA_VERSION
+    _check_keys(
+        raw, "", _PACKAGE_KEYS, frozenset({"schema_version"}), errors, added_in_v2=_PACKAGE_V2_KEYS, version=version
+    )
+    header = _parse_package_header(raw["package"], errors) if version == 2 and "package" in raw else None
 
     # (b) Haertung Refs #1058: FEHLENDER Schluessel bleibt "kein Eintrag"
     # (Default), aber ein explizites ``null`` ist ein Typfehler — Muster
@@ -1179,20 +1379,25 @@ def parse_package(raw: dict[str, Any]) -> PackageV1:
     if "field_templates" in raw:
         entries = _sequence(raw["field_templates"], "field_templates", errors)
         for index, raw_template in enumerate(entries or []):
-            templates.append(_parse_field_template(raw_template, f"field_templates[{index}]", errors))
+            templates.append(_parse_field_template(raw_template, f"field_templates[{index}]", errors, version=version))
 
     doc_types: list[DocumentTypeDef | None] = []
     if "document_types" in raw:
         entries = _sequence(raw["document_types"], "document_types", errors)
         for index, raw_doc_type in enumerate(entries or []):
-            doc_types.append(_parse_document_type(raw_doc_type, f"document_types[{index}]", errors))
+            doc_types.append(_parse_document_type(raw_doc_type, f"document_types[{index}]", errors, version=version))
 
     _cross_check(templates, doc_types, errors)
+    time_filters = _parse_time_filters(raw.get("time_filters", []), errors) if version == 2 else ()
+    quick_templates = _parse_quick_templates(raw.get("quick_templates", []), doc_types, errors) if version == 2 else ()
 
     if errors:
         raise PackageValidationError(errors)
-    return PackageV1(
-        schema_version=SCHEMA_VERSION,
+    return Package(
+        schema_version=version,
         field_templates=tuple(template for template in templates if template is not None),
         document_types=tuple(doc_type for doc_type in doc_types if doc_type is not None),
+        package=header,
+        time_filters=time_filters,
+        quick_templates=quick_templates,
     )

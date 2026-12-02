@@ -10,9 +10,22 @@
                 <span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-accent-light text-accent">
                     {{ event.document_type.name }}
                 </span>
+                {% if "episodes" in features and event.episode_id and not event.episode.is_deleted %}
+                <span class="text-sm text-ink-muted">{{ event.episode.title }}</span>
+                {% endif %}
+                {% if "goals" in features and event.goal_id %}
+                <span class="text-sm text-ink-muted">{{ event.goal.title }}{% if event.milestone_id %} · {{ event.milestone.title }}{% endif %}</span>
+                {% endif %}
             </div>
         </a>
         {% if can_change_case_events %}
+        {% if "goals" in features and event.goal_id %}
+        <form method="post" action="{% url 'core:goal_contact_link' case.pk %}">
+            {% csrf_token %}
+            <input type="hidden" name="event_id" value="{{ event.pk }}">
+            <button type="submit" class="min-h-11 px-2 text-sm text-ink-muted hover:text-ink">{% trans "Vom Wirkungsziel lösen" %}</button>
+        </form>
+        {% endif %}
         <form method="post"
               action="{% url 'core:case_remove_event' case.pk event.pk %}"
               hx-post="{% url 'core:case_remove_event' case.pk event.pk %}"

@@ -477,6 +477,8 @@ The Editorial **Article statistics** do not count articles under an active legal
 
 An **event** is a single documented contact -- for example, a counseling session, a syringe exchange, or an anonymous visit.
 
+With **Time budget** enabled, a new contact inherits the **Billable** setting from its document type. You can change the setting when creating or editing a contact. The case, goal and milestone show the subtotal under **Of which billable**.
+
 ### Documenting a Contact
 
 1. Choose **Event** directly under **Create new** in the sidebar (or navigate to `/events/new/`). On mobile, use the preferred quick action or open the other actions beside it.
@@ -977,6 +979,14 @@ The example activity report generates a structured report based on a fixed examp
 
 ### Dataset Reports (CSV / JSON / XML / PDF)
 
+With **Time budget** enabled, **Contact time report** shows event counts
+and documented minutes for each active contact type with a duration
+field. It includes billable minutes, minutes linked to a case, and totals.
+Contacts without a usable duration still count as events. The preview,
+CSV and PDF use the same suppression. Subtotals and totals remain hidden
+when differences could reveal small groups. The report is grouped by
+contact type.
+
 The **Dataset Reports** tab lists every reporting standard configured for your facility -- the example activity report as well as any others your administrator has added. The **Sum of number fields** report appears when at least one active, non-excluded event type has an active number field bound to the `quantity_units` report key. Types without a bound number field or with the type report key `excluded` (“Explicitly belongs in no report”) are neither counted nor listed for this report under “Appears in”. It shows events, contributing events, and the quantity total for the selected period by type. The preview and CSV/PDF use the same suppressed values; if fewer than *k* events contribute to a sum, that sum remains hidden.
 
 1. Pick the **card** of the report you want. Each card states in one sentence what the report shows, which population it evaluates, and whether it is calculated live or read from monthly aggregates.
@@ -1197,6 +1207,12 @@ A case groups related contacts. Case management stays enabled unless application
 
 **Time budget.** The time budget is only available if application support has turned on the **Time budget** module (below **Cases**) under **Management → Settings → Modules**; it is off by default. You then set a planned budget in hours and minutes when creating or editing a case, from one minute up to 10,000 hours. The case record shows planned, used and remaining time in hours and minutes, for example “1 h 15 min”; an exceeded budget shows the remaining time with a minus sign. It also shows how many contacts have no duration. Used and remaining time are based on the contacts your role may see; social workers and managers can therefore see different figures. A contact whose duration field your role may not see counts as a contact without duration. For a closed case the budget fields are locked and the reason is shown at the field; reopen the case to change the budget.
 
+Budgets are editable in open cases without a legal hold.
+
+The list shows planned, used and remaining time along with the budget
+status. Filter for planned, nearly used or exceeded budgets. Sort by
+utilization in either direction.
+
 ### Case List
 
 1. Navigate to **Cases** (`/cases/`).
@@ -1326,6 +1342,11 @@ An **episode** is a distinct phase within a case. For example, if a person enter
 
 **Editing an episode:** Click **Edit** next to the episode to adjust the title, type-bound additional fields, start, or end date.
 
+Open a contact in the case and select **Assign episode**. The case
+suggests an episode for the contact date. Choose another episode in
+the same case or remove the link. With **Time budget** enabled, the
+episode shows the minutes from its linked contacts.
+
 **Completing an episode:** Click **Complete**. The end date is automatically set to today's date. If the start is in the future, completion is rejected with a message; edit the episode to correct the start or enter a suitable end date.
 
 The end must not precede the start; the same day is allowed. A corresponding error at the end date retains your inputs when creating or editing.
@@ -1342,6 +1363,8 @@ This section appears in the case record when your facility has enabled **Outcome
 
 Outcome goal and milestone titles may contain at most **200 characters**. This also applies when editing a goal title.
 
+Choose a contact from the case at an outcome goal and select a milestone if needed. **Link contact** saves your selection. The goal or milestone shows the date, type and available duration. Use **Unlink from outcome goal** in the contact list to remove the link.
+
 **Creating a new outcome goal:**
 
 1. On the case detail page (right column, "Outcome Goals" section), enter the title in the text field.
@@ -1357,6 +1380,8 @@ Outcome goal and milestone titles may contain at most **200 characters**. This a
 1. Below an outcome goal, enter the milestone title in the text field.
 2. Click **+**.
 3. The milestone appears as a checklist entry.
+
+**Time budgets for goals and milestones:** With **Time budget** enabled, enter hours and minutes when creating or editing a goal or milestone. Use **Edit milestone** to change its title and budget. A goal includes time from contacts linked to it and to its milestones. The case also includes contacts without a goal. The case record warns when the sum of the child budgets exceeds the parent budget.
 
 **Checking off a milestone:** Click the circle next to the milestone. Checked milestones are shown with a strikethrough. Clicking again removes the checkmark.
 
@@ -1428,5 +1453,5 @@ Phone, email, date and address patterns are detected heuristically and locally o
 
 <!-- translation-source: docs/user-guide.md -->
 <!-- translation-version: v0.99.12 -->
-<!-- source-hash: 093d995a38319d84a2399e469e8ec8f157780933 -->
+<!-- source-hash: c89512c5194d9d3fb0e665bcb6d5b4a18b35af89 -->
 <!-- translation-date: 2026-12-01 -->

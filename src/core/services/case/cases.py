@@ -11,7 +11,7 @@ from django.utils import timezone
 from django.utils.crypto import constant_time_compare, salted_hmac
 from django.utils.translation import gettext_lazy as _
 
-from core.models import Activity, AuditLog, Case, DocumentType, Settings
+from core.models import Activity, AuditLog, Case, DocumentType, Event, Settings
 from core.modules import active_modules
 from core.services.audit import apply_allowlisted_update, audit_event, check_update_allowlist
 from core.services.case.state_contract import (
@@ -465,6 +465,16 @@ def reopen_case(case, user):
     return case
 
 
+def _save_event_case_link(event: Event, case: Case | None) -> None:
+    event.case = case
+    fields = ["case", "updated_at"]
+    for field in ("goal", "milestone", "episode"):
+        if getattr(event, f"{field}_id") is not None:
+            setattr(event, f"{field}_id", None)
+            fields.append(field)
+    event.save(update_fields=fields)
+
+
 @transaction.atomic
 def assign_event_to_case(case, event, user):
     """Assign an event to a case + AuditLog. Both must belong to the same facility.
@@ -531,10 +541,9 @@ def assign_event_to_case(case, event, user):
     assert_record_unheld(target)
     if previous is not None:
         assert_record_unheld(previous)
-    locked.case = target
     # Nur die Zuordnung (und ihr Zeitstempel): die uebrigen Spalten gehoeren
     # der Bearbeitung und der Tilgung, nicht der Zuordnung.
-    locked.save(update_fields=["case", "updated_at"])
+    _save_event_case_link(locked, target)
     audit_event(
         AuditLog.Action.CASE_EVENT_ASSIGNED,
         user=user,
@@ -562,6 +571,28 @@ class EventNotOnExpectedCaseError(ValidationError):
     bei ihrer ungesperrten Vorpruefung — alle uebrigen Absagen des
     Zustandsvertrags bleiben 409.
     """
+
+
+def lock_case_contact_for_link(case, event, user, *, feature):
+    """Verify the fixed case boundary and check both records under the write locks."""
+    from core.modules import module_enabled
+    from core.retention.legal_holds import assert_record_unheld
+    from core.services.case.goals import _assert_actor_facility
+    from core.services.compliance import user_can_see_event
+    from core.services.events.case_assignment import assert_case_assignable
+
+    _assert_actor_facility(user, case.facility_id)
+    if event.facility_id != case.facility_id:
+        raise ValidationError(EVENT_WRITE_GONE_MESSAGE)
+    locked, _target, current_case = lock_event_for_case_link(event)
+    if current_case is None or current_case.pk != case.pk:
+        raise EventNotOnExpectedCaseError(EVENT_WRITE_GONE_MESSAGE)
+    if not user_can_see_event(user, locked) or not module_enabled(current_case.facility, feature):
+        raise ValidationError(EVENT_WRITE_GONE_MESSAGE)
+    assert_case_assignable(current_case, user)
+    assert_record_unheld(current_case)
+    assert_record_unheld(locked)
+    return locked, current_case
 
 
 @transaction.atomic
@@ -607,8 +638,7 @@ def remove_event_from_case(event, user, *, expected_case=None):
 
     assert_record_unheld(locked)
     assert_record_unheld(previous_case)
-    locked.case = None
-    locked.save(update_fields=["case", "updated_at"])
+    _save_event_case_link(locked, None)
     audit_event(
         AuditLog.Action.CASE_EVENT_REMOVED,
         user=user,

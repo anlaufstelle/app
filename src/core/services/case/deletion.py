@@ -507,8 +507,9 @@ def redact_case_goals(case_ids: list) -> None:
     OutcomeGoal.objects.filter(pk__in=goal_ids).update(
         title="Wirkungsziel (anonymisiert)",
         description="",
+        time_budget_minutes=None,
     )
-    Milestone.objects.filter(goal_id__in=goal_ids).update(title="Meilenstein (anonymisiert)")
+    Milestone.objects.filter(goal_id__in=goal_ids).update(title="Meilenstein (anonymisiert)", time_budget_minutes=None)
 
 
 def _redact_case_activities(case) -> None:
@@ -546,7 +547,7 @@ def _detach_events(case) -> int:
     """
     from core.models.event import Event
 
-    return Event.objects.filter(case_id=case.pk).update(case=None)
+    return Event.objects.filter(case_id=case.pk).update(case=None, goal=None, milestone=None, episode=None)
 
 
 @transaction.atomic

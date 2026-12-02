@@ -76,6 +76,7 @@
             caseOptions: [],
             _caseSelectionGeneration: 0,
             createDocTypePk: "",
+            createBillable: false,
             createDocTypeName: "",
             createOccurredAt: "",
             // Feld-Deskriptoren + flache Werte (slug -> value) fuer den Loop.
@@ -165,6 +166,9 @@
             get showSaveAndNext() {
                 return Boolean(this.createDocTypePk) && !this.anonymousBlocked;
             },
+            get showBillable() {
+                return Boolean(this.createDocTypePk) && Boolean(this.facility?.features?.includes("time_budget"));
+            },
 
             get clientOptions() {
                 const req = this._requiredStageIndex;
@@ -194,6 +198,7 @@
                 this.editError = "";
                 const dt = this._findDocType(this.createDocTypePk);
                 this.createDocTypeName = dt ? dt.name : "";
+                this.createBillable = Boolean(dt?.default_billable);
                 const details = window.offlineFormFields.emptyDetails(dt);
                 this.editFields = details.fields;
                 this.editValues = details.values;
@@ -251,6 +256,7 @@
                     // FILE-Felder sind offline nicht erfassbar (kein Blob im
                     // Cache) -- buildFormData ueberspringt sie (Refs #1519).
                     const formData = window.offlineFormFields.buildFormData(this.editFields, this.editValues);
+                    if (this.showBillable) formData._is_billable = this.createBillable;
                     const record = await window.offlineEdit.markEventNew(
                         this.clientPk || "",
                         this.createDocTypePk,
@@ -294,6 +300,7 @@
                 this.clientPk = "";
                 void this.onClientChange();
                 this.createDocTypePk = "";
+                this.createBillable = false;
                 this.createDocTypeName = "";
                 this.editFields = [];
                 this.editValues = {};

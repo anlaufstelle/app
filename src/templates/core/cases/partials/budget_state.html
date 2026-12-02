@@ -1,0 +1,12 @@
+{% load i18n %}
+{% if not budget %}
+<span class="text-ink-muted">–</span>
+{% elif not budget.has_duration_field %}
+<span class="text-ink-muted">{% trans "Keine Dauer verfügbar" %}</span>
+{% elif budget.level == "over" %}
+<span class="inline-flex rounded px-1.5 py-0.5 text-xs font-semibold bg-red-100 text-red-900" data-budget-level="over">{% trans "Überschritten" %}</span>
+{% elif budget.level == "near" %}
+<span class="inline-flex rounded px-1.5 py-0.5 text-xs font-semibold bg-amber-100 text-amber-900" data-budget-level="near">{% trans "Fast aufgebraucht" %}</span>
+{% else %}
+<span class="text-ink-muted" data-budget-level="under">{% trans "Budget verfügbar" %}</span>
+{% endif %}

@@ -263,6 +263,12 @@ Anlaufstelle ist kein geschlossenes System. Es bietet CSV-, PDF- und JSON-Export
 
 ---
 
+Einrichtungen übertragen Dokumentationstypen, Feldvorlagen, Zeitfenster
+und Schnellvorlagen als Konfigurationspaket. Die Anwendungsbetreuung
+prüft die vorgeschlagenen Änderungen, sichert die Ausgangskonfiguration
+und entscheidet über vorhandene Definitionen. Kopien erlauben Varianten
+mit eigenen Slugs. Die fachlichen Daten bleiben bei ihrer Einrichtung.
+
 ## 5. Nutzungsperspektive & Praxisszenarien
 
 ### Personas
@@ -432,6 +438,12 @@ Aber wenn die Arbeit mit einer Person zusammenhängend wird — ein Beratungspro
 
 Innerhalb eines Falles gibt es Episoden: abgrenzbare Phasen der Zusammenarbeit. Eine Klientel, die dreimal im Jahr eine Krisenphase durchläuft, hat drei Episoden im selben Fall. Jede Episode hat einen Anfang und ein Ende sowie typgebundene Zusatzfelder für ihre Beschreibung; Wirkungsziele und die fallführende Zuständigkeit gehören zum Fall.
 
+Das Modul **Zeitbudget** verbindet die Planung in Stunden und Minuten
+mit den dokumentierten Kontaktzeiten. Ein Kontakt kann einer Episode,
+einem Wirkungsziel und dessen Meilenstein zugeordnet werden. Die
+Fallakte zeigt die Summe sichtbarer Kontakte und den verbleibenden
+Zeitumfang. Episoden zeigen die Summe der ihnen zugeordneten Kontakte.
+
 Fallführung ist kein Pflichtkonzept in Anlaufstelle. Eine Einrichtung, die nur Kurzbesuche dokumentiert, braucht keine Fälle. Aber das System legt von Anfang an die technische Grundlage, damit Fälle nachträglich eröffnet und bestehende Ereignisse zugeordnet werden können.
 
 ### Wirkungsmessung
@@ -443,6 +455,11 @@ Anlaufstelle unterstützt Wirkungsmessung über Fälle und Wirkungsziele:
 - **Ziele** definieren: „Frau M. soll eine stabile Wohnsituation erreichen."
 - **Meilensteine** festhalten: „Erstgespräch Wohnhilfe stattgefunden", „Antrag gestellt", „Wohnung gefunden".
 - **Outcomes** dokumentieren: Was hat sich tatsächlich verändert? Wie hat sich die Situation der Klientel entwickelt?
+
+Ein Ziel kann ein eigenes Zeitbudget haben. Sein Ist umfasst die direkt
+zugeordneten Kontakte und die Kontakte an seinen Meilensteinen. Ein
+Meilenstein kann ebenfalls ein Zeitbudget erhalten. Die Fallakte weist
+auf Teilbudgets hin, deren Summe das übergeordnete Budget überschreitet.
 
 Wirkungsmessung ist kein Pflichtmodul. Sie richtet sich an Einrichtungen, die über quantitative Statistik hinausgehen wollen oder müssen — sei es aus eigenem fachlichen Anspruch, sei es weil Fördermittelgeber zunehmend wirkungsorientierte Berichte verlangen.
 
@@ -1009,9 +1026,17 @@ Open Source schließt wirtschaftliche Tragfähigkeit nicht aus. Folgende Modelle
 
 **Zeitfenster als Datenmodell.** Arbeitszeiträume (Schichten, Dienste) sind benannte Zeitfilter — gespeicherte Sichten auf den Zeitstrom, keine Datencontainer (siehe Entscheidung 1). Es gibt kein Zeitfenster-Objekt, dem Mitarbeitende zugeordnet werden. Wer Dienstplanung braucht, nutzt ein separates Werkzeug.
 
-**Abrechnungs- und Finanzlogik.** Fachleistungsstunden, Kostenbewilligungen, Rechnungsstellung — das ist eine eigene Domäne mit eigenen Anforderungen, die in Anlaufstelle nicht abgebildet wird. Die Statistik-Funktion liefert Zahlen, die in Abrechnungsprozesse einfließen können, aber Anlaufstelle ist nicht das Abrechnungssystem.
+**Abrechnungs- und Finanzlogik.** Das Zeitbudget plant Kontaktzeiten
+in Stunden und Minuten. Kontakte können als abrechenbar gekennzeichnet
+werden. Die Zeitauswertung summiert diese Zeiten nach Kontaktart und
+Fallbezug. Stundensätze, Beträge, Kostenbewilligungen und Rechnungen
+gehören in ein Abrechnungssystem.
 
-**Personalverwaltung.** Arbeitszeiten, Urlaubsplanung, Gehaltsabrechnung — das gehört in HR-Software. Anlaufstelle verwaltet Benutzer und Rollen, aber keine Personalstammdaten.
+**Personalverwaltung.** Arbeitszeiterfassung, Urlaubsplanung und
+Gehaltsabrechnung gehören in HR-Software. Anlaufstelle verwaltet
+Benutzer und Rollen. Die Zeitauswertung gruppiert dokumentierte Zeiten
+nach Kontaktart. Der Einsatz zur Leistungs- oder Verhaltenskontrolle
+einzelner Mitarbeitender bleibt ausgeschlossen.
 
 **Einrichtungsübergreifender Datenaustausch (Zielbild).** Gemeinsame Personenakten zwischen Einrichtungen sind nicht implementiert. Ein solches Zielbild erfordert eine eigene fachliche und datenschutzrechtliche Entscheidung; eine gemeinsame Organisation hebt die Einrichtungsgrenze nicht auf.
 

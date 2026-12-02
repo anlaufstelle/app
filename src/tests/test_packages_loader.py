@@ -21,7 +21,7 @@ from typing import Any
 
 import pytest
 
-from core.models import DocumentType, DocumentTypeField, FieldCondition, FieldGroup, FieldTemplate
+from core.models import BanRevision, DocumentType, DocumentTypeField, FieldCondition, FieldGroup, FieldTemplate
 from core.packages.catalog import list_packages, parse_catalog_package
 from core.packages.loader import PackageLoadError, PackageReport, load_package
 from core.packages.schema import parse_package
@@ -73,12 +73,119 @@ def _counts() -> tuple[int, int, int, int, int]:
 
 
 @pytest.mark.django_db
+def test_v2_retention_requires_confirmation_and_other_fields_apply(facility):
+    _load(facility, _raw())
+    raw = _raw(schema_version=2)
+    raw["field_templates"][0]["is_active"] = False
+    raw["document_types"][0].update(description="Kontaktbeschreibung", retention_days=40)
+    raw["document_types"][0]["groups"][0]["name"] = "Grunddaten"
+    package = parse_package(raw)
+
+    report = load_package(facility, package)
+    stored = DocumentType.objects.get(facility=facility, slug="kontakt")
+    assert stored.retention_days is None
+    assert stored.description == "Kontaktbeschreibung"
+    assert report.held_back == {"kontakt": (None, 40)}
+    assert report.document_types.changes["kontakt"]["description"] == ("", "Kontaktbeschreibung")
+    assert report.groups.changes["kontakt/basisdaten"]["name"] == ("Basisdaten", "Grunddaten")
+    assert report.field_templates.changes["dauer"]["is_active"] == (True, False)
+
+    dry_run = load_package(facility, package, apply_retention=True, dry_run=True)
+    assert dry_run.document_types.changes["kontakt"]["retention_days"] == (None, 40)
+    stored.refresh_from_db()
+    assert stored.retention_days is None
+    load_package(facility, package, apply_retention=True)
+    stored.refresh_from_db()
+    assert stored.retention_days == 40
+
+
+@pytest.mark.django_db
+def test_v2_keep_uses_existing_templates_and_preserves_children(facility):
+    _load(facility, _raw())
+    raw = _raw(schema_version=2)
+    raw["field_templates"][0].update(name="Kontaktminuten", is_active=False)
+    raw["document_types"][0]["groups"][0]["name"] = "Grunddaten"
+    raw["document_types"][0]["field_refs"][0].update(group_slug=None, sort_order=2)
+    raw["document_types"].append(
+        {"slug": "zweitkontakt", "name": "Zweitkontakt", "field_refs": [{"template_slug": "dauer"}]}
+    )
+
+    report = load_package(facility, parse_package(raw), on_existing="keep")
+    template = FieldTemplate.objects.get(facility=facility, slug="dauer")
+    assert template.is_active and template.name == "Dauer"
+    assert report.field_templates.kept == ["dauer"]
+    assert report.document_types.kept == ["kontakt"]
+    assignment = DocumentTypeField.objects.get(
+        document_type__facility=facility, document_type__slug="kontakt", field_template=template
+    )
+    assert assignment.field_group.name == "Basisdaten"
+    assert (
+        DocumentTypeField.objects.get(
+            document_type__facility=facility, document_type__slug="zweitkontakt"
+        ).field_template
+        == template
+    )
+
+
+@pytest.mark.django_db
+def test_v2_switches_active_templates_in_deactivation_order(facility):
+    raw = _raw(schema_version=2)
+    raw["field_templates"][0]["report_key"] = "dauer_minuten"
+    raw["field_templates"].insert(
+        0,
+        {
+            "slug": "minuten",
+            "name": "Minuten",
+            "field_type": "number",
+            "report_key": "dauer_minuten",
+            "is_active": False,
+        },
+    )
+    raw["document_types"][0]["field_refs"].append({"template_slug": "minuten", "sort_order": 2})
+    _load(facility, raw)
+
+    raw["field_templates"][0]["is_active"] = True
+    raw["field_templates"][1]["is_active"] = False
+    report = _load(facility, raw)
+
+    active = FieldTemplate.objects.filter(facility=facility, report_key="dauer_minuten", is_active=True)
+    assert list(active.values_list("slug", flat=True)) == ["minuten"]
+    assert report.field_templates.updated == ["dauer", "minuten"]
+
+
+@pytest.mark.django_db
+def test_ban_revision_changes_only_for_applied_banner_changes(facility):
+    raw = _raw(schema_version=2)
+    doc_type = raw["document_types"][0]
+    doc_type.pop("system_type")
+    _load(facility, raw)
+    assert not BanRevision.objects.filter(facility=facility).exists()
+
+    doc_type.update(system_type="ban", min_contact_stage="identified")
+    _load(facility, raw)
+    revision = BanRevision.objects.get(facility=facility)
+    assert revision.revision_normal == 1
+
+    doc_type.update(sensitivity="elevated", is_active=False)
+    _load(facility, raw, dry_run=True)
+    revision.refresh_from_db()
+    assert revision.revision_normal == 1
+
+    _load(facility, raw)
+    revision.refresh_from_db()
+    assert revision.revision_normal == 2
+    assert not DocumentType.objects.get(facility=facility, slug="kontakt").is_active
+
+
+@pytest.mark.django_db
 @pytest.mark.parametrize("package_name", list_packages())
 def test_every_catalog_package_is_idempotent_on_a_fresh_facility(facility, package_name):
     package = parse_catalog_package(package_name)
     first = load_package(facility, package)
     inactive_type_slug = package.document_types[0].slug
     inactive_template_slug = package.field_templates[0].slug
+    billable_type = next(definition for definition in package.document_types if definition.entity_type == "event")
+    DocumentType.objects.for_facility(facility).filter(slug=billable_type.slug).update(default_billable=True)
     DocumentType.objects.for_facility(facility).filter(slug=inactive_type_slug).update(is_active=False)
     FieldTemplate.objects.for_facility(facility).filter(slug=inactive_template_slug).update(is_active=False)
     before = _counts()
@@ -96,6 +203,7 @@ def test_every_catalog_package_is_idempotent_on_a_fresh_facility(facility, packa
     assert inactive_template_slug in second.field_templates.unchanged
     assert not DocumentType.objects.for_facility(facility).get(slug=inactive_type_slug).is_active
     assert not FieldTemplate.objects.for_facility(facility).get(slug=inactive_template_slug).is_active
+    assert DocumentType.objects.for_facility(facility).get(slug=billable_type.slug).default_billable
     assert _counts() == before
 
 

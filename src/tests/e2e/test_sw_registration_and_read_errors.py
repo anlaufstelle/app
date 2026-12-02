@@ -222,8 +222,14 @@ class TestCounterReadErrors:
             # its button before the click below lands. Muting them leaves the button as the only
             # trigger of the recovery; the muting comes after the last explicit trigger above.
             page.evaluate(_MUTE_BACKGROUND_TALLY_REFRESH)
-            page.evaluate("() => { window.__failIdbReads = false; }")
-            notice.get_by_role("button", name="Erneut versuchen").click()
+            # Keep reads failing until the real click so an in-flight refresh cannot remove the button.
+            retry = notice.get_by_role("button", name="Erneut versuchen")
+            retry.evaluate(
+                """(button) => button.addEventListener(
+                    "click", () => { window.__failIdbReads = false; }, {capture: true, once: true}
+                )"""
+            )
+            retry.click()
             expect(notice).to_have_count(0)
             assert _tally_counts(page) == counts_before
             # The retry button vanished with the notice: the focus stays inside the panel.

@@ -237,7 +237,9 @@ document.addEventListener("alpine:init", () => {
                 .filter((form) => form !== submitted)
                 .map((form) => ({
                     action: form.getAttribute("hx-post"),
-                    values: Array.from(form.querySelectorAll('input[type="text"], input:not([type]), textarea'))
+                    detailsOpen: form.closest("details")?.open,
+                    formState: form.elements.namedItem("expected_form_state")?.value,
+                    values: Array.from(form.querySelectorAll('input[type="text"], input[type="number"], input:not([type]), textarea'))
                         .filter((field) => field.value !== field.defaultValue)
                         .map((field) => ({ name: field.name, value: field.value })),
                     editing: form.querySelector("textarea") && form.closest('[x-data="goalsSection"].card')
@@ -258,6 +260,12 @@ document.addEventListener("alpine:init", () => {
                         const field = form.elements.namedItem(value.name);
                         if (field) field.value = value.value;
                     }
+                    const details = form.closest("details");
+                    if (details && draft.detailsOpen) {
+                        details.open = true;
+                        const state = form.elements.namedItem("expected_form_state");
+                        if (state && draft.formState && draft.values.length) state.value = draft.formState;
+                    }
                     const card = form.closest('[x-data="goalsSection"].card');
                     if (card && draft.editing) Alpine.$data(card).editing = true;
                 }
@@ -265,7 +273,8 @@ document.addEventListener("alpine:init", () => {
                 const card = form?.closest('[x-data="goalsSection"].card');
                 const editTrigger = form?.querySelector("textarea") && card && !Alpine.$data(card).editing
                     ? card.querySelector("[data-goal-edit-trigger]") : null;
-                (editTrigger || form?.querySelector('button[type="submit"], button:not([type])') || root).focus();
+                const summary = form?.closest("details")?.querySelector("summary");
+                (editTrigger || summary || form?.querySelector('button[type="submit"], button:not([type])') || root).focus();
             };
             document.addEventListener("htmx:afterSettle", restore);
         },

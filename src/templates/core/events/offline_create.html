@@ -107,6 +107,13 @@
 
             {# Refs #1521: geteilter pk-loser Feld-Loop (auch offline_detail.html includet ihn). #}
             {% include "core/clients/_offline_event_fields.html" %}
+            <div class="space-y-1" x-show="showBillable" x-cloak>
+                <label class="flex items-center gap-2 text-sm text-ink">
+                    <input type="checkbox" x-model="createBillable" aria-describedby="offline-event-billable-help">
+                    {% trans "Abrechenbar" %}
+                </label>
+                <p class="text-xs text-ink-muted" id="offline-event-billable-help">{% trans "Dieses Kennzeichen dient nur der Auswertung." %}</p>
+            </div>
 
             <template x-if="editError">
                 <div class="text-sm text-red-600" data-testid="offline-event-create-error" role="alert">

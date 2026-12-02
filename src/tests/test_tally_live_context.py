@@ -168,6 +168,7 @@ class TestTallyLiveContextView:
         assert Event.objects.filter(document_type=document_type).count() == 1
 
     def test_live_panel_and_number_form_carry_exact_window_marker(self, client, facility, staff_user):
+        night_shift = _night_shift(facility)
         direct_type = DocumentType.objects.create(facility=facility, name="Direkt", tally_enabled=True)
         number_type = _number_tally_type(facility)
         client.force_login(staff_user)
@@ -190,6 +191,9 @@ class TestTallyLiveContextView:
             )
 
         content = page.content.decode()
+        direct_form = content.split(f'id="tally-action-{direct_type.pk}"', 1)[1].split("</form>", 1)[0]
+        assert 'name="date" value="2026-06-21"' in direct_form
+        assert f'name="time_filter" value="{night_shift.pk}"' in direct_form
         for document_type in (direct_type, number_type):
             action = content[content.index(f"tally-increment-{document_type.pk}") :]
             action = action[: action.index("</button>")]

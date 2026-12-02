@@ -1,6 +1,9 @@
 import { spawnSync } from "node:child_process";
 import { expect, it } from "vitest";
 
+const subprocessTimeout = 20_000;
+const testTimeout = subprocessTimeout + 5_000;
+
 // Use shipped HTMX and CSP Alpine with a controlled HTTP transport.
 it.each([
     "selection", "submit", "cancel_then_late_success", "cancel_then_late_error",
@@ -24,19 +27,20 @@ it.each([
     "detached_archived_response",
 ])("preserves the inline request contract: %s", (mode) => {
     const result = spawnSync(process.execPath, ["tests/js/helpers/inline-client-runtime.mjs", mode], {
-        encoding: "utf8", timeout: 20000,
+        encoding: "utf8", timeout: subprocessTimeout,
     });
     const diagnostic = (result.stdout + result.stderr).split("\n")
         .filter((line) => line.length < 1000).join("\n");
     expect(result.status, diagnostic).toBe(0);
-});
+}, testTimeout);
 
 // Modal interactions must survive delayed framework tasks.
 it.each(["escape_before_settle", "validation_then_success", "dialog_network_error", "dialog_timeout"])(
     "waits for observable completion with delayed tasks: %s", (mode) => {
         const result = spawnSync(process.execPath, ["tests/js/helpers/inline-client-runtime.mjs", mode, "delayed-tasks"], {
-            encoding: "utf8", timeout: 20000,
+            encoding: "utf8", timeout: subprocessTimeout,
         });
         expect(result.status, result.stdout + result.stderr).toBe(0);
     },
+    testTimeout,
 );

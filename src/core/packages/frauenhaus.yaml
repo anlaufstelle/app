@@ -1,4 +1,4 @@
-# Frauenhaus-Dokumentationspaket (Schema v1) — Refs #2138.
+# Frauenhaus-Dokumentationspaket (Schema v2) — Refs #2138.
 #
 # WICHTIG — Kompatibilitaet mit Bestands-Einrichtungen:
 #
@@ -33,7 +33,12 @@
 # und ungruppierte Felder teilen sich EINE Sequenz je Dokumentationstyp;
 # ein Feld INNERHALB einer Gruppe traegt seinen Innen-Index 0..n-1.
 
-schema_version: 1
+schema_version: 2
+
+package:
+  name: Frauenhaus
+  description: Frauenhaus / Gewalt-Fachberatung
+  origin: catalog
 
 field_templates:
   - slug: client-notes
@@ -382,3 +387,29 @@ document_types:
     sort_order: 7
     field_refs:
       - {template_slug: notiz, sort_order: 0}
+
+time_filters:
+- label: Frühdienst
+  start_time: "08:00"
+  end_time: "16:00"
+  sort_order: 0
+- label: Spätdienst
+  start_time: "16:00"
+  end_time: "22:00"
+  sort_order: 1
+- label: Nachtdienst
+  start_time: "22:00"
+  end_time: "08:00"
+  sort_order: 2
+quick_templates:
+- document_type: anfrage
+  name: Telefonische Anfrage Unterbringung
+  prefilled_data:
+    kontaktweg: telefon
+    anliegen:
+    - unterbringung
+  sort_order: 0
+- document_type: notiz
+  name: Belegstand vermerkt
+  prefilled_data: {}
+  sort_order: 1

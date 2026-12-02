@@ -598,6 +598,7 @@ class TestGatherCases:
             **text_fields(facility, "D", entity="case", document_type=None, data_json=None),
             status=CaseModel.Status.OPEN,
             created_by=staff_user,
+            time_budget_minutes=90,
         )
         result = _gather_cases(client_identified)
         assert len(result) == 1
@@ -618,6 +619,7 @@ class TestGatherCases:
             "deleted_by",
             "anonymized_at",
         }
+        assert entry["time_budget_minutes"] == 90
 
     def test_title_preserved(self, facility, client_identified, staff_user):
         CaseModel.objects.create(facility=facility, client=client_identified, title="Mein Fall", created_by=staff_user)

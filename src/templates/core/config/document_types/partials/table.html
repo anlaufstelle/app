@@ -32,6 +32,16 @@
                         · {% blocktrans count n=dt.condition_count %}{{ n }} Bedingung{% plural %}{{ n }} Bedingungen{% endblocktrans %}
                         {% endif %}
                     </p>
+                    {% if dt.entity_type != "knowledge" %}
+                    <a href="{% url 'core:config_package_export' %}?document_type={{ dt.slug|urlencode }}"
+                       class="inline-flex min-h-9 items-center text-xs text-accent hover:underline">
+                        {% trans "Als Paket exportieren" %}
+                    </a>
+                    <a href="{% url 'core:config_doctype_copy' dt.pk %}"
+                       class="ml-2 inline-flex min-h-9 items-center text-xs text-accent hover:underline" data-testid="doctype-copy-link">
+                        {% trans "Kopie anlegen" %}
+                    </a>
+                    {% endif %}
                 </td>
                 {% elif column.base == "slug" %}
                 <td data-label="{% trans 'Slug' %}" class="font-mono text-ink-muted" data-testid="doctype-slug">{% table_value row_link column.linked %}{{ dt.slug }}{% endtable_value %}</td>

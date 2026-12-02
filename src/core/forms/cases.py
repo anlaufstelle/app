@@ -28,6 +28,26 @@ class DynamicCaseDataForm(DynamicDataForm):
 
 # A plausibility cap for the input; the column itself allows more (Refs #2800).
 MAX_TIME_BUDGET_MINUTES = 10_000 * 60
+TIME_BUDGET_PARTS = ("time_budget_hours", "time_budget_remainder")
+
+
+def time_budget_from_parts(hours, minutes):
+    if hours is None and minutes is None:
+        return None
+    return (hours or 0) * 60 + (minutes or 0)
+
+
+class TimeBudgetForm(TailwindFormMixin, forms.Form):
+    time_budget_hours = forms.IntegerField(label=_("Stunden"), min_value=0, required=False)
+    time_budget_remainder = forms.IntegerField(label=_("Minuten"), min_value=0, max_value=59, required=False)
+
+    def __init__(self, *args, minutes=None, **kwargs):
+        super().__init__(*args, auto_id=False, **kwargs)
+        if minutes is not None:
+            self.initial.update(zip(TIME_BUDGET_PARTS, divmod(minutes, 60), strict=True))
+
+    def budget_minutes(self):
+        return time_budget_from_parts(*(self.cleaned_data.get(field) for field in TIME_BUDGET_PARTS))
 
 
 class CaseForm(TailwindFormMixin, PinnedClientMixin, forms.ModelForm):
@@ -41,8 +61,8 @@ class CaseForm(TailwindFormMixin, PinnedClientMixin, forms.ModelForm):
             "required": _("Bitte eine Person auswählen — Fälle müssen einer Person zugeordnet sein."),
         },
     )
-    time_budget_hours = forms.IntegerField(label=_("Stunden"), min_value=0, required=False)
-    time_budget_remainder = forms.IntegerField(label=_("Minuten"), min_value=0, max_value=59, required=False)
+    time_budget_hours = TimeBudgetForm.base_fields["time_budget_hours"]
+    time_budget_remainder = TimeBudgetForm.base_fields["time_budget_remainder"]
 
     class Meta:
         model = Case
@@ -148,13 +168,13 @@ class CaseForm(TailwindFormMixin, PinnedClientMixin, forms.ModelForm):
 
     def clean(self):
         data = super().clean() or self.cleaned_data
+        if "time_budget_hours" not in self.fields:
+            return data
         hours = data.pop("time_budget_hours", None)
         minutes = data.pop("time_budget_remainder", None)
-        keys = ("time_budget_hours", "time_budget_remainder")
-        if not self.time_budget_enabled:
-            return data
+        keys = TIME_BUDGET_PARTS
         if any(self.add_prefix(key) in self.data for key in keys) and not any(key in self.errors for key in keys):
-            budget = (hours or 0) * 60 + (minutes or 0) if hours is not None or minutes is not None else None
+            budget = time_budget_from_parts(hours, minutes)
             if budget == 0:
                 self.add_error("time_budget_hours", _("Das Zeitbudget muss mindestens eine Minute betragen."))
             elif budget is not None and budget > MAX_TIME_BUDGET_MINUTES:

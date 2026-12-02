@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% load i18n nav_tags %}
+
+{% block title %}{% trans "Paket importieren" %} – Anlaufstelle{% endblock %}
+
+{% block content %}
+<h1 class="mb-6 text-[22px] font-bold text-ink">{% trans "Import auswählen" %}</h1>
+{% subnav "verwaltung" %}
+<form method="post" class="card max-w-4xl space-y-5 p-5">
+    {% csrf_token %}
+    <input type="hidden" name="draft" value="{{ draft_token }}">
+    {% if catalog_label %}<p class="text-sm font-semibold text-ink">{{ catalog_label }}</p>{% endif %}
+    {% if form.errors %}
+    <div role="alert" class="rounded-md border border-danger p-3 text-sm text-danger">
+        {{ form.non_field_errors }}
+        {% for field in form %}{{ field.errors }}{% endfor %}
+    </div>
+    {% endif %}
+    {% include "core/config/packages/_selection.html" %}
+    <fieldset class="space-y-2 text-sm">
+        <legend class="mb-1 font-semibold text-ink">{{ form.on_existing.label }}</legend>
+        {% for option in form.on_existing %}
+        <label for="{{ option.id_for_label }}" class="flex min-h-9 items-center gap-2">{{ option.tag }} {{ option.choice_label }}</label>
+        {% endfor %}
+    </fieldset>
+    <fieldset class="space-y-2 text-sm">
+        <legend class="mb-1 font-semibold text-ink">{% trans "Optionen" %}</legend>
+        {% if has_time_filters %}<label class="flex min-h-9 items-center gap-2">{{ form.include_time_filters }} {{ form.include_time_filters.label }}</label>{% endif %}
+        {% if has_quick_templates %}
+        <label class="flex min-h-9 items-center gap-2">{{ form.include_quick_templates }} {{ form.include_quick_templates.label }}</label>
+        <label class="flex min-h-9 items-center gap-2">{{ form.include_prefilled }} {{ form.include_prefilled.label }}</label>
+        {% endif %}
+        <label class="flex min-h-9 items-center gap-2">{{ form.apply_retention }} {{ form.apply_retention.label }}</label>
+    </fieldset>
+    <div class="flex flex-wrap items-center gap-2">
+        <button type="submit" name="action" value="preview" class="btn-primary min-h-11 px-4 py-2">{% trans "Vorschau erstellen" %}</button>
+        <button type="submit" name="action" value="cancel" class="btn-secondary min-h-11 px-4 py-2" formnovalidate>{% trans "Abbrechen" %}</button>
+    </div>
+</form>
+{% endblock %}

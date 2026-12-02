@@ -788,6 +788,54 @@ Anlaufstelle kennt fünf Rollen — vier facility-gebunden, eine facility-überg
 
 ### 2.5 Dokumentationstypen konfigurieren
 
+Unter **Verwaltung → Konfigurationspakete → Paket exportieren** lädt die
+Anwendungsbetreuung eine YAML-Datei der Einrichtung herunter. Die Auswahl
+eines Dokumentationstyps nimmt seine Feldvorlagen mit. Zeitfenster,
+Schnellvorlagen und deren Vorbelegungen lassen sich einzeln abwählen.
+Das Protokoll führt die SHA-256-Prüfsumme der Datei und die Objektzahl.
+
+Unter **Verwaltung → Konfigurationspakete → Paket importieren** bestätigt
+die Anwendungsbetreuung das Passwort und lädt eine YAML-Datei mit bis zu
+512 KiB hoch. Sie kann den Umfang auswählen, die vorhandene Konfiguration
+behalten oder sie angleichen. Aufbewahrungsfristen werden nur mit gesetztem
+Häkchen übernommen.
+
+Die Vorschau zeigt Änderungen, Warnungen und die Zahl der betroffenen
+Datensätze. Laden Sie dort die Sicherung herunter, bevor Sie das Paket
+anwenden. Ändert sich die Konfiguration seit der Vorschau, ist eine neue
+Bestätigung erforderlich. Die Sicherung lässt sich mit **Angleichen**
+wieder einspielen. Damit stellen Sie die Werte vorher vorhandener
+Objekte wieder her. Beim Import neu hinzugekommene Objekte bleiben erhalten.
+
+**Aus dem Katalog übernehmen** öffnet denselben Importablauf. Wählen Sie
+ein ganzes Paket oder einzelne Dokumentationstypen und Feldvorlagen.
+Die Auswahl markiert Standardtypen und zeigt, welche Einträge bereits
+einen gleichnamigen Slug haben. Die Vorschau zeigt die Unterschiede.
+
+**Als Kopie importieren** übernimmt abweichende Definitionen mit eigenem
+Slug und Zusatz „(Kopie)“. Gleiche Definitionen werden wiederverwendet.
+Ein vorhandener Typ mit einer kopierten Feldvorlage erhält ebenfalls eine
+Kopie. Neue Kopien beginnen inaktiv. Der Name der kopierten Feldvorlage
+erscheint als Feldbeschriftung. Die Auswertung führt die Werte je Slug.
+Wiederholtes Importieren desselben abweichenden Pakets legt weitere Kopien an.
+Bei gleichzeitigen Änderungen kann sich die Nummer der Kopie bis zur
+Bestätigung verschieben.
+
+Im Detail eines Dokumentationstyps erstellt **Kopie anlegen** eine inaktive
+Kopie. Wählen Sie, welche Feldgruppen, Zuordnungen, Bedingungen und
+Schnellvorlagen sie übernehmen soll. Geteilte Feldvorlagen wirken in
+beiden Typen. Eigene Kopien behalten den Berichtsschlüssel.
+
+**Neu aus Kopie** in der Feldvorlagenliste öffnet ein vorausgefülltes
+Formular. Legen Sie den Berichtsschlüssel für die neue Vorlage fest.
+Erst **Speichern** legt die Feldvorlage an.
+
+Die Verwaltung führt **Zeitfenster** für Zeitstrom, Strichliste und
+Übergabe. Das Ende eines Nachtfensters liegt auf dem folgenden
+Kalendertag. **Schnellvorlagen** hinterlegen Werte für einen
+Dokumentationstyp. Nach einem Typwechsel zeigt das Formular, welche
+Vorbelegungen beim Speichern entfallen.
+
 > **Ausgangslage:** Eine über `setup_facility` **oder** im Django-Admin unter **Anlaufstelle Core → Einrichtungen** ([§ 2.2](#22-einrichtung-und-anwendungsbetreuung-anlegen)) angelegte Einrichtung bringt den mitgelieferten **Standardkatalog** bereits mit — sie ist ohne weiteren Schritt dokumentierbar. Leer ist die Liste nur, wenn der Katalog bei der Ersteinrichtung per `--no-default-package` abgewählt wurde oder die Einrichtung aus einer Version vor #1970 stammt. Beides bleibt so, bis Sie es ausdrücklich ändern — ein Speichern der Einrichtung im Admin holt den Katalog **nicht** nach (das würde die Abwahl still übergehen). Führen Sie dann `manage.py load_package --default --facility <uuid>` aus (Befehl samt Rollen-Override in [§ 2.2](#22-einrichtung-und-anwendungsbetreuung-anlegen)). Aufbau, Feld-Referenz und Pflege-Regeln eines Konfigurationspakets — auch eines eigenen statt des mitgelieferten — beschreibt [docs/packages.md](packages.md). Die folgenden Abschnitte beschreiben, wie Sie den Bestand danach anpassen.
 
 Unter **Verwaltung → Dokumentationstypen** (`/config/document-types/`) legen Sie fest, welche Arten von Dokumentation in der Einrichtung erfasst werden können. Die gleichnamige Ansicht unter **Anlaufstelle Core → Dokumentationstypen** im Django-Admin bleibt als technischer Fallback erhalten, ist aber nicht der reguläre Pflegeweg. Jeder Typ besteht aus:
@@ -797,6 +845,12 @@ Unter **Verwaltung → Dokumentationstypen** (`/config/document-types/`) legen S
 - **Löschfrist** in Tagen (nur für Ereignis-Typen; zusätzlich zur Frist der Kontaktstufe, falls gesetzt — es gilt die zuerst ablaufende Frist, eine längere Typ-Frist verlängert die Kontaktstufen-Frist nicht)
 
 > **Altersgruppen sind keine Feldvorlagen-Einstellung.** Die Altersgruppe an einer Person verwendet systemweit genau **Unter 18, 18–26, 27+ und Unbekannt**. Weder diese Verwaltungsansicht noch ein Konfigurationspaket kann die Grenzen oder Labels pro Einrichtung ändern. Das gleichnamige Auswahl-Zusatzfeld `alterscluster` des Standardpakets gehört dagegen zu einzelnen Ereignissen (auch anonymen Kontakten); seine Optionen ändern die Personen-Altersgruppe und die eingebauten Altersgruppen-Statistiken **nicht**. Hintergrund und Bedingungen für eine spätere Neubewertung: [ADR-047](adr/047-altersgruppen-systemweit-fix.md).
+
+Bei aktivem Modul **Zeitbudget** können Sie am Ereignistyp **Neue Kontakte als abrechenbar vorbelegen** wählen. Die Einstellung gilt für neue Kontakte aus Formular, Schnellvorlage und Strichliste. Bereits erfasste Kontakte behalten ihre Kennzeichnung.
+
+Unter **Verwaltung → Einstellungen → Module** schalten Sie **Zeitbudget**
+für die Einrichtung ein. Das Modul setzt **Fälle** voraus. Gespeicherte
+Budgets erscheinen wieder, wenn das Modul erneut aktiviert wird.
 
 #### Eindeutigkeit des Namens
 
@@ -2281,7 +2335,7 @@ Das Audit-Log ist **append-only** und unveränderlich. Es protokolliert automati
 |---|---|
 | Anmeldung, Abmeldung | Jeder Login/Logout |
 | Anmeldung fehlgeschlagen | Falsches Passwort |
-| Daten der Stufe „Mit Zusatzangaben" eingesehen | Aufruf der **Personen-Detailseite** (`/clients/<id>/`) einer Person dieser Stufe (`VIEW_QUALIFIED`, einmal je Seitenaufruf); Personenliste, Bearbeiten-Formular, Freitext-Prüfliste, Ereignis, Fall und Suchtreffer erzeugen keinen solchen Eintrag |
+| Daten der Stufe „Mit Zusatzangaben" eingesehen | Aufruf der **Personen-Detailseite** einer Person dieser Stufe im Arbeitsbereich (`/clients/<id>/`) oder unter **Datenschutz → Betroffenenrechte** (`VIEW_QUALIFIED`, einmal je Seitenaufruf); Personenliste, Bearbeiten-Formular, Freitext-Prüfliste, Ereignis, Fall und Suchtreffer erzeugen keinen solchen Eintrag |
 | Liste nach Feldwerten gefiltert | Gültige Personen-/Fall-Feldbedingungen oder Kontaktblock: `LIST_FIELD_FILTER` je normalisiertem Sitzungszustand, ohne Filterwerte oder Datensatz-IDs |
 | Dynamische Listenspalten gelesen | Tatsächlich ausgegebene dynamische Personen-/Fallwerte: `LIST_COLUMN_READ` je Ausgabe mit Quellen, Spaltenkennungen und Anzahl, ohne Werte oder Personen-/Fallkennungen |
 | Export | Datenexport durch Benutzer — auch Datenauskünfte zu einzelnen Personen und der Aufruf des externen Berichts am Bildschirm. **Herausgegebene Berichtsdateien** (CSV/PDF/JSON/XML mit Berichtszeitraum) sind eine Teilmenge davon: nur sie unterliegen nicht der Aufbewahrungsfrist und erscheinen in der [Freigabe-Übersicht](#8-statistik-snapshots--materialized-view) |
@@ -2291,9 +2345,13 @@ Das Audit-Log ist **append-only** und unveränderlich. Es protokolliert automati
 | Download | Herunterladen eines Anhangs aus dem Dateitresor |
 | Ereignis aktualisiert | Inhaltliche Änderung eines Ereignisses; im Detail stehen nur Dokumentationstyp und geänderte Feldbezeichner |
 | Episode aktualisiert | Änderung von Titel, Zusatzfeldern oder Zeitraum einer Episode |
-| Wirkungsziel aktualisiert | Änderung von Titel oder Beschreibung eines Wirkungsziels |
+| Wirkungsziel aktualisiert | Änderung von Titel, Beschreibung oder Zeitbudget eines Wirkungsziels |
+| Meilenstein aktualisiert | Änderung von Titel oder Zeitbudget. Das Detail enthält die Fallkennung und die betroffenen Feldbezeichner. |
+| Kontakt einer Episode zugeordnet oder davon gelöst | Zuordnung in der Fallakte. Das Detail enthält Kennungen von Fall und Episode. |
 | Ereignis dem Fall zugeordnet | Neue oder geänderte Zuordnung eines Ereignisses zu einem Fall |
 | Ereignis vom Fall gelöst | Entfernen der Zuordnung eines Ereignisses zu einem Fall |
+| Kontakt einem Wirkungsziel zugeordnet | Wirkungsziel oder Meilenstein am Kontakt gesetzt oder geändert. Das Detail enthält die Kennungen von Fall, Ziel und gegebenenfalls Meilenstein. |
+| Kontakt vom Wirkungsziel gelöst | Wirkungszielbezug am Kontakt entfernt. Das Detail enthält die bisherigen Kennungen. |
 | Anhang hochgeladen | Erfolgreiches Hinzufügen oder Ersetzen einer Datei an Person, Fall oder Ereignis |
 | Anhang gelöscht | Erfolgreiches Löschen einer Anhang-Versionskette; beim Dokumentationstyp-Wechsel als eine Sammelzeile |
 
@@ -2480,7 +2538,7 @@ Enthalten sind (Refs #1752):
 | Gelöschte Fälle | Fälle im Papierkorb als **eigener Abschnitt** (Refs #1818): dieselben Angaben plus „gelöscht am/von" und der Tilgungsstempel — bis zur endgültigen Anonymisierung sind sie gespeicherter Datenbestand und gehören in die Auskunft |
 | Episoden | Titel, Beginn/Ende je Fall, Dokumentationstypname (nur JSON), entschlüsselte Zusatzfelder und verwaiste Felder (einschließlich Standardbeschreibung) |
 | Wirkungsziele | Ziele samt Meilensteinen und Erreichungsstand |
-| Ereignisse | Dokumentationstyp, Zeitpunkt, Fall-/Episoden-Bezug, Felddaten (entschlüsselt) |
+| Ereignisse | Dokumentationstyp, Zeitpunkt, Fall-/Episoden-Bezug, Wirkungsziel und Meilenstein, Kennzeichnung als abrechenbar, Felddaten (entschlüsselt) |
 | Gelöschte Ereignisse | Existenz der noch nicht endgültig entfernten Ereignisse (Papierkorb) samt **Löschzeitpunkt und auslösender Person** (Refs #2157) — bei einer Löschung durch den Aufbewahrungslauf bleibt die Person leer, weil dort niemand handelt |
 | Änderungshistorie | Aktion, Zeitpunkt, bearbeitende Person **und die Inhalte vorher/nachher** — auch für gelöschte Ereignisse |
 | Löschanträge | Anträge auf Löschung von Ereignissen, Fällen **und der Person selbst**, inkl. Begründung und 4-Augen-Prüfung |

@@ -6,6 +6,9 @@
 
     {% if not active_legal_hold %}<p id="goal-title-limit" class="text-sm text-ink-muted mb-3">{% trans "Titel dürfen höchstens 200 Zeichen enthalten." %}</p>{% endif %}
 
+    {% if goal_budgets_exceed_case_plan %}
+    <p class="mb-3 text-sm text-ink">{% trans "Die Budgets der Wirkungsziele überschreiten das Zeitbudget des Falls." %}</p>
+    {% endif %}
     {% if goals %}
     <div class="space-y-3">
         {% for goal in goals %}
@@ -45,6 +48,9 @@
                                   aria-label="{% trans 'Beschreibung (optional)' %}"
                                   class="w-full text-sm border border-subtle rounded px-2 py-1 focus:outline-hidden focus:ring-1 focus:ring-accent"
                                   placeholder="{% trans 'Beschreibung (optional)' %}">{{ goal.description }}</textarea>
+                        {% if goal.time_budget_form %}
+                        {% include "core/cases/partials/time_budget_fields.html" with budget_form=goal.time_budget_form only %}
+                        {% endif %}
                         <div class="flex flex-wrap items-center gap-2">
                             <button type="submit" class="text-sm bg-accent text-white px-3 py-1 rounded hover:bg-accent">
                                 {% trans "Speichern" %}
@@ -98,12 +104,19 @@
             </div>
             {% endif %}
 
+            {% include "core/cases/partials/goal_time_budget.html" with budget=goal.time_budget only %}
+            {% if goal.milestone_budgets_exceed_plan %}
+            <p class="mt-1 text-sm text-ink">{% trans "Die Budgets der Meilensteine überschreiten das Zeitbudget des Wirkungsziels." %}</p>
+            {% endif %}
+            {% include "core/cases/partials/goal_contacts.html" with contacts=goal.contacts only %}
+
             {# Milestones checklist #}
             {% if goal.milestones.all %}
             <div class="mt-3 border-t border-subtle pt-3">
                 <ul class="space-y-1">
                     {% for milestone in goal.milestones.all %}
-                    <li class="flex items-center justify-between group">
+                    <li>
+                        <div class="flex items-center justify-between group">
                         {% if active_legal_hold %}
                         <span class="text-sm text-ink-soft">{{ milestone.title }} · {% if milestone.is_completed %}{% trans "abgeschlossen" %}{% else %}{% trans "offen" %}{% endif %}</span>
                         {% else %}
@@ -142,10 +155,59 @@
                             </button>
                         </form>
                         {% endif %}
+                        </div>
+                        {% include "core/cases/partials/goal_time_budget.html" with budget=milestone.time_budget only %}
+                        {% if not active_legal_hold %}
+                        <details class="mt-1">
+                            <summary class="w-fit cursor-pointer py-1 text-sm text-accent">{% trans "Meilenstein bearbeiten" %}</summary>
+                            <form method="post" hx-post="{% url 'core:milestone_update' case.pk milestone.pk %}"
+                                  hx-target="#goals-section" hx-swap="outerHTML" class="space-y-2">
+                                {% csrf_token %}
+                                <input type="hidden" name="expected_form_state" value="{{ milestone.form_state }}">
+                                <label class="block text-sm">{% trans "Titel" %}
+                                    <input type="text" name="title" maxlength="200" aria-describedby="goal-title-limit" value="{{ milestone.title }}" required
+                                           class="block w-full rounded-md border border-subtle px-3 py-2">
+                                </label>
+                                {% if milestone.time_budget_form %}
+                                {% include "core/cases/partials/time_budget_fields.html" with budget_form=milestone.time_budget_form only %}
+                                {% endif %}
+                                <button type="submit" class="min-h-11 btn-secondary">{% trans "Speichern" %}</button>
+                            </form>
+                        </details>
+                        {% endif %}
+                        {% include "core/cases/partials/goal_contacts.html" with contacts=milestone.contacts only %}
                     </li>
                     {% endfor %}
                 </ul>
             </div>
+            {% endif %}
+
+            {% if can_change_goal_contacts %}
+            <form method="post" action="{% url 'core:goal_contact_link' case.pk %}" class="mt-3 flex flex-wrap items-end gap-2">
+                {% csrf_token %}
+                <input type="hidden" name="goal_id" value="{{ goal.pk }}">
+                <label class="flex min-w-0 flex-1 flex-col gap-1 text-sm">
+                    {% trans "Kontakt" %}
+                    <select name="event_id" required class="w-full min-h-11 border border-subtle rounded-[10px] px-3 py-2 text-sm">
+                        <option value="">{% trans "Kontakt auswählen" %}</option>
+                        {% for contact in goal_candidate_contacts %}
+                        <option value="{{ contact.pk }}">{{ contact.occurred_at|date:"DATETIME_FORMAT" }} · {{ contact.document_type.name }}</option>
+                        {% endfor %}
+                    </select>
+                </label>
+                {% if goal.milestones.all %}
+                <label class="flex min-w-0 flex-1 flex-col gap-1 text-sm">
+                    {% trans "Meilenstein" %}
+                    <select name="milestone_id" class="w-full min-h-11 border border-subtle rounded-[10px] px-3 py-2 text-sm">
+                        <option value="">{% trans "Ohne Meilenstein" %}</option>
+                        {% for milestone in goal.milestones.all %}
+                        <option value="{{ milestone.pk }}">{{ milestone.title }}</option>
+                        {% endfor %}
+                    </select>
+                </label>
+                {% endif %}
+                <button type="submit" class="min-h-11 px-3 py-2 btn-secondary">{% trans "Kontakt zuordnen" %}</button>
+            </form>
             {% endif %}
 
             {# Add milestone form #}
@@ -155,11 +217,14 @@
                       hx-post="{% url 'core:milestone_create' case_pk=case.pk goal_pk=goal.pk %}"
                       hx-target="#goals-section"
                       hx-swap="outerHTML"
-                      class="flex items-center space-x-2">
+                      class="flex flex-wrap items-center gap-2">
                     {% csrf_token %}
                     <input type="text" name="title" maxlength="200" aria-describedby="goal-title-limit" placeholder="{% trans 'Neuer Meilenstein' %}" required
                            aria-label="{% trans 'Neuer Meilenstein' %}"
                            class="flex-1 text-sm border border-subtle rounded px-2 py-1 focus:outline-hidden focus:ring-1 focus:ring-accent">
+                    {% if new_time_budget_form %}
+                    {% include "core/cases/partials/time_budget_fields.html" with budget_form=new_time_budget_form only %}
+                    {% endif %}
                     <button type="submit" class="text-sm text-accent hover:text-accent font-medium">+</button>
                 </form>
             </div>
@@ -183,6 +248,9 @@
             <input type="text" name="title" maxlength="200" aria-describedby="goal-title-limit" placeholder="{% trans 'Neues Wirkungsziel' %}" required
                    aria-label="{% trans 'Neues Wirkungsziel' %}"
                    class="flex-1 text-sm border border-subtle rounded px-2 py-1 focus:outline-hidden focus:ring-1 focus:ring-accent">
+            {% if new_time_budget_form %}
+            {% include "core/cases/partials/time_budget_fields.html" with budget_form=new_time_budget_form only %}
+            {% endif %}
             <button type="submit" class="text-sm bg-accent text-white px-3 py-1 rounded hover:bg-accent">
                 {% trans "Hinzufügen" %}
             </button>

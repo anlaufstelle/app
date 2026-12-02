@@ -1,5 +1,8 @@
 """Read numbers from stored, optionally encrypted, documentation fields."""
 
+import math
+from fractions import Fraction
+
 from core.services.file_vault import safe_decrypt
 
 DURATION_REPORT_KEY = "dauer_minuten"
@@ -49,3 +52,14 @@ def read_number_field(werte: dict, slug: str | None) -> int | float | None:
     if not slug:
         return None
     return as_number(safe_decrypt(werte.get(slug), default=None))
+
+
+def json_number(value: Fraction) -> int | float | None:
+    """Keep integral sums as integers, including totals beyond float range."""
+    if value.denominator == 1:
+        return value.numerator
+    try:
+        number = float(value)
+    except OverflowError:
+        return None
+    return number if math.isfinite(number) else None

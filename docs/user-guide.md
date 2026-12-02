@@ -477,6 +477,8 @@ Ein **Event** ist ein einzelner dokumentierter Kontakt – z. B. ein Beratungsge
 
 ### Einen Kontakt dokumentieren
 
+Bei aktivem Modul **Zeitbudget** übernimmt ein neuer Kontakt die Einstellung **Abrechenbar** aus seinem Dokumentationstyp. Sie können die Auswahl beim Erfassen oder Bearbeiten ändern. In der Fallakte steht der abrechenbare Anteil unter **Davon abrechenbar**. Das Zeitbudget zählt alle erfassten Kontaktminuten.
+
 1. Wählen Sie in der Sidebar unter **Neu erstellen** direkt **Ereignis** (oder navigieren Sie zu `/events/new/`). Mobil nutzen Sie die bevorzugte Schnellaktion oder öffnen die weiteren Aktionen daneben.
 2. **Dokumentationstyp wählen:** Wählen Sie aus der Liste den passenden Typ (z. B. „Kontakt", „Krisengespräch", „Spritzentausch"). Die verfügbaren Typen sind von Ihrer Einrichtung konfiguriert.
 3. **Felder ausfüllen:** Nach der Typauswahl werden die zugehörigen Eingabefelder geladen. Füllen Sie alle relevanten Felder aus.
@@ -975,6 +977,14 @@ Der Beispiel-Sachbericht erstellt einen strukturierten Sachbericht nach einem fe
 
 ### Datensatz-Berichte (CSV / JSON / XML / PDF)
 
+Bei aktivem Modul **Zeitbudget** zeigt **Zeitauswertung** Ereignisse und
+dokumentierte Minuten je aktivem Kontakttyp mit Dauerfeld. Dazu kommen
+die Anteile „Davon abrechenbar“ und „Davon mit Fallbezug“ sowie die
+Gesamtsummen. Kontakte ohne verwertbare Dauer zählen zur Ereigniszahl.
+Vorschau, CSV und PDF verwenden dieselbe Unterdrückung. Sind kleine
+Gruppen über Differenzen ermittelbar, bleiben auch Teil- und Gesamtsummen
+verborgen. Die Auswertung ist nach Kontaktarten aufgebaut.
+
 Der Bericht **„Summe von Zahlenfeldern“** erscheint im Reiter **Datensatz-Berichte**, sobald mindestens ein aktiver, nicht ausgeschlossener Ereignis-Typ ein aktives Zahlenfeld zum Berichtsschlüssel `quantity_units` trägt. Typen ohne gebundenes Zahlenfeld oder mit Typ-Berichtsschlüssel `excluded` („Gehört ausdrücklich in keinen Bericht“) werden weder gezählt noch für diesen Bericht unter „Erscheint in“ genannt. Er zeigt je Typ Ereignisse, beitragende Ereignisse und die Stückzahl-Summe des gewählten Zeitraums. Vorschau und CSV/PDF geben dieselben unterdrückten Werte aus; wenn weniger als *k* Ereignisse zur Summe beitragen, bleibt die Summe verborgen.
 
 Der Reiter **Datensatz-Berichte** listet alle Berichtsstandards, die für Ihre Einrichtung eingerichtet sind — der Beispiel-Sachbericht ebenso wie weitere, die Ihre Administration ergänzt hat.
@@ -1197,6 +1207,12 @@ Ein Fall bündelt thematisch zusammengehörige Kontakte. Das Fallmanagement ist 
 
 **Zeitbudget.** Das Zeitbudget steht nur zur Verfügung, wenn die Anwendungsbetreuung unter **Verwaltung → Einstellungen → Module** das Modul **Zeitbudget** (unter **Fälle**) eingeschaltet hat; ab Werk ist es aus. Dann hinterlegen Sie beim Anlegen oder Bearbeiten eines Falls ein Soll in Stunden und Minuten, mindestens eine Minute und höchstens 10.000 Stunden. Die Fallakte zeigt Soll, Ist und Rest in Stunden und Minuten, etwa „1 Std. 15 Min.“; ein überschrittenes Budget steht als Rest mit Minuszeichen da. Sie nennt außerdem die Zahl der Kontakte ohne Dauerangabe. Ist und Rest beruhen auf den Kontakten, die Ihre Rolle sehen darf; Fachkraft und Leitung können deshalb verschiedene Werte sehen. Ein Kontakt, dessen Dauerfeld Ihre Rolle nicht sehen darf, zählt als Kontakt ohne Dauer. Bei einem geschlossenen Fall sind die Budgetfelder gesperrt, der Grund steht am Feld; öffnen Sie den Fall wieder, um das Budget zu ändern.
 
+Budgets lassen sich in offenen Fällen ohne Aufbewahrungssperre ändern.
+
+Die Liste zeigt **Soll**, **Ist**, **Rest** und den Budgetstand. Filtern
+Sie nach geplanten, fast aufgebrauchten oder überschrittenen Budgets.
+Die Auslastung lässt sich auf- oder absteigend sortieren.
+
 ### Fallliste
 
 1. Navigieren Sie zu **Fälle** (`/cases/`).
@@ -1326,6 +1342,12 @@ Eine **Episode** ist eine abgrenzbare Phase innerhalb eines Falls. Wenn z. B. ei
 
 **Episode bearbeiten:** Klicken Sie bei der Episode auf **Bearbeiten**, um Titel, typgebundene Zusatzfelder, Beginn oder Ende anzupassen.
 
+Öffnen Sie im Fall den Kontakt und wählen Sie **Episode zuordnen**. Die
+Fallakte schlägt eine Episode zum Kontaktdatum vor. Sie können eine
+andere Episode desselben Falls wählen oder die Zuordnung lösen. Bei
+aktivem Zeitbudget zeigt die Episode die Minuten der zugeordneten
+Kontakte.
+
 **Episode abschließen:** Klicken Sie auf **Abschließen**. Das Enddatum wird automatisch auf das heutige Datum gesetzt. Liegt der Beginn in der Zukunft, wird der Abschluss mit einer Meldung abgewiesen; bearbeiten Sie die Episode, um den Beginn zu korrigieren oder ein passendes Ende einzutragen.
 
 Das Ende darf nicht vor dem Beginn liegen; derselbe Tag ist erlaubt. Eine entsprechende Fehlermeldung am Enddatum erhält Ihre Eingaben beim Erstellen und Bearbeiten.
@@ -1342,6 +1364,8 @@ Dieser Abschnitt erscheint in der Fallakte, wenn Ihre Einrichtung **Wirkungsziel
 
 Titel von Wirkungszielen und Meilensteinen dürfen höchstens **200 Zeichen** enthalten. Das gilt auch beim Bearbeiten eines Zieltitels.
 
+Wählen Sie bei einem Wirkungsziel einen Kontakt aus dem Fall und bei Bedarf einen Meilenstein. **Kontakt zuordnen** speichert die Auswahl. Beim Ziel oder Meilenstein sehen Sie Datum, Typ und verfügbare Dauer. In der Kontaktliste entfernen Sie den Bezug mit **Vom Wirkungsziel lösen**.
+
 **Neues Wirkungsziel erstellen:**
 
 1. Auf der Fall-Detailseite (rechte Spalte, Bereich „Wirkungsziele") geben Sie den Titel in das Textfeld ein.
@@ -1357,6 +1381,8 @@ Titel von Wirkungszielen und Meilensteinen dürfen höchstens **200 Zeichen** en
 1. Unterhalb eines Wirkungsziels geben Sie den Meilenstein-Titel in das Textfeld ein.
 2. Klicken Sie auf **+**.
 3. Der Meilenstein erscheint als Checklisten-Eintrag.
+
+**Zeitbudget an Ziel und Meilenstein:** Wenn das Modul **Zeitbudget** aktiv ist, geben Sie beim Anlegen oder Bearbeiten Stunden und Minuten ein. Mit **Meilenstein bearbeiten** ändern Sie Titel und Budget. Das Ist am Ziel zählt die Kontakte am Ziel und an seinen Meilensteinen. Der Fall zählt auch Kontakte ohne Ziel. Bei zu hohen Teilbudgets zeigt die Akte einen Hinweis.
 
 **Meilenstein abhaken:** Klicken Sie auf den Kreis neben dem Meilenstein. Abgehakte Meilensteine werden durchgestrichen dargestellt. Erneutes Klicken hebt die Markierung wieder auf.
 

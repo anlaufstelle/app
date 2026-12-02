@@ -296,6 +296,11 @@ class TestAuditDetailKeyInventory:
             "``changed_fields`` always, ``report_card_reshown`` only when a card is shown again; all three "
             "keys are declared in AUDIT_DETAIL_KEYS and carry registry slugs or field names only.",
         ),
+        "core/services/packages/apply.py": (
+            1,
+            "CONFIG_IMPORT ergänzt backup_sha256 bei vorhandener Sicherung sowie source und "
+            "package_name bei einer Katalogübernahme. Alle drei Schlüssel stehen in AUDIT_DETAIL_KEYS.",
+        ),
         "core/services/events/crud.py": (1, "audit_detail-Variable mit optionalem source"),
         # ``log_attachment_violation`` bekommt sein ``**extra`` ueber die
         # Indirektion ``_reject(...)`` in ``services/file_vault/policy.py``.

@@ -45,9 +45,9 @@ from django.utils import timezone
 
 from core.constants import RECENT_VISIT_TOUCH_THROTTLE_MINUTES
 from core.models import Facility, QuickTemplate, RecentClientVisit, RectificationRequest, TimeFilter
+from core.packages.catalog import parse_catalog_package
 from core.services.client.main import anonymize_client, track_client_visit
 from core.services.config.delete_blockers import ConfigDeleteBlocked, delete_document_type
-from core.services.facility_bootstrap import DEFAULT_TIME_FILTERS
 
 MIGRATION = importlib.import_module("core.migrations.0167_schema_hygiene")
 
@@ -380,6 +380,6 @@ class TestTimeFilterIsDefaultEntfernt:
     def test_bootstrap_legt_die_drei_standardschichten_an(self, facility):
         from core.services.facility_bootstrap import ensure_time_filters
 
-        created = ensure_time_filters(facility, DEFAULT_TIME_FILTERS)
+        created = ensure_time_filters(facility, parse_catalog_package("default").time_filters)
         assert created is not None
         assert [tf.label for tf in created] == ["Frühdienst", "Spätdienst", "Nachtdienst"]

@@ -135,7 +135,9 @@ def capture_report(monkeypatch):
 )
 def test_published_reports_match_pre_move_baseline(report_world, capture_report, world, date_from, date_to):
     actual = {
-        backend.slug: capture_report(report_world, backend, date_from, date_to) for backend in registry.get_backends()
+        backend.slug: capture_report(report_world, backend, date_from, date_to)
+        for backend in registry.get_backends()
+        if backend.slug != "contact-time"  # Added after the recorded baseline.
     }
     assert len(actual) == 11
     assert actual == json.loads(BASELINE.read_text())[world]

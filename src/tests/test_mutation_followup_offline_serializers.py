@@ -207,6 +207,8 @@ class TestSerializeEvent:
             "created_by_display",
             "case_pk",
             "episode_pk",
+            "goal_pk",
+            "milestone_pk",
             "is_anonymous",
             "data_fields",
             "hidden_read_slugs",
@@ -554,6 +556,7 @@ class TestSerializeDocumentType:
             "name",
             # Refs #1397: Aktiv-Flag fuer den Offline-Create-Dropdown-Filter.
             "is_active",
+            "default_billable",
             "sensitivity",
             # Refs #1518 (#1499): Mindest-Kontaktstufe fuer den Offline-Create-
             # Picker-Vorfilter (weicher Filter „ohne Person").

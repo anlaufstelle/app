@@ -106,6 +106,10 @@
             {% trans "Jederzeit änderbar. Die Freigabe hebt keine Sichtbarkeitsregeln auf: Ein Typ erscheint nur für Rollen, die ihn und alle seine Pflichtfelder sehen dürfen." as help_tally_enabled_change %}
             {% trans "Ein Tipp auf „Telefon“ zählt einen anonymen Kurzkontakt und speichert den gewählten Kontaktweg." as help_tally_enabled_example %}
             {% include "components/_form_field.html" with field=form.tally_enabled inline_help=help_tally_enabled_inline deep_help_effect=help_tally_enabled_effect deep_help_change=help_tally_enabled_change deep_help_example=help_tally_enabled_example %}
+            {% if "time_budget" in features %}
+                <input type="hidden" name="_default_billable_present" value="1">
+                {% include "components/_form_field.html" with field=form.default_billable %}
+            {% endif %}
             <div class="rounded-md border border-subtle bg-canvas p-3 text-[13px] text-ink" data-entity-scoped-extra>
                 <p class="font-bold">{% trans "Eignung für die Strichliste" %}</p>
                 <p class="mt-1" data-tally-status role="status">

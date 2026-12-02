@@ -158,7 +158,7 @@ class TestServiceWorkerCachesOfflineFallback:
         body = response.content.decode()
         assert "/offline/" in body, "/offline/ muss im APP_SHELL stehen, sonst greift der Fallback nicht."
         # Refs #1904: v55 drops runtime entries stored with the earlier policy.
-        assert 'CACHE_NAME = "anlaufstelle-v81"' in body, (
+        assert 'CACHE_NAME = "anlaufstelle-v82"' in body, (
             "CACHE_NAME muss bei SW-Struktur-Aenderung gebumpt sein "
             "(#2043: die Kontexthilfe in der precachten Offline-Personenliste "
             "muss Bestandsgeraete per Re-Install + Re-Precache erreichen; "
@@ -767,7 +767,8 @@ class TestPrecachedShellBumpGuard:
     # Refs #2789, #2983, #2991, #3123, #2791: v81 -- shells precached without
     # cookies, the offline store retry and replay paths, the home address and
     # /timeline/ in the shell routes, the handover navigation icon.
-    _PINNED_CACHE_NAME = "anlaufstelle-v81"
+    # Refs #2804, #2783: v82 refreshes the offline contact form and stopwatch.
+    _PINNED_CACHE_NAME = "anlaufstelle-v82"
     # Nachtrag (Slot-Haertung, Integrationsfenster-Review #1838): nur der
     # Ketten-{# #}-Kommentar in offline_base.html wurde nachgezogen — Django-
     # Kommentare erreichen den Draht nie (Praezedenz #1900), daher NUR Hash,
@@ -888,7 +889,8 @@ class TestPrecachedShellBumpGuard:
     # offline_list.html drops the never shown deactivated marker and
     # offline_detail.html keeps 44 px action buttons; v81 is still unreleased and
     # covers these shell changes, so only this hash moves.
-    _PINNED_SHELL_HASH = "e485268d70c2986898c49ebf8237ab7927dd981a2844f7e04cbeae063b0a7137"
+    # Keep the canonical quick-create URL sources for the offline shell in v82.
+    _PINNED_SHELL_HASH = "f17361a78d6641eecc6cf1698d750080b3f966448e59a5627227be9cb04b380d"
     # Refs #1904: SHA-256 over the Content-Security-Policy headers the server
     # delivers with the precached offline home (see _policy_fingerprint). Every
     # precached shell and every runtime entry keeps the policy it was stored

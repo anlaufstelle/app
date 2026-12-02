@@ -17,7 +17,7 @@ In-Memory-Schlüssel für ``offlineStore.saveClientBundle``), Bundle-Cache
 gegen die neu gesäte Person, Offline-Ansicht ONLINE öffnen (die Seite ist
 ein per JS aus IndexedDB gefüllter Scaffold, kein SW-Precache-Ziel), axe-
 Smoke dort ONLINE laufen lassen (``add_script_tag`` braucht das Netz),
-danach ``context.set_offline(True)`` und die drei Ziele per
+danach ``context.set_offline(True)`` und die Einstiege zum Erfassen und Bearbeiten per
 ``getBoundingClientRect`` (``bounding_box()``) vermessen — deckungsgleich
 mit dem Ticket-Repro „Netz trennen, Ansicht öffnen“, nur dass hier zuerst
 online navigiert wird (Muster ``_open_offline_detail``/``_go_offline`` aus
@@ -120,7 +120,7 @@ def _go_offline(page):
 
 
 class TestOfflineDetailTouchTargets:
-    """Refs #2383: die drei Textknöpfe der Offline-Personenansicht ≥ 44 px mobil."""
+    """Refs #2383: die Textknöpfe der Offline-Personenansicht ≥ 44 px mobil."""
 
     @pytest.fixture
     def mobile_context(self, browser):
@@ -155,9 +155,11 @@ class TestOfflineDetailTouchTargets:
             _open_offline_detail(page, base_url, client_pk)
 
             edit_event = page.locator(f"[data-testid='offline-edit-btn-{event_pk}']")
+            new_event = page.get_by_test_id("offline-new-event-btn")
             new_workitem = page.locator("[data-testid='offline-new-workitem-btn']")
             edit_workitem = page.locator(f"[data-testid='offline-wi-edit-btn-{wi_pk}']")
             edit_event.wait_for(state="visible", timeout=15000)
+            new_event.wait_for(state="visible", timeout=15000)
             new_workitem.wait_for(state="visible", timeout=15000)
             edit_workitem.wait_for(state="visible", timeout=15000)
 
@@ -171,6 +173,7 @@ class TestOfflineDetailTouchTargets:
             _go_offline(page)
             for locator, label in (
                 (edit_event, "Bearbeiten (Ereignis)"),
+                (new_event, "Kontakt dokumentieren"),
                 (new_workitem, "Aufgabe erstellen"),
                 (edit_workitem, "Bearbeiten (Aufgabe)"),
             ):
@@ -201,15 +204,18 @@ class TestOfflineDetailTouchTargets:
             _open_offline_detail(page, base_url, client_pk)
 
             edit_event = page.locator(f"[data-testid='offline-edit-btn-{event_pk}']")
+            new_event = page.get_by_test_id("offline-new-event-btn")
             new_workitem = page.locator("[data-testid='offline-new-workitem-btn']")
             edit_workitem = page.locator(f"[data-testid='offline-wi-edit-btn-{wi_pk}']")
             edit_event.wait_for(state="visible", timeout=15000)
+            new_event.wait_for(state="visible", timeout=15000)
             new_workitem.wait_for(state="visible", timeout=15000)
             edit_workitem.wait_for(state="visible", timeout=15000)
 
             _go_offline(page)
             for locator, label in (
                 (edit_event, "Bearbeiten (Ereignis)"),
+                (new_event, "Kontakt dokumentieren"),
                 (new_workitem, "Aufgabe erstellen"),
                 (edit_workitem, "Bearbeiten (Aufgabe)"),
             ):

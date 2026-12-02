@@ -166,6 +166,11 @@ class TestBacklinkRegistry:
             "import_create": "core:import_list",
             "import_mapping": "core:import_list",
             "import_preview": "core:import_list",
+            # Every package page shows its active tab (Refs #2838).
+            "config_package_export": "core:config_package_list",
+            "config_package_import": "core:config_package_list",
+            "config_package_catalog": "core:config_package_list",
+            "config_package_catalog_select": "core:config_package_list",
         }, f"Ausnahmen mit fremder Heimat: {fremd} — begründen (R7) oder Ausnahme entfernen."
 
     def test_exempt_and_view_provided_are_disjoint(self):

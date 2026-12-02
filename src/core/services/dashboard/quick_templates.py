@@ -97,26 +97,26 @@ def _filter_active_choices(field_template, value):
     return value
 
 
-def template_dynamic_fields(document_type):
+def template_dynamic_fields(document_type, *, inactive_slugs=frozenset()):
     from core.services.dynamic_data import build_field_template_lookup
 
     return [
         field
         for field in build_field_template_lookup(document_type, ordered=True).values()
-        if field.is_active
+        if (field.is_active or field.slug in inactive_slugs)
         and not field.is_encrypted
         and field.field_type != FieldTemplate.FieldType.FILE
         and effective_sensitivity(document_type.sensitivity, field.sensitivity) == 0
     ]
 
 
-def filter_prefilled_data(document_type, raw_data):
+def filter_prefilled_data(document_type, raw_data, *, inactive_slugs=frozenset()):
     """Project active dynamic fields and choices that may be prefilled."""
     if not isinstance(raw_data, Mapping) or not raw_data:
         return {}
 
     cleaned = {}
-    for field in template_dynamic_fields(document_type):
+    for field in template_dynamic_fields(document_type, inactive_slugs=inactive_slugs):
         if field.slug not in raw_data:
             continue
         filtered_value = _filter_active_choices(field, raw_data[field.slug])

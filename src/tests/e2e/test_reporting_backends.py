@@ -65,6 +65,25 @@ def _select_backend(page, slug):
     return panel
 
 
+def test_contact_time_report_preview_and_downloads(authenticated_page, base_url, e2e_env):
+    settings_rows = "from core.models import Settings; rows = Settings.objects.filter(facility__name='Hauptstelle'); "
+    enabled = django_shell(e2e_env, settings_rows + "print(rows.get().feature_time_budget)")[-1] == "True"
+    try:
+        django_shell(e2e_env, settings_rows + "rows.update(feature_time_budget=True)")
+        page = authenticated_page
+        _open_statistics(page, base_url)
+        panel = _select_backend(page, "contact-time")
+        expect(panel.get_by_role("heading", name="Zeitauswertung")).to_be_visible()
+        with page.expect_download() as csv_file:
+            page.get_by_test_id("export-bar").get_by_role("button", name="CSV-Export").click()
+        assert "Davon mit Fallbezug" in csv_file.value.path().read_text(encoding="utf-8-sig")
+        with page.expect_download() as pdf_file:
+            page.get_by_test_id("export-bar").get_by_role("button", name="PDF-Export").click()
+        assert pdf_file.value.path().read_bytes().startswith(b"%PDF-")
+    finally:
+        django_shell(e2e_env, settings_rows + f"rows.update(feature_time_budget={enabled!r})")
+
+
 def test_report_configuration_orders_and_hides_cards_without_blocking_exports(authenticated_page, base_url, e2e_env):
     page = authenticated_page
     base_query = (

@@ -125,6 +125,9 @@ class DocumentType(ReportKeyMixin, SluggedModel):
         ),
     )
     tally_enabled = models.BooleanField(default=False, verbose_name=_("In Strichliste anbieten"))
+    default_billable = models.BooleanField(
+        db_default=False, default=False, verbose_name=_("Neue Kontakte als abrechenbar vorbelegen")
+    )
     entity_type = models.CharField(
         max_length=20,
         choices=EntityType.choices,

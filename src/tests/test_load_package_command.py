@@ -79,6 +79,23 @@ def _counts() -> tuple[int, int, int, int, int]:
 
 @pytest.mark.django_db
 class TestRoundtrip:
+    def test_v2_command_reports_retention_and_requires_the_flag(self, tmp_path, facility):
+        raw = {**_MINI_PACKAGE, "schema_version": 2}
+        raw["document_types"] = [{**raw["document_types"][0], "retention_days": 40}]
+        path = _write_yaml(tmp_path, raw)
+
+        output = _run(file=path, facility=facility.pk)
+        stored = DocumentType.objects.get(facility=facility, slug="kontakt")
+        assert stored.retention_days is None
+        assert "Zurückgehaltene Aufbewahrungsfristen (1)" in output
+        assert "kontakt: None → 40" in output
+
+        approved = io.StringIO()
+        call_command("load_package", "--apply-retention", file=str(path), facility=str(facility.pk), stdout=approved)
+        stored.refresh_from_db()
+        assert stored.retention_days == 40
+        assert "kontakt · retention_days: None → 40" in approved.getvalue()
+
     def test_first_run_creates_and_reports_angelegt(self, tmp_path, facility):
         path = _write_yaml(tmp_path, _MINI_PACKAGE)
 
@@ -336,6 +353,34 @@ class TestDefaultCatalogOption:
 
         assert DocumentType.objects.filter(facility=facility, entity_type="event").exists()
         assert "Import abgeschlossen" in out.getvalue()
+
+    def test_default_reports_and_updates_existing_comfort_objects(self, facility):
+        from datetime import time
+
+        from core.services.facility_bootstrap import ensure_facility_baseline
+
+        ensure_facility_baseline(facility)
+        shift = facility.time_filters.get(label="Frühdienst")
+        template = facility.quick_templates.get(name="Kurzkontakt")
+        shift.start_time = time(7)
+        shift.save(update_fields=["start_time"])
+        template.prefilled_data = {"dauer": 10}
+        template.save(update_fields=["prefilled_data"])
+        ensure_facility_baseline(facility)
+        shift.refresh_from_db()
+        template.refresh_from_db()
+        assert (shift.start_time, template.prefilled_data) == (time(7), {"dauer": 10})
+
+        preview = _run(facility=facility.pk, default=True, dry_run=True)
+        assert "Zeitfenster:" in preview and "Schnellvorlagen:" in preview
+        assert "Frühdienst · start_time" in preview and "Kurzkontakt · prefilled_data" in preview
+        shift.refresh_from_db()
+        assert shift.start_time == time(7)
+
+        _run(facility=facility.pk, default=True)
+        shift.refresh_from_db()
+        template.refresh_from_db()
+        assert (shift.start_time, template.prefilled_data) == (time(8), {"dauer": 5})
 
     def test_file_and_default_are_mutually_exclusive(self, tmp_path, facility):
         path = _write_yaml(tmp_path, _MINI_PACKAGE)

@@ -1,0 +1,6 @@
+{% load i18n %}
+<fieldset class="grid w-full max-w-xs grid-cols-2 gap-2">
+    <legend class="text-sm text-ink-muted">{% trans "Zeitbudget" %}</legend>
+    <label class="block min-w-0 text-sm">{{ budget_form.time_budget_hours.label }}{{ budget_form.time_budget_hours }}</label>
+    <label class="block min-w-0 text-sm">{{ budget_form.time_budget_remainder.label }}{{ budget_form.time_budget_remainder }}</label>
+</fieldset>

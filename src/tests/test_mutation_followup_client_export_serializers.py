@@ -77,6 +77,9 @@ class TestSerializeEvent:
         "data",
         "case",
         "episode",
+        "goal",
+        "milestone",
+        "is_billable",
         "is_anonymous",
         "is_deleted",
         # Refs #2157: Papierkorb-Metadaten wie bei Person und Fall — der Pin
@@ -104,7 +107,7 @@ class TestSerializeEvent:
         denselben Löschzeitpunkt und -auslöser ausweist wie bei Fällen und
         Personen. Der Test heißt weiter ``…_all_ten_keys``, weil sein
         Bezeichner in Pin-Protokollen früherer Wellen steht; gepinnt ist
-        ``BASE_KEYS``, nicht die Zahl im Namen (heute zwölf).
+        ``BASE_KEYS``. Zeitbudgets ergänzen Ziel, Meilenstein und Abrechenbarkeit (Refs #2799).
 
         Der Pin bleibt exakt (``==``, nicht ``<=``): fällt ein Key weg, bricht
         er — kommt ein ungewollter dazu, ebenfalls.

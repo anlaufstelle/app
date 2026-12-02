@@ -112,7 +112,7 @@ class TestFacilitySettingsHub:
         page.goto(f"{base_url}/verwaltung/", wait_until="domcontentloaded")
         # Refs #3143: the report cards have their own tab between field templates and quick templates.
         tabs = page.locator('[data-testid^="subnav-tab-"]')
-        expect(tabs).to_have_count(9)
+        expect(tabs).to_have_count(10)
         assert tabs.evaluate_all("els => els.map(el => el.dataset.testid)") == [
             "subnav-tab-verwaltung_uebersicht",
             "subnav-tab-facility-settings",
@@ -122,6 +122,7 @@ class TestFacilitySettingsHub:
             "subnav-tab-config-reports",
             "subnav-tab-config-quick-templates",
             "subnav-tab-config-time-filters",
+            "subnav-tab-config-packages",
             "subnav-tab-import",
         ]
         expect(page.get_by_test_id("subnav-tab-user-access")).to_be_visible()

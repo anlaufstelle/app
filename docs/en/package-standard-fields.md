@@ -25,7 +25,33 @@ The optional field template setting `stopwatch_enabled` is valid for number fiel
 
 `tally_enabled` opts active event types without a minimum contact stage into the tally. The tally can capture unconditional required numbers, single choices, and yes/no answers.
 
+The optional event type setting `default_billable` marks new contacts as billable. New types default to `false`. Omitting the key preserves the saved setting.
+
+Schema v2 can include time windows (`time_filters`) and quick templates
+(`quick_templates`). Quote times in `"HH:MM"` format. Quick templates refer to
+document types and fields defined in the package. Import warns when it
+discards part or all of a preset. Duplicate identities abort the import.
+`load_package --default` reconciles both lists and reports the changes. Initial
+facility setup populates each list when it is empty.
+
+Use `export_package --facility <uuid-or-name> --output configuration.yaml`
+to write a validated schema v2 configuration package. `--document-type` and
+`--field-template` select individual objects. Selected types include their
+field templates. The command uses the same maintenance role as `load_package`.
+
+Package YAML uses UTF-8 and supports up to 512 KiB, 20 levels and
+50,000 nodes. The loader rejects duplicate keys and YAML aliases.
+Prefilled values must round-trip through JSON. A package header may include
+`name`, `description`, `origin`, `app_version` and `exported_at`.
+
+Facility administrators can transfer configuration in **Administration →
+Configuration packages**. The preview shows changes and offers a backup.
+Choose **Keep**, **Update** or **Import as copy** for existing objects.
+Confirm retention changes separately. A backup imported with **Update**
+restores previous values for existing objects. The facility export has
+its own schema and includes facility data.
+
 <!-- translation-source: docs/packages.md -->
 <!-- translation-version: v0.99.12 -->
-<!-- source-hash: 27359c6f1ac6bcbf2c7f40527c3bdd99a29713c3 -->
+<!-- source-hash: a56cabe1523db812418d618d2b2d1bb7395a8320 -->
 <!-- translation-date: 2026-11-21 -->

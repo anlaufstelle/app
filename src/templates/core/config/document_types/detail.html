@@ -15,15 +15,16 @@
 {# Scroll-Anchoring sonst neue Anker suchen — der Viewport springt bei jeder   #}
 {# Board-Mutation (P9/P11-Befund, Refs #1056).                                 #}
 <div class="max-w-2xl [overflow-anchor:none]">
-    <div class="flex items-center justify-between mb-6">
+    <div class="mb-6 flex flex-wrap items-center justify-between gap-2">
         <div>
             {# Rücklink-Konvention (§7.3, Refs #1813 T4, #1802): Ziel und Label kommen aus core.nav. #}
             {% back_link %}
             <h1 class="text-[22px] font-bold text-ink mt-1">{{ doc_type.name }}</h1>
         </div>
-        <div class="flex items-center gap-2">
+        <div class="flex flex-wrap items-center gap-2">
             <a href="{% url 'core:config_doctype_update' doc_type.pk %}" class="px-3.5 py-2 btn-secondary text-[13px]" data-testid="doctype-edit-link">{% trans "Bearbeiten" %}</a>
             {% if doc_type.entity_type != "knowledge" %}
+            <a href="{% url 'core:config_doctype_copy' doc_type.pk %}" class="px-3.5 py-2 btn-secondary text-[13px]" data-testid="doctype-copy-link">{% trans "Kopie anlegen" %}</a>
             <a href="{% url 'core:config_doctype_delete' doc_type.pk %}" class="px-3.5 py-2 text-[13px] font-medium rounded-md border border-red-200 text-red-700 hover:bg-red-50" data-testid="doctype-delete-link">{% trans "Löschen" %}</a>
             {% endif %}
         </div>

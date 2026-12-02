@@ -28,9 +28,11 @@ except Exception as _libmagic_exc:  # noqa: BLE001 — libmagic-Shared-Library f
     )
 
 from core.models import Case, Client, DocumentType, Event, Facility, TimeFilter, User  # noqa: E402
-from core.packages.catalog import list_packages  # noqa: E402
+from core.packages.catalog import (
+    list_packages,  # noqa: E402
+    parse_catalog_package,  # noqa: E402
+)
 from core.seed.scenarios import SCENARIOS, DemoScenario, get_scenario  # noqa: E402
-from core.services.facility_bootstrap import PACKAGE_COMFORT  # noqa: E402
 
 EXPECTED_KEYS = {
     "kontaktladen",
@@ -197,7 +199,7 @@ class TestSeedDemoScale:
             if scenario.solo:
                 continue
             facility = Facility.objects.get(name=scenario.facility_name)
-            expected = len(PACKAGE_COMFORT[scenario.package].time_filters)
+            expected = len(parse_catalog_package(scenario.package).time_filters)
             assert TimeFilter.objects.filter(facility=facility).count() == expected, scenario.key
 
     def test_non_solo_facilities_keep_the_full_six_user_team(self, _demo_seed_class):

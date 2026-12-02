@@ -1,0 +1,156 @@
+import pytest
+from django.core.exceptions import ValidationError
+from django.urls import reverse
+from django.utils import timezone
+
+from core.models import AuditLog, Case, DocumentType, Event, LegalHold
+from core.services.case.goals import create_goal, create_milestone, goal_contact_context
+from core.services.case.time_budget import case_time_budget
+from core.services.form_state import FormStateConflictError
+
+pytestmark = pytest.mark.django_db
+
+
+def test_budgets_sum_contacts_in_their_own_scope(settings_obj, case_open, staff_user, doc_type_contact):
+    settings_obj.feature_time_budget = True
+    settings_obj.save(update_fields=["feature_time_budget"])
+    case_open.time_budget_minutes = 100
+    case_open.save(update_fields=["time_budget_minutes"])
+    goal = create_goal(case_open, staff_user, "Beratung", time_budget_minutes=110)
+    milestone = create_milestone(goal, staff_user, "Erstgespräch", time_budget_minutes=120)
+    high = DocumentType.objects.create(
+        facility=case_open.facility, name="Geschützt", sensitivity=DocumentType.Sensitivity.HIGH
+    )
+    for duration, kind, link_goal, link_milestone in (
+        (25, doc_type_contact, goal, milestone),
+        (10, doc_type_contact, goal, None),
+        (None, doc_type_contact, goal, milestone),
+        (5, doc_type_contact, None, None),
+        (90, high, goal, milestone),
+    ):
+        Event.objects.create(
+            facility=case_open.facility,
+            client=case_open.client,
+            case=case_open,
+            goal=link_goal,
+            milestone=link_milestone,
+            document_type=kind,
+            occurred_at=timezone.now(),
+            is_billable=duration in {25, 5, 90},
+            data_json={"dauer": duration} if duration is not None else {},
+        )
+
+    context = goal_contact_context(case_open, staff_user, show_time_budget=True)
+    tracked = context["goals"][0]
+    tracked_milestone = tracked.milestones.all()[0]
+    assert (tracked.time_budget.used, tracked.time_budget.remaining, tracked.time_budget.missing) == (35, 75, 1)
+    assert (tracked_milestone.time_budget.used, tracked_milestone.time_budget.missing) == (25, 1)
+    assert tracked.time_budget.billable == 25
+    assert tracked_milestone.time_budget.billable == 25
+    assert tracked.milestone_budgets_exceed_plan
+    assert context["goal_budgets_exceed_case_plan"]
+    assert case_time_budget(case_open, staff_user).used == 40
+    assert case_time_budget(case_open, staff_user).billable == 30
+    assert "goal_budgets_exceed_case_plan" not in goal_contact_context(case_open, staff_user)
+
+
+def test_milestone_budget_edit_is_versioned_and_audited(case_open, staff_user, settings_obj):
+    from core.services.case.goals import milestone_form_state_token, update_milestone
+
+    settings_obj.feature_time_budget = True
+    settings_obj.save(update_fields=["feature_time_budget"])
+    goal = create_goal(case_open, staff_user, "Beratung")
+    milestone = create_milestone(goal, staff_user, "Erstgespräch", time_budget_minutes=55)
+    token = milestone_form_state_token(milestone)
+    update_milestone(milestone, staff_user, title="Folgegespräch", time_budget_minutes=None, basis_token=token)
+    with pytest.raises(FormStateConflictError):
+        update_milestone(milestone, staff_user, title="Alter Stand", basis_token=token)
+    milestone.refresh_from_db()
+    assert (milestone.title, milestone.time_budget_minutes) == ("Folgegespräch", None)
+    assert AuditLog.objects.get(action=AuditLog.Action.MILESTONE_UPDATE, target_id=milestone.pk).detail == {
+        "case_id": str(case_open.pk),
+        "changed_fields": ["title", "time_budget_minutes"],
+    }
+
+
+def test_goal_and_milestone_budgets_are_exported_and_anonymized(case_open, staff_user, admin_user, settings_obj):
+    from core.services.case.deletion import redact_case_goals
+    from core.services.case.goals import update_goal
+    from core.services.client.export import export_client_data, render_client_export_html
+    from core.services.system.facility_export import build_facility_export
+
+    settings_obj.feature_time_budget = True
+    settings_obj.save(update_fields=["feature_time_budget"])
+    goal = create_goal(case_open, staff_user, "Beratung", time_budget_minutes=140)
+    milestone = create_milestone(goal, staff_user, "Termin", time_budget_minutes=75)
+    update_goal(goal, staff_user, time_budget_minutes=120)
+
+    person = case_open.client
+    facility = case_open.facility
+    personal = export_client_data(person, facility, admin_user)["outcome_goals"][0]
+    assert (personal["time_budget_minutes"], personal["milestones"][0]["time_budget_minutes"]) == (120, 75)
+    pdf = render_client_export_html(person, facility, admin_user)
+    assert "120 Min." in pdf and "75 Min." in pdf
+    exported = build_facility_export(facility, with_file_hashes=False)["entities"]["goals"][0]
+    assert (exported["time_budget_minutes"], exported["milestones"][0]["time_budget_minutes"]) == (120, 75)
+
+    redact_case_goals([case_open.pk])
+    goal.refresh_from_db()
+    milestone.refresh_from_db()
+    assert (goal.time_budget_minutes, milestone.time_budget_minutes) == (None, None)
+
+
+@pytest.mark.parametrize("blocker", ["closed", "hold"])
+def test_case_state_blocks_budget_changes_at_all_levels(
+    case_open, staff_user, admin_user, settings_obj, blocker, client
+):
+    from core.services.case.cases import update_case
+    from core.services.case.goals import milestone_form_state_token, update_goal, update_milestone
+
+    settings_obj.feature_time_budget = True
+    settings_obj.save(update_fields=["feature_time_budget"])
+    update_case(case_open, staff_user, time_budget_minutes=120)
+    goal = create_goal(case_open, staff_user, "Beratung", time_budget_minutes=100)
+    milestone = create_milestone(goal, staff_user, "Erstgespräch", time_budget_minutes=80)
+    token = milestone_form_state_token(milestone)
+    if blocker == "closed":
+        case_open.status = Case.Status.CLOSED
+        case_open.save(update_fields=["status"])
+    else:
+        LegalHold.objects.create(
+            facility=case_open.facility,
+            target_type="Case",
+            target_id=case_open.pk,
+            reason="Ermittlungsverfahren",
+            created_by=admin_user,
+        )
+
+    with pytest.raises(ValidationError):
+        update_case(case_open, staff_user, time_budget_minutes=60)
+    with pytest.raises(ValidationError):
+        update_goal(goal, staff_user, time_budget_minutes=60)
+    with pytest.raises(ValidationError):
+        update_milestone(milestone, staff_user, title=milestone.title, basis_token=token, time_budget_minutes=60)
+    with pytest.raises(ValidationError):
+        create_goal(case_open, staff_user, "Weiteres Ziel", time_budget_minutes=60)
+    with pytest.raises(ValidationError):
+        create_milestone(goal, staff_user, "Weiterer Meilenstein", time_budget_minutes=60)
+
+    for row, expected in [(case_open, 120), (goal, 100), (milestone, 80)]:
+        row.refresh_from_db()
+        assert row.time_budget_minutes == expected
+
+    client.force_login(staff_user)
+    response = client.get(reverse("core:case_update", args=[case_open.pk]))
+    if blocker == "closed":
+        # A closed case still displays its budget with disabled controls (Refs #3144).
+        assert response.status_code == 200
+        fields = response.context["form"].fields
+        assert fields["time_budget_hours"].widget.attrs["disabled"] is True
+        assert fields["time_budget_remainder"].widget.attrs["disabled"] is True
+    else:
+        # A hold sends the user back to the read-only case (Refs #3139).
+        assert response.status_code == 302
+        assert response["Location"] == reverse("core:case_detail", args=[case_open.pk])
+    detail = client.get(reverse("core:case_detail", args=[case_open.pk]))
+    assert "new_time_budget_form" not in detail.context

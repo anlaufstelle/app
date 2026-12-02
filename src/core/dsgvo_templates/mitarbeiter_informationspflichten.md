@@ -25,6 +25,11 @@ sicheren, nachvollziehbaren Systemzugang erforderlich ist:
 - sicherheits- und fachbezogene Änderungen im Audit-Log nachweisen;
 - Einladungs- und Sicherheitsnachrichten versenden.
 
+Die Zeitauswertung dient der Planung und Auswertung von Fallarbeit.
+Sie fasst Kontaktzeiten je Kontaktart zusammen. Der Einsatz zur
+Leistungs- oder Verhaltenskontrolle einzelner Mitarbeitender bleibt
+ausgeschlossen.
+
 Rechtsgrundlagen sind Art. 6 Abs. 1 lit. b DSGVO in Verbindung mit § 26 BDSG
 für Zwecke des Beschäftigungsverhältnisses sowie Art. 6 Abs. 1 lit. c und
 Art. 32 DSGVO für gesetzliche Nachweis- und Sicherheitsmaßnahmen. Soweit eine

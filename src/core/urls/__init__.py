@@ -28,17 +28,20 @@ from core.views.case_deletion import (
 )
 from core.views.case_episodes import (
     EpisodeCloseView,
+    EpisodeContactLinkView,
     EpisodeCreateView,
     EpisodeTemplateCaseView,
     EpisodeUpdateView,
 )
 from core.views.case_goals import (
+    GoalContactLinkView,
     GoalCreateView,
     GoalToggleView,
     GoalUpdateView,
     MilestoneCreateView,
     MilestoneDeleteView,
     MilestoneToggleView,
+    MilestoneUpdateView,
 )
 from core.views.cases import (
     CaseAssignEventView,
@@ -306,11 +309,13 @@ urlpatterns = [
     path("cases/<uuid:pk>/assign-event/", CaseAssignEventView.as_view(), name="case_assign_event"),
     path("cases/<uuid:pk>/remove-event/<uuid:event_pk>/", CaseRemoveEventView.as_view(), name="case_remove_event"),
     # Episodes (nested under cases)
+    path("cases/<uuid:case_pk>/episodes/contacts/", EpisodeContactLinkView.as_view(), name="episode_contact_link"),
     path("cases/<uuid:case_pk>/episodes/new/", EpisodeCreateView.as_view(), name="episode_create"),
     path("cases/<uuid:case_pk>/episodes/<uuid:pk>/edit/", EpisodeUpdateView.as_view(), name="episode_update"),
     path("cases/<uuid:case_pk>/episodes/<uuid:pk>/close/", EpisodeCloseView.as_view(), name="episode_close"),
     # Goals & Milestones (nested under cases)
     path("cases/<uuid:case_pk>/goals/new/", GoalCreateView.as_view(), name="goal_create"),
+    path("cases/<uuid:case_pk>/goals/contacts/", GoalContactLinkView.as_view(), name="goal_contact_link"),
     path("cases/<uuid:case_pk>/goals/<uuid:pk>/edit/", GoalUpdateView.as_view(), name="goal_update"),
     path("cases/<uuid:case_pk>/goals/<uuid:pk>/toggle/", GoalToggleView.as_view(), name="goal_toggle"),
     path(
@@ -318,6 +323,7 @@ urlpatterns = [
         MilestoneCreateView.as_view(),
         name="milestone_create",
     ),
+    path("cases/<uuid:case_pk>/milestones/<uuid:pk>/", MilestoneUpdateView.as_view(), name="milestone_update"),
     path("cases/<uuid:case_pk>/milestones/<uuid:pk>/toggle/", MilestoneToggleView.as_view(), name="milestone_toggle"),
     path("cases/<uuid:case_pk>/milestones/<uuid:pk>/delete/", MilestoneDeleteView.as_view(), name="milestone_delete"),
     # Attachments (central file overview)

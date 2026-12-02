@@ -59,7 +59,7 @@ def dt(name, entity, fields):
     for field in fields:
         DocumentTypeField.objects.create(document_type=t, field_template=field)
     return t
-event_type = dt('E2E-FTX-Contact-' + sfx, 'contact', [plain, elevated, enc])
+event_type = dt('E2E-FTX-Contact-' + sfx, DocumentType.EntityType.EVENT, [plain, elevated, enc])
 carrier_field = FieldTemplate.objects.create(facility=f, name='E2E-FTX-carrier-' + sfx, slug='ftx-carrier-' + sfx,
                                              field_type='text', sensitivity='normal', is_encrypted=False)
 person = Client.objects.create(facility=f, contact_stage='identified', pseudonym='E2E-FTX-P-' + sfx, created_by=u)
@@ -69,7 +69,7 @@ texts = dict(plain='Plain-Event-Text-' + sfx, elevated='Elevated-Event-Text-' + 
 event = Event.objects.create(facility=f, client=person, document_type=event_type, occurred_at=timezone.now(),
                              created_by=u, data_json={{plain.slug: texts['plain'], elevated.slug: texts['elevated'],
                                                        enc.slug: encrypt_field(texts['enc'])}})
-high_type = dt('E2E-FTX-HighContact-' + sfx, 'contact', [plain])
+high_type = dt('E2E-FTX-HighContact-' + sfx, DocumentType.EntityType.EVENT, [plain])
 high_type.sensitivity = 'high'
 high_type.save()
 high_event = Event.objects.create(facility=f, client=person, document_type=high_type, occurred_at=timezone.now(),

@@ -111,7 +111,8 @@ PROCESSING_ACTIVITIES = [
             # Refs #1862: Hier stand "AuditLog auf Lese- und Schreibzugriffe"
             # — eine unzutreffende Angabe nach Art. 30 Abs. 1 lit. g DSGVO.
             # Protokolliert wird jede Aenderung, von Lesezugriffen aber nur
-            # ``VIEW_QUALIFIED`` (``views/clients.py``), ``EXPORT``,
+            # ``VIEW_QUALIFIED`` (Personen-Detailseiten im Arbeitsbereich und
+            # unter Betroffenenrechte), ``EXPORT``,
             # ``DOWNLOAD``, ``OFFLINE_*_READ``, ``LIST_FIELD_FILTER``, ``LIST_COLUMN_READ``
             # und ``SYSTEM_VIEW``. Sonstige Listen-,
             # Detail- und Suchaufrufe erzeugen keinen Eintrag; dass die
@@ -141,6 +142,11 @@ PROCESSING_ACTIVITIES = [
             "Arbeit zu Fällen und Episoden. Grundlage der Wirkungs"
             "messung und Berichterstattung gegenüber Fördermittel"
             "gebern."
+        )
+        + " "
+        + _(
+            "Bei aktivem Zeitbudget dient die Zeitauswertung der Fallarbeit und fasst "
+            "Kontaktzeiten nach Kontaktart zusammen."
         ),
         "legal_basis": _(
             "DSGVO Art. 6 Abs. 1 lit. e; Art. 9 Abs. 2 lit. b/h für "
@@ -155,6 +161,7 @@ PROCESSING_ACTIVITIES = [
             _("Kontaktanlass, Themen, Vermittlungen"),
             _("Ggf. Gesundheits-/Suchtkontext (je nach Feldkonfiguration verschlüsselt)"),
             _("Zeitstempel, Bearbeiter:in, Sensitivitätsstufe"),
+            _("Bei aktivem Zeitbudget: Kontaktdauer, Fallbudget, Zielbezug und Kennzeichnung als abrechenbar"),
         ],
         "recipients": [
             _("Intern: Mitarbeiter:innen der Einrichtung mit passender Rolle und Sensitivitätsfreigabe"),

@@ -90,11 +90,16 @@ class AuditLog(models.Model):
         # **Ereignis**, der Fall steht als ``case_id`` im ``detail``.
         CASE_EVENT_ASSIGNED = "case_event_assigned", _("Ereignis dem Fall zugeordnet")
         CASE_EVENT_REMOVED = "case_event_removed", _("Ereignis vom Fall gelöst")
+        EVENT_GOAL_ASSIGNED = "event_goal_assigned", _("Kontakt einem Wirkungsziel zugeordnet")
+        EVENT_GOAL_REMOVED = "event_goal_removed", _("Kontakt vom Wirkungsziel gelöst")
+        EVENT_EPISODE_ASSIGNED = "event_episode_assigned", _("Kontakt einer Episode zugeordnet")
+        EVENT_EPISODE_REMOVED = "event_episode_removed", _("Kontakt von der Episode gelöst")
         # Refs #1957 (#1860 B2/B3): Bearbeitung der beiden Fall-Unterobjekte.
         # Beide tragen im ``detail`` nur ``case_id`` + ``changed_fields`` —
         # nie Titel oder Beschreibung, die sind Freitext am Fall.
         EPISODE_UPDATE = "episode_update", _("Episode aktualisiert")
         GOAL_UPDATE = "goal_update", _("Wirkungsziel aktualisiert")
+        MILESTONE_UPDATE = "milestone_update", _("Meilenstein aktualisiert")
         MILESTONE_DELETE = "milestone_delete", _("Meilenstein gelöscht")
         EVENT_CREATE = "event_create", _("Ereignis angelegt")
         # Refs #1957 (#1860 B1): Ereignis-Bearbeitungen liefen bisher nur in die
@@ -253,6 +258,8 @@ class AuditLog(models.Model):
         CONFIG_UPDATE = "config_update", _("Konfiguration geändert")
         CONFIG_DELETE = "config_delete", _("Konfiguration gelöscht")
         CONFIG_REORDER = "config_reorder", _("Konfiguration umsortiert")
+        CONFIG_IMPORT = "config_import", _("Konfigurationspaket angewendet")
+        CONFIG_EXPORT = "config_export", _("Konfigurationspaket exportiert")
         # Refs #1060 (M4): CSV-Import-Wizard — pro Lebenszyklus-Schritt eines
         # ImportJob ein dedizierter Eintrag (Upload/Commit/Abbruch). Bewusst
         # NICHT ``EXPORT``/``CLIENT_CREATE``-Wiederverwendung: der Commit

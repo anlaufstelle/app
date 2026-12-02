@@ -238,7 +238,6 @@ class TestSetupFacilityDefaultPackage:
 
     def test_synthetic_package_creates_only_its_catalog(self, tmp_path: Path, monkeypatch):
         from core.packages import catalog
-        from core.services import facility_bootstrap
 
         raw = {
             "schema_version": 1,
@@ -254,11 +253,6 @@ class TestSetupFacilityDefaultPackage:
         }
         (tmp_path / "probe.yaml").write_text(yaml.safe_dump(raw), encoding="utf-8")
         monkeypatch.setattr(catalog, "_package_root", lambda: tmp_path)
-        monkeypatch.setitem(
-            facility_bootstrap.PACKAGE_COMFORT,
-            "probe",
-            facility_bootstrap.ComfortDefs((), ()),
-        )
         catalog._package_data_cache.clear()
         try:
             output = self._run(package="probe")
@@ -338,7 +332,6 @@ class TestSetupFacilityDefaultPackage:
 
     def test_existing_catalog_with_domain_package_explains_replacement(self, tmp_path: Path, monkeypatch):
         from core.packages import catalog
-        from core.services import facility_bootstrap
 
         raw = {
             "schema_version": 1,
@@ -354,7 +347,6 @@ class TestSetupFacilityDefaultPackage:
         }
         (tmp_path / "probe.yaml").write_text(yaml.safe_dump(raw), encoding="utf-8")
         monkeypatch.setattr(catalog, "_package_root", lambda: tmp_path)
-        monkeypatch.setitem(facility_bootstrap.PACKAGE_COMFORT, "probe", facility_bootstrap.ComfortDefs((), ()))
         org = Organization.objects.create(name="Org")
         facility = Facility.objects.create(organization=org, name="Stelle")
         DocumentType.objects.create(facility=facility, slug="bestand", name="Bestand")
@@ -549,14 +541,12 @@ class TestSetupFacilityCatalogFailure:
 
     def test_invalid_catalog_yaml_becomes_a_command_error(self, tmp_path: Path, monkeypatch):
         from core.packages import catalog
-        from core.services import facility_bootstrap
 
         (tmp_path / "probe.yaml").write_text(
             "field_templates: [{slug: notiz, name: Notiz\n",
             encoding="utf-8",
         )
         monkeypatch.setattr(catalog, "_package_root", lambda: tmp_path)
-        monkeypatch.setitem(facility_bootstrap.PACKAGE_COMFORT, "probe", facility_bootstrap.ComfortDefs((), ()))
         catalog._package_data_cache.clear()
         try:
             with pytest.raises(CommandError) as excinfo:

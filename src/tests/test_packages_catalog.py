@@ -65,18 +65,15 @@ def test_every_shipped_yaml_has_package_info():
     assert set(list_packages()) <= set(PACKAGE_INFO)
 
 
-def test_package_info_may_be_a_superset_of_shipped_yamls(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
-    (tmp_path / "default.yaml").write_text(yaml.safe_dump(_MINI_PACKAGE), encoding="utf-8")
-    monkeypatch.setattr(catalog, "_package_root", lambda: tmp_path)
-
-    assert set(list_packages()) < set(PACKAGE_INFO)
+def test_missing_package_header_does_not_break_the_metadata_reader(synthetic_catalog):
+    assert catalog._catalog_package_info() == {}
 
 
 @pytest.mark.parametrize("package_name", list_packages())
 def test_every_shipped_yaml_parses_strictly(package_name):
     parsed = catalog.parse_catalog_package(package_name)
 
-    assert parsed.schema_version == 1
+    assert parsed.schema_version == 2
 
 
 def test_catalog_parser_keeps_schema_v1_strict(synthetic_catalog):

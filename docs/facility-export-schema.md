@@ -36,7 +36,7 @@ exported_at: ISO-8601 UTC
 facility: {id, name, organization: {id, name}}
 configuration:
   document_types[]: {id, name, slug, entity_type, sensitivity, min_contact_stage,
-                     system_type, tally_enabled, report_key, retention_days, icon, color, description,
+                     system_type, tally_enabled, default_billable, report_key, retention_days, icon, color, description,
                      is_active, sort_order,
                      fields[]: {id, field_template_id, field_group_id, sort_order}}
   field_templates[]: {id, name, slug, field_type, min_value, max_value, is_required, is_encrypted,
@@ -49,13 +49,13 @@ entities:
   clients[]:   {id, pseudonym, contact_stage, age_cluster, document_type_id,
                 data_json, is_active, k_anonymized, is_anonymized, created_at,
                 updated_at, created_by_id, attachments[]}
-  events[]:    {id, client_id, case_id, episode_id, document_type_id, occurred_at,
-                data_json, is_anonymous, created_by_id, created_at, updated_at, attachments[]}
+  events[]:    {id, client_id, case_id, episode_id, goal_id, milestone_id, document_type_id, occurred_at,
+                data_json, is_anonymous, is_billable, created_by_id, created_at, updated_at, attachments[]}
   cases[]:     {id, client_id, document_type_id, title, status, data_json, time_budget_minutes,
                 lead_user_id, created_by_id, created_at, updated_at, closed_at, attachments[]}
   episodes[]:  {id, case_id, title, document_type_id, data_json, started_at, ended_at, created_by_id, created_at}
-  goals[]:     {id, case_id, title, description, is_achieved, achieved_at, created_by_id,
-                created_at, milestones[]: {id, title, is_completed, completed_at, sort_order, created_at}}
+  goals[]:     {id, case_id, title, description, time_budget_minutes, is_achieved, achieved_at, created_by_id,
+                created_at, milestones[]: {id, title, time_budget_minutes, is_completed, completed_at, sort_order, created_at}}
   work_items[]:{id, client_id, created_by_id, assigned_to_id, item_type, status,
                 priority, title, document_type_id, data_json, created_at, updated_at, completed_at,
                 due_date, remind_at, recurrence}
