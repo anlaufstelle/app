@@ -159,9 +159,11 @@ docs-screens:
 # CI lokal
 # Refs #860: scripts/ mitgescannt — die check_*.py-Helfer landeten sonst nur
 # im pre-commit-Hook, nicht im 'make ci' / Pre-Push-Pfad.
+# Refs #2182: Auch die Release-Werkzeuge prüfen, wenn sie im Quellbaum liegen.
+LINT_PATHS := src/ scripts/ $(wildcard dev-ops/)
 lint:
-	$(PYTHON) -m ruff check src/ scripts/
-	$(PYTHON) -m ruff format --check src/ scripts/
+	$(PYTHON) -m ruff check $(LINT_PATHS)
+	$(PYTHON) -m ruff format --check $(LINT_PATHS)
 
 dco-check: RANGE ?= origin/main..HEAD
 dco-check:
