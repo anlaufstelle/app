@@ -34,6 +34,7 @@ from django.db import transaction
 from django.shortcuts import redirect
 from django.urls import reverse, reverse_lazy
 from django.utils.decorators import method_decorator
+from django.utils.http import url_has_allowed_host_and_scheme
 from django.utils.translation import gettext_lazy as _
 from django.views import View
 from django.views.decorators.http import require_http_methods
@@ -322,7 +323,7 @@ class MFAVerifyView(LoginRequiredMixin, TemplateView):
     template_name = "auth/mfa_login.html"
 
     @staticmethod
-    def _success_url(request):
+    def _success_redirect(request):
         raw_redirect_to = request.POST.get("next") or request.GET.get("next")
         redirect_to = raw_redirect_to
         if (
@@ -343,11 +344,16 @@ class MFAVerifyView(LoginRequiredMixin, TemplateView):
         else:
             if ist_eigenes_ziel:
                 redirect_to = None
-        return resolve_post_login_url(request, redirect_to)
+        target = resolve_post_login_url(request, redirect_to)
+        if url_has_allowed_host_and_scheme(
+            target, allowed_hosts={request.get_host()}, require_https=request.is_secure()
+        ):
+            return redirect(target)
+        return redirect(resolve_post_login_url(request, None))
 
     def get(self, request, *args, **kwargs):
         if request.session.get("mfa_verified"):
-            return redirect(self._success_url(request))
+            return self._success_redirect(request)
         # Passkey ODER TOTP genuegt als bestaetigter zweiter Faktor (ADR-032).
         if not request.user.has_confirmed_mfa_device:
             return redirect("mfa_setup")
@@ -395,7 +401,7 @@ class MFAVerifyView(LoginRequiredMixin, TemplateView):
                                     "2FA-Einstellungen, um innerhalb von fünf Minuten neue Codes zu erstellen."
                                 ),
                             )
-                return redirect(self._success_url(request))
+                return self._success_redirect(request)
         elif token and device.verify_token(token):
             # Refs #2034: Rotation vor dem Anheben (siehe Backup-Zweig oben).
             rotate_session_after_privilege_gain(request)
@@ -408,7 +414,7 @@ class MFAVerifyView(LoginRequiredMixin, TemplateView):
                 facility=facility,
             )
             request.session["mfa_verified"] = True
-            return redirect(self._success_url(request))
+            return self._success_redirect(request)
 
         log_audit_event(
             request,
