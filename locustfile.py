@@ -54,7 +54,7 @@ def login_user(user: HttpUser, username: str, password: str) -> None:
         },
         headers={"Referer": f"{user.host}/login/"},
     )
-    if urlsplit(response.url).path.rstrip("/") == "/login":
+    if response.status_code == 0 or urlsplit(response.url).path.rstrip("/") == "/login":
         raise RuntimeError(f"login failed for {username}")
 
 
@@ -103,6 +103,9 @@ class AuthenticatedUser(HttpUser):
 
     def _get_authenticated(self, path: str, *, content_type: str | None = None, **kwargs: object) -> None:
         with self.client.get(path, catch_response=True, **kwargs) as response:
+            if response.status_code == 0:
+                # Locust records the original transport error on leaving the response context.
+                return
             if urlsplit(response.url).path.rstrip("/") == "/login":
                 response.failure("authenticated request was redirected to login")
             elif content_type and response.headers.get("Content-Type", "").split(";", 1)[0] != content_type:

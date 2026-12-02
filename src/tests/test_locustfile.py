@@ -37,7 +37,7 @@ pytestmark = pytest.mark.architecture
 class FakeResponse:
     text: str
     status_code: int = 200
-    url: str = "http://testserver/login/"
+    url: str | None = "http://testserver/login/"
     headers: dict[str, str] | None = None
     failure_messages: list[str] | None = None
 
@@ -114,6 +114,13 @@ def test_login_accepts_a_redirect_away_from_login() -> None:
     }
 
 
+def test_login_rejects_a_transport_error_without_a_url() -> None:
+    client = FakeClient(FakeResponse("", status_code=0, url=None))
+
+    with pytest.raises(RuntimeError, match="login failed"):
+        locustfile.login_user(_user(client), "miriam", "password")
+
+
 def test_staff_user_uses_a_seeded_staff_account() -> None:
     assert locustfile.STAFF_USERNAME == "miriam"
 
@@ -143,6 +150,18 @@ def test_authenticated_request_marks_login_redirect_as_failure() -> None:
     user._get_authenticated("/clients/", name="/clients/")
 
     assert response.failure_messages == ["authenticated request was redirected to login"]
+
+
+def test_authenticated_request_leaves_transport_errors_to_locust() -> None:
+    response = FakeResponse("", status_code=0, url=None)
+    client = FakeClient(FakeResponse(""), authenticated_response=response)
+    user = object.__new__(locustfile.AuthenticatedUser)
+    user.client = client
+    user.host = "http://testserver"
+
+    user._get_authenticated("/report.pdf", content_type="application/pdf", name="/report.pdf")
+
+    assert response.failure_messages == []
 
 
 def test_contacts_have_the_same_starting_budget_as_other_lists() -> None:
