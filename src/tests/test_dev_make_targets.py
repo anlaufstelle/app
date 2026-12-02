@@ -159,6 +159,7 @@ def test_delta_requires_base_before_calling_available_runner(tmp_path):
         (["STRICT=0"], ""),
         (["BASE=v0.99.11"], " --since v0.99.11"),
         (["BASE=v0.99.11", "REGISTER=state/register.json"], " --since v0.99.11 --register state/register.json"),
+        (["BASE=v0.99.11", "MUTATION_SCOPE=files"], " --since v0.99.11 --scope files"),
     ],
 )
 def test_file_scores_target_passes_options_to_the_available_report(tmp_path, variables, arguments):
@@ -195,6 +196,11 @@ def _with_nightly_tool(tmp_path):
             ["SINCE=v0.99.11", "FILES_FROM=state/worklists/list.txt"],
             " run --since v0.99.11 --files-from state/worklists/list.txt",
         ),
+        (
+            ["SINCE=v0.99.11", "FILES_FROM=list.txt", "MUTATION_SCOPE=functions"],
+            " run --since v0.99.11 --files-from list.txt --scope functions",
+        ),
+        (["MUTATION_SCOPE=files", "FRESH=1"], " run --scope files --fresh"),
     ],
 )
 def test_nightly_target_passes_options_to_the_available_tool(tmp_path, variables, arguments):
@@ -218,6 +224,10 @@ def test_nightly_target_passes_options_to_the_available_tool(tmp_path, variables
         (["BASE=v0.99.11", "JSON=1"], " plan --since v0.99.11 --json"),
         (["BASE=v0.99.11", "LIST=1", "JSON=1"], " plan --since v0.99.11 --write-list --json"),
         (["BASE=v0.99.11", "LIST=0"], " plan --since v0.99.11"),
+        (
+            ["BASE=v0.99.11", "LIST=1", "MUTATION_SCOPE=files"],
+            " plan --since v0.99.11 --scope files --write-list",
+        ),
     ],
 )
 def test_checkpoint_plan_target_passes_options_to_the_available_tool(tmp_path, variables, arguments):
@@ -254,6 +264,10 @@ def test_checkpoint_plan_requires_base_before_calling_the_available_tool(tmp_pat
     [
         (["BASE=v0.99.11"], " run --since v0.99.11"),
         (["BASE=v0.99.11", "FILES_FROM=list.txt", "RESUME=1"], " run --since v0.99.11 --files-from list.txt --resume"),
+        (
+            ["BASE=v0.99.11", "FILES_FROM=list.txt", "MUTATION_SCOPE=functions", "RESUME=1"],
+            " run --since v0.99.11 --files-from list.txt --scope functions --resume",
+        ),
     ],
 )
 def test_delta_target_passes_the_work_list_to_the_available_runner(tmp_path, variables, arguments):
