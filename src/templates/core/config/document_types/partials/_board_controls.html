@@ -1,8 +1,8 @@
 {% load i18n %}
 <div data-order-controls data-hx-no-focus class="flex flex-wrap items-center gap-2 my-2">
-    <button type="button" data-board-order="up" class="btn-secondary px-2 py-1 text-[12px] disabled:opacity-50"
+    <button type="button" data-board-order="up" class="btn-secondary px-2 py-1 text-[12px]"
             aria-label="{% blocktrans %}{{ name }}: Nach oben{% endblocktrans %}"{% if first %} disabled{% endif %}>{% trans "Nach oben" %}</button>
-    <button type="button" data-board-order="down" class="btn-secondary px-2 py-1 text-[12px] disabled:opacity-50"
+    <button type="button" data-board-order="down" class="btn-secondary px-2 py-1 text-[12px]"
             aria-label="{% blocktrans %}{{ name }}: Nach unten{% endblocktrans %}"{% if last %} disabled{% endif %}>{% trans "Nach unten" %}</button>
     {% if field %}
     <label for="move-target-{{ field.pk }}" class="text-[12px]">{% trans "Verschieben nach" %}</label>

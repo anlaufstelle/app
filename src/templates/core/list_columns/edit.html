@@ -58,8 +58,8 @@
                         {% if list_kind == "knowledge" %}{% trans "Artikel öffnen" %}{% else %}{% trans "Eintrag öffnen" %}{% endif %}<span class="sr-only"> · {{ column.label }}</span>
                     </label>
                     {% endif %}
-                    <button name="operation" value="up:{{ forloop.counter0 }}" class="min-h-11 px-3 py-2 btn-secondary disabled:opacity-50" {% if forloop.first or forloop.counter0 == 1 and selected.0.key == entry_key %}disabled{% endif %} aria-label="{% blocktrans with label=column.label %}{{ label }} nach oben{% endblocktrans %}">{% trans "Nach oben" %}</button>
-                    <button name="operation" value="down:{{ forloop.counter0 }}" class="min-h-11 px-3 py-2 btn-secondary disabled:opacity-50" {% if forloop.last or column.key == entry_key %}disabled{% endif %} aria-label="{% blocktrans with label=column.label %}{{ label }} nach unten{% endblocktrans %}">{% trans "Nach unten" %}</button>
+                    <button name="operation" value="up:{{ forloop.counter0 }}" class="min-h-11 px-3 py-2 btn-secondary" {% if forloop.first or forloop.counter0 == 1 and selected.0.key == entry_key %}disabled{% endif %} aria-label="{% blocktrans with label=column.label %}{{ label }} nach oben{% endblocktrans %}">{% trans "Nach oben" %}</button>
+                    <button name="operation" value="down:{{ forloop.counter0 }}" class="min-h-11 px-3 py-2 btn-secondary" {% if forloop.last or column.key == entry_key %}disabled{% endif %} aria-label="{% blocktrans with label=column.label %}{{ label }} nach unten{% endblocktrans %}">{% trans "Nach unten" %}</button>
                     <button name="operation" value="remove:{{ forloop.counter0 }}" class="min-h-11 px-3 py-2 btn-secondary" aria-label="{% blocktrans with label=column.label %}{{ label }} entfernen{% endblocktrans %}">{% trans "Entfernen" %}</button>
                 </li>
             {% empty %}<li class="text-sm text-ink-muted">{% trans "Keine optionalen Angaben gewählt. Der Zugang zum Eintrag und notwendige Hinweise bleiben erhalten." %}</li>{% endfor %}

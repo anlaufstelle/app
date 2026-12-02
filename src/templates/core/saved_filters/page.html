@@ -57,12 +57,12 @@
         <p class="text-sm text-ink-muted">{% if is_view %}{% trans "Diese Ansicht speichert Bedingungen, Spaltenreihenfolge und Sortierung nur für Ihr Konto in dieser Einrichtung. Relative Zeiträume werden beim Laden neu berechnet." %}{% else %}{% trans "Dieser Filter wird nur für Ihr Konto in dieser Einrichtung gespeichert. Relative Zeiträume werden beim Laden neu berechnet." %}{% endif %}</p>
         <div class="flex flex-wrap gap-3">
             {% if mode == "create" %}
-            <button class="inline-flex items-center px-3 py-2 btn-primary min-h-11 disabled:opacity-50" name="operation" value="create" {% if not valid %}disabled{% endif %}>{% if is_view %}{% trans "Ansicht speichern" %}{% else %}{% trans "Filter speichern" %}{% endif %}</button>
+            <button class="inline-flex items-center px-3 py-2 btn-primary min-h-11" name="operation" value="create" {% if not valid %}disabled{% endif %}>{% if is_view %}{% trans "Ansicht speichern" %}{% else %}{% trans "Filter speichern" %}{% endif %}</button>
             {% elif mode == "edit" %}
-            <button class="inline-flex items-center px-3 py-2 btn-primary min-h-11 disabled:opacity-50" name="operation" value="overwrite" {% if not valid %}disabled{% endif %}>{% if is_view %}{% trans "Ansicht überschreiben" %}{% else %}{% trans "Änderungen speichern" %}{% endif %}</button>
+            <button class="inline-flex items-center px-3 py-2 btn-primary min-h-11" name="operation" value="overwrite" {% if not valid %}disabled{% endif %}>{% if is_view %}{% trans "Ansicht überschreiben" %}{% else %}{% trans "Änderungen speichern" %}{% endif %}</button>
             <button class="inline-flex items-center px-3 py-2 btn-secondary min-h-11" name="operation" value="create" {% if not valid %}disabled{% endif %}>{% if is_view %}{% trans "Als neue Ansicht speichern" %}{% else %}{% trans "Als neuen Filter speichern" %}{% endif %}</button>
             {% else %}
-            <button class="inline-flex items-center px-3 py-2 btn-primary min-h-11 disabled:opacity-50" name="operation" value="rename">{% trans "Umbenennen" %}</button>
+            <button class="inline-flex items-center px-3 py-2 btn-primary min-h-11" name="operation" value="rename">{% trans "Umbenennen" %}</button>
             <button class="inline-flex items-center px-3 py-2 btn-secondary min-h-11" name="operation" value="copy" {% if not valid %}disabled{% endif %}>{% trans "Kopieren" %}</button>
             {% endif %}
         </div>
@@ -86,7 +86,7 @@
         {% if saved.is_dashboard_pinned %}
         <button name="operation" value="unpin_dashboard" class="inline-flex items-center px-3 py-2 btn-secondary min-h-11" data-testid="saved-filter-dashboard-pin">{% trans "Von der Startseite lösen" %}</button>
         {% else %}
-        <button name="operation" value="pin_dashboard" class="inline-flex items-center px-3 py-2 btn-secondary min-h-11 disabled:opacity-50" data-testid="saved-filter-dashboard-pin" {% if not valid %}disabled{% endif %}>{% trans "Auf der Startseite anheften" %}</button>
+        <button name="operation" value="pin_dashboard" class="inline-flex items-center px-3 py-2 btn-secondary min-h-11" data-testid="saved-filter-dashboard-pin" {% if not valid %}disabled{% endif %}>{% trans "Auf der Startseite anheften" %}</button>
         {% endif %}
     </form>
     {% endif %}
@@ -97,7 +97,7 @@
         {% if saved.is_default %}
         <button name="operation" value="unset_default" class="inline-flex items-center px-3 py-2 btn-secondary min-h-11">{% trans "Standardansicht entfernen" %}</button>
         {% else %}
-        <button name="operation" value="set_default" class="inline-flex items-center px-3 py-2 btn-secondary min-h-11 disabled:opacity-50" {% if not valid %}disabled{% endif %}>{% trans "Als Standardansicht festlegen" %}</button>
+        <button name="operation" value="set_default" class="inline-flex items-center px-3 py-2 btn-secondary min-h-11" {% if not valid %}disabled{% endif %}>{% trans "Als Standardansicht festlegen" %}</button>
         {% endif %}
     </form>
     {% endif %}

@@ -48,6 +48,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- **Gesperrte Schaltflächen besser sichtbar** (#3152) — Gesperrte Standardknöpfe haben eine gestrichelte Kontur und kontrastreiche Texte im hellen und dunklen Farbschema.
 - **Aufgaben: Bestätigungsdialog und Offline-Liste** (#2991) — Nach dem Abbrechen lässt sich der Dialog „Als erledigt markieren“ in der Aufgabenübersicht erneut öffnen und bedienen, bisher blieben seine Knöpfe gesperrt. Die offline gespeicherte Aufgabenliste zeigt die Aufgaben-ID wie die Online-Liste.
 - **Artikelstatistik bei Aufbewahrungssperre** (#2979) — Artikel mit aktiver Aufbewahrungssperre zählen in der Artikelstatistik nicht mehr mit, wie schon in Übersicht und Redaktion. Nach Aufhebung der Sperre zählen sie wieder.
 - **Legal Hold schützt Akten durchgängig** (#3123) — Gesperrte Personen, Fälle, Kontakte und Aufgaben zeigen „Aufbewahrungssperre (Legal Hold) · Schreibgeschützt“ und bieten keine Bearbeitung mehr an, neue Kontakte zu einer gesperrten Person bleiben möglich. Auch Offline-Abgleich, Bereinigungsläufe und das Löschen älterer Dateifassungen lassen gesperrte Daten unverändert.

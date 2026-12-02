@@ -230,6 +230,24 @@
     .btn-secondary {
         @apply bg-surface border border-subtle text-[13px] text-ink-soft rounded-md hover:bg-canvas;
     }
+    :is(.btn-primary, .btn-secondary):is(:disabled, [aria-disabled="true"]) {
+        @apply bg-canvas text-ink-soft cursor-not-allowed border-transparent;
+
+        &:not(:focus-visible) {
+            outline: 1px dashed var(--border);
+            outline-offset: -1px;
+        }
+
+        @media (prefers-color-scheme: dark) {
+            color-scheme: dark;
+            background-color: Canvas;
+            color: CanvasText;
+
+            &:not(:focus-visible) {
+                outline-color: CanvasText;
+            }
+        }
+    }
     .card {
         @apply bg-surface border border-subtle-soft rounded-[10px];
     }

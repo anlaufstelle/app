@@ -28,12 +28,12 @@
                     <div class="flex shrink-0 gap-1">
                         <button type="submit" name="operation" value="up:{{ row.key }}"
                                 aria-label="{% blocktranslate with label=row.label %}{{ label }} nach oben{% endblocktranslate %}"
-                                class="btn-secondary min-h-11 whitespace-nowrap px-2 disabled:opacity-50 sm:px-3"{% if forloop.first %} disabled{% endif %}>
+                                class="btn-secondary min-h-11 whitespace-nowrap px-2 sm:px-3"{% if forloop.first %} disabled{% endif %}>
                             {% trans "Nach oben" %}
                         </button>
                         <button type="submit" name="operation" value="down:{{ row.key }}"
                                 aria-label="{% blocktranslate with label=row.label %}{{ label }} nach unten{% endblocktranslate %}"
-                                class="btn-secondary min-h-11 whitespace-nowrap px-2 disabled:opacity-50 sm:px-3"{% if forloop.last %} disabled{% endif %}>
+                                class="btn-secondary min-h-11 whitespace-nowrap px-2 sm:px-3"{% if forloop.last %} disabled{% endif %}>
                             {% trans "Nach unten" %}
                         </button>
                     </div>

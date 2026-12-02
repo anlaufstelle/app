@@ -299,7 +299,7 @@
         <div class="flex flex-col sm:flex-row gap-2.5">
             <button type="submit" id="event-submit-btn"
                     :disabled="submitBlocked"
-                    class="w-full sm:w-auto px-4 py-2 btn-primary transition-colors">
+                    class="w-full sm:w-auto px-4 py-2 btn-primary enabled:transition-colors">
                 {% trans "Speichern" %}
             </button>
             {% comment %}Serienerfassung (Refs #1349): speichert und öffnet direkt das
@@ -310,7 +310,7 @@
                     :disabled="submitBlocked"
                     data-testid="event-submit-next"
                     x-show="anonymousAllowed" x-cloak
-                    class="w-full sm:w-auto px-4 py-2 btn-secondary transition-colors">
+                    class="w-full sm:w-auto px-4 py-2 btn-secondary enabled:transition-colors">
                 {% trans "Speichern & nächster Kontakt" %}
             </button>
             <a href="{% url 'core:zeitstrom' %}" class="w-full sm:w-auto text-center px-4 py-2 btn-secondary">{% trans "Abbrechen" %}</a>

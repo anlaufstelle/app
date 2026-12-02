@@ -147,6 +147,76 @@ def _wait_until_held(page, held: list) -> None:
     raise AssertionError("the type field request never reached the route")
 
 
+def _assert_disabled_button_style(button):
+    expect(button).to_be_disabled()
+    expect(button).to_have_css("cursor", "not-allowed")
+    expect(button).to_have_css("outline-style", "dashed")
+    contrast = button.evaluate(
+        """button => {
+            const style = getComputedStyle(button);
+            const canvas = document.createElement('canvas');
+            const ctx = canvas.getContext('2d', {willReadFrequently: true});
+            function luminance(color) {
+                ctx.fillStyle = color;
+                ctx.fillRect(0, 0, 1, 1);
+                const [r, g, b] = Array.from(ctx.getImageData(0, 0, 1, 1).data, channel => {
+                    const srgb = channel / 255;
+                    return srgb <= 0.04045 ? srgb / 12.92 : ((srgb + 0.055) / 1.055) ** 2.4;
+                });
+                return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+            }
+            const text = luminance(style.color);
+            const background = luminance(style.backgroundColor);
+            return (Math.max(text, background) + 0.05) / (Math.min(text, background) + 0.05);
+        }"""
+    )
+    assert contrast >= 4.5, f"Disabled button text contrast: {contrast:.2f}:1"
+
+
+@pytest.mark.parametrize("kind", ["event", "client", "knowledge"])
+@pytest.mark.parametrize("color_scheme", ["light", "dark"])
+def test_disabled_save_buttons_stay_readable(kind, color_scheme, browser, base_url, e2e_env, _lead_storage_state):
+    """Refs #3152: real loading and missing-type states have a visible disabled style."""
+    seed = _seed(e2e_env, kind)
+    context = browser.new_context(
+        storage_state=_lead_storage_state, locale="de-DE", color_scheme=color_scheme, service_workers="block"
+    )
+    page = context.new_page()
+    selectors = {
+        "event": "#event-submit-btn",
+        "client": "[data-type-switch-save]",
+        "knowledge": "[data-article-save]",
+    }
+    try:
+        page.goto(_create_url(base_url, kind, seed), wait_until="domcontentloaded")
+        buttons = page.locator(selectors[kind]).all()
+        assert len(buttons) == (2 if kind == "knowledge" else 1)
+        if kind == "knowledge":
+            expect(page.locator("[data-article-type-hint]")).to_be_visible()
+            for button in buttons:
+                _assert_disabled_button_style(button)
+
+        _choose_type(page, seed["a"])
+        held = []
+        page.route(lambda url: f"document_type={seed['b']}" in url, lambda route: held.append(route))
+        page.locator(TYPE_SELECT).select_option(seed["b"])
+        _wait_until_held(page, held)
+        for button in buttons:
+            _assert_disabled_button_style(button)
+        held.pop().continue_()
+        for button in buttons:
+            expect(button).to_be_enabled()
+            expect(button).to_have_css("cursor", "pointer")
+            expect(button).not_to_have_css("outline-style", "dashed")
+        if kind == "knowledge":
+            for button in buttons:
+                button.evaluate("button => button.setAttribute('aria-disabled', 'true')")
+                _assert_disabled_button_style(button)
+    finally:
+        context.close()
+        _cleanup(e2e_env, seed["sfx"])
+
+
 @pytest.mark.parametrize("kind", ["client", "case", "episode", "workitem", "knowledge"])
 def test_save_waits_for_the_type_fields_like_the_contact_form(kind, browser, base_url, e2e_env, _lead_storage_state):
     """Refs #3043: the save button is locked while the type fields load, also after a failed load.
