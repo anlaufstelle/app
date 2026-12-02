@@ -548,11 +548,12 @@ mutation:
 # BASE geaenderten Dateien der Mutations-Scopes mutieren — laeuft am
 # Meilenstein-Checkpoint im Hintergrund statt im Cut-Pfad. Der Voll-Lauf
 # bleibt 1x vor v1.0 Pflicht (docs/testing/mutation-testing.md § Score-Ziele).
+# FILES_FROM=<work list> checks only the listed files of the delta (Refs #3121).
 mutation-delta:
 ifneq ($(wildcard scripts/dev/run_mutmut.py),)
 	@[ -n "$(BASE)" ] || { echo "mutation-delta: BASE=<tag/ref> required"; exit 2; }
 endif
-	@if [ -f scripts/dev/run_mutmut.py ]; then $(PYTHON) scripts/dev/run_mutmut.py run --since "$(BASE)"$(if $(filter 1,$(RESUME)), --resume,); \
+	@if [ -f scripts/dev/run_mutmut.py ]; then $(PYTHON) scripts/dev/run_mutmut.py run --since "$(BASE)"$(if $(FILES_FROM), --files-from "$(FILES_FROM)",)$(if $(filter 1,$(RESUME)), --resume,); \
 	else echo "mutation-delta: not available in the public source tree (maintainer tool)"; fi
 
 # Ergebnisse des letzten Mutation-Runs anzeigen (textuell, nicht-interaktiv).
@@ -583,19 +584,21 @@ mutation-file-scores:
 # changed since the last successful nightly with the runner and writes the
 # evidence register and a survivor report per ticket outside the work tree
 # (MUTATION_NIGHTLY_DIR). SINCE=<ref> on the first run, FRESH=1 skips the
-# resume of an interrupted run. mutation-checkpoint-plan BASE=<release tag>
-# (JSON=1) lists changed files with and without valid evidence; read-only.
+# resume of an interrupted run; SINCE=<tag> FILES_FROM=<work list> measures and
+# records only the listed files. mutation-checkpoint-plan BASE=<release tag>
+# (JSON=1) lists changed files with and without valid evidence; read-only,
+# LIST=1 writes the files without valid evidence to a work list.
 # Maintainer/dev only: the tool is stripped from the public snapshot.
 .PHONY: mutation-nightly mutation-checkpoint-plan
 mutation-nightly:
-	@if [ -f scripts/dev/mutation_nightly.py ]; then $(PYTHON) scripts/dev/mutation_nightly.py run$(if $(SINCE), --since "$(SINCE)",)$(if $(filter 1,$(FRESH)), --fresh,); \
+	@if [ -f scripts/dev/mutation_nightly.py ]; then $(PYTHON) scripts/dev/mutation_nightly.py run$(if $(SINCE), --since "$(SINCE)",)$(if $(FILES_FROM), --files-from "$(FILES_FROM)",)$(if $(filter 1,$(FRESH)), --fresh,); \
 	else echo "mutation-nightly: not available in the public source tree (maintainer tool)"; fi
 
 mutation-checkpoint-plan:
 ifneq ($(wildcard scripts/dev/mutation_nightly.py),)
 	@[ -n "$(BASE)" ] || { echo "mutation-checkpoint-plan: BASE=<release tag> required"; exit 2; }
 endif
-	@if [ -f scripts/dev/mutation_nightly.py ]; then $(PYTHON) scripts/dev/mutation_nightly.py plan --since "$(BASE)"$(if $(filter 1,$(JSON)), --json,); \
+	@if [ -f scripts/dev/mutation_nightly.py ]; then $(PYTHON) scripts/dev/mutation_nightly.py plan --since "$(BASE)"$(if $(filter 1,$(LIST)), --write-list,)$(if $(filter 1,$(JSON)), --json,); \
 	else echo "mutation-checkpoint-plan: not available in the public source tree (maintainer tool)"; fi
 
 # Versions-Stempel des Doc-Sync §1.2 (Refs #1953): schreibt alle "Immer"-

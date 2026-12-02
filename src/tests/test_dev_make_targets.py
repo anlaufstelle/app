@@ -191,6 +191,10 @@ def _with_nightly_tool(tmp_path):
         ([], " run"),
         (["SINCE=v0.99.11", "FRESH=1"], " run --since v0.99.11 --fresh"),
         (["FRESH=0"], " run"),
+        (
+            ["SINCE=v0.99.11", "FILES_FROM=state/worklists/list.txt"],
+            " run --since v0.99.11 --files-from state/worklists/list.txt",
+        ),
     ],
 )
 def test_nightly_target_passes_options_to_the_available_tool(tmp_path, variables, arguments):
@@ -212,6 +216,8 @@ def test_nightly_target_passes_options_to_the_available_tool(tmp_path, variables
     [
         (["BASE=v0.99.11"], " plan --since v0.99.11"),
         (["BASE=v0.99.11", "JSON=1"], " plan --since v0.99.11 --json"),
+        (["BASE=v0.99.11", "LIST=1", "JSON=1"], " plan --since v0.99.11 --write-list --json"),
+        (["BASE=v0.99.11", "LIST=0"], " plan --since v0.99.11"),
     ],
 )
 def test_checkpoint_plan_target_passes_options_to_the_available_tool(tmp_path, variables, arguments):
@@ -241,6 +247,30 @@ def test_checkpoint_plan_requires_base_before_calling_the_available_tool(tmp_pat
     assert result.returncode != 0
     assert "BASE=<release tag> required" in result.stdout
     assert "PLAN_CALLED" not in result.stdout
+
+
+@pytest.mark.parametrize(
+    ("variables", "arguments"),
+    [
+        (["BASE=v0.99.11"], " run --since v0.99.11"),
+        (["BASE=v0.99.11", "FILES_FROM=list.txt", "RESUME=1"], " run --since v0.99.11 --files-from list.txt --resume"),
+    ],
+)
+def test_delta_target_passes_the_work_list_to_the_available_runner(tmp_path, variables, arguments):
+    shutil.copyfile(ROOT / "Makefile", tmp_path / "Makefile")
+    runner = tmp_path / "scripts" / "dev" / "run_mutmut.py"
+    runner.parent.mkdir(parents=True)
+    runner.touch()
+    result = subprocess.run(
+        ["make", "mutation-delta", "PYTHON=echo RUNNER", *variables],
+        env=_make_env(),
+        cwd=tmp_path,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert result.stdout.strip() == f"RUNNER scripts/dev/run_mutmut.py{arguments}"
 
 
 def test_public_delta_without_base_reports_unavailable(tmp_path):
