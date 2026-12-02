@@ -11,14 +11,17 @@
  * A measurement is the start time and the paused time, nothing else, kept in
  * ``localStorage`` so it survives a reload, a page change, the lock screen and
  * offline phases. The elapsed time always comes from the clock. There is one
- * measurement per field slug per browser: the offline shells know no user, and
- * a measurement started online has to continue in the offline form.
+ * measurement per field slug for the last signed-in account. The offline shell
+ * continues that account's measurement without rendering an account ID.
  */
 (function () {
     "use strict";
 
     // Same key in quick-exit.js and sw-register.js, which remove it on leaving.
     var KEY = "anlaufstelle.stopwatch";
+    var ACCOUNT = ":account";
+    // Older tabs can still write unowned field slugs at the top level.
+    var MEASUREMENTS = ":measurements";
     // A measurement nobody stopped must not turn up in a contact the next day.
     var MAX_AGE_MS = 12 * 60 * 60 * 1000;
     var ACTIONS = ["start", "pause", "resume", "stop", "reset"];
@@ -26,16 +29,23 @@
     // --- measurement ------------------------------------------------------
 
     function readAll() {
+        var all;
         try {
-            var all = JSON.parse(window.localStorage.getItem(KEY));
-            return all && typeof all === "object" && !Array.isArray(all) ? all : {};
+            all = JSON.parse(window.localStorage.getItem(KEY));
         } catch (_e) {
-            return {};
+            all = null;
         }
+        var measurements = all?.[MEASUREMENTS];
+        return {
+            account: all?.[ACCOUNT],
+            measurements: measurements && typeof measurements === "object" && !Array.isArray(measurements)
+                ? measurements : {},
+        };
     }
 
     function load(slug) {
-        var state = readAll()[slug];
+        var all = readAll();
+        var state = canUseMeasurements(all) && all.measurements[slug];
         if (!state || typeof state.start !== "number" || Date.now() - state.start > MAX_AGE_MS) return null;
         return state;
     }
@@ -43,10 +53,23 @@
     /** Store the measurement of one field; ``null`` ends it. */
     function store(slug, state) {
         var all = readAll();
-        if (state) all[slug] = state;
-        else delete all[slug];
+        if (!canUseMeasurements(all)) return;
+        if (state) all.measurements[slug] = state;
+        else delete all.measurements[slug];
+        writeAll(all);
+    }
+
+    function canUseMeasurements(all) {
+        var account = document.body.dataset.userId;
+        return account === undefined || Boolean(account && all.account === account);
+    }
+
+    function writeAll(all) {
+        var saved = {};
+        if (all.account) saved[ACCOUNT] = all.account;
+        if (Object.keys(all.measurements).length) saved[MEASUREMENTS] = all.measurements;
         try {
-            if (Object.keys(all).length) window.localStorage.setItem(KEY, JSON.stringify(all));
+            if (Object.keys(saved).length) window.localStorage.setItem(KEY, JSON.stringify(saved));
             else window.localStorage.removeItem(KEY);
         } catch (_e) {
             // Storage went away mid-session: the next tick shows no measurement.
@@ -302,6 +325,8 @@
     );
 
     document.addEventListener("alpine:init", function () {
+        var account = document.body.dataset.userId;
+        if (account && readAll().account !== account) writeAll({ account: account, measurements: {} });
         window.Alpine.addInitSelector(function () {
             return "[x-stopwatch]";
         });

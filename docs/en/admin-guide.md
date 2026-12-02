@@ -1106,7 +1106,7 @@ If a bound turns out too tight, retract it at the same location: loosen or clear
 On field templates of type **Number**, **Offer stopwatch** (**Management → Field templates**) adds a stopwatch to the field (#2783). It appears when a **contact is created**, online and in the offline form, and measures the duration. Only the number in whole minutes is stored, as before; reports, statistics and exports do not change. The form rejects the option for other field types.
 
 - **Where it does not appear:** when editing a saved contact, in the tally, in quick templates, and in person and case forms.
-- **Where the measurement lives:** start time and paused time are kept in the browser of the device only, not on the server. Signing out and "Quick exit" remove the measurement; an expired session does not. There is one measurement per field per browser; it lapses after 12 hours.
+- **Where the measurement lives.** The browser keeps the start time, time spent paused and the ID of the last account to sign in. The same account can resume after the session expires. Signing out, Quick exit and switching to another account end the measurement. It expires after 12 hours.
 - **Saving:** saving stops a running measurement and enters its minutes. A number typed by hand during the measurement is kept.
 - **Bounds and default:** **Minimum Value**, **Maximum Value** and the default apply unchanged. If the measured duration is outside the bounds, the form holds the save back and shows the bound.
 - **Packages:** the shipped packages enable the stopwatch on the `dauer` field (`stopwatch_enabled: true`). Existing facilities tick the checkbox themselves or apply their package again; a package run switches a disabled stopwatch back on. See [docs/packages.md](../packages.md) (German).
@@ -2704,5 +2704,5 @@ Person anonymization clears these dynamic fields as well as related titles and g
 
 <!-- translation-source: docs/admin-guide.md -->
 <!-- translation-version: v0.99.12 -->
-<!-- source-hash: 0d8b2a5105dcdff760fee18be96d791b69ab78c8 -->
+<!-- source-hash: e6f90a635b1de8d15301c0f4d8964ecbad285432 -->
 <!-- translation-date: 2026-11-30 -->

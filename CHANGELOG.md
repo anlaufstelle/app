@@ -34,6 +34,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- **Stoppuhr ans Konto gebunden** (#2783) — Eine laufende Messung gehört im Browser zum eigenen Konto und lässt sich nach Ablauf der Anmeldung wieder aufnehmen. Abmelden, Schnellverlassen und der Wechsel zu einem anderen Konto beenden sie.
 - **Verwendung von Feldvorlagen** (#3043) — Feldvorlagen zeigen, in welchen Dokumentationstypen und Sichtbarkeitsbedingungen sie verwendet werden. Deaktivieren und Entfernen einer Zuordnung führen über eine Bestätigungsseite mit den Auswirkungen, die auch nennt, wenn gespeicherte Artikelwerte das Entfernen sperren.
 - **Listen nach ID sortieren** (#2991) — Personen, Kontakte, Fälle und Feldvorlagen lassen sich über die Überschrift „ID“ und auf dem Smartphone über das Auswahlfeld „Sortierung“ nach ID ordnen.
 - **Redaktion und Artikel-Editor** (#2995) — Die Redaktion filtert Zusatzfelder auch ohne Typauswahl, eine Bedingung trifft dann die Artikel aller Typen mit den gewählten Feldern. Der Editor nennt den Dokumentationstyp gespeicherter Artikel und erklärt, für wen veröffentlichte Artikel sichtbar sind.

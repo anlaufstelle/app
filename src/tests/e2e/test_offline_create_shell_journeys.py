@@ -299,7 +299,7 @@ class TestColdOfflinePlusMenuCreate:
 
             page.goto(f"{base_url}/", wait_until="domcontentloaded")
             _wait_for_active_service_worker(page)
-            page.evaluate("localStorage.removeItem('anlaufstelle.stopwatch')")
+            page.evaluate("window.stopwatch.store('dauer', null)")
 
             _go_offline(page)
             _open_plus_menu_and_navigate(page, "mobile-create-event")
@@ -310,9 +310,9 @@ class TestColdOfflinePlusMenuCreate:
             page.locator("[data-testid='stopwatch-pause']").click()
             page.evaluate(
                 """() => {
-                    const all = JSON.parse(localStorage.getItem('anlaufstelle.stopwatch'));
-                    all.dauer.start -= 23 * 60000;
-                    localStorage.setItem('anlaufstelle.stopwatch', JSON.stringify(all));
+                    const measurement = window.stopwatch.load('dauer');
+                    measurement.start -= 23 * 60000;
+                    window.stopwatch.store('dauer', measurement);
                 }"""
             )
             page.reload(wait_until="domcontentloaded")

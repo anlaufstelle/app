@@ -16,6 +16,7 @@ beforeEach(() => {
     vi.setSystemTime(T0);
     window.localStorage.clear();
     document.body.innerHTML = "";
+    delete document.body.dataset.userId;
 });
 
 afterEach(() => {
@@ -23,7 +24,8 @@ afterEach(() => {
     vi.useRealTimers();
 });
 
-const stored = (slug = "dauer") => JSON.parse(window.localStorage.getItem(KEY) || "{}")[slug];
+const allMeasurements = () => JSON.parse(window.localStorage.getItem(KEY) || "{}")[":measurements"] || {};
+const stored = (slug = "dauer") => allMeasurements()[slug];
 const button = (name) => document.querySelector(`[data-testid="stopwatch-${name}"]`);
 const shown = () => [...document.querySelectorAll("[data-stopwatch] button:not([hidden])")].map((b) => b.textContent);
 const time = () => document.querySelector("[data-stopwatch-time]").textContent;
@@ -50,6 +52,14 @@ function submit(form) {
     const event = new Event("submit", { bubbles: true, cancelable: true });
     form.dispatchEvent(event);
     return event;
+}
+
+function openPageAs(account) {
+    if (account) document.body.dataset.userId = account;
+    else delete document.body.dataset.userId;
+    vi.stubGlobal("Alpine", { addInitSelector() {}, directive() {} });
+    document.dispatchEvent(new Event("alpine:init"));
+    vi.unstubAllGlobals();
 }
 
 describe("measurement", () => {
@@ -92,7 +102,7 @@ describe("measurement", () => {
     it("keeps one measurement per field in a single storage entry and removes the entry with the last one", () => {
         sw.store("dauer", sw.begin(T0));
         sw.store("fahrzeit", sw.begin(T0 + MIN));
-        expect(Object.keys(JSON.parse(window.localStorage.getItem(KEY)))).toEqual(["dauer", "fahrzeit"]);
+        expect(Object.keys(allMeasurements())).toEqual(["dauer", "fahrzeit"]);
         expect(sw.load("fahrzeit").start).toBe(T0 + MIN);
 
         sw.store("dauer", null);
@@ -111,7 +121,7 @@ describe("measurement", () => {
         expect(sw.load("dauer")).toBeNull();
     });
 
-    it.each(["not json", "[1,2]", '"text"', '{"dauer":{"start":"yesterday"}}', '{"dauer":null}'])(
+    it.each(["not json", "[1,2]", '"text"', '{":measurements":{"dauer":{"start":"yesterday"}}}', '{":measurements":null}'])(
         "reads damaged storage content %s as no measurement",
         (raw) => {
             window.localStorage.setItem(KEY, raw);
@@ -122,6 +132,45 @@ describe("measurement", () => {
 });
 
 describe("control row", () => {
+    it("ignores an unowned measurement written by a pre-upgrade tab after sign-in", () => {
+        openPageAs("account-b");
+        const legacyWrite = JSON.parse(window.localStorage.getItem(KEY));
+        legacyWrite.dauer = sw.begin(T0);
+        window.localStorage.setItem(KEY, JSON.stringify(legacyWrite));
+
+        expect(sw.load("dauer")).toBeNull();
+    });
+
+    it("keeps a measurement through offline use and reauthentication of the same account", () => {
+        openPageAs("account-a");
+        field();
+        button("start").click();
+
+        openPageAs();
+        field();
+        vi.setSystemTime(T0 + 4 * MIN);
+        button("pause").click();
+
+        openPageAs("account-a");
+        const { form, input } = field();
+        submit(form);
+        expect(input.value).toBe("4");
+    });
+
+    it("ignores an earlier account's measurement even after the new account goes offline", () => {
+        openPageAs("account-a");
+        field();
+        button("start").click();
+        vi.setSystemTime(T0 + 4 * MIN);
+
+        openPageAs("account-b");
+        openPageAs();
+        const { form, input } = field();
+        expect(shown()).toEqual(["Start"]);
+        submit(form);
+        expect(input.value).toBe("15");
+    });
+
     it("offers only Start at first and keeps the configured value in the field", () => {
         const { input } = field();
 

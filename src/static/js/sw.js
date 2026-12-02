@@ -206,7 +206,8 @@ importScripts("/static/js/url-patterns.js");
 // chronology and the timeline lives at /timeline/ (url-patterns.js,
 // offline-shell.js), and the navigation gains the handover icon. The bump
 // brings the changed modules and shells to installed devices.
-const CACHE_NAME = "anlaufstelle-v81";
+// Refs #2783: refresh the cached stopwatch with account-scoped measurements.
+const CACHE_NAME = "anlaufstelle-v82";
 // Refs #1546: Getrennter Laufzeit-Cache fuer den stale-while-revalidate-Zweig,
 // vom Namen des Precache abgeleitet — so benennt ein CACHE_NAME-Bump
 // automatisch auch den Runtime-Cache neu (alte Generation faellt im activate

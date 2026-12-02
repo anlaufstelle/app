@@ -17,6 +17,7 @@ from playwright.sync_api import expect
 from ._helpers import (
     SHELL_TIMEOUT_SECONDS,
     django_shell,
+    do_real_login,
     run_child,
     tally_tile,
     wait_until,
@@ -582,14 +583,14 @@ class TestStopwatch:
     # A measurement is a start time in localStorage; moving it back stands in for
     # the minutes that pass in a real conversation.
     _JS_MOVE_START_BACK = """(minutes) => {
-        const all = JSON.parse(localStorage.getItem('anlaufstelle.stopwatch'));
-        all.dauer.start -= minutes * 60000;
-        localStorage.setItem('anlaufstelle.stopwatch', JSON.stringify(all));
+        const measurement = window.stopwatch.load('dauer');
+        measurement.start -= minutes * 60000;
+        window.stopwatch.store('dauer', measurement);
     }"""
 
     def _open_contact_form(self, page, base_url):
         page.goto(f"{base_url}/events/new/", wait_until="domcontentloaded")
-        page.evaluate("localStorage.removeItem('anlaufstelle.stopwatch')")
+        page.evaluate("window.stopwatch.store('dauer', null)")
         page.select_option("select[name='document_type']", label="Kontakt")
         expect(page.locator("[data-testid='stopwatch-start']")).to_be_visible()
 
@@ -619,12 +620,31 @@ class TestStopwatch:
         page.locator("[data-testid='stopwatch-stop']").click()
         expect(duration).to_have_value("23")
         expect(duration).to_be_focused()
-        assert page.evaluate("localStorage.getItem('anlaufstelle.stopwatch')") is None
+        assert page.evaluate("window.stopwatch.load('dauer')") is None
 
         duration.fill("25")
         page.locator("#event-submit-btn").click()
 
         assert self._saved_duration(page, e2e_env)[1] == "25"
+
+    def test_measurement_survives_session_expiry_only_for_the_same_account(self, page, base_url):
+        do_real_login(page, base_url, username="miriam")
+        self._open_contact_form(page, base_url)
+        page.get_by_test_id("stopwatch-start").click()
+        page.get_by_test_id("stopwatch-pause").click()
+
+        page.context.clear_cookies()
+        do_real_login(page, base_url, username="miriam")
+        page.goto(f"{base_url}/events/new/", wait_until="domcontentloaded")
+        page.select_option("select[name='document_type']", label="Kontakt")
+        expect(page.get_by_test_id("stopwatch-resume")).to_be_visible()
+
+        page.context.clear_cookies()
+        do_real_login(page, base_url, username="emma")
+        page.goto(f"{base_url}/events/new/", wait_until="domcontentloaded")
+        page.select_option("select[name='document_type']", label="Kontakt")
+        expect(page.get_by_test_id("stopwatch-start")).to_be_visible()
+        assert page.evaluate("window.stopwatch.load('dauer')") is None
 
     def test_saving_stops_a_running_measurement_and_editing_offers_no_stopwatch(
         self, authenticated_page, base_url, e2e_env
@@ -639,7 +659,7 @@ class TestStopwatch:
 
         event_id, saved = self._saved_duration(page, e2e_env)
         assert saved == "47"
-        assert page.evaluate("localStorage.getItem('anlaufstelle.stopwatch')") is None
+        assert page.evaluate("window.stopwatch.load('dauer')") is None
 
         page.goto(f"{base_url}/events/{event_id}/edit/", wait_until="domcontentloaded")
         expect(page.locator("input[name='dauer']")).to_have_value("47")
@@ -655,7 +675,7 @@ class TestStopwatch:
         page.locator("#event-submit-btn").click()
 
         assert self._saved_duration(page, e2e_env)[1] == "30"
-        assert page.evaluate("localStorage.getItem('anlaufstelle.stopwatch')") is None
+        assert page.evaluate("window.stopwatch.load('dauer')") is None
 
     @pytest.mark.parametrize("paused", [False, True])
     def test_save_required_duration_after_correcting_another_field(self, authenticated_page, base_url, e2e_env, paused):
@@ -676,9 +696,9 @@ class TestStopwatch:
         page.locator("#event-submit-btn").click()
 
         expect(duration).to_have_value("23")
-        assert page.evaluate("localStorage.getItem('anlaufstelle.stopwatch')") is not None
+        assert page.evaluate("window.stopwatch.load('dauer')") is not None
         occurred_at.fill(valid_date)
         page.locator("#event-submit-btn").click()
 
         assert self._saved_duration(page, e2e_env)[1] == "23"
-        assert page.evaluate("localStorage.getItem('anlaufstelle.stopwatch')") is None
+        assert page.evaluate("window.stopwatch.load('dauer')") is None

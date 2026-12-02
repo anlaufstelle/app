@@ -509,7 +509,7 @@ Hat Ihre Einrichtung am Feld **Dauer** die Stoppuhr eingeschaltet, stehen beim A
 
 - **Speichern stoppt mit:** Speichern Sie, während die Stoppuhr noch läuft oder pausiert ist, wird die gemessene Dauer eingetragen. Haben Sie während der Messung selbst eine Zahl eingetippt, bleibt Ihre Zahl stehen.
 - **Die Messung läuft weiter**, wenn Sie die Seite wechseln oder neu laden, das Gerät sperren oder die Verbindung abbricht. Öffnen Sie das Formular erneut, ist sie wieder da. **Zurücksetzen** verwirft sie.
-- **Abmelden beendet die Messung:** Beim Abmelden und bei „Schnell verlassen“ wird sie gelöscht.
+- **Die Messung gehört zu Ihrem Konto.** Abmelden, „Schnell verlassen“ und der Wechsel zu einem anderen Konto beenden sie.
 - Beim **Bearbeiten** eines gespeicherten Kontakts und in der **Strichliste** gibt es keine Stoppuhr.
 
 ### Schnell-Vorlagen (Quick-Templates)

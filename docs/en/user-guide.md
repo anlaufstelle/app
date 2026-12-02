@@ -511,7 +511,7 @@ If your facility has enabled the stopwatch on the **Duration** field, **Start**,
 
 - **Saving stops it too:** if you save while the stopwatch is running or paused, the measured duration is entered. A number you typed yourself during the measurement is kept.
 - **The measurement continues** when you change or reload the page, lock the device or lose the connection. It is there again when you reopen the form. **Reset** discards it.
-- **Signing out ends the measurement:** it is removed when you sign out and on "Quick exit".
+- **The measurement belongs to your account.** Signing out, Quick exit and switching to another account end it.
 - There is no stopwatch when you **edit** a saved contact or in the **tally**.
 
 ### Quick Templates
@@ -1428,5 +1428,5 @@ Phone, email, date and address patterns are detected heuristically and locally o
 
 <!-- translation-source: docs/user-guide.md -->
 <!-- translation-version: v0.99.12 -->
-<!-- source-hash: 5cf17e1a807d3a96d67ab830de6709dd0948a5e2 -->
+<!-- source-hash: 093d995a38319d84a2399e469e8ec8f157780933 -->
 <!-- translation-date: 2026-12-01 -->
