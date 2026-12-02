@@ -155,25 +155,25 @@ class TestBeforeSendScrubber:
         assert scrubbed["request"]["headers"]["Authorization"] != "Bearer tok"
         assert scrubbed["request"]["headers"]["User-Agent"] == "ua"
 
-    def test_scrubs_pii_in_exception_message(self):
-        """Reuse von ``core.logging.scrub``: Email/Token in einer
-        Exception-Message wird maskiert."""
+    def test_replaces_free_text_in_exception_values_and_keeps_types(self):
         event = {
             "exception": {
                 "values": [
                     {"type": "ValidationError", "value": "klient@example.org ist ungültig"},
+                    {"type": "ValueError", "value": "Efeu17 erzählte vom Termin gestern"},
                 ]
             }
         }
         scrubbed = before_send(event, None)
-        value = scrubbed["exception"]["values"][0]["value"]
-        assert "klient@example.org" not in value
-        assert "<email>" in value
+        assert scrubbed["exception"]["values"] == [
+            {"type": "ValidationError", "value": "[scrubbed]"},
+            {"type": "ValueError", "value": "[scrubbed]"},
+        ]
 
     def test_scrubs_pii_in_breadcrumb_message(self):
         """Refs #1500: LoggingIntegration-Breadcrumbs (INFO+) tragen rohe
-        Log-Messages an JEDEM Event — auch an Error-Events. Die Message muss
-        durch denselben Text-Scrubber wie Exception-Messages."""
+        Log-Messages an JEDEM Event — auch an Error-Events. Prüft die
+        Textmaskierung der Breadcrumbs."""
         event = {
             "breadcrumbs": {
                 "values": [
@@ -1435,14 +1435,13 @@ PERSON_VALUE_FORMS = [
 class TestPersonValuesInStructuredData:
     """Review 4 / Befund 11: Mehrwort-, JSON- und Mapping-Formen."""
 
-    @pytest.mark.parametrize(("raw", "expected"), PERSON_VALUE_FORMS)
-    def test_multiword_and_quoted_values_in_exception_messages(self, raw, expected):
-        """Zweite Linie für Nicht-Log-Texte — Exception-Message (Error-Event)."""
+    @pytest.mark.parametrize("raw", [parameter.values[0] for parameter in PERSON_VALUE_FORMS])
+    def test_multiword_and_quoted_values_in_exception_messages(self, raw):
         event = {"exception": {"values": [{"type": "ValidationError", "value": raw}]}}
 
         scrubbed = before_send(event, None)
 
-        assert scrubbed["exception"]["values"][0]["value"] == expected
+        assert scrubbed["exception"]["values"][0]["value"] == "[scrubbed]"
 
     @pytest.mark.parametrize(("raw", "expected"), PERSON_VALUE_FORMS)
     def test_multiword_and_quoted_values_in_span_descriptions(self, raw, expected):

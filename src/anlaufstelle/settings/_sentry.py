@@ -427,7 +427,7 @@ def before_send(event: dict, hint: dict | None = None) -> dict:
     """Scrubt ein Sentry-Error-Event vor dem Versand und gibt es zurück.
 
     Entfernt Request-Bodies/Cookies/Query-Strings, Exception- und Thread-
-    Frame-Locals, scrubt Exception-/Log-Messages und Breadcrumbs und maskiert
+    Frame-Locals und Exception-Texte. Scrubt Log-Messages und Breadcrumbs und maskiert
     sensible Schlüssel in ``request.headers`` und ``extra``. Gibt das (in-place
     mutierte) Event zurück — niemals ``None``, damit der Hook keine Events
     versehentlich verwirft.
@@ -439,14 +439,12 @@ def before_send(event: dict, hint: dict | None = None) -> dict:
     _strip_frame_locals(event, "exception")
     _strip_frame_locals(event, "threads")
 
-    # 3) Exception-/Nachrichten-Texte durch den textbasierten Scrubber laufen
-    #    lassen — eine Exception-Message kann eine Email/ein Token im Klartext
-    #    enthalten (z. B. ``ValidationError: foo@bar.de ist ungültig``).
+    # Bare pseudonyms and free text in exceptions cannot be identified by patterns.
     exception = event.get("exception")
     if isinstance(exception, dict) and isinstance(exception.get("values"), list):
         for entry in exception["values"]:
             if isinstance(entry, dict) and "value" in entry:
-                entry["value"] = _scrub_text(entry["value"])
+                entry["value"] = _SCRUBBED
     if "message" in event:
         event["message"] = _scrub_text(event["message"])
     _scrub_logentry(event)
