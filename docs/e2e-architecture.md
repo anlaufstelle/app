@@ -251,11 +251,18 @@ Zusätzlich zur regulären E2E-Suite gibt es einen **opt-in Live-Audit der Autor
 2. **IDOR / Cross-Facility** — Zugriff auf Objekt-IDs aus Facility 2 (Fixture `medium_seed`, `--scale medium`, zwei Facilities; `facility_admin`/`lead` werden für den Objekt-Lookup per Sudo elevatet, sonst greift `RequireSudoModeMixin` schon davor)
 3. **Cookie-Flags + Security-Header** — HttpOnly, SameSite, X-Content-Type-Options, Referrer-Policy, CSP
 
-**Ausführung (manuell, nicht Teil von `make test-e2e`):**
+**Pflicht vor Freigabe.** Der zuständige Maintainer veranlasst den Audit vor jedem öffentlichen Release und vor Freigabe von Änderungen an Rollen, Zugriffskontrollen oder der Einrichtungstrennung. Er lässt den zu prüfenden Commit lokal und manuell laufen. Der Lauf vor jedem Release ist zugleich der planmäßige Referenzlauf. Release-Checkliste · #2990
+
+**Serielle Ausführung auf der E2E-Testumgebung.** Der Audit erhält den gemeinsamen CI-Lock für Testserver und Datenbank. Das Fixture befüllt die Testdatenbank frisch mit synthetischen Daten für zwei Einrichtungen.
 
 ```bash
-AUTHZ_AUDIT=1 .venv/bin/python -m pytest \
-    src/tests/e2e/test_authz_audit.py -m authz_audit -v
+set -o pipefail
+ci_lock="${CI_LOCK:-${XDG_RUNTIME_DIR:-${TMPDIR:-/tmp}}/anlaufstelle-ci.lock}"
+audit_log_dir="${XDG_STATE_HOME:-$HOME/.local/state}/anlaufstelle-audits"
+mkdir -p "$audit_log_dir"
+audit_log="$audit_log_dir/authz-live-$(date -u +%Y%m%dT%H%M%SZ).log"
+flock -w "${CI_LOCK_TIMEOUT:-14400}" "$ci_lock" env AUTHZ_AUDIT=1 \
+    .venv/bin/python -m pytest src/tests/e2e/test_authz_audit.py -m authz_audit -x -v 2>&1 | tee "$audit_log"
 ```
 
 Gated über die Env-Var `AUTHZ_AUDIT=1` (`skipif`) + Marker `authz_audit`. Seriell laufen lassen (Assert gegen `pytest-xdist`); ein eigenes `make`-Target gibt es bewusst nicht.
@@ -263,6 +270,8 @@ Gated über die Env-Var `AUTHZ_AUDIT=1` (`skipif`) + Marker `authz_audit`. Serie
 **Solo-Invocation-Pflicht** (Refs #1788): `medium_seed` prüft zusätzlich zum `pytest-xdist`-Guard über `request.session.items`, dass in derselben pytest-Session keine weiteren `tests/e2e`-Dateien gesammelt wurden — `seed --flush --scale medium` reißt sonst die Seed-Basis jeder anderen Datei ab, die vor oder nach diesem Fixture in derselben Session läuft (dieselbe Klasse Fallout, die #1787 für geteilte Bestandsobjekte im vollen seriellen Lauf dokumentiert). Ein Verstoß failt hart mit erklärender Meldung statt eines verwirrenden Folgefehlers irgendwo in der fremden Datei. Aus demselben Grund mutiert `prepare_audit_objects` Bestandszeilen der Seed-DB direkt, ohne Snapshot/Restore — nur zulässig, weil die Suite exklusiv auf dieser frisch geflushten DB läuft.
 
 **Fail-open mit Report:** Der Lauf **failt nicht** bei AuthZ-Abweichungen — diese landen als „ABWEICHUNG" im generierten Markdown-Report. Der Report wird datiert unter `docs/archive/audits/<Datum>-live-authz-matrix.md` abgelegt und beim Schreiben exklusiv angelegt, überschreibt also nie eine vorhandene Datei: Ist der Standardname vergeben (auch erst zwischen Auswahl und Schreiben), nimmt der Lauf den nächsten Zähler-Suffix (`-2`, `-3`, …). `AUTHZ_AUDIT_REPORT_PATH=<datei.md>` legt das Ziel ausdrücklich fest; existiert diese Datei bereits, bricht der Lauf erst beim Schreiben am Ende mit `FileExistsError` ab und lässt die Datei unverändert — ein bereits belegtes Ziel gehört daher vor dem Start entfernt oder geändert. Der eigentliche Regressionsschutz ist die schnelle Unit-Matrix (`test_authz_matrix.py`); der Live-Audit ist das periodische Vollbild. Er failt nur bei **strukturellem** Versagen (Schwellen: > 850 geprüfte Zeilen, < 10 % Setup-/Request-Fehler). Destruktive POSTs werden über `DESTRUCTIVE_RESET`-Hooks zurückgesetzt.
+
+**Auswertung vor Freigabe.** Der zuständige Maintainer prüft den Bericht und hinterlegt geprüften Commit, Laufzeit, Ergebniszahlen sowie Berichts- und Logpfad im Release- oder PR-Handoff. Neue offene Abweichungen und unzulässige Zugriffe sperren die Freigabe. Einen bekannten Befund kann der Maintainer mit Ticket und Begründung bewerten, wenn die betroffene Berechtigungsgrenze nachgewiesen ist. Setup- und Request-Fehler oder ungeeignete Testdaten sind Prüflücken. Sie werden vor Freigabe durch einen korrigierten Lauf oder eine dokumentierte Gegenprobe am selben Stand geklärt. Das gilt auch bei Exit 0.
 
 **Keine erlaubten Blindstellen mehr** (#1783): Fixture-Namen ohne `HARVEST_SQL`-Query bzw. `FOREIGN_ALIASES`-Eintrag liefen früher still als SETUP-ERROR durch — unter der 10-%-Schwelle also *ungeprüft*, ohne dass etwas rot wurde. Die letzte solche Bestandslücke (die ~20 Konfigurations-Endpoints) ist geschlossen, die benannte Allowlist `LIVE_AUDIT_UNHARVESTED` ersatzlos entfallen. Zwei Guards halten das: `test_every_fixture_reference_is_live_harvestable` (jeder Name der Erwartungs-Tabelle ist erntbar, **ohne Ausnahme**) und `test_no_stale_harvest_entries` (keine Query ohne Abnehmer). Ein dritter, `TestLiveAuditHarvestQueriesRunAgainstTheSchema`, führt jede Query im normalen Unit-Lauf gegen das echte Schema aus — sonst fiele ein Tippfehler erst beim nächsten manuellen Audit auf, und dann als stille SETUP-ERROR-Zelle.
 
