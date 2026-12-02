@@ -2,17 +2,20 @@
 
 import pytest
 from django.template.loader import render_to_string
+from django.utils.translation import override
 
 from core.forms.tally import TallyDataForm
+from core.forms.widgets import INPUT_CSS
 from core.models import DocumentType, DocumentTypeField, FieldTemplate
 
 
-def _add_field(document_type, *, name, field_type, required, sort_order):
+def _add_field(document_type, *, name, field_type, required, sort_order, **field_options):
     field_template = FieldTemplate.objects.create(
         facility=document_type.facility,
         name=name,
         field_type=field_type,
         is_required=required,
+        **field_options,
     )
     DocumentTypeField.objects.create(
         document_type=document_type,
@@ -57,6 +60,7 @@ class TestTallyDataForm:
 
         form = TallyDataForm(document_type=document_type)
 
+        assert form.document_type == document_type
         assert list(form.fields) == [ausgabe.slug, rueckgabe.slug]
         assert all(field.required for field in form.fields.values())
         assert all(field.widget.input_type == "number" for field in form.fields.values())
@@ -85,6 +89,45 @@ class TestTallyDataForm:
 
         assert form.is_valid()
         assert form.cleaned_data == {ausgabe.slug: 12, rueckgabe.slug: 0}
+
+    @pytest.mark.parametrize("submitted, expected", [("true", True), ("false", False)])
+    def test_required_boolean_preserves_its_metadata_and_cleans_the_selected_value(self, facility, submitted, expected):
+        document_type = DocumentType.objects.create(facility=facility, name="Boolesche Zählung")
+        template = _add_field(
+            document_type,
+            name="Einwilligung",
+            field_type=FieldTemplate.FieldType.BOOLEAN,
+            required=True,
+            sort_order=0,
+            help_text="Nur bei vorliegender Zustimmung.",
+        )
+
+        with override("en"):
+            empty = TallyDataForm(document_type=document_type)
+            form = TallyDataForm({empty[template.slug].html_name: submitted}, eligibility=empty.eligibility)
+            field = form.fields[template.slug]
+            assert field.label == template.name
+            assert field.help_text == template.help_text
+            assert field.widget.attrs["class"] == f"{INPUT_CSS} min-h-[44px] md:min-h-0"
+            assert field.choices[0] == ("", "— Please select —")
+            assert form.is_valid(), form.errors
+            assert form.cleaned_data[template.slug] is expected
+
+    def test_required_choice_keeps_its_configured_default_unselected(self, facility):
+        document_type = DocumentType.objects.create(facility=facility, name="Auswahlzählung")
+        template = _add_field(
+            document_type,
+            name="Auswahl",
+            field_type=FieldTemplate.FieldType.SELECT,
+            required=True,
+            sort_order=0,
+            options_json=[{"slug": "yes", "label": "Ja"}],
+            default_value="yes",
+        )
+
+        form = TallyDataForm(document_type=document_type)
+
+        assert form[template.slug].value() is None
 
     def test_requires_every_number_field(self, facility):
         document_type = DocumentType.objects.create(facility=facility, name="Spritzentausch")

@@ -18,6 +18,7 @@ from django.test import override_settings
 from django.utils import timezone
 
 from core.models import AuditLog
+from core.services.compliance.breach_detection import _open_deliveries, count_failed_webhook_deliveries
 
 A = AuditLog.Action
 WEBHOOK_URL = "https://hooks.example.com/breach"
@@ -77,6 +78,17 @@ def _violations():
     return AuditLog.objects.filter(action=A.SECURITY_VIOLATION)
 
 
+def _failed_delivery_marker(finding, **overrides):
+    fields = {
+        "facility": finding.facility,
+        "action": A.BREACH_SCAN_COMPLETED,
+        "target_type": "AuditLog",
+        "target_id": str(finding.pk),
+        "detail": {"category": "breach_webhook_delivery", "result": "failed"},
+    }
+    return AuditLog.objects.create(**(fields | overrides))
+
+
 def _latest_scan_marker():
     return (
         AuditLog.objects.filter(action=A.BREACH_SCAN_COMPLETED, facility__isnull=True, detail__has_key="job_run")
@@ -130,7 +142,7 @@ class TestFailedDeliveryIsVisible:
         assert _latest_scan_marker().detail["job_run"]["status"] == "success"
 
     def test_run_without_webhook_url_behaves_as_before(self, facility, admin_user, thresholds, settings):
-        settings.BREACH_NOTIFICATION_WEBHOOK_URL = None
+        del settings.BREACH_NOTIFICATION_WEBHOOK_URL
         _login_burst(facility, admin_user)
         _anonymous_burst()
         before = AuditLog.objects.count()
@@ -143,14 +155,16 @@ class TestFailedDeliveryIsVisible:
         assert _latest_scan_marker().detail["job_run"]["status"] == "success"
 
 
-def _backdate_all(hours):
-    """Move every audit row ``hours`` into the past (trigger bypass as in
-    test_breach_detection)."""
+def _backdate(hours, *, entry=None):
+    """Move the selected audit row or the whole test history into the past."""
     ts = timezone.now() - timedelta(hours=hours)
     with transaction.atomic(), connection.cursor() as cur:
         cur.execute("ALTER TABLE core_auditlog DISABLE TRIGGER auditlog_immutable")
         try:
-            cur.execute("UPDATE core_auditlog SET timestamp = %s", [ts])
+            if entry is None:
+                cur.execute("UPDATE core_auditlog SET timestamp = %s", [ts])
+            else:
+                cur.execute("UPDATE core_auditlog SET timestamp = %s WHERE id = %s", [ts, str(entry.pk)])
         finally:
             cur.execute("ALTER TABLE core_auditlog ENABLE ALWAYS TRIGGER auditlog_immutable")
 
@@ -179,9 +193,18 @@ class TestFailedDeliveryIsRetried:
         _quiet(thresholds)
         call_command("detect_breaches")
 
-        assert [body["audit_id"] for body in receiver.bodies] == [str(finding.pk)]
-        assert receiver.bodies[0]["kind"] == "failed_login_burst"
-        assert receiver.bodies[0]["facility"] == facility.name
+        assert receiver.bodies == [
+            {
+                "audit_id": str(finding.pk),
+                "kind": "failed_login_burst",
+                "facility": facility.name,
+                "count": 6,
+                "threshold": 5,
+                "window_minutes": 60,
+                "user_id": admin_user.pk,
+                "timestamp": finding.timestamp.isoformat(),
+            }
+        ]
         assert _violations().count() == 1
 
     def test_no_further_attempt_after_successful_redelivery(self, facility, admin_user, receiver, thresholds):
@@ -240,9 +263,19 @@ class TestFailedDeliveryIsRetried:
         _quiet(thresholds)
         call_command("detect_breaches")
 
-        assert [body["audit_id"] for body in receiver.bodies] == [str(finding.pk)]
-        assert receiver.bodies[0]["source_ip"] == "198.51.100.7"
-        assert receiver.bodies[0]["facility"] is None
+        assert receiver.bodies == [
+            {
+                "audit_id": str(finding.pk),
+                "kind": "anonymous_login_burst",
+                "facility": None,
+                "count": 3,
+                "threshold": 3,
+                "window_minutes": 60,
+                "user_id": None,
+                "source_ip": "198.51.100.7",
+                "timestamp": finding.timestamp.isoformat(),
+            }
+        ]
         assert _violations().count() == 1
 
     def test_retry_ends_with_the_dedup_window(self, facility, admin_user, receiver, thresholds):
@@ -250,7 +283,7 @@ class TestFailedDeliveryIsRetried:
         _login_burst(facility, admin_user)
         with pytest.raises(CommandError):
             call_command("detect_breaches")
-        _backdate_all(hours=25)
+        _backdate(hours=24.5)
 
         receiver.fail = False
         _quiet(thresholds)
@@ -258,6 +291,69 @@ class TestFailedDeliveryIsRetried:
 
         assert receiver.attempts == 1
         assert receiver.bodies == []
+
+    def test_delivery_attempts_are_scoped_to_the_findings_facility(
+        self, facility, other_facility, receiver, thresholds
+    ):
+        finding = AuditLog.objects.create(
+            facility=facility, action=A.SECURITY_VIOLATION, target_type="Facility", target_id=str(facility.pk)
+        )
+        _failed_delivery_marker(finding, facility=other_facility)
+        _quiet(thresholds)
+
+        call_command("detect_breaches")
+
+        assert receiver.attempts == 0
+
+    @pytest.mark.parametrize(
+        "case",
+        [
+            "marker-action",
+            "marker-target",
+            "marker-category",
+            "marker-time",
+            "finding-scope",
+            "finding-action",
+            "finding-time",
+        ],
+    )
+    def test_delivery_candidates_require_matching_recent_audit_rows(self, facility, other_facility, case):
+        finding_overrides = {
+            "finding-scope": {"facility": other_facility},
+            "finding-action": {"action": A.LOGIN_FAILED},
+        }
+        marker_overrides = {
+            "marker-action": {"action": A.EXPORT},
+            "marker-target": {"target_type": "Facility"},
+            "marker-category": {"detail": {"category": "other", "result": "failed"}},
+        }
+        finding = AuditLog.objects.create(
+            **({"facility": facility, "action": A.SECURITY_VIOLATION} | finding_overrides.get(case, {}))
+        )
+        marker = _failed_delivery_marker(finding, **({"facility": facility} | marker_overrides.get(case, {})))
+        dated_entry = {"marker-time": marker, "finding-time": finding}.get(case)
+        if dated_entry is not None:
+            _backdate(hours=24.5, entry=dated_entry)
+
+        assert _open_deliveries(facility) == []
+
+    def test_retry_lookup_fetches_the_facility_with_the_finding(self, facility, django_assert_num_queries):
+        finding = AuditLog.objects.create(facility=facility, action=A.SECURITY_VIOLATION)
+        _failed_delivery_marker(finding)
+
+        (pending,) = _open_deliveries(facility)
+        with django_assert_num_queries(0):
+            assert pending.facility == facility
+
+    def test_system_retries_require_a_security_finding_of_the_expected_type_and_kind(self):
+        AuditLog.objects.create(
+            action=A.SECURITY_VIOLATION, target_type="Facility", detail={"kind": "super_admin_bruteforce"}
+        )
+        AuditLog.objects.create(
+            action=A.SECURITY_VIOLATION, target_type="System", detail={"kind": "anonymous_login_burst"}
+        )
+
+        assert _open_deliveries(None) == []
 
     def test_no_retry_once_the_url_is_removed(self, facility, admin_user, receiver, thresholds, settings):
         receiver.fail = True
@@ -297,6 +393,7 @@ def test_transport_failure_is_recorded_and_retried(
     delivery = AuditLog.objects.get(detail__category="breach_webhook_delivery")
     assert delivery.target_id == str(finding.pk)
     assert delivery.detail["result"] == "failed"
+    assert delivery.detail["kind"] == ("anonymous_login_burst" if scope == "system" else "failed_login_burst")
     assert delivery.detail["error_class"] == error_type.__name__
     assert secret not in json.dumps(delivery.detail)
     assert secret not in caplog.text
@@ -315,6 +412,27 @@ def test_transport_failure_is_recorded_and_retried(
         .values_list("detail__result", flat=True)
     ) == ["failed", "delivered"]
     assert _latest_scan_marker().detail["job_run"]["status"] == "success"
+
+
+@pytest.mark.django_db
+def test_failure_count_requires_a_webhook_delivery_audit_row(facility):
+    AuditLog.objects.create(
+        facility=facility,
+        action=A.BREACH_SCAN_COMPLETED,
+        detail={"run_id": "scan-a", "category": "breach_webhook_delivery", "result": "failed"},
+    )
+    AuditLog.objects.create(
+        facility=facility,
+        action=A.EXPORT,
+        detail={"run_id": "scan-a", "category": "breach_webhook_delivery", "result": "failed"},
+    )
+    AuditLog.objects.create(
+        facility=facility,
+        action=A.BREACH_SCAN_COMPLETED,
+        detail={"run_id": "scan-a", "category": "other", "result": "failed"},
+    )
+
+    assert count_failed_webhook_deliveries("scan-a") == 1
 
 
 @pytest.mark.django_db

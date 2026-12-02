@@ -32,6 +32,7 @@ from django.utils import timezone
 from core.models import Attachment, AuditLog, DocumentType, DocumentTypeField, Event, EventHistory, FieldTemplate
 from core.services.attachments.crud import replace_upload_key
 from core.services.events import decrypt_event_text_data
+from core.services.events.update_workflow import removal_actions
 
 pytestmark = pytest.mark.usefixtures("_encryption_key")
 
@@ -43,6 +44,11 @@ PDF_MINIMAL = (
     b"trailer<</Size 3/Root 1 0 R>>\n"
     b"startxref\n9\n%%EOF\n"
 )
+
+
+def test_removal_actions_preserves_an_empty_selection_and_ignores_other_form_fields():
+    assert removal_actions({"attachment__remove": "", "text": "Other form value"}) == {"attachment__remove": ""}
+
 
 JSON = {"HTTP_ACCEPT": "application/json"}
 HTMX = {"HTTP_HX_REQUEST": "true"}
@@ -498,6 +504,7 @@ class TestAuditDurability:
         assert response.context["data_form"].is_bound
         violation = AuditLog.objects.get(facility=setup.facility, action=AuditLog.Action.SECURITY_VIOLATION)
         assert violation.detail["reason"] == "virus_detected"
+        assert violation.user_id == staff_user.pk
         _assert_untouched(setup, before)
 
 
@@ -552,7 +559,8 @@ class TestWorkflowService:
         assert EventHistory.objects.filter(event=setup.event).count() == history_before + 1
         setup.attachment.refresh_from_db()
         assert not setup.attachment.is_current
-        assert Attachment.objects.filter(event=setup.event, is_current=True).count() == 2
+        current_attachments = Attachment.objects.filter(event=setup.event, is_current=True)
+        assert list(current_attachments.values_list("created_by_id", flat=True)) == [staff_user.pk] * 2
         assert setup.files_on_disk() == setup.files_in_db()
         assert len(setup.files_on_disk()) == 3
 
@@ -563,6 +571,28 @@ class TestWorkflowService:
 
         setup.attachment.refresh_from_db()
         assert setup.attachment.deleted_at is not None
+
+    def test_replacement_staging_uses_the_future_file_marker(self, staff_user, setup):
+        from core.services.events import update_workflow
+
+        update = _service_input(setup, token=setup.token, add=False)
+        del update.data_json[setup.ft_file.slug]
+        before = setup.files_on_disk()
+
+        with (
+            patch(NO_SCAN) as scan,
+            patch.object(
+                update_workflow,
+                "lock_attachment_batch_before_audit",
+                wraps=update_workflow.lock_attachment_batch_before_audit,
+            ) as prelock,
+        ):
+            self._run(setup, staff_user, update, scan=None)
+
+        scan.assert_not_called()
+        assert prelock.call_args.args[1] == staff_user
+        assert prelock.call_args.kwargs["data_json"] == update.data_json
+        assert setup.files_on_disk() == before
         assert setup.text() == "after"
 
     def test_version_conflict_after_staging_raises_and_removes_prepared_files(self, staff_user, setup):

@@ -23,9 +23,11 @@ from datetime import timedelta
 from unittest.mock import MagicMock
 
 import pytest
+from django.db import DEFAULT_DB_ALIAS, connection, connections
+from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 
-from core.models import AuditLog
+from core.models import AuditLog, User
 from core.services.compliance import (
     detect_anonymous_login_bursts,
     detect_distributed_login_attack,
@@ -664,9 +666,14 @@ class TestRecordSystemFinding:
     def _finding(self, kind="anonymous_login_burst", source_ip="198.51.100.7"):
         return {"kind": kind, "user_id": None, "count": 7, "threshold": 3, "window_minutes": 60, "source_ip": source_ip}
 
-    def test_writes_facility_less_violation_with_exact_fields(self, settings):
+    def test_writes_facility_less_violation_with_exact_fields(self, settings, monkeypatch):
         settings.BREACH_NOTIFICATION_WEBHOOK_URL = None
+        user_lookup = MagicMock(wraps=User.objects.filter)
+        monkeypatch.setattr(User.objects, "filter", user_lookup)
+
         entry = record_system_finding(self._finding())
+
+        user_lookup.assert_not_called()
         assert entry is not None
         assert entry.action == A.SECURITY_VIOLATION
         assert entry.facility_id is None
@@ -756,6 +763,26 @@ class TestRunAllDetections:
 
 @pytest.mark.django_db
 class TestRunSystemDetections:
+    def test_non_postgres_scan_preserves_its_run_id(self, monkeypatch):
+        run = MagicMock(return_value=[])
+        monkeypatch.setattr(connections[DEFAULT_DB_ALIAS], "vendor", "sqlite")
+        monkeypatch.setattr("core.services.compliance.breach_detection._run_system_detections", run)
+
+        assert run_system_detections(run_id="scan-a") == []
+
+        run.assert_called_once_with(run_id="scan-a")
+
+    def test_webhook_scans_use_the_same_advisory_lock_key_across_releases(self, settings, monkeypatch):
+        settings.BREACH_NOTIFICATION_WEBHOOK_URL = "https://example.test/"
+        monkeypatch.setattr("core.services.compliance.breach_detection._run_system_detections", lambda **kwargs: [])
+
+        with CaptureQueriesContext(connection) as queries:
+            run_system_detections()
+
+        acquisitions = [query["sql"] for query in queries if "pg_advisory_xact_lock(" in query["sql"]]
+        assert len(acquisitions) == 1
+        assert "'system-breach-delivery'" in acquisitions[0]
+
     def test_writes_facility_less_violation(self, settings):
         settings.BREACH_ANON_LOGIN_IP_THRESHOLD = 3
         settings.BREACH_ANON_LOGIN_TOTAL_THRESHOLD = 100

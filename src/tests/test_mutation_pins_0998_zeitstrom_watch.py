@@ -12,6 +12,8 @@ from unittest.mock import patch
 
 import pytest
 from django.contrib.contenttypes.models import ContentType
+from django.db import connection
+from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 
 from core.models import Activity, TimeFilter
@@ -51,10 +53,16 @@ def test_kpi_counts_only_contacts_of_eligible_people(facility, staff_user, shift
             data_json={},
             created_by=staff_user,
         )
-    kpis = build_zeitstrom_kpis(
-        facility, staff_user, shift_state, tally_summary=None, today=datetime(2026, 6, 15).date()
-    )
+    with CaptureQueriesContext(connection) as queries:
+        kpis = build_zeitstrom_kpis(
+            facility, staff_user, shift_state, tally_summary=None, today=shift_state.target_date
+        )
+
     assert kpis["contacts_count"] == 1
+    assert kpis["tally_total"] is None
+    assert kpis["tally_params"] is None
+    table = connection.ops.quote_name(TimeFilter._meta.db_table)
+    assert not any(table in query["sql"] for query in queries)
 
 
 @pytest.mark.parametrize("feed_type,system_type,person_slot", [("events", "", 4), ("bans", "ban", 2)])

@@ -34,6 +34,7 @@ from types import SimpleNamespace
 import pytest
 from django.core.management import call_command
 from django.db import connection, transaction
+from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 
 from core.models import AuditLog
@@ -177,12 +178,20 @@ class TestCheckpointsBelongToTheCheckedRows:
         checkpoint, store = _pruned_anchored_chain(facility, tmp_path)
         calls = _delete_after_checkpoint_read(monkeypatch, checkpoint.pk)
 
-        result = verify_chain(facility, hwm=store)
+        with CaptureQueriesContext(connection) as queries:
+            result = verify_chain(facility, hwm=store)
 
+        snapshot = next(
+            query["sql"]
+            for query in queries
+            if query["sql"].startswith("SELECT") and "audit_prune_checkpoint" in query["sql"]
+        )
+        assert snapshot.endswith('ORDER BY "core_auditlog"."timestamp" ASC, "core_auditlog"."id" ASC')
         assert calls == [checkpoint.pk]
         assert not AuditLog.objects.filter(facility=facility).exists()
         assert not result.ok, f"Deleted checkpoint authorised a whole-chain wipe: {result!r}"
         assert result.first_break_id == str(checkpoint.pk)
+        assert result.reason == "prune checkpoint missing from the checked rows (deleted during verification)"
 
     def test_the_command_keeps_the_anchor_when_the_checkpoint_vanishes_mid_run(
         self, facility, tmp_path, monkeypatch, settings

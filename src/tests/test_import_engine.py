@@ -112,15 +112,20 @@ class TestStoreImportUpload:
         assert job.facility == facility
         assert job.created_by == admin_user
 
-    def test_failed_directory_sync_leaves_no_orphaned_file(self, facility, admin_user, media_root, monkeypatch):
-        """A write that fails after the file was created must not leave a half-written upload behind."""
+    @pytest.mark.parametrize(
+        "failure_point",
+        ["core.services.import_engine.encrypt_file", "core.services.file_vault.encryption.fsync_directory"],
+        ids=["before-file", "directory-sync"],
+    )
+    def test_failed_write_preserves_the_error_and_leaves_no_upload(
+        self, facility, admin_user, media_root, monkeypatch, failure_point
+    ):
+        def fail_write(*args, **kwargs):
+            raise OSError("upload write failed")
 
-        def failing_fsync_directory(directory):
-            raise OSError("directory sync not supported")
+        monkeypatch.setattr(failure_point, fail_write)
 
-        monkeypatch.setattr("core.services.file_vault.encryption.fsync_directory", failing_fsync_directory)
-
-        with pytest.raises(OSError, match="directory sync not supported"):
+        with pytest.raises(OSError, match="upload write failed"):
             import_engine.store_import_upload(
                 facility, admin_user, _upload(PSEUDONYM_HEADER + "A;;;\n"), target_type=ImportJob.TargetType.CLIENT
             )

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import re
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from html import unescape
 from urllib.parse import parse_qs, urlparse
 
@@ -12,6 +12,9 @@ from django.urls import reverse
 from django.utils import timezone
 
 from core.models import DocumentType, Event, TimeFilter, WorkItem
+from core.services.events.tally import build_tally_summary
+from core.services.zeitstrom_filters import resolve_zeitstrom_state
+from core.services.zeitstrom_kpis import build_zeitstrom_kpis
 from tests import test_bans as _bans
 
 # Reuse the ban fixtures of the ban tests.
@@ -186,8 +189,10 @@ class TestContactsChip:
 @pytest.mark.django_db
 class TestTallyChip:
     def test_tally_total_matches_the_list_for_tally_only_tiles(
-        self, client, staff_user, facility, tally_type, full_day_shift
+        self, client, staff_user, facility, tally_type, full_day_shift, monkeypatch
     ):
+        now = timezone.localtime().replace(hour=13, minute=0, second=0, microsecond=0)
+        monkeypatch.setattr(timezone, "now", lambda: now)
         for _ in range(3):
             _event(facility, staff_user, tally_type, anonymous=True, via=Event.CreatedVia.TALLY)
 
@@ -196,8 +201,40 @@ class TestTallyChip:
 
         count, href = _chip(html, "zeitstrom-kpi-tally")
         assert count == sum(row["count"] for row in response.context["tally_summary"]["rows"]) == 3
-        assert parse_qs(urlparse(href).query)["created_via"] == ["tally"]
+        day = now.date().isoformat()
+        assert parse_qs(urlparse(href).query) == {
+            "created_via": ["tally"],
+            "date_from": [day],
+            "date_to": [day],
+            "time_filter": [str(full_day_shift.pk)],
+        }
         assert _list_total(client, href) == count
+
+    def test_kpis_keep_the_request_date_after_midnight(self, facility, staff_user, tally_type, monkeypatch):
+        before_midnight = timezone.make_aware(datetime(2026, 6, 15, 23, 59))
+        day = before_midnight.date()
+        state = resolve_zeitstrom_state({}, facility, today=day, now=before_midnight)
+        summary = build_tally_summary(facility, staff_user, context=state.live_context)
+        WorkItem.objects.create(
+            facility=facility,
+            title="Due at the request date",
+            item_type=WorkItem.ItemType.TASK,
+            assigned_to=staff_user,
+            created_by=staff_user,
+            due_date=day,
+        )
+        monkeypatch.setattr(timezone, "now", lambda: before_midnight + timedelta(minutes=2))
+
+        kpis = build_zeitstrom_kpis(facility, staff_user, state, tally_summary=summary, today=day)
+
+        assert kpis["contacts_scope"] == "today"
+        assert kpis["my_open_count"] == 1
+        assert kpis["my_overdue_count"] == 0
+        assert parse_qs(kpis["tally_params"]) == {
+            "created_via": ["tally"],
+            "date_from": ["2026-06-15"],
+            "date_to": ["2026-06-15"],
+        }
 
     def test_anonymous_standard_contacts_do_not_break_tally_link_count(
         self, client, staff_user, facility, tally_type, full_day_shift

@@ -50,6 +50,7 @@ gesuchte Teilzeichenkette bleibt drin) ebenso wie Gross-/Kleinschreibung nach
 from __future__ import annotations
 
 import json
+import time
 from datetime import UTC, datetime, timedelta
 from unittest import mock
 
@@ -62,7 +63,7 @@ from core.models import AuditLog
 from core.services.audit import audit_event
 from core.services.audit import chain as chain_mod
 from core.services.audit.chain import compute_entry_hash, verify_chain
-from core.services.audit.hwm import HighWaterMarkStore
+from core.services.audit.hwm import HighWaterMarkStore, HwmIntegrityError
 from core.services.system import bypass_replication_triggers
 
 pytestmark = [pytest.mark.django_db, pytest.mark.usefixtures("_encryption_key")]
@@ -521,6 +522,7 @@ class TestVerifyChainLastEntryHashInitialisation:
 
         assert result.rows_checked == 0
         assert result.last_entry_hash is None
+        assert result.last_entry_at is None
 
 
 class TestVerifyChainUnhashedTailIsABreak:
@@ -717,6 +719,69 @@ class TestVerifyChainHwmBranchResult:
 
         assert result.ok is False
         assert result.last_entry_hash == survivor.entry_hash
+        assert result.last_entry_at == survivor.timestamp
+
+
+@pytest.mark.parametrize("cutoff", [123, "2026-03-01T10:00:00"])
+def test_prune_cutoff_requires_an_aware_iso_timestamp(cutoff):
+    assert chain_mod._parse_aware(cutoff) is None
+
+
+def test_legacy_checkpoint_without_cutoff_keeps_later_authenticated_cutoffs(facility):
+    cutoff = datetime(2026, 3, 1, tzinfo=UTC)
+    legacy = audit_event(
+        AuditLog.Action.AUDIT_PRUNE_CHECKPOINT, user=None, facility=facility, detail={"boundary_hash": "a" * 64}
+    )
+    current = audit_event(
+        AuditLog.Action.AUDIT_PRUNE_CHECKPOINT,
+        user=None,
+        facility=facility,
+        detail={"boundary_hash": "b" * 64, "cutoff": cutoff.isoformat()},
+    )
+
+    assert chain_mod._pruned_before([legacy, current]) == {"b" * 64: cutoff}
+
+
+@pytest.mark.parametrize("recorded_at", ["invalid timestamp", "2026-03-01T10:00:00"])
+def test_missing_audit_anchor_still_warns_when_its_timestamp_is_invalid(tmp_path, recorded_at):
+    store = HighWaterMarkStore(path=str(tmp_path / "hwm.json"))
+    anchor = "a" * 12 + "b" * 52
+    store.record(None, 1, anchor)
+    store.get(None)["last_entry_at"] = recorded_at
+
+    reason = store.check(None, set(), pruned_before={anchor: datetime(2026, 3, 2, tzinfo=UTC)})
+
+    assert reason is not None
+    assert "tail truncation" in reason
+    assert f"(count=1, tail={anchor[:12]}…)" in reason
+
+
+@pytest.mark.parametrize("reason, expected", [("Authorized retirement", "Authorized retirement"), ("", "keine")])
+def test_record_error_identifies_the_existing_retirement(tmp_path, reason, expected):
+    store = HighWaterMarkStore(path=str(tmp_path / "hwm.json"))
+    retired_at = "2026-03-01T10:00:00+00:00"
+    store.retire(None, at=retired_at, reason=reason)
+
+    with pytest.raises(HwmIntegrityError) as raised:
+        store.record(None, 1, "anchor")
+
+    assert f"seit {retired_at}, Begruendung: {expected}" in str(raised.value)
+
+
+def test_audit_anchor_is_recorded_in_utc_and_cleared_when_the_chain_is_empty(tmp_path, monkeypatch):
+    store = HighWaterMarkStore(path=str(tmp_path / "hwm.json"))
+    recorded_at = datetime(2026, 3, 1, 10, tzinfo=UTC)
+    try:
+        with monkeypatch.context() as timezone_env:
+            timezone_env.setenv("TZ", "EST5")
+            time.tzset()
+            store.record(None, 1, "anchor", recorded_at)
+    finally:
+        time.tzset()
+
+    assert store.get(None)["last_entry_at"] == "2026-03-01T10:00:00+00:00"
+    store.record(None, 0, None)
+    assert store.get(None) is None
 
 
 # ---------------------------------------------------------------------------
@@ -768,7 +833,8 @@ class TestCheckpointBoundariesUnauthenticatedRowsDoNotAbortTheScan:
         )
         legit.entry_hash = compute_entry_hash(legit, legit_prev)
 
-        boundaries = chain_mod._checkpoint_boundaries([unhashed, forged, legit])
+        ordinary = audit_event(AuditLog.Action.LOGIN, user=None, facility=facility)
+        boundaries = chain_mod._checkpoint_boundaries([ordinary, unhashed, forged, legit])
 
         assert boundaries == {"legit-boundary"}
 
