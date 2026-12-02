@@ -310,10 +310,8 @@ def test_migration_backfill_uses_historical_models_and_keeps_source(indexed_reco
     assert record.data_json == old_source
 
 
-def test_redaction_repair_detects_index_only_residue(indexed_record):
+def test_rebuild_clears_index_only_residue_from_deleted_or_anonymized_rows(indexed_record):
     from django.utils import timezone
-
-    from core.retention.redaction_repair import _damaged_pks, _still_damaged
 
     record, _field = indexed_record
     if isinstance(record, Event):
@@ -325,16 +323,11 @@ def test_redaction_repair_detects_index_only_residue(indexed_record):
     record.data_json = {}
     record.save(update_fields=["data_json"])
     type(record).objects.filter(pk=record.pk).update(search_text="Residual plaintext")
-    rows = type(record).objects.filter(pk=record.pk)
-    assert list(_damaged_pks(rows, 10)) == [[record.pk]]
-    assert [row.pk for row in _still_damaged(rows)] == [record.pk]
-    from core.retention import redaction_repair
 
-    repair = getattr(redaction_repair, f"repair_{record._meta.model_name}_redaction")
-    result = repair(record.facility, dry_run=False)
-    assert result.repaired == 1
+    call_command("rebuild_search_text", facility=str(record.facility_id), stdout=StringIO())
     record.refresh_from_db()
     assert record.search_text == ""
+    assert record.data_json == {}
 
 
 @pytest.mark.parametrize("indexed_record", ["case"], indirect=True)

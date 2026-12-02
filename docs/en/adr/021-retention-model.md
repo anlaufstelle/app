@@ -48,6 +48,10 @@ from 2026-10-06 is superseded:
 - There is no additional case/file/handover-note period. Immediate file purge
   remains an individual authorized decision checking holds and Art. 18.
 
+## Addendum 2026-12-02
+
+For backups predating #2177, the [archived v0.99.12 guide](https://github.com/anlaufstelle/app/blob/main/docs/en/admin-guide.md) records the one-off repair in an isolated instance with a compatible maintenance version.
+
 ## Evidence
 
 [Retention services](../../../src/core/retention/),
@@ -58,4 +62,4 @@ from 2026-10-06 is superseded:
 <!-- translation-source: docs/adr/021-retention-modell.md -->
 <!-- translation-version: v0.99.12 -->
 <!-- translation-date: 2026-10-14 -->
-<!-- source-hash: 3b62d191372a61b46573e986a8c280dc5809b9d3 -->
+<!-- source-hash: 4ecda1ca6ea1e690e822627c54a8c51bf154dffb -->

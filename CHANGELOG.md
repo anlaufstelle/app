@@ -48,6 +48,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **Erster Statistik-Snapshot gleich nach der Installation** (#2922) — Der Migrationsjob führt nach Installation und Updates einen Snapshot-Lauf aus, solange es noch keinen erfolgreichen gibt; ein Fehlschlag hält das Deployment nicht an und wird beim nächsten Migrationsjob wiederholt. Die Compliance-Karte „Statistik-Snapshots“ nennt Zeitplan, Zeitzone und nächsten Lauf.
 - **Personenliste sortiert nach deutschen Regeln** (#2983) — Personenliste, Personensuche und Personenauswahl sortieren Namen jetzt wie ein Wörterbuch, online und offline gleich: Groß- und Kleinbuchstaben stehen beieinander, Umlaute beim Grundbuchstaben und Zahlen nach ihrem Wert. Bisher galt „Zora, anna, Ärger“, jetzt „anna, Ärger, Zora“.
 
+### Removed
+
+- **Abgeschlossene Datenreparaturen** (#2728) — Die einmaligen Reparaturbefehle für den Altbestand entfallen. Der Wiederaufbau des Suchindex steht weiterhin als Wartungsbefehl zur Verfügung.
+
 ### Fixed
 
 - **Gesperrte Schaltflächen besser sichtbar** (#3152) — Gesperrte Standardknöpfe haben eine gestrichelte Kontur und kontrastreiche Texte im hellen und dunklen Farbschema.

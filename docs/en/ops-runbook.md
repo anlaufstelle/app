@@ -809,40 +809,6 @@ docker compose -f docker-compose.prod.yml run --rm maintenance \
 docker compose -f docker-compose.prod.yml run --rm maintenance \
   purge_orphan_field_data             # execute
 
-# Repair event history rows that carry a redaction timestamp but no redaction
-# marker (Refs #2188, related #2177). Run once after the update if key
-# rotation (reencrypt_fields) and the retention run may have run at the same
-# time in the past: such rows count as redacted but carry encrypted values
-# again, and no retention run touches them any more. Without a switch it is a
-# dry run (counts per facility, changes nothing, exit code 0 even with
-# findings); --apply repairs under a row lock and writes one proof per row
-# (EVENT_HISTORY_REDACTED, category eventhistory_repaired). Rows under a
-# legal hold are counted but deferred. MUST run with the admin DB role
-# (BYPASSRLS and table owner) — otherwise fail-loud.
-docker compose -f docker-compose.prod.yml run --rm maintenance \
-  repair_eventhistory_redaction             # dry run
-docker compose -f docker-compose.prod.yml run --rm maintenance \
-  repair_eventhistory_redaction --apply     # repair
-
-# The same check for events, persons, cases and rectification requests
-# (Refs #2188): it finds data_json of a deleted event, an anonymized
-# person or an anonymized case, and the four value columns of the
-# rectification requests of an anonymized person, that carry old values again
-# (e.g. in a restored data set). --target all checks person,
-# rectification request, case, event and history in this order
-# (individually: --target client|rectification|case|event|eventhistory;
-# without --target the history only). --apply empties data_json or the
-# request's value columns like the regular redaction or anonymization, keeps
-# the deletion/anonymization, request and review timestamps and writes one
-# proof per row (DELETE, category event_repaired, client_repaired,
-# case_repaired or rectification_repaired). The connection MUST own every
-# table it checks, for requests also core_client — otherwise fail-loud
-# before the first read.
-docker compose -f docker-compose.prod.yml run --rm maintenance \
-  repair_eventhistory_redaction --target all            # dry run
-docker compose -f docker-compose.prod.yml run --rm maintenance \
-  repair_eventhistory_redaction --target all --apply    # repair
-
 # Facility export (Refs #1060, M4 / GDPR Art. 20): a facility's complete domain
 # data as a versioned JSON (schema v1, reference
 # docs/facility-export-schema.md). MUST run with the admin DB role
@@ -921,6 +887,9 @@ docker compose -f docker-compose.prod.yml run --rm maintenance \
 ```
 
 ---
+
+[Verify the restore](admin-guide.md) in an isolated instance
+with a compatible maintenance version.
 
 #### Export and apply configuration
 
@@ -3538,4 +3507,4 @@ Check lock-file drift     make deps-check
 <!-- translation-source: docs/ops-runbook.md -->
 <!-- translation-version: v0.99.12 -->
 <!-- translation-date: 2026-12-01 -->
-<!-- source-hash: 8a3dd02daa46b036c385372e4c1c2587a43b5dd9 -->
+<!-- source-hash: db955fe0a8622155f29b9f3498ff4b25d4f95023 -->

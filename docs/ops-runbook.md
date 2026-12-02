@@ -819,42 +819,6 @@ docker compose -f docker-compose.prod.yml run --rm maintenance \
 docker compose -f docker-compose.prod.yml run --rm maintenance \
   purge_orphan_field_data             # ausfuehren
 
-# Historienzeilen mit Redaktionszeitpunkt, aber ohne Redaktionsvermerk heilen
-# (Refs #2188, Bezug #2177). Einmalig nach dem Update, wenn Schluessel-
-# rotation (reencrypt_fields) und Aufbewahrungslauf frueher gleichzeitig
-# gelaufen sein koennen: solche Zeilen gelten als redigiert, tragen aber
-# wieder verschluesselte Werte, und kein Aufbewahrungslauf fasst sie mehr an.
-# Ohne Schalter ein Trockenlauf (zaehlt je Einrichtung, aendert nichts,
-# Exit-Code 0 auch bei Funden); --apply heilt unter Zeilensperre und schreibt
-# je Zeile einen Nachweis (EVENT_HISTORY_REDACTED, Kategorie
-# eventhistory_repaired). Zeilen unter Legal Hold werden gezaehlt, aber
-# zurueckgestellt. MUSS mit der Admin-DB-Rolle laufen (BYPASSRLS und
-# Tabelleneigentuemer) — sonst fail-loud.
-docker compose -f docker-compose.prod.yml run --rm maintenance \
-  repair_eventhistory_redaction             # Trockenlauf
-docker compose -f docker-compose.prod.yml run --rm maintenance \
-  repair_eventhistory_redaction --apply     # heilen
-
-# Dieselbe Pruefung fuer Ereignisse, Personen, Faelle und Berichtigungs-
-# antraege (Refs #2188): sie findet data_json eines geloeschten Ereignisses,
-# einer anonymisierten Person oder eines anonymisierten Falls sowie die vier
-# Wertspalten der Berichtigungsantraege einer anonymisierten Person, die wieder
-# alte Werte tragen (z. B. in einem wiederhergestellten Bestand).
-# --target all prueft Person, Berichtigungsantrag, Fall, Ereignis und
-# Historie in dieser Reihenfolge (einzeln: --target client|rectification|
-# case|event|eventhistory; ohne --target nur die Historie). --apply leert
-# data_json bzw. die Wertspalten des Antrags wie die regulaere Redaktion bzw.
-# Anonymisierung, laesst Loesch-/Anonymisierungs-, Antrags- und
-# Pruefzeitpunkt stehen und schreibt je Zeile einen Nachweis (DELETE,
-# Kategorie event_repaired, client_repaired, case_repaired bzw.
-# rectification_repaired). Die Verbindung MUSS jede gepruefte Tabelle
-# besitzen, bei Antraegen auch core_client — sonst fail-loud vor dem ersten
-# Lesen.
-docker compose -f docker-compose.prod.yml run --rm maintenance \
-  repair_eventhistory_redaction --target all            # Trockenlauf
-docker compose -f docker-compose.prod.yml run --rm maintenance \
-  repair_eventhistory_redaction --target all --apply    # heilen
-
 # Facility-Export (Refs #1060, M4 / DSGVO Art. 20): kompletter fachlicher
 # Datenbestand EINER Einrichtung als versioniertes JSON (Schema v1, Referenz
 # docs/facility-export-schema.md). MUSS mit der Admin-DB-Rolle laufen
@@ -933,6 +897,9 @@ docker compose -f docker-compose.prod.yml run --rm maintenance \
 ```
 
 ---
+
+Die [Prüfung einer Wiederherstellung](admin-guide.md) erfolgt in
+einer isolierten Instanz mit passender Wartungsversion.
 
 #### Konfiguration exportieren und einspielen
 

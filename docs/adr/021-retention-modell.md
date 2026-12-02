@@ -103,9 +103,13 @@ Den Vorschlag legt der Lauf an. Die manuelle Freigabe braucht zwei verschiedene 
 - Keine zusätzliche Fall-, Datei- oder Übergabenotiz-Frist; Datei-Sofortlöschung
   bleibt die einzelne berechtigte Entscheidung mit Hold-/Art.-18-Prüfung.
 
+## Nachtrag 2026-12-02
+
+Für Sicherungen aus der Zeit vor #2177 dokumentiert die [archivierte Anleitung zu v0.99.12](https://github.com/anlaufstelle/app/blob/main/docs/admin-guide.md) die einmalige Reparatur in einer isolierten Instanz mit kompatiblem Wartungsstand.
+
 ## References
 
-- [`src/core/retention/`](../../src/core/retention/) — Submodule (`anonymization`, `audit_pruning`, `enforcement`, `eventhistory`, `eventhistory_repair`, `legal_holds`, `proposals`, `redaction_repair`, `strategies`)
+- [`src/core/retention/`](../../src/core/retention/) — Submodule (`anonymization`, `audit_pruning`, `enforcement`, `eventhistory`, `legal_holds`, `proposals`, `strategies`)
 - [`src/core/services/retention.py`](../../src/core/services/retention.py) — Re-Export-Stub fuer Bestands-Aufrufer
 - [`src/core/management/commands/enforce_retention.py`](../../src/core/management/commands/enforce_retention.py)
 - [`src/core/dsgvo_templates/`](../../src/core/dsgvo_templates/) — Verarbeitungs-Verzeichnis und Loeschkonzept

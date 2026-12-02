@@ -2298,20 +2298,7 @@ Both defaults match `auditlog_retention_months`: the history and the audit log a
 
 With many versions of living events, a run may take longer than usual.
 
-**Check: versions with a redaction timestamp that still carry values** (#2188). Key rotation (`reencrypt_fields`) locks the rows it writes back and therefore does not overwrite a version that has just been redacted with a freshly encrypted copy of its old values (#2177). A version that counts as redacted but carries contents again is not caught up by any retention run, because every run only touches versions that are not yet redacted. If your data stems from a restore or from a rotation without this lock, check it with `repair_eventhistory_redaction`:
-
-- **Dry run first** (call without a switch): it counts the affected versions per facility and how many of them are deferred because of a legal hold, changes nothing and exits with code 0 even when it finds some. If it reports 0 everywhere, nothing else needs to be done.
-- **Then repair with `--apply`:** under a row lock, the affected versions receive the redaction marker the retention run wrote back then (the anonymization marker for an anonymized person). The timestamp of the original redaction stays, so the stage 2 period does not shift. Every repaired version leaves its own entry in the audit log (action "Event history redacted", category `eventhistory_repaired`). Versions under a legal hold stay unchanged; a later call after the hold ends repairs them. A second run finds 0.
-- **Admin DB role only** (maintenance service, like `enforce_retention`): under the app role the command aborts instead of reporting clean data. The calls are listed in the [operations runbook § 3.5](ops-runbook.md#35-manual-execution).
-
-**The same check for events, persons and cases** (#2188). Key rotation also writes the additional fields of events, persons and cases back. If it runs at the same time as a deletion or anonymization, a deleted event, an anonymized person or an anonymized case does not get its old values back, because the rotation locks the row. If a record nevertheless carries old values again (for example in a restored data set), it still counts as deleted or anonymized — and because every run only touches records that are not yet done, none catches up on it. With `repair_eventhistory_redaction --target all` the same command checks these three stocks and the rectification requests of anonymized persons (see below) in addition to the history, in the order person, rectification request, case, event, history; individually with `--target client`, `rectification`, `case`, `event` or `eventhistory`. Without `--target` it checks the history only.
-
-- **Dry run and `--apply` as above.** The output is in English and reports `found`, `repaired`, `deferred (legal hold)` and `skipped` per stock and facility.
-- **The repair restores exactly the state that deletion or anonymization leaves:** empty additional fields, and for an event also an empty search index. The deletion or anonymization timestamp stays. The not yet deleted event of an anonymized person is checked as well, because the anonymization empties its content too.
-- **Rectification requests of anonymized persons** (`--target rectification`): the anonymization empties the old value, the requested value, the reason and the review note of every rectification request of the person; a key rotation without a row lock could write these contents back in the same way. The check covers requests whose person is anonymized and that still carry one of these contents; the repair empties them again. Status, requesting and reviewing person as well as the request and review timestamps stay, as the anonymization leaves them.
-- **Legal hold as on the respective deletion path:** an event stays unchanged under a hold on the event, its person or its case; a person under a hold on the person, one of their events or one of their cases; a case under a hold on the case, one of its events or its person; a rectification request under a hold on its person, one of the person's events or one of the person's cases.
-- **Every repaired row leaves its own entry** in the audit log (action "Deletion", category `event_repaired`, `client_repaired`, `case_repaired` or `rectification_repaired`). If a run repairs many rows in one facility at once, the mass deletion detection (`BREACH_DELETE_THRESHOLD`) may fire — that is then this run.
-- **The connection must own every table it checks** (admin DB role). An RLS bypass alone is not enough; without ownership the command aborts before it reads a single row. For rectification requests this includes the persons table, whose anonymization state selects them.
+**Checking a restore.** Restore the backup in an isolated instance and use a maintenance version compatible with its database schema. [Decision record for event history](adr/021-retention-model.md)
 
 #### K-Anonymization Instead of Hard Delete
 
@@ -2758,5 +2745,5 @@ Person anonymization clears these dynamic fields as well as related titles and g
 
 <!-- translation-source: docs/admin-guide.md -->
 <!-- translation-version: v0.99.12 -->
-<!-- source-hash: 15e6663ba98f2f6a949867b141fae22e6d56c936 -->
+<!-- source-hash: be8a4da2cb452d10e03e1b2ec5264b6cc7cb04a5 -->
 <!-- translation-date: 2026-11-30 -->
