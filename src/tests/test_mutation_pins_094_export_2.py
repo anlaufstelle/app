@@ -101,6 +101,28 @@ def _count_queries(call) -> int:
     return len(ctx.captured_queries)
 
 
+def _call_with_order_by(call, table: str):
+    """Run ``call`` and return its result plus the ``ORDER BY`` of its one query on ``table``.
+
+    The ``pk`` tiebreak pins cannot rely on the returned order alone. Without
+    the tiebreak PostgreSQL returns rows of equal rank in physical (TID)
+    order, and that order depends on the history of the reused test database:
+    rolled-back tests leave aborted tuples behind and the table grows. For
+    the pins with an ``UPDATE ... WHERE id IN (...)`` the planner then
+    switches that statement from a sequential scan to a primary key index
+    scan, which rewrites the rows in ``pk`` order; the mutant returns the
+    expected list and survives. Asserting the issued SQL kills it regardless
+    of the physical row order.
+    """
+    with CaptureQueriesContext(connection) as ctx:
+        result = call()
+    statements = [query["sql"] for query in ctx.captured_queries if f' FROM "{table}" ' in query["sql"]]
+    assert len(statements) == 1, statements
+    _, separator, order_by = statements[0].rpartition(" ORDER BY ")
+    assert separator, statements[0]
+    return result, order_by
+
+
 # ============================================================================
 # _ordered_attachments — der ``field_template``-Join (1 Mutant)
 # ============================================================================
@@ -343,17 +365,20 @@ class TestGatherMergedSources:
 
         Original: ``["Gleichzeitig-C", "Gleichzeitig-B", "Gleichzeitig-A"]``
         (nach ``pk`` aufsteigend).
-        Mutant: Postgres liefert die gleichrangige Gruppe in Heap-/Einfuege-
-        reihenfolge, also ``["Gleichzeitig-A", "Gleichzeitig-B",
-        "Gleichzeitig-C"]``.
+        Mutant: the query sorts by ``deleted_at`` only. The returned order of
+        the tied group then follows the physical row order, which usually but
+        not always differs from the ``pk`` order, so the ``ORDER BY``
+        assertion is what kills the mutant deterministically
+        (see :func:`_call_with_order_by`).
         """
         merged_at = timezone.now() - timedelta(days=3)
         self._tombstone(facility, client_identified, admin_user, pseudonym="Gleichzeitig-A", pk=73, merged_at=merged_at)
         self._tombstone(facility, client_identified, admin_user, pseudonym="Gleichzeitig-B", pk=72, merged_at=merged_at)
         self._tombstone(facility, client_identified, admin_user, pseudonym="Gleichzeitig-C", pk=71, merged_at=merged_at)
 
-        entries = _gather_merged_sources(client_identified)
+        entries, order_by = _call_with_order_by(lambda: _gather_merged_sources(client_identified), "core_client")
 
+        assert order_by == '"core_client"."deleted_at" ASC, "core_client"."id" ASC'
         assert [entry["pseudonym"] for entry in entries] == [
             "Gleichzeitig-C",
             "Gleichzeitig-B",
@@ -466,8 +491,11 @@ class TestGatherOutcomeGoals:
         Die PKs laufen der Einfuegereihenfolge entgegen (123, 122, 121).
 
         Original: ``["Gleichzeitig-C", "Gleichzeitig-B", "Gleichzeitig-A"]``.
-        Mutant: die gleichrangige Gruppe in Heap-/Einfuegereihenfolge, also
-        ``["Gleichzeitig-A", "Gleichzeitig-B", "Gleichzeitig-C"]``.
+        Mutant: the query sorts by ``created_at`` only. The returned order of
+        the tied group then follows the physical row order, which matches the
+        ``pk`` order once the ``UPDATE`` below runs as a primary key index
+        scan, so the ``ORDER BY`` assertion is what kills the mutant
+        deterministically (see :func:`_call_with_order_by`).
         """
         created_at = timezone.now() - timedelta(days=5)
         pks = []
@@ -476,8 +504,9 @@ class TestGatherOutcomeGoals:
             pks.append(goal.pk)
         OutcomeGoal.objects.filter(pk__in=pks).update(created_at=created_at)
 
-        entries = _gather_outcome_goals(client_identified)
+        entries, order_by = _call_with_order_by(lambda: _gather_outcome_goals(client_identified), "core_outcomegoal")
 
+        assert order_by == '"core_outcomegoal"."created_at" DESC, "core_outcomegoal"."id" ASC'
         assert [entry["title"] for entry in entries] == [
             "Gleichzeitig-C",
             "Gleichzeitig-B",
@@ -628,8 +657,11 @@ class TestGatherRecentVisits:
         ``is_favorite``-Marker unterscheiden die Zeilen im Ergebnis.
 
         Original: ``[False, False, True, True]`` (nach ``pk`` aufsteigend).
-        Mutant: die gleichrangige Gruppe in Heap-/Einfuegereihenfolge, also
-        ``[True, True, False, False]``.
+        Mutant: the query sorts by ``visited_at`` only. The returned order of
+        the tied group then follows the physical row order, which usually but
+        not always differs from the ``pk`` order, so the ``ORDER BY``
+        assertion is what kills the mutant deterministically
+        (see :func:`_call_with_order_by`).
         """
         visited_at = (timezone.now() - timedelta(days=2)).replace(microsecond=0)
         rows = [
@@ -648,8 +680,11 @@ class TestGatherRecentVisits:
                 is_favorite=is_favorite,
             )
 
-        entries = _gather_recent_visits(client_identified)
+        entries, order_by = _call_with_order_by(
+            lambda: _gather_recent_visits(client_identified), "core_recentclientvisit"
+        )
 
+        assert order_by == '"core_recentclientvisit"."visited_at" DESC, "core_recentclientvisit"."id" ASC'
         assert [entry["is_favorite"] for entry in entries] == [False, False, True, True]
 
 
@@ -715,8 +750,11 @@ class TestGatherRectificationRequests:
 
         Original: ``["notes", "age_cluster", "pseudonym"]`` (nach ``pk``
         aufsteigend).
-        Mutant: die gleichrangige Gruppe in Heap-/Einfuegereihenfolge, also
-        ``["pseudonym", "age_cluster", "notes"]``.
+        Mutant: the query sorts by ``created_at`` only. The returned order of
+        the tied group then follows the physical row order, which matches the
+        ``pk`` order once the ``UPDATE`` below runs as a primary key index
+        scan, so the ``ORDER BY`` assertion is what kills the mutant
+        deterministically (see :func:`_call_with_order_by`).
         """
         created_at = timezone.now() - timedelta(days=4)
         pks = []
@@ -725,8 +763,11 @@ class TestGatherRectificationRequests:
             pks.append(request.pk)
         RectificationRequest.objects.filter(pk__in=pks).update(created_at=created_at)
 
-        entries = _gather_rectification_requests(facility, client_identified)
+        entries, order_by = _call_with_order_by(
+            lambda: _gather_rectification_requests(facility, client_identified), "core_rectificationrequest"
+        )
 
+        assert order_by == '"core_rectificationrequest"."created_at" DESC, "core_rectificationrequest"."id" ASC'
         assert [entry["field_path"] for entry in entries] == ["data_json.client-notes", "age_cluster", "pseudonym"]
 
     def test_requester_and_reviewer_are_joined_not_reloaded_per_request(
@@ -874,15 +915,21 @@ class TestGatherRetentionProposals:
         Die PKs laufen der Einfuegereihenfolge entgegen (233, 232, 231).
 
         Original: ``["kat-C", "kat-B", "kat-A"]`` (nach ``pk`` aufsteigend).
-        Mutant: die gleichrangige Gruppe in Heap-/Einfuegereihenfolge, also
-        ``["kat-A", "kat-B", "kat-C"]``.
+        Mutant: the query sorts by ``deletion_due_at`` only. The returned order
+        of the tied group then follows the physical row order, which usually
+        but not always differs from the ``pk`` order, so the ``ORDER BY``
+        assertion is what kills the mutant deterministically
+        (see :func:`_call_with_order_by`).
         """
         target_ids = [sample_event.pk, uuid.uuid4(), uuid.uuid4()]
         for (pk, category), target_id in zip([(233, "kat-A"), (232, "kat-B"), (231, "kat-C")], target_ids, strict=True):
             self._proposal(facility, target_id, pk=pk, due=date(2026, 10, 5), category=category)
 
-        entries = _gather_retention_proposals(facility, client_identified, target_ids)
+        entries, order_by = _call_with_order_by(
+            lambda: _gather_retention_proposals(facility, client_identified, target_ids), "core_retentionproposal"
+        )
 
+        assert order_by == '"core_retentionproposal"."deletion_due_at" ASC, "core_retentionproposal"."id" ASC'
         assert [entry["retention_category"] for entry in entries] == ["kat-C", "kat-B", "kat-A"]
 
 
@@ -924,8 +971,11 @@ class TestGatherWorkItems:
 
         Original: ``["Aufgabe-D", "Aufgabe-C", "Aufgabe-B", "Aufgabe-A"]``
         (nach ``pk`` aufsteigend).
-        Mutant: die gleichrangige Gruppe in Heap-/Einfuegereihenfolge, also
-        ``["Aufgabe-A", "Aufgabe-B", "Aufgabe-C", "Aufgabe-D"]``.
+        Mutant: the query sorts by ``created_at`` only. The returned order of
+        the tied group then follows the physical row order, which matches the
+        ``pk`` order once the ``UPDATE`` below runs as a primary key index
+        scan, so the ``ORDER BY`` assertion is what kills the mutant
+        deterministically (see :func:`_call_with_order_by`).
         """
         created_at = timezone.now() - timedelta(days=6)
         pks = []
@@ -941,8 +991,9 @@ class TestGatherWorkItems:
             pks.append(workitem.pk)
         WorkItem.objects.filter(pk__in=pks).update(created_at=created_at)
 
-        entries = _gather_workitems(client_identified)
+        entries, order_by = _call_with_order_by(lambda: _gather_workitems(client_identified), "core_workitem")
 
+        assert order_by == '"core_workitem"."created_at" DESC, "core_workitem"."id" ASC'
         assert [entry["title"] for entry in entries] == [
             "Aufgabe-D",
             "Aufgabe-C",
