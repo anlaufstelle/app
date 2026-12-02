@@ -7,6 +7,7 @@ from cryptography.fernet import Fernet
 from django.apps import apps
 from django.core.exceptions import ValidationError
 from django.core.management import call_command
+from django.db.models import QuerySet
 from django.test import override_settings
 from django.utils import timezone
 
@@ -42,8 +43,8 @@ def test_rotation_rewraps_live_and_deleted_records(carrier):
 @pytest.mark.django_db
 def test_template_change_encrypts_existing_values(carrier):
     field = carrier[4]
-    field.is_encrypted = False
-    field.save()
+    QuerySet.update(FieldTemplate.objects.filter(pk=field.pk), is_encrypted=False)
+    field.refresh_from_db()
     record = make_record(carrier)
     record.refresh_from_db()
     before = record.data_json[field.slug]

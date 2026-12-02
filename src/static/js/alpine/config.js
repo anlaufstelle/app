@@ -270,7 +270,7 @@ document.addEventListener("alpine:init", () => {
             const disabled = forced !== null || state.disabled;
             field.checked = forced ?? state.intent;
             field.disabled = disabled;
-            this.reason(name, state.disabled ? this.$el.dataset.protectedField : reason);
+            this.reason(name, this.protectedFields.has(name) ? this.$el.dataset.protectedField : reason);
             if (disabled) {
                 if (!state.mirror) {
                     state.mirror = document.createElement("input");

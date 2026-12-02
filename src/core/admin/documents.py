@@ -291,6 +291,8 @@ class FieldTemplateAdmin(ConfigurationSelectionAdminMixin, ModelAdmin):
         readonly = self.readonly_fields
         if obj:
             readonly = (*readonly, "facility", "slug")
+            if obj.is_encrypted:
+                readonly = (*readonly, "is_encrypted")
         # E3 (Refs #1849), Entscheid E-K — dieselbe Regel wie am
         # Dokumentationstyp: gesperrt erst, wenn ein Wert dasteht.
         if obj and obj.report_key:

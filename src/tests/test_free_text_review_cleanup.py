@@ -144,8 +144,7 @@ def test_encryption_upgrade_removes_only_own_field_reviews(marked_field_world, f
         assert is_encrypted_value(event.data_json[field.slug])
         encrypted_values[event.pk] = event.data_json[field.slug]
     field.sensitivity = "normal"
-    field.is_encrypted = False
-    field.save(update_fields=["sensitivity", "is_encrypted"])
+    field.save(update_fields=["sensitivity"])
     assert not FreeTextReview.objects.for_facility(facility).filter(field_key=field.slug).exists()
     for scope in (facility, second_facility):
         assert list(FreeTextReview.objects.for_facility(scope).values()) == kept[scope.pk]
@@ -283,11 +282,14 @@ def test_encryption_rewrite_cleans_legacy_reviews_atomically(
 @pytest.mark.parametrize("change", ["same", "sensitivity_only", "downgrade"])
 def test_unencrypted_save_keeps_existing_reviews(marked_field_world, facility, change):
     field, _events, _reviews = marked_field_world
+    before = list(FreeTextReview.objects.for_facility(facility).values())
     if change == "downgrade":
         set_legacy_encryption_flag(field)
         field.is_encrypted = False
-    if change == "sensitivity_only":
-        field.sensitivity = "elevated"
-    before = list(FreeTextReview.objects.for_facility(facility).values())
-    field.save()
+        with pytest.raises(ValidationError, match="nicht abgeschaltet werden"):
+            field.save()
+    else:
+        if change == "sensitivity_only":
+            field.sensitivity = "elevated"
+        field.save()
     assert list(FreeTextReview.objects.for_facility(facility).values()) == before

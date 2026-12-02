@@ -18505,3 +18505,7 @@ msgstr "Ist und Rest beruhen auf den Kontakten, die Ihre Rolle sehen darf."
 
 msgid "Bitte zuerst einen Dokumentationstyp wählen. Danach lässt sich der Artikel speichern."
 msgstr "Bitte zuerst einen Dokumentationstyp wählen. Danach lässt sich der Artikel speichern."
+
+#: src/core/models/field_template.py:15
+msgid "Die Verschlüsselung dieser Feldvorlage kann nicht abgeschaltet werden."
+msgstr "Die Verschlüsselung dieser Feldvorlage kann nicht abgeschaltet werden."

@@ -18413,3 +18413,7 @@ msgstr "Used and remaining time are based on the contacts your role may see."
 
 msgid "Bitte zuerst einen Dokumentationstyp wählen. Danach lässt sich der Artikel speichern."
 msgstr "Choose a document type first. Then the article can be saved."
+
+#: src/core/models/field_template.py:15
+msgid "Die Verschlüsselung dieser Feldvorlage kann nicht abgeschaltet werden."
+msgstr "Encryption cannot be turned off for this field template."

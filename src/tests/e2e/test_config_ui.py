@@ -714,6 +714,17 @@ class TestFieldTemplateCrud:
             expect(row).to_contain_text("Aktiv")
             row.get_by_test_id("fieldtemplate-edit-link").click()
             expect(page.get_by_role("checkbox", name="Feldwerte in Listen als Badge anzeigen")).to_be_checked()
+            encryption = page.locator("#id_is_encrypted")
+            encryption.check()
+            page.locator(FORM_SUBMIT).click()
+            page.wait_for_url(re.compile(r"/config/field-templates/$"))
+            page.goto(f"{base_url}{FIELDTEMPLATE_LIST}?q={name}", wait_until="domcontentloaded")
+            row.get_by_test_id("fieldtemplate-edit-link").click()
+            expect(encryption).to_be_checked()
+            expect(encryption).to_be_disabled()
+            expect(
+                page.get_by_text("Die Verschlüsselung dieser Feldvorlage kann nicht abgeschaltet werden.")
+            ).to_be_visible()
             page.goto(f"{base_url}{FIELDTEMPLATE_LIST}?q={name}", wait_until="domcontentloaded")
 
             # Deaktivieren führt auf die Bestätigungsseite (#3043); erst dort wird deaktiviert.

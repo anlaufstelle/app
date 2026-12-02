@@ -12,6 +12,8 @@ from core.models.mixins import SluggedModel, validate_protection_literals
 from core.models.report_key import ReportKeyMixin
 from core.models.slug import _RESERVED_SLUGS, _SLUG_RE
 
+ENCRYPTION_LOCKED_MESSAGE = _("Die Verschlüsselung dieser Feldvorlage kann nicht abgeschaltet werden.")
+
 
 class FieldTemplate(ReportKeyMixin, SluggedModel):
     """Template for an input field within a document type."""
@@ -364,8 +366,6 @@ class FieldTemplate(ReportKeyMixin, SluggedModel):
                 self.is_encrypted = True
                 if kwargs.get("update_fields") is not None:
                     kwargs["update_fields"] = {*kwargs["update_fields"], "is_encrypted"}
-            validate_field_condition_source_change(self, previous, update_fields=kwargs.get("update_fields"))
-            super().save(*args, **kwargs)
             persisted_encrypted = self.is_encrypted
             if (
                 previous is not None
@@ -373,6 +373,10 @@ class FieldTemplate(ReportKeyMixin, SluggedModel):
                 and "is_encrypted" not in kwargs["update_fields"]
             ):
                 persisted_encrypted = previous.is_encrypted
+            if previous is not None and previous.is_encrypted and not persisted_encrypted:
+                raise ValidationError({"is_encrypted": ENCRYPTION_LOCKED_MESSAGE})
+            validate_field_condition_source_change(self, previous, update_fields=kwargs.get("update_fields"))
+            super().save(*args, **kwargs)
             if previous is not None and (previous.sensitivity, previous.is_encrypted) != (level, persisted_encrypted):
                 rewrite_dynamic_records(
                     DocumentType.objects.for_facility(self.facility_id)

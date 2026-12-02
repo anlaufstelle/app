@@ -155,10 +155,12 @@ class TestNumberRangeAcrossEntryPaths:
                 restricted_slugs={optional.slug},
             ) == {optional.slug: encrypted_old_value}
 
-        optional.is_encrypted = False
-        optional.save(update_fields=["is_encrypted"])
+        plain = FieldTemplate.objects.create(
+            facility=facility, name="Weitere Stückzahl", field_type=FieldTemplate.FieldType.NUMBER
+        )
+        DocumentTypeField.objects.create(document_type=document_type, field_template=plain)
         with pytest.raises(ValidationError):
-            validate_data_json(document_type, {optional.slug: encrypted_old_value})
+            validate_data_json(document_type, {plain.slug: encrypted_old_value})
 
     def test_dynamic_and_tally_forms_enforce_bounds_and_render_html_hints(self, facility):
         document_type, field_template = _number_document_type(facility, minimum=0, maximum=10)

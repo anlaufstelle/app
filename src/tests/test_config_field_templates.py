@@ -208,6 +208,33 @@ class TestCreate:
 
 @pytest.mark.django_db
 class TestUpdate:
+    def test_encrypted_template_disables_checkbox_and_keeps_protection_on_post(self, client, admin_user, facility):
+        field = FieldTemplate.objects.create(facility=facility, name="Geschützt", is_encrypted=True)
+        client.force_login(admin_user)
+        url = reverse("core:config_fieldtemplate_update", args=[field.pk])
+
+        form = client.get(url).context["form"]
+        assert form.fields["is_encrypted"].disabled
+        assert "nicht abgeschaltet werden" in str(form.fields["is_encrypted"].help_text)
+
+        response = client.post(url, _valid_post(name="Neuer Name", is_encrypted="false"))
+        assert response.status_code == 302
+        field.refresh_from_db()
+        assert field.name == "Neuer Name"
+        assert field.is_encrypted
+
+    @pytest.mark.parametrize("update_fields", [None, ["is_encrypted"]])
+    def test_model_rejects_removing_encryption(self, facility, update_fields):
+        field = FieldTemplate.objects.create(facility=facility, name="Geschützt", is_encrypted=True)
+        field.is_encrypted = False
+
+        with pytest.raises(ValidationError) as error:
+            field.save(update_fields=update_fields)
+
+        assert "is_encrypted" in error.value.message_dict
+        field.refresh_from_db()
+        assert field.is_encrypted
+
     def test_slug_immutable_on_edit(self, client, admin_user, facility):
         ft = FieldTemplate.objects.create(facility=facility, name="Original", field_type="text")
         assert ft.slug == "original"
