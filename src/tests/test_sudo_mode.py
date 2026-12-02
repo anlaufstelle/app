@@ -1,6 +1,7 @@
 """Tests fuer SudoMode (Refs #683)."""
 
 import time
+from urllib.parse import parse_qs, urlsplit
 
 import pytest
 from django.contrib.sessions.backends.db import SessionStore
@@ -17,6 +18,39 @@ from core.services.security import (
     generate_backup_codes,
     is_in_sudo,
 )
+
+
+@pytest.mark.django_db
+def test_config_writes_require_sudo_and_htmx_returns_to_document_type(client, admin_user, doc_type_contact, settings):
+    settings.SUDO_MODE_ENABLED = True
+    client.force_login(admin_user)
+
+    detail = reverse("core:config_doctype_detail", args=[doc_type_contact.pk])
+    assert client.get(detail).status_code == 200
+    update = reverse("core:config_doctype_update", args=[doc_type_contact.pk])
+    response = client.get(update)
+    assert response.status_code == 302
+    assert parse_qs(urlsplit(response.url).query)["next"] == [update]
+
+    target = reverse("core:config_doctype_field_add", args=[doc_type_contact.pk])
+    response = client.post(target, {}, HTTP_HX_REQUEST="true")
+    assert response.status_code == 200
+    sudo = urlsplit(response.headers["HX-Redirect"])
+    assert sudo.path == reverse("sudo_mode")
+    assert parse_qs(sudo.query)["next"] == [detail]
+
+
+@pytest.mark.django_db
+def test_field_activation_sudo_returns_to_list(client, admin_user, field_template, settings):
+    settings.SUDO_MODE_ENABLED = True
+    client.force_login(admin_user)
+    action = reverse("core:config_fieldtemplate_toggle", args=[field_template.pk])
+
+    confirm = client.get(action)
+    assert parse_qs(urlsplit(confirm.url).query)["next"] == [action]
+
+    activation = client.post(action, {"active": "1"})
+    assert parse_qs(urlsplit(activation.url).query)["next"] == [reverse("core:config_fieldtemplate_list")]
 
 
 @pytest.mark.django_db

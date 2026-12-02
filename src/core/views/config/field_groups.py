@@ -16,22 +16,21 @@ import logging
 from django.shortcuts import get_object_or_404, render
 from django.utils.decorators import method_decorator
 from django.utils.translation import gettext_lazy as _
-from django.views import View
 
 from core.constants import RATELIMIT_MUTATION
 from core.forms.config import FieldGroupForm
 from core.models import DocumentType, FieldGroup
 from core.services import config as config_service
 from core.utils.ratelimit import ratelimit
+from core.views.config._sudo import SudoFieldBoardView
 from core.views.config.document_types import board_response
-from core.views.mixins import FacilityAdminRequiredMixin
 
 logger = logging.getLogger(__name__)
 
 GROUP_FORM_TEMPLATE = "core/config/document_types/partials/group_form.html"
 
 
-class ConfigFieldGroupCreateView(FacilityAdminRequiredMixin, View):
+class ConfigFieldGroupCreateView(SudoFieldBoardView):
     """Legt eine Feldgruppe für den Dokumentationstyp an."""
 
     def get(self, request, pk):
@@ -59,7 +58,7 @@ class ConfigFieldGroupCreateView(FacilityAdminRequiredMixin, View):
         )
 
 
-class ConfigFieldGroupUpdateView(FacilityAdminRequiredMixin, View):
+class ConfigFieldGroupUpdateView(SudoFieldBoardView):
     """Benennt eine Feldgruppe um / schaltet die Einklappbarkeit."""
 
     def get(self, request, pk, group_pk):
@@ -100,7 +99,7 @@ class ConfigFieldGroupUpdateView(FacilityAdminRequiredMixin, View):
         )
 
 
-class ConfigFieldGroupDeleteView(FacilityAdminRequiredMixin, View):
+class ConfigFieldGroupDeleteView(SudoFieldBoardView):
     """Löscht eine Feldgruppe — zugeordnete Felder werden gruppenlos (SET_NULL)."""
 
     @method_decorator(ratelimit(key="user", rate=RATELIMIT_MUTATION, method="POST", block=True))

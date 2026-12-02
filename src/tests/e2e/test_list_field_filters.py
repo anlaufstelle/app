@@ -301,8 +301,8 @@ def test_person_saved_filter_and_personal_columns(browser, staff_page, base_url,
             context.close()
 
 
-def test_field_switches_keep_read_search_filter_and_edit_independent(authenticated_page, base_url, field_dataset):
-    page, data = authenticated_page, field_dataset
+def test_field_switches_keep_read_search_filter_and_edit_independent(config_editor_page, base_url, field_dataset):
+    page, data = config_editor_page, field_dataset
     edit = base_url + f"/config/field-templates/{data['switch_field']}/edit/"
     detail = base_url + f"/events/{data['switch_event']}/"
     filters = base_url + "/events/?doc_type=" + data["event_type"]

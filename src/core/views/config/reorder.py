@@ -35,14 +35,14 @@ import uuid
 from django.shortcuts import get_object_or_404
 from django.utils.decorators import method_decorator
 from django.utils.translation import gettext_lazy as _
-from django.views import View
 
 from core.constants import RATELIMIT_MUTATION
 from core.models import DocumentType
 from core.services import config as config_service
 from core.utils.ratelimit import ratelimit
+from core.views.config._sudo import SudoFieldBoardView
 from core.views.config.document_types import board_response
-from core.views.mixins import FacilityAdminRequiredMixin, htmx_absage
+from core.views.mixins import htmx_absage
 from core.views.utils import parse_uuid_list
 
 logger = logging.getLogger(__name__)
@@ -73,7 +73,7 @@ def _parse_blocks(raw_values) -> list[tuple[str, uuid.UUID]]:
     return blocks
 
 
-class ConfigReorderBlocksView(FacilityAdminRequiredMixin, View):
+class ConfigReorderBlocksView(SudoFieldBoardView):
     """Setzt die globale Block-Sequenz eines DocumentType neu (Batch, #1713).
 
     ``blocks`` = wiederholte ``kind:uuid``-Werte (Gruppen und ungruppierte
@@ -96,7 +96,7 @@ class ConfigReorderBlocksView(FacilityAdminRequiredMixin, View):
         return board_response(request, doc_type)
 
 
-class ConfigReorderFieldsView(FacilityAdminRequiredMixin, View):
+class ConfigReorderFieldsView(SudoFieldBoardView):
     """Setzt die Feld-Reihenfolge innerhalb einer Gruppe/„Ohne Gruppe" neu (Batch)."""
 
     @method_decorator(ratelimit(key="user", rate=RATELIMIT_MUTATION, method="POST", block=True))
@@ -116,7 +116,7 @@ class ConfigReorderFieldsView(FacilityAdminRequiredMixin, View):
         return board_response(request, doc_type)
 
 
-class ConfigMoveFieldView(FacilityAdminRequiredMixin, View):
+class ConfigMoveFieldView(SudoFieldBoardView):
     """Verschiebt ein Feld in eine Gruppe (``order``) oder an Top-Level (``blocks``).
 
     * Zielgruppe gesetzt ⇒ ``order`` = Innen-Reihenfolge der Zielgruppe (DTF-IDs

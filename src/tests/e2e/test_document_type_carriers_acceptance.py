@@ -87,8 +87,8 @@ def _stored_type(e2e_env, model: str, **lookup) -> str:
     return [line for line in lines if line.startswith("TYPE|")][-1][5:]
 
 
-def test_episode_and_task_types_can_be_created_and_are_offered_by_their_forms(authenticated_page, base_url, e2e_env):
-    page = authenticated_page
+def test_episode_and_task_types_can_be_created_and_are_offered_by_their_forms(config_editor_page, base_url, e2e_env):
+    page = config_editor_page
     errors = track_console_errors(page)
     sfx = _suffix()
     names = {"episode": f"E2E-Car-EpType-{sfx}", "workitem": f"E2E-Car-TaskType-{sfx}"}
@@ -135,8 +135,8 @@ def test_episode_and_task_types_can_be_created_and_are_offered_by_their_forms(au
             _delete_field_template(page, base_url, name)
 
 
-def test_standard_types_of_the_four_carriers_are_visible_with_an_encrypted_text_area(authenticated_page, base_url):
-    page = authenticated_page
+def test_standard_types_of_the_four_carriers_are_visible_with_an_encrypted_text_area(config_editor_page, base_url):
+    page = config_editor_page
     errors = track_console_errors(page)
     for entity, (name, label, field) in STANDARD.items():
         # The list is paginated (25 per page, inactive types included): narrow it to the active
@@ -161,8 +161,8 @@ def test_standard_types_of_the_four_carriers_are_visible_with_an_encrypted_text_
     assert errors == [], f"console errors: {errors}"
 
 
-def test_saving_without_a_type_choice_assigns_the_only_active_type(authenticated_page, base_url, e2e_env):
-    page = authenticated_page
+def test_saving_without_a_type_choice_assigns_the_only_active_type(config_editor_page, base_url, e2e_env):
+    page = config_editor_page
     errors = track_console_errors(page)
     active = _active_standard_types(e2e_env)
     for entity, (name, _label, _field) in STANDARD.items():
@@ -217,8 +217,8 @@ def test_saving_without_a_type_choice_assigns_the_only_active_type(authenticated
     assert errors == [], f"console errors: {errors}"
 
 
-def test_configured_task_default_is_preselected_with_multiple_types(authenticated_page, base_url):
-    page = authenticated_page
+def test_configured_task_default_is_preselected_with_multiple_types(config_editor_page, base_url):
+    page = config_editor_page
     pk = _create_entity_doctype(page, base_url, f"E2E-Car-Default-{_suffix()}", "workitem")
     settings_url = f"{base_url}/verwaltung/einstellungen/"
     task_default = page.get_by_label("Standard-Dokumentationstyp für Aufgaben")

@@ -3,7 +3,7 @@
 Read-only: no object is created or changed. Everything is observed on the seed
 document types and on the new-doctype form (never submitted).
 
-Preconditions: default E2E seed, login as the facility admin (``authenticated_page``).
+Preconditions: default E2E seed, login as the facility admin (``config_editor_page``).
 """
 
 import re
@@ -81,8 +81,8 @@ class TestFieldConditionsHelpLink:
         page.get_by_role("link", name="Hilfe-Übersicht").click()
         expect(page.get_by_test_id("help-overview")).to_be_visible()
 
-    def test_more_link_scrolls_to_the_field_conditions_section(self, authenticated_page, base_url):
-        page = authenticated_page
+    def test_more_link_scrolls_to_the_field_conditions_section(self, config_editor_page, base_url):
+        page = config_editor_page
         _open_contact_doctype_detail(page, base_url)
 
         help_block = page.locator('[data-context-help="document-conditions"]')
@@ -111,8 +111,8 @@ class TestFieldConditionsHelpLink:
         expect(section).to_contain_text("Pflichtfeld")
 
     @pytest.mark.parametrize("slug", ("verwaltung", "datenschutz"))
-    def test_help_pages_with_sections_pass_axe(self, authenticated_page, base_url, slug):
-        page = authenticated_page
+    def test_help_pages_with_sections_pass_axe(self, config_editor_page, base_url, slug):
+        page = config_editor_page
         page.goto(f"{base_url}/hilfe/{slug}/", wait_until="domcontentloaded")
         expect(page.locator(f'[data-help-slug="{slug}"]')).to_be_visible(timeout=15000)
 
@@ -120,8 +120,8 @@ class TestFieldConditionsHelpLink:
 
 
 class TestDocumentTypeFormDeepHelp:
-    def test_deep_help_opens_with_the_keyboard_and_stays_collapsed_by_default(self, authenticated_page, base_url):
-        page = authenticated_page
+    def test_deep_help_opens_with_the_keyboard_and_stays_collapsed_by_default(self, config_editor_page, base_url):
+        page = config_editor_page
         _open_new_form(page, base_url)
 
         for field in DEEP_HELP_FIELDS:
@@ -142,8 +142,8 @@ class TestDocumentTypeFormDeepHelp:
         page.keyboard.press("Enter")
         assert details.get_attribute("open") is None
 
-    def test_deep_help_of_event_only_fields_hides_with_the_field(self, authenticated_page, base_url):
-        page = authenticated_page
+    def test_deep_help_of_event_only_fields_hides_with_the_field(self, config_editor_page, base_url):
+        page = config_editor_page
         _open_new_form(page, base_url)
 
         page.select_option("select#id_entity_type", "client")
@@ -157,8 +157,8 @@ class TestDocumentTypeFormDeepHelp:
 
         expect(page.locator('details[data-field-help="system_type"]')).to_be_visible()
 
-    def test_form_with_every_deep_help_open_passes_axe(self, authenticated_page, base_url):
-        page = authenticated_page
+    def test_form_with_every_deep_help_open_passes_axe(self, config_editor_page, base_url):
+        page = config_editor_page
         _open_new_form(page, base_url)
         for field in DEEP_HELP_FIELDS:
             page.locator(f'details[data-field-help="{field}"] summary').click()

@@ -22,8 +22,8 @@ print("LEFT|" + str(DocumentType.objects.filter(entity_type="knowledge", name={n
 """
 
 
-def test_quick_template_blocks_can_be_enabled_independently(base_url, authenticated_page, e2e_env):
-    page = authenticated_page
+def test_quick_template_blocks_can_be_enabled_independently(base_url, config_editor_page, e2e_env):
+    page = config_editor_page
     page.set_viewport_size({"width": 390, "height": 844})
     name = f"Checkliste {uuid4().hex[:8]}"
     try:

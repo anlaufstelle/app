@@ -169,9 +169,9 @@ class TestImportClientHappyPath:
     """Voller Roundtrip als Anwendungsbetreuung: 3 Personen aus einer CSV."""
 
     def test_upload_map_preview_commit_creates_three_clients(
-        self, authenticated_page, base_url, e2e_env, import_run, tmp_path
+        self, config_editor_page, base_url, e2e_env, import_run, tmp_path
     ):
-        page = authenticated_page
+        page = config_editor_page
         prefix = f"{import_run['prefix']}-OK"
         csv_path = _write_csv(
             tmp_path,
@@ -235,9 +235,9 @@ class TestImportErrorPath:
     """Ungültige Kontaktstufe: Fehlertabelle statt Übernahme — und ohne PII."""
 
     def test_invalid_contact_stage_blocks_commit_and_leaks_no_cell_value(
-        self, authenticated_page, base_url, e2e_env, import_run, tmp_path
+        self, config_editor_page, base_url, e2e_env, import_run, tmp_path
     ):
-        page = authenticated_page
+        page = config_editor_page
         prefix = f"{import_run['prefix']}-ERR"
         # Der ungültige Zellwert ist bewusst unverwechselbar: er darf im
         # gerenderten HTML der Fehlerseite NICHT vorkommen (PII-Invariante des
@@ -292,8 +292,8 @@ class TestImportErrorPath:
 class TestImportEventWithDataJson:
     """Ereignis-Import mit Zusatzfeld: ``data_json``-Ziel aus dem Dokumentationstyp."""
 
-    def test_event_import_writes_data_json_field(self, authenticated_page, base_url, e2e_env, import_run, tmp_path):
-        page = authenticated_page
+    def test_event_import_writes_data_json_field(self, config_editor_page, base_url, e2e_env, import_run, tmp_path):
+        page = config_editor_page
         prefix = f"{import_run['prefix']}-EVT"
         pseudonym = f"{prefix}-Person"
         note = "Import-Notiz aus CSV"

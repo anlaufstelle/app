@@ -20,7 +20,7 @@ import time
 from urllib.parse import urlencode, urlsplit
 
 from django.conf import settings
-from django.http import HttpRequest, HttpResponseRedirect
+from django.http import HttpRequest, HttpResponse, HttpResponseRedirect
 from django.shortcuts import redirect
 from django.urls import Resolver404, resolve, reverse
 
@@ -71,7 +71,8 @@ def clear_sudo(request) -> None:
 #     ``sudo_redirect_if_required``, Refs #2328),
 #   * Bulk-/Rohdaten-Exporte (Klienten-PII Art. 15/20, Cross-Facility-
 #     Audit-Export inkl. IP-Adressen),
-#   * destruktive installationsweite Toggles (Wartungsmodus, Konto-Unlock).
+#   * destruktive installationsweite Toggles (Wartungsmodus, Konto-Unlock),
+#   * schreibende Typ-/Feldkonfiguration und das Übernehmen eines Datenimports.
 # NICHT AUF
 #   * routinemaessige Fallarbeit,
 #   * aggregierte/k-anon Daten (ADR-023, Statistik-/Sachbericht-Exporte),
@@ -94,6 +95,9 @@ class RequireSudoModeMixin:
         """Declare the return page for a POST-only action."""
         return str(self.sudo_return_url) if self.sudo_return_url is not None else None
 
+    def get_sudo_redirect_path(self, request: HttpRequest) -> str:
+        return _sudo_return_path(request, self.get_sudo_return_url(), view=self)
+
     def dispatch(self, request, *args, **kwargs):
         # Setting-Toggle: kann pro Umgebung deaktiviert werden (z.B. in
         # ``settings/test.py`` auf False, damit bestehende RBAC-Tests ohne
@@ -104,7 +108,10 @@ class RequireSudoModeMixin:
             return super().dispatch(request, *args, **kwargs)
         if is_in_sudo(request):
             return super().dispatch(request, *args, **kwargs)
-        return redirect(sudo_url(_sudo_return_path(request, self.get_sudo_return_url(), view=self)))
+        target = sudo_url(self.get_sudo_redirect_path(request))
+        if request.headers.get("HX-Request") == "true":
+            return HttpResponse(headers={"HX-Redirect": target})
+        return redirect(target)
 
 
 def _supports_get(view) -> bool:

@@ -108,8 +108,8 @@ class TestLabelAssociations:
 
 
 class TestDocumentTypeDescription:
-    def test_description_is_a_term_and_definition_pair(self, authenticated_page, base_url):
-        page = authenticated_page
+    def test_description_is_a_term_and_definition_pair(self, config_editor_page, base_url):
+        page = config_editor_page
         name = f"E2E-A11Y-DT-{uuid.uuid4().hex[:6]}"
         page.goto(f"{base_url}/config/document-types/new/", wait_until="domcontentloaded")
         page.fill("input#id_name", name)

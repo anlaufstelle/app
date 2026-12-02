@@ -668,6 +668,14 @@ def authenticated_page(base_url, browser, _login_storage_state, _storage_state_c
 
 
 @pytest.fixture
+def config_editor_page(authenticated_page, base_url):
+    from ._helpers import enter_sudo_mode
+
+    enter_sudo_mode(authenticated_page, base_url)
+    return authenticated_page
+
+
+@pytest.fixture
 def mobile_authenticated_page(base_url, browser, _login_storage_state, _storage_state_cache):
     """Playwright-Page mit iPhone-Viewport (375x667) und Touch-Emulation.
 

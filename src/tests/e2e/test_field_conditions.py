@@ -151,8 +151,8 @@ def _delete_event(page, base_url, event_url) -> None:
 class TestFieldConditionsEndToEnd:
     """Ein durchgehender Fluss (a)–(e); Cleanup im selben Test (geteilte E2E-DB)."""
 
-    def test_editor_live_visibility_and_hidden_required(self, authenticated_page, base_url):
-        page = authenticated_page
+    def test_editor_live_visibility_and_hidden_required(self, config_editor_page, base_url):
+        page = config_editor_page
         # Ein Tracker über den GESAMTEN Fluss (Editor- UND Event-Seite) — Szenario (d).
         errors = track_console_errors(page)
 
@@ -362,8 +362,8 @@ class TestFieldGroupVisibilityEndToEnd:
     Checks kommen ohne Event-Anlage aus.
     """
 
-    def test_solo_group_hides_completely_mixed_group_stays_visible(self, authenticated_page, base_url, e2e_env):
-        page = authenticated_page
+    def test_solo_group_hides_completely_mixed_group_stays_visible(self, config_editor_page, base_url, e2e_env):
+        page = config_editor_page
         errors = track_console_errors(page)
 
         names = {

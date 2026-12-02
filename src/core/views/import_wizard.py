@@ -2,8 +2,8 @@
 
 Alle Views tragen ``FacilityAdminRequiredMixin``: ein Masseningest legt in
 einem Schritt hunderte Klientendatensaetze an — konservativ bei der
-Anwendungsbetreuung. Kein Sudo-Mode (Konvention: Sudo nur bei PII-Export und
-Auth-Risiko), kein ``super_admin``-Zugriff (der hat keine Facility).
+Anwendungsbetreuung. Die Übernahme verlangt eine erneute Anmeldung im
+Sudo-Modus. Der Zugriff bleibt an eine Einrichtung gebunden.
 
 Zwei Muster ziehen sich durch alle pk-Views:
 
@@ -28,6 +28,7 @@ import logging
 from django.contrib import messages
 from django.core.exceptions import ValidationError
 from django.shortcuts import redirect, render
+from django.urls import reverse
 from django.utils.decorators import method_decorator
 from django.utils.translation import gettext_lazy as _
 from django.views import View
@@ -38,6 +39,7 @@ from core.models import ImportJob
 from core.services import import_engine
 from core.services.list_columns import creator_column_context
 from core.services.scoping import get_scoped_object
+from core.services.security import RequireSudoModeMixin
 from core.utils.ratelimit import ratelimit
 from core.views.mixins import FacilityAdminRequiredMixin
 from core.views.standard_table import StandardTableMixin
@@ -205,8 +207,11 @@ class ImportPreviewView(FacilityAdminRequiredMixin, View):
     ratelimit(key="user", rate=RATELIMIT_BULK_ACTION, method="POST", block=True),
     name="post",
 )
-class ImportCommitView(FacilityAdminRequiredMixin, View):
+class ImportCommitView(FacilityAdminRequiredMixin, RequireSudoModeMixin, View):
     """Schritt 4: Übernahme — nur nach fehlerfreiem Probelauf."""
+
+    def get_sudo_return_url(self):
+        return reverse("core:import_preview", kwargs={"pk": self.kwargs["pk"]})
 
     def post(self, request, pk):
         job = get_scoped_object(ImportJob, request, pk=pk)

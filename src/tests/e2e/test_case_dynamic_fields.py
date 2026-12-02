@@ -60,8 +60,8 @@ def _case_name(kind: str) -> str:
 class TestCaseDynamicFields:
     """Fall mit vorbelegter Person + Zusatzfeldern anlegen und im Detail lesen."""
 
-    def test_case_with_client_prefill_and_dynamic_fields(self, authenticated_page, base_url):
-        page = authenticated_page
+    def test_case_with_client_prefill_and_dynamic_fields(self, config_editor_page, base_url):
+        page = config_editor_page
         errors = track_console_errors(page)
 
         ft_plain = _case_name("ziel")  # text, unverschlüsselt
@@ -129,8 +129,8 @@ class TestEventPickerExcludesNonEventTypes:
     """Regressionswächter: der Ereignis-Picker bleibt auf ``entity_type=event``."""
 
     @pytest.mark.smoke
-    def test_event_form_hides_client_and_case_types(self, authenticated_page, base_url):
-        page = authenticated_page
+    def test_event_form_hides_client_and_case_types(self, config_editor_page, base_url):
+        page = config_editor_page
         client_type = _case_name("PersonTyp")
         case_type = _case_name("FallTyp")
         client_pk = _create_entity_doctype(page, base_url, client_type, "client")

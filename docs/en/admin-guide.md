@@ -1474,6 +1474,8 @@ The wizard has four steps:
 
 **Abort import** closes an open run and deletes its source file without importing domain data. Upload, successful commit, and abort are recorded in the audit log; the import overview retains the run's status, counters, and error report. When preparing the file, also observe the [formula protection and its round-trip limitation in § 2.11](#211-csv-import-and-export-formula-protection).
 
+**Commit import** requires Sudo mode. The preview opens again after you confirm your sign-in. Confirm the import from the preview.
+
 ---
 
 ---
@@ -2702,5 +2704,5 @@ Person anonymization clears these dynamic fields as well as related titles and g
 
 <!-- translation-source: docs/admin-guide.md -->
 <!-- translation-version: v0.99.12 -->
-<!-- source-hash: bd5d45e7de4b678ae8f38721a004ec767e428f90 -->
+<!-- source-hash: 0d8b2a5105dcdff760fee18be96d791b69ab78c8 -->
 <!-- translation-date: 2026-11-30 -->

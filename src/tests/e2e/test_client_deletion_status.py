@@ -182,13 +182,13 @@ class TestTrashAnonymizeAction:
 class TestConfigBlockerNamesTheWayOut:
     """Refs #1737 (A): der Lösch-Dialog zeigt den Papierkorb-Anteil + Ausweg."""
 
-    def test_document_type_delete_dialog_links_to_trash(self, staff_page, lead_page, authenticated_page, base_url):
+    def test_document_type_delete_dialog_links_to_trash(self, staff_page, lead_page, config_editor_page, base_url):
         # Person mit Personen-Dokumentationstyp in den Papierkorb bringen. Der
         # Seed legt nur ``entity_type=event``-Typen an, das Personen-Select auf
         # ``/clients/new/`` hat dann <2 Optionen — deshalb den Typ hier selbst
         # anlegen (Refs #1737 A), statt den Test auf den Seed hoffen zu lassen
         # (frueher: ``pytest.skip`` → der Test lief nie).
-        admin = authenticated_page
+        admin = config_editor_page
         doc_type_label = f"E2E-Blocker-Typ-{uuid.uuid4().hex[:6]}"
         _create_entity_doctype(admin, base_url, doc_type_label, "client")
 

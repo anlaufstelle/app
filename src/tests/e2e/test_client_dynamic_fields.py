@@ -268,8 +268,8 @@ def create_client(page, base_url, pseudonym) -> str:
 class TestClientDynamicFields:
     """Anlegen → Detail (Klartext) → Bearbeiten (Prefill) → Typwechsel (verwirft)."""
 
-    def test_client_dynamic_fields_full_roundtrip(self, authenticated_page, base_url):
-        page = authenticated_page
+    def test_client_dynamic_fields_full_roundtrip(self, config_editor_page, base_url):
+        page = config_editor_page
         # Ein Tracker über den GESAMTEN Fluss (Config-UI, Personen-Formular,
         # Detail, Ereignis-Picker) — 0 Konsolen-Errors deckt die CSP-Prüfung ab.
         errors = track_console_errors(page)
@@ -395,8 +395,8 @@ class TestClientDynamicFields:
 class TestInactiveAssignedClientType:
     """P7: der deaktivierte Ist-Typ übersteht Weg-und-Zurück im Select."""
 
-    def test_inactive_assigned_type_survives_switch_away_and_back(self, authenticated_page, base_url):
-        page = authenticated_page
+    def test_inactive_assigned_type_survives_switch_away_and_back(self, config_editor_page, base_url):
+        page = config_editor_page
         errors = track_console_errors(page)
 
         ft_own = _cli_name("wohnen")
@@ -507,8 +507,8 @@ class TestTypeChangeDiscardConfirm:
     Datenwirkung ohne Rückfrage. Geprüft wird beides — dass sie kommt, wenn
     etwas zu verlieren ist, und dass sie ausbleibt, wenn nicht."""
 
-    def test_confirm_only_when_values_are_at_risk_and_dismiss_keeps_data(self, authenticated_page, base_url):
-        page = authenticated_page
+    def test_confirm_only_when_values_are_at_risk_and_dismiss_keeps_data(self, config_editor_page, base_url):
+        page = config_editor_page
         errors = track_console_errors(page)
 
         ft_own = _cli_name("notiz")

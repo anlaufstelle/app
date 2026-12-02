@@ -65,9 +65,9 @@ def _db(e2e_env, expression):
 
 class TestFieldTypeChangeOfUsedTemplate:
     def test_text_to_file_is_rejected_text_to_textarea_is_allowed(
-        self, authenticated_page, base_url, e2e_env, occupied_templates
+        self, config_editor_page, base_url, e2e_env, occupied_templates
     ):
-        page = authenticated_page
+        page = config_editor_page
         url = f"{base_url}/config/field-templates/{occupied_templates['text']}/edit/"
         page.goto(url, wait_until="domcontentloaded")
         page.select_option("select[name='field_type']", "file")
@@ -106,9 +106,9 @@ class TestDeactivateUsedRequiredField:
         page.wait_for_url(re.compile(r"/config/field-templates/$"), timeout=10000)
 
     def test_deactivated_required_field_is_missing_but_value_survives_and_returns(
-        self, authenticated_page, base_url, e2e_env, occupied_templates
+        self, config_editor_page, base_url, e2e_env, occupied_templates
     ):
-        page = authenticated_page
+        page = config_editor_page
         marker = occupied_templates["marker"]
         edit_url = f"{base_url}/events/{occupied_templates['event']}/edit/"
 
@@ -176,9 +176,9 @@ class TestReactivationRespectsReportKey:
         page.wait_for_url(re.compile(r"/config/field-templates/$"), timeout=10000)
 
     def test_reactivation_is_refused_then_possible_after_replacement_is_deactivated(
-        self, authenticated_page, base_url, e2e_env, replaced_report_key
+        self, config_editor_page, base_url, e2e_env, replaced_report_key
     ):
-        page = authenticated_page
+        page = config_editor_page
         marker = replaced_report_key["marker"]
         old = f"FieldTemplate.objects.get(pk='{replaced_report_key['old']}').is_active"
 

@@ -12,6 +12,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Security
 
+- **Passwortabfrage vor Konfigurationsänderungen** (#2782) — Schreibende Änderungen an Dokumentationstypen, Feldvorlagen und Feldzuordnungen sowie das Übernehmen eines CSV-Imports erfordern eine aktuelle Sudo-Bestätigung. Listen, Typdetails und die Importvorschau lassen sich direkt öffnen.
 - **Härtungen aus der Code-Prüfung** (#2933) — Konfliktmeldungen der Aufbewahrungsübersicht werden maskiert eingesetzt, abgelehnte Aktionen melden ihren Grund als reinen Text. Eine ungültige Absenderadresse aus dem Proxy-Kopf fällt auf die Verbindungsadresse zurück.
 - **Datenschutz bei Sentry-Fehlern** (#2725) — Fehlerereignisse übermitteln den Ausnahmetyp, während der Ausnahmetext vor dem Versand maskiert wird. Das schützt Pseudonyme und Freitext in Fehlermeldungen.
 

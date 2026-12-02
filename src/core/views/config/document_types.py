@@ -50,8 +50,10 @@ from core.services.dynamic_data import remove_restricted_fields
 from core.services.dynamic_protection import ConfigurationRewriteTimeoutError, interactive_configuration_rewrite
 from core.services.events import evaluate_tally_eligibility
 from core.services.knowledge_schema import FIELD_TYPES
+from core.services.security import RequireSudoModeMixin
 from core.utils.ratelimit import ratelimit
 from core.views.config._context import board_context, condition_board_context, field_usage_context
+from core.views.config._sudo import SudoFieldBoardView
 from core.views.mixins import (
     FacilityAdminRequiredMixin,
     HTMXPartialMixin,
@@ -200,7 +202,7 @@ class ConfigDocumentTypeListView(FacilityAdminRequiredMixin, StandardTableMixin,
         return self.render_htmx_or_full(context)
 
 
-class ConfigDocumentTypeCreateView(FacilityAdminRequiredMixin, View):
+class ConfigDocumentTypeCreateView(FacilityAdminRequiredMixin, RequireSudoModeMixin, View):
     """Neuen Dokumentationstyp anlegen (system_type nur hier editierbar)."""
 
     def get(self, request):
@@ -292,7 +294,7 @@ class ConfigDocumentTypeDetailView(FacilityAdminRequiredMixin, View):
         return {**context, "data_form": data_form, "hidden_fields": [all_fields[name] for name in restricted]}
 
 
-class ConfigDocumentTypeUpdateView(FacilityAdminRequiredMixin, View):
+class ConfigDocumentTypeUpdateView(FacilityAdminRequiredMixin, RequireSudoModeMixin, View):
     """Dokumentationstyp bearbeiten (system_type serverseitig unveränderbar)."""
 
     def get(self, request, pk):
@@ -330,7 +332,7 @@ class ConfigDocumentTypeUpdateView(FacilityAdminRequiredMixin, View):
         return render(request, FORM_TEMPLATE, context)
 
 
-class ConfigDocumentTypeDeleteView(FacilityAdminRequiredMixin, View):
+class ConfigDocumentTypeDeleteView(FacilityAdminRequiredMixin, RequireSudoModeMixin, View):
     """Löschen mit Referenz-Zähler-Vorschau; Blockade → Meldung + Redirect."""
 
     def get(self, request, pk):
@@ -396,7 +398,7 @@ class ConfigDocumentTypeDeleteView(FacilityAdminRequiredMixin, View):
 # ---------------------------------------------------------------------------
 
 
-class ConfigDocTypeFieldAddView(FacilityAdminRequiredMixin, View):
+class ConfigDocTypeFieldAddView(SudoFieldBoardView):
     """Ordnet eine Feldvorlage dem Dokumentationstyp zu (Board-Mutation)."""
 
     @method_decorator(ratelimit(key="user", rate=RATELIMIT_MUTATION, method="POST", block=True))
@@ -452,7 +454,7 @@ class ConfigDocTypeFieldAddView(FacilityAdminRequiredMixin, View):
         )
 
 
-class ConfigDocTypeFieldRemoveView(FacilityAdminRequiredMixin, View):
+class ConfigDocTypeFieldRemoveView(FacilityAdminRequiredMixin, RequireSudoModeMixin, View):
     """Zeigt die Auswirkungen und entfernt anschließend die Feldzuordnung."""
 
     def get(self, request, pk, dtf_pk):

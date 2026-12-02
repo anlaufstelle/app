@@ -19,7 +19,7 @@ import uuid
 import pytest
 from playwright.sync_api import expect
 
-from ._helpers import enter_sudo_mode, track_console_errors
+from ._helpers import SEED_PASSWORD, do_real_login, enter_sudo_mode, track_console_errors
 
 pytestmark = pytest.mark.e2e
 
@@ -286,13 +286,13 @@ def _group_order(page) -> list[str]:
 class TestConfigReachableNoConsoleErrors:
     """Config-Flächen sind für die Anwendungsbetreuung erreichbar und CSP-sauber."""
 
-    def test_config_pages_have_no_console_errors(self, authenticated_page, base_url):
+    def test_config_pages_have_no_console_errors(self, config_editor_page, base_url):
         """Liste (DocType + FieldTemplate) und eine Detail-Seite: 0 Konsolen-Errors.
 
         CSP-Violations tauchen als Konsolen-``error`` auf — der Verifikationspunkt
         aus [#1056] für „keine CSP-Verstöße" auf der neuen Config-UI.
         """
-        page = authenticated_page
+        page = config_editor_page
         errors = track_console_errors(page)
 
         for path in (DOCTYPE_LIST, FIELDTEMPLATE_LIST):
@@ -347,8 +347,32 @@ class TestConfigRolePermissions:
 class TestDocumentTypeCrud:
     """Anlegen → Liste → Bearbeiten (system_type disabled) → Löschen."""
 
-    def test_document_type_search_uses_the_shared_table_frame(self, authenticated_page, base_url):
-        page = authenticated_page
+    def test_edit_resumes_after_sudo(self, page, base_url):
+        do_real_login(page, base_url, username="admin")
+        page.goto(f"{base_url}{DOCTYPE_LIST}", wait_until="domcontentloaded")
+        row = page.get_by_test_id("doctype-row").filter(
+            has=page.get_by_test_id("doctype-name").get_by_text("Kontakt", exact=True)
+        )
+        row.get_by_test_id("doctype-detail-link").click()
+        edit = page.get_by_test_id("doctype-edit-link")
+        edit_path = edit.get_attribute("href")
+        assert edit_path
+        edit.click()
+
+        sudo_form = page.locator('form:has(input[name="password"])')
+        expect(sudo_form.locator('input[name="next"]')).to_have_value(edit_path)
+        sudo_form.locator('input[name="password"]').fill(SEED_PASSWORD)
+        sudo_form.locator('button[type="submit"]').click()
+        edit_url = f"{base_url}{edit_path}"
+        expect(page).to_have_url(edit_url)
+        expect(page.locator("#id_name")).to_have_value("Kontakt")
+
+        page.goto(edit_url, wait_until="domcontentloaded")
+        expect(page).to_have_url(edit_url)
+        expect(page.locator("#id_name")).to_have_value("Kontakt")
+
+    def test_document_type_search_uses_the_shared_table_frame(self, config_editor_page, base_url):
+        page = config_editor_page
         for width in (1440, 390):
             page.set_viewport_size({"width": width, "height": 900})
             page.goto(f"{base_url}{DOCTYPE_LIST}", wait_until="domcontentloaded")
@@ -365,8 +389,8 @@ class TestDocumentTypeCrud:
             table.get_by_test_id("configure-list-columns").click()
             expect(page.get_by_role("heading", name="Ansicht anpassen")).to_be_visible()
 
-    def test_doctype_crud_roundtrip(self, authenticated_page, base_url):
-        page = authenticated_page
+    def test_doctype_crud_roundtrip(self, config_editor_page, base_url):
+        page = config_editor_page
         name = _cfg_name("DT")
         pk = _create_doctype(page, base_url, name)
         new_name = f"{name}-edit"
@@ -395,8 +419,8 @@ class TestDocumentTypeCrud:
         finally:
             _delete_doctype(page, base_url, pk)
 
-    def test_document_type_draft_dependencies_on_mobile(self, authenticated_page, base_url):
-        page = authenticated_page
+    def test_document_type_draft_dependencies_on_mobile(self, config_editor_page, base_url):
+        page = config_editor_page
         page.set_viewport_size({"width": 390, "height": 844})
         page.goto(f"{base_url}{DOCTYPE_LIST}new/", wait_until="domcontentloaded")
         page.wait_for_function("!!document.querySelector('[data-document-type-form]')?._x_dataStack")
@@ -435,10 +459,10 @@ class TestDocumentTypeCrud:
         expect(page.locator("[data-tally-roles]")).to_be_visible()
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
 
-    def test_ban_system_type_prefills_and_requires_the_minimum_stage(self, authenticated_page, base_url):
+    def test_ban_system_type_prefills_and_requires_the_minimum_stage(self, config_editor_page, base_url):
         """A ban names a person: choosing the system type pre-fills "Nur Pseudonym"
         and marks the stage as required; clearing it on edit is refused once."""
-        page = authenticated_page
+        page = config_editor_page
         name = _cfg_name("DT-BAN")
         pk = None
         try:
@@ -476,9 +500,9 @@ class TestDocumentTypeCrud:
             if pk:
                 _delete_doctype(page, base_url, pk)
 
-    def test_icon_color_and_sort_order_roundtrip(self, authenticated_page, base_url):
+    def test_icon_color_and_sort_order_roundtrip(self, config_editor_page, base_url):
         """Manuell zuerst auf Port 8844 gepruefter Darstellungs-Workflow (#1886)."""
-        page = authenticated_page
+        page = config_editor_page
         errors = track_console_errors(page)
         name = _cfg_name("DT-PRESENTATION")
         pk = None
@@ -520,9 +544,9 @@ class TestDocumentTypeCrud:
             if pk:
                 _delete_doctype(page, base_url, pk)
 
-    def test_tally_opt_in_controls_zeitstrom_visibility(self, authenticated_page, staff_page, base_url):
+    def test_tally_opt_in_controls_zeitstrom_visibility(self, config_editor_page, staff_page, base_url):
         """Die fachliche Config-UI schaltet einen geeigneten Typ in der Strichliste ein und aus."""
-        admin = authenticated_page
+        admin = config_editor_page
         admin_errors = track_console_errors(admin)
         staff_errors = track_console_errors(staff_page)
         name = _cfg_name("Tally")
@@ -583,8 +607,8 @@ class TestDocumentTypeEntityScopedFields:
     ausgenommen. Die Sensibilität gilt für jeden dieser Entitätstypen.
     """
 
-    def test_scoped_fields_toggle_and_values_survive_saving(self, authenticated_page, base_url):
-        page = authenticated_page
+    def test_scoped_fields_toggle_and_values_survive_saving(self, config_editor_page, base_url):
+        page = config_editor_page
         errors = track_console_errors(page)
         name = _cfg_name("Scope")
         pk = None
@@ -673,8 +697,8 @@ class TestFieldTemplateCrud:
     def _row(self, page, name):
         return page.locator(f'[data-testid="fieldtemplate-row"]:has-text("{name}")')
 
-    def test_fieldtemplate_create_toggle_delete(self, authenticated_page, base_url):
-        page = authenticated_page
+    def test_fieldtemplate_create_toggle_delete(self, config_editor_page, base_url):
+        page = config_editor_page
         name = _cfg_name("FT")
         expected_slug = name.lower()  # keine Umlaute → slugify == lower()
         created = False
@@ -727,12 +751,12 @@ class TestFieldTemplateCrud:
                 except Exception:
                     pass
 
-    def test_select_options_editor_roundtrip_and_expert_validation(self, authenticated_page, base_url):
+    def test_select_options_editor_roundtrip_and_expert_validation(self, config_editor_page, base_url):
         """Zeileneditor → Persistenz → Expertinnen-Fallback (#1875).
 
         Der Ablauf wurde vor diesem E2E-Test manuell auf Port 8844 geprüft.
         """
-        page = authenticated_page
+        page = config_editor_page
         errors = track_console_errors(page)
         name = _cfg_name("FT-OPTIONS")
         created = False
@@ -789,8 +813,8 @@ class TestFieldTemplateCrud:
                 except Exception:
                     pass
 
-    def test_field_template_dependencies_keep_draft_values(self, authenticated_page, base_url):
-        page = authenticated_page
+    def test_field_template_dependencies_keep_draft_values(self, config_editor_page, base_url):
+        page = config_editor_page
         page.set_viewport_size({"width": 390, "height": 844})
         page.goto(f"{base_url}{FIELDTEMPLATE_LIST}new/")
         field_type = page.locator("#id_field_type")
@@ -848,13 +872,13 @@ class TestFieldTemplateCrud:
         expect(filterable).to_be_checked()
         assert page.locator("body").evaluate("(element) => element.scrollWidth") <= 390
 
-    def test_seed_template_delete_is_blocked(self, authenticated_page, base_url):
+    def test_seed_template_delete_is_blocked(self, config_editor_page, base_url):
         """Seed-Vorlage „Dauer" ist in mehreren Typen zugeordnet → Löschen blockiert.
 
         Blocker-Seite zeigt Gründe, Löschbutton ist disabled — Abbruch, es wird
         NICHTS gelöscht (Seed-Zustand bleibt unberührt).
         """
-        page = authenticated_page
+        page = config_editor_page
         page.goto(f"{base_url}{FIELDTEMPLATE_LIST}?q=Dauer", wait_until="domcontentloaded")
         row = page.locator('[data-testid="fieldtemplate-row"]:has-text("Dauer")').first
         expect(row).to_be_visible(timeout=10000)
@@ -874,8 +898,8 @@ class TestFieldTemplateCrud:
 class TestFieldBoard:
     """Gruppe anlegen → Feld zuordnen → Gruppe umbenennen → Feld entfernen → Gruppe löschen."""
 
-    def test_field_board_group_and_field_lifecycle(self, authenticated_page, base_url):
-        page = authenticated_page
+    def test_field_board_group_and_field_lifecycle(self, config_editor_page, base_url):
+        page = config_editor_page
         pk = _create_doctype(page, base_url, _cfg_name("DT-BOARD"))
         try:
             group = _cfg_name("GRP")
@@ -942,8 +966,8 @@ class TestFieldBoardKeepsFocusPlace:
             timeout=30000,
         )
 
-    def test_assigning_a_field_does_not_move_focus_to_the_preview(self, authenticated_page, base_url):
-        page = authenticated_page
+    def test_assigning_a_field_does_not_move_focus_to_the_preview(self, config_editor_page, base_url):
+        page = config_editor_page
         pk = _create_doctype(page, base_url, _cfg_name("DT-FOCUS"))
         try:
             group = _cfg_name("GRP")
@@ -1027,8 +1051,8 @@ class TestFieldBoardKeepsFocusPlace:
         self._wait_for_preview_settled(page)
         page.wait_for_timeout(300)
 
-    def test_assigning_a_field_by_mouse_keeps_focus_and_view_at_the_field_board(self, authenticated_page, base_url):
-        page = authenticated_page
+    def test_assigning_a_field_by_mouse_keeps_focus_and_view_at_the_field_board(self, config_editor_page, base_url):
+        page = config_editor_page
         pk = None
         try:
             pk, group, before = self._prepare_small_window(page, base_url)
@@ -1039,8 +1063,8 @@ class TestFieldBoardKeepsFocusPlace:
             if pk:
                 _delete_doctype(page, base_url, pk)
 
-    def test_assigning_a_field_by_keyboard_keeps_focus_and_view_at_the_field_board(self, authenticated_page, base_url):
-        page = authenticated_page
+    def test_assigning_a_field_by_keyboard_keeps_focus_and_view_at_the_field_board(self, config_editor_page, base_url):
+        page = config_editor_page
         pk = None
         try:
             pk, group, before = self._prepare_small_window(page, base_url)
@@ -1057,8 +1081,8 @@ class TestFieldBoardKeepsFocusPlace:
             if pk:
                 _delete_doctype(page, base_url, pk)
 
-    def test_adding_a_group_by_mouse_keeps_focus_and_view_at_the_field_board(self, authenticated_page, base_url):
-        page = authenticated_page
+    def test_adding_a_group_by_mouse_keeps_focus_and_view_at_the_field_board(self, config_editor_page, base_url):
+        page = config_editor_page
         pk = None
         try:
             pk, _group, before = self._prepare_small_window(page, base_url)
@@ -1069,8 +1093,8 @@ class TestFieldBoardKeepsFocusPlace:
             if pk:
                 _delete_doctype(page, base_url, pk)
 
-    def test_adding_a_group_by_keyboard_keeps_focus_and_view_at_the_field_board(self, authenticated_page, base_url):
-        page = authenticated_page
+    def test_adding_a_group_by_keyboard_keeps_focus_and_view_at_the_field_board(self, config_editor_page, base_url):
+        page = config_editor_page
         pk = None
         try:
             pk, _group, before = self._prepare_small_window(page, base_url)
@@ -1094,7 +1118,7 @@ class TestFieldBoardKeepsFocusPlace:
 class TestFieldBoardDragAndDrop:
     """Gruppen-Reorder + Cross-Gruppen-Feld-Move, beide ueber die native Maus-Sequenz."""
 
-    def test_group_reorder_persists(self, authenticated_page, base_url):
+    def test_group_reorder_persists(self, config_editor_page, base_url):
         """(a) Gruppen-Reihenfolge tauschen → nach Reload persistiert.
 
         Refs #1855: Hier stand bis zur 0.94-Welle ein ``xfail`` — der Test
@@ -1108,7 +1132,7 @@ class TestFieldBoardDragAndDrop:
         Zwischen-``dragover``-Schritte sieht. Deshalb derselbe Weg auch hier,
         und der Marker faellt weg.
         """
-        page = authenticated_page
+        page = config_editor_page
         pk = _create_doctype(page, base_url, _cfg_name("DT-DND-G"))
         try:
             g1 = _add_group(page, _cfg_name("A"))
@@ -1132,7 +1156,7 @@ class TestFieldBoardDragAndDrop:
         finally:
             _delete_doctype(page, base_url, pk)
 
-    def test_move_field_across_groups_persists(self, authenticated_page, base_url):
+    def test_move_field_across_groups_persists(self, config_editor_page, base_url):
         """(b) Feld per Maus-Sequenz in die andere Gruppe → nach Reload persistiert.
 
         Cross-Container-Move über die native Maus-Sequenz (mouse.down auf dem
@@ -1143,7 +1167,7 @@ class TestFieldBoardDragAndDrop:
         (tief in deren Feld-Liste) — ein eindeutiges Drop-Ziel, unabhängig davon,
         ob die Zielgruppe ober- oder unterhalb der Quelle liegt.
         """
-        page = authenticated_page
+        page = config_editor_page
         pk = _create_doctype(page, base_url, _cfg_name("DT-DND-M"))
         try:
             src = _cfg_name("SRC")
@@ -1169,9 +1193,9 @@ class TestFieldBoardDragAndDrop:
         finally:
             _delete_doctype(page, base_url, pk)
 
-    def test_move_free_field_into_group_persists(self, authenticated_page, base_url):
+    def test_move_free_field_into_group_persists(self, config_editor_page, base_url):
         """(c) Freies Top-Level-Feld per Maus-Sequenz in eine Gruppe → persistiert (#1713)."""
-        page = authenticated_page
+        page = config_editor_page
         pk = _create_doctype(page, base_url, _cfg_name("DT-DND-FG"))
         try:
             dst = _cfg_name("DST")
@@ -1195,13 +1219,13 @@ class TestFieldBoardDragAndDrop:
         finally:
             _delete_doctype(page, base_url, pk)
 
-    def test_move_grouped_field_to_top_level_between_groups(self, authenticated_page, base_url):
+    def test_move_grouped_field_to_top_level_between_groups(self, config_editor_page, base_url):
         """(b) Feld aus Gruppe an Top-Level-Position ZWISCHEN zwei Gruppen (#1713).
 
         Der frühere „Lücken-Drop landet in der Nachbargruppe"-Effekt ist damit ein
         Feature: das Feld wird ein eigenständiger freier Block zwischen A und B.
         """
-        page = authenticated_page
+        page = config_editor_page
         pk = _create_doctype(page, base_url, _cfg_name("DT-DND-TL"))
         try:
             a = _cfg_name("A")
@@ -1365,8 +1389,8 @@ class TestEventFormInterleaving:
     """Ein Typ mit freiem Feld → Gruppe → freiem Feld rendert im Event-Formular
     interleaved (Gruppe ZWISCHEN den beiden freien Feldern)."""
 
-    def test_event_form_renders_interleaved_blocks(self, authenticated_page, base_url):
-        page = authenticated_page
+    def test_event_form_renders_interleaved_blocks(self, config_editor_page, base_url):
+        page = config_editor_page
         name = _cfg_name("DT-IL")
         pk = _create_doctype(page, base_url, name)
         try:
@@ -1409,9 +1433,9 @@ class TestReportBindingsAndSlugVisibility:
     ``to_be_visible``/``to_contain_text`` genügen ohne Swap-bewusste Waits.
     """
 
-    def test_doctype_detail_shows_report_bindings_only_for_event(self, authenticated_page, base_url):
+    def test_doctype_detail_shows_report_bindings_only_for_event(self, config_editor_page, base_url):
         """Wegwerf-Typ crisis/event → Badge sichtbar; entity_type=client → Abschnitt fehlt."""
-        page = authenticated_page
+        page = config_editor_page
         pk = _create_doctype(page, base_url, _cfg_name("DT-BIND"), system_type_value="crisis")
         client_pk = None
         try:
@@ -1437,9 +1461,9 @@ class TestReportBindingsAndSlugVisibility:
             if client_pk:
                 _delete_doctype(page, base_url, client_pk)
 
-    def test_doctype_without_binding_shows_explicit_empty_state(self, authenticated_page, base_url):
+    def test_doctype_without_binding_shows_explicit_empty_state(self, config_editor_page, base_url):
         """Ohne Berichtsschlüssel erscheint der Typ in keinem Bericht — ausdrücklich gesagt."""
-        page = authenticated_page
+        page = config_editor_page
         pk = _create_doctype(page, base_url, _cfg_name("DT-NOBIND"))
         try:
             page.goto(f"{base_url}{DOCTYPE_LIST}{pk}/", wait_until="domcontentloaded")
@@ -1449,14 +1473,14 @@ class TestReportBindingsAndSlugVisibility:
         finally:
             _delete_doctype(page, base_url, pk)
 
-    def test_fieldtemplate_edit_shows_report_binding(self, authenticated_page, base_url):
+    def test_fieldtemplate_edit_shows_report_binding(self, config_editor_page, base_url):
         """Seed-Feldvorlage „Dauer" (Slug ``dauer``) speist Beispiel: Beratungsstunden (E1).
 
         GET-only — der Slug ist facility-weit eindeutig (kein Wegwerf-Duplikat
         möglich), deshalb an der Seed-Vorlage selbst geprüft statt an einer neu
         angelegten. Mutiert den Seed-Bestand nicht (Modul-Konvention).
         """
-        page = authenticated_page
+        page = config_editor_page
         page.goto(f"{base_url}{FIELDTEMPLATE_LIST}?q=Dauer", wait_until="domcontentloaded")
         row = page.locator('[data-testid="fieldtemplate-row"]:has-text("Dauer")').first
         expect(row).to_be_visible(timeout=10000)
@@ -1466,7 +1490,7 @@ class TestReportBindingsAndSlugVisibility:
         expect(bindings).to_be_visible(timeout=10000)
         expect(bindings).to_contain_text("Beratungsstunden")
 
-    def test_report_key_select_is_editable_until_it_carries_a_value(self, authenticated_page, base_url):
+    def test_report_key_select_is_editable_until_it_carries_a_value(self, config_editor_page, base_url):
         """E3 (Refs #1849): das ``report_key``-Select traegt die Registry-Optionen,
         und NULL→gesetzt geht ueber die UI (Entscheid E-K).
 
@@ -1475,7 +1499,7 @@ class TestReportBindingsAndSlugVisibility:
         Bearbeitung setzt ihn. Danach ist das Feld gesperrt: derselbe Durchlauf
         zeigt beide Haelften der Regel.
         """
-        page = authenticated_page
+        page = config_editor_page
         pk = _create_doctype(page, base_url, _cfg_name("DT-RKEY"))
         try:
             page.goto(f"{base_url}{DOCTYPE_LIST}{pk}/edit/", wait_until="domcontentloaded")
@@ -1498,9 +1522,9 @@ class TestReportBindingsAndSlugVisibility:
         finally:
             _delete_doctype(page, base_url, pk)
 
-    def test_doctype_detail_and_list_show_slug(self, authenticated_page, base_url):
+    def test_doctype_detail_and_list_show_slug(self, config_editor_page, base_url):
         """Slug (E-F) sichtbar in Detail- UND Listenansicht, nicht editierbar."""
-        page = authenticated_page
+        page = config_editor_page
         name = _cfg_name("DT-SLUG")
         pk = _create_doctype(page, base_url, name)
         try:
@@ -1525,7 +1549,7 @@ class TestReportBindingsAndSlugVisibility:
 class TestAdminMgmtRegression:
     """Die neue Config-UI verdrängt den bestehenden Admin nicht."""
 
-    def test_admin_mgmt_reachable_as_admin(self, authenticated_page, base_url):
+    def test_admin_mgmt_reachable_as_admin(self, config_editor_page, base_url):
         """``/admin-mgmt/`` liefert als admin kein 5xx (Redirect im Sudo-Flow ist OK)."""
-        resp = authenticated_page.goto(f"{base_url}/admin-mgmt/", wait_until="domcontentloaded")
+        resp = config_editor_page.goto(f"{base_url}/admin-mgmt/", wait_until="domcontentloaded")
         assert resp.status < 500, f"admin-mgmt lieferte {resp.status}"

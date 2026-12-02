@@ -62,6 +62,8 @@ Die Entscheidung oben bleibt als historischer Stand erhalten. Mehrere ihrer Auss
 
 **Passkeys (ersetzt die Aussage „Keine Hardware-Token-Unterstützung"):** Passkeys und FIDO2-Sicherheitsschlüssel sind als zusätzlicher zweiter Faktor neben TOTP umgesetzt ([ADR-032](032-webauthn-passkeys-2fa.md)); TOTP bleibt der primäre Faktor, eine passwortlose Anmeldung gibt es nicht.
 
+**Schreibende Konfiguration.** Sudo schützt Änderungen an Dokumentationstypen, Feldvorlagen und ihren Zuordnungen sowie das Übernehmen eines CSV-Imports. Die Anwendungsbetreuung kann Listen, Typdetails und die Importvorschau direkt öffnen. #2782
+
 ## References
 
 - [`src/core/services/security/mfa.py`](../../src/core/services/security/mfa.py)

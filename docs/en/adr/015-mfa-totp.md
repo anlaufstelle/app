@@ -11,4 +11,6 @@ Anonymous backup-code unlocking uses 5/min per IP and 10/h per normalized userna
 <!-- translation-source: docs/adr/015-mfa-totp.md -->
 <!-- translation-version: v0.99.12 -->
 <!-- translation-date: 2026-10-23 -->
-<!-- source-hash: aca86ddd895399dff2e710b679b121cebfc44625 -->
+**Configuration changes.** Sudo protects writes to document types, field templates and their assignments, and committing a CSV import. Facility administrators can open lists, type details and the import preview directly. #2782
+
+<!-- source-hash: 42e98a2150529099f520aab4d5453646dfcd0c62 -->

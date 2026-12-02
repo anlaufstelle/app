@@ -18,6 +18,7 @@ from django.core.exceptions import ValidationError
 from django.db.models import Count
 from django.http import HttpResponseBadRequest
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 from django.utils.decorators import method_decorator
 from django.utils.translation import gettext_lazy as _
 from django.views import View
@@ -41,6 +42,7 @@ from core.services.saved_list_filters import (
     saved_filter_context,
     saved_filter_guard,
 )
+from core.services.security import RequireSudoModeMixin
 from core.utils.ratelimit import ratelimit
 from core.views.config._context import field_usage_context
 from core.views.mixins import (
@@ -141,7 +143,7 @@ class ConfigFieldTemplateListView(FacilityAdminRequiredMixin, PaginatedListMixin
         return self.render_htmx_or_full(context)
 
 
-class ConfigFieldTemplateCreateView(FacilityAdminRequiredMixin, View):
+class ConfigFieldTemplateCreateView(FacilityAdminRequiredMixin, RequireSudoModeMixin, View):
     """Neue Feldvorlage anlegen (Slug wird automatisch erzeugt)."""
 
     def get(self, request):
@@ -189,7 +191,7 @@ class ConfigFieldTemplateCreateView(FacilityAdminRequiredMixin, View):
         return render(request, FORM_TEMPLATE, {"form": form, "is_edit": False})
 
 
-class ConfigFieldTemplateUpdateView(FacilityAdminRequiredMixin, View):
+class ConfigFieldTemplateUpdateView(FacilityAdminRequiredMixin, RequireSudoModeMixin, View):
     """Feldvorlage bearbeiten (Slug read-only/unveränderbar)."""
 
     def get(self, request, pk):
@@ -249,7 +251,7 @@ class ConfigFieldTemplateUpdateView(FacilityAdminRequiredMixin, View):
         return render(request, FORM_TEMPLATE, context)
 
 
-class ConfigFieldTemplateDeleteView(FacilityAdminRequiredMixin, View):
+class ConfigFieldTemplateDeleteView(FacilityAdminRequiredMixin, RequireSudoModeMixin, View):
     """Löschen mit read-only Blocker-Vorschau; primär „stattdessen deaktivieren"."""
 
     def get(self, request, pk):
@@ -283,7 +285,7 @@ class ConfigFieldTemplateDeleteView(FacilityAdminRequiredMixin, View):
         return redirect("core:config_fieldtemplate_list")
 
 
-class ConfigFieldTemplateToggleActiveView(FacilityAdminRequiredMixin, View):
+class ConfigFieldTemplateToggleActiveView(FacilityAdminRequiredMixin, RequireSudoModeMixin, View):
     """Confirm deactivation and apply the explicitly requested activation state."""
 
     def get(self, request, pk):
@@ -299,6 +301,11 @@ class ConfigFieldTemplateToggleActiveView(FacilityAdminRequiredMixin, View):
             "core/config/field_templates/confirm_change.html",
             {"field_template": field_template, "is_condition_source": is_condition_source, **usage},
         )
+
+    def get_sudo_redirect_path(self, request):
+        if request.method == "POST" and request.POST.get("active") == "1":
+            return reverse("core:config_fieldtemplate_list")
+        return super().get_sudo_redirect_path(request)
 
     @method_decorator(ratelimit(key="user", rate=RATELIMIT_MUTATION, method="POST", block=True))
     def post(self, request, pk):

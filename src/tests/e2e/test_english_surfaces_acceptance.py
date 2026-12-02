@@ -30,7 +30,8 @@ from pathlib import Path
 import pytest
 
 from ._axe import run_axe, serious_or_critical
-from ._helpers import django_shell, track_console_errors
+from ._helpers import django_shell, enter_sudo_mode, track_console_errors
+from .conftest import _sync_storage_state
 
 pytestmark = pytest.mark.e2e
 
@@ -158,7 +159,14 @@ def _paths(who: str, ids: dict) -> list[str]:
 
 @pytest.mark.parametrize("who", ["staff", "lead", "admin"])
 def test_english_surfaces_are_translated_complete_and_fit(
-    who, browser, base_url, e2e_env, _staff_storage_state, _lead_storage_state, _login_storage_state
+    who,
+    browser,
+    base_url,
+    e2e_env,
+    _staff_storage_state,
+    _lead_storage_state,
+    _login_storage_state,
+    _storage_state_cache,
 ):
     username, state = {
         "staff": ("miriam", _staff_storage_state),
@@ -176,6 +184,10 @@ def test_english_surfaces_are_translated_complete_and_fit(
             ) as context:
                 page = context.new_page()
                 page.set_default_timeout(20000)
+                if who == "admin":
+                    enter_sudo_mode(page, base_url)
+                    _sync_storage_state(_storage_state_cache, username, context)
+                    state = context.storage_state()
                 errors = track_console_errors(page)
                 for path in _paths(who, ids):
                     response = page.goto(f"{base_url}{path}", wait_until="domcontentloaded")

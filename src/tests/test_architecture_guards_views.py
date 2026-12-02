@@ -45,9 +45,13 @@ class TestRateLimitOnAllMutations:
         from django.views.decorators.http import require_http_methods
         from django.views.generic.base import RedirectView
 
+        from core.services.security import RequireSudoModeMixin
         from core.utils.ratelimit import RATE_LIMIT_WRAPPER_CODE, AppliedRateLimit, RateLimit
         from core.views.attachments import BaseAttachmentDownloadView
+        from core.views.config._sudo import SudoFieldBoardView
+        from core.views.config.field_templates import ConfigFieldTemplateToggleActiveView
         from core.views.demo_scenarios import require_demo_mode
+        from core.views.import_wizard import ImportCommitView
         from core.views.mixins import ClientsOrLeadRequiredMixin, FeatureRequiredMixin, anonymous_session_required
 
         def dummy(*args, **kwargs):
@@ -69,6 +73,16 @@ class TestRateLimitOnAllMutations:
             FeatureRequiredMixin.dispatch: FeatureRequiredMixin,
             ClientsOrLeadRequiredMixin.dispatch: ClientsOrLeadRequiredMixin,
             BaseAttachmentDownloadView.dispatch: BaseAttachmentDownloadView,
+            RequireSudoModeMixin.dispatch: RequireSudoModeMixin,
+        }
+        default_sudo_return = RequireSudoModeMixin.get_sudo_return_url
+        default_sudo_redirect = RequireSudoModeMixin.get_sudo_redirect_path
+        # These hooks resolve destinations without handling the write or its rate limit.
+        verified_sudo_hooks = {
+            (default_sudo_return, default_sudo_redirect),
+            (SudoFieldBoardView.get_sudo_return_url, SudoFieldBoardView.get_sudo_redirect_path),
+            (default_sudo_return, ConfigFieldTemplateToggleActiveView.get_sudo_redirect_path),
+            (ImportCommitView.get_sudo_return_url, default_sudo_redirect),
         }
 
         def function(fn):
@@ -218,6 +232,11 @@ class TestRateLimitOnAllMutations:
                 owner = forwarding_dispatches.get(dispatch)
                 if owner is None or owner not in chain:
                     return None
+                if owner is RequireSudoModeMixin:
+                    hook_names = ("get_sudo_return_url", "get_sudo_redirect_path")
+                    hooks = tuple(inspect.getattr_static(cls, name) for name in hook_names)
+                    if kwargs.keys() & set(hook_names) or hooks not in verified_sudo_hooks:
+                        return None
                 # super() advances after its defining class, even when assigned in a child.
                 dispatch = next(
                     (vars(base)["dispatch"] for base in chain[chain.index(owner) + 1 :] if "dispatch" in vars(base)),

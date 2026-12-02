@@ -948,7 +948,7 @@ EXPECTATIONS = (
     E("core:system_compliance", "system", get=SUPER_ONLY),
     # ---- config (Formular-Konfiguration, M0, Refs #1056; facility_admin only) --
     E("core:config_doctype_list", "config", get=ADMIN_ONLY),
-    E("core:config_doctype_create", "config", get=ADMIN_ONLY, post=ADMIN_ONLY),
+    E("core:config_doctype_create", "config", get=ADMIN_ONLY, post=ADMIN_ONLY, sudo=True),
     E(
         "core:config_doctype_detail",
         "config",
@@ -963,6 +963,7 @@ EXPECTATIONS = (
         post=ADMIN_ONLY,
         url_kwargs=(("pk", "doc_type_contact.pk"),),
         idor=(("pk", "foreign_doc_type.pk"),),
+        sudo=True,
     ),
     E(
         "core:config_doctype_delete",
@@ -971,6 +972,7 @@ EXPECTATIONS = (
         post=ADMIN_ONLY,
         url_kwargs=(("pk", "doc_type_contact.pk"),),
         idor=(("pk", "foreign_doc_type.pk"),),
+        sudo=True,
     ),
     E("core:config_fieldtemplate_list", "config", get=ADMIN_ONLY),
     E("core:config_report_list", "config", get=ADMIN_ONLY),
@@ -1028,7 +1030,7 @@ EXPECTATIONS = (
         url_kwargs=(("pk", "authz_quick_template.pk"),),
         idor=(("pk", "foreign_quick_template.pk"),),
     ),
-    E("core:config_fieldtemplate_create", "config", get=ADMIN_ONLY, post=ADMIN_ONLY),
+    E("core:config_fieldtemplate_create", "config", get=ADMIN_ONLY, post=ADMIN_ONLY, sudo=True),
     E(
         "core:config_fieldtemplate_update",
         "config",
@@ -1036,6 +1038,7 @@ EXPECTATIONS = (
         post=ADMIN_ONLY,
         url_kwargs=(("pk", "field_template.pk"),),
         idor=(("pk", "foreign_field_template.pk"),),
+        sudo=True,
     ),
     E(
         "core:config_fieldtemplate_delete",
@@ -1044,6 +1047,7 @@ EXPECTATIONS = (
         post=ADMIN_ONLY,
         url_kwargs=(("pk", "field_template.pk"),),
         idor=(("pk", "foreign_field_template.pk"),),
+        sudo=True,
     ),
     E(
         "core:config_fieldtemplate_toggle",
@@ -1052,6 +1056,7 @@ EXPECTATIONS = (
         post=ADMIN_ONLY,
         url_kwargs=(("pk", "field_template.pk"),),
         idor=(("pk", "foreign_field_template.pk"),),
+        sudo=True,
     ),
     # M0 P6 (Refs #1056): Feld-Zuordnung + FieldGroup-Verwaltung im
     # DocumentType-Detail (HTMX-Board). facility_admin only; IDOR → fremder
@@ -1062,6 +1067,7 @@ EXPECTATIONS = (
         post=ADMIN_ONLY,
         url_kwargs=(("pk", "doc_type_contact.pk"),),
         idor=(("pk", "foreign_doc_type.pk"),),
+        sudo=True,
     ),
     E(
         "core:config_doctype_field_remove",
@@ -1070,6 +1076,7 @@ EXPECTATIONS = (
         post=ADMIN_ONLY,
         url_kwargs=(("pk", "doc_type_contact.pk"), ("dtf_pk", "doc_type_field.pk")),
         idor=(("pk", "foreign_doc_type.pk"), ("dtf_pk", "foreign_doc_type_field.pk")),
+        sudo=True,
     ),
     E(
         "core:config_fieldgroup_create",
@@ -1078,6 +1085,7 @@ EXPECTATIONS = (
         post=ADMIN_ONLY,
         url_kwargs=(("pk", "doc_type_contact.pk"),),
         idor=(("pk", "foreign_doc_type.pk"),),
+        sudo=True,
     ),
     E(
         "core:config_fieldgroup_update",
@@ -1086,6 +1094,7 @@ EXPECTATIONS = (
         post=ADMIN_ONLY,
         url_kwargs=(("pk", "doc_type_contact.pk"), ("group_pk", "field_group.pk")),
         idor=(("pk", "foreign_doc_type.pk"), ("group_pk", "foreign_field_group.pk")),
+        sudo=True,
     ),
     E(
         "core:config_fieldgroup_delete",
@@ -1093,6 +1102,7 @@ EXPECTATIONS = (
         post=ADMIN_ONLY,
         url_kwargs=(("pk", "doc_type_contact.pk"), ("group_pk", "field_group.pk")),
         idor=(("pk", "foreign_doc_type.pk"), ("group_pk", "foreign_field_group.pk")),
+        sudo=True,
     ),
     # M0 P7 (Refs #1056): Drag-and-Drop-Batch-Reorder. facility_admin only; der
     # IDOR-Lookup (fremder doc_type → 404) läuft VOR jeder Payload-Prüfung. Ein
@@ -1104,6 +1114,7 @@ EXPECTATIONS = (
         post=ADMIN_ONLY,
         url_kwargs=(("pk", "doc_type_contact.pk"),),
         idor=(("pk", "foreign_doc_type.pk"),),
+        sudo=True,
     ),
     E(
         "core:config_reorder_fields",
@@ -1111,6 +1122,7 @@ EXPECTATIONS = (
         post=ADMIN_ONLY,
         url_kwargs=(("pk", "doc_type_contact.pk"),),
         idor=(("pk", "foreign_doc_type.pk"),),
+        sudo=True,
     ),
     E(
         "core:config_move_field",
@@ -1118,6 +1130,7 @@ EXPECTATIONS = (
         post=ADMIN_ONLY,
         url_kwargs=(("pk", "doc_type_contact.pk"),),
         idor=(("pk", "foreign_doc_type.pk"),),
+        sudo=True,
     ),
     # M1 P6 (Refs #1057): Regel-Editor für bedingte Feldsichtbarkeit. facility_admin
     # only; IDOR (fremder doc_type/condition → 404) läuft VOR jeder Payload-Prüfung.
@@ -1130,6 +1143,7 @@ EXPECTATIONS = (
         post=ADMIN_ONLY,
         url_kwargs=(("pk", "doc_type_contact.pk"),),
         idor=(("pk", "foreign_doc_type.pk"),),
+        sudo=True,
     ),
     E(
         "core:config_condition_update",
@@ -1138,6 +1152,7 @@ EXPECTATIONS = (
         post=ADMIN_ONLY,
         url_kwargs=(("pk", "doc_type_contact.pk"), ("condition_pk", "field_condition.pk")),
         idor=(("pk", "foreign_doc_type.pk"), ("condition_pk", "foreign_field_condition.pk")),
+        sudo=True,
     ),
     E(
         "core:config_condition_delete",
@@ -1145,6 +1160,7 @@ EXPECTATIONS = (
         post=ADMIN_ONLY,
         url_kwargs=(("pk", "doc_type_contact.pk"), ("condition_pk", "field_condition.pk")),
         idor=(("pk", "foreign_doc_type.pk"), ("condition_pk", "foreign_field_condition.pk")),
+        sudo=True,
     ),
     E(
         "core:config_condition_value_input",
@@ -1367,6 +1383,7 @@ EXPECTATIONS = (
         post=ADMIN_ONLY,
         url_kwargs=(("pk", "import_job.pk"),),
         idor=(("pk", "foreign_import_job.pk"),),
+        sudo=True,
     ),
     E(
         "core:import_abort",

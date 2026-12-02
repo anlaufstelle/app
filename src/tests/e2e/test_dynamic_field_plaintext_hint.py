@@ -101,9 +101,9 @@ class TestDynamicFieldPlaintextHintAcrossEntities:
         ],
     )
     def test_hint_present_without_duplication_on_create_form(
-        self, authenticated_page, base_url, entity_type, create_path, select_entity
+        self, config_editor_page, base_url, entity_type, create_path, select_entity
     ):
-        page = authenticated_page
+        page = config_editor_page
         errors = track_console_errors(page)
 
         ft_no_help = _hint_name("kein-hilfetext")  # text, ohne help_text
@@ -173,8 +173,8 @@ class TestDynamicFieldPlaintextHintOnEdit:
     Rendering-Komponente ``components/_form_field.html`` fuer alle drei
     Entitaeten, siehe Modul-Docstring)."""
 
-    def test_hint_present_on_client_edit_form(self, authenticated_page, base_url):
-        page = authenticated_page
+    def test_hint_present_on_client_edit_form(self, config_editor_page, base_url):
+        page = config_editor_page
         errors = track_console_errors(page)
 
         ft_no_help = _hint_name("edit-kein-hilfetext")

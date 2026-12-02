@@ -39,6 +39,7 @@ from core.views.config._context import (
     operator_input_context_for_form,
     prepare_condition_form,
 )
+from core.views.config._sudo import SudoFieldBoardView
 from core.views.mixins import FacilityAdminRequiredMixin, htmx_absage
 
 logger = logging.getLogger(__name__)
@@ -116,7 +117,7 @@ class ConditionBoardView(FacilityAdminRequiredMixin, View):
 # ---------------------------------------------------------------------------
 
 
-class ConditionCreateView(FacilityAdminRequiredMixin, View):
+class ConditionCreateView(SudoFieldBoardView):
     """Legt eine Feldbedingung für den Dokumentationstyp an (Board-Mutation).
 
     GET rendert das Neu-Formular für die beiden Board-Affordanzen (Plan § 5):
@@ -177,7 +178,7 @@ class ConditionCreateView(FacilityAdminRequiredMixin, View):
         return condition_board_response(request, doc_type, message=_("Bedingung wurde angelegt."))
 
 
-class ConditionUpdateView(FacilityAdminRequiredMixin, View):
+class ConditionUpdateView(SudoFieldBoardView):
     """Bearbeitet eine bestehende Feldbedingung (GET = Formular, POST = speichern)."""
 
     def get(self, request, pk, condition_pk):
@@ -258,7 +259,7 @@ class ConditionUpdateView(FacilityAdminRequiredMixin, View):
         return condition_board_response(request, doc_type, error=_("Die Bedingung konnte nicht gespeichert werden."))
 
 
-class ConditionDeleteView(FacilityAdminRequiredMixin, View):
+class ConditionDeleteView(SudoFieldBoardView):
     """Löscht eine Feldbedingung (Board-Mutation)."""
 
     @method_decorator(ratelimit(key="user", rate=RATELIMIT_MUTATION, method="POST", block=True))

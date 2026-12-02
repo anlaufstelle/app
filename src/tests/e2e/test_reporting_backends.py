@@ -23,7 +23,7 @@ import re
 import pytest
 from playwright.sync_api import expect
 
-from ._helpers import django_shell, track_console_errors, wait_until_htmx_bound
+from ._helpers import django_shell, enter_sudo_mode, track_console_errors, wait_until_htmx_bound
 
 pytestmark = pytest.mark.e2e
 
@@ -183,6 +183,7 @@ def test_report_board_warning_disappears_once_a_field_feeds_the_report(authentic
             "0 Bindungen. Dieser Bericht zeigt nur Nullen."
         )
 
+        enter_sudo_mode(page, base_url)
         page.goto(f"{base_url}/config/field-templates/{template_pk}/edit/", wait_until="domcontentloaded")
         page.get_by_label("Berichtsschlüssel").select_option("quantity_units")
         page.get_by_role("button", name="Speichern", exact=True).click()

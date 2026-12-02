@@ -1475,6 +1475,8 @@ Der Assistent führt durch vier Schritte:
 
 Mit **Import abbrechen** schließen Sie einen noch offenen Lauf und löschen dessen Quelldatei, ohne Fachdaten zu übernehmen. Upload, erfolgreiche Übernahme und Abbruch werden im Audit-Log protokolliert; die Importübersicht bewahrt Status, Zähler und Fehlerbericht des Laufs. Beachten Sie beim Vorbereiten der Datei außerdem den [Formelschutz und seine Round-trip-Grenze aus § 2.11](#211-csv-import-und--export-formelschutz).
 
+**Import übernehmen** verlangt den Sudo-Modus. Nach der erneuten Anmeldung erscheint der Probelauf wieder. Bestätigen Sie dort die Übernahme.
+
 ---
 
 ## 3. Backup und Wiederherstellung
