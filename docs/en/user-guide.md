@@ -389,7 +389,7 @@ The other tables, such as the audit log, files, trash and statistics, use the sa
 
 In People, Contacts, Cases, field templates, documentation types, **Quick templates**, the audit log, data import, **Access**, **Editorial** and **Files**, the **ID** opens the entry; titles, pseudonyms and names appear as text in the row. The ID shows the first eight characters of the identifier; the full identifier appears when you hover over it with the mouse. In **Access** it is a sequential number. Screen readers announce the shortened ID together with the entry, for example with the pseudonym or “Contact on …”. In **Files** the ID opens the person, case or event the file belongs to; the download remains a separate button. In the trash lists and the system administration tables the ID is not a link.
 
-**Back to where you came from:** If you open an entry from a list, a detail page, search, Knowledge, Help or an overview in Data protection, Statistics, Management or the system area, the back link at the top of the page returns there, with that page's filters. If that page is the previous entry in the browser history, you also return to your earlier scroll position. If you came from a form or from outside the application, the back link leads to the page's fixed target, for example to the Timeline after saving a contact.
+**Back to where you came from:** If you open an entry from the home page (at `/` or `/start/`), a list, a detail page, search, Knowledge, Help or an overview in Data protection, Statistics, Management or the system area, the back link at the top of the page returns there, with that page's filters. If that page is the previous entry in the browser history, you also return to your earlier scroll position. If you came from a form or from outside the application, the back link leads to the page's fixed target, for example to the Timeline after saving a contact.
 
 ### Sorting the complete results list
 
@@ -1455,5 +1455,5 @@ Phone, email, date and address patterns are detected heuristically and locally o
 
 <!-- translation-source: docs/user-guide.md -->
 <!-- translation-version: v0.99.12 -->
-<!-- source-hash: 4a8833eae980e70fefcf8afb143a4be93ecaf8c6 -->
+<!-- source-hash: 98b4c9fe7fcc9e933f6226e8555d352165ba327d -->
 <!-- translation-date: 2026-12-03 -->
