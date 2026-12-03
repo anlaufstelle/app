@@ -71,7 +71,7 @@ class TestObjectLimit:
 @pytest.mark.postgres
 @pytest.mark.django_db(transaction=True)
 class TestAppRoleScope:
-    """The service runs under the app role without BYPASSRLS ( of #2827)."""
+    """The service runs under the app role without BYPASSRLS (Refs #2827)."""
 
     def test_own_facility_is_written_and_a_foreign_one_is_refused(
         self,

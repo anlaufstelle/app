@@ -92,7 +92,7 @@ def test_goal_and_milestone_budgets_are_exported_and_anonymized(case_open, staff
     personal = export_client_data(person, facility, admin_user)["outcome_goals"][0]
     assert (personal["time_budget_minutes"], personal["milestones"][0]["time_budget_minutes"]) == (120, 75)
     pdf = render_client_export_html(person, facility, admin_user)
-    # of #2799: the access report shows budgets in hours and minutes like the case file.
+    # Refs #2799: the access report shows budgets in hours and minutes like the case file.
     assert "2 Std. 0 Min." in pdf and "1 Std. 15 Min." in pdf
     assert "120 Min." not in pdf and "75 Min." not in pdf
     exported = build_facility_export(facility, with_file_hashes=False)["entities"]["goals"][0]

@@ -614,7 +614,7 @@ def test_closed_period_stays_the_same_when_a_goal_is_achieved_later(staff_user, 
 
 
 def test_single_person_at_an_achieved_goal_is_not_published_as_its_own_row(case_open, settings_obj, date_range):
-    """K0-b: a category with fewer than k persons is hidden even with k contacts ( of #2799)."""
+    """K0-b: a category with fewer than k persons is hidden even with k contacts (Refs #2799)."""
     facility = case_open.facility
     settings_obj.k_anonymity_threshold = 5
     settings_obj.save(update_fields=["k_anonymity_threshold"])

@@ -85,7 +85,7 @@ def test_one_contact_query_for_all_budgeted_cases(
 def test_list_shows_budget_values_in_hours_and_minutes(
     client, staff_user, client_identified, settings_obj, doc_type_contact
 ):
-    """Table cells and mobile cards use the case-file format (Refs #2805 of #2799)."""
+    """Table cells and mobile cards use the case-file format (Refs #2805, #2799)."""
     facility = staff_user.facility
     settings_obj.feature_time_budget = True
     settings_obj.save(update_fields=["feature_time_budget"])
