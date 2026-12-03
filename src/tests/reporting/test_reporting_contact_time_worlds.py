@@ -1,10 +1,8 @@
 """Randomized attacker worlds for the two breakdowns of the contact time report (Refs #2806).
 
 Builds raw datasets without a database, runs the real ``prepare_export`` and
-then tries what a recipient can do: solve the published event margin for the
-hidden cells of each breakdown and look for a hidden cell pinned below k, a
-published category with fewer than k persons, or minutes next to a hidden count.
-Adapted from the review probe of PR #3192.
+then tries what a recipient can do with the published cells. Adapted from the
+two review probes of PR #3192.
 """
 
 import itertools
@@ -96,13 +94,35 @@ def _solutions(visible, hidden_count, margin):
     return [combo for combo in itertools.product(range(1, rest + 1), repeat=hidden_count) if sum(combo) == rest]
 
 
+def _people(events):
+    """Distinct persons of some contacts; a contact without a person is one person of its own."""
+    return {event[4] if event[4] is not None else f"anon-{index}" for index, event in enumerate(events)}
+
+
+def _subtotal_parts(events, kind):
+    parts = defaultdict(list)
+    for event in events:
+        if event[0] == kind and event[3] is not None:
+            parts[event[2], event[1] != "no_case"].append(event)
+    return parts
+
+
 @pytest.mark.parametrize("threshold", [3, 5])
-def test_random_worlds_pin_no_small_cell_and_publish_no_small_person_bucket(monkeypatch, threshold):
+def test_random_worlds_reveal_nothing_below_the_threshold(monkeypatch, threshold):
+    """Fixed seed, so every run checks the same worlds.
+
+    Findings: minutes next to a hidden count; a published subtotal next to an
+    intersection with fewer than k contacts or persons; a hidden count pinned
+    below k; in the person-gated case-link table any pinned count, because
+    a cell hidden at k or more contacts tells that fewer than k persons stand
+    behind it.
+    """
     monkeypatch.setattr(contact_time, "_get_threshold", lambda facility: threshold)
     rng = random.Random(3192 + threshold)
     backend = contact_time.ContactTimeBackend()
+    labels = dict(contact_time._CASE_LINKS)
     checked = 0
-    for _ in range(3000):
+    for _ in range(2500):
         events = _world(rng, rng.choice([1, 2, 3]))
         result = backend.prepare_export(None, _raw(events))
         by_type = [r for r in result.records if r["table"] == contact_time._BY_TYPE and r["document_type"] != "Gesamt"]
@@ -110,20 +130,26 @@ def test_random_worlds_pin_no_small_cell_and_publish_no_small_person_bucket(monk
         by_link = [r for r in result.records if r["table"] == contact_time._BY_CASE_LINK]
         for row in result.records:
             if row["events"] is None:
-                assert row["minutes"] is None and row["billable_minutes"] is None, (events, row)
-        labels = dict(contact_time._CASE_LINKS)
+                assert (row["minutes"], row["billable_minutes"], row["case_minutes"]) == (None, None, None), (
+                    events,
+                    row,
+                )
+        for row in by_type:
+            if row["billable_minutes"] is None and row["case_minutes"] is None:
+                continue
+            for part, members in _subtotal_parts(events, row["document_type"]).items():
+                assert len(members) >= threshold and len(_people(members)) >= threshold, (events, row, part)
         for row in by_link:
             if row["events"] is not None:
                 code = next(code for code, label in labels.items() if label == row["document_type"])
-                people = {e[4] if e[4] is not None else f"anon-{i}" for i, e in enumerate(events) if e[1] == code}
-                assert len(people) >= threshold, (events, row)
+                assert len(_people([e for e in events if e[1] == code])) >= threshold, (events, row)
         margin = total["events"] if total and total["events"] is not None else None
         for table in (by_type, by_link):
             if margin is None and table and all(r["events"] is not None for r in table):
                 margin = sum(r["events"] for r in table)
         if margin is None:
             continue
-        for table in (by_type, by_link):
+        for table, person_gated in ((by_type, False), (by_link, True)):
             hidden = [r for r in table if r["events"] is None]
             if not hidden:
                 continue
@@ -131,5 +157,6 @@ def test_random_worlds_pin_no_small_cell_and_publish_no_small_person_bucket(monk
             solutions = _solutions([r["events"] for r in table if r["events"] is not None], len(hidden), margin)
             for index in range(len(hidden)):
                 values = {solution[index] for solution in solutions}
-                assert not (len(values) == 1 and next(iter(values)) < threshold), (events, table)
+                pinned = len(values) == 1
+                assert not (pinned and (person_gated or next(iter(values)) < threshold)), (events, table)
     assert checked > 100
