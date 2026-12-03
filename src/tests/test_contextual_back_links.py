@@ -196,3 +196,88 @@ class TestSourceBackLinkBelowAScriptPrefix:
         with override_script_prefix("/"):
             assert self._back_link("http://testserver/events/?mine=1", script_name="")["url"] == "/events/?mine=1"
             assert self._back_link("http://testserver/sub/events/", script_name="") is None
+
+
+# Refs #2991: the start page is an origin at both addresses, "/" and "/start/".
+# The label is what the navigation calls the page for the signed-in role.
+def _text(link):
+    return unescape(re.sub(r"<[^>]+>", "", link)).strip()
+
+
+@pytest.mark.parametrize(
+    ("role", "label"),
+    [
+        ("assistant_user", "Startseite"),
+        ("staff_user", "Startseite"),
+        ("admin_user", "Startseite"),
+        ("lead_user", "Arbeitszentrale"),
+    ],
+)
+@pytest.mark.parametrize("start_url", ["/", "/start/"])
+def test_detail_opened_from_the_start_page_returns_to_it(client, request, sample_event, role, label, start_url):
+    client.force_login(request.getfixturevalue(role))
+    assert client.get(start_url).status_code == 200
+    detail = reverse("core:event_detail", args=[sample_event.pk])
+
+    link = _link(client.get(detail, HTTP_REFERER=f"http://testserver{start_url}"))
+
+    assert f'href="{start_url}"' in link
+    assert _text(link) == label
+    assert "data-contextual-back" in link
+
+
+def test_start_page_origin_keeps_its_day_and_shift(client, staff_user, sample_event):
+    start_url = reverse("core:dashboard") + "?date=2026-04-15"
+    detail = reverse("core:event_detail", args=[sample_event.pk])
+    client.force_login(staff_user)
+
+    link = _link(client.get(detail, HTTP_REFERER=f"http://testserver{start_url}"))
+
+    assert f'href="{start_url}"' in unescape(link)
+    assert _text(link) == "Startseite"
+
+
+def test_timeline_reached_through_the_home_redirect_is_the_origin(client, staff_user, sample_event):
+    """``/`` with timeline parameters redirects; the browser then reports the timeline as origin."""
+    client.force_login(staff_user)
+    response = client.get("/?date=2026-04-15")
+    assert response.status_code == 302
+    detail = reverse("core:event_detail", args=[sample_event.pk])
+
+    link = _link(client.get(detail, HTTP_REFERER=f"http://testserver{response.url}"))
+
+    assert f'href="{response.url}"' in unescape(link)
+    assert _text(link) == "Zeitstrom"
+
+
+@pytest.mark.parametrize("query", ["?date=2026-04-15", "?time_filter=all", "?view=uebergabe"])
+def test_home_with_timeline_parameters_is_no_origin(client, staff_user, sample_event, query):
+    """Such an address never renders the start page, so it cannot be where the user came from."""
+    detail = reverse("core:event_detail", args=[sample_event.pk])
+    client.force_login(staff_user)
+
+    link = _link(client.get(detail, HTTP_REFERER=f"http://testserver/{query}"))
+
+    assert f'href="{reverse("core:zeitstrom")}"' in link
+    assert "data-contextual-back" not in link
+
+
+def test_without_a_start_page_referer_the_back_link_keeps_the_area_home(client, lead_user, sample_event):
+    detail = reverse("core:event_detail", args=[sample_event.pk])
+    client.force_login(lead_user)
+
+    link = _link(client.get(detail))
+
+    assert f'href="{reverse("core:zeitstrom")}"' in link
+    assert _text(link) == "Zeitstrom"
+    assert "data-contextual-back" not in link
+
+
+def test_start_page_origin_label_is_translated(client, staff_user, sample_event):
+    client.force_login(staff_user)
+    detail = reverse("core:event_detail", args=[sample_event.pk])
+
+    link = _link(client.get(detail, {"lang": "en"}, HTTP_REFERER="http://testserver/start/"))
+
+    assert 'href="/start/"' in link
+    assert _text(link) == "Home"

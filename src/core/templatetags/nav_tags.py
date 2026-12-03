@@ -36,6 +36,7 @@ from django.utils.functional import Promise
 from django.utils.translation import gettext as _
 
 from core import nav
+from core.services.zeitstrom_filters import ZEITSTROM_FILTER_KEYS
 from core.views.help import help_slug_for
 from core.views.utils import is_get_navigable, is_read_only_page, safe_redirect_path
 
@@ -310,7 +311,8 @@ def _source_back_link(request, fallback_url, fallback_label):
         or match.url_name not in nav.BACKLINK_SOURCES
         or match.url_name in nav.BACKLINK_NON_PAGE
         or match.url_name in nav.KNOWN_NON_NAV_ROUTES
-        or not is_read_only_page(match)
+        or not (is_read_only_page(match) or match.url_name in nav.BACKLINK_SOURCES_WITH_DISPLAY_POST)
+        or _redirects_to_the_timeline(match, source.query)
     ):
         return None
     if source.path == urlsplit(fallback_url).path:
@@ -320,13 +322,33 @@ def _source_back_link(request, fallback_url, fallback_label):
         or match.url_name in nav.VIEW_PROVIDED_BACKLINK
         or nav.back_link_for(match.url_name) is not None
     ):
-        label = next(
-            (item.label for item in nav.all_items() if item.url_name == match.view_name and not item.query),
-            _("Zurück"),
-        )
+        label = _source_label(match, getattr(request, "user", None))
     else:
         return None
     return {"url": url, "label": label, "contextual": True, "suppress_referrer": True}
+
+
+def _redirects_to_the_timeline(match, query: str) -> bool:
+    """``/`` with timeline parameters never renders the start page (Refs #2991).
+
+    ``HomeView`` redirects such a request to the timeline, so the browser
+    reports the timeline as the origin; an address like ``/?date=…`` cannot be
+    the page the user came from.
+    """
+    keys = {key for key, _value in parse_qsl(query, keep_blank_values=True)}
+    return match.url_name == "home" and not keys.isdisjoint(ZEITSTROM_FILTER_KEYS)
+
+
+def _source_label(match, user) -> str | Promise:
+    """The navigation label of the origin, preferring the entry *user* can see.
+
+    ``/`` is the start page for most roles and the work centre for the lead;
+    both navigation entries point at ``core:home`` (Refs #2991).
+    """
+    route = nav.BACKLINK_SOURCE_LABEL_ROUTE.get(match.url_name, match.view_name)
+    items = [item for item in nav.all_items() if item.url_name == route and not item.query]
+    visible = [item for item in items if user is not None and nav.is_visible(item, user)]
+    return next((item.label for item in (*visible, *items)), _("Zurück"))
 
 
 @register.inclusion_tag("components/_back_link.html", takes_context=True)

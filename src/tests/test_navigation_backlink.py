@@ -499,11 +499,31 @@ def test_backlink_sources_are_labelled_read_only_pages():
             continue
         if name in nav.BACKLINK_NON_PAGE or name in nav.KNOWN_NON_NAV_ROUTES:
             problems.append(f"{name}: classified as a non-page route")
-        if not is_read_only_page(SimpleNamespace(func=callback)):
+        if not is_read_only_page(SimpleNamespace(func=callback)) and name not in nav.BACKLINK_SOURCES_WITH_DISPLAY_POST:
             problems.append(f"{name}: the view also accepts a form submission")
         if not (name in nav.BACKLINK_EXEMPT or name in nav.VIEW_PROVIDED_BACKLINK or nav.back_link_for(name)):
             problems.append(f"{name}: no back link role, the tag could not label it")
     assert not problems, "nav.BACKLINK_SOURCES:\n" + "\n".join(problems)
+
+
+def test_display_post_exceptions_are_origins_that_really_accept_post():
+    """An entry is only needed while the view answers POST; a stale one would hide a new form."""
+    from types import SimpleNamespace
+
+    from core.views.utils import is_read_only_page
+
+    callbacks = _named_core_callbacks()
+    for name in nav.BACKLINK_SOURCES_WITH_DISPLAY_POST:
+        assert name in nav.BACKLINK_SOURCES, name
+        assert not is_read_only_page(SimpleNamespace(func=callbacks[name])), name
+
+
+@pytest.mark.parametrize("name", ["home", "dashboard"])
+def test_start_page_is_an_origin_at_both_addresses_without_own_back_link(name):
+    """Refs #2991: the start page counts as origin; it still shows no back link itself."""
+    assert name in nav.BACKLINK_SOURCES
+    assert name in nav.BACKLINK_EXEMPT
+    assert nav.back_link_for(name) is None
 
 
 @pytest.mark.parametrize("name", ["import_preview", "quick_template_episode_case", "statistics_csv_export"])

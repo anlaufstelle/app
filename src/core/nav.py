@@ -1191,6 +1191,10 @@ BACKLINK_NON_PAGE: dict[str, str] = {
 # read-only page.
 BACKLINK_SOURCES: frozenset[str] = frozenset(
     {
+        # Start page at both addresses (Refs #2991); both stay in
+        # ``BACKLINK_EXEMPT``, which only means the page shows no back link itself.
+        "home",
+        "dashboard",
         # Operative lists and their detail pages
         "zeitstrom",
         "handover",
@@ -1249,6 +1253,23 @@ BACKLINK_SOURCES: frozenset[str] = frozenset(
         "system_compliance",
     }
 )
+
+
+# Origins whose view also answers POST, although the POST changes nothing but
+# the display of the page it answers with. Every other origin must be a
+# read-only page. ``tests/test_navigation_backlink.py`` checks that each entry
+# is an origin.
+BACKLINK_SOURCES_WITH_DISPLAY_POST: dict[str, str] = {
+    "home": "The POST only shows or hides the entry ban details and answers with the start page.",
+    "dashboard": "Same view as home at the second address /start/.",
+}
+
+# Origins that carry the navigation label of another route: ``/start/`` is the
+# second address of the start page, which the navigation registers under
+# ``core:home`` (Refs #2991).
+BACKLINK_SOURCE_LABEL_ROUTE: dict[str, str] = {
+    "dashboard": "core:home",
+}
 
 
 def _family_back_link(url_name: str) -> BackLink | None:
