@@ -416,7 +416,7 @@ class TestZeitstromLink:
         expect(link).to_be_visible()
 
         with page.expect_response(
-            lambda response: "/partials/timeline/feed/" in response.url and response.status == 200
+            lambda response: "/partials/zeitstrom/feed/" in response.url and response.status == 200
         ):
             select.select_option(dataset["type_b"])
         # The partial refreshes the link out of band; wait for the new state.

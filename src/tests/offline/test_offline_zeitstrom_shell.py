@@ -36,7 +36,7 @@ class TestOfflineZeitstromShellView:
         assert response.status_code == 405
 
     def test_canonical_route(self, client):
-        assert reverse("core:offline_zeitstrom_shell") == "/offline/timeline/"
+        assert reverse("core:offline_zeitstrom_shell") == "/offline/zeitstrom/"
 
 
 @pytest.mark.django_db

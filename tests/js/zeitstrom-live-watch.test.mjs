@@ -43,12 +43,12 @@ function renderDom() {
         <main id="zeitstrom-live-watch"
               data-page-scope="opaque-page-scope"
               data-tally-topology="&quot;topology-v1&quot;"
-              data-watch-url="/api/v1/timeline/watch/"
-              data-feed-url="/partials/timeline/feed/"
-              data-tally-counts-url="/partials/timeline/tally-counts/"
-              data-kpi-url="/partials/timeline/kpi/"
+              data-watch-url="/api/v1/zeitstrom/watch/"
+              data-feed-url="/partials/zeitstrom/feed/"
+              data-tally-counts-url="/partials/zeitstrom/tally-counts/"
+              data-kpi-url="/partials/zeitstrom/kpi/"
               data-handover-note-url="/handover/note/"
-              data-focus-box-url="/partials/timeline/focus-box/">
+              data-focus-box-url="/partials/zeitstrom/focus-box/">
             <form id="zeitstrom-filter-state">
                 <input name="date" value="2026-08-16">
                 <input name="time_filter" value="all">
@@ -137,12 +137,12 @@ beforeEach(() => {
 
 describe("Zeitstrom live watch", () => {
     it.each([
-        ["kpi", "zeitstrom-kpi-slot", "/partials/timeline/kpi/"],
-        ["bans", "zeitstrom-bans-slot", "/partials/timeline/bans/"],
-        ["focus_box", "zeitstrom-focus-box-slot", "/partials/timeline/focus-box/"],
+        ["kpi", "zeitstrom-kpi-slot", "/partials/zeitstrom/kpi/"],
+        ["bans", "zeitstrom-bans-slot", "/partials/zeitstrom/bans/"],
+        ["focus_box", "zeitstrom-focus-box-slot", "/partials/zeitstrom/focus-box/"],
     ])("refreshes the %s slot independently", async (component, slot, path) => {
         const root = document.getElementById("zeitstrom-live-watch");
-        root.dataset.bansUrl = "/partials/timeline/bans/";
+        root.dataset.bansUrl = "/partials/zeitstrom/bans/";
         const navigate = vi.fn();
         const fetchMock = vi.fn()
             .mockResolvedValueOnce(watchResponse([component], { [component]: '"fresh"' }))
@@ -519,7 +519,7 @@ describe("Zeitstrom live watch", () => {
 
     it("queues a ban slot repair behind a running cycle instead of aborting it", async () => {
         const root = document.getElementById("zeitstrom-live-watch");
-        root.dataset.bansUrl = "/partials/timeline/bans/";
+        root.dataset.bansUrl = "/partials/zeitstrom/bans/";
         const followup = deferred();
         const fetchMock = vi
             .fn()
@@ -1051,11 +1051,11 @@ describe("Zeitstrom live watch", () => {
         expect(fetchMock).toHaveBeenCalledTimes(5);
         const urls = fetchMock.mock.calls.map(([url]) => new URL(url, "https://example.test").pathname);
         expect(urls).toEqual([
-            "/api/v1/timeline/watch/",
-            "/api/v1/timeline/watch/",
-            "/partials/timeline/feed/",
-            "/partials/timeline/tally-counts/",
-            "/partials/timeline/kpi/",
+            "/api/v1/zeitstrom/watch/",
+            "/api/v1/zeitstrom/watch/",
+            "/partials/zeitstrom/feed/",
+            "/partials/zeitstrom/tally-counts/",
+            "/partials/zeitstrom/kpi/",
         ]);
         expect(document.querySelector("[data-offline-tally-number-form]").isConnected).toBe(true);
         expect(document.getElementById("zeitstrom-kpi-slot").textContent).toContain("neuer Dienst");
@@ -1191,12 +1191,12 @@ describe("Zeitstrom live watch", () => {
 
         const paths = fetchMock.mock.calls.map(([url]) => new URL(url, "https://example.test").pathname);
         expect(paths).toEqual([
-            "/api/v1/timeline/watch/",
-            "/partials/timeline/tally-counts/",
-            "/partials/timeline/kpi/",
-            "/partials/timeline/focus-box/",
-            "/api/v1/timeline/watch/",
-            "/partials/timeline/feed/",
+            "/api/v1/zeitstrom/watch/",
+            "/partials/zeitstrom/tally-counts/",
+            "/partials/zeitstrom/kpi/",
+            "/partials/zeitstrom/focus-box/",
+            "/api/v1/zeitstrom/watch/",
+            "/partials/zeitstrom/feed/",
         ]);
         expect(JSON.parse(fetchMock.mock.calls[4][1].headers["X-Zeitstrom-Validators"])).toEqual({
             tally_counts: '"count-v1"',
@@ -1384,7 +1384,7 @@ describe("Zeitstrom live watch", () => {
 
         it("aborts a hanging follow-up request after the deadline and backs off", async () => {
             const fetchMock = vi.fn((url, options) => {
-                if (String(url).includes("/api/v1/timeline/watch/")) {
+                if (String(url).includes("/api/v1/zeitstrom/watch/")) {
                     return Promise.resolve(watchResponse(["feed"], { feed: '"feed-v2"' }));
                 }
                 return new Promise((_resolve, reject) => {
@@ -1410,7 +1410,7 @@ describe("Zeitstrom live watch", () => {
             expect(fetchMock).toHaveBeenCalledTimes(2);
             await vi.advanceTimersByTimeAsync(1);
             // The new cycle starts with its watch request (its follow-up hangs again).
-            expect(String(fetchMock.mock.calls[2][0])).toContain("/api/v1/timeline/watch/");
+            expect(String(fetchMock.mock.calls[2][0])).toContain("/api/v1/zeitstrom/watch/");
             watcher.stop();
         });
 
@@ -1494,7 +1494,7 @@ describe("Zeitstrom live watch", () => {
             response({
                 text: "<html><body><form>Login</form></body></html>",
                 headers: { "Content-Type": "text/html" },
-                url: "/api/v1/timeline/watch/",
+                url: "/api/v1/zeitstrom/watch/",
             }),
         );
         const watcher = window.createZeitstromLiveWatch(document.getElementById("zeitstrom-live-watch"), {
@@ -1605,7 +1605,7 @@ describe("Zeitstrom live watch", () => {
         const fetchMock = vi.fn().mockResolvedValue(
             response({
                 redirected: true,
-                url: "http://localhost/login/?next=/partials/timeline/kpi/",
+                url: "http://localhost/login/?next=/partials/zeitstrom/kpi/",
             }),
         );
         window.__logoutInFlight = Date.now();

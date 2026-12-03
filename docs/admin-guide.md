@@ -363,7 +363,7 @@ Service-Layer-Obergrenzen als Defense-in-Depth (greifen unabhängig von der per-
 | `DJANGO_AUDIT_HWM_PATH` | Compose/`.env.example`: `/data/audit_hwm.json`; Settings ohne Variable: leer | Signierter Audit-Anker im eigenen Volume `audit-anchor`: `web` nur lesend, `cron`/`maintenance` beschreibbar. Leer oder nicht gesetzt verwendet im Stack den Default; ein eigener Pfad muss auf diesem Volume liegen. `backup.sh` bricht bei fehlendem, leerem oder unlesbarem Anker ab ([Ops-Runbook § 6.7](ops-runbook.md#67-audit-high-water-mark-sichern-und-pruefen-refs-2022)). |
 | `DJANGO_HEALTH_BACKUP_REQUIRED` | `true` | `true`: ein fehlendes Backup-Signal senkt `/health/` auf `degraded`. `false` nur für Instanzen ohne Host-Backup; ein veraltetes Backup senkt den Status weiterhin. |
 | `DJANGO_HEALTH_DISK_REQUIRED` | `true` | `true`: nicht messbarer freier Speicher auf `MEDIA_ROOT` senkt `/health/` auf `degraded`. `false` nur für Instanzen ohne messbaren `MEDIA_ROOT`; knapper Speicher senkt den Status weiterhin. |
-| `SUDO_MODE_TTL_SECONDS` | `900` | Gültigkeitsdauer (Sekunden) des Re-Auth-Fensters für sensible Aktionen: 2FA deaktivieren, erneute 2FA-Einrichtung bei bestehendem Faktor, Passkey hinzufügen oder entfernen, Personen-Datenexport (JSON/PDF), **Verwaltung → Zugänge** (anlegen, bearbeiten, Einladung senden, entsperren, zweiten Faktor zurücksetzen), **Einstellungen** der Einrichtung, die Verwaltungsoberfläche `/admin-mgmt/` sowie im Systembereich Audit-Log-Export, Aufheben von Sperren und Wartungsmodus. |
+| `SUDO_MODE_TTL_SECONDS` | `900` | Gültigkeitsdauer (Sekunden) des Re-Auth-Fensters für sensible Aktionen: 2FA deaktivieren, erneute 2FA-Einrichtung bei bestehendem Faktor, Passkey hinzufügen oder entfernen, Personen-Datenexport (JSON/PDF), **Verwaltung → Zugänge** (anlegen, bearbeiten, Einladung senden, entsperren, zweiten Faktor zurücksetzen), **Einstellungen** der Einrichtung, schreibende Konfiguration von Dokumentationstypen, Feldvorlagen und Feldzuordnungen, **Import übernehmen**, die Verwaltungsoberfläche `/admin-mgmt/` sowie im Systembereich Audit-Log-Export, Aufheben von Sperren und Wartungsmodus. |
 | `DJANGO_AUDIT_DETAIL_STRICT` | `true` (Produktion) | `true` weist nicht freigegebene Audit-Detailschlüssel zurück; ein explizites `false` schreibt solche Schlüssel mit ERROR-Meldung. Die Wertprüfung für `recipient`/`purpose` bleibt unabhängig davon aktiv: höchstens 200 Zeichen, keine erkannten Kontaktdaten oder Namenspaare. |
 | `OFFLINE_REVOCATION_SESSION_SCAN_LIMIT` | `10000` | Höchstzahl der nicht abgelaufenen Sitzungen der ganzen Installation, die durchsucht werden, wenn eine Anmeldung gegen eine Sperre, ein Rollenwechsel, eine Deaktivierung oder der erneute Einladungsversand an einen Zugang mit Initialpasswort die Sitzungen eines Kontos beendet. Erreicht die Suche die Grenze, bricht sie ab und meldet das im Log auf Stufe ERROR. Was mit nicht gefundenen Sitzungen des Kontos geschieht, hängt vom Anlass ab: Nach einer Anmeldung gegen eine Sperre und nach einem Rollenwechsel bleiben sie angemeldet (nach dem Rollenwechsel mit der neuen Rolle), bis sie durch Inaktivität oder die maximale Sitzungsdauer enden. Nach einer Deaktivierung und nach dem erneuten Einladungsversand, der das Initialpasswort unbrauchbar macht, enden sie trotzdem bei ihrer nächsten Anfrage, weil die Anmeldung ein inaktives Konto bzw. einen geänderten Passwort-Hash nicht mehr annimmt. Das Zurücksetzen des zweiten Faktors durchsucht keine Sitzungen und hängt von diesem Wert nicht ab. |
 | `REPORTING_BACKEND_STATEMENT_TIMEOUT_MS` | `10000` | Zeitlimit (Millisekunden) je Datenbankabfrage eines Berichts-Backends; `0` schaltet das Limit ab. |
@@ -504,7 +504,7 @@ docker compose "${compose_files[@]}" up -d web
 
 Jede Datei muss eine reguläre, nicht leere UTF-8-Datei von höchstens 256 KiB sein. Die Dateien unterstützen bewusst nur einen kleinen Markdown-Ausschnitt: Überschriften mit `#` bis `###`, Absätze und Leerzeilen, unsortierte Listen mit `-` oder `*`, Blockzitat-Zeilen mit `> `, Fetttext mit `**Text**`, Inline-Code mit Backticks sowie Links der Form `[Text](URL)`. Linktext ist auf 256 Zeichen und das Linkziel auf 2.048 Zeichen begrenzt; längere Konstrukte erscheinen als normaler Text. Linkziele sind ausschließlich mit `http:`, `https:` oder `mailto:` erlaubt; HTML und alles andere wird ebenfalls als Text ausgegeben. Damit können Rechtstexte keine Skripte oder Styles in die Anwendung einschleusen.
 
-Ohne gesetzten Pfad sowie bei einer fehlenden, nicht regulären, leeren, zu großen, unlesbaren oder ungültig kodierten Datei antwortet die jeweilige Seite mit 404. Der Link wird anhand der Dateimetadaten nur für reguläre, nicht leere Dateien innerhalb des Größenlimits eingeblendet; der globale Seitenaufbau liest dafür keinen Rechtstext. Die höchstens einmal pro fehlerhafter Konfiguration ausgegebene Protokollwarnung nennt nur das betroffene Setting, nicht den konfigurierten Dateipfad. Prüfen Sie nach jeder Text- oder Mount-Änderung `/imprint/` und `/privacy-policy/` ohne Anmeldung. Der spezielle Demo-Modus verwendet unverändert seine eigenen Rechtstext-Templates und ignoriert diese beiden Dateien.
+Ohne gesetzten Pfad sowie bei einer fehlenden, nicht regulären, leeren, zu großen, unlesbaren oder ungültig kodierten Datei antwortet die jeweilige Seite mit 404. Der Link wird anhand der Dateimetadaten nur für reguläre, nicht leere Dateien innerhalb des Größenlimits eingeblendet; der globale Seitenaufbau liest dafür keinen Rechtstext. Die höchstens einmal pro fehlerhafter Konfiguration ausgegebene Protokollwarnung nennt nur das betroffene Setting, nicht den konfigurierten Dateipfad. Prüfen Sie nach jeder Text- oder Mount-Änderung `/impressum/` und `/datenschutzerklaerung/` ohne Anmeldung. Der spezielle Demo-Modus verwendet unverändert seine eigenen Rechtstext-Templates und ignoriert diese beiden Dateien.
 
 ### 2.1 Erstinstallation: Super-Admin anlegen (Bootstrap)
 
@@ -701,7 +701,7 @@ Die Aufbewahrungsregeln und die vorgesehenen Datenschutz-Exporte gelten für vor
 
 ### 2.4 Weitere Benutzer anlegen
 
-Der reguläre Weg für die Anwendungsbetreuung ist **Verwaltung → Zugänge → Zugang anlegen** (`/administration/access/`). Anlage und jede Änderung verlangen eine erneute Bestätigung im Sudo-Modus. Die Liste und alle Aktionen sind auf die eigene Einrichtung begrenzt; die Rolle `super_admin` kann dort weder gesehen noch vergeben werden ([ADR-048](adr/048-fachhoheit-zugaenge-hub.md)).
+Der reguläre Weg für die Anwendungsbetreuung ist **Verwaltung → Zugänge → Zugang anlegen** (`/verwaltung/zugaenge/`). Anlage und jede Änderung verlangen eine erneute Bestätigung im Sudo-Modus. Die Liste und alle Aktionen sind auf die eigene Einrichtung begrenzt; die Rolle `super_admin` kann dort weder gesehen noch vergeben werden ([ADR-048](adr/048-fachhoheit-zugaenge-hub.md)).
 
 - **Benutzername:** Anmeldename (keine Klarnamen)
 - **E-Mail:** Pflicht für den Invite-Flow (siehe unten)
@@ -843,6 +843,8 @@ Unter **Verwaltung → Dokumentationstypen** (`/config/document-types/`) legen S
 - **Name und Beschreibung**
 - **Feldvorlagen** (Freitextfelder, Auswahlfelder etc.)
 - **Löschfrist** in Tagen (nur für Ereignis-Typen; zusätzlich zur Frist der Kontaktstufe, falls gesetzt — es gilt die zuerst ablaufende Frist, eine längere Typ-Frist verlängert die Kontaktstufen-Frist nicht)
+
+Anlegen, Bearbeiten, Kopieren und Löschen eines Dokumentationstyps sowie Änderungen an seinen Feldgruppen, Feldzuordnungen und Bedingungen verlangen den Sudo-Modus. Liste und Detailansicht öffnen sich ohne erneute Anmeldung.
 
 > **Altersgruppen sind keine Feldvorlagen-Einstellung.** Die Altersgruppe an einer Person verwendet systemweit genau **Unter 18, 18–26, 27+ und Unbekannt**. Weder diese Verwaltungsansicht noch ein Konfigurationspaket kann die Grenzen oder Labels pro Einrichtung ändern. Das gleichnamige Auswahl-Zusatzfeld `alterscluster` des Standardpakets gehört dagegen zu einzelnen Ereignissen (auch anonymen Kontakten); seine Optionen ändern die Personen-Altersgruppe und die eingebauten Altersgruppen-Statistiken **nicht**. Hintergrund und Bedingungen für eine spätere Neubewertung: [ADR-047](adr/047-altersgruppen-systemweit-fix.md).
 
@@ -1061,6 +1063,8 @@ Sollen verwaiste Werte endgültig **entfernt** werden (Datenminimierung, sobald 
 
 Unter **Verwaltung → Feldvorlagen** können Sie die Optionen von Auswahl- und Mehrfachauswahl-Feldern (Select / Multi-Select) bearbeiten. Die Optionen werden im Feld **Optionen (JSON)** als JSON-Array gespeichert.
 
+Anlegen, Bearbeiten, Aktivieren, Deaktivieren und Löschen einer Feldvorlage verlangen den Sudo-Modus.
+
 **Slug-Format:** Options-Slugs bestehen aus Kleinbuchstaben `a–z`, Ziffern `0–9` und einzelnen Bindestrichen zwischen Zeichenfolgen, zum Beispiel `beratung`, `18-26` oder `beratung-2`. Ungültig sind `-beratung` (führender Bindestrich), `beratung--hilfe` (doppelte Bindestriche) und `beratung-` (abschließender Bindestrich). Options-Slugs müssen innerhalb eines Feldes eindeutig sein. Dokumentationstypen und Feldvorlagen erhalten ihren Slug automatisch aus dem Namen; Feldgruppen ebenfalls. Umlaute werden zu `ae`, `oe`, `ue` und `ss`, Unterstriche zu Bindestrichen, mehrfach aufeinanderfolgende Bindestriche zusammengezogen und der Slug auf höchstens 120 Zeichen gekürzt. Bei Kollisionen wird ein Suffix wie `-2` angehängt. Namen, aus denen kein Slug entsteht, werden abgewiesen; reine Ziffernnamen wie `18-26` sind gültig. Feldvorlagen dürfen außerdem keine reservierten Slugs fester Formularfelder verwenden. Slugs von Dokumentationstypen und Feldvorlagen sind je Einrichtung eindeutig; Feldgruppen sind je Dokumentationstyp eindeutig. Details zum Paketformat stehen in der [Paketdokumentation](packages.md).
 
 Im Options-Editor können Sie Slugs direkt eingeben. Verwenden Sie nur `a–z`, `0–9` und einzelne Bindestriche.
@@ -1201,7 +1205,7 @@ Die Anlaufstelle unterstützt TOTP-basierte 2FA über [`django-otp`](https://dja
 | Ebene | Feld | Ort im Admin | Wirkung |
 |---|---|---|---|
 | **Einzeluser** | `User.mfa_required` | Verwaltung → Zugänge → *Zugang* → Feld „2FA erforderlich" | 2FA sofort verpflichtend für diesen User, Deaktivieren gesperrt |
-| **Einrichtungsweit** | `Settings.mfa_enforced_facility_wide` | Verwaltung → Einstellungen (`/administration/settings/`) → Feld „2FA-Pflicht für alle Nutzer" | 2FA sofort verpflichtend für **alle** User dieser Einrichtung |
+| **Einrichtungsweit** | `Settings.mfa_enforced_facility_wide` | Verwaltung → Einstellungen (`/verwaltung/einstellungen/`) → Feld „2FA-Pflicht für alle Nutzer" | 2FA sofort verpflichtend für **alle** User dieser Einrichtung |
 | **Rollen-Default** | `MFA_ENFORCE_PRIVILEGED_ROLES` (Settings-Modul) + `MFA_ENFORCED_ROLES_IMMEDIATE` / `MFA_ENFORCED_ROLES_GRACE` (Umgebungsvariablen) | Deployment | 2FA verpflichtend allein über die Rolle — in Produktion ab Werk für alle fünf Rollen aktiv |
 
 Die Auswertung erfolgt über [`User.is_mfa_enforced`](https://github.com/anlaufstelle/app/blob/main/src/core/models/user.py) — User gilt als verpflichtet, wenn **eine** der Ebenen zutrifft. Die MFA-Middleware blockiert den Zugriff auf geschützte Bereiche, bis der zweite Faktor (TOTP-Code, Passkey oder Backup-Code) in der Session verifiziert wurde.
@@ -1219,7 +1223,7 @@ Die Rolle **Leitung** (`lead`) ist per Default pflichtig (im Grace-Set) — wer 
 
 Hat eine Person ihr Authenticator-Gerät verloren und keine Backup-Codes mehr, setzt die Anwendungsbetreuung oder die Systemadministration ihren zweiten Faktor in der Anwendung zurück (#2469):
 
-- **Anwendungsbetreuung (`facility_admin`):** **Verwaltung → Zugänge** → *Zugang* → unter „Sicherheitsaktionen" **Zweiten Faktor zurücksetzen** (`/administration/access/<id>/second-factor/`). Die Bestätigungsseite nennt die Folgen; erst das Absenden setzt zurück. Die Aktion erscheint nur, wenn der Zugang noch einen Faktor hat.
+- **Anwendungsbetreuung (`facility_admin`):** **Verwaltung → Zugänge** → *Zugang* → unter „Sicherheitsaktionen" **Zweiten Faktor zurücksetzen** (`/verwaltung/zugaenge/<id>/zweiter-faktor/`). Die Bestätigungsseite nennt die Folgen; erst das Absenden setzt zurück. Die Aktion erscheint nur, wenn der Zugang noch einen Faktor hat.
 - **Systemadministration (`super_admin`):** Django-Admin (`/admin-mgmt/`) → **Anlaufstelle Core → Benutzer** → Konten auswählen → Aktion **Zweiten Faktor zurücksetzen (Authenticator-App, Passkeys, Backup-Codes)**. Jedes ausgewählte Konto wird einzeln geprüft; abgelehnte Konten meldet die Seite und überspringt sie.
 
 Regeln (in [`src/core/services/user_access.py`](https://github.com/anlaufstelle/app/blob/main/src/core/services/user_access.py), `reset_user_mfa`):
@@ -1449,7 +1453,7 @@ Wirksam ist immer das **striktere** der beiden Limits. Sind beide leer bzw. `0`,
 
 **Was passiert beim Erreichen.** Der Anhangs- oder CSV-Upload wird im Vorab-Check abgelehnt, bevor er verschlüsselt wird; für Dateianhänge und CSV-Importdateien prüft zusätzlich der Speicherschritt unter der Einrichtungssperre ein zweites Mal (Überzug 0 Byte) — die Fachkraft sieht „Speicherkontingent der Einrichtung erschöpft: X von Y MB belegt (davon Z MB im Papierkorb)". Protokolliert wird das als eigene Audit-Aktion **„Speicherkontingent überschritten"** (`attachment_quota_exceeded`), bewusst **nicht** als Sicherheitsverletzung: Ein volles Kontingent ist ein Betriebszustand, kein Angriff.
 
-**Anzeige und Warnung.** Der Verwaltungs-Hub (`/administration/`) zeigt die Zeile „Speicher — X von Y MB belegt (davon Z MB im Papierkorb)", die Leitungs-Arbeitszentrale dieselbe Zeile unterhalb ihrer Karten. Ab **90 %** Füllstand erscheint zusätzlich ein Hinweis in den Konfigurations-Warnungen der Anwendungsbetreuung — und derselbe Satz als Hinweistext direkt unter der Speicher-Zeile der Leitung.
+**Anzeige und Warnung.** Der Verwaltungs-Hub (`/verwaltung/`) zeigt die Zeile „Speicher — X von Y MB belegt (davon Z MB im Papierkorb)", die Leitungs-Arbeitszentrale dieselbe Zeile unterhalb ihrer Karten. Ab **90 %** Füllstand erscheint zusätzlich ein Hinweis in den Konfigurations-Warnungen der Anwendungsbetreuung — und derselbe Satz als Hinweistext direkt unter der Speicher-Zeile der Leitung.
 
 Mehrere Dateien **eines** Formulars zählen gemeinsam: Die Prüfung kennt die im selben Vorgang bereits verarbeiteten Dateien und lehnt diejenige ab, mit der das Kontingent reißen würde.
 
@@ -2351,7 +2355,7 @@ unten beschriebenen standardmäßig 24 Monate.
 
 Die beiden Listen-Ausnahmen gelten zusätzlich zu den übrigen benannten Zugriffen. Sie entscheiden nicht über Suchprotokollierung; die Neubewertung in #2865 ist offen.
 
-> **Was das Audit-Log bewusst _nicht_ protokolliert:** gewöhnliche Listen- und Detailaufrufe (Personenliste, Ereignis, Fall, Aufgabe) und **jede Suchanfrage** — weder den Suchbegriff noch einen Zähler oder Zeitpunkt. Das ist eine bewusste Abwägung: Der Suchbegriff ist selbst personenbezogen und würde im append-only Log jede Anonymisierung überleben. Begründung, verworfene Alternativen (Hash, Zähler) und das dabei benannte Restrisiko stehen in [ADR-043](adr/043-suchraum-volltextsuche.md); das Verarbeitungsverzeichnis unter `/system/processing-records/` sagt dasselbe an seinen TOM-Einträgen.
+> **Was das Audit-Log bewusst _nicht_ protokolliert:** gewöhnliche Listen- und Detailaufrufe (Personenliste, Ereignis, Fall, Aufgabe) und **jede Suchanfrage** — weder den Suchbegriff noch einen Zähler oder Zeitpunkt. Das ist eine bewusste Abwägung: Der Suchbegriff ist selbst personenbezogen und würde im append-only Log jede Anonymisierung überleben. Begründung, verworfene Alternativen (Hash, Zähler) und das dabei benannte Restrisiko stehen in [ADR-043](adr/043-suchraum-volltextsuche.md); das Verarbeitungsverzeichnis unter `/system/vvt/` sagt dasselbe an seinen TOM-Einträgen.
 
 **Im Admin einsehen:**
 
@@ -2406,7 +2410,7 @@ Das unveränderliche Audit-Log hält das Recht von der Anlage an fest: Der Anlag
 
 #### Wer den Reiter „Löschanträge" sieht (Refs #1736)
 
-Löschanträge liegen als Reiter **„Löschanträge"** im Bereich **„Datenschutz"** (`/privacy/`). In der Sidebar steht nicht der einzelne Reiter, sondern der Bereichs-Eintrag „Datenschutz" — er erscheint, sobald mindestens einer seiner Reiter sichtbar ist. Die Sichtbarkeit des Reiters folgt nicht mehr der Rolle allein, sondern dem tatsächlichen Bedarf:
+Löschanträge liegen als Reiter **„Löschanträge"** im Bereich **„Datenschutz"** (`/datenschutz/`). In der Sidebar steht nicht der einzelne Reiter, sondern der Bereichs-Eintrag „Datenschutz" — er erscheint, sobald mindestens einer seiner Reiter sichtbar ist. Die Sichtbarkeit des Reiters folgt nicht mehr der Rolle allein, sondern dem tatsächlichen Bedarf:
 
 | Wer | Sieht den Reiter | Sieht in der Liste |
 |---|---|---|
@@ -2484,7 +2488,7 @@ Für die Bearbeitung von Anfragen betroffener Personen stehen folgende administr
 | Einschränkung (Art. 18) | **Sperrvermerk** an der Personenakte setzen — siehe unten |
 | Datenportabilität (Art. 20) | Export-Funktion in der Anwendung |
 
-**Ohne Modul Personen.** Ist das Modul **Personen** ausgeschaltet, ist die Personenakte für alle Rollen gesperrt. Leitung und Anwendungsbetreuung öffnen gespeicherte Personen dann unter **Datenschutz → Betroffenenrechte** (`/privacy/data-subject-rights/`). Dort stehen Auskunft als PDF, Datenexport als JSON, Berichtigung, Löschantrag, Einschränkung und Legal Hold bereit, für die Anwendungsbetreuung auch Wiederherstellen und Anonymisieren aus dem Papierkorb. Jede Aktion erscheint im Audit-Log. Die Auskunft führt Anhänge mit ihren Metadaten auf. Die Datei selbst gibt nur der Download in der Akte heraus; ist dafür das Modul **Dateien** oder das Modul des Datensatzes ausgeschaltet, schalten Sie es für die Herausgabe vorübergehend ein.
+**Ohne Modul Personen.** Ist das Modul **Personen** ausgeschaltet, ist die Personenakte für alle Rollen gesperrt. Leitung und Anwendungsbetreuung öffnen gespeicherte Personen dann unter **Datenschutz → Betroffenenrechte** (`/datenschutz/betroffenenrechte/`). Dort stehen Auskunft als PDF, Datenexport als JSON, Berichtigung, Löschantrag, Einschränkung und Legal Hold bereit, für die Anwendungsbetreuung auch Wiederherstellen und Anonymisieren aus dem Papierkorb. Jede Aktion erscheint im Audit-Log. Die Auskunft führt Anhänge mit ihren Metadaten auf. Die Datei selbst gibt nur der Download in der Akte heraus; ist dafür das Modul **Dateien** oder das Modul des Datensatzes ausgeschaltet, schalten Sie es für die Herausgabe vorübergehend ein.
 
 #### Einschränkung der Verarbeitung: der Sperrvermerk (Art. 18 DSGVO, Refs #2045)
 

@@ -64,8 +64,8 @@ AUTHENTICATED_PAGES = [
     # traegt jede Rolle.
     ("zeitstrom", "/timeline/", "#main-content h1:has-text('Zeitstrom')"),
     ("start_facility_admin", "/start/", "[data-testid='operational-dashboard']"),
-    ("dashboard_layout", "/start/customize/", "[data-testid='dashboard-layout-editor']"),
-    ("verwaltung", "/administration/", "[data-testid='subnav-verwaltung']"),
+    ("dashboard_layout", "/start/anpassen/", "[data-testid='dashboard-layout-editor']"),
+    ("verwaltung", "/verwaltung/", "[data-testid='subnav-verwaltung']"),
     ("client_list", "/clients/", "#main-content h1:has-text('Personen')"),
     ("client_create", "/clients/new/", "#main-content h1:has-text('Person anlegen')"),
     ("case_list", "/cases/", "#main-content h1:has-text('Fälle')"),
@@ -78,7 +78,7 @@ AUTHENTICATED_PAGES = [
     ("retention", "/retention/", "#main-content h1:has-text('Löschfristen')"),
     ("search", "/search/?q=k", "#main-content h1:has-text('Suche')"),
     ("account", "/account/", "#main-content h1:has-text('Mein Profil')"),
-    ("dsgvo", "/gdpr/", "#main-content h1:has-text('DSGVO-Dokumentationspaket')"),
+    ("dsgvo", "/dsgvo/", "#main-content h1:has-text('DSGVO-Dokumentationspaket')"),
     ("offline_conflicts", "/offline/conflicts/", "[data-testid='conflict-list-view']"),
     # Refs #2042: die Uebergabe hatte bis hierher gar keinen axe-Lauf (die
     # Ready-Selektor ist der Notiz-Container: er steht erst, wenn der

@@ -362,7 +362,7 @@ Service-layer hard limits as defense-in-depth (independent of the per-facility c
 | `DJANGO_AUDIT_HWM_PATH` | Compose/`.env.example`: `/data/audit_hwm.json`; settings without the variable: empty | Signed audit anchor on the separate `audit-anchor` volume: `web` read-only, `cron`/`maintenance` read-write. Empty or unset uses the stack default; custom paths must stay on this volume. `backup.sh` aborts if the anchor is missing, empty or unreadable ([Ops Runbook § 6.7](ops-runbook.md#67-back-up-and-verify-the-audit-high-water-mark-refs-2022)). |
 | `DJANGO_HEALTH_BACKUP_REQUIRED` | `true` | `true`: a missing backup signal lowers `/health/` to `degraded`. Use `false` only for instances without host backups; a stale backup still lowers the status. |
 | `DJANGO_HEALTH_DISK_REQUIRED` | `true` | `true`: free space on `MEDIA_ROOT` that cannot be measured lowers `/health/` to `degraded`. Use `false` only for instances without a measurable `MEDIA_ROOT`; low free space still lowers the status. |
-| `SUDO_MODE_TTL_SECONDS` | `900` | Validity duration (seconds) of the re-auth window for sensitive actions: disabling 2FA, setting up 2FA again while a factor exists, adding or removing a passkey, the person data export (JSON/PDF), **Verwaltung → Zugänge** (create, edit, send invitation, unlock, reset the second factor), the facility **Einstellungen**, the admin interface `/admin-mgmt/`, and in the system area the audit-log export, lifting locks and maintenance mode. |
+| `SUDO_MODE_TTL_SECONDS` | `900` | Validity duration (seconds) of the re-auth window for sensitive actions: disabling 2FA, setting up 2FA again while a factor exists, adding or removing a passkey, the person data export (JSON/PDF), **Verwaltung → Zugänge** (create, edit, send invitation, unlock, reset the second factor), the facility **Einstellungen**, configuration changes to document types, field templates and field assignments, **Commit import**, the admin interface `/admin-mgmt/`, and in the system area the audit-log export, lifting locks and maintenance mode. |
 | `DJANGO_AUDIT_DETAIL_STRICT` | `true` (production) | `true` rejects undeclared audit detail keys; an explicit `false` writes such keys with an ERROR log. Value validation for `recipient`/`purpose` remains active independently: at most 200 characters, no detected contact details or name pairs. |
 | `OFFLINE_REVOCATION_SESSION_SCAN_LIMIT` | `10000` | Maximum number of unexpired sessions of the whole installation searched when a sign-in against a lock, a role change, a deactivation or resending the invitation to an account with an initial password ends the sessions of an account. When the search reaches the limit it stops and reports this in the log at level ERROR. What happens to sessions of the account not found depends on the trigger: after a sign-in against a lock and after a role change they stay signed in (after the role change with the new role) until they end through inactivity or the maximum session duration. After a deactivation and after resending the invitation, which makes the initial password unusable, they still end on their next request, because authentication no longer accepts an inactive account or a changed password hash. Resetting the second factor searches no sessions and does not depend on this value. |
 | `REPORTING_BACKEND_STATEMENT_TIMEOUT_MS` | `10000` | Time limit (milliseconds) per database query of a reporting backend; `0` disables the limit. |
@@ -503,7 +503,7 @@ docker compose "${compose_files[@]}" up -d web
 
 Each file must be a regular, non-empty UTF-8 file no larger than 256 KiB. The files deliberately support only a small Markdown subset: headings from `#` through `###`, paragraphs and blank lines, unordered lists with `-` or `*`, blockquote lines with `> `, bold text with `**Text**`, inline code with backticks, and links in the form `[Text](URL)`. Link text is limited to 256 characters and link targets to 2,048 characters; longer constructs are displayed as ordinary text. Link targets are limited to `http:`, `https:`, and `mailto:`; HTML and everything else are displayed as text as well. Legal text therefore cannot inject scripts or styles into the application.
 
-When a path is unset, or a file is missing, not regular, empty, oversized, unreadable, or not valid UTF-8, the corresponding page responds with 404. File metadata is used to show the link only for regular, non-empty files within the size limit; the global page render never reads legal content for this check. The warning emitted at most once per broken configuration names only the affected setting, not the configured file path. After changing a text or mount, check `/imprint/` and `/privacy-policy/` while signed out. The special demo mode continues to use its own legal templates and ignores these two files.
+When a path is unset, or a file is missing, not regular, empty, oversized, unreadable, or not valid UTF-8, the corresponding page responds with 404. File metadata is used to show the link only for regular, non-empty files within the size limit; the global page render never reads legal content for this check. The warning emitted at most once per broken configuration names only the affected setting, not the configured file path. After changing a text or mount, check `/impressum/` and `/datenschutzerklaerung/` while signed out. The special demo mode continues to use its own legal templates and ignores these two files.
 
 ### 2.1 Initial Installation: Create a Super-Admin (Bootstrap)
 
@@ -700,7 +700,7 @@ Retention rules and the designated data protection exports apply to stored data.
 
 ### 2.4 Create Additional Users
 
-The regular path for an application support is **Management > Access > Create account** (`/administration/access/`). Creating or changing an account requires confirmation in sudo mode. The list and all actions are limited to the manager's own facility; the `super_admin` role can neither be viewed nor assigned there ([ADR-048](../adr/048-fachhoheit-zugaenge-hub.md)).
+The regular path for an application support is **Management > Access > Create account** (`/verwaltung/zugaenge/`). Creating or changing an account requires confirmation in sudo mode. The list and all actions are limited to the manager's own facility; the `super_admin` role can neither be viewed nor assigned there ([ADR-048](../adr/048-fachhoheit-zugaenge-hub.md)).
 
 - **Username:** Login name (no real names)
 - **Email:** Required for the invite flow (see below)
@@ -837,6 +837,8 @@ Under **Management > Document types** (`/config/document-types/`), you define wh
 - **Name and description**
 - **Field templates** (free-text fields, selection fields, etc.)
 - **Retention period** in days (event types only; applies in addition to the contact-stage period if specified -- whichever period expires first applies, so a longer type period does not extend the contact-stage period)
+
+Creating, editing, copying and deleting a document type, as well as changes to its field groups, field assignments and conditions, require Sudo mode. The list and the detail page open without a new sign-in.
 
 > **Age groups are not a field-template setting.** A person's age group always uses exactly **Under 18, 18–26, 27+, and Unknown** throughout the installation. Neither this administration view nor a configuration package can change the boundaries or labels per facility. The similarly named `alterscluster` selection field from the default package belongs to individual events (including anonymous contacts); changing its options does **not** change person age groups or the built-in age-group statistics. See [ADR-047](../adr/047-altersgruppen-systemweit-fix.md) (German) for the rationale and the conditions for revisiting this decision.
 
@@ -1056,6 +1058,8 @@ To finally **remove** orphaned values (data minimisation, once they are no longe
 
 Under **Management → Field templates**, you can edit the options of selection and multi-selection fields (Select / Multi-Select). Options are stored in the **Options (JSON)** field as a JSON array.
 
+Creating, editing, activating, deactivating and deleting a field template require Sudo mode.
+
 **Slug format:** Option slugs use lowercase letters `a–z`, digits `0–9`, and single hyphens between character groups, for example `beratung`, `18-26`, or `beratung-2`. Invalid examples are `-beratung` (leading hyphen), `beratung--hilfe` (double hyphens), and `beratung-` (trailing hyphen). Option slugs must be unique within a field. Documentation types and field templates get their slugs from their names automatically; field groups do as well. Umlauts become `ae`, `oe`, `ue`, and `ss`, underscores become hyphens, repeated hyphens collapse, and slugs are limited to 120 characters. A suffix such as `-2` is added on collision. Names that produce no slug are rejected; names made only of digits, such as `18-26`, are valid. Field templates also cannot use reserved slugs for fixed form fields. Documentation type and field template slugs are unique per facility; field group slugs are unique per documentation type. See the [package documentation](../packages.md) for details of the package format.
 
 You can enter option slugs directly in the options editor. Use only `a–z`, `0–9`, and single hyphens.
@@ -1196,7 +1200,7 @@ Anlaufstelle supports TOTP-based 2FA via [`django-otp`](https://django-otp-offic
 | Level | Field | Admin location | Effect |
 |---|---|---|---|
 | **Single user** | `User.mfa_required` | Management > Access > *Account* > "2FA erforderlich" (2FA required) field | 2FA mandatory immediately for this user, disabling is blocked |
-| **Facility-wide** | `Settings.mfa_enforced_facility_wide` | Management > Settings (`/administration/settings/`) > "2FA-Pflicht für alle Nutzer" (2FA mandatory for all users) field | 2FA mandatory immediately for **all** users of this facility |
+| **Facility-wide** | `Settings.mfa_enforced_facility_wide` | Management > Settings (`/verwaltung/einstellungen/`) > "2FA-Pflicht für alle Nutzer" (2FA mandatory for all users) field | 2FA mandatory immediately for **all** users of this facility |
 | **Role default** | `MFA_ENFORCE_PRIVILEGED_ROLES` (settings module) + `MFA_ENFORCED_ROLES_IMMEDIATE` / `MFA_ENFORCED_ROLES_GRACE` (environment variables) | Deployment | 2FA mandatory by role alone -- enabled by default in production for all five roles |
 
 Evaluation happens via [`User.is_mfa_enforced`](https://github.com/anlaufstelle/app/blob/main/src/core/models/user.py) -- a user is considered enforced if **any** level applies. The MFA middleware blocks access to protected areas until the second factor (TOTP code, passkey or backup code) has been verified in the session.
@@ -1214,7 +1218,7 @@ The **Manager** role (`lead`) is mandatory by default (in the grace set) -- if s
 
 If a person has lost their authenticator device and has no backup codes left, the application support or the system administration resets their second factor in the application (#2469):
 
-- **Application support (`facility_admin`):** **Management > Access** > *Account* > under "Sicherheitsaktionen" (security actions) **Zweiten Faktor zurücksetzen** (reset second factor) (`/administration/access/<id>/second-factor/`). The confirmation page lists the consequences; only submitting it performs the reset. The action is shown only while the account still has a factor.
+- **Application support (`facility_admin`):** **Management > Access** > *Account* > under "Sicherheitsaktionen" (security actions) **Zweiten Faktor zurücksetzen** (reset second factor) (`/verwaltung/zugaenge/<id>/zweiter-faktor/`). The confirmation page lists the consequences; only submitting it performs the reset. The action is shown only while the account still has a factor.
 - **System administration (`super_admin`):** Django admin (`/admin-mgmt/`) > **Anlaufstelle Core > User** > select accounts > action **Zweiten Faktor zurücksetzen (Authenticator-App, Passkeys, Backup-Codes)**. Every selected account is checked individually; refused accounts are reported and skipped.
 
 Rules (in [`src/core/services/user_access.py`](https://github.com/anlaufstelle/app/blob/main/src/core/services/user_access.py), `reset_user_mfa`):
@@ -1444,7 +1448,7 @@ The **stricter** of the two always applies. If both are empty or `0`, the facili
 
 **What happens when the quota is reached.** The attachment or CSV upload is rejected by the pre-check before it is encrypted; for file attachments and CSV import files the storage step re-checks the quota under the facility lock (zero overrun) -- the practitioner sees "Speicherkontingent der Einrichtung erschöpft: X von Y MB belegt (davon Z MB im Papierkorb)". It is logged under its own audit action **"Storage quota exceeded"** (`attachment_quota_exceeded`), deliberately **not** as a security violation: a full quota is an operational state, not an attack.
 
-**Display and warning.** The administration hub (`/administration/`) shows the row "Speicher -- X von Y MB belegt", the lead workspace shows the same row below its cards. From **90 %** usage an additional hint appears in the configuration warnings of the administration hub -- and the same sentence as a hint right below the lead's storage row.
+**Display and warning.** The administration hub (`/verwaltung/`) shows the row "Speicher -- X von Y MB belegt", the lead workspace shows the same row below its cards. From **90 %** usage an additional hint appears in the configuration warnings of the administration hub -- and the same sentence as a hint right below the lead's storage row.
 
 Several files of **one** form count together: the check knows about the files already processed in the same submission and rejects the one that would break the quota.
 
@@ -2347,7 +2351,7 @@ retention -- the standard 24-month period described below applies.
 
 The two list exceptions apply in addition to other named access events. They do not decide search logging; the reassessment in #2865 remains open.
 
-> **What the audit log deliberately does _not_ record:** ordinary list and detail requests (person list, event, case, work item) and **every search query** — neither the search term nor a counter or timestamp. This is a deliberate trade-off: the search term is personal data itself and would survive any anonymization in the append-only log. The rationale, the rejected alternatives (hashing, counters) and the residual risk that comes with it are documented in [ADR-043](../adr/043-suchraum-volltextsuche.md) (German); the processing register at `/system/processing-records/` states the same in its technical measures.
+> **What the audit log deliberately does _not_ record:** ordinary list and detail requests (person list, event, case, work item) and **every search query** — neither the search term nor a counter or timestamp. This is a deliberate trade-off: the search term is personal data itself and would survive any anonymization in the append-only log. The rationale, the rejected alternatives (hashing, counters) and the residual risk that comes with it are documented in [ADR-043](../adr/043-suchraum-volltextsuche.md) (German); the processing register at `/system/vvt/` states the same in its technical measures.
 
 **View in the admin:**
 
@@ -2402,7 +2406,7 @@ The immutable audit log tracks the permission from account creation on: the crea
 
 #### Who sees the "Deletion requests" tab (Refs #1736)
 
-Deletion requests live in the **"Deletion requests"** tab of the **"Privacy"** area (`/privacy/`). What the sidebar carries is not the individual tab but the area entry "Privacy" — it appears as soon as at least one of its tabs is visible. Visibility of the tab no longer follows the role alone, but actual need:
+Deletion requests live in the **"Deletion requests"** tab of the **"Privacy"** area (`/datenschutz/`). What the sidebar carries is not the individual tab but the area entry "Privacy" — it appears as soon as at least one of its tabs is visible. Visibility of the tab no longer follows the role alone, but actual need:
 
 | Who | Sees the tab | Sees in the list |
 |---|---|---|
@@ -2480,7 +2484,7 @@ The following administrative capabilities are available for handling requests fr
 | Restriction (Art. 18) | Set a **restriction marker** on the client record — see below |
 | Data portability (Art. 20) | Export function in the application |
 
-**Without the People module.** If the **People** module is turned off, the person record is unavailable to every role. Managers and application support then open stored people under **Privacy → Data subject rights** (`/privacy/data-subject-rights/`). The page offers the access report as PDF, the JSON export, rectification, deletion requests, restriction and legal hold; application support can also restore and anonymize people from the trash. Every action is recorded in the audit log. The access report lists attachments with their metadata. Only the download in the record releases the file itself; if the **Files** module or the record's module is turned off, turn it on temporarily to release the file.
+**Without the People module.** If the **People** module is turned off, the person record is unavailable to every role. Managers and application support then open stored people under **Privacy → Data subject rights** (`/datenschutz/betroffenenrechte/`). The page offers the access report as PDF, the JSON export, rectification, deletion requests, restriction and legal hold; application support can also restore and anonymize people from the trash. Every action is recorded in the audit log. The access report lists attachments with their metadata. Only the download in the record releases the file itself; if the **Files** module or the record's module is turned off, turn it on temporarily to release the file.
 
 #### Restriction of processing: the restriction marker (Art. 18 GDPR, Refs #2045)
 
@@ -2745,5 +2749,5 @@ Person anonymization clears these dynamic fields as well as related titles and g
 
 <!-- translation-source: docs/admin-guide.md -->
 <!-- translation-version: v0.99.12 -->
-<!-- source-hash: b265ed8d20fc88129e970bd25b3f4c3a33c67bc6 -->
-<!-- translation-date: 2026-11-30 -->
+<!-- source-hash: 280780ba720cb2c3f6b8a0d3e88b4d0c6343f469 -->
+<!-- translation-date: 2026-12-03 -->

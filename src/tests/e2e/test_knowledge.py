@@ -15,7 +15,7 @@ pytestmark = pytest.mark.e2e
 
 def test_article_statistic_filters_and_date_validation(base_url, lead_page):
     lead_page.set_viewport_size({"width": 390, "height": 844})
-    lead_page.goto(f"{base_url}/knowledge/editorial/")
+    lead_page.goto(f"{base_url}/knowledge/redaktion/")
     lead_page.get_by_role("link", name="Artikelstatistik", exact=True).press("Enter")
     expect(lead_page).to_have_url(f"{base_url}/knowledge/statistic/")
     expect(lead_page.get_by_role("heading", name="Artikelstatistik")).to_be_visible()
@@ -56,8 +56,8 @@ def test_draft_publication_search_and_archive(base_url, lead_page, assistant_pag
     body = lead_page.locator('[name="artikel-inhalt"]')
     body.fill("## Erster Schritt\n\n**Anrufen**\n\n## Zweiter Schritt\n\nRückmeldung")
     lead_page.get_by_role("button", name="Entwurf speichern").click()
-    expect(lead_page).to_have_url(re.compile(r"/[^/]+/edit/$"))
-    article_url = lead_page.url.removesuffix("edit/")
+    expect(lead_page).to_have_url(re.compile(r"/[^/]+/bearbeiten/$"))
+    article_url = lead_page.url.removesuffix("bearbeiten/")
 
     assert assistant_page.goto(article_url).status == 404
     lead_page.get_by_role("button", name="Veröffentlichen").click()
@@ -82,9 +82,9 @@ def test_draft_publication_search_and_archive(base_url, lead_page, assistant_pag
     assistant_page.reload()
     expect(assistant_page.get_by_role("link", name=title)).to_be_visible()
 
-    lead_page.goto(article_url + "archive/")
+    lead_page.goto(article_url + "archivieren/")
     lead_page.get_by_role("button", name="Artikel archivieren").click()
-    expect(lead_page).to_have_url(f"{base_url}/knowledge/editorial/")
+    expect(lead_page).to_have_url(f"{base_url}/knowledge/redaktion/")
     editorial = lead_page.get_by_role("table", name="Redaktion")
     expect(editorial.get_by_role("columnheader")).to_have_text(
         ["", "ID", "Titel", "Kategorie", "Status", "Zuletzt geändert am", "Aktionen"]
@@ -111,7 +111,7 @@ def test_article_trash_approval_and_direct_modes(base_url, lead_page, authentica
     admin = authenticated_page
     admin.set_viewport_size({"width": 390, "height": 844})
     title = f"Papierkorb {uuid4().hex[:8]}"
-    lead_page.goto(f"{base_url}/knowledge/new/")
+    lead_page.goto(f"{base_url}/knowledge/neu/")
     lead_page.locator('[name="artikel-titel"]').fill(title)
     lead_page.locator('[name="artikel-kategorie"]').select_option("ablaeufe")
     lead_page.locator('[name="artikel-inhalt"]').fill("Ablauf für das Team")
@@ -130,7 +130,7 @@ def test_article_trash_approval_and_direct_modes(base_url, lead_page, authentica
     admin.get_by_role("button", name="Genehmigen").click()
     assert lead_page.goto(article_url).status == 404
 
-    admin.goto(f"{base_url}/knowledge/editorial/")
+    admin.goto(f"{base_url}/knowledge/redaktion/")
     admin.get_by_role("link", name="Papierkorb", exact=True).click()
     trash_row = admin.get_by_role("row").filter(has_text=title)
     expect(trash_row).to_be_visible()
@@ -139,7 +139,7 @@ def test_article_trash_approval_and_direct_modes(base_url, lead_page, authentica
     expect(admin).to_have_url(article_url)
 
     enter_sudo_mode(admin, base_url)
-    settings_url = f"{base_url}/administration/settings/"
+    settings_url = f"{base_url}/verwaltung/einstellungen/"
     admin.goto(settings_url)
     approval = admin.get_by_label("Artikel-Löschanträge im Vier-Augen-Prinzip")
     days = admin.get_by_label("Papierkorbfrist für Artikel (Tage)")
@@ -157,10 +157,10 @@ def test_article_trash_approval_and_direct_modes(base_url, lead_page, authentica
         lead_page.get_by_role("button", name="In den Papierkorb verschieben").click()
         assert lead_page.goto(article_url).status == 404
 
-        admin.goto(f"{base_url}/knowledge/trash/")
+        admin.goto(f"{base_url}/knowledge/papierkorb/")
         trash_row.get_by_role("link", name="Endgültig löschen").click()
         admin.get_by_role("button", name="Endgültig löschen").click()
-        expect(admin).to_have_url(f"{base_url}/knowledge/trash/")
+        expect(admin).to_have_url(f"{base_url}/knowledge/papierkorb/")
         expect(trash_row).to_have_count(0)
     finally:
         admin.goto(settings_url)
@@ -174,7 +174,7 @@ def test_article_hold_survives_disabling_new_holds(base_url, lead_page, assistan
     admin = authenticated_page
     admin.set_viewport_size({"width": 390, "height": 844})
     title = f"Legal Hold {uuid4().hex[:8]}"
-    lead_page.goto(f"{base_url}/knowledge/new/")
+    lead_page.goto(f"{base_url}/knowledge/neu/")
     lead_page.locator('[name="artikel-titel"]').fill(title)
     lead_page.locator('[name="artikel-kategorie"]').select_option("ablaeufe")
     lead_page.locator('[name="artikel-inhalt"]').fill("Ablauf für das Team")
@@ -183,13 +183,13 @@ def test_article_hold_survives_disabling_new_holds(base_url, lead_page, assistan
     article_url = lead_page.url
 
     enter_sudo_mode(admin, base_url)
-    admin.goto(f"{base_url}/privacy/")
+    admin.goto(f"{base_url}/datenschutz/")
     admin.get_by_role("link", name="Legal Holds", exact=True).click()
-    overview_url = f"{base_url}/privacy/legal-holds/"
+    overview_url = f"{base_url}/datenschutz/legal-holds/"
     expect(admin).to_have_url(overview_url)
     assert lead_page.goto(overview_url).status == 403
     admin.get_by_role("link", name="Legal Holds konfigurieren").click()
-    settings_url = f"{base_url}/administration/settings/"
+    settings_url = f"{base_url}/verwaltung/einstellungen/"
     switch = admin.get_by_label("Neue Holds für Knowledgebase-Artikel")
     save = admin.get_by_role("button", name="Speichern", exact=True)
     original = switch.is_checked()

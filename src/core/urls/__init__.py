@@ -213,33 +213,33 @@ urlpatterns = [
     # Rollenbezogene Arbeitszentrale (Refs #920)
     path("", HomeView.as_view(), name="home"),
     path("start/", RoleDashboardView.as_view(), name="dashboard"),
-    path("start/customize/", DashboardLayoutView.as_view(), name="dashboard_layout"),
-    # The Zeitstrom page (Refs #2991); its background endpoints share the English path (Refs #3194).
+    path("start/anpassen/", DashboardLayoutView.as_view(), name="dashboard_layout"),
+    # The Zeitstrom page; its background endpoints keep their paths (Refs #2991).
     path("timeline/", ZeitstromView.as_view(), name="zeitstrom"),
     # Bereichs-Hubs (Refs #1813, Konzept #1801 §4.1): genau zwei neue Routen —
     # alle Mitgliedsseiten behalten ihre Pfade (null Redirects, null
     # Bookmark-Bruch, null Aenderung an Service-Worker-Routen).
-    path("privacy/", DatenschutzUebersichtView.as_view(), name="datenschutz_uebersicht"),
-    path("privacy/data-subject-rights/", PrivacyClientsView.as_view(), name="privacy_clients"),
-    path("privacy/data-subject-rights/<uuid:pk>/", PrivacyClientDetailView.as_view(), name="privacy_client_detail"),
-    path("privacy/legal-holds/", FacilityLegalHoldListView.as_view(), name="facility_legal_hold_list"),
-    path("administration/", VerwaltungUebersichtView.as_view(), name="verwaltung_uebersicht"),
-    path("administration/settings/", FacilitySettingsView.as_view(), name="facility_settings"),
-    path("administration/access/", UserAccessListView.as_view(), name="user_access_list"),
-    path("administration/access/new/", UserAccessCreateView.as_view(), name="user_access_create"),
-    path("administration/access/<int:pk>/", UserAccessUpdateView.as_view(), name="user_access_update"),
+    path("datenschutz/", DatenschutzUebersichtView.as_view(), name="datenschutz_uebersicht"),
+    path("datenschutz/betroffenenrechte/", PrivacyClientsView.as_view(), name="privacy_clients"),
+    path("datenschutz/betroffenenrechte/<uuid:pk>/", PrivacyClientDetailView.as_view(), name="privacy_client_detail"),
+    path("datenschutz/legal-holds/", FacilityLegalHoldListView.as_view(), name="facility_legal_hold_list"),
+    path("verwaltung/", VerwaltungUebersichtView.as_view(), name="verwaltung_uebersicht"),
+    path("verwaltung/einstellungen/", FacilitySettingsView.as_view(), name="facility_settings"),
+    path("verwaltung/zugaenge/", UserAccessListView.as_view(), name="user_access_list"),
+    path("verwaltung/zugaenge/neu/", UserAccessCreateView.as_view(), name="user_access_create"),
+    path("verwaltung/zugaenge/<int:pk>/", UserAccessUpdateView.as_view(), name="user_access_update"),
     path(
-        "administration/access/<int:pk>/invite/",
+        "verwaltung/zugaenge/<int:pk>/einladung/",
         UserAccessInviteView.as_view(),
         name="user_access_invite",
     ),
     path(
-        "administration/access/<int:pk>/unlock/",
+        "verwaltung/zugaenge/<int:pk>/entsperren/",
         UserAccessUnlockView.as_view(),
         name="user_access_unlock",
     ),
     path(
-        "administration/access/<int:pk>/second-factor/",
+        "verwaltung/zugaenge/<int:pk>/zweiter-faktor/",
         UserAccessMFAResetView.as_view(),
         name="user_access_mfa_reset",
     ),
@@ -248,7 +248,7 @@ urlpatterns = [
     path("handover/note/", HandoverNoteUpdateView.as_view(), name="handover_note"),
     path("knowledge/", include("core.urls._knowledge")),
     # Refs #2935: privater Markdown-Notizblock je Konto.
-    path("notes/", PersonalNoteView.as_view(), name="personal_note"),
+    path("notizen/", PersonalNoteView.as_view(), name="personal_note"),
     # Clients
     path("clients/", ClientListView.as_view(), name="client_list"),
     path("clients/new/", ClientCreateView.as_view(), name="client_create"),
@@ -394,16 +394,16 @@ urlpatterns = [
     # K4a (Refs #1770): Freigabe-Uebersicht herausgegebener Berichtszeitraeume.
     path("statistics/reports/releases/", ReportReleaseLogView.as_view(), name="statistics_report_releases"),
     # DSGVO
-    path("gdpr/", DSGVOPackageView.as_view(), name="dsgvo_package"),
-    path("gdpr/<slug:document>/", DSGVODocumentDownloadView.as_view(), name="dsgvo_document"),
+    path("dsgvo/", DSGVOPackageView.as_view(), name="dsgvo_package"),
+    path("dsgvo/<slug:document>/", DSGVODocumentDownloadView.as_view(), name="dsgvo_document"),
     # --- M4 Import (Refs #1060) ---
     path("import/", ImportListView.as_view(), name="import_list"),
-    path("import/new/", ImportCreateView.as_view(), name="import_create"),
+    path("import/neu/", ImportCreateView.as_view(), name="import_create"),
     path("import/<uuid:pk>/", ImportDetailView.as_view(), name="import_detail"),
-    path("import/<uuid:pk>/mapping/", ImportMappingView.as_view(), name="import_mapping"),
-    path("import/<uuid:pk>/dry-run/", ImportPreviewView.as_view(), name="import_preview"),
-    path("import/<uuid:pk>/apply/", ImportCommitView.as_view(), name="import_commit"),
-    path("import/<uuid:pk>/cancel/", ImportAbortView.as_view(), name="import_abort"),
+    path("import/<uuid:pk>/zuordnung/", ImportMappingView.as_view(), name="import_mapping"),
+    path("import/<uuid:pk>/probelauf/", ImportPreviewView.as_view(), name="import_preview"),
+    path("import/<uuid:pk>/uebernehmen/", ImportCommitView.as_view(), name="import_commit"),
+    path("import/<uuid:pk>/abbrechen/", ImportAbortView.as_view(), name="import_abort"),
     # Account
     path("account/", AccountProfileView.as_view(), name="account_profile"),
     # Refs #869: Lockout-Recovery-Flows (Token-Mail + Backup-Code).
@@ -441,29 +441,29 @@ urlpatterns = [
     path("partials/events/fields/", EventFieldsPartialView.as_view(), name="event_fields_partial"),
     path("partials/tally/increment/", TallyIncrementView.as_view(), name="tally_increment"),
     path("partials/tally/undo/", TallyUndoView.as_view(), name="tally_undo"),
-    path("partials/timeline/feed/", ZeitstromFeedPartialView.as_view(), name="zeitstrom_feed_partial"),
+    path("partials/zeitstrom/feed/", ZeitstromFeedPartialView.as_view(), name="zeitstrom_feed_partial"),
     path(
-        "partials/timeline/tally-counts/",
+        "partials/zeitstrom/tally-counts/",
         ZeitstromTallyCountsPartialView.as_view(),
         name="zeitstrom_tally_counts_partial",
     ),
     path(
-        "partials/timeline/kpi/",
+        "partials/zeitstrom/kpi/",
         ZeitstromKpiPartialView.as_view(),
         name="zeitstrom_kpi_partial",
     ),
     path(
-        "partials/timeline/focus-box/",
+        "partials/zeitstrom/focus-box/",
         ZeitstromFocusBoxPartialView.as_view(),
         name="zeitstrom_focus_box_partial",
     ),
     path(
-        "partials/timeline/bans/",
+        "partials/zeitstrom/bans/",
         ZeitstromBansPartialView.as_view(),
         name="zeitstrom_bans_partial",
     ),
-    path("timeline/ban-details/", ZeitstromBanDetailsView.as_view(), name="zeitstrom_ban_details"),
-    path("api/v1/timeline/watch/", ZeitstromWatchView.as_view(), name="zeitstrom_watch"),
+    path("zeitstrom/ban-details/", ZeitstromBanDetailsView.as_view(), name="zeitstrom_ban_details"),
+    path("api/v1/zeitstrom/watch/", ZeitstromWatchView.as_view(), name="zeitstrom_watch"),
     path("partials/cases/fields/", CaseFieldsPartialView.as_view(), name="case_fields_partial"),
     path("partials/cases/for-client/", CasesForClientView.as_view(), name="cases_for_client"),
     path("partials/search/global/", GlobalSearchPartialView.as_view(), name="global_search"),

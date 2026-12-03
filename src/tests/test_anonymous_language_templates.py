@@ -30,7 +30,7 @@ def test_anonymous_switcher_preserves_parameters(client, settings, path):
     assert query["bereich"] == ["kontaktladen"]
 
 
-@pytest.mark.parametrize("path", ["/imprint/", "/privacy-policy/", "/missing-language-page/"])
+@pytest.mark.parametrize("path", ["/impressum/", "/datenschutzerklaerung/", "/missing-language-page/"])
 def test_public_layout_does_not_expose_navigation(client, settings, path):
     settings.DEMO_MODE = True
     response = client.get(path + "?lang=en")

@@ -197,7 +197,7 @@ class TestSessionIdleRefreshUnit:
     @pytest.mark.parametrize(
         ("path", "headers"),
         [
-            ("/partials/timeline/feed/", None),
+            ("/partials/zeitstrom/feed/", None),
             ("/clients/", {"X-Zeitstrom-Watch": "1"}),
         ],
     )
@@ -226,7 +226,7 @@ class TestSessionIdleRefreshUnit:
             (NAV_BADGES_PATH, None),
             ("/api/v1/offline/bundle/facility/", None),
             (ZEITSTROM_WATCH_PATH, None),
-            ("/partials/timeline/feed/", {"X-Zeitstrom-Watch": "1"}),
+            ("/partials/zeitstrom/feed/", {"X-Zeitstrom-Watch": "1"}),
         ],
         ids=["nav-badges", "offline-sync-api", "watch-endpoint", "watch-followup"],
     )
@@ -246,7 +246,7 @@ class TestSessionIdleRefreshUnit:
         ("path", "headers"),
         [
             ("/clients/", None),
-            ("/partials/timeline/feed/", None),
+            ("/partials/zeitstrom/feed/", None),
             (SCRIPT_PREFIX + NAV_BADGES_PATH, None),
         ],
         ids=["page", "watch-followup-without-header", "prefix-inside-routed-path"],
@@ -377,7 +377,7 @@ class TestSessionAbsoluteCap:
         ("headers", "path"),
         [
             (None, ZEITSTROM_WATCH_PATH),
-            ({"X-Zeitstrom-Watch": "1"}, "/partials/timeline/feed/"),
+            ({"X-Zeitstrom-Watch": "1"}, "/partials/zeitstrom/feed/"),
             (None, NAV_BADGES_PATH),
         ],
         ids=["watch-endpoint", "watch-followup", "nav-badges"],

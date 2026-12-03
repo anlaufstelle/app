@@ -325,7 +325,7 @@ class TestUserAccessConflict:
             "print('user=' + str(u.pk))"
         )
         pk = next(ln for ln in django_shell(e2e_env, script) if ln.startswith("user=")).removeprefix("user=")
-        url = f"{base_url}/administration/access/{pk}/"
+        url = f"{base_url}/verwaltung/zugaenge/{pk}/"
 
         page_a = authenticated_page
         enter_sudo_mode(page_a, base_url)

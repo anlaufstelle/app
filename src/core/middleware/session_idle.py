@@ -84,13 +84,13 @@ BACKGROUND_SYNC_PATH_PREFIX = "/api/v1/offline/"
 # Folge-Partials sind Hintergrundverkehr. Der enge Pfad/Header-Vertrag
 # verhindert, dass ein normaler Nutzerrequest sich durch einen beliebigen
 # Header selbst von der Idle-Erneuerung ausnimmt.
-ZEITSTROM_WATCH_PATH = "/api/v1/timeline/watch/"
+ZEITSTROM_WATCH_PATH = "/api/v1/zeitstrom/watch/"
 ZEITSTROM_WATCH_FOLLOWUP_PATHS = frozenset(
     {
-        "/partials/timeline/feed/",
-        "/partials/timeline/tally-counts/",
-        "/partials/timeline/kpi/",
-        "/partials/timeline/focus-box/",
+        "/partials/zeitstrom/feed/",
+        "/partials/zeitstrom/tally-counts/",
+        "/partials/zeitstrom/kpi/",
+        "/partials/zeitstrom/focus-box/",
     }
 )
 

@@ -18,8 +18,8 @@ pytestmark = pytest.mark.django_db
 PUBLIC_PATHS = (
     "/login/",
     "/demo/",
-    "/imprint/",
-    "/privacy-policy/",
+    "/impressum/",
+    "/datenschutzerklaerung/",
     "/password-reset/",
     "/password-reset/done/",
     "/password-reset/invalid/token/",

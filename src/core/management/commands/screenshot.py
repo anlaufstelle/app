@@ -114,7 +114,7 @@ SHOTS: list[Shot] = [
     # "emma" (LEAD) — sonst 403 statt der DSGVO-Paket-Uebersicht.
     Shot("dsgvo-paket", "core:dsgvo_package", role="admin"),
     # --- Neue Flaechen aus #1803/#1813 (Refs #1843/#1900) ---
-    # Beide Hubs als admin: /administration/ sitzt hinter FacilityAdminRequiredMixin,
+    # Beide Hubs als admin: /verwaltung/ sitzt hinter FacilityAdminRequiredMixin,
     # und die Statuslisten beider Uebersichten richten sich an die
     # Anwendungsbetreuung (Muster dsgvo-paket, Refs #1595).
     Shot("datenschutz-uebersicht", "core:datenschutz_uebersicht", role="admin"),

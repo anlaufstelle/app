@@ -342,7 +342,7 @@ class TestTimelineDocTypeFilter:
         doc_type_select = page.locator("#filter-doc-type")
         expect(doc_type_select).to_be_visible()
         with page.expect_response(
-            lambda response: "/partials/timeline/feed/" in response.url and response.status == 200
+            lambda response: "/partials/zeitstrom/feed/" in response.url and response.status == 200
         ):
             doc_type_select.select_option(label="Kontakt")
         selected = doc_type_select.input_value()

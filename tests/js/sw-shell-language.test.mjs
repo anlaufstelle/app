@@ -101,7 +101,7 @@ const ALL_SHELLS = {
     "/offline/workitem-shell/": "workitem-shell",
     "/offline/clients/": "client-list-shell",
     "/offline/workitems/": "workitem-list-shell",
-    "/offline/timeline/": "zeitstrom-shell",
+    "/offline/zeitstrom/": "zeitstrom-shell",
 };
 
 async function offlineNavigate(url, entries = ALL_SHELLS, headers = {}) {

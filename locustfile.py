@@ -143,7 +143,7 @@ class StaffUser(AuthenticatedUser):
     # Pfad enthalten, sonst entsteht "GET GET /xyz" im Stats-CSV.
     @task(5)
     def zeitstrom(self):
-        self._get_authenticated("/", name="/timeline")
+        self._get_authenticated("/", name="/zeitstrom")
 
     @task(3)
     def client_list(self):

@@ -101,7 +101,7 @@ def facility_admin_dashboard_context(user, facility) -> dict:
     # Subquery mit, statt je Nutzer die Python-Property
     # ``User.has_confirmed_totp_device`` zu befragen — die kostete eine eigene
     # Query pro aktivem Nutzer (N+1 auf einer Seite, die jede Leitung bei jedem
-    # Aufruf von /administration/ sieht).
+    # Aufruf von /verwaltung/ sieht).
     users_qs = User.objects.filter(facility=facility, is_active=True).annotate(
         hat_bestaetigtes_totp=Exists(EncryptedTOTPDevice.objects.filter(user=OuterRef("pk"), confirmed=True))
     )

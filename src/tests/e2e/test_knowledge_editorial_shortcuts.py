@@ -14,7 +14,7 @@ pytestmark = pytest.mark.e2e
 
 def test_pinned_editorial_filter_reloads_the_saved_relative_period(base_url, lead_page):
     name = f"Heutige Änderungen {uuid4().hex[:8]}"
-    editorial = f"{base_url}/knowledge/editorial/"
+    editorial = f"{base_url}/knowledge/redaktion/"
     page = lead_page
     page.goto(editorial)
     open_filter_panel(page, entity="knowledge")
