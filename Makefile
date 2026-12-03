@@ -595,8 +595,8 @@ mutation-file-scores:
 # MUTATION_SCOPE=files measures and requires whole files (Refs #3121).
 # Unattended runs (Refs #3121): MAX_MUTANTS=<n> measures one portion of the
 # open files, BACKOFF_UNTIL=<HH:MM> holds starts after two failures on the same
-# HEAD until that time (UTC), PULL=1 runs git pull --ff-only first unless an
-# open run is continued. COUNT=1 makes the plan count the mutants per open file.
+# HEAD until that time (UTC), PULL=1 (only with BACKOFF_UNTIL) runs git pull
+# --ff-only first unless an open run is continued. COUNT=1 makes the plan count the mutants per open file.
 # Maintainer/dev only: the tool is stripped from the public snapshot.
 .PHONY: mutation-nightly mutation-checkpoint-plan
 mutation-nightly:
