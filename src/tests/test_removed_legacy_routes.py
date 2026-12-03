@@ -141,3 +141,24 @@ def test_help_page_answers_only_at_its_english_slug(client, staff_user, former, 
 
     assert client.get(f"/help/{current}/").status_code == 200
     assert client.get(f"/help/{former}/").status_code == 404
+
+
+# Refs #3194: the GDPR document keys are English as well. The download keeps
+# its German file name; only the address changes, without a redirect.
+GERMAN_TO_ENGLISH_GDPR_DOCUMENTS = [
+    ("verarbeitungsverzeichnis", "processing-records"),
+    ("dsfa", "dpia"),
+    ("loeschkonzept", "deletion-concept"),
+    ("av-vertrag", "dpa"),
+    ("informationspflichten", "information-obligations"),
+    ("mitarbeiter-informationspflichten", "employee-information-obligations"),
+]
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(("former", "current"), GERMAN_TO_ENGLISH_GDPR_DOCUMENTS)
+def test_gdpr_document_answers_only_at_its_english_key(client, admin_user, former, current):
+    client.force_login(admin_user)
+
+    assert client.get(f"/gdpr/{current}/").status_code == 200
+    assert client.get(f"/gdpr/{former}/").status_code == 404

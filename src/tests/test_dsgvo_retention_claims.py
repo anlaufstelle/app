@@ -10,14 +10,14 @@ pytestmark = pytest.mark.django_db
 
 
 def test_information_duties_scope_independent_contact_deadlines(facility, settings_obj):
-    content, _ = render_document("informationspflichten", facility)
+    content, _ = render_document("information-obligations", facility)
     flat = " ".join(content.split())
     assert "Jeder dokumentierte Kontakt hat seine eigene Frist" not in flat
     assert "Bei anonymen Kontakten und „Nur Pseudonym“" in flat
     assert "Ein neuer Kontakt im offenen Fall kann deshalb auch die Frist älterer Kontakte verschieben" in flat
 
 
-@pytest.mark.parametrize("slug", ["informationspflichten", "dsfa", "toms", "verarbeitungsverzeichnis", "loeschkonzept"])
+@pytest.mark.parametrize("slug", ["information-obligations", "dpia", "toms", "processing-records", "deletion-concept"])
 def test_rendered_packages_explain_review_and_explicit_auto_approval_exception(facility, settings_obj, slug):
     content, _ = render_document(slug, facility)
     flat = " ".join(content.split())
@@ -29,7 +29,7 @@ def test_rendered_packages_explain_review_and_explicit_auto_approval_exception(f
     assert "Der automatische Aufbewahrungslauf fällt nicht unter dieses Prinzip" not in flat
 
 
-@pytest.mark.parametrize("slug", ["informationspflichten", "loeschkonzept", "dsfa"])
+@pytest.mark.parametrize("slug", ["information-obligations", "deletion-concept", "dpia"])
 def test_rendered_package_hash_changes_with_template_content(facility, settings_obj, monkeypatch, slug):
     from pathlib import Path
 
@@ -40,7 +40,7 @@ def test_rendered_package_hash_changes_with_template_content(facility, settings_
 
     def changed_template(path):
         content = original_read(path)
-        if path == dsgvo_package.TEMPLATE_DIR / f"{slug}.md":
+        if path == dsgvo_package.TEMPLATE_DIR / dsgvo_package.DOCUMENTS[slug]["filename"]:
             return content + b"\nUpdated retention statement\n"
         return content
 
@@ -50,7 +50,7 @@ def test_rendered_package_hash_changes_with_template_content(facility, settings_
     assert re.search(pattern, before).group(1) != re.search(pattern, after).group(1)
 
 
-@pytest.mark.parametrize("slug", ["dsfa", "loeschkonzept", "verarbeitungsverzeichnis"])
+@pytest.mark.parametrize("slug", ["dpia", "deletion-concept", "processing-records"])
 def test_eventless_retention_wording_limits_automatic_anonymization(facility, settings_obj, slug):
     content, _ = render_document(slug, facility)
     flat = " ".join(content.split())

@@ -12,7 +12,7 @@ from core.services.client.dsgvo_package import render_document
 pytestmark = pytest.mark.django_db
 
 
-@pytest.mark.parametrize("slug", ["dsfa", "loeschkonzept", "verarbeitungsverzeichnis"])
+@pytest.mark.parametrize("slug", ["dpia", "deletion-concept", "processing-records"])
 def test_rejection_retry_sentence_uses_configured_period(facility, slug):
     """Retry sentences contain the configured period: x_render_document__mutmut_71."""
     Settings.objects.create(facility=facility, retention_rejected_retry_days=137)
@@ -26,6 +26,6 @@ def test_open_case_inactivity_sentence_uses_configured_period(facility):
     """The inactivity sentence contains its own period: x_render_document__mutmut_76."""
     Settings.objects.create(facility=facility, retention_open_case_inactive_days=283)
 
-    content, _filename = render_document("loeschkonzept", facility)
+    content, _filename = render_document("deletion-concept", facility)
 
     assert "Das Dashboard meldet offene Fälle nach 283 Tagen Ruhe." in " ".join(content.split())

@@ -65,7 +65,7 @@ def toms(facility):
 
 @pytest.fixture
 def dsfa(facility):
-    return _flat(render_document("dsfa", facility)[0])
+    return _flat(render_document("dpia", facility)[0])
 
 
 @pytest.fixture
@@ -75,7 +75,7 @@ def toms_raw(facility):
 
 @pytest.fixture
 def dsfa_raw(facility):
-    return render_document("dsfa", facility)[0]
+    return render_document("dpia", facility)[0]
 
 
 # ---------------------------------------------------------------------------
@@ -166,18 +166,18 @@ class TestEncryptionPromises:
             assert fields.get("notiz") is False, name
 
     def test_information_duties_do_not_promise_encrypted_contact_notes(self, facility):
-        content = _flat(render_document("informationspflichten", facility)[0])
+        content = _flat(render_document("information-obligations", facility)[0])
         assert "Dokumentation der Beratungsinhalte (verschlüsselt)" not in content
         assert "je nach Konfiguration" in content
 
     def test_dpa_does_not_promise_encrypted_database_or_notes(self, facility):
-        content = _flat(render_document("av-vertrag", facility)[0])
+        content = _flat(render_document("dpa", facility)[0])
         assert "Speicherung verschlüsselter Datenbankinhalte" not in content
         assert "Verschlüsselte Kontaktnotizen" not in content
         assert "je nach Konfiguration" in content
 
     def test_dpa_lists_missing_data_categories(self, facility):
-        content = _flat(render_document("av-vertrag", facility)[0])
+        content = _flat(render_document("dpa", facility)[0])
         section = _section(content, "§ 3 Art der personenbezogenen Daten", "§ 4 ")
         categories = ("Dateianhänge", "Fall", "Wirkungsziel", "Art. 9", "Protokolldaten", "IP-Adresse", "Sicherungen")
         for category in categories:
@@ -231,7 +231,7 @@ class TestVisibilityTemplates:
     def test_dsfa_and_vvt_template_count_five_roles(self, dsfa, facility):
         assert "Rollenbasierte Zugriffskontrolle (4 Stufen)" not in dsfa
         assert "fünf Rollen" in dsfa
-        vvt = _flat(render_document("verarbeitungsverzeichnis", facility)[0])
+        vvt = _flat(render_document("processing-records", facility)[0])
         assert "Rolle (Admin, Leitung, Fachkraft, Assistenz)" not in vvt
         for _value, label in User.Role.choices:
             assert str(label) in vvt, label
@@ -462,7 +462,7 @@ AUDIT_WITHOUT_FACILITY = "Einträge ohne Einrichtung"
 
 @pytest.fixture
 def deletion_concept(facility):
-    return render_document("loeschkonzept", facility)[0]
+    return render_document("deletion-concept", facility)[0]
 
 
 def _headings(content: str) -> dict[str, str]:
@@ -505,12 +505,12 @@ class TestDeletionConceptAuditLog:
 
     def test_dsfa_and_vvt_template_name_history_proof_and_hold_protection(self, facility):
         dsfa_row = next(
-            line for line in render_document("dsfa", facility)[0].splitlines() if line.startswith("| 7 | Audit-Log |")
+            line for line in render_document("dpia", facility)[0].splitlines() if line.startswith("| 7 | Audit-Log |")
         )
         assert "Historien-Redaktion" in dsfa_row
         assert "Aktiver Legal Hold schützt Audit-Ziele mit Einrichtung" in dsfa_row
         assert AUDIT_WITHOUT_FACILITY in dsfa_row
-        vvt = _flat(render_document("verarbeitungsverzeichnis", facility)[0])
+        vvt = _flat(render_document("processing-records", facility)[0])
         audit_deadlines = _section(vvt, "### 3.4 Löschfristen", "---")
         assert "Historien-Redaktion" in audit_deadlines
         assert "Aufbewahrungssperren (Legal Hold) schützen Audit-Zeilen" in audit_deadlines
@@ -518,10 +518,10 @@ class TestDeletionConceptAuditLog:
         assert AUDIT_WITHOUT_FACILITY in audit_deadlines
 
     def test_dsfa_residual_risk_and_employee_notice_name_entries_without_facility(self, facility):
-        dsfa = _flat(render_document("dsfa", facility)[0])
+        dsfa = _flat(render_document("dpia", facility)[0])
         residual = _section(dsfa, "**Restrisiko:** Das Audit-Log", "Aufbewahrungs-Job")
         assert AUDIT_WITHOUT_FACILITY in residual
-        employees = _flat(render_document("mitarbeiter-informationspflichten", facility)[0])
+        employees = _flat(render_document("employee-information-obligations", facility)[0])
         assert AUDIT_WITHOUT_FACILITY in _section(employees, "Reguläre Audit-Log-Einträge", "Sitzungen enden")
 
 
@@ -727,7 +727,7 @@ def _sentences(text: str) -> list[str]:
 
 @pytest.fixture
 def vvt_template(facility):
-    return render_document("verarbeitungsverzeichnis", facility)[0]
+    return render_document("processing-records", facility)[0]
 
 
 def _vvt_texts(activity_id: str) -> list[str]:
@@ -781,7 +781,7 @@ class TestRetentionInventory:
             setattr(settings_obj, name, original)
 
     def test_dsfa_table_lists_every_retention_setting_with_its_count(self, facility):
-        content = render_document("dsfa", facility)[0]
+        content = render_document("dpia", facility)[0]
         rows = {setting: (nr, label, value) for nr, label, value, setting in _DSFA_ROW_RE.findall(content)}
         expected = _retention_settings()
 
@@ -795,7 +795,7 @@ class TestRetentionInventory:
         for setting in _retention_settings():
             assert f"| `{setting}` |" in table, setting
 
-    @pytest.mark.parametrize("slug", ["dsfa", "loeschkonzept"])
+    @pytest.mark.parametrize("slug", ["dpia", "deletion-concept"])
     @pytest.mark.parametrize("field", ["retention_handover_notes_days", "retention_personal_notes_days"])
     def test_note_period_renders_configured_value_and_hard_deletion(self, facility, slug, field):
         from core.models import Settings
@@ -820,7 +820,7 @@ class TestRetentionInventory:
 
         Settings.objects.update_or_create(facility=facility, defaults={"retention_personal_notes_days": 45})
         facility.refresh_from_db()
-        content = render_document("verarbeitungsverzeichnis", facility)[0]
+        content = render_document("processing-records", facility)[0]
         periods = _section(content, "### 2.4 Löschfristen", "## 3.")
         assert "Private Arbeitsnotizen" in periods
         assert "45 Tage nach der letzten Änderung" in periods
@@ -862,12 +862,12 @@ class TestFourEyesScope:
         assert issubclass(AttachmentPurgeView, LeadOrAdminRequiredMixin)
         assert not issubclass(AttachmentPurgeView, DeletionConfirmerRequiredMixin)
 
-    @pytest.mark.parametrize("slug", ["dsfa", "toms", "loeschkonzept"])
+    @pytest.mark.parametrize("slug", ["dpia", "toms", "deletion-concept"])
     def test_templates_name_the_file_purge_without_second_person(self, facility, slug):
         content = _flat(render_document(slug, facility)[0])
         assert any("Datei" in s and "ohne zweite Person" in s for s in _sentences(content)), slug
 
-    @pytest.mark.parametrize("slug", ["dsfa", "toms", "loeschkonzept"])
+    @pytest.mark.parametrize("slug", ["dpia", "toms", "deletion-concept"])
     def test_file_purge_names_both_locks(self, facility, slug):
         _behaviour_test(
             "test_mutation_pins_099_attachments_1",
@@ -1046,7 +1046,7 @@ def _anonymisation_clears(model: str, field: str) -> bool:
 
 @pytest.mark.django_db
 class TestFreeTextInventory:
-    @pytest.mark.parametrize("slug", ["toms", "av-vertrag"])
+    @pytest.mark.parametrize("slug", ["toms", "dpa"])
     def test_rendered_documents_describe_standard_fields_and_remaining_plaintext(self, facility, slug):
         content = _flat(render_document(slug, facility)[0])
         for removed in ("Client.notes", "Case.description", "Episode.description", "WorkItem.description"):
@@ -1134,7 +1134,7 @@ class TestThirdCountryTransfer:
         source = (REPO_ROOT / "src" / "anlaufstelle" / "settings" / "_sentry.py").read_text(encoding="utf-8")
         assert "SENTRY_DSN" in source
 
-    @pytest.mark.parametrize("slug", ["informationspflichten", "verarbeitungsverzeichnis"])
+    @pytest.mark.parametrize("slug", ["information-obligations", "processing-records"])
     def test_templates_tie_transfers_to_facility_configuration(self, facility, slug):
         content = _flat(render_document(slug, facility)[0])
         for stale in self.STALE:
@@ -1147,7 +1147,7 @@ class TestThirdCountryTransfer:
 @pytest.mark.django_db
 class TestHistoryRedactionClaims:
     def test_dsfa_and_deletion_concept_keep_the_version_and_the_newest_values(self, facility):
-        for slug in ("dsfa", "loeschkonzept"):
+        for slug in ("dpia", "deletion-concept"):
             content = render_document(slug, facility)[0]
             row = next(line for line in content.splitlines() if "`eventhistory_detail_months`" in line)
             assert "die Fassung selbst" in row, slug
@@ -1188,13 +1188,13 @@ class TestVerbatimClaims:
 # ---------------------------------------------------------------------------
 
 _TEMPLATE_SLUGS = (
-    "av-vertrag",
-    "dsfa",
-    "informationspflichten",
-    "loeschkonzept",
-    "mitarbeiter-informationspflichten",
+    "dpa",
+    "dpia",
+    "information-obligations",
+    "deletion-concept",
+    "employee-information-obligations",
     "toms",
-    "verarbeitungsverzeichnis",
+    "processing-records",
 )
 _ISSUE_REF_RE = re.compile(r"\(Ref\.|#\d{2,}")
 _STALE_MFA_CLAIMS = ("Optionale 2FA", "sensible Rollen", "Argon2", "(30 Min)", "zuvor ausschließlich optional")
@@ -1222,14 +1222,14 @@ class TestDocumentRedaction:
             assert not _ISSUE_REF_RE.search(text), text
 
     def test_target_group_is_a_facility_entry(self, facility):
-        dsfa_scope = _section(render_document("dsfa", facility)[0], "### 1.1", "### 1.2")
-        vvt_people = _section(render_document("verarbeitungsverzeichnis", facility)[0], "### 1.2", "### 1.3")
+        dsfa_scope = _section(render_document("dpia", facility)[0], "### 1.1", "### 1.2")
+        vvt_people = _section(render_document("processing-records", facility)[0], "### 1.2", "### 1.3")
         for text in (dsfa_scope, vvt_people):
             assert "[Zielgruppe eintragen" in text, text
             assert "mit Jugendlichen und jungen Erwachsenen" not in text
             assert "Einrichtung (Jugendliche und junge Erwachsene)" not in text
 
-    @pytest.mark.parametrize("slug", ["informationspflichten", "verarbeitungsverzeichnis"])
+    @pytest.mark.parametrize("slug", ["information-obligations", "processing-records"])
     def test_age_groups_follow_the_model_choices(self, facility, slug):
         from core.models import Client
 
@@ -1239,8 +1239,8 @@ class TestDocumentRedaction:
             assert str(label) in row, (label, row)
 
     def test_vvt_staff_categories_match_the_employee_notice(self, facility):
-        vvt_staff = _section(render_document("verarbeitungsverzeichnis", facility)[0], "### 2.2", "### 2.3")
-        notice = _section(render_document("mitarbeiter-informationspflichten", facility)[0], "## 3.", "## 4.")
+        vvt_staff = _section(render_document("processing-records", facility)[0], "### 2.2", "### 2.3")
+        notice = _section(render_document("employee-information-obligations", facility)[0], "## 3.", "## 4.")
         for category in (
             "E-Mail-Adresse",
             "Einrichtungszuordnung",

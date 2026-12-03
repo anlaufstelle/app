@@ -131,7 +131,7 @@ class TestShippedRecoveryClaims:
 
 
 @pytest.mark.django_db
-@pytest.mark.parametrize("slug", ["toms", "dsfa"])
+@pytest.mark.parametrize("slug", ["toms", "dpia"])
 def test_rendered_templates_carry_only_approved_recovery_claims(facility, slug):
     rendered = render_document(slug, facility)[0]
     assert _recovery_claim_sentences(rendered), slug

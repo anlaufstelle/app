@@ -43,7 +43,7 @@ def assert_retention_contract(content):
 
 
 @pytest.mark.django_db
-@pytest.mark.parametrize("slug", ["informationspflichten", "dsfa", "toms", "verarbeitungsverzeichnis", "loeschkonzept"])
+@pytest.mark.parametrize("slug", ["information-obligations", "dpia", "toms", "processing-records", "deletion-concept"])
 def test_rendered_package_explains_two_person_contract(facility, settings_obj, slug):
     content, _ = render_document(slug, facility)
     assert_retention_contract(content)
@@ -64,7 +64,7 @@ def test_generated_vvt_explains_two_person_contract():
 
 @pytest.mark.django_db
 def test_vvt_explains_which_deferrals_count(facility, settings_obj):
-    rendered, _ = render_document("verarbeitungsverzeichnis", facility)
+    rendered, _ = render_document("processing-records", facility)
     with override("de"):
         generated = str(_activity("klienten_stammdaten")["retention_period"])
     for content in (rendered, generated):

@@ -8,7 +8,7 @@ pytestmark = pytest.mark.django_db
 
 
 def test_request_deadline_belongs_to_the_rendered_dpia_table(facility, settings_obj):
-    content, _ = render_document("dsfa", facility)
+    content, _ = render_document("dpia", facility)
     lines = content.splitlines()
     start = next(index for index, line in enumerate(lines) if line.startswith("| # | Frist |"))
     end = start

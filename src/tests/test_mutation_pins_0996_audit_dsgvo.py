@@ -66,11 +66,11 @@ class TestTemplatesAreDecodedAsUtf8:
             "text_encoding",
             lambda encoding, stacklevel=2: "latin-1" if encoding is None else text_encoding(encoding),
         )
-        template = TEMPLATE_DIR / DOCUMENTS["verarbeitungsverzeichnis"]["filename"]
+        template = TEMPLATE_DIR / DOCUMENTS["processing-records"]["filename"]
         heading = template.read_bytes().decode("utf-8").splitlines()[0]
         assert "ä" in heading
 
-        content, _filename = render_document("verarbeitungsverzeichnis", facility)
+        content, _filename = render_document("processing-records", facility)
 
         assert heading in content
         assert "Ã" not in content

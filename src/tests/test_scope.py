@@ -411,7 +411,7 @@ class TestDSGVOPackageScope:
     def test_dsgvo_document_uses_own_facility(self, client, admin_user, facility):
         """DSGVO document download renders content with the user's own facility data."""
         client.force_login(admin_user)
-        response = client.get(reverse("core:dsgvo_document", kwargs={"document": "verarbeitungsverzeichnis"}))
+        response = client.get(reverse("core:dsgvo_document", kwargs={"document": "processing-records"}))
 
         assert response.status_code == 200
         content = response.content.decode()

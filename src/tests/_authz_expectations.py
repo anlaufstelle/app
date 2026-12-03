@@ -920,7 +920,7 @@ EXPECTATIONS = (
         "facility-admin",
         get=ADMIN_ONLY,
         sudo=False,
-        url_kwargs=(("document", "verarbeitungsverzeichnis"),),
+        url_kwargs=(("document", "processing-records"),),
         idor_exempt="Statisches Template, facility-Daten nur der eigenen Einrichtung",
     ),
     # ---- export (Sudo-geschützte Rohdaten-Exporte) -------------------------

@@ -358,7 +358,7 @@ class TestDSGVODocsNotSudoGated:
     def test_dsgvo_document_reachable_without_sudo(self, client, admin_user, settings):
         settings.SUDO_MODE_ENABLED = True
         client.force_login(admin_user)
-        response = client.get(reverse("core:dsgvo_document", kwargs={"document": "verarbeitungsverzeichnis"}))
+        response = client.get(reverse("core:dsgvo_document", kwargs={"document": "processing-records"}))
         assert response.status_code == 200
 
 

@@ -24,23 +24,26 @@ logger = logging.getLogger(__name__)
 TEMPLATE_DIR = Path(__file__).resolve().parent.parent.parent / "dsgvo_templates"
 DEFAULT_BACKUP_RETENTION_DAYS = 90
 
+# Keys are the English address of each document (/gdpr/<key>/, Refs #3194);
+# ``filename`` is the German name of the rendered document that operators
+# receive and keep, so it stays German like the document itself.
 DOCUMENTS = {
-    "verarbeitungsverzeichnis": {
+    "processing-records": {
         "name": gettext_noop("Verzeichnis von Verarbeitungstätigkeiten"),
         "article": "Art. 30 DSGVO",
         "filename": "verarbeitungsverzeichnis.md",
     },
-    "dsfa": {
+    "dpia": {
         "name": gettext_noop("Datenschutz-Folgenabschätzung"),
         "article": "Art. 35 DSGVO",
         "filename": "dsfa.md",
     },
-    "loeschkonzept": {
+    "deletion-concept": {
         "name": gettext_noop("Löschkonzept"),
         "article": "Art. 5 Abs. 1 lit. e / Art. 17 DSGVO",
         "filename": "loeschkonzept.md",
     },
-    "av-vertrag": {
+    "dpa": {
         "name": gettext_noop("Auftragsverarbeitungsvertrag"),
         "article": "Art. 28 DSGVO",
         "filename": "av-vertrag.md",
@@ -50,12 +53,12 @@ DOCUMENTS = {
         "article": "Art. 32 DSGVO",
         "filename": "toms.md",
     },
-    "informationspflichten": {
+    "information-obligations": {
         "name": gettext_noop("Informationspflichten"),
         "article": "Art. 13/14 DSGVO",
         "filename": "informationspflichten.md",
     },
-    "mitarbeiter-informationspflichten": {
+    "employee-information-obligations": {
         "name": gettext_noop("Informationspflichten für Beschäftigte"),
         "article": "Art. 13/14 DSGVO / § 26 BDSG",
         "filename": "mitarbeiter_informationspflichten.md",

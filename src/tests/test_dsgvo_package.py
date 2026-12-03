@@ -59,28 +59,28 @@ class TestDSGVOPackageService:
         docs = get_document_list()
         assert len(docs) == 7
         slugs = [d["slug"] for d in docs]
-        assert "verarbeitungsverzeichnis" in slugs
-        assert "dsfa" in slugs
-        assert "av-vertrag" in slugs
+        assert "processing-records" in slugs
+        assert "dpia" in slugs
+        assert "dpa" in slugs
         assert "toms" in slugs
-        assert "informationspflichten" in slugs
-        assert "loeschkonzept" in slugs
-        assert "mitarbeiter-informationspflichten" in slugs
+        assert "information-obligations" in slugs
+        assert "deletion-concept" in slugs
+        assert "employee-information-obligations" in slugs
 
     def test_render_replaces_facility_name(self, facility):
-        content, filename = render_document("verarbeitungsverzeichnis", facility)
+        content, filename = render_document("processing-records", facility)
         assert "Anlaufstelle Musterstadt" in content
         assert "{{ facility_name }}" not in content
 
     def test_render_replaces_retention_days(self, facility):
-        content, _ = render_document("informationspflichten", facility)
+        content, _ = render_document("information-obligations", facility)
         assert "90 Tage" in content
         assert "365 Tage" in content
         assert "3650 Tage" in content
         assert "{{ retention_" not in content
 
     def test_render_replaces_date(self, facility):
-        content, _ = render_document("dsfa", facility)
+        content, _ = render_document("dpia", facility)
         assert "{{ date }}" not in content
 
     def test_render_uses_berlin_local_date(self, facility):
@@ -89,7 +89,7 @@ class TestDSGVOPackageService:
             mock.patch("core.services.client.dsgvo_package.timezone.localdate", return_value=date(2026, 6, 22)),
         ):
             mock_date.today.return_value = date(2026, 6, 21)
-            content, _ = render_document("dsfa", facility)
+            content, _ = render_document("dpia", facility)
 
         assert "22.06.2026" in content
         assert "21.06.2026" not in content
@@ -112,13 +112,13 @@ class TestTemplateCurrentState:
     @pytest.mark.parametrize(
         ("slug", "version"),
         [
-            ("av-vertrag", "1.2"),
-            ("dsfa", "1.5"),
-            ("informationspflichten", "1.2"),
-            ("loeschkonzept", "1.1"),
-            ("mitarbeiter-informationspflichten", "1.1"),
+            ("dpa", "1.2"),
+            ("dpia", "1.5"),
+            ("information-obligations", "1.2"),
+            ("deletion-concept", "1.1"),
+            ("employee-information-obligations", "1.1"),
             ("toms", "1.3"),
-            ("verarbeitungsverzeichnis", "1.2"),
+            ("processing-records", "1.2"),
         ],
     )
     def test_stale_template_stamps_are_current(self, facility, slug, version):
@@ -161,7 +161,7 @@ class TestTemplateCurrentState:
         assert "Standardfelder" in content
         assert "je nach Konfiguration" in content
 
-    @pytest.mark.parametrize("slug", ["informationspflichten", "verarbeitungsverzeichnis"])
+    @pytest.mark.parametrize("slug", ["information-obligations", "processing-records"])
     def test_legal_basis_is_facility_neutral(self, facility, slug):
         content, _ = render_document(slug, facility)
 
@@ -183,7 +183,7 @@ class TestLoeschkonzept:
         settings_obj.auditlog_retention_months = 25
         settings_obj.save()
 
-        content, filename = render_document("loeschkonzept", facility)
+        content, filename = render_document("deletion-concept", facility)
 
         assert filename == "loeschkonzept.md"
         for value in ("91 Tage", "366 Tage", "3651 Tage", "201 Tage", "46 Tage", "25 Monate"):
@@ -191,7 +191,7 @@ class TestLoeschkonzept:
         assert "{{ retention_" not in content
 
     def test_renders_backup_retention_default(self, facility):
-        content, _ = render_document("loeschkonzept", facility)
+        content, _ = render_document("deletion-concept", facility)
 
         assert "Backup-Sicherungsstände | 90 Tage" in content
         assert "{{ backup_retention_days }}" not in content
@@ -199,13 +199,13 @@ class TestLoeschkonzept:
     def test_unwired_environment_does_not_override_backup_retention(self, facility, monkeypatch):
         monkeypatch.setenv("BACKUP_RETENTION_DAYS", "120")
 
-        content, _ = render_document("loeschkonzept", facility)
+        content, _ = render_document("deletion-concept", facility)
 
         assert "Backup-Sicherungsstände | 90 Tage" in content
         assert "Backup-Sicherungsstände | 120 Tage" not in content
 
     def test_explains_backup_deletion_boundary(self, facility):
-        content, _ = render_document("loeschkonzept", facility)
+        content, _ = render_document("deletion-concept", facility)
 
         assert "unverzüglich ≠ Zerstörung integritätsgesicherter Sicherungsstände" in content
         assert "HMAC" in content
@@ -218,7 +218,7 @@ class TestMitarbeiterInformationspflichten:
     """Beschaeftigte erhalten ein eigenes, kurzes Art.-13/14-Artefakt."""
 
     def test_renders_employment_context_and_live_audit_retention(self, facility):
-        content, filename = render_document("mitarbeiter-informationspflichten", facility)
+        content, filename = render_document("employee-information-obligations", facility)
 
         assert filename == "mitarbeiter_informationspflichten.md"
         assert "§ 26 BDSG" in content
@@ -233,7 +233,7 @@ class TestAvvSubprocessors:
     """AVV § 6 bietet konkrete Kategorien oder eine ausdrueckliche Keine-Wahl."""
 
     def test_lists_examples_and_none_option(self, facility):
-        content, _ = render_document("av-vertrag", facility)
+        content, _ = render_document("dpa", facility)
 
         for category in ("Tracker-Host", "SMTP-Dienst", "Offsite-Backup-Speicher"):
             assert category in content
@@ -254,7 +254,7 @@ class TestDsfaExtendedRetentionPlaceholders:
         settings_obj.auditlog_retention_months = 36
         settings_obj.save()
 
-        content, _ = render_document("dsfa", facility)
+        content, _ = render_document("dpia", facility)
         rows = _retention_rows(content)
 
         # Refs #1775: zellgenau statt ``"200 Tage" in content`` — sonst
@@ -269,7 +269,7 @@ class TestDsfaExtendedRetentionPlaceholders:
     def test_default_values_render_when_settings_use_model_defaults(self, facility):
         # `facility`-Fixture legt Settings ohne explizite activities/trash/
         # auditlog-Werte an -> Modell-Defaults 365/30/24 gelten.
-        content, _ = render_document("dsfa", facility)
+        content, _ = render_document("dpia", facility)
         rows = _retention_rows(content)
 
         # Refs #1775: "365 Tage" allein war nicht trennscharf — die Fixture
@@ -286,7 +286,7 @@ class TestDsfaExtendedRetentionPlaceholders:
 
     def test_check_prosa_is_removed(self, facility):
         """Jede Fristenzeile enthält den konfigurierten Ist-Wert (Refs #1775)."""
-        content, _ = render_document("dsfa", facility)
+        content, _ = render_document("dpia", facility)
         rows = _retention_rows(content)
 
         assert sorted(rows) == list(range(1, 14)), f"§ 2.3 no longer lists thirteen periods: {rows}"
@@ -303,7 +303,7 @@ class TestDsfaExtendedRetentionPlaceholders:
         assert "Alle dreizehn sind unten mit dem für diese Einrichtung **tatsächlich konfigurierten** Wert" in content
 
     def test_document_type_override_placeholder_is_replaced(self, facility):
-        content, _ = render_document("dsfa", facility)
+        content, _ = render_document("dpia", facility)
         rows = _retention_rows(content)
 
         assert "{{ retention_document_type_overrides }}" not in content
@@ -330,15 +330,15 @@ class TestVerarbeitungsverzeichnisAuditLogFrist:
         settings_obj.auditlog_retention_months = 36
         settings_obj.save()
 
-        content, _ = render_document("verarbeitungsverzeichnis", facility)
+        content, _ = render_document("processing-records", facility)
 
         assert "36 Monate" in content
         assert "1 Jahr" not in content
         assert "{{ auditlog_retention_months }}" not in content
 
     def test_dauerhafte_ausnahmen_stehen_wortgleich_zur_dsfa(self, facility):
-        vvt, _ = render_document("verarbeitungsverzeichnis", facility)
-        dsfa, _ = render_document("dsfa", facility)
+        vvt, _ = render_document("processing-records", facility)
+        dsfa, _ = render_document("dpia", facility)
 
         for term in ("Sicherheitsverstöße", "Berichtszeiträume"):
             assert term in vvt, f"VVT does not name the exception: {term}"
@@ -358,8 +358,8 @@ class TestVerarbeitungsverzeichnisAuditLogFrist:
         settings_obj.auditlog_retention_months = 18
         settings_obj.save()
 
-        vvt, _ = render_document("verarbeitungsverzeichnis", facility)
-        dsfa, _ = render_document("dsfa", facility)
+        vvt, _ = render_document("processing-records", facility)
+        dsfa, _ = render_document("dpia", facility)
 
         assert "18 Monate" in vvt
         assert "18 Monate" in dsfa
@@ -369,7 +369,7 @@ class TestVerarbeitungsverzeichnisAuditLogFrist:
 
         DocumentType.objects.create(facility=facility, name="Vermittlung", retention_days=180)
 
-        content, _ = render_document("dsfa", facility)
+        content, _ = render_document("dpia", facility)
 
         assert _retention_rows(content)[4] == (
             "Höchstfrist (verkürzt nur) einzelner Dokumentationstypen",
@@ -409,7 +409,7 @@ class TestVerarbeitungsverzeichnisAuditLogFrist:
 
         assert _document_type_retention_overrides(facility) == [("Vermittlung", 180)]
 
-        content, _ = render_document("dsfa", facility)
+        content, _ = render_document("dpia", facility)
 
         assert _retention_rows(content)[4] == (
             "Höchstfrist (verkürzt nur) einzelner Dokumentationstypen",
@@ -470,7 +470,7 @@ class TestDSGVODocumentDownload:
     def test_admin_can_download(self, admin_user, facility):
         client = DjangoClient()
         client.force_login(admin_user)
-        response = client.get("/gdpr/verarbeitungsverzeichnis/")
+        response = client.get("/gdpr/processing-records/")
         assert response.status_code == 200
         assert response["Content-Type"] == "text/markdown; charset=utf-8"
         assert "attachment" in response["Content-Disposition"]
@@ -490,6 +490,25 @@ class TestDSGVODocumentDownload:
             target_id="toms",
         )
         assert entry.detail["name"] == "Technische und Organisatorische Maßnahmen"
+
+    def test_english_key_keeps_the_german_file_name_and_is_audited(self, admin_user, facility):
+        """Refs #3194: the address uses the English key, the download keeps the German document name."""
+        client = DjangoClient()
+        client.force_login(admin_user)
+
+        response = client.get("/gdpr/deletion-concept/")
+
+        assert response.status_code == 200
+        assert "loeschkonzept.md" in response["Content-Disposition"]
+        entry = AuditLog.objects.get(
+            facility=facility,
+            user=admin_user,
+            action=AuditLog.Action.EXPORT,
+            target_type="DSGVO-Dokument",
+            target_id="deletion-concept",
+        )
+        assert entry.detail["document"] == "deletion-concept"
+        assert entry.detail["name"] == "Löschkonzept"
 
     def test_unknown_document_404(self, admin_user):
         client = DjangoClient()
@@ -566,13 +585,13 @@ class TestPackageVersionStamp:
         wuerden einen Ausfall dieser Verdrahtung nicht bemerken — nur der
         gerenderte Fussnoten-Hash zeigt, ob render_document sie tatsaechlich
         weiterreicht."""
-        content_before, _ = render_document("dsfa", facility)
+        content_before, _ = render_document("dpia", facility)
 
         from core.models import DocumentType
 
         DocumentType.objects.create(facility=facility, name="Vermittlung", retention_days=180)
 
-        content_after, _ = render_document("dsfa", facility)
+        content_after, _ = render_document("dpia", facility)
 
         import re
 
@@ -581,10 +600,10 @@ class TestPackageVersionStamp:
         assert h_before != h_after, "Dokumentationstyp-Override muss Fussnoten-Hash aendern (Refs #1762)."
 
     def test_backup_retention_changes_footer_hash(self, facility, monkeypatch):
-        content_before, _ = render_document("loeschkonzept", facility)
+        content_before, _ = render_document("deletion-concept", facility)
 
         monkeypatch.setattr("core.services.client.dsgvo_package.DEFAULT_BACKUP_RETENTION_DAYS", 120)
-        content_after, _ = render_document("loeschkonzept", facility)
+        content_after, _ = render_document("deletion-concept", facility)
 
         h_before = re.search(r"Settings-Hash: ([0-9a-f]{8})", content_before).group(1)
         h_after = re.search(r"Settings-Hash: ([0-9a-f]{8})", content_after).group(1)
@@ -621,7 +640,7 @@ class TestDocumentTypePeriodIsAdditional:
     not call the document-type period an override.
     """
 
-    @pytest.mark.parametrize("slug", ["dsfa", "loeschkonzept"])
+    @pytest.mark.parametrize("slug", ["dpia", "deletion-concept"])
     def test_effect_cell_describes_earliest_expiring_period(self, facility, slug):
         content, _ = render_document(slug, facility)
         effect = _effect_cell(content, "Höchstfrist (verkürzt nur) einzelner Dokumentationstypen")
@@ -670,7 +689,7 @@ class TestBackupDeletionBoundary:
     """Refs #2464: templates promise only the local rotation ``backup.sh`` performs."""
 
     def test_deletion_concept_separates_local_rotation_from_offsite_copies(self, facility):
-        content, _ = render_document("loeschkonzept", facility)
+        content, _ = render_document("deletion-concept", facility)
 
         offsite = _effect_cell(content, "Off-Site-Kopien der Sicherungsstände")
         assert "`backup.sh` löscht am Off-Site-Ziel nichts" in offsite
@@ -698,7 +717,7 @@ class TestBackupDeletionBoundary:
         expected = "/".join(str(age) for age in minimum_ages)
 
         toms = _flat(render_document("toms", facility)[0])
-        deletion_concept, _ = render_document("loeschkonzept", facility)
+        deletion_concept, _ = render_document("deletion-concept", facility)
         vvt_backup = _flat(
             str(
                 next((activity for activity in get_processing_activities() if activity["id"] == "backup"), None)[
@@ -747,7 +766,7 @@ class TestBackupDeletionBoundary:
             assert selected == [str(removed)], (limit, selected)
 
     def test_backup_rotation_promises_no_hard_deadline(self, facility):
-        content, _ = render_document("loeschkonzept", facility)
+        content, _ = render_document("deletion-concept", facility)
         deletion_concept = _flat(content)
         toms = _flat(render_document("toms", facility)[0])
 
@@ -762,7 +781,7 @@ class TestBackupDeletionBoundary:
 class TestRetentionRunRequiresQualifiedApproval:
     """The regular run now requires approval for additional details (Refs #2524)."""
 
-    @pytest.mark.parametrize("slug", ["dsfa", "loeschkonzept"])
+    @pytest.mark.parametrize("slug", ["dpia", "deletion-concept"])
     def test_qualified_row_requires_approval(self, facility, slug):
         content, _ = render_document(slug, facility)
         effect = _effect_cell(content, "Stufe „Mit Zusatzangaben")
@@ -773,7 +792,7 @@ class TestRetentionRunRequiresQualifiedApproval:
         assert "ohne Fall ab Ereignisdatum" in effect
         assert "letzter fachlicher Fallaktivität" in effect
 
-    @pytest.mark.parametrize("slug", ["dsfa", "loeschkonzept"])
+    @pytest.mark.parametrize("slug", ["dpia", "deletion-concept"])
     def test_templates_name_proposal_protection_and_opt_in(self, facility, slug):
         content = _flat(render_document(slug, facility)[0])
         assert "Zurückstellen schützt" in content
@@ -782,7 +801,7 @@ class TestRetentionRunRequiresQualifiedApproval:
         assert "Auto-Freigabe" in content
         assert "Vier-Augen" in content or "4-Augen" in content
 
-    @pytest.mark.parametrize("slug", ["informationspflichten", "verarbeitungsverzeichnis"])
+    @pytest.mark.parametrize("slug", ["information-obligations", "processing-records"])
     def test_period_start_is_named_per_stage(self, facility, slug):
         content = _flat(render_document(slug, facility)[0])
 
@@ -793,14 +812,14 @@ class TestRetentionRunRequiresQualifiedApproval:
         assert "letzter fachlicher" in content
 
     def test_information_notice_names_exceptions_of_automatic_deletion(self, facility):
-        content = _flat(render_document("informationspflichten", facility)[0])
+        content = _flat(render_document("information-obligations", facility)[0])
 
         assert "Nach Ablauf der Frist werden die Daten automatisch gelöscht." not in content
         assert "Aufbewahrungssperre" in content
         assert "Sicherungskopien" in content
 
     def test_deletion_concept_names_monthly_snapshots_as_residue(self, facility):
-        content, _ = render_document("loeschkonzept", facility)
+        content, _ = render_document("deletion-concept", facility)
 
         effect = _effect_cell(content, "Monatliche Statistik-Aggregate")
         assert "bleiben bestehen" in effect.lower()
@@ -884,7 +903,7 @@ class TestRetentionRunRequiresQualifiedApproval:
 class TestQualifiedPeriodAnchors:
     """Additional details expire through three case anchors (Refs #2524)."""
 
-    @pytest.mark.parametrize("slug", ["dsfa", "loeschkonzept"])
+    @pytest.mark.parametrize("slug", ["dpia", "deletion-concept"])
     def test_qualified_row_names_all_case_anchors(self, facility, slug):
         content, _ = render_document(slug, facility)
 
@@ -894,7 +913,7 @@ class TestQualifiedPeriodAnchors:
         assert "offenen Fall ab letzter fachlicher Fallaktivität" in effect
         assert "Freigabe" in effect
 
-    @pytest.mark.parametrize("slug", ["informationspflichten", "verarbeitungsverzeichnis"])
+    @pytest.mark.parametrize("slug", ["information-obligations", "processing-records"])
     def test_stage_tables_name_all_anchors(self, facility, slug):
         content = _flat(render_document(slug, facility)[0])
 
@@ -955,7 +974,7 @@ class TestRetentionExceptionsAreNamed:
     keep them.
     """
 
-    @pytest.mark.parametrize("slug", ["dsfa", "loeschkonzept"])
+    @pytest.mark.parametrize("slug", ["dpia", "deletion-concept"])
     def test_history_redaction_names_skipped_events(self, facility, slug):
         content = _flat(render_document(slug, facility)[0])
 
@@ -965,7 +984,7 @@ class TestRetentionExceptionsAreNamed:
         assert "ein späterer Lauf holt sie nach" in content
 
     def test_history_row_points_to_the_exceptions(self, facility):
-        content, _ = render_document("loeschkonzept", facility)
+        content, _ = render_document("deletion-concept", facility)
 
         effect = _effect_cell(content, "Inhalte früherer Fassungen")
         assert "regulär mit dem nächsten Aufbewahrungslauf (Ausnahmen § 3.1)" in effect
@@ -988,7 +1007,7 @@ class TestRetentionExceptionsAreNamed:
         assert "Hold und Art. 18 stellen zurück" in retention
 
     def test_processing_register_template_names_eventless_inactivity(self, facility):
-        content = _flat(render_document("verarbeitungsverzeichnis", facility)[0])
+        content = _flat(render_document("processing-records", facility)[0])
 
         assert "Ohne Ereignis anonymisiert der Lauf nur Personen „Nur Pseudonym“ ohne offene Fälle" in content
         assert "Tagen ab dem jüngsten Zeitpunkt" in content
@@ -997,14 +1016,14 @@ class TestRetentionExceptionsAreNamed:
         assert "Hold und Art. 18" in content
 
     def test_deletion_concept_does_not_wait_for_trash_period(self, facility):
-        content = _flat(render_document("loeschkonzept", facility)[0])
+        content = _flat(render_document("deletion-concept", facility)[0])
 
         old_claim = "Für manuell gelöschte Personen und Fälle gilt zuvor die oben ausgewiesene Papierkorb-Frist."
         assert old_claim not in content
         assert "wartet nicht auf die Papierkorb-Frist" in content
 
     def test_snapshots_include_the_current_month(self, facility):
-        content, _ = render_document("loeschkonzept", facility)
+        content, _ = render_document("deletion-concept", facility)
         prose = _flat(content)
         effect = _effect_cell(content, "Monatliche Statistik-Aggregate")
 
@@ -1040,9 +1059,9 @@ class TestRetentionExceptionsAreNamed:
         assert snapshot.data["total_contacts"] == 1
 
     def test_templates_promise_counts_of_deleted_events(self, facility):
-        deletion_concept, _ = render_document("loeschkonzept", facility)
+        deletion_concept, _ = render_document("deletion-concept", facility)
         prose = _flat(deletion_concept)
-        notice = _flat(render_document("informationspflichten", facility)[0])
+        notice = _flat(render_document("information-obligations", facility)[0])
 
         assert "damit Auswertungen vergangener Zeiträume erhalten" not in prose
         assert "fehlen sie in der neuen Fassung des Aggregats" not in prose

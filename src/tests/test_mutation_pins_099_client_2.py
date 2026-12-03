@@ -328,7 +328,7 @@ class TestRenderDocumentPlatzhalter:
         unbemerkt bleibt."""
         Settings.objects.create(facility=facility, eventhistory_detail_months=7, eventhistory_chronicle_months=11)
 
-        content, _ = render_document("loeschkonzept", facility)
+        content, _ = render_document("deletion-concept", facility)
 
         assert "{{ eventhistory_detail_months }}" not in content
         assert "{{ eventhistory_chronicle_months }}" not in content

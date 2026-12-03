@@ -173,6 +173,6 @@ class TestDSGVODocumentDownloadViewRBAC:
     )
     def test_dsgvo_document_download(self, client, user_fixture, expected_status, request):
         _login(client, user_fixture, request)
-        url = reverse("core:dsgvo_document", kwargs={"document": "verarbeitungsverzeichnis"})
+        url = reverse("core:dsgvo_document", kwargs={"document": "processing-records"})
         response = client.get(url)
         assert response.status_code == expected_status
