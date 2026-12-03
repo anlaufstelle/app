@@ -13,6 +13,7 @@ from core.models.report_key import ReportKeyMixin
 from core.models.slug import _RESERVED_SLUGS, _SLUG_RE
 
 ENCRYPTION_LOCKED_MESSAGE = _("Die Verschlüsselung dieser Feldvorlage kann nicht abgeschaltet werden.")
+ENCRYPTION_IRREVERSIBLE_HINT = _("Nach dem Speichern lässt sich die Verschlüsselung nicht mehr abschalten.")
 
 
 class FieldTemplate(ReportKeyMixin, SluggedModel):

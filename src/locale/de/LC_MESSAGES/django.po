@@ -2,7 +2,7 @@
 msgid ""
 msgstr ""
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-03 11:05+0100\n"
+"POT-Creation-Date: 2026-12-03 14:32+0100\n"
 "Language: de\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
@@ -18892,3 +18892,7 @@ msgstr "Treffer in den Angaben"
 #: src/templates/core/config/field_templates/partials/search_results.html:26
 msgid "Alle Feldvorlagen-Treffer"
 msgstr "Alle Feldvorlagen-Treffer"
+
+#: src/core/models/field_template.py:16
+msgid "Nach dem Speichern lässt sich die Verschlüsselung nicht mehr abschalten."
+msgstr "Nach dem Speichern lässt sich die Verschlüsselung nicht mehr abschalten."
