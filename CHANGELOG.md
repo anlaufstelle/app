@@ -8,7 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Erforderliche Betreiber-Aktionen
 
-- Keine.
+- **Links auf die Anwendung anpassen** (#3194) — Alle Adressen sind englisch und die alten liefern 404; Links von außen, etwa von der eigenen Webseite auf `/impressum/` und `/datenschutzerklaerung/`, müssen auf `/imprint/` und `/privacy-policy/` zeigen.
 
 ### Security
 
