@@ -18876,3 +18876,7 @@ msgstr "Wenn Sie ein abweichendes Paket erneut importieren, entstehen weitere Ko
 #: src/core/models/field_template.py:14
 msgid "Die Verschlüsselung dieser Feldvorlage kann nicht abgeschaltet werden."
 msgstr "Die Verschlüsselung dieser Feldvorlage kann nicht abgeschaltet werden."
+
+#: src/templates/core/config/field_templates/partials/search_results.html:26
+msgid "Alle Feldvorlagen-Treffer"
+msgstr "Alle Feldvorlagen-Treffer"

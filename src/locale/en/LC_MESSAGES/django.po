@@ -18784,3 +18784,7 @@ msgstr "Importing a changed package again creates additional copies."
 #: src/core/models/field_template.py:14
 msgid "Die Verschlüsselung dieser Feldvorlage kann nicht abgeschaltet werden."
 msgstr "Encryption cannot be turned off for this field template."
+
+#: src/templates/core/config/field_templates/partials/search_results.html:26
+msgid "Alle Feldvorlagen-Treffer"
+msgstr "All field template results"
